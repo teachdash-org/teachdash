@@ -28,7 +28,7 @@
 ## 5. Final-review fixes, round 2 (decisions 5, 6; D21)
 
 - [x] 5.1 Spec and docs: R18 text, R18-S10 rewritten, R18-S19 retitled, R18-S20 deleted, new R19-S12, proposal decisions 5, 6 and D21, design updated; synced into `openspec/specs/`
-- [ ] 5.2 Production code: remove the `response`-mode link branch of `PasswordResetController` (202 empty after the limiters, no work), delete `PasswordResetService.requestLink` and `LocalBaseUrl`, rewrite the `teachdash.mail.delivery` comment in `application.properties`
+- [x] 5.2 Production code: remove the `response`-mode link branch of `PasswordResetController` (202 empty after the limiters, no work), delete `PasswordResetService.requestLink` and `LocalBaseUrl`, rewrite the `teachdash.mail.delivery` comment in `application.properties`
 - [ ] 5.3 Tests: rewrite the R18-S10 test, retitle the R18-S19 test, delete `LocalBaseUrlTest`, add the R19-S12 test; run `./gradlew cleanTest test` and `scripts/check-scenario-coverage.sh`
 
 ## Workflow follow-up

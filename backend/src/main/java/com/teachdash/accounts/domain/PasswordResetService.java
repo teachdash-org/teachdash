@@ -53,11 +53,6 @@ public class PasswordResetService {
 		}
 	}
 
-	/** Issues a reset link for the active account with the address; empty when there is none. */
-	public Optional<String> requestLink(String email) {
-		return findActive(email).map(user -> links.issueResetLink(user.getId(), user.getId()));
-	}
-
 	private Optional<User> findActive(String email) {
 		return users.findByEmailIgnoreCase(PasswordResetEmailLimiter.normalize(email))
 				.filter(User::isActive);
