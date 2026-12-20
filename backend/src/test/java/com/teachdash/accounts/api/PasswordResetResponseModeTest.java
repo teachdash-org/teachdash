@@ -15,7 +15,7 @@ import com.teachdash.accounts.support.PasswordResetBase;
 import io.restassured.response.Response;
 
 /** R18-S10: in response mode on a loopback base URL the public endpoint returns no link. */
-@TestPropertySource(properties = "teachdash.mail.delivery=response")
+@TestPropertySource(properties = { "teachdash.mail.delivery=response", "APP_BASE_URL=http://localhost:5173" })
 class PasswordResetResponseModeTest extends PasswordResetBase {
 
 	@Test
