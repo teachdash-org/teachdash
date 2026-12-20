@@ -1052,7 +1052,7 @@ The link check SHALL be limited per client IP key as in R14, before CSRF and val
 - **THEN** the use from IP 2 is 200, not 429, and the request from IP 1 is 429 with code `RATE_LIMITED`
 
 ### Requirement: R18 A forgotten password is reset by a mailed link
-`POST /api/password-resets` SHALL need no session (CSRF applies) and answer 202 for every well-formed address. An active account gets a mailed reset link (R7) using no mail R3 slot (R19 limits it); others get nothing. In `smtp` mode (R17) the body is empty, sent before the lookup. In `response` mode the body is `{link}` for an active account if the `APP_BASE_URL` host is `localhost`, `127.0.0.1` or `[::1]`; on any other host it is empty, with no lookup, link or mail. Bad input: 400 (R11).
+`POST /api/password-resets` SHALL need no session (CSRF applies) and answer 202 for every well-formed address. An active account gets a mailed reset link (R7) using no mail R3 slot (R19 limits it); others get nothing. In `smtp` mode (R17) the body is empty, sent before the lookup. In `response` mode the body is empty too and, after the R19 limits, the endpoint does no lookup, stores no link and sends nothing, on any `APP_BASE_URL`; it never returns a link or token. Bad input: 400 (R11).
 
 #### Scenario: accounts/R18-S1 Known, unknown and deactivated addresses get the same answer
 - **GIVEN** `smtp` mode, an active teacher with a password, a deactivated teacher with a password, and an address with no account
@@ -1099,10 +1099,10 @@ The link check SHALL be limited per client IP key as in R14, before CSRF and val
 - **WHEN** a visitor requests a password reset for " Anna.R18S9@Example.com " and the worker runs due jobs
 - **THEN** the response is 202 and one mail goes to "anna.r18s9@example.com"
 
-#### Scenario: accounts/R18-S10 Response mode returns the link for an active account only
-- **GIVEN** `response` mode, `APP_BASE_URL` `http://localhost:5173` (a loopback host), an active teacher with a password, a deactivated teacher and an address with no account
-- **WHEN** a visitor requests a password reset for the three addresses, and the returned link is used with `POST /api/password-links`
-- **THEN** the response for the active teacher is 202 with exactly the property `link` and the link sets a password, the other two are 202 with an empty body with no link stored for them, and no `mail.send` job exists for any of the three
+#### Scenario: accounts/R18-S10 Response mode on a loopback base URL returns no link
+- **GIVEN** `response` mode, `APP_BASE_URL` `http://localhost:5173`, an active teacher with a password, the admin account, a deactivated teacher and an address with no account
+- **WHEN** a visitor requests a password reset for each of the four addresses
+- **THEN** all four responses are 202 with the same headers (apart from `Date`) and an empty body, no link is stored for any of them, no `mail.send` job exists and no mail is sent
 
 #### Scenario: accounts/R18-S11 The answer does not wait for the account work
 - **GIVEN** `smtp` mode, an active teacher, an address with no account, and the background executor of the reset work held by the test so its tasks do not run
@@ -1144,15 +1144,10 @@ The link check SHALL be limited per client IP key as in R14, before CSRF and val
 - **WHEN** a visitor requests a password reset for the teacher and the worker runs due jobs
 - **THEN** the response is 202 with an empty body and the same headers as for an unknown address, no link is stored, and no `mail.send` job exists
 
-#### Scenario: accounts/R18-S19 Response mode on a base URL that is not local returns nothing
+#### Scenario: accounts/R18-S19 Response mode on a base URL that is not loopback returns no link
 - **GIVEN** `response` mode, `APP_BASE_URL` `http://school.example`, an active teacher with a password, the admin account, a deactivated teacher and an address with no account
 - **WHEN** a visitor requests a password reset for each of the four addresses
 - **THEN** all four responses are 202 with the same headers (apart from `Date`) and an empty body, no link is stored for any of them, no `mail.send` job exists and no mail is sent
-
-#### Scenario: accounts/R18-S20 Only a loopback host counts as a local base URL
-- **GIVEN** the base URLs `http://localhost:5173`, `http://LOCALHOST:8081`, `http://127.0.0.1`, `http://127.0.0.1:8080`, `http://[::1]`, `http://[::1]:5173`, `https://localhost` (the host rule alone; the R17 guard refuses https in `response` mode at start-up), `http://school.example`, `http://localhost.evil.example`, `http://LOCALHOST.example`, `http://localhost.` (trailing dot), `http://localhost@evil.example`, `http://127.0.0.1.evil.example`, `http://127.0.0.2`, `http://[0:0:0:0:0:0:0:1]` and a value with no host
-- **WHEN** each is checked as the `APP_BASE_URL` of `response` mode
-- **THEN** the first seven are local and the other nine are not
 
 #### Scenario: accounts/R18-S21 A self-service reset mails although the shared mail budget is spent
 - **GIVEN** `smtp` mode and an active teacher whose address has used its 5 mails of the hour (mail R3) from admin-issued links
@@ -1216,3 +1211,8 @@ The link check SHALL be limited per client IP key as in R14, before CSRF and val
 - **GIVEN** a password reset address limit of 2 requests per hour, a high IP limit, `teachdash.rate-limit.max-keys` of 2, and an address that has used up the limit
 - **WHEN** a client requests a password reset once for a second address, once for a third address, and then again for the first address
 - **THEN** the requests for the second and third address are 202 and the last response is 429 with code `RATE_LIMITED`
+
+#### Scenario: accounts/R19-S12 Response mode still counts requests for the address
+- **GIVEN** `response` mode, the address limit set to 3 per hour and an active teacher with a password
+- **WHEN** a visitor requests a password reset for the teacher's address four times within the hour
+- **THEN** the first three are 202 with an empty body, the fourth is 429 with code `RATE_LIMITED` and a `Retry-After` header, and no link is stored and no `mail.send` job exists

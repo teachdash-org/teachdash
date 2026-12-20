@@ -25,6 +25,12 @@
 - [x] 4.2 Production code: the loopback check helper built from `APP_BASE_URL` and its use in the controller or service (empty 202 with no lookup on a non-loopback base URL in `response` mode); the skip of the shared mail throttle for the self-service enqueue; removal of the mail-throttle 429 swallow branch; fix the stale `teachdash.mail.delivery` comment in `application.properties`
 - [x] 4.3 Tests: R18-S10 GIVEN (`http://localhost:5173`), R18-S12 rewrite, R18-S19, R18-S20 (unit level), R18-S21; `PasswordResetSwallowTest`'s R18-S12 test is replaced by the rewritten R18-S12; `PasswordResetServiceTest`'s throttled case is deleted (unreachable after D17) and replaced by a case that checks the self-service reset skips the shared throttle, its propagation case kept with the stub updated to the new overload (proposal D19); run `./gradlew cleanTest test` and `scripts/check-scenario-coverage.sh`
 
+## 5. Final-review fixes, round 2 (decisions 5, 6; D21)
+
+- [x] 5.1 Spec and docs: R18 text, R18-S10 rewritten, R18-S19 retitled, R18-S20 deleted, new R19-S12, proposal decisions 5, 6 and D21, design updated; synced into `openspec/specs/`
+- [ ] 5.2 Production code: remove the `response`-mode link branch of `PasswordResetController` (202 empty after the limiters, no work), delete `PasswordResetService.requestLink` and `LocalBaseUrl`, rewrite the `teachdash.mail.delivery` comment in `application.properties`
+- [ ] 5.3 Tests: rewrite the R18-S10 test, retitle the R18-S19 test, delete `LocalBaseUrlTest`, add the R19-S12 test; run `./gradlew cleanTest test` and `scripts/check-scenario-coverage.sh`
+
 ## Workflow follow-up
 
 - Code review gate: the review runs, then the engineer approves the code in the PR.
