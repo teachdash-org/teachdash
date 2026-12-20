@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: R18 A forgotten password is reset by a mailed link
-`POST /api/password-resets` SHALL need no session (CSRF applies) and answer 202 for every well-formed address. An active account gets a mailed reset link (R7) using no mail R3 slot (R19 limits it); others get nothing. In `smtp` mode (R17) the body is empty, sent before the lookup. In `response` mode the body is empty too and, after the R19 limits, the endpoint does no lookup, stores no link and sends nothing, on any `APP_BASE_URL`; it never returns a link or token. Bad input: 400 (R11).
+`POST /api/password-resets` SHALL need no session (CSRF applies) and answer 202 for every well-formed address. In `smtp` mode an active account gets a mailed reset link (R7) using no mail R3 slot (R19 limits it); others get nothing. In `smtp` mode (R17) the body is empty, sent before the lookup. In `response` mode the body is empty too and, after the R19 limits, the endpoint does no lookup, stores no link and sends nothing, on any `APP_BASE_URL`; it never returns a link or token. Bad input: 400 (R11).
 
 #### Scenario: accounts/R18-S1 Known, unknown and deactivated addresses get the same answer
 - **GIVEN** `smtp` mode, an active teacher with a password, a deactivated teacher with a password, and an address with no account
