@@ -2,9 +2,9 @@
 
 ## 1. Failing tests
 
-- [ ] 1.1 Extend `CourseSharePreviewTest` for content-sharing R4-S2 (languages "ru"/"en" and "en"/"ru", exact property set) and add R4-S6 (courses without a target, en and ru, `targetLanguage` present and null); keep the existing assertions
-- [ ] 1.2 Extend `LessonSharePreviewTest` for R5-S1 (languages "ru"/"en" and "en"/"ru", exact property set) and R5-S2 case (1) (`instructionLanguage` "ru", `targetLanguage` "en"), and add R5-S4; scenario ID in `@DisplayName`, `// given`, `// when`, `// then`; keep the existing assertions
-- [ ] 1.3 Run `./gradlew test` and `scripts/check-scenario-coverage.sh`; verify every changed or new test fails at its THEN step (not in setup) and every other test passes
+- [x] 1.1 Extend `CourseSharePreviewTest` for content-sharing R4-S2 (languages "ru"/"en" and "en"/"ru", exact property set) and add R4-S6 (courses without a target, en and ru, `targetLanguage` present and null); keep the existing assertions
+- [x] 1.2 Extend `LessonSharePreviewTest` for R5-S1 (languages "ru"/"en" and "en"/"ru", exact property set) and R5-S2 case (1) (`instructionLanguage` "ru", `targetLanguage` "en"), and add R5-S4; scenario ID in `@DisplayName`, `// given`, `// when`, `// then`; keep the existing assertions
+- [x] 1.3 Run `./gradlew test` and `scripts/check-scenario-coverage.sh`; verify every changed or new test fails at its THEN step (not in setup) and every other test passes
 
 ## 2. Test review
 

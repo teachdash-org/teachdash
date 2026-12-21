@@ -95,7 +95,7 @@ class CourseSharePreviewTest extends SharePreviewApiTest {
 	void teacherBOpensALessonThroughACourseLinkInTheStudentProjection() {
 		// given teacher A with the course "English B1" with the lesson "Greetings"
 		UUID teacherA = namedTeacher("Ольга Петрова", "a@example.com");
-		UUID english = createCourse(teacherA, "English B1", "en", "en");
+		UUID english = createCourse(teacherA, "English B1", "ru", "en");
 		UUID greetings = createLesson(teacherA, english, "Greetings", 1);
 		// (part "Hello" with a theory item and a gap-fill item whose stored answer is "ZXQ-answer")
 		StoredPart hello = storedPart(teacherA, greetings, 1, "Hello",
@@ -105,7 +105,7 @@ class CourseSharePreviewTest extends SharePreviewApiTest {
 				item("audio", "Track", AUDIO),
 				item("label-pictures", "Pictures", allTypePayloads().get("label-pictures")));
 		// and the course "Литература 9 класс" with the lesson "Басни Крылова" (a part "Ворона и лисица" with a test item and a gap-fill item whose stored answer is "ZXQ-верно")
-		UUID literature = createCourse(teacherA, "Литература 9 класс", "ru", null);
+		UUID literature = createCourse(teacherA, "Литература 9 класс", "en", "ru");
 		UUID fables = createLesson(teacherA, literature, "Басни Крылова", 1);
 		StoredPart crow = storedPart(teacherA, fables, 1, "Ворона и лисица",
 				item("test", "Вопрос", CHOICE), item("gap-fill", "Пропуск", RUSSIAN_GAP));
@@ -124,6 +124,9 @@ class CourseSharePreviewTest extends SharePreviewApiTest {
 		JsonNode literatureBody = assertLessonPreview(literatureResponse);
 		assertEquals("Ольга Петрова", englishBody.get("teacherName").asString());
 		assertEquals("Ольга Петрова", literatureBody.get("teacherName").asString());
+		// and the first has "ru" and "en", the second "en" and "ru"
+		assertLanguages(englishBody, "ru", "en");
+		assertLanguages(literatureBody, "en", "ru");
 		// and each lesson equals the student projection of that lesson
 		assertSameLesson(expectedLesson(greetings, "Greetings", hello, listen), englishBody.get("lesson"));
 		assertSameLesson(expectedLesson(fables, "Басни Крылова", crow), literatureBody.get("lesson"));
@@ -139,6 +142,37 @@ class CourseSharePreviewTest extends SharePreviewApiTest {
 		for (String label : LABEL_PICTURE_LABELS) {
 			assertEquals(1, englishResponse.asString().split(Pattern.quote(label), -1).length - 1, label);
 		}
+	}
+
+	@Test
+	@DisplayName("[content-sharing/R4-S6] A lesson of a course without a target carries its instruction language and a null target")
+	void aLessonOfACourseWithoutATargetCarriesItsInstructionLanguageAndANullTarget() {
+		// given teacher A with the course "Maths" (instruction "en", no target) with the lesson "Algebra"
+		UUID teacherA = namedTeacher("Ольга Петрова", "a@example.com");
+		UUID maths = createCourse(teacherA, "Maths", "en", null);
+		UUID algebra = createLesson(teacherA, maths, "Algebra", 1);
+		// and the course "Литература 9 класс" (instruction "ru", no target) with the lesson "Басни Крылова"
+		UUID literature = createCourse(teacherA, "Литература 9 класс", "ru", null);
+		UUID fables = createLesson(teacherA, literature, "Басни Крылова", 1);
+		// each course with a link, and a logged-in teacher B
+		String mathsToken = insertCourseLink(teacherA, maths);
+		String literatureToken = insertCourseLink(teacherA, literature);
+		createTeacher("b@example.com", TEACHER_PASSWORD);
+		TestClient teacherB = loggedInAs("b@example.com");
+
+		// when teacher B opens "Algebra" through the first link and "Басни Крылова" through the second
+		Response mathsResponse = previewLesson(teacherB, mathsToken, algebra);
+		Response literatureResponse = previewLesson(teacherB, literatureToken, fables);
+
+		// then both responses are 200 with exactly kind "lesson", teacherName, instructionLanguage, targetLanguage and lesson
+		JsonNode mathsBody = assertLessonPreview(mathsResponse);
+		JsonNode literatureBody = assertLessonPreview(literatureResponse);
+		// and the first has instructionLanguage "en", the second "ru"; in both targetLanguage is present and null
+		assertLanguages(mathsBody, "en", null);
+		assertLanguages(literatureBody, "ru", null);
+		// and each lesson has the title of the opened lesson
+		assertEquals("Algebra", mathsBody.get("lesson").get("title").asString());
+		assertEquals("Басни Крылова", literatureBody.get("lesson").get("title").asString());
 	}
 
 	@Test

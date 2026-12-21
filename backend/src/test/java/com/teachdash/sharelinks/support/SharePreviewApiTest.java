@@ -6,6 +6,7 @@ import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -184,9 +185,21 @@ public abstract class SharePreviewApiTest extends AnswersApiTest {
 		response.then().statusCode(200);
 		assertNoStore(response);
 		JsonNode body = tree(response);
-		assertEquals(Set.of("kind", "teacherName", "lesson"), propertyNames(body), body.toString());
+		assertEquals(Set.of("kind", "teacherName", "instructionLanguage", "targetLanguage", "lesson"),
+				propertyNames(body), body.toString());
 		assertEquals("lesson", body.get("kind").asString());
 		return body;
+	}
+
+	/** The languages of a lesson preview; a null target means the property is present and null. */
+	protected static void assertLanguages(JsonNode body, String instruction, String target) {
+		assertEquals(instruction, body.get("instructionLanguage").asString());
+		if (target == null) {
+			assertTrue(body.get("targetLanguage").isNull(), body.toString());
+		}
+		else {
+			assertEquals(target, body.get("targetLanguage").asString());
+		}
 	}
 
 	/** Every response is a 404 NOT_FOUND with no errors property, no ETag, equal apart from instance, naming nothing. */
