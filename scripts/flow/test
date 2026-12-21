@@ -2473,6 +2473,16 @@ rc=0" "$out"
   check "archived path form passes" 1 "$(gc_has '^ok   re-approval$' "$out")"
   wf_reset
   wf_foo t1 >"$gc/backend/src/test/FooTest.java"
+  mkdir -p "$gc/openspec/changes/archive/2026-12-14-chg"
+  echo '- [x] 4.2' >"$gc/openspec/changes/archive/2026-12-14-chg/tasks.md"
+  wf_commit "test and archived task tick" backend/src/test/FooTest.java openspec/changes/archive
+  wf_r=$(wf_range "$wf_s0" "$(wf_h)")
+  wf_requests "$wf_r"
+  wf_rep "$wf_r" "Reapproval: $ra_text"
+  out=$(gc_run tests "$rep/reviewer-1.md")
+  check "archived task tick passes" 1 "$(gc_has '^ok   re-approval$' "$out")"
+  wf_reset
+  wf_foo t1 >"$gc/backend/src/test/FooTest.java"
   mkdir -p "$gc/openspec/changes/other"
   echo 'p' >"$gc/openspec/changes/other/proposal.md"
   wf_commit "test and another change's proposal" backend/src/test/FooTest.java openspec/changes/other

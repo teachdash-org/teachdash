@@ -280,10 +280,10 @@ gate_delegated() {
 # Task ticks and review reports: the files that need no review in any range.
 TICKS_AND_REPORTS='openspec/changes/[^/]+/tasks\.md$|\.agents/reports/'
 
-# The proposal and design of the change itself (active or archived folder) may change inside
+# The proposal, design and tasks of the change itself (active or archived folder) may change inside
 # a tests range; CHANGE is replaced by the change name (gate-check). only_bookkeeping does not use it.
 # shellcheck disable=SC2034
-TESTS_RANGE_EXTRA='openspec/changes/(archive/[0-9-]+-)?CHANGE/(proposal|design)\.md$'
+TESTS_RANGE_EXTRA='openspec/changes/(archive/[0-9-]+-)?CHANGE/(proposal|design|tasks)\.md$'
 
 # retry <command>...: runs a gh read up to three times with a pause (FLOW_RETRY_SLEEP seconds,
 # default 2). Prints the output of the first success and returns 0, else returns the last
