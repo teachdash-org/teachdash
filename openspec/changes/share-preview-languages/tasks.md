@@ -12,7 +12,7 @@
 
 ## 3. Implementation (backend)
 
-- [ ] 3.1 Add `instructionLanguage` and `targetLanguage` to `SharePreviewResponse.Lesson` and to `LessonPreview`, fill them from the lesson's course in `SharePreviewService`, and map them in `ShareController` (design); verify R4-S2, R4-S6, R5-S1, R5-S2 and R5-S4 pass
+- [ ] 3.1 Add `instructionLanguage` and `targetLanguage` to `SharePreviewResponse.Lesson` and to `LessonPreview`, fill them from the lesson's course in `SharePreviewService` through a teacher-scoped `findCourse(target.courseId(), target.teacherId())` on both lesson paths, and map them in `ShareController` (design); verify R4-S2, R4-S6, R5-S1, R5-S2 and R5-S4 pass
 - [ ] 3.2 Run `./gradlew cleanTest test` and `scripts/check-scenario-coverage.sh`; verify the full suite is green
 
 ## Workflow follow-up
