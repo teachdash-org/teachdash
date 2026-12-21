@@ -31,6 +31,8 @@ public class SharePreviewService {
 
 	public record LessonPreview(
 			String teacherName,
+			String instructionLanguage,
+			String targetLanguage,
 			StudentLesson lesson) implements Preview {
 	}
 
@@ -49,7 +51,7 @@ public class SharePreviewService {
 		ShareTarget target = resolve(token);
 		String teacherName = teacherName(target);
 		if (target.kind() == ShareTarget.Kind.LESSON) {
-			return new LessonPreview(teacherName, lesson(target, target.lessonId()));
+			return lessonPreview(target, teacherName, target.lessonId());
 		}
 		SharedCourseRow course = repository.findCourse(target.courseId(), target.teacherId())
 				.orElseThrow(ApiException::notFound);
@@ -67,7 +69,17 @@ public class SharePreviewService {
 		if (target.kind() == ShareTarget.Kind.LESSON && !lessonId.equals(target.lessonId())) {
 			throw ApiException.notFound();
 		}
-		return new LessonPreview(teacherName(target), lesson(target, lessonId));
+		return lessonPreview(target, teacherName(target), lessonId);
+	}
+
+	private LessonPreview lessonPreview(ShareTarget target, String teacherName, UUID lessonId) {
+		SharedCourseRow course = repository.findCourse(target.courseId(), target.teacherId())
+				.orElseThrow(ApiException::notFound);
+		return new LessonPreview(
+				teacherName,
+				course.instructionLanguage(),
+				course.targetLanguage(),
+				lesson(target, lessonId));
 	}
 
 	private ShareTarget resolve(String token) {

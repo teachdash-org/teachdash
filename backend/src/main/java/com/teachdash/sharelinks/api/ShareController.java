@@ -74,6 +74,8 @@ class ShareController {
 		return new SharePreviewResponse.Lesson(
 				"lesson",
 				preview.teacherName(),
+				preview.instructionLanguage(),
+				preview.targetLanguage(),
 				StudentLessonMapper.toResponse(preview.lesson()));
 	}
 }

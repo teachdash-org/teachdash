@@ -19,6 +19,8 @@ public sealed interface SharePreviewResponse {
 	record Lesson(
 			String kind,
 			String teacherName,
+			String instructionLanguage,
+			String targetLanguage,
 			StudentLessonResponse lesson) implements SharePreviewResponse {
 	}
 
