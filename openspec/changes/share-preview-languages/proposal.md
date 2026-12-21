@@ -10,6 +10,7 @@ Issue #609. The run is unattended; every gate and question is delegated to the m
 4. Property order in the text: kind, teacherName, instructionLanguage, targetLanguage, lesson. Decided by the main agent on the engineer's delegation (unattended).
 5. The existing tests `LessonSharePreviewTest` and `CourseSharePreviewTest` are extended for the changed scenarios (they gain assertions, none is weakened). A run decision, logged for the PR block "Decisions to check". Decided by the main agent on the engineer's delegation (unattended).
 6. Teacher scoping: no new access path; R4-S4 and R5-S2 keep testing another teacher's lessons. No student data (R4-S3 is unchanged; its "exactly those of R4" follows the new requirement text). Decided by the main agent on the engineer's delegation (unattended).
+7. Pass 1 changes the shared helper `assertLessonPreview` in `SharePreviewApiTest` to require the exact set {kind, teacherName, instructionLanguage, targetLanguage, lesson}. The unchanged tests of R4-S3, R4-S4, R4-S5 and R5-S3 use it and are red until pass 2; their THEN ("exactly those of R4" or R5) follows the modified requirement, so the check is strengthened, not weakened. Rejected: a lenient helper variant for those tests (it would loosen an approved check). The pass-1 `reviewer` (reviewer-1) found no problem. Undo: restore the old helper set. A run decision, decided by the main agent on the engineer's delegation (unattended).
 
 ## Why
 
