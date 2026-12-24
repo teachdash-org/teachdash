@@ -7,10 +7,10 @@ One test per new scenario; update existing tests only as design D8 says. Precond
 - [x] 1.1 Add `V49__item_attempts.sql` (design D1), `STUB` handlers (501) for `PUT` and `DELETE .../attempts`, and test helpers that set a limit and a counter; verify the test sources compile
 - [x] 1.2 Items: `items/R12-S1`..`R12-S8`; add `maxAttempts` to the sets for `items/R1-S1`, `R3-S1`, `R4-S1`, `R6-S1`, `R8-S1`, `R10-S1`, `R13-S1` and the admin content test
 - [x] 1.3 Lesson, preview, copies: `student-content/R3-S9`, `content-copy/R1-S9`, `content-sharing/R7-S12`; add `maxAttempts` to the student sets (`student-content/R3-S1`, the share preview expectation, `item-wordlist/R2-S1`, `item-audio/R1-S8`, `item-image/R1-S8`, `item-label-pictures/R1-S10`)
-- [ ] 1.4 Answers: `answers/R19-S1`..`R19-S14`, `R20-S1`..`R20-S4`; add `attempts` and `maxAttempts` to the entry sets (`answers/R8-S1`, `R9-S1`, `homework/R7-S1`)
-- [ ] 1.5 Homework: `homework/R4-S8`; change the tests of `homework/R4-S2` and `R4-S3` as their scenarios say
-- [ ] 1.6 Constraint tests with no scenario id: `items.max_attempts` refuses 0 and 11 and accepts null, 1 and 10; `answers.attempts` refuses 0 and defaults to 1
-- [ ] 1.7 Run the new tests and `scripts/check-scenario-coverage.sh`; record that each fails at its THEN (list any that already pass, and why), and write `.agents/reports/item-attempts/stubs.md`
+- [x] 1.4 Answers: `answers/R19-S1`..`R19-S14`, `R20-S1`..`R20-S4`; add `attempts` and `maxAttempts` to the entry sets (`answers/R8-S1`, `R9-S1`, `homework/R7-S1`)
+- [x] 1.5 Homework: `homework/R4-S8`; change the tests of `homework/R4-S2` and `R4-S3` as their scenarios say
+- [x] 1.6 Constraint tests with no scenario id: `items.max_attempts` refuses 0 and 11 and accepts null, 1 and 10; `answers.attempts` refuses 0 and defaults to 1
+- [x] 1.7 Run the new tests and `scripts/check-scenario-coverage.sh`; record that each fails at its THEN (list any that already pass, and why), and write `.agents/reports/item-attempts/stubs.md`
 
 ## 2. Engineer approves tests in the PR
 
