@@ -279,7 +279,7 @@ The lesson page SHALL list parts by position under the `h1` beside the tree. A m
 
 ### Requirement: R20 Add a lesson from the tree and rename it from the head
 
-Once lessons load, the tree SHALL show a quiet "Add lesson" below them, opening the R6 create dialog. Once the page loads, quiet "Rename" under the `h1` SHALL open the R6 rename dialog; select mode (web-homework R1) hides it. The page's quiet button groups and "Assign student" SHALL be shifted: label or glyph on the content edge from 64rem, nearer it below, in the tree on the chevrons' centre line (S1, S12, S13). A 404 on either SHALL show lesson not-found. Phones have no "Add lesson".
+The tree SHALL show a quiet "Add lesson" below loaded lessons, opening the R6 create dialog. Once the page loads, quiet "Rename" under the `h1` SHALL open the R6 rename dialog; select mode (web-homework R1) hides it. The page's quiet button groups and "Assign student" SHALL be shifted: label or glyph on the content edge from 64rem, nearer it below, in the tree on the chevrons' centre line (S1, S12, S13). A 404 on either dialog's request SHALL show lesson not-found. Phones have no "Add lesson".
 
 #### Scenario: web-content-structure/R20-S1 "Add lesson" sits below the lessons in the tree
 - **GIVEN** the course "English B1" with the lessons "Greetings" (current, expanded with its parts), "At the market" and "Past simple", at 80rem and wider

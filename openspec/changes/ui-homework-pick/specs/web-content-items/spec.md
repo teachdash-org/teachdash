@@ -4,7 +4,7 @@
 
 ### Requirement: R1 Items in a part, selection and the editor pane
 
-The lesson page SHALL show each part's items as rows under its head, the item count beside the part's name, keep the selected item in the address as `?item=<id>` (`new` for an open draft, R15), and from 64rem show an editor pane with the item's head and a registered type's editor (R7, R8). A row is one button, no button inside, showing the type's short name and outline text (R7), never truncated; a draft is one more row, last in its part. Select mode (web-homework R1) makes rows checkboxes.
+The lesson page SHALL show each part's items as rows under its head, the item count beside the part's name, keep the selection in the address as `?item=<id>` (`new` for an open draft, R15), and from 64rem show an editor pane: the item's head, a registered type's editor (R7, R8). A row is one button, no button inside, showing the type's short name and outline text (R7), never truncated; a draft is one more row, last in its part. Select mode (web-homework R1) sets checkboxes and focus.
 
 #### Scenario: web-content-items/R1-S1 Each part lists its items as rows
 - **GIVEN** the lesson "Greetings" with the parts "Vocabulary" (items "Hello, my name is Anna." and "Goodbye!", both theory) and "Dialogues" (no items), and the course language `en`

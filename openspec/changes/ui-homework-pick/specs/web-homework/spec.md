@@ -7,12 +7,12 @@ Homework in the web client: on the teacher's lesson page, selecting items of the
 ## ADDED Requirements
 
 ### Requirement: R1 The teacher selects items of a lesson
-The loaded lesson page SHALL offer a quiet "Select" after "Preview" in the outline head. It SHALL start select mode, after "Discard changes?" when work is unsaved: the editor closes and "Rename", "Preview", part actions, "Add item", "Add part" and "Select" are not shown. Each item row SHALL have a checkbox, disabled with a reason for a display-only type. A bar SHALL show the count of ticked items, "Add to homework" and "Cancel selection". Back or Forward to `?item` SHALL end the mode.
+The loaded lesson page SHALL offer a quiet "Select", without an icon, after "Preview" in the outline head. It SHALL start select mode, after "Discard changes?" when work is unsaved: the editor closes; "Rename", "Preview", part actions, "Add item", "Add part" and "Select" are not shown. Item rows SHALL get checkboxes, disabled with a reason for display-only types. A bar SHALL show the ticked count, "Add to homework" and "Cancel selection". Back or Forward to `?item` SHALL end the mode.
 
 #### Scenario: web-homework/R1-S1 "Select" follows "Preview" once the page has loaded
 - **GIVEN** the lesson "Greetings" of the course "English B1", in one run with two parts, in a second with no parts, in a third with the parts request held and in a fourth with it failed
 - **WHEN** the teacher opens the lesson page
-- **THEN** in the first two runs a quiet button "Select" stands after "Preview" in the outline head and is the next tab stop after it, whether or not any item can be selected
+- **THEN** in the first two runs a quiet button "Select", a word with no icon, stands after "Preview" in the outline head and is the next tab stop after it, whether or not any item can be selected
 - **AND** in the third and fourth runs there is no "Select"
 - **AND** at 360 CSS px "Select" is in the head row of the outline view, and the editor view has none
 
@@ -20,14 +20,16 @@ The loaded lesson page SHALL offer a quiet "Select" after "Preview" in the outli
 - **GIVEN** the lesson page at 80rem with the gap-fill item "Fill the gaps" open with no unsaved changes, so the address has `?item`
 - **WHEN** the teacher presses "Select"
 - **THEN** every item row is a label holding a native checkbox, the type and the text, with the accessible name "{type}, {text}", and no row is a button
-- **AND** "Rename", "Preview", every part's "Delete", "Rename", "Up" and "Down", every "Add item", "Add part" and "Select" are not rendered, while the part names, their item counts and the lesson tree stay
+- **AND** every part's "Delete", "Rename", "Up" and "Down", every "Add item" and "Add part" are not rendered, and the head's "Rename", "Preview" and "Select" are not shown: not visible, not focusable and not in the accessibility tree, while the part names, their item counts and the lesson tree stay
 - **AND** `?item` is gone from the address, the editor pane shows its empty text, the bar shows "Selected: 0", "Add to homework" and "Cancel selection", a live region says "Selected: 0", and focus is on the first enabled checkbox, or on "Cancel selection" when there is none
+- **AND** a status message the page showed before, such as "Part added: Words.", is gone
 
 #### Scenario: web-homework/R1-S3 Unsaved work asks "Discard changes?" first
-- **GIVEN** an item with unsaved changes open, and in a second run an open draft that is not saved
+- **GIVEN** an item with unsaved changes open, in a second run an open draft that is not saved, and in a third run an item whose Save is held
 - **WHEN** the teacher presses "Select", presses "Keep editing", presses "Select" again and then "Discard changes"
 - **THEN** after "Keep editing" the mode is not entered, the typed text is kept and focus is on "Select"
-- **AND** after "Discard changes" the mode is entered, the editor is closed and no request has saved the changes or created the draft
+- **AND** after "Discard changes" the mode is entered and the editor is closed, and in the first two runs no request has saved the changes or created the draft
+- **AND** in the third run the question is asked as for a row press, and the Save's answer then changes neither the mode nor the address
 
 #### Scenario: web-homework/R1-S4 Ticking a row counts it and fills it
 - **GIVEN** select mode on a lesson with the items "Fill the gaps" and "Скажи привет" in two parts
@@ -41,11 +43,13 @@ The loaded lesson page SHALL offer a quiet "Select" after "Preview" in the outli
 - **THEN** the checkboxes of the first six are natively disabled and not tab stops, each row shows "Cannot be added: there is nothing to answer." linked to its checkbox by `aria-describedby`, only the box is dimmed, and pressing the row ticks nothing
 - **AND** the checkboxes of the other four are enabled and show no reason
 
-#### Scenario: web-homework/R1-S6 A lesson with nothing to select, and parts not loaded
-- **GIVEN** a lesson whose items are all of display-only types, in a second run one part's items request held, and in a third run one part's items request failed
-- **WHEN** the teacher enters select mode
-- **THEN** in the first run the bar says "Nothing here can be added to homework."
+#### Scenario: web-homework/R1-S6 A lesson with nothing to select, empty, or not loaded
+- **GIVEN** a lesson whose items are all of display-only types; in a second run one part's items request held; in a third run one part's items request failed; in a fourth run a lesson with one part that has no items; and in a fifth run a lesson with no parts
+- **WHEN** the teacher enters select mode, and in the third run presses that part's "Try again" after the backend recovers
+- **THEN** in the first, fourth and fifth runs the bar says "Nothing here can be added to homework."
 - **AND** in the second and third runs that part shows its "Loading…" or its error with "Try again" as outside the mode, the bar does not say "Nothing here can be added to homework.", and once its items have loaded their rows come as checkbox rows
+- **AND** in the third run focus, if still on "Try again", goes to that part's first enabled checkbox, else to the part's head, else to the next part's head, else to "Cancel selection", never to `<body>`
+- **AND** the empty part reads "No items yet." and the lesson with no parts "No parts yet." (Russian «Элементов пока нет.» and «Частей пока нет.»), with no words about a button
 
 #### Scenario: web-homework/R1-S7 "Add to homework" with none or more than 50 ticked
 - **GIVEN** select mode on a lesson with 51 items that can be selected
@@ -65,28 +69,43 @@ The loaded lesson page SHALL offer a quiet "Select" after "Preview" in the outli
 - **THEN** no dialog asks anything, and the lesson page is in its normal state with nothing ticked after a new "Select"
 
 #### Scenario: web-homework/R1-S10 An item that leaves the lesson leaves the selection
-- **GIVEN** a part move still reloading the list of parts, select mode entered meanwhile, and items of two parts ticked, "Selected: 2"
-- **WHEN** the reloaded list no longer holds one of those parts
+- **GIVEN** a part move whose list reload failed, so the list alert with "Try again" is shown, then select mode entered and items of two parts ticked, "Selected: 2"
+- **WHEN** the teacher presses "Try again" and the list no longer holds one of those parts
 - **THEN** its rows are gone and the count reads "Selected: 1"
+- **AND** focus, if still on "Try again" when it goes, moves to "Cancel selection", never to `<body>`
 
 #### Scenario: web-homework/R1-S11 Back or Forward to an item ends the mode
 - **GIVEN** the lesson page at 360 CSS px where the teacher opened an item, went back to the outline with the browser's Back, entered select mode and ticked an item
 - **WHEN** the teacher presses the browser's Forward, which puts `?item` in the address
 - **THEN** the mode ends with no question, that item is shown as outside the mode, and after returning to the outline and pressing "Select" nothing is ticked
 
+#### Scenario: web-homework/R1-S12 "Select" is ignored while a request holds the page
+- **GIVEN** "Theory" picked in a part's picker and the create held, and in a second run a part move and its list reload held
+- **WHEN** the teacher presses "Select"
+- **THEN** nothing changes: the mode is not entered, no question is asked and no request is sent
+- **AND** once the request has answered, "Select" enters the mode
+
+#### Scenario: web-homework/R1-S13 The head row keeps its height, so nothing under the h1 moves
+- **GIVEN** the UI language `ru`, where the three head buttons may stand on two lines, and `en`, at 80rem and at 360 CSS px, with the parts request held, and in a second run failed
+- **WHEN** the page loads (second run: the teacher presses "Try again"), then the teacher presses "Select" and then "Cancel selection"
+- **THEN** what is under the outline head starts at the same height while loading or failed, once loaded, in select mode and after it
+- **AND** while loading or failed the unseen head buttons are not visible, not focusable and not in the accessibility tree
+
 ### Requirement: R2 The teacher adds the selected items to a student's homework
-"Add to homework" SHALL open a dialog to pick a student assigned to the course, then "New homework" (optional title, instruction and due date) or that student's homework with status `new`. A new homework SHALL be one `POST` with the ticked items in outline order; an existing one SHALL get one `PUT` per item in that order. Success SHALL close the dialog, end select mode and say what was added.
+"Add to homework" SHALL open a dialog to pick a student of the course, then "New homework" (optional title, instruction and due date) or that student's homework with status `new`. Submit SHALL send what the form shows: one `POST` with the ticked items in outline order for a new homework, one `PUT` per item in that order for an existing one. Success SHALL close the dialog, end select mode and say what was added. Options SHALL be told apart.
 
 #### Scenario: web-homework/R2-S1 The dialog opens on the student field
-- **GIVEN** select mode with two items ticked, in the course with the assigned students "Anna Smith" and "Boris Ivanov"
+- **GIVEN** select mode with two items ticked, in a course in Russian with the assigned students "Anna Smith" and "Boris Ivanov"
 - **WHEN** the teacher presses "Add to homework"
 - **THEN** a dialog "Add to homework" opens with the select "Student" (its empty first option "Choose a student…", then the students of `GET /api/teacher/courses/{courseId}/students`), the select "Homework" with "New homework" chosen, the fields "Title (optional)", "Instruction (optional)" and "Due date (optional)" (a native date input), and "Cancel" before "Add to homework"
-- **AND** focus is on "Student"
+- **AND** once the students are shown focus is on "Student"
+- **AND** the title and instruction fields carry `lang="ru"`, the course's language
 
 #### Scenario: web-homework/R2-S2 "Homework" offers a new one and the student's new homework
 - **GIVEN** the dialog, and Anna with homework in the order returned: one titled "Week 1" with status `new`, one with no title, created on 2026-12-03, with status `new`, and others `on review`, `returned` and `completed`; the UI language `en`, and `ru` in a second run
 - **WHEN** the teacher chooses Anna, then chooses "Week 1", then chooses Boris
 - **THEN** "Homework" offers "New homework", "Week 1" and "Homework of December 3, 2026" (Russian «Новое задание», "Week 1" and «Задание от 3 декабря 2026 г.») and no others, from `GET .../students/{studentId}/homework`
+- **AND** the option "Week 1" carries the course's `lang`
 - **AND** with "Week 1" chosen the title, instruction and due date fields are gone, and choosing Boris reads his homework and sets "Homework" back to "New homework" with the fields
 
 #### Scenario: web-homework/R2-S3 A new homework is one POST with the items in outline order
@@ -104,12 +123,14 @@ The loaded lesson page SHALL offer a quiet "Select" after "Preview" in the outli
 - **GIVEN** the dialog with "Anna Smith" chosen and two items ticked, for a new homework and in a second run for an existing one
 - **WHEN** every request succeeds
 - **THEN** the dialog closes, select mode ends, focus is on "Select", and a success message reads "Added to homework. Student: Anna Smith. Items: 2." with no link
+- **AND** in a third run, where the list alert of a failed part list reload is shown on the page, the message is shown too
 
 #### Scenario: web-homework/R2-S6 What was typed stays while the mode is on
-- **GIVEN** the dialog with Anna chosen and a title, instruction and due date typed
+- **GIVEN** the dialog with Anna, her homework "Week 1" or "New homework" with a title, instruction and due date typed
 - **WHEN** the teacher presses "Cancel" and opens the dialog again, and in a second run presses Escape and opens it again
-- **THEN** the student, homework, title, instruction and due date are as left, and Anna's homework list is read again
-- **AND** a chosen homework that the new list no longer offers gives way to "New homework"
+- **THEN** the student, homework, title, instruction and due date are as left, and the student list and Anna's homework list are read again
+- **AND** when the new homework list no longer offers the chosen homework, "New homework" is chosen
+- **AND** when the new student list no longer holds Anna, "Student" shows "Choose a student…" and "Homework" "New homework", with the typed title, instruction and date kept
 - **AND** after a successful add, or after "Cancel selection" and a new "Select", the dialog opens with no student, "New homework" and empty fields
 
 #### Scenario: web-homework/R2-S7 While sending, the dialog is locked
@@ -118,17 +139,19 @@ The loaded lesson page SHALL offer a quiet "Select" after "Preview" in the outli
 - **THEN** the button reads "Adding…" with `aria-busy="true"` and keeps its width, the fields, "Cancel" and the close button are disabled, the dialog stays open and only one request has been sent
 
 #### Scenario: web-homework/R2-S8 The student list is loading, empty or failed
-- **GIVEN** the course students request held, in a second run returning no students and in a third run failing
+- **GIVEN** no student kept, and the course students request held, in a second run returning no students and in a third run failing
 - **WHEN** the dialog opens
-- **THEN** in the first run it shows "Loading…" in the field's place and "Add to homework" cannot be used
-- **AND** in the second it shows "No students are assigned to this course yet." with the link "Go to the course"
-- **AND** in the third it shows the alert "The students could not be loaded." with "Try again", which reads them again
+- **THEN** in the first run it shows "Loading…" in the field's place, "Add to homework" cannot be used and focus is on "Cancel"; when the students are ready focus moves to "Student", unless the teacher moved it from "Cancel"
+- **AND** in the second it shows "No students are assigned to this course yet." with the link "Go to the course", and focus is on "Cancel"
+- **AND** in the third it shows the alert "The students could not be loaded." with "Try again", and focus is on "Cancel"
+- **AND** pressing that "Try again" reads them again, with focus on "Cancel" while they load and then on "Student"
 
-#### Scenario: web-homework/R2-S9 The homework list is loading or failed
-- **GIVEN** Anna's homework request held, and in a second run failing
+#### Scenario: web-homework/R2-S9 The homework list is loading, failed or gone
+- **GIVEN** no homework kept, and Anna's homework request held, in a second run failing, and in a third run answering 404 because Anna is no longer assigned to the course
 - **WHEN** the teacher chooses Anna
-- **THEN** "Homework" keeps "New homework" chosen and usable, with its fields
-- **AND** the first run shows "Loading…" under it, and the second the alert "The homework list could not be loaded." with "Try again", which reads it again
+- **THEN** in the first two runs "Homework" keeps "New homework" chosen and usable, with its fields
+- **AND** the first run shows "Loading…" under it, and the second the alert "The homework list could not be loaded." with "Try again", which reads the list again with focus moved to "Homework"
+- **AND** in the third the students are read again, "Student" shows "Choose a student…" without Anna, "Homework" shows "New homework" and no "Try again" is left that can never succeed
 
 #### Scenario: web-homework/R2-S10 Submitting without a student
 - **GIVEN** the dialog with no student chosen
@@ -140,8 +163,20 @@ The loaded lesson page SHALL offer a quiet "Select" after "Preview" in the outli
 - **WHEN** the teacher presses "Add to homework"
 - **THEN** "Enter the full date or clear the field." is shown under "Due date (optional)", focus is on that field and nothing is sent
 
+#### Scenario: web-homework/R2-S12 Options with the same label are told apart
+- **GIVEN** two assigned students named "Anna Smith" with different emails and a third student "Boris Ivanov", and one student's two `new` homework with no title, both created on 2026-12-03 at different times, and two titled "Week 1"
+- **WHEN** the teacher opens the dialog and chooses that student
+- **THEN** the two students read "Anna Smith ({email})", each with its own email from `GET` of the teacher's students (as the assign dialog reads it), and "Boris Ivanov" has none
+- **AND** each homework option of a repeated label adds its creation date and time in brackets, in the UI language, so no two options read the same, and an option with a label of its own adds nothing
+
+#### Scenario: web-homework/R2-S13 Submit sends what the form shows while the lists are read again
+- **GIVEN** the dialog reopened with Anna and "Week 1" kept, and the two list requests held, and in a second run failing
+- **WHEN** the teacher presses "Add to homework", and in the first run the held lists then answer without "Week 1" before the `PUT` answers 409 `ITEM_IN_HOMEWORK`
+- **THEN** in both runs "Student" and "Homework" show Anna and "Week 1", and the `PUT` requests go to her "Week 1"
+- **AND** in the first run the form keeps showing "Week 1" until the submit has ended, and only then shows "New homework"
+
 ### Requirement: R3 Errors, Russian, phones and keyboard
-A refused or failed request SHALL keep the dialog open with its message and focus on the submit button, or on the first field with a field error. A closed lesson SHALL link to the student's page. When a `PUT` fails, the dialog SHALL send no more, list the added items and name the failed one. Select mode and the dialog SHALL work in Russian, at 360 CSS px and by keyboard.
+A refused or failed request SHALL keep the dialog open with its message and focus on the submit button, or on the first field with a field error. A closed lesson SHALL link to the student's page. A 404 SHALL re-read the items and students. A failed `PUT` SHALL stop the loop, list the added items and name the failed one. No answer (none, or 5xx) SHALL claim no outcome. Select mode and the dialog SHALL work in Russian, at 360 CSS px and by keyboard.
 
 #### Scenario: web-homework/R3-S1 A refused item of a new homework is named
 - **GIVEN** the dialog for a new homework with a title typed, and the `POST` answering 409 `ITEM_NOT_ANSWERABLE` with `errors[0].field` `itemIds[1]`, and in a second run 409 `ITEM_IN_HOMEWORK`
@@ -150,16 +185,17 @@ A refused or failed request SHALL keep the dialog open with its message and focu
 - **AND** the dialog stays open, focus is on "Add to homework", and the student, typed values and ticked items are unchanged
 
 #### Scenario: web-homework/R3-S2 A closed lesson links to the student's page
-- **GIVEN** the dialog with "Anna Smith" chosen, and the request answering 409 `LESSON_NOT_OPEN`
+- **GIVEN** the dialog with "Anna Smith" chosen and two items ticked: for a new homework the `POST` answering 409 `LESSON_NOT_OPEN` with `errors[0].field` `itemIds[0]`, and in a second run for "Week 1" the first `PUT` answering 409 `LESSON_NOT_OPEN`
 - **WHEN** the teacher presses "Add to homework"
-- **THEN** the alert says "The lesson is not open for this student." and holds the link "Go to Anna Smith's lessons" to `/teacher/courses/{courseId}/students/{studentId}`
-- **AND** following it opens that page in the same tab
+- **THEN** the alert of the first run reads "“{type}, {text}” cannot be added, so no homework was created. The lesson is not open for this student.", and of the second "Added 0 of 2. “{type}, {text}” was not added. The lesson is not open for this student.", both naming the first item sent
+- **AND** each holds the link "Go to Anna Smith's lessons" to `/teacher/courses/{courseId}/students/{studentId}`, and following it opens that page in the same tab
 
 #### Scenario: web-homework/R3-S3 Limits, a locked homework, other refusals and a gone target
-- **GIVEN** the dialog, and runs answering 409 `HOMEWORK_LIMIT_REACHED`, `HOMEWORK_ITEM_LIMIT_REACHED`, `HOMEWORK_LOCKED` and `ITEM_TEACHER_ONLY`, and 404
+- **GIVEN** two items ticked and these runs: for a new homework the `POST` answering 409 `HOMEWORK_LIMIT_REACHED`, 409 `ITEM_TEACHER_ONLY` for `itemIds[0]`, and 404; for "Week 1" the first `PUT` answering 409 `HOMEWORK_ITEM_LIMIT_REACHED`, 409 `HOMEWORK_LOCKED`, and 404
 - **WHEN** the teacher presses "Add to homework"
-- **THEN** the alerts read in turn "This student already has 100 homework assignments that are not completed.", "A homework can hold no more than 50 items.", "This homework can no longer be changed. Choose another one.", "This item cannot be added (ITEM_TEACHER_ONLY)." and "The student, the homework or an item is no longer available. Check your choice."
-- **AND** in each the dialog stays open, the chosen options are unchanged and focus is on "Add to homework"
+- **THEN** the `POST` alerts read in turn "This student already has 100 homework assignments that are not completed."; "“{type}, {text}” cannot be added, so no homework was created. This item cannot be added (ITEM_TEACHER_ONLY)."; and "The student, the homework or an item is no longer available. Check your choice."
+- **AND** each `PUT` alert starts "Added 0 of 2. “{type}, {text}” was not added." and goes on in turn "A homework can hold no more than 50 items.", "This homework can no longer be changed. Choose another one." and "The student, the homework or an item is no longer available. Check your choice."
+- **AND** in each the dialog stays open, focus is on "Add to homework", and the chosen options are unchanged where the lists still hold them
 
 #### Scenario: web-homework/R3-S4 Field errors stand under their fields
 - **GIVEN** the dialog for a new homework, and the `POST` answering 400 with `TOO_LONG` for `title` and `instruction`
@@ -172,37 +208,48 @@ A refused or failed request SHALL keep the dialog open with its message and focu
 - **THEN** after the first press no third `PUT` is sent, and the alert reads "Added 1 of 3. “{type}, {text}” was not added.", the reason, "Already added:" and the first item, with focus on "Add to homework" and all three still ticked
 - **AND** the second press sends all three again in order, the first answers 200, and the result is that of R2-S5 with "Items: 3."
 
-#### Scenario: web-homework/R3-S6 Any other failure stops the loop too
-- **GIVEN** an existing homework chosen and three items ticked, the first `PUT` failing with no response, and in a second run answering 500
+#### Scenario: web-homework/R3-S6 A PUT with no answer stops the loop and claims nothing
+- **GIVEN** an existing homework chosen and three items ticked, the first `PUT` failing with no response, in a second run answering 500 and in a third the second `PUT` answering 502
 - **WHEN** the teacher presses "Add to homework"
-- **THEN** no second `PUT` is sent, the alert reads "Added 0 of 3. “{type}, {text}” was not added." followed by the client's usual message for that failure, with no "Already added:" list, and focus is on "Add to homework"
+- **THEN** no further `PUT` is sent, the alert reads "Added 0 of 3. No answer came for “{type}, {text}”: it may have been added. Adding again is safe." (third run: "Added 1 of 3. …", with "Already added:" and the first item), and focus is on "Add to homework"
 
-#### Scenario: web-homework/R3-S7 A new homework with no response may exist
-- **GIVEN** a new homework with a title typed, and the `POST` failing with no response
+#### Scenario: web-homework/R3-S7 A new homework with no answer may exist
+- **GIVEN** a new homework with a title typed, and the `POST` failing with no response, in a second run answering 500, in a third 504, and in a fourth with no response and the homework list request failing too
 - **WHEN** the teacher presses "Add to homework"
-- **THEN** the homework list is read again, "New homework" stays chosen with the typed values, the alert says "The homework may have been created. Check the list above." and focus is on "Add to homework"
+- **THEN** the homework list is read again, "New homework" stays chosen with the typed values and focus is on "Add to homework"
+- **AND** in the first three runs the alert says "No answer came from the server. The homework may have been created. Check the list above."
+- **AND** in the fourth it says "No answer came from the server. The homework may have been created." with no words about the list
 
-#### Scenario: web-homework/R3-S8 A failed POST with a response shows the usual message
-- **GIVEN** a new homework, and the `POST` answering 500, and in a second run 403 `CSRF_INVALID`
+#### Scenario: web-homework/R3-S8 Another answered failure of a POST shows the usual message
+- **GIVEN** a new homework, and the `POST` answering 403 `CSRF_INVALID`
 - **WHEN** the teacher presses "Add to homework"
 - **THEN** the alert shows the client's usual message for that answer, the dialog stays open with focus on "Add to homework" and the typed values kept
 
-#### Scenario: web-homework/R3-S9 Leaving the page stops the requests
-- **GIVEN** an existing homework, three items ticked and the first `PUT` held
-- **WHEN** the teacher leaves the page with the browser's Back and the held `PUT` then answers
+#### Scenario: web-homework/R3-S9 Leaving the page or the mode stops the requests
+- **GIVEN** an existing homework, three items ticked and the first `PUT` held, in a second run the same where the browser's Forward would put `?item` in the address, and in a third run a new homework with its `POST` held
+- **WHEN** in the first run the teacher leaves the page with the browser's Back, in the others presses Forward, and the held request then answers
 - **THEN** no further `PUT` is sent, and no message or dialog appears on the page the teacher is on
+- **AND** in the second and third runs the dialog is closed and the mode has ended, with that item shown
 
 #### Scenario: web-homework/R3-S10 The flow reads in Russian
 - **GIVEN** the UI language `ru`, a lesson with a theory item and a gap-fill item "Заполните пропуски", and the student "Анна Иванова"
 - **WHEN** the teacher enters select mode, ticks the item, opens the dialog, submits without a student, and then adds it to a new homework
-- **THEN** the texts read «Выбрать», «Выбрано: 1», «Добавить в домашнее задание», «Отменить выбор», «Нельзя добавить: здесь не нужно отвечать.», «Ученик», «Домашнее задание», «Новое задание», «Название (необязательно)», «Инструкция (необязательно)», «Срок сдачи (необязательно)», «Отмена», «Выберите ученика.» and «Добавлено в домашнее задание. Ученик: Анна Иванова. Элементов: 1.», and no UI text is English
+- **THEN** the texts read «Выбрать», «Выбрано: 1», «Добавить в домашнее задание», «Отменить выбор», «Нельзя добавить: здесь не нужно отвечать.», «Ученик», «Домашнее задание», «Новое задание», «Название (необязательно)», «Инструкция (необязательно)», «Срок сдачи (необязательно)», «Отмена», «Выберите ученика.» and «Добавлено в домашнее задание. Ученик: Анна Иванова. Элементов: 1.», and no UI text is English
 
 #### Scenario: web-homework/R3-S11 The flow fits a 360 px screen
 - **GIVEN** a viewport of 360 CSS px, a long lesson with long Russian item texts and a disabled item, in `en` and in `ru`
 - **WHEN** the teacher enters select mode, scrolls to the end, presses "Add to homework" with none ticked, then ticks an item and opens the dialog
-- **THEN** the page and the dialog have no horizontal scroll and no clipped label, the bar stays above the tab bar with its message, the last row and a focused checkbox are not hidden behind the bars, and the dialog's buttons stand in a column with "Cancel" first
+- **THEN** the page and the dialog have no horizontal scroll and no clipped label, the bar stays above the tab bar with its message, the last row and a focused checkbox are not hidden behind the bars (the reserve follows the bar's measured height, plus the tab bar's), and the dialog's buttons stand in a column with "Cancel" first
 
 #### Scenario: web-homework/R3-S12 The flow works by keyboard
 - **GIVEN** the lesson page at 80rem with a disabled item between two items that can be selected
 - **WHEN** the teacher uses only the keyboard, from "Select" through ticking both, choosing a student and adding a new homework
 - **THEN** in the mode the tab order is the tree, then the enabled checkboxes in outline order, then "Add to homework" and "Cancel selection", Space ticks, the dialog keeps focus inside it, and focus ends on "Select", never on the page body
+
+#### Scenario: web-homework/R3-S13 A 404 reads the items and students again
+- **GIVEN** two items ticked and a title typed: in a first run a new homework where one ticked item was deleted elsewhere; in a second "Week 1" where the student was unassigned elsewhere; in a third a new homework where both ticked items were deleted
+- **WHEN** the teacher presses "Add to homework", the request answers 404, and in the first and third runs the teacher presses it again
+- **THEN** after the 404 the lesson's items and the course's students are read again, and the alert of R3-S3 stays
+- **AND** in the first run the deleted item's row is gone, the count is 1, the title is kept, and the second `POST` holds only the other item
+- **AND** in the second run "Student" shows "Choose a student…", "Homework" "New homework", and the typed title is kept
+- **AND** in the third run nothing is sent the second time and the dialog shows "Choose at least one item."

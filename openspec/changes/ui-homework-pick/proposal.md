@@ -48,13 +48,34 @@ Where no reason is given, the easiest option to undo was taken. Option letters a
 - **D14** A refusal is a danger message above the footer, focus stays on the submit button; 400 field errors go under their fields with focus on the first. `LESSON_NOT_OPEN` has the link "Go to {{name}}'s lessons" in the same tab (the selection is lost; the issue names a plain link).
 - **D15** Existing homework: `PUT` one by one in order, stop at the first failure of any kind; list the added items and name the failed one with its error; the page selection stays whole and a retry resends all (an item already in it answers 200). Other option: untick the added ones. The loop stops when the page is left. While sending, the dialog cannot be closed and a second submit does nothing.
 - **D16** `HOMEWORK_LOCKED` or 404 does not change the chosen option; the homework list is read again when the student is chosen or the dialog is opened.
-- **D17** A `POST` with no response: read the homework list again, keep "New homework" chosen and say that the homework may have been created (`POST` is not idempotent).
+- **D17** (changed by D34) A `POST` with no response: read the homework list again, keep "New homework" chosen and say that the homework may have been created (`POST` is not idempotent).
 - **D18** Success: the dialog closes, the mode ends, focus goes to "Select", a success message "Added to homework. Student: {{name}}. Items: {{count}}.", no link (no homework page until #492).
 - **D19** Copy: the en/ru list of the research's design question 12, as written (design.md "Copy").
 - **D20** (replaces the first D20) MODIFIED: `web-content-items` R1 and R21 and `web-content-structure` R9 and R20, each only where its text or scenarios name the head order or need the D21 clause; `web-content-items` R14 is added, because R14-S1 and R14-S9 name the head's "Rename" then "Preview". Open PRs modify `web-content-structure` R5 and R8 only (#976) and no `web-content-items` requirement: no overlap (checked 2026-12-24).
 - **D21** The MODIFIED requirement texts also say in one clause that select mode (web-homework R1) hides or replaces the controls they name; requirements that need no other change (`web-content-items` R2) are not modified, web-homework R1 states the exception.
 - **D22** A browser Back or Forward that puts `?item` in the address while the mode is on ends the mode, drops the selection and shows that item as today.
 - **D23** Accepted details: a kept homework no longer offered falls back to "New homework"; a bar message clears when the ticked count changes; entering announces "Selected: 0"; `{{item}}` in messages is "{type}, {text}"; `?item` is removed by replacing the history entry.
+
+### Decisions D24-D37 on the spec critic's findings, each decided by the main agent on the engineer's delegation
+
+F numbers are the findings of `frontend-spec-critic-1`.
+
+- **D24** (F1) "Select" is ignored while "Add part" is ignored and while an item create runs. A Save in flight or unsaved changes go through the leave guard as a row press does. Forward or Back that ends the mode also closes an open dialog; a running `PUT` loop stops after the request in flight, as when the page is left, and no answer is reported.
+- **D25** (F2) In the mode the focus fallbacks "Add item", "Add part" and the hidden head actions become: the part's first enabled checkbox, else the part's head, else the next part's head, else "Cancel selection"; never `<body>`.
+- **D26** (F3) In the mode the empty texts are "No items yet." and "No parts yet." without the clause about the button (new keys; `ru` takes the first sentence of the existing texts).
+- **D27** (F4; options: reserve two lines in `ru`; move "Select"; relax the claim) While the lesson loads or is retried the head lays out the same three buttons unseen (`visibility: hidden`: not focusable, not in the accessibility tree), so the row has its final height in every language and width, one or two lines, and nothing moves; R20-S14 and R21-S2 keep their THEN. In select mode the row is kept the same way, so nothing moves on entering or leaving (F14). `ru` may show two lines. Reason: easiest to undo, weakens nothing. **ENGINEER MUST LOOK.**
+- **D28** (F14) "Select" is a word without an icon: every icon has a fixed meaning in the design code, none means "select", and A1 allows no other design-code edit. A logged departure from "icon + word" of page-level quiet actions.
+- **D29** (F5) Each run of R3-S2 and R3-S3 states the kind of homework, the ticked items and the full alert text. For a new homework: "“x” cannot be added, so no homework was created." and the reason; for an existing one: "Added n of N. “x” was not added." and the reason.
+- **D30** (F6) On a 404 of the `POST` or a `PUT` the lesson's items and the course's students are read again: a vanished item leaves the selection (D8), a vanished student is reset to "Choose a student…" and Homework to "New homework", typed fields stay. The chosen homework is not changed (D16). A 404 of the homework list read also reads the students again, so "Try again" is never endless.
+- **D31** (F7) Two students with one name get their email in the option, from the same read `AssignStudentDialog` uses. Two homework options with one label get the creation date and time added.
+- **D32** (F8) Dialog focus: "Cancel" while students load, when there are none and when the load failed; to "Student" when they are ready if focus is still on "Cancel" by the dialog's own doing; after "Try again" of the students to "Cancel" and then "Student"; after "Try again" of the homework list to "Homework".
+- **D33** (F9) What the form shows is what submit sends. On reopen the kept student and homework stay shown while the lists are read again and when that read fails; when it succeeds, a student no longer listed resets as in D30, a homework no longer offered becomes "New homework". An answer of these reads that comes while a submit runs is applied after it. Without a kept homework "New homework" is chosen while the list loads.
+- **D34** (F11, changes D17) "No answer" is no status or a 5xx. `POST`: "No answer came from the server. The homework may have been created." and, only when the list was read again, "Check the list above.". `PUT`: "Added n of N. No answer came for “x”: it may have been added." and that adding again is safe. `ru` in the same neutral tone.
+- **D35** (F12) Entering the mode clears the page's status message; the success message is shown also while the parts-reload alert is up.
+- **D36** (F15) The scroll reserve is the bar's measured height plus the tab bar's, not `--action-bar-height`.
+- **D37** (F18) Typed Title and Instruction and homework titles in options carry the course's `lang`.
+
+The other findings (F10, F13, F16, F17) are fixed as the critic wrote them.
 
 ### Research angles
 
@@ -75,12 +96,12 @@ One angle, `frontend-researcher` (lesson page, homework API, shared components, 
 
 ### Modified Capabilities
 
-- `web-content-items`: R1 (tab order; a row in select mode), R14 (tab order around the first skip link), R21 (the head row and its order).
+- `web-content-items`: R1 (tab order; a row and focus targets in select mode), R14 (tab order around the first skip link), R21 (the head row and its order).
 - `web-content-structure`: R9 (tab order; select mode), R20 (keyboard order; select mode).
 
 ## Impact
 
-- `frontend/src`: `LessonPage`, `ItemRows`, `Choice`, `TextInput`, a new dialog and `api/homework.ts`, `en.json`, `ru.json`; new tests, and "Select" added to existing tests that spell out the head order (design.md).
+- `frontend/src`: `LessonPage`, `ItemRows`, `BuilderHeader`, `Choice`, `Select`, `TextInput`, a new dialog (which also reads the teacher's students) and `api/homework.ts`, `en.json`, `ru.json`; new tests, and "Select" added to existing tests that spell out the head order (design.md).
 - `scripts/check-scenario-coverage.sh`: `web-homework` added to `FRONTEND_CAPABILITIES`.
 - No backend, API, migration or dependency change.
 
