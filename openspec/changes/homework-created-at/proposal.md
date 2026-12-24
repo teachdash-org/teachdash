@@ -38,5 +38,5 @@ Backend only: the two student queries, their records, response DTOs and controll
 
 ## Out of scope
 
-- The "Homework of <created date>" text in the UI (`web-homework` R11).
+- The "Homework of <created date>" text in the UI (`web-homework` R11), noted on #495.
 - The teacher's responses and `homework` R1.
