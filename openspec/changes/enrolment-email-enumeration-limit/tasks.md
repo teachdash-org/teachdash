@@ -16,7 +16,7 @@
 
 - [x] 3.1 `TeacherLookupLimiter` in `enrolment/domain` and the properties `teachdash.rate-limit.teacher-lookup.max`
   and `.window` (default 30 and `1h`) as in design.md; verify with a unit check of the window start at the first counted refusal and
-  `max-keys`, if the tests of pass 1 do not cover them. (Window start is covered by R19-S5/S6 tests; max-keys is the copied TeacherMailLimiter logic, not unit-tested here.)
+  `max-keys`, if the tests of pass 1 do not cover them. (Window start is covered by R19-S5/S6 tests; the window start, `max-keys` eviction and reset after expiry are also unit-tested in `TeacherLookupLimiterTest`.)
 - [x] 3.2 Check before the lookup and count on one of the three refusals (no give-back) in
   `StudentRegistrationService`, for the single add and each bulk line, under the teacher lock; verify with R19-S1 to R19-S12, the existing R1, R16 and R17 tests without an edit, and
   the full backend test suite. Existing tests are expected to stay green (no test makes 30 refusals by one teacher);
