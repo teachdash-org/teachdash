@@ -4,9 +4,9 @@
 
 One test per scenario with `@DisplayName("[<ID>] ...")`, in `com.teachdash.notifications`. No stubs and no migration are needed: the tests name the types as strings. Data is created directly or through existing endpoints. In pass 1 no earlier notification exists and the send does not wait for the teacher's row, so a test never asserts either in its setup: a GIVEN notification (`R4-S2`, `R5-S5`, `R5-S7`) and the seen wait (`R4-S6`) are recorded and asserted in the THEN step.
 
-- [ ] 1.1 Write `notifications/R1-S10` and `R1-S11` (in the producer test or a new class); verify both pass at once
-- [ ] 1.2 Prove them by mutation, each applied alone and then reverted: no `add` in `LessonAccessService.open` -> both red; the result of the access insert ignored -> both red
-- [ ] 1.3 Write `notifications/R4-S1`..`R4-S6` in a new test class; verify each fails at its THEN
+- [x] 1.1 Write `notifications/R1-S10` and `R1-S11` (in the producer test or a new class); verify both pass at once
+- [x] 1.2 Prove them by mutation, each applied alone and then reverted: no `add` in `LessonAccessService.open` -> both red; the result of the access insert ignored -> both red
+- [x] 1.3 Write `notifications/R4-S1`..`R4-S6` in a new test class; verify each fails at its THEN
 - [ ] 1.4 Write `notifications/R5-S1`..`R5-S7` in a new test class; verify each fails at its THEN
 - [ ] 1.5 Write `notifications/R5-S8`..`R5-S11` (refusals, rollback, parallel and waiting calls); verify each fails at its THEN (`R5-S8` and `R5-S11` on their control create: their refusals already hold)
 - [ ] 1.6 Verify `scripts/check-scenario-coverage.sh` passes and `spotlessCheck` is clean; write `.agents/reports/notifications-homework-events/stubs.md` (no stubs, no migration, how each test fails, the mutations of 1.2) for the PR description
