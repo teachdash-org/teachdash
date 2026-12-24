@@ -7730,6 +7730,13 @@ test('[web-content-items/R8-S35] Leaving while a Save runs asks first, and a lat
     await expect(form.text, code).toHaveValue('Item C')
     await expect(form.note, code).toHaveText(en.items.editor.note.saved)
     expect(server.lists, code).toBe(lists)
+    if (code === '404') {
+      // and B's row leaves, the count follows, with no alert anywhere
+      await expect(itemRow(page, 'i2'), code).toHaveCount(0)
+      await countOf(page, '2\u00a0items')
+      await expect(page.getByRole('alert'), code).toHaveCount(0)
+      continue
+    }
     if (code !== '200') {
       // and a failure is dropped: B's row keeps its saved text
       await expect(itemRow(page, 'i2'), code).not.toContainText('Hello!')

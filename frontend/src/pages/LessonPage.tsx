@@ -656,11 +656,13 @@ function LessonView({
     partId: string,
     moveFocus = true,
   ): Promise<boolean> {
+    // The not-found state: a late 404 of a list read asks for nothing (R9-S44).
+    if (notFoundShown.current) return true
     const shown = parts
     partListReads.current++
     const result = await reloadParts()
     partListReads.current--
-    if (result === 'gone') return true
+    if (result === 'gone' || notFoundShown.current) return true
     if (!mounted.current || !Array.isArray(result) || shown === undefined) {
       return false
     }
@@ -706,7 +708,7 @@ function LessonView({
   }
 
   function onCreated(created: Part) {
-    if (!mounted.current) return
+    if (!mounted.current || notFoundShown.current) return
     // A part created now has no items: it is ready and empty, with no items request.
     items.placeEmpty(created.id)
     // A reload that started earlier must not bring the old list back.
@@ -725,7 +727,7 @@ function LessonView({
   }
 
   function onRenamed(renamed: Part) {
-    if (!mounted.current) return
+    if (!mounted.current || notFoundShown.current) return
     partsSeq.current++
     reveal.markAction(renamed.id)
     setParts((current) =>
@@ -737,7 +739,7 @@ function LessonView({
 
   // Delete answered 404 or rename answered 404: the part is already gone.
   function onPartGone(goneId: string, close: () => void, renamed = false) {
-    if (!mounted.current) return
+    if (!mounted.current || notFoundShown.current) return
     lock.current = 'reload'
     // An edited draft of the part is no row the delete answer takes: it shows the gone state
     // with its typed text (R17-S10).
@@ -785,7 +787,7 @@ function LessonView({
   }
 
   function onDeleted(deleted: Part) {
-    if (!mounted.current || parts === undefined) return
+    if (!mounted.current || notFoundShown.current || parts === undefined) return
     dropSelectionOf(deleted.id)
     lock.current = 'reload'
     focusAfterGone(parts, deleted.id)
@@ -818,6 +820,10 @@ function LessonView({
       failure = caught
     }
     if (!mounted.current) return
+    if (notFoundShown.current) {
+      lock.current = undefined
+      return
+    }
     const partGone = failure !== undefined && isNotFound(failure)
     if (partGone) {
       dropGone(part.id)
@@ -827,7 +833,7 @@ function LessonView({
     }
     const result = await reloadParts()
     void releaseLock('move')
-    if (!mounted.current || result === 'gone') return
+    if (!mounted.current || result === 'gone' || notFoundShown.current) return
     if (moved && Array.isArray(result)) {
       setStatus({
         kind: 'moved',
@@ -1421,6 +1427,10 @@ function LessonView({
     } catch (caught) {
       failure = caught
     }
+    if (notFoundShown.current) {
+      release()
+      return
+    }
     const partLeft =
       created === undefined && isNotFound(failure) && mounted.current
         ? await reloadPartsFor(partId)
@@ -1501,6 +1511,10 @@ function LessonView({
       failure = caught
     }
     if (!mounted.current) return
+    if (notFoundShown.current) {
+      release()
+      return
+    }
     const itemGone = failure !== undefined && isNotFound(failure)
     // The row that takes the focus the gone item leaves: the next, else the previous.
     const neighbour = rows[index + 1]?.id ?? rows[index - 1]?.id
@@ -1538,6 +1552,10 @@ function LessonView({
       setMoveFailedFor(item.id)
     }
     const reloaded = await items.reload(partId, itemGone)
+    if (notFoundShown.current) {
+      release()
+      return
+    }
     // The items answered 404: the part may be gone too (R3-S28).
     const partLeft =
       reloaded === 'notFound' && mounted.current
@@ -1670,6 +1688,7 @@ function LessonView({
   // only while no delete of its own runs, and it opens only while no item or part request
   // runs, so the guard is free here; were it not, the answer is dropped.
   function openItemGone(target: NonNullable<typeof deletingItem>) {
+    if (notFoundShown.current) return
     const started = startItemDelete(target)
     if (!started) return
     void finishItemDelete(target, started.neighbour, true, started.release)
@@ -2096,7 +2115,7 @@ function LessonView({
       partId,
       (list) => !acting() || list.some((entry) => entry.id === run.itemId),
     )
-    if (!mounted.current || !acting()) return 'left'
+    if (!mounted.current || notFoundShown.current || !acting()) return 'left'
     const listed = Array.isArray(answer)
       ? answer.find((entry) => entry.id === run.itemId)
       : undefined
@@ -2132,7 +2151,7 @@ function LessonView({
     release()
     if (saveRun.current === run) saveRun.current = undefined
     // The gone state puts focus on "Close item" itself.
-    if (!mounted.current || shown === 'gone') return
+    if (!mounted.current || shown === 'gone' || notFoundShown.current) return
     pendingFocus.set(() => {
       const active = document.activeElement
       if (active === null || active === document.body || active === started) {
@@ -2356,6 +2375,12 @@ function LessonView({
     } catch (caught) {
       failure = caught
     }
+    if (notFoundShown.current) {
+      firstSave.current = undefined
+      release()
+      setSavingItem(undefined)
+      return
+    }
     const open = isOpen('new')
     const partLeft =
       created === undefined && open && isNotFound(failure) && mounted.current
@@ -2421,6 +2446,39 @@ function LessonView({
     return true
   }
 
+  // The row of a left item that is gone leaves with no alert. Only focus on that row moves,
+  // by the delete rule: the next row of the part, else the previous, else its "Add item". In
+  // select mode the row is a checkbox: the next enabled one of the part, else the previous,
+  // else "Cancel selection".
+  function removeLeftRow(partId: string, itemId: string) {
+    const focused = document.activeElement
+    const row = focused?.closest<HTMLElement>('[data-item-id]')
+    if (row?.dataset.itemId === itemId) {
+      const selectRow = focused instanceof HTMLInputElement
+      const rows = new Map(
+        Array.from(
+          row.closest('ul')!.querySelectorAll<HTMLElement>('[data-item-id]'),
+          (element) => [element.dataset.itemId!, element],
+        ),
+      )
+      const neighbour = nextSurviving(
+        [...rows.keys()],
+        itemId,
+        (id) => !selectRow || rows.get(id)!.querySelector(':enabled') !== null,
+      )
+      if (selectRow) {
+        const box = neighbour
+          ? rows.get(neighbour)!.querySelector('input')
+          : null
+        pendingFocus.set(() => (box ?? cancelSelect.current)?.focus())
+      } else {
+        deleteFocus.current = { partId, neighbour }
+      }
+      setSettled((count) => count + 1)
+    }
+    items.remove(partId, itemId, false)
+  }
+
   async function onSave(
     form: HTMLFormElement,
     fromBanner = false,
@@ -2459,8 +2517,10 @@ function LessonView({
     } catch (caught) {
       failure = caught
     }
-    if (!mounted.current) {
+    if (!mounted.current || notFoundShown.current) {
       release()
+      if (saveRun.current === run) saveRun.current = undefined
+      setSavingItem(undefined)
       return
     }
     const open = !run.left && isOpen(run.itemId)
@@ -2474,6 +2534,11 @@ function LessonView({
     setSavingItem(undefined)
     saveFocus.endRequest(fromBanner)
     if (answer) items.replaceItem(partId, answer)
+    // Left and not open again, and gone: its row goes (R8-S35, R8-S38).
+    if (answer === undefined && isNotFound(failure) && !isOpen(run.itemId)) {
+      removeLeftRow(partId, run.itemId)
+      return
+    }
     if (!open) return
     if (conflicted) {
       setConflict({ itemId: run.itemId, state: 'listing' })

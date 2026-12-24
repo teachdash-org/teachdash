@@ -2178,3 +2178,435 @@ test('[web-content-items/R1-S43] After a Save answered 404 and a parts answer wi
   expect(fetchMock.mock.calls.length).toBe(sent)
   expect(gonePartAlert()).toBeNull()
 })
+
+// A Save left while it runs that then answers 404 (R8-S35, R8-S38, R8-S39): B of
+// "Vocabulary" was deleted elsewhere. Every `PATCH` of B answers 404 once released.
+const theoryRows = (...letters: string[]) =>
+  letters.map((letter, index) =>
+    item(
+      letter.toLowerCase(),
+      'theory',
+      { text: `Item ${letter}` },
+      { position: index + 1 },
+    ),
+  )
+const gapRow = (id: string, position: number) =>
+  item(
+    id,
+    'gap-fill',
+    {
+      segments: [
+        { type: 'text', text: `Gap ${id.toUpperCase()} ` },
+        { type: 'gap', answers: ['cat'] },
+      ],
+    },
+    { position },
+  )
+const statusLines = () =>
+  screen.queryAllByRole('status').map((status) => status.textContent)
+const vocabularyRow = (name: RegExp) =>
+  within(screen.getByRole('list', { name: 'Items in “Vocabulary”' })).getByRole(
+    'button',
+    { name },
+  )
+const reads = () => fetchMock.mock.calls.length
+const drain = () =>
+  act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
+
+async function holdSave(items: unknown[], query: string) {
+  const held = gate()
+  backend(items, undefined, {
+    [`PATCH ${itemsPath}/b`]: async () => {
+      await held.opened
+      return problem(404)
+    },
+  })
+  open(query)
+  if (!query) fireEvent.click(vocabularyRow(/Item B$/))
+  await waitFor(() => expect(titleField()).toBeTruthy())
+  fireEvent.change(titleField(), { target: { value: 'typed' } })
+  fireEvent.click(saveButton())
+  return async () => {
+    held.release()
+    await drain()
+  }
+}
+
+function confirmDiscard() {
+  fireEvent.click(
+    within(screen.getByRole('dialog')).getByRole('button', {
+      name: en.items.discard.confirm,
+    }),
+  )
+}
+
+test.each([
+  ['the next row', ['A', 'B', 'C'], /Item C$/],
+  ['the previous row', ['A', 'B'], /Item A$/],
+  ['the only item', ['B'], undefined],
+])(
+  '[web-content-items/R8-S38] A late 404 that removes the focused row on a phone moves focus: %s',
+  async (_run, letters, target) => {
+    // given the outline after the back button and "Discard changes", focus on the row of B
+    setWide(false)
+    const release = await holdSaveOnPhone(theoryRows(...letters))
+    const statuses = statusLines()
+    const sent = reads()
+
+    // when the PATCH answers 404
+    await release()
+
+    // then the row of B leaves, the count follows and focus is on the neighbour, with no
+    // banner, no announcement and no request
+    expect(screen.queryByRole('button', { name: /Item B$/ })).toBeNull()
+    const left = letters.length - 1
+    expect(
+      screen.getByText(`${left} ${left === 1 ? 'item' : 'items'}`),
+    ).toBeTruthy()
+    await waitForFocus(() =>
+      target
+        ? vocabularyRow(target)
+        : screen.getByRole('button', { name: en.items.add }),
+    )
+    if (!target) expect(screen.getByText(en.items.empty)).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(statusLines()).toEqual(statuses)
+    expect(reads()).toBe(sent)
+    expect(listed.search).toBe('')
+  },
+)
+
+async function holdSaveOnPhone(items: unknown[]) {
+  const held = gate()
+  backend(items, undefined, {
+    [`PATCH ${itemsPath}/b`]: async () => {
+      await held.opened
+      return problem(404)
+    },
+  })
+  render(
+    <MemoryRouter initialEntries={['/teacher/courses/c1/lessons/l1']}>
+      <App />
+      <SearchProbe />
+    </MemoryRouter>,
+  )
+  await rows()
+  fireEvent.click(vocabularyRow(/Item B$/))
+  await waitFor(() => expect(textArea().value).toBe('Item B'))
+  fireEvent.change(titleField(), { target: { value: 'typed' } })
+  fireEvent.click(saveButton())
+  fireEvent.click(screen.getByRole('button', { name: 'Back: Greetings' }))
+  confirmDiscard()
+  await waitForFocus(() => vocabularyRow(/Item B$/))
+  return async () => {
+    held.release()
+    await drain()
+  }
+}
+
+test('[web-content-items/R8-S38] A late 404 that removes the focused row from 80rem moves focus to the next row and keeps the selection', async () => {
+  // given C chosen over the held Save of B, then focus moved back to the row of B
+  const release = await holdSave(theoryRows('A', 'B', 'C'), '?item=b')
+  fireEvent.click(vocabularyRow(/Item C$/))
+  confirmDiscard()
+  await waitFor(() => expect(textArea().value).toBe('Item C'))
+  act(() => vocabularyRow(/Item B$/).focus())
+  const statuses = statusLines()
+  const sent = reads()
+
+  // when the PATCH answers 404
+  await release()
+
+  // then
+  expect(screen.queryByRole('button', { name: /Item B$/ })).toBeNull()
+  expect(screen.getByText('2 items')).toBeTruthy()
+  await waitForFocus(() => vocabularyRow(/Item C$/))
+  expect(vocabularyRow(/Item C$/).getAttribute('aria-current')).toBe('true')
+  expect(textArea().value).toBe('Item C')
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(statusLines()).toEqual(statuses)
+  expect(reads()).toBe(sent)
+})
+
+test('[web-content-items/R8-S35] A late 404 of a left Save removes the row and moves no focus that is elsewhere', async () => {
+  // given C chosen over the held Save of B, with focus on the row of C
+  const release = await holdSave(theoryRows('A', 'B', 'C'), '?item=b')
+  fireEvent.click(vocabularyRow(/Item C$/))
+  confirmDiscard()
+  await waitFor(() => expect(textArea().value).toBe('Item C'))
+  act(() => vocabularyRow(/Item C$/).focus())
+  const statuses = statusLines()
+  const sent = reads()
+
+  // when
+  await release()
+
+  // then
+  expect(screen.queryByRole('button', { name: /Item B$/ })).toBeNull()
+  expect(screen.getByText('2 items')).toBeTruthy()
+  expect(document.activeElement).toBe(vocabularyRow(/Item C$/))
+  expect(textArea().value).toBe('Item C')
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(statusLines()).toEqual(statuses)
+  expect(reads()).toBe(sent)
+})
+
+test.each([
+  [
+    'the next enabled checkbox, past a disabled one',
+    [gapRow('a', 1), gapRow('b', 2), theoryRows('C')[0], gapRow('d', 4)],
+    /Gap D/,
+  ],
+  [
+    'the previous enabled checkbox',
+    [gapRow('a', 1), gapRow('b', 2), theoryRows('C')[0]],
+    /Gap A/,
+  ],
+  [
+    '"Cancel selection"',
+    [theoryRows('A')[0], gapRow('b', 2), theoryRows('C')[0]],
+    undefined,
+  ],
+])(
+  '[web-content-items/R8-S38] A late 404 that removes the focused checkbox in select mode moves focus to %s',
+  async (_run, items, target) => {
+    // given "Select" pressed over the held Save of B, B ticked with focus on its checkbox
+    const release = await holdSave(items, '?item=b')
+    fireEvent.click(
+      screen.getByRole('button', { name: en.homeworkSelect.start }),
+    )
+    confirmDiscard()
+    const box = await screen.findByRole('checkbox', { name: /Gap B/ })
+    fireEvent.click(box)
+    act(() => box.focus())
+    expect(
+      screen.getByText('Selected: 1', { selector: 'p, span' }),
+    ).toBeTruthy()
+
+    // when the PATCH answers 404
+    await release()
+
+    // then
+    expect(screen.queryByRole('checkbox', { name: /Gap B/ })).toBeNull()
+    await waitForFocus(() =>
+      target
+        ? screen.getByRole('checkbox', { name: target })
+        : screen.getByRole('button', { name: en.homeworkSelect.cancel }),
+    )
+    expect(
+      screen.getByText('Selected: 0', { selector: 'p, span' }),
+    ).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
+  },
+)
+
+test('[web-content-items/R8-S39] A late 404 changes nothing when the same item is open again', async () => {
+  // given C chosen over the held Save of B, then B again
+  const release = await holdSave(theoryRows('A', 'B', 'C'), '?item=b')
+  fireEvent.click(vocabularyRow(/Item C$/))
+  confirmDiscard()
+  await waitFor(() => expect(textArea().value).toBe('Item C'))
+  fireEvent.click(vocabularyRow(/Item B$/))
+  await waitFor(() => expect(textArea().value).toBe('Item B'))
+  act(() => vocabularyRow(/Item B$/).focus())
+  const statuses = statusLines()
+  const sent = reads()
+
+  // when the PATCH of the left Save answers 404
+  await release()
+
+  // then nothing changes
+  expect(screen.getByText('3 items')).toBeTruthy()
+  expect(vocabularyRow(/Item B$/).getAttribute('aria-current')).toBe('true')
+  expect(document.activeElement).toBe(vocabularyRow(/Item B$/))
+  expect(textArea().value).toBe('Item B')
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(statusLines()).toEqual(statuses)
+  expect(reads()).toBe(sent)
+
+  // and the next Save of B answers 404 and shows the gone state
+  fireEvent.change(titleField(), { target: { value: 'again' } })
+  fireEvent.click(saveButton())
+  await waitFor(() =>
+    expect(goneBanner().textContent).toContain(en.items.editor.gone.message),
+  )
+})
+
+// The alert "This item no longer exists" above the rows of "Vocabulary" (R3-S13): the move of
+// B answers 404 and the list that follows is without B. `dialogues` adds the second part.
+const listsOfP2 = 'teacher/courses/c1/lessons/l1/parts/p2/items'
+async function goneAlert(
+  routes: Record<string, Route> = {},
+  {
+    dialogues = false,
+    registry = undefined as AnyItemTypeEntry[] | undefined,
+  } = {},
+) {
+  let lists = 0
+  backend(theoryRows('A', 'B', 'C'), undefined, {
+    [`GET ${itemsPath}`]: () =>
+      json(++lists === 1 ? theoryRows('A', 'B', 'C') : theoryRows('A', 'C')),
+    [`PATCH ${itemsPath}/b/position`]: () => problem(404),
+    ...(dialogues
+      ? {
+          'GET teacher/courses/c1/lessons/l1/parts': () =>
+            json([
+              { id: 'p1', title: 'Vocabulary', position: 1 },
+              { id: 'p2', title: 'Dialogues', position: 2 },
+            ]),
+          [`GET ${listsOfP2}`]: () =>
+            json(theoryRows('X', 'Y').map((row) => ({ ...row }))),
+        }
+      : {}),
+    ...routes,
+  })
+  open('?item=b', registry)
+  await waitFor(() => expect(textArea().value).toBe('Item B'))
+  fireEvent.click(within(pane()).getByRole('button', { name: /^Up:/ }))
+  await screen.findByText(en.items.errors.gone)
+  await drain()
+}
+const goneNotice = () => screen.queryByText(en.items.errors.gone)
+const partOf = (name: string) =>
+  within(screen.getByRole('heading', { level: 2, name }).closest('li')!)
+const pickIn = (part: string, entry: RegExp) => {
+  fireEvent.click(partOf(part).getByRole('button', { name: en.items.add }))
+  fireEvent.click(
+    within(screen.getByRole('list', { name: en.items.picker.label })).getByRole(
+      'button',
+      { name: entry },
+    ),
+  )
+}
+const theoryName = new RegExp(`^${escape(en.items.types.theory.full)}`)
+
+test('[web-content-items/R1-S44] A create in the part takes the alert "This item no longer exists" away', async () => {
+  // given the alert above the rows of "Vocabulary"
+  const created = item('n', 'theory', { text: 'New' }, { position: 3 })
+  await goneAlert({ [`POST ${itemsPath}`]: () => json(created, 201) })
+
+  // when "Theory" is picked and the create answers 201
+  pickIn('Vocabulary', theoryName)
+
+  // then the alert is gone, the new item is the last row and selected, with only "Item added."
+  await waitFor(() => expect(screen.getByText(en.items.created)).toBeTruthy())
+  await waitFor(() => expect(goneNotice()).toBeNull())
+  const listedRows = await rows()
+  expect(listedRows).toHaveLength(3)
+  expect(listedRows[2].getAttribute('aria-current')).toBe('true')
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(statusLines().filter(Boolean)).toEqual([en.items.created])
+})
+
+test('[web-content-items/R1-S44] The first Save of a draft takes the alert away', async () => {
+  // given the alert above the rows and a draft of "Vocabulary" open
+  const draftEntry = {
+    ...theoryEntry,
+    initialPayload: () => null,
+    draftPayload: () => ({ text: '' }),
+  }
+  const created = item('n', 'theory', { text: 'New' }, { position: 3 })
+  await goneAlert(
+    { [`POST ${itemsPath}`]: () => json(created, 201) },
+    { registry: [draftEntry as AnyItemTypeEntry] },
+  )
+  pickIn('Vocabulary', theoryName)
+  fireEvent.change(textArea(), { target: { value: 'New' } })
+  expect(goneNotice()).toBeTruthy()
+
+  // when "Save" is pressed and answers 201
+  fireEvent.click(saveButton())
+
+  // then
+  await waitFor(() => expect(screen.getByText(en.items.created)).toBeTruthy())
+  await waitFor(() => expect(goneNotice()).toBeNull())
+})
+
+test('[web-content-items/R1-S44] A failed create and a create in another part leave the alert', async () => {
+  // given the alert above the rows of "Vocabulary", two parts
+  await goneAlert(
+    {
+      [`POST ${itemsPath}`]: () => problem(500, 'INTERNAL_ERROR'),
+      [`POST ${listsOfP2}`]: () =>
+        json(item('n', 'theory', { text: 'New' }, { position: 3 }), 201),
+    },
+    { dialogues: true },
+  )
+
+  // when the create in "Vocabulary" answers 500
+  pickIn('Vocabulary', theoryName)
+
+  // then the picker shows its banner and the alert stays
+  await waitFor(() => expect(screen.getByText(en.errors.generic)).toBeTruthy())
+  expect(goneNotice()).toBeTruthy()
+
+  // and a create in "Dialogues" leaves it where it is
+  pickIn('Dialogues', theoryName)
+  await waitFor(() => expect(screen.getByText(en.items.created)).toBeTruthy())
+  expect(goneNotice()).toBeTruthy()
+})
+
+test.each([
+  ['answers 200', 200],
+  ['fails with 500', 500],
+])(
+  '[web-content-items/R1-S45] The next items list of the part, which %s, takes the alert away',
+  async (_run, status) => {
+    // given the alert shown after its list answer
+    let lists = 0
+    await goneAlert({
+      [`GET ${itemsPath}`]: () => {
+        lists++
+        if (lists === 1) return json(theoryRows('A', 'B', 'C'))
+        if (lists === 2) return json(theoryRows('A', 'C'))
+        return status === 200
+          ? json(theoryRows('C', 'A'))
+          : problem(500, 'INTERNAL_ERROR')
+      },
+      [`PATCH ${itemsPath}/c/position`]: () =>
+        json(item('c', 'theory', { text: 'Item C' })),
+    })
+    fireEvent.click(vocabularyRow(/Item C$/))
+    await waitFor(() => expect(textArea().value).toBe('Item C'))
+
+    // when "Up" is pressed and the move and the list after it answer
+    fireEvent.click(within(pane()).getByRole('button', { name: /^Up:/ }))
+    await waitFor(() => expect(lists).toBe(3))
+    await drain()
+
+    // then the alert is gone, and on a failure the reload alert replaces it
+    expect(goneNotice()).toBeNull()
+    if (status === 500) {
+      expect(screen.getByRole('alert').textContent).toContain(
+        en.items.loadFailed,
+      )
+      expect(screen.getByRole('button', { name: en.ui.tryAgain })).toBeTruthy()
+    } else {
+      expect(screen.queryByRole('alert')).toBeNull()
+    }
+  },
+)
+
+test('[web-content-items/R1-S45] An items list answer of another part leaves the alert', async () => {
+  // given the alert above the rows of "Vocabulary", two parts
+  await goneAlert(
+    {
+      [`PATCH ${listsOfP2}/y/position`]: () =>
+        json(item('y', 'theory', { text: 'Item Y' })),
+    },
+    { dialogues: true },
+  )
+  fireEvent.click(partOf('Dialogues').getByRole('button', { name: /Item Y$/ }))
+  await waitFor(() => expect(textArea().value).toBe('Item Y'))
+  const sent = reads()
+
+  // when an item of "Dialogues" is moved and its list answers
+  fireEvent.click(within(pane()).getByRole('button', { name: /^Up:/ }))
+  await waitFor(() => expect(reads()).toBe(sent + 2))
+  await drain()
+
+  // then the alert of "Vocabulary" stays
+  expect(goneNotice()).toBeTruthy()
+})

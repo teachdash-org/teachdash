@@ -2139,6 +2139,196 @@ test('[web-content-structure/R9-S43] The not-found state closes an open item dia
   }
 })
 
+const lateRuns = [
+  'create 201',
+  'create 201 below 64rem',
+  'first Save 201',
+  'Save 200',
+  'Save 409',
+  'create 404',
+  'item move 200',
+  'item move 404',
+  'item move 200 with its list held',
+  'part delete 204',
+  'part delete 404',
+  'part rename 200',
+  'part rename 404',
+  'part move 200',
+  'part move 404',
+  'part create 201',
+] as const
+
+test.each(lateRuns)(
+  '[web-content-structure/R9-S44] Item and part answers that arrive after the not-found state change nothing: %s',
+  async (run) => {
+    // given "Greetings" with B selected, the list alert left by the delete of the empty part
+    // "Quiz", "Try again" pressed and the parts request held
+    if (run === 'create 201 below 64rem') viewport = 360
+    const retried = held(() => problem(404))
+    const answers = () => {
+      if (run.endsWith('404')) return problem(404)
+      if (run === 'Save 409') return problem(409, 'VERSION_CONFLICT')
+      if (run === 'part delete 204') return new Response(null, { status: 204 })
+      if (run.startsWith('create') || run === 'first Save 201') {
+        return json(theory('n', 'New', 3), 201)
+      }
+      if (run === 'part create 201') return json(row('p4', 'Numbers', 3), 201)
+      if (run.startsWith('part')) return json(row('p1', 'Words', 2))
+      return json({ ...theory('v2', 'Goodbye'), version: 2 })
+    }
+    const late = held(answers)
+    const heldList = run === 'item move 200 with its list held'
+    const list = held(() => json(itemsOf.p1))
+    let lists = 0
+    let itemLists = 0
+    backend({
+      [`GET ${PARTS}`]: () => {
+        lists++
+        if (lists === 1) return json([...partList, row('p3', 'Quiz', 3)])
+        return lists === 2 ? problem(500, 'INTERNAL_ERROR') : retried.route({})
+      },
+      [`DELETE ${PARTS}/p3`]: () => new Response(null, { status: 204 }),
+      [`GET ${PARTS}/p3/delete-impact`]: () => json({ affectedStudents: 0 }),
+      [`GET ${PARTS}/p1/delete-impact`]: () => json({ affectedStudents: 0 }),
+      ...(heldList
+        ? {
+            [`GET ${PARTS}/p1/items`]: (init: RequestInit) =>
+              ++itemLists === 1 ? json(itemsOf.p1) : list.route(init),
+          }
+        : {}),
+      [`POST ${PARTS}/p1/items`]: late.route,
+      [`PATCH ${PARTS}/p1/items/v2`]: late.route,
+      [`PATCH ${PARTS}/p1/items/v2/position`]: heldList ? answers : late.route,
+      [`DELETE ${PARTS}/p1`]: late.route,
+      [`PATCH ${PARTS}/p1`]: late.route,
+      [`PATCH ${PARTS}/p1/position`]: late.route,
+      [`POST ${PARTS}`]: late.route,
+    })
+    const draftEntry = {
+      ...theoryEntry,
+      initialPayload: () => null,
+      draftPayload: () => ({ text: '' }),
+    } as AnyItemTypeEntry
+    open(
+      viewport < 1024 ? lessonPath : `${lessonPath}?item=v2`,
+      run === 'first Save 201' ? [draftEntry] : undefined,
+    )
+    await settled()
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete: Quiz' }))
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: en.parts.delete.confirm,
+      }),
+    )
+    await screen.findByText(en.parts.loadFailed)
+    fireEvent.click(screen.getByRole('button', { name: en.ui.tryAgain }))
+    expect(lists).toBe(3)
+
+    // and the run's request sent and held
+    const press = (name: string | RegExp) =>
+      fireEvent.click(screen.getByRole('button', { name }))
+    const inDialog = (name: string) =>
+      fireEvent.click(
+        within(screen.getByRole('dialog')).getByRole('button', { name }),
+      )
+    const text = () =>
+      screen.getByRole('textbox', { name: en.items.theory.textLabel })
+    const inEditor = (name: string | RegExp) =>
+      fireEvent.click(
+        within(
+          screen.getByRole('region', { name: en.items.editor.label }),
+        ).getByRole('button', { name }),
+      )
+    const pickTheory = () => {
+      const part = within(
+        screen
+          .getByRole('heading', { level: 2, name: 'Vocabulary' })
+          .closest('li')!,
+      )
+      fireEvent.click(part.getByRole('button', { name: en.items.add }))
+      fireEvent.click(
+        within(
+          screen.getByRole('list', { name: en.items.picker.label }),
+        ).getByRole('button', {
+          name: new RegExp(`^${en.items.types.theory.full}`),
+        }),
+      )
+    }
+    if (run.startsWith('create')) pickTheory()
+    else if (run === 'first Save 201') {
+      pickTheory()
+      fireEvent.change(text(), { target: { value: 'New' } })
+      inEditor(en.items.editor.save)
+    } else if (run.startsWith('Save')) {
+      fireEvent.change(text(), { target: { value: 'typed' } })
+      inEditor(en.items.editor.save)
+    } else if (run.startsWith('item move')) inEditor(/^Up: /)
+    else if (run.startsWith('part delete')) {
+      press('Delete: Vocabulary')
+      await waitFor(() =>
+        expect(
+          within(screen.getByRole('dialog')).getByRole<HTMLButtonElement>(
+            'button',
+            { name: en.parts.delete.confirm },
+          ).disabled,
+        ).toBe(false),
+      )
+      inDialog(en.parts.delete.confirm)
+    } else if (run.startsWith('part rename')) {
+      press('Rename: Vocabulary')
+      fireEvent.change(
+        within(screen.getByRole('dialog')).getByLabelText(
+          en.parts.create.titleLabel,
+        ),
+        { target: { value: 'Words' } },
+      )
+      inDialog(en.parts.rename.submit)
+    } else if (run.startsWith('part move')) press('Down: Vocabulary')
+    else {
+      press(en.parts.add)
+      fireEvent.change(
+        within(screen.getByRole('dialog')).getByLabelText(
+          en.parts.create.titleLabel,
+        ),
+        { target: { value: 'Numbers' } },
+      )
+      inDialog(en.parts.create.submit)
+    }
+    if (heldList) await waitFor(() => expect(itemLists).toBe(2))
+
+    // and the parts request answered 404, then focus moved to "Go to the course"
+    await retried.release()
+    await screen.findByText(en.parts.lessonNotFound)
+    await waitFor(() => expect(document.activeElement).toBe(heading()))
+    const toCourse = screen.getByRole('link', { name: en.parts.toCourse })
+    act(() => toCourse.focus())
+    const before = {
+      requests: fetchMock.mock.calls.length,
+      pathname: seen.pathname,
+      search: seen.search,
+      action: seen.action,
+      state: seen.state,
+      statuses: statusTexts(),
+    }
+
+    // when the held request answers
+    await (heldList ? list : late).release()
+    await drained()
+
+    // then nothing is announced, the address stays, no request is sent, focus stays
+    expect(screen.getByText(en.parts.lessonNotFound)).toBeTruthy()
+    expect({
+      requests: fetchMock.mock.calls.length,
+      pathname: seen.pathname,
+      search: seen.search,
+      action: seen.action,
+      state: seen.state,
+      statuses: statusTexts(),
+    }).toEqual(before)
+    expect(document.activeElement).toBe(toCourse)
+  },
+)
+
 test('[web-content-structure/R20-S30] A load that finds the lesson gone closes an open lesson dialog', async () => {
   // In the second run the parts fail again and the lessons answer without this lesson.
   for (const run of ['parts 404', 'lesson not listed']) {

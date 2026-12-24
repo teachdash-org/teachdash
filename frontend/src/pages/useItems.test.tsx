@@ -270,6 +270,26 @@ test('[web-content-items/R2-S28] A created item appended under the stale-list no
   })
 })
 
+test('[web-content-items/R1-S44] A created item appended under the notice of the gone item takes the notice away', async () => {
+  // given "Vocabulary" with A and C listed under the notice "gone"
+  backend({ [items('p1')]: () => json([theory('a', 1), theory('c', 3)]) })
+  const { result } = hook([vocabulary])
+  await waitFor(() => expect(result.current.of('p1')?.status).toBe('ready'))
+  await act(async () => {
+    await result.current.reload('p1', true)
+  })
+  expect(result.current.of('p1')).toMatchObject({ notice: 'gone' })
+
+  // when a created item D is appended
+  act(() => result.current.append('p1', theory('d', 4)))
+
+  // then D is the last row and the notice is gone
+  expect(result.current.of('p1')).toEqual({
+    status: 'ready',
+    items: [theory('a', 1), theory('c', 3), theory('d', 4)],
+  })
+})
+
 test('A saved item replaces its row in place with no request, and a part without it is left as it is', async () => {
   // given "Vocabulary" with A, B, C and "Dialogues" empty, both loaded
   backend({

@@ -7294,3 +7294,45 @@ test('[web-homework/R1-S12] "Select" is ignored while a request holds the page',
     fetchMock.mockReset()
   }
 })
+
+test('An items "Try again" that answers 404 after the not-found state sends no parts request and leaves the focus', async () => {
+  // given the parts list alert after the items of "Dialogues" answered 404, the items of
+  // "Vocabulary" failed, then both "Try again" pressed with their requests held
+  const parts = held(() => problem(404))
+  const items = held(() => problem(404))
+  let lists = 0
+  let itemLists = 0
+  backend({
+    'teacher/courses/c1/lessons/l1/parts': () => {
+      lists++
+      if (lists === 1) return json(partsOfL1)
+      return lists === 2 ? problem(500, 'INTERNAL_ERROR') : parts.route()
+    },
+    [itemsOf('p1')]: () =>
+      ++itemLists === 1 ? problem(500, 'INTERNAL_ERROR') : items.route(),
+    [itemsOf('p2')]: () => problem(404),
+  })
+  open(lessonPath, linkState)
+  const retries = () => screen.getAllByRole('button', { name: en.ui.tryAgain })
+  await waitFor(() => expect(retries()).toHaveLength(3))
+  const part = (name: string) => within(h2(name)!.closest('li')!)
+  fireEvent.click(retries()[0])
+  fireEvent.click(
+    part('Vocabulary').getByRole('button', { name: en.ui.tryAgain }),
+  )
+  await waitFor(() => expect([lists, itemLists]).toEqual([3, 2]))
+  await parts.release()
+  await screen.findByText(en.parts.lessonNotFound)
+  await waitFor(() => expect(document.activeElement).toBe(h1()))
+  const toCourse = screen.getByRole('link', { name: en.parts.toCourse })
+  act(() => toCourse.focus())
+  const requests = fetchMock.mock.calls.length
+
+  // when the items request answers 404
+  await items.release()
+  await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+
+  // then no parts request is sent and the focus stays on the link
+  expect(fetchMock.mock.calls.length).toBe(requests)
+  expect(document.activeElement).toBe(toCourse)
+})

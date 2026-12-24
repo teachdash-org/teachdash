@@ -1695,6 +1695,47 @@ test('[web-content-items/R8-S35] On a phone the back button during a Save asks f
   }
 })
 
+test('[web-content-items/R8-S38] On a phone a late 404 that removes the focused row moves focus to the next row', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  // given at 360 the editor view of B, its Save held, B deleted in another tab, and the
+  // outline shown after the back button and "Discard changes"
+  await start(page, playwright, baseURL)
+  await mockDeletable(page)
+  let release!: () => void
+  const held = new Promise<void>((resolve) => (release = resolve))
+  await page.route(`${itemsUrl('p1')}/*`, async (route) => {
+    if (route.request().method() !== 'PATCH') return route.fallback()
+    await held
+    return route.fulfill(problemOf(404, 'NOT_FOUND'))
+  })
+  await openSecond(page)
+  await textOf(page).fill('Goodbye, typed')
+  const save = pane(page).locator('form button[type="submit"]')
+  await save.click()
+  await expect(save).toHaveAttribute('aria-busy', 'true')
+  await backButton(page).click()
+  await discardChanges(page).click()
+  await expect(rowsOf(page).nth(1)).toBeFocused()
+
+  // when the PATCH answers 404
+  release()
+
+  // then the row of B leaves, the count follows and focus is on the row of C, with no banner
+  // and nothing announced
+  await expect(rowsOf(page)).toHaveCount(2)
+  await expect(rowsOf(page).nth(1)).toContainText('Thanks')
+  await expect(rowsOf(page).nth(1)).toBeFocused()
+  await expect(page.getByText('2\u00a0items')).toBeVisible()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(
+    page.getByRole('status').filter({ hasText: en.items.editor.saved }),
+  ).toHaveCount(0)
+  await expect(page).toHaveURL(/\/lessons\/l1$/)
+})
+
 // ---- "How students see it" on a phone (task 6.1) ----
 
 test('[web-content-items/R8-S33] On a phone the type name stands on a small muted line above "How students see it", after the footer in one column; from 64rem there is none', async ({
