@@ -4,7 +4,7 @@ Issue #655: the writes that read the body themselves refuse a body over 64 KiB w
 
 ## Clarifications
 
-All questions were answered by the main agent; nothing was asked of the engineer. Each line below is "decided by the main agent on the engineer's delegation". D3, D3b, D7b, D7c, D13 and D14, and the extensions of D5 and D11, are from the second pass (main c9649321), which wins over the first.
+All questions were answered by the main agent; nothing was asked of the engineer. Each line below is "decided by the main agent on the engineer's delegation". D3, D3b, D7b, D7c, D13, D14 and D15, and the extensions of D5 and D11, are from the second pass (main c9649321), which wins over the first.
 
 - **D1** Where the behaviour is specified: ADDED `api-errors` R4 (the only ADDED requirement); MODIFIED `answers` R2, R10 and R12 and `homework` R1. `homework` R3 and `item-wordlist` R3 stay unmodified: they are silent on 413 and already say 404 before the body. *(decided by the main agent on the engineer's delegation)*
 - **D2** In scope: verdict PUT, comment PUT, homework create, PATCH, item state, return, complete and wordlist add (the last is not named by the issue: same helper, same defect, and its spec already says the body is read after access). *(decided by the main agent on the engineer's delegation)*
@@ -23,6 +23,7 @@ All questions were answered by the main agent; nothing was asked of the engineer
 - **D12** No migration, no frontend change. *(decided by the main agent on the engineer's delegation)*
 - **D13** The 413 of an own item comes before `HOMEWORK_LOCKED` and `NO_ATTEMPTS_LEFT` (`answers` R19-S4 already holds the second and does not change). *(decided by the main agent on the engineer's delegation)*
 - **D14** `api-errors` R4 names nine writes and the one exception. It is not a rule for every endpoint: `@RequestBody` endpoints have no limit; media and import uploads have their own order. *(decided by the main agent on the engineer's delegation)*
+- **D15** Two approved tests, in `LiveEventAnswerApiTest` and `LiveAnswerUpdatedApiTest`, call `AnswerService.submit` and `AnswerCommentService.set` directly with a `String`. In pass 2 only the body argument of these two calls changes, to a `RequestBodyText`; no assertion changes. A fresh `reviewer` checks the test diff and the tests gate is requested again. A `String` overload kept only for tests was rejected. *(decided by the main agent on the engineer's delegation)*
 
 ## Research angles
 
@@ -52,7 +53,7 @@ No separate research angle, decided by the main agent on the engineer's delegati
 - Approved tests change their expectation: `answers` R2-S13 (65537 bytes to the theory item, the unknown id and the item of the closed lesson were 413 and are 404), R10-S16 and R12-S13 (65537 bytes to an unknown item were 413 and are 404) (D11). The R10-S16 and R12-S13 titles still say "the codes and the order of the submit"; the R2-S13 title is renamed at archive.
 - Deviation from the issue: the body is read before the scoping checks and locks, only the refusal moved (D5).
 - The answer submit is taken in, so this PR also completes #996 (D3).
-- Open point, not yet decided (`design.md`, "Open point"): two further approved tests call a changed service method with a `String`.
+- Two further approved tests change one call argument each, in pass 2, with no change of an assertion (D15).
 
 ## Capabilities
 

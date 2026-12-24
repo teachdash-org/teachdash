@@ -58,13 +58,9 @@ The `String body` parameter becomes `RequestBodyText body` in the nine writes:
 
 `AnswerController` passes `RequestBodyText.read(request)` to the service and loses its private `readBody`. `StudentLiveDraftController` calls `read(request, maxDraftBytes).text()` at once, so it keeps 413 first. `AnswerRequestBody` is deleted. After the move no other feature imports a class of the package `com.teachdash.answers.api` itself; the existing imports of `com.teachdash.answers.api.dto` in `homework` are response types and stay.
 
-### Open point: two tests call the services directly
+### Two tests that call the services directly (D15)
 
-Not covered by D1-D14; to be decided before the tests gate.
-
-- `live/api/LiveEventAnswerApiTest` calls `AnswerService.submit(..., gapAnswer("went"))` and `live/api/LiveAnswerUpdatedApiTest` calls `AnswerCommentService.set(..., commentBody(...))`, both with a `String`. With the signatures above they no longer compile.
-- Option A: change those two call lines to pass a `RequestBodyText` read from a `MockHttpServletRequest`. No assertion changes, D8 stays as written, but two more approved tests are changed.
-- Option B: keep a `String` overload of those two service methods. No test changes, but two production methods exist only for tests and take a body with no size check.
+`live/api/LiveEventAnswerApiTest` (`live-lesson` R5-S7) calls `AnswerService.submit` and `live/api/LiveAnswerUpdatedApiTest` calls `AnswerCommentService.set` with a `String`, inside a transaction that is rolled back. With the new signatures they do not compile, so pass 2 changes the body argument of these two calls to a `RequestBodyText` read from a `MockHttpServletRequest`. Nothing else in the tests changes. Pass 1 cannot do it: it may add only 501 stubs and migrations. A `String` overload of the two methods was rejected: production code that only tests use, with no size check.
 
 ### No lock while the body arrives
 
@@ -123,7 +119,7 @@ None. No new dependency.
 
 Main, under `backend/src/main/java/com/teachdash/`: `common/RequestBodyText.java` (new), `answers/api/AnswerRequestBody.java` (deleted), `answers/api/{AnswerController,AnswerVerdictController,AnswerCommentController}.java`, `answers/domain/{AnswerService,AnswerVerdictService,AnswerCommentService}.java`, `homework/api/HomeworkController.java`, `homework/domain/HomeworkService.java`, `vocabulary/api/WordlistAddController.java`, `vocabulary/domain/WordlistAddService.java`, `live/api/StudentLiveDraftController.java`.
 
-Tests, under `backend/src/test/java/com/teachdash/`: new `homework/api/HomeworkOverLimitApiTest`, `homework/api/OverLimitSlowBodyApiTest`, `vocabulary/api/WordlistAddOverLimitTest`, `support/HeldBodyRequest`; changed `answers/api/{SubmitAnswerTest,AnswerVerdictApiTest,AnswerCommentApiTest}`, `homework/api/HomeworkCreateApiTest`; possibly the two `live/api` tests of the open point.
+Tests, under `backend/src/test/java/com/teachdash/`: new `homework/api/HomeworkOverLimitApiTest`, `homework/api/OverLimitSlowBodyApiTest`, `vocabulary/api/WordlistAddOverLimitTest`, `support/HeldBodyRequest`; changed `answers/api/{SubmitAnswerTest,AnswerVerdictApiTest,AnswerCommentApiTest}`, `homework/api/HomeworkCreateApiTest`; `live/api/{LiveEventAnswerApiTest,LiveAnswerUpdatedApiTest}` (D15, pass 2).
 
 ## Risks / Trade-offs
 
