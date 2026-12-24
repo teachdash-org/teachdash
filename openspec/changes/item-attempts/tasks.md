@@ -33,6 +33,7 @@ One test per new scenario; update existing tests only as design D8 says. Precond
   - the active-teacher lock of the setter replaced by a plain read: `items/R12-S7`
   - no redo exemption: `answers/R19-S7`
   - `marks` not hidden: `answers/R20-S1`
+  - the reveal ignores `correct` (hidden whenever `attempts` < limit): `answers/R20-S2`
   - `copyForLesson` without `max_attempts`: `content-copy/R1-S9`
 
 ## 5. Verification

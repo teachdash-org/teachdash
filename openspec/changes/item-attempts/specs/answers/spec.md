@@ -34,9 +34,9 @@ The system SHALL count in `attempts` every stored submit of an answer (1 on the 
 - **THEN** the first four submits are 200 with `attempts` 1, the fifth is 409 `NO_ATTEMPTS_LEFT` after the move inside the lesson and 200 with `attempts` 1 after the move to another lesson
 
 #### Scenario: answers/R19-S7 An item to redo in a returned homework takes submits until the homework is sent again
-- **GIVEN** a `returned` homework of a student with two Russian gap-fill items in the state `redo`: "Раз" with `maxAttempts` 1 and a used-up wrong answer, "Два" with `maxAttempts` 3 and a correct answer
-- **WHEN** the student submits twice to each, restarts "Раз" and submits to it twice, then sends the homework and submits to both
-- **THEN** the first four submits are 200 and the counter goes on (3 for "Раз", 3 for "Два"), after the restart the two are 200 with `attempts` 1 and 2, and after the send both are 409 `HOMEWORK_LOCKED`
+- **GIVEN** a `returned` homework of a student with two Russian gap-fill items in the state `redo`: "Раз" with `maxAttempts` 1 and a used-up wrong answer, "Два" with `maxAttempts` 3 and a correct answer; and a third, "Три", in `redo` with `maxAttempts` 3 and one wrong answer
+- **WHEN** the student reads the answers (R8) and the homework, submits twice to "Раз" and "Два", restarts "Раз" and submits to it twice, then sends the homework and submits to both
+- **THEN** the first four submits are 200 and the counter goes on (3 for "Раз", 3 for "Два"), after the restart the two are 200 with `attempts` 1 and 2, and after the send both are 409 `HOMEWORK_LOCKED`; in both reads before the submits "Раз" has `acceptedAnswers` and `marks` as the snapshot gives them and "Три" has both null
 
 #### Scenario: answers/R19-S8 Only a redo item of a returned current homework is exempt
 - **GIVEN** used-up wrong answers to gap-fill items with `maxAttempts` 1: "A" with the state `redo` in an `on review` homework, "B" with `todo` in a `returned` one, "C" in a `new` one, "D" with `redo` in an older `returned` homework and also in a newer `new` one, "E" in a `completed` one
@@ -77,14 +77,14 @@ The system SHALL count in `attempts` every stored submit of an answer (1 on the 
 For an item with `maxAttempts`, an R8 entry, also as a `homework` R4 `answer`, SHALL have `acceptedAnswers` and `marks` null while the result is not `correct` and `attempts` < `maxAttempts`, computed at each read from the current limit. Otherwise, and always for the teacher (R9, `homework` R7), they are given. No other student or share response carries them. Entries of R8 and R9 carry `attempts` and the item's current `maxAttempts` (null without a limit).
 
 #### Scenario: answers/R20-S1 While attempts are left no response or event of the student carries the accepted answers or marks
-- **GIVEN** a student with an open English lesson holding a true-false item and an open Russian lesson holding a gap-fill item (gap ("ёлка")), both with `maxAttempts` 3, both items in a `new` homework, and the student's stream open on an active session on the English lesson
-- **WHEN** the student submits a wrong answer to each, reads the answers and the lessons of both, the homework and the progress of both courses, and teacher A puts a comment on each answer
+- **GIVEN** a student with an open English lesson holding a true-false item and an open Russian lesson holding a gap-fill item (gap ("ёлка")), both with `maxAttempts` 3, each item in a `new` homework of its course, and the student's stream open on an active session on the English lesson
+- **WHEN** the student submits a wrong answer to each, reads the answers and the lessons of both, the homeworks and the progress of both courses, and teacher A puts a comment on each answer
 - **THEN** the submit responses have exactly `itemId`, `result` and `submittedAt`; every R8 entry and homework `answer` has `acceptedAnswers` null, `marks` null, `attempts` 1 and `maxAttempts` 3; no lesson, homework item or progress response has an `acceptedAnswers` or `marks` value, the Russian ones not "ёлка"; and every `answer-updated` event holds only `itemId`
 
 #### Scenario: answers/R20-S2 A correct answer or the last attempt shows them, and an item without a limit shows them as before
-- **GIVEN** a student with a true-false item and a Russian gap-fill item with `maxAttempts` 2, another of each answered correctly at the first attempt, a wrong answer to an item with no limit, and a homework holding them all
+- **GIVEN** a student with a true-false item and a Russian gap-fill item with `maxAttempts` 2, another of each, also with `maxAttempts` 2, answered correctly at the first attempt, a wrong answer to an item with no limit, and a homework holding them all
 - **WHEN** the student answers the first two wrong twice and reads the answers and the homework; then the homework, holding also a limited item answered wrong once, is set `completed` directly and the student reads again
-- **THEN** every entry of the used-up, the correct and the unlimited items has `acceptedAnswers` and `marks` as the snapshot gives them, equal in both reads; the item with attempts left has both null, also in the `completed` homework
+- **THEN** every entry of the used-up, the correct and the unlimited items has `acceptedAnswers` and `marks` as the snapshot gives them, equal in both reads, the correct ones with `attempts` 1 and `maxAttempts` 2; the item with attempts left has both null, also in the `completed` homework
 
 #### Scenario: answers/R20-S3 The current limit decides at every read
 - **GIVEN** a Russian gap-fill item with a wrong answer with `attempts` 2 and `maxAttempts` 3
