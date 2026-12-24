@@ -18,9 +18,9 @@ Frontend only: no failing-tests pass and no tests gate. One slice.
 ## 4. Checks, shots and live check
 
 - [x] 4.1 Run `npm --prefix frontend run lint`, `format:check`, `test`, `build` and `scripts/check-scenario-coverage.sh --strict`. Verify: all pass.
-- [ ] 4.2 The `test-runner` role runs the full suite on all 3 projects (`npm --prefix frontend run test:e2e -- --project=desktop-chromium --project=phone-chrome --project=phone-safari --grep-invert zshots`). Verify: no failure caused by this change.
+- [x] 4.2 The `test-runner` role runs the full suite on all 3 projects (`npm --prefix frontend run test:e2e -- --project=desktop-chromium --project=phone-chrome --project=phone-safari --grep-invert zshots`). Verify: no failure caused by this change.
 - [x] 4.3 Take the shots of design.md "Shot list" by `.agents/zshots.md` (the "before" crop from the code without the cap). Verify: the images exist and match design.md.
-- [ ] 4.4 Put design.md "Live-check items" into the PR's live-check block. Verify: every item is there.
+- [x] 4.4 Put design.md "Live-check items" into the PR's live-check block. Verify: every item is there.
 
 ## Workflow follow-up
 
