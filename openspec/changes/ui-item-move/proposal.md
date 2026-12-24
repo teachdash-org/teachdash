@@ -43,6 +43,7 @@ No question was put to the engineer. Decisions 1-12 are **decided by the main ag
 22. The status link asks "Discard changes?" through an optional `onClick` on `ui/TextLink`.
 23. **Decisions to check.** The Russian count sentence is «Урок открыт для N ученика/учеников. Ответы на этот элемент будут удалены.» in every form: «Их» is wrong after one student. The English sentence stays word for word.
 24. Accepted from the spec-writer: returning to the current course resets the lesson; with no lesson chosen the primary reads "Continue"; opening a move dialog clears the status of the last move.
+25. "Lesson" is disabled while no course is chosen, as "Part" is while no lesson is chosen. After a move 404 a current course that is gone shows the lesson page's not-found state whatever course is chosen, because the page itself is gone.
 
 ## Research
 
