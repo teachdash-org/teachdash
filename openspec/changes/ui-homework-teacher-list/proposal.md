@@ -1,0 +1,74 @@
+# The teacher sees, edits and deletes a student's homework
+
+## Why
+
+A teacher can give a student homework from a lesson (#491), but the web client shows the teacher nothing afterwards: not what was given, its due date or status, and there is no way to correct or remove it. The backend already has these endpoints (#422). Issue #492.
+
+## Clarifications
+
+Unattended run (orchestrator mode).
+
+### The engineer's answers (2026-12-24)
+
+- **E1** No edit under `.agents/design/` in this change. If the design code contradicts the issue, follow the issue and log it under "Engineer must look".
+- **E2** The due date field is the native `<input type="date">` of the "Add to homework" dialog (#491), its input and patterns; no date-picker library, no new dependency.
+- **E3** No new design token, and no changed token, radius or shadow. If the existing tokens are not enough it is a question, and the issue parks.
+
+"Delete" of a homework is the product feature of #422, not a stop-list item.
+
+### Main agent's findings
+
+- Requirement overlap, 2026-12-24, open PRs #1021, #1020, #1019, #1017, #1016, #997. MODIFIED near this change: `web-course-students` R6 (#1019), `web-client` R36 (#1016) and R50 (#1020), `homework` R1, R4, R7 (#997, #1021), `web-student-content` R6 (#1017). None touches `web-homework`. This change modifies `web-course-students` R3 and R4 only (no overlap) and stays out of `web-client` R36, R50 and `web-course-students` R6.
+- IDs: `web-homework` R4, R5, R6 (reserved by the issue).
+
+### Decisions D1-D14, decided by the main agent on the engineer's delegation
+
+- **D1** (Routine) The link "Homework" on the student's lessons page is a plain text link on its own line at the top of the page body, before the total and the table, only while the table is shown, with router state `{studentName, userId}`. Not in the header: that would also modify `web-course-students` R12 and its reserved height at 360 px.
+- **D2** (Routine) The list page is a data table: Homework (title; due line; locked reason), Status, Items, Actions; `h1` "Homework for {name}", "Homework" when the name is not known; wide back link "Back: {name}", title-bar back on phones. The name comes from the router state, else from `GET .../courses/{courseId}/students`; a list without the student or a 404 is the not-assigned state.
+- **D3** (ENGINEER MUST LOOK) A row is **not** a link until #493 builds the page: a departure from the issue's "A row opens the homework". Other options: a link now that ends on the not-found page; a placeholder page. Precedents: ui-student-courses (until #135), `web-homework` R11 (until #495). #493 makes the title a link and modifies R4; a comment on #493 says so.
+- **D4** (Routine) Overdue is said in words for `new` and `returned` only, and the due day itself is not overdue, as `web-homework` R11-S5 and S6.
+- **D5** (Routine) "Remove" in the edit dialog marks the item ("Undo" takes it back); the requests go on "Save": first the `PATCH` (only when a field changed), then one `DELETE` at a time, stopping at the first failure. Other option: remove at once, but then "Cancel" does not cancel.
+- **D6** (Routine) The last remaining item cannot be removed in the dialog ("Remove" disabled, the reason in text): the API would delete the whole homework.
+- **D7** (Routine) "Cancel", close and Escape discard the edits as the other form dialogs do; a reload or tab close with unsaved edits warns. "Save" with nothing changed closes and sends nothing.
+- **D8** (Routine) Locked (`on review`, `returned`, `completed`): no "Edit" and "Delete", one sentence under the title says why.
+- **D9** (Routine) Errors: 400 field errors with focus on the first; 409 `HOMEWORK_LOCKED` closes the dialog, reads the list again and alerts on the page; 404 reads the homework again (gone: close, list again, alert; only an item gone: it leaves the dialog); no answer or 5xx: the dialog stays with "may have been saved", saving again is safe; a retry first settles an item `DELETE` that now answers 404 as removed. Delete dialog: 404 counts as deleted; 409 as above; no answer: it stays open.
+- **D10** (Routine) Focus: after "Save" on that row's "Edit"; after "Delete" on the next row's "Edit", else the previous one's, else the `h1`; locked or gone: the `h1`.
+- **D11** (Routine) `listHomework` and its tests stay; the page has a separate strict reader (a malformed entry is a load error, as `web-homework` R11-S13).
+- **D12** (Routine) Copy: the table in design.md "UI design".
+- **D13** (ENGINEER MUST LOOK: changed existing tests) MODIFIED: `web-course-students` R3 (S1, S12) and R4 (S3; the link is named in S1 and S2). Existing tests gain the link and lose no assertion (design.md "Existing tests that change").
+- **D14** (Routine) The phone parent line of the lessons page reads "Course" after "Back" from the homework page (no state is passed), as from the results page.
+
+## Research
+
+One angle: the UI of the list, the two dialogs and the link (`frontend-researcher`). Conclusion: buildable in the frontend only with existing components and tokens (a `DataTable` list page, a form dialog with deferred item removal, a confirmation dialog); only `web-course-students` R3 and R4 become untrue; no new token, dependency, icon or `.agents/design/` edit; no blocking backend gap. No other angle was agreed.
+
+## What Changes
+
+- The student's lessons page gets the link "Homework".
+- New page `/teacher/courses/:courseId/students/:studentId/homework`: the student's homework of the course with title, due date, status and item count.
+- "Edit" (title, instruction, due date, remove items) and "Delete" for a `new` homework; a locked one says why it cannot be changed.
+- All of it in `en` and `ru`, at 360 CSS px and by keyboard.
+
+## Capabilities
+
+### New Capabilities
+
+None.
+
+### Modified Capabilities
+
+- `web-homework`: ADDED R4 (the teacher's list), R5 (edit and delete), R6 (Russian, phones, keyboard).
+- `web-course-students`: MODIFIED R3 and R4 (the link on the lessons page).
+
+## Impact
+
+- Frontend only: a route, a page, two dialogs, functions in `api/homework.ts`, `teacherHomework.*` strings, the link on `StudentLessonsPage`.
+- No backend, database, dependency, token or design-source change. `web-homework` is already in `FRONTEND_CAPABILITIES`.
+- Existing tests of the lessons page change (D13).
+
+## Out of scope
+
+- The page of one homework (#493) and the link from a row to it (D3).
+- Adding items to a homework (#491).
+- The review badge (#496).
+- Any backend change.
