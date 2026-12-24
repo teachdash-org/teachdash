@@ -19,7 +19,7 @@ Verification page (`web-auth` R12):
 
 - The shell follows `SetPasswordPage`: `useState(readToken)`, `useLayoutEffect(removeFragment)`, a `hashchange` listener, a `shown.count` view key and a `running` hold. `removeFragment` moves to `auth/linkToken`.
 - It does not follow `useLinkCheck`: that effect aborts and sends again under strict mode, and this token works once. A ref holds the token already sent; no `AbortController`, no cleanup cancel and no client timeout; a `mounted` ref, as in `useSubmit`, ignores late answers. The request is never sent again for a session or language change.
-- `AuthProvider.verifyEmail(token)`, like `joinWithLink`: `POST email-verifications` (`sessionCheck: false`), read `teacherName`, then `/api/me`, `signedIn()` and apply the user or `error`. Any 201 is success: a body that cannot be read (not JSON, or cut off) is caught and gives no name, since the token is spent and the cookie already belongs to the new account. `signedIn()` makes late answers of a replaced session change nothing (`web-auth` R6, R12-S19). It runs even after the page is left.
+- `AuthProvider.verifyEmail(token)`, like `joinWithLink` except the order: `POST email-verifications` (`sessionCheck: false`), read `teacherName`, then `signedIn()` (the cookie already belongs to the new account), `/api/me`, and apply the user or `error`. Any 201 is success: a body that cannot be read (not JSON, or cut off) is caught and gives no name, since the token is spent and the cookie already belongs to the new account. `signedIn()` makes late answers of a replaced session change nothing (`web-auth` R6, R12-S19). It runs even after the page is left.
 - No guard change: `/login` opened by a visitor keeps `LoginPage` when the sign-in arrives later (`AnonymousOnly`), and a later `/` opens `/student`.
 - The request waits for the session check, which sets the XSRF cookie.
 - After a 201 the page navigates to `/student` with `replace: true` and `{joined}` once the auth state is `user` or `anonymous`; the guard sends an anonymous one (failed load, then no session) to `/login`. Without a non-empty string `teacherName`, `joined` is `''` (R12-S7): `CabinetPage` already focuses its title for any string `joined`, and its one change is to render the status only for a non-empty one. An error with a retry would only lead to 410, and no copy exists for a status without a name.
@@ -174,6 +174,7 @@ Desktop 1280x800, `en`, mocked API. No "before" shot: no existing view changes i
 9. Crop: `/verify-email#token=abc`, visitor, verification request held ("Loading…").
 10. Crop: `/verify-email#token=abc`, visitor, `/api/me` fails, then "Try again" pressed with the retry held (startup error, busy button).
 11. Crop: `/join#token=abc`, visitor, notice after a 202 without `verifyLink` (the production look).
+12. Crop: `/verify-email` 410 for a signed-in person (its own text and "Go to your cabinet").
 
 ## Risks
 
