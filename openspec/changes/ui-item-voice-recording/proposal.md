@@ -67,9 +67,10 @@ Each is "decided by the main agent on the engineer's delegation (unattended run)
 - **C7** A divider border on the "Read aloud" box so it shows inside the sunken preview; undo: drop it.
 - **C8** While uploading the aria-invalid mark and the focus go to the upload's quiet "Cancel" (the busy "Use this recording" cannot take focus); R3-S6, design.md decision 6; undo: mark the busy button.
 - **C10** D13's follow-up is the existing issue #701; undo: file a new issue.
-- **Decision 1 (code-gate F8a)** "Record again" is disabled while an upload runs (R3-S2), so R3-S7 has no uploading run and no abort on discard; the unmount abort (R2-S10) is the only abort path; undo: allow it and abort on discard.
-- **Decision 5 (code-gate F6)** "Record" and the recorder's buttons keep their own width and wrap at 360 px (web-client R27-S9 keeps `fullWidth` for the lone submit of three pages); undo: `fullWidth` on a phone.
-- **Decision 6 (code-gate F7)** The neutral notes are a roleless local `<p>` styled like the neutral `StatusMessage`, so `LiveStatus` stays the only announcer; undo: a `StatusMessage` option with no status role.
+- **C11 (code-gate F8a)** "Record again" is disabled while an upload runs (R3-S2), so R3-S7 has no uploading run and no abort on discard; the unmount abort (R2-S10) is the only abort path; undo: allow it and abort on discard.
+- **C12 (code-gate F6)** "Record" and the recorder's buttons keep their own width and wrap at 360 px (web-client R27-S9 keeps `fullWidth` for the lone submit of three pages); undo: `fullWidth` on a phone.
+- **C13 (code-gate F7)** The neutral notes are a roleless local `<p>` styled like the neutral `StatusMessage`, so `LiveStatus` stays the only announcer; undo: a `StatusMessage` option with no status role.
+- **C14 (code-gate F2)** The uploading-run message "Press “Use this recording” to attach your recording, then send." is kept on purpose: the busy button is that same "Use this recording" (labelled "Uploading…"), and the mark and message leave when the upload ends (R3-S6); undo: a separate uploading text.
 - **Also** Russian genitive duration keys after «до» (code-gate F1); the student View follows reading 2 (code-gate F5); the preview's gap is `--space-group` (visual F2, code only); the shot `rec-send-active.png` (visual F4).
 
 ### Readings where the issue and the log are silent (not decisions; each is one line to change)

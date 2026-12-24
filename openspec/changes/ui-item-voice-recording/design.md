@@ -46,9 +46,10 @@ Each point is "decided by the main agent on the engineer's delegation (unattende
 - **C7 A divider border on the "Read aloud" box** so it shows inside the sunken preview. Undo: drop the border.
 - **C8 The aria-invalid mark on the upload's "Cancel" while uploading** (the busy primary cannot take focus). Undo: mark the busy button and focus the group.
 - **C10 D13's follow-up** is the existing issue #701. Undo: file a new issue.
-- **Code-gate F8(a) "Record again" is disabled while uploading**, so R3-S7 has no uploading run and the unmount abort of R2-S10 is the only abort path. Undo: allow it and abort on discard.
-- **Code-gate F6 "Record" is not full width on a phone**, buttons keep their width and wrap (web-client R27-S9). Undo: `fullWidth` on a phone.
-- **Code-gate F7 Roleless local note** instead of `StatusMessage`. Undo: the `StatusMessage` option above.
+- **C11 (code-gate F8a) "Record again" is disabled while uploading**, so R3-S7 has no uploading run and the unmount abort of R2-S10 is the only abort path. Undo: allow it and abort on discard.
+- **C12 (code-gate F6) "Record" is not full width on a phone**, buttons keep their width and wrap (web-client R27-S9). Undo: `fullWidth` on a phone.
+- **C13 (code-gate F7) Roleless local note** instead of `StatusMessage`. Undo: the `StatusMessage` option above.
+- **C14 (code-gate F2) The uploading-run message is kept on purpose**: "Press “Use this recording” to attach your recording, then send." while uploading, because the busy button is that same "Use this recording" (labelled "Uploading…"), and the mark and message leave when the upload ends (R3-S6). Undo: a separate uploading text.
 - **Code-gate F5 reading 2 is followed by the student View** too: no usable limit, no limit line and no usable "Record". Undo: fall back to `DEFAULT_LIMIT`.
 - **Code-gate F1 Genitive duration keys** `duration.minutesUpTo` / `secondsUpTo` after «до» in Russian. Undo: one nominative key set.
 - **D17 Failed stored player** is native only. Undo: an `error` listener and `ErrorWithRetry`.
@@ -122,7 +123,7 @@ Rule: every full list of types gains "Voice recording" in its place (the fifth g
 
 ### States per screen
 
-The recorder state machine (D7 to D18). Exactly one announcer per transition. `LiveStatus` is the always-rendered visually hidden `aria-live="polite"` region, the only announcer of the polite texts (rows 3, 6, 7, 8, 8a, 8b; the visible notes are plain text): it is set to the empty string and written in a later task (`setTimeout` 0), never in one React batch, so a repeated text is announced again (R2-S7 proves it with a `MutationObserver`). Every state has a scenario (R2 and R3 of `web-item-voice-recording`) and a shot (the shot list).
+The recorder state machine (D7 to D18). Exactly one announcer per transition. `LiveStatus` is the always-rendered visually hidden `aria-live="polite"` region, the only announcer of the polite texts (rows 3, 6, 7, 8, 8a, 8b; the visible notes are plain text; row 1 keeps its neutral `StatusMessage`, static at mount, so it announces nothing later): it is set to the empty string and written in a later task (`setTimeout` 0), never in one React batch, so a repeated text is announced again (R2-S7 proves it with a `MutationObserver`). Every state has a scenario (R2 and R3 of `web-item-voice-recording`) and a shot (the shot list).
 
 | # | State | Entry event | Visible text (en) | The one next action | Focus after the transition | Live-region text | Scenario |
 |---|---|---|---|---|---|---|---|
@@ -215,7 +216,7 @@ Hierarchy everywhere: primary is the state's one next action; secondary the stat
 - **Student, ready (2).** Item title, prompt, the "Read aloud" box (`--color-surface-sunken`, `--space-group` padding, `--radius`), then the Panel with the limit line (muted) and "Record" (primary, its own width). "Send" below, as every item.
 - **Student, asking (3), denied (4), no microphone (5).** In the Panel: one line of text and "Cancel" (quiet), or the `ErrorWithRetry` (danger banner at full width, "Try again" below at its own width). The Panel's height changes with the state; content grows downward, nothing is reserved.
 - **Student, recording (6).** Panel: a row of the mic icon and "Recording" (600), the timer `--text-large` 600 tabular, "0:48 left" muted, the `ProgressBar` (`--progress-height`) at full width, "Stop" primary. Status is text and icon, never colour alone, and nothing animates.
-- **Student, review (7, 8, 8b).** Panel: "Your recording" (600), "Length 0:42" muted, `<audio controls>` at `inline-size: 100%`, a `ButtonRow` (`--space-button-gap`) with "Use this recording" (primary) and "Record again" (secondary); the limit note as a neutral `StatusMessage` above the buttons; once attached (8b) the player, the length and "Use this recording" are gone and the Panel holds "Your recording", the neutral note "Recording attached to your answer." and "Record again".
+- **Student, review (7, 8, 8b).** Panel: "Your recording" (600), "Length 0:42" muted, `<audio controls>` at `inline-size: 100%`, a `ButtonRow` (`--space-button-gap`) with "Use this recording" (primary) and "Record again" (secondary); the limit note as the roleless local `<p>` styled like the neutral status message (as "Components and tokens" says) above the buttons; once attached (8b) the player, the length and "Use this recording" are gone and the Panel holds "Your recording", the neutral note "Recording attached to your answer." and "Record again".
 - **Student, uploading (8a) and errors (8c).** The same Panel: the bar, the percent and a quiet "Cancel" in `MediaUpload`'s row look; "Use this recording" busy, "Record again" disabled. Errors: a danger `StatusMessage` under the buttons so the buttons do not move.
 - **Confirmation (9).** `Dialog` at `--dialog-width`; footer "Keep recording" (secondary, first, focused) and "Discard and record again" (danger); stacked when narrow.
 - **Result.** The frame's `ResultLine` "Waiting for the teacher" (neutral, `clock`), then the group "Sent recording" (600) over the player capped at `--content-width`, full width at 360; no box around it. The teacher's page: the same under the item heading.

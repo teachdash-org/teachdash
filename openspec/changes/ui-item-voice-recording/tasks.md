@@ -54,7 +54,7 @@ Frontend only: no "Failing tests" section and no test review. Each group lands i
 ## 7. Code-gate round 1 fixes
 
 - [x] 7.1 The spec fix: R2-S2, R3-S6, R3-S7 of the delta, design.md (D10, decision 6, table rows 9 and 10, A11y, Layout, Copy with `uploadingButton` and the genitive duration keys, Components and tokens, Shot list, Decisions to check), proposal.md "Code phase decisions".
-- [ ] 7.2 The code and test fixes of code-gate F1 to F5 and visual F1 to F5 (tests: web-item-voice-recording/R2-S6, R3-S4, R3-S6, R3-S12).
+- [ ] 7.2 The code and test fixes of code-gate F1 to F5 and visual F1 to F5 (tests: web-item-voice-recording/R2-S2 (the width assertion and the ru limit lines), R2-S6, R3-S4, R3-S6, R3-S7 (the uploading run is dropped), R3-S12).
 - [ ] 7.3 Retake the touched shots and the new crop `rec-send-active.png`.
 - [ ] 7.4 The targeted Playwright run on the three projects and the full Vitest run.
 

@@ -79,8 +79,9 @@ The student View SHALL be in exactly one of the states not supported, ready, ask
 #### Scenario: web-item-voice-recording/R2-S2 The ready state shows the task, the limit and "Record", and asks for nothing
 - **GIVEN** the controlled View over `{prompt, text, timeLimitSeconds: 60}` with a supporting `MediaRecorder` fake and no stored answer, in a second run a stored answer `{mediaId}` (a component test; Playwright with the fake for the shot)
 - **WHEN** the View is mounted
-- **THEN** it shows the task, the label "Read aloud" over the text when there is one, and in a `Panel` the muted line "You can record up to 1 minute." and the one primary button "Record" (it fits at 360 CSS px and its buttons wrap), and `getUserMedia` has not been called and focus has not moved
+- **THEN** it shows the task, the label "Read aloud" over the text when there is one, and in a `Panel` the muted line "You can record up to 1 minute." and the one primary button "Record" (“Record” keeps its natural width (no `fullWidth`) and the page has no horizontal scroll at 360 CSS px), and `getUserMedia` has not been called and focus has not moved
 - **AND** with a stored answer the Panel also shows the muted note "You already sent a recording. A new one replaces it." («Вы уже отправили запись. Новая запись заменит её.»), and "Record" starts a recording with no confirmation
+- **AND** in `ru` with a limit of 180 s the limit line is «Можно записать до 3 минут.», and with 125 s «Можно записать до 2 минут 5 секунд.» (genitive after «до»)
 - **AND** "Record" is the one primary button of the Panel and carries no icon, and the frame's "Send" below stays as the frame draws it, a separate group
 
 #### Scenario: web-item-voice-recording/R2-S3 "Record" asks for the microphone and "Cancel" is the way out
