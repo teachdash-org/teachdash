@@ -6,9 +6,9 @@ Run rules for every task that runs tests: every Vitest run sets `VITEST_MAX_WORK
 
 ## 1. Focus after Reactivate (web-admin-teachers R4-S12 to R4-S16)
 
-- [ ] 1.1 `AdminTeachersPage.tsx`: the link-button target after a successful Reactivate (204, link, `mailedTo`, link that cannot be shown), with the `focusUnmoved` check; moved focus kept; no focus taken by the box, notice or alert (design.md "Implementation notes"; D1, D2); verify with Vitest.
-- [ ] 1.2 The not-in-view branch: lost focus goes to "Add teacher" and the pending intent is cleared, also the deactivate one (D5, D6); verify with Vitest.
-- [ ] 1.3 Vitest, one test per scenario R4-S12 to R4-S16, with the runs of each (R4-S16: 204 and 200 with a link) as separate tests or `test.each`, modelling the lost focus with `loseFocus()` or `blur()`; verify they pass and the existing focus tests stay green (design.md "Tests").
+- [x] 1.1 `AdminTeachersPage.tsx`: the link-button target after a successful Reactivate (204, link, `mailedTo`, link that cannot be shown), with the `focusUnmoved` check; moved focus kept; no focus taken by the box, notice or alert (design.md "Implementation notes"; D1, D2); verify with Vitest.
+- [x] 1.2 The not-in-view branch: lost focus goes to "Add teacher" and the pending intent is cleared, also the deactivate one (D5, D6); verify with Vitest.
+- [x] 1.3 Vitest, one test per scenario R4-S12 to R4-S16, with the runs of each (R4-S16: 204 and 200 with a link) as separate tests or `test.each`, modelling the lost focus with `loseFocus()` or `blur()`; verify they pass and the existing focus tests stay green (design.md "Tests").
 
 ## 2. Focus after a held Deactivate (web-admin-teachers R4-S17, R4-S18)
 

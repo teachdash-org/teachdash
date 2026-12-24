@@ -16,7 +16,7 @@ import {
   type NavigateFunction,
 } from 'react-router'
 import { useLayoutEffect } from 'react'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import i18n from '../i18n'
 import { App } from '../App'
 import { apiRequest } from '../api/client'
@@ -6962,3 +6962,329 @@ test.each([
     }
   },
 )
+
+// ---- Focus after a reactivation (R4-S12 to R4-S16) ----
+
+type Lost = 'body' | 'main' | 'button'
+const lostRuns: Lost[] = ['body', 'main', 'button']
+
+// Anna deactivated, her reactivation held; the release makes her active (with `anna`'s
+// fields) and answers with `answer`.
+function heldReactivation(
+  anna: Record<string, unknown>,
+  answer: () => Response,
+) {
+  const gate = heldAnswer()
+  const state = world([teacher({ active: false, ...anna })], {
+    [REACTIVATE]: () => gate.answer,
+  })
+  return {
+    release: () => {
+      state.teachers = [teacher({ active: true, ...anna })]
+      return gate.release(answer())
+    },
+  }
+}
+
+// Presses Anna's "Reactivate" with focus on it and waits until it is busy.
+async function pressReactivate() {
+  open()
+  const button = rowButton(await rowOf('Anna Smith'), 'reactivate')
+  button.focus()
+  fireEvent.click(button)
+  await waitFor(() => expect(button.disabled).toBe(true))
+  return button
+}
+
+// jsdom keeps focus on a disabled button, a browser drops it to the body.
+function loseTo(lost: Lost) {
+  if (lost === 'body') {
+    loseFocus()
+  } else if (lost === 'main') {
+    screen.getByRole('main').focus()
+    expect(document.activeElement).toBe(screen.getByRole('main'))
+  }
+}
+
+async function reactivationLanded() {
+  await waitFor(() => expect(listCalls()).toBe(2))
+  await act(async () => {})
+}
+
+describe('[web-admin-teachers/R4-S12] Focus after a reactivation answered 204', () => {
+  test.each(lostRuns)('lost on %s', async (lost) => {
+    // given a held reactivation of a teacher with a password
+    const held = heldReactivation({ hasPassword: true }, () => {
+      return new Response(null, { status: 204 })
+    })
+    await pressReactivate()
+    loseTo(lost)
+
+    // when the answer is 204 and the row is reloaded
+    await held.release()
+    await reactivationLanded()
+
+    // then focus is on her "Password reset link"
+    const link = rowButton(await rowOf('Anna Smith'), 'resetLink')
+    await waitFor(() => expect(document.activeElement).toBe(link))
+  })
+
+  test('[web-admin-teachers/R4-S12] Focus the admin moved is kept', async () => {
+    // given a held reactivation and focus moved to the search field
+    const held = heldReactivation({ hasPassword: true }, () => {
+      return new Response(null, { status: 204 })
+    })
+    await pressReactivate()
+    searchBox().focus()
+
+    // when
+    await held.release()
+    await reactivationLanded()
+
+    // then
+    rowButton(await rowOf('Anna Smith'), 'resetLink')
+    expect(document.activeElement).toBe(searchBox())
+  })
+})
+
+describe('[web-admin-teachers/R4-S13] Focus after a reactivation answered with a link', () => {
+  test.each(lostRuns)('lost on %s', async (lost) => {
+    // given a held reactivation of a teacher without a password
+    const held = heldReactivation({ hasPassword: false }, () =>
+      json({ id: '10', setPasswordLink: ANNA_LINK }),
+    )
+    await pressReactivate()
+    loseTo(lost)
+
+    // when
+    await held.release()
+    await reactivationLanded()
+
+    // then focus is on "New invite link" and the box has none
+    const invite = rowButton(await rowOf('Anna Smith'), 'inviteLink')
+    await waitFor(() => expect(document.activeElement).toBe(invite))
+    const box = screen.getByDisplayValue(ANNA_LINK)
+    expect(box.contains(document.activeElement)).toBe(false)
+    expect(box.closest('tr')?.contains(document.activeElement)).toBe(false)
+
+    // and Close moves focus to Add teacher
+    fireEvent.click(screen.getByRole('button', { name: en.issuedLink.close }))
+    await waitForFocus(await addButton())
+  })
+
+  test('[web-admin-teachers/R4-S13] Focus the admin moved is kept', async () => {
+    // given
+    const held = heldReactivation({ hasPassword: false }, () =>
+      json({ id: '10', setPasswordLink: ANNA_LINK }),
+    )
+    await pressReactivate()
+    searchBox().focus()
+
+    // when
+    await held.release()
+    await reactivationLanded()
+
+    // then
+    await screen.findByDisplayValue(ANNA_LINK)
+    expect(document.activeElement).toBe(searchBox())
+  })
+})
+
+describe('[web-admin-teachers/R4-S14] Focus after a reactivation answered in mail mode', () => {
+  const mailed = () => json({ mailedTo: 'anna@example.com' })
+
+  test.each(lostRuns)('lost on %s', async (lost) => {
+    // given
+    const held = heldReactivation({ hasPassword: false }, mailed)
+    await pressReactivate()
+    loseTo(lost)
+
+    // when
+    await held.release()
+    await reactivationLanded()
+
+    // then focus is on "New invite link" and the notice has none
+    const invite = rowButton(await rowOf('Anna Smith'), 'inviteLink')
+    await waitFor(() => expect(document.activeElement).toBe(invite))
+    expect(noticeBox().contains(document.activeElement)).toBe(false)
+
+    // and Close moves focus to Add teacher
+    closeNotice()
+    await waitForFocus(await addButton())
+  })
+
+  test('[web-admin-teachers/R4-S14] Focus the admin moved is kept', async () => {
+    // given
+    const held = heldReactivation({ hasPassword: false }, mailed)
+    await pressReactivate()
+    searchBox().focus()
+
+    // when
+    await held.release()
+    await reactivationLanded()
+
+    // then
+    await screen.findByText(NOTICE_ANNA)
+    expect(document.activeElement).toBe(searchBox())
+  })
+})
+
+describe('[web-admin-teachers/R4-S15] Focus after a reactivation whose link cannot be shown', () => {
+  const unshowable = () => new Response('<html></html>', { status: 200 })
+
+  test.each(lostRuns)('lost on %s', async (lost) => {
+    // given
+    const held = heldReactivation({ hasPassword: false }, unshowable)
+    await pressReactivate()
+    loseTo(lost)
+
+    // when
+    await held.release()
+    await reactivationLanded()
+
+    // then focus is on "New invite link" and the alert has none
+    const invite = rowButton(await rowOf('Anna Smith'), 'inviteLink')
+    await waitFor(() => expect(document.activeElement).toBe(invite))
+    const alert = screen.getByRole('alert')
+    expect(alert.textContent).toBe(
+      notShown('Anna Smith', en.adminTeachers.actions.inviteLink),
+    )
+    expect(alert.contains(document.activeElement)).toBe(false)
+  })
+
+  test('[web-admin-teachers/R4-S15] Focus the admin moved is kept', async () => {
+    // given
+    const held = heldReactivation({ hasPassword: false }, unshowable)
+    await pressReactivate()
+    searchBox().focus()
+
+    // when
+    await held.release()
+    await reactivationLanded()
+
+    // then
+    await screen.findByRole('alert')
+    expect(document.activeElement).toBe(searchBox())
+  })
+})
+
+// 70 teachers; Person 21 (id 120, first on page 2) is deactivated and her reactivation held.
+function heldPersonReactivation(answer: () => Response) {
+  const all = people(70)
+  all[20] = { ...all[20], active: false }
+  const gate = heldAnswer()
+  listBackend(searchable(all), {
+    'POST admin/teachers/120/reactivate': () => gate.answer,
+  })
+  return {
+    release: () => {
+      all[20] = { ...all[20], active: true }
+      return gate.release(answer())
+    },
+  }
+}
+
+const answers204 = () => new Response(null, { status: 204 })
+const answersLink = () => json({ id: '120', setPasswordLink: ANNA_LINK })
+
+async function pressPersonReactivate(entries: string[]) {
+  openAt(entries)
+  await screen.findByText('Person 21')
+  const button = rowButton(await rowOf('Person 21'), 'reactivate')
+  button.focus()
+  fireEvent.click(button)
+  await waitFor(() => expect(button.disabled).toBe(true))
+}
+
+type LeftView = 'search' | 'pager' | 'back'
+
+// Changes the view so that it holds no Person 21, and waits for its list.
+async function leaveView(how: LeftView) {
+  const loads = listRequests().length
+  if (how === 'search') {
+    type('Person 01')
+    enter()
+  } else if (how === 'pager') {
+    press(pagerButton(0, 'next'))
+  } else {
+    await go(-1)
+  }
+  await waitFor(() => expect(listRequests().length).toBe(loads + 1))
+  await screen.findByText(how === 'pager' ? 'Person 41' : 'Person 01')
+  await act(async () => {})
+  expect(screen.queryByText('Person 21')).toBeNull()
+}
+
+// Brings Person 21 back into the view.
+async function returnToView(how: LeftView) {
+  const loads = listRequests().length
+  if (how === 'search') {
+    type('Person 21')
+    enter()
+  } else if (how === 'pager') {
+    press(pagerButton(0, 'previous'), false)
+  } else {
+    await go(1)
+  }
+  await waitFor(() => expect(listRequests().length).toBe(loads + 1))
+  await screen.findByText('Person 21')
+  await act(async () => {})
+}
+
+const entriesOf = (how: LeftView) =>
+  how === 'back' ? ['/admin', '/admin?page=2'] : ['/admin?page=2']
+
+describe('[web-admin-teachers/R4-S16] The reactivated row is no longer in the view', () => {
+  test.each(
+    (['search', 'pager', 'back'] as const).flatMap((how) =>
+      [
+        ['204', answers204],
+        ['a link', answersLink],
+      ].map(([answer, make]) => [how, answer, make] as const),
+    ),
+  )('left by %s, answered with %s', async (how, _answer, make) => {
+    // given a held reactivation and a view without her
+    const held = heldPersonReactivation(make as () => Response)
+    await pressPersonReactivate(entriesOf(how))
+    await leaveView(how)
+    loseFocus()
+    const loads = listRequests().length
+
+    // when the request is answered and the list loads again
+    await held.release()
+    await waitFor(() => expect(listRequests().length).toBe(loads + 1))
+    await act(async () => {})
+
+    // then focus is on Add teacher, and a link box takes none
+    await waitForFocus(await addButton())
+    if (make === answersLink) {
+      expect(screen.getByDisplayValue(ANNA_LINK).closest('table')).toBeNull()
+    }
+
+    // and her row entering the view later takes no focus
+    loseFocus()
+    await returnToView(how)
+    expect(document.activeElement).toBe(document.body)
+  })
+
+  test.each(['search', 'pager'] as const)(
+    '[web-admin-teachers/R4-S16] The control the admin pressed keeps focus (%s)',
+    async (how) => {
+      // given a held reactivation, a view without her and focus on the admin's own control
+      const held = heldPersonReactivation(answers204)
+      await pressPersonReactivate(entriesOf(how))
+      await leaveView(how)
+      const own = how === 'search' ? searchBox() : pagerButton(0, 'next')
+      own.focus()
+      const loads = listRequests().length
+
+      // when
+      await held.release()
+      await waitFor(() => expect(listRequests().length).toBe(loads + 1))
+      await act(async () => {})
+
+      // then
+      expect(document.activeElement).toBe(own)
+    },
+  )
+})
