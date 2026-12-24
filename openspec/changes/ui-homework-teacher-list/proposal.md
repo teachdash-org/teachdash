@@ -68,6 +68,8 @@ Both Routine.
 ### During the code phase, decided by the main agent on the engineer's delegation
 
 - **D27** (Routine; refines D22) `ui/Text` gets an additive `noMargin` prop, so that the overdue line (`Text strong`) adds no gap inside a table row. No token and no existing caller changes.
+- **D28** (Routine) The title of `ui/Dialog` gets `overflow-wrap: anywhere`, so that a homework title of one long word wraps in the delete dialog on a phone (R6-S3). It applies to every dialog title and changes only a word wider than the dialog.
+- Overlap check at the merge of `main` (2026-12-24): `main` did not change `web-course-students` or `web-homework`; the only open PR on them is #1019 (`web-course-students` R6). None.
 
 ## Research
 
@@ -93,7 +95,7 @@ None.
 
 ## Impact
 
-- Frontend only: a route, a page, two dialogs, functions in `api/homework.ts`, `teacherHomework.*` strings, the link on `StudentLessonsPage`, additive props on `ui/Button` (`aria-describedby`) and `ui/Text` (`noMargin`).
+- Frontend only: a route, a page, two dialogs, functions in `api/homework.ts`, `teacherHomework.*` strings, the link on `StudentLessonsPage`, additive props on `ui/Button` (`aria-describedby`) and `ui/Text` (`noMargin`), wrapping of a long word in the `ui/Dialog` title.
 - No backend, database, dependency, token or design-source change. `web-homework` is already in `FRONTEND_CAPABILITIES`.
 - Existing tests of the lessons page change (D13).
 
