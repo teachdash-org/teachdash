@@ -32,10 +32,10 @@ Existing tests that spell out the head or tab order gain "Select" (design.md "Ex
 
 ## 3. Errors, Russian, phones, keyboard and the design code
 
-- [ ] 3.1 Refusals, the partial result, no answer, the re-read on 404, the field errors and the stop on leaving the page or the mode (decisions 6, 7).
-- [ ] 3.2 Tests for web-homework/R3-S1 to R3-S13 (R3-S11 and R3-S12 in Playwright); verify with targeted runs.
-- [ ] 3.3 Edit `.agents/design/design-code.md` exactly as design.md lists (A1); verify by `git diff` that nothing else under `.agents/design/` changed and `scripts/check-design-index` passes.
-- [ ] 3.4 Run lint, format check, the full unit tests under the unit lock, build and `scripts/check-scenario-coverage.sh --strict`.
+- [x] 3.1 Refusals, the partial result, no answer, the re-read on 404, the field errors and the stop on leaving the page or the mode (decisions 6, 7).
+- [x] 3.2 Tests for web-homework/R3-S1 to R3-S13 (R3-S11 and R3-S12 in Playwright); verify with targeted runs.
+- [x] 3.3 Edit `.agents/design/design-code.md` exactly as design.md lists (A1); verify by `git diff` that nothing else under `.agents/design/` changed and `scripts/check-design-index` passes.
+- [x] 3.4 Run lint, format check, the full unit tests under the unit lock, build and `scripts/check-scenario-coverage.sh --strict`.
 
 ## 4. After the last slice
 

@@ -455,3 +455,245 @@ test('[web-homework/R2-S7] While sending, the dialog is locked', async ({
   await expect(dialog(page)).toHaveCount(0)
   expect(writes.log).toEqual([`POST /api/${seeded.homework}`, '201'])
 })
+
+// A long lesson: a theory item among gap-fill items with long Russian texts.
+async function seedLong(
+  page: Page,
+  playwright: Fixtures[1],
+  baseURL: string | undefined,
+) {
+  const gap = (text: string) => ({
+    type: 'gap-fill',
+    payload: { segments: [textSegment(text), gapSegment('кот')] },
+  })
+  const long = (number: number) =>
+    gap(
+      `${number}. Переспросите собеседника и заполните пропуски в предложении о достопримечательностях `,
+    )
+  const seeded = await seedStudent(page, playwright, baseURL, [
+    {
+      title: 'Приветствие и знакомство',
+      open: true,
+      parts: [
+        {
+          title: 'Словарь',
+          items: [
+            { type: 'theory', payload: { text: 'Скажите привет.' } },
+            ...Array.from({ length: 9 }, (_, index) => long(index + 1)),
+          ],
+        },
+      ],
+    },
+  ])
+  await page.context().clearCookies()
+  await loginInUi(page, seeded.teacher, /\/teacher$/)
+  return {
+    ...seeded,
+    lesson: `/teacher/courses/${seeded.courseId}/lessons/${seeded.lessons[0].id}`,
+  }
+}
+
+// How far the page or an element scrolls sideways, and the buttons whose label is cut.
+const sideways = (page: Page) =>
+  page.evaluate(() => {
+    const dialog = document.querySelector('dialog')
+    return [
+      document.documentElement.scrollWidth -
+        document.documentElement.clientWidth,
+      dialog ? dialog.scrollWidth - dialog.clientWidth : 0,
+      Array.from(document.querySelectorAll('button')).filter(
+        (button) =>
+          button.offsetParent !== null &&
+          button.textContent!.trim() !== '' &&
+          button.scrollWidth > button.clientWidth,
+      ).length,
+    ]
+  })
+
+for (const [code, copy] of [
+  ['en', en],
+  ['ru', ru],
+] as const) {
+  test(`[web-homework/R3-S11] The flow fits a 360 px screen (${code})`, async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    // given a 360 px screen and a long lesson with a disabled item
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const seeded = await seedLong(page, playwright, baseURL)
+    if (code === 'ru') await chooseLanguage(page, 'ru')
+    await page.setViewportSize({ width: 360, height: 640 })
+    await page.goto(seeded.lesson)
+
+    // when the teacher enters select mode, scrolls to the end and presses "Add to
+    // homework" with none ticked
+    await select(page, copy).click()
+    await expect(boxes(page)).toHaveCount(10)
+    await expect(boxes(page).first()).toBeDisabled()
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+    const add = page.getByRole('button', { name: copy.homeworkSelect.add })
+    await add.click()
+
+    // then the bar stands above the tab bar with its message and nothing scrolls sideways
+    const message = page.getByRole('alert')
+    await expect(message).toHaveText(copy.homeworkSelect.none)
+    await expect(message).toBeInViewport({ ratio: 1 })
+    expect(await sideways(page)).toEqual([0, 0, 0])
+    const tabBar = page.getByRole('navigation', { name: copy.rail.label })
+    const bar = add.locator('xpath=../..')
+    const bottom = async (locator: typeof bar) => {
+      const box = (await locator.boundingBox())!
+      return box.y + box.height
+    }
+    expect(await bottom(bar)).toBeLessThanOrEqual(
+      (await tabBar.boundingBox())!.y + 0.5,
+    )
+    // and the reserve follows the bar's measured height, plus the tab bar's
+    const reserve = () =>
+      page.evaluate(() => {
+        const probe = document.createElement('div')
+        probe.style.height = 'var(--tabbar-occupied-height)'
+        document.body.append(probe)
+        const tabs = probe.offsetHeight
+        probe.remove()
+        return (
+          parseFloat(
+            getComputedStyle(document.documentElement).scrollPaddingBottom,
+          ) - tabs
+        )
+      })
+    const height = () => bar.evaluate((el) => (el as HTMLElement).offsetHeight)
+    await expect
+      .poll(async () => Math.abs((await reserve()) - (await height())))
+      .toBeLessThanOrEqual(1)
+    // and the last row is not behind it at the end of the page
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+    const last = page.locator('label[data-item-id]').last()
+    expect(await bottom(last)).toBeLessThanOrEqual(
+      (await bar.boundingBox())!.y + 0.5,
+    )
+    // and nor is a focused checkbox
+    await boxes(page).nth(1).focus()
+    for (let step = 0; step < 8; step++) {
+      await page.keyboard.press('Tab')
+      const focused = page.locator('input:focus')
+      expect(await bottom(focused)).toBeLessThanOrEqual(
+        (await bar.boundingBox())!.y,
+      )
+    }
+
+    // when the teacher ticks an item and opens the dialog
+    await boxes(page).nth(1).check()
+    await add.click()
+    const open = page.getByRole('dialog', { name: copy.homeworkDialog.title })
+    await open
+      .getByLabel(copy.homeworkDialog.student, { exact: true })
+      .selectOption(seeded.studentId)
+
+    // then, once her homework list is read, it has no sideways scroll, no cut label, its
+    // buttons in a column
+    await expect(open.getByText(copy.ui.loading)).toHaveCount(0)
+    expect(await sideways(page)).toEqual([0, 0, 0])
+    const cancelBox = (await open
+      .getByRole('button', { name: copy.homeworkDialog.cancel })
+      .boundingBox())!
+    const submitBox = (await open
+      .locator('button[type="submit"]')
+      .boundingBox())!
+    expect(submitBox.y).toBeGreaterThanOrEqual(cancelBox.y + cancelBox.height)
+    expect(submitBox.x).toBe(cancelBox.x)
+    expect(submitBox.width).toBe(cancelBox.width)
+  })
+}
+
+test('[web-homework/R3-S12] The flow works by keyboard', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  // given a disabled item between two items that can be selected
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const gap = (text: string) => ({
+    type: 'gap-fill',
+    payload: { segments: [textSegment(text), gapSegment('cat')] },
+  })
+  const seeded = await seedStudent(page, playwright, baseURL, [
+    {
+      title: 'Greetings',
+      open: true,
+      parts: [
+        {
+          title: 'Vocabulary',
+          items: [
+            gap('First '),
+            { type: 'theory', payload: { text: 'Say hello.' } },
+            gap('Third '),
+          ],
+        },
+      ],
+    },
+  ])
+  await page.context().clearCookies()
+  await loginInUi(page, seeded.teacher, /\/teacher$/)
+  await page.goto(
+    `/teacher/courses/${seeded.courseId}/lessons/${seeded.lessons[0].id}`,
+  )
+  const focused = () =>
+    page.evaluate(() => {
+      const el = document.activeElement!
+      if (el === document.body) return 'body'
+      if (el.closest('dialog')) return 'dialog'
+      if (el.closest('aside, nav')) return 'tree'
+      return el.getAttribute('aria-label') ?? el.textContent ?? ''
+    })
+  const tab = async (key = 'Tab') => {
+    await page.keyboard.press(key)
+    return focused()
+  }
+  const [first, , third] = [0, 1, 2].map((index) => boxes(page).nth(index))
+
+  // when the teacher uses only the keyboard: "Select"
+  await select(page).focus()
+  await page.keyboard.press('Enter')
+
+  // then the order is the tree, the enabled checkboxes, then the two bar buttons
+  await expect(first).toBeFocused()
+  expect(await tab('Shift+Tab')).toBe('tree')
+  await page.keyboard.press('Tab')
+  await expect(first).toBeFocused()
+  await page.keyboard.press('Space')
+  await page.keyboard.press('Tab')
+  await expect(third).toBeFocused()
+  await page.keyboard.press('Space')
+  await expect(count(page, 2)).toBeVisible()
+  expect(await tab()).toBe(en.homeworkSelect.add)
+  expect(await tab()).toBe(en.homeworkSelect.cancel)
+  expect(await tab('Shift+Tab')).toBe(en.homeworkSelect.add)
+
+  // and a student and a new homework, inside the dialog
+  await page.keyboard.press('Enter')
+  const student = inDialog(page, en.homeworkDialog.student)
+  await expect(student).toBeFocused()
+  await page.keyboard.type(seeded.studentName)
+  await expect(student).toHaveValue(seeded.studentId)
+  const title = inDialog(page, en.homeworkDialog.titleLabel)
+  for (let step = 0; step < 3; step++) {
+    if (await title.evaluate((el) => el === document.activeElement)) break
+    expect(await tab()).toBe('dialog')
+  }
+  await expect(title).toBeFocused()
+  await page.keyboard.type('Week 1')
+  // every stop up to the submit button stays in the dialog
+  for (let step = 0; step < 12; step++) {
+    if (await submit(page).evaluate((el) => el === document.activeElement))
+      break
+    expect(await tab()).toBe('dialog')
+  }
+  await expect(submit(page)).toBeFocused()
+  await page.keyboard.press('Enter')
+
+  // then the homework is added and focus ends on "Select"
+  await expect(dialog(page)).toHaveCount(0)
+  await expect(select(page)).toBeFocused()
+})

@@ -8,7 +8,13 @@ import {
   within,
 } from '@testing-library/react'
 import i18next from 'i18next'
-import { MemoryRouter } from 'react-router'
+import { useEffect } from 'react'
+import {
+  MemoryRouter,
+  useLocation,
+  useNavigate,
+  type NavigateFunction,
+} from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import '../i18n'
 import { App } from '../App'
@@ -16,8 +22,9 @@ import en from '../i18n/en.json'
 import ru from '../i18n/ru.json'
 import { waitForFocus } from '../test-focus'
 
-// The "Add to homework" dialog of the lesson page (web-homework R2). The POST and the PUT
-// against the real backend and the busy dialog are in e2e/homeworkSelect.spec.ts.
+// The "Add to homework" dialog of the lesson page (web-homework R2 and R3). The POST and the
+// PUT against the real backend and the busy dialog are in e2e/homeworkSelect.spec.ts, as are
+// the phone width and the keyboard flow of R3.
 
 type Route = () => Response | Promise<Response>
 
@@ -833,4 +840,630 @@ test('nothing is sent once every ticked item is gone from the list', async () =>
     'Choose at least one item.',
   )
   expect(writes()).toEqual([`PATCH ${lesson}/parts/p1/position`])
+})
+
+// Refusals, no answer and the re-reads (web-homework R3).
+
+const POST = `POST ${homeworkOf('s1')}`
+const WEEK_PUT = (item: string) => putPath('h1', item)
+const ITEMS = `GET ${lesson}/parts/p1/items`
+const CSRF_TEXT = en.errors.CSRF_INVALID
+const GONE =
+  'The student, the homework or an item is no longer available. Check your choice.'
+
+const gapFill = (id: string, text: string, position: number) => ({
+  ...item(id, position),
+  payload: {
+    segments: [
+      { type: 'text', text },
+      { type: 'gap', answers: ['cat'] },
+    ],
+  },
+})
+const three = [
+  gapFill('i1', 'First ', 1),
+  gapFill('i2', 'Second ', 2),
+  gapFill('i3', 'Third ', 3),
+]
+const two = three.slice(0, 2)
+
+// A refusal of the homework endpoints, naming the item it is about when the backend does.
+function refuse(status: number, code: string, field?: string): Route {
+  return () =>
+    new Response(
+      JSON.stringify({
+        status,
+        code,
+        ...(field ? { errors: [{ field, code }] } : {}),
+      }),
+      { status, headers: { 'Content-Type': 'application/problem+json' } },
+    )
+}
+const offline: Route = () => {
+  throw new TypeError('offline')
+}
+
+// The router as the test reads and drives it.
+const router: { navigate?: NavigateFunction; path: string } = { path: '' }
+function Probe() {
+  const navigate = useNavigate()
+  const location = useLocation()
+  useEffect(() => {
+    router.navigate = navigate
+    router.path = `${location.pathname}${location.search}`
+  })
+  return null
+}
+
+const lessonUrl = '/teacher/courses/c1/lessons/l1'
+
+// The lesson page in select mode, every checkbox ticked; the history entries let a test
+// press the browser's Back or Forward.
+async function selectWithHistory(entries = [lessonUrl], index = 0) {
+  render(
+    <MemoryRouter initialEntries={entries} initialIndex={index}>
+      <App />
+      <Probe />
+    </MemoryRouter>,
+  )
+  fireEvent.click(
+    await screen.findByRole('button', { name: en.homeworkSelect.start }),
+  )
+  const boxes = await screen.findAllByRole<HTMLInputElement>('checkbox')
+  boxes.forEach((box) => fireEvent.click(box))
+  // The row names, "{type}, {text}", as the alerts give them.
+  return boxes.map((box) => box.getAttribute('aria-label')!)
+}
+
+async function ready(homeworkId: 'new' | 'h1') {
+  openDialog()
+  if (homeworkId === 'h1') await chooseWeek()
+  else {
+    await chooseStudent()
+    await waitFor(() => expect(options(which())).toContain('Week 1'))
+  }
+}
+
+function press() {
+  submit().focus()
+  fireEvent.click(submit())
+}
+
+const flat = (element: Element) =>
+  element.textContent!.replace(/\s+/g, ' ').trim()
+const alerts = () => inDialog().queryAllByRole('alert').map(flat)
+const refusal = async () => flat(await inDialog().findByRole('alert'))
+const pageCount = (value: number) =>
+  Array.from(document.querySelectorAll('main p')).some(
+    (line) => line.textContent === `Selected: ${value}`,
+  )
+
+test('[web-homework/R3-S1] A refused item of a new homework is named', async () => {
+  for (const [code, reason] of [
+    ['ITEM_NOT_ANSWERABLE', 'There is nothing to answer in this item.'],
+    [
+      'ITEM_IN_HOMEWORK',
+      'The item is already in another homework of this student that is not completed.',
+    ],
+  ]) {
+    // given a new homework with a title typed, the POST refusing the second item
+    backend({
+      [ITEMS]: () => json(two),
+      [POST]: refuse(409, code, 'itemIds[1]'),
+    })
+    const names = await selectWithHistory()
+    await ready('new')
+    type(title(), 'Week 2')
+
+    // when the teacher presses "Add to homework"
+    press()
+
+    // then the alert names it, and everything is as it was
+    expect(await refusal()).toBe(
+      `“${names[1]}” cannot be added, so no homework was created. ${reason}`,
+    )
+    expect(names[1]).toContain('Second')
+    await waitForFocus(submit)
+    expect(student().value).toBe('s1')
+    expect(shown(which())).toBe('New homework')
+    expect(title().value).toBe('Week 2')
+    expect(pageCount(2)).toBe(true)
+    cleanup()
+    fetchMock.mockClear()
+  }
+})
+
+test("[web-homework/R3-S2] A closed lesson links to the student's page", async () => {
+  for (const run of ['new', 'h1'] as const) {
+    // given Anna and two items ticked, the first request refused for a closed lesson
+    backend({
+      [ITEMS]: () => json(two),
+      [POST]: refuse(409, 'LESSON_NOT_OPEN', 'itemIds[0]'),
+      [WEEK_PUT('i1')]: refuse(409, 'LESSON_NOT_OPEN'),
+    })
+    const names = await selectWithHistory()
+    await ready(run)
+
+    // when the teacher presses "Add to homework"
+    press()
+
+    // then the alert names the first item sent and links to her lessons
+    const lead =
+      run === 'new'
+        ? `“${names[0]}” cannot be added, so no homework was created.`
+        : `Added 0 of 2. “${names[0]}” was not added.`
+    expect(await refusal()).toBe(
+      `${lead} The lesson is not open for this student. Go to Anna Smith's lessons`,
+    )
+    const link = inDialog().getByRole('link', {
+      name: "Go to Anna Smith's lessons",
+    })
+    expect(link.getAttribute('href')).toBe('/teacher/courses/c1/students/s1')
+    expect(link.getAttribute('target')).toBeNull()
+
+    // and following it opens that page
+    fireEvent.click(link)
+    await waitFor(() =>
+      expect(router.path).toBe('/teacher/courses/c1/students/s1'),
+    )
+    expect(screen.queryByRole('dialog')).toBeNull()
+    cleanup()
+    fetchMock.mockClear()
+  }
+})
+
+test('[web-homework/R3-S3] Limits, a locked homework, other refusals and a gone target', async () => {
+  const notCreated = (name: string) =>
+    `“${name}” cannot be added, so no homework was created.`
+  const runs: ['new' | 'h1', Route, (name: string) => string][] = [
+    [
+      'new',
+      refuse(409, 'HOMEWORK_LIMIT_REACHED'),
+      () =>
+        'This student already has 100 homework assignments that are not completed.',
+    ],
+    [
+      'new',
+      refuse(409, 'ITEM_TEACHER_ONLY', 'itemIds[0]'),
+      (name) =>
+        `${notCreated(name)} This item cannot be added (ITEM_TEACHER_ONLY).`,
+    ],
+    ['new', refuse(404, 'NOT_FOUND'), () => GONE],
+    [
+      'h1',
+      refuse(409, 'HOMEWORK_ITEM_LIMIT_REACHED'),
+      (name) =>
+        `Added 0 of 2. “${name}” was not added. A homework can hold no more than 50 items.`,
+    ],
+    [
+      'h1',
+      refuse(409, 'HOMEWORK_LOCKED'),
+      (name) =>
+        `Added 0 of 2. “${name}” was not added. This homework can no longer be changed. Choose another one.`,
+    ],
+    [
+      'h1',
+      refuse(404, 'NOT_FOUND'),
+      (name) => `Added 0 of 2. “${name}” was not added. ${GONE}`,
+    ],
+  ]
+  for (const [homeworkId, answer, text] of runs) {
+    // given two items ticked and the first request refused
+    backend({
+      [ITEMS]: () => json(two),
+      [POST]: answer,
+      [WEEK_PUT('i1')]: answer,
+    })
+    const names = await selectWithHistory()
+    await ready(homeworkId)
+
+    // when the teacher presses "Add to homework"
+    press()
+
+    // then the alert says why, the dialog stays with its choices and focus on submit
+    expect(await refusal()).toBe(text(names[0]))
+    await waitForFocus(submit)
+    expect(student().value).toBe('s1')
+    expect(which().value).toBe(homeworkId)
+    expect(inDialog().queryByRole('link')).toBeNull()
+    expect(writes()).toHaveLength(1)
+    cleanup()
+    fetchMock.mockClear()
+  }
+})
+
+test('[web-homework/R3-S4] Field errors stand under their fields', async () => {
+  // given a new homework whose POST answers 400 for the title and the instruction
+  backend({
+    [POST]: () =>
+      new Response(
+        JSON.stringify({
+          status: 400,
+          code: 'VALIDATION_FAILED',
+          errors: [
+            { field: 'title', code: 'TOO_LONG' },
+            { field: 'instruction', code: 'TOO_LONG' },
+          ],
+        }),
+        {
+          status: 400,
+          headers: { 'Content-Type': 'application/problem+json' },
+        },
+      ),
+  })
+  await selectWithHistory()
+  await ready('new')
+  type(title(), 'Long title')
+  type(instruction(), 'Long instruction')
+
+  // when the teacher presses "Add to homework"
+  press()
+
+  // then each field shows its error, focus on "Title", the text kept
+  await waitForFocus(title)
+  for (const control of [title(), instruction()]) {
+    expect(control.getAttribute('aria-invalid')).toBe('true')
+    const error = document.getElementById(
+      control.getAttribute('aria-describedby')!,
+    )!
+    expect(error.textContent).toBe(en.fieldErrors.TOO_LONG)
+  }
+  expect(title().value).toBe('Long title')
+  expect(instruction().value).toBe('Long instruction')
+  expect(alerts()).toEqual([])
+})
+
+test('[web-homework/R3-S5] A refusal part way through an existing homework', async () => {
+  // given three items ticked, the second PUT answering 409
+  let cause: Route = refuse(409, 'ITEM_IN_HOMEWORK')
+  backend({
+    [ITEMS]: () => json(three),
+    [WEEK_PUT('i1')]: () => json({}),
+    [WEEK_PUT('i2')]: () => cause(),
+    [WEEK_PUT('i3')]: () => json({}),
+  })
+  const names = await selectWithHistory()
+  await ready('h1')
+
+  // when the teacher presses "Add to homework"
+  press()
+
+  // then no third PUT, the alert lists what was added, the three still ticked
+  const alert = await inDialog().findByRole('alert')
+  expect(flat(alert)).toContain(
+    `Added 1 of 3. “${names[1]}” was not added. The item is already in another homework of this student that is not completed. Already added:`,
+  )
+  expect(
+    within(alert)
+      .getAllByRole('listitem')
+      .map((entry) => entry.textContent),
+  ).toEqual([names[0]])
+  await waitForFocus(submit)
+  expect(writes()).toEqual([WEEK_PUT('i1'), WEEK_PUT('i2')])
+  expect(pageCount(3)).toBe(true)
+
+  // when it is pressed again after the cause is gone
+  cause = () => json({})
+  fetchMock.mockClear()
+  press()
+
+  // then all three are sent again in order and the homework is filled
+  expect(
+    await screen.findByText(
+      'Added to homework. Student: Anna Smith. Items: 3.',
+    ),
+  ).toBeTruthy()
+  expect(writes()).toEqual(['i1', 'i2', 'i3'].map(WEEK_PUT))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.queryByRole('checkbox')).toBeNull()
+  await waitForFocus(screen.getByRole('button', { name: 'Select' }))
+})
+
+test('[web-homework/R3-S6] A PUT with no answer stops the loop and claims nothing', async () => {
+  const badGateway: Route = () => new Response('', { status: 502 })
+  for (const [failing, answer] of [
+    ['i1', offline],
+    ['i1', refuse(500, 'INTERNAL_ERROR')],
+    ['i2', badGateway],
+  ] as const) {
+    // given three items ticked, one PUT without an answer
+    backend({
+      [ITEMS]: () => json(three),
+      [WEEK_PUT('i1')]: () => json({}),
+      [WEEK_PUT('i2')]: () => json({}),
+      [WEEK_PUT('i3')]: () => json({}),
+      [WEEK_PUT(failing)]: answer,
+    })
+    const names = await selectWithHistory()
+    await ready('h1')
+
+    // when the teacher presses "Add to homework"
+    press()
+
+    // then the loop stops and the alert claims no outcome
+    const added = failing === 'i1' ? 0 : 1
+    const alert = await inDialog().findByRole('alert')
+    expect(flat(alert)).toContain(
+      `Added ${added} of 3. No answer came for “${names[added]}”: it may have been added. Adding again is safe.`,
+    )
+    expect(
+      within(alert)
+        .queryAllByRole('listitem')
+        .map((entry) => entry.textContent),
+    ).toEqual(names.slice(0, added))
+    expect(flat(alert).includes('Already added:')).toBe(added > 0)
+    await waitForFocus(submit)
+    expect(writes()).toEqual(['i1', 'i2'].slice(0, added + 1).map(WEEK_PUT))
+    cleanup()
+    fetchMock.mockClear()
+  }
+})
+
+test('[web-homework/R3-S7] A new homework with no answer may exist', async () => {
+  const may =
+    'No answer came from the server. The homework may have been created.'
+  for (const [answer, listFails] of [
+    [offline, false],
+    [refuse(500, 'INTERNAL_ERROR'), false],
+    [() => new Response('', { status: 504 }), false],
+    [offline, true],
+  ] as const) {
+    // given a new homework with a title typed, the POST without an answer
+    let failList = false
+    backend({
+      [HOMEWORK]: () => (failList ? offline() : json([week])),
+      [POST]: answer,
+    })
+    await selectWithHistory()
+    await ready('new')
+    type(title(), 'Week 2')
+    const reads = times(HOMEWORK)
+    failList = listFails
+
+    // when the teacher presses "Add to homework"
+    press()
+
+    // then the list is read again and "New homework" stays with the typed values
+    await waitFor(() => expect(alerts().join(' | ')).toContain(may))
+    expect(times(HOMEWORK)).toBe(reads + 1)
+    expect(shown(which())).toBe('New homework')
+    expect(title().value).toBe('Week 2')
+    await waitForFocus(submit)
+    expect(alerts()).toContain(listFails ? may : `${may} Check the list above.`)
+    expect(alerts().join(' ').includes('Check the list')).toBe(!listFails)
+    expect(writes()).toEqual([POST])
+    cleanup()
+    fetchMock.mockClear()
+  }
+})
+
+test('[web-homework/R3-S8] Another answered failure of a POST shows the usual message', async () => {
+  // given a new homework whose POST answers 403 CSRF_INVALID
+  backend({ [POST]: refuse(403, 'CSRF_INVALID') })
+  await selectWithHistory()
+  await ready('new')
+  type(title(), 'Week 2')
+
+  // when the teacher presses "Add to homework"
+  press()
+
+  // then the usual message, the dialog open with focus on submit and the values kept
+  expect(await refusal()).toBe(CSRF_TEXT)
+  await waitForFocus(submit)
+  expect(title().value).toBe('Week 2')
+  expect(student().value).toBe('s1')
+})
+
+test('[web-homework/R3-S9] Leaving the page or the mode stops the requests', async () => {
+  for (const run of ['back', 'forward', 'forward new'] as const) {
+    // given three items ticked, the first PUT held, or the POST of a new homework held
+    const gate = held(() => json({}))
+    backend({
+      [ITEMS]: () => json(three),
+      [WEEK_PUT('i1')]: gate.route,
+      [WEEK_PUT('i2')]: () => json({}),
+      [WEEK_PUT('i3')]: () => json({}),
+      [POST]: gate.route,
+    })
+    if (run === 'back') {
+      await selectWithHistory(['/teacher/courses/c1', lessonUrl], 1)
+    } else {
+      await selectWithHistory([lessonUrl, `${lessonUrl}?item=i1`], 0)
+    }
+    await ready(run === 'forward new' ? 'new' : 'h1')
+    press()
+    const first = run === 'forward new' ? POST : WEEK_PUT('i1')
+    await waitFor(() => expect(writes()).toEqual([first]))
+
+    // when the teacher presses Back or Forward, and the held request then answers
+    await act(
+      async () => void (await router.navigate!(run === 'back' ? -1 : 1)),
+    )
+    await gate.release()
+
+    // then nothing more is sent and nothing is said on the page
+    expect(writes()).toEqual([first])
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByText(/Added/)).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+    if (run === 'back') {
+      expect(router.path).toBe('/teacher/courses/c1')
+    } else {
+      // and the mode has ended, with that item shown
+      expect(router.path).toBe(`${lessonUrl}?item=i1`)
+      expect(screen.queryByRole('checkbox')).toBeNull()
+      await waitForFocus(() => screen.getByRole('heading', { level: 2 }))
+    }
+    cleanup()
+    fetchMock.mockClear()
+  }
+})
+
+test('[web-homework/R3-S10] The flow reads in Russian', async () => {
+  // given the UI in Russian, a theory item, a gap-fill item and "Анна Иванова"
+  await i18next.changeLanguage('ru')
+  backend({
+    'GET me': () =>
+      json({
+        id: '1',
+        name: 'Учитель',
+        email: 'teacher@example.com',
+        role: 'TEACHER',
+        timeZone: 'UTC',
+      }),
+    'GET teacher/courses/c1': () =>
+      json({
+        id: 'c1',
+        title: 'Русский язык',
+        instructionLanguage: 'ru',
+        targetLanguage: null,
+      }),
+    'GET teacher/courses/c1/lessons': () => json([row('l1', 'Приветствие', 1)]),
+    [`GET ${lesson}/parts`]: () => json([row('p1', 'Слова', 1)]),
+    [ITEMS]: () =>
+      json([
+        { ...item('t1', 1), type: 'theory', payload: { text: 'Привет' } },
+        gapFill('i1', 'Заполните пропуски ', 2),
+      ]),
+    [STUDENTS]: () => json([assigned('s1', 'Анна Иванова')]),
+    [HOMEWORK]: () => json([]),
+    [POST]: () => json({}, 201),
+  })
+  render(
+    <MemoryRouter initialEntries={[lessonUrl]}>
+      <App />
+    </MemoryRouter>,
+  )
+  const noEnglish = (element: Element) => {
+    const names = Array.from(element.querySelectorAll('[aria-label]'), (node) =>
+      node.getAttribute('aria-label'),
+    )
+    expect(`${element.textContent} ${names.join(' ')}`).not.toMatch(/[A-Za-z]/)
+  }
+
+  // when the teacher enters select mode and ticks the item
+  fireEvent.click(await screen.findByRole('button', { name: 'Выбрать' }))
+  const boxes = await screen.findAllByRole<HTMLInputElement>('checkbox')
+  expect(boxes[0].disabled).toBe(true)
+  fireEvent.click(boxes[1])
+
+  // then the mode reads in Russian
+  expect(
+    screen.getByText('Нельзя добавить: здесь не нужно отвечать.'),
+  ).toBeTruthy()
+  expect(document.querySelector('main')!.textContent).toContain('Выбрано: 1')
+  expect(screen.getByRole('button', { name: 'Отменить выбор' })).toBeTruthy()
+  noEnglish(document.querySelector('main')!)
+
+  // when the dialog is opened and submitted without a student
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Добавить в домашнее задание' }),
+  )
+  const box = within(
+    screen.getByRole('dialog', { name: 'Добавить в домашнее задание' }),
+  )
+  const chosen = await box.findByRole<HTMLSelectElement>('combobox', {
+    name: 'Ученик',
+  })
+  const add = box.getByRole('button', { name: 'Добавить в домашнее задание' })
+  fireEvent.click(add)
+
+  // then its labels and the error read in Russian
+  for (const label of [
+    'Домашнее задание',
+    'Название (необязательно)',
+    'Инструкция (необязательно)',
+    'Срок сдачи (необязательно)',
+  ]) {
+    expect(box.getByLabelText(label)).toBeTruthy()
+  }
+  expect(box.getByRole('option', { name: 'Новое задание' })).toBeTruthy()
+  expect(box.getByRole('button', { name: 'Отмена' })).toBeTruthy()
+  expect(box.getByText('Выберите ученика.')).toBeTruthy()
+  noEnglish(screen.getByRole('dialog'))
+
+  // and after adding it to a new homework the success reads in Russian
+  type(chosen, 's1')
+  fireEvent.click(add)
+  expect(
+    await screen.findByText(
+      'Добавлено в домашнее задание. Ученик: Анна Иванова. Элементов: 1.',
+    ),
+  ).toBeTruthy()
+  noEnglish(document.querySelector('main')!)
+})
+
+test('[web-homework/R3-S13] A 404 reads the items and students again', async () => {
+  for (const run of ['one deleted', 'unassigned', 'both deleted'] as const) {
+    // given two items ticked and a title typed
+    let listed = two
+    let students = [anna, boris]
+    const posted: unknown[] = []
+    let created = false
+    backend({
+      [ITEMS]: () => json(listed),
+      [STUDENTS]: () => json(students),
+      [POST]: () => {
+        if (created) return json({}, 201)
+        created = true
+        listed = run === 'one deleted' ? two.slice(0, 1) : []
+        return problem(404)
+      },
+      [WEEK_PUT('i1')]: () => {
+        students = [boris]
+        return problem(404)
+      },
+    })
+    const answer = fetchMock.getMockImplementation()!
+    fetchMock.mockImplementation((url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') posted.push(JSON.parse(String(init.body)))
+      return answer(url, init)
+    })
+    await selectWithHistory()
+    await ready('new')
+    type(title(), 'Week 2')
+    if (run === 'unassigned') type(which(), 'h1')
+    const reads = [times(ITEMS), times(STUDENTS)]
+
+    // when the teacher presses "Add to homework" and the request answers 404
+    press()
+
+    // then both are read again and the alert stays
+    await waitFor(() =>
+      expect([times(ITEMS), times(STUDENTS)]).toEqual([
+        reads[0] + 1,
+        reads[1] + 1,
+      ]),
+    )
+    expect(await refusal()).toContain(GONE)
+    await waitForFocus(submit)
+
+    if (run === 'unassigned') {
+      // and no student is chosen, "New homework", the title kept
+      await waitFor(() => expect(student().value).toBe(''))
+      expect(shown(student())).toBe('Choose a student…')
+      expect(shown(which())).toBe('New homework')
+      expect(title().value).toBe('Week 2')
+      expect(alerts()[0]).toContain(GONE)
+    } else if (run === 'one deleted') {
+      // and the row is gone; the second POST holds the other item
+      await waitFor(() => expect(pageCount(1)).toBe(true))
+      expect(screen.getAllByRole('checkbox', { hidden: true })).toHaveLength(1)
+      expect(title().value).toBe('Week 2')
+      press()
+      await screen.findByText(
+        'Added to homework. Student: Anna Smith. Items: 1.',
+      )
+      expect(posted).toHaveLength(2)
+      expect((posted[1] as { itemIds: string[] }).itemIds).toEqual(['i1'])
+    } else {
+      // and with nothing left the second press sends nothing
+      await waitFor(() => expect(pageCount(0)).toBe(true))
+      press()
+      expect(alerts()).toEqual(['Choose at least one item.'])
+      expect(writes()).toEqual([POST])
+    }
+    cleanup()
+    fetchMock.mockClear()
+  }
 })
