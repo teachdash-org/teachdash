@@ -92,7 +92,7 @@ Probed on the running app (temporary test, deleted), submit endpoint:
 
 ### Frontend
 
-No frontend change. `AnswerFrame` shows a banner for 413 and re-reads the lesson on 404; no other caller reacts to the 413 of these endpoints. An accepted answer is far below 64 KiB.
+No frontend change. `AnswerFrame` shows a banner for 413 and re-reads the lesson on 404; no other caller reacts to the 413 of these endpoints. An accepted answer can come close to 64 KiB (`item-reorder` R2-S15); on an own item the 413 is unchanged.
 
 ### Rejected alternatives
 
