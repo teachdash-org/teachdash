@@ -21,10 +21,11 @@ import tools.jackson.databind.JsonNode;
 public abstract class StudentHomeworkApiTest extends HomeworkApiTest {
 
 	protected static final Set<String> STUDENT_LIST_KEYS = Set.of("id", "courseId", "courseTitle", "title", "dueDate",
-			"status", "itemCount", "answeredCount");
+			"status", "createdAt", "itemCount", "answeredCount");
 
 	protected static final Set<String> STUDENT_READ_KEYS = Set.of("id", "courseId", "courseTitle", "teacherName",
-			"title", "instruction", "dueDate", "status", "sentAt", "completedAt", "reviewComment", "reviewCommentAt",
+			"title", "instruction", "dueDate", "status", "createdAt", "sentAt", "completedAt", "reviewComment",
+			"reviewCommentAt",
 			"items");
 
 	protected static final Set<String> STUDENT_ITEM_KEYS = Set.of("id", "type", "title", "hint", "maxAttempts",

@@ -25,6 +25,7 @@ import com.teachdash.common.ApiException;
 import com.teachdash.common.FieldErrorCodes;
 import com.teachdash.common.FieldErrorDetail;
 import com.teachdash.common.OptionalTitle;
+import com.teachdash.common.RequestBodyText;
 import com.teachdash.common.validation.Normalize;
 import com.teachdash.courses.persistence.CourseRepository;
 import com.teachdash.homework.persistence.HomeworkRepository;
@@ -83,13 +84,13 @@ public class HomeworkService {
 
 	/** Locks in the order of the answers submit: teacher, course, assignment. */
 	@Transactional
-	public HomeworkView create(UUID teacherId, UUID courseId, UUID studentId, String body) {
+	public HomeworkView create(UUID teacherId, UUID courseId, UUID studentId, RequestBodyText body) {
 		users.findActiveByIdForUpdate(teacherId)
 				.orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED"));
 		if (!courses.lockCourse(courseId, teacherId) || !homework.lockAssignmentForUpdate(courseId, studentId)) {
 			throw ApiException.notFound();
 		}
-		CreateInput input = parseCreate(body);
+		CreateInput input = parseCreate(body.text());
 		rules.checkItems(courseId, studentId, input.itemIds());
 		rules.checkHomeworkLimit(courseId, studentId);
 		UUID id = UUID.randomUUID();
@@ -124,11 +125,11 @@ public class HomeworkService {
 				.toList());
 	}
 
-	/** Locks: teacher, course, assignment, then the homework; the 404s come before the 400 and the lock check. */
+	/** Locks: teacher, course, assignment, then the homework; the 404s come before the 413, the 400 and the lock check. */
 	@Transactional
-	public HomeworkView patch(UUID teacherId, UUID courseId, UUID studentId, UUID homeworkId, String body) {
+	public HomeworkView patch(UUID teacherId, UUID courseId, UUID studentId, UUID homeworkId, RequestBodyText body) {
 		String status = lockWrite(teacherId, courseId, studentId, homeworkId);
-		PatchInput input = parsePatch(body);
+		PatchInput input = parsePatch(body.text());
 		requireNew(status);
 		homework.updateFields(homeworkId, input.title(), input.instruction(), input.dueDate(), now());
 		return homework.find(teacherId, courseId, studentId, homeworkId).orElseThrow();
@@ -174,12 +175,12 @@ public class HomeworkService {
 
 	@Transactional
 	public void setItemState(UUID teacherId, UUID courseId, UUID studentId, UUID homeworkId, UUID itemId,
-			String body) {
+			RequestBodyText body) {
 		String status = lockWrite(teacherId, courseId, studentId, homeworkId);
 		if (!homework.hasItem(homeworkId, itemId)) {
 			throw ApiException.notFound();
 		}
-		String state = parseState(body);
+		String state = parseState(body.text());
 		requireOnReview(status);
 		if (homework.setItemState(homeworkId, itemId, state) > 0) {
 			homework.touch(homeworkId, now());
@@ -187,9 +188,9 @@ public class HomeworkService {
 	}
 
 	@Transactional
-	public void returnHomework(UUID teacherId, UUID courseId, UUID studentId, UUID homeworkId, String body) {
+	public void returnHomework(UUID teacherId, UUID courseId, UUID studentId, UUID homeworkId, RequestBodyText body) {
 		String status = lockWrite(teacherId, courseId, studentId, homeworkId);
-		String comment = parseComment(body);
+		String comment = parseComment(body.text());
 		requireOnReview(status);
 		if (homework.countItemsNotDone(homeworkId) == 0) {
 			throw ApiException.conflict("HOMEWORK_ITEMS_ALL_DONE");
@@ -198,9 +199,9 @@ public class HomeworkService {
 	}
 
 	@Transactional
-	public void completeHomework(UUID teacherId, UUID courseId, UUID studentId, UUID homeworkId, String body) {
+	public void completeHomework(UUID teacherId, UUID courseId, UUID studentId, UUID homeworkId, RequestBodyText body) {
 		String status = lockWrite(teacherId, courseId, studentId, homeworkId);
-		String comment = parseComment(body);
+		String comment = parseComment(body.text());
 		requireOnReview(status);
 		if (homework.countItemsNotDone(homeworkId) > 0) {
 			throw ApiException.conflict("HOMEWORK_ITEMS_OPEN");

@@ -70,3 +70,14 @@ test('a course is deleted by a DELETE on its path', async () => {
   expect(url).toBe('/api/teacher/courses/c%201')
   expect(init.method).toBe('DELETE')
 })
+
+test('a course with an empty id is rejected', async () => {
+  answer({ ...valid, id: '' }, 201)
+  await expect(
+    createCourse({
+      title: 'Reading',
+      instructionLanguage: 'en',
+      targetLanguage: null,
+    }),
+  ).rejects.toThrow('not a course')
+})

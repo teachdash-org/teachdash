@@ -8,6 +8,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react'
+import { createPortal, flushSync } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigationType, useSearchParams } from 'react-router'
 import {
@@ -15,6 +16,7 @@ import {
   deactivateTeacher,
   issueResetLink,
   LinkNotShownError,
+  type LinkAnswer,
   listTeachersPage,
   reactivateTeacher,
   teacherStatus,
@@ -37,6 +39,7 @@ import {
   type CopyStatus,
   type IssuedLinkFocus,
 } from '../ui/IssuedLink'
+import { MailedLinkNotice, type SendAgainResult } from '../ui/MailedLinkNotice'
 import { Page, PageContent } from '../ui/Page'
 import { PageHeader } from '../ui/PageHeader'
 import { Pager } from '../ui/Pager'
@@ -92,16 +95,56 @@ type Loaded = { teachers: Teacher[]; total: number; q: string; page: number }
 // The just-created teacher kept first in the view it was looked up for, with the lookup's data.
 type Pin = { teacher: Teacher; q: string; page: number }
 
+// The one box the page shows: the link of R3, or (mail mode) the notice that a link was sent.
+// A notice for a create with no usable id has id '' and matches no row.
 type ShownLink = {
   id: string
   name: string
-  link: string
   // A successful reactivation replaces its issuing control even while the list is stale.
   issuer?: HTMLButtonElement
+  // A teacher just created has no password, so her link is an invite link.
+  hasPassword?: boolean
+  // The link field takes focus on appearing: the box it replaces held the focus.
+  focusLink?: boolean
+} & ({ kind: 'link'; link: string } | { kind: 'mailed'; mailedTo: string })
+
+// A box as placed: `box` counts the boxes, so a new one remounts its notice (a resend and a move
+// keep it).
+type PlacedLink = ShownLink & { box: number }
+
+// The place of the notice in the page: the full-span row after a teacher or above the list. The
+// notice itself is rendered once, in `host`, which the slot in use adopts: so it is never
+// remounted when it moves and keeps its state (R8-S13). Focus that was inside it goes with it.
+function NoticeSlot({
+  host,
+  focusMemoryRef,
+}: {
+  host: HTMLDivElement
+  focusMemoryRef: RefObject<HTMLElement | null>
+}) {
+  const slot = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    slot.current?.appendChild(host)
+    const saved = focusMemoryRef.current
+    focusMemoryRef.current = null
+    if (saved?.isConnected && saved.matches(':enabled')) {
+      saved.focus()
+    }
+    return () => {
+      // Runs while the old controls are still attached; a plain unmount keeps nothing.
+      const active = document.activeElement
+      focusMemoryRef.current =
+        active instanceof HTMLElement && host.contains(active) ? active : null
+      queueMicrotask(() => {
+        focusMemoryRef.current = null
+      })
+    }
+  }, [host, focusMemoryRef])
+  return <div ref={slot} />
 }
 
 // The action a row's request runs, so only the pressed button shows its busy label.
-type RowAction = 'invite' | 'reset' | 'reactivate' | 'deactivate'
+type RowAction = 'invite' | 'reset' | 'reactivate' | 'deactivate' | 'resend'
 
 function TeacherRow({
   teacher,
@@ -233,6 +276,7 @@ function CreateDialog({
     name: string
     email: string
     link?: string
+    mailedTo?: string
   }) => void
 }) {
   const { t } = useTranslation()
@@ -292,8 +336,14 @@ function CreateDialog({
     setSubmitting(true)
     const submitted = { name, email, timeZone, nativeLanguage }
     try {
-      const { id, link } = await createTeacher(submitted)
-      onCreated({ id, name: submitted.name, email: submitted.email, link })
+      const { id, link, mailedTo } = await createTeacher(submitted)
+      onCreated({
+        id,
+        name: submitted.name,
+        email: submitted.email,
+        link,
+        mailedTo,
+      })
     } catch (failure) {
       if (!mounted.current) {
         return
@@ -439,7 +489,15 @@ export function AdminTeachersPage() {
   const [loadError, setLoadError] = useState<string>()
   // A "Try again" press is pending: the error and its button stay.
   const [retrying, setRetrying] = useState(false)
-  const [shownLink, setShownLink] = useState<ShownLink>()
+  const [shownLink, setShownLink] = useState<PlacedLink>()
+  // The page-level announcement of the notice: always rendered, written when a notice appears.
+  const [announcement, setAnnouncement] = useState('')
+  const [noticeHost] = useState(() => document.createElement('div'))
+  const noticeFocus = useRef<HTMLElement | null>(null)
+  // The box now shown, and a count that changes with every box: a "Send again" answer that finds
+  // another count has lost its notice and is dropped (R8-S9).
+  const shownRef = useRef<PlacedLink | undefined>(undefined)
+  const shownSeq = useRef(0)
   const [creating, setCreating] = useState<{ opener: HTMLButtonElement }>()
   const [pin, setPin] = useState<Pin>()
   const [busyActions, setBusyActions] = useState<Record<string, RowAction>>({})
@@ -900,12 +958,29 @@ export function AdminTeachersPage() {
   function showLink(next: ShownLink) {
     setLinkCopy('idle')
     linkFocus.current = null
-    setShownLink(next)
+    place(next)
+  }
+
+  // Sets the one box shown and its announcement. The text is cleared and set again, so the
+  // same words are announced again for a second notice.
+  function place(next: ShownLink | undefined) {
+    const placed = next && { ...next, box: ++shownSeq.current }
+    if (!placed) shownSeq.current++
+    shownRef.current = placed
+    setShownLink(placed)
+    if (next?.kind === 'mailed') {
+      flushSync(() => setAnnouncement(''))
+      setAnnouncement(t('mailedLink.announce', { email: next.mailedTo }))
+    } else {
+      setAnnouncement('')
+    }
   }
 
   // Removes this teacher's link box: the link in it no longer works.
   function dropLink(id: string) {
-    setShownLink((current) => (current?.id === id ? undefined : current))
+    if (shownRef.current?.id === id) {
+      place(undefined)
+    }
   }
 
   // The ref stops a second press before the next render; the state draws the busy row.
@@ -936,9 +1011,9 @@ export function AdminTeachersPage() {
   // Runs one request for a row: one busy action per row (the one pressed), reload
   // afterwards, except after a refused link request, which changed nothing.
   async function runRowAction(
-    teacher: { id: string; name: string },
+    teacher: { id: string; name: string; hasPassword?: boolean },
     pressed: RowAction,
-    action: () => Promise<string | null | void>,
+    action: () => Promise<LinkAnswer | null | void>,
     issuer?: HTMLButtonElement,
   ): Promise<boolean> {
     if (busyRef.current.has(teacher.id)) {
@@ -950,10 +1025,37 @@ export function AdminTeachersPage() {
     let succeeded = false
     let keepList = false
     try {
-      const link = await action()
+      const answer = await action()
       succeeded = true
-      if (mounted.current && link) {
-        showLink({ id: teacher.id, name: teacher.name, link, issuer })
+      if (mounted.current && !answer && pressed === 'reactivate') {
+        // Reactivated with nothing to show: a notice of her earlier link is out of date.
+        dropLink(teacher.id)
+      }
+      if (mounted.current && answer) {
+        // Decided when the answer arrives: focus the admin moved elsewhere meanwhile stays.
+        const active = document.activeElement
+        const focusLink =
+          (pressed === 'resend' &&
+            (active === document.body || noticeHost.contains(active))) ||
+          undefined
+        const base = {
+          id: teacher.id,
+          name: teacher.name,
+          issuer,
+          focusLink,
+          // The copy of a later "Send again" failure names the link this teacher is offered.
+          hasPassword:
+            pressed === 'reset'
+              ? true
+              : pressed === 'invite'
+                ? false
+                : teacher.hasPassword,
+        }
+        showLink(
+          'link' in answer
+            ? { ...base, kind: 'link', link: answer.link }
+            : { ...base, kind: 'mailed', mailedTo: answer.mailedTo },
+        )
       }
     } catch (failure) {
       // Only the link actions pass their button.
@@ -990,6 +1092,67 @@ export function AdminTeachersPage() {
     return succeeded
   }
 
+  // "Send again" of the shown notice: the reset-link request of R5. The notice shows the
+  // result; an answer that finds another box shown is dropped, with no message (R8-S9).
+  async function resend(
+    notice: PlacedLink,
+  ): Promise<SendAgainResult | undefined> {
+    const seq = shownSeq.current
+    const out: { result?: SendAgainResult } = {}
+    const ran = await runRowAction(
+      notice,
+      'resend',
+      async () => {
+        try {
+          const answer = await issueResetLink(notice.id)
+          if (seq !== shownSeq.current) {
+            return null
+          }
+          out.result = { ok: true }
+          // A link wins: the notice gives way to the link box.
+          return 'link' in answer ? answer : null
+        } catch (failure) {
+          if (seq === shownSeq.current) {
+            out.result = resendFailure(failure, notice)
+          }
+          return null
+        }
+      },
+      notice.issuer,
+    )
+    return ran && seq === shownSeq.current ? out.result : undefined
+  }
+
+  function resendFailure(failure: unknown, notice: ShownLink): SendAgainResult {
+    if (failure instanceof LinkNotShownError) {
+      const withPassword =
+        shown?.find((item) => item.id === notice.id)?.hasPassword ??
+        notice.hasPassword
+      return {
+        ok: false,
+        retryable: true,
+        message: t('adminTeachers.linkNotShown', {
+          name: notice.name,
+          action: t(
+            withPassword === false
+              ? 'adminTeachers.actions.inviteLink'
+              : 'adminTeachers.actions.resetLink',
+          ),
+        }),
+      }
+    }
+    const message = errorMessage(failure, t)
+    if (failure instanceof ApiError) {
+      if (failure.code === 'RATE_LIMITED' || failure.status === 429) {
+        return { ok: false, message, retryable: false }
+      }
+      if (failure.code === 'TARGET_ACCOUNT_DEACTIVATED') {
+        return { ok: false, message, retryable: false, final: true }
+      }
+    }
+    return { ok: false, message, retryable: true }
+  }
+
   async function onConfirmDeactivate() {
     if (!confirming) {
       return
@@ -1010,7 +1173,13 @@ export function AdminTeachersPage() {
   }
 
   function onCreated(
-    created: { id?: string; name: string; email: string; link?: string },
+    created: {
+      id?: string
+      name: string
+      email: string
+      link?: string
+      mailedTo?: string
+    },
     issuer: HTMLButtonElement,
   ) {
     if (!mounted.current) {
@@ -1019,10 +1188,21 @@ export function AdminTeachersPage() {
     const email = created.email.trim()
     if (created.link) {
       showLink({
+        kind: 'link',
         // Without an id the link matches no row and stands above the list.
         id: created.id ?? '',
         name: created.name,
         link: created.link,
+        issuer,
+      })
+      setActionError(undefined)
+    } else if (created.mailedTo) {
+      showLink({
+        kind: 'mailed',
+        id: created.id ?? '',
+        name: created.name,
+        mailedTo: created.mailedTo,
+        hasPassword: false,
         issuer,
       })
       setActionError(undefined)
@@ -1043,7 +1223,7 @@ export function AdminTeachersPage() {
   }
 
   function closeLink(issuer?: HTMLButtonElement) {
-    setShownLink(undefined)
+    place(undefined)
     dropFailure()
     if (issuer?.isConnected && !issuer.disabled) {
       issuer.focus()
@@ -1076,18 +1256,35 @@ export function AdminTeachersPage() {
     }
   }, [pin])
 
+  // The focus of a link answer is taken once, on the first mount of its box: a later remount
+  // (the box moves when a search drops her row) must not take focus again.
+  function spendLinkFocus(box: number) {
+    const spent = (current: PlacedLink | undefined) =>
+      current && current.box === box
+        ? { ...current, focusLink: undefined }
+        : current
+    shownRef.current = spent(shownRef.current)
+    setShownLink(spent)
+  }
+
   const linkRowShown =
     shownLink !== undefined && shown?.some((item) => item.id === shownLink.id)
   const linkBox = shownLink ? (
-    <IssuedLink
-      key={`${shownLink.id}:${shownLink.link}`}
-      name={shownLink.name}
-      link={shownLink.link}
-      copy={linkCopy}
-      onCopyChange={setLinkCopy}
-      focusMemoryRef={linkFocus}
-      onClose={() => closeLink(shownLink.issuer)}
-    />
+    shownLink.kind === 'mailed' ? (
+      <NoticeSlot host={noticeHost} focusMemoryRef={noticeFocus} />
+    ) : (
+      <IssuedLink
+        key={`${shownLink.id}:${shownLink.link}`}
+        name={shownLink.name}
+        link={shownLink.link}
+        copy={linkCopy}
+        onCopyChange={setLinkCopy}
+        focusMemoryRef={linkFocus}
+        focusOnMount={shownLink.focusLink}
+        onFocusedOnMount={() => spendLinkFocus(shownLink.box)}
+        onClose={() => closeLink(shownLink.issuer)}
+      />
+    )
   ) : null
 
   const count = loaded
@@ -1215,6 +1412,19 @@ export function AdminTeachersPage() {
       </div>
       {showPager ? <Toolbar end>{pager(true)}</Toolbar> : null}
       <LiveStatus message={status} />
+      <LiveStatus message={announcement} />
+      {shownLink?.kind === 'mailed'
+        ? createPortal(
+            <MailedLinkNotice
+              key={shownLink.box}
+              email={shownLink.mailedTo}
+              onClose={() => closeLink(shownLink.issuer)}
+              onSendAgain={shownLink.id ? () => resend(shownLink) : undefined}
+              sendDisabled={shownLink.id in busyActions}
+            />,
+            noticeHost,
+          )
+        : null}
       {confirming ? (
         <Dialog
           title={t('adminTeachers.deactivate.title', { name: confirming.name })}

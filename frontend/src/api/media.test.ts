@@ -8,7 +8,7 @@ import {
   startSessionEpoch,
 } from './client'
 import { ACCEPT } from './headers'
-import { uploadMedia } from './media'
+import { getMediaLimits, uploadMedia } from './media'
 
 class FakeXhr {
   static instances: FakeXhr[] = []
@@ -283,4 +283,90 @@ test('[web-client/R5-S8] The upload builds the same ApiError as the request', as
       expect(error.isProblem).toBe(fromParser.isProblem)
     }
   }
+})
+
+const LIMITS = {
+  image: { maxBytes: 10485760, types: ['image/png'] },
+  audio: { maxBytes: 31457280, types: ['audio/mpeg'] },
+  usedBytes: 125829120,
+  quotaBytes: 1073741824,
+}
+
+function answerLimits(text: string) {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(text)))
+}
+
+test.each([
+  ['the backend limits', LIMITS],
+  ['limits of 0', { ...LIMITS, usedBytes: 0, quotaBytes: 0 }],
+  ['a use above the quota', { ...LIMITS, usedBytes: 2000000000 }],
+])('getMediaLimits takes %s', async (_name, body) => {
+  answerLimits(JSON.stringify(body))
+  await expect(getMediaLimits()).resolves.toEqual(body)
+})
+
+test.each<[string, unknown]>([
+  ['null', null],
+  ['an empty object', {}],
+  ['no image', { ...LIMITS, image: undefined }],
+  ['no audio', { ...LIMITS, audio: null }],
+  [
+    'an image maxBytes that is not a number',
+    { ...LIMITS, image: { ...LIMITS.image, maxBytes: '1' } },
+  ],
+  ['no audio maxBytes', { ...LIMITS, audio: { types: LIMITS.audio.types } }],
+  ['a usedBytes that is not a number', { ...LIMITS, usedBytes: '1' }],
+  ['a quotaBytes that is not a number', { ...LIMITS, quotaBytes: null }],
+  [
+    'image types that are not a list',
+    { ...LIMITS, image: { ...LIMITS.image, types: 'image/png' } },
+  ],
+  [
+    'audio types that are not strings',
+    { ...LIMITS, audio: { ...LIMITS.audio, types: ['audio/mpeg', 1] } },
+  ],
+])('getMediaLimits rejects %s', async (_name, body) => {
+  answerLimits(JSON.stringify(body))
+  await expect(getMediaLimits()).rejects.toThrow('not media limits')
+})
+
+test('getMediaLimits rejects a number that is not finite', async () => {
+  answerLimits(JSON.stringify(LIMITS).replace('1073741824', '1e999'))
+  await expect(getMediaLimits()).rejects.toThrow('not media limits')
+})
+
+test.each([
+  ['a kind that is not a string', { ...RESULT, kind: 1 }, { kind: '' }],
+  [
+    'no contentType',
+    { ...RESULT, contentType: undefined },
+    { contentType: '' },
+  ],
+  ['a numeric id', { ...RESULT, id: 7 }, { id: '7' }],
+])('uploadMedia takes %s', async (_name, body, expected) => {
+  const promise = uploadMedia('/api/teacher/media', new Blob(['x']))
+  lastXhr().answer(201, 'application/json', JSON.stringify(body))
+  await expect(promise).resolves.toEqual({ ...RESULT, ...expected })
+})
+
+test.each([
+  ['a body that is not JSON', '<html></html>'],
+  ['a null body', 'null'],
+  ['no id', JSON.stringify({ ...RESULT, id: undefined })],
+  ['an empty id', JSON.stringify({ ...RESULT, id: '' })],
+  ['no sizeBytes', JSON.stringify({ ...RESULT, sizeBytes: undefined })],
+  [
+    'a sizeBytes that is not a number',
+    JSON.stringify({ ...RESULT, sizeBytes: '123' }),
+  ],
+  [
+    'a sizeBytes that is not finite',
+    JSON.stringify(RESULT).replace('123', '1e999'),
+  ],
+])('uploadMedia rejects %s with the status', async (_name, text) => {
+  const promise = uploadMedia('/api/teacher/media', new Blob(['x']))
+  lastXhr().answer(201, 'application/json', text)
+  const error = (await failureOf(promise)) as ApiError
+  expect(error).toBeInstanceOf(ApiError)
+  expect(error.status).toBe(201)
 })

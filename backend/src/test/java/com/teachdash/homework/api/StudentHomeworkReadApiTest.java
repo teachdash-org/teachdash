@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
@@ -73,6 +74,10 @@ class StudentHomeworkReadApiTest extends StudentHomeworkApiTest {
 		assertEquals(List.of(untitled.toString(), essay.toString(), week.toString()),
 				List.of(list.get(0).get("id").asString(), list.get(1).get("id").asString(),
 						list.get(2).get("id").asString()));
+		// and createdAt is the creation instant of each
+		assertEquals(List.of(twelve, twelve, ten),
+				List.of(instantOf(list.get(0).get("createdAt")), instantOf(list.get(1).get("createdAt")),
+						instantOf(list.get(2).get("createdAt"))));
 		// and the last has the course, title, due date, status and the two counts
 		JsonNode last = list.get(2);
 		assertEquals(english.toString(), last.get("courseId").asString());
@@ -116,10 +121,11 @@ class StudentHomeworkReadApiTest extends StudentHomeworkApiTest {
 		UUID voice = untitledVoiceItem(teacher, talesPart, 1);
 		UUID house = createGapFillItem(teacher, talesPart, "Дом", 2, 1, gap("дом"));
 		// and a returned homework of hers holding "Лес" (redo), the voice item (todo) and "Дом" (done)
+		Instant created = Instant.parse("2026-03-04T09:00:00Z");
 		Instant sent = Instant.parse("2026-03-05T09:00:00Z");
 		Instant commented = Instant.parse("2026-03-06T09:00:00Z");
 		UUID homework = createHomework(teacher, course, anna, "Неделя 1", "Сделай оба, ёлка", "2026-03-20",
-				"returned", Instant.parse("2026-03-04T09:00:00Z"), forest, voice, house);
+				"returned", created, forest, voice, house);
 		setItemState(homework, forest, "redo");
 		setItemState(homework, house, "done");
 		setSentAt(homework, sent);
@@ -146,6 +152,7 @@ class StudentHomeworkReadApiTest extends StudentHomeworkApiTest {
 		assertEquals("Неделя 1", body.get("title").asString());
 		assertEquals("Сделай оба, ёлка", body.get("instruction").asString());
 		assertEquals("2026-03-20", body.get("dueDate").asString());
+		assertEquals(created, instantOf(body.get("createdAt")));
 		assertEquals(sent, instantOf(body.get("sentAt")));
 		assertEquals("Перепиши ещё раз", body.get("reviewComment").asString());
 		assertEquals(commented, instantOf(body.get("reviewCommentAt")));
@@ -361,6 +368,86 @@ class StudentHomeworkReadApiTest extends StudentHomeworkApiTest {
 				assertEquals(json(limits.get(k)), items.get(k).get("answer").get("maxAttempts"));
 			}
 		}
+	}
+
+	@Test
+	@DisplayName("[homework/R4-S9] The student reads the same creation time as the teacher, unchanged by an edit")
+	void theStudentReadsTheCreationTimeOfTheTeacherUnchangedByAnEdit() {
+		// given teacher A and a student of teacher A with an English course and a Russian course
+		UUID teacher = createTeacher("a@example.com", TEACHER_PASSWORD);
+		UUID english = createCourse(teacher, "English B1", "en", "en");
+		UUID russian = createCourse(teacher, "Литература 9 класс", "ru", null);
+		UUID anna = assignedStudent(teacher, english, "Anna Smith", "anna@example.com");
+		assignCourse(russian, anna);
+		UUID englishItem = openItem(teacher, english, anna, "cat");
+		UUID russianItem = openItem(teacher, russian, anna, "кот");
+		// and an English and a Russian homework that teacher A created for the student through the API
+		TestClient teacherClient = loggedInAs("a@example.com");
+		Instant englishCreated = Instant.now(clock);
+		UUID englishHomework = createdThroughApi(teacherClient, homeworkPath(english, anna), "Week 1", englishItem);
+		testClock().advance(Duration.ofMinutes(1));
+		Instant russianCreated = Instant.now(clock);
+		UUID russianHomework = createdThroughApi(teacherClient, homeworkPath(russian, anna), "Неделя 1", russianItem);
+		// and the clock moved on, the title of the Russian one edited while new, and the clock moved on again
+		testClock().advance(Duration.ofHours(1));
+		patchJson(teacherClient, homeworkPath(russian, anna, russianHomework),
+				"{\"title\": \"Неделя вторая\", \"instruction\": null, \"dueDate\": null}")
+				.then()
+				.statusCode(200);
+		testClock().advance(Duration.ofHours(1));
+		TestClient student = loggedInAs("anna@example.com");
+
+		// when the student lists their homework and reads both, and teacher A lists each course and reads both
+		Response studentList = listHomework(student);
+		Response englishRead = readHomework(student, englishHomework);
+		Response russianRead = readHomework(student, russianHomework);
+		JsonNode englishTeacherList = tree(teacherClient.get(homeworkPath(english, anna)));
+		JsonNode russianTeacherList = tree(teacherClient.get(homeworkPath(russian, anna)));
+		JsonNode englishTeacherRead = tree(teacherClient.get(homeworkPath(english, anna, englishHomework)));
+		JsonNode russianTeacherRead = tree(teacherClient.get(homeworkPath(russian, anna, russianHomework)));
+
+		// then createdAt of the student's list entry and read equals the teacher's and is the instant of the creation
+		JsonNode list = okList(studentList, 2);
+		assertCreationTime(englishCreated, englishHomework, list, okHomework(englishRead), englishTeacherList,
+				englishTeacherRead);
+		assertCreationTime(russianCreated, russianHomework, list, okHomework(russianRead), russianTeacherList,
+				russianTeacherRead);
+	}
+
+	private static void assertCreationTime(Instant created, UUID homework, JsonNode studentList, JsonNode studentRead,
+			JsonNode teacherList, JsonNode teacherRead) {
+		JsonNode entry = withId(studentList, homework);
+		assertEquals(STUDENT_LIST_KEYS, keysOf(entry));
+		assertEquals(1, teacherList.size());
+		Instant ofTeacherList = instantOf(withId(teacherList, homework).get("createdAt"));
+		Instant ofTeacherRead = instantOf(teacherRead.get("createdAt"));
+		assertEquals(ofTeacherList, instantOf(entry.get("createdAt")));
+		assertEquals(ofTeacherRead, instantOf(studentRead.get("createdAt")));
+		assertEquals(created, instantOf(entry.get("createdAt")));
+		assertEquals(created, instantOf(studentRead.get("createdAt")));
+	}
+
+	private static JsonNode withId(JsonNode entries, UUID homework) {
+		for (JsonNode entry : entries) {
+			if (homework.toString().equals(entry.get("id").asString())) {
+				return entry;
+			}
+		}
+		throw new IllegalStateException("No homework " + homework + " in the list");
+	}
+
+	/** A gap-fill item of a new lesson of the course, open for the student. */
+	private UUID openItem(UUID teacher, UUID course, UUID student, String word) {
+		UUID lesson = createLesson(teacher, course, "Lesson", 1);
+		createAccess(course, student, lesson);
+		return createGapFillItem(teacher, createPart(teacher, lesson, "Part", 1), "One", 1, 1, gap(word));
+	}
+
+	private static UUID createdThroughApi(TestClient teacher, String path, String title, UUID item) {
+		Response response = postJson(teacher, path,
+				"{\"title\": \"%s\", \"itemIds\": [\"%s\"]}".formatted(title, item));
+		response.then().statusCode(201);
+		return UUID.fromString(tree(response).get("id").asString());
 	}
 
 	private static void assertLimit(JsonNode item, String maxAttempts) {

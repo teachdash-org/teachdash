@@ -19,6 +19,7 @@ import {
 } from '../api/client'
 import { joinWithToken, type JoinDetails } from '../api/joinLink'
 import { updateProfile as sendProfile } from '../api/profile'
+import { toUser } from '../api/toUser'
 import { focusUnmoved } from '../ui/focusUnmoved'
 
 export type Role = 'ADMIN' | 'TEACHER' | 'STUDENT'
@@ -79,7 +80,7 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined)
 const CURRENT_USER_TIMEOUT_MS = 10_000
 
 async function readUser(response: Response): Promise<User> {
-  return (await response.json()) as User
+  return toUser(await response.json())
 }
 
 // Reads the current user, giving up after 10 s, also on a body that never completes.

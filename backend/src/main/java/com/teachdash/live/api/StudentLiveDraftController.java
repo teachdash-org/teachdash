@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.teachdash.answers.api.AnswerRequestBody;
+import com.teachdash.common.RequestBodyText;
 import com.teachdash.live.domain.LiveDraftService;
 import com.teachdash.live.domain.LiveSessionProperties;
 
@@ -30,7 +30,8 @@ class StudentLiveDraftController {
 	@PutMapping("/api/student/live-session/drafts/{itemId}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	void send(@PathVariable String itemId, HttpServletRequest request, Principal principal) {
-		String body = AnswerRequestBody.read(request, properties.maxDraftBytes());
+		// The text is taken at once: here an over-limit body is refused before any lookup (live-lesson R13).
+		String body = RequestBodyText.read(request, properties.maxDraftBytes()).text();
 		drafts.send(UUID.fromString(principal.getName()), itemId, body);
 	}
 }

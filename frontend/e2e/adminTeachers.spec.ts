@@ -4,16 +4,19 @@ import {
   type Locator,
   type Page,
   type PlaywrightWorkerArgs,
+  type Route,
 } from '@playwright/test'
 import en from '../src/i18n/en.json' with { type: 'json' }
 import ru from '../src/i18n/ru.json' with { type: 'json' }
 import {
   chooseLanguage,
+  csrfHeaders,
   createTeacher,
   createTeacherAndLoginInUi,
   expectUserName,
   fillChecked,
   linkPath,
+  loginAsAdmin,
   loginAsAdminInUi,
 } from './accounts'
 import { settle, stableBox } from './layout'
@@ -772,4 +775,862 @@ test('[web-admin-teachers/R5-S8] A link that cannot be shown leaves focus the ad
   await expect(alert).toHaveText(message)
   await expect(invite).toBeEnabled()
   await expect(search).toBeFocused()
+})
+
+// ---- The mailed-link notice (R2-S26, R4-S11, R5-S9, R8) ----
+//
+// The stack answers in `response` mode, so the mail answers come from `page.route` mocks.
+
+type Playwright = PlaywrightWorkerArgs['playwright']
+type Texts = typeof en
+type Answer = (route: Route) => Promise<void>
+
+const RESET_LINK = '**/api/admin/users/*/reset-link'
+
+const mailedAnswer =
+  (email: string, status = 202): Answer =>
+  (route) =>
+    route.fulfill({ status, json: { mailedTo: email } })
+
+const problemAnswer =
+  (status: number, code: string): Answer =>
+  (route) =>
+    route.fulfill({
+      status,
+      contentType: 'application/problem+json',
+      body: JSON.stringify({ status, code }),
+    })
+
+// An answer that waits for `release()` and then gives `then`.
+function gated(then: Answer) {
+  let release!: () => void
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  return {
+    release,
+    answer: (async (route: Route) => {
+      await gate
+      await then(route)
+    }) as Answer,
+  }
+}
+
+function noticeText(email: string, texts: Texts = en) {
+  return texts.mailedLink.text.replace('{{email}}', email)
+}
+
+function noticeOf(page: Page, email: string, texts: Texts = en) {
+  return page.locator('section').filter({ hasText: noticeText(email, texts) })
+}
+
+// A teacher made through the API (no password yet), with the id the create mock answers.
+async function newTeacher(
+  playwright: Playwright,
+  baseURL: string | undefined,
+  name: string,
+) {
+  const api = await playwright.request.newContext({ baseURL })
+  const teacher = await createTeacher(api, name)
+  const found = await api.get(
+    `/api/admin/teachers?page=0&size=20&q=${encodeURIComponent(teacher.email)}`,
+  )
+  const body = (await found.json()) as { items: { id: string | number }[] }
+  await api.dispose()
+  return { ...teacher, id: String(body.items[0].id) }
+}
+
+// The admin page showing `names` (one search token in each) with the reset-link request
+// answered by `world.answer` (default: mailed to the teacher's address).
+async function mailWorld(
+  page: Page,
+  playwright: Playwright,
+  baseURL: string | undefined,
+  options: { count?: number; language?: 'en' | 'ru'; address?: string } = {},
+) {
+  const token = `mail${Date.now()}${Math.random().toString(36).slice(2, 6)}`
+  const teachers: Awaited<ReturnType<typeof newTeacher>>[] = []
+  for (let index = 0; index < (options.count ?? 1); index++) {
+    teachers.push(
+      await newTeacher(playwright, baseURL, `Mail ${token} ${index}`),
+    )
+  }
+  const world = {
+    token,
+    teachers,
+    answer: undefined as Answer | undefined,
+    requests: 0,
+  }
+  await page.route(RESET_LINK, async (route) => {
+    if (route.request().method() !== 'POST') {
+      await route.fallback()
+      return
+    }
+    world.requests++
+    const id = /users\/([^/]+)\/reset-link/.exec(route.request().url())![1]
+    const owner = teachers.find((item) => item.id === id)!
+    await (world.answer ?? mailedAnswer(options.address ?? owner.email))(route)
+  })
+  await loginAsAdminInUi(page)
+  if (options.language === 'ru') {
+    await chooseLanguage(page, 'ru')
+  }
+  await page.goto(`/admin?q=${token}`)
+  const texts: Texts = options.language === 'ru' ? (ru as Texts) : en
+  const rowOf = (index: number) =>
+    page.getByRole('row').filter({ hasText: teachers[index].name })
+  return {
+    ...world,
+    texts,
+    rowOf,
+    state: world,
+    invite: (index: number) =>
+      rowOf(index).getByRole('button', {
+        name: texts.adminTeachers.actions.inviteLink,
+      }),
+    sendAgain: page.getByRole('button', { name: texts.mailedLink.sendAgain }),
+    sending: page.getByRole('button', { name: texts.mailedLink.sending }),
+    close: page.getByRole('button', { name: texts.mailedLink.close }),
+    tryAgain: page.getByRole('button', { name: texts.ui.tryAgain }),
+  }
+}
+
+// The same, with the notice of the first teacher shown in her follow row.
+async function withNotice(
+  page: Page,
+  playwright: Playwright,
+  baseURL: string | undefined,
+  options: Parameters<typeof mailWorld>[3] = {},
+) {
+  const world = await mailWorld(page, playwright, baseURL, options)
+  await world.invite(0).click()
+  const address = options.address ?? world.teachers[0].email
+  const notice = noticeOf(page, address, world.texts)
+  await expect(notice).toBeVisible()
+  return { ...world, notice, address }
+}
+
+test('[web-admin-teachers/R2-S26] A create answered with mailedTo shows the notice', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  // given a teacher who exists, and the create request answered in mail mode
+  const teacher = await newTeacher(playwright, baseURL, 'Mail Created')
+  await page.route('**/api/admin/teachers', async (route) => {
+    if (route.request().method() !== 'POST') {
+      await route.fallback()
+      return
+    }
+    await route.fulfill({
+      status: 201,
+      json: { id: teacher.id, mailedTo: teacher.email },
+    })
+  })
+  await loginAsAdminInUi(page)
+
+  // when the admin submits the dialog with her email
+  const add = page.getByRole('button', { name: en.adminTeachers.add })
+  await add.click()
+  const dialog = page.getByRole('dialog')
+  const fields = en.adminTeachers.create
+  await dialog.getByLabel(fields.name, { exact: true }).fill(teacher.name)
+  await dialog.getByLabel(fields.email, { exact: true }).fill(teacher.email)
+  await dialog.getByLabel(fields.timeZone).selectOption('Europe/Berlin')
+  await dialog.getByLabel(fields.nativeLanguage).selectOption('de')
+  await dialog.getByRole('button', { name: fields.submit }).click()
+
+  // then she is first with the badge and the notice is in the row after hers
+  await expect(dialog).toBeHidden()
+  const row = page.locator('tbody').getByRole('row').first()
+  await expect(row).toContainText(teacher.email)
+  await expect(row).toContainText(en.adminTeachers.justAdded)
+  const follow = row.locator('xpath=following-sibling::tr[1]')
+  await expect(follow.getByText(noticeText(teacher.email))).toBeVisible()
+  await expect(follow.getByRole('cell')).toHaveAttribute('colspan', '4')
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(page.locator('input[readonly]')).toHaveCount(0)
+  await expect(add).toBeFocused()
+})
+
+test('[web-admin-teachers/R4-S11] Reactivating a teacher who never set a password, in mail mode', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  // given a deactivated teacher without a password, and the reactivation answered with mailedTo
+  const teacher = await newTeacher(playwright, baseURL, 'Mail Reactivated')
+  const api = await playwright.request.newContext({ baseURL })
+  await loginAsAdmin(api)
+  const deactivated = await api.post(
+    `/api/admin/teachers/${teacher.id}/deactivate`,
+    { headers: await csrfHeaders(api) },
+  )
+  expect(deactivated.status()).toBe(204)
+  await api.dispose()
+  await page.route(
+    `**/api/admin/teachers/${teacher.id}/reactivate`,
+    async (route) => {
+      // the real request runs, so the list shows her as waiting; only the answer is the mail mode one
+      await route.fetch()
+      await route.fulfill({ status: 200, json: { mailedTo: teacher.email } })
+    },
+  )
+  await loginAsAdminInUi(page)
+  await page.goto(`/admin?q=${encodeURIComponent(teacher.email)}`)
+
+  // when the admin presses "Reactivate"
+  const row = page.getByRole('row').filter({ hasText: teacher.name })
+  await row
+    .getByRole('button', { name: en.adminTeachers.actions.reactivate })
+    .click()
+
+  // then the notice is in the row after hers and her status reads "Waiting for password"
+  await expect(page.getByText(noticeText(teacher.email))).toBeVisible()
+  await expect(row.getByText(en.adminTeachers.status.WAITING)).toBeVisible()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+
+  // and Close moves focus to "Add teacher"
+  await page.getByRole('button', { name: en.mailedLink.close }).click()
+  await expect(page.getByText(noticeText(teacher.email))).toHaveCount(0)
+  await expect(
+    page.getByRole('button', { name: en.adminTeachers.add }),
+  ).toBeFocused()
+})
+
+for (const language of ['en', 'ru'] as const) {
+  test(`[web-admin-teachers/R5-S9] A link button answered with mailedTo shows the notice (${language})`, async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    // given a teacher without a password
+    const world = await mailWorld(page, playwright, baseURL, { language })
+
+    // when the admin presses "New invite link" and the answer is mailedTo
+    const pressed = world.invite(0)
+    await pressed.click()
+
+    // then the notice of R8-S1 is in the row after hers, with no alert
+    const email = world.teachers[0].email
+    const notice = noticeOf(page, email, world.texts)
+    await expect(notice).toBeVisible()
+    await expect(
+      world.rowOf(0).locator('xpath=following-sibling::tr[1]').locator(notice),
+    ).toHaveCount(1)
+    await expect(page.getByRole('alert')).toHaveCount(0)
+
+    // and Close returns focus to the pressed button
+    await world.close.click()
+    await expect(notice).toHaveCount(0)
+    await expect(pressed).toBeFocused()
+  })
+}
+
+for (const language of ['en', 'ru'] as const) {
+  test(`[web-admin-teachers/R8-S1] The notice says where the link went (${language})`, async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    // given the mail answer
+    const { notice, sendAgain, close, texts, address } = await withNotice(
+      page,
+      playwright,
+      baseURL,
+      { language },
+    )
+
+    // then the sentence, two secondary buttons, and no link, field or Copy
+    await expect(notice.getByText(noticeText(address, texts))).toBeVisible()
+    await expect(sendAgain).toBeVisible()
+    await expect(close).toBeVisible()
+    const background = (button: Locator) =>
+      button.evaluate((node) => getComputedStyle(node).backgroundColor)
+    const primary = await background(
+      page.getByRole('button', { name: texts.adminTeachers.add }),
+    )
+    expect(await background(sendAgain)).toBe(await background(close))
+    expect(await background(sendAgain)).not.toBe(primary)
+    await expect(notice.locator('input')).toHaveCount(0)
+    await expect(
+      notice.getByRole('button', { name: texts.issuedLink.copy }),
+    ).toHaveCount(0)
+  })
+}
+
+test('[web-admin-teachers/R8-S2] The notice takes the place of the link box', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  // given the notice of the first teacher in her follow row, with a second teacher listed
+  const world = await withNotice(page, playwright, baseURL, { count: 2 })
+  const [anna, bob] = world.teachers
+  await expect(
+    world
+      .rowOf(0)
+      .locator('xpath=following-sibling::tr[1]')
+      .locator(world.notice),
+  ).toHaveCount(1)
+
+  // when a search leaves her row out, the notice stands above the list
+  const search = page.getByLabel(en.adminTeachers.search.label)
+  await search.fill(bob.email)
+  await search.press('Enter')
+  await expect(world.rowOf(1)).toBeVisible()
+  await expect(world.rowOf(0)).toHaveCount(0)
+  await expect(world.notice).toBeVisible()
+  const above = await world.notice.evaluate(
+    (node, table) =>
+      !!(
+        node.compareDocumentPosition(document.querySelector(table)!) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+      ),
+    'table',
+  )
+  expect(above).toBe(true)
+
+  // and it returns into her row when she is listed again
+  await search.fill(world.token)
+  await search.press('Enter')
+  await expect(
+    world
+      .rowOf(0)
+      .locator('xpath=following-sibling::tr[1]')
+      .locator(world.notice),
+  ).toHaveCount(1)
+
+  // and Bob's notice closes hers: one notice, and no follow row after her
+  await world.invite(1).click()
+  await expect(noticeOf(page, bob.email)).toBeVisible()
+  await expect(noticeOf(page, anna.email)).toHaveCount(0)
+  await expect(
+    page.getByRole('button', { name: en.mailedLink.close }),
+  ).toHaveCount(1)
+})
+
+test('[web-admin-teachers/R8-S3] Closing the notice', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  // given the notice
+  const world = await withNotice(page, playwright, baseURL)
+  const address = world.address
+
+  // when the admin presses Close
+  await world.close.click()
+
+  // then it is gone, the address and the text are on the page nowhere else (but the row), and
+  // in neither storage; focus is on the pressed button; the announcement is cleared
+  await expect(world.notice).toHaveCount(0)
+  await expect(page.getByText(noticeText(address))).toHaveCount(0)
+  await expect(
+    page.getByText(en.mailedLink.announce.replace('{{email}}', address)),
+  ).toHaveCount(0)
+  const stored = await page.evaluate(() =>
+    JSON.stringify({ ...localStorage, ...sessionStorage }),
+  )
+  expect(stored).not.toContain(address)
+  await expect(world.invite(0)).toBeFocused()
+})
+
+test('[web-admin-teachers/R8-S4] Send again repeats the reset-link request and is busy while it runs', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  // given the notice, and the next request held
+  const world = await withNotice(page, playwright, baseURL)
+  const hold = gated(mailedAnswer(world.address))
+  world.state.answer = hold.answer
+  const before = world.state.requests
+  const labelBox = await stableBox(world.sendAgain)
+
+  // when the admin presses Send again, and again
+  await world.sendAgain.click()
+  await expect(world.sending).toBeDisabled()
+  await world.sending.click({ force: true }).catch(() => undefined)
+
+  // then one request is sent, the button is busy with the same width, Close works, and the row's buttons are disabled
+  await expect(world.sending).toHaveAttribute('aria-busy', 'true')
+  expect((await stableBox(world.sending)).width).toBeCloseTo(labelBox.width, 0)
+  await expect(world.close).toBeEnabled()
+  await expect(world.invite(0)).toBeDisabled()
+  await expect(world.invite(0)).toHaveText(en.adminTeachers.actions.inviteLink)
+  expect(world.state.requests).toBe(before + 1)
+  hold.release()
+  await expect(world.sendAgain).toBeEnabled()
+})
+
+test('[web-admin-teachers/R8-S5] A successful resend keeps one notice and says so', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  // given the notice with focus on Send again
+  const world = await withNotice(page, playwright, baseURL)
+  await world.sendAgain.focus()
+  const handle = await world.notice.elementHandle()
+
+  // when it is pressed, and again
+  await world.sendAgain.click()
+  const sent = world.notice.getByText(en.mailedLink.sentAgain)
+  await expect(sent).toBeVisible()
+  await expect(world.sendAgain).toBeFocused()
+  await world.sendAgain.click()
+  await expect(sent).toBeVisible()
+
+  // then it is the same notice, with focus kept
+  expect(await handle!.evaluate((node) => node.isConnected)).toBe(true)
+  await expect(world.notice).toHaveCount(1)
+  await expect(world.sendAgain).toBeEnabled()
+  await expect(world.sendAgain).toBeFocused()
+})
+
+test('[web-admin-teachers/R8-S6] A rate-limited resend', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  // given the notice, and the next request answered 429
+  const world = await withNotice(page, playwright, baseURL)
+  world.state.answer = problemAnswer(429, 'RATE_LIMITED')
+  await world.sendAgain.focus()
+
+  // when Send again is pressed
+  await world.sendAgain.click()
+
+  // then the alert is inside the notice, with no Try again, and both buttons work
+  const alert = world.notice.getByRole('alert')
+  await expect(alert).toHaveText(en.errors.RATE_LIMITED)
+  await expect(world.tryAgain).toHaveCount(0)
+  await expect(world.sendAgain).toBeEnabled()
+  await expect(world.close).toBeEnabled()
+  await expect(world.sendAgain).toBeFocused()
+
+  // and the next press clears it
+  world.state.answer = mailedAnswer(world.address)
+  await world.sendAgain.click()
+  await expect(alert).toHaveCount(0)
+})
+
+test('[web-admin-teachers/R8-S7] Another resend error has Try again', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  // given the notice, and the next request failing
+  const world = await withNotice(page, playwright, baseURL)
+  world.state.answer = problemAnswer(500, 'INTERNAL_ERROR')
+  await world.sendAgain.click()
+
+  // then a banner with Try again is inside the notice
+  await expect(world.notice.getByRole('alert')).toHaveText(
+    en.errors.INTERNAL_ERROR,
+  )
+  await expect(world.tryAgain).toBeVisible()
+
+  // when Try again is pressed and the retry is held, it is aria-disabled and keeps focus
+  const hold = gated(mailedAnswer(world.address))
+  world.state.answer = hold.answer
+  await world.tryAgain.click()
+  await expect(world.tryAgain).toHaveAttribute('aria-disabled', 'true')
+  await expect(world.tryAgain).toHaveJSProperty('disabled', false)
+  await expect(world.tryAgain).toBeFocused()
+  const requests = world.state.requests
+  await world.tryAgain.click({ force: true })
+  expect(world.state.requests).toBe(requests)
+
+  // then after the success the banner is gone, the success line shows and Send again has focus
+  hold.release()
+  await expect(world.tryAgain).toHaveCount(0)
+  await expect(world.notice.getByRole('alert')).toHaveCount(0)
+  await expect(world.notice.getByText(en.mailedLink.sentAgain)).toBeVisible()
+  await expect(world.sendAgain).toBeFocused()
+
+  // and in a second run a network failure shows the generic error with Try again
+  world.state.answer = (route) => route.abort('failed')
+  await world.sendAgain.click()
+  await expect(world.notice.getByRole('alert')).toHaveText(en.errors.generic)
+  await expect(world.tryAgain).toBeVisible()
+})
+
+test('[web-admin-teachers/R8-S8] A create answer with no usable id offers Close only', async ({
+  page,
+}) => {
+  // given a create answered with mailedTo and no id
+  await page.route('**/api/admin/teachers', async (route) => {
+    if (route.request().method() !== 'POST') {
+      await route.fallback()
+      return
+    }
+    await route.fulfill({ status: 201, json: { mailedTo: 'zoe@example.com' } })
+  })
+  await loginAsAdminInUi(page)
+
+  // when the admin submits the dialog
+  await page.getByRole('button', { name: en.adminTeachers.add }).click()
+  const dialog = page.getByRole('dialog')
+  const fields = en.adminTeachers.create
+  await dialog.getByLabel(fields.name, { exact: true }).fill('Zoe Young')
+  await dialog.getByLabel(fields.email, { exact: true }).fill('zoe@example.com')
+  await dialog.getByLabel(fields.timeZone).selectOption('Europe/Berlin')
+  await dialog.getByLabel(fields.nativeLanguage).selectOption('de')
+  await dialog.getByRole('button', { name: fields.submit }).click()
+
+  // then the notice is above the list with Close only
+  const notice = noticeOf(page, 'zoe@example.com')
+  await expect(notice).toBeVisible()
+  await expect(notice.getByRole('button')).toHaveCount(1)
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(page.locator('tbody section')).toHaveCount(0)
+
+  // and Close removes it and focus goes to Add teacher
+  await notice.getByRole('button', { name: en.mailedLink.close }).click()
+  await expect(notice).toHaveCount(0)
+  await expect(
+    page.getByRole('button', { name: en.adminTeachers.add }),
+  ).toBeFocused()
+})
+
+test('[web-admin-teachers/R8-S9] A resend answered after the notice is gone is ignored', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  // given Send again held, then Close pressed
+  const world = await withNotice(page, playwright, baseURL)
+  const hold = gated(problemAnswer(500, 'INTERNAL_ERROR'))
+  world.state.answer = hold.answer
+  await world.sendAgain.click()
+  await expect(world.sending).toBeDisabled()
+  await world.close.click()
+  await expect(world.notice).toHaveCount(0)
+
+  // when the held request answers
+  hold.release()
+  await page.waitForTimeout(300)
+
+  // then nothing comes back: no notice, no alert, no message
+  await expect(world.notice).toHaveCount(0)
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(page.getByText(en.mailedLink.sentAgain)).toHaveCount(0)
+  await expect(
+    page.getByRole('button', { name: en.mailedLink.sendAgain }),
+  ).toHaveCount(0)
+})
+
+test('[web-admin-teachers/R8-S10] The notice is announced once', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  // given the page loaded with a region for the announcement, empty
+  const world = await mailWorld(page, playwright, baseURL)
+  const address = world.teachers[0].email
+  const text = en.mailedLink.announce.replace('{{email}}', address)
+  await expect(page.getByRole('status').filter({ hasText: text })).toHaveCount(
+    0,
+  )
+
+  // when the notice appears
+  await world.invite(0).click()
+
+  // then the region gains the text once, and the visible sentence is not a live region
+  await expect(page.getByRole('status').filter({ hasText: text })).toHaveCount(
+    1,
+  )
+  await expect(
+    page.getByRole('status').filter({ hasText: noticeText(address) }),
+  ).toHaveCount(0)
+  expect(
+    await page
+      .getByText(noticeText(address))
+      .evaluate(
+        (node) => node.closest('[role="status"], [aria-live]') === null,
+      ),
+  ).toBe(true)
+
+  // and Close clears the text
+  await world.close.click()
+  await expect(page.getByRole('status').filter({ hasText: text })).toHaveCount(
+    0,
+  )
+})
+
+for (const language of ['en', 'ru'] as const) {
+  test(`[web-admin-teachers/R8-S11] The notice fits a phone (${language})`, async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    // given the 360 px screen and a 200-character address
+    await page.setViewportSize({ width: 360, height: 800 })
+    const address = `${'a'.repeat(185)}@example.com`
+    const world = await withNotice(page, playwright, baseURL, {
+      language,
+      address,
+    })
+    const { notice, texts } = world
+    const fits = async () => {
+      await settle(page)
+      const measured = await page.evaluate(() => ({
+        scroll: document.documentElement.scrollWidth,
+        viewport: document.documentElement.clientWidth,
+      }))
+      expect(measured.scroll).toBeLessThanOrEqual(measured.viewport)
+      const box = await stableBox(notice)
+      expect(box.x).toBeGreaterThanOrEqual(0)
+      expect(box.x + box.width).toBeLessThanOrEqual(360)
+      // the text, buttons and banners keep the box's inner padding (--space-group) from both
+      // edges, and the buttons keep apart from each other
+      const clearance = await notice.evaluate((node) => {
+        const probe = document.createElement('div')
+        probe.style.paddingLeft = 'var(--space-group)'
+        document.body.append(probe)
+        const group = parseFloat(getComputedStyle(probe).paddingLeft)
+        probe.remove()
+        const edges = node.getBoundingClientRect()
+        const inside = [
+          ...node.querySelectorAll(
+            'p, button, [role="alert"], [role="status"]',
+          ),
+        ]
+          .filter((child) => child.getBoundingClientRect().width > 0)
+          .map((child) => {
+            const rect = child.getBoundingClientRect()
+            return Math.min(rect.left - edges.left, edges.right - rect.right)
+          })
+        return { group, least: Math.min(...inside) }
+      })
+      expect(clearance.group).toBeGreaterThan(0)
+      expect(clearance.least).toBeGreaterThanOrEqual(clearance.group - 0.5)
+      const buttons = await notice.getByRole('button').all()
+      const boxes = []
+      for (const button of buttons) boxes.push(await stableBox(button))
+      for (let index = 1; index < boxes.length; index++) {
+        const a = boxes[index - 1]
+        const b = boxes[index]
+        const apart =
+          b.x >= a.x + a.width + 4 - 0.5 || b.y >= a.y + a.height + 4 - 0.5
+        expect(apart).toBe(true)
+      }
+    }
+
+    // then the idle notice fits
+    await expect(notice.getByText(noticeText(address, texts))).toBeVisible()
+    await fits()
+
+    // and so do busy, sent again, 429 and the generic error with Try again
+    const hold = gated(mailedAnswer(address))
+    world.state.answer = hold.answer
+    await world.sendAgain.click()
+    await expect(world.sending).toBeDisabled()
+    await fits()
+    hold.release()
+    await expect(notice.getByText(texts.mailedLink.sentAgain)).toBeVisible()
+    await fits()
+    world.state.answer = problemAnswer(429, 'RATE_LIMITED')
+    await world.sendAgain.click()
+    await expect(notice.getByRole('alert')).toBeVisible()
+    await fits()
+    world.state.answer = problemAnswer(500, 'INTERNAL_ERROR')
+    await world.sendAgain.click()
+    await expect(world.tryAgain).toBeVisible()
+    await fits()
+  })
+}
+
+test('[web-admin-teachers/R8-S12] A link wins over mailedTo, and neither is still reported', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  // given a link button answered with both a link and mailedTo
+  const world = await mailWorld(page, playwright, baseURL)
+  const link = 'https://x.test/set-password#token=abc'
+  world.state.answer = (route) =>
+    route.fulfill({
+      status: 201,
+      json: { link, mailedTo: world.teachers[0].email },
+    })
+
+  // when pressed, the link shows and no notice
+  await world.invite(0).click()
+  await expect(page.locator(`input[value="${link}"]`)).toBeVisible()
+  await expect(page.getByText(noticeText(world.teachers[0].email))).toHaveCount(
+    0,
+  )
+
+  // and with neither (or a mailedTo that is not a string) the unshowable-link alert shows
+  world.state.answer = (route) =>
+    route.fulfill({ status: 200, json: { mailedTo: 1 } })
+  await world.invite(0).click()
+  await expect(page.getByRole('alert')).toHaveText(
+    en.adminTeachers.linkNotShown
+      .replace('{{name}}', world.teachers[0].name)
+      .replace('{{action}}', en.adminTeachers.actions.inviteLink),
+  )
+  await expect(page.getByText(/is on its way/)).toHaveCount(0)
+})
+
+test('[web-admin-teachers/R8-S13] The notice keeps its state when it moves', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  // given the notice with Send again held
+  const world = await withNotice(page, playwright, baseURL, { count: 2 })
+  const hold = gated(mailedAnswer(world.address))
+  world.state.answer = hold.answer
+  await world.sendAgain.focus()
+  await world.sendAgain.click()
+  await expect(world.sending).toBeDisabled()
+
+  // when her row leaves the view
+  const search = page.getByLabel(en.adminTeachers.search.label)
+  await search.fill(world.teachers[1].email)
+  await search.press('Enter')
+  await expect(world.rowOf(0)).toHaveCount(0)
+
+  // then the notice is still busy, and the answer lands in it
+  await expect(world.notice).toBeVisible()
+  await expect(world.sending).toBeDisabled()
+  hold.release()
+  await expect(world.notice.getByText(en.mailedLink.sentAgain)).toBeVisible()
+  await expect(world.sendAgain).toBeEnabled()
+
+  // and when she comes back the line and the notice stay
+  await search.fill(world.token)
+  await search.press('Enter')
+  await expect(world.rowOf(0)).toBeVisible()
+  await expect(world.notice.getByText(en.mailedLink.sentAgain)).toBeVisible()
+  await expect(world.notice).toHaveCount(1)
+})
+
+test('[web-admin-teachers/R8-S13] The error with Try again moves with the notice', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  // given the notice showing the generic error with Try again
+  const world = await withNotice(page, playwright, baseURL, { count: 2 })
+  world.state.answer = problemAnswer(500, 'INTERNAL_ERROR')
+  await world.sendAgain.click()
+  await expect(world.tryAgain).toBeVisible()
+
+  // when her row leaves the view and comes back
+  const search = page.getByLabel(en.adminTeachers.search.label)
+  await search.fill(world.teachers[1].email)
+  await search.press('Enter')
+  await expect(world.rowOf(0)).toHaveCount(0)
+
+  // then the notice above the list still shows the error with Try again
+  await expect(world.notice.getByRole('alert')).toHaveText(
+    en.errors.INTERNAL_ERROR,
+  )
+  await expect(world.tryAgain).toBeVisible()
+  await search.fill(world.token)
+  await search.press('Enter')
+  await expect(world.rowOf(0)).toBeVisible()
+  await expect(world.notice.getByRole('alert')).toHaveText(
+    en.errors.INTERNAL_ERROR,
+  )
+  await expect(world.notice).toHaveCount(1)
+})
+
+test('[web-admin-teachers/R8-S14] A resend answer of another shape', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  // given the notice, and the next answer a 202 with neither a link nor mailedTo
+  const world = await withNotice(page, playwright, baseURL)
+  world.state.answer = (route) => route.fulfill({ status: 202, json: {} })
+
+  // when Send again is pressed
+  await world.sendAgain.click()
+
+  // then the alert of R5-S8 is inside the notice with Try again
+  await expect(world.notice.getByRole('alert')).toHaveText(
+    en.adminTeachers.linkNotShown
+      .replace('{{name}}', world.teachers[0].name)
+      .replace('{{action}}', en.adminTeachers.actions.inviteLink),
+  )
+  await expect(world.tryAgain).toBeVisible()
+
+  // and an answer with a usable link replaces the notice by the link box
+  const link = 'https://x.test/set-password#token=def'
+  world.state.answer = (route) => route.fulfill({ status: 201, json: { link } })
+  await world.tryAgain.click()
+  await expect(page.locator(`input[value="${link}"]`)).toBeVisible()
+  await expect(world.notice).toHaveCount(0)
+  // and focus, which was on Try again, is on the link field and not lost to the body
+  await expect(page.locator(`input[value="${link}"]`)).toBeFocused()
+})
+
+test('[web-admin-teachers/R8-S15] The notice follows the placement rules of the link box', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  // given a create answered with id and mailedTo, and a lookup that fails
+  const teacher = await newTeacher(playwright, baseURL, 'Mail Placed')
+  await page.route('**/api/admin/teachers', async (route) => {
+    if (route.request().method() !== 'POST') {
+      await route.fallback()
+      return
+    }
+    await route.fulfill({
+      status: 201,
+      json: { id: teacher.id, mailedTo: teacher.email },
+    })
+  })
+  await page.route('**/api/admin/teachers?*size=100*', (route) =>
+    problemAnswer(500, 'INTERNAL_ERROR')(route),
+  )
+  await loginAsAdminInUi(page)
+
+  // when the admin creates
+  await page.getByRole('button', { name: en.adminTeachers.add }).click()
+  const dialog = page.getByRole('dialog')
+  const fields = en.adminTeachers.create
+  await dialog.getByLabel(fields.name, { exact: true }).fill(teacher.name)
+  await dialog.getByLabel(fields.email, { exact: true }).fill(teacher.email)
+  await dialog.getByLabel(fields.timeZone).selectOption('Europe/Berlin')
+  await dialog.getByLabel(fields.nativeLanguage).selectOption('de')
+  await dialog.getByRole('button', { name: fields.submit }).click()
+
+  // then the notice is above the list, with no badge and no alert, and focus on Add teacher
+  const notice = noticeOf(page, teacher.email)
+  await expect(notice).toBeVisible()
+  await expect(page.locator('tbody section')).toHaveCount(0)
+  await expect(page.getByText(en.adminTeachers.justAdded)).toHaveCount(0)
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(
+    page.getByRole('button', { name: en.adminTeachers.add }),
+  ).toBeFocused()
+})
+
+test('[web-admin-teachers/R8-S16] A resend to a deactivated teacher offers no retry', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  // given the notice, and the next request answered 409
+  const world = await withNotice(page, playwright, baseURL)
+  world.state.answer = problemAnswer(409, 'TARGET_ACCOUNT_DEACTIVATED')
+
+  // when Send again is pressed
+  await world.sendAgain.click()
+
+  // then the error is inside the notice with no Try again, Send again is gone and Close has focus
+  await expect(world.notice.getByRole('alert')).toHaveText(
+    en.errors.TARGET_ACCOUNT_DEACTIVATED,
+  )
+  await expect(world.tryAgain).toHaveCount(0)
+  await expect(world.sendAgain).toHaveCount(0)
+  await expect(world.close).toBeFocused()
 })

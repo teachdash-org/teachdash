@@ -14,6 +14,7 @@ public record StudentHomeworkResponse(
 		String instruction,
 		LocalDate dueDate,
 		String status,
+		Instant createdAt,
 		Instant sentAt,
 		Instant completedAt,
 		String reviewComment,

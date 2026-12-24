@@ -162,7 +162,7 @@ test('[web-course-students/R6-S2] An unknown type shows the heading and the resu
 test('[web-course-students/R6-S4] An empty or null title takes the catalogue name, else "Other item"', () => {
   // given titles that are null, empty, and a title that is not
   show([
-    { type: 'voice-recording', title: null, result: 'unchecked' },
+    { type: 'photo-answer', title: null, result: 'unchecked' },
     { type: 'free-text', title: '', result: 'unchecked', answer: 'A text' },
     { type: 'x-unknown', title: null, result: 'unchecked' },
     { type: 'x-unknown', title: 'Kept as is', result: 'unchecked' },
@@ -171,7 +171,7 @@ test('[web-course-students/R6-S4] An empty or null title takes the catalogue nam
   // then the headings are the names, in the order given
   expect(
     screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent),
-  ).toEqual(['Voice recording', 'Written answer', 'Other item', 'Kept as is'])
+  ).toEqual(['Photo answer', 'Written answer', 'Other item', 'Kept as is'])
   // and the written answer, a string, shows the label and the box (the others show neither)
   expect(
     screen.getByRole('group', { name: en.items.freeText.result.sent })
@@ -184,7 +184,7 @@ test('[web-course-students/R6-S4] The untitled headings read in Russian', async 
   // given the UI language ru
   await i18n.changeLanguage('ru')
   show([
-    { type: 'voice-recording', title: null, result: 'unchecked' },
+    { type: 'photo-answer', title: null, result: 'unchecked' },
     { type: 'free-text', title: '', result: 'unchecked', answer: 'A text' },
     { type: 'x-unknown', title: null, result: 'unchecked' },
   ])
@@ -193,7 +193,7 @@ test('[web-course-students/R6-S4] The untitled headings read in Russian', async 
   expect(
     screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent),
   ).toEqual([
-    ru.items.types.voiceRecording.full,
+    ru.items.types.photoAnswer.full,
     ru.items.types.freeText.full,
     ru.items.types.other.full,
   ])

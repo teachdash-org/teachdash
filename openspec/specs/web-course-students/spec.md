@@ -35,7 +35,7 @@ The course page (web-content-structure R5) SHALL show, once the course and lesso
 - **GIVEN** the course and the lessons load, and the students request fails with status 500
 - **WHEN** the teacher opens the course page, then the backend recovers and the teacher presses "Try again"
 - **THEN** the section shows the alert "The assigned students could not be loaded." with a separate secondary "Try again" button, with no "Assign student" button and no table, and the lessons table and "Add lesson" are shown and work, because the section's own request does not hold them
-- **AND** while the retry is pending the button is busy and keeps focus, and after the answer the table and the "Assign student" button are shown and focus is on "Assign student"
+- **AND** while the retry is pending the button is busy and keeps focus, and after the answer the table and the "Assign student" button are shown and, when the teacher has not moved focus meanwhile, focus is on "Assign student"
 
 #### Scenario: web-course-students/R1-S5 A 404 on the students request is the not-found state
 - **GIVEN** the course and the lesson requests answer 200 and `GET /api/teacher/courses/c1/students` answers 404 `NOT_FOUND` after the lessons were shown, and in a second run the students request is held until a lesson dialog (rename or delete) is open or a lesson move request is held, then answers 404 `NOT_FOUND`
@@ -64,6 +64,7 @@ The course page (web-content-structure R5) SHALL show, once the course and lesso
 - **GIVEN** the assign dialog is open with the select ready and nothing chosen
 - **WHEN** the teacher presses "Assign"
 - **THEN** no request is sent, the text "Choose a student." is shown under the select with an alert icon, the select has `aria-invalid="true"` and `aria-describedby`, and focus is on the select
+- **AND** at 1280 and at 360 CSS px the label "Student" and the select stay where they were in the dialog when the text appears: their distance from the top of the dialog does not change
 
 #### Scenario: web-course-students/R1-S9 The assign dialog is locked while the request runs and failures stay in it
 - **GIVEN** the `PUT` request is held, and in a second run it fails with status 500
@@ -74,12 +75,12 @@ The course page (web-content-structure R5) SHALL show, once the course and lesso
 #### Scenario: web-course-students/R1-S10 The student list of the dialog cannot be loaded or is empty
 - **GIVEN** the teacher's students request fails with status 500 in one run, returns `[]` in a second run, and returns only students who are already assigned in a third run
 - **WHEN** the teacher presses "Assign student"
-- **THEN** in the first run the dialog shows an alert "Your students could not be loaded." and in its foot "Cancel" and then a secondary "Try again" in the place of "Assign", which reloads the list; "Cancel" is the only other button besides the close control, while the retry is pending "Try again" is busy and keeps focus, and after a successful retry the select is shown and focus is on the select
+- **THEN** in the first run the dialog shows an alert "Your students could not be loaded." and in its foot "Cancel" and then a secondary "Try again" in the place of "Assign", which reloads the list; "Cancel" is the only other button besides the close control, while the retry is pending "Try again" is busy and keeps focus, and after a successful retry the select is shown and focus is on the select, unless the teacher moved focus to the close control
 - **AND** a retry that fails too sends one request, the alert stays, and focus is on "Try again" in the foot, not on `<body>`
 - **AND** at 1280 and at 360 CSS px, in English and Russian, the dialog has the same height, and the top of its title and of its foot buttons is the same, while the list loads, with the select ready and on the load error; a foot button may shift sideways
 - **AND** in the second run a neutral banner with `role="status"` reads "You have no students yet. Add a student on the Students page first.", followed by the link "Go to students" to `/teacher/students` and the single button "Close"
 - **AND** in the third run a neutral banner with `role="status"` reads "All your students are already assigned to this course." with the single button "Close"
-- **AND** in the second and third runs there is no select and no "Assign" button, and focus is on "Close" (not on the link, not on `<body>`); when the list answers with none or all-assigned after a retry or while focus was on "Cancel", focus is on "Close"
+- **AND** in the second and third runs there is no select and no "Assign" button, and focus is on "Close" (not on the link, not on `<body>`); when the list answers with none or all-assigned after a retry or while focus was on "Cancel", focus is on "Close", unless the teacher moved focus to the close control
 - **AND** a 200 whose list holds a malformed student (a null entry, no usable id (a non-empty string or a number), or a name, email or time zone that is not a string) is the load error of the first run: no select, never a partial list of students
 
 #### Scenario: web-course-students/R1-S11 A student that no longer exists
@@ -433,9 +434,9 @@ The results page SHALL list the answered items flat, in the order the answers en
 - **AND** each result line has an icon and a word (never colour alone) in the text colour of its tone, and the list of items has no form, no input and no button
 
 #### Scenario: web-course-students/R6-S2 A type with no `AnswerResult` shows the heading and the result line only
-- **GIVEN** (Playwright with `page.route` answering the answers request) an item of the type `voice-recording` (a registered catalogue code with no registry entry) titled "Describe your room" with the result `unchecked`, next to a gap-fill item, and a Vitest test with a stub registry holding an entry with no `AnswerResult`
+- **GIVEN** (Playwright with `page.route` answering the answers request) an item of the type `photo-answer` (a registered catalogue code with no registry entry) titled "Describe your room" with the result `unchecked`, next to a gap-fill item, and a Vitest test with a stub registry holding an entry with no `AnswerResult`
 - **WHEN** the teacher opens the results page, and in the Vitest test the stub entry's item is rendered
-- **THEN** the `voice-recording` item is an `h2` "Describe your room" followed by the result line "Waiting for the teacher" and nothing else: no answer text, no "cannot be shown" line, no control
+- **THEN** the `photo-answer` item is an `h2` "Describe your room" followed by the result line "Waiting for the teacher" and nothing else: no answer text, no "cannot be shown" line, no control
 - **AND** the item of the stub entry shows the same: the heading and the result line, with no extra element
 - **AND** the neighbouring gap-fill item is shown as in R6-S1
 
@@ -446,9 +447,9 @@ The results page SHALL list the answered items flat, in the order the answers en
 - **AND** the headings of the page are the `h1` and these `h2` only, with no level skipped
 
 #### Scenario: web-course-students/R6-S4 An item with no title takes the type's catalogue name
-- **GIVEN** (Playwright with `page.route` answering the answers request) entries whose `item.title` is `null` or an empty string and whose `item.type` is `voice-recording` (a registered catalogue code with no registry entry), another with an empty title and the code `free-text` and the answer "A text", and another with the title `null` and the code `x-unknown` that is in no catalogue, UI language `en`, and a second run with `ru`
+- **GIVEN** (Playwright with `page.route` answering the answers request) entries whose `item.title` is `null` or an empty string and whose `item.type` is `photo-answer` (a registered catalogue code with no registry entry), another with an empty title and the code `free-text` and the answer "A text", and another with the title `null` and the code `x-unknown` that is in no catalogue, UI language `en`, and a second run with `ru`
 - **WHEN** the teacher opens the results page
-- **THEN** the headings read "Voice recording", "Written answer" and "Other item", the first and the third followed by their result line only and "Written answer" followed by its result line, the label "Sent answer" and the box holding "A text", and in `ru` «Запись голоса», «Письменный ответ» and «Другой элемент» (the label «Отправленный ответ»)
+- **THEN** the headings read "Photo answer", "Written answer" and "Other item", the first and the third followed by their result line only and "Written answer" followed by its result line, the label "Sent answer" and the box holding "A text", and in `ru` «Ответ фотографией», «Письменный ответ» and «Другой элемент» (the label «Отправленный ответ»)
 - **AND** a title that is not empty is shown as it is, and no heading is empty
 
 #### Scenario: web-course-students/R6-S5 The item is shown as it was answered

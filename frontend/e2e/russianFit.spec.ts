@@ -548,7 +548,7 @@ test('[web-content-items/R2-S19] The Russian picker and its limit banner fit at 
   await page.goto('/teacher/courses/c1/lessons/l1')
 
   for (const width of [360, 1280]) {
-    await page.setViewportSize({ width, height: 1380 })
+    await page.setViewportSize({ width, height: 1540 })
     const add = page.getByRole('button', { name: ru.items.add })
     await expect(add).toBeVisible()
     await add.click()
@@ -611,12 +611,19 @@ test('[web-content-items/R2-S19] The Russian picker and its limit banner fit at 
     await expect(entries.nth(16)).toContainText(
       ru.items.types.labelPictures.description,
     )
+    await expect(entries.nth(17)).toContainText(
+      ru.items.types.voiceRecording.full,
+    )
+    await expect(entries.nth(17)).toContainText(
+      ru.items.types.voiceRecording.description,
+    )
     // the group labels are there, each naming its list, and are not clipped
     for (const label of [
       ru.items.groups.material,
       ru.items.groups.gaps,
       ru.items.groups.questions,
       ru.items.groups.orderMatch,
+      ru.items.groups.recorded,
     ]) {
       const group = list.getByRole('list', { name: label })
       await expect(group).toBeVisible()
@@ -655,6 +662,7 @@ test('[web-content-items/R2-S19] The Russian picker and its limit banner fit at 
       entries.nth(14),
       entries.nth(15),
       entries.nth(16),
+      entries.nth(17),
       banner,
     ]) {
       const cut = await cell.evaluate((el) => el.scrollWidth - el.clientWidth)

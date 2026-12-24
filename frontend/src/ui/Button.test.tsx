@@ -259,6 +259,23 @@ test('[web-course-students/R3-S6] with ariaDisabled the rowAction and reserveLab
   }
 })
 
+test('[web-item-voice-recording/R3-S6] A marked button carries aria-invalid and the id of its message; an unmarked one carries neither', () => {
+  render(
+    <>
+      <Button ariaInvalid ariaDescribedBy="why">
+        Marked
+      </Button>
+      <Button>Plain</Button>
+    </>,
+  )
+  const marked = screen.getByRole('button', { name: 'Marked' })
+  expect(marked.getAttribute('aria-invalid')).toBe('true')
+  expect(marked.getAttribute('aria-describedby')).toBe('why')
+  const plain = screen.getByRole('button', { name: 'Plain' })
+  expect(plain.hasAttribute('aria-invalid')).toBe(false)
+  expect(plain.hasAttribute('aria-describedby')).toBe(false)
+})
+
 test('ariaDescribedBy names the text that describes the button', () => {
   render(
     <>

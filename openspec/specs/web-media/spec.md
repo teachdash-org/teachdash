@@ -201,9 +201,10 @@ The control SHALL check the size before sending against the limits of `GET /api/
 - **AND** the GIF is checked as picked, sent unchanged, and refused with the same message
 
 #### Scenario: web-media/R3-S3 A failed or slow limits request does not block an upload
-- **GIVEN** the teacher control with the limits request answering 500, and in a second run held while a file is picked (a browser test)
+- **GIVEN** the teacher control with the limits request answering 500, in a second run held while a file is picked, and in further runs answering 200 with a body that is not limits: `{}`, a `maxBytes`, `usedBytes` or `quotaBytes` that is not a number, or `types` that is not a list of strings (a browser test)
 - **WHEN** a file is picked
 - **THEN** the file is sent with no size check, the text names the formats only, no banner and no library line show, and the server's answers (R3-S5, R3-S6) still apply
+- **AND** after a successful upload, a second limits request answered with such a body keeps the last library line and limits, as the 500 of R3-S12 does
 
 #### Scenario: web-media/R3-S4 An unsupported type shows the fix for its kind
 - **GIVEN** a fake XHR answering 415 `UNSUPPORTED_FILE_TYPE`, UI language `en`, then `ru` (a browser test)
@@ -235,10 +236,11 @@ The control SHALL check the size before sending against the limits of `GET /api/
 - **AND** "Try again" sends the already prepared file again without preparing it a second time and ends in the success of web-media/R2-S9
 
 #### Scenario: web-media/R3-S9 Any other failure shows a generic error with a retry
-- **GIVEN** a fake XHR answering 500, 400 `VALIDATION_FAILED`, and 404 with a non-problem body (a browser test)
+- **GIVEN** a fake XHR answering 500, 400 `VALIDATION_FAILED`, 404 with a non-problem body, and 201 with a body that is not the uploaded media: not JSON, no usable `id`, or a `sizeBytes` that is not a number (a browser test)
 - **WHEN** a file is uploaded
 - **THEN** each time the file name stays and the alert reads "The file could not be uploaded. Try again." with "Try again" under it (`ErrorWithRetry`, as for the network failure), and the raw code is never shown
 - **AND** "Try again" sends the same already prepared Blob again, with no second preparation, and ends in the success of web-media/R2-S9
+- **AND** after such a 201 no success line shows, the upload is not reported as done, and the text "The connection was lost. The file was not uploaded." is not shown
 
 #### Scenario: web-media/R3-S10 An error clears when the next file is taken
 - **GIVEN** the control showing an error, a success line or a canceled line (a browser test)

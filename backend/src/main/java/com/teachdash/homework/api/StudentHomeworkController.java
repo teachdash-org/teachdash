@@ -42,6 +42,7 @@ class StudentHomeworkController {
 						h.title(),
 						h.dueDate(),
 						h.status(),
+						h.createdAt(),
 						h.itemCount(),
 						h.answeredCount()))
 				.toList();
@@ -81,6 +82,7 @@ class StudentHomeworkController {
 				head.instruction(),
 				head.dueDate(),
 				head.status(),
+				head.createdAt(),
 				head.sentAt(),
 				head.completedAt(),
 				head.reviewComment(),

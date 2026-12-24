@@ -14,6 +14,7 @@ import com.teachdash.answers.persistence.AnswerRepository;
 import com.teachdash.answers.persistence.AnswerRepository.AnswerableItem;
 import com.teachdash.answers.persistence.AnswerRepository.CourseLanguages;
 import com.teachdash.common.ApiException;
+import com.teachdash.common.RequestBodyText;
 import com.teachdash.homework.domain.HomeworkLockReader;
 import com.teachdash.items.domain.AnswerContext;
 import com.teachdash.items.domain.AnswerResult;
@@ -75,7 +76,7 @@ public class AnswerService {
 	}
 
 	@Transactional
-	public Submitted submit(UUID studentId, UUID courseId, UUID lessonId, UUID itemId, String body) {
+	public Submitted submit(UUID studentId, UUID courseId, UUID lessonId, UUID itemId, RequestBodyText body) {
 		boolean linksFiles = answers.findItemTypeUnlocked(lessonId, itemId)
 				.flatMap(registry::find)
 				.filter(ItemType::linksFiles)
@@ -98,7 +99,7 @@ public class AnswerService {
 			CourseLanguages languages = answers.findCourseLanguages(courseId);
 			normalisation = normaliser.forLanguages(languages.instructionLanguage(), languages.targetLanguage());
 		}
-		Submitted submitted = submit(studentId, courseId, item, type, parse(body), normalisation);
+		Submitted submitted = submit(studentId, courseId, item, type, parse(body.text()), normalisation);
 		events.publishEvent(new AnswerSaved(studentId, lessonId, itemId));
 		return submitted;
 	}

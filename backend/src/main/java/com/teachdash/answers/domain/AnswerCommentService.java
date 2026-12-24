@@ -16,6 +16,7 @@ import com.teachdash.answers.persistence.AnswerCommentRepository;
 import com.teachdash.common.ApiException;
 import com.teachdash.common.FieldErrorCodes;
 import com.teachdash.common.FieldErrorDetail;
+import com.teachdash.common.RequestBodyText;
 import com.teachdash.items.domain.CommentText;
 
 import tools.jackson.databind.JsonNode;
@@ -47,9 +48,9 @@ public class AnswerCommentService {
 	}
 
 	@Transactional
-	public void set(UUID teacherId, UUID courseId, UUID studentId, UUID lessonId, UUID itemId, String body) {
+	public void set(UUID teacherId, UUID courseId, UUID studentId, UUID lessonId, UUID itemId, RequestBodyText body) {
 		lookup.lockAndFind(teacherId, courseId, studentId, lessonId, itemId);
-		Input input = parseInput(body);
+		Input input = parseInput(body.text());
 		Instant now = Instant.now(clock).truncatedTo(ChronoUnit.MILLIS);
 		if (!comments.setComment(studentId, itemId, input.text(), now, input.submittedAt())) {
 			throw new ApiException(HttpStatus.CONFLICT, "ANSWER_CHANGED");
