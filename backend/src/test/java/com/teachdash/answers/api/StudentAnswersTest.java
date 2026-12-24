@@ -73,6 +73,13 @@ class StudentAnswersTest extends AnswersReadApiTest {
 		assertCheckedAtNull(entries);
 		assertCommentNull(entries);
 		assertPreviousNull(entries);
+		// and attempts is 2 for "Cats" and 1 for the others, with maxAttempts null in all three
+		assertEquals(json("2"), entries.get(0).get("attempts"));
+		assertEquals(json("1"), entries.get(1).get("attempts"));
+		assertEquals(json("1"), entries.get(2).get("attempts"));
+		for (JsonNode entry : entries) {
+			assertEquals(json("null"), entry.get("maxAttempts"));
+		}
 	}
 
 	@Test

@@ -93,8 +93,9 @@ class ReadStudentLessonTest extends StudentContentApiTest {
 		List<Map<String, Object>> items = response.jsonPath().getList("parts[0].items");
 		assertEquals(List.of("theory", "link"), items.stream().map(i -> i.get("type")).toList());
 		for (Map<String, Object> item : items) {
-			assertEquals(Set.of("id", "type", "title", "hint", "content"), item.keySet());
+			assertEquals(Set.of("id", "type", "title", "hint", "maxAttempts", "content"), item.keySet());
 			assertEquals(null, item.get("hint"));
+			assertEquals(null, item.get("maxAttempts"));
 		}
 		// and the item title "Rule" is present and the title of the link item is present and null
 		assertEquals("Rule", items.get(0).get("title"));

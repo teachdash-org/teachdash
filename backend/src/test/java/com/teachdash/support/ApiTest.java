@@ -565,6 +565,44 @@ public abstract class ApiTest {
 				.orElse(null);
 	}
 
+	/** Sets or clears (null) the attempt limit of the item directly, so that setup does not depend on the endpoint. */
+	protected void setMaxAttempts(UUID itemId, Integer maxAttempts) {
+		jdbc.sql("update items set max_attempts = :max where id = :id")
+				.param("max", maxAttempts, java.sql.Types.SMALLINT)
+				.param("id", itemId)
+				.update();
+	}
+
+	/** The stored attempt limit of the item; null when it has none. */
+	protected Integer storedMaxAttempts(UUID itemId) {
+		return jdbc.sql("select max_attempts from items where id = :id")
+				.param("id", itemId)
+				.query((rs, i) -> Optional.ofNullable(rs.getObject("max_attempts", Integer.class)))
+				.single()
+				.orElse(null);
+	}
+
+	/** Sets the attempt counter of the stored answer directly; the answer must exist. */
+	protected void setAttempts(UUID studentId, UUID itemId, int attempts) {
+		int rows = jdbc.sql("update answers set attempts = :attempts where student_id = :student and item_id = :item")
+				.param("attempts", attempts)
+				.param("student", studentId)
+				.param("item", itemId)
+				.update();
+		if (rows != 1) {
+			throw new IllegalStateException("no stored answer to set the counter of");
+		}
+	}
+
+	/** The stored attempt counter of the answer; the answer must exist. */
+	protected int storedAttempts(UUID studentId, UUID itemId) {
+		return jdbc.sql("select attempts from answers where student_id = :student and item_id = :item")
+				.param("student", studentId)
+				.param("item", itemId)
+				.query(Integer.class)
+				.single();
+	}
+
 	/** Every item row with everything a teacher write can change, for comparing before and after. */
 	protected List<String> itemSnapshot() {
 		return jdbc.sql("""
