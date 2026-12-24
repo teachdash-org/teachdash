@@ -1,10 +1,4 @@
-import {
-  expect,
-  test,
-  type Locator,
-  type Page,
-  type Response,
-} from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import en from '../src/i18n/en.json' with { type: 'json' }
 import ru from '../src/i18n/ru.json' with { type: 'json' }
 import { chooseLanguage, createTeacherAndLoginInUi, tabKey } from './accounts'
@@ -1114,10 +1108,15 @@ test('[web-item-audio/R3-S4] The player requests only the metadata and never sta
     baseURL,
     lessonOf(audioItems([{ script: DIALOGUE }], ids, playableMp3())),
   )
-  const responses: Response[] = []
+  const answers: number[] = []
   page.on('response', (response) => {
-    if (new URL(response.url()).pathname === `/api/media/${ids[0]}`) {
-      responses.push(response)
+    // Status 0 is not an HTTP status: Linux WebKit reports one such response on each load,
+    // besides the real answers.
+    if (
+      new URL(response.url()).pathname === `/api/media/${ids[0]}` &&
+      response.status() !== 0
+    ) {
+      answers.push(response.status())
     }
   })
   await openStudent(page, seed)
@@ -1134,12 +1133,9 @@ test('[web-item-audio/R3-S4] The player requests only the metadata and never sta
       })),
     )
     .toEqual({ error: null, metadata: true })
-  // no request for the file is answered with anything but 200 or 206. Status 0 is not an HTTP
-  // status: Linux WebKit reports one such response on each load, besides the real answers.
-  const answers = () =>
-    responses.map((response) => response.status()).filter((status) => status)
-  await expect.poll(() => answers().length).toBeGreaterThan(0)
-  for (const status of answers()) expect([200, 206]).toContain(status)
+  // no request for the file is answered with anything but 200 or 206
+  await expect.poll(() => answers.length).toBeGreaterThan(0)
+  for (const status of answers) expect([200, 206]).toContain(status)
   // the element is paused, `autoplay` is false and nothing plays before the student presses play
   expect(
     await player.evaluate((node: HTMLAudioElement) => ({

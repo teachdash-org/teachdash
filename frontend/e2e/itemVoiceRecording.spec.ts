@@ -481,6 +481,25 @@ const activeText = (page: Page) =>
   page.evaluate(() => document.activeElement?.textContent ?? '')
 const activeIsBody = (page: Page) =>
   page.evaluate(() => document.activeElement === document.body)
+const activeIsPlayer = (page: Page) =>
+  page.evaluate(() => document.activeElement?.tagName === 'AUDIO')
+
+// A Tab walk through the player starts only when it has settled: WebKit rebuilds its native
+// controls when the take's metadata or load error arrives, which drops the focus inside them.
+// The rebuild follows the event by a frame, hence the two frames of `settle`.
+async function playerSettled(page: Page) {
+  await expect
+    .poll(() =>
+      form(page)
+        .locator('audio')
+        .evaluate(
+          (node: HTMLAudioElement) =>
+            node.error !== null || node.readyState >= 1,
+        ),
+    )
+    .toBe(true)
+  await settle(page)
+}
 
 for (const missing of ['recorder', 'getUserMedia', 'formats'] as const) {
   test(`[web-item-voice-recording/R2-S1] Without ${missing} the recorder says so and has no button`, async ({
@@ -1128,6 +1147,7 @@ test('[web-item-voice-recording/R2-S14] The flow Record, Stop is operable by key
     form(page).getByText('Your recording', { exact: true }),
   ).toBeFocused()
   // the player and "Use this recording" are reachable from there by Tab
+  await playerSettled(page)
   for (
     let step = 0;
     step < 10 && (await activeText(page)) !== 'Use this recording';
@@ -1662,27 +1682,17 @@ test('[web-item-voice-recording/R3-S10] The review is operable by keyboard alone
   await seedOne(page, playwright, baseURL)
   await toReviewIn(page)
   const tab = tabKey(browserName)
-  // The walk starts on a settled player: WebKit rebuilds its native controls when the take's
-  // metadata or load error arrives, which drops the focus inside them. The rebuild follows the
-  // event by a frame, hence the two frames of `settle`.
-  await expect
-    .poll(() =>
-      form(page)
-        .locator('audio')
-        .evaluate(
-          (node: HTMLAudioElement) =>
-            node.error !== null || node.readyState >= 1,
-        ),
-    )
-    .toBe(true)
-  await settle(page)
+  await playerSettled(page)
   await form(page).getByText('Your recording', { exact: true }).focus()
   const seen: string[] = []
+  let playerReached = false
   for (let step = 0; step < 8 && !seen.includes('Record again'); step++) {
     await page.keyboard.press(tab)
     seen.push(await activeText(page))
+    playerReached ||= await activeIsPlayer(page)
     expect(await activeIsBody(page)).toBe(false)
   }
+  expect(playerReached).toBe(true)
   expect(seen).toContain('Use this recording')
   expect(seen).toContain('Record again')
   await expect(button(page, 'Record again')).toBeFocused()
