@@ -22,6 +22,7 @@ Decided in the unattended run:
 - **D6.** The existing tests of web-client R36-S25 (`frontend/e2e/rail.spec.ts`) and of the "More" half of R48-S7 (`frontend/e2e/railMore.spec.ts`) read the item's outline offset and change to the geometry of the icon ring. Neither gets weaker. A fresh `reviewer` checks the test diff in the code phase. Decided by the main agent on the engineer's delegation. Reason: the measured ring moves to another box. **Engineer must look** (changed existing tests).
 - **D7.** `design-code.md` line 197 is reworded: the rail and tab bar part, and the menu part's "(as the current tab bar item's)", which becomes false. Decided by the main agent on the engineer's delegation. Reason: a changed behaviour updates the design source in the same PR. Routine.
 - **D8.** The current tab bar item gets `padding-block: var(--space-inline)`, at rest too, so focus moves nothing; a one-line item does not move. Decided by the main agent on the engineer's delegation. Reason: keeps the ring off the bar when the label takes two lines. **Engineer must look.**
+- **D9.** Code phase: the geometry of the icon ring is read by one helper, `iconRing` in `frontend/e2e/layout.ts`, and both changed tests also assert that the current icon has no ring before focus (reviewer finding F1). Decided by the main agent on the engineer's delegation. Reason: two specs need the same measure; the resting assert proves that the ring marks focus. Routine.
 
 ## Research
 
