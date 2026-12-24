@@ -52,7 +52,7 @@ test.each([
 
     const entry = entryFor('link')
     expect(entry).toBe(linkEntry)
-    expect(ITEM_TYPES).toHaveLength(18)
+    expect(ITEM_TYPES).toHaveLength(19)
     expect(ITEM_TYPES[12]).toBe(linkEntry)
     expect(linkEntry.names).toEqual({
       short: 'items.types.link.short',

@@ -117,7 +117,7 @@ test('[web-item-video/R1-S1] The video entry', async () => {
   // given the registry, when the entry is read
   const entry = entryFor('video')!
   expect(entry).toBe(videoEntry)
-  expect(ITEM_TYPES).toHaveLength(18)
+  expect(ITEM_TYPES).toHaveLength(19)
   expect(ITEM_TYPES[11]).toBe(entry)
   expect(ITEM_TYPES[10].code).toBe('gap-fill-word-box')
 

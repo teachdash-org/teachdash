@@ -333,7 +333,7 @@ test("[web-content-items/R7-S1] The picker lists the registered types in order, 
   })
   expect(writes()).toEqual([`POST ${itemsPath}`])
 
-  // and in a second run the application's registry gives the eighteen entries "Theory", "Image", "Audio", "Video", "Link", "Embed", "Gap fill", "List choice", "Gap fill with a word box", "Multiple choice", "True or false", "Number answer", "Written answer", "Matching", "Ordering", "Sorting into columns", "Picture labels" and "Voice recording"
+  // and in a second run the application's registry gives the nineteen entries "Theory", "Image", "Audio", "Video", "Link", "Embed", "Gap fill", "List choice", "Gap fill with a word box", "Multiple choice", "True or false", "Number answer", "Written answer", "Matching", "Ordering", "Sorting into columns", "Picture labels", "Voice recording" and "Photo answer"
   cleanup()
   backend([])
   open('')
@@ -433,6 +433,11 @@ test("[web-content-items/R7-S1] The picker lists the registered types in order, 
       .getByRole('list', { name: en.items.groups.recorded })
       .contains(registered[17]),
   ).toBe(true)
+  expect(
+    within(picker)
+      .getByRole('list', { name: en.items.groups.recorded })
+      .contains(registered[18]),
+  ).toBe(true)
   expect(registered.map((entry) => entry.textContent)).toEqual([
     `${en.items.types.theory.full}${en.items.types.theory.description}`,
     `${en.items.types.image.full}${en.items.types.image.description}`,
@@ -452,6 +457,7 @@ test("[web-content-items/R7-S1] The picker lists the registered types in order, 
     `${en.items.types.sort.full}${en.items.types.sort.description}`,
     `${en.items.types.labelPictures.full}${en.items.types.labelPictures.description}`,
     `${en.items.types.voiceRecording.full}${en.items.types.voiceRecording.description}`,
+    `${en.items.types.photoAnswer.full}${en.items.types.photoAnswer.description}`,
   ])
 })
 
@@ -464,7 +470,7 @@ test('[web-content-items/R12-S8] An item of a catalogue type with no registry en
     // entry for, with the payload {"text": "Pairs"}
     await i18next.changeLanguage(language)
     backend([item('g1', 'photo-answer', { text: 'Pairs' })])
-    open('?item=g1')
+    open('?item=g1', [theoryEntry])
 
     // when its row is shown and chosen
     const [row] = within(

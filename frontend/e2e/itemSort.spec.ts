@@ -427,9 +427,9 @@ for (const lang of ['en', 'ru'] as const) {
       const group = picker.getByRole('list', { name: t.groups.orderMatch })
       const buttons = group.getByRole('button')
       await expect(buttons, at).toHaveCount(4)
-      // and "Picture labels" after them is followed by "Voice recording", the last entry of the picker, so the Tab order ends there (R2-S20)
+      // and "Picture labels" after them is followed by "Voice recording" and "Photo answer", the last entry of the picker, so the Tab order ends there (R2-S20)
       await expect(picker.getByRole('button').last(), at).toContainText(
-        t.types.voiceRecording.full,
+        t.types.photoAnswer.full,
       )
       for (const [at2, code] of (
         ['matching', 'reorder', 'sort', 'labelPictures'] as const

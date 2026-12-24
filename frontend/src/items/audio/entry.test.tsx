@@ -26,7 +26,7 @@ test.each([
     group: 'Material',
     image: 'Image',
     video: 'Video',
-    last: 'Voice recording',
+    last: 'Photo answer',
   },
   {
     ui: 'ru',
@@ -38,7 +38,7 @@ test.each([
     group: 'Материал',
     image: 'Картинка',
     video: 'Видео',
-    last: 'Запись голоса',
+    last: 'Ответ фотографией',
   },
 ])(
   '[web-item-audio/R1-S1] The registry entry of the type, UI language $ui',
@@ -49,7 +49,7 @@ test.each([
 
     // then it is the seventeenth entry, appended last, with the catalogue's names and icon
     expect(entry).toBe(audioEntry)
-    expect(ITEM_TYPES).toHaveLength(18)
+    expect(ITEM_TYPES).toHaveLength(19)
     expect(ITEM_TYPES[16]).toBe(audioEntry)
     expect(entry?.names).toEqual({
       short: 'items.types.audio.short',
@@ -103,7 +103,7 @@ test.each([
     const all = within(
       screen.getByRole('list', { name: i18next.t('items.picker.label') }),
     ).getAllByRole('button')
-    expect(all).toHaveLength(18)
+    expect(all).toHaveLength(19)
     expect(all.at(-1)?.textContent).toContain(last)
   },
 )
