@@ -1,7 +1,7 @@
 # web-content-structure Specification
 
 ## Purpose
-The teacher's content structure screens in the web client: the Courses page, the course page with its lessons, and the lesson page with its parts and lesson tree. Creating, renaming and deleting courses; creating, renaming, moving and deleting lessons and parts; copying lessons; the affected-student count in delete dialogs; in English and Russian, on desktop and phones, and by keyboard.
+The teacher's content structure screens in the web client: the Courses page, the course page with its lessons, and the lesson page with its parts and lesson tree. Creating, renaming and deleting courses; creating, renaming, moving and deleting lessons and parts; copying lessons; moving items to another part, lesson or course; the affected-student count in delete dialogs; in English and Russian, on desktop and phones, and by keyboard.
 
 ## Requirements
 
