@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import en from '../src/i18n/en.json' with { type: 'json' }
 import ru from '../src/i18n/ru.json' with { type: 'json' }
-import { createTeacherAndLoginInUi, goToProfile } from './accounts'
+import { createTeacherAndLoginInUi, goToProfile, usableLink } from './accounts'
 import { settle } from './layout'
 
 const STORAGE_KEY = 'teachdash.lang'
@@ -118,6 +118,7 @@ test('[web-client/R45-S1] The profile password fields do not shift', async ({
 test('[web-client/R45-S2] Login and set-password do not shift', async ({
   page,
 }) => {
+  await usableLink(page)
   for (const language of languages) {
     const text = language.code === 'ru' ? ru : en
     for (const size of sizes) {

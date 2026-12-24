@@ -1255,3 +1255,69 @@ test.each([
     expect(document.activeElement).toBe(back)
   },
 )
+
+// The router state still holds the title the lesson had when "Preview" was pressed.
+const oldTitleEntry = {
+  pathname: ADDRESS,
+  state: { title: 'Old', courseTitle: 'English B1', userId: '1' },
+}
+const renamed = () => Response.json([{ id: 'l1', title: 'New', position: 1 }])
+const headingText = () => screen.getByRole('heading', { level: 1 }).textContent
+
+test.each([
+  ['a wide screen', true, 'link'],
+  ['a phone', false, 'button'],
+] as const)(
+  '[web-content-items/R21-S11] The loaded lesson title replaces the old title of the router state once the page has loaded: %s',
+  async (_run, wide, back) => {
+    // given the lesson renamed to "New" and the three requests held
+    const held = [
+      gate(() => Response.json(course())),
+      gate(renamed),
+      gate(() => Response.json([part('p1', 'Warm-up', 1)])),
+    ]
+    backend({
+      [paths.course]: held[0].route,
+      [paths.lessons]: held[1].route,
+      [paths.parts]: held[2].route,
+    })
+    open(oldTitleEntry, { wide })
+    await screen.findByText(en.ui.loading)
+    expect(headingText()).toBe('Old')
+
+    // when they answer
+    for (const request of held) await request.release()
+    await screen.findByText('Warm-up')
+
+    // then the loaded title names the heading and the way back, silently
+    expect(headingText()).toBe('New')
+    expect(screen.getByRole(back, { name: 'Back: New' })).toBeTruthy()
+    if (!wide) expect(within(main()).getByText('English B1')).toBeTruthy()
+    expect(
+      [
+        ...screen.queryAllByRole('status'),
+        ...screen.queryAllByRole('alert'),
+      ].filter((region) => region.textContent?.includes('New')),
+    ).toEqual([])
+    expect(document.activeElement).toBe(document.body)
+  },
+)
+
+test.each([
+  ['the course request fails', paths.course, 'New', 'Warm-up'],
+  ['the parts request fails', paths.parts, 'New', en.parts.loadFailed],
+  ['the lessons request fails', paths.lessons, 'Old', en.parts.loadFailed],
+])(
+  '[web-content-items/R21-S11] With a failed load the heading takes the loaded title if the lesson list answered: %s',
+  async (_run, path, expected, shown) => {
+    // given one request answering 500
+    backend({ [paths.lessons]: renamed, [path]: failing })
+
+    // when the page has loaded
+    open(oldTitleEntry)
+    await screen.findByText(shown)
+
+    // then
+    expect(headingText()).toBe(expected)
+  },
+)

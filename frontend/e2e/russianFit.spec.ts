@@ -7,6 +7,7 @@ import {
   loginAsAdminInUi,
   pageOf,
   tabKey,
+  usableLink,
 } from './accounts'
 import { holdRequest } from './hold'
 import { fieldMessage, settle, stableBox } from './layout'
@@ -65,6 +66,7 @@ function problem(status: number, code: string) {
 test('[web-client/R15-S6] Russian pages fit a phone screen: login, set-password, not found and the login banners', async ({
   page,
 }) => {
+  await usableLink(page)
   await page.setViewportSize({ width: 360, height: 800 })
   await page.goto('/login')
   await useRussian(page)
@@ -93,6 +95,27 @@ test('[web-client/R15-S6] Russian pages fit a phone screen: login, set-password,
     page.getByRole('heading', { name: ru.notFound.title }),
   ).toBeVisible()
   await expectFits(page, 'not found')
+
+  // a dead link and a failed check show a message in place of the form
+  for (const [status, code, message] of [
+    [410, 'LINK_INVALID', ru.errors.LINK_INVALID],
+    [500, 'INTERNAL_ERROR', ru.errors.INTERNAL_ERROR],
+  ] as const) {
+    await page.route('**/api/password-links/check', (route) =>
+      route.fulfill(problem(status, code)),
+    )
+    await page.goto('/set-password#token=abc')
+    await expect(page.getByRole('alert')).toHaveText(message)
+    await expect(
+      page.getByLabel(ru.setPassword.password, { exact: true }),
+    ).toHaveCount(0)
+    await expect(
+      page.getByRole('button', { name: ru.ui.tryAgain }),
+    ).toHaveCount(status === 410 ? 0 : 1)
+    await expectFits(page, `set-password, check ${status}`)
+    // a full load for the next link: from here, the same URL would change the fragment only
+    await page.goto('about:blank')
+  }
 
   // the server cannot be reached: the session check answers, the check on `online` fails
   let calls = 0
@@ -1025,6 +1048,7 @@ test('[web-client/R29-S6] Russian busy labels fit a phone screen: login, set-pas
   playwright,
   baseURL,
 }) => {
+  await usableLink(page)
   await page.setViewportSize({ width: 360, height: 800 })
 
   await page.goto('/login')

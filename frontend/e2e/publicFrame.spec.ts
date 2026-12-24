@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import en from '../src/i18n/en.json' with { type: 'json' }
 import ru from '../src/i18n/ru.json' with { type: 'json' }
-import { adminCredentials } from './accounts'
+import { adminCredentials, usableLink } from './accounts'
 import { fieldMessage } from './layout'
 import { goOnline, trackOnlineListeners } from './online'
 
@@ -102,6 +102,7 @@ const pages = [
 test('[web-client/R43-S2] The band keeps its look and height', async ({
   page,
 }) => {
+  await usableLink(page)
   for (const code of ['en', 'ru'] as const) {
     await setLanguage(page, code)
     for (const { path, title } of pages) {
@@ -204,6 +205,7 @@ test('[web-client/R43-S2] At 320 or with large text the select drops below the w
 test('[web-client/R43-S3] The form column is narrow and centred', async ({
   page,
 }) => {
+  await usableLink(page)
   const form = 22 * REM
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto('/login')
@@ -298,6 +300,7 @@ test('[web-client/R43-S4] The title is offset from the band and does not move', 
 test('[web-client/R43-S5] Set-password uses the same frame and offset', async ({
   page,
 }) => {
+  await usableLink(page)
   // wide, narrow, and short windows where the form grows past the bottom
   for (const [width, height] of [
     [1280, 800],

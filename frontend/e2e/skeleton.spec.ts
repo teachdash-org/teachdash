@@ -1,7 +1,7 @@
 import { expect, test, type Page, type Request } from '@playwright/test'
 import { ACCEPT } from '../src/api/headers'
 import en from '../src/i18n/en.json' with { type: 'json' }
-import { loginAsAdmin } from './accounts'
+import { loginAsAdmin, usableLink } from './accounts'
 import { settle } from './layout'
 
 const PHONE_WIDTH = 360
@@ -56,8 +56,9 @@ async function expectFitsPhoneScreen(
   expect(layout.innerWidth).toBe(expectedWidth)
 }
 
-// The set-password page needs only a token in the fragment to show its form; the cabinet
-// needs a login, so the admin account the stack was started with is used for it.
+// The set-password page shows its form for a token in the fragment whose link check is
+// answered as usable (`usableLink`); the cabinet needs a login, so the admin account the
+// stack was started with is used for it.
 async function expectAllPagesFit(page: Page, expectedWidth: number) {
   await expectFitsPhoneScreen(page, '/login', expectedWidth)
   await expectFitsPhoneScreen(page, '/set-password#token=abc', expectedWidth)
@@ -348,6 +349,7 @@ test.describe('phone screens', () => {
     page,
     viewport,
   }) => {
+    await usableLink(page)
     // At the profile's own width, then at the narrowest supported width.
     const profileWidth = viewport!.width
     await expectAllPagesFit(page, profileWidth)

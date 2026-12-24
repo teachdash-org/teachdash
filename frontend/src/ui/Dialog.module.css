@@ -53,6 +53,7 @@
   font-weight: var(--weight-strong);
   line-height: var(--line-height-large);
   text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 
 .actions {

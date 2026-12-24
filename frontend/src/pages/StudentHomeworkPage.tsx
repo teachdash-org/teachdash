@@ -6,53 +6,17 @@ import {
   useState,
 } from 'react'
 import { useTranslation } from 'react-i18next'
-import {
-  listMyHomework,
-  type HomeworkStatus,
-  type StudentHomework,
-} from '../api/studentHomework'
+import { listMyHomework, type StudentHomework } from '../api/studentHomework'
 import { formatCalendarDate, isBeforeToday } from '../calendarDate'
 import { FrameBanner } from '../ui/AppFrame'
 import { ErrorWithRetry } from '../ui/ErrorWithRetry'
 import { focusUnmoved } from '../ui/focusUnmoved'
-import type { IconName } from '../ui/icons'
 import { Page } from '../ui/Page'
 import { ShortLinkHomeworkRow, ShortLinkList } from '../ui/ShortLinkList'
 import { StatusBadge } from '../ui/StatusBadge'
-import type { StatusTone } from '../ui/StatusMessage'
 import { Text } from '../ui/Text'
 import { TitleBar } from '../ui/TitleBar'
-
-// `toDo`: the student still has to act, so a past due date is said to be overdue.
-const STATUS = {
-  new: {
-    label: 'homework.status.new',
-    icon: 'todo',
-    tone: 'neutral',
-    toDo: true,
-  },
-  'on review': {
-    label: 'homework.status.onReview',
-    icon: 'send',
-    tone: 'neutral',
-    toDo: false,
-  },
-  returned: {
-    label: 'homework.status.returned',
-    icon: 'todo',
-    tone: 'neutral',
-    toDo: true,
-  },
-  completed: {
-    label: 'homework.status.completed',
-    icon: 'right',
-    tone: 'success',
-    toDo: false,
-  },
-} satisfies Record<
-  HomeworkStatus,
-  { label: string; icon: IconName; tone: StatusTone; toDo: boolean }
->
+import { STATUS } from './homeworkStatus'
 
 export function StudentHomeworkPage() {
   const { t, i18n } = useTranslation()

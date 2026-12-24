@@ -758,6 +758,15 @@ The lesson page SHALL list parts by position under the `h1` beside the tree. A m
 - **AND** in the second run, after the dialog has closed, a rail link leaves the page with no dialog, and a reload raises no browser prompt
 - **AND** in a third run "Delete item" is confirmed before the parts answer and the `DELETE` held: the 404 closes the dialog likewise, and the `DELETE` then answering 204 changes nothing, with no "Item deleted." announced
 
+#### Scenario: web-content-structure/R9-S44 Item and part answers that arrive after the not-found state change nothing
+- **GIVEN** the lesson page at 80rem and wider with the item B selected, the parts list alert "The parts could not be loaded." shown (R12-S8), its "Try again" pressed and the parts request held, "Theory" then picked in a part's picker and the create held, and the parts request then answered 404 `NOT_FOUND`, so the not-found state of R9-S6 is shown with focus on its `h1`
+- **WHEN** the teacher moves focus to the link "Go to the course" and the create then answers 201
+- **THEN** the not-found state stays, "Item added." is not announced, the address is the same as before the answer, no request is sent and focus stays on that link
+- **AND** in a further run below 64rem the late create adds no history entry
+- **AND** in further runs the held request is instead the first Save of a draft answered 201, a Save of B answered 200 or 409 `VERSION_CONFLICT`, or a create answered 404 `NOT_FOUND`: no "Item added." or "Changes saved." is announced, the address stays (`?item=new` for the draft), no request is sent (no items list after the 409, no parts list after the 404) and focus stays on that link
+- **AND** in further runs it is a move of B answered 200 or 404 `NOT_FOUND`, or answered 200 before the 404 of the parts request with the items list request after it held: no move is announced, focus stays on that link and, in the runs where the move answers after the not-found state shows, `?item` stays and no request is sent
+- **AND** in further runs it is, on the part that holds B, the delete answered 204 or 404 `NOT_FOUND`, the rename answered 200 or 404 `NOT_FOUND`, or the move answered 200 or 404 `NOT_FOUND`, or it is the create of a part answered 201, each held when the parts request answers 404: nothing is announced, the address and `?item` stay, no request is sent and focus stays on that link
+
 ### Requirement: R10 Create a part
 
 "Add part" SHALL open a dialog with one Title field. The dialog SHALL send what was typed to `POST /api/teacher/courses/{courseId}/lessons/{lessonId}/parts` and show the backend's field codes under Title, a 409 `PART_LIMIT_REACHED` as a banner in the dialog, and any other failure as the generic banner. A created part SHALL appear last, and the dialog SHALL be locked while the request runs.

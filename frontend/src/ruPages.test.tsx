@@ -196,7 +196,9 @@ test('[web-client/R15-S3] Russian pages show Russian text: login, set-password, 
     ['/nowhere', ru.notFound.title, 'not found'],
   ]
   for (const [path, title, state] of pages) {
-    backend()
+    backend(undefined, {
+      'POST password-links/check': () => new Response(null, { status: 204 }),
+    })
     const view = open(path)
     await heading(title)
     if (state === 'set-password') {
@@ -946,6 +948,7 @@ test('[web-client/R15-S3] Russian pages show Russian text: the Profile messages'
 
 test('[web-client/R15-S3] Russian pages show Russian text: the set-password messages', async () => {
   backend(undefined, {
+    'POST password-links/check': () => new Response(null, { status: 204 }),
     'POST password-links': () => problem(400, 'LINK_INVALID'),
   })
   open('/set-password#token=abc')

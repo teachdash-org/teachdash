@@ -6,6 +6,7 @@ import {
   type Route,
 } from '@playwright/test'
 import { createTeacherAndLoginInUi } from './accounts'
+import { holdAnswers } from './hold'
 import { postItems, realLesson } from './itemSetup'
 import { settle } from './layout'
 import en from '../src/i18n/en.json' with { type: 'json' }
@@ -1828,6 +1829,78 @@ test('[web-content-items/R8-S11] "Keep editing" and Escape keep the changes with
     await expect(rowTitle, `${close} after a row press`).toBeFocused()
     await expect(rowTitle).toHaveValue('Hi')
     await expect(page).toHaveURL(/\?item=i1$/)
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
+  }
+})
+
+test('[web-content-items/R1-S46] The editor keeps focus and the caret when the window crosses 64rem, on the Title field and on "Close item"', async ({
+  page,
+}) => {
+  const runs = [
+    [1100, 1000],
+    [1000, 1100],
+  ] as const
+  const titleIn = () =>
+    editorOf(page).getByRole('textbox', {
+      name: en.items.editor.titleLabel,
+    })
+  const selection = () =>
+    titleIn().evaluate((el) => {
+      const field = el as HTMLInputElement
+      return [field.selectionStart, field.selectionEnd]
+    })
+  for (const [from, to] of runs) {
+    const run = `${from} to ${to}`
+    // given focus in the Title field with the caret in the middle of the typed text
+    await openEditor(page, from, 'en')
+    await titleIn().fill('Typed title')
+    await titleIn().evaluate((el) =>
+      (el as HTMLInputElement).setSelectionRange(3, 3),
+    )
+    await expect(titleIn(), run).toBeFocused()
+    const opened = await titleIn().elementHandle()
+    const requests: string[] = []
+    const record = (request: { url(): string }) => requests.push(request.url())
+    page.on('request', record)
+
+    // when the window crosses 64rem
+    await page.setViewportSize({ width: to, height: 800 })
+    await expect
+      .poll(() => opened!.evaluate((el) => el.isConnected), run)
+      .toBe(false)
+
+    // then the new field holds the focus, the text and the caret, with no request or dialog
+    await expect(titleIn(), run).toBeFocused()
+    await expect(titleIn(), run).toHaveValue('Typed title')
+    expect(await selection(), run).toEqual([3, 3])
+    expect(requests, run).toEqual([])
+    await expect(dialogOf(page), run).toHaveCount(0)
+    page.off('request', record)
+
+    // and "Close item" of the gone state keeps the focus across the same switch
+    await page.route(
+      '**/api/teacher/courses/c1/lessons/l1/parts/p1/items/i1',
+      (route) =>
+        route.fulfill({
+          status: 404,
+          contentType: 'application/problem+json',
+          json: { status: 404, code: 'NOT_FOUND' },
+        }),
+    )
+    await page.setViewportSize({ width: from, height: 800 })
+    await editorOf(page)
+      .getByRole('button', { name: en.items.editor.save, exact: true })
+      .click()
+    const close = editorOf(page).getByRole('button', {
+      name: en.items.editor.gone.close,
+    })
+    await expect(close, run).toBeFocused()
+    const shown = await close.elementHandle()
+    await page.setViewportSize({ width: to, height: 800 })
+    await expect
+      .poll(() => shown!.evaluate((el) => el.isConnected), run)
+      .toBe(false)
+    await expect(close, run).toBeFocused()
     await page.unrouteAll({ behavior: 'ignoreErrors' })
   }
 })
@@ -4607,6 +4680,45 @@ async function expectWordsGone(
     run,
   ).toHaveCount(0)
 }
+
+test('[web-content-items/R1-S38] With the drawer open, a part link that leaves after the first items load hands the focus to the current lesson link', async ({
+  page,
+}) => {
+  // given the page at 72rem, then loaded again with "Words" deleted in another tab after
+  // the parts list answered, its first items request held
+  await openParts(page, wordsParts, 72 * 16)
+  const words = await holdAnswers(page, itemsUrl('p2'))
+  let lists = 0
+  await page.route(/\/lessons\/l1\/parts$/, (route) => {
+    lists++
+    const left =
+      lists === 1 ? wordsParts : wordsParts.filter((entry) => entry.id !== 'p2')
+    return route.fulfill({
+      json: left.map((entry, index) => ({
+        id: entry.id,
+        title: entry.title,
+        position: index + 1,
+      })),
+    })
+  })
+  await page.reload()
+  await page.getByRole('button', { name: en.tree.show }).click()
+  const drawer = page.getByRole('dialog', { name: en.tree.label })
+  const link = drawer.getByRole('link', { name: 'Words', exact: true })
+  await link.focus()
+  await expect(link).toBeFocused()
+
+  // when that request answers 404
+  await words(404, { status: 404, code: 'NOT_FOUND' })
+
+  // then the link leaves with the part, the drawer stays open and the current lesson's link
+  // in it has the focus
+  await expect(link).toHaveCount(0)
+  await expect(
+    drawer.getByRole('link', { name: 'Greetings', exact: true }),
+  ).toBeFocused()
+  await expect(drawer).toBeVisible()
+})
 
 test('[web-content-items/R2-S27] A create answered 404 reloads the parts list: a gone part leaves with its picker, a gone lesson is not found', async ({
   page,
@@ -7703,6 +7815,13 @@ test('[web-content-items/R8-S35] Leaving while a Save runs asks first, and a lat
     await expect(form.text, code).toHaveValue('Item C')
     await expect(form.note, code).toHaveText(en.items.editor.note.saved)
     expect(server.lists, code).toBe(lists)
+    if (code === '404') {
+      // and B's row leaves, the count follows, with no alert anywhere
+      await expect(itemRow(page, 'i2'), code).toHaveCount(0)
+      await countOf(page, '2\u00a0items')
+      await expect(page.getByRole('alert'), code).toHaveCount(0)
+      continue
+    }
     if (code !== '200') {
       // and a failure is dropped: B's row keeps its saved text
       await expect(itemRow(page, 'i2'), code).not.toContainText('Hello!')

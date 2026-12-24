@@ -1818,5 +1818,58 @@
       "formula": "Formula, scrolls sideways"
     },
     "opensInNewTab": "(opens in a new tab)"
+  },
+  "teacherHomework": {
+    "link": "Homework",
+    "title": "Homework for {{name}}",
+    "titleFallback": "Homework",
+    "back": "Back: {{name}}",
+    "backFallback": "Back: Lessons",
+    "tableLabel": "Student's homework",
+    "columns": {
+      "title": "Homework",
+      "status": "Status",
+      "items": "Items",
+      "actions": "Actions"
+    },
+    "itemCount_one": "{{count}} item",
+    "itemCount_other": "{{count}} items",
+    "edit": "Edit",
+    "editFor": "Edit: {{title}}",
+    "delete": "Delete",
+    "deleteFor": "Delete: {{title}}",
+    "locked": "Cannot be edited or deleted: only new homework can be changed.",
+    "empty": "This student has no homework in this course yet. To give one, open a lesson of the course, press “Select”, tick the items and press “Add to homework”.",
+    "loadFailed": "The homework list could not be loaded.",
+    "editDialog": {
+      "title": "Edit homework",
+      "loadFailed": "The homework could not be loaded.",
+      "items": "Items",
+      "remove": "Remove",
+      "removeFor": "Remove item {{number}}: {{name}}",
+      "undo": "Undo",
+      "undoFor": "Undo removal of item {{number}}: {{name}}",
+      "willRemove": "Will be removed when you save.",
+      "lastItem": "A homework keeps at least one item. To remove it, delete the homework.",
+      "cancel": "Cancel",
+      "save": "Save",
+      "saving": "Saving…",
+      "partial": "Removed {{done}} of {{total}} items. The others are still in the homework. Save again to remove them.",
+      "noAnswer": "No answer came from the server. Your changes may have been saved. Saving again is safe.",
+      "itemGone": "An item is no longer in this homework. The items have been updated."
+    },
+    "deleteDialog": {
+      "title": "Delete {{title}}?",
+      "body": "The student no longer sees this homework. Their answers are kept.",
+      "keep": "Keep homework",
+      "confirm": "Delete homework",
+      "confirming": "Deleting…"
+    },
+    "saved": "Homework saved.",
+    "deleted": "Homework deleted.",
+    "errors": {
+      "locked": "This homework can no longer be changed.",
+      "gone": "This homework no longer exists."
+    }
   }
 }

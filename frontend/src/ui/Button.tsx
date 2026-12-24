@@ -48,6 +48,7 @@ export function Button({
   ariaControls?: string
   // A caller whose control is marked by a check: the mark and the id of its message.
   ariaInvalid?: boolean
+  // The id of a text that says more about the button, such as why it is disabled.
   ariaDescribedBy?: string
   ref?: Ref<HTMLButtonElement>
 } & (

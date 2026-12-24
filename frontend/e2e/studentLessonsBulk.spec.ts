@@ -537,15 +537,16 @@ test('[web-course-students/R12-S16] "Open all" and "Close all" work by keyboard'
       if (order.at(-1) === firstRow) break
     }
     const trail = order.join(' | ')
-    // the two buttons stand right before the table's controls
-    expect(order.slice(-3), trail).toEqual([
+    // the two buttons stand right before the body's link and the table's controls
+    expect(order.slice(-4), trail).toEqual([
       c.openAll.action,
       c.closeAll.action,
+      en.teacherHomework.link,
       firstRow,
     ])
     // after the app frame's controls (the rail from 64rem), and below it the back button
     if (width < 1024) {
-      expect(order.at(-4), trail).toMatch(/^Back/)
+      expect(order.at(-5), trail).toMatch(/^Back/)
     } else {
       expect(order.indexOf(en.rail.courses), trail).toBeGreaterThanOrEqual(0)
     }
