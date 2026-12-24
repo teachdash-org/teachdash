@@ -91,7 +91,7 @@ export function PhotoTile({
         </FieldError>
       ) : null}
       {busy ? (
-        <ButtonRow flush startEdge>
+        <ButtonRow flush>
           <Button
             ref={bind('cancel')}
             variant="quiet"
