@@ -174,6 +174,7 @@ The loaded lesson page SHALL offer a quiet "Select", without an icon, after "Pre
 - **WHEN** the teacher presses "Add to homework", and in the first run the held lists then answer without "Week 1" before the `PUT` answers 409 `ITEM_IN_HOMEWORK`
 - **THEN** in both runs "Student" and "Homework" show Anna and "Week 1", and the `PUT` requests go to her "Week 1"
 - **AND** in the first run the form keeps showing "Week 1" until the submit has ended, and only then shows "New homework"
+- **AND** in the second run the form and "Add to homework" stay, and the alert "The students could not be loaded." with its own "Try again" stands under "Student"; pressing that "Try again" reads the students again, with focus then on "Student"
 
 ### Requirement: R3 Errors, Russian, phones and keyboard
 A refused or failed request SHALL keep the dialog open with its message and focus on the submit button, or on the first field with a field error. A closed lesson SHALL link to the student's page. A 404 SHALL re-read the items and students. A failed `PUT` SHALL stop the loop, list the added items and name the failed one. No answer (none, or 5xx) SHALL claim no outcome. Select mode and the dialog SHALL work in Russian, at 360 CSS px and by keyboard.

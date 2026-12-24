@@ -56,7 +56,7 @@ Where no reason is given, the easiest option to undo was taken. Option letters a
 - **D22** A browser Back or Forward that puts `?item` in the address while the mode is on ends the mode, drops the selection and shows that item as today.
 - **D23** Accepted details: a kept homework no longer offered falls back to "New homework"; a bar message clears when the ticked count changes; entering announces "Selected: 0"; `{{item}}` in messages is "{type}, {text}"; `?item` is removed by replacing the history entry.
 
-### Decisions D24-D38 on the spec critic's findings, each decided by the main agent on the engineer's delegation
+### Decisions D24-D39 on the spec critic's findings, each decided by the main agent on the engineer's delegation
 
 F numbers are the findings of `frontend-spec-critic-1`.
 
@@ -75,6 +75,7 @@ F numbers are the findings of `frontend-spec-critic-1`.
 - **D36** (F15) The scroll reserve is the bar's measured height plus the tab bar's, not `--action-bar-height`.
 - **D37** (F18) Typed Title and Instruction and homework titles in options carry the course's `lang`.
 - **D38** (details the fix round had to settle) A Save in flight goes through the leave guard, although it also locks "Add part"; with every ticked item gone while the dialog is open nothing is sent and "Choose at least one item." is shown; with no part left the focus fallback is "Cancel selection"; options with one label read "label (date, time)".
+- **D39** (F19 of `frontend-spec-critic-2`) When the students read fails while a kept student is shown (reopened dialog), the form and "Add to homework" stay, and the danger message "The students could not be loaded." with its own secondary "Try again" stands under the Student field, as the homework list failure does under Homework; focus after that "Try again" goes to "Student". Only without a kept student does "Try again" take the primary's place.
 
 The other findings (F10, F13, F16, F17) are fixed as the critic wrote them.
 

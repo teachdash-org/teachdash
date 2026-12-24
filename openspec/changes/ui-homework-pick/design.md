@@ -12,7 +12,7 @@
 
 ## Decisions
 
-The product decisions are D1-D37 in the proposal. The build follows them:
+The product decisions are D1-D39 in the proposal. The build follows them:
 
 1. Select mode and the ticked ids are state of `LessonView`. Its key by course and lesson drops them on a lesson change or on leaving the page (D2). "Select" is in the head actions after "Preview" (D1); it is ignored while `moveLocked()` holds, except during a Save of the open item, which goes through `leaveItem` like a row press (a create from the picker is ignored; D24). It goes through `leaveItem`, clears the page status (D35), then the address loses `?item` by replacing the entry. A `?item` that appears while the mode is on (Back or Forward) ends the mode and closes the dialog (D22, D24). The success status is not hidden by the list alert (D35).
 2. The count and the ids sent are derived from the ticked ids and the loaded items, walked in part order and position, so an item that left the list leaves the selection (D8) and the order is the outline's (D11).
@@ -104,7 +104,7 @@ Lesson page:
 
 Dialog:
 
-- Students loading ("Loading…" in the field's kept space), none (text and "Go to the course"), failed (alert with "Try again" in the primary's place). With a kept student the field keeps showing it while the lists are read again, also when that read fails.
+- Students loading ("Loading…" in the field's kept space), none (text and "Go to the course"), failed without a kept student (alert with "Try again" in the primary's place). With a kept student the field keeps showing it while the lists are read again; when the students read fails, the form and "Add to homework" stay and the danger message `homeworkDialog.studentsFailed` with its own secondary "Try again" stands under "Student", as the homework list failure does under "Homework" (D39).
 - Homework list loading (muted "Loading…" under the select, "New homework" usable unless a homework is kept), failed (alert with "Try again"), 404 (students read again).
 - Form: "New homework" with three fields, an existing one with none; the body scrolls.
 - Field errors: student required, bad date, server 400.
@@ -169,7 +169,7 @@ Network, CSRF and other failures use the existing `errors.*`; field errors the e
 
 - Tab order, normal mode: tree, "Rename", "Preview", "Select", then the outline as today (the first skip link, the parts, "Add part"), then the editor pane.
 - Tab order in the mode: tree, enabled checkboxes in outline order, then the bar ("Add to homework", "Cancel selection"; the message is not a tab stop).
-- Focus: entering goes to the first enabled checkbox (none: "Cancel selection"); "Keep editing", leaving and success go to "Select"; the dialog focus is on "Cancel" while students load, when there are none or the load failed, then on "Student" if focus is still where the dialog put it; after the students' "Try again" "Cancel" then "Student", after the homework list's "Try again" "Homework"; refusals stay on the submit button; field errors go to the first such field; the fallbacks of the mode are decision 11. Never `<body>`.
+- Focus: entering goes to the first enabled checkbox (none: "Cancel selection"); "Keep editing", leaving and success go to "Select"; the dialog focus is on "Cancel" while students load, when there are none or the load failed, then on "Student" if focus is still where the dialog put it; after the students' "Try again" "Cancel" then "Student" (with a kept student "Student", D39), after the homework list's "Try again" "Homework"; refusals stay on the submit button; field errors go to the first such field; the fallbacks of the mode are decision 11. Never `<body>`.
 - A live region announces the count on entering and on each change. The disabled reason is linked by `aria-describedby`; disabled boxes are out of the tab order and the reason is read in browse mode.
 - Native checkbox, select, date input and `dialog`. The document reserves the bar's measured height (`scroll-padding-bottom`), with the tab bar below 64rem (decision 10).
 - The typed Title and Instruction and the homework titles in options carry the course's `lang` (D37).
