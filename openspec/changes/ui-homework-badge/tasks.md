@@ -8,11 +8,11 @@ Run rules for every task that runs tests: every Vitest run sets `VITEST_MAX_WORK
 
 ## 1. The counts (web-homework R17)
 
-- [ ] 1.1 `api/homework.ts`: the strict reader `getWaitingHomework` (design.md decision 1); verify with Vitest tests.
-- [ ] 1.2 `ui/HomeworkWaiting` with its CSS module, `ariaLabel` on `ui/TextLink`, the `summary` slot on `ui/PageHeader` (decisions 5-9); `StudentsPage`: request, stale guard, removal pruning, header total, markers, failure line (decisions 2-4, 10); `students.waiting.*` in `en.json` and `ru.json`; verify with build and the i18n tests.
+- [x] 1.1 `api/homework.ts`: the strict reader `getWaitingHomework` (design.md decision 1); verify with Vitest tests.
+- [x] 1.2 `ui/HomeworkWaiting` with its CSS module, `ariaLabel` on `ui/TextLink`, the `summary` slot on `ui/PageHeader` (decisions 5-9); `StudentsPage`: request, stale guard, removal pruning, header total, markers, failure line (decisions 2-4, 10); `students.waiting.*` in `en.json` and `ru.json`; verify with build and the i18n tests.
 - [ ] 1.3 The two approved tests get one mock route each and the two `backend()` helpers a default one (design.md "Existing tests that change"), with no assertion change; a fresh `reviewer` checks that diff; verify all pass.
-- [ ] 1.4 Tests (decision 11): Vitest for R17-S2 to S4 and S6 to S15; Playwright `e2e/studentsHomework.spec.ts` for R17-S1 (real stack) and R17-S5; verify they pass.
-- [ ] 1.5 Run lint, format check, the full unit tests under the unit lock, build and targeted Playwright of `students.spec.ts`, `dataTable.spec.ts` and `adminTeacher.spec.ts` (shared `PageHeader` and `StudentsPage`).
+- [x] 1.4 Tests (decision 11): Vitest for R17-S2 to S4 and S6 to S15; Playwright `e2e/studentsHomework.spec.ts` for R17-S1 (real stack) and R17-S5; verify they pass.
+- [x] 1.5 Run lint, format check, the full unit tests under the unit lock, build and targeted Playwright of `students.spec.ts`, `dataTable.spec.ts` and `adminTeacher.spec.ts` (shared `PageHeader` and `StudentsPage`).
 
 ## 2. Russian, phones and keyboard (web-homework R18)
 
