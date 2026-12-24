@@ -23,5 +23,5 @@ Frontend only: no "Failing tests" section and no test review. Tests and code are
 
 ## 4. Shots and live check
 
-- [ ] 4.1 Take the final shots of design.md "Shot list" into `frontend/screenshots/ui-teacher-comment-measure/`.
+- [x] 4.1 Take the final shots of design.md "Shot list" into `frontend/screenshots/ui-teacher-comment-measure/`.
 - [ ] 4.2 The engineer does the live-check items of design.md "UI design".
