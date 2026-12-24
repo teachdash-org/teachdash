@@ -3,6 +3,7 @@ package com.teachdash.answers.api;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -65,6 +66,13 @@ class AnswerAttemptsTest extends StudentHomeworkApiTest {
 	/** Every answer row as the database gives it, all columns. */
 	private List<String> answerRows() {
 		return jdbc.sql("select row_to_json(a)::text from answers a order by student_id, item_id")
+				.query(String.class)
+				.list();
+	}
+
+	private List<String> answerRowsOf(UUID student) {
+		return jdbc.sql("select row_to_json(a)::text from answers a where student_id = :student order by item_id")
+				.param("student", student)
 				.query(String.class)
 				.list();
 	}
@@ -328,6 +336,15 @@ class AnswerAttemptsTest extends StudentHomeworkApiTest {
 		for (UUID item : List.of(one, two, three)) {
 			setItemState(homework, item, "redo");
 		}
+		// a newer homework of hers without these items, and a newer new one of another student holding "Раз"
+		Instant now = Instant.now(clock);
+		UUID four = createGapFillItem(teacher, open.part(), "Четыре", 4, 1, gap("четыре"));
+		createHomework(teacher, open.course(), open.student(), null, null, null, "new", now.plus(Duration.ofHours(1)),
+				four);
+		UUID boris = anotherOpenStudent(open, "Борис", "boris@example.com");
+		used(boris, one, 4);
+		createHomework(teacher, open.course(), boris, null, null, null, "new", now.plus(Duration.ofHours(2)), one);
+		List<String> borisRows = answerRowsOf(boris);
 		TestClient student = loggedInAs("anna@example.com");
 
 		// when the student reads, submits twice to "Раз" and "Два", restarts "Раз" and submits twice, sends and submits
@@ -369,6 +386,8 @@ class AnswerAttemptsTest extends StudentHomeworkApiTest {
 		checks.add(() -> assertEquals(2, andAgainCount));
 		checks.add(refused(sentOne, 409, "HOMEWORK_LOCKED"));
 		checks.add(refused(sentTwo, 409, "HOMEWORK_LOCKED"));
+		checks.add(() -> assertEquals(borisRows, answerRowsOf(boris)));
+		checks.add(() -> assertNull(readAnswer(open.student(), four)));
 		assertAll(checks);
 	}
 
@@ -397,12 +416,25 @@ class AnswerAttemptsTest extends StudentHomeworkApiTest {
 		}
 		Instant now = Instant.now(clock).truncatedTo(ChronoUnit.MILLIS);
 		homework(open, "on review", now, items.get(0), "redo");
-		homework(open, "returned", now, items.get(1), "todo");
+		UUID returned = homework(open, "returned", now, items.get(1), "todo");
+		// "B"'s homework also holds another item to redo
+		UUID sibling = createGapFillItem(open.teacher(), open.part(), "Sibling", 6, 1, gap("cat"));
+		setMaxAttempts(sibling, 1);
+		used(open.student(), sibling, 1);
+		addHomeworkItem(returned, sibling, 2, "redo");
 		homework(open, "new", now, items.get(2), "todo");
 		homework(open, "returned", now.minus(Duration.ofHours(2)), items.get(3), "redo");
 		// the newer homework also says redo, so that only its status tells it apart
 		homework(open, "new", now.minus(Duration.ofHours(1)), items.get(3), "redo");
 		homework(open, "completed", now, items.get(4), "todo");
+		// another student has newer returned homeworks with "B" and "C" to redo
+		UUID boris = anotherOpenStudent(open, "Boris", "boris@example.com");
+		for (UUID item : List.of(items.get(1), items.get(2))) {
+			used(boris, item, 1);
+			UUID theirs = createHomework(open.teacher(), open.course(), boris, null, null, null, "returned",
+					now.plus(Duration.ofHours(1)), item);
+			setItemState(theirs, item, "redo");
+		}
 		TestClient student = loggedInAs("anna@example.com");
 		List<String> rows = answerRows();
 
@@ -421,10 +453,11 @@ class AnswerAttemptsTest extends StudentHomeworkApiTest {
 				() -> assertEquals(rows, answerRows()));
 	}
 
-	private void homework(Open open, String status, Instant createdAt, UUID item, String state) {
+	private UUID homework(Open open, String status, Instant createdAt, UUID item, String state) {
 		UUID id = createHomework(open.teacher(), open.course(), open.student(), null, null, null, status, createdAt,
 				item);
 		setItemState(id, item, state);
+		return id;
 	}
 
 	@Test

@@ -15,6 +15,7 @@ import org.junit.jupiter.api.function.Executable;
 
 import io.restassured.response.Response;
 
+import com.teachdash.items.support.GapFillPayloads;
 import com.teachdash.sharelinks.support.ShareCopyCourseApiTest;
 import com.teachdash.support.TestClient;
 
@@ -29,8 +30,10 @@ class ShareCopyAttemptsTest extends ShareCopyCourseApiTest {
 		UUID russian = createCourse(teacherA, "Литература 9 класс", "ru", null);
 		UUID lesson = createLesson(teacherA, russian, "Басни Крылова", 1);
 		UUID part = createPart(teacherA, lesson, "Ворона и лисица", 1);
-		UUID one = createItem(teacherA, part, "theory", "{\"text\":\"Сыр\"}", 1, "Сыр");
-		UUID two = createItem(teacherA, part, "theory", "{\"text\":\"Лиса\"}", 2, "Лиса");
+		UUID one = createItem(teacherA, part, "gap-fill",
+				GapFillPayloads.json(GapFillPayloads.payload(GapFillPayloads.gap("сыр"))), 1, "Сыр");
+		UUID two = createItem(teacherA, part, "gap-fill",
+				GapFillPayloads.json(GapFillPayloads.payload(GapFillPayloads.gap("лиса"))), 2, "Лиса");
 		setMaxAttempts(one, 3);
 		List<Integer> limits = Arrays.asList(3, null);
 		String lessonToken = insertLessonLink(teacherA, lesson);

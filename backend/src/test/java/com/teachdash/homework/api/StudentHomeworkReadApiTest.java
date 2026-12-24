@@ -321,8 +321,8 @@ class StudentHomeworkReadApiTest extends StudentHomeworkApiTest {
 		UUID russian = createCourse(teacher, "Литература 9 класс", "ru", null);
 		UUID anna = assignedStudent(teacher, english, "Anna Smith", "anna@example.com");
 		assignCourse(russian, anna);
-		Limited englishHomework = limitedHomework(teacher, english, anna);
-		Limited russianHomework = limitedHomework(teacher, russian, anna);
+		Limited englishHomework = limitedHomework(teacher, english, anna, "cat", "dog");
+		Limited russianHomework = limitedHomework(teacher, russian, anna, "кот", "пёс");
 		UUID shut = createLesson(teacher, english, "Shut", 2);
 		UUID shutItem = createGapFillItem(teacher, createPart(teacher, shut, "Part", 1), "Shut", 1, 1, gap("cat"));
 		setMaxAttempts(shutItem, 2);
@@ -375,15 +375,15 @@ class StudentHomeworkReadApiTest extends StudentHomeworkApiTest {
 	}
 
 	/** An open lesson with an answered item limited to 2 and an answered one without a limit, in a new homework. */
-	private Limited limitedHomework(UUID teacher, UUID course, UUID student) {
+	private Limited limitedHomework(UUID teacher, UUID course, UUID student, String word, String wrong) {
 		UUID lesson = createLesson(teacher, course, "Lesson", 1);
 		createAccess(course, student, lesson);
 		UUID part = createPart(teacher, lesson, "Part", 1);
-		UUID limited = createGapFillItem(teacher, part, "One", 1, 1, gap("cat"));
-		UUID free = createGapFillItem(teacher, part, "Two", 2, 1, gap("cat"));
+		UUID limited = createGapFillItem(teacher, part, "One", 1, 1, gap(word));
+		UUID free = createGapFillItem(teacher, part, "Two", 2, 1, gap(word));
 		setMaxAttempts(limited, 2);
-		createAnswer(student, limited, "wrong", "[\"dog\"]");
-		createAnswer(student, free, "wrong", "[\"dog\"]");
+		createAnswer(student, limited, "wrong", "[\"" + wrong + "\"]");
+		createAnswer(student, free, "wrong", "[\"" + wrong + "\"]");
 		return new Limited(course, homeworkOf(teacher, course, student, "new", limited, free));
 	}
 

@@ -21,6 +21,7 @@ import org.springframework.session.jdbc.JdbcIndexedSessionRepository;
 import io.restassured.response.Response;
 import tools.jackson.databind.JsonNode;
 
+import com.teachdash.items.support.GapFillPayloads;
 import com.teachdash.sharelinks.support.ShareFixtures;
 import com.teachdash.studentcontent.support.StudentContentApiTest;
 import com.teachdash.support.TestClient;
@@ -48,14 +49,19 @@ class AttemptsLessonReadTest extends StudentContentApiTest {
 		UUID lesson = createLesson(teacher, course, "Greetings", 1);
 		createAccess(course, student, lesson);
 		UUID part = createPart(teacher, lesson, "Hello", 1);
-		UUID one = createItem(teacher, part, "theory", "{\"text\":\"One\"}", 1, "One");
-		UUID two = createItem(teacher, part, "theory", "{\"text\":\"Two\"}", 2, "Two");
-		UUID hidden = createItem(teacher, part, "theory", "{\"text\":\"Hidden\"}", 3, "Hidden");
+		boolean ru = language.equals("ru");
+		UUID one = createItem(teacher, part, "gap-fill", gapFill(ru ? "кот" : "cat"), 1, "One");
+		UUID two = createItem(teacher, part, "gap-fill", gapFill(ru ? "пёс" : "dog"), 2, "Two");
+		UUID hidden = createItem(teacher, part, "gap-fill", gapFill(ru ? "ёж" : "fox"), 3, "Hidden");
 		setMaxAttempts(one, limit);
 		setMaxAttempts(hidden, 5);
 		hideItem(hidden);
 		return new Built(course, lesson, List.of(one.toString(), two.toString()), Arrays.asList(limit, null),
 				hidden.toString());
+	}
+
+	private static String gapFill(String word) {
+		return GapFillPayloads.json(GapFillPayloads.payload(GapFillPayloads.gap(word)));
 	}
 
 	@Test

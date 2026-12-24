@@ -40,6 +40,8 @@ One test per new scenario; update existing tests only as design D8 says. Precond
   - redo exemption ignoring the item state: `answers/R19-S8`
   - redo exemption ignoring the homework status: `answers/R19-S8`
   - redo exemption from any returned homework, not the newest one: `answers/R19-S8`
+  - redo read without the student filter: `answers/R19-S7`, `R19-S8`
+  - redo read without the item filter: `answers/R19-S7` (the student's newest homework, not the item's), `R19-S8` (any `redo` item of the current homework)
   - reveal ignoring `correct`: `answers/R20-S2`
   - reveal ignoring `attempts` >= limit: `answers/R20-S2`
   - `marks` left visible: `answers/R20-S1`

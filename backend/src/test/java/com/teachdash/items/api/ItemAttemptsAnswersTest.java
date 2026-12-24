@@ -19,6 +19,7 @@ import org.junit.jupiter.api.function.Executable;
 import io.restassured.response.Response;
 import tools.jackson.databind.JsonNode;
 
+import com.teachdash.items.support.GapFillPayloads;
 import com.teachdash.live.support.LiveAnswerChangeApiTest;
 import com.teachdash.live.support.SseStream;
 import com.teachdash.support.TestClient;
@@ -63,9 +64,13 @@ class ItemAttemptsAnswersTest extends LiveAnswerChangeApiTest {
 		UUID russianLesson = createLesson(teacherId, russianCourse, "Падежи", 1);
 		assignCourse(russianCourse, anna);
 		createAccess(russianCourse, anna, russianLesson);
-		UUID russianItem = gapFillItem(teacherId, russianLesson, 1);
+		UUID russianPart = createPart(teacherId, russianLesson, "Глаголы", 1);
+		UUID russianItem = createItem(teacherId, russianPart, "gap-fill",
+				GapFillPayloads.json(
+						GapFillPayloads.payload(GapFillPayloads.text("Он "), GapFillPayloads.gap("пошёл"))),
+				1);
 		storeAnswer(anna, englishItem, "wrong", "[\"go\"]");
-		storeAnswer(anna, russianItem, "correct", "[\"went\"]");
+		storeAnswer(anna, russianItem, "correct", "[\"пошёл\"]");
 		homework(english, anna, "on review", englishItem);
 		homework(english, anna, "completed", englishItem);
 		hideItem(russianItem);
