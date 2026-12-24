@@ -131,8 +131,9 @@ type Status =
       title: string
     }
   | { kind: 'moved'; title: string; position: number; total: number }
-  // A move of an item to a part whose items are not shown: `title` is the part's.
-  | { kind: 'itemMoved'; title: string }
+  // A move of an item to a part whose items are not shown (`title` is the part's), or to
+  // another lesson (`title` is the lesson's, with the address of the item there).
+  | { kind: 'itemMoved'; title: string; to?: string }
   | { kind: 'gone' }
   | { kind: 'error' }
 
@@ -303,8 +304,8 @@ function LessonView({
     heading: string
     opener: HTMLElement | null
   }>()
-  // The part named by the status of a move that waits for the outline to be on screen.
-  const [movedPart, setMovedPart] = useState<string>()
+  // The status of a move that waits for the outline to be on screen.
+  const [movedStatus, setMovedStatus] = useState<Status>()
   // The "Discard changes?" dialog of the open item (design.md decision 6): the control that
   // opened it and what "Discard changes" then does. It closes when the selection changes. One
   // dialog serves "Discard", "Load saved version" and every guarded way out (`ask`).
@@ -1577,19 +1578,24 @@ function LessonView({
     })
   }
 
-  // The dialog's move inside the lesson. The request and the reloads that follow run under the
-  // one item guard. A failure throws back into the dialog, which stays open.
-  async function moveOpenItem(
-    moving: NonNullable<typeof movingItem>,
-    place: ChosenPlace,
-  ) {
+  // The item the move dialog is about, at its index in the rows shown.
+  function movingTarget(moving: NonNullable<typeof movingItem>): ItemTarget {
     const shown = items.of(moving.partId)
     const rows = shown?.status === 'ready' ? shown.items : []
-    const target = {
+    return {
       itemId: moving.itemId,
       partId: moving.partId,
       index: rows.findIndex((row) => row.id === moving.itemId),
     }
+  }
+
+  // The dialog's move. The request and the reloads that follow run under the one item guard.
+  // A failure throws back into the dialog, which stays open.
+  async function moveOpenItem(
+    moving: NonNullable<typeof movingItem>,
+    place: ChosenPlace,
+  ) {
+    const target = movingTarget(moving)
     const started = startItemDelete(target)
     if (!started) return
     let moved: Item
@@ -1613,10 +1619,21 @@ function LessonView({
     latestActions.current?.finishMove(target, place, moved, started)
   }
 
-  // What follows the answer of a move inside the lesson (design.md decision 9). With the
-  // target's items shown the row changes parts in one update, so the item stays selected and
+  // The dialog's item turned out to be gone: the dialog closes and the path of a delete
+  // answered 404 follows (design.md decision 11).
+  function moveItemGone(moving: NonNullable<typeof movingItem>) {
+    const target = movingTarget(moving)
+    const started = startItemDelete(target)
+    setMovingItem(undefined)
+    if (!started) return
+    void finishItemDelete(target, started.neighbour, true, started.release)
+  }
+
+  // What follows the answer of a move (design.md decision 9). Inside the lesson, with the
+  // target's items shown, the row changes parts in one update, so the item stays selected and
   // the dialog's close leaves focus on "Move". Else it leaves like a deleted one, with a
-  // status in the outline. Both parts' items are then requested again.
+  // status in the outline. The items are then requested again, and the row of another lesson
+  // of this list counts one more.
   function finishMove(
     source: ItemTarget,
     place: ChosenPlace,
@@ -1624,7 +1641,8 @@ function LessonView({
     started: { release: () => void; neighbour?: string },
   ) {
     setMovingItem(undefined)
-    if (items.of(place.partId)?.status === 'ready') {
+    const sameLesson = place.lessonId === lessonId
+    if (sameLesson && items.of(place.partId)?.status === 'ready') {
       items.transfer(source.partId, place.partId, moved)
       reveal.markAction(place.partId)
       setAnnouncement(t('items.movedTo', { part: place.partTitle }))
@@ -1634,7 +1652,27 @@ function LessonView({
       const params = new URLSearchParams(current.search)
       const selected = params.get('item') === source.itemId
       items.remove(source.partId, source.itemId, false)
-      setMovedPart(place.partTitle)
+      setMovedStatus(
+        sameLesson
+          ? { kind: 'itemMoved', title: place.partTitle }
+          : {
+              kind: 'itemMoved',
+              title: place.lessonTitle,
+              to:
+                `/teacher/courses/${encodeURIComponent(place.courseId)}` +
+                `/lessons/${encodeURIComponent(place.lessonId)}` +
+                `?item=${encodeURIComponent(moved.id)}`,
+            },
+      )
+      if (!sameLesson) {
+        setLessons((list) =>
+          list?.map((entry) =>
+            entry.id === place.lessonId && entry.itemCount !== undefined
+              ? { ...entry, itemCount: entry.itemCount + 1 }
+              : entry,
+          ),
+        )
+      }
       if (selected) {
         deleteFocus.current = {
           partId: source.partId,
@@ -1647,10 +1685,13 @@ function LessonView({
         )
       }
     }
-    void reloadAfterMove([source.partId, place.partId], started.release)
+    void reloadAfterMove(
+      sameLesson ? [source.partId, place.partId] : [source.partId],
+      started.release,
+    )
   }
 
-  // The items of both parts again; a failed read keeps the rows under its notice, a 404 reads
+  // The items of these parts again; a failed read keeps the rows under its notice, a 404 reads
   // the parts too.
   async function reloadAfterMove(partIds: string[], release: () => void) {
     const answers = await Promise.all(partIds.map((id) => items.reload(id)))
@@ -2519,12 +2560,12 @@ function LessonView({
   // The status region is in the page before its text comes: on a phone the outline that holds
   // it mounts only once the editor view has closed.
   useEffect(() => {
-    if (movedPart === undefined || editorShown) return
+    if (movedStatus === undefined || editorShown) return
     /* eslint-disable react-hooks/set-state-in-effect -- follows the commit that mounts the region */
-    setStatus({ kind: 'itemMoved', title: movedPart })
-    setMovedPart(undefined)
+    setStatus(movedStatus)
+    setMovedStatus(undefined)
     /* eslint-enable react-hooks/set-state-in-effect */
-  }, [movedPart, editorShown])
+  }, [movedStatus, editorShown])
   useEffect(() => {
     const focus = closedFocus.current
     if (!focus || (!wide && editorShown)) return
@@ -2939,7 +2980,9 @@ function LessonView({
                   : status.kind === 'error'
                     ? t('errors.generic')
                     : status.kind === 'itemMoved'
-                      ? t('items.movedTo', { part: status.title })
+                      ? status.to === undefined
+                        ? t('items.movedTo', { part: status.title })
+                        : t('items.movedToLesson', { lesson: status.title })
                       : status.kind === 'moved'
                         ? t('parts.moved', status)
                         : status.kind === 'lessonRenamed'
@@ -2947,6 +2990,28 @@ function LessonView({
                           : t(`parts.${status.kind}`, { title: status.title })
                 : undefined}
             </StatusMessage>
+            {status?.kind === 'itemMoved' && status.to !== undefined ? (
+              <Text>
+                <TextLink
+                  to={status.to}
+                  state={{ title: status.title, userId }}
+                  onClick={(event) => {
+                    // As the head's "Preview": only a plain click with unsaved changes is
+                    // taken, to ask first (R17-S13).
+                    if (!leaveGuarded || !isPlainClick(event)) return
+                    event.preventDefault()
+                    const { to, title: name } = status
+                    leaveItem(
+                      () =>
+                        void navigate(to!, { state: { title: name, userId } }),
+                      event.currentTarget,
+                    )
+                  }}
+                >
+                  {t('items.moveTo.openLesson', { lesson: status.title })}
+                </TextLink>
+              </Text>
+            ) : null}
             {listError ? (
               <ErrorWithRetry
                 message={t('parts.loadFailed')}
@@ -3244,7 +3309,17 @@ function LessonView({
             opener={movingItem.opener}
             fallbackFocus={moveHead}
             onCancel={() => setMovingItem(undefined)}
-            onCourseGone={showGone}
+            onPageGone={showGone}
+            onItemGone={() => moveItemGone(movingItem)}
+            readImpact={(signal) =>
+              itemDeleteImpact(
+                courseId,
+                lessonId,
+                movingItem.partId,
+                movingItem.itemId,
+                signal,
+              )
+            }
             onMove={(place) => moveOpenItem(movingItem, place)}
           />
         ) : null}

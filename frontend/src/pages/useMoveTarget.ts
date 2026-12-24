@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { listLessons, type ListedLesson } from '../api/lessons'
 import { listParts, type Part } from '../api/parts'
+import { ApiError } from '../api/client'
 import type { PartPlace } from '../api/items'
 import { useMatchingCourses } from './useMatchingCourses'
 
@@ -13,13 +14,40 @@ export type TargetList<T> = {
 
 const loading = { status: 'loading' as const, items: [] }
 
+// What the choice and the lists can be found to have lost.
+export type MoveTargetEvents = {
+  // The current course or lesson: the page itself is gone.
+  onPageGone: () => void
+  // A chosen course, lesson or part; `title` is the gone course's.
+  onTargetGone: (kind: 'course' | 'lesson' | 'part', title: string) => void
+  // Every choice is still listed, so it is the item that is gone.
+  onSourceGone: () => void
+  // A list could not be read after a move answered 404: "Try again" goes on from there.
+  onUnread: () => void
+}
+
+function isNotFound(failure: unknown) {
+  return failure instanceof ApiError && failure.status === 404
+}
+
 // The choice of the move dialog and the lists it is made from: the courses that match the
 // current one, the lessons of the chosen course and the parts of the chosen lesson, the item's
 // own part left out (design.md decision 4). The current course and lesson start chosen. Choosing
 // a course or lesson resets the choices under it. A list that answers with one candidate has it
-// chosen. The newest request of a list wins, and none lands after unmount.
-export function useMoveTarget(source: PartPlace, onCourseGone: () => void) {
-  const courses = useMatchingCourses(source.courseId, onCourseGone)
+// chosen. The newest request of a list wins, and none lands after unmount. A load answered 404
+// is the gone course or lesson (decision 7), and `classify` tells why a move answered 404.
+export function useMoveTarget(source: PartPlace, events: MoveTargetEvents) {
+  const courses = useMatchingCourses(source.courseId, events.onPageGone)
+  // Courses whose lessons answered 404: they are not offered again.
+  const [dropped, setDropped] = useState<string[]>([])
+  // The move whose 404 is not told apart yet, and whether its retry runs.
+  const unclassified = useRef<PartPlace>(undefined)
+  const [checking, setChecking] = useState(false)
+  // As last rendered: a list answer may arrive under an older closure.
+  const latest = useRef({ events, courses: courses.courses })
+  useEffect(() => {
+    latest.current = { events, courses: courses.courses }
+  })
   // '' is nothing chosen.
   const [choice, setChoice] = useState<PartPlace>({ ...source, partId: '' })
   const [lessons, setLessons] = useState<TargetList<ListedLesson>>(loading)
@@ -38,14 +66,16 @@ export function useMoveTarget(source: PartPlace, onCourseGone: () => void) {
       retry ? (current) => ({ ...current, retrying: true }) : () => loading,
     )
     let list: Part[] | undefined
+    let failure: unknown
     try {
       list = await listParts(courseId, lessonId)
-    } catch {
-      list = undefined
+    } catch (caught) {
+      failure = caught
     }
     if (!mounted.current || seq !== partsSeq.current) return
     if (!list) {
-      setParts({ status: 'failed', items: [] })
+      if (isNotFound(failure)) goneLesson(lessonId)
+      else setParts({ status: 'failed', items: [] })
       return
     }
     const candidates = list.filter((part) => part.id !== source.partId)
@@ -66,14 +96,20 @@ export function useMoveTarget(source: PartPlace, onCourseGone: () => void) {
       retry ? (current) => ({ ...current, retrying: true }) : () => loading,
     )
     let list: ListedLesson[] | undefined
+    let failure: unknown
     try {
       list = await listLessons(courseId)
-    } catch {
-      list = undefined
+    } catch (caught) {
+      failure = caught
     }
     if (!mounted.current || seq !== lessonsSeq.current) return
     if (!list) {
-      setLessons({ status: 'failed', items: [] })
+      if (isNotFound(failure)) goneCourse(courseId)
+      else setLessons({ status: 'failed', items: [] })
+      return
+    }
+    if (lacksCurrentLesson(courseId, list)) {
+      latest.current.events.onPageGone()
       return
     }
     setLessons({ status: 'ready', items: list })
@@ -82,6 +118,109 @@ export function useMoveTarget(source: PartPlace, onCourseGone: () => void) {
       setChoice((current) => ({ ...current, lessonId }))
       void loadParts(courseId, lessonId)
     }
+  }
+
+  function lacksCurrentLesson(courseId: string, list: ListedLesson[]) {
+    return (
+      courseId === source.courseId &&
+      !list.some((lesson) => lesson.id === source.lessonId)
+    )
+  }
+
+  function titleOf(courseId: string) {
+    return (
+      latest.current.courses.find((course) => course.id === courseId)?.title ??
+      ''
+    )
+  }
+
+  // The gone choice goes back to the placeholder, also with one candidate left, and the
+  // choices under it reset (R17-S18).
+  function goneCourse(courseId: string, title = titleOf(courseId)) {
+    lessonsSeq.current++
+    // The current lesson's parts still report that the lesson is gone.
+    if (courseId !== source.courseId) partsSeq.current++
+    setDropped((ids) => [...ids, courseId])
+    setChoice({ courseId: '', lessonId: '', partId: '' })
+    setLessons(loading)
+    setParts(loading)
+    latest.current.events.onTargetGone('course', title)
+  }
+
+  function goneLesson(lessonId: string, list?: ListedLesson[]) {
+    if (lessonId === source.lessonId) {
+      latest.current.events.onPageGone()
+      return
+    }
+    partsSeq.current++
+    setLessons((current) => ({
+      status: 'ready',
+      items: (list ?? current.items).filter((lesson) => lesson.id !== lessonId),
+    }))
+    setChoice((current) => ({ ...current, lessonId: '', partId: '' }))
+    setParts(loading)
+    latest.current.events.onTargetGone('lesson', '')
+  }
+
+  function unread() {
+    latest.current.events.onUnread()
+  }
+
+  // A move answered 404 without saying what is gone: the lists are read again, the target
+  // first. A failed read is that list's load error, and "Try again" starts over.
+  async function classify(place: PartPlace): Promise<void> {
+    unclassified.current = place
+    const title = titleOf(place.courseId)
+    const listed = await courses.reload()
+    if (!mounted.current) return
+    // Failed, or the current course is gone and the page has already said so.
+    if (!listed) return unread()
+    if (!listed.some((course) => course.id === place.courseId)) {
+      unclassified.current = undefined
+      return goneCourse(place.courseId, title)
+    }
+    let lessonList: ListedLesson[]
+    try {
+      lessonList = await listLessons(place.courseId)
+    } catch (failure) {
+      if (!mounted.current) return
+      if (isNotFound(failure)) {
+        unclassified.current = undefined
+        return goneCourse(place.courseId, title)
+      }
+      setLessons({ status: 'failed', items: [] })
+      return unread()
+    }
+    if (!mounted.current) return
+    if (lacksCurrentLesson(place.courseId, lessonList)) {
+      return latest.current.events.onPageGone()
+    }
+    setLessons({ status: 'ready', items: lessonList })
+    if (!lessonList.some((lesson) => lesson.id === place.lessonId)) {
+      unclassified.current = undefined
+      return goneLesson(place.lessonId, lessonList)
+    }
+    let partList: Part[]
+    try {
+      partList = await listParts(place.courseId, place.lessonId)
+    } catch (failure) {
+      if (!mounted.current) return
+      if (isNotFound(failure)) {
+        unclassified.current = undefined
+        return goneLesson(place.lessonId, lessonList)
+      }
+      setParts({ status: 'failed', items: [] })
+      return unread()
+    }
+    if (!mounted.current) return
+    unclassified.current = undefined
+    const candidates = partList.filter((part) => part.id !== source.partId)
+    setParts({ status: 'ready', items: candidates })
+    if (candidates.some((part) => part.id === place.partId)) {
+      return latest.current.events.onSourceGone()
+    }
+    setChoice((current) => ({ ...current, partId: '' }))
+    latest.current.events.onTargetGone('part', '')
   }
 
   useEffect(() => {
@@ -97,6 +236,7 @@ export function useMoveTarget(source: PartPlace, onCourseGone: () => void) {
   }, [])
 
   function chooseCourse(courseId: string) {
+    unclassified.current = undefined
     // The parts of the lesson chosen before are dropped, also when they answer later.
     partsSeq.current++
     setChoice({ courseId, lessonId: '', partId: '' })
@@ -105,6 +245,7 @@ export function useMoveTarget(source: PartPlace, onCourseGone: () => void) {
   }
 
   function chooseLesson(lessonId: string) {
+    unclassified.current = undefined
     setChoice((current) => ({ ...current, lessonId, partId: '' }))
     void loadParts(choice.courseId, lessonId)
   }
@@ -115,6 +256,15 @@ export function useMoveTarget(source: PartPlace, onCourseGone: () => void) {
 
   // Reads the failed lists again. Parts are asked for only when a lesson is chosen.
   function retry() {
+    const pending = unclassified.current
+    if (pending) {
+      if (checking) return
+      setChecking(true)
+      void classify(pending).finally(() => {
+        if (mounted.current) setChecking(false)
+      })
+      return
+    }
     if (courses.phase === 'error') void courses.retry()
     if (lessons.status === 'failed' && !lessons.retrying) {
       void loadLessons(choice.courseId, choice.lessonId === '', true)
@@ -129,15 +279,21 @@ export function useMoveTarget(source: PartPlace, onCourseGone: () => void) {
   }
 
   return {
-    courses,
+    courses: {
+      ...courses,
+      courses: courses.courses.filter((course) => !dropped.includes(course.id)),
+    },
     lessons,
     parts,
     choice,
-    retrying: Boolean(courses.retrying || lessons.retrying || parts.retrying),
+    retrying: Boolean(
+      checking || courses.retrying || lessons.retrying || parts.retrying,
+    ),
     chooseCourse,
     chooseLesson,
     choosePart,
     retry,
+    classify,
   }
 }
 

@@ -6,6 +6,7 @@ import {
   type RefObject,
 } from 'react'
 import { useTranslation } from 'react-i18next'
+import { ApiError, errorMessage } from '../api/client'
 import type { PartPlace } from '../api/items'
 import { Button } from '../ui/Button'
 import { Dialog, DialogActions } from '../ui/Dialog'
@@ -13,11 +14,25 @@ import { Form } from '../ui/Form'
 import { Select } from '../ui/Select'
 import { StatusMessage } from '../ui/StatusMessage'
 import { useFieldErrors } from '../ui/useFieldErrors'
+import { MoveConfirmStep } from './MoveConfirmStep'
+import type { DeleteImpactRead } from './useDeleteImpact'
 import { useMoveTarget, type TargetList } from './useMoveTarget'
 import { useSubmit } from './useSubmit'
 
-// Where the item goes, with the title the page reports it by.
-export type ChosenPlace = PartPlace & { partTitle: string }
+// Where the item goes, with the titles the dialog asks about and the page reports it by.
+export type ChosenPlace = PartPlace & {
+  partTitle: string
+  lessonTitle: string
+  courseTitle: string
+}
+
+// The choose step is the form; the other two are separate dialog mounts.
+type Step =
+  | { kind: 'choose' }
+  | { kind: 'confirm'; place: ChosenPlace }
+  | { kind: 'gone' }
+
+type FocusTarget = 'primary' | 'course' | 'lesson' | 'part' | 'retry'
 
 // What a select shows: an option only when its list has arrived and holds the choice.
 function shown(
@@ -37,14 +52,17 @@ function titles(list: { id: string; title: string }[]) {
 }
 
 // The dialog that moves an item to another part, lesson or course (web-content-structure R17):
-// three selects and the foot. A move inside the lesson is sent from here; the page does it.
+// three selects and the foot, and for a move to another lesson a confirm step. The page does the
+// move; a failure shows here (design.md decisions 5, 7 and 8).
 export function MoveItemDialog({
   source,
   heading,
   opener,
   fallbackFocus,
   onCancel,
-  onCourseGone,
+  onPageGone,
+  onItemGone,
+  readImpact,
   onMove,
 }: {
   // The part that holds the item.
@@ -55,13 +73,38 @@ export function MoveItemDialog({
   // Gets the focus when the head that held the opener was built again.
   fallbackFocus: RefObject<HTMLElement | null>
   onCancel: () => void
-  // The current course is gone.
-  onCourseGone: () => void
+  // The current course or lesson is gone.
+  onPageGone: () => void
+  // Closes the dialog of an item that turned out to be gone.
+  onItemGone: () => void
+  // The affected-student count of the item where it is now.
+  readImpact: DeleteImpactRead
   // Sends the move; a failure throws and keeps the dialog open.
   onMove: (target: ChosenPlace) => Promise<void>
 }) {
   const { t } = useTranslation()
-  const target = useMoveTarget(source, onCourseGone)
+  const [step, setStep] = useState<Step>({ kind: 'choose' })
+  // The banner of a refused move or a gone target, above the foot.
+  const [notice, setNotice] = useState<string>()
+  // The control to focus once the request is over and the step is on screen.
+  const wanted = useRef<FocusTarget>(undefined)
+  const target = useMoveTarget(source, {
+    onPageGone,
+    onTargetGone: (kind, title) => {
+      setNotice(
+        kind === 'course'
+          ? t('coursePicker.gone', { course: title })
+          : t('items.moveTo.targetGone'),
+      )
+      wanted.current = kind
+      setStep({ kind: 'choose' })
+    },
+    onSourceGone: () => setStep({ kind: 'gone' }),
+    onUnread: () => {
+      wanted.current = 'retry'
+      setStep({ kind: 'choose' })
+    },
+  })
   const { courses, lessons, parts, choice } = target
   const [pressed, setPressed] = useState(0)
   const courseRef = useRef<HTMLSelectElement>(null)
@@ -69,6 +112,9 @@ export function MoveItemDialog({
   const partRef = useRef<HTMLSelectElement>(null)
   const cancelRef = useRef<HTMLButtonElement>(null)
   const submitRef = useRef<HTMLButtonElement>(null)
+  const retryRef = useRef<HTMLButtonElement>(null)
+  const backRef = useRef<HTMLButtonElement>(null)
+  const closeRef = useRef<HTMLButtonElement>(null)
   const fieldErrors = useFieldErrors([
     { key: 'course', backend: 'targetCourseId', ref: courseRef },
     { key: 'lesson', backend: 'targetLessonId', ref: lessonRef },
@@ -119,6 +165,50 @@ export function MoveItemDialog({
     if (!submitting && pressed > 0 && error) submitRef.current?.focus()
   }, [submitting, pressed, error])
 
+  // Runs after the effects above and the new mount's first focus, so it has the last word.
+  useEffect(() => {
+    if (wanted.current === undefined || submitting) return
+    const refs = {
+      primary: submitRef,
+      course: courseRef,
+      lesson: lessonRef,
+      part: partRef,
+      retry: retryRef,
+    }
+    const element = refs[wanted.current].current
+    wanted.current = undefined
+    element?.focus()
+  })
+
+  // Sends the move. A 404 is told apart while the dialog stays busy, and a full part or
+  // other languages go back to the first step; other failures stay on their step.
+  function send(place: ChosenPlace, onEnd?: () => void) {
+    if (inFlight.current) return
+    setNotice(undefined)
+    setPressed((count) => count + 1)
+    void run(
+      async () => {
+        try {
+          await onMove(place)
+        } catch (failure) {
+          if (!(failure instanceof ApiError)) throw failure
+          if (failure.status === 404) return target.classify(place)
+          if (failure.code === 'ITEM_LIMIT_REACHED') {
+            setNotice(t('items.moveTo.limit', { part: place.partTitle }))
+          } else if (failure.code === 'LANGUAGE_PAIR_MISMATCH') {
+            setNotice(errorMessage(failure, t))
+          } else {
+            throw failure
+          }
+          wanted.current = 'primary'
+          setStep({ kind: 'choose' })
+        }
+      },
+      () => false,
+      onEnd,
+    )
+  }
+
   function onSubmit(event: FormEvent) {
     event.preventDefault()
     if (inFlight.current || loading || failed) return
@@ -130,21 +220,26 @@ export function MoveItemDialog({
       fieldErrors.show({ lesson: t('items.moveTo.lessonRequired') })
     } else if (partValue === '') {
       fieldErrors.show({ part: t('items.moveTo.partRequired') })
-    } else if (lessonValue === source.lessonId) {
-      const part = parts.items.find((entry) => entry.id === partValue)
-      setPressed((count) => count + 1)
-      void run(
-        () =>
-          onMove({
-            courseId: courseValue,
-            lessonId: lessonValue,
-            partId: partValue,
-            partTitle: part?.title ?? '',
-          }),
-        () => false,
-      )
+    } else {
+      const place = {
+        courseId: courseValue,
+        lessonId: lessonValue,
+        partId: partValue,
+        partTitle:
+          parts.items.find((entry) => entry.id === partValue)?.title ?? '',
+        lessonTitle:
+          lessons.items.find((entry) => entry.id === lessonValue)?.title ?? '',
+        courseTitle:
+          courses.courses.find((entry) => entry.id === courseValue)?.title ??
+          '',
+      }
+      if (lessonValue === source.lessonId) {
+        send(place)
+      } else {
+        setNotice(undefined)
+        setStep({ kind: 'confirm', place })
+      }
     }
-    // A move to another lesson asks to confirm first: that step is not built yet (task 4.1).
   }
 
   // A new choice takes the field errors and the last request's banner away.
@@ -152,6 +247,7 @@ export function MoveItemDialog({
     return (value: string) => {
       fieldErrors.clearAll()
       clearError()
+      setNotice(undefined)
       choose(value)
     }
   }
@@ -178,15 +274,70 @@ export function MoveItemDialog({
   // The label of the primary: a move to another lesson goes on to the confirm step.
   const sendsAtOnce = choice.lessonId === source.lessonId
 
+  const title = t('items.moveTo.title', { title: heading })
+  const cancel = () => {
+    if (!inFlight.current) onCancel()
+  }
+
+  if (step.kind === 'confirm') {
+    const { place } = step
+    return (
+      <MoveConfirmStep
+        key="confirm"
+        title={title}
+        target={{
+          part: place.partTitle,
+          lesson: place.lessonTitle,
+          course: place.courseTitle,
+        }}
+        opener={opener}
+        fallbackFocus={fallbackFocus}
+        backRef={backRef}
+        submitRef={submitRef}
+        submitting={submitting}
+        error={error}
+        readImpact={readImpact}
+        onGone={() => setStep({ kind: 'gone' })}
+        onBack={() => {
+          clearError()
+          wanted.current = 'primary'
+          setStep({ kind: 'choose' })
+        }}
+        onCancel={cancel}
+        onSend={(onEnd) => send(place, onEnd)}
+      />
+    )
+  }
+
+  if (step.kind === 'gone') {
+    return (
+      <Dialog
+        key="gone"
+        title={title}
+        returnFocusTo={opener}
+        fallbackFocus={fallbackFocus}
+        initialFocus={closeRef}
+        onCancel={onItemGone}
+        onClose={onItemGone}
+      >
+        <StatusMessage tone="danger">{t('items.moveTo.gone')}</StatusMessage>
+        <DialogActions>
+          <Button ref={closeRef} variant="secondary" onClick={onItemGone}>
+            {t('items.moveTo.close')}
+          </Button>
+        </DialogActions>
+      </Dialog>
+    )
+  }
+
   return (
     <Dialog
-      title={t('items.moveTo.title', { title: heading })}
+      key="choose"
+      title={title}
       returnFocusTo={opener}
       fallbackFocus={fallbackFocus}
       initialFocus={cancelRef}
-      onCancel={() => {
-        if (!inFlight.current) onCancel()
-      }}
+      onCancel={cancel}
       onClose={onCancel}
       busy={submitting}
     >
@@ -262,6 +413,7 @@ export function MoveItemDialog({
               : t('items.moveTo.loadFailed')}
           </StatusMessage>
         ) : null}
+        {notice ? <StatusMessage tone="danger">{notice}</StatusMessage> : null}
         {error ? <StatusMessage tone="danger">{error}</StatusMessage> : null}
         <DialogActions>
           <Button
@@ -276,6 +428,7 @@ export function MoveItemDialog({
           {failed ? (
             <Button
               key="retry"
+              ref={retryRef}
               variant="secondary"
               ariaDisabled={target.retrying}
               onClick={() => {

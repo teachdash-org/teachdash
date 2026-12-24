@@ -7,10 +7,11 @@ import {
   waitFor,
   within,
 } from '@testing-library/react'
+import { readFileSync } from 'node:fs'
 import { useLayoutEffect } from 'react'
 import { MemoryRouter, useLocation, useNavigationType } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import '../i18n'
+import i18n from '../i18n'
 import { App } from '../App'
 import en from '../i18n/en.json'
 import { waitForFocus } from '../test-focus'
@@ -1058,3 +1059,1228 @@ test('[web-content-items/R3-S34] "Move" is ignored on an item that is gone', asy
     expect(document.activeElement).toBe(button)
   }
 })
+
+const IMPACT = `GET ${itemPath('p1', 'i1')}/delete-impact`
+const impact = (affectedStudents: number) => () => json({ affectedStudents })
+const plain = (text: string | null | undefined) =>
+  (text ?? '').replaceAll('\u00a0', ' ')
+
+const lessonList = (marketItems: number | null = 1) => {
+  return () =>
+    json([
+      { ...greetings, partCount: 2, itemCount: 3 },
+      marketItems === null
+        ? market
+        : { ...market, partCount: 1, itemCount: marketItems },
+    ])
+}
+
+// A move of i1 out of the lesson that the backend carries out.
+const moveAway: Route = () => {
+  const item = stored.p1.find((entry) => entry.id === 'i1')!
+  stored.p1 = stored.p1.filter((entry) => entry !== item)
+  return json(item)
+}
+
+const back = () => dialogButton(en.items.moveTo.back)
+const proceed = () => dialogButton(en.items.moveTo.continue)
+const closeGone = () => dialogButton(en.items.moveTo.close)
+const alertIn = () => within(dialog()).getByRole('alert')
+const noDialog = () => expect(screen.queryByRole('dialog')).toBeNull()
+const lessonNotFound = async () => {
+  await screen.findByText(en.parts.lessonNotFound)
+  noDialog()
+  await waitForFocus(() => screen.getByRole('heading', { level: 1 }))
+}
+const flush = () =>
+  act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
+
+// The confirm step of a move to "Prices" of "At the market" (or to the named place).
+async function toConfirm(
+  place: { course?: string; lesson?: string; part?: string } = {},
+) {
+  await openDialog()
+  if (place.course) {
+    choose(courseSelect(), place.course)
+    await waitFor(() => expect(lessonSelect().disabled).toBe(false))
+  }
+  choose(lessonSelect(), place.lesson ?? 'l2')
+  await waitFor(() => expect(partSelect().disabled).toBe(false))
+  if (chosen(partSelect()) === 'Choose a part…') {
+    choose(partSelect(), place.part ?? 'p9')
+  }
+  fireEvent.click(proceed())
+  await waitFor(() => expect(back()).toBeTruthy())
+}
+
+// The page with the parts of the lesson loaded and the item selected.
+async function ready() {
+  open()
+  await loaded()
+  await waitFor(() => expect(rowsOf('p2')).toEqual(['i2']))
+}
+
+test('[web-content-structure/R17-S7] [web-client/R50-S1] A move to another lesson asks to confirm', async () => {
+  const runs = [
+    { count: 3, sentence: 'The lesson is open for 3 students.' },
+    { count: 1, sentence: 'The lesson is open for 1 student.' },
+    { count: 3, sentence: 'The lesson is open for 3 students.', other: true },
+  ]
+  for (const run of runs) {
+    reset()
+    backend({ [IMPACT]: impact(run.count) })
+    await ready()
+    await toConfirm(
+      run.other ? { course: 'c2', lesson: 'l7', part: 'p70' } : {},
+    )
+
+    const question = run.other
+      ? 'Move to “Words” in “Travel” (English B2)?'
+      : 'Move to “Prices” in “At the market” (English B1)?'
+    const warning =
+      'Moving to another lesson deletes the answers to this item, also of students whose lesson is closed, and removes it from homework.'
+    expect(dialog()).toBe(screen.getByRole('dialog', { name: 'Move “Theory”' }))
+    const description = document.getElementById(
+      dialog().getAttribute('aria-describedby')!,
+    )!
+    expect(
+      Array.from(description.children, (child) => child.textContent),
+    ).toEqual([question, warning])
+    await within(dialog()).findByText(
+      `${run.sentence} Their answers to this item will be deleted.`,
+    )
+    expect(document.activeElement).toBe(back())
+    expect(back().className).not.toBe(submit().className)
+    expect(submit().type).toBe('submit')
+    expect(calls(IMPACT)).toHaveLength(1)
+    expect(moveCalls()).toEqual([])
+  }
+})
+
+test('[web-content-structure/R17-S8] The count never blocks the move', async () => {
+  const count = held(impact(3))
+  const runs = [
+    { route: count.route, line: 'Counting students…' },
+    { route: impact(0), line: '' },
+    { route: serverError, line: 'Could not count the students who see this.' },
+  ]
+  for (const run of runs) {
+    reset()
+    backend({ [IMPACT]: run.route })
+    await ready()
+    await toConfirm()
+    await flush()
+
+    // the status region is there from the first frame, outside the description
+    const region = submit()
+      .closest('form')!
+      .querySelector<HTMLElement>('[role="status"]')!
+    // the count's height is kept in every state, so the buttons do not move
+    expect(region.parentElement!.dataset.reserve).toContain('88')
+    const shown = () => region.querySelector('p')?.textContent ?? ''
+    if (run.line === '') expect(region.textContent).not.toContain('open for 0')
+    else expect(shown()).toContain(run.line)
+    expect(within(dialog()).getByText(/removes it from homework/)).toBeTruthy()
+    expect(submit().disabled).toBe(false)
+    expect(document.activeElement).toBe(back())
+    if (run.route === count.route) {
+      await count.release()
+      await within(dialog()).findByText(/open for 3 students/)
+      expect(submit().disabled).toBe(false)
+      expect(document.activeElement).toBe(back())
+    }
+  }
+})
+
+test('[web-content-structure/R17-S9] From the confirm step, "Back" keeps the choices and leaving sends nothing', async () => {
+  backend({ [IMPACT]: impact(3) })
+  await ready()
+  moveButton().focus()
+  await toConfirm()
+
+  fireEvent.click(back())
+
+  expect(chosen(courseSelect())).toBe('English B1 (this course)')
+  expect(chosen(lessonSelect())).toBe('At the market')
+  expect(chosen(partSelect())).toBe('Prices')
+  await waitForFocus(() => proceed())
+  fireEvent.click(proceed())
+  await waitFor(() => expect(calls(IMPACT)).toHaveLength(2))
+
+  const leave = [
+    escape,
+    () => fireEvent.click(dialogButton(en.ui.closeDialog)),
+    () => {
+      fireEvent.click(back())
+      fireEvent.click(cancel())
+    },
+  ]
+  for (const close of leave) {
+    reset()
+    backend({ [IMPACT]: impact(3) })
+    await ready()
+    moveButton().focus()
+    await toConfirm()
+
+    close()
+
+    noDialog()
+    expect(moveCalls()).toEqual([])
+    expect(rowsOf('p1')).toEqual(['i1', 'i3'])
+    await waitForFocus(() => moveButton())
+  }
+
+  // the window crosses 64rem while the confirm step is open
+  reset()
+  backend({ [IMPACT]: impact(3) })
+  await ready()
+  const before = moveButton()
+  await toConfirm()
+  setViewport(400)
+  escape()
+  await waitForFocus(() => moveButton())
+  expect(moveButton()).not.toBe(before)
+})
+
+test('[web-content-structure/R17-S10] From the confirm step, the dialog is locked while the move runs', async () => {
+  const move = held(moveAway)
+  // the count answers while the move runs: it is held
+  const count = held(impact(3))
+  backend({ [MOVE]: move.route, [IMPACT]: count.route })
+  await ready()
+  await toConfirm()
+  const button = submit()
+
+  fireEvent.click(button)
+  fireEvent.click(button)
+  escape()
+  fireEvent.click(dialogButton(en.ui.closeDialog))
+
+  expect(moveCalls()).toHaveLength(1)
+  expect(button.disabled).toBe(true)
+  expect(button.getAttribute('aria-busy')).toBe('true')
+  expect(within(button).getByText('Moving…')).toBeTruthy()
+  expect(back().disabled).toBe(true)
+  expect(dialogButton(en.ui.closeDialog).disabled).toBe(true)
+  await count.release()
+  expect(within(dialog()).queryByText(/open for 3 students/)).toBeNull()
+
+  await move.release()
+  await waitFor(noDialog)
+})
+
+const openLink = () =>
+  screen.getByRole<HTMLAnchorElement>('link', {
+    name: 'Open “At the market”',
+  })
+
+// A confirmed move of i1 to "Prices" of "At the market".
+async function moveToMarket(more: Record<string, Route> = {}) {
+  backend({
+    [LESSONS_GET]: lessonList(),
+    [IMPACT]: impact(0),
+    [MOVE]: moveAway,
+    ...more,
+  })
+  await ready()
+  await toConfirm()
+  fireEvent.click(submit())
+  await waitFor(noDialog)
+}
+
+test('[web-content-structure/R17-S11] After a move to another lesson the page stays', async () => {
+  const runs = [
+    { rows: ['i3', 'i1', 'i4'], left: ['i3', 'i4'], next: 'i4' },
+    { rows: ['i3', 'i4', 'i1'], left: ['i3', 'i4'], next: 'i4' },
+    { rows: ['i1'], left: [], next: undefined },
+  ]
+  for (const run of runs) {
+    reset()
+    stored.p1 = run.rows.map((id, index) =>
+      theory(id, id === 'i1' ? 'Theory' : id, index + 1),
+    )
+    backend({
+      [LESSONS_GET]: lessonList(),
+      [IMPACT]: impact(0),
+      [MOVE]: moveAway,
+    })
+    await ready()
+    await waitFor(() => expect(rowsOf('p1')).toEqual(run.rows))
+    expect(lessonCounts('At the market')).toBe('1 part, 1 item')
+    await toConfirm()
+    const reads = calls(itemsKey('p1')).length
+    const lessonReads = calls(LESSONS_GET).length
+
+    fireEvent.click(submit())
+
+    await waitFor(noDialog)
+    await waitFor(() => expect(rowsOf('p1')).toEqual(run.left))
+    expect(seen.search).toBe('')
+    expect(seen.navigation).toBe('REPLACE')
+    expect(screen.queryByRole('button', { name: /^Move: / })).toBeNull()
+    expect(calls(itemsKey('p1'))).toHaveLength(reads + 1)
+    expect(lessonCounts('At the market')).toBe('1 part, 2 items')
+    expect(calls(LESSONS_GET)).toHaveLength(lessonReads)
+    await waitFor(() =>
+      expect(statusTexts()).toContain('Item moved to “At the market”.'),
+    )
+    expect(statusTexts()).not.toContain(en.items.deleted)
+    const status = screen
+      .getAllByRole('status')
+      .find(
+        (element) => element.textContent === 'Item moved to “At the market”.',
+      )!
+    expect(status.querySelector('p svg')).toBeTruthy()
+    // the link is under the status and above the parts
+    expect(
+      status.compareDocumentPosition(openLink()) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(
+      openLink().compareDocumentPosition(
+        main().querySelector('[data-part-id="p1"]')!,
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    await waitForFocus(() =>
+      run.next
+        ? itemRow(run.next)
+        : within(
+            main().querySelector<HTMLElement>('[data-part-id="p1"]')!,
+          ).getByRole('button', { name: en.items.add }),
+    )
+  }
+})
+
+test('[web-content-structure/R17-S12] A move to a lesson of another course', async () => {
+  backend({
+    [IMPACT]: impact(0),
+    [MOVE]: moveAway,
+    [LESSONS_GET]: lessonList(),
+  })
+  await ready()
+  await toConfirm({ course: 'c2', lesson: 'l7', part: 'p70' })
+
+  fireEvent.click(submit())
+
+  await waitFor(noDialog)
+  expect(moveCalls()).toHaveLength(1)
+  expect(JSON.parse((moveCalls()[0][1] as RequestInit).body as string)).toEqual(
+    { targetCourseId: 'c2', targetLessonId: 'l7', targetPartId: 'p70' },
+  )
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
+    'Greetings',
+  )
+  expect(rowsOf('p1')).toEqual(['i3'])
+  await waitFor(() =>
+    expect(statusTexts()).toContain('Item moved to “Travel”.'),
+  )
+  expect(
+    screen.getByRole('link', { name: 'Open “Travel”' }).getAttribute('href'),
+  ).toBe('/teacher/courses/c2/lessons/l7?item=i1')
+  expect(lessonCounts()).toBe('3 parts, 2 items')
+  expect(lessonCounts('At the market')).toBe('1 part, 1 item')
+  await waitForFocus(() => itemRow('i3'))
+})
+
+test('[web-content-structure/R17-S13] The link of the status', async () => {
+  const marketItems: Record<string, Route> = {
+    [`${partsOf('c1', 'l2')}/p9/items`]: () => json([theory('i1', 'Theory')]),
+    [`${partsOf('c1', 'l2')}/p10/items`]: () => json([]),
+  }
+  // run 1: nothing unsaved
+  await moveToMarket(marketItems)
+  await waitFor(() => expect(openLink()).toBeTruthy())
+  expect(openLink().getAttribute('href')).toBe(
+    '/teacher/courses/c1/lessons/l2?item=i1',
+  )
+  fireEvent.click(openLink())
+  noDialog()
+  await loaded()
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
+    'At the market',
+  )
+  expect(seen.search).toBe('?item=i1')
+  await waitForFocus(() => screen.getByRole('heading', { level: 1 }))
+
+  // on phones the link opens the editor view of the moved item
+  reset()
+  viewport = 400
+  backend({
+    [LESSONS_GET]: lessonList(),
+    [IMPACT]: impact(0),
+    [MOVE]: moveAway,
+    ...marketItems,
+  })
+  open()
+  await loaded()
+  await toConfirm()
+  fireEvent.click(submit())
+  await waitFor(() => expect(openLink()).toBeTruthy())
+  expect(seen.search).toBe('')
+  fireEvent.click(openLink())
+  await loaded()
+  expect(seen.search).toBe('?item=i1')
+  expect(main().querySelector('[data-part-id]')).toBeNull()
+  await waitForFocus(() => screen.getByRole('heading', { level: 1 }))
+  viewport = 1280
+
+  reset()
+  await moveToMarket(marketItems)
+  await waitFor(() => expect(openLink()).toBeTruthy())
+  fireEvent.click(itemRow('i3'))
+  fireEvent.change(screen.getByLabelText(en.items.editor.titleLabel), {
+    target: { value: 'Changed' },
+  })
+  // a modified click is the browser's
+  fireEvent.click(openLink(), { metaKey: true })
+  noDialog()
+  fireEvent.click(openLink())
+  const ask = screen.getByRole('dialog', { name: en.items.discard.title })
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
+    'Greetings',
+  )
+  fireEvent.click(
+    within(ask).getByRole('button', { name: en.items.discard.confirm }),
+  )
+  await loaded()
+  await waitForFocus(() => screen.getByRole('heading', { level: 1 }))
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
+    'At the market',
+  )
+
+  // the status and its link go when another status takes their place
+  reset()
+  await moveToMarket({
+    'PATCH teacher/courses/c1/lessons/l1/parts/p1/position': () =>
+      problem(500, 'INTERNAL_ERROR'),
+  })
+  await waitFor(() => expect(openLink()).toBeTruthy())
+  fireEvent.click(screen.getByRole('button', { name: 'Down: Vocabulary' }))
+  await waitFor(() =>
+    expect(screen.queryByRole('link', { name: /^Open “/ })).toBeNull(),
+  )
+  expect(statusTexts()).not.toContain('Item moved to “At the market”.')
+
+  // and when a move dialog is opened again
+  reset()
+  await moveToMarket()
+  await waitFor(() => expect(openLink()).toBeTruthy())
+  fireEvent.click(itemRow('i3'))
+  fireEvent.click(moveButton('Rules'))
+  expect(screen.queryByRole('link', { name: /^Open “/ })).toBeNull()
+  expect(statusTexts()).not.toContain('Item moved to “At the market”.')
+})
+
+test('[web-content-structure/R17-S24] A reload that fails after a move to another lesson keeps the rows', async () => {
+  stored.p1 = [
+    theory('i3', 'A'),
+    theory('i1', 'Theory', 2),
+    theory('i4', 'C', 3),
+  ]
+  await moveToMarket({
+    [MOVE]: (init) => {
+      const answer = moveAway(init)
+      backend({ [itemsKey('p1')]: serverError })
+      return answer
+    },
+  })
+
+  await waitFor(() =>
+    expect(within(main()).getByRole('alert').textContent).toBe(
+      'The items could not be loaded.',
+    ),
+  )
+  expect(
+    within(main()).getByRole('button', { name: en.ui.tryAgain }),
+  ).toBeTruthy()
+  expect(rowsOf('p1')).toEqual(['i3', 'i4'])
+  expect(statusTexts()).toContain('Item moved to “At the market”.')
+  expect(openLink()).toBeTruthy()
+  await waitForFocus(() => itemRow('i4'))
+})
+
+test('[web-content-structure/R21-S15] A move of an item to another lesson updates both rows', async () => {
+  for (const counts of [1, null]) {
+    reset()
+    backend({
+      [LESSONS_GET]: lessonList(counts),
+      [PARTS]: () => json([vocabulary, dialogues]),
+      [IMPACT]: impact(0),
+      [MOVE]: moveAway,
+    })
+    await ready()
+    expect(lessonCounts()).toBe('2 parts, 3 items')
+    await toConfirm()
+    const reads = calls(LESSONS_GET).length
+
+    fireEvent.click(submit())
+
+    await waitFor(noDialog)
+    await waitFor(() => expect(lessonCounts()).toBe('2 parts, 2 items'))
+    expect(lessonCounts('At the market')).toBe(
+      counts === null ? undefined : '1 part, 2 items',
+    )
+    expect(calls(LESSONS_GET)).toHaveLength(reads)
+  }
+})
+
+// The two steps a move can be sent from: the request is one press of "Move item".
+const steps = ['first', 'confirm'] as const
+async function fromStep(step: (typeof steps)[number]) {
+  if (step === 'first') {
+    await openDialog()
+    choose(partSelect(), 'p2')
+  } else {
+    await toConfirm()
+  }
+}
+
+test('[web-content-structure/R17-S15] The target part is full', async () => {
+  for (const step of steps) {
+    reset()
+    backend({
+      [IMPACT]: impact(3),
+      [MOVE]: () => problem(409, 'ITEM_LIMIT_REACHED'),
+    })
+    await ready()
+    await fromStep(step)
+
+    fireEvent.click(submit())
+
+    const part = step === 'first' ? 'Dialogues' : 'Prices'
+    await waitFor(() => expect(partSelect().disabled).toBe(false))
+    await waitFor(() =>
+      expect(alertIn().textContent).toBe(
+        `“${part}” has reached the item limit. Choose another part or delete an item there.`,
+      ),
+    )
+    expect(chosen(courseSelect())).toBe('English B1 (this course)')
+    expect(chosen(lessonSelect())).toBe(
+      step === 'first' ? 'Greetings (this lesson)' : 'At the market',
+    )
+    expect(chosen(partSelect())).toBe(part)
+    const primary = () => (step === 'first' ? submit() : proceed())
+    await waitForFocus(() => primary())
+    expect(
+      alertIn().compareDocumentPosition(primary()) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    choose(partSelect(), step === 'first' ? 'p3' : 'p10')
+    expect(within(dialog()).queryByRole('alert')).toBeNull()
+  }
+})
+
+test('[web-content-structure/R17-S16] The languages do not match', async () => {
+  backend({
+    [IMPACT]: impact(0),
+    [MOVE]: () => problem(409, 'LANGUAGE_PAIR_MISMATCH'),
+  })
+  await ready()
+  await toConfirm()
+
+  fireEvent.click(submit())
+
+  await waitForFocus(() => proceed())
+  expect(alertIn().textContent).toBe(
+    'The course languages do not match. Choose a course with the same languages.',
+  )
+  expect(
+    alertIn().compareDocumentPosition(proceed()) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
+  expect(chosen(lessonSelect())).toBe('At the market')
+  expect(chosen(partSelect())).toBe('Prices')
+})
+
+test('[web-content-structure/R17-S17] The item is no longer where it was', async () => {
+  for (const run of ['move', 'count'] as const) {
+    for (const close of ['Close', 'Escape', 'close button'] as const) {
+      reset()
+      const lists = held(() => json([greetings, market]))
+      backend({
+        [IMPACT]: run === 'count' ? () => problem(404) : impact(0),
+        [MOVE]: () => {
+          stored.p1 = stored.p1.filter((entry) => entry.id !== 'i1')
+          backend({ [LESSONS_GET]: lists.route })
+          return problem(404)
+        },
+      })
+      await ready()
+      if (run === 'move') {
+        await openDialog()
+        choose(partSelect(), 'p2')
+        const reads = [COURSES, LESSONS_GET, PARTS].map((k) => calls(k).length)
+        const button = submit()
+        fireEvent.click(button)
+        await flush()
+        // still busy while the lists are read again
+        expect(button.getAttribute('aria-busy')).toBe('true')
+        await lists.release()
+        await waitFor(() => expect(closeGone()).toBeTruthy())
+        expect(
+          [COURSES, LESSONS_GET, PARTS].map((k) => calls(k).length),
+        ).toEqual(reads.map((count) => count + 1))
+      } else {
+        stored.p1 = [theory('i1', 'Theory'), theory('i3', 'Rules', 2)]
+        await openDialog()
+        choose(lessonSelect(), 'l2')
+        await waitFor(() => expect(partSelect().disabled).toBe(false))
+        choose(partSelect(), 'p9')
+        stored.p1 = [theory('i3', 'Rules', 2)]
+        fireEvent.click(proceed())
+        await waitFor(() => expect(closeGone()).toBeTruthy())
+      }
+      expect(alertIn().textContent).toBe(
+        'This item is no longer in this part. It may have been moved or deleted.',
+      )
+      expect(within(dialog()).queryByRole('combobox')).toBeNull()
+      expect(within(dialog()).getAllByRole('button')).toHaveLength(2)
+      await waitForFocus(() => closeGone())
+      const reads = calls(itemsKey('p1')).length
+
+      if (close === 'Close') fireEvent.click(closeGone())
+      else if (close === 'Escape') escape()
+      else fireEvent.click(dialogButton(en.ui.closeDialog))
+
+      noDialog()
+      await waitFor(() => expect(rowsOf('p1')).toEqual(['i3']))
+      expect(within(main()).getByRole('alert').textContent).toBe(
+        en.items.errors.gone,
+      )
+      expect(calls(itemsKey('p1'))).toHaveLength(reads + 1)
+      expect(seen.search).toBe('')
+      await waitForFocus(() => itemRow('i3'))
+    }
+  }
+})
+
+test('[web-content-structure/R17-S18] The chosen course, lesson or part is gone', async () => {
+  const c3 = course('c3', 'English C1')
+  const runs = [
+    {
+      gone: 'course',
+      place: { course: 'c2', lesson: 'l7', part: 'p70' },
+      after: { [COURSES]: courseList(b1) },
+    },
+    {
+      gone: 'course',
+      place: { course: 'c2', lesson: 'l7', part: 'p70' },
+      // the course list still has it and its lessons answer 404
+      after: { [lessonsOf('c2')]: () => problem(404) },
+    },
+    {
+      gone: 'lesson',
+      place: { lesson: 'l2' },
+      after: { [LESSONS_GET]: () => json([greetings]) },
+    },
+    {
+      gone: 'lesson',
+      place: { course: 'c2', lesson: 'l7', part: 'p70' },
+      after: { [lessonsOf('c2')]: () => json([row('l9', 'Food', 1)]) },
+    },
+    {
+      gone: 'part',
+      place: { lesson: 'l2' },
+      after: { [partsOf('c1', 'l2')]: () => json([bargaining]) },
+    },
+  ] as const
+  for (const run of runs) {
+    // a move inside the lesson has no confirm step
+    for (const step of ['first', 'confirm'] as const) {
+      reset()
+      const firstStep = step === 'first'
+      // from the first step the target is a part of the current lesson
+      if (firstStep && run.gone !== 'part') continue
+      backend({
+        [IMPACT]: impact(0),
+        [MOVE]: () => {
+          backend(
+            firstStep
+              ? { [PARTS]: () => json([vocabulary, quiz]) }
+              : (run.after as Record<string, Route>),
+          )
+          return problem(404)
+        },
+      })
+      await ready()
+      await fromPlace(firstStep, run.place)
+      fireEvent.click(submit())
+
+      const select =
+        run.gone === 'course'
+          ? courseSelect
+          : run.gone === 'lesson'
+            ? lessonSelect
+            : partSelect
+      await waitFor(() =>
+        expect(alertIn().textContent).toBe(
+          run.gone === 'course'
+            ? '“English B2” no longer exists. The list has been updated.'
+            : 'That choice no longer exists. The list has been updated.',
+        ),
+      )
+      await waitForFocus(() => select())
+      expect(select().value).toBe('')
+      if (run.gone === 'course') {
+        expect(options(courseSelect())).not.toContain('English B2')
+        expect(lessonSelect().disabled).toBe(true)
+        expect(partSelect().disabled).toBe(true)
+      } else if (run.gone === 'lesson') {
+        expect(partSelect().disabled).toBe(true)
+        expect(options(lessonSelect())).not.toContain('Travel')
+      } else {
+        // one candidate is left, and it is not preselected
+        expect(options(partSelect())).toEqual([
+          firstStep ? 'Quiz' : 'Bargaining',
+        ])
+      }
+      const moves = moveCalls().length
+      fireEvent.click(
+        within(dialog()).getByRole('button', {
+          name: /^(Move item|Continue)$/,
+        }),
+      )
+      expect(moveCalls()).toHaveLength(moves)
+      expect(select().getAttribute('aria-invalid')).toBe('true')
+      expect(
+        within(dialog()).getByRole('combobox', {
+          description: new RegExp(`^Choose a ${run.gone}\\.`),
+        }),
+      ).toBe(select())
+      choose(select(), select().options[select().options.length - 1].value)
+      expect(within(dialog()).queryByText(/no longer exists/)).toBeNull()
+    }
+  }
+
+  // a list of a chosen course or lesson that answers 404 while the dialog loads it
+  for (const gone of ['course', 'lesson'] as const) {
+    reset()
+    backend({
+      [COURSES]: courseList(c3, b2, b1),
+      [gone === 'course' ? lessonsOf('c2') : partsOf('c1', 'l2')]: () =>
+        problem(404),
+    })
+    await ready()
+    await openDialog()
+    if (gone === 'course') choose(courseSelect(), 'c2')
+    else choose(lessonSelect(), 'l2')
+    await waitFor(() =>
+      expect(alertIn().textContent).toBe(
+        gone === 'course'
+          ? '“English B2” no longer exists. The list has been updated.'
+          : 'That choice no longer exists. The list has been updated.',
+      ),
+    )
+    const select = gone === 'course' ? courseSelect : lessonSelect
+    await waitForFocus(() => select())
+    expect(select().value).toBe('')
+    expect(options(select())).toEqual(
+      gone === 'course'
+        ? ['English B1 (this course)', 'English C1']
+        : ['Greetings (this lesson)'],
+    )
+  }
+})
+
+// Chooses the target of a run and, for another lesson, goes to the confirm step.
+async function fromPlace(
+  firstStep: boolean,
+  place: { course?: string; lesson?: string; part?: string },
+) {
+  if (firstStep) {
+    await openDialog()
+    choose(partSelect(), 'p2')
+  } else {
+    await toConfirm(place)
+  }
+}
+
+test('[web-content-structure/R17-S19] The current course or lesson is gone', async () => {
+  const gone404: Route = () => problem(404)
+  // runs 1 to 3: found while the dialog opens
+  const onOpen: Record<string, Route>[] = [
+    { [COURSES]: courseList(b2) },
+    { [PARTS]: gone404 },
+    { [LESSONS_GET]: () => json([market]) },
+  ]
+  for (const routesOfRun of onOpen) {
+    reset()
+    await ready()
+    backend(routesOfRun)
+    fireEvent.click(moveButton())
+    await lessonNotFound()
+  }
+
+  // run 4: found after the move answered 404
+  const afterMove: {
+    place?: Parameters<typeof toConfirm>[0]
+    routes: Record<string, Route>
+  }[] = [
+    { routes: { [LESSONS_GET]: () => json([market]) } },
+    { routes: { [COURSES]: courseList(b2) } },
+    {
+      place: { course: 'c2', lesson: 'l7', part: 'p70' },
+      routes: { [COURSES]: courseList(b2) },
+    },
+  ]
+  for (const run of afterMove) {
+    reset()
+    backend({
+      [IMPACT]: impact(0),
+      [MOVE]: () => {
+        backend(run.routes)
+        return problem(404)
+      },
+    })
+    await ready()
+    await fromPlace(!run.place, run.place ?? {})
+    fireEvent.click(submit())
+    await lessonNotFound()
+  }
+
+  // run 5: the current lesson is gone while the target is in another course
+  reset()
+  backend({
+    [IMPACT]: impact(0),
+    [MOVE]: () => {
+      backend({ [PARTS]: gone404, [LESSONS_GET]: () => json([market]) })
+      backend(
+        Object.fromEntries(
+          ['p1', 'p2', 'p3'].map((id) => [itemsKey(id), gone404]),
+        ),
+      )
+      return problem(404)
+    },
+  })
+  await ready()
+  await toConfirm({ course: 'c2', lesson: 'l7', part: 'p70' })
+  fireEvent.click(submit())
+  await waitFor(() => expect(closeGone()).toBeTruthy())
+  expect(screen.queryByText(en.parts.lessonNotFound)).toBeNull()
+  fireEvent.click(closeGone())
+  await lessonNotFound()
+
+  // run 6: the page's own parts request, held after "Try again", answers 404
+  reset()
+  backend({ [LESSONS_GET]: serverError })
+  open()
+  const retry = await screen.findByRole('button', { name: en.ui.tryAgain })
+  const own = held(gone404)
+  backend({
+    [LESSONS_GET]: () => json([greetings, market]),
+    [PARTS]: own.route,
+  })
+  await loaded()
+  fireEvent.click(retry)
+  backend({ [PARTS]: () => json([vocabulary, dialogues, quiz]) })
+  await openDialog()
+  await own.release()
+  await lessonNotFound()
+})
+
+test('[web-content-structure/R17-S20] The lists cannot be read after a 404', async () => {
+  const runs = [
+    {
+      key: COURSES,
+      message: 'Your courses could not be loaded.',
+      select: courseSelect,
+      ok: courseList(b1),
+      told: '“English B2” no longer exists. The list has been updated.',
+    },
+    {
+      key: lessonsOf('c2'),
+      message: 'Lessons and parts could not be loaded.',
+      select: lessonSelect,
+      ok: () => json([row('l9', 'Food', 1)]),
+      told: 'That choice no longer exists. The list has been updated.',
+    },
+    {
+      key: partsOf('c2', 'l7'),
+      message: 'Lessons and parts could not be loaded.',
+      select: partSelect,
+      ok: () => json([row('p71', 'Other words', 1)]),
+      told: 'That choice no longer exists. The list has been updated.',
+    },
+    {
+      key: partsOf('c2', 'l7'),
+      message: 'Lessons and parts could not be loaded.',
+      select: partSelect,
+      ok: () => json([row('p70', 'Words', 1)]),
+      told: en.items.moveTo.gone,
+    },
+  ]
+  for (const run of runs) {
+    reset()
+    backend({
+      [IMPACT]: impact(0),
+      [MOVE]: () => {
+        backend({ [run.key]: serverError })
+        return problem(404)
+      },
+    })
+    await ready()
+    await toConfirm({ course: 'c2', lesson: 'l7', part: 'p70' })
+    fireEvent.click(submit())
+
+    // the load alert on the first step, "Try again" focused
+    await waitFor(() => expect(alertIn().textContent).toBe(run.message))
+    await waitForFocus(() => dialogButton(en.ui.tryAgain))
+    expect(run.select().disabled).toBe(true)
+
+    // a retry that fails keeps it
+    const retry = dialogButton(en.ui.tryAgain)
+    fireEvent.click(retry)
+    expect(retry.getAttribute('aria-disabled')).toBe('true')
+    await waitFor(() => expect(retry.getAttribute('aria-disabled')).toBeNull())
+    expect(alertIn().textContent).toBe(run.message)
+
+    backend({ [run.key]: run.ok })
+    fireEvent.click(retry)
+    await waitFor(() => expect(alertIn().textContent).toBe(run.told))
+    if (run.told === en.items.moveTo.gone) {
+      await waitForFocus(() => closeGone())
+    }
+    expect(moveCalls()).toHaveLength(1)
+  }
+})
+
+test('[web-content-structure/R17-S21] [web-client/R50-S4] Other failures stay on their step', async () => {
+  const failures: { route: Route; message: string }[] = [
+    { route: serverError, message: en.errors.INTERNAL_ERROR },
+    {
+      route: () => Promise.reject(new TypeError('offline')),
+      message: en.errors.generic,
+    },
+    { route: () => problem(403, 'CSRF_INVALID'), message: '' },
+  ]
+  for (const failure of failures) {
+    for (const step of steps) {
+      reset()
+      backend({ [IMPACT]: impact(3), [MOVE]: failure.route })
+      await ready()
+      await fromStep(step)
+
+      fireEvent.click(submit())
+
+      const alert = await within(dialog()).findByRole('alert')
+      if (failure.message) expect(alert.textContent).toBe(failure.message)
+      else expect(alert.textContent).not.toBe('')
+      await waitForFocus(() => submit())
+      const position = submit().compareDocumentPosition(alert)
+      if (step === 'first') {
+        expect(position & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy()
+        expect(chosen(partSelect())).toBe('Dialogues')
+      } else {
+        expect(position & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+        expect(
+          back().compareDocumentPosition(alert) &
+            Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy()
+      }
+      // pressing again sends again, with the alert gone while it runs
+      const again = held(serverError)
+      backend({ [MOVE]: again.route })
+      const sent = moveCalls().length
+      fireEvent.click(submit())
+      await waitFor(() => expect(moveCalls().length).toBeGreaterThan(sent))
+      expect(within(dialog()).queryByRole('alert')).toBeNull()
+      await again.release()
+    }
+  }
+})
+
+test('[web-content-structure/R17-S21] An ended session leaves no dialog open', async () => {
+  const runs = [
+    { key: COURSES, from: 'open' },
+    { key: IMPACT, from: 'confirm' },
+    { key: MOVE, from: 'first' },
+  ] as const
+  for (const run of runs) {
+    reset()
+    await ready()
+    backend({
+      [IMPACT]: impact(0),
+      [run.key]: () => problem(401, 'UNAUTHENTICATED'),
+    })
+    if (run.from === 'open') {
+      fireEvent.click(moveButton())
+    } else if (run.from === 'confirm') {
+      await openDialog()
+      choose(lessonSelect(), 'l2')
+      await waitFor(() => expect(partSelect().disabled).toBe(false))
+      choose(partSelect(), 'p9')
+      fireEvent.click(proceed())
+    } else {
+      await openDialog()
+      choose(partSelect(), 'p2')
+      fireEvent.click(submit())
+    }
+    await screen.findByRole('button', { name: en.login.submit })
+    noDialog()
+  }
+})
+
+const RU_LESSONS = () =>
+  json([row('l1', 'Приветствия', 1), row('l2', 'На рынке', 2)])
+const ruRoutes = (): Record<string, Route> => ({
+  'GET teacher/courses/c1': () => json(course('c1', 'Английский B1')),
+  [COURSES]: courseList(
+    course('c2', 'Английский B2'),
+    course('c1', 'Английский B1'),
+  ),
+  [LESSONS_GET]: RU_LESSONS,
+  [PARTS]: () => json([row('p1', 'Лексика', 1), row('p2', 'Диалоги', 2)]),
+  [partsOf('c1', 'l2')]: () =>
+    json([row('p9', 'Диалоги', 1), row('p10', 'Торг', 2)]),
+  [lessonsOf('c2')]: () => json([]),
+  [IMPACT]: impact(0),
+})
+
+// The dialog in Russian: no English word. (Vitest reads ru.json with plain spaces, so the
+// non-breaking spaces are checked on the raw file.)
+function expectRussian(element: Element = dialog()) {
+  expect(element.textContent).not.toMatch(/[A-Za-z]{2,}/)
+  return plain(element.textContent)
+}
+
+async function openRussian(more: Record<string, Route> = {}) {
+  reset()
+  stored = {
+    p1: [theory('i1', 'Теория'), theory('i3', 'Правила', 2)],
+    p2: [],
+    p3: [],
+  }
+  backend({ ...ruRoutes(), ...more })
+  open()
+  const button = await screen.findByRole('button', {
+    name: 'Переместить: Теория',
+  })
+  fireEvent.click(button)
+}
+
+const ruButton = (name: string) =>
+  within(screen.getByRole('dialog')).getByRole<HTMLButtonElement>('button', {
+    name,
+  })
+const ruSelect = (name: string) =>
+  within(screen.getByRole('dialog')).getByRole<HTMLSelectElement>('combobox', {
+    name,
+  })
+const ruReady = () =>
+  waitFor(() => expect(ruSelect('Часть').disabled).toBe(false))
+const ruSays = async (message: string) => {
+  await waitFor(() =>
+    expect(
+      plain(within(screen.getByRole('dialog')).getByRole('alert').textContent),
+    ).toBe(message),
+  )
+  expectRussian(screen.getByRole('dialog'))
+}
+async function ruConfirm(more: Record<string, Route> = {}) {
+  await openRussian(more)
+  await ruReady()
+  choose(ruSelect('Урок'), 'l2')
+  await ruReady()
+  choose(ruSelect('Часть'), 'p9')
+  fireEvent.click(ruButton('Продолжить'))
+}
+
+test('[web-content-structure/R26-S1] The dialog and its results read in Russian', async () => {
+  await act(() => i18n.changeLanguage('ru'))
+  try {
+    const shown = () => expectRussian(screen.getByRole('dialog'))
+    // the file as it ships: each one-letter word is followed by U+00A0
+    const raw = JSON.parse(
+      readFileSync(`${import.meta.dirname}/../i18n/ru.json`, 'utf8'),
+    )
+    const copy = [
+      ...Object.values<string>(raw.items.moveTo),
+      raw.items.movedTo,
+      raw.items.movedToLesson,
+      raw.errors.LANGUAGE_PAIR_MISMATCH,
+    ]
+    expect(
+      copy.filter((text) => /(^|[ \u00a0«(])[вкосуяиа] /i.test(text)),
+    ).toEqual([])
+    expect(copy.join()).toContain('в\u00a0')
+
+    // loading
+    const lists = held(RU_LESSONS)
+    await openRussian()
+    backend({ [LESSONS_GET]: lists.route })
+    fireEvent.click(ruButton('Отмена'))
+    fireEvent.click(screen.getByRole('button', { name: 'Переместить: Теория' }))
+    expect(
+      screen.getByRole('dialog', { name: 'Переместить «Теория»' }),
+    ).toBeTruthy()
+    expect(shown()).toContain('Загрузка…')
+    await lists.release()
+    await ruReady()
+
+    // ready, and a press with nothing chosen
+    for (const name of ['Курс', 'Урок', 'Часть']) {
+      expect(ruSelect(name)).toBeTruthy()
+    }
+    expect(shown()).toContain('Английский B1 (этот курс)')
+    expect(shown()).toContain('Приветствия (этот урок)')
+    expect(ruButton('Отмена')).toBeTruthy()
+    choose(ruSelect('Курс'), 'c2')
+    await waitFor(() => expect(ruSelect('Урок').disabled).toBe(false))
+    expect(shown()).toContain('В этом курсе нет уроков.')
+    expect(shown()).toContain('Выберите урок…')
+    expect(shown()).toContain('Выберите часть…')
+    fireEvent.click(ruButton('Продолжить'))
+    expect(shown()).toContain('Выберите урок.')
+    choose(ruSelect('Курс'), 'c1')
+    await waitFor(() => expect(ruSelect('Урок').disabled).toBe(false))
+    choose(ruSelect('Урок'), 'l1')
+    await ruReady()
+
+    // each failed load, with "Try again"
+    for (const [key, message] of [
+      [COURSES, 'Не удалось загрузить список курсов.'],
+      [LESSONS_GET, 'Не удалось загрузить уроки и части.'],
+      [PARTS, 'Не удалось загрузить уроки и части.'],
+    ]) {
+      await openRussian()
+      fireEvent.click(ruButton('Отмена'))
+      backend({ [key]: serverError })
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Переместить: Теория' }),
+      )
+      await ruSays(message)
+      expect(ruButton('Повторить попытку')).toBeTruthy()
+      if (key === COURSES) expect(shown()).toContain('Выберите курс…')
+    }
+
+    // no other part, then a press with nothing chosen
+    await openRussian({
+      [PARTS]: () =>
+        json([
+          row('p1', 'Лексика', 1),
+          row('p2', 'Диалоги', 2),
+          row('p3', 'Итоги', 3),
+        ]),
+    })
+    await ruReady()
+    fireEvent.click(ruButton('Переместить элемент'))
+    expect(shown()).toContain('Выберите часть.')
+    backend({ [partsOf('c1', 'l2')]: () => json([]) })
+    choose(ruSelect('Урок'), 'l2')
+    await ruReady()
+    expect(shown()).toContain('В этом уроке нет другой части.')
+    choose(ruSelect('Курс'), 'c2')
+    await waitFor(() => expect(ruSelect('Урок').disabled).toBe(false))
+    choose(ruSelect('Курс'), 'c1')
+    await waitFor(() => expect(ruSelect('Урок').disabled).toBe(false))
+
+    // the confirm step and a held move
+    const move = held(moveAway)
+    await ruConfirm({ [MOVE]: move.route })
+    expect(shown()).toContain(
+      'Переместить в часть «Диалоги» урока «На рынке» (курс «Английский B1»)?',
+    )
+    expect(shown()).toContain(
+      'При переносе в другой урок ответы на этот элемент удаляются, в том числе у учеников с закрытым уроком, а сам элемент убирается из домашних заданий.',
+    )
+    expect(ruButton('Назад')).toBeTruthy()
+    const send = ruButton('Переместить элемент')
+    fireEvent.click(send)
+    expect(plain(send.textContent)).toContain('Перемещение…')
+    await move.release()
+    // to another lesson
+    await waitFor(() =>
+      expect(statusTexts().map(plain)).toContain(
+        'Элемент перемещён в урок «На рынке».',
+      ),
+    )
+    expect(
+      screen.getByRole('link', { name: 'Открыть урок «На рынке»' }),
+    ).toBeTruthy()
+
+    // inside the lesson
+    await openRussian({ [MOVE]: moveTo('p2') })
+    await ruReady()
+    choose(ruSelect('Часть'), 'p2')
+    fireEvent.click(ruButton('Переместить элемент'))
+    await waitFor(() =>
+      expect(statusTexts().map(plain)).toContain(
+        'Элемент перемещён в часть «Диалоги».',
+      ),
+    )
+
+    // the full part and the language mismatch
+    for (const [code, message] of [
+      [
+        'ITEM_LIMIT_REACHED',
+        'В части «Диалоги» достигнут предел числа элементов. Выберите другую часть или удалите элемент в этой.',
+      ],
+      [
+        'LANGUAGE_PAIR_MISMATCH',
+        'Языки курсов не совпадают. Выберите курс с теми же языками.',
+      ],
+    ]) {
+      await openRussian({ [MOVE]: () => problem(409, code) })
+      await ruReady()
+      choose(ruSelect('Часть'), 'p2')
+      fireEvent.click(ruButton('Переместить элемент'))
+      await ruSays(message)
+    }
+
+    // the gone states: the item, the course, a part
+    await openRussian({ [MOVE]: () => problem(404) })
+    await ruReady()
+    choose(ruSelect('Часть'), 'p2')
+    fireEvent.click(ruButton('Переместить элемент'))
+    await ruSays(
+      'Этого элемента больше нет в этой части. Возможно, его переместили или удалили.',
+    )
+    expect(ruButton('Закрыть')).toBeTruthy()
+    await openRussian({ [lessonsOf('c2')]: () => problem(404) })
+    await ruReady()
+    choose(ruSelect('Курс'), 'c2')
+    await ruSays('Курса «Английский B2» больше нет. Список обновлён.')
+    fireEvent.click(ruButton('Продолжить'))
+    expect(plain(screen.getByRole('dialog').textContent)).toContain(
+      'Выберите курс.',
+    )
+    await openRussian({ [partsOf('c1', 'l2')]: () => problem(404) })
+    await ruReady()
+    choose(ruSelect('Урок'), 'l2')
+    await ruSays('Выбранного больше нет. Список обновлён.')
+  } finally {
+    await act(() => i18n.changeLanguage('en'))
+  }
+}, 20_000)
+
+test('[web-content-structure/R26-S2] The count sentence in Russian', async () => {
+  await act(() => i18n.changeLanguage('ru'))
+  try {
+    const sentence = (count: number, word: string) =>
+      `Урок открыт для ${count} ${word}. Ответы на этот элемент будут удалены.`
+    for (const [count, word] of [
+      [1, 'ученика'],
+      [2, 'учеников'],
+      [5, 'учеников'],
+      [11, 'учеников'],
+      [21, 'ученика'],
+    ] as const) {
+      const answer = held(impact(count))
+      await ruConfirm({ [IMPACT]: answer.route })
+      const text = () => plain(screen.getByRole('dialog').textContent)
+      expect(text()).toContain('Подсчёт учеников…')
+      await answer.release()
+      await waitFor(() => expect(text()).toContain(sentence(count, word)))
+    }
+    await ruConfirm({ [IMPACT]: serverError })
+    await waitFor(() =>
+      expect(plain(screen.getByRole('dialog').textContent)).toContain(
+        'Не удалось подсчитать учеников, которые это видят.',
+      ),
+    )
+  } finally {
+    await act(() => i18n.changeLanguage('en'))
+  }
+}, 20_000)

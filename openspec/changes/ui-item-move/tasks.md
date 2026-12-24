@@ -21,10 +21,10 @@ A frontend change: no "Failing tests" section and no test review task. Every tes
 
 ## 4. Frontend: the confirm step, a move to another lesson, failures
 
-- [ ] 4.1 Add the confirm step (design D5); verify with tests for R17-S7, S8, S9, S10, the description and error place titled also `[web-client/R50-S1] [web-client/R50-S4]`
-- [ ] 4.2 A move to another lesson: the page, the status and link (`ui/TextLink` gets `onClick`), the target lesson's count (design D9, D10); verify with tests for R17-S11, S12, S13, S24 (second run) and web-content-structure R21-S15
-- [ ] 4.3 Failures (design D7, D8, D11, D12); verify with tests for R17-S15 to S21
-- [ ] 4.4 Add the Vitest tests for R26-S1 and R26-S2; verify they pass
+- [x] 4.1 Add the confirm step (design D5); verify with tests for R17-S7, S8, S9, S10, the description and error place titled also `[web-client/R50-S1] [web-client/R50-S4]`
+- [x] 4.2 A move to another lesson: the page, the status and link (`ui/TextLink` gets `onClick`), the target lesson's count (design D9, D10); verify with tests for R17-S11, S12, S13, S24 (second run) and web-content-structure R21-S15
+- [x] 4.3 Failures (design D7, D8, D11, D12); verify with tests for R17-S15 to S21
+- [x] 4.4 Add the Vitest tests for R26-S1 and R26-S2; verify they pass
 
 ## 5. Frontend: browser checks
 
