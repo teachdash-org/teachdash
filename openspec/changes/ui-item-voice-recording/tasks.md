@@ -19,10 +19,10 @@ Frontend only: no "Failing tests" section and no test review. Each group lands i
 
 ## 2. The Editor and the preview (R1-S3 to R1-S8, web-content-items R2-S32, R7-S19)
 
-- [ ] 2.1 `Editor.tsx`, `messages.ts`, `Editor.module.css`: the three fields, the payload emitted, the registered check, the messages of the check and of a 400, the width wrapper (`--answer-width`). Tests: web-item-voice-recording/R1-S3 (Vitest; the computed width is a Playwright assertion of 2.3), R1-S4, R1-S5, R1-S6, R1-S9 (the list of inputs, the parser rule `[0-9]`); web-content-items/R7-S19.
-- [ ] 2.2 `View.tsx` in its preview form (no `onAnswer`): prompt, text, limit line, disabled "Record", note, the empty line; the lesson preview page. Tests: web-item-voice-recording/R1-S7 (the colour and size values are Playwright assertions); web-content-items/R2-S32.
-- [ ] 2.3 `frontend/e2e/itemVoiceRecording.spec.ts` (editor part), against the real backend on the three projects: web-item-voice-recording/R1-S8, the computed width of R1-S3, and the 360 px and `ru` fit of R1-S3.
-- [ ] 2.4 Run lint, format check, unit tests (`VITEST_MAX_WORKERS=4`), build, `scripts/check-scenario-coverage.sh` and `itemVoiceRecording` on `desktop-chromium` with `--workers=2`.
+- [x] 2.1 `Editor.tsx`, `messages.ts`, `Editor.module.css`: the three fields, the payload emitted, the registered check, the messages of the check and of a 400, the width wrapper (`--answer-width`). Tests: web-item-voice-recording/R1-S3 (Vitest; the computed width is a Playwright assertion of 2.3), R1-S4, R1-S5, R1-S6, R1-S9 (the list of inputs, the parser rule `[0-9]`); web-content-items/R7-S19.
+- [x] 2.2 `View.tsx` in its preview form (no `onAnswer`): prompt, text, limit line, disabled "Record", note, the empty line; the lesson preview page. Tests: web-item-voice-recording/R1-S7 (the colour and size values are Playwright assertions); web-content-items/R2-S32.
+- [x] 2.3 `frontend/e2e/itemVoiceRecording.spec.ts` (editor part), against the real backend on the three projects: web-item-voice-recording/R1-S8, the computed width of R1-S3, and the 360 px and `ru` fit of R1-S3.
+- [x] 2.4 Run lint, format check, unit tests (`VITEST_MAX_WORKERS=4`), build, `scripts/check-scenario-coverage.sh` and `itemVoiceRecording` on `desktop-chromium` with `--workers=2`.
 
 ## 3. The recorder: states, timer, announcements (R2)
 
