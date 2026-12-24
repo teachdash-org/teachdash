@@ -79,6 +79,10 @@ F numbers are the findings of `frontend-spec-critic-1`.
 
 The other findings (F10, F13, F16, F17) are fixed as the critic wrote them.
 
+### Decisions of the code phase, each decided by the main agent on the engineer's delegation
+
+- **D40** An existing test the list in design.md missed: `web-content-structure/R20-S25` (`frontend/e2e/lessonMarks.spec.ts:1680-1684`) counts exactly one button in the head row. The count becomes two, and the test gains the check behind it: "Preview" and "Select" stand at least `--space-button-gap` clear of «Переименовать», at both widths. The THEN ("touches neither the title nor another button") is unchanged and is now measured, so nothing is weakened. **ENGINEER MUST LOOK.**
+
 ### Research angles
 
 One angle, `frontend-researcher` (lesson page, homework API, shared components, design rules, visual plan and shot list). Conclusion: the change fits the current builder with no new token, radius, shadow or dependency; it needs a `disabled` checkbox and a date input in `src/ui`, a new `api/homework.ts` and one dialog modelled on `AssignStudentDialog`; the existing `POST` and `PUT` accept what the issue assumes. Its recommendation for the entry point (the outline head) is taken (D1 as replaced).
