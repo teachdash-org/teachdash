@@ -277,6 +277,12 @@
       "done": "{{name}} is removed from your students.",
       "alreadyRemoved": "This student is no longer in your list. The list has been updated."
     },
+    "waiting": {
+      "label": "Homework waiting: {{number}}",
+      "labelFor": "Homework waiting: {{number}}, {{name}}",
+      "courseFor": "{{course}}: {{number}}, homework waiting, {{name}}",
+      "loadFailed": "The homework counts could not be loaded."
+    },
     "joinLink": {
       "open": "Join link",
       "label": "Join link",

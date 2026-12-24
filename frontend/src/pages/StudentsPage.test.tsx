@@ -88,7 +88,12 @@ function backend(routes: Record<string, Handler>, user: unknown = teacherUser) {
       )
     }
     const handler = routes[key]
-    return Promise.resolve(handler ? handler() : problem(404, 'NOT_FOUND'))
+    if (handler) return Promise.resolve(handler())
+    // The page asks for the homework counts beside its list: none are waiting.
+    if (key === 'GET teacher/homework/waiting') {
+      return Promise.resolve(json({ total: 0, students: [] }))
+    }
+    return Promise.resolve(problem(404, 'NOT_FOUND'))
   })
 }
 
@@ -533,6 +538,9 @@ test('[web-teacher-students/R1-S9] Session ends during an action', async () => {
       return Promise.resolve(
         jsonPage([student(), student({ id: '11', name: 'Boris Ivanov' })]),
       )
+    }
+    if (key === 'GET teacher/homework/waiting') {
+      return Promise.resolve(json({ total: 0, students: [] }))
     }
     if (key === RESET) {
       return Promise.resolve(json({ link: 'https://x.test/old#token=1' }, 201))
