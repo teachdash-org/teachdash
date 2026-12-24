@@ -89,6 +89,7 @@ The other findings (F10, F13, F16, F17) are fixed as the critic wrote them.
 - **D44** (F1-F3 of `visual-reviewer-1`) The line under "Homework" keeps its height with and without "Loading…", except when the homework list failed and its alert stands there (F4 of `visual-reviewer-2`); from 64rem the bar reaches the edges of the outline pane with the existing `--space-block`; the state of D39 is shot.
 
 - **D45** (F6 of `code-gate-reviewer-2`, fixed here instead of in a follow-up issue) The date error goes when the choice of an existing homework hides the date field.
+- **D46** (the engineer's words, 2026-12-24: merging main "must not cause additional workflow steps") `main` is merged into the branch after the reviews, with no rerun of the full Vitest and Playwright suites, no retaken shots and no re-review. The only conflict was the `FRONTEND_CAPABILITIES` list, where both sides are kept. `main` now has `web-homework` with R11 and R12 (`ui-student-homework-list`); R1-R3 of this change do not collide with them. **ENGINEER MUST LOOK.**
 
 ### Research angles
 
