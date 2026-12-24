@@ -27,6 +27,7 @@ All questions were answered by the main agent; nothing was asked of the engineer
 - **D16** No `item-wordlist` delta: "read" in main `item-wordlist` R3 ("400 body (read after it)") and R3-S13 means parsed. The bytes are taken before the access checks, on main too, and the observable order is the one the spec states. *(decided by the main agent on the engineer's delegation)*
 - **D17** Pass 1 changes these existing test files, and no assertion is weakened: `answers/api/SubmitAnswerTest` (R2-S13), `answers/api/AnswerVerdictApiTest` (R10-S16) and `answers/api/AnswerCommentApiTest` (R12-S13), each only 413 to 404 for the missing targets (D11); `homework/api/HomeworkCreateApiTest` gets the new test of R1-S6. Pass 1 needs no stub, so the two calls of D15 change in pass 2. *(decided by the main agent on the engineer's delegation)*
 - **D18** The test of `api-errors` R4-S3 also posts a small body with the word "секретноеслово" to the open Russian wordlist (400, `INVALID_FORMAT` at `words[0]`) before it checks the log: the text of an over-limit body is dropped, so the log check would prove little without it. It is one step more than the scenario; the approved scenario text and its THEN stay (reviewer round 1, F1). *(decided by the main agent on the engineer's delegation)*
+- **D19** The approved `api-errors` R4-S4 ended "and the homework of teacher B is unchanged", which cannot hold: deactivating a teacher deletes the assignments and the homework goes with them (`homework` R2-S10, the cascade in V29). Pass 1 hid it, because the 401 assertion failed first. The clause is now "and the homework of teacher B is gone with the assignment (`homework/R2-S10`)". In pass 2 the last assertion of the deactivation case in `homework/api/OverLimitSlowBodyApiTest` changes from "equal to the row before" to "no row", with the same number of assertions; the checks of the 204 before the rest of the body and of the 401 stay. The spec and tests gates are requested again. *(decided by the main agent on the engineer's delegation)*
 
 ## Research angles
 
@@ -57,6 +58,7 @@ No separate research angle, decided by the main agent on the engineer's delegati
 - Deviation from the issue: the body is read before the scoping checks and locks, only the refusal moved (D5).
 - The answer submit is taken in, so this PR also completes #996 (D3).
 - Two further approved tests change one call argument each, in pass 2, with no change of an assertion (D15).
+- The approved R4-S4 now says the homework of the deactivated teacher is gone, not unchanged, and one assertion of its test changes with it in pass 2; spec and tests gates again (D19).
 
 ## Capabilities
 

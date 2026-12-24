@@ -60,7 +60,7 @@ The `String body` parameter becomes `RequestBodyText body` in the nine writes:
 
 ### Two tests that call the services directly (D15)
 
-`live/api/LiveEventAnswerApiTest` (`live-lesson` R5-S7) calls `AnswerService.submit` and `live/api/LiveAnswerUpdatedApiTest` calls `AnswerCommentService.set` with a `String`, inside a transaction that is rolled back. With the new signatures they do not compile, so pass 2 changes the body argument of these two calls to a `RequestBodyText` read from a `MockHttpServletRequest`. Nothing else in the tests changes. Pass 1 cannot do it: it may add only 501 stubs and migrations. A `String` overload of the two methods was rejected: production code that only tests use, with no size check.
+`live/api/LiveEventAnswerApiTest` (`live-lesson` R5-S7) calls `AnswerService.submit` and `live/api/LiveAnswerUpdatedApiTest` calls `AnswerCommentService.set` with a `String`, inside a transaction that is rolled back. With the new signatures they do not compile, so pass 2 changes the body argument of these two calls to a `RequestBodyText` read from a `MockHttpServletRequest`. Nothing else in these two tests changes. Pass 1 cannot do it: it may add only 501 stubs and migrations. A `String` overload of the two methods was rejected: production code that only tests use, with no size check.
 
 ### No lock while the body arrives
 
@@ -125,7 +125,7 @@ None. No new dependency.
 
 Main, under `backend/src/main/java/com/teachdash/`: `common/RequestBodyText.java` (new), `answers/api/AnswerRequestBody.java` (deleted), `answers/api/{AnswerController,AnswerVerdictController,AnswerCommentController}.java`, `answers/domain/{AnswerService,AnswerVerdictService,AnswerCommentService}.java`, `homework/api/HomeworkController.java`, `homework/domain/HomeworkService.java`, `vocabulary/api/WordlistAddController.java`, `vocabulary/domain/WordlistAddService.java`, `live/api/StudentLiveDraftController.java`.
 
-Tests, under `backend/src/test/java/com/teachdash/`: new `homework/api/HomeworkOverLimitApiTest`, `homework/api/OverLimitSlowBodyApiTest`, `vocabulary/api/WordlistAddOverLimitTest`, `support/HeldBodyRequest`; changed `answers/api/{SubmitAnswerTest,AnswerVerdictApiTest,AnswerCommentApiTest}`, `homework/api/HomeworkCreateApiTest`; `live/api/{LiveEventAnswerApiTest,LiveAnswerUpdatedApiTest}` (D15, pass 2).
+Tests, under `backend/src/test/java/com/teachdash/`: new `homework/api/HomeworkOverLimitApiTest`, `homework/api/OverLimitSlowBodyApiTest`, `vocabulary/api/WordlistAddOverLimitTest`, `support/HeldBodyRequest`; changed `answers/api/{SubmitAnswerTest,AnswerVerdictApiTest,AnswerCommentApiTest}`, `homework/api/HomeworkCreateApiTest`; `live/api/{LiveEventAnswerApiTest,LiveAnswerUpdatedApiTest}` (D15, pass 2). In pass 2 the last assertion of the deactivation case in `homework/api/OverLimitSlowBodyApiTest` also changes, from "equal to the row before" to "no row" (D19).
 
 ## Risks / Trade-offs
 
