@@ -43,6 +43,7 @@ import { TextLink } from '../ui/TextLink'
 import { TitleBar } from '../ui/TitleBar'
 import { ownLinkState } from './linkState'
 import { RestartDialog } from '../ui/RestartDialog'
+import { focusUnmoved } from '../ui/focusUnmoved'
 
 // A title the course page passed in the navigation state: only a non-empty string counts.
 function stateText(state: unknown, key: 'title' | 'courseTitle') {
@@ -126,7 +127,11 @@ function Lesson({
   const [course, setCourse] = useState<StudentCourse>()
   const [retrying, setRetrying] = useState(false)
   // Where focus goes once a retry has settled: the pressed button is gone after a success.
-  const [settled, setSettled] = useState<'title' | 'retry'>()
+  // `pressed` marks the load of a "Try again", which leaves a focus the student has moved.
+  const [settled, setSettled] = useState<{
+    to: 'title' | 'retry'
+    pressed: boolean
+  }>()
   // The button that opened the lesson restart dialog, while the dialog is open.
   const [restartOpener, setRestartOpener] = useState<HTMLElement | null>(null)
   const [announcement, setAnnouncement] = useState('')
@@ -141,7 +146,7 @@ function Lesson({
   // A failed answers read with a good lesson still shows the lesson; the frames that hold it
   // belong to the answer frame (tasks 4.1, 4.2).
   const load = useCallback(
-    async (isRetry: boolean) => {
+    async (isRetry: boolean, pressed = false) => {
       const seq = ++loadSeq.current
       if (isRetry) setRetrying(true)
       const current = () => mounted.current && seq === loadSeq.current
@@ -172,13 +177,10 @@ function Lesson({
         }))
       }
       setRetrying(false)
+      const failedAgain =
+        !gone && (lesson.status === 'rejected' || answers.status === 'rejected')
       setSettled(
-        isRetry
-          ? (lesson.status === 'rejected' || answers.status === 'rejected') &&
-            !gone
-            ? 'retry'
-            : 'title'
-          : undefined,
+        isRetry ? { to: failedAgain ? 'retry' : 'title', pressed } : undefined,
       )
     },
     [courseId, lessonId],
@@ -204,8 +206,12 @@ function Lesson({
   }, [courseId])
 
   useLayoutEffect(() => {
-    if (settled === 'title') title.current?.focus()
-    if (settled === 'retry') retryButton.current?.focus()
+    if (!settled) return
+    // A removed button has no ref and left focus on <body>, so it counts as unmoved.
+    if (settled.pressed && !focusUnmoved(retryButton.current)) return
+    if (settled.to === 'title') title.current?.focus()
+    // A lesson with no parts has no button, also when its answers read failed.
+    else (retryButton.current ?? title.current)?.focus()
   }, [settled])
 
   // The not-available state from inside a frame (a 404 of a re-read): focus to the h1.
@@ -239,6 +245,12 @@ function Lesson({
     setSettled(undefined)
     return load(true)
   }, [load])
+
+  // Both "Try again" buttons of the page.
+  function retry() {
+    setSettled(undefined)
+    void load(true, true)
+  }
 
   // A frame's stored answer changed: the page keeps no read of its own.
   const report = useCallback((itemId: string, change: StoredChange) => {
@@ -366,10 +378,7 @@ function Lesson({
             retryVariant="secondary"
             busy={retrying}
             retryRef={retryButton}
-            onRetry={() => {
-              setSettled(undefined)
-              void load(true)
-            }}
+            onRetry={retry}
           />
         ) : loaded.status === 'loading' ? (
           <Text>{t('ui.loading')}</Text>
@@ -381,10 +390,7 @@ function Lesson({
             retryVariant="secondary"
             busy={retrying}
             retryRef={retryButton}
-            onRetry={() => {
-              setSettled(undefined)
-              void load(true)
-            }}
+            onRetry={retry}
           />
         ) : null}
       </PageIntro>

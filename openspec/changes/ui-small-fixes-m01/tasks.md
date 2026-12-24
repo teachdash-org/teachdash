@@ -4,8 +4,8 @@ Frontend only: no "Failing tests" section. In every slice the new tests are writ
 
 ## 1. Focus after a retry on the student lesson page (#968)
 
-- [ ] 1.1 Add the failing test `[web-student-content/R3-S15]` in `frontend/src/pages/StudentLessonPage.test.tsx` (both "Try again" buttons; 200, 500, 404; focus moved to "Teachers"), and a run of `[web-student-content/R3-S10]` there: the retry answers a lesson with no parts and the answers request fails. Verify: all three outcomes of R3-S15 fail today (200 and 404 with focus on the h1, 500 with focus on "Try again"), and the R3-S10 run fails with focus on `<body>`.
-- [ ] 1.2 Fix it with design decision 1. Verify: 1.1 green; `[web-student-content/R3-S9]`, the other `R3-S10` runs, `R4-S14`, `R9-S3`, `R9-S4`, `R4-S11` stay green unchanged in Vitest and `e2e/studentLesson.spec.ts`.
+- [x] 1.1 Add the failing test `[web-student-content/R3-S15]` in `frontend/src/pages/StudentLessonPage.test.tsx` (both "Try again" buttons; 200, 500, 404; focus moved to "Teachers"), and a run of `[web-student-content/R3-S10]` there: the retry answers a lesson with no parts and the answers request fails. Verify: all three outcomes of R3-S15 fail today (200 and 404 with focus on the h1, 500 with focus on "Try again"), and the R3-S10 run fails with focus on `<body>`.
+- [x] 1.2 Fix it with design decision 1. Verify: 1.1 green; `[web-student-content/R3-S9]`, the other `R3-S10` runs, `R4-S14`, `R9-S3`, `R9-S4`, `R4-S11` stay green unchanged in Vitest and `e2e/studentLesson.spec.ts`.
 
 ## 2. Checks of malformed answers (#971)
 
