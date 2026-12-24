@@ -49,6 +49,13 @@ Neither the single nor the bulk endpoint bounds these refused lookups.
   nothing (spec-critic-2 F8). Gradle ran in the local `eclipse-temurin:25-jdk` container with the Docker socket
   mounted and `TESTCONTAINERS_HOST_OVERRIDE=host.docker.internal`, as in PR #1042 (no local JDK). No existing test
   changed.
+- **D11** (pass 2, decided by the code orchestrator on the engineer's delegation, from a researcher's options): task
+  3.1 asks for a unit check of `max-keys` that the pass-1 tests do not cover (reviewer-4 F4), so pass 2 adds one new
+  test file, `TeacherLookupLimiterTest` (d586156b7); no approved or existing test is edited. Rejected: a comment-only
+  edit of an approved test to take the re-approval path (it exists only to pass the check), and leaving F4 open. The
+  tests gate is requested again for d586156b7 alone; its tests pass at the head (they come after the code), so its
+  reviewer report (reviewer-5) has no `red` field, and `gate-check` may refuse it: then the engineer decides. Undo:
+  delete the file.
 
 ## Research
 
