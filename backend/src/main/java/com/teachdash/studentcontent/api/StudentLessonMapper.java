@@ -25,7 +25,8 @@ public final class StudentLessonMapper {
 												item.type(),
 												item.title(),
 												item.content(),
-												item.hint()))
+												item.hint(),
+												item.maxAttempts()))
 										.toList()))
 						.toList());
 	}

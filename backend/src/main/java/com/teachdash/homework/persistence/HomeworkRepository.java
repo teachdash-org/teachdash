@@ -86,6 +86,27 @@ public class HomeworkRepository {
 				.list());
 	}
 
+	/** True when the current homework of the item (as in {@link #findLockedItems}) is returned with the item redo. */
+	public boolean isRedoItem(UUID studentId, UUID itemId) {
+		return jdbc.sql("""
+				select exists (
+				    select 1
+				    from (
+				        select h.status, i.state
+				        from homework_items i
+				        join homework h on h.id = i.homework_id
+				        where h.student_id = :studentId and i.item_id = :itemId
+				        order by h.created_at desc, h.id asc
+				        limit 1
+				    ) current
+				    where status = 'returned' and state = 'redo')
+				""")
+				.param("studentId", studentId)
+				.param("itemId", itemId)
+				.query(Boolean.class)
+				.single();
+	}
+
 	/** True when the student is assigned to the course; the assignment row stays locked FOR UPDATE until the commit. */
 	public boolean lockAssignmentForUpdate(UUID courseId, UUID studentId) {
 		return jdbc.sql("""

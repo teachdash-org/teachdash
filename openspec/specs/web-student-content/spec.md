@@ -455,7 +455,7 @@ An answered item SHALL show its result once as an icon and a word (correct, wron
 - **AND** the two inputs still hold "cat" and "dog"
 
 ### Requirement: R6 The teacher's verdict and comment on the result
-A correct or wrong result the teacher checked SHALL show a line under the result word saying so, with its date. A teacher's comment SHALL show at the end of the result block, with its date, whatever the result is. Both are plain text, never clipped, never repeat the result word, and are gone once a new send replaces the answer.
+A correct or wrong result the teacher checked SHALL show a line under the result word saying so, with its date. A teacher's comment SHALL show at the end of the result block, with its date, whatever the result is. Both are plain text, never clipped, never repeat the result word, and are gone once a new send replaces the answer. The comment text is at most 50ch wide, so its lines hold about 80 characters at most.
 
 #### Scenario: web-student-content/R6-S1 A checked result shows the verdict line under the word
 - **GIVEN** (a component test, browser time zone UTC, UI language `en`) free-text answers entries with `result` `wrong`, `checkedAt` "2026-12-21T09:30:00Z", and with `result` `correct` and the same `checkedAt`
@@ -511,6 +511,12 @@ A correct or wrong result the teacher checked SHALL show a line under the result
 - **WHEN** the student opens the lesson
 - **THEN** the item shows "Not correct", the line "Checked by your teacher on" and the date of the check, computed in the test with the same `Intl.DateTimeFormat` options (`dateStyle: 'long'`, UI language) in the browser's time zone, and the comment box with "See the second sentence" and its date
 - **AND** after the student sends a new answer the block reads "Waiting for the teacher" with no verdict line and no box
+
+#### Scenario: web-student-content/R6-S10 A long comment keeps a readable line length
+- **GIVEN** (Playwright against the real backend, desktop 1280x800, UI language `en` in one run and `ru` in another) a free-text answer with the teacher's comment of several long sentences, about 900 characters in paragraphs
+- **WHEN** the student opens the lesson
+- **THEN** the comment text is no wider than `50ch` of its own font
+- **AND** the box still spans the full text column as web-student-content/R7-S2 says, with the fill and padding of web-student-content/R6-S2
 
 ### Requirement: R7 The verdict and the comment in Russian, on phones and by keyboard
 With the UI language `ru` the verdict line and the comment SHALL read in Russian in neutral tone (`design-code.md` "Copy and languages"). They SHALL fit 360 and 320 CSS px and 200% zoom in both languages, add no tab stop, heading, ARIA role or live region, and read in the order of the result word, the verdict line, the rows and the comment.

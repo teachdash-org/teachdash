@@ -155,6 +155,7 @@ class StudentHomeworkReadApiTest extends StudentHomeworkApiTest {
 		for (JsonNode item : items) {
 			assertEquals(STUDENT_ITEM_KEYS, keysOf(item));
 			assertTrue(item.get("hint").isNull());
+			assertTrue(item.get("maxAttempts").isNull());
 			assertTrue(item.get("available").asBoolean());
 		}
 		assertEquals(List.of(forest.toString(), voice.toString(), house.toString()),
@@ -239,6 +240,7 @@ class StudentHomeworkReadApiTest extends StudentHomeworkApiTest {
 		assertEquals("Articles", second.get("lessonTitle").asString());
 		assertFalse(second.get("available").asBoolean());
 		assertTrue(second.get("hint").isNull());
+		assertTrue(second.get("maxAttempts").isNull());
 		assertTrue(second.get("content").isNull());
 		assertTrue(second.get("answer").isNull());
 		assertEquals("redo", second.get("state").asString());
@@ -310,6 +312,81 @@ class StudentHomeworkReadApiTest extends StudentHomeworkApiTest {
 		}
 	}
 
+	@Test
+	@DisplayName("[homework/R4-S8] A homework item carries the attempt limit and its answer the attempts")
+	void aHomeworkItemCarriesTheLimitAndItsAnswerTheAttempts() {
+		// given an English and a Russian homework, each with an answered limited and unlimited item, and a limited one of a closed lesson
+		UUID teacher = createTeacher("a@example.com", TEACHER_PASSWORD);
+		UUID english = createCourse(teacher, "English B1", "en", "en");
+		UUID russian = createCourse(teacher, "Литература 9 класс", "ru", null);
+		UUID anna = assignedStudent(teacher, english, "Anna Smith", "anna@example.com");
+		assignCourse(russian, anna);
+		Limited englishHomework = limitedHomework(teacher, english, anna, "cat", "dog");
+		Limited russianHomework = limitedHomework(teacher, russian, anna, "кот", "пёс");
+		UUID shut = createLesson(teacher, english, "Shut", 2);
+		UUID shutItem = createGapFillItem(teacher, createPart(teacher, shut, "Part", 1), "Shut", 1, 1, gap("cat"));
+		setMaxAttempts(shutItem, 2);
+		createAnswer(anna, shutItem, "wrong", "[\"dog\"]");
+		addHomeworkItem(englishHomework.homework(), shutItem, 3, "todo");
+		createAccess(english, anna, shut);
+		closeLesson(english, anna, shut);
+		TestClient student = loggedInAs("anna@example.com");
+		TestClient teacherClient = loggedInAs("a@example.com");
+
+		// when the student reads both homeworks and teacher A reads them
+		List<Limited> both = List.of(englishHomework, russianHomework);
+		List<Response> studentReads = both.stream().map(h -> readHomework(student, h.homework())).toList();
+		List<Response> teacherReads = both.stream()
+				.map(h -> teacherClient.get(homeworkPath(h.course(), anna, h.homework())))
+				.toList();
+
+		// then each open student item and its answer carry the limit, and the closed one neither
+		JsonNode closed = okHomework(studentReads.get(0)).get("items").get(2);
+		assertEquals(json("null"), closed.get("maxAttempts"));
+		assertEquals(json("null"), closed.get("answer"));
+		for (Response read : studentReads) {
+			JsonNode items = okHomework(read).get("items");
+			assertLimit(items.get(0), "2");
+			assertLimit(items.get(1), "null");
+		}
+		// and the teacher's entries have both and the items themselves no maxAttempts
+		for (int i = 0; i < both.size(); i++) {
+			teacherReads.get(i).then().statusCode(200);
+			JsonNode items = tree(teacherReads.get(i)).get("items");
+			assertEquals(i == 0 ? 3 : 2, items.size());
+			List<String> limits = i == 0 ? List.of("2", "null", "2") : List.of("2", "null");
+			for (int k = 0; k < items.size(); k++) {
+				assertEquals(HOMEWORK_READ_ITEM_KEYS, keysOf(items.get(k)));
+				assertEquals(json("1"), items.get(k).get("answer").get("attempts"));
+				assertEquals(json(limits.get(k)), items.get(k).get("answer").get("maxAttempts"));
+			}
+		}
+	}
+
+	private static void assertLimit(JsonNode item, String maxAttempts) {
+		assertEquals(json(maxAttempts), item.get("maxAttempts"));
+		assertEquals(json("1"), item.get("answer").get("attempts"));
+		assertEquals(json(maxAttempts), item.get("answer").get("maxAttempts"));
+	}
+
+	private record Limited(
+			UUID course,
+			UUID homework) {
+	}
+
+	/** An open lesson with an answered item limited to 2 and an answered one without a limit, in a new homework. */
+	private Limited limitedHomework(UUID teacher, UUID course, UUID student, String word, String wrong) {
+		UUID lesson = createLesson(teacher, course, "Lesson", 1);
+		createAccess(course, student, lesson);
+		UUID part = createPart(teacher, lesson, "Part", 1);
+		UUID limited = createGapFillItem(teacher, part, "One", 1, 1, gap(word));
+		UUID free = createGapFillItem(teacher, part, "Two", 2, 1, gap(word));
+		setMaxAttempts(limited, 2);
+		createAnswer(student, limited, "wrong", "[\"" + wrong + "\"]");
+		createAnswer(student, free, "wrong", "[\"" + wrong + "\"]");
+		return new Limited(course, homeworkOf(teacher, course, student, "new", limited, free));
+	}
+
 	/** A homework with its course, lesson, items in position order and their hints, null for none. */
 	private record Hinted(
 			UUID course,
@@ -339,5 +416,6 @@ class StudentHomeworkReadApiTest extends StudentHomeworkApiTest {
 		assertEquals(lessonItem.get("title"), item.get("title"));
 		assertEquals(lessonItem.get("hint"), item.get("hint"));
 		assertEquals(lessonItem.get("content"), item.get("content"));
+		assertEquals(lessonItem.get("maxAttempts"), item.get("maxAttempts"));
 	}
 }
