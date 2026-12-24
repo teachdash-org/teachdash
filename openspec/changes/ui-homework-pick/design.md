@@ -106,7 +106,7 @@ Lesson page:
 Dialog:
 
 - Students loading ("Loading…" in the field's kept space), none (text and "Go to the course"), failed without a kept student (alert with "Try again" in the primary's place). With a kept student the field keeps showing it while the lists are read again; when the students read fails, the form and "Add to homework" stay and the danger message `homeworkDialog.studentsFailed` with its own secondary "Try again" stands under "Student", as the homework list failure does under "Homework" (D39).
-- Homework list loading (muted "Loading…" under the select, in a line that keeps its height when empty (D44), "New homework" usable unless a homework is kept), failed (alert with "Try again"), 404 (students read again).
+- Homework list loading (muted "Loading…" under the select, in a line that keeps its height when empty but not when the list failed (D44), "New homework" usable unless a homework is kept), failed (alert with "Try again"), 404 (students read again).
 - Form: "New homework" with three fields, an existing one with none; the body scrolls.
 - Field errors: student required, bad date, server 400.
 - Submitting: primary busy "Adding…", width kept; fields, "Cancel" and close disabled.
