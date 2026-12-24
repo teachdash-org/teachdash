@@ -16,6 +16,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.web.firewall.RequestRejectedException;
 import org.springframework.validation.FieldError;
 import org.springframework.validation.method.ParameterErrors;
 import org.springframework.validation.method.ParameterValidationResult;
@@ -85,6 +86,16 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 	@ExceptionHandler(InvalidParameterException.class)
 	ResponseEntity<ProblemDetail> handleRefusedParameters() {
 		log.warn("Request parameters refused by the container");
+		return ResponseEntity.badRequest().body(problem(HttpStatus.BAD_REQUEST, "MALFORMED_REQUEST"));
+	}
+
+	/**
+	 * A request the security firewall rejects, such as a form field name it refuses. The exception message quotes the
+	 * sent name, so neither it nor the exception is logged.
+	 */
+	@ExceptionHandler(RequestRejectedException.class)
+	ResponseEntity<ProblemDetail> handleRejectedRequest() {
+		log.warn("Request rejected by the firewall");
 		return ResponseEntity.badRequest().body(problem(HttpStatus.BAD_REQUEST, "MALFORMED_REQUEST"));
 	}
 

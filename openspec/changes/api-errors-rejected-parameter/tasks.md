@@ -10,7 +10,7 @@
 
 ## 3. Backend
 
-- [ ] 3.1 Add the `RequestRejectedException` handler to `ApiExceptionHandler` (design decision 1). Done when R5-S1 and R5-S2 pass, the full backend suite and `scripts/check-scenario-coverage.sh` are green, and no log call holds the exception or the sent text.
+- [x] 3.1 Add the `RequestRejectedException` handler to `ApiExceptionHandler` (design decision 1). Done when R5-S1 and R5-S2 pass, the full backend suite and `scripts/check-scenario-coverage.sh` are green, and no log call holds the exception or the sent text.
 
 ## 4. Review
 
