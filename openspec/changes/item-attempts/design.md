@@ -113,7 +113,7 @@ No change (proposal, Impact).
 - [A payload edit keeps the counter and a stored `correct`, so the edited item stays refused] -> the issue's rule; the teacher clears the limit or resets the answer.
 - [Hidden answers stay hidden in a completed homework with attempts left] -> accepted (Clarification 12).
 - [A used-up `redo` item shows the accepted answers while it still takes submits] -> the issue: the reveal rule of R8 is unchanged under the exemption.
-- [The frontend shows the homework text for the new 409] -> limits are API only until the UI issue.
+- [For the new 409 the frontend shows the homework text, makes the item read-only and hides its "Restart" until a reload] -> limits are API only until the UI issue.
 
 ## Migration Plan
 

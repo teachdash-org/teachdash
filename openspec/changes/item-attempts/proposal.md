@@ -88,7 +88,7 @@ Candidates left unchanged because their text stays true:
 
 - Backend: items, answers, homework, studentcontent; migration `V49` (number checked against `origin/main` before the code gate).
 - API: two new endpoints; new properties `maxAttempts` and `attempts`; new error code `NO_ATTEMPTS_LEFT`.
-- Frontend: none. Its mappers drop new fields and accept null `acceptedAnswers` and `marks`. `frontend/src/ui/AnswerFrame.tsx:249-252` shows the "in homework you sent" text for any 409, also for the new one; the UI issue (#596) handles it. Until then limits can be set only through the API.
+- Frontend: none. Its mappers drop new fields and accept null `acceptedAnswers` and `marks`. `frontend/src/ui/AnswerFrame.tsx:220-223` treats any 409 as a locked item, also the new one: it shows the "in homework you sent" text, makes the item read-only and hides its "Restart" until a reload; the UI issue (#596) handles it. Until then limits can be set only through the API.
 
 ## Out of scope
 
