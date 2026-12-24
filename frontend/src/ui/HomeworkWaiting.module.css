@@ -11,6 +11,8 @@
 .marker {
   padding-block-start: var(--space-adjacent);
   font-variant-numeric: tabular-nums;
+  /* In the narrow column the number does not stand alone on the second line. */
+  text-wrap: balance;
 }
 
 /* The one-course link and the line over several links: the icon beside the first line. */
