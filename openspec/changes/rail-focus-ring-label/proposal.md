@@ -52,4 +52,4 @@ None.
 
 ## Impact
 
-`frontend/src/ui/Rail.module.css`, `.agents/design/design-code.md`, `frontend/e2e/rail.spec.ts`, `frontend/e2e/railMore.spec.ts`. No API, dependency, i18n, markup, backend or migration change.
+`frontend/src/ui/Rail.module.css`, `.agents/design/design-code.md`, `frontend/e2e/rail.spec.ts`, `frontend/e2e/railMore.spec.ts`, `frontend/e2e/layout.ts` (the `iconRing` helper both specs use). No API, dependency, i18n, markup, backend or migration change.
