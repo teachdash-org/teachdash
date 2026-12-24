@@ -537,8 +537,8 @@ class SubmitAnswerTest extends AnswersApiTest {
 	}
 
 	@Test
-	@DisplayName("[answers/R2-S13] A body over 64 KiB is refused before the lookup")
-	void aBodyOver64KibIsRefusedBeforeTheLookup() {
+	@DisplayName("[answers/R2-S13] A body over 64 KiB is refused after the lookup")
+	void aBodyOver64KibIsRefusedAfterTheLookup() {
 		// given a logged-in student with a lesson "Open" open for them holding a gap-fill item and a theory item, and a lesson "Shut" closed for them holding a gap-fill item
 		Open open = openGapFill("Anna", "anna@example.com", gap("cat"));
 		UUID theory = createItem(open.teacher(), open.part(), "theory", allTypePayloads().get("theory"), 2, "Rule");
@@ -553,11 +553,12 @@ class SubmitAnswerTest extends AnswersApiTest {
 		String exact = valid + " ".repeat(65536 - valid.length());
 		String over = valid + " ".repeat(65537 - valid.length());
 		Response accepted = submitRaw(student, open.course(), open.lesson(), open.item(), exact);
-		List<Response> refused = List.of(
-				submitRaw(student, open.course(), open.lesson(), open.item(), over),
+		List<Response> missing = List.of(
 				submitRaw(student, open.course(), open.lesson(), theory, over),
 				submitRaw(student, open.course(), open.lesson(), UUID.randomUUID(), over),
-				submitRaw(student, open.course(), shutLesson, shutItem, over),
+				submitRaw(student, open.course(), shutLesson, shutItem, over));
+		List<Response> refused = List.of(
+				submitRaw(student, open.course(), open.lesson(), open.item(), over),
 				submitRaw(student, open.course(), open.lesson(), open.item(), "application/x-www-form-urlencoded",
 						over),
 				submitRaw(student, open.course(), open.lesson(), open.item(), "multipart/form-data; boundary=zqbound",
@@ -566,7 +567,7 @@ class SubmitAnswerTest extends AnswersApiTest {
 
 		// then the first response is 200
 		accepted.then().statusCode(200);
-		// and the other six (the last two with the content types application/x-www-form-urlencoded and multipart/form-data) are 413 FILE_TOO_LARGE with limitBytes 65536, no errors property and equal bodies
+		// and the three to the item of "Open" (the last two with the content types application/x-www-form-urlencoded and multipart/form-data) are 413 FILE_TOO_LARGE with limitBytes 65536, no errors property and equal bodies
 		for (Response response : refused) {
 			response.then().statusCode(413)
 					.body("code", equalTo("FILE_TOO_LARGE"))
@@ -577,6 +578,8 @@ class SubmitAnswerTest extends AnswersApiTest {
 		for (Response response : refused) {
 			assertEquals(first, bodyOf(response));
 		}
+		// and the 65537 bytes to the theory item, the unknown id and the item of "Shut" are 404 with equal bodies
+		assertAllTheSameNotFound(missing);
 		// and answers has only the row of the first submit
 		assertEquals(Set.of(answerKey(open.student(), open.item())), answerKeys());
 	}

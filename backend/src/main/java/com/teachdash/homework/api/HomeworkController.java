@@ -16,8 +16,8 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.teachdash.answers.api.AnswerRequestBody;
 import com.teachdash.answers.api.dto.TeacherAnswerResponse;
+import com.teachdash.common.RequestBodyText;
 import com.teachdash.homework.api.dto.HomeworkItemResponse;
 import com.teachdash.homework.api.dto.HomeworkListEntry;
 import com.teachdash.homework.api.dto.HomeworkResponse;
@@ -45,7 +45,7 @@ class HomeworkController {
 			HttpServletRequest request,
 			Principal principal) {
 		HomeworkView created = homework.create(UUID.fromString(principal.getName()), courseId, studentId,
-				AnswerRequestBody.read(request));
+				RequestBodyText.read(request));
 		return ResponseEntity.status(HttpStatus.CREATED).cacheControl(CacheControl.noStore())
 				.body(toWriteResponse(created));
 	}
@@ -133,7 +133,7 @@ class HomeworkController {
 			HttpServletRequest request,
 			Principal principal) {
 		HomeworkView patched = homework.patch(UUID.fromString(principal.getName()), courseId, studentId, homeworkId,
-				AnswerRequestBody.read(request));
+				RequestBodyText.read(request));
 		return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(toWriteResponse(patched));
 	}
 
@@ -180,7 +180,7 @@ class HomeworkController {
 			HttpServletRequest request,
 			Principal principal) {
 		homework.setItemState(UUID.fromString(principal.getName()), courseId, studentId, homeworkId, itemId,
-				AnswerRequestBody.read(request));
+				RequestBodyText.read(request));
 		return ResponseEntity.noContent().build();
 	}
 
@@ -192,7 +192,7 @@ class HomeworkController {
 			HttpServletRequest request,
 			Principal principal) {
 		homework.returnHomework(UUID.fromString(principal.getName()), courseId, studentId, homeworkId,
-				AnswerRequestBody.read(request));
+				RequestBodyText.read(request));
 		return ResponseEntity.noContent().build();
 	}
 
@@ -204,7 +204,7 @@ class HomeworkController {
 			HttpServletRequest request,
 			Principal principal) {
 		homework.completeHomework(UUID.fromString(principal.getName()), courseId, studentId, homeworkId,
-				AnswerRequestBody.read(request));
+				RequestBodyText.read(request));
 		return ResponseEntity.noContent().build();
 	}
 }

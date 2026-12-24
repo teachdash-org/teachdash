@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.teachdash.answers.api.AnswerRequestBody;
+import com.teachdash.common.RequestBodyText;
 import com.teachdash.vocabulary.api.dto.VocabularyEntryResponse;
 import com.teachdash.vocabulary.api.dto.WordlistAddResponse;
 import com.teachdash.vocabulary.domain.WordlistAddService;
@@ -26,7 +26,7 @@ class WordlistAddController {
 		this.service = service;
 	}
 
-	/** The body is read as text and parsed by the service after the access checks, so a broken body to a hidden item is 404. */
+	/** The body is read as text and refused or parsed by the service after the access checks, so a broken or over-limit body to a hidden item is 404. */
 	@PostMapping("/api/student/courses/{courseId}/lessons/{lessonId}/items/{itemId}/vocabulary")
 	ResponseEntity<WordlistAddResponse> add(
 			@PathVariable UUID courseId,
@@ -35,7 +35,7 @@ class WordlistAddController {
 			HttpServletRequest request,
 			Principal principal) {
 		UUID studentId = UUID.fromString(principal.getName());
-		Result result = service.add(studentId, courseId, lessonId, itemId, AnswerRequestBody.read(request));
+		Result result = service.add(studentId, courseId, lessonId, itemId, RequestBodyText.read(request));
 		return ResponseEntity.ok()
 				.cacheControl(CacheControl.noStore())
 				.body(new WordlistAddResponse(
