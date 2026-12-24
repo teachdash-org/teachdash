@@ -45,6 +45,9 @@ No question was put to the engineer. Decisions 1-12 are **decided by the main ag
 24. Accepted from the spec-writer: returning to the current course resets the lesson; with no lesson chosen the primary reads "Continue"; opening a move dialog clears the status of the last move.
 25. "Lesson" is disabled while no course is chosen, as "Part" is while no lesson is chosen. After a move 404 a current course that is gone shows the lesson page's not-found state whatever course is chosen, because the page itself is gone.
 26. **Decisions to check.** A 404 of the current course's lessons request (the teacher returns to a current course deleted elsewhere) is shown as a gone course, not as the not-found state. It is the third finding of one class in the critique, so by the workflow's rule it is not fixed here but filed with its root cause as #1024.
+27. **Decisions to check.** Existing tests changed beyond decision 15, all because of the fourth head button and with no assertion dropped: `ui/EditorPane.test.tsx` R3-S5 (a fourth `false`), `LessonPage.test.tsx` R3-S3 and three head loops, `e2e/itemsPhone.spec.ts` R3-S3 and S4, `e2e/items.spec.ts` R3-S10, S24, S26 and S31. In `items.spec.ts` R3-S2 "ru, tree hidden, fits" became "wraps" (with `en`, tree hidden, as the run that fits) and in R3-S27 "level with the right edge at 1280" became "under the title", as the approved delta of R3 says. A fresh reviewer checks this diff.
+28. Measured in the code phase (decision 10): the head needs 598 px in `en` and 701 px in `ru`. It wraps in `en` at 1024 and at 1280 with the tree, in `ru` also at 1280 with the tree hidden and at 1440 with the tree. R3-S1, S2 and S27 are true as written.
+29. Two clauses of R17 were corrected to what is built, before the code review: in S18 a gone course or lesson comes only from the confirm step (the first step sends only inside the current lesson); in S4 a choice removes the alert only where a select is enabled.
 
 ## Research
 

@@ -34,7 +34,7 @@ The editor head's "Move" SHALL open a dialog with selects of course, lesson and 
 - **AND** the select whose list failed is disabled and shows its placeholder ("Choose a course…", "Choose a lesson…" or "Choose a part…"), not "Loading…"; "Part" is disabled while no lesson is chosen
 - **AND** while the retry is pending "Try again" has `aria-disabled="true"`, keeps focus and ignores presses, and a retry that fails keeps the alert
 - **AND** after a successful retry the alert goes, the primary button is back, and focus moves to "Course" if it is on "Try again" or "Cancel"
-- **AND** choosing another course or lesson removes the alert and loads that choice
+- **AND** choosing another course or lesson, where its select is enabled ("Course" in the second run, "Course" and "Lesson" in the third), removes the alert and loads that choice
 
 #### Scenario: web-content-structure/R17-S5 No other part, no lesson, and a press with nothing chosen
 - **GIVEN** the current lesson with only the item's part, another lesson with no part, and a matching course with no lesson
@@ -119,7 +119,7 @@ The editor head's "Move" SHALL open a dialog with selects of course, lesson and 
 - **AND** closing shows the gone path of web-content-items R3-S21 and R3-S28: the alert "This item no longer exists. The list has been updated.", the row removed, the lists requested again and focus on a neighbour
 
 #### Scenario: web-content-structure/R17-S18 The chosen course, lesson or part is gone
-- **GIVEN** the move answered 404 `NOT_FOUND`, one per run because the chosen course, the chosen lesson (of the current course in one run, of another course in a second) or the chosen part was deleted elsewhere, from the first step and from the confirm step
+- **GIVEN** the move answered 404 `NOT_FOUND`, one per run because the chosen course, the chosen lesson (of the current course in one run, of another course in a second) or the chosen part was deleted elsewhere: the chosen part from the first step and from the confirm step, a chosen course or lesson from the confirm step
 - **WHEN** the answer arrives
 - **THEN** the lists are read again, the target first, and the first step is shown with the gone select back to its placeholder, also when exactly one candidate is left (the selects under it reset), its list updated and focus on it
 - **AND** an alert stands above the buttons: "“English B2” no longer exists. The list has been updated." for a course, "That choice no longer exists. The list has been updated." for a lesson or part
