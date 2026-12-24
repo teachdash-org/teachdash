@@ -20,7 +20,7 @@ Goals: the counts on the Students page (proposal). Non-goals: the proposal's "Ou
 8. **`PageHeader`** gets one optional prop, `summary?: ReactNode` (null while there is nothing to show), placed after the count. When the prop is passed, the action takes its own line below 64rem (`flex-basis: 100%`), so the summary's arrival moves nothing. Pages that do not pass it are unchanged.
 9. **`TextLink`** gets `ariaLabel`. No existing caller changes.
 10. **Failure line**: `Text` (`live`) in `PageContent` above the table. It is not rendered before a failure; at the first one it is mounted empty (if the list has not loaded, when the line becomes due) and its text is set in a later render; it then stays, empty when no line is due (Clarifications 15). No `ui/Text` change is expected.
-11. **Tests**: Vitest in `StudentsPage.test.tsx` (and `api/homework` tests) for R17-S2 to S4, S6 to S15 and R18-S1. Playwright in a new `e2e/studentsHomework.spec.ts` for R17-S1 (real stack: `seedStudent`, the teacher's homework `POST` with `itemIds`, the student's `send`, as `studentLesson.spec.ts`), R17-S5 and R18-S2 to S5 (real teacher, the list and count mocked).
+11. **Tests**: Vitest in a new `StudentsHomework.test.tsx` (and `api/homework` tests) for R17-S2 to S4, S6 to S15 and R18-S1. Playwright in a new `e2e/studentsHomework.spec.ts` for R17-S1 (real stack: `seedStudent`, the teacher's homework `POST` with `itemIds`, the student's `send`, as `studentLesson.spec.ts`), R17-S5 and R18-S2 to S5 (real teacher, the list and count mocked).
 
 No new dependency. No Flyway migration.
 
