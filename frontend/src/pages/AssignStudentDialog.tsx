@@ -13,25 +13,10 @@ import { StatusMessage } from '../ui/StatusMessage'
 import { Text } from '../ui/Text'
 import { TextLink } from '../ui/TextLink'
 import { useFieldErrors } from '../ui/useFieldErrors'
+import { studentLabels } from './studentLabels'
 import { useSubmit } from './useSubmit'
 
 type Phase = 'loading' | 'ready' | 'error' | 'none' | 'all'
-
-// The label is the name; the email is added only where the name is repeated in the list.
-function optionLabels(students: Student[]) {
-  const counts = new Map<string, number>()
-  for (const student of students) {
-    counts.set(student.name, (counts.get(student.name) ?? 0) + 1)
-  }
-  return Object.fromEntries(
-    students.map((student) => [
-      student.id,
-      (counts.get(student.name) ?? 0) > 1
-        ? `${student.name} (${student.email})`
-        : student.name,
-    ]),
-  )
-}
 
 // The dialog that assigns one of the teacher's students who is not assigned yet. The list
 // loads when it opens (every page, minus the ids the page held). After the PUT answers 204 it
@@ -215,7 +200,7 @@ export function AssignStudentDialog({
                 ariaRequired
                 value={choice}
                 options={offered.map((student) => student.id)}
-                labels={optionLabels(offered)}
+                labels={studentLabels(offered)}
                 error={errors.student}
                 inputRef={selectRef}
                 disabled={submitting}

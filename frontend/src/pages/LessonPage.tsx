@@ -72,6 +72,8 @@ import {
   DeletePartDialog,
   RenamePartDialog,
 } from './PartDialogs'
+import { HomeworkDialog } from './HomeworkDialog'
+import { EMPTY_HOMEWORK_DRAFT, type HomeworkDraft } from './homeworkDraft'
 import { DeleteItemDialog, DiscardChangesDialog } from './ItemDialogs'
 import { CreateLessonDialog, RenameLessonDialog } from './LessonDialogs'
 import { ownLinkState } from './linkState'
@@ -131,6 +133,7 @@ type Status =
       title: string
     }
   | { kind: 'moved'; title: string; position: number; total: number }
+  | { kind: 'homework'; name: string; count: number }
   | { kind: 'gone' }
   | { kind: 'error' }
 
@@ -379,6 +382,12 @@ function LessonView({
     kind: SelectBarMessage
     count: number
   }>()
+  // The homework dialog of web-homework R2, and what it holds while the mode is on.
+  const [homeworkDialog, setHomeworkDialog] = useState<{
+    opener: HTMLButtonElement
+  }>()
+  const [homeworkDraft, setHomeworkDraft] =
+    useState<HomeworkDraft>(EMPTY_HOMEWORK_DRAFT)
   const selectButton = useRef<HTMLButtonElement>(null)
   // "Cancel selection": the last focus fallback of the mode, where "Add part" is outside it.
   const cancelSelect = useRef<HTMLButtonElement>(null)
@@ -401,6 +410,7 @@ function LessonView({
     setRenamingLesson(undefined)
     setDeletingItem(undefined)
     setDiscarding(undefined)
+    setHomeworkDialog(undefined)
   }
 
   // The course, the lessons and the parts load together. A 404 from any is the not-found
@@ -1823,7 +1833,8 @@ function LessonView({
     creatingLesson ||
     renamingLesson ||
     deletingItem ||
-    discarding,
+    discarding ||
+    (selecting && homeworkDialog),
   )
   useLayoutEffect(() => {
     dialogOpen.current = anyDialog
@@ -1917,6 +1928,8 @@ function LessonView({
     pickers.finish()
     setTicked(new Set())
     setBarMessage(undefined)
+    setHomeworkDialog(undefined)
+    setHomeworkDraft(EMPTY_HOMEWORK_DRAFT)
     setAnnouncement('')
     setSelectMode({ cleared: itemInAddress === undefined })
     if (itemInAddress !== undefined) removeItemFromAddress()
@@ -1938,13 +1951,21 @@ function LessonView({
     })
   }
 
-  function onAddToHomework() {
+  function onAddToHomework(event: MouseEvent<HTMLButtonElement>) {
     const count = selectedIds.length
     if (count === 0) setBarMessage({ kind: 'none', count })
     else if (count > ITEMS_PER_HOMEWORK) {
       setBarMessage({ kind: 'tooMany', count })
-    }
-    // With 1 to 50 ticked the dialog of web-homework R2 opens here, with `selectedIds`.
+    } else setHomeworkDialog({ opener: event.currentTarget })
+  }
+
+  // Every item was added: the dialog and the mode end, and the page says what happened.
+  function onHomeworkAdded(name: string, count: number) {
+    setHomeworkDialog(undefined)
+    setSelectMode(undefined)
+    setAnnouncement('')
+    setStatus({ kind: 'homework', name, count })
+    pendingFocus.set(() => selectButton.current?.focus())
   }
 
   useLayoutEffect(() => {
@@ -2945,17 +2966,20 @@ function LessonView({
                 listError &&
                 status.kind !== 'gone' &&
                 status.kind !== 'error' &&
-                status.kind !== 'lessonRenamed'
+                status.kind !== 'lessonRenamed' &&
+                status.kind !== 'homework'
               )
                 ? status.kind === 'gone'
                   ? t('parts.errors.gone')
                   : status.kind === 'error'
                     ? t('errors.generic')
-                    : status.kind === 'moved'
-                      ? t('parts.moved', status)
-                      : status.kind === 'lessonRenamed'
-                        ? t('lessons.renamed', { title: status.title })
-                        : t(`parts.${status.kind}`, { title: status.title })
+                    : status.kind === 'homework'
+                      ? t('homeworkDialog.success', status)
+                      : status.kind === 'moved'
+                        ? t('parts.moved', status)
+                        : status.kind === 'lessonRenamed'
+                          ? t('lessons.renamed', { title: status.title })
+                          : t(`parts.${status.kind}`, { title: status.title })
                 : undefined}
             </StatusMessage>
             {listError ? (
@@ -3214,6 +3238,18 @@ function LessonView({
             )}
           </>
         )}
+        {selecting && homeworkDialog ? (
+          <HomeworkDialog
+            courseId={courseId}
+            itemIds={selectedIds}
+            lang={contentLang}
+            draft={homeworkDraft}
+            setDraft={setHomeworkDraft}
+            opener={homeworkDialog.opener}
+            onCancel={() => setHomeworkDialog(undefined)}
+            onAdded={onHomeworkAdded}
+          />
+        ) : null}
         {creating ? (
           <CreatePartDialog
             courseId={courseId}
