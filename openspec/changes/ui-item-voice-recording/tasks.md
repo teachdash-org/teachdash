@@ -51,6 +51,13 @@ Frontend only: no "Failing tests" section and no test review. Each group lands i
 - [x] 6.3 Capture the final shots of design.md "Shot list" (1280x800) by `.agents/zshots.md`, every state of the table once.
 - [x] 6.4 Write the live-check content of design.md "Live-check items" (LC1 to LC13) for the PR block, and open the follow-up issue for D13 (a precise message for a 400 at `mediaId`) unless an existing issue covers it. (The live-check content is in the PR "Live check" block; D13 is covered by the open issue #701, commented at the clarify phase, so no new issue.)
 
+## 7. Code-gate round 1 fixes
+
+- [x] 7.1 The spec fix: R2-S2, R3-S6, R3-S7 of the delta, design.md (D10, decision 6, table rows 9 and 10, A11y, Layout, Copy with `uploadingButton` and the genitive duration keys, Components and tokens, Shot list, Decisions to check), proposal.md "Code phase decisions".
+- [ ] 7.2 The code and test fixes of code-gate F1 to F5 and visual F1 to F5 (tests: web-item-voice-recording/R2-S6, R3-S4, R3-S6, R3-S12).
+- [ ] 7.3 Retake the touched shots and the new crop `rec-send-active.png`.
+- [ ] 7.4 The targeted Playwright run on the three projects and the full Vitest run.
+
 ## Workflow follow-up
 
 - Code review gate: `code-gate-reviewer` and `visual-reviewer`.

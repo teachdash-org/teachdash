@@ -55,6 +55,23 @@ Each is "decided by the main agent on the engineer's delegation (unattended run)
 - **F10 No backend clause.** The clause "the backend deleted the old file" is dropped from the UI scenario R3-S8 (backend behaviour, item-voice-recording spec).
 - **F11 Shots and live checks.** Two shots are added (a stored recording in the ready state, the interrupted note) and LC4 and LC8 to LC13 name the route and the account.
 
+### Code phase decisions (unattended run)
+
+Each is "decided by the main agent on the engineer's delegation (unattended run)"; the change-orchestrator decided under the unattended rules. Format: question, choice, reason, undo.
+
+- **C1** Chromium fake-device tests: own file `e2e/itemVoiceRecordingDevice.spec.ts`; Playwright refuses `test.use({launchOptions})` in a describe; undo: a project-level launch option.
+- **C2** `ui/ErrorWithRetry` gets an additive `disabled` prop; the busy retry needs it; undo: a local button.
+- **C4** The changed existing test `e2e/items.spec.ts` R2-S4: its last step asserts the create POST with type `voice-recording` instead of the Picture labels draft group; the placement THEN stays proven by `ui/pickerPlacement.test.ts`; checked by `.agents/reports/ui-item-voice-recording/reviewer-1.md` (0 findings); undo: restore the step.
+- **C5** `ui/Button` gets additive `ariaInvalid`/`ariaDescribedBy`, `ui/ErrorWithRetry` `invalid`/`describedBy`; the frame focuses `[aria-invalid="true"]`; undo: set them by a ref.
+- **C6** The key `uploadingButton` ("Uploading…" / «Загрузка…») is the busy label of "Use this recording" (R3-S2); undo: reuse `uploading`.
+- **C7** A divider border on the "Read aloud" box so it shows inside the sunken preview; undo: drop it.
+- **C8** While uploading the aria-invalid mark and the focus go to the upload's quiet "Cancel" (the busy "Use this recording" cannot take focus); R3-S6, design.md decision 6; undo: mark the busy button.
+- **C10** D13's follow-up is the existing issue #701; undo: file a new issue.
+- **Decision 1 (code-gate F8a)** "Record again" is disabled while an upload runs (R3-S2), so R3-S7 has no uploading run and no abort on discard; the unmount abort (R2-S10) is the only abort path; undo: allow it and abort on discard.
+- **Decision 5 (code-gate F6)** "Record" and the recorder's buttons keep their own width and wrap at 360 px (web-client R27-S9 keeps `fullWidth` for the lone submit of three pages); undo: `fullWidth` on a phone.
+- **Decision 6 (code-gate F7)** The neutral notes are a roleless local `<p>` styled like the neutral `StatusMessage`, so `LiveStatus` stays the only announcer; undo: a `StatusMessage` option with no status role.
+- **Also** Russian genitive duration keys after «до» (code-gate F1); the student View follows reading 2 (code-gate F5); the preview's gap is `--space-group` (visual F2, code only); the shot `rec-send-active.png` (visual F4).
+
 ### Readings where the issue and the log are silent (not decisions; each is one line to change)
 
 1. The outline row text is the first non-blank line of the prompt as written (as Written answer); with a blank prompt the row shows the type name alone.
