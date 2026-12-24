@@ -25,8 +25,8 @@ Frontend only: no "Failing tests" section. In every slice the new tests are writ
 
 ## 4. Preview title (#957)
 
-- [ ] 4.1 Add a failing test `[web-content-items/R21-S11]` in `frontend/src/pages/LessonPreviewPage.test.tsx` (beside the runs near line 935): state title "Old", list answers "New"; phone width; failed course or parts request; failed lessons request. Verify: the "New" runs fail because the `h1` reads "Old".
-- [ ] 4.2 Fix the `h1` (design decision 9). Verify: 4.1 green; `R21-S4` and the not-found tests of the preview stay green.
+- [x] 4.1 Add a failing test `[web-content-items/R21-S11]` in `frontend/src/pages/LessonPreviewPage.test.tsx` (beside the runs near line 935): state title "Old", list answers "New"; phone width; failed course or parts request; failed lessons request. Verify: the "New" runs fail because the `h1` reads "Old".
+- [x] 4.2 Fix the `h1` (design decision 9). Verify: 4.1 green; `R21-S4` and the not-found tests of the preview stay green.
 
 ## 5. Final checks
 
