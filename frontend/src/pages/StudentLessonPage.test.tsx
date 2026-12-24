@@ -684,6 +684,108 @@ test('[web-student-content/R3-S10] The lesson fails to load and Try again works'
   }
 })
 
+test('[web-student-content/R3-S10] A retry answering a lesson with no parts while the answers fail moves focus to the h1', async () => {
+  for (const moved of [false, true]) {
+    // given a failed first load
+    backend(failing)
+    const view = open()
+    await screen.findByRole('alert')
+
+    // when the retry answers a lesson with no parts and the answers request fails
+    const held = pending()
+    backend(() => held.promise, { [ANSWERS]: failing })
+    tryAgain().focus()
+    fireEvent.click(tryAgain())
+    const teachers = screen.getByRole('link', { name: en.rail.teachers })
+    if (moved) teachers.focus()
+    held.finish(Response.json({ ...lessonBody, parts: [] }))
+    await screen.findByText(en.studentLesson.empty)
+
+    // then no button is left and focus is on the h1, or where the student moved it
+    expect(screen.queryByRole('button', { name: en.ui.tryAgain })).toBeNull()
+    expect(document.activeElement).toBe(
+      moved ? teachers : screen.getByRole('heading', { level: 1 }),
+    )
+    view.unmount()
+    fetchMock.mockReset()
+  }
+})
+
+test.each([
+  ['lesson', 200],
+  ['lesson', 500],
+  ['lesson', 404],
+  ['answers', 200],
+  ['answers', 500],
+  ['answers', 404],
+] as const)(
+  '[web-student-content/R3-S15] A retry of the %s button answering %i leaves focus where the student moved it',
+  async (button, status) => {
+    // given a failed lesson read or a failed answers read
+    if (button === 'lesson') backend(failing)
+    else backend(lesson, { [ANSWERS]: failing })
+    open()
+    const message =
+      button === 'lesson'
+        ? en.studentLesson.loadFailed
+        : en.studentLesson.answersFailed
+    await screen.findByText(message)
+
+    // when the student presses "Try again" and moves focus while the request runs
+    const held = pending()
+    const heldRoute = () => held.promise
+    const stored = () => Response.json([entryOf('i3', { answer: ['a', 'b'] })])
+    if (button === 'lesson') backend(heldRoute, { [ANSWERS]: stored })
+    else backend(lesson, { [ANSWERS]: heldRoute })
+    tryAgain().focus()
+    fireEvent.click(tryAgain())
+    await waitFor(() =>
+      expect(tryAgain().getAttribute('aria-disabled')).toBe('true'),
+    )
+    const teachers = screen.getByRole('link', { name: en.rail.teachers })
+    teachers.focus()
+    held.finish(
+      status === 200
+        ? button === 'lesson'
+          ? lesson()
+          : stored()
+        : problem(status, status === 404 ? 'NOT_FOUND' : 'INTERNAL_ERROR'),
+    )
+
+    // then the answer is shown and focus stays on "Teachers"
+    if (status === 200) {
+      await screen.findByText('Warm-up')
+      await waitFor(() => expect(screen.queryByText(message)).toBeNull())
+      await waitFor(() =>
+        expect(
+          (screen.getAllByRole('textbox') as HTMLInputElement[]).map(
+            (input) => input.value,
+          ),
+        ).toEqual(['', 'a', 'b']),
+      )
+    } else if (status === 500) {
+      await waitFor(() =>
+        expect(tryAgain().getAttribute('aria-disabled')).toBeNull(),
+      )
+      expect(screen.getByText(message)).toBeTruthy()
+    } else {
+      await screen.findByText(en.studentLesson.notFound)
+    }
+    expect(document.activeElement).toBe(teachers)
+
+    // and the next press, with focus not moved, takes focus as before
+    if (status === 500) {
+      backend()
+      tryAgain().focus()
+      fireEvent.click(tryAgain())
+      await waitFor(() => expect(screen.queryByText(message)).toBeNull())
+      expect(document.activeElement).toBe(
+        screen.getByRole('heading', { level: 1 }),
+      )
+    }
+  },
+)
+
 test('[web-student-content/R3-S11] The reading area is white and holds one centred column of the reading width', () => {
   // the numbers at 1280 and 1920 are measured in the browser (studentLesson.spec.ts)
   const css = readFileSync(
@@ -3610,6 +3712,28 @@ test('[web-student-content/R9-S3] A re-read that fails after the 204 shows the f
   )
   await screen.findByText(en.studentLesson.loadFailed)
   await waitForFocus(() => screen.getByRole('button', { name: 'Try again' }))
+})
+
+test('[web-student-content/R9-S3] A re-read of a lesson with no parts and no answers after the 204 moves focus to the h1', async () => {
+  let removed = false
+  await openLessonWith(
+    () =>
+      removed ? problem(500, 'INTERNAL_ERROR') : Response.json(answeredAB()),
+    {},
+    () =>
+      removed ? Response.json({ ...lessonBody, parts: [] }) : restartLesson(),
+  )
+  deleting(() => {
+    removed = true
+    return noContent()
+  })
+  fireEvent.click(lessonButton()!)
+  fireEvent.click(
+    within(lessonDialog()).getByRole('button', { name: lessonAction() }),
+  )
+  await screen.findByText(en.studentLesson.empty)
+  expect(screen.queryByRole('button', { name: en.ui.tryAgain })).toBeNull()
+  await waitForFocus(lessonH1)
 })
 
 test.each([

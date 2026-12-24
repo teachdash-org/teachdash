@@ -1182,3 +1182,24 @@ test('[web-content-structure/R18-S1] The dialog and the results read in Russian'
     expect(text).not.toMatch(/(?<![\p{L}\p{N}_-])\p{Script=Cyrillic} /u)
   }
 })
+
+test('[web-content-structure/R17-S16] A lesson copy refused for the languages says so in the dialog', async () => {
+  // the move run of this scenario is in MoveItem.test.tsx
+  backend({
+    [`POST ${COPY_1}`]: () => problem(409, 'LANGUAGE_PAIR_MISMATCH'),
+  })
+  open()
+  await openCopy()
+  await ready()
+
+  submit()
+
+  await waitFor(() =>
+    expect(alerts()).toEqual([
+      'The course languages do not match. Choose a course with the same languages.',
+    ]),
+  )
+  expect(screen.getByRole('dialog').contains(screen.getByRole('alert'))).toBe(
+    true,
+  )
+})

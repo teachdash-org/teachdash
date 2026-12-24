@@ -1,4 +1,5 @@
 import { apiRequest } from './client'
+import { toId } from './toId'
 
 // The payload stays untyped until the item editors arrive.
 export type Item = {
@@ -14,15 +15,16 @@ export type Item = {
 
 function toItem(raw: unknown): Item {
   const item = raw as Record<string, unknown> | null
+  const id = toId(item?.id)
   if (
-    (typeof item?.id !== 'string' && typeof item?.id !== 'number') ||
-    typeof item.type !== 'string' ||
+    id === undefined ||
+    typeof item?.type !== 'string' ||
     typeof item.position !== 'number'
   ) {
     throw new Error('Response is not an item')
   }
   return {
-    id: String(item.id),
+    id,
     type: item.type,
     title: typeof item.title === 'string' ? item.title : null,
     payload: item.payload ?? null,
@@ -99,6 +101,31 @@ export async function moveItem(
     `${itemPath(courseId, lessonId, partId, itemId)}/position`,
     { method: 'PATCH', body: { position } },
   )
+  return toItem(await response.json())
+}
+
+export type PartPlace = {
+  courseId: string
+  lessonId: string
+  partId: string
+}
+
+// Moves an item to another part, lesson or course (items R10). No position is sent, so the
+// backend appends the item to the target part. Answers the moved item.
+export async function moveItemToPart(
+  source: PartPlace,
+  itemId: string,
+  target: PartPlace,
+): Promise<Item> {
+  const path = itemPath(source.courseId, source.lessonId, source.partId, itemId)
+  const response = await apiRequest(`${path}/move`, {
+    method: 'POST',
+    body: {
+      targetCourseId: target.courseId,
+      targetLessonId: target.lessonId,
+      targetPartId: target.partId,
+    },
+  })
   return toItem(await response.json())
 }
 

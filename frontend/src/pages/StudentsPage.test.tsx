@@ -1554,6 +1554,7 @@ const meChecks: Array<[string, () => Response | Promise<Response>]> = [
   ['a network error', () => Promise.reject(new TypeError('network'))],
   ['a 500', () => problem(500, 'INTERNAL_ERROR')],
   ['no answer in 10 seconds', () => new Promise<Response>(() => {})],
+  ['a 200 that is not a user', () => Response.json({})],
 ]
 
 test.each(meChecks)(

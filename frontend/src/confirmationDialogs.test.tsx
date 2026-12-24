@@ -15,6 +15,10 @@ import { ApiError } from './api/client'
 import { App } from './App'
 import en from './i18n/en.json'
 import { RemoveRowDialog } from './items/rowList/RemoveRowDialog'
+import {
+  CloseAllLessonsDialog,
+  ConfirmCloseDialog,
+} from './pages/CloseAllLessonsDialog'
 import { DeleteCourseDialog } from './pages/CourseDialogs'
 import { DeleteItemDialog, DiscardChangesDialog } from './pages/ItemDialogs'
 import { DeleteLessonDialog } from './pages/LessonDialogs'
@@ -560,6 +564,77 @@ test('[web-client/R50-S4] The request error is below the footer buttons', async 
     cleanup()
     document.body.replaceChildren()
     fetchMock.mockReset()
+  }
+})
+
+const closeAll: Case = {
+  name: 'close all lessons',
+  open: () =>
+    render(
+      <CloseAllLessonsDialog
+        name="Anna"
+        opener={opener()}
+        onCancel={noop}
+        onConfirm={failsOnce()}
+      />,
+    ),
+  title: en.lessonAccess.closeAll.title.replace('{{name}}', 'Anna'),
+  body: en.lessonAccess.closeAll.body,
+  safe: en.lessonAccess.closeAll.keep,
+  danger: en.lessonAccess.closeAll.confirm,
+}
+
+// The confirm step of "All students", with the strings `AllStudentsDialog` gives it.
+const forAll = en.lessonAccess.allStudents
+const closeForAll: Case = {
+  name: 'close a lesson for all students',
+  open: () =>
+    render(
+      <ConfirmCloseDialog
+        title={forAll.confirm.title.replace('{{title}}', 'Greetings')}
+        body={forAll.confirm.body}
+        keepLabel={forAll.confirm.keep}
+        confirmLabel={forAll.close}
+        confirmingLabel={forAll.closing}
+        opener={opener()}
+        onCancel={noop}
+        onConfirm={failsOnce()}
+      />,
+    ),
+  title: forAll.confirm.title.replace('{{title}}', 'Greetings'),
+  body: forAll.confirm.body,
+  safe: forAll.confirm.keep,
+  danger: forAll.close,
+}
+
+test('[web-client/R50-S1] [web-client/R50-S4] "Close all" and "Close for all" are described by their body and show the request error after both buttons', async () => {
+  for (const one of [closeAll, closeForAll]) {
+    const dialog = await openCase(one)
+    expect(described(dialog), one.name).toBe(one.body)
+    const buttons = [one.safe, one.danger].map((name) =>
+      within(dialog).getByRole('button', { name }),
+    )
+    expect(document.activeElement, one.name).toBe(buttons[0])
+    fireEvent.click(buttons[1])
+    const alert = await within(dialog).findByRole('alert')
+    expect(within(dialog).getAllByRole('alert'), one.name).toHaveLength(1)
+    expect(alert.textContent, one.name).toBe(en.errors.INTERNAL_ERROR)
+    for (const button of buttons) {
+      expect(
+        button.compareDocumentPosition(alert) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+        one.name,
+      ).toBeTruthy()
+    }
+    await waitFor(() =>
+      expect((buttons[1] as HTMLButtonElement).disabled).toBe(false),
+    )
+    fireEvent.click(buttons[1])
+    await waitFor(() =>
+      expect(within(dialog).queryByRole('alert'), one.name).toBeNull(),
+    )
+    cleanup()
+    document.body.replaceChildren()
   }
 })
 

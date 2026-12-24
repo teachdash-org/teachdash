@@ -104,3 +104,8 @@ test('a part is deleted with a DELETE and a 204 answer', async () => {
     method: 'DELETE',
   })
 })
+
+test('a part with an empty id is rejected', async () => {
+  answer([{ ...valid, id: '' }])
+  await expect(listParts('c1', 'l1')).rejects.toThrow('not a part')
+})

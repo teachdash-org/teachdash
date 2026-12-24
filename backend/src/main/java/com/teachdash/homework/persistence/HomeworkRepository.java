@@ -483,7 +483,7 @@ public class HomeworkRepository {
 
 	public List<StudentHomeworkSummary> findStudentList(UUID studentId) {
 		return jdbc.sql("""
-				select h.id, h.course_id, c.title as course_title, h.title, h.due_date, h.status,
+				select h.id, h.course_id, c.title as course_title, h.title, h.due_date, h.status, h.created_at,
 				       (select count(*) from homework_items hi
 				         join items i on i.id = hi.item_id and not i.teacher_only
 				         where hi.homework_id = h.id) as item_count,
@@ -504,6 +504,7 @@ public class HomeworkRepository {
 						rs.getString("title"),
 						rs.getObject("due_date", LocalDate.class),
 						rs.getString("status"),
+						instant(rs.getTimestamp("created_at")),
 						rs.getInt("item_count"),
 						rs.getInt("answered_count")))
 				.list();
@@ -512,7 +513,8 @@ public class HomeworkRepository {
 	public Optional<StudentHomeworkHead> findStudentHomework(UUID studentId, UUID homeworkId) {
 		return jdbc.sql("""
 				select h.id, h.course_id, c.title as course_title, t.name as teacher_name, h.title, h.instruction,
-				       h.due_date, h.status, h.sent_at, h.completed_at, h.review_comment, h.review_comment_at
+				       h.due_date, h.status, h.created_at, h.sent_at, h.completed_at, h.review_comment,
+				       h.review_comment_at
 				from homework h
 				join courses c on c.id = h.course_id
 				join users t on t.id = h.teacher_id
@@ -529,6 +531,7 @@ public class HomeworkRepository {
 						rs.getString("instruction"),
 						rs.getObject("due_date", LocalDate.class),
 						rs.getString("status"),
+						instant(rs.getTimestamp("created_at")),
 						instant(rs.getTimestamp("sent_at")),
 						instant(rs.getTimestamp("completed_at")),
 						rs.getString("review_comment"),

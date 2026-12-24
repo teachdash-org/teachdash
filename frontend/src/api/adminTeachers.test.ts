@@ -138,11 +138,6 @@ test.each([
     reply({ id: '9', setPasswordLink: 1 }, 201),
     { id: '9' },
   ],
-  [
-    'mail mode',
-    reply({ id: '9', mailedTo: 'zoe@example.com' }, 201),
-    { id: '9' },
-  ],
   ['neither', reply({}, 201), {}],
   ['a null body', reply(null, 201), {}],
   ['a body that is not JSON', new Response('<html>', { status: 201 }), {}],
@@ -152,6 +147,59 @@ test.each([
     fetchMock.mockResolvedValueOnce(response)
 
     expect(await createTeacher(newTeacher)).toStrictEqual(expected)
+  },
+)
+
+test('[web-admin-teachers/R2-S26] A create answered with mailedTo returns the address and the id', async () => {
+  fetchMock.mockResolvedValueOnce(
+    reply({ id: '9', mailedTo: 'zoe@example.com' }, 201),
+  )
+
+  expect(await createTeacher(newTeacher)).toStrictEqual({
+    id: '9',
+    mailedTo: 'zoe@example.com',
+  })
+})
+
+test('[web-admin-teachers/R8-S8] A create answered with mailedTo and no usable id returns the address only', async () => {
+  fetchMock.mockResolvedValueOnce(
+    reply({ id: '', mailedTo: 'zoe@example.com' }, 201),
+  )
+
+  expect(await createTeacher(newTeacher)).toStrictEqual({
+    mailedTo: 'zoe@example.com',
+  })
+})
+
+test('[web-admin-teachers/R8-S12] A create answer with a link and mailedTo keeps the link only', async () => {
+  fetchMock.mockResolvedValueOnce(
+    reply(
+      {
+        id: '9',
+        setPasswordLink: 'https://x.test/a',
+        mailedTo: 'zoe@example.com',
+      },
+      201,
+    ),
+  )
+
+  expect(await createTeacher(newTeacher)).toStrictEqual({
+    id: '9',
+    link: 'https://x.test/a',
+  })
+})
+
+test.each([
+  ['an empty string', ''],
+  ['a number', 7],
+  ['null', null],
+  ['an object', { address: 'zoe@example.com' }],
+])(
+  '[web-admin-teachers/R8-S12] A create answer whose mailedTo is %s counts as having none',
+  async (_name, mailedTo) => {
+    fetchMock.mockResolvedValueOnce(reply({ id: '9', mailedTo }, 201))
+
+    expect(await createTeacher(newTeacher)).toStrictEqual({ id: '9' })
   },
 )
 
@@ -244,14 +292,68 @@ test.each(linkRequests)(
   },
 )
 
+test('[web-admin-teachers/R5-S9] A reset link answered 202 with mailedTo returns the address', async () => {
+  fetchMock.mockResolvedValueOnce(reply({ mailedTo: 'anna@example.com' }, 202))
+
+  expect(await issueResetLink('10')).toStrictEqual({
+    mailedTo: 'anna@example.com',
+  })
+})
+
+test('[web-admin-teachers/R4-S11] A reactivation answered 200 with mailedTo returns the address', async () => {
+  fetchMock.mockResolvedValueOnce(reply({ mailedTo: 'anna@example.com' }))
+
+  expect(await reactivateTeacher('10')).toStrictEqual({
+    mailedTo: 'anna@example.com',
+  })
+})
+
+test('[web-admin-teachers/R4-S4] A reactivation answered 204 returns nothing', async () => {
+  fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }))
+
+  expect(await reactivateTeacher('10')).toBeNull()
+})
+
+test('[web-admin-teachers/R5-S1] A reset link answer returns the link', async () => {
+  fetchMock.mockResolvedValueOnce(reply({ link: 'https://x.test/r' }, 201))
+
+  expect(await issueResetLink('10')).toStrictEqual({
+    link: 'https://x.test/r',
+  })
+})
+
+test('[web-admin-teachers/R4-S5] A reactivation answer returns the set-password link', async () => {
+  fetchMock.mockResolvedValueOnce(
+    reply({ setPasswordLink: 'https://x.test/s' }),
+  )
+
+  expect(await reactivateTeacher('10')).toStrictEqual({
+    link: 'https://x.test/s',
+  })
+})
+
 test.each(linkRequests)(
-  '[web-admin-teachers/R5-S8] A mail answer to %s is an ordinary failure',
+  '[web-admin-teachers/R8-S12] A link wins over mailedTo in the answer to %s',
   async (_name, request) => {
-    fetchMock.mockResolvedValueOnce(reply({ mailedTo: 'a@example.com' }))
+    fetchMock.mockResolvedValueOnce(
+      reply({
+        link: 'https://x.test/r',
+        setPasswordLink: 'https://x.test/r',
+        mailedTo: 'a@example.com',
+      }),
+    )
 
-    const failure = await request().catch((error: unknown) => error)
+    expect(await request()).toStrictEqual({ link: 'https://x.test/r' })
+  },
+)
 
-    expect(failure).toBeInstanceOf(Error)
-    expect(failure).not.toBeInstanceOf(LinkNotShownError)
+test.each(linkRequests)(
+  '[web-admin-teachers/R8-S12] An answer to %s with neither a link nor a usable mailedTo is not shown',
+  async (_name, request) => {
+    for (const mailedTo of ['', 7, null, { a: 1 }, undefined]) {
+      fetchMock.mockResolvedValueOnce(reply({ mailedTo }))
+
+      await expect(request()).rejects.toBeInstanceOf(LinkNotShownError)
+    }
   },
 )

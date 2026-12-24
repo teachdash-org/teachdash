@@ -29,7 +29,8 @@
     "COURSE_LIMIT_REACHED": "You have reached the course limit.",
     "LESSON_LIMIT_REACHED": "You have reached the lesson limit.",
     "PART_LIMIT_REACHED": "You have reached the part limit.",
-    "ITEM_LIMIT_REACHED": "You have reached the item limit for this part."
+    "ITEM_LIMIT_REACHED": "You have reached the item limit for this part.",
+    "LANGUAGE_PAIR_MISMATCH": "The course languages do not match. Choose a course with the same languages."
   },
   "fieldErrors": {
     "REQUIRED": "Fill this in.",
@@ -177,6 +178,14 @@
     "close": "Close",
     "copied": "Copied.",
     "copyByHand": "The link could not be copied. Copy it by hand."
+  },
+  "mailedLink": {
+    "text": "A link is on its way to {{email}}. It works once within 7 days and replaces any earlier link.",
+    "sendAgain": "Send again",
+    "sending": "Sending…",
+    "close": "Close",
+    "sentAgain": "The link was sent again.",
+    "announce": "A link is on its way to {{email}}."
   },
   "adminTeacher": {
     "titleFallback": "Teacher",
@@ -794,7 +803,36 @@
       "up": "Up",
       "upFor": "Up: {{title}}",
       "down": "Down",
-      "downFor": "Down: {{title}}"
+      "downFor": "Down: {{title}}",
+      "action": "Move",
+      "actionFor": "Move: {{title}}"
+    },
+    "moveTo": {
+      "title": "Move “{{title}}”",
+      "lesson": "Lesson",
+      "part": "Part",
+      "currentLesson": "{{title}} (this lesson)",
+      "choosePart": "Choose a part…",
+      "chooseLesson": "Choose a lesson…",
+      "partRequired": "Choose a part.",
+      "lessonRequired": "Choose a lesson.",
+      "noParts": "This lesson has no other part.",
+      "noLessons": "This course has no lessons.",
+      "continue": "Continue",
+      "submit": "Move item",
+      "submitting": "Moving…",
+      "cancel": "Cancel",
+      "back": "Back",
+      "close": "Close",
+      "confirm": "Move to “{{part}}” in “{{lesson}}” ({{course}})?",
+      "warning": "Moving to another lesson deletes the answers to this item, also of students whose lesson is closed, and removes it from homework.",
+      "impact_one": "The lesson is open for {{count, number}} student. Their answers to this item will be deleted.",
+      "impact_other": "The lesson is open for {{count, number}} students. Their answers to this item will be deleted.",
+      "limit": "“{{part}}” has reached the item limit. Choose another part or delete an item there.",
+      "gone": "This item is no longer in this part. It may have been moved or deleted.",
+      "targetGone": "That choice no longer exists. The list has been updated.",
+      "loadFailed": "Lessons and parts could not be loaded.",
+      "openLesson": "Open “{{lesson}}”"
     },
     "delete": {
       "action": "Delete",
@@ -814,6 +852,8 @@
     "created": "Item added.",
     "deleted": "Item deleted.",
     "moved": "Item moved to position {{position}} of {{total}}.",
+    "movedTo": "Item moved to “{{part}}”.",
+    "movedToLesson": "Item moved to “{{lesson}}”.",
     "errors": {
       "gone": "This item no longer exists. The list has been updated."
     },

@@ -2,8 +2,6 @@ import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '../ui/Button'
 import { Dialog, DialogActions } from '../ui/Dialog'
-import { StatusMessage } from '../ui/StatusMessage'
-import { Text } from '../ui/Text'
 import { useRefocusAfterError, useSubmit } from './useSubmit'
 
 // The confirmation before access is taken away: the safe choice comes first and has the first
@@ -46,9 +44,9 @@ export function ConfirmCloseDialog({
       }}
       onClose={onCancel}
       busy={submitting}
+      body={body}
+      error={error}
     >
-      <Text>{body}</Text>
-      {error ? <StatusMessage tone="danger">{error}</StatusMessage> : null}
       <DialogActions>
         <Button
           ref={keep}
