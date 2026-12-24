@@ -18,7 +18,7 @@ Run rules:
 - [ ] 1.1 In `SetPasswordPage.tsx`, send the link check and show the loading, form,
       dead-link and failed states as design.md says, with the 10 s limit. Unit tests of
       web-auth/R13-S1 to S6 and R14-S1, S2. Done when they pass.
-- [ ] 1.2 Update the tests of the modified R5 scenarios (S2, S5, S7, S9, S11, S12) and the
+- [ ] 1.2 Update the tests of the modified R5 scenarios (S2, S5, S6, S7, S9, S11, S12) and the
       mocks of the unit files of design.md "Test changes". No assertion is removed. Done
       when those files pass.
 - [ ] 1.3 Mock the check in the e2e files of design.md "Test changes" and add the two states
@@ -46,6 +46,7 @@ Run rules:
 
 - Code review, visual review and code gate.
 - In the PR block "Decisions to check", point the engineer to decision 3 (400 shows the
-  dead-link message, beyond the issue's "410").
+  dead-link message, beyond the issue's "410") and to Clarifications 12 (a deactivated
+  account's link shows the dead-link message on load).
 - Archive the change in the same PR, sync the deltas and verify scenario coverage.
 - Mark the PR ready for the final code owner review. The PR closes #158.

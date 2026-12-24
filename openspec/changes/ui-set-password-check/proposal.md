@@ -2,7 +2,7 @@
 
 ## Clarifications
 
-Issue #158, with the code owner's comment of 2026-12-23 (in scope). Decisions 1-11 were
+Issue #158, with the code owner's comment of 2026-12-23 (in scope). Items 1-11 were
 decided by the main agent on the engineer's delegation (unattended run, 2026-12-24).
 
 1. **Is there a link under the dead-link message?** No. Reason: the issue asks for "one
@@ -45,6 +45,11 @@ decided by the main agent on the engineer's delegation (unattended run, 2026-12-
     bar inside the `hashchange` listener too. Reason: otherwise a used link is checked
     again after a submit, a language switch wipes typed passwords, or a token stays in the
     address bar. Options: none that keeps R5.
+12. **A deactivated account's link (Engineer must look).** A consequence of the backend
+    contract (accounts R29), not a choice of this change: the check answers 410, so the page
+    shows the dead-link message on load. Before, it showed the form and then
+    `ACCOUNT_DEACTIVATED` on submit; that message now appears only when the account is
+    deactivated between the check and the submit (web-auth/R5-S7).
 
 Standing answers of the engineer: no token, radius or shadow change (C5); no new dependency
 (C16). A part that would need one is left out and logged.
@@ -70,6 +75,8 @@ ignored.
   session check. It shows "Loading…" until the answer, then the form, the dead-link message
   (410, or 400 for a malformed token), or an error with "Try again" (any other failure, or
   no answer in 10 seconds).
+- The link of a deactivated account shows the dead-link message on load (accounts R29),
+  no longer the form and then `ACCOUNT_DEACTIVATED` on submit.
 - A link that dies between the check and the submit keeps the form and shows the existing
   `LINK_INVALID` or `LINK_CONFLICT` message.
 - A second link in the same tab is read: the page starts anew for it and checks it; a
@@ -89,7 +96,8 @@ None.
 ## Out of scope
 
 - The backend endpoint (#556, done) and its production rate limit.
-- `/join` and `JoinPage`, including that it asks again on a language switch.
+- `/join` and `JoinPage`, including that it asks again on a language switch (follow-up
+  filed: #1033).
 - The texts of `errors.*`, including "Please" and "reload" in existing strings.
 - A link under the dead-link message.
 - Restoring an earlier link with Back.

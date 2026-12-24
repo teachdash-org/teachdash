@@ -18,7 +18,7 @@ With a token, `/set-password` SHALL, after the current-user check, send it to `P
 - **AND** when the current-user request answers 401, exactly one link check is sent, and the title and "Loading…" stay, with no password field and no submit button, until it answers
 
 #### Scenario: web-auth/R13-S3 A dead link shows one message instead of the form
-- **GIVEN** the link check answers 410 `LINK_INVALID`, and in a second run 400 `VALIDATION_FAILED` (a token of 65 characters), in `en` and in `ru`
+- **GIVEN** the link check answers 410 `LINK_INVALID` (also its answer for the link of a deactivated account, accounts R29), and in a second run 400 `VALIDATION_FAILED` (a token of 65 characters), in `en` and in `ru`
 - **WHEN** the page shows the result, for a visitor and for a signed-in person
 - **THEN** the title and a danger alert reading "This link is not valid or has expired. Please ask for a new one." (Russian «Эта ссылка недействительна или устарела. Запросите новую.») are shown
 - **AND** there is no password field, no submit button, no "Try again" and no link under the message, and focus is not moved by the app
@@ -29,6 +29,7 @@ With a token, `/set-password` SHALL, after the current-user check, send it to `P
 - **THEN** each run shows the title, a danger alert with the translated message (generic, `RATE_LIMITED`, `INTERNAL_ERROR`, generic) and a secondary "Try again", with no form
 - **AND** pressing "Try again" moves focus to the title, shows "Loading…" and sends one new check with the same token; on a 204 the form is shown, on a new failure the error, with focus still on the title
 - **AND** an answer of the given-up check that arrives later changes nothing
+- **AND** in the run with no answer, "Loading…" stays until just before 10 seconds; at 10 seconds the check request is cancelled and the error is shown
 
 #### Scenario: web-auth/R13-S5 A language switch does not check again
 - **GIVEN** the link check answered 204 and both password fields are filled, in `en`
@@ -130,6 +131,7 @@ link account's cabinet, replacing any session.
 #### Scenario: web-auth/R5-S6 A link without a token
 - **WHEN** `/set-password` is opened without a token in the fragment
 - **THEN** a translated message says the link is incomplete, and no form is shown
+- **AND** no link check is sent
 
 #### Scenario: web-auth/R5-S7 Link for a deactivated account
 - **GIVEN** the link check answered 204 and the backend answers the submit with code `ACCOUNT_DEACTIVATED`
@@ -161,7 +163,7 @@ link account's cabinet, replacing any session.
 #### Scenario: web-auth/R5-S12 The current-user check fails on the set-password page
 - **GIVEN** the current-user request fails with a network error, with a 500, or gets no answer in 10 seconds
 - **WHEN** `/set-password#token=abc` is opened
-- **THEN** the page title and the startup error with a "Try again" button (R2-S7) are shown, with no form
+- **THEN** the page title and the startup error with a "Try again" button (R2-S7) are shown, with no form, and no link check is sent
 - **AND** after the backend recovers, the link check answering 204, pressing "Try again" moves focus to the page title and then shows the form, which still sends the token "abc"
 
 #### Scenario: web-auth/R5-S13 An empty submit marks both fields

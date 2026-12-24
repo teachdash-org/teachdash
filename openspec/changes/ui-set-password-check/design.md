@@ -99,9 +99,24 @@ All states: `PublicFrame` band, `Page layout="form"` (`--form-width`, title offs
 
 ### Copy
 
-Existing keys only: `ui.loading`, `ui.tryAgain`, `errors.LINK_INVALID`,
-`errors.LINK_CONFLICT`, `errors.RATE_LIMITED`, `errors.INTERNAL_ERROR`,
-`errors.CSRF_INVALID`, `errors.generic`, `setPassword.*`, in `en` and `ru`.
+Existing keys only, no new string.
+
+| Key | `en` | `ru` |
+|---|---|---|
+| `ui.loading` | Loading… | Загрузка… |
+| `ui.tryAgain` | Try again | Повторить попытку |
+| `errors.LINK_INVALID` | This link is not valid or has expired. Please ask for a new one. | Эта ссылка недействительна или устарела. Запросите новую. |
+| `errors.LINK_CONFLICT` | This link cannot be used right now. Please try again or ask for a new link. | Эту ссылку сейчас нельзя использовать. Попробуйте ещё раз или запросите новую ссылку. |
+| `errors.RATE_LIMITED` | Too many requests. Try again in a few minutes. | Слишком много запросов. Попробуйте через несколько минут. |
+| `errors.INTERNAL_ERROR` | Something went wrong on our side. Please try again later. | Что-то пошло не так на нашей стороне. Попробуйте позже. |
+| `errors.CSRF_INVALID` | Your session check failed. Please reload the page and try again. | Не удалось проверить ваш сеанс. Перезагрузите страницу и попробуйте ещё раз. |
+| `errors.generic` | Something went wrong. Please try again. | Что-то пошло не так. Попробуйте ещё раз. |
+| `setPassword.title` | Set your password | Задайте пароль |
+| `setPassword.password` | New password | Новый пароль |
+| `setPassword.confirm` | Repeat the password | Повторите пароль |
+| `setPassword.submit` | Set password | Задать пароль |
+| `setPassword.submitting` | Setting password… | Сохранение пароля… |
+| `setPassword.incompleteLink` | This link is incomplete. Please use the full link you were given or ask for a new one. | Эта ссылка неполная. Воспользуйтесь полной ссылкой, которую вам дали, или запросите новую. |
 
 ### A11y
 
@@ -142,13 +157,15 @@ components: `--color-danger-background`, `--color-danger-text`, `--color-accent`
   alert and "Try again". Other width and locale.
 - Same tab, paste a second real link over a half-filled form, visitor, `en`: new empty form,
   fragment gone, h1 focused. An interaction, not a still.
-- Back and Forward after two pasted links, visitor: no old view returns, no request. Browser
-  history behaviour.
+- `/set-password#token=<usable>`, then two more real links pasted into the same tab, then
+  Back and Forward, visitor, `en`: no old view returns, no request. Browser history
+  behaviour.
 - A real mailed or issued link opened in phone Safari, visitor: form after "Loading…". Real
   device.
 - `/set-password` with a usable link while signed in as admin: form, then the teacher
   cabinet (web-auth/R5-S10). Already in e2e, one manual pass.
-- Switch language on the check-failed state: the message retranslates, no new request.
+- `/set-password#token=<usable>` with the check blocked in devtools, visitor: switch `en`
+  to `ru` on the check-failed state; the message retranslates, no new request.
 
 ### Design rules in play
 
