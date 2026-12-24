@@ -1,12 +1,12 @@
 ## ADDED Requirements
 
 ### Requirement: R9 Forgot-password page
-`/forgot-password`, in the public frame (web-client R43), SHALL send the trimmed email to `POST /api/password-resets`. Every 202 SHALL show the same confirmation, with that address and nothing from the response body. Any other outcome SHALL keep the form and the typed value and say what failed. A signed-in person SHALL be sent to their cabinet. The address SHALL NOT appear in a URL or a console message.
+`/forgot-password`, in the public frame (web-client R43), SHALL send the trimmed email to `POST /api/password-resets`. Every 202 SHALL show the same confirmation, with that address and nothing from the body. Any other outcome SHALL keep the form and value and say why. A signed-in person SHALL go to their cabinet. The address SHALL NOT appear in a URL or the console. In-app entry, Back and Forward included, SHALL focus the h1; first load or reload SHALL NOT.
 
 #### Scenario: web-auth/R9-S1 The page shows the form
 - **GIVEN** a visitor, with the UI in `en` and in `ru`
 - **WHEN** `/forgot-password` is opened
-- **THEN** the title "Reset your password" («Сброс пароля»), the line "Enter your account email to get a link for a new password." («Введите электронную почту учётной записи, чтобы получить ссылку для смены пароля.»), an empty required field "Email" with `autocomplete="username"`, the button "Send link" («Отправить ссылку») and a "Sign in" link to `/login` are shown
+- **THEN** the title "Reset your password" («Сброс пароля»), the line "Enter your account email to get a link for a new password." («Введите электронную почту учётной записи, чтобы получить ссылку для сброса пароля.»), an empty required field "Email" with `autocomplete="username"`, the button "Send link" («Отправить ссылку») and a "Sign in" link to `/login` are shown
 - **AND** the Tab order is the language select, the field, the button, the link
 
 #### Scenario: web-auth/R9-S2 An empty field sends nothing
@@ -42,13 +42,15 @@
 - **GIVEN** the request answers 400 `VALIDATION_FAILED` with the `email` error `INVALID_FORMAT`, and in other runs `TOO_LONG` and `REQUIRED`
 - **WHEN** "anna" is submitted
 - **THEN** one request is sent, the field keeps its value, is `aria-invalid="true"`, has focus and shows the translated message of the code under it, and no banner is shown
+- **AND** typing in the field removes the message, and in another run a new submit removes it while the request runs
+- **AND** in runs answered 400 `VALIDATION_FAILED` with no `errors` entry, and with an entry for another field only, a banner shows the translated message of `VALIDATION_FAILED` and the field is not marked
 
 #### Scenario: web-auth/R9-S8 A failed request keeps the form
-- **GIVEN** in separate runs the request answers 400 `MALFORMED_REQUEST`, 403 `CSRF_INVALID`, 429 `RATE_LIMITED` with `Retry-After: 120`, 500 `INTERNAL_ERROR`, a non-problem 502 and a network error, in `en` and in `ru`
-- **WHEN** the form is submitted by its button
+- **GIVEN** in separate runs the request answers 400 `MALFORMED_REQUEST`, 403 `CSRF_INVALID`, 429 `RATE_LIMITED` with `Retry-After: 120`, 500 `INTERNAL_ERROR`, a non-problem 502, a 200 with an HTML page and a network error, in `en` and in `ru`
+- **WHEN** the form is submitted by its button, and in a further run by Enter in the field
 - **THEN** an alert above the button shows the translated message of the code, or the generic message, and no confirmation is shown
 - **AND** the 429 message reads "Too many requests. Try again in a few minutes." («Слишком много запросов. Попробуйте через несколько минут.»), with no time from the header
-- **AND** the field keeps its value, both controls are enabled and focus is on the button
+- **AND** the field keeps its value, both controls are enabled and focus is on the button, or on the field in the run submitted by Enter
 
 #### Scenario: web-auth/R9-S9 A retry after an error
 - **GIVEN** a submit failed with a 500 and its alert is shown
@@ -61,10 +63,10 @@
 - **THEN** the button is still busy, no error is shown and the request is not cancelled or repeated
 
 #### Scenario: web-auth/R9-S11 Focus on arrival
-- **GIVEN** a visitor, in one run on `/login` and in another opening `/forgot-password` by its URL
-- **WHEN** in the first run "Forgot password?" is activated
-- **THEN** focus is on the title of `/forgot-password`
-- **AND** on the direct load the page moves focus nowhere
+- **GIVEN** a visitor, in separate runs
+- **WHEN** in the first run "Forgot password?" on `/login` is activated; in the second `/forgot-password` is opened by its URL, then "Sign in" is activated and the visitor goes Back; in the third the visitor comes by the link, goes Back and then Forward; in the fourth the visitor comes by the link and reloads
+- **THEN** focus is on the title of `/forgot-password` after the link, after that Back and after that Forward
+- **AND** on the first load by URL and after the reload the page moves focus nowhere
 
 #### Scenario: web-auth/R9-S12 A signed-in person is sent to the cabinet
 - **GIVEN** a signed-in admin, teacher or student
@@ -95,13 +97,13 @@
 - **THEN** the document has no horizontal scrolling and no text is cut: the address wraps
 
 ### Requirement: R10 Login page points to the password reset
-The login page SHALL show a "Forgot password?" link to `/forgot-password` after the submit button and before its help text, which SHALL name that link for getting a link by email and the teacher or administrator for a person with no password yet or no email. The typed email SHALL NOT be carried to the new page.
+The login page SHALL show a "Forgot password?" link to `/forgot-password` after the submit button and before its help text, which SHALL name that link for getting a link by email, and the teacher or administrator for when the email does not arrive. The typed email SHALL NOT be carried to the new page.
 
 #### Scenario: web-auth/R10-S1 The link and the help text
 - **GIVEN** a visitor on `/login`, before any attempt, and in another run after a failed login, in `en` and in `ru`
 - **WHEN** the page is read
-- **THEN** after the submit button there is the link "Forgot password?" («Забыли пароль?») to `/forgot-password`, and after it the text "Use “Forgot password?” to get a link by email. No password yet, or no email? Ask your teacher or administrator for a new link."
-- **AND** in `ru` the text reads «Ссылку по почте можно получить через «Забыли пароль?». Ещё нет пароля или письмо не приходит? Попросите у учителя или администратора новую ссылку.», with a non-breaking space after «у»
+- **THEN** after the submit button there is the link "Forgot password?" («Забыли пароль?») to `/forgot-password`, and after it the text "Use “Forgot password?” to get a link by email. If the email does not arrive, ask your teacher or administrator for a new link."
+- **AND** in `ru` the text reads «Ссылку по почте можно получить через «Забыли пароль?». Если письмо не приходит, попросите у учителя или администратора новую ссылку.», with a non-breaking space after «у»
 
 #### Scenario: web-auth/R10-S2 The link opens an empty form
 - **GIVEN** a visitor typed "anna@example.com" on `/login`
@@ -122,7 +124,8 @@ The web client SHALL show a login page at `/login` with email and password field
 success it SHALL open the user's cabinet. On failure it SHALL show the translated
 message for the problem code, or the generic message, and keep the entered email. The
 page SHALL always show a short text telling users without a working password to use
-"Forgot password?" (R10) or ask their teacher or administrator for a link.
+"Forgot password?" (R10) and, if no email arrives, to ask their teacher or
+administrator for a link.
 A submit with an empty field SHALL mark it and send nothing.
 
 #### Scenario: web-auth/R1-S1 Valid credentials open the cabinet
@@ -149,7 +152,7 @@ A submit with an empty field SHALL mark it and send nothing.
 
 #### Scenario: web-auth/R1-S5 Page explains how to get a link
 - **WHEN** the login page is rendered, before any login attempt
-- **THEN** it shows the translated text that points to "Forgot password?" and tells the user to ask their teacher or administrator for a link
+- **THEN** it shows the translated text that points to "Forgot password?" and tells the user to ask their teacher or administrator for a link if the email does not arrive
 
 #### Scenario: web-auth/R1-S6 Network error or rejected CSRF check
 - **GIVEN** the login request fails with a network error, the backend answers with code `CSRF_INVALID`, or it answers 200 with a body that is not a user (R2-S7)

@@ -4,15 +4,15 @@ Frontend only. The backend of #522 is on `main`: `POST /api/password-resets` nee
 
 ## Decisions
 
-- A module under `api/` sends `{email}` to `password-resets` and resolves on success without reading the body, so nothing in a response can reach the page (`web-auth/R9-S6`, D16). It does not pass `sessionCheck: false`, as the join link calls do not, so `auth/sessionCheck.test.tsx` stays as it is.
+- A module under `api/` sends `{email}` to `password-resets` and resolves only on status 202, without reading the body, so nothing in a response can reach the page (`web-auth/R9-S6`, D16). Any other 2xx is a failure with the generic message (D19, `web-auth/R9-S8`); `apiRequest` alone resolves on every 2xx, so the module checks the status, as `api/joinLink.ts` does. It does not pass `sessionCheck: false`, as the join link calls do not, so `auth/sessionCheck.test.tsx` stays as it is.
 - `pages/ForgotPasswordPage.tsx` follows `LoginPage`: an `inFlight` ref and a busy state, `missingFields`, `useFieldErrors` with `rememberFocus`, `endRequest` and `place`; no client format check (the backend answers 400) and no client timeout (D11). The address is trimmed before it is sent and shown.
 - The confirmation is state of the page (the sent address); no navigation and no history entry. The neutral `StatusMessage` is in the same place in both views and empty before the answer, so the live region exists before its text.
 - The route sits in the `PublicFrame` layout route behind `AnonymousOnly` (D10), which gives the loading state, the startup error and the redirect. No guard change.
-- Focus on arrival (D5): the h1 is focused on mount when react-router's `useNavigationType()` is `PUSH` (a link inside the app); a direct load and a reload are `POP` and move no focus. After a startup retry the existing guard focus applies.
+- Focus on arrival (D5, D18): the h1 is focused on mount when the entry is in-app. `App`, which stays mounted above all routes, reads the location and latches "navigated" once `location.key` differs from the key of its first render; the page reads that flag. A first load and a reload start with it unset; after any navigation it stays set, so Back and Forward, to the first entry too, focus the h1. `useNavigationType()` cannot tell this (Back and a first load are both `POP`), and neither can the key alone (a reload keeps the entry's key). After a startup retry the existing guard focus applies. Focus on `/login` is not changed (follow-up).
 - "Sign in" below both views is the existing `pages/SignInLink`.
 - The comment in `ui/PublicFrame.tsx` names the pages of the band.
 - `web-auth` R2 is not modified: `/forgot-password` behaves as `/login` there ("another guarded page"). `web-client` R36 is not modified (D17), and R17, R29 and R31 list their own forms and stay true.
-- `web-client/R43-S7` says the help line's words are unchanged, meaning the wrapping rule changes no word; the words themselves are those of `web-auth` R10. The scenario is copied unchanged.
+- `web-client/R43-S7` is reworded: the help line shows the words of `web-auth` R10, and the wrapping rule changes none.
 - `.agents/design/design-code.md`, "Login and set-password" (D15): the list reads "set-password, the join page (`/join`), the email confirmation page (`/verify-email`) and the forgot-password page (`/forgot-password`) use the same band and form layout".
 
 ## Tests
@@ -24,13 +24,14 @@ Existing tests that change (D13), each checked by a fresh `reviewer`:
 | Test | Change | Why it is not weakened |
 | --- | --- | --- |
 | `frontend/src/languageSwitch.test.tsx:244-263` (`[web-client/R43-S1]` Tab order) | the exact list gets one `'A'` after `'BUTTONsubmit'` | still an exact, ordered list, with one more stop |
-| `frontend/e2e/publicFrame.spec.ts:494-495` (`[web-client/R43-S7]`) | the literal English help words become the D7 words | still an exact literal of the shipped text |
+| `frontend/e2e/publicFrame.spec.ts:492-497` (`[web-client/R43-S7]`) | the literal English help words become the D20 words, and the comments that say the words are "unchanged" are reworded | still an exact literal of the shipped text |
 | `frontend/src/styles/cssRules.test.ts:395-433` (`[web-client/R27-S9]`) | `pages/ForgotPasswordPage.tsx` joins the file list with count 1; the comment names it | still exact equality of files and counts |
 | `frontend/src/i18n/busyLabels.test.ts:6-21` (`[web-client/R29-S5]`) | `BUSY_KEYS` gets `forgotPassword.submitting` | one more key is checked |
+| `frontend/src/App.test.tsx:681-693` (`[web-auth/R1-S5]`) | gains an assertion that the text holds "Forgot password?" (D21) | one assertion more, none removed |
 
-Tests that pass unchanged only if the wording and the placement keep their conditions, which D6 and D7 do:
+Tests that pass unchanged only if the wording and the placement keep their conditions, which D6 and D20 do:
 
-- `frontend/src/App.test.tsx:681-693` (`[web-auth/R1-S5]`): the text matches `/ask your teacher or administrator/i` and `/link/i`. The "points to Forgot password?" part of R1-S5 is proven by the new `[web-auth/R10-S1]` test.
+- `frontend/src/App.test.tsx:681-693` (`[web-auth/R1-S5]`), its two existing assertions: the D20 text matches `/ask your teacher or administrator/i` and `/link/i`.
 - `frontend/src/i18n/copyRules.test.ts:96-101`: the `ru` text holds a one-letter word followed by U+00A0.
 - `frontend/e2e/publicFrame.spec.ts:442-492` (`[web-client/R43-S7]`, `ru`): the text wraps to two or more lines, no line ends on a one-letter word, the last line at 360 holds two or more words.
 - `frontend/e2e/focusRing.spec.ts:6-45`: the link comes after the submit button.
@@ -84,10 +85,10 @@ Confirmation, desktop and 360 px (the same order):
 | `/forgot-password` form | idle / empty | title, intro, empty field, "Send link", "Sign in" |
 | | loading (request) | field disabled; button disabled, `aria-busy`, "Sending…", width kept |
 | | error, empty or 400 with a field error | danger border, icon and message under the field |
-| | error 400 malformed, 403, 429, 500, network | danger alert above the button; value kept |
+| | error 400 malformed or with no field error it can place, 403, 429, 500, network, a 2xx other than 202 | danger alert above the button; value kept |
 | | disabled | field and button while the request runs only |
 | | loading / error (session) | the `AnonymousOnly` states in the form column, as `/login` |
-| `/forgot-password` confirmation | success | neutral status with the sentence and the address, "Sign in" |
+| `/forgot-password` confirmation | success (202 only) | neutral status with the sentence and the address, "Sign in" |
 | `/login` | all | unchanged, plus the link and the new help text |
 
 ### Copy (i18n keys and text)
@@ -97,9 +98,9 @@ Confirmation, desktop and 360 px (the same order):
 | Key | en | ru |
 | --- | --- | --- |
 | `login.forgotPassword` | Forgot password? | Забыли пароль? |
-| `login.linkHint` | Use “Forgot password?” to get a link by email. No password yet, or no email? Ask your teacher or administrator for a new link. | Ссылку по почте можно получить через «Забыли пароль?». Ещё нет пароля или письмо не приходит? Попросите у_учителя или администратора новую ссылку. |
+| `login.linkHint` | Use “Forgot password?” to get a link by email. If the email does not arrive, ask your teacher or administrator for a new link. | Ссылку по почте можно получить через «Забыли пароль?». Если письмо не приходит, попросите у_учителя или администратора новую ссылку. |
 | `forgotPassword.title` | Reset your password | Сброс пароля |
-| `forgotPassword.intro` | Enter your account email to get a link for a new password. | Введите электронную почту учётной записи, чтобы получить ссылку для смены пароля. |
+| `forgotPassword.intro` | Enter your account email to get a link for a new password. | Введите электронную почту учётной записи, чтобы получить ссылку для сброса пароля. |
 | `forgotPassword.submit` | Send link | Отправить ссылку |
 | `forgotPassword.submitting` | Sending… | Отправка… |
 | `forgotPassword.sent` | If this address has an account, a link is on its way. | Если для этого адреса есть учётная запись, ссылка уже отправляется. |
@@ -109,11 +110,11 @@ Reused: `login.email`, `join.signIn`, `fieldErrors.*`, `errors.RATE_LIMITED`, `e
 
 ### A11y
 
-- h1 `tabIndex={-1}`; focused on in-app arrival and after the 202.
+- h1 `tabIndex={-1}`; focused on every in-app entry, Back and Forward included, and after the 202; not on a first load or reload.
 - Tab order of `/forgot-password`: band select, email, "Send link", "Sign in". Of `/login`: select, email, password, Show, Sign in, "Forgot password?".
 - After a failed request focus returns to the control that had it; a field error takes the focus to the field.
 - The status region is rendered empty before the answer, in the same position in both views; alerts are `role="alert"`; `aria-invalid` and `aria-describedby` come from `TextInput`.
-- Input: `type="email"`, `name` and `autocomplete="username"`, `required`, `spellCheck={false}`; no `autoFocus`.
+- Input: `type="email"`, `autocomplete="username"`, `required`, `spellCheck={false}`; no `autoFocus`.
 
 ### Components and tokens
 
@@ -182,10 +183,10 @@ valid for this change only; on a conflict `design-code.md` wins
 
 Desktop 1280x800, `en`, mocked API.
 
-1. Full: `/login` before (the look changes).
-2. Full: `/login` after.
-3. Full: `/forgot-password` idle.
-4. Full: `/forgot-password` confirmation.
+1. Full: `/login` before (the baseline of the changed screen).
+2. Full: `/login` after (the new link and help text, and their order).
+3. Full: `/forgot-password` idle (the new screen: hierarchy and frame).
+4. Full: `/forgot-password` confirmation (the second view of the new screen).
 5. Crop: empty submit, field error (new field state).
 6. Crop: busy button and disabled field.
 7. Crop: 429 banner above the button (required by the issue).

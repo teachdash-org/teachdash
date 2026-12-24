@@ -183,7 +183,7 @@ The login, set-password, join, verify-email and forgot-password pages SHALL shar
 #### Scenario: web-client/R43-S7 The login help line wraps without a lone last word
 - **GIVEN** `/login` at 1280 and at 360 CSS pixels in `ru`, and in `en`, and `Text.module.css` read as text
 - **WHEN** the help line under the form is rendered
-- **THEN** the shared `Text` rule has `text-wrap: pretty` and the help line's words are unchanged; in `ru` the space after each one-letter word in it is a non-breaking space (U+00A0)
+- **THEN** the shared `Text` rule has `text-wrap: pretty` and the help line shows the words of `web-auth` R10, of which the wrapping rule changes none; in `ru` the space after each one-letter word in it is a non-breaking space (U+00A0)
 - **AND** in `ru` no line of the help line ends on a one-letter word, at 1280 and at 360
 - **AND** where the browser supports it, the last line of the Russian line at 360 holds more than one word
 
