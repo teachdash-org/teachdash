@@ -131,5 +131,6 @@ test('Only the known call sites pass sessionCheck: false', () => {
   expect(counts).toEqual({
     '/src/auth/AuthProvider.tsx': 5,
     '/src/api/useReachability.ts': 1,
+    '/src/api/emailVerification.ts': 1,
   })
 })

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import en from '../src/i18n/en.json' with { type: 'json' }
 import ru from '../src/i18n/ru.json' with { type: 'json' }
+import { settle } from './layout'
 
 const STORAGE_KEY = 'teachdash.lang'
 const unauthenticated = {
@@ -289,4 +290,109 @@ test('[web-auth/R7-S13] The busy submit keeps its minimum width', async ({
   expect(busyBox.width).toBeGreaterThanOrEqual(idle.width - 0.5)
   release()
   await expect(page.getByRole('alert')).toBeVisible()
+})
+
+test('[web-auth/R11-S16] The notice fits a phone', async ({ page }) => {
+  // given a long address, teacher name and development link
+  const email = `${'a'.repeat(64)}@${'b'.repeat(31)}.com`
+  const teacher = `Мария${'Константинопольская'.repeat(4)}`
+  const verifyLink = `http://localhost:8081/verify-email#token=${'x'.repeat(120)}`
+  expect(email).toHaveLength(100)
+  await page.setViewportSize({ width: 360, height: 800 })
+  await stubSession(page)
+  await stubPreview(page, 'ok', teacher)
+
+  for (const [code, text] of [
+    ['en', en],
+    ['ru', ru],
+  ] as const) {
+    let release: () => void = () => undefined
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    let sent = 0
+    await page.route('**/api/join-links/join', async (route) => {
+      sent += 1
+      if (sent === 2) await gate
+      await (sent === 3
+        ? route.fulfill({
+            status: 429,
+            contentType: 'application/problem+json',
+            body: JSON.stringify({ status: 429, code: 'RATE_LIMITED' }),
+          })
+        : route.fulfill({
+            status: 202,
+            json: { mailedTo: email, verifyLink },
+          }))
+    })
+    await setLanguage(page, code)
+    await openJoin(page)
+    await page.getByLabel(text.join.name).fill('Anna Student')
+    await page.getByLabel(text.join.email).fill(email)
+    await page.getByLabel(text.join.nativeLanguage).selectOption('en')
+    await page
+      .getByLabel(text.join.password, { exact: true })
+      .fill('student-pass-1')
+    await page
+      .getByLabel(text.join.confirm, { exact: true })
+      .fill('student-pass-1')
+    await page.getByRole('button', { name: text.join.submit }).click()
+
+    // The notice's wrapping texts and banners stay whole, and the button fills the column.
+    const column = page.locator('main')
+    const button = page.locator('main button[type="submit"]')
+    const sentence = text.join.mailSent
+      .replace('{{email}}', email)
+      .replace('{{teacher}}', teacher)
+    const check = async (state: string) => {
+      await settle(page)
+      const fits = await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth <=
+          document.documentElement.clientWidth,
+      )
+      expect(fits, `${code} ${state}: no horizontal scroll`).toBe(true)
+      for (const element of await column.locator('p').all()) {
+        const cut = await element.evaluate(
+          (node) => node.scrollWidth - node.clientWidth,
+        )
+        expect(cut, `${code} ${state}: nothing cut`).toBeLessThanOrEqual(0)
+      }
+      const own = await boxOf(button)
+      const frame = await boxOf(column)
+      expect(own.width).toBeCloseTo(frame.width, 0)
+      for (const banner of await column
+        .locator('[role="alert"], [role="status"] > *')
+        .all()) {
+        const box = await boxOf(banner)
+        const gap =
+          box.y >= own.y
+            ? box.y - (own.y + own.height)
+            : own.y - (box.y + box.height)
+        expect(gap, `${code} ${state}: apart`).toBeGreaterThan(0)
+      }
+    }
+
+    // when and then, state by state
+    await expect(page.getByText(sentence)).toBeVisible()
+    await expect(page.getByText(verifyLink)).toBeVisible()
+    await check('notice')
+    const idle = await boxOf(button)
+
+    await button.click()
+    await expect(
+      page.getByRole('button', { name: text.mailedLink.sending }),
+    ).toBeDisabled()
+    await check('busy')
+    expect((await boxOf(button)).width).toBeCloseTo(idle.width, 0)
+
+    release()
+    await expect(page.getByText(text.mailedLink.sentAgain)).toBeVisible()
+    await check('sent again')
+
+    await button.click()
+    await expect(page.getByText(text.errors.RATE_LIMITED)).toBeVisible()
+    await check('rate limited')
+    await page.unroute('**/api/join-links/join')
+  }
 })
