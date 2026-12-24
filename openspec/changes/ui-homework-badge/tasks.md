@@ -16,8 +16,8 @@ Run rules for every task that runs tests: every Vitest run sets `VITEST_MAX_WORK
 
 ## 2. Russian, phones and keyboard (web-homework R18)
 
-- [ ] 2.1 Vitest for R18-S1; Playwright for R18-S2 to S5 in `e2e/studentsHomework.spec.ts`, and the fixes they need; verify they pass, with targeted Playwright of that spec and `students.spec.ts`.
-- [ ] 2.2 Run lint, format check, the full unit tests under the unit lock, build and `scripts/check-scenario-coverage.sh --strict`.
+- [x] 2.1 Vitest for R18-S1; Playwright for R18-S2 to S5 in `e2e/studentsHomework.spec.ts`, and the fixes they need; verify they pass, with targeted Playwright of that spec and `students.spec.ts`.
+- [x] 2.2 Run lint, format check, the full unit tests under the unit lock, build and `scripts/check-scenario-coverage.sh --strict`.
 
 ## 3. After the last slice
 
