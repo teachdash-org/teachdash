@@ -2,7 +2,7 @@
 
 ## 1. Failing tests
 
-- [ ] 1.1 Add one test per scenario of `api-errors` R5 (R5-S1, R5-S2) to `ApiErrorsTest`, `@DisplayName` starting with the scenario ID, `// given`, `// when`, `// then`; raw form `POST` with `LogCapture`; new methods only, existing tests unchanged. Done when the tests compile and, run against the current code, each R5 scenario's test fails at its THEN step before the fix, not in setup (R5-S2 with 500 `INTERNAL_ERROR`, which proves the logged-in reproduction; its access parts are controls like the `X=1` 415 part of R5-S1).
+- [x] 1.1 Add one test per scenario of `api-errors` R5 (R5-S1, R5-S2) to `ApiErrorsTest`, `@DisplayName` starting with the scenario ID, `// given`, `// when`, `// then`; raw form `POST` with `LogCapture`; new methods only, existing tests unchanged. Done when the tests compile and, run against the current code, each R5 scenario's test fails at its THEN step before the fix, not in setup (R5-S2 with 500 `INTERNAL_ERROR`, which proves the logged-in reproduction; its access parts are controls like the `X=1` 415 part of R5-S1).
 
 ## 2. Test review
 
