@@ -52,7 +52,7 @@ export function useSubmit() {
     setError(undefined)
   }
 
-  return { error, submitting, inFlight, run, clearError }
+  return { error, submitting, inFlight, mounted, run, clearError }
 }
 
 // After a form-level error, put focus back inside when disabling the submit button moved it out.

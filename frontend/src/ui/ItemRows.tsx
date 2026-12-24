@@ -8,9 +8,9 @@ import {
   typeNames,
   type AnyItemTypeEntry,
 } from '../items/registry'
-import { firstLine, payloadText } from '../items/text'
 import { ChoiceInput } from './Choice'
 import { icons } from './icons'
+import { rowName, rowParts } from './rowParts'
 import { useIsWide } from './useIsWide'
 import styles from './ItemRows.module.css'
 
@@ -124,7 +124,7 @@ export function ItemRows({
               className={styles.row}
               data-item-id={item.id}
               aria-current={selected ? 'true' : undefined}
-              aria-label={text ? `${name}, ${text}` : name}
+              aria-label={rowName(name, text)}
               onClick={(event) => onChoose?.(item, event.currentTarget)}
             >
               <span className={styles.icon} aria-hidden="true">
@@ -146,23 +146,6 @@ export function ItemRows({
       ) : null}
     </ul>
   )
-}
-
-// What a row shows of an item. A type with no entry is "Other": an empty icon slot and the
-// first line of a `payload.text` when there is one.
-function rowParts(
-  item: Item,
-  types: readonly AnyItemTypeEntry[],
-  t: (key: string) => string,
-) {
-  const entry = entryFor(item.type, types)
-  return {
-    name: t(typeNames(entry).short),
-    text: entry
-      ? entry.outlineText(item.payload)
-      : firstLine(payloadText(item.payload)),
-    Icon: entry ? icons[entry.icon] : null,
-  }
 }
 
 // A row of select mode: the whole row is the label of its checkbox. An item of a display-only
@@ -192,7 +175,7 @@ function SelectItemRow({
           type="checkbox"
           checked={checked}
           disabled={disabled}
-          ariaLabel={text ? `${name}, ${text}` : name}
+          ariaLabel={rowName(name, text)}
           describedBy={disabled ? reasonId : undefined}
           onChange={(next) => select.onToggle(item.id, next)}
         />

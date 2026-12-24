@@ -17,6 +17,7 @@ import { Dialog, DialogActions } from '../ui/Dialog'
 import { ErrorWithRetry } from '../ui/ErrorWithRetry'
 import { FieldSpace } from '../ui/FieldSpace'
 import { Form } from '../ui/Form'
+import { Refusal } from '../ui/Refusal'
 import { Select } from '../ui/Select'
 import { StatusMessage } from '../ui/StatusMessage'
 import { Text } from '../ui/Text'
@@ -25,10 +26,23 @@ import { TextInput } from '../ui/TextInput'
 import { TextLink } from '../ui/TextLink'
 import { useFieldErrors } from '../ui/useFieldErrors'
 import { homeworkLabels, type HomeworkDraft } from './homeworkDraft'
+import { noAnswer, refusalReason, refusedIndex } from './homeworkRefusal'
 import { studentLabels } from './studentLabels'
 import { useSubmit } from './useSubmit'
 
 type ReadState = 'loading' | 'failed' | 'done'
+
+// A ticked item as sent, with the name a refusal gives it.
+export type HomeworkItem = { id: string; name: string }
+
+// What the alert above the buttons says after a failed submit.
+type Failure = {
+  lead?: string
+  reason?: string
+  // The student whose lessons a closed lesson links to.
+  student?: { id: string; name: string }
+  added?: string[]
+}
 
 // The value of the "New homework" option (an empty value is the placeholder's).
 const NEW = 'new'
@@ -55,17 +69,18 @@ async function readStudents(courseId: string) {
 // the dialog is mounted only while it is open, inside select mode.
 export function HomeworkDialog({
   courseId,
-  itemIds,
+  items,
   lang,
   draft,
   setDraft,
   opener,
   onCancel,
   onAdded,
+  onGone,
 }: {
   courseId: string
   // The ticked items as the lesson lists them now, in outline order.
-  itemIds: string[]
+  items: HomeworkItem[]
   // The course's language, of the typed text and the homework titles.
   lang: string
   draft: HomeworkDraft
@@ -73,6 +88,8 @@ export function HomeworkDialog({
   opener: HTMLElement
   onCancel: () => void
   onAdded: (name: string, count: number) => void
+  // A request answered 404: the page reads the lesson's items again.
+  onGone: () => void
 }) {
   const { t, i18n } = useTranslation()
   const [studentsRead, setStudentsRead] = useState<ReadState>('loading')
@@ -80,6 +97,10 @@ export function HomeworkDialog({
     draft.studentId === '' ? 'done' : 'loading',
   )
   const [nothingTicked, setNothingTicked] = useState(false)
+  const [refusal, setRefusal] = useState<Failure>()
+  const submitRef = useRef<HTMLButtonElement>(null)
+  // Set by a failed submit: the submit button takes the focus once it is enabled again.
+  const refocus = useRef(false)
   const studentRef = useRef<HTMLSelectElement>(null)
   const homeworkRef = useRef<HTMLSelectElement>(null)
   const titleRef = useRef<HTMLInputElement>(null)
@@ -109,7 +130,7 @@ export function HomeworkDialog({
     { key: 'dueDate', backend: 'dueDate', ref: dueRef },
   ])
   const { errors } = fieldErrors
-  const { error, submitting, inFlight, run, clearError } = useSubmit()
+  const { error, submitting, inFlight, mounted, run, clearError } = useSubmit()
 
   function apply(update: () => void) {
     if (inFlight.current) held.current.push(update)
@@ -149,13 +170,14 @@ export function HomeworkDialog({
     })
   }
 
-  async function loadHomework(studentId: string) {
+  // Resolves true when the list was read.
+  async function loadHomework(studentId: string): Promise<boolean> {
     const seq = ++homeworkSeq.current
     try {
       const list = (await listHomework(courseId, studentId)).filter(
         (homework) => homework.status === 'new',
       )
-      if (seq !== homeworkSeq.current) return
+      if (seq !== homeworkSeq.current) return false
       apply(() => {
         setHomeworkRead('done')
         setDraft((current) =>
@@ -172,15 +194,17 @@ export function HomeworkDialog({
               },
         )
       })
+      return true
     } catch (failure) {
-      if (seq !== homeworkSeq.current) return
+      if (seq !== homeworkSeq.current) return false
       // A 404: the student may be gone, and then "Try again" could never succeed.
       if (failure instanceof ApiError && failure.status === 404) {
         setStudentsRead('loading')
         await loadStudents()
-        if (seq !== homeworkSeq.current) return
+        if (seq !== homeworkSeq.current) return false
       }
       apply(() => setHomeworkRead('failed'))
+      return false
     }
   }
 
@@ -266,21 +290,112 @@ export function HomeworkDialog({
     setDraft((current) => ({ ...current, [key]: value }))
   }
 
-  // One POST for a new homework, else one PUT per item, each after the answer to the one
-  // before.
-  async function send(studentId: string, homeworkId: string, ids: string[]) {
-    if (homeworkId === '') {
-      await createHomework(courseId, studentId, {
-        title: draft.title,
-        instruction: draft.instruction,
-        dueDate: draft.dueDate,
-        itemIds: ids,
+  // After a 404 something chosen or ticked is gone: the items and students are read again.
+  function readAgain() {
+    void loadStudents()
+    onGone()
+  }
+
+  function refused(failure: unknown, studentId: string, name: string) {
+    const closed =
+      failure instanceof ApiError && failure.code === 'LESSON_NOT_OPEN'
+    return {
+      reason: refusalReason(failure, t),
+      student: closed ? { id: studentId, name } : undefined,
+    }
+  }
+
+  // The POST of a new homework failed. It is not idempotent: with no answer the list is read
+  // again, so the teacher can see whether the homework was made.
+  async function refuseNew(
+    failure: unknown,
+    target: { id: string; name: string },
+    sent: HomeworkItem[],
+  ) {
+    if (noAnswer(failure)) {
+      const read = await loadHomework(target.id)
+      if (!mounted.current) return
+      setRefusal({
+        lead: t('homeworkDialog.noAnswer'),
+        reason: read ? t('homeworkDialog.checkList') : undefined,
       })
+    } else if (
+      failure instanceof ApiError &&
+      failure.status === 400 &&
+      fieldErrors.place(failure)
+    ) {
       return
+    } else {
+      const item = sent[refusedIndex(failure) ?? -1]
+      setRefusal({
+        lead: item
+          ? t('homeworkDialog.notCreated', { item: item.name })
+          : undefined,
+        ...refused(failure, target.id, target.name),
+      })
+      if (failure instanceof ApiError && failure.status === 404) readAgain()
     }
-    for (const itemId of ids) {
-      await addHomeworkItem(courseId, studentId, homeworkId, itemId)
+    refocus.current = true
+  }
+
+  // The PUT of the item at `index` failed: the ones before it were added.
+  function refuseExisting(
+    failure: unknown,
+    target: { id: string; name: string },
+    sent: HomeworkItem[],
+    index: number,
+  ) {
+    const unknown = noAnswer(failure)
+    const values = {
+      added: index,
+      total: sent.length,
+      item: sent[index].name,
     }
+    setRefusal({
+      ...(unknown
+        ? { reason: t('homeworkDialog.addAgain') }
+        : refused(failure, target.id, target.name)),
+      lead: unknown
+        ? t('homeworkDialog.partialNoAnswer', values)
+        : t('homeworkDialog.partial', values),
+      added: sent.slice(0, index).map((item) => item.name),
+    })
+    if (failure instanceof ApiError && failure.status === 404) readAgain()
+    refocus.current = true
+  }
+
+  // One POST for a new homework, else one PUT per item, each after the answer to the one
+  // before. Once the page is left or the mode has ended the dialog is gone: nothing more is
+  // sent and no answer is reported.
+  async function send(
+    target: { id: string; name: string },
+    homeworkId: string,
+    sent: HomeworkItem[],
+  ) {
+    if (homeworkId === '') {
+      try {
+        await createHomework(courseId, target.id, {
+          title: draft.title,
+          instruction: draft.instruction,
+          dueDate: draft.dueDate,
+          itemIds: sent.map((item) => item.id),
+        })
+      } catch (failure) {
+        if (mounted.current) await refuseNew(failure, target, sent)
+        return
+      }
+    } else {
+      for (const [index, item] of sent.entries()) {
+        if (!mounted.current) return
+        try {
+          await addHomeworkItem(courseId, target.id, homeworkId, item.id)
+        } catch (failure) {
+          if (mounted.current) refuseExisting(failure, target, sent, index)
+          return
+        }
+      }
+    }
+    if (mounted.current) onAdded(target.name, sent.length)
   }
 
   function onSubmit(event: FormEvent) {
@@ -288,6 +403,7 @@ export function HomeworkDialog({
     if (inFlight.current || !showSelect) return
     fieldErrors.clearAll()
     clearError()
+    setRefusal(undefined)
     setNothingTicked(false)
     // A half typed date reads as blank: only the input's validity tells.
     const badDate =
@@ -300,20 +416,25 @@ export function HomeworkDialog({
       })
       return
     }
-    if (itemIds.length === 0) {
+    if (items.length === 0) {
       setNothingTicked(true)
       return
     }
-    const ids = [...itemIds]
     void run(
-      async () => {
-        await send(student.id, draft.homeworkId, ids)
-        onAdded(student.name, ids.length)
+      () => send(student, draft.homeworkId, [...items]),
+      () => {
+        refocus.current = true
+        return false
       },
-      () => false,
       () => held.current.splice(0).forEach((update) => update()),
     )
   }
+
+  useEffect(() => {
+    if (submitting || !refocus.current) return
+    refocus.current = false
+    ;(submitRef.current ?? cancelRef.current)?.focus()
+  })
 
   const homework =
     draft.homework && draft.homework.studentId === draft.studentId
@@ -464,6 +585,25 @@ export function HomeworkDialog({
           </StatusMessage>
         ) : null}
         {error ? <StatusMessage tone="danger">{error}</StatusMessage> : null}
+        {refusal ? (
+          <Refusal
+            lead={refusal.lead}
+            reason={refusal.reason}
+            link={
+              refusal.student ? (
+                <TextLink
+                  to={`/teacher/courses/${courseId}/students/${refusal.student.id}`}
+                >
+                  {t('homeworkDialog.lessonsLink', {
+                    name: refusal.student.name,
+                  })}
+                </TextLink>
+              ) : undefined
+            }
+            doneLabel={t('homeworkDialog.added')}
+            done={refusal.added}
+          />
+        ) : null}
         <DialogActions>
           <Button
             ref={cancelRef}
@@ -479,6 +619,7 @@ export function HomeworkDialog({
             </Button>
           ) : noStudents ? null : (
             <Button
+              ref={submitRef}
               type="submit"
               disabled={!showSelect}
               busy={submitting}

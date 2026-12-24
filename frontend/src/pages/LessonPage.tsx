@@ -54,6 +54,7 @@ import {
 import { BuilderBody, Page } from '../ui/Page'
 import { ItemPicker, useItemPicker } from '../ui/ItemPicker'
 import { ItemsBody } from '../ui/ItemRows'
+import { rowName, rowParts } from '../ui/rowParts'
 import { usePendingFocus } from './usePendingFocus'
 import { isPlainClick, useLeaveGuardRegistration } from '../ui/LeaveGuard'
 import { LiveStatus } from '../ui/LiveStatus'
@@ -1951,6 +1952,31 @@ function LessonView({
     })
   }
 
+  // The ticked items with their row names, for the dialog.
+  function selectedItems() {
+    const listed =
+      parts?.flatMap((part) => {
+        const entry = items.of(part.id)
+        return entry?.status === 'ready' ? entry.items : []
+      }) ?? []
+    return selectedIds.flatMap((id) => {
+      const item = listed.find((entry) => entry.id === id)
+      if (!item) return []
+      const { name, text } = rowParts(item, itemTypes, t)
+      return [{ id, name: rowName(name, text) }]
+    })
+  }
+
+  // A homework request answered 404: the items of every part are requested again, the rows
+  // staying meanwhile; a part's own 404 reads the parts.
+  function reloadAllItems() {
+    for (const part of parts ?? []) {
+      void items.reload(part.id).then((answer) => {
+        if (answer === 'notFound') void reloadPartsFor(part.id, false)
+      })
+    }
+  }
+
   function onAddToHomework(event: MouseEvent<HTMLButtonElement>) {
     const count = selectedIds.length
     if (count === 0) setBarMessage({ kind: 'none', count })
@@ -3241,13 +3267,14 @@ function LessonView({
         {selecting && homeworkDialog ? (
           <HomeworkDialog
             courseId={courseId}
-            itemIds={selectedIds}
+            items={selectedItems()}
             lang={contentLang}
             draft={homeworkDraft}
             setDraft={setHomeworkDraft}
             opener={homeworkDialog.opener}
             onCancel={() => setHomeworkDialog(undefined)}
             onAdded={onHomeworkAdded}
+            onGone={reloadAllItems}
           />
         ) : null}
         {creating ? (
