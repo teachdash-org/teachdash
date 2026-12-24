@@ -469,7 +469,7 @@ The shared content renderer SHALL lay out its text for reading from the design t
 
 ### Requirement: R1 Items in a part, selection and the editor pane
 
-The lesson page SHALL show each part's items as rows under its head with the part's item count beside its name, keep the selected item in the address as `?item=<id>` (`new` for an open draft, R15), and from 64rem show an editor pane with the item's head and, for a registered type, its editor (R7, R8). A row is one button with no button inside, showing the type's short name and outline text (R7), wrapping and never truncated; an open draft is one more row, last in its part.
+The lesson page SHALL show each part's items as rows under its head, the item count beside the part's name, keep the selection in the address as `?item=<id>` (`new` for an open draft, R15), and from 64rem show an editor pane: the item's head, a registered type's editor (R7, R8). A row is one button, no button inside, showing the type's short name and outline text (R7), never truncated; a draft is one more row, last in its part. Select mode (web-homework R1) sets checkboxes and focus.
 
 #### Scenario: web-content-items/R1-S1 Each part lists its items as rows
 - **GIVEN** the lesson "Greetings" with the parts "Vocabulary" (items "Hello, my name is Anna." and "Goodbye!", both theory) and "Dialogues" (no items), and the course language `en`
@@ -633,7 +633,7 @@ The lesson page SHALL show each part's items as rows under its head with the par
 - **GIVEN** the UI language `ru`, a part with eight items including a 200-letter Cyrillic text and a 40-letter word, at 360 CSS px, and in a second run at 80rem and wider
 - **WHEN** the teacher opens the lesson page and tabs from the top of the outline
 - **THEN** the list is named «Элементы части «Лексика»», each row reads «Теория, » and its text, the short name «Теория» fits its column without clipping, and the page has no horizontal scroll at 360 CSS px
-- **AND** the tab order at 80rem and wider, with the item `i2` selected as in this run, has as the first stop of the part list (after the outline head's "Rename", then its "Preview") the skip link "Go to the item editor", then each part's revealed actions, then its rows in order with a second such link right after the selected row (R14), then its "Add item", then the next part, and after "Add part" the editor pane's controls; with no item selected the order is the same without the two links
+- **AND** the tab order at 80rem and wider, with the item `i2` selected as in this run, has as the first stop of the part list (after the outline head's "Rename", then its "Preview", then its "Select") the skip link "Go to the item editor", then each part's revealed actions, then its rows in order with a second such link right after the selected row (R14), then its "Add item", then the next part, and after "Add part" the editor pane's controls; with no item selected the order is the same without the two links
 
 #### Scenario: web-content-items/R1-S28 The session ends during an items request
 - **GIVEN** a logged-in teacher
@@ -1504,12 +1504,12 @@ A registered type's editor SHALL keep changes only on Save: a footer with Save, 
 
 ### Requirement: R14 Skip links from the item rows to the editor head
 
-From 64rem, while an item or a draft is selected and the editor pane shows its head (also when the item is gone), the lesson page SHALL offer two skip links "Go to the item editor", each visible only while focused: one before the part list, one right after the selected row. Activating a link moves focus to the editor head's title and changes nothing else. With no selection, while the editor loads, when the item is not found and below 64rem there is none.
+From 64rem, while an item or a draft is selected and the editor pane shows its head (also when the item is gone), the lesson page SHALL offer two skip links "Go to the item editor", each visible only while focused: one before the part list, one right after the selected row. Activating a link moves focus to the editor head's title and changes nothing else. With no selection (as in select mode, web-homework R1), while the editor loads, when the item is not found and below 64rem there is none.
 
 #### Scenario: web-content-items/R14-S1 The first link is the first stop of the part list and shows only while focused
 - **GIVEN** the lesson page at 80rem and wider with the parts "Vocabulary" (three items, the second selected) and "Dialogues" (one item), the course language `en`
 - **WHEN** the teacher tabs forward from the lesson title into the outline, and in a second run reads the page without focusing the link
-- **THEN** the outline head's "Rename" comes first, then its "Preview", and the first stop of the part list is a link named "Go to the item editor" that comes before the first part's head and its revealed actions, and it is the only skip link before the part list
+- **THEN** the outline head's "Rename" comes first, then its "Preview", then its "Select", and the first stop of the part list is a link named "Go to the item editor" that comes before the first part's head and its revealed actions, and it is the only skip link before the part list
 - **AND** while the link is not focused it takes no space and shows nothing (the outline's layout and the position of every other element are the same with and without the link), and while it is focused it is shown with a focus ring over the top of the first part's head (its bounding box lies within the part list's top edge and the first head's box, and no other element's box changes), and no other element moves
 - **AND** this scenario and R14-S3 carry the with-selection case of the tab-order clause of R1-S27
 
@@ -1558,7 +1558,7 @@ From 64rem, while an item or a draft is selected and the editor pane shows its h
 
 #### Scenario: web-content-items/R14-S9 The links serve a draft
 - **GIVEN** the lesson page at 80rem and wider with the parts "Vocabulary" (three items) and "Dialogues" (one item) and a draft open in "Vocabulary" (R15-S1), in a second run at 360 CSS px
-- **WHEN** the teacher tabs forward from the outline head's "Rename", then "Preview"
+- **WHEN** the teacher tabs forward from the outline head's "Rename", then "Preview", then "Select"
 - **THEN** the first link "Go to the item editor" is the first stop of the part list, and a second link follows the draft's row, which is the last row of "Vocabulary", inside that row's list item after its button, shown only while focused
 - **AND** Enter on either link focuses the editor head's heading "Stub draft" (the type's full name), with the draft, its typed values, the address (`?item=new`) and the history unchanged, no "Discard changes?" dialog and no request
 - **AND** in the second run the page holds no link, as R14-S6 says
@@ -2081,26 +2081,26 @@ Every type's short name SHALL fit on one line in the type column of an outline r
 
 ### Requirement: R21 The Preview link in the outline head and the way back
 
-The outline head of the lesson page SHALL show a link "Preview" (Russian «Посмотреть») right of "Rename", wherever "Rename" is shown (web-content-structure R20-S12 to R20-S14), to `/teacher/courses/{courseId}/lessons/{lessonId}/preview`, a page for teachers only. A plain click with unsaved changes SHALL ask "Discard changes?" first (R8). The preview SHALL have a link "Back: " and the lesson title to the lesson page, and each move SHALL focus the `h1` it opens.
+The outline head of the lesson page SHALL show a link "Preview" (Russian «Посмотреть») right of "Rename", wherever "Rename" is shown (web-content-structure R20-S12 to R20-S14), to `.../lessons/{lessonId}/preview`, a teachers-only page. A plain click with unsaved changes SHALL ask "Discard changes?" first (R8). The preview SHALL have a link "Back: " and the lesson title to the lesson page; each move SHALL focus the `h1` it opens. Select mode (web-homework R1) hides "Preview".
 
 #### Scenario: web-content-items/R21-S1 The link sits right of "Rename" in the quiet button look
 - **GIVEN** the lesson "Greetings" (id `l1`) of the course `c1` loaded, UI language `en`, at 80rem and wider, and in a second run at 1024 CSS px
 - **WHEN** the lesson page is shown
-- **THEN** in both runs the outline head's row under the `h1` holds, in this order and left-aligned, the button "Rename" and a link with the `eye` icon and the word "Preview", named "Preview: Greetings", `--space-button-gap` apart on the same row
+- **THEN** in both runs the outline head's row under the `h1` holds, in this order and left-aligned, the button "Rename" and a link with the `eye` icon and the word "Preview", named "Preview: Greetings", `--space-button-gap` apart on the same row, followed by the quiet button "Select" (web-homework R1)
 - **AND** the link is an `a` element with the address `/teacher/courses/c1/lessons/l1/preview` and no `button` stands in for it, and the page holds exactly one such link
 - **AND** it has the look of the quiet button: transparent, text colour, weight 600, `--control-height` high, the hover fill `--color-surface-sunken` only where the device can hover, and the global focus ring whole and not clipped by the head
 
 #### Scenario: web-content-items/R21-S2 The link appears and disappears exactly where "Rename" does
 - **GIVEN** the course, lessons and parts requests held, in a second run the parts request failing with a server error, in a third run the lessons request failing, in a fourth run the lesson not found (web-content-structure/R9-S6), and in a fifth and sixth run the loaded page at 360 CSS px, in the outline view and in the editor view (`?item` naming an item)
 - **WHEN** the teacher opens the lesson page
-- **THEN** while the requests are held and in the second and third runs there is no "Preview" link, and the row's space stays kept as web-content-structure/R20-S14 says; once "Try again" has loaded the page, "Rename" and "Preview" fill the kept row with nothing under the `h1` moving
+- **THEN** while the requests are held and in the second and third runs there is no "Preview" link, and the row's space stays kept as web-content-structure/R20-S14 says; once "Try again" has loaded the page, "Rename", "Preview" and "Select" fill the kept row with nothing under the `h1` moving
 - **AND** in the fourth run there is no "Preview" link and no kept row
-- **AND** at 360 CSS px the first row under the title bar of the outline view holds "Rename" and "Preview" with both labels shown (never icon-only), and the editor view has no "Preview" link
+- **AND** at 360 CSS px the first row under the title bar of the outline view holds "Rename", "Preview" and "Select" with every label shown (never icon-only), and the editor view has no "Preview" link
 
 #### Scenario: web-content-items/R21-S3 The tab order is "Rename", then "Preview", then the skip link
 - **GIVEN** the lesson page at 80rem and wider with an item selected, no unsaved changes, UI language `en`
 - **WHEN** the teacher tabs forward from the lesson tree into the outline head, and in a second run presses Shift+Tab from the skip link "Go to the item editor"
-- **THEN** the order is the tree, "Rename", "Preview", then the skip link of R1-S27 and the part list; Shift+Tab from "Preview" goes to "Rename"
+- **THEN** the order is the tree, "Rename", "Preview", "Select", then the skip link of R1-S27 and the part list; Shift+Tab from "Preview" goes to "Rename"
 - **AND** Enter on the focused "Preview" opens the preview page without a page reload, and "Preview" is one tab stop
 
 #### Scenario: web-content-items/R21-S4 A click opens the preview and moves focus to its heading
@@ -2147,8 +2147,8 @@ The outline head of the lesson page SHALL show a link "Preview" (Russian «По�
 #### Scenario: web-content-items/R21-S10 The link and the way back read in Russian and the head row fits a phone
 - **GIVEN** the UI language `ru`, the lesson "Приветствия" with a 200-letter title without spaces in a second run, at 80rem and wider, at 360 CSS px and at 320 CSS px, and in a run at 360 CSS px in `en`
 - **WHEN** the lesson page and the preview page are shown
-- **THEN** the head row reads «Переименовать» and «Посмотреть», the link is named «Посмотреть: Приветствия», and the back link and the phone back button read «Назад: Приветствия»
-- **AND** at 360 and 320 CSS px in both languages both labels are shown and the row wraps rather than clipping or truncating a label, the page has no horizontal scroll, and no control overlaps another
+- **THEN** the head row reads «Переименовать», «Посмотреть» and «Выбрать», the link is named «Посмотреть: Приветствия», and the back link and the phone back button read «Назад: Приветствия»
+- **AND** at 360 and 320 CSS px in both languages all labels are shown and the row wraps rather than clipping or truncating a label, the page has no horizontal scroll, and no control overlaps another
 
 ### Requirement: R22 The preview page shows the lesson through the registry views with local state only
 
