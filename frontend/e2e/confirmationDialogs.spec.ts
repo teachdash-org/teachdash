@@ -48,8 +48,9 @@ async function mockPages(page: Page) {
   await answer('**/delete-impact', { affectedStudents: 3 })
 }
 
-// The first `DELETE` of the lesson answers 500; later ones wait for `release()`.
-async function mockFailingDelete(page: Page) {
+// Every `DELETE` of the lesson answers 500: the first `immediate` ones at once, the others after
+// `release()`.
+async function mockFailingDelete(page: Page, immediate = 1) {
   let requests = 0
   let release: () => void = () => undefined
   const gate = new Promise<void>((resolve) => {
@@ -58,7 +59,7 @@ async function mockFailingDelete(page: Page) {
   await page.route('**/api/teacher/courses/c1/lessons/l1', async (route) => {
     if (route.request().method() !== 'DELETE') return route.fallback()
     requests += 1
-    if (requests > 1) await gate
+    if (requests > immediate) await gate
     await route.fulfill({
       status: 500,
       contentType: 'application/problem+json',
@@ -334,11 +335,18 @@ test('[web-client/R50-S5] The buttons do not move with the error', async ({
 test('[web-client/R50-S6] In a short window the error is scrolled into view', async ({
   page,
 }) => {
-  await mockFailingDelete(page)
+  const removal = await mockFailingDelete(page, 0)
   await page.setViewportSize({ width: 640, height: 360 })
   const dialog = await openLessonDelete(page, en)
   const keep = dialog.getByRole('button', { name: en.lessons.delete.cancel })
-  await dialog.getByRole('button', { name: en.lessons.delete.confirm }).click()
+  // found by its place: its name changes while it is busy
+  const confirm = keep.locator('xpath=following-sibling::button')
+  await confirm.click()
+  // WebKit takes the focus off a disabled button only at the next frame. An answer before that
+  // enables the button again and leaves the focus on it, so the answer waits for the frame.
+  await expect(confirm).toBeDisabled()
+  await settle(page)
+  removal.release()
   const alert = dialog.getByRole('alert')
   await expect(alert).toBeVisible()
   await expect(keep).toBeFocused()

@@ -1,0 +1,54 @@
+/* Sticky at the bottom of the outline column, as high as its content. Its band runs across
+   the outline's gutters, the content on the edges of the rows. The negative end margin takes
+   the outline's bottom padding, so the bar stays down at the end of a long lesson too. */
+.bar {
+  position: sticky;
+  inset-block-end: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-inline);
+  margin-inline: calc(-1 * var(--space-group));
+  margin-block-end: calc(-1 * var(--space-block));
+  padding: var(--space-group);
+  background: var(--color-surface);
+  border-block-start: var(--border-width) solid var(--color-divider);
+}
+
+.count {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  line-height: var(--line-height-small);
+}
+
+/* The neutral message's region takes no room while it is empty. */
+.bar > [role='status']:empty {
+  display: contents;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-button-gap);
+}
+
+/* Below 64rem: directly above the tab bar; the two buttons share one row in equal columns
+   where both labels fit, else each takes a row. */
+@media (max-width: 63.999rem) {
+  .bar {
+    inset-block-end: var(--tabbar-occupied-height);
+  }
+
+  .buttons > * {
+    flex: 1 1 0;
+    min-inline-size: fit-content;
+  }
+}
+
+/* From 64rem the outline's gutters are `--space-block`. */
+@media (min-width: 64rem) {
+  .bar {
+    margin-inline: calc(-1 * var(--space-block));
+    padding-inline: var(--space-block);
+  }
+}

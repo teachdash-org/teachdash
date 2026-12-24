@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import en from '../src/i18n/en.json' with { type: 'json' }
 import ru from '../src/i18n/ru.json' with { type: 'json' }
 import { mountRail } from './fixtures/mountRail'
-import { settle, stableBox } from './layout'
+import { iconRing, settle, stableBox } from './layout'
 
 const HEIGHT = 640
 
@@ -291,13 +291,24 @@ test('[web-client/R48-S7] The focus rings stay apart from the current bars', asy
     await tokenOf(page, 'width', '--selection-bar-width'),
   )
 
+  // At rest the icon has no ring, so the ring is what marks focus.
+  await expect(more.locator('svg').first()).toHaveCSS('outline-style', 'none')
   for (let step = 0; step < 3; step++) await page.keyboard.press('Tab')
   await expect(more).toBeFocused()
   const onMore = await marks(more)
   expect(onMore.focusVisible).toBe(true)
   expect(onMore.hasMarker).toBe(true)
-  expect(onMore.ringWidth).toBeGreaterThan(0)
-  expect(onMore.ringInset - onMore.ringWidth).toBeGreaterThan(markerSize)
+  await settle(page)
+  const ring = await iconRing(more)
+  expect(ring).toMatchObject({
+    itemOutline: 'rgba(0, 0, 0, 0)',
+    style: 'solid',
+    width: parseFloat(await tokenOf(page, 'width', '--border-width-strong')),
+    colour: await tokenOf(page, 'color', '--color-focus-ring'),
+    inside: true,
+  })
+  expect(ring.barGap).toBeGreaterThan(0)
+  expect(ring.labelGap).toBeGreaterThan(0)
 
   await page.keyboard.press('Enter')
   await page.keyboard.press('ArrowDown')

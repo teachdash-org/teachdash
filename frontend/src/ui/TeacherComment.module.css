@@ -24,6 +24,7 @@
 }
 
 .text {
+  max-inline-size: 50ch;
   color: var(--color-text);
   white-space: pre-wrap;
 }

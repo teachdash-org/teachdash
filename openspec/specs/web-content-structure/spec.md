@@ -485,7 +485,7 @@ With the UI language `ru` the course page, its dialogs and its messages SHALL sh
 
 ### Requirement: R9 The lesson page and the lesson tree
 
-`/teacher/courses/{courseId}/lessons/{lessonId}` SHALL list parts by position under the `h1` beside the tree. A missing lesson or 404 SHALL give not-found. It SHALL show loading, empty, load-failed states and "Add part" once loaded. The tree SHALL be in place from 80rem, a drawer from 64rem, absent below, with a back button to the course. Rail "Courses" SHALL stay current. Part heads SHALL show count and actions by the reveal rule. Link state titles and parts SHALL count only for their writer.
+The lesson page SHALL list parts by position under the `h1` beside the tree. A missing lesson or 404 SHALL give not-found. It SHALL show loading, empty, load-failed states and "Add part" once loaded. The tree SHALL be there from 80rem, a drawer from 64rem, absent below, with a back button to the course. Part heads SHALL show count and actions by the reveal rule. Link state titles and parts SHALL count only for their writer. Select mode (web-homework R1) hides "Add part" and part actions.
 
 #### Scenario: web-content-structure/R9-S1 A lesson title opens the lesson page
 - **GIVEN** a logged-in teacher on `/teacher/courses/c1` with the lesson "Greetings" (id `l1`), at 64rem and wider
@@ -588,7 +588,7 @@ With the UI language `ru` the course page, its dialogs and its messages SHALL sh
 - **WHEN** the teacher opens the lesson page at 80rem and wider, and tabs from the top of the page
 - **THEN** the list is named «Части», the buttons read «Добавить часть», «Переименовать», «Вверх», «Вниз» and «Удалить» with the accessible names «Переименовать: », «Вверх: », «Вниз: » and «Удалить: » and the part title, the empty text reads «Частей пока нет. Добавьте первую часть кнопкой ниже.», each part reads «0 элементов», «Элементов пока нет. Добавьте первый элемент кнопкой ниже.» and «Добавить элемент», the load error reads «Не удалось загрузить части.» and the not-found text reads «Урок не найден. Вернитесь к курсу и выберите другой урок.» with the link «К курсу»
 - **AND** the tree reads «Курс», «Скрыть», «Показать уроки», «Закрыть список уроков», «Загрузка…» and «Частей пока нет.», each chevron is named «Показать части: » and the lesson title, the drawer is named «Уроки», and no text is English
-- **AND** the tab order is the skip link, the rail item, the tree (its "Hide" button, then each lesson's chevron and link and the part links of an expanded lesson, then "Add lesson" (R20)), then the outline head's "Rename" (R20), then its "Preview" (web-content-items/R21), then the outline, where each part's buttons come in the visual order "Delete", "Rename", "Up", "Down" (the name heading is not a tab stop), then that part's "Add item" and then the next part, and after the last part "Add part", with a disabled button skipped
+- **AND** the tab order is the skip link, the rail item, the tree (its "Hide" button, then each lesson's chevron and link and the part links of an expanded lesson, then "Add lesson" (R20)), then the outline head's "Rename" (R20), then its "Preview" (web-content-items/R21), then its "Select" (web-homework R1), then the outline, where each part's buttons come in the visual order "Delete", "Rename", "Up", "Down" (the name heading is not a tab stop), then that part's "Add item" and then the next part, and after the last part "Add part", with a disabled button skipped
 - **AND** at 200% browser zoom the page has no horizontal scroll and no control or text is clipped
 
 #### Scenario: web-content-structure/R9-S16 A revealed part head shows both action lines
@@ -1274,7 +1274,7 @@ In the lesson tree, in place and in the drawer, the link of the part that holds 
 
 ### Requirement: R20 Add a lesson from the tree and rename it from the head
 
-Once lessons load, the tree SHALL show a quiet "Add lesson" below them, opening the R6 create dialog; the page stays on the lesson. Once the page loads, quiet "Rename" under the `h1` SHALL open the R6 rename dialog. Quiet button groups of the lesson page, and "Assign student", SHALL be shifted: label or glyph on the content edge from 64rem, nearer it below, in the tree on the chevrons' centre line (S1, S12, S13). A 404 on either request SHALL show lesson not-found. Phones have no "Add lesson".
+The tree SHALL show a quiet "Add lesson" below loaded lessons, opening the R6 create dialog. Once the page loads, quiet "Rename" under the `h1` SHALL open the R6 rename dialog; select mode (web-homework R1) hides it. The page's quiet button groups and "Assign student" SHALL be shifted: label or glyph on the content edge from 64rem, nearer it below, in the tree on the chevrons' centre line (S1, S12, S13). A 404 on either dialog's request SHALL show lesson not-found. Phones have no "Add lesson".
 
 #### Scenario: web-content-structure/R20-S1 "Add lesson" sits below the lessons in the tree
 - **GIVEN** the course "English B1" with the lessons "Greetings" (current, expanded with its parts), "At the market" and "Past simple", at 80rem and wider
@@ -1426,9 +1426,9 @@ Once lessons load, the tree SHALL show a quiet "Add lesson" below them, opening 
 #### Scenario: web-content-structure/R20-S24 Keyboard order with the new buttons
 - **GIVEN** the lessons "Greetings" (current, expanded) and "At the market", the parts "Vocabulary" and "Dialogues" of "Greetings", both empty, and no item selected
 - **WHEN** the teacher tabs from the top of the page at 80rem and wider, in a second run at 1024 CSS px with the drawer open and in a third run at 360 CSS px
-- **THEN** at 80rem and wider the order is the skip link, the rail item, the tree's "Hide", the chevron and the link of "Greetings", the part links "Vocabulary" and "Dialogues", the chevron and the link of "At the market", "Add lesson", then "Rename: Greetings", then "Preview: Greetings", then "Delete: Vocabulary", "Rename: Vocabulary", "Down: Vocabulary", "Add item", "Delete: Dialogues", "Rename: Dialogues", "Up: Dialogues", "Add item" and "Add part" (a disabled button skipped), as R9-S15 says
-- **AND** at 1024 CSS px with the drawer closed the order is the skip link, the rail item, "Show lessons", "Rename: Greetings", "Preview: Greetings" and then the outline; inside the open drawer it is "Close the lessons", the lessons' chevrons and links and the part links of the expanded lesson, and "Add lesson" as the last stop
-- **AND** at 360 CSS px the order is the title bar's back button, "Rename: Greetings", "Preview: Greetings", the outline's controls and then the tab bar's items, with no "Add lesson"
+- **THEN** at 80rem and wider the order is the skip link, the rail item, the tree's "Hide", the chevron and the link of "Greetings", the part links "Vocabulary" and "Dialogues", the chevron and the link of "At the market", "Add lesson", then "Rename: Greetings", then "Preview: Greetings", then "Select", then "Delete: Vocabulary", "Rename: Vocabulary", "Down: Vocabulary", "Add item", "Delete: Dialogues", "Rename: Dialogues", "Up: Dialogues", "Add item" and "Add part" (a disabled button skipped), as R9-S15 says
+- **AND** at 1024 CSS px with the drawer closed the order is the skip link, the rail item, "Show lessons", "Rename: Greetings", "Preview: Greetings", "Select" and then the outline; inside the open drawer it is "Close the lessons", the lessons' chevrons and links and the part links of the expanded lesson, and "Add lesson" as the last stop
+- **AND** at 360 CSS px the order is the title bar's back button, "Rename: Greetings", "Preview: Greetings", "Select", the outline's controls and then the tab bar's items, with no "Add lesson"
 
 #### Scenario: web-content-structure/R20-S25 The buttons read in Russian and fit with a long title
 - **GIVEN** the UI language `ru`, a lesson with a 200-letter Cyrillic title without spaces, at 1280 CSS px and in a second run at 360 CSS px

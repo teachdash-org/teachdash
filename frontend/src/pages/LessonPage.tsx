@@ -37,8 +37,9 @@ import {
   typeNames,
   type EditorCheck,
 } from '../items/registry'
+import { catalogueRow } from '../items/catalogue'
 import { FrameBanner, OWN_QUERY_CHANGE } from '../ui/AppFrame'
-import { BuilderHeader } from '../ui/BuilderHeader'
+import { BuilderHeader, UnseenActions } from '../ui/BuilderHeader'
 import { Button } from '../ui/Button'
 import { ButtonLink } from '../ui/ButtonLink'
 import { ErrorWithRetry } from '../ui/ErrorWithRetry'
@@ -54,10 +55,12 @@ import {
 import { BuilderBody, Page } from '../ui/Page'
 import { ItemPicker, useItemPicker } from '../ui/ItemPicker'
 import { ItemsBody } from '../ui/ItemRows'
+import { rowName, rowParts } from '../ui/rowParts'
 import { usePendingFocus } from './usePendingFocus'
 import { isPlainClick, useLeaveGuardRegistration } from '../ui/LeaveGuard'
 import { LiveStatus } from '../ui/LiveStatus'
 import { AddPartRow, PartHead, PartList } from '../ui/PartOutline'
+import { SelectBar, type SelectBarMessage } from '../ui/SelectBar'
 import { SkipLink } from '../ui/SkipLink'
 import { StatusMessage } from '../ui/StatusMessage'
 import { Text } from '../ui/Text'
@@ -71,6 +74,8 @@ import {
   DeletePartDialog,
   RenamePartDialog,
 } from './PartDialogs'
+import { HomeworkDialog } from './HomeworkDialog'
+import { EMPTY_HOMEWORK_DRAFT, type HomeworkDraft } from './homeworkDraft'
 import { DeleteItemDialog, DiscardChangesDialog } from './ItemDialogs'
 import { MoveItemDialog, type ChosenPlace } from './MoveItemDialog'
 import { CreateLessonDialog, RenameLessonDialog } from './LessonDialogs'
@@ -134,6 +139,7 @@ type Status =
   // A move of an item to a part whose items are not shown (`title` is the part's), or to
   // another lesson (`title` is the lesson's, with the address of the item there).
   | { kind: 'itemMoved'; title: string; to?: string }
+  | { kind: 'homework'; name: string; count: number }
   | { kind: 'gone' }
   | { kind: 'error' }
 
@@ -215,6 +221,9 @@ function firstEditorControl(
     ) ?? null
   )
 }
+
+// What one homework can hold (web-homework R1-S7).
+const ITEMS_PER_HOMEWORK = 50
 
 export function LessonPage() {
   const { courseId = '', lessonId = '' } = useParams()
@@ -373,6 +382,39 @@ function LessonView({
   // Focus to give once the render that follows has finished.
   const pendingFocus = usePendingFocus()
 
+  // The hidden status of the last item action ("Item added."). Its region is rendered from
+  // the first create on, empty until the answer, so assistive technology has it in the page
+  // before its text changes.
+  const [announcement, setAnnouncement] = useState<string>()
+
+  // Select mode (web-homework R1): `cleared` tells that the address has lost `?item` since
+  // the mode began, so a `?item` seen after that came by Back or Forward and ends it.
+  const [selectMode, setSelectMode] = useState<{ cleared: boolean }>()
+  const selecting = selectMode !== undefined
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set())
+  // The bar's message, with the number ticked when it came: it goes when that changes.
+  const [barMessage, setBarMessage] = useState<{
+    kind: SelectBarMessage
+    count: number
+  }>()
+  // The homework dialog of web-homework R2, and what it holds while the mode is on.
+  const [homeworkDialog, setHomeworkDialog] = useState<{
+    opener: HTMLButtonElement
+  }>()
+  const [homeworkDraft, setHomeworkDraft] =
+    useState<HomeworkDraft>(EMPTY_HOMEWORK_DRAFT)
+  const selectButton = useRef<HTMLButtonElement>(null)
+  // "Cancel selection": the last focus fallback of the mode, where "Add part" is outside it.
+  const cancelSelect = useRef<HTMLButtonElement>(null)
+
+  // The first checkbox that can be ticked, of one part or of the lesson.
+  function firstCheckbox(partId?: string) {
+    const scope = partId === undefined ? '' : `[data-part-id="${partId}"] `
+    return body.current?.querySelector<HTMLInputElement>(
+      `${scope}[data-item-id] input:enabled`,
+    )
+  }
+
   // The not-found state takes away everything a dialog acts on.
   function closeDialogs() {
     setCreating(undefined)
@@ -384,6 +426,7 @@ function LessonView({
     setDeletingItem(undefined)
     setMovingItem(undefined)
     setDiscarding(undefined)
+    setHomeworkDialog(undefined)
   }
 
   // The course, the lessons and the parts load together. A 404 from any is the not-found
@@ -547,7 +590,14 @@ function LessonView({
     const loaded = await items.retry(partId, () => reloadPartsFor(partId))
     if (!mounted.current || !loaded || !hadFocus) return
     pendingFocus.set(() => {
-      if (!focusMoved(button)) addItems.get(partId)?.focus()
+      if (focusMoved(button)) return
+      // In select mode there is no "Add item": the part's first checkbox, else its head.
+      ;(
+        addItems.get(partId) ??
+        firstCheckbox(partId) ??
+        heads.get(partId) ??
+        cancelSelect.current
+      )?.focus()
     })
     setSettled((count) => count + 1)
   }
@@ -555,7 +605,9 @@ function LessonView({
   // The list alert is leaving with the focus on its "Try again": "Add part" takes it.
   function focusAfterListRetry(button: Element | null) {
     pendingFocus.set(() => {
-      if (!focusMoved(button)) addButton.current?.focus()
+      if (!focusMoved(button)) {
+        ;(addButton.current ?? cancelSelect.current)?.focus()
+      }
     })
     setSettled((count) => count + 1)
   }
@@ -580,7 +632,10 @@ function LessonView({
     const neighbour = list[index + 1] ?? list[index - 1]
     pendingFocus.set(() => {
       if (focusMoved(null)) return
-      ;((neighbour && heads.get(neighbour.id)) || addButton.current)?.focus()
+      ;(
+        (neighbour && heads.get(neighbour.id)) ||
+        (addButton.current ?? cancelSelect.current)
+      )?.focus()
     })
   }
 
@@ -883,6 +938,53 @@ function LessonView({
       setPageDraft({ ...pageDraft, arrived: true })
     }
   }
+  if (selectMode) {
+    if (itemInAddress !== undefined) {
+      if (selectMode.cleared) {
+        setSelectMode(undefined)
+        setAnnouncement('')
+      }
+    } else if (!selectMode.cleared) {
+      setSelectMode({ cleared: true })
+    }
+  }
+  // The ticked items as the lesson lists them now, in outline order: one that left the list
+  // or cannot be ticked is not counted.
+  const selectedIds =
+    parts?.flatMap((part) => {
+      const entry = items.of(part.id)
+      return entry?.status === 'ready'
+        ? entry.items
+            .filter(
+              (item) =>
+                ticked.has(item.id) &&
+                catalogueRow(item.type)?.group !== 'material',
+            )
+            .map((item) => item.id)
+        : []
+    }) ?? []
+  const nothingSelectable =
+    parts?.every((part) => {
+      const entry = items.of(part.id)
+      return (
+        entry?.status === 'ready' &&
+        entry.items.every(
+          (item) => catalogueRow(item.type)?.group === 'material',
+        )
+      )
+    }) ?? false
+  if (barMessage && barMessage.count !== selectedIds.length) {
+    setBarMessage(undefined)
+  }
+  const countText = t('homeworkSelect.count', { count: selectedIds.length })
+  // The mode says the number ticked in the page's hidden status region, on entering and on
+  // each change. It comes a moment later: the region is in the page before its text.
+  useEffect(() => {
+    if (!selecting) return
+    const timer = window.setTimeout(() => setAnnouncement(countText), 100)
+    return () => window.clearTimeout(timer)
+  }, [selecting, countText])
+
   // The selected item: `?item`, and the created item while the address still reads `new`.
   const selectedItemId =
     itemInAddress === 'new' && pageDraft?.created !== undefined
@@ -1192,11 +1294,6 @@ function LessonView({
 
   // The one open item picker (one at a time, R2-S12; locked while a create runs, R2-S23).
   const pickers = useItemPicker()
-
-  // The hidden status of the last item action ("Item added."). Its region is rendered from
-  // the first create on, empty until the answer, so assistive technology has it in the page
-  // before its text changes.
-  const [announcement, setAnnouncement] = useState<string>()
 
   // An entry of the picker was pressed: the create runs under the one item guard (any other
   // request holds it, and the press is ignored), with the panel locked and busy. The payload
@@ -1793,7 +1890,16 @@ function LessonView({
   const editorHeading = useRef<HTMLHeadingElement>(null)
   // The Title input of the open item's form (pane or phone editor view).
   const titleInput = useRef<HTMLInputElement>(null)
+  const wasSelecting = useRef(false)
   useEffect(() => {
+    // Back or Forward ended select mode and the focused checkbox went with it: the heading
+    // of the item now shown takes the focus.
+    const ended = wasSelecting.current && !selecting
+    wasSelecting.current = selecting
+    // (WebKit focuses no pressed checkbox: the focus is then already on <main>.)
+    if (ended && itemInAddress !== undefined && focusUnmoved(null)) {
+      focusItem.current = { id: itemInAddress, on: 'heading' }
+    }
     const target = focusItem.current
     if (
       target !== undefined &&
@@ -1841,6 +1947,7 @@ function LessonView({
   // The functions of the latest render, for a leave confirmed after the address or the width
   // changed under the dialog.
   const latestActions = useRef<{
+    enterSelect: typeof enterSelect
     selectItem: typeof selectItem
     backToOutline: typeof backToOutline
     openPickerDiscarding: typeof openPickerDiscarding
@@ -1894,7 +2001,8 @@ function LessonView({
     renamingLesson ||
     deletingItem ||
     movingItem ||
-    discarding,
+    discarding ||
+    (selecting && homeworkDialog),
   )
   useLayoutEffect(() => {
     dialogOpen.current = anyDialog
@@ -1925,14 +2033,14 @@ function LessonView({
   // meanwhile holds the page, and nothing happens.
   function openPickerDiscarding(partId: string) {
     if (moveLocked()) return
-    if (draftSelected) removeDraftAddress()
+    if (draftSelected) removeItemFromAddress()
     else if (itemDraft) dropDraft(itemDraft)
     pickers.propsFor(partId).onOpenChange(true)
   }
 
-  // The open draft goes: `?item` is removed by replacing the entry, and the render rule drops
-  // the draft once the address has left `new`. On a phone the marker of the entry goes too.
-  function removeDraftAddress() {
+  // `?item` is removed by replacing the entry; the render rule drops an open draft once the
+  // address has left `new`. On a phone the marker of the entry goes too.
+  function removeItemFromAddress() {
     const params = new URLSearchParams(location.search)
     params.delete('item')
     void navigate(
@@ -1948,7 +2056,7 @@ function LessonView({
     if (!draftSelected) return
     if (wide) {
       deleteFocus.current = { partId: pageDraft.partId }
-      removeDraftAddress()
+      removeItemFromAddress()
     } else {
       backToOutline()
     }
@@ -1974,8 +2082,88 @@ function LessonView({
     if (draftSelected && itemDraft) dropDraft(itemDraft)
     openDraft(partId, type, entry)
   }
+  // "Select": ignored while a request holds the page, except the Save of the open item, which
+  // the leave guard covers as it does a row press.
+  function onSelect(opener: HTMLButtonElement) {
+    if (lock.current === 'move') return
+    if (items.busy() && savingItem === undefined) return
+    leaveItem(() => latestActions.current?.enterSelect(), opener)
+  }
+
+  function enterSelect() {
+    setStatus(undefined)
+    setMoveFailedFor(undefined)
+    pickers.finish()
+    setTicked(new Set())
+    setBarMessage(undefined)
+    setHomeworkDialog(undefined)
+    setHomeworkDraft(EMPTY_HOMEWORK_DRAFT)
+    setAnnouncement('')
+    setSelectMode({ cleared: itemInAddress === undefined })
+    if (itemInAddress !== undefined) removeItemFromAddress()
+    pendingFocus.set(() => (firstCheckbox() ?? cancelSelect.current)?.focus())
+  }
+
+  function cancelSelection() {
+    setSelectMode(undefined)
+    setAnnouncement('')
+    pendingFocus.set(() => selectButton.current?.focus())
+  }
+
+  function toggleTicked(itemId: string, checked: boolean) {
+    setTicked((current) => {
+      const next = new Set(current)
+      if (checked) next.add(itemId)
+      else next.delete(itemId)
+      return next
+    })
+  }
+
+  // The ticked items with their row names, for the dialog.
+  function selectedItems() {
+    const listed =
+      parts?.flatMap((part) => {
+        const entry = items.of(part.id)
+        return entry?.status === 'ready' ? entry.items : []
+      }) ?? []
+    return selectedIds.flatMap((id) => {
+      const item = listed.find((entry) => entry.id === id)
+      if (!item) return []
+      const { name, text } = rowParts(item, itemTypes, t)
+      return [{ id, name: rowName(name, text) }]
+    })
+  }
+
+  // A homework request answered 404: the items of every part are requested again, the rows
+  // staying meanwhile; a part's own 404 reads the parts.
+  function reloadAllItems() {
+    for (const part of parts ?? []) {
+      void items.reload(part.id).then((answer) => {
+        if (answer === 'notFound') void reloadPartsFor(part.id, false)
+      })
+    }
+  }
+
+  function onAddToHomework(event: MouseEvent<HTMLButtonElement>) {
+    const count = selectedIds.length
+    if (count === 0) setBarMessage({ kind: 'none', count })
+    else if (count > ITEMS_PER_HOMEWORK) {
+      setBarMessage({ kind: 'tooMany', count })
+    } else setHomeworkDialog({ opener: event.currentTarget })
+  }
+
+  // Every item was added: the dialog and the mode end, and the page says what happened.
+  function onHomeworkAdded(name: string, count: number) {
+    setHomeworkDialog(undefined)
+    setSelectMode(undefined)
+    setAnnouncement('')
+    setStatus({ kind: 'homework', name, count })
+    pendingFocus.set(() => selectButton.current?.focus())
+  }
+
   useLayoutEffect(() => {
     latestActions.current = {
+      enterSelect,
       selectItem,
       backToOutline,
       openPickerDiscarding,
@@ -2868,9 +3056,8 @@ function LessonView({
             </Button>
           ) : undefined
         }
-        reserveActions={headActions}
         actions={
-          headActions && pageReady && lesson ? (
+          !headActions ? undefined : !selecting && pageReady && lesson ? (
             <>
               <Button
                 variant="quiet"
@@ -2920,8 +3107,23 @@ function LessonView({
               >
                 {t('lessonPreview.action')}
               </ButtonLink>
+              <Button
+                ref={selectButton}
+                variant="quiet"
+                onClick={(event) => onSelect(event.currentTarget)}
+              >
+                {t('homeworkSelect.start')}
+              </Button>
             </>
-          ) : undefined
+          ) : (
+            <UnseenActions
+              actions={[
+                { label: t('lessons.rename.action'), icon: 'pencil' },
+                { label: t('lessonPreview.action'), icon: 'eye' },
+                { label: t('homeworkSelect.start') },
+              ]}
+            />
+          )
         }
       />
       <BuilderBody ref={body}>
@@ -2973,7 +3175,8 @@ function LessonView({
                 status.kind !== 'gone' &&
                 status.kind !== 'error' &&
                 status.kind !== 'lessonRenamed' &&
-                status.kind !== 'itemMoved'
+                status.kind !== 'itemMoved' &&
+                status.kind !== 'homework'
               )
                 ? status.kind === 'gone'
                   ? t('parts.errors.gone')
@@ -2983,11 +3186,13 @@ function LessonView({
                       ? status.to === undefined
                         ? t('items.movedTo', { part: status.title })
                         : t('items.movedToLesson', { lesson: status.title })
-                      : status.kind === 'moved'
-                        ? t('parts.moved', status)
-                        : status.kind === 'lessonRenamed'
-                          ? t('lessons.renamed', { title: status.title })
-                          : t(`parts.${status.kind}`, { title: status.title })
+                      : status.kind === 'homework'
+                        ? t('homeworkDialog.success', status)
+                        : status.kind === 'moved'
+                          ? t('parts.moved', status)
+                          : status.kind === 'lessonRenamed'
+                            ? t('lessons.renamed', { title: status.title })
+                            : t(`parts.${status.kind}`, { title: status.title })
                 : undefined}
             </StatusMessage>
             {status?.kind === 'itemMoved' && status.to !== undefined ? (
@@ -3024,7 +3229,9 @@ function LessonView({
             {parts.length === 0 ? (
               // Under the load alert the list is not known to be empty (R12-S10).
               listError ? null : (
-                <Text>{t('parts.empty')}</Text>
+                <Text>
+                  {t(selecting ? 'homeworkSelect.noParts' : 'parts.empty')}
+                </Text>
               )
             ) : (
               <PartList
@@ -3052,11 +3259,14 @@ function LessonView({
                       partId={part.id}
                       // A part with no items, or whose items are loading or failed, always
                       // shows its actions (R9-S18 to R9-S20).
-                      revealed={reveal.isRevealed(
-                        part.id,
-                        partItems.status !== 'ready' ||
-                          partItems.items.length === 0,
-                      )}
+                      revealed={
+                        !selecting &&
+                        reveal.isRevealed(
+                          part.id,
+                          partItems.status !== 'ready' ||
+                            partItems.items.length === 0,
+                        )
+                      }
                       busy={partItems.status === 'loading'}
                       body={
                         partItems.status === 'loading' ? (
@@ -3082,7 +3292,13 @@ function LessonView({
                             selectedId={selectedItemId}
                             onChoose={chooseItem}
                             afterSelected={skipLinkSecond}
+                            select={
+                              selecting
+                                ? { checked: ticked, onToggle: toggleTicked }
+                                : undefined
+                            }
                             draft={
+                              !selecting &&
                               pageDraft?.partId === part.id &&
                               pageDraft.created === undefined
                                 ? {
@@ -3117,37 +3333,39 @@ function LessonView({
                               ) : undefined
                             }
                           >
-                            <ItemPicker
-                              triggerRef={(element) => {
-                                if (element) {
-                                  addItems.set(part.id, element)
-                                } else {
-                                  addItems.delete(part.id)
+                            {selecting ? null : (
+                              <ItemPicker
+                                triggerRef={(element) => {
+                                  if (element) {
+                                    addItems.set(part.id, element)
+                                  } else {
+                                    addItems.delete(part.id)
+                                  }
+                                }}
+                                {...pickers.propsFor(part.id)}
+                                onOpenChange={(open) => {
+                                  // A running item request or part move holds the page: a
+                                  // picker does not open meanwhile (R3-S10, R3-S26).
+                                  if (open && moveLocked()) return
+                                  // With unsaved changes it asks before the picker opens, and
+                                  // "Keep editing" returns to this "Add item" (M24, R8-S23).
+                                  if (open && itemDraft?.unsaved) {
+                                    ask(
+                                      () =>
+                                        latestActions.current?.openPickerDiscarding(
+                                          part.id,
+                                        ),
+                                      addItems.get(part.id) ?? null,
+                                    )
+                                    return
+                                  }
+                                  pickers.propsFor(part.id).onOpenChange(open)
+                                }}
+                                onPick={(type, entry) =>
+                                  pickType(part.id, type, entry)
                                 }
-                              }}
-                              {...pickers.propsFor(part.id)}
-                              onOpenChange={(open) => {
-                                // A running item request or part move holds the page: a
-                                // picker does not open meanwhile (R3-S10, R3-S26).
-                                if (open && moveLocked()) return
-                                // With unsaved changes it asks before the picker opens, and
-                                // "Keep editing" returns to this "Add item" (M24, R8-S23).
-                                if (open && itemDraft?.unsaved) {
-                                  ask(
-                                    () =>
-                                      latestActions.current?.openPickerDiscarding(
-                                        part.id,
-                                      ),
-                                    addItems.get(part.id) ?? null,
-                                  )
-                                  return
-                                }
-                                pickers.propsFor(part.id).onOpenChange(open)
-                              }}
-                              onPick={(type, entry) =>
-                                pickType(part.id, type, entry)
-                              }
-                            />
+                              />
+                            )}
                           </ItemsBody>
                         )
                       }
@@ -3228,22 +3446,46 @@ function LessonView({
                 })}
               </PartList>
             )}
-            <AddPartRow>
-              <Button
-                ref={addButton}
-                variant="quiet"
-                icon="plus"
-                onClick={(event) => {
-                  if (moveLocked()) return
-                  setStatus(undefined)
-                  setCreating({ opener: event.currentTarget })
-                }}
-              >
-                {t('parts.add')}
-              </Button>
-            </AddPartRow>
+            {selecting ? (
+              <SelectBar
+                count={selectedIds.length}
+                message={barMessage?.kind}
+                nothing={nothingSelectable}
+                onAdd={onAddToHomework}
+                onCancel={cancelSelection}
+                cancelRef={cancelSelect}
+              />
+            ) : (
+              <AddPartRow>
+                <Button
+                  ref={addButton}
+                  variant="quiet"
+                  icon="plus"
+                  onClick={(event) => {
+                    if (moveLocked()) return
+                    setStatus(undefined)
+                    setCreating({ opener: event.currentTarget })
+                  }}
+                >
+                  {t('parts.add')}
+                </Button>
+              </AddPartRow>
+            )}
           </>
         )}
+        {selecting && homeworkDialog ? (
+          <HomeworkDialog
+            courseId={courseId}
+            items={selectedItems()}
+            lang={contentLang}
+            draft={homeworkDraft}
+            setDraft={setHomeworkDraft}
+            opener={homeworkDialog.opener}
+            onCancel={() => setHomeworkDialog(undefined)}
+            onAdded={onHomeworkAdded}
+            onGone={reloadAllItems}
+          />
+        ) : null}
         {creating ? (
           <CreatePartDialog
             courseId={courseId}
