@@ -8,7 +8,7 @@ Existing tests that spell out the head or tab order gain "Select" (design.md "Ex
 
 ## 1. Select mode
 
-- [ ] 1.1 Add `web-homework` to `FRONTEND_CAPABILITIES` in `scripts/check-scenario-coverage.sh`; verify the script lists the change's IDs as frontend ones.
+- [x] 1.1 Add `web-homework` to `FRONTEND_CAPABILITIES` in `scripts/check-scenario-coverage.sh`; verify the script lists the change's IDs as frontend ones.
 - [ ] 1.2 `ui/Choice.tsx`: `disabled` on `ChoiceInput` (only the box dimmed); `ui/Select.tsx`: a `lang` per option; `ui/TextInput.tsx`: `type="date"` and `max` (or `DateInput`); verify with their Vitest tests.
 - [ ] 1.3 `ui/ItemRows.tsx` and its CSS: the checkbox row, the ticked fill, the disabled row with its reason, the empty text without the button clause (design.md decision 3); verify with its Vitest tests.
 - [ ] 1.4 `LessonPage`: "Select" in the head row after "Preview", the mode, its end on Back or Forward to `?item`, the leave guard, the bar with its messages and `scroll-padding`, focus and the live region, "Select" ignored while a request holds the page, the cleared status, the unseen head row, the measured scroll reserve (decisions 1, 2, 10-12); `homeworkSelect.*` in `en.json` and `ru.json`.
