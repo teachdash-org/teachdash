@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { languagePair } from './languagePair'
 import styles from './VocabularyEntryDetail.module.css'
 
 // The lines under a dictionary word: translation, sentence and language pair. Each text of
@@ -15,8 +16,6 @@ export function VocabularyEntryDetail({
   translationLanguage: string
 }) {
   const { t } = useTranslation()
-  const language = (code: string) =>
-    t(`languages.${code}`, { defaultValue: code })
   return (
     <div className={styles.detail}>
       <p className={styles.translation} lang={translationLanguage}>
@@ -28,8 +27,7 @@ export function VocabularyEntryDetail({
         </p>
       ) : null}
       <p className={styles.pair}>
-        {/* Two language names and a dash: no words of its own to translate. */}
-        {`${language(sourceLanguage)} – ${language(translationLanguage)}`}
+        {languagePair(t, sourceLanguage, translationLanguage)}
       </p>
     </div>
   )

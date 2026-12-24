@@ -259,9 +259,31 @@
       "translation": "Translation",
       "context": "Sentence with the word (optional)"
     },
+    "edit": {
+      "action": "Edit",
+      "actionFor": "Edit: {{word}}",
+      "title": "Edit word",
+      "course": "Course: {{title}}",
+      "lesson": "Lesson: {{title}}",
+      "languages": "Languages: {{pair}}",
+      "submit": "Save",
+      "submitting": "Saving…"
+    },
+    "delete": {
+      "action": "Delete",
+      "actionFor": "Delete: {{word}}",
+      "title": "Delete “{{word}}”?",
+      "body": "The word is removed from your dictionary. This cannot be undone.",
+      "keep": "Keep word",
+      "confirm": "Delete word",
+      "confirming": "Deleting…"
+    },
     "cancel": "Cancel",
     "added": "“{{word}}” added. You can find it under “Other words”.",
+    "saved": "“{{word}}” saved.",
+    "deleted": "“{{word}}” deleted.",
     "errors": {
+      "gone": "This word no longer exists.",
       "courseGone": "This course is no longer available.",
       "courseRequired": "Choose a course."
     }

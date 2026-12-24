@@ -28,9 +28,9 @@ Slice run: Vitest for the vocabulary and copy tests; lint, build and coverage.
 
 ## 3. Editing and deleting (frontend/)
 
-- [ ] 3.1 `api/vocabulary.ts`: update and delete; the row buttons and the edit dialog. Vitest: [web-vocabulary/R1-S2], [web-vocabulary/R1-S9], [web-vocabulary/R2-S1], [web-vocabulary/R3-S1], [web-vocabulary/R3-S2], [web-vocabulary/R3-S3], [web-vocabulary/R3-S4], [web-vocabulary/R3-S5], [web-vocabulary/R3-S10], [web-vocabulary/R3-S12]
-- [ ] 3.2 The delete dialog (`DeleteDialog`), focus, gone handling and the page messages. Vitest: [web-vocabulary/R3-S6], [web-vocabulary/R3-S7], [web-vocabulary/R3-S8], [web-vocabulary/R3-S9], [web-vocabulary/R3-S11], [web-vocabulary/R3-S13], [web-vocabulary/R3-S15], [web-vocabulary/R3-S16], [web-vocabulary/R3-S17]
-- [ ] 3.3 Playwright (`e2e/vocabulary.spec.ts`, real backend, `seedStudent` with a target language): [web-vocabulary/R1-S8], [web-vocabulary/R3-S14]
+- [x] 3.1 `api/vocabulary.ts`: update and delete; the row buttons and the edit dialog. Vitest: [web-vocabulary/R1-S2], [web-vocabulary/R1-S9], [web-vocabulary/R2-S1], [web-vocabulary/R3-S1], [web-vocabulary/R3-S2], [web-vocabulary/R3-S3], [web-vocabulary/R3-S4], [web-vocabulary/R3-S5], [web-vocabulary/R3-S10], [web-vocabulary/R3-S12]
+- [x] 3.2 The delete dialog (`DeleteDialog`), focus, gone handling and the page messages. Vitest: [web-vocabulary/R3-S6], [web-vocabulary/R3-S7], [web-vocabulary/R3-S8], [web-vocabulary/R3-S9], [web-vocabulary/R3-S11], [web-vocabulary/R3-S13], [web-vocabulary/R3-S15], [web-vocabulary/R3-S16], [web-vocabulary/R3-S17]
+- [x] 3.3 Playwright (`e2e/vocabulary.spec.ts`, real backend, `seedStudent` with a target language): [web-vocabulary/R1-S8], [web-vocabulary/R3-S14]
 
 Slice run: Vitest for the vocabulary and copy tests; Playwright for the `vocabulary` spec;
 lint, build and coverage (no pending ID left).

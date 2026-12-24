@@ -103,3 +103,25 @@ export async function createVocabularyEntry(
 ): Promise<void> {
   await apiRequest('student/vocabulary', { method: 'POST', body: entry })
 }
+
+// The fields an edit changed; `{}` when none did.
+export type VocabularyChange = Partial<
+  Pick<NewVocabularyEntry, 'text' | 'translation' | 'context'>
+>
+
+export async function updateVocabularyEntry(
+  id: string,
+  change: VocabularyChange,
+): Promise<VocabularyEntry> {
+  const response = await apiRequest(
+    `student/vocabulary/${encodeURIComponent(id)}`,
+    { method: 'PATCH', body: change },
+  )
+  return toEntry(await response.json())
+}
+
+export async function deleteVocabularyEntry(id: string): Promise<void> {
+  await apiRequest(`student/vocabulary/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  })
+}

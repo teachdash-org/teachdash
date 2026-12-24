@@ -1,0 +1,169 @@
+import { expect, test, type Locator, type Page } from '@playwright/test'
+import en from '../src/i18n/en.json' with { type: 'json' }
+import ru from '../src/i18n/ru.json' with { type: 'json' }
+import { expectNoSideScroll, seedStudent } from './studentSetup'
+
+const DESKTOP = { width: 1280, height: 800 }
+
+const row = (page: Page, word: string) =>
+  page.getByRole('row').filter({ hasText: word })
+
+// Nothing of the text is cut: no ellipsis or clamp, no hidden overflow, inside the window.
+async function expectWhole(text: Locator, where: string) {
+  const cut = await text.evaluate((element) => {
+    const style = getComputedStyle(element)
+    const box = element.getBoundingClientRect()
+    return {
+      ellipsis: style.textOverflow === 'ellipsis',
+      clamped: style.webkitLineClamp !== 'none' && style.webkitLineClamp !== '',
+      wider: element.scrollWidth - element.clientWidth > 1,
+      taller:
+        style.overflow !== 'visible' &&
+        element.scrollHeight - element.clientHeight > 1,
+      outside: box.left < 0 || box.right > window.innerWidth + 0.5,
+      empty: box.width === 0 || box.height === 0,
+    }
+  })
+  expect(cut, where).toEqual({
+    ellipsis: false,
+    clamped: false,
+    wider: false,
+    taller: false,
+    outside: false,
+    empty: false,
+  })
+}
+
+test('[web-vocabulary/R1-S8] Long texts fit a phone screen', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  // given a student whose list holds the longest texts, with and without spaces
+  await seedStudent(page, playwright, baseURL, [], { targetLanguage: 'ru' })
+  const spaced = (length: number) => 'word '.repeat(length / 5).trim()
+  const texts = [
+    ['a'.repeat(200), 'б'.repeat(500), 'c'.repeat(1000)],
+    [spaced(200), spaced(500), spaced(1000)],
+  ]
+  await page.route('**/api/student/vocabulary?*', (route) =>
+    route.fulfill({
+      json: {
+        items: texts.map(([text, translation, context], index) => ({
+          id: String(index + 1),
+          text,
+          translation,
+          context,
+          sourceLanguage: 'ru',
+          translationLanguage: 'en',
+          course: { id: 'c1', title: 'x'.repeat(100) },
+          lesson: { id: `l${index}`, title: 'y'.repeat(100) },
+          addedBy: index === 0 ? 'TEACHER' : 'STUDENT',
+        })),
+        total: texts.length,
+      },
+    }),
+  )
+  await page.setViewportSize({ width: 360, height: 800 })
+
+  for (const copy of [en, ru]) {
+    // when
+    await page.evaluate(
+      (code) => localStorage.setItem('teachdash.lang', code),
+      copy === ru ? 'ru' : 'en',
+    )
+    await page.goto('/student/vocabulary')
+    await expect(
+      page.getByRole('heading', { level: 1, name: copy.rail.dictionary }),
+    ).toBeVisible()
+    await expect(page.getByText(copy.vocabulary.fromTeacher)).toBeVisible()
+
+    // then nothing scrolls sideways and every text is whole
+    await expectNoSideScroll(page, copy.rail.dictionary)
+    for (const [word, translation, context] of texts) {
+      for (const text of [word, translation, context]) {
+        const element = page.getByText(text, { exact: true })
+        await expect(element).toBeVisible()
+        await expectWhole(element, text.slice(0, 20))
+      }
+    }
+    // and the row actions are whole, on their own line under the texts
+    for (const [word, , context] of texts) {
+      const sentence = page.getByText(context, { exact: true })
+      for (const action of [copy.vocabulary.edit, copy.vocabulary.delete]) {
+        const button = page.getByRole('button', {
+          name: action.actionFor.replace('{{word}}', word),
+          exact: true,
+        })
+        await button.scrollIntoViewIfNeeded()
+        await expect(button).toBeInViewport({ ratio: 1 })
+        await expectWhole(button, action.action)
+        // both read at the same scroll position
+        const above = (await sentence.boundingBox())!
+        const box = (await button.boundingBox())!
+        expect(box.y).toBeGreaterThanOrEqual(above.y + above.height - 1)
+      }
+    }
+  }
+})
+
+test('[web-vocabulary/R3-S14] Add, edit and delete against the real backend', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  // given a student (native "en") with a course in "ru" and an empty dictionary
+  await seedStudent(page, playwright, baseURL, [], { targetLanguage: 'ru' })
+  await page.goto('/student/vocabulary')
+  await expect(page.getByText(en.vocabulary.empty)).toBeVisible()
+
+  // when the word is added
+  await page.getByRole('button', { name: en.vocabulary.add.action }).click()
+  const add = page.getByRole('dialog', { name: en.vocabulary.add.title })
+  await add.getByLabel(en.vocabulary.form.word).fill('Ёлка')
+  await add.getByLabel(en.vocabulary.form.translation).fill('fir tree')
+  await add
+    .getByRole('button', { name: en.vocabulary.add.submit, exact: true })
+    .click()
+
+  // then it is under "Other words"
+  await expect(add).toBeHidden()
+  await expect(
+    page.getByRole('heading', { level: 2, name: en.vocabulary.group.other }),
+  ).toBeVisible()
+  await expect(row(page, 'Ёлка')).toContainText('fir tree')
+  if (test.info().project.name === 'desktop-chromium') {
+    // The column header row is there for assistive technology only.
+    await page.setViewportSize(DESKTOP)
+    const header = page.getByRole('row').filter({
+      has: page.getByRole('columnheader', {
+        name: en.vocabulary.columns.word,
+      }),
+    })
+    expect((await header.boundingBox())!.height).toBeLessThanOrEqual(1)
+  }
+
+  // and the edited translation stays after a reload
+  await page
+    .getByRole('button', {
+      name: en.vocabulary.edit.actionFor.replace('{{word}}', 'Ёлка'),
+    })
+    .click()
+  const edit = page.getByRole('dialog', { name: en.vocabulary.edit.title })
+  await edit.getByLabel(en.vocabulary.form.translation).fill('spruce')
+  await edit.getByRole('button', { name: en.vocabulary.edit.submit }).click()
+  await expect(edit).toBeHidden()
+  await expect(row(page, 'Ёлка')).toContainText('spruce')
+  await page.reload()
+  await expect(row(page, 'Ёлка')).toContainText('spruce')
+
+  // and the deleted word leaves the empty list
+  await page
+    .getByRole('button', {
+      name: en.vocabulary.delete.actionFor.replace('{{word}}', 'Ёлка'),
+    })
+    .click()
+  await page.getByRole('button', { name: en.vocabulary.delete.confirm }).click()
+  await expect(page.getByText(en.vocabulary.empty)).toBeVisible()
+  await expect(row(page, 'Ёлка')).toHaveCount(0)
+})

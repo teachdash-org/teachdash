@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { createVocabularyEntry, listVocabulary } from './vocabulary'
+import {
+  createVocabularyEntry,
+  deleteVocabularyEntry,
+  listVocabulary,
+  updateVocabularyEntry,
+} from './vocabulary'
 
 const fetchMock = vi.fn()
 
@@ -79,4 +84,26 @@ test('createVocabularyEntry posts the texts as typed, without a courseId that is
     translation: 'б',
     context: '',
   })
+})
+
+test('updateVocabularyEntry patches the given fields and reads the entry', async () => {
+  fetchMock.mockResolvedValueOnce(Response.json(ENTRY))
+
+  const saved = await updateVocabularyEntry('1', { context: '' })
+
+  expect(fetchMock.mock.calls[0][0]).toBe('/api/student/vocabulary/1')
+  expect(fetchMock.mock.calls[0][1].method).toBe('PATCH')
+  expect(JSON.parse(fetchMock.mock.calls[0][1].body as string)).toEqual({
+    context: '',
+  })
+  expect(saved.text).toBe('apple')
+})
+
+test('deleteVocabularyEntry sends a DELETE for the entry', async () => {
+  fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }))
+
+  await deleteVocabularyEntry('1')
+
+  expect(fetchMock.mock.calls[0][0]).toBe('/api/student/vocabulary/1')
+  expect(fetchMock.mock.calls[0][1].method).toBe('DELETE')
 })

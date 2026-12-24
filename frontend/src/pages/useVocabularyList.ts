@@ -27,7 +27,12 @@ type Loaded<Item> = { items: Item[]; total: number; q: string; page: number }
 // A searched and paged dictionary list kept in the URL, with the rules of the admin teacher
 // list (web-admin-teachers R6): debounce, stale answers, past-the-end page, pager focus,
 // announcements. `loadPage` must keep its identity across renders.
-export function useVocabularyList<Item>(loadPage: LoadPage<Item>) {
+export function useVocabularyList<Item extends { id: string }>(
+  loadPage: LoadPage<Item>,
+  // A search, a page change, Back or Forward, not the past-the-end replace. Must keep its
+  // identity across renders.
+  onViewChange: () => void,
+) {
   const { t, i18n } = useTranslation()
   const [searchParams, setSearchParams] = useSearchParams()
   const location = useLocation()
@@ -45,6 +50,10 @@ export function useVocabularyList<Item>(loadPage: LoadPage<Item>) {
   const [reloading, setReloading] = useState(false)
   const mounted = useRef(false)
   const loadSeq = useRef(0)
+  // The newest load has not answered yet.
+  const loading = useRef(false)
+  // The next view change is the past-the-end replace: not one the person made.
+  const pastEnd = useRef(false)
   const searchField = useRef<HTMLInputElement>(null)
   // The view in the URL now: a load reads it when it is sent.
   const viewRef = useRef({ q, page })
@@ -79,6 +88,7 @@ export function useVocabularyList<Item>(loadPage: LoadPage<Item>) {
     async (retry = false) => {
       const seq = ++loadSeq.current
       const view = viewRef.current
+      loading.current = true
       if (retry) {
         setRetrying(true)
       } else {
@@ -97,6 +107,7 @@ export function useVocabularyList<Item>(loadPage: LoadPage<Item>) {
         if (!mounted.current || seq !== loadSeq.current) {
           return
         }
+        loading.current = false
         // A page the total says exists, with no rows, is a malformed answer.
         if (
           result.items.length === 0 &&
@@ -117,6 +128,7 @@ export function useVocabularyList<Item>(loadPage: LoadPage<Item>) {
           const last = Math.ceil(result.total / PAGE_SIZE)
           setLoaded(undefined)
           ownChange.current = true
+          pastEnd.current = true
           setParamsRef.current(
             (previous) => {
               const next = new URLSearchParams(previous)
@@ -157,6 +169,7 @@ export function useVocabularyList<Item>(loadPage: LoadPage<Item>) {
         }
       } catch {
         if (mounted.current && seq === loadSeq.current) {
+          loading.current = false
           announce.current = false
           focusRetry.current = retryPressed.current && !retry
           retryPressed.current = false
@@ -191,6 +204,10 @@ export function useVocabularyList<Item>(loadPage: LoadPage<Item>) {
       return
     }
     lastLocation.current = { key: location.key, q, page }
+    if (!pastEnd.current && (last.q !== q || last.page !== page)) {
+      onViewChange()
+    }
+    pastEnd.current = false
     if (navigationType === 'POP' && !ownChange.current) {
       if (last.q !== q) {
         announce.current = 'search'
@@ -198,7 +215,7 @@ export function useVocabularyList<Item>(loadPage: LoadPage<Item>) {
         announce.current = 'page'
       }
     }
-  }, [location.key, q, page, navigationType])
+  }, [location.key, q, page, navigationType, onViewChange])
 
   useLayoutEffect(() => {
     if (loadError && focusRetry.current) {
@@ -369,6 +386,32 @@ export function useVocabularyList<Item>(loadPage: LoadPage<Item>) {
     reload() {
       setReloading(true)
       void load()
+    },
+    // After an edit: the row takes the new values where it is. A load still on its way may
+    // have been answered before the write, so it is sent again.
+    update(id: string, change: Partial<Item>) {
+      setLoaded(
+        (previous) =>
+          previous && {
+            ...previous,
+            items: previous.items.map((item) =>
+              item.id === id ? { ...item, ...change } : item,
+            ),
+          },
+      )
+      if (loading.current) {
+        void load()
+      }
+    },
+    // The row of a deleted or gone entry goes at once; the last count stays until a reload.
+    drop(id: string) {
+      setLoaded(
+        (previous) =>
+          previous && {
+            ...previous,
+            items: previous.items.filter((item) => item.id !== id),
+          },
+      )
     },
     retry() {
       retryPressed.current = true

@@ -8,12 +8,18 @@ import {
 import { useTranslation } from 'react-i18next'
 import { ApiError } from '../api/client'
 import type { StudentCourse } from '../api/studentCourses'
-import { createVocabularyEntry } from '../api/vocabulary'
+import type {
+  NewVocabularyEntry,
+  VocabularyChange,
+  VocabularyEntry,
+} from '../api/vocabulary'
 import { Button } from '../ui/Button'
 import { Dialog, DialogActions } from '../ui/Dialog'
 import { Form } from '../ui/Form'
 import { Select } from '../ui/Select'
+import { languagePair } from '../ui/languagePair'
 import { StatusMessage } from '../ui/StatusMessage'
+import { Text } from '../ui/Text'
 import { TextArea } from '../ui/TextArea'
 import { TextInput } from '../ui/TextInput'
 import { useFieldErrors } from '../ui/useFieldErrors'
@@ -27,6 +33,7 @@ export function AddWordDialog({
   opener,
   fallbackFocus,
   onRefreshCourses,
+  send,
   onCancel,
   onAdded,
 }: {
@@ -37,6 +44,7 @@ export function AddWordDialog({
   // Takes the focus when "Add word" is disabled at the close.
   fallbackFocus: RefObject<HTMLElement | null>
   onRefreshCourses: () => Promise<StudentCourse[] | undefined>
+  send: (entry: NewVocabularyEntry) => Promise<void>
   onCancel: () => void
   onAdded: (word: string) => void
 }) {
@@ -120,7 +128,7 @@ export function AddWordDialog({
     void run(
       async () => {
         try {
-          await createVocabularyEntry({
+          await send({
             ...(courseId ? { courseId } : {}),
             text,
             translation,
@@ -221,6 +229,159 @@ export function AddWordDialog({
               {t('vocabulary.add.submit')}
             </Button>
           )}
+        </DialogActions>
+      </Form>
+    </Dialog>
+  )
+}
+
+// "Edit word": the word, the translation and the sentence; course, lesson and languages are
+// read-only. Only the fields that differ from what the dialog opened with are sent.
+export function EditWordDialog({
+  entry,
+  opener,
+  send,
+  onCancel,
+  onSaved,
+  onGone,
+}: {
+  entry: VocabularyEntry
+  opener: HTMLElement
+  send: (change: VocabularyChange) => Promise<VocabularyEntry>
+  onCancel: () => void
+  onSaved: (saved: VocabularyEntry) => void
+  onGone: () => void
+}) {
+  const { t } = useTranslation()
+  const [text, setText] = useState(entry.text)
+  const [translation, setTranslation] = useState(entry.translation)
+  const [context, setContext] = useState(entry.context ?? '')
+  const textRef = useRef<HTMLInputElement>(null)
+  const translationRef = useRef<HTMLInputElement>(null)
+  const contextRef = useRef<HTMLTextAreaElement>(null)
+  const submitRef = useRef<HTMLButtonElement>(null)
+  const fieldErrors = useFieldErrors([
+    { key: 'text', backend: 'text', ref: textRef },
+    { key: 'translation', backend: 'translation', ref: translationRef },
+    { key: 'context', backend: 'context', ref: contextRef },
+  ])
+  const { errors } = fieldErrors
+  const { error, submitting, inFlight, run, clearError } = useSubmit()
+
+  useEffect(() => {
+    if (error && !submitting) {
+      submitRef.current?.focus()
+    }
+  }, [error, submitting])
+
+  function onSubmit(event: FormEvent) {
+    event.preventDefault()
+    if (inFlight.current) {
+      return
+    }
+    clearError()
+    fieldErrors.clearAll()
+    const change: VocabularyChange = {
+      ...(text !== entry.text ? { text } : {}),
+      ...(translation !== entry.translation ? { translation } : {}),
+      ...(context !== (entry.context ?? '') ? { context } : {}),
+    }
+    void run(
+      async () => onSaved(await send(change)),
+      (failure) => {
+        if (failure instanceof ApiError && failure.status === 404) {
+          onGone()
+          return true
+        }
+        return failure instanceof ApiError && fieldErrors.place(failure)
+      },
+    )
+  }
+
+  return (
+    <Dialog
+      title={t('vocabulary.edit.title')}
+      returnFocusTo={opener}
+      initialFocus={textRef}
+      onCancel={() => {
+        if (!inFlight.current) {
+          onCancel()
+        }
+      }}
+      onClose={onCancel}
+      busy={submitting}
+    >
+      <Form onSubmit={onSubmit}>
+        <div>
+          {entry.course ? (
+            <Text wrap noMargin>
+              {t('vocabulary.edit.course', { title: entry.course.title })}
+            </Text>
+          ) : null}
+          {entry.lesson ? (
+            <Text wrap noMargin>
+              {t('vocabulary.edit.lesson', { title: entry.lesson.title })}
+            </Text>
+          ) : null}
+          <Text>
+            {t('vocabulary.edit.languages', {
+              pair: languagePair(
+                t,
+                entry.sourceLanguage,
+                entry.translationLanguage,
+              ),
+            })}
+          </Text>
+        </div>
+        <TextInput
+          label={t('vocabulary.form.word')}
+          autoComplete="off"
+          lang={entry.sourceLanguage}
+          value={text}
+          onChange={(value) => {
+            setText(value)
+            fieldErrors.clear('text')
+          }}
+          error={errors.text}
+          inputRef={textRef}
+        />
+        <TextInput
+          label={t('vocabulary.form.translation')}
+          autoComplete="off"
+          lang={entry.translationLanguage}
+          value={translation}
+          onChange={(value) => {
+            setTranslation(value)
+            fieldErrors.clear('translation')
+          }}
+          error={errors.translation}
+          inputRef={translationRef}
+        />
+        <TextArea
+          label={t('vocabulary.form.context')}
+          rows={4}
+          lang={entry.sourceLanguage}
+          value={context}
+          onChange={(value) => {
+            setContext(value)
+            fieldErrors.clear('context')
+          }}
+          error={errors.context}
+          textareaRef={contextRef}
+        />
+        {error ? <StatusMessage tone="danger">{error}</StatusMessage> : null}
+        <DialogActions>
+          <Button variant="secondary" disabled={submitting} onClick={onCancel}>
+            {t('vocabulary.cancel')}
+          </Button>
+          <Button
+            ref={submitRef}
+            type="submit"
+            busy={submitting}
+            busyLabel={t('vocabulary.edit.submitting')}
+          >
+            {t('vocabulary.edit.submit')}
+          </Button>
         </DialogActions>
       </Form>
     </Dialog>

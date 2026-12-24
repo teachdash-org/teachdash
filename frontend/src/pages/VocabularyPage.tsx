@@ -1,6 +1,12 @@
-import { useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { listVocabulary, type VocabularyEntry } from '../api/vocabulary'
+import {
+  createVocabularyEntry,
+  deleteVocabularyEntry,
+  listVocabulary,
+  updateVocabularyEntry,
+  type VocabularyEntry,
+} from '../api/vocabulary'
 import { useAuth } from '../auth/AuthProvider'
 import { FrameBanner } from '../ui/AppFrame'
 import { Button } from '../ui/Button'
@@ -18,9 +24,10 @@ import { Text } from '../ui/Text'
 import { Toolbar } from '../ui/Toolbar'
 import { VocabularyEntryDetail } from '../ui/VocabularyEntryDetail'
 import { VocabularyGroup } from '../ui/VocabularyGroupHeading'
+import { DeleteDialog } from './LessonDialogs'
 import { useVocabularyCourses } from './useVocabularyCourses'
 import { useVocabularyList } from './useVocabularyList'
-import { AddWordDialog } from './VocabularyDialogs'
+import { AddWordDialog, EditWordDialog } from './VocabularyDialogs'
 
 // The entries in the order received, cut into runs of one lesson. The client never sorts or
 // merges: a lesson's entries are contiguous, and a page border can cut a run.
@@ -53,6 +60,9 @@ export function VocabularyPage() {
       kind: 'actions',
     },
   ] as const satisfies readonly DataTableColumn[]
+  // The one message of the last write: a success, or an entry that was gone.
+  const [message, setMessage] = useState<{ gone?: boolean; text: string }>()
+  const clearMessage = useCallback(() => setMessage(undefined), [])
   const {
     items,
     total,
@@ -68,6 +78,8 @@ export function VocabularyPage() {
     retry,
     reloading,
     reload,
+    update,
+    drop,
     draft,
     changeDraft,
     submitSearch,
@@ -79,17 +91,56 @@ export function VocabularyPage() {
     topNext,
     bottomPrevious,
     bottomNext,
-  } = useVocabularyList(listVocabulary)
+  } = useVocabularyList(listVocabulary, clearMessage)
   const { state } = useAuth()
   const nativeLanguage =
     state.status === 'user' ? state.user.nativeLanguage : undefined
   const addButton = useRef<HTMLButtonElement>(null)
   const courses = useVocabularyCourses(nativeLanguage, addButton, searchField)
   const [adding, setAdding] = useState<{ opener: HTMLButtonElement }>()
-  // The one message of the last write.
-  const [message, setMessage] = useState<string>()
+  type Row = { entry: VocabularyEntry; opener: HTMLButtonElement }
+  const [editing, setEditing] = useState<Row>()
+  const [deleting, setDeleting] = useState<Row>()
+  const [editButtons] = useState(() => new Map<string, HTMLButtonElement>())
+  // The rows as shown now, for the answer of a write that started before.
+  const shown = useRef(items)
+  // A row was removed: the entry whose "Edit" takes the focus, if there is one.
+  const afterRemoval = useRef<{ id?: string }>(undefined)
   const hintId = useId()
   const noCourse = !courses.failed && courses.offered?.length === 0
+
+  useEffect(() => {
+    shown.current = items
+  })
+
+  // An effect, so it runs after the closing dialog has tried to hand the focus back.
+  useEffect(() => {
+    const pending = afterRemoval.current
+    if (!pending) {
+      return
+    }
+    afterRemoval.current = undefined
+    const next = pending.id ? editButtons.get(pending.id) : undefined
+    const add = addButton.current
+    ;(next ?? (add && !add.disabled ? add : searchField.current))?.focus()
+  })
+
+  // A deleted or gone entry: its row goes, the list is read again, the focus moves to the
+  // next row, else the previous one.
+  function remove(id: string, gone: boolean, text: string) {
+    const list = shown.current ?? []
+    const at = list.findIndex((entry) => entry.id === id)
+    afterRemoval.current = {
+      id: at < 0 ? undefined : (list[at + 1] ?? list[at - 1])?.id,
+    }
+    setEditing(undefined)
+    setDeleting(undefined)
+    drop(id)
+    setMessage({ gone, text })
+    reload()
+  }
+  const removeGone = (id: string) =>
+    remove(id, true, t('vocabulary.errors.gone'))
 
   const pager = (bottom: boolean) => (
     <Pager
@@ -130,7 +181,12 @@ export function VocabularyPage() {
       />
       <PageContent>
         <FrameBanner />
-        <StatusMessage tone="success">{message}</StatusMessage>
+        <StatusMessage tone="success">
+          {message && !message.gone ? message.text : undefined}
+        </StatusMessage>
+        {message?.gone ? (
+          <StatusMessage tone="danger">{message.text}</StatusMessage>
+        ) : null}
         {loadError ? (
           <ErrorWithRetry
             message={t('vocabulary.loadFailed')}
@@ -193,7 +249,8 @@ export function VocabularyPage() {
           const heading = lesson?.title ?? t('vocabulary.group.other')
           return (
             <VocabularyGroup
-              key={group[0].id}
+              // Not the first entry's id: removing that row must not remount the group.
+              key={lesson?.id ?? ''}
               title={heading}
               course={lesson ? course?.title : undefined}
             >
@@ -217,7 +274,45 @@ export function VocabularyPage() {
                         translationLanguage={entry.translationLanguage}
                       />
                     }
-                    cells={[null]}
+                    cells={[
+                      <ButtonRow key="actions" flush>
+                        <Button
+                          ref={(element) => {
+                            if (element) {
+                              editButtons.set(entry.id, element)
+                            } else {
+                              editButtons.delete(entry.id)
+                            }
+                          }}
+                          variant="quiet"
+                          icon="pencil"
+                          rowAction
+                          ariaLabel={t('vocabulary.edit.actionFor', {
+                            word: entry.text,
+                          })}
+                          onClick={(event) => {
+                            setMessage(undefined)
+                            setEditing({ entry, opener: event.currentTarget })
+                          }}
+                        >
+                          {t('vocabulary.edit.action')}
+                        </Button>
+                        <Button
+                          variant="quiet"
+                          icon="trash"
+                          rowAction
+                          ariaLabel={t('vocabulary.delete.actionFor', {
+                            word: entry.text,
+                          })}
+                          onClick={(event) => {
+                            setMessage(undefined)
+                            setDeleting({ entry, opener: event.currentTarget })
+                          }}
+                        >
+                          {t('vocabulary.delete.action')}
+                        </Button>
+                      </ButtonRow>,
+                    ]}
                   />
                 ))}
               </DataTable>
@@ -234,12 +329,48 @@ export function VocabularyPage() {
           opener={adding.opener}
           fallbackFocus={searchField}
           onRefreshCourses={courses.refresh}
+          send={createVocabularyEntry}
           onCancel={() => setAdding(undefined)}
           onAdded={(word) => {
             setAdding(undefined)
-            setMessage(t('vocabulary.added', { word }))
+            setMessage({ text: t('vocabulary.added', { word }) })
             reload()
           }}
+        />
+      ) : null}
+      {editing ? (
+        <EditWordDialog
+          entry={editing.entry}
+          opener={editing.opener}
+          send={(change) => updateVocabularyEntry(editing.entry.id, change)}
+          onCancel={() => setEditing(undefined)}
+          onSaved={({ text, translation, context }) => {
+            setEditing(undefined)
+            update(editing.entry.id, { text, translation, context })
+            setMessage({ text: t('vocabulary.saved', { word: text }) })
+          }}
+          onGone={() => removeGone(editing.entry.id)}
+        />
+      ) : null}
+      {deleting ? (
+        <DeleteDialog
+          heading={t('vocabulary.delete.title', { word: deleting.entry.text })}
+          body={t('vocabulary.delete.body')}
+          describeBody
+          keepLabel={t('vocabulary.delete.keep')}
+          confirmLabel={t('vocabulary.delete.confirm')}
+          busyLabel={t('vocabulary.delete.confirming')}
+          opener={deleting.opener}
+          send={async () => {
+            await deleteVocabularyEntry(deleting.entry.id)
+            remove(
+              deleting.entry.id,
+              false,
+              t('vocabulary.deleted', { word: deleting.entry.text }),
+            )
+          }}
+          onCancel={() => setDeleting(undefined)}
+          onGone={() => removeGone(deleting.entry.id)}
         />
       ) : null}
     </Page>
