@@ -2991,7 +2991,7 @@ function LessonView({
                 : undefined}
             </StatusMessage>
             {status?.kind === 'itemMoved' && status.to !== undefined ? (
-              <Text>
+              <Text wrap>
                 <TextLink
                   to={status.to}
                   state={{ title: status.title, userId }}
