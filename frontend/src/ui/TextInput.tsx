@@ -37,6 +37,9 @@ export type TextInputProps = {
   // `autocapitalize` and `autocorrect` of the input, for a value a phone must not rewrite.
   autoCapitalize?: 'off'
   autoCorrect?: 'off'
+  // Called on a key release and on leaving the field. A date input cleared while half typed
+  // keeps its value "", so no `onChange` comes; only its validity tells.
+  onKeyUpOrBlur?: (input: HTMLInputElement) => void
 }
 
 export function TextInput({
@@ -61,6 +64,7 @@ export function TextInput({
   hint,
   autoCapitalize,
   autoCorrect,
+  onKeyUpOrBlur,
 }: TextInputProps) {
   const id = useId()
   const errorId = `${id}-error`
@@ -99,6 +103,8 @@ export function TextInput({
               .join(' ') || undefined
           }
           onChange={(event) => onChange(event.target.value)}
+          onKeyUp={(event) => onKeyUpOrBlur?.(event.currentTarget)}
+          onBlur={(event) => onKeyUpOrBlur?.(event.currentTarget)}
         />
         {adornment}
       </div>

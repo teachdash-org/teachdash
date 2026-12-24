@@ -663,6 +663,37 @@ test('[web-homework/R2-S11] A date that is not complete is not sent', async () =
   }
 })
 
+test('[web-homework/R2-S11] The date error goes when a half typed date is cleared', async () => {
+  for (const leave of ['keyUp', 'blur'] as const) {
+    // given a half typed date refused on submit
+    backend()
+    await selectAll()
+    openDialog()
+    await chooseStudent()
+    const input = due()
+    let badInput = true
+    Object.defineProperty(input, 'validity', {
+      get: () => ({ badInput }),
+    })
+    press()
+    await waitForFocus(due)
+    // a key that leaves it half typed keeps the message
+    fireEvent[leave](input)
+    expect(input.getAttribute('aria-invalid')).toBe('true')
+
+    // when the teacher clears it: the value was "" and still is, so no change comes
+    badInput = false
+    fireEvent[leave](input)
+
+    // then the message is gone
+    expect(input.getAttribute('aria-invalid')).toBeNull()
+    expect(
+      inDialog().queryByText('Enter the full date or clear the field.'),
+    ).toBeNull()
+    cleanup()
+  }
+})
+
 test('[web-homework/R2-S12] Options with the same label are told apart', async () => {
   // given two students "Anna Smith" and homework with repeated labels
   backend({
@@ -688,6 +719,9 @@ test('[web-homework/R2-S12] Options with the same label are told apart', async (
         homework('h3', 'Week 1', 'new', '2026-12-04T09:00:00Z'),
         homework('h4', 'Week 1', 'new', '2026-12-05T09:00:00Z'),
         homework('h5', 'Week 2'),
+        // two of one minute
+        homework('h6', 'Week 3', 'new', '2026-12-06T09:00:05Z'),
+        homework('h7', 'Week 3', 'new', '2026-12-06T09:00:40Z'),
       ]),
   })
   await selectAll()
@@ -704,12 +738,12 @@ test('[web-homework/R2-S12] Options with the same label are told apart', async (
     'Boris Ivanov',
   ])
   // and each repeated homework label adds its date and time, the other nothing
-  await waitFor(() => expect(which().options).toHaveLength(6))
+  await waitFor(() => expect(which().options).toHaveLength(8))
   // the time is the browser's zone, which the tests fix
-  const stamp = (at: string) => {
+  const stamp = (at: string, timeStyle: 'short' | 'medium' = 'short') => {
     const date = new Date(at)
     const day = new Intl.DateTimeFormat('en', { dateStyle: 'long' })
-    const time = new Intl.DateTimeFormat('en', { timeStyle: 'short' })
+    const time = new Intl.DateTimeFormat('en', { timeStyle })
     return `(${day.format(date)}, ${time.format(date)})`
   }
   expect(options(which())).toEqual([
@@ -719,8 +753,11 @@ test('[web-homework/R2-S12] Options with the same label are told apart', async (
     `Week 1 ${stamp('2026-12-04T09:00:00Z')}`,
     `Week 1 ${stamp('2026-12-05T09:00:00Z')}`,
     'Week 2',
+    // where the minutes read the same, the seconds tell them apart
+    `Week 3 ${stamp('2026-12-06T09:00:05Z', 'medium')}`,
+    `Week 3 ${stamp('2026-12-06T09:00:40Z', 'medium')}`,
   ])
-  expect(new Set(options(which())).size).toBe(6)
+  expect(new Set(options(which())).size).toBe(8)
 })
 
 test('[web-homework/R2-S13] Submit sends what the form shows while the lists are read again', async () => {
@@ -1070,6 +1107,45 @@ test('[web-homework/R3-S3] Limits, a locked homework, other refusals and a gone 
     cleanup()
     fetchMock.mockClear()
   }
+})
+
+test('[web-homework/R3-S2] The refusal goes when the teacher chooses another student', async () => {
+  for (const [status, code] of [
+    [409, 'LESSON_NOT_OPEN'],
+    [403, 'CSRF_INVALID'],
+  ] as const) {
+    // given a refused add for Anna
+    backend({ [POST]: refuse(status, code) })
+    await selectAll()
+    openDialog()
+    await chooseStudent()
+    press()
+    await refusal()
+
+    // when the teacher chooses Boris
+    type(student(), 's2')
+
+    // then no message and no link to Anna are left
+    expect(alerts()).toEqual([])
+    expect(inDialog().queryByRole('link')).toBeNull()
+    cleanup()
+  }
+})
+
+test('[web-homework/R3-S3] The refusal goes when the teacher chooses another homework', async () => {
+  // given "Week 1" locked
+  backend({ [WEEK_PUT('i1')]: refuse(409, 'HOMEWORK_LOCKED') })
+  await selectAll()
+  openDialog()
+  await chooseWeek()
+  press()
+  await refusal()
+
+  // when the teacher chooses "New homework"
+  type(which(), 'new')
+
+  // then the message is gone
+  expect(alerts()).toEqual([])
 })
 
 test('[web-homework/R3-S4] Field errors stand under their fields', async () => {

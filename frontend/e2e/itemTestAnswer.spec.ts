@@ -444,6 +444,8 @@ test('[web-item-test/R5-S4] While busy every question is disabled, Send reads Se
       await expect(row).toHaveCSS('opacity', opacity)
       await expect(row).toHaveCSS('cursor', 'not-allowed')
       await expect(row.locator('input')).toBeDisabled()
+      // the row alone is dimmed, the box not a second time
+      await expect(row.locator('input')).toHaveCSS('opacity', '1')
     }
   }
   await expect(rowOf(page, 1, 'run')).toHaveCSS('border-top-width', strong)

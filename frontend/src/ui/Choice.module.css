@@ -40,12 +40,6 @@
   accent-color: var(--color-accent);
 }
 
-/* A disabled box alone is dimmed: the words of its row stay readable. */
-.input:disabled {
-  opacity: var(--opacity-disabled);
-  cursor: not-allowed;
-}
-
 .label > .input {
   margin-block-start: calc((var(--row-action-size) - var(--icon-size)) / 2);
 }

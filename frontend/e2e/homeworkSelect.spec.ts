@@ -612,6 +612,85 @@ for (const [code, copy] of [
   })
 }
 
+test('[web-homework/R1-S2] The bar reaches the edges of the outline, at the end of the lesson too', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  // given a long lesson in select mode at 1280 and at 360 CSS px
+  await page.setViewportSize({ width: 1280, height: 640 })
+  const seeded = await seedLong(page, playwright, baseURL)
+  await page.goto(seeded.lesson)
+  await select(page).click()
+  await expect(boxes(page)).toHaveCount(10)
+  const bar = addToHomework(page).locator('xpath=../..')
+  // The bar's edges against the outline pane's, and against the window's bottom edge (the
+  // tab bar's top below 64rem).
+  const gaps = () =>
+    bar.evaluate((el) => {
+      const pane = el.closest('main')!.getBoundingClientRect()
+      const box = el.getBoundingClientRect()
+      const tabs = Array.from(document.querySelectorAll('nav')).find(
+        (nav) =>
+          getComputedStyle(nav).position === 'fixed' &&
+          nav.getBoundingClientRect().top > window.innerHeight / 2,
+      )
+      const floor = tabs?.getBoundingClientRect().top ?? window.innerHeight
+      return [box.left - pane.left, pane.right - box.right, floor - box.bottom]
+        .map(Math.round)
+        .map(Math.abs)
+    })
+
+  for (const width of [1280, 360]) {
+    await page.setViewportSize({ width, height: 640 })
+    // when the page is at its start and at its end, then the bar is flush both times
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await expect.poll(gaps, `${width} start`).toEqual([0, 0, 0])
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+    await expect.poll(gaps, `${width} end`).toEqual([0, 0, 0])
+  }
+})
+
+test('[web-homework/R2-S9] The line under "Homework" keeps its height while the list loads', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  // given the dialog open with the homework list held
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const seeded = await seedForHomework(page, playwright, baseURL)
+  let release = () => {}
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route('**/homework', async (route) => {
+    await gate
+    await route.continue()
+  })
+  await select(page).click()
+  await boxes(page).first().check()
+  await addToHomework(page).click()
+  const title = inDialog(page, en.homeworkDialog.titleLabel)
+  const student = inDialog(page, en.homeworkDialog.student)
+  await expect(student).toBeFocused()
+  const tops = async () => [
+    (await student.boundingBox())!.y,
+    (await title.boundingBox())!.y,
+  ]
+  const before = await tops()
+
+  // when a student is chosen, and then the list answers
+  await chooseStudent(page, seeded.studentId)
+  await expect(dialog(page).getByText(en.ui.loading)).toBeVisible()
+  const loading = await tops()
+  release()
+  await expect(dialog(page).getByText(en.ui.loading)).toHaveCount(0)
+
+  // then nothing has moved
+  expect(loading).toEqual(before)
+  expect(await tops()).toEqual(before)
+})
+
 test('[web-homework/R3-S12] The flow works by keyboard', async ({
   page,
   playwright,
@@ -668,7 +747,25 @@ test('[web-homework/R3-S12] The flow works by keyboard', async ({
   await select(page).focus()
   await page.keyboard.press('Enter')
 
-  // then the order is the tree, the enabled checkboxes, then the two bar buttons
+  // then only the box of the disabled row is dimmed, not the row or its reason
+  const disabled = boxes(page).nth(1)
+  const dimmed = await page.evaluate(() =>
+    getComputedStyle(document.documentElement)
+      .getPropertyValue('--opacity-disabled')
+      .trim(),
+  )
+  await expect(disabled).toBeDisabled()
+  await expect(disabled).toHaveCSS('opacity', String(Number(dimmed)))
+  await expect(page.locator('label[data-item-id]').nth(1)).toHaveCSS(
+    'opacity',
+    '1',
+  )
+  await expect(page.getByText(en.homeworkSelect.notAnswerable)).toHaveCSS(
+    'opacity',
+    '1',
+  )
+
+  // and the order is the tree, the enabled checkboxes, then the two bar buttons
   await expect(first).toBeFocused()
   expect(await tab(back)).toBe('tree')
   await page.keyboard.press(forward)

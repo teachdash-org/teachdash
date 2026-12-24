@@ -71,6 +71,12 @@
   scroll-margin-block: var(--space-group);
 }
 
+/* A disabled box alone is dimmed: the words of its row stay readable. */
+.check input:disabled {
+  opacity: var(--opacity-disabled);
+  cursor: not-allowed;
+}
+
 /* Why a row cannot be ticked: its own line under the type and the text. */
 .reason {
   grid-column: 3 / -1;

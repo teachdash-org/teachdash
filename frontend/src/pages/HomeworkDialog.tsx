@@ -278,8 +278,16 @@ export function HomeworkDialog({
     void loadHomework(draft.studentId)
   }
 
+  // The teacher's own change of the target: the message of the last submit was about the old
+  // one. (The reset after a 404 does not come here, so its message stays.)
+  function clearFailure() {
+    setRefusal(undefined)
+    clearError()
+  }
+
   function chooseStudent(studentId: string) {
     fieldErrors.clear('student')
+    clearFailure()
     setDraft((current) => ({ ...current, studentId, homeworkId: '' }))
     setHomeworkRead('loading')
     void loadHomework(studentId)
@@ -288,6 +296,13 @@ export function HomeworkDialog({
   function type(key: 'title' | 'instruction' | 'dueDate', value: string) {
     fieldErrors.clear(key)
     setDraft((current) => ({ ...current, [key]: value }))
+  }
+
+  // A half typed date that was cleared: the field is blank again, and so is its message.
+  function dateCleared(input: HTMLInputElement) {
+    if (input.value === '' && !input.validity.badInput) {
+      fieldErrors.clear('dueDate')
+    }
   }
 
   // After a 404 something chosen or ticked is gone: the items and students are read again.
@@ -526,14 +541,16 @@ export function HomeworkDialog({
                   ? t('ui.loading')
                   : undefined
               }
+              reserveHint
               inputRef={homeworkRef}
               disabled={submitting}
-              onChange={(value) =>
+              onChange={(value) => {
+                clearFailure()
                 setDraft((current) => ({
                   ...current,
                   homeworkId: value === NEW ? '' : value,
                 }))
-              }
+              }}
             />
             {draft.studentId !== '' && homeworkRead === 'failed' ? (
               <FieldSpace>
@@ -574,6 +591,7 @@ export function HomeworkDialog({
                   inputRef={dueRef}
                   disabled={submitting}
                   onChange={(value) => type('dueDate', value)}
+                  onKeyUpOrBlur={dateCleared}
                 />
               </>
             ) : null}

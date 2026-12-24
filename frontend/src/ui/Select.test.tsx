@@ -168,3 +168,25 @@ test('optionLang sets the lang of the options it names, and of no other', () => 
     'ru',
   )
 })
+
+test('a reserved hint keeps its line and describes nothing while empty', () => {
+  const view = (hint?: string) => (
+    <Select
+      label="Homework"
+      value="new"
+      onChange={() => {}}
+      options={['new']}
+      hint={hint}
+      reserveHint
+    />
+  )
+  const { container, rerender } = render(view())
+  const select = screen.getByLabelText('Homework')
+  const line = container.querySelector('p')!
+  expect(line.className).toContain(styles.reserved)
+  expect(line.textContent).toBe('')
+  expect(select.getAttribute('aria-describedby')).toBeNull()
+  rerender(view('Loading…'))
+  expect(select.getAttribute('aria-describedby')).toBe(line.id)
+  expect(line.textContent).toBe('Loading…')
+})
