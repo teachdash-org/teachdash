@@ -102,7 +102,15 @@ type ShownLink = {
   name: string
   // A successful reactivation replaces its issuing control even while the list is stale.
   issuer?: HTMLButtonElement
+  // A teacher just created has no password, so her link is an invite link.
+  hasPassword?: boolean
+  // The link field takes focus on appearing: the box it replaces held the focus.
+  focusLink?: boolean
 } & ({ kind: 'link'; link: string } | { kind: 'mailed'; mailedTo: string })
+
+// A box as placed: `box` counts the boxes, so a new one remounts its notice (a resend and a move
+// keep it).
+type PlacedLink = ShownLink & { box: number }
 
 // The place of the notice in the page: the full-span row after a teacher or above the list. The
 // notice itself is rendered once, in `host`, which the slot in use adopts: so it is never
@@ -481,14 +489,14 @@ export function AdminTeachersPage() {
   const [loadError, setLoadError] = useState<string>()
   // A "Try again" press is pending: the error and its button stay.
   const [retrying, setRetrying] = useState(false)
-  const [shownLink, setShownLink] = useState<ShownLink>()
+  const [shownLink, setShownLink] = useState<PlacedLink>()
   // The page-level announcement of the notice: always rendered, written when a notice appears.
   const [announcement, setAnnouncement] = useState('')
   const [noticeHost] = useState(() => document.createElement('div'))
   const noticeFocus = useRef<HTMLElement | null>(null)
   // The box now shown, and a count that changes with every box: a "Send again" answer that finds
   // another count has lost its notice and is dropped (R8-S9).
-  const shownRef = useRef<ShownLink | undefined>(undefined)
+  const shownRef = useRef<PlacedLink | undefined>(undefined)
   const shownSeq = useRef(0)
   const [creating, setCreating] = useState<{ opener: HTMLButtonElement }>()
   const [pin, setPin] = useState<Pin>()
@@ -956,9 +964,10 @@ export function AdminTeachersPage() {
   // Sets the one box shown and its announcement. The text is cleared and set again, so the
   // same words are announced again for a second notice.
   function place(next: ShownLink | undefined) {
-    shownRef.current = next
-    shownSeq.current++
-    setShownLink(next)
+    const placed = next && { ...next, box: ++shownSeq.current }
+    if (!placed) shownSeq.current++
+    shownRef.current = placed
+    setShownLink(placed)
     if (next?.kind === 'mailed') {
       flushSync(() => setAnnouncement(''))
       setAnnouncement(t('mailedLink.announce', { email: next.mailedTo }))
@@ -1016,10 +1025,20 @@ export function AdminTeachersPage() {
     let succeeded = false
     let keepList = false
     try {
+      // Taken before the answer: the busy button that had focus may have lost it.
+      const active = document.activeElement
+      const focusLink =
+        (pressed === 'resend' &&
+          (active === document.body || noticeHost.contains(active))) ||
+        undefined
       const answer = await action()
       succeeded = true
+      if (mounted.current && !answer && pressed === 'reactivate') {
+        // Reactivated with nothing to show: a notice of her earlier link is out of date.
+        dropLink(teacher.id)
+      }
       if (mounted.current && answer) {
-        const base = { id: teacher.id, name: teacher.name, issuer }
+        const base = { id: teacher.id, name: teacher.name, issuer, focusLink }
         showLink(
           'link' in answer
             ? { ...base, kind: 'link', link: answer.link }
@@ -1064,7 +1083,7 @@ export function AdminTeachersPage() {
   // "Send again" of the shown notice: the reset-link request of R5. The notice shows the
   // result; an answer that finds another box shown is dropped, with no message (R8-S9).
   async function resend(
-    notice: ShownLink,
+    notice: PlacedLink,
   ): Promise<SendAgainResult | undefined> {
     const seq = shownSeq.current
     const out: { result?: SendAgainResult } = {}
@@ -1094,9 +1113,9 @@ export function AdminTeachersPage() {
 
   function resendFailure(failure: unknown, notice: ShownLink): SendAgainResult {
     if (failure instanceof LinkNotShownError) {
-      const withPassword = loaded?.teachers.find(
-        (item) => item.id === notice.id,
-      )?.hasPassword
+      const withPassword =
+        shown?.find((item) => item.id === notice.id)?.hasPassword ??
+        notice.hasPassword
       return {
         ok: false,
         retryable: true,
@@ -1171,6 +1190,7 @@ export function AdminTeachersPage() {
         id: created.id ?? '',
         name: created.name,
         mailedTo: created.mailedTo,
+        hasPassword: false,
         issuer,
       })
       setActionError(undefined)
@@ -1237,6 +1257,7 @@ export function AdminTeachersPage() {
         copy={linkCopy}
         onCopyChange={setLinkCopy}
         focusMemoryRef={linkFocus}
+        focusOnMount={shownLink.focusLink}
         onClose={() => closeLink(shownLink.issuer)}
       />
     )
@@ -1371,10 +1392,11 @@ export function AdminTeachersPage() {
       {shownLink?.kind === 'mailed'
         ? createPortal(
             <MailedLinkNotice
-              key={`${shownLink.id}:mailed`}
+              key={shownLink.box}
               email={shownLink.mailedTo}
               onClose={() => closeLink(shownLink.issuer)}
               onSendAgain={shownLink.id ? () => resend(shownLink) : undefined}
+              sendDisabled={shownLink.id in busyActions}
             />,
             noticeHost,
           )

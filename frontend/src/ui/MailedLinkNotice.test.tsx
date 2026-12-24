@@ -244,6 +244,7 @@ test('[web-admin-teachers/R8-S7] Another error has Try again, which keeps focus 
   fireEvent.click(retry)
   fireEvent.click(sendAgain())
   expect(request.onSendAgain).toHaveBeenCalledTimes(2)
+  expect((sendAgain() as HTMLButtonElement).disabled).toBe(true)
   expect(screen.getByRole('alert').textContent).toBe('Server error')
 
   await request.answer({ ok: false, message: 'Again', retryable: true })
@@ -401,5 +402,42 @@ test('[web-admin-teachers/R8-S4] A press the owner did not run ends with Send ag
   expect(sendAgain().textContent).toBe(en.mailedLink.sendAgain)
   expect((sendAgain() as HTMLButtonElement).disabled).toBe(false)
   expect(screen.queryByText(en.mailedLink.sentAgain)).toBeNull()
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
+test('[web-admin-teachers/R8-S4] Send again is disabled while the owner has another request running', () => {
+  const onSendAgain = vi.fn(() => Promise.resolve({ ok: true } as const))
+  render(
+    <MailedLinkNotice
+      email={EMAIL}
+      onClose={() => undefined}
+      onSendAgain={onSendAgain}
+      sendDisabled
+    />,
+  )
+
+  expect((sendAgain() as HTMLButtonElement).disabled).toBe(true)
+  expect(sendAgain().textContent).toBe(en.mailedLink.sendAgain)
+  fireEvent.click(sendAgain())
+  expect(onSendAgain).not.toHaveBeenCalled()
+})
+
+test('[web-admin-teachers/R8-S4] An owner that rejects ends like a press that came to nothing', async () => {
+  const onSendAgain = vi.fn(() => Promise.reject(new Error('owner broke')))
+  render(
+    <MailedLinkNotice
+      email={EMAIL}
+      onClose={() => undefined}
+      onSendAgain={onSendAgain}
+    />,
+  )
+
+  await act(async () => {
+    fireEvent.click(sendAgain())
+  })
+
+  expect(onSendAgain).toHaveBeenCalledTimes(1)
+  expect(sendAgain().textContent).toBe(en.mailedLink.sendAgain)
+  expect((sendAgain() as HTMLButtonElement).disabled).toBe(false)
   expect(screen.queryByRole('alert')).toBeNull()
 })

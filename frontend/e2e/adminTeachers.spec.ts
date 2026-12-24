@@ -1249,6 +1249,12 @@ test('[web-admin-teachers/R8-S7] Another resend error has Try again', async ({
   await expect(world.notice.getByRole('alert')).toHaveCount(0)
   await expect(world.notice.getByText(en.mailedLink.sentAgain)).toBeVisible()
   await expect(world.sendAgain).toBeFocused()
+
+  // and in a second run a network failure shows the generic error with Try again
+  world.state.answer = (route) => route.abort('failed')
+  await world.sendAgain.click()
+  await expect(world.notice.getByRole('alert')).toHaveText(en.errors.generic)
+  await expect(world.tryAgain).toBeVisible()
 })
 
 test('[web-admin-teachers/R8-S8] A create answer with no usable id offers Close only', async ({
@@ -1378,15 +1384,29 @@ for (const language of ['en', 'ru'] as const) {
       const box = await stableBox(notice)
       expect(box.x).toBeGreaterThanOrEqual(0)
       expect(box.x + box.width).toBeLessThanOrEqual(360)
-      // no text sticks out of the box, and the buttons keep apart from each other and the edge
-      const overflow = await notice.evaluate((node) =>
-        [...node.querySelectorAll('p, button')].some(
-          (child) =>
-            child.getBoundingClientRect().right >
-            node.getBoundingClientRect().right + 0.5,
-        ),
-      )
-      expect(overflow).toBe(false)
+      // the text, buttons and banners keep the box's inner padding (--space-group) from both
+      // edges, and the buttons keep apart from each other
+      const clearance = await notice.evaluate((node) => {
+        const probe = document.createElement('div')
+        probe.style.paddingLeft = 'var(--space-group)'
+        document.body.append(probe)
+        const group = parseFloat(getComputedStyle(probe).paddingLeft)
+        probe.remove()
+        const edges = node.getBoundingClientRect()
+        const inside = [
+          ...node.querySelectorAll(
+            'p, button, [role="alert"], [role="status"]',
+          ),
+        ]
+          .filter((child) => child.getBoundingClientRect().width > 0)
+          .map((child) => {
+            const rect = child.getBoundingClientRect()
+            return Math.min(rect.left - edges.left, edges.right - rect.right)
+          })
+        return { group, least: Math.min(...inside) }
+      })
+      expect(clearance.group).toBeGreaterThan(0)
+      expect(clearance.least).toBeGreaterThanOrEqual(clearance.group - 0.5)
       const buttons = await notice.getByRole('button').all()
       const boxes = []
       for (const button of buttons) boxes.push(await stableBox(button))
@@ -1396,12 +1416,6 @@ for (const language of ['en', 'ru'] as const) {
         const apart =
           b.x >= a.x + a.width + 4 - 0.5 || b.y >= a.y + a.height + 4 - 0.5
         expect(apart).toBe(true)
-      }
-      for (const alert of await notice.getByRole('alert').all()) {
-        const alertBox = await stableBox(alert)
-        expect(alertBox.x + alertBox.width).toBeLessThanOrEqual(
-          box.x + box.width + 0.5,
-        )
       }
     }
 
@@ -1496,6 +1510,37 @@ test('[web-admin-teachers/R8-S13] The notice keeps its state when it moves', asy
   await expect(world.notice).toHaveCount(1)
 })
 
+test('[web-admin-teachers/R8-S13] The error with Try again moves with the notice', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  // given the notice showing the generic error with Try again
+  const world = await withNotice(page, playwright, baseURL, { count: 2 })
+  world.state.answer = problemAnswer(500, 'INTERNAL_ERROR')
+  await world.sendAgain.click()
+  await expect(world.tryAgain).toBeVisible()
+
+  // when her row leaves the view and comes back
+  const search = page.getByLabel(en.adminTeachers.search.label)
+  await search.fill(world.teachers[1].email)
+  await search.press('Enter')
+  await expect(world.rowOf(0)).toHaveCount(0)
+
+  // then the notice above the list still shows the error with Try again
+  await expect(world.notice.getByRole('alert')).toHaveText(
+    en.errors.INTERNAL_ERROR,
+  )
+  await expect(world.tryAgain).toBeVisible()
+  await search.fill(world.token)
+  await search.press('Enter')
+  await expect(world.rowOf(0)).toBeVisible()
+  await expect(world.notice.getByRole('alert')).toHaveText(
+    en.errors.INTERNAL_ERROR,
+  )
+  await expect(world.notice).toHaveCount(1)
+})
+
 test('[web-admin-teachers/R8-S14] A resend answer of another shape', async ({
   page,
   playwright,
@@ -1522,6 +1567,8 @@ test('[web-admin-teachers/R8-S14] A resend answer of another shape', async ({
   await world.tryAgain.click()
   await expect(page.locator(`input[value="${link}"]`)).toBeVisible()
   await expect(world.notice).toHaveCount(0)
+  // and focus, which was on Try again, is on the link field and not lost to the body
+  await expect(page.locator(`input[value="${link}"]`)).toBeFocused()
 })
 
 test('[web-admin-teachers/R8-S15] The notice follows the placement rules of the link box', async ({

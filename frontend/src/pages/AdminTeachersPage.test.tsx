@@ -6539,14 +6539,17 @@ test.each([
     await pressLink()
     state.reset = answer
 
-    // when
+    // when Send again is pressed (a press focuses it)
+    sendAgainButton().focus()
     fireEvent.click(sendAgainButton())
 
     // then with a link the link box replaces the notice, with no "sent again" line
     if (name === 'a link') {
-      await screen.findByDisplayValue(ANNA_LINK)
+      const field = await screen.findByDisplayValue(ANNA_LINK)
       expect(screen.queryByText(NOTICE_ANNA)).toBeNull()
       expect(screen.queryByText(en.mailedLink.sentAgain)).toBeNull()
+      // and focus, which was on Send again, is on the link field and not lost to the body
+      await waitForFocus(field)
       return
     }
 
@@ -6668,3 +6671,219 @@ test('[web-admin-teachers/R8-S16] A resend to a deactivated teacher offers no re
     within(noticeBox()).getByRole('button', { name: en.mailedLink.close }),
   )
 })
+
+test('[web-admin-teachers/R8-S16] A new notice for the same teacher starts clean after Reactivate', async () => {
+  // given the notice with the 409 error, and the list showing her as deactivated
+  const state = mailWorld()
+  open()
+  await pressLink()
+  state.reset = () => {
+    state.anna = { ...state.anna, active: false }
+    return problem(409, 'TARGET_ACCOUNT_DEACTIVATED')
+  }
+  fireEvent.click(sendAgainButton())
+  await screen.findByText(en.errors.TARGET_ACCOUNT_DEACTIVATED)
+  await settledAfter(3)
+
+  // when Reactivate is answered with a new mailedTo
+  fireEvent.click(rowButton(await rowOf('Anna Smith'), 'reactivate'))
+  await settledAfter(4)
+  await act(async () => {})
+
+  // then the notice is fresh: no error, and Send again is back
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(
+    within(noticeBox()).getByRole('button', { name: en.mailedLink.sendAgain }),
+  ).toBeTruthy()
+  expect(screen.queryByText(en.errors.TARGET_ACCOUNT_DEACTIVATED)).toBeNull()
+})
+
+test('[web-admin-teachers/R8-S16] A Reactivate with nothing to show removes the old notice', async () => {
+  // given the notice with the 409 error
+  const state = mailWorld()
+  open()
+  await pressLink()
+  state.reset = () => {
+    state.anna = { ...state.anna, active: false }
+    return problem(409, 'TARGET_ACCOUNT_DEACTIVATED')
+  }
+  fireEvent.click(sendAgainButton())
+  await screen.findByText(en.errors.TARGET_ACCOUNT_DEACTIVATED)
+  await settledAfter(3)
+
+  // when Reactivate is answered 204
+  state.reactivate = () => new Response(null, { status: 204 })
+  fireEvent.click(rowButton(await rowOf('Anna Smith'), 'reactivate'))
+  await settledAfter(4)
+
+  // then the notice and its error are gone
+  expect(screen.queryByText(NOTICE_ANNA)).toBeNull()
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
+test('[web-admin-teachers/R5-S9] A row link button that answers mailedTo starts a notice with no old alert', async () => {
+  // given the notice with a 429 alert
+  const state = mailWorld()
+  open()
+  await pressLink()
+  state.reset = () => problem(429, 'RATE_LIMITED')
+  fireEvent.click(sendAgainButton())
+  await screen.findByText(en.errors.RATE_LIMITED)
+
+  // when her link button is pressed and answers mailedTo
+  state.reset = () => json({ mailedTo: 'anna@example.com' }, 202)
+  fireEvent.click(rowButton(await rowOf('Anna Smith'), 'resetLink'))
+  await settledAfter(4)
+  await act(async () => {})
+
+  // then the notice is new, with no alert
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(screen.queryByText(en.errors.RATE_LIMITED)).toBeNull()
+  expect(noticeBox()).toBeTruthy()
+})
+
+test('[web-admin-teachers/R8-S4] Send again waits while her row runs another request', async () => {
+  // given the notice, and her link button pressed with its request held
+  const state = mailWorld()
+  open()
+  await pressLink()
+  const gate = held()
+  state.reset = () =>
+    gate.promise.then(() => json({ mailedTo: 'anna@example.com' }, 202))
+  fireEvent.click(rowButton(await rowOf('Anna Smith'), 'resetLink'))
+
+  // then Send again is disabled with its own label, and a press sends nothing
+  await waitFor(() => expect(sendAgainButton().disabled).toBe(true))
+  expect(sendAgainButton().textContent).toBe(en.mailedLink.sendAgain)
+  const requests = fetchMock.mock.calls.length
+  fireEvent.click(sendAgainButton())
+  expect(fetchMock.mock.calls.length).toBe(requests)
+  expect(screen.queryByRole('alert')).toBeNull()
+
+  // and it is enabled again when the request ends
+  await act(async () => gate.release())
+  await settledAfter(3)
+  await waitFor(() => expect(sendAgainButton().disabled).toBe(false))
+})
+
+test('[web-admin-teachers/R8-S7] A resend that fails on the network has Try again', async () => {
+  // given the notice
+  const state = mailWorld()
+  open()
+  await pressLink()
+  state.reset = () => Promise.reject(new TypeError('Failed to fetch'))
+
+  // when Send again is pressed
+  fireEvent.click(sendAgainButton())
+
+  // then the generic alert with Try again is inside the notice, and the notice stays
+  const alert = await screen.findByRole('alert')
+  expect(alert.textContent).toBe(en.errors.generic)
+  const box = noticeBox()
+  expect(box.contains(alert)).toBe(true)
+  const retry = within(box).getByRole('button', { name: en.ui.tryAgain })
+
+  // and Try again succeeds: the alert goes and focus is on Send again
+  state.reset = () => json({ mailedTo: 'anna@example.com' }, 202)
+  retry.focus()
+  fireEvent.click(retry)
+  await screen.findByText(en.mailedLink.sentAgain)
+  expect(screen.queryByRole('alert')).toBeNull()
+  await waitForFocus(sendAgainButton())
+})
+
+test('[web-admin-teachers/R8-S14] A resend alert of a created teacher names the invite link', async () => {
+  // given a created teacher who is not in the view, the notice above the list
+  pinBackend(() => people(3), { lookup: () => problem(500, 'INTERNAL_ERROR') })
+  const original = fetchMock.getMockImplementation()!
+  fetchMock.mockImplementation((url: string, init?: RequestInit) => {
+    if (url.endsWith('/admin/teachers') && init?.method === 'POST') {
+      return Promise.resolve(
+        json({ id: ZOE_ID, mailedTo: 'zoe@example.com' }, 201),
+      )
+    }
+    if (url.endsWith(`/admin/users/${ZOE_ID}/reset-link`)) {
+      return Promise.resolve(json({}, 202))
+    }
+    return original(url, init)
+  })
+  openAt(['/admin'])
+  await screen.findByText('Person 01')
+  await createZoe()
+  await screen.findByText(
+    en.mailedLink.text.replace('{{email}}', 'zoe@example.com'),
+  )
+  await pause(50)
+
+  // when Send again is answered with neither a link nor a mailedTo
+  fireEvent.click(sendAgainButton())
+
+  // then the alert tells her to use the invite link, not the reset link
+  const alert = await screen.findByRole('alert')
+  expect(alert.textContent).toBe(
+    notShown('Zoe Young', en.adminTeachers.actions.inviteLink),
+  )
+})
+
+test.each([
+  ['the error with Try again', 'error'],
+  ['the sent again line', 'sent'],
+] as const)(
+  '[web-admin-teachers/R8-S13] The notice keeps %s when the pin ends',
+  async (_name, kind) => {
+    // given Zoe's notice in her pinned row, with Send again answered
+    pinBackend(() => people(45), {
+      lookup: () => json({ items: [ZOE()], total: 1 }),
+    })
+    const original = fetchMock.getMockImplementation()!
+    let reset = () =>
+      kind === 'error'
+        ? problem(500, 'INTERNAL_ERROR')
+        : json({ mailedTo: 'zoe@example.com' }, 202)
+    fetchMock.mockImplementation((url: string, init?: RequestInit) => {
+      if (url.endsWith('/admin/teachers') && init?.method === 'POST') {
+        return Promise.resolve(
+          json({ id: ZOE_ID, mailedTo: 'zoe@example.com' }, 201),
+        )
+      }
+      if (url.endsWith(`/admin/users/${ZOE_ID}/reset-link`)) {
+        return Promise.resolve(reset())
+      }
+      return original(url, init)
+    })
+    openAt(['/admin'])
+    await screen.findByText('Person 01')
+    await createZoe()
+    await zoeFirst()
+    const text = en.mailedLink.text.replace('{{email}}', 'zoe@example.com')
+    await screen.findByText(text)
+    fireEvent.click(sendAgainButton())
+    await screen.findByText(
+      kind === 'error' ? en.errors.INTERNAL_ERROR : en.mailedLink.sentAgain,
+    )
+    await settledAfter(listCalls())
+    const box = noticeBox('zoe@example.com')
+    expect(box.closest('table')).not.toBeNull()
+    reset = () => json({}, 202)
+
+    // when the search changes and the response does not hold her
+    type('person 3')
+    await pause()
+    await screen.findByText('Person 30')
+
+    // then the same notice is above the list, with the same error or line
+    expect(screen.queryByText(en.adminTeachers.justAdded)).toBeNull()
+    expect(noticeBox('zoe@example.com')).toBe(box)
+    expect(box.closest('table')).toBeNull()
+    expect(
+      within(box).queryByText(
+        kind === 'error' ? en.errors.INTERNAL_ERROR : en.mailedLink.sentAgain,
+      ),
+    ).toBeTruthy()
+    if (kind === 'error') {
+      expect(
+        within(box).getByRole('button', { name: en.ui.tryAgain }),
+      ).toBeTruthy()
+    }
+  },
+)

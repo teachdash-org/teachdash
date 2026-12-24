@@ -1,0 +1,6 @@
+/* The error group is a block of its own under the buttons: more room above it than the gap
+   between the buttons and the lines (the Panel's `gap` is already there). */
+.error {
+  align-self: stretch;
+  margin-block-start: calc(var(--space-block) - var(--space-inline));
+}

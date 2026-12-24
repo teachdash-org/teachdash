@@ -4,6 +4,7 @@ import { Button } from './Button'
 import { ButtonRow } from './ButtonRow'
 import { ErrorWithRetry } from './ErrorWithRetry'
 import { focusUnmoved } from './focusUnmoved'
+import styles from './MailedLinkNotice.module.css'
 import { Panel } from './Panel'
 import { StatusMessage } from './StatusMessage'
 import { Text } from './Text'
@@ -20,18 +21,22 @@ type Running = 'send' | 'retry'
 
 // The notice of a link that was sent by mail, in the place of the issued-link box: where the
 // link went, "Send again" and "Close". The owner supplies `onSendAgain`; without it there is no
-// "Send again" (nothing to repeat it for); it answers `undefined` when the press came to nothing. `actions` are extra buttons between the two.
+// "Send again" (nothing to repeat it for); it answers `undefined` when the press came to nothing,
+// and must not reject (a rejection ends like `undefined`). `sendDisabled`: the owner has another
+// request running, so "Send again" waits. `actions` are extra buttons between the two.
 // The notice owns the state of "Send again": busy, the error and the "sent again" line. The
 // region that announces the notice itself is the owner's (a region must exist before its text).
 export function MailedLinkNotice({
   email,
   onClose,
   onSendAgain,
+  sendDisabled,
   actions,
 }: {
   email: string
   onClose: () => void
   onSendAgain?: () => Promise<SendAgainResult | undefined>
+  sendDisabled?: boolean
   actions?: ReactNode
 }) {
   const { t } = useTranslation()
@@ -73,6 +78,9 @@ export function MailedLinkNotice({
     let result: SendAgainResult | undefined
     try {
       result = await onSendAgain()
+    } catch {
+      // The owner broke its contract: end as for a press that came to nothing.
+      result = undefined
     } finally {
       runningRef.current = false
     }
@@ -115,7 +123,7 @@ export function MailedLinkNotice({
             variant="secondary"
             busy={running === 'send'}
             busyLabel={t('mailedLink.sending')}
-            ariaDisabled={running === 'retry'}
+            disabled={sendDisabled || running === 'retry'}
             onClick={() => void send('send')}
           >
             {t('mailedLink.sendAgain')}
@@ -129,7 +137,7 @@ export function MailedLinkNotice({
       <StatusMessage tone="success">
         {sent ? t('mailedLink.sentAgain') : null}
       </StatusMessage>
-      {error}
+      {error ? <div className={styles.error}>{error}</div> : null}
     </Panel>
   )
 }
