@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import en from '../src/i18n/en.json' with { type: 'json' }
 import ru from '../src/i18n/ru.json' with { type: 'json' }
 import { ACCEPT } from '../src/api/headers'
@@ -9,10 +9,17 @@ import {
   loginContext,
   loginInUi,
   pageOf,
+  tabKey,
 } from './accounts'
 import { holdAnswers } from './hold'
 import { headerBox, stableBox } from './layout'
-import { colours, putAnswer, seedStudent, type SeedItem } from './studentSetup'
+import {
+  colours,
+  expectNoSideScroll,
+  putAnswer,
+  seedStudent,
+  type SeedItem,
+} from './studentSetup'
 
 // The homework counts on the teacher's Students page (web-homework R17).
 
@@ -158,17 +165,76 @@ const counts = {
   ],
 }
 
-async function mockList(page: Page) {
+const annaAndBoris = [
+  student('1', 'Anna Smith', 'anna@example.com'),
+  student('2', 'Boris Ivanov', 'boris@example.com'),
+]
+
+async function mockList(page: Page, students: unknown[] = annaAndBoris) {
   await page.route('**/api/teacher/students?*', (route) =>
     route.request().method() === 'GET'
-      ? route.fulfill({
-          json: pageOf([
-            student('1', 'Anna Smith', 'anna@example.com'),
-            student('2', 'Boris Ivanov', 'boris@example.com'),
-          ]),
-        })
+      ? route.fulfill({ json: pageOf(students) })
       : route.fallback(),
   )
+}
+
+type Course = [title: string, count: number]
+
+// The list and the counts, mocked: each student's courses get the ids c1, c2 and so on.
+async function mockWaiting(page: Page, students: [string, Course[]][]) {
+  await mockList(
+    page,
+    students.map(([name], index) =>
+      student(String(index + 1), name, `s${index + 1}@example.com`),
+    ),
+  )
+  const entries = students.map(([, courses], index) => ({
+    studentId: String(index + 1),
+    count: courses.reduce((sum, [, count]) => sum + count, 0),
+    courses: courses.map(([courseTitle, count], course) => ({
+      courseId: `c${course + 1}`,
+      courseTitle,
+      count,
+    })),
+  }))
+  await page.route('**/api/teacher/homework/waiting', (route) =>
+    route.fulfill({
+      json: {
+        total: entries.reduce((sum, entry) => sum + entry.count, 0),
+        students: entries,
+      },
+    }),
+  )
+}
+
+// The rows of the students table, without the header row.
+const bodyRows = (page: Page) => page.locator('tbody > tr')
+
+// The element's box beside its name cell's box, and whether it cuts any of its own text.
+function fit(link: Locator) {
+  return link.evaluate((node) => {
+    const cell = node.closest('td')!.getBoundingClientRect()
+    const box = node.getBoundingClientRect()
+    const range = document.createRange()
+    range.selectNodeContents(node)
+    const text = range.getBoundingClientRect()
+    const clipping: string[] = []
+    for (let el: Element | null = node; el; el = el.parentElement) {
+      if (el === document.body || el === document.documentElement) break
+      const style = getComputedStyle(el)
+      if (style.overflow !== 'visible' || style.textOverflow !== 'clip') {
+        clipping.push(el.tagName)
+      }
+    }
+    return {
+      inCell: box.left >= cell.left && box.right <= cell.right + 0.5,
+      textInside: text.left >= box.left - 0.5 && text.right <= box.right + 0.5,
+      clipping,
+      lines: Math.round(
+        box.height / parseFloat(getComputedStyle(node).lineHeight),
+      ),
+    }
+  })
 }
 
 test('[web-homework/R17-S5] The list does not wait for the counts, and their arrival moves nothing in the header', async ({
@@ -259,5 +325,272 @@ test('[web-homework/R17-S5] The list does not wait for the counts, and their arr
         expect(status).toBe('')
       }
     }
+  }
+})
+
+test('[web-homework/R18-S2] Long titles and many courses fit a phone', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  await createTeacherAndLoginInUi(page, playwright, baseURL, 'Tina')
+  // given 20 courses, one title of 200 characters without spaces, and a long name
+  const long = 'Literature'.repeat(20)
+  const titles = [
+    long,
+    ...Array.from({ length: 19 }, (_, index) => `Speaking club ${index + 2}`),
+  ]
+  const name = 'Anna-Maria Konstantinovskaya-Vishnevetskaya of Saint Petersburg'
+  await mockWaiting(page, [
+    [name, titles.map((title): Course => [title, 1])],
+    ['Boris Ivanov', [['English B1', 2]]],
+  ])
+
+  for (const code of ['en', 'ru'] as const) {
+    const copy = code === 'ru' ? ru : en
+    await page.setViewportSize({ width: 360, height: 780 })
+    if (code === 'ru') await chooseLanguage(page, 'ru')
+    for (const width of [360, 320]) {
+      // when
+      await page.setViewportSize({ width, height: 780 })
+      await page.goto('/teacher/students')
+      const row = bodyRows(page).first()
+      const links = row.getByRole('link')
+
+      // then every course link is shown, whole and inside the name cell
+      await expect(links).toHaveText(titles.map((title) => `${title}: 1`))
+      await expectNoSideScroll(page, `${code} at ${width}`)
+      for (let index = 0; index < titles.length; index += 1) {
+        const link = links.nth(index)
+        await expect(link).toBeVisible()
+        expect(await fit(link), `${code} ${width} link ${index}`).toMatchObject(
+          {
+            inCell: true,
+            textInside: true,
+            clipping: [],
+          },
+        )
+      }
+      expect((await fit(links.first())).lines).toBeGreaterThan(1)
+
+      // and the row's buttons and the last row scroll clear of the tab bar
+      const bar = page.getByRole('navigation', { name: copy.rail.label })
+      for (const button of await row.getByRole('button').all()) {
+        await button.evaluate((node) => node.scrollIntoView({ block: 'end' }))
+        const box = await stableBox(button)
+        // half a pixel: the scroll position is rounded to device pixels
+        expect(box.y + box.height).toBeLessThanOrEqual(
+          (await stableBox(bar)).y + 0.5,
+        )
+      }
+      await page.evaluate(() =>
+        window.scrollTo(0, document.documentElement.scrollHeight),
+      )
+      const last = await stableBox(bodyRows(page).last())
+      expect(last.y + last.height).toBeLessThanOrEqual((await stableBox(bar)).y)
+    }
+  }
+})
+
+const focusedName = (page: Page) =>
+  page.evaluate(() => {
+    const el = document.activeElement as HTMLElement
+    return el.getAttribute('aria-label') ?? el.textContent ?? el.tagName
+  })
+
+test("[web-homework/R18-S3] The count links come before the row's buttons by keyboard", async ({
+  page,
+  playwright,
+  baseURL,
+  browserName,
+}) => {
+  await createTeacherAndLoginInUi(page, playwright, baseURL, 'Tina')
+  // given one student with two courses and one with one
+  await mockWaiting(page, [
+    [
+      'Anna Smith',
+      [
+        ['Speaking club', 1],
+        ['English B1', 2],
+      ],
+    ],
+    ['Boris Ivanov', [['English B1', 1]]],
+  ])
+  const buttons = (name: string) => [
+    fill(en.students.resetLink.aria, name),
+    fill(en.students.remove.actionFor, name),
+  ]
+  const stops = [
+    'Speaking club: 1, homework waiting, Anna Smith',
+    'English B1: 2, homework waiting, Anna Smith',
+    ...buttons('Anna Smith'),
+    'Homework waiting: 1, Boris Ivanov',
+    ...buttons('Boris Ivanov'),
+  ]
+
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto('/teacher/students')
+    const table = page.getByRole('table', { name: en.students.table })
+    await expect(table.getByRole('link')).toHaveCount(3)
+
+    // when the teacher tabs from the header through the table
+    await page
+      .getByRole('main')
+      .getByRole('button', { name: en.students.add, exact: true })
+      .focus()
+    const seen: string[] = []
+    for (let step = 0; step < stops.length; step += 1) {
+      await page.keyboard.press(tabKey(browserName))
+      seen.push(await focusedName(page))
+    }
+
+    // then each row's stops are its count links, then its two buttons
+    expect(seen, `at ${width}`).toEqual(stops)
+  }
+
+  // and Enter opens the homework page of the focused link's course and student
+  const link = page.getByRole('link', { name: stops[1], exact: true })
+  await link.focus()
+  const homework = page.waitForRequest((request) =>
+    request.url().includes('/api/teacher/courses/c2/students/1/homework'),
+  )
+  await page.keyboard.press('Enter')
+  await homework
+  await expect(page).toHaveURL(/\/teacher\/courses\/c2\/students\/1\/homework$/)
+})
+
+test('[web-homework/R18-S4] A focused count link has a visible ring', async ({
+  page,
+  playwright,
+  baseURL,
+  browserName,
+}) => {
+  await createTeacherAndLoginInUi(page, playwright, baseURL, 'Tina')
+  // given a one-course link and course links, one of them wrapped over several lines
+  const long = 'Literature of the nineteenth century '.repeat(4).trim()
+  await mockWaiting(page, [
+    ['Anna Smith', [['English B1', 2]]],
+    [
+      'Boris Ivanov',
+      [
+        ['Speaking club', 1],
+        [long, 2],
+      ],
+    ],
+  ])
+
+  for (const width of [1280, 360]) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto('/teacher/students')
+    const links = page.getByRole('table').getByRole('link')
+    await expect(links).toHaveCount(3)
+    expect((await fit(links.nth(2))).lines).toBeGreaterThan(1)
+    await page
+      .getByRole('main')
+      .getByRole('button', { name: en.students.add, exact: true })
+      .focus()
+
+    // when each takes focus by keyboard (the row's two buttons lie between the rows)
+    let next = 0
+    for (let step = 0; step < 6 && next < 3; step += 1) {
+      await page.keyboard.press(tabKey(browserName))
+      const link = links.nth(next)
+      if (!(await link.evaluate((node) => node === document.activeElement))) {
+        continue
+      }
+      next += 1
+
+      // then it shows the ring around its own text, inside the row
+      await expect(link).toHaveCSS('outline-style', 'solid')
+      await expect(link).toHaveCSS('outline-width', '2px')
+      await expect(link).toHaveCSS('outline-offset', '2px')
+      expect(await fit(link)).toMatchObject({ textInside: true, clipping: [] })
+      const ring = await link.evaluate((node) => {
+        const box = node.getBoundingClientRect()
+        const row = node.closest('tr')!.getBoundingClientRect()
+        const range = document.createRange()
+        range.selectNodeContents(node)
+        const content = range.getBoundingClientRect()
+        const style = getComputedStyle(node)
+        const grow =
+          parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset)
+        return {
+          inRow:
+            box.left - grow >= row.left &&
+            box.right + grow <= row.right &&
+            box.top - grow >= row.top &&
+            box.bottom + grow <= row.bottom,
+          // The box is as wide as what it holds, unless that wraps.
+          spare: box.width - content.width,
+          oneLine: box.height < 2 * parseFloat(style.lineHeight),
+        }
+      })
+      expect(ring.inRow, `link ${next} at ${width}`).toBe(true)
+      if (ring.oneLine) expect(ring.spare).toBeLessThanOrEqual(1)
+    }
+    expect(next, `links reached at ${width}`).toBe(3)
+  }
+})
+
+test('[web-homework/R18-S5] Count links are spaced for touch', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  await createTeacherAndLoginInUi(page, playwright, baseURL, 'Tina')
+  // given three courses with short titles
+  await mockWaiting(page, [
+    [
+      'Anna Smith',
+      [
+        ['A1', 1],
+        ['B1', 1],
+        ['C1', 1],
+      ],
+    ],
+    ['Boris Ivanov', [['A1', 1]]],
+  ])
+  await page.setViewportSize({ width: 360, height: 780 })
+  await page.goto('/teacher/students')
+  const links = page.getByRole('table').getByRole('link')
+  await expect(links).toHaveCount(4)
+
+  // when the link boxes are measured
+  const measured = await page.getByRole('main').evaluate((main) => {
+    const targets = Array.from(main.querySelectorAll('a, button')).map(
+      (node) => ({
+        count: node.matches('tbody a'),
+        box: node.getBoundingClientRect(),
+      }),
+    )
+    return targets
+      .filter((target) => target.count)
+      .map((target) => {
+        const x = target.box.x + target.box.width / 2
+        const y = target.box.y + target.box.height / 2
+        const clear = targets
+          .filter((other) => other !== target)
+          .every(({ box, count }) => {
+            const dx = Math.max(box.left - x, 0, x - box.right)
+            const dy = Math.max(box.top - y, 0, y - box.bottom)
+            const meetsTarget = Math.hypot(dx, dy) < 12
+            const meetsCircle =
+              count &&
+              box.height < 24 &&
+              Math.hypot(
+                box.x + box.width / 2 - x,
+                box.y + box.height / 2 - y,
+              ) < 24
+            return !meetsTarget && !meetsCircle
+          })
+        return { high: target.box.height >= 24, clear }
+      })
+  })
+
+  // then each is 24px high or spaced
+  expect(measured).toHaveLength(4)
+  for (const [index, link] of measured.entries()) {
+    expect(link.high || link.clear, `count link ${index}`).toBe(true)
   }
 })

@@ -8,7 +8,7 @@ import {
 } from '@testing-library/react'
 import { BrowserRouter } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import '../i18n'
+import { setUiLanguage } from '../i18n'
 import { App } from '../App'
 import en from '../i18n/en.json'
 import { statusTexts } from '../test-status'
@@ -21,8 +21,9 @@ beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock)
 })
 
-afterEach(() => {
+afterEach(async () => {
   cleanup()
+  await setUiLanguage('en')
   fetchMock.mockReset()
   vi.unstubAllGlobals()
   window.history.pushState({}, '', '/')
@@ -879,4 +880,65 @@ test('[web-homework/R17-S15] Only the Students page asks, and the rail has no ma
   await screen.findByRole('link', { name: linkName(2) })
   expect(items()).toEqual(before)
   expect(items().join(' ')).not.toMatch(/\d|waiting/)
+})
+
+test('[web-homework/R18-S1] The counts read in Russian', async () => {
+  // given the Russian UI, two students and 1000 homework in one course
+  await setUiLanguage('ru')
+  const russian = (value: number) => new Intl.NumberFormat('ru').format(value)
+  expect(russian(1000)).not.toBe('1000')
+  const students = [student('10', 'Анна Иванова'), student('11', 'Борис Орлов')]
+  backend({
+    [LIST]: () => page(students),
+    [COUNTS]: () =>
+      json({
+        total: 1003,
+        students: [
+          entry('10', course('c1', 'Литература 9 класс', 1000)),
+          entry(
+            '11',
+            course('c1', 'Литература 9 класс', 1),
+            course('c2', 'English B1', 2),
+          ),
+        ],
+      }),
+  })
+
+  // when
+  open()
+
+  // then Анна has one link
+  const anna = await screen.findByRole('link', {
+    name: `Задания на проверке: ${russian(1000)}, Анна Иванова`,
+  })
+  expect(anna.textContent).toBe(`Задания на проверке: ${russian(1000)}`)
+
+  // and Борис has a line and one link per course, the titles unchanged
+  const cell = within(row('Борис Орлов'))
+  expect(cell.getByText('Задания на проверке: 3').closest('a')).toBeNull()
+  const links = cell.getAllByRole('link')
+  expect(links.map((link) => link.textContent)).toEqual([
+    'Литература 9 класс: 1',
+    'English B1: 2',
+  ])
+  expect(links.map((link) => link.getAttribute('aria-label'))).toEqual([
+    'Литература 9 класс: 1, задания на проверке, Борис Орлов',
+    'English B1: 2, задания на проверке, Борис Орлов',
+  ])
+
+  // and the header reads the total
+  const total = header().getByText(/Задания на проверке/)
+  expect(total.textContent).toBe(`Задания на проверке: ${russian(1003)}`)
+
+  // and in the second run the failure line is Russian
+  cleanup()
+  fetchMock.mockReset()
+  backend({
+    [LIST]: () => page(students),
+    [COUNTS]: () => problem(500, 'INTERNAL_ERROR'),
+  })
+  open()
+  expect(
+    await screen.findByText('Не удалось загрузить число заданий на проверке.'),
+  ).toBeTruthy()
 })
