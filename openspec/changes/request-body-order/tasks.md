@@ -1,15 +1,16 @@
 ## 1. Failing tests
 
-No stubs and no migrations. Paths are under `backend/src/test/java/com/teachdash/`.
+No stubs and no migrations. Paths are under `backend/src/test/java/com/teachdash/`. The base classes are `homework/support/HomeworkReviewApiTest`, `homework/support/HomeworkApiTest`, `vocabulary/support/WordlistAddApiTest` and `answers/support/AnswersApiTest` (`submitRaw`).
 
 - [ ] 1.1 `homework/api/HomeworkOverLimitApiTest` (new, extends `HomeworkReviewApiTest`): `api-errors/R4-S1`. Red now: the unknown, foreign and unassigned targets answer 413 instead of 404.
-- [ ] 1.2 Same class: `api-errors/R4-S2`. Red now: an unknown or another student's homework and an item not in the homework answer 413 instead of 404.
-- [ ] 1.3 `vocabulary/api/WordlistAddOverLimitTest` (new, extends `WordlistAddApiTest`): `api-errors/R4-S3`. Red now: the hidden items answer 413 instead of 404.
-- [ ] 1.4 `homework/api/OverLimitSlowBodyApiTest` (new) and a new helper `support/HeldBodyRequest` (raw socket as in `media/support/RawUpload`: method, path, session and CSRF cookies, declared length 65537, a first part, later the rest, response read with a timeout): `api-errors/R4-S4`. After the first part, poll with a deadline until a thread stack holds `readNBytes` and a `com.teachdash.` frame; run the delete and the unassign with a bounded wait; close the socket in `finally`. Red now: the held requests answer 413 instead of 404.
-- [ ] 1.5 `answers/api/AnswerVerdictApiTest`: change `answers/R10-S16` only as its scenario says (the unknown item with 65537 bytes is 404; the title and `@DisplayName` stay). Red now: it is 413.
-- [ ] 1.6 `answers/api/AnswerCommentApiTest`: the same for `answers/R12-S13`. Red now: it is 413.
-- [ ] 1.7 `homework/api/HomeworkCreateApiTest`: `homework/R1-S6`. Green now (D10). Prove it by removing the early `return` after `TOO_LONG` in `HomeworkService.parseItemIds` temporarily, seeing the test red, and restoring the code; record the proof in the PR.
-- [ ] 1.8 Run these classes and `scripts/check-scenario-coverage.sh`; every test except R1-S6 fails at its THEN step.
+- [ ] 1.2 Same class: `api-errors/R4-S2`, with the student's submit to an own item locked by an `on review` homework. Red now: an unknown or another student's homework and an item not in the homework answer 413 instead of 404.
+- [ ] 1.3 `vocabulary/api/WordlistAddOverLimitTest` (new, extends `WordlistAddApiTest`): `api-errors/R4-S3`. Red now: the closed-lesson, unknown and theory items answer 413 instead of 404.
+- [ ] 1.4 `homework/api/OverLimitSlowBodyApiTest` (new, extends `HomeworkReviewApiTest`) and a new helper `support/HeldBodyRequest` (raw socket as in `media/support/RawUpload`: method, path, session and CSRF cookies, declared length 65537, a first part, later the rest, response read with a timeout): `api-errors/R4-S4`, all three cases. After the first part, poll with a deadline until a thread stack holds `readNBytes` and a `com.teachdash.` frame; run the delete, the unassign and the lesson close with a bounded wait; close the socket in `finally`. Red now: the held requests answer 413 instead of 404.
+- [ ] 1.5 `answers/api/SubmitAnswerTest`: change `answers/R2-S13` as its scenario says: the 65537 bytes to the theory item, the unknown id and the item of "Shut" are 404 with equal bodies. The requests to the item of "Open" stay 413 with equal bodies: the plain one, the form-urlencoded one and the multipart one the test also sends. The title and `@DisplayName` stay until 5.2. Red now: the three missing targets answer 413.
+- [ ] 1.6 `answers/api/AnswerVerdictApiTest`: change `answers/R10-S16` only as its scenario says (the unknown item with 65537 bytes is 404; the title and `@DisplayName` stay). Red now: it is 413.
+- [ ] 1.7 `answers/api/AnswerCommentApiTest`: the same for `answers/R12-S13`. Red now: it is 413.
+- [ ] 1.8 `homework/api/HomeworkCreateApiTest`: `homework/R1-S6`. Green now (D10). Prove it by removing the early `return` after `TOO_LONG` in `HomeworkService.parseItemIds` temporarily, seeing the test red, and restoring the code; record the proof in the PR.
+- [ ] 1.9 Run these classes and `scripts/check-scenario-coverage.sh`; every test except R1-S6 fails at its THEN step.
 
 ## 2. Test review
 
@@ -18,19 +19,21 @@ No stubs and no migrations. Paths are under `backend/src/test/java/com/teachdash
 ## 3. Implementation (backend, one slice)
 
 - [ ] 3.1 Add `common/RequestBodyText`; delete `answers/api/AnswerRequestBody`.
-- [ ] 3.2 Pass `RequestBodyText` from the verdict, comment, homework and wordlist controllers to their services and call `text()` at the parse, as the table of `design.md` says.
-- [ ] 3.3 `AnswerController` drops its private `readBody` and calls `RequestBodyText.read(request).text()`; `StudentLiveDraftController` calls `.text()` at once.
-- [ ] 3.4 Mutation proof for R4-S4: make `text()` do the read (after the locks), see R4-S4 red, restore; record it in the PR.
+- [ ] 3.2 Pass `RequestBodyText` from the submit, verdict, comment, homework and wordlist controllers to their services and call `text()` at the parse, as the table of `design.md` says; `AnswerController` drops its private `readBody`.
+- [ ] 3.3 `StudentLiveDraftController` calls `.text()` at once.
+- [ ] 3.4 Apply the decision on the open point of `design.md` (the two `live/api` tests that call the services with a `String`); if it changes those tests, Engineer approves these test changes in the PR. HARD STOP
+- [ ] 3.5 `grep -rnE "import com\.teachdash\.answers\.api\.[A-Z]" backend/src/main/java/com/teachdash --exclude-dir=answers` prints nothing (no other feature imports a class of `answers.api` itself; `answers.api.dto` imports stay).
+- [ ] 3.6 Mutation proof for R4-S4: move the read into `text()` (after the locks), see R4-S4 red, restore; record it in the PR.
 
 ## 4. Final checks
 
-- [ ] 4.1 Full backend suite green, including `answers/R2-S13` and the live draft tests unchanged.
+- [ ] 4.1 Full backend suite green, including `answers/R2-S15`, `answers/R19-S4` and the live draft tests unchanged.
 - [ ] 4.2 `spotlessCheck` green.
 - [ ] 4.3 `scripts/check-scenario-coverage.sh` green.
-- [ ] 4.4 The only existing tests changed are those of `answers/R10-S16` and `answers/R12-S13`.
+- [ ] 4.4 The only existing tests changed are those of `answers/R2-S13`, `answers/R10-S16` and `answers/R12-S13`, and what 3.4 allows.
 
 ## 5. Workflow follow-up
 
 - [ ] 5.1 Code review gate.
-- [ ] 5.2 Archive the change in the same PR.
-- [ ] 5.3 Mark the PR ready for the final code owner review.
+- [ ] 5.2 Archive the change in the same PR. Rename `answers/R2-S13` to "A body over 64 KiB is refused after the lookup" in `openspec/specs/answers/spec.md` and in the `@DisplayName` of its test in `SubmitAnswerTest`, and run `scripts/check-scenario-coverage.sh`.
+- [ ] 5.3 Mark the PR ready for the final code owner review; its description says that it closes #655 and #996.
