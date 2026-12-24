@@ -116,6 +116,7 @@ The lessons page (web-course-students R3), while its table shows, SHALL hold the
 - **THEN** one `PATCH .../homework/{homeworkId}` is sent with `{"title": "Неделя 2", "instruction": null, "dueDate": null}`, and no `DELETE`
 - **AND** after the 200 the dialog closes, "Homework saved." is shown as a status, focus is on that row's "Edit", and the list is read again, the rows staying until it answers, with the row then showing "Неделя 2" and no due line
 - **AND** in further runs where that list read fails, answers 404, or returns that row locked or without it, focus moves to the `h1`, also after a save with removals (R5-S5): the first shows the load error of R4-S12 below "Homework saved.", the second the not-assigned state of R4-S13
+- **AND** in all these, focus moves to the `h1` only when it is still on the target row's control or on `<body>`: in a further run where the teacher moves focus to the "Courses" link of the rail while that list read is held and it returns the row locked, focus stays on "Courses"
 
 #### Scenario: web-homework/R5-S4 Nothing changed closes and sends nothing
 - **GIVEN** the dialog of a homework with a null title and two items, with no save yet
@@ -194,6 +195,7 @@ The lessons page (web-course-students R3), while its table shows, SHALL hold the
 - **AND** in a second run, where "Undo" is pressed on the first item before the second press, the `PATCH` is sent and its 200 lacks that item: no `DELETE` is sent, the dialog stays open showing the items as read, without the first and with none marked, with the alert "An item is no longer in this homework. The items have been updated." and focus on "Save"
 - **AND** in a further such run on a homework of two items, where only the first was marked at the first press, and before the second press the teacher presses "Undo" on it and "Remove" on the other: no `DELETE` is sent, the other item stays, unmarked, with "Remove" disabled as in R5-S7, and the dialog stays open with that alert and focus on "Save"
 - **AND** in a third run, with no save left unanswered, a `DELETE` answers 404 and the `GET` answers 200 without that item: it leaves the dialog as removed and the save goes on
+- **AND** in a fourth such run, with A, B and C, where A and B are marked and A and C were removed elsewhere, the `DELETE` of A answers 404 and the `GET` returns only B: no further `DELETE` is sent, the dialog stays open showing B unmarked, with the alert "An item is no longer in this homework. The items have been updated." and focus on "Save"
 
 #### Scenario: web-homework/R5-S17 A partial failure during the removals
 - **GIVEN** a homework of four items with three marked; the first `DELETE` answers 200 and the second 403 `CSRF_INVALID`, in a second run the second answers 500, and in a third the first answers 403
@@ -227,7 +229,7 @@ The lessons page (web-course-students R3), while its table shows, SHALL hold the
 - **WHEN** the teacher presses "Delete" and then "Delete homework"
 - **THEN** one `DELETE` is sent, the dialog closes, the row is gone, "Homework deleted." is shown as a status and the list is read again
 - **AND** focus is on "Edit" of the next row that has buttons (the first run, past the locked row), else of the previous one (the second), else on the `h1`, the page showing the empty text of R4-S11 (the third)
-- **AND** in further runs where that list read fails, answers 404, or returns the focused row locked or without it, focus moves to the `h1`
+- **AND** in further runs where that list read fails, answers 404, or returns the focused row locked or without it, focus moves to the `h1`, on the condition of R5-S3
 
 #### Scenario: web-homework/R5-S22 While deleting, the dialog is locked
 - **GIVEN** the delete dialog and the `DELETE` held
@@ -246,7 +248,7 @@ The lessons page (web-course-students R3), while its table shows, SHALL hold the
 - **WHEN** the teacher presses "Delete homework", and then presses it again when it answers 404
 - **THEN** after the first press the dialog stays open with the client's usual message for that answer as an alert under the buttons, focus is on "Delete homework" and the row is still listed
 - **AND** the second press closes it as a successful delete
-- **AND** in further runs where "Keep homework" is pressed instead of the second press, after no response or a 500 the list is read again, with focus on that row's "Delete", or on the `h1` when that read fails, answers 404 or returns the row locked or without it; after the 403 no list is read
+- **AND** in further runs where "Keep homework" is pressed instead of the second press, after no response or a 500 the list is read again, with focus on that row's "Delete", or on the `h1` when that read fails, answers 404 or returns the row locked or without it, on the condition of R5-S3; after the 403 no list is read
 
 #### Scenario: web-homework/R5-S25 The session ends in a dialog
 - **GIVEN** in separate runs the `GET` of the homework, the `PATCH`, an item `DELETE` and the homework `DELETE` answering 401

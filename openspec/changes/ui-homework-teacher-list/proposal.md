@@ -44,7 +44,7 @@ All Routine.
 
 - **D15** (F1; refines D7 and D9; changed by D23) After a save with an unknown outcome (no answer, 5xx) nothing counts as unchanged: the next "Save" always sends the `PATCH` with the shown values, and the homework in its 200 is the new baseline. Marked items missing from it count as removed; the rest are deleted one by one, unless an item the teacher wants to keep (its mark undone) is missing from it: then, as D23 says, the dialog stays open without that item, with the alert "An item is no longer in this homework. The items have been updated." / «Одного из элементов больше нет в задании. Элементы обновлены.» and focus on "Save"; saying nothing would claim the undo worked.
 - **D16** (F2) A homework read by "Edit" with a status other than `new` gets the locked outcome of D9 (close, list again, alert, focus `h1`).
-- **D17** (F3; refines D10) When the list read after a write fails, answers 404, or returns the focus row locked or gone, focus goes to the `h1`.
+- **D17** (F3; refines D10; changed by D26) When the list read after a write fails, answers 404, or returns the focus row locked or gone, focus goes to the `h1`.
 - **D18** (F5) The status line and the locked/gone alert stand in one place above the table (above the load error when the read after the write failed, since the write is still true); one replaces the other; pressing "Edit" or "Delete" clears them, so a second identical message is announced.
 - **D19** (F6) Closing either dialog after an unknown outcome reads the list again; focus on the row's "Edit" ("Delete" from the delete dialog), or the `h1` as D17.
 - **D20** (F9) When the read after a 404 in a save fails: no answer or 5xx gives the no-answer text, another error the usual message; the dialog stays with the typed text and marks, focus on "Save".
@@ -57,6 +57,13 @@ Both Routine.
 
 - **D23** (changes D15) When the `PATCH` answer after an unknown outcome lacks an item the teacher wants to keep, the save stops there: no item `DELETE` is sent, and the dialog shows the items as read with no marks, with the alert of D15. Otherwise the marked items could be the last ones and the whole homework would be deleted, against D6.
 - **D24** (changes the copy of D12) The locked and gone alerts drop "The list has been updated." / «Список обновлён.»: when the list read fails the sentence is untrue.
+
+### After the round 2 critique, decided by the main agent on the engineer's delegation
+
+Both Routine.
+
+- **D25** (F15; extends D23 to the 404 path of D9) The rule of D23 holds on the 404 path of an item `DELETE` too: when the homework read after that 404 lacks an unmarked item, the save stops with the alert of D15 and sends no further `DELETE`.
+- **D26** (F16; refines D17) After the list read that follows a write, focus moves to the `h1` only when it is still on the target row's control or on `<body>`; a teacher who moved it elsewhere keeps it.
 
 ## Research
 
