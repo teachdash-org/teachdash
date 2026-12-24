@@ -27,10 +27,10 @@ Groups 1 and 2 are one implementer run in a row: the lists and counts of the exi
 
 ## 3. The Editor and the preview (R1-S3 to R1-S8, web-content-items R2-S33, R7-S20)
 
-- [ ] 3.1 `Editor.tsx`, `messages.ts`, `Editor.module.css`: the task area and the select, the payload emitted, the registered check, the messages of the check and of a 400, the width (`--answer-width`). Tests: web-item-photo-answer/R1-S3 (Vitest; the computed width is a Playwright assertion of 3.3), R1-S4, R1-S5, R1-S6; web-content-items/R7-S20.
-- [ ] 3.2 `View.tsx` in its preview form (no `onAnswer`): prompt and disabled "Take or choose a photo", the empty line; the lesson preview page. Tests: web-item-photo-answer/R1-S7 (the colour and size values are Playwright assertions); web-content-items/R2-S33.
-- [ ] 3.3 `frontend/e2e/itemPhotoAnswer.spec.ts` (editor part) and `frontend/e2e/photoAnswerSetup.ts`, against the real backend on the three projects: web-item-photo-answer/R1-S8, the computed width of R1-S3, and its 360 px and `ru` fit.
-- [ ] 3.4 Run lint, format check, unit tests (`VITEST_MAX_WORKERS=4`), build, `scripts/check-scenario-coverage.sh` and `itemPhotoAnswer` on `desktop-chromium` with `--workers=2`.
+- [x] 3.1 `Editor.tsx`, `messages.ts`, `Editor.module.css`: the task area and the select, the payload emitted, the registered check, the messages of the check and of a 400, the width (`--answer-width`). Tests: web-item-photo-answer/R1-S3 (Vitest; the computed width is a Playwright assertion of 3.3), R1-S4, R1-S5, R1-S6; web-content-items/R7-S20.
+- [x] 3.2 `View.tsx` in its preview form (no `onAnswer`): prompt and disabled "Take or choose a photo", the empty line; the lesson preview page. Tests: web-item-photo-answer/R1-S7 (the colour and size values are Playwright assertions); web-content-items/R2-S33.
+- [x] 3.3 `frontend/e2e/itemPhotoAnswer.spec.ts` (editor part) and `frontend/e2e/photoAnswerSetup.ts`, against the real backend on the three projects: web-item-photo-answer/R1-S8, the computed width of R1-S3, and its 360 px and `ru` fit.
+- [x] 3.4 Run lint, format check, unit tests (`VITEST_MAX_WORKERS=4`), build, `scripts/check-scenario-coverage.sh` and `itemPhotoAnswer` on `desktop-chromium` with `--workers=2`.
 
 ## 4. The photo list: pickers, tiles, remove, limits, the stored answer (R2)
 
