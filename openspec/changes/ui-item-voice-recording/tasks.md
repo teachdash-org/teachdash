@@ -39,10 +39,10 @@ Frontend only: no "Failing tests" section and no test review. Each group lands i
 
 ## 5. The result view and the existing `voice-recording` fixtures (R4, D5)
 
-- [ ] 5.1 `AnswerResult.tsx` and its mount in the entry; exported from the module. Tests: web-item-voice-recording/R4-S1, R4-S4 (Vitest over the frame).
-- [ ] 5.2 Edit the existing tests that use `voice-recording` as the unregistered code (`ui/AnswerResultItem.test.tsx`, `pages/StudentResultsPage.test.tsx`, `e2e/studentResults.spec.ts`; confirm by `grep -rn "voice-recording" frontend/src frontend/e2e`) to `photo-answer` and the catalogue name "Photo answer" / «Ответ фотографией»: only the fixture code and the expected name change, no assertion is dropped, no THEN changes. Tests: web-course-students/R6-S2, R6-S4.
-- [ ] 5.3 Playwright: web-item-voice-recording/R4-S2 (the Chromium fake device and the real backend: send, reload, the stored note, the player, a new send), R4-S3 (the teacher's results page against the real backend), R4-S5 (360 px, `ru`, three projects).
-- [ ] 5.4 Run lint, format check, unit tests, build, `scripts/check-scenario-coverage.sh --strict` and `itemVoiceRecording` and `studentResults` on `desktop-chromium`.
+- [x] 5.1 `AnswerResult.tsx` and its mount in the entry; exported from the module. Tests: web-item-voice-recording/R4-S1, R4-S4 (Vitest over the frame).
+- [x] 5.2 Edit the existing tests that use `voice-recording` as the unregistered code (`ui/AnswerResultItem.test.tsx`, `pages/StudentResultsPage.test.tsx`, `e2e/studentResults.spec.ts`; confirm by `grep -rn "voice-recording" frontend/src frontend/e2e`) to `photo-answer` and the catalogue name "Photo answer" / «Ответ фотографией»: only the fixture code and the expected name change, no assertion is dropped, no THEN changes. Tests: web-course-students/R6-S2, R6-S4.
+- [x] 5.3 Playwright: web-item-voice-recording/R4-S2 (the Chromium fake device and the real backend: send, reload, the stored note, the player, a new send), R4-S3 (the teacher's results page against the real backend), R4-S5 (360 px, `ru`, three projects).
+- [x] 5.4 Run lint, format check, unit tests, build, `scripts/check-scenario-coverage.sh --strict` and `itemVoiceRecording` and `studentResults` on `desktop-chromium`.
 
 ## 6. After the last slice
 

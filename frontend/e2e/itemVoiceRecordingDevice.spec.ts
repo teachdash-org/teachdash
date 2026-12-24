@@ -4,6 +4,7 @@ import {
   button,
   form,
   openStudentLesson,
+  openTeacherResults,
   seedVoice,
   voiceItem,
 } from './voiceRecordingSetup'
@@ -135,7 +136,11 @@ test('[web-item-voice-recording/R3-S4] A real recording is uploaded, attached an
   await expect(
     form(page).getByText(v.attached, { exact: true }).first(),
   ).toBeVisible()
-  await expect(form(page).locator('audio')).toHaveCount(0)
+  // the page has one player only: the frame's "Sent recording", none in the View
+  await expect(form(page).locator('audio')).toHaveCount(1)
+  await expect(
+    form(page).getByRole('group', { name: v.result.sent }).locator('audio'),
+  ).toHaveCount(1)
 
   // after a reload the stored answer is the media id of the put
   await page.reload()
@@ -206,4 +211,171 @@ test('[web-item-voice-recording/R3-S8] A new take is uploaded again and its medi
   )
   const answers = (await stored.json()) as { answer: { mediaId: string } }[]
   expect(answers[0].answer.mediaId).toBe(seen.puts[2].mediaId)
+})
+
+// The stored recording (R4): the group of the frame under the result line, with the player on
+// the media of the stored answer.
+const sentGroup = (page: Page) =>
+  form(page).getByRole('group', { name: v.result.sent })
+
+// Every response of a media file the page asks for, as 'status'.
+function watchMedia(page: Page) {
+  const statuses: number[] = []
+  page.on('response', (response) => {
+    if (new URL(response.url()).pathname.startsWith('/api/media/')) {
+      statuses.push(response.status())
+    }
+  })
+  return statuses
+}
+
+test('[web-item-voice-recording/R4-S2] After a send and a reload the student hears the sent recording and may send a new one', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  test.slow()
+  const seeded = await seedVoice(page, playwright, baseURL, [
+    voiceItem('Your room'),
+  ])
+  await openStudentLesson(page, seeded)
+  const seen = watchPuts(page)
+  await recordAndStop(page)
+  await button(page, 'Use this recording').click()
+  await expect(
+    form(page).getByText(v.attached, { exact: true }).first(),
+  ).toBeVisible()
+  await button(page, 'Send').click()
+  await expect(
+    page.getByText(en.studentLesson.result.unchecked).first(),
+  ).toBeVisible()
+  expect(seen.puts).toHaveLength(1)
+  const first = seen.puts[0].mediaId
+
+  // the reload: the ready state with the stored note, the result line, then the player
+  const statuses = watchMedia(page)
+  await page.reload()
+  await expect(button(page, 'Record')).toBeVisible()
+  await expect(form(page).getByText(v.view.replaces)).toBeVisible()
+  const item = form(page)
+  await expect(
+    item.getByText(en.studentLesson.result.unchecked).first(),
+  ).toBeVisible()
+  await expect(sentGroup(page)).toBeVisible()
+  const audio = sentGroup(page).locator('audio')
+  await expect(audio).toHaveAttribute('src', `/api/media/${first}`)
+  await expect(audio).toHaveAttribute('preload', 'metadata')
+  await expect(item.locator('audio')).toHaveCount(1)
+  // the browser reads the file with a range request, answered 200 or 206
+  await expect.poll(() => statuses.length).toBeGreaterThan(0)
+  expect(statuses.every((status) => status === 200 || status === 206)).toBe(
+    true,
+  )
+  const ranged = await page.request.get(`/api/media/${first}`, {
+    headers: { Range: 'bytes=0-99' },
+  })
+  expect([200, 206]).toContain(ranged.status())
+
+  // "Send" on the stored answer sends the same media id again, and it is accepted
+  const puts = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'PUT' &&
+      response.url().endsWith('/answer'),
+  )
+  const again = watchPuts(page)
+  await button(page, 'Send').click()
+  expect((await puts).status()).toBe(200)
+  expect(again.puts).toEqual([{ mediaId: first }])
+  await expect(sentGroup(page).locator('audio')).toHaveAttribute(
+    'src',
+    `/api/media/${first}`,
+  )
+
+  // a new take replaces the stored one after its send
+  await button(page, 'Record').click()
+  await expect(button(page, 'Stop')).toBeFocused({ timeout: 20000 })
+  await page.waitForTimeout(1200)
+  await button(page, 'Stop').click()
+  await button(page, 'Use this recording').click()
+  await expect(
+    form(page).getByText(v.attached, { exact: true }).first(),
+  ).toBeVisible()
+  const second200 = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'PUT' &&
+      response.url().endsWith('/answer'),
+  )
+  await button(page, 'Send').click()
+  expect((await second200).status()).toBe(200)
+  expect(again.puts).toHaveLength(2)
+  const second = again.puts[1].mediaId
+  expect(second).not.toBe(first)
+  await page.reload()
+  await expect(button(page, 'Record')).toBeVisible()
+  await expect(sentGroup(page).locator('audio')).toHaveAttribute(
+    'src',
+    `/api/media/${second}`,
+  )
+  await expect(form(page).locator('audio')).toHaveCount(1)
+
+  // "Answer again" returns the View to the ready state with no stored note
+  await form(page)
+    .getByRole('button', { name: 'Answer again: Your room', exact: true })
+    .click()
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Answer again', exact: true })
+    .click()
+  await expect(button(page, 'Record')).toBeVisible()
+  await expect(form(page).getByText(v.view.replaces)).toHaveCount(0)
+  await expect(form(page).locator('audio')).toHaveCount(0)
+})
+
+test("[web-item-voice-recording/R4-S3] The teacher's results page plays the student's recording", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  test.slow()
+  const seeded = await seedVoice(page, playwright, baseURL, [
+    voiceItem('Your room'),
+  ])
+  await openStudentLesson(page, seeded)
+  const seen = watchPuts(page)
+  await recordAndStop(page)
+  await button(page, 'Use this recording').click()
+  await expect(
+    form(page).getByText(v.attached, { exact: true }).first(),
+  ).toBeVisible()
+  await button(page, 'Send').click()
+  await expect(
+    page.getByText(en.studentLesson.result.unchecked).first(),
+  ).toBeVisible()
+  const sent = seen.puts[0].mediaId
+
+  const statuses = watchMedia(page)
+  await openTeacherResults(page, seeded)
+
+  const section = page
+    .getByRole('heading', { level: 2, name: 'Your room' })
+    .locator('xpath=..')
+  await expect(
+    section.getByText(en.studentLesson.result.unchecked),
+  ).toBeVisible()
+  const group = section.getByRole('group', { name: v.result.sent })
+  await expect(group).toBeVisible()
+  await expect(group.locator('audio')).toHaveAttribute(
+    'src',
+    `/api/media/${sent}`,
+  )
+  await expect.poll(() => statuses.length).toBeGreaterThan(0)
+  expect(statuses.every((status) => status === 200 || status === 206)).toBe(
+    true,
+  )
+  const ranged = await page.request.get(`/api/media/${sent}`, {
+    headers: { Range: 'bytes=0-99' },
+  })
+  expect([200, 206]).toContain(ranged.status())
+  // nothing else is added by the type: no control of its own on the page besides the player
+  await expect(section.locator('button, input, textarea')).toHaveCount(0)
 })

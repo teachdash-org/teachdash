@@ -35,7 +35,7 @@ afterEach(async () => {
 function show(answer: unknown, lang = 'en') {
   return render(
     <Result
-      content={{}}
+      content={{ prompt: 'Describe your room.', timeLimitSeconds: 60 }}
       answer={answer as never}
       marks={null}
       acceptedAnswers={null}

@@ -25,6 +25,7 @@ import {
   form,
   liveOf,
   openStudentLesson,
+  openTeacherResults,
   seedVoice,
   voiceItem,
 } from './voiceRecordingSetup'
@@ -807,7 +808,7 @@ test('[web-item-voice-recording/R2-S7] A repeated text is announced again: the r
   ])
 })
 
-test('[web-item-voice-recording/R2-S8] The time limit stops the recording once and keeps it; "Stop" at 59.6 seconds shows the floor', async ({
+test('[web-item-voice-recording/R2-S8] The time limit stops the recording once and keeps it', async ({
   page,
   playwright,
   baseURL,
@@ -833,18 +834,34 @@ test('[web-item-voice-recording/R2-S8] The time limit stops the recording once a
   await expect(button(page, 'Use this recording')).toBeVisible()
   expect((await fakeMic(page)).trackStops).toBeGreaterThanOrEqual(1)
   expect(await activeIsBody(page)).toBe(false)
+})
 
-  // a press of "Stop" at 59.6 seconds, in a fresh load
-  await page.reload()
-  await expect(button(page, 'Record')).toBeVisible()
+// A test of its own, with no reload under the fake clock: a press of "Stop" at 59.6 seconds.
+// The clock stays paused from the load on, so only `runFor` moves the time.
+test('[web-item-voice-recording/R2-S8] "Stop" at 59.6 seconds shows the floor of the seconds and no limit note', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const seeded = await seedVoice(page, playwright, baseURL, [
+    voiceItem('Your room'),
+  ])
+  await installFakeMic(page)
+  await page.clock.install()
+  await openStudentLesson(page, seeded)
   await pauseClock(page)
+  await expect(button(page, 'Record')).toBeEnabled()
   await button(page, 'Record').click()
-  await expect(button(page, 'Stop')).toBeVisible()
+  await expect(button(page, 'Stop')).toBeFocused()
+  await expect.poll(async () => (await fakeMic(page)).starts).toBe(1)
   await page.clock.runFor(59600)
   await button(page, 'Stop').click()
+  const item = form(page)
   await expect(item.getByText('Length 0:59', { exact: true })).toBeVisible()
   await page.clock.runFor(2000)
-  await expect(item.getByText(note)).toHaveCount(0)
+  await expect(
+    item.getByText('Time limit reached. Your recording is kept.'),
+  ).toHaveCount(0)
 })
 
 test('[web-item-voice-recording/R2-S9] A microphone that ends mid-recording keeps the take', async ({
@@ -1280,7 +1297,13 @@ test('[web-item-voice-recording/R3-S4] A finished upload attaches the recording,
   await expect(
     form(page).getByText(v('en').attached, { exact: true }).first(),
   ).toBeVisible()
-  await expect(form(page).locator('audio')).toHaveCount(0)
+  // the page has one player only: the frame's "Sent recording", none in the View
+  await expect(form(page).locator('audio')).toHaveCount(1)
+  await expect(
+    form(page)
+      .getByRole('group', { name: v('en').result.sent })
+      .locator('audio'),
+  ).toHaveCount(1)
   expect(posts).toHaveLength(1)
 })
 
@@ -1584,3 +1607,96 @@ test('[web-item-voice-recording/R3-S10] The review is operable by keyboard alone
     page.getByRole('button', { name: v('en').dialog.keep }),
   ).toBeFocused()
 })
+
+// The stored recording (web-item-voice-recording R4-S5), on the lesson page and on the
+// teacher's results page, at 360 CSS px in both languages, against the real backend with the
+// init-script fake (its file is a valid WebM or MP4 header, not playable audio).
+for (const lang of ['en', 'ru'] as const) {
+  test(`[web-item-voice-recording/R4-S5] The stored recording fits 360 CSS px and its player is reachable by Tab (${lang})`, async ({
+    page,
+    playwright,
+    baseURL,
+    browserName,
+  }) => {
+    test.slow()
+    const t = v(lang)
+    const seeded = await seedOne(page, playwright, baseURL, {
+      lang,
+      width: 360,
+    })
+    await toReviewIn(page, lang)
+    await button(page, t.use).click()
+    await expect(form(page).getByText(t.attached).first()).toBeVisible()
+    await button(page, copy(lang).studentLesson.send).click()
+    await expect(
+      form(page).getByText(copy(lang).studentLesson.result.unchecked).first(),
+    ).toBeVisible()
+    await page.reload()
+    await expect(button(page, t.record)).toBeVisible()
+    await settle(page)
+
+    // the lesson page: the group's label, then the player, full width of the column
+    const checkFit = async (where: string, root: Locator) => {
+      const group = root.getByRole('group', { name: t.result.sent })
+      await expect(group).toBeVisible()
+      const label = group.getByText(t.result.sent, { exact: true })
+      const audio = group.locator('audio')
+      await expect(audio).toBeVisible()
+      expect(
+        await page.evaluate(
+          () =>
+            document.documentElement.scrollWidth -
+            document.documentElement.clientWidth,
+        ),
+        `${where}: sideways scroll`,
+      ).toBeLessThanOrEqual(0)
+      const g = await rectOf(group)
+      const a = await rectOf(audio)
+      const l = await rectOf(label)
+      expect(g.x, `${where}: group left`).toBeGreaterThanOrEqual(0)
+      expect(g.x + g.width, `${where}: group right`).toBeLessThanOrEqual(360)
+      expect(l.x + l.width, `${where}: label right`).toBeLessThanOrEqual(360)
+      expect(a.width, `${where}: player is full width`).toBeGreaterThan(
+        g.width - 1,
+      )
+      expect(a.x + a.width, `${where}: player right`).toBeLessThanOrEqual(
+        g.x + g.width + 0.5,
+      )
+      // under the label
+      expect(a.y, `${where}: player under the label`).toBeGreaterThan(
+        l.y + l.height - 1,
+      )
+    }
+    await checkFit('lesson', form(page))
+
+    // Tab reaches the native player (the frame's "Send" comes before it)
+    const tab = tabKey(browserName)
+    await button(page, copy(lang).studentLesson.send).focus()
+    let reached = false
+    for (let step = 0; step < 4 && !reached; step++) {
+      await page.keyboard.press(tab)
+      expect(await activeIsBody(page)).toBe(false)
+      reached = await page.evaluate(
+        () => document.activeElement?.tagName === 'AUDIO',
+      )
+    }
+    expect(reached, 'Tab reaches the player').toBe(true)
+    await expect(form(page).locator('audio')).toHaveAttribute('controls', '')
+
+    // wide screens cap the player at the content width (40rem)
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await settle(page)
+    const wide = await rectOf(form(page).locator('audio'))
+    const cap = await px(page, '--content-width')
+    expect(wide.width).toBeLessThanOrEqual(cap + 0.5)
+    expect(wide.width).toBeGreaterThan(200)
+    await page.setViewportSize({ width: 360, height: 800 })
+
+    // the teacher's results page
+    await openTeacherResults(page, seeded, lang)
+    await checkFit('results', page.locator('main'))
+    await expect(
+      page.getByRole('heading', { level: 2, name: 'Your room' }),
+    ).toBeVisible()
+  })
+}

@@ -4,7 +4,7 @@ import {
   type PlaywrightWorkerArgs,
   test,
 } from '@playwright/test'
-import { chooseLanguage } from './accounts'
+import { chooseLanguage, fillLoginForm } from './accounts'
 import { settle } from './layout'
 import { lessonUrl, seedStudent, type Seeded } from './studentSetup'
 import en from '../src/i18n/en.json' with { type: 'json' }
@@ -80,3 +80,27 @@ export const liveOf = (page: Page, index = 0) =>
   form(page, index).locator('div[lang] > [role="status"]')
 export const button = (page: Page, name: string, index = 0) =>
   form(page, index).getByRole('button', { name, exact: true })
+
+// The teacher of the seeded course opens the results page of the seeded student's first lesson.
+export async function openTeacherResults(
+  page: Page,
+  seeded: Seeded,
+  lang: Lang = 'en',
+) {
+  await page.context().clearCookies()
+  // the login page reads in the language the browser kept from the student's session
+  await page.goto('/login')
+  await fillLoginForm(
+    page,
+    seeded.teacher.email,
+    seeded.teacher.password,
+    copy(lang).login,
+  )
+  await page.getByRole('button', { name: copy(lang).login.submit }).click()
+  await expect(page).toHaveURL(/\/teacher$/)
+  await page.goto(
+    `/teacher/courses/${seeded.courseId}/students/${seeded.studentId}/lessons/${seeded.lessons[0].id}`,
+  )
+  await expect(page.getByRole('heading', { level: 2 }).first()).toBeVisible()
+  await settle(page)
+}
