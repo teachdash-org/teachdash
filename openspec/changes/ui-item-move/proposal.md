@@ -48,6 +48,7 @@ No question was put to the engineer. Decisions 1-12 are **decided by the main ag
 27. **Decisions to check.** Existing tests changed beyond decision 15, all because of the fourth head button and with no assertion dropped: `ui/EditorPane.test.tsx` R3-S5 (a fourth `false`), `LessonPage.test.tsx` R3-S3 and three head loops, `e2e/itemsPhone.spec.ts` R3-S3 and S4, `e2e/items.spec.ts` R3-S10, S24, S26 and S31. In `items.spec.ts` R3-S2 "ru, tree hidden, fits" became "wraps" (with `en`, tree hidden, as the run that fits) and in R3-S27 "level with the right edge at 1280" became "under the title", as the approved delta of R3 says. A fresh reviewer checks this diff.
 28. Measured in the code phase (decision 10): the head needs 598 px in `en` and 701 px in `ru`. It wraps in `en` at 1024 and at 1280 with the tree, in `ru` also at 1280 with the tree hidden and at 1440 with the tree. R3-S1, S2 and S27 are true as written.
 29. Two clauses of R17 were corrected to what is built, before the code review: in S18 a gone course or lesson comes only from the confirm step (the first step sends only inside the current lesson); in S4 a choice removes the alert only where a select is enabled.
+30. `main` was merged into the branch in the code phase, because #987 (select mode and the homework dialog) landed and conflicted in `LessonPage.tsx`. Both sides' behaviour is kept; #987 did not change R3, `web-content-structure` R21 or `web-client` R50.
 
 ## Research
 
