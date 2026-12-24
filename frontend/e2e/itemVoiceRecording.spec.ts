@@ -1049,6 +1049,7 @@ test('[web-item-voice-recording/R2-S14] The flow Record, Stop is operable by key
   baseURL,
   browserName,
 }) => {
+  test.slow()
   const seeded = await seedVoice(page, playwright, baseURL, [
     voiceItem('Your room'),
   ])

@@ -209,13 +209,10 @@ function fakeMicScript(
       value: {},
       configurable: true,
     })
-  } else if (navigator.mediaDevices) {
-    Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
-      value: getUserMedia,
-      configurable: true,
-      writable: true,
-    })
   } else {
+    // An own property of `navigator` holding a plain object, never a patch of the browser's own
+    // `MediaDevices`: WebKit may drop the wrapper of that object, and the patch with it, so the
+    // real (denying) `getUserMedia` answered a click now and then.
     Object.defineProperty(navigator, 'mediaDevices', {
       value: { getUserMedia },
       configurable: true,
