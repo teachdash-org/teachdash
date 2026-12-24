@@ -6,6 +6,10 @@ import { settle } from './layout'
 // The verification endpoint does not exist yet, so the API is mocked.
 type Answer = 'held' | 410 | 409 | 500
 
+// WebKit on macOS stops at a link only with Option held.
+const tabKey = (browserName: string) =>
+  browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab'
+
 const problem = (status: number, code: string) => ({
   status,
   contentType: 'application/problem+json',
@@ -121,6 +125,7 @@ test('[web-auth/R12-S17] The page fits a phone', async ({ page }) => {
 
 test('[web-client/R43-S9] The verify-email page uses the same frame and offset', async ({
   page,
+  browserName,
 }) => {
   test.setTimeout(120_000)
   for (const code of ['en', 'ru'] as const) {
@@ -197,10 +202,10 @@ test('[web-client/R43-S9] The verify-email page uses the same frame and offset',
             document.body.focus()
             document.body.removeAttribute('tabindex')
           })
-          await page.keyboard.press('Tab')
+          await page.keyboard.press(tabKey(browserName))
           await expect(select, run).toBeFocused()
           if (name !== 'loading') {
-            await page.keyboard.press('Tab')
+            await page.keyboard.press(tabKey(browserName))
             await expect(page.locator('main :is(a, button)'), run).toBeFocused()
           }
         }
