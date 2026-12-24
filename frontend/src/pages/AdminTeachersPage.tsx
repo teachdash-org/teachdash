@@ -15,6 +15,7 @@ import {
   deactivateTeacher,
   issueResetLink,
   LinkNotShownError,
+  type LinkAnswer,
   listTeachersPage,
   reactivateTeacher,
   teacherStatus,
@@ -91,6 +92,17 @@ type Loaded = { teachers: Teacher[]; total: number; q: string; page: number }
 
 // The just-created teacher kept first in the view it was looked up for, with the lookup's data.
 type Pin = { teacher: Teacher; q: string; page: number }
+
+// The mail notice is not shown yet (#489): a mail answer is still an ordinary failure here.
+function linkOf(answer: LinkAnswer | null): string | null {
+  if (answer === null) {
+    return null
+  }
+  if ('link' in answer) {
+    return answer.link
+  }
+  throw new Error('Response has no link')
+}
 
 type ShownLink = {
   id: string
@@ -1196,15 +1208,15 @@ export function AdminTeachersPage() {
                   setConfirming({ id: teacher.id, name: teacher.name, opener })
                 }
                 onReactivate={() =>
-                  void runRowAction(teacher, 'reactivate', () =>
-                    reactivateTeacher(teacher.id),
+                  void runRowAction(teacher, 'reactivate', async () =>
+                    linkOf(await reactivateTeacher(teacher.id)),
                   )
                 }
                 onLink={(issuer) =>
                   void runRowAction(
                     teacher,
                     teacher.hasPassword ? 'reset' : 'invite',
-                    () => issueResetLink(teacher.id),
+                    async () => linkOf(await issueResetLink(teacher.id)),
                     issuer,
                   )
                 }

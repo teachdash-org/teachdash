@@ -17,6 +17,7 @@ const BUSY_KEYS = [
   'items.delete.confirming',
   'studentLesson.sending',
   'header.loggingOut',
+  'mailedLink.sending',
 ]
 
 const enLeaves = new Map(leaves(en))

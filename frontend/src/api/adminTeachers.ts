@@ -38,15 +38,19 @@ function stringField(body: unknown, key: string): string | undefined {
 // `SyntaxError` can quote the body).
 export class LinkNotShownError extends Error {}
 
-async function readLink(response: Response, key: string): Promise<string> {
+// What a link request answers: a link to show, or (mail mode) the address the link was sent to.
+// A usable link wins over `mailedTo`; a usable `mailedTo` is a non-empty string.
+export type LinkAnswer = { link: string } | { mailedTo: string }
+
+async function readLink(response: Response, key: string): Promise<LinkAnswer> {
   const body = await readJson(response).catch(() => undefined)
   const link = stringField(body, key)
   if (link) {
-    return link
+    return { link }
   }
-  // Mail mode sent the link: asking for a new one would send another mail (#489).
-  if (stringField(body, 'mailedTo') !== undefined) {
-    throw new Error(`Response has no ${key}`)
+  const mailedTo = stringField(body, 'mailedTo')
+  if (mailedTo) {
+    return { mailedTo }
   }
   throw new LinkNotShownError()
 }
@@ -151,11 +155,12 @@ export async function listTeachersPage({
   return { items: body.items.map(toTeacher), total: body.total }
 }
 
-// Returns the new teacher's id and set-password link, each only if usable. A 2xx answer means
-// the teacher exists, so an unreadable or incomplete body does not reject.
+// Returns the new teacher's id, and the set-password link or (mail mode) the address it was
+// sent to, each only if usable. A link wins over `mailedTo`. A 2xx answer means the teacher
+// exists, so an unreadable or incomplete body does not reject.
 export async function createTeacher(
   teacher: NewTeacher,
-): Promise<{ id?: string; link?: string }> {
+): Promise<{ id?: string; link?: string; mailedTo?: string }> {
   const response = await apiRequest('admin/teachers', {
     method: 'POST',
     body: teacher,
@@ -163,7 +168,11 @@ export async function createTeacher(
   const body = await readJson(response).catch(() => undefined)
   const id = toId((body as Record<string, unknown> | null | undefined)?.id)
   const link = stringField(body, 'setPasswordLink')
-  return { ...(id && { id }), ...(link && { link }) }
+  const mailedTo = stringField(body, 'mailedTo')
+  return {
+    ...(id && { id }),
+    ...(link ? { link } : mailedTo ? { mailedTo } : {}),
+  }
 }
 
 export async function deactivateTeacher(id: string): Promise<void> {
@@ -172,8 +181,10 @@ export async function deactivateTeacher(id: string): Promise<void> {
   })
 }
 
-// Returns a link only when the backend answers 200; 204 has no body.
-export async function reactivateTeacher(id: string): Promise<string | null> {
+// Returns a link or a mail answer only when the backend answers 200; 204 has no body.
+export async function reactivateTeacher(
+  id: string,
+): Promise<LinkAnswer | null> {
   const response = await apiRequest(
     `admin/teachers/${encodeURIComponent(id)}/reactivate`,
     { method: 'POST' },
@@ -184,7 +195,7 @@ export async function reactivateTeacher(id: string): Promise<string | null> {
   return readLink(response, 'setPasswordLink')
 }
 
-export async function issueResetLink(id: string): Promise<string> {
+export async function issueResetLink(id: string): Promise<LinkAnswer> {
   const response = await apiRequest(
     `admin/users/${encodeURIComponent(id)}/reset-link`,
     { method: 'POST' },
