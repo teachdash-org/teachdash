@@ -6,7 +6,7 @@ See proposal.md, Clarifications 3: the exception is thrown while the `@RequestBo
 
 ## Goals / Non-Goals
 
-**Goals:** 400 `MALFORMED_REQUEST` with no `errors` and a log line without the name or value, on every endpoint.
+**Goals:** 400 `MALFORMED_REQUEST` with no `errors` and a log line without the name or value, on every endpoint that reads the form fields.
 
 **Non-Goals:** changing what the firewall refuses; rejections thrown in the filter chain before the DispatcherServlet (they never reach the advice and stay as they are).
 
@@ -17,7 +17,7 @@ See proposal.md, Clarifications 3: the exception is thrown while the `@RequestBo
 
 ## Risks / Trade-offs
 
-- [The handler is global: it also changes the answer for endpoints without a JSON body that read form parameters (`@RequestParam`, `@ModelAttribute`), and the 400 comes during argument resolution, before any ownership or existence check, as for `VALIDATION_FAILED`; it reveals nothing about another teacher's record] -> accepted; R5 says "on every endpoint".
+- [The handler is global: it also changes the answer for endpoints without a JSON body that read form parameters (`@RequestParam`, `@ModelAttribute`), and the 400 comes during argument resolution, before any ownership or existence check, as for `VALIDATION_FAILED`; it reveals nothing about another teacher's record] -> accepted; R5 says "on every endpoint that reads the form fields".
 - [The log promise holds at the default log level: at DEBUG, `DispatcherServlet` logs "Resolved [...]" with the exception text, which quotes the name; `LogCapture` hears the active level only] -> accepted, no DEBUG is set for `org.springframework.web` in the application properties.
 
 - [Another `RequestRejectedException` thrown inside a handler method also becomes 400] -> acceptable: it is a refused client request, and nothing but the firewall throws it today.

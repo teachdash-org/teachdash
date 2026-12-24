@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: R5 A refused form field name is a malformed request
-On every endpoint, a form body (`application/x-www-form-urlencoded`) with a field name the security firewall refuses, such as one holding a control character, SHALL return 400 with code `MALFORMED_REQUEST` and no `errors`, and MUST change nothing, before any ownership or existence check, as for `VALIDATION_FAILED`. At the default log level no log line SHALL hold the sent name or value. What the firewall refuses does not change. A caller without access still gets 401 or 403 first.
+On every endpoint that reads the form fields, a form body (`application/x-www-form-urlencoded`) with a field name the security firewall refuses SHALL return 400 with code `MALFORMED_REQUEST` and no `errors`, and MUST change nothing, before any ownership or existence check, as for `VALIDATION_FAILED`. At the default log level no log line SHALL hold the sent name or value. What the firewall refuses does not change. A caller without access still gets 401 or 403 first.
 
 #### Scenario: api-errors/R5-S1 A refused field name on a public endpoint
 - **GIVEN** a client with a CSRF cookie and no session

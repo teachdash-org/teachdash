@@ -17,6 +17,7 @@ Decided by the orchestrator in the unattended run:
 6. Tests: new methods only in the existing `ApiErrorsTest`, using `LogCapture` and a raw request as #448's `ClassListQueryApiTest` does; no existing test changes. Reason: the class already holds the helpers and the shared handler is its subject. [decided by the orchestrator in the unattended run]
 7. Code: one `@ExceptionHandler(RequestRejectedException.class)` in `ApiExceptionHandler` next to the refused-parameters handler, logging a fixed WARN text without the exception. A rejection thrown inside the filter chain, before the DispatcherServlet, never reaches `@ControllerAdvice` and stays as it is. Reason: the issue's scope. [decided by the orchestrator in the unattended run]
 8. Not taken: no "no session is started" or "no account is created" clause in R5-S1 and R5-S2, which a form body could never fail (F5). The R5-S2 reproduction on the logged-in endpoint is proven by the pass-1 test, red with 500 `INTERNAL_ERROR` before the fix (F6). Reason: spec-critic round 1. [decided by the orchestrator in the unattended run]
+9. Narrowed "on every endpoint" to "on every endpoint that reads the form fields" in R5, the design Goals and Risks, and What Changes, after code-gate-reviewer-1 F1: the firewall checks a name only when something reads the parameters (Spring rebuilds a form body from `getParameterMap()` only for a POST with no query string; `spring.mvc.formcontent.filter.enabled=false`; the CSRF handler reads only the header), so an endpoint that does not read the form fields, a form POST with a query string, and PUT or PATCH form bodies answer as before (never 500, never the name in a log). To keep R5 below 500 characters the example "such as one holding a control character" moved out of the sentence (R5-S1 and R5-S2 hold it); no behaviour change. Undo: restore "every endpoint". [decided by the orchestrator in the unattended run]
 
 ## Why
 
@@ -24,7 +25,7 @@ A form body with a field name the firewall refuses gives 500 `INTERNAL_ERROR` an
 
 ## What Changes
 
-- `POST` with `application/x-www-form-urlencoded` and a refused field name answers 400 `MALFORMED_REQUEST` with no `errors` on every endpoint; one WARN line without the name or value (`api-errors` R5).
+- `POST` with `application/x-www-form-urlencoded` and a refused field name answers 400 `MALFORMED_REQUEST` with no `errors` on every endpoint that reads the form fields; one WARN line without the name or value (`api-errors` R5).
 - No change to what the firewall refuses, to other errors or to any existing spec.
 
 ## Out of scope
