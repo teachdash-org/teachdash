@@ -13,7 +13,7 @@ import {
 import { theoryEntry } from '../items/theory/entry'
 import { setWide } from '../test-viewport'
 import { EditorPane } from './EditorPane'
-import { ItemRows } from './ItemRows'
+import { ItemRows, ItemsBody } from './ItemRows'
 
 // A test entry `stub`: the Theory type icon, the short name "Stub" and an outline text that
 // counts the gaps of its payload.
@@ -235,4 +235,84 @@ test("A draft is the last row, takes the empty text's place and carries the slot
   expect(rows).toHaveLength(2)
   expect(rows[1].getAttribute('aria-current')).toBeNull()
   expect(screen.queryByText('Slot')).toBeNull()
+})
+
+// Select mode (web-homework R1): the rows are labels of checkboxes.
+function SelectHarness({ items }: { items: Item[] }) {
+  const [checked, setChecked] = useState<ReadonlySet<string>>(new Set())
+  return (
+    <ItemsBody
+      title="Vocabulary"
+      items={items}
+      select={{
+        checked,
+        onToggle: (id, next) =>
+          setChecked((current) => {
+            const ids = new Set(current)
+            if (next) ids.add(id)
+            else ids.delete(id)
+            return ids
+          }),
+      }}
+    />
+  )
+}
+
+const box = (name: string) =>
+  screen.getByRole<HTMLInputElement>('checkbox', { name })
+
+test('In select mode a row is a label of a checkbox, ticked by its text and filled', () => {
+  render(
+    <ItemTypesContext value={registry}>
+      <SelectHarness items={[stubItem]} />
+    </ItemTypesContext>,
+  )
+  const input = box('Stub, 3 gaps')
+  // the row is the label and there is no row button
+  expect(input.closest('label')?.getAttribute('data-item-id')).toBe('s1')
+  expect(screen.queryByRole('button')).toBeNull()
+  const row = input.closest('label')!
+  expect(row.className).not.toContain('checked')
+
+  fireEvent.click(screen.getByText('3 gaps'))
+  expect(input.checked).toBe(true)
+  expect(row.className).toContain('checked')
+
+  fireEvent.click(input)
+  expect(input.checked).toBe(false)
+  expect(row.className).not.toContain('checked')
+})
+
+test('Only the rows of the display-only types are disabled, each with its reason', () => {
+  const material = ['theory', 'image', 'audio', 'video', 'link', 'embed']
+  const others = ['wordlist', 'voice-recording', 'gap-fill', 'no-such-type']
+  render(
+    <SelectHarness
+      items={[...material, ...others].map((type) => item(type, type, {}))}
+    />,
+  )
+  const rows = screen.getAllByRole('listitem')
+  expect(rows).toHaveLength(10)
+  rows.forEach((row, index) => {
+    const input = row.querySelector('input')!
+    const describedBy = input.getAttribute('aria-describedby')
+    if (index < material.length) {
+      expect(input.disabled).toBe(true)
+      expect(document.getElementById(describedBy!)?.textContent).toBe(
+        en.homeworkSelect.notAnswerable,
+      )
+      fireEvent.click(row.querySelector('label')!)
+      expect(input.checked).toBe(false)
+    } else {
+      expect(input.disabled).toBe(false)
+      expect(describedBy).toBeNull()
+      expect(row.textContent).not.toContain(en.homeworkSelect.notAnswerable)
+    }
+  })
+})
+
+test('An empty part in select mode says no items yet, without the button', () => {
+  render(<SelectHarness items={[]} />)
+  expect(screen.getByText(en.homeworkSelect.noItems)).toBeTruthy()
+  expect(screen.queryByText(en.items.empty)).toBeNull()
 })

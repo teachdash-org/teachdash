@@ -27,6 +27,7 @@ import com.teachdash.items.api.dto.EditItemRequest;
 import com.teachdash.items.api.dto.ItemResponse;
 import com.teachdash.items.api.dto.MoveItemRequest;
 import com.teachdash.items.api.dto.MoveItemToPartRequest;
+import com.teachdash.items.api.dto.SetItemAttemptsRequest;
 import com.teachdash.items.api.dto.SetItemHintRequest;
 import com.teachdash.items.domain.ItemPayloadValidator;
 import com.teachdash.items.domain.ItemService;
@@ -146,6 +147,30 @@ class ItemController {
 			Principal principal) {
 		UUID teacherId = UUID.fromString(principal.getName());
 		return ItemResponse.from(items.setHint(teacherId, courseId, lessonId, partId, itemId, null));
+	}
+
+	@PutMapping("/api/teacher/courses/{courseId}/lessons/{lessonId}/parts/{partId}/items/{itemId}/attempts")
+	ItemResponse setAttempts(
+			@PathVariable UUID courseId,
+			@PathVariable UUID lessonId,
+			@PathVariable UUID partId,
+			@PathVariable UUID itemId,
+			@Valid @RequestBody SetItemAttemptsRequest request,
+			Principal principal) {
+		UUID teacherId = UUID.fromString(principal.getName());
+		return ItemResponse.from(
+				items.setMaxAttempts(teacherId, courseId, lessonId, partId, itemId, request.maxAttempts()));
+	}
+
+	@DeleteMapping("/api/teacher/courses/{courseId}/lessons/{lessonId}/parts/{partId}/items/{itemId}/attempts")
+	ItemResponse clearAttempts(
+			@PathVariable UUID courseId,
+			@PathVariable UUID lessonId,
+			@PathVariable UUID partId,
+			@PathVariable UUID itemId,
+			Principal principal) {
+		UUID teacherId = UUID.fromString(principal.getName());
+		return ItemResponse.from(items.setMaxAttempts(teacherId, courseId, lessonId, partId, itemId, null));
 	}
 
 	@DeleteMapping("/api/teacher/courses/{courseId}/lessons/{lessonId}/parts/{partId}/items/{itemId}")

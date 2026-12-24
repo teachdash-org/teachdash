@@ -22,7 +22,9 @@ public record TeacherAnswerResponse(
 		String comment,
 		Instant commentedAt,
 		PreviousReview previous,
-		Item item) {
+		Item item,
+		int attempts,
+		Integer maxAttempts) {
 
 	public static TeacherAnswerResponse from(TeacherAnswer a) {
 		return new TeacherAnswerResponse(
@@ -38,7 +40,9 @@ public record TeacherAnswerResponse(
 				a.comment(),
 				a.commentedAt(),
 				a.previous(),
-				new Item(a.item().type(), a.item().title(), a.item().payload()));
+				new Item(a.item().type(), a.item().title(), a.item().payload()),
+				a.attempts(),
+				a.maxAttempts());
 	}
 
 	/** The item as it was when the answer was submitted. */

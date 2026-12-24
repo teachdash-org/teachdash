@@ -182,7 +182,7 @@ With the UI language `ru` the section, both dialogs and their messages SHALL sho
 
 ### Requirement: R3 Open and close lessons for one student
 
-Each student's name in the course page's Students section (R1) SHALL link to `/teacher/courses/{courseId}/students/{studentId}`, a page that lists the course's lessons for that student, each with a "Closed" badge or the visually hidden word "Open", the link "Results" (R5) and one word button "Open" or "Close". The page SHALL list the lessons only when the student's name is known, and a press SHALL send `PUT` or `DELETE`, one request at a time, and change the row after the 204.
+Each student's name in the course page's Students section (R1) SHALL link to `/teacher/courses/{courseId}/students/{studentId}`, a page that lists the course's lessons for that student, each with a "Closed" badge or the visually hidden word "Open", the link "Results" (R5), one word button "Open" or "Close" and "All students" (R13). The page SHALL list lessons only when the student's name is known, and a press SHALL send `PUT` or `DELETE`, one request at a time, and change the row after the 204.
 
 #### Scenario: web-course-students/R3-S1 The lessons of one student are listed with their access
 - **GIVEN** the course "English B1" (id `c1`) with the assigned students "Anna Smith" (id `s1`) and "Boris Ivanov", and the backend returns for `s1`, in this order, the lessons "Greetings" (position 1, closed), "At the market" (position 2, open since 2026-12-02T10:00:00Z) and "Past simple" (position 3, closed)
@@ -190,8 +190,8 @@ Each student's name in the course page's Students section (R1) SHALL link to `/t
 - **THEN** the address is `/teacher/courses/c1/students/s1`, the request is `GET /api/teacher/courses/c1/students/s1/lessons`, the one `h1` reads "Lessons for Anna Smith" and has focus, and the rail item "Courses" has `aria-current="page"`
 - **AND** a table named "Lessons of the course" has the column headers Lesson and Actions (no Access column) and the rows in the order returned; each row shows its position number in muted text before the title
 - **AND** the rows "Greetings" and "Past simple" show the badge "Closed" with the `lock` icon on the title line after the title and the button "Open" with the accessible name "Open lesson: " followed by the title; the row "At the market" shows no badge, has the visually hidden word "Open" after its title (read by a screen reader, not seen) and the button "Close" with the accessible name "Close lesson: At the market"
-- **AND** every row also shows the link "Results" with the accessible name "Results: " followed by the title, before the button in the same actions cell (R5-S1)
-- **AND** the page has no primary button, no switch or checkbox, no "Open all" or "Close all" button, no count of open lessons, and no `aria-pressed` on the row buttons, and on this width no link back to the course is shown in the page body: the only links in the page body are the three "Results" links
+- **AND** every row also shows the link "Results" with the accessible name "Results: " followed by the title, before the button in the same actions cell (R5-S1), and after that button a button "All students" with the accessible name "All students: " followed by the title (R13-S1)
+- **AND** the header holds the buttons "Open all" and "Close all" (R12-S1), and the page has no primary button, no switch or checkbox, no count of open lessons, and no `aria-pressed` on the row buttons, and on this width no link back to the course is shown in the page body: the only links in the page body are the three "Results" links
 
 #### Scenario: web-course-students/R3-S2 The student's name in the Students table is a link and nothing else about the row changes
 - **GIVEN** the course page at 64rem and wider with the students "Anna Smith" (assigned 2026-12-01T10:00:00Z, browser zone UTC) and "Boris Ivanov"
@@ -298,14 +298,14 @@ With the UI language `ru` the page and its messages SHALL show Russian text that
 #### Scenario: web-course-students/R4-S2 The page fits a phone in both languages
 - **GIVEN** the UI language is `en` in one run and `ru` in another, at 360 CSS px, with a student whose name is 60 Cyrillic letters without spaces and a lesson whose title is 60 Cyrillic letters without spaces, and the course page's Students table holding that student
 - **WHEN** the teacher opens the course page, follows the student's name link, opens a lesson and closes it, and sees the load error, the empty state and the not-assigned state
-- **THEN** in every case the page has no horizontal scroll, the long name wraps and is never truncated in the Students table, in the `h1`, in the title bar and in the status line, and the long lesson title wraps in its row and in the pending status and the status and in the accessible names of the link and of the button
-- **AND** each row is a block: the title with its position number and, when closed, the badge after the title (wrapping under it when narrow), and, on their own line, the link "Results" and the word button (wrapping under each other only when the line is too narrow), and a long pending status wraps instead of widening the page
+- **THEN** in every case the page has no horizontal scroll, the long name wraps and is never truncated in the Students table, in the `h1`, in the title bar and in the status line, and the long lesson title wraps in its row and in the pending status and the status and in the accessible names of the link and of both buttons
+- **AND** each row is a block: the title with its position number and, when closed, the badge after the title (wrapping under it when narrow), and, on their own line, the link "Results", the word button and the button "All students" (wrapping under each other only when the line is too narrow), and a long pending status wraps instead of widening the page
 - **AND** the last row is not hidden by the fixed tab bar
 
 #### Scenario: web-course-students/R4-S3 Keyboard order and focus
 - **GIVEN** the student's lessons page with three lessons, at 64rem and wider, and in a second run below 64rem
 - **WHEN** the teacher tabs from the top of the page and presses Enter or Space on a row button
-- **THEN** the order is the page controls of the app frame, then, for each row from the first to the last, the link "Results" and the row button, then the tab bar below 64rem; each link and button shows the `:focus-visible` outline and is reached by Tab only once, also while another request runs (the buttons are `aria-disabled`, not natively disabled; the links never are)
+- **THEN** the order is the page controls of the app frame, then "Open all" and "Close all" (R12), then, for each row from the first to the last, the link "Results", the row button and "All students", then the tab bar below 64rem; each link and button shows the `:focus-visible` outline and is reached by Tab only once, also while another request runs (the buttons are `aria-disabled`, not natively disabled; the links never are)
 - **AND** pressing Enter or Space on "Open" or "Close" starts one request, and after the answer focus is on the same row's button, so the teacher can press again with the keyboard
 - **AND** after the link on the course page is activated by Enter, focus is on the `h1` of the new page
 
@@ -321,8 +321,8 @@ Each row of the student's lessons page (R3) SHALL hold a link "Results" to `/tea
 #### Scenario: web-course-students/R5-S1 Every row has the link "Results" before its button
 - **GIVEN** (Playwright against the real backend; a Vitest test of `StudentLessonsPage` with a memory router and a held `PUT` for the router state and the last point) the course "English B1" (id `c1`), the UI language `en`, 64rem and wider and in a second run 360 CSS px, and the student "Anna Smith" (id `s1`) with the lessons "Greetings" (closed, never opened), "At the market" (open) and "Past simple" (closed)
 - **WHEN** the teacher opens `/teacher/courses/c1/students/s1`
-- **THEN** the actions cell of each of the three rows holds, in the one row of controls and in this order, a link with the word "Results" and the accessible name "Results: Greetings", "Results: At the market" or "Results: Past simple", and then the button "Open" or "Close" of R3-S1; closed and never-opened lessons have the link too
-- **AND** the link is an `a` element with the address `/teacher/courses/c1/students/s1/lessons/` followed by the lesson's id, has no icon, the muted look (muted text colour, `--control-height` high, the text colour on hover only where the device can hover) and the global focus ring, and the button beside it keeps its muted look
+- **THEN** the actions cell of each of the three rows holds, in the one row of controls and in this order, a link with the word "Results" and the accessible name "Results: Greetings", "Results: At the market" or "Results: Past simple", then the button "Open" or "Close" of R3-S1, and then the button "All students" of R13-S1; closed and never-opened lessons have the link too
+- **AND** the link is an `a` element with the address `/teacher/courses/c1/students/s1/lessons/` followed by the lesson's id, has no icon, the muted look (muted text colour, `--control-height` high, the text colour on hover only where the device can hover) and the global focus ring, and both buttons beside it keep their muted look
 - **AND** the link carries the router state `{lessonTitle: "Greetings", studentName: "Anna Smith"}` (the lesson's own title and the student's name), the keys `lessonTitle`, `studentName` and `userId` (the signed-in teacher's id, web-client R49) only
 - **AND** while the `PUT` or `DELETE` of a row is held, the link is not `aria-disabled` and a press on it still navigates, and the pending row's button keeps R3-S6 and R3-S8
 
@@ -399,13 +399,13 @@ Each row of the student's lessons page (R3) SHALL hold a link "Results" to `/tea
 #### Scenario: web-course-students/R5-S13 The link and the page fit a phone in both languages
 - **GIVEN** (Playwright against the real backend, and `page.route` for the error state) the UI language is `en` in one run and `ru` in another, at 360 CSS px, a student whose name is 60 Cyrillic letters without spaces and a lesson whose title is 60 Cyrillic letters without spaces, answered with long Cyrillic answers
 - **WHEN** the teacher opens the student's lessons page, follows "Results", and sees the loading, load-error, not-found and empty states
-- **THEN** in every case the page has no horizontal scroll, the long title and name wrap and are never truncated (in the row, in the `h1`, in the title bar, in the parent line and in the accessible names), and on the student's lessons page the link and the button share the row's own line and wrap under each other only when the line is too narrow
+- **THEN** in every case the page has no horizontal scroll, the long title and name wrap and are never truncated (in the row, in the `h1`, in the title bar, in the parent line and in the accessible names), and on the student's lessons page the link and the two buttons share the row's own line and wrap under each other only when the line is too narrow
 - **AND** the last block of the results page is not hidden by the fixed tab bar
 
 #### Scenario: web-course-students/R5-S14 Keyboard order and 200% zoom
 - **GIVEN** (Playwright against the real backend) the student's lessons page with three lessons and the results page of an answered lesson, at 64rem and wider and in a second run below 64rem, and each at 200% browser zoom
 - **WHEN** the teacher tabs through the rows, presses Enter on a link "Results", and tabs through the results page
-- **THEN** on the student's lessons page the order is R4-S3's (for each row the link "Results", then the button), and Enter on a link opens the results page with focus on its `h1`
+- **THEN** on the student's lessons page the order is R4-S3's ("Open all" and "Close all", then for each row the link "Results", the row button and "All students"), and Enter on a link opens the results page with focus on its `h1`
 - **AND** on the results page the order is the page controls of the app frame, then (at 64rem and wider) the back link or (below it) the back button, then the controls of the page's content in order, then the tab bar below 64rem; "Try again" of R5-S6 is reachable by keyboard
 - **AND** at 200% zoom neither page has horizontal scroll and no control or text is clipped
 
@@ -573,3 +573,218 @@ The student's lessons page SHALL send `GET /api/teacher/courses/{courseId}/stude
 - **WHEN** the teacher opens the page, and in the third run presses "Try again" on the progress error
 - **THEN** on every 401 the session-ended flow of web-auth R6 runs and the login page is shown, as in R3-S13, and no progress alert is shown for it
 - **AND** a 403 shows the progress error of R11-S7, with the table usable
+
+### Requirement: R12 Open and close all lessons for one student
+
+While the student's lessons page (R3) shows its table, the header SHALL hold the secondary buttons "Open all" and "Close all". "Open all" SHALL send `PUT .../courses/{courseId}/students/{studentId}/lessons/access` at once, "Close all" `DELETE` after a confirmation. After a 204 the page SHALL read the lessons list again, without a progress request. A failure other than 404 SHALL keep the old rows and offer a retry. Only one access request runs at a time.
+
+#### Scenario: web-course-students/R12-S1 The two buttons show with the table only
+- **GIVEN** the course "English B1" (id `c1`) with the student "Anna Smith" (id `s1`), whose lessons are "Greetings" (closed), "At the market" (open) and "Past simple" (closed), UI language `en`; in other runs the lessons request is held, fails with status 500, returns `[]` or answers 404 `NOT_FOUND`
+- **WHEN** the teacher opens `/teacher/courses/c1/students/s1`
+- **THEN** with the table, the header holds, after the `h1` and in this order, the secondary word buttons "Open all" and "Close all", with no icon, and the page still has no primary button
+- **AND** while the list loads, on the load error, on the empty course and in the not-assigned state neither button exists
+- **AND** below 64rem the space of the buttons is kept while the list loads, so their arrival moves nothing below the header, and no empty space is kept on the load error, the empty course or the not-assigned state
+
+#### Scenario: web-course-students/R12-S2 "Open all" sends one request and reads the list again
+- **GIVEN** the page of R12-S1 with its counts and total (R11) shown, the `PUT` held and then answered 204, and the next lessons request held and then answered with every lesson open
+- **WHEN** the teacher presses "Open all"
+- **THEN** the request is `PUT /api/teacher/courses/c1/students/s1/lessons/access` with no body and the CSRF header, sent at once with no dialog; the status line above the table, `role="status"`, reads "Opening all lessons…"; "Open all", "Close all", every row button and every "All students" button have `aria-disabled="true"` and none is natively disabled; "Open all" keeps focus
+- **AND** after the 204 the request is `GET /api/teacher/courses/c1/students/s1/lessons`; until it answers the rows, the counts, the total and the pending status stay as they were, and no "Loading…" or "Loading progress…" is shown
+- **AND** after the answer every row shows the answered state, the status reads "All lessons are open.", no button is `aria-disabled` and focus is still on "Open all"
+- **AND** no progress request is sent and the counts and the total are unchanged
+- **AND** in a second run where every lesson is already open, "Open all" is not disabled and a press sends the same request
+
+#### Scenario: web-course-students/R12-S3 "Close all" asks first and puts the safe choice first
+- **GIVEN** the page of R12-S1, in one run with the status "All lessons are open." shown
+- **WHEN** the teacher presses "Close all", and then, one per run, presses "Keep open", presses Escape and presses the close control
+- **THEN** a dialog titled "Close all lessons for Anna Smith?" opens with the text "The student stops seeing these lessons. Their answers are kept." and the buttons "Keep open" (secondary) and then "Close all lessons" (danger), and focus is on "Keep open"
+- **AND** an earlier status, or the alert of a failed "Open all", is cleared when the press opens the dialog
+- **AND** in every run the dialog closes, no `DELETE` and no lessons request is sent, the rows are unchanged, and focus is on "Close all"
+
+#### Scenario: web-course-students/R12-S4 A confirmed "Close all" locks the dialog until the list is read again
+- **GIVEN** the "Close all" dialog of R12-S3, the `DELETE` held and then answered 204, and the next lessons request held and then answered with every lesson closed
+- **WHEN** the teacher presses "Close all lessons" and then presses Escape
+- **THEN** the request is `DELETE /api/teacher/courses/c1/students/s1/lessons/access` with no body; while it is held and then while the lessons request is held, the dialog stays open, the pressed button is disabled, reads "Closing…", has `aria-busy="true"` and keeps its width, "Keep open" and the close control are disabled, Escape does nothing and the rows behind are unchanged
+- **AND** after the answer the dialog closes, every row shows the badge "Closed", the status reads "All lessons are closed." with `role="status"` and focus is on the `h1` "Lessons for Anna Smith"
+- **AND** no progress request is sent and the counts and the total are unchanged
+
+#### Scenario: web-course-students/R12-S5 A failed "Close all" stays in its dialog
+- **GIVEN** the "Close all" dialog of R12-S3 and the `DELETE` failing with status 500
+- **WHEN** the teacher presses "Close all lessons"
+- **THEN** the dialog stays open with the translated generic error as an alert banner, focus is on "Close all lessons", no lessons request is sent, the rows are unchanged and no status is shown
+- **AND** a second press of "Close all lessons" sends a new `DELETE`, and "Keep open" closes the dialog with the rows unchanged and focus on "Close all"
+
+#### Scenario: web-course-students/R12-S6 A failed "Open all" can be tried again
+- **GIVEN** the page of R12-S1 and the first `PUT` of "Open all" failing with status 500; the second `PUT` is held and then answers 204 in one run and 500 in another, and the following lessons request answers with every lesson open
+- **WHEN** the teacher presses "Open all" and then "Try again"
+- **THEN** after the first answer the pending status is cleared, an alert with the translated generic error and a secondary button "Try again" stands between the status line and the table, the rows are unchanged, no lessons request is sent, focus is on "Open all" and no button is `aria-disabled`
+- **AND** "Try again" sends the `PUT` again; while it runs the alert stays, the button keeps focus with `aria-disabled="true"`, a second press sends nothing and no pending status is shown
+- **AND** while the retry runs, "Open all", "Close all", every row button and every "All students" button have `aria-disabled="true"`, none is natively disabled, and a press on any of them sends nothing and opens no dialog
+- **AND** on the 204 the list is read again, the alert goes, the status reads "All lessons are open." and focus is on the `h1`; when the teacher moved focus to another control meanwhile, it stays there
+- **AND** on the 500 the alert stays and focus stays on "Try again"
+- **AND** in a further run a press of a row button while the alert shows clears the alert and sends the row's own request
+
+#### Scenario: web-course-students/R12-S7 The change is saved but the list cannot be read again
+- **GIVEN** the page of R12-S1, the bulk call answered 204 and the following lessons request answered 500, in one run for "Close all lessons" and in a second for "Open all"
+- **WHEN** the teacher sends the call
+- **THEN** in both runs the old rows, counts and total stay, no success status is shown, and between the status line and the table an alert "Your change is saved, but the list could not be reloaded." has a secondary button "Try again"
+- **AND** in the first run the dialog closes and focus is on "Try again"; in the second run focus is still on "Open all"
+- **AND** "Open all", "Close all", every row button and every "All students" button stay `aria-disabled="true"`; a press on any of them sends nothing, opens no dialog and leaves the alert
+- **AND** the "Results" links are not disabled and a press on one still opens the results page
+
+#### Scenario: web-course-students/R12-S8 "Try again" after a failed re-read only reads the list
+- **GIVEN** the alert of R12-S7 and a held second lessons request, answering 200 in one run, 500 in a second and 404 `NOT_FOUND` in a third
+- **WHEN** the teacher presses "Try again" twice
+- **THEN** one `GET /api/teacher/courses/c1/students/s1/lessons` is sent and no `PUT`, `DELETE` or progress request; while it runs the alert stays and the button keeps focus with `aria-disabled="true"`
+- **AND** while it runs, "Open all", "Close all", every row button and every "All students" button stay `aria-disabled="true"`, and a press on any of them sends nothing and opens no dialog
+- **AND** on 200 the rows show the answered state, the alert goes, no status is shown, no button is `aria-disabled` and focus is on the `h1`; when the teacher moved focus to another control meanwhile, it stays there
+- **AND** on 500 the alert stays, the buttons stay `aria-disabled` and focus stays on "Try again"
+- **AND** on 404 the page shows the not-assigned state of R3-S9 and focus is on the `h1`
+
+#### Scenario: web-course-students/R12-S9 The student is no longer assigned, or the session ends
+- **GIVEN** the page of R12-S1, and in separate runs: the `PUT` of "Open all" answers 404 `NOT_FOUND`; the `DELETE` of "Close all" answers 404; the call answers 204 and the following lessons request 404; the call answers 401; the call answers 204 and the lessons request 401
+- **WHEN** the teacher sends the call
+- **THEN** in the first three runs any dialog closes and the page shows the not-assigned state of R3-S9 with the `h1` "Lessons" focused, no header buttons, no table, no total and no "Try again"
+- **AND** in the last two runs the session-ended flow of web-auth R6 runs and the login page is shown, with no dialog left open over it
+
+#### Scenario: web-course-students/R12-S10 The list read again has no lessons
+- **GIVEN** the page of R12-S1, the bulk call answered 204 and the following lessons request answered `[]`, in one run for "Open all" and in a second for "Close all"
+- **WHEN** the teacher sends the call
+- **THEN** the page shows the empty text and the "Go to the course" link of R3-S5, with no table, no total, no "Open all" or "Close all" button, no status and no alert
+- **AND** any dialog closes and focus is on the `h1`
+
+#### Scenario: web-course-students/R12-S11 Only one request runs at a time
+- **GIVEN** the page of R12-S1, with the `PUT` of "Open all" held in one run, its re-read held in a second run and the `PUT` of the row "Greetings" held in a third
+- **WHEN** the teacher presses, in the first two runs, "Open all" again, "Close all", a row button and an "All students" button, and in the third run "Open all", "Close all" and an "All students" button
+- **THEN** no further request is sent, no dialog opens, nothing on the page changes and no focus moves
+- **AND** while the request runs "Open all", "Close all", every row button and every "All students" button have `aria-disabled="true"` and none is natively disabled; after the last answer none has it
+
+#### Scenario: web-course-students/R12-S12 A late answer changes nothing on another page
+- **GIVEN** "Open all" pressed for "Anna Smith" with the re-read of her list held
+- **WHEN** the teacher goes to the course page, opens the lessons page of "Boris Ivanov", and the held request then answers
+- **THEN** Boris's page keeps his rows, shows no status and no alert of the earlier call, and no focus moves
+
+#### Scenario: web-course-students/R12-S13 A progress error and a bulk error show together
+- **GIVEN** the progress request failed (R11-S7), and then "Open all" failed with status 500, in a second run with its re-read failing after a 204
+- **WHEN** the teacher looks at the page and presses each "Try again"
+- **THEN** there are two alerts, the progress one first and the bulk one between it and the table, each with its own button named "Try again"
+- **AND** the first button sends only the progress request and leaves the bulk alert; the second sends only the bulk retry (the `PUT` in the first run, the lessons `GET` in the second) and leaves the progress alert
+
+#### Scenario: web-course-students/R12-S14 "Open all" and "Close all" read in Russian
+- **GIVEN** the UI language `ru` and the student «Анна Иванова»
+- **WHEN** the teacher uses "Open all" and "Close all", opens the confirmation, and in other runs sees a failed call and a failed re-read
+- **THEN** the buttons read «Открыть все» and «Закрыть все», the pending status «Открытие всех уроков…», and the statuses «Все уроки открыты.» and «Все уроки закрыты.»
+- **AND** the dialog reads «Закрыть все уроки для ученика: Анна Иванова?» with the text «Ученик перестанет видеть эти уроки. Его ответы сохранятся.», the buttons «Оставить открытыми» and «Закрыть все уроки», busy «Закрытие…»
+- **AND** the failed re-read reads «Изменение сохранено, но обновить список не удалось.», the button «Повторить попытку», and no text is English
+
+#### Scenario: web-course-students/R12-S15 The buttons and the confirmation fit a phone and 200% zoom
+- **GIVEN** the UI language `en` in one run and `ru` in another, a student whose name is 60 Cyrillic letters without spaces, the progress error and a failed "Open all" shown, at 360 CSS px and, in a second run, at 200% browser zoom
+- **WHEN** the teacher looks at the page and opens the "Close all" confirmation
+- **THEN** the page has no horizontal scroll, "Open all" and "Close all" are fully visible (they wrap under each other only when one line is too narrow) and no control or text is clipped
+- **AND** in the dialog the name wraps and is never truncated, and at 360 CSS px the buttons are stacked with "Keep open" first
+
+#### Scenario: web-course-students/R12-S16 "Open all" and "Close all" work by keyboard
+- **GIVEN** the page of R12-S1 with three lessons, at 64rem and wider, and in a second run below 64rem
+- **WHEN** the teacher tabs from the top of the page, presses Enter on "Open all", then opens "Close all" with Space and closes it with Escape
+- **THEN** "Open all" and then "Close all" come after the app frame's controls (and the back button below 64rem) and before the table's controls, and each shows the `:focus-visible` outline
+- **AND** Enter sends the `PUT`; in the dialog the order is the close control, "Keep open", "Close all lessons", focus does not leave the open dialog by Tab, and after Escape focus is on "Close all"
+
+### Requirement: R13 Open or close one lesson for every student of the course
+
+Each row of the student's lessons page SHALL end with a button "All students" that opens a dialog listing the course's students with the lesson's state from `GET .../courses/{courseId}/lessons/{lessonId}/students`. "Open for all" SHALL send `PUT .../courses/{courseId}/lessons/{lessonId}/access` at once, "Close for all" `DELETE` after a confirmation. After a 204 the page SHALL read its lessons list again, without a progress request. A failed call other than 404 SHALL stay in the dialog.
+
+#### Scenario: web-course-students/R13-S1 Every row ends with "All students"
+- **GIVEN** the page of R12-S1
+- **WHEN** the teacher looks at the table
+- **THEN** each row's controls are, in this order, the link "Results", the button "Open" or "Close", and a button with the word "All students" and the accessible name "All students: " followed by the lesson title, muted as the word button beside it
+
+#### Scenario: web-course-students/R13-S2 The dialog lists the course's students with the lesson's state
+- **GIVEN** the lesson "Greetings" (id `l1`) with the students "Anna Smith" (open) and "Boris Ivanov" (closed), and the students request held, then answered; in a second run every student is already open
+- **WHEN** the teacher presses "All students" on the row "Greetings"
+- **THEN** a dialog titled "All students: Greetings" opens and `GET /api/teacher/courses/c1/lessons/l1/students` is sent; while it is held the dialog shows "Loading…", "Close for all" and "Open for all" are disabled and focus is on "Cancel"
+- **AND** after the answer a list named "Students of the course" holds the students in the order returned, each with the name and, visibly, the word "Open" or the badge "Closed" with the `lock` icon
+- **AND** an earlier status, or the alert of a failed "Open all", is cleared when the press opens the dialog
+- **AND** the foot holds "Cancel", "Close for all" (secondary) and "Open for all" (primary), focus stays on "Cancel", and in the second run both actions are enabled too
+
+#### Scenario: web-course-students/R13-S3 The list cannot be loaded or is empty
+- **GIVEN** the students request fails with status 500 in one run, answers 200 with a malformed entry (no id, a name that is not a string, or `open` that is not a boolean) in a second, and answers `[]` in a third
+- **WHEN** the teacher presses "All students", and in the first run presses "Try again"
+- **THEN** in the first two runs the dialog shows the alert "The students could not be loaded." with no list, and in its foot "Cancel" and a secondary "Try again" in the place of "Open for all", with no "Close for all"
+- **AND** while the retry is pending "Try again" keeps focus with `aria-disabled="true"`; after a successful retry the list is shown and focus is on "Cancel"; after another failure the alert stays and focus stays on "Try again"
+- **AND** in the third run the dialog shows "No students are assigned to this course." with "Cancel" as the only foot button, focused
+
+#### Scenario: web-course-students/R13-S4 Closing the dialog sends nothing and a late list is ignored
+- **GIVEN** the "All students" dialog of "Greetings", with the list shown in one run and the students request held in a second
+- **WHEN** the teacher presses "Cancel", Escape or the close control
+- **THEN** the dialog closes, no `PUT`, `DELETE` or lessons request is sent, the rows are unchanged and focus is on the "All students" button of "Greetings"
+- **AND** in the second run a late answer (success, 404 or another failure) changes nothing and shows nothing, and a dialog opened meanwhile for "Past simple" shows only the answer of its own request
+
+#### Scenario: web-course-students/R13-S5 "Open for all" opens the lesson and reads the list again
+- **GIVEN** the dialog of R13-S2, the `PUT` held and then answered 204, and the next lessons request held and then answered with "Greetings" open
+- **WHEN** the teacher presses "Open for all" and then presses Escape
+- **THEN** the request is `PUT /api/teacher/courses/c1/lessons/l1/access` with no body and the CSRF header; while it and then the lessons request are held, the dialog stays open, the pressed button is disabled, reads "Opening…", has `aria-busy="true"` and keeps its width, "Cancel", "Close for all" and the close control are disabled and Escape does nothing
+- **AND** after the answer the dialog closes, the row "Greetings" is open with the button "Close", the status reads "Greetings is open for all students." with `role="status"` and focus is on the `h1`
+- **AND** `GET /api/teacher/courses/c1/students/s1/lessons` is sent once, no progress request is sent and the counts and the total are unchanged
+
+#### Scenario: web-course-students/R13-S6 "Close for all" asks first in a dialog that replaces the list
+- **GIVEN** the dialog of R13-S2
+- **WHEN** the teacher presses "Close for all", and then, one per run, presses "Keep open", presses Escape and presses the close control
+- **THEN** the list dialog is gone and one dialog titled "Close Greetings for all students?" is shown with the text "No student of the course sees this lesson. Their answers are kept." and the buttons "Keep open" (secondary) and "Close for all" (danger), with focus on "Keep open"
+- **AND** in every run the list dialog is shown again with the same list, without a new request, focus is on its "Close for all" button, and no `DELETE` is sent
+
+#### Scenario: web-course-students/R13-S7 A confirmed "Close for all" closes the lesson
+- **GIVEN** the confirmation of R13-S6, the `DELETE` held and then answered 204, and the next lessons request held and then answered with "Greetings" closed
+- **WHEN** the teacher presses "Close for all"
+- **THEN** the request is `DELETE /api/teacher/courses/c1/lessons/l1/access`; while it and then the lessons request are held, the confirmation stays open, "Close for all" reads "Closing…" with `aria-busy="true"` at the same width, "Keep open" and the close control are disabled and Escape does nothing
+- **AND** after the answer the dialog closes, the row "Greetings" shows the badge "Closed", the status reads "Greetings is closed for all students." and focus is on the `h1`
+- **AND** no progress request is sent
+
+#### Scenario: web-course-students/R13-S8 A failed call stays in the dialog
+- **GIVEN** the `PUT` of "Open for all" failing with status 500 in one run and the `DELETE` of "Close for all" in a second
+- **WHEN** the teacher sends the call
+- **THEN** in each run the dialog that sent it stays open with the translated generic error as an alert banner, focus is on the pressed button, the other buttons are usable, no lessons request is sent and the page behind is unchanged
+- **AND** a second press sends a new request, and closing the dialogs afterwards returns focus to the row's "All students"
+
+#### Scenario: web-course-students/R13-S9 The change is saved but the list cannot be read again
+- **GIVEN** the `PUT` of "Open for all" in one run and the `DELETE` of "Close for all" in a second answered 204, and the following lessons request answered 500
+- **WHEN** the teacher sends the call, and then presses "Try again" with the next lessons request held and then answering 200
+- **THEN** the dialog closes, the old rows stay, no success status is shown, the alert "Your change is saved, but the list could not be reloaded." with "Try again" is shown with focus on the button, and the page's buttons stay `aria-disabled` as in R12-S7
+- **AND** "Try again" sends only the lessons `GET`; while it is held, "Open all", "Close all", every row button and every "All students" button stay `aria-disabled="true"`, and a press on any of them sends nothing and opens no dialog
+- **AND** after the answer the rows show the new state, the alert goes and focus is on the `h1`
+
+#### Scenario: web-course-students/R13-S10 A lesson, student or course that is gone
+- **GIVEN** in separate runs the students request, the `PUT` or the `DELETE` answers 404 `NOT_FOUND`, and the page's lessons request then answers: a list without "Greetings"; 404; a list that still holds "Greetings"; status 500
+- **WHEN** the teacher opens the dialog of "Greetings" or sends the call
+- **THEN** the page requests its lessons list again (no progress request) and no dialog is left open; after a 404 of a call the dialog stays locked until the list answers; after a 404 of the students request it closes first and the page's buttons are `aria-disabled` until then
+- **AND** without "Greetings": its row goes, the alert "This lesson no longer exists. The list has been updated." shows with no success status, and focus is on the "All students" button of the next row, else of the row before, else on the `h1` with the empty text of R3-S5
+- **AND** on 404: the page shows the not-assigned state of R3-S9 with focus on the `h1`
+- **AND** with "Greetings" still listed, or on 500: the rows show the list's answer (on 500 the old rows), the translated generic error shows as an alert with no "Try again", and focus is on the "All students" button of "Greetings"
+
+#### Scenario: web-course-students/R13-S11 The list read again is empty or not found, or the session ends
+- **GIVEN** in separate runs: a call of the dialog answered 204 and the lessons request `[]`; a call of the dialog answered 204 and the lessons request 404 `NOT_FOUND`; the students request answered 401; the `PUT` or `DELETE` answered 401; the call answered 204 and the lessons request 401
+- **WHEN** the teacher opens the dialog or sends the call
+- **THEN** in the first run the dialog closes, the page shows the empty state of R12-S10 with no status, and focus is on the `h1`
+- **AND** in the second run the dialog closes and the page shows the not-assigned state of R3-S9 with focus on the `h1`, with no success status and no "Try again"
+- **AND** in every other run the session-ended flow of web-auth R6 runs and the login page is shown, with no dialog left open over it
+
+#### Scenario: web-course-students/R13-S12 The per-lesson action reads in Russian
+- **GIVEN** the UI language `ru`, the lesson «Приветствия», the students «Анна Иванова» (open) and «Борис Петров» (closed)
+- **WHEN** the teacher opens the dialog, opens the lesson for all, closes it for all, and in other runs sees the loading, load-error and empty states
+- **THEN** the row button reads «Все ученики» with the accessible name «Все ученики: Приветствия», which is also the dialog title; the list is named «Ученики курса», the states read «Открыт» and «Закрыт», and the foot «Отмена», «Закрыть всем» and «Открыть всем», busy «Открытие…» and «Закрытие…»
+- **AND** the confirmation reads «Закрыть урок для всех учеников: Приветствия?» with «Ни один ученик курса не будет видеть этот урок. Ответы сохранятся.» and «Оставить открытым»
+- **AND** the load error reads «Не удалось загрузить учеников.», the empty text «К курсу не прикреплён ни один ученик.», and the statuses «Урок открыт всем ученикам: Приветствия.» and «Урок закрыт для всех учеников: Приветствия.», and no text is English
+
+#### Scenario: web-course-students/R13-S13 The dialogs fit a phone, a long list and 200% zoom
+- **GIVEN** the UI language `en` in one run and `ru` in another, 100 students with names of up to 60 letters without spaces, a lesson title of 60 letters without spaces, at 360x640 CSS px in one run and at 640x400 CSS px (1280x800 at 200% browser zoom) in another
+- **WHEN** the teacher opens "All students" and then the "Close for all" confirmation
+- **THEN** at 360x640, on opening the list, the dialog title, the list's own scroll area and all three foot buttons are in view and focus is on "Cancel"; the list scrolls in its own area without scrolling the page behind
+- **AND** at 640x400 the dialog may scroll as a whole, and the title, the list and every foot button can be reached by scroll and by keyboard
+- **AND** there is no horizontal scroll, names and the title wrap and are never truncated, and at 360 CSS px the foot buttons are stacked with "Cancel" or "Keep open" first
+- **AND** the row controls of the page wrap without horizontal scroll or clipping
+
+#### Scenario: web-course-students/R13-S14 The per-lesson action works by keyboard
+- **GIVEN** the page of R12-S1, at 64rem and wider, and a lesson with 30 students
+- **WHEN** the teacher reaches "All students" by Tab, presses Enter, tabs through the dialog, scrolls the list with the arrow keys, and presses Escape
+- **THEN** the dialog order is the close control, the list (a named tab stop with a visible focus outline), "Cancel", "Close for all", "Open for all", and focus does not leave the open dialog by Tab
+- **AND** the arrow keys scroll the focused list
+- **AND** after Escape focus is on the "All students" button that opened the dialog

@@ -1719,7 +1719,92 @@
     "empty": "This course has no lessons yet. Add a lesson on the course page.",
     "toCourse": "Go to the course",
     "loadFailed": "The lessons could not be loaded.",
-    "notAssigned": "This student is no longer assigned to this course."
+    "notAssigned": "This student is no longer assigned to this course.",
+    "openAll": {
+      "action": "Open all",
+      "pending": "Opening all lessons…",
+      "done": "All lessons are open."
+    },
+    "closeAll": {
+      "action": "Close all",
+      "done": "All lessons are closed.",
+      "title": "Close all lessons for {{name}}?",
+      "body": "The student stops seeing these lessons. Their answers are kept.",
+      "keep": "Keep open",
+      "confirm": "Close all lessons",
+      "confirming": "Closing…"
+    },
+    "reloadFailed": "Your change is saved, but the list could not be reloaded.",
+    "allStudents": {
+      "action": "All students",
+      "actionFor": "All students: {{title}}",
+      "listLabel": "Students of the course",
+      "loadFailed": "The students could not be loaded.",
+      "empty": "No students are assigned to this course.",
+      "cancel": "Cancel",
+      "open": "Open for all",
+      "close": "Close for all",
+      "opening": "Opening…",
+      "closing": "Closing…",
+      "confirm": {
+        "title": "Close {{title}} for all students?",
+        "body": "No student of the course sees this lesson. Their answers are kept.",
+        "keep": "Keep open"
+      },
+      "opened": "{{title}} is open for all students.",
+      "closed": "{{title}} is closed for all students."
+    }
+  },
+  "homeworkSelect": {
+    "start": "Select",
+    "cancel": "Cancel selection",
+    "add": "Add to homework",
+    "count": "Selected: {{count, number}}",
+    "none": "Choose at least one item.",
+    "tooMany": "Choose no more than 50 items.",
+    "notAnswerable": "Cannot be added: there is nothing to answer.",
+    "nothing": "Nothing here can be added to homework.",
+    "noItems": "No items yet.",
+    "noParts": "No parts yet."
+  },
+  "homeworkDialog": {
+    "title": "Add to homework",
+    "submit": "Add to homework",
+    "submitting": "Adding…",
+    "cancel": "Cancel",
+    "student": "Student",
+    "studentPlaceholder": "Choose a student…",
+    "studentRequired": "Choose a student.",
+    "homework": "Homework",
+    "new": "New homework",
+    "untitled": "Homework of {{date}}",
+    "titleLabel": "Title (optional)",
+    "instructionLabel": "Instruction (optional)",
+    "dueLabel": "Due date (optional)",
+    "badDate": "Enter the full date or clear the field.",
+    "noStudents": "No students are assigned to this course yet.",
+    "toCourse": "Go to the course",
+    "studentsFailed": "The students could not be loaded.",
+    "homeworkFailed": "The homework list could not be loaded.",
+    "success": "Added to homework. Student: {{name}}. Items: {{count, number}}.",
+    "error": {
+      "lessonNotOpen": "The lesson is not open for this student.",
+      "notAnswerable": "There is nothing to answer in this item.",
+      "inHomework": "The item is already in another homework of this student that is not completed.",
+      "homeworkLimit": "This student already has 100 homework assignments that are not completed.",
+      "itemLimit": "A homework can hold no more than 50 items.",
+      "locked": "This homework can no longer be changed. Choose another one.",
+      "other": "This item cannot be added ({{code}}).",
+      "gone": "The student, the homework or an item is no longer available. Check your choice."
+    },
+    "lessonsLink": "Go to {{name}}'s lessons",
+    "notCreated": "“{{item}}” cannot be added, so no homework was created.",
+    "partial": "Added {{added}} of {{total}}. “{{item}}” was not added.",
+    "added": "Already added:",
+    "noAnswer": "No answer came from the server. The homework may have been created.",
+    "checkList": "Check the list above.",
+    "partialNoAnswer": "Added {{added}} of {{total}}. No answer came for “{{item}}”: it may have been added.",
+    "addAgain": "Adding again is safe."
   },
   "content": {
     "formulaError": "Formula error:",

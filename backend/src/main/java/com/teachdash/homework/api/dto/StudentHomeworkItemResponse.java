@@ -10,6 +10,7 @@ public record StudentHomeworkItemResponse(
 		String title,
 		Object content,
 		String hint,
+		Integer maxAttempts,
 		UUID lessonId,
 		String lessonTitle,
 		boolean available,

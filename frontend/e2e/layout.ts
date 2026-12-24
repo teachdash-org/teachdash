@@ -67,3 +67,56 @@ export async function fieldMessage(field: Locator) {
   const id = await field.getAttribute('aria-describedby')
   return field.page().locator(`[id="${id}"]`)
 }
+
+/**
+ * The focus ring drawn around a current rail item's icon: its look, the item's own
+ * outline colour, and its distances to the accent bar, the label and the chevron. A gap
+ * of 0 means touching, below 0 overlapping.
+ */
+export function iconRing(item: Locator) {
+  return item.evaluate((node) => {
+    const icon = node.querySelector('svg')!
+    const style = getComputedStyle(icon)
+    const width = parseFloat(style.outlineWidth)
+    const grow = parseFloat(style.outlineOffset) + width
+    const box = icon.getBoundingClientRect()
+    const ring = {
+      left: box.left - grow,
+      right: box.right + grow,
+      top: box.top - grow,
+      bottom: box.bottom + grow,
+    }
+    const gapTo = (other: Element) => {
+      const rect = other.getBoundingClientRect()
+      return Math.max(
+        rect.left - ring.right,
+        ring.left - rect.right,
+        rect.top - ring.bottom,
+        ring.top - rect.bottom,
+      )
+    }
+    const own = node.getBoundingClientRect()
+    const marker = getComputedStyle(node, '::before')
+    const markerWidth = parseFloat(marker.width)
+    const markerHeight = parseFloat(marker.height)
+    const chevron = node.querySelectorAll('svg')[1]
+    return {
+      itemOutline: getComputedStyle(node).outlineColor,
+      style: style.outlineStyle,
+      width,
+      colour: style.outlineColor,
+      inside:
+        ring.left >= own.left &&
+        ring.right <= own.right &&
+        ring.top >= own.top &&
+        ring.bottom <= own.bottom,
+      // The bar is on the top edge in the tab bar and on the start edge in the rail.
+      barGap:
+        markerWidth > markerHeight
+          ? ring.top - (own.top + markerHeight)
+          : ring.left - (own.left + markerWidth),
+      labelGap: gapTo(node.querySelector(':scope > span:last-child')!),
+      chevronGap: chevron ? gapTo(chevron) : null,
+    }
+  })
+}

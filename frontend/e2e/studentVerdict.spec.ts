@@ -287,6 +287,72 @@ for (const lang of ['en', 'ru'] as const) {
   })
 }
 
+const readable = `${[
+  'The first paragraph explains in some detail what went well in your answer, and why the opening sentence works for the reader who has not seen the task.',
+  'Then the second sentence drifts away from the question, so please read the task once more before you rewrite it in your own words.',
+].join(' ')}\n\n${[
+  'The next paragraph is about the grammar: watch the tense of the verbs, because you change it twice inside one short passage without a clear reason.',
+  'Finally, check the spelling of the longer words, and send the answer again when you have fixed these points; I will read it gladly.',
+].join(
+  ' ',
+)}\n\n${'Keep writing every day, even if only a few lines, because it is the habit that makes the sentences easier with time. '.repeat(3)}`.trim()
+
+for (const lang of ['en', 'ru'] as const) {
+  test(`[web-student-content/R6-S10] ${lang}: A long comment keeps a readable line length`, async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    expect(readable.length).toBeGreaterThan(800)
+    const { seeded } = await seed(
+      page,
+      playwright,
+      baseURL,
+      { result: 'wrong', comment: readable },
+      lang,
+    )
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await openLesson(page, seeded, lang)
+
+    const box = boxOf(page, lang)
+    const text = box.locator('p').nth(1)
+    await expect(text).toHaveText(readable)
+    // 50ch resolved in the page, in the text's own font, by a probe beside the text
+    const measured = await text.evaluate((node) => {
+      const probe = document.createElement('div')
+      probe.style.cssText =
+        'position:absolute;visibility:hidden;max-inline-size:50ch;inline-size:100vw;' +
+        'padding:var(--space-group);background:var(--color-surface-sunken)'
+      node.after(probe)
+      const style = getComputedStyle(node)
+      probe.style.font = style.font
+      const result = {
+        textWidth: node.getBoundingClientRect().width,
+        cap: parseFloat(getComputedStyle(probe).maxWidth),
+        capped: style.maxInlineSize,
+        fill: getComputedStyle(probe).backgroundColor,
+        padding: getComputedStyle(probe).paddingLeft,
+      }
+      probe.remove()
+      return result
+    })
+    expect(measured.capped).not.toBe('none')
+    expect(measured.cap).toBeGreaterThan(0)
+    expect(measured.textWidth).toBeLessThanOrEqual(measured.cap + 0.5)
+    // the text really is capped: the column is wider than the cap, so the text fills the cap
+    const column = (await form(page).boundingBox())!
+    expect(column.width).toBeGreaterThan(measured.cap + 100)
+    expect(Math.abs(measured.textWidth - measured.cap)).toBeLessThanOrEqual(0.5)
+
+    // the box still spans the column with the R6-S2 fill and padding
+    const boxBox = (await box.boundingBox())!
+    expect(Math.abs(boxBox.width - column.width)).toBeLessThan(1)
+    await expect(box).toHaveCSS('background-color', measured.fill)
+    await expect(box).toHaveCSS('padding-left', measured.padding)
+    await expect(box).toHaveCSS('padding-top', measured.padding)
+  })
+}
+
 test('[web-student-content/R6-S9] The student sees the teacher verdict and comment from the real backend', async ({
   page,
   playwright,

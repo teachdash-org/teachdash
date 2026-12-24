@@ -1574,6 +1574,7 @@ test('[web-content-structure/R20-S24] Keyboard order with "Add lesson" and "Rena
     en.lessons.add,
     'Rename: Greetings',
     'Preview: Greetings',
+    'Select',
     ...outline,
   ])
 
@@ -1587,6 +1588,7 @@ test('[web-content-structure/R20-S24] Keyboard order with "Add lesson" and "Rena
     en.tree.show,
     'Rename: Greetings',
     'Preview: Greetings',
+    'Select',
     ...outline,
   ])
 
@@ -1626,6 +1628,7 @@ test('[web-content-structure/R20-S24] Keyboard order with "Add lesson" and "Rena
     'Back: English B1',
     'Rename: Greetings',
     'Preview: Greetings',
+    'Select',
     ...outline,
   ])
   expect(phone).not.toContain(en.lessons.add)
@@ -1674,11 +1677,27 @@ test('[web-content-structure/R20-S25] In Russian the buttons and dialogs read in
     const title = await boxOf(h1)
     const button = await boxOf(rename)
     expect(button.y, `${width}`).toBeGreaterThan(title.y + title.height)
-    // touching no other button: it is alone on its row
-    const alone = await rename.evaluate(
+    // touching no other button: the head row holds two buttons, «Переименовать» and «Выбрать»,
+    // and "Preview" and "Select" stand --space-button-gap clear of it
+    const headButtons = await rename.evaluate(
       (element) => element.parentElement!.querySelectorAll('button').length,
     )
-    expect(alone).toBe(1)
+    expect(headButtons).toBe(2)
+    const gap = await tokenPx(page, '--space-button-gap')
+    for (const other of [
+      page.getByRole('link', { name: `${ru.lessonPreview.action}: ${long}` }),
+      page.getByRole('button', { name: ru.homeworkSelect.start, exact: true }),
+    ]) {
+      const box = await boxOf(other)
+      const clear = Math.max(
+        box.x - (button.x + button.width),
+        button.x - (box.x + box.width),
+        box.y - (button.y + button.height),
+        button.y - (box.y + box.height),
+      )
+      // half a pixel of rounding in the measured boxes
+      expect(clear, `${width}`).toBeGreaterThan(gap - 0.5)
+    }
     await noHorizontalScroll(page, `${width} page`)
     const english = async (locator: Locator) =>
       (await locator.innerText()).match(/[A-Za-z]+/g)
