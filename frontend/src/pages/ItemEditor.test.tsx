@@ -2238,9 +2238,14 @@ const drain = () =>
     await new Promise((resolve) => setTimeout(resolve, 0))
   })
 
-async function holdSave(items: unknown[], query: string) {
+async function holdSave(
+  items: unknown[],
+  query: string,
+  routes: Record<string, Route> = {},
+) {
   const held = gate()
   backend(items, undefined, {
+    ...routes,
     [`PATCH ${itemsPath}/b`]: async () => {
       await held.opened
       return problem(404)
@@ -2395,8 +2400,17 @@ test.each([
 ])(
   '[web-content-items/R8-S38] A late 404 that removes the focused checkbox in select mode moves focus to %s',
   async (_run, items, target) => {
-    // given "Select" pressed over the held Save of B, B ticked with focus on its checkbox
-    const release = await holdSave(items, '?item=b')
+    // given "Select" pressed over the held Save of B, B ticked with focus on its checkbox;
+    // the item of a second part keeps the lesson from having nothing to select (web-homework R1)
+    const release = await holdSave(items, '?item=b', {
+      'GET teacher/courses/c1/lessons/l1/parts': () =>
+        json([
+          { id: 'p1', title: 'Vocabulary', position: 1 },
+          { id: 'p2', title: 'Dialogues', position: 2 },
+        ]),
+      [`GET ${listsOfP2}`]: () => json([gapRow('x', 1)]),
+    })
+    await screen.findByRole('button', { name: /Gap X/ })
     fireEvent.click(
       screen.getByRole('button', { name: en.homeworkSelect.start }),
     )
@@ -2426,10 +2440,7 @@ test.each([
       screen.getByText('Selected: 0', { selector: 'p, span' }),
     ).toBeTruthy()
     expect(screen.queryByRole('alert')).toBeNull()
-    // With no item left to select, the bar says so (web-homework R1); nothing else is new.
-    expect(others().filter((line) => !statuses.includes(line))).toEqual(
-      target ? [] : [en.homeworkSelect.nothing],
-    )
+    expect(others()).toEqual(statuses)
     expect(reads()).toBe(sent)
   },
 )

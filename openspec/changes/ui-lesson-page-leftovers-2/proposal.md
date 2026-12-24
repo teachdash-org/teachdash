@@ -41,6 +41,12 @@ Decided by the main agent on the engineer's delegation (the open questions of th
 29. Live-check item 6 names account, locale and state.
 30. The rows that other list answers remove under focus or keep stale exist on main: a follow-up issue of their own (#1030), in milestone 14 Teaching comfort.
 
+Decided by the main agent on the engineer's delegation (code review):
+
+31. R8-S38, "nothing else is announced": when the removed item was the last one of the whole lesson that can be selected, the bar also says "Nothing here can be added to homework.", as web-homework R1 requires. The runs of R8-S38 keep an item to select in another part.
+32. R21-S11: the parent line exists only in the phone title bar, so only the 360 px run checks it.
+33. #963: one general focus key serves every control of the pane (design decision 7), with no special keys for the head buttons.
+
 Research angles (agreed by the main agent on the delegation):
 
 - frontend-researcher-1, the gone paths and late answers (#953, #954, #955, #962, #964): all five are still on main 7b340ff4a; small shared pieces fix them; web-content-items R2 and R3 can stay unmodified and no ADDED requirement is needed.
