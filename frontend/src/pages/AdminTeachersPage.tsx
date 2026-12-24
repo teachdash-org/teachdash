@@ -100,7 +100,8 @@ type Pin = { teacher: Teacher; q: string; page: number }
 type ShownLink = {
   id: string
   name: string
-  // A successful reactivation replaces its issuing control even while the list is stale.
+  // The control that issued the link: Close returns focus to it while it is still there and enabled, else to Add teacher.
+  // A reactivation passes none: its box closes to Add teacher.
   issuer?: HTMLButtonElement
   // A teacher just created has no password, so her link is an invite link.
   hasPassword?: boolean
@@ -536,6 +537,10 @@ export function AdminTeachersPage() {
   const [linkCopy, setLinkCopy] = useState<CopyStatus>('idle')
   const addTeacher = useRef<HTMLButtonElement>(null)
   const cancelDeactivate = useRef<HTMLButtonElement>(null)
+  // Where the deactivate dialog's focus goes when its opener is gone: Add teacher, but only
+  // while her row is not in the view. With her row in the view the opener was swapped for
+  // Reactivate, which takes focus itself (the refocus intent); Add teacher would pre-empt it.
+  const deactivateFallback = useRef<HTMLElement | null>(null)
   const linkFocus = useRef<IssuedLinkFocus | null>(null)
   // The link button whose request was refused or whose link could not be shown: it takes focus
   // back once it is enabled.
@@ -1312,6 +1317,16 @@ export function AdminTeachersPage() {
     }
   }, [refocus, teachers, pinnedId])
 
+  useEffect(() => {
+    const id = confirming?.id
+    const inView =
+      id === undefined ||
+      teachers === undefined ||
+      pinnedId === id ||
+      teachers.some((item) => item.id === id)
+    deactivateFallback.current = inView ? null : addTeacher.current
+  }, [confirming?.id, teachers, pinnedId])
+
   // The focus of a link answer is taken once, on the first mount of its box: a later remount
   // (the box moves when a search drops her row) must not take focus again.
   function spendLinkFocus(box: number) {
@@ -1490,6 +1505,7 @@ export function AdminTeachersPage() {
           title={t('adminTeachers.deactivate.title', { name: confirming.name })}
           body={t('adminTeachers.deactivate.body', { name: confirming.name })}
           returnFocusTo={confirming.opener}
+          fallbackFocus={deactivateFallback}
           initialFocus={cancelDeactivate}
           onCancel={() => {
             if (!(confirming.id in busyActions)) {

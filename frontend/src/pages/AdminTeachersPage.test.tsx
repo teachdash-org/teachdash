@@ -7288,3 +7288,106 @@ describe('[web-admin-teachers/R4-S16] The reactivated row is no longer in the vi
     },
   )
 })
+
+// ---- Focus after a held deactivation whose row left the view (R4-S17, R4-S18) ----
+
+// Person 21 (page 2) is deactivated and held, with her link shown above the list or not, then
+// the admin goes Back to page 1. `release` answers the held request.
+async function heldDeactivationLeftBehind(linked: boolean) {
+  const gate = heldAnswer()
+  const all = people(45)
+  listBackend(searchable(all), {
+    'POST admin/users/120/reset-link': () => json({ link: ANNA_LINK }, 201),
+    'POST admin/teachers/120/deactivate': () => gate.answer,
+  })
+  openAt(['/admin', '/admin?page=2'])
+  if (linked) {
+    fireEvent.click(
+      (await rowOf('Person 21')).getByRole('button', {
+        name: en.adminTeachers.actions.resetLink,
+      }),
+    )
+    await screen.findByDisplayValue(ANNA_LINK)
+    await waitFor(() => expect(listRequests()).toHaveLength(2))
+  }
+  await confirmDeactivation(await rowOf('Person 21'))
+  await go(-1)
+  await screen.findByText('Person 01')
+  loseFocus()
+  return {
+    release: async (response: Response) => {
+      const loads = listRequests().length
+      Object.assign(all[20], { active: !response.ok })
+      await gate.release(response)
+      await waitFor(() => expect(listRequests()).toHaveLength(loads + 1))
+      await act(async () => {})
+    },
+  }
+}
+
+describe('[web-admin-teachers/R4-S17] Back from a held deactivation focuses Add teacher', () => {
+  test.each([false, true])(
+    'the request succeeds (link shown above the list: %s)',
+    async (linked) => {
+      // given a held deactivation and Back to a view without her
+      const held = await heldDeactivationLeftBehind(linked)
+
+      // when the request succeeds and the dialog closes
+      await held.release(new Response(null, { status: 204 }))
+
+      // then focus is on Add teacher, no dialog and no link box are left
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expectNoLink(ANNA_LINK)
+      await waitForFocus(await addButton())
+      expect(
+        screen.queryByRole('button', {
+          name: en.adminTeachers.actions.reactivate,
+        }),
+      ).toBeNull()
+
+      // and her row entering the view later takes no focus
+      loseFocus()
+      await go(1)
+      const row = await rowOf('Person 21')
+      expect(
+        row.getByRole('button', { name: en.adminTeachers.actions.reactivate }),
+      ).toBeTruthy()
+      expect(document.activeElement).toBe(document.body)
+    },
+  )
+})
+
+describe('[web-admin-teachers/R4-S18] Back from a held deactivation that fails', () => {
+  test.each([false, true])(
+    'the request fails (link shown above the list: %s)',
+    async (linked) => {
+      // given a held deactivation and Back to a view without her
+      const held = await heldDeactivationLeftBehind(linked)
+
+      // when the request fails and the dialog closes
+      await held.release(problem(404, 'NOT_FOUND'))
+
+      // then focus is on Add teacher, not on the body
+      expect(screen.queryByRole('dialog')).toBeNull()
+      await waitForFocus(await addButton())
+      expect(document.activeElement).not.toBe(document.body)
+    },
+  )
+
+  test('[web-admin-teachers/R4-S18] With her row in the view, focus returns to her Deactivate', async () => {
+    // given a held deactivation, her row still in the view
+    const gate = heldAnswer()
+    world([teacher()], { [DEACTIVATE]: () => gate.answer })
+    open()
+    await confirmDeactivation(await rowOf('Anna Smith'))
+
+    // when the request fails
+    await gate.release(problem(404, 'NOT_FOUND'))
+    await within(screen.getByRole('main')).findByRole('alert')
+    await act(async () => {})
+
+    // then focus is on her Deactivate
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await waitForFocus(deactivateButton(await rowOf('Anna Smith')))
+  })
+})
