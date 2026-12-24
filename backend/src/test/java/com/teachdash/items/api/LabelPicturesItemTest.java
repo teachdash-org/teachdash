@@ -328,7 +328,7 @@ class LabelPicturesItemTest extends ItemApiTest {
 		// then the lesson response is 200 and the item has exactly id, type, title, hint and content
 		response.then().statusCode(200);
 		Map<String, Object> read = response.path("parts[0].items[0]");
-		assertEquals(Set.of("id", "type", "title", "hint", "content"), read.keySet());
+		assertEquals(Set.of("id", "type", "title", "hint", "maxAttempts", "content"), read.keySet());
 		assertEquals(null, read.get("hint"));
 		assertEquals("label-pictures", read.get("type"));
 		assertEquals("London", read.get("title"));

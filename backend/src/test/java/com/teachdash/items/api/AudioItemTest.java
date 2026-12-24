@@ -342,7 +342,7 @@ class AudioItemTest extends ItemApiTest {
 		// then the lesson response is 200 and the first item has exactly id, type, title, hint and the content with url and script
 		response.then().statusCode(200);
 		Map<String, Object> firstRead = response.path("parts[0].items[0]");
-		assertEquals(Set.of("id", "type", "title", "hint", "content"), firstRead.keySet());
+		assertEquals(Set.of("id", "type", "title", "hint", "maxAttempts", "content"), firstRead.keySet());
 		assertEquals(null, firstRead.get("hint"));
 		assertEquals("audio", firstRead.get("type"));
 		assertEquals("Dialogue", firstRead.get("title"));

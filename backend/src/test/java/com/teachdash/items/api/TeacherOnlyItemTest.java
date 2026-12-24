@@ -38,6 +38,7 @@ import com.teachdash.support.TestClient;
 class TeacherOnlyItemTest extends HomeworkReviewApiTest {
 
 	private static final Set<String> ITEM_PROPERTIES = Set.of("id", "type", "title", "payload", "teacherOnly", "hint",
+			"maxAttempts",
 			"position", "version", "createdAt", "updatedAt");
 
 	private static String items(Object course, Object lesson, Object part) {
@@ -115,7 +116,7 @@ class TeacherOnlyItemTest extends HomeworkReviewApiTest {
 					.body("payload", equalTo(Map.of("text", "Ask about weekends.")))
 					.body("position", equalTo(1))
 					.body("version", equalTo(1))
-					.body("hint", nullValue());
+					.body("hint", nullValue()).body("maxAttempts", nullValue());
 			assertEquals(ITEM_PROPERTIES, response.<Map<String, Object>>path("$").keySet());
 			assertEquals(created, Instant.parse(response.path("createdAt")));
 			assertEquals(created.plus(Duration.ofHours(hours++)), Instant.parse(response.path("updatedAt")));

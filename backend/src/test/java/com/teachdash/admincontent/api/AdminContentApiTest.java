@@ -38,6 +38,7 @@ abstract class AdminContentApiTest extends ApiTest {
 			"updatedAt", "items");
 
 	protected static final Set<String> ITEM_FIELDS = Set.of("id", "type", "title", "payload", "teacherOnly", "hint",
+			"maxAttempts",
 			"position", "version", "createdAt", "updatedAt");
 
 	protected static String courses(Object teacher) {

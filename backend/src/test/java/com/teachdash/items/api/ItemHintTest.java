@@ -40,7 +40,7 @@ import com.teachdash.support.TestClient;
 class ItemHintTest extends HomeworkReviewApiTest {
 
 	private static final Set<String> ITEM_PROPERTIES = Set.of("id", "type", "title", "payload", "teacherOnly",
-			"hint", "position", "version", "createdAt", "updatedAt");
+			"hint", "maxAttempts", "position", "version", "createdAt", "updatedAt");
 
 	private static final JsonMapper JSON = JsonMapper.builder().build();
 
