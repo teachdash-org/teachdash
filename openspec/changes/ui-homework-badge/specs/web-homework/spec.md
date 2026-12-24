@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: R17 Homework waiting counts on the Students page
-The Students page SHALL request `GET /api/teacher/homework/waiting` with each request of its list, never delaying the list. A listed student with a count above 0 SHALL show "Homework waiting: n", linking per course to the homework page (R4); the header SHALL show `total` when above 0. A failed or malformed answer SHALL leave the list working, with a line saying the counts could not be loaded while none have loaded.
+The Students page SHALL request `GET /api/teacher/homework/waiting` with each request of its list, never delaying the list. A listed student with a count above 0 SHALL show "Homework waiting: n", linking per course to the homework page (R4). Only over a loaded, non-empty list, the header SHALL show `total` when above 0, and a line SHALL say the counts could not be loaded while none have loaded. A failed or malformed answer SHALL leave the list working.
 
 #### Scenario: web-homework/R17-S1 One course: the whole count links to the homework list
 - **GIVEN** the signed-in teacher, the UI language `en`, the student "Anna Smith" assigned to the course "English B1" with 2 homework on review
@@ -43,17 +43,19 @@ The Students page SHALL request `GET /api/teacher/homework/waiting` with each re
 - **WHEN** the list has loaded
 - **THEN** the table is shown with all its rows and working buttons, with no total and no marker
 - **AND** above the table one muted line "The homework counts could not be loaded." stands in a status region, with no icon, button or alert, and focus does not move
+- **AND** that region was mounted empty before the line was put into it
 
 #### Scenario: web-homework/R17-S8 A malformed answer is a count failure as a whole
-- **GIVEN** a count answer 200 that is, in separate runs: not an object (`null`, a list, a string); with `total`, a student's `count` or a course's `count` missing, negative, a fraction or a string; with `students` or a `courses` that is not a list; with a `studentId` or `courseId` that is not a usable id; with a `courseTitle` that is not a string
+- **GIVEN** a count answer 200 that is, in separate runs: not an object (`null`, a list, a string); with `total`, a student's `count` or a course's `count` missing, negative, a fraction or a string; with `students` or a `courses` that is not a list; with a `studentId` or `courseId` that is not a usable id; with a `courseTitle` that is not a string; with a student or a course that is not an object
 - **WHEN** the list has loaded
 - **THEN** each run shows the list and the failure line of R17-S7, with no total and no marker, also for the entries of the answer that were well formed
 - **AND** an answer whose `total` or a student's `count` differs from the sum of its parts is not malformed: its numbers are shown as received
+- **AND** a student with `count` above 0 and `courses: []`, or only courses with 0, is not malformed and has no marker
 
-#### Scenario: web-homework/R17-S9 An empty list has no failure line
-- **GIVEN** the list is empty and the count request fails
+#### Scenario: web-homework/R17-S9 An empty list has no total and no failure line
+- **GIVEN** the list is empty, and in one run the count request fails, in another it answers `total` 5
 - **WHEN** the teacher looks at the page
-- **THEN** it shows the empty text and no count failure line
+- **THEN** it shows the empty text, no total and no count failure line
 
 #### Scenario: web-homework/R17-S10 A failed refresh keeps the last counts
 - **GIVEN** the counts have loaded and are shown
@@ -74,7 +76,7 @@ The Students page SHALL request `GET /api/teacher/homework/waiting` with each re
 - **AND** a count answer that arrives after the teacher has left the page changes nothing
 
 #### Scenario: web-homework/R17-S13 A removed student leaves the total at once
-- **GIVEN** `total` 5, "Anna Smith" with 2 and the count request after her removal held
+- **GIVEN** `total` 5, "Anna Smith" with 2, another listed student, and the count request after her removal held
 - **WHEN** the teacher removes Anna (or the removal answers that she was already gone)
 - **THEN** her row and marker leave and the header shows "Homework waiting: 3" at once
 - **AND** it stays 3 when the list and count reloads fail

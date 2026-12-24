@@ -12,7 +12,7 @@ Run rules for every task that runs tests: every Vitest run sets `VITEST_MAX_WORK
 - [ ] 1.2 `ui/HomeworkWaiting` with its CSS module, `ariaLabel` on `ui/TextLink`, the `summary` slot on `ui/PageHeader` (decisions 5-9); `StudentsPage`: request, stale guard, removal pruning, header total, markers, failure line (decisions 2-4, 10); `students.waiting.*` in `en.json` and `ru.json`; verify with build and the i18n tests.
 - [ ] 1.3 The two approved tests get one mock route each (design.md "Existing tests that change"), with no assertion change; a fresh `reviewer` checks that diff; verify both pass.
 - [ ] 1.4 Tests (decision 11): Vitest for R17-S2 to S4 and S6 to S15; Playwright `e2e/studentsHomework.spec.ts` for R17-S1 (real stack) and R17-S5; verify they pass.
-- [ ] 1.5 Run lint, format check, the full unit tests under the unit lock and build.
+- [ ] 1.5 Run lint, format check, the full unit tests under the unit lock, build and targeted Playwright of `students.spec.ts`, `dataTable.spec.ts` and `adminTeacher.spec.ts` (shared `PageHeader` and `StudentsPage`).
 
 ## 2. Russian, phones and keyboard (web-homework R18)
 
@@ -24,7 +24,7 @@ Run rules for every task that runs tests: every Vitest run sets `VITEST_MAX_WORK
 - [ ] 3.1 If `origin/main` moved, merge it with a plain merge commit, before the full test run, the final shots and the PR-level reviews; after the reviews start, main is merged only when the engineer asks. Verify lint and build pass.
 - [ ] 3.2 The `test-runner` runs the full Vitest suite under the unit lock and the full 3-project Playwright suite under the e2e lock, in the background; all green, or each failure explained as not from this change.
 - [ ] 3.3 Final shots of design.md "Shot list" from a temporary zshots spec; verify the files exist and the spec is not committed.
-- [ ] 3.4 Put the "Live check" block in the PR from design.md "Live-check items", and Clarifications 4, 12 and 14 in "Engineer must look"; verify the PR description holds both.
+- [ ] 3.4 Put the "Live check" block in the PR from design.md "Live-check items", and Clarifications 3, 4, 6, 12 and 14 in "Engineer must look"; verify the PR description holds both.
 
 ## Workflow follow-up
 
