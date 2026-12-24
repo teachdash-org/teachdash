@@ -129,6 +129,7 @@ export function MoveItemDialog({
   const partsBlocked =
     lessonsBlocked || lessons.status === 'failed' || choice.lessonId === ''
   const failed =
+    target.unread !== undefined ||
     coursesFailed ||
     (!lessonsBlocked && lessons.status === 'failed') ||
     (!partsBlocked && parts.status === 'failed')
@@ -408,7 +409,7 @@ export function MoveItemDialog({
         />
         {failed ? (
           <StatusMessage tone="danger">
-            {coursesFailed
+            {coursesFailed || target.unread === 'courses'
               ? t('coursePicker.loadFailed')
               : t('items.moveTo.loadFailed')}
           </StatusMessage>

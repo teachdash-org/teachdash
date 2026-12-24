@@ -40,9 +40,11 @@ export function useMoveTarget(source: PartPlace, events: MoveTargetEvents) {
   const courses = useMatchingCourses(source.courseId, events.onPageGone)
   // Courses whose lessons answered 404: they are not offered again.
   const [dropped, setDropped] = useState<string[]>([])
-  // The move whose 404 is not told apart yet, and whether its retry runs.
+  // The move whose 404 is not told apart yet, the move whose retry runs, and the list that
+  // could not be read: its error stays until the move is told apart or a new choice is made.
   const unclassified = useRef<PartPlace>(undefined)
-  const [checking, setChecking] = useState(false)
+  const [checking, setChecking] = useState<PartPlace>()
+  const [unread, setUnread] = useState<'courses' | 'lists'>()
   // As last rendered: a list answer may arrive under an older closure.
   const latest = useRef({ events, courses: courses.courses })
   useEffect(() => {
@@ -162,58 +164,67 @@ export function useMoveTarget(source: PartPlace, events: MoveTargetEvents) {
     latest.current.events.onTargetGone('lesson', '')
   }
 
-  function unread() {
+  function failedRead(list: 'courses' | 'lists') {
+    setUnread(list)
     latest.current.events.onUnread()
   }
 
+  // The move is told apart.
+  function settle() {
+    unclassified.current = undefined
+    setUnread(undefined)
+  }
+
   // A move answered 404 without saying what is gone: the lists are read again, the target
-  // first. A failed read is that list's load error, and "Try again" starts over.
+  // first. A failed read is that list's load error, and "Try again" starts over. An answer
+  // that arrives after a new choice is dropped.
   async function classify(place: PartPlace): Promise<void> {
     unclassified.current = place
     const title = titleOf(place.courseId)
+    const stale = () => !mounted.current || unclassified.current !== place
     const listed = await courses.reload()
-    if (!mounted.current) return
+    if (stale()) return
     // Failed, or the current course is gone and the page has already said so.
-    if (!listed) return unread()
+    if (!listed) return failedRead('courses')
     if (!listed.some((course) => course.id === place.courseId)) {
-      unclassified.current = undefined
+      settle()
       return goneCourse(place.courseId, title)
     }
     let lessonList: ListedLesson[]
     try {
       lessonList = await listLessons(place.courseId)
     } catch (failure) {
-      if (!mounted.current) return
+      if (stale()) return
       if (isNotFound(failure)) {
-        unclassified.current = undefined
+        settle()
         return goneCourse(place.courseId, title)
       }
       setLessons({ status: 'failed', items: [] })
-      return unread()
+      return failedRead('lists')
     }
-    if (!mounted.current) return
+    if (stale()) return
     if (lacksCurrentLesson(place.courseId, lessonList)) {
       return latest.current.events.onPageGone()
     }
     setLessons({ status: 'ready', items: lessonList })
     if (!lessonList.some((lesson) => lesson.id === place.lessonId)) {
-      unclassified.current = undefined
+      settle()
       return goneLesson(place.lessonId, lessonList)
     }
     let partList: Part[]
     try {
       partList = await listParts(place.courseId, place.lessonId)
     } catch (failure) {
-      if (!mounted.current) return
+      if (stale()) return
       if (isNotFound(failure)) {
-        unclassified.current = undefined
+        settle()
         return goneLesson(place.lessonId, lessonList)
       }
       setParts({ status: 'failed', items: [] })
-      return unread()
+      return failedRead('lists')
     }
-    if (!mounted.current) return
-    unclassified.current = undefined
+    if (stale()) return
+    settle()
     const candidates = partList.filter((part) => part.id !== source.partId)
     setParts({ status: 'ready', items: candidates })
     if (candidates.some((part) => part.id === place.partId)) {
@@ -235,8 +246,14 @@ export function useMoveTarget(source: PartPlace, events: MoveTargetEvents) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  // A new choice drops the move still to be told apart, with its error and its retry.
+  function drop() {
+    settle()
+    setChecking(undefined)
+  }
+
   function chooseCourse(courseId: string) {
-    unclassified.current = undefined
+    drop()
     // The parts of the lesson chosen before are dropped, also when they answer later.
     partsSeq.current++
     setChoice({ courseId, lessonId: '', partId: '' })
@@ -245,12 +262,13 @@ export function useMoveTarget(source: PartPlace, events: MoveTargetEvents) {
   }
 
   function chooseLesson(lessonId: string) {
-    unclassified.current = undefined
+    drop()
     setChoice((current) => ({ ...current, lessonId, partId: '' }))
     void loadParts(choice.courseId, lessonId)
   }
 
   function choosePart(partId: string) {
+    drop()
     setChoice((current) => ({ ...current, partId }))
   }
 
@@ -259,9 +277,12 @@ export function useMoveTarget(source: PartPlace, events: MoveTargetEvents) {
     const pending = unclassified.current
     if (pending) {
       if (checking) return
-      setChecking(true)
+      setChecking(pending)
       void classify(pending).finally(() => {
-        if (mounted.current) setChecking(false)
+        // A newer retry keeps its own mark.
+        if (mounted.current) {
+          setChecking((now) => (now === pending ? undefined : now))
+        }
       })
       return
     }
@@ -286,6 +307,7 @@ export function useMoveTarget(source: PartPlace, events: MoveTargetEvents) {
     lessons,
     parts,
     choice,
+    unread,
     retrying: Boolean(
       checking || courses.retrying || lessons.retrying || parts.retrying,
     ),

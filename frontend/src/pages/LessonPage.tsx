@@ -315,6 +315,10 @@ function LessonView({
   }>()
   // The status of a move that waits for the outline to be on screen.
   const [movedStatus, setMovedStatus] = useState<Status>()
+  // The status of a finished move, brought into the window once it is on screen.
+  const revealStatus = useRef(false)
+  const movedStatusId = useId()
+  const movedLink = useRef<HTMLAnchorElement>(null)
   // The "Discard changes?" dialog of the open item (design.md decision 6): the control that
   // opened it and what "Discard changes" then does. It closes when the selection changes. One
   // dialog serves "Discard", "Load saved version" and every guarded way out (`ask`).
@@ -1234,7 +1238,14 @@ function LessonView({
   // Where focus goes once the dialog is gone, or a kept row leaves: the next row of the part,
   // else the previous, else its "Add item" (R3-S17 to R3-S19, R3-S21). Taken by an effect as
   // soon as the outline is shown.
-  const deleteFocus = useRef<{ partId: string; neighbour?: string }>(undefined)
+  // `retry`: the load error hides the outline, so its "Try again" takes the focus.
+  // `status`: a move's status follows, and its effect below does the scrolling.
+  const deleteFocus = useRef<{
+    partId: string
+    neighbour?: string
+    retry?: boolean
+    status?: boolean
+  }>(undefined)
 
   // A gone state entered with its row kept ('path') and left by any way other than "Close
   // item" (another row, a guarded link, the back control): the part's list is requested again
@@ -1663,8 +1674,10 @@ function LessonView({
     if (selection?.kind !== 'found' || moveLocked() || openGone) return
     if (itemDraft?.unsaved) dropDraft(itemDraft)
     const { item, partId } = selection
-    // The status of the move before this one goes.
+    // The status of the move before this one goes. The hidden region is in the page before
+    // a move under the load error fills it.
     setStatus(undefined)
+    setAnnouncement('')
     setMovingItem({
       itemId: item.id,
       partId,
@@ -1743,24 +1756,41 @@ function LessonView({
       items.transfer(source.partId, place.partId, moved)
       reveal.markAction(place.partId)
       setAnnouncement(t('items.movedTo', { part: place.partTitle }))
+      // No head is left after the browser's Back on a phone: the neighbour of the old place.
+      if (!moveHead.current) {
+        deleteFocus.current = {
+          partId: source.partId,
+          neighbour: started.neighbour,
+        }
+      }
     } else {
       // A row chosen while the move ran stays selected.
       const current = latestLocation.current
       const params = new URLSearchParams(current.search)
       const selected = params.get('item') === source.itemId
       items.remove(source.partId, source.itemId, false)
-      setMovedStatus(
-        sameLesson
-          ? { kind: 'itemMoved', title: place.partTitle }
-          : {
-              kind: 'itemMoved',
-              title: place.lessonTitle,
-              to:
-                `/teacher/courses/${encodeURIComponent(place.courseId)}` +
-                `/lessons/${encodeURIComponent(place.lessonId)}` +
-                `?item=${encodeURIComponent(moved.id)}`,
-            },
-      )
+      // Under the load error the outline has no status place: the page's hidden status
+      // says it.
+      if (loadError) {
+        setAnnouncement(
+          sameLesson
+            ? t('items.movedTo', { part: place.partTitle })
+            : t('items.movedToLesson', { lesson: place.lessonTitle }),
+        )
+      } else {
+        setMovedStatus(
+          sameLesson
+            ? { kind: 'itemMoved', title: place.partTitle }
+            : {
+                kind: 'itemMoved',
+                title: place.lessonTitle,
+                to:
+                  `/teacher/courses/${encodeURIComponent(place.courseId)}` +
+                  `/lessons/${encodeURIComponent(place.lessonId)}` +
+                  `?item=${encodeURIComponent(moved.id)}`,
+              },
+        )
+      }
       if (!sameLesson) {
         setLessons((list) =>
           list?.map((entry) =>
@@ -1770,11 +1800,15 @@ function LessonView({
           ),
         )
       }
-      if (selected) {
+      if (selected || loadError || !moveHead.current) {
         deleteFocus.current = {
           partId: source.partId,
           neighbour: started.neighbour,
+          retry: loadError,
+          status: !loadError,
         }
+      }
+      if (selected) {
         params.delete('item')
         void navigate(
           { pathname: current.pathname, search: params.toString() },
@@ -2737,13 +2771,20 @@ function LessonView({
     const target = deleteFocus.current
     if (!target || (!wide && editorShown)) return
     deleteFocus.current = undefined
+    if (target.retry) {
+      retryButton.current?.focus()
+      return
+    }
     const row =
       target.neighbour === undefined
         ? undefined
         : Array.from(
             body.current?.querySelectorAll<HTMLElement>('[data-item-id]') ?? [],
           ).find((element) => element.dataset.itemId === target.neighbour)
-    ;(row ?? addItems.get(target.partId))?.focus()
+    // WebKit scrolls to a focused element late, over the status scrolled into the window.
+    ;(row ?? addItems.get(target.partId))?.focus({
+      preventScroll: target.status,
+    })
   })
   // The status region is in the page before its text comes: on a phone the outline that holds
   // it mounts only once the editor view has closed.
@@ -2753,7 +2794,18 @@ function LessonView({
     setStatus(movedStatus)
     setMovedStatus(undefined)
     /* eslint-enable react-hooks/set-state-in-effect */
+    revealStatus.current = true
   }, [movedStatus, editorShown])
+  // A move's status outside the window is scrolled into it. It follows the focus effects
+  // above and leaves focus: the focused row first, then the link, then the status, so that
+  // the status wins where they do not all fit.
+  useEffect(() => {
+    if (!revealStatus.current || status?.kind !== 'itemMoved') return
+    revealStatus.current = false
+    document.activeElement?.scrollIntoView?.({ block: 'nearest' })
+    movedLink.current?.scrollIntoView({ block: 'nearest' })
+    document.getElementById(movedStatusId)?.scrollIntoView({ block: 'nearest' })
+  }, [status, movedStatusId])
   useEffect(() => {
     const focus = closedFocus.current
     if (!focus || (!wide && editorShown)) return
@@ -3163,6 +3215,7 @@ function LessonView({
           <>
             {/* The list alert hides the part statuses, not the lesson's own rename. */}
             <StatusMessage
+              id={status?.kind === 'itemMoved' ? movedStatusId : undefined}
               tone={
                 status?.kind === 'gone' || status?.kind === 'error'
                   ? 'danger'
@@ -3198,6 +3251,7 @@ function LessonView({
             {status?.kind === 'itemMoved' && status.to !== undefined ? (
               <Text>
                 <TextLink
+                  ref={movedLink}
                   to={status.to}
                   state={{ title: status.title, userId }}
                   onClick={(event) => {
@@ -3550,7 +3604,16 @@ function LessonView({
             heading={movingItem.heading}
             opener={movingItem.opener}
             fallbackFocus={moveHead}
-            onCancel={() => setMovingItem(undefined)}
+            onCancel={() => {
+              // No head is left after the browser's Back on a phone: the item's row.
+              if (!moveHead.current) {
+                deleteFocus.current = {
+                  partId: movingItem.partId,
+                  neighbour: movingItem.itemId,
+                }
+              }
+              setMovingItem(undefined)
+            }}
             onPageGone={showGone}
             onItemGone={() => moveItemGone(movingItem)}
             readImpact={(signal) =>
