@@ -25,7 +25,7 @@ class TeacherLookupLimitMailRefusalTest extends SmtpModeTest {
 	}
 
 	@Test
-	@DisplayName("[student-enrolment/R19-S9] A mail 429 spends no lookup slot")
+	@DisplayName("[student-enrolment/R19-S5] A mail 429 spends no lookup slot")
 	void aMailRateLimitSpendsNoLookupSlot() {
 		// given smtp mode, a lookup budget of 2 and a mail budget of 1, and a teacher who used the mail budget
 		String teacherEmail = address("a.r19mail");
