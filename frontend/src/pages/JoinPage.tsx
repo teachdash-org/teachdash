@@ -1,4 +1,5 @@
 import {
+  Fragment,
   useEffect,
   useId,
   useLayoutEffect,
@@ -10,9 +11,8 @@ import {
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import { ApiError, errorMessage } from '../api/client'
-import { previewJoinLink } from '../api/joinLink'
+import { previewJoinLink, type JoinMailed } from '../api/joinLink'
 import { useAuth } from '../auth/AuthProvider'
-import { cabinetPath } from '../auth/guards'
 import { readToken } from '../auth/linkToken'
 import { passwordHints, passwordProblem } from '../passwordRules'
 import { defaultTimeZone, timeZoneOptions } from '../timeZones'
@@ -32,6 +32,7 @@ import { Title } from '../ui/Title'
 import { useFieldErrors } from '../ui/useFieldErrors'
 import { useHintAnnouncement } from '../ui/useHintAnnouncement'
 import { missingFields, USER_FIELDS } from '../userRules'
+import { SignInLink } from './SignInLink'
 import { useSubmit } from './useSubmit'
 
 // What the link check found. The check starts when the auth status is known.
@@ -76,10 +77,10 @@ export function JoinPage() {
   const heldJoin: JoinWithLink = async (token, details) => {
     setHold('running')
     try {
-      const user = await joinWithLink(token, details)
+      const result = await joinWithLink(token, details)
       // Not in a `finally`: a release here could swap the view before it opens the cabinet.
       setHold('answered')
-      return user
+      return result
     } catch (failure) {
       setHold('none')
       throw failure
@@ -314,6 +315,11 @@ function JoinView({
             token={token}
             teacher={check.teacher}
             onJoin={setJoined}
+            onMailed={() => titleRef.current?.focus()}
+            onRefused={(code) => {
+              setRefusal({ code, teacher: check.teacher })
+              setButtonGone(true)
+            }}
             onInvalid={() => {
               setCheck({ kind: 'invalid' })
               setButtonGone(true)
@@ -331,22 +337,6 @@ function JoinView({
       </Title>
       {body()}
     </Page>
-  )
-}
-
-function SignInLink() {
-  const { t } = useTranslation()
-  const { state } = useAuth()
-  return (
-    <Text>
-      {state.status === 'user' ? (
-        <TextLink to={cabinetPath[state.user.role]}>
-          {t('join.cabinet')}
-        </TextLink>
-      ) : (
-        <TextLink to="/login">{t('join.signIn')}</TextLink>
-      )}
-    </Text>
   )
 }
 
@@ -429,6 +419,9 @@ type JoinFormProps = {
   token: string
   teacher: string
   onJoin: (teacher: string) => void
+  // The notice has replaced the form, and with it the pressed submit.
+  onMailed: () => void
+  onRefused: (code: Refusal['code']) => void
   onInvalid: () => void
   joinWithLink: JoinWithLink
 }
@@ -437,6 +430,8 @@ function JoinForm({
   token,
   teacher,
   onJoin,
+  onMailed,
+  onRefused,
   onInvalid,
   joinWithLink,
 }: JoinFormProps) {
@@ -449,6 +444,9 @@ function JoinForm({
   const [confirm, setConfirm] = useState('')
   const [zones] = useState(timeZoneOptions)
   const [emailTaken, setEmailTaken] = useState(false)
+  // Set by a 202: the notice replaces the form. The entered values stay, for "Send again".
+  const [mailed, setMailed] = useState<JoinMailed>()
+  const [sentAgain, setSentAgain] = useState(false)
   const bannerId = useId()
   const nameRef = useRef<HTMLInputElement>(null)
   const emailRef = useRef<HTMLInputElement>(null)
@@ -519,146 +517,224 @@ function JoinForm({
       return
     }
     onJoin(teacher)
-    fieldErrors.rememberFocus(event.currentTarget)
+    send(event.currentTarget, false)
+  }
+
+  function onSendAgain(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (inFlight.current) {
+      return
+    }
+    // Cleared first, so a repeated success is announced again.
+    setSentAgain(false)
+    clearError()
+    fieldErrors.clearAll()
+    send(event.currentTarget, true)
+  }
+
+  // The one join request, of the form and of "Send again".
+  function send(form: HTMLFormElement, again: boolean) {
+    fieldErrors.rememberFocus(form)
     void run(
       async () => {
-        await joinWithLink(token, {
+        const result = await joinWithLink(token, {
           name,
           email,
           timeZone,
           nativeLanguage,
           password,
         })
+        if (result && 'mailedTo' in result) {
+          setMailed(result)
+          setSentAgain(again)
+          if (!again) {
+            onMailed()
+          }
+        }
       },
       (failure) => {
-        if (failure instanceof ApiError && failure.code === 'EMAIL_TAKEN') {
-          setEmailTaken(true)
-          return true
-        }
         if (!(failure instanceof ApiError)) {
           return false
+        }
+        if (failure.code === 'EMAIL_TAKEN') {
+          setMailed(undefined)
+          setEmailTaken(true)
+          return true
         }
         if (failure.status === 410) {
           onInvalid()
           return true
         }
-        return fieldErrors.place(failure)
+        // Most likely the emailed link was used in another tab meanwhile.
+        if (
+          again &&
+          (failure.code === 'ALREADY_ENROLLED' ||
+            failure.code === 'STUDENT_EXISTS')
+        ) {
+          onRefused(failure.code)
+          return true
+        }
+        if (!fieldErrors.place(failure)) {
+          return false
+        }
+        setMailed(undefined)
+        return true
       },
       fieldErrors.endRequest,
     )
   }
 
+  const banner = error ? (
+    <StatusMessage tone="danger">{error}</StatusMessage>
+  ) : null
+
+  // The status region is the first child of both views, so it is in the page before the
+  // notice's sentence. The keys keep React from reusing the form and its button.
   return (
     <>
-      <Text wrap>{t('join.intro', { teacher })}</Text>
-      <Form onSubmit={onSubmit}>
-        <TextInput
-          label={t('join.name')}
-          disabled={submitting}
-          autoComplete="name"
-          required
-          inputRef={nameRef}
-          error={errors.name}
-          value={name}
-          onChange={(value) => {
-            setName(value)
-            fieldErrors.clear('name')
-          }}
-        />
-        <TextInput
-          label={t('join.email')}
-          disabled={submitting}
-          type="email"
-          autoComplete="email"
-          spellCheck={false}
-          required
-          inputRef={emailRef}
-          error={errors.email}
-          invalid={emailTaken}
-          describedBy={emailTaken ? bannerId : undefined}
-          value={email}
-          onChange={(value) => {
-            setEmail(value)
-            // The banner was about the email that is now being changed.
-            setEmailTaken(false)
-            fieldErrors.clear('email')
-          }}
-        />
-        <TimeZoneSelect
-          label={t('join.timeZone')}
-          disabled={submitting}
-          required
-          value={timeZone}
-          onChange={(value) => {
-            setTimeZone(value)
-            fieldErrors.clear('timeZone')
-          }}
-          error={errors.timeZone}
-          inputRef={timeZoneRef}
-          zones={zones}
-        />
-        <LanguageSelect
-          label={t('join.nativeLanguage')}
-          disabled={submitting}
-          ariaRequired
-          hint={t('join.languageHint')}
-          value={nativeLanguage}
-          onChange={(value) => {
-            setNativeLanguage(value)
-            fieldErrors.clear('nativeLanguage')
-          }}
-          error={errors.nativeLanguage}
-          inputRef={languageRef}
-        />
-        <PasswordInput
-          label={t('join.password')}
-          disabled={submitting}
-          autoComplete="new-password"
-          required
-          inputRef={passwordRef}
-          error={
-            (hints.password ? t(hints.password) : undefined) ?? errors.password
-          }
-          value={password}
-          onChange={(value) => {
-            setPassword(value)
-            fieldErrors.clear('password')
-          }}
-        />
-        <PasswordInput
-          label={t('join.confirm')}
-          disabled={submitting}
-          autoComplete="new-password"
-          required
-          inputRef={confirmRef}
-          error={hints.repeat ? t(hints.repeat) : errors.confirm}
-          value={confirm}
-          onChange={(value) => {
-            setConfirm(value)
-            fieldErrors.clear('confirm')
-          }}
-        />
-        <LiveStatus message={announcer.announcement} />
-        {emailTaken ? (
-          <StatusMessage tone="danger" id={bannerId}>
-            {t('join.emailTaken', { teacher })}{' '}
+      <StatusMessage tone="neutral">
+        {mailed
+          ? t('join.mailSent', { email: mailed.mailedTo, teacher })
+          : null}
+      </StatusMessage>
+      {mailed ? (
+        <Fragment key="notice">
+          {mailed.verifyLink ? (
+            <>
+              <Text noMargin>{t('join.devLink')}</Text>
+              <Text wrap>{mailed.verifyLink}</Text>
+            </>
+          ) : null}
+          <Form onSubmit={onSendAgain}>
+            <StatusMessage tone="success">
+              {sentAgain ? t('mailedLink.sentAgain') : null}
+            </StatusMessage>
+            {banner}
+            <Button
+              type="submit"
+              variant="secondary"
+              busy={submitting}
+              busyLabel={t('mailedLink.sending')}
+              fullWidth
+            >
+              {t('mailedLink.sendAgain')}
+            </Button>
+          </Form>
+        </Fragment>
+      ) : (
+        <Fragment key="form">
+          <Text wrap>{t('join.intro', { teacher })}</Text>
+          <Form onSubmit={onSubmit}>
+            <TextInput
+              label={t('join.name')}
+              disabled={submitting}
+              autoComplete="name"
+              required
+              inputRef={nameRef}
+              error={errors.name}
+              value={name}
+              onChange={(value) => {
+                setName(value)
+                fieldErrors.clear('name')
+              }}
+            />
+            <TextInput
+              label={t('join.email')}
+              disabled={submitting}
+              type="email"
+              autoComplete="email"
+              spellCheck={false}
+              required
+              inputRef={emailRef}
+              error={errors.email}
+              invalid={emailTaken}
+              describedBy={emailTaken ? bannerId : undefined}
+              value={email}
+              onChange={(value) => {
+                setEmail(value)
+                // The banner was about the email that is now being changed.
+                setEmailTaken(false)
+                fieldErrors.clear('email')
+              }}
+            />
+            <TimeZoneSelect
+              label={t('join.timeZone')}
+              disabled={submitting}
+              required
+              value={timeZone}
+              onChange={(value) => {
+                setTimeZone(value)
+                fieldErrors.clear('timeZone')
+              }}
+              error={errors.timeZone}
+              inputRef={timeZoneRef}
+              zones={zones}
+            />
+            <LanguageSelect
+              label={t('join.nativeLanguage')}
+              disabled={submitting}
+              ariaRequired
+              hint={t('join.languageHint')}
+              value={nativeLanguage}
+              onChange={(value) => {
+                setNativeLanguage(value)
+                fieldErrors.clear('nativeLanguage')
+              }}
+              error={errors.nativeLanguage}
+              inputRef={languageRef}
+            />
+            <PasswordInput
+              label={t('join.password')}
+              disabled={submitting}
+              autoComplete="new-password"
+              required
+              inputRef={passwordRef}
+              error={
+                (hints.password ? t(hints.password) : undefined) ??
+                errors.password
+              }
+              value={password}
+              onChange={(value) => {
+                setPassword(value)
+                fieldErrors.clear('password')
+              }}
+            />
+            <PasswordInput
+              label={t('join.confirm')}
+              disabled={submitting}
+              autoComplete="new-password"
+              required
+              inputRef={confirmRef}
+              error={hints.repeat ? t(hints.repeat) : errors.confirm}
+              value={confirm}
+              onChange={(value) => {
+                setConfirm(value)
+                fieldErrors.clear('confirm')
+              }}
+            />
+            <LiveStatus message={announcer.announcement} />
+            {emailTaken ? (
+              <StatusMessage tone="danger" id={bannerId}>
+                {t('join.emailTaken', { teacher })}{' '}
+                <TextLink to="/login">{t('join.signIn')}</TextLink>
+              </StatusMessage>
+            ) : null}
+            {banner}
+            <Button
+              type="submit"
+              busy={submitting}
+              busyLabel={t('join.submitting')}
+              fullWidth
+            >
+              {t('join.submit')}
+            </Button>
+          </Form>
+          <Text>
+            {t('join.haveAccount')}{' '}
             <TextLink to="/login">{t('join.signIn')}</TextLink>
-          </StatusMessage>
-        ) : null}
-        {error ? <StatusMessage tone="danger">{error}</StatusMessage> : null}
-        <Button
-          type="submit"
-          busy={submitting}
-          busyLabel={t('join.submitting')}
-          fullWidth
-        >
-          {t('join.submit')}
-        </Button>
-      </Form>
-      <Text>
-        {t('join.haveAccount')}{' '}
-        <TextLink to="/login">{t('join.signIn')}</TextLink>
-      </Text>
+          </Text>
+        </Fragment>
+      )}
     </>
   )
 }

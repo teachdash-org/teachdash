@@ -64,13 +64,34 @@ export async function previewJoinLink(
   return { teacherName: body.teacherName }
 }
 
+// The 202 of a visitor's join: no account yet, the link went to `mailedTo`. `verifyLink` is
+// for development only.
+export type JoinMailed = { mailedTo: string; verifyLink?: string }
+
+function toJoinMailed(body: unknown): JoinMailed {
+  const item =
+    typeof body === 'object' && body !== null
+      ? (body as Record<string, unknown>)
+      : {}
+  if (typeof item.mailedTo !== 'string' || item.mailedTo === '') {
+    throw new Error('Response has no mailedTo')
+  }
+  return typeof item.verifyLink === 'string' && item.verifyLink !== ''
+    ? { mailedTo: item.mailedTo, verifyLink: item.verifyLink }
+    : { mailedTo: item.mailedTo }
+}
+
 // A visitor sends the details of a new account; a signed-in student sends the token only.
+// Resolves with what a 202 carried, and with nothing when the join is done.
 export async function joinWithToken(
   token: string,
   details?: JoinDetails,
-): Promise<void> {
-  await apiRequest('join-links/join', {
+): Promise<JoinMailed | undefined> {
+  const response = await apiRequest('join-links/join', {
     method: 'POST',
     body: { token, ...details },
   })
+  return response.status === 202
+    ? toJoinMailed(await readJson(response))
+    : undefined
 }

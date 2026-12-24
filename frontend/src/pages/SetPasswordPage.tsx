@@ -16,7 +16,7 @@ import {
 } from '../api/client'
 import { useAuth } from '../auth/AuthProvider'
 import { cabinetPath } from '../auth/guards'
-import { readToken } from '../auth/linkToken'
+import { readToken, removeFragment } from '../auth/linkToken'
 import { passwordHints, passwordProblem } from '../passwordRules'
 import { Button } from '../ui/Button'
 import { ErrorWithRetry } from '../ui/ErrorWithRetry'
@@ -30,18 +30,6 @@ import { Title } from '../ui/Title'
 import { useFieldErrors } from '../ui/useFieldErrors'
 import { useHintAnnouncement } from '../ui/useHintAnnouncement'
 import { missingFields } from '../userRules'
-
-// Removed after `readToken` has read it: on the first opening in a layout effect, for a
-// changed fragment in the `hashchange` listener.
-function removeFragment() {
-  if (window.location.hash) {
-    window.history.replaceState(
-      window.history.state,
-      '',
-      window.location.pathname + window.location.search,
-    )
-  }
-}
 
 const CHECK_TIMEOUT_MS = 10_000
 

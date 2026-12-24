@@ -17,7 +17,12 @@ import {
   startSessionEpoch,
   type SentFrom,
 } from '../api/client'
-import { joinWithToken, type JoinDetails } from '../api/joinLink'
+import { sendEmailVerification } from '../api/emailVerification'
+import {
+  joinWithToken,
+  type JoinDetails,
+  type JoinMailed,
+} from '../api/joinLink'
 import { updateProfile as sendProfile } from '../api/profile'
 import { toUser } from '../api/toUser'
 import { focusUnmoved } from '../ui/focusUnmoved'
@@ -57,11 +62,16 @@ export type AuthContextValue = {
   setPasswordWithLink: (token: string, password: string) => Promise<User>
   // Joins a teacher by a link, then loads the person; resolves with the user, or with
   // undefined when the join worked but loading the person failed (status `error`). It
-  // rejects only when the join itself failed.
+  // rejects only when the join itself failed. A join that waits for the emailed link (202)
+  // resolves with where it went: nobody is loaded or signed in.
   joinWithLink: (
     token: string,
     details?: JoinDetails,
-  ) => Promise<User | undefined>
+  ) => Promise<User | JoinMailed | undefined>
+  // Confirms an emailed link and loads the person it signed in. Resolves with the teacher's
+  // name ('' when the answer has none), also when loading the person then failed (status
+  // `error`). It rejects only when the confirmation itself failed.
+  verifyEmail: (token: string) => Promise<string>
   updateProfile: (
     name: string,
     timeZone: string,
@@ -96,6 +106,15 @@ async function readCurrentUser(request: AbortController): Promise<User> {
     )
   } finally {
     clearTimeout(timeout)
+  }
+}
+
+// Who a join or a confirmation left signed in; undefined when loading them fails.
+async function readSignedInUser(): Promise<User | undefined> {
+  try {
+    return await readUser(await apiRequest('me', { sessionCheck: false }))
+  } catch {
+    return undefined
   }
 }
 
@@ -272,22 +291,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const joinWithLink = useCallback(
     async (token: string, details?: JoinDetails) => {
-      await joinWithToken(token, details)
+      const mailed = await joinWithToken(token, details)
+      if (mailed) {
+        return mailed
+      }
       // The join answers with an id only. When /me fails now, the account and the
       // session exist, so the status becomes `error` and `retry` loads them; the join is
       // done, so this is not a failure of the join.
-      let user: User | undefined
-      try {
-        user = await readUser(await apiRequest('me', { sessionCheck: false }))
-      } catch {
-        user = undefined
-      }
+      const user = await readSignedInUser()
       // With details a visitor got a new account and session; a student's join keeps theirs.
       if (details) {
         signedIn()
       }
       apply(user ? { status: 'user', user } : { status: 'error' })
       return user
+    },
+    [apply, signedIn],
+  )
+
+  const verifyEmail = useCallback(
+    async (token: string) => {
+      const teacherName = await sendEmailVerification(token)
+      // The cookie already belongs to the new account: the old session ends here.
+      signedIn()
+      const user = await readSignedInUser()
+      apply(user ? { status: 'user', user } : { status: 'error' })
+      return teacherName
     },
     [apply, signedIn],
   )
@@ -392,6 +421,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       clearLoggedOut,
       setPasswordWithLink,
       joinWithLink,
+      verifyEmail,
       updateProfile,
       retry,
       retryStartup,
@@ -406,6 +436,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       clearLoggedOut,
       setPasswordWithLink,
       joinWithLink,
+      verifyEmail,
       updateProfile,
       retry,
       retryStartup,
