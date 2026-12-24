@@ -155,7 +155,7 @@ The editor head's "Move" SHALL open a dialog with selects of course, lesson and 
 - **THEN** the dialog closes, the row of B leaves "Vocabulary", `?item` is dropped by replacing the history entry, the pane shows its prompt, no "Item deleted." is announced, and the items of "Vocabulary" and "Dialogues" are requested again
 - **AND** a visible success status "Item moved to “Dialogues”." is shown in the outline's status place with no link
 - **AND** focus is on C, the next row, else the previous row, else that part's "Add item"
-- **AND** once the items of "Dialogues" load, B is a row there
+- **AND** once the items of "Dialogues" load, B is a row there, and the open lesson's count line in the tree never changes, before or after
 
 #### Scenario: web-content-structure/R17-S24 A reload that fails after a move
 - **GIVEN** the target part's items loaded and the items requests sent after the move answered 500, in a first run a move inside the lesson and in a second run a move to another lesson
