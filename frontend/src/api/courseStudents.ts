@@ -1,4 +1,5 @@
 import { apiRequest } from './client'
+import { toId } from './toId'
 
 // A student assigned to a course. `assignedAt` is the ISO instant the backend stored.
 export type CourseStudent = {
@@ -9,15 +10,16 @@ export type CourseStudent = {
 
 function toCourseStudent(raw: unknown): CourseStudent {
   const item = raw as Record<string, unknown> | null
+  const id = toId(item?.id)
   if (
-    (typeof item?.id !== 'string' && typeof item?.id !== 'number') ||
-    typeof item.name !== 'string' ||
+    id === undefined ||
+    typeof item?.name !== 'string' ||
     typeof item.assignedAt !== 'string'
   ) {
     throw new Error('Response is not a course student')
   }
   return {
-    id: String(item.id),
+    id,
     name: item.name,
     assignedAt: item.assignedAt,
   }

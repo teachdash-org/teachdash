@@ -12,10 +12,10 @@ Frontend only: no "Failing tests" section. In every slice the new tests are writ
 - [x] 2.1 User check, failing tests first: a unit test file beside `frontend/src/api/toId.ts` with every accepted real shape (admin without `nativeLanguage`, teacher, student; numeric id; unknown field; non-string `email`/`timeZone` to `''`; non-string or empty `nativeLanguage` left out) and each rejected shape (not an object, no usable `id`, unknown or missing `role`, non-string `name`). Verify: fails before the check exists.
 - [x] 2.2 One failing test per caller's error state: `[web-auth/R2-S7]` (startup error, recovers on "Try again") and `[web-auth/R1-S6]` in `frontend/src/App.test.tsx`; `[web-auth/R2-S10]` for the role check (beside the runs in `frontend/src/auth/sessionCheck.test.tsx` or `pages/StudentsPage.test.tsx`); `[web-profile/R2-S6]` in `frontend/src/pages/ProfilePage.test.tsx` (typed values and header kept, no success message); without a scenario ID, set-password (banner) in `pages/SetPasswordPage.test.tsx` and join (startup error with "Try again") in `pages/JoinPage.test.tsx` or `App.test.tsx`. Verify: they fail at their THEN step.
 - [x] 2.3 Implement design decision 2. Verify: 2.1 and 2.2 green; `auth/AuthProvider.test.tsx`, `sessionCheck.test.tsx`, `sessionEnded.test.tsx`, `startupTimeout.test.tsx` and `Rail.test.tsx` stay green (complete a mock only if it lacks `id`, `name` or `role`).
-- [ ] 2.4 Media, failing tests first: in `frontend/src/api/media.test.ts` the accepted limits (also 0 and a use above the quota) and upload answers (a non-string `kind` or `contentType` to `''`) and each rejected shape (the upload rejection carries the status); in `frontend/e2e/mediaUpload.spec.ts` the new runs of `[web-media/R3-S3]` (first read and refresh) and `[web-media/R3-S9]`. Verify: the rejected runs fail.
-- [ ] 2.5 Implement design decision 3. Verify: 2.4 green; `ui/MediaUpload.test.tsx`, the `labelPictures` editor tests and `[web-media/R3-S8]`, `R3-S12` stay green.
-- [ ] 2.6 Delete `Teacher.role` (decision 4) in `api/adminTeachers.ts`. Verify: type check, `api/adminTeachers.test.ts` and `pages/AdminTeachersPage.test.tsx`, `AdminTeacherPage.test.tsx` green (drop `role` from a typed `Teacher` object only where the type check asks).
-- [ ] 2.7 `toId` (decision 5): add an empty-id case (no scenario ID of its own; keep the file's existing title style) to `api/items.test.ts`, `courses.test.ts`, `parts.test.ts`, `courseStudents.test.ts`, `lessons.test.ts` and `lessonAccess.test.ts` (both parsers), see them fail, then use `toId` in the seven places. Verify: green.
+- [x] 2.4 Media, failing tests first: in `frontend/src/api/media.test.ts` the accepted limits (also 0 and a use above the quota) and upload answers (a non-string `kind` or `contentType` to `''`) and each rejected shape (the upload rejection carries the status); in `frontend/e2e/mediaUpload.spec.ts` the new runs of `[web-media/R3-S3]` (first read and refresh) and `[web-media/R3-S9]`. Verify: the rejected runs fail.
+- [x] 2.5 Implement design decision 3. Verify: 2.4 green; `ui/MediaUpload.test.tsx`, the `labelPictures` editor tests and `[web-media/R3-S8]`, `R3-S12` stay green.
+- [x] 2.6 Delete `Teacher.role` (decision 4) in `api/adminTeachers.ts`. Verify: type check, `api/adminTeachers.test.ts` and `pages/AdminTeachersPage.test.tsx`, `AdminTeacherPage.test.tsx` green (drop `role` from a typed `Teacher` object only where the type check asks).
+- [x] 2.7 `toId` (decision 5): add an empty-id case (no scenario ID of its own; keep the file's existing title style) to `api/items.test.ts`, `courses.test.ts`, `parts.test.ts`, `courseStudents.test.ts`, `lessons.test.ts` and `lessonAccess.test.ts` (both parsers), see them fail, then use `toId` in the seven places. Verify: green.
 
 ## 3. Steady dialog field (#980)
 
@@ -25,7 +25,7 @@ Frontend only: no "Failing tests" section. In every slice the new tests are writ
 
 ## 4. Final checks
 
-- [ ] 4.1 Vitest, lint, format check, type check, `check-design-tokens` and `scripts/check-scenario-coverage.sh` pass.
+- [x] 4.1 Vitest, lint, format check, type check, `check-design-tokens` and `scripts/check-scenario-coverage.sh` pass.
 - [ ] 4.2 Full Playwright suite on desktop-chromium, phone-chrome and phone-safari (test-runner).
 - [ ] 4.3 The crops of design.md "Shot list", the Assign loading and load-error states included.
 - [ ] 4.4 Publish the live-check items of design.md in the PR.

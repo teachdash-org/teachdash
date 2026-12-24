@@ -129,6 +129,17 @@ export function xhrAnswer(
   body: unknown,
   contentType = 'application/json',
 ) {
+  return xhrAnswerText(page, index, status, JSON.stringify(body), contentType)
+}
+
+// The same with a body that need not be JSON.
+export function xhrAnswerText(
+  page: Page,
+  index: number,
+  status: number,
+  text: string,
+  contentType = 'application/json',
+) {
   return page.evaluate(
     ([i, s, text, type]) => {
       const xhr = (window as unknown as FakeWindow).__xhrs[i as number]
@@ -138,7 +149,7 @@ export function xhrAnswer(
       xhr.onload?.()
       xhr.onloadend?.()
     },
-    [index, status, JSON.stringify(body), contentType],
+    [index, status, text, contentType],
   )
 }
 

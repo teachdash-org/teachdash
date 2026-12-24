@@ -1,4 +1,5 @@
 import { apiRequest } from './client'
+import { toId } from './toId'
 
 // The payload stays untyped until the item editors arrive.
 export type Item = {
@@ -14,15 +15,16 @@ export type Item = {
 
 function toItem(raw: unknown): Item {
   const item = raw as Record<string, unknown> | null
+  const id = toId(item?.id)
   if (
-    (typeof item?.id !== 'string' && typeof item?.id !== 'number') ||
-    typeof item.type !== 'string' ||
+    id === undefined ||
+    typeof item?.type !== 'string' ||
     typeof item.position !== 'number'
   ) {
     throw new Error('Response is not an item')
   }
   return {
-    id: String(item.id),
+    id,
     type: item.type,
     title: typeof item.title === 'string' ? item.title : null,
     payload: item.payload ?? null,
