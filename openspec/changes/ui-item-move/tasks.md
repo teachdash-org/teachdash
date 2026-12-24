@@ -28,9 +28,9 @@ A frontend change: no "Failing tests" section and no test review task. Every tes
 
 ## 5. Frontend: browser checks
 
-- [ ] 5.1 Add `e2e/moveItem.spec.ts` with tests for R26-S3, S4, S5, S6 and R17-S22 against the real backend; verify with a targeted `desktop-chromium` run and a `phone-safari` run of the phone tests
-- [ ] 5.2 Take the shot list and do the live-check items of `design.md`; verify the files are in `frontend/screenshots/ui-item-move/` and the live checks are recorded
-- [ ] 5.3 Run `scripts/check-scenario-coverage.sh`, `openspec validate ui-item-move --strict` and the frontend lint and build; verify all pass
+- [x] 5.1 Add `e2e/moveItem.spec.ts` with tests for R26-S3, S4, S5, S6 and R17-S22 against the real backend; verify with a targeted `desktop-chromium` run and a `phone-safari` run of the phone tests
+- [x] 5.2 Take the shot list and do the live-check items of `design.md`; verify the files are in `frontend/screenshots/ui-item-move/` and the live checks are recorded
+- [x] 5.3 Run `scripts/check-scenario-coverage.sh`, `openspec validate ui-item-move --strict` and the frontend lint and build; verify all pass
 
 ## Workflow follow-up
 
