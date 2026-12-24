@@ -6,7 +6,7 @@ No test fails in this change (design.md, "Tests gate").
 - [x] 1.2 Run `PasswordResetEmailLimitTest` through Docker (this host has no usable JDK): green; record the command and the test counts
 - [x] 1.3 With the test change committed, make a temporary, uncommitted edit that counts CSRF-rejected requests for the address, run the S10 test through Docker and record that it fails at the 202 assertions; revert, then confirm `git status` is clean and `backend/src/main` is unchanged. This is evidence for the engineer, not a `red` count
 - [x] 1.4 Run `scripts/check-scenario-coverage.sh`
-- [ ] 1.5 A fresh `reviewer` checks the test diff against the scenario; its report claims no `red` count
+- [x] 1.5 A fresh `reviewer` checks the test diff against the scenario; its report claims no `red` count
 
 ## 2. Test review
 
