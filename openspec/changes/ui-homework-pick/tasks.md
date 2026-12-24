@@ -25,10 +25,10 @@ Existing tests that spell out the head or tab order gain "Select" (design.md "Ex
 
 ## 2. The dialog
 
-- [ ] 2.1 `api/homework.ts`: list, create, add item (decision 5), with Vitest tests.
-- [ ] 2.2 The dialog: students and homework phases, the fields, the date check, kept values and re-read lists, options told apart, dialog focus, `lang`, the `POST` and the `PUT` loop, the busy state, success (decisions 4, 6, 8, 9, 11); `homeworkDialog.*` in both bundles.
-- [ ] 2.3 Tests for web-homework/R2-S1 to R2-S13 and the last part of R1-S7; verify they pass, with targeted Playwright for the real `POST` and `PUT`.
-- [ ] 2.4 Run lint, format check, the full unit tests under the unit lock, build and `scripts/check-scenario-coverage.sh`.
+- [x] 2.1 `api/homework.ts`: list, create, add item (decision 5), with Vitest tests.
+- [x] 2.2 The dialog: students and homework phases, the fields, the date check, kept values and re-read lists, options told apart, dialog focus, `lang`, the `POST` and the `PUT` loop, the busy state, success (decisions 4, 6, 8, 9, 11); `homeworkDialog.*` in both bundles.
+- [x] 2.3 Tests for web-homework/R2-S1 to R2-S13 and the last part of R1-S7; verify they pass, with targeted Playwright for the real `POST` and `PUT`.
+- [x] 2.4 Run lint, format check, the full unit tests under the unit lock, build and `scripts/check-scenario-coverage.sh`.
 
 ## 3. Errors, Russian, phones, keyboard and the design code
 

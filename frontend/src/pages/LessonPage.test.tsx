@@ -7067,12 +7067,12 @@ test('[web-homework/R1-S7] "Add to homework" with none or more than 50 ticked', 
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(requests()).toBe(sent)
 
-  // and with 50 ticked there is no message and the button stays enabled
+  // and with 50 ticked there is no message and the dialog of R2 opens
   fireEvent.click(boxes()[50])
   expect(screen.queryByRole('alert')).toBeNull()
-  fireEvent.click(add)
-  expect(screen.queryByRole('alert')).toBeNull()
   expect(add.disabled).toBe(false)
+  fireEvent.click(add)
+  expect(screen.getByRole('dialog', { name: 'Add to homework' })).toBeTruthy()
 })
 
 test('[web-homework/R1-S8] "Cancel selection" ends the mode', async () => {

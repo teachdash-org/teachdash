@@ -1,10 +1,16 @@
 import { expect, test, type Page } from '@playwright/test'
 import en from '../src/i18n/en.json' with { type: 'json' }
 import ru from '../src/i18n/ru.json' with { type: 'json' }
-import { chooseLanguage, createTeacherAndLoginInUi } from './accounts'
-import { post } from './itemSetup'
+import {
+  chooseLanguage,
+  createTeacherAndLoginInUi,
+  loginInUi,
+} from './accounts'
+import { csrf, post } from './itemSetup'
+import { gapSegment, seedStudent, textSegment } from './studentSetup'
 
-// Select mode of the lesson page (web-homework R1) in a real browser.
+// Select mode of the lesson page and its homework dialog (web-homework R1, R2) in a real
+// browser, the dialog's POST and PUT against the real backend.
 
 type Fixtures = Parameters<typeof createTeacherAndLoginInUi>
 
@@ -239,3 +245,213 @@ for (const [code, copy] of [
     })
   }
 }
+
+// A student with the lesson open and two parts of gap-fill items, and the teacher back on
+// the lesson page.
+async function seedForHomework(
+  page: Page,
+  playwright: Fixtures[1],
+  baseURL: string | undefined,
+) {
+  const gap = (text: string) => ({
+    type: 'gap-fill',
+    payload: { segments: [textSegment(text), gapSegment('cat')] },
+  })
+  const seeded = await seedStudent(page, playwright, baseURL, [
+    {
+      title: 'Greetings',
+      open: true,
+      parts: [
+        { title: 'Vocabulary', items: [gap('First '), gap('Second ')] },
+        { title: 'Dialogues', items: [gap('Third ')] },
+      ],
+    },
+  ])
+  await page.context().clearCookies()
+  await loginInUi(page, seeded.teacher, /\/teacher$/)
+  await page.goto(
+    `/teacher/courses/${seeded.courseId}/lessons/${seeded.lessons[0].id}`,
+  )
+  const homework = `teacher/courses/${seeded.courseId}/students/${seeded.studentId}/homework`
+  return { ...seeded, homework, itemIds: seeded.lessons[0].itemIds }
+}
+
+// The requests that write homework, each with its body and, once answered, its status.
+function homeworkWrites(page: Page) {
+  const log: string[] = []
+  const bodies: unknown[] = []
+  page.on('request', (request) => {
+    if (request.method() === 'GET' || !request.url().includes('/homework')) {
+      return
+    }
+    log.push(`${request.method()} ${new URL(request.url()).pathname}`)
+    bodies.push(request.postDataJSON())
+  })
+  page.on('response', (response) => {
+    const request = response.request()
+    if (request.method() === 'GET' || !request.url().includes('/homework')) {
+      return
+    }
+    log.push(`${response.status()}`)
+  })
+  return { log, bodies }
+}
+
+const dialog = (page: Page) =>
+  page.getByRole('dialog', { name: en.homeworkDialog.title })
+const inDialog = (page: Page, label: string) =>
+  dialog(page).getByLabel(label, { exact: true })
+const submit = (page: Page) =>
+  dialog(page).getByRole('button', { name: en.homeworkDialog.submit })
+const addToHomework = (page: Page) =>
+  page.getByRole('button', { name: en.homeworkSelect.add })
+
+async function chooseStudent(page: Page, id: string) {
+  await inDialog(page, en.homeworkDialog.student).selectOption(id)
+}
+
+test('[web-homework/R2-S3] A new homework is one POST with the items in outline order', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const seeded = await seedForHomework(page, playwright, baseURL)
+  const writes = homeworkWrites(page)
+  const [first, , third] = seeded.itemIds
+
+  for (const run of ['typed', 'blank'] as const) {
+    // given the item of the second part ticked before one of the first, and Anna chosen
+    await select(page).click()
+    await boxes(page).nth(2).check()
+    await boxes(page).nth(0).check()
+    await addToHomework(page).click()
+    await chooseStudent(page, seeded.studentId)
+    const title = inDialog(page, en.homeworkDialog.titleLabel)
+    const instruction = inDialog(page, en.homeworkDialog.instructionLabel)
+    await title.fill(run === 'typed' ? 'Неделя 1' : '   ')
+    await instruction.fill(run === 'typed' ? 'Do both' : '  ')
+    if (run === 'typed') {
+      await inDialog(page, en.homeworkDialog.dueLabel).fill('2020-01-01')
+    }
+
+    // when the teacher submits
+    await submit(page).click()
+
+    // then the homework is made by one POST, the items in outline order, and no PUT
+    await expect(dialog(page)).toHaveCount(0)
+    expect(writes.log.splice(0)).toEqual([
+      `POST /api/${seeded.homework}`,
+      '201',
+    ])
+    expect(writes.bodies.splice(0)).toEqual([
+      {
+        title: run === 'typed' ? 'Неделя 1' : null,
+        instruction: run === 'typed' ? 'Do both' : null,
+        dueDate: run === 'typed' ? '2020-01-01' : null,
+        itemIds: [first, third],
+      },
+    ])
+    if (run === 'typed') {
+      // free the items for the second run: one item is in one unfinished homework
+      const list = await page.request.get(`/api/${seeded.homework}`)
+      const [made] = (await list.json()) as { id: string; title: string }[]
+      expect(made.title).toBe('Неделя 1')
+      const removed = await page.request.delete(
+        `/api/${seeded.homework}/${made.id}`,
+        { headers: await csrf(page) },
+      )
+      expect(removed.status()).toBe(204)
+    }
+  }
+})
+
+test('[web-homework/R2-S4] An existing homework gets the items one by one', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  // given "Week 1" that already holds the second item, and three items ticked
+  const seeded = await seedForHomework(page, playwright, baseURL)
+  const week = await post(page, seeded.homework, {
+    title: 'Week 1',
+    itemIds: [seeded.itemIds[1]],
+  })
+  const writes = homeworkWrites(page)
+  await select(page).click()
+  for (const index of [2, 1, 0]) await boxes(page).nth(index).check()
+  await addToHomework(page).click()
+  await chooseStudent(page, seeded.studentId)
+  await inDialog(page, en.homeworkDialog.homework).selectOption(String(week.id))
+
+  // when the teacher presses "Add to homework"
+  await submit(page).click()
+
+  // then one PUT per item in outline order, each after the answer to the one before
+  await expect(dialog(page)).toHaveCount(0)
+  expect(writes.log).toEqual(
+    seeded.itemIds.flatMap((itemId) => [
+      `PUT /api/${seeded.homework}/${week.id}/items/${itemId}`,
+      '200',
+    ]),
+  )
+  const read = await page.request.get(`/api/${seeded.homework}/${week.id}`)
+  const { items } = (await read.json()) as { items: { itemId: string }[] }
+  expect(items.map((item) => item.itemId).sort()).toEqual(
+    [...seeded.itemIds].sort(),
+  )
+})
+
+test('[web-homework/R2-S7] While sending, the dialog is locked', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  // given the dialog ready to submit and the answer held
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const seeded = await seedForHomework(page, playwright, baseURL)
+  const writes = homeworkWrites(page)
+  let release = () => {}
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route('**/homework', async (route) => {
+    if (route.request().method() === 'POST') await gate
+    await route.continue()
+  })
+  await select(page).click()
+  await boxes(page).first().check()
+  await addToHomework(page).click()
+  await chooseStudent(page, seeded.studentId)
+  const button = dialog(page).locator('button[type="submit"]')
+  const width = (await button.boundingBox())!.width
+
+  // when the teacher presses "Add to homework", again, Escape, and tries the close button
+  await button.click()
+  await expect(button).toHaveAttribute('aria-busy', 'true')
+  await button.click({ force: true })
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  const close = dialog(page).getByRole('button', { name: en.ui.closeDialog })
+  await close.click({ force: true })
+
+  // then the button is busy and as wide, everything is disabled and one request was sent
+  await expect(button).toHaveAccessibleName(en.homeworkDialog.submitting)
+  expect((await button.boundingBox())!.width).toBe(width)
+  for (const control of [
+    button,
+    close,
+    dialog(page).getByRole('button', { name: en.homeworkDialog.cancel }),
+    inDialog(page, en.homeworkDialog.student),
+    inDialog(page, en.homeworkDialog.homework),
+    inDialog(page, en.homeworkDialog.titleLabel),
+    inDialog(page, en.homeworkDialog.instructionLabel),
+    inDialog(page, en.homeworkDialog.dueLabel),
+  ]) {
+    await expect(control).toBeDisabled()
+  }
+  await expect(dialog(page)).toBeVisible()
+  expect(writes.log).toEqual([`POST /api/${seeded.homework}`])
+  release()
+  await expect(dialog(page)).toHaveCount(0)
+  expect(writes.log).toEqual([`POST /api/${seeded.homework}`, '201'])
+})
