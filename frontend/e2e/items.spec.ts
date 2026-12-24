@@ -2563,7 +2563,7 @@ test('[web-content-items/R2-S1] "Add item" shows once a part\'s items have loade
 test('[web-content-items/R2-S2] At 1280 the popover opens right of the button, top aligned, with the overlay shadow and focus on its entry with the inset ring', async ({
   page,
 }) => {
-  // high enough for the seventeen-entry panel to fit
+  // high enough for the eighteen-entry panel to fit
   // below the button (#766, ui-item-reorder: the
   // ninth entry adds 66.8 px, measured; raised from 1000 by 70; ui-item-sort: the tenth entry
   // adds about as much, raised by 70 again; ui-item-word-box: the eleventh, raised by 70 again;
@@ -2573,8 +2573,8 @@ test('[web-content-items/R2-S2] At 1280 the popover opens right of the button, t
   // to 1310; ui-item-embed: the fourteenth entry adds 67 px, about 1004 px on Linux, so raised
   // to 1380; ui-item-label-pictures: the fifteenth entry adds 49 px, the panel is 976 px on macOS
   // and about 1052 on Linux, and 319 + 1052 is over the 1372 that 1380 leaves, so raised to 1440;
-  // ui-image: the sixteenth entry adds about 49 px, so raised by 80 to 1520; ui-item-audio: the seventeenth entry adds 67 px (measured, its description wraps to two lines; the panel is 1084 px on macOS), raised by 80 to 1600)
-  await page.setViewportSize({ width: 1280, height: 1600 })
+  // ui-image: the sixteenth entry adds about 49 px, so raised by 80 to 1520; ui-item-audio: the seventeenth entry adds 67 px (measured, its description wraps to two lines; the panel is 1084 px on macOS), raised by 80 to 1600; ui-item-voice-recording: the eighteenth entry and the fifth group label, raised by 160 to 1760, with a margin for Linux fonts)
+  await page.setViewportSize({ width: 1280, height: 1760 })
   await openLesson(page, [item('i1', 'Hello', 1), item('i2', 'Goodbye', 2)])
   const add = addOf(page)
   await add.focus()
@@ -2590,7 +2590,7 @@ test('[web-content-items/R2-S2] At 1280 the popover opens right of the button, t
   )
   expect(shadow).not.toBe('none')
   const entries = pickerEntry(page)
-  await expect(pickerEntries(page)).toHaveCount(17)
+  await expect(pickerEntries(page)).toHaveCount(18)
   await expect(pickerEntries(page).nth(1)).toContainText('Image')
   await expect(pickerEntries(page).nth(2)).toContainText('Audio')
   await expect(pickerEntries(page).nth(3)).toContainText('Video')
@@ -2611,6 +2611,10 @@ test('[web-content-items/R2-S2] At 1280 the popover opens right of the button, t
     'Sorting into columns',
   )
   await expect(pickerEntries(page).nth(16)).toContainText('Picture labels')
+  await expect(pickerEntries(page).nth(17)).toContainText('Voice recording')
+  await expect(
+    pickerList(page).getByRole('list', { name: 'Recorded answers' }),
+  ).toContainText('Voice recording')
   await expect(
     pickerList(page).getByRole('list', { name: 'Gaps' }),
   ).toContainText('Gap fill with a word box')
@@ -2681,8 +2685,8 @@ test('[web-content-items/R2-S3] The popover flips up near the bottom edge: its b
   // about 1004 px on Linux, so raised to 1080; ui-item-label-pictures: the fifteenth entry adds
   // 49 px, 976 px on macOS and about 1053 on Linux, which needs a height of 1053 + 28 = 1081:
   // raised to 1150, 69 px to spare; ui-image: the sixteenth entry adds about 49 px, raised by
-  // 80 to 1230; ui-item-audio: the seventeenth entry adds 67 px (measured, its description wraps to two lines; the panel is 1084 px on macOS), raised by 80 to 1310)
-  const viewportHeight = 1310
+  // 80 to 1230; ui-item-audio: the seventeenth entry adds 67 px (measured, its description wraps to two lines; the panel is 1084 px on macOS), raised by 80 to 1310; ui-item-voice-recording: the eighteenth entry and the fifth group label, raised by 160 to 1470, with a margin for Linux fonts)
+  const viewportHeight = 1470
   await page.setViewportSize({ width: 1280, height: viewportHeight })
   await openLesson(page, manyItems(30))
   const add = addOf(page)
@@ -2784,13 +2788,16 @@ test('[web-content-items/R2-S4] The wheel and Tab reach the last entry of a pane
   expect(await scrolled()).toBeGreaterThan(0)
   await last.evaluate((element) => element.scrollIntoView({ block: 'nearest' }))
   const entry = await box(last)
+  // the last entry is now "Voice recording", which a pick creates at once: the click sends
+  // the create (it was "Picture labels", which opened its draft)
+  const created = page.waitForRequest(
+    (request) =>
+      request.method() === 'POST' &&
+      request.url().includes('/items') &&
+      (request.postData() ?? '').includes('"type":"voice-recording"'),
+  )
   await page.mouse.click(entry.x + entry.width / 2, entry.y + entry.height / 2)
-  await expect(
-    page.getByRole('group', {
-      name: en.items.labelPictures.label,
-      exact: true,
-    }),
-  ).toBeVisible()
+  await created
 })
 
 test('[web-content-items/R2-S8] Escape closes the popover and focus returns to "Add item"', async ({
@@ -2816,7 +2823,7 @@ test('[web-content-items/R2-S9] Tab out of the popover closes it and focus goes 
   await expect(pickerEntry(page)).toBeFocused()
   // the Tabs move in turn to "Image", "Audio", "Video", "Link", "Embed", "Gap fill", "List choice", "Gap fill with a word box",
   // "Multiple choice", "True or false", "Number answer", "Written answer", "Matching", "Ordering",
-  // "Sorting into columns" and "Picture labels" with the panel open, the next one leaves it
+  // "Sorting into columns", "Picture labels" and "Voice recording" with the panel open, the next one leaves it
   await page.keyboard.press(key)
   await expect(pickerEntries(page).nth(1)).toBeFocused()
   await page.keyboard.press(key)
@@ -2850,6 +2857,8 @@ test('[web-content-items/R2-S9] Tab out of the popover closes it and focus goes 
   await page.keyboard.press(key)
   await expect(pickerEntries(page).nth(16)).toBeFocused()
   await page.keyboard.press(key)
+  await expect(pickerEntries(page).nth(17)).toBeFocused()
+  await page.keyboard.press(key)
   await expect(pickerList(page)).toHaveCount(0)
   // the next control after the panel: the empty part's "Delete", never <body>
   await expect(
@@ -2874,8 +2883,8 @@ test('[web-content-items/R2-S10] A press on a row closes the popover and also se
   // (#766, ui-item-reorder: raised from 1000 by 70, the ninth entry's 66.8 px; ui-item-sort:
   // raised by 70 again; ui-item-word-box: the eleventh entry, raised by 70 again; ui-item-link: the thirteenth, by 70, and by 30 more to 1310, as in R2-S2, for Linux fonts; ui-item-embed: the
   // fourteenth, raised by 70; ui-item-label-pictures: the
-  // fifteenth, raised to 1440 as in R2-S2; ui-image: the sixteenth, to 1520; ui-item-audio: the seventeenth entry adds 67 px (measured, its description wraps to two lines; the panel is 1084 px on macOS), to 1600)
-  await page.setViewportSize({ width: 1280, height: 1600 })
+  // fifteenth, raised to 1440 as in R2-S2; ui-image: the sixteenth, to 1520; ui-item-audio: the seventeenth entry adds 67 px (measured, its description wraps to two lines; the panel is 1084 px on macOS), to 1600; ui-item-voice-recording: the eighteenth entry and the fifth group label, to 1760)
+  await page.setViewportSize({ width: 1280, height: 1760 })
   await openLesson(page, [item('i1', 'Hello', 1), item('i2', 'Goodbye', 2)])
   await addOf(page).click()
   await expect(pickerList(page)).toBeVisible()
@@ -2936,7 +2945,7 @@ test('[web-content-items/R2-S20] Keyboard: Tab to "Add item", Enter opens with f
   await page.keyboard.press('Enter')
   await expect(pickerEntry(page)).toBeFocused()
   // the panel follows the button in the DOM: the next Tabs move to "Image", "Audio", "Video", "Link", "Embed", "Gap fill", "List choice",
-  // "Gap fill with a word box", "Multiple choice", "True or false", "Number answer", "Written answer", "Matching", "Ordering", "Sorting into columns" and "Picture labels", the one after it, from the last entry, leaves the panel
+  // "Gap fill with a word box", "Multiple choice", "True or false", "Number answer", "Written answer", "Matching", "Ordering", "Sorting into columns" "Picture labels" and "Voice recording", the one after it, from the last entry, leaves the panel
   await page.keyboard.press(key)
   await expect(pickerEntries(page).nth(1)).toBeFocused()
   await expect(pickerList(page)).toHaveCount(1)
@@ -2986,6 +2995,9 @@ test('[web-content-items/R2-S20] Keyboard: Tab to "Add item", Enter opens with f
   await expect(pickerEntries(page).nth(16)).toBeFocused()
   await expect(pickerList(page)).toHaveCount(1)
   await page.keyboard.press(key)
+  await expect(pickerEntries(page).nth(17)).toBeFocused()
+  await expect(pickerList(page)).toHaveCount(1)
+  await page.keyboard.press(key)
   await expect(pickerList(page)).toHaveCount(0)
   await expect(
     page.getByRole('button', { name: 'Delete: Dialogues' }),
@@ -3001,8 +3013,8 @@ test('[web-content-items/R2-S22] The popover follows its button while the page s
   // (#766, ui-item-reorder: raised from 1000 by 70, the ninth entry's 66.8 px; ui-item-sort:
   // raised by 70 again; ui-item-word-box: the eleventh entry, raised by 70 again; ui-item-link: the thirteenth, by 70, and by 30 more to 1310, as in R2-S2, for Linux fonts; ui-item-embed: the
   // fourteenth, raised by 70; ui-item-label-pictures: the
-  // fifteenth, raised to 1440 as in R2-S2; ui-image: the sixteenth, to 1520; ui-item-audio: the seventeenth entry adds 67 px (measured, its description wraps to two lines; the panel is 1084 px on macOS), to 1600)
-  await page.setViewportSize({ width: 1280, height: 1600 })
+  // fifteenth, raised to 1440 as in R2-S2; ui-image: the sixteenth, to 1520; ui-item-audio: the seventeenth entry adds 67 px (measured, its description wraps to two lines; the panel is 1084 px on macOS), to 1600; ui-item-voice-recording: the eighteenth entry and the fifth group label, to 1760)
+  await page.setViewportSize({ width: 1280, height: 1760 })
   await openLesson(page, manyItems(40))
   const add = addOf(page)
   await add.evaluate((el) => el.scrollIntoView({ block: 'center' }))
@@ -3021,9 +3033,9 @@ test('[web-content-items/R2-S22] The popover follows its button while the page s
     button.x + button.width + 4,
     0,
   )
-  // 1440 and not lower: "Add item" must stay in view (the GIVEN of R2-S22), since a scroll
-  // while it is out of view closes the panel
-  await page.setViewportSize({ width: 1100, height: 1440 })
+  // 1600 (1440 before ui-item-voice-recording) and not lower: "Add item" must stay in view (the
+  // GIVEN of R2-S22), since a scroll while it is out of view closes the panel
+  await page.setViewportSize({ width: 1100, height: 1600 })
   // wait for "Add item" to move as the tree leaves; until then the gap is still the old one
   await expect.poll(async () => (await box(add)).x).toBeLessThan(button.x)
   await expect(add).toBeInViewport()
@@ -3044,7 +3056,7 @@ test('[web-content-items/R2-S22] With nothing to scroll the popover is placed ag
       ),
     ).toBe(true)
 
-  await page.setViewportSize({ width: 1280, height: 1380 })
+  await page.setViewportSize({ width: 1280, height: 1540 })
   await openLesson(page, manyItems(2))
   await addOf(page).click()
   await expect(pickerList(page)).toBeVisible()
@@ -3055,13 +3067,13 @@ test('[web-content-items/R2-S22] With nothing to scroll the popover is placed ag
 
   // below 80rem the tree leaves the layout and "Add item" moves without changing size; the
   // wait is for that move, since until then the gap is still the old, right one
-  await page.setViewportSize({ width: 1100, height: 1380 })
+  await page.setViewportSize({ width: 1100, height: 1540 })
   await expect.poll(buttonX).toBeLessThan(wideX)
   await expect(pickerList(page)).toBeVisible()
   await expectNothingToScroll()
   await expect.poll(() => pickerGap(page)).toBe(4)
 
-  await page.setViewportSize({ width: 1280, height: 1380 })
+  await page.setViewportSize({ width: 1280, height: 1540 })
   await expect.poll(buttonX).toBe(wideX)
   await expect(pickerList(page)).toBeVisible()
   await expectNothingToScroll()
@@ -3161,7 +3173,7 @@ test('[web-content-items/R2-S13] Picking Theory sends the placeholder and the pr
   await expect(entry).toContainText(en.items.adding)
   await expect(entry).toHaveAttribute('aria-busy', 'true')
   await expect(entry).toBeDisabled()
-  // every entry is disabled, "Image", "Audio", "Video", "Link", "Embed", "Gap fill", "List choice", "Gap fill with a word box", "Multiple choice", "True or false", "Number answer", "Written answer", "Matching", "Ordering", "Sorting into columns" and "Picture labels" too
+  // every entry is disabled, "Image", "Audio", "Video", "Link", "Embed", "Gap fill", "List choice", "Gap fill with a word box", "Multiple choice", "True or false", "Number answer", "Written answer", "Matching", "Ordering", "Sorting into columns", "Picture labels" and "Voice recording" too
   await expect(pickerEntries(page).nth(1)).toBeDisabled()
   await expect(pickerEntries(page).nth(2)).toBeDisabled()
   await expect(pickerEntries(page).nth(3)).toBeDisabled()
@@ -3178,6 +3190,7 @@ test('[web-content-items/R2-S13] Picking Theory sends the placeholder and the pr
   await expect(pickerEntries(page).nth(14)).toBeDisabled()
   await expect(pickerEntries(page).nth(15)).toBeDisabled()
   await expect(pickerEntries(page).nth(16)).toBeDisabled()
+  await expect(pickerEntries(page).nth(17)).toBeDisabled()
   await expect(pickerList(page)).toBeVisible()
   await expect(addOf(page)).toHaveAttribute('aria-expanded', 'true')
   expect((await box(entry)).width).toBeCloseTo(before.width, 0)
@@ -3519,8 +3532,8 @@ test('[web-content-items/R2-S26] While a create runs every other request is igno
   // ui-item-video: about 888 px on Linux below a button whose top is at 319 px is 1207, over the
   // 1202 that 1210 leaves, so raised to 1260; ui-item-link: the thirteenth entry adds 49, raised to 1310;
   // ui-item-embed: the fourteenth, raised by 70; ui-item-label-pictures: the
-  // fifteenth, raised to 1440 as in R2-S2; ui-image: the sixteenth, to 1520; ui-item-audio: the seventeenth entry adds 67 px (measured, its description wraps to two lines; the panel is 1084 px on macOS), to 1600)
-  await page.setViewportSize({ width: 1280, height: 1600 })
+  // fifteenth, raised to 1440 as in R2-S2; ui-image: the sixteenth, to 1520; ui-item-audio: the seventeenth entry adds 67 px (measured, its description wraps to two lines; the panel is 1084 px on macOS), to 1600; ui-item-voice-recording: the eighteenth entry and the fifth group label, to 1760)
+  await page.setViewportSize({ width: 1280, height: 1760 })
   await openBusy(page)
   const held = gate()
   const bodies = await mockCreate(page, async (route) => {

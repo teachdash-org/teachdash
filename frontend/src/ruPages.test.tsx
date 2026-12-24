@@ -1462,6 +1462,16 @@ test('[web-content-items/R2-S19] The picker reads «Добавить элеме�
     expect(labelPictures.textContent).toContain(
       'Ученик подписывает каждую картинку.',
     )
+    const voiceRecording = within(picker).getAllByRole('button')[17]
+    expect(
+      within(picker)
+        .getByRole('list', { name: 'Ответ записью' })
+        .contains(voiceRecording),
+    ).toBe(true)
+    expect(voiceRecording.textContent).toContain('Запись голоса')
+    expect(voiceRecording.textContent).toContain(
+      'Ученик записывает ответ голосом.',
+    )
     expect(
       within(picker).getByRole('list', { name: 'Материал' }).contains(entry),
     ).toBe(true)

@@ -333,7 +333,7 @@ test("[web-content-items/R7-S1] The picker lists the registered types in order, 
   })
   expect(writes()).toEqual([`POST ${itemsPath}`])
 
-  // and in a second run the application's registry gives the seventeen entries "Theory", "Image", "Audio", "Video", "Link", "Embed", "Gap fill", "List choice", "Gap fill with a word box", "Multiple choice", "True or false", "Number answer", "Written answer", "Matching", "Ordering", "Sorting into columns" and "Picture labels"
+  // and in a second run the application's registry gives the eighteen entries "Theory", "Image", "Audio", "Video", "Link", "Embed", "Gap fill", "List choice", "Gap fill with a word box", "Multiple choice", "True or false", "Number answer", "Written answer", "Matching", "Ordering", "Sorting into columns", "Picture labels" and "Voice recording"
   cleanup()
   backend([])
   open('')
@@ -341,7 +341,7 @@ test("[web-content-items/R7-S1] The picker lists the registered types in order, 
   const registered = within(
     screen.getByRole('list', { name: en.items.picker.label }),
   ).getAllByRole('button')
-  // under the groups "Material", "Gaps", "Questions" and "Order and match"
+  // under the groups "Material", "Gaps", "Questions", "Order and match" and "Recorded answers"
   const picker = screen.getByRole('list', { name: en.items.picker.label })
   expect(
     within(picker)
@@ -428,6 +428,11 @@ test("[web-content-items/R7-S1] The picker lists the registered types in order, 
       .getByRole('list', { name: en.items.groups.orderMatch })
       .contains(registered[16]),
   ).toBe(true)
+  expect(
+    within(picker)
+      .getByRole('list', { name: en.items.groups.recorded })
+      .contains(registered[17]),
+  ).toBe(true)
   expect(registered.map((entry) => entry.textContent)).toEqual([
     `${en.items.types.theory.full}${en.items.types.theory.description}`,
     `${en.items.types.image.full}${en.items.types.image.description}`,
@@ -446,6 +451,7 @@ test("[web-content-items/R7-S1] The picker lists the registered types in order, 
     `${en.items.types.reorder.full}${en.items.types.reorder.description}`,
     `${en.items.types.sort.full}${en.items.types.sort.description}`,
     `${en.items.types.labelPictures.full}${en.items.types.labelPictures.description}`,
+    `${en.items.types.voiceRecording.full}${en.items.types.voiceRecording.description}`,
   ])
 })
 
