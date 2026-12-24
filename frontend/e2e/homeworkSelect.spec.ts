@@ -5,6 +5,7 @@ import {
   chooseLanguage,
   createTeacherAndLoginInUi,
   loginInUi,
+  tabKey,
 } from './accounts'
 import { csrf, post } from './itemSetup'
 import { gapSegment, seedStudent, textSegment } from './studentSetup'
@@ -518,6 +519,7 @@ for (const [code, copy] of [
     page,
     playwright,
     baseURL,
+    browserName,
   }) => {
     // given a 360 px screen and a long lesson with a disabled item
     await page.setViewportSize({ width: 1280, height: 800 })
@@ -576,15 +578,18 @@ for (const [code, copy] of [
     // and nor is a focused checkbox
     await boxes(page).nth(1).focus()
     for (let step = 0; step < 8; step++) {
-      await page.keyboard.press('Tab')
+      await page.keyboard.press(tabKey(browserName))
       const focused = page.locator('input:focus')
       expect(await bottom(focused)).toBeLessThanOrEqual(
         (await bar.boundingBox())!.y,
       )
     }
 
-    // when the teacher ticks an item and opens the dialog
-    await boxes(page).nth(1).check()
+    // when the teacher ticks an item and opens the dialog (by Space: WebKit focuses no
+    // pressed checkbox, and a press this soon after the Tab steps meets their scroll hold)
+    await boxes(page).nth(1).focus()
+    await page.keyboard.press('Space')
+    await expect(boxes(page).nth(1)).toBeChecked()
     await add.click()
     const open = page.getByRole('dialog', { name: copy.homeworkDialog.title })
     await open
@@ -611,6 +616,7 @@ test('[web-homework/R3-S12] The flow works by keyboard', async ({
   page,
   playwright,
   baseURL,
+  browserName,
 }) => {
   // given a disabled item between two items that can be selected
   await page.setViewportSize({ width: 1280, height: 800 })
@@ -647,29 +653,34 @@ test('[web-homework/R3-S12] The flow works by keyboard', async ({
       if (el.closest('aside, nav')) return 'tree'
       return el.getAttribute('aria-label') ?? el.textContent ?? ''
     })
-  const tab = async (key = 'Tab') => {
+  // WebKit on macOS reaches every control only with Option (Alt) held.
+  const forward = tabKey(browserName)
+  const back = forward === 'Tab' ? 'Shift+Tab' : 'Alt+Shift+Tab'
+  const tab = async (key: string = forward) => {
     await page.keyboard.press(key)
     return focused()
   }
   const [first, , third] = [0, 1, 2].map((index) => boxes(page).nth(index))
 
-  // when the teacher uses only the keyboard: "Select"
+  // when the teacher uses only the keyboard: "Select" (once the items are loaded: before
+  // that there is no checkbox to take the focus)
+  await expect(page.locator('[data-item-id]')).toHaveCount(3)
   await select(page).focus()
   await page.keyboard.press('Enter')
 
   // then the order is the tree, the enabled checkboxes, then the two bar buttons
   await expect(first).toBeFocused()
-  expect(await tab('Shift+Tab')).toBe('tree')
-  await page.keyboard.press('Tab')
+  expect(await tab(back)).toBe('tree')
+  await page.keyboard.press(forward)
   await expect(first).toBeFocused()
   await page.keyboard.press('Space')
-  await page.keyboard.press('Tab')
+  await page.keyboard.press(forward)
   await expect(third).toBeFocused()
   await page.keyboard.press('Space')
   await expect(count(page, 2)).toBeVisible()
   expect(await tab()).toBe(en.homeworkSelect.add)
   expect(await tab()).toBe(en.homeworkSelect.cancel)
-  expect(await tab('Shift+Tab')).toBe(en.homeworkSelect.add)
+  expect(await tab(back)).toBe(en.homeworkSelect.add)
 
   // and a student and a new homework, inside the dialog
   await page.keyboard.press('Enter')

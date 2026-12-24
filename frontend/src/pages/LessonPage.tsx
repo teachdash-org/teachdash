@@ -1729,11 +1729,8 @@ function LessonView({
     // of the item now shown takes the focus.
     const ended = wasSelecting.current && !selecting
     wasSelecting.current = selecting
-    if (
-      ended &&
-      itemInAddress !== undefined &&
-      document.activeElement === document.body
-    ) {
+    // (WebKit focuses no pressed checkbox: the focus is then already on <main>.)
+    if (ended && itemInAddress !== undefined && focusUnmoved(null)) {
       focusItem.current = { id: itemInAddress, on: 'heading' }
     }
     const target = focusItem.current
