@@ -18,8 +18,8 @@ Run rules for every task that runs tests: every Vitest run sets `VITEST_MAX_WORK
 
 ## 3. Real browser checks
 
-- [ ] 3.1 Playwright in `e2e/adminDialogs.spec.ts` or `e2e/adminTeachers.spec.ts`: the 204 reactivation (focus on "Password reset link" after the swap) and the held deactivation then Back (focus on "Add teacher"); targeted runs of `adminDialogs.spec.ts` (R32-S2, S4, S6) and `adminTeachers.spec.ts` (R4-S11); verify they pass.
-- [ ] 3.2 Run lint, format check, the full unit tests under the unit lock, build and `scripts/check-scenario-coverage.sh --strict`.
+- [x] 3.1 Playwright in `e2e/adminDialogs.spec.ts` or `e2e/adminTeachers.spec.ts`: the 204 reactivation (focus on "Password reset link" after the swap) and the held deactivation then Back (focus on "Add teacher"); targeted runs of `adminDialogs.spec.ts` (R32-S2, S4, S6) and `adminTeachers.spec.ts` (R4-S11); verify they pass.
+- [x] 3.2 Run lint, format check, the full unit tests under the unit lock, build and `scripts/check-scenario-coverage.sh --strict`.
 
 ## 4. After the last slice
 
