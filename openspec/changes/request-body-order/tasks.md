@@ -23,7 +23,13 @@ No stubs and no migrations. Paths are under `backend/src/test/java/com/teachdash
 - [ ] 3.3 `StudentLiveDraftController` calls `.text()` at once.
 - [ ] 3.4 In `live/api/LiveEventAnswerApiTest` and `live/api/LiveAnswerUpdatedApiTest` change only the body argument of the direct service call to a `RequestBodyText` read from a `MockHttpServletRequest` (D15), in a commit of its own that touches only test files. Engineer approves these test changes in the PR. HARD STOP
 - [ ] 3.5 `grep -rnE "import com\.teachdash\.answers\.api\.[A-Z]" backend/src/main/java/com/teachdash --exclude-dir=answers` prints nothing (no other feature imports a class of `answers.api` itself; `answers.api.dto` imports stay).
-- [ ] 3.6 Mutation proof for R4-S4: move the read into `text()` (after the locks), see R4-S4 red, restore; record it in the PR.
+- [ ] 3.6 Mutation checks: apply each one alone, run the named tests, see them red, restore; record the results in the PR.
+  - M1, for each of the nine writes on its own: call `text()` before the lookup (413 before the 404). Red: create `api-errors/R4-S1`; PATCH, item state, return and complete `R4-S2` and `R4-S5`; verdict `R4-S5` and `answers/R10-S16`; comment `R4-S5` and `answers/R12-S13`; submit `R4-S5` and `answers/R2-S13`; wordlist add `R4-S3`. For the item state also: `text()` after `lockWrite` but before `hasItem`, red in `R4-S2`.
+  - M2, 413 after the 409s: call `text()` after the check of `HOMEWORK_LOCKED` (submit, PATCH), `HOMEWORK_NOT_ON_REVIEW` (item state, return, complete), `ANSWER_AUTO_CHECKED` (verdict) and `NO_ATTEMPTS_LEFT` (submit): red in `R4-S2`, the last in `answers/R19-S4`; after `TRANSLATION_NOT_APPLICABLE` (wordlist add): red in `R4-S3`. `ANSWER_CHANGED`, `VOCABULARY_LIMIT_REACHED` and the homework limit need the parsed body, so they cannot come first.
+  - M3, move the read into `text()`, so it happens under the locks: all four cases of `R4-S4` are red.
+  - M4, the limit off by one: 65535 accepted at most, red in the exact 65536 requests; 65537 accepted, red in the 65537 requests (`R4-S1`, `answers/R2-S13`, `R10-S16`, `R12-S13`).
+  - M5, remove the early `return` after `TOO_LONG` in `HomeworkService.parseItemIds`: `homework/R1-S6` is red.
+  - M6, the body text in a log: log the text in `RequestBodyText`, and, on its own, let `toString()` return the text and log the object in `WordlistAddService.add`: `R4-S3` is red in both.
 
 ## 4. Final checks
 
