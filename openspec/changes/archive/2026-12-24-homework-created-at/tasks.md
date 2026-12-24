@@ -23,6 +23,6 @@ No stub and no migration: the endpoints exist, so each test fails at its THEN. C
 
 ## Workflow follow-up
 
-- [ ] Code review gate
-- [ ] Archive the change in the same PR
+- [x] Code review gate
+- [x] Archive the change in the same PR
 - [ ] Mark the PR ready for the final code owner review
