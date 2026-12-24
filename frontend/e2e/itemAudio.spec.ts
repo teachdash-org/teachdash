@@ -1,4 +1,10 @@
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import {
+  expect,
+  test,
+  type Locator,
+  type Page,
+  type Response,
+} from '@playwright/test'
 import en from '../src/i18n/en.json' with { type: 'json' }
 import ru from '../src/i18n/ru.json' with { type: 'json' }
 import { chooseLanguage, createTeacherAndLoginInUi, tabKey } from './accounts'
@@ -1094,10 +1100,10 @@ test('[web-item-audio/R3-S4] The player requests only the metadata and never sta
     baseURL,
     lessonOf(audioItems([{ script: DIALOGUE }], ids)),
   )
-  const statuses: number[] = []
+  const responses: Response[] = []
   page.on('response', (response) => {
     if (new URL(response.url()).pathname === `/api/media/${ids[0]}`) {
-      statuses.push(response.status())
+      responses.push(response)
     }
   })
   await openStudent(page, seed)
@@ -1105,9 +1111,24 @@ test('[web-item-audio/R3-S4] The player requests only the metadata and never sta
   await expect(player).toHaveAttribute('src', `/api/media/${ids[0]}`)
   await expect(player).toHaveAttribute('preload', 'metadata')
   await settle(page)
-  // no request for the file is answered with anything but 200 or 206
-  await expect.poll(() => statuses.length).toBeGreaterThan(0)
-  for (const status of statuses) expect([200, 206]).toContain(status)
+  // no request for the file is answered with anything but 200 or 206. Status 0 is no answer of
+  // the server: it stands for a request the browser cancelled itself, and each one must prove it.
+  await expect
+    .poll(() => responses.filter((response) => response.status() !== 0).length)
+    .toBeGreaterThan(0)
+  for (const response of responses) {
+    if (response.status() !== 0) {
+      expect([200, 206]).toContain(response.status())
+      continue
+    }
+    const request = response.request()
+    await expect
+      .poll(
+        async () =>
+          `${request.method()} ${request.url()} range=${await request.headerValue('range')} failure=${request.failure()?.errorText}`,
+      )
+      .toMatch(/ failure=.*cancel/i)
+  }
   // the element is paused, `autoplay` is false and nothing plays before the student presses play
   expect(
     await player.evaluate((node: HTMLAudioElement) => ({

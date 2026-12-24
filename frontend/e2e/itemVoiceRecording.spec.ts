@@ -1662,6 +1662,20 @@ test('[web-item-voice-recording/R3-S10] The review is operable by keyboard alone
   await seedOne(page, playwright, baseURL)
   await toReviewIn(page)
   const tab = tabKey(browserName)
+  // The walk starts on a settled player: WebKit rebuilds its native controls when the take's
+  // metadata or load error arrives, which drops the focus inside them. The rebuild follows the
+  // event by a frame, hence the two frames of `settle`.
+  await expect
+    .poll(() =>
+      form(page)
+        .locator('audio')
+        .evaluate(
+          (node: HTMLAudioElement) =>
+            node.error !== null || node.readyState >= 1,
+        ),
+    )
+    .toBe(true)
+  await settle(page)
   await form(page).getByText('Your recording', { exact: true }).focus()
   const seen: string[] = []
   for (let step = 0; step < 8 && !seen.includes('Record again'); step++) {

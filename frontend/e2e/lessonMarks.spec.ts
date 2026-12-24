@@ -1299,7 +1299,8 @@ test('[web-content-structure/R20-S13] On phones "Rename" sits under the title ba
     return {
       belowBar: box.top - bar.getBoundingClientRect().bottom,
       inset: box.left - main.left,
-      listGap: list.top - box.bottom,
+      // the row's end, not the button's: the row wraps when its buttons do not fit
+      listGap: list.top - button.parentElement!.getBoundingClientRect().bottom,
     }
   })
   const block = await tokenPx(page, '--space-block')
@@ -1309,7 +1310,7 @@ test('[web-content-structure/R20-S13] On phones "Rename" sits under the title ba
     (await tokenPx(page, '--space-group')) -
     (await tokenPx(page, '--space-inline'))
   expect(Math.abs(place.inset - start), 'Rename').toBeLessThanOrEqual(1)
-  // and the parts come after it, a block gap below
+  // and the parts come after its row, a block gap below
   expect(place.listGap).toBeCloseTo(block, 0)
   await noHorizontalScroll(page, 'outline view')
   // when, in a second run, the editor view is shown
