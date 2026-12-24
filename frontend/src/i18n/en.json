@@ -788,7 +788,9 @@
       "up": "Up",
       "upFor": "Up: {{title}}",
       "down": "Down",
-      "downFor": "Down: {{title}}"
+      "downFor": "Down: {{title}}",
+      "action": "Move",
+      "actionFor": "Move: {{title}}"
     },
     "delete": {
       "action": "Delete",

@@ -1593,6 +1593,10 @@ test('[web-content-items/R8-S1] With no unsaved changes the footer after the edi
     await editor.getByRole('button', { name: /^(Delete|Удалить):/ }).focus()
     await page.keyboard.press('Tab')
     await expect(
+      editor.getByRole('button', { name: /^(Move|Переместить):/ }),
+    ).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(
       editor.getByRole('textbox', { name: bundle.items.editor.titleLabel }),
     ).toBeFocused()
     await page.keyboard.press('Tab')
@@ -2061,7 +2065,7 @@ async function useRussianUi(page: Page) {
   await expect(page.locator('html')).toHaveAttribute('lang', 'ru')
 }
 
-// Where the head's pieces sit: the heading, the icon and the three buttons, and the baselines
+// Where the head's pieces sit: the heading, the icon and the four buttons, and the baselines
 // of the title and of the button words (a zero-size inline box sits on the baseline); and the
 // editor's layout: its inner box (the pane inside its padding, as the pane is scrolled), the
 // item's form with the Title field, the textarea, the footer and "Save", and the "How students
@@ -2134,14 +2138,14 @@ async function headNeed(page: Page) {
   return { need, columnWidth: g.column.w, fits: g.column.w >= need }
 }
 
-test('[web-content-items/R3-S1] The actions sit at the right of the title on its baseline, 4px apart, in the order Up, Down, Delete', async ({
+test('[web-content-items/R3-S1] The actions sit at the right of the title on its baseline, 4px apart, in the order Up, Down, Delete, Move', async ({
   page,
 }) => {
   await openLesson(page, threeItems, '?item=i2')
   // at 80rem and wider with the column at its 40rem cap, whatever the font
   await page.setViewportSize({ width: 1440, height: 800 })
   const buttons = headButtons(page)
-  await expect(buttons).toHaveCount(3)
+  await expect(buttons).toHaveCount(4)
   await expect
     .poll(async () => {
       const f = await headNeed(page)
@@ -2150,11 +2154,11 @@ test('[web-content-items/R3-S1] The actions sit at the right of the title on its
         : `column ${f.columnWidth}px is narrower than the ${f.need}px the head needs`
     })
     .toBe('fits')
-  const names = ['Up: Theory', 'Down: Theory', 'Delete: Theory']
+  const names = ['Up: Theory', 'Down: Theory', 'Delete: Theory', 'Move: Theory']
   for (const [index, name] of names.entries()) {
     await expect(buttons.nth(index)).toHaveAccessibleName(name)
   }
-  await expect(buttons).toHaveText(['Up', 'Down', 'Delete'])
+  await expect(buttons).toHaveText(['Up', 'Down', 'Delete', 'Move'])
   const g = await headGeometry(page)
   // one line: the buttons are right of the identity block and share its first line
   expect(g.buttons[0].x).toBeGreaterThan(g.identity.right)
@@ -2164,62 +2168,74 @@ test('[web-content-items/R3-S1] The actions sit at the right of the title on its
   // 4px apart, in a row, and the group ends at the column's right edge
   expect(g.buttons[1].x - g.buttons[0].right).toBeCloseTo(4, 0)
   expect(g.buttons[2].x - g.buttons[1].right).toBeCloseTo(4, 0)
-  expect(g.buttons[2].right).toBeCloseTo(g.column.right, 0)
+  expect(g.buttons[3].x - g.buttons[2].right).toBeCloseTo(4, 0)
+  expect(g.buttons[3].right).toBeCloseTo(g.column.right, 0)
   // the words sit on the baseline of the title's first line
   for (const baseline of g.wordBaselines) {
     expect(Math.abs(baseline - g.titleBaseline)).toBeLessThanOrEqual(1)
   }
-  // the tab order is Up, Down, Delete
+  // the tab order is Up, Down, Delete, Move
   await tabTo(page, 'Tab', buttons.nth(0))
-  await page.keyboard.press('Tab')
-  await expect(buttons.nth(1)).toBeFocused()
-  await page.keyboard.press('Tab')
-  await expect(buttons.nth(2)).toBeFocused()
+  for (const index of [1, 2, 3]) {
+    await page.keyboard.press('Tab')
+    await expect(buttons.nth(index)).toBeFocused()
+  }
 })
 
-test('[web-content-items/R3-S2] In Russian at 1024 and at 1280 with the tree the actions drop under the title, start-aligned with the icon; with the tree hidden they fit', async ({
+test('[web-content-items/R3-S2] In Russian at 1024 and at 1280 with and without the tree, and in English at 1280 with the tree, the actions drop under the title, start-aligned with the icon; in English with the tree hidden they fit', async ({
   page,
 }) => {
   await openLesson(page, threeItems, '?item=i2')
-  await useRussianUi(page)
-  const theory = ru.items.types.theory.full
   const buttons = headButtons(page)
-  for (const width of [1280, 1024]) {
-    await page.setViewportSize({ width, height: 800 })
-    await expect(buttons).toHaveCount(3)
+  // EH2: the group wraps under the identity block as a whole
+  const expectDropped = async (run: string) => {
+    await expect(buttons).toHaveCount(4)
+    await settle(page)
     const g = await headGeometry(page)
     const f = await headNeed(page)
-    // 1024 is dropped on any font; at 1280 the column is 14px short on the measured fonts,
-    // so the test follows the rule (dropped when the column is narrower than the need)
-    if (width === 1280 && f.fits) {
-      expect(g.buttons[0].x).toBeGreaterThan(g.identity.right)
-      continue
-    }
-    expect(f.fits, `column ${f.columnWidth}px, need ${f.need}px`).toBe(false)
+    expect(f.fits, `${run}: column ${f.columnWidth}px, need ${f.need}px`).toBe(
+      false,
+    )
     // the identity block keeps at least 20rem and the group is a line of its own below it
-    expect(g.identity.w).toBeGreaterThanOrEqual(320)
-    expect(g.buttons[0].y).toBeGreaterThanOrEqual(g.identity.bottom)
-    expect(g.buttons[0].x).toBeCloseTo(g.icon.x, 0)
+    expect(g.identity.w, run).toBeGreaterThanOrEqual(320)
+    expect(g.buttons[0].y, run).toBeGreaterThanOrEqual(g.identity.bottom)
+    expect(g.buttons[0].x, run).toBeCloseTo(g.icon.x, 0)
     for (const b of g.buttons) {
-      expect(Math.abs(b.y - g.buttons[0].y)).toBeLessThan(1)
+      expect(Math.abs(b.y - g.buttons[0].y), run).toBeLessThan(1)
     }
-    expect(g.buttons[1].x - g.buttons[0].right).toBeCloseTo(4, 0)
-    expect(g.buttons[2].x - g.buttons[1].right).toBeCloseTo(4, 0)
+    for (const index of [1, 2, 3]) {
+      expect(g.buttons[index].x - g.buttons[index - 1].right, run).toBeCloseTo(
+        4,
+        0,
+      )
+    }
     // below the identity block by the row gap, and nothing scrolls sideways
-    expect(g.buttons[0].y - g.identity.bottom).toBeCloseTo(4, 0)
+    expect(g.buttons[0].y - g.identity.bottom, run).toBeCloseTo(4, 0)
     expect(
       await page.evaluate(
         () =>
           document.documentElement.scrollWidth -
           document.documentElement.clientWidth,
       ),
+      run,
     ).toBeLessThanOrEqual(0)
+  }
+
+  // English at 1280 with the tree
+  await expectDropped('en 1280 with the tree')
+
+  await useRussianUi(page)
+  const theory = ru.items.types.theory.full
+  for (const width of [1280, 1024]) {
+    await page.setViewportSize({ width, height: 800 })
+    await expectDropped(`ru ${width}`)
   }
   // the names and the order are those of R3-S1, in Russian
   await expect(buttons).toHaveText([
     ru.items.move.up,
     ru.items.move.down,
     ru.items.delete.action,
+    ru.items.move.action,
   ])
   await expect(buttons.nth(0)).toHaveAccessibleName(
     `${ru.items.move.up}: ${theory}`,
@@ -2227,10 +2243,20 @@ test('[web-content-items/R3-S2] In Russian at 1024 and at 1280 with the tree the
   await expect(buttons.nth(2)).toHaveAccessibleName(
     `${ru.items.delete.action}: ${theory}`,
   )
-  // the same item at 1280 with the tree hidden shows R3-S1
+  await expect(buttons.nth(3)).toHaveAccessibleName(
+    `${ru.items.move.action}: ${theory}`,
+  )
+  // Russian wraps with the tree hidden too
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.reload()
   await page.getByRole('button', { name: ru.tree.hide }).click()
+  await expectDropped('ru 1280 without the tree')
+
+  // the same item in English at 1280 with the tree hidden shows R3-S1
+  await page.evaluate(() => localStorage.setItem('teachdash.lang', 'en'))
+  await page.goto('/teacher/courses/c1/lessons/l1?item=i2')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+  await page.getByRole('button', { name: en.tree.hide }).click()
   await expect
     .poll(async () => {
       const f = await headNeed(page)
@@ -2272,14 +2298,14 @@ test('[web-content-items/R3-S5] "Up" is disabled on the first item and "Down" on
 })
 
 // Rewritten by task 6.2 of #119 for the one-column case; the two-column case is R3-S31.
-test('[web-content-items/R3-S27] At 1440 and at 1280 with the tree the head, the Title field, the editor, the footer and "How students see it" share one start-aligned column of at most 40rem, and Delete is level with its right edge', async ({
+test('[web-content-items/R3-S27] At 1440 and at 1280 with the tree the head, the Title field, the editor, the footer and "How students see it" share one start-aligned column of at most 40rem; at 1440 Move is level with its right edge, at 1280 the actions are under the title', async ({
   page,
 }) => {
   await openLesson(page, threeItems, '?item=i2')
   for (const width of [1440, 1280]) {
     const run = `${width}`
     await page.setViewportSize({ width, height: 800 })
-    await expect(headButtons(page)).toHaveCount(3)
+    await expect(headButtons(page)).toHaveCount(4)
     const g = await headGeometry(page)
     const [form, title, text, footer, save, preview] = [
       g.form!,
@@ -2305,13 +2331,17 @@ test('[web-content-items/R3-S27] At 1440 and at 1280 with the tree the head, the
     expect(text.y, run).toBeGreaterThan(title.bottom)
     expect(footer.y, run).toBeGreaterThanOrEqual(text.bottom)
     expect(preview.y, run).toBeGreaterThan(footer.bottom)
-    // and the right edge of "Delete" is level with the right edge of the column
-    expect(g.buttons[2].right, run).toBeCloseTo(g.column.right, 0)
     if (width === 1440) {
+      // the actions are on the title line, and "Move" ends at the column's right edge
+      expect(g.buttons[0].x, run).toBeGreaterThan(g.identity.right)
+      expect(g.buttons[3].right, run).toBeCloseTo(g.column.right, 0)
       // the surface to the right of the column is empty
       expect(g.inner.right - g.column.right, run).toBeGreaterThan(40)
     } else {
       expect(g.column.right, run).toBeCloseTo(g.inner.right, 0)
+      // the actions are under the identity block, start-aligned with the icon
+      expect(g.buttons[0].y, run).toBeGreaterThanOrEqual(g.identity.bottom)
+      expect(g.buttons[0].x, run).toBeCloseTo(g.icon.x, 0)
     }
     // EH1 or EH2 by the column's width (on the machine's fonts), not the pane's
     const need = await headNeed(page)
@@ -2353,7 +2383,7 @@ test('[web-content-items/R3-S31] At 1920 with the tree hidden the head spans the
   // the head spans the editor's inner width, and EH1 by the head's width
   expect(g.column.x).toBeCloseTo(g.inner.x, 0)
   expect(g.column.w).toBeCloseTo(g.inner.w, 0)
-  expect(g.buttons[2].right).toBeCloseTo(g.inner.right, 0)
+  expect(g.buttons[3].right).toBeCloseTo(g.inner.right, 0)
   expect(g.buttons[0].x).toBeGreaterThan(g.identity.right)
   // below it the form on the left and the section on the right, each at least 24rem wide,
   // 2rem apart, with no 40rem cap
@@ -2415,7 +2445,7 @@ test('[web-content-items/R3-S31] At 1920 with the tree hidden the head spans the
   await expect(previewOf(page)).toHaveCount(0)
   const head = await headGeometry(page)
   expect(head.column.w).toBeCloseTo(head.inner.w, 0)
-  expect(head.buttons[2].right).toBeCloseTo(head.inner.right, 0)
+  expect(head.buttons[3].right).toBeCloseTo(head.inner.right, 0)
 })
 
 // R1-S36 resizes between desktop and phone widths, so it runs on the desktop project only.
@@ -3705,6 +3735,8 @@ const upOf = (page: Page) =>
   editorOf(page).getByRole('button', { name: /^Up:/ })
 const downOf = (page: Page) =>
   editorOf(page).getByRole('button', { name: /^Down:/ })
+const moveToOf = (page: Page) =>
+  editorOf(page).getByRole('button', { name: /^Move:/ })
 const rowTexts = (page: Page) => rowsOf(page).allInnerTexts()
 const orderOf = async (page: Page) =>
   (await rowTexts(page)).map((text) => text.match(/Item [ABC]/)?.[0])
@@ -3784,7 +3816,7 @@ test('[web-content-items/R3-S9] After a move to the last position focus goes to 
   await expect(upOf(page)).toBeFocused()
 })
 
-test('[web-content-items/R3-S10] While a move runs repeated presses, "Delete" and every "Add item" are ignored and no button is disabled', async ({
+test('[web-content-items/R3-S10] While a move runs repeated presses, "Delete", "Move" and every "Add item" are ignored and no button is disabled', async ({
   page,
 }) => {
   const held = gate()
@@ -3801,6 +3833,7 @@ test('[web-content-items/R3-S10] While a move runs repeated presses, "Delete" an
   await editorOf(page)
     .getByRole('button', { name: /^Delete:/ })
     .click()
+  await moveToOf(page).click()
   await addOf(page, 'p1').click()
   await addOf(page, 'p2').click()
 
@@ -4047,6 +4080,7 @@ test('[web-content-items/R3-S26] While a part move runs the editor head and ever
   await editorOf(page)
     .getByRole('button', { name: /^Delete:/ })
     .click()
+  await moveToOf(page).click()
   await addOf(page, 'p1').click()
   await addOf(page, 'p2').click()
 
@@ -4063,7 +4097,7 @@ test('[web-content-items/R3-S26] While a part move runs the editor head and ever
 })
 
 // Presses every part action, "Add part", both "Add item" buttons and, when the editor head is
-// there, its three buttons: while the held list answer is pending each one is ignored.
+// there, its four buttons: while the held list answer is pending each one is ignored.
 async function pressEverything(page: Page, withHead: boolean) {
   for (const name of [
     'Rename: Vocabulary',
@@ -4078,6 +4112,7 @@ async function pressEverything(page: Page, withHead: boolean) {
     await upOf(page).click()
     await downOf(page).click()
     await deleteOf(page).click()
+    await moveToOf(page).click()
   }
   await addOf(page, 'p1').click()
   await addOf(page, 'p2').click()
@@ -4491,6 +4526,8 @@ test('[web-content-items/R3-S24] In Russian the head, the dialog and the statuse
   await expect(russian(/^Вверх: Теория$/)).toBeVisible()
   await expect(russian(/^Вниз: Теория$/)).toBeVisible()
   await expect(russian(/^Удалить: Теория$/)).toBeVisible()
+  await expect(russian(/^Переместить: Теория$/)).toBeVisible()
+  await expect(russian(/^Переместить: Теория$/)).toHaveText('Переместить')
   await positionLine(page, 'Элемент 2 из 3 в части «Vocabulary»')
 
   await russian(/^Вниз: Теория$/).click()

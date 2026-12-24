@@ -2208,18 +2208,18 @@ test('[web-content-items/R1-S36] An entry pushed at 360 keeps its marker after w
   expect(seen.location?.search).toBe('')
 })
 
-test('[web-content-items/R3-S3] The phone head has "Delete" before "Up" and "Down" in the tab order', async () => {
+test('[web-content-items/R3-S3] The phone head has "Delete" before "Up", "Down" and "Move" in the tab order', async () => {
   // given the editor view of a middle item
   await phoneTap()
 
-  // then the buttons of the head (not the form's) are Delete, Up, Down in the DOM order
+  // then the buttons of the head (not the form's) are Delete, Up, Down, Move in the DOM order
   const names = within(
     screen.getByRole('region', { name: en.items.editor.label }),
   )
     .getAllByRole('button')
     .filter((button) => !button.closest('form'))
     .map((button) => button.textContent)
-  expect(names).toEqual(['Delete', 'Up', 'Down'])
+  expect(names).toEqual(['Delete', 'Up', 'Down', 'Move'])
 })
 
 // "Vocabulary", "Words" and "Dialogues"; "Words" may be deleted in another tab, after which

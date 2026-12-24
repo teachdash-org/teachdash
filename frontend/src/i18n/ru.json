@@ -802,7 +802,9 @@
       "up": "Вверх",
       "upFor": "Вверх: {{title}}",
       "down": "Вниз",
-      "downFor": "Вниз: {{title}}"
+      "downFor": "Вниз: {{title}}",
+      "action": "Переместить",
+      "actionFor": "Переместить: {{title}}"
     },
     "delete": {
       "action": "Удалить",

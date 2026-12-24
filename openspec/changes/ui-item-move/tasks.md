@@ -4,10 +4,10 @@ A frontend change: no "Failing tests" section and no test review task. Every tes
 
 ## 1. Frontend: the "Move" button in the editor head
 
-- [ ] 1.1 Before the first production-code change, take the "before" crops of the editor head and of a failed "Close all" confirmation into `frontend/screenshots/ui-item-move/before/` (`.agents/zshots.md`); verify the files exist
-- [ ] 1.2 Add `items.move.action` and `actionFor` (`en`, `ru`) and the "Move" button to `ui/EditorPane.tsx` (design D2), then measure first: the head's need against the column in `en` and `ru` at 1024, 1280 (tree shown and hidden) and 1440. Verify the numbers are recorded in the PR; a part of R3-S1, S2 or S27 that proves false is corrected in the delta (the one spec-correction commit before the code review)
-- [ ] 1.3 Update the existing tests of `design.md` "Existing tests the fourth button changes", dropping no assertion, and extend the listed ones with "Move"; verify with Vitest and targeted `desktop-chromium` runs of `items.spec.ts` and a `phone-safari` run of `itemsPhone.spec.ts`
-- [ ] 1.4 Add tests for web-content-items R3-S32; verify they pass
+- [x] 1.1 Before the first production-code change, take the "before" crops of the editor head and of a failed "Close all" confirmation into `frontend/screenshots/ui-item-move/before/` (`.agents/zshots.md`); verify the files exist
+- [x] 1.2 Add `items.move.action` and `actionFor` (`en`, `ru`) and the "Move" button to `ui/EditorPane.tsx` (design D2), then measure first: the head's need against the column in `en` and `ru` at 1024, 1280 (tree shown and hidden) and 1440. Verify the numbers are recorded in the PR; a part of R3-S1, S2 or S27 that proves false is corrected in the delta (the one spec-correction commit before the code review)
+- [x] 1.3 Update the existing tests of `design.md` "Existing tests the fourth button changes", dropping no assertion, and extend the listed ones with "Move"; verify with Vitest and targeted `desktop-chromium` runs of `items.spec.ts` and a `phone-safari` run of `itemsPhone.spec.ts`
+- [x] 1.4 Add tests for web-content-items R3-S32; verify they pass
 
 ## 2. Frontend: the close confirmations follow R50
 

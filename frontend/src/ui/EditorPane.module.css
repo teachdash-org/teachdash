@@ -114,7 +114,7 @@
   gap: var(--space-adjacent);
 }
 
-/* Phones: "Up" and "Down" on the line below "Delete", `--space-adjacent` apart. */
+/* Phones: "Up", "Down" and "Move" on the line below "Delete", `--space-adjacent` apart. */
 .moves {
   display: flex;
   flex: 1 0 100%;

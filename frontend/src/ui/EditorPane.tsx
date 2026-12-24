@@ -97,7 +97,8 @@ export type EditorView =
       formKey?: string
     }
 
-// The actions of the head: "Up" and "Down" move the item, "Delete" opens the page's dialog.
+// The actions of the head: "Up" and "Down" move the item, "Delete" and "Move" (`onMoveTo`, to
+// another part, lesson or course) open the page's dialogs.
 // The page reads the buttons through the refs to give focus (R3-S8, R3-S9, R3-S15). The
 // form's: `onSave` is its submit, given the form (not called while the type's Editor is busy
 // or a Save runs; given the check the type's Editor registered, which the page runs once the
@@ -111,6 +112,7 @@ export type EditorView =
 export type EditorActions = {
   onMove?: (direction: 'up' | 'down') => void
   onDelete?: () => void
+  onMoveTo?: () => void
   onSave?: (
     form: HTMLFormElement,
     fromBanner?: boolean,
@@ -126,13 +128,14 @@ export type EditorActions = {
   registerUp?: (element: HTMLButtonElement | null) => void
   registerDown?: (element: HTMLButtonElement | null) => void
   registerDelete?: (element: HTMLButtonElement | null) => void
+  registerMoveTo?: (element: HTMLButtonElement | null) => void
 }
 
 // The head of the open item: the type icon, the heading and the position line, then the
-// word buttons in the visual order "Up", "Down", "Delete". They sit at the right on the
+// word buttons in the visual order "Up", "Down", "Delete", "Move". They sit at the right on the
 // title's baseline when the column has room for the identity block's minimum, else they
 // wrap under it (EH1, EH2). On phones "Delete" is at the right of the title's first line and
-// "Up" and "Down" are on the line below, in that order in the DOM too (EV1, EV2).
+// "Up", "Down" and "Move" are on the line below, in that order in the DOM too (EV1, EV2).
 function EditorHead({
   item,
   partTitle,
@@ -189,6 +192,16 @@ function EditorHead({
       {t('items.delete.action')}
     </Button>
   )
+  const moveToButton = (
+    <Button
+      ref={(element) => actions.registerMoveTo?.(element)}
+      variant="muted"
+      ariaLabel={t('items.move.actionFor', { title: heading })}
+      onClick={() => actions.onMoveTo?.()}
+    >
+      {t('items.move.action')}
+    </Button>
+  )
   return (
     <div className={styles.head}>
       <div className={styles.identity}>
@@ -221,6 +234,7 @@ function EditorHead({
           <div className={styles.moves}>
             {upButton}
             {downButton}
+            {moveToButton}
           </div>
         </>
       ) : (
@@ -228,6 +242,7 @@ function EditorHead({
           {upButton}
           {downButton}
           {deleteButton}
+          {moveToButton}
         </div>
       )}
     </div>
