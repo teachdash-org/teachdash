@@ -631,6 +631,43 @@ async function ringOf(
   }, handles as never)
 }
 
+// The group hint above the questions: its lines as the browser breaks them, its width and the
+// width of the column it stands in.
+function readGroupHint(page: Page, lang: Lang) {
+  return blockOf(page, 1, lang)
+    .locator('xpath=ancestor::fieldset[1]')
+    .evaluate((group: Element) => {
+      const hint = document.getElementById(
+        group.getAttribute('aria-describedby')!,
+      )!
+      const lines = new Map<number, string>()
+      const walker = document.createTreeWalker(hint, NodeFilter.SHOW_TEXT)
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const value = node.textContent ?? ''
+        for (let at = 0; at < value.length; at++) {
+          const range = document.createRange()
+          range.setStart(node, at)
+          range.setEnd(node, at + 1)
+          const top = Math.round(range.getBoundingClientRect().top)
+          lines.set(top, (lines.get(top) ?? '') + value[at])
+        }
+      }
+      return {
+        lines: [...lines.values()].map((line) => line.trim()),
+        width: hint.getBoundingClientRect().width,
+        column: hint.parentElement!.getBoundingClientRect().width,
+      }
+    })
+}
+
+async function expectHintLines(page: Page, lang: Lang, fillsColumn: boolean) {
+  const hint = await readGroupHint(page, lang)
+  expect(hint.lines.length, 'the hint wraps').toBeGreaterThan(1)
+  for (const line of hint.lines)
+    expect(line.length, `the hint line "${line}"`).toBeLessThanOrEqual(80)
+  if (fillsColumn) near(hint.width, hint.column)
+}
+
 const touches = (a: Rect, b: Rect) =>
   a.x < right(b) && right(a) > b.x && a.y < bottom(b) && bottom(a) > b.y
 
@@ -895,6 +932,8 @@ for (const run of layoutRuns) {
 
     // when the editor is shown, then the layout is the one of the width of the container
     const side = run.side
+    // the hint holds at most 80 characters a line, and at 360 fills its column
+    await expectHintLines(page, lang, run.width === 360)
     await expectLayout(side)
     await expectSpacing()
     test.info().annotations.push({
@@ -971,6 +1010,7 @@ for (const run of layoutRuns) {
       })
       expect(hidden.display).toBe('grid')
       near(hidden.container.width, 691, 2)
+      await expectHintLines(page, lang, false)
     }
   })
 }

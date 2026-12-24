@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChoiceInput } from '../../ui/Choice'
 import { ResultRow, ResultRows } from '../../ui/ResultRows'
@@ -154,15 +154,6 @@ function TrueFalseView({
     picks: (string | null)[] | null
     changed: readonly number[]
   }>({ errors, picks: null, changed: [] })
-  // The frame focuses the first marked fieldset in the commit that applies `errors`, which also
-  // draws the messages and so leaves the layout dirty. WebKit then defers the scroll of that
-  // focus until a later layout and sometimes drops it. Reading the layout here, in the child's
-  // effect that runs before the frame's, settles it first (the test View does the same).
-  const view = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => {
-    void view.current?.offsetHeight
-  }, [errors])
-
   const latest = useRef({ answer, onAnswer })
   useEffect(() => {
     latest.current = { answer, onAnswer }
@@ -223,7 +214,7 @@ function TrueFalseView({
   }
 
   return (
-    <div className={styles.view} ref={view}>
+    <div className={styles.view}>
       {statements.map((statement, index) => {
         const marked =
           controlled &&
