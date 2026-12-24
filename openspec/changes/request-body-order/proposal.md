@@ -24,6 +24,7 @@ All questions were answered by the main agent; nothing was asked of the engineer
 - **D13** The 413 of an own item comes before `HOMEWORK_LOCKED` and `NO_ATTEMPTS_LEFT` (`answers` R19-S4 already holds the second and does not change). *(decided by the main agent on the engineer's delegation)*
 - **D14** `api-errors` R4 names nine writes and the one exception. It is not a rule for every endpoint: `@RequestBody` endpoints have no limit; media and import uploads have their own order. *(decided by the main agent on the engineer's delegation)*
 - **D15** Two approved tests, in `LiveEventAnswerApiTest` and `LiveAnswerUpdatedApiTest`, call `AnswerService.submit` and `AnswerCommentService.set` directly with a `String`. In pass 2 only the body argument of these two calls changes, to a `RequestBodyText`; no assertion changes. A fresh `reviewer` checks the test diff and the tests gate is requested again. A `String` overload kept only for tests was rejected. *(decided by the main agent on the engineer's delegation)*
+- **D16** No `item-wordlist` delta: "read" in main `item-wordlist` R3 ("400 body (read after it)") and R3-S13 means parsed. The bytes are taken before the access checks, on main too, and the observable order is the one the spec states. *(decided by the main agent on the engineer's delegation)*
 
 ## Research angles
 

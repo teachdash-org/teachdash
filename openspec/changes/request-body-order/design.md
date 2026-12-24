@@ -64,7 +64,13 @@ The `String body` parameter becomes `RequestBodyText body` in the nine writes:
 
 ### No lock while the body arrives
 
-The controllers call `read` as an argument of the service call, so it completes before the transactional proxy is entered. There is no transaction on any controller. `api-errors` R4-S4 holds this with three held requests (homework PATCH against a delete, comment PUT against an unassign, submit against a lesson close): each starts a request, waits until a server thread is inside `readNBytes` called from `com.teachdash`, and then runs a write that needs the same rows. `Expect: 100-continue` is not used as the signal: Tomcat answers it before the servlet reads. Mutation proof: move the read into `text()`, so it happens after the locks; the delete, the unassign and the close then block and R4-S4 is red.
+The controllers call `read` as an argument of the service call, so it completes before the transactional proxy is entered. There is no transaction on any controller. `api-errors` R4-S4 holds this with four held requests (homework PATCH against a delete, comment PUT against an unassign, submit against a lesson close, homework PATCH against the deactivation of its teacher, which answers 204 while the body is unsent and leaves the held request 401): each starts a request, waits until a server thread is inside `readNBytes` called from `com.teachdash`, and then runs a write that needs the same rows. `Expect: 100-continue` is not used as the signal: Tomcat answers it before the servlet reads. Mutation proof: move the read into `text()`, so it happens after the locks; the delete, the unassign, the close and the deactivation then block and R4-S4 is red.
+
+All nine writes take the already-read `RequestBodyText` as a parameter, so the four held cases stand for all of them. A database connection held without a lock while the body arrives is excluded too: no transaction exists before the service call.
+
+### "Read" in `item-wordlist` R3 means parsed
+
+Main `item-wordlist` R3 says "400 body (read after it)" and R3-S13 "The body is read after the access checks". There "read" means parsed: the bytes are taken before the access checks, on `main` too (`WordlistAddController`), and the observable order is the one the spec states. No delta (D16).
 
 ### Races (D9)
 
