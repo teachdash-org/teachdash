@@ -15,7 +15,14 @@
   margin: 0;
 }
 
-/* A field stays at the bottom, so its control keeps the usual gap to what follows. */
-.space > div:only-child {
-  margin-block-start: auto;
+/* A field sits at the bottom, so its control keeps the usual gap to what follows. The margin is
+   the min-height less the field without an error, not auto: the error must not move the field. */
+.space > div:only-child:has(> label) {
+  margin-block-start: calc(
+    max(
+        1lh + var(--space-adjacent) + var(--control-height),
+        2lh + 2 * var(--space-group)
+      ) -
+      (1lh + var(--space-adjacent) + var(--control-height))
+  );
 }

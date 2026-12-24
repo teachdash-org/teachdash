@@ -193,3 +193,8 @@ test('a save answer that is not an item is rejected', async () => {
     updateItem('1', '2', '3', '4', { version: 1, title: null, payload: {} }),
   ).rejects.toThrow('not an item')
 })
+
+test('an item with an empty id is rejected', async () => {
+  answer([{ ...valid, id: '' }])
+  await expect(listItems('c 1', 'l1', 'p2')).rejects.toThrow('not an item')
+})

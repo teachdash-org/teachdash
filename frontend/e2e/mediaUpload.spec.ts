@@ -10,6 +10,7 @@ import ru from '../src/i18n/ru.json' with { type: 'json' }
 import {
   installFakeXhr,
   xhrAnswer,
+  xhrAnswerText,
   xhrCount,
   xhrFail,
   xhrProgress,
@@ -28,7 +29,8 @@ const LIMITS = {
   quotaBytes: 1073741824,
 }
 
-type Answer = typeof LIMITS | number | 'hold'
+// An object that is not limits stands for a malformed 200.
+type Answer = typeof LIMITS | number | 'hold' | object
 
 const PNG_BASE64 =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
@@ -1402,6 +1404,77 @@ test.describe('web-media R3 errors and limits', () => {
     })
   }
 
+  const notLimits: Array<[string, object]> = [
+    ['an empty object', {}],
+    [
+      'a maxBytes that is not a number',
+      { ...LIMITS, image: { ...LIMITS.image, maxBytes: '10485760' } },
+    ],
+    ['a usedBytes that is not a number', { ...LIMITS, usedBytes: '1' }],
+    ['a quotaBytes that is not a number', { ...LIMITS, quotaBytes: null }],
+    [
+      'types that are not a list of strings',
+      { ...LIMITS, image: { ...LIMITS.image, types: [1, 2] } },
+    ],
+  ]
+
+  // Lets the page take an answered limits request.
+  const settleLimits = (page: Page) =>
+    page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 300)))
+
+  for (const [what, body] of notLimits) {
+    test(`[web-media/R3-S3] A limits answer with ${what} does not block an upload`, async ({
+      page,
+    }) => {
+      // given the limits request answering 200 with a body that is not limits
+      const answered = page.waitForResponse('**/api/teacher/media/limits')
+      await setup(page, [IMAGE], { limits: [body] })
+      const control = group(page, en.media.upload.labelImage)
+      await answered
+      await settleLimits(page)
+
+      // then the text names the formats only, with no banner and no library line
+      await expect(
+        control.getByText('JPEG, PNG, WebP or GIF.', { exact: true }),
+      ).toBeVisible()
+      await expect(control.getByText(/Library/)).toHaveCount(0)
+      await expect(alertOf(control)).toHaveCount(0)
+
+      // and a picked file is sent, and the server's answer still applies
+      await fileInput(control).setInputFiles(png())
+      await expect.poll(() => xhrCount(page)).toBe(1)
+      await xhrAnswer(page, 0, 413, {}, 'text/html')
+      await expect(alertOf(control)).toHaveText('The file is too large')
+    })
+
+    test(`[web-media/R3-S3] A limits refresh answered with ${what} keeps the last line and limits`, async ({
+      page,
+    }) => {
+      const limits = await setup(page, [IMAGE], { limits: [LIMITS, body] })
+      const control = group(page, en.media.upload.labelImage)
+      await expect(control.getByText('Library: 120 MB of 1 GB')).toBeVisible()
+
+      // when an upload succeeds and the limits are requested again
+      const answered = page.waitForResponse('**/api/teacher/media/limits')
+      await fileInput(control).setInputFiles(png())
+      await expect.poll(() => xhrCount(page)).toBe(1)
+      await xhrAnswer(page, 0, 201, RESULT)
+      await answered
+      await settleLimits(page)
+      expect(limits.count()).toBe(2)
+
+      // then the success line, the last library line and the last limits stay
+      await expect(control.getByText(/Uploaded: photo.png/)).toBeVisible()
+      await expect(control.getByText('Library: 120 MB of 1 GB')).toBeVisible()
+      await expect(control.getByText(/up to 10\sMB/)).toBeVisible()
+      await expect(fileInput(control)).toHaveAttribute(
+        'accept',
+        'image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif',
+      )
+      await expect(alertOf(control)).toHaveCount(0)
+    })
+  }
+
   for (const lang of ['en', 'ru'] as const) {
     const texts = {
       en: { image: 'Use JPEG, PNG, WebP or GIF', audio: 'Use MP3 or M4A' },
@@ -1701,6 +1774,50 @@ test.describe('web-media R3 errors and limits', () => {
       await expect(control.getByText(/Uploaded: /)).toBeVisible()
     }
   })
+
+  for (const [what, text] of [
+    ['is not JSON', '<html></html>'],
+    ['has no id', JSON.stringify({ ...RESULT, id: undefined })],
+    ['has an empty id', JSON.stringify({ ...RESULT, id: '' })],
+    [
+      'has a sizeBytes that is not a number',
+      JSON.stringify({ ...RESULT, sizeBytes: '1258291' }),
+    ],
+  ]) {
+    test(`[web-media/R3-S9] A 201 whose body ${what} shows the generic error with a retry`, async ({
+      page,
+    }) => {
+      await setup(page, [IMAGE])
+      const control = group(page, en.media.upload.labelImage)
+      await fileInput(control).setInputFiles(png())
+      await expect.poll(() => xhrCount(page)).toBe(1)
+
+      // when the answer is a 201 that is not the uploaded media
+      await xhrAnswerText(page, 0, 201, text)
+
+      // then the generic error shows, not the lost connection, and nothing is done
+      await expect(alertOf(control)).toHaveText(
+        'The file could not be uploaded. Try again.',
+      )
+      await expect(
+        control.getByText('photo.png', { exact: true }),
+      ).toBeVisible()
+      await expect(control.getByText(en.media.upload.errorNetwork)).toHaveCount(
+        0,
+      )
+      await expect(control.getByText(/Uploaded: /)).toHaveCount(0)
+      expect((await log(page)).uploaded).toEqual([])
+
+      // and "Try again" sends the same Blob again and ends in the success
+      const first = await xhrSent(page, 0)
+      await control.getByRole('button', { name: en.ui.tryAgain }).click()
+      await expect.poll(() => xhrCount(page)).toBe(2)
+      expect((await xhrSent(page, 1)).fileSize).toBe(first.fileSize)
+      await xhrAnswer(page, 1, 201, RESULT)
+      await expect(control.getByText(/Uploaded: /)).toBeVisible()
+      expect((await log(page)).uploaded).toHaveLength(1)
+    })
+  }
 
   test('[web-media/R3-S10] An error clears when the next file is taken', async ({
     page,

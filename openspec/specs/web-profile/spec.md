@@ -94,9 +94,10 @@ The profile form SHALL have required name and time zone fields with the current 
 - **AND** the fields keep what the user typed, the header keeps the old name, and the form can be submitted again
 
 #### Scenario: web-profile/R2-S6 Save that fails for another reason
-- **GIVEN** a save fails with a network error, a 500, or a 403 with code `CSRF_INVALID`, one at a time
+- **GIVEN** a save fails with a network error, a 500, or a 403 with code `CSRF_INVALID`, or is answered 200 with a body that is not a user (web-auth/R2-S7), one at a time
 - **WHEN** the teacher presses "Save"
 - **THEN** each time a translated error is shown, the login page is not shown, the header keeps the old name, and the form can be submitted again
+- **AND** after the 200 that is not a user the fields keep what the teacher typed and no success message is shown
 
 #### Scenario: web-profile/R2-S7 Stored time zone the browser does not list
 - **GIVEN** a logged-in teacher with stored time zone "Europe/Kiev", and a browser whose list of time zones (stubbed in the test) does not contain it

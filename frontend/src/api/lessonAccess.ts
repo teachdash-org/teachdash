@@ -1,4 +1,5 @@
 import { apiRequest } from './client'
+import { toId } from './toId'
 
 // A course lesson with its access for one student. `openedAt` is the ISO instant the lesson
 // was opened for them, or null while it is closed.
@@ -12,9 +13,10 @@ export type StudentLesson = {
 
 function toLesson(raw: unknown): StudentLesson {
   const item = raw as Record<string, unknown> | null
+  const id = toId(item?.id)
   if (
-    (typeof item?.id !== 'string' && typeof item?.id !== 'number') ||
-    typeof item.title !== 'string' ||
+    id === undefined ||
+    typeof item?.title !== 'string' ||
     typeof item.position !== 'number' ||
     typeof item.open !== 'boolean' ||
     (item.openedAt !== null &&
@@ -24,7 +26,7 @@ function toLesson(raw: unknown): StudentLesson {
     throw new Error('Response is not a student lesson')
   }
   return {
-    id: String(item.id),
+    id,
     title: item.title,
     position: item.position,
     open: item.open,
@@ -101,14 +103,15 @@ export type LessonStudent = { id: string; name: string; open: boolean }
 
 function toLessonStudent(raw: unknown): LessonStudent {
   const item = raw as Record<string, unknown> | null
+  const id = toId(item?.id)
   if (
-    (typeof item?.id !== 'string' && typeof item?.id !== 'number') ||
-    typeof item.name !== 'string' ||
+    id === undefined ||
+    typeof item?.name !== 'string' ||
     typeof item.open !== 'boolean'
   ) {
     throw new Error('Response is not a student of a lesson')
   }
-  return { id: String(item.id), name: item.name, open: item.open }
+  return { id, name: item.name, open: item.open }
 }
 
 function lessonForAllPath(courseId: string, lessonId: string) {

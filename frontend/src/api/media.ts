@@ -8,6 +8,7 @@ import {
   readCookie,
 } from './client'
 import { ACCEPT } from './headers'
+import { toId } from './toId'
 
 export type UploadedMedia = {
   id: string
@@ -23,11 +24,34 @@ export type MediaLimits = {
   quotaBytes: number
 }
 
+function isTypeLimits(value: unknown): boolean {
+  const limits = value as Record<string, unknown> | null | undefined
+  return (
+    Number.isFinite(limits?.maxBytes) &&
+    Array.isArray(limits?.types) &&
+    limits.types.every((type) => typeof type === 'string')
+  )
+}
+
+// No range check: the backend may answer 0, or a use above the quota.
+function toLimits(value: unknown): MediaLimits {
+  const body = value as Record<string, unknown> | null | undefined
+  if (
+    !isTypeLimits(body?.image) ||
+    !isTypeLimits(body?.audio) ||
+    !Number.isFinite(body?.usedBytes) ||
+    !Number.isFinite(body?.quotaBytes)
+  ) {
+    throw new Error('Response is not media limits')
+  }
+  return body as MediaLimits
+}
+
 export async function getMediaLimits(
   signal?: AbortSignal,
 ): Promise<MediaLimits> {
   const response = await apiRequest('teacher/media/limits', { signal })
-  return (await response.json()) as MediaLimits
+  return toLimits(await response.json())
 }
 
 function abortError(signal: AbortSignal): unknown {
@@ -40,18 +64,25 @@ function networkError(cause?: unknown): ApiError {
 }
 
 function toUploaded(text: string): UploadedMedia {
-  const body = JSON.parse(text) as Record<string, unknown>
+  const body = JSON.parse(text) as Record<string, unknown> | null
+  const id = toId(body?.id)
+  const sizeBytes = body?.sizeBytes
+  if (id === undefined || !Number.isFinite(sizeBytes)) {
+    throw new Error('Response is not uploaded media')
+  }
+  const { kind, contentType } = body as Record<string, unknown>
   return {
-    id: body.id as string,
-    kind: body.kind as string,
-    contentType: body.contentType as string,
-    sizeBytes: body.sizeBytes as number,
+    id,
+    kind: typeof kind === 'string' ? kind : '',
+    contentType: typeof contentType === 'string' ? contentType : '',
+    sizeBytes: sizeBytes as number,
   }
 }
 
 // Sends one file as multipart part `file`. XHR, because `fetch` reports no upload progress.
 // Rejects with the abort reason (not an `ApiError`) on abort, and with the shared `ApiError`
-// otherwise; no status means the network failed.
+// otherwise; no status means the network failed. A 2xx that is not the media carries its status:
+// the file arrived, so it must not read as a lost connection.
 export function uploadMedia(
   endpoint: string,
   file: Blob,
@@ -113,7 +144,15 @@ export function uploadMedia(
           const uploaded = toUploaded(xhr.responseText)
           finish(() => resolve(uploaded))
         } catch (cause) {
-          finish(() => reject(networkError(cause)))
+          finish(() =>
+            reject(
+              new ApiError({
+                message: i18n.t('errors.generic'),
+                status: xhr.status,
+                cause,
+              }),
+            ),
+          )
         }
         return
       }

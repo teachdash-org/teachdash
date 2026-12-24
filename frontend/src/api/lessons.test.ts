@@ -160,3 +160,8 @@ test('a lesson is copied by a POST to the target course with the source id', asy
   })
   expect(JSON.parse(call.body)).toEqual({ sourceLessonId: '7' })
 })
+
+test('a lesson with an empty id is rejected', async () => {
+  answer([{ ...valid, id: '' }])
+  await expect(listLessons('1')).rejects.toThrow('not a lesson')
+})
