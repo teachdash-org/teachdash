@@ -1,0 +1,166 @@
+/* The Voice recording View (web-item-voice-recording R1-S7): the prompt, the text to read aloud
+   in a sunken box and the recorder part, `--space-group` apart at every width. */
+.view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-group);
+  min-inline-size: 0;
+}
+
+/* The line shown for a blank prompt (as the Written answer View's). */
+.empty {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-base);
+  line-height: var(--line-height);
+  text-wrap: pretty;
+}
+
+/* The text to read aloud: the label (600) over the text, in a sunken box. A box is a fill plus
+   a divider (design-code "Space and shape"), so it still reads on the preview's own sunken
+   surface, where the fill alone would vanish. */
+.read {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-adjacent);
+  min-inline-size: 0;
+  padding: var(--space-group);
+  border: var(--border-width) solid var(--color-divider);
+  border-radius: var(--radius);
+  background: var(--color-surface-sunken);
+}
+
+.readLabel {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: var(--weight-strong);
+  line-height: var(--line-height);
+}
+
+/* The limit line and the note: muted, `--text-base`. */
+.muted {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-base);
+  line-height: var(--line-height);
+  text-wrap: pretty;
+}
+
+/* The recorder part of the preview: the disabled "Record" and its note in one column,
+   `--space-group` apart like the other parts of the View; the button keeps its natural width. */
+.recorder {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-group);
+  min-inline-size: 0;
+}
+
+/* The student's recorder: the Panel takes the column's width (up to `--content-width`). */
+.student {
+  min-inline-size: 0;
+}
+
+/* A line of the state's own text in the Panel. */
+.text {
+  margin: 0;
+  font-size: var(--text-base);
+  line-height: var(--line-height);
+  text-wrap: pretty;
+}
+
+/* The microphone icon and the word "Recording" (status is the icon and the word, no pulse). */
+.recording {
+  display: flex;
+  align-items: center;
+  gap: var(--space-inline);
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: var(--weight-strong);
+  line-height: var(--line-height);
+}
+
+/* The elapsed time and the time left on one row; the numbers are tabular so the row is steady. */
+.times {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-inline);
+  align-self: stretch;
+  font-variant-numeric: tabular-nums;
+}
+
+.elapsed {
+  font-size: var(--text-large);
+  font-weight: var(--weight-strong);
+  line-height: var(--line-height-large);
+}
+
+.times .muted {
+  font-size: var(--text-base);
+}
+
+/* "Your recording" over its length, the player and the buttons. */
+.reviewLabel {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: var(--weight-strong);
+  line-height: var(--line-height);
+}
+
+.player {
+  display: block;
+  inline-size: 100%;
+}
+
+/* A neutral note with its icon: plain text (the hidden region announces it), the look of the
+   neutral status message. */
+.note {
+  display: grid;
+  grid-template-columns: var(--icon-size) minmax(0, 1fr);
+  align-items: start;
+  align-self: stretch;
+  gap: var(--space-inline);
+  margin: 0;
+  padding: var(--space-group);
+  border-radius: var(--radius);
+  background: var(--color-neutral-background);
+  color: var(--color-neutral-text);
+  overflow-wrap: anywhere;
+}
+
+.note > svg {
+  margin-block-start: calc((1lh - var(--icon-size)) / 2);
+}
+
+.note > span {
+  text-wrap: pretty;
+}
+
+/* The upload under the buttons: its text, then the bar, the percent and "Cancel" in one row
+   (the look of `MediaUpload`'s row). Errors take the same place, so the buttons never move. */
+.upload {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  gap: var(--space-adjacent);
+}
+
+.progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-group);
+}
+
+.bar {
+  flex: 1 1 var(--name-min-width);
+  min-inline-size: 0;
+}
+
+.percent {
+  min-inline-size: 4ch;
+  font-size: var(--text-small);
+  font-variant-numeric: tabular-nums;
+}

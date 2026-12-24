@@ -1,0 +1,18 @@
+/* The Voice recording editor: the Task area, the text area and the time-limit input,
+   `--space-block` apart as the fields of a form are, and `--space-block` from what follows. */
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-block);
+  min-inline-size: 0;
+  margin: 0 0 var(--space-block);
+}
+
+/* The time-limit input is `--answer-width` wide (a number of at most three digits), the label
+   and the hint keep the width of the column. */
+.limit input {
+  flex: none;
+  box-sizing: border-box;
+  inline-size: var(--answer-width);
+  max-inline-size: 100%;
+}

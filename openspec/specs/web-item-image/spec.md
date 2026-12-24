@@ -17,7 +17,7 @@ The client SHALL register the type `image` (sixteenth entry, group "Material"; a
 - **WHEN** the entry of `image` is read, `initialPayload` is called with "en" and "ru" and `draftPayload` is called twice
 - **THEN** it is the sixteenth entry (index 15, appended last), its names are the keys `items.types.image.short`, `.full` and `.description` ("Image", "Image", "A picture with a caption."; «Картинка», «Изображение», «Картинка с подписью.») and its icon is `tImage`
 - **AND** `initialPayload` returns `null`, each call of `draftPayload` returns a new object with no `mediaId`, `draftFocus` is `'editor'`, and the entry has no `answerBody`, no `check` and no `AnswerResult`
-- **AND** the picker lists it in the group "Material" after "Theory" and before "Video", and it is not the last entry of the picker ("Picture labels" is)
+- **AND** the picker lists it in the group "Material" after "Theory" and before "Video", and it is not the last entry of the picker ("Voice recording" is)
 
 #### Scenario: web-item-image/R1-S2 A pick opens a draft with the upload control first and focus on "Choose file"
 - **GIVEN** the lesson page of a course with the content language `en`, a part with no item and the picker open, UI language `en`, and in a second run `ru`

@@ -286,6 +286,34 @@ test('[web-auth/R2-S7] Failure to load the user is not a logout', async () => {
   }
 })
 
+test.each([
+  ['no id', { name: 'Anna', role: 'TEACHER' }],
+  ['an unknown role', { id: '1', name: 'Anna', role: 'GUEST' }],
+  ['no name', { id: '1', role: 'TEACHER' }],
+])(
+  '[web-auth/R2-S7] A 200 that is not a user is the startup error (%s)',
+  async (_, body) => {
+    // given
+    fetchMock.mockResolvedValueOnce(Response.json(body))
+    fetchMock.mockResolvedValueOnce(userResponse('TEACHER'))
+
+    // when
+    open('/teacher')
+
+    // then
+    expect(await screen.findByText(en.startup.error)).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: en.login.title })).toBeNull()
+
+    // when the backend has recovered
+    fireEvent.click(screen.getByRole('button', { name: en.ui.tryAgain }))
+
+    // then
+    expect(
+      await screen.findByRole('heading', { name: en.rail.courses }),
+    ).toBeTruthy()
+  },
+)
+
 // The first check fails; each retry is held until `answer` gives it a response.
 function heldStartup() {
   const held: Array<(response: Response) => void> = []
@@ -697,6 +725,24 @@ test('[web-auth/R1-S6] Network error or rejected CSRF check', async () => {
     ).toBe(false)
     view.unmount()
   }
+})
+
+test('[web-auth/R1-S6] A login answered 200 with a body that is not a user', async () => {
+  // given
+  backend({ 'auth/login': () => Response.json({ id: '1', role: 'TEACHER' }) })
+  open('/login')
+
+  // when
+  await submitLogin()
+
+  // then
+  expect((await screen.findByRole('alert')).textContent).toBe(en.errors.generic)
+  expect(screen.getByRole('heading', { name: en.login.title })).toBeTruthy()
+  expectFormReset()
+
+  // and the form can be submitted again
+  await submitLogin()
+  await waitFor(() => expect(loginCalls()).toHaveLength(2))
 })
 
 test('[web-auth/R4-S2] Logout with an already ended session', async () => {

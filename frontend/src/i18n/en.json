@@ -763,7 +763,8 @@
     },
     "placeholder": {
       "theory": "Theory text goes here.",
-      "free-text": "Write the task for students here."
+      "free-text": "Write the task for students here.",
+      "voice-recording": "Describe what students should record."
     },
     "editor": {
       "label": "Item",
@@ -1563,6 +1564,90 @@
         "script": {
           "TOO_LONG": "The script is longer than {{max}} characters. Shorten it."
         }
+      }
+    },
+    "voiceRecording": {
+      "promptLabel": "Task",
+      "textLabel": "Text to read aloud (optional)",
+      "limitLabel": "Time limit in seconds",
+      "limitHint": "A whole number from {{min, number}} to {{max, number}} (up to 3 minutes).",
+      "errors": {
+        "prompt": {
+          "REQUIRED": "Enter the task.",
+          "TOO_LONG": "The task is longer than {{max, number}} characters. Shorten it."
+        },
+        "text": {
+          "TOO_LONG": "The text to read aloud is longer than {{max, number}} characters. Shorten it."
+        },
+        "timeLimitSeconds": {
+          "REQUIRED": "Enter the time limit.",
+          "INVALID_FORMAT": "Enter a whole number of seconds from {{min, number}} to {{max, number}}."
+        },
+        "tooLarge": "The recording is larger than {{limit}}. Record again and keep it shorter.",
+        "tooLargeNoLimit": "The recording is too large. Record again and keep it shorter.",
+        "quota": "There is no space left for your answer files. Tell your teacher.",
+        "format": "This browser's recording format is not accepted. Record again, or open the lesson in another browser.",
+        "network": "The connection was lost. The recording was not uploaded. Press “{{use}}” to try again.",
+        "generic": "The recording could not be uploaded. Press “{{use}}” to try again.",
+        "notFound": "This lesson is closed or no longer available to you. Reload the page to see what changed."
+      },
+      "view": {
+        "textLabel": "Read aloud",
+        "limit": "You can record up to {{time}}.",
+        "previewNote": "Students record their answer here.",
+        "replaces": "You already sent a recording. A new one replaces it."
+      },
+      "duration": {
+        "minutes_one": "{{count}} minute",
+        "minutes_other": "{{count}} minutes",
+        "seconds_one": "{{count}} second",
+        "seconds_other": "{{count}} seconds",
+        "minutesUpTo_one": "{{count}} minute",
+        "minutesUpTo_other": "{{count}} minutes",
+        "secondsUpTo_one": "{{count}} second",
+        "secondsUpTo_other": "{{count}} seconds"
+      },
+      "record": "Record",
+      "stop": "Stop",
+      "unsupported": "This browser cannot record audio. Open the lesson in an up-to-date Chrome, Edge, Firefox or Safari.",
+      "asking": "Waiting for the microphone. Allow it in the browser prompt.",
+      "cancel": "Cancel",
+      "denied": "The microphone is blocked for this site. Open the site settings next to the address, set Microphone to Allow, then press “{{retry}}”. On a phone, also check the browser's microphone permission in the system settings.",
+      "noMic": "No microphone was found, or another app is using it. Connect a microphone or close the other app, then press “{{retry}}”.",
+      "recording": {
+        "label": "Recording",
+        "left": "{{time}} left",
+        "progress": "Time used"
+      },
+      "announce": {
+        "started": "Recording started. You can record up to {{time}}.",
+        "stopped": "Recording stopped. {{time}} recorded.",
+        "left": "{{time}} left"
+      },
+      "limitReached": "Time limit reached. Your recording is kept.",
+      "interrupted": "The microphone stopped working. The part you recorded is kept.",
+      "review": {
+        "label": "Your recording",
+        "length": "Length {{time}}"
+      },
+      "use": "Use this recording",
+      "again": "Record again",
+      "uploading": "Uploading the recording…",
+      "uploadingButton": "Uploading…",
+      "attached": "Recording attached to your answer.",
+      "dialog": {
+        "title": "Record again?",
+        "body": "This recording is removed from the page. A recording you already sent stays until you send a new one.",
+        "keep": "Keep recording",
+        "confirm": "Discard and record again"
+      },
+      "answerErrors": {
+        "NOT_ATTACHED_ACTIVE": "Finish the recording first.",
+        "REQUIRED": "Record your answer, then press “{{use}}”.",
+        "NOT_ATTACHED": "Press “{{use}}” to attach your recording, then send."
+      },
+      "result": {
+        "sent": "Sent recording"
       }
     },
     "link": {

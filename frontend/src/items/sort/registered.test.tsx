@@ -51,7 +51,7 @@ test.each([
     // then it is the tenth entry (index 9), after Ordering, with the names of the catalogue
     expect(entry).toBe(sortEntry)
     expect(ITEM_TYPES.at(9)).toBe(sortEntry)
-    expect(ITEM_TYPES).toHaveLength(17)
+    expect(ITEM_TYPES).toHaveLength(18)
     expect(ITEM_TYPES.at(8)?.code).toBe('reorder')
     expect(sortEntry.names).toEqual({
       short: 'items.types.sort.short',
@@ -131,16 +131,17 @@ test.each([
       expect(button.querySelector('svg')).not.toBeNull()
     }
 
-    // and "Questions" keeps its four entries, Sorting into columns is followed by Picture labels, the last button
+    // and "Questions" keeps its four entries, Sorting into columns is followed by Picture labels, the last entry being Voice recording
     expect(
       within(
         within(list).getByRole('list', { name: texts.items.groups.questions }),
       ).getAllByRole('button'),
     ).toHaveLength(4)
     const all = within(list).getAllByRole('button')
-    expect(all).toHaveLength(17)
+    expect(all).toHaveLength(18)
     expect(all[15]).toBe(buttons[2])
     expect(all[16]).toBe(buttons[3])
+    expect(all[17].textContent).toContain(texts.items.types.voiceRecording.full)
 
     // and a pick of Sorting into columns reports its code and its button
     fireEvent.click(buttons[2])

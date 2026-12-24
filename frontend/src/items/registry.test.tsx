@@ -158,7 +158,7 @@ test.each([
     // when the Theory entry is read
     const theory = entryFor('theory')
 
-    // then it is the first of the seventeen entries, with its code, name keys and the Theory type icon
+    // then it is the first of the eighteen entries, with its code, name keys and the Theory type icon
     expect(ITEM_TYPES.map((entry) => entry.code)).toEqual([
       'theory',
       'gap-fill',
@@ -177,6 +177,7 @@ test.each([
       'label-pictures',
       'image',
       'audio',
+      'voice-recording',
     ])
     expect(theory).toBe(theoryEntry)
     expect(theory?.code).toBe('theory')

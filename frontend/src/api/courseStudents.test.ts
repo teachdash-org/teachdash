@@ -48,3 +48,8 @@ test('a numeric id is a string and an unreadable date passes unchanged', async (
     { ...valid, id: '7', assignedAt: 'soon' },
   ])
 })
+
+test('a course student with an empty id is rejected', async () => {
+  answer([{ ...valid, id: '' }])
+  await expect(listCourseStudents('c1')).rejects.toThrow('not a course student')
+})

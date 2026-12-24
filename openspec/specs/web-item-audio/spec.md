@@ -18,7 +18,7 @@ The client SHALL register the type `audio` (seventeenth entry, group "Material" 
 - **WHEN** the entry of `audio` is read, `initialPayload` is called with "en" and "ru" and `draftPayload` is called twice
 - **THEN** it is the seventeenth entry (index 16, appended last), its names are the keys `items.types.audio.short`, `.full` and `.description` ("Audio", "Audio", "A recording to listen to, with an optional script."; «Аудио», «Аудио», «Запись для прослушивания, при желании с␣текстом.») and its icon is `tAudio`
 - **AND** `initialPayload` returns `null`, each call of `draftPayload` returns a new object with no `mediaId`, the entry has no `draftFocus`, no `answerBody`, no `check` and no `AnswerResult`, and `image` stays the only entry with `draftFocus` (web-content-items R7-S18)
-- **AND** the picker lists it in the group "Material" after "Image" and before "Video", and it is not the last entry of the picker ("Picture labels" is)
+- **AND** the picker lists it in the group "Material" after "Image" and before "Video", and it is not the last entry of the picker ("Voice recording" is)
 
 #### Scenario: web-item-audio/R1-S2 A pick opens a draft with the upload control first and focus on the Title
 - **GIVEN** the lesson page of a course with the content language `en`, a part with no item and the picker open, UI language `en`, and in a second run `ru`

@@ -258,3 +258,41 @@ for (const width of [1280, 360]) {
     })
   }
 }
+
+for (const width of [1280, 360]) {
+  test(`[web-course-students/R1-S8] The student field stays in place when its error appears at ${width} px`, async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    // given the assign dialog with the select ready and nothing chosen
+    await page.setViewportSize({ width, height: 800 })
+    await createTeacherAndLoginInUi(page, playwright, baseURL, 'Anna')
+    await mockCoursePage(page)
+    await page.goto('/teacher/courses/c1')
+    await page.getByRole('button', { name: en.courseStudents.assign }).click()
+    const dialog = page.getByRole('dialog')
+    const copy = en.courseStudents.assignDialog
+    const select = dialog.getByLabel(copy.field)
+    await expect(select).toBeFocused()
+    const label = dialog.locator('label').filter({ hasText: copy.field })
+    const offsets = async () => {
+      await settle(page)
+      const top = (await stableBox(dialog)).y
+      return {
+        label: (await stableBox(label)).y - top,
+        select: (await stableBox(select)).y - top,
+      }
+    }
+    const before = await offsets()
+
+    // when the teacher assigns with nothing chosen
+    await dialog.getByRole('button', { name: copy.submit }).click()
+    await expect(select).toHaveAttribute('aria-invalid', 'true')
+
+    // then the label and the select are where they were in the dialog
+    const after = await offsets()
+    expect.soft(after.label, 'label').toBeCloseTo(before.label, 0)
+    expect(after.select, 'select').toBeCloseTo(before.select, 0)
+  })
+}

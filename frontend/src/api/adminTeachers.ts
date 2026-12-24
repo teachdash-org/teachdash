@@ -8,7 +8,6 @@ export type Teacher = {
   id: string
   name: string
   email: string
-  role: string
   timeZone: string
   active: boolean
   hasPassword: boolean
@@ -72,7 +71,6 @@ function toTeacher(raw: unknown): Teacher {
     id,
     name: item.name,
     email: item.email,
-    role: String(item.role),
     timeZone: item.timeZone,
     active: item.active,
     hasPassword: item.hasPassword,

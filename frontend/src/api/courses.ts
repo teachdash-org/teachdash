@@ -1,5 +1,6 @@
 import { apiRequest } from './client'
 import { fetchAllPages } from './pages'
+import { toId } from './toId'
 
 export type Course = {
   id: string
@@ -16,15 +17,16 @@ export type NewCourse = {
 
 function toCourse(raw: unknown): Course {
   const item = raw as Record<string, unknown> | null
+  const id = toId(item?.id)
   if (
-    (typeof item?.id !== 'string' && typeof item?.id !== 'number') ||
-    typeof item.title !== 'string' ||
+    id === undefined ||
+    typeof item?.title !== 'string' ||
     typeof item.instructionLanguage !== 'string'
   ) {
     throw new Error('Response is not a course')
   }
   return {
-    id: String(item.id),
+    id,
     title: item.title,
     instructionLanguage: item.instructionLanguage,
     targetLanguage:

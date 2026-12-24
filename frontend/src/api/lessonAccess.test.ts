@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { listLessonStudents } from './lessonAccess'
+import { listLessonStudents, listStudentLessons } from './lessonAccess'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -29,4 +29,24 @@ test('[web-course-students/R13-S3] listLessonStudents reads the lesson’s stude
     answer(body)
     await expect(listLessonStudents('c1', 'l1')).rejects.toThrow()
   }
+})
+
+test('an empty id is rejected in both lists of lesson access', async () => {
+  const answer = (body: unknown) =>
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(new Response(JSON.stringify(body))),
+    )
+
+  answer([
+    { id: '', title: 'Greetings', position: 0, open: true, openedAt: null },
+  ])
+  await expect(listStudentLessons('c1', 's1')).rejects.toThrow(
+    'not a student lesson',
+  )
+
+  answer([{ id: '', name: 'Anna', open: true }])
+  await expect(listLessonStudents('c1', 'l1')).rejects.toThrow(
+    'not a student of a lesson',
+  )
 })

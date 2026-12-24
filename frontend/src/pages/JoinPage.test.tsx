@@ -886,6 +886,28 @@ test('[web-auth/R7-S16] A join that worked but the session load fails', async ()
   expect(screen.queryByLabelText(en.join.name)).toBeNull()
 })
 
+test('A join whose session load is not a user ends in the startup error', async () => {
+  // given: the session load that follows the join answers 200 with a body that is no user
+  let joined = false
+  backend({
+    me: () => (joined ? json({}) : problem(401, 'UNAUTHENTICATED')),
+    'join-links/join': () => {
+      joined = true
+      return json({ id: '1' }, 201)
+    },
+  })
+  open()
+  await fill()
+
+  // when
+  fireEvent.click(form.submit())
+
+  // then
+  expect(await screen.findByText(en.startup.error)).toBeTruthy()
+  expect(screen.getByRole('button', { name: en.ui.tryAgain })).toBeTruthy()
+  expect(calls('join-links/join')).toHaveLength(1)
+})
+
 test('[web-auth/R7-S16] The same for a signed-in student: the retry opens the cabinet', async () => {
   // given a signed-in student; the join answers 200 and the session load that follows fails
   let meFails = false

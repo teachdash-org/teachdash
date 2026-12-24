@@ -1,4 +1,5 @@
 import { apiRequest } from './client'
+import { toId } from './toId'
 
 export type Part = {
   id: string
@@ -10,15 +11,16 @@ export type Part = {
 
 function toPart(raw: unknown): Part {
   const item = raw as Record<string, unknown> | null
+  const id = toId(item?.id)
   if (
-    (typeof item?.id !== 'string' && typeof item?.id !== 'number') ||
-    typeof item.title !== 'string' ||
+    id === undefined ||
+    typeof item?.title !== 'string' ||
     typeof item.position !== 'number'
   ) {
     throw new Error('Response is not a part')
   }
   return {
-    id: String(item.id),
+    id,
     title: item.title,
     position: item.position,
     createdAt: typeof item.createdAt === 'string' ? item.createdAt : '',
