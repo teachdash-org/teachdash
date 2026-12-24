@@ -181,8 +181,7 @@ With the UI language `ru` the section, both dialogs and their messages SHALL sho
 - **THEN** the page has no horizontal scroll and no control or text is clipped
 
 ### Requirement: R3 Open and close lessons for one student
-
-Each student's name in the course page's Students section (R1) SHALL link to `/teacher/courses/{courseId}/students/{studentId}`, a page that lists the course's lessons for that student, each with a "Closed" badge or the visually hidden word "Open", the link "Results" (R5), one word button "Open" or "Close" and "All students" (R13). The page SHALL list lessons only when the student's name is known, and a press SHALL send `PUT` or `DELETE`, one request at a time, and change the row after the 204.
+Each student's name in the course page's Students section (R1) SHALL link to `/teacher/courses/{courseId}/students/{studentId}`, listing the course's lessons for that student, each with a "Closed" badge or hidden "Open", "Results" (R5), a button "Open" or "Close" and "All students" (R13), under the link "Homework" (web-homework R4). Lessons SHALL show only once the student's name is known. A press SHALL send `PUT` or `DELETE`, one at a time, and change the row after the 204.
 
 #### Scenario: web-course-students/R3-S1 The lessons of one student are listed with their access
 - **GIVEN** the course "English B1" (id `c1`) with the assigned students "Anna Smith" (id `s1`) and "Boris Ivanov", and the backend returns for `s1`, in this order, the lessons "Greetings" (position 1, closed), "At the market" (position 2, open since 2026-12-02T10:00:00Z) and "Past simple" (position 3, closed)
@@ -191,7 +190,7 @@ Each student's name in the course page's Students section (R1) SHALL link to `/t
 - **AND** a table named "Lessons of the course" has the column headers Lesson and Actions (no Access column) and the rows in the order returned; each row shows its position number in muted text before the title
 - **AND** the rows "Greetings" and "Past simple" show the badge "Closed" with the `lock` icon on the title line after the title and the button "Open" with the accessible name "Open lesson: " followed by the title; the row "At the market" shows no badge, has the visually hidden word "Open" after its title (read by a screen reader, not seen) and the button "Close" with the accessible name "Close lesson: At the market"
 - **AND** every row also shows the link "Results" with the accessible name "Results: " followed by the title, before the button in the same actions cell (R5-S1), and after that button a button "All students" with the accessible name "All students: " followed by the title (R13-S1)
-- **AND** the header holds the buttons "Open all" and "Close all" (R12-S1), and the page has no primary button, no switch or checkbox, no count of open lessons, and no `aria-pressed` on the row buttons, and on this width no link back to the course is shown in the page body: the only links in the page body are the three "Results" links
+- **AND** the header holds the buttons "Open all" and "Close all" (R12-S1), and the page has no primary button, no switch or checkbox, no count of open lessons, and no `aria-pressed` on the row buttons, and on this width no link back to the course is shown in the page body: the only links in the page body are the link "Homework" (web-homework R4) and the three "Results" links
 
 #### Scenario: web-course-students/R3-S2 The student's name in the Students table is a link and nothing else about the row changes
 - **GIVEN** the course page at 64rem and wider with the students "Anna Smith" (assigned 2026-12-01T10:00:00Z, browser zone UTC) and "Boris Ivanov"
@@ -266,7 +265,7 @@ Each student's name in the course page's Students section (R1) SHALL link to `/t
 - **GIVEN** the student's lessons page is open below 64rem, reached from the course page's link
 - **WHEN** the teacher presses the back button of the title bar
 - **THEN** the title bar shows the back button with the course title as its parent line, the address becomes `/teacher/courses/c1` and focus is on that page's `h1`
-- **AND** at 64rem and wider the page has no back button and no link to the course besides the not-assigned, no-lessons states (the only links in the page body are the "Results" links of the rows), and the rail item "Courses" is current
+- **AND** at 64rem and wider the page has no back button and no link to the course besides the not-assigned, no-lessons states (the only links in the page body are the link "Homework" and the "Results" links of the rows), and the rail item "Courses" is current
 
 #### Scenario: web-course-students/R3-S13 The session ends during a request
 - **GIVEN** a logged-in teacher on the student's lessons page, in one run with the lessons request answered with 401 and in a second run with the `PUT` of a row answered with 401
@@ -291,7 +290,7 @@ With the UI language `ru` the page and its messages SHALL show Russian text that
 #### Scenario: web-course-students/R4-S1 The page reads in Russian
 - **GIVEN** the UI language is `ru`, the course "Английский B1" and the student «Анна Иванова» with the lessons «Приветствия» (closed), «На рынке» (open) and «Прошедшее время» (closed), reached from the link on the course page
 - **WHEN** the teacher opens the page, opens «Приветствия», closes «На рынке», and in other runs sees the load error, the empty course, the not-assigned state, the lesson-gone alert and a failed press
-- **THEN** the `h1` reads «Уроки ученика: Анна Иванова» (without the name, «Уроки»), the table is named «Уроки курса» with the columns «Урок» and «Действия», the badge reads «Закрыт» after the title, the visually hidden word of an open row reads «Открыт», and the buttons read «Открыть» and «Закрыть» with the accessible names «Открыть урок: » and «Закрыть урок: » and the lesson title
+- **THEN** the `h1` reads «Уроки ученика: Анна Иванова» (without the name, «Уроки»), the table is named «Уроки курса» with the columns «Урок» and «Действия», the badge reads «Закрыт» after the title, the visually hidden word of an open row reads «Открыт», and the link above the table reads «Задания», the buttons read «Открыть» and «Закрыть» with the accessible names «Открыть урок: » and «Закрыть урок: » and the lesson title
 - **AND** the pending statuses read «Открытие урока: Приветствия…» and «Закрытие урока: На рынке…», the statuses «Урок открыт: Приветствия.» and «Урок закрыт: На рынке.», the load error «Не удалось загрузить уроки.» with «Повторить попытку», the empty text «В курсе пока нет уроков. Добавьте урок на странице курса.» with the link «К курсу», the not-assigned alert «Ученик больше не прикреплён к этому курсу.», and the gone alert «Этого урока больше нет. Список обновлён.»
 - **AND** no text on the page is English
 
@@ -299,13 +298,14 @@ With the UI language `ru` the page and its messages SHALL show Russian text that
 - **GIVEN** the UI language is `en` in one run and `ru` in another, at 360 CSS px, with a student whose name is 60 Cyrillic letters without spaces and a lesson whose title is 60 Cyrillic letters without spaces, and the course page's Students table holding that student
 - **WHEN** the teacher opens the course page, follows the student's name link, opens a lesson and closes it, and sees the load error, the empty state and the not-assigned state
 - **THEN** in every case the page has no horizontal scroll, the long name wraps and is never truncated in the Students table, in the `h1`, in the title bar and in the status line, and the long lesson title wraps in its row and in the pending status and the status and in the accessible names of the link and of both buttons
+- **AND** the link "Homework" («Задания») stands whole on its own line above the total and the table
 - **AND** each row is a block: the title with its position number and, when closed, the badge after the title (wrapping under it when narrow), and, on their own line, the link "Results", the word button and the button "All students" (wrapping under each other only when the line is too narrow), and a long pending status wraps instead of widening the page
 - **AND** the last row is not hidden by the fixed tab bar
 
 #### Scenario: web-course-students/R4-S3 Keyboard order and focus
 - **GIVEN** the student's lessons page with three lessons, at 64rem and wider, and in a second run below 64rem
 - **WHEN** the teacher tabs from the top of the page and presses Enter or Space on a row button
-- **THEN** the order is the page controls of the app frame, then "Open all" and "Close all" (R12), then, for each row from the first to the last, the link "Results", the row button and "All students", then the tab bar below 64rem; each link and button shows the `:focus-visible` outline and is reached by Tab only once, also while another request runs (the buttons are `aria-disabled`, not natively disabled; the links never are)
+- **THEN** the order is the page controls of the app frame, then "Open all" and "Close all" (R12), then the link "Homework", then, for each row from the first to the last, the link "Results", the row button and "All students", then the tab bar below 64rem; each link and button shows the `:focus-visible` outline and is reached by Tab only once, also while another request runs (the buttons are `aria-disabled`, not natively disabled; the links never are)
 - **AND** pressing Enter or Space on "Open" or "Close" starts one request, and after the answer focus is on the same row's button, so the teacher can press again with the keyboard
 - **AND** after the link on the course page is activated by Enter, focus is on the `h1` of the new page
 
