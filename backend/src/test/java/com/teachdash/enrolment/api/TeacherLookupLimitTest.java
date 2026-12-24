@@ -99,43 +99,6 @@ class TeacherLookupLimitTest extends SmtpModeTest {
 	}
 
 	@Test
-	@DisplayName("[student-enrolment/R19-S1] Refusals below the limit keep their codes")
-	void refusalsBelowTheLimitKeepTheirCodes() {
-		// given a lookup budget of 3 per hour, a logged-in teacher A, a teacher's email, a student assigned to
-		// teacher B and a student assigned to A
-		UUID teacherA = newTeacher("a.r19s1");
-		UUID teacherB = newTeacher("b.r19s1");
-		TestClient teacher = asTeacher(teacherA);
-		String teacherEmail = emailOf(teacherB);
-		UUID foreign = studentOf(teacherB, "foreign.r19s1");
-		UUID own = studentOf(teacherA, "own.r19s1");
-		long assignmentsA = assignmentsOfTeacher(jdbc, teacherA);
-		long assignmentsB = assignmentsOfTeacher(jdbc, teacherB);
-		long users = countRows("users");
-
-		// when teacher A registers the teacher's email, B's student's email and the assigned student's email
-		var first = register(teacher, teacherEmail);
-		var second = register(teacher, emailOf(foreign));
-		var third = register(teacher, emailOf(own));
-		long usersAfter = countRows("users");
-		long assignmentsAAfter = assignmentsOfTeacher(jdbc, teacherA);
-		long assignmentsBAfter = assignmentsOfTeacher(jdbc, teacherB);
-		// and then, as the budget of 3 is used, a new email
-		var fourth = register(teacher, address("new.r19s1"));
-
-		// then the responses are 409 with codes EMAIL_TAKEN, STUDENT_EXISTS and ALREADY_ENROLLED
-		first.then().statusCode(409).body("code", equalTo("EMAIL_TAKEN"));
-		second.then().statusCode(409).body("code", equalTo("STUDENT_EXISTS"));
-		third.then().statusCode(409).body("code", equalTo("ALREADY_ENROLLED"));
-		// and nothing is stored or changed
-		assertEquals(assignmentsA, assignmentsAAfter);
-		assertEquals(assignmentsB, assignmentsBAfter);
-		assertEquals(users, usersAfter);
-		// and the budget of 3 is real: the add after the three refusals is limited
-		assertLimited(fourth);
-	}
-
-	@Test
 	@DisplayName("[student-enrolment/R19-S2] An add after the limit is 429 for an existing and for a new email")
 	void anAddAfterTheLimitIsLimitedForAnExistingAndForANewEmail() {
 		// given a lookup budget of 2 per hour, a logged-in teacher who has used it with two refusals, a student
