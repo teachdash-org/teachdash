@@ -11,6 +11,7 @@ import {
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import '../i18n'
+import statusStyles from '../ui/StatusMessage.module.css'
 import { App } from '../App'
 import { setUiLanguage } from '../i18n'
 import en from '../i18n/en.json'
@@ -2166,6 +2167,12 @@ test('[web-auth/R7-S27] A new link is checked when the pending join is answered 
   expect(document.activeElement).toBe(title())
 })
 
+// Whether the banner that holds the text has this tone.
+const toneOf = (text: Element, tone: 'neutral' | 'success' | 'danger') =>
+  text
+    .closest(`.${statusStyles.status}`)
+    ?.classList.contains(statusStyles[tone])
+
 test('[web-auth/R11-S1] The notice replaces the form', async () => {
   for (const [language, text] of [
     ['en', en],
@@ -2184,6 +2191,7 @@ test('[web-auth/R11-S1] The notice replaces the form', async () => {
     // then
     const status = await screen.findByText(sentence(text))
     expect(status.closest('[role="status"]')).toBeTruthy()
+    expect(toneOf(status, 'neutral')).toBe(true)
     if (language === 'ru') {
       // unit tests read a plain space there (vite.config): the shipped copy is read raw
       expect(JSON.parse(ruRaw).join.mailSent).toContain('к\u00a0учителю:')
@@ -2360,6 +2368,7 @@ test('[web-auth/R11-S6] A repeated success is said again', async () => {
     // then
     const status = await screen.findByText(en.mailedLink.sentAgain)
     expect(status.closest('[role="status"]')).toBeTruthy()
+    expect(toneOf(status, 'success')).toBe(true)
     expect(
       status.compareDocumentPosition(sendAgain()) &
         Node.DOCUMENT_POSITION_FOLLOWING,
@@ -2520,6 +2529,9 @@ test('[web-auth/R11-S11] A resend by someone who has a student account', async (
     expect(banner.closest('[role="alert"]') !== null).toBe(
       code === 'STUDENT_EXISTS',
     )
+    expect(
+      toneOf(banner, code === 'STUDENT_EXISTS' ? 'danger' : 'neutral'),
+    ).toBe(true)
     expect(
       screen.getByRole('link', { name: en.join.signIn }).getAttribute('href'),
     ).toBe('/login')

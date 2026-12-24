@@ -38,10 +38,10 @@ function json(body: unknown, status = 200) {
   })
 }
 
-function person(role: string) {
+function person(role: string, name = `Anna ${role}`) {
   return json({
     id: role === 'STUDENT' ? '7' : '1',
-    name: `Anna ${role}`,
+    name,
     email: 'anna@example.com',
     role,
     timeZone: 'UTC',
@@ -52,7 +52,7 @@ function person(role: string) {
 type Handler = (init: RequestInit) => Response | Promise<Response>
 
 // A visitor is anonymous until `session` is set; a 201 confirmation signs in a student.
-const world: { session?: string } = {}
+const world: { session?: string; name?: string } = {}
 
 const confirmed = () => {
   world.session = 'STUDENT'
@@ -61,9 +61,12 @@ const confirmed = () => {
 
 function backend(custom: Record<string, Handler> = {}, session?: string) {
   world.session = session
+  world.name = undefined
   const routes: Record<string, Handler> = {
     me: () =>
-      world.session ? person(world.session) : problem(401, 'UNAUTHENTICATED'),
+      world.session
+        ? person(world.session, world.name)
+        : problem(401, 'UNAUTHENTICATED'),
     'student/courses': () => json([]),
     'teacher/courses': () => json({ items: [], total: 0 }),
     languages: () => json([{ code: 'en', content: false }]),
@@ -351,6 +354,7 @@ test('[web-auth/R12-S6] A signed-in person is switched to the new account', asyn
     )
     observer.observe(document.body, { childList: true, subtree: true })
     world.session = 'STUDENT'
+    world.name = 'Boris New'
     gate.release(json({ id: 7, teacherName: 'Мария' }, 201))
 
     // then
@@ -359,6 +363,9 @@ test('[web-auth/R12-S6] A signed-in person is switched to the new account', asyn
     expect(paths).not.toContain('/teacher')
     expect(sentTokens()).toEqual(['abc'])
     observer.disconnect()
+    // the Profile menu names the new account, also when the role is unchanged
+    fireEvent.click(screen.getByRole('button', { name: en.header.profile }))
+    expect(screen.getByText('Boris New')).toBeTruthy()
     view.unmount()
     fetchMock.mockClear()
   }
