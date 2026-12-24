@@ -9,7 +9,7 @@ Join page (`web-auth` R11, R7):
 - `api/joinLink.joinWithToken` tells the answers apart by `response.status === 202`. For a 202 it returns `{mailedTo, verifyLink?}`, and throws when `mailedTo` is not a non-empty string (so the generic error shows, as `previewJoinLink` does for a body without `teacherName`); a `verifyLink` that is not a non-empty string is dropped. Otherwise it returns `undefined`.
 - `AuthProvider.joinWithLink` returns that result before `/api/me`, `signedIn()` and `apply`, so the auth state stays anonymous. The existing hold in `JoinPage` needs no new code: `answered` with an anonymous state releases at once, so a fragment changed during the request is checked and the notice of the old link is dropped (R7-S27, R11-S14).
 - The notice is state inside `JoinForm`, so the entered values and the password stay where they are, in memory only. It renders instead of the intro, the form and the "Already have an account?" line. The neutral `StatusMessage` is `JoinForm`'s first child in both branches, so the live region exists before its text.
-- "Send again" is a `<Form>` with one `type="submit" variant="secondary" fullWidth` button and uses one send function with the form, with `useSubmit` and `useFieldErrors.rememberFocus`/`endRequest`. Outcomes are D8. The success status is cleared at each press. A resend 409 `ALREADY_ENROLLED` or `STUDENT_EXISTS` reaches the existing refusal view. Any other success (201, or a 200 when the person signed in as a student in another tab) takes the existing path to `/student`.
+- "Send again" is a `<Form>` with one `type="submit" variant="secondary" fullWidth` button and uses one send function with the form, with `useSubmit` and `useFieldErrors.rememberFocus`/`endRequest`. Outcomes are D8; a 200 opens the cabinet and a 403 shows the general failure banner (D18). The success status is cleared at each press. A resend 409 `ALREADY_ENROLLED` or `STUDENT_EXISTS` reaches the existing refusal view. Any other success (201, or a 200 when the person signed in as a student in another tab) takes the existing path to `/student`.
 - A second full-width button in `JoinPage.tsx` keeps `web-client` R27-S9 true (it is a submit button of `JoinPage`, and the list of files is unchanged), but the test `[web-client/R27-S9]` in `frontend/src/styles/cssRules.test.ts` counts the uses in `JoinPage.tsx` (2 today) and its count becomes 3, with its comment. No assertion is removed.
 - `verifyLink` is `Text wrap` under a label, never an anchor or `TextLink`; not `IssuedLink`, which adds a field, Copy and a note the issue does not ask for.
 
@@ -19,11 +19,12 @@ Verification page (`web-auth` R12):
 
 - The shell follows `SetPasswordPage`: `useState(readToken)`, `useLayoutEffect(removeFragment)`, a `hashchange` listener, a `shown.count` view key and a `running` hold. `removeFragment` moves to `auth/linkToken`.
 - It does not follow `useLinkCheck`: that effect aborts and sends again under strict mode, and this token works once. A ref holds the token already sent; no `AbortController`, no cleanup cancel and no client timeout; a `mounted` ref, as in `useSubmit`, ignores late answers. The request is never sent again for a session or language change.
-- `AuthProvider.verifyEmail(token)`, like `joinWithLink`: `POST email-verifications` (`sessionCheck: false`), read `teacherName`, then `/api/me`, `signedIn()` and apply the user or `error`. It runs even after the page is left.
+- `AuthProvider.verifyEmail(token)`, like `joinWithLink`: `POST email-verifications` (`sessionCheck: false`), read `teacherName`, then `/api/me`, `signedIn()` and apply the user or `error`. Any 201 is success: a body that cannot be read (not JSON, or cut off) is caught and gives no name, since the token is spent and the cookie already belongs to the new account. `signedIn()` makes late answers of a replaced session change nothing (`web-auth` R6, R12-S19). It runs even after the page is left.
+- No guard change: `/login` opened by a visitor keeps `LoginPage` when the sign-in arrives later (`AnonymousOnly`), and a later `/` opens `/student`.
 - The request waits for the session check, which sets the XSRF cookie.
-- After a 201 the page navigates to `/student` with `{joined}` once the auth state is `user` or `anonymous`; the guard sends an anonymous one (failed load, then no session) to `/login`. A 201 without a non-empty string `teacherName` navigates with no state (R12-S7): the account and session exist and the token is spent, so an error with a retry would only lead to 410, and no copy exists for a status without a name.
+- After a 201 the page navigates to `/student` with `replace: true` and `{joined}` once the auth state is `user` or `anonymous`; the guard sends an anonymous one (failed load, then no session) to `/login`. Without a non-empty string `teacherName`, `joined` is `''` (R12-S7): `CabinetPage` already focuses its title for any string `joined`, and its one change is to render the status only for a non-empty one. An error with a retry would only lead to 410, and no copy exists for a status without a name.
 - A startup error, before the request or after a 201, uses `retryStartup` with `busy` (D9). When it gives way, focus goes to the heading, never `<body>`.
-- A failure keeps the problem code, not the message, so a language switch translates it. 410 and 400 are the dead link; 409 is `errors.EMAIL_TAKEN`; anything else is `ErrorWithRetry`.
+- A failure keeps the problem code, not the message, so a language switch translates it. 410 and 400 are the dead link, whose text for a signed-in person is `verifyEmail.linkInvalidSignedIn`; 409 is `errors.EMAIL_TAKEN`; anything else is `ErrorWithRetry`.
 - `SignInLink` of `JoinPage` moves to a shared module in `pages/` and is used by both pages.
 - The route `/verify-email` sits in the `PublicFrame` layout route with no guard. The public frame carries the language select (`web-client` R43).
 
@@ -39,7 +40,7 @@ Security (D7): the page posts on load also for a signed-in person, and a 201 rep
 
 - Changed: `/join`, new state "notice after 202" for a visitor. All other states keep their look.
 - New: `/verify-email` (public, in the `PublicFrame`).
-- Docs: `.agents/design/design-code.md` "Login and set-password", one line adds `/verify-email` to the pages of the band (D10).
+- Docs: `.agents/design/design-code.md` "Login and set-password": `/verify-email` joins the pages of the band, and the sentence on the band select of signed-in pages names it beside `/join` (D10, D13).
 
 ### Layout
 
@@ -80,7 +81,7 @@ Both pages: the `PublicFrame` band, `Page layout="form"` (`--form-width`, `--log
 | | empty | none; 410, 409 and already enrolled leave for existing views |
 | `/verify-email` | loading | "Loading…" |
 | | empty (no token) | danger "incomplete" alert and the sign-in or cabinet link |
-| | error 410/400, 409 | danger alert and the link |
+| | error 410/400, 409 | danger alert and the link; a signed-in person's 410/400 text has no "sign in" sentence |
 | | error 429, 500, network | `ErrorWithRetry`, secondary "Try again" |
 | | error (session) | `startup.error`, the same component with `busy` |
 | | disabled | the retry button while the session retry runs |
@@ -100,6 +101,7 @@ Both pages: the `PublicFrame` band, `Page layout="form"` (`--form-width`, `--log
 | `verifyEmail.title` | Email confirmation | Подтверждение электронной почты |
 | `verifyEmail.incompleteLink` | This link is incomplete. Open the link from the email again. | Ссылка неполная. Откройте ссылку из письма ещё раз. |
 | `verifyEmail.linkInvalid` | This link is not valid or has expired. Ask your teacher for a new join link. If you already used this link, sign in. | Эта ссылка недействительна или устарела. Попросите у_учителя новую ссылку для присоединения. Если вы уже переходили по этой ссылке, войдите. |
+| `verifyEmail.linkInvalidSignedIn` | This link is not valid or has expired. Ask your teacher for a new join link. | Эта ссылка недействительна или устарела. Попросите у_учителя новую ссылку для присоединения. |
 
 Existing, reused: `errors.EMAIL_TAKEN`, `errors.RATE_LIMITED`, `errors.INTERNAL_ERROR`, `errors.generic`, `startup.error`, `ui.loading`, `ui.tryAgain`, `join.title`, `join.signIn`, `join.cabinet`, `join.emailTaken`, `join.alreadyEnrolled`, `join.studentExists`.
 
@@ -169,6 +171,9 @@ Desktop 1280x800, `en`, mocked API. No "before" shot: no existing view changes i
 6. Crop: resend 429 banner above the button (spacing of banner and button).
 7. Crop: `/verify-email` 409 (second dead end).
 8. Crop: `/verify-email` incomplete link (no-token state).
+9. Crop: `/verify-email#token=abc`, visitor, verification request held ("Loading…").
+10. Crop: `/verify-email#token=abc`, visitor, `/api/me` fails, then "Try again" pressed with the retry held (startup error, busy button).
+11. Crop: `/join#token=abc`, visitor, notice after a 202 without `verifyLink` (the production look).
 
 ## Risks
 

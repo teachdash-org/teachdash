@@ -42,9 +42,9 @@ A visitor's join on `/join` answered 202 `{mailedTo}` SHALL replace the form wit
 - **AND** the notice shows the address and the link of the latest answer, and focus is on "Send again"
 
 #### Scenario: web-auth/R11-S7 A resend that can be repeated
-- **GIVEN** the notice is shown after one successful resend, and the next resend answers 429 `RATE_LIMITED`, in other runs 500 `INTERNAL_ERROR`, and in another fails with a network error
+- **GIVEN** the notice is shown after one successful resend, and the next resend answers 429 `RATE_LIMITED`, in other runs 500 `INTERNAL_ERROR` or 403 `FORBIDDEN`, and in another fails with a network error
 - **WHEN** the visitor presses "Send again"
-- **THEN** a danger alert above the button shows the translated message (`errors.RATE_LIMITED`, `errors.INTERNAL_ERROR`, `errors.generic`), the "sent again" status is gone, and the notice stays
+- **THEN** a danger alert above the button shows the translated message (`errors.RATE_LIMITED`, `errors.INTERNAL_ERROR`, `errors.generic`; for 403 that of its code), the "sent again" status is gone, and the notice stays
 - **AND** the button is enabled and has focus, and pressing it again removes the alert and sends a new request
 
 #### Scenario: web-auth/R11-S8 A link that died before the resend
@@ -102,7 +102,7 @@ A visitor's join on `/join` answered 202 `{mailedTo}` SHALL replace the form wit
 
 ### Requirement: R12 Email verification page
 
-`/verify-email`, open to all in the public frame (web-client R43), SHALL take the URL fragment's token, remove the fragment and, after the session check, send it once to `POST /api/email-verifications`, in the body only, also for a signed-in person. A 201 SHALL replace the session and open `/student` with the R7 status. Another outcome SHALL show a message with a sign-in or cabinet link, or a retry. A changed fragment starts anew; a sent request holds it until it fails.
+`/verify-email`, open to all in the public frame (web-client R43), SHALL take the URL fragment's token, remove the fragment and, after the session check, send it once to `POST /api/email-verifications`, in the body only, also for a signed-in person. Any 201 SHALL replace the session and open `/student` (R7 status if named). Another outcome SHALL show a message with a sign-in or cabinet link, or a retry. A changed fragment starts anew; a sent request holds it until it fails.
 
 #### Scenario: web-auth/R12-S1 A visitor confirms and lands in the student cabinet
 - **GIVEN** a visitor, and the verification answering 201 `{id: 7, teacherName: "Мария"}`, in `en` and in a second run in `ru`
@@ -141,9 +141,10 @@ A visitor's join on `/join` answered 202 `{mailedTo}` SHALL replace the form wit
 - **AND** the previous person's cabinet is not shown in between
 
 #### Scenario: web-auth/R12-S7 A 201 without a usable teacherName
-- **GIVEN** the verification answers 201 with `teacherName` absent, empty or not a string
+- **GIVEN** the verification answers 201 with `teacherName` absent, empty or not a string, and in further runs a 201 whose body is not JSON or whose connection drops before the body ends
 - **WHEN** `/verify-email#token=abc` is opened
-- **THEN** `/student` of the new account is shown with no "You joined" status, no error is shown and no second request is sent
+- **THEN** `/student` of the new account replaces `/verify-email` in history, with focus on its title
+- **AND** no "You joined" status and no error are shown, and no second request is sent
 
 #### Scenario: web-auth/R12-S8 The session load fails after a 201
 - **GIVEN** the verification answers 201 and the following `/api/me` fails
@@ -158,7 +159,7 @@ A visitor's join on `/join` answered 202 `{mailedTo}` SHALL replace the form wit
 - **WHEN** the result is shown
 - **THEN** focus is on the title and a danger alert reads "This link is not valid or has expired. Ask your teacher for a new join link. If you already used this link, sign in." («Эта ссылка недействительна или устарела. Попросите у учителя новую ссылку для присоединения. Если вы уже переходили по этой ссылке, войдите.», with a non-breaking space after «у»)
 - **AND** a "Sign in" link to `/login` follows, with no "Try again"
-- **AND** for a signed-in student the link is "Go to your cabinet" and they stay signed in
+- **AND** for a signed-in student the alert has no "If you already used this link, sign in." sentence (no «Если вы уже переходили по этой ссылке, войдите.»), the link is "Go to your cabinet" and they stay signed in
 
 #### Scenario: web-auth/R12-S10 The email got an account meanwhile
 - **GIVEN** the verification answers 409 `EMAIL_TAKEN`, for a visitor and for a signed-in teacher
@@ -211,7 +212,13 @@ A visitor's join on `/join` answered 202 `{mailedTo}` SHALL replace the form wit
 #### Scenario: web-auth/R12-S18 Leaving the page does not drop the session
 - **GIVEN** the verification request of a visitor is held
 - **WHEN** the visitor goes to `/login` in the same tab and the request then answers 201
-- **THEN** the request was not cancelled, the new student is signed in and `/login` gives way to `/student`
+- **THEN** the request was not cancelled and the new student is signed in
+- **AND** a later visit to `/` opens `/student`
+
+#### Scenario: web-auth/R12-S19 Late answers of the replaced session change nothing
+- **GIVEN** a signed-in teacher whose request is held, and in a second run whose Log out request is held, and who then opens `/verify-email#token=abc` in the same tab, where the verification answers 201 and `/student` is shown
+- **WHEN** the held request answers 401, in the second run the held Log out answers 204
+- **THEN** the new student stays signed in on `/student`: no login page, no "your session has ended" message and no "Could not log out" banner
 
 ## MODIFIED Requirements
 
