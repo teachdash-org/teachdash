@@ -169,7 +169,8 @@ export function useItems(
   }
 
   // A created item is the last of its part (the backend appends it): it is placed by its
-  // position without a reload, and never twice. A notice above the rows stays (R2-S28).
+  // position without a reload, and never twice. The notice of a gone item leaves (R1-S44);
+  // that of a failed reload stays (R2-S28).
   function append(partId: string, item: Item) {
     setState((current) => {
       const entry = current[partId]
@@ -177,7 +178,11 @@ export function useItems(
       if (entry.items.some((other) => other.id === item.id)) return current
       return {
         ...current,
-        [partId]: { ...entry, items: [...entry.items, item] },
+        [partId]: {
+          ...entry,
+          items: [...entry.items, item],
+          notice: entry.notice === 'gone' ? undefined : entry.notice,
+        },
       }
     })
   }

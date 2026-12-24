@@ -201,7 +201,7 @@ export function LessonTree({
                   ) : parts?.status === 'ok' ? (
                     <ul className={styles.partList}>
                       {parts.parts.map((part) => (
-                        <li key={part.id}>
+                        <li key={part.id} data-tree-part={part.id}>
                           <Link
                             to={lessonHref(lesson.id)}
                             aria-current={

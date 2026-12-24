@@ -79,10 +79,8 @@ function Preview({
 
   const notFound = preview.page === 'notFound'
   const fallback = t('parts.pageTitleFallback')
-  const heading = notFound
-    ? fallback
-    : (fromState.title ?? preview.lessonTitle ?? fallback)
   const lessonName = preview.lessonTitle ?? fromState.title ?? fallback
+  const heading = notFound ? fallback : lessonName
   const courseName =
     preview.courseTitle ??
     (preview.page === 'loading' ? fromState.courseTitle : undefined) ??

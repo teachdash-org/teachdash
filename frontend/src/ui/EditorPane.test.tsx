@@ -640,3 +640,64 @@ test('[web-content-items/R10-S9] A field that takes the focus on a pointer press
     Element.prototype.scrollIntoView = original
   }
 })
+
+test('A held focus whose control is gone from a pane with no Title field goes to the heading', () => {
+  // given a held focus on a control the pane does not have; a type with no entry has no form
+  const held = {
+    current: { itemId: 'i2', control: undefined },
+  }
+
+  // when the pane is mounted with focus on the page
+  render(
+    <EditorPane
+      view={shown({ item: item({ type: 'unknown-type' }) })}
+      heldFocusRef={held}
+    />,
+  )
+
+  // then
+  expect(document.activeElement).toBe(
+    within(pane()).getByRole('heading', { level: 2 }),
+  )
+})
+
+// The pane leaves the page with focus in its Title field, as when the window crosses 64rem.
+function leaveFromTitle() {
+  const held = { current: undefined }
+  const first = render(<EditorPane view={shown()} heldFocusRef={held} />)
+  within(pane())
+    .getByRole('textbox', { name: en.items.editor.titleLabel })
+    .focus()
+  first.unmount()
+  return held
+}
+
+test('A held focus is not restored in the pane of another item', () => {
+  // given a focus held by the pane of the item i2
+  const held = leaveFromTitle()
+
+  // when the pane is mounted with another item and focus on the page
+  render(
+    <EditorPane
+      view={shown({ item: item({ id: 'i9' }) })}
+      heldFocusRef={held}
+    />,
+  )
+
+  // then
+  expect(document.activeElement).toBe(document.body)
+})
+
+test('A held focus is not restored over a focused control outside the pane', () => {
+  // given a focus held by the pane, and focus then moved to a control of the page
+  const held = leaveFromTitle()
+  const outside = document.body.appendChild(document.createElement('button'))
+  outside.focus()
+
+  // when the pane is mounted with the same item
+  render(<EditorPane view={shown()} heldFocusRef={held} />)
+
+  // then
+  expect(document.activeElement).toBe(outside)
+  outside.remove()
+})
