@@ -2,7 +2,7 @@
 
 ## Clarifications
 
-Unattended run. Decision 1 is the owner's. Decisions 2-13 were decided by the change orchestrator on the engineer's delegation.
+Unattended run. Decision 1 is the owner's. Decisions 2-14 were decided by the change orchestrator on the engineer's delegation.
 
 1. **OWNER, 2026-12-24: the three small fixes (#968, #971, #980) are one change, an exception to "a frontend change covers one page or one dialog flow".** The exception is agreed; the change touches several pages on purpose.
 2. Student lesson page: only the two "Try again" presses (the lesson; the stored answers) get the `focusUnmoved` check, for success, failure and 404. "Reload", the restarts and the not-available move after a send keep their unconditional move. Reason: the issue's one-line condition over the whole effect breaks web-student-content/R9-S4 (run on a copy). R3-S9, R3-S10 and R4-S14 change (wording as R2-S9) and R3-S15 is added. Found by the spec critique and fixed here: a "Try again" that answers with a lesson without parts while the answers request fails shows no retry button, so focus goes to the h1, on the same condition (R3-S10).
@@ -17,6 +17,7 @@ Unattended run. Decision 1 is the owner's. Decisions 2-13 were decided by the ch
 11. Overlap with open PRs was checked: none of #1034, #1028, #1027, #1020, #1019 modifies a requirement this change modifies.
 12. The answer frame's own "Try again" (web-student-content R4-S9) moves focus to "Send" without the check: out of scope, added to issue #700.
 13. Shots are element crops only.
+14. Code phase: when a failed load leaves no retry button, the h1 takes focus also after "Reload" or a restart, not only after "Try again" (focus was lost before). No assertion of an existing test changed.
 
 Research (angles agreed on delegation):
 
