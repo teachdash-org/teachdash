@@ -83,7 +83,7 @@ Deactivating SHALL first open a modal dialog naming the teacher and warning of w
 #### Scenario: web-admin-teachers/R4-S14 Focus after a reactivation answered in mail mode
 - **GIVEN** a deactivated teacher who never set a password, and the backend answers the reactivate request 200 `{mailedTo: "anna@example.com"}` (R4-S11)
 - **WHEN** the notice of R8-S1 is shown and the reloaded row replaces "Reactivate" with "New invite link"
-- **THEN** focus is on that row's "New invite link" when it was lost, as in R4-S12, and the notice takes no focus (R8)
+- **THEN** focus is on that row's "New invite link" when it was lost, as in R4-S12, and the notice takes no focus
 - **AND** pressing the notice's "Close" still moves focus to "Add teacher" (R3-S7)
 - **AND** in a further run the admin moved focus to another available control before the reload, and that control keeps focus
 
@@ -95,8 +95,8 @@ Deactivating SHALL first open a modal dialog naming the teacher and warning of w
 
 #### Scenario: web-admin-teachers/R4-S16 The reactivated row is no longer in the view
 - **GIVEN** the reactivate request of a teacher is held, and while it runs the admin changes the view so that the reloaded list does not hold her row: in separate runs a search commit, the pager's Next, and the browser's Back
-- **WHEN** the request is answered successfully and the list loads again
-- **THEN** focus goes to "Add teacher" when it was lost, as in R4-S12; in a run where the admin's own search or pager press holds focus, that control keeps it (R6-S12, R6-S16)
+- **WHEN** the request is answered successfully, in separate runs with 204 and with 200 and a link, and the list loads again
+- **THEN** focus goes to "Add teacher" when it was lost, as in R4-S12; in a run where the admin's own search or pager press holds focus, that control keeps it (R6-S12, R6-S16); a link box shown above the list takes no focus
 - **AND** the intention to focus her row is dropped: when her row later enters the view (the pager, a search, Back) and focus is on `<body>`, focus stays there and does not move to her link button
 
 #### Scenario: web-admin-teachers/R4-S17 Back from a held deactivation focuses Add teacher
@@ -104,6 +104,7 @@ Deactivating SHALL first open a modal dialog naming the teacher and warning of w
 - **WHEN** the request succeeds and the dialog closes
 - **THEN** focus goes to "Add teacher", not to `<body>`, and no row's "Reactivate" takes focus
 - **AND** the dialog's own focus rule is unchanged: with her row in the view, focus goes to her "Reactivate" (web-client R32-S4)
+- **AND** the intention to focus her row is dropped: when her row later enters the view (Forward, the pager, a search) and focus is on `<body>`, focus stays there and does not move to her "Reactivate"
 
 #### Scenario: web-admin-teachers/R4-S18 Back from a held deactivation that fails
 - **GIVEN** the admin confirmed the deactivate dialog and the request is held, then went Back to a view without that teacher's row; in separate runs no link box is shown, and a link box is shown above the list

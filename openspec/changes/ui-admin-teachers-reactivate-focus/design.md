@@ -10,11 +10,11 @@ Goals: the proposal's "What changes". Non-goals: the proposal's "Out of scope".
 
 ## Decisions
 
-The orchestrator's decisions D1 to D9 and the engineer's E1, E2 are in the proposal's Clarifications. How each is undone:
+The orchestrator's decisions D1 to D10 and the engineer's E1, E2 are in the proposal's Clarifications. How each is undone:
 
 - D1: one effect (below) names the link button; undo by deleting it, or by focusing Add teacher in the same place (one line).
 - D2: no code; the alternative `focusLink` for `reactivate` is one condition in `runRowAction`.
-- D3: no code; #931 owns it.
+- D3, D10: no code; #931 owns it.
 - D4: one prop, `fallbackFocus={addTeacher}` on the deactivate `Dialog`; undo by removing it.
 - D5, D6: the not-in-view branch of the effect and the clearing of the intent; undo by removing the branch.
 - D8: spec only.
@@ -22,7 +22,7 @@ The orchestrator's decisions D1 to D9 and the engineer's E1, E2 are in the propo
 
 ## Implementation notes
 
-- The refocus mechanism is `refocusId` with `setRefocusId` and its effect in `AdminTeachersPage.tsx` (lines near 181-189, 1024, 1170). Today it handles only `!teacher.active` (the Reactivate after a deactivation). Extend the intent so it also names the link button of a reactivated row, set when a Reactivate request succeeds (after the answer, before the reload lands), and use `focusUnmoved` (`ui/focusUnmoved.ts`: body, null, `<main>` or the button itself) for "lost", not `=== document.body`, so Safari's `<main>` is covered. Keep the deactivate path working.
+- The refocus mechanism is `refocusId` with `setRefocusId` and its effect in `AdminTeachersPage.tsx` (lines near 181-189, 1024, 1170). Today it handles only `!teacher.active` (the Reactivate after a deactivation). Extend the intent so it also names the link button of a reactivated row, set when a Reactivate request succeeds (after the answer, before the reload lands), and use `focusUnmoved` (`ui/focusUnmoved.ts`: body, null, `<main>` or the button itself) for "lost", not `=== document.body`, so Safari's `<main>` is covered. The unshowable answer (R4-S15) reaches the catch branch of `runRowAction` with `succeeded` false: the intent is set there too, for `pressed === 'reactivate'` with `LinkNotShownError`. Keep the deactivate path working.
 - When the reload has landed and the row is not in the view, focus goes to `addTeacher` if it is lost, and the intent is cleared. The same clearing applies to the deactivate intent set at 1170 when her row is not in the view, so a later reload cannot pull focus.
 - A late reload must not steal focus the admin gave to another control (existing test at 1869 stays green).
 - Held Deactivate: `fallbackFocus={addTeacher}` on the deactivate `Dialog` (the same ref the Add teacher dialog passes). `Dialog` uses it when `returnFocusTo` is gone or did not take focus. Risk: if the dialog closes while the opener is still `busy`-disabled, focus would go to Add teacher instead of Deactivate (R4-S8, web-client R32-S6). Both state updates come after the same await, so it is inferred safe; the tests listed below check it.
@@ -58,7 +58,7 @@ Focus-only change: no new look. Hierarchy unchanged (row actions tertiary, quiet
 - d. Alert above the list (danger, `role="alert"`) naming "New invite link"; ring on that row button.
 - f. Held deactivation after Back: ring on "Add teacher" (primary, icon `plus`) in the page header; the link box above the list is gone in the box run.
 - g. Row not in the view, focus was lost: same as f.
-- 360 px: row actions sit under the name (`design-code.md#Buttons`, "Admin row actions"); the ring must not be clipped by the row's edge; Russian «Ссылка для сброса пароля» (24 characters) may wrap to two lines under the name.
+- 360 px: row actions sit under the name (`design-code.md#Buttons, icons and tooltips/Button roles`, "Admin row actions"); the ring must not be clipped by the row's edge; Russian «Ссылка для сброса пароля» (24 characters) may wrap to two lines under the name.
 - Failed Reactivate (researcher case e): not in this change (D3).
 
 ### Shot list

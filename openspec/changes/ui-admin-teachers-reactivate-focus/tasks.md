@@ -8,13 +8,13 @@ Run rules for every task that runs tests: every Vitest run sets `VITEST_MAX_WORK
 
 - [ ] 1.1 `AdminTeachersPage.tsx`: the link-button target after a successful Reactivate (204, link, `mailedTo`, link that cannot be shown), with the `focusUnmoved` check; moved focus kept; no focus taken by the box, notice or alert (design.md "Implementation notes"; D1, D2); verify with Vitest.
 - [ ] 1.2 The not-in-view branch: lost focus goes to "Add teacher" and the pending intent is cleared, also the deactivate one (D5, D6); verify with Vitest.
-- [ ] 1.3 Vitest, one test per scenario R4-S12 to R4-S16, with the runs of each as separate tests or `test.each`, modelling the lost focus with `loseFocus()` or `blur()`; verify they pass and the existing focus tests stay green (design.md "Tests").
+- [ ] 1.3 Vitest, one test per scenario R4-S12 to R4-S16, with the runs of each (R4-S16: 204 and 200 with a link) as separate tests or `test.each`, modelling the lost focus with `loseFocus()` or `blur()`; verify they pass and the existing focus tests stay green (design.md "Tests").
 
 ## 2. Focus after a held Deactivate (web-admin-teachers R4-S17, R4-S18)
 
 - [ ] 2.1 `fallbackFocus={addTeacher}` on the deactivate `Dialog` (D4); verify with Vitest.
 - [ ] 2.2 Change the held-deactivation run of the approved unit test `[web-admin-teachers/R3-S15]` ("A held deactivation from a view left behind (link shown above the list: %s)"): the `<body>` assertion becomes "Add teacher" in both runs, and the title is reworded (D9); a fresh `reviewer` checks that test diff against R4-S17 and R3-S15; verify it passes.
-- [ ] 2.3 Vitest for R4-S17 and R4-S18, both runs each (no link box, link box above the list), success and failure.
+- [ ] 2.3 Vitest for R4-S17 and R4-S18, both runs each (no link box, link box above the list), success and failure; on success also that her row entering the view later with focus on `<body>` takes no focus.
 
 ## 3. Real browser checks
 
