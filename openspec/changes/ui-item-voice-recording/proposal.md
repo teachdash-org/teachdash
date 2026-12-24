@@ -72,7 +72,7 @@ Each is "decided by the main agent on the engineer's delegation (unattended run)
 - **C13 (code-gate F7)** The neutral notes are a roleless local `<p>` styled like the neutral `StatusMessage`, so `LiveStatus` stays the only announcer; undo: a `StatusMessage` option with no status role.
 - **C14 (code-gate F2)** The uploading-run message "Press “Use this recording” to attach your recording, then send." is kept on purpose: the busy button is that same "Use this recording" (labelled "Uploading…"), and the mark and message leave when the upload ends (R3-S6); undo: a separate uploading text.
 - **Also** Russian genitive duration keys after «до» (code-gate F1); the student View follows reading 2 (code-gate F5); the preview's gap is `--space-group` (visual F2, code only); the shot `rec-send-active.png` (visual F4).
-- **C15** Shot list item 6 is two shots: `editor-errors` shows the client check (blank task, limit 0), `editor-errors-too-long` the text TOO_LONG from a mocked 400, because the client blocks Save on a blank task; undo: one mocked-400 shot.
+- **C15** Shot list item 6 is two shots: `editor-errors` shows the client check (blank task, limit 0), `editor-errors-too-long` the text TOO_LONG from the real backend 400, because the client blocks Save on a blank task; undo: one mocked-400 shot.
 - **C16** origin/main merged at the engineer's request after PR #1028 landed (merge commit 69cb2b325): in `ui/Button.tsx` one `ariaDescribedBy` plus this change's `ariaInvalid`, in `Button.test.tsx` both tests; main changed no requirement this change modifies.
 
 ### Readings where the issue and the log are silent (not decisions; each is one line to change)
