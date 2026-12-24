@@ -12,7 +12,7 @@ See proposal.md "What Changes" and "Out of scope". No new dependency, i18n key, 
 
 ### 1. The lesson page knows that a load came from "Try again"
 
-`StudentLessonPage` moves focus in a layout effect on `settled`, which "Reload", the restarts and the lesson-delete path also set through `load(true)`. The effect must know that the load came from one of the two "Try again" presses (for example a flag in `settled` or a ref set in the two `onRetry` and cleared by `reload`), and then return unless `focusUnmoved(retryButton.current)`. When the effect runs, a removed button is detached: its ref is null and `activeElement` is `body`, so success and 404 still go to the h1; a failed retry keeps the button node. `notAvailable` is unchanged.
+`StudentLessonPage` moves focus in a layout effect on `settled`, which "Reload", the restarts and the lesson-delete path also set through `load(true)`. The effect must know that the load came from one of the two "Try again" presses (for example a flag in `settled` or a ref set in the two `onRetry` and cleared by `reload`), and then return unless `focusUnmoved(retryButton.current)`. When the effect runs, a removed button is detached: its ref is null and `activeElement` is `body`, so success and 404 still go to the h1; a failed retry keeps the button node. One retry leaves no button: a lesson with no parts while the answers read failed; focus then goes to the h1, on the same condition (for example `(retryButton.current ?? title.current)?.focus()`). `notAvailable` is unchanged.
 
 Rejected: the condition over the whole effect, as `StudentCoursePage` has it. After "Start the lesson again" answers 404, focus stays on the surviving lesson button and R9-S4 fails (run on a copy).
 
@@ -44,7 +44,7 @@ What the backend answers (`UserResponse`; columns of `V1__accounts.sql`):
 
 `getMediaLimits` throws on an answer that is not limits (`image.maxBytes`, `audio.maxBytes`, `usedBytes`, `quotaBytes` finite numbers; `image.types`, `audio.types` arrays of strings; nothing else). The existing callers already treat a rejection as a failed request: the first read leaves the formats-only control, a refresh keeps the last values.
 
-`uploadMedia` checks `id` (`toId`), `sizeBytes` (finite number), `kind` and `contentType` (strings). On a 2xx whose body fails the check or is not JSON it rejects with an `ApiError` that has `status: xhr.status`, not with the no-status network error, so `MediaUpload` shows `media.upload.errorGeneric`. "Try again" then stores a second copy; accepted, the unused-media cleanup removes one (inferred).
+`uploadMedia` requires only `id` (`toId`) and `sizeBytes` (finite number); a `kind` or `contentType` that is not a string becomes `''` and never rejects. On a 2xx whose body fails the check or is not JSON it rejects with an `ApiError` that has `status: xhr.status`, not with the no-status network error, so `MediaUpload` shows `media.upload.errorGeneric`. "Try again" then stores a second copy; accepted, the unused-media cleanup removes one (inferred).
 
 ### 4. Teacher `role` is deleted
 
@@ -135,7 +135,7 @@ Login, set-password, profile, upload control, admin list: no new state or look; 
 - `/teacher/courses/<id>` as teacher, 360 px, `ru`, "Assign student", press "Assign" with nothing chosen: the field does not move. Not a shot: phone width and locale.
 - Same route, "Copy" on a lesson, "Choose a course." after a gone course: needs a deleted target course; 1280 and 360. Not a shot: the state needs two tabs.
 - Lesson page as teacher, "Add to homework", press submit with no student, 360 px on a touch device. Not a shot: phone.
-- `/student/courses/<c>/lessons/<l>` as student: with the network off press "Try again", Tab to a rail link, restore the network and retry: focus stays. Not a shot: focus behaviour.
+- `/student/courses/<c>/lessons/<l>` as student: block the lesson request URL in DevTools for the first load, unblock it, set the network to slow, press "Try again", Tab to a rail link before the answer: focus stays. Not a shot: focus behaviour.
 - Teacher item editor, image upload: one successful upload and the library line (the new checks accept the real answers). Not a shot: no look change.
 - Sign in as admin, teacher and student and save the profile once: the user check accepts all three. Not a shot: no look change.
 
@@ -163,8 +163,10 @@ Desktop 1280x800, `en`, element crops only. No full screens: no screen changes i
 1. Assign dialog, ready (reference for position).
 2. Assign dialog with "Choose a student." (the fix).
 3. "Before" of 2, from main (shows the 3px step against crop 1).
+4. Assign dialog, loading.
+5. Assign dialog, load error.
 
-The copy and homework dialogs use the same rule and are covered by the live check.
+The Homework `ErrorWithRetry` box and the Copy dialog are proven by the measurement of task 3.3.
 
 ## Risks / Trade-offs
 

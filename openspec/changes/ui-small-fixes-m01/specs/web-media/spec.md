@@ -53,7 +53,7 @@ The control SHALL check the size before sending against the limits of `GET /api/
 - **AND** "Try again" sends the already prepared file again without preparing it a second time and ends in the success of web-media/R2-S9
 
 #### Scenario: web-media/R3-S9 Any other failure shows a generic error with a retry
-- **GIVEN** a fake XHR answering 500, 400 `VALIDATION_FAILED`, 404 with a non-problem body, and 201 with a body that is not the uploaded media: not JSON, no usable `id`, a `sizeBytes` that is not a number, or a `kind` or `contentType` that is not a string (a browser test)
+- **GIVEN** a fake XHR answering 500, 400 `VALIDATION_FAILED`, 404 with a non-problem body, and 201 with a body that is not the uploaded media: not JSON, no usable `id`, or a `sizeBytes` that is not a number (a browser test)
 - **WHEN** a file is uploaded
 - **THEN** each time the file name stays and the alert reads "The file could not be uploaded. Try again." with "Try again" under it (`ErrorWithRetry`, as for the network failure), and the raw code is never shown
 - **AND** "Try again" sends the same already prepared Blob again, with no second preparation, and ends in the success of web-media/R2-S9

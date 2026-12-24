@@ -64,7 +64,7 @@
 - **GIVEN** the lesson request fails with a server error, and in a second run answers 200 with a body that is not an object
 - **WHEN** the student opens the page
 - **THEN** an alert "The lesson could not be loaded." (Russian «Не удалось загрузить урок.») and a separate secondary "Try again" button are shown under the h1, with no part
-- **AND** while the retry is pending the button keeps its label, is `aria-disabled="true"`, a press sends no second request and focus stays on it; a successful retry shows the lesson and, when the student has not moved focus meanwhile, moves focus to the h1; a failed retry keeps the alert and, on the same condition, focus on "Try again"
+- **AND** while the retry is pending the button keeps its label, is `aria-disabled="true"`, a press sends no second request and focus stays on it; a successful retry shows the lesson and, when the student has not moved focus meanwhile, moves focus to the h1, also when the lesson has no parts and the answers request fails; a failed retry keeps the alert and, on the same condition, focus on "Try again"
 
 #### Scenario: web-student-content/R3-S11 The reading column on a wide screen
 - **GIVEN** the lesson page loaded at 1280 and at 1920 CSS px wide, with a gap-fill item and a theory item
