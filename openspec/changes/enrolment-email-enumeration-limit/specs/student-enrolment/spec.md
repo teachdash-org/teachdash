@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: R19 Refused email lookups are limited per teacher
-A student add (R1 register, R17 bulk line) that ends in `EMAIL_TAKEN`, `STUDENT_EXISTS` or `ALREADY_ENROLLED` SHALL spend one slot of a budget per teacher, shared by both endpoints and in both mail modes. Default 30 per hour (`teachdash.rate-limit.teacher-lookup.max`, `.window`). Once used, an add MUST answer 429 `RATE_LIMITED` with `Retry-After` (a bulk line fails with it) before the email is looked up, and change nothing. No other outcome spends one; a limited add spends no mail slot (R16).
+A student add (R1 register, R17 bulk line) that ends in `EMAIL_TAKEN`, `STUDENT_EXISTS` or `ALREADY_ENROLLED` SHALL spend one slot of a per-teacher budget, shared by both endpoints and both mail modes, 30 per hour by default. Once used, any add (a new email too) MUST answer 429 `RATE_LIMITED` with `Retry-After` (a bulk line fails with it) before the email is looked up, and change nothing. No other outcome spends one, nor does a limited add a mail slot (R16).
 
 #### Scenario: student-enrolment/R19-S1 Refusals below the limit keep their codes
 - **GIVEN** a lookup budget of 3 per hour, a logged-in teacher A, a teacher's email, a student assigned to teacher B and a student assigned to A
@@ -44,11 +44,21 @@ A student add (R1 register, R17 bulk line) that ends in `EMAIL_TAKEN`, `STUDENT_
 - **THEN** in each mode the first two responses are 409 with code `EMAIL_TAKEN` and the third is 429 with code `RATE_LIMITED`
 
 #### Scenario: student-enrolment/R19-S9 A limited add spends no mail slot
-- **GIVEN** `smtp` mode, a lookup budget of 2 per hour, a mail budget of 2 per hour, and a logged-in teacher who has used the lookup budget with two refusals
-- **WHEN** the teacher registers a student with a new email, then after the lookup window passes registers two more students with new emails, and then one more
+- **GIVEN** `smtp` mode, a lookup budget of 2 per hour with a window shorter than the mail window, a mail budget of 2 per hour, and a logged-in teacher who has used the lookup budget with two refusals
+- **WHEN** the teacher registers a student with a new email, then after the lookup window passes (the mail window has not) registers two more students with new emails, and then one more
 - **THEN** the first response is 429 with code `RATE_LIMITED` and no mail is queued, the next two are 201 with `mailedTo`, and the last is 429 with code `RATE_LIMITED`, so the first call spent no mail slot
 
 #### Scenario: student-enrolment/R19-S10 A deactivated teacher still gets 401 first
 - **GIVEN** a lookup budget of 2 per hour, a teacher who has used it and is then deactivated
 - **WHEN** the teacher registers a teacher's email with the old session
 - **THEN** the response is 401, not 429
+
+#### Scenario: student-enrolment/R19-S11 A limited add logs nothing
+- **GIVEN** a lookup budget of 2 per hour and a logged-in teacher who has used it, in `response` mode and in `smtp` mode
+- **WHEN** the teacher registers an existing student's email with the single endpoint and adds it as a bulk line
+- **THEN** the single response is 429 and the bulk line fails with `RATE_LIMITED`, and the log output has no email, link or student id from these calls
+
+#### Scenario: student-enrolment/R19-S12 A 403 caller spends nothing
+- **GIVEN** a lookup budget of 2 per hour, a logged-in student and a teacher's email
+- **WHEN** the student registers the teacher's email three times with the single endpoint
+- **THEN** every response is 403, none is 429, and a teacher who then registers the same email twice gets 409 with code `EMAIL_TAKEN` both times

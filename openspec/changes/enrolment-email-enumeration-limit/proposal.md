@@ -17,10 +17,14 @@ Neither the single nor the bulk endpoint bounds these refused lookups.
   researcher-1): counting is one per add (single call or bulk line) that ends in `EMAIL_TAKEN`, `STUDENT_EXISTS` or
   `ALREADY_ENROLLED`; an in-request duplicate line ends in `ALREADY_ENROLLED` and counts. A success, a validation
   failure, a 401/403/400 body error and a `RATE_LIMITED` answer do not count.
-- **D2** (same basis): the check runs before the email is looked up, whether it is new or existing (else the 429 would
-  leak). A slot is reserved before the lookup and given back when the add does not end in one of the three refusals,
-  so the cap is exact under concurrent requests. The check runs after the teacher lock, so a deactivated teacher still
-  gets 401 first.
+  Q1 (spec-critic-1: do `ALREADY_ENROLLED` and in-request duplicate lines count?), answer A, decided by the main agent
+  on the engineer's delegation: yes, they count; they reveal enrolment state like the other two codes, and keeping one
+  rule is easiest to undo.
+- **D2** (same basis; changed after spec-critic-1 F2): under the teacher row lock, which already serializes one
+  teacher's adds (single and bulk lines), the counter is checked before the email is looked up, whether it is new or
+  existing (else the 429 would leak); at the limit the add answers `RATE_LIMITED` with no lookup. One is counted only
+  when the add ends in one of the three refusals; there is no reserve and no give-back. The check runs after the
+  teacher lock, so a deactivated teacher still gets 401 first.
 - **D3** (same basis): bulk has no whole-request 429; a limited line fails per line with `RATE_LIMITED` and
   `retryAfterSeconds`, earlier lines keep their result, the response is 200, as R17 does for the mail budget.
 - **D4** (same basis): storage is in memory, a fixed one-hour window from the first counted refusal, like
@@ -49,6 +53,8 @@ test makes 30 refusals by one teacher. Open PRs #1043, #1042, #1041 and #997 do 
 - A teacher's adds (single or bulk line) that end in `EMAIL_TAKEN`, `STUDENT_EXISTS` or `ALREADY_ENROLLED` spend a
   per-teacher budget, 30 per hour by default; over it the add is 429 `RATE_LIMITED` with `Retry-After` (a bulk line
   fails with `RATE_LIMITED` and `retryAfterSeconds`) before the email is looked up, for an existing and for a new email.
+- Once the limit is used, every add answers 429 for the rest of the window, new students too; one bulk request of 30
+  refused lines can use the whole hour.
 - Below the limit the refusals keep their codes. Both mail modes are limited.
 
 ## Out of Scope
