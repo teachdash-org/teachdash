@@ -56,6 +56,10 @@ Neither the single nor the bulk endpoint bounds these refused lookups.
   tests gate is requested again for d586156b7 alone; its tests pass at the head (they come after the code), so its
   reviewer report (reviewer-5) has no `red` field, and `gate-check` may refuse it: then the engineer decides. Undo:
   delete the file.
+- **D12** (pass 2, same basis as D11): code-gate-reviewer-1 F1 found no test that fails when the refusal-code filter
+  in `StudentRegistrationService` counts every `ApiException` (a mail 429 would then spend a lookup slot, against D1).
+  Pass 2 adds one more new test file for it, in `smtp` mode, without editing an approved test; the tests gate request
+  covers both new files (D11). Undo: delete the file.
 
 ## Research
 
