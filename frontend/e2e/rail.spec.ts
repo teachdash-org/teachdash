@@ -1258,6 +1258,11 @@ test('[web-client/R36-S25] A keyboard focus outline leaves a visible gap from th
   }
 
   async function checkCurrent(phone: boolean, run: string) {
+    // At rest the icon has no ring, so the ring is what marks focus.
+    await expect(current.locator('svg').first(), run).toHaveCSS(
+      'outline-style',
+      'none',
+    )
     await tabTo(current)
     await settle(page)
     const marker = await current.evaluate((node, phone) => {

@@ -291,6 +291,8 @@ test('[web-client/R48-S7] The focus rings stay apart from the current bars', asy
     await tokenOf(page, 'width', '--selection-bar-width'),
   )
 
+  // At rest the icon has no ring, so the ring is what marks focus.
+  await expect(more.locator('svg').first()).toHaveCSS('outline-style', 'none')
   for (let step = 0; step < 3; step++) await page.keyboard.press('Tab')
   await expect(more).toBeFocused()
   const onMore = await marks(more)
