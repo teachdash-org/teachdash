@@ -17,6 +17,7 @@ import { isBlank } from '../isBlank'
 import type { ViewProps } from '../registry'
 import type { VoiceRecordingAnswer } from './check'
 import { clock, durationWords, pickFormat, type Format } from './format'
+import { MAX_LIMIT, MIN_LIMIT } from './limits'
 import type { VoiceRecordingContent } from './project'
 import {
   useRecorder,
@@ -49,7 +50,16 @@ export function VoiceRecordingView({
     )
   }
   const text = content?.text
-  const limit = content?.timeLimitSeconds
+  // The student's content is not projected: a limit that is not an integer from MIN_LIMIT to
+  // MAX_LIMIT is no limit (no line, the disabled preview recorder).
+  const stored: unknown = content?.timeLimitSeconds
+  const limit =
+    typeof stored === 'number' &&
+    Number.isInteger(stored) &&
+    stored >= MIN_LIMIT &&
+    stored <= MAX_LIMIT
+      ? stored
+      : undefined
   return (
     <div className={styles.view}>
       {isBlank(prompt) ? (

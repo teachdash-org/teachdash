@@ -252,6 +252,21 @@ test('[web-item-voice-recording/R2-S2] A student View with no usable limit shows
   expect(getUserMedia).not.toHaveBeenCalled()
 })
 
+test.each([0, 2.5, '60', 181])(
+  '[web-item-voice-recording/R2-S2] A student View with a stored limit of %j shows no limit line and a Record that cannot be pressed',
+  (stored) => {
+    const { prompt } = CONTENT
+    renderView({
+      content: {
+        prompt,
+        timeLimitSeconds: stored,
+      } as unknown as VoiceRecordingContent,
+    })
+    expect(screen.queryByText(/You can record up to/)).toBeNull()
+    expect(button('Record').disabled).toBe(true)
+  },
+)
+
 test('[web-item-voice-recording/R2-S2] With a stored answer the Panel adds the note and "Record" starts at once, with no confirmation', async () => {
   getUserMedia.mockReturnValue(new Promise(() => {}))
   renderView({ answer: { mediaId: 'm1' } })
