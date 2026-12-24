@@ -34,7 +34,7 @@ Groups 1 and 2 are one implementer run in a row: the lists and counts of the exi
 
 ## 4. The photo list: pickers, tiles, remove, limits, the stored answer (R2)
 
-- [ ] 4.1 `Thumb.tsx`, `PhotoTile.tsx`, `usePhotoList.ts` (the reducer and the preparation queue), `View.tsx` (the pickers, the counter, the grid, the notes, the focus table), `View.module.css`: the states P1 to P6 and the list states L1 to L9 of design.md, with the upload and the errors stubbed to the extent group 5 needs. Tests (Vitest): web-item-photo-answer/R2-S1 to R2-S11, R2-S13 and R2-S14 (R2-S8 with the deferred `prepareImage`, R2-S10 with the unmount).
+- [x] 4.1 `Thumb.tsx`, `PhotoTile.tsx`, `usePhotoList.ts` (the reducer and the preparation queue), `View.tsx` (the pickers, the counter, the grid, the notes, the focus table), `View.module.css`: the states P1 to P6 and the list states L1 to L9 of design.md, with the upload and the errors stubbed to the extent group 5 needs. Tests (Vitest): web-item-photo-answer/R2-S1 to R2-S11, R2-S13 and R2-S14 (R2-S8 with the deferred `prepareImage`, R2-S10 with the unmount).
 - [ ] 4.2 Playwright on the three projects: R2-S2, R2-S3 and R2-S4 against the real backend with `setInputFiles`, the two items of R2-S14, R2-S11 (the keyboard path and `document.activeElement` never `<body>`), R2-S12 (360 px, 320 px and `ru` fit: two tiles per row, no horizontal scroll, the Tab order) with held uploads.
 - [ ] 4.3 Run lint, format check, unit tests, build, `scripts/check-scenario-coverage.sh` and `itemPhotoAnswer` on `desktop-chromium`, then on `phone-chrome` and `phone-safari` once (the `min()` in the grid formula is checked on `phone-safari`).
 

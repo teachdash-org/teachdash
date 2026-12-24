@@ -1,0 +1,35 @@
+/* The thumbnail frame: a fixed 4:3 box (a sunken fill and a divider edge, as every box of the
+   design code) holding the placeholder icon and, over it, the picture whole. The picture is
+   transparent while it loads, never `display: none`, which would stop a lazy load. */
+.frame {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 100%;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  background: var(--color-surface-sunken);
+  border: var(--border-width) solid var(--color-divider);
+  border-radius: var(--radius);
+}
+
+.frame svg {
+  flex: none;
+  inline-size: var(--icon-size-placeholder);
+  block-size: var(--icon-size-placeholder);
+}
+
+.loading,
+.loaded {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+}
+
+.loading {
+  opacity: 0;
+}
