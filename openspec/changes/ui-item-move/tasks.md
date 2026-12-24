@@ -15,9 +15,9 @@ A frontend change: no "Failing tests" section and no test review task. Every tes
 
 ## 3. Frontend: the dialog and a move inside the lesson
 
-- [ ] 3.1 Add `moveItemToPart` to `api/items.ts` and the `en` and `ru` keys of `design.md` "Copy"; verify with a Vitest test of the request path and body and the i18n key tests
-- [ ] 3.2 Add `pages/useMoveTarget.ts` and `pages/MoveItemDialog.tsx` (choose step) and wire the press into `LessonPage.tsx` (design D3, D4); verify with tests in `pages/MoveItem.test.tsx` for web-content-structure R17-S1, S2, S3, S4, S5, S14 and web-content-items R3-S33, S34; the dialog is in `anyDialog` and `closeDialogs()` with its `fallbackFocus` (design D5)
-- [ ] 3.3 A move inside the lesson (design D9); with the target loaded and not loaded; verify with tests for R17-S6, S23, S24 (first run) and, from the first step, R17-S9 and S10
+- [x] 3.1 Add `moveItemToPart` to `api/items.ts` and the `en` and `ru` keys of `design.md` "Copy"; verify with a Vitest test of the request path and body and the i18n key tests
+- [x] 3.2 Add `pages/useMoveTarget.ts` and `pages/MoveItemDialog.tsx` (choose step) and wire the press into `LessonPage.tsx` (design D3, D4); verify with tests in `pages/MoveItem.test.tsx` for web-content-structure R17-S1, S2, S3, S4, S5, S14 and web-content-items R3-S33, S34; the dialog is in `anyDialog` and `closeDialogs()` with its `fallbackFocus` (design D5)
+- [x] 3.3 A move inside the lesson (design D9); with the target loaded and not loaded; verify with tests for R17-S6, S23, S24 (first run) and, from the first step, R17-S9 and S10
 
 ## 4. Frontend: the confirm step, a move to another lesson, failures
 

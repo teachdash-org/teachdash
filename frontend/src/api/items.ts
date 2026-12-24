@@ -102,6 +102,31 @@ export async function moveItem(
   return toItem(await response.json())
 }
 
+export type PartPlace = {
+  courseId: string
+  lessonId: string
+  partId: string
+}
+
+// Moves an item to another part, lesson or course (items R10). No position is sent, so the
+// backend appends the item to the target part. Answers the moved item.
+export async function moveItemToPart(
+  source: PartPlace,
+  itemId: string,
+  target: PartPlace,
+): Promise<Item> {
+  const path = itemPath(source.courseId, source.lessonId, source.partId, itemId)
+  const response = await apiRequest(`${path}/move`, {
+    method: 'POST',
+    body: {
+      targetCourseId: target.courseId,
+      targetLessonId: target.lessonId,
+      targetPartId: target.partId,
+    },
+  })
+  return toItem(await response.json())
+}
+
 // Saves the title and the whole payload of an item at the version it was read with. The
 // title is always sent (the backend clears an omitted one): `null` for an empty field. The
 // backend answers the saved item with the next version.

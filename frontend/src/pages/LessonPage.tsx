@@ -24,6 +24,7 @@ import {
   deleteItem,
   ITEM_LIMIT,
   moveItem,
+  moveItemToPart,
   updateItem,
   type Item,
 } from '../api/items'
@@ -71,6 +72,7 @@ import {
   RenamePartDialog,
 } from './PartDialogs'
 import { DeleteItemDialog, DiscardChangesDialog } from './ItemDialogs'
+import { MoveItemDialog, type ChosenPlace } from './MoveItemDialog'
 import { CreateLessonDialog, RenameLessonDialog } from './LessonDialogs'
 import { ownLinkState } from './linkState'
 import { saveErrorsFor, withUnshownBanner } from './saveErrors'
@@ -129,6 +131,8 @@ type Status =
       title: string
     }
   | { kind: 'moved'; title: string; position: number; total: number }
+  // A move of an item to a part whose items are not shown: `title` is the part's.
+  | { kind: 'itemMoved'; title: string }
   | { kind: 'gone' }
   | { kind: 'error' }
 
@@ -292,6 +296,15 @@ function LessonView({
     partTitle: string
     opener: HTMLElement | null
   }>()
+  // The item whose move dialog is open, with what the dialog shows (frozen at the press).
+  const [movingItem, setMovingItem] = useState<{
+    itemId: string
+    partId: string
+    heading: string
+    opener: HTMLElement | null
+  }>()
+  // The part named by the status of a move that waits for the outline to be on screen.
+  const [movedPart, setMovedPart] = useState<string>()
   // The "Discard changes?" dialog of the open item (design.md decision 6): the control that
   // opened it and what "Discard changes" then does. It closes when the selection changes. One
   // dialog serves "Discard", "Load saved version" and every guarded way out (`ask`).
@@ -368,6 +381,7 @@ function LessonView({
     setCreatingLesson(undefined)
     setRenamingLesson(undefined)
     setDeletingItem(undefined)
+    setMovingItem(undefined)
     setDiscarding(undefined)
   }
 
@@ -1536,6 +1550,118 @@ function LessonView({
     void finishItemDelete(target, started.neighbour, true, started.release)
   }
 
+  // The editor head's "Move": the dialog's opener, and its focus fallback when the head was
+  // rebuilt by a layout switch while the dialog was open.
+  const moveHead = useRef<HTMLButtonElement | null>(null)
+
+  // "Move" of the editor head: ignored while a part move or an item request runs and in the
+  // gone state. With unsaved changes it asks first, then drops them and opens the dialog.
+  function onMoveTo() {
+    if (selection?.kind !== 'found' || moveLocked() || openGone) return
+    leaveItem(() => latestActions.current?.openMove(), moveHead.current)
+  }
+
+  function openMove() {
+    if (selection?.kind !== 'found' || moveLocked() || openGone) return
+    if (itemDraft?.unsaved) dropDraft(itemDraft)
+    const { item, partId } = selection
+    // The status of the move before this one goes.
+    setStatus(undefined)
+    setMovingItem({
+      itemId: item.id,
+      partId,
+      heading: item.title?.trim()
+        ? item.title
+        : t(typeNames(entryFor(item.type, itemTypes)).full),
+      opener: moveHead.current,
+    })
+  }
+
+  // The dialog's move inside the lesson. The request and the reloads that follow run under the
+  // one item guard. A failure throws back into the dialog, which stays open.
+  async function moveOpenItem(
+    moving: NonNullable<typeof movingItem>,
+    place: ChosenPlace,
+  ) {
+    const shown = items.of(moving.partId)
+    const rows = shown?.status === 'ready' ? shown.items : []
+    const target = {
+      itemId: moving.itemId,
+      partId: moving.partId,
+      index: rows.findIndex((row) => row.id === moving.itemId),
+    }
+    const started = startItemDelete(target)
+    if (!started) return
+    let moved: Item
+    try {
+      moved = await moveItemToPart(
+        { courseId, lessonId, partId: moving.partId },
+        moving.itemId,
+        place,
+      )
+    } catch (failure) {
+      started.release()
+      throw failure
+    }
+    if (!mounted.current) return
+    // The not-found state has closed the dialog: the late answer changes nothing.
+    if (notFoundShown.current) {
+      started.release()
+      return
+    }
+    // The latest render's: whether the target's items are shown is read at the answer.
+    latestActions.current?.finishMove(target, place, moved, started)
+  }
+
+  // What follows the answer of a move inside the lesson (design.md decision 9). With the
+  // target's items shown the row changes parts in one update, so the item stays selected and
+  // the dialog's close leaves focus on "Move". Else it leaves like a deleted one, with a
+  // status in the outline. Both parts' items are then requested again.
+  function finishMove(
+    source: ItemTarget,
+    place: ChosenPlace,
+    moved: Item,
+    started: { release: () => void; neighbour?: string },
+  ) {
+    setMovingItem(undefined)
+    if (items.of(place.partId)?.status === 'ready') {
+      items.transfer(source.partId, place.partId, moved)
+      reveal.markAction(place.partId)
+      setAnnouncement(t('items.movedTo', { part: place.partTitle }))
+    } else {
+      // A row chosen while the move ran stays selected.
+      const current = latestLocation.current
+      const params = new URLSearchParams(current.search)
+      const selected = params.get('item') === source.itemId
+      items.remove(source.partId, source.itemId, false)
+      setMovedPart(place.partTitle)
+      if (selected) {
+        deleteFocus.current = {
+          partId: source.partId,
+          neighbour: started.neighbour,
+        }
+        params.delete('item')
+        void navigate(
+          { pathname: current.pathname, search: params.toString() },
+          { replace: true, state: withoutMarker(current.state) },
+        )
+      }
+    }
+    void reloadAfterMove([source.partId, place.partId], started.release)
+  }
+
+  // The items of both parts again; a failed read keeps the rows under its notice, a 404 reads
+  // the parts too.
+  async function reloadAfterMove(partIds: string[], release: () => void) {
+    const answers = await Promise.all(partIds.map((id) => items.reload(id)))
+    for (const [index, answer] of answers.entries()) {
+      if (answer === 'notFound' && mounted.current) {
+        await reloadPartsFor(partIds[index])
+      }
+    }
+    release()
+  }
+
   // A row was chosen: the id goes to the address, replacing the entry from 64rem (one entry
   // for the page's selection) and pushing below it (Back leaves the editor view). From 64rem
   // the page focuses the row itself, since Safari and Firefox on macOS do not focus a
@@ -1679,6 +1805,8 @@ function LessonView({
     openPickerDiscarding: typeof openPickerDiscarding
     leaveDraft: typeof leaveDraft
     openDraftDiscarding: typeof openDraftDiscarding
+    openMove: typeof openMove
+    finishMove: typeof finishMove
   }>(undefined)
   // Focus when the dialog's opener has left the page (the window crossed 64rem, so the pane
   // was rebuilt): the Title input, else the editor's heading, never <body> (R8-S11).
@@ -1724,6 +1852,7 @@ function LessonView({
     creatingLesson ||
     renamingLesson ||
     deletingItem ||
+    movingItem ||
     discarding,
   )
   useLayoutEffect(() => {
@@ -1811,6 +1940,8 @@ function LessonView({
       openPickerDiscarding,
       leaveDraft,
       openDraftDiscarding,
+      openMove,
+      finishMove,
     }
   })
 
@@ -2315,6 +2446,10 @@ function LessonView({
     registerDelete: (element: HTMLButtonElement | null) => {
       deleteHead.current = element
     },
+    onMoveTo,
+    registerMoveTo: (element: HTMLButtonElement | null) => {
+      moveHead.current = element
+    },
   }
   const moveNotice =
     selection?.kind === 'found' && moveFailedFor === selection.item.id ? (
@@ -2381,6 +2516,15 @@ function LessonView({
           ).find((element) => element.dataset.itemId === target.neighbour)
     ;(row ?? addItems.get(target.partId))?.focus()
   })
+  // The status region is in the page before its text comes: on a phone the outline that holds
+  // it mounts only once the editor view has closed.
+  useEffect(() => {
+    if (movedPart === undefined || editorShown) return
+    /* eslint-disable react-hooks/set-state-in-effect -- follows the commit that mounts the region */
+    setStatus({ kind: 'itemMoved', title: movedPart })
+    setMovedPart(undefined)
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, [movedPart, editorShown])
   useEffect(() => {
     const focus = closedFocus.current
     if (!focus || (!wide && editorShown)) return
@@ -2787,17 +2931,20 @@ function LessonView({
                 listError &&
                 status.kind !== 'gone' &&
                 status.kind !== 'error' &&
-                status.kind !== 'lessonRenamed'
+                status.kind !== 'lessonRenamed' &&
+                status.kind !== 'itemMoved'
               )
                 ? status.kind === 'gone'
                   ? t('parts.errors.gone')
                   : status.kind === 'error'
                     ? t('errors.generic')
-                    : status.kind === 'moved'
-                      ? t('parts.moved', status)
-                      : status.kind === 'lessonRenamed'
-                        ? t('lessons.renamed', { title: status.title })
-                        : t(`parts.${status.kind}`, { title: status.title })
+                    : status.kind === 'itemMoved'
+                      ? t('items.movedTo', { part: status.title })
+                      : status.kind === 'moved'
+                        ? t('parts.moved', status)
+                        : status.kind === 'lessonRenamed'
+                          ? t('lessons.renamed', { title: status.title })
+                          : t(`parts.${status.kind}`, { title: status.title })
                 : undefined}
             </StatusMessage>
             {listError ? (
@@ -3088,6 +3235,17 @@ function LessonView({
             send={() => deleteOpenItem(deletingItem)}
             onCancel={() => setDeletingItem(undefined)}
             onGone={() => openItemGone(deletingItem)}
+          />
+        ) : null}
+        {movingItem ? (
+          <MoveItemDialog
+            source={{ courseId, lessonId, partId: movingItem.partId }}
+            heading={movingItem.heading}
+            opener={movingItem.opener}
+            fallbackFocus={moveHead}
+            onCancel={() => setMovingItem(undefined)}
+            onCourseGone={showGone}
+            onMove={(place) => moveOpenItem(movingItem, place)}
           />
         ) : null}
         {discarding ? (

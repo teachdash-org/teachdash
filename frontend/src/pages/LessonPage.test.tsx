@@ -2967,7 +2967,7 @@ test('[web-content-items/R15-S2] The pane of a draft shows its head, its fields 
   expect(heading.textContent).toBe('Stub draft')
   expect(heading.getAttribute('tabindex')).toBe('-1')
   expect(within(pane).getByText('New item in “Vocabulary”')).toBeTruthy()
-  for (const word of ['Up', 'Down', 'Delete']) {
+  for (const word of ['Up', 'Down', 'Delete', 'Move']) {
     expect(
       within(pane).queryByRole('button', { name: new RegExp(`^${word}`) }),
     ).toBeNull()
@@ -3571,7 +3571,7 @@ test('[web-content-items/R16-S2] A 201 appends the item, selects it and focuses 
   expect(seen.log).toEqual(['REPLACE ?item=n1'])
   const pane = editorPane()
   expect(within(pane).getByText('Item 3 of 3 in “Vocabulary”')).toBeTruthy()
-  for (const word of ['Up', 'Down', 'Delete']) {
+  for (const word of ['Up', 'Down', 'Delete', 'Move']) {
     expect(
       within(pane).getByRole('button', { name: new RegExp(`^${word}`) }),
     ).toBeTruthy()
@@ -5644,7 +5644,7 @@ test('[web-content-items/R17-S10] D30 The gone state of a draft keeps the draft 
   )
   expect(within(pane).getByText('New item in “Words”')).toBeTruthy()
   expect(within(pane).queryByText(/^Item \d+ of \d+/)).toBeNull()
-  for (const word of ['Up', 'Down', 'Delete']) {
+  for (const word of ['Up', 'Down', 'Delete', 'Move']) {
     expect(
       within(pane).queryByRole('button', { name: new RegExp(`^${word}`) }),
     ).toBeNull()

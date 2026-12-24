@@ -1,0 +1,1060 @@
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
+import { useLayoutEffect } from 'react'
+import { MemoryRouter, useLocation, useNavigationType } from 'react-router'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import '../i18n'
+import { App } from '../App'
+import en from '../i18n/en.json'
+import { waitForFocus } from '../test-focus'
+import { statusTexts } from '../test-status'
+
+// The move of an item (web-content-structure R17): the dialog's selects and a move inside the
+// lesson, on the real lesson page.
+
+// The builder reads two widths: 64rem and 80rem (the tree in place).
+const realMatchMedia = window.matchMedia
+const mediaListeners = new Set<() => void>()
+let viewport = 1280
+
+function matchMediaStub(query: string): MediaQueryList {
+  const rem = Number(/min-width: (\d+)rem/.exec(query)?.[1] ?? NaN)
+  return {
+    media: query,
+    onchange: null,
+    get matches() {
+      return Number.isNaN(rem) ? false : viewport >= rem * 16
+    },
+    addEventListener: (_type: string, listener: () => void) =>
+      mediaListeners.add(listener),
+    removeEventListener: (_type: string, listener: () => void) =>
+      mediaListeners.delete(listener),
+    dispatchEvent: () => false,
+    addListener() {},
+    removeListener() {},
+  } as unknown as MediaQueryList
+}
+
+function setViewport(width: number) {
+  viewport = width
+  act(() => mediaListeners.forEach((listener) => listener()))
+}
+
+const fetchMock = vi.fn()
+
+beforeEach(() => {
+  vi.stubGlobal('fetch', fetchMock)
+  window.matchMedia = matchMediaStub
+  viewport = 1280
+  Element.prototype.scrollIntoView = vi.fn()
+  window.scrollTo = vi.fn()
+})
+
+afterEach(() => {
+  cleanup()
+  fetchMock.mockReset()
+  vi.unstubAllGlobals()
+  window.matchMedia = realMatchMedia
+})
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  })
+}
+
+function problem(status: number, code = 'NOT_FOUND') {
+  return new Response(JSON.stringify({ status, code }), {
+    status,
+    headers: { 'Content-Type': 'application/problem+json' },
+  })
+}
+
+const serverError = () => problem(500, 'INTERNAL_ERROR')
+
+function row(id: string, title: string, position: number) {
+  return { id, title, position, createdAt: '', updatedAt: '' }
+}
+
+function theory(id: string, title: string | null, position = 1) {
+  return {
+    id,
+    type: 'theory',
+    title,
+    payload: { text: `Text of ${id}` },
+    position,
+    version: 1,
+    createdAt: '',
+    updatedAt: '',
+  }
+}
+
+function course(
+  id: string,
+  title: string,
+  instructionLanguage = 'en',
+  targetLanguage: string | null = 'en',
+) {
+  return { id, title, instructionLanguage, targetLanguage }
+}
+
+const teacher = {
+  id: '1',
+  name: 'Anna Smith',
+  email: 'anna@example.com',
+  role: 'TEACHER',
+  timeZone: 'UTC',
+}
+
+const b1 = course('c1', 'English B1')
+const b2 = course('c2', 'English B2')
+
+const greetings = row('l1', 'Greetings', 1)
+const market = row('l2', 'At the market', 2)
+
+const vocabulary = row('p1', 'Vocabulary', 1)
+const dialogues = row('p2', 'Dialogues', 2)
+const quiz = row('p3', 'Quiz', 3)
+const prices = row('p9', 'Prices', 1)
+const bargaining = row('p10', 'Bargaining', 2)
+
+const COURSES = 'GET teacher/courses?page=0&size=100'
+const LESSONS_GET = 'GET teacher/courses/c1/lessons'
+const lessonsOf = (courseId: string) =>
+  `GET teacher/courses/${courseId}/lessons`
+const partsOf = (courseId: string, lessonId: string) =>
+  `GET teacher/courses/${courseId}/lessons/${lessonId}/parts`
+const PARTS = partsOf('c1', 'l1')
+const itemsKey = (partId: string) => `${PARTS}/${partId}/items`
+const itemPath = (partId: string, itemId: string) =>
+  `teacher/courses/c1/lessons/l1/parts/${partId}/items/${itemId}`
+const MOVE = `POST ${itemPath('p1', 'i1')}/move`
+
+type Route = (init: RequestInit) => Response | Promise<Response>
+
+function courseList(...courses: unknown[]) {
+  return () => json({ items: courses, total: courses.length })
+}
+
+// The items of each part of the lesson as the backend holds them.
+let stored: Record<string, ReturnType<typeof theory>[]>
+let routes: Record<string, Route>
+
+// Answers by "METHOD path"; a later call adds to (and replaces) the routes.
+function backend(more: Record<string, Route> = {}) {
+  Object.assign(routes, more)
+}
+
+function reset() {
+  cleanup()
+  fetchMock.mockReset()
+  stored = {
+    p1: [theory('i1', 'Theory'), theory('i3', 'Rules', 2)],
+    p2: [theory('i2', 'Small talk')],
+    p3: [],
+  }
+  routes = {
+    'GET me': () => json(teacher),
+    'GET teacher/courses/c1': () => json(b1),
+    [COURSES]: courseList(b2, b1),
+    [LESSONS_GET]: () =>
+      json([
+        { ...greetings, partCount: 3, itemCount: 3 },
+        { ...market, partCount: 2, itemCount: 0 },
+      ]),
+    [lessonsOf('c2')]: () => json([row('l7', 'Travel', 1)]),
+    [PARTS]: () => json([vocabulary, dialogues, quiz]),
+    [partsOf('c1', 'l2')]: () => json([prices, bargaining]),
+    [partsOf('c2', 'l7')]: () => json([row('p70', 'Words', 1)]),
+    ...Object.fromEntries(
+      ['p1', 'p2', 'p3'].map((id) => [itemsKey(id), () => json(stored[id])]),
+    ),
+  }
+  fetchMock.mockImplementation((url: string, init: RequestInit = {}) => {
+    const key = `${init.method ?? 'GET'} ${String(url).replace('/api/', '')}`
+    const route = routes[key]
+    return Promise.resolve(route ? route(init) : serverError())
+  })
+}
+
+beforeEach(reset)
+
+// A move of i1 to `partId` that the backend carries out.
+function moveTo(partId: string): Route {
+  return () => {
+    const item = stored.p1.find((entry) => entry.id === 'i1')!
+    stored.p1 = stored.p1.filter((entry) => entry !== item)
+    const moved = { ...item, position: stored[partId].length + 1 }
+    stored[partId] = [...stored[partId], moved]
+    return json(moved)
+  }
+}
+
+// A request that answers when `release` is called.
+function held(answer: Route) {
+  let release: () => void = () => undefined
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  return {
+    route: (async (init) => {
+      await gate
+      return answer(init)
+    }) as Route,
+    release: () => act(async () => release()),
+  }
+}
+
+function calls(key: string) {
+  return fetchMock.mock.calls.filter(
+    (call) =>
+      `${(call[1] as RequestInit | undefined)?.method ?? 'GET'} ${String(call[0]).replace('/api/', '')}` ===
+      key,
+  )
+}
+
+function moveCalls() {
+  return fetchMock.mock.calls.filter((call) =>
+    String(call[0]).endsWith('/move'),
+  )
+}
+
+const seen: { search?: string; navigation?: string } = {}
+function Probe() {
+  const location = useLocation()
+  const navigation = useNavigationType()
+  useLayoutEffect(() => {
+    seen.search = location.search
+    seen.navigation = navigation
+  })
+  return null
+}
+
+function open(itemId = 'i1') {
+  return render(
+    <MemoryRouter
+      initialEntries={[`/teacher/courses/c1/lessons/l1?item=${itemId}`]}
+    >
+      <App />
+      <Probe />
+    </MemoryRouter>,
+  )
+}
+
+const main = () => screen.getByRole('main')
+const moveButton = (title = 'Theory') =>
+  screen.getByRole<HTMLButtonElement>('button', { name: `Move: ${title}` })
+const itemRow = (id: string) =>
+  document.querySelector<HTMLButtonElement>(`[data-item-id="${id}"]`)!
+const rowsOf = (partId: string) =>
+  Array.from(
+    document.querySelectorAll<HTMLElement>(
+      `[data-part-id="${partId}"] [data-item-id]`,
+    ),
+    (element) => element.dataset.itemId,
+  )
+
+// The page with the item's head and the rows of every part that answers.
+async function loaded(title = 'Theory') {
+  await screen.findByRole('button', { name: `Move: ${title}` })
+}
+
+// The count line of the open lesson's row in the tree.
+function lessonCounts(title = 'Greetings') {
+  const tree = screen.getByRole('navigation', { name: en.tree.label })
+  const link = within(tree).getByRole('link', { name: title })
+  return link
+    .closest('li')!
+    .querySelector(':scope > p')
+    ?.textContent.replaceAll('\u00a0', ' ')
+}
+
+const dialog = () =>
+  screen.getByRole('dialog', { name: /^Move “/ }) as HTMLDialogElement
+const noMoveDialog = () =>
+  expect(screen.queryByRole('dialog', { name: /^Move “/ })).toBeNull()
+const select = (name: string) =>
+  within(dialog()).getByRole<HTMLSelectElement>('combobox', { name })
+const courseSelect = () => select(en.coursePicker.field)
+const lessonSelect = () => select(en.items.moveTo.lesson)
+const partSelect = () => select(en.items.moveTo.part)
+const options = (element: HTMLSelectElement) =>
+  Array.from(element.options)
+    .filter((option) => option.value !== '')
+    .map((option) => option.textContent)
+const chosen = (element: HTMLSelectElement) =>
+  element.options[element.selectedIndex]?.textContent
+const dialogButton = (name: string) =>
+  within(dialog()).getByRole<HTMLButtonElement>('button', { name })
+const cancel = () => dialogButton(en.items.moveTo.cancel)
+const submit = () => dialogButton(en.items.moveTo.submit)
+const choose = (element: HTMLSelectElement, value: string) =>
+  fireEvent.change(element, { target: { value } })
+
+function escape() {
+  fireEvent(dialog(), new Event('cancel', { cancelable: true }))
+}
+
+async function openDialog(title = 'Theory') {
+  fireEvent.click(moveButton(title))
+  await waitFor(() => expect(courseSelect().disabled).toBe(false))
+  await waitFor(() => expect(partSelect().disabled).toBe(false))
+}
+
+test('[web-content-structure/R17-S1] "Move" opens the dialog with the current course and lesson chosen', async () => {
+  // run 1: a titled item; run 2: an item with no title of the type Theory
+  for (const title of ['Theory', null]) {
+    reset()
+    stored.p1 = [theory('i1', title)]
+    open()
+    await loaded()
+
+    // when
+    await openDialog()
+
+    // then
+    expect(dialog()).toBe(screen.getByRole('dialog', { name: 'Move “Theory”' }))
+    for (const element of [courseSelect(), lessonSelect(), partSelect()]) {
+      expect(element.tagName).toBe('SELECT')
+    }
+    expect(chosen(courseSelect())).toBe('English B1 (this course)')
+    expect(chosen(lessonSelect())).toBe('Greetings (this lesson)')
+    expect(chosen(partSelect())).toBe('Choose a part…')
+    expect(options(partSelect())).toEqual(['Dialogues', 'Quiz'])
+    expect(cancel()).toBeTruthy()
+    expect(submit().type).toBe('submit')
+    expect(moveCalls()).toEqual([])
+  }
+})
+
+test('[web-content-structure/R17-S2] The selects depend on one another', async () => {
+  // given a course en/ru with courses of other language pairs beside it
+  const ru = course('c1', 'Русский для начинающих', 'en', 'ru')
+  const ru2 = course('c2', 'Русский 2', 'en', 'ru')
+  const others = [
+    course('c3', 'English B1', 'en', 'en'),
+    course('c4', 'Литература 9 класс', 'ru', null),
+    course('c5', 'Reading', 'en', null),
+  ]
+  const slow = held(() => json([row('p70', 'Разминка', 1)]))
+  backend({
+    'GET teacher/courses/c1': () => json(ru),
+    [COURSES]: courseList(...others, ru2, ru),
+    [LESSONS_GET]: () => json([greetings, market]),
+    [lessonsOf('c2')]: () =>
+      json([row('l7', 'Падежи', 1), row('l8', 'Слова', 2)]),
+    [partsOf('c2', 'l7')]: () =>
+      json([row('p71', 'Разминка', 1), row('p72', 'Итоги', 2)]),
+    [partsOf('c2', 'l8')]: () => json([row('p81', 'Новые', 1)]),
+  })
+  open()
+  await loaded()
+  await openDialog()
+
+  // then only the current course and the one with the same pair are offered
+  expect(options(courseSelect())).toEqual([
+    'Русский для начинающих (this course)',
+    'Русский 2',
+  ])
+
+  // when another course is chosen: its lessons load, "Lesson" and "Part" are reset
+  choose(courseSelect(), 'c2')
+  await waitFor(() => expect(lessonSelect().disabled).toBe(false))
+  expect(calls(lessonsOf('c2'))).toHaveLength(1)
+  expect(chosen(lessonSelect())).toBe('Choose a lesson…')
+  expect(partSelect().disabled).toBe(true)
+  expect(chosen(partSelect())).toBe('Choose a part…')
+  expect(dialogButton(en.items.moveTo.continue)).toBeTruthy()
+
+  // when a lesson with two parts is chosen: nothing is preselected
+  choose(lessonSelect(), 'l7')
+  await waitFor(() => expect(partSelect().disabled).toBe(false))
+  expect(chosen(partSelect())).toBe('Choose a part…')
+  expect(options(partSelect())).toEqual(['Разминка', 'Итоги'])
+
+  // when another lesson with one part: that part is preselected
+  choose(lessonSelect(), 'l8')
+  await waitFor(() => expect(chosen(partSelect())).toBe('Новые'))
+  expect(dialogButton(en.items.moveTo.continue)).toBeTruthy()
+
+  // when the current course again: the lesson is reset, two candidates
+  choose(courseSelect(), 'c1')
+  await waitFor(() => expect(lessonSelect().disabled).toBe(false))
+  expect(chosen(lessonSelect())).toBe('Choose a lesson…')
+  expect(partSelect().disabled).toBe(true)
+  expect(dialogButton(en.items.moveTo.continue)).toBeTruthy()
+  // and the current lesson sends at once
+  choose(lessonSelect(), 'l1')
+  await waitFor(() => expect(partSelect().disabled).toBe(false))
+  expect(submit()).toBeTruthy()
+
+  // and a late answer for a lesson no longer chosen changes nothing
+  backend({ [partsOf('c1', 'l2')]: slow.route })
+  choose(lessonSelect(), 'l2')
+  expect(chosen(partSelect())).toBe(en.ui.loading)
+  choose(lessonSelect(), 'l1')
+  await waitFor(() => expect(partSelect().disabled).toBe(false))
+  await slow.release()
+  expect(options(partSelect())).toEqual(['Dialogues', 'Quiz'])
+  expect(chosen(partSelect())).toBe('Choose a part…')
+
+  // run 2: a course with no target matches only courses without one
+  reset()
+  const literature = course('c1', 'Литература 9 класс', 'ru', null)
+  backend({
+    'GET teacher/courses/c1': () => json(literature),
+    [COURSES]: courseList(
+      course('c2', 'Литература 10 класс', 'ru', null),
+      course('c3', 'Russian', 'en', 'ru'),
+      course('c5', 'Reading', 'en', null),
+      literature,
+    ),
+  })
+  open()
+  await loaded()
+  await openDialog()
+  expect(options(courseSelect())).toEqual([
+    'Литература 9 класс (this course)',
+    'Литература 10 класс',
+  ])
+})
+
+test('[web-content-structure/R17-S3] Lists that are loading', async () => {
+  // run 1: all three requests held
+  open()
+  await loaded()
+  const courses = held(courseList(b2, b1))
+  const lessons = held(() => json([greetings, market]))
+  const parts = held(() => json([vocabulary, dialogues, quiz]))
+  backend({
+    [COURSES]: courses.route,
+    [LESSONS_GET]: lessons.route,
+    [PARTS]: parts.route,
+  })
+  fireEvent.click(moveButton())
+
+  // then all three selects are there, disabled with "Loading…", the primary disabled
+  for (const element of [courseSelect(), lessonSelect(), partSelect()]) {
+    expect(element.disabled).toBe(true)
+    expect(chosen(element)).toBe(en.ui.loading)
+  }
+  expect(submit().disabled).toBe(true)
+  expect(document.activeElement).toBe(cancel())
+
+  // focus on "Cancel" moves to "Course" once it is loaded
+  await courses.release()
+  await waitForFocus(() => courseSelect())
+  expect(chosen(lessonSelect())).toBe(en.ui.loading)
+  expect(submit().disabled).toBe(true)
+  await lessons.release()
+  await parts.release()
+  await waitFor(() => expect(submit().disabled).toBe(false))
+
+  // else it stays
+  fireEvent.click(cancel())
+  const again = held(courseList(b2, b1))
+  backend({ [COURSES]: again.route })
+  fireEvent.click(moveButton())
+  dialogButton(en.ui.closeDialog).focus()
+  await again.release()
+  await waitFor(() => expect(courseSelect().disabled).toBe(false))
+  expect(document.activeElement).toBe(dialogButton(en.ui.closeDialog))
+
+  // run 2: only the lessons of a newly chosen course held
+  const travel = held(() => json([row('l7', 'Travel', 1)]))
+  backend({ [lessonsOf('c2')]: travel.route })
+  choose(courseSelect(), 'c2')
+  expect(lessonSelect().disabled).toBe(true)
+  expect(chosen(lessonSelect())).toBe(en.ui.loading)
+  expect(partSelect().disabled).toBe(true)
+  expect(chosen(partSelect())).toBe('Choose a part…')
+  expect(dialogButton(en.items.moveTo.continue).disabled).toBe(true)
+})
+
+test('[web-content-structure/R17-S4] A list that fails to load can be retried', async () => {
+  const runs = [
+    {
+      key: COURSES,
+      message: 'Your courses could not be loaded.',
+      select: courseSelect,
+      placeholder: 'Choose a course…',
+      ok: courseList(b2, b1),
+    },
+    {
+      key: LESSONS_GET,
+      message: 'Lessons and parts could not be loaded.',
+      select: lessonSelect,
+      placeholder: 'Choose a lesson…',
+      ok: () => json([greetings, market]),
+    },
+    {
+      key: PARTS,
+      message: 'Lessons and parts could not be loaded.',
+      select: partSelect,
+      placeholder: 'Choose a part…',
+      ok: () => json([vocabulary, dialogues, quiz]),
+    },
+  ]
+  for (const run of runs) {
+    reset()
+    open()
+    await loaded()
+    backend({ [run.key]: serverError })
+
+    // when the dialog is opened
+    fireEvent.click(moveButton())
+
+    // then the alert, "Try again" in the primary's place and the failed select disabled
+    const alert = await within(dialog()).findByRole('alert')
+    expect(alert.textContent).toBe(run.message)
+    const retry = dialogButton(en.ui.tryAgain)
+    expect(
+      alert.compareDocumentPosition(retry) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(
+      within(dialog()).queryByRole('button', {
+        name: en.items.moveTo.submit,
+      }),
+    ).toBeNull()
+    expect(run.select().disabled).toBe(true)
+    expect(chosen(run.select())).toBe(run.placeholder)
+    if (run.key !== PARTS) {
+      await waitFor(() => expect(partSelect().disabled).toBe(true))
+      expect(chosen(partSelect())).toBe('Choose a part…')
+    }
+
+    // a pending retry keeps focus and ignores presses; a failed one keeps the alert
+    const failing = held(serverError)
+    backend({ [run.key]: failing.route })
+    const before = calls(run.key).length
+    retry.focus()
+    fireEvent.click(retry)
+    expect(retry.getAttribute('aria-disabled')).toBe('true')
+    fireEvent.click(retry)
+    expect(calls(run.key)).toHaveLength(before + 1)
+    expect(document.activeElement).toBe(retry)
+    await failing.release()
+    await waitFor(() => expect(retry.getAttribute('aria-disabled')).toBeNull())
+    expect(within(dialog()).getByRole('alert').textContent).toBe(run.message)
+
+    // a successful retry: no alert, the primary back, focus on "Course"
+    backend({ [run.key]: run.ok })
+    fireEvent.click(retry)
+    await waitFor(() =>
+      expect(within(dialog()).queryByRole('alert')).toBeNull(),
+    )
+    await waitForFocus(() => courseSelect())
+    expect(submit().disabled).toBe(false)
+  }
+
+  // and choosing another lesson or course removes the alert and loads that choice
+  reset()
+  open()
+  await loaded()
+  backend({ [PARTS]: serverError })
+  fireEvent.click(moveButton())
+  await within(dialog()).findByRole('alert')
+  await waitFor(() => expect(lessonSelect().disabled).toBe(false))
+  choose(lessonSelect(), 'l2')
+  await waitFor(() => expect(options(partSelect())).toHaveLength(2))
+  expect(within(dialog()).queryByRole('alert')).toBeNull()
+  cleanup()
+
+  reset()
+  open()
+  await loaded()
+  backend({ [LESSONS_GET]: serverError })
+  fireEvent.click(moveButton())
+  await within(dialog()).findByRole('alert')
+  await waitFor(() => expect(courseSelect().disabled).toBe(false))
+  choose(courseSelect(), 'c2')
+  await waitFor(() => expect(chosen(lessonSelect())).toBe('Travel'))
+  expect(within(dialog()).queryByRole('alert')).toBeNull()
+})
+
+test('[web-content-structure/R17-S5] No other part, no lesson, and a press with nothing chosen', async () => {
+  // given the current lesson with only the item's part, a lesson with no part and a matching
+  // course with no lesson
+  backend({
+    [PARTS]: () => json([vocabulary]),
+    [partsOf('c1', 'l2')]: () => json([]),
+    [lessonsOf('c2')]: () => json([]),
+  })
+  open()
+  await loaded()
+  await openDialog()
+
+  const pressed = async (element: HTMLSelectElement, message: string) => {
+    fireEvent.click(
+      within(dialog()).getByRole('button', {
+        name: /^(Move item|Continue)$/,
+      }),
+    )
+    await waitForFocus(element)
+    expect(element.getAttribute('aria-invalid')).toBe('true')
+    expect(element).toBe(
+      within(dialog()).getByRole('combobox', { description: message }),
+    )
+    expect(moveCalls()).toEqual([])
+  }
+  const described = (element: HTMLSelectElement) =>
+    (element.getAttribute('aria-describedby') ?? '')
+      .split(' ')
+      .map((id) => document.getElementById(id)?.textContent)
+
+  // the current lesson has no other part
+  expect(described(partSelect())).toEqual(['This lesson has no other part.'])
+  fireEvent.click(submit())
+  await waitForFocus(partSelect())
+  expect(partSelect().getAttribute('aria-invalid')).toBe('true')
+  expect(described(partSelect())).toEqual([
+    'Choose a part.',
+    'This lesson has no other part.',
+  ])
+
+  // another lesson with no part; the new choice removes the field error
+  choose(lessonSelect(), 'l2')
+  expect(partSelect().getAttribute('aria-invalid')).toBeNull()
+  await waitFor(() => expect(partSelect().disabled).toBe(false))
+  expect(described(partSelect())).toEqual(['This lesson has no other part.'])
+
+  // a course with no lessons
+  choose(courseSelect(), 'c2')
+  await waitFor(() => expect(lessonSelect().disabled).toBe(false))
+  expect(described(lessonSelect())).toEqual(['This course has no lessons.'])
+  fireEvent.click(dialogButton(en.items.moveTo.continue))
+  await waitForFocus(lessonSelect())
+  expect(lessonSelect().getAttribute('aria-invalid')).toBe('true')
+  expect(described(lessonSelect())).toEqual([
+    'Choose a lesson.',
+    'This course has no lessons.',
+  ])
+  expect(moveCalls()).toEqual([])
+  choose(courseSelect(), 'c1')
+  expect(lessonSelect().getAttribute('aria-invalid')).toBeNull()
+
+  // several candidates and none chosen
+  reset()
+  open()
+  await loaded()
+  await openDialog()
+  await pressed(partSelect(), 'Choose a part.')
+  choose(partSelect(), 'p2')
+  expect(partSelect().getAttribute('aria-invalid')).toBeNull()
+})
+
+test('[web-content-structure/R17-S6] The move is a POST of the three target ids, with no position', async () => {
+  backend({ [MOVE]: moveTo('p2') })
+  open()
+  await loaded()
+  await openDialog()
+  choose(partSelect(), 'p2')
+  fireEvent.click(submit())
+
+  await waitFor(() => expect(moveCalls()).toHaveLength(1))
+  const [url, init] = moveCalls()[0] as [string, RequestInit]
+  expect(url).toBe(`/api/${itemPath('p1', 'i1')}/move`)
+  expect(init.method).toBe('POST')
+  expect(JSON.parse(init.body as string)).toEqual({
+    targetCourseId: 'c1',
+    targetLessonId: 'l1',
+    targetPartId: 'p2',
+  })
+})
+
+test('[web-content-structure/R17-S6] A move to another part of the same lesson keeps the item selected', async () => {
+  backend({ [MOVE]: moveTo('p2') })
+  open()
+  await loaded()
+  await waitFor(() => expect(rowsOf('p2')).toEqual(['i2']))
+  expect(lessonCounts()).toBe('3 parts, 3 items')
+  await openDialog()
+  choose(partSelect(), 'p2')
+  const reads = [itemsKey('p1'), itemsKey('p2')].map((key) => calls(key).length)
+
+  fireEvent.click(submit())
+
+  // then no confirm step, the dialog closes and the row is last in "Dialogues"
+  await waitFor(noMoveDialog)
+  expect(rowsOf('p1')).toEqual(['i3'])
+  expect(rowsOf('p2')).toEqual(['i2', 'i1'])
+  expect(
+    Array.from(
+      main().querySelectorAll('[data-part-id]'),
+      (part) => /\d\u00a0items?/.exec(part.textContent)?.[0],
+    ).slice(0, 2),
+  ).toEqual(['1\u00a0item', '2\u00a0items'])
+  // the item stays selected with the same title and text
+  expect(itemRow('i1').getAttribute('aria-current')).toBeTruthy()
+  expect(seen.search).toBe('?item=i1')
+  expect(screen.getByText('Item 2 of 2 in “Dialogues”')).toBeTruthy()
+  expect(
+    screen.getByLabelText<HTMLInputElement>(en.items.editor.titleLabel).value,
+  ).toBe('Theory')
+  expect(screen.getByDisplayValue('Text of i1')).toBeTruthy()
+  // both parts' items are requested again
+  expect(
+    [itemsKey('p1'), itemsKey('p2')].map((key) => calls(key).length),
+  ).toEqual(reads.map((count) => count + 1))
+  // the status is announced with no visible banner, and focus is on "Move"
+  const said = screen
+    .getAllByRole('status')
+    .filter((status) => status.textContent === 'Item moved to “Dialogues”.')
+  expect(said).toHaveLength(1)
+  expect(said[0].querySelector('svg, p')).toBeNull()
+  await waitForFocus(() => moveButton())
+})
+
+test('[web-content-structure/R17-S9] From the first step, leaving the dialog sends nothing', async () => {
+  const leave = [
+    () => fireEvent.click(cancel()),
+    escape,
+    () => fireEvent.click(dialogButton(en.ui.closeDialog)),
+  ]
+  for (const close of leave) {
+    reset()
+    open()
+    await loaded()
+    moveButton().focus()
+    await openDialog()
+    choose(partSelect(), 'p2')
+
+    close()
+
+    noMoveDialog()
+    expect(moveCalls()).toEqual([])
+    expect(rowsOf('p1')).toEqual(['i1', 'i3'])
+    expect(document.activeElement).toBe(moveButton())
+  }
+
+  // the window crosses 64rem while the dialog is open: the head is built again
+  reset()
+  open()
+  await loaded()
+  const before = moveButton()
+  before.focus()
+  await openDialog()
+  setViewport(400)
+  fireEvent.click(cancel())
+  await waitForFocus(() => moveButton())
+  expect(moveButton()).not.toBe(before)
+})
+
+test('[web-content-structure/R17-S10] From the first step, the dialog is locked while the move runs', async () => {
+  const move = held(moveTo('p2'))
+  backend({ [MOVE]: move.route })
+  open()
+  await loaded()
+  await openDialog()
+  choose(partSelect(), 'p2')
+  const button = submit()
+
+  // when pressed twice, then Escape and the close button
+  fireEvent.click(button)
+  fireEvent.click(button)
+  escape()
+  fireEvent.click(dialogButton(en.ui.closeDialog))
+
+  // then one request, the busy primary and everything disabled
+  expect(moveCalls()).toHaveLength(1)
+  expect(button.disabled).toBe(true)
+  expect(button.getAttribute('aria-busy')).toBe('true')
+  expect(within(button).getByText('Moving…')).toBeTruthy()
+  for (const element of [courseSelect(), lessonSelect(), partSelect()]) {
+    expect(element.disabled).toBe(true)
+  }
+  expect(cancel().disabled).toBe(true)
+  expect(dialogButton(en.ui.closeDialog).disabled).toBe(true)
+
+  await move.release()
+  await waitFor(noMoveDialog)
+})
+
+test('[web-content-structure/R17-S14] Unsaved changes are asked about first', async () => {
+  open()
+  await loaded()
+  const title = () =>
+    screen.getByLabelText<HTMLInputElement>(en.items.editor.titleLabel)
+  const text = () =>
+    screen.getByLabelText<HTMLTextAreaElement>(en.items.theory.textLabel)
+  fireEvent.change(title(), { target: { value: 'Changed' } })
+  fireEvent.change(text(), { target: { value: 'New text' } })
+  const ask = () => screen.getByRole('dialog', { name: en.items.discard.title })
+
+  // the first press asks, with no move dialog; "Keep editing" keeps the typed values
+  moveButton().focus()
+  fireEvent.click(moveButton())
+  expect(ask()).toBeTruthy()
+  noMoveDialog()
+  fireEvent.click(
+    within(ask()).getByRole('button', { name: en.items.discard.cancel }),
+  )
+  expect(title().value).toBe('Changed')
+  expect(text().value).toBe('New text')
+  await waitForFocus(() => moveButton())
+
+  // "Discard changes" shows the saved version and opens the move dialog
+  fireEvent.click(moveButton())
+  fireEvent.click(
+    within(ask()).getByRole('button', { name: en.items.discard.confirm }),
+  )
+  await waitFor(() => expect(dialog()).toBeTruthy())
+  expect(title().value).toBe('Theory')
+  expect(text().value).toBe('Text of i1')
+  fireEvent.click(cancel())
+  expect(title().value).toBe('Theory')
+  await waitForFocus(() => moveButton())
+})
+
+test('[web-content-structure/R17-S23] A move into a part whose items are not loaded takes the row away, with a status', async () => {
+  for (const state of ['loading', 'failed'] as const) {
+    reset()
+    stored.p1 = [theory('i3', 'A'), theory('i1', 'B', 2), theory('i4', 'C', 3)]
+    stored.p2 = []
+    const slow = held(() => json(stored.p2))
+    backend({
+      [itemsKey('p2')]: state === 'loading' ? slow.route : serverError,
+      [MOVE]: moveTo('p2'),
+    })
+    open()
+    await loaded('B')
+    await waitFor(() => expect(rowsOf('p1')).toEqual(['i3', 'i1', 'i4']))
+    const counts = lessonCounts()
+    expect(counts).toBe('3 parts, 3 items')
+    await openDialog('B')
+    choose(partSelect(), 'p2')
+    const reads = [itemsKey('p1'), itemsKey('p2')].map(
+      (key) => calls(key).length,
+    )
+    // the items of "Dialogues" requested after the move are held too
+    const after = held(() => json(stored.p2))
+    backend({ [itemsKey('p2')]: after.route })
+
+    fireEvent.click(submit())
+
+    await waitFor(noMoveDialog)
+    await waitFor(() => expect(rowsOf('p1')).toEqual(['i3', 'i4']))
+    expect(seen.search).toBe('')
+    expect(seen.navigation).toBe('REPLACE')
+    expect(screen.queryByRole('button', { name: /^Move: / })).toBeNull()
+    expect(statusTexts()).not.toContain(en.items.deleted)
+    expect(
+      [itemsKey('p1'), itemsKey('p2')].map((key) => calls(key).length),
+    ).toEqual(reads.map((count) => count + 1))
+    // a visible status in the outline, with no link
+    await waitFor(() =>
+      expect(statusTexts()).toContain('Item moved to “Dialogues”.'),
+    )
+    const status = screen
+      .getAllByRole('status')
+      .find((element) => element.textContent === 'Item moved to “Dialogues”.')!
+    expect(status.querySelector('p svg')).toBeTruthy()
+    expect(within(status).queryByRole('link')).toBeNull()
+    await waitForFocus(() => itemRow('i4'))
+    expect(lessonCounts()).toBe(counts)
+
+    await after.release()
+    await waitFor(() => expect(rowsOf('p2')).toContain('i1'))
+    expect(lessonCounts()).toBe(counts)
+  }
+})
+
+test('[web-content-structure/R17-S24] A reload that fails after a move inside the lesson keeps the rows', async () => {
+  backend({
+    [MOVE]: (init) => {
+      const answer = moveTo('p2')(init)
+      backend({ [itemsKey('p1')]: serverError, [itemsKey('p2')]: serverError })
+      return answer
+    },
+  })
+  open()
+  await loaded()
+  await waitFor(() => expect(rowsOf('p2')).toEqual(['i2']))
+  await openDialog()
+  choose(partSelect(), 'p2')
+
+  fireEvent.click(submit())
+
+  await waitFor(() =>
+    expect(within(main()).getAllByRole('alert')).toHaveLength(2),
+  )
+  for (const alert of within(main()).getAllByRole('alert')) {
+    expect(alert.textContent).toBe('The items could not be loaded.')
+  }
+  expect(
+    within(main()).getAllByRole('button', { name: en.ui.tryAgain }),
+  ).toHaveLength(2)
+  expect(rowsOf('p1')).toEqual(['i3'])
+  expect(rowsOf('p2')).toEqual(['i2', 'i1'])
+  expect(itemRow('i1').getAttribute('aria-current')).toBeTruthy()
+  await waitForFocus(() => moveButton())
+})
+
+test('[web-content-items/R3-S33] "Move" is ignored while another request of the page runs', async () => {
+  const save = `PATCH ${itemPath('p1', 'i1')}`
+  const create = 'POST teacher/courses/c1/lessons/l1/parts/p2/items'
+  const partMove = 'PATCH teacher/courses/c1/lessons/l1/parts/p1/position'
+  const runs: [
+    string,
+    (gate: ReturnType<typeof held>) => Promise<string> | string,
+  ][] = [
+    [
+      'save',
+      (gate) => {
+        backend({ [save]: gate.route })
+        fireEvent.change(screen.getByLabelText(en.items.editor.titleLabel), {
+          target: { value: 'Changed' },
+        })
+        fireEvent.click(
+          screen.getByRole('button', { name: en.items.editor.save }),
+        )
+        return 'Theory'
+      },
+    ],
+    [
+      'create',
+      (gate) => {
+        backend({ [create]: gate.route })
+        fireEvent.click(
+          within(
+            main().querySelector<HTMLElement>('[data-part-id="p2"]')!,
+          ).getByRole('button', { name: en.items.add }),
+        )
+        fireEvent.click(
+          screen.getByRole('button', { name: /Explanation or text/ }),
+        )
+        return 'Theory'
+      },
+    ],
+    [
+      'delete',
+      async (gate) => {
+        backend({
+          [`DELETE ${itemPath('p1', 'i1')}`]: () => {
+            stored.p1 = stored.p1.filter((entry) => entry.id !== 'i1')
+            backend({ [itemsKey('p1')]: gate.route })
+            return new Response(null, { status: 204 })
+          },
+          [`GET ${itemPath('p1', 'i1')}/delete-impact`]: () =>
+            json({ affectedStudents: 0 }),
+        })
+        fireEvent.click(screen.getByRole('button', { name: 'Delete: Theory' }))
+        fireEvent.click(
+          screen.getByRole('button', { name: en.items.delete.confirm }),
+        )
+        await waitFor(() => expect(itemRow('i1')).toBeNull())
+        fireEvent.click(itemRow('i3'))
+        return 'Rules'
+      },
+    ],
+    [
+      'part move',
+      (gate) => {
+        backend({ [partMove]: gate.route })
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Down: Vocabulary' }),
+        )
+        return 'Theory'
+      },
+    ],
+  ]
+  for (const [name, start] of runs) {
+    // given the run's request held
+    reset()
+    open()
+    await loaded()
+    await waitFor(() => expect(rowsOf('p3')).toEqual([]))
+    const gate = held(() =>
+      name === 'delete'
+        ? json(stored.p1)
+        : name === 'part move'
+          ? json(vocabulary)
+          : name === 'create'
+            ? json(theory('i9', null, 2), 201)
+            : json({ ...theory('i1', 'Changed'), version: 2 }),
+    )
+    const title = await start(gate)
+    const button = await screen.findByRole<HTMLButtonElement>('button', {
+      name: `Move: ${title}`,
+    })
+    const reads = [COURSES, LESSONS_GET, PARTS].map((key) => calls(key).length)
+
+    // when
+    button.focus()
+    fireEvent.click(button)
+
+    // then nothing is asked or requested; the button stays enabled and keeps focus
+    expect(screen.queryByRole('dialog'), name).toBeNull()
+    expect(
+      [COURSES, LESSONS_GET, PARTS].map((key) => calls(key).length),
+      name,
+    ).toEqual(reads)
+    expect(button.disabled).toBe(false)
+    expect(document.activeElement).toBe(button)
+
+    // and once the request and the list request after it have answered, "Move" acts again
+    await gate.release()
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    fireEvent.click(screen.getAllByRole('button', { name: /^Move: / }).at(-1)!)
+    expect(dialog(), name).toBeTruthy()
+  }
+})
+
+test('[web-content-items/R3-S34] "Move" is ignored on an item that is gone', async () => {
+  for (const run of ['row removed', 'row listed'] as const) {
+    reset()
+    open('i3')
+    await loaded('Rules')
+    await waitFor(() => expect(rowsOf('p1')).toEqual(['i1', 'i3']))
+    const title = () =>
+      screen.getByLabelText<HTMLInputElement>(en.items.editor.titleLabel)
+    fireEvent.change(title(), { target: { value: 'Typed' } })
+    if (run === 'row removed') {
+      // the page's own gone path: a move up answered 404
+      backend({
+        [`PATCH ${itemPath('p1', 'i3')}/position`]: () => {
+          stored.p1 = [theory('i1', 'Theory')]
+          return problem(404)
+        },
+      })
+      fireEvent.click(screen.getByRole('button', { name: 'Up: Rules' }))
+    } else {
+      backend({ [`PATCH ${itemPath('p1', 'i3')}`]: () => problem(404) })
+      fireEvent.click(
+        screen.getByRole('button', { name: en.items.editor.save }),
+      )
+    }
+    await screen.findByRole('button', { name: en.items.editor.gone.close })
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(rowsOf('p1'), run).toEqual(
+      run === 'row removed' ? ['i1'] : ['i1', 'i3'],
+    )
+    const button = screen.getByRole<HTMLButtonElement>('button', {
+      name: /^Move: /,
+    })
+    const requests = fetchMock.mock.calls.length
+
+    // when
+    button.focus()
+    fireEvent.click(button)
+
+    // then nothing happens and the typed text stays
+    expect(screen.queryByRole('dialog'), run).toBeNull()
+    expect(fetchMock.mock.calls, run).toHaveLength(requests)
+    expect(title().value).toBe('Typed')
+    expect(button.disabled).toBe(false)
+    expect(document.activeElement).toBe(button)
+  }
+})
