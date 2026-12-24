@@ -1,0 +1,34 @@
+Every task lands its tests with "[<scenario ID>]" at the start of the title. The 202 answer and `/api/email-verifications` are mocked (Vitest, `page.route`). Run load rules: `design.md`, "Run load rules".
+
+## 1. Join page notice (frontend/)
+
+- [ ] 1.1 `api/joinLink.ts` returns `{mailedTo, verifyLink?}` for a 202 and throws without a usable `mailedTo`; `AuthProvider.joinWithLink` returns it with no `/api/me` and no sign-in
+- [ ] 1.2 `JoinPage`: the notice, the dev link as text, focus and the status region; i18n `join.mailSent`, `join.devLink` (en, ru); tests [web-auth/R7-S26], [web-auth/R7-S27], [web-auth/R11-S1] to [web-auth/R11-S4]
+- [ ] 1.3 "Send again" and its outcomes (design.md "Decisions", D8), with the `mailedLink.sendAgain`, `sending` and `sentAgain` keys; in `[web-client/R27-S9]` (`styles/cssRules.test.ts`) the `JoinPage.tsx` count becomes 3 and its comment names the button; no assertion removed
+- [ ] 1.4 Tests [web-auth/R11-S5] to [web-auth/R11-S15]; [web-auth/R11-S16] in Playwright at 360
+
+Slice run: Vitest for `JoinPage`, `AuthProvider` and the CSS and copy tests, then targeted Playwright (desktop-chromium, `--grep-invert zshots`, `--workers=2`) for the join specs, and `scripts/check-scenario-coverage.sh`. The real-stack `[web-auth/R7-S1]` stays green unchanged.
+
+## 2. Email verification page (frontend/)
+
+- [ ] 2.1 `auth/linkToken` gets `removeFragment` (used by `SetPasswordPage`); `SignInLink` moves to a shared module in `pages/`
+- [ ] 2.2 The verification call and `AuthProvider.verifyEmail`; the page and the route `/verify-email` in the `PublicFrame`; i18n `verifyEmail.*` (en, ru)
+- [ ] 2.3 Tests [web-auth/R12-S1] to [web-auth/R12-S16] and [web-auth/R12-S18], with [web-auth/R12-S2] under React strict mode
+- [ ] 2.4 Tests [web-auth/R12-S17] and [web-client/R43-S9] in Playwright at 1280 and 360
+- [ ] 2.5 `.agents/design/design-code.md` "Components/Login and set-password": the email confirmation page (`/verify-email`) uses the same band and form layout (D10); run `scripts/check-design-index`
+
+Slice run: Vitest for the new page, `SetPasswordPage` and `JoinPage`, then targeted Playwright (desktop-chromium, `--grep-invert zshots`, `--workers=2`) for the verify-email, join and set-password specs, and `scripts/check-scenario-coverage.sh`.
+
+## 3. Checks of the whole change
+
+- [ ] 3.1 If `origin/main` moved, merge it in with a plain merge commit (no rebase, no force-push)
+- [ ] 3.2 The test-runner runs the full suite on desktop-chromium, phone-chrome and phone-safari
+- [ ] 3.3 Final shots of the shot list (`design.md`), by `.agents/zshots.md`
+- [ ] 3.4 PR "Live check" block from the live-check items, with `scripts/flow/pr-block live-check`
+- [ ] 3.5 PR-level reviews: visual review of the shots and live-check items
+
+## Workflow follow-up
+
+- [ ] 4.1 Code review gate
+- [ ] 4.2 Archive the change in the same PR (R11 and R12 added, `web-auth` R7 and `web-client` R43 modified)
+- [ ] 4.3 Mark the PR ready for the final code owner review
