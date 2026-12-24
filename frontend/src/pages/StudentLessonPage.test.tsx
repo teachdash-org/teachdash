@@ -734,7 +734,8 @@ test.each([
     // when the student presses "Try again" and moves focus while the request runs
     const held = pending()
     const heldRoute = () => held.promise
-    if (button === 'lesson') backend(heldRoute)
+    const stored = () => Response.json([entryOf('i3', { answer: ['a', 'b'] })])
+    if (button === 'lesson') backend(heldRoute, { [ANSWERS]: stored })
     else backend(lesson, { [ANSWERS]: heldRoute })
     tryAgain().focus()
     fireEvent.click(tryAgain())
@@ -747,7 +748,7 @@ test.each([
       status === 200
         ? button === 'lesson'
           ? lesson()
-          : Response.json([entryOf('i3', { answer: ['a', 'b'] })])
+          : stored()
         : problem(status, status === 404 ? 'NOT_FOUND' : 'INTERNAL_ERROR'),
     )
 
@@ -755,15 +756,13 @@ test.each([
     if (status === 200) {
       await screen.findByText('Warm-up')
       await waitFor(() => expect(screen.queryByText(message)).toBeNull())
-      if (button === 'answers') {
-        await waitFor(() =>
-          expect(
-            (screen.getAllByRole('textbox') as HTMLInputElement[]).map(
-              (input) => input.value,
-            ),
-          ).toEqual(['', 'a', 'b']),
-        )
-      }
+      await waitFor(() =>
+        expect(
+          (screen.getAllByRole('textbox') as HTMLInputElement[]).map(
+            (input) => input.value,
+          ),
+        ).toEqual(['', 'a', 'b']),
+      )
     } else if (status === 500) {
       await waitFor(() =>
         expect(tryAgain().getAttribute('aria-disabled')).toBeNull(),
@@ -3713,6 +3712,28 @@ test('[web-student-content/R9-S3] A re-read that fails after the 204 shows the f
   )
   await screen.findByText(en.studentLesson.loadFailed)
   await waitForFocus(() => screen.getByRole('button', { name: 'Try again' }))
+})
+
+test('[web-student-content/R9-S3] A re-read of a lesson with no parts and no answers after the 204 moves focus to the h1', async () => {
+  let removed = false
+  await openLessonWith(
+    () =>
+      removed ? problem(500, 'INTERNAL_ERROR') : Response.json(answeredAB()),
+    {},
+    () =>
+      removed ? Response.json({ ...lessonBody, parts: [] }) : restartLesson(),
+  )
+  deleting(() => {
+    removed = true
+    return noContent()
+  })
+  fireEvent.click(lessonButton()!)
+  fireEvent.click(
+    within(lessonDialog()).getByRole('button', { name: lessonAction() }),
+  )
+  await screen.findByText(en.studentLesson.empty)
+  expect(screen.queryByRole('button', { name: en.ui.tryAgain })).toBeNull()
+  await waitForFocus(lessonH1)
 })
 
 test.each([
