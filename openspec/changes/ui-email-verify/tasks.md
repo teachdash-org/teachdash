@@ -12,12 +12,12 @@ Slice run: Vitest for `JoinPage`, `AuthProvider` and the CSS and copy tests, the
 
 ## 2. Email verification page (frontend/)
 
-- [ ] 2.1 `auth/linkToken` gets `removeFragment` (used by `SetPasswordPage`); `SignInLink` moves to a shared module in `pages/`
-- [ ] 2.2 The verification call and `AuthProvider.verifyEmail`, any 201 being success; the page and the route `/verify-email` in the `PublicFrame`; `CabinetPage` shows no status for an empty `joined`; i18n `verifyEmail.*` (en, ru)
-- [ ] 2.3 Tests [web-auth/R12-S1] to [web-auth/R12-S16], [web-auth/R12-S18] and [web-auth/R12-S19], with [web-auth/R12-S2] under React strict mode; no guard change
-- [ ] 2.4 Tests [web-auth/R12-S17] and [web-client/R43-S9] in Playwright at 1280 and 360
-- [ ] 2.5 `.agents/design/design-code.md` "Components/Login and set-password": the email confirmation page (`/verify-email`) uses the same band and form layout, and "except on `/join`, which has no Profile menu and keeps the band select" names `/verify-email` too (D10, D13); run `scripts/check-design-index`
-- [ ] 2.6 New tests for the `/verify-email` runs of [web-client/R20-S1], [web-client/R20-S3] and [web-client/R36-S27]; the existing tests of these IDs stay unchanged
+- [x] 2.1 `auth/linkToken` gets `removeFragment` (used by `SetPasswordPage`); `SignInLink` moves to a shared module in `pages/`
+- [x] 2.2 The verification call and `AuthProvider.verifyEmail`, any 201 being success; the page and the route `/verify-email` in the `PublicFrame`; `CabinetPage` shows no status for an empty `joined`; i18n `verifyEmail.*` (en, ru)
+- [x] 2.3 Tests [web-auth/R12-S1] to [web-auth/R12-S16], [web-auth/R12-S18] and [web-auth/R12-S19], with [web-auth/R12-S2] under React strict mode; no guard change
+- [x] 2.4 Tests [web-auth/R12-S17] and [web-client/R43-S9] in Playwright at 1280 and 360
+- [x] 2.5 `.agents/design/design-code.md` "Components/Login and set-password": the email confirmation page (`/verify-email`) uses the same band and form layout, and "except on `/join`, which has no Profile menu and keeps the band select" names `/verify-email` too (D10, D13); run `scripts/check-design-index`
+- [x] 2.6 New tests for the `/verify-email` runs of [web-client/R20-S1], [web-client/R20-S3] and [web-client/R36-S27]; the existing tests of these IDs stay unchanged
 
 Slice run: Vitest for the new page, `SetPasswordPage` and `JoinPage`, then targeted Playwright (desktop-chromium, `--grep-invert zshots`, `--workers=2`) for the verify-email, join and set-password specs, and `scripts/check-scenario-coverage.sh`.
 

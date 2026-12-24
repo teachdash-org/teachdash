@@ -143,6 +143,12 @@
     "submitting": "Setting password…",
     "incompleteLink": "This link is incomplete. Please use the full link you were given or ask for a new one."
   },
+  "verifyEmail": {
+    "title": "Email confirmation",
+    "incompleteLink": "This link is incomplete. Open the link from the email again.",
+    "linkInvalid": "This link is not valid or has expired. Ask your teacher for a new join link. If you already used this link, sign in.",
+    "linkInvalidSignedIn": "This link is not valid or has expired. Ask your teacher for a new join link."
+  },
   "join": {
     "title": "Join your teacher",
     "intro": "Create an account to join {{teacher}}.",

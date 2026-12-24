@@ -106,11 +106,11 @@ export function CabinetPage({ role }: { role: Extract<Role, 'STUDENT'> }) {
   return (
     <Page layout="home">
       <TitleBar title={t(cabinetTitle[role])} reading titleRef={title} />
-      {joined === undefined ? null : (
+      {joined ? (
         <StatusMessage tone="neutral">
           {t('join.joined', { teacher: joined })}
         </StatusMessage>
-      )}
+      ) : null}
       <FrameBanner />
       {loadError ? (
         <ErrorWithRetry

@@ -30,6 +30,7 @@ import { StudentResultsPage } from './pages/StudentResultsPage'
 import { StudentsPage } from './pages/StudentsPage'
 import { StudentTeachersPage } from './pages/StudentTeachersPage'
 import { TeacherHomeworkPage } from './pages/TeacherHomeworkPage'
+import { VerifyEmailPage } from './pages/VerifyEmailPage'
 
 export function App() {
   const { t } = useTranslation()
@@ -53,6 +54,7 @@ export function App() {
           />
           <Route path="/set-password" element={<SetPasswordPage />} />
           <Route path="/join" element={<JoinPage />} />
+          <Route path="/verify-email" element={<VerifyEmailPage />} />
         </Route>
         <Route element={<AppFrame />}>
           <Route

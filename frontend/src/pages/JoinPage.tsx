@@ -13,7 +13,6 @@ import { useNavigate } from 'react-router'
 import { ApiError, errorMessage } from '../api/client'
 import { previewJoinLink, type JoinMailed } from '../api/joinLink'
 import { useAuth } from '../auth/AuthProvider'
-import { cabinetPath } from '../auth/guards'
 import { readToken } from '../auth/linkToken'
 import { passwordHints, passwordProblem } from '../passwordRules'
 import { defaultTimeZone, timeZoneOptions } from '../timeZones'
@@ -33,6 +32,7 @@ import { Title } from '../ui/Title'
 import { useFieldErrors } from '../ui/useFieldErrors'
 import { useHintAnnouncement } from '../ui/useHintAnnouncement'
 import { missingFields, USER_FIELDS } from '../userRules'
+import { SignInLink } from './SignInLink'
 import { useSubmit } from './useSubmit'
 
 // What the link check found. The check starts when the auth status is known.
@@ -337,22 +337,6 @@ function JoinView({
       </Title>
       {body()}
     </Page>
-  )
-}
-
-function SignInLink() {
-  const { t } = useTranslation()
-  const { state } = useAuth()
-  return (
-    <Text>
-      {state.status === 'user' ? (
-        <TextLink to={cabinetPath[state.user.role]}>
-          {t('join.cabinet')}
-        </TextLink>
-      ) : (
-        <TextLink to="/login">{t('join.signIn')}</TextLink>
-      )}
-    </Text>
   )
 }
 
