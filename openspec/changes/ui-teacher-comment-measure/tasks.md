@@ -9,16 +9,16 @@ Frontend only: no "Failing tests" section and no test review. Tests and code are
 
 ## 1. The cap (R6)
 
-- [ ] 1.1 In `frontend/src/ui/TeacherComment.module.css` add `max-inline-size: 50ch;` to `.text` (no other change; no token).
+- [x] 1.1 In `frontend/src/ui/TeacherComment.module.css` add `max-inline-size: 50ch;` to `.text` (no other change; no token).
 
 ## 2. The test (R6-S10)
 
-- [ ] 2.1 Add one new test `[web-student-content/R6-S10] A long comment keeps a readable line length` to `frontend/e2e/studentVerdict.spec.ts`, written as one test per language in a loop with the language in the title (`[web-student-content/R6-S10] ${lang}: ...`, as the R7-S2 test does), desktop 1280x800: seed as the existing tests do with a long multi-sentence comment; assert the computed `max-inline-size` of the text against `50ch` resolved in the page (font independent) and the box width equal to the column width with the R6-S2 fill and padding. The 80-character line count is not asserted (live-check item 4). Existing tests are untouched.
+- [x] 2.1 Add one new test `[web-student-content/R6-S10] A long comment keeps a readable line length` to `frontend/e2e/studentVerdict.spec.ts`, written as one test per language in a loop with the language in the title (`[web-student-content/R6-S10] ${lang}: ...`, as the R7-S2 test does), desktop 1280x800: seed as the existing tests do with a long multi-sentence comment; assert the computed `max-inline-size` of the text against `50ch` resolved in the page (font independent) and the box width equal to the column width with the R6-S2 fill and padding. The 80-character line count is not asserted (live-check item 4). Existing tests are untouched.
 
 ## 3. Checks
 
-- [ ] 3.1 Run lint, format check, the design-token check and `VITEST_MAX_WORKERS=4` unit tests of `TeacherComment` and the student pages; `scripts/check-scenario-coverage.sh`.
-- [ ] 3.2 Targeted Playwright `studentVerdict` with `--workers=2` on `desktop-chromium` and the phone-safari (WebKit) project.
+- [x] 3.1 Run lint, format check, the design-token check and `VITEST_MAX_WORKERS=4` unit tests of `TeacherComment` and the student pages; `scripts/check-scenario-coverage.sh`.
+- [x] 3.2 Targeted Playwright `studentVerdict` with `--workers=2` on `desktop-chromium` and the phone-safari (WebKit) project.
 - [ ] 3.3 Merge `origin/main` (merge rule), then the full Vitest run through `lockf -k /tmp/teachdash-unit.lock` and the full 3-project Playwright run through `lockf -k /tmp/teachdash-e2e.lock` in the background.
 
 ## 4. Shots and live check
