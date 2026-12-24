@@ -160,7 +160,7 @@ test('[web-content-items/R2-S2] From 64rem the popover opens one space-adjacent 
   expect(floating.style.top).toBe('200px')
   expect(floating.dataset.side).toBe('below')
   const buttons = within(list).getAllByRole('button')
-  expect(buttons).toHaveLength(17)
+  expect(buttons).toHaveLength(18)
   expect(buttons[0].textContent).toContain(en.items.types.theory.full)
   expect(buttons[0].textContent).toContain(en.items.types.theory.description)
   expect(buttons[0].querySelector('svg')).not.toBeNull()
@@ -218,10 +218,16 @@ test('[web-content-items/R2-S2] From 64rem the popover opens one space-adjacent 
     en.items.types.labelPictures.description,
   )
   expect(buttons[16].querySelector('svg')).not.toBeNull()
+  expect(buttons[17].textContent).toContain(en.items.types.voiceRecording.full)
+  expect(buttons[17].textContent).toContain(
+    en.items.types.voiceRecording.description,
+  )
+  expect(buttons[17].querySelector('svg')).not.toBeNull()
   expect(document.activeElement).toBe(buttons[0])
   // the entries sit under their group labels, each in a nested list named by its label
   const nested = within(list).getAllByRole('list')
   expect(nested.map((group) => group.getAttribute('aria-label'))).toEqual([
+    null,
     null,
     null,
     null,
@@ -306,6 +312,11 @@ test('[web-content-items/R2-S2] From 64rem the popover opens one space-adjacent 
     within(list)
       .getByRole('list', { name: en.items.groups.orderMatch })
       .contains(buttons[16]),
+  ).toBe(true)
+  expect(
+    within(list)
+      .getByRole('list', { name: en.items.groups.recorded })
+      .contains(buttons[17]),
   ).toBe(true)
 })
 
@@ -783,7 +794,7 @@ function renderWith(types: readonly AnyItemTypeEntry[]) {
   )
 }
 
-const four = ['voice-recording', 'gap-fill', 'theory', 'test'].map(entryOf)
+const four = ['photo-answer', 'gap-fill', 'theory', 'test'].map(entryOf)
 
 test.each([
   ['en', en],
@@ -808,7 +819,7 @@ test.each([
       [texts.items.groups.material, [texts.items.types.theory]],
       [texts.items.groups.gaps, [texts.items.types.gapFill]],
       [texts.items.groups.questions, [texts.items.types.test]],
-      [texts.items.groups.recorded, [texts.items.types.voiceRecording]],
+      [texts.items.groups.recorded, [texts.items.types.photoAnswer]],
     ] as const
     expected.forEach(([label, types], index) => {
       const group = within(groups[index] as HTMLElement)
@@ -918,6 +929,7 @@ test('[web-content-items/R7-S17] An entry whose code is in no catalogue group is
     'label-pictures',
     'image',
     'audio',
+    'voice-recording',
   ])
 })
 
@@ -1024,6 +1036,7 @@ test('[web-content-items/R12-S9] A later type issue only adds its registry entry
     'label-pictures',
     'image',
     'audio',
+    'voice-recording',
   ])
 })
 

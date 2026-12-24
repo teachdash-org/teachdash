@@ -61,3 +61,28 @@ test('[web-student-teachers/R1-S4] A press leaves focus on a heading outside the
   expect(onRetry).toHaveBeenCalledOnce()
   expect(document.activeElement).toBe(heading)
 })
+
+test('[web-item-voice-recording/R2-S12] A disabled retry is natively disabled and ignores presses', () => {
+  const onRetry = vi.fn()
+  render(<ErrorWithRetry message="x" disabled onRetry={onRetry} />)
+  const button = screen.getByRole('button', {
+    name: en.ui.tryAgain,
+  }) as HTMLButtonElement
+  expect(button.disabled).toBe(true)
+  fireEvent.click(button)
+  expect(onRetry).not.toHaveBeenCalled()
+})
+
+test('[web-item-voice-recording/R3-S6] A retry marked by a check carries aria-invalid and the id of its message', () => {
+  render(
+    <ErrorWithRetry message="x" invalid describedBy="why" onRetry={vi.fn()} />,
+  )
+  const button = screen.getByRole('button', { name: en.ui.tryAgain })
+  expect(button.getAttribute('aria-invalid')).toBe('true')
+  expect(button.getAttribute('aria-describedby')).toBe('why')
+  cleanup()
+  render(<ErrorWithRetry message="x" onRetry={vi.fn()} />)
+  const plain = screen.getByRole('button', { name: en.ui.tryAgain })
+  expect(plain.hasAttribute('aria-invalid')).toBe(false)
+  expect(plain.hasAttribute('aria-describedby')).toBe(false)
+})
