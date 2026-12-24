@@ -87,7 +87,12 @@ function backend(routes: Record<string, Handler>) {
       return Promise.resolve(json({ items: [anna], total: 1 }))
     }
     const handler = routes[key]
-    return Promise.resolve(handler ? handler() : problem(404, 'NOT_FOUND'))
+    if (handler) return Promise.resolve(handler())
+    // The page asks for the homework counts beside its list: none are waiting.
+    if (key === 'GET teacher/homework/waiting') {
+      return Promise.resolve(json({ total: 0, students: [] }))
+    }
+    return Promise.resolve(problem(404, 'NOT_FOUND'))
   })
 }
 
