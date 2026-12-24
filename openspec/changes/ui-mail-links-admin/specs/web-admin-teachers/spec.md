@@ -359,7 +359,7 @@ An answer with `mailedTo` and no link, to a create, a reactivation without a pas
 - **AND** pressing "Close" removes it and focus goes to "Add teacher"
 
 #### Scenario: web-admin-teachers/R8-S9 A resend answered after the notice is gone is ignored
-- **GIVEN** the admin pressed "Send again" for Anna and the request is held, then in separate runs pressed "Close" (still enabled), pressed a link button of "Bob Brown" so that his link or notice replaced hers, deactivated Anna from the dialog, or changed the view so that her row left it
+- **GIVEN** the admin pressed "Send again" for Anna and the request is held, then in separate runs pressed "Close" (still enabled) or pressed a link button of "Bob Brown" so that his link or notice replaced hers
 - **WHEN** the held request answers 202, in further runs 429, a failure, or 201 with a link
 - **THEN** Anna's notice does not come back, no message and no alert is shown, nothing replaces what is shown now, and focus stays where it was
 - **AND** the list still loads again

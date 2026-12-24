@@ -19,7 +19,7 @@ Unattended run (orchestrator mode). Sources: `.agents/reports/ui-mail-links-admi
 - **D4 (routine)** Errors show below the button row: 429 RATE_LIMITED is a danger alert with the translated rate-limit text, no retry button, both buttons stay; any other error uses the existing `ErrorWithRetry` ("Try again" repeats Send again).
 - **D5 (routine)** Copy: one paragraph with the issue's sentence verbatim (en) and the Russian text of R8-S1; keys `mailedLink.*` (`text`, `sendAgain`, `sending`, `close`, `sentAgain`, `announce`).
 - **D6 (engineer must look; deviates from the issue, which gives the notice Send again)** A create answer with `mailedTo` and no usable `id` shows the notice with Close only, since no teacher exists to send again to (R8-S8).
-- **D7 (routine)** A Send again answer that arrives after Close is ignored; Close stays enabled while Send again runs (R8-S9).
+- **D7 (routine)** A Send again answer that arrives after Close is ignored; Close stays enabled while Send again runs (R8-S9); the other runs of a held answer are the two the UI can reach (Close, another link or notice), see D22.
 - **D8 (routine)** Send again reloads the list, as every row link action does today.
 - **D9 (routine)** A 429 or 422 on the first action (create, reactivate, link button) keeps today's error handling. 422 `EMAIL_NOT_DELIVERABLE` has no translation key and is out of scope; recorded as a comment on #526.
 - **D10 (routine)** End-to-end mail answers come from `page.route` mocks (the compose stack runs in response mode); the real smtp path stays with #586.
@@ -33,6 +33,8 @@ Unattended run (orchestrator mode). Sources: `.agents/reports/ui-mail-links-admi
 - **D18 (engineer must look: changed existing test)** `copyRules.test.ts` (web-client R15-S5) lists `mailedLink.text` among the ru keys with a number and unit («7 дней», non-breaking space); the new key needs it. Checked by a fresh reviewer: no weakening (reviewer-1).
 - **D19 (engineer must look: changed existing test)** The `statusRegion()` helper of `AdminTeachersPage.test.tsx` asserts the two page-level status regions (the new announcement region, D3) and returns the first; its callers (R6-S8, S9, S19, S22, S25) keep their assertions (reviewer-1).
 - **D20 (engineer must look: changed existing test)** The R29-S5 title in `busyLabels.test.ts` drops the count ("The busy labels exist ..."), as `BUSY_KEYS` now has 14 keys (D15; reviewer-1 F1).
+- **D22 (engineer must look: approved scenario changed)** R8-S9's GIVEN drops the two runs the UI cannot reach (the dialog deactivation while the row is busy; the view change, which R8-S13 turns into a moved notice); the THEN is unchanged; code-gate-reviewer-1 F2; undo: restore the two runs.
+- **D23 (routine)** The error block of the notice gets a `--space-block` gap above it from a new `MailedLinkNotice.module.css` (existing tokens only, no shared CSS change); visual-reviewer-1 F1; undo: delete the file.
 - **Overlap check (2026-12-24).** Open PRs #1026, #1021, #1020, #1019, #1016 and #997 carry no `web-admin-teachers` delta.
 
 ## Research
