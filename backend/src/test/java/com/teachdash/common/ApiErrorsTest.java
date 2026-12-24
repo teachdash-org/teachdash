@@ -5,6 +5,7 @@ import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -18,6 +19,8 @@ import org.junit.jupiter.api.Test;
 import com.teachdash.media.support.LogCapture;
 import com.teachdash.support.ApiTest;
 import com.teachdash.support.TestClient;
+
+import io.restassured.response.Response;
 
 class ApiErrorsTest extends ApiTest {
 
@@ -332,6 +335,74 @@ class ApiErrorsTest extends ApiTest {
 				.body(not(containsString("xx")));
 		// and no course is created
 		assertEquals(0, countRows("courses"));
+	}
+
+	@Test
+	@DisplayName("[api-errors/R5-S1] A refused field name on a public endpoint")
+	void aRefusedFieldNameOnAPublicEndpoint() {
+		// given a client with a CSRF cookie and no session
+		TestClient client = newClient();
+
+		// when the client logs in with a form body whose field name holds a NUL character, once more with the field name "secret%00" and the value "value-marker", and once with the ordinary form body "X=1"
+		// (the bodies are sent as bytes, so the percent-encoded NUL reaches the server as is)
+		Response nulName;
+		Response secretName;
+		Response ordinary;
+		String logged;
+		try (LogCapture log = new LogCapture()) {
+			nulName = client.postForm(LOGIN, "X%00=1");
+			secretName = client.postForm(LOGIN, "secret%00=value-marker");
+			logged = log.text();
+		}
+		ordinary = client.postForm(LOGIN, "X=1");
+
+		// then the first two responses are 400 MALFORMED_REQUEST without errors and no log line holds the name or the value
+		nulName.then().statusCode(400)
+				.body("code", equalTo("MALFORMED_REQUEST"))
+				.body("$", not(hasKey("errors")));
+		secretName.then().statusCode(400)
+				.body("code", equalTo("MALFORMED_REQUEST"))
+				.body("$", not(hasKey("errors")));
+		assertFalse(logged.contains("secret"), "the log holds the field name");
+		assertFalse(logged.contains("value-marker"), "the log holds the value");
+		// and the ordinary form body is 415, as before
+		ordinary.then().statusCode(415);
+	}
+
+	@Test
+	@DisplayName("[api-errors/R5-S2] A refused field name on a logged-in endpoint, and the access checks first")
+	void aRefusedFieldNameOnALoggedInEndpointAndTheAccessChecksFirst() {
+		// given a logged-in admin, a logged-in teacher, and a client with a CSRF cookie and no session
+		TestClient admin = loggedInAdmin();
+		TestClient adminWithoutHeader = admin.snapshot().withoutCsrfHeader();
+		createTeacher("teacher@example.com", "teacher-pass-1");
+		TestClient teacher = loggedInAs("teacher@example.com");
+		TestClient anonymous = newClient();
+		long usersBefore = countRows("users");
+		String body = "secret%00=value-marker";
+
+		// when each sends the form body to create a teacher: the admin with and without the XSRF header, the teacher and the client with it
+		Response adminResponse;
+		String logged;
+		try (LogCapture log = new LogCapture()) {
+			adminResponse = admin.postForm(TEACHERS, body);
+			logged = log.text();
+		}
+		Response withoutHeader = adminWithoutHeader.postForm(TEACHERS, body);
+		Response teacherResponse = teacher.postForm(TEACHERS, body);
+		Response anonymousResponse = anonymous.postForm(TEACHERS, body);
+
+		// then the admin's request with the header is 400 MALFORMED_REQUEST without errors and no log line holds the name or the value
+		adminResponse.then().statusCode(400)
+				.body("code", equalTo("MALFORMED_REQUEST"))
+				.body("$", not(hasKey("errors")));
+		assertFalse(logged.contains("secret"), "the log holds the field name");
+		assertFalse(logged.contains("value-marker"), "the log holds the value");
+		// and the access checks come first, as before
+		withoutHeader.then().statusCode(403).body("code", equalTo("CSRF_INVALID"));
+		teacherResponse.then().statusCode(403).body("code", equalTo("FORBIDDEN"));
+		anonymousResponse.then().statusCode(401).body("code", equalTo("UNAUTHENTICATED"));
+		assertEquals(usersBefore, countRows("users"));
 	}
 
 	@Test

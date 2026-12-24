@@ -112,6 +112,11 @@ public class TestClient {
 				.post(path);
 	}
 
+	/** POST of a form body given as text; RestAssured sends an ASCII text as is, so a percent-encoded NUL stays. */
+	public Response postForm(String path, String body) {
+		return spec().contentType("application/x-www-form-urlencoded").body(body).post(path);
+	}
+
 	/** Sends the path as is, so percent-encoded characters reach the server unchanged. */
 	public Response getWithoutUrlEncoding(String path) {
 		return spec().urlEncodingEnabled(false).get(path);
