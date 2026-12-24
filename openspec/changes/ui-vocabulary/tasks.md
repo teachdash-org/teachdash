@@ -10,28 +10,27 @@ freshly built stack (`design.md`, "Run load rules").
 - [ ] 1.1 Add `web-vocabulary` to `FRONTEND_CAPABILITIES` in `scripts/check-scenario-coverage.sh`; proven by the script listing the new IDs as looked up in frontend tests
 - [ ] 1.2 `api/vocabulary.ts`: the list read with response checking, covered by its unit tests
 - [ ] 1.3 The student rail item (`book`, `rail.dictionary`) and the route. Change the existing tests listed in `design.md` "Changed existing tests" without removing a check. Vitest: [web-client/R36-S1], [web-client/R36-S2], [web-client/R47-S4], [web-student-teachers/R1-S1], [web-client/R36-S11] (a new run on `/student/vocabulary`). Playwright: [web-client/R36-S2], [web-client/R36-S12], [web-client/R36-S24] (with a student run), [web-client/R36-S26], [web-client/R36-S29], [web-client/R36-S34] (real stack), [web-homework/R12-S4], [web-homework/R12-S5]; the bar lists in the tests of [web-student-content/R1-S8] and [web-student-teachers/R1-S6]
-- [ ] 1.4 `ui/listQuery.ts` (moved from `AdminTeachersPage`, whose tests stay unchanged and green), `useVocabularyList`, `DataTable` `hideHead`, the group heading, the row detail, `VocabularyPage` with search, pager and states, and the `en` and `ru` strings of the list. Vitest: [web-vocabulary/R1-S1], [web-vocabulary/R1-S2], [web-vocabulary/R1-S3], [web-vocabulary/R1-S4], [web-vocabulary/R1-S5], [web-vocabulary/R1-S6], [web-vocabulary/R1-S7], [web-vocabulary/R1-S9], [web-vocabulary/R1-S10], [web-vocabulary/R1-S11], [web-vocabulary/R1-S12], [web-vocabulary/R1-S13], [web-vocabulary/R1-S14], [web-vocabulary/R1-S15], [web-vocabulary/R1-S16], [web-vocabulary/R1-S17], [web-vocabulary/R1-S18], [web-vocabulary/R1-S19]. Playwright (`e2e/vocabulary.spec.ts`): [web-vocabulary/R1-S8]
+- [ ] 1.4 `ui/listQuery.ts` (moved from `AdminTeachersPage`, whose tests stay unchanged and green), `useVocabularyList`, `DataTable` `hideHead`, the group heading, the row detail, `VocabularyPage` with search, pager and states, and the `en` and `ru` strings of the list. Vitest: [web-vocabulary/R1-S1], [web-vocabulary/R1-S3], [web-vocabulary/R1-S4], [web-vocabulary/R1-S5], [web-vocabulary/R1-S6], [web-vocabulary/R1-S7], [web-vocabulary/R1-S10], [web-vocabulary/R1-S11], [web-vocabulary/R1-S12], [web-vocabulary/R1-S13], [web-vocabulary/R1-S14], [web-vocabulary/R1-S15], [web-vocabulary/R1-S17], [web-vocabulary/R1-S18], [web-vocabulary/R1-S19]. The list scenarios that also need "Add word" or the row buttons are named in the slice that builds them
 - [ ] 1.5 The other scenarios of the modified requirements keep their tests unchanged and green, among them Vitest [web-homework/R11-S12], [web-student-content/R1-S10], [web-student-content/R2-S15], [web-student-content/R3-S15] (their rail run satisfies the new wording)
 
 Slice run: Vitest for the frame, "More" menu, vocabulary, admin teachers, student teachers,
-homework, course, lesson and copy tests; Playwright for `vocabulary`, `rail`,
+homework, course, lesson and copy tests; Playwright for `rail`,
 `studentHomework`, `studentCourses`, `studentTeachers` and `adminTeachers` specs;
 `npm run lint`, `npm run build` and `scripts/check-scenario-coverage.sh` (the IDs of slices
 2 and 3 are still pending).
 
 ## 2. Adding a word (frontend/)
 
-- [ ] 2.1 `api/vocabulary.ts`: the create call and its refusals; the page reads the courses with `listMyCourses`. Vitest: [web-vocabulary/R2-S1], [web-vocabulary/R2-S2], [web-vocabulary/R2-S3]
-- [ ] 2.2 The add dialog in `pages/VocabularyDialogs.tsx` with its strings and the `errors.*` keys. Vitest: [web-vocabulary/R2-S4], [web-vocabulary/R2-S5], [web-vocabulary/R2-S6], [web-vocabulary/R2-S7], [web-vocabulary/R2-S8], [web-vocabulary/R2-S9], [web-vocabulary/R2-S10], [web-vocabulary/R2-S11], [web-vocabulary/R2-S12], [web-vocabulary/R2-S13]
+- [ ] 2.1 `api/vocabulary.ts`: the create call and its refusals; the page reads the courses with `listMyCourses`; "Add word" with its states. Vitest: [web-vocabulary/R1-S16], [web-vocabulary/R2-S2], [web-vocabulary/R2-S3], [web-vocabulary/R2-S15]
+- [ ] 2.2 The add dialog in `pages/VocabularyDialogs.tsx` with its strings and the `errors.*` keys. Vitest: [web-vocabulary/R2-S4], [web-vocabulary/R2-S5], [web-vocabulary/R2-S6], [web-vocabulary/R2-S7], [web-vocabulary/R2-S8], [web-vocabulary/R2-S9], [web-vocabulary/R2-S10], [web-vocabulary/R2-S11], [web-vocabulary/R2-S12], [web-vocabulary/R2-S13], [web-vocabulary/R2-S14]
 
-Slice run: Vitest for the vocabulary and copy tests; Playwright for the `vocabulary` spec;
-lint, build and coverage.
+Slice run: Vitest for the vocabulary and copy tests; lint, build and coverage.
 
 ## 3. Editing and deleting (frontend/)
 
-- [ ] 3.1 `api/vocabulary.ts`: update and delete; the row buttons and the edit dialog. Vitest: [web-vocabulary/R3-S1], [web-vocabulary/R3-S2], [web-vocabulary/R3-S3], [web-vocabulary/R3-S4], [web-vocabulary/R3-S5], [web-vocabulary/R3-S10], [web-vocabulary/R3-S12]
-- [ ] 3.2 The delete dialog (`DeleteDialog`), focus and gone handling. Vitest: [web-vocabulary/R3-S6], [web-vocabulary/R3-S7], [web-vocabulary/R3-S8], [web-vocabulary/R3-S9], [web-vocabulary/R3-S11], [web-vocabulary/R3-S13]
-- [ ] 3.3 Playwright (`e2e/vocabulary.spec.ts`, real backend, `seedStudent` with a target language): [web-vocabulary/R3-S14]
+- [ ] 3.1 `api/vocabulary.ts`: update and delete; the row buttons and the edit dialog. Vitest: [web-vocabulary/R1-S2], [web-vocabulary/R1-S9], [web-vocabulary/R2-S1], [web-vocabulary/R3-S1], [web-vocabulary/R3-S2], [web-vocabulary/R3-S3], [web-vocabulary/R3-S4], [web-vocabulary/R3-S5], [web-vocabulary/R3-S10], [web-vocabulary/R3-S12]
+- [ ] 3.2 The delete dialog (`DeleteDialog`), focus, gone handling and the page messages. Vitest: [web-vocabulary/R3-S6], [web-vocabulary/R3-S7], [web-vocabulary/R3-S8], [web-vocabulary/R3-S9], [web-vocabulary/R3-S11], [web-vocabulary/R3-S13], [web-vocabulary/R3-S15], [web-vocabulary/R3-S16], [web-vocabulary/R3-S17]
+- [ ] 3.3 Playwright (`e2e/vocabulary.spec.ts`, real backend, `seedStudent` with a target language): [web-vocabulary/R1-S8], [web-vocabulary/R3-S14]
 
 Slice run: Vitest for the vocabulary and copy tests; Playwright for the `vocabulary` spec;
 lint, build and coverage (no pending ID left).

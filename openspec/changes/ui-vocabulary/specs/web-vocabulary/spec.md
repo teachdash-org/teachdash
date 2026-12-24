@@ -134,17 +134,20 @@ The page SHALL offer "Add word", a dialog that sends `POST /api/student/vocabula
 - **THEN** "Add word" is disabled and no hint and no course error is shown
 
 #### Scenario: web-vocabulary/R2-S3 The courses fail to load
-- **GIVEN** the course request fails while the list loads
+- **GIVEN** the course request fails while the list loads, and the retry answers, in separate runs, with a suitable course, with none, and with a failure
 - **WHEN** the student presses "Try again" under "Your courses could not be loaded."
 - **THEN** before the press "Add word" is disabled, the list is shown and no hint is shown
-- **AND** after a successful retry the alert is gone, "Add word" is enabled and has focus, and after a failed one the alert and the button stay
+- **AND** with a suitable course the alert is gone and "Add word" is enabled and has focus
+- **AND** with none the alert is gone, the hint of R2-S1 is shown, "Add word" stays disabled and the search field has focus
+- **AND** after a successful retry focus moves only if the student did not move it meanwhile, and after a failed one the alert and the button stay
 
 #### Scenario: web-vocabulary/R2-S4 The dialog offers the suitable courses
 - **GIVEN** courses with targets `en`, none and the student's native language, and in a second run two suitable courses
 - **WHEN** the student presses "Add word"
 - **THEN** the dialog "Add a word" has, in this order, "Course", "Word or phrase", "Translation", "Sentence with the word (optional)", "Cancel" and "Add", with focus on "Course"
 - **AND** the select offers only the suitable courses: the only one is preselected, and with two the placeholder "Choose a course…" is chosen
-- **AND** the word and the sentence have `lang` equal to the chosen course's target language, the translation the student's native language, and the three have `autocomplete="off"` and no `maxLength`
+- **AND** the word and the sentence have `lang` equal to the chosen course's target language and the translation the student's native language
+- **AND** the two one-line fields, the word and the translation, have `autocomplete="off"`, and none of the three text fields has `maxLength`
 
 #### Scenario: web-vocabulary/R2-S5 Adding sends the texts as typed and names where the word went
 - **GIVEN** the page on `?q=a&page=2`, the dialog filled with the course, "  apple ", "яблоко" and "An apple a day.", and the response held
@@ -168,18 +171,24 @@ The page SHALL offer "Add word", a dialog that sends `POST /api/student/vocabula
 #### Scenario: web-vocabulary/R2-S8 The dictionary is full
 - **GIVEN** the filled dialog
 - **WHEN** the backend answers 409 `VOCABULARY_LIMIT_REACHED`
-- **THEN** the alert reads "The dictionary is full. Delete words you no longer need, then try again." and the texts stay
+- **THEN** the alert reads "The dictionary is full. Delete words you no longer need, then try again.", the texts stay and focus is on "Add"
 
 #### Scenario: web-vocabulary/R2-S9 The course gives no translation
-- **GIVEN** the filled dialog
+- **GIVEN** the filled dialog, and courses that are read again with, in separate runs: the chosen course still suitable, only another suitable course, no suitable course, and a failure
 - **WHEN** the backend answers 409 `TRANSLATION_NOT_APPLICABLE`
-- **THEN** the alert reads "Words cannot be added for this course. It needs a target language other than the native language.", the texts stay and the courses are read again
+- **THEN** the courses are read again, the dialog and the texts stay and an alert reads "Words cannot be added for this course. It needs a target language other than the native language."
+- **AND** when the chosen course is still offered it stays chosen, "Add" stays and has focus
+- **AND** when it is no longer offered the choice is cleared and focus is on "Course"
+- **AND** with no suitable course "Add" is removed, focus is on "Cancel", and "Cancel" closes the dialog with focus on the search field
+- **AND** when the read fails the courses and the choice are as before, no second alert is shown and focus is on "Add"
 
 #### Scenario: web-vocabulary/R2-S10 The course is no longer available
-- **GIVEN** the filled dialog, with a second suitable course in one run and no other in a second
+- **GIVEN** the filled dialog, and courses that are read again with, in separate runs: another suitable course, no suitable course, and a failure
 - **WHEN** the backend answers 404
-- **THEN** the courses are read again, the dialog and the texts stay, the course choice is cleared and an alert reads "This course is no longer available. The list of courses has been updated."
-- **AND** in the second run "Add" is removed, the alert stays and "Cancel" closes the dialog
+- **THEN** the courses are read again, the dialog and the texts stay, the course choice is cleared and an alert reads "This course is no longer available."
+- **AND** with another course the select offers it and "Course" has focus
+- **AND** with no suitable course "Add" is removed, the alert stays, focus is on "Cancel", and "Cancel" closes the dialog with focus on the search field
+- **AND** when the read fails the select offers the courses as before, no second alert is shown and focus is on "Course"
 
 #### Scenario: web-vocabulary/R2-S11 A network or server failure
 - **GIVEN** the filled dialog
@@ -197,15 +206,29 @@ The page SHALL offer "Add word", a dialog that sends `POST /api/student/vocabula
 - **THEN** it reads «Новое слово», «Курс», «Слово или выражение», «Перевод», «Предложение с этим словом (необязательно)», «Отмена», «Добавить», «Добавление…» and «Это слово уже есть в словаре.»
 - **AND** the success message reads «Добавлено: «apple». Ищите в разделе «Другие слова».»
 
+#### Scenario: web-vocabulary/R2-S14 The list is slow or fails to load after an add
+- **GIVEN** the filled add dialog over a list with rows, and in a second run over an empty dictionary, with the list request that follows the add held
+- **WHEN** the response 201 arrives, and the held list request then fails
+- **THEN** while it is held the success message is shown and the rows stay, and with no row "Loading…" is shown and no empty or no-match text
+- **AND** after the failure the rows and the count stay as before, with the alert "Your dictionary could not be loaded." and "Try again" under the header, and with no row there is only the alert, with no empty text and no "Loading…"
+- **AND** the success message stays, and a successful "Try again" shows the list with the added word as received
+
+#### Scenario: web-vocabulary/R2-S15 Both reads fail
+- **GIVEN** the list request and the course request both fail
+- **WHEN** the student opens the page and, in separate runs, presses the first and the second "Try again", each answered with success and a suitable course
+- **THEN** before the press there are two alerts under the header, "Your dictionary could not be loaded." and then "Your courses could not be loaded.", each with its own "Try again"
+- **AND** the first button sends only the list request and moves focus to the search field, and the courses alert stays
+- **AND** the second sends only the course request and moves focus to "Add word", and the list alert stays
+
 ### Requirement: R3 A student edits and deletes words
 
-Each entry, also a teacher-added one, SHALL have "Edit" and "Delete". Edit is a dialog for the word, translation and sentence, with course, lesson and languages read-only, sending only the changed fields with `PATCH /api/student/vocabulary/{id}`. Delete SHALL ask for confirmation first. An entry that is gone (404) SHALL be reported and the list read again. Focus SHALL never fall to the body.
+Each entry, also a teacher-added one, SHALL have "Edit" and "Delete". Edit is a dialog for the word, translation and sentence, with course, lesson and languages read-only, sending only the changed fields with `PATCH /api/student/vocabulary/{id}`. Delete SHALL ask for confirmation first. An entry that is gone (404) SHALL be reported and the list read again. One success or gone message SHALL show at a time, until the view changes or a dialog opens. Focus SHALL never fall to the body.
 
 #### Scenario: web-vocabulary/R3-S1 The row buttons name their word and work by keyboard
-- **GIVEN** the list with the entries "apple" and "Ёлка" in `en`, and in a second run in `ru`
+- **GIVEN** a suitable course and 21 entries with "apple" and "Ёлка" on page 1, with the UI in `en`, and in a second run in `ru`
 - **WHEN** the student moves through the page with Tab
-- **THEN** the order is "Add word", the search field, the pager, then "Edit" and "Delete" of each row in list order
-- **AND** the buttons have the visible words "Edit" and "Delete" and the names "Edit: apple" and "Delete: apple" (Russian «Изменить: apple», «Удалить: apple»), with the `pencil` and `trash` icons, and no danger colour
+- **THEN** the order is "Add word", the search field, the top pager, then "Edit" and "Delete" of each row in list order, then the bottom pager
+- **AND** the row buttons have the visible words "Edit" and "Delete" and the names "Edit: apple" and "Delete: apple" (Russian «Изменить: apple», «Удалить: apple»), with the `pencil` and `trash` icons, and no danger colour
 
 #### Scenario: web-vocabulary/R3-S2 The edit dialog shows what can and cannot change
 - **GIVEN** an entry with a sentence, a course and a lesson, and in a second run one with all three null
@@ -219,16 +242,17 @@ Each entry, also a teacher-added one, SHALL have "Edit" and "Delete". Edit is a 
 - **THEN** the `PATCH` body is exactly `{"translation": "<new>"}`, exactly `{"context": ""}`, and exactly `{}`
 
 #### Scenario: web-vocabulary/R3-S4 A saved entry is updated in place
-- **GIVEN** the edit dialog with a changed word that no longer matches the search `q`, and the response held
+- **GIVEN** the edit dialog with a changed word that no longer matches the search `q`, the response held, and in a second run a response whose `course` and `lesson` are null for an entry that had both
 - **WHEN** the student presses "Save" twice and the 200 then arrives
 - **THEN** one `PATCH` is sent, "Save" is disabled and reads "Saving…", and the dialog stays
-- **AND** then it closes, the row in the same place shows the answer's texts, the list is not read again, focus is on that row's "Edit" and a status message reads "“<word>” saved."
+- **AND** then it closes, the row in the same place shows the answer's word, translation and sentence, the list is not read again, focus is on that row's "Edit" and a status message reads "“<word>” saved."
+- **AND** the rest of the row and the group headings stay as loaded, also in the second run, so no group is split
 
 #### Scenario: web-vocabulary/R3-S5 A refused edit keeps the dialog
 - **GIVEN** the edit dialog with changed texts
 - **WHEN** the backend answers, in separate runs, 400 with `text` `REQUIRED`, 409 `DUPLICATE_ENTRY`, a network error and a 500
 - **THEN** the 400 marks the word field with its message and focuses it
-- **AND** the 409 shows "This word is already in the dictionary." above the buttons, and the last two the translated generic error alert
+- **AND** the 409 shows "This word is already in the dictionary." above the buttons, and the last two the translated generic error alert, each of the three with focus on "Save"
 - **AND** in each the dialog and the typed texts stay and the row is unchanged
 
 #### Scenario: web-vocabulary/R3-S6 Delete asks first
@@ -247,7 +271,7 @@ Each entry, also a teacher-added one, SHALL have "Edit" and "Delete". Edit is a 
 #### Scenario: web-vocabulary/R3-S8 Deleting the last row of the last page
 - **GIVEN** 21 entries and page 2 with its one row
 - **WHEN** the student deletes it
-- **THEN** the URL is replaced with page 1, its rows are shown and no empty text, and focus is on "Add word", not on `<body>`
+- **THEN** the URL is replaced with page 1, its rows are shown and no empty text, the "deleted" message stays, and focus is on "Add word", not on `<body>`
 
 #### Scenario: web-vocabulary/R3-S9 A failed delete keeps the word
 - **GIVEN** the delete dialog
@@ -257,7 +281,7 @@ Each entry, also a teacher-added one, SHALL have "Edit" and "Delete". Edit is a 
 #### Scenario: web-vocabulary/R3-S10 Saving a word that is gone
 - **GIVEN** the edit dialog of an entry that was deleted elsewhere, with a next row in the list
 - **WHEN** the backend answers 404 to "Save"
-- **THEN** the dialog closes, a danger banner reads "This word no longer exists. The list has been updated.", the list is read again and focus is on the next row's "Edit"
+- **THEN** the dialog closes, the row is gone, a danger banner reads "This word no longer exists.", the list is read again and focus is on the next row's "Edit"
 
 #### Scenario: web-vocabulary/R3-S11 Deleting a word that is gone
 - **GIVEN** the delete dialog of an entry that was deleted elsewhere, with a next row in the list
@@ -279,3 +303,21 @@ Each entry, also a teacher-added one, SHALL have "Edit" and "Delete". Edit is a 
 - **GIVEN** (Playwright against the real backend) a logged-in student with native language `en` and an assigned course with target language `ru`, and an empty dictionary
 - **WHEN** the student adds "Ёлка" / "fir tree", edits the translation to "spruce", reloads the page, and deletes the word
 - **THEN** after each step the list shows what was done: the word under "Other words", then "spruce" also after the reload, then the empty text
+
+#### Scenario: web-vocabulary/R3-S15 A removed row is gone while the list loads
+- **GIVEN** a delete answered 204, a "Save" answered 404 and a "Delete word" answered 404, in separate runs, with the list request that follows held, each for a row among others and for the only row of the list
+- **WHEN** the answer to the write arrives
+- **THEN** the row is dropped at once and the message of R3-S7 or R3-S10 is shown
+- **AND** while the list request is held the other rows stay, and with no row left "Loading…" is shown and no empty or no-match text
+
+#### Scenario: web-vocabulary/R3-S16 The list fails to load after a removal
+- **GIVEN** the runs of R3-S15
+- **WHEN** the held list request fails
+- **THEN** the remaining rows and the last count stay, with the alert "Your dictionary could not be loaded." and "Try again" under the header, and with no row left there is only the alert, with no empty text and no "Loading…"
+- **AND** the "deleted" or gone message stays, and a successful "Try again" shows the list as received
+
+#### Scenario: web-vocabulary/R3-S17 One message, until the view changes or a dialog opens
+- **GIVEN** more than 20 entries and a success message, and in a second run the gone banner, after a search and a page change that Back and Forward can restore
+- **WHEN** the student, in separate runs, searches, presses "Next page", goes Back, goes Forward, and opens the add, edit and delete dialogs
+- **THEN** in each the message is gone
+- **AND** after a later write only that write's message is shown

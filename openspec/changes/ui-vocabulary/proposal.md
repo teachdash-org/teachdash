@@ -35,13 +35,13 @@ Design:
 - U7 (engineer must look). A heading per run of one lesson, also when it is the only group, with the course title as a muted line under a lesson heading; the issue asks only for the lesson title, but two lessons may share one. A group cut by a page border repeats its heading.
 - U8 (engineer must look). `lang` on the word, the sentence and the translation; none on lesson and course titles, because the API gives no language for them. Departs from a broad reading of the issue.
 - U9. With no suitable course "Add word" is natively disabled with a visible hint; while courses load it is disabled without a hint.
-- U10. If the courses fail to load, the button is disabled and the page shows an error with "Try again"; success focuses the button.
+- U10. If the courses fail to load, the button is disabled and the page shows an error with "Try again"; success focuses the button (the search field when it stays disabled, F2).
 - U11. Add dialog order: Course (preselected when there is one), Word, Translation, Sentence "(optional)".
-- U12. Inputs have `autocomplete="off"` and `lang`; no `maxLength` and no checks in the browser.
+- U12. The one-line inputs have `autocomplete="off"` (F6) and the three text fields have `lang`; no `maxLength` and no checks in the browser.
 - U13. Field errors stand under their fields; the three 409s, network errors and 5xx are a message above the footer.
 - U14. No unsaved-changes guard in the form dialogs, as the other form dialogs on `main`.
 - U15. After an add, `q` and page are kept and the success message names the word and "Other words", where it was sorted.
-- U16. After an edit the row is the old row overwritten with the response; after a delete focus goes to the next row, else the previous, else "Add word", else the search field. PATCH sends only changed fields.
+- U16. After an edit only the text, translation and sentence of the row are overwritten (F8); after a delete focus goes to the next row, else the previous, else "Add word", else the search field. PATCH sends only changed fields.
 - U17. A gone entry (404 on edit or delete) closes the dialog with a banner and reloads; a 404 on add keeps the dialog and texts, re-reads the courses and clears the choice.
 - U18. The edit dialog shows course, lesson and languages read-only and sends `{}` when nothing changed.
 - O1. Courses whose target language is the native language are left out (as D6).
@@ -49,6 +49,20 @@ Design:
 - O3. The lesson's course is shown under its heading (as U7).
 - O4. The empty text names teacher-added words although #499, which gives teachers a UI, is not built yet.
 - Rejected: skeleton rows (the design asks for "Loading…"), a new list component, a drawn icon, `maxLength` on inputs.
+
+Spec critic, round 1 (decided by the orchestrator on the engineer's delegation, unattended):
+
+- F1. A deleted or gone row is dropped at once. While the re-read runs the other rows stay; with none "Loading…" shows, never the empty or no-match text. A failed re-read keeps the remaining rows and shows the load error with "Try again", as `web-admin-teachers` does for a failed refresh; the success or gone message stays. The gone texts are "This word no longer exists." and "This course is no longer available.", with no claim about an updated list.
+- F2. When "Add word" is disabled at the moment it should get focus, the search field gets it. Focus moves only if the student did not move it meanwhile.
+- F3. After `TRANSLATION_NOT_APPLICABLE` a chosen course that is still offered stays chosen; one that is not is cleared; with none left "Add" is removed. A failed courses re-read keeps the course list, the texts and the alert, with no second alert.
+- F4. After a refusal focus is on the submit button, on the course select when the choice was cleared, or on "Cancel" when "Add" was removed.
+- F5. Each check is in the slice that builds its controls.
+- F6. `autocomplete="off"` only on the two text inputs; `TextArea` is not changed.
+- F7. One success or gone message at a time; it goes away on the next search, page change, Back or Forward, or when a dialog opens.
+- F8. After `PATCH` only the text, translation and sentence of the row are overwritten; grouping never changes in place.
+- F9. When both reads fail there are two alerts, the list's first; each "Try again" repeats its own read and follows its own focus rule.
+- F10. The Tab order is checked with 21 entries.
+- F11. Shots are added for the success message and the failed courses; the gone banner has none (same component and place as the load error).
 
 ## Research angles
 

@@ -45,10 +45,20 @@ U numbers are those of `proposal.md` "Clarifications".
   newlines and an untouched Save must not rewrite a text added through the API (U18).
 - **No client checks (U12, U13).** No `required` checks and no `maxLength`: the backend
   answers per field (`useFieldErrors`, `web-client` R17).
-- **After a write (U15, U16, U17).** Add reloads the view and keeps `q` and page. Edit
-  overwrites the old row object with the response, so list-only properties survive. Delete
-  drops the row and reloads; the past-the-end rule handles an emptied page. 404 on edit or
-  delete closes the dialog, shows a danger banner and reloads.
+- **After a write (U15, U16, U17; F1, F7, F8).** Add reloads the view and keeps `q` and page.
+  Edit does not reload: it overwrites only `text`, `translation` and `context` of the old row
+  with the response, so list-only properties survive and the grouping never changes in place.
+  Delete drops the row at once and reloads; the past-the-end rule handles an emptied page.
+  404 on edit or delete closes the dialog, drops the row, shows a danger banner and reloads.
+  While a reload runs the remaining rows stay, and with none "Loading…" shows, never the
+  empty or no-match text. A failed reload of the same view keeps those rows and the last
+  count and shows the load error with "Try again", as a failed refresh in
+  `web-admin-teachers` R1-S8. One success or gone message shows at a time; a search, a page
+  change, Back, Forward or an opening dialog drops it, the past-the-end replace does not.
+- **Refused add (F3).** 409 `TRANSLATION_NOT_APPLICABLE` and 404 re-read the courses. After
+  the 409 the choice stays while the course is still offered; after the 404 it is cleared.
+  With no suitable course left "Add" is removed. A failed re-read keeps the course list,
+  the texts and the alert, and shows no second alert.
 - **Navigation (D7, D5).** `ui/Rail.tsx` gets a fourth student item: `book`, `rail.dictionary`,
   `/student/vocabulary`, current with `end: true`. `More` then appears by the existing
   `web-client` R47 rule; no layout code changes.
@@ -165,8 +175,8 @@ Long texts wrap and are never clamped; the sentence keeps its line breaks
 
 | Screen | empty | loading | error | disabled | success |
 |---|---|---|---|---|---|
-| List | "No words yet…"; search with no match: text + "Clear search" | "Loading…"; a new view keeps the old rows, `aria-busy` | banner + "Try again" | pager ends | - |
-| "Add word" | no suitable course: disabled + hint | courses loading: disabled, no hint | courses failed: disabled + banner + "Try again" | see left | "added" status |
+| List | "No words yet…"; search with no match: text + "Clear search" | "Loading…"; a new view keeps the old rows, `aria-busy`; after a write the remaining rows stay, "Loading…" with none | banner + "Try again"; a failed reload keeps the rows and count | pager ends | message of the last write or the gone banner |
+| "Add word" | no suitable course: disabled + hint | courses loading: disabled, no hint | courses failed: disabled + banner + "Try again"; both reads failed: the list banner, then the courses banner, each retrying its own read | see left | "added" status |
 | Add dialog | - | busy "Adding…" | field errors; banner (409, 404, network, 5xx) | "Cancel" while busy | closes |
 | Edit dialog | - | busy "Saving…" | field errors; banner; gone: closes, page banner | "Cancel" while busy | "saved" status |
 | Delete dialog | - | busy "Deleting…" | banner under the buttons; gone: closes, page banner | "Keep word" while busy | "deleted" status |
@@ -216,8 +226,8 @@ Long texts wrap and are never clamped; the sentence keeps its line breaks
 | vocabulary.added | “{{word}}” added. You can find it under “Other words”. | Добавлено: «{{word}}». Ищите в разделе «Другие слова». |
 | vocabulary.saved | “{{word}}” saved. | Сохранено: «{{word}}». |
 | vocabulary.deleted | “{{word}}” deleted. | Удалено: «{{word}}». |
-| vocabulary.errors.gone | This word no longer exists. The list has been updated. | Этого слова больше нет. Список обновлён. |
-| vocabulary.errors.courseGone | This course is no longer available. The list of courses has been updated. | Этот курс больше недоступен. Список курсов обновлён. |
+| vocabulary.errors.gone | This word no longer exists. | Этого слова больше нет. |
+| vocabulary.errors.courseGone | This course is no longer available. | Этот курс больше недоступен. |
 | vocabulary.errors.courseRequired | Choose a course. | Выберите курс. |
 | errors.DUPLICATE_ENTRY | This word is already in the dictionary. | Это слово уже есть в словаре. |
 | errors.VOCABULARY_LIMIT_REACHED | The dictionary is full. Delete words you no longer need, then try again. | Словарь заполнен. Удалите ненужные слова и повторите попытку. |
@@ -237,6 +247,14 @@ Long texts wrap and are never clamped; the sentence keeps its line breaks
 - Dialogs: first focus on the first field, or on "Keep word"; Escape closes an idle dialog.
 - After a confirmed delete or a gone entry: next row's "Edit", else previous, else "Add
   word", else the search field.
+- "Add word" disabled when it should get focus (a courses retry that finds no suitable
+  course; closing the dialog after the last one is gone): the search field gets it
+  (`Dialog` `fallbackFocus`). A retry moves focus only if the student did not move it.
+- Focus after a refusal: the submit button (limit reached; edit 409, network, 500; add
+  network, 500 and duplicate; `TRANSLATION_NOT_APPLICABLE` with the course still offered or
+  the re-read failed); the course select when the choice was cleared; "Cancel" when "Add"
+  was removed; the topmost marked field after a 400.
+- List retry: focus to the search field; courses retry: to "Add word".
 
 ### Components and tokens
 
@@ -245,7 +263,8 @@ Reused: `Page`, `PageHeader`, `PageContent`, `Toolbar`, `SearchField`, `Pager`,
 `Text`, `Button`, `Dialog`, `DeleteDialog`, `TextInput`, `TextArea`, `Select`,
 `useFieldErrors`, `useSubmit`, `useDebouncedCallback`, icons `plus`, `pencil`, `trash`,
 `people`, `book`. New: `VocabularyEntryDetail`, `VocabularyGroupHeading`, `DataTable`
-`hideHead`. New tokens: none.
+`hideHead`. `TextArea` is not changed: only the two `TextInput` fields set `autocomplete`.
+New tokens: none.
 
 ### Visual plan per screen and state
 
@@ -279,7 +298,7 @@ Account: seeded or e2e student; `/student/vocabulary` unless said.
 
 Desktop 1280x800, `en`, student. No "before" shot (new page); the nav "before" is the nav agent's call.
 Full: 1) list with two lesson groups + "Other words", a teacher badge, a long sentence, pager (main screen); 2) add dialog over it (main action); 3) empty dictionary (first-visit screen).
-Crops: a) empty search with "Clear search"; b) load error + retry; c) disabled Add + hint; d) add dialog with field errors and the duplicate banner; e) edit dialog with read-only lines; f) delete confirmation. Six crops: one per distinct state of new components. 360 px and `ru` are not shot: phone Playwright assertions and the live check cover them.
+Crops: a) empty search with "Clear search"; b) load error + retry; c) disabled Add + hint; d) add dialog with field errors and the duplicate banner; e) edit dialog with read-only lines; f) delete confirmation; g) the success message after an add; h) courses failed: banner, "Try again" and the disabled "Add word". Eight crops: one per distinct state of the page and its new components. The gone banner has no shot: it is the same Banner component in the same place as the load error. 360 px and `ru` are not shot: phone Playwright assertions and the live check cover them.
 
 ### Design rules in play
 
@@ -311,8 +330,11 @@ valid for this change only; on a conflict `design-code.md` wins
   message names the word and the group.
 - [An edit rewrites a text added through the API (newlines, CRLF)] → only changed fields are
   sent.
-- [`nativeLanguage` is cached at sign-in, so a course may look suitable] → the 409 has its own
-  message and the courses are read again.
+- [`nativeLanguage` is cached at sign-in, so a course may look suitable, stay offered after the
+  re-read and be refused again] → the 409 has its own message; the choice and the texts stay
+  and the student can cancel or choose another course.
+- [After a failed reload the count and pager still include a removed word] → the load error
+  with "Try again" is shown, as on the admin list.
 - [The copied list logic (focus, announcements, Back and Forward) is subtle] → one scenario
   per rule in `web-vocabulary` R1; no partial copy.
 - [Column headers repeat per group, and two groups may carry the same name] → headers are
