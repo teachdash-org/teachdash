@@ -120,6 +120,7 @@ All values live in `frontend/src/styles/tokens.css` and are the only place custo
 | `--tooltip-max-width` | `16rem` | tooltip |
 | `--lang-select-width` | `10.5rem` | language select (with its icon) |
 | `--answer-width` | `10ch` | inline answer input |
+| `--hint-width` | `56ch` | the longest line of the hint above an item editor's rows, at most 80 characters in English and Russian; `ch` is of the hint's own `--text-small` |
 | `--thumbnail-width` | `10rem` | picture thumbnail in the builder editor |
 | `--type-label-width` | `3rem`; `5.5rem` under `:root:lang(ru)` | the short item type name column (longest name per language) |
 | `--topbar-height` | `3.5rem` | phone title bar, login band |
