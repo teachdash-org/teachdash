@@ -11,16 +11,23 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class AnswerVerdictRepository {
 
+	/** The locked answer row: the item type, and the verdict and comment it holds before the change. */
+	public record LockedAnswer(
+			String itemType,
+			String result,
+			String commentText) {
+	}
+
 	private final JdbcClient jdbc;
 
 	AnswerVerdictRepository(JdbcClient jdbc) {
 		this.jdbc = jdbc;
 	}
 
-	/** Locks the answer row FOR UPDATE and returns its stored item type, or empty when the answer is not under the course and lesson. */
-	public Optional<String> lockAnswer(UUID courseId, UUID studentId, UUID lessonId, UUID itemId) {
+	/** Locks the answer row FOR UPDATE and returns it, or empty when the answer is not under the course and lesson. */
+	public Optional<LockedAnswer> lockAnswer(UUID courseId, UUID studentId, UUID lessonId, UUID itemId) {
 		return jdbc.sql("""
-				select a.item_type
+				select a.item_type, a.result, a.comment_text
 				from answers a
 				join items i on i.id = a.item_id
 				join parts p on p.id = i.part_id
@@ -33,7 +40,10 @@ public class AnswerVerdictRepository {
 				.param("itemId", itemId)
 				.param("courseId", courseId)
 				.param("lessonId", lessonId)
-				.query(String.class)
+				.query((rs, rowNum) -> new LockedAnswer(
+						rs.getString("item_type"),
+						rs.getString("result"),
+						rs.getString("comment_text")))
 				.optional();
 	}
 

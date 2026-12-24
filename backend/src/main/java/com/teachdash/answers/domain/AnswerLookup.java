@@ -13,9 +13,11 @@ import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 
+import com.teachdash.accounts.domain.User;
 import com.teachdash.accounts.persistence.UserRepository;
 import com.teachdash.answers.persistence.AnswerRepository;
 import com.teachdash.answers.persistence.AnswerVerdictRepository;
+import com.teachdash.answers.persistence.AnswerVerdictRepository.LockedAnswer;
 import com.teachdash.common.ApiException;
 import com.teachdash.courses.persistence.CourseRepository;
 
@@ -34,6 +36,12 @@ class AnswerLookup {
 			.appendOffset("+HH:MM", "Z")
 			.toFormatter()
 			.withResolverStyle(ResolverStyle.STRICT);
+
+	/** The teacher's name and the answer as read under the locks. */
+	record Found(
+			String teacherName,
+			LockedAnswer answer) {
+	}
 
 	private final UserRepository users;
 
@@ -54,14 +62,16 @@ class AnswerLookup {
 		this.verdicts = verdicts;
 	}
 
-	/** Locks in the order of the submit and of the endings: teacher, course, assignment, then the answer row. Returns the stored item type. */
-	String lockAndFind(UUID teacherId, UUID courseId, UUID studentId, UUID lessonId, UUID itemId) {
-		users.findActiveByIdForUpdate(teacherId)
+	/** Locks in the order of the submit and of the endings: teacher, course, assignment, then the answer row. */
+	Found lockAndFind(UUID teacherId, UUID courseId, UUID studentId, UUID lessonId, UUID itemId) {
+		User teacher = users.findActiveByIdForUpdate(teacherId)
 				.orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED"));
 		if (!courses.lockCourse(courseId, teacherId) || !answers.lockAssignment(studentId, courseId)) {
 			throw ApiException.notFound();
 		}
-		return verdicts.lockAnswer(courseId, studentId, lessonId, itemId).orElseThrow(ApiException::notFound);
+		LockedAnswer answer = verdicts.lockAnswer(courseId, studentId, lessonId, itemId)
+				.orElseThrow(ApiException::notFound);
+		return new Found(teacher.getName(), answer);
 	}
 
 	/** Null when the body is not an object, or the property is missing or null. */

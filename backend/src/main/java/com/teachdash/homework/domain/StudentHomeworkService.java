@@ -11,10 +11,16 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.teachdash.accounts.domain.User;
+import com.teachdash.accounts.persistence.UserRepository;
 import com.teachdash.answers.domain.AnswerReadService;
 import com.teachdash.answers.domain.AnswerReadService.StudentAnswer;
 import com.teachdash.common.ApiException;
 import com.teachdash.homework.persistence.HomeworkRepository;
+import com.teachdash.homework.persistence.HomeworkRepository.CourseTeacher;
+import com.teachdash.notifications.domain.NotificationPair;
+import com.teachdash.notifications.domain.NotificationType;
+import com.teachdash.notifications.domain.Notifications;
 import com.teachdash.studentcontent.domain.StudentLessonService;
 import com.teachdash.studentcontent.domain.StudentLessonService.StudentItem;
 
@@ -31,13 +37,19 @@ public class StudentHomeworkService {
 
 	private final Clock clock;
 
+	private final UserRepository users;
+
+	private final Notifications notifications;
+
 	StudentHomeworkService(HomeworkRepository homework, StudentLessonService lessons, AnswerReadService answers,
-			HomeworkLockReader locks, Clock clock) {
+			HomeworkLockReader locks, Clock clock, UserRepository users, Notifications notifications) {
 		this.homework = homework;
 		this.lessons = lessons;
 		this.answers = answers;
 		this.locks = locks;
 		this.clock = clock;
+		this.users = users;
+		this.notifications = notifications;
 	}
 
 	@Transactional(readOnly = true)
@@ -64,10 +76,16 @@ public class StudentHomeworkService {
 		return new StudentHomeworkView(head, items);
 	}
 
+	/**
+	 * Locks the teacher's row first, as the teacher's writes do and as adding a notification needs, then the assignment
+	 * and the homework row.
+	 */
 	@Transactional
 	public void send(UUID studentId, UUID homeworkId) {
-		UUID courseId = homework.findStudentHomeworkCourse(studentId, homeworkId)
+		CourseTeacher target = homework.findStudentHomeworkCourse(studentId, homeworkId)
 				.orElseThrow(ApiException::notFound);
+		UUID courseId = target.courseId();
+		User teacher = users.findActiveByIdForUpdate(target.teacherId()).orElseThrow(ApiException::notFound);
 		if (!homework.lockAssignmentForUpdate(courseId, studentId)) {
 			throw ApiException.notFound();
 		}
@@ -77,6 +95,11 @@ public class StudentHomeworkService {
 			throw ApiException.homeworkNotSendable();
 		}
 		homework.markSent(homeworkId, Instant.now(clock).truncatedTo(ChronoUnit.MILLIS));
+		User student = users.findById(studentId).orElseThrow();
+		notifications.add(teacher.getId(), NotificationType.HOMEWORK_SENT,
+				Map.of("homeworkId", homeworkId, "studentId", studentId, "studentName", student.getName(),
+						"courseId", courseId),
+				new NotificationPair(teacher.getId(), studentId));
 	}
 
 	private StudentHomeworkItem toItem(StudentHomeworkItemRow row, Map<UUID, StudentItem> projections,
