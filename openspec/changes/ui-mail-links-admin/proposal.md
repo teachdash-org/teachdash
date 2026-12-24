@@ -35,6 +35,7 @@ Unattended run (orchestrator mode). Sources: `.agents/reports/ui-mail-links-admi
 - **D20 (engineer must look: changed existing test)** The R29-S5 title in `busyLabels.test.ts` drops the count ("The busy labels exist ..."), as `BUSY_KEYS` now has 14 keys (D15; reviewer-1 F1).
 - **D22 (engineer must look: approved scenario changed)** R8-S9's GIVEN drops the two runs the UI cannot reach (the dialog deactivation while the row is busy; the view change, which R8-S13 turns into a moved notice); the THEN is unchanged; code-gate-reviewer-1 F2; undo: restore the two runs.
 - **D23 (routine)** The error block of the notice gets a `--space-block` gap above it from a new `MailedLinkNotice.module.css` (existing tokens only, no shared CSS change); visual-reviewer-1 F1; undo: delete the file.
+- **D24 (routine)** When a Send again or Try again answer carries a usable link (R8-S14), focus goes to the new link field when it was in the notice or on the body (code-gate-reviewer-1 F3; options: the field or Copy); undo: focus Copy instead.
 - **Overlap check (2026-12-24).** Open PRs #1026, #1021, #1020, #1019, #1016 and #997 carry no `web-admin-teachers` delta.
 
 ## Research
