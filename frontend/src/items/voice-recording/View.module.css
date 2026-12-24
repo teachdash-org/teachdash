@@ -16,13 +16,16 @@
   text-wrap: pretty;
 }
 
-/* The text to read aloud: the label (600) over the text, in a sunken box. */
+/* The text to read aloud: the label (600) over the text, in a sunken box. A box is a fill plus
+   a divider (design-code "Space and shape"), so it still reads on the preview's own sunken
+   surface, where the fill alone would vanish. */
 .read {
   display: flex;
   flex-direction: column;
   gap: var(--space-adjacent);
   min-inline-size: 0;
   padding: var(--space-group);
+  border: var(--border-width) solid var(--color-divider);
   border-radius: var(--radius);
   background: var(--color-surface-sunken);
 }
@@ -145,4 +148,31 @@
   .phoneWide > button {
     inline-size: 100%;
   }
+}
+
+/* The upload under the buttons: its text, then the bar, the percent and "Cancel" in one row
+   (the look of `MediaUpload`'s row). Errors take the same place, so the buttons never move. */
+.upload {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  gap: var(--space-adjacent);
+}
+
+.progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-group);
+}
+
+.bar {
+  flex: 1 1 var(--name-min-width);
+  min-inline-size: 0;
+}
+
+.percent {
+  min-inline-size: 4ch;
+  font-size: var(--text-small);
+  font-variant-numeric: tabular-nums;
 }

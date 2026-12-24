@@ -12,6 +12,8 @@ export function ErrorWithRetry({
   retryRef,
   retryLabel,
   disabled,
+  invalid,
+  describedBy,
 }: {
   message: string
   onRetry: () => void
@@ -25,6 +27,9 @@ export function ErrorWithRetry({
   retryLabel?: string
   // The button is natively disabled (a caller whose page is busy with another request).
   disabled?: boolean
+  // The retry is the control a failed check marks (the answer frame focuses it).
+  invalid?: boolean
+  describedBy?: string
 }) {
   const { t } = useTranslation()
   return (
@@ -33,6 +38,8 @@ export function ErrorWithRetry({
       <Button
         ref={retryRef}
         disabled={disabled}
+        ariaInvalid={invalid}
+        ariaDescribedBy={describedBy}
         {...(retryVariant === 'secondary'
           ? { variant: 'secondary' as const, ariaDisabled: busy }
           : { variant: 'primary' as const })}

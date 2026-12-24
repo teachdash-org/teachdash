@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { ApiError } from '../../api/client'
+import { uploadMedia } from '../../api/media'
 import { clock, durationWords, type Format } from './format'
 
 // The recorder of a voice recording item (design.md decision 4): the states of "States per
@@ -17,7 +19,8 @@ export type Phase =
   | 'review'
 
 // The control that takes the focus after a transition (design.md "States per screen").
-export type FocusTarget = 'record' | 'cancel' | 'retry' | 'stop' | 'review'
+export type FocusTarget =
+  'record' | 'cancel' | 'retry' | 'stop' | 'review' | 'use' | 'uploadCancel'
 
 export type Take = {
   blob: Blob
@@ -28,13 +31,30 @@ export type Take = {
 
 export type Note = 'limit' | 'interrupted'
 
+// Why an upload failed: the message and the fix are chosen from this (R3-S5).
+export type UploadFailure =
+  | { kind: 'tooLarge'; limitBytes: number | undefined }
+  | { kind: 'quota' | 'format' | 'network' | 'generic' | 'notFound' }
+
+// What the review's upload is doing: nothing yet (or cancelled), running, attached to the
+// answer, or failed.
+export type Upload =
+  | { tag: 'idle' }
+  | { tag: 'uploading'; percent: number }
+  | { tag: 'attached' }
+  | { tag: 'failed'; failure: UploadFailure }
+
 export type RecorderState = {
   phase: Phase
   take: Take | null
   note: Note | null
+  upload: Upload
   // Whole seconds shown on the timer while recording.
   elapsed: number
   focus: FocusTarget | null
+  // The move follows a request that ended on its own: it must not take focus from a control
+  // the student went to meanwhile.
+  guarded: boolean
   // Counts the focus moves, so the same target twice in a row still moves focus.
   focusSeq: number
 }
@@ -46,9 +66,19 @@ type Action =
   | { type: 'recording' }
   | { type: 'tick'; elapsed: number }
   | { type: 'finished'; take: Take; note: Note | null }
+  | { type: 'uploadStart' }
+  | { type: 'progress'; percent: number }
+  | { type: 'uploaded' }
+  | { type: 'uploadFailed'; failure: UploadFailure }
+  | { type: 'uploadCancelled' }
+  | { type: 'discard' }
 
-function moveFocus(state: RecorderState, target: FocusTarget): RecorderState {
-  return { ...state, focus: target, focusSeq: state.focusSeq + 1 }
+function moveFocus(
+  state: RecorderState,
+  target: FocusTarget,
+  guarded = false,
+): RecorderState {
+  return { ...state, focus: target, guarded, focusSeq: state.focusSeq + 1 }
 }
 
 function reduce(state: RecorderState, action: Action): RecorderState {
@@ -68,8 +98,48 @@ function reduce(state: RecorderState, action: Action): RecorderState {
       return { ...state, elapsed: action.elapsed }
     case 'finished':
       return moveFocus(
-        { ...state, phase: 'review', take: action.take, note: action.note },
+        {
+          ...state,
+          phase: 'review',
+          take: action.take,
+          note: action.note,
+          upload: { tag: 'idle' },
+        },
         'review',
+      )
+    case 'uploadStart':
+      return moveFocus(
+        { ...state, upload: { tag: 'uploading', percent: 0 } },
+        'uploadCancel',
+      )
+    case 'progress':
+      return state.upload.tag === 'uploading'
+        ? { ...state, upload: { tag: 'uploading', percent: action.percent } }
+        : state
+    case 'uploaded':
+      return moveFocus(
+        { ...state, upload: { tag: 'attached' } },
+        'review',
+        true,
+      )
+    case 'uploadFailed':
+      return moveFocus(
+        { ...state, upload: { tag: 'failed', failure: action.failure } },
+        'use',
+        true,
+      )
+    case 'uploadCancelled':
+      return moveFocus({ ...state, upload: { tag: 'idle' } }, 'use')
+    case 'discard':
+      return moveFocus(
+        {
+          ...state,
+          phase: 'ready',
+          take: null,
+          note: null,
+          upload: { tag: 'idle' },
+        },
+        'record',
       )
   }
 }
@@ -111,6 +181,25 @@ function elapsedOf(run: Run, limit: number): number {
   return Math.max(0, Math.min(limit, whole))
 }
 
+// The failure an upload ended with, by the status the server answered (design.md decision 5).
+function failureOf(error: unknown): UploadFailure {
+  if (!(error instanceof ApiError)) return { kind: 'generic' }
+  switch (error.status) {
+    case undefined:
+      return { kind: 'network' }
+    case 413:
+      return { kind: 'tooLarge', limitBytes: error.limitBytes }
+    case 409:
+      return { kind: 'quota' }
+    case 415:
+      return { kind: 'format' }
+    case 404:
+      return { kind: 'notFound' }
+    default:
+      return { kind: 'generic' }
+  }
+}
+
 function stopTracks(stream: MediaStream | null) {
   stream?.getTracks().forEach((track) => track.stop())
 }
@@ -143,6 +232,8 @@ export function useRecorder({
   limit,
   onPending,
   onRest,
+  onAttached,
+  onDiscard,
 }: {
   // `null`: this browser cannot record (state "not supported").
   format: Format | null
@@ -151,6 +242,10 @@ export function useRecorder({
   onPending: () => void
   // The recorder is back where no take exists (Cancel, a rejection, a thrown recorder).
   onRest: () => void
+  // An upload finished: the id of the media the answer will carry.
+  onAttached: (mediaId: string) => void
+  // A confirmed "Record again": the take is gone and the answer with it.
+  onDiscard: () => void
 }) {
   const { t } = useTranslation()
   const [state, dispatch] = useReducer(
@@ -160,19 +255,38 @@ export function useRecorder({
       phase: start === null ? 'unsupported' : 'ready',
       take: null,
       note: null,
+      upload: { tag: 'idle' },
       elapsed: 0,
       focus: null,
+      guarded: false,
       focusSeq: 0,
     }),
   )
   const [announcement, setAnnouncement] = useState('')
-  const live = useRef({ format, limit, onPending, onRest, t })
+  const live = useRef({
+    format,
+    limit,
+    onPending,
+    onRest,
+    onAttached,
+    onDiscard,
+    t,
+  })
   const runRef = useRef<Run | null>(null)
   const takeRef = useRef<Take | null>(null)
+  const uploadRef = useRef<AbortController | null>(null)
   const sayTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
   useEffect(() => {
-    live.current = { format, limit, onPending, onRest, t }
+    live.current = {
+      format,
+      limit,
+      onPending,
+      onRest,
+      onAttached,
+      onDiscard,
+      t,
+    }
   })
 
   // One announcement: the region is emptied and written in a later task, never in one batch,
@@ -202,6 +316,9 @@ export function useRecorder({
       const run = runRef.current
       if (run) release(run)
       runRef.current = null
+      // A running upload is aborted; its late end calls nothing.
+      uploadRef.current?.abort()
+      uploadRef.current = null
       clearTimeout(sayTimer.current)
       if (takeRef.current) URL.revokeObjectURL(takeRef.current.url)
       takeRef.current = null
@@ -404,5 +521,70 @@ export function useRecorder({
     if (run) requestStop(run, 'manual')
   }, [requestStop])
 
-  return { state, announcement, record, cancel, stop }
+  // "Use this recording": the take goes to the server as one file; nothing is uploaded before.
+  const use = useCallback(() => {
+    const take = takeRef.current
+    if (take === null || uploadRef.current !== null) return
+    const controller = new AbortController()
+    uploadRef.current = controller
+    dispatch({ type: 'uploadStart' })
+    say(live.current.t('items.voiceRecording.uploading'))
+    const file = new File([take.blob], `recording.${take.format.extension}`, {
+      type: take.format.base,
+    })
+    uploadMedia('/api/student/media', file, {
+      signal: controller.signal,
+      onProgress: (loaded, total) => {
+        if (controller.signal.aborted || total <= 0) return
+        dispatch({
+          type: 'progress',
+          percent: Math.round((loaded * 100) / total),
+        })
+      },
+    }).then(
+      (media) => {
+        if (controller.signal.aborted) return
+        uploadRef.current = null
+        dispatch({ type: 'uploaded' })
+        say(live.current.t('items.voiceRecording.attached'))
+        live.current.onAttached(media.id)
+      },
+      (error: unknown) => {
+        // The abort rejection is the student's own "Cancel" or the unmount, not an error.
+        if (controller.signal.aborted) return
+        uploadRef.current = null
+        dispatch({ type: 'uploadFailed', failure: failureOf(error) })
+      },
+    )
+  }, [say])
+
+  const cancelUpload = useCallback(() => {
+    uploadRef.current?.abort()
+    uploadRef.current = null
+    dispatch({ type: 'uploadCancelled' })
+  }, [])
+
+  // A confirmed "Record again": the blob URL is revoked, a running upload aborted, and the
+  // recorder is ready again with nothing started.
+  const discard = useCallback(() => {
+    uploadRef.current?.abort()
+    uploadRef.current = null
+    const take = takeRef.current
+    if (take) URL.revokeObjectURL(take.url)
+    takeRef.current = null
+    runRef.current = null
+    dispatch({ type: 'discard' })
+    live.current.onDiscard()
+  }, [])
+
+  return {
+    state,
+    announcement,
+    record,
+    cancel,
+    stop,
+    use,
+    cancelUpload,
+    discard,
+  }
 }

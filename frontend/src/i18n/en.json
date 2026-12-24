@@ -1581,6 +1581,7 @@
       "use": "Use this recording",
       "again": "Record again",
       "uploading": "Uploading the recording…",
+      "uploadingButton": "Uploading…",
       "attached": "Recording attached to your answer.",
       "dialog": {
         "title": "Record again?",

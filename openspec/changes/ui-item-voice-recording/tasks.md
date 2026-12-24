@@ -32,10 +32,10 @@ Frontend only: no "Failing tests" section and no test review. Each group lands i
 
 ## 4. Review, upload, errors, the check and the confirmation (R3)
 
-- [ ] 4.1 The review (player, length, buttons), the upload with `uploadMedia`, the attached state, the errors under the recorder, the confirmation `Dialog`, the value protocol of design.md decision 6 (with the Vitest case discard, Record, Cancel, Send gives REQUIRED, R3-S12) and the aria-invalid mark of the main control; `AnswerResult` stays the placeholder until group 5. Tests (Vitest with `FakeXhr` and the stubs): web-item-voice-recording/R3-S1 to R3-S3, R3-S5, R3-S6, R3-S7, R3-S9, R3-S12 (component half over `LessonItemView`).
-- [ ] 4.2 Playwright: the Chromium fake-device flow against the real backend (R3-S4, R3-S8, the real element of R3-S1), the held and failed uploads by `page.route` on the three projects (R3-S2, R3-S3, R3-S5 for 413, 409 and 415, R3-S9), the focus of R3-S6 and R3-S7, and R3-S10 (360 px, `ru`, keyboard).
-- [ ] 4.3 Run lint, format check, unit tests, build, `scripts/check-scenario-coverage.sh` and `itemVoiceRecording` on `desktop-chromium`, then on `phone-chrome` and `phone-safari` once.
-- [ ] 4.4 Working shots (not the final ones): capture the five full screens of design.md "Shot list" that exist by now (editor, student ready, student review) and the crops of states 1 to 9 by `.agents/zshots.md`, so the main UI can be looked at before the last slice; fix what the look shows.
+- [x] 4.1 The review (player, length, buttons), the upload with `uploadMedia`, the attached state, the errors under the recorder, the confirmation `Dialog`, the value protocol of design.md decision 6 (with the Vitest case discard, Record, Cancel, Send gives REQUIRED, R3-S12) and the aria-invalid mark of the main control; `AnswerResult` stays the placeholder until group 5. Tests (Vitest with `FakeXhr` and the stubs): web-item-voice-recording/R3-S1 to R3-S3, R3-S5, R3-S6, R3-S7, R3-S9, R3-S12 (component half over `LessonItemView`).
+- [x] 4.2 Playwright: the Chromium fake-device flow against the real backend (R3-S4, R3-S8, the real element of R3-S1), the held and failed uploads by `page.route` on the three projects (R3-S2, R3-S3, R3-S5 for 413, 409 and 415, R3-S9), the focus of R3-S6 and R3-S7, and R3-S10 (360 px, `ru`, keyboard).
+- [x] 4.3 Run lint, format check, unit tests, build, `scripts/check-scenario-coverage.sh` and `itemVoiceRecording` on `desktop-chromium`, then on `phone-chrome` and `phone-safari` once.
+- [x] 4.4 Working shots (not the final ones): capture the five full screens of design.md "Shot list" that exist by now (editor, student ready, student review) and the crops of states 1 to 9 by `.agents/zshots.md`, so the main UI can be looked at before the last slice; fix what the look shows.
 
 ## 5. The result view and the existing `voice-recording` fixtures (R4, D5)
 

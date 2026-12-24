@@ -35,6 +35,7 @@ const NO_STOP = new Set([
   'dialog.confirm',
   'result.sent',
   'uploading',
+  'uploadingButton',
 ])
 
 test('[web-item-voice-recording/R3-S11] The strings of the type exist in English and Russian', () => {

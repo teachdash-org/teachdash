@@ -20,6 +20,8 @@ export function Button({
   ariaPressed,
   ariaExpanded,
   ariaControls,
+  ariaInvalid,
+  ariaDescribedBy,
   ref,
 }: {
   children: ReactNode
@@ -44,6 +46,9 @@ export function Button({
   ariaPressed?: boolean
   ariaExpanded?: boolean
   ariaControls?: string
+  // A caller whose control is marked by a check: the mark and the id of its message.
+  ariaInvalid?: boolean
+  ariaDescribedBy?: string
   ref?: Ref<HTMLButtonElement>
 } & (
   | {
@@ -77,6 +82,8 @@ export function Button({
       aria-pressed={ariaPressed}
       aria-expanded={ariaExpanded}
       aria-controls={ariaControls}
+      aria-invalid={ariaInvalid ? true : undefined}
+      aria-describedby={ariaDescribedBy}
       onClick={onClick}
       onMouseDown={onMouseDown}
     >

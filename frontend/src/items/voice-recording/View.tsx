@@ -1,21 +1,29 @@
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useId, useRef, useState, type RefObject } from 'react'
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { Button } from '../../ui/Button'
 import { ButtonRow } from '../../ui/ButtonRow'
 import { Content } from '../../ui/Content'
+import { Dialog, DialogActions } from '../../ui/Dialog'
 import { ErrorWithRetry } from '../../ui/ErrorWithRetry'
+import { FieldError } from '../../ui/FieldError'
 import { InfoIcon, TVoiceRecordingIcon } from '../../ui/icons'
 import { LiveStatus } from '../../ui/LiveStatus'
 import { Panel } from '../../ui/Panel'
 import { ProgressBar } from '../../ui/ProgressBar'
 import { StatusMessage } from '../../ui/StatusMessage'
+import { formatBytes } from '../../media/formatBytes'
 import { isBlank } from '../isBlank'
 import type { ViewProps } from '../registry'
 import type { VoiceRecordingAnswer } from './check'
 import { clock, durationWords, pickFormat, type Format } from './format'
 import { DEFAULT_LIMIT } from './limits'
 import type { VoiceRecordingContent } from './project'
-import { useRecorder, type FocusTarget } from './useRecorder'
+import {
+  useRecorder,
+  type FocusTarget,
+  type UploadFailure,
+} from './useRecorder'
 import styles from './View.module.css'
 
 // The View of a voice recording item (web-item-voice-recording R1-S7). The task, the text to
@@ -30,6 +38,7 @@ export function VoiceRecordingView({
   answer,
   onAnswer,
   disabled,
+  errors,
 }: ViewProps<VoiceRecordingContent, VoiceRecordingAnswer>) {
   const { t, i18n } = useTranslation()
   const prompt = typeof content?.prompt === 'string' ? content.prompt : ''
@@ -77,6 +86,7 @@ export function VoiceRecordingView({
           answer={answer}
           onAnswer={onAnswer}
           disabled={disabled}
+          errors={errors}
         />
       )}
     </div>
@@ -103,38 +113,125 @@ function storedOf(answer: VoiceRecordingAnswer | undefined) {
     : null
 }
 
+// The one code of `errors[0]` the View marks; anything else marks nothing.
+function codeOf(errors: unknown): 'REQUIRED' | 'NOT_ATTACHED' | undefined {
+  if (typeof errors !== 'object' || errors === null) return undefined
+  const codes = (errors as Record<number, unknown>)[0]
+  if (!Array.isArray(codes)) return undefined
+  return (['REQUIRED', 'NOT_ATTACHED'] as const).find((code) =>
+    codes.includes(code),
+  )
+}
+
+// The message of an upload that failed; the only number is the server's own limit.
+function failureText(
+  failure: UploadFailure,
+  t: TFunction,
+  language: string,
+): string {
+  const use = t('items.voiceRecording.use')
+  switch (failure.kind) {
+    case 'tooLarge':
+      return failure.limitBytes === undefined
+        ? t('items.voiceRecording.errors.tooLargeNoLimit')
+        : t('items.voiceRecording.errors.tooLarge', {
+            limit: formatBytes(failure.limitBytes, language),
+          })
+    case 'quota':
+      return t('items.voiceRecording.errors.quota')
+    case 'format':
+      return t('items.voiceRecording.errors.format')
+    case 'notFound':
+      return t('items.voiceRecording.errors.notFound')
+    case 'network':
+      return t('items.voiceRecording.errors.network', { use })
+    case 'generic':
+      return t('items.voiceRecording.errors.generic', { use })
+  }
+}
+
+type Main = 'record' | 'cancel' | 'stop' | 'retry' | 'use' | 'uploadCancel'
+
 // The recorder of the student's page: one state at a time (design.md "States per screen"). It
 // reports `{pending: true}` from the press of "Record" and the answer it was mounted with when
-// it comes back to ready with no take (decision 6).
+// it comes back to ready with no take (decision 6); `{mediaId}` after an upload and `null`
+// after a confirmed "Record again".
 function Recorder({
   limit,
   answer,
   onAnswer,
   disabled,
+  errors,
 }: {
   limit: number | undefined
   answer: VoiceRecordingAnswer | undefined
   onAnswer: (value: VoiceRecordingAnswer) => void
   disabled: boolean | undefined
+  errors: ViewProps<VoiceRecordingContent, VoiceRecordingAnswer>['errors']
 }) {
   const { t, i18n } = useTranslation()
   const [format] = useState<Format | null>(pickFormat)
-  const [mounted] = useState(() => storedOf(answer))
+  // What the page showed on mount (the note under "Record") and what the View reports when it
+  // comes back to ready: a confirmed "Record again" clears the second, never the first.
+  const [stored] = useState(() => storedOf(answer))
+  const reportable = useRef(stored)
   const seconds =
     typeof limit === 'number' && Number.isFinite(limit) && limit >= 1
       ? Math.floor(limit)
       : DEFAULT_LIMIT
-  const { state, announcement, record, cancel, stop } = useRecorder({
+  const {
+    state,
+    announcement,
+    record,
+    cancel,
+    stop,
+    use,
+    cancelUpload,
+    discard,
+  } = useRecorder({
     format,
     limit: seconds,
     onPending: () => onAnswer({ pending: true }),
-    onRest: () => onAnswer(mounted),
+    onRest: () => onAnswer(reportable.current),
+    onAttached: (mediaId) => onAnswer({ mediaId }),
+    onDiscard: () => {
+      reportable.current = null
+      onAnswer(null)
+    },
   })
   const recordRef = useRef<HTMLButtonElement>(null)
   const cancelRef = useRef<HTMLButtonElement>(null)
   const retryRef = useRef<HTMLButtonElement>(null)
   const stopRef = useRef<HTMLButtonElement>(null)
   const reviewRef = useRef<HTMLParagraphElement>(null)
+  const useButtonRef = useRef<HTMLButtonElement>(null)
+  const uploadCancelRef = useRef<HTMLButtonElement>(null)
+  const keepRef = useRef<HTMLButtonElement>(null)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const messageId = useId()
+  // The "Record again" button that opened the confirmation, or `null` when it is closed.
+  const [opener, setOpener] = useState<HTMLElement | null>(null)
+  // The mark of a failed check lasts until the student's next recorder action or the next change
+  // of state. It is read in the render that gets the new `errors` (their identity), never in an
+  // effect: the frame's layout effect looks for `[aria-invalid="true"]` in that commit.
+  const [mark, setMark] = useState({
+    errors,
+    phase: state.phase,
+    acted: false,
+  })
+  let seen = mark
+  if (errors !== mark.errors) {
+    seen = { errors, phase: state.phase, acted: false }
+    setMark(seen)
+  }
+  const code = codeOf(errors)
+  const marked =
+    code !== undefined && !seen.acted && seen.phase === state.phase
+      ? code
+      : undefined
+  const acted = () => {
+    if (!seen.acted) setMark({ ...seen, acted: true })
+  }
 
   // The focus target of the last transition; never `<body>`.
   useEffect(() => {
@@ -144,24 +241,76 @@ function Recorder({
       retry: retryRef,
       stop: stopRef,
       review: reviewRef,
+      use: useButtonRef,
+      uploadCancel: uploadCancelRef,
     }
-    if (state.focus !== null) targets[state.focus].current?.focus()
+    if (state.focus === null) return
+    // A request that ended on its own leaves alone a control the student moved to meanwhile.
+    const active = document.activeElement
+    if (
+      state.guarded &&
+      active !== null &&
+      active !== document.body &&
+      !rootRef.current?.contains(active)
+    ) {
+      return
+    }
+    targets[state.focus].current?.focus()
     // Only a new move counts, not a new render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.focusSeq])
 
   const retry = t('ui.tryAgain')
   const take = state.take
+  const upload = state.upload
+  const attached = upload.tag === 'attached'
+  const uploading = upload.tag === 'uploading'
+  const use_ = t('items.voiceRecording.use')
+  const message =
+    marked === undefined
+      ? undefined
+      : marked === 'REQUIRED'
+        ? t('items.voiceRecording.answerErrors.REQUIRED', { use: use_ })
+        : state.phase === 'asking' || state.phase === 'recording'
+          ? t('items.voiceRecording.answerErrors.NOT_ATTACHED_ACTIVE')
+          : t('items.voiceRecording.answerErrors.NOT_ATTACHED', { use: use_ })
+  // The state's main control is the one the mark sits on; while the upload runs it is "Cancel".
+  const main: Main =
+    state.phase === 'review'
+      ? uploading
+        ? 'uploadCancel'
+        : 'use'
+      : state.phase === 'asking'
+        ? 'cancel'
+        : state.phase === 'recording'
+          ? 'stop'
+          : state.phase === 'denied' || state.phase === 'nomic'
+            ? 'retry'
+            : 'record'
+  const markOf = (control: Main) =>
+    message !== undefined && control === main
+      ? { ariaInvalid: true, ariaDescribedBy: messageId }
+      : {}
+  const closeConfirmation = () => setOpener(null)
   return (
     <div
+      ref={rootRef}
       className={styles.student}
       lang={i18n.resolvedLanguage ?? i18n.language}
     >
       <Panel>
         {state.phase === 'unsupported' ? (
-          <StatusMessage tone="neutral">
-            {t('items.voiceRecording.unsupported')}
-          </StatusMessage>
+          <div
+            role="group"
+            tabIndex={-1}
+            aria-label={t('items.voiceRecording.record')}
+            aria-invalid={message === undefined ? undefined : true}
+            aria-describedby={message === undefined ? undefined : messageId}
+          >
+            <StatusMessage tone="neutral">
+              {t('items.voiceRecording.unsupported')}
+            </StatusMessage>
+          </div>
         ) : null}
         {state.phase === 'ready' ? (
           <>
@@ -170,13 +319,21 @@ function Recorder({
                 time: durationWords(seconds, t),
               })}
             </p>
-            {mounted === null ? null : (
+            {stored === null ? null : (
               <p className={styles.muted}>
                 {t('items.voiceRecording.view.replaces')}
               </p>
             )}
             <div className={styles.phoneWide}>
-              <Button ref={recordRef} disabled={disabled} onClick={record}>
+              <Button
+                ref={recordRef}
+                disabled={disabled}
+                onClick={() => {
+                  acted()
+                  record()
+                }}
+                {...markOf('record')}
+              >
                 {t('items.voiceRecording.record')}
               </Button>
             </div>
@@ -185,9 +342,19 @@ function Recorder({
         {state.phase === 'asking' ? (
           <>
             <p className={styles.text}>{t('items.voiceRecording.asking')}</p>
-            <Button ref={cancelRef} variant="quiet" onClick={cancel}>
-              {t('items.voiceRecording.cancel')}
-            </Button>
+            <ButtonRow flush startEdge>
+              <Button
+                ref={cancelRef}
+                variant="quiet"
+                onClick={() => {
+                  acted()
+                  cancel()
+                }}
+                {...markOf('cancel')}
+              >
+                {t('items.voiceRecording.cancel')}
+              </Button>
+            </ButtonRow>
           </>
         ) : null}
         {state.phase === 'denied' || state.phase === 'nomic' ? (
@@ -200,7 +367,12 @@ function Recorder({
             )}
             retryRef={retryRef}
             disabled={disabled}
-            onRetry={record}
+            invalid={markOf('retry').ariaInvalid}
+            describedBy={markOf('retry').ariaDescribedBy}
+            onRetry={() => {
+              acted()
+              record()
+            }}
           />
         ) : null}
         {state.phase === 'recording' ? (
@@ -221,7 +393,7 @@ function Recorder({
               value={Math.round((state.elapsed / seconds) * 100)}
               label={t('items.voiceRecording.recording.progress')}
             />
-            <Button ref={stopRef} onClick={stop}>
+            <Button ref={stopRef} onClick={stop} {...markOf('stop')}>
               {t('items.voiceRecording.stop')}
             </Button>
           </>
@@ -231,44 +403,139 @@ function Recorder({
             <p ref={reviewRef} tabIndex={-1} className={styles.reviewLabel}>
               {t('items.voiceRecording.review.label')}
             </p>
-            <p className={styles.muted}>
-              {t('items.voiceRecording.review.length', {
-                time: clock(take.seconds),
-              })}
-            </p>
-            <audio
-              className={styles.player}
-              controls
-              preload="metadata"
-              src={take.url}
-              aria-label={t('items.voiceRecording.review.label')}
-            />
-            {state.note === null ? null : (
+            {attached ? (
               <p className={styles.note}>
                 <InfoIcon />
-                <span>
-                  {t(
-                    state.note === 'limit'
-                      ? 'items.voiceRecording.limitReached'
-                      : 'items.voiceRecording.interrupted',
-                  )}
-                </span>
+                <span>{t('items.voiceRecording.attached')}</span>
               </p>
+            ) : (
+              <>
+                <p className={styles.muted}>
+                  {t('items.voiceRecording.review.length', {
+                    time: clock(take.seconds),
+                  })}
+                </p>
+                <audio
+                  className={styles.player}
+                  controls
+                  preload="metadata"
+                  src={take.url}
+                  aria-label={t('items.voiceRecording.review.label')}
+                />
+                {state.note === null ? null : (
+                  <p className={styles.note}>
+                    <InfoIcon />
+                    <span>
+                      {t(
+                        state.note === 'limit'
+                          ? 'items.voiceRecording.limitReached'
+                          : 'items.voiceRecording.interrupted',
+                      )}
+                    </span>
+                  </p>
+                )}
+              </>
             )}
-            {/* The upload, the confirmation and the attached state are group 4's: these two
-                buttons only stand in the review. */}
             <ButtonRow flush>
-              <Button disabled={disabled}>
-                {t('items.voiceRecording.use')}
-              </Button>
-              <Button variant="secondary" disabled={disabled}>
+              {attached ? null : (
+                <Button
+                  ref={useButtonRef}
+                  disabled={disabled}
+                  busy={uploading}
+                  busyLabel={t('items.voiceRecording.uploadingButton')}
+                  onClick={() => {
+                    acted()
+                    use()
+                  }}
+                  {...markOf('use')}
+                >
+                  {use_}
+                </Button>
+              )}
+              <Button
+                variant="secondary"
+                disabled={disabled || uploading}
+                onClick={(event) => {
+                  acted()
+                  setOpener(event.currentTarget)
+                }}
+              >
                 {t('items.voiceRecording.again')}
               </Button>
             </ButtonRow>
+            {upload.tag === 'uploading' ? (
+              <div className={styles.upload}>
+                <p className={styles.text}>
+                  {t('items.voiceRecording.uploading')}
+                </p>
+                <div className={styles.progress}>
+                  <div className={styles.bar}>
+                    <ProgressBar
+                      value={upload.percent}
+                      label={t('items.voiceRecording.uploading')}
+                    />
+                  </div>
+                  <span className={styles.percent} aria-hidden="true">
+                    {new Intl.NumberFormat(i18n.language, {
+                      style: 'percent',
+                    }).format(upload.percent / 100)}
+                  </span>
+                  <Button
+                    ref={uploadCancelRef}
+                    variant="quiet"
+                    onClick={() => {
+                      acted()
+                      cancelUpload()
+                    }}
+                    {...markOf('uploadCancel')}
+                  >
+                    {t('items.voiceRecording.cancel')}
+                  </Button>
+                </div>
+              </div>
+            ) : null}
+            {upload.tag === 'failed' ? (
+              <StatusMessage tone="danger">
+                {failureText(upload.failure, t, i18n.language)}
+              </StatusMessage>
+            ) : null}
           </>
         ) : null}
+        {message === undefined ? null : (
+          <FieldError id={messageId}>{message}</FieldError>
+        )}
       </Panel>
       <LiveStatus message={announcement} />
+      {opener === null ? null : (
+        <Dialog
+          title={t('items.voiceRecording.dialog.title')}
+          body={t('items.voiceRecording.dialog.body')}
+          returnFocusTo={opener}
+          fallbackFocus={recordRef}
+          initialFocus={keepRef}
+          onCancel={closeConfirmation}
+          onClose={closeConfirmation}
+        >
+          <DialogActions>
+            <Button
+              ref={keepRef}
+              variant="secondary"
+              onClick={closeConfirmation}
+            >
+              {t('items.voiceRecording.dialog.keep')}
+            </Button>
+            <Button
+              variant="danger"
+              onClick={() => {
+                closeConfirmation()
+                discard()
+              }}
+            >
+              {t('items.voiceRecording.dialog.confirm')}
+            </Button>
+          </DialogActions>
+        </Dialog>
+      )}
     </div>
   )
 }
