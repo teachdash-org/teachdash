@@ -50,6 +50,11 @@ decided by the main agent on the engineer's delegation (unattended run, 2026-12-
     shows the dead-link message on load. Before, it showed the form and then
     `ACCOUNT_DEACTIVATED` on submit; that message now appears only when the account is
     deactivated between the check and the submit (web-auth/R5-S7).
+13. **Existing tests changed (run decision, Engineer must look).** The tests of
+    `/set-password` get a mock answer for the link check (files in `design.md`, "Test
+    changes"); R5-S6 and R5-S12 also assert that no check is sent, and web-client/R15-S6
+    gains two states. Reason: the form now waits for the check, as the modified R5 says. No
+    assertion is removed and no THEN is weakened; a fresh `reviewer` checks the diff.
 
 Standing answers of the engineer: no token, radius or shadow change (C5); no new dependency
 (C16). A part that would need one is left out and logged.
