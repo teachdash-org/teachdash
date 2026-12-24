@@ -4,6 +4,7 @@ import {
   createHomework,
   deleteHomeworkItem,
   getHomework,
+  getWaitingHomework,
   listHomework,
   listHomeworkEntries,
   updateHomework,
@@ -220,4 +221,44 @@ test('removes an item, telling the last one apart by its 204', async () => {
 
   fetchMock.mockResolvedValue(new Response(null, { status: 204 }))
   expect(await deleteHomeworkItem('c1', 's1', 'h1', 'i1')).toBe('deleted')
+})
+
+test('reads the homework counts, dropping the groups of 0', async () => {
+  answer({
+    total: 4,
+    students: [
+      {
+        studentId: 's1',
+        count: 4,
+        courses: [
+          { courseId: 'c2', courseTitle: 'Speaking club', count: 1 },
+          { courseId: 'c1', courseTitle: 'English B1', count: 0 },
+        ],
+      },
+      { studentId: 's2', count: 0, courses: [] },
+      { studentId: 's3', count: 2, courses: [] },
+    ],
+  })
+
+  expect(await getWaitingHomework()).toEqual({
+    total: 4,
+    students: [
+      {
+        studentId: 's1',
+        count: 4,
+        courses: [{ courseId: 'c2', courseTitle: 'Speaking club', count: 1 }],
+      },
+      { studentId: 's3', count: 2, courses: [] },
+    ],
+  })
+  expect(sent().url).toBe('/api/teacher/homework/waiting')
+})
+
+test('a malformed group of 0 still fails the counts', async () => {
+  answer({
+    total: 0,
+    students: [{ studentId: 's1', count: 0, courses: [{ count: 0 }] }],
+  })
+
+  await expect(getWaitingHomework()).rejects.toThrow('homework counts')
 })
