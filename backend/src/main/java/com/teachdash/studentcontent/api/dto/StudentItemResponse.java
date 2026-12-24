@@ -6,5 +6,7 @@ public record StudentItemResponse(
 		UUID id,
 		String type,
 		String title,
-		Object content) {
+		Object content,
+		String hint,
+		Integer maxAttempts) {
 }

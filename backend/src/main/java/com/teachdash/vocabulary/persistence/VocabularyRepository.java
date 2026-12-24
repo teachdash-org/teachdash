@@ -42,7 +42,9 @@ public class VocabularyRepository {
 	private static final String VIEW_COLUMNS = """
 			e.id, e.text, e.translation, e.context, e.source_language, e.translation_language,
 			    c.id as course_id, c.title as course_title, l.id as lesson_id, l.title as lesson_title,
-			    case when l.id is not null then e.item_id end as item_id, e.added_by, e.created_at, e.updated_at
+			    case when l.id is not null and (:teacherId::uuid is not null
+			        or not exists (select 1 from items h where h.id = e.item_id and h.teacher_only))
+			        then e.item_id end as item_id, e.added_by, e.created_at, e.updated_at
 			""";
 
 	private static final String VIEW_TABLES = """
@@ -185,12 +187,13 @@ public class VocabularyRepository {
 				.list();
 	}
 
+	/** A teacher-only item is not found; the flag is tested by the locking select. */
 	public boolean itemInLesson(UUID itemId, UUID lessonId) {
 		return jdbc.sql("""
 				select 1
 				from items i
 				join parts p on p.id = i.part_id
-				where i.id = :itemId and p.lesson_id = :lessonId
+				where i.id = :itemId and p.lesson_id = :lessonId and not i.teacher_only
 				for key share of i
 				""")
 				.param("itemId", itemId)

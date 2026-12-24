@@ -77,7 +77,7 @@ public class MediaFileRepository {
 				.single();
 	}
 
-	/** A library file for its owner teacher or a student of an open lesson that uses it; an answer file for its student and the teacher who owns it. */
+	/** A library file for its owner teacher or a student of an open lesson with a non-teacher-only item that uses it; an answer file for its student and the teacher who owns it. */
 	public Optional<MediaFile> findReadable(UUID id, UUID userId) {
 		return jdbc.sql("""
 				select m.id, m.teacher_id, m.student_id, m.kind, m.content_type, m.size_bytes, m.sha256, m.storage_key,
@@ -91,7 +91,7 @@ public class MediaFileRepository {
 				        or exists (
 				          select 1
 				          from item_media im
-				          join items i on i.id = im.item_id
+				          join items i on i.id = im.item_id and not i.teacher_only
 				          join parts p on p.id = i.part_id
 				          join lessons l on l.id = p.lesson_id
 				          join courses c on c.id = l.course_id
@@ -135,7 +135,7 @@ public class MediaFileRepository {
 				.optional();
 	}
 
-	/** A library file used by an item of the course or lesson of a live link, with an active owner, whose token hash is given. */
+	/** A library file used by a non-teacher-only item of the course or lesson of a live link, with an active owner, whose token hash is given. */
 	public Optional<MediaFile> findShared(UUID id, Collection<String> tokenHashes) {
 		return jdbc.sql("""
 				select m.id, m.teacher_id, m.student_id, m.kind, m.content_type, m.size_bytes, m.sha256, m.storage_key,
@@ -148,7 +148,7 @@ public class MediaFileRepository {
 				    from share_links s
 				    join users u on u.id = s.teacher_id and u.active
 				    join item_media im on im.media_id = m.id
-				    join items i on i.id = im.item_id
+				    join items i on i.id = im.item_id and not i.teacher_only
 				    join parts p on p.id = i.part_id
 				    join lessons l on l.id = p.lesson_id
 				    where s.token_hash = any(:hashes)

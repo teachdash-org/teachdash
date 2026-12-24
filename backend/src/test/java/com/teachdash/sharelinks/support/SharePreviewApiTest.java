@@ -121,6 +121,8 @@ public abstract class SharePreviewApiTest extends AnswersApiTest {
 				itemNode.put("id", item.id().toString());
 				itemNode.put("type", item.type());
 				itemNode.put("title", item.title());
+				itemNode.putNull("hint");
+				itemNode.putNull("maxAttempts");
 				itemNode.set("content", expectedContent(item.type(), item.payload()));
 			}
 		}

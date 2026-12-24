@@ -57,7 +57,7 @@ class DeleteGroupTest extends AnswersApiTest {
 	}
 
 	@Test
-	@DisplayName("[groups/R2-S6] Deleting a group deletes only the group and its memberships")
+	@DisplayName("[groups/R2-S6] Deleting a group keeps its members' courses, lessons and answers")
 	void deletingAGroupDeletesOnlyTheGroupAndItsMemberships() {
 		// given teacher A with two groups sharing "Анна", who has a course, an open lesson and an answer,
 		// and teacher B with a group with a member
@@ -231,5 +231,54 @@ class DeleteGroupTest extends AnswersApiTest {
 		assertNotFoundWithoutErrors(renameOfB);
 		assertNotFoundWithoutErrors(deleteOfB);
 		assertEquals(before, readGroups());
+	}
+
+	@Test
+	@DisplayName("[groups/R2-S10] Deleting a group with courses and open lessons deletes its records")
+	void deletingAGroupWithCoursesAndOpenLessonsDeletesItsRecords() {
+		// given teacher A with two groups sharing "Анна", both with two courses with an open lesson in each,
+		// and "Анна" assigned to both courses with both lessons open and a stored answer
+		UUID teacherA = createTeacher("a@example.com", "teacher-pass-1");
+		UUID anna = insertOwnStudent(teacherA, "Анна", "anna@example.com");
+		UUID english = createCourse(teacherA, "English B1", "ru", "en");
+		UUID greetings = createLesson(teacherA, english, "Greetings", 1);
+		UUID literature = createCourse(teacherA, "Литература 9 класс", "ru", "ru");
+		UUID fables = createLesson(teacherA, literature, "Басни Крылова", 1);
+		UUID evening = insertGroup(teacherA, "Evening");
+		UUID other = insertGroup(teacherA, "Вечерняя");
+		for (UUID group : List.of(evening, other)) {
+			insertGroupMember(group, anna);
+			insertGroupCourse(group, english);
+			insertGroupCourse(group, literature);
+			insertGroupLesson(group, greetings);
+			insertGroupLesson(group, fables);
+		}
+		assignCourse(english, anna);
+		assignCourse(literature, anna);
+		createAccess(english, anna, greetings);
+		createAccess(literature, anna, fables);
+		UUID item = createItem(teacherA, createPart(teacherA, greetings, "Part", 1), "gap-fill", "{}", 1);
+		createAnswer(anna, item, "correct", "[\"hello\"]");
+		var coursesKept = readGroupCourses().stream().filter(row -> row.groupId().equals(other)).toList();
+		var lessonsKept = readGroupLessons().stream().filter(row -> row.groupId().equals(other)).toList();
+		var assignments = readAssignments();
+		var access = readAccess();
+		var answers = readAnswers();
+		assertEquals(List.of(2, 2, 2, 2, 1), List.of(coursesKept.size(), lessonsKept.size(), assignments.size(),
+				access.size(), answers.size()));
+		TestClient teacher = loggedInAs("a@example.com");
+
+		// when teacher A deletes "Evening"
+		var response = teacher.delete(path(evening));
+
+		// then the response is 204 with an empty body
+		response.then().statusCode(204).body(equalTo(""));
+		// and only the records of "Вечерняя" are stored, unchanged
+		assertEquals(coursesKept, readGroupCourses());
+		assertEquals(lessonsKept, readGroupLessons());
+		// and "Анна" keeps the assignments, the accesses and the answer
+		assertEquals(assignments, readAssignments());
+		assertEquals(access, readAccess());
+		assertEquals(answers, readAnswers());
 	}
 }

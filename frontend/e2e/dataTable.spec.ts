@@ -595,6 +595,54 @@ test('[web-client/R38-S3] Hover fills the whole row, to the edge, only where hov
   }
 })
 
+test('[web-client/R38-S7] A quiet control shows its own hover in a hovered row', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await mountDataTable(page, { courses: defaultCourses })
+  const row = bodyRows(page).first()
+  const rename = row.getByRole('button', { name: en.courses.rename.action })
+  const surface = await tokenOf(page, 'background-color', '--color-surface')
+  const sunken = await tokenOf(
+    page,
+    'background-color',
+    '--color-surface-sunken',
+  )
+  const pressed = await tokenOf(
+    page,
+    'background-color',
+    '--color-neutral-background',
+  )
+  const none = 'rgba(0, 0, 0, 0)'
+  const canHover = await page.evaluate(
+    () => matchMedia('(hover: hover)').matches,
+  )
+  if (canHover) {
+    await rename.hover()
+    await expect.poll(() => backgroundOf(rename)).toBe(surface)
+    await expect.poll(() => backgroundOf(row)).toBe(sunken)
+    await page.mouse.down()
+    await expect.poll(() => backgroundOf(rename)).toBe(pressed)
+    await page.mouse.up()
+
+    // The same quiet control outside a data row keeps the sunken hover fill.
+    await rename.evaluate((button) => {
+      const copy = button.cloneNode(true) as HTMLElement
+      copy.setAttribute('data-outside-row', '')
+      document.querySelector('main')!.append(copy)
+    })
+    const outside = page.locator('[data-outside-row]')
+    await outside.hover()
+    await expect.poll(() => backgroundOf(outside)).toBe(sunken)
+  } else {
+    await rename.tap()
+    // Past the transition.
+    await page.waitForTimeout(300)
+    await expect.poll(() => backgroundOf(row)).toBe(surface)
+    await expect.poll(() => backgroundOf(rename)).toBe(none)
+  }
+})
+
 test.describe('Data table, follow row', () => {
   test.describe('wide', () => {
     test.skip(({ isMobile }) => isMobile, 'Wide runs set their own viewport')

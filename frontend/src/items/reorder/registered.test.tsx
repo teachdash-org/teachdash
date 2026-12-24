@@ -77,15 +77,15 @@ test.each([
     expect(buttons[0].querySelector('svg')).not.toBeNull()
 
     // and the other groups are as before, "Questions" with its four entries, and Ordering is
-    // the fourteenth button of the panel
+    // the fifteenth button of the panel
     expect(
       within(
         within(list).getByRole('list', { name: texts.items.groups.questions }),
       ).getAllByRole('button'),
     ).toHaveLength(4)
     const all = within(list).getAllByRole('button')
-    expect(all).toHaveLength(16)
-    expect(all[13]).toBe(buttons[1])
+    expect(all).toHaveLength(17)
+    expect(all[14]).toBe(buttons[1])
 
     // and a pick of Ordering reports its code and its button
     fireEvent.click(buttons[1])

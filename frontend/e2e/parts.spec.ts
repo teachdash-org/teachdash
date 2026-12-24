@@ -464,6 +464,12 @@ async function realLesson(
   await page.getByRole('link', { name: 'Greetings' }).click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Greetings')
   await expect(page.getByRole('button', { name: en.parts.add })).toBeVisible()
+  // Item lists load on their own and move the buttons below them.
+  await expect(
+    page
+      .getByRole('list', { name: en.parts.listLabel })
+      .getByRole('button', { name: en.items.add, exact: true }),
+  ).toHaveCount(partTitles.length)
 }
 
 const partTitles = (page: Page) =>

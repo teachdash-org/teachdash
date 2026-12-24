@@ -4,8 +4,6 @@ import { ApiError } from '../api/client'
 import { removeStudent, type Student } from '../api/teacherStudents'
 import { Button } from '../ui/Button'
 import { Dialog, DialogActions } from '../ui/Dialog'
-import { StatusMessage } from '../ui/StatusMessage'
-import { Text } from '../ui/Text'
 import { useRefocusAfterError, useSubmit } from './useSubmit'
 
 // The confirmation before a student is removed from the list: the safe choice comes first and has
@@ -52,6 +50,8 @@ export function RemoveStudentDialog({
   return (
     <Dialog
       title={t('students.remove.title', { name: student.name })}
+      body={t('students.remove.body')}
+      error={error}
       returnFocusTo={opener}
       fallbackFocus={fallbackFocus}
       initialFocus={keep}
@@ -63,8 +63,6 @@ export function RemoveStudentDialog({
       onClose={onCancel}
       busy={submitting}
     >
-      <Text>{t('students.remove.body')}</Text>
-      {error ? <StatusMessage tone="danger">{error}</StatusMessage> : null}
       <DialogActions>
         <Button
           ref={keep}

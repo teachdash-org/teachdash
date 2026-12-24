@@ -27,7 +27,9 @@ public class StudentLessonService {
 			UUID id,
 			String type,
 			String title,
-			Object content) {
+			Object content,
+			String hint,
+			Integer maxAttempts) {
 	}
 
 	public record StudentPart(
@@ -113,16 +115,19 @@ public class StudentLessonService {
 	private ReadableItem toReadableItem(Optional<ItemRow> found) {
 		ItemRow row = found.orElseThrow(ApiException::notFound);
 		return new ReadableItem(
-				project(row.itemId(), row.type(), row.itemTitle(), row.payload()), row.targetLanguage());
+				project(row.itemId(), row.type(), row.itemTitle(), row.payload(), row.hint(),
+						row.maxAttempts()),
+				row.targetLanguage());
 	}
 
 	private StudentItem project(LessonRow row) {
-		return project(row.itemId(), row.type(), row.itemTitle(), row.payload());
+		return project(row.itemId(), row.type(), row.itemTitle(), row.payload(), row.hint(), row.maxAttempts());
 	}
 
-	private StudentItem project(UUID itemId, String type, String title, String payload) {
+	private StudentItem project(UUID itemId, String type, String title, String payload, String hint,
+			Integer maxAttempts) {
 		try {
-			return new StudentItem(itemId, type, title, studentView(type, payload));
+			return new StudentItem(itemId, type, title, studentView(type, payload), hint, maxAttempts);
 		}
 		catch (RuntimeException e) {
 			throw new IllegalStateException("Corrupt item " + itemId + " of type " + type);

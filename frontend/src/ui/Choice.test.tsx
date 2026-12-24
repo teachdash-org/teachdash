@@ -75,3 +75,31 @@ test('No element of the labelled form carries an inline style', () => {
   expect(container.querySelector('[style]')).toBeNull()
   expect(container.querySelector('[lang="ru"]')?.textContent).toBe('Верный')
 })
+
+test('A disabled bare checkbox is natively disabled, and an enabled one is not', () => {
+  render(
+    <>
+      <ChoiceInput
+        type="checkbox"
+        checked={false}
+        disabled
+        onChange={() => {}}
+        ariaLabel="Off"
+      />
+      <ChoiceInput
+        type="checkbox"
+        checked={false}
+        onChange={() => {}}
+        ariaLabel="On"
+      />
+    </>,
+  )
+  expect(screen.getByRole('checkbox', { name: 'Off' })).toHaveProperty(
+    'disabled',
+    true,
+  )
+  expect(screen.getByRole('checkbox', { name: 'On' })).toHaveProperty(
+    'disabled',
+    false,
+  )
+})

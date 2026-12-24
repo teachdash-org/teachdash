@@ -154,6 +154,10 @@
   text-wrap: pretty;
 }
 
+.reserved {
+  min-block-size: 1lh;
+}
+
 /* The hint and the message of one input in one element, so a parent grid can give the field a
    third row for both; the gap is the field's own. */
 .notes {

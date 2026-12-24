@@ -127,6 +127,13 @@ public class TestClient {
 		return spec().urlEncodingEnabled(false).put(path);
 	}
 
+	/** PUT with a JSON body; the path is sent as is, as in {@link #putWithoutUrlEncoding(String)}. */
+	public Response putWithoutUrlEncoding(String path, String body) {
+		return spec().urlEncodingEnabled(false)
+				.body(body.getBytes(java.nio.charset.StandardCharsets.UTF_8))
+				.put(path);
+	}
+
 	/** Sends the path as is, so percent-encoded characters reach the server unchanged. */
 	public Response deleteWithoutUrlEncoding(String path) {
 		return spec().urlEncodingEnabled(false).delete(path);
@@ -178,6 +185,11 @@ public class TestClient {
 
 	public Response delete(String path) {
 		return spec().delete(path);
+	}
+
+	/** DELETE with a JSON body sent as UTF-8 bytes exactly as given. */
+	public Response delete(String path, String body) {
+		return spec().body(body.getBytes(java.nio.charset.StandardCharsets.UTF_8)).delete(path);
 	}
 
 	/** Multipart upload of one file part; a null file name sends a part without one. */

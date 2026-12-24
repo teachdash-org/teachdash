@@ -70,6 +70,16 @@ class TeacherAnswersTest extends AnswersReadApiTest {
 		assertCheckedAtNull(entries);
 		assertCommentNull(entries);
 		assertPreviousNull(entries);
+		// and attempts is 1 and maxAttempts null in all three
+		for (JsonNode entry : entries) {
+			assertEquals(json("1"), entry.get("attempts"));
+			assertEquals(json("null"), entry.get("maxAttempts"));
+		}
+		// and teacherOnly is false in all three
+		for (JsonNode entry : entries) {
+			assertTrue(entry.get("teacherOnly").isBoolean());
+			assertFalse(entry.get("teacherOnly").asBoolean());
+		}
 	}
 
 	@Test

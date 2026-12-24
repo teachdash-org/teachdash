@@ -153,19 +153,24 @@ public class AnswerReadService {
 		}
 		JsonNode answer = mapper.readTree(row.answer());
 		Projection projection = projection(row, payload, answer, context);
+		// While attempts are left the student gets no accepted answer and no mark.
+		boolean hidden = row.maxAttempts() != null && !AnswerResult.CORRECT.code().equals(row.result())
+				&& row.attempts() < row.maxAttempts();
 		return new StudentAnswer(
 				row.itemId(),
 				row.result(),
 				answer,
 				row.submittedAt(),
 				row.itemChanged(),
-				projection.acceptedAnswers(),
-				projection.marks(),
+				hidden ? null : projection.acceptedAnswers(),
+				hidden ? null : projection.marks(),
 				row.checkedAt(),
 				row.comment(),
 				row.commentedAt(),
 				previous(row),
-				locked.contains(row.itemId()));
+				locked.contains(row.itemId()),
+				row.attempts(),
+				row.maxAttempts());
 	}
 
 	private PreviousReview previous(AnswerRow row) {
@@ -224,13 +229,16 @@ public class AnswerReadService {
 				answer,
 				row.submittedAt(),
 				row.itemChanged(),
+				row.teacherOnly(),
 				projection.acceptedAnswers(),
 				projection.marks(),
 				row.checkedAt(),
 				row.comment(),
 				row.commentedAt(),
 				previous(row),
-				new TeacherAnswer.Item(type.asString(), title.isNull() ? null : title.asString(), payload));
+				new TeacherAnswer.Item(type.asString(), title.isNull() ? null : title.asString(), payload),
+				row.attempts(),
+				row.maxAttempts());
 	}
 
 	private JsonNode snapshot(AnswerRow row) {
@@ -264,7 +272,9 @@ public class AnswerReadService {
 			String comment,
 			Instant commentedAt,
 			PreviousReview previous,
-			boolean locked) {
+			boolean locked,
+			int attempts,
+			Integer maxAttempts) {
 	}
 
 	public record UncheckedAnswer(
@@ -282,13 +292,16 @@ public class AnswerReadService {
 			JsonNode answer,
 			Instant submittedAt,
 			boolean itemChanged,
+			boolean teacherOnly,
 			List<List<String>> acceptedAnswers,
 			List<String> marks,
 			Instant checkedAt,
 			String comment,
 			Instant commentedAt,
 			PreviousReview previous,
-			Item item) {
+			Item item,
+			int attempts,
+			Integer maxAttempts) {
 
 		/** The item as it was when the answer was submitted. */
 		public record Item(

@@ -11,6 +11,24 @@
   overflow: auto;
 }
 
+/* A confirmation's top is anchored, so it grows downward only and its buttons stay where they
+   are; the dialog scrolls inside itself when it does not fit below. */
+.confirmation {
+  margin-block: var(--login-top-offset) auto;
+  max-height: calc(100% - var(--login-top-offset) - var(--space-group));
+}
+
+@media (max-height: 30rem) {
+  .confirmation {
+    margin-block-start: var(--space-group);
+    max-height: calc(100% - 2 * var(--space-group));
+  }
+}
+
+.error {
+  margin-block-start: var(--space-block);
+}
+
 .dialog::backdrop {
   background: var(--color-backdrop);
 }

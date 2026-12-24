@@ -26,7 +26,8 @@ export function ChoiceInput({
   describedBy,
   invalid,
   ariaLabel,
-}: InputProps & { ariaLabel?: string }) {
+  disabled,
+}: InputProps & { ariaLabel?: string; disabled?: boolean }) {
   return (
     <input
       ref={inputRef}
@@ -34,6 +35,7 @@ export function ChoiceInput({
       className={styles.input}
       name={name}
       checked={checked}
+      disabled={disabled}
       aria-label={ariaLabel}
       aria-describedby={describedBy}
       aria-invalid={invalid ? true : undefined}

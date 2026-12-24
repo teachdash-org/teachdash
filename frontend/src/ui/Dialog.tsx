@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, type ReactNode, type RefObject } from 'react'
 import styles from './Dialog.module.css'
 import { IconButton } from './IconButton'
+import { StatusMessage } from './StatusMessage'
+import { Text } from './Text'
 
 function openModal(dialog: HTMLDialogElement, target?: HTMLElement | null) {
   // Set the native autofocus target before entering the top layer, so the
@@ -22,8 +24,13 @@ function openModal(dialog: HTMLDialogElement, target?: HTMLElement | null) {
 // or open again. Focus starts at the owning screen's first field or safe action
 // and goes back to `returnFocusTo` (the element that opened it;
 // browsers like Safari do not focus a clicked button, so activeElement cannot be trusted).
+// A confirmation passes `body`: its text is in the body colour, it describes the dialog and the
+// dialog's top is anchored, so the buttons stay put when `error` appears below them.
 export function Dialog({
   title,
+  body,
+  describeBody = true,
+  error,
   children,
   onCancel,
   onClose,
@@ -33,6 +40,12 @@ export function Dialog({
   initialFocus,
 }: {
   title: string
+  // A confirmation's paragraphs, shown before `children`.
+  body?: string | string[]
+  // False when the dialog holds a live region that must not be read with the description.
+  describeBody?: boolean
+  // A confirmation's request error, shown after `children`, so below the footer buttons.
+  error?: string
   children: ReactNode
   onCancel: () => void
   onClose: () => void
@@ -48,6 +61,9 @@ export function Dialog({
   const ref = useRef<HTMLDialogElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
   const titleId = useId()
+  const bodyId = useId()
+  const errorRef = useRef<HTMLDivElement>(null)
+  const paragraphs = typeof body === 'string' ? [body] : body
   const lastFocused = useRef<HTMLElement | null>(null)
 
   // Stops Escape before the browser turns it into a close request. On the document, because
@@ -80,11 +96,19 @@ export function Dialog({
     }
   }, [initialFocus, returnFocusTo, fallbackFocus])
 
+  // Where the anchored dialog with the error is taller than the window, it scrolls to it.
+  useEffect(() => {
+    if (error) errorRef.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [error])
+
   return (
     <dialog
       ref={ref}
-      className={styles.dialog}
+      className={
+        paragraphs ? `${styles.dialog} ${styles.confirmation}` : styles.dialog
+      }
       aria-labelledby={titleId}
+      aria-describedby={paragraphs && describeBody ? bodyId : undefined}
       onFocus={(event) => {
         lastFocused.current = event.target
       }}
@@ -126,7 +150,21 @@ export function Dialog({
         />
       </div>
       <div ref={contentRef} className={styles.content}>
+        {paragraphs ? (
+          <div id={bodyId}>
+            {paragraphs.map((paragraph) => (
+              <Text key={paragraph} tone="body">
+                {paragraph}
+              </Text>
+            ))}
+          </div>
+        ) : null}
         {children}
+        {error ? (
+          <div ref={errorRef} className={styles.error}>
+            <StatusMessage tone="danger">{error}</StatusMessage>
+          </div>
+        ) : null}
       </div>
     </dialog>
   )

@@ -1,0 +1,38 @@
+.list {
+  max-block-size: 30dvh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+
+/* A failed call's banner after the list: a cut row and the focus outline keep clear of it. */
+.list + [role='alert'] {
+  margin-block-start: var(--space-block);
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-inline);
+  padding-block: var(--space-group);
+  padding-inline-end: var(--space-inline);
+  content-visibility: auto;
+  contain-intrinsic-size: auto var(--control-height);
+}
+
+.item + .item {
+  border-block-start: var(--border-width) solid var(--color-divider);
+}
+
+.name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.state {
+  flex: none;
+  color: var(--color-text-muted);
+}

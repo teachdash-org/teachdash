@@ -292,6 +292,8 @@ export function JoinLinkPanel({
       {confirming ? (
         <Dialog
           title={t('students.joinLink.confirm.title')}
+          body={t('students.joinLink.confirm.body')}
+          error={dialogError}
           returnFocusTo={confirming.opener}
           initialFocus={keepButton}
           onCancel={() => setConfirming(undefined)}
@@ -299,10 +301,6 @@ export function JoinLinkPanel({
           onClose={() => setConfirming(undefined)}
           busy={running === 'off'}
         >
-          <Text>{t('students.joinLink.confirm.body')}</Text>
-          {dialogError ? (
-            <StatusMessage tone="danger">{dialogError}</StatusMessage>
-          ) : null}
           <DialogActions>
             <Button
               ref={keepButton}

@@ -12,7 +12,6 @@ import { Button } from '../ui/Button'
 import { Dialog, DialogActions } from '../ui/Dialog'
 import { Form } from '../ui/Form'
 import { StatusMessage } from '../ui/StatusMessage'
-import { Text } from '../ui/Text'
 import { TextInput } from '../ui/TextInput'
 import { useFieldErrors } from '../ui/useFieldErrors'
 import { DeleteImpactLine } from './DeleteImpactLine'
@@ -185,6 +184,7 @@ export function RenameLessonDialog({
 export function DeleteDialog({
   heading,
   body,
+  describeBody = false,
   keepLabel,
   confirmLabel,
   busyLabel,
@@ -196,6 +196,8 @@ export function DeleteDialog({
 }: {
   heading: string
   body: string
+  // True only where the count line may stay outside the dialog's description (course delete).
+  describeBody?: boolean
   keepLabel: string
   confirmLabel: string
   busyLabel: string
@@ -242,6 +244,9 @@ export function DeleteDialog({
   return (
     <Dialog
       title={heading}
+      body={body}
+      describeBody={describeBody}
+      error={error}
       returnFocusTo={opener}
       initialFocus={keep}
       onCancel={() => {
@@ -252,11 +257,9 @@ export function DeleteDialog({
       onClose={onCancel}
       busy={submitting}
     >
-      <Text>{body}</Text>
       {impact ? (
         <DeleteImpactLine impact={count.impact} pluralKey={impact.pluralKey} />
       ) : null}
-      {error ? <StatusMessage tone="danger">{error}</StatusMessage> : null}
       <DialogActions>
         <Button
           ref={keep}

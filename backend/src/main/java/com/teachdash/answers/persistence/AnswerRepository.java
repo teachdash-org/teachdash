@@ -17,7 +17,8 @@ public class AnswerRepository {
 			String type,
 			String title,
 			long version,
-			String payload) {
+			String payload,
+			Integer maxAttempts) {
 	}
 
 	private static final String OLD_ROW_HAS_REVIEW = "(answers.checked_at is not null or answers.comment_text is not null)";
@@ -96,14 +97,42 @@ public class AnswerRepository {
 				.optional();
 	}
 
-	public Optional<AnswerableItem> findItemInLesson(UUID lessonId, UUID itemId) {
+	/** The type of the item as the student sees it: a teacher-only one is not found. No lock: a live draft asks it. */
+	public Optional<String> findVisibleItemTypeUnlocked(UUID lessonId, UUID itemId) {
 		return jdbc.sql("""
-				select i.id, i.type, i.title, i.version, i.payload::text as payload
+				select i.type
 				from items i
 				join parts p on p.id = i.part_id
-				where i.id = :itemId and p.lesson_id = :lessonId
+				where i.id = :itemId and p.lesson_id = :lessonId and not i.teacher_only
+				""")
+				.param("itemId", itemId)
+				.param("lessonId", lessonId)
+				.query(String.class)
+				.optional();
+	}
+
+	/** Teacher-only items included: the teacher's reset works on them. */
+	public Optional<AnswerableItem> findItemInLesson(UUID lessonId, UUID itemId) {
+		return lockItemInLesson(lessonId, itemId, false);
+	}
+
+	/**
+	 * The item as the student sees it: a teacher-only one is not found. The flag is tested by the locking select, so a
+	 * concurrent change of it is seen once the lock is granted.
+	 */
+	public Optional<AnswerableItem> findVisibleItemInLesson(UUID lessonId, UUID itemId) {
+		return lockItemInLesson(lessonId, itemId, true);
+	}
+
+	private Optional<AnswerableItem> lockItemInLesson(UUID lessonId, UUID itemId, boolean visibleOnly) {
+		return jdbc.sql("""
+				select i.id, i.type, i.title, i.version, i.payload::text as payload, i.max_attempts
+				from items i
+				join parts p on p.id = i.part_id
+				where i.id = :itemId and p.lesson_id = :lessonId and not (:visibleOnly and i.teacher_only)
 				for key share of i
 				""")
+				.param("visibleOnly", visibleOnly)
 				.param("itemId", itemId)
 				.param("lessonId", lessonId)
 				.query((rs, rowNum) -> new AnswerableItem(
@@ -111,19 +140,26 @@ public class AnswerRepository {
 						rs.getString("type"),
 						rs.getString("title"),
 						rs.getLong("version"),
-						rs.getString("payload")))
+						rs.getString("payload"),
+						rs.getObject("max_attempts", Integer.class)))
 				.optional();
 	}
 
-	public void upsert(
+	/**
+	 * Stores the answer and counts the submit. With a limit the stored row is overwritten only while attempts are left
+	 * and it is not correct, unless the item is to redo; the condition is tested on the latest committed row. Returns 0
+	 * when refused.
+	 */
+	public int upsert(
 			UUID studentId,
 			UUID courseId,
 			AnswerableItem item,
 			String result,
 			String answerJson,
 			String snapshotJson,
-			Instant submittedAt) {
-		jdbc.sql("""
+			Instant submittedAt,
+			boolean redo) {
+		return jdbc.sql("""
 				insert into answers (student_id, item_id, course_id, item_type, result, answer, item_version,
 				                     item_snapshot, submitted_at)
 				values (:studentId, :itemId, :courseId, :type, :result, cast(:answer as jsonb), :version,
@@ -149,7 +185,10 @@ public class AnswerRepository {
 				        else answers.previous_submitted_at end,
 				    checked_at = null,
 				    comment_text = null,
-				    commented_at = null
+				    commented_at = null,
+				    attempts = least(answers.attempts, 2147483646) + 1
+				where cast(:maxAttempts as integer) is null or :redo
+				   or (answers.attempts < :maxAttempts and answers.result <> 'correct')
 				""".formatted(OLD_ROW_HAS_REVIEW))
 				.param("studentId", studentId)
 				.param("itemId", item.id())
@@ -160,17 +199,31 @@ public class AnswerRepository {
 				.param("version", item.version())
 				.param("snapshot", snapshotJson)
 				.param("submittedAt", Timestamp.from(submittedAt))
+				.param("maxAttempts", item.maxAttempts())
+				.param("redo", redo)
 				.update();
 	}
 
+	/** Teacher-only items included: the teacher's lesson reset deletes their answers too. */
 	public List<UUID> findAnsweredItemIdsOfLesson(UUID studentId, UUID lessonId) {
+		return answeredItemIds(studentId, lessonId, false);
+	}
+
+	/** The answered items the student sees: teacher-only ones are left out. */
+	public List<UUID> findAnsweredVisibleItemIdsOfLesson(UUID studentId, UUID lessonId) {
+		return answeredItemIds(studentId, lessonId, true);
+	}
+
+	private List<UUID> answeredItemIds(UUID studentId, UUID lessonId, boolean visibleOnly) {
 		return jdbc.sql("""
 				select a.item_id
 				from answers a
 				join items i on i.id = a.item_id
 				join parts p on p.id = i.part_id
 				where a.student_id = :studentId and p.lesson_id = :lessonId
+				    and not (:visibleOnly and i.teacher_only)
 				""")
+				.param("visibleOnly", visibleOnly)
 				.param("studentId", studentId)
 				.param("lessonId", lessonId)
 				.query(UUID.class)

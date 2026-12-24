@@ -178,6 +178,24 @@ for (const lang of ['en', 'ru'] as const) {
         linkBox.y + linkBox.height <= buttonBox.y + 1,
       'link and button: one line or wrapped',
     ).toBe(true)
+    // and so does "All students" after them
+    const all = row.getByRole('button', {
+      name: copy.lessonAccess.allStudents.actionFor.replace(
+        '{{title}}',
+        LONG_TITLE,
+      ),
+    })
+    const allBox = (await all.boundingBox())!
+    expect(allBox.y, 'below the title').toBeGreaterThanOrEqual(
+      titleBox.y + titleBox.height - 1,
+    )
+    expect(allBox.x).toBeGreaterThanOrEqual(0)
+    expect(allBox.x + allBox.width).toBeLessThanOrEqual(360)
+    expect(
+      Math.abs(buttonBox.y - allBox.y) <= 1 ||
+        buttonBox.y + buttonBox.height <= allBox.y + 1,
+      'button and "All students": one line or wrapped',
+    ).toBe(true)
 
     // the last row is not hidden by the fixed tab bar
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
@@ -185,9 +203,15 @@ for (const lang of ['en', 'ru'] as const) {
     const tabBar = (await page
       .getByRole('navigation', { name: copy.rail.label })
       .boundingBox())!
+    // "All students" is the lowest control of the row
     const last = (await row
       .locator('xpath=following-sibling::*[1]')
-      .getByRole('link')
+      .getByRole('button', {
+        name: copy.lessonAccess.allStudents.actionFor.replace(
+          '{{title}}',
+          'Short',
+        ),
+      })
       .boundingBox())!
     expect(last.y + last.height).toBeLessThanOrEqual(tabBar.y)
   })
@@ -211,10 +235,13 @@ test('[web-course-students/R5-S14] The row links come before their buttons by ke
   const expected = [
     `Results: ${titles[0]}`,
     `Open lesson: ${titles[0]}`,
+    `All students: ${titles[0]}`,
     `Results: ${titles[1]}`,
     `Close lesson: ${titles[1]}`,
+    `All students: ${titles[1]}`,
     `Results: ${titles[2]}`,
     `Open lesson: ${titles[2]}`,
+    `All students: ${titles[2]}`,
   ]
   for (const width of [1280, 800]) {
     await page.setViewportSize({ width, height: 900 })

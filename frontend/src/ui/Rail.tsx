@@ -75,6 +75,12 @@ const roleItems: Record<User['role'], RoleItem[]> = {
       ],
     },
     {
+      to: '/student/homework',
+      icon: 'todo',
+      label: 'rail.homework',
+      current: [{ path: '/student/homework', end: false }],
+    },
+    {
       to: '/student/teachers',
       icon: 'people',
       label: 'rail.teachers',

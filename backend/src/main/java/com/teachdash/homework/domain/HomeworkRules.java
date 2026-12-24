@@ -29,13 +29,19 @@ class HomeworkRules {
 		this.registry = registry;
 	}
 
-	/** Per item in the order given: not of this course (404), lesson not open, not answerable, in another open homework. */
+	/**
+	 * Per item in the order given: not of this course (404), lesson not open, teacher-only, not answerable, in
+	 * another open homework.
+	 */
 	void checkItems(UUID courseId, UUID studentId, List<UUID> itemIds) {
 		for (int i = 0; i < itemIds.size(); i++) {
 			CourseItem item = homework.findCourseItem(courseId, itemIds.get(i)).orElseThrow(ApiException::notFound);
 			String field = "itemIds[" + i + "]";
 			if (!homework.isLessonOpen(courseId, studentId, item.lessonId())) {
 				throw ApiException.field(HttpStatus.CONFLICT, "LESSON_NOT_OPEN", field);
+			}
+			if (item.teacherOnly()) {
+				throw ApiException.field(HttpStatus.CONFLICT, "ITEM_TEACHER_ONLY", field);
 			}
 			if (registry.find(item.type()).filter(ItemType::answerable).isEmpty()) {
 				throw ApiException.field(HttpStatus.CONFLICT, "ITEM_NOT_ANSWERABLE", field);
@@ -50,6 +56,9 @@ class HomeworkRules {
 	void checkAddedItem(UUID courseId, UUID studentId, CourseItem item) {
 		if (!homework.isLessonOpen(courseId, studentId, item.lessonId())) {
 			throw new ApiException(HttpStatus.CONFLICT, "LESSON_NOT_OPEN");
+		}
+		if (item.teacherOnly()) {
+			throw new ApiException(HttpStatus.CONFLICT, "ITEM_TEACHER_ONLY");
 		}
 		if (registry.find(item.type()).filter(ItemType::answerable).isEmpty()) {
 			throw new ApiException(HttpStatus.CONFLICT, "ITEM_NOT_ANSWERABLE");

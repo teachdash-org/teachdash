@@ -4,8 +4,6 @@ import { ApiError } from '../api/client'
 import { unassignStudent, type CourseStudent } from '../api/courseStudents'
 import { Button } from '../ui/Button'
 import { Dialog, DialogActions } from '../ui/Dialog'
-import { StatusMessage } from '../ui/StatusMessage'
-import { Text } from '../ui/Text'
 import { useRefocusAfterError, useSubmit } from './useSubmit'
 
 // The confirmation before a student is unassigned: the safe choice comes first and has the
@@ -51,6 +49,8 @@ export function UnassignStudentDialog({
   return (
     <Dialog
       title={t('courseStudents.unassign.title', { name: student.name })}
+      body={t('courseStudents.unassign.body')}
+      error={error}
       returnFocusTo={opener}
       initialFocus={keep}
       onCancel={() => {
@@ -61,8 +61,6 @@ export function UnassignStudentDialog({
       onClose={onCancel}
       busy={submitting}
     >
-      <Text>{t('courseStudents.unassign.body')}</Text>
-      {error ? <StatusMessage tone="danger">{error}</StatusMessage> : null}
       <DialogActions>
         <Button
           ref={keep}

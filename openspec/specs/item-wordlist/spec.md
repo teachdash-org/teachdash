@@ -59,7 +59,7 @@ The student view of a `wordlist` item SHALL be the allowlist `{translationLangua
 #### Scenario: item-wordlist/R2-S1 An English lesson shows the wordlist exactly as stored
 - **GIVEN** a logged-in student "Anna Smith" (native language "ru") assigned to the course "English B1" (instruction "en", target "en") of teacher A, with the lesson "Fruit" open for her holding a theory item and a `wordlist` item "Fruit words" with the payload `{"translationLanguage": "ru", "words": [{"word": "pear", "translation": "груша"}, {"word": "apple", "translation": "яблоко"}, {"word": "pear", "translation": "бергамот"}]}`
 - **WHEN** Anna reads the lesson (`GET /api/student/courses/{courseId}/lessons/{lessonId}`)
-- **THEN** the response is 200 with `no-store`; the `wordlist` item has exactly the properties `id`, `type`, `title` and `content`, with `content` exactly `{"translationLanguage": "ru", "words": [...]}` holding the three rows in the stored order (not sorted, not shuffled, the repeated "pear" kept), each row with exactly `word` and `translation`
+- **THEN** the response is 200 with `no-store`; the `wordlist` item has exactly the properties `id`, `type`, `title`, `hint`, `maxAttempts` and `content`, with `hint` and `maxAttempts` null and `content` exactly `{"translationLanguage": "ru", "words": [...]}` holding the three rows in the stored order (not sorted, not shuffled, the repeated "pear" kept), each row with exactly `word` and `translation`
 
 #### Scenario: item-wordlist/R2-S2 A Russian lesson shows Cyrillic words unchanged
 - **GIVEN** a logged-in student "Анна Иванова" (native language "en") assigned to the course "Русский язык" (instruction "ru", target "ru") of teacher A, with a lesson open for her holding a `wordlist` item with the payload `{"translationLanguage": "en", "words": [{"word": "Ёлка", "translation": "fir tree"}, {"word": "Щётка", "translation": "brush"}]}`
@@ -77,7 +77,7 @@ The student view of a `wordlist` item SHALL be the allowlist `{translationLangua
 - **THEN** each call throws `IllegalStateException` (not a `NullPointerException`) and returns no view, and no message contains a stored value, such as "777", "888" or "999"
 
 ### Requirement: R3 A student adds the words of a wordlist item to their dictionary
-`POST /api/student/courses/{courseId}/lessons/{lessonId}/items/{itemId}/vocabulary` with `{words: [1-50 stored words]}` or `{all: true}` SHALL add them in one transaction as entries of the pair (course target, the item's `translationLanguage`; unlike vocabulary R1): 200 `{added, skipped: [{word, reason: DUPLICATE}]}` in request or item order. Order: 404 access (student-content R4), 400 body (read after access), 409 `TRANSLATION_NOT_APPLICABLE`, 409 `VOCABULARY_LIMIT_REACHED`; a 409 adds nothing.
+`POST /api/student/courses/{courseId}/lessons/{lessonId}/items/{itemId}/vocabulary` with `{words: [1-50 stored words]}` or `{all: true}` SHALL add them atomically as entries of the pair (course target, item's `translationLanguage`; unlike vocabulary R1): 200 `{added, skipped: [{word, reason: DUPLICATE}]}` in request/item order. Order: 404 access (student-content R4; teacher-only too), 400 body (read after it), 409 `TRANSLATION_NOT_APPLICABLE`, 409 `VOCABULARY_LIMIT_REACHED`; a 409 adds nothing.
 
 #### Scenario: item-wordlist/R3-S1 The selected words are added with the item's own pair, even when the student's native language differs
 - **GIVEN** a student "Anna Smith" with native language "uk" assigned to the course "English B1" (instruction "en", target "en") of teacher A, with a lesson open for her holding the `wordlist` item "Fruit words" (`translationLanguage` "de") with the rows ("apple", "Apfel"), ("pear", "Birne") and ("plum", "Pflaume"), and no entries
@@ -143,3 +143,8 @@ The student view of a `wordlist` item SHALL be the allowlist `{translationLangua
 - **GIVEN** a student W assigned to the course of R3-S1 with the lesson open, the `wordlist` item of that lesson, a student Y of teacher A not assigned to the course, and a student Z with the lesson not open
 - **WHEN** Y, Z and W (to an unknown item id) post the broken JSON `{"words":`, the JSON with trailing tokens `{"all":true} xyz`, an empty body, `{"all": 5}` and `{"words": "x"}`; and W posts the broken JSON, the trailing tokens, an empty body and the non-object bodies `null`, `[]` and `"x"` to the `wordlist` item
 - **THEN** every response to the hidden items is 404 `NOT_FOUND` with no `errors` property (never 400), the six to the `wordlist` item are 400 `MALFORMED_REQUEST` with no `errors` property (as api-errors R1-S8), and no entry exists
+
+#### Scenario: item-wordlist/R3-S14 The words of a teacher-only wordlist cannot be added
+- **GIVEN** a student with an open lesson with a hidden Russian wordlist and a visible one
+- **WHEN** the student adds all words of the hidden one, also with the body `{`; then, in two runs, hiding the visible one and adding its words are sent in both orders while the test holds the teacher row `FOR UPDATE`
+- **THEN** the first calls are 404 `NOT_FOUND` and add nothing; with the flag first the add is 404; with the add first it is 200 and the entries stay

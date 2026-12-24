@@ -15,13 +15,16 @@ public record TeacherAnswerResponse(
 		JsonNode answer,
 		Instant submittedAt,
 		boolean itemChanged,
+		boolean teacherOnly,
 		List<List<String>> acceptedAnswers,
 		List<String> marks,
 		Instant checkedAt,
 		String comment,
 		Instant commentedAt,
 		PreviousReview previous,
-		Item item) {
+		Item item,
+		int attempts,
+		Integer maxAttempts) {
 
 	public static TeacherAnswerResponse from(TeacherAnswer a) {
 		return new TeacherAnswerResponse(
@@ -30,13 +33,16 @@ public record TeacherAnswerResponse(
 				a.answer(),
 				a.submittedAt(),
 				a.itemChanged(),
+				a.teacherOnly(),
 				a.acceptedAnswers(),
 				a.marks(),
 				a.checkedAt(),
 				a.comment(),
 				a.commentedAt(),
 				a.previous(),
-				new Item(a.item().type(), a.item().title(), a.item().payload()));
+				new Item(a.item().type(), a.item().title(), a.item().payload()),
+				a.attempts(),
+				a.maxAttempts());
 	}
 
 	/** The item as it was when the answer was submitted. */

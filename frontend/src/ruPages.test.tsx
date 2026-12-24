@@ -1450,9 +1450,9 @@ test('[web-content-items/R2-S19] The picker reads «Добавить элеме�
     })
     fireEvent.click(add)
     const picker = await screen.findByRole('list', { name: 'Тип элемента' })
-    const [entry, image, video, link, embed, gapFill] =
+    const [entry, image, audio, video, link, embed, gapFill] =
       within(picker).getAllByRole('button')
-    const labelPictures = within(picker).getAllByRole('button')[15]
+    const labelPictures = within(picker).getAllByRole('button')[16]
     expect(
       within(picker)
         .getByRole('list', { name: 'Порядок и соответствие' })
@@ -1473,6 +1473,11 @@ test('[web-content-items/R2-S19] The picker reads «Добавить элеме�
     ).toBe(true)
     expect(image.textContent).toContain('Изображение')
     expect(image.textContent).toContain('Картинка с подписью.')
+    expect(
+      within(picker).getByRole('list', { name: 'Материал' }).contains(audio),
+    ).toBe(true)
+    expect(audio.textContent).toContain('Аудио')
+    expect(audio.textContent).toContain('Запись для прослушивания')
     expect(video.textContent).toContain('Видео')
     expect(
       within(picker).getByRole('list', { name: 'Материал' }).contains(link),

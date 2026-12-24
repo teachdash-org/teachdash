@@ -306,7 +306,9 @@ class InProcessLiveEventHub implements LiveEventHub, SmartLifecycle {
 						.ifPresent(sessionId -> {
 							publish(sessionId, Audience.TEACHERS, "answer-saved",
 									new LiveAnswerSaved(studentId, itemId));
-							publishToUser(sessionId, studentId, "answer-updated", new LiveAnswerUpdated(itemId));
+							if (!liveSessions.isTeacherOnlyItem(itemId)) {
+								publishToUser(sessionId, studentId, "answer-updated", new LiveAnswerUpdated(itemId));
+							}
 						});
 			}
 			catch (Exception e) {
@@ -412,7 +414,7 @@ class InProcessLiveEventHub implements LiveEventHub, SmartLifecycle {
 		});
 	}
 
-	/** Drops the drafts of the items the lesson no longer has, with draft-changed; one select, none without drafts. */
+	/** Drops the drafts of the items the students of the lesson no longer see, with draft-changed; one select, none without drafts. */
 	private void dropDraftsOfDeletedItems(UUID lessonId, List<UUID> sessionIds) {
 		List<UUID> holding = sessionIds.stream().filter(drafts::holdsDraftsOf).toList();
 		if (holding.isEmpty()) {

@@ -6,7 +6,7 @@ A student's personal dictionary: words and phrases of a course's target language
 ## Requirements
 
 ### Requirement: R1 A student adds an entry
-A student SHALL add an entry with `POST /api/student/vocabulary`: `courseId`, `text` (1-200), `translation` (1-500), optional `context` (up to 1000), `lessonId`, `itemId` (needs `lessonId`); 201, texts as sent. The course must be assigned. The pair (course target language, student native language) is fixed at create; none or equal is 409 `TRANSLATION_NOT_APPLICABLE`. A duplicate (same pair, `text` equal ignoring case, ё = е) is 409 `DUPLICATE_ENTRY`; over 2000 is 409 `VOCABULARY_LIMIT_REACHED`.
+A student SHALL add entries with `POST /api/student/vocabulary`: `courseId`, `text` (1-200), `translation` (1-500), optional `context` (max 1000), `lessonId`, `itemId` (needs `lessonId`): 201, texts as sent. The course must be assigned; teacher-only item: 404. The pair (course target, student native language) is set at create; none/equal is 409 `TRANSLATION_NOT_APPLICABLE`. Duplicate (same pair, `text` equal ignoring case, ё=е): 409 `DUPLICATE_ENTRY`; over 2000: 409 `VOCABULARY_LIMIT_REACHED`.
 
 #### Scenario: vocabulary/R1-S1 An entry is added with the exact properties, texts as sent and a blank context as null
 - **GIVEN** a student with native language `ru` and a course with target language `en` of teacher A assigned to the student, and a second assigned course with target language `ru` for a student with native language `en` (a second student)
@@ -73,8 +73,13 @@ A student SHALL add an entry with `POST /api/student/vocabulary`: `courseId`, `t
 - **WHEN** each of them posts an entry
 - **THEN** the teacher and the admin get 403 `FORBIDDEN`, the others get 401 `UNAUTHENTICATED`, each before any 400 or 404, and no entry is stored
 
+#### Scenario: vocabulary/R1-S13 An entry cannot name a teacher-only item
+- **GIVEN** a student with an open English lesson with a hidden item
+- **WHEN** the student adds an entry with that `itemId`; then, in two runs, the flag `PUT` of another item and the add naming it are sent in both orders while the test holds the teacher row `FOR UPDATE`
+- **THEN** the first add is 404 `NOT_FOUND` and stores nothing; with the flag first the add is 404; with the add first it is 201, the flag `PUT` is 200 and the student's list gives that entry `itemId` null
+
 ### Requirement: R2 A student lists their own entries
-A student SHALL list their own entries with `GET /api/student/vocabulary`: `{items, total}`, `Cache-Control: no-store`. `page`, `size` and `q` follow list-paging R1; `courseId` and `lessonId` filter on the stored ids. Entries of one lesson stay together (lessons by newest entry first), then entries with no lesson; ties by `id`. `course` and `lesson` are `{id, title}`, null when the source is deleted or the course is no longer assigned; `itemId` is null whenever `lesson` is null.
+A student SHALL list their own entries with `GET /api/student/vocabulary`: `{items, total}`, `Cache-Control: no-store`. `page`, `size`, `q` follow list-paging R1; `courseId`, `lessonId` filter on stored ids. A lesson's entries stay together (lessons by newest entry first), then those with none; ties by `id`. `course` and `lesson` are `{id, title}`, null when the source is deleted or the course no longer assigned; `itemId` is null if `lesson` is, or, for the student, the item is teacher-only.
 
 #### Scenario: vocabulary/R2-S1 The list has the exact properties and the total
 - **GIVEN** a student with a course entry, a lesson entry with an item, and an entry in Cyrillic ("Ёлка", `ru` course)
@@ -116,6 +121,11 @@ A student SHALL list their own entries with `GET /api/student/vocabulary`: `{ite
 - **GIVEN** a logged-in teacher, a logged-in admin, a deactivated student with an old session and a client with no session
 - **WHEN** each lists with `size` 0
 - **THEN** the teacher and the admin get 403 `FORBIDDEN`, the others get 401 `UNAUTHENTICATED`, and none gets 400
+
+#### Scenario: vocabulary/R2-S9 An older entry of a hidden item keeps its texts without the item id
+- **GIVEN** a student with an English and a Russian entry, each added from an item that is then hidden
+- **WHEN** the student lists their entries and edits one, the teacher lists the student's entries (R4), and the flag is then cleared and the student lists again
+- **THEN** the student's list and edit response give `itemId` null with `lesson` and the texts unchanged; the teacher's list gives the `itemId`; after clearing the student gets it again
 
 ### Requirement: R3 A student edits and deletes their own entries
 A student SHALL edit an entry with `PATCH /api/student/vocabulary/{id}` (create rules) and delete it with `DELETE` (204). Absent or null keeps a value, a blank `text` or `translation` is 400 `REQUIRED`, a blank `context` clears it, unknown properties are ignored. A missing or `null` body is 400 for any id; another student's, unknown or malformed id is 404. Entries outlive a closed lesson and a removed student, go with the student or teacher, and lose source ids when the source is deleted.

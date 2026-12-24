@@ -84,6 +84,19 @@ public class GroupRepository {
 				.list();
 	}
 
+	/** In the order of SQL, which differs from that of {@link UUID#compareTo}. */
+	public List<UUID> findMemberIds(UUID groupId, UUID teacherId) {
+		return jdbc.sql("""
+				select student_id from student_group_members
+				where group_id = :groupId and teacher_id = :teacherId
+				order by student_id
+				""")
+				.param("groupId", groupId)
+				.param("teacherId", teacherId)
+				.query(UUID.class)
+				.list();
+	}
+
 	public int updateName(UUID id, UUID teacherId, String name) {
 		return jdbc.sql("update student_groups set name = :name where id = :id and teacher_id = :teacherId")
 				.param("name", name)

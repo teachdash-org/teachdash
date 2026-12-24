@@ -22,6 +22,7 @@ public class AnswerReadRepository {
 			String answer,
 			Instant submittedAt,
 			boolean itemChanged,
+			boolean teacherOnly,
 			String snapshot,
 			Instant checkedAt,
 			String comment,
@@ -30,23 +31,36 @@ public class AnswerReadRepository {
 			Instant previousCheckedAt,
 			String previousComment,
 			Instant previousCommentedAt,
-			Instant previousSubmittedAt) {
+			Instant previousSubmittedAt,
+			int attempts,
+			Integer maxAttempts) {
 	}
 
 	private static final String SELECT = """
 			select an.item_id, an.item_type, an.result, an.answer::text as answer, an.submitted_at,
 			       coalesce(i.version <> an.item_version, false) as item_changed,
+			       coalesce(i.teacher_only, false) as teacher_only,
 			       an.item_snapshot::text as snapshot, an.checked_at,
 			       an.comment_text, an.commented_at,
 			       an.previous_result, an.previous_checked_at, an.previous_comment,
-			       an.previous_commented_at, an.previous_submitted_at
+			       an.previous_commented_at, an.previous_submitted_at,
+			       an.attempts, i.max_attempts
 			""";
 
-	private static final String TREE = """
-			left join parts p on p.lesson_id = l.id
-			left join items i on i.part_id = p.id
+	private static final String ANSWERS = """
 			left join answers an on an.item_id = i.id and an.student_id = :studentId and an.course_id = :courseId
 			""";
+
+	private static final String TEACHER_TREE = """
+			left join parts p on p.lesson_id = l.id
+			left join items i on i.part_id = p.id
+			""" + ANSWERS;
+
+	/** The student's tree leaves teacher-only items out; a lesson holding only those still gives rows. */
+	private static final String STUDENT_TREE = """
+			left join parts p on p.lesson_id = l.id
+			left join items i on i.part_id = p.id and not i.teacher_only
+			""" + ANSWERS;
 
 	private static final String ORDER = "order by p.position, i.position";
 
@@ -61,7 +75,7 @@ public class AnswerReadRepository {
 		return jdbc.sql(SELECT + """
 				from lesson_access a
 				join lessons l on l.id = a.lesson_id and l.course_id = a.course_id
-				""" + TREE + """
+				""" + STUDENT_TREE + """
 				where a.course_id = :courseId and a.student_id = :studentId and a.lesson_id = :lessonId
 				""" + ORDER)
 				.param("studentId", studentId)
@@ -93,7 +107,7 @@ public class AnswerReadRepository {
 				from courses c
 				join course_assignments ca on ca.course_id = c.id and ca.student_id = :studentId
 				join lessons l on l.course_id = c.id
-				""" + TREE + """
+				""" + TEACHER_TREE + """
 				where c.id = :courseId and c.teacher_id = :teacherId and l.id = :lessonId
 				""" + ORDER)
 				.param("teacherId", teacherId)
@@ -162,7 +176,7 @@ public class AnswerReadRepository {
 				left join lesson_access la
 				       on la.lesson_id = l.id and la.course_id = l.course_id and la.student_id = :studentId
 				left join parts p on p.lesson_id = l.id
-				left join items i on i.part_id = p.id and i.type in (:codes)
+				left join items i on i.part_id = p.id and i.type in (:codes) and not i.teacher_only
 				left join answers an on an.item_id = i.id and an.student_id = :studentId and an.course_id = :courseId
 				where l.course_id = :courseId
 				group by l.id, l.title, l.position, la.lesson_id
@@ -218,6 +232,7 @@ public class AnswerReadRepository {
 				rs.getString("answer"),
 				submittedAt == null ? null : submittedAt.toInstant(),
 				rs.getBoolean("item_changed"),
+				rs.getBoolean("teacher_only"),
 				rs.getString("snapshot"),
 				checkedAt == null ? null : checkedAt.toInstant(),
 				rs.getString("comment_text"),
@@ -226,7 +241,9 @@ public class AnswerReadRepository {
 				instant(rs.getTimestamp("previous_checked_at")),
 				rs.getString("previous_comment"),
 				instant(rs.getTimestamp("previous_commented_at")),
-				instant(rs.getTimestamp("previous_submitted_at")));
+				instant(rs.getTimestamp("previous_submitted_at")),
+				rs.getInt("attempts"),
+				rs.getObject("max_attempts", Integer.class));
 	}
 
 	private static Instant instant(Timestamp timestamp) {

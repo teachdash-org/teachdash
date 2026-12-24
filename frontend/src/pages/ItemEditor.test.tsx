@@ -333,7 +333,7 @@ test("[web-content-items/R7-S1] The picker lists the registered types in order, 
   })
   expect(writes()).toEqual([`POST ${itemsPath}`])
 
-  // and in a second run the application's registry gives the sixteen entries "Theory", "Image", "Video", "Link", "Embed", "Gap fill", "List choice", "Gap fill with a word box", "Multiple choice", "True or false", "Number answer", "Written answer", "Matching", "Ordering", "Sorting into columns" and "Picture labels"
+  // and in a second run the application's registry gives the seventeen entries "Theory", "Image", "Audio", "Video", "Link", "Embed", "Gap fill", "List choice", "Gap fill with a word box", "Multiple choice", "True or false", "Number answer", "Written answer", "Matching", "Ordering", "Sorting into columns" and "Picture labels"
   cleanup()
   backend([])
   open('')
@@ -370,7 +370,7 @@ test("[web-content-items/R7-S1] The picker lists the registered types in order, 
   ).toBe(true)
   expect(
     within(picker)
-      .getByRole('list', { name: en.items.groups.gaps })
+      .getByRole('list', { name: en.items.groups.material })
       .contains(registered[5]),
   ).toBe(true)
   expect(
@@ -385,7 +385,7 @@ test("[web-content-items/R7-S1] The picker lists the registered types in order, 
   ).toBe(true)
   expect(
     within(picker)
-      .getByRole('list', { name: en.items.groups.questions })
+      .getByRole('list', { name: en.items.groups.gaps })
       .contains(registered[8]),
   ).toBe(true)
   expect(
@@ -405,7 +405,7 @@ test("[web-content-items/R7-S1] The picker lists the registered types in order, 
   ).toBe(true)
   expect(
     within(picker)
-      .getByRole('list', { name: en.items.groups.orderMatch })
+      .getByRole('list', { name: en.items.groups.questions })
       .contains(registered[12]),
   ).toBe(true)
   expect(
@@ -423,9 +423,15 @@ test("[web-content-items/R7-S1] The picker lists the registered types in order, 
       .getByRole('list', { name: en.items.groups.orderMatch })
       .contains(registered[15]),
   ).toBe(true)
+  expect(
+    within(picker)
+      .getByRole('list', { name: en.items.groups.orderMatch })
+      .contains(registered[16]),
+  ).toBe(true)
   expect(registered.map((entry) => entry.textContent)).toEqual([
     `${en.items.types.theory.full}${en.items.types.theory.description}`,
     `${en.items.types.image.full}${en.items.types.image.description}`,
+    `${en.items.types.audio.full}${en.items.types.audio.description}`,
     `${en.items.types.video.full}${en.items.types.video.description}`,
     `${en.items.types.link.full}${en.items.types.link.description}`,
     `${en.items.types.embed.full}${en.items.types.embed.description}`,

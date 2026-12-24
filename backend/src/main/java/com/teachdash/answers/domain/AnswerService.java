@@ -91,7 +91,7 @@ public class AnswerService {
 		if (!answers.lockOpenLesson(studentId, courseId, lessonId)) {
 			throw ApiException.notFound();
 		}
-		AnswerableItem item = answers.findItemInLesson(lessonId, itemId).orElseThrow(ApiException::notFound);
+		AnswerableItem item = answers.findVisibleItemInLesson(lessonId, itemId).orElseThrow(ApiException::notFound);
 		ItemType<?> type = registry.find(item.type()).filter(ItemType::answerable).orElseThrow(ApiException::notFound);
 		CourseNormalisation normalisation = null;
 		if (type.comparesText()) {
@@ -121,8 +121,12 @@ public class AnswerService {
 		snapshot.put("title", item.title());
 		snapshot.set("payload", storedPayload);
 		Instant submittedAt = Instant.now(clock).truncatedTo(ChronoUnit.MILLIS);
-		answers.upsert(studentId, courseId, item, result.code(), validation.value().toString(),
-				snapshot.toString(), submittedAt);
+		boolean redo = item.maxAttempts() != null && locks.isRedo(studentId, item.id());
+		int stored = answers.upsert(studentId, courseId, item, result.code(), validation.value().toString(),
+				snapshot.toString(), submittedAt, redo);
+		if (stored == 0) {
+			throw ApiException.conflict("NO_ATTEMPTS_LEFT");
+		}
 		List<UUID> linked = type.answerMediaIds(validation.value());
 		if (!linked.isEmpty()) {
 			answerMedia.replaceLinks(studentId, item.id(), linked);

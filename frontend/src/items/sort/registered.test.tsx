@@ -51,7 +51,7 @@ test.each([
     // then it is the tenth entry (index 9), after Ordering, with the names of the catalogue
     expect(entry).toBe(sortEntry)
     expect(ITEM_TYPES.at(9)).toBe(sortEntry)
-    expect(ITEM_TYPES).toHaveLength(16)
+    expect(ITEM_TYPES).toHaveLength(17)
     expect(ITEM_TYPES.at(8)?.code).toBe('reorder')
     expect(sortEntry.names).toEqual({
       short: 'items.types.sort.short',
@@ -138,9 +138,9 @@ test.each([
       ).getAllByRole('button'),
     ).toHaveLength(4)
     const all = within(list).getAllByRole('button')
-    expect(all).toHaveLength(16)
-    expect(all[14]).toBe(buttons[2])
-    expect(all[15]).toBe(buttons[3])
+    expect(all).toHaveLength(17)
+    expect(all[15]).toBe(buttons[2])
+    expect(all[16]).toBe(buttons[3])
 
     // and a pick of Sorting into columns reports its code and its button
     fireEvent.click(buttons[2])

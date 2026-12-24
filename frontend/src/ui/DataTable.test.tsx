@@ -198,3 +198,17 @@ test('[web-client/R38-S5] The shape with a primary and two secondary columns ren
   ])
   expect(grid.className).toMatch(/shapePrimarySecondarySecondary(?!Fit)/)
 })
+
+test('Only the data row is marked as a row with a hover fill', () => {
+  table(
+    <DataTableRow
+      name="Anna Smith"
+      detail="anna@example.com"
+      cells={['Active', 'Europe/Berlin', <button key="a">Reset</button>]}
+      follow={<p>Issued link</p>}
+    />,
+  )
+  const [, data, follow] = screen.getAllByRole('row')
+  expect(data.hasAttribute('data-hover-row')).toBe(true)
+  expect(follow.hasAttribute('data-hover-row')).toBe(false)
+})

@@ -811,7 +811,7 @@ type tokens and `--weight-strong`, not raw sizes or weights, and the Page paddin
 follow the space roles (scenarios).
 
 #### Scenario: web-client/R24-S1 tokens.css declares exactly the token names
-- **GIVEN** `frontend/src/styles/tokens.css`, read as text, and a literal list of 96 design-code token names copied by hand from the "Tokens" tables (including `--color-tabbar-pressed`, `--tabbar-occupied-height` and `--button-icon-inset` in "Controls and icons" and `--search-width` and `--thumbnail-width` in "Layout", and `--font-code` and `--text-code` in "Type"; a row such as `--color-neutral-background` / `-text`, `--color-danger-action` / `-hover`, `--weight-regular` / `--weight-strong`, `--border-width` / `--border-width-strong` or `--side-panel-min` / `--side-panel-max` gives two names)
+- **GIVEN** `frontend/src/styles/tokens.css`, read as text, and a literal list of 97 design-code token names copied by hand from the "Tokens" tables (including `--color-tabbar-pressed`, `--tabbar-occupied-height` and `--button-icon-inset` in "Controls and icons" and `--search-width`, `--thumbnail-width` and `--hint-width` in "Layout", and `--font-code` and `--text-code` in "Type"; a row such as `--color-neutral-background` / `-text`, `--color-danger-action` / `-hover`, `--weight-regular` / `--weight-strong`, `--border-width` / `--border-width-strong` or `--side-panel-min` / `--side-panel-max` gives two names)
 - **WHEN** its custom property definitions are listed
 - **THEN** every name of the list is defined
 - **AND** no other name is defined
@@ -819,7 +819,7 @@ follow the space roles (scenarios).
 #### Scenario: web-client/R24-S2 tokens.css has the design-code values
 - **GIVEN** `frontend/src/styles/tokens.css`, read as text, and a literal list of the design-code values copied by hand, including `--control-height` and `--row-action-size` under `@media (pointer: fine)` and `--type-label-width` under `:root:lang(ru)`
 - **WHEN** each token's value is read
-- **THEN** it equals the list's value, with `--radius` `0.25rem`, `--text-large` `1.25rem`, `--text-title` `1.5rem`, `--line-height` `1.45`, `--line-height-tight` `1.2`, `--control-height` `2.75rem` (`2.5rem` under `@media (pointer: fine)`), `--button-icon-inset` `0.1875rem`, `--search-width` `22rem`, `--lang-select-width` `10.5rem`, `--text-code` `0.9em` and `--font-code` `ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace`
+- **THEN** it equals the list's value, with `--radius` `0.25rem`, `--text-large` `1.25rem`, `--text-title` `1.5rem`, `--line-height` `1.45`, `--line-height-tight` `1.2`, `--control-height` `2.75rem` (`2.5rem` under `@media (pointer: fine)`), `--button-icon-inset` `0.1875rem`, `--search-width` `22rem`, `--hint-width` `56ch`, `--lang-select-width` `10.5rem`, `--text-code` `0.9em` and `--font-code` `ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace`
 
 #### Scenario: web-client/R24-S3 Headings use the type tokens
 - **GIVEN** the CSS of Title, Section and Dialog, read as text
@@ -1339,7 +1339,7 @@ h1 of the open signed-in page, except as web-auth R6 says.
 - **WHEN** their first page is rendered
 - **THEN** the page has no header and no "Back to cabinet" button
 - **AND** the rail holds the plain-text wordmark "teachdash" with `translate="no"` that is not a link, then a `<nav>` named "Main" (Russian «Главное меню»)
-- **AND** the nav has one link for the admin, two for the teacher and two for the student: "Teachers" to `/admin` for the admin, "Courses" (Russian «Курсы») to `/teacher` then "Students" (Russian «Ученики») to `/teacher/students` for the teacher, and "Home" (Russian «Главная», the `home` icon) to `/student` then "Teachers" (Russian «Учителя», the `people` icon) to `/student/teachers` for the student, each with its icon and visible word
+- **AND** the nav has one link for the admin, two for the teacher and three for the student: "Teachers" to `/admin` for the admin, "Courses" (Russian «Курсы») to `/teacher` then "Students" (Russian «Ученики») to `/teacher/students` for the teacher, and "Home" (Russian «Главная», the `home` icon) to `/student`, then "Homework" (Russian «Задания», the `todo` icon) to `/student/homework`, then "Teachers" (Russian «Учителя», the `people` icon) to `/student/teachers` for the student, each with its icon and visible word
 - **AND** a "Profile" menu button directly below the last nav item is the only other rail control, with a muted small chevron to the right of its icon, in the icon row, that marks it as a menu and leaves its word centred under the icon, and the page has one `<main>`
 - **AND** a non-current rail item and the closed Profile button show the pressed fill (`--color-neutral-background`) while pressed
 
@@ -1349,9 +1349,9 @@ h1 of the open signed-in page, except as web-auth R6 says.
 - **THEN** the fixed bottom bar exposes a named Main navigation with the localized role links of desktop and an adjacent native Profile menu button, both with visible icon and text
 - **AND** the bar has at most four columns: role links that would make more are under "More" (R47, R48), and no "More" is shown with the links listed here
 - **AND** the rail, wordmark, old header controls and signed-in interface language select are absent
-- **AND** there is exactly one role link for the admin, exactly two for the teacher (Courses, Students, then Profile), exactly two for the student (Home, Teachers, then Profile), and one Profile menu button, and the page has one `<main>`
-- **AND** the teacher's three items and the student's three items each share the bar's width equally (the bar has three columns) and are on one row at 360 and at 320 CSS px in English and Russian
-- **AND** the full labels (including «Ученики», «Учителя» and «Главная» in Russian) are visible, nothing is clipped, and the page has no horizontal scroll
+- **AND** there is exactly one role link for the admin, exactly two for the teacher (Courses, Students, then Profile), exactly three for the student (Home, Homework, Teachers, then Profile), and one Profile menu button, and the page has one `<main>`
+- **AND** the teacher's three items (three columns) and the student's four items (four columns) each share the bar's width equally and are on one row at 360 and at 320 CSS px in English and Russian
+- **AND** the full labels (including «Ученики», «Учителя», «Главная» and «Задания» in Russian) are visible, nothing is clipped, and the page has no horizontal scroll
 
 #### Scenario: web-client/R36-S3 The current item is marked, also Profile on its own page
 - **GIVEN** a logged-in teacher in a run below 64rem and a run at 64rem and wider
@@ -1427,7 +1427,7 @@ h1 of the open signed-in page, except as web-auth R6 says.
 #### Scenario: web-client/R36-S12 Rail labels wrap and the rail stays in view
 - **GIVEN** a logged-in student with the UI language `ru`, and a logged-in teacher with the UI language `ru`, each on a tall page, at 1024 CSS px, 1280 and 1920 wide
 - **WHEN** the page is rendered and scrolled to the bottom
-- **THEN** the student's Home rail item reads «Главная» in full, the student's Teachers item reads «Учителя» in full, and the teacher's reads «Курсы» in full on one line, with nothing truncated or clipped and no horizontal page scroll
+- **THEN** the student's Home rail item reads «Главная» in full, the student's Homework item reads «Задания» in full, the student's Teachers item reads «Учителя» in full, and the teacher's reads «Курсы» in full on one line, with nothing truncated or clipped and no horizontal page scroll
 - **AND** the rail is `--rail-width` wide, keeps its full viewport height and stays at the top of the viewport while the page scrolls
 - **AND** no tooltip is shown on a rail item on hover or focus
 
@@ -1510,15 +1510,16 @@ h1 of the open signed-in page, except as web-auth R6 says.
 - **AND** continuing with Tab from the last page control reaches the role links in their order and then Profile, which is the last control in the page's sequential focus order
 
 #### Scenario: web-client/R36-S25 Keyboard focus and the current marker remain distinct
-- **GIVEN** the current role link or the current Profile trigger, in separate runs for phone and desktop
+- **GIVEN** the current role link or the current Profile trigger, in separate runs for phone and desktop, and the student's current Homework link, in separate runs at 1280 and 320 CSS px
 - **WHEN** the user reaches it with the keyboard
 - **THEN** there is a visible gap between the focus outline and current marker
 - **AND** the current marker remains fully visible
+- **AND** the visible focus ring, drawn around the item's icon, does not touch or cross the item's label
 
 #### Scenario: web-client/R36-S26 Phone press gives visible feedback without sticky hover
-- **GIVEN** the role links (for the teacher Courses and Students, for the student Home and Teachers) and Profile menu button in the narrow layout with a touch primary input, and the desktop role links and closed Profile button in separate runs
+- **GIVEN** the role links (for the teacher Courses and Students, for the student Home, Homework and Teachers) and Profile menu button in the narrow layout with a touch primary input, and the desktop role links and closed Profile button in separate runs
 - **WHEN** the user holds a press on one control and then releases, with a run that requests reduced motion
-- **THEN** the narrow pressed control's computed fill resolves to `--color-tabbar-pressed` (`#c5d7e0`) while held, with no layout shift, and only the pressed role link takes it: pressing Courses does not fill Students (nor the student's Home link the Teachers link), and the other link keeps its resting or current look
+- **THEN** the narrow pressed control's computed fill resolves to `--color-tabbar-pressed` (`#c5d7e0`) while held, with no layout shift, and only the pressed role link takes it: pressing Courses does not fill Students (nor the student's Home link the Homework or Teachers link), and every other role link keeps its resting or current look
 - **AND** the held desktop role link and closed Profile button retain the existing `--color-neutral-background` fill
 - **AND** the current marker remains visible where present and the control uses its appropriate resting, current, open or pointer hover appearance on release, with no retained hover fill after touch
 - **AND** with reduced motion the feedback is immediate
@@ -1539,12 +1540,13 @@ h1 of the open signed-in page, except as web-auth R6 says.
 
 #### Scenario: web-client/R36-S29 The student's two role links are current on their own routes
 - **GIVEN** a logged-in student, in a run below 64rem and a run at 64rem and wider, and in separate runs in English and Russian at 1024 CSS px
-- **WHEN** `/student` is shown, then `/student/courses/<id>`, then `/student/teachers`, then `/profile`
-- **THEN** on `/student` the Home link has `aria-current="page"` and the Teachers link and the Profile button have none
-- **AND** on `/student/courses/<id>` the Home link is the one current link and has `aria-current="page"`, and the Teachers link and the Profile button have none
-- **AND** on `/student/teachers` the Teachers link has `aria-current="page"` and the Home link and the Profile button have none, so never two role links are current at once
-- **AND** on `/profile` the Profile button is current and the two role links are not
-- **AND** the current link has its 3px accent bar at the top on phones and along the start edge on the rail, and in Russian at 1024 px the labels «Главная» and «Учителя» are complete, with no clipping and no horizontal page scroll
+- **WHEN** `/student` is shown, then `/student/courses/<id>`, then `/student/homework`, then `/student/homework/<id>`, then `/student/teachers`, then `/profile`
+- **THEN** on `/student` the Home link has `aria-current="page"` and the Homework and Teachers links and the Profile button have none
+- **AND** on `/student/courses/<id>` the Home link is the one current link and has `aria-current="page"`, and the Homework and Teachers links and the Profile button have none
+- **AND** on `/student/homework` and on `/student/homework/<id>` the Homework link is the one current link, with `aria-current="page"`
+- **AND** on `/student/teachers` the Teachers link has `aria-current="page"` and the Home and Homework links and the Profile button have none, so never two role links are current at once
+- **AND** on `/profile` the Profile button is current and the three role links are not
+- **AND** the current link has its 3px accent bar at the top on phones and along the start edge on the rail, and in Russian at 1024 px the labels «Главная», «Задания» and «Учителя» are complete, with no clipping and no horizontal page scroll
 - **AND** activating the Teachers link from `/student` focuses the new page's h1 (the view-change rule above)
 
 #### Scenario: web-client/R36-S30 A Log out in progress is shown busy and is not sent twice
@@ -1599,7 +1601,7 @@ The shared data table SHALL be native table elements with explicit ARIA roles (`
 
 ### Requirement: R38 Data table wide layout
 
-At 64rem and wider the data table SHALL be one grid whose first and last tracks are gutters, so dividers and hover fill reach the main area's edge while content stops at 72rem. It SHALL have no outer box, dividers above (owned by the first data row), between and below rows, and surface-coloured rows. Spare width SHALL be shared 2 : 1 : 1 among the primary and two secondary columns after any fit column; a table with one secondary column (the Courses table: Title, Language, actions) shares it 2 : 1, and a table with a primary and two secondary columns and no fit or actions column (the teacher page's students table) shares it 2 : 1 : 1 and ends at its last secondary column, with no Russian actions line (R40) to apply. The sunken fill SHALL apply only where hover is supported.
+At 64rem and wider the data table SHALL be one grid with gutter tracks, so dividers (above, between and below rows; the first data row owns the top one) and hover fill reach the main edge and content stops at 72rem; surface rows, no outer box. Spare width after any fit column SHALL be shared 2 : 1 : 1 (two secondary columns) or 2 : 1 (one). The sunken row fill SHALL apply only where hover is supported; there a quiet control in a hovered data row SHALL take the surface fill on its own hover.
 
 #### Scenario: web-client/R38-S1 Dividers and fill reach the main edge while content stops at the list width
 - **GIVEN** the table in a browser fixture whose main column is offset by the rail width, in separate runs at 1280 px and at 1920 px, with at least three rows
@@ -1639,6 +1641,13 @@ At 64rem and wider the data table SHALL be one grid whose first and last tracks 
 - **WHEN** it is rendered
 - **THEN** in every run the name, language and time zone cells stay in three columns on the row's lines (the name cell's email line under the name), with none moved under the name by the Russian actions rule (R40)
 - **AND** no cell is truncated or clipped, and the table's `scrollWidth` equals its `clientWidth`
+
+#### Scenario: web-client/R38-S7 A quiet control shows its own hover in a hovered row
+- **GIVEN** the Courses table with at least one course, in a run with a hovering pointer (desktop project) and in a run whose primary input has no hover (phone projects)
+- **WHEN** the pointer is placed over the row's "Rename" and then pressed and held on it, and in the second run "Rename" is hovered or tapped
+- **THEN** with a hovering pointer the row keeps the sunken fill and "Rename" takes the surface fill, and while pressed it takes the neutral background, the pressed fill it has everywhere
+- **AND** without hover support neither the row nor "Rename" takes a hover fill
+- **AND** the surface fill in a data row is the one exception to the quiet control's `--color-surface-sunken` hover fill of R27-S5 and R27-S7, which holds everywhere else
 
 ### Requirement: R39 Data table narrow layout
 
@@ -1961,7 +1970,7 @@ Below 64rem the bottom bar SHALL have at most four columns. When the role's link
 - **THEN** it shows all five links in list order, then the Profile button, and no "More"
 
 #### Scenario: web-client/R47-S4 The real role lists show no More
-- **GIVEN** a logged-in admin, teacher and student in separate runs at 360 CSS px, with their own role lists of one, two and two links (R36-S2)
+- **GIVEN** a logged-in admin, teacher and student in separate runs at 360 CSS px, with their own role lists of one, two and three links (R36-S2)
 - **WHEN** each landing page is rendered
 - **THEN** the bar shows every one of those links and then Profile, and no "More"
 
@@ -2038,3 +2047,43 @@ Below 64rem the bottom bar SHALL have at most four columns. When the role's link
 - **THEN** the menu is closed, the rail shows every link and no "More", and focus is on the rail's Profile button
 - **AND** focus does not fall to `<body>` in either run
 - **AND** going back below 64rem shows "More" with its menu closed
+
+### Requirement: R50 Confirmation dialogs
+
+A confirmation dialog (one that asks before an action and has no fields) SHALL have its body text as its accessible description, except the lesson, part and item delete dialogs. Its body and count line SHALL be in the normal text colour. Its top SHALL be anchored, not centred. Its request error SHALL stand below the footer buttons, and where the dialog with the error fits below its anchored top the buttons SHALL NOT move when the error appears or goes away. Form dialogs are not covered.
+
+#### Scenario: web-client/R50-S1 The body text is the dialog's description
+- **GIVEN** the confirmations: start an item again, start a lesson again, unassign a student from a course, remove a student, turn off the join link, deactivate a teacher, remove an entry, column, question, statement or picture, discard changes, and delete a course
+- **WHEN** each dialog opens
+- **THEN** its accessible name is its title, its accessible description is its body text, and focus is on the safe choice
+- **AND** the course delete dialog's description is the body paragraph only, without the count line, also when the count has arrived
+- **AND** the lesson, part and item delete dialogs have no `aria-describedby` (web-content-structure R13-S7)
+
+#### Scenario: web-client/R50-S2 The body and the count line are not muted
+- **GIVEN** the unassign dialog, the item delete dialog and the course delete dialog, each with its count answered where it has one
+- **WHEN** each dialog is shown
+- **THEN** every paragraph of its body, the item's position line included, and the count line have the normal text colour, the colour of the dialog's title, not the muted colour
+
+#### Scenario: web-client/R50-S3 A confirmation's top is anchored
+- **GIVEN** the lesson delete dialog and the discard changes dialog, which sends no request, in a window of 1280x800 CSS px and in one of 640x360
+- **WHEN** each dialog opens
+- **THEN** at 1280x800 its top edge is 12% of the window's height from the top of the window, within 1 CSS px
+- **AND** in the window shorter than 30rem its top edge is the group spacing from the top, within 1 CSS px
+- **AND** in both the dialog's box is inside the window, and content that does not fit scrolls inside the dialog
+
+#### Scenario: web-client/R50-S4 The request error is below the footer buttons
+- **GIVEN** the request fails with 500 in each confirmation that shows a request error: start an item again, start a lesson again, unassign, remove a student, turn off the join link, delete an item, and delete a lesson (the same dialog as part and course delete)
+- **WHEN** the danger button is pressed
+- **THEN** the dialog stays open and its one alert, with the dialog's error text, comes after both footer buttons in reading order
+- **AND** pressing the danger button again takes the alert away while the request runs
+
+#### Scenario: web-client/R50-S5 The buttons do not move with the error
+- **GIVEN** the lesson delete dialog with its count answered, in English at 1280x800 and in Russian at 360x640, and a `DELETE` that answers 500, its second answer held
+- **WHEN** the teacher presses "Delete lesson", waits for the alert, and presses it again
+- **THEN** the dialog's top edge and both buttons are where they were before the first press, within 1 CSS px, both while the alert is shown and after it has gone for the second request
+- **AND** the alert is shown below the buttons
+
+#### Scenario: web-client/R50-S6 In a short window the error is scrolled into view
+- **GIVEN** the lesson delete dialog in a window of 640x360 CSS px, where the dialog with the error is taller than the window, and a `DELETE` that answers 500
+- **WHEN** the teacher presses "Delete lesson"
+- **THEN** the alert is scrolled into view and is wholly visible inside the dialog, also after focus is back on the dialog's button

@@ -197,10 +197,19 @@ public class LiveSessionRepository {
 				.isPresent();
 	}
 
-	/** The part of an item of the lesson and of the teacher, the item row locked FOR KEY SHARE; empty when the item is not one. */
-	public Optional<UUID> lockItemPartInLesson(UUID itemId, UUID lessonId, UUID teacherId) {
+	/** The part and the teacher-only flag of an item. */
+	public record ItemPart(
+			UUID partId,
+			boolean teacherOnly) {
+	}
+
+	/**
+	 * The part and the flag of an item of the lesson and of the teacher, the item row locked FOR KEY SHARE; empty when
+	 * the item is not one.
+	 */
+	public Optional<ItemPart> lockItemPartInLesson(UUID itemId, UUID lessonId, UUID teacherId) {
 		return jdbc.sql("""
-				select p.id
+				select p.id, i.teacher_only
 				from items i
 				join parts p on p.id = i.part_id
 				where i.id = :itemId and p.lesson_id = :lessonId and p.teacher_id = :teacherId
@@ -209,7 +218,7 @@ public class LiveSessionRepository {
 				.param("itemId", itemId)
 				.param("lessonId", lessonId)
 				.param("teacherId", teacherId)
-				.query(UUID.class)
+				.query((rs, rowNum) -> new ItemPart(rs.getObject("id", UUID.class), rs.getBoolean("teacher_only")))
 				.optional();
 	}
 
@@ -301,9 +310,18 @@ public class LiveSessionRepository {
 				.list();
 	}
 
-	/** The ids of the items the lesson has now. */
+	/** False also when the item no longer exists. */
+	public boolean isTeacherOnlyItem(UUID itemId) {
+		return jdbc.sql("select exists (select 1 from items where id = :itemId and teacher_only)")
+				.param("itemId", itemId)
+				.query(Boolean.class)
+				.single();
+	}
+
+	/** The ids of the items of the lesson that its students see now. */
 	public List<UUID> findItemIdsOfLesson(UUID lessonId) {
-		return jdbc.sql("select i.id from items i join parts p on p.id = i.part_id where p.lesson_id = :lessonId")
+		return jdbc.sql(
+				"select i.id from items i join parts p on p.id = i.part_id where p.lesson_id = :lessonId and not i.teacher_only")
 				.param("lessonId", lessonId)
 				.query(UUID.class)
 				.list();

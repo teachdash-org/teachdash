@@ -244,6 +244,7 @@ export function DeleteCourseDialog({
     <DeleteDialog
       heading={t('courses.delete.title', { title: course.title })}
       body={t('courses.delete.body')}
+      describeBody
       keepLabel={t('courses.delete.cancel')}
       confirmLabel={t('courses.delete.confirm')}
       busyLabel={t('courses.delete.confirming')}

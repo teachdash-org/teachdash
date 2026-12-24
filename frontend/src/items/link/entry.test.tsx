@@ -52,7 +52,7 @@ test.each([
 
     const entry = entryFor('link')
     expect(entry).toBe(linkEntry)
-    expect(ITEM_TYPES).toHaveLength(16)
+    expect(ITEM_TYPES).toHaveLength(17)
     expect(ITEM_TYPES[12]).toBe(linkEntry)
     expect(linkEntry.names).toEqual({
       short: 'items.types.link.short',
@@ -81,6 +81,7 @@ test.each([
     expect(buttons.map((button) => button.textContent)).toEqual([
       expect.stringContaining(theory),
       expect.stringContaining(ui === 'en' ? 'Image' : 'Изображение'),
+      expect.stringContaining(ui === 'en' ? 'Audio' : 'Аудио'),
       expect.stringContaining(ui === 'en' ? 'Video' : 'Видео'),
       `${names[1]}${names[2]}`,
       expect.stringContaining(ui === 'en' ? 'Embed' : 'Вставка'),

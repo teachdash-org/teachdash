@@ -207,7 +207,15 @@ public abstract class ApiTest {
 				.param("active", active)
 				.param("now", Timestamp.from(Instant.now(clock)))
 				.update();
+		// a teacher has a stored plan, as one created by the application has
+		if ("TEACHER".equals(role)) {
+			testPlans().set(id, "pro");
+		}
 		return id;
+	}
+
+	protected TestPlans testPlans() {
+		return new TestPlans(jdbc, clock);
 	}
 
 	protected UUID createAdmin(String email, String password) {
@@ -530,6 +538,81 @@ public abstract class ApiTest {
 		return id;
 	}
 
+	/** Sets the teacher-only flag of the item directly, so that setup does not depend on the endpoint. */
+	protected void hideItem(UUID itemId) {
+		jdbc.sql("update items set teacher_only = true where id = :id").param("id", itemId).update();
+	}
+
+	/** The stored teacher-only flag of the item. */
+	protected boolean isHidden(UUID itemId) {
+		return jdbc.sql("select teacher_only from items where id = :id")
+				.param("id", itemId)
+				.query(Boolean.class)
+				.single();
+	}
+
+	/** Sets the hint of the item directly, so that setup does not depend on the endpoint. */
+	protected void setHint(UUID itemId, String hint) {
+		jdbc.sql("update items set hint = :hint where id = :id").param("hint", hint).param("id", itemId).update();
+	}
+
+	/** The stored hint of the item; null when it has none. */
+	protected String storedHint(UUID itemId) {
+		return jdbc.sql("select hint from items where id = :id")
+				.param("id", itemId)
+				.query((rs, i) -> Optional.ofNullable(rs.getString("hint")))
+				.single()
+				.orElse(null);
+	}
+
+	/** Sets or clears (null) the attempt limit of the item directly, so that setup does not depend on the endpoint. */
+	protected void setMaxAttempts(UUID itemId, Integer maxAttempts) {
+		jdbc.sql("update items set max_attempts = :max where id = :id")
+				.param("max", maxAttempts, java.sql.Types.SMALLINT)
+				.param("id", itemId)
+				.update();
+	}
+
+	/** The stored attempt limit of the item; null when it has none. */
+	protected Integer storedMaxAttempts(UUID itemId) {
+		return jdbc.sql("select max_attempts from items where id = :id")
+				.param("id", itemId)
+				.query((rs, i) -> Optional.ofNullable(rs.getObject("max_attempts", Integer.class)))
+				.single()
+				.orElse(null);
+	}
+
+	/** Sets the attempt counter of the stored answer directly; the answer must exist. */
+	protected void setAttempts(UUID studentId, UUID itemId, int attempts) {
+		int rows = jdbc.sql("update answers set attempts = :attempts where student_id = :student and item_id = :item")
+				.param("attempts", attempts)
+				.param("student", studentId)
+				.param("item", itemId)
+				.update();
+		if (rows != 1) {
+			throw new IllegalStateException("no stored answer to set the counter of");
+		}
+	}
+
+	/** The stored attempt counter of the answer; the answer must exist. */
+	protected int storedAttempts(UUID studentId, UUID itemId) {
+		return jdbc.sql("select attempts from answers where student_id = :student and item_id = :item")
+				.param("student", studentId)
+				.param("item", itemId)
+				.query(Integer.class)
+				.single();
+	}
+
+	/** Every item row with everything a teacher write can change, for comparing before and after. */
+	protected List<String> itemSnapshot() {
+		return jdbc.sql("""
+				select concat_ws('|', id, part_id, teacher_only, version, position, title, payload::text, updated_at)
+				from items order by id
+				""")
+				.query(String.class)
+				.list();
+	}
+
 	protected long countItems(UUID partId) {
 		return jdbc.sql("select count(*) from items where part_id = :part")
 				.param("part", partId)
@@ -680,6 +763,75 @@ public abstract class ApiTest {
 						rs.getObject("student_id", UUID.class),
 						rs.getObject("teacher_id", UUID.class),
 						rs.getTimestamp("created_at").toInstant()))
+				.list();
+	}
+
+	/** Records a course for a group directly, both of the same teacher, assigned at the current clock time. */
+	protected void insertGroupCourse(UUID groupId, UUID courseId) {
+		insertGroupCourse(groupId, courseId, Instant.now(clock));
+	}
+
+	protected void insertGroupCourse(UUID groupId, UUID courseId, Instant assignedAt) {
+		jdbc.sql("""
+				insert into group_courses (group_id, course_id, teacher_id, assigned_at)
+				select id, :course, teacher_id, :assigned from student_groups where id = :group
+				""")
+				.param("group", groupId)
+				.param("course", courseId)
+				.param("assigned", Timestamp.from(assignedAt))
+				.update();
+	}
+
+	/** Records a lesson as open for a group directly; the lesson's course must be recorded for the group. */
+	protected void insertGroupLesson(UUID groupId, UUID lessonId) {
+		jdbc.sql("""
+				insert into group_lesson_access (group_id, course_id, lesson_id)
+				select :group, course_id, id from lessons where id = :lesson
+				""")
+				.param("group", groupId)
+				.param("lesson", lessonId)
+				.update();
+	}
+
+	/** A group course record as stored, read by direct SQL. */
+	public record GroupCourseRow(
+			UUID groupId,
+			UUID courseId,
+			UUID teacherId,
+			Instant assignedAt) {
+	}
+
+	/** Every stored group course record, ordered by group and course. */
+	protected List<GroupCourseRow> readGroupCourses() {
+		return jdbc.sql("""
+				select group_id, course_id, teacher_id, assigned_at
+				from group_courses order by group_id, course_id
+				""")
+				.query((rs, i) -> new GroupCourseRow(
+						rs.getObject("group_id", UUID.class),
+						rs.getObject("course_id", UUID.class),
+						rs.getObject("teacher_id", UUID.class),
+						rs.getTimestamp("assigned_at").toInstant()))
+				.list();
+	}
+
+	/** A group lesson record as stored, read by direct SQL. */
+	public record GroupLessonRow(
+			UUID groupId,
+			UUID courseId,
+			UUID lessonId) {
+	}
+
+	/** Every stored group lesson record, ordered by group and lesson. */
+	protected List<GroupLessonRow> readGroupLessons() {
+		return jdbc.sql("""
+				select group_id, course_id, lesson_id
+				from group_lesson_access order by group_id, lesson_id
+				""")
+				.query((rs, i) -> new GroupLessonRow(
+						rs.getObject("group_id", UUID.class),
+						rs.getObject("course_id", UUID.class),
+						rs.getObject("lesson_id", UUID.class)))
 				.list();
 	}
 

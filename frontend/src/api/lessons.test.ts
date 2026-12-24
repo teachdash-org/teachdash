@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { getCourse } from './courses'
 import {
+  copyLesson,
   createLesson,
   deleteLesson,
   listLessons,
@@ -146,4 +147,16 @@ test('a course is read by id', async () => {
     url: '/api/teacher/courses/5',
     method: 'GET',
   })
+})
+
+test('a lesson is copied by a POST to the target course with the source id', async () => {
+  answer({ ...valid, id: 9, position: 4 }, 201)
+  const copied = await copyLesson('c 2', '7')
+  expect(copied).toEqual({ ...valid, id: '9', position: 4 })
+  const call = lastCall()
+  expect(call).toMatchObject({
+    url: '/api/teacher/courses/c%202/lessons/copy',
+    method: 'POST',
+  })
+  expect(JSON.parse(call.body)).toEqual({ sourceLessonId: '7' })
 })

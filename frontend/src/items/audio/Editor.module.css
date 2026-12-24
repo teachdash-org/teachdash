@@ -1,0 +1,48 @@
+/* The Editor's fields: the upload area with the player, the script and the checkbox,
+   `--space-block` apart as the fields of a form are, and `--space-block` from what follows. */
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-block);
+  min-inline-size: 0;
+  margin: 0 0 var(--space-block);
+}
+
+/* The upload area and the player under it. */
+.file {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-group);
+  min-inline-size: 0;
+}
+
+/* The control or "Replace audio", "Keep the current audio" (and later a message) under them. */
+.upload {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-button-gap);
+  max-inline-size: var(--content-width);
+  min-inline-size: 0;
+}
+
+.control {
+  align-self: stretch;
+  min-inline-size: 0;
+}
+
+/* The native player at the width of the area; its controls are not restyled. */
+.player {
+  display: block;
+  inline-size: 100%;
+  max-inline-size: var(--content-width);
+  min-inline-size: 0;
+}
+
+/* The checkbox and its message under it, `--space-adjacent` apart as a field and its message. */
+.hide {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-adjacent);
+  min-inline-size: 0;
+}

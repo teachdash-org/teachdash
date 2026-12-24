@@ -13,6 +13,7 @@ import com.teachdash.accounts.persistence.UserRepository;
 import com.teachdash.common.ApiException;
 import com.teachdash.common.search.LikePattern;
 import com.teachdash.common.search.PagedResponse;
+import com.teachdash.plans.domain.PlanService;
 
 /** Admin operations on teacher accounts (R5, R6, R8). */
 @Service
@@ -24,6 +25,7 @@ public class TeacherAdminService {
 	private final PasswordLinkService links;
 	private final AccountEmailService emailCorrection;
 	private final ApplicationEventPublisher events;
+	private final PlanService plans;
 
 	TeacherAdminService(
 			UserRepository users,
@@ -31,13 +33,15 @@ public class TeacherAdminService {
 			AccountService accounts,
 			PasswordLinkService links,
 			AccountEmailService emailCorrection,
-			ApplicationEventPublisher events) {
+			ApplicationEventPublisher events,
+			PlanService plans) {
 		this.users = users;
 		this.teacherList = teacherList;
 		this.accounts = accounts;
 		this.links = links;
 		this.emailCorrection = emailCorrection;
 		this.events = events;
+		this.plans = plans;
 	}
 
 	public PagedResponse<User> listTeachers(String q, int page, int size) {
@@ -47,14 +51,22 @@ public class TeacherAdminService {
 				teacherList.countTeachers(pattern));
 	}
 
-	/** Creates a teacher without a password; returns the id and the set-password link. */
+	/** True for a teacher, active or not. */
+	public boolean isTeacher(UUID id) {
+		return users.existsByIdAndRole(id, Role.TEACHER);
+	}
+
+	/** Creates a teacher without a password on the initial tier; returns the id and the set-password link. */
 	@Transactional
 	public CreatedAccount createTeacher(String name, String email, String timeZone, String nativeLanguage,
 			UUID adminId) {
 		if (users.findByEmailIgnoreCase(email).isPresent()) {
 			throw emailTaken();
 		}
-		return accounts.createPasswordlessUser(Role.TEACHER, name, email, timeZone, nativeLanguage, adminId);
+		CreatedAccount created = accounts.createPasswordlessUser(Role.TEACHER, name, email, timeZone, nativeLanguage,
+				adminId);
+		plans.assignInitial(created.id());
+		return created;
 	}
 
 	/** Creates a teacher without a password and mails the set-password link; returns the id. */

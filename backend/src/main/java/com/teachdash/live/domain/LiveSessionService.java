@@ -26,6 +26,7 @@ import com.teachdash.common.ApiException;
 import com.teachdash.common.FieldErrorCodes;
 import com.teachdash.common.FieldErrorDetail;
 import com.teachdash.live.persistence.LiveSessionRepository;
+import com.teachdash.live.persistence.LiveSessionRepository.ItemPart;
 import com.teachdash.live.persistence.LiveSessionRepository.SessionRow;
 import com.teachdash.live.persistence.LiveSessionRepository.StateRow;
 
@@ -155,10 +156,13 @@ public class LiveSessionService {
 		}
 		if (itemText != null) {
 			itemId = parse(itemText);
-			UUID itemPart = sessions.lockItemPartInLesson(itemId, session.lessonId(), teacherId)
+			ItemPart item = sessions.lockItemPartInLesson(itemId, session.lessonId(), teacherId)
 					.orElseThrow(ApiException::notFound);
-			if (!itemPart.equals(partId)) {
+			if (!item.partId().equals(partId)) {
 				throw ApiException.fields(List.of(new FieldErrorDetail("itemId", FieldErrorCodes.INVALID_FORMAT)));
+			}
+			if (item.teacherOnly()) {
+				throw ApiException.conflict("ITEM_TEACHER_ONLY");
 			}
 		}
 		Instant now = clock.instant();

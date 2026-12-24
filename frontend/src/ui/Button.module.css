@@ -148,6 +148,13 @@
     background: var(--color-surface-sunken);
   }
 
+  /* A hovered data row is itself sunken. `:where` adds no specificity, so this wins over
+     the rule above by order and `.quiet:active` below still wins over it. */
+  :where([data-hover-row])
+    .quiet:hover:not(:disabled):not([aria-disabled='true']) {
+    background: var(--color-surface);
+  }
+
   .dangerText:hover:not(:disabled):not([aria-disabled='true']) {
     background: var(--color-danger-background);
   }

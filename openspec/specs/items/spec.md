@@ -11,7 +11,7 @@ A teacher adds items (lesson tasks and content) to a part of a lesson, lists the
 #### Scenario: items/R1-S1 Add an English item
 - **GIVEN** a logged-in teacher A with the course "English B1" (instruction "en", target "en") with the lesson "Present Simple" that has the part "Warm-up", the item type `test-note`, and another teacher B
 - **WHEN** teacher A adds an item with the type `test-note` and the payload `{"text": "Read the story aloud."}` to the part, with the extra body fields `teacherId` (teacher B's id) and `position` (7)
-- **THEN** the response is 201 with a new `id`, the type `test-note`, the payload `{"text": "Read the story aloud."}`, `title` null (always returned, null when unset), `position` 1, `version` 1, a `createdAt` time and an `updatedAt` equal to `createdAt`, exactly the properties `id`, `type`, `title`, `payload`, `position`, `version`, `createdAt` and `updatedAt` and no `partId`, `lessonId`, `courseId` or `teacherId`, and the item is stored owned by teacher A (not teacher B) in that part at position 1 with no title
+- **THEN** the response is 201 with a new `id`, the type `test-note`, the payload `{"text": "Read the story aloud."}`, `title` null (always returned, null when unset), `teacherOnly` false, `hint` null, `maxAttempts` null, `position` 1, `version` 1, a `createdAt` time and an `updatedAt` equal to `createdAt`, exactly the properties `id`, `type`, `title`, `payload`, `teacherOnly`, `hint`, `maxAttempts`, `position`, `version`, `createdAt` and `updatedAt` and no `partId`, `lessonId`, `courseId` or `teacherId`, and the item is stored owned by teacher A (not teacher B) in that part at position 1 with no title
 
 #### Scenario: items/R1-S2 Add a Russian item, Cyrillic text is kept exactly
 - **GIVEN** a logged-in teacher A with the course "Литература 9 класс" (instruction "ru", no target) with the lesson "Падежи" that has the part "Разминка"
@@ -172,7 +172,8 @@ A teacher adds items (lesson tasks and content) to a part of a lesson, lists the
 #### Scenario: items/R3-S1 Items are listed by position with the item fields
 - **GIVEN** a logged-in teacher A with the course "English B1" (instruction "en", target "en") with the lesson "Present Simple" that has the part "Warm-up" with the items of the type `test-note` "Hi" at position 1 (no title), "Read the story aloud." at position 2 (the title "Reading aloud") and "Прочитайте текст вслух: ёж & ёлка." at position 3 (the title "Немного теории" and `version` 3), inserted in the order 3, 1, 2 at a time T
 - **WHEN** teacher A lists the items of the part
-- **THEN** the response is 200 with the texts in the order "Hi", "Read the story aloud.", "Прочитайте текст вслух: ёж & ёлка." with the positions 1, 2, 3, every element has exactly the properties `id`, `type`, `title`, `payload`, `position`, `version`, `createdAt` and `updatedAt` (no `partId`, `lessonId`, `courseId` or `teacherId`), the type `test-note`, the titles null, "Reading aloud" and "Немного теории" (the title is not in the payload), the versions 1, 1 and 3, `updatedAt` equal to `createdAt`, and every payload is exactly the stored payload with the Cyrillic text unchanged
+- **THEN** the response is 200 with the texts in the order "Hi", "Read the story aloud.", "Прочитайте текст вслух: ёж & ёлка." with the positions 1, 2, 3, every element has exactly the properties `id`, `type`, `title`, `payload`, `teacherOnly`, `hint`, `maxAttempts`, `position`, `version`, `createdAt` and `updatedAt` (no `partId`, `lessonId`, `courseId` or `teacherId`), the type `test-note`, the titles null, "Reading aloud" and "Немного теории" (the title is not in the payload), the versions 1, 1 and 3, `updatedAt` equal to `createdAt`, and every payload is exactly the stored payload with the Cyrillic text unchanged
+- **AND** `teacherOnly` is false and `hint` and `maxAttempts` null in every element
 
 #### Scenario: items/R3-S2 A part without items gives an empty list, and only that part's items are listed
 - **GIVEN** a logged-in teacher A with the lesson "Падежи" with the part "Пусто" with no items, the part "Разминка" with the item "Один", and a teacher B with a part with the item "Один"
@@ -200,7 +201,8 @@ A teacher adds items (lesson tasks and content) to a part of a lesson, lists the
 #### Scenario: items/R4-S1 Edit an English item: the payload is replaced, the type and position are kept
 - **GIVEN** a logged-in teacher A with the course "English B1" (instruction "en", target "en") with a part with the items "One" and "Two" and a third item of the type `test-note` at position 3 with the payload `{"text": "Read the story aloud.", "hint": "Page 3"}`, all created at a time T with `version` 1, a teacher B, and the clock advanced by one hour
 - **WHEN** teacher A edits the third item with `{"version": 1, "payload": {"text": "Read it twice."}, "type": "poll", "position": 1, "teacherId": <teacher B's id>}`, then advances the clock by one more hour and edits it with `{"version": 2, "payload": {"text": "Read it twice."}}`
-- **THEN** the first response is 200 with the same `id`, the type `test-note`, the payload exactly `{"text": "Read it twice."}` (replaced, not merged: no `hint`, no `"hint": null`), `position` 3, `version` 2, `createdAt` T and `updatedAt` T plus one hour, `title` null and exactly the properties `id`, `type`, `title`, `payload`, `position`, `version`, `createdAt` and `updatedAt`, the second is 200 with `version` 3 and `updatedAt` T plus two hours (the payload is unchanged and the version still increases), the stored item has the same type, payload, `version` and times, listing the part shows the new payload at position 3 with `version` 2 after the first edit (and `version` 3 after the second), the items "One" and "Two" keep their positions, `version` 1 and `updatedAt` T, and the `updatedAt` of the part, the lesson and the course is unchanged
+- **THEN** the first response is 200 with the same `id`, the type `test-note`, the payload exactly `{"text": "Read it twice."}` (replaced, not merged: no `hint`, no `"hint": null`), `position` 3, `version` 2, `createdAt` T and `updatedAt` T plus one hour, `title` null and exactly the properties `id`, `type`, `title`, `payload`, `teacherOnly`, `hint`, `maxAttempts`, `position`, `version`, `createdAt` and `updatedAt`, the second is 200 with `version` 3 and `updatedAt` T plus two hours (the payload is unchanged and the version still increases), the stored item has the same type, payload, `version` and times, listing the part shows the new payload at position 3 with `version` 2 after the first edit (and `version` 3 after the second), the items "One" and "Two" keep their positions, `version` 1 and `updatedAt` T, and the `updatedAt` of the part, the lesson and the course is unchanged
+- **AND** `teacherOnly` is false and `hint` and `maxAttempts` null in both responses
 
 #### Scenario: items/R4-S2 Edit a Russian item: Cyrillic text is kept exactly, the version grows
 - **GIVEN** a logged-in teacher A with the course "Литература 9 класс" (instruction "ru", no target) with a part with an item of the type `test-note` with the payload `{"text": "Просклоняйте слово «мышь»."}`, created at a time T with `version` 1, and the clock advanced by one hour
@@ -311,7 +313,8 @@ The first registered type, `theory`, SHALL have the payload `{text}`, follow R2,
 #### Scenario: items/R6-S1 Move an item down and up, a Russian payload is unchanged
 - **GIVEN** a logged-in teacher A with the course "Литература 9 класс" (instruction "ru") with the lesson "Падежи" that has the parts "Разминка" and "Итоги", where "Разминка" has four items of the type `test-note` with the texts "Один", "Два", "Три" and "Четыре" at the positions 1 to 4, all created at a time T with `version` 1, "Один" with the title "Начало" and the others with no title, "Итоги" has four items at the positions 1 to 4 created at T, a teacher B with a part with four items created at T, and the clock advanced by one hour
 - **WHEN** teacher A moves "Один" to position 3, then advances the clock by one more hour and moves "Четыре" to position 1
-- **THEN** the first response is 200 with the text "Один", the type `test-note`, the title "Начало", `position` 3, `version` 1 and `updatedAt` T plus one hour, exactly the properties `id`, `type`, `title`, `payload`, `position`, `version`, `createdAt` and `updatedAt`, `createdAt` T; the second is 200 with the text "Четыре", `title` null, `position` 1 and `updatedAt` T plus two hours; the final order of "Разминка" is "Четыре", "Два", "Три", "Один" at the positions 1, 2, 3, 4; the shifted items "Два" and "Три" have `updatedAt` T and `version` 1; "Один" keeps `updatedAt` T plus one hour and its title, payload and `version` 1; the order and the `updatedAt` of the items of "Итоги" and of teacher B's part are unchanged; and the `updatedAt` of the parts, the lesson and the course is unchanged
+- **THEN** the first response is 200 with the text "Один", the type `test-note`, the title "Начало", `position` 3, `version` 1 and `updatedAt` T plus one hour, exactly the properties `id`, `type`, `title`, `payload`, `teacherOnly`, `hint`, `maxAttempts`, `position`, `version`, `createdAt` and `updatedAt`, `createdAt` T; the second is 200 with the text "Четыре", `title` null, `position` 1 and `updatedAt` T plus two hours; the final order of "Разминка" is "Четыре", "Два", "Три", "Один" at the positions 1, 2, 3, 4; the shifted items "Два" and "Три" have `updatedAt` T and `version` 1; "Один" keeps `updatedAt` T plus one hour and its title, payload and `version` 1; the order and the `updatedAt` of the items of "Итоги" and of teacher B's part are unchanged; and the `updatedAt` of the parts, the lesson and the course is unchanged
+- **AND** `teacherOnly` is false and `hint` and `maxAttempts` null in both responses
 
 #### Scenario: items/R6-S2 Moving to the same position bumps updatedAt, not version
 - **GIVEN** a logged-in teacher A with the course "English B1" (instruction "en", target "en") with a part with the items of the type `test-note` with the texts "One", "Two" and "Three" created at a time T with `version` 1, and the clock advanced by one hour
@@ -392,12 +395,13 @@ The first registered type, `theory`, SHALL have the payload `{text}`, follow R2,
 - **THEN** the part delete response is 204, each item delete response is 204 or 404 and none is 500, the part is not stored, and no item row references it
 
 ### Requirement: R10 A teacher moves an item to another part, lesson or course
-`POST .../items/{itemId}/move` with `{targetCourseId, targetLessonId, targetPartId, position?}` SHALL move the item to an own target part and return 200 with the item as R1; `id`, `version`, media and `createdAt` stay, `updatedAt` is now. `position` is absent, null (the end) or an R6 integer, clamped to the target. Checks in order: 403, 401, bad id 404, input 400, unknown or foreign 404, same part 400 (`INVALID_FORMAT` at `targetPartId`), `LANGUAGE_PAIR_MISMATCH` 409, `ITEM_LIMIT_REACHED` 409.
+`POST .../items/{itemId}/move` with `{targetCourseId, targetLessonId, targetPartId, position?}` SHALL move the item to an own target part: 200, the item as R1; `id`, `version`, `teacherOnly`, `hint`, `maxAttempts`, media, `createdAt` stay, `updatedAt` is now. `position`: absent, null (end) or an R6 integer, clamped to the target. Order: 403, 401, bad id 404, input 400, unknown or foreign 404, same part 400 (`targetPartId` `INVALID_FORMAT`), `LANGUAGE_PAIR_MISMATCH` 409, `ITEM_LIMIT_REACHED` 409.
 
 #### Scenario: items/R10-S1 Move an item to another part of the same lesson, an English and a Russian item
 - **GIVEN** a logged-in teacher A with the course "English B1" (instruction "en", target "en") with the lesson "Present Simple" that has the parts "Warm-up" (items "One", "Two", "Three" of the type `test-note`, "Two" with the title "Second" and a media link) and "Reading" (items "Four" and "Five"), and the course "Литература 9 класс" (instruction "ru", no target) with the lesson "Падежи" that has the parts "Разминка" (items "Один" and "Два") and "Итоги" (the item "Три"), all items created at a time T with `version` 1, a teacher B with a part with two items created at T, and the clock advanced by one hour
 - **WHEN** teacher A moves "Two" to the part "Reading" at position 2, and moves "Один" to the part "Итоги" with no `position`
-- **THEN** the first response is 200 with the text "Two", the title "Second", `position` 2, `version` 1, `createdAt` T and `updatedAt` T plus one hour, exactly the properties `id`, `type`, `title`, `payload`, `position`, `version`, `createdAt` and `updatedAt`, with the same `id` as before and the same media link; the second is 200 with "Один" at `position` 2; "Warm-up" holds "One" and "Three" at the positions 1 and 2, "Reading" holds "Four", "Two", "Five" at the positions 1 to 3, "Разминка" holds "Два" at position 1 and "Итоги" holds "Три", "Один"; the shifted and closed-over items have `updatedAt` T and `version` 1; the `updatedAt` of the parts, the lessons and the courses and the items of teacher B are unchanged
+- **THEN** the first response is 200 with the text "Two", the title "Second", `position` 2, `version` 1, `createdAt` T and `updatedAt` T plus one hour, exactly the properties `id`, `type`, `title`, `payload`, `teacherOnly`, `hint`, `maxAttempts`, `position`, `version`, `createdAt` and `updatedAt`, with the same `id` as before and the same media link; the second is 200 with "Один" at `position` 2; "Warm-up" holds "One" and "Three" at the positions 1 and 2, "Reading" holds "Four", "Two", "Five" at the positions 1 to 3, "Разминка" holds "Два" at position 1 and "Итоги" holds "Три", "Один"; the shifted and closed-over items have `updatedAt` T and `version` 1; the `updatedAt` of the parts, the lessons and the courses and the items of teacher B are unchanged
+- **AND** `teacherOnly` is false and `hint` and `maxAttempts` null in both responses
 
 #### Scenario: items/R10-S2 Move an item to a lesson of another course, the row is updated and not copied
 - **GIVEN** a logged-in teacher A with the courses "Грамматика" and "Лексика" (both instruction "ru", no target), the lesson "Падежи" in "Грамматика" with the part "Разминка" holding the items "Один", "Два", "Три" at the positions 1 to 3, each with a media link, and the lesson "Слова" in "Лексика" with the part "Новые" holding the items "Ещё" and "Конец", all created at a time T, and the clock advanced by one hour
@@ -501,3 +505,212 @@ A move inside one lesson SHALL keep the answers and homework of the item. A move
 - **GIVEN** teacher A with the student "Anna" and the answered item "One" in the lesson "Verbs", the lesson "Nouns" with a part, and teacher B with a student "Вера" with an answered item "Вопрос" and a homework holding it
 - **WHEN** teacher B moves "One" (teacher A's item) under teacher B's own session, and then teacher A moves "One" to "Nouns"
 - **THEN** teacher B's move is 404 `NOT_FOUND` and changes nothing, teacher A's is 200, and "Вера"'s answer to "Вопрос" and her homework are unchanged
+
+### Requirement: R8 A teacher sets and clears the teacher-only flag of an item
+`PUT` and `DELETE /api/teacher/courses/{courseId}/lessons/{lessonId}/parts/{partId}/items/{itemId}/teacher-only` SHALL set and clear `teacherOnly` (false on create) of the caller's item and return 200 with the item as R1, also on a repeat. `version` stays; `updatedAt` is now. Setting it on an item of a homework not yet completed is 409 `ITEM_IN_HOMEWORK` with no `errors`. Checks: 403, 401, malformed id 404, unknown or mismatched id 404, homework 409.
+
+#### Scenario: items/R8-S1 Set the flag on an English item, and set it again
+- **GIVEN** teacher A with the course "English B1" (instruction "en", target "en") with a part holding the `theory` items "Teacher note" (position 1) and "Rule" (position 2), created at a time T with `version` 1, and the clock advanced by one hour
+- **WHEN** teacher A sends `PUT` `.../parts/{partId}/items/{itemId}/teacher-only` for "Teacher note", then advances the clock by one hour and sends it again, and lists the part
+- **THEN** both responses are 200 with exactly the properties `id`, `type`, `title`, `payload`, `teacherOnly`, `hint`, `maxAttempts`, `position`, `version`, `createdAt` and `updatedAt`, `teacherOnly` true, `hint` null, `maxAttempts` null, the title, payload, `position` 1, `version` 1 and `createdAt` T unchanged, and `updatedAt` T plus one hour and then T plus two hours; the list shows "Teacher note" with `teacherOnly` true and "Rule" with `teacherOnly` false and `updatedAt` T; the `updatedAt` of the part, the lesson and the course is unchanged
+
+#### Scenario: items/R8-S2 Clear the flag on a Russian item, also on an item that never had it
+- **GIVEN** teacher A with a course "Литература 9 класс" (instruction "ru", no target) with a part holding the hidden `theory` item "Заметка учителя" and the never hidden item "Правило", both at time T, and the clock advanced by one hour
+- **WHEN** teacher A sends `DELETE` `.../parts/{partId}/items/{itemId}/teacher-only` for each, and repeats the first
+- **THEN** every response is 200 with `teacherOnly` false, `version` 1 and `updatedAt` T plus one hour, and the Cyrillic title and payload are unchanged
+
+#### Scenario: items/R8-S3 No request body is used and the query is ignored
+- **GIVEN** an item of teacher A that is not hidden
+- **WHEN** teacher A sends the `PUT` with, in turn, no body; the JSON body `{"teacherOnly": false, "teacherId": "x"}`; the body `{` as `text/plain`; and the query `?teacherOnly=false&teacherOnly=x&y=%zz`; then sends the `DELETE` with the body `{"teacherOnly": true}`
+- **THEN** every `PUT` is 200 with `teacherOnly` true and the `DELETE` is 200 with `teacherOnly` false
+
+#### Scenario: items/R8-S4 Creating and editing never set or clear the flag
+- **GIVEN** teacher A with a part and a hidden item of the type `test-note` with `version` 1
+- **WHEN** teacher A adds an item with the extra body field `teacherOnly` true, edits the hidden item with `{"version": 1, "payload": {"text": "Новый текст"}, "teacherOnly": false}`, and adds an item whose payload has the property `teacherOnly`
+- **THEN** the add is 201 with `teacherOnly` false; the edit is 200 with `teacherOnly` true, `version` 2 and the new text; the third is 400 `VALIDATION_FAILED` as for any unknown payload property (items R2) and stores nothing
+
+#### Scenario: items/R8-S5 Every move keeps the flag
+- **GIVEN** a hidden item of teacher A in a part, and other own parts in the same lesson and in a lesson of a second course of the same language pair
+- **WHEN** teacher A moves it to another position (R6), then to the other part and then to the lesson of the other course (R10)
+- **THEN** each response is 200 with `teacherOnly` true, and listing the last part shows it hidden
+
+#### Scenario: items/R8-S6 A foreign, unknown, malformed or mismatched id is not found at every level
+- **GIVEN** teacher A with two courses, lessons, parts and items of their own, and teacher B with a course, lesson, part and item
+- **WHEN** teacher A sends `PUT` and `DELETE` with, in turn, B's course, B's lesson, B's part and B's item among own ids, all four ids of B, an unknown id and `abc` at each level, and an own lesson, part or item under the wrong own parent; and teacher B sends both with A's ids
+- **THEN** every response is 404 `NOT_FOUND` with no `errors` property and no title of the other teacher, and no item row changes
+
+#### Scenario: items/R8-S7 An id with encoded control characters or surrogates changes nothing
+- **GIVEN** an item of teacher A
+- **WHEN** teacher A sends the `PUT` with, at each path level in turn, the ids `%20`, `%01` and `%EF%BF%BF`, and then `%00`, `%0A` and the lone surrogate `%ED%A0%80`
+- **THEN** the first three are 404 `NOT_FOUND`, the last three are 400 or 404 (the server may refuse such a URL before routing), none is a 5xx, and the item is unchanged
+
+#### Scenario: items/R8-S8 Only an active teacher sets or clears the flag
+- **GIVEN** an item of teacher A, an admin, a student of teacher A, a client with a CSRF cookie and no session, and teacher A who is then deactivated
+- **WHEN** each sends the `PUT` and the `DELETE`, and teacher A, before the deactivation, sends both without a CSRF token
+- **THEN** the admin and the student get 403 `FORBIDDEN`, the calls without a token 403 `CSRF_INVALID`, the deactivated teacher and the visitor 401 `UNAUTHENTICATED`, and the item is unchanged
+
+#### Scenario: items/R8-S9 Checks run in a fixed order
+- **GIVEN** an item of teacher A in a homework with the status `new`, a student, and a deactivated teacher
+- **WHEN** the `PUT` is sent: by the student with a malformed id; by the deactivated teacher with a malformed id; by teacher A with a malformed id; by teacher A with an unknown item id; and with the real ids
+- **THEN** the responses are in turn 403, 401, 404, 404 and 409 `ITEM_IN_HOMEWORK`
+
+#### Scenario: items/R8-S10 An item of a homework not yet completed cannot be hidden
+- **GIVEN** teacher A with the students "Анна Иванова" and "Boris" and four answerable items of a Russian lesson, one in a `new` homework, one in an `on review` homework, one in a `returned` homework of Boris and one only in a `completed` homework
+- **WHEN** teacher A sends the `PUT` for each, and then the `DELETE` for the first
+- **THEN** the first three are 409 `ITEM_IN_HOMEWORK` with no `errors` property and change neither the items nor the homework; the fourth is 200 with `teacherOnly` true; the `DELETE` is 200
+
+#### Scenario: items/R8-S11 Hiding racing a homework create or an added item never leaves both
+- **GIVEN** two runs each for a homework create and for adding an item to a `new` homework, with the test holding the teacher row of teacher A `FOR UPDATE`
+- **WHEN** the flag `PUT` and the homework call are sent in both orders, each waiting at the held row before the next is sent, and the row is released
+- **THEN** with the flag first it is 200 and the homework call 409 `ITEM_TEACHER_ONLY` and stores no homework item; with the homework call first it succeeds and the flag `PUT` is 409 `ITEM_IN_HOMEWORK`; never a hidden item in a homework not completed and never a 500
+
+#### Scenario: items/R8-S12 A teacher deactivated while the call waits is refused
+- **GIVEN** the test holding teacher A's user row in its own transaction
+- **WHEN** teacher A sends the flag `PUT`, the test waits until it waits on that row, deactivates teacher A and commits
+- **THEN** the response is 401 `UNAUTHENTICATED` and the item is not hidden
+
+#### Scenario: items/R8-S13 Hiding racing a delete is 200 or 404
+- **GIVEN** an item of teacher A, in separate runs for deleting the item, its part, its lesson and its course
+- **WHEN** the delete and then the flag `PUT` are sent while the test holds the teacher row, so the delete goes first; and in another run the `PUT` goes first
+- **THEN** with the delete first the `PUT` is 404 `NOT_FOUND`; with the `PUT` first it is 200 and the delete succeeds; never a 500
+
+#### Scenario: items/R8-S14 Only ids reach the log
+- **GIVEN** the log output captured and a hidden candidate item with a distinctive title and text
+- **WHEN** teacher A sets the flag, clears it, and is refused with `ITEM_IN_HOMEWORK` for another such item
+- **THEN** the log holds no title or payload text
+
+### Requirement: R9 A teacher-only item is kept from students and share visitors only
+A teacher-only item SHALL NOT be sent or announced to, or acted on by, a student or share visitor, as each capability states. Teacher and admin endpoints keep it; it counts toward a part's 50 items. Stored answers, vocabulary entries and completed homework rows are kept and show again once cleared. A read begun before the hide may still return it, an open media stream is not cut, and `answer-updated` for an own submit or restart committed just before may still arrive (`live-lesson` R15).
+
+#### Scenario: items/R9-S1 Clearing the flag brings back everything kept
+- **GIVEN** teacher A with the course "Русский язык для начинающих" (instruction "en", target "ru"), a student of teacher A with the native language "en" for whom a lesson of the course is open, an answered `free-text` item with a teacher comment and a verdict, a `completed` homework holding it, and a vocabulary entry added from it
+- **WHEN** teacher A hides the item, then clears the flag, and the student reads the lesson, their answers, progress, the homework and their vocabulary after each step
+- **THEN** while hidden the item, its answer and its `itemId` are absent from all five reads; after clearing all five equal what they were before, with the same answer, verdict and comment
+
+#### Scenario: items/R9-S2 The teacher still has the hidden item everywhere, and it counts toward 50
+- **GIVEN** a part of teacher A with 50 items, one of them a hidden `image` item with an uploaded file
+- **WHEN** teacher A lists the part, reads the file and adds another item, and an admin reads the lesson (admin-content R3)
+- **THEN** the list and the admin read hold all 50 items, the hidden one with `teacherOnly` true; the file is 200 for both; the add is 409 `ITEM_LIMIT_REACHED`
+
+### Requirement: R13 A teacher sets and clears the hint of an item
+`PUT` with `{text}` and `DELETE` on `.../parts/{partId}/items/{itemId}/hint` SHALL set and clear `hint` (null on create) of the caller's item, in any homework or answer state, and return 200 with the item as R1, also on a repeat. `version` stays; `updatedAt` is now. `text` is 1 to 500 UTF-16 units, not blank, stored as sent. Checks: 403, 401, malformed id 404, body 400, unknown or mismatched id 404. The hint is not part of an answer and publishes no live event.
+
+#### Scenario: items/R13-S1 Set the hint of an English item, replace it and send it again
+- **GIVEN** teacher A with the course "English B1" (instruction "en", target "en") with a part holding the `theory` items "Rule" (position 1) and "Task" (position 2), created at a time T with `version` 1, and the clock advanced by one hour
+- **WHEN** teacher A sends `PUT` `.../parts/{partId}/items/{itemId}/hint` for "Rule" with `{"text": "Think of the third person."}`, advances the clock by one hour and sends `{"text": "Add -s or -es."}`, advances the clock by one hour and sends the same text again, and lists the part
+- **THEN** the three responses are 200 with exactly the properties `id`, `type`, `title`, `payload`, `teacherOnly`, `hint`, `maxAttempts`, `position`, `version`, `createdAt` and `updatedAt`, `hint` is the text just sent, the title, payload, `position` 1, `version` 1 and `createdAt` T are unchanged, and `updatedAt` is T plus one, two and then three hours
+- **AND** the list shows "Rule" with the hint "Add -s or -es." and "Task" with `hint` null and `updatedAt` T, and the `updatedAt` of the part, the lesson and the course is unchanged
+
+#### Scenario: items/R13-S2 Clear the hint of a Russian item, again, and on an item that never had one
+- **GIVEN** teacher A with the course "Литература 9 класс" (instruction "ru", no target) with a part holding the `theory` items "Правило" with the hint "Вспомните падежи." and "Задание" without a hint, both at a time T, and the clock advanced by one hour
+- **WHEN** teacher A sends `DELETE` `.../parts/{partId}/items/{itemId}/hint` for "Правило", advances the clock by one hour and repeats it, and sends it for "Задание"
+- **THEN** every response is 200 with `hint` null and `version` 1, `updatedAt` is T plus one hour, then T plus two hours twice, and the Cyrillic titles and payloads are unchanged
+
+#### Scenario: items/R13-S3 The text is stored and returned exactly as sent
+- **GIVEN** three Russian items of teacher A
+- **WHEN** teacher A sends the `PUT` for the first with the text "  Вспомните правило:\r\n\tёж <b>и</b> **ёлка**\u0001  " (JSON escapes: two leading and two trailing spaces, a CRLF, a tab and the character U+0001), for the second with the text "\u200B" (only a zero-width space) and for the third with the text "\u0435\u0308лка" (a decomposed "ё"), and lists the part
+- **THEN** the three responses are 200, and each `hint` in the response, in the list and in the stored row is exactly the text sent: nothing is trimmed, normalised or removed, and the markup stays plain text
+
+#### Scenario: items/R13-S4 The length is 1 to 500 UTF-16 units of the text as sent
+- **GIVEN** an item of teacher A
+- **WHEN** teacher A sends the `PUT` with, in turn, the text "я", 500 letters "a" and 250 emoji "🙂" (500 units); then 501 letters "a", 250 emoji and one letter, and one space, 498 letters "я" and two spaces
+- **THEN** the first three are 200 with `hint` exactly the text; the last three are 400 `VALIDATION_FAILED` with `errors` exactly `[{field: "text", code: "TOO_LONG"}]` (nothing is trimmed before counting) and the stored hint is still the 250 emoji
+
+#### Scenario: items/R13-S5 A missing, blank, wrongly typed or unreadable body changes nothing
+- **GIVEN** an item of teacher A with the hint "Old hint" and `updatedAt` T
+- **WHEN** teacher A sends the `PUT` with the JSON bodies `{}`, `{"text": null}`, and the texts "", "  \n\r\n ", "\u00a0" and 501 spaces; then `text` `1`, `true`, `["a"]` and `{"a": "b"}`; then the texts "a\u0000b" and "a\ud800b" (JSON escapes: a NUL and a lone surrogate); then no body, `{`, `[]` and `null`; and `{"text": "New"}` as `text/plain`
+- **THEN** the first six are 400 `VALIDATION_FAILED` with `errors` exactly `[{field: "text", code: "REQUIRED"}]` (also for 501 spaces), the next four have `[{field: "text", code: "INVALID_TYPE"}]` and the next two `[{field: "text", code: "INVALID_FORMAT"}]`; the next four are 400 `MALFORMED_REQUEST` with no `errors`; the last is 415 `UNSUPPORTED_MEDIA_TYPE`; no body has a `rejectedValue`; the hint is still "Old hint" and `updatedAt` still T
+
+#### Scenario: items/R13-S6 Unknown properties and the query are ignored, and DELETE reads no body
+- **GIVEN** an item of teacher A with `version` 1
+- **WHEN** teacher A sends the `PUT` with the body `{"text": "Hint", "hint": "other", "teacherId": "x", "version": 99}` and the query `?text=a&text=b&y=%zz`; then the `DELETE` with the same query and the body `{"text": "keep"}`; then sets the hint again and sends the `DELETE` with the body `{` as `text/plain`
+- **THEN** the `PUT` is 200 with `hint` "Hint" and `version` 1, and both `DELETE` calls are 200 with `hint` null
+
+#### Scenario: items/R13-S7 Creating and editing never set or clear the hint
+- **GIVEN** teacher A with a part and a `theory` item with the hint "Old hint" and `version` 1
+- **WHEN** teacher A adds a `theory` item with the extra body field `hint` "New", edits the first item with `{"version": 1, "payload": {"text": "Новый текст"}, "hint": "Other"}`, and adds a `theory` item with the payload `{"text": "a", "hint": "b"}`
+- **THEN** the add is 201 with `hint` null; the edit is 200 with `hint` "Old hint", `version` 2 and the new text; the third is 400 `VALIDATION_FAILED` with `errors` exactly `[{field: "payload", code: "UNKNOWN_FIELD"}]` (items R2) and stores nothing
+
+#### Scenario: items/R13-S8 Moves, the teacher-only flag and edits keep the hint
+- **GIVEN** an item of teacher A with a hint, and other own parts in the same lesson and in a lesson of a second course of the same language pair
+- **WHEN** teacher A moves it to another position (R6), to the other part and to the lesson of the other course (R10), sets the teacher-only flag, sends the hint `PUT` with a new text on the hidden item, clears the flag and edits the item (R4); and an admin reads that lesson (admin-content R3)
+- **THEN** every response up to the hint `PUT` is 200 with the first hint; the hint `PUT` is 200 with `teacherOnly` true and the new text; clearing, editing and the admin read return the new text
+
+#### Scenario: items/R13-S9 A foreign, unknown, malformed or mismatched id is not found at every level
+- **GIVEN** teacher A with two courses, lessons, parts and items of their own, and teacher B with a course, lesson, part and item with a hint
+- **WHEN** teacher A sends the `PUT` with a valid body and the `DELETE` with, in turn, B's course, B's lesson, B's part and B's item among own ids, all four ids of B, an unknown id and `abc` at each level, and an own lesson, part or item under the wrong own parent; teacher B sends both with A's ids; and teacher A sends both with, at each path level in turn, the ids `%20`, `%01` and `%EF%BF%BF`, and then `%00`, `%0A` and the lone surrogate `%ED%A0%80`
+- **THEN** every response is 404 `NOT_FOUND` with no `errors` property and no title or hint of the other teacher, except that the last three ids may give 400 or 404 (the server may refuse such a URL before routing); none is a 5xx and no item row changes
+
+#### Scenario: items/R13-S10 Only an active teacher sets or clears the hint
+- **GIVEN** an item of teacher A with a hint, an admin, a student of teacher A, a client with a CSRF cookie and no session, and teacher A who is then deactivated
+- **WHEN** each sends the `PUT` and the `DELETE`, and teacher A, before the deactivation, sends both without a CSRF token
+- **THEN** the admin and the student get 403 `FORBIDDEN`, the calls without a token 403 `CSRF_INVALID`, the deactivated teacher and the visitor 401 `UNAUTHENTICATED`, and the item is unchanged
+
+#### Scenario: items/R13-S11 Checks run in a fixed order
+- **GIVEN** an item of teacher A, an item of teacher B, a student, and a deactivated teacher
+- **WHEN** the `PUT` with the body `{}` is sent by the student with a malformed item id, by the deactivated teacher with a malformed item id, by teacher A with a malformed item id, and by teacher A with an unknown and with B's item id; the `PUT` with a valid body is sent by teacher A with the unknown and with B's item id; and the `DELETE` is sent by the student and the deactivated teacher with a malformed item id, and by teacher A with a malformed and an unknown item id
+- **THEN** the `PUT` responses with `{}` are in turn 403, 401, 404, and 400 `REQUIRED` twice; the valid `PUT` calls are 404; the `DELETE` responses are 403, 401, 404 and 404
+
+#### Scenario: items/R13-S12 A teacher deactivated while the call waits is refused
+- **GIVEN** an item of teacher A without a hint, and the test holding teacher A's user row in its own transaction
+- **WHEN** teacher A sends the hint `PUT`, the test waits until it waits on that row, deactivates teacher A and commits
+- **THEN** the response is 401 `UNAUTHENTICATED` and the item has no hint
+
+#### Scenario: items/R13-S13 Setting a hint racing a delete or an edit of the item
+- **GIVEN** items of teacher A, one for each run, each in its own course, and the test holding the teacher row
+- **WHEN** the hint `PUT` and a delete (in separate runs of the item, its part, its lesson and its course) are sent in both orders, and the hint `PUT` and an edit of the item (R4) in both orders, each waiting at the held row before the next is sent, and the row is released
+- **THEN** with the delete first it succeeds and the `PUT` is 404 `NOT_FOUND`; with the `PUT` first it is 200 and the delete succeeds; in both edit orders both calls are 200 and the stored item has the new payload, the new hint and `version` 2; never a 500
+
+#### Scenario: items/R13-S14 A hint is not part of an answer, sends no live event and adds no translatable words
+- **GIVEN** an open English lesson (instruction "en", target "en") of teacher A with a gap-fill item without the word "chimney", a student with the native language "ru" whose answer to it is stored, a `new` homework holding it, and the student's and the teacher's live event streams open for that lesson; and another answered item in an `on review` and one in a `completed` homework
+- **WHEN** teacher A sends the `PUT` with the text "Think of a chimney.", the student and the teacher read the answers, the student reads the lesson and translates the selection "chimney" with the context "chimney" for that item; and teacher A sends the `PUT` and then the `DELETE` for the items of the `on review` and the `completed` homework
+- **THEN** the `PUT` is 200; both answer reads equal what they were before (`itemChanged` false and no hint); no event reaches either stream; the lesson read shows the hint; and the translation is 400 `VALIDATION_FAILED` with `errors` exactly `[{field: "context", code: "NOT_IN_ITEM"}]`; for both other items the `PUT` is 200 with the hint and the `DELETE` 200 with `hint` null
+
+#### Scenario: items/R13-S15 Only ids reach the log
+- **GIVEN** the log output captured and an item of teacher A
+- **WHEN** teacher A sets a hint with a distinctive text, clears it, and is refused with `TOO_LONG` for 501 units that hold the distinctive text
+- **THEN** the responses are 200, 200 and 400 `VALIDATION_FAILED` with `TOO_LONG`, the log has a line with the teacher id and the item id for the set and for the clear, and it holds no part of the hint texts
+
+### Requirement: R12 A teacher sets and clears the attempt limit of an item
+`PUT` with `{maxAttempts}` and `DELETE` on `.../parts/{partId}/items/{itemId}/attempts` SHALL set and clear `maxAttempts` (1 to 10, null on create) of the caller's item, in any homework or answer state, and return 200 with the item as R1, also on a repeat. `version` stays; `updatedAt` is now; no live event. On a type not checked automatically `PUT` is 400 `INVALID_FORMAT` at `maxAttempts` and `DELETE` changes nothing. Checks: 403, 401, malformed id 404, body 400, unknown id 404, type 400.
+
+#### Scenario: items/R12-S1 Set, lower and clear the limit of an English and a Russian item
+- **GIVEN** teacher A with an English part holding the gap-fill items "Cats" and "Dogs" and a Russian part holding the true-false item "Верно или нет", all created at a time T with `version` 1 and no limit
+- **WHEN** for "Cats" and for "Верно или нет", with the clock advanced by one hour before each call, teacher A sends `PUT` `.../items/{itemId}/attempts` with `{"maxAttempts": 3}`, the same again, `{"maxAttempts": 1}`, then `DELETE` twice, listing the part after the third call and at the end
+- **THEN** the five responses are 200 with exactly the properties `id`, `type`, `title`, `payload`, `teacherOnly`, `hint`, `maxAttempts`, `position`, `version`, `createdAt` and `updatedAt`, `maxAttempts` is 3, 3, 1, null and null, `version` stays 1, title, payload, position and `createdAt` are unchanged and `updatedAt` is the time of each call
+- **AND** the list shows the value of the last call before it, "Dogs" keeps `maxAttempts` null and `updatedAt` T, and the `updatedAt` of the part, the lesson and the course is unchanged
+
+#### Scenario: items/R12-S2 Only a whole number from 1 to 10 is accepted
+- **GIVEN** a gap-fill item of teacher A with `maxAttempts` 4 and `updatedAt` T
+- **WHEN** teacher A sends the `PUT` with `maxAttempts` 1 and 10; then 0, 11 and -1; then `{}` and `{"maxAttempts": null}`; then 3.0, 3.5, "3", true, [], {} and 99999999999999; then no body, `{`, `[]` and `null`; then `{"maxAttempts": 2}` as `text/plain`; and last `{"maxAttempts": 5, "version": 9, "extra": true}` with the query `?maxAttempts=9&maxAttempts=x`
+- **THEN** 1 and 10 are 200 and stored; 0, 11 and -1 are 400 `VALIDATION_FAILED` with `errors` exactly `[{field: "maxAttempts", code: "INVALID_FORMAT"}]`, the next two `[{field: "maxAttempts", code: "REQUIRED"}]`, the next seven `[{field: "maxAttempts", code: "INVALID_TYPE"}]`; the next four are 400 `MALFORMED_REQUEST` with no `errors`; `text/plain` is 415; none of the refused requests changes the item; the last is 200 with `maxAttempts` 5 and `version` 1
+
+#### Scenario: items/R12-S3 A type that is not checked automatically has no limit
+- **GIVEN** teacher A with one item of each of the types theory, link, video, image, audio, embed, wordlist, free-text, voice-recording and photo-answer, all with `updatedAt` T
+- **WHEN** teacher A sends the `PUT` with `{"maxAttempts": 2}` and then the `DELETE` to each, with the clock advanced by one hour
+- **THEN** every `PUT` is 400 `VALIDATION_FAILED` with `errors` exactly `[{field: "maxAttempts", code: "INVALID_FORMAT"}]`, every `DELETE` is 200 with the item and `maxAttempts` null, and each item keeps `updatedAt` T and `maxAttempts` null
+
+#### Scenario: items/R12-S4 Only the owning teacher reaches the limit, and the checks keep their order
+- **GIVEN** teacher A with two courses, each with a lesson, a part and a gap-fill item with `maxAttempts` 2, teacher B with the same, a student, an admin and a client with no session
+- **WHEN** the student, the admin and the client send the `PUT` and the `DELETE` for A's item; teacher B sends them with A's ids, and with B's course, lesson and part and A's item, with B's course and lesson and A's part, and with B's course and A's lesson; teacher A sends them with an unknown id and with "abc" at each of the four levels, and with own ids that do not belong together at each level; teacher A sends `{"maxAttempts": 0}` to "abc" and to B's item, and `{"maxAttempts": 2}` to B's theory item
+- **THEN** the student and the admin get 403 `FORBIDDEN`, the client 401 `UNAUTHENTICATED`, "abc" 404 `NOT_FOUND` even with the invalid body, the invalid body with B's ids 400 `VALIDATION_FAILED`, and every other request the same 404 `NOT_FOUND` with no `errors` (B's theory item too, not 400); no item changes
+
+#### Scenario: items/R12-S5 The limit can be changed whatever the answers and homework are, and changes no answer
+- **GIVEN** an English and a Russian gap-fill item of teacher A, both answered by a student, the English one in an `on review` homework and in a `completed` one, the Russian one teacher-only, with teacher A's event stream and the student's open on an active session
+- **WHEN** teacher A sets `maxAttempts` 5, raises it to 10, lowers it to 1 and clears it on both items, then sets 3, and an admin reads the lessons (`admin-content` R3)
+- **THEN** every response is 200, both items keep `version` 1, the answer rows are unchanged, the teacher's results (`answers` R9) show `itemChanged` false, no stream receives an event, and the admin read shows `maxAttempts` 3
+
+#### Scenario: items/R12-S6 Other writes keep the limit, and an add never sets one
+- **GIVEN** a gap-fill item of teacher A with `maxAttempts` 3, and two own parts, lessons and courses of the same language pair
+- **WHEN** teacher A edits its payload and title, sets a hint, sets and clears the teacher-only flag, moves it to another position, to another part, to another lesson and to another course, and adds an item with the extra body field `maxAttempts` 3
+- **THEN** every response for the item shows `maxAttempts` 3, and the add is 201 with `maxAttempts` null
+
+#### Scenario: items/R12-S7 A limit set racing the teacher's deactivation is 401
+- **GIVEN** a gap-fill item of teacher A, and the test holding an uncommitted deactivation of teacher A
+- **WHEN** teacher A sends the `PUT`, the test sees it waiting and commits
+- **THEN** the response is 401 `UNAUTHENTICATED` and the item has no limit
+
+#### Scenario: items/R12-S8 A limit set racing a delete or an edit of the item loses nothing
+- **GIVEN** a gap-fill item of teacher A, the test holding its part row `FOR UPDATE`
+- **WHEN** in one run the item `DELETE` and then the limit `PUT` wait and the row is released; in two more runs the limit `PUT` and an item edit wait, in each order
+- **THEN** in the first run the delete is 204 and the `PUT` 404; in the others both are 200 and the stored item has both the new limit and the new payload

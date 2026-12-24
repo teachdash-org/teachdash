@@ -696,12 +696,13 @@ test('[web-content-structure/R14-S2] Delete pressed in the item dialog while the
     expect(lineOf(), run).toBe(
       run === 'failed while held' ? en.deleteImpact.failed : itemLine(3),
     )
-    // body text, line, banner, buttons
+    // body text, line, buttons, banner
     const order = [
       within(dialog).getByText(en.items.delete.body),
       within(dialog).getByRole('status'),
-      within(dialog).getByRole('alert'),
       keepOf(),
+      confirmOf(),
+      within(dialog).getByRole('alert'),
     ]
     for (const [index, element] of order.slice(1).entries()) {
       expect(

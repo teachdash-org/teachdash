@@ -1,5 +1,6 @@
 package com.teachdash.items.api;
 
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasSize;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -47,8 +48,14 @@ class ListItemsTest extends ItemApiTest {
 		// and every element has exactly the item properties
 		List<Map<String, Object>> elements = response.path("$");
 		for (Map<String, Object> element : elements) {
-			assertEquals(Set.of("id", "type", "title", "payload", "position", "version", "createdAt", "updatedAt"),
+			assertEquals(
+					Set.of("id", "type", "title", "payload", "teacherOnly", "hint", "maxAttempts", "position",
+							"version", "createdAt",
+							"updatedAt"),
 					element.keySet());
+			assertEquals(false, element.get("teacherOnly"));
+			assertNull(element.get("hint"));
+			assertNull(element.get("maxAttempts"));
 			// and updatedAt equals createdAt
 			assertEquals(element.get("createdAt"), element.get("updatedAt"));
 			assertEquals(created, Instant.parse((String) element.get("createdAt")));
