@@ -52,7 +52,7 @@ test.each([
     // then it is the eleventh entry (index 10), after Sorting into columns, which stays the tenth
     expect(entry).toBe(wordBoxEntry)
     expect(ITEM_TYPES.at(10)).toBe(wordBoxEntry)
-    expect(ITEM_TYPES).toHaveLength(16)
+    expect(ITEM_TYPES).toHaveLength(17)
     expect(ITEM_TYPES.at(9)?.code).toBe('sort')
     expect(ITEM_TYPES.map((item) => item.code)).toEqual([
       'theory',
@@ -71,6 +71,7 @@ test.each([
       'embed',
       'label-pictures',
       'image',
+      'audio',
     ])
 
     // and its names are the catalogue's keys and the texts of the language
@@ -126,18 +127,18 @@ test.each([
       expect(button.querySelector('svg')).not.toBeNull()
     }
 
-    // and "Questions" keeps its four entries, and the panel has sixteen buttons, Sorting into
-    // columns the fifteenth and Picture labels the last
+    // and "Questions" keeps its four entries, and the panel has seventeen buttons, Sorting into
+    // columns the sixteenth and Picture labels the last
     expect(
       within(
         within(list).getByRole('list', { name: texts.items.groups.questions }),
       ).getAllByRole('button'),
     ).toHaveLength(4)
     const all = within(list).getAllByRole('button')
-    expect(all).toHaveLength(16)
-    expect(all.indexOf(buttons[2])).toBe(7)
-    expect(all[14].textContent).toContain(texts.items.types.sort.full)
-    expect(all[15].textContent).toContain(texts.items.types.labelPictures.full)
+    expect(all).toHaveLength(17)
+    expect(all.indexOf(buttons[2])).toBe(8)
+    expect(all[15].textContent).toContain(texts.items.types.sort.full)
+    expect(all[16].textContent).toContain(texts.items.types.labelPictures.full)
 
     // and a pick of the entry reports its code and its button
     fireEvent.click(buttons[2])

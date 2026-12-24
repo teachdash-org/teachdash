@@ -1,0 +1,47 @@
+/* The Audio View in the preview box, on the lesson preview page and on the student page
+   (web-item-audio R3): the native player and, under it, the transcript, in a column. The player
+   is not restyled. */
+.view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-inline);
+  min-inline-size: 0;
+}
+
+.player {
+  display: block;
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.transcript {
+  min-inline-size: 0;
+}
+
+/* The native marker stays; the row is a touch target and the text is body text. */
+.summary {
+  min-block-size: var(--row-action-size);
+  box-sizing: border-box;
+  padding-block: calc(
+    (var(--row-action-size) - var(--text-base) * var(--line-height)) / 2
+  );
+  color: var(--color-text);
+  font-size: var(--text-base);
+  font-weight: var(--weight-strong);
+  line-height: var(--line-height);
+  cursor: pointer;
+}
+
+/* Open: the script starts one inline gap under the summary row. */
+.transcript[open] > .summary {
+  margin-block-end: var(--space-inline);
+}
+
+/* The line shown for a content with no usable file (as the Image view's). */
+.empty {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-base);
+  line-height: var(--line-height);
+  text-wrap: pretty;
+}

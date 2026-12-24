@@ -37,7 +37,7 @@ abstract class AdminContentApiTest extends ApiTest {
 	protected static final Set<String> PART_AGGREGATE_FIELDS = Set.of("id", "title", "position", "createdAt",
 			"updatedAt", "items");
 
-	protected static final Set<String> ITEM_FIELDS = Set.of("id", "type", "title", "payload", "teacherOnly",
+	protected static final Set<String> ITEM_FIELDS = Set.of("id", "type", "title", "payload", "teacherOnly", "hint",
 			"position", "version", "createdAt", "updatedAt");
 
 	protected static String courses(Object teacher) {

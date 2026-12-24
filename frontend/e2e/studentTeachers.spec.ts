@@ -204,11 +204,12 @@ for (const [code, texts] of [
       )
       expect(nameBox.height).toBeGreaterThan(40)
 
-      // the three tab-bar items are complete
+      // the four tab-bar items are complete
       const nav = page.getByRole('navigation', { name: texts.rail.label })
-      await expect(nav).toHaveAttribute('data-columns', '3')
+      await expect(nav).toHaveAttribute('data-columns', '4')
       for (const item of [
         nav.getByRole('link').first(),
+        nav.getByRole('link', { name: texts.rail.homework }),
         nav.getByRole('link').last(),
         nav.getByRole('button', { name: texts.header.profile }),
       ]) {

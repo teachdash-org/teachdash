@@ -551,6 +551,20 @@ public abstract class ApiTest {
 				.single();
 	}
 
+	/** Sets the hint of the item directly, so that setup does not depend on the endpoint. */
+	protected void setHint(UUID itemId, String hint) {
+		jdbc.sql("update items set hint = :hint where id = :id").param("hint", hint).param("id", itemId).update();
+	}
+
+	/** The stored hint of the item; null when it has none. */
+	protected String storedHint(UUID itemId) {
+		return jdbc.sql("select hint from items where id = :id")
+				.param("id", itemId)
+				.query((rs, i) -> Optional.ofNullable(rs.getString("hint")))
+				.single()
+				.orElse(null);
+	}
+
 	/** Every item row with everything a teacher write can change, for comparing before and after. */
 	protected List<String> itemSnapshot() {
 		return jdbc.sql("""

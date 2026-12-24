@@ -27,7 +27,7 @@ public abstract class StudentHomeworkApiTest extends HomeworkApiTest {
 			"title", "instruction", "dueDate", "status", "sentAt", "completedAt", "reviewComment", "reviewCommentAt",
 			"items");
 
-	protected static final Set<String> STUDENT_ITEM_KEYS = Set.of("id", "type", "title", "content", "lessonId",
+	protected static final Set<String> STUDENT_ITEM_KEYS = Set.of("id", "type", "title", "hint", "content", "lessonId",
 			"lessonTitle", "available", "state", "locked", "answer");
 
 	protected static String studentHomeworkPath() {

@@ -124,11 +124,12 @@ class MoveItemTest extends ItemApiTest {
 				.body("type", equalTo("test-note"))
 				.body("title", equalTo("Начало"))
 				.body("teacherOnly", equalTo(false))
+				.body("hint", nullValue())
 				.body("position", equalTo(3))
 				.body("version", equalTo(1));
 		assertEquals(created.plus(Duration.ofHours(1)), Instant.parse(first.path("updatedAt")));
-		// and exactly the properties id, type, title, payload, position, version, createdAt and updatedAt, createdAt T
-		assertEquals(Set.of("id", "type", "title", "payload", "teacherOnly", "position", "version", "createdAt",
+		// and exactly the properties id, type, title, payload, teacherOnly, hint, position, version, createdAt and updatedAt, createdAt T
+		assertEquals(Set.of("id", "type", "title", "payload", "teacherOnly", "hint", "position", "version", "createdAt",
 				"updatedAt"),
 				first.<Map<String, Object>>path("$").keySet());
 		assertEquals(created, Instant.parse(first.path("createdAt")));
@@ -136,6 +137,8 @@ class MoveItemTest extends ItemApiTest {
 		second.then().statusCode(200)
 				.body("payload.text", equalTo("Четыре"))
 				.body("teacherOnly", equalTo(false))
+				.body("$", hasKey("hint"))
+				.body("hint", nullValue())
 				.body("title", nullValue())
 				.body("position", equalTo(1));
 		assertEquals(created.plus(Duration.ofHours(2)), Instant.parse(second.path("updatedAt")));

@@ -1006,13 +1006,13 @@ With the UI language `ru` the course page, its dialogs and its messages SHALL sh
 
 ### Requirement: R13 The delete dialogs show the affected students
 
-The lesson, part and item delete dialogs (R7, R12, web-content-items R3) SHALL read the affected-student count (content-delete-impact R1, R2) when they open and show it in one muted line after the body text: "Counting students…" while it loads, for n ≥ 1 a sentence saying that those students lose access and the answers in the content are deleted, nothing for n = 0, and a failure line when the read fails; the count never disables Delete. The line SHALL be a polite status region.
+The lesson, part and item delete dialogs (R7, R12, web-content-items R3) SHALL read the affected-student count (content-delete-impact R1, R2) when they open and show it in one line after the body text, looking like it: "Counting students…" while it loads, for n ≥ 1 a sentence that those students lose access and the answers in the content are deleted, nothing for n = 0, and a failure line when the read fails. The count never disables Delete. The line SHALL be a polite status region.
 
 #### Scenario: web-content-structure/R13-S1 While the count loads the dialog says so and Delete stays enabled
 - **GIVEN** every count request held; the course c1 lists the lesson "Past simple", in a second run the lesson l1 holds the part "Quiz", and in a third run the item "Theory" of the part "Greetings" (item 1 of 2) is selected
 - **WHEN** the teacher presses "Delete" of "Past simple", in the second run "Delete" of "Quiz", and in the third run the editor head's "Delete"
 - **THEN** exactly one count request is sent as the dialog opens, `GET /api/teacher/courses/c1/lessons/{lessonId}/delete-impact`, `GET /api/teacher/courses/c1/lessons/l1/parts/{partId}/delete-impact` and `GET /api/teacher/courses/c1/lessons/l1/parts/{partId}/items/{itemId}/delete-impact` respectively, and no `DELETE` is sent
-- **AND** the line "Counting students…" is shown as its own paragraph after the body text (in the item dialog after the position line and the body text), before the buttons, with the muted look of the body text, no icon and no banner
+- **AND** the line "Counting students…" is shown as its own paragraph after the body text (in the item dialog after the position line and the body text), before the buttons, with the look of the body text, which is in the normal text colour and not muted (web-client R50-S2), no icon and no banner
 - **AND** "Delete lesson", "Delete part" and "Delete item" are enabled and not busy, focus is on "Keep lesson", "Keep part" and "Keep item", and the danger button is the only element of the dialog in a danger colour
 
 #### Scenario: web-content-structure/R13-S2 The count is shown in the line
@@ -1044,7 +1044,7 @@ The lesson, part and item delete dialogs (R7, R12, web-content-items R3) SHALL r
 #### Scenario: web-content-structure/R13-S6 A failed count says so and does not block the delete
 - **GIVEN** the count request answered 500, in a second run 403, in a third run a network failure, and in a fourth run 200 with a body whose `affectedStudents` is not a non-negative integer (`{}`, `{"affectedStudents": -1}`, `{"affectedStudents": "3"}`, `{"affectedStudents": 1.5}`)
 - **WHEN** the teacher opens the lesson, the part and the item delete dialog
-- **THEN** the line reads "Could not count the students who see this." in the place of "Counting students…", with the same muted look, no icon, no banner, no danger colour and no `role="alert"`, and no second count request is sent while the dialog stays open
+- **THEN** the line reads "Could not count the students who see this." in the place of "Counting students…", with the same look, no icon, no banner, no danger colour and no `role="alert"`, and no second count request is sent while the dialog stays open
 - **AND** the delete button is enabled, focus stays on the safe button, and confirming sends one `DELETE` and runs the delete as R7-S8, R12-S3 and web-content-items/R3-S17 say
 - **AND** at 1280 and at 360 CSS px the buttons are where they were while "Counting students…" was shown
 
@@ -1080,7 +1080,7 @@ The count SHALL be read on every open of a delete dialog and never cached, and t
 - **GIVEN** the count request held and the delete answered 500
 - **WHEN** in each of the three delete dialogs the teacher presses the delete button while "Counting students…" is shown, the count answers 200 with 3 while the delete runs, and then the delete answers 500; in a second run the count answers 500 while the delete runs; in a third run the count answers 200 with 3 only after the delete has failed
 - **THEN** while the delete runs the line still reads "Counting students…"
-- **AND** after the delete's 500 the dialog stays open with the error banner of R7-S9, R12-S6 and web-content-items/R3-S20, and the line reads the count sentence of R13-S2 in the first and third runs and "Could not count the students who see this." in the second, in the order body text, line, banner, buttons
+- **AND** after the delete's 500 the dialog stays open with the error banner of R7-S9, R12-S6 and web-content-items/R3-S20, and the line reads the count sentence of R13-S2 in the first and third runs and "Could not count the students who see this." in the second, in the order body text, line, buttons, banner
 - **AND** the delete button is enabled again, focus is on "Keep lesson" and "Keep part" as today and on "Delete item" (web-content-items/R3-S20) and does not move when the answer is applied, and confirming again sends a second `DELETE` and no second count request
 
 #### Scenario: web-content-structure/R14-S3 A count 404 held during a failed delete runs the gone path once

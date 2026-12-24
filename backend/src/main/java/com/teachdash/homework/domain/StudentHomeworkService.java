@@ -88,6 +88,7 @@ public class StudentHomeworkService {
 				item.type(),
 				item.title(),
 				projection == null ? null : projection.content(),
+				projection == null ? null : projection.hint(),
 				item.lessonId(),
 				item.lessonTitle(),
 				row.available(),

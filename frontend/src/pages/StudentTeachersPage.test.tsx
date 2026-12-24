@@ -327,9 +327,13 @@ test('[web-student-teachers/R1-S6] The name wraps inside its line', async () => 
   const name = await screen.findByText(long)
   // jsdom has no layout: the rule that wraps is read from the class
   expect(name.className).toContain('wrap')
+  const nav = screen.getByRole('navigation', { name: en.rail.label })
+  expect(nav.dataset.columns).toBe('4')
   expect(
-    screen.getByRole('navigation', { name: en.rail.label }).dataset.columns,
-  ).toBe('3')
+    within(nav)
+      .getByRole('link', { name: en.rail.homework })
+      .getAttribute('href'),
+  ).toBe('/student/homework')
 })
 
 test('[web-student-teachers/R1-S7] Only a student reaches the page', async () => {

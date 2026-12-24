@@ -108,7 +108,7 @@ public class ItemService {
 		UUID id = UUID.randomUUID();
 		ItemRepository.Stored stored = items.insertAtEnd(id, teacherId, partId, type.code(), title, payloadJson, now);
 		items.replaceMedia(id, mediaIds(mediaRefs));
-		return new Item(id, type.code(), stored.title(), stored.payload(), false, stored.position(), 1, now, now);
+		return new Item(id, type.code(), stored.title(), stored.payload(), false, null, stored.position(), 1, now, now);
 	}
 
 	@Transactional
@@ -236,6 +236,22 @@ public class ItemService {
 			events.publishEvent(new LessonContentDeleted(lessonId));
 		}
 		log.info("Item teacher-only set: teacher={} item={} value={}", teacherId, itemId, teacherOnly);
+		return updated;
+	}
+
+	/** A null hint clears it. */
+	@Transactional
+	public Item setHint(
+			UUID teacherId,
+			UUID courseId,
+			UUID lessonId,
+			UUID partId,
+			UUID itemId,
+			String hint) {
+		lockForWrite(teacherId, courseId, lessonId, partId);
+		Instant now = clock.instant().truncatedTo(ChronoUnit.MILLIS);
+		Item updated = items.setHint(itemId, partId, teacherId, hint, now).orElseThrow(ApiException::notFound);
+		log.info("Item hint {}: teacher={} item={}", hint == null ? "cleared" : "set", teacherId, itemId);
 		return updated;
 	}
 

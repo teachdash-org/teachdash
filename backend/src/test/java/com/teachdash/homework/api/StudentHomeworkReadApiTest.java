@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 
@@ -153,6 +154,7 @@ class StudentHomeworkReadApiTest extends StudentHomeworkApiTest {
 		assertEquals(3, items.size());
 		for (JsonNode item : items) {
 			assertEquals(STUDENT_ITEM_KEYS, keysOf(item));
+			assertTrue(item.get("hint").isNull());
 			assertTrue(item.get("available").asBoolean());
 		}
 		assertEquals(List.of(forest.toString(), voice.toString(), house.toString()),
@@ -169,7 +171,7 @@ class StudentHomeworkReadApiTest extends StudentHomeworkApiTest {
 				List.of(items.get(0).get("lessonTitle").asString(), items.get(1).get("lessonTitle").asString(),
 						items.get(2).get("lessonTitle").asString()));
 		assertTrue(items.get(1).get("title").isNull());
-		// and id, type, title and content equal the student's lesson read, and the content of "Лес" holds no accepted answers
+		// and id, type, title, hint and content equal the student's lesson read, and the content of "Лес" holds no accepted answers
 		assertSameAsLesson(items.get(0), lessonItem(fableLesson, forest));
 		assertSameAsLesson(items.get(1), lessonItem(taleLesson, voice));
 		assertSameAsLesson(items.get(2), lessonItem(taleLesson, house));
@@ -185,7 +187,7 @@ class StudentHomeworkReadApiTest extends StudentHomeworkApiTest {
 	@Test
 	@DisplayName("[homework/R4-S3] An item of a closed lesson is listed without content and without answer, and counts as answered in the list")
 	void anItemOfAClosedLessonIsListedWithoutContentAndAnswer() {
-		// given a logged-in student "Anna Smith" assigned to the course "English B1" of teacher A, the lessons "Greetings" and "Articles" with a gap-fill item each, both answered by Anna
+		// given a logged-in student "Anna Smith" assigned to the course "English B1" of teacher A, the lessons "Greetings" and "Articles" with a gap-fill item with a hint each, both answered by Anna
 		UUID teacher = createTeacher("a@example.com", TEACHER_PASSWORD);
 		UUID course = createCourse(teacher, "English B1", "en", "en");
 		UUID anna = assignedStudent(teacher, course, "Anna Smith", "anna@example.com");
@@ -195,6 +197,8 @@ class StudentHomeworkReadApiTest extends StudentHomeworkApiTest {
 		createAccess(course, anna, articles);
 		UUID hello = createGapFillItem(teacher, createPart(teacher, greetings, "Hello", 1), "Hello", 1, 1, gap("cat"));
 		UUID article = createGapFillItem(teacher, createPart(teacher, articles, "A", 1), "Article", 1, 1, gap("cat"));
+		setHint(hello, "Say it to a friend");
+		setHint(article, "Count the nouns");
 		createAnswer(anna, hello, "correct", "[\"cat\"]");
 		createAnswer(anna, article, "wrong", "[\"dog\"]");
 		// and a returned homework of hers holding both items, "Greetings" done and "Articles" redo
@@ -216,13 +220,16 @@ class StudentHomeworkReadApiTest extends StudentHomeworkApiTest {
 		createAccess(course, anna, articles);
 		Response openedRead = readHomework(client, homework);
 
-		// then the first read has two items, the first available with its content and answer
+		// then the first read has two items, the first available with its hint, content and answer
 		JsonNode closed = okHomework(closedRead).get("items");
 		assertEquals(2, closed.size());
 		assertTrue(closed.get(0).get("available").asBoolean());
+		assertEquals(STUDENT_ITEM_KEYS, keysOf(closed.get(0)));
+		assertEquals("Say it to a friend", closed.get(0).get("hint").asString());
+		assertEquals(lessonItem(greetingsLesson, hello).get("hint"), closed.get(0).get("hint"));
 		assertEquals(lessonItem(greetingsLesson, hello).get("content"), closed.get(0).get("content"));
 		assertEquals(entryOf(greetingsAnswers, hello), closed.get(0).get("answer"));
-		// and the second keeps id, type, title, lessonId and lessonTitle, with no content, no answer, state redo and locked false
+		// and the second keeps id, type, title, lessonId and lessonTitle, with no hint, no content, no answer, state redo and locked false
 		JsonNode second = closed.get(1);
 		assertEquals(STUDENT_ITEM_KEYS, keysOf(second));
 		assertEquals(article.toString(), second.get("id").asString());
@@ -231,6 +238,7 @@ class StudentHomeworkReadApiTest extends StudentHomeworkApiTest {
 		assertEquals(articles.toString(), second.get("lessonId").asString());
 		assertEquals("Articles", second.get("lessonTitle").asString());
 		assertFalse(second.get("available").asBoolean());
+		assertTrue(second.get("hint").isNull());
 		assertTrue(second.get("content").isNull());
 		assertTrue(second.get("answer").isNull());
 		assertEquals("redo", second.get("state").asString());
@@ -239,17 +247,97 @@ class StudentHomeworkReadApiTest extends StudentHomeworkApiTest {
 		JsonNode entry = okList(list, 1).get(0);
 		assertEquals(2, entry.get("itemCount").asInt());
 		assertEquals(2, entry.get("answeredCount").asInt());
-		// and after the lesson is opened again the second item has available true, its content and its answer
+		// and after the lesson is opened again the second item has available true, its hint, content and answer
 		JsonNode reopened = okHomework(openedRead).get("items").get(1);
 		assertTrue(reopened.get("available").asBoolean());
+		assertEquals("Count the nouns", reopened.get("hint").asString());
+		assertEquals(lessonItem(articlesLesson, article).get("hint"), reopened.get("hint"));
 		assertEquals(lessonItem(articlesLesson, article).get("content"), reopened.get("content"));
 		assertEquals(entryOf(articlesAnswers, article), reopened.get("answer"));
+	}
+
+	@Test
+	@DisplayName("[homework/R4-S7] The student's homework items carry the hints, the teacher's reads do not")
+	void theStudentsHomeworkItemsCarryTheHintsAndTheTeachersReadsDoNot() {
+		// given a student of teacher A with an English and a Russian homework of open lessons, each with hinted items and one without a hint
+		UUID teacher = createTeacher("a@example.com", TEACHER_PASSWORD);
+		UUID english = createCourse(teacher, "English B1", "en", "en");
+		UUID russian = createCourse(teacher, "Литература 9 класс", "ru", null);
+		UUID anna = assignedStudent(teacher, english, "Anna Smith", "anna@example.com");
+		assignCourse(russian, anna);
+		Hinted englishHomework = hintedHomework(teacher, english, anna, "Think of the article", "Look at the verb");
+		Hinted russianHomework = hintedHomework(teacher, russian, anna, "Вспомните падеж", "Найдите сказуемое");
+		TestClient student = loggedInAs("anna@example.com");
+		TestClient teacherClient = loggedInAs("a@example.com");
+
+		// when the student reads both homeworks and the lessons, and teacher A reads both homeworks
+		List<Hinted> both = List.of(englishHomework, russianHomework);
+		List<Response> studentReads = both.stream().map(h -> readHomework(student, h.homework())).toList();
+		List<Response> lessonReads = both.stream().map(h -> read(student, h.course(), h.lesson())).toList();
+		List<Response> teacherReads = both.stream()
+				.map(h -> teacherClient.get(homeworkPath(h.course(), anna, h.homework())))
+				.toList();
+
+		// then the items of teacher A's reads have no hint property
+		for (Response response : teacherReads) {
+			assertEquals(200, response.statusCode(), response.asString());
+			JsonNode items = tree(response).get("items");
+			assertEquals(3, items.size());
+			for (JsonNode item : items) {
+				assertEquals(HOMEWORK_READ_ITEM_KEYS, keysOf(item));
+			}
+		}
+		// and each student item's hint equals the one of the lesson read, the stored text or null
+		for (int i = 0; i < both.size(); i++) {
+			Hinted hinted = both.get(i);
+			JsonNode items = okHomework(studentReads.get(i)).get("items");
+			JsonNode lesson = tree(lessonReads.get(i));
+			assertEquals(hinted.items().size(), items.size());
+			for (int k = 0; k < items.size(); k++) {
+				JsonNode item = items.get(k);
+				UUID id = hinted.items().get(k);
+				String hint = hinted.hints().get(k);
+				assertEquals(STUDENT_ITEM_KEYS, keysOf(item));
+				assertEquals(id.toString(), item.get("id").asString());
+				if (hint == null) {
+					assertTrue(item.get("hint").isNull());
+				}
+				else {
+					assertEquals(hint, item.get("hint").asString());
+				}
+				assertEquals(lessonItem(lesson, id).get("hint"), item.get("hint"));
+			}
+		}
+	}
+
+	/** A homework with its course, lesson, items in position order and their hints, null for none. */
+	private record Hinted(
+			UUID course,
+			UUID lesson,
+			UUID homework,
+			List<UUID> items,
+			List<String> hints) {
+	}
+
+	/** An open lesson of three items, the first and the last with a hint, and a new homework holding them. */
+	private Hinted hintedHomework(UUID teacher, UUID course, UUID student, String first, String last) {
+		UUID lesson = createLesson(teacher, course, "Lesson", 1);
+		createAccess(course, student, lesson);
+		UUID part = createPart(teacher, lesson, "Part", 1);
+		UUID one = createGapFillItem(teacher, part, "One", 1, 1, gap("cat"));
+		UUID two = createGapFillItem(teacher, part, "Two", 2, 1, gap("cat"));
+		UUID three = createGapFillItem(teacher, part, "Three", 3, 1, gap("cat"));
+		setHint(one, first);
+		setHint(three, last);
+		UUID homework = homeworkOf(teacher, course, student, "new", one, two, three);
+		return new Hinted(course, lesson, homework, List.of(one, two, three), Arrays.asList(first, null, last));
 	}
 
 	private static void assertSameAsLesson(JsonNode item, JsonNode lessonItem) {
 		assertEquals(lessonItem.get("id"), item.get("id"));
 		assertEquals(lessonItem.get("type"), item.get("type"));
 		assertEquals(lessonItem.get("title"), item.get("title"));
+		assertEquals(lessonItem.get("hint"), item.get("hint"));
 		assertEquals(lessonItem.get("content"), item.get("content"));
 	}
 }

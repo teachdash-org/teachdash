@@ -9,6 +9,7 @@ public record StudentHomeworkItem(
 		String type,
 		String title,
 		Object content,
+		String hint,
 		UUID lessonId,
 		String lessonTitle,
 		boolean available,

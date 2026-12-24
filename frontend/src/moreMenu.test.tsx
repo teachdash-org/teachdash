@@ -348,7 +348,7 @@ test('[web-client/R47-S4] The real role lists show no More', async () => {
       'STUDENT',
       '/student',
       en.cabinet.student,
-      [en.rail.home, en.rail.teachers],
+      [en.rail.home, en.rail.homework, en.rail.teachers],
     ],
   ] as const) {
     // given a narrow page with the role's own links

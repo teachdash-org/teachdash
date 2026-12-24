@@ -71,6 +71,25 @@
   color: var(--color-text-muted);
 }
 
+.homework {
+  align-items: flex-start;
+}
+
+.lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-adjacent);
+}
+
+.title,
+.overdue {
+  font-weight: var(--weight-strong);
+}
+
+.meta {
+  color: var(--color-text-muted);
+}
+
 @media (hover: hover) {
   .link:hover {
     background: var(--color-surface-sunken);

@@ -77,12 +77,12 @@ Lets a student list the courses assigned to them and the lessons of an assigned 
 - **THEN** the teacher's and the admin's responses are 403 `FORBIDDEN`, the client's responses are 401 `UNAUTHENTICATED`, in both calls, none is a 404, and the second student's response is 401 `UNAUTHENTICATED`
 
 ### Requirement: R3 A student reads an open lesson
-`GET /api/student/courses/{courseId}/lessons/{lessonId}` SHALL return 200 for a lesson open for the student: `{id, title, parts}`, parts `{id, title, items}`, items `{id, type, title, content}`, in position order, nothing else; no teacher-only item, its part stays. `content` SHALL be the type's student view, so answers are never sent. The response SHALL have `no-store` in `Cache-Control`. An item that cannot be projected makes it 500 `INTERNAL_ERROR` with no stored value in body or log.
+`GET /api/student/courses/{courseId}/lessons/{lessonId}` SHALL return 200 for a lesson open for the student: `{id, title, parts}`, parts `{id, title, items}`, items `{id, type, title, hint, content}`, in position order, nothing else; no teacher-only item, its part stays. `content` SHALL be the type's student view, so answers are never sent. The response SHALL have `no-store` in `Cache-Control`. An item that cannot be projected makes it 500 `INTERNAL_ERROR` with no stored value in body or log.
 
 #### Scenario: student-content/R3-S1 An English lesson is returned in position order with the exact properties
 - **GIVEN** a logged-in student "Anna Smith" assigned to the course "English B1" (instruction "en", target "en") of teacher A, the lesson "Greetings" open for her, with the parts "Hello" (position 1) and "Goodbye" (position 2) created in the order "Goodbye", "Hello" and then "Hello" moved to position 1, "Hello" holding a theory item "Rule" and a link item without a title, "Goodbye" holding one item, and another lesson "Food" of the course that is closed
 - **WHEN** Anna reads "Greetings"
-- **THEN** the response is 200 with a `Cache-Control` containing `no-store`; its properties are exactly `id`, `title` and `parts`; the parts are "Hello" then "Goodbye", each with exactly `id`, `title` and `items`; the items of "Hello" are in position order, each with exactly `id`, `type`, `title` and `content`, the item title "Rule" is present and the title of the link item is present and null; there is no `position`, `createdAt`, `updatedAt`, `version`, `teacherId`, `courseId` or `payload` anywhere in the body; and nothing about "Food" appears
+- **THEN** the response is 200 with a `Cache-Control` containing `no-store`; its properties are exactly `id`, `title` and `parts`; the parts are "Hello" then "Goodbye", each with exactly `id`, `title` and `items`; the items of "Hello" are in position order, each with exactly `id`, `type`, `title`, `hint` and `content`, `hint` is null in each, the item title "Rule" is present and the title of the link item is present and null; there is no `position`, `createdAt`, `updatedAt`, `version`, `teacherId`, `courseId` or `payload` anywhere in the body; and nothing about "Food" appears
 
 #### Scenario: student-content/R3-S2 A Russian lesson with Cyrillic content is returned unchanged
 - **GIVEN** a logged-in student "Анна Иванова" assigned to the course "Литература 9 класс" (instruction "ru", no target) of teacher A, the lesson "Басни Крылова" open for her, with the part "Ворона и лисица" holding a theory item "Сыр" whose text is Cyrillic
@@ -113,6 +113,11 @@ Lets a student list the courses assigned to them and the lessons of an assigned 
 - **GIVEN** an open lesson with a valid item and a hidden item whose stored payload its type cannot project, written directly to the database
 - **WHEN** the student reads the lesson
 - **THEN** the response is 200 with the valid item only
+
+#### Scenario: student-content/R3-S8 The hint is sent in the lesson and in both share previews
+- **GIVEN** an open English lesson and an open Russian lesson, each with an item with a hint (the Russian one in Cyrillic), an item without a hint and a teacher-only item with a distinctive hint, and teacher B with a course link and a lesson link to them
+- **WHEN** the student reads each lesson and teacher B previews each through both links (content-sharing R4, R5)
+- **THEN** every response is 200, the `hint` of each visible item is exactly the stored text or null, and the distinctive hint of the teacher-only item appears in no body
 
 ### Requirement: R4 A student reads only what is open for them
 The same endpoint SHALL return 404 `NOT_FOUND` with no `errors` property and a `Cache-Control` containing `no-store` for every lesson that is not open for the logged-in student (closed, unassigned, foreign, of another course, unknown or malformed id, removed student, deactivated teacher), without any name or title of the hidden content. A teacher or admin gets 403 `FORBIDDEN` and no session gets 401 `UNAUTHENTICATED`, both before the 404.

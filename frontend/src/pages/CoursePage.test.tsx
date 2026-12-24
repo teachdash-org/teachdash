@@ -2099,10 +2099,11 @@ test('[web-content-structure/R14-S2] Delete pressed while the count loads, and t
       body.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
     expect(
-      line.compareDocumentPosition(banner) & Node.DOCUMENT_POSITION_FOLLOWING,
+      line.compareDocumentPosition(confirmOf(dialog)) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
     expect(
-      banner.compareDocumentPosition(confirmOf(dialog)) &
+      confirmOf(dialog).compareDocumentPosition(banner) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
     expect(confirmOf(dialog).disabled).toBe(false)

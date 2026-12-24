@@ -33,7 +33,7 @@
 # To add a capability whose tests are frontend tests, put its name in the list below.
 # Forgetting it shows up as MISSING, never as a false pass.
 # Every frontend change does this for its own capability (`openspec/config.yaml`, tasks).
-FRONTEND_CAPABILITIES="web-client web-auth web-admin-teachers web-profile web-content-structure web-teacher-students web-student-teachers web-course-students web-student-content web-content-items web-item-dropdown web-item-matching web-item-test web-item-numeric web-item-free-text web-item-true-false web-item-reorder web-item-sort web-item-label-pictures web-item-word-box web-item-video web-item-link web-item-embed web-item-image web-media web-homework"
+FRONTEND_CAPABILITIES="web-client web-auth web-admin-teachers web-profile web-content-structure web-teacher-students web-student-teachers web-course-students web-student-content web-content-items web-item-dropdown web-item-matching web-item-test web-item-numeric web-item-free-text web-item-true-false web-item-reorder web-item-sort web-item-label-pictures web-item-word-box web-item-video web-item-link web-item-embed web-item-image web-item-audio web-media web-homework"
 set -euo pipefail
 
 strict="${COVERAGE_STRICT:-}"

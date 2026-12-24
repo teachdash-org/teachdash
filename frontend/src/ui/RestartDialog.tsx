@@ -3,8 +3,6 @@ import { useTranslation } from 'react-i18next'
 import { ApiError } from '../api/client'
 import { Button } from './Button'
 import { Dialog, DialogActions } from './Dialog'
-import { StatusMessage } from './StatusMessage'
-import { Text } from './Text'
 import { useRefocusAfterError, useSubmit } from './useSubmit'
 
 // The texts of each kind. The body is a list of paragraphs, so a later change adds one by
@@ -89,6 +87,8 @@ export function RestartDialog({
   return (
     <Dialog
       title={t(text.title)}
+      body={text.body.map((key) => t(key))}
+      error={message}
       returnFocusTo={opener}
       fallbackFocus={fallbackFocus}
       initialFocus={keep}
@@ -98,10 +98,6 @@ export function RestartDialog({
       onClose={onCancel}
       busy={submitting}
     >
-      {text.body.map((key) => (
-        <Text key={key}>{t(key)}</Text>
-      ))}
-      {message ? <StatusMessage tone="danger">{message}</StatusMessage> : null}
       <DialogActions>
         <Button
           ref={keep}

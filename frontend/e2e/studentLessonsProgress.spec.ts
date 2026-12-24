@@ -355,6 +355,7 @@ test('[web-student-content/R13-S3] Keyboard order and focus are those of the pag
   const order = names.flatMap((title) => [
     en.lessonResults.actionFor.replace('{{title}}', title),
     en.lessonAccess.open.actionFor.replace('{{title}}', title),
+    en.lessonAccess.allStudents.actionFor.replace('{{title}}', title),
   ])
   for (const width of [1280, 800]) {
     await page.setViewportSize({ width, height: 900 })
@@ -367,10 +368,10 @@ test('[web-student-content/R13-S3] Keyboard order and focus are those of the pag
     for (let step = 0; step < 40; step++) {
       await page.keyboard.press('Tab')
       seen.push(await focusedName(page))
-      if (seen.includes(order[3])) break
+      if (seen.includes(order[5])) break
     }
     const first = seen.indexOf(order[0])
-    expect(seen.slice(first, first + 4), seen.join(' | ')).toEqual(order)
+    expect(seen.slice(first, first + 6), seen.join(' | ')).toEqual(order)
     // no count or total is a stop
     for (const entry of seen) {
       expect(entry).not.toMatch(/^(Correct|Not correct|Not answered|Waiting)/)

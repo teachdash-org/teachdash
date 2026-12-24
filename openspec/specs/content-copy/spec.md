@@ -6,7 +6,7 @@ Lets a teacher copy one own lesson, with its parts and items in order, into an o
 ## Requirements
 
 ### Requirement: R1 A teacher copies an own lesson into an own course
-`POST /api/teacher/courses/{courseId}/lessons/copy` with `{sourceLessonId}` SHALL deep-copy one own lesson, with its parts and items in order, to the end of the caller's course (the same course is allowed) and return 201 with the lesson-create body. The copy keeps titles (also none), item type, payload and `teacherOnly`; ids are new, item version is 1. Media is reused and stays served after the original is deleted. The copy is independent of the original. Nothing student-related is copied.
+`POST /api/teacher/courses/{courseId}/lessons/copy` with `{sourceLessonId}` SHALL deep-copy one own lesson, with its parts and items in order, to the end of the caller's course (the same course is allowed) and return 201 with the lesson-create body. The copy keeps titles (also none), type, payload, `teacherOnly` and `hint`; ids are new, item version is 1. Media is reused and stays served after the original is deleted. The copy is independent of the original. Nothing student-related is copied.
 
 #### Scenario: content-copy/R1-S1 Copy an English lesson into another course
 - **GIVEN** a logged-in teacher A with the courses "English B1" (instruction "en", target "en") and "English B2" (instruction "en", target "en"), where "English B2" has the lesson "Intro", and "English B1" has the lesson "Present Simple" with the part "Warm-up" holding the items "true-false" (with the title "Is it true?") and "free-text" (with no title) in this order and the part "Practice" holding one "gap-fill" item, with payloads as stored
@@ -42,6 +42,11 @@ Lets a teacher copy one own lesson, with its parts and items in order, into an o
 - **GIVEN** an English and a Russian lesson of teacher A, each with a hidden item between two visible ones
 - **WHEN** teacher A copies each, then clears the flag on the copy of the English one
 - **THEN** each copy lists its items in the same positions with the same `teacherOnly` values, and the original item stays hidden
+
+#### Scenario: content-copy/R1-S8 A copy keeps the hints, and its hints are its own
+- **GIVEN** an English and a Russian lesson of teacher A, each with an item with a hint (the Russian one in Cyrillic) and an item without one
+- **WHEN** teacher A copies each, lists the copies, then replaces the hint on the copy of the English one and clears it on the copy of the Russian one
+- **THEN** each copy lists the same `hint` values, null included, as its original at the same positions, and after the changes both originals keep their hints
 
 ### Requirement: R2 A copy is refused unless the caller owns both ends and the language pairs match
 The copy endpoint SHALL refuse a request without writing anything. Checks run in order: CSRF and role (403), deactivated (401), malformed course id (404), input (400), unknown or foreign target course (404), unknown or foreign source lesson (404), language pair mismatch (409 `LANGUAGE_PAIR_MISMATCH`), target at the lesson limit (409 `LESSON_LIMIT_REACHED`). Pairs match when instruction languages are equal and target languages are equal, two missing targets being equal.

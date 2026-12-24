@@ -50,10 +50,11 @@ class ReadWordlistLessonTest extends StudentContentApiTest {
 
 		// then the response is 200 with no-store
 		response.then().statusCode(200).header("Cache-Control", containsString("no-store"));
-		// and the wordlist item has exactly the properties id, type, title and content
+		// and the wordlist item has exactly the properties id, type, title, hint and content
 		Map<String, Object> item = response.jsonPath().getMap("parts[0].items[1]");
 		assertEquals("wordlist", item.get("type"));
-		assertEquals(Set.of("id", "type", "title", "content"), item.keySet());
+		assertEquals(Set.of("id", "type", "title", "hint", "content"), item.keySet());
+		assertEquals(null, item.get("hint"));
 		assertEquals("Fruit words", item.get("title"));
 		// and the content is the stored payload, the rows in the stored order, each row with exactly word and translation
 		assertEquals(stored, item.get("content"));

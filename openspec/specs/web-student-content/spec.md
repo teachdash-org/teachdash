@@ -60,7 +60,7 @@ keyboard.
 - **GIVEN** a course title of 200 characters without spaces and two ordinary titles
 - **WHEN** `/student` is shown 360 and 320 CSS px wide in English and Russian, with the tab bar below
 - **THEN** the long title wraps inside its row and is not clipped, the rows form a full-width band with dividers, and the page has no horizontal scroll
-- **AND** the tab bar shows three items on one row with Home («Главная») current (web-client R36-S2)
+- **AND** the tab bar shows four items on one row with Home («Главная») current (web-client R36-S2)
 
 #### Scenario: web-student-content/R1-S9 Only a student reaches the list, and a session end is handled
 - **GIVEN** a logged-in admin, a logged-in teacher and a signed-out visitor, one at a time, and a student whose "Try again" gets 401
@@ -567,7 +567,7 @@ An answered item that is not locked SHALL have a muted "Answer again" button aft
 #### Scenario: web-student-content/R8-S5 A failed delete shows its error in the dialog and keeps focus there
 - **GIVEN** the dialog of R8-S2 open, the `DELETE` answering 500, and in a second run failing at the network
 - **WHEN** the student confirms
-- **THEN** in each run the dialog stays open and shows a danger message "The answer could not be removed. Try again." (Russian «Не удалось удалить ответ. Попробуйте ещё раз.») with `role="alert"` between its text and its buttons, with no server text, the danger button is idle again with its label "Answer again" and focus is on it, and "Cancel" and the head close button are enabled
+- **THEN** in each run the dialog stays open and shows a danger message "The answer could not be removed. Try again." (Russian «Не удалось удалить ответ. Попробуйте ещё раз.») with `role="alert"` below its buttons, with no server text, the danger button is idle again with its label "Answer again" and focus is on it, and "Cancel" and the head close button are enabled
 - **AND** the item behind the dialog is unchanged, and a second press on the danger button clears the message and sends the request again; its 204 ends as R8-S4 says
 
 #### Scenario: web-student-content/R8-S6 A 404 on the delete is read again to tell a closed lesson from a lost item
@@ -626,7 +626,7 @@ The lesson page SHALL have a muted "Start the lesson again" button after its las
 #### Scenario: web-student-content/R9-S4 A failed delete shows its error in the dialog and keeps focus there
 - **GIVEN** the dialog of R9-S2 open, the `DELETE` answering 500, in a second run failing at the network, in a third run answering 404 while the lesson read answers 200, in a fourth run answering 404 while the lesson read answers 404, and in a fifth run answering 404 while the lesson read fails with a server error
 - **WHEN** the student confirms
-- **THEN** in the first, second and fifth runs the dialog stays open and shows the danger message "The answers could not be removed. Try again." (Russian «Не удалось удалить ответы. Попробуйте ещё раз.») with `role="alert"` between its text and its buttons, with no server text, and focus is on the danger button, which is idle again with its label; nothing behind the dialog has changed, and a second press sends the request again
+- **THEN** in the first, second and fifth runs the dialog stays open and shows the danger message "The answers could not be removed. Try again." (Russian «Не удалось удалить ответы. Попробуйте ещё раз.») with `role="alert"` below its buttons, with no server text, and focus is on the danger button, which is idle again with its label; nothing behind the dialog has changed, and a second press sends the request again
 - **AND** in the third run the dialog closes, the lesson and the answers are read again as "Reload" does (R4-S11), and focus is on the h1
 - **AND** in the fourth run the dialog is gone and the page shows the not-available state of R3-S9, with focus on the h1
 

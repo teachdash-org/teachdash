@@ -343,7 +343,8 @@ class ImageItemTest extends ItemApiTest {
 		// then the response is 200 and the item has exactly id, type "image", title "Bus" and the content with the url, caption and alt
 		response.then().statusCode(200);
 		Map<String, Object> read = response.path("parts[0].items[0]");
-		assertEquals(Set.of("id", "type", "title", "content"), read.keySet());
+		assertEquals(Set.of("id", "type", "title", "hint", "content"), read.keySet());
+		assertEquals(null, read.get("hint"));
 		assertEquals("image", read.get("type"));
 		assertEquals("Bus", read.get("title"));
 		assertEquals(Map.of("url", "/api/media/" + f1, "caption", "A red bus", "alt", "Red bus"), read.get("content"));

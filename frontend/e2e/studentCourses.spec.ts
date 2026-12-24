@@ -206,14 +206,20 @@ for (const [code, texts] of [
       }
       await expect(rows.first()).toHaveCSS('border-top-left-radius', '0px')
 
-      // the tab bar has three items on one row, Home current
+      // the tab bar has four items on one row, Home current
       const nav = page.getByRole('navigation', { name: texts.rail.label })
-      await expect(nav).toHaveAttribute('data-columns', '3')
+      await expect(nav).toHaveAttribute('data-columns', '4')
       await expect(nav.locator('[aria-current="page"]')).toHaveText(
         texts.rail.home,
       )
+      await expect(nav.getByRole('link')).toHaveText([
+        texts.rail.home,
+        texts.rail.homework,
+        texts.rail.teachers,
+      ])
       const items = [
         nav.getByRole('link').first(),
+        nav.getByRole('link', { name: texts.rail.homework }),
         nav.getByRole('link').last(),
         nav.getByRole('button', { name: texts.header.profile }),
       ]

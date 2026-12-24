@@ -147,7 +147,13 @@ export function DataTableRow({
   const [primary, ...others] = columns
   return (
     <>
-      <tr role="row" className={cx(styles.row, !!follow && styles.hasFollow)}>
+      {/* `data-hover-row`: this row has a hover fill, so `Button.module.css` gives a quiet
+          control in it another one. The follow row has none. */}
+      <tr
+        role="row"
+        className={cx(styles.row, !!follow && styles.hasFollow)}
+        data-hover-row
+      >
         <td role="cell" className={cx(styles.primary, areas[primary.narrow])}>
           <div
             className={cx(styles.nameLine, position != null && styles.numbered)}

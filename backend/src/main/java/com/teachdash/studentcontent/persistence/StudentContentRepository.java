@@ -20,7 +20,8 @@ public class StudentContentRepository {
 			UUID itemId,
 			String type,
 			String itemTitle,
-			String payload) {
+			String payload,
+			String hint) {
 	}
 
 	/** One item with the language its course teaches, null without one. */
@@ -29,6 +30,7 @@ public class StudentContentRepository {
 			String type,
 			String itemTitle,
 			String payload,
+			String hint,
 			String targetLanguage) {
 	}
 
@@ -48,7 +50,7 @@ public class StudentContentRepository {
 	private static final String LESSON_SELECT = """
 			select l.id as lesson_id, l.title as lesson_title,
 			       p.id as part_id, p.title as part_title,
-			       i.id as item_id, i.type, i.title as item_title, i.payload::text as payload
+			       i.id as item_id, i.type, i.title as item_title, i.payload::text as payload, i.hint
 			from lessons l
 			""";
 
@@ -65,10 +67,12 @@ public class StudentContentRepository {
 			rs.getObject("item_id", UUID.class),
 			rs.getString("type"),
 			rs.getString("item_title"),
-			rs.getString("payload"));
+			rs.getString("payload"),
+			rs.getString("hint"));
 
 	private static final String ITEM_SELECT = """
-			select i.id as item_id, i.type, i.title as item_title, i.payload::text as payload, c.target_language
+			select i.id as item_id, i.type, i.title as item_title, i.payload::text as payload, i.hint,
+			       c.target_language
 			from lessons l
 			join courses c on c.id = l.course_id
 			join parts p on p.lesson_id = l.id
@@ -80,6 +84,7 @@ public class StudentContentRepository {
 			rs.getString("type"),
 			rs.getString("item_title"),
 			rs.getString("payload"),
+			rs.getString("hint"),
 			rs.getString("target_language"));
 
 	private final JdbcClient jdbc;

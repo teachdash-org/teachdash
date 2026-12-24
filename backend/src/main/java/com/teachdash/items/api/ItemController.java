@@ -27,6 +27,7 @@ import com.teachdash.items.api.dto.EditItemRequest;
 import com.teachdash.items.api.dto.ItemResponse;
 import com.teachdash.items.api.dto.MoveItemRequest;
 import com.teachdash.items.api.dto.MoveItemToPartRequest;
+import com.teachdash.items.api.dto.SetItemHintRequest;
 import com.teachdash.items.domain.ItemPayloadValidator;
 import com.teachdash.items.domain.ItemService;
 import com.teachdash.items.domain.ItemType;
@@ -122,6 +123,29 @@ class ItemController {
 			Principal principal) {
 		UUID teacherId = UUID.fromString(principal.getName());
 		return ItemResponse.from(items.setTeacherOnly(teacherId, courseId, lessonId, partId, itemId, false));
+	}
+
+	@PutMapping("/api/teacher/courses/{courseId}/lessons/{lessonId}/parts/{partId}/items/{itemId}/hint")
+	ItemResponse setHint(
+			@PathVariable UUID courseId,
+			@PathVariable UUID lessonId,
+			@PathVariable UUID partId,
+			@PathVariable UUID itemId,
+			@Valid @RequestBody SetItemHintRequest request,
+			Principal principal) {
+		UUID teacherId = UUID.fromString(principal.getName());
+		return ItemResponse.from(items.setHint(teacherId, courseId, lessonId, partId, itemId, request.text()));
+	}
+
+	@DeleteMapping("/api/teacher/courses/{courseId}/lessons/{lessonId}/parts/{partId}/items/{itemId}/hint")
+	ItemResponse clearHint(
+			@PathVariable UUID courseId,
+			@PathVariable UUID lessonId,
+			@PathVariable UUID partId,
+			@PathVariable UUID itemId,
+			Principal principal) {
+		UUID teacherId = UUID.fromString(principal.getName());
+		return ItemResponse.from(items.setHint(teacherId, courseId, lessonId, partId, itemId, null));
 	}
 
 	@DeleteMapping("/api/teacher/courses/{courseId}/lessons/{lessonId}/parts/{partId}/items/{itemId}")

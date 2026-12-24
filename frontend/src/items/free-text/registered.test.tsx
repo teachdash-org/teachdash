@@ -39,6 +39,7 @@ test.each([
       'embed',
       'label-pictures',
       'image',
+      'audio',
     ])
     expect(ITEM_TYPES[6]).toBe(freeTextEntry)
     expect(entryFor('free-text')).toBe(freeTextEntry)

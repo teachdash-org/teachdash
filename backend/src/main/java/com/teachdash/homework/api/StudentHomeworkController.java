@@ -95,6 +95,7 @@ class StudentHomeworkController {
 				item.type(),
 				item.title(),
 				item.content(),
+				item.hint(),
 				item.lessonId(),
 				item.lessonTitle(),
 				item.available(),

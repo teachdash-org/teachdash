@@ -2,8 +2,6 @@ import { useRef, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '../ui/Button'
 import { Dialog, DialogActions } from '../ui/Dialog'
-import { StatusMessage } from '../ui/StatusMessage'
-import { Text } from '../ui/Text'
 import { DeleteImpactLine } from './DeleteImpactLine'
 import { useDeleteImpact, type DeleteImpactRead } from './useDeleteImpact'
 import { useRefocusAfterError, useSubmit } from './useSubmit'
@@ -74,6 +72,13 @@ export function DeleteItemDialog({
   return (
     <Dialog
       title={t('items.delete.title', { title: heading })}
+      body={[
+        t('items.editor.position', { position, total, part: partTitle }),
+        t('items.delete.body'),
+      ]}
+      // The count line is a live region, so the dialog has no description.
+      describeBody={false}
+      error={error}
       returnFocusTo={opener}
       fallbackFocus={fallbackFocus}
       initialFocus={keep}
@@ -83,12 +88,7 @@ export function DeleteItemDialog({
       onClose={onCancel}
       busy={submitting}
     >
-      <Text>
-        {t('items.editor.position', { position, total, part: partTitle })}
-      </Text>
-      <Text>{t('items.delete.body')}</Text>
       <DeleteImpactLine impact={count.impact} pluralKey="items.delete.impact" />
-      {error ? <StatusMessage tone="danger">{error}</StatusMessage> : null}
       <DialogActions>
         <Button
           ref={keep}
@@ -134,13 +134,13 @@ export function DiscardChangesDialog({
   return (
     <Dialog
       title={t('items.discard.title')}
+      body={t('items.discard.body')}
       returnFocusTo={opener}
       fallbackFocus={fallbackFocus}
       initialFocus={keep}
       onCancel={onCancel}
       onClose={onCancel}
     >
-      <Text>{t('items.discard.body')}</Text>
       <DialogActions>
         <Button ref={keep} variant="secondary" onClick={onCancel}>
           {t('items.discard.cancel')}

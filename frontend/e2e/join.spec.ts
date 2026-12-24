@@ -117,7 +117,7 @@ test('[web-auth/R8-S7] The status shows once', async ({
   await goToProfile(page)
   await page
     .getByRole('navigation', { name: en.rail.label })
-    .getByRole('link', { name: en.rail.home })
+    .getByRole('link', { name: en.rail.home, exact: true })
     .click()
 
   // then

@@ -8,6 +8,10 @@
   overflow-wrap: anywhere;
 }
 
+.body {
+  color: var(--color-text);
+}
+
 .strong {
   color: var(--color-text);
   font-weight: var(--weight-strong);

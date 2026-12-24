@@ -3636,15 +3636,15 @@ test.each([
     confirm.focus()
     fireEvent.click(confirm)
 
-    // then its own message, between the text and the buttons, idle button with focus
+    // then its own message, below the buttons, idle button with focus
     const alert = await within(dialog).findByRole('alert')
     expect(alert.textContent).toBe(en.studentLesson.restart.lesson.failed)
     const text = within(dialog).getByText(en.studentLesson.restart.lesson.body)
     expect(
-      text.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING,
+      text.compareDocumentPosition(confirm) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
     expect(
-      alert.compareDocumentPosition(confirm) & Node.DOCUMENT_POSITION_FOLLOWING,
+      confirm.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
     await waitFor(() =>
       expect((confirm as HTMLButtonElement).disabled).toBe(false),

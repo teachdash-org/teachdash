@@ -1218,6 +1218,7 @@ export function AdminTeachersPage() {
       {confirming ? (
         <Dialog
           title={t('adminTeachers.deactivate.title', { name: confirming.name })}
+          body={t('adminTeachers.deactivate.body', { name: confirming.name })}
           returnFocusTo={confirming.opener}
           initialFocus={cancelDeactivate}
           onCancel={() => {
@@ -1229,9 +1230,6 @@ export function AdminTeachersPage() {
           onClose={() => setConfirming(undefined)}
           busy={confirming.id in busyActions}
         >
-          <Text>
-            {t('adminTeachers.deactivate.body', { name: confirming.name })}
-          </Text>
           <DialogActions>
             <Button
               ref={cancelDeactivate}

@@ -46,7 +46,7 @@ and Russian, on desktop and phones, and by keyboard.
 #### Scenario: web-student-teachers/R1-S6 The page fits a phone screen
 - **GIVEN** a teacher name of 200 characters without spaces
 - **WHEN** `/student/teachers` is shown 360 and 320 CSS px wide in English and Russian, with the tab bar below
-- **THEN** the name wraps inside its line, the title bar shows the heading, the page has no horizontal scroll, and the bar's three items are each complete on one row (web-client R36-S2)
+- **THEN** the name wraps inside its line, the title bar shows the heading, the page has no horizontal scroll, and the bar's four items are each complete on one row (web-client R36-S2)
 
 #### Scenario: web-student-teachers/R1-S7 Only a student reaches the page
 - **GIVEN** a logged-in admin, a logged-in teacher and a signed-out visitor, one at a time

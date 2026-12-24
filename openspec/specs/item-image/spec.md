@@ -46,7 +46,7 @@ The type `image` SHALL have the payload `{mediaId, caption?, alt?}`, added and e
 #### Scenario: item-image/R1-S8 A student reads an open lesson with an image item
 - **GIVEN** a logged-in student "Anna Smith" assigned to the course "English B1" of teacher A, a lesson "Pictures" open for her with a part holding an image item with the title "Bus" and the payload `{"mediaId": "<F1>", "caption": "A red bus", "alt": "Red bus"}`
 - **WHEN** Anna reads the lesson
-- **THEN** the response is 200 and the item has exactly `id`, `type` "image", `title` "Bus" and `content` equal to `{"url": "/api/media/<F1>", "caption": "A red bus", "alt": "Red bus"}`, and the body has no `mediaId` and no `payload`
+- **THEN** the response is 200 and the item has exactly `id`, `type` "image", `title` "Bus", `hint` null and `content` equal to `{"url": "/api/media/<F1>", "caption": "A red bus", "alt": "Red bus"}`, and the body has no `mediaId` and no `payload`
 
 ### Requirement: R2 An image payload follows the limits and the file rules
 An `image` payload SHALL follow items R2. `mediaId`: required, the canonical lowercase 36-character hyphenated UUID (anything else is `INVALID_FORMAT`). `caption`: optional, at most 1000; `alt`: optional, at most 300; blank is `REQUIRED`, before length. After the payload passes, the file SHALL exist, be an image and belong to the teacher; else 400 `payload.mediaId` `INVALID_FORMAT`, one response for unknown, foreign and the teacher's own audio file. One image per item; no new upload limit.

@@ -1,0 +1,54 @@
+## MODIFIED Requirements
+
+### Requirement: R1 A teacher adds, edits and removes a label-pictures item, the file links follow it, and the student view hides which label belongs to which picture
+The type `label-pictures` SHALL have the payload `{mode, pictures: [{mediaId, label, alt?}], extraLabels?}`, added and edited as items R1 and R4, stored as sent. `item_media` links, one per distinct file, follow the item. `studentView` returns `{mode, pictures: [{url, alt?}], labels?}`: no label next to a picture; `labels` (not in "type") one list of labels and extra labels in a random order, shuffled anew on every call (design D4). Corrupt data throws `IllegalStateException`.
+
+#### Scenario: item-label-pictures/R1-S1 Add an English pick item and a Russian drag item, each is stored and linked, Cyrillic is kept exactly
+- **GIVEN** a logged-in teacher A with the course "English B1" (instruction "en", target "en") and the course "Литература 9 класс" (instruction "ru", no target), each with a part, and uploaded images F1, F2 and F3 in the first and F4 and F5 in the second
+- **WHEN** teacher A adds to the first part an item of the type `label-pictures` with the payload `{"mode": "pick", "pictures": [{"mediaId": "<F1>", "label": "a red bus", "alt": "A red double-decker bus"}, {"mediaId": "<F2>", "label": "a black cab"}, {"mediaId": "<F3>", "label": "a tube train"}], "extraLabels": ["a ferry"]}` and lists the items, and adds to the second part an item with `{"mode": "drag", "pictures": [{"mediaId": "<F4>", "label": "Ёлка", "alt": "Ёлка с шишками"}, {"mediaId": "<F5>", "label": "Ёж"}], "extraLabels": ["Ель", "Еж"]}`
+- **THEN** both add responses are 201 with the type `label-pictures`, `position` 1, `version` 1 and a payload equal to the sent one (the pictures and the extra labels in the same order, the Russian text character by character, "Ёж" and "Еж" as different values, no property that was not sent), the stored and the listed payloads equal the sent ones, and `item_media` has exactly three rows for the first item (F1, F2, F3) and two for the second (F4, F5)
+
+#### Scenario: item-label-pictures/R1-S2 The values are stored raw, a null or missing optional value is not stored, and the type mode needs no extra labels
+- **GIVEN** a logged-in teacher A with a part and uploaded images F1 and F2
+- **WHEN** teacher A adds items of the type `label-pictures` with the payloads `{"mode": "type", "pictures": [{"mediaId": "<F1>", "label": "  Spaced   <b>bus</b> $x^2$  ", "alt": "  Alt  "}, {"mediaId": "<F2>", "label": "GO"}]}`, `{"mode": "pick", "pictures": [{"mediaId": "<F1>", "label": "a", "alt": null}, {"mediaId": "<F2>", "label": "b"}], "extraLabels": null}` and `{"mode": "drag", "pictures": [{"mediaId": "<F1>", "label": "a"}, {"mediaId": "<F2>", "label": "b"}], "extraLabels": []}`
+- **THEN** all three responses are 201 in the positions 1 to 3; the first payload is exactly as sent (the spaces, the HTML, the `$` signs and the capitals untouched), the second has no `alt` and no `extraLabels` (a `null` is dropped), the third keeps `extraLabels` as an empty array, the stored payloads equal the responses, and `item_media` has two rows per item, for F1 and F2
+
+#### Scenario: item-label-pictures/R1-S3 Edit a label-pictures item: the payload and the links are replaced
+- **GIVEN** a logged-in teacher A with an item of the type `label-pictures` with the mode "pick", the pictures for F1 and F2 and `extraLabels` ["x"], and `version` 1, and a third uploaded image F3
+- **WHEN** teacher A edits it with `version` 1 and the payload `{"mode": "type", "pictures": [{"mediaId": "<F2>", "label": "two"}, {"mediaId": "<F3>", "label": "three"}]}`
+- **THEN** the response is 200 with the type `label-pictures`, the new payload exactly as sent (replaced, not merged, so no `extraLabels` and no `alt` any more), `version` 2 and the same `position`, `item_media` has exactly two rows for this item, for F2 and F3, and F1 is still in teacher A's library
+
+#### Scenario: item-label-pictures/R1-S4 Another teacher cannot add or edit a label-pictures item at any level
+- **GIVEN** a logged-in teacher B with a course, a lesson, a part and images G1 and G2 of their own, and teacher A with a course, a lesson, a part, images F1 and F2 and a `label-pictures` item in the part
+- **WHEN** teacher B, as separate requests, adds a `label-pictures` item with pictures for G1 and G2 using A's course, lesson and part ids, B's course id with A's lesson and part ids, and B's course and lesson ids with A's part id; edits A's item with a valid payload for G1 and G2 using A's ids, B's course id with A's lesson, part and item ids, B's course and lesson ids with A's part and item ids, and B's course, lesson and part ids with A's item id; and teacher A adds an item with pictures for G1 and F1
+- **THEN** the seven requests of teacher B are 404, A's last request is 400 with `errors` exactly `[{field: "payload.pictures[0].mediaId", code: "INVALID_FORMAT"}]`, teacher A's part still has exactly the one item with its payload and `version` unchanged, `item_media` has exactly the rows of A's item (F1 and F2), and G1 and G2 are not linked
+
+#### Scenario: item-label-pictures/R1-S5 Deleting an item removes its links and keeps the files
+- **GIVEN** a logged-in teacher A with a part holding a `label-pictures` item for F1, F2 and F3 and a second `label-pictures` item for F3 and F4
+- **WHEN** teacher A deletes the first item
+- **THEN** the response is 204, `item_media` has no row for the first item and exactly the two rows of the second item (F3 and F4), and F1, F2, F3 and F4 are still in teacher A's library, stored, and served to teacher A (the cascades from a part, a lesson and a course are proven in item-image R1-S6)
+
+#### Scenario: item-label-pictures/R1-S6 The student view of a pick item lists the pictures in order with the url and alt, and all labels as one randomly shuffled list
+- **GIVEN** the `label-pictures` type (unit level) and a payload with the mode "pick", the pictures `[{M1, "cat", alt "A grey cat"}, {M2, "dog"}, {M3, "bird"}]` (each written as {mediaId, label}, the ids canonical lowercase UUIDs) and `extraLabels` `["fish", "horse"]`
+- **WHEN** `studentView` is called with the payload
+- **THEN** the result is the allowlist record whose components are exactly `[mode, pictures, labels]` in this order, with `mode` "pick", `pictures` equal to `[{url: "/api/media/M1", alt: "A grey cat"}, {url: "/api/media/M2"}, {url: "/api/media/M3"}]` in this order (each picture has exactly `url`, and `alt` only when stored, never the label), and `labels` holds exactly the five values "cat", "dog", "bird", "fish" and "horse", each once (the same multiset as the labels plus the extra labels, size 5), in no order the scenario fixes
+
+#### Scenario: item-label-pictures/R1-S7 The labels order changes between calls, the content does not, and the pictures keep the stored order, in Russian too
+- **GIVEN** the `label-pictures` type (unit level) and a drag payload with the pictures `[{M1, "Москва"}, {M2, "Париж"}, {M3, "Лондон"}, {M4, "Берлин"}]` and `extraLabels` `["Мадрид", "Рим", "Вена", "Осло"]` (eight labels, so a fixed order by chance is practically impossible)
+- **WHEN** `studentView` is called 200 times with the same payload
+- **THEN** in every result `labels` holds exactly the eight values `Москва`, `Париж`, `Лондон`, `Берлин`, `Мадрид`, `Рим`, `Вена`, `Осло`, each once (the same multiset every time) and `pictures` equal `[M1, M2, M3, M4]` in the stored order; and at least two different `labels` orders appear over the 200 calls (a seeded, sorted or stored-order implementation fails)
+
+#### Scenario: item-label-pictures/R1-S8 The type mode has no labels, and the serialised student view has no label next to a picture and no media id
+- **GIVEN** the `label-pictures` type (unit level) and three payloads: a "type" payload with the pictures `[{M1, "cat"}, {M2, "dog"}]`; a "pick" payload with the pictures `[{M1, "cat", alt "Cat"}, {M2, "Ёж"}]` and no extra labels; a "drag" payload with the pictures `[{M1, "cat"}, {M2, "dog"}]` and `extraLabels` `["fish"]`
+- **WHEN** each payload's student view is serialised to JSON with the application's JSON mapper
+- **THEN** the "type" JSON has exactly the keys `mode` and `pictures` (no `labels` key, no `null` value, and neither "cat" nor "dog" anywhere); the "pick" JSON has exactly `mode`, `pictures` and `labels`, with `labels` holding "cat" and "Ёж" once each; the "drag" JSON has `labels` holding "cat", "dog" and "fish" once each; in all three every picture has only the keys `url` (and `alt` when stored), and no JSON has a `mediaId`, `label`, `extraLabels`, `pairs` or index key, or a host name
+
+#### Scenario: item-label-pictures/R1-S9 The student view of corrupt data throws without echoing the stored values
+- **GIVEN** the `label-pictures` type (unit level) and corrupt payloads built directly, not validated: a `null` payload; `pictures` `null`; a `null` picture next to a valid one with the label "secret-label"; a picture with a `null` `mediaId` and the label "secret-label-2"; a picture with the `mediaId` "secret-888-not-a-uuid"; a picture with an upper-case UUID; a picture with a `null` label; a `null` `mode`; the mode "secret-mode-999"; and a "pick" payload with a `null` entry in `extraLabels` next to the extra label "secret-extra"
+- **WHEN** `studentView` is called with each payload
+- **THEN** each call throws `IllegalStateException` (not a `NullPointerException`) with a fixed message, no cause chained and no view returned, and no message contains "secret-label", "secret-label-2", "secret-888", "secret-extra", "secret-mode-999" or any other stored value
+
+#### Scenario: item-label-pictures/R1-S10 A student reads an open lesson with a pick item and reads each picture
+- **GIVEN** a logged-in student "Anna Smith" assigned to the course "English B1" of teacher A, a lesson "Pictures" open for her with a part holding a `label-pictures` item with the title "London" and the mode "pick", the pictures `[{F1, "a red bus"}, {F2, "a black cab"}, {F3, "a tube train"}]` and `extraLabels` `["a ferry"]`, with F1, F2 and F3 stored image files of teacher A
+- **WHEN** Anna reads the lesson, and then requests each `url` of the pictures
+- **THEN** the lesson response is 200 and the item has exactly `id`, `type` "label-pictures", `title` "London", `hint` null and `content` with exactly `mode` "pick", three `pictures` in the stored order, each with exactly `url` "/api/media/<F>", and `labels` holding the four labels once each (a second read holds the same four labels, the same multiset, in an order that is not fixed); the body has no `mediaId`, `payload`, `label` or `extraLabels` key, and no label is next to a picture; and each picture `url` request is 200 with the stored `Content-Type` of the image and its bytes

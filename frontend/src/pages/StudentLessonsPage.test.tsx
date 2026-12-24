@@ -484,12 +484,17 @@ test('[web-course-students/R3-S12] The phone back button leads to the course', a
 
   // then the title bar shows the back button with the course title as its parent line
   const back = screen.getByRole('button', { name: /^Back/ })
-  // (the row buttons of the table are the only other buttons)
-  expect(
-    within(screen.getByRole('main'))
-      .getAllByRole('button')
-      .filter((button) => !button.closest('table')),
-  ).toHaveLength(1)
+  // (besides "Open all" and "Close all" in the header, the row buttons of the table are the
+  // only other buttons)
+  const outside = within(screen.getByRole('main'))
+    .getAllByRole('button')
+    .filter((button) => !button.closest('table'))
+  expect(outside).toHaveLength(3)
+  expect(outside.slice(1).map((button) => button.textContent)).toEqual([
+    a.openAll.action,
+    a.closeAll.action,
+  ])
+  expect(outside[0]).toBe(back)
   expect(screen.getByText('English B1')).toBeTruthy()
 
   // when it is pressed
@@ -596,9 +601,9 @@ test('[web-course-students/R3-S1] The lessons of one student are listed with the
   const rows = within(table).getAllByRole('row').slice(1)
   expect(rows).toHaveLength(3)
   expect(rows.map((row) => row.textContent)).toEqual([
-    expect.stringMatching(/^1Greetings.*Closed.*ResultsOpen$/),
-    expect.stringMatching(/^2At the market.*ResultsClose$/),
-    expect.stringMatching(/^3Past simple.*Closed.*ResultsOpen$/),
+    expect.stringMatching(/^1Greetings.*Closed.*ResultsOpenAll students$/),
+    expect.stringMatching(/^2At the market.*ResultsCloseAll students$/),
+    expect.stringMatching(/^3Past simple.*Closed.*ResultsOpenAll students$/),
   ])
 
   // and the closed rows show the badge after the title and the open one the hidden word
@@ -627,7 +632,7 @@ test('[web-course-students/R3-S1] The lessons of one student are listed with the
       .textContent,
   ).toBe(a.close.action)
 
-  // and the page has no switch, checkbox, bulk button, count or aria-pressed, and no link
+  // and the page has no switch, checkbox, open-lesson count or aria-pressed, and no link
   // back: the only links in the page body are the three Results links
   expect(
     within(screen.getByRole('main'))
@@ -640,8 +645,14 @@ test('[web-course-students/R3-S1] The lessons of one student are listed with the
   ])
   expect(within(screen.getByRole('main')).queryByRole('switch')).toBeNull()
   expect(within(screen.getByRole('main')).queryByRole('checkbox')).toBeNull()
-  expect(within(screen.getByRole('main')).getAllByRole('button')).toHaveLength(
-    3,
+  const buttons = within(screen.getByRole('main')).getAllByRole('button')
+  expect(buttons).toHaveLength(8)
+  expect(buttons.slice(0, 2).map((button) => button.textContent)).toEqual([
+    a.openAll.action,
+    a.closeAll.action,
+  ])
+  expect(buttons.slice(0, 2).some((button) => button.closest('table'))).toBe(
+    false,
   )
   expect(document.querySelector('[aria-pressed]')).toBeNull()
 })
@@ -917,7 +928,7 @@ test('[web-course-students/R3-S10] A lesson that no longer exists', async () => 
   const failure = await screen.findByRole('alert')
   expect(failure.textContent).toContain(en.errors.generic)
   expect(screen.getByText('Greetings')).toBeTruthy()
-  expect(rowButtons()).toHaveLength(3)
+  expect(rowButtons()).toHaveLength(6)
   await waitFor(() => expect(document.activeElement).toBe(pressed))
   cleanup()
   fetchMock.mockReset()
@@ -1047,6 +1058,12 @@ test('[web-course-students/R5-S1] Every row has the link Results before its butt
     expect(link.className).toContain('muted')
     expect(link.className).not.toContain('quiet')
     expect(button.className).toContain('muted')
+    // and after that button, last, "All students"
+    const last = within(row).getByRole('button', {
+      name: `All students: ${title}`,
+    })
+    expect([...link.parentElement!.children]).toEqual([link, button, last])
+    expect(last.className).toContain('muted')
   }
 
   // and while the PUT of a row is held the link is live and a press on it navigates
@@ -1554,7 +1571,7 @@ test('[web-course-students/R11-S6] A line says that progress is loading', async 
   expect(screen.getByText(en.courseProgress.loading)).toBeTruthy()
   expect(screen.queryByRole('progressbar')).toBeNull()
   expect(within(screen.getByRole('table')).queryByRole('list')).toBeNull()
-  expect(rowButtons()).toHaveLength(3)
+  expect(rowButtons()).toHaveLength(6)
   rowButtons().forEach((button) =>
     expect(button.getAttribute('aria-disabled')).not.toBe('true'),
   )

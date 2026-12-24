@@ -1,7 +1,6 @@
 import { useRef, type RefObject } from 'react'
 import { Button } from '../../ui/Button'
 import { Dialog, DialogActions } from '../../ui/Dialog'
-import { Text } from '../../ui/Text'
 
 export type RemoveRowCopy = {
   title: string
@@ -35,13 +34,13 @@ export function RemoveRowDialog({
   return (
     <Dialog
       title={title}
+      body={body}
       returnFocusTo={opener}
       fallbackFocus={fallbackFocus}
       initialFocus={keep}
       onCancel={onCancel}
       onClose={onCancel}
     >
-      <Text>{body}</Text>
       <DialogActions>
         <Button ref={keep} variant="secondary" onClick={onCancel}>
           {cancel}

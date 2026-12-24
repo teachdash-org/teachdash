@@ -1,5 +1,6 @@
 package com.teachdash.items.api;
 
+import static org.hamcrest.Matchers.nullValue;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.Matchers.not;
@@ -36,7 +37,7 @@ import com.teachdash.support.TestClient;
 /** items R8 and R9-S1: the teacher-only flag. A hidden item that is a precondition is set directly in the database. */
 class TeacherOnlyItemTest extends HomeworkReviewApiTest {
 
-	private static final Set<String> ITEM_PROPERTIES = Set.of("id", "type", "title", "payload", "teacherOnly",
+	private static final Set<String> ITEM_PROPERTIES = Set.of("id", "type", "title", "payload", "teacherOnly", "hint",
 			"position", "version", "createdAt", "updatedAt");
 
 	private static String items(Object course, Object lesson, Object part) {
@@ -113,7 +114,8 @@ class TeacherOnlyItemTest extends HomeworkReviewApiTest {
 					.body("title", equalTo("Teacher note"))
 					.body("payload", equalTo(Map.of("text", "Ask about weekends.")))
 					.body("position", equalTo(1))
-					.body("version", equalTo(1));
+					.body("version", equalTo(1))
+					.body("hint", nullValue());
 			assertEquals(ITEM_PROPERTIES, response.<Map<String, Object>>path("$").keySet());
 			assertEquals(created, Instant.parse(response.path("createdAt")));
 			assertEquals(created.plus(Duration.ofHours(hours++)), Instant.parse(response.path("updatedAt")));
