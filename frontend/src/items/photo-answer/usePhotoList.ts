@@ -18,6 +18,8 @@ import {
 import { focusUnmoved } from '../../ui/focusUnmoved'
 import { CANONICAL_UUID } from '../image/project'
 import type { PhotoAnswer } from './check'
+import { readErrors, type ErrorsInput } from './mark'
+import { retryable, type ButtonName, type Failure, type Tile } from './tile'
 
 // The student's photo list (web-item-photo-answer R2, design.md decisions 4 and 5): one ordered
 // list of tiles in a reducer, a queue that prepares one photo at a time, the uploads, and the
@@ -25,29 +27,6 @@ import type { PhotoAnswer } from './check'
 // requests, the focus) is in the functions below, never in the reducer.
 
 const ENDPOINT = '/api/student/media'
-
-// How an upload failed; the tile's message and its buttons follow from it.
-export type FailKind =
-  'network' | 'generic' | 'tooLarge' | 'quota' | 'unsupported'
-export type Failure = { kind: FailKind; limitBytes?: number }
-
-// A network failure and any status the table does not name can be tried again; the others
-// cannot be helped by a retry.
-export const retryable = (failure: Failure) =>
-  failure.kind === 'network' || failure.kind === 'generic'
-
-export type Tile = {
-  key: number
-  state: 'preparing' | 'uploading' | 'uploaded' | 'failed'
-  // 0 to 100.
-  progress: number
-  mediaId?: string
-  // The object URL of a fresh photo's prepared blob; none for a stored photo (its file is read
-  // from the server) or before the photo is prepared.
-  thumb?: string
-  stored?: boolean
-  failure?: Failure
-}
 
 type State = {
   tiles: Tile[]
@@ -64,6 +43,7 @@ type Action =
   | { type: 'failed'; key: number; failure: Failure }
   | { type: 'retry'; key: number }
   | { type: 'remove'; key: number }
+  | { type: 'reject'; keys: number[] }
 
 function change(state: State, key: number, patch: Partial<Tile>): State {
   if (!state.tiles.some((tile) => tile.key === key)) return state
@@ -113,6 +93,21 @@ function reducer(state: State, action: Action): State {
         progress: 0,
         failure: undefined,
       })
+    case 'reject': {
+      // The photos a 400 named: uploaded ones only, a final failure bound to the tile's key.
+      const hit = state.tiles.filter(
+        (tile) => action.keys.includes(tile.key) && tile.state === 'uploaded',
+      )
+      if (hit.length === 0) return state
+      return {
+        tiles: state.tiles.map((tile) =>
+          hit.includes(tile)
+            ? { ...tile, state: 'rejected', failure: { kind: 'invalid' } }
+            : tile,
+        ),
+        rev: state.rev + 1,
+      }
+    }
     case 'remove':
       return {
         tiles: state.tiles.filter((tile) => tile.key !== action.key),
@@ -158,8 +153,6 @@ function failureOf(error: unknown): Failure {
   return { kind: error.status === undefined ? 'network' : 'generic' }
 }
 
-export type ButtonName = 'cancel' | 'remove' | 'retry'
-
 // Where focus goes once the next render has the control.
 type FocusTarget = 'counter' | { key: number; name: ButtonName }
 
@@ -168,6 +161,7 @@ export function usePhotoList({
   max,
   onAnswer,
   counter,
+  errors,
 }: {
   answer: unknown
   // The usable limit, or `undefined` for an item with none.
@@ -175,6 +169,8 @@ export function usePhotoList({
   onAnswer: (value: PhotoAnswer) => void
   // The counter line, where focus goes after a removal and a pick that fills the list.
   counter: RefObject<HTMLElement | null>
+  // The frame's `errors` of the last send; each object is applied once (see `seen`).
+  errors: ErrorsInput
 }) {
   const { t } = useTranslation()
   const [state, dispatch] = useReducer(reducer, undefined, () => ({
@@ -182,6 +178,26 @@ export function usePhotoList({
     rev: 0,
   }))
   const [announcement, setAnnouncement] = useState('')
+  // The `errors` object the list last looked at, and whether its mark still stands. An object
+  // that arrives is read in the render that receives it (the frame's focus effect of the same
+  // commit looks for `aria-invalid`), turns the photos it names into `rejected` tiles bound to
+  // their keys, and is never read again: a student's next action on the list clears the mark,
+  // and the frame keeps the object until the next send.
+  const [seen, setSeen] = useState<{ errors: ErrorsInput; marked: boolean }>({
+    errors,
+    marked: false,
+  })
+  let marked = seen.marked
+  if (errors !== seen.errors) {
+    const named = readErrors(errors)
+    marked = named.zero !== undefined || named.invalid.length > 0
+    setSeen({ errors, marked })
+    const keys = named.invalid
+      .map((index) => state.tiles[index]?.key)
+      .filter((key): key is number => key !== undefined)
+    if (keys.length > 0) dispatch({ type: 'reject', keys })
+  }
+  const reading = marked ? readErrors(errors) : undefined
   // The number of photos the last pick added when files did not fit; 0 for none.
   const [extra, setExtra] = useState(0)
   const [tick, setTick] = useState(0)
@@ -199,6 +215,11 @@ export function usePhotoList({
   const retrying = useRef(new Set<number>())
   const preparing = useRef<number | null>(null)
   const sayTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const queue = useRef<string[]>([])
+  const speaking = useRef(false)
+  // Set when an upload ends well: "All photos are uploaded." follows if nothing else is busy.
+  const finished = useRef(false)
+  const shown = useRef<readonly Tile[]>(state.tiles)
   const elements = useRef(new Map<string, HTMLElement>())
   const pendingFocus = useRef<FocusTarget | null>(null)
 
@@ -213,6 +234,7 @@ export function usePhotoList({
     return () => {
       alive.current = false
       clearTimeout(sayTimer.current)
+      queue.current = []
       for (const controller of running.values()) controller.abort()
       running.clear()
       for (const url of made.values()) URL.revokeObjectURL(url)
@@ -231,6 +253,22 @@ export function usePhotoList({
     // `state.tiles` is read at the change `rev` counts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.rev])
+
+  // "All photos are uploaded." when an upload ended well and no photo is busy, failed or
+  // rejected: never at mount, never after a removal alone.
+  useEffect(() => {
+    shown.current = state.tiles
+    if (!finished.current) return
+    finished.current = false
+    if (
+      state.tiles.length > 0 &&
+      state.tiles.every((tile) => tile.state === 'uploaded')
+    ) {
+      say(t('items.photoAnswer.announce.allUploaded'))
+    }
+    // `say` and `t` are read at the settlement of an upload.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.tiles])
 
   // The queue: one photo is prepared at a time, in the shown order.
   useEffect(() => {
@@ -255,12 +293,30 @@ export function usePhotoList({
     element?.focus()
   })
 
-  // One announcement: the region is emptied and written in a later task, never in one batch, so
-  // a text that repeats is announced again.
-  function say(text: string) {
-    clearTimeout(sayTimer.current)
+  // The announcements, one after the other: the region is emptied and each text is written in a
+  // task of its own, so a text that repeats is announced again and none is lost.
+  function say(...texts: string[]) {
+    queue.current.push(...texts)
+    if (!speaking.current) next()
+  }
+
+  function next() {
+    const text = queue.current.shift()
+    if (text === undefined) {
+      speaking.current = false
+      return
+    }
+    speaking.current = true
     setAnnouncement('')
-    sayTimer.current = setTimeout(() => setAnnouncement(text), 0)
+    sayTimer.current = setTimeout(() => {
+      setAnnouncement(text)
+      sayTimer.current = setTimeout(next, 0)
+    }, 0)
+  }
+
+  // The student's next action on the list ends the mark of a failed check.
+  function acted() {
+    setSeen((one) => (one.marked ? { ...one, marked: false } : one))
   }
 
   async function prepare(key: number, file: File) {
@@ -292,6 +348,7 @@ export function usePhotoList({
         key,
         failure: failure ?? { kind: 'unsupported' },
       })
+      announceFailure(key)
       setTick((n) => n + 1)
       return
     }
@@ -327,6 +384,7 @@ export function usePhotoList({
         if (!current()) return
         controllers.current.delete(key)
         afterRetry(key, 'remove')
+        finished.current = true
         dispatch({ type: 'uploaded', key, mediaId: media.id })
       },
       (error: unknown) => {
@@ -336,8 +394,16 @@ export function usePhotoList({
         const failure = failureOf(error)
         afterRetry(key, retryable(failure) ? 'retry' : 'remove')
         dispatch({ type: 'failed', key, failure })
+        announceFailure(key)
       },
     )
+  }
+
+  function announceFailure(key: number) {
+    const index = shown.current.findIndex((tile) => tile.key === key)
+    if (index >= 0) {
+      say(t('items.photoAnswer.announce.failed', { n: index + 1 }))
+    }
   }
 
   // The end of a retry: focus goes to the tile's next control only while the person has not
@@ -365,7 +431,8 @@ export function usePhotoList({
     const filled = state.tiles.length + taken.length >= max
     if (filled) pendingFocus.current = 'counter'
     const text = t('items.photoAnswer.announce.added', { count: taken.length })
-    say(filled ? `${text} ${t('items.photoAnswer.announce.limit')}` : text)
+    acted()
+    say(text, ...(filled ? [t('items.photoAnswer.announce.limit')] : []))
   }
 
   // "Remove photo" and "Cancel" end a tile: its request is aborted, its object URL revoked and
@@ -383,6 +450,7 @@ export function usePhotoList({
       urls.current.delete(key)
     }
     dispatch({ type: 'remove', key })
+    acted()
     pendingFocus.current = 'counter'
     say(
       t('items.photoAnswer.announce.removed', {
@@ -397,6 +465,7 @@ export function usePhotoList({
     const blob = blobs.current.get(key)
     if (!blob) return
     retrying.current.add(key)
+    acted()
     pendingFocus.current = { key, name: 'cancel' }
     dispatch({ type: 'retry', key })
     upload(key, blob)
@@ -414,6 +483,7 @@ export function usePhotoList({
     tiles: state.tiles,
     announcement,
     extra,
+    marked: reading,
     pick,
     remove: drop,
     cancel: drop,

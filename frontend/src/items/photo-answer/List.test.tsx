@@ -13,6 +13,7 @@ import { setUiLanguage } from '../../i18n'
 import { UnsupportedImageError, prepareImage } from '../../media/prepareImage'
 import { photoAnswerEntry } from './entry'
 import type { PhotoAnswerContent } from './project'
+import { FakeXhr } from './testKit'
 
 // The photo list of a student's View (web-item-photo-answer R2): the pickers, the tiles of every
 // state, the limit, the stored answer, the queue, the focus and the unmount. Nothing here uses
@@ -25,68 +26,6 @@ vi.mock('../../media/prepareImage', async (importOriginal) => ({
 }))
 
 const View = photoAnswerEntry.View
-
-class FakeXhr {
-  static instances: FakeXhr[] = []
-  aborted = false
-  status = 0
-  responseText = ''
-  contentType: string | null = null
-  body: unknown = undefined
-  upload = { onprogress: null as ((event: unknown) => void) | null }
-  onload: (() => void) | null = null
-  onerror: (() => void) | null = null
-  onloadend: (() => void) | null = null
-  url = ''
-  constructor() {
-    FakeXhr.instances.push(this)
-  }
-  open(_method: string, url: string) {
-    this.url = url
-  }
-  setRequestHeader() {}
-  getResponseHeader(name: string) {
-    return name === 'Content-Type' ? this.contentType : null
-  }
-  send(body: unknown) {
-    this.body = body
-  }
-  abort() {
-    this.aborted = true
-  }
-  progress(loaded: number, total: number) {
-    this.upload.onprogress?.({ lengthComputable: true, loaded, total })
-  }
-  answer(status: number, text: string, contentType: string | null = null) {
-    this.status = status
-    this.responseText = text
-    this.contentType = contentType
-    this.onload?.()
-    this.onloadend?.()
-  }
-  created(id: string) {
-    this.answer(
-      201,
-      JSON.stringify({
-        id,
-        kind: 'image',
-        contentType: 'image/jpeg',
-        sizeBytes: 5,
-      }),
-    )
-  }
-  problem(status: number, code: string, extra: Record<string, unknown> = {}) {
-    this.answer(
-      status,
-      JSON.stringify({ status, code, ...extra }),
-      'application/problem+json',
-    )
-  }
-  fail() {
-    this.onerror?.()
-    this.onloadend?.()
-  }
-}
 
 type Call = {
   file: File

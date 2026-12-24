@@ -9,6 +9,8 @@ import { isBlank } from '../isBlank'
 import type { ViewProps } from '../registry'
 import type { PhotoAnswer } from './check'
 import { MAX_PHOTOS, MIN_PHOTOS } from './limits'
+import { FieldError } from '../../ui/FieldError'
+import { answerMark } from './mark'
 import { PhotoTile } from './PhotoTile'
 import type { PhotoAnswerContent } from './project'
 import { usePhotoList } from './usePhotoList'
@@ -22,7 +24,14 @@ import styles from './View.module.css'
 // counter and the list of tiles follow (R2); the upload errors of a send follow in group 5.
 export const PhotoAnswerView: ComponentType<
   ViewProps<PhotoAnswerContent, PhotoAnswer>
-> = function PhotoAnswerView({ content, lang, answer, onAnswer, disabled }) {
+> = function PhotoAnswerView({
+  content,
+  lang,
+  answer,
+  onAnswer,
+  disabled,
+  errors,
+}) {
   const { t, i18n } = useTranslation()
   const prompt = typeof content?.prompt === 'string' ? content.prompt : ''
   const blank = isBlank(prompt)
@@ -37,6 +46,7 @@ export const PhotoAnswerView: ComponentType<
         answer={answer}
         onAnswer={onAnswer}
         disabled={disabled}
+        errors={errors}
       />
     )
   }
@@ -67,6 +77,7 @@ function Form({
   answer,
   onAnswer,
   disabled,
+  errors,
 }: {
   prompt: string | undefined
   lang: ViewProps<PhotoAnswerContent, PhotoAnswer>['lang']
@@ -74,6 +85,7 @@ function Form({
   answer: unknown
   onAnswer: (value: PhotoAnswer) => void
   disabled?: boolean
+  errors: ViewProps<PhotoAnswerContent, PhotoAnswer>['errors']
 }) {
   const { t, i18n } = useTranslation()
   const max =
@@ -84,7 +96,7 @@ function Form({
       ? stored
       : undefined
   const counter = useRef<HTMLParagraphElement>(null)
-  const list = usePhotoList({ answer, max, onAnswer, counter })
+  const list = usePhotoList({ answer, max, onAnswer, counter, errors })
   const ids = useId()
   const countId = `${ids}-count`
   const limitId = `${ids}-limit`
@@ -98,6 +110,18 @@ function Form({
   // The two pickers are also disabled at the limit, over it and with no usable limit: each has
   // a reason on the page or none to offer (nothing can be added).
   const pickersOff = disabled || max === undefined || full
+  // The mark of a failed check, derived from the list in this render (the frame's focus effect
+  // looks for `[aria-invalid]` in the commit that brings `errors`): one control and one message.
+  const mark = list.marked
+    ? answerMark({
+        ...list.marked,
+        invalid: list.marked.invalid.length > 0,
+        tiles,
+        max,
+        pickersOff: pickersOff === true,
+      })
+    : undefined
+  const messageId = `${ids}-message`
 
   function picked(files: FileList | null, input: HTMLInputElement) {
     const chosen = Array.from(files ?? [])
@@ -140,7 +164,8 @@ function Form({
         <Button
           variant="secondary"
           disabled={pickersOff}
-          ariaDescribedBy={noteId}
+          ariaInvalid={mark?.control === 'take' ? true : undefined}
+          ariaDescribedBy={mark?.control === 'take' ? messageId : noteId}
           onClick={() => take.current?.click()}
         >
           {t('items.photoAnswer.view.take')}
@@ -187,6 +212,19 @@ function Form({
               total={tiles.length}
               disabled={disabled}
               bind={(name) => list.bind(tile.key, name)}
+              marked={
+                typeof mark?.control === 'object' &&
+                mark.control.key === tile.key
+                  ? mark.control.name
+                  : undefined
+              }
+              noteId={
+                mark?.message
+                  ? messageId
+                  : mark?.note === 'over'
+                    ? overId
+                    : undefined
+              }
               onCancel={() => list.cancel(tile.key)}
               onRemove={() => list.remove(tile.key)}
               onRetry={() => list.retry(tile.key)}
@@ -194,6 +232,11 @@ function Form({
           ))}
         </ul>
       )}
+      {mark?.message ? (
+        <FieldError id={messageId}>
+          {t(`items.photoAnswer.answerErrors.${mark.message}`)}
+        </FieldError>
+      ) : null}
       <LiveStatus message={list.announcement} />
     </div>
   )

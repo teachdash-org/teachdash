@@ -425,10 +425,10 @@ const activeName = (page: Page) =>
   })
 
 // The requests of the student upload, in order: 'hold' stays open until released, 'network'
-// fails the connection, '413' answers a too large file, anything else goes to the backend.
+// fails the connection, '413', '409' and '415' answer with that status, anything else goes to the backend.
 async function planUploads(
   page: Page,
-  plan: ('hold' | 'network' | '413' | 'real')[],
+  plan: ('hold' | 'network' | '413' | '409' | '415' | 'real')[],
 ) {
   let count = 0
   let release: () => void = () => undefined
@@ -440,6 +440,18 @@ async function planUploads(
     const kind = plan[count++] ?? 'hold'
     if (kind === 'real') return route.fallback()
     if (kind === 'network') return route.abort('failed')
+    if (kind === '409' || kind === '415') {
+      const status = Number(kind)
+      return route.fulfill({
+        status,
+        contentType: 'application/problem+json',
+        body: JSON.stringify({
+          status,
+          code:
+            status === 409 ? 'MEDIA_QUOTA_EXCEEDED' : 'UNSUPPORTED_MEDIA_TYPE',
+        }),
+      })
+    }
     if (kind === '413') {
       return route.fulfill({
         status: 413,
@@ -472,11 +484,11 @@ test('[web-item-photo-answer/R2-S2] Choosing files adds tiles in the picked orde
   await expect(counterOf(page)).toHaveText('Photos: 2 of 3')
   await expect(tilesOf(page).nth(0)).toContainText('Photo 1')
   await expect(tilesOf(page).nth(1)).toContainText('Photo 2')
-  await expect(form(page).getByText('Uploaded')).toHaveCount(2)
+  await expect(form(page).getByText('Uploaded', { exact: true })).toHaveCount(2)
   await takeInput(page).setInputFiles([png('c.png')])
   await expect(tilesOf(page)).toHaveCount(3)
   await expect(counterOf(page)).toHaveText('Photos: 3 of 3')
-  await expect(form(page).getByText('Uploaded')).toHaveCount(3)
+  await expect(form(page).getByText('Uploaded', { exact: true })).toHaveCount(3)
   expect(
     await chooseInput(page).evaluate((el: HTMLInputElement) => el.value),
   ).toBe('')
@@ -518,7 +530,7 @@ test('[web-item-photo-answer/R2-S3] At the limit the pickers are disabled with t
     await expect(button(page, name)).toHaveCSS('opacity', /^0\.[0-9]+$/)
   }
   await expect(counterOf(page)).toBeFocused()
-  await expect(form(page).getByText('Uploaded')).toHaveCount(3)
+  await expect(form(page).getByText('Uploaded', { exact: true })).toHaveCount(3)
   await button(page, 'Remove photo 3 of 3').click()
   await expect(button(page, 'Take a photo')).toBeEnabled()
   await expect(limit).toHaveCount(0)
@@ -604,7 +616,7 @@ test('[web-item-photo-answer/R2-S11] By keyboard focus goes to a named control a
   // a pick that leaves a slot: focus stays on the picker that was used
   await button(page, 'Choose from device').focus()
   await chooseInput(page).setInputFiles([png('a.png')])
-  await expect(form(page).getByText('Uploaded')).toHaveCount(1)
+  await expect(form(page).getByText('Uploaded', { exact: true })).toHaveCount(1)
   expect(await activeName(page)).toBe('Choose from device')
   // the pick that fills the last slot: the counter line
   await chooseInput(page).setInputFiles([png('b.png')])
@@ -713,6 +725,33 @@ for (const lang of ['en', 'ru'] as const) {
           () => getComputedStyle(document.activeElement!).outlineStyle,
         ),
       ).not.toBe('none')
+
+      // the limit reached: the fifth photo fills the list, the pickers are disabled with their
+      // reason and the layout still fits, two tiles per row
+      await chooseInput(page).setInputFiles([png('e.png')])
+      await expect(tilesOf(page)).toHaveCount(5)
+      await expect(counterOf(page)).toBeFocused()
+      await expect(button(page, t.view.take)).toBeDisabled()
+      await expect(button(page, t.view.choose)).toBeDisabled()
+      await expect(form(page).getByText(t.view.limitReached)).toBeVisible()
+      await settle(page)
+      const full = await page.evaluate(() => ({
+        scroll: document.documentElement.scrollWidth,
+        client: document.documentElement.clientWidth,
+        lefts: [...document.querySelectorAll('form li')].map((li) =>
+          Math.round(li.getBoundingClientRect().left),
+        ),
+        outside: [...document.querySelectorAll('form li button')].filter(
+          (b) => {
+            const li = b.closest('li')!.getBoundingClientRect()
+            const r = b.getBoundingClientRect()
+            return r.left < li.left - 1 || r.right > li.right + 1
+          },
+        ).length,
+      }))
+      expect(full.scroll).toBeLessThanOrEqual(full.client)
+      expect(new Set(full.lefts).size).toBe(2)
+      expect(full.outside).toBe(0)
       plan.release()
     })
   }
@@ -743,3 +782,561 @@ test('[web-item-photo-answer/R2-S12] In the 40rem reading column the tiles are t
   )
   expect(new Set(lefts).size).toBe(3)
 })
+
+// ---- Upload, errors, the check and the value (R3) ----
+
+// The frame's result line of the sent answer.
+const waiting = (page: Page) =>
+  form(page)
+    .getByRole('status')
+    .filter({ hasText: en.studentLesson.result.unchecked })
+const sendOf = (page: Page, lang: Lang = 'en', index = 0) =>
+  button(page, copy(lang).studentLesson.send, index)
+const answerPut = (page: Page) =>
+  page.waitForRequest(
+    (request) =>
+      request.method() === 'PUT' && request.url().includes('/answer'),
+  )
+// The ids the backend gave to the uploads of the page, in the order the requests started.
+function recordUploads(page: Page) {
+  const started: import('@playwright/test').Request[] = []
+  page.on('request', (request) => {
+    if (
+      request.method() === 'POST' &&
+      request.url().endsWith('/api/student/media')
+    ) {
+      started.push(request)
+    }
+  })
+  return async () =>
+    Promise.all(
+      started.map(async (request) => {
+        const response = await request.response()
+        return ((await response!.json()) as { id: string }).id
+      }),
+    )
+}
+const sentIds = async (request: import('@playwright/test').Request) =>
+  (request.postDataJSON() as { mediaIds: string[] }).mediaIds
+
+test('[web-item-photo-answer/R3-S1] A JPEG with an Exif segment is uploaded as the prepared photo: the stored file has no Exif', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const seeded = await seedPhoto(page, playwright, baseURL, [
+    photoItem('Notebook'),
+  ])
+  await openStudentLesson(page, seeded)
+  // a decodable JPEG with an APP1 "Exif" segment, made in the page and given its segment here
+  const base64 = await page.evaluate(async () => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 40
+    canvas.height = 30
+    canvas.getContext('2d')!.fillRect(0, 0, 40, 30)
+    const blob = await new Promise<Blob>((done) =>
+      canvas.toBlob((one) => done(one!), 'image/jpeg'),
+    )
+    const bytes = new Uint8Array(await blob.arrayBuffer())
+    let text = ''
+    for (const byte of bytes) text += String.fromCharCode(byte)
+    return btoa(text)
+  })
+  const jpeg = Buffer.from(base64, 'base64')
+  const exif = Buffer.from([
+    0xff, 0xe1, 0x00, 0x10, 0x45, 0x78, 0x69, 0x66, 0x00, 0x00, 0x4d, 0x4d,
+    0x00, 0x2a, 0x00, 0x00, 0x00, 0x00,
+  ])
+  const original = Buffer.concat([jpeg.subarray(0, 2), exif, jpeg.subarray(2)])
+  expect(original.includes(Buffer.from('Exif'))).toBe(true)
+  const uploaded = page.waitForResponse(
+    (response) =>
+      response.url().endsWith('/api/student/media') &&
+      response.request().method() === 'POST',
+  )
+
+  await chooseInput(page).setInputFiles({
+    name: 'phone.jpg',
+    mimeType: 'image/jpeg',
+    buffer: original,
+  })
+  await expect(form(page).getByText('Uploaded', { exact: true })).toHaveCount(1)
+
+  const id = ((await (await uploaded).json()) as { id: string }).id
+  const stored = await page.request.get(`/api/media/${id}`)
+  expect(stored.ok()).toBe(true)
+  const body = await stored.body()
+  expect(body.includes(Buffer.from('Exif'))).toBe(false)
+  expect(body.length).toBeLessThan(original.length)
+})
+
+test('[web-item-photo-answer/R3-S7] Send sends the mediaIds in the shown order, the View stays true, and a failed PUT is retried with the same ids', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const seeded = await seedPhoto(page, playwright, baseURL, [
+    photoItem('Notebook'),
+  ])
+  await openStudentLesson(page, seeded)
+  const ids = recordUploads(page)
+  await chooseInput(page).setInputFiles([png('a.png'), png('b.png')])
+  await expect(form(page).getByText('Uploaded', { exact: true })).toHaveCount(2)
+  const [first, second] = await ids()
+
+  const put = answerPut(page)
+  await sendOf(page).click()
+  expect(await sentIds(await put)).toEqual([first, second])
+  await expect(waiting(page)).toBeVisible()
+  // the View is the same: two uploaded tiles, the counter, enabled pickers
+  await expect(form(page).getByText('Uploaded', { exact: true })).toHaveCount(2)
+  await expect(counterOf(page)).toHaveText('Photos: 2 of 3')
+  await expect(button(page, en.items.photoAnswer.view.take)).toBeEnabled()
+
+  // a failed PUT shows the frame's banner; the retry sends the same ids, no new upload
+  let failNext = true
+  await page.route(
+    '**/api/student/courses/*/lessons/*/items/*/answer',
+    (route) => {
+      if (route.request().method() === 'PUT' && failNext) {
+        failNext = false
+        return route.fulfill({ status: 500, body: '' })
+      }
+      return route.fallback()
+    },
+  )
+  await sendOf(page).click()
+  await expect(form(page).getByText(en.studentLesson.sendFailed)).toBeVisible()
+  const again = answerPut(page)
+  await sendOf(page).click()
+  expect(await sentIds(await again)).toEqual([first, second])
+  expect(await ids()).toHaveLength(2)
+})
+
+// The frame's "Answer again": the dialog, then the confirmation.
+async function answerAgain(page: Page) {
+  await page
+    .getByRole('button', {
+      name: `${en.studentLesson.restart.item.action}: Notebook`,
+    })
+    .click()
+  const dialog = page.getByRole('dialog')
+  await dialog
+    .getByRole('button', { name: en.studentLesson.restart.item.action })
+    .click()
+  await expect(dialog).toHaveCount(0)
+}
+
+async function sentTwo(
+  page: Page,
+  playwright: Parameters<typeof seedPhoto>[1],
+  baseURL: string | undefined,
+) {
+  const seeded = await seedPhoto(page, playwright, baseURL, [
+    photoItem('Notebook'),
+  ])
+  await openStudentLesson(page, seeded)
+  const ids = recordUploads(page)
+  await chooseInput(page).setInputFiles([png('a.png'), png('b.png')])
+  await expect(form(page).getByText('Uploaded', { exact: true })).toHaveCount(2)
+  const stored = await ids()
+  await sendOf(page).click()
+  await expect(waiting(page)).toBeVisible()
+  await page.reload()
+  await expect(counterOf(page)).toHaveText('Photos: 2 of 3')
+  return { seeded, stored }
+}
+
+test('[web-item-photo-answer/R3-S8] A re-send replaces the whole set: the kept photo first, the new one after it', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  test.skip(phone, 'desktop-chromium only')
+  const { stored } = await sentTwo(page, playwright, baseURL)
+  await expect(form(page).getByText('Uploaded', { exact: true })).toHaveCount(2)
+  const ids = recordUploads(page)
+
+  await button(page, 'Remove photo 1 of 2').click()
+  await chooseInput(page).setInputFiles([png('c.png')])
+  await expect(form(page).getByText('Uploaded', { exact: true })).toHaveCount(2)
+  const [added] = await ids()
+  const put = answerPut(page)
+  await sendOf(page).click()
+  expect(await sentIds(await put)).toEqual([stored[1], added])
+
+  await page.reload()
+  await expect(counterOf(page)).toHaveText('Photos: 2 of 3')
+  await expect(form(page).getByText('Uploaded', { exact: true })).toHaveCount(2)
+})
+
+test('[web-item-photo-answer/R3-S8] "Answer again" returns the View to the empty View with no stored tile', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  test.skip(phone, 'desktop-chromium only')
+  await sentTwo(page, playwright, baseURL)
+  await answerAgain(page)
+  await expect(counterOf(page)).toHaveText('Photos: 0 of 3')
+  await expect(tilesOf(page)).toHaveCount(0)
+})
+
+test('[web-item-photo-answer/R2-S10] After "Answer again" the remounted View is empty and its value is undefined, so Send is stopped', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  test.skip(phone, 'desktop-chromium only')
+  await sentTwo(page, playwright, baseURL)
+  // a tile still uploading in the View that goes away: the held request is dropped with it
+  await planUploads(page, ['hold'])
+  await chooseInput(page).setInputFiles([png('c.png')])
+  await expect(tilesOf(page)).toHaveCount(3)
+  await answerAgain(page)
+
+  await expect(counterOf(page)).toHaveText('Photos: 0 of 3')
+  await expect(tilesOf(page)).toHaveCount(0)
+  let sent = 0
+  page.on('request', (request) => {
+    if (request.method() === 'PUT') sent += 1
+  })
+  await sendOf(page).click()
+  await expect(button(page, en.items.photoAnswer.view.take)).toBeFocused()
+  expect(sent).toBe(0)
+})
+
+test('[web-item-photo-answer/R3-S3] "Cancel" aborts a busy photo and removes its tile', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const seeded = await seedPhoto(page, playwright, baseURL, [
+    photoItem('Notebook'),
+  ])
+  await openStudentLesson(page, seeded)
+  await planUploads(page, ['hold', 'hold'])
+  let aborted = 0
+  page.on('requestfailed', () => (aborted += 1))
+  await chooseInput(page).setInputFiles([png('a.png'), png('b.png')])
+  await expect(tilesOf(page)).toHaveCount(2)
+
+  await button(page, 'Cancel: photo 1').click()
+  await expect(tilesOf(page)).toHaveCount(1)
+  await expect(counterOf(page)).toBeFocused()
+  await expect.poll(() => aborted).toBeGreaterThanOrEqual(1)
+  await button(page, 'Cancel: photo 1').click()
+  await expect(tilesOf(page)).toHaveCount(0)
+  await expect(counterOf(page)).toHaveText('Photos: 0 of 3')
+  await expect(
+    form(page).getByText(en.items.photoAnswer.errors.generic),
+  ).toHaveCount(0)
+})
+
+const FAILS = [
+  { kind: 'network', retry: true },
+  { kind: '413', retry: false },
+  { kind: '409', retry: false },
+  { kind: '415', retry: false },
+] as const
+
+for (const lang of ['en', 'ru'] as const) {
+  test(`[web-item-photo-answer/R3-S4] Each upload error stands at its tile with its fix, the other photos stay (${lang})`, async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    const t = copy(lang).items.photoAnswer
+    const seeded = await seedPhoto(
+      page,
+      playwright,
+      baseURL,
+      [photoItem('Notebook', 5)],
+      { lang },
+    )
+    await openStudentLesson(page, seeded, lang)
+    await planUploads(page, ['real', 'network', '413', '409', '415'])
+    await chooseInput(page).setInputFiles([
+      png('a.png'),
+      png('b.png'),
+      png('c.png'),
+      png('d.png'),
+      png('e.png'),
+    ])
+    await expect(tilesOf(page)).toHaveCount(5)
+    const retry = (n: number) => t.tile.retryNamed.replace('{{n}}', String(n))
+    for (const [index, one] of FAILS.entries()) {
+      const tile = tilesOf(page).nth(index + 1)
+      await expect(tile.getByRole('alert')).toHaveCount(0)
+      await expect(
+        tile.getByRole('button', { name: retry(index + 2), exact: true }),
+      ).toHaveCount(one.retry ? 1 : 0)
+      await expect(
+        tile.getByRole('button', {
+          name: t.tile.removeNamed
+            .replace('{{n}}', String(index + 2))
+            .replace('{{total}}', '5'),
+          exact: true,
+        }),
+      ).toBeVisible()
+    }
+    await expect(
+      form(page).getByText(copy(lang).items.photoAnswer.errors.unsupported),
+    ).toHaveCount(1)
+    await expect(form(page).getByText(t.errors.quota)).toHaveCount(1)
+    await expect(
+      form(page).getByText(t.tile.uploaded, { exact: true }),
+    ).toHaveCount(1)
+    await expect(
+      form(page).getByText(
+        t.errors.tooLarge.replace(
+          '{{limit}}',
+          lang === 'ru' ? '10 МБ' : '10 MB',
+        ),
+      ),
+    ).toHaveCount(1)
+    await expect(
+      form(page).getByText(
+        t.errors.network.replace('{{retry}}', copy(lang).ui.tryAgain),
+      ),
+    ).toHaveCount(1)
+  })
+}
+
+test('[web-item-photo-answer/R3-S5] "Try again" retries one photo: focus on its Cancel, then on its Remove photo', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  test.skip(phone, 'desktop-chromium only')
+  const seeded = await seedPhoto(page, playwright, baseURL, [
+    photoItem('Notebook'),
+  ])
+  await openStudentLesson(page, seeded)
+  const plan = await planUploads(page, ['real', 'network', 'hold', 'real'])
+  await chooseInput(page).setInputFiles([
+    png('a.png'),
+    png('b.png'),
+    png('c.png'),
+  ])
+  await expect(button(page, 'Try again: photo 2')).toBeVisible()
+  const before = plan.requests()
+
+  await button(page, 'Try again: photo 2').focus()
+  await page.keyboard.press('Enter')
+  await expect(button(page, 'Remove photo 2 of 3')).toBeFocused()
+  // only photo 2 was uploaded again
+  expect(plan.requests()).toBe(before + 1)
+  await expect(
+    tilesOf(page).nth(1).getByText('Uploaded', { exact: true }),
+  ).toBeVisible()
+  await expect(tilesOf(page).nth(2).getByRole('progressbar')).toBeVisible()
+})
+
+test('[web-item-photo-answer/R3-S6] Send with no photo, a pending photo or a failed photo is stopped, shows its message and focuses the marked control', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  test.skip(phone, 'desktop-chromium only')
+  const seeded = await seedPhoto(page, playwright, baseURL, [
+    photoItem('Notebook'),
+  ])
+  await openStudentLesson(page, seeded)
+  let puts = 0
+  page.on('request', (request) => {
+    if (request.method() === 'PUT') puts += 1
+  })
+  const ring = () =>
+    page.evaluate(() => getComputedStyle(document.activeElement!).outlineStyle)
+
+  // (a) nothing chosen
+  await sendOf(page).focus()
+  await page.keyboard.press('Enter')
+  await expect(button(page, 'Take a photo')).toBeFocused()
+  await expect(button(page, 'Take a photo')).toHaveAttribute(
+    'aria-invalid',
+    'true',
+  )
+  await expect(
+    form(page).getByText(en.items.photoAnswer.answerErrors.REQUIRED),
+  ).toBeVisible()
+  expect(await ring()).not.toBe('none')
+
+  // (b) one uploading photo
+  await planUploads(page, ['hold', 'network'])
+  await chooseInput(page).setInputFiles([png('a.png')])
+  await expect(
+    form(page).getByText(en.items.photoAnswer.answerErrors.REQUIRED),
+  ).toHaveCount(0)
+  await sendOf(page).focus()
+  await page.keyboard.press('Enter')
+  await expect(button(page, 'Cancel: photo 1')).toBeFocused()
+  await expect(
+    form(page).getByText(en.items.photoAnswer.answerErrors.BUSY),
+  ).toBeVisible()
+  expect(await ring()).not.toBe('none')
+
+  // (d) a retryable failed photo: its "Try again" is marked
+  await button(page, 'Cancel: photo 1').click()
+  await chooseInput(page).setInputFiles([png('b.png')])
+  await expect(button(page, 'Try again: photo 1')).toBeVisible()
+  await sendOf(page).focus()
+  await page.keyboard.press('Enter')
+  await expect(button(page, 'Try again: photo 1')).toBeFocused()
+  await expect(
+    form(page).getByText(en.items.photoAnswer.answerErrors.FAILED),
+  ).toBeVisible()
+  // the next action ends the mark
+  await button(page, 'Remove photo 1 of 1').click()
+  await expect(form(page).locator('[aria-invalid="true"]')).toHaveCount(0)
+  await expect(
+    form(page).getByText(en.items.photoAnswer.answerErrors.FAILED),
+  ).toHaveCount(0)
+  expect(puts).toBe(0)
+})
+
+test('[web-item-photo-answer/R3-S9] A 400 at mediaIds[i] marks photo i and offers "Remove photo"; the held errors never reject another photo', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  test.skip(phone, 'desktop-chromium only')
+  const seeded = await seedPhoto(page, playwright, baseURL, [
+    photoItem('Notebook'),
+  ])
+  await openStudentLesson(page, seeded)
+  const ids = recordUploads(page)
+  await chooseInput(page).setInputFiles([
+    png('a.png'),
+    png('b.png'),
+    png('c.png'),
+  ])
+  await expect(form(page).getByText('Uploaded', { exact: true })).toHaveCount(3)
+  const [first, , third] = await ids()
+  let reject = true
+  await page.route(
+    '**/api/student/courses/*/lessons/*/items/*/answer',
+    (route) => {
+      if (route.request().method() === 'PUT' && reject) {
+        reject = false
+        return route.fulfill({
+          status: 400,
+          contentType: 'application/problem+json',
+          body: JSON.stringify({
+            status: 400,
+            code: 'VALIDATION_FAILED',
+            errors: [{ field: 'mediaIds[1]', code: 'INVALID_FORMAT' }],
+          }),
+        })
+      }
+      return route.fallback()
+    },
+  )
+
+  await sendOf(page).click()
+  const second = tilesOf(page).nth(1)
+  await expect(
+    second.getByText(en.items.photoAnswer.errors.invalid),
+  ).toBeVisible()
+  await expect(button(page, 'Remove photo 2 of 3')).toBeFocused()
+  await expect(button(page, 'Remove photo 2 of 3')).toHaveAttribute(
+    'aria-invalid',
+    'true',
+  )
+  await expect(
+    form(page).getByRole('button', { name: /Try again/ }),
+  ).toHaveCount(0)
+  await expect(form(page).getByText(en.studentLesson.sendFailed)).toHaveCount(0)
+
+  await button(page, 'Remove photo 2 of 3').click()
+  await expect(tilesOf(page)).toHaveCount(2)
+  await expect(form(page).locator('[aria-invalid="true"]')).toHaveCount(0)
+  await expect(form(page).getByText('Uploaded', { exact: true })).toHaveCount(2)
+  const put = answerPut(page)
+  await sendOf(page).click()
+  expect(await sentIds(await put)).toEqual([first, third])
+})
+
+for (const lang of ['en', 'ru'] as const) {
+  test(`[web-item-photo-answer/R3-S11] The errors and the notes fit 360 px, every control works by keyboard (${lang})`, async ({
+    page,
+    playwright,
+    baseURL,
+    browserName,
+  }) => {
+    const t = copy(lang).items.photoAnswer
+    const seeded = await seedPhoto(
+      page,
+      playwright,
+      baseURL,
+      [photoItem('Notebook', 5)],
+      { lang, width: 360 },
+    )
+    await openStudentLesson(page, seeded, lang)
+    await planUploads(page, ['hold', 'network', '413', '409', '415'])
+    // six files for five slots: the extra-files note
+    await chooseInput(page).setInputFiles([
+      png('a.png'),
+      png('b.png'),
+      png('c.png'),
+      png('d.png'),
+      png('e.png'),
+      png('f.png'),
+    ])
+    await expect(tilesOf(page)).toHaveCount(5)
+    await expect(
+      form(page).getByText(
+        lang === 'ru'
+          ? /Остальные файлы не поместились/
+          : /The other files did not fit/,
+      ),
+    ).toBeVisible()
+    await expect(
+      form(page).getByText(t.tile.uploading.replace('{{n}}', '1')),
+    ).toBeVisible()
+    await expect(form(page).getByText(t.errors.unsupported)).toBeVisible()
+    await settle(page)
+
+    const layout = await page.evaluate(() => {
+      const lis = [...document.querySelectorAll('form li')]
+      const clipped = [...document.querySelectorAll('form li *')].filter(
+        (el) =>
+          el.getBoundingClientRect().right >
+          document.documentElement.clientWidth + 1,
+      ).length
+      return {
+        scroll: document.documentElement.scrollWidth,
+        client: document.documentElement.clientWidth,
+        columns: new Set(
+          lis.map((li) => Math.round(li.getBoundingClientRect().left)),
+        ).size,
+        overflowing: lis.filter((li) => li.scrollWidth > li.clientWidth + 1)
+          .length,
+        clipped,
+      }
+    })
+    expect(layout.scroll).toBeLessThanOrEqual(layout.client)
+    expect(layout.columns).toBe(2)
+    expect(layout.overflowing).toBe(0)
+    expect(layout.clipped).toBe(0)
+
+    // every control of the list is reachable by keyboard with the ring shown
+    await button(page, t.view.take).focus()
+    const names: string[] = []
+    const rings: string[] = []
+    for (let i = 0; i < 12; i += 1) {
+      await page.keyboard.press(tabKey(browserName))
+      names.push(await activeName(page))
+      rings.push(
+        await page.evaluate(
+          () => getComputedStyle(document.activeElement!).outlineStyle,
+        ),
+      )
+      if (names.at(-1) === copy(lang).studentLesson.send) break
+    }
+    expect(names).toContain(t.tile.retryNamed.replace('{{n}}', '2'))
+    expect(names).toContain(copy(lang).studentLesson.send)
+    expect(rings).not.toContain('none')
+  })
+}

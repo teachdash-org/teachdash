@@ -1,4 +1,4 @@
-import { useState, type RefCallback } from 'react'
+import { useId, useState, type RefCallback } from 'react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { formatBytes } from '../../media/formatBytes'
@@ -10,7 +10,7 @@ import { ProgressBar } from '../../ui/ProgressBar'
 import { mediaUrl } from '../image/project'
 import styles from './PhotoTile.module.css'
 import { Thumb } from './Thumb'
-import { retryable, type ButtonName, type Tile } from './usePhotoList'
+import { retryable, type ButtonName, type Tile } from './tile'
 
 // One photo of the list (web-item-photo-answer R2-S6, design.md "State tables" P1 to P6): the
 // thumbnail frame, "Photo n", one status line and the buttons of the state. A control is absent
@@ -22,6 +22,8 @@ export function PhotoTile({
   total,
   disabled,
   bind,
+  marked,
+  noteId,
   onCancel,
   onRemove,
   onRetry,
@@ -31,6 +33,10 @@ export function PhotoTile({
   total: number
   disabled?: boolean
   bind: (name: ButtonName) => RefCallback<HTMLButtonElement>
+  // The button a failed check marks (`aria-invalid`), and the element that says why: the
+  // View's message, the over-limit note, or (undefined) this tile's own error.
+  marked?: ButtonName
+  noteId?: string
   onCancel: () => void
   onRemove: () => void
   onRetry: () => void
@@ -41,7 +47,15 @@ export function PhotoTile({
   const busy = tile.state === 'preparing' || tile.state === 'uploading'
   const src =
     tile.thumb ?? (tile.stored ? mediaUrl(tile.mediaId as string) : undefined)
-  const failure = tile.state === 'failed' ? tile.failure : undefined
+  const failure =
+    tile.state === 'failed' || tile.state === 'rejected'
+      ? tile.failure
+      : undefined
+  const errorId = useId()
+  const markOf = (name: ButtonName) =>
+    marked === name
+      ? { ariaInvalid: true, ariaDescribedBy: noteId ?? errorId }
+      : {}
   return (
     <li className={styles.tile}>
       <Thumb
@@ -86,7 +100,7 @@ export function PhotoTile({
         </>
       ) : null}
       {failure ? (
-        <FieldError id={`photo-error-${tile.key}`}>
+        <FieldError id={errorId}>
           {failureText(failure, t, i18n.language)}
         </FieldError>
       ) : null}
@@ -95,6 +109,7 @@ export function PhotoTile({
           <Button
             ref={bind('cancel')}
             variant="quiet"
+            {...markOf('cancel')}
             ariaLabel={t('items.photoAnswer.tile.cancelNamed', { n })}
             onClick={onCancel}
           >
@@ -108,6 +123,7 @@ export function PhotoTile({
               ref={bind('retry')}
               variant="secondary"
               disabled={disabled}
+              {...markOf('retry')}
               ariaLabel={t('items.photoAnswer.tile.retryNamed', { n })}
               onClick={onRetry}
             >
@@ -118,6 +134,7 @@ export function PhotoTile({
             ref={bind('remove')}
             variant="secondary"
             disabled={disabled}
+            {...markOf('remove')}
             ariaLabel={t('items.photoAnswer.tile.removeNamed', { n, total })}
             onClick={onRemove}
           >
@@ -146,6 +163,8 @@ function failureText(
           })
     case 'quota':
       return t('items.photoAnswer.errors.quota')
+    case 'invalid':
+      return t('items.photoAnswer.errors.invalid')
     case 'network':
       return t('items.photoAnswer.errors.network', { retry })
     case 'generic':
