@@ -11,15 +11,15 @@ No stub and no migration: the endpoints exist, so each test fails at its THEN. C
 
 ## 2. Engineer approves tests in the PR
 
-- [ ] 2.1 Engineer approves tests in the PR. HARD STOP (under the run's delegation: the main agent)
+- [x] 2.1 Engineer approves tests in the PR. HARD STOP (under the run's delegation: the main agent)
 
 ## 3. Student reads (backend)
 
-- [ ] 3.1 Add `createdAt` to the two selects, `StudentHomeworkSummary`, `StudentHomeworkHead`, `StudentHomeworkListEntry`, `StudentHomeworkResponse` and the mappings of `StudentHomeworkController` (design D1); verified by `homework/R4-S1`, `R4-S2`, `R4-S9` and the tests of design D3 green again
+- [x] 3.1 Add `createdAt` to the two selects, `StudentHomeworkSummary`, `StudentHomeworkHead`, `StudentHomeworkListEntry`, `StudentHomeworkResponse` and the mappings of `StudentHomeworkController` (design D1); verified by `homework/R4-S1`, `R4-S2`, `R4-S9` and the tests of design D3 green again
 
 ## 4. Full suite
 
-- [ ] 4.1 Run the full backend suite, `spotlessCheck` and `scripts/check-scenario-coverage.sh`; all pass
+- [x] 4.1 Run the full backend suite, `spotlessCheck` and `scripts/check-scenario-coverage.sh`; all pass
 
 ## Workflow follow-up
 
