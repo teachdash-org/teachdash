@@ -62,7 +62,7 @@ Rate limit reuses `errors.RATE_LIMITED`; other errors use `errorMessage(failure,
 
 ### Accessibility
 
-Tab order in the follow row: name link, row actions, Send again, Close. The notice appearing is announced once by its own status (R8-S10); the visible sentence is not a live region (no double announcement). The success line is `role="status"`; errors are `role="alert"`. Focus: Close as R3 (`closeLink`); Send again keeps focus through success, 429 and error, restored when its request ends unless the person moved it; after a successful "Try again" focus goes to Send again. Icons carry no information and are `aria-hidden`. No key handlers on buttons.
+Tab order in the follow row: name link, row actions, Send again, Close. The notice appearing is announced once by the page-level announcement region (R8-S10); the visible sentence is not a live region (no double announcement). The success line is `role="status"`; errors are `role="alert"`. Focus: Close as R3 (`closeLink`); Send again keeps focus through success, 429 and error, restored when its request ends unless the person moved it; after a successful "Try again" focus goes to Send again. Icons carry no information and are `aria-hidden`. No key handlers on buttons.
 
 ### Components and tokens
 

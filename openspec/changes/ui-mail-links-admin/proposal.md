@@ -29,6 +29,7 @@ Unattended run (orchestrator mode). Sources: `.agents/reports/ui-mail-links-admi
 - **D14 (routine)** R8-S4 states its own busy rule for Send again (natively disabled, `aria-busy="true"`, its own busy label ending "…", in Russian a noun, no spinner, unchanged width) and cites no web-client R29; R29 is not modified.
 - **D15 (engineer must look: changed existing test)** The Send again busy key `mailedLink.sending` is added to `BUSY_KEYS` in `busyLabels.test.ts`, an extension of an existing test.
 - **D16 (routine)** A 409 `TARGET_ACCOUNT_DEACTIVATED` answer to Send again shows the translated error with no Try again and removes Send again (Close only), as R5 gives no resend to a deactivated teacher; fixed in this PR, not in an issue (R8-S16).
+- **D17 (routine)** The spec critic's F12 (low, wording at `design.md:65`) is fixed in the code phase: the notice is announced by the page-level announcement region, not its own (frontend-spec-critic-3).
 - **Overlap check (2026-12-24).** Open PRs #1026, #1021, #1020, #1019, #1016 and #997 carry no `web-admin-teachers` delta.
 
 ## Research
