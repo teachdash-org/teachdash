@@ -17,8 +17,9 @@ import com.teachdash.common.ApiException;
 /**
  * Limits the refused adds (EMAIL_TAKEN, STUDENT_EXISTS, ALREADY_ENROLLED) of a teacher in fixed windows that
  * start at the first counted refusal. The count is checked before the email is looked up and raised after
- * a refusal, and is not given back. In memory only: a restart resets it. When the store is full, a new teacher evicts the entry whose window ends soonest
- * among those below the limit; locked entries go only when all are locked.
+ * a refusal, and is not given back. In memory only: a restart resets it.
+ * When the store is full, a new teacher evicts the entry whose window ends soonest among those below the
+ * limit; locked entries go only when all are locked.
  */
 @Component
 class TeacherLookupLimiter {
