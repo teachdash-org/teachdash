@@ -244,6 +244,18 @@ export async function deleteHomeworkItem(
   return response.status === 204 ? 'deleted' : 'removed'
 }
 
+export async function deleteHomework(
+  courseId: string,
+  studentId: string,
+  homeworkId: string,
+): Promise<void> {
+  discardBody(
+    await apiRequest(homeworkItemPath(courseId, studentId, homeworkId), {
+      method: 'DELETE',
+    }),
+  )
+}
+
 // The backend refuses a blank string (400 `REQUIRED`): a blank field is sent as null.
 export function orNull(value: string) {
   return value.trim() === '' ? null : value

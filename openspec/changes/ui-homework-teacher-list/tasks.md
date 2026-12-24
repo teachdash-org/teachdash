@@ -23,10 +23,10 @@ Run rules for every task that runs tests: every Vitest run sets `VITEST_MAX_WORK
 
 ## 3. The delete dialog, Russian, phones and keyboard (web-homework R5-S20 to R5-S25, R6-S2 to R6-S5)
 
-- [ ] 3.1 `api/homework.ts`: homework `DELETE`; the delete dialog with every answer, the list read after closing on an unknown outcome and the focus (decisions 8, 9); its strings.
-- [ ] 3.2 Tests for web-homework/R5-S20 to R5-S24 and R5-S26, the homework `DELETE` run of R5-S25 and the delete dialog title of R4-S6.
-- [ ] 3.3 Tests for web-homework/R6-S2 to R6-S5 (R6-S3 to R6-S5 in Playwright) and the fixes they need.
-- [ ] 3.4 Run lint, format check, the full unit tests under the unit lock, build and `scripts/check-scenario-coverage.sh --strict`.
+- [x] 3.1 `api/homework.ts`: homework `DELETE`; the delete dialog with every answer, the list read after closing on an unknown outcome and the focus (decisions 8, 9); its strings.
+- [x] 3.2 Tests for web-homework/R5-S20 to R5-S24 and R5-S26, the homework `DELETE` run of R5-S25 and the delete dialog title of R4-S6.
+- [x] 3.3 Tests for web-homework/R6-S2 to R6-S5 (R6-S3 to R6-S5 in Playwright) and the fixes they need.
+- [x] 3.4 Run lint, format check, the full unit tests under the unit lock, build and `scripts/check-scenario-coverage.sh --strict`.
 
 ## 4. After the last slice
 

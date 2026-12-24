@@ -4,6 +4,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type RefObject,
 } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -31,6 +32,10 @@ import { StatusBadge } from '../ui/StatusBadge'
 import { StatusMessage } from '../ui/StatusMessage'
 import { Text } from '../ui/Text'
 import { TextLink } from '../ui/TextLink'
+import {
+  DeleteHomeworkDialog,
+  type DeleteOutcome,
+} from './DeleteHomeworkDialog'
 import { EditHomeworkDialog, type EditOutcome } from './EditHomeworkDialog'
 import { homeworkLabels } from './homeworkDraft'
 import { STATUS } from './homeworkStatus'
@@ -48,6 +53,13 @@ type RowControl = { id: string; control: 'edit' | 'delete' }
 
 function focusTitle() {
   ;(document.querySelector('main h1') as HTMLElement | null)?.focus()
+}
+
+// The h1 as a dialog's fallback focus, looked up when the dialog closes.
+const TITLE: RefObject<HTMLElement | null> = {
+  get current() {
+    return document.querySelector<HTMLElement>('main h1')
+  },
 }
 
 export function TeacherHomeworkPage() {
@@ -114,6 +126,11 @@ function HomeworkView({
   const retryButton = useRef<HTMLButtonElement>(null)
   const [message, setMessage] = useState<PageMessage>()
   const [editing, setEditing] = useState<{ id: string; opener: HTMLElement }>()
+  const [deleting, setDeleting] = useState<{
+    id: string
+    label: string
+    opener: HTMLElement
+  }>()
   // The rows' buttons, by "<control>:<homework id>".
   const controls = useRef(new Map<string, HTMLButtonElement>())
   // Where focus goes in the render that closes a dialog after a write.
@@ -233,13 +250,23 @@ function HomeworkView({
   // After a write: says what happened, moves the focus and reads the list again.
   function afterWrite(target: RowControl | 'title', said?: PageMessage) {
     setMessage(said)
-    setMoveTo({ target })
     watched.current = undefined
-    if (target !== 'title') {
-      const element = controls.current.get(`${target.control}:${target.id}`)
-      if (element) watched.current = { id: target.id, element }
+    const element =
+      target === 'title'
+        ? undefined
+        : controls.current.get(`${target.control}:${target.id}`)
+    // A list read while the dialog was open may have taken the control away already.
+    setMoveTo({ target: element ? target : 'title' })
+    if (target !== 'title' && element) {
+      watched.current = { id: target.id, element }
     }
     void load('write')
+  }
+
+  // After a dialog that wrote nothing: focus is back on its opener, which a list read still on
+  // its way may take away.
+  function afterCancel(id: string, opener: HTMLElement) {
+    if (opener.isConnected) watched.current = { id, element: opener }
   }
 
   // Where focus goes once a row is deleted: "Edit" of the next row with buttons, else of the
@@ -257,17 +284,30 @@ function HomeworkView({
     afterWrite(next ? { id: next.id, control: 'edit' } : 'title', 'deleted')
   }
 
-  function closeEdit(id: string, outcome: EditOutcome) {
+  function closeEdit(id: string, opener: HTMLElement, outcome: EditOutcome) {
     setEditing(undefined)
-    if (outcome === 'deleted') afterDeleted(id)
+    if (outcome === 'cancelled') afterCancel(id, opener)
+    else if (outcome === 'deleted') afterDeleted(id)
     else if (outcome === 'locked' || outcome === 'gone') {
       afterWrite('title', outcome)
-    } else if (outcome !== 'cancelled') {
+    } else {
       afterWrite(
         { id, control: 'edit' },
         outcome === 'saved' ? 'saved' : undefined,
       )
     }
+  }
+
+  function closeDelete(
+    id: string,
+    opener: HTMLElement,
+    outcome: DeleteOutcome,
+  ) {
+    setDeleting(undefined)
+    if (outcome === 'cancelled') afterCancel(id, opener)
+    else if (outcome === 'deleted') afterDeleted(id)
+    else if (outcome === 'locked') afterWrite('title', 'locked')
+    else afterWrite({ id, control: 'delete' })
   }
 
   // A row's button, kept by its key for the focus after a write.
@@ -356,6 +396,14 @@ function HomeworkView({
                 ref={keep(`delete:${entry.id}`)}
                 variant="muted"
                 ariaLabel={t('teacherHomework.deleteFor', { title: label })}
+                onClick={(event) => {
+                  setMessage(undefined)
+                  setDeleting({
+                    id: entry.id,
+                    label,
+                    opener: event.currentTarget,
+                  })
+                }}
               >
                 {t('teacherHomework.delete')}
               </Button>
@@ -448,7 +496,21 @@ function HomeworkView({
           homeworkId={editing.id}
           lang={lang}
           opener={editing.opener}
-          onClose={(outcome) => closeEdit(editing.id, outcome)}
+          fallbackFocus={TITLE}
+          onClose={(outcome) => closeEdit(editing.id, editing.opener, outcome)}
+        />
+      ) : null}
+      {deleting ? (
+        <DeleteHomeworkDialog
+          courseId={courseId}
+          studentId={studentId}
+          homeworkId={deleting.id}
+          label={deleting.label}
+          opener={deleting.opener}
+          fallbackFocus={TITLE}
+          onClose={(outcome) =>
+            closeDelete(deleting.id, deleting.opener, outcome)
+          }
         />
       ) : null}
     </Page>

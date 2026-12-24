@@ -414,6 +414,19 @@ test('[web-homework/R4-S6] Untitled and repeated titles are told apart', async (
     expect(rows[1].querySelector('[lang]')?.textContent).toBe('Week 1'),
   )
   expect(rows[0].querySelector('[lang]')).toBeNull()
+
+  // and the delete dialog's title uses the same label
+  for (const [index, label] of expected.entries()) {
+    fireEvent.click(
+      within(rows[index]).getByRole('button', { name: `Delete: ${label}` }),
+    )
+    const dialog = screen.getByRole('dialog', { name: `Delete ${label}?` })
+    fireEvent.click(
+      within(dialog).getByRole('button', {
+        name: en.teacherHomework.deleteDialog.keep,
+      }),
+    )
+  }
 })
 
 test('[web-homework/R4-S7] A row is not a link', async () => {

@@ -1773,6 +1773,13 @@
       "noAnswer": "No answer came from the server. Your changes may have been saved. Saving again is safe.",
       "itemGone": "An item is no longer in this homework. The items have been updated."
     },
+    "deleteDialog": {
+      "title": "Delete {{title}}?",
+      "body": "The student no longer sees this homework. Their answers are kept.",
+      "keep": "Keep homework",
+      "confirm": "Delete homework",
+      "confirming": "Deleting…"
+    },
     "saved": "Homework saved.",
     "deleted": "Homework deleted.",
     "errors": {

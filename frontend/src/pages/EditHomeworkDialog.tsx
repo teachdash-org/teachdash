@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
   type FormEvent,
+  type RefObject,
 } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApiError, errorMessage } from '../api/client'
@@ -72,6 +73,7 @@ export function EditHomeworkDialog({
   homeworkId,
   lang,
   opener,
+  fallbackFocus,
   onClose,
 }: {
   courseId: string
@@ -80,6 +82,8 @@ export function EditHomeworkDialog({
   // The course's language, of the homework's texts.
   lang: string | undefined
   opener: HTMLElement
+  // Gets focus if the row's button left the page while the dialog was open.
+  fallbackFocus: RefObject<HTMLElement | null>
   onClose: (outcome: EditOutcome) => void
 }) {
   const { t, i18n } = useTranslation()
@@ -453,6 +457,7 @@ export function EditHomeworkDialog({
     <Dialog
       title={t('teacherHomework.editDialog.title')}
       returnFocusTo={opener}
+      fallbackFocus={fallbackFocus}
       initialFocus={cancelRef}
       onCancel={() => {
         if (!inFlight.current) cancel()
