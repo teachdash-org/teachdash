@@ -2,7 +2,7 @@
 
 ## 1. Failing tests
 
-One test per scenario with `@DisplayName("[<ID>] ...")`, in `com.teachdash.notifications`. No stubs and no migration are needed: the tests name the types as strings. Data is created directly or through existing endpoints.
+One test per scenario with `@DisplayName("[<ID>] ...")`, in `com.teachdash.notifications`. No stubs and no migration are needed: the tests name the types as strings. Data is created directly or through existing endpoints. In pass 1 no earlier notification exists and the send does not wait for the teacher's row, so a test never asserts either in its setup: a GIVEN notification (`R4-S2`, `R5-S5`, `R5-S7`) and the seen wait (`R4-S6`) are recorded and asserted in the THEN step.
 
 - [ ] 1.1 Write `notifications/R1-S10` and `R1-S11` (in the producer test or a new class); verify both pass at once
 - [ ] 1.2 Prove them by mutation, each applied alone and then reverted: no `add` in `LessonAccessService.open` -> both red; the result of the access insert ignored -> both red

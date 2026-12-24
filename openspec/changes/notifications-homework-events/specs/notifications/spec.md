@@ -102,7 +102,7 @@ Each successful send of a homework (`homework` R5), the first or one after a ret
 - **THEN** the response is 404 `NOT_FOUND` in both runs, no notification is stored, and no response is 500
 
 ### Requirement: R5 The student is notified of homework and answer events
-In the transaction of the teacher's call the student SHALL get, with the pair, one `HOMEWORK_ASSIGNED` per homework created (`homeworkId`, `courseId`, `title`, `dueDate`, `teacherName`), one `HOMEWORK_RETURNED` or `HOMEWORK_COMPLETED` (`homeworkId`, `teacherName`), and one `ANSWER_CHECKED` or `ANSWER_COMMENTED` (`courseId`, `lessonId`, `itemId`, `teacherName`) per verdict or comment set to a new value. No other `params` key. A repeat, a removal, any other change and a refused call add nothing.
+In the teacher call's transaction the student SHALL get, with the pair, one `HOMEWORK_ASSIGNED` per create (`homeworkId`, `courseId`, `title`, `dueDate`, `teacherName`; as at the call, null if not given), one `HOMEWORK_RETURNED` or `HOMEWORK_COMPLETED` (`homeworkId`, `teacherName`), one `ANSWER_CHECKED` or `ANSWER_COMMENTED` (`courseId`, `lessonId`, `itemId`, `teacherName`) per verdict or comment set to a new value. No other key. Repeats, removals, other changes and refused calls add nothing.
 
 #### Scenario: notifications/R5-S1 A created homework notifies the student, with nulls when not given
 - **GIVEN** the clock fixed, teacher "Maria Jones" with the assigned logged-in student "Anna Smith" and teacher "Ольга Петрова" with the assigned logged-in student "Анна Иванова", each student with answerable items in open lessons

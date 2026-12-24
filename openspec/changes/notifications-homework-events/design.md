@@ -45,7 +45,7 @@ Rejected: no teacher lock (a removal in parallel gives a foreign key failure, a 
 
 The lookup that locks the answer row also returns the stored result and comment text. `add` runs only after the conditional update hit a row and the old value differs from the new one. `checked_at` and `commented_at` are still renewed on a repeat (answers R10-S1, R12-S1). With no verdict the stored result is `unchecked`, which differs from both values.
 
-Rejected: reading the value before the lock (two parallel `PUT`s would both notify); `is distinct from` in the update (it would change the renewed time).
+Rejected: reading the value in a separate query before the locks (it can be stale by the time of the update); `is distinct from` in the update (it would change the renewed time).
 
 ### D5 `params` with null
 
