@@ -6792,6 +6792,81 @@ test('[web-admin-teachers/R8-S7] A resend that fails on the network has Try agai
   await waitForFocus(sendAgainButton())
 })
 
+test('[web-admin-teachers/R8-S14] A link answer leaves the focus the admin moved during the request, also after the box moves', async () => {
+  // given the notice with Send again held
+  const state = mailWorld()
+  open()
+  await pressLink()
+  const gate = held()
+  state.reset = () => gate.promise.then(() => json({ link: ANNA_LINK }, 201))
+  sendAgainButton().focus()
+  fireEvent.click(sendAgainButton())
+  await screen.findByRole('button', { name: en.mailedLink.sending })
+
+  // when the admin moves to Search and the link answer arrives
+  searchBox().focus()
+  await act(async () => gate.release())
+  const field = await screen.findByDisplayValue(ANNA_LINK)
+
+  // then focus stays on Search
+  expect(document.activeElement).toBe(searchBox())
+
+  // and when her row leaves the view while she types, the box moves and takes no focus
+  state.annaListed = false
+  type('Bob')
+  enter()
+  await pause(100)
+  expect(screen.getByDisplayValue(ANNA_LINK).closest('table')).toBeNull()
+  expect(screen.getByDisplayValue(ANNA_LINK)).not.toBe(field)
+  expect(document.activeElement).toBe(searchBox())
+})
+
+test('[web-admin-teachers/R8-S14] A link answer takes focus once, on the first mount of its box', async () => {
+  // given a resend answered with a link while focus is on Send again
+  const state = mailWorld()
+  open()
+  await pressLink()
+  state.reset = () => json({ link: ANNA_LINK }, 201)
+  sendAgainButton().focus()
+  fireEvent.click(sendAgainButton())
+  await waitForFocus(await screen.findByDisplayValue(ANNA_LINK))
+
+  // when the admin moves to Search and her row then leaves the view
+  searchBox().focus()
+  state.annaListed = false
+  type('Bob')
+  enter()
+  await pause(100)
+
+  // then the box moved above the list and focus stays on Search
+  expect(screen.getByDisplayValue(ANNA_LINK).closest('table')).toBeNull()
+  expect(document.activeElement).toBe(searchBox())
+})
+
+test('[web-admin-teachers/R8-S14] A resend alert of a row-pressed invite link names the invite link once her row is out of view', async () => {
+  // given a teacher with no password whose New invite link press shows the notice
+  const state = mailWorld({ anna: { hasPassword: false } })
+  open()
+  await pressLink('inviteLink')
+  state.reset = () => json({}, 202)
+
+  // and her row leaves the view, so the notice moves above the list
+  state.annaListed = false
+  state.bob = () => problem(500, 'INTERNAL_ERROR')
+  fireEvent.click(rowButton(await rowOf('Bob Brown'), 'resetLink'))
+  await settledAfter(3)
+  expect(noticeBox().closest('table')).toBeNull()
+
+  // when Send again is answered with neither a link nor a mailedTo
+  fireEvent.click(sendAgainButton())
+
+  // then the alert tells her to use the invite link
+  const alert = await screen.findByRole('alert')
+  expect(alert.textContent).toBe(
+    notShown('Anna Smith', en.adminTeachers.actions.inviteLink),
+  )
+})
+
 test('[web-admin-teachers/R8-S14] A resend alert of a created teacher names the invite link', async () => {
   // given a created teacher who is not in the view, the notice above the list
   pinBackend(() => people(3), { lookup: () => problem(500, 'INTERNAL_ERROR') })

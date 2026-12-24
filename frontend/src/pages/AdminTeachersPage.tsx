@@ -1011,7 +1011,7 @@ export function AdminTeachersPage() {
   // Runs one request for a row: one busy action per row (the one pressed), reload
   // afterwards, except after a refused link request, which changed nothing.
   async function runRowAction(
-    teacher: { id: string; name: string },
+    teacher: { id: string; name: string; hasPassword?: boolean },
     pressed: RowAction,
     action: () => Promise<LinkAnswer | null | void>,
     issuer?: HTMLButtonElement,
@@ -1025,12 +1025,6 @@ export function AdminTeachersPage() {
     let succeeded = false
     let keepList = false
     try {
-      // Taken before the answer: the busy button that had focus may have lost it.
-      const active = document.activeElement
-      const focusLink =
-        (pressed === 'resend' &&
-          (active === document.body || noticeHost.contains(active))) ||
-        undefined
       const answer = await action()
       succeeded = true
       if (mounted.current && !answer && pressed === 'reactivate') {
@@ -1038,7 +1032,25 @@ export function AdminTeachersPage() {
         dropLink(teacher.id)
       }
       if (mounted.current && answer) {
-        const base = { id: teacher.id, name: teacher.name, issuer, focusLink }
+        // Decided when the answer arrives: focus the admin moved elsewhere meanwhile stays.
+        const active = document.activeElement
+        const focusLink =
+          (pressed === 'resend' &&
+            (active === document.body || noticeHost.contains(active))) ||
+          undefined
+        const base = {
+          id: teacher.id,
+          name: teacher.name,
+          issuer,
+          focusLink,
+          // The copy of a later "Send again" failure names the link this teacher is offered.
+          hasPassword:
+            pressed === 'reset'
+              ? true
+              : pressed === 'invite'
+                ? false
+                : teacher.hasPassword,
+        }
         showLink(
           'link' in answer
             ? { ...base, kind: 'link', link: answer.link }
@@ -1244,6 +1256,17 @@ export function AdminTeachersPage() {
     }
   }, [pin])
 
+  // The focus of a link answer is taken once, on the first mount of its box: a later remount
+  // (the box moves when a search drops her row) must not take focus again.
+  function spendLinkFocus(box: number) {
+    const spent = (current: PlacedLink | undefined) =>
+      current && current.box === box
+        ? { ...current, focusLink: undefined }
+        : current
+    shownRef.current = spent(shownRef.current)
+    setShownLink(spent)
+  }
+
   const linkRowShown =
     shownLink !== undefined && shown?.some((item) => item.id === shownLink.id)
   const linkBox = shownLink ? (
@@ -1258,6 +1281,7 @@ export function AdminTeachersPage() {
         onCopyChange={setLinkCopy}
         focusMemoryRef={linkFocus}
         focusOnMount={shownLink.focusLink}
+        onFocusedOnMount={() => spendLinkFocus(shownLink.box)}
         onClose={() => closeLink(shownLink.issuer)}
       />
     )
