@@ -41,8 +41,8 @@ Existing tests that spell out the head or tab order gain "Select" (design.md "Ex
 
 - [x] 4.1 If `origin/main` moved, merge it with a plain merge commit before the full test run, the final shots and the PR-level reviews; a mechanical conflict keeps both sides, a real clash of behaviour parks the issue with the files named; after the reviews start merge only when the engineer asks. Verify lint and build pass.
 - [ ] 4.2 Full test run: unit tests under the unit lock, then the `test-runner` runs the full 3-project Playwright suite under the e2e lock, in the background; all green.
-- [ ] 4.3 Final shots of design.md "Shot list" from a temporary zshots spec, the crops of every listed state included; verify the files exist and the spec is not committed.
-- [ ] 4.4 Write the live-check items of design.md for the PR.
+- [x] 4.3 Final shots of design.md "Shot list" from a temporary zshots spec, the crops of every listed state included; verify the files exist and the spec is not committed.
+- [x] 4.4 Write the live-check items of design.md for the PR.
 
 ## Workflow follow-up
 
