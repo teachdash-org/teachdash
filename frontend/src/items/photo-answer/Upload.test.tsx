@@ -110,7 +110,11 @@ const press = async (name: string | RegExp) => {
     fireEvent.click(button(name))
   })
 }
-const tiles = () => screen.queryAllByRole('listitem')
+// the tiles of the View's own list, not the sent photos of the frame's result
+const tiles = () =>
+  screen
+    .queryAllByRole('listitem')
+    .filter((item) => item.closest('[role="group"]') === null)
 const live = () =>
   Array.from(document.querySelectorAll('[role="status"]')).at(-1) as HTMLElement
 const settle = () => act(async () => {})

@@ -1,0 +1,37 @@
+/* The sent photos (web-item-photo-answer R4): the grid follows the container, so the same viewer
+   works under the lesson column and on the teacher's page. Two per row at 336 px (and at
+   296 px), more in the wider column: the track is at most the thumbnail width and at least a
+   half of the row less half the gap. */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(var(--thumbnail-width), calc(50% - var(--space-group) / 2)), 1fr)
+  );
+  gap: var(--space-group);
+  align-items: start;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The link is the thumbnail and its caption; the caption is tertiary, small and muted, and
+   carries the link's colour. The focus ring is the global one. */
+.link {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-adjacent);
+  min-inline-size: 0;
+  color: var(--color-text-muted);
+  text-decoration: none;
+}
+
+.link:hover .caption {
+  text-decoration: underline;
+}
+
+.caption {
+  font-size: var(--text-small);
+  line-height: var(--line-height-small);
+  overflow-wrap: anywhere;
+}

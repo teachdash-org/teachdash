@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { App } from '../../App'
@@ -35,7 +41,7 @@ afterEach(async () => {
   await setUiLanguage('en')
 })
 
-function backend(content: unknown, stored?: unknown) {
+function backend(content: unknown, stored?: unknown, itemChanged = false) {
   const all: Record<string, () => Response> = {
     me: () =>
       Response.json({
@@ -83,7 +89,7 @@ function backend(content: unknown, stored?: unknown) {
                 answer: stored,
                 marks: null,
                 acceptedAnswers: null,
-                itemChanged: false,
+                itemChanged,
               },
             ],
       ),
@@ -188,4 +194,68 @@ test("[web-item-photo-answer/R2-S14] A View with no usable limit ends a send wit
   expect(await screen.findByText(en.studentLesson.sendFailed)).toBeTruthy()
   expect(document.querySelector('[aria-invalid="true"]')).toBeNull()
   expect(puts()).toHaveLength(0)
+})
+
+const sentGroup = () =>
+  screen.queryByRole('group', { name: en.items.photoAnswer.result.label })
+const waiting = () => screen.queryByText(en.studentLesson.result.unchecked)
+
+test('[web-item-photo-answer/R4-S5] A stored answer shows "Waiting for the teacher" and the sent photos, never a verdict', async () => {
+  backend({ prompt: 'Photograph it.', maxPhotos: 3 }, { mediaIds: [A, B] })
+  open()
+  await ready()
+
+  expect(waiting()).toBeTruthy()
+  expect(screen.queryByText(en.studentLesson.result.correct)).toBeNull()
+  expect(screen.queryByText(en.studentLesson.result.wrong)).toBeNull()
+  const links = within(sentGroup()!).getAllByRole('link')
+  expect(links.map((a) => a.getAttribute('href'))).toEqual([
+    `/api/media/${A}`,
+    `/api/media/${B}`,
+  ])
+  // the View shows the same two photos as its own uploaded tiles
+  expect(screen.getByText('Photos: 2 of 3')).toBeTruthy()
+})
+
+test('[web-item-photo-answer/R4-S5] With itemChanged the frame draws its own note and no AnswerResult, the View keeps its tiles', async () => {
+  backend(
+    { prompt: 'Photograph it.', maxPhotos: 3 },
+    { mediaIds: [A, B] },
+    true,
+  )
+  open()
+  await ready()
+
+  expect(screen.getByText(en.studentLesson.itemChanged)).toBeTruthy()
+  expect(waiting()).toBeTruthy()
+  expect(sentGroup()).toBeNull()
+  expect(screen.queryByText(en.studentLesson.result.correct)).toBeNull()
+  expect(screen.getByText('Photos: 2 of 3')).toBeTruthy()
+  expect(
+    screen.getAllByRole('button', { name: /^Remove photo \d of 2$/ }),
+  ).toHaveLength(2)
+})
+
+test('[web-item-photo-answer/R4-S5] A teacher lowering maxPhotos keeps no AnswerResult and shows the over-limit note, the disabled pickers and "Remove photo"', async () => {
+  backend(
+    { prompt: 'Photograph it.', maxPhotos: 1 },
+    { mediaIds: [A, B] },
+    true,
+  )
+  open()
+  await ready()
+
+  expect(screen.getByText(en.studentLesson.itemChanged)).toBeTruthy()
+  expect(waiting()).toBeTruthy()
+  expect(sentGroup()).toBeNull()
+  expect(
+    screen.getByText(/The teacher lowered the number of photos/),
+  ).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Take a photo' })).toHaveProperty(
+    'disabled',
+    true,
+  )
+  expect(
+    screen.getAllByRole('button', { name: /^Remove photo \d of 2$/ }),
+  ).toHaveLength(2)
 })

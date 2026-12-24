@@ -47,9 +47,9 @@ Groups 1 and 2 are one implementer run in a row: the lists and counts of the exi
 
 ## 6. The result view and its viewer (R4)
 
-- [ ] 6.1 `PhotoViewer.tsx`, `AnswerResult.tsx` and its mount in the entry; both exported from the module. Tests: web-item-photo-answer/R4-S1, R4-S2, R4-S5 (Vitest over the frame).
-- [ ] 6.2 Playwright: web-item-photo-answer/R4-S3 (send, reload, the sent photos, the popup, a new send), R4-S4 (the teacher's results page against the real backend, `ru`), R4-S6 (360 px, `ru`, three projects).
-- [ ] 6.3 Run lint, format check, unit tests, build, `scripts/check-scenario-coverage.sh --strict` and `itemPhotoAnswer` and `studentResults` on `desktop-chromium`.
+- [x] 6.1 `PhotoViewer.tsx`, `AnswerResult.tsx` and its mount in the entry; both exported from the module. Tests: web-item-photo-answer/R4-S1, R4-S2, R4-S5 (Vitest over the frame).
+- [x] 6.2 Playwright: web-item-photo-answer/R4-S3 (send, reload, the sent photos, the popup, a new send), R4-S4 (the teacher's results page against the real backend, `ru`), R4-S6 (360 px, `ru`, three projects).
+- [x] 6.3 Run lint, format check, unit tests, build, `scripts/check-scenario-coverage.sh --strict` and `itemPhotoAnswer` and `studentResults` on `desktop-chromium`.
 
 ## 7. After the last slice
 

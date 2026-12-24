@@ -8,6 +8,7 @@ import {
   button,
   form,
   openStudentLesson,
+  openTeacherResults,
   photoItem,
   seedPhoto,
 } from './photoAnswerSetup'
@@ -411,8 +412,9 @@ const pickers = (page: Page, index = 0) =>
   form(page, index).locator('input[type="file"]')
 const takeInput = (page: Page, index = 0) => pickers(page, index).nth(0)
 const chooseInput = (page: Page, index = 0) => pickers(page, index).nth(1)
+// the tiles of the View's own list, not the thumbnails of the sent photos under the result line
 const tilesOf = (page: Page, index = 0) =>
-  form(page, index).getByRole('listitem')
+  form(page, index).locator('xpath=.//li[not(ancestor::*[@role="group"])]')
 const counterOf = (page: Page, index = 0) =>
   form(page, index).getByText(/^(Photos: |Фотографий: )/)
 const png = (name: string) => pngFile(name)
@@ -1338,5 +1340,240 @@ for (const lang of ['en', 'ru'] as const) {
     expect(names).toContain(t.tile.retryNamed.replace('{{n}}', '2'))
     expect(names).toContain(copy(lang).studentLesson.send)
     expect(rings).not.toContain('none')
+  })
+}
+
+// ---- The result view and its viewer (R4) ----
+
+const sentGroup = (page: Page, lang: Lang = 'en') =>
+  form(page).getByRole('group', {
+    name: copy(lang).items.photoAnswer.result.label,
+  })
+const sentLinks = (page: Page, lang: Lang = 'en') =>
+  sentGroup(page, lang).getByRole('link')
+
+// A student sends `count` photos and reloads the lesson page; returns the stored ids.
+async function sendAndReload(
+  page: Page,
+  count: number,
+  lang: Lang = 'en',
+): Promise<string[]> {
+  const ids = recordUploads(page)
+  await chooseInput(page).setInputFiles(
+    Array.from({ length: count }, (_, i) => png(`p${i}.png`)),
+  )
+  await expect(
+    form(page).getByText(copy(lang).items.photoAnswer.tile.uploaded, {
+      exact: true,
+    }),
+  ).toHaveCount(count)
+  const stored = await ids()
+  await sendOf(page, lang).click()
+  await expect(
+    form(page)
+      .getByRole('status')
+      .filter({ hasText: copy(lang).studentLesson.result.unchecked }),
+  ).toBeVisible()
+  await page.reload()
+  await expect(sentLinks(page, lang)).toHaveCount(count)
+  return stored
+}
+
+test('[web-item-photo-answer/R4-S3] After a send and a reload the student sees the sent photos, opens one and may send new ones', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const seeded = await seedPhoto(page, playwright, baseURL, [
+    photoItem('Notebook'),
+  ])
+  await openStudentLesson(page, seeded)
+  const stored = await sendAndReload(page, 2)
+
+  // the View shows two uploaded tiles, the frame the result line, then the group
+  await expect(tilesOf(page)).toHaveCount(2)
+  await expect(form(page).getByText('Uploaded', { exact: true })).toHaveCount(2)
+  await expect(
+    form(page).getByText(en.studentLesson.result.unchecked, { exact: true }),
+  ).toBeVisible()
+  const links = sentLinks(page)
+  await expect(links).toHaveCount(2)
+  for (const [index, id] of stored.entries()) {
+    await expect(links.nth(index)).toHaveAttribute('href', `/api/media/${id}`)
+    await expect(links.nth(index).locator('img')).toHaveAttribute(
+      'loading',
+      'lazy',
+    )
+  }
+  const order = await form(page).evaluate((el) => {
+    const group = el.querySelector('[role="group"]')!
+    const status = [...el.querySelectorAll('*')].find(
+      (node) => node.textContent === 'Waiting for the teacher',
+    )!
+    return status.compareDocumentPosition(group)
+  })
+  // 4 is DOCUMENT_POSITION_FOLLOWING: the group comes after the result line
+  expect(order & 4).toBeTruthy()
+
+  // the first link opens in a new tab; the file is an inline image
+  const popup = page.context().waitForEvent('page')
+  await links.first().click()
+  const opened = await popup
+  await opened.waitForLoadState()
+  expect(new URL(opened.url()).pathname).toBe(`/api/media/${stored[0]}`)
+  await expect(opened.locator('img')).toHaveCount(1)
+  const file = await page.context().request.get(`/api/media/${stored[0]}`)
+  expect(file.status()).toBe(200)
+  expect(file.headers()['content-disposition']).toMatch(/^inline/)
+  expect(file.headers()['content-type']).toMatch(/^image\//)
+  await opened.close()
+
+  // the stored list is sent again as it is, and a replacement shows one set after a reload
+  const put = answerPut(page)
+  await sendOf(page).click()
+  expect(await sentIds(await put)).toEqual(stored)
+  await button(page, 'Remove photo 1 of 2').click()
+  await chooseInput(page).setInputFiles([png('c.png')])
+  await expect(form(page).getByText('Uploaded', { exact: true })).toHaveCount(2)
+  const second = answerPut(page)
+  await sendOf(page).click()
+  await second
+  await page.reload()
+  await expect(sentLinks(page)).toHaveCount(2)
+  await expect(tilesOf(page)).toHaveCount(2)
+})
+
+test("[web-item-photo-answer/R4-S4] The teacher's results page shows the student's photos in Russian", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  test.skip(phone, 'desktop-chromium only')
+  const seeded = await seedPhoto(
+    page,
+    playwright,
+    baseURL,
+    [photoItem('Фото тетради')],
+    { lang: 'ru' },
+  )
+  await openStudentLesson(page, seeded, 'ru')
+  const stored = await sendAndReload(page, 2, 'ru')
+  await openTeacherResults(page, seeded, 'ru')
+
+  await expect(
+    page.getByRole('heading', { level: 2, name: 'Фото тетради' }),
+  ).toBeVisible()
+  await expect(page.getByText(ru.studentLesson.result.unchecked)).toBeVisible()
+  const group = page.getByRole('group', {
+    name: ru.items.photoAnswer.result.label,
+  })
+  await expect(group).toBeVisible()
+  const links = group.getByRole('link')
+  await expect(links).toHaveCount(2)
+  for (const [index, id] of stored.entries()) {
+    await expect(links.nth(index)).toHaveAttribute('href', `/api/media/${id}`)
+    await expect(links.nth(index)).toHaveAttribute(
+      'aria-label',
+      ru.items.photoAnswer.result.open
+        .replace('{{n}}', String(index + 1))
+        .replace('{{total}}', '2'),
+    )
+    const response = await page.context().request.get(`/api/media/${id}`)
+    expect(response.status()).toBe(200)
+  }
+  // the thumbnails are loaded from the teacher's session
+  await expect
+    .poll(() =>
+      links
+        .locator('img')
+        .evaluateAll((all) =>
+          all.every(
+            (img) =>
+              (img as HTMLImageElement).complete &&
+              (img as HTMLImageElement).naturalWidth > 0,
+          ),
+        ),
+    )
+    .toBe(true)
+})
+
+for (const lang of ['en', 'ru'] as const) {
+  test(`[web-item-photo-answer/R4-S6] The result view fits 360 CSS px on the lesson page and the teacher's page (${lang})`, async ({
+    page,
+    playwright,
+    baseURL,
+    browserName,
+  }) => {
+    test.setTimeout(120_000)
+    const seeded = await seedPhoto(
+      page,
+      playwright,
+      baseURL,
+      [photoItem('Notebook', 5)],
+      { lang, width: 360 },
+    )
+    await openStudentLesson(page, seeded, lang)
+    await sendAndReload(page, 5, lang)
+    await settle(page)
+
+    // two per row, the label and the captions inside their boxes, no horizontal scroll
+    const links = sentLinks(page, lang)
+    const lefts = await links.evaluateAll((all) =>
+      all.map((a) => Math.round(a.getBoundingClientRect().left)),
+    )
+    expect(new Set(lefts).size).toBe(2)
+    const label = copy(lang).items.photoAnswer.result.label
+    const fits = await sentGroup(page, lang).evaluate((group) =>
+      [...group.querySelectorAll('span')].every(
+        (node) => node.scrollWidth <= node.clientWidth + 1,
+      ),
+    )
+    expect(fits).toBe(true)
+    await expect(sentGroup(page, lang).getByText(label)).toBeVisible()
+    await noSideScroll(page)
+
+    // every link is reached by Tab, shows the global ring unclipped and opens with Enter
+    for (let index = 0; index < 5; index += 1) {
+      const link = links.nth(index)
+      for (let guard = 0; guard < 40; guard += 1) {
+        if (await link.evaluate((el) => el === document.activeElement)) break
+        await page.keyboard.press(tabKey(browserName))
+      }
+      await expect(link).toBeFocused()
+      const ring = await link.evaluate((el) => {
+        const cs = getComputedStyle(el)
+        const r = el.getBoundingClientRect()
+        const reach =
+          parseFloat(cs.outlineWidth) + parseFloat(cs.outlineOffset || '0')
+        return {
+          style: cs.outlineStyle,
+          width: parseFloat(cs.outlineWidth),
+          left: r.left - reach,
+          right: r.right + reach,
+          viewport: document.documentElement.clientWidth,
+        }
+      })
+      expect(ring.style).not.toBe('none')
+      expect(ring.width).toBeGreaterThan(0)
+      expect(ring.left).toBeGreaterThanOrEqual(0)
+      expect(ring.right).toBeLessThanOrEqual(ring.viewport)
+    }
+    const popup = page.context().waitForEvent('page')
+    await page.keyboard.press('Enter')
+    const opened = await popup
+    expect(new URL(opened.url()).pathname).toMatch(/^\/api\/media\//)
+    await opened.close()
+
+    // the teacher's page
+    await openTeacherResults(page, seeded, lang)
+    const group = page.getByRole('group', { name: label })
+    await expect(group.getByRole('link')).toHaveCount(5)
+    const teacherLefts = await group
+      .getByRole('link')
+      .evaluateAll((all) =>
+        all.map((a) => Math.round(a.getBoundingClientRect().left)),
+      )
+    expect(new Set(teacherLefts).size).toBe(2)
+    await noSideScroll(page)
   })
 }
