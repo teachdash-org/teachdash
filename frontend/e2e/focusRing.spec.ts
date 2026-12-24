@@ -281,7 +281,7 @@ test('[web-content-items/R1-S12] The item rows, "Add item", the picker entries a
   await expect(entry).toHaveCSS('outline-offset', '-2px')
   await page.keyboard.press('Escape')
   await expect(add).toBeFocused()
-  for (const name of ['Up', 'Down', 'Delete']) {
+  for (const name of ['Up', 'Down', 'Move', 'Delete']) {
     await expectRing(
       editor.getByRole('button', {
         name: `${name}: ${en.items.types.theory.full}`,

@@ -456,6 +456,80 @@ for (const run of ['loaded part', 'another lesson', 'part not loaded']) {
   })
 }
 
+for (const width of [1280, 360]) {
+  for (const [scenario, run] of [
+    ['R17-S11', 'another lesson'],
+    ['R17-S23', 'part not loaded'],
+  ]) {
+    test(`[web-content-structure/${scenario}] A long outline: the status is scrolled into the window at ${width} px (${run})`, async ({
+      page,
+      playwright,
+      baseURL,
+    }) => {
+      await login(page, { playwright, baseURL })
+      const courseId = await makeCourse(page, 'English B1')
+      const source = await makeLesson(page, courseId, 'Greetings', [
+        'Vocabulary',
+        'Dialogues',
+      ])
+      await makeLesson(page, courseId, 'At the market', ['Prices'])
+      const ids: string[] = []
+      for (let index = 1; index <= 16; index++) {
+        ids.push(await makeItem(page, source.itemsPath(0), `Item ${index}.`))
+      }
+      await page.setViewportSize({ width, height: 640 })
+      if (run === 'part not loaded') {
+        await holdUntil(page, `**/parts/${source.partIds[1]}/items`, 'GET')
+      }
+      await page.goto(source.url())
+      const rows = page.getByRole('list', { name: 'Items in “Vocabulary”' })
+      // a row near the end: the top of the outline is above the window
+      await rows.getByRole('button', { name: /Text of Item 14\./ }).click()
+      await expect(page).toHaveURL(new RegExp(`item=${ids[13]}`))
+      await expect(moveButton(page, en, 'Item 14.')).toBeVisible()
+      if (width >= 1024) {
+        await page.evaluate(() =>
+          window.scrollTo(0, document.documentElement.scrollHeight),
+        )
+        expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(200)
+      }
+
+      await moveButton(page, en, 'Item 14.').click()
+      const dialog = dialogOf(page)
+      const { lesson, part } = selectsOf(dialog, en)
+      await expect(part).toBeEnabled()
+      if (run === 'another lesson') {
+        await lesson.selectOption({ label: 'At the market' })
+        await expect(part).toBeEnabled()
+        await button(dialog, en.items.moveTo.continue).click()
+      }
+      await button(dialog, en.items.moveTo.submit).click()
+      await expect(dialog).toHaveCount(0)
+
+      const text =
+        run === 'another lesson'
+          ? fill(en.items.movedToLesson, { lesson: 'At the market' })
+          : fill(en.items.movedTo, { part: 'Dialogues' })
+      await expect(
+        page.getByRole('status').filter({ hasText: text }).getByText(text),
+      ).toBeInViewport({ ratio: 1 })
+      if (run === 'another lesson') {
+        await expect(
+          page.getByRole('link', {
+            name: fill(en.items.moveTo.openLesson, {
+              lesson: 'At the market',
+            }),
+          }),
+        ).toBeInViewport({ ratio: 1 })
+      }
+      // the focus stays on the neighbour row
+      await expect(
+        rows.getByRole('button', { name: /Text of Item 15\./ }),
+      ).toBeFocused()
+    })
+  }
+}
+
 test('[web-content-structure/R26-S6] The dialog, the status and the link work at 200% zoom', async ({
   page,
   playwright,
