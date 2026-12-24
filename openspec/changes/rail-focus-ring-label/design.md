@@ -6,7 +6,7 @@
 
 ## Goals / Non-Goals
 
-**Goals:** the current item's focus ring clears the label and the accent bar in the rail and tab bar; the change is one CSS block.
+**Goals:** the current item's focus ring clears the label and the accent bar in the rail and tab bar; the change is CSS only, in `Rail.module.css`.
 
 **Non-Goals:** as proposal.md "Out of scope". No new token, dependency or Flyway migration.
 
@@ -27,9 +27,17 @@
   outline: var(--border-width-strong) solid var(--color-focus-ring);
   outline-offset: 0;
 }
+
+/* Keeps the icon ring off the top bar when the label takes two lines. At rest too, so
+   focus moves nothing; a one-line item stays centred where it was. */
+.tabBar > .item[aria-current='page'] {
+  padding-block: var(--space-inline);
+}
 ```
 
-The item then keeps the `-4px` offset of `.item:focus-visible` for the transparent outline. `.iconRow > svg:first-child` is the icon of Profile and "More", not their chevron. `cssRules.test.ts` R30-S1 (`outline: none|0`) still passes.
+The last block is new, next to the other `.tabBar > .item` rules (D8). The ring then starts 6px from the item's top, 3px below the bar, also with a two-line label. A one-line item (59.6px with the padding, in a 63px row) stays where it was.
+
+The item then keeps the `-4px` offset of `.item:focus-visible` for the transparent outline. `.iconRow > svg:first-child` is the icon of Profile, not its chevron; the role links and "More" have their icon as a direct `svg` child, and "More" has no chevron. `cssRules.test.ts` R30-S1 (`outline: none|0`) still passes.
 
 Rejected alternatives:
 
@@ -42,13 +50,12 @@ Rejected alternatives:
 
 **`design-code.md` "States".** In the focus bullet (line 197), the rail part becomes: "rail and tab bar items by `calc(-1 * var(--border-width-strong) - var(--focus-offset))`; the current item shows the outline around its icon instead, at no offset, and its own outline is transparent (forced-colors mode draws it), so the ring meets neither the marker nor the label". In the menu part "(as the current tab bar item's)" becomes "by a further `--selection-bar-width` and `--focus-offset`".
 
-**Tests.** R36-S25 and R48-S7 ("More" half) read the icon ring instead of the item's offset: ring style solid, width `--border-width-strong`, colour `--color-focus-ring`; the item's own outline colour transparent; the ring box (icon box plus offset and width) inside the item, its gap to the accent bar above 0, no intersection with the label's box. The marker size and fill asserts stay. S25 adds the student on `/student/homework` at 1280 and 320 CSS px. The R48-S7 menu item half is unchanged.
+**Tests.** R36-S25 and R48-S7 ("More" half) read the icon ring instead of the item's offset: ring style solid, width `--border-width-strong`, colour `--color-focus-ring`; the item's own outline colour transparent; the ring box (icon box plus offset and width) inside the item, its gap to the accent bar above 0, its gap to the label's box strictly above 0 (touching fails) and, on the Profile run, to the chevron's box too ("More" has none). The marker size and fill asserts stay. S25 adds the student on `/student/homework` at 1280 and 320 CSS px, and at 320 a case with the label on two lines (the current link's `font-size` set to `1.625rem`; the test first asserts two lines) with the same gap above 0 to the bar. S25 also focuses one item that is not current and asserts its own outline is solid in `--color-focus-ring` and its icon has `outline-style: none`. The R48-S7 menu item half is unchanged.
 
 ## Risks / Trade-offs
 
 - The indicator is smaller than the full ring of the other items (about a third of the area of a ring around the item), and may be read as a selection on the icon. Accepted for D1; the current marker stays the primary cue.
 - Forced-colors mode shows two rings, the item's and the icon's.
-- At text-only 200% in the tab bar the icon ring overlaps the 3px bar by 1px.
 - A later icon wrapper or badge could break the selector; the S25 and S7 geometry asserts catch it only for the items they cover.
 - Open PR #987 also edits `design-code.md`. This is shared lines, not a requirement overlap; it is merged at the merge of `origin/main`.
 
@@ -60,7 +67,7 @@ Every signed-in page: the rail (64rem and wider) and the tab bar. Only the state
 
 ### Layout (desktop and 360 px)
 
-Nothing moves. The ring is the icon box (`--icon-size-rail`) plus 2px, above the label, with 2px to the label box and to the chevron. `--rail-width`, item heights and tab bar heights are unchanged, the same at 360 and 320px.
+Focus moves nothing, and a one-line item does not move. The ring is the icon box (`--icon-size-rail`) plus 2px, above the label, with 2px to the label box and to the chevron. `--rail-width` and the rail item heights are unchanged. The tab bar height is unchanged with one-line labels, the same at 360 and 320px; with a two-line current label the bar is slightly taller (about 8px, D8). The scroll padding still holds: `Rail.tsx` measures the bar's border box with a `ResizeObserver` into `--tabbar-occupied-height` (R36-S24).
 
 ### States per screen
 
@@ -85,7 +92,7 @@ Screen: every signed-in page, rail and tab bar; state: current item with keyboar
 - Hierarchy: the current marker (accent bar, surface tab, weight 600, accent icon) stays primary; the focus ring is secondary, drawn around the icon; other items unchanged.
 - Tokens: `--border-width-strong`, `--color-focus-ring`; item outline colour `transparent`. No new token.
 - Layout: the ring is the icon box plus 2px; label and chevron stay; 2px to the label box and to the chevron.
-- Density: unchanged.
+- Density: unchanged with one-line labels; a two-line current label makes the tab bar slightly taller (D8).
 
 ### Live-check items
 
@@ -95,10 +102,10 @@ Screen: every signed-in page, rail and tab bar; state: current item with keyboar
 | `/student/teachers` and `/profile`, student, ru, 360px and 1280px | «Учителя», «Профиль» focused | other locale |
 | `/teacher/students`, teacher, ru, 1280px, Safari and Firefox | current focused | other engines |
 | `/student/homework`, student, en, Windows high contrast | both rings, label clear | forced colors |
-| `/student/homework`, student, en, 320px, text size 200% | ring against the top bar | zoom |
+| `/student/homework`, student, en, 320px, text size 200% | ring clear of the top bar; a two-line current label makes the bar slightly taller | zoom |
 | `/admin`, admin, en, 1280px | "Teachers" focused | same rule, third role |
 
-"More" appears in no real role today (at most 3 links plus Profile); only the `mountRail` fixture reaches it.
+"More" appears in no real role today (at most 3 links plus Profile); only the `mountRail` fixture reaches it, so the focused current "More" is reached by no real role and R48-S7 is its only proof.
 
 ### Design rules in play
 

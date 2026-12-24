@@ -14,13 +14,14 @@ The engineer's decisions (2026-12-24, "По рекомендациям" to the m
 
 Decided in the unattended run:
 
-- **D1.** The ring goes around the current item's icon. Decided by the main agent on the engineer's delegation. Reason: the only shape measured that holds with any label, font, language and width; one CSS block, the easiest to undo. Rejected shapes are in design.md. **Engineer must look.**
+- **D1.** The ring goes around the current item's icon. Decided by the main agent on the engineer's delegation. Reason: the only shape measured that holds with any label, font, language and width; a small CSS-only change in one file, the easiest to undo. Rejected shapes are in design.md. **Engineer must look.**
 - **D2.** The item's own outline gets `outline-color: transparent`, not `outline: none` (precedent `Page.module.css`), so forced-colors mode still draws it. Decided by the main agent on the engineer's delegation. **Engineer must look.**
 - **D3.** It applies to every current item in both layouts: the role links, Profile and "More". Decided by the main agent on the engineer's delegation. Reason: one rule, the same look everywhere. Routine.
 - **D4.** The icon ring has square corners. Decided by the main agent on the engineer's delegation. Reason: as every other rail ring; no radius change (E2). Routine.
 - **D5.** `web-client` R36 is MODIFIED in scenario S25 only: the GIVEN also covers the student's current Homework link at 1280 and 320 CSS px, both THEN lines stay, and a THEN says the ring does not touch or cross the item's label. No new scenario; R30 and R48-S7 keep their text. Decided by the main agent on the engineer's delegation. Reason: states the behaviour of the issue where the marker gap is already stated. Routine.
 - **D6.** The existing tests of web-client R36-S25 (`frontend/e2e/rail.spec.ts`) and of the "More" half of R48-S7 (`frontend/e2e/railMore.spec.ts`) read the item's outline offset and change to the geometry of the icon ring. Neither gets weaker. A fresh `reviewer` checks the test diff in the code phase. Decided by the main agent on the engineer's delegation. Reason: the measured ring moves to another box. **Engineer must look** (changed existing tests).
 - **D7.** `design-code.md` line 197 is reworded: the rail and tab bar part, and the menu part's "(as the current tab bar item's)", which becomes false. Decided by the main agent on the engineer's delegation. Reason: a changed behaviour updates the design source in the same PR. Routine.
+- **D8.** The current tab bar item gets `padding-block: var(--space-inline)`, at rest too, so focus moves nothing; a one-line item does not move. Decided by the main agent on the engineer's delegation. Reason: keeps the ring off the bar when the label takes two lines. **Engineer must look.**
 
 ## Research
 
@@ -28,7 +29,8 @@ One angle, `frontend-researcher`: ring shapes that clear both the accent bar and
 
 ## What Changes
 
-- The keyboard focus ring of the current rail or tab bar item is drawn around the item's icon; the item's own outline is transparent. Same width and colour as the global ring. CSS only, nothing moves.
+- The keyboard focus ring of the current rail or tab bar item is drawn around the item's icon; the item's own outline is transparent. Same width and colour as the global ring. CSS only.
+- The current tab bar item gets a larger block padding (D8): focus moves nothing and a one-line item does not move; with a two-line current label the bar is slightly taller.
 - The focus rule of `design-code.md` "States" is reworded to match.
 - `web-client` R36-S25 gains the student's Homework link and the label condition; two existing e2e tests follow the new ring box.
 
