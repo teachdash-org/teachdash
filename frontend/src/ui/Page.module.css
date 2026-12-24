@@ -8,6 +8,17 @@
   margin-bottom: var(--space-block);
 }
 
+/* A list right after an intro that has content (the progress line, total or error on the
+   student's lesson list) keeps a block's distance from it, so a button never touches a row. */
+.intro:not(:empty):has(+ ul) {
+  padding-block-end: var(--space-block);
+}
+
+/* the padding is the whole gap: the last child's own margin must not stack on it */
+.intro:not(:empty):has(+ ul) > :last-child {
+  margin-block-end: 0;
+}
+
 .home {
   max-width: calc(var(--home-width) + 2 * var(--space-group));
   margin: 0 auto;

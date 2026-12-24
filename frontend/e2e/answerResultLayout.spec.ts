@@ -10,7 +10,10 @@ import { settle } from './layout'
 import {
   colours,
   lessonUrl,
+  putTextAnswer,
+  resultBlock,
   seedStudent,
+  teacherReview,
   textSegment,
   type SeedItem,
   type Seeded,
@@ -117,15 +120,14 @@ function edges(page: Page, index: number) {
         .map((child) => child.getBoundingClientRect())
         .filter((box) => box.height > 1)
       const send = button.getBoundingClientRect()
-      const last = children.at(-1)!
+      // the result block is the child with the rows; "Answer again" follows it (R8-S1)
+      const result = children.find((child) => child.querySelector('ol'))
       return {
         viewEnd: Math.max(...view.map((box) => box.bottom)),
         banner: banner?.getBoundingClientRect().toJSON() as DOMRect | undefined,
         sendTop: send.top,
         sendBottom: send.bottom,
-        resultTop: last.querySelector('ol')
-          ? last.getBoundingClientRect().top
-          : undefined,
+        resultTop: result?.getBoundingClientRect().top,
       }
     })
 }
@@ -190,9 +192,9 @@ for (const width of [1280, 360]) {
     await expect(page.locator('form ol[aria-label]')).not.toHaveCount(0)
     await page.route('**/items/*/answer', (route) =>
       route.fulfill({
-        status: 409,
+        status: 500,
         contentType: 'application/problem+json',
-        body: JSON.stringify({ status: 409, code: 'HOMEWORK_LOCKED' }),
+        body: JSON.stringify({ status: 500, code: 'INTERNAL_ERROR' }),
       }),
     )
     for (const index of [0, 1, 2]) {
@@ -203,7 +205,7 @@ for (const width of [1280, 360]) {
       await sendButtons(page).nth(index).click()
       await expect(
         page.locator('form').nth(index).getByRole('alert'),
-      ).toHaveText(en.studentLesson.locked)
+      ).toHaveText(en.studentLesson.sendFailed)
       await expect(sendButtons(page).nth(index)).toBeEnabled()
       await settle(page)
       const at = await edges(page, index)
@@ -296,3 +298,156 @@ for (const width of [1280, 360]) {
     await expectRowsOnTheWordEdge(page, 'results page')
   })
 }
+
+// The verdict line and the comment box, as the browser computes them (web-student-content
+// R6-S1, R6-S2).
+
+const essay: SeedItem = {
+  type: 'free-text',
+  title: 'Your day',
+  payload: { prompt: 'Describe your day.', minLength: 5, maxLength: 500 },
+}
+
+// A token as the browser computes it for a property: a colour, a length or a weight.
+function tokenAs(page: Page, property: string, token: string) {
+  return page.evaluate(
+    ([name, value]) => {
+      const probe = document.createElement('div')
+      probe.style.setProperty(name, `var(${value})`)
+      document.body.append(probe)
+      const computed = getComputedStyle(probe).getPropertyValue(name)
+      probe.remove()
+      return computed
+    },
+    [property, token],
+  )
+}
+
+test('[web-student-content/R6-S1] A checked result shows the verdict line under the word', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const seeded = await seedStudent(page, playwright, baseURL, [
+    {
+      title: 'Greetings',
+      open: true,
+      parts: [{ title: 'Warm-up', items: [essay, { ...essay, title: 'Two' }] }],
+    },
+  ])
+  const [first, second] = seeded.lessons[0].itemIds
+  await putTextAnswer(page, seeded, first, 'My day was fine.')
+  await putTextAnswer(page, seeded, second, 'My night was fine.')
+  await teacherReview(playwright, baseURL, seeded, first, { result: 'wrong' })
+  await teacherReview(playwright, baseURL, seeded, second, {
+    result: 'correct',
+  })
+
+  await page.goto(lessonUrl(seeded))
+  await expect(page.locator('main form')).toHaveCount(2)
+  await settle(page)
+
+  const spacing = await tokenPx(page, '--space-adjacent')
+  const muted = await tokenAs(page, 'color', '--color-text-muted')
+  const size = await tokenAs(page, 'font-size', '--text-base')
+  const regular = await tokenAs(page, 'font-weight', '--weight-regular')
+  for (const [index, word] of [
+    [0, en.studentLesson.result.wrong],
+    [1, en.studentLesson.result.correct],
+  ] as const) {
+    const block = resultBlock(page.locator('main form').nth(index))
+    const line = block.getByText(/^Checked by your teacher on /)
+    await expect(line).toHaveText(/^Checked by your teacher on \w+ \d+, \d{4}$/)
+    await expect(line).toHaveCSS('color', muted)
+    await expect(line).toHaveCSS('font-size', size)
+    await expect(line).toHaveCSS('font-weight', regular)
+    // the word is shown once and the line holds neither result word
+    await expect(block.getByText(word, { exact: true })).toHaveCount(1)
+    await expect(line).not.toContainText(/Correct|Not correct/)
+    // the line starts where the word starts, one --space-adjacent under it
+    const at = await block.evaluate((node) => {
+      const span = node.querySelector('p span')!
+      const verdict = node.querySelector('p + p')!
+      const x = (el: Element) => {
+        const range = document.createRange()
+        range.selectNodeContents(el)
+        return range.getClientRects()[0].x
+      }
+      return {
+        word: x(span),
+        verdict: x(verdict),
+        gap:
+          verdict.getBoundingClientRect().top -
+          node.querySelector('p')!.getBoundingClientRect().bottom,
+      }
+    })
+    expect(Math.abs(at.verdict - at.word), `item ${index}`).toBeLessThanOrEqual(
+      0.5,
+    )
+    expectGap(at.gap, spacing, `verdict under word, item ${index}`)
+  }
+})
+
+test('[web-student-content/R6-S2] A comment follows the rows in a box', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const seeded = await seed(page, playwright, baseURL)
+  await answerAll(page, seeded)
+  const [gaps] = seeded.lessons[0].itemIds
+  await teacherReview(playwright, baseURL, seeded, gaps, {
+    comment: 'Check the second gap',
+  })
+  await openLesson(page, seeded)
+
+  const block = resultBlock(page.locator('main form').first())
+  await expect(block.getByText(/^Checked by your teacher/)).toHaveCount(0)
+  // the order: the item result, the rows, the box
+  const order = await block.evaluate((node) =>
+    [...node.children].map((child) => child.tagName),
+  )
+  expect(order).toEqual(['P', 'OL', 'DIV'])
+  const box = block.locator('> div')
+  const label = box.locator('p').first()
+  const text = box.locator('p').nth(1)
+  await expect(label).toHaveText(
+    /^Comment from your teacher on \w+ \d+, \d{4}$/,
+  )
+  await expect(text).toHaveText('Check the second gap')
+
+  const group = `${await tokenPx(page, '--space-group')}px`
+  await expect(box).toHaveCSS(
+    'background-color',
+    await tokenAs(page, 'background-color', '--color-surface-sunken'),
+  )
+  await expect(box).toHaveCSS(
+    'border-top-left-radius',
+    await tokenAs(page, 'border-top-left-radius', '--radius'),
+  )
+  for (const side of ['top', 'right', 'bottom', 'left']) {
+    await expect(box).toHaveCSS(`padding-${side}`, group)
+    await expect(box).toHaveCSS(`border-${side}-width`, '0px')
+  }
+  await expect(box).toHaveCSS('box-shadow', 'none')
+  // no side bar: no pseudo-element content either
+  expect(
+    await box.evaluate((node) => [
+      getComputedStyle(node, '::before').content,
+      getComputedStyle(node, '::after').content,
+    ]),
+  ).toEqual(['none', 'none'])
+  const size = await tokenAs(page, 'font-size', '--text-base')
+  await expect(text).toHaveCSS(
+    'color',
+    await tokenAs(page, 'color', '--color-text'),
+  )
+  await expect(text).toHaveCSS('font-size', size)
+  await expect(label).toHaveCSS(
+    'color',
+    await tokenAs(page, 'color', '--color-text-muted'),
+  )
+  await expect(label).toHaveCSS('font-size', size)
+})

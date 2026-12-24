@@ -11,7 +11,7 @@ A teacher adds items (lesson tasks and content) to a part of a lesson, lists the
 #### Scenario: items/R1-S1 Add an English item
 - **GIVEN** a logged-in teacher A with the course "English B1" (instruction "en", target "en") with the lesson "Present Simple" that has the part "Warm-up", the item type `test-note`, and another teacher B
 - **WHEN** teacher A adds an item with the type `test-note` and the payload `{"text": "Read the story aloud."}` to the part, with the extra body fields `teacherId` (teacher B's id) and `position` (7)
-- **THEN** the response is 201 with a new `id`, the type `test-note`, the payload `{"text": "Read the story aloud."}`, `title` null (always returned, null when unset), `position` 1, `version` 1, a `createdAt` time and an `updatedAt` equal to `createdAt`, exactly the properties `id`, `type`, `title`, `payload`, `position`, `version`, `createdAt` and `updatedAt` and no `partId`, `lessonId`, `courseId` or `teacherId`, and the item is stored owned by teacher A (not teacher B) in that part at position 1 with no title
+- **THEN** the response is 201 with a new `id`, the type `test-note`, the payload `{"text": "Read the story aloud."}`, `title` null (always returned, null when unset), `teacherOnly` false, `position` 1, `version` 1, a `createdAt` time and an `updatedAt` equal to `createdAt`, exactly the properties `id`, `type`, `title`, `payload`, `teacherOnly`, `position`, `version`, `createdAt` and `updatedAt` and no `partId`, `lessonId`, `courseId` or `teacherId`, and the item is stored owned by teacher A (not teacher B) in that part at position 1 with no title
 
 #### Scenario: items/R1-S2 Add a Russian item, Cyrillic text is kept exactly
 - **GIVEN** a logged-in teacher A with the course "Литература 9 класс" (instruction "ru", no target) with the lesson "Падежи" that has the part "Разминка"
@@ -172,7 +172,8 @@ A teacher adds items (lesson tasks and content) to a part of a lesson, lists the
 #### Scenario: items/R3-S1 Items are listed by position with the item fields
 - **GIVEN** a logged-in teacher A with the course "English B1" (instruction "en", target "en") with the lesson "Present Simple" that has the part "Warm-up" with the items of the type `test-note` "Hi" at position 1 (no title), "Read the story aloud." at position 2 (the title "Reading aloud") and "Прочитайте текст вслух: ёж & ёлка." at position 3 (the title "Немного теории" and `version` 3), inserted in the order 3, 1, 2 at a time T
 - **WHEN** teacher A lists the items of the part
-- **THEN** the response is 200 with the texts in the order "Hi", "Read the story aloud.", "Прочитайте текст вслух: ёж & ёлка." with the positions 1, 2, 3, every element has exactly the properties `id`, `type`, `title`, `payload`, `position`, `version`, `createdAt` and `updatedAt` (no `partId`, `lessonId`, `courseId` or `teacherId`), the type `test-note`, the titles null, "Reading aloud" and "Немного теории" (the title is not in the payload), the versions 1, 1 and 3, `updatedAt` equal to `createdAt`, and every payload is exactly the stored payload with the Cyrillic text unchanged
+- **THEN** the response is 200 with the texts in the order "Hi", "Read the story aloud.", "Прочитайте текст вслух: ёж & ёлка." with the positions 1, 2, 3, every element has exactly the properties `id`, `type`, `title`, `payload`, `teacherOnly`, `position`, `version`, `createdAt` and `updatedAt` (no `partId`, `lessonId`, `courseId` or `teacherId`), the type `test-note`, the titles null, "Reading aloud" and "Немного теории" (the title is not in the payload), the versions 1, 1 and 3, `updatedAt` equal to `createdAt`, and every payload is exactly the stored payload with the Cyrillic text unchanged
+- **AND** `teacherOnly` is false in every element
 
 #### Scenario: items/R3-S2 A part without items gives an empty list, and only that part's items are listed
 - **GIVEN** a logged-in teacher A with the lesson "Падежи" with the part "Пусто" with no items, the part "Разминка" with the item "Один", and a teacher B with a part with the item "Один"
@@ -200,7 +201,8 @@ A teacher adds items (lesson tasks and content) to a part of a lesson, lists the
 #### Scenario: items/R4-S1 Edit an English item: the payload is replaced, the type and position are kept
 - **GIVEN** a logged-in teacher A with the course "English B1" (instruction "en", target "en") with a part with the items "One" and "Two" and a third item of the type `test-note` at position 3 with the payload `{"text": "Read the story aloud.", "hint": "Page 3"}`, all created at a time T with `version` 1, a teacher B, and the clock advanced by one hour
 - **WHEN** teacher A edits the third item with `{"version": 1, "payload": {"text": "Read it twice."}, "type": "poll", "position": 1, "teacherId": <teacher B's id>}`, then advances the clock by one more hour and edits it with `{"version": 2, "payload": {"text": "Read it twice."}}`
-- **THEN** the first response is 200 with the same `id`, the type `test-note`, the payload exactly `{"text": "Read it twice."}` (replaced, not merged: no `hint`, no `"hint": null`), `position` 3, `version` 2, `createdAt` T and `updatedAt` T plus one hour, `title` null and exactly the properties `id`, `type`, `title`, `payload`, `position`, `version`, `createdAt` and `updatedAt`, the second is 200 with `version` 3 and `updatedAt` T plus two hours (the payload is unchanged and the version still increases), the stored item has the same type, payload, `version` and times, listing the part shows the new payload at position 3 with `version` 2 after the first edit (and `version` 3 after the second), the items "One" and "Two" keep their positions, `version` 1 and `updatedAt` T, and the `updatedAt` of the part, the lesson and the course is unchanged
+- **THEN** the first response is 200 with the same `id`, the type `test-note`, the payload exactly `{"text": "Read it twice."}` (replaced, not merged: no `hint`, no `"hint": null`), `position` 3, `version` 2, `createdAt` T and `updatedAt` T plus one hour, `title` null and exactly the properties `id`, `type`, `title`, `payload`, `teacherOnly`, `position`, `version`, `createdAt` and `updatedAt`, the second is 200 with `version` 3 and `updatedAt` T plus two hours (the payload is unchanged and the version still increases), the stored item has the same type, payload, `version` and times, listing the part shows the new payload at position 3 with `version` 2 after the first edit (and `version` 3 after the second), the items "One" and "Two" keep their positions, `version` 1 and `updatedAt` T, and the `updatedAt` of the part, the lesson and the course is unchanged
+- **AND** `teacherOnly` is false in both responses
 
 #### Scenario: items/R4-S2 Edit a Russian item: Cyrillic text is kept exactly, the version grows
 - **GIVEN** a logged-in teacher A with the course "Литература 9 класс" (instruction "ru", no target) with a part with an item of the type `test-note` with the payload `{"text": "Просклоняйте слово «мышь»."}`, created at a time T with `version` 1, and the clock advanced by one hour
@@ -311,7 +313,8 @@ The first registered type, `theory`, SHALL have the payload `{text}`, follow R2,
 #### Scenario: items/R6-S1 Move an item down and up, a Russian payload is unchanged
 - **GIVEN** a logged-in teacher A with the course "Литература 9 класс" (instruction "ru") with the lesson "Падежи" that has the parts "Разминка" and "Итоги", where "Разминка" has four items of the type `test-note` with the texts "Один", "Два", "Три" and "Четыре" at the positions 1 to 4, all created at a time T with `version` 1, "Один" with the title "Начало" and the others with no title, "Итоги" has four items at the positions 1 to 4 created at T, a teacher B with a part with four items created at T, and the clock advanced by one hour
 - **WHEN** teacher A moves "Один" to position 3, then advances the clock by one more hour and moves "Четыре" to position 1
-- **THEN** the first response is 200 with the text "Один", the type `test-note`, the title "Начало", `position` 3, `version` 1 and `updatedAt` T plus one hour, exactly the properties `id`, `type`, `title`, `payload`, `position`, `version`, `createdAt` and `updatedAt`, `createdAt` T; the second is 200 with the text "Четыре", `title` null, `position` 1 and `updatedAt` T plus two hours; the final order of "Разминка" is "Четыре", "Два", "Три", "Один" at the positions 1, 2, 3, 4; the shifted items "Два" and "Три" have `updatedAt` T and `version` 1; "Один" keeps `updatedAt` T plus one hour and its title, payload and `version` 1; the order and the `updatedAt` of the items of "Итоги" and of teacher B's part are unchanged; and the `updatedAt` of the parts, the lesson and the course is unchanged
+- **THEN** the first response is 200 with the text "Один", the type `test-note`, the title "Начало", `position` 3, `version` 1 and `updatedAt` T plus one hour, exactly the properties `id`, `type`, `title`, `payload`, `teacherOnly`, `position`, `version`, `createdAt` and `updatedAt`, `createdAt` T; the second is 200 with the text "Четыре", `title` null, `position` 1 and `updatedAt` T plus two hours; the final order of "Разминка" is "Четыре", "Два", "Три", "Один" at the positions 1, 2, 3, 4; the shifted items "Два" and "Три" have `updatedAt` T and `version` 1; "Один" keeps `updatedAt` T plus one hour and its title, payload and `version` 1; the order and the `updatedAt` of the items of "Итоги" and of teacher B's part are unchanged; and the `updatedAt` of the parts, the lesson and the course is unchanged
+- **AND** `teacherOnly` is false in both responses
 
 #### Scenario: items/R6-S2 Moving to the same position bumps updatedAt, not version
 - **GIVEN** a logged-in teacher A with the course "English B1" (instruction "en", target "en") with a part with the items of the type `test-note` with the texts "One", "Two" and "Three" created at a time T with `version` 1, and the clock advanced by one hour
@@ -392,12 +395,13 @@ The first registered type, `theory`, SHALL have the payload `{text}`, follow R2,
 - **THEN** the part delete response is 204, each item delete response is 204 or 404 and none is 500, the part is not stored, and no item row references it
 
 ### Requirement: R10 A teacher moves an item to another part, lesson or course
-`POST .../items/{itemId}/move` with `{targetCourseId, targetLessonId, targetPartId, position?}` SHALL move the item to an own target part and return 200 with the item as R1; `id`, `version`, media and `createdAt` stay, `updatedAt` is now. `position` is absent, null (the end) or an R6 integer, clamped to the target. Checks in order: 403, 401, bad id 404, input 400, unknown or foreign 404, same part 400 (`INVALID_FORMAT` at `targetPartId`), `LANGUAGE_PAIR_MISMATCH` 409, `ITEM_LIMIT_REACHED` 409.
+`POST .../items/{itemId}/move` with `{targetCourseId, targetLessonId, targetPartId, position?}` SHALL move the item to an own target part, 200 with the item as R1; `id`, `version`, `teacherOnly`, media, `createdAt` stay, `updatedAt` is now. `position` is absent, null (the end) or an R6 integer, clamped to the target. Checks in order: 403, 401, bad id 404, input 400, unknown or foreign 404, same part 400 (`INVALID_FORMAT` at `targetPartId`), `LANGUAGE_PAIR_MISMATCH` 409, `ITEM_LIMIT_REACHED` 409.
 
 #### Scenario: items/R10-S1 Move an item to another part of the same lesson, an English and a Russian item
 - **GIVEN** a logged-in teacher A with the course "English B1" (instruction "en", target "en") with the lesson "Present Simple" that has the parts "Warm-up" (items "One", "Two", "Three" of the type `test-note`, "Two" with the title "Second" and a media link) and "Reading" (items "Four" and "Five"), and the course "Литература 9 класс" (instruction "ru", no target) with the lesson "Падежи" that has the parts "Разминка" (items "Один" and "Два") and "Итоги" (the item "Три"), all items created at a time T with `version` 1, a teacher B with a part with two items created at T, and the clock advanced by one hour
 - **WHEN** teacher A moves "Two" to the part "Reading" at position 2, and moves "Один" to the part "Итоги" with no `position`
-- **THEN** the first response is 200 with the text "Two", the title "Second", `position` 2, `version` 1, `createdAt` T and `updatedAt` T plus one hour, exactly the properties `id`, `type`, `title`, `payload`, `position`, `version`, `createdAt` and `updatedAt`, with the same `id` as before and the same media link; the second is 200 with "Один" at `position` 2; "Warm-up" holds "One" and "Three" at the positions 1 and 2, "Reading" holds "Four", "Two", "Five" at the positions 1 to 3, "Разминка" holds "Два" at position 1 and "Итоги" holds "Три", "Один"; the shifted and closed-over items have `updatedAt` T and `version` 1; the `updatedAt` of the parts, the lessons and the courses and the items of teacher B are unchanged
+- **THEN** the first response is 200 with the text "Two", the title "Second", `position` 2, `version` 1, `createdAt` T and `updatedAt` T plus one hour, exactly the properties `id`, `type`, `title`, `payload`, `teacherOnly`, `position`, `version`, `createdAt` and `updatedAt`, with the same `id` as before and the same media link; the second is 200 with "Один" at `position` 2; "Warm-up" holds "One" and "Three" at the positions 1 and 2, "Reading" holds "Four", "Two", "Five" at the positions 1 to 3, "Разминка" holds "Два" at position 1 and "Итоги" holds "Три", "Один"; the shifted and closed-over items have `updatedAt` T and `version` 1; the `updatedAt` of the parts, the lessons and the courses and the items of teacher B are unchanged
+- **AND** `teacherOnly` is false in both responses
 
 #### Scenario: items/R10-S2 Move an item to a lesson of another course, the row is updated and not copied
 - **GIVEN** a logged-in teacher A with the courses "Грамматика" and "Лексика" (both instruction "ru", no target), the lesson "Падежи" in "Грамматика" with the part "Разминка" holding the items "Один", "Два", "Три" at the positions 1 to 3, each with a media link, and the lesson "Слова" in "Лексика" with the part "Новые" holding the items "Ещё" and "Конец", all created at a time T, and the clock advanced by one hour
@@ -501,3 +505,89 @@ A move inside one lesson SHALL keep the answers and homework of the item. A move
 - **GIVEN** teacher A with the student "Anna" and the answered item "One" in the lesson "Verbs", the lesson "Nouns" with a part, and teacher B with a student "Вера" with an answered item "Вопрос" and a homework holding it
 - **WHEN** teacher B moves "One" (teacher A's item) under teacher B's own session, and then teacher A moves "One" to "Nouns"
 - **THEN** teacher B's move is 404 `NOT_FOUND` and changes nothing, teacher A's is 200, and "Вера"'s answer to "Вопрос" and her homework are unchanged
+
+### Requirement: R8 A teacher sets and clears the teacher-only flag of an item
+`PUT` and `DELETE /api/teacher/courses/{courseId}/lessons/{lessonId}/parts/{partId}/items/{itemId}/teacher-only` SHALL set and clear `teacherOnly` (false on create) of the caller's item and return 200 with the item as R1, also on a repeat. `version` stays; `updatedAt` is now. Setting it on an item of a homework not yet completed is 409 `ITEM_IN_HOMEWORK` with no `errors`. Checks: 403, 401, malformed id 404, unknown or mismatched id 404, homework 409.
+
+#### Scenario: items/R8-S1 Set the flag on an English item, and set it again
+- **GIVEN** teacher A with the course "English B1" (instruction "en", target "en") with a part holding the `theory` items "Teacher note" (position 1) and "Rule" (position 2), created at a time T with `version` 1, and the clock advanced by one hour
+- **WHEN** teacher A sends `PUT` `.../parts/{partId}/items/{itemId}/teacher-only` for "Teacher note", then advances the clock by one hour and sends it again, and lists the part
+- **THEN** both responses are 200 with exactly the properties `id`, `type`, `title`, `payload`, `teacherOnly`, `position`, `version`, `createdAt` and `updatedAt`, `teacherOnly` true, the title, payload, `position` 1, `version` 1 and `createdAt` T unchanged, and `updatedAt` T plus one hour and then T plus two hours; the list shows "Teacher note" with `teacherOnly` true and "Rule" with `teacherOnly` false and `updatedAt` T; the `updatedAt` of the part, the lesson and the course is unchanged
+
+#### Scenario: items/R8-S2 Clear the flag on a Russian item, also on an item that never had it
+- **GIVEN** teacher A with a course "Литература 9 класс" (instruction "ru", no target) with a part holding the hidden `theory` item "Заметка учителя" and the never hidden item "Правило", both at time T, and the clock advanced by one hour
+- **WHEN** teacher A sends `DELETE` `.../parts/{partId}/items/{itemId}/teacher-only` for each, and repeats the first
+- **THEN** every response is 200 with `teacherOnly` false, `version` 1 and `updatedAt` T plus one hour, and the Cyrillic title and payload are unchanged
+
+#### Scenario: items/R8-S3 No request body is used and the query is ignored
+- **GIVEN** an item of teacher A that is not hidden
+- **WHEN** teacher A sends the `PUT` with, in turn, no body; the JSON body `{"teacherOnly": false, "teacherId": "x"}`; the body `{` as `text/plain`; and the query `?teacherOnly=false&teacherOnly=x&y=%zz`; then sends the `DELETE` with the body `{"teacherOnly": true}`
+- **THEN** every `PUT` is 200 with `teacherOnly` true and the `DELETE` is 200 with `teacherOnly` false
+
+#### Scenario: items/R8-S4 Creating and editing never set or clear the flag
+- **GIVEN** teacher A with a part and a hidden item of the type `test-note` with `version` 1
+- **WHEN** teacher A adds an item with the extra body field `teacherOnly` true, edits the hidden item with `{"version": 1, "payload": {"text": "Новый текст"}, "teacherOnly": false}`, and adds an item whose payload has the property `teacherOnly`
+- **THEN** the add is 201 with `teacherOnly` false; the edit is 200 with `teacherOnly` true, `version` 2 and the new text; the third is 400 `VALIDATION_FAILED` as for any unknown payload property (items R2) and stores nothing
+
+#### Scenario: items/R8-S5 Every move keeps the flag
+- **GIVEN** a hidden item of teacher A in a part, and other own parts in the same lesson and in a lesson of a second course of the same language pair
+- **WHEN** teacher A moves it to another position (R6), then to the other part and then to the lesson of the other course (R10)
+- **THEN** each response is 200 with `teacherOnly` true, and listing the last part shows it hidden
+
+#### Scenario: items/R8-S6 A foreign, unknown, malformed or mismatched id is not found at every level
+- **GIVEN** teacher A with two courses, lessons, parts and items of their own, and teacher B with a course, lesson, part and item
+- **WHEN** teacher A sends `PUT` and `DELETE` with, in turn, B's course, B's lesson, B's part and B's item among own ids, all four ids of B, an unknown id and `abc` at each level, and an own lesson, part or item under the wrong own parent; and teacher B sends both with A's ids
+- **THEN** every response is 404 `NOT_FOUND` with no `errors` property and no title of the other teacher, and no item row changes
+
+#### Scenario: items/R8-S7 An id with encoded control characters or surrogates changes nothing
+- **GIVEN** an item of teacher A
+- **WHEN** teacher A sends the `PUT` with, at each path level in turn, the ids `%20`, `%01` and `%EF%BF%BF`, and then `%00`, `%0A` and the lone surrogate `%ED%A0%80`
+- **THEN** the first three are 404 `NOT_FOUND`, the last three are 400 or 404 (the server may refuse such a URL before routing), none is a 5xx, and the item is unchanged
+
+#### Scenario: items/R8-S8 Only an active teacher sets or clears the flag
+- **GIVEN** an item of teacher A, an admin, a student of teacher A, a client with a CSRF cookie and no session, and teacher A who is then deactivated
+- **WHEN** each sends the `PUT` and the `DELETE`, and teacher A, before the deactivation, sends both without a CSRF token
+- **THEN** the admin and the student get 403 `FORBIDDEN`, the calls without a token 403 `CSRF_INVALID`, the deactivated teacher and the visitor 401 `UNAUTHENTICATED`, and the item is unchanged
+
+#### Scenario: items/R8-S9 Checks run in a fixed order
+- **GIVEN** an item of teacher A in a homework with the status `new`, a student, and a deactivated teacher
+- **WHEN** the `PUT` is sent: by the student with a malformed id; by the deactivated teacher with a malformed id; by teacher A with a malformed id; by teacher A with an unknown item id; and with the real ids
+- **THEN** the responses are in turn 403, 401, 404, 404 and 409 `ITEM_IN_HOMEWORK`
+
+#### Scenario: items/R8-S10 An item of a homework not yet completed cannot be hidden
+- **GIVEN** teacher A with the students "Анна Иванова" and "Boris" and four answerable items of a Russian lesson, one in a `new` homework, one in an `on review` homework, one in a `returned` homework of Boris and one only in a `completed` homework
+- **WHEN** teacher A sends the `PUT` for each, and then the `DELETE` for the first
+- **THEN** the first three are 409 `ITEM_IN_HOMEWORK` with no `errors` property and change neither the items nor the homework; the fourth is 200 with `teacherOnly` true; the `DELETE` is 200
+
+#### Scenario: items/R8-S11 Hiding racing a homework create or an added item never leaves both
+- **GIVEN** two runs each for a homework create and for adding an item to a `new` homework, with the test holding the teacher row of teacher A `FOR UPDATE`
+- **WHEN** the flag `PUT` and the homework call are sent in both orders, each waiting at the held row before the next is sent, and the row is released
+- **THEN** with the flag first it is 200 and the homework call 409 `ITEM_TEACHER_ONLY` and stores no homework item; with the homework call first it succeeds and the flag `PUT` is 409 `ITEM_IN_HOMEWORK`; never a hidden item in a homework not completed and never a 500
+
+#### Scenario: items/R8-S12 A teacher deactivated while the call waits is refused
+- **GIVEN** the test holding teacher A's user row in its own transaction
+- **WHEN** teacher A sends the flag `PUT`, the test waits until it waits on that row, deactivates teacher A and commits
+- **THEN** the response is 401 `UNAUTHENTICATED` and the item is not hidden
+
+#### Scenario: items/R8-S13 Hiding racing a delete is 200 or 404
+- **GIVEN** an item of teacher A, in separate runs for deleting the item, its part, its lesson and its course
+- **WHEN** the delete and then the flag `PUT` are sent while the test holds the teacher row, so the delete goes first; and in another run the `PUT` goes first
+- **THEN** with the delete first the `PUT` is 404 `NOT_FOUND`; with the `PUT` first it is 200 and the delete succeeds; never a 500
+
+#### Scenario: items/R8-S14 Only ids reach the log
+- **GIVEN** the log output captured and a hidden candidate item with a distinctive title and text
+- **WHEN** teacher A sets the flag, clears it, and is refused with `ITEM_IN_HOMEWORK` for another such item
+- **THEN** the log holds no title or payload text
+
+### Requirement: R9 A teacher-only item is kept from students and share visitors only
+A teacher-only item SHALL NOT be sent or announced to, or acted on by, a student or share visitor, as each capability states. Teacher and admin endpoints keep it; it counts toward a part's 50 items. Stored answers, vocabulary entries and completed homework rows are kept and show again once cleared. A read begun before the hide may still return it, an open media stream is not cut, and `answer-updated` for an own submit or restart committed just before may still arrive (`live-lesson` R15).
+
+#### Scenario: items/R9-S1 Clearing the flag brings back everything kept
+- **GIVEN** teacher A with the course "Русский язык для начинающих" (instruction "en", target "ru"), a student of teacher A with the native language "en" for whom a lesson of the course is open, an answered `free-text` item with a teacher comment and a verdict, a `completed` homework holding it, and a vocabulary entry added from it
+- **WHEN** teacher A hides the item, then clears the flag, and the student reads the lesson, their answers, progress, the homework and their vocabulary after each step
+- **THEN** while hidden the item, its answer and its `itemId` are absent from all five reads; after clearing all five equal what they were before, with the same answer, verdict and comment
+
+#### Scenario: items/R9-S2 The teacher still has the hidden item everywhere, and it counts toward 50
+- **GIVEN** a part of teacher A with 50 items, one of them a hidden `image` item with an uploaded file
+- **WHEN** teacher A lists the part, reads the file and adds another item, and an admin reads the lesson (admin-content R3)
+- **THEN** the list and the admin read hold all 50 items, the hidden one with `teacherOnly` true; the file is 200 for both; the add is 409 `ITEM_LIMIT_REACHED`

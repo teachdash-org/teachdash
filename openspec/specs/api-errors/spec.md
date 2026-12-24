@@ -80,7 +80,7 @@ only that field is listed. Rejected values MUST NOT be in the response.
 - **THEN** the response is 400 with code `VALIDATION_FAILED`, `errors` is exactly `[{field: "name", code: "INVALID_FORMAT"}]`, the body does not contain "Анна", and no account is created
 
 ### Requirement: R2 Single-field rejections name the field
-`EMAIL_TAKEN`, `WRONG_PASSWORD` and `TITLE_TAKEN` responses SHALL keep status and code and carry one `errors` entry with that code: field `email`, `currentPassword`, and `title` (`name` for a group). The homework create's `LESSON_NOT_OPEN`, `ITEM_NOT_ANSWERABLE` and `ITEM_IN_HOMEWORK` SHALL carry one such entry, field `itemIds[i]` (`i`: the first failing item's index). All other responses except `VALIDATION_FAILED`, these three codes elsewhere included, MUST NOT carry `errors`.
+`EMAIL_TAKEN`, `WRONG_PASSWORD` and `TITLE_TAKEN` responses SHALL keep status and code and carry one `errors` entry with that code: field `email`, `currentPassword`, and `title` (`name` for a group). The homework create's `LESSON_NOT_OPEN`, `ITEM_TEACHER_ONLY`, `ITEM_NOT_ANSWERABLE` and `ITEM_IN_HOMEWORK` SHALL carry one such entry, field `itemIds[i]` (`i`: the first failing item's index). All other responses except `VALIDATION_FAILED`, these codes elsewhere included, MUST NOT carry `errors`.
 
 #### Scenario: api-errors/R2-S1 Taken email at teacher creation
 - **GIVEN** a logged-in admin and a teacher with email "t@example.com"
@@ -116,6 +116,11 @@ only that field is listed. Rejected values MUST NOT be in the response.
 - **GIVEN** a logged-in teacher A with a student assigned to a course, a lesson open for them holding a gap-fill item, and a lesson closed for them holding a gap-fill item
 - **WHEN** teacher A creates a homework with `itemIds` [the open item, the closed item], and then sends `PUT` of the closed item to a homework of the student
 - **THEN** the create is 409 `LESSON_NOT_OPEN` with `errors` exactly `[{field: "itemIds[1]", code: "LESSON_NOT_OPEN"}]`, and the `PUT` is 409 `LESSON_NOT_OPEN` with no `errors` property
+
+#### Scenario: api-errors/R2-S8 A teacher-only refusal names the item only on the homework create
+- **GIVEN** a student with an open lesson holding a visible and a hidden gap-fill item, a `new` homework and an active live session on the lesson
+- **WHEN** the teacher creates a homework with `itemIds` [visible, hidden], `PUT`s the hidden item to the homework and follows it in the session
+- **THEN** all are 409 `ITEM_TEACHER_ONLY`; only the create has `errors`, exactly `[{field: "itemIds[1]", code: "ITEM_TEACHER_ONLY"}]`
 
 ### Requirement: R3 A malformed path id is not found
 On every endpoint the caller is allowed to use, a path id that cannot be read as an id

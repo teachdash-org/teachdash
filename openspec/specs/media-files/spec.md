@@ -143,7 +143,7 @@ Limits: image 10 MB, audio 30 MB, quota 1 GB per teacher. Order: type, size, quo
 - **THEN** the first response is 415 `UNSUPPORTED_FILE_TYPE` (not 413) and the second is 413 `FILE_TOO_LARGE` (not 409), and nothing is stored
 
 ### Requirement: R3 The owner teacher or an entitled student reads a file, with Range
-`GET /api/media/{id}` SHALL serve a library file to its teacher, and to a student when an item in a lesson open to them references it and it belongs to that course's teacher; an answer file only to its student and to the teacher it belongs to, while the student is still theirs. A signed-in teacher who has previewed a valid share link of a course or lesson (content-sharing R4-R6, in the same session) also reads the image and audio files of the items in the shared lesson, or in the lessons of the shared course, owned by the link's teacher and never an answer file; the link is checked again on every request, so a regenerated, disabled or deleted link, a deactivated owner or a new session ends the access at once. An admin reads a library file that an item of a lesson of the file's own teacher references, also when that teacher is deactivated (admin-content R1-R3); an answer file and a file no item references stay 404 to the admin. The session keeps at most 20 link hashes (a repeated preview of a link moves its hash to the newest position, the oldest is dropped) and never the token. Anyone else, bad ids and missing bytes get one identical 404 `NOT_FOUND`, no session 401. Range, headers, `ETag` and the access check before `If-Match` and `If-None-Match` are in the scenarios.
+`GET /api/media/{id}` SHALL serve a library file to its teacher, and to a student when an item that is not teacher-only, in a lesson open to them, references it and it belongs to that course's teacher; an answer file only to its student and to the teacher it belongs to, while the student is still theirs. A signed-in teacher who has previewed a valid share link of a course or lesson (content-sharing R4-R6, in the same session) also reads the image and audio files of the items that are not teacher-only in the shared lesson, or in the lessons of the shared course, owned by the link's teacher and never an answer file; the link is checked again on every request, so a regenerated, disabled or deleted link, a deactivated owner or a new session ends the access at once. An admin reads a library file that an item of a lesson of the file's own teacher references, teacher-only or not, also when that teacher is deactivated (admin-content R1-R3); an answer file and a file no item references stay 404 to the admin. The session keeps at most 20 link hashes (a repeated preview of a link moves its hash to the newest position, the oldest is dropped) and never the token. Anyone else, bad ids and missing bytes get one identical 404 `NOT_FOUND`, no session 401. Range, headers, `ETag` and the access check before `If-Match` and `If-None-Match` are in the scenarios.
 
 #### Scenario: media-files/R3-S1 The owner reads the whole file with the safe headers
 - **GIVEN** a logged-in teacher A who owns a stored MP3 of 5000 bytes
@@ -284,6 +284,21 @@ Limits: image 10 MB, audio 30 MB, quota 1 GB per teacher. Order: type, size, quo
 - **GIVEN** the deactivated teacher "Ольга Петрова" with the lesson "Басни Крылова" with an image item for a PNG F7 of 2000 bytes, and a logged-in admin
 - **WHEN** the admin requests F7
 - **THEN** the response is 200 with a body equal to the stored bytes and the headers of R3-S1
+
+#### Scenario: media-files/R3-S29 A file used only by teacher-only items is not served to the student
+- **GIVEN** a student with an open lesson that the student read, with an image F1 used only by a hidden item and an audio F2 used by a hidden and a visible item, and their `ETag`s
+- **WHEN** the student requests F1 with and without `If-None-Match` and F2; the owning teacher and the admin request F1; then the teacher clears the flag and the student requests F1
+- **THEN** F1 is the uniform 404 with no `ETag` (not 304), F2 is 200, the teacher and the admin get 200, and after clearing the student gets 200
+
+#### Scenario: media-files/R3-S30 A share preview does not open files of teacher-only items
+- **GIVEN** a lesson link and a course link to a lesson with an image used only by a hidden item and an image of a visible item, and teacher B who previewed them
+- **WHEN** teacher B requests both files
+- **THEN** the hidden item's file is the uniform 404 and the visible one's is 200
+
+#### Scenario: media-files/R3-S31 Answer files are not affected by the flag
+- **GIVEN** a student's voice answer file for an item that is then hidden
+- **WHEN** the student and the teacher request the file
+- **THEN** both get 200
 
 ### Requirement: R4 A student uploads an answer file, within a size limit and a quota of their own
 `POST /api/student/media` (part `file`, CSRF header) SHALL store an answer file, 201 `{id, kind, contentType, sizeBytes}`. Checks in order: auth, role, CSRF, the student's teacher (none: 404), `Content-Length` over limit plus allowance (413), the bytes: WebM or MP4 (kind `audio`), valid JPEG, PNG or WebP (kind `image`), else 415; over 10 MB (413 `FILE_TOO_LARGE`); student quota 200 MB (409 `MEDIA_QUOTA_EXCEEDED` with `limitBytes`); teacher answer cap (409, no `limitBytes`). Kept as uploaded.

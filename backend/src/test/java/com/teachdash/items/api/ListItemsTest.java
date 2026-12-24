@@ -47,8 +47,10 @@ class ListItemsTest extends ItemApiTest {
 		// and every element has exactly the item properties
 		List<Map<String, Object>> elements = response.path("$");
 		for (Map<String, Object> element : elements) {
-			assertEquals(Set.of("id", "type", "title", "payload", "position", "version", "createdAt", "updatedAt"),
+			assertEquals(Set.of("id", "type", "title", "payload", "teacherOnly", "position", "version", "createdAt",
+					"updatedAt"),
 					element.keySet());
+			assertEquals(false, element.get("teacherOnly"));
 			// and updatedAt equals createdAt
 			assertEquals(element.get("createdAt"), element.get("updatedAt"));
 			assertEquals(created, Instant.parse((String) element.get("createdAt")));

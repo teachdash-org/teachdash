@@ -20,6 +20,17 @@
     max(var(--space-group), (100cqi - var(--home-width)) / 2);
 }
 
+/* The counts line under the link row, starting under the title: the row's padding plus the
+   icon slot and the gap. */
+.counts {
+  padding-block-end: var(--space-group);
+  padding-inline: calc(
+      max(var(--space-group), (100cqi - var(--home-width)) / 2) +
+        var(--icon-size) + var(--space-inline)
+    )
+    max(var(--space-group), (100cqi - var(--home-width)) / 2);
+}
+
 .name {
   flex: 1 1 0;
   min-inline-size: 0;
@@ -76,6 +87,14 @@
   .row {
     padding-inline: max(var(--space-page), (100cqi - var(--home-width)) / 2);
   }
+
+  .counts {
+    padding-inline: calc(
+        max(var(--space-page), (100cqi - var(--home-width)) / 2) +
+          var(--icon-size) + var(--space-inline)
+      )
+      max(var(--space-page), (100cqi - var(--home-width)) / 2);
+  }
 }
 
 @media (min-width: 64rem) {
@@ -86,5 +105,12 @@
   .row {
     padding-inline: var(--space-group);
     border-radius: var(--radius);
+  }
+
+  .counts {
+    padding-inline: calc(
+        var(--space-group) + var(--icon-size) + var(--space-inline)
+      )
+      var(--space-group);
   }
 }

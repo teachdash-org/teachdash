@@ -10,6 +10,7 @@ public record Item(
 		String type,
 		String title,
 		JsonNode payload,
+		boolean teacherOnly,
 		int position,
 		long version,
 		Instant createdAt,

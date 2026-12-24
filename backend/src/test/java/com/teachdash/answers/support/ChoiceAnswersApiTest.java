@@ -20,7 +20,8 @@ public abstract class ChoiceAnswersApiTest extends AnswersReadApiTest {
 			"itemChanged", "acceptedAnswers", "marks", "checkedAt", "comment", "commentedAt", "previous", "locked");
 
 	protected static final Set<String> TEACHER_CHOICE_ENTRY = Set.of("itemId", "result", "answer", "submittedAt",
-			"itemChanged", "acceptedAnswers", "marks", "checkedAt", "comment", "commentedAt", "previous", "item");
+			"itemChanged", "acceptedAnswers", "marks", "checkedAt", "comment", "commentedAt", "previous", "item",
+			"teacherOnly");
 
 	/** The fixture of the access scenarios: teacher A's student with an open and a closed lesson, and teacher B's. */
 	public record Access(

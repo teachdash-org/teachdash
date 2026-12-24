@@ -38,8 +38,16 @@ public class LessonAccessRepository {
 				.isPresent();
 	}
 
-	public void insertIfAbsent(UUID courseId, UUID studentId, UUID lessonId, Instant openedAt) {
-		jdbc.sql("""
+	public String lessonTitle(UUID lessonId) {
+		return jdbc.sql("select title from lessons where id = :lessonId")
+				.param("lessonId", lessonId)
+				.query(String.class)
+				.single();
+	}
+
+	/** Returns whether the lesson was newly opened. */
+	public boolean insertIfAbsent(UUID courseId, UUID studentId, UUID lessonId, Instant openedAt) {
+		return jdbc.sql("""
 				insert into lesson_access (course_id, student_id, lesson_id, opened_at)
 				values (:courseId, :studentId, :lessonId, :openedAt)
 				on conflict do nothing
@@ -48,7 +56,7 @@ public class LessonAccessRepository {
 				.param("studentId", studentId)
 				.param("lessonId", lessonId)
 				.param("openedAt", Timestamp.from(openedAt))
-				.update();
+				.update() == 1;
 	}
 
 	public void delete(UUID courseId, UUID studentId, UUID lessonId) {
@@ -62,8 +70,9 @@ public class LessonAccessRepository {
 				.update();
 	}
 
-	public void insertAllLessonsIfAbsent(UUID teacherId, UUID courseId, UUID studentId, Instant openedAt) {
-		jdbc.sql("""
+	/** Returns the number of newly opened lessons. */
+	public int insertAllLessonsIfAbsent(UUID teacherId, UUID courseId, UUID studentId, Instant openedAt) {
+		return jdbc.sql("""
 				insert into lesson_access (course_id, student_id, lesson_id, opened_at)
 				select l.course_id, ca.student_id, l.id, :openedAt
 				from courses c
@@ -92,21 +101,27 @@ public class LessonAccessRepository {
 				.update();
 	}
 
-	public void insertForAllStudentsIfAbsent(UUID teacherId, UUID courseId, UUID lessonId, Instant openedAt) {
-		jdbc.sql("""
-				insert into lesson_access (course_id, student_id, lesson_id, opened_at)
-				select l.course_id, ca.student_id, l.id, :openedAt
-				from courses c
-				join lessons l on l.course_id = c.id and l.id = :lessonId
-				join course_assignments ca on ca.course_id = c.id
-				where c.id = :courseId and c.teacher_id = :teacherId
-				on conflict do nothing
+	/** Returns the students for whom the lesson was newly opened, in ascending id. */
+	public List<UUID> insertForAllStudentsIfAbsent(UUID teacherId, UUID courseId, UUID lessonId, Instant openedAt) {
+		return jdbc.sql("""
+				with opened as (
+				    insert into lesson_access (course_id, student_id, lesson_id, opened_at)
+				    select l.course_id, ca.student_id, l.id, :openedAt
+				    from courses c
+				    join lessons l on l.course_id = c.id and l.id = :lessonId
+				    join course_assignments ca on ca.course_id = c.id
+				    where c.id = :courseId and c.teacher_id = :teacherId
+				    on conflict do nothing
+				    returning student_id
+				)
+				select student_id from opened order by student_id
 				""")
 				.param("teacherId", teacherId)
 				.param("courseId", courseId)
 				.param("lessonId", lessonId)
 				.param("openedAt", Timestamp.from(openedAt))
-				.update();
+				.query(UUID.class)
+				.list();
 	}
 
 	public void deleteForAllStudents(UUID teacherId, UUID courseId, UUID lessonId) {

@@ -52,9 +52,25 @@ async function noHorizontalScroll(page: Page) {
 
 // The title's top measured from the bottom edge of the band.
 async function titleOffset(page: Page, title: string) {
-  const bandBox = await boxOf(band(page))
-  const titleBox = await boxOf(page.getByRole('heading', { name: title }))
-  return titleBox.y - (bandBox.y + bandBox.height)
+  const banner = (await band(page).elementHandle())!
+  // One read for both: a late focus can scroll the window between two reads.
+  const { offset, sizes } = await page
+    .getByRole('heading', { name: title })
+    .evaluate((heading, header) => {
+      const titleRect = heading.getBoundingClientRect()
+      const bandRect = header.getBoundingClientRect()
+      return {
+        offset: titleRect.top - bandRect.bottom,
+        sizes: [
+          titleRect.width,
+          titleRect.height,
+          bandRect.width,
+          bandRect.height,
+        ],
+      }
+    }, banner)
+  expect(Math.min(...sizes), 'the element has a box').toBeGreaterThan(0)
+  return offset
 }
 
 // Where the main column starts and how wide it is (its height follows the content).

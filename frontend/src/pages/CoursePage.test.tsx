@@ -210,6 +210,7 @@ test('[web-content-structure/R5-S2] Each lesson is shown in order with its posit
       .map((button) => [button.textContent, button.getAttribute('aria-label')]),
   ).toEqual([
     ['Rename', 'Rename: Greetings'],
+    ['Copy', 'Copy: Greetings'],
     ['Up', 'Up: Greetings'],
     ['Down', 'Down: Greetings'],
     ['Delete', 'Delete: Greetings'],
@@ -1503,6 +1504,7 @@ test('[web-content-structure/R8-S1] The page and dialogs read in Russian', async
     ).toEqual(['Название', 'Действия'])
     for (const name of [
       'Переименовать: Приветствия',
+      'Копировать: Приветствия',
       'Вверх: Приветствия',
       'Вниз: Приветствия',
       'Удалить: Приветствия',
@@ -1512,9 +1514,9 @@ test('[web-content-structure/R8-S1] The page and dialogs read in Russian', async
     expect(
       within(table)
         .getAllByRole('button')
-        .slice(0, 4)
+        .slice(0, 5)
         .map((button) => button.textContent),
-    ).toEqual(['Переименовать', 'Вверх', 'Вниз', 'Удалить'])
+    ).toEqual(['Переименовать', 'Копировать', 'Вверх', 'Вниз', 'Удалить'])
 
     // create: a REQUIRED error, then the limit banner
     fireEvent.click(screen.getByRole('button', { name: 'Добавить урок' }))

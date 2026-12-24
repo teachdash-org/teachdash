@@ -15,8 +15,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.teachdash.accounts.persistence.UserRepository;
 import com.teachdash.common.ApiException;
+import com.teachdash.courseassignment.domain.CourseAssignmentService;
 import com.teachdash.enrolment.persistence.TeacherStudentRepository;
+import com.teachdash.groups.persistence.GroupCourseRepository;
 import com.teachdash.groups.persistence.GroupRepository;
+import com.teachdash.lessonaccess.domain.LessonAccessService;
 
 /**
  * Every write first locks the teacher's user row, as course assignment, student removal and teacher deactivation
@@ -39,10 +42,19 @@ public class GroupService {
 
 	private final int maxMembers;
 
+	private final GroupCourseRepository groupCourses;
+
+	private final CourseAssignmentService assignments;
+
+	private final LessonAccessService lessonAccess;
+
 	GroupService(
 			UserRepository users,
 			TeacherStudentRepository students,
 			GroupRepository groups,
+			GroupCourseRepository groupCourses,
+			CourseAssignmentService assignments,
+			LessonAccessService lessonAccess,
 			Clock clock,
 			@Value("${teachdash.groups.max-per-teacher}") int maxPerTeacher,
 			@Value("${teachdash.groups.max-members}") int maxMembers) {
@@ -51,6 +63,9 @@ public class GroupService {
 		this.users = users;
 		this.students = students;
 		this.groups = groups;
+		this.groupCourses = groupCourses;
+		this.assignments = assignments;
+		this.lessonAccess = lessonAccess;
 		this.clock = clock;
 		this.maxPerTeacher = maxPerTeacher;
 		this.maxMembers = maxMembers;
@@ -108,6 +123,7 @@ public class GroupService {
 		}
 	}
 
+	/** A new member gets the group's courses and open lessons; a member already gets nothing again. */
 	@Transactional
 	public void addMember(UUID teacherId, UUID groupId, UUID studentId) {
 		lockTeacher(teacherId);
@@ -121,6 +137,13 @@ public class GroupService {
 		if (group.memberCount() >= maxMembers) {
 			throw new ApiException(HttpStatus.CONFLICT, "GROUP_FULL");
 		}
+		for (UUID courseId : groupCourses.findCourseIds(groupId, teacherId)) {
+			assignments.assign(teacherId, courseId, studentId);
+			for (UUID lessonId : groupCourses.findOpenLessonIds(groupId, courseId, teacherId)) {
+				lessonAccess.open(teacherId, courseId, studentId, lessonId);
+			}
+		}
+		// After the student's rows, as in the group writes.
 		groups.insertMember(groupId, teacherId, studentId, clock.instant().truncatedTo(ChronoUnit.MILLIS));
 	}
 

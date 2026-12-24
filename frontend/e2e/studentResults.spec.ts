@@ -290,6 +290,8 @@ test.describe('R5 the page opens', () => {
       })
       const link = table.getByRole('link', { name: 'Results: Greetings' })
       await expect(link).toBeVisible()
+      // the counts of the progress answer arrive after the rows: read the rows once they have
+      await expect(table.getByRole('list').first()).toBeVisible()
       const rowsBefore = await table.innerText()
 
       const opened = page.context().waitForEvent('page')

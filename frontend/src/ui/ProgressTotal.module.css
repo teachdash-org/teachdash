@@ -1,0 +1,22 @@
+.total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-adjacent) var(--space-group);
+  min-inline-size: 0;
+}
+
+.label {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--text-base);
+  font-weight: var(--weight-strong);
+}
+
+/* Below 40rem the label stands above the items. */
+@media (width < 40rem) {
+  .total {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

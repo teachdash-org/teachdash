@@ -196,7 +196,6 @@ test('[web-item-test/R5-S7] A 400 at the answer is the changed-item banner and m
 
 test('[web-item-test/R5-S7] A locked answer, a too large body and any other failure are the frame banners and keep the picks', async () => {
   const runs: [Handler, string][] = [
-    [() => problem(409, 'HOMEWORK_LOCKED'), en.studentLesson.locked],
     [() => problem(413, 'FILE_TOO_LARGE'), en.studentLesson.tooLarge],
     [() => problem(500, 'INTERNAL_ERROR'), en.studentLesson.sendFailed],
     [
@@ -218,6 +217,22 @@ test('[web-item-test/R5-S7] A locked answer, a too large body and any other fail
     view.unmount()
     fetchMock.mockReset()
   }
+
+  // the 409 run is the locked state of web-student-content R8-S8, with no banner
+  backend({ [PUT]: () => problem(409, 'HOMEWORK_LOCKED') })
+  const view = open()
+  await readyAndPick()
+
+  fireEvent.click(send())
+
+  const line = await screen.findByText(en.studentLesson.locked)
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(checked()).toEqual(['run', 'red', 'blue', 'hi'])
+  expect(document.querySelector('[aria-invalid="true"]')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Send' })).toBeNull()
+  expect(document.activeElement).toBe(line.closest('[tabindex="-1"]'))
+  view.unmount()
+  fetchMock.mockReset()
 })
 
 // The stored answer and its result (web-item-test R6-S6, R6-S7).

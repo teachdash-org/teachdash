@@ -64,7 +64,7 @@ The system SHALL keep at most one answer per student and item, with the course, 
 - **THEN** `answers` still has exactly one row for the student and the item, with the new file, the result `unchecked`, `submitted_at` one minute after T1 and no verdict, and `previous_result` `correct` with `previous_submitted_at` equal to T1 (answers R21 sets the rest)
 
 ### Requirement: R2 A student submits an answer to an answerable item of an open lesson
-`PUT /api/student/courses/{courseId}/lessons/{lessonId}/items/{itemId}/answer` SHALL refuse a body over 64 KiB (413), look the item up in an open lesson (one identical 404 `NOT_FOUND` for every miss or non-answerable type), validate the body (400), refuse an item locked by `homework` R6 with 409 `HOMEWORK_LOCKED`, and return 200 `{itemId, result, submittedAt}` only. A refused submit changes nothing, `previous_*` included. A teacher or admin gets 403. The lookup locks the access row `FOR SHARE`.
+`PUT /api/student/courses/{courseId}/lessons/{lessonId}/items/{itemId}/answer` SHALL refuse a body over 64 KiB (413), look the item up in an open lesson (one identical 404 `NOT_FOUND` for any miss, teacher-only or non-answerable), validate the body (400), refuse an item locked by `homework` R6 with 409 `HOMEWORK_LOCKED`, and return 200 `{itemId, result, submittedAt}` only. A refusal changes nothing, `previous_*` included. Teacher or admin: 403. The lookup locks the access row `FOR SHARE`.
 
 #### Scenario: answers/R2-S1 A correct submit returns only the item, the result and the time
 - **GIVEN** a logged-in student "Анна Иванова" assigned to the course "Литература 9 класс" (instruction "ru", no target) of teacher A, with a lesson open for her holding a gap-fill item with the gaps ("кот") and ("сидит", "лежит"), and the injected clock fixed
@@ -145,6 +145,16 @@ The system SHALL keep at most one answer per student and item, with the course, 
 - **GIVEN** a logged-in student "Anna Smith" assigned to the course "English B1" (instruction "en", target "en") and to the course "Литература 9 класс" (instruction "ru") of teacher A, with the lesson "Greetings" open for her holding the answered gap-fill items "One", "Two", "Three", "Four", "Five" and "Six" (gaps ("cat")), the lesson "Shut" closed for her holding an answered gap-fill item "Seven", the unanswered gap-fill item "Eight" in "Greetings", and in the Russian course a lesson open for her holding an answered gap-fill item "Лес" (gaps ("кот")); homework of Anna created directly: `on review` holding "One" and "Лес", `completed` holding "Two", `returned` holding "Three" with the state `done` and "Four" with the state `redo`, `new` holding "Five", `on review` holding "Seven" and "Eight", and "Six" in no homework
 - **WHEN** Anna submits a new valid answer to each of "One", "Two", "Three", "Лес", "Eight", "Four", "Five" and "Six", the body `{"answer": 5}` to "One", and a valid answer to "Seven"
 - **THEN** the first five are 409 `HOMEWORK_LOCKED` with no `errors` property and "Eight" still has no row, "Four", "Five" and "Six" are 200 with their rows holding the new answer, the invalid body to "One" is 400 `VALIDATION_FAILED` (the validation comes before the lock), "Seven" is 404 `NOT_FOUND` (the lookup comes before the lock), and the rows of "One", "Two", "Three", "Лес" and "Seven" are unchanged, with the same answer, result, `submitted_at` and `previous_*` columns
+
+#### Scenario: answers/R2-S17 A teacher-only item is the same 404, and its stored answer is untouched
+- **GIVEN** a student with an open English lesson and an open Russian lesson, each with a hidden gap-fill item that the student had answered and that has a kept review (`previous_*` set), the Russian item also in a `completed` homework (so locked by `homework` R6)
+- **WHEN** the student submits to each, once with a valid body and once with `{`, and to an unknown item id
+- **THEN** every response is the identical 404 `NOT_FOUND` (not 400, not 409), and every answer row is unchanged
+
+#### Scenario: answers/R2-S18 Hiding racing a submit never stores an answer of a hidden item
+- **GIVEN** an answerable gap-fill item of an open lesson, focused in an active session of teacher A; in one run the test holds that `live_sessions` row `FOR UPDATE`, in the other the item row `FOR UPDATE`
+- **WHEN** in the first run the flag `PUT` is sent and waits at the session row, having changed the item, and then the submit is sent; in the second the submit waits at the item row and then the `PUT`; and the row is released
+- **THEN** in the first run the submit does not answer while the `PUT` is pending, the `PUT` is 200, the submit 404 and no answer is stored; in the second the submit is 200, the `PUT` is 200 and the stored answer stays
 
 ### Requirement: R4 A gap-fill answer is correct only if every gap matches after normalisation
 The system SHALL mark a gap-fill answer `correct` iff it has one string per gap and each equals one of that gap's accepted answers after the same normalisation, in this order: NFC; Unicode spaces and invisible characters (S5, S6); NFC; quotes and dashes (S7); full case folding by the R5 locale, ß = ss (S18); the R5 rules; NFC; trailing `.!?…` removed (S8); signed decimal comma equals dot unless a thousands comma (S10-13). No step empties a non-empty string (S9). Answer and payload stay raw.
@@ -316,7 +326,7 @@ The system SHALL end a submit that races the end of the student's assignment (un
 - **THEN** after the unassign the answer and its file link are gone and the file row is still there; after the new assignment and the opening of the lesson Anna has no `answers` row and no `answer_media` row; the cleanup run deletes the file row and its bytes (as media-cleanup R1-S14)
 
 ### Requirement: R8 A student reads their own results of an open lesson, with the accepted answers of what they answered
-`GET /api/student/courses/{courseId}/lessons/{lessonId}/answers` SHALL give 200 for an open lesson: an array in part and item order, `[]` if none, one entry per answered item, exactly `itemId`, `result`, `answer`, `submittedAt`, `itemChanged`, `acceptedAnswers`, `marks`, `checkedAt`, `comment`, `commentedAt`, `previous` (R22), `locked` (`homework` R6, on this read only; R9 has none); `acceptedAnswers` and `marks` come per unit from the snapshot, `null` without units. `no-store`. Not open: 404; teacher or admin 403, no session 401, first.
+`GET /api/student/courses/{courseId}/lessons/{lessonId}/answers` SHALL give 200 for an open lesson: an array in part and item order, `[]` if none, one entry per answered item that is not teacher-only, exactly `itemId`, `result`, `answer`, `submittedAt`, `itemChanged`, `acceptedAnswers`, `marks`, `checkedAt`, `comment`, `commentedAt`, `previous` (R22), `locked` (`homework` R6, on this read only; R9 has none); `acceptedAnswers` and `marks` come per unit from the snapshot, `null` without units. `no-store`. Not open: 404; teacher or admin 403, no session 401, first.
 
 #### Scenario: answers/R8-S1 An English lesson gives the answered items in position order with the exact properties and all three results
 - **GIVEN** a logged-in student "Anna Smith" assigned to the course "English B1" (instruction "en", target "en") of teacher A, with the lesson "Greetings" open for her, holding the part "Warm-up" (position 1) with the gap-fill item "Cats" (position 1, gaps ("cat", "kitty") and ("mat", "rug")) and the voice-recording item with no title and no `text` (position 2), and the part "Practice" (position 2) with the photo-answer item "Photo of your room"; Anna has answered "Photo of your room" with one file, then the untitled voice item with one file, then "Cats" with ["kitty", "rug"] and then "Cats" again with ["dog", "rug"], the injected clock advanced by a minute before each submit
@@ -398,13 +408,19 @@ The system SHALL end a submit that races the end of the student's assignment (un
 - **WHEN** Анна reads the answers of "Сказки"
 - **THEN** the response is 200 with six entries, each with `locked` a boolean, true for "А", "Б" and "В" and false for "Г", "Д" and "Е"
 
+#### Scenario: answers/R8-S17 Answers of teacher-only items are left out and kept
+- **GIVEN** a student with answers to two items of an open English lesson and to the only item of an open Russian lesson, one English item and the Russian item then hidden
+- **WHEN** the student reads the answers of both lessons
+- **THEN** the English read holds only the visible item's entry, the Russian read is 200 `[]` (not 404), and all three answer rows are still stored
+
 ### Requirement: R9 A teacher reads one own student's results of a lesson, with the item as answered
-`GET /api/teacher/courses/{courseId}/students/{studentId}/lessons/{lessonId}/answers` SHALL return 200 for a lesson of the caller's course and an assigned student, open or closed: an array as in R8, each entry with the properties of R8 (`previous` included) and `item`, `{type, title, payload}` from the answer's snapshot. It SHALL have `no-store`. Any other course, student or lesson gives one identical 404; a student or admin 403; a deactivated teacher or no session 401; the role check first.
+`GET /api/teacher/courses/{courseId}/students/{studentId}/lessons/{lessonId}/answers` SHALL return 200 for a lesson of the caller's course and an assigned student, open or closed: R8's array, teacher-only items included, each entry with R8's properties except `locked`, plus the item's current `teacherOnly` and `item` `{type, title, payload}` from the snapshot. `no-store`. Any other course, student or lesson: one identical 404; student or admin 403; deactivated or no session 401; role first.
 
 #### Scenario: answers/R9-S1 An English lesson gives the answered items with the exact properties, the item as answered and all three results
 - **GIVEN** a logged-in teacher A with the course "English B1" (instruction "en", target "en"), the student "Anna Smith" assigned to it, and the lesson "Greetings" holding the part "Warm-up" (position 1) with the gap-fill item "Cats" (gaps ("cat", "kitty") and ("mat", "rug")) and the voice-recording item with no title and no `text`, and the part "Practice" (position 2) with the photo-answer item "Photo of your room"; Anna has answered all three, "Cats" with ["kitty", "dog"], and the lesson is open for her
 - **WHEN** teacher A reads Anna's answers of "Greetings"
-- **THEN** the response is 200 with a `Cache-Control` containing `no-store` and three entries in the order "Cats", the untitled voice item, "Photo of your room", each with exactly the properties `itemId`, `result`, `answer`, `submittedAt`, `itemChanged`, `acceptedAnswers`, `marks`, `checkedAt`, `comment`, `commentedAt`, `previous` and `item`, `checkedAt`, `comment`, `commentedAt` and `previous` being null in all three; `item` has exactly `type`, `title` and `payload`; the first has the result `wrong`, the answer ["kitty", "dog"], `acceptedAnswers` [["cat", "kitty"], ["mat", "rug"]], `marks` ["correct", "wrong"], `item.type` "gap-fill", `item.title` "Cats" and a payload equal to the item payload with the accepted answers ("cat", "kitty") and ("mat", "rug"); the others have the result `unchecked`, `acceptedAnswers` null, `marks` null and the types "voice-recording" (with `item.title` present and null and a payload without `text`) and "photo-answer"
+- **THEN** the response is 200 with a `Cache-Control` containing `no-store` and three entries in the order "Cats", the untitled voice item, "Photo of your room", each with exactly the properties `itemId`, `result`, `answer`, `submittedAt`, `itemChanged`, `acceptedAnswers`, `marks`, `checkedAt`, `comment`, `commentedAt`, `previous`, `teacherOnly` and `item`, `checkedAt`, `comment`, `commentedAt` and `previous` being null in all three; `item` has exactly `type`, `title` and `payload`; the first has the result `wrong`, the answer ["kitty", "dog"], `acceptedAnswers` [["cat", "kitty"], ["mat", "rug"]], `marks` ["correct", "wrong"], `item.type` "gap-fill", `item.title` "Cats" and a payload equal to the item payload with the accepted answers ("cat", "kitty") and ("mat", "rug"); the others have the result `unchecked`, `acceptedAnswers` null, `marks` null and the types "voice-recording" (with `item.title` present and null and a payload without `text`) and "photo-answer"
+- **AND** `teacherOnly` is false in all three
 
 #### Scenario: answers/R9-S2 A Russian lesson shows the item as answered after an edit, and the order follows the moves
 - **GIVEN** teacher A with the course "Литература 9 класс" (instruction "ru", no target), the student "Анна Иванова" assigned to it, and a lesson holding in one part the gap-fill items "Лес" (gaps ("ёлка") and ("Ёж", "ёж")) and "Дом" (gap ("кот")) in this order, both answered by her with correct answers; teacher A then edits "Лес" to the title "Бор" and the gaps ("сосна") and ("ёж"), and moves "Дом" before "Бор" in the same part
@@ -450,6 +466,11 @@ The system SHALL end a submit that races the end of the student's assignment (un
 - **GIVEN** teacher A with the course "English B1", the student "Anna Smith" assigned to it and a lesson holding a gap-fill item answered by her, commented "Add the article" and answered again, closed for her, and teacher B with a student and a course
 - **WHEN** teacher A reads Anna's answers of the lesson (closed), the lesson is opened and teacher A reads again, and teacher B reads Anna's answers through A's course and lesson ids
 - **THEN** the first two reads are 200 with the same one entry, whose `previous` has `comment` "Add the article" and `result` null and whose `item` is the item as answered last; teacher B's response is 404 `NOT_FOUND` with no `errors` property and a body containing neither "Add the article" nor `previous`
+
+#### Scenario: answers/R9-S11 The teacher reads and marks answers of hidden items
+- **GIVEN** a student's answers to an English free-text item and a Russian free-text item of one lesson, the Russian item then hidden
+- **WHEN** the teacher reads the lesson's answers, sets a verdict and a comment on the hidden item's answer (R10, R12), reads again, and resets it (R16)
+- **THEN** both reads hold both entries, `teacherOnly` false and true, `itemChanged` false; the verdict and the comment are 204 and shown; the reset is 204 and deletes the answer
 
 ### Requirement: R10 The teacher of the student sets and takes back the verdict on an answer the system does not check
 `PUT` and `DELETE /api/teacher/courses/{courseId}/students/{studentId}/lessons/{lessonId}/items/{itemId}/answer/verdict` SHALL let the student's teacher, in any lesson, on a type not auto-checked, set `result` `correct` or `wrong` (PUT `{result, submittedAt}`) or reset it (DELETE), 204, setting or clearing `checkedAt`. Refusals in order: 403, 401, 413 as answers R2, 404, 400, 409 `ANSWER_AUTO_CHECKED`, 409 `ANSWER_CHANGED`. A repeated PUT renews `checkedAt`; the answers R1 overwrite clears it.
@@ -649,7 +670,7 @@ The reads of R8 and R9 SHALL give `comment` (the stored text) and `commentedAt` 
 - **THEN** both reads are 200; "Чтение" has `comment` and `commentedAt` null and the result `correct`; "Пересказ" has both null, the result `unchecked`, `checkedAt` null, the second file and the time of the second submit as `submittedAt`; "Диалог" has the comment and `commentedAt` of its first comment, the result `unchecked` and `checkedAt` null
 
 ### Requirement: R14 The teacher lists the answers of one student that wait for a check
-`GET /api/teacher/courses/{courseId}/students/{studentId}/answers/unchecked` SHALL return 200 for an own course and an assigned student: the `unchecked` answers of open and closed lessons, oldest `submittedAt` first (ties by lessonId, itemId in lowercase text order), at most 200, each exactly `lessonId`, `lessonTitle`, `itemId`, `itemType`, `itemTitle` (nullable; both from the snapshot) and `submittedAt`, no content; `[]` if none; `no-store`. Another course or student: one 404; 403, 401 first.
+`GET /api/teacher/courses/{courseId}/students/{studentId}/answers/unchecked` SHALL return 200 for own course and assigned student: the `unchecked` answers of open and closed lessons, teacher-only items too, oldest `submittedAt` first (ties by lessonId, itemId as lowercase text), at most 200, each exactly `lessonId`, `lessonTitle`, `itemId`, `itemType`, `itemTitle` (nullable; both from the snapshot) and `submittedAt`, no content; `[]` if none; `no-store`. Others: one 404; 403, 401 first.
 
 #### Scenario: answers/R14-S1 The list gives the unchecked answers of one student oldest first, with the exact properties and no answer content
 - **GIVEN** a logged-in teacher A with the course "English B1" (instruction "en", target "en"), the students "Anna Smith" and "Boris Black" assigned to it, the lesson "Greetings" open for Anna holding the voice-recording item "Say hello", the gap-fill item "Cats" (gap ("cat")) and the voice-recording item "Say goodbye"; the lesson "Travel" closed for Anna holding the photo-answer item "Photo of your room"; Anna has answered "Photo of your room", then "Say hello", then "Cats" with ["cat"] (result `correct`), then "Say goodbye", the injected clock advanced by a minute before each submit, and teacher A has set the verdict `correct` on "Say goodbye"; Boris has answered "Say hello"
@@ -681,8 +702,13 @@ The reads of R8 and R9 SHALL give `comment` (the stored text) and `commentedAt` 
 - **WHEN** the student, the other student and the admin read the unchecked answers of the student, and of an unknown student id; the client and teacher B read the same; and teacher A reads those of the unknown student
 - **THEN** the responses of the students and the admin are 403 `FORBIDDEN`, those of the client and teacher B are 401 `UNAUTHENTICATED`, none containing an answer or a title; teacher A's response is 404 `NOT_FOUND`
 
+#### Scenario: answers/R14-S7 An unchecked answer of a teacher-only item stays listed
+- **GIVEN** a student's unchecked answers to an English and a Russian free-text item, the Russian one then hidden
+- **WHEN** the teacher reads the unchecked list
+- **THEN** it holds both entries with the same properties as before
+
 ### Requirement: R15 A student restarts one item or a lesson by deleting their own answers
-`DELETE /api/student/courses/{courseId}/lessons/{lessonId}/items/{itemId}/answer` and `DELETE .../answers` SHALL delete the caller's answer to one answerable item, or all their answers of one open lesson, with 204, also if none is stored; the whole row goes, files as in `item-voice-recording` R2. A locked item (`homework` R6), answered or not, is refused by the item delete with 409 `HOMEWORK_LOCKED`; its answer is kept whole by the lesson delete. Every miss is the 404 of R2, teacher or admin 403, a race never a 500.
+`DELETE /api/student/courses/{courseId}/lessons/{lessonId}/items/{itemId}/answer` and `DELETE .../answers` SHALL delete the caller's answer to one answerable item, or all their answers of one open lesson, with 204, also if none is stored; the whole row goes, files as in `item-voice-recording` R2. A locked item (`homework` R6), answered or not, is refused by the item delete with 409 `HOMEWORK_LOCKED`; its answer, and that of a teacher-only item, is kept whole by the lesson delete. Every miss, a teacher-only item included, is the 404 of R2, teacher or admin 403, a race never a 500.
 
 #### Scenario: answers/R15-S1 Deleting one item removes its row with the result, verdict, comment and file links, and nothing else
 - **GIVEN** a logged-in student "Anna Smith" and a student "Boris Black" assigned to the course "English B1" (instruction "en", target "en") of teacher A, the lesson "Greetings" open for both, holding the voice-recording item "Say hello" and the gap-fill item "Cats", Anna's answer to "Say hello" with a recorded file, the verdict `correct` and the comment "Good", Anna's answer to "Cats", and Boris's answer to "Say hello" with a file
@@ -744,6 +770,16 @@ The reads of R8 and R9 SHALL give `comment` (the stored text) and `commentedAt` 
 - **WHEN** Anna sends the item `DELETE` for "Cats", "Скажи привет", "Fish", the item of "Shut" and "Dogs", and then the lesson `DELETE` for "Greetings"
 - **THEN** the first three are 409 `HOMEWORK_LOCKED` with no `errors` property and change nothing ("Fish" is refused though it has no answer), the item of "Shut" is 404 `NOT_FOUND`, "Dogs" is 204, and the lesson delete is 204; afterwards Anna has the rows of "Cats" and "Скажи привет" with the link and the file F1 unchanged, and no row, link or file for "Dogs" and "Say bye" (F2 goes as in `item-voice-recording` R2), and Boris's four rows and the answer of "Shut" are unchanged
 
+#### Scenario: answers/R15-S13 A teacher-only item cannot be restarted and survives a lesson restart
+- **GIVEN** a student with answers, one of them a voice answer with a file, to a visible and two hidden items of an open Russian lesson, one hidden item also in a `completed` homework
+- **WHEN** the student sends the item `DELETE` for each hidden item and then the lesson `DELETE`
+- **THEN** the item deletes are 404 `NOT_FOUND`, not 409; the lesson delete is 204 and removes only the visible item's answer; the hidden items' rows, links and files are unchanged
+
+#### Scenario: answers/R15-S14 A restart waiting behind a hide keeps the answer
+- **GIVEN** an answered item of an open lesson, in one run for the item `DELETE` and one for the lesson `DELETE`, with the test holding the teacher row `FOR UPDATE`
+- **WHEN** the flag `PUT` waits at the row, then the student's delete waits, and the row is released
+- **THEN** the `PUT` is 200, the item delete is 404 and the lesson delete 204, and the answer is still stored
+
 ### Requirement: R16 A teacher resets one own student's answers of an item or a lesson
 `DELETE /api/teacher/courses/{courseId}/students/{studentId}/lessons/{lessonId}/items/{itemId}/answer` and `DELETE .../lessons/{lessonId}/answers` SHALL delete one answer or all answers of one lesson of an assigned student of the caller's course, in an open, a closed or a never opened lesson, with 204, also when nothing is stored, as R15. Every miss is the 404 of R9-S6, a student or admin gets 403, a visitor or deactivated teacher 401.
 
@@ -798,7 +834,7 @@ The reads of R8 and R9 SHALL give `comment` (the stored text) and `commentedAt` 
 - **THEN** the responses are 204, 204 and 404, and the captured log output contains none of "секретныйключ", "секретныйответ" and "секретныйкомментарий", and no file content, and may contain the ids
 
 ### Requirement: R17 A teacher reads one own assigned student's progress of a course
-`GET /api/teacher/courses/{courseId}/students/{studentId}/progress` SHALL return 200 `{lessons, total}` for an own course and assigned student: every lesson in position order, open or not, with `lessonId`, `title`, `position`, `open` and the counts `answerable` (answerable items), `correct`, `wrong`, `unchecked` (stored results), `unanswered`; `total` sums. `no-store`. Any other course or student: one identical 404; student or admin 403; no session or deactivated teacher 401; role check first.
+`GET /api/teacher/courses/{courseId}/students/{studentId}/progress` SHALL return 200 `{lessons, total}` for an own course and assigned student: all lessons in position order, with `lessonId`, `title`, `position`, `open` and the counts `answerable`, `correct`, `wrong`, `unchecked` (stored results), `unanswered` of the answerable items not teacher-only; `total` sums. `no-store`. Any other course or student: one identical 404; student or admin 403; no session or deactivated 401; role first.
 
 #### Scenario: answers/R17-S1 An English course gives the counts of every result kind, with the exact properties
 - **GIVEN** a logged-in teacher A with the course "English B1" (instruction "en", target "en"), the student "Anna Smith" assigned to it, and the lesson "Greetings" (position 1), open for her, holding the part "Warm-up" with the gap-fill items "Cats" and "Dogs", the free-text items "Essay" and "Letter" and the numeric item "Age", and the part "Notes" with a theory item; Anna has answered "Cats" correctly, "Dogs" wrongly, "Essay" (waiting for the teacher) and "Letter", which teacher A has then set to correct; "Age" and the theory item have no answer
@@ -850,6 +886,11 @@ The reads of R8 and R9 SHALL give `comment` (the stored text) and `commentedAt` 
 - **WHEN** the student, the admin and the client read the progress through the teacher endpoint, and the student and the admin read it for an unknown course id
 - **THEN** the responses of the student and the admin are 403 `FORBIDDEN` and the response of the client is 401 `UNAUTHENTICATED`, and none contains a title or a count
 
+#### Scenario: answers/R17-S11 Teacher-only items and their answers are not counted
+- **GIVEN** an English course with a lesson with a correct, a wrong and an unanswered item, the correct and the unanswered one then hidden, and a Russian lesson whose only item is answered and hidden
+- **WHEN** the teacher reads the progress
+- **THEN** the first lesson has `answerable` 1, `wrong` 1 and the other counts 0; the second has five zeros, as a lesson with nothing to answer (R17-S3); `total` sums them
+
 ### Requirement: R18 A student reads own progress of an assigned course
 `GET /api/student/courses/{courseId}/progress` SHALL return 200 `{lessons, total}` for the student's assigned course: every lesson in position order with `lessonId`, `title`, `position`, `open`; an open lesson also with the five counts of R17, a closed one without them; `total` sums the open lessons. `no-store`. An unknown, foreign or unassigned course, or a removed student: one identical 404; teacher or admin 403; no session 401; role check first.
 
@@ -892,6 +933,11 @@ The reads of R8 and R9 SHALL give `comment` (the stored text) and `commentedAt` 
 - **GIVEN** the student "Anna" assigned to a course of teacher A with an open lesson holding an answered item, with a valid session
 - **WHEN** teacher A removes Anna from their students and she reads her progress of the course
 - **THEN** the response is 404 `NOT_FOUND` with no `errors` property and no title or count in the body
+
+#### Scenario: answers/R18-S9 The student's counts leave teacher-only items out
+- **GIVEN** a student with an open English lesson with an answered visible and an answered hidden item, and an open Russian lesson whose only item is hidden
+- **WHEN** the student reads the progress of each course
+- **THEN** the English lesson counts only the visible item, the Russian lesson has five zeros, and `total` sums them
 
 ### Requirement: R21 The teacher's last review is kept as previous when the student submits again
 A submit over an answer with a verdict of the teacher (`checked_at` set) or a comment SHALL keep that review as `previous` in the same row, in the same statement as the overwrite: the verdict part, the comment part (null where absent) and the overwritten `submitted_at`. Over an answer with neither, `previous` stays as it is. The system's own result is never kept. The verdict and comment endpoints never change `previous`.

@@ -20,6 +20,10 @@ import {
   openLesson,
   type StudentLesson,
 } from '../api/lessonAccess'
+import {
+  getStudentProgressForTeacher,
+  type TeacherProgress,
+} from '../api/progress'
 import { useAuth } from '../auth/AuthProvider'
 import { FrameBanner } from '../ui/AppFrame'
 import { Button } from '../ui/Button'
@@ -35,6 +39,8 @@ import { ErrorWithRetry } from '../ui/ErrorWithRetry'
 import { focusUnmoved } from '../ui/focusUnmoved'
 import { Page, PageContent } from '../ui/Page'
 import { PageHeader } from '../ui/PageHeader'
+import { ProgressCounts } from '../ui/ProgressCounts'
+import { ProgressTotal } from '../ui/ProgressTotal'
 import { StatusBadge } from '../ui/StatusBadge'
 import { StatusMessage } from '../ui/StatusMessage'
 import { Text } from '../ui/Text'
@@ -116,6 +122,17 @@ function LessonsView({
   const content = useRef<HTMLDivElement>(null)
   const mounted = useRef(false)
   const loadSeq = useRef(0)
+  // The progress has its own request and sequence: it never changes the list's states. It is
+  // shown only while the table is.
+  const [progress, setProgress] = useState<
+    | { kind: 'loading' }
+    | { kind: 'ready'; data: TeacherProgress }
+    | { kind: 'failed' }
+  >({ kind: 'loading' })
+  const [progressRetrying, setProgressRetrying] = useState(false)
+  const [progressSettled, setProgressSettled] = useState<'title' | 'retry'>()
+  const progressRetry = useRef<HTMLButtonElement>(null)
+  const progressSeq = useRef(0)
   const auth = useAuth().state
   const userId = auth.status === 'user' ? auth.user.id : undefined
   const linkState = ownLinkState(location.state, userId)
@@ -184,6 +201,50 @@ function LessonsView({
       mounted.current = false
     }
   }, [load])
+
+  // The progress is asked for in the same moment as the lessons, and again with the list's
+  // retry (`restart`) or alone with its own retry. Only the newest answer counts.
+  const loadProgress = useCallback(
+    async (isRetry: boolean) => {
+      const seq = ++progressSeq.current
+      if (isRetry) {
+        setProgressRetrying(true)
+      }
+      let next: typeof progress
+      try {
+        next = {
+          kind: 'ready',
+          data: await getStudentProgressForTeacher(courseId, studentId),
+        }
+      } catch {
+        next = { kind: 'failed' }
+      }
+      if (!mounted.current || seq !== progressSeq.current) {
+        return
+      }
+      setProgressRetrying(false)
+      setProgress(next)
+      setProgressSettled(
+        isRetry ? (next.kind === 'failed' ? 'retry' : 'title') : undefined,
+      )
+    },
+    [courseId, studentId],
+  )
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- initial fetch
+    void loadProgress(false)
+  }, [loadProgress])
+
+  useLayoutEffect(() => {
+    if (!focusUnmoved(progressRetry.current)) return
+    if (progressSettled === 'title') {
+      ;(document.querySelector('main h1') as HTMLElement | null)?.focus()
+    }
+    if (progressSettled === 'retry') {
+      progressRetry.current?.focus()
+    }
+  }, [progressSettled])
 
   useLayoutEffect(() => {
     if (!focusUnmoved(retryButton.current)) return
@@ -335,6 +396,20 @@ function LessonsView({
     name && !notAssigned
       ? t('lessonAccess.title', { name })
       : t('lessonAccess.titleFallback')
+  const showTable =
+    lessons !== undefined && lessons.length > 0 && !notAssigned && !loadError
+  const words = {
+    correct: t('studentLesson.result.correct'),
+    wrong: t('studentLesson.result.wrong'),
+    unchecked: t('studentLesson.result.unchecked'),
+    unanswered: t('courseProgress.unanswered'),
+  }
+  const countsById = new Map<string, TeacherProgress['lessons'][number]>()
+  if (progress.kind === 'ready') {
+    for (const entry of progress.data.lessons) {
+      countsById.set(entry.lessonId, entry)
+    }
+  }
   const courseLink = `/teacher/courses/${encodeURIComponent(courseId)}`
   const studentLink = `${courseLink}/students/${encodeURIComponent(studentId)}`
 
@@ -355,6 +430,28 @@ function LessonsView({
       />
       <PageContent ref={content}>
         <FrameBanner />
+        {showTable ? (
+          progress.kind === 'loading' ? (
+            <Text>{t('courseProgress.loading')}</Text>
+          ) : progress.kind === 'failed' ? (
+            <ErrorWithRetry
+              message={t('courseProgress.loadFailed')}
+              retryVariant="secondary"
+              busy={progressRetrying}
+              retryRef={progressRetry}
+              onRetry={() => {
+                setProgressSettled(undefined)
+                void loadProgress(true)
+              }}
+            />
+          ) : progress.data.total.answerable > 0 ? (
+            <ProgressTotal
+              label={t('courseProgress.total.teacher')}
+              counts={progress.data.total}
+              words={words}
+            />
+          ) : null
+        ) : null}
         <StatusMessage
           tone={
             status?.kind === 'gone' || status?.kind === 'error'
@@ -385,7 +482,9 @@ function LessonsView({
             retryRef={retryButton}
             onRetry={() => {
               setSettled(undefined)
+              setProgress({ kind: 'loading' })
               void load(true)
+              void loadProgress(false)
             }}
           />
         ) : lessons === undefined ? (
@@ -399,13 +498,21 @@ function LessonsView({
           </>
         ) : null}
       </PageContent>
-      {lessons && lessons.length > 0 && !notAssigned && !loadError ? (
+      {showTable ? (
         <DataTable label={t('lessonAccess.tableLabel')} columns={columns}>
           {lessons.map((lesson) => (
             <DataTableRow
               key={lesson.id}
               position={lesson.position}
               name={lesson.title}
+              detail={
+                (countsById.get(lesson.id)?.answerable ?? 0) > 0 ? (
+                  <ProgressCounts
+                    counts={countsById.get(lesson.id)!}
+                    words={words}
+                  />
+                ) : undefined
+              }
               badge={
                 lesson.open ? (
                   <CellHiddenText>

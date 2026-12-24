@@ -44,6 +44,8 @@ public class ItemService {
 
 	private final ItemLiveFocus liveFocus;
 
+	private final ItemHomeworkUse homeworkUse;
+
 	private final ItemRepository items;
 
 	private final ItemTypeRegistry registry;
@@ -64,6 +66,7 @@ public class ItemService {
 			LessonRepository lessons,
 			ItemAnswerCleanup answerCleanup,
 			ItemLiveFocus liveFocus,
+			ItemHomeworkUse homeworkUse,
 			ItemRepository items,
 			ItemTypeRegistry registry,
 			ItemPayloadValidator validator,
@@ -76,6 +79,7 @@ public class ItemService {
 		this.lessons = lessons;
 		this.answerCleanup = answerCleanup;
 		this.liveFocus = liveFocus;
+		this.homeworkUse = homeworkUse;
 		this.items = items;
 		this.registry = registry;
 		this.validator = validator;
@@ -104,7 +108,7 @@ public class ItemService {
 		UUID id = UUID.randomUUID();
 		ItemRepository.Stored stored = items.insertAtEnd(id, teacherId, partId, type.code(), title, payloadJson, now);
 		items.replaceMedia(id, mediaIds(mediaRefs));
-		return new Item(id, type.code(), stored.title(), stored.payload(), stored.position(), 1, now, now);
+		return new Item(id, type.code(), stored.title(), stored.payload(), false, stored.position(), 1, now, now);
 	}
 
 	@Transactional
@@ -206,6 +210,33 @@ public class ItemService {
 		int old = items.deleteReturningPosition(itemId, partId, teacherId).orElseThrow(ApiException::notFound);
 		items.closeGap(partId, teacherId, old);
 		events.publishEvent(new LessonContentDeleted(lessonId));
+	}
+
+	/**
+	 * The item lock blocks the FOR KEY SHARE of submit, vocabulary add and follow until the commit, so none of them
+	 * acts on a flag that is about to change; the teacher lock keeps a homework from taking the item meanwhile.
+	 */
+	@Transactional
+	public Item setTeacherOnly(
+			UUID teacherId,
+			UUID courseId,
+			UUID lessonId,
+			UUID partId,
+			UUID itemId,
+			boolean teacherOnly) {
+		lockForWrite(teacherId, courseId, lessonId, partId);
+		items.lockItem(itemId, partId, teacherId).orElseThrow(ApiException::notFound);
+		if (teacherOnly && homeworkUse.isInOpenHomework(itemId)) {
+			throw ApiException.conflict("ITEM_IN_HOMEWORK");
+		}
+		Instant now = clock.instant().truncatedTo(ChronoUnit.MILLIS);
+		Item updated = items.setTeacherOnly(itemId, partId, teacherId, teacherOnly, now);
+		if (teacherOnly) {
+			liveFocus.clear(itemId);
+			events.publishEvent(new LessonContentDeleted(lessonId));
+		}
+		log.info("Item teacher-only set: teacher={} item={} value={}", teacherId, itemId, teacherOnly);
+		return updated;
 	}
 
 	private void lockForWrite(UUID teacherId, UUID courseId, UUID lessonId, UUID partId) {

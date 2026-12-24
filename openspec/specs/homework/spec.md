@@ -97,7 +97,7 @@ Under `/api/teacher/courses/{courseId}/students/{studentId}/homework`, `POST` SH
 - **THEN** the homework exists holding "One" with `updated_at` 10:00
 
 ### Requirement: R3 The teacher is refused for access, item type, limits and a locked status
-The system SHALL refuse in this order: 403, 401, 404 (path, homework and, for the item `PUT` and `DELETE`, item), 400 of the whole body, `HOMEWORK_LOCKED` (a write to a homework whose status is not `new`), then per item in the order sent its 404, `LESSON_NOT_OPEN`, `ITEM_NOT_ANSWERABLE`, `ITEM_IN_HOMEWORK`, then `HOMEWORK_ITEM_LIMIT_REACHED` (50 items) and `HOMEWORK_LIMIT_REACHED` (100 homework not yet completed). A create has no homework, so no `HOMEWORK_LOCKED`.
+The system SHALL refuse in this order: 403, 401, 404 (path, homework and, for the item `PUT` and `DELETE`, item), 400 of the whole body, `HOMEWORK_LOCKED` (a write to a homework not `new`), then per item in the order sent its 404, `LESSON_NOT_OPEN`, `ITEM_TEACHER_ONLY`, `ITEM_NOT_ANSWERABLE`, `ITEM_IN_HOMEWORK`, then `HOMEWORK_ITEM_LIMIT_REACHED` (50 items) and `HOMEWORK_LIMIT_REACHED` (100 homework not yet completed). A create has no homework, so no `HOMEWORK_LOCKED`.
 
 #### Scenario: homework/R3-S1 Another teacher's course, student, homework or item and malformed ids are one identical 404
 - **GIVEN** teacher A with the students "Anna" (assigned to both courses) and "Вера" (assigned to "English B2" only), the courses "English B1" (a homework of Anna, a lesson open for her with a gap-fill item) and "English B2" (a homework of Anna, "Вера" assigned, a homework of "Вера", a lesson open holding a gap-fill item), and teacher B with the course "Грамматика", the student "Борис" assigned to it, a homework of "Борис" and a gap-fill item in an open lesson; and a student "Глеб" removed from teacher B
@@ -144,8 +144,13 @@ The system SHALL refuse in this order: 403, 401, 404 (path, homework and, for th
 - **WHEN** teacher A sends `POST` with a free item for Anna and for Boris, and then `DELETE` of one of Anna's `completed` homework
 - **THEN** Anna's `POST` is 201 (70 counted, now 71) and Boris's is 409 `HOMEWORK_LIMIT_REACHED` with no `errors` property, and the `DELETE` is 409 `HOMEWORK_LOCKED` (a completed homework still cannot be deleted)
 
+#### Scenario: homework/R3-S10 A teacher-only item is refused
+- **GIVEN** a student of teacher A with an open English and an open Russian lesson holding a visible gap-fill item, a hidden gap-fill item and a hidden theory item, a closed lesson with a hidden item, and a `new` homework
+- **WHEN** teacher A creates a homework with `itemIds` [visible, hidden gap-fill] and one with [hidden theory], `PUT`s the hidden gap-fill item to the homework, and creates one with the hidden item of the closed lesson
+- **THEN** the first three are 409 `ITEM_TEACHER_ONLY` (the hidden theory item too, before `ITEM_NOT_ANSWERABLE`) and the last is 409 `LESSON_NOT_OPEN`; nothing is stored or changed
+
 ### Requirement: R4 The student lists and reads their own homework
-`GET /api/student/homework` SHALL list the student's homework of every course and status, newest first, each `{id, courseId, courseTitle, title, dueDate, status, itemCount, answeredCount}`; `GET /api/student/homework/{homeworkId}` SHALL read one with `teacherName`, `instruction`, `sentAt`, `completedAt`, `reviewComment`, `reviewCommentAt` and `items`, a closed lesson's item keeping `type`, `title`, `lessonTitle`. Else 404 (403 teacher or admin, 401 visitor); `no-store`.
+`GET /api/student/homework` SHALL list the student's homework of all courses and statuses, newest first, each `{id, courseId, courseTitle, title, dueDate, status, itemCount, answeredCount}`; `GET .../{homeworkId}` reads one with `teacherName`, `instruction`, `sentAt`, `completedAt`, `reviewComment`, `reviewCommentAt` and `items`, a closed lesson's item keeping `type`, `title`, `lessonTitle`. Teacher-only items are in no `items` or count. Else 404 (403 teacher/admin, 401 visitor); `no-store`.
 
 #### Scenario: homework/R4-S1 The list holds all courses and statuses newest first, with the item and answered counts
 - **GIVEN** a logged-in student "Anna Smith" assigned to the course "English B1" (instruction "en", target "en") and to the course "Литература 9 класс" (instruction "ru") of teacher A, a student "Boris" assigned to "English B1" with a homework, a student "Вера" with no homework, and homework of Anna created directly: in "English B1" at 10:00 titled "Неделя 1" with the due date "2026-03-20", status `completed` and three items of which two are answered (one answer row `wrong`, one `unchecked`); in "English B1" at 12:00 untitled, status `new`, one item, unanswered; in "Литература 9 класс" at 12:00 titled "Сочинение", status `on review`, two items, both answered
@@ -171,6 +176,11 @@ The system SHALL refuse in this order: 403, 401, 404 (path, homework and, for th
 - **GIVEN** a logged-in student "Анна Иванова" with a homework titled "секретныйзаголовок" with the instruction "секретнаяинструкция" and the review comment "секретныйотзыв", holding a gap-fill item answered with ["секретныйответ"] and commented "секретныйкомментарий" by the teacher, a second homework of hers with the status `on review`, and the log output being captured
 - **WHEN** she lists her homework, reads the first one, sends it and sends the second one
 - **THEN** the responses are 200, 200, 204 and 409, and the captured log output contains none of the five secret strings, and may contain the ids
+
+#### Scenario: homework/R4-S6 A completed homework leaves teacher-only items out
+- **GIVEN** a student with a `completed` English homework with two answered items, one then hidden, and a `completed` Russian homework whose only answered item is then hidden
+- **WHEN** the student lists their homework and reads both
+- **THEN** the English one has `itemCount` 1, `answeredCount` 1 and only the visible item; the Russian one is still listed and readable with `itemCount` 0, `answeredCount` 0 and `items` `[]`; no hidden title appears
 
 ### Requirement: R5 The student sends a homework to review
 `POST /api/student/homework/{homeworkId}/send` SHALL move the student's homework of status `new` or `returned` to `on review`, set `sentAt` to the current time and return 204; any other status is 409 `HOMEWORK_NOT_SENDABLE` and changes nothing. Unanswered items do not block it. Another student's or an unknown homework is the one 404 of R4, a teacher or admin 403, a visitor 401, and a send racing a submit or a restart never gives a 500.
@@ -265,6 +275,11 @@ The system SHALL lock an item against the student's own changes when its current
 - **GIVEN** teacher A with a student assigned to a course, a lesson open for them holding the gap-fill items "Broken" and "Fine", the student's answer to "Broken" whose stored item snapshot is damaged so that it cannot be read, and the student's answer to "Fine"
 - **WHEN** teacher A creates a homework holding "Broken", edits that `new` homework with `PATCH` (a title), adds "Fine" to it and removes "Broken" from it
 - **THEN** the responses are 201, 200, 200 and 200, each with items of exactly `itemId`, `lessonId`, `lessonTitle`, `type`, `title` and `state` and no `answer`, and the homework stored after each call holds the change (the title, then "Broken" and "Fine", then "Fine" only)
+
+#### Scenario: homework/R7-S10 The teacher still reads a hidden item of a completed homework, marked
+- **GIVEN** a `completed` homework with an answered and an unanswered item, both then hidden
+- **WHEN** the teacher reads the homework
+- **THEN** it holds both items with their R1 properties; the answered one's `answer` has `teacherOnly` true and the unanswered one's `answer` is null
 
 ### Requirement: R8 The teacher returns or completes a homework with an overall comment
 

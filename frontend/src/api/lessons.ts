@@ -89,6 +89,18 @@ export async function renameLesson(
   return toLesson(await response.json())
 }
 
+// The copy goes to the end of the target course, which may be the source's own.
+export async function copyLesson(
+  targetCourseId: string,
+  sourceLessonId: string,
+): Promise<Lesson> {
+  const response = await apiRequest(`${lessonsPath(targetCourseId)}/copy`, {
+    method: 'POST',
+    body: { sourceLessonId },
+  })
+  return toLesson(await response.json())
+}
+
 // The backend clamps the position and returns only the moved lesson.
 export async function moveLesson(
   courseId: string,

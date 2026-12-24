@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -495,11 +496,6 @@ test.each([
     banner: en.studentLesson.sendFailed,
   },
   {
-    name: 'a 409',
-    answer: () => problem(409, 'HOMEWORK_LOCKED'),
-    banner: en.studentLesson.locked,
-  },
-  {
     name: 'a 413',
     answer: () => problem(413, 'FILE_TOO_LARGE'),
     banner: en.studentLesson.tooLarge,
@@ -545,3 +541,21 @@ test.each([
     await waitFor(() => expect(send().disabled).toBe(false))
   },
 )
+
+test('[web-item-sort/R5-S8] a 409 is the locked state of the frame, with no banner, and marks nothing', async () => {
+  backend({ [PUT]: () => problem(409, 'HOMEWORK_LOCKED') })
+  open()
+  await ready()
+  fill()
+  press(send())
+
+  const line = await screen.findByText(en.studentLesson.locked)
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect([placed(0), placed(1)]).toEqual([
+    ['cat', 'dog'],
+    ['apple', 'pear'],
+  ])
+  expect(form().querySelectorAll('[aria-invalid]')).toHaveLength(0)
+  expect(within(form()).queryByRole('button', { name: 'Send' })).toBeNull()
+  expect(document.activeElement).toBe(line.closest('[tabindex="-1"]'))
+})

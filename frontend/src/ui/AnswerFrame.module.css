@@ -12,6 +12,12 @@
   margin-block-start: calc(var(--space-block) - var(--space-group));
 }
 
+/* The neutral line of a locked item takes the place of the send row. Its wrapper is a
+   script-only focus target (no tab stop) with the global focus look. */
+.lockLine {
+  margin-block-start: calc(var(--space-block) - var(--space-group));
+}
+
 /* The button keeps its natural width from 64rem and fills the column below it. */
 .send {
   display: flex;

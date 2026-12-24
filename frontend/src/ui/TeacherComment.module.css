@@ -1,0 +1,29 @@
+/* The teacher's comment (web-student-content R6): plain text, never clipped. */
+.box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-adjacent);
+  min-inline-size: 0;
+  padding: var(--space-group);
+  background: var(--color-surface-sunken);
+  border-radius: var(--radius);
+}
+
+.label,
+.text {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: var(--weight-regular);
+  line-height: var(--line-height);
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
+.label {
+  color: var(--color-text-muted);
+}
+
+.text {
+  color: var(--color-text);
+  white-space: pre-wrap;
+}

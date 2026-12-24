@@ -30,8 +30,8 @@ import com.teachdash.support.TestClient;
 /** items R4. */
 class EditItemTest extends ItemApiTest {
 
-	private static final Set<String> ITEM_PROPERTIES = Set.of("id", "type", "title", "payload", "position", "version",
-			"createdAt", "updatedAt");
+	private static final Set<String> ITEM_PROPERTIES = Set.of("id", "type", "title", "payload", "teacherOnly",
+			"position", "version", "createdAt", "updatedAt");
 
 	private static Map<String, Object> edit(Object version, Map<String, Object> payload) {
 		Map<String, Object> request = new HashMap<>();
@@ -85,6 +85,7 @@ class EditItemTest extends ItemApiTest {
 		assertEquals(created.plus(Duration.ofHours(1)), Instant.parse(first.path("updatedAt")));
 		// and exactly the item properties are returned
 		assertEquals(ITEM_PROPERTIES, first.<Map<String, Object>>path("$").keySet());
+		first.then().body("teacherOnly", equalTo(false));
 		// and the stored item has the same type, payload, version and times
 		var stored = readItem(third);
 		assertEquals("test-note", stored.type());
@@ -106,6 +107,7 @@ class EditItemTest extends ItemApiTest {
 		// then the second response is 200 with version 3 and updatedAt T plus two hours
 		second.then().statusCode(200)
 				.body("payload", equalTo(Map.of("text", "Read it twice.")))
+				.body("teacherOnly", equalTo(false))
 				.body("version", equalTo(3));
 		assertEquals(created.plus(Duration.ofHours(2)), Instant.parse(second.path("updatedAt")));
 		assertEquals(3, readItem(third).version());

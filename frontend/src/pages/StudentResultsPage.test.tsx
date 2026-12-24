@@ -129,6 +129,18 @@ function backend(routes: Record<string, Route> = {}, role = 'TEACHER') {
     languages: () => Response.json([{ code: 'en', content: false }]),
     [paths.course]: () => Response.json(course()),
     [paths.answers]: () => Response.json([cats]),
+    // the student's lessons page's progress request; nothing to show
+    'teacher/courses/c1/students/s1/progress': () =>
+      Response.json({
+        lessons: [],
+        total: {
+          answerable: 0,
+          correct: 0,
+          wrong: 0,
+          unchecked: 0,
+          unanswered: 0,
+        },
+      }),
     ...routes,
   }
   fetchMock.mockImplementation((url: string) => {

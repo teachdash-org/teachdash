@@ -441,11 +441,6 @@ test.each([
     banner: en.studentLesson.sendFailed,
   },
   {
-    name: '409',
-    answer: () => problem(409, 'HOMEWORK_LOCKED'),
-    banner: en.studentLesson.locked,
-  },
-  {
     name: '413',
     answer: () => problem(413, 'FILE_TOO_LARGE'),
     banner: en.studentLesson.tooLarge,
@@ -484,6 +479,21 @@ test.each([
     await waitFor(() => expect(screen.queryByText(banner)).toBeNull())
   },
 )
+
+test('[web-item-word-box/R5-S7] 409 is the locked state of the frame, with no banner, and marks no gap', async () => {
+  await sendInto(() => problem(409, 'HOMEWORK_LOCKED'))
+
+  const line = await screen.findByText(en.studentLesson.locked)
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(invalid()).toEqual([null, null, null])
+  expect(gaps().map((gap) => gap.textContent!.split(': ')[1])).toEqual([
+    'go',
+    'ran',
+    'go',
+  ])
+  expect(screen.queryByRole('button', { name: 'Send' })).toBeNull()
+  expect(document.activeElement).toBe(line.closest('[tabindex="-1"]'))
+})
 
 // The stored answer and its result (web-item-word-box R6-S1, R6-S3, R6-S5, R6-S6).
 const stored = (extra: Record<string, unknown> = {}) => ({

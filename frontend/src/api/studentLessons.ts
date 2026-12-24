@@ -30,8 +30,13 @@ export type StoredAnswer = {
   answer: unknown
   submittedAt: string | null
   itemChanged: boolean
+  // The item is in homework the student sent: its answer can no longer change.
+  locked: boolean
   acceptedAnswers: unknown
   marks: unknown
+  checkedAt: string | null
+  comment: string | null
+  commentedAt: string | null
 }
 
 export type SentAnswer = {
@@ -114,8 +119,13 @@ export async function listAnswers(
     submittedAt:
       typeof entry.submittedAt === 'string' ? entry.submittedAt : null,
     itemChanged: entry.itemChanged === true,
+    locked: entry.locked === true,
     acceptedAnswers: entry.acceptedAnswers,
     marks: entry.marks,
+    checkedAt: typeof entry.checkedAt === 'string' ? entry.checkedAt : null,
+    comment: typeof entry.comment === 'string' ? entry.comment : null,
+    commentedAt:
+      typeof entry.commentedAt === 'string' ? entry.commentedAt : null,
   }))
 }
 
@@ -140,6 +150,31 @@ export async function submitAnswer(
     submittedAt:
       typeof entry.submittedAt === 'string' ? entry.submittedAt : null,
   }
+}
+
+// Both deletes answer 204 with no body; a failure is an `ApiError` (409 `HOMEWORK_LOCKED`
+// and 404 on the item, 404 on the lesson).
+export async function deleteItemAnswer(
+  courseId: string,
+  lessonId: string,
+  itemId: string,
+  signal?: AbortSignal,
+): Promise<void> {
+  await apiRequest(
+    `${base(courseId, lessonId)}/items/${encodeURIComponent(itemId)}/answer`,
+    { method: 'DELETE', signal },
+  )
+}
+
+export async function deleteLessonAnswers(
+  courseId: string,
+  lessonId: string,
+  signal?: AbortSignal,
+): Promise<void> {
+  await apiRequest(`${base(courseId, lessonId)}/answers`, {
+    method: 'DELETE',
+    signal,
+  })
 }
 
 // The codes of a 400 by where they belong: the item's `answer` itself, and each unit

@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
 } from 'react'
+import { flushSync } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import {
   useLocation,
@@ -15,6 +16,8 @@ import {
 import { ApiError } from '../api/client'
 import { listMyCourses, type StudentCourse } from '../api/studentCourses'
 import {
+  deleteItemAnswer,
+  deleteLessonAnswers,
   getLesson,
   listAnswers,
   submitAnswer,
@@ -25,10 +28,13 @@ import {
 import { useAuth } from '../auth/AuthProvider'
 import type { Lang } from '../items/registry'
 import { FrameBanner } from '../ui/AppFrame'
-import { AnswerFrame } from '../ui/AnswerFrame'
+import { AnswerFrame, type StoredChange } from '../ui/AnswerFrame'
 import { BackLink } from '../ui/BackLink'
+import { Button } from '../ui/Button'
 import { ErrorWithRetry } from '../ui/ErrorWithRetry'
+import { LessonFooter } from '../ui/LessonFooter'
 import { LessonItemView } from '../ui/LessonItemView'
+import { LiveStatus } from '../ui/LiveStatus'
 import { Page, PageIntro } from '../ui/Page'
 import { Section } from '../ui/Section'
 import { StatusMessage } from '../ui/StatusMessage'
@@ -36,6 +42,7 @@ import { Text } from '../ui/Text'
 import { TextLink } from '../ui/TextLink'
 import { TitleBar } from '../ui/TitleBar'
 import { ownLinkState } from './linkState'
+import { RestartDialog } from '../ui/RestartDialog'
 
 // A title the course page passed in the navigation state: only a non-empty string counts.
 function stateText(state: unknown, key: 'title' | 'courseTitle') {
@@ -69,12 +76,29 @@ type Loaded =
       answersFailed: boolean
       // A new read remounts the frames, so the inputs show the stored answers again.
       generation: number
+      // What the frames reported since this read (a send, a 409 lock, an item restart): the
+      // lesson button reads it, the map above stays as read (design.md decision 6).
+      reported: ReadonlyMap<string, StoredChange>
     }
   | { status: 'notFound' }
   | { status: 'failed' }
 
 function isNotFound(failure: unknown) {
   return failure instanceof ApiError && failure.status === 404
+}
+
+type Ready = Extract<Loaded, { status: 'ready' }>
+
+// The lesson button shows while at least one stored answer is not locked (R9-S1): the read
+// answers, as the frames have changed them since.
+function hasRemovable(loaded: Ready) {
+  if (loaded.answersFailed || loaded.lesson.parts.length === 0) return false
+  const ids = new Set([...loaded.answers.keys(), ...loaded.reported.keys()])
+  return [...ids].some((id) => {
+    const change = loaded.reported.get(id)
+    if (change) return change === 'answered'
+    return loaded.answers.get(id)?.locked === false
+  })
 }
 
 function Lesson({
@@ -103,6 +127,9 @@ function Lesson({
   const [retrying, setRetrying] = useState(false)
   // Where focus goes once a retry has settled: the pressed button is gone after a success.
   const [settled, setSettled] = useState<'title' | 'retry'>()
+  // The button that opened the lesson restart dialog, while the dialog is open.
+  const [restartOpener, setRestartOpener] = useState<HTMLElement | null>(null)
+  const [announcement, setAnnouncement] = useState('')
   const title = useRef<HTMLHeadingElement>(null)
   const retryButton = useRef<HTMLButtonElement>(null)
   const intro = useRef<HTMLDivElement>(null)
@@ -136,6 +163,7 @@ function Lesson({
           lesson: lesson.value,
           answersFailed: answers.status === 'rejected',
           generation: before.status === 'ready' ? before.generation + 1 : 0,
+          reported: new Map(),
           answers: new Map(
             answers.status === 'fulfilled'
               ? answers.value.map((answer) => [answer.itemId, answer])
@@ -189,7 +217,7 @@ function Lesson({
   }, [])
 
   // After a 404 on send: the lesson is read again; only a 404 of it is a closed lesson.
-  const recheck = useCallback(async () => {
+  const probe = useCallback(async () => {
     try {
       await getLesson(courseId, lessonId)
     } catch (failure) {
@@ -197,14 +225,54 @@ function Lesson({
         notAvailable()
         return 'gone' as const
       }
+      return 'failed' as const
     }
     return 'there' as const
   }, [courseId, lessonId, notAvailable])
+
+  // Only a 404 of the lesson is a closed lesson; any other failure counts as "there".
+  const recheck = useCallback(async () => {
+    return (await probe()) === 'gone' ? ('gone' as const) : ('there' as const)
+  }, [probe])
 
   const reload = useCallback(() => {
     setSettled(undefined)
     return load(true)
   }, [load])
+
+  // A frame's stored answer changed: the page keeps no read of its own.
+  const report = useCallback((itemId: string, change: StoredChange) => {
+    setLoaded((before) =>
+      before.status === 'ready'
+        ? {
+            ...before,
+            reported: new Map(before.reported).set(itemId, change),
+          }
+        : before,
+    )
+  }, [])
+
+  // The dialog is gone, with its focus return, before the read starts: the focus the read
+  // sets on the h1 or on "Try again" is the last.
+  function closeRestart() {
+    flushSync(() => setRestartOpener(null))
+  }
+
+  // The lesson delete answered 204: the answers are read again, the frames start from them.
+  function restarted() {
+    closeRestart()
+    setAnnouncement(t('studentLesson.restart.lesson.done'))
+    void reload()
+  }
+
+  // A 404 on the lesson delete: a lesson that is there is read again as "Reload" does.
+  async function missing() {
+    const state = await probe()
+    if (state === 'failed') return false
+    closeRestart()
+    if (state === 'there') await reload()
+    return true
+  }
 
   const uiLanguage = i18n.resolvedLanguage ?? i18n.language
   const lang: Lang =
@@ -240,15 +308,19 @@ function Lesson({
             itemId={item.id}
             content={item.content}
             lang={lang}
+            title={item.title}
             stored={answers.get(item.id)}
             send={(itemId, body) =>
               submitAnswer(courseId, lessonId, itemId, body)
             }
+            remove={(itemId) => deleteItemAnswer(courseId, lessonId, itemId)}
             reread={() => listAnswers(courseId, lessonId)}
             held={held}
             recheck={recheck}
+            probe={probe}
             onNotFound={notAvailable}
             onReload={reload}
+            onStoredChange={report}
           />
         )}
       />
@@ -278,6 +350,7 @@ function Lesson({
       />
       <PageIntro ref={intro}>
         <FrameBanner />
+        <LiveStatus message={announcement} />
         {loaded.status === 'notFound' ? (
           <>
             <StatusMessage tone="danger">
@@ -328,6 +401,30 @@ function Lesson({
             </Section>
           ))
         : null}
+      {loaded.status === 'ready' && hasRemovable(loaded) ? (
+        <LessonFooter>
+          <Button
+            variant="muted"
+            onClick={(event) => {
+              setAnnouncement('')
+              setRestartOpener(event.currentTarget)
+            }}
+          >
+            {t('studentLesson.restart.lesson.action')}
+          </Button>
+        </LessonFooter>
+      ) : null}
+      {restartOpener ? (
+        <RestartDialog
+          kind="lesson"
+          opener={restartOpener}
+          fallbackFocus={title}
+          request={() => deleteLessonAnswers(courseId, lessonId)}
+          onCancel={() => setRestartOpener(null)}
+          onDone={restarted}
+          onMissing={missing}
+        />
+      ) : null}
     </Page>
   )
 }

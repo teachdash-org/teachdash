@@ -280,7 +280,7 @@ On the student page the `View` of `dropdown` SHALL be controlled by the answer f
 #### Scenario: web-item-dropdown/R5-S7 A missing item, a locked answer, a too large body and any other failure are the frame's banners
 - **GIVEN** a dropdown item with every gap chosen and a `PUT` answering 404 (the re-read of the lesson answering 404 in the first run and 200 in the second), in a third run 409 `HOMEWORK_LOCKED`, in a fourth 413 `FILE_TOO_LARGE`, in a fifth 500 and in a sixth a network failure
 - **WHEN** the student sends
-- **THEN** each outcome is the one web-student-content R4-S12 and R4-S13 give (the not-available state, then the banners "The answer could not be sent. Try again.", "This answer can no longer be changed." and "The answer is too large to send. Shorten it and send again."), with focus as they say
+- **THEN** each outcome is the one web-student-content R4-S12 and R4-S13 give (the not-available state; in the third run the locked state of web-student-content R8, the line "This item is in homework you sent" with focus as R4-S13 says; then the banners "The answer could not be sent. Try again." and "The answer is too large to send. Shorten it and send again."), with focus as they say
 - **AND** the chosen options stay in the selects, no select is marked, and the banner clears when the next send starts
 
 #### Scenario: web-item-dropdown/R5-S8 The messages and Send fit a phone in English and Russian

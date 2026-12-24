@@ -565,8 +565,28 @@ test('[web-item-matching/R5-S6] A 400 at an item past the left count marks nothi
 })
 
 test('[web-item-matching/R5-S7] A locked answer, a too large body and any other failure are the frame banners', async () => {
+  // the 409 run is the locked state of web-student-content R8-S8, with no banner
+  {
+    backend({ [PUT]: () => problem(409, 'HOMEWORK_LOCKED') }, three)
+    const view = open()
+    await ready()
+    pair('apple', 'яблоко')
+    pair('dog', 'собака')
+    pair('house', 'дом')
+    send().focus()
+
+    fireEvent.click(send())
+
+    const line = await screen.findByText(en.studentLesson.locked)
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(item('dog').textContent).toContain('2')
+    expect(document.querySelector('[aria-invalid="true"]')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Send' })).toBeNull()
+    expect(document.activeElement).toBe(line.closest('[tabindex="-1"]'))
+    view.unmount()
+    fetchMock.mockReset()
+  }
   const runs: [Handler, string][] = [
-    [() => problem(409, 'HOMEWORK_LOCKED'), en.studentLesson.locked],
     [() => problem(413, 'FILE_TOO_LARGE'), en.studentLesson.tooLarge],
     [() => problem(500, 'INTERNAL_ERROR'), en.studentLesson.sendFailed],
     [

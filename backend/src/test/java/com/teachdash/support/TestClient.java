@@ -180,6 +180,11 @@ public class TestClient {
 		return spec().delete(path);
 	}
 
+	/** DELETE with a JSON body sent as UTF-8 bytes exactly as given. */
+	public Response delete(String path, String body) {
+		return spec().body(body.getBytes(java.nio.charset.StandardCharsets.UTF_8)).delete(path);
+	}
+
 	/** Multipart upload of one file part; a null file name sends a part without one. */
 	public Response postMultipart(
 			String path,

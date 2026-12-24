@@ -77,7 +77,7 @@ Lets a student list the courses assigned to them and the lessons of an assigned 
 - **THEN** the teacher's and the admin's responses are 403 `FORBIDDEN`, the client's responses are 401 `UNAUTHENTICATED`, in both calls, none is a 404, and the second student's response is 401 `UNAUTHENTICATED`
 
 ### Requirement: R3 A student reads an open lesson
-`GET /api/student/courses/{courseId}/lessons/{lessonId}` SHALL return 200 for a lesson open for the logged-in student: `{id, title, parts}`, parts `{id, title, items}`, items `{id, type, title, content}`, in position order, nothing else. `content` SHALL be the type's student view, so answers are never sent. The response SHALL have `no-store` in `Cache-Control`. An item that cannot be projected makes the request a 500 `INTERNAL_ERROR` with no stored value in the body or log.
+`GET /api/student/courses/{courseId}/lessons/{lessonId}` SHALL return 200 for a lesson open for the student: `{id, title, parts}`, parts `{id, title, items}`, items `{id, type, title, content}`, in position order, nothing else; no teacher-only item, its part stays. `content` SHALL be the type's student view, so answers are never sent. The response SHALL have `no-store` in `Cache-Control`. An item that cannot be projected makes it 500 `INTERNAL_ERROR` with no stored value in body or log.
 
 #### Scenario: student-content/R3-S1 An English lesson is returned in position order with the exact properties
 - **GIVEN** a logged-in student "Anna Smith" assigned to the course "English B1" (instruction "en", target "en") of teacher A, the lesson "Greetings" open for her, with the parts "Hello" (position 1) and "Goodbye" (position 2) created in the order "Goodbye", "Hello" and then "Hello" moved to position 1, "Hello" holding a theory item "Rule" and a link item without a title, "Goodbye" holding one item, and another lesson "Food" of the course that is closed
@@ -103,6 +103,16 @@ Lets a student list the courses assigned to them and the lessons of an assigned 
 - **GIVEN** a logged-in student assigned to a course of teacher A, with a lesson open for them with two parts, a valid item in the first and, in the second, an item whose stored payload its type cannot project, written directly to the database, with a distinctive text in that payload, and the log output being captured
 - **WHEN** the student reads the lesson
 - **THEN** the response is 500 with code `INTERNAL_ERROR` and a `Cache-Control` containing `no-store`, the body contains no part or item of the lesson and none of the stored payload text, the captured log output contains none of the stored payload text, and the valid item is not returned alone
+
+#### Scenario: student-content/R3-S6 Teacher-only items are left out of the lesson and of both share previews
+- **GIVEN** an open English lesson with the parts "Hello" (a visible item between two hidden ones) and "Notes" (only hidden items), a Russian lesson built the same way, each hidden item with a distinctive title and text, and teacher B with a course link and a lesson link to them
+- **WHEN** the student reads each lesson and teacher B previews each through both links (content-sharing R4, R5)
+- **THEN** every response is 200 and its `lesson` holds "Hello" with only the visible item and "Notes" with `items` `[]`; no hidden id, title or text appears in any body
+
+#### Scenario: student-content/R3-S7 A hidden item is not projected at all
+- **GIVEN** an open lesson with a valid item and a hidden item whose stored payload its type cannot project, written directly to the database
+- **WHEN** the student reads the lesson
+- **THEN** the response is 200 with the valid item only
 
 ### Requirement: R4 A student reads only what is open for them
 The same endpoint SHALL return 404 `NOT_FOUND` with no `errors` property and a `Cache-Control` containing `no-store` for every lesson that is not open for the logged-in student (closed, unassigned, foreign, of another course, unknown or malformed id, removed student, deactivated teacher), without any name or title of the hidden content. A teacher or admin gets 403 `FORBIDDEN` and no session gets 401 `UNAUTHENTICATED`, both before the 404.

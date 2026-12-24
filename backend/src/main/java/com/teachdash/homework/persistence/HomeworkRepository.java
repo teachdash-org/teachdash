@@ -29,7 +29,8 @@ public class HomeworkRepository {
 	public record CourseItem(
 			UUID id,
 			UUID lessonId,
-			String type) {
+			String type,
+			boolean teacherOnly) {
 	}
 
 	/** A homework row without its items. */
@@ -118,7 +119,7 @@ public class HomeworkRepository {
 
 	public Optional<CourseItem> findCourseItem(UUID courseId, UUID itemId) {
 		return jdbc.sql("""
-				select i.id, l.id as lesson_id, i.type
+				select i.id, l.id as lesson_id, i.type, i.teacher_only
 				from items i
 				join parts p on p.id = i.part_id
 				join lessons l on l.id = p.lesson_id
@@ -129,7 +130,8 @@ public class HomeworkRepository {
 				.query((rs, rowNum) -> new CourseItem(
 						rs.getObject("id", UUID.class),
 						rs.getObject("lesson_id", UUID.class),
-						rs.getString("type")))
+						rs.getString("type"),
+						rs.getBoolean("teacher_only")))
 				.optional();
 	}
 
@@ -162,6 +164,19 @@ public class HomeworkRepository {
 				.query(Integer.class)
 				.optional()
 				.isPresent();
+	}
+
+	/** True when the item is in a homework of any student whose status is not completed. */
+	public boolean isItemInAnyOpenHomework(UUID itemId) {
+		return jdbc.sql("""
+				select exists (select 1
+				               from homework_items hi
+				               join homework h on h.id = hi.homework_id
+				               where hi.item_id = :itemId and h.status <> 'completed')
+				""")
+				.param("itemId", itemId)
+				.query(Boolean.class)
+				.single();
 	}
 
 	public int countHomework(UUID courseId, UUID studentId) {
@@ -448,8 +463,11 @@ public class HomeworkRepository {
 	public List<StudentHomeworkSummary> findStudentList(UUID studentId) {
 		return jdbc.sql("""
 				select h.id, h.course_id, c.title as course_title, h.title, h.due_date, h.status,
-				       (select count(*) from homework_items hi where hi.homework_id = h.id) as item_count,
 				       (select count(*) from homework_items hi
+				         join items i on i.id = hi.item_id and not i.teacher_only
+				         where hi.homework_id = h.id) as item_count,
+				       (select count(*) from homework_items hi
+				         join items i on i.id = hi.item_id and not i.teacher_only
 				         join answers an on an.item_id = hi.item_id and an.student_id = h.student_id
 				         where hi.homework_id = h.id) as answered_count
 				from homework h
@@ -497,7 +515,10 @@ public class HomeworkRepository {
 				.optional();
 	}
 
-	/** The items of a homework in position order; available when the lesson is open for the homework's student. */
+	/**
+	 * The items of a homework in position order, without teacher-only ones; available when the lesson is open for the
+	 * homework's student.
+	 */
 	public List<StudentHomeworkItemRow> findStudentItems(UUID homeworkId) {
 		return jdbc.sql("""
 				select i.id, l.id as lesson_id, l.title as lesson_title, i.type, i.title, hi.state,
@@ -509,7 +530,7 @@ public class HomeworkRepository {
 				join items i on i.id = hi.item_id
 				join parts p on p.id = i.part_id
 				join lessons l on l.id = p.lesson_id
-				where h.id = :homeworkId
+				where h.id = :homeworkId and not i.teacher_only
 				order by hi.position, i.id
 				""")
 				.param("homeworkId", homeworkId)

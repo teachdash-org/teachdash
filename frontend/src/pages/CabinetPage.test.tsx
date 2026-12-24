@@ -99,6 +99,18 @@ function backend(
     me: () => user(role),
     languages: () => Response.json([{ code: 'en', content: false }]),
     'student/courses': courses,
+    // the course page's progress request; nothing to show
+    'student/courses/11/progress': () =>
+      Response.json({
+        lessons: [],
+        total: {
+          answerable: 0,
+          correct: 0,
+          wrong: 0,
+          unchecked: 0,
+          unanswered: 0,
+        },
+      }),
     ...routes,
   }
   fetchMock.mockImplementation((url: string) => {

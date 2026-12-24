@@ -159,8 +159,8 @@ test('[web-student-content/R2-S1] The course opens from the course list with ope
   await toCourse(page, seed)
 
   const list = page.getByRole('list', { name: en.studentLessons.listLabel })
-  await expect(list.getByRole('listitem')).toHaveCount(3)
-  await expect(list.getByRole('listitem')).toContainText([
+  await expect(list.locator(':scope > li')).toHaveCount(3)
+  await expect(list.locator(':scope > li')).toContainText([
     'Greetings',
     'Numbers',
     'Colours',
@@ -191,7 +191,7 @@ test('[web-student-content/R2-S1] The course opens from the course list with ope
   )
 
   // the closed row has the lock icon, the word and no link
-  const closed = list.getByRole('listitem').nth(1)
+  const closed = list.locator(':scope > li').nth(1)
   await expect(closed).toHaveText(`Numbers${en.lessonAccess.state.closed}`)
   await expect(closed.locator('svg')).toHaveCount(1)
   await expect(closed.getByRole('link')).toHaveCount(0)
@@ -207,7 +207,7 @@ test('[web-student-content/R2-S2] An open row is one tab stop and a closed row i
   const seed = await seedStudent(page, playwright, baseURL, courseLessons)
   await toCourse(page, seed)
   const list = page.getByRole('list', { name: en.studentLessons.listLabel })
-  await expect(list.getByRole('listitem')).toHaveCount(3)
+  await expect(list.locator(':scope > li')).toHaveCount(3)
   await settle(page)
 
   await h1(page).focus()
@@ -1282,11 +1282,6 @@ test('[web-student-content/R4-S13] A locked answer, a too large body and any oth
   await typeAnswer(page)
   const runs: [string, () => Parameters<Page['route']>[1], string][] = [
     [
-      en.studentLesson.locked,
-      () => (route) => route.fulfill(problem(409, 'HOMEWORK_LOCKED')),
-      'locked',
-    ],
-    [
       en.studentLesson.tooLarge,
       () => (route) => route.fulfill(problem(413, 'FILE_TOO_LARGE')),
       'large',
@@ -1320,6 +1315,20 @@ test('[web-student-content/R4-S13] A locked answer, a too large body and any oth
     held.release()
     await held.stop()
   }
+  // the 409 run is the locked state of R8-S8, with no banner and focus on its line (R8-S9)
+  await page.unroute(ANSWER_PUT)
+  await page.route(ANSWER_PUT, (route) =>
+    route.fulfill(problem(409, 'HOMEWORK_LOCKED')),
+  )
+  await send(page)
+  const line = page.getByText(en.studentLesson.locked)
+  await expect(line).toBeVisible()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(gap(page, 3)).toHaveValue('mat')
+  await expect(gap(page, 3)).toBeDisabled()
+  await expect(
+    line.locator('xpath=ancestor::*[@tabindex="-1"][1]'),
+  ).toBeFocused()
 })
 
 test('[web-student-content/R4-S14] The stored answers fail to load, so the frames are held until Try again works', async ({
@@ -1618,9 +1627,15 @@ for (const width of [1280, 360, 320]) {
     await send(page)
     await expect(resultWord(page, en.studentLesson.result.wrong)).toBeVisible()
     await expect(sendButton(page)).toBeFocused()
+    // the answered item shows "Answer again" after its result block (R8-S1)
+    await expect(
+      page.getByRole('button', { name: 'Answer again: Colours', exact: true }),
+    ).toBeVisible()
 
     // the focusable controls of the page are the back control (the link on a wide screen, the
-    // title bar's button below 64rem), the inputs and Send
+    // title bar's button below 64rem), the inputs, Send and "Answer again"; the lesson has no
+    // second answered item, so the lesson button is the one that follows
+    const lessonAction = en.studentLesson.restart.lesson.action
     const wide = width >= 1024
     const names = await page.evaluate(() =>
       [
@@ -1638,14 +1653,16 @@ for (const width of [1280, 360, 320]) {
       'Gap 2',
       'Gap 3',
       en.studentLesson.send,
+      'Answer again: Colours',
+      lessonAction,
     ])
-    // Tab walks the inputs in order, then Send
+    // Tab walks the inputs in order, then Send, "Answer again" and the lesson button
     const key = tabKey(browserName)
     await page
       .getByRole(wide ? 'link' : 'button', { name: `Back: ${COURSE_TITLE}` })
       .focus()
     const walked: string[] = []
-    for (let step = 0; step < 4; step += 1) {
+    for (let step = 0; step < 6; step += 1) {
       await page.keyboard.press(key)
       walked.push(
         await page.evaluate(
@@ -1656,7 +1673,14 @@ for (const width of [1280, 360, 320]) {
         ),
       )
     }
-    expect(walked).toEqual(['Gap 1', 'Gap 2', 'Gap 3', en.studentLesson.send])
+    expect(walked).toEqual([
+      'Gap 1',
+      'Gap 2',
+      'Gap 3',
+      en.studentLesson.send,
+      'Answer again: Colours',
+      lessonAction,
+    ])
     // no result row, message or live region is a tab stop
     expect(
       await page
@@ -1807,3 +1831,857 @@ for (const [code, bundle] of [
     await held.stop()
   })
 }
+
+// --- R8 and R9: starting an item or the lesson again -----------------------------------------
+
+const untitled: SeedItem = {
+  type: 'gap-fill',
+  payload: { segments: [textSegment('Say '), gapSegment('cat', 'kitty')] },
+}
+const plain: SeedItem = {
+  type: 'gap-fill',
+  title: 'Plain',
+  payload: { segments: [textSegment('One '), gapSegment('cat', 'kitty')] },
+}
+const sentItem: SeedItem = {
+  type: 'gap-fill',
+  title: 'Sent',
+  payload: { segments: [textSegment('Two '), gapSegment('cat', 'kitty')] },
+}
+const second: SeedItem = {
+  type: 'gap-fill',
+  title: 'Second',
+  payload: { segments: [textSegment('Two '), gapSegment('cat', 'kitty')] },
+}
+// Five items: "Colours" and an untitled one (answered), "Plain" (no answer), a theory item and
+// "Sent" (answered, locked by a homework): the forms are 0, 1, 2 and 3.
+const restartLesson: SeedLesson = {
+  title: 'Restart',
+  open: true,
+  parts: [
+    { title: 'Practice', items: [colours, untitled, plain, hello, sentItem] },
+  ],
+}
+// "Colours" and "Second", both answered.
+const pairLesson: SeedLesson = {
+  title: 'Restart',
+  open: true,
+  parts: [{ title: 'Practice', items: [colours, second] }],
+}
+
+const single = (itemId: string, over: Record<string, unknown> = {}) =>
+  entry(itemId, {
+    answer: ['cat'],
+    marks: ['wrong'],
+    acceptedAnswers: [['cat', 'kitty']],
+    ...over,
+  })
+
+// The stored entries of the five items of `restartLesson`.
+const restartEntries = (ids: string[]) => [
+  entry(ids[0]),
+  single(ids[1]),
+  single(ids[4], { locked: true }),
+]
+
+const startAgain = (page: Page, name = en.studentLesson.restart.item.action) =>
+  page.getByRole('button', { name, exact: true })
+const lessonButton = (page: Page, bundle: typeof en = en) =>
+  page.getByRole('button', {
+    name: bundle.studentLesson.restart.lesson.action,
+    exact: true,
+  })
+
+// What a stubbed `DELETE` does: it records the request, waits for `release()` when it is held and
+// answers with `reply()` (a failure by `'abort'`).
+async function stubDelete(
+  page: Page,
+  pattern: string,
+  reply: () => Parameters<Route['fulfill']>[0] | 'abort',
+  held = false,
+) {
+  const requests: { headers: Record<string, string>; body: string | null }[] =
+    []
+  let release: () => void = () => undefined
+  const gate = held
+    ? new Promise<void>((resolve) => (release = resolve))
+    : Promise.resolve()
+  await page.route(pattern, async (route) => {
+    const request = route.request()
+    if (request.method() !== 'DELETE') {
+      await route.fallback()
+      return
+    }
+    requests.push({ headers: request.headers(), body: request.postData() })
+    await gate
+    const answer = reply()
+    if (answer === 'abort') await route.abort('failed')
+    else await route.fulfill(answer)
+  })
+  return { requests, release: () => release() }
+}
+
+const ITEM_DELETE = '**/api/student/courses/*/lessons/*/items/*/answer'
+const noContent = () => ({ status: 204 })
+const failure = () => problem(500, 'INTERNAL_ERROR')
+
+// The student's page with the stored answers of `entries(ids)` answered by a stub that
+// `DELETE`s change, at `width` and in `lang`.
+async function restartPage(
+  page: Page,
+  playwright: Parameters<typeof seedStudent>[1],
+  baseURL: string | undefined,
+  options: {
+    width?: number
+    lang?: 'en' | 'ru'
+    lesson?: SeedLesson
+    entries?: (ids: string[]) => Record<string, unknown>[]
+  } = {},
+) {
+  const {
+    width = 1280,
+    lang = 'en',
+    lesson = restartLesson,
+    entries = restartEntries,
+  } = options
+  await page.setViewportSize({ width, height: 800 })
+  const seed = await seedStudent(page, playwright, baseURL, [lesson])
+  const ids = seed.lessons[0].itemIds
+  const store = { entries: entries(ids) }
+  await page.route(ANSWERS, (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({ json: store.entries })
+      : route.fallback(),
+  )
+  await page.evaluate(
+    (code) => localStorage.setItem('teachdash.lang', code),
+    lang,
+  )
+  const calls = traceCalls(page)
+  await page.goto(lessonUrl(seed))
+  await expect(h1(page)).toHaveText(lesson.title)
+  await expect(page.locator('form').first()).toBeVisible()
+  await expect(page.getByRole('textbox').first()).toBeEnabled()
+  await settle(page)
+  return { seed, ids, store, calls }
+}
+
+for (const width of [1280, 360]) {
+  test(`[web-student-content/R8-S1] "Answer again" stands after the result block of an answered item that is not locked, at ${width} px`, async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    await restartPage(page, playwright, baseURL, { width })
+    const group = parseFloat(await tokenOf(page, 'width', '--space-group'))
+
+    // "Colours" and the untitled item each have the muted word button inside the form
+    for (const [index, name] of [
+      [0, `${en.studentLesson.restart.item.action}: Colours`],
+      [1, en.studentLesson.restart.item.action],
+    ] as const) {
+      const frame = form(page, index)
+      const button = frame.getByRole('button', { name, exact: true })
+      await expect(button).toBeVisible()
+      await expect(button).toHaveText(en.studentLesson.restart.item.action)
+      await expect(button.locator('svg')).toHaveCount(0)
+      await expect(button).toHaveCSS(
+        'color',
+        await tokenOf(page, 'color', '--color-text-muted'),
+      )
+      await expect(button).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+      // after the result block, a group apart, start-aligned at its natural width
+      const result = await button
+        .locator('xpath=ancestor::div[1]/preceding-sibling::*[1]')
+        .boundingBox()
+      const box = (await button.boundingBox())!
+      const frameBox = (await frame.boundingBox())!
+      expect(box.y - (result!.y + result!.height), `gap ${index}`).toBeCloseTo(
+        group,
+        0,
+      )
+      const labelStart = await button.evaluate((node) => {
+        const style = getComputedStyle(node)
+        return (
+          node.getBoundingClientRect().x +
+          parseFloat(style.paddingLeft) +
+          parseFloat(style.borderLeftWidth)
+        )
+      })
+      // from 64rem the label starts on the content edge; below, the gutter leaves it inside
+      const inset =
+        width >= 1024
+          ? 0
+          : group +
+            parseFloat(await tokenOf(page, 'width', '--border-width')) -
+            parseFloat(await tokenOf(page, 'width', '--space-inline'))
+      expect(labelStart - frameBox.x, `start ${index}`).toBeCloseTo(inset, 0)
+      expect(box.width, `natural ${index}`).toBeLessThan(frameBox.width / 2)
+      expect(box.x + box.width).toBeLessThanOrEqual(frameBox.x + frameBox.width)
+      // "Send" stays the only primary button of the item, in its place
+      await expect(frame.locator('button[type="submit"]')).toHaveCount(1)
+      await expect(frame.getByRole('button')).toHaveCount(2)
+      const send = (await sendButton(page).nth(index).boundingBox())!
+      if (width === 360) expect(send.width).toBeCloseTo(frameBox.width, 0)
+      expect(send.y + send.height).toBeLessThanOrEqual(result!.y)
+    }
+
+    // the item with no stored answer, the theory item and the locked item have no such button
+    await expect(
+      page.getByRole('button', { name: /^Answer again/ }),
+    ).toHaveCount(2)
+    await expect(
+      form(page, 2).getByRole('button', { name: /^Answer again/ }),
+    ).toHaveCount(0)
+    await expect(form(page, 2).getByRole('button')).toHaveCount(1)
+    await expect(form(page, 3).getByRole('button')).toHaveCount(0)
+    await expect(page.locator('form')).toHaveCount(4)
+    // the page has one primary button per answerable item that is not locked
+    await expect(page.locator('button[type="submit"]')).toHaveCount(3)
+    await expectNoSideScroll(page, `${width}`)
+  })
+}
+
+test('[web-student-content/R8-S3] While the delete runs the dialog stays open', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const { calls } = await restartPage(page, playwright, baseURL)
+  const removal = await stubDelete(page, ITEM_DELETE, noContent, true)
+  const opener = startAgain(page, 'Answer again: Colours')
+  await activate(opener)
+  const dialog = page.getByRole('dialog', {
+    name: en.studentLesson.restart.item.title,
+  })
+  await expect(dialog).toBeVisible()
+  const danger = dialog.getByRole('button').last()
+  const close = dialog.getByRole('button', { name: en.ui.closeDialog })
+  const cancel = dialog.getByRole('button', {
+    name: en.studentLesson.restart.cancel,
+  })
+  const idle = (await danger.boundingBox())!
+
+  await danger.press('Enter')
+  await expect(danger).toContainText(en.studentLesson.restart.confirming)
+  await expect(danger).toHaveAttribute('aria-busy', 'true')
+  await expect(danger).toBeDisabled()
+  await expect(cancel).toBeDisabled()
+  await expect(close).toBeDisabled()
+  expect((await danger.boundingBox())!.width).toBeCloseTo(idle.width, 0)
+  // Escape, twice (Chrome closes a dialog on the second), the head close button and Cancel
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await close.click({ force: true })
+  await cancel.click({ force: true })
+  await expect(dialog).toBeVisible()
+  await expect(dialog).toHaveJSProperty('open', true)
+  await expect(page.locator('dialog:modal')).toHaveCount(1)
+
+  expect(removal.requests).toHaveLength(1)
+  expect(removal.requests[0].body).toBeNull()
+  expect(removal.requests[0].headers['x-xsrf-token']).toBeTruthy()
+  expect(calls.filter((call) => call === 'DELETE answer')).toHaveLength(1)
+  removal.release()
+  await expect(dialog).toHaveCount(0)
+  expect(removal.requests).toHaveLength(1)
+})
+
+test('[web-student-content/R8-S4] A 204 gives the item back unanswered and leaves the rest of the page as it is', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const { store, ids, calls } = await restartPage(page, playwright, baseURL)
+  await stubDelete(page, ITEM_DELETE, () => {
+    store.entries = store.entries.filter((stored) => stored.itemId !== ids[0])
+    return noContent()
+  })
+  // the second answered item has a typed, unsent change
+  await expect(gap(page, 1, 1)).toHaveValue('cat')
+  await gap(page, 1, 1).fill('typed')
+  const before = calls.length
+  const bodies = sentBodies(page)
+
+  await activate(startAgain(page, 'Answer again: Colours'))
+  const dialog = page.getByRole('dialog')
+  await dialog
+    .getByRole('button', { name: en.studentLesson.restart.item.action })
+    .press('Enter')
+  await expect(dialog).toHaveCount(0)
+
+  // empty and editable, with the result block and its button gone, focus on "Send"
+  const frame = form(page, 0)
+  for (const input of await frame.getByRole('textbox').all()) {
+    await expect(input).toHaveValue('')
+    await expect(input).toBeEnabled()
+  }
+  await expect(resultWord(page, en.studentLesson.result.wrong, 0)).toHaveCount(
+    0,
+  )
+  await expect(
+    frame.getByRole('button', { name: /^Answer again/ }),
+  ).toHaveCount(0)
+  const send = frame.getByRole('button', { name: en.studentLesson.send })
+  await expect(send).toBeEnabled()
+  await expect(send).toBeFocused()
+  await expect(frame.getByRole('status')).toHaveText(
+    en.studentLesson.restart.item.done,
+  )
+  // nothing else was read, and the second item keeps its text and its result
+  expect(calls.slice(before)).toEqual(['DELETE answer'])
+  await expect(gap(page, 1, 1)).toHaveValue('typed')
+  await expect(resultWord(page, en.studentLesson.result.wrong, 1)).toBeVisible()
+  await expect(startAgain(page)).toBeVisible()
+
+  // sending "Colours" now sends a PUT
+  await page.route(ANSWER_PUT, (route) =>
+    route.request().method() === 'PUT'
+      ? route.fulfill(okPut(ids[0]))
+      : route.fallback(),
+  )
+  await fillGap(page, 1, 'kitty')
+  await send.focus()
+  await page.keyboard.press('Enter')
+  await expect.poll(() => bodies.length).toBe(1)
+  expect(bodies[0]).toEqual({ answer: ['kitty', '', ''] })
+})
+
+test('[web-student-content/R8-S9] A 409 on a send switches the item to the locked state with focus on its line', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const { calls } = await restartPage(page, playwright, baseURL)
+  await page.route(ANSWER_PUT, (route) =>
+    route.fulfill(problem(409, 'HOMEWORK_LOCKED')),
+  )
+  const before = calls.length
+
+  // "Plain" has no stored answer; the second run is "Colours", which has one
+  for (const [index, typed] of [
+    [2, 'typed'],
+    [0, 'kitty'],
+  ] as const) {
+    const frame = form(page, index)
+    const input = frame.getByRole('textbox', { name: 'Gap 1', exact: true })
+    await input.fill(typed)
+    const answered = index === 0
+    await frame.getByRole('button', { name: en.studentLesson.send }).focus()
+    await page.keyboard.press('Enter')
+
+    const line = frame.getByText(en.studentLesson.locked)
+    await expect(line, `${index}`).toBeVisible()
+    await expect(input).toBeDisabled()
+    await expect(input).toHaveValue(typed)
+    await expect(frame.getByRole('button')).toHaveCount(0)
+    await expect(
+      frame.getByRole('status').filter({ hasText: /./ }),
+    ).toHaveCount(1)
+    await expect(
+      line.locator('xpath=ancestor::*[@tabindex="-1"][1]'),
+    ).toBeFocused()
+    if (answered) {
+      await expect(
+        resultWord(page, en.studentLesson.result.wrong, index),
+      ).toBeVisible()
+    }
+  }
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  expect(calls.slice(before).filter((call) => call.startsWith('GET'))).toEqual(
+    [],
+  )
+  // the lesson button counts the change: "Colours" is locked, the untitled item is not
+  await expect(lessonButton(page)).toBeVisible()
+})
+
+test('[web-student-content/R9-S3] A 204 reads the lesson and the answers again, and the locked answer stays', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const { store, calls } = await restartPage(page, playwright, baseURL)
+  const removal = await stubDelete(
+    page,
+    ANSWERS,
+    () => {
+      store.entries = store.entries.filter((stored) => stored.locked === true)
+      return noContent()
+    },
+    true,
+  )
+  // "Plain" has a typed, unsent text
+  await gap(page, 1, 2).fill('typed')
+  const before = calls.length
+
+  await activate(lessonButton(page))
+  const dialog = page.getByRole('dialog', {
+    name: en.studentLesson.restart.lesson.title,
+  })
+  const danger = dialog.getByRole('button').last()
+  await danger.press('Enter')
+  await expect(danger).toContainText(en.studentLesson.restart.confirming)
+  await expect(danger).toHaveAttribute('aria-busy', 'true')
+  await expect(danger).toBeDisabled()
+  await expect(
+    dialog.getByRole('button', { name: en.studentLesson.restart.cancel }),
+  ).toBeDisabled()
+  await expect(
+    dialog.getByRole('button', { name: en.ui.closeDialog }),
+  ).toBeDisabled()
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeVisible()
+  expect(removal.requests).toHaveLength(1)
+  removal.release()
+  await expect(dialog).toHaveCount(0)
+
+  // one read of the lesson and one of the answers, then the frames from them
+  await expect(h1(page)).toBeFocused()
+  await expect(
+    page.getByRole('status').filter({
+      hasText: en.studentLesson.restart.lesson.done,
+    }),
+  ).toHaveCount(1)
+  expect(calls.slice(before)).toEqual([
+    'DELETE answers',
+    'GET lesson',
+    'GET answers',
+  ])
+  for (const input of await form(page, 0).getByRole('textbox').all()) {
+    await expect(input).toHaveValue('')
+    await expect(input).toBeEnabled()
+  }
+  await expect(gap(page, 1, 2)).toHaveValue('')
+  for (const index of [0, 1, 2]) {
+    await expect(
+      resultWord(page, en.studentLesson.result.wrong, index),
+    ).toHaveCount(0)
+  }
+  const kept = form(page, 3)
+  await expect(kept.getByText(en.studentLesson.locked)).toBeVisible()
+  await expect(kept.getByRole('textbox')).toHaveValue('cat')
+  await expect(resultWord(page, en.studentLesson.result.wrong, 3)).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Answer again/ })).toHaveCount(
+    0,
+  )
+  await expect(lessonButton(page)).toHaveCount(0)
+})
+
+for (const width of [360, 320]) {
+  for (const [code, bundle] of [
+    ['en', en],
+    ['ru', ru],
+  ] as const) {
+    test(`[web-student-content/R9-S6] Both restarts fit ${width} px in ${code}`, async ({
+      page,
+      playwright,
+      baseURL,
+    }) => {
+      const long = 'T'.repeat(30) + ' ' + 'x'.repeat(69)
+      const lesson: SeedLesson = {
+        title: 'Restart',
+        open: true,
+        parts: [
+          {
+            title: 'Practice',
+            items: [{ ...colours, title: long }, plain, sentItem],
+          },
+        ],
+      }
+      const { ids } = await restartPage(page, playwright, baseURL, {
+        width,
+        lang: code,
+        lesson,
+        entries: (itemIds) => [
+          entry(itemIds[0]),
+          single(itemIds[2], { locked: true }),
+        ],
+      })
+      const text = bundle.studentLesson
+      await expect(page.locator('form')).toHaveCount(3)
+      await expectNoSideScroll(page, `${width} ${code} page`)
+      expect(ids).toHaveLength(3)
+
+      // the locked line wraps inside the column
+      const line = form(page, 2).getByText(text.locked)
+      await expect(line).toBeVisible()
+      const lineBox = (await line.boundingBox())!
+      const formBox = (await form(page, 2).boundingBox())!
+      expect(lineBox.x + lineBox.width).toBeLessThanOrEqual(
+        formBox.x + formBox.width + 1,
+      )
+
+      // both buttons are clear of the tab bar when focused, and the item button stays inside
+      const bar = (await page
+        .getByRole('navigation', { name: bundle.rail.label })
+        .boundingBox())!
+      const itemButton = form(page, 0).getByRole('button', {
+        name: `${text.restart.item.action}: ${long}`,
+        exact: true,
+      })
+      const footerButton = lessonButton(page, bundle as typeof en)
+      for (const button of [itemButton, footerButton]) {
+        await button.focus()
+        expect(await notHidden(button)).toBe(true)
+        const box = (await button.boundingBox())!
+        expect(box.x + box.width).toBeLessThanOrEqual(width)
+        expect(box.y + box.height).toBeLessThanOrEqual(bar.y + 1)
+      }
+      await expectNoSideScroll(page, `${width} ${code} focused`)
+
+      // each dialog: text wrapped inside, buttons stacked, a button gap apart, with its error
+      const gapPx = parseFloat(
+        await tokenOf(page, 'width', '--space-button-gap'),
+      )
+      const group = parseFloat(await tokenOf(page, 'width', '--space-group'))
+      await page.route(ANSWERS, async (route) => {
+        if (route.request().method() === 'DELETE')
+          await route.fulfill(failure())
+        else await route.fallback()
+      })
+      await page.route(ITEM_DELETE, async (route) => {
+        if (route.request().method() === 'DELETE')
+          await route.fulfill(failure())
+        else await route.fallback()
+      })
+      for (const [opener, kind] of [
+        [itemButton, text.restart.item],
+        [footerButton, text.restart.lesson],
+      ] as const) {
+        await activate(opener)
+        const dialog = page.getByRole('dialog', { name: kind.title })
+        await expect(dialog).toBeVisible()
+        await settle(page)
+        const cancel = dialog.getByRole('button', {
+          name: text.restart.cancel,
+        })
+        const danger = dialog.getByRole('button').last()
+        await danger.press('Enter')
+        const alert = dialog.getByRole('alert')
+        await expect(alert).toHaveText(kind.failed)
+        await expect(danger).toBeFocused()
+        await settle(page)
+        const box = (await dialog.boundingBox())!
+        expect(box.x, `${kind.title} left`).toBeGreaterThanOrEqual(group - 1)
+        expect(box.x + box.width, `${kind.title} right`).toBeLessThanOrEqual(
+          width - group + 1,
+        )
+        const cancelBox = (await cancel.boundingBox())!
+        const dangerBox = (await danger.boundingBox())!
+        expect(dangerBox.y, 'stacked').toBeGreaterThan(
+          cancelBox.y + cancelBox.height - 1,
+        )
+        expect(
+          dangerBox.y - (cancelBox.y + cancelBox.height),
+          'button gap',
+        ).toBeCloseTo(gapPx, 0)
+        const alertBox = (await alert.boundingBox())!
+        expect(cancelBox.y - (alertBox.y + alertBox.height)).toBeGreaterThan(0)
+        await expect(dialog.getByText(kind.body, { exact: true })).toBeVisible()
+        await expectNoSideScroll(page, `${width} ${code} ${kind.title}`)
+        await cancel.press('Enter')
+        await expect(dialog).toHaveCount(0)
+      }
+    })
+  }
+}
+
+test('[web-student-content/R9-S7] Both restarts work by keyboard', async ({
+  page,
+  playwright,
+  baseURL,
+  browserName,
+}) => {
+  const { store, ids } = await restartPage(page, playwright, baseURL, {
+    lesson: pairLesson,
+    entries: (itemIds) => [entry(itemIds[0]), single(itemIds[1])],
+  })
+  const key = tabKey(browserName)
+  const active = () =>
+    page.evaluate(
+      () =>
+        document.activeElement?.getAttribute('aria-label') ??
+        document.activeElement?.textContent?.trim() ??
+        '',
+    )
+
+  // the order on the page: the back link, each item's inputs, "Send", "Answer again", then the lesson button
+  await page.getByRole('link', { name: `Back: ${COURSE_TITLE}` }).focus()
+  const walked: string[] = []
+  for (let step = 0; step < 8; step += 1) {
+    await page.keyboard.press(key)
+    walked.push(await active())
+  }
+  expect(walked).toEqual([
+    'Gap 1',
+    'Gap 2',
+    'Gap 3',
+    en.studentLesson.send,
+    'Answer again: Colours',
+    'Gap 1',
+    en.studentLesson.send,
+    'Answer again: Second',
+  ])
+  await page.keyboard.press(key)
+  expect(await active()).toBe(en.studentLesson.restart.lesson.action)
+  // no result row, message, live region or locked line is a tab stop
+  expect(
+    await page
+      .locator('form [role="status"], form ol')
+      .evaluateAll(
+        (nodes) =>
+          nodes.filter((node) =>
+            node.matches('[tabindex]:not([tabindex="-1"])'),
+          ).length,
+      ),
+  ).toBe(0)
+
+  // the item dialog: Tab goes between its buttons and cannot leave, Escape returns focus
+  const opener = startAgain(page, 'Answer again: Colours')
+  await activate(opener)
+  const dialog = page.getByRole('dialog', {
+    name: en.studentLesson.restart.item.title,
+  })
+  const cancel = dialog.getByRole('button', {
+    name: en.studentLesson.restart.cancel,
+  })
+  const danger = dialog.getByRole('button').last()
+  const close = dialog.getByRole('button', { name: en.ui.closeDialog })
+  await expect(cancel).toBeFocused()
+  await page.keyboard.press(key)
+  await expect(danger).toBeFocused()
+  await page.keyboard.press(`Shift+${key}`)
+  await expect(cancel).toBeFocused()
+  await page.keyboard.press(`Shift+${key}`)
+  await expect(close).toBeFocused()
+  await danger.focus()
+  await page.keyboard.press(key)
+  // never a control of the page behind the dialog
+  expect(
+    await dialog.evaluate((node) => {
+      const at = document.activeElement
+      return (
+        node.contains(at) ||
+        !document.querySelector('main')?.contains(at) ||
+        at === document.body
+      )
+    }),
+  ).toBe(true)
+  await cancel.focus()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(opener).toBeFocused()
+
+  // a failure leaves focus on the danger button, a success puts it on that item's "Send"
+  const removal = await stubDelete(page, ITEM_DELETE, failure)
+  await opener.press('Enter')
+  await dialog.getByRole('button').last().press('Enter')
+  await expect(dialog.getByRole('alert')).toBeVisible()
+  await expect(danger).toBeFocused()
+  expect(removal.requests).toHaveLength(1)
+  await page.unroute(ITEM_DELETE)
+  await stubDelete(page, ITEM_DELETE, () => {
+    store.entries = store.entries.filter((stored) => stored.itemId !== ids[0])
+    return noContent()
+  })
+  await danger.press('Enter')
+  await expect(dialog).toHaveCount(0)
+  await expect(
+    form(page, 0).getByRole('button', { name: en.studentLesson.send }),
+  ).toBeFocused()
+
+  // the lesson dialog: a failure keeps focus on the danger button, a held request ignores two Escapes
+  const lessonRemoval = await stubDelete(page, ANSWERS, failure)
+  await activate(lessonButton(page))
+  const lessonDialog = page.getByRole('dialog', {
+    name: en.studentLesson.restart.lesson.title,
+  })
+  const lessonDanger = lessonDialog.getByRole('button').last()
+  await lessonDanger.press('Enter')
+  await expect(lessonDialog.getByRole('alert')).toBeVisible()
+  await expect(lessonDanger).toBeFocused()
+  expect(lessonRemoval.requests).toHaveLength(1)
+  await page.unroute(ANSWERS)
+  await page.route(ANSWERS, (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({ json: store.entries })
+      : route.fallback(),
+  )
+  const held = await stubDelete(
+    page,
+    ANSWERS,
+    () => {
+      store.entries = []
+      return noContent()
+    },
+    true,
+  )
+  await lessonDanger.press('Enter')
+  await expect(lessonDanger).toBeDisabled()
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await expect(lessonDialog).toBeVisible()
+  held.release()
+  await expect(lessonDialog).toHaveCount(0)
+  await expect(h1(page)).toBeFocused()
+})
+
+// --- R8-S8 and R9-S3 over the real backend: an item in a homework the student sent ---------------
+
+const third: SeedItem = {
+  type: 'gap-fill',
+  title: 'Third',
+  payload: { segments: [textSegment('Three '), gapSegment('cat', 'kitty')] },
+}
+
+// The student answers "Colours" and "Second", the teacher makes a homework with "Colours" and
+// the student sends it.
+async function sentHomework(
+  page: Page,
+  playwright: Parameters<typeof seedStudent>[1],
+  baseURL: string | undefined,
+) {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const seed = await seedStudent(page, playwright, baseURL, [
+    {
+      title: 'Restart',
+      open: true,
+      parts: [{ title: 'Practice', items: [colours, second, third] }],
+    },
+  ])
+  const [coloursId, secondId] = seed.lessons[0].itemIds
+  await putAnswer(page, seed, 0, coloursId, ['kitty', 'dog', 'mat'])
+  await putAnswer(page, seed, 0, secondId, ['cat'])
+  const teacher = await loginContext(
+    playwright,
+    baseURL,
+    seed.teacher.email,
+    seed.teacher.password,
+  )
+  const created = await teacher.post(
+    `/api/teacher/courses/${seed.courseId}/students/${seed.studentId}/homework`,
+    {
+      headers: await csrfHeaders(teacher),
+      data: { title: 'Sent homework', itemIds: [coloursId] },
+    },
+  )
+  expect(created.status(), 'creating the homework').toBe(201)
+  const { id } = (await created.json()) as { id: string }
+  await teacher.dispose()
+  const sent = await page.request.post(`/api/student/homework/${id}/send`, {
+    headers: await csrfHeaders(page.request),
+  })
+  expect(sent.status(), 'sending the homework').toBe(204)
+  return { seed }
+}
+
+test('[web-student-content/R8-S8] An item in a homework the student sent is read-only with one line, no "Send" and no "Answer again"', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const { seed } = await sentHomework(page, playwright, baseURL)
+  await openLesson(page, seed)
+
+  const locked = form(page, 0)
+  const line = locked.getByText(en.studentLesson.locked)
+  await expect(line).toBeVisible()
+  await expect(
+    line.locator('xpath=ancestor-or-self::*[@role="status"]'),
+  ).toHaveCount(1)
+  // the View holds the stored answer, every input natively disabled
+  const inputs = locked.getByRole('textbox')
+  await expect(inputs).toHaveCount(3)
+  for (const [index, value] of ['kitty', 'dog', 'mat'].entries()) {
+    await expect(inputs.nth(index)).toHaveValue(value)
+    await expect(inputs.nth(index)).toBeDisabled()
+  }
+  await expect(locked.getByRole('button')).toHaveCount(0)
+  // its result block stands below the line, and the line has no tab stop
+  const lineBox = (await line.boundingBox())!
+  const word = (await resultWord(
+    page,
+    en.studentLesson.result.correct,
+    0,
+  ).boundingBox())!
+  expect(word.y).toBeGreaterThan(lineBox.y + lineBox.height)
+  await expect(
+    line.locator('xpath=ancestor-or-self::*[@tabindex="0"]'),
+  ).toHaveCount(0)
+
+  // the other answered item and the unanswered one are normal frames; one primary button each
+  await expect(
+    form(page, 1).getByRole('button', {
+      name: 'Answer again: Second',
+      exact: true,
+    }),
+  ).toBeVisible()
+  await expect(
+    form(page, 1).getByRole('button', { name: en.studentLesson.send }),
+  ).toBeVisible()
+  await expect(
+    form(page, 2).getByRole('button', { name: en.studentLesson.send }),
+  ).toBeVisible()
+  await expect(
+    form(page, 2).getByRole('button', { name: /^Answer again/ }),
+  ).toHaveCount(0)
+  await expect(page.locator('button[type="submit"]')).toHaveCount(2)
+  await expect(page.getByRole('button', { name: /^Answer again/ })).toHaveCount(
+    1,
+  )
+})
+
+test('[web-student-content/R9-S3] A lesson restart over the real backend keeps the answer of the sent homework and removes the others', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const { seed } = await sentHomework(page, playwright, baseURL)
+  await openLesson(page, seed)
+  await expect(lessonButton(page)).toBeVisible()
+
+  await activate(lessonButton(page))
+  const dialog = page.getByRole('dialog', {
+    name: en.studentLesson.restart.lesson.title,
+  })
+  await expect(dialog).toBeVisible()
+  await dialog.getByRole('button').last().press('Enter')
+  await expect(dialog).toHaveCount(0)
+
+  await expect(h1(page)).toBeFocused()
+  await expect(
+    page
+      .getByRole('status')
+      .filter({ hasText: en.studentLesson.restart.lesson.done }),
+  ).toHaveCount(1)
+  // the locked answer and its result stay, the other answer is gone
+  const locked = form(page, 0)
+  await expect(locked.getByText(en.studentLesson.locked)).toBeVisible()
+  await expect(locked.getByRole('textbox').first()).toHaveValue('kitty')
+  await expect(
+    resultWord(page, en.studentLesson.result.correct, 0),
+  ).toBeVisible()
+  await expect(gap(page, 1, 1)).toHaveValue('')
+  await expect(gap(page, 1, 1)).toBeEnabled()
+  await expect(resultWord(page, en.studentLesson.result.wrong, 1)).toHaveCount(
+    0,
+  )
+  await expect(
+    resultWord(page, en.studentLesson.result.correct, 1),
+  ).toHaveCount(0)
+  await expect(lessonButton(page)).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^Answer again/ })).toHaveCount(
+    0,
+  )
+
+  // the backend agrees: one stored answer is left, and it is locked
+  const stored = await page.request.get(
+    `/api/student/courses/${seed.courseId}/lessons/${seed.lessons[0].id}/answers`,
+    { headers: { Accept: ACCEPT } },
+  )
+  const entries = (await stored.json()) as { itemId: string; locked: boolean }[]
+  expect(entries.map((item) => [item.itemId, item.locked])).toEqual([
+    [seed.lessons[0].itemIds[0], true],
+  ])
+})

@@ -169,6 +169,13 @@
   color: var(--color-text-muted);
 }
 
+/* The detail of a numbered row starts at the title, after the number's column, a little
+   below it. */
+.nameLine.numbered + .detail {
+  padding-block-start: var(--space-adjacent);
+  padding-inline-start: calc(var(--control-height) + var(--space-inline));
+}
+
 .nameLine {
   display: flex;
   flex-wrap: wrap;

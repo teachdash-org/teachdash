@@ -1,0 +1,340 @@
+import {
+  expect,
+  test,
+  type Page,
+  type PlaywrightWorkerArgs,
+} from '@playwright/test'
+import en from '../src/i18n/en.json' with { type: 'json' }
+import ru from '../src/i18n/ru.json' with { type: 'json' }
+import { chooseLanguage, fillChecked } from './accounts'
+import { settle } from './layout'
+import {
+  expectNoSideScroll,
+  lessonUrl,
+  notHidden,
+  putTextAnswer,
+  resultBlock,
+  seedStudent,
+  teacherReview,
+  type Seeded,
+} from './studentSetup'
+
+// The teacher's verdict and comment in the result block of the student lesson page
+// (web-student-content R6, R7) against the real backend: a free-text answer, the teacher's
+// verdict and comment through the teacher endpoints, the page logged in as the student.
+
+type Lang = 'en' | 'ru'
+const copy = (lang: Lang) => (lang === 'ru' ? ru : en)
+
+const day = {
+  type: 'free-text',
+  title: 'Your day',
+  payload: { prompt: 'Describe your day.', minLength: 5, maxLength: 500 },
+}
+
+// 2000 UTF-16 units: line breaks, an emoji, a 60-letter word without spaces and a text that
+// looks like markup and an address.
+const longWord = 'abcdefghij'.repeat(6)
+const markup = '<b>bold</b> **x** https://example.com'
+const head = `First line 😀\nSecond line\n\n${longWord}\n${markup}\n`
+const longComment = (
+  head + 'lorem ipsum dolor sit amet '.repeat(80).slice(0, 2000 - head.length)
+).trimEnd()
+
+type Review = { result?: 'correct' | 'wrong'; comment?: string }
+
+async function seed(
+  page: Page,
+  playwright: PlaywrightWorkerArgs['playwright'],
+  baseURL: string | undefined,
+  review: Review,
+  lang: Lang = 'en',
+) {
+  const seeded = await seedStudent(page, playwright, baseURL, [
+    {
+      title: 'Greetings',
+      open: true,
+      parts: [{ title: 'Warm-up', items: [day] }],
+    },
+  ])
+  await putTextAnswer(page, seeded, seeded.lessons[0].itemIds[0], 'My day.')
+  const stored = await teacherReview(
+    playwright,
+    baseURL,
+    seeded,
+    seeded.lessons[0].itemIds[0],
+    review,
+  )
+  if (lang === 'ru') await chooseLanguage(page, 'ru')
+  return { seeded, ...stored }
+}
+
+async function openLesson(page: Page, seeded: Seeded, lang: Lang) {
+  await page.goto(lessonUrl(seeded))
+  await expect(
+    page.getByRole('button', { name: copy(lang).studentLesson.send }),
+  ).toBeVisible()
+  await settle(page)
+}
+
+const form = (page: Page) => page.locator('main form').first()
+const verdictOf = (page: Page, lang: Lang) =>
+  form(page).getByText(
+    lang === 'ru' ? /^Проверено учителем/ : /^Checked by your teacher/,
+  )
+const labelOf = (page: Page, lang: Lang) =>
+  form(page).getByText(
+    lang === 'ru' ? /^Комментарий учителя/ : /^Comment from your teacher/,
+  )
+const boxOf = (page: Page, lang: Lang) =>
+  labelOf(page, lang).locator('xpath=..')
+
+// Shows the stored instants as the page gets them, whatever the backend clock said.
+async function fixInstants(page: Page, instant: string) {
+  await page.route(
+    '**/api/student/courses/*/lessons/*/answers',
+    async (route) => {
+      const response = await route.fetch()
+      const entries = (await response.json()) as Record<string, unknown>[]
+      await route.fulfill({
+        response,
+        json: entries.map((entry) => ({
+          ...entry,
+          checkedAt: instant,
+          commentedAt: instant,
+        })),
+      })
+    },
+  )
+}
+
+for (const [zone, date] of [
+  ['Pacific/Auckland', 'December 22, 2026'],
+  ['UTC', 'December 21, 2026'],
+] as const) {
+  test.describe(`time zone ${zone}`, () => {
+    test.use({ timezoneId: zone })
+
+    test(`[web-student-content/R6-S6] Dates are shown in the browser's time zone ${zone}`, async ({
+      page,
+      playwright,
+      baseURL,
+    }) => {
+      const { seeded } = await seed(page, playwright, baseURL, {
+        result: 'wrong',
+        comment: 'Look again',
+      })
+      await fixInstants(page, '2026-12-21T23:30:00Z')
+
+      await openLesson(page, seeded, 'en')
+
+      await expect(verdictOf(page, 'en')).toHaveText(
+        `Checked by your teacher on ${date}`,
+      )
+      await expect(labelOf(page, 'en')).toHaveText(
+        `Comment from your teacher on ${date}`,
+      )
+    })
+  })
+}
+
+test('[web-student-content/R6-S7] A long comment is kept whole as text', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const { seeded } = await seed(page, playwright, baseURL, {
+    result: 'wrong',
+    comment: longComment,
+  })
+  await page.setViewportSize({ width: 360, height: 800 })
+
+  await openLesson(page, seeded, 'en')
+
+  const box = boxOf(page, 'en')
+  const text = box.locator('p').nth(1)
+  // the text is complete, with its line breaks, and nothing else is in the box
+  expect(await text.evaluate((node) => node.textContent)).toBe(longComment)
+  expect(await box.locator('*').count()).toBe(2)
+  // the markup, the asterisks and the address appear as typed: no element, no tab stop
+  await expect(text).toContainText(markup)
+  await expect(box.locator('a, b, strong, em, button, [tabindex]')).toHaveCount(
+    0,
+  )
+  expect(await box.getAttribute('lang')).toBeNull()
+  await expect(text).toHaveCSS('white-space', /pre-wrap/)
+  // the long word breaks inside the box, nothing is clipped or ended with an ellipsis
+  const fit = await box.evaluate((node) => {
+    const p = node.querySelectorAll('p')[1]
+    const column = node.closest('form')!.getBoundingClientRect()
+    const range = document.createRange()
+    range.selectNodeContents(p)
+    return {
+      boxRight: node.getBoundingClientRect().right,
+      columnRight: column.right,
+      textRight: Math.max(
+        ...[...range.getClientRects()].map((rect) => rect.right),
+      ),
+      scrollWidth: p.scrollWidth,
+      clientWidth: p.clientWidth,
+      scrollHeight: p.scrollHeight,
+      clientHeight: p.clientHeight,
+      overflow: getComputedStyle(p).overflow,
+      ellipsis: getComputedStyle(p).textOverflow,
+    }
+  })
+  expect(fit.boxRight).toBeLessThanOrEqual(fit.columnRight + 0.5)
+  expect(fit.textRight).toBeLessThanOrEqual(fit.boxRight + 0.5)
+  expect(fit.scrollWidth).toBeLessThanOrEqual(fit.clientWidth)
+  expect(fit.scrollHeight).toBeLessThanOrEqual(fit.clientHeight + 1)
+  expect(fit.overflow).toBe('visible')
+  expect(fit.ellipsis).toBe('clip')
+  // the second line starts below the first
+  const lines = await text.evaluate((node) => {
+    const at = (needle: string) => {
+      const range = document.createRange()
+      const data = node.firstChild!
+      const index = (data.textContent ?? '').indexOf(needle)
+      range.setStart(data, index)
+      range.setEnd(data, index + needle.length)
+      return range.getBoundingClientRect().top
+    }
+    return { first: at('First line'), second: at('Second line') }
+  })
+  expect(lines.second).toBeGreaterThan(lines.first)
+  await expectNoSideScroll(page, 'long comment at 360 px')
+})
+
+const sizes = [
+  { name: '360 px', width: 360, height: 800 },
+  { name: '320 px', width: 320, height: 800 },
+  { name: '200% zoom', width: 640, height: 400 },
+]
+
+for (const lang of ['en', 'ru'] as const) {
+  test(`[web-student-content/R7-S2] The verdict and the comment fit a phone in ${lang}`, async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    const { seeded } = await seed(
+      page,
+      playwright,
+      baseURL,
+      { result: 'wrong', comment: longComment },
+      lang,
+    )
+    await openLesson(page, seeded, lang)
+
+    for (const size of sizes) {
+      await page.setViewportSize({ width: size.width, height: size.height })
+      await settle(page)
+      const where = `${lang}, ${size.name}`
+      const column = (await form(page).boundingBox())!
+      const box = boxOf(page, lang)
+
+      // the verdict line starts at the word's offset, wraps and fits
+      const edges = await form(page).evaluate((formNode) => {
+        const rects = (node: Element) => {
+          const range = document.createRange()
+          range.selectNodeContents(node)
+          return [...range.getClientRects()]
+        }
+        const word = formNode.querySelector('p span')!
+        const verdict = [...formNode.querySelectorAll('p')].find((p) =>
+          /Checked by|Проверено/.test(p.textContent ?? ''),
+        )!
+        const lineRects = rects(verdict)
+        return {
+          wordX: rects(word)[0].x,
+          verdictX: Math.min(...lineRects.map((rect) => rect.x)),
+          verdictRight: Math.max(...lineRects.map((rect) => rect.right)),
+          scrollWidth: verdict.scrollWidth,
+          clientWidth: verdict.clientWidth,
+        }
+      })
+      expect(
+        Math.abs(edges.verdictX - edges.wordX),
+        `${where}: verdict starts at the word`,
+      ).toBeLessThanOrEqual(1.5)
+      expect(edges.verdictRight, where).toBeLessThanOrEqual(
+        column.x + column.width + 0.5,
+      )
+      expect(edges.scrollWidth, where).toBeLessThanOrEqual(edges.clientWidth)
+
+      // the box fills the column and nothing scrolls sideways
+      const boxBox = (await box.boundingBox())!
+      expect(
+        Math.abs(boxBox.width - column.width),
+        `${where}: box`,
+      ).toBeLessThan(1)
+      await expectNoSideScroll(page, where)
+
+      // the last answer is not hidden by the fixed tab bar
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+      await settle(page)
+      await expect
+        .poll(() => notHidden(box.locator('p').nth(1)), { message: where })
+        .toBe(true)
+      const bar = (await page
+        .getByRole('navigation', { name: copy(lang).rail.label })
+        .boundingBox())!
+      const bottom = (await box.boundingBox())!
+      expect(bottom.y + bottom.height, `${where}: tab bar`).toBeLessThanOrEqual(
+        bar.y + 0.5,
+      )
+    }
+  })
+}
+
+test('[web-student-content/R6-S9] The student sees the teacher verdict and comment from the real backend', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const { seeded, checkedAt, commentedAt } = await seed(
+    page,
+    playwright,
+    baseURL,
+    { result: 'wrong', comment: 'See the second sentence' },
+  )
+
+  await openLesson(page, seeded, 'en')
+
+  const dates = await page.evaluate(
+    ([checked, commented]) => {
+      const format = new Intl.DateTimeFormat('en', { dateStyle: 'long' })
+      return [
+        format.format(new Date(checked!)),
+        format.format(new Date(commented!)),
+      ]
+    },
+    [checkedAt, commentedAt],
+  )
+  const block = resultBlock(form(page))
+  await expect(block.locator('p').first()).toHaveText(
+    en.studentLesson.result.wrong,
+  )
+  await expect(verdictOf(page, 'en')).toHaveText(
+    `Checked by your teacher on ${dates[0]}`,
+  )
+  await expect(labelOf(page, 'en')).toHaveText(
+    `Comment from your teacher on ${dates[1]}`,
+  )
+  await expect(boxOf(page, 'en').locator('p').nth(1)).toHaveText(
+    'See the second sentence',
+  )
+
+  // after a new send the block reads "Waiting for the teacher", with no verdict and no box
+  await fillChecked(
+    form(page).getByRole('textbox'),
+    'A second try of the answer.',
+  )
+  await form(page).getByRole('button', { name: en.studentLesson.send }).click()
+  await expect(block.locator('p').first()).toHaveText(
+    en.studentLesson.result.unchecked,
+  )
+  await expect(verdictOf(page, 'en')).toHaveCount(0)
+  await expect(labelOf(page, 'en')).toHaveCount(0)
+  await expect(page.getByText('See the second sentence')).toHaveCount(0)
+})

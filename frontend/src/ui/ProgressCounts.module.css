@@ -1,0 +1,50 @@
+.list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-adjacent) var(--space-group);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.small {
+  font-size: var(--text-small);
+  line-height: var(--line-height-small);
+}
+
+.base {
+  font-size: var(--text-base);
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-adjacent);
+  min-inline-size: 0;
+}
+
+.success {
+  color: var(--color-success-text);
+}
+
+.danger {
+  color: var(--color-danger-text);
+}
+
+.neutral {
+  color: var(--color-neutral-text);
+}
+
+.muted {
+  color: var(--color-text-muted);
+}
+
+.word {
+  color: var(--color-text-muted);
+}
+
+.number {
+  color: var(--color-text);
+  font-weight: var(--weight-strong);
+  font-variant-numeric: tabular-nums;
+}

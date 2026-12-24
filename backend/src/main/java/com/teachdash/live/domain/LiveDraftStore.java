@@ -25,10 +25,14 @@ public class LiveDraftStore {
 
 	private static final Duration THROTTLE = Duration.ofSeconds(1);
 
-	/** What a put did: whether the teacher is told now, and the item of the draft the cap replaced. */
+	/**
+	 * What a put did: whether the teacher is told now, the item of the draft the cap replaced, and whether the item
+	 * already had a held draft.
+	 */
 	public record Put(
 			boolean announce,
-			Optional<UUID> replacedItemId) {
+			Optional<UUID> replacedItemId,
+			boolean replacedHeldDraft) {
 	}
 
 	private static final class Entry {
@@ -52,7 +56,8 @@ public class LiveDraftStore {
 		Entry entry = drafts.get(itemId);
 		Optional<UUID> replaced = Optional.empty();
 		boolean announce;
-		if (entry == null) {
+		boolean held = entry != null;
+		if (!held) {
 			if (drafts.size() >= MAX_DRAFTS_PER_STUDENT) {
 				UUID oldest = oldest(drafts);
 				drafts.remove(oldest);
@@ -71,7 +76,7 @@ public class LiveDraftStore {
 			entry.lastSentAt = now;
 		}
 		entry.pending = !announce;
-		return new Put(announce, replaced);
+		return new Put(announce, replaced, held);
 	}
 
 	/** The drafts of one student, newest first, then by item id. */

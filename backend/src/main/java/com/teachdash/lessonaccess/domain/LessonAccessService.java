@@ -4,16 +4,21 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.teachdash.accounts.domain.User;
 import com.teachdash.accounts.persistence.UserRepository;
 import com.teachdash.common.ApiException;
 import com.teachdash.courses.persistence.CourseRepository;
 import com.teachdash.lessonaccess.persistence.LessonAccessRepository;
+import com.teachdash.notifications.domain.NotificationPair;
+import com.teachdash.notifications.domain.NotificationType;
+import com.teachdash.notifications.domain.Notifications;
 
 @Service
 public class LessonAccessService {
@@ -24,24 +29,30 @@ public class LessonAccessService {
 
 	private final LessonAccessRepository access;
 
+	private final Notifications notifications;
+
 	private final Clock clock;
 
 	LessonAccessService(
 			UserRepository users,
 			CourseRepository courses,
 			LessonAccessRepository access,
+			Notifications notifications,
 			Clock clock) {
 		this.users = users;
 		this.courses = courses;
 		this.access = access;
+		this.notifications = notifications;
 		this.clock = clock;
 	}
 
 	@Transactional
 	public void open(UUID teacherId, UUID courseId, UUID studentId, UUID lessonId) {
-		lockAndCheck(teacherId, courseId, studentId, lessonId);
+		User teacher = lockAndCheck(teacherId, courseId, studentId, lessonId);
 		Instant now = clock.instant().truncatedTo(ChronoUnit.MILLIS);
-		access.insertIfAbsent(courseId, studentId, lessonId, now);
+		if (access.insertIfAbsent(courseId, studentId, lessonId, now)) {
+			notifyLessonOpened(teacher, courseId, lessonId, access.lessonTitle(lessonId), studentId);
+		}
 	}
 
 	@Transactional
@@ -52,10 +63,17 @@ public class LessonAccessService {
 
 	@Transactional
 	public void openAllLessons(UUID teacherId, UUID courseId, UUID studentId) {
-		lockTeacherAndCourse(teacherId, courseId);
+		User teacher = lockTeacherAndCourse(teacherId, courseId);
 		requireAssigned(courseId, studentId);
 		Instant now = clock.instant().truncatedTo(ChronoUnit.MILLIS);
-		access.insertAllLessonsIfAbsent(teacherId, courseId, studentId, now);
+		int opened = access.insertAllLessonsIfAbsent(teacherId, courseId, studentId, now);
+		if (opened > 0) {
+			String courseTitle = courses.findByIdAndTeacher(courseId, teacherId).orElseThrow().title();
+			notifications.add(studentId, NotificationType.LESSONS_OPENED,
+					Map.of("courseId", courseId, "courseTitle", courseTitle, "count", opened,
+							"teacherName", teacher.getName()),
+					new NotificationPair(teacherId, studentId));
+		}
 	}
 
 	@Transactional
@@ -67,10 +85,16 @@ public class LessonAccessService {
 
 	@Transactional
 	public void openLessonForAll(UUID teacherId, UUID courseId, UUID lessonId) {
-		lockTeacherAndCourse(teacherId, courseId);
+		User teacher = lockTeacherAndCourse(teacherId, courseId);
 		requireLessonInCourse(courseId, lessonId);
 		Instant now = clock.instant().truncatedTo(ChronoUnit.MILLIS);
-		access.insertForAllStudentsIfAbsent(teacherId, courseId, lessonId, now);
+		List<UUID> studentIds = access.insertForAllStudentsIfAbsent(teacherId, courseId, lessonId, now);
+		if (!studentIds.isEmpty()) {
+			String lessonTitle = access.lessonTitle(lessonId);
+			for (UUID studentId : studentIds) {
+				notifyLessonOpened(teacher, courseId, lessonId, lessonTitle, studentId);
+			}
+		}
 	}
 
 	@Transactional
@@ -98,19 +122,28 @@ public class LessonAccessService {
 		return access.findStudentsWithAccess(courseId, lessonId);
 	}
 
-	private void lockAndCheck(UUID teacherId, UUID courseId, UUID studentId, UUID lessonId) {
-		lockTeacherAndCourse(teacherId, courseId);
-		requireAssigned(courseId, studentId);
-		requireLessonInCourse(courseId, lessonId);
+	private void notifyLessonOpened(User teacher, UUID courseId, UUID lessonId, String lessonTitle, UUID studentId) {
+		notifications.add(studentId, NotificationType.LESSON_OPENED,
+				Map.of("lessonId", lessonId, "courseId", courseId, "lessonTitle", lessonTitle,
+						"teacherName", teacher.getName()),
+				new NotificationPair(teacher.getId(), studentId));
 	}
 
-	private void lockTeacherAndCourse(UUID teacherId, UUID courseId) {
+	private User lockAndCheck(UUID teacherId, UUID courseId, UUID studentId, UUID lessonId) {
+		User teacher = lockTeacherAndCourse(teacherId, courseId);
+		requireAssigned(courseId, studentId);
+		requireLessonInCourse(courseId, lessonId);
+		return teacher;
+	}
+
+	private User lockTeacherAndCourse(UUID teacherId, UUID courseId) {
 		// Teacher row before course row, so lock orders cannot cycle.
-		users.findActiveByIdForUpdate(teacherId)
+		User teacher = users.findActiveByIdForUpdate(teacherId)
 				.orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED"));
 		if (!courses.lockCourse(courseId, teacherId)) {
 			throw ApiException.notFound();
 		}
+		return teacher;
 	}
 
 	private void requireAssigned(UUID courseId, UUID studentId) {

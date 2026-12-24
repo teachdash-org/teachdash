@@ -193,18 +193,21 @@ class MoveItemToPartTest extends ItemApiTest {
 		first.then().statusCode(200)
 				.body("payload.text", equalTo("Two"))
 				.body("title", equalTo("Second"))
+				.body("teacherOnly", equalTo(false))
 				.body("position", equalTo(2))
 				.body("version", equalTo(1));
 		assertEquals(created, Instant.parse(first.path("createdAt")));
 		assertEquals(created.plus(Duration.ofHours(1)), Instant.parse(first.path("updatedAt")));
 		// and exactly the properties id, type, title, payload, position, version, createdAt and updatedAt, with the same id as before and the same media link
-		assertEquals(Set.of("id", "type", "title", "payload", "position", "version", "createdAt", "updatedAt"),
+		assertEquals(Set.of("id", "type", "title", "payload", "teacherOnly", "position", "version", "createdAt",
+				"updatedAt"),
 				first.<Map<String, Object>>path("$").keySet());
 		assertEquals(two.toString(), first.path("id"));
 		assertEquals(List.of(twoMedia), mediaOf(two));
 		// and the second is 200 with "Один" at position 2
 		second.then().statusCode(200)
 				.body("payload.text", equalTo("Один"))
+				.body("teacherOnly", equalTo(false))
 				.body("position", equalTo(2));
 		// and "Warm-up" holds "One" and "Three" at the positions 1 and 2, "Reading" holds "Four", "Two", "Five" at the positions 1 to 3
 		assertEquals(List.of("One", "Three"), texts(warmUp));

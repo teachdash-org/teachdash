@@ -81,6 +81,26 @@ const courses = () =>
   ])
 
 const LESSONS = 'student/courses/11/lessons'
+const PROGRESS = 'student/courses/11/progress'
+
+function counts(
+  correct: number,
+  wrong: number,
+  unchecked: number,
+  unanswered: number,
+) {
+  return {
+    answerable: correct + wrong + unchecked + unanswered,
+    correct,
+    wrong,
+    unchecked,
+    unanswered,
+  }
+}
+
+// A valid progress answer with nothing to show; the tests of the counts pass their own.
+const noProgress = () =>
+  Response.json({ lessons: [], total: counts(0, 0, 0, 0) })
 
 // Answers each API path; anything else is a 401 problem.
 function backend(
@@ -93,6 +113,7 @@ function backend(
     languages: () => Response.json([{ code: 'en', content: false }]),
     'student/courses': courses,
     [LESSONS]: lessonsHandler,
+    [PROGRESS]: noProgress,
     ...routes,
   }
   fetchMock.mockImplementation((url: string) => {
@@ -799,3 +820,668 @@ test.each([
     expect(document.activeElement).toBe(link)
   },
 )
+
+// ---- Result counts (web-student-content R12 and R13-S1, student half) ----
+
+type Entry = {
+  id: string
+  open: boolean
+  counts?: ReturnType<typeof counts>
+}
+
+function progressOf(entries: Entry[], total: ReturnType<typeof counts>) {
+  return {
+    lessons: entries.map(({ id, open, counts: entryCounts }) => ({
+      lessonId: Number(id),
+      title: lessonList.find((item) => item.id === id)?.title ?? 'Removed',
+      position: Number(id),
+      open,
+      ...entryCounts,
+    })),
+    total,
+  }
+}
+
+const GREETINGS = counts(2, 1, 1, 1)
+const COLOURS = counts(3, 0, 0, 0)
+const TOTAL = counts(5, 1, 1, 1)
+const shown = () =>
+  progressOf(
+    [
+      { id: '1', open: true, counts: GREETINGS },
+      { id: '2', open: false },
+      { id: '3', open: true, counts: COLOURS },
+    ],
+    TOTAL,
+  )
+const progress = (body: unknown) => () => Response.json(body)
+
+function itemTexts(list: HTMLElement) {
+  return within(list)
+    .getAllByRole('listitem')
+    .map((item) => item.textContent!.replace(/\s+/g, ' ').trim())
+}
+
+async function rowOf(title: string, label = en.studentLessons.listLabel) {
+  const list = await screen.findByRole('list', { name: label })
+  return within(list)
+    .getAllByRole('listitem')
+    .find((item) => item.textContent!.startsWith(title))!
+}
+
+// The counts list of a row, when it has one (the row's own list, not the page's).
+async function rowCounts(title: string, label?: string) {
+  return (await rowOf(title, label)).querySelector('ul') as HTMLElement | null
+}
+
+const totalList = (label: string = en.courseProgress.total.student) =>
+  screen.getByRole('list', { name: label })
+
+const noProgressText = () => {
+  expect(screen.queryByText(en.courseProgress.loading)).toBeNull()
+  expect(screen.queryByText(en.courseProgress.loadFailed)).toBeNull()
+  expect(screen.queryByText(en.courseProgress.total.student)).toBeNull()
+}
+
+test('[web-student-content/R12-S1] An open row shows the four counts under its link', async () => {
+  // given the lessons request is held while the progress answers
+  const lessonsAnswer = pending()
+  backend(() => lessonsAnswer.promise, { [PROGRESS]: progress(shown()) })
+  open()
+
+  // then the progress is asked for once, before the lessons are answered
+  await waitFor(() => expect(calls(PROGRESS)).toHaveLength(1))
+  expect(calls(LESSONS)).toHaveLength(1)
+  lessonsAnswer.finish(lessons())
+
+  // and the open row lists the four counts in order, outside the link, with aria-hidden icons
+  const row = await rowOf('Greetings')
+  await waitFor(() => expect(row.querySelector('ul')).not.toBeNull())
+  const list = row.querySelector('ul') as HTMLElement
+  expect(itemTexts(list)).toEqual([
+    'Correct 2',
+    'Not correct 1',
+    'Waiting for the teacher 1',
+    'Not answered 1',
+  ])
+  const icons = list.querySelectorAll('svg')
+  expect(icons).toHaveLength(4)
+  icons.forEach((icon) => expect(icon.getAttribute('aria-hidden')).toBe('true'))
+  const link = within(row).getByRole('link', {
+    name: `Greetings ${en.lessonAccess.state.open}`,
+  })
+  expect(link.contains(list)).toBe(false)
+  expect(
+    link.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
+  expect(calls(PROGRESS)).toHaveLength(1)
+  cleanup()
+
+  // and in Russian the words are Russian
+  await setUiLanguage('ru')
+  backend(lessons, { [PROGRESS]: progress(shown()) })
+  open()
+  await screen.findByRole('list', { name: ru.courseProgress.total.student })
+  const russian = (await rowCounts('Greetings', ru.studentLessons.listLabel))!
+  expect(itemTexts(russian)).toEqual(
+    [
+      ru.studentLesson.result.correct + ' 2',
+      ru.studentLesson.result.wrong + ' 1',
+      ru.studentLesson.result.unchecked + ' 1',
+      ru.courseProgress.unanswered + ' 1',
+    ].map((text) => text.replace(/\s+/g, ' ')),
+  )
+})
+
+test('[web-student-content/R12-S2] A zero count is shown', async () => {
+  // given "Colours" has wrong, unchecked and unanswered of 0
+  backend(lessons, { [PROGRESS]: progress(shown()) })
+
+  // when the student opens the course
+  open()
+  await screen.findByRole('list', { name: en.courseProgress.total.student })
+
+  // then all four are shown in the look of the non-zero counts
+  const list = (await rowCounts('Colours'))!
+  expect(itemTexts(list)).toEqual([
+    'Correct 3',
+    'Not correct 0',
+    'Waiting for the teacher 0',
+    'Not answered 0',
+  ])
+  const numbers = list.querySelectorAll('li > span:last-child')
+  expect(new Set([...numbers].map((node) => node.className)).size).toBe(1)
+})
+
+test('[web-student-content/R12-S3] A lesson with nothing to answer shows no counts', async () => {
+  // given "Colours" has answerable 0
+  backend(lessons, {
+    [PROGRESS]: progress(
+      progressOf(
+        [
+          { id: '1', open: true, counts: GREETINGS },
+          { id: '3', open: true, counts: counts(0, 0, 0, 0) },
+        ],
+        TOTAL,
+      ),
+    ),
+  })
+
+  // when the student opens the course
+  open()
+  await screen.findByRole('list', { name: en.courseProgress.total.student })
+
+  // then it shows only its link row
+  expect(await rowCounts('Colours')).toBeNull()
+  expect(await rowCounts('Greetings')).not.toBeNull()
+  const row = await rowOf('Colours')
+  expect(row.textContent).toBe(`Colours ${en.lessonAccess.state.open}`)
+})
+
+test('[web-student-content/R12-S4] The total for the open lessons stands above the list', async () => {
+  // given a total of 8 answerable
+  backend(lessons, { [PROGRESS]: progress(shown()) })
+
+  // when the student opens the course
+  open()
+  const list = await screen.findByRole('list', {
+    name: en.studentLessons.listLabel,
+  })
+
+  // then the label and the four counts stand in the intro before the list
+  const total = await screen.findByRole('list', {
+    name: en.courseProgress.total.student,
+  })
+  expect(itemTexts(total)).toEqual([
+    'Correct 5',
+    'Not correct 1',
+    'Waiting for the teacher 1',
+    'Not answered 1',
+  ])
+  expect(
+    total.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
+  expect(screen.getByText(en.courseProgress.total.student)).toBeTruthy()
+  // and no count of open lessons is shown
+  expect(screen.queryByText(/\b2 open\b/i)).toBeNull()
+  cleanup()
+
+  // and with a total of 0 answerable no total is shown
+  backend(lessons, {
+    [PROGRESS]: progress(progressOf([], counts(0, 0, 0, 0))),
+  })
+  open()
+  await screen.findByRole('list', { name: en.studentLessons.listLabel })
+  await waitFor(() =>
+    expect(screen.queryByText(en.courseProgress.loading)).toBeNull(),
+  )
+  expect(screen.queryByText(en.courseProgress.total.student)).toBeNull()
+})
+
+test('[web-student-content/R12-S5] A closed lesson shows no counts', async () => {
+  // given the closed "Numbers" with no count properties, and a closed entry with counts
+  backend(lessons, {
+    [PROGRESS]: progress(
+      progressOf(
+        [
+          { id: '1', open: true, counts: GREETINGS },
+          { id: '2', open: false, counts: counts(4, 0, 0, 0) },
+          { id: '3', open: false, counts: COLOURS },
+        ],
+        TOTAL,
+      ),
+    ),
+  })
+
+  // when the student opens the course
+  open()
+  await screen.findByRole('list', { name: en.courseProgress.total.student })
+
+  // then the closed row is the one of R2-S1 with no counts line
+  const closed = await rowOf('Numbers')
+  expect(closed.textContent).toBe(`Numbers${en.lessonAccess.state.closed}`)
+  expect(closed.querySelector('ul')).toBeNull()
+  expect(closed.querySelector('svg')).not.toBeNull()
+  // and the list's own state decides: the open "Colours" shows its counts although its entry
+  // says it is closed
+  expect(itemTexts((await rowCounts('Colours'))!)[0]).toBe('Correct 3')
+})
+
+test('[web-student-content/R12-S6] A line says that progress is loading', async () => {
+  // given the progress request is held
+  const progressAnswer = pending()
+  backend(lessons, { [PROGRESS]: () => progressAnswer.promise })
+
+  // when the student opens the course
+  open()
+  const list = await screen.findByRole('list', {
+    name: en.studentLessons.listLabel,
+  })
+
+  // then every row and link shows without counts, with the muted line and no spinner
+  expect(screen.getByText(en.courseProgress.loading)).toBeTruthy()
+  expect(screen.queryByRole('progressbar')).toBeNull()
+  expect(list.querySelector('ul')).toBeNull()
+  expect(within(list).getAllByRole('link')).toHaveLength(2)
+
+  // when the answer arrives
+  progressAnswer.finish(Response.json(shown()))
+
+  // then the line is replaced by the total and the open rows gain counts
+  await screen.findByRole('list', { name: en.courseProgress.total.student })
+  expect(screen.queryByText(en.courseProgress.loading)).toBeNull()
+  expect(await rowCounts('Greetings')).not.toBeNull()
+  expect(within(list).getAllByRole('link')).toHaveLength(2)
+})
+
+test.each([
+  ['500', () => problem(500, 'INTERNAL_ERROR')],
+  ['404', () => problem(404, 'NOT_FOUND')],
+])(
+  '[web-student-content/R12-S7] A failed progress request (%s) shows an error and keeps the list usable',
+  async (_name, answer) => {
+    // given the progress request fails
+    backend(lessons, { [PROGRESS]: answer })
+
+    // when the student opens the course
+    open()
+    const list = await screen.findByRole('list', {
+      name: en.studentLessons.listLabel,
+    })
+    const alert = await screen.findByRole('alert')
+
+    // then the alert and "Try again" show, no counts, no other alert, no not-found state
+    expect(alert.textContent).toContain(en.courseProgress.loadFailed)
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+    expect(tryAgain().getAttribute('aria-disabled')).toBeNull()
+    expect(list.querySelector('ul')).toBeNull()
+    expect(screen.queryByText(en.studentLessons.notFound)).toBeNull()
+
+    // and the open lessons stay links
+    const link = within(list).getByRole('link', { name: /^Greetings/ })
+    expect(link.getAttribute('href')).toBe('/student/courses/11/lessons/1')
+    fireEvent.click(link)
+    await waitFor(() =>
+      expect(screen.getByTestId('where').textContent).toBe(
+        '/student/courses/11/lessons/1',
+      ),
+    )
+  },
+)
+
+test.each([['success'], ['failure']])(
+  '[web-student-content/R12-S8] Try again on the progress error asks again (%s)',
+  async (outcome) => {
+    // given the progress error and a held second request
+    backend(lessons, { [PROGRESS]: () => problem(500, 'INTERNAL_ERROR') })
+    open()
+    await screen.findByRole('alert')
+    const retry = pending()
+    backend(lessons, { [PROGRESS]: () => retry.promise })
+
+    // when "Try again" is pressed
+    tryAgain().focus()
+    fireEvent.click(tryAgain())
+
+    // then it is aria-disabled, one request is sent and the lessons are not requested again
+    await waitFor(() =>
+      expect(tryAgain().getAttribute('aria-disabled')).toBe('true'),
+    )
+    expect(calls(PROGRESS)).toHaveLength(2)
+    expect(calls(LESSONS)).toHaveLength(1)
+    retry.finish(
+      outcome === 'success'
+        ? Response.json(shown())
+        : problem(500, 'INTERNAL_ERROR'),
+    )
+
+    if (outcome === 'success') {
+      // then the total and the counts replace the error and focus goes to the h1
+      await screen.findByRole('list', { name: en.courseProgress.total.student })
+      expect(screen.queryByRole('alert')).toBeNull()
+      expect(await rowCounts('Greetings')).not.toBeNull()
+      await waitForFocus(() => screen.getByRole('heading', { level: 1 }))
+    } else {
+      // and on a failure the alert stays and focus stays on the button
+      await waitFor(() =>
+        expect(tryAgain().getAttribute('aria-disabled')).toBeNull(),
+      )
+      expect(screen.getByRole('alert').textContent).toContain(
+        en.courseProgress.loadFailed,
+      )
+      await waitForFocus(() => tryAgain())
+    }
+  },
+)
+
+test('[web-student-content/R12-S8] Focus the student moved stays moved after the retry', async () => {
+  // given the progress error and a held retry
+  backend(lessons, { [PROGRESS]: () => problem(500, 'INTERNAL_ERROR') })
+  open()
+  await screen.findByRole('alert')
+  const retry = pending()
+  backend(lessons, { [PROGRESS]: () => retry.promise })
+  tryAgain().focus()
+  fireEvent.click(tryAgain())
+  await waitFor(() =>
+    expect(tryAgain().getAttribute('aria-disabled')).toBe('true'),
+  )
+
+  // when the student moves focus to another control and the answer arrives
+  const link = within(
+    screen.getByRole('navigation', { name: en.rail.label }),
+  ).getByRole('link', { name: en.rail.home })
+  link.focus()
+  retry.finish(Response.json(shown()))
+  await screen.findByRole('list', { name: en.courseProgress.total.student })
+
+  // then focus stays there
+  expect(document.activeElement).toBe(link)
+})
+
+test("[web-student-content/R12-S9] The list's Try again asks for progress again", async () => {
+  // given the lessons request failed
+  let failingList = true
+  backend(() => (failingList ? failing() : lessons()), {
+    [PROGRESS]: progress(shown()),
+  })
+  open()
+  await screen.findByRole('alert')
+  // then no progress state is shown
+  noProgressText()
+
+  // when "Try again" is pressed
+  failingList = false
+  fireEvent.click(tryAgain())
+
+  // then both are requested again, the counts and the total show and focus is on the h1
+  await screen.findByRole('list', { name: en.courseProgress.total.student })
+  expect(await rowCounts('Greetings')).not.toBeNull()
+  expect(calls(LESSONS)).toHaveLength(2)
+  expect(calls(PROGRESS)).toHaveLength(2)
+  await waitForFocus(() => screen.getByRole('heading', { level: 1 }))
+  cleanup()
+
+  // and an empty course shows no progress state
+  backend(none, { [PROGRESS]: progress(shown()) })
+  open()
+  await screen.findByText(en.studentLessons.empty)
+  noProgressText()
+  cleanup()
+
+  // and a retry that ends in the not-found state shows no total and no counts
+  let first = true
+  backend(
+    () => {
+      if (first) {
+        first = false
+        return failing()
+      }
+      return problem(404, 'NOT_FOUND')
+    },
+    { [PROGRESS]: progress(shown()) },
+  )
+  open()
+  await screen.findByRole('alert')
+  fireEvent.click(tryAgain())
+  await screen.findByText(en.studentLessons.notFound)
+  noProgressText()
+  expect(screen.queryByRole('list')).toBeNull()
+})
+
+test('[web-student-content/R12-S10] A lesson that only one answer has gets no counts', async () => {
+  // given the progress holds "Greetings" and "Removed", which the list lacks
+  backend(lessons, {
+    [PROGRESS]: progress(
+      progressOf(
+        [
+          { id: '1', open: true, counts: GREETINGS },
+          { id: '99', open: true, counts: counts(1, 0, 0, 0) },
+        ],
+        TOTAL,
+      ),
+    ),
+  })
+
+  // when the student opens the course
+  open()
+  await screen.findByRole('list', { name: en.courseProgress.total.student })
+
+  // then "Greetings" has counts, "Colours" none, no row "Removed", and no error
+  expect(await rowCounts('Greetings')).not.toBeNull()
+  expect(await rowCounts('Colours')).toBeNull()
+  expect(screen.queryByText('Removed')).toBeNull()
+  const list = screen.getByRole('list', { name: en.studentLessons.listLabel })
+  expect(within(list).getAllByRole('listitem')).toHaveLength(
+    lessonList.length + 4,
+  )
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
+test('[web-student-content/R12-S11] The counts do not rely on colour and leave the row as it was', async () => {
+  // given the counts are shown
+  backend(lessons, { [PROGRESS]: progress(shown()) })
+  open()
+  await screen.findByRole('list', { name: en.courseProgress.total.student })
+
+  // then every item has word and number as text and the icons differ in shape
+  const list = (await rowCounts('Greetings'))!
+  list.querySelectorAll('li').forEach((item) => {
+    expect(item.textContent).toMatch(/\S+\s\d+$/)
+  })
+  const shapes = [...list.querySelectorAll('svg')].map((icon) => icon.innerHTML)
+  expect(new Set(shapes).size).toBe(4)
+
+  // and the link keeps its name, the closed row its text, and counts are no tab stops
+  const rows = await screen.findByRole('list', {
+    name: en.studentLessons.listLabel,
+  })
+  expect(
+    within(rows).getByRole('link', {
+      name: `Greetings ${en.lessonAccess.state.open}`,
+    }),
+  ).toBeTruthy()
+  expect((await rowOf('Numbers')).textContent).toBe(
+    `Numbers${en.lessonAccess.state.closed}`,
+  )
+  expect(list.querySelectorAll('a, button, [tabindex]')).toHaveLength(0)
+  expect(totalList().querySelectorAll('a, button, [tabindex]')).toHaveLength(0)
+  const focusable = rows.querySelectorAll(
+    'a, button, input, select, textarea, [tabindex]',
+  )
+  expect(Array.from(focusable).map((node) => node.textContent)).toEqual([
+    `Greetings ${en.lessonAccess.state.open}`,
+    `Colours ${en.lessonAccess.state.open}`,
+  ])
+})
+
+test('[web-student-content/R12-S12] A progress answer that comes before the list shows nothing yet', async () => {
+  // given the lessons request is held and the progress answers 200
+  const lessonsAnswer = pending()
+  backend(() => lessonsAnswer.promise, { [PROGRESS]: progress(shown()) })
+  open()
+  await waitFor(() => expect(calls(PROGRESS)).toHaveLength(1))
+  await new Promise((resolve) => setTimeout(resolve, 20))
+
+  // then only the loading state is shown
+  expect(screen.getByText(en.ui.loading)).toBeTruthy()
+  noProgressText()
+  expect(screen.queryByRole('list')).toBeNull()
+
+  // when the list arrives the counts and the total show
+  lessonsAnswer.finish(lessons())
+  await screen.findByRole('list', { name: en.courseProgress.total.student })
+  expect(await rowCounts('Greetings')).not.toBeNull()
+  cleanup()
+
+  // and with a failing progress the alert shows once the list arrives
+  const later = pending()
+  backend(() => later.promise, {
+    [PROGRESS]: () => problem(500, 'INTERNAL_ERROR'),
+  })
+  open()
+  await waitFor(() => expect(calls(PROGRESS)).toHaveLength(2))
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  expect(screen.queryByRole('alert')).toBeNull()
+  later.finish(lessons())
+  expect((await screen.findByRole('alert')).textContent).toContain(
+    en.courseProgress.loadFailed,
+  )
+  cleanup()
+
+  // and a failed or missing list shows its own state alone, whatever the progress answered
+  for (const [listAnswer, text] of [
+    [failing, en.studentLessons.loadFailed],
+    [() => problem(404, 'NOT_FOUND'), en.studentLessons.notFound],
+  ] as const) {
+    for (const answer of [
+      progress(shown()),
+      () => problem(500, 'INTERNAL_ERROR'),
+    ]) {
+      fetchMock.mockReset()
+      backend(listAnswer, { [PROGRESS]: answer })
+      const view = open()
+      await screen.findByText(text)
+      await waitFor(() => expect(calls(PROGRESS)).toHaveLength(1))
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      expect(screen.queryByRole('list')).toBeNull()
+      noProgressText()
+      expect(screen.queryAllByRole('alert').length).toBeLessThanOrEqual(1)
+      view.unmount()
+    }
+  }
+})
+
+test('[web-student-content/R12-S13] A session end or refusal on the progress request is handled as on the other requests', async () => {
+  // given the progress answers 401
+  backend(lessons, { [PROGRESS]: () => problem(401, 'UNAUTHENTICATED') })
+
+  // when the student opens the course
+  open()
+
+  // then the login page shows with the session message and no progress alert
+  await heading(en.login.title)
+  expect(await screen.findByText(en.login.sessionEnded)).toBeTruthy()
+  expect(screen.queryByText(en.courseProgress.loadFailed)).toBeNull()
+  cleanup()
+  fetchMock.mockReset()
+
+  // and a 403 shows the progress error with the links usable
+  backend(lessons, { [PROGRESS]: () => problem(403, 'FORBIDDEN') })
+  open()
+  const list = await screen.findByRole('list', {
+    name: en.studentLessons.listLabel,
+  })
+  expect((await screen.findByRole('alert')).textContent).toContain(
+    en.courseProgress.loadFailed,
+  )
+  expect(within(list).getAllByRole('link')).toHaveLength(2)
+  cleanup()
+  fetchMock.mockReset()
+
+  // and a 401 on the retry ends the session too
+  backend(lessons, { [PROGRESS]: () => problem(500, 'INTERNAL_ERROR') })
+  open()
+  await screen.findByRole('alert')
+  backend(lessons, { [PROGRESS]: () => problem(401, 'UNAUTHENTICATED') })
+  fireEvent.click(tryAgain())
+  await heading(en.login.title)
+  expect(await screen.findByText(en.login.sessionEnded)).toBeTruthy()
+})
+
+test('[web-student-content/R13-S1] The counts read in Russian on the student page', async () => {
+  // given the UI language ru
+  await setUiLanguage('ru')
+  const norm = (text: string) => text.replace(/\s+/g, ' ').trim()
+  backend(lessons, { [PROGRESS]: progress(shown()) })
+
+  // when the page is opened
+  open()
+
+  // then the total label and the items are Russian
+  const total = await screen.findByRole('list', {
+    name: ru.courseProgress.total.student,
+  })
+  expect(itemTexts(total)).toEqual([
+    norm(`${ru.studentLesson.result.correct} 5`),
+    norm(`${ru.studentLesson.result.wrong} 1`),
+    norm(`${ru.studentLesson.result.unchecked} 1`),
+    norm(`${ru.courseProgress.unanswered} 1`),
+  ])
+  cleanup()
+
+  // and the loading line and the error are Russian, with the Russian button
+  const progressAnswer = pending()
+  backend(lessons, { [PROGRESS]: () => progressAnswer.promise })
+  open()
+  expect(await screen.findByText(ru.courseProgress.loading)).toBeTruthy()
+  cleanup()
+  backend(lessons, { [PROGRESS]: () => problem(500, 'INTERNAL_ERROR') })
+  open()
+  expect((await screen.findByRole('alert')).textContent).toContain(
+    ru.courseProgress.loadFailed,
+  )
+  expect(screen.getByRole('button', { name: ru.ui.tryAgain })).toBeTruthy()
+})
+
+// The look of the counts, read from the style files like the R2-S1 test of the course page.
+function countsCss() {
+  const read = (name: string) =>
+    `\n${readFileSync(join(import.meta.dirname, '../ui', name), 'utf8')}`
+  const rule = (css: string, selector: string) =>
+    new RegExp(`\\n\\.${selector} \\{([^}]*)\\}`).exec(css)![1]
+  const counts = read('ProgressCounts.module.css')
+  const total = read('ProgressTotal.module.css')
+  return { counts, total, rule }
+}
+
+test('[web-student-content/R12-S1] The counts line of a row is small, the words muted and the numbers strong', async () => {
+  backend(lessons, { [PROGRESS]: progress(shown()) })
+  open()
+  const row = await rowOf('Greetings')
+  await waitFor(() => expect(row.querySelector('ul')).not.toBeNull())
+  const list = row.querySelector('ul') as HTMLElement
+  const first = list.querySelector('li')!
+  const word = first.querySelector('span:first-of-type')!
+  const number = first.querySelector('span:last-of-type')!
+
+  // then the line is the small one, the word is muted and the number is strong
+  expect(list.className).toContain('small')
+  expect(list.className).not.toContain('base')
+  expect(word.textContent).toBe('Correct')
+  expect(word.className).toContain('word')
+  expect(number.className).toContain('number')
+  const { counts, rule } = countsCss()
+  expect(rule(counts, 'small')).toContain('font-size: var(--text-small)')
+  expect(rule(counts, 'small')).toContain(
+    'line-height: var(--line-height-small)',
+  )
+  expect(rule(counts, 'word')).toContain('color: var(--color-text-muted)')
+  expect(rule(counts, 'number')).toContain('font-weight: var(--weight-strong)')
+})
+
+test('[web-student-content/R12-S4] The total is a plain base-size line before the list', async () => {
+  backend(lessons, { [PROGRESS]: progress(shown()) })
+  open()
+  const row = await rowOf('Greetings')
+  await waitFor(() => expect(row.querySelector('ul')).not.toBeNull())
+  const total = await screen.findByRole('list', {
+    name: en.courseProgress.total.student,
+  })
+  const label = screen.getByText(en.courseProgress.total.student)
+
+  // then the list is the base one and the line has no box
+  expect(total.className).toContain('base')
+  expect(total.className).not.toContain('small')
+  const { counts, total: totalCss, rule } = countsCss()
+  expect(rule(counts, 'base')).toContain('font-size: var(--text-base)')
+  for (const css of [rule(totalCss, 'total'), rule(totalCss, 'label')]) {
+    expect(css).not.toMatch(/background|border|box-shadow|padding/)
+  }
+  expect(rule(totalCss, 'label')).toContain('font-size: var(--text-base)')
+  // and it comes before the list
+  const list = screen.getByRole('list', { name: en.studentLessons.listLabel })
+  expect(
+    label.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
+})

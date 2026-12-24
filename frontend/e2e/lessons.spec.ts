@@ -100,7 +100,7 @@ test('[web-content-structure/R5-S9] The page fits a 360 px screen', async ({
     for (const index of [1, 2]) {
       const row = rows.nth(index)
       const buttons = row.getByRole('button')
-      await expect(buttons).toHaveCount(4)
+      await expect(buttons).toHaveCount(5)
       const cell = (await row.getByRole('cell').first().boundingBox())!
       for (const button of await buttons.all()) {
         const box = (await button.boundingBox())!
@@ -281,7 +281,7 @@ test('[web-content-structure/R8-S2] Dialogs and list fit a phone in both languag
     await expect(table).toBeVisible()
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0)
 
-    // the four row buttons wrap to a second line rather than overflow
+    // the five row buttons wrap to a second line rather than overflow
     for (const button of await table.getByRole('button').all()) {
       const box = (await button.boundingBox())!
       expect(box.x).toBeGreaterThanOrEqual(0)
@@ -412,7 +412,7 @@ test('[web-content-structure/R8-S3] Keyboard order, Escape and focus return', as
     await page.evaluate(() => (document.activeElement as HTMLElement)?.blur())
 
     const order: string[] = []
-    for (let step = 0; step < 28; step++) {
+    for (let step = 0; step < 30; step++) {
       await page.keyboard.press(tabKey(browserName))
       order.push(await focusedName(page))
     }
@@ -425,10 +425,12 @@ test('[web-content-structure/R8-S3] Keyboard order, Escape and focus return', as
     const rows = [
       'Greetings',
       'Rename: Greetings',
+      'Copy: Greetings',
       'Down: Greetings',
       'Delete: Greetings',
       'Short',
       'Rename: Short',
+      'Copy: Short',
       'Up: Short',
       'Delete: Short',
     ]

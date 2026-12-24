@@ -5,6 +5,7 @@ import {
   type PlaywrightWorkerArgs,
 } from '@playwright/test'
 import { ACCEPT } from '../src/api/headers'
+import en from '../src/i18n/en.json' with { type: 'json' }
 import {
   createStudent,
   createTeacherAndLoginInUi,
@@ -302,6 +303,16 @@ export function notHidden(locator: Locator) {
   })
 }
 
+// The result block of an item's form, found by its result line: "Answer again" may follow it.
+export function resultBlock(form: Locator) {
+  const words = Object.values(en.studentLesson.result).join('|')
+  return form.locator(':scope > div').filter({
+    has: form.page().locator('p > span', {
+      hasText: new RegExp(`^(${words})$`),
+    }),
+  })
+}
+
 // Tab walks the inputs from the first one, and each focused input stays inside the width and
 // clear of the tab bar (WCAG 2.4.11), as the page scrolls it into view.
 export async function expectTabbedInputsClearOfTabBar(
@@ -331,4 +342,78 @@ export async function expectTabbedInputsClearOfTabBar(
       `input ${index + 1} under the bar`,
     ).toBeLessThanOrEqual(bar.y)
   }
+}
+
+// A free-text answer of the seeded student, sent as the student the page is logged in as.
+export async function putTextAnswer(
+  page: Page,
+  seed: Seeded,
+  itemId: string,
+  answer: string,
+  lessonIndex = 0,
+) {
+  const response = await page.request.put(
+    `/api/student/courses/${seed.courseId}/lessons/${seed.lessons[lessonIndex].id}/items/${itemId}/answer`,
+    { headers: await headers(page), data: { answer } },
+  )
+  expect(response.status(), 'sending a text answer').toBe(200)
+}
+
+// The seeded student's teacher sets a verdict and/or a comment on an answer through the
+// teacher endpoints (answers R10, R12), as a request context of its own; returns the instants
+// the backend stored.
+export async function teacherReview(
+  playwright: PlaywrightWorkerArgs['playwright'],
+  baseURL: string | undefined,
+  seed: Seeded,
+  itemId: string,
+  review: { result?: 'correct' | 'wrong'; comment?: string },
+  lessonIndex = 0,
+) {
+  const context = await loginContext(
+    playwright,
+    baseURL,
+    seed.teacher.email,
+    seed.teacher.password,
+  )
+  const lesson = `/api/teacher/courses/${seed.courseId}/students/${seed.studentId}/lessons/${seed.lessons[lessonIndex].id}`
+  const read = async () => {
+    const response = await context.get(`${lesson}/answers`, {
+      headers: { Accept: ACCEPT },
+    })
+    expect(response.status(), 'the teacher reads the answers').toBe(200)
+    const entries = (await response.json()) as {
+      itemId: string
+      submittedAt: string
+      checkedAt: string | null
+      commentedAt: string | null
+    }[]
+    const entry = entries.find((one) => one.itemId === itemId)
+    expect(entry, 'the answer of the item').toBeTruthy()
+    return entry!
+  }
+  const { submittedAt } = await read()
+  if (review.result) {
+    const response = await context.put(
+      `${lesson}/items/${itemId}/answer/verdict`,
+      {
+        headers: await csrfHeaders(context),
+        data: { result: review.result, submittedAt },
+      },
+    )
+    expect(response.status(), 'the verdict').toBe(204)
+  }
+  if (review.comment !== undefined) {
+    const response = await context.put(
+      `${lesson}/items/${itemId}/answer/comment`,
+      {
+        headers: await csrfHeaders(context),
+        data: { text: review.comment, submittedAt },
+      },
+    )
+    expect(response.status(), 'the comment').toBe(204)
+  }
+  const stored = await read()
+  await context.dispose()
+  return { checkedAt: stored.checkedAt, commentedAt: stored.commentedAt }
 }

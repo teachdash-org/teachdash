@@ -267,7 +267,7 @@ An item whose registry entry has an `AnswerResult` SHALL be a form: its `View` i
 - **GIVEN** a lesson holding a gap-fill item (an entry with `AnswerResult`), a theory item and an unregistered item
 - **WHEN** the page is shown
 - **THEN** the gap-fill item is one `<form>` holding its text, its inputs and one primary text-only button "Send" (Russian «Отправить») directly under the text, start-aligned at its natural width at 1280 and full width at 360 CSS px, with a hidden `role="status"` live region that is always rendered
-- **AND** the theory item and the unregistered item have no form, no send button and no live region, and the page has one primary button per answerable item
+- **AND** the theory item and the unregistered item have no form, no send button and no live region, and the page has one primary button per answerable item that is not locked (R8-S8)
 
 #### Scenario: web-student-content/R4-S2 The gap-fill `View` in controlled mode
 - **GIVEN** the gap-fill `View` over the content text "I ", gap, text " and ", gap, text "." (a component test) with `answer` `["go", "x"]`, `onAnswer`, `disabled` false and `errors` `{}`
@@ -345,8 +345,8 @@ An item whose registry entry has an `AnswerResult` SHALL be a form: its `View` i
 #### Scenario: web-student-content/R4-S13 A locked answer, a too large body and any other failure are banners
 - **GIVEN** a `PUT` answering 409 `HOMEWORK_LOCKED`, in a second run 413 `FILE_TOO_LARGE`, in a third run 500, in a fourth run a network failure
 - **WHEN** the student sends
-- **THEN** the first run shows the danger banner "This answer can no longer be changed." (Russian «Этот ответ больше нельзя изменить.»), the second "The answer is too large to send. Shorten it and send again." (Russian «Ответ слишком большой для отправки. Сократите его и отправьте снова.») and the third and fourth "The answer could not be sent. Try again.", each `role="alert"` between the `View` and the send row
-- **AND** the typed answers stay, focus stays on "Send", the button is idle again, the `locked` property of an answers entry is not read, and the banner clears when the next send starts
+- **THEN** the first run shows the locked state of R8-S8 (no banner: the title names the other failures) and moves focus as R8-S9 says, the second run shows the danger banner "The answer is too large to send. Shorten it and send again." (Russian «Ответ слишком большой для отправки. Сократите его и отправьте снова.») and the third and fourth "The answer could not be sent. Try again.", each `role="alert"` between the `View` and the send row
+- **AND** in every run the typed answers stay; in the second to fourth runs focus stays on "Send", the button is idle again and the banner clears when the next send starts
 - **AND** a 400 whose errors map to no unit and carry no `answer` code shows the third banner too (R4-S17)
 
 #### Scenario: web-student-content/R4-S14 The stored answers fail to load, so the frames are held
@@ -359,7 +359,7 @@ An item whose registry entry has an `AnswerResult` SHALL be a form: its `View` i
 #### Scenario: web-student-content/R4-S15 Keyboard order and the phone
 - **GIVEN** the lesson of R3-S1 with a result shown for one gap-fill item, at 1280 CSS px and in a second run at 360 CSS px
 - **WHEN** the student tabs through the page
-- **THEN** the order is the back link (wide only), then for each answerable item its inputs in the order of the text and then its "Send", and no result row, message or live region is a tab stop
+- **THEN** the order is the back link (wide only), then for each answerable item its inputs in the order of the text, then its "Send" and, when it shows one, its "Answer again" (R8-S1), and no result row, message or live region is a tab stop
 - **AND** at 360 CSS px "Send" is full width and, when focused, is not hidden by the tab bar, and the page has no horizontal scroll
 
 #### Scenario: web-student-content/R4-S16 A 400 with a code at the answer and codes at the units shows the changed item
@@ -384,7 +384,7 @@ An item whose registry entry has an `AnswerResult` SHALL be a form: its `View` i
 
 #### Scenario: web-student-content/R4-S19 The View stands apart from the banner and "Send"
 - **GIVEN** a lesson with a gap-fill, a dropdown and a matching item, at 1280 CSS px and in a second run at 360 CSS px
-- **WHEN** each form is shown idle, then with unit messages after a refused send (gap fill has no client `check`: a stubbed 400 `VALIDATION_FAILED` with `errors` `answer[0]` `TOO_LONG`), and then with a banner (a `PUT` answering 409 `HOMEWORK_LOCKED`)
+- **WHEN** each form is shown idle, then with unit messages after a refused send (gap fill has no client `check`: a stubbed 400 `VALIDATION_FAILED` with `errors` `answer[0]` `TOO_LONG`), and then with a banner (a `PUT` answering 500)
 - **THEN** without a banner the send row starts `--space-block` below the end of the `View`, the unit messages under a `View` being part of it, for every answer type
 - **AND** with a banner the banner starts `--space-block` below the end of the `View` and the send row starts `--space-group` below the banner
 - **AND** in a run where each item has a stored result, the result block starts `--space-block` below the send row
@@ -453,3 +453,306 @@ An answered item SHALL show its result once as an icon and a word (correct, wron
 - **WHEN** the student opens the lesson
 - **THEN** the note of R5-S5 and the item result line are shown, with no list "Result per gap" and no "Right answer" line
 - **AND** the two inputs still hold "cat" and "dog"
+
+### Requirement: R6 The teacher's verdict and comment on the result
+A correct or wrong result the teacher checked SHALL show a line under the result word saying so, with its date. A teacher's comment SHALL show at the end of the result block, with its date, whatever the result is. Both are plain text, never clipped, never repeat the result word, and are gone once a new send replaces the answer.
+
+#### Scenario: web-student-content/R6-S1 A checked result shows the verdict line under the word
+- **GIVEN** (a component test, browser time zone UTC, UI language `en`) free-text answers entries with `result` `wrong`, `checkedAt` "2026-12-21T09:30:00Z", and with `result` `correct` and the same `checkedAt`
+- **WHEN** the page is shown
+- **THEN** under "Not correct" (and under "Correct") a paragraph reads "Checked by your teacher on December 21, 2026" at `--text-base`, weight regular, in `--color-text-muted`, starting at the horizontal position of the result word (the offset of web-student-content/R5-S9)
+- **AND** the result word is shown once and the paragraph holds neither "Correct" nor "Not correct"
+
+#### Scenario: web-student-content/R6-S2 A comment follows the rows in a box
+- **GIVEN** a gap-fill entry of two gaps with `marks` `["correct", "wrong"]`, `checkedAt` null, `comment` "Check the second gap", `commentedAt` "2026-12-22T18:00:00Z", UI language `en`, time zone UTC
+- **WHEN** the page is shown
+- **THEN** the block reads, in this order, the item result "Not correct", the list "Result per gap", then a box with the label "Comment from your teacher on December 22, 2026" and the text "Check the second gap"
+- **AND** the box has the `--color-surface-sunken` fill, `--radius`, padding `--space-group`, no border, no shadow and no side bar, the text is `--text-base` in `--color-text` and the label is muted, and no "Checked by your teacher" line is shown
+
+#### Scenario: web-student-content/R6-S3 No verdict line without a teacher's check
+- **GIVEN** entries (a unit test, one case per row): `result` `correct` with `checkedAt` null (auto-checked); `unchecked` with `checkedAt` "2026-12-21T09:30:00Z"; `wrong` with `checkedAt` ""; `wrong` with `checkedAt` 5 (not a string); `wrong` with `checkedAt` absent; `result` "other" with a `checkedAt`
+- **WHEN** each is rendered
+- **THEN** no case shows a "Checked by your teacher" line, the `unchecked` case reads "Waiting for the teacher" alone, the "other" case shows no result line (web-student-content/R5-S8) and nothing throws
+
+#### Scenario: web-student-content/R6-S4 The comment shows for every result and when the item changed
+- **GIVEN** entries with a comment "Well done" and `commentedAt` null, with `result` `unchecked`, `correct` (auto-checked, `checkedAt` null) and `wrong`, and a gap-fill entry with `itemChanged` true, `result` `wrong`, `checkedAt` "2026-12-21T09:30:00Z" and a comment, and an entry with an unknown `result` "other" and a comment
+- **WHEN** the page is shown
+- **THEN** each shows its box with the label "Comment from your teacher" (no date) and "Well done", the `unchecked` one under "Waiting for the teacher" and with no verdict line
+- **AND** the changed item shows the note, the result line, the verdict line "Checked by your teacher on December 21, 2026" (the teacher checked the stored answer), no rows (web-student-content/R5-S5) and the comment box
+- **AND** the "other" entry shows no result line and no verdict line, and shows the comment box
+
+#### Scenario: web-student-content/R6-S5 A blank comment and a malformed date never break the result
+- **GIVEN** entries with `comment` null, "", "   \n ", and 7 (not a string); entries with `checkedAt` "not a date" and `commentedAt` "31.31.2026" with a comment; the UI language `en`
+- **WHEN** each is rendered
+- **THEN** a missing, blank or non-string comment shows no box and no label
+- **AND** `checkedAt` "not a date" on a `wrong` result shows the line "Checked by your teacher" without a date, and the comment with `commentedAt` "31.31.2026" shows the label "Comment from your teacher" without a date and the text
+- **AND** nothing throws and the result word is shown as usual
+
+#### Scenario: web-student-content/R6-S6 Dates are shown in the browser's time zone
+- **GIVEN** `checkedAt` and `commentedAt` "2026-12-21T23:30:00Z", the browser time zone Pacific/Auckland (Playwright `timezoneId`), UI language `en`, and a second run with time zone UTC
+- **WHEN** the page is shown
+- **THEN** the first run reads "Checked by your teacher on December 22, 2026" and "Comment from your teacher on December 22, 2026", the second the 21st
+- **AND** neither shows a time of day
+
+#### Scenario: web-student-content/R6-S7 A long comment is kept whole as text
+- **GIVEN** a comment of 2000 characters with line breaks, an emoji, a 60-letter word without spaces, the text `<b>bold</b> **x** https://example.com`, at 360 CSS px
+- **WHEN** the page is shown
+- **THEN** the text is complete in the box with its line breaks, the long word breaks inside the box, the markup, the asterisks and the address appear as typed (no bold, no link, no new element, no tab stop), the box is no wider than the column, the page has no horizontal scroll, and no part is clipped or ended with an ellipsis
+- **AND** the box has no `lang` attribute
+
+#### Scenario: web-student-content/R6-S8 A new send removes the verdict and the comment
+- **GIVEN** a free-text item shown with "Not correct", the verdict line and a comment, and the student sends a new answer, the PUT answered 200 and the re-read answer having `result` `unchecked`, `checkedAt`, `comment` and `commentedAt` null (backend answers R11, R13)
+- **WHEN** the student presses "Send" and the answers are read again
+- **THEN** during the request the old block stays with `aria-busy` as web-student-content/R4-S5 says, and after the re-read the block reads "Waiting for the teacher" alone, with no verdict line and no box
+- **AND** when the PUT answers 200 but the re-read fails, the partial result line shows alone, with no stale verdict line and no box
+
+#### Scenario: web-student-content/R6-S9 The student sees the teacher's verdict and comment from the real backend
+- **GIVEN** (Playwright against the real backend) a student who answered a free-text item, and the teacher then sets the result `wrong` and the comment "See the second sentence" for that answer through the teacher's endpoints (answers R10, R12)
+- **WHEN** the student opens the lesson
+- **THEN** the item shows "Not correct", the line "Checked by your teacher on" and the date of the check, computed in the test with the same `Intl.DateTimeFormat` options (`dateStyle: 'long'`, UI language) in the browser's time zone, and the comment box with "See the second sentence" and its date
+- **AND** after the student sends a new answer the block reads "Waiting for the teacher" with no verdict line and no box
+
+### Requirement: R7 The verdict and the comment in Russian, on phones and by keyboard
+With the UI language `ru` the verdict line and the comment SHALL read in Russian in neutral tone (`design-code.md` "Copy and languages"). They SHALL fit 360 and 320 CSS px and 200% zoom in both languages, add no tab stop, heading, ARIA role or live region, and read in the order of the result word, the verdict line, the rows and the comment.
+
+#### Scenario: web-student-content/R7-S1 The verdict and the comment read in Russian
+- **GIVEN** the UI language `ru`, the browser time zone UTC, a free-text entry `wrong` with `checkedAt` "2026-12-21T09:30:00Z", `comment` "Проверьте второе предложение" and `commentedAt` "2026-12-22T18:00:00Z", and in a second run `checkedAt` "not a date", `commentedAt` null
+- **WHEN** the page is shown
+- **THEN** the first run reads «Неверно», «Проверено учителем: 21 декабря 2026 г.», the label «Комментарий учителя от 22 декабря 2026 г.» and the text
+- **AND** the second run reads «Проверено учителем» and the label «Комментарий учителя», and no text of the lines is English
+
+#### Scenario: web-student-content/R7-S2 The verdict and the comment fit a phone in both languages
+- **GIVEN** the UI language `en` in one run and `ru` in another, at 360 and 320 CSS px and at 200% zoom, an answered item with a verdict, the date line and a comment of 2000 characters with a 60-letter word without spaces
+- **WHEN** the page is shown
+- **THEN** the verdict line wraps under the word's offset, the box fills the column, the text wraps, nothing is clipped, the page has no horizontal scroll, and the last answer is not hidden by the fixed tab bar
+
+#### Scenario: web-student-content/R7-S3 No new tab stop, role or announcement, and the reading order
+- **GIVEN** a lesson page with a teacher-checked answer with a comment, once with the keyboard and once as the accessibility tree
+- **WHEN** the student tabs through the page, and a re-send runs
+- **THEN** the tab order is the same as for the same page without the verdict and the comment, and no tab stop is inside the result block
+- **AND** the verdict line and the comment have no heading and no `role` of their own, the DOM order is the result word, the verdict line, the rows and the comment
+- **AND** the live region announces only the result word after the send, and no new live region exists
+
+### Requirement: R8 A student starts one item again, and an item in sent homework is read-only
+
+An answered item that is not locked SHALL have a muted "Answer again" button after its result block. It opens a confirmation dialog; confirming sends `DELETE .../items/<itemId>/answer`, and the item can be answered again. An answers entry with `locked` true, or a 409 `HOMEWORK_LOCKED` on a send or a restart, SHALL make the item read-only, with no "Send" and no "Answer again", and the line "This item is in homework you sent". A failed request shows its error in the dialog.
+
+#### Scenario: web-student-content/R8-S1 "Answer again" stands after the result block of an answered item that is not locked
+- **GIVEN** a lesson with a titled gap-fill item "Colours" answered with a stored result, a gap-fill item with no title answered with a stored result, a gap-fill item with no stored answer, a theory item, and a gap-fill item whose entry has `locked` true; at 1280 CSS px and in a second run at 360 CSS px
+- **WHEN** the page is shown
+- **THEN** "Colours" and the untitled item each have one muted word button "Answer again" (Russian «Ответить заново») inside the form, after the result block and `--space-group` below it, start-aligned at its natural width at both widths, with no icon; "Send" stays the only primary button of the item (R4-S1) and its width and place are unchanged
+- **AND** the accessible name of the button of "Colours" is "Answer again: Colours" (Russian «Ответить заново: Colours») and that of the untitled item is "Answer again"
+- **AND** the item with no stored answer, the theory item and the locked item have no such button, and nor has an item while its send or its answers read is in flight, or while the frames are held (R4-S14)
+- **AND** in a run where a send answered 400 `answer` (R4-S11) and the student presses "Reload" with the answers read held, the button is not shown while the read is in flight, and a restart dialog opened before the remount and confirmed during the read reports nothing to the new frame (the lesson button and the item stay in step)
+
+#### Scenario: web-student-content/R8-S2 The dialog names what is removed, and Cancel changes nothing
+- **GIVEN** the answered item "Colours" of R8-S1 with its result shown, in `en`
+- **WHEN** the student presses "Answer again", and then presses "Cancel", in a second run presses Escape, and in a third run presses the head close button
+- **THEN** a modal dialog titled "Answer this item again?" opens with the text "Your answer, the teacher's check and the comment will be removed. This cannot be undone. Then you can answer the item again.", a head close button, a secondary "Cancel" (Russian «Отмена») with the first focus, and after it a danger "Answer again"; no request is sent
+- **AND** in each of the three runs the dialog closes, focus returns to the "Answer again" button, the typed answer and the result block are as they were, and no request is sent
+
+#### Scenario: web-student-content/R8-S3 While the delete runs the dialog stays open
+- **GIVEN** the dialog of R8-S2 open and the `DELETE` held
+- **WHEN** the student presses the danger "Answer again", then presses Escape (twice in Chrome), then presses the head close button and "Cancel"
+- **THEN** the danger button reads "Removing…" (Russian «Удаление…») with `aria-busy="true"` and is natively disabled with its width unchanged, "Cancel" and the head close button are natively disabled, and the dialog stays open and modal after every Escape, the second included
+- **AND** exactly one `DELETE .../items/<itemId>/answer` is sent, with the CSRF header and no body
+
+#### Scenario: web-student-content/R8-S4 A 204 gives the item back unanswered and leaves the rest of the page as it is
+- **GIVEN** the dialog of R8-S2 open, the item "Colours" with a stored answer, a result block, marks and right answers, a second answered item with a typed, unsent change, and the `DELETE` answering 204
+- **WHEN** the student confirms
+- **THEN** the dialog closes, the inputs of "Colours" are empty and editable, its result block and "Answer again" are gone, "Send" is enabled, and focus is on its "Send"
+- **AND** the live region of "Colours" reads "Answer removed. You can answer again." (Russian «Ответ удалён. Вы можете ответить снова.»), written after being cleared
+- **AND** no `GET` of the lesson or of the answers is sent, and the second item keeps its typed text and its result; sending "Colours" now sends a `PUT` as R4-S4 says
+
+#### Scenario: web-student-content/R8-S5 A failed delete shows its error in the dialog and keeps focus there
+- **GIVEN** the dialog of R8-S2 open, the `DELETE` answering 500, and in a second run failing at the network
+- **WHEN** the student confirms
+- **THEN** in each run the dialog stays open and shows a danger message "The answer could not be removed. Try again." (Russian «Не удалось удалить ответ. Попробуйте ещё раз.») with `role="alert"` between its text and its buttons, with no server text, the danger button is idle again with its label "Answer again" and focus is on it, and "Cancel" and the head close button are enabled
+- **AND** the item behind the dialog is unchanged, and a second press on the danger button clears the message and sends the request again; its 204 ends as R8-S4 says
+
+#### Scenario: web-student-content/R8-S6 A 404 on the delete is read again to tell a closed lesson from a lost item
+- **GIVEN** the dialog of R8-S2 open, the `DELETE` answering 404, and the re-read of the lesson answering 404 in the first run, 200 in the second (the item is gone or no longer answerable, and the lesson is there) and a server error or a network failure in the third
+- **WHEN** the student confirms
+- **THEN** in the first run the dialog is gone and the page shows the not-available state of R3-S9, with focus on the h1
+- **AND** in the second run the dialog closes, the lesson and the answers are read again as "Reload" does (R4-S11), the page shows them with the item as the re-read says (or without it), and focus is on the h1; the student is never left in a dialog whose retry cannot succeed
+- **AND** in the third run the dialog stays open with the message of R8-S5 (a failed re-read is not read as a closed lesson)
+
+#### Scenario: web-student-content/R8-S7 A 409 on the delete locks the item
+- **GIVEN** the dialog of R8-S2 open for an item whose homework has just been sent from another tab, and the `DELETE` answering 409 `HOMEWORK_LOCKED`
+- **WHEN** the student confirms
+- **THEN** the dialog closes and the item shows the locked state of R8-S8 with its stored answer and result block as they were, and focus is on the line of that state (R8-S9)
+- **AND** the lesson page shows no banner and no other message, and no `GET` is sent
+
+#### Scenario: web-student-content/R8-S8 A locked item is read-only with one line
+- **GIVEN** `GET .../answers` holding an entry with `locked` true for a gap-fill item with the result `wrong` and its marks, an entry with `locked` false, an entry without a `locked` property, and a gap-fill item of the same homework with no entry; in `en`, and in a second run in `ru`
+- **WHEN** the page is shown
+- **THEN** the locked item shows its `View` with every input natively disabled (`--opacity-disabled`) and holding the stored answer, and no "Send" and no "Answer again"; in the place of the send row it shows the neutral status line "This item is in homework you sent" (Russian «Этот элемент входит в отправленное домашнее задание», with U+00A0 after «в») with the info icon, `role="status"`, `--space-block` below the `View`, and its result block `--space-block` below the line
+- **AND** the entries with `locked` false and without the property show the normal frame of R4 and "Answer again", and the item with no entry shows the normal frame with "Send", as an unanswered item does
+- **AND** the locked item has no tab stop, and when the answers read failed the frames are held as R4-S14 says, with no line
+
+#### Scenario: web-student-content/R8-S9 A 409 on a send switches the item to the locked state
+- **GIVEN** a gap-fill item with no stored answer in sent homework, with an answer typed, and a `PUT` answering 409 `HOMEWORK_LOCKED`; in a second run an answered item that was not locked when the page loaded
+- **WHEN** the student presses "Send"
+- **THEN** the item shows the locked state of R8-S8 at once: the `View` is disabled and holds the typed text, "Send" and "Answer again" are gone, the line "This item is in homework you sent" is shown, and the second run's result block stays; no banner is shown and no `GET` is sent
+- **AND** focus moves to the line (a focusable wrapper that is not a tab stop), never to `<body>`, and no second send is possible, as the item has no "Send"
+- **AND** a re-read after a 200, or the "Try again" re-read of R4-S9, that returns the entry with `locked` true is treated like the 409: the locked line is shown and focus goes to its wrapper, never to `<body>`
+- **AND** the item frame reports its change to the page at once, so that a stored answer the frame has sent or has locked is counted as the lesson button of R9-S1 needs; the page does no read of its own and the frame reports the change
+
+### Requirement: R9 A student starts the lesson again, in Russian, on phones and by keyboard
+
+The lesson page SHALL have a muted "Start the lesson again" button after its last part while at least one stored answer is not locked. It opens a confirmation dialog; confirming sends `DELETE .../lessons/<lessonId>/answers`, then reads the lesson and the answers again; answers of locked items stay. Both restarts (R8, R9) SHALL read in Russian, fit 360 CSS px and work by keyboard. A failed request shows its error in the dialog.
+
+#### Scenario: web-student-content/R9-S1 The lesson button shows only when there is an answer that can be removed
+- **GIVEN** a lesson with two answered items, in runs: (a) both unlocked, (b) one unlocked and one locked, (c) both locked, (d) no stored answer, (e) the answers read failed, (f) as (a) after the student removed the first answer by R8-S4 and then the second, (g) as (d) after the student sent one answer (200) and then removed it by R8-S4, and (h) as (b) after a 409 on a send or on a restart locked the unlocked item; at 1280 CSS px and in a second run of (a) at 360 CSS px
+- **WHEN** the page is shown
+- **THEN** in (a) and (b) one muted word button "Start the lesson again" (Russian «Начать урок заново») stands after the last part, `--space-section` below it, start-aligned at its natural width, with no icon and no other button of the page changed
+- **AND** in (c), (d) and (e) the button is not rendered, and in (f) it is there after the first removal and gone after the second, in (g) it is absent at first, there once the answer is sent and gone after the removal, and in (h) it is there at first and gone after the 409, each with no reload
+- **AND** an empty lesson (R3-S2) shows no such button
+
+#### Scenario: web-student-content/R9-S2 The dialog says what is kept, and Cancel changes nothing
+- **GIVEN** the lesson of R9-S1 (b), in `en`
+- **WHEN** the student presses "Start the lesson again", and then presses "Cancel", in a second run Escape, and in a third run the head close button
+- **THEN** a modal dialog titled "Start the lesson again?" opens with the text "All your answers in this lesson, the teacher's checks and comments will be removed. Answers of items in homework you sent are kept. This cannot be undone.", a head close button, a secondary "Cancel" with the first focus, and after it a danger "Start the lesson again"
+- **AND** in each run the dialog closes, focus returns to the lesson button and nothing has changed and no request is sent
+
+#### Scenario: web-student-content/R9-S3 A 204 reads the lesson and the answers again
+- **GIVEN** the lesson of R9-S1 (b) with an unlocked answered item, a locked answered item, an unanswered item with a typed, unsent text, the dialog open and the `DELETE` held, then answering 204
+- **WHEN** the student confirms, and the lesson and answers reads that follow answer
+- **THEN** while held the danger button reads "Removing…" (Russian «Удаление…») with `aria-busy="true"`, natively disabled with its width unchanged, "Cancel" and the head close button are natively disabled, the dialog stays open after Escape (twice in Chrome), and exactly one `DELETE .../lessons/<lessonId>/answers` is sent
+- **AND** after the 204 the dialog closes, one `GET` of the lesson and one of the answers are sent, the frames are shown again from them: the unlocked item is empty and answerable with its "Answer again" and result gone, the locked item keeps its answer, result block and line, and the typed, unsent text is gone
+- **AND** the lesson button is gone when no unlocked answer is left (R9-S1), focus is on the h1, and a page-level status region, always rendered, reads "Your answers are removed." (Russian «Ваши ответы удалены.»)
+- **AND** a re-read that fails shows the failure state of R3-S10, with focus on its "Try again"
+
+#### Scenario: web-student-content/R9-S4 A failed delete shows its error in the dialog and keeps focus there
+- **GIVEN** the dialog of R9-S2 open, the `DELETE` answering 500, in a second run failing at the network, in a third run answering 404 while the lesson read answers 200, in a fourth run answering 404 while the lesson read answers 404, and in a fifth run answering 404 while the lesson read fails with a server error
+- **WHEN** the student confirms
+- **THEN** in the first, second and fifth runs the dialog stays open and shows the danger message "The answers could not be removed. Try again." (Russian «Не удалось удалить ответы. Попробуйте ещё раз.») with `role="alert"` between its text and its buttons, with no server text, and focus is on the danger button, which is idle again with its label; nothing behind the dialog has changed, and a second press sends the request again
+- **AND** in the third run the dialog closes, the lesson and the answers are read again as "Reload" does (R4-S11), and focus is on the h1
+- **AND** in the fourth run the dialog is gone and the page shows the not-available state of R3-S9, with focus on the h1
+
+#### Scenario: web-student-content/R9-S5 Both restarts read in Russian
+- **GIVEN** the UI language `ru`, the lesson of R9-S1 (a) with "Colours" titled, and the `DELETE` answering 500 in a second run
+- **WHEN** the student opens and confirms the item restart, and then the lesson restart
+- **THEN** the buttons read «Ответить заново» (name «Ответить заново: Colours») and «Начать урок заново»; the item dialog reads «Ответить на этот элемент заново?», «Ваш ответ, проверка учителя и комментарий будут удалены. Это нельзя отменить. После этого вы сможете ответить на элемент снова.», «Отмена» and «Ответить заново»; the lesson dialog reads «Начать урок заново?», «Все ваши ответы в этом уроке, проверки и комментарии учителя будут удалены. Ответы на элементы из отправленного домашнего задания сохранятся. Это нельзя отменить.», «Отмена» and «Начать урок заново», each with U+00A0 after «и», «в», «на» and «из»; the busy label reads «Удаление…»
+- **AND** the messages read «Ответ удалён. Вы можете ответить снова.», «Ваши ответы удалены.», «Не удалось удалить ответ. Попробуйте ещё раз.» and «Не удалось удалить ответы. Попробуйте ещё раз.», and no text of the restarts is English
+
+#### Scenario: web-student-content/R9-S6 Both restarts fit a phone in both languages
+- **GIVEN** the lesson of R9-S1 (a) with an item title of 100 characters and a result, in `en` and in `ru`, at 360 CSS px and 320 CSS px, with the tab bar below
+- **WHEN** the page is shown, each dialog is opened, and the dialog error of R8-S5 and R9-S4 is shown
+- **THEN** each dialog fits the screen with its text and error wrapping and not clipped, its buttons stacked, "Cancel" first and the danger button after it, `--space-button-gap` apart and not touching the text, and the page has no horizontal scroll
+- **AND** "Answer again" and "Start the lesson again" are not hidden by the tab bar when focused (WCAG 2.4.11), the item button wraps its name rather than overflow, and the locked line of R8-S8 wraps in `ru`
+
+#### Scenario: web-student-content/R9-S7 Both restarts work by keyboard
+- **GIVEN** the lesson of R9-S1 (a) with a result shown for one gap-fill item, in `en`
+- **WHEN** the student tabs through the page, presses Enter on "Answer again", tabs inside the dialog, presses Escape, opens it again and confirms, and later opens the lesson dialog and presses Escape twice with a request held
+- **THEN** the order on the page is the back link (wide only), then for the answered item its inputs, its "Send" and its "Answer again", then the next items, and last "Start the lesson again"; no result row, message, live region or locked line is a tab stop
+- **AND** in a dialog Tab goes from the head close button to "Cancel" to the danger button and back, focus cannot leave the dialog, and Escape on an idle dialog closes it and returns focus to the button that opened it
+- **AND** a failure leaves focus on the danger button, a success of the item restart puts it on that item's "Send" (R8-S4) and a success of the lesson restart on the h1 (R9-S3), never on `<body>`, and a second Escape while the request is held keeps the dialog open
+
+### Requirement: R12 The student sees the result counts on the lesson list
+
+The lesson list of one course SHALL send `GET /api/student/courses/{courseId}/progress` in the same moment as the lessons request and, without blocking it, show under each lesson that the list gives as open the four counts "Correct", "Not correct", "Waiting for the teacher" and "Not answered" (zeros included) and above the list the total, only while the list is shown. A closed lesson and a lesson with no answerable items show no counts. See R13.
+
+#### Scenario: web-student-content/R12-S1 An open row shows the four counts under its link
+- **GIVEN** the open lesson "Greetings", the closed lesson "Numbers" and the open lesson "Colours" of R2-S1, and a progress answer of `answerable` 5, `correct` 2, `wrong` 1, `unchecked` 1, `unanswered` 1 for "Greetings", `answerable` 3, `correct` 3, `wrong` 0, `unchecked` 0, `unanswered` 0 for "Colours" and no count properties for "Numbers"
+- **WHEN** the student opens the course
+- **THEN** inside the list item of "Greetings", under the link row and not inside the link, a list holds in this order "Correct 2", "Not correct 1", "Waiting for the teacher 1" and "Not answered 1", each with its icon (`right`, `wrong`, `clock`, `todo`) and the word and number as text; the words are muted and the numbers strong
+- **AND** the line starts under the lesson title and is `--text-small`, and the `GET` of the progress is sent once with the course id, in the same moment as the lessons request (Russian «Верно», «Неверно», «Ждёт проверки учителем», «Без ответа»)
+
+#### Scenario: web-student-content/R12-S2 A zero count is shown
+- **GIVEN** the progress answer of R12-S1, where "Colours" has `wrong`, `unchecked` and `unanswered` of 0
+- **WHEN** the student opens the course
+- **THEN** the item "Colours" shows "Correct 3", "Not correct 0", "Waiting for the teacher 0" and "Not answered 0", all four, in the look of non-zero counts
+
+#### Scenario: web-student-content/R12-S3 A lesson with nothing to answer shows no counts
+- **GIVEN** the open lesson "Theory" whose progress entry has `answerable` 0 and all counts 0
+- **WHEN** the student opens the course
+- **THEN** the item shows only its link row and no counts line
+
+#### Scenario: web-student-content/R12-S4 The total for the open lessons stands above the list
+- **GIVEN** the progress answer of R12-S1 with a `total` of `answerable` 8, `correct` 5, `wrong` 1, `unchecked` 1, `unanswered` 1
+- **WHEN** the student opens the course
+- **THEN** in the intro block before the list a plain line (no box) reads "Total for open lessons" followed by "Correct 5", "Not correct 1", "Waiting for the teacher 1" and "Not answered 1" in the item look at `--text-base`, and the list of the four is named by that label
+- **AND** in a second run the `total` has `answerable` 0 and no total line is shown
+- **AND** the page shows no count of open lessons
+
+#### Scenario: web-student-content/R12-S5 A closed lesson shows no counts
+- **GIVEN** the closed lesson "Numbers" of R12-S1, whose progress entry has no count properties
+- **WHEN** the student opens the course
+- **THEN** its row is the one of R2-S1 (`lock` icon, muted text, "Closed") with no counts line and no zero counts, and the total does not include it
+- **AND** the row's own state in the lessons list decides: a row the list gives as closed shows no counts even when its progress entry has counts, and a row the list gives as open shows counts when its entry has them, even when the entry says it is closed
+
+#### Scenario: web-student-content/R12-S6 A line says that progress is loading
+- **GIVEN** the lessons request is answered and the progress request is held
+- **WHEN** the student opens the course
+- **THEN** the list is shown with every row and its links and no counts, and in the intro block a muted line "Loading progress…" is shown, without a spinner
+- **AND** when the progress answer arrives the line is replaced by the total and the open rows gain their counts, and the links stay usable at every moment
+
+#### Scenario: web-student-content/R12-S7 A failed progress request shows an error and keeps the list usable
+- **GIVEN** the lessons request is answered and the progress request answers 500 in one run and 404 `NOT_FOUND` in a second
+- **WHEN** the student opens the course
+- **THEN** in both runs the intro block shows the alert "The progress could not be loaded." with the secondary button "Try again", no row shows counts, and no other alert appears and the not-found state of R2 is not shown
+- **AND** the open lessons stay links that open their lesson page
+
+#### Scenario: web-student-content/R12-S8 Try again on the progress error asks again
+- **GIVEN** the progress error of R12-S7 and a held second progress request, answering 200 in one run and 500 in another
+- **WHEN** the student presses "Try again"
+- **THEN** the button is `aria-disabled` while the request runs, one progress request is sent, and the lessons are not requested again
+- **AND** on 200 the error is replaced by the total and the counts, and focus goes to the `h1` when it was on the removed button and the student has not moved it; on 500 the alert stays and focus stays on "Try again"; when the student moved focus to another control meanwhile, it stays there
+
+#### Scenario: web-student-content/R12-S9 The list's Try again asks for progress again
+- **GIVEN** the lessons request failed and the page shows the load-error alert of R2 with "Try again", and no progress state is shown
+- **WHEN** the student presses "Try again" and both requests are answered 200
+- **THEN** the lessons and the progress are requested, the list shows the counts and the total, and focus follows R2-S15
+- **AND** when the course has no lessons or is not found, no progress loading line, error or total is shown
+- **AND** when a later reload of the list turns the page into the not-found state of R2, the total and the counts go with the list
+
+#### Scenario: web-student-content/R12-S10 A lesson that only one answer has gets no counts
+- **GIVEN** the lessons list holds the open lessons "Greetings" and "Colours" and the progress answer holds "Greetings" with counts and a lesson "Removed" that the list does not have
+- **WHEN** the student opens the course
+- **THEN** "Greetings" shows its counts, "Colours" shows no counts, no row "Removed" is added, and no error is shown
+
+#### Scenario: web-student-content/R12-S11 The counts do not rely on colour and leave the row as it was
+- **GIVEN** the list with the counts of R12-S1
+- **WHEN** the student reads the page without colour (a greyscale run) and tabs through it
+- **THEN** every count has its word and its number as text, the icons differ in shape and are `aria-hidden`, and a screen reader reads each item as the word followed by the number (for example "Correct 2")
+- **AND** the link of "Greetings" keeps the accessible name "Greetings Open", the closed row keeps its text, and the counts are not tab stops, so the tab order is that of R2-S2
+
+#### Scenario: web-student-content/R12-S12 A progress answer that comes before the list shows nothing yet
+- **GIVEN** the lessons request is held, and in another run it answers 500, in a third 404 `NOT_FOUND`, while the progress request answers 200 first (and 500 in one more run)
+- **WHEN** the student opens the course
+- **THEN** while the list is held, failed or not found, no progress loading line, no total, no counts and no progress alert are shown, and the loading state, the load error or the not-found state of R2 is the only content
+- **AND** in the held run, when the list arrives, the counts and the total of the 200 answer are shown, and the 500 answer shows the alert of R12-S7
+
+#### Scenario: web-student-content/R12-S13 A session end or refusal on the progress request is handled as on the other requests
+- **GIVEN** a logged-in student, the lessons request answered 200, and the progress request answered 401 in one run, 403 in a second, and 200 then 401 on the request of "Try again" after a failure in a third
+- **WHEN** the student opens the course, and in the third run presses "Try again" on the progress error
+- **THEN** on every 401 the session-ended flow of web-auth R6 runs and the login page is shown with the translated "your session has ended" message, as in R2-S12, and no progress alert is shown for it
+- **AND** a 403 shows the progress error of R12-S7, with the links usable
+
+### Requirement: R13 The result counts in Russian, on phones and by keyboard
+
+With the UI language `ru` the counts, the totals and their loading and error messages on the teacher's lessons page (web-course-students R11) and on the student's lesson list (R12) SHALL show Russian text that follows `design-code.md` "Copy and languages". Both pages SHALL fit 360 CSS px in both languages and work at 200% zoom, and the progress controls SHALL be reachable in a meaningful keyboard order with focus visible.
+
+#### Scenario: web-student-content/R13-S1 The counts read in Russian
+- **GIVEN** the UI language is `ru`, the student's lesson list and the teacher's lessons page of the course «Английский B1» with the lesson «Приветствия» with counts, the total, and in other runs the loading line and the progress error
+- **WHEN** each page is opened
+- **THEN** the items read «Верно», «Неверно», «Ждёт проверки учителем» and «Без ответа» each followed by its number, the total labels read «Итого по курсу» (teacher) and «Итого по открытым урокам» (student), the loading line «Загрузка прогресса…», the error «Не удалось загрузить прогресс.» with the button «Повторить попытку»
+- **AND** no text added by the counts is English, and the numbers are formatted by the UI language
+
+#### Scenario: web-student-content/R13-S2 Both pages fit a phone in both languages
+- **GIVEN** the UI language is `en` in one run and `ru` in another, at 360 CSS px (and, on the student's list, at 320 CSS px), a lesson whose title is 60 Cyrillic letters without spaces, counts of three digits, and the total
+- **WHEN** the teacher opens the lessons page and the student opens the lesson list, and in other runs they see the loading line and the progress error
+- **THEN** in every case the page has no horizontal scroll, the items of a counts line and of the total wrap onto further lines and are never truncated or cut, and the long title wraps
+- **AND** on the teacher's page each row stays a block: title with number and badge, then the counts, then on their own line the link "Results" and the button; and the last row is not hidden by the fixed tab bar on either page
+
+#### Scenario: web-student-content/R13-S3 Keyboard order and focus are those of the pages
+- **GIVEN** the teacher's lessons page and the student's lesson list with counts, at 64rem and wider, and in a second run below 64rem
+- **WHEN** the person tabs from the top of the page
+- **THEN** the order is the one of web-course-students R4-S3 on the teacher's page and of R2-S2 on the student's page, and no count, total or loading line is a tab stop
+- **AND** the "Try again" of the progress error is reached by Tab once, in the place of the total before the table or list, shows the `:focus-visible` outline and works with Enter and Space
+
+#### Scenario: web-student-content/R13-S4 Both pages work at 200% zoom
+- **GIVEN** the teacher's lessons page and the student's lesson list with counts, the total and a progress error, at 200% browser zoom
+- **WHEN** the person uses the page
+- **THEN** the page has no horizontal scroll, no count, label or control is clipped, and the total line, the progress alert and its "Try again" button are fully visible and reachable by scrolling

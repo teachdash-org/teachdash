@@ -3,6 +3,8 @@ import { ApiError } from './client'
 import {
   answerProblem,
   getLesson,
+  deleteItemAnswer,
+  deleteLessonAnswers,
   listAnswers,
   submitAnswer,
 } from './studentLessons'
@@ -94,9 +96,12 @@ test('the answers are read from the answers path and a body that is not a list t
       answer: ['a'],
       submittedAt: '2026-01-01T10:00:00Z',
       itemChanged: true,
+      locked: true,
       acceptedAnswers: [['b']],
       marks: ['wrong'],
     },
+    { itemId: 10, locked: 'yes' },
+    { itemId: 11, locked: false },
     null,
   ])
   const answers = await listAnswers('c', 'l')
@@ -108,12 +113,76 @@ test('the answers are read from the answers path and a body that is not a list t
       answer: ['a'],
       submittedAt: '2026-01-01T10:00:00Z',
       itemChanged: true,
+      locked: true,
       acceptedAnswers: [['b']],
       marks: ['wrong'],
+      checkedAt: null,
+      comment: null,
+      commentedAt: null,
     },
+    expect.objectContaining({ itemId: '10', locked: false }),
+    expect.objectContaining({ itemId: '11', locked: false }),
   ])
   reply({ answers: [] })
   await expect(listAnswers('c', 'l')).rejects.toThrow()
+})
+
+test('the item delete is a DELETE to the item answer path with the CSRF header and a 204 has no body', async () => {
+  document.cookie = 'XSRF-TOKEN=tok; path=/'
+  fetchMock.mockResolvedValue(new Response(null, { status: 204 }))
+  await expect(deleteItemAnswer('c', 'l', 'i 4')).resolves.toBeUndefined()
+  const [url, init] = fetchMock.mock.calls.at(-1) as [string, RequestInit]
+  expect(url).toBe('/api/student/courses/c/lessons/l/items/i%204/answer')
+  expect(init.method).toBe('DELETE')
+  expect((init.headers as Record<string, string>)['X-XSRF-TOKEN']).toBe('tok')
+  document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/'
+})
+
+test('the lesson delete is a DELETE to the answers path and a 409 or 404 is an ApiError', async () => {
+  fetchMock.mockResolvedValue(new Response(null, { status: 204 }))
+  await expect(deleteLessonAnswers('c', 'l')).resolves.toBeUndefined()
+  expect(lastCall()).toMatchObject({
+    url: '/api/student/courses/c/lessons/l/answers',
+    method: 'DELETE',
+  })
+  reply({ status: 404, code: 'NOT_FOUND' }, 404, 'application/problem+json')
+  const error = await deleteLessonAnswers('c', 'l').catch((e: unknown) => e)
+  expect(error).toBeInstanceOf(ApiError)
+  expect((error as ApiError).status).toBe(404)
+})
+
+test('the answers keep checkedAt, comment and commentedAt as strings and read anything else as null', async () => {
+  reply([
+    {
+      itemId: 1,
+      result: 'wrong',
+      checkedAt: '2026-03-05T21:30:00Z',
+      comment: 'Check the tense.',
+      commentedAt: '2026-03-06T08:00:00Z',
+    },
+    { itemId: 2, result: 'correct' },
+    {
+      itemId: 3,
+      result: 'wrong',
+      checkedAt: null,
+      comment: null,
+      commentedAt: null,
+    },
+    {
+      itemId: 4,
+      result: 'wrong',
+      checkedAt: 5,
+      comment: { a: 1 },
+      commentedAt: true,
+    },
+  ])
+  const answers = await listAnswers('c', 'l')
+  expect(answers.map((a) => [a.checkedAt, a.comment, a.commentedAt])).toEqual([
+    ['2026-03-05T21:30:00Z', 'Check the tense.', '2026-03-06T08:00:00Z'],
+    [null, null, null],
+    [null, null, null],
+    [null, null, null],
+  ])
 })
 
 test('an answer is sent with PUT to the item path', async () => {

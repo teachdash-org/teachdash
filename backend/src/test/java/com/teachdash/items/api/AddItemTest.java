@@ -80,13 +80,15 @@ class AddItemTest extends ItemApiTest {
 				.body("type", equalTo("test-note"))
 				.body("title", nullValue())
 				.body("payload", equalTo(Map.of("text", "Read the story aloud.")))
+				.body("teacherOnly", equalTo(false))
 				.body("position", equalTo(1))
 				.body("version", equalTo(1))
 				.body("createdAt", notNullValue());
 		// and updatedAt equals createdAt
 		assertEquals(response.<String>path("createdAt"), response.<String>path("updatedAt"));
 		// and exactly these properties are returned
-		assertEquals(Set.of("id", "type", "title", "payload", "position", "version", "createdAt", "updatedAt"),
+		assertEquals(Set.of("id", "type", "title", "payload", "teacherOnly", "position", "version", "createdAt",
+				"updatedAt"),
 				response.<Map<String, Object>>path("$").keySet());
 		// and the item is stored owned by teacher A in that part at position 1
 		assertEquals(1, countItems(part));

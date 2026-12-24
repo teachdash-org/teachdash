@@ -273,6 +273,11 @@ public class MediaService implements UploadLimit {
 			long quotaBytes) {
 	}
 
+	/** The sum of the sizes of the teacher's library files. */
+	public long usedBytes(UUID teacherId) {
+		return files.usedBytes(teacherId);
+	}
+
 	public Limits limits(UUID teacherId) {
 		return new Limits(
 				new KindLimit(imageMaxBytes, List.of("image/jpeg", "image/png", "image/webp", "image/gif")),

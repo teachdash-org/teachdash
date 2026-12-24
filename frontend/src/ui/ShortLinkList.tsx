@@ -47,6 +47,7 @@ export function ShortLinkStatusRow({
   state,
   to,
   linkState,
+  counts,
   children,
 }: {
   icon?: IconName
@@ -54,6 +55,8 @@ export function ShortLinkStatusRow({
   state: string
   to?: string
   linkState?: unknown
+  // The counts line under the link row, inside the same item (an open lesson).
+  counts?: ReactNode
   children: ReactNode
 }) {
   const Icon = icon ? icons[icon] : undefined
@@ -76,6 +79,7 @@ export function ShortLinkStatusRow({
         >
           {parts}
         </Link>
+        {counts ? <div className={styles.counts}>{counts}</div> : null}
       </li>
     )
   }

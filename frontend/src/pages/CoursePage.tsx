@@ -7,7 +7,7 @@ import {
   useParams,
 } from 'react-router'
 import { ApiError } from '../api/client'
-import { getCourse } from '../api/courses'
+import { getCourse, type Course } from '../api/courses'
 import { listCourseStudents, type CourseStudent } from '../api/courseStudents'
 import { listLessons, moveLesson, type Lesson } from '../api/lessons'
 import type { Student } from '../api/teacherStudents'
@@ -37,6 +37,7 @@ import {
 import { ownLinkState } from './linkState'
 import { AssignStudentDialog } from './AssignStudentDialog'
 import { UnassignStudentDialog } from './UnassignStudentDialog'
+import { CopyLessonDialog } from './CopyLessonDialog'
 
 // The title the Courses list passes in the link state, so the h1 exists at navigation time.
 function stateTitle(state: unknown): string | undefined {
@@ -45,7 +46,8 @@ function stateTitle(state: unknown): string | undefined {
 }
 
 type Status =
-  | { kind: 'created' | 'renamed' | 'deleted'; title: string }
+  | { kind: 'created' | 'renamed' | 'deleted' | 'copied'; title: string }
+  | { kind: 'copiedTo'; title: string; course: Course }
   | { kind: 'moved'; title: string; position: number; total: number }
   | { kind: 'gone' }
   | { kind: 'error' }
@@ -53,7 +55,7 @@ type Status =
 type StudentStatus =
   { kind: 'assigned' | 'unassigned'; name: string } | { kind: 'notAssigned' }
 
-type RowButton = 'rename' | 'up' | 'down' | 'delete'
+type RowButton = 'rename' | 'copy' | 'up' | 'down' | 'delete'
 
 // The backend numbers positions 1..n without gaps, so a local removal renumbers the rest.
 function without(list: Lesson[], goneId: string) {
@@ -115,6 +117,10 @@ function CourseView({ courseId }: { courseId: string }) {
     opener: HTMLButtonElement
   }>()
   const [deleting, setDeleting] = useState<{
+    lesson: Lesson
+    opener: HTMLButtonElement
+  }>()
+  const [copying, setCopying] = useState<{
     lesson: Lesson
     opener: HTMLButtonElement
   }>()
@@ -204,6 +210,7 @@ function CourseView({ courseId }: { courseId: string }) {
         setCreating(undefined)
         setRenaming(undefined)
         setDeleting(undefined)
+        setCopying(undefined)
         setUnassigning(undefined)
         setAssigning(undefined)
         setNotFound(true)
@@ -289,6 +296,7 @@ function CourseView({ courseId }: { courseId: string }) {
       !creating &&
       !renaming &&
       !deleting &&
+      !copying &&
       !unassigning &&
       !assigning &&
       pendingFocus.current
@@ -301,7 +309,16 @@ function CourseView({ courseId }: { courseId: string }) {
     if (notFound && acted.current && document.activeElement === document.body) {
       ;(document.querySelector('main h1') as HTMLElement | null)?.focus()
     }
-  }, [creating, renaming, deleting, unassigning, assigning, settled, notFound])
+  }, [
+    creating,
+    renaming,
+    deleting,
+    copying,
+    unassigning,
+    assigning,
+    settled,
+    notFound,
+  ])
 
   function rowButton(kind: RowButton, id: string) {
     return rowButtons.get(`${kind}:${id}`)
@@ -320,24 +337,36 @@ function CourseView({ courseId }: { courseId: string }) {
     setRetrying(false)
   }
 
+  // Puts a new lesson into the list at its position, with no reload. A load may have answered
+  // while the request ran: the list is the current one, and it may hold the lesson already.
+  function insert(added: Lesson) {
+    // A load that started earlier must not bring the old list back.
+    supersedeLoad()
+    setLessons((current) => {
+      if (!current) {
+        return current
+      }
+      const next = current.filter((item) => item.id !== added.id)
+      next.splice(
+        Math.max(0, Math.min(added.position - 1, next.length)),
+        0,
+        added,
+      )
+      return next
+    })
+  }
+
   function onCreated(created: Lesson) {
     if (stale() || lessons === undefined) {
       return
     }
-    // A load that started earlier must not bring the old list back.
-    supersedeLoad()
-    const next = [...lessons]
-    next.splice(
-      Math.max(0, Math.min(created.position - 1, next.length)),
-      0,
-      created,
-    )
-    setLessons(next)
+    insert(created)
     setStatus({ kind: 'created', title: created.title })
     setCreating(undefined)
   }
 
-  function onCreateNotFound() {
+  // Also the copy dialog's "the current course is gone".
+  function onCourseNotFound() {
     if (!mounted.current) {
       return
     }
@@ -348,6 +377,30 @@ function CourseView({ courseId }: { courseId: string }) {
       document.querySelector('main h1') as HTMLElement
     setNotFound(true)
     setCreating(undefined)
+    setCopying(undefined)
+  }
+
+  function onCopied(created: Lesson, target: Course) {
+    if (stale() || lessons === undefined) {
+      return
+    }
+    if (target.id === courseId) {
+      insert(created)
+      setStatus({ kind: 'copied', title: created.title })
+    } else {
+      setStatus({ kind: 'copiedTo', title: created.title, course: target })
+    }
+    setCopying(undefined)
+  }
+
+  // Closing the copy dialog of a lesson that is gone: the same flow as a rename answered 404.
+  function onCopyGone(goneId: string) {
+    if (stale() || lessons === undefined) {
+      return
+    }
+    dropGone(goneId)
+    setCopying(undefined)
+    void load()
   }
 
   function onRenamed(renamed: Lesson) {
@@ -600,9 +653,24 @@ function CourseView({ courseId }: { courseId: string }) {
                 ? t('errors.generic')
                 : status.kind === 'moved'
                   ? t('lessons.moved', status)
-                  : t(`lessons.${status.kind}`, { title: status.title })
+                  : status.kind === 'copiedTo'
+                    ? t('lessons.copiedTo', {
+                        title: status.title,
+                        course: status.course.title,
+                      })
+                    : t(`lessons.${status.kind}`, { title: status.title })
             : undefined}
         </StatusMessage>
+        {status?.kind === 'copiedTo' && !notFound ? (
+          <Text>
+            <TextLink
+              to={`/teacher/courses/${encodeURIComponent(status.course.id)}`}
+              state={{ title: status.course.title, userId }}
+            >
+              {t('lessons.copy.openCourse', { course: status.course.title })}
+            </TextLink>
+          </Text>
+        ) : null}
         {notFound ? (
           <>
             <StatusMessage tone="danger">
@@ -670,6 +738,22 @@ function CourseView({ courseId }: { courseId: string }) {
                       }}
                     >
                       {t('lessons.rename.action')}
+                    </Button>
+                    <Button
+                      ref={button('copy')}
+                      variant="muted"
+                      ariaLabel={t('lessons.copy.actionFor', {
+                        title: lesson.title,
+                      })}
+                      onClick={(event) => {
+                        if (blocked()) {
+                          return
+                        }
+                        clearStatuses()
+                        setCopying({ lesson, opener: event.currentTarget })
+                      }}
+                    >
+                      {t('lessons.copy.action')}
                     </Button>
                     <Button
                       ref={button('up')}
@@ -818,7 +902,7 @@ function CourseView({ courseId }: { courseId: string }) {
           opener={creating.opener}
           onCancel={() => setCreating(undefined)}
           onCreated={onCreated}
-          onNotFound={onCreateNotFound}
+          onNotFound={onCourseNotFound}
         />
       ) : null}
       {renaming ? (
@@ -839,6 +923,18 @@ function CourseView({ courseId }: { courseId: string }) {
           onCancel={() => setDeleting(undefined)}
           onDeleted={() => onDeleted(deleting.lesson)}
           onGone={() => onDeleteGone(deleting.lesson.id)}
+        />
+      ) : null}
+      {copying ? (
+        <CopyLessonDialog
+          courseId={courseId}
+          lesson={copying.lesson}
+          opener={copying.opener}
+          fallbackFocus={addButton}
+          onCancel={() => setCopying(undefined)}
+          onCopied={onCopied}
+          onLessonGone={() => onCopyGone(copying.lesson.id)}
+          onCourseGone={onCourseNotFound}
         />
       ) : null}
       {assigning ? (

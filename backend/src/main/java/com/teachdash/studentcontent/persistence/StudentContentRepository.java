@@ -54,7 +54,7 @@ public class StudentContentRepository {
 
 	private static final String LESSON_PARTS = """
 			left join parts p on p.lesson_id = l.id
-			left join items i on i.part_id = p.id
+			left join items i on i.part_id = p.id and not i.teacher_only
 			""";
 
 	private static final RowMapper<LessonRow> LESSON_ROW = (rs, rowNum) -> new LessonRow(
@@ -91,6 +91,7 @@ public class StudentContentRepository {
 	/**
 	 * Flat rows of an open lesson, one per item. A lesson without parts gives one row with a null part,
 	 * a part without items one row with a null item. No rows: the lesson is not open to the student.
+	 * Teacher-only items are left out; a part with only such items gives a row with a null item.
 	 */
 	public List<LessonRow> findOpenLesson(UUID studentId, UUID courseId, UUID lessonId) {
 		return jdbc.sql(LESSON_SELECT + """
@@ -106,12 +107,12 @@ public class StudentContentRepository {
 				.list();
 	}
 
-	/** One item of an open lesson, by the access rule of findOpenLesson. */
+	/** One item of an open lesson, by the access rule of findOpenLesson; a teacher-only item is not found. */
 	public Optional<ItemRow> findOpenItem(UUID studentId, UUID courseId, UUID lessonId, UUID itemId) {
 		return jdbc.sql(ITEM_SELECT + """
 				join lesson_access a on a.lesson_id = l.id and l.course_id = a.course_id
 				where a.course_id = :courseId and a.student_id = :studentId and a.lesson_id = :lessonId
-				    and i.id = :itemId
+				    and i.id = :itemId and not i.teacher_only
 				""")
 				.param("courseId", courseId)
 				.param("studentId", studentId)

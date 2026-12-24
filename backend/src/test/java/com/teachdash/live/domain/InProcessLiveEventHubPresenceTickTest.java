@@ -4,9 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doAnswer;
-import static org.mockito.Mockito.doReturn;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -27,6 +24,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -67,6 +65,15 @@ class InProcessLiveEventHubPresenceTickTest {
 
 	private final AtomicReference<Optional<SessionRow>> row = new AtomicReference<>();
 
+	/**
+	 * What the repository answers for this test's session; a test changes these instead of stubbing the mock again.
+	 * The mock is stubbed only before the first stream is opened: the writer thread of a stream calls the mock at any
+	 * moment, and a call from it between {@code doAnswer(...).when(mock)} and the method call takes the pending stub.
+	 */
+	private final AtomicReference<Supplier<Optional<SessionRow>>> sessionRead = new AtomicReference<>(row::get);
+
+	private final AtomicReference<Supplier<Set<UUID>>> participantRead = new AtomicReference<>(Set::of);
+
 	private LiveSessionRepository liveSessions;
 
 	private InProcessLiveEventHub hub;
@@ -102,7 +109,8 @@ class InProcessLiveEventHubPresenceTickTest {
 		when(httpSessions.findById(any())).thenReturn(mock(Session.class));
 		liveSessions = mock(LiveSessionRepository.class);
 		row.set(Optional.of(new SessionRow(sessionId, UUID.randomUUID(), lessonId, START, null)));
-		when(liveSessions.findById(sessionId)).thenAnswer(call -> row.get());
+		when(liveSessions.findById(sessionId)).thenAnswer(call -> sessionRead.get().get());
+		when(liveSessions.findParticipantIds(sessionId)).thenAnswer(call -> participantRead.get().get());
 		when(liveSessions.findState(sessionId)).thenReturn(Optional.empty());
 		when(liveSessions.isParticipant(any(), any())).thenReturn(true);
 		hub = new InProcessLiveEventHub(properties, users, httpSessions, liveSessions, clock);
@@ -224,11 +232,13 @@ class InProcessLiveEventHubPresenceTickTest {
 		tick();
 		assertEquals(Set.of(student), hub.connectedStudents(sessionId));
 
-		doThrow(new IllegalStateException("database down")).when(liveSessions).findById(sessionId);
+		sessionRead.set(() -> {
+			throw new IllegalStateException("database down");
+		});
 		tick();
 		assertEquals(Set.of(student), hub.connectedStudents(sessionId));
 
-		doAnswer(call -> row.get()).when(liveSessions).findById(sessionId);
+		sessionRead.set(row::get);
 		row.set(Optional.empty());
 		tick();
 		assertTrue(hub.connectedStudents(sessionId).isEmpty());
@@ -240,12 +250,14 @@ class InProcessLiveEventHubPresenceTickTest {
 		UUID student = UUID.randomUUID();
 		connectAndDisconnect(student, true);
 		pass(Duration.ofSeconds(11));
-		doThrow(new IllegalStateException("database down")).when(liveSessions).findParticipantIds(sessionId);
+		participantRead.set(() -> {
+			throw new IllegalStateException("database down");
+		});
 
 		tick();
 		verify(liveSessions, times(1)).findParticipantIds(sessionId);
 
-		doReturn(Set.of(student)).when(liveSessions).findParticipantIds(sessionId);
+		participantRead.set(() -> Set.of(student));
 		tick();
 		verify(liveSessions, times(2)).findParticipantIds(sessionId);
 
@@ -259,7 +271,7 @@ class InProcessLiveEventHubPresenceTickTest {
 		UUID first = UUID.randomUUID();
 		UUID second = UUID.randomUUID();
 		UUID teacher = UUID.randomUUID();
-		doReturn(Set.of(first, second)).when(liveSessions).findParticipantIds(sessionId);
+		participantRead.set(() -> Set.of(first, second));
 		connectAndDisconnect(first, true);
 		connectAndDisconnect(second, true);
 		connectAndDisconnect(teacher, false);
@@ -277,7 +289,7 @@ class InProcessLiveEventHubPresenceTickTest {
 	@DisplayName("a reconnect after the grace but before the tick announces connected and the tick sends no stale false")
 	void reconnectAfterExpiredGraceAnnounces() throws Exception {
 		UUID student = UUID.randomUUID();
-		doReturn(Set.of(student)).when(liveSessions).findParticipantIds(sessionId);
+		participantRead.set(() -> Set.of(student));
 		MvcResult teacher = open(UUID.randomUUID(), false);
 		connectAndDisconnect(student, true);
 		awaitCount(teacher, "\"connected\":true", 1);
@@ -502,14 +514,12 @@ class InProcessLiveEventHubPresenceTickTest {
 	void anErrorFromThePresenceCheckLeavesTheGuardFree() throws Exception {
 		connectAndDisconnect(UUID.randomUUID(), true);
 		AtomicInteger lookups = new AtomicInteger();
-		// doAnswer, not when(...): when(mock.call()) pairs the stub with the last invocation of the mock from any
-		// thread, and the writer of the stream just opened may call the mock at that moment.
-		doAnswer(call -> {
+		sessionRead.set(() -> {
 			if (lookups.getAndIncrement() == 0) {
 				throw new AssertionError("an Error, not an Exception");
 			}
 			return row.get();
-		}).when(liveSessions).findById(sessionId);
+		});
 		long before = hub.presenceChecksCompleted();
 
 		hub.tickNow();

@@ -204,6 +204,15 @@
     "notFound": "This course could not be found.",
     "toHome": "Go to Home"
   },
+  "courseProgress": {
+    "unanswered": "Not answered",
+    "total": {
+      "teacher": "Total for the course",
+      "student": "Total for open lessons"
+    },
+    "loading": "Loading progress…",
+    "loadFailed": "The progress could not be loaded."
+  },
   "students": {
     "add": "Add student",
     "table": "Students",
@@ -442,16 +451,49 @@
     "answersFailed": "Your earlier answers could not be loaded.",
     "sendFailed": "The answer could not be sent. Try again.",
     "tooLarge": "The answer is too large to send. Shorten it and send again.",
-    "locked": "This answer can no longer be changed.",
+    "locked": "This item is in homework you sent",
     "answerInvalid": "This item changed. Reload the lesson and answer again.",
     "reload": "Reload",
     "resultLoadFailed": "Your answer was sent, but the details of the result could not be loaded.",
     "itemChanged": "The teacher changed this item after your answer.",
+    "restart": {
+      "item": {
+        "action": "Answer again",
+        "actionFor": "Answer again: {{title}}",
+        "title": "Answer this item again?",
+        "body": "Your answer, the teacher's check and the comment will be removed. This cannot be undone. Then you can answer the item again.",
+        "failed": "The answer could not be removed. Try again.",
+        "done": "Answer removed. You can answer again."
+      },
+      "lesson": {
+        "action": "Start the lesson again",
+        "title": "Start the lesson again?",
+        "body": "All your answers in this lesson, the teacher's checks and comments will be removed. Answers of items in homework you sent are kept. This cannot be undone.",
+        "failed": "The answers could not be removed. Try again.",
+        "done": "Your answers are removed."
+      },
+      "cancel": "Cancel",
+      "confirming": "Removing…"
+    },
+    "review": {
+      "checked": "Checked by your teacher",
+      "checkedOn": "Checked by your teacher on {{date}}",
+      "comment": "Comment from your teacher",
+      "commentOn": "Comment from your teacher on {{date}}"
+    },
     "result": {
       "correct": "Correct",
       "wrong": "Not correct",
       "unchecked": "Waiting for the teacher"
     }
+  },
+  "coursePicker": {
+    "field": "Course",
+    "current": "{{title}} (this course)",
+    "placeholder": "Choose a course…",
+    "required": "Choose a course.",
+    "loadFailed": "Your courses could not be loaded.",
+    "gone": "“{{course}}” no longer exists. The list has been updated."
   },
   "lessons": {
     "pageTitleFallback": "Course",
@@ -479,6 +521,19 @@
       "submit": "Rename",
       "submitting": "Renaming…"
     },
+    "copy": {
+      "action": "Copy",
+      "actionFor": "Copy: {{title}}",
+      "title": "Copy “{{title}}”",
+      "body": "Students do not see the copy until you open it for them.",
+      "submit": "Copy lesson",
+      "submitting": "Copying…",
+      "cancel": "Cancel",
+      "close": "Close",
+      "limit": "“{{course}}” has reached the lesson limit. Choose another course or delete a lesson there.",
+      "gone": "This lesson no longer exists.",
+      "openCourse": "Open “{{course}}”"
+    },
     "move": {
       "up": "Up",
       "upFor": "Up: {{title}}",
@@ -498,6 +553,8 @@
     },
     "created": "Lesson “{{title}}” added.",
     "renamed": "Lesson renamed to “{{title}}”.",
+    "copied": "Lesson “{{title}}” copied to the end of this course.",
+    "copiedTo": "Lesson “{{title}}” copied to “{{course}}”.",
     "deleted": "Lesson “{{title}}” deleted.",
     "moved": "“{{title}}” moved to position {{position}} of {{total}}.",
     "errors": {

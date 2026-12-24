@@ -18,3 +18,22 @@
 .neutral {
   color: var(--color-neutral-text);
 }
+
+/* The word and the verdict line under it. */
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-adjacent);
+}
+
+/* Starts under the word, like the rows of ResultRows. */
+.verdict {
+  margin: 0;
+  padding-inline-start: calc(var(--icon-size) + var(--space-inline));
+  color: var(--color-text-muted);
+  font-size: var(--text-base);
+  font-weight: var(--weight-regular);
+  line-height: var(--line-height);
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}

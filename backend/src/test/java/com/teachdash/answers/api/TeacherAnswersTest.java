@@ -70,6 +70,11 @@ class TeacherAnswersTest extends AnswersReadApiTest {
 		assertCheckedAtNull(entries);
 		assertCommentNull(entries);
 		assertPreviousNull(entries);
+		// and teacherOnly is false in all three
+		for (JsonNode entry : entries) {
+			assertTrue(entry.get("teacherOnly").isBoolean());
+			assertFalse(entry.get("teacherOnly").asBoolean());
+		}
 	}
 
 	@Test

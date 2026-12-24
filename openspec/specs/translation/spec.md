@@ -9,7 +9,7 @@ number at once, and no text reaches logs, metrics or error bodies.
 ## Requirements
 
 ### Requirement: R1 Only words of an item the caller may read are translated
-The student and teacher translate endpoints SHALL accept `{selection, context}` only when, cleaned and compared by words, the context holds the selection contiguously and one translatable string of the item holds the context in order. A selection has at most 10 words and 100 UTF-16 units, a context 120 and 600. Students reach open lessons, teachers their own items, else 404 `NOT_FOUND`. Checks run: CSRF, session, role, ids, body, access, language rule, context against the item.
+The student and teacher translate endpoints SHALL accept `{selection, context}` only when, cleaned and compared by words, the context holds the selection contiguously and one translatable string of the item holds the context in order. A selection has at most 10 words and 100 UTF-16 units, a context 120 and 600. Students reach open lessons, not teacher-only items; teachers their own; else 404 `NOT_FOUND`. Checks: CSRF, session, role, ids, body, access, language rule, context against the item.
 
 #### Scenario: translation/R1-S1 A student and a teacher get a translation of an item's words
 - **GIVEN** student Anna (native `ru`) with an open lesson of teacher A's `en`/`en` course holding a titled theory item "I like green apples.", teacher A (native `ru`), and teacher B (native `en`) with a `ru`/`ru` course whose lesson is open to nobody and holds an untitled theory item "Я люблю зелёные яблоки."
@@ -75,6 +75,11 @@ The student and teacher translate endpoints SHALL accept `{selection, context}` 
 - **GIVEN** a course without a target language with an open and a closed lesson
 - **WHEN** the student asks with a context that is not in the item, for an item of the closed lesson and for one of the open lesson
 - **THEN** the first answer is 404 `NOT_FOUND` and the second 409 `TRANSLATION_NOT_APPLICABLE`
+
+#### Scenario: translation/R1-S13 A teacher-only item is not found for the student and translates for the teacher
+- **GIVEN** an open `en`/`en` lesson with a hidden theory item and an open `ru`/`ru` lesson with a hidden theory item
+- **WHEN** a student asks for words of each, and the owning teacher asks for the same words on the teacher endpoint
+- **THEN** the student gets 404 `NOT_FOUND` with no `errors` property and no provider call for the student; the teacher gets 200
 
 ### Requirement: R2 The provider translates from the course's target language into the reader's native language, with a cache
 A miss SHALL call the metered `llm` client with a fixed prompt holding only the language names and the cleaned context and selection. Source: the course's `target_language`; target: the reader's `native_language`; none or equal ones: 409 `TRANSLATION_NOT_APPLICABLE`. A trimmed reply of 1 to 500 characters is cached for a configurable time (default 30 days) by a hash of languages, model, selection and context; a hit calls no provider. No start without a name for every language.

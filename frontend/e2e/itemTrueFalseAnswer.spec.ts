@@ -825,7 +825,6 @@ test('[web-item-true-false/R5-S8] A missing item, a locked answer, a too large b
   await pickAll(page, ['true', 'false', 'not-stated'])
 
   const failures: [number | 'abort', string][] = [
-    [409, en.studentLesson.locked],
     [413, en.studentLesson.tooLarge],
     [404, en.studentLesson.sendFailed],
     ['abort', en.studentLesson.sendFailed],
@@ -851,6 +850,26 @@ test('[web-item-true-false/R5-S8] A missing item, a locked answer, a too large b
     await expect(form(page).getByText(INVALID('en'))).toHaveCount(0)
     await expect(sendButton(page)).toBeEnabled()
   }
+
+  // the 409 run is the locked state of web-student-content R8-S8, with no banner
+  const locked = (route: Route) =>
+    route.fulfill({
+      status: 409,
+      contentType: 'application/problem+json',
+      body: JSON.stringify({ status: 409, code: 'HOMEWORK_LOCKED' }),
+    })
+  await page.route(ANSWER_PUT, locked)
+  await send(page)
+  const line = form(page).getByText(en.studentLesson.locked)
+  await expect(line).toBeVisible()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(radio(page, 1, 'true')).toBeChecked()
+  await expect(radio(page, 3, 'not-stated')).toBeChecked()
+  await expect(form(page).locator('[aria-invalid]')).toHaveCount(0)
+  await expect(sendButton(page)).toHaveCount(0)
+  await expect(
+    line.locator('xpath=ancestor::*[@tabindex="-1"][1]'),
+  ).toBeFocused()
 })
 
 // ---- R5-S2: keys ----

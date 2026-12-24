@@ -42,7 +42,7 @@ public class AnswerRestartService {
 	@Transactional
 	public void restartItem(UUID studentId, UUID courseId, UUID lessonId, UUID itemId) {
 		lockLesson(studentId, courseId, lessonId);
-		AnswerableItem item = answers.findItemInLesson(lessonId, itemId).orElseThrow(ApiException::notFound);
+		AnswerableItem item = answers.findVisibleItemInLesson(lessonId, itemId).orElseThrow(ApiException::notFound);
 		registry.find(item.type()).filter(ItemType::answerable).orElseThrow(ApiException::notFound);
 		if (locks.isLocked(studentId, itemId)) {
 			throw ApiException.homeworkLocked();
@@ -53,7 +53,7 @@ public class AnswerRestartService {
 	@Transactional
 	public void restartLesson(UUID studentId, UUID courseId, UUID lessonId) {
 		lockLesson(studentId, courseId, lessonId);
-		List<UUID> answered = answers.findAnsweredItemIdsOfLesson(studentId, lessonId);
+		List<UUID> answered = answers.findAnsweredVisibleItemIdsOfLesson(studentId, lessonId);
 		Set<UUID> locked = locks.lockedItems(studentId, answered);
 		answered.stream()
 				.filter(itemId -> !locked.contains(itemId))

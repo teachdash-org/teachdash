@@ -1,7 +1,7 @@
 # groups Specification
 
 ## Purpose
-Lets a teacher keep their own students in named groups: create, list, read, rename and delete groups, and add or remove members.
+Lets a teacher keep their own students in named groups: create, list, read, rename and delete groups, add or remove members, assign courses to a group, and open or close lessons for it.
 
 ## Requirements
 
@@ -84,7 +84,7 @@ Lets a teacher keep their own students in named groups: create, list, read, rena
 - **THEN** all of the admin's and the student's responses are 403 with code `FORBIDDEN`, all of the deactivated teacher's and the client's are 401 with code `UNAUTHENTICATED` (for "not-a-uuid" too, never 404), the two creates without a CSRF token are 403 with code `CSRF_INVALID`, the create of "Control" is 201, no group named "New" is stored, and exactly teacher A's group and teacher B's "Control" are stored
 
 ### Requirement: R2 A teacher renames and deletes an own group
-`PATCH /api/teacher/groups/{id}` `{name}` SHALL rename the caller's group under R1's name rules and return 200 `{id, name, createdAt, memberCount}`; the own name, also in another case, is allowed. `DELETE` there returns 204 and deletes only the group and its memberships. Another teacher's, unknown or malformed id, and a second delete, give 404 `NOT_FOUND`. Checks run as in R1, without the group limit.
+`PATCH /api/teacher/groups/{id}` `{name}` SHALL rename the caller's group under R1's name rules and return 200 `{id, name, createdAt, memberCount}`; the own name, also in another case, is allowed. `DELETE` there returns 204 and deletes only the group, its memberships and its course and lesson records. Another teacher's, unknown or malformed id, and a second delete, give 404 `NOT_FOUND`. Checks run as in R1, without the group limit.
 
 #### Scenario: groups/R2-S1 Rename to a Cyrillic name keeps the group and its members
 - **GIVEN** a logged-in teacher A with the group "Beginners", created at a time T, with two members, and the clock advanced by one hour
@@ -111,7 +111,7 @@ Lets a teacher keep their own students in named groups: create, list, read, rena
 - **WHEN** teacher A renames them at the same time to "Same", "same", "SAME" and "sAme"
 - **THEN** exactly one response is 200, the other three are 409 with code `TITLE_TAKEN` and `errors` exactly `[{field: "name", code: "TITLE_TAKEN"}]`, none is a 500, and the three losing groups keep their names
 
-#### Scenario: groups/R2-S6 Deleting a group deletes only the group and its memberships
+#### Scenario: groups/R2-S6 Deleting a group keeps its members' courses, lessons and answers
 - **GIVEN** a logged-in teacher A with the groups "Evening" and "Вечерняя", both with the member "Анна", who has an assigned course, an open lesson and a stored answer, and a teacher B with a group with a member
 - **WHEN** teacher A deletes "Evening"
 - **THEN** the response is 204 with an empty body; "Evening" and its memberships are not stored; "Анна" is still teacher A's student with the same course assignment, lesson access and answer; "Вечерняя" with its membership and teacher B's group and membership are unchanged
@@ -131,11 +131,16 @@ Lets a teacher keep their own students in named groups: create, list, read, rena
 - **WHEN** the admin, the student, teacher A and the client with the CSRF cookie each rename and delete the group and the group "not-a-uuid", and teacher B and the client with neither each rename and delete the group without a CSRF token, and teacher B then renames and deletes the group with the token
 - **THEN** all of the admin's and the student's responses are 403 with code `FORBIDDEN`, all of the deactivated teacher's and the client's are 401 with code `UNAUTHENTICATED` (never 404), teacher B's and the last client's requests without a token are 403 with code `CSRF_INVALID`, teacher B's rename and delete with the token are 404 with code `NOT_FOUND`, and the group is still stored with the name "Beginners"
 
+#### Scenario: groups/R2-S10 Deleting a group with courses and open lessons deletes its records
+- **GIVEN** a logged-in teacher A with the groups "Evening" and "Вечерняя", both with the member "Анна" and both with the courses "English B1" and "Литература 9 класс" and an open lesson in each, and "Анна" assigned to both courses with both lessons open and a stored answer
+- **WHEN** teacher A deletes "Evening"
+- **THEN** the response is 204 with an empty body, no course or lesson record of "Evening" is stored, "Анна" keeps both assignments, both lesson accesses and the answer, and the course and lesson records of "Вечерняя" are unchanged
+
 ### Requirement: R3 A teacher manages the members of an own group
-`PUT` and `DELETE /api/teacher/groups/{id}/students/{studentId}` SHALL add and remove an own student, returning 204, at most 30 members a group. Adding a member again is 204 and keeps the first time. A group or student not the caller's, unknown or malformed, or removing a non-member, is 404. Checks: as R1, then group, student, membership, limit (409 `GROUP_FULL`). Removing the student deletes the memberships; deactivating the teacher deletes the groups.
+`PUT` and `DELETE /api/teacher/groups/{id}/students/{studentId}` SHALL add and remove an own student (204), at most 30 per group. A joiner gets the group's courses and open lessons (R6). Adding a member again is 204 and keeps the first time. A group or student not the caller's, unknown or malformed, or removing a non-member, is 404. Checks: R1's, then group, student, membership, limit (409 `GROUP_FULL`). Removing the student deletes the memberships; deactivating the teacher deletes the groups.
 
 #### Scenario: groups/R3-S1 Add students to groups
-- **GIVEN** a logged-in teacher A with the groups "Morning" and "Утро", the students "Anna" and "Борис", each with an assigned course and an open lesson, and the clock fixed
+- **GIVEN** a logged-in teacher A with the groups "Morning" and "Утро", neither with a course, the students "Anna" and "Борис", each with an assigned course and an open lesson, and the clock fixed
 - **WHEN** teacher A adds "Anna" to "Morning", "Борис" to "Утро" with the broken body `{` and the query `?x=1`, and "Anna" to "Утро"
 - **THEN** all responses are 204 with an empty body, exactly those three memberships are stored, owned by teacher A with the fixed time, and both students' course assignments and lesson access are unchanged
 
@@ -198,3 +203,167 @@ Lets a teacher keep their own students in named groups: create, list, read, rena
 - **GIVEN** a logged-in teacher A with the group "Morning" and 4 students
 - **WHEN** teacher A deletes the group, adds the 4 students to it and renames it to "Утро", all at the same time
 - **THEN** the deletion is 204, each add is 204 or 404 `NOT_FOUND`, the rename is 200 or 404 `NOT_FOUND`, none is a 500, and neither the group nor any membership of it is stored
+
+### Requirement: R4 A teacher assigns courses to a group
+`PUT /api/teacher/groups/{groupId}/courses/{courseId}` SHALL record an own course for an own group and assign it to every member as course-assignment R1; `DELETE` removes only that record and the group's open lessons of the course; both 204. `GET .../courses` returns `[{courseId, title, assignedAt}]` by title, then id. A foreign, unknown or malformed id, or removing a course the group lacks, is 404 `NOT_FOUND`. Checks as course-assignment R1. A write stores all or nothing.
+
+#### Scenario: groups/R4-S1 Assign an English course to a group, also to one without members
+- **GIVEN** a logged-in teacher A with the course "English B1" with two lessons, the group "Morning" with the members "Anna" and "Boris", the group "Empty" without members, the group "Evening" whose only member is "Clara", and the clock fixed
+- **WHEN** teacher A assigns the course to "Morning" with the body `{` and the query `?x=1&x=2`, and then to "Empty"
+- **THEN** both responses are 204 with an empty body, "Morning" and "Empty" each have exactly one course record with the fixed time, "Anna" and "Boris" are each assigned to the course at that time, no other assignment is stored, none for "Clara", and no lesson access and no lesson record is stored
+
+#### Scenario: groups/R4-S2 A repeated assignment keeps times and assigns an unassigned member again
+- **GIVEN** a logged-in teacher A with the course "Литература 9 класс" with the lesson "Басни Крылова", and the group "Утро" with "Анна", assigned to the course at a time T0, and "Борис"
+- **WHEN** teacher A assigns the course to the group at a time T, opens the lesson for the group, unassigns "Борис" one by one, and one hour later assigns the course to the group again
+- **THEN** every response is 204, exactly one course record is stored and its time is T, the assignment time of "Анна" is T0, "Борис" is assigned again with the later time, the lesson is still recorded as open for the group and open for "Анна", and it is closed for "Борис"
+
+#### Scenario: groups/R4-S3 Removing a course removes only the group's records of it
+- **GIVEN** a logged-in teacher A with the courses "English B1" and "Литература 9 класс", both recorded with an open lesson for the groups "Morning" and "Утро", and the member "Anna" of "Morning" assigned to both with both lessons open and a stored answer in "English B1"
+- **WHEN** teacher A removes "English B1" from "Morning", removes it again, assigns it to "Morning" again and lists its lessons for the group
+- **THEN** the first response is 204 with an empty body and the second 404 with code `NOT_FOUND` and no `errors` property; after the first, "Morning" has no record of "English B1" or of its lesson, "Anna" keeps her assignments, accesses and answer, and the records of "Литература 9 класс" and of "Утро" are unchanged; after the new assignment every lesson of "English B1" is listed with `open` false
+
+#### Scenario: groups/R4-S4 The courses of a group are listed by title with current titles
+- **GIVEN** a logged-in teacher A with the group "Morning" holding the courses "Zebra", "alpha", "Beta", "яблоко", "Ёлки" and "арбуз", recorded in that order at known times, the group "Empty" without courses, and another course of teacher A not recorded
+- **WHEN** teacher A lists the courses of "Morning", renames "Zebra" to "Gamma", lists them again, and lists the courses of "Empty"
+- **THEN** the first list is 200 with exactly "alpha", "Beta", "Zebra", "арбуз", "Ёлки", "яблоко" in that order, each item with exactly `courseId`, `title` and `assignedAt` holding the stored values, the second has "alpha", "Beta", "Gamma" and then the same Cyrillic titles, and the list of "Empty" is 200 with an empty array
+
+#### Scenario: groups/R4-S5 Another teacher's, unknown and malformed ids are not found
+- **GIVEN** a logged-in teacher A with the group "Morning" with a member and the course "English B1", the group "Empty" without members, and a teacher B with the group "Секрет" with a member and the recorded course "Грамматика" and the group "Пусто" without members with the same course recorded
+- **WHEN** teacher A sends `PUT`, `DELETE` and `GET` for teacher B's group, a group with an unknown id, the group "not-a-uuid" and the group `%20` (with the course "English B1" on the writes), `PUT` "English B1" on "Пусто", `DELETE` "Грамматика" from "Пусто", `PUT` and `DELETE` on "Empty" for the course "Грамматика", and `PUT` and `DELETE` on "Morning" for the course "Грамматика", a course with an unknown id, the course "not-a-uuid" and the course `%20`
+- **THEN** every response is 404 with code `NOT_FOUND` and no `errors` property, none contains "Секрет", "Пусто" or "Грамматика", and no course record, assignment or lesson access is added or removed
+
+#### Scenario: groups/R4-S6 Records go with the lesson, the course and the teacher's deactivation
+- **GIVEN** teacher A with the group "Morning" holding the courses "English B1" (open lessons "Greetings" and "Food") and "Литература 9 класс" (open lesson "Басни Крылова"), and teacher B with a group holding a course with an open lesson
+- **WHEN** teacher A deletes the lesson "Food", then deletes the course "English B1", and then the admin deactivates teacher A
+- **THEN** all three responses are successful; after the first only the record of "Food" is gone, after the second only the records of "Литература 9 класс" and "Басни Крылова" remain for teacher A, and after the third teacher A has no course or lesson record; teacher B's records are unchanged throughout
+
+#### Scenario: groups/R4-S7 Only active teachers use the courses of a group
+- **GIVEN** a group of teacher A with a member and a recorded course, a second unrecorded course of teacher A, a logged-in admin, a logged-in student, a logged-in teacher A whose account is then marked inactive directly in the database, a client with a CSRF cookie and no session, a client with neither session nor CSRF token, and a logged-in teacher B
+- **WHEN** the admin, the student, teacher A and the client with the CSRF cookie each assign the second course, remove the recorded one, list the courses, and do the same with the ids "not-a-uuid", teacher B and the client with neither each assign and remove without a CSRF token, and teacher B then assigns, removes and lists with the token
+- **THEN** all of the admin's and the student's responses are 403 with code `FORBIDDEN`, all of the deactivated teacher's and the client's are 401 with code `UNAUTHENTICATED` (never 404), teacher B's and the last client's writes without a token are 403 with code `CSRF_INVALID`, teacher B's three requests with the token are 404 with code `NOT_FOUND`, and the records and assignments are unchanged
+
+#### Scenario: groups/R4-S8 A failure at one member stores nothing
+- **GIVEN** a logged-in teacher A with a course and a group with two members, and the database set to fail the assignment of the second member in id order
+- **WHEN** teacher A assigns the course to the group
+- **THEN** the response is 500, and no course record and no assignment is stored
+
+#### Scenario: groups/R4-S9 Assigning waits for a student removal
+- **GIVEN** a logged-in teacher A with a course and a group with the members "Анна" and "Boris", "Анна" first in id order, and teacher A's user row held locked by another transaction
+- **WHEN** teacher A assigns the course to the group, the request is seen waiting, and "Анна" is removed from teacher A's students in the holding transaction, which commits
+- **THEN** the response is 204, the course record is stored, "Boris" is assigned, and no assignment and no membership of "Анна" is stored
+
+#### Scenario: groups/R4-S10 Removing a course waits for the course's deletion
+- **GIVEN** a logged-in teacher A with a group holding the courses "English B1" and "Литература 9 класс", and teacher A's user row held locked by another transaction
+- **WHEN** teacher A removes "English B1" from the group, the request is seen waiting, and the course "English B1" is deleted in the holding transaction, which commits
+- **THEN** the response is 404 with code `NOT_FOUND`, no record of "English B1" is stored, and the record of "Литература 9 класс" stays
+
+### Requirement: R5 A teacher opens and closes lessons for a group
+`PUT` and `DELETE /api/teacher/groups/{groupId}/courses/{courseId}/lessons/{lessonId}/access` SHALL record or remove the lesson as open for the group and open or close it, as lesson-access R1, for every member assigned to the course; both 204. `GET .../courses/{courseId}/lessons` returns `[{id, title, position, open}]` by position, `open` being the group's record. A foreign, unknown or malformed id, a course not the group's or another course's lesson is 404. Checks as R4. All or nothing.
+
+#### Scenario: groups/R5-S1 Open a lesson for every member, a repeat changes nothing
+- **GIVEN** a logged-in teacher A with the course "English B1" with the lessons "Greetings" and "Food" recorded for the group "Morning", its members "Anna" and "Boris" assigned, "Greetings" open for "Anna" since a time T, the group "Empty" without members and the group "Evening" with the only member "Clara", both holding the course, "Clara" assigned to it, and the clock fixed later
+- **WHEN** teacher A opens "Greetings" for "Morning", one hour later opens it again, and opens it for "Empty"
+- **THEN** all three responses are 204 with an empty body, exactly one lesson record is stored for "Morning" and one for "Empty", none for "Evening", "Greetings" is open for "Anna" with `openedAt` T and for "Boris" with the time of the first call, "Food" is closed for both, and "Greetings" and "Food" are closed for "Clara"
+
+#### Scenario: groups/R5-S2 Closing closes the lesson for every member and keeps their work
+- **GIVEN** a logged-in teacher A with the Russian course "Литература 9 класс" with the lessons "Басни" and "Пушкин" recorded for the groups "Утро" and "Вечер"; "Анна" in "Утро", "Борис" in both, both assigned, "Басни" open for both with a stored answer and homework of "Анна" on the lesson, "Басни" recorded as open for both groups, and "Пушкин" opened for "Анна" one by one and recorded for no group; "Вера", a member of "Вечер" only, assigned, with "Басни" open; and the group "Пусто" without members holding the course with "Басни" recorded as open
+- **WHEN** teacher A closes "Басни" and then "Пушкин" for "Утро", and closes "Басни" for "Пусто"
+- **THEN** every response is 204, both lessons are closed for "Анна" and "Борис", "Утро" and "Пусто" have no lesson record, the record of "Басни" for "Вечер" stays, "Басни" stays open for "Вера", and the answer, the homework and the assignments are unchanged
+
+#### Scenario: groups/R5-S3 Closing removes the member from a live session of the lesson
+- **GIVEN** a logged-in teacher A with a lesson recorded as open for a group whose member is "Anna", a student "Борис" outside the group, and a live session on that lesson with both as participants
+- **WHEN** teacher A closes the lesson for the group, and then both students read the student session and teacher A reads the current session
+- **THEN** the close is 204, the read of "Anna" is 204, the read of "Борис" is 200, and teacher A's current session is 200 with `endedAt` null and the participant "Борис" only
+
+#### Scenario: groups/R5-S4 A member without the course assignment is skipped until assigned again
+- **GIVEN** a logged-in teacher A with a course recorded for a group with the members "Anna" and "Борис", and "Борис" unassigned from the course one by one
+- **WHEN** teacher A opens a lesson of the course for the group, assigns "Борис" to the course one by one, opens the lesson for the group again, and then closes it
+- **THEN** all four responses are 204, the status of the single-student assign (course-assignment R1); after the first open "Anna" has the lesson open, "Борис" has no assignment and no access, and the group's record is stored; after the second open the lesson is open for "Борис" too and the access time of "Anna" is unchanged; after the close neither has access and the group has no record
+
+#### Scenario: groups/R5-S5 The lessons of a group's course are listed with the group's state
+- **GIVEN** a logged-in teacher A with a course with the lessons "Greetings", "Food" and "Travel" recorded for a group, "Food" open for the group, and "Food" then closed for one member one by one
+- **WHEN** teacher A lists the lessons for the group, adds the lesson "Москва" to the course, moves "Travel" to position 1, and lists them again
+- **THEN** the first list is 200 with the three lessons at positions 1 to 3, each item with exactly `id`, `title`, `position` and `open`, `open` true for "Food" only; the second is in the new order with `open` true for "Food" only and false for "Москва"
+
+#### Scenario: groups/R5-S6 Ids that do not belong are not found and change nothing
+- **GIVEN** a logged-in teacher A with a group holding the course "English B1" (lesson "Greetings", open for the group and its member), the own course "Maths" (lesson "Algebra") not recorded for the group, the group "Empty" without members holding "English B1" with "Greetings" open for it, and a teacher B with the group "Секрет" with a member and the group "Пусто" without members, both holding the course "Грамматика" with the lesson "Глагол" open for the group
+- **WHEN** teacher A sends `PUT`, `DELETE` and the list request with, in turn, teacher B's group, an unknown, "not-a-uuid" and `%20` group id, the courses "Maths" and "Грамматика", an unknown, "not-a-uuid" and `%20` course id, and `PUT` and `DELETE` with the lessons "Algebra" and "Глагол", an unknown, "not-a-uuid" and `%20` lesson id in "English B1"; on "Секрет" and "Пусто" all three requests use "Грамматика" and "Глагол", on the unknown and malformed group ids "English B1" and "Greetings"; and on "Empty" sends the three requests with "Maths" and "Algebra" and with "Грамматика" and "Глагол", and `PUT` and `DELETE` in "English B1" with "Algebra" and "Глагол"
+- **THEN** every response is 404 with code `NOT_FOUND` and no `errors` property, none contains "Секрет", "Пусто", "Грамматика" or "Глагол", and every record and access is unchanged
+
+#### Scenario: groups/R5-S7 Only active teachers use the lessons of a group
+- **GIVEN** a group of teacher A with a member and a second group of teacher A without members, both holding a course with one lesson open for the group and one closed, a logged-in admin, a logged-in student, a logged-in teacher A whose account is then marked inactive directly in the database, a client with a CSRF cookie and no session, a client with neither session nor CSRF token, and a logged-in teacher B
+- **WHEN** the admin, the student, teacher A and the client with the CSRF cookie each open the closed lesson, close the open one, list the lessons, and do the same with the ids "not-a-uuid", teacher B and the client with neither each open and close without a CSRF token, and teacher B then opens, closes and lists with the token, on the group with the member and on the group without members
+- **THEN** all of the admin's and the student's responses are 403 with code `FORBIDDEN`, all of the deactivated teacher's and the client's are 401 with code `UNAUTHENTICATED` (never 404), teacher B's and the last client's writes without a token are 403 with code `CSRF_INVALID`, teacher B's three requests with the token on each group are 404 with code `NOT_FOUND`, and the records and access are unchanged
+
+#### Scenario: groups/R5-S8 A failure at one member changes nothing
+- **GIVEN** a logged-in teacher A with a group of two members holding a course with the lesson "Greetings" closed and the lesson "Food" open for the group and both members, and the database set to fail the change of the second member's access in id order
+- **WHEN** teacher A opens "Greetings" for the group, and then closes "Food" for the group
+- **THEN** both responses are 500, "Greetings" has no record and no access, and "Food" keeps its record and both accesses
+
+#### Scenario: groups/R5-S9 Opening waits for a one-by-one unassign
+- **GIVEN** a logged-in teacher A with a course recorded for a group with the members "Анна" and "Boris", "Анна" first in id order, and teacher A's user row held locked by another transaction
+- **WHEN** teacher A opens a lesson for the group, the request is seen waiting, and the assignment of "Анна" is deleted in the holding transaction, which commits
+- **THEN** the response is 204, the lesson record is stored, the lesson is open for "Boris", and no access of "Анна" is stored
+
+#### Scenario: groups/R5-S10 Closing waits for the group's deletion
+- **GIVEN** a logged-in teacher A with a lesson open for a group and both its members, and teacher A's user row held locked by another transaction
+- **WHEN** teacher A closes the lesson for the group, the request is seen waiting, and the group is deleted in the holding transaction, which commits
+- **THEN** the response is 404 with code `NOT_FOUND`, both members still have the lesson open, and no record of the group is stored
+
+#### Scenario: groups/R5-S11 Closing one lesson keeps the group's other open lessons
+- **GIVEN** a logged-in teacher A with the course "Литература 9 класс" with the lessons "Басни" and "Пушкин", both recorded as open for the group "Утро" and open for its member "Анна"
+- **WHEN** teacher A closes "Басни" for "Утро" and then lists the lessons for the group
+- **THEN** the close is 204, "Басни" has no record and is closed for "Анна", "Пушкин" keeps its record and "Анна" keeps her access to it, and the list has `open` true for "Пушкин" only
+
+#### Scenario: groups/R5-S12 A course held only by another group of the teacher is not found
+- **GIVEN** a logged-in teacher A with the group "Morning" holding the course "English B1", the group "Evening" holding the course "Maths" with the lesson "Algebra" open for it, and "Anna", a member of "Morning" only, assigned to both courses with "Algebra" open one by one
+- **WHEN** teacher A sends `PUT`, `DELETE` and the list request for "Maths" and "Algebra" on "Morning"
+- **THEN** every response is 404 with code `NOT_FOUND`, and the records of both groups and the access of "Anna" are unchanged
+
+#### Scenario: groups/R5-S13 Closing skips a member unassigned from the course
+- **GIVEN** a logged-in teacher A with a course recorded for the group "Утро" with the members "Анна" and "Борис", both assigned, a lesson of the course opened for the group, and "Борис" then unassigned from the course one by one and not assigned again
+- **WHEN** teacher A closes the lesson for the group
+- **THEN** the close is 204, the lesson is closed for "Анна", the group has no lesson record, and "Борис" still has no assignment and no access
+
+### Requirement: R6 Group membership applies courses and lessons and takes nothing away
+Adding a student to a group SHALL assign its courses and then open its open lessons, keeping existing times and closing nothing; adding a member again applies nothing. A student leaving the group keeps assignments, access and answers, and later group changes skip them. A join is stored whole or not at all. Group writes racing other writes give their normal answers or 401, never 500, and leave no orphan row. A student SHALL NOT read another member's answers or use the R4 and R5 endpoints (403).
+
+#### Scenario: groups/R6-S1 A joiner gets the group's courses and open lessons only
+- **GIVEN** a logged-in teacher A with a group holding "English B1" (lesson "Greetings" open for the group, "Food" and "Travel" closed), "Литература 9 класс" (lesson "Басни Крылова" open) and "Maths" (only the lesson "Algebra", closed), with the member "Борис", assigned only to "English B1" since a time T and with no access; another group "Вечер" of teacher A holding "English B1" with "Travel" open for it and "History" with the lesson "Rome" open for it; the student "Анна", already assigned to "English B1" at T with "Food" open since T and "Travel" not open; and the clock fixed later
+- **WHEN** teacher A adds "Анна" to the group
+- **THEN** the response is 204, "Анна" is assigned to "English B1" since T and to "Литература 9 класс" and "Maths" since the fixed time, "Greetings" and "Басни Крылова" are open for her since the fixed time, "Food" is still open since T, "Travel", "Algebra" and "Rome" are closed for her, she has no assignment to "History", and "Борис" still has only his assignment to "English B1" since T and no access
+
+#### Scenario: groups/R6-S2 A repeated or refused add applies nothing
+- **GIVEN** a logged-in teacher A with the group "Full" of 30 members holding a course with an open lesson, its member "Анна" unassigned from the course one by one, an own student "Boris" outside it, and a student of teacher B
+- **WHEN** teacher A adds to "Full" in turn "Анна", "Boris" and teacher B's student
+- **THEN** the responses are 204, 409 with code `GROUP_FULL` and 404 with code `NOT_FOUND`, and no assignment and no access is stored for any of the three
+
+#### Scenario: groups/R6-S3 Leaving the group or the teacher
+- **GIVEN** a logged-in teacher A with a group holding a course with the open lesson "Greetings" and the closed lesson "Food", and the members "Anna" and "Борис", both with "Greetings" open and a stored answer
+- **WHEN** teacher A removes "Anna" from the group, then closes "Greetings" and opens "Food" for the group, removes "Борис" from their students, and assigns another course to the group
+- **THEN** every response is 204, "Anna" keeps her assignment, "Greetings" open, "Food" closed, her answer and no assignment of the other course, "Борис" has no membership, assignment or access, and the group's course and lesson records are stored
+
+#### Scenario: groups/R6-S4 A failure during a join stores nothing
+- **GIVEN** a logged-in teacher A with a group holding a course with an open lesson, an own student "Анна" outside it, and the database set to fail the lesson access of "Анна"
+- **WHEN** teacher A adds "Анна" to the group
+- **THEN** the response is 500, and no membership, assignment or access of "Анна" is stored
+
+#### Scenario: groups/R6-S5 A member sees nothing of another member
+- **GIVEN** a group of teacher A holding a Russian course with a lesson with an item, open for the group, and the members "Анна" and "Boris" who both saved answers
+- **WHEN** "Boris" reads the lesson and his own answers, reads the teacher's answers of "Анна" for the lesson, and sends each R4 and R5 request for the group, and teacher A then opens the lesson for the group
+- **THEN** the lesson and the answers of "Boris" are 200 and contain neither the name, the id nor the answer of "Анна", every teacher request of "Boris" is 403 with code `FORBIDDEN`, nothing is changed, and teacher A's request is 204
+
+#### Scenario: groups/R6-S6 A join waits for the deletion of one of the group's courses
+- **GIVEN** a logged-in teacher A with a group holding "English B1" and "Литература 9 класс", each with an open lesson, an own student "Анна" outside it, and teacher A's user row held locked by another transaction
+- **WHEN** teacher A adds "Анна" to the group, the request is seen waiting, and "English B1" is deleted in the holding transaction, which commits
+- **THEN** the response is 204, "Анна" is a member, is assigned to "Литература 9 класс" with its open lesson, and has nothing of "English B1"
+
+#### Scenario: groups/R6-S7 Parallel group calls, one-by-one calls and a student removal
+- **GIVEN** a logged-in teacher A with a course with two lessons recorded for the groups "Morning" and "Утро", which share three members, and a further member "Анна" of both
+- **WHEN** teacher A opens, closes and assigns for both groups in opposite order, adds and removes members, opens, closes and unassigns single students, and removes "Анна", all at the same time
+- **THEN** the removal is 204, every other response is 204 or 404 `NOT_FOUND`, none is a 500, and no membership, assignment or access of "Анна" is stored
+
+#### Scenario: groups/R6-S8 Group writes waiting for the teacher's deactivation
+- **GIVEN** a logged-in teacher A with a group with the member "Анна", an own student "Boris" outside it, the group's course "English B1" with the lesson "Greetings" open for the group and "Food" closed, "Анна" assigned to "English B1" with only "Greetings" open for her, a course "Литература 9 класс" that is not the group's, and teacher A's user row held locked by another transaction
+- **WHEN** teacher A assigns "Литература 9 класс" to the group, removes "English B1" from it, opens "Food", closes "Greetings" and adds "Boris", all five requests are seen waiting, and teacher A is marked inactive in the holding transaction, which commits
+- **THEN** all five responses are 401 with code `UNAUTHENTICATED`, and every membership, assignment, access and group record is as before

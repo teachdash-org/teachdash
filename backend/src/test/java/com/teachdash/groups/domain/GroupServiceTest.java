@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 class GroupServiceTest {
 
 	private static GroupService service(int maxPerTeacher, int maxMembers) {
-		return new GroupService(null, null, null, Clock.systemUTC(), maxPerTeacher, maxMembers);
+		return new GroupService(null, null, null, null, null, null, Clock.systemUTC(), maxPerTeacher, maxMembers);
 	}
 
 	private static void assertRefused(int maxPerTeacher, int maxMembers, String property, int value) {

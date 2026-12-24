@@ -96,14 +96,42 @@ public class AnswerRepository {
 				.optional();
 	}
 
+	/** The type of the item as the student sees it: a teacher-only one is not found. No lock: a live draft asks it. */
+	public Optional<String> findVisibleItemTypeUnlocked(UUID lessonId, UUID itemId) {
+		return jdbc.sql("""
+				select i.type
+				from items i
+				join parts p on p.id = i.part_id
+				where i.id = :itemId and p.lesson_id = :lessonId and not i.teacher_only
+				""")
+				.param("itemId", itemId)
+				.param("lessonId", lessonId)
+				.query(String.class)
+				.optional();
+	}
+
+	/** Teacher-only items included: the teacher's reset works on them. */
 	public Optional<AnswerableItem> findItemInLesson(UUID lessonId, UUID itemId) {
+		return lockItemInLesson(lessonId, itemId, false);
+	}
+
+	/**
+	 * The item as the student sees it: a teacher-only one is not found. The flag is tested by the locking select, so a
+	 * concurrent change of it is seen once the lock is granted.
+	 */
+	public Optional<AnswerableItem> findVisibleItemInLesson(UUID lessonId, UUID itemId) {
+		return lockItemInLesson(lessonId, itemId, true);
+	}
+
+	private Optional<AnswerableItem> lockItemInLesson(UUID lessonId, UUID itemId, boolean visibleOnly) {
 		return jdbc.sql("""
 				select i.id, i.type, i.title, i.version, i.payload::text as payload
 				from items i
 				join parts p on p.id = i.part_id
-				where i.id = :itemId and p.lesson_id = :lessonId
+				where i.id = :itemId and p.lesson_id = :lessonId and not (:visibleOnly and i.teacher_only)
 				for key share of i
 				""")
+				.param("visibleOnly", visibleOnly)
 				.param("itemId", itemId)
 				.param("lessonId", lessonId)
 				.query((rs, rowNum) -> new AnswerableItem(
@@ -163,14 +191,26 @@ public class AnswerRepository {
 				.update();
 	}
 
+	/** Teacher-only items included: the teacher's lesson reset deletes their answers too. */
 	public List<UUID> findAnsweredItemIdsOfLesson(UUID studentId, UUID lessonId) {
+		return answeredItemIds(studentId, lessonId, false);
+	}
+
+	/** The answered items the student sees: teacher-only ones are left out. */
+	public List<UUID> findAnsweredVisibleItemIdsOfLesson(UUID studentId, UUID lessonId) {
+		return answeredItemIds(studentId, lessonId, true);
+	}
+
+	private List<UUID> answeredItemIds(UUID studentId, UUID lessonId, boolean visibleOnly) {
 		return jdbc.sql("""
 				select a.item_id
 				from answers a
 				join items i on i.id = a.item_id
 				join parts p on p.id = i.part_id
 				where a.student_id = :studentId and p.lesson_id = :lessonId
+				    and not (:visibleOnly and i.teacher_only)
 				""")
+				.param("visibleOnly", visibleOnly)
 				.param("studentId", studentId)
 				.param("lessonId", lessonId)
 				.query(UUID.class)

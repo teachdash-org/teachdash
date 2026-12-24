@@ -588,11 +588,6 @@ test.each([
     banner: en.studentLesson.sendFailed,
   },
   {
-    name: '409',
-    response: () => problem(409, 'HOMEWORK_LOCKED'),
-    banner: en.studentLesson.locked,
-  },
-  {
     name: '413',
     response: () => problem(413, 'FILE_TOO_LARGE'),
     banner: en.studentLesson.tooLarge,
@@ -631,6 +626,22 @@ test.each([
     expect(screen.queryByRole('alert')).toBeNull()
   },
 )
+
+test('[web-item-reorder/R5-S8] 409 is the locked state of the frame, with no banner; the lines stay and no entry is marked', async () => {
+  backend({ [PUT]: () => problem(409, 'HOMEWORK_LOCKED') })
+  await open()
+  place(0, ...ORDER[0]!)
+  place(1, ...ORDER[1]!)
+
+  pressSend()
+
+  const line = await screen.findByText(en.studentLesson.locked)
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(invalid()).toEqual([false, false])
+  expect(lines().map(texts)).toEqual(ORDER)
+  expect(screen.queryByRole('button', { name: 'Send' })).toBeNull()
+  expect(document.activeElement).toBe(line.closest('[tabindex="-1"]'))
+})
 
 test('[web-item-reorder/R5-S8] A 404 on send and on the re-read of the lesson shows the not-available state', async () => {
   let lesson = 0

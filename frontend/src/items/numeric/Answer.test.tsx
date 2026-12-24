@@ -188,7 +188,6 @@ test('[web-item-numeric/R5-S10] A 400 at the answer is the changed-item banner a
 
 test('[web-item-numeric/R5-S10] A locked answer, a too large body, any other failure and a network error are the frame banners', async () => {
   const runs: [Handler, string][] = [
-    [() => problem(409, 'HOMEWORK_LOCKED'), en.studentLesson.locked],
     [() => problem(413, 'FILE_TOO_LARGE'), en.studentLesson.tooLarge],
     [() => problem(500, 'INTERNAL_ERROR'), en.studentLesson.sendFailed],
     [
@@ -214,6 +213,25 @@ test('[web-item-numeric/R5-S10] A locked answer, a too large body, any other fai
     view.unmount()
     fetchMock.mockReset()
   }
+
+  // the 409 run is the locked state of web-student-content R8-S8, with no banner
+  backend({ [PUT]: () => problem(409, 'HOMEWORK_LOCKED') })
+  const view = open()
+  await ready()
+  await fillAll()
+  send().focus()
+
+  fireEvent.click(send())
+
+  const line = await screen.findByText(en.studentLesson.locked)
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(fields().map((field) => field.value)).toEqual(['58', '-0,5', '5'])
+  expect(document.querySelector('[aria-invalid="true"]')).toBeNull()
+  expect(screen.queryByText(en.items.numeric.unitErrors.number)).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Send' })).toBeNull()
+  expect(document.activeElement).toBe(line.closest('[tabindex="-1"]'))
+  view.unmount()
+  fetchMock.mockReset()
 })
 
 test('[web-item-numeric/R5-S10] A 404 on send reads the lesson again and shows the generic banner when the item is still there', async () => {

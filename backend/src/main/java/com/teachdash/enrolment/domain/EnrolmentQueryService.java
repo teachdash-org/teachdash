@@ -31,6 +31,11 @@ public class EnrolmentQueryService {
 				assignments.countStudents(teacherId, pattern));
 	}
 
+	/** All students assigned to the teacher. */
+	public long countStudents(UUID teacherId) {
+		return assignments.countStudents(teacherId, null);
+	}
+
 	public UserSummary studentOfTeacher(UUID teacherId, UUID studentId) {
 		return assignments.findStudent(teacherId, studentId)
 				.orElseThrow(ApiException::notFound);

@@ -18,11 +18,14 @@ import {
   listMyLessons,
   type StudentLesson,
 } from '../api/studentCourses'
+import { getMyProgress, type StudentProgress } from '../api/progress'
 import { useAuth } from '../auth/AuthProvider'
 import { FrameBanner } from '../ui/AppFrame'
 import { ErrorWithRetry } from '../ui/ErrorWithRetry'
 import { focusUnmoved } from '../ui/focusUnmoved'
 import { Page, PageIntro } from '../ui/Page'
+import { ProgressCounts } from '../ui/ProgressCounts'
+import { ProgressTotal } from '../ui/ProgressTotal'
 import { ShortLinkList, ShortLinkStatusRow } from '../ui/ShortLinkList'
 import { StatusMessage } from '../ui/StatusMessage'
 import { Text } from '../ui/Text'
@@ -70,6 +73,17 @@ function CourseLessons({ courseId }: { courseId: string }) {
   const intro = useRef<HTMLDivElement>(null)
   const mounted = useRef(false)
   const loadSeq = useRef(0)
+  // The progress has its own request and sequence: it never changes the list's states. It is
+  // shown only while the list is.
+  const [progress, setProgress] = useState<
+    | { kind: 'loading' }
+    | { kind: 'ready'; data: StudentProgress }
+    | { kind: 'failed' }
+  >({ kind: 'loading' })
+  const [progressRetrying, setProgressRetrying] = useState(false)
+  const [progressSettled, setProgressSettled] = useState<'title' | 'retry'>()
+  const progressRetry = useRef<HTMLButtonElement>(null)
+  const progressSeq = useRef(0)
 
   // Only the newest load may change the state, and none after unmount.
   const load = useCallback(
@@ -109,6 +123,41 @@ function CourseLessons({ courseId }: { courseId: string }) {
     }
   }, [load])
 
+  // The progress is asked for in the same moment as the lessons, and again with the list's
+  // retry or alone with its own retry. Only the newest answer counts.
+  const loadProgress = useCallback(
+    async (isRetry: boolean) => {
+      const seq = ++progressSeq.current
+      if (isRetry) {
+        setProgressRetrying(true)
+      }
+      let next: typeof progress
+      try {
+        next = { kind: 'ready', data: await getMyProgress(courseId) }
+      } catch {
+        next = { kind: 'failed' }
+      }
+      if (!mounted.current || seq !== progressSeq.current) return
+      setProgressRetrying(false)
+      setProgress(next)
+      setProgressSettled(
+        isRetry ? (next.kind === 'failed' ? 'retry' : 'title') : undefined,
+      )
+    },
+    [courseId],
+  )
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- initial fetch
+    void loadProgress(false)
+  }, [loadProgress])
+
+  useLayoutEffect(() => {
+    if (!focusUnmoved(progressRetry.current)) return
+    if (progressSettled === 'title') title.current?.focus()
+    if (progressSettled === 'retry') progressRetry.current?.focus()
+  }, [progressSettled])
+
   // The title lookup runs beside the lessons request and only fills the h1; its failure
   // is not shown and it never holds the list.
   useEffect(() => {
@@ -132,6 +181,45 @@ function CourseLessons({ courseId }: { courseId: string }) {
     ? t('lessons.pageTitleFallback')
     : (fromState ?? lookedUp ?? t('lessons.pageTitleFallback'))
   const showList = !notFound && !loadError && lessons && lessons.length > 0
+  const words = {
+    correct: t('studentLesson.result.correct'),
+    wrong: t('studentLesson.result.wrong'),
+    unchecked: t('studentLesson.result.unchecked'),
+    unanswered: t('courseProgress.unanswered'),
+  }
+  // The list's own open state decides which row has counts, whatever the entry says.
+  const countsById = new Map<string, StudentProgress['lessons'][number]>()
+  if (progress.kind === 'ready') {
+    for (const entry of progress.data.lessons) {
+      countsById.set(entry.lessonId, entry)
+    }
+  }
+
+  function rowCounts(lesson: StudentLesson) {
+    const entry = lesson.open ? countsById.get(lesson.id) : undefined
+    if (
+      !entry ||
+      entry.answerable === undefined ||
+      entry.answerable <= 0 ||
+      entry.correct === undefined ||
+      entry.wrong === undefined ||
+      entry.unchecked === undefined ||
+      entry.unanswered === undefined
+    ) {
+      return undefined
+    }
+    return (
+      <ProgressCounts
+        counts={{
+          correct: entry.correct,
+          wrong: entry.wrong,
+          unchecked: entry.unchecked,
+          unanswered: entry.unanswered,
+        }}
+        words={words}
+      />
+    )
+  }
 
   return (
     <Page layout="home">
@@ -168,13 +256,36 @@ function CourseLessons({ courseId }: { courseId: string }) {
             retryRef={retryButton}
             onRetry={() => {
               setSettled(undefined)
+              setProgress({ kind: 'loading' })
               void load(true)
+              void loadProgress(false)
             }}
           />
         ) : lessons === undefined ? (
           <Text>{t('ui.loading')}</Text>
         ) : lessons.length === 0 ? (
           <Text>{t('studentLessons.empty')}</Text>
+        ) : showList ? (
+          progress.kind === 'loading' ? (
+            <Text>{t('courseProgress.loading')}</Text>
+          ) : progress.kind === 'failed' ? (
+            <ErrorWithRetry
+              message={t('courseProgress.loadFailed')}
+              retryVariant="secondary"
+              busy={progressRetrying}
+              retryRef={progressRetry}
+              onRetry={() => {
+                setProgressSettled(undefined)
+                void loadProgress(true)
+              }}
+            />
+          ) : progress.data.total.answerable > 0 ? (
+            <ProgressTotal
+              label={t('courseProgress.total.student')}
+              counts={progress.data.total}
+              words={words}
+            />
+          ) : null
         ) : null}
       </PageIntro>
       {showList ? (
@@ -198,6 +309,7 @@ function CourseLessons({ courseId }: { courseId: string }) {
                     }
                   : undefined
               }
+              counts={rowCounts(lesson)}
               state={t(
                 lesson.open
                   ? 'lessonAccess.state.open'
