@@ -757,13 +757,13 @@ test.describe('R6 the result of each item', () => {
     await putAnswer(page, seed, 0, seed.lessons[0].itemIds[0], ['kitty', 'dog'])
     await asTeacher(page, seed)
     await page.setViewportSize({ width: 1280, height: 800 })
-    // the `voice-recording` item has no registry entry; the answers request is served by
+    // the `photo-answer` item has no registry entry; the answers request is served by
     // `page.route` with the real gap-fill entry kept next to it
     await answersRoute(page, seed, async (route) => {
       const real = (await (await route.fetch()).json()) as unknown[]
       await route.fulfill(
         entries(
-          unchecked('v1', 'voice-recording', 'Describe your room', {
+          unchecked('v1', 'photo-answer', 'Describe your room', {
             answer: 'A small room with a green door.',
           }),
           ...real,
@@ -1678,7 +1678,7 @@ test.describe('R6 the data cases and the content language', () => {
       await answersRoute(page, seed, (route) =>
         route.fulfill(
           entries(
-            unchecked('a', 'voice-recording', null),
+            unchecked('a', 'photo-answer', null),
             unchecked('b', 'free-text', ''),
             unchecked('c', 'x-unknown', null),
             unchecked('d', 'free-text', 'Describe your room'),
@@ -1692,8 +1692,8 @@ test.describe('R6 the data cases and the content language', () => {
       await openResults(page, seed, 0, copy)
       const names =
         lang === 'ru'
-          ? ['Запись голоса', 'Письменный ответ', 'Другой элемент']
-          : ['Voice recording', 'Written answer', 'Other item']
+          ? ['Ответ фотографией', 'Письменный ответ', 'Другой элемент']
+          : ['Photo answer', 'Written answer', 'Other item']
       const headings = page.getByRole('heading', { level: 2 })
       await expect(headings).toHaveText([...names, 'Describe your room'])
       for (const text of await headings.allInnerTexts()) {
