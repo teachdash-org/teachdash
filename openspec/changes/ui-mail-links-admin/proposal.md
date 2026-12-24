@@ -15,7 +15,7 @@ Unattended run (orchestrator mode). Sources: `.agents/reports/ui-mail-links-admi
 
 - **D1 (routine)** Send again, while running, is natively disabled with the label "Sending…", `aria-busy="true"` and an unchanged width (its own rule in R8-S4, see D14); focus goes back to Send again when its request ends.
 - **D2 (routine)** Both notice buttons are secondary; there is no primary one.
-- **D3 (routine; adds a success line the issue does not name)** The notice appearing is announced by its own always-rendered live status (not the page status, which every failed load clears). Each successful Send again is shown and announced as "The link was sent again." («Ссылка отправлена ещё раз.»), cleared and set again on a repeat.
+- **D3 (routine; adds a success line the issue does not name)** The notice appearing is announced by a page-level always-rendered live announcement region outside the notice (not the page status, which every failed load clears). Each successful Send again is shown and announced as "The link was sent again." («Ссылка отправлена ещё раз.»), cleared and set again on a repeat.
 - **D4 (routine)** Errors show below the button row: 429 RATE_LIMITED is a danger alert with the translated rate-limit text, no retry button, both buttons stay; any other error uses the existing `ErrorWithRetry` ("Try again" repeats Send again).
 - **D5 (routine)** Copy: one paragraph with the issue's sentence verbatim (en) and the Russian text of R8-S1; keys `mailedLink.*` (`text`, `sendAgain`, `sending`, `close`, `sentAgain`, `announce`).
 - **D6 (engineer must look; deviates from the issue, which gives the notice Send again)** A create answer with `mailedTo` and no usable `id` shows the notice with Close only, since no teacher exists to send again to (R8-S8).
