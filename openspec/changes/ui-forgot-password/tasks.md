@@ -2,11 +2,11 @@ Every task lands its tests with "[<scenario ID>]" at the start of the title. `PO
 
 ## 1. Forgot-password page (frontend/)
 
-- [ ] 1.1 The reset request under `api/` (success on status 202 only, no body read), `pages/ForgotPasswordPage.tsx` and the route `/forgot-password` in the `PublicFrame` behind `AnonymousOnly`; the `PublicFrame` comment; i18n `forgotPassword.*` (en, ru)
-- [ ] 1.2 Tests [web-auth/R9-S1] to [web-auth/R9-S10], [web-auth/R9-S12] to [web-auth/R9-S15], and the run of [web-auth/R9-S11] that opens the page by its URL (with its Back)
-- [ ] 1.3 Tests [web-auth/R9-S16] and [web-client/R43-S10] in Playwright at 1280 and 360; new tests for the `/forgot-password` runs of [web-client/R20-S1] and [web-client/R20-S3], the existing tests of these IDs unchanged
-- [ ] 1.4 Existing tests (D13): `styles/cssRules.test.ts` `[web-client/R27-S9]` gets `pages/ForgotPasswordPage.tsx`, count 1, and the comment names it; `i18n/busyLabels.test.ts` gets `forgotPassword.submitting`; no assertion removed
-- [ ] 1.5 `.agents/design/design-code.md` "Components/Login and set-password" names `/forgot-password` (D15); run `scripts/check-design-index`
+- [x] 1.1 The reset request under `api/` (success on status 202 only, no body read), `pages/ForgotPasswordPage.tsx` and the route `/forgot-password` in the `PublicFrame` behind `AnonymousOnly`; the `PublicFrame` comment; i18n `forgotPassword.*` (en, ru)
+- [x] 1.2 Tests [web-auth/R9-S1] to [web-auth/R9-S10], [web-auth/R9-S12] to [web-auth/R9-S15], and the run of [web-auth/R9-S11] that opens the page by its URL (with its Back)
+- [x] 1.3 Tests [web-auth/R9-S16] and [web-client/R43-S10] in Playwright at 1280 and 360; new tests for the `/forgot-password` runs of [web-client/R20-S1] and [web-client/R20-S3], the existing tests of these IDs unchanged
+- [x] 1.4 Existing tests (D13): `styles/cssRules.test.ts` `[web-client/R27-S9]` gets `pages/ForgotPasswordPage.tsx`, count 1, and the comment names it; `i18n/busyLabels.test.ts` gets `forgotPassword.submitting`; no assertion removed
+- [x] 1.5 `.agents/design/design-code.md` "Components/Login and set-password" names `/forgot-password` (D15); run `scripts/check-design-index`
 
 Slice run: Vitest for the new page and the CSS, copy and language tests, then targeted Playwright (desktop-chromium, `--grep-invert zshots`, `--workers=2`, no lock) for the new spec.
 

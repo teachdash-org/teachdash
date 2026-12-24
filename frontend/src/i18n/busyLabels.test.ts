@@ -5,6 +5,7 @@ import ru from './ru.json'
 
 const BUSY_KEYS = [
   'login.submitting',
+  'forgotPassword.submitting',
   'setPassword.submitting',
   'profile.saving',
   'profile.changingPassword',

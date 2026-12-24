@@ -135,6 +135,14 @@
     "tooShort": "The password must be at least 8 characters.",
     "tooLong": "The password is too long (at most 72 bytes)."
   },
+  "forgotPassword": {
+    "title": "Reset your password",
+    "intro": "Enter your account email to get a link for a new password.",
+    "submit": "Send link",
+    "submitting": "Sending…",
+    "sent": "If this address has an account, a link is on its way.",
+    "sentTo": "Address: {{email}}"
+  },
   "setPassword": {
     "title": "Set your password",
     "password": "New password",
