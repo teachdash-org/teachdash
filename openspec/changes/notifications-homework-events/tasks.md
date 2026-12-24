@@ -17,13 +17,14 @@ One test per scenario with `@DisplayName("[<ID>] ...")`, in `com.teachdash.notif
 
 ## 3. Production code (backend)
 
-- [ ] 3.1 The six types; `ANSWER_CHECKED` and `ANSWER_COMMENTED` in the verdict and comment services with the stored value returned by the locking lookup (design D4); verify `R5-S3`..`R5-S6`
-- [ ] 3.2 `HOMEWORK_ASSIGNED`, `HOMEWORK_RETURNED` and `HOMEWORK_COMPLETED` in `HomeworkService` (design D2, D5); verify `R5-S1`, `R5-S2`, `R5-S7`..`R5-S11`
-- [ ] 3.3 The send: the teacher's lock first, then `HOMEWORK_SENT` (design D3); verify `R4-S1`..`R4-S6`
-- [ ] 3.4 Run the full backend suite, `spotlessCheck` and `scripts/check-scenario-coverage.sh`; all pass with no existing test changed
-- [ ] 3.5 Mutation checks, each applied alone, the named test turns red, then reverted:
+- [x] 3.1 The six types; `ANSWER_CHECKED` and `ANSWER_COMMENTED` in the verdict and comment services with the stored value returned by the locking lookup (design D4); verify `R5-S3`..`R5-S6`
+- [x] 3.2 `HOMEWORK_ASSIGNED`, `HOMEWORK_RETURNED` and `HOMEWORK_COMPLETED` in `HomeworkService` (design D2, D5); verify `R5-S1`, `R5-S2`, `R5-S7`..`R5-S11`
+- [x] 3.3 The send: the teacher's lock first, then `HOMEWORK_SENT` (design D3); verify `R4-S1`..`R4-S6`
+- [x] 3.4 Run the full backend suite, `spotlessCheck` and `scripts/check-scenario-coverage.sh`; all pass with no existing test changed
+- [x] 3.5 Mutation checks, each applied alone, the named test turns red, then reverted:
   - no teacher lock in the send -> `R4-S6`
-  - no teacher lock in `lockWrite`, in the create or in `lockAndFind` -> `R5-S11`
+  - no teacher lock in `lockWrite`, in the create or in `lockAndFind` -> `R5-S11` (all three in pass 1; with the finished code `lockWrite` re-run)
+  - the stored verdict or comment read before the locks -> `R5-S10`
   - no comparison with the stored verdict or comment -> `R5-S3`, `R5-S4`
   - a null `title` or `dueDate` key left out -> `R5-S1`
   - (an `add` placed before a 409 check is no mutation: the rollback hides it)
