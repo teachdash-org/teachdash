@@ -9,6 +9,7 @@ import {
   type FocusEvent,
   type ReactNode,
   type Ref,
+  type RefObject,
 } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Item } from '../api/items'
@@ -29,6 +30,7 @@ import {
   PREVIEW_DEBOUNCE_MS,
   useDebouncedCallback,
 } from './useDebouncedCallback'
+import { useHeldFocus, type HeldFocus } from './useHeldFocus'
 import styles from './EditorPane.module.css'
 
 // The id of the head's title: the target of the skip links of the outline.
@@ -618,6 +620,7 @@ export function EditorPane({
   headingRef,
   titleRef,
   notice,
+  heldFocusRef,
 }: {
   view: EditorView
   actions?: EditorActions
@@ -628,6 +631,8 @@ export function EditorPane({
   titleRef?: Ref<HTMLInputElement>
   // An alert directly under the head, `--space-inline` below it (a failed move, M4).
   notice?: ReactNode
+  // Where the focused control waits while the pane is mounted anew (`useHeldFocus`).
+  heldFocusRef?: RefObject<HeldFocus | undefined>
 }) {
   const { t } = useTranslation()
   const types = use(ItemTypesContext)
@@ -642,6 +647,11 @@ export function EditorPane({
   // A press that is under way (down, not yet up): the focus it gives a field must not scroll
   // the page before the click lands.
   const pressing = useRef(false)
+  useHeldFocus(
+    sectionRef,
+    view.kind === 'item' ? view.item.id : undefined,
+    heldFocusRef,
+  )
   useEffect(() => {
     if (!phone) return
     function recordField() {

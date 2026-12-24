@@ -1833,6 +1833,78 @@ test('[web-content-items/R8-S11] "Keep editing" and Escape keep the changes with
   }
 })
 
+test('[web-content-items/R1-S46] The editor keeps focus and the caret when the window crosses 64rem, on the Title field and on "Close item"', async ({
+  page,
+}) => {
+  const runs = [
+    [1100, 1000],
+    [1000, 1100],
+  ] as const
+  const titleIn = () =>
+    editorOf(page).getByRole('textbox', {
+      name: en.items.editor.titleLabel,
+    })
+  const selection = () =>
+    titleIn().evaluate((el) => {
+      const field = el as HTMLInputElement
+      return [field.selectionStart, field.selectionEnd]
+    })
+  for (const [from, to] of runs) {
+    const run = `${from} to ${to}`
+    // given focus in the Title field with the caret in the middle of the typed text
+    await openEditor(page, from, 'en')
+    await titleIn().fill('Typed title')
+    await titleIn().evaluate((el) =>
+      (el as HTMLInputElement).setSelectionRange(3, 3),
+    )
+    await expect(titleIn(), run).toBeFocused()
+    const opened = await titleIn().elementHandle()
+    const requests: string[] = []
+    const record = (request: { url(): string }) => requests.push(request.url())
+    page.on('request', record)
+
+    // when the window crosses 64rem
+    await page.setViewportSize({ width: to, height: 800 })
+    await expect
+      .poll(() => opened!.evaluate((el) => el.isConnected), run)
+      .toBe(false)
+
+    // then the new field holds the focus, the text and the caret, with no request or dialog
+    await expect(titleIn(), run).toBeFocused()
+    await expect(titleIn(), run).toHaveValue('Typed title')
+    expect(await selection(), run).toEqual([3, 3])
+    expect(requests, run).toEqual([])
+    await expect(dialogOf(page), run).toHaveCount(0)
+    page.off('request', record)
+
+    // and "Close item" of the gone state keeps the focus across the same switch
+    await page.route(
+      '**/api/teacher/courses/c1/lessons/l1/parts/p1/items/i1',
+      (route) =>
+        route.fulfill({
+          status: 404,
+          contentType: 'application/problem+json',
+          json: { status: 404, code: 'NOT_FOUND' },
+        }),
+    )
+    await page.setViewportSize({ width: from, height: 800 })
+    await editorOf(page)
+      .getByRole('button', { name: en.items.editor.save, exact: true })
+      .click()
+    const close = editorOf(page).getByRole('button', {
+      name: en.items.editor.gone.close,
+    })
+    await expect(close, run).toBeFocused()
+    const shown = await close.elementHandle()
+    await page.setViewportSize({ width: to, height: 800 })
+    await expect
+      .poll(() => shown!.evaluate((el) => el.isConnected), run)
+      .toBe(false)
+    await expect(close, run).toBeFocused()
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
+  }
+})
+
 // Task 3.1 added the next Save's version; task 6.1 added the preview check.
 test('[web-content-items/R8-S12] "Discard changes" returns the form and the preview to the saved version with focus on the Title field and sends nothing', async ({
   page,

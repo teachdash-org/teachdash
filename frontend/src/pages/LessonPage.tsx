@@ -51,6 +51,7 @@ import {
   type EditorView,
   type SaveErrors,
 } from '../ui/EditorPane'
+import type { HeldFocus } from '../ui/useHeldFocus'
 import { BuilderBody, Page } from '../ui/Page'
 import { ItemPicker, useItemPicker } from '../ui/ItemPicker'
 import { ItemsBody } from '../ui/ItemRows'
@@ -1068,6 +1069,12 @@ function LessonView({
   // The times the draft was set back to the saved version: the preview then shows it at once
   // (design.md decision 7).
   const [draftResets, setDraftResets] = useState(0)
+  // The editor's focused control while the pane is mounted anew by the window crossing
+  // 64rem (`useHeldFocus`). The new pane reads it before this empties it.
+  const heldFocus = useRef<HeldFocus>(undefined)
+  useLayoutEffect(() => {
+    heldFocus.current = undefined
+  })
   // The draft, the gone state and the parts as last rendered, for answers that arrive later.
   const latestDraft = useRef(itemDraft)
   const latestGone = useRef(openGone)
@@ -2912,6 +2919,7 @@ function LessonView({
             titleRef={titleInput}
             actions={editorActions}
             notice={moveNotice}
+            heldFocusRef={heldFocus}
           />
         ) : undefined
       }
@@ -3054,6 +3062,7 @@ function LessonView({
             titleRef={titleInput}
             actions={editorActions}
             notice={moveNotice}
+            heldFocusRef={heldFocus}
           />
         ) : notFound ? (
           <>

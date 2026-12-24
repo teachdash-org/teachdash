@@ -20,8 +20,8 @@ Frontend only: no "Failing tests" section. In every slice the new tests are writ
 
 ## 3. Focus across 64rem (#963)
 
-- [ ] 3.1 Add failing tests `[web-content-items/R1-S46]`, `R1-S47`, `R1-S48` and `R1-S49` (each title starting with its full ID) in `frontend/src/pages/ItemEditor.test.tsx` with `setWide` in both directions (caret and selection, a repeated row field, Up, Delete, heading, "Close item", "Keep the current audio", the numeric "Remove question 2?" dialog, the skip link, the "Discard changes?" dialog), plus a unit test of the restore for the heading fallback (no Title field), and one desktop Playwright test `[web-content-items/R1-S46]` in `frontend/e2e/items.spec.ts` with `setViewportSize` 1100 <-> 1000 (title caret and "Close item"). Verify: the R1-S46 and R1-S47 runs fail with focus on `<body>`; R1-S48 and R1-S49 guard present behaviour.
-- [ ] 3.2 Implement design decision 7 in `ui/EditorPane.tsx` and `LessonPage.tsx`. Verify: 3.1 green; `[web-content-items/R8-S11]`, `R1-S37`, `R8-S33` and `ui/EditorPane.test.tsx` stay green.
+- [x] 3.1 Add failing tests `[web-content-items/R1-S46]`, `R1-S47`, `R1-S48` and `R1-S49` (each title starting with its full ID) in `frontend/src/pages/ItemEditor.test.tsx` with `setWide` in both directions (caret and selection, a repeated row field, Up, Delete, heading, "Close item", "Keep the current audio", the numeric "Remove question 2?" dialog, the skip link, the "Discard changes?" dialog), plus a unit test of the restore for the heading fallback (no Title field), and one desktop Playwright test `[web-content-items/R1-S46]` in `frontend/e2e/items.spec.ts` with `setViewportSize` 1100 <-> 1000 (title caret and "Close item"). Verify: the R1-S46 and R1-S47 runs fail with focus on `<body>`; R1-S48 and R1-S49 guard present behaviour.
+- [x] 3.2 Implement design decision 7 in `ui/EditorPane.tsx` and `LessonPage.tsx`. Verify: 3.1 green; `[web-content-items/R8-S11]`, `R1-S37`, `R8-S33` and `ui/EditorPane.test.tsx` stay green.
 
 ## 4. Preview title (#957)
 

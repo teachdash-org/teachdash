@@ -640,3 +640,23 @@ test('[web-content-items/R10-S9] A field that takes the focus on a pointer press
     Element.prototype.scrollIntoView = original
   }
 })
+
+test('A held focus whose control is gone from a pane with no Title field goes to the heading', () => {
+  // given a held focus on a control the pane does not have; a type with no entry has no form
+  const held = {
+    current: { itemId: 'i2', control: undefined },
+  }
+
+  // when the pane is mounted with focus on the page
+  render(
+    <EditorPane
+      view={shown({ item: item({ type: 'unknown-type' }) })}
+      heldFocusRef={held}
+    />,
+  )
+
+  // then
+  expect(document.activeElement).toBe(
+    within(pane()).getByRole('heading', { level: 2 }),
+  )
+})

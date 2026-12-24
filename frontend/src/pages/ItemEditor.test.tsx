@@ -2610,3 +2610,255 @@ test('[web-content-items/R1-S45] An items list answer of another part leaves the
   // then the alert of "Vocabulary" stays
   expect(goneNotice()).toBeTruthy()
 })
+
+// Focus when the window crosses 64rem (R1-S46 to R1-S49): the editor is unmounted and mounted
+// again, in the pane from 64rem and as the editor view below it.
+const theoryOf = (id: string, position: number) =>
+  item(id, 'theory', { text: `Hello, ${id}` }, { position })
+const threeTheory = () => [
+  theoryOf('i1', 1),
+  theoryOf('i2', 2),
+  theoryOf('i3', 3),
+]
+
+async function openAt(
+  wideStart: boolean,
+  items: unknown[] = threeTheory(),
+  routes: Record<string, Route> = {},
+) {
+  setWide(wideStart)
+  backend(items, undefined, routes)
+  open('?item=i2')
+  await waitFor(() => expect(titleField()).toBeTruthy())
+}
+
+const cross = () =>
+  act(() => setWide(!window.matchMedia('(min-width: 64rem)').matches))
+
+const headButton = (word: RegExp) =>
+  within(pane()).getByRole('button', { name: word }) as HTMLButtonElement
+
+const starts = [
+  ['narrowed', true],
+  ['widened', false],
+] as const
+
+test.each(starts)(
+  '[web-content-items/R1-S46] The editor keeps focus and the caret when the window is %s across 64rem: the Title field',
+  async (_run, wideStart) => {
+    // given focus in the Title field with the caret in the middle of the typed text
+    await openAt(wideStart)
+    fireEvent.change(titleField(), { target: { value: 'Typed title' } })
+    titleField().focus()
+    titleField().setSelectionRange(3, 3)
+    const sent = fetchMock.mock.calls.length
+
+    // when the window crosses 64rem
+    cross()
+
+    // then the same field holds the focus, the text and the caret, with no request or dialog
+    expect(document.activeElement).toBe(titleField())
+    expect(titleField().value).toBe('Typed title')
+    expect(titleField().selectionStart).toBe(3)
+    expect(titleField().selectionEnd).toBe(3)
+    expect(fetchMock.mock.calls.length).toBe(sent)
+    expect(screen.queryByRole('dialog')).toBeNull()
+  },
+)
+
+test.each(starts)(
+  '[web-content-items/R1-S46] The textarea "Text" keeps the focus and the selected range when %s',
+  async (_run, wideStart) => {
+    // given a text range selected in "Text"
+    await openAt(wideStart)
+    textArea().focus()
+    textArea().setSelectionRange(1, 4, 'backward')
+
+    // when the window crosses 64rem
+    cross()
+
+    // then
+    expect(document.activeElement).toBe(textArea())
+    expect([
+      textArea().selectionStart,
+      textArea().selectionEnd,
+      textArea().selectionDirection,
+    ]).toEqual([1, 4, 'backward'])
+  },
+)
+
+test.each(starts)(
+  '[web-content-items/R1-S46] The "Left" field of the second pair keeps the focus, not the first, when %s',
+  async (_run, wideStart) => {
+    // given a matching item of two pairs
+    await openAt(wideStart, [
+      theoryOf('i1', 1),
+      item(
+        'i2',
+        'matching',
+        {
+          pairs: [
+            { left: 'cat', right: 'кот' },
+            { left: 'dog', right: 'пёс' },
+          ],
+        },
+        { position: 2 },
+      ),
+    ])
+    const lefts = () =>
+      within(pane())
+        .getAllByRole('textbox')
+        .filter((field) =>
+          ['cat', 'dog'].includes((field as HTMLInputElement).value),
+        )
+    lefts()[1].focus()
+
+    // when the window crosses 64rem
+    cross()
+
+    // then
+    expect(document.activeElement).toBe(lefts()[1])
+  },
+)
+
+test.each(
+  starts.flatMap(([run, wideStart]) =>
+    (['Up', 'Delete', 'heading'] as const).map(
+      (control) => [control, run, wideStart] as const,
+    ),
+  ),
+)(
+  '[web-content-items/R1-S46] The head keeps the focus on %s when %s',
+  async (control, _run, wideStart) => {
+    // given focus in the editor's head
+    await openAt(wideStart)
+    const target = () =>
+      control === 'heading'
+        ? within(pane()).getByRole('heading', { level: 2 })
+        : headButton(new RegExp(`^${control}:`))
+    target().focus()
+
+    // when the window crosses 64rem
+    cross()
+
+    // then
+    expect(document.activeElement).toBe(target())
+  },
+)
+
+test.each(starts)(
+  '[web-content-items/R1-S46] "Close item" of the gone state keeps the focus when %s',
+  async (_run, wideStart) => {
+    // given a Save answered 404, with focus on "Close item"
+    await openAt(wideStart, threeTheory(), {
+      [`PATCH ${itemsPath}/i2`]: () => problem(404),
+    })
+    fireEvent.change(textArea(), { target: { value: 'Typed' } })
+    await saveGone()
+    closeItemButton().focus()
+
+    // when the window crosses 64rem
+    cross()
+
+    // then
+    expect(document.activeElement).toBe(closeItemButton())
+  },
+)
+
+test('[web-content-items/R1-S47] "Keep the current audio" goes with the switch and the Title field takes the focus', async () => {
+  // given an audio item with "Replace" pressed and focus on "Keep the current audio"
+  await openAt(true, [
+    theoryOf('i1', 1),
+    item(
+      'i2',
+      'audio',
+      { mediaId: '11111111-1111-1111-1111-111111111111' },
+      { position: 2 },
+    ),
+  ])
+  fireEvent.click(within(pane()).getByRole('button', { name: /^Replace/ }))
+  within(pane()).getByRole('button', { name: en.items.audio.keep }).focus()
+
+  // when the window is narrowed
+  cross()
+
+  // then the button is gone and the focus is on the Title field
+  expect(
+    within(pane()).queryByRole('button', { name: en.items.audio.keep }),
+  ).toBeNull()
+  expect(document.activeElement).toBe(titleField())
+})
+
+test('[web-content-items/R1-S47] The "Remove question 2?" dialog goes with the switch, both questions stay and the Title field takes the focus', async () => {
+  // given a numeric item with the removal dialog open, focus on "Keep question"
+  await openAt(true, [
+    theoryOf('i1', 1),
+    item(
+      'i2',
+      'numeric',
+      {
+        questions: [
+          { text: 'Two plus two', answer: '4' },
+          { text: 'Three plus three', answer: '6' },
+        ],
+      },
+      { position: 2 },
+    ),
+  ])
+  fireEvent.click(
+    within(pane()).getByRole('button', { name: 'Remove question 2' }),
+  )
+  const keep = await screen.findByRole('button', { name: 'Keep question' })
+  await waitFor(() => expect(document.activeElement).toBe(keep))
+
+  // when the window is narrowed
+  cross()
+
+  // then
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(within(pane()).getByDisplayValue('Two plus two')).toBeTruthy()
+  expect(within(pane()).getByDisplayValue('Three plus three')).toBeTruthy()
+  expect(document.activeElement).toBe(titleField())
+})
+
+test.each(starts)(
+  '[web-content-items/R1-S48] Focus on the skip link stays there when the window is %s across 64rem',
+  async (_run, wideStart) => {
+    // given focus on "Skip to main content"
+    await openAt(wideStart)
+    const skip = () => screen.getByRole('link', { name: en.frame.skipToMain })
+    skip().focus()
+
+    // when the window crosses 64rem
+    cross()
+
+    // then
+    expect(document.activeElement).toBe(skip())
+  },
+)
+
+test('[web-content-items/R1-S49] "Discard changes?" stays open with its focus across 64rem and closing it places focus as R8-S11 says', async () => {
+  // given unsaved changes and the dialog open
+  await openAt(true)
+  fireEvent.change(textArea(), { target: { value: 'Typed' } })
+  fireEvent.click(discardButton())
+  const dialog = await screen.findByRole('dialog')
+  await waitFor(() =>
+    expect(dialog.contains(document.activeElement)).toBe(true),
+  )
+  const focused = document.activeElement
+
+  // when the window is narrowed
+  cross()
+
+  // then the dialog stays with its focus
+  expect(screen.getByRole('dialog')).toBe(dialog)
+  expect(document.activeElement).toBe(focused)
+
+  // and closing it puts focus on the Title field
+  fireEvent.click(
+    within(dialog).getByRole('button', { name: en.items.discard.cancel }),
+  )
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(document.activeElement).toBe(titleField())
+})
