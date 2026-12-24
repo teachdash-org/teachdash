@@ -6,6 +6,7 @@ import {
   type Route,
 } from '@playwright/test'
 import { createTeacherAndLoginInUi } from './accounts'
+import { holdAnswers } from './hold'
 import { postItems, realLesson } from './itemSetup'
 import { settle } from './layout'
 import en from '../src/i18n/en.json' with { type: 'json' }
@@ -4594,6 +4595,45 @@ async function expectWordsGone(
     run,
   ).toHaveCount(0)
 }
+
+test('[web-content-items/R1-S38] With the drawer open, a part link that leaves after the first items load hands the focus to the current lesson link', async ({
+  page,
+}) => {
+  // given the page at 72rem, then loaded again with "Words" deleted in another tab after
+  // the parts list answered, its first items request held
+  await openParts(page, wordsParts, 72 * 16)
+  const words = await holdAnswers(page, itemsUrl('p2'))
+  let lists = 0
+  await page.route(/\/lessons\/l1\/parts$/, (route) => {
+    lists++
+    const left =
+      lists === 1 ? wordsParts : wordsParts.filter((entry) => entry.id !== 'p2')
+    return route.fulfill({
+      json: left.map((entry, index) => ({
+        id: entry.id,
+        title: entry.title,
+        position: index + 1,
+      })),
+    })
+  })
+  await page.reload()
+  await page.getByRole('button', { name: en.tree.show }).click()
+  const drawer = page.getByRole('dialog', { name: en.tree.label })
+  const link = drawer.getByRole('link', { name: 'Words', exact: true })
+  await link.focus()
+  await expect(link).toBeFocused()
+
+  // when that request answers 404
+  await words(404, { status: 404, code: 'NOT_FOUND' })
+
+  // then the link leaves with the part, the drawer stays open and the current lesson's link
+  // in it has the focus
+  await expect(link).toHaveCount(0)
+  await expect(
+    drawer.getByRole('link', { name: 'Greetings', exact: true }),
+  ).toBeFocused()
+  await expect(drawer).toBeVisible()
+})
 
 test('[web-content-items/R2-S27] A create answered 404 reloads the parts list: a gone part leaves with its picker, a gone lesson is not found', async ({
   page,

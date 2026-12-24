@@ -15,7 +15,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import '../i18n'
 import { App } from '../App'
@@ -1964,4 +1964,217 @@ test('[web-content-items/R7-S16] registerCheck(null) removes the check, and the 
   )
   expect(checkCalls).toBe(0)
   expect(writes()).toEqual([`PATCH ${itemsPath}/s1`])
+})
+
+// "Close item" after a list answer removed the open row or its part (R1-S43): the parts
+// "Vocabulary", "Words" and "Dialogues" with B of A, B, C, D open in "Words". "Quiz" is only
+// there to be deleted: the list request that follows fails and leaves the alert of R12-S8.
+const threeParts = [
+  { id: 'p1', title: 'Vocabulary', position: 1 },
+  { id: 'p2', title: 'Words', position: 2 },
+  { id: 'p3', title: 'Dialogues', position: 3 },
+]
+const wordsItems = (...letters: string[]) =>
+  letters.map((letter, index) =>
+    item(
+      letter.toLowerCase(),
+      'theory',
+      { text: `Item ${letter}` },
+      { position: index + 1 },
+    ),
+  )
+const wordsPath = 'teacher/courses/c1/lessons/l1/parts/p2/items'
+const listed = { search: '' }
+function SearchProbe() {
+  const { search } = useLocation()
+  useLayoutEffect(() => {
+    listed.search = search
+  })
+  return null
+}
+
+async function openWords(after: {
+  words?: ReturnType<typeof wordsItems>
+  parts?: string[]
+}) {
+  const sent = { words: 0, parts: 0 }
+  const other = (part: string) => ({
+    [`GET teacher/courses/c1/lessons/l1/parts/${part}/items`]: () => json([]),
+  })
+  backend([], undefined, {
+    'GET teacher/courses/c1/lessons/l1/parts': () => {
+      sent.parts++
+      if (sent.parts === 1) {
+        return json([...threeParts, { id: 'p4', title: 'Quiz', position: 4 }])
+      }
+      if (sent.parts === 2) return problem(500, 'INTERNAL_ERROR')
+      return json(threeParts.filter((part) => after.parts?.includes(part.id)))
+    },
+    'DELETE teacher/courses/c1/lessons/l1/parts/p4': () =>
+      new Response(null, { status: 204 }),
+    'GET teacher/courses/c1/lessons/l1/parts/p4/delete-impact': () =>
+      json({ affectedStudents: 0 }),
+    ...other('p1'),
+    ...other('p3'),
+    ...other('p4'),
+    // the first answer, then the failed reload after the move, then the "Try again"
+    [`GET ${wordsPath}`]: () => {
+      sent.words++
+      if (sent.words === 1) return json(wordsItems('A', 'B', 'C', 'D'))
+      if (sent.words === 2) return problem(500, 'INTERNAL_ERROR')
+      return json(after.words ?? [])
+    },
+    [`PATCH ${wordsPath}/b/position`]: () => json(wordsItems('B')[0]),
+    [`PATCH ${wordsPath}/b`]: () => problem(404),
+  })
+  render(
+    <MemoryRouter initialEntries={['/teacher/courses/c1/lessons/l1?item=b']}>
+      <App />
+      <SearchProbe />
+    </MemoryRouter>,
+  )
+  await waitFor(() => expect(textArea().value).toBe('Item B'))
+}
+
+const partHead = (name: string) =>
+  screen.getByRole('heading', { level: 2, name })
+const rowOf = (letter: string) =>
+  within(screen.getByRole('list', { name: 'Items in “Words”' })).getByRole(
+    'button',
+    { name: new RegExp(`Item ${letter}$`) },
+  )
+const addItemOfWords = () =>
+  within(partHead('Words').closest('li')!).getByRole('button', {
+    name: en.items.add,
+  })
+const closeItemButton = () =>
+  screen.getByRole('button', { name: en.items.editor.gone.close })
+const gonePartAlert = () => screen.queryByText(en.parts.errors.gone)
+
+async function failItemList() {
+  fireEvent.click(within(pane()).getByRole('button', { name: /^Up:/ }))
+  await screen.findByText(en.items.loadFailed)
+}
+
+async function failPartList() {
+  fireEvent.click(
+    within(partHead('Quiz').closest('li')!).getByRole('button', {
+      name: 'Delete: Quiz',
+    }),
+  )
+  fireEvent.click(
+    within(screen.getByRole('dialog')).getByRole('button', {
+      name: en.parts.delete.confirm,
+    }),
+  )
+  await screen.findByText(en.parts.loadFailed)
+}
+
+async function saveGone() {
+  fireEvent.click(saveButton())
+  await waitFor(() =>
+    expect(goneBanner().textContent).toContain(en.items.editor.gone.message),
+  )
+}
+
+async function retryList() {
+  fireEvent.click(screen.getByRole('button', { name: en.ui.tryAgain }))
+  await waitFor(() =>
+    expect(screen.queryByRole('button', { name: en.ui.tryAgain })).toBeNull(),
+  )
+  await waitFor(() => expect(closeItemButton()).toBeTruthy())
+}
+
+async function closeAndExpectFocus(target: () => HTMLElement) {
+  fireEvent.click(closeItemButton())
+  await waitFor(() => expect(document.activeElement).toBe(target()))
+  expect(listed.search).toBe('')
+  expect(
+    screen.queryByRole('button', { name: en.items.editor.gone.close }),
+  ).toBeNull()
+}
+
+test.each([
+  ['the next row', ['A', 'C', 'D'], () => rowOf('C'), false],
+  ['several rows gone', ['A', 'D'], () => rowOf('D'), false],
+  ['the previous row', ['A'], () => rowOf('A'), false],
+  ['no row left', [], addItemOfWords, false],
+  ['a phone width', ['A', 'C', 'D'], () => rowOf('C'), true],
+])(
+  '[web-content-items/R1-S43] "Close item" after a list answer removed the row focuses the nearest one left: %s',
+  async (_run, left, target, phone) => {
+    // given B typed under the alert of a failed list request, then deleted elsewhere
+    await openWords({ words: wordsItems(...left) })
+    await failItemList()
+    fireEvent.change(textArea(), { target: { value: 'Item B typed' } })
+    await retryList()
+    if (phone) act(() => setWide(false))
+    const sent = fetchMock.mock.calls.length
+
+    // when the teacher presses "Close item"
+    // then the selection goes, the focus is on the nearest row left and no request is sent
+    await closeAndExpectFocus(target)
+    expect(fetchMock.mock.calls.length).toBe(sent)
+  },
+)
+
+test('[web-content-items/R1-S43] After a Save answered 404 and a list answer without the row, "Close item" focuses the next row, not the first', async () => {
+  // given B in the gone state after a Save, its row kept, and a list answer that drops it
+  await openWords({ words: wordsItems('A', 'C', 'D') })
+  await failItemList()
+  fireEvent.change(textArea(), { target: { value: 'Item B typed' } })
+  await saveGone()
+  fireEvent.click(screen.getByRole('button', { name: en.ui.tryAgain }))
+  await waitFor(() =>
+    expect(screen.queryByText(en.items.loadFailed)).toBeNull(),
+  )
+
+  // when the teacher presses "Close item"
+  // then it acts as R8-S20, with the focus on the row of C
+  await closeAndExpectFocus(() => rowOf('C'))
+  expect(await screen.findByText(en.items.errors.gone)).toBeTruthy()
+})
+
+test.each([
+  ['the next part', ['p1', 'p3'], () => partHead('Dialogues')],
+  ['the next part gone too', ['p1'], () => partHead('Vocabulary')],
+  [
+    'no part left',
+    [],
+    () => screen.getByRole('button', { name: en.parts.add }),
+  ],
+])(
+  '[web-content-items/R1-S43] "Close item" after a list answer removed the part focuses the nearest one left: %s',
+  async (_run, left, target) => {
+    // given B typed under the alert of a failed parts list, "Words" then deleted elsewhere
+    await openWords({ parts: left })
+    fireEvent.change(textArea(), { target: { value: 'Item B typed' } })
+    await failPartList()
+    await retryList()
+    const sent = fetchMock.mock.calls.length
+
+    // when the teacher presses "Close item"
+    // then the focus is on the nearest part left and no request is sent
+    await closeAndExpectFocus(target)
+    expect(fetchMock.mock.calls.length).toBe(sent)
+  },
+)
+
+test('[web-content-items/R1-S43] After a Save answered 404 and a parts answer without the part, "Close item" sends nothing and focuses the next head', async () => {
+  // given B in the gone state after a Save, and a parts answer that drops "Words"
+  await openWords({ parts: ['p1', 'p3'] })
+  fireEvent.change(textArea(), { target: { value: 'Item B typed' } })
+  await failPartList()
+  await saveGone()
+  fireEvent.click(screen.getByRole('button', { name: en.ui.tryAgain }))
+  await waitFor(() =>
+    expect(screen.queryByText(en.parts.loadFailed)).toBeNull(),
+  )
+  const sent = fetchMock.mock.calls.length
+
+  // when the teacher presses "Close item"
+  // then the focus is on "Dialogues", with no request and no alert about the part
+  await closeAndExpectFocus(() => partHead('Dialogues'))
+  expect(fetchMock.mock.calls.length).toBe(sent)
+  expect(gonePartAlert()).toBeNull()
 })

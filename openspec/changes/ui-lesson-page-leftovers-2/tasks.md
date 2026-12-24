@@ -4,10 +4,10 @@ Frontend only: no "Failing tests" section. In every slice the new tests are writ
 
 ## 1. Gone rows and parts (#953, #964)
 
-- [ ] 1.1 #953: add failing tests `[web-content-items/R1-S43]` in `frontend/src/pages/ItemEditor.test.tsx` (beside the list-answer run near line 1513, which presses no "Close item" today): item runs (next, several gone, previous, none, the Save-404 variant), part runs (next, several gone, none, the Save-404 variant with no request and no part alert), the phone width run. Verify: they fail on "focus is on ...".
-- [ ] 1.2 Fix #953 with the next-surviving-neighbour helper of design decision 1. Verify: 1.1 green; `[web-content-items/R8-S20]`, `R1-S39`, `R1-S42`, `R3-S13` and `R3-S28` tests stay green in Vitest and `e2e/items.spec.ts`.
-- [ ] 1.3 #964: add failing tests `[web-content-items/R1-S38]` in `frontend/src/pages/LessonPage.test.tsx` beside the runs near lines 2269 and 2293: focus on the tree link of "Words"; both "Words" and "Dialogues" gone; nothing focused (guard); and in `frontend/e2e/items.spec.ts` the drawer run at 72rem (jsdom has no inertness). Verify: the tree and drawer runs fail on focus.
-- [ ] 1.4 Fix #964 with design decision 2. Verify: 1.3 green; the existing `R1-S38` tests and `[web-content-structure/R12-S11]`, `R11-S11` stay green.
+- [x] 1.1 #953: add failing tests `[web-content-items/R1-S43]` in `frontend/src/pages/ItemEditor.test.tsx` (beside the list-answer run near line 1513, which presses no "Close item" today): item runs (next, several gone, previous, none, the Save-404 variant), part runs (next, several gone, none, the Save-404 variant with no request and no part alert), the phone width run. Verify: they fail on "focus is on ...".
+- [x] 1.2 Fix #953 with the next-surviving-neighbour helper of design decision 1. Verify: 1.1 green; `[web-content-items/R8-S20]`, `R1-S39`, `R1-S42`, `R3-S13` and `R3-S28` tests stay green in Vitest and `e2e/items.spec.ts`.
+- [x] 1.3 #964: add failing tests `[web-content-items/R1-S38]` in `frontend/src/pages/LessonPage.test.tsx` beside the runs near lines 2269 and 2293: focus on the tree link of "Words"; both "Words" and "Dialogues" gone; nothing focused (guard); and in `frontend/e2e/items.spec.ts` the drawer run at 72rem (jsdom has no inertness). Verify: the tree and drawer runs fail on focus.
+- [x] 1.4 Fix #964 with design decision 2. Verify: 1.3 green; the existing `R1-S38` tests and `[web-content-structure/R12-S11]`, `R11-S11` stay green.
 
 ## 2. Late answers and the notice (#954, #955, #962)
 

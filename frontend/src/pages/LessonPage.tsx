@@ -55,6 +55,7 @@ import { BuilderBody, Page } from '../ui/Page'
 import { ItemPicker, useItemPicker } from '../ui/ItemPicker'
 import { ItemsBody } from '../ui/ItemRows'
 import { rowName, rowParts } from '../ui/rowParts'
+import { nextSurviving } from './nextSurviving'
 import { usePendingFocus } from './usePendingFocus'
 import { isPlainClick, useLeaveGuardRegistration } from '../ui/LeaveGuard'
 import { LiveStatus } from '../ui/LiveStatus'
@@ -613,25 +614,28 @@ function LessonView({
 
   // After a part is gone: the next part's head, else the previous part's, else "Add part".
   function focusAfterGone(list: Part[], goneId: string) {
-    const index = list.findIndex((part) => part.id === goneId)
-    const neighbour = list[index + 1] ?? list[index - 1]
     pendingFocus.set(() => {
       if (focusMoved(null)) return
-      ;(
-        (neighbour && heads.get(neighbour.id)) ||
-        (addButton.current ?? cancelSelect.current)
-      )?.focus()
+      focusPartNear(
+        list.map((part) => part.id),
+        goneId,
+      )
     })
+  }
+
+  // The head of the next part still on the page, else of the previous one, else "Add part".
+  // Read after the render that took the gone parts, and their heads, away.
+  function focusPartNear(order: readonly string[], goneId: string) {
+    const neighbour = nextSurviving(order, goneId, (id) => heads.has(id))
+    ;(
+      (neighbour && heads.get(neighbour)) ||
+      (addButton.current ?? cancelSelect.current)
+    )?.focus()
   }
 
   // Removes a part that the backend no longer has and says so; the caller reloads the list.
   function dropGone(goneId: string) {
     if (parts === undefined) return
-    const at = parts.findIndex((part) => part.id === goneId)
-    goneNeighbour.current = {
-      partId: goneId,
-      neighbour: (parts[at + 1] ?? parts[at - 1])?.id,
-    }
     focusAfterGone(parts, goneId)
     setParts(without(parts, goneId))
     setStatus({ kind: 'gone' })
@@ -642,12 +646,12 @@ function LessonView({
   // lesson, may be gone. The list is requested again as the part flows do: a part it no
   // longer holds leaves with the message and focus of R11-S11 and drops the selection of its
   // item, a lesson gone shows the not-found state (R1-S38, R1-S39, R2-S27, R3-S28). A first
-  // load (`moveFocus` false) moves only focus that is inside the leaving part, or that is on
-  // the "Try again" of the list alert, which this read takes away (R12-S11). When the
-  // selected item of that part has unsaved changes (or already shows the gone state), the
-  // selection stays and the editor shows the gone state with focus on "Close item", which
-  // then focuses the head the part leaves the focus to (M27). Resolves true when the part
-  // has left the page.
+  // load (`moveFocus` false) moves only focus on an element that leaves the page with the
+  // part, or that is on the "Try again" of the list alert, which this read takes away
+  // (R12-S11). When the selected item of that part has unsaved changes (or already shows the
+  // gone state), the selection stays and the editor shows the gone state with focus on "Close
+  // item", which then focuses the head the part leaves the focus to (M27). Resolves true when
+  // the part has left the page.
   async function reloadPartsFor(
     partId: string,
     moveFocus = true,
@@ -668,17 +672,37 @@ function LessonView({
       if (onListRetry) focusAfterListRetry(listButton)
       return false
     }
-    // The part is still on screen: focus inside it goes with it, so it moves on also after a
-    // first load (R1-S38).
-    const inPart = document.activeElement?.closest(`[data-part-id="${partId}"]`)
-    if (!keepGoneOfPart(partId, shown)) {
+    // The part is still on screen, and so is what has the focus: it is looked at again once
+    // the part has left (its head, its rows, its link in the tree). The order is the latest
+    // one shown, since parts may have moved since this request started.
+    const held = focusUnmoved(null) ? null : document.activeElement
+    const latest = latestParts.current
+    const order = latest?.some((part) => part.id === partId) ? latest : shown
+    if (!keepGoneOfPart(partId)) {
       dropSelectionOf(partId)
-      if (moveFocus || inPart) focusAfterGone(shown, partId)
+      if (moveFocus) focusAfterGone(order, partId)
       else if (onListRetry) focusAfterListRetry(listButton)
+      else if (held) focusAfterLeaving(held, order, partId)
     }
     setStatus({ kind: 'gone' })
     setSettled((count) => count + 1)
     return true
+  }
+
+  // A part that left on a first load takes the focus with it only when the focused element
+  // left the page: then its neighbour takes it, or, behind the drawer, where the heads are
+  // inert, the current lesson's link in the drawer (R1-S38).
+  function focusAfterLeaving(held: Element, list: Part[], goneId: string) {
+    pendingFocus.set(() => {
+      if (held.isConnected || focusMoved(null)) return
+      if (drawerLive.current) currentLink.current?.focus()
+      else {
+        focusPartNear(
+          list.map((part) => part.id),
+          goneId,
+        )
+      }
+    })
   }
 
   function onCreated(created: Part) {
@@ -721,7 +745,7 @@ function LessonView({
     dropGone(goneId)
     // A rename takes no item away: an edited one keeps its text in the gone state, whose
     // focus replaces the head's (web-content-items R1-S42).
-    if (renamed && !(parts && keepGoneOfPart(goneId, parts))) {
+    if (renamed && !keepGoneOfPart(goneId)) {
       dropSelectionOf(goneId)
     }
     close()
@@ -1013,14 +1037,13 @@ function LessonView({
   // item" does: 'path' (a Save, "Save again" or the list after a 409 found it gone, the row
   // still listed) runs the gone path of R3-S13; 'row' and 'part' (the page's own gone path
   // already showed the alert, removed the row or the part and requested the list) only clear
-  // the selection and `?item` and focus the neighbour row or part head (`neighbour`, R8-S20).
+  // the selection and `?item` and focus the neighbour row or part head (R8-S20).
   // Cleared when the selection changes.
   const [goneItem, setGoneItem] = useState<{
     itemId: string
     partId: string
     shown: ShownItem
     close: 'path' | 'row' | 'part'
-    neighbour?: string
   }>()
   if (goneItem && goneItem.itemId !== selectedItemId) {
     setGoneItem(undefined)
@@ -1039,12 +1062,14 @@ function LessonView({
   // The times the draft was set back to the saved version: the preview then shows it at once
   // (design.md decision 7).
   const [draftResets, setDraftResets] = useState(0)
-  // The draft and the gone state as last rendered, for answers that arrive later.
+  // The draft, the gone state and the parts as last rendered, for answers that arrive later.
   const latestDraft = useRef(itemDraft)
   const latestGone = useRef(openGone)
+  const latestParts = useRef(parts)
   useLayoutEffect(() => {
     latestDraft.current = itemDraft
     latestGone.current = openGone
+    latestParts.current = parts
   })
 
   // An id found in no part is dropped, replacing the entry, once every part has answered;
@@ -1106,11 +1131,6 @@ function LessonView({
   const closeWaiting = useRef(false)
   // Focus after "Close item" of a part found gone: on a phone it waits for the outline.
   const closedFocus = useRef<() => void>(undefined)
-  // The part a rename, a delete or a move found gone, and the part after it (else before it):
-  // the head "Close item" focuses once the gone state of an edited item (or draft) is left.
-  const goneNeighbour = useRef<{ partId: string; neighbour?: string }>(
-    undefined,
-  )
 
   // The editor pane (64rem and wider): the item once found, "Loading…" while the id is
   // unresolved and a part loads, else the prompt (no id, an unknown id, a part failed).
@@ -1213,6 +1233,28 @@ function LessonView({
       }
     } else if (lastDraft.current?.itemId !== selectedItemId) {
       lastDraft.current = undefined
+    }
+  })
+
+  // The rows of the open item's part and the parts, as last shown while the item was found:
+  // "Close item" picks the nearest row or part still there from them, since a list answer may
+  // have taken several away (R1-S43).
+  const lastOrder = useRef<{
+    itemId: string
+    rows: string[]
+    parts: string[]
+  }>(undefined)
+  useLayoutEffect(() => {
+    const holder = draftSelected ? draftPart : foundPart
+    if (selectedItemId === undefined || holder === undefined) return
+    const listed = items.of(holder.id)
+    const rows =
+      listed?.status === 'ready' ? listed.items.map((row) => row.id) : []
+    if (draftSelected) rows.push(selectedItemId)
+    lastOrder.current = {
+      itemId: selectedItemId,
+      rows,
+      parts: (parts ?? []).map((part) => part.id),
     }
   })
 
@@ -1480,7 +1522,7 @@ function LessonView({
       keptGone = selected && keepsGone(item.id)
       items.remove(partId, item.id)
       if (keptGone) {
-        enterGone(item.id, partId, 'row', neighbour)
+        enterGone(item.id, partId, 'row')
       } else {
         // The focus waits for the outline (a phone shows it once the address is replaced).
         if (selected || rowFocused) deleteFocus.current = { partId, neighbour }
@@ -2134,9 +2176,9 @@ function LessonView({
   }
 
   // A part found gone holds the selected item that keeps the gone state: the editor shows it,
-  // `?item` stays, and "Close item" then focuses the head the part leaves the focus to (the next
-  // part's, else the previous part's, else "Add part"; R1-S39, R3-S28).
-  function keepGoneOfPart(partId: string, shownParts: Part[]) {
+  // `?item` stays, and "Close item" then focuses the head of the nearest part left, else
+  // "Add part" (R1-S39, R3-S28).
+  function keepGoneOfPart(partId: string) {
     const selected = new URLSearchParams(latestLocation.current.search).get(
       'item',
     )
@@ -2149,9 +2191,7 @@ function LessonView({
           ? (firstSave.current?.partId ?? lastDraft.current?.partId)
           : items.partOfItem(selected)
     if (holder !== partId) return false
-    const index = shownParts.findIndex((part) => part.id === partId)
-    const neighbour = shownParts[index + 1] ?? shownParts[index - 1]
-    enterGone(selected, partId, 'part', neighbour?.id)
+    enterGone(selected, partId, 'part')
     return true
   }
 
@@ -2161,7 +2201,6 @@ function LessonView({
     itemId: string,
     partId: string,
     close: 'path' | 'row' | 'part',
-    neighbour?: string,
     fromEffect = false,
   ) {
     const previous = latestGone.current
@@ -2172,7 +2211,7 @@ function LessonView({
           ? previous.shown
           : undefined
     if (shown === undefined) return
-    setGoneItem({ itemId, partId, shown, close, neighbour })
+    setGoneItem({ itemId, partId, shown, close })
     setSaveErrors(undefined)
     endConflict()
     // From an effect (a part found gone by a rename or a move) the banner is not rendered
@@ -2202,17 +2241,7 @@ function LessonView({
       lastShown.current?.item.id === selectedItemId
     ) {
       const partListed = parts?.some((part) => part.id === kept.partId)
-      const named =
-        goneNeighbour.current?.partId === kept.partId
-          ? goneNeighbour.current.neighbour
-          : undefined
-      enterGone(
-        selectedItemId,
-        kept.partId,
-        partListed ? 'row' : 'part',
-        named,
-        true,
-      )
+      enterGone(selectedItemId, kept.partId, partListed ? 'row' : 'part', true)
       return
     }
     const params = new URLSearchParams(location.search)
@@ -2230,39 +2259,45 @@ function LessonView({
   // the item guard (ignored while another item request runs): the alert, the row removed, the
   // selection and `?item` cleared by replacing the entry, the list requested again (on its 404
   // the part leaves, R3-S28) and focus on the neighbour row. After the page's own gone path,
-  // which already did all that, it only clears the selection and `?item` and places the focus.
+  // which already did all that, or once the part has left the page, it only clears the
+  // selection and `?item` and places the focus. The neighbour row or part is the nearest one
+  // still listed now (R1-S43).
   function onCloseGone() {
     const current = openGone
     if (current === undefined) return
-    if (current.close === 'path') {
-      const listed = items.of(current.partId)
-      const rows = listed?.status === 'ready' ? listed.items : []
+    const { itemId, partId } = current
+    const order =
+      lastOrder.current?.itemId === itemId ? lastOrder.current : undefined
+    const partListed = parts?.some((part) => part.id === partId) ?? false
+    const listed = items.of(partId)
+    const rows = listed?.status === 'ready' ? listed.items : []
+    const row = nextSurviving(order?.rows ?? [], itemId, (id) =>
+      rows.some((entry) => entry.id === id),
+    )
+    if (current.close === 'path' && partListed) {
       const target = {
-        itemId: current.itemId,
-        partId: current.partId,
-        index: rows.findIndex((row) => row.id === current.itemId),
+        itemId,
+        partId,
+        index: rows.findIndex((entry) => entry.id === itemId),
       }
       const started = startItemDelete(target)
       if (!started) return
-      closedRow.current = current.itemId
-      void finishItemDelete(target, started.neighbour, true, started.release)
+      closedRow.current = itemId
+      void finishItemDelete(target, row, true, started.release)
       return
     }
+    // The part has left with its rows: its list is not read again.
+    if (current.close === 'path') closedRow.current = itemId
     const params = new URLSearchParams(location.search)
     params.delete('item')
     void navigate(
       { pathname: location.pathname, search: params.toString() },
       { replace: true, state: withoutMarker(location.state) },
     )
-    if (current.close === 'row') {
-      deleteFocus.current = {
-        partId: current.partId,
-        neighbour: current.neighbour,
-      }
+    if (current.close !== 'part' && partListed) {
+      deleteFocus.current = { partId, neighbour: row }
     } else {
-      const neighbour = current.neighbour
-      closedFocus.current = () =>
-        ((neighbour && heads.get(neighbour)) || addButton.current)?.focus()
+      closedFocus.current = () => focusPartNear(order?.parts ?? [], partId)
     }
     setSettled((count) => count + 1)
   }

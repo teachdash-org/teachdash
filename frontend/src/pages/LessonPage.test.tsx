@@ -2338,6 +2338,76 @@ test('[web-content-items/R1-S38] Focus inside a part that leaves after its first
   }
 })
 
+// "Words" (and "Dialogues" when `dialoguesToo`) deleted elsewhere before their first items
+// requests answer, those requests held.
+async function openWithHeldItems(dialoguesToo = false) {
+  const words = held(() => problem(404))
+  const dialogues = held(() =>
+    dialoguesToo ? problem(404) : json([theory('i3', 'C')]),
+  )
+  let lists = 0
+  backend({
+    'teacher/courses/c1/lessons/l1/parts': () => {
+      lists++
+      if (lists === 1) return json(wordsParts)
+      return json(
+        dialoguesToo
+          ? [row('p1', 'Vocabulary', 1)]
+          : [row('p1', 'Vocabulary', 1), row('p3', 'Dialogues', 2)],
+      )
+    },
+    [itemsOf('p1')]: () => json([theory('i1', 'A')]),
+    [itemsOf('p2')]: words.route,
+    [itemsOf('p3')]: dialogues.route,
+  })
+  open(lessonPath, linkState)
+  await rowsOfPart('Vocabulary')
+  return { words, dialogues }
+}
+
+test.each([
+  ['the next head', false, 'Dialogues'],
+  ['both gone, the nearest one left', true, 'Vocabulary'],
+])(
+  '[web-content-items/R1-S38] Focus on the tree link of a part that leaves after its first items load goes to a head: %s',
+  async (_run, dialoguesToo, left) => {
+    // given the items request of "Words" (and of "Dialogues") held, focus on the tree link
+    // of "Words"
+    const { words, dialogues } = await openWithHeldItems(dialoguesToo)
+    const link = await within(tree()).findByRole('link', { name: 'Words' })
+    link.focus()
+    expect(document.activeElement).toBe(link)
+
+    // when the requests answer 404
+    await act(async () => {
+      await words.release()
+      await dialogues.release()
+    })
+
+    // then the link leaves with the part and the focus is on the nearest head still there
+    await waitFor(() => expect(h2('Words')).toBeNull())
+    await waitFor(() => expect(document.activeElement).toBe(h2(left)))
+    expect(link.isConnected).toBe(false)
+  },
+)
+
+test('[web-content-items/R1-S38] With nothing focused, a part that leaves after its first items load focuses no head', async () => {
+  // given the items request of "Words" held and nothing focused
+  const { words } = await openWithHeldItems()
+  ;(document.activeElement as HTMLElement | null)?.blur()
+  expect(document.activeElement).toBe(document.body)
+  scrollIntoView.mockClear()
+
+  // when it answers 404
+  await words.release()
+
+  // then "Words" leaves, and no head takes the focus or is scrolled to
+  await waitFor(() => expect(h2('Words')).toBeNull())
+  expect(within(main()).getByText(en.parts.errors.gone)).toBeTruthy()
+  expect(document.activeElement).toBe(document.body)
+  expect(scrollIntoView).not.toHaveBeenCalled()
+})
+
 test('[web-content-items/R1-S38] "Try again" of a part answered 404 reloads the parts list: the part leaves, or the lesson is not found', async () => {
   for (const lessonGone of [false, true]) {
     // given the items of "Words" failed with 500, then "Words" (or the lesson) deleted
