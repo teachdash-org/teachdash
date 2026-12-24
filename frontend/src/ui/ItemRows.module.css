@@ -52,6 +52,30 @@
     border-color var(--duration-fast);
 }
 
+/* The select mode row: the checkbox before the icon, in a column as wide as the box. */
+.choose {
+  grid-template-columns:
+    var(--icon-size) var(--icon-size) var(--type-label-width)
+    1fr;
+}
+
+/* The box is centred on the first line of text, as the icon is. */
+.check {
+  display: flex;
+  align-items: center;
+  block-size: calc(var(--text-base) * var(--line-height));
+}
+
+/* Why a row cannot be ticked: its own line under the type and the text. */
+.reason {
+  grid-column: 3 / -1;
+  margin-block-start: var(--space-adjacent);
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  line-height: var(--line-height-small);
+  text-wrap: pretty;
+}
+
 /* The icon is centred on the first line of text, which is taller than the icon. */
 .icon {
   display: flex;
@@ -80,12 +104,12 @@
 }
 
 @media (hover: hover) {
-  .row:hover:not([aria-current='true']) {
+  .row:hover:not([aria-current='true'], .checked, .disabled) {
     background: var(--color-surface-sunken);
   }
 }
 
-.row:active:not([aria-current='true']) {
+.row:active:not([aria-current='true'], .checked, .disabled) {
   background: var(--color-neutral-background);
 }
 
@@ -106,6 +130,15 @@
 
 .row[aria-current='true'] .icon {
   color: var(--color-accent);
+}
+
+/* A ticked row has the fill alone: the bar marks the selected row only. */
+.checked {
+  background: var(--color-accent-subtle);
+}
+
+.disabled {
+  cursor: not-allowed;
 }
 
 @media (prefers-reduced-motion: reduce) {

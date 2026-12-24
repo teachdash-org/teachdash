@@ -6,7 +6,9 @@ export type TextInputProps = {
   label: string
   value: string
   onChange: (value: string) => void
-  type?: 'text' | 'email' | 'password'
+  type?: 'text' | 'email' | 'password' | 'date'
+  // The latest date of a date input, as "yyyy-mm-dd".
+  max?: string
   autoComplete?: string
   error?: string
   required?: boolean
@@ -42,6 +44,7 @@ export function TextInput({
   value,
   onChange,
   type = 'text',
+  max,
   autoComplete,
   error,
   required,
@@ -74,6 +77,7 @@ export function TextInput({
           id={id}
           className={`${styles.input} ${error || invalid ? styles.invalid : ''}`}
           type={type}
+          max={max}
           value={value}
           autoComplete={autoComplete}
           required={required}

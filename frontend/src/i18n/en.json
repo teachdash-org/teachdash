@@ -1548,6 +1548,10 @@
     "loadFailed": "The lessons could not be loaded.",
     "notAssigned": "This student is no longer assigned to this course."
   },
+  "homeworkSelect": {
+    "noItems": "No items yet.",
+    "notAnswerable": "Cannot be added: there is nothing to answer."
+  },
   "content": {
     "formulaError": "Formula error:",
     "scroll": {

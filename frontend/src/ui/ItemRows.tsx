@@ -1,8 +1,15 @@
-import { use, type ReactNode } from 'react'
+import { use, useId, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Item } from '../api/items'
-import { entryFor, ItemTypesContext, typeNames } from '../items/registry'
+import { catalogueRow } from '../items/catalogue'
+import {
+  entryFor,
+  ItemTypesContext,
+  typeNames,
+  type AnyItemTypeEntry,
+} from '../items/registry'
 import { firstLine, payloadText } from '../items/text'
+import { ChoiceInput } from './Choice'
 import { icons } from './icons'
 import { useIsWide } from './useIsWide'
 import styles from './ItemRows.module.css'
@@ -15,6 +22,13 @@ export type DraftRow = {
   onChoose?: (row: HTMLButtonElement) => void
 }
 
+// Select mode of the lesson page (web-homework R1): the ids of the ticked items and the change
+// of one row's checkbox.
+export type RowSelection = {
+  checked: ReadonlySet<string>
+  onToggle: (itemId: string, checked: boolean) => void
+}
+
 // What a ready part holds below its head: the rows, or the empty text, then `children`
 // ("Add item"), `--space-inline` apart.
 export function ItemsBody({
@@ -25,6 +39,7 @@ export function ItemsBody({
   afterSelected,
   draft,
   notice,
+  select,
   children,
 }: {
   title: string
@@ -39,6 +54,8 @@ export function ItemsBody({
   afterSelected?: ReactNode
   // The draft open in this part: its row comes last, so the empty text gives way to it.
   draft?: DraftRow
+  // Set in select mode: the rows are checkbox rows.
+  select?: RowSelection
   children?: ReactNode
 }) {
   const { t } = useTranslation()
@@ -46,7 +63,9 @@ export function ItemsBody({
     <div className={styles.body}>
       {notice}
       {items.length === 0 && draft === undefined ? (
-        <p className={styles.empty}>{t('items.empty')}</p>
+        <p className={styles.empty}>
+          {t(select ? 'homeworkSelect.noItems' : 'items.empty')}
+        </p>
       ) : (
         <ItemRows
           title={title}
@@ -55,6 +74,7 @@ export function ItemsBody({
           onChoose={onChoose}
           afterSelected={afterSelected}
           draft={draft}
+          select={select}
         />
       )}
       {children}
@@ -63,7 +83,8 @@ export function ItemsBody({
 }
 
 // The rows of one part, a list named after the part. Each row is one button; the selected
-// row is marked only from 64rem (phones have two views and no selected row).
+// row is marked only from 64rem (phones have two views and no selected row). In select mode
+// each row is a label holding a checkbox instead.
 export function ItemRows({
   title,
   items,
@@ -71,6 +92,7 @@ export function ItemRows({
   onChoose,
   afterSelected,
   draft,
+  select,
 }: {
   title: string
   items: Item[]
@@ -78,6 +100,7 @@ export function ItemRows({
   onChoose?: (item: Item, row: HTMLButtonElement) => void
   afterSelected?: ReactNode
   draft?: DraftRow
+  select?: RowSelection
 }) {
   const { t } = useTranslation()
   const wide = useIsWide()
@@ -85,14 +108,14 @@ export function ItemRows({
   return (
     <ul aria-label={t('items.listLabel', { title })} className={styles.list}>
       {items.map((item) => {
-        // A type with no entry is "Other": an empty icon slot and the first line of a
-        // `payload.text` when there is one.
-        const entry = entryFor(item.type, types)
-        const name = t(typeNames(entry).short)
-        const text = entry
-          ? entry.outlineText(item.payload)
-          : firstLine(payloadText(item.payload))
-        const Icon = entry ? icons[entry.icon] : null
+        if (select) {
+          return (
+            <li key={item.id}>
+              <SelectItemRow item={item} types={types} select={select} />
+            </li>
+          )
+        }
+        const { name, text, Icon } = rowParts(item, types, t)
         const selected = wide && selectedId === item.id
         return (
           <li key={item.id}>
@@ -122,6 +145,69 @@ export function ItemRows({
         />
       ) : null}
     </ul>
+  )
+}
+
+// What a row shows of an item. A type with no entry is "Other": an empty icon slot and the
+// first line of a `payload.text` when there is one.
+function rowParts(
+  item: Item,
+  types: readonly AnyItemTypeEntry[],
+  t: (key: string) => string,
+) {
+  const entry = entryFor(item.type, types)
+  return {
+    name: t(typeNames(entry).short),
+    text: entry
+      ? entry.outlineText(item.payload)
+      : firstLine(payloadText(item.payload)),
+    Icon: entry ? icons[entry.icon] : null,
+  }
+}
+
+// A row of select mode: the whole row is the label of its checkbox. An item of a display-only
+// type (the catalogue group "material") cannot be ticked, and the row says why.
+function SelectItemRow({
+  item,
+  types,
+  select,
+}: {
+  item: Item
+  types: readonly AnyItemTypeEntry[]
+  select: RowSelection
+}) {
+  const { t } = useTranslation()
+  const reasonId = useId()
+  const { name, text, Icon } = rowParts(item, types, t)
+  const disabled = catalogueRow(item.type)?.group === 'material'
+  const checked = !disabled && select.checked.has(item.id)
+  const state = disabled ? styles.disabled : checked ? styles.checked : ''
+  return (
+    <label
+      className={`${styles.row} ${styles.choose} ${state}`}
+      data-item-id={item.id}
+    >
+      <span className={styles.check}>
+        <ChoiceInput
+          type="checkbox"
+          checked={checked}
+          disabled={disabled}
+          ariaLabel={text ? `${name}, ${text}` : name}
+          describedBy={disabled ? reasonId : undefined}
+          onChange={(next) => select.onToggle(item.id, next)}
+        />
+      </span>
+      <span className={styles.icon} aria-hidden="true">
+        {Icon ? <Icon /> : null}
+      </span>
+      <span className={styles.type}>{name}</span>
+      <span className={styles.text}>{text}</span>
+      {disabled ? (
+        <span id={reasonId} className={styles.reason}>
+          {t('homeworkSelect.notAnswerable')}
+        </span>
+      ) : null}
+    </label>
   )
 }
 

@@ -150,3 +150,21 @@ test('[web-client/R13-S6] A select with an icon renders it outside the arrow, hi
   expect(plain.parentElement?.querySelector('[data-select-icon]')).toBeNull()
   expect(plain.className).not.toContain(styles.selectWithIcon)
 })
+
+test('optionLang sets the lang of the options it names, and of no other', () => {
+  render(
+    <Select
+      label="Homework"
+      value="a"
+      onChange={() => {}}
+      options={['a', 'b']}
+      optionLang={{ b: 'ru' }}
+    />,
+  )
+  expect(screen.getByRole('option', { name: 'a' }).getAttribute('lang')).toBe(
+    null,
+  )
+  expect(screen.getByRole('option', { name: 'b' }).getAttribute('lang')).toBe(
+    'ru',
+  )
+})

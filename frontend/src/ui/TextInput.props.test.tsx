@@ -84,3 +84,19 @@ test('without a hint the message stays a direct child of the field, as before', 
   expect(root.querySelector(`.${styles.notes}`)).toBeNull()
   expect(input.getAttribute('aria-describedby')).toBe(message.id)
 })
+
+test('a date input takes its type and its latest date', () => {
+  render(
+    <TextInput
+      label="Due date"
+      type="date"
+      max="9999-12-31"
+      value="2026-12-31"
+      onChange={() => {}}
+    />,
+  )
+  const input = screen.getByLabelText<HTMLInputElement>('Due date')
+  expect(input.type).toBe('date')
+  expect(input.max).toBe('9999-12-31')
+  expect(input.value).toBe('2026-12-31')
+})
