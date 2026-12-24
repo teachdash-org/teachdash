@@ -19,9 +19,9 @@ Frontend only: no "Failing tests" section. In every slice the new tests are writ
 
 ## 3. Steady dialog field (#980)
 
-- [ ] 3.1 Add the failing `[web-course-students/R1-S8]` Playwright test in `frontend/e2e/courseAssign.spec.ts` at 1280 and 360: the tops of the label and the select, relative to the dialog, before and after "Assign" with nothing chosen. Verify: it fails by about 3px.
-- [ ] 3.2 Apply design decision 6 in `ui/FieldSpace.module.css`. Verify: 3.1 green; `[web-course-students/R1-S10]` in the same file and `[web-homework/R2-S9]` in `e2e/homeworkSelect.spec.ts` stay green.
-- [ ] 3.3 Measure the Copy lesson dialog at 1280 and 360 (loading, ready and load error have one height; the field does not move with its error) and the Add to homework dialog once, its homework load error included. Put the numbers in the implementer's report; no scenario.
+- [x] 3.1 Add the failing `[web-course-students/R1-S8]` Playwright test in `frontend/e2e/courseAssign.spec.ts` at 1280 and 360: the tops of the label and the select, relative to the dialog, before and after "Assign" with nothing chosen. Verify: it fails by about 3px.
+- [x] 3.2 Apply design decision 6 in `ui/FieldSpace.module.css`. Verify: 3.1 green; `[web-course-students/R1-S10]` in the same file and `[web-homework/R2-S9]` in `e2e/homeworkSelect.spec.ts` stay green.
+- [x] 3.3 Measure the Copy lesson dialog at 1280 and 360 (loading, ready and load error have one height; the field does not move with its error) and the Add to homework dialog once, its homework load error included. Put the numbers in the implementer's report; no scenario.
 
 ## 4. Final checks
 
