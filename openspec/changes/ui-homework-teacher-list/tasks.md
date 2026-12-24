@@ -8,11 +8,11 @@ Run rules for every task that runs tests: every Vitest run sets `VITEST_MAX_WORK
 
 ## 1. The link and the list (web-homework R4, R6-S1; web-course-students R3, R4)
 
-- [ ] 1.1 `api/homework.ts`: the strict list reader (design.md decision 1), `listHomework` unchanged; verify with Vitest tests.
-- [ ] 1.2 The link "Homework" on `StudentLessonsPage` (D1) and the changes to the existing tests of design.md "Existing tests that change"; verify with those Vitest files and targeted Playwright.
-- [ ] 1.3 The route and the list page: the shared status map, name and course language, labels, rows with "Edit" and "Delete" or the locked line, the overdue line in `Text strong`, back link, all page states, focus; `teacherHomework.*` list strings in `en.json` and `ru.json` (decisions 2-4).
-- [ ] 1.4 Tests for web-homework/R4-S1 to R4-S14 and R6-S1; verify they pass, with targeted Playwright.
-- [ ] 1.5 Run lint, format check, the full unit tests under the unit lock and build.
+- [x] 1.1 `api/homework.ts`: the strict list reader (design.md decision 1), `listHomework` unchanged; verify with Vitest tests.
+- [x] 1.2 The link "Homework" on `StudentLessonsPage` (D1) and the changes to the existing tests of design.md "Existing tests that change"; verify with those Vitest files and targeted Playwright.
+- [x] 1.3 The route and the list page: the shared status map, name and course language, labels, rows with "Edit" and "Delete" or the locked line, the overdue line in `Text strong`, back link, all page states, focus; `teacherHomework.*` list strings in `en.json` and `ru.json` (decisions 2-4).
+- [x] 1.4 Tests for web-homework/R4-S1 to R4-S14 and R6-S1; verify they pass, with targeted Playwright.
+- [x] 1.5 Run lint, format check, the full unit tests under the unit lock and build.
 
 ## 2. The edit dialog (web-homework R5-S1 to R5-S19)
 

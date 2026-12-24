@@ -507,7 +507,7 @@ test('[web-course-students/R3-S12] The phone back button leads to the course', a
   cleanup()
 
   // and at 64rem and wider there is no back button and no link to the course: the only links
-  // in the page body are the Results links of the rows
+  // in the page body are the link "Homework" and the Results links of the rows
   setWide(true)
   open(linkState)
   await screen.findByRole('table', { name: a.tableLabel })
@@ -515,8 +515,9 @@ test('[web-course-students/R3-S12] The phone back button leads to the course', a
   expect(
     within(screen.getByRole('main'))
       .getAllByRole('link')
-      .map((link) => link.getAttribute('aria-label')),
+      .map((link) => link.getAttribute('aria-label') ?? link.textContent),
   ).toEqual([
+    en.teacherHomework.link,
     'Results: Greetings',
     'Results: At the market',
     'Results: Past simple',
@@ -633,12 +634,13 @@ test('[web-course-students/R3-S1] The lessons of one student are listed with the
   ).toBe(a.close.action)
 
   // and the page has no switch, checkbox, open-lesson count or aria-pressed, and no link
-  // back: the only links in the page body are the three Results links
+  // back: the only links in the page body are "Homework" and the three Results links
   expect(
     within(screen.getByRole('main'))
       .getAllByRole('link')
-      .map((link) => link.getAttribute('aria-label')),
+      .map((link) => link.getAttribute('aria-label') ?? link.textContent),
   ).toEqual([
+    en.teacherHomework.link,
     'Results: Greetings',
     'Results: At the market',
     'Results: Past simple',

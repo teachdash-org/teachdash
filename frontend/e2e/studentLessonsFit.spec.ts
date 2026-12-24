@@ -198,6 +198,9 @@ test('[web-course-students/R4-S1] The page reads in Russian', async ({
   await expect(table).toBeVisible()
   await expectNoEnglish(page, 'loaded')
   await expect(
+    page.getByRole('link', { name: ru.teacherHomework.link, exact: true }),
+  ).toBeVisible()
+  await expect(
     table.getByRole('columnheader', { name: c.columns.title }),
   ).toHaveCount(1)
   await expect(
@@ -338,6 +341,22 @@ for (const lang of ['en', 'ru'] as const) {
     const table = page.getByRole('table', { name: c.tableLabel })
     await expect(table).toBeVisible()
     await expectNoScroll(page, 'loaded')
+
+    // the link "Homework" stands whole on its own line above the table
+    const homework = page.getByRole('link', {
+      name: copyOf(lang).teacherHomework.link,
+      exact: true,
+    })
+    await expectWhole(page, homework, 'homework link')
+    const homeworkBox = (await homework.boundingBox())!
+    const lineBox = (await homework.locator('..').boundingBox())!
+    expect(await homework.locator('..').innerText()).toBe(
+      copyOf(lang).teacherHomework.link,
+    )
+    expect(lineBox.height, 'one line').toBeLessThan(homeworkBox.height * 2)
+    expect(homeworkBox.y + homeworkBox.height).toBeLessThanOrEqual(
+      (await table.boundingBox())!.y,
+    )
 
     // a row is a block: the number and title, the badge under a long title, the button on its own line
     const row = table.getByRole('row').nth(1)
@@ -530,9 +549,9 @@ test('[web-course-students/R4-S3] Keyboard order and focus', async ({
       order
         .slice(0, first)
         .filter((entry) => entry !== en.ui.tryAgain)
-        .slice(-2),
+        .slice(-3),
       trail,
-    ).toEqual([c.openAll.action, c.closeAll.action])
+    ).toEqual([c.openAll.action, c.closeAll.action, en.teacherHomework.link])
     expect(order.slice(first, first + 9), trail).toEqual(rowOrder)
     expect(
       order.filter((entry) => rowOrder.includes(entry)).length,

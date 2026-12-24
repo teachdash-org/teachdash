@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { addHomeworkItem, createHomework, listHomework } from './homework'
+import {
+  addHomeworkItem,
+  createHomework,
+  listHomework,
+  listHomeworkEntries,
+} from './homework'
 
 const fetchMock = vi.fn()
 
@@ -89,4 +94,45 @@ test('adds one item with a PUT and no body', async () => {
     method: 'PUT',
     body: undefined,
   })
+})
+
+const entry = {
+  id: 'h1',
+  title: 'Week 1',
+  dueDate: '2026-03-20',
+  status: 'on review',
+  itemCount: 3,
+  createdAt: '2026-12-03T10:00:00Z',
+}
+
+test('reads the list strictly for the homework page', async () => {
+  answer([entry, { ...entry, id: 7, title: null, dueDate: null }])
+
+  expect(await listHomeworkEntries('c1', 's1')).toEqual([
+    entry,
+    { ...entry, id: '7', title: null, dueDate: null },
+  ])
+  expect(sent().url).toBe('/api/teacher/courses/c1/students/s1/homework')
+})
+
+test.each([
+  ['null entry', null],
+  ['no usable id', { ...entry, id: '' }],
+  ['a missing title', { ...entry, title: undefined }],
+  ['a numeric title', { ...entry, title: 1 }],
+  ['an impossible due date', { ...entry, dueDate: '2026-02-30' }],
+  ['an unknown status', { ...entry, status: 'lost' }],
+  ['a negative item count', { ...entry, itemCount: -1 }],
+  ['a fractional item count', { ...entry, itemCount: 1.5 }],
+  ['a numeric creation instant', { ...entry, createdAt: 5 }],
+])('refuses a list holding %s', async (_name, bad) => {
+  answer([entry, bad])
+
+  await expect(listHomeworkEntries('c1', 's1')).rejects.toThrow()
+})
+
+test('refuses a homework list that is not an array', async () => {
+  answer({ items: [] })
+
+  await expect(listHomeworkEntries('c1', 's1')).rejects.toThrow()
 })

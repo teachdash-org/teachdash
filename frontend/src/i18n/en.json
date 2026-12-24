@@ -1733,5 +1733,28 @@
       "formula": "Formula, scrolls sideways"
     },
     "opensInNewTab": "(opens in a new tab)"
+  },
+  "teacherHomework": {
+    "link": "Homework",
+    "title": "Homework for {{name}}",
+    "titleFallback": "Homework",
+    "back": "Back: {{name}}",
+    "backFallback": "Back: Lessons",
+    "tableLabel": "Student's homework",
+    "columns": {
+      "title": "Homework",
+      "status": "Status",
+      "items": "Items",
+      "actions": "Actions"
+    },
+    "itemCount_one": "{{count}} item",
+    "itemCount_other": "{{count}} items",
+    "edit": "Edit",
+    "editFor": "Edit: {{title}}",
+    "delete": "Delete",
+    "deleteFor": "Delete: {{title}}",
+    "locked": "Cannot be edited or deleted: only new homework can be changed.",
+    "empty": "This student has no homework in this course yet. To give one, open a lesson of the course, press “Select”, tick the items and press “Add to homework”.",
+    "loadFailed": "The homework list could not be loaded."
   }
 }
