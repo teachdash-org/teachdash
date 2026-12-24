@@ -26,8 +26,8 @@ Frontend only: no "Failing tests" section. In every slice the new tests are writ
 ## 4. Final checks
 
 - [x] 4.1 Vitest, lint, format check, type check, `check-design-tokens` and `scripts/check-scenario-coverage.sh` pass.
-- [ ] 4.2 Full Playwright suite on desktop-chromium, phone-chrome and phone-safari (test-runner).
-- [ ] 4.3 The crops of design.md "Shot list", the Assign loading and load-error states included.
+- [x] 4.2 Full Playwright suite on desktop-chromium, phone-chrome and phone-safari (test-runner). Passed: 4061, 700 skipped, 0 failed on 3 projects; Vitest 5416.
+- [x] 4.3 The crops of design.md "Shot list", the Assign loading and load-error states included.
 - [ ] 4.4 Publish the live-check items of design.md in the PR.
 
 ## Workflow follow-up
