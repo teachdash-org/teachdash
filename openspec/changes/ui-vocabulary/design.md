@@ -76,8 +76,8 @@ removed; a check that read Teachers in the phone bar now reads "More" or its men
 
 - `frontend/src/frame.test.tsx`: `web-client` R36-S1, R36-S2 (also opens "More" and checks its
   two items)
-- `frontend/src/moreMenu.test.tsx`: `web-client` R47-S4 (the same for the student; its title
-  is unchanged)
+- `frontend/src/moreMenu.test.tsx`: `web-client` R47-S4 (the same for the student;
+  retitled)
 - `frontend/e2e/rail.spec.ts`: R36-S12 (the Teachers line check is by position, one is added
   for Dictionary), R36-S2 (student), R36-S29 (retitled to four links; on a phone Teachers and
   Dictionary are read in the "More" menu; Dictionary is in every `current` check), R36-S26

@@ -37,10 +37,10 @@ lint, build and coverage (no pending ID left).
 
 ## 4. Checks of the whole change
 
-- [ ] 4.1 If `git merge-tree` shows a conflict with `origin/main`, merge it in with a plain merge commit (no rebase, no force-push)
+- [x] 4.1 If `git merge-tree` shows a conflict with `origin/main`, merge it in with a plain merge commit (no rebase, no force-push)
 - [ ] 4.2 The full suite on all 3 projects on GitHub Actions, started by the main agent at the code gate; proven by the green run of the head commit
-- [ ] 4.3 Final shots of the shot list (`design.md`), by `.agents/zshots.md`
-- [ ] 4.4 PR "Live check" block from the live-check items, with `scripts/flow/pr-block live-check`
+- [x] 4.3 Final shots of the shot list (`design.md`), by `.agents/zshots.md`
+- [x] 4.4 PR "Live check" block from the live-check items, with `scripts/flow/pr-block live-check`
 - [ ] 4.5 PR-level reviews: visual review of the shots and live-check items; the `design-code.md` text of `design.md` goes into the PR block "Decisions to check"
 
 ## Workflow follow-up

@@ -335,7 +335,7 @@ test('[web-client/R48-S9] Crossing 64rem closes the More menu and keeps focus on
   }
 })
 
-test('[web-client/R47-S4] The real role lists show no More', async () => {
+test("[web-client/R47-S4] Only the student's role list shows More", async () => {
   for (const [role, landing, title, links] of [
     ['ADMIN', '/admin', en.rail.teachers, [en.rail.teachers]],
     [
