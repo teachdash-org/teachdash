@@ -258,3 +258,25 @@ test('[web-course-students/R3-S6] with ariaDisabled the rowAction and reserveLab
     cleanup()
   }
 })
+
+test('ariaDescribedBy names the text that describes the button', () => {
+  render(
+    <>
+      <Button disabled ariaDescribedBy="why">
+        Remove
+      </Button>
+      <p id="why">The last one stays.</p>
+      <Button>Save</Button>
+    </>,
+  )
+  expect(
+    screen
+      .getByRole('button', { name: 'Remove' })
+      .getAttribute('aria-describedby'),
+  ).toBe('why')
+  expect(
+    screen
+      .getByRole('button', { name: 'Save' })
+      .hasAttribute('aria-describedby'),
+  ).toBe(false)
+})

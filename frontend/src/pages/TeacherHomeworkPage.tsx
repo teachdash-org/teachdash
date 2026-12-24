@@ -31,12 +31,23 @@ import { StatusBadge } from '../ui/StatusBadge'
 import { StatusMessage } from '../ui/StatusMessage'
 import { Text } from '../ui/Text'
 import { TextLink } from '../ui/TextLink'
+import { EditHomeworkDialog, type EditOutcome } from './EditHomeworkDialog'
 import { homeworkLabels } from './homeworkDraft'
 import { STATUS } from './homeworkStatus'
 import { ownLinkState } from './linkState'
 
 function isNotFound(failure: unknown) {
   return failure instanceof ApiError && failure.status === 404
+}
+
+// What a dialog's write left to say, above the table.
+type PageMessage = 'saved' | 'deleted' | 'locked' | 'gone'
+
+// A button of a row.
+type RowControl = { id: string; control: 'edit' | 'delete' }
+
+function focusTitle() {
+  ;(document.querySelector('main h1') as HTMLElement | null)?.focus()
 }
 
 export function TeacherHomeworkPage() {
@@ -101,24 +112,35 @@ function HomeworkView({
   // Where focus goes once a retry has settled: the pressed button is gone after a success.
   const [settled, setSettled] = useState<'title' | 'retry'>()
   const retryButton = useRef<HTMLButtonElement>(null)
+  const [message, setMessage] = useState<PageMessage>()
+  const [editing, setEditing] = useState<{ id: string; opener: HTMLElement }>()
+  // The rows' buttons, by "<control>:<homework id>".
+  const controls = useRef(new Map<string, HTMLButtonElement>())
+  // Where focus goes in the render that closes a dialog after a write.
+  const [moveTo, setMoveTo] = useState<{ target: RowControl | 'title' }>()
+  // The control the list read after a write must keep, else focus goes to the h1.
+  const watched = useRef<{ id: string; element: HTMLElement }>(undefined)
+  // The rows with buttons after that read; none when it failed or answered 404.
+  const [readBack, setReadBack] = useState<{ editable: string[] }>()
   const content = useRef<HTMLDivElement>(null)
   const mounted = useRef(false)
   const loadSeq = useRef(0)
 
   // The list and, when the link carried no name, the course's students load together. A 404
-  // of either one, or a students list without the student, is the not-assigned state. Only the
-  // newest load may change the state, and none after unmount.
+  // of either one, or a students list without the student, is the not-assigned state. The read
+  // after a write asks for the list alone, and the rows stay until it answers. Only the newest
+  // load may change the state, and none after unmount.
   const load = useCallback(
-    async (isRetry: boolean) => {
+    async (kind: 'first' | 'retry' | 'write') => {
       const seq = ++loadSeq.current
+      const isRetry = kind === 'retry'
+      const needsName = kind !== 'write' && fromState === undefined
       if (isRetry) {
         setRetrying(true)
       }
       const [list, students] = await Promise.allSettled([
         listHomeworkEntries(courseId, studentId),
-        fromState === undefined
-          ? listCourseStudents(courseId)
-          : Promise.resolve(undefined),
+        needsName ? listCourseStudents(courseId) : Promise.resolve(undefined),
       ])
       if (!mounted.current || seq !== loadSeq.current) {
         return
@@ -130,9 +152,7 @@ function HomeworkView({
       const gone =
         (list.status === 'rejected' && isNotFound(list.reason)) ||
         (students.status === 'rejected' && isNotFound(students.reason)) ||
-        (fromState === undefined &&
-          students.status === 'fulfilled' &&
-          entry === undefined)
+        (needsName && students.status === 'fulfilled' && entry === undefined)
       const failed =
         list.status === 'rejected' || students.status === 'rejected'
       setRetrying(false)
@@ -149,6 +169,14 @@ function HomeworkView({
         setLoadError(false)
       }
       setSettled(isRetry ? (!gone && failed ? 'retry' : 'title') : undefined)
+      setReadBack({
+        editable:
+          !gone && !failed && list.status === 'fulfilled'
+            ? list.value
+                .filter((entry) => entry.status === 'new')
+                .map((entry) => entry.id)
+            : [],
+      })
     },
     [courseId, studentId, fromState],
   )
@@ -156,7 +184,7 @@ function HomeworkView({
   useEffect(() => {
     mounted.current = true
     // eslint-disable-next-line react-hooks/set-state-in-effect -- initial fetch
-    void load(false)
+    void load('first')
     return () => {
       mounted.current = false
     }
@@ -175,12 +203,80 @@ function HomeworkView({
   useLayoutEffect(() => {
     if (!focusUnmoved(retryButton.current)) return
     if (settled === 'title') {
-      ;(document.querySelector('main h1') as HTMLElement | null)?.focus()
+      focusTitle()
     }
     if (settled === 'retry') {
       retryButton.current?.focus()
     }
   }, [settled])
+
+  // An effect, not a layout effect: it runs after the closing dialog has put focus back on
+  // its opener.
+  useEffect(() => {
+    if (!moveTo) return
+    const { target } = moveTo
+    if (target === 'title') focusTitle()
+    else controls.current.get(`${target.control}:${target.id}`)?.focus()
+  }, [moveTo])
+
+  // A read after a write that took the watched button away: focus goes to the h1, unless the
+  // teacher has moved it elsewhere meanwhile.
+  useLayoutEffect(() => {
+    const watch = watched.current
+    if (!readBack || !watch) return
+    watched.current = undefined
+    if (!readBack.editable.includes(watch.id) && focusUnmoved(watch.element)) {
+      focusTitle()
+    }
+  }, [readBack])
+
+  // After a write: says what happened, moves the focus and reads the list again.
+  function afterWrite(target: RowControl | 'title', said?: PageMessage) {
+    setMessage(said)
+    setMoveTo({ target })
+    watched.current = undefined
+    if (target !== 'title') {
+      const element = controls.current.get(`${target.control}:${target.id}`)
+      if (element) watched.current = { id: target.id, element }
+    }
+    void load('write')
+  }
+
+  // Where focus goes once a row is deleted: "Edit" of the next row with buttons, else of the
+  // previous one, else the h1. Read before the row is removed.
+  function afterDeleted(id: string) {
+    const rows = homework ?? []
+    const at = rows.findIndex((entry) => entry.id === id)
+    const next =
+      rows.slice(at + 1).find((entry) => entry.status === 'new') ??
+      rows
+        .slice(0, at)
+        .reverse()
+        .find((entry) => entry.status === 'new')
+    setHomework(rows.filter((entry) => entry.id !== id))
+    afterWrite(next ? { id: next.id, control: 'edit' } : 'title', 'deleted')
+  }
+
+  function closeEdit(id: string, outcome: EditOutcome) {
+    setEditing(undefined)
+    if (outcome === 'deleted') afterDeleted(id)
+    else if (outcome === 'locked' || outcome === 'gone') {
+      afterWrite('title', outcome)
+    } else if (outcome !== 'cancelled') {
+      afterWrite(
+        { id, control: 'edit' },
+        outcome === 'saved' ? 'saved' : undefined,
+      )
+    }
+  }
+
+  // A row's button, kept by its key for the focus after a write.
+  function keep(key: string) {
+    return (element: HTMLButtonElement | null) => {
+      if (element) controls.current.set(key, element)
+      else controls.current.delete(key)
+    }
+  }
 
   const name = notAssigned ? undefined : (fromState ?? found)
   const title = name
@@ -246,12 +342,18 @@ function HomeworkView({
           editable ? (
             <ButtonRow key="actions" flush>
               <Button
+                ref={keep(`edit:${entry.id}`)}
                 variant="muted"
                 ariaLabel={t('teacherHomework.editFor', { title: label })}
+                onClick={(event) => {
+                  setMessage(undefined)
+                  setEditing({ id: entry.id, opener: event.currentTarget })
+                }}
               >
                 {t('teacherHomework.edit')}
               </Button>
               <Button
+                ref={keep(`delete:${entry.id}`)}
                 variant="muted"
                 ariaLabel={t('teacherHomework.deleteFor', { title: label })}
               >
@@ -288,6 +390,20 @@ function HomeworkView({
               }
         }
       />
+      {/* One place for the status line and the alert, above the table and the load error.
+          The status region is always there, so that its text is announced. */}
+      <PageContent>
+        <StatusMessage tone="success">
+          {!notAssigned && (message === 'saved' || message === 'deleted')
+            ? t(`teacherHomework.${message}`)
+            : undefined}
+        </StatusMessage>
+        {!notAssigned && (message === 'locked' || message === 'gone') ? (
+          <StatusMessage tone="danger">
+            {t(`teacherHomework.errors.${message}`)}
+          </StatusMessage>
+        ) : null}
+      </PageContent>
       <PageContent ref={content}>
         <FrameBanner />
         {notAssigned ? (
@@ -305,7 +421,7 @@ function HomeworkView({
             retryRef={retryButton}
             onRetry={() => {
               setSettled(undefined)
-              void load(true)
+              void load('retry')
             }}
           />
         ) : homework === undefined ? (
@@ -324,6 +440,16 @@ function HomeworkView({
         <DataTable label={t('teacherHomework.tableLabel')} columns={columns}>
           {homework.map(row)}
         </DataTable>
+      ) : null}
+      {editing ? (
+        <EditHomeworkDialog
+          courseId={courseId}
+          studentId={studentId}
+          homeworkId={editing.id}
+          lang={lang}
+          opener={editing.opener}
+          onClose={(outcome) => closeEdit(editing.id, outcome)}
+        />
       ) : null}
     </Page>
   )

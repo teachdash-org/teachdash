@@ -1,5 +1,5 @@
 import { isCalendarDate } from '../calendarDate'
-import { apiRequest } from './client'
+import { apiRequest, discardBody } from './client'
 import type { HomeworkStatus } from './studentHomework'
 import { toId } from './toId'
 
@@ -116,8 +116,136 @@ export async function listHomeworkEntries(
   return body.map(toEntry)
 }
 
+// One homework as the edit dialog reads it.
+export type HomeworkDetail = {
+  title: string | null
+  instruction: string | null
+  // "yyyy-mm-dd".
+  dueDate: string | null
+  status: HomeworkStatus
+  items: HomeworkDetailItem[]
+}
+
+export type HomeworkDetailItem = {
+  id: string
+  lessonTitle: string
+  type: string
+  title: string | null
+}
+
+// The three fields a `PATCH` needs, as typed.
+export type HomeworkFields = {
+  title: string
+  instruction: string
+  // "yyyy-mm-dd", or blank.
+  dueDate: string
+}
+
+function homeworkItemPath(
+  courseId: string,
+  studentId: string,
+  homeworkId: string,
+  itemId?: string,
+) {
+  const homework = `${homeworkPath(courseId, studentId)}/${encodeURIComponent(homeworkId)}`
+  return itemId === undefined
+    ? homework
+    : `${homework}/items/${encodeURIComponent(itemId)}`
+}
+
+function isText(value: unknown): value is string | null {
+  return value === null || typeof value === 'string'
+}
+
+function toDetailItem(raw: unknown): HomeworkDetailItem {
+  const item = raw as Record<string, unknown> | null
+  const id = toId(item?.itemId)
+  if (
+    id === undefined ||
+    typeof item?.lessonTitle !== 'string' ||
+    typeof item.type !== 'string' ||
+    !isText(item.title)
+  ) {
+    throw new Error('Response is not a homework item')
+  }
+  return {
+    id,
+    lessonTitle: item.lessonTitle,
+    type: item.type,
+    title: item.title,
+  }
+}
+
+// Strict: a malformed body fails the whole read. An item type the client does not know and
+// null fields are legal.
+async function readDetail(response: Response): Promise<HomeworkDetail> {
+  const body = (await response.json()) as Record<string, unknown> | null
+  const status = STATUSES.find((known) => known === body?.status)
+  if (
+    toId(body?.id) === undefined ||
+    status === undefined ||
+    !isText(body?.title) ||
+    !isText(body.instruction) ||
+    (body.dueDate !== null && !isCalendarDate(body.dueDate)) ||
+    !Array.isArray(body.items)
+  ) {
+    throw new Error('Response is not a homework')
+  }
+  return {
+    title: body.title,
+    instruction: body.instruction,
+    dueDate: body.dueDate,
+    status,
+    items: body.items.map(toDetailItem),
+  }
+}
+
+export async function getHomework(
+  courseId: string,
+  studentId: string,
+  homeworkId: string,
+): Promise<HomeworkDetail> {
+  return readDetail(
+    await apiRequest(homeworkItemPath(courseId, studentId, homeworkId)),
+  )
+}
+
+// Resolves to the homework as the backend stored it.
+export async function updateHomework(
+  courseId: string,
+  studentId: string,
+  homeworkId: string,
+  fields: HomeworkFields,
+): Promise<HomeworkDetail> {
+  return readDetail(
+    await apiRequest(homeworkItemPath(courseId, studentId, homeworkId), {
+      method: 'PATCH',
+      body: {
+        title: orNull(fields.title),
+        instruction: orNull(fields.instruction),
+        dueDate: orNull(fields.dueDate),
+      },
+    }),
+  )
+}
+
+// 'deleted': it was the last item, and the homework went with it (204).
+export async function deleteHomeworkItem(
+  courseId: string,
+  studentId: string,
+  homeworkId: string,
+  itemId: string,
+): Promise<'removed' | 'deleted'> {
+  const response = await apiRequest(
+    homeworkItemPath(courseId, studentId, homeworkId, itemId),
+    { method: 'DELETE' },
+  )
+  discardBody(response)
+  return response.status === 204 ? 'deleted' : 'removed'
+}
+
 // The backend refuses a blank string (400 `REQUIRED`): a blank field is sent as null.
-function orNull(value: string) {
+export function orNull(value: string) {
   return value.trim() === '' ? null : value
 }
 
@@ -144,9 +272,7 @@ export async function addHomeworkItem(
   homeworkId: string,
   itemId: string,
 ): Promise<void> {
-  await apiRequest(
-    `${homeworkPath(courseId, studentId)}/${encodeURIComponent(homeworkId)}` +
-      `/items/${encodeURIComponent(itemId)}`,
-    { method: 'PUT' },
-  )
+  await apiRequest(homeworkItemPath(courseId, studentId, homeworkId, itemId), {
+    method: 'PUT',
+  })
 }

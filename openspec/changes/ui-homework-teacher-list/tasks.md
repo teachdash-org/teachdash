@@ -16,10 +16,10 @@ Run rules for every task that runs tests: every Vitest run sets `VITEST_MAX_WORK
 
 ## 2. The edit dialog (web-homework R5-S1 to R5-S19)
 
-- [ ] 2.1 `api/homework.ts`: read one (strict, decision 1), `PATCH`, item `DELETE`, with Vitest tests.
-- [ ] 2.2 `ui/Button`: the additive `ariaDescribedBy` prop, with a `Button` test. The edit dialog: loading and load error, fields, item list with "Remove" and "Undo", the last item, the save sequence with the retry after an unknown outcome, a homework read as locked, the busy state, the date check, every answer, the reload warning, focus and the list read after a write and after closing, the page message and its clearing (decisions 5-11); its strings.
-- [ ] 2.3 Tests for web-homework/R5-S1 to R5-S19 and the `GET`, `PATCH` and item `DELETE` runs of R5-S25; verify they pass, with targeted Playwright.
-- [ ] 2.4 Run lint, format check, the full unit tests under the unit lock and build.
+- [x] 2.1 `api/homework.ts`: read one (strict, decision 1), `PATCH`, item `DELETE`, with Vitest tests.
+- [x] 2.2 `ui/Button`: the additive `ariaDescribedBy` prop, with a `Button` test. The edit dialog: loading and load error, fields, item list with "Remove" and "Undo", the last item, the save sequence with the retry after an unknown outcome, a homework read as locked, the busy state, the date check, every answer, the reload warning, focus and the list read after a write and after closing, the page message and its clearing (decisions 5-11); its strings.
+- [x] 2.3 Tests for web-homework/R5-S1 to R5-S19 and the `GET`, `PATCH` and item `DELETE` runs of R5-S25; verify they pass, with targeted Playwright.
+- [x] 2.4 Run lint, format check, the full unit tests under the unit lock and build.
 
 ## 3. The delete dialog, Russian, phones and keyboard (web-homework R5-S20 to R5-S25, R6-S2 to R6-S5)
 
