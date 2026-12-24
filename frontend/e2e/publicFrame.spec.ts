@@ -484,15 +484,15 @@ test('[web-client/R43-S7] The Russian help line wraps with no lone word at a lin
         /^\P{L}*\p{Script=Cyrillic}$/u,
       )
     }
-    // the text is unchanged and, at 360, its last line holds more than one word
+    // at 360, its last line holds more than one word
     if (width === 360) {
       expect(lines.at(-1)!.split(/\s+/).length, where).toBeGreaterThan(1)
     }
   }
 
-  // in `en` the words of the help line are unchanged
+  // the words of the help line in `en`
   const words =
-    'No password, or forgot it? Ask your teacher or administrator for a new link.'
+    'Use “Forgot password?” to get a link by email. If the email does not arrive, ask your teacher or administrator for a new link.'
   await setLanguage(page, 'en')
   for (const width of [1280, 360]) {
     await page.setViewportSize({ width, height: 800 })

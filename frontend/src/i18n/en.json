@@ -109,7 +109,8 @@
     "password": "Password",
     "submit": "Sign in",
     "submitting": "Signing in…",
-    "linkHint": "No password, or forgot it? Ask your teacher or administrator for a new link.",
+    "forgotPassword": "Forgot password?",
+    "linkHint": "Use “Forgot password?” to get a link by email. If the email does not arrive, ask your teacher or administrator for a new link.",
     "sessionEnded": "Your session has ended. Please sign in again.",
     "unreachable": "The server cannot be reached."
   },

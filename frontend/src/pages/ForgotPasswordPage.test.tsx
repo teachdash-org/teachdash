@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { readFileSync } from 'node:fs'
 import { StrictMode } from 'react'
 import { BrowserRouter } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -11,7 +12,6 @@ import { waitForFocus } from '../test-focus'
 import { emptyStatuses } from '../test-status'
 import { setWide } from '../test-viewport'
 
-// The run of the page that comes by the link on the login page is in the tests of that link.
 const fetchMock = vi.fn()
 
 beforeEach(() => {
@@ -483,6 +483,113 @@ test('[web-auth/R9-S11] A first load by URL moves focus nowhere; Back to it focu
   await waitForFocus(() => title())
 })
 
+async function comeByLink() {
+  const view = open('/login')
+  fireEvent.click(
+    await screen.findByRole('link', { name: en.login.forgotPassword }),
+  )
+  await screen.findByRole('heading', { name: en.forgotPassword.title })
+  return view
+}
+
+test('[web-auth/R9-S11] The link on /login, and Forward after Back, focus the title; a reload moves focus nowhere', async () => {
+  // given
+  backend()
+
+  // when the visitor comes by the link
+  const view = await comeByLink()
+
+  // then
+  await waitForFocus(() => title())
+
+  // when Back, then Forward
+  await goBack()
+  await screen.findByRole('heading', { name: en.login.title })
+  await goBack(1)
+
+  // then
+  await screen.findByRole('heading', { name: en.forgotPassword.title })
+  await waitForFocus(() => title())
+
+  // when the page is reloaded, on the same history entry
+  view.unmount()
+  render(
+    <StrictMode>
+      <BrowserRouter>
+        <App />
+      </BrowserRouter>
+    </StrictMode>,
+  )
+
+  // then
+  await screen.findByLabelText(en.login.email)
+  expect(window.location.pathname).toBe('/forgot-password')
+  expect(document.activeElement).toBe(document.body)
+})
+
+test('[web-auth/R10-S1] The login page has the link after the submit button, then the help text', async () => {
+  const words = {
+    en: {
+      submit: 'Sign in',
+      link: 'Forgot password?',
+      help: 'Use “Forgot password?” to get a link by email. If the email does not arrive, ask your teacher or administrator for a new link.',
+    },
+    ru: {
+      submit: 'Войти',
+      link: 'Забыли пароль?',
+      help: 'Ссылку по почте можно получить через «Забыли пароль?». Если письмо не приходит, попросите у\u00a0учителя или администратора новую ссылку.',
+    },
+  }
+  const shipped = {
+    en,
+    ru: JSON.parse(
+      readFileSync(`${import.meta.dirname}/../i18n/ru.json`, 'utf8'),
+    ) as typeof ru,
+  }
+  for (const code of languages) {
+    for (const failed of [false, true]) {
+      // given
+      await setUiLanguage(code)
+      fetchMock.mockImplementation(async (url: string) =>
+        url === '/api/auth/login'
+          ? problem(401, 'INVALID_CREDENTIALS')
+          : problem(401, 'UNAUTHENTICATED'),
+      )
+      const view = open('/login')
+      const button = await screen.findByRole('button', {
+        name: words[code].submit,
+      })
+      if (failed) {
+        type(screen.getByLabelText(bundles[code].login.email), 'a@example.com')
+        type(screen.getByLabelText(bundles[code].login.password), 'wrong')
+        fireEvent.click(button)
+        await screen.findByRole('alert')
+      }
+
+      // when
+      const link = screen.getByRole('link', { name: words[code].link })
+      // the shipped file holds U+00A0, which the Vitest setup reads as a space
+      const help = screen.getByText(words[code].help.replaceAll('\u00a0', ' '))
+      expect(shipped[code].login.linkHint).toBe(words[code].help)
+
+      // then
+      expect(link.getAttribute('href')).toBe('/forgot-password')
+      for (const [before, after] of [
+        [button, link],
+        [link, help],
+      ]) {
+        expect(
+          before.compareDocumentPosition(after) &
+            Node.DOCUMENT_POSITION_FOLLOWING,
+          `${code} ${failed}`,
+        ).toBeTruthy()
+      }
+      view.unmount()
+      fetchMock.mockReset()
+    }
+  }
+})
+
 test('[web-auth/R9-S12] A signed-in person is sent to the cabinet and no request is sent', async () => {
   for (const [role, path] of [
     ['ADMIN', '/admin'],
@@ -546,13 +653,8 @@ test('[web-auth/R9-S13] The session check comes first, then the form', async () 
 test('[web-auth/R9-S14] A reload or Back keeps nothing', async () => {
   // given a visitor came from /login and sees the confirmation
   backend()
-  const view = open('/login')
-  await screen.findByRole('heading', { name: en.login.title })
-  await act(async () => {
-    window.history.pushState({ key: 'reset', idx: 1 }, '', '/forgot-password')
-    window.dispatchEvent(new PopStateEvent('popstate'))
-  })
-  type(await screen.findByLabelText(en.login.email), 'anna@example.com')
+  const view = await comeByLink()
+  type(screen.getByLabelText(en.login.email), 'anna@example.com')
   const entries = window.history.length
   fireEvent.click(
     screen.getByRole('button', { name: en.forgotPassword.submit }),

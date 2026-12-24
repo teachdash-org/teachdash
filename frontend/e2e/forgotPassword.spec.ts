@@ -234,3 +234,52 @@ test('[web-client/R43-S10] The forgot-password page uses the same frame and offs
     }
   }
 })
+
+test('[web-auth/R10-S2] The login link is the next tab stop and opens an empty form', async ({
+  page,
+  browserName,
+}) => {
+  await stubSession(page, 'nobody')
+  await page.goto('/login')
+  await emailField(page, en).fill('anna@example.com')
+
+  // macOS WebKit needs Option+Tab to visit links.
+  const isMacWebKit = browserName === 'webkit' && process.platform === 'darwin'
+  await page.getByRole('button', { name: en.login.submit }).focus()
+  await page.keyboard.press(isMacWebKit ? 'Alt+Tab' : 'Tab')
+  await expect(
+    page.getByRole('link', { name: en.login.forgotPassword }),
+  ).toBeFocused()
+  await page.keyboard.press('Enter')
+
+  await expect(
+    page.getByRole('heading', { name: en.forgotPassword.title }),
+  ).toBeVisible()
+  await expect(emailField(page, en)).toHaveValue('')
+  const url = new URL(page.url())
+  expect(url.pathname).toBe('/forgot-password')
+  expect(url.href).not.toMatch(/[?#]/)
+})
+
+test('[web-auth/R10-S3] The link and the help text fit a phone', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 800 })
+  await stubSession(page, 'nobody')
+  for (const [code, text] of [
+    ['en', en],
+    ['ru', ru],
+  ] as const) {
+    await setLanguage(page, code)
+    await page.goto('/login')
+    const link = page.getByRole('link', { name: text.login.forgotPassword })
+    const help = page.getByText(text.login.linkHint)
+    for (const element of [link, help]) {
+      await expect(element).toBeVisible()
+      const box = await boxOf(element)
+      expect(box.x, code).toBeGreaterThanOrEqual(0)
+      expect(box.x + box.width, code).toBeLessThanOrEqual(360)
+    }
+    await expectNoScrollNothingCut(page, `${code} login`)
+  }
+})

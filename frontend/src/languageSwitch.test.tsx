@@ -256,6 +256,7 @@ test('[web-client/R43-S1] The Tab order starts with the select on login', async 
     'INPUTpassword',
     'BUTTONbutton',
     'BUTTONsubmit',
+    'A',
   ])
 })
 
