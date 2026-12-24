@@ -30,7 +30,7 @@ Frontend only: no "Failing tests" section. In every slice the new tests are writ
 
 ## 5. Final checks
 
-- [ ] 5.1 Vitest, lint, type check, `check-design-tokens` and `scripts/check-scenario-coverage.sh` pass.
+- [x] 5.1 Vitest, lint, type check, `check-design-tokens` and `scripts/check-scenario-coverage.sh` pass.
 - [ ] 5.2 Full Playwright suite on desktop-chromium, phone-chrome and phone-safari (test-runner).
 - [ ] 5.3 The shots of design.md "Shot list".
 - [ ] 5.4 Publish the live-check items of design.md in the PR.
