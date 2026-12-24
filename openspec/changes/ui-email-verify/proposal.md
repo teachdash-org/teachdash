@@ -37,6 +37,10 @@ Decisions on the spec critique (round 1) and the writer's notes, each decided by
 - D17. The test `[web-client/R27-S9]` (`styles/cssRules.test.ts`) counts two full-width buttons in `JoinPage.tsx`: change the count, or make "Send again" not full width? The count goes from 2 to 3, as the visual plan asks for a full-width button. An existing test is changed, not weakened (exact equality stays); a fresh `reviewer` checks the test diff in the code phase. **ENGINEER MUST LOOK.** Decided by the main agent on the engineer's delegation.
 - D18. A resend answered 200 (signed in elsewhere as a student without a teacher) or 403: new views, or the existing paths? 200 opens the cabinet and 403 shows the general failure banner: both are rare cases with an existing path. Decided by the main agent on the engineer's delegation.
 
+Decisions in the code phase:
+
+- D19. The existing test "Only the known call sites pass sessionCheck: false" (`frontend/src/auth/sessionCheck.test.tsx`), which the spec stage did not name, fails on the new call: add its file to the list, or make the call without the flag? The list gets one line, `'/src/api/emailVerification.ts': 1`. The flag tells the client that a 401 of this call is not the end of a session; the verification is a public call like the join and the set-password calls, so `design.md` requires it. Exact equality stays, no assertion is removed; the fresh `reviewer` of D17 checks this diff too. **ENGINEER MUST LOOK.** Decided by the main agent on the engineer's delegation.
+
 ## Research angles
 
 - UI of the notice on `/join` after a 202 and of `/verify-email` (`.agents/reports/ui-email-verify/frontend-researcher-1.md`). Conclusion (1.1-1.9 accepted): both are built from existing patterns with no new token, component or dependency; `/verify-email` must not copy the set-password check effect, which sends again under React strict mode, since the token works once; the resend and 410 cases the issue does not name are settled by D3 and D8.
