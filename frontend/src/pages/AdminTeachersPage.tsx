@@ -34,6 +34,7 @@ import { ErrorWithRetry } from '../ui/ErrorWithRetry'
 import { focusUnmoved } from '../ui/focusUnmoved'
 import { Form } from '../ui/Form'
 import { LanguageSelect } from '../ui/LanguageSelect'
+import { MAX_QUERY, PAGE_PATTERN, readPage, readQuery } from '../ui/listQuery'
 import {
   IssuedLink,
   type CopyStatus,
@@ -66,28 +67,6 @@ const badges: Record<TeacherStatus, { tone: StatusTone; icon: IconName }> = {
 }
 
 const PAGE_SIZE = 20
-// The backend's `q` limit, in UTF-16 units (`String.length`).
-const MAX_QUERY = 200
-// A page number is 1 to 999999 in ASCII digits; anything else reads as page 1.
-const PAGE_PATTERN = /^[1-9][0-9]{0,5}$/
-
-// Trimmed and cut to 200 UTF-16 units, never in the middle of a surrogate pair.
-function readQuery(raw: string | null): string {
-  let text = (raw ?? '').trim()
-  if (text.length > MAX_QUERY) {
-    text = text.slice(0, MAX_QUERY)
-    const last = text.charCodeAt(text.length - 1)
-    if (last >= 0xd800 && last <= 0xdbff) {
-      text = text.slice(0, -1)
-    }
-    text = text.trimEnd()
-  }
-  return text
-}
-
-function readPage(raw: string | null): number {
-  return raw !== null && PAGE_PATTERN.test(raw) ? Number(raw) : 1
-}
 
 // What the last successful response showed: the rows, the total and the view they belong to.
 type Loaded = { teachers: Teacher[]; total: number; q: string; page: number }

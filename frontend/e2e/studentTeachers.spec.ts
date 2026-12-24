@@ -210,7 +210,7 @@ for (const [code, texts] of [
       for (const item of [
         nav.getByRole('link').first(),
         nav.getByRole('link', { name: texts.rail.homework }),
-        nav.getByRole('link').last(),
+        nav.getByRole('button', { name: texts.rail.more }),
         nav.getByRole('button', { name: texts.header.profile }),
       ]) {
         await expect(item).toBeInViewport({ ratio: 1 })

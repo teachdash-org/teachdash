@@ -226,6 +226,28 @@
     "due": "Срок: {{date}}",
     "overdue": "Просрочено. Срок: {{date}}"
   },
+  "vocabulary": {
+    "empty": "Слов пока нет. Здесь появятся слова, которые добавите вы или учитель.",
+    "loadFailed": "Не удалось загрузить словарь.",
+    "search": {
+      "label": "Поиск по словарю",
+      "noMatch": "По запросу «{{query}}» ничего не найдено.",
+      "clear": "Сбросить поиск",
+      "found_one": "Найдено {{count, number}}\u00a0слово",
+      "found_few": "Найдено {{count, number}}\u00a0слова",
+      "found_many": "Найдено {{count, number}}\u00a0слов",
+      "found_other": "Найдено {{count, number}}\u00a0слова",
+      "noMatchStatus": "По запросу слов не найдено"
+    },
+    "group": {
+      "other": "Другие слова"
+    },
+    "columns": {
+      "word": "Слово",
+      "actions": "Действия"
+    },
+    "fromTeacher": "От учителя"
+  },
   "homework": {
     "status": {
       "new": "Новое",
@@ -412,6 +434,7 @@
     "home": "Главная",
     "homework": "Задания",
     "teachers": "Учителя",
+    "dictionary": "Словарь",
     "courses": "Курсы",
     "students": "Ученики",
     "more": "Ещё"

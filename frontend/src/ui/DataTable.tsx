@@ -66,12 +66,15 @@ export function DataTable<const Columns extends readonly DataTableColumn[]>({
   columns,
   equalNarrowTracks,
   regularNames,
+  hideHead,
   children,
 }: {
   label: string
   columns: Columns & KnownShape<Columns>
   equalNarrowTracks?: boolean
   regularNames?: boolean
+  // The header row is not seen at any width; assistive technology still reads it.
+  hideHead?: boolean
   children: ReactNode
 }) {
   const shape = columns.map((column) => column.size).join('-') as Shape
@@ -85,6 +88,7 @@ export function DataTable<const Columns extends readonly DataTableColumn[]>({
           presets[shape],
           equalNarrowTracks && styles.equalNarrowTracks,
           regularNames && styles.regularNames,
+          hideHead && styles.hideHead,
         )}
       >
         <thead role="rowgroup" className={styles.head}>

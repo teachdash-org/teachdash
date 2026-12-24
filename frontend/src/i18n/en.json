@@ -222,6 +222,26 @@
     "due": "Due {{date}}",
     "overdue": "Overdue: was due {{date}}"
   },
+  "vocabulary": {
+    "empty": "No words yet. Words you add, and words your teacher adds for you, appear here.",
+    "loadFailed": "Your dictionary could not be loaded.",
+    "search": {
+      "label": "Search the dictionary",
+      "noMatch": "No words match “{{query}}”.",
+      "clear": "Clear search",
+      "found_one": "{{count, number}}\u00a0word found",
+      "found_other": "{{count, number}}\u00a0words found",
+      "noMatchStatus": "No words match the search"
+    },
+    "group": {
+      "other": "Other words"
+    },
+    "columns": {
+      "word": "Word",
+      "actions": "Actions"
+    },
+    "fromTeacher": "From your teacher"
+  },
   "homework": {
     "status": {
       "new": "New",
@@ -406,6 +426,7 @@
     "home": "Home",
     "homework": "Homework",
     "teachers": "Teachers",
+    "dictionary": "Dictionary",
     "courses": "Courses",
     "students": "Students",
     "more": "More"

@@ -2,9 +2,11 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import en from '../src/i18n/en.json' with { type: 'json' }
 import ru from '../src/i18n/ru.json' with { type: 'json' }
 import {
+  createStudent,
   createTeacher,
   createTeacherAndLoginInUi,
   loginAsAdminInUi,
+  loginInUi,
   pageOf,
 } from './accounts'
 import { holdRequest } from './hold'
@@ -48,6 +50,21 @@ async function lineCount(link: ReturnType<Page['locator']>) {
     }
     return tops.size
   })
+}
+
+// Opens the student's "More" menu, below 64rem, and returns it with its two links.
+async function openMore(nav: Locator, copy: typeof en | typeof ru) {
+  await nav.getByRole('button', { name: copy.rail.more }).click()
+  const menu = nav.page().getByRole('menu')
+  await expect(menu.getByRole('menuitem')).toHaveText([
+    copy.rail.teachers,
+    copy.rail.dictionary,
+  ])
+  return {
+    menu,
+    teachers: menu.getByRole('menuitem', { name: copy.rail.teachers }),
+    dictionary: menu.getByRole('menuitem', { name: copy.rail.dictionary }),
+  }
 }
 
 // The signed-in teacher's session is shown as a student with one teacher.
@@ -467,6 +484,7 @@ test.describe('Desktop rail', () => {
         ru.rail.home,
         ru.rail.homework,
         ru.rail.teachers,
+        ru.rail.dictionary,
       ])
       await settle(page)
       for (const studentLink of await studentNav.getByRole('link').all()) {
@@ -484,8 +502,12 @@ test.describe('Desktop rail', () => {
         `${width}: student label lines`,
       ).toBeLessThanOrEqual(2)
       expect(
-        await lineCount(studentNav.getByRole('link').last()),
+        await lineCount(studentNav.getByRole('link').nth(2)),
         `${width}: student Teachers label lines`,
+      ).toBe(1)
+      expect(
+        await lineCount(studentNav.getByRole('link').last()),
+        `${width}: student Dictionary label lines`,
       ).toBe(1)
       expect(
         await page.evaluate(
@@ -840,18 +862,21 @@ test('[web-client/R36-S2] The student four tabs share one row at 360 and 320 px 
         await page.goto(path)
         const nav = page.getByRole('navigation', { name: copy.rail.label })
         await expect(nav).toHaveAttribute('data-columns', '4')
+        // Teachers and Dictionary are only under "More"
         await expect(nav.getByRole('link')).toHaveText([
           copy.rail.home,
           copy.rail.homework,
-          copy.rail.teachers,
         ])
-        await expect(nav.getByRole('button')).toHaveCount(1)
+        await expect(nav.getByRole('button')).toHaveText([
+          copy.rail.more,
+          copy.header.profile,
+        ])
         await settle(page)
         const boxes = []
         for (const item of [
           nav.getByRole('link').first(),
           nav.getByRole('link', { name: copy.rail.homework }),
-          nav.getByRole('link').last(),
+          nav.getByRole('button', { name: copy.rail.more }),
           nav.getByRole('button', { name: copy.header.profile }),
         ]) {
           await expect(item.locator('svg').first()).toBeVisible()
@@ -868,6 +893,16 @@ test('[web-client/R36-S2] The student four tabs share one row at 360 and 320 px 
           expect(Math.abs(box.width - boxes[0].width)).toBeLessThan(1)
         }
         await expect(page.getByRole('main')).toHaveCount(1)
+        const { menu, teachers, dictionary } = await openMore(nav, copy)
+        for (const item of [teachers, dictionary]) {
+          await expect(item).toBeInViewport({ ratio: 1 })
+          expect(
+            await item.evaluate((el) => el.scrollWidth <= el.clientWidth),
+            `${width} ${language} ${path} menu`,
+          ).toBe(true)
+        }
+        await page.keyboard.press('Escape')
+        await expect(menu).toBeHidden()
         expect(
           await page.evaluate(
             () =>
@@ -880,7 +915,7 @@ test('[web-client/R36-S2] The student four tabs share one row at 360 and 320 px 
   }
 })
 
-test('[web-client/R36-S29] The student two role links are current on their own routes', async ({
+test("[web-client/R36-S29] The student's four role links are current on their own routes", async ({
   page,
   playwright,
   baseURL,
@@ -902,77 +937,116 @@ test('[web-client/R36-S29] The student two role links are current on their own r
       language,
     )
     const label = `${width} ${language}`
+    const narrow = width < 1024
     const nav = page.getByRole('navigation', { name: copy.rail.label })
     const cabinet = nav.getByRole('link', {
       name: copy.rail.home,
       exact: true,
     })
     const homework = nav.getByRole('link', { name: copy.rail.homework })
-    const teachers = nav.getByRole('link', { name: copy.rail.teachers })
+    const more = nav.getByRole('button', { name: copy.rail.more })
     const profile = nav.getByRole('button', { name: copy.header.profile })
     const barColour = (item: Locator) =>
       item.evaluate(
         (node) => getComputedStyle(node, '::before').backgroundColor,
       )
-    const current = async (expected: [boolean, boolean, boolean, boolean]) => {
-      for (const [item, on] of [
-        [cabinet, expected[0]],
-        [homework, expected[1]],
-        [teachers, expected[2]],
-        [profile, expected[3]],
-      ] as const) {
-        if (on) await expect(item).toHaveAttribute('aria-current', 'page')
-        else await expect(item).not.toHaveAttribute('aria-current', 'page')
+    const marked = async (item: Locator, on: boolean) => {
+      if (on) await expect(item).toHaveAttribute('aria-current', 'page')
+      else await expect(item).not.toHaveAttribute('aria-current', 'page')
+    }
+    // Home, Homework, Teachers, Dictionary, Profile. Below 64rem the two under "More" are
+    // read in its menu, and "More" is current for them.
+    const current = async (
+      expected: [boolean, boolean, boolean, boolean, boolean],
+    ) => {
+      const [home, work, teacher, dictionary, own] = expected
+      await marked(cabinet, home)
+      await marked(homework, work)
+      await marked(profile, own)
+      if (narrow) {
+        await marked(more, teacher || dictionary)
+        const items = await openMore(nav, copy)
+        await marked(items.teachers, teacher)
+        await marked(items.dictionary, dictionary)
+        await page.keyboard.press('Escape')
+        await expect(items.menu).toBeHidden()
+      } else {
+        await expect(more).toHaveCount(0)
+        await marked(
+          nav.getByRole('link', { name: copy.rail.teachers }),
+          teacher,
+        )
+        await marked(
+          nav.getByRole('link', { name: copy.rail.dictionary }),
+          dictionary,
+        )
       }
     }
+    // The link that carries the bar for Teachers: itself on the rail, "More" on a phone.
+    const teachersBar = narrow
+      ? more
+      : nav.getByRole('link', { name: copy.rail.teachers })
 
     await page.goto('/student')
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(
       copy.cabinet.student,
     )
-    await current([true, false, false, false])
+    await current([true, false, false, false, false])
     expect(await barColour(cabinet), `${label}: cabinet bar`).toBe(accent)
-    expect(await barColour(teachers), `${label}: no Teachers bar`).not.toBe(
+    expect(await barColour(teachersBar), `${label}: no Teachers bar`).not.toBe(
       accent,
     )
 
     // on a course's lessons Home is the one current link
     await page.goto('/student/courses/7')
-    await current([true, false, false, false])
+    await current([true, false, false, false, false])
     expect(await barColour(cabinet), `${label}: cabinet bar on a course`).toBe(
       accent,
     )
     await page.goto('/student')
-    await current([true, false, false, false])
+    await current([true, false, false, false, false])
 
     // on the homework list and below it Homework is the one current link
     for (const path of ['/student/homework', '/student/homework/5']) {
       await page.goto(path)
-      await current([false, true, false, false])
+      await current([false, true, false, false, false])
       expect(await barColour(homework), `${label}: Homework bar`).toBe(accent)
       expect(await barColour(cabinet), `${label}: no cabinet bar`).not.toBe(
         accent,
       )
     }
     await page.goto('/student')
-    await current([true, false, false, false])
+    await current([true, false, false, false, false])
 
     // activating Teachers focuses the new h1
-    await teachers.click()
+    if (narrow) {
+      const items = await openMore(nav, copy)
+      await items.teachers.click()
+    } else {
+      await teachersBar.click()
+    }
     const h1 = page.getByRole('heading', { level: 1, name: copy.rail.teachers })
     await expect(h1).toBeFocused()
-    await current([false, false, true, false])
-    expect(await barColour(teachers), `${label}: Teachers bar`).toBe(accent)
+    await current([false, false, true, false, false])
+    expect(await barColour(teachersBar), `${label}: Teachers bar`).toBe(accent)
     expect(await barColour(cabinet), `${label}: no cabinet bar`).not.toBe(
       accent,
     )
 
     await page.goto('/profile')
-    await current([false, false, false, true])
+    await current([false, false, false, false, true])
 
     // the labels are complete and the page does not scroll sideways
     await settle(page)
-    for (const item of [cabinet, homework, teachers]) {
+    const labelled = narrow
+      ? [cabinet, homework, more]
+      : [
+          cabinet,
+          homework,
+          teachersBar,
+          nav.getByRole('link', { name: copy.rail.dictionary }),
+        ]
+    for (const item of labelled) {
       expect(
         await item.evaluate(
           (node) =>
@@ -990,6 +1064,89 @@ test('[web-client/R36-S29] The student two role links are current on their own r
       ),
       `${label}: page scroll`,
     ).toBe(true)
+  }
+})
+
+test("[web-client/R36-S34] Dictionary is current on the student's dictionary page", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const teacher = await createTeacherAndLoginInUi(
+    page,
+    playwright,
+    baseURL,
+    'Anna Smith',
+  )
+  const student = await createStudent(playwright, baseURL, teacher)
+  await page.context().clearCookies()
+  await loginInUi(page, student, /\/student$/)
+
+  for (const width of [1280, 360]) {
+    const narrow = width < 1024
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto('/student')
+    const nav = page.getByRole('navigation', { name: en.rail.label })
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+      en.cabinet.student,
+    )
+    // a mark that a page load would lose
+    await page.evaluate(() => {
+      ;(window as unknown as { kept: boolean }).kept = true
+    })
+
+    if (narrow) {
+      const items = await openMore(nav, en)
+      await items.dictionary.click()
+    } else {
+      await nav.getByRole('link', { name: en.rail.dictionary }).click()
+    }
+
+    await expect(page).toHaveURL(/\/student\/vocabulary$/)
+    await expect(
+      page.getByRole('heading', { level: 1, name: en.rail.dictionary }),
+    ).toBeFocused()
+    expect(
+      await page.evaluate(() => (window as unknown as { kept?: boolean }).kept),
+    ).toBe(true)
+
+    const profile = nav.getByRole('button', { name: en.header.profile })
+    await expect(profile).not.toHaveAttribute('aria-current', 'page')
+    let dictionary: Locator
+    if (narrow) {
+      await expect(
+        nav.getByRole('button', { name: en.rail.more }),
+      ).toHaveAttribute('aria-current', 'page')
+      await expect(nav.getByRole('link')).toHaveText([
+        en.rail.home,
+        en.rail.homework,
+      ])
+      for (const link of await nav.getByRole('link').all()) {
+        await expect(link).not.toHaveAttribute('aria-current', 'page')
+      }
+      const items = await openMore(nav, en)
+      await expect(items.teachers).not.toHaveAttribute('aria-current', 'page')
+      dictionary = items.dictionary
+    } else {
+      await expect(nav.getByRole('link')).toHaveText([
+        en.rail.home,
+        en.rail.homework,
+        en.rail.teachers,
+        en.rail.dictionary,
+      ])
+      for (const name of [en.rail.home, en.rail.homework, en.rail.teachers]) {
+        await expect(
+          nav.getByRole('link', { name, exact: true }),
+        ).not.toHaveAttribute('aria-current', 'page')
+      }
+      dictionary = nav.getByRole('link', { name: en.rail.dictionary })
+    }
+    await expect(dictionary).toHaveAttribute('aria-current', 'page')
+    // the existing `book` icon
+    await expect(dictionary.locator('svg path')).toHaveAttribute(
+      'd',
+      /^M10 6v10M10 6C8\.5 4\.8/,
+    )
   }
 })
 
@@ -1200,6 +1357,22 @@ test('[web-client/R36-S24] The last page control clears the phone bar during Tab
     [link, students],
   )
   await expect(page.getByText(en.profile.passwordChanged)).toBeVisible()
+
+  // the student's bar: Tab goes to Home, Homework, "More" and then Profile
+  await actAsStudent(page)
+  await page.goto('/profile')
+  await checkLastControl(
+    page.getByRole('button', { name: en.profile.changePassword }),
+    page.getByRole('button', {
+      name: en.ui.showPassword.replace('{{label}}', en.profile.repeatPassword),
+    }),
+    [
+      nav.getByRole('link', { name: en.rail.home, exact: true }),
+      nav.getByRole('link', { name: en.rail.homework }),
+      nav.getByRole('button', { name: en.rail.more }),
+    ],
+  )
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
 
   await page.context().clearCookies()
   await page.route('**/api/admin/teachers?*', (route) =>
@@ -1792,7 +1965,7 @@ test('[web-client/R36-S26] A touch press on Courses does not fill Students', asy
   await expect.poll(() => fill(courses)).not.toBe(pressed)
 })
 
-test("[web-client/R36-S26] A touch press on the student's cabinet link does not fill Teachers", async ({
+test("[web-client/R36-S26] A touch press on the student's cabinet link does not fill Homework or More", async ({
   page,
   playwright,
   baseURL,
@@ -1804,7 +1977,7 @@ test("[web-client/R36-S26] A touch press on the student's cabinet link does not 
   const nav = page.getByRole('navigation', { name: en.rail.label })
   const cabinet = nav.getByRole('link', { name: en.rail.home, exact: true })
   const homework = nav.getByRole('link', { name: en.rail.homework })
-  const teachers = nav.getByRole('link', { name: en.rail.teachers })
+  const more = nav.getByRole('button', { name: en.rail.more })
   const pressed = await tokenOf(
     page,
     'background-color',
@@ -1827,11 +2000,11 @@ test("[web-client/R36-S26] A touch press on the student's cabinet link does not 
   await expect(cabinet).toBeVisible()
   await page.mouse.move(0, 0)
   const beforeHomework = await fill(homework)
-  const before = await fill(teachers)
+  const before = await fill(more)
   await touch('pointerdown')
   await expect.poll(() => fill(cabinet)).toBe(pressed)
   expect(await fill(homework)).toBe(beforeHomework)
-  expect(await fill(teachers)).toBe(before)
+  expect(await fill(more)).toBe(before)
   await touch('pointerup')
   await expect.poll(() => fill(cabinet)).not.toBe(pressed)
 })

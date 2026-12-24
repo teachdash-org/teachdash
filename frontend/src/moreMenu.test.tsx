@@ -348,7 +348,7 @@ test('[web-client/R47-S4] The real role lists show no More', async () => {
       'STUDENT',
       '/student',
       en.cabinet.student,
-      [en.rail.home, en.rail.homework, en.rail.teachers],
+      [en.rail.home, en.rail.homework, en.rail.more],
     ],
   ] as const) {
     // given a narrow page with the role's own links
@@ -358,7 +358,8 @@ test('[web-client/R47-S4] The real role lists show no More', async () => {
     const view = open(landing)
     await heading(title)
 
-    // then the bar shows every link and then Profile, one column each, and no "More"
+    // then the bar shows every link and then Profile, one column each, and no "More";
+    // the student's four links show the first two and "More"
     expect(nav().dataset.frameLayout).toBe('tabs')
     expect(
       Array.from(
@@ -367,7 +368,16 @@ test('[web-client/R47-S4] The real role lists show no More', async () => {
       ),
     ).toEqual([...links, en.header.profile])
     expect(nav().dataset.columns).toBe(String(links.length + 1))
-    expect(screen.queryByRole('button', { name: en.rail.more })).toBeNull()
+    if (role === 'STUDENT') {
+      fireEvent.click(screen.getByRole('button', { name: en.rail.more }))
+      expect(
+        within(screen.getByRole('menu'))
+          .getAllByRole('menuitem')
+          .map((item) => item.textContent),
+      ).toEqual([en.rail.teachers, en.rail.dictionary])
+    } else {
+      expect(screen.queryByRole('button', { name: en.rail.more })).toBeNull()
+    }
     view.unmount()
   }
 })

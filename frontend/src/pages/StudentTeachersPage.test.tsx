@@ -120,9 +120,20 @@ test('[web-student-teachers/R1-S1] The student teacher is shown', async () => {
 
       // when
       const nav = screen.getByRole('navigation', { name: copy.rail.label })
-      fireEvent.click(
-        within(nav).getByRole('link', { name: copy.rail.teachers }),
-      )
+      const more = () =>
+        within(nav).getByRole('button', { name: copy.rail.more })
+      if (wide) {
+        fireEvent.click(
+          within(nav).getByRole('link', { name: copy.rail.teachers }),
+        )
+      } else {
+        fireEvent.click(more())
+        fireEvent.click(
+          within(screen.getByRole('menu')).getByRole('menuitem', {
+            name: copy.rail.teachers,
+          }),
+        )
+      }
 
       // then
       const title = await heading(copy.rail.teachers)
@@ -134,12 +145,23 @@ test('[web-student-teachers/R1-S1] The student teacher is shown', async () => {
       expect(within(main).queryByText(/@/)).toBeNull()
       expect(document.activeElement).toBe(title)
       expect(calls('student/teachers')).toHaveLength(1)
-      const current = within(nav)
-        .getAllByRole('link')
-        .filter((link) => link.getAttribute('aria-current') === 'page')
-      expect(current.map((link) => link.textContent)).toEqual([
-        copy.rail.teachers,
-      ])
+      if (wide) {
+        const current = within(nav)
+          .getAllByRole('link')
+          .filter((link) => link.getAttribute('aria-current') === 'page')
+        expect(current.map((link) => link.textContent)).toEqual([
+          copy.rail.teachers,
+        ])
+      } else {
+        expect(more().getAttribute('aria-current')).toBe('page')
+        fireEvent.click(more())
+        const current = within(screen.getByRole('menu'))
+          .getAllByRole('menuitem')
+          .filter((item) => item.getAttribute('aria-current') === 'page')
+        expect(current.map((item) => item.textContent)).toEqual([
+          copy.rail.teachers,
+        ])
+      }
       view.unmount()
       fetchMock.mockReset()
     }

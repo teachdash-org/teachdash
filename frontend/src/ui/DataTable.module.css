@@ -195,6 +195,19 @@
   white-space: nowrap;
 }
 
+/* `hideHead`: the visually hidden rule at every width, never `display: none`, so the header
+   cells stay in the accessibility tree. */
+.hideHead .headRow {
+  display: block;
+  position: absolute;
+  inline-size: var(--size-visually-hidden);
+  block-size: var(--size-visually-hidden);
+  margin: calc(-1 * var(--size-visually-hidden));
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
 /* The visually hidden rule, copied: a word read after a cell's name (`CellHiddenText`). */
 .hiddenText {
   position: absolute;

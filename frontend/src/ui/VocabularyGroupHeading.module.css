@@ -1,0 +1,34 @@
+.group + .group {
+  margin-block-start: var(--space-section);
+}
+
+/* The page header's gutters, so the heading lines up with the title and the rows. */
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-adjacent);
+  padding-block-end: var(--space-group);
+  padding-inline: var(--space-group);
+  overflow-wrap: anywhere;
+}
+
+.title {
+  margin: 0;
+  font-size: var(--text-large);
+  font-weight: var(--weight-strong);
+  line-height: var(--line-height-large);
+  text-wrap: balance;
+}
+
+.course {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  line-height: var(--line-height-small);
+}
+
+@media (min-width: 64rem) {
+  .head {
+    padding-inline: var(--space-page) var(--list-gutter);
+  }
+}

@@ -1,0 +1,89 @@
+import { apiRequest } from './client'
+import { toId } from './toId'
+
+// The course or lesson an entry came from.
+export type VocabularyRef = { id: string; title: string }
+
+export type VocabularyEntry = {
+  id: string
+  text: string
+  translation: string
+  context: string | null
+  // The content languages of `text` and `context`, and of `translation`.
+  sourceLanguage: string
+  translationLanguage: string
+  // Null when the source is deleted or the course is no longer assigned.
+  course: VocabularyRef | null
+  lesson: VocabularyRef | null
+  addedBy: 'STUDENT' | 'TEACHER'
+  practice: unknown
+}
+
+function toRef(value: unknown): VocabularyRef | null {
+  if (value === null) return null
+  const ref = value as Record<string, unknown> | undefined
+  const id = toId(ref?.id)
+  if (id === undefined || typeof ref?.title !== 'string') {
+    throw new Error('Response is not a vocabulary entry')
+  }
+  return { id, title: ref.title }
+}
+
+function toEntry(raw: unknown): VocabularyEntry {
+  const item = raw as Record<string, unknown> | null
+  const id = toId(item?.id)
+  if (
+    id === undefined ||
+    typeof item?.text !== 'string' ||
+    typeof item.translation !== 'string' ||
+    (item.context !== null && typeof item.context !== 'string') ||
+    typeof item.sourceLanguage !== 'string' ||
+    typeof item.translationLanguage !== 'string' ||
+    (item.addedBy !== 'STUDENT' && item.addedBy !== 'TEACHER')
+  ) {
+    throw new Error('Response is not a vocabulary entry')
+  }
+  return {
+    id,
+    text: item.text,
+    translation: item.translation,
+    context: item.context,
+    sourceLanguage: item.sourceLanguage,
+    translationLanguage: item.translationLanguage,
+    course: toRef(item.course),
+    lesson: toRef(item.lesson),
+    addedBy: item.addedBy,
+    practice: item.practice,
+  }
+}
+
+// One page of the student's dictionary in the backend's order: `page` is 0-based, `q` is left
+// out when empty. A body that is not `{items, total}`, or one malformed entry, throws: neither
+// an empty nor a partial list is ever shown.
+export async function listVocabulary({
+  page,
+  size,
+  q,
+  signal,
+}: {
+  page: number
+  size: number
+  q?: string
+  signal?: AbortSignal
+}): Promise<{ items: VocabularyEntry[]; total: number }> {
+  const params = new URLSearchParams({ page: String(page), size: String(size) })
+  if (q) {
+    params.set('q', q)
+  }
+  const response = await apiRequest(`student/vocabulary?${params.toString()}`, {
+    signal,
+  })
+  const body = (await response.json()) as {
+    items?: unknown
+    total?: unknown
+  } | null
+  if (!Array.isArray(body?.items) || typeof body.total !== 'number') {
+    throw new Error('Response is not a page')
+  }
+  return { items: body.items.map(toEntry), total: body.total }
+}
