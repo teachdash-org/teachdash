@@ -7327,7 +7327,7 @@ async function heldDeactivationLeftBehind(linked: boolean) {
 
 describe('[web-admin-teachers/R4-S17] Back from a held deactivation focuses Add teacher', () => {
   test.each([false, true])(
-    'the request succeeds (link shown above the list: %s)',
+    '[web-admin-teachers/R4-S17] The request succeeds (link shown above the list: %s)',
     async (linked) => {
       // given a held deactivation and Back to a view without her
       const held = await heldDeactivationLeftBehind(linked)
@@ -7359,7 +7359,7 @@ describe('[web-admin-teachers/R4-S17] Back from a held deactivation focuses Add 
 
 describe('[web-admin-teachers/R4-S18] Back from a held deactivation that fails', () => {
   test.each([false, true])(
-    'the request fails (link shown above the list: %s)',
+    '[web-admin-teachers/R4-S18] The request fails (link shown above the list: %s)',
     async (linked) => {
       // given a held deactivation and Back to a view without her
       const held = await heldDeactivationLeftBehind(linked)
