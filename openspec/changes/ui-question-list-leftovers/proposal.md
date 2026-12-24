@@ -4,7 +4,7 @@
 
 Decided by the owner on 2026-12-24 (issue #919):
 
-1. Hint width: a new token `--hint-width`, start about `60ch`; the final value is measured in the browser so that a group-hint line holds at most 80 characters (`en` and `ru`, 1280 px, every editor with a list of rows). It goes into `design-code.md`, "Tokens/Layout". No other token is added, changed or deleted.
+1. Hint width: a new token `--hint-width`, start about `60ch`; the final value is measured in the browser so that a line holds at most 80 characters. It goes into `design-code.md`, "Tokens/Layout". No other token is added, changed or deleted. The measuring scope (every `RowList` editor, `en` and `ru`, 1280 px) comes from the main agent's brief, not from the owner.
 2. Remove the `offsetHeight` layout read of the true-false View, its comment, and the `view` ref if unused. If WebKit shows it is needed, keep it with the evidence and log it under "Engineer must look".
 
 Decided by the main agent on the engineer's delegation (unattended):
@@ -30,7 +30,7 @@ No angle was agreed with the engineer (unattended). One `frontend-researcher` an
 
 ## Out of scope
 
-Field hints and other texts, hint copy, any other token, firefox and real Linux or Windows fonts.
+Field hints and other texts, hint copy, any other token, firefox and real Linux or Windows fonts. The matching editor's hint and the reorder mode hint stay uncapped; they are a follow-up issue.
 
 ## Capabilities
 

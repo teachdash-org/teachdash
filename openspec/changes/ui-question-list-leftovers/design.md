@@ -6,7 +6,7 @@ See proposal.md. The six editors with rows render one hint, `.hint` in `items/ro
 
 ## Goals / Non-Goals
 
-**Goals:** hint lines of at most 80 characters; no change where the column is narrower than the cap; the dead layout read gone.
+**Goals:** `RowList` group-hint lines of at most 80 characters; no change where the column is narrower than the cap; the dead layout read gone.
 
 **Non-Goals:** see proposal.md, "Out of scope".
 
@@ -74,7 +74,7 @@ Item editors with rows, editor pane:
 
 ### Live-check items
 
-- `/teacher/courses/:courseId/lessons/:lessonId?item=:itemId` (teacher), numeric and test items, UI `ru`, 1280 and 1920: hint lines read well.
+- `/teacher/courses/:courseId/lessons/:lessonId?item=:itemId` (teacher), numeric, test, sort and reorder items, UI `ru`, 1280 and 1920: hint lines read well.
 - Same route, `en` and `ru`, 360 px: hint as before, no side scroll.
 - Same route at about 1024 px: hint capped, no overflow.
 - `/student/courses/:courseId/lessons/:lessonId` (student), a true-false item on a real iPhone: "Send" with nothing picked, from the bottom, brings the first marked statement into view.
