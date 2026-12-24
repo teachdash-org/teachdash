@@ -46,7 +46,7 @@ Each is "decided by the main agent on the engineer's delegation (unattended run)
 - **F1 Modified requirements for "Picture labels as the last entry".** `web-item-word-box` R4, `web-item-sort` R4, `web-item-image` R1 and `web-item-audio` R1 are MODIFIED, each copied whole from `main`, changing only the text that names "Picture labels" as the last entry of the picker to "Voice recording" (for sort and word-box the Tab-order tail of web-content-items R2-S20 as this change modifies it). Their tests (`items/wordBox/registered.test.tsx`, `items/sort/registered.test.tsx`, `items/image/entry.test.tsx`, `items/audio/entry.test.tsx`) change the expected last entry only; the THEN follows the MODIFIED scenario. No open PR touches these four capabilities (#1013 touches `web-item-numeric` only). Engineer must look (changed approved tests).
 - **F2 The attached state.** No player of its own (one player at a time): the neutral note "Recording attached to your answer." (true before and after Send) and "Record again"; after the 200 the frame's result line and `AnswerResult` show the sent recording (R3-S4).
 - **F3 Unmount.** A running upload is aborted on unmount (the frame's "Answer again" remount) and `onAnswer` is never called after unmount; a Vitest scenario (R2-S10). The same scenario covers a `getUserMedia` that settles after the unmount (the stream is stopped, nothing starts).
-- **F4 The value while recording.** The View remembers the answer it was mounted with, reports `{pending: true}` at the press of "Record", and reports the mounted answer whenever it returns to ready with no local take (Cancel, denied, no microphone, a thrown recorder); NOT_ATTACHED fits every pending sub-state and the focus goes to the current state's main control (R3-S12).
+- **F4 The value while recording.** The View remembers the answer it was mounted with, reports `{pending: true}` at the press of "Record", and reports the mounted answer whenever it returns to ready with no local take (Cancel, denied, no microphone, a thrown recorder) unless a confirmed "Record again" happened since mount (F12); NOT_ATTACHED fits every pending sub-state and the focus goes to the current state's main control (R3-S12).
 - **F5 The time-limit input.** The inputs 0, 1, 180, 181, spaces, a minus sign, a very long digit string and non-ASCII digits each have a stated result (R1-S9).
 - **F6 Time rounding and test determinism.** Elapsed and remaining are `m:ss` of whole seconds (the floor of the elapsed time; remaining is the limit minus it); the real-recorder Chromium run asserts the state and the `m:ss` pattern only, exact times run under the fake with `page.clock`; the Chromium-flag `describe` is skipped on the phone projects (R2-S6 to R2-S8, R3-S1).
 - **F7 Live regions.** Every polite text goes through the always-rendered `LiveStatus`, set to the empty string and written in a later task; a `MutationObserver` proves the clear (R2-S7); the notes of states 3, 7 and 8b are plain visible text; LC7 is widened.
@@ -64,6 +64,14 @@ Each is "decided by the main agent on the engineer's delegation (unattended run)
 5. A stored `{mediaId}` shown after a reload is not played by the View itself, only by the frame's `AnswerResult`; when the item changed after the answer (`itemChanged`) the frame draws no `AnswerResult`, so the student sees only the note "You already sent a recording" with no player. Open point for the engineer; undo: add a player to the View's stored note.
 6. The error texts under the recorder are the type's own (`items.voiceRecording.errors.*`), not the generic `media.upload.*` texts, because the fix differs (record again, not choose another file).
 7. The time shown on the screen is `m:ss`; the announced time is in words ("1 minute 30 seconds left").
+
+
+### Fix round 2: the findings of `frontend-spec-critic-2` (F12, F13)
+
+Each is "decided by the main agent on the engineer's delegation (unattended run)"; the source is the section "frontend-spec-critic-2 ... decisions" of `clarify.md`.
+
+- **F12 A confirmed "Record again" clears the remembered mounted answer.** Later returns to ready (Cancel, denied, no microphone, a thrown recorder) report `null`; the mounted answer is handed back only if no confirmed discard happened since mount. Test: discard, Record, Cancel, Send gives REQUIRED (R3-S12).
+- **F13 A separate NOT_ATTACHED text for the asking and recording states.** en "Finish the recording first.", ru «Сначала завершите запись.»; the review and uploading text stays (R3-S11, R3-S12).
 
 ## Research
 
