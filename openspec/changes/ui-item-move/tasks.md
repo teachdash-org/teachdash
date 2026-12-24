@@ -11,7 +11,7 @@ A frontend change: no "Failing tests" section and no test review task. Every tes
 
 ## 2. Frontend: the close confirmations follow R50
 
-- [ ] 2.1 `ConfirmCloseDialog` passes `body` and `error` to `Dialog` and drops its own `Text` and `StatusMessage` (design D13); add a Vitest test titled `[web-client/R50-S1] [web-client/R50-S4]` for "Close all" and "Close for all" (description, error after both buttons) and a Playwright test titled `[web-client/R50-S3]` for the anchored top and the body colour; verify they fail without the change and pass with it, and `StudentLessonsBulk.test.tsx`, `StudentLessonsForAll.test.tsx` and `studentLessonsBulk.spec.ts` pass unchanged
+- [x] 2.1 `ConfirmCloseDialog` passes `body` and `error` to `Dialog` and drops its own `Text` and `StatusMessage` (design D13); add a Vitest test titled `[web-client/R50-S1] [web-client/R50-S4]` for "Close all" and "Close for all" (description, error after both buttons) and a Playwright test titled `[web-client/R50-S3]` for the anchored top and the body colour; verify they fail without the change and pass with it, and `StudentLessonsBulk.test.tsx`, `StudentLessonsForAll.test.tsx` and `studentLessonsBulk.spec.ts` pass unchanged
 
 ## 3. Frontend: the dialog and a move inside the lesson
 

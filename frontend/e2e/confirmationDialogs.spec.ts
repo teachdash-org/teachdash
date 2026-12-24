@@ -190,6 +190,91 @@ test("[web-client/R50-S3] A confirmation's top is anchored", async ({
   }
 })
 
+// The student's lessons page with one open lesson, for "Close all" and "Close for all".
+async function mockStudentLessons(page: Page) {
+  const counts = {
+    answerable: 0,
+    correct: 0,
+    wrong: 0,
+    unchecked: 0,
+    unanswered: 0,
+  }
+  const open = { id: 'l1', title: 'Past simple', position: 1, open: true }
+  const answer = (pattern: string, json: unknown) =>
+    page.route(pattern, (route) => route.fulfill({ json }))
+  await answer('**/api/teacher/courses/c1/students/s1/progress', {
+    lessons: [{ lessonId: 'l1', title: 'Past simple', position: 1, ...counts }],
+    total: counts,
+  })
+  await answer('**/api/teacher/courses/c1/students/s1/lessons', [
+    { ...open, openedAt: '2026-01-02T00:00:00Z' },
+  ])
+  await answer('**/api/teacher/courses/c1/lessons/l1/students', [
+    { id: 's1', name: 'Anna Smith', open: true, openedAt: null },
+  ])
+}
+
+test('[web-client/R50-S3] "Close all" and "Close for all" are anchored, with the body in the body colour', async ({
+  page,
+}) => {
+  await mockStudentLessons(page)
+  const copy = en.lessonAccess
+  const opens = [
+    async () => {
+      await page.getByRole('button', { name: copy.closeAll.action }).click()
+    },
+    async () => {
+      await page
+        .getByRole('button', {
+          name: copy.allStudents.actionFor.replace('{{title}}', 'Past simple'),
+        })
+        .click()
+      await page
+        .getByRole('dialog')
+        .getByRole('button', { name: copy.allStudents.close })
+        .click()
+      await expect(
+        page.getByRole('button', { name: copy.allStudents.confirm.keep }),
+      ).toBeFocused()
+    },
+  ]
+  for (const [width, height] of [
+    [1280, 800],
+    [640, 360],
+  ]) {
+    await page.setViewportSize({ width, height })
+    for (const [index, open] of opens.entries()) {
+      await page.goto('/teacher/courses/c1/students/s1')
+      await open()
+      const dialog = page.getByRole('dialog')
+      const where = `${index} at ${width}x${height}`
+      const box = await boxOf(page, dialog)
+      const style = await dialog.evaluate((node) => {
+        const probe = document.createElement('div')
+        probe.style.height = 'var(--space-group)'
+        probe.style.color = 'var(--color-text-muted)'
+        node.append(probe)
+        const spaceGroup = probe.getBoundingClientRect().height
+        const muted = getComputedStyle(probe).color
+        probe.remove()
+        return {
+          spaceGroup,
+          muted,
+          title: getComputedStyle(node.querySelector('h2')!).color,
+          body: [...node.querySelectorAll('p')].map(
+            (paragraph) => getComputedStyle(paragraph).color,
+          ),
+        }
+      })
+      const top = height < 480 ? style.spaceGroup : 0.12 * height
+      expect(Math.abs(box.y - top), `${where}: top ${box.y}`).toBeLessThan(1.01)
+      expect(box.y + box.height, where).toBeLessThanOrEqual(height)
+      expect(style.title, where).not.toBe(style.muted)
+      expect(style.body, where).toEqual([style.title])
+    }
+  }
+})
+
 test('[web-client/R50-S5] The buttons do not move with the error', async ({
   page,
 }) => {
