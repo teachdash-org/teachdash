@@ -22,6 +22,12 @@ Unattended run (orchestrator mode). Sources: `.agents/reports/ui-teacher-comment
 - **D7 (F3, routine)** The shot list justifies one full screen and makes the short-comment crop required; task 2.1 is one test per language in a loop with the language in the title.
 - **Overlap check (2026-12-24).** Open PRs #1013 (web-client R24, web-item-numeric R1), #1009, #999, #997 and #987 change no `web-student-content` requirement. This change adds no token and does not modify web-client R24, so it does not overlap #1013 (which adds `--hint-width`).
 
+### Code phase, decided by the orchestrator on the engineer's delegation (unattended run)
+
+- **D8 (routine) No second merge of `main`.** `origin/main` had not moved at the check before the full runs (task 3.3), so no merge was made; it moved by 19 commits during the 30-minute e2e run, none touching `TeacherComment`, `studentVerdict.spec.ts`, `studentSetup.ts` or `web-student-content`. A merge then would have needed the full runs again. Undo: merge `origin/main` into the branch and rerun the full suites.
+- **D9 (routine) The ru crop shows a Russian comment text.** Shot list item 2 is about Russian line length; the first final take used the English comment, so that one crop was retaken with a Russian comment of 826 characters (longest full line 62 characters). Undo: retake with the English text. Report: `frontend-implementer-6.md`.
+- **D10 (routine, process)** The slice commits b966de48 and cdf2b88d came from implementer runs that went on after an interim hand-back; the later overlapping runs were stopped. Lint, format, design-token and scenario checks, the full Vitest run (5196 passed) and the full 3-project Playwright run (3933 passed, 0 failed, 693 skipped) ran on cdf2b88d after that. Report: `frontend-implementer-1.md`.
+
 ## Why
 
 A long teacher's comment fills the whole 616 px text column, 91 characters per line in en and 76 in ru, past the readable measure of about 75 and under 80 characters that the design rules ask for (#956).
