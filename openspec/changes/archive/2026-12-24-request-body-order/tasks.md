@@ -40,6 +40,6 @@ No stubs and no migrations. Paths are under `backend/src/test/java/com/teachdash
 
 ## 5. Workflow follow-up
 
-- [ ] 5.1 Code review gate.
-- [ ] 5.2 Archive the change in the same PR. Rename `answers/R2-S13` to "A body over 64 KiB is refused after the lookup" in `openspec/specs/answers/spec.md` and in the `@DisplayName` of its test in `SubmitAnswerTest`, and run `scripts/check-scenario-coverage.sh`.
-- [ ] 5.3 Mark the PR ready for the final code owner review; its description says that it closes #655 and #996.
+- [x] 5.1 Code review gate.
+- [x] 5.2 Archive the change in the same PR. Rename `answers/R2-S13` to "A body over 64 KiB is refused after the lookup" in `openspec/specs/answers/spec.md` and in the `@DisplayName` of its test in `SubmitAnswerTest`, and run `scripts/check-scenario-coverage.sh`.
+- [x] 5.3 Mark the PR ready for the final code owner review; its description says that it closes #655 and #996.
