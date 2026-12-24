@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.teachdash.answers.domain.AnswerVerdictService;
+import com.teachdash.common.RequestBodyText;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -25,7 +26,7 @@ class AnswerVerdictController {
 		this.verdicts = verdicts;
 	}
 
-	/** The body is read as text whatever its content type, at most 64 KiB; the service parses it after the lookup. */
+	/** The body is read as text whatever its content type, at most 64 KiB; the service refuses or parses it after the lookup. */
 	@PutMapping(PATH)
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	void set(
@@ -36,7 +37,7 @@ class AnswerVerdictController {
 			HttpServletRequest request,
 			Principal principal) {
 		verdicts.set(UUID.fromString(principal.getName()), courseId, studentId, lessonId, itemId,
-				AnswerRequestBody.read(request));
+				RequestBodyText.read(request));
 	}
 
 	@DeleteMapping(PATH)

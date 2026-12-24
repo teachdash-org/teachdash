@@ -33,6 +33,11 @@ Under `/api/teacher/courses/{courseId}/students/{studentId}/homework`, `POST` SH
 - **WHEN** teacher A sends `GET .../homework/{homeworkId}`
 - **THEN** the response is 200 with `no-store` and exactly `{id, title, instruction, dueDate, status, createdAt, sentAt, completedAt, reviewComment, reviewCommentAt, items}`, the three items in the order of their positions, each exactly `{itemId, lessonId, lessonTitle, type, title, state}`, with `lessonTitle` "Диктант" for the first, `title` null for the voice item, the stored `state` of each and `reviewComment` and `reviewCommentAt` as set
 
+#### Scenario: homework/R1-S6 A list of more than 50 entries is one error, whatever its entries are
+- **GIVEN** a logged-in teacher A with the course "Литература 9 класс" (instruction "ru"), the student "Анна Иванова" assigned to it and a lesson open for her
+- **WHEN** teacher A sends `POST .../homework` with `itemIds` of 51 entries: `"   "`, `"abc"`, `null`, `5`, the same id twice and 45 other distinct ids; and then with 50 entries: the same list without its last id
+- **THEN** the first response is 400 `VALIDATION_FAILED` with `errors` exactly `[{field: "itemIds", code: "TOO_LONG"}]`; the second is 400 with `errors` exactly `INVALID_FORMAT` at `itemIds[0]` and `itemIds[1]`, `REQUIRED` at `itemIds[2]`, `INVALID_TYPE` at `itemIds[3]` and `INVALID_FORMAT` at `itemIds[5]`; neither creates a homework
+
 ### Requirement: R2 The teacher edits a homework, changes its items and deletes it
 `PATCH /{homeworkId}` SHALL replace `title`, `instruction` and `dueDate` (all present, `null` clears); the item `PUT` SHALL add an item at the end and `DELETE` remove it, 200 with the homework; `DELETE /{homeworkId}` SHALL delete it, 204. A homework left with no items, or ended with its assignment, course, student or teacher, is deleted. An item moved to another lesson (items R11) is removed from every homework. These endpoints never delete answers.
 
