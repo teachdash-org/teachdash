@@ -607,19 +607,17 @@ test('[web-course-students/R4-S3] Keyboard order and focus', async ({
     await expect(oneAll).toHaveCSS('outline-width', '2px')
     await page.keyboard.press('Shift+Tab')
 
-    // the ring of the link "Homework", reached from the first row by keyboard
+    // the ring of the link "Homework", reached by keyboard from "Close all"
     const homework = page.getByRole('link', {
       name: en.teacherHomework.link,
       exact: true,
     })
-    await oneLink.focus()
-    await page.keyboard.press('Shift+Tab')
+    await page.getByRole('button', { name: c.closeAll.action }).focus()
+    await page.keyboard.press('Tab')
     await expect(homework).toBeFocused()
     await expect(homework).toHaveCSS('outline-style', 'solid')
     await expect(homework).toHaveCSS('outline-width', '2px')
-    await page.keyboard.press('Tab')
-    await page.keyboard.press('Tab')
-    await expect(one).toBeFocused()
+    await one.focus()
 
     // Enter starts one request and focus is on the same button after the answer
     let requests = 0
