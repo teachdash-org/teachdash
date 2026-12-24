@@ -45,7 +45,7 @@ No new dependency. No Flyway migration. `.agents/design/design-code.md` edits (A
 
 ### Existing tests that change
 
-A planned change of existing tests that weakens nothing: each keeps every assertion and gains "Select". Paths are under `frontend/`; lines are those at the start of the change.
+A planned change of existing tests that weakens nothing: each keeps every assertion and gains "Select" (R20-S25: its button count, D40). Paths are under `frontend/`; lines are those at the start of the change.
 
 | Test | File:line | Change |
 |---|---|---|
@@ -61,6 +61,7 @@ A planned change of existing tests that weakens nothing: each keeps every assert
 | web-content-items/R14-S9 | `e2e/itemDraft.spec.ts:213-217` | one more Tab, with "Select" focused, after "Preview" |
 | web-content-structure/R9-S15 | `e2e/partsPhone.spec.ts:173` | `ru.homeworkSelect.start` after the "Preview" name |
 | web-content-structure/R20-S24 | `e2e/lessonMarks.spec.ts:1576`, `1589`, `1628` | `'Select'` after `'Preview: Greetings'` in the three orders |
+| web-content-structure/R20-S25 | `e2e/lessonMarks.spec.ts:1680-1684` | added in the code phase (D40): the head row holds two buttons, not one, and "Preview" and "Select" are measured to stand `--space-button-gap` clear of «Переименовать» |
 
 The list comes from a search of `frontend/src` and `frontend/e2e`; the full run is the check.
 

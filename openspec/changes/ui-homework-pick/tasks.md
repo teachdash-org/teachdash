@@ -4,7 +4,7 @@ Frontend-only change: no "Failing tests" section and no test review task. Each g
 
 Run rules for every task that runs tests: every Vitest run sets `VITEST_MAX_WORKERS=4`; a full Vitest run goes through `lockf -k /tmp/teachdash-unit.lock`; the full 3-project Playwright run goes through `lockf -k /tmp/teachdash-e2e.lock`, in the background; targeted Playwright runs take no lock, use `--project=desktop-chromium --workers=2` and add `--grep-invert zshots` while the temporary zshots spec exists. Never rebase and never force-push.
 
-Existing tests that spell out the head or tab order gain "Select" (design.md "Existing tests that change"): a planned change of existing tests that weakens nothing. No other assertion of an existing test is changed.
+Existing tests that spell out the head or tab order gain "Select" (design.md "Existing tests that change"): a planned change of existing tests that weakens nothing. No other assertion of an existing test is changed, except the button count of `web-content-structure/R20-S25` (D40).
 
 ## 1. Select mode
 
