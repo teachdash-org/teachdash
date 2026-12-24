@@ -78,7 +78,7 @@ The login, set-password, join, verify-email and forgot-password pages SHALL show
 and `danger`, no green one, of design tokens only, with hover, disabled, focus and
 (danger fill aside) active states. "Add teacher" (with its plus icon) and
 "Create teacher" SHALL be primary, the row "Deactivate" `dangerText`, its dialog's
-"Deactivate" `danger`. The `icon` prop SHALL accept any shared icon. The full-width phone
+"Deactivate" `danger`. The `icon` prop SHALL accept any shared icon. The full-width
 variant SHALL be used only by a submit of the public pages (R43) and "Join {teacher}".
 
 #### Scenario: web-client/R27-S1 Add teacher and Create teacher are the accent primary
