@@ -18,14 +18,14 @@ Unattended run (orchestrator mode). The issue's Scope, Contract and Decisions (#
 
 Each point below is "decided by the main agent on the engineer's delegation (unattended run)". The numbers are those of `clarify.md`. No stop-list item arose: `web-media`, `web-student-content` and the answer frame are unchanged, no token or icon is added, nothing under `.agents/design/` is edited, no dependency is added.
 
-**Engineer must look: D5, D10, D1 and D13.**
+**Engineer must look: D5, D10, D1, D13 and F1.**
 
 - **D5 `web-course-students` R6 (modified).** Its scenarios R6-S2 and R6-S4 use `voice-recording` as "a registered catalogue code with no registry entry"; once this change registers the entry that is false. R6 is copied whole from `main` and `voice-recording` is replaced by `photo-answer` (still in the catalogue with no entry) in its scenarios; nothing else changes in R6. The tests `ui/AnswerResultItem.test.tsx`, `pages/StudentResultsPage.test.tsx` and `e2e/studentResults.spec.ts` swap that fixture code: each is a changed existing test whose assertions and THEN stay (a run decision). Open PR #999 modifies R3, R4 and R5 only. Undo: none short of dropping the entry; a later issue that registers `photo-answer` needs another unregistered code.
 - **D10 The "Record again" confirmation.** The issue says "after a confirmation if it was not sent"; the View has no "sent" signal. The confirmation shows whenever the View holds a local take (recorded, attached or uploading): a recording already sent stays on the server until a new one is sent, so a local take is always "not sent" in that sense, and the dialog says so. A stored (sent) recording shown after a reload is replaced by recording again with no confirmation. Undo: pass a "sent" flag from the frame (a frame change, not here).
 - **D1 Fake-based coverage and live checks.** The issue says a real recording on an iPhone and in Firefox is "checked by hand and recorded in the PR's Proofs". Here the record, upload and send flow runs on `desktop-chromium` with the Chromium fake-device flags, the phone projects and every state the flags cannot reach run on one init-script fake of `MediaRecorder` and `getUserMedia` that delivers a real valid WebM or MP4, and the real recordings (Chrome, iPhone Safari, Firefox), the real permission prompt and a denied permission are live-check items for the engineer in the PR's Live check block, never test claims and not a Proofs entry. Undo: the engineer records the hand checks in Proofs.
 - **D13 A stale `mediaId`.** A 400 at `mediaId` (a file removed by media-cleanup, or linked elsewhere) shows the frame's generic banner "The answer could not be sent. Try again."; `api/studentLessons.ts` and `web-student-content` are not changed, so a precise message is not possible. Recovery is "Record again" and a new "Use this recording". A follow-up is filed after the PR is opened unless an existing issue covers it.
 - **D2 Formats.** `audio/webm;codecs=opus`, then `audio/mp4`, else the not-supported state; no extra `audio/webm` try; no `audioBitsPerSecond`. The `File` has the base type of the chosen format and a matching extension (`recording.webm`, `recording.mp4`).
-- **D3, D12 Send without an attached recording.** The View's answer value is `null` (no take), `{pending: true}` (a local take not attached, or uploading; never sent) or `{mediaId}` (attached or stored). `check` returns `REQUIRED` for `null` or nothing and `NOT_ATTACHED` for `{pending: true}`; the View shows the message under the recorder and marks its main control `aria-invalid`, which the frame focuses. `answerBody` is `value => ({mediaId: value.mediaId})`. After "Record again" the View calls `onAnswer(null)`, so a stale `mediaId` is never sent.
+- **D3, D12 Send without an attached recording.** The View's answer value is `null` (no take), `{pending: true}` (from the press of "Record": asking, recording, a local take not attached, or uploading; never sent) or `{mediaId}` (attached or stored). `check` returns `REQUIRED` for `null` or nothing and `NOT_ATTACHED` for `{pending: true}`; the View shows the message under the recorder and marks its current main control `aria-invalid`, which the frame focuses. `answerBody` is `value => ({mediaId: value.mediaId})`. After "Record again" the View calls `onAnswer(null)`, so a stale `mediaId` is never sent (F4 below for the rest).
 - **D4 / D6 Frame and API untouched.** `uploadMedia` is called directly with a type-local constant `/api/student/media`; the frame, `api/studentLessons.ts`, `ui/MediaUpload.tsx` and `web-media` are not changed.
 - **D7 One primary per group.** The recorder's next action is the primary button of its own `Panel` in every state; the frame's "Send" stays as the frame draws it, a separate group.
 - **D8 No pulse.** The recording line is a microphone icon, the word "Recording" and the ticking timer; no animation, so no new duration token.
@@ -38,6 +38,22 @@ Each point below is "decided by the main agent on the engineer's delegation (una
 - **D18 Two Voice recording items on a page** are independent; no coordination, a second tab is out of scope.
 - **D19 `FRONTEND_CAPABILITIES` and the placeholder.** `web-item-voice-recording` is added to `scripts/check-scenario-coverage.sh` in the code phase; `items.placeholder.voice-recording` is added in `en` and `ru`.
 - **D20 Modified requirements.** `web-content-items` R2, R7, R12 and R13 are copied whole from `main` with Voice recording added (the eighteenth type, the first and only one of the fifth group "Recorded answers" in the registry), one new scenario each in R2 (R2-S32) and R7 (R7-S19); R2's list "(Theory and Written answer)" moves into R2-S32 so that the requirement stays under 500 characters. R1, R14, R15 and R21 of that capability, `web-content-structure`, `web-homework` (open PR #987), and `web-course-students` R3, R4 and R5 (open PR #999) are not modified.
+
+### Fix round 1: the findings of `frontend-spec-critic-1` (F1 to F11)
+
+Each is "decided by the main agent on the engineer's delegation (unattended run)"; the source is the section "frontend-spec-critic-1 ... decisions for the fix round" of `clarify.md` and `.agents/reports/ui-item-voice-recording/frontend-spec-critic-1.md`.
+
+- **F1 Modified requirements for "Picture labels as the last entry".** `web-item-word-box` R4, `web-item-sort` R4, `web-item-image` R1 and `web-item-audio` R1 are MODIFIED, each copied whole from `main`, changing only the text that names "Picture labels" as the last entry of the picker to "Voice recording" (for sort and word-box the Tab-order tail of web-content-items R2-S20 as this change modifies it). Their tests (`items/wordBox/registered.test.tsx`, `items/sort/registered.test.tsx`, `items/image/entry.test.tsx`, `items/audio/entry.test.tsx`) change the expected last entry only; the THEN follows the MODIFIED scenario. No open PR touches these four capabilities (#1013 touches `web-item-numeric` only). Engineer must look (changed approved tests).
+- **F2 The attached state.** No player of its own (one player at a time): the neutral note "Recording attached to your answer." (true before and after Send) and "Record again"; after the 200 the frame's result line and `AnswerResult` show the sent recording (R3-S4).
+- **F3 Unmount.** A running upload is aborted on unmount (the frame's "Answer again" remount) and `onAnswer` is never called after unmount; a Vitest scenario (R2-S10). The same scenario covers a `getUserMedia` that settles after the unmount (the stream is stopped, nothing starts).
+- **F4 The value while recording.** The View remembers the answer it was mounted with, reports `{pending: true}` at the press of "Record", and reports the mounted answer whenever it returns to ready with no local take (Cancel, denied, no microphone, a thrown recorder); NOT_ATTACHED fits every pending sub-state and the focus goes to the current state's main control (R3-S12).
+- **F5 The time-limit input.** The inputs 0, 1, 180, 181, spaces, a minus sign, a very long digit string and non-ASCII digits each have a stated result (R1-S9).
+- **F6 Time rounding and test determinism.** Elapsed and remaining are `m:ss` of whole seconds (the floor of the elapsed time; remaining is the limit minus it); the real-recorder Chromium run asserts the state and the `m:ss` pattern only, exact times run under the fake with `page.clock`; the Chromium-flag `describe` is skipped on the phone projects (R2-S6 to R2-S8, R3-S1).
+- **F7 Live regions.** Every polite text goes through the always-rendered `LiveStatus`, set to the empty string and written in a later task; a `MutationObserver` proves the clear (R2-S7); the notes of states 3, 7 and 8b are plain visible text; LC7 is widened.
+- **F8 Existing tests.** `items/free-text/registered.test.tsx` and `ui/ItemPicker.test.tsx:786` join the list of design.md "Existing tests this change edits"; `ui/confirmationDialogs.test.tsx` and `pages/StudentLessonPage.test.tsx` are to be checked by grep.
+- **F9 A throwing recorder.** An exception from `new MediaRecorder` or `start()` after a granted stream stops the tracks and shows the no-microphone state (R2-S5).
+- **F10 No backend clause.** The clause "the backend deleted the old file" is dropped from the UI scenario R3-S8 (backend behaviour, item-voice-recording spec).
+- **F11 Shots and live checks.** Two shots are added (a stored recording in the ready state, the interrupted note) and LC4 and LC8 to LC13 name the route and the account.
 
 ### Readings where the issue and the log are silent (not decisions; each is one line to change)
 
@@ -75,15 +91,16 @@ The backend type `voice-recording` (#232), the upload (#476, #546), the catalogu
 
 - `web-content-items`: R2 (S2, S4, S9, S19, S20, S21 the entry, the fifth group, the counts and the Tab order; S32 new), R7 (S1 the lists; S19 new), R12 (S6, S9) and R13 (S4), each copied whole from `main` with Voice recording added.
 - `web-course-students`: R6 (S2, S4) only, the fixture code `voice-recording` becomes `photo-answer` (D5).
+- `web-item-word-box` R4 (S1), `web-item-sort` R4 (S1), `web-item-image` R1 (S1) and `web-item-audio` R1 (S1): each copied whole from `main`, only the text naming "Picture labels" as the last entry of the picker changes to "Voice recording" (F1).
 
-`web-media`, `web-student-content`, `web-homework`, `web-content-items` R1, R14, R15 and R21, and `web-client` are not modified.
+`web-media`, `web-student-content`, `web-homework`, `web-content-items` R1, R14, R15 and R21, `web-item-label-pictures` and `web-client` are not modified.
 
 ## Impact
 
 Frontend only, no backend, API, migration or dependency change.
 
 - New: `frontend/src/items/voice-recording/` with its tests, `frontend/e2e/itemVoiceRecording.spec.ts` and its init-script fake (a helper under `frontend/e2e/`).
-- Changed: `items/registry.ts` (the entry), the `en` and `ru` bundles, `scripts/check-scenario-coverage.sh`; existing tests that count or list the types or use `voice-recording` as the unregistered code change as in design.md "Existing tests this change edits".
+- Changed: `items/registry.ts` (the entry), the `en` and `ru` bundles, `scripts/check-scenario-coverage.sh`; existing tests that count or list the types, assert the picker's last entry (F1) or use `voice-recording` as the unregistered code change as in design.md "Existing tests this change edits".
 
 ## Out of scope
 

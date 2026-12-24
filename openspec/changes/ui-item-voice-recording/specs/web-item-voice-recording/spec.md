@@ -59,6 +59,13 @@ The client SHALL register the type `voice-recording` (eighteenth entry, appended
 - **THEN** the pick created the item at once with the starting task and the limit 60 (web-content-items R2-S32), the first Save sends `{"prompt", "text", "timeLimitSeconds": 90}`, and after the reload the three fields hold the saved values and the preview reads "You can record up to 1 minute 30 seconds."
 - **AND** the 20001-character task is refused by the real backend with `payload.prompt` `TOO_LONG`, the Task field shows its message and has the focus, and the typed task stays
 
+#### Scenario: web-item-voice-recording/R1-S9 The time-limit input has one reading rule and a stated result for each kind of input
+- **GIVEN** the Editor over a saved valid item (a component test), the UI language `en`, and in a second run `ru`
+- **WHEN** the teacher types into the time limit, one input per run, "0", "1", "180", "181", "60 " (a trailing space), " 60" (a leading space), "-5", "1.5", "1e2", "99999999999999999999" (above `Number.MAX_SAFE_INTEGER`), a string of 400 ASCII digits, "６０" (full-width digits), "٦٠" (Arabic-Indic digits), and presses "Save"
+- **THEN** an input is read as a number only when every character is an ASCII digit `0` to `9` (the test is `[0-9]`, never `\d` or any Unicode digit) and the value emitted is the number the digits read as; any other input is emitted as typed, never trimmed
+- **AND** "1" and "180" are accepted and one `PATCH` carries `timeLimitSeconds` 1 and 180 (the boundaries); "0", "181", the 20-digit string and the 400-digit string give `INVALID_FORMAT` at `payload.timeLimitSeconds` with no `PATCH`, and reading a long string never throws (the number may be imprecise or `Infinity`, and is never sent)
+- **AND** "60 ", " 60", "-5", "1.5", "1e2", "６０" and "٦٠" give `INVALID_TYPE` at `payload.timeLimitSeconds` with no `PATCH`, each with the range message of R1-S5 in the UI language
+
 ### Requirement: R2 The recorder shows one state at a time, each with its text and one next action
 
 The student View SHALL be in exactly one of the states not supported, ready, asking permission, permission denied, no microphone, recording and stopped by the limit, each with its own text, one primary next action, a named focus target and one announcement (design.md "States"). It SHALL request the microphone only after "Record" is pressed, record in `audio/webm;codecs=opus` else `audio/mp4`, never rely on `duration`, and upload nothing.
@@ -79,7 +86,7 @@ The student View SHALL be in exactly one of the states not supported, ready, ask
 #### Scenario: web-item-voice-recording/R2-S3 "Record" asks for the microphone and "Cancel" is the way out
 - **GIVEN** the View in the ready state and a `getUserMedia` that never settles, with the UI language `en`, and in a second run `ru` (a component test; Playwright with the fake `pending` mode)
 - **WHEN** the student presses "Record", and then presses "Cancel"
-- **THEN** `getUserMedia({audio: true})` was called inside the press handler, the Panel shows "Waiting for the microphone. Allow it in the browser prompt." («Ожидание микрофона. Разрешите его в запросе браузера.») in a `role="status"` region and the quiet button "Cancel" («Отмена») is the one action and has the focus
+- **THEN** `getUserMedia({audio: true})` was called inside the press handler, the Panel shows "Waiting for the microphone. Allow it in the browser prompt." («Ожидание микрофона. Разрешите его в запросе браузера.») as plain text, the same text is written to the hidden polite region (R2-S7), and the quiet button "Cancel" («Отмена») is the one action and has the focus
 - **AND** "Cancel" returns to the ready state with focus on "Record"; a stream that arrives after the cancel is stopped at once (its tracks `stop()`ped) and no recording starts
 
 #### Scenario: web-item-voice-recording/R2-S4 A refused permission shows how to allow the microphone, with "Try again"
@@ -89,15 +96,17 @@ The student View SHALL be in exactly one of the states not supported, ready, ask
 - **AND** "Try again" asks again (the asking state of R2-S3) and, once the fake allows it, the recording starts
 
 #### Scenario: web-item-voice-recording/R2-S5 A missing or unusable microphone shows its own text, with "Try again"
-- **GIVEN** the View with a `getUserMedia` rejecting with `NotFoundError`, in further runs `NotReadableError`, `OverconstrainedError`, `AbortError` and a `TypeError` (a component test; Playwright with the fake `nodevice` mode)
+- **GIVEN** the View with a `getUserMedia` rejecting with `NotFoundError`, in further runs `NotReadableError`, `OverconstrainedError`, `AbortError` and a `TypeError`, and in two more runs a `getUserMedia` that grants a stream followed by a `new MediaRecorder(stream, {mimeType})` that throws `NotSupportedError` and by a `start()` that throws (a component test; Playwright with the fake `nodevice` mode)
 - **WHEN** the student presses "Record"
 - **THEN** every run shows the danger `ErrorWithRetry` "No microphone was found, or another app is using it. Connect a microphone or close the other app, then press “Try again”." («Микрофон не найден, или его использует другое приложение. Подключите микрофон или закройте другое приложение и нажмите «Повторить попытку».») with "Try again" focused, and no run reads `navigator.permissions`
+- **AND** in the two throwing runs the granted stream's tracks were stopped at once (each `stop()` called), the recording indicator is off, no review is shown and no timer runs
 - **AND** a press of "Try again" asks again
 
 #### Scenario: web-item-voice-recording/R2-S6 A granted microphone starts the recording at once and shows the elapsed and remaining time
-- **GIVEN** the View in the ready state over a limit of 60 with a granting `getUserMedia` and a `MediaRecorder` fake that fires `start` and `dataavailable` (a component test with fake timers), in a second run `desktop-chromium` with the launch flags `--use-fake-ui-for-media-stream --use-fake-device-for-media-stream` and `permissions: ['microphone']` (Playwright, a real `MediaRecorder`)
-- **WHEN** the student presses "Record", and then 12 seconds pass
+- **GIVEN** the View in the ready state over a limit of 60 with a granting `getUserMedia` and a `MediaRecorder` fake that fires `start` and `dataavailable` (a component test with fake timers), in a second run `desktop-chromium` only (skipped on `phone-chrome` and `phone-safari`) with the launch flags `--use-fake-ui-for-media-stream --use-fake-device-for-media-stream` and `permissions: ['microphone']` (Playwright, a real `MediaRecorder`), and in a third run the init-script fake with `page.clock` installed on all three projects
+- **WHEN** the student presses "Record", and then 12 seconds pass (on the faked clock in the first and third runs; in the second run the real clock is not stepped)
 - **THEN** the recorder was created with the first supported format, `start()` was called with no timeslice and the Panel shows the decorative microphone icon with the word "Recording" («Идёт запись»), the elapsed time "0:12" (`--text-large`, 600, tabular), "0:48 left" («Осталось 0:48») muted, a `ProgressBar` named "Time used" at 20 percent and the primary button "Stop" («Остановить») with the focus, and no second press was needed
+- **AND** the shown times are whole seconds, `m:ss`: the elapsed time is the floor of the seconds since the recorder's `start` event and the remaining time is the limit minus that floor, so the first and third runs show exactly "0:12" and "0:48 left", while the second run (a real recorder, no stepped clock) asserts only the state "Recording", an elapsed time matching `^\d:\d\d$`, a remaining time containing "left" and "Stop" with the focus
 - **AND** the hidden polite region says "Recording started. You can record up to 1 minute." («Запись началась. Можно записать до 1 минуты.») once, and the visible timer is not a live region
 - **AND** "Record" and "Stop" carry no icon, only their text
 - **AND** no pulse or other animation is used: the state is the icon, the word and the ticking timer
@@ -105,15 +114,16 @@ The student View SHALL be in exactly one of the states not supported, ready, ask
 #### Scenario: web-item-voice-recording/R2-S7 The remaining time is announced every 30 seconds and at 10 seconds, never every second
 - **GIVEN** the recording state with `page.clock` installed (Playwright with the init-script fake, on all three projects), the limit 180 in the first run, 60 in the second, 10 in the third and 5 in the fourth
 - **WHEN** the clock advances second by second to the limit
-- **THEN** the hidden polite region receives, besides "Recording started…", "2 minutes 30 seconds left", "2 minutes left", "1 minute 30 seconds left", "1 minute left", "30 seconds left" and "10 seconds left" in the first run, "30 seconds left" and "10 seconds left" in the second, and nothing besides the start text in the third and fourth (no announcement at a remaining time equal to the limit, and none at 10 seconds when the limit is 10 or less)
-- **AND** no announcement is made at any other second, the region's text is cleared before each write so that a repeated text is announced again, and the visible timer text changes every second without being announced
+- **THEN** the remaining time is the limit minus the floor of the elapsed seconds (R2-S6), an announcement is written once, in the tick in which the shown remaining time first equals the value, and the hidden polite region receives, besides "Recording started…", "2 minutes 30 seconds left", "2 minutes left", "1 minute 30 seconds left", "1 minute left", "30 seconds left" and "10 seconds left" in the first run, "30 seconds left" and "10 seconds left" in the second, and nothing besides the start text in the third and fourth (no announcement at a remaining time equal to the limit, and none at 10 seconds when the limit is 10 or less)
+- **AND** no announcement is made at any other second, and the visible timer text changes every second without being announced
+- **AND** every announcement (these, and the texts of R2-S3, R2-S8, R3-S1, R3-S2 and R3-S4) goes through the always-rendered `LiveStatus` region, which is set to the empty string and then written in a later task (a `setTimeout` of 0), never in the same React batch; a `MutationObserver` on the region logs the text changes and the test asserts the empty value between two equal texts, so a repeated text is announced again
 
 #### Scenario: web-item-voice-recording/R2-S8 The time limit stops the recording and keeps it
 - **GIVEN** the recording state over a limit of 60 with the clock faked, and the `MediaRecorder` fake delivering one chunk on `stop()` (a component test; Playwright with `page.clock` on all three projects)
 - **WHEN** 60 seconds pass after the recorder's `start` event
-- **THEN** `stop()` was called once by the timer, the microphone tracks are stopped, and the recorder shows the review of R3-S1 with the neutral note "Time limit reached. Your recording is kept." («Лимит времени достигнут. Запись сохранена на странице.») in a `role="status"` region and the length "1:00", from the clock and never from `duration`
+- **THEN** `stop()` was called once by the timer, the microphone tracks are stopped, and the recorder shows the review of R3-S1 with the neutral note "Time limit reached. Your recording is kept." («Лимит времени достигнут. Запись сохранена на странице.») as plain text, written to the hidden polite region too (R2-S7), and the length "1:00", the limit's own value when the timer fires (never `duration`)
 - **AND** the Stop button is gone and focus is on the review line "Your recording", never on `<body>`, and "Use this recording" is the one primary action
-- **AND** a press of "Stop" at 59 seconds ends the recording by the student as R3-S1 says, and the timer's `stop()` is guarded by the recorder's `state`, so it never throws on an inactive recorder
+- **AND** a press of "Stop" at 59.6 seconds ends the recording by the student as R3-S1 says and shows the length "0:59" (the floor of the elapsed seconds), and the timer's `stop()` is guarded by the recorder's `state`, so it never throws on an inactive recorder
 
 #### Scenario: web-item-voice-recording/R2-S9 A microphone that stops mid-recording keeps what was recorded
 - **GIVEN** the recording state with the fake delivering a chunk every second, and in a second run no chunk yet (a component test)
@@ -123,9 +133,10 @@ The student View SHALL be in exactly one of the states not supported, ready, ask
 
 #### Scenario: web-item-voice-recording/R2-S10 The microphone is released and the blob URL revoked on every way out
 - **GIVEN** a recording with a fake stream whose tracks count their `stop()` calls and `URL.createObjectURL` and `revokeObjectURL` stubs (a component test)
-- **WHEN** the student presses "Stop", in other runs the limit passes, "Cancel" is pressed in the asking state, "Discard and record again" is confirmed (R3-S7), and the item is unmounted while recording and while in review
-- **THEN** in every run every track was stopped exactly when the recording ended or was left, so the browser's recording indicator goes off, and every blob URL created was revoked on the discard, on the replacement by a new take and on the unmount
+- **WHEN** the student presses "Stop", in other runs the limit passes, "Cancel" is pressed in the asking state, "Discard and record again" is confirmed (R3-S7), and the item is unmounted while recording, while in review, while asking with a `getUserMedia` that settles after the unmount, and while an upload runs (a student with a stored answer who presses the frame's "Answer again", which remounts the View)
+- **THEN** in every run every track was stopped exactly when the recording ended or was left (a stream granted after the unmount is stopped at once and no recording starts), so the browser's recording indicator goes off, and every blob URL created was revoked on the discard, on the replacement by a new take and on the unmount
 - **AND** no `setInterval` or `setTimeout` of the recorder runs after the unmount
+- **AND** an upload running at the unmount is aborted through its `AbortSignal` and its late success calls no `onAnswer`, so the frame's value is never set to a file the student did not choose in the new View
 
 #### Scenario: web-item-voice-recording/R2-S11 Nothing is uploaded until the student presses "Use this recording"
 - **GIVEN** the View over a real or fake recorder with every request to `POST /api/student/media` recorded (Playwright on `desktop-chromium` with the Chromium fake-device flags, and on the phone projects with the init-script fake)
@@ -156,11 +167,11 @@ The student View SHALL be in exactly one of the states not supported, ready, ask
 After a take the View SHALL show a review: a native player on a blob URL, the length from the timer, "Use this recording" and "Record again" (confirmed when a take exists). Only "Use this recording" SHALL upload, with `uploadMedia` to `/api/student/media` (progress, cancel), then call `onAnswer({mediaId})`; `answerBody` sends `{mediaId}`, the type's `check` stops a send with no attached recording, and upload errors show under the recorder.
 
 #### Scenario: web-item-voice-recording/R3-S1 Stopping shows the review with a player, the length and two actions
-- **GIVEN** the recording state with a `MediaRecorder` fake whose `stop()` delivers chunks and a `stop` event, `URL.createObjectURL` stubbed, and a recorded time of 42 seconds from the faked clock (a component test; Playwright on `desktop-chromium` with the Chromium fake-device flags for the real element)
+- **GIVEN** the recording state with a `MediaRecorder` fake whose `stop()` delivers chunks and a `stop` event, `URL.createObjectURL` stubbed, and a recorded time of 42 seconds from the faked clock (the floor of the elapsed seconds) (a component test; Playwright on `desktop-chromium` with the Chromium fake-device flags for the real element)
 - **WHEN** the student presses "Stop"
 - **THEN** the Panel shows "Your recording" («Ваша запись») (600) with `tabindex="-1"` and the focus, "Length 0:42" («Длительность 0:42») from the timer, a native `<audio controls preload="metadata">` whose `src` is the blob URL and whose `aria-label` is "Your recording", the primary button "Use this recording" («Использовать эту запись») and the secondary button "Record again" («Записать заново»), and the Stop button is gone
 - **AND** the hidden polite region says "Recording stopped. 0:42 recorded." («Запись остановлена. Записано: 0:42.»), the player has no `autoplay` and no `loop`, the length is never read from the element's `duration` (a fake player reporting `Infinity` changes nothing), and the File that will be uploaded has the base type of the format chosen (`audio/webm` or `audio/mp4`) and a matching extension
-- **AND** the View reports `onAnswer({pending: true})` once for the take, so a stored `{mediaId}` is no longer the value
+- **AND** the value reported to the frame is `{pending: true}` from the press of "Record" on (R3-S12), so a stored `{mediaId}` is no longer the value
 - **AND** no `beforeunload` or other leave guard is registered for the take (a reload loses it, as for every other answer type)
 
 #### Scenario: web-item-voice-recording/R3-S2 "Use this recording" uploads the file with progress and a "Cancel"
@@ -178,8 +189,9 @@ After a take the View SHALL show a review: a native player on a blob URL, the le
 #### Scenario: web-item-voice-recording/R3-S4 A finished upload attaches the recording and Send sends its `mediaId`
 - **GIVEN** a logged-in student with a lesson holding a Voice recording item, the Chromium fake device on `desktop-chromium` (Playwright against the real backend), and on the phone projects the init-script fake with a real valid WebM or MP4 body
 - **WHEN** the student records for 2 seconds, presses "Stop", "Use this recording" and then the frame's "Send"
-- **THEN** the upload answers 201, the View calls `onAnswer({"mediaId": "<uuid>"})`, the Panel shows the success status "Recording attached. Press “Send” to submit it." («Запись прикреплена. Нажмите «Отправить», чтобы сдать её.»), "Use this recording" is hidden, "Record again" stays, and focus is on the review line, not on `<body>`
+- **THEN** the upload answers 201, the View calls `onAnswer({"mediaId": "<uuid>"})`, the Panel shows no player of its own and no "Use this recording": the review line "Your recording" (with the focus, not `<body>`), the neutral note "Recording attached to your answer." («Запись прикреплена к ответу.»), true before and after "Send", and "Record again"; the same text is written to the hidden polite region (R2-S7)
 - **AND** "Send" sends one `PUT` whose body is exactly `{"mediaId": "<uuid>"}`, the answer is stored `unchecked`, and the frame shows the result line "Waiting for the teacher" («Ждёт проверки учителем») with the `clock` icon and the sent recording of R4-S1; the View draws no result line of its own
+- **AND** after the 200 of that `PUT` the View is unchanged (the review line, the same note, "Record again", no player), so the page has one player only, the frame's "Sent recording", and no instruction in the View has become false
 - **AND** the recording is never uploaded again by "Send" or by a retry
 
 #### Scenario: web-item-voice-recording/R3-S5 Each upload error shows its message and fix under the recorder
@@ -193,7 +205,7 @@ After a take the View SHALL show a review: a native player on a blob URL, the le
 - **GIVEN** a Voice recording item inside the answer frame, in separate runs with no take, a take in review (value `{pending: true}`), an upload running, and a stored answer `{mediaId}` with no new take (a component test; Playwright on `desktop-chromium` for the focus)
 - **WHEN** the student presses the frame's "Send" in the first three runs and in the fourth
 - **THEN** in the first run the type's `check` returns `{0: ['REQUIRED']}`, in the second and third `{0: ['NOT_ATTACHED']}`, no `PUT` is sent, the recorder shows under itself "Record your answer, then press “Use this recording”." («Запишите ответ и нажмите «Использовать эту запись».») or "Press “Use this recording” to attach your recording, then send." («Нажмите «Использовать эту запись», чтобы прикрепить запись, затем отправьте ответ.»), the recorder's main control (the state's primary button; the recorder's group with `tabindex="-1"` in the not-supported state) has `aria-invalid="true"` and the frame moves focus to it
-- **AND** in the fourth run `check` returns nothing and one `PUT` with the stored `mediaId` is sent
+- **AND** in the fourth run `check` returns nothing and one `PUT` with the stored `mediaId` is sent; "Send" while a recording is asked for or runs is R3-S12
 - **AND** the mark and its message leave at the student's next recorder action (Record, Use this recording, Record again, Cancel), and `answerBody` never sends `{pending: true}`
 
 #### Scenario: web-item-voice-recording/R3-S7 "Record again" asks first and discards only on confirmation
@@ -207,7 +219,7 @@ After a take the View SHALL show a review: a native player on a blob URL, the le
 #### Scenario: web-item-voice-recording/R3-S8 A new take is uploaded again, and a failed `PUT` retries the same file
 - **GIVEN** a student who recorded, used the recording and saw the attached state, with the real backend on `desktop-chromium` (Playwright), and in a second run the first `PUT` answered 500 by `page.route`
 - **WHEN** the student presses "Record again", confirms, records a second take, presses "Use this recording" and "Send"; in the second run presses "Send" twice
-- **THEN** the second upload is a new request with a new file, the `PUT` carries the second `mediaId`, and the answer shows one recording after the reload (the backend replaced the link and deleted the old file)
+- **THEN** the second upload is a new request with a new file, the `PUT` carries the second `mediaId`, and after the reload the item shows the sent recording of the second take, whose `mediaId` is the one of the second `PUT`
 - **AND** in the second run the frame's banner shows after the 500, the retry sends the same `mediaId` with no new upload request, and the retake after "Record again" never sends the first `mediaId`
 
 #### Scenario: web-item-voice-recording/R3-S9 A rejected `mediaId` shows the frame's banner and "Record again" recovers
@@ -225,7 +237,14 @@ After a take the View SHALL show a review: a native player on a blob URL, the le
 #### Scenario: web-item-voice-recording/R3-S11 The strings of the type exist in English and Russian
 - **GIVEN** `en.json`, `ru.json` and the copy table of design.md "Copy" (a unit test)
 - **WHEN** every key under `items.voiceRecording.*` and `items.placeholder.voice-recording` is read in each language
-- **THEN** each key is present in both bundles with a non-empty text, every message ends with a full stop (the labels and buttons excepted), the Russian plural keys of the time words have the forms `one`, `few`, `many` and `other`, the Russian texts use «» quotes and U+00A0 between a number and its unit, and the quoted button names are taken from `ui.tryAgain`, `studentLesson.send` and `items.voiceRecording.use`, so they never drift
+- **THEN** each key is present in both bundles with a non-empty text, every message ends with a full stop (the labels and buttons excepted), the Russian plural keys of the time words have the forms `one`, `few`, `many` and `other`, the Russian texts use «» quotes and U+00A0 between a number and its unit, and the quoted button names are taken from `ui.tryAgain` and `items.voiceRecording.use`, so they never drift
+
+#### Scenario: web-item-voice-recording/R3-S12 Send while a recording is asked for or runs is stopped, and a recorder that gives up hands back the stored answer
+- **GIVEN** a Voice recording item inside the answer frame with a stored answer `{mediaId: S}` and, in the last runs, with no stored answer, a `MediaRecorder` fake and a `getUserMedia` the test settles (a component test over `LessonItemView`)
+- **WHEN** the student presses "Record" and then the frame's "Send" while `getUserMedia` is pending (asking), in a second run after the stream is granted (recording), and in other runs presses "Cancel" in the asking state, or `getUserMedia` rejects (`NotAllowedError`, then `NotFoundError`), or the recorder throws at its construction (R2-S5), and then "Send"
+- **THEN** the View reports `onAnswer({pending: true})` at the press of "Record", `check` returns `{0: ['NOT_ATTACHED']}` in the asking and the recording state, no `PUT` is sent and the stored `mediaId` is not sent, the recorder shows under itself "Press “Use this recording” to attach your recording, then send." («Нажмите «Использовать эту запись», чтобы прикрепить запись, затем отправьте ответ.»), and the main control of the current state, "Cancel" in asking and "Stop" in recording, has `aria-invalid="true"` and the focus the frame moves to it
+- **AND** whenever the View returns to the ready or an error state with no local take (Cancel, the denied state, the no-microphone state, a thrown recorder) it reports `onAnswer(<the answer the View was mounted with>)`, so `check` returns nothing and "Send" sends the stored `mediaId` S in the stored runs and `{0: ['REQUIRED']}` in the runs with no stored answer
+- **AND** a confirmed "Record again" (R3-S7) reports `onAnswer(null)` as before, and the mark and its message leave at the student's next recorder action
 
 ### Requirement: R4 A stored recording is played from the lesson page and from the teacher's results
 
