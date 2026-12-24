@@ -1,7 +1,7 @@
 import { expect, test, type Page, type Request } from '@playwright/test'
 import { ACCEPT } from '../src/api/headers'
 import en from '../src/i18n/en.json' with { type: 'json' }
-import { loginAsAdmin } from './accounts'
+import { loginAsAdmin, usableLink } from './accounts'
 import { settle } from './layout'
 
 const PHONE_WIDTH = 360
@@ -348,6 +348,7 @@ test.describe('phone screens', () => {
     page,
     viewport,
   }) => {
+    await usableLink(page)
     // At the profile's own width, then at the narrowest supported width.
     const profileWidth = viewport!.width
     await expectAllPagesFit(page, profileWidth)

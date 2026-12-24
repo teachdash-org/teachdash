@@ -15,13 +15,13 @@ Run rules:
 
 ## 1. Check on load (frontend/)
 
-- [ ] 1.1 In `SetPasswordPage.tsx`, send the link check and show the loading, form,
+- [x] 1.1 In `SetPasswordPage.tsx`, send the link check and show the loading, form,
       dead-link and failed states as design.md says, with the 10 s limit. Unit tests of
       web-auth/R13-S1 to S6 and R14-S1, S2. Done when they pass.
-- [ ] 1.2 Update the tests of the modified R5 scenarios (S2, S5, S6, S7, S9, S11, S12) and the
+- [x] 1.2 Update the tests of the modified R5 scenarios (S2, S5, S6, S7, S9, S11, S12) and the
       mocks of the unit files of design.md "Test changes". No assertion is removed. Done
       when those files pass.
-- [ ] 1.3 Mock the check in the e2e files of design.md "Test changes" and add the two states
+- [x] 1.3 Mock the check in the e2e files of design.md "Test changes" and add the two states
       to web-client/R15-S6 in `russianFit.spec.ts`. Add the dev rate-limit line to
       `infra/docker-compose.dev.yml`. Done when the targeted runs of those files pass
       against a stack started with the new line.

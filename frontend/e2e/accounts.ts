@@ -91,6 +91,16 @@ export async function createTeacher(
 }
 
 /** The link has the application's base URL; tests open it on the stack under test. */
+/**
+ * Answers the set-password page's link check as usable, so that a made-up token shows the
+ * form. The submit still goes to the backend.
+ */
+export async function usableLink(page: Page) {
+  await page.route('**/api/password-links/check', (route) =>
+    route.fulfill({ status: 204 }),
+  )
+}
+
 // The body of a paged list route: every item on one page.
 export function pageOf(items: unknown[]) {
   return { items, total: items.length }
