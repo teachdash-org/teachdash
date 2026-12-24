@@ -2,12 +2,11 @@
 
 ## 1. Failing tests
 
-- [ ] 1.1 Add a stub `TeacherLookupLimiter` and the two properties with defaults if the tests need them to compile
-  (no behaviour); write to `.agents/reports/enrolment-email-enumeration-limit/stubs.md` what is stubbed, and that there
-  is no migration.
-- [ ] 1.2 Tests for student-enrolment/R19-S1 to R19-S12 as in design.md, with the lookup max overridden to 2 or 3;
+- [x] 1.1 Not needed: the tests are API tests and compile without a stub `TeacherLookupLimiter` or property defaults,
+  so none was added; `.agents/reports/enrolment-email-enumeration-limit/stubs.md` says no stubs and no migration.
+- [x] 1.2 Tests for student-enrolment/R19-S1 to R19-S12 as in design.md, with the lookup max overridden to 2 or 3;
   verify that each fails at its THEN step (the add after the limit is not 429) and that the test sources compile.
-- [ ] 1.3 Verify with `scripts/check-scenario-coverage.sh` that every scenario has a test.
+- [x] 1.3 Verify with `scripts/check-scenario-coverage.sh` that every scenario has a test.
 
 ## 2. Test review
 
