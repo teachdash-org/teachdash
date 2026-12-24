@@ -1,5 +1,13 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { addHomeworkItem, createHomework, listHomework } from './homework'
+import {
+  addHomeworkItem,
+  createHomework,
+  deleteHomeworkItem,
+  getHomework,
+  listHomework,
+  listHomeworkEntries,
+  updateHomework,
+} from './homework'
 
 const fetchMock = vi.fn()
 
@@ -89,4 +97,127 @@ test('adds one item with a PUT and no body', async () => {
     method: 'PUT',
     body: undefined,
   })
+})
+
+const entry = {
+  id: 'h1',
+  title: 'Week 1',
+  dueDate: '2026-03-20',
+  status: 'on review',
+  itemCount: 3,
+  createdAt: '2026-12-03T10:00:00Z',
+}
+
+test('reads the list strictly for the homework page', async () => {
+  answer([entry, { ...entry, id: 7, title: null, dueDate: null }])
+
+  expect(await listHomeworkEntries('c1', 's1')).toEqual([
+    entry,
+    { ...entry, id: '7', title: null, dueDate: null },
+  ])
+  expect(sent().url).toBe('/api/teacher/courses/c1/students/s1/homework')
+})
+
+test.each([
+  ['null entry', null],
+  ['no usable id', { ...entry, id: '' }],
+  ['a missing title', { ...entry, title: undefined }],
+  ['a numeric title', { ...entry, title: 1 }],
+  ['an impossible due date', { ...entry, dueDate: '2026-02-30' }],
+  ['an unknown status', { ...entry, status: 'lost' }],
+  ['a negative item count', { ...entry, itemCount: -1 }],
+  ['a fractional item count', { ...entry, itemCount: 1.5 }],
+  ['a numeric creation instant', { ...entry, createdAt: 5 }],
+])('refuses a list holding %s', async (_name, bad) => {
+  answer([entry, bad])
+
+  await expect(listHomeworkEntries('c1', 's1')).rejects.toThrow()
+})
+
+test('refuses a homework list that is not an array', async () => {
+  answer({ items: [] })
+
+  await expect(listHomeworkEntries('c1', 's1')).rejects.toThrow()
+})
+
+const one = {
+  id: 'h1',
+  title: null,
+  instruction: 'Do both',
+  dueDate: '2026-03-20',
+  status: 'new',
+  items: [
+    {
+      itemId: 7,
+      lessonId: 'l1',
+      lessonTitle: 'Greetings',
+      type: 'hologram',
+      title: null,
+      state: 'open',
+    },
+  ],
+}
+const read = {
+  title: null,
+  instruction: 'Do both',
+  dueDate: '2026-03-20',
+  status: 'new',
+  items: [{ id: '7', lessonTitle: 'Greetings', type: 'hologram', title: null }],
+}
+const HOMEWORK_URL = '/api/teacher/courses/c1/students/s1/homework/h%2F1'
+
+test('reads one homework', async () => {
+  answer(one)
+
+  expect(await getHomework('c1', 's1', 'h/1')).toEqual(read)
+  expect(sent()).toMatchObject({ url: HOMEWORK_URL, method: 'GET' })
+})
+
+test.each([
+  ['not an object', null],
+  ['no usable id', { ...one, id: '' }],
+  ['a numeric instruction', { ...one, instruction: 1 }],
+  ['an impossible due date', { ...one, dueDate: '2026-02-30' }],
+  ['an unknown status', { ...one, status: 'lost' }],
+  ['items that are no list', { ...one, items: null }],
+  ['an item without a lesson title', { ...one, items: [{ itemId: 'i1' }] }],
+])('refuses a homework that is %s', async (_name, bad) => {
+  answer(bad)
+
+  await expect(getHomework('c1', 's1', 'h1')).rejects.toThrow()
+})
+
+test('changes a homework with one PATCH of the three fields, blank as null', async () => {
+  answer(one)
+
+  expect(
+    await updateHomework('c1', 's1', 'h/1', {
+      title: ' ',
+      instruction: 'Do both',
+      dueDate: '',
+    }),
+  ).toEqual(read)
+  expect(sent()).toEqual({
+    url: HOMEWORK_URL,
+    method: 'PATCH',
+    body: { title: null, instruction: 'Do both', dueDate: null },
+  })
+})
+
+test('refuses an unreadable 200 to an item DELETE', async () => {
+  fetchMock.mockResolvedValue(new Response(null, { status: 200 }))
+
+  await expect(deleteHomeworkItem('c1', 's1', 'h1', 'i1')).rejects.toThrow()
+})
+
+test('removes an item, telling the last one apart by its 204', async () => {
+  answer(one)
+  expect(await deleteHomeworkItem('c1', 's1', 'h/1', 'i1')).toEqual(read)
+  expect(sent()).toMatchObject({
+    url: `${HOMEWORK_URL}/items/i1`,
+    method: 'DELETE',
+  })
+
+  fetchMock.mockResolvedValue(new Response(null, { status: 204 }))
+  expect(await deleteHomeworkItem('c1', 's1', 'h1', 'i1')).toBe('deleted')
 })

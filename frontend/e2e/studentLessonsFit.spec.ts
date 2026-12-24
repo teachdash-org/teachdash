@@ -198,6 +198,9 @@ test('[web-course-students/R4-S1] The page reads in Russian', async ({
   await expect(table).toBeVisible()
   await expectNoEnglish(page, 'loaded')
   await expect(
+    page.getByRole('link', { name: ru.teacherHomework.link, exact: true }),
+  ).toBeVisible()
+  await expect(
     table.getByRole('columnheader', { name: c.columns.title }),
   ).toHaveCount(1)
   await expect(
@@ -320,6 +323,18 @@ for (const lang of ['en', 'ru'] as const) {
       width: 360,
       height: 640,
     })
+    // a total to show, for the place of the link "Homework"
+    const counts = {
+      answerable: 4,
+      correct: 1,
+      wrong: 1,
+      unchecked: 1,
+      unanswered: 1,
+    }
+    await page.route(
+      '**/api/teacher/courses/c1/students/s1/progress',
+      (route) => route.fulfill({ json: { lessons: [], total: counts } }),
+    )
 
     // the Students table of the course page holds the long name as a link
     await page.goto('/teacher/courses/c1')
@@ -338,6 +353,27 @@ for (const lang of ['en', 'ru'] as const) {
     const table = page.getByRole('table', { name: c.tableLabel })
     await expect(table).toBeVisible()
     await expectNoScroll(page, 'loaded')
+
+    // the link "Homework" stands whole on its own line above the table
+    const homework = page.getByRole('link', {
+      name: copyOf(lang).teacherHomework.link,
+      exact: true,
+    })
+    await expectWhole(page, homework, 'homework link')
+    const homeworkBox = (await homework.boundingBox())!
+    const lineBox = (await homework.locator('..').boundingBox())!
+    expect(await homework.locator('..').innerText()).toBe(
+      copyOf(lang).teacherHomework.link,
+    )
+    expect(lineBox.height, 'one line').toBeLessThan(homeworkBox.height * 2)
+    const total = page.getByText(copyOf(lang).courseProgress.total.teacher)
+    await expect(total).toBeVisible()
+    const totalBox = (await total.boundingBox())!
+    expect(
+      homeworkBox.y + homeworkBox.height,
+      'above the total',
+    ).toBeLessThanOrEqual(totalBox.y)
+    expect(totalBox.y).toBeLessThan((await table.boundingBox())!.y)
 
     // a row is a block: the number and title, the badge under a long title, the button on its own line
     const row = table.getByRole('row').nth(1)
@@ -530,14 +566,18 @@ test('[web-course-students/R4-S3] Keyboard order and focus', async ({
       order
         .slice(0, first)
         .filter((entry) => entry !== en.ui.tryAgain)
-        .slice(-2),
+        .slice(-3),
       trail,
-    ).toEqual([c.openAll.action, c.closeAll.action])
+    ).toEqual([c.openAll.action, c.closeAll.action, en.teacherHomework.link])
     expect(order.slice(first, first + 9), trail).toEqual(rowOrder)
     expect(
       order.filter((entry) => rowOrder.includes(entry)).length,
       'each row link and button once',
     ).toBe(9)
+    expect(
+      order.filter((entry) => entry === en.teacherHomework.link),
+      'the link "Homework" once',
+    ).toHaveLength(1)
     if (!wide) {
       expect(
         order.findIndex(
@@ -566,6 +606,18 @@ test('[web-course-students/R4-S3] Keyboard order and focus', async ({
     await expect(oneAll).toHaveCSS('outline-style', 'solid')
     await expect(oneAll).toHaveCSS('outline-width', '2px')
     await page.keyboard.press('Shift+Tab')
+
+    // the ring of the link "Homework", reached by keyboard from "Close all"
+    const homework = page.getByRole('link', {
+      name: en.teacherHomework.link,
+      exact: true,
+    })
+    await page.getByRole('button', { name: c.closeAll.action }).focus()
+    await page.keyboard.press('Tab')
+    await expect(homework).toBeFocused()
+    await expect(homework).toHaveCSS('outline-style', 'solid')
+    await expect(homework).toHaveCSS('outline-width', '2px')
+    await one.focus()
 
     // Enter starts one request and focus is on the same button after the answer
     let requests = 0

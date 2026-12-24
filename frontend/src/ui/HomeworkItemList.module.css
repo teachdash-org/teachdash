@@ -1,0 +1,49 @@
+.section {
+  margin-block-end: var(--space-block);
+}
+
+.label {
+  margin: 0 0 var(--space-adjacent);
+  font-size: var(--text-base);
+  font-weight: var(--weight-strong);
+}
+
+/* Room for a two-digit number: a homework holds up to 50 items. */
+.list {
+  margin: 0;
+  padding-inline-start: var(--space-section);
+}
+
+.item {
+  padding-block: var(--space-inline);
+}
+
+.item + .item {
+  border-block-start: var(--border-width) solid var(--color-divider);
+}
+
+/* The button wraps under the text where the text would be narrower than a name. */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-button-gap);
+}
+
+.text {
+  flex: 1 1 var(--name-min-width);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.muted {
+  font-size: var(--text-small);
+  line-height: var(--line-height-small);
+  color: var(--color-text-muted);
+}
+
+.note {
+  margin: var(--space-adjacent) 0 0;
+  text-wrap: pretty;
+}

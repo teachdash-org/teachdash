@@ -20,6 +20,7 @@ export function Button({
   ariaPressed,
   ariaExpanded,
   ariaControls,
+  ariaDescribedBy,
   ref,
 }: {
   children: ReactNode
@@ -44,6 +45,8 @@ export function Button({
   ariaPressed?: boolean
   ariaExpanded?: boolean
   ariaControls?: string
+  // The id of a text that says more about the button, such as why it is disabled.
+  ariaDescribedBy?: string
   ref?: Ref<HTMLButtonElement>
 } & (
   | {
@@ -77,6 +80,7 @@ export function Button({
       aria-pressed={ariaPressed}
       aria-expanded={ariaExpanded}
       aria-controls={ariaControls}
+      aria-describedby={ariaDescribedBy}
       onClick={onClick}
       onMouseDown={onMouseDown}
     >

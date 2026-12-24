@@ -709,6 +709,16 @@ function LessonsView({
       <PageContent ref={content}>
         <FrameBanner />
         {showTable ? (
+          <Text>
+            <TextLink
+              to={`${studentLink}/homework`}
+              state={{ studentName: name, userId }}
+            >
+              {t('teacherHomework.link')}
+            </TextLink>
+          </Text>
+        ) : null}
+        {showTable ? (
           progress.kind === 'loading' ? (
             <Text>{t('courseProgress.loading')}</Text>
           ) : progress.kind === 'failed' ? (

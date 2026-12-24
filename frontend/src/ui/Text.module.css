@@ -17,6 +17,10 @@
   font-weight: var(--weight-strong);
 }
 
+.noMargin {
+  margin: 0;
+}
+
 .reserveControl {
   min-block-size: var(--control-height);
   display: flex;

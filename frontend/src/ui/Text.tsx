@@ -16,6 +16,7 @@ export function Text({
   reserveControl,
   live,
   reserve,
+  noMargin,
 }: {
   children?: ReactNode
   wrap?: boolean
@@ -24,12 +25,15 @@ export function Text({
   reserveControl?: boolean
   live?: boolean
   reserve?: string
+  // For a line inside a block that does its own spacing (a data table row's detail).
+  noMargin?: boolean
 }) {
   const classes = [styles.text]
   if (wrap) classes.push(styles.wrap)
   if (strong) classes.push(styles.strong)
   if (tone === 'body') classes.push(styles.body)
   if (reserveControl) classes.push(styles.reserveControl)
+  if (noMargin) classes.push(styles.noMargin)
   const paragraph = <p className={classes.join(' ')}>{children}</p>
   if (!live) {
     return paragraph
