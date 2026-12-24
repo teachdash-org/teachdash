@@ -382,3 +382,24 @@ test('[web-admin-teachers/R8-S14] An answer that cannot be shown is an error wit
   expect(close()).toBeTruthy()
   expect(statusTexts()).toEqual([])
 })
+
+test('[web-admin-teachers/R8-S4] A press the owner did not run ends with Send again enabled and no message', async () => {
+  const onSendAgain = vi.fn(() => Promise.resolve(undefined))
+  render(
+    <MailedLinkNotice
+      email={EMAIL}
+      onClose={() => undefined}
+      onSendAgain={onSendAgain}
+    />,
+  )
+
+  await act(async () => {
+    fireEvent.click(sendAgain())
+  })
+
+  expect(onSendAgain).toHaveBeenCalledTimes(1)
+  expect(sendAgain().textContent).toBe(en.mailedLink.sendAgain)
+  expect((sendAgain() as HTMLButtonElement).disabled).toBe(false)
+  expect(screen.queryByText(en.mailedLink.sentAgain)).toBeNull()
+  expect(screen.queryByRole('alert')).toBeNull()
+})

@@ -15,12 +15,12 @@ Frontend only: no "Failing tests" section and no test review. Tests and code are
 
 ## 2. The admin page (R2, R4, R5, R8)
 
-- [ ] 2.1 In `AdminTeachersPage.tsx` make `ShownLink` a union, branch `linkBox` on `kind`, add the row action `resend`, handle `mailedTo` before the no-link banner of create and before the unshowable-link alert of link buttons and Reactivate; a resend answer for a notice no longer shown is dropped (R8-S9); the notice keeps its state when it moves (R8-S13); the page-level announcement region (R8-S10). Page tests in `AdminTeachersPage.test.tsx` for R2-S26, R4-S11, R5-S9, R8-S2, R8-S3, R8-S8, R8-S9, R8-S10, R8-S12, R8-S13, R8-S14, R8-S15, R8-S16; change R2-S24 and R5-S8 (near :819 and :5913, D12).
-- [ ] 2.2 Playwright in `frontend/e2e/adminTeachers.spec.ts` with `page.route` mail mocks for R2-S26, R4-S11, R5-S9, R8-S1 to R8-S16 (focus, busy, 429, error with Try again, 360 px in `en` and `ru`); change the R5-S8 control tests if they pin the mail answer (D12). Targeted run `adminTeachers` with `--workers=2` on `desktop-chromium`, and on the phone projects for R8-S11.
+- [x] 2.1 In `AdminTeachersPage.tsx` make `ShownLink` a union, branch `linkBox` on `kind`, add the row action `resend`, handle `mailedTo` before the no-link banner of create and before the unshowable-link alert of link buttons and Reactivate; a resend answer for a notice no longer shown is dropped (R8-S9); the notice keeps its state when it moves (R8-S13); the page-level announcement region (R8-S10). Page tests in `AdminTeachersPage.test.tsx` for R2-S26, R4-S11, R5-S9, R8-S2, R8-S3, R8-S8, R8-S9, R8-S10, R8-S12, R8-S13, R8-S14, R8-S15, R8-S16; change R2-S24 and R5-S8 (near :819 and :5913, D12).
+- [x] 2.2 Playwright in `frontend/e2e/adminTeachers.spec.ts` with `page.route` mail mocks for R2-S26, R4-S11, R5-S9, R8-S1 to R8-S16 (focus, busy, 429, error with Try again, 360 px in `en` and `ru`); change the R5-S8 control tests if they pin the mail answer (D12). Targeted run `adminTeachers` with `--workers=2` on `desktop-chromium`, and on the phone projects for R8-S11.
 
 ## 3. Checks
 
-- [ ] 3.1 Run lint, format check, the design-token check, `VITEST_MAX_WORKERS=4` unit tests of the changed files and `scripts/check-scenario-coverage.sh`.
+- [x] 3.1 Run lint, format check, the design-token check, `VITEST_MAX_WORKERS=4` unit tests of the changed files and `scripts/check-scenario-coverage.sh`.
 - [ ] 3.2 Merge `origin/main` (merge rule), then the full Vitest run through `lockf -k /tmp/teachdash-unit.lock` and the full 3-project Playwright run through the test-runner with `lockf -k /tmp/teachdash-e2e.lock`.
 
 ## 4. Shots and live check

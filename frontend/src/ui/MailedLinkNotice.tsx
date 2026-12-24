@@ -20,7 +20,7 @@ type Running = 'send' | 'retry'
 
 // The notice of a link that was sent by mail, in the place of the issued-link box: where the
 // link went, "Send again" and "Close". The owner supplies `onSendAgain`; without it there is no
-// "Send again" (nothing to repeat it for). `actions` are extra buttons between the two.
+// "Send again" (nothing to repeat it for); it answers `undefined` when the press came to nothing. `actions` are extra buttons between the two.
 // The notice owns the state of "Send again": busy, the error and the "sent again" line. The
 // region that announces the notice itself is the owner's (a region must exist before its text).
 export function MailedLinkNotice({
@@ -31,7 +31,7 @@ export function MailedLinkNotice({
 }: {
   email: string
   onClose: () => void
-  onSendAgain?: () => Promise<SendAgainResult>
+  onSendAgain?: () => Promise<SendAgainResult | undefined>
   actions?: ReactNode
 }) {
   const { t } = useTranslation()
@@ -70,7 +70,7 @@ export function MailedLinkNotice({
     setSent(false)
     if (from === 'send') setFailure(undefined)
     setRunning(from)
-    let result: SendAgainResult
+    let result: SendAgainResult | undefined
     try {
       result = await onSendAgain()
     } finally {
@@ -78,7 +78,9 @@ export function MailedLinkNotice({
     }
     if (!mounted.current) return
     refocus.current = true
-    if (result.ok) {
+    if (result === undefined) {
+      // The owner did not run it (its row is busy): nothing came of the press.
+    } else if (result.ok) {
       setFailure(undefined)
       setSent(true)
     } else {
@@ -106,7 +108,7 @@ export function MailedLinkNotice({
       <Text tone="body" wrap>
         {t('mailedLink.text', { email })}
       </Text>
-      <ButtonRow>
+      <ButtonRow flush>
         {canSend ? (
           <Button
             ref={sendButton}
