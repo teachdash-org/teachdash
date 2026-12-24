@@ -24,7 +24,7 @@ Unattended run (orchestrator mode).
 
 ### Main agent's findings
 
-- **A4** Requirement overlap, 2026-12-24, open PRs 982, 978, 976, 974, 973, 966, 951, 941. Modified by them in `web-*`: #976 `web-content-structure` R5, R8; #951 `web-item-dropdown` R5, `web-item-free-text` R5, `web-item-matching` R5, `web-student-content` R4. Also backend: #966 `groups` R2, R3; #941 `answers`, `api-errors`, `content-copy`, `content-sharing`, `homework` R3, R4, R7, `item-wordlist`, `items`, `live-lesson`, `media-files`, `student-content`, `translation`, `vocabulary`. This change must not modify any of these.
+- **A4** Requirement overlap, 2026-12-24, open PRs 982, 978, 976, 974, 973, 966, 951, 941. Modified by them in `web-*`: #976 `web-content-structure` R5, R8; #951 `web-item-dropdown` R5, `web-item-free-text` R5, `web-item-matching` R5, `web-student-content` R4. Also backend: #966 `groups` R2, R3; #941 `answers`, `api-errors`, `content-copy`, `content-sharing`, `homework` R3, R4, R7, `item-wordlist`, `items`, `live-lesson`, `media-files`, `student-content`, `translation`, `vocabulary`. This change must not modify any of these. Checked again the same day against #984 (`web-client` R36, R47; `web-student-content` R1; `web-student-teachers` R1) and #985 (`web-content-items` R2, R7, R12, R13): no overlap with this change's `web-content-items` R1, R14, R21 and `web-content-structure` R9, R20.
 - **A5** IDs: `web-homework` R1-R3 only.
 - **A6** After the last slice and before the full test run, final shots and PR-level reviews, `origin/main` is merged with a plain merge commit if it moved; after the reviews start only when the engineer asks.
 
@@ -56,7 +56,7 @@ Where no reason is given, the easiest option to undo was taken. Option letters a
 - **D22** A browser Back or Forward that puts `?item` in the address while the mode is on ends the mode, drops the selection and shows that item as today.
 - **D23** Accepted details: a kept homework no longer offered falls back to "New homework"; a bar message clears when the ticked count changes; entering announces "Selected: 0"; `{{item}}` in messages is "{type}, {text}"; `?item` is removed by replacing the history entry.
 
-### Decisions D24-D37 on the spec critic's findings, each decided by the main agent on the engineer's delegation
+### Decisions D24-D38 on the spec critic's findings, each decided by the main agent on the engineer's delegation
 
 F numbers are the findings of `frontend-spec-critic-1`.
 
@@ -74,6 +74,7 @@ F numbers are the findings of `frontend-spec-critic-1`.
 - **D35** (F12) Entering the mode clears the page's status message; the success message is shown also while the parts-reload alert is up.
 - **D36** (F15) The scroll reserve is the bar's measured height plus the tab bar's, not `--action-bar-height`.
 - **D37** (F18) Typed Title and Instruction and homework titles in options carry the course's `lang`.
+- **D38** (details the fix round had to settle) A Save in flight goes through the leave guard, although it also locks "Add part"; with every ticked item gone while the dialog is open nothing is sent and "Choose at least one item." is shown; with no part left the focus fallback is "Cancel selection"; options with one label read "label (date, time)".
 
 The other findings (F10, F13, F16, F17) are fixed as the critic wrote them.
 
