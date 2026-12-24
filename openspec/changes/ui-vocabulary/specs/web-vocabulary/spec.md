@@ -193,7 +193,7 @@ The page SHALL offer "Add word", a dialog that sends `POST /api/student/vocabula
 #### Scenario: web-vocabulary/R2-S11 A network or server failure
 - **GIVEN** the filled dialog
 - **WHEN** the request fails with a network error, and in a second run with a 500
-- **THEN** the translated generic error alert stands above the buttons, the texts and the choice stay, focus is on "Add", and pressing it again sends the request again
+- **THEN** the translated error alert of the failure (generic for the network error, the server error text for the 500) stands above the buttons, the texts and the choice stay, focus is on "Add", and pressing it again sends the request again
 
 #### Scenario: web-vocabulary/R2-S12 An idle dialog is dismissed without a question
 - **GIVEN** the dialog with typed texts
@@ -252,7 +252,7 @@ Each entry, also a teacher-added one, SHALL have "Edit" and "Delete". Edit is a 
 - **GIVEN** the edit dialog with changed texts
 - **WHEN** the backend answers, in separate runs, 400 with `text` `REQUIRED`, 409 `DUPLICATE_ENTRY`, a network error and a 500
 - **THEN** the 400 marks the word field with its message and focuses it
-- **AND** the 409 shows "This word is already in the dictionary." above the buttons, and the last two the translated generic error alert, each of the three with focus on "Save"
+- **AND** the 409 shows "This word is already in the dictionary." above the buttons, and the last two the translated error alert of the failure (generic for the network error, the server error text for the 500), each of the three with focus on "Save"
 - **AND** in each the dialog and the typed texts stay and the row is unchanged
 
 #### Scenario: web-vocabulary/R3-S6 Delete asks first

@@ -64,6 +64,11 @@ Spec critic, round 1 (decided by the orchestrator on the engineer's delegation, 
 - F10. The Tab order is checked with 21 entries.
 - F11. Shots are added for the success message and the failed courses; the gone banner has none (same component and place as the load error).
 
+Implementation (decided by the main agent on the engineer's delegation):
+
+- U19. No `vocabulary.pair` key: `ui/languagePair.ts` composes the language pair, because the copy test requires Cyrillic in every `ru` string.
+- U20. A list load still pending when an edit is saved is sent again, so an older answer cannot bring the old texts back.
+
 ## Research angles
 
 Unattended run; two angles.

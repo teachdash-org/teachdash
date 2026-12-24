@@ -47,7 +47,9 @@ U numbers are those of `proposal.md` "Clarifications".
   answers per field (`useFieldErrors`, `web-client` R17).
 - **After a write (U15, U16, U17; F1, F7, F8).** Add reloads the view and keeps `q` and page.
   Edit does not reload: it overwrites only `text`, `translation` and `context` of the old row
-  with the response, so list-only properties survive and the grouping never changes in place.
+  with the response, so list-only properties survive and the grouping never changes in place. A list load still
+  pending when the 200 arrives is sent again, so an older answer cannot bring the old texts
+  back.
   Delete drops the row at once and reloads; the past-the-end rule handles an emptied page.
   404 on edit or delete closes the dialog, drops the row, shows a danger banner and reloads.
   While a reload runs the remaining rows stay, and with none "Loading…" shows, never the
@@ -70,12 +72,19 @@ These tests assert three student links or a Teachers link in the phone bar. They
 changed THENs of `web-client` R36-S1, S2, S26, S29, R47-S4 and `web-homework` R12-S4, S5.
 The tests of `web-student-content` R1-S8 and `web-student-teachers` R1-S6 keep their own
 scenario's checks; only their list of bar items follows `web-client` R36-S2. No check is
-removed.
+removed; a check that read Teachers in the phone bar now reads "More" or its menu.
 
-- `frontend/src/frame.test.tsx`: `web-client` R36-S1, R36-S2
-- `frontend/src/moreMenu.test.tsx`: `web-client` R47-S4
-- `frontend/e2e/rail.spec.ts`: R36-S12, R36-S2 (student), R36-S29, R36-S26
-- `frontend/e2e/studentHomework.spec.ts`: `web-homework` R12-S4, R12-S5
+- `frontend/src/frame.test.tsx`: `web-client` R36-S1, R36-S2 (also opens "More" and checks its
+  two items)
+- `frontend/src/moreMenu.test.tsx`: `web-client` R47-S4 (the same for the student; its title
+  is unchanged)
+- `frontend/e2e/rail.spec.ts`: R36-S12 (the Teachers line check is by position, one is added
+  for Dictionary), R36-S2 (student), R36-S29 (retitled to four links; on a phone Teachers and
+  Dictionary are read in the "More" menu; Dictionary is in every `current` check), R36-S26
+  (retitled "does not fill Homework or More"; the Teachers fill check is now of "More"),
+  R36-S24 (a student run is added, because its Tab order now names "More")
+- `frontend/e2e/studentHomework.spec.ts`: `web-homework` R12-S4 (retitled; "no More" became
+  "More is not current"), R12-S5
 - `frontend/e2e/studentCourses.spec.ts`: `web-student-content` R1-S8
 - `frontend/e2e/studentTeachers.spec.ts`: `web-student-teachers` R1-S6
 - `frontend/src/pages/StudentTeachersPage.test.tsx`: `web-student-teachers` R1-S1
@@ -87,7 +96,7 @@ Any other check that reaches Teachers through the phone bar is changed the same 
 `openspec` matches a scenario of a MODIFIED requirement by its whole heading, so the delta
 cannot retitle one. The headings of `web-client` R36-S29 ("two role links"), R47-S4 ("show
 no More") and `web-homework` R12-S4 ("no More") are corrected by hand in `openspec/specs/`
-in the archive task. The test titles use the new wording from the start.
+in the archive task. The test titles of R36-S29 and R12-S4 already use the new wording.
 
 ### Reuse seams (nothing is built for them)
 
@@ -126,7 +135,7 @@ in the archive task. The test titles use the new wording from the start.
 New: `api/vocabulary.ts`, `pages/VocabularyPage.tsx`, `pages/VocabularyDialogs.tsx`,
 `pages/useVocabularyList.ts`, `ui/VocabularyEntryDetail.tsx` and `.module.css`,
 `ui/VocabularyGroupHeading.tsx` and `.module.css`, `ui/listQuery.ts`,
-`e2e/vocabulary.spec.ts` (paths under `frontend/src/` and `frontend/`). Changed: `App.tsx`,
+`ui/languagePair.ts`, `pages/useVocabularyCourses.ts`, `e2e/vocabulary.spec.ts` (paths under `frontend/src/` and `frontend/`). Changed: `App.tsx`,
 `ui/Rail.tsx`, `ui/DataTable.tsx` and its CSS (`hideHead`), `pages/AdminTeachersPage.tsx`
 (imports `listQuery`), `i18n/en.json`, `i18n/ru.json`.
 
@@ -206,7 +215,6 @@ Long texts wrap and are never clamped; the sentence keeps its line breaks
 | vocabulary.search.noMatchStatus | No words match the search | По запросу слов не найдено |
 | vocabulary.group.other | Other words | Другие слова |
 | vocabulary.columns.word / .actions | Word / Actions | Слово / Действия |
-| vocabulary.pair | {{source}} – {{target}} | {{source}} – {{target}} |
 | vocabulary.fromTeacher | From your teacher | От учителя |
 | vocabulary.edit.action / .actionFor | Edit / Edit: {{word}} | Изменить / Изменить: {{word}} |
 | vocabulary.delete.action / .actionFor | Delete / Delete: {{word}} | Удалить / Удалить: {{word}} |
@@ -233,6 +241,11 @@ Long texts wrap and are never clamped; the sentence keeps its line breaks
 | errors.VOCABULARY_LIMIT_REACHED | The dictionary is full. Delete words you no longer need, then try again. | Словарь заполнен. Удалите ненужные слова и повторите попытку. |
 | errors.TRANSLATION_NOT_APPLICABLE | Words cannot be added for this course. It needs a target language other than the native language. | Для этого курса нельзя добавлять слова: изучаемый язык должен отличаться от родного. |
 
+The language pair has no key: `ui/languagePair.ts` composes it as "<source> – <target>" from
+`languages.<code>`, because the copy test requires Cyrillic in every `ru` string.
+`ru.json` also has U+00A0 after one-letter words (the copy rules); the table shows a plain
+space there.
+
 ### A11y
 
 - Focus order: skip link, rail or (after the content) tab bar, h1, "Add word", search,
@@ -253,7 +266,8 @@ Long texts wrap and are never clamped; the sentence keeps its line breaks
 - Focus after a refusal: the submit button (limit reached; edit 409, network, 500; add
   network, 500 and duplicate; `TRANSLATION_NOT_APPLICABLE` with the course still offered or
   the re-read failed); the course select when the choice was cleared; "Cancel" when "Add"
-  was removed; the topmost marked field after a 400.
+  was removed; the topmost marked field after a 400; a failed delete: "Keep word"
+  (`DeleteDialog`).
 - List retry: focus to the search field; courses retry: to "Add word".
 
 ### Components and tokens
