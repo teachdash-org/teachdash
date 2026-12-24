@@ -17,6 +17,7 @@ import com.teachdash.answers.persistence.AnswerRepository;
 import com.teachdash.common.ApiException;
 import com.teachdash.common.FieldErrorCodes;
 import com.teachdash.common.FieldErrorDetail;
+import com.teachdash.common.RequestBodyText;
 import com.teachdash.items.domain.wordlist.WordlistPayload;
 import com.teachdash.items.domain.wordlist.WordlistWord;
 import com.teachdash.vocabulary.persistence.VocabularyRepository;
@@ -71,7 +72,7 @@ public class WordlistAddService {
 	}
 
 	@Transactional
-	public Result add(UUID studentId, UUID courseId, UUID lessonId, UUID itemId, String body) {
+	public Result add(UUID studentId, UUID courseId, UUID lessonId, UUID itemId, RequestBodyText body) {
 		CourseSource course = entries.findAssignedCourse(studentId, courseId).orElseThrow(ApiException::notFound);
 		if (!entries.lockTeacherShared(course.teacherId())) {
 			throw ApiException.notFound();
@@ -86,7 +87,7 @@ public class WordlistAddService {
 				.filter(stored -> ITEM_TYPE.equals(stored.type()))
 				.orElseThrow(ApiException::notFound);
 		WordlistPayload payload = payload(item);
-		List<WordlistWord> rows = chooseRows(parse(body), payload.words());
+		List<WordlistWord> rows = chooseRows(parse(body.text()), payload.words());
 
 		String source = course.targetLanguage();
 		String translation = payload.translationLanguage();

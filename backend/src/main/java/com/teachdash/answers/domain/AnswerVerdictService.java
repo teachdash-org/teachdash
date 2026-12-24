@@ -17,6 +17,7 @@ import com.teachdash.answers.persistence.AnswerVerdictRepository;
 import com.teachdash.common.ApiException;
 import com.teachdash.common.FieldErrorCodes;
 import com.teachdash.common.FieldErrorDetail;
+import com.teachdash.common.RequestBodyText;
 import com.teachdash.items.domain.ItemType;
 import com.teachdash.items.domain.ItemTypeRegistry;
 
@@ -55,9 +56,9 @@ public class AnswerVerdictService {
 	}
 
 	@Transactional
-	public void set(UUID teacherId, UUID courseId, UUID studentId, UUID lessonId, UUID itemId, String body) {
+	public void set(UUID teacherId, UUID courseId, UUID studentId, UUID lessonId, UUID itemId, RequestBodyText body) {
 		String itemType = lookup.lockAndFind(teacherId, courseId, studentId, lessonId, itemId);
-		Input input = parseInput(body);
+		Input input = parseInput(body.text());
 		refuseAutoChecked(itemType);
 		Instant now = Instant.now(clock).truncatedTo(ChronoUnit.MILLIS);
 		if (!verdicts.setVerdict(studentId, itemId, input.result(), now, input.submittedAt())) {
