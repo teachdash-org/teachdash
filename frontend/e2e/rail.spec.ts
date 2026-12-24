@@ -8,7 +8,7 @@ import {
   pageOf,
 } from './accounts'
 import { holdRequest } from './hold'
-import { settle, stableBox } from './layout'
+import { iconRing, settle, stableBox } from './layout'
 
 async function loginWide(
   page: Page,
@@ -1242,38 +1242,84 @@ test('[web-client/R36-S25] A keyboard focus outline leaves a visible gap from th
   const nav = page.getByRole('navigation', { name: en.rail.label })
   const markerWidth = await tokenOf(page, 'width', '--selection-bar-width')
   const accent = await tokenOf(page, 'color', '--color-accent')
+  const ringWidth = parseFloat(
+    await tokenOf(page, 'width', '--border-width-strong'),
+  )
+  const ringColour = await tokenOf(page, 'color', '--color-focus-ring')
+  const current = nav.locator('[aria-current="page"]')
+
+  async function tabTo(item: Locator) {
+    await expect(item).toBeVisible()
+    for (let step = 0; step < 20; step++) {
+      if (await item.evaluate((node) => node === document.activeElement)) break
+      await page.keyboard.press('Tab')
+    }
+    await expect(item).toBeFocused()
+  }
+
+  async function checkCurrent(phone: boolean, run: string) {
+    await tabTo(current)
+    await settle(page)
+    const marker = await current.evaluate((node, phone) => {
+      const style = getComputedStyle(node, '::before')
+      return {
+        focusVisible: node.matches(':focus-visible'),
+        size: phone ? style.height : style.width,
+        fill: style.backgroundColor,
+      }
+    }, phone)
+    expect(marker.focusVisible, run).toBe(true)
+    expect(marker.size, run).toBe(markerWidth)
+    expect(marker.fill, run).toBe(accent)
+    const ring = await iconRing(current)
+    expect(ring, run).toMatchObject({
+      itemOutline: 'rgba(0, 0, 0, 0)',
+      style: 'solid',
+      width: ringWidth,
+      colour: ringColour,
+      inside: true,
+    })
+    expect(ring.barGap, run).toBeGreaterThan(0)
+    expect(ring.labelGap, run).toBeGreaterThan(0)
+    if (ring.chevronGap !== null)
+      expect(ring.chevronGap, run).toBeGreaterThan(0)
+    return ring
+  }
+
   for (const width of [360, 1280]) {
     await page.setViewportSize({ width, height: 800 })
     for (const path of ['/teacher', '/profile']) {
       await page.goto(path)
-      const current = nav.locator('[aria-current="page"]')
-      await expect(current).toBeVisible()
-      for (let step = 0; step < 20; step++) {
-        if (await current.evaluate((node) => node === document.activeElement))
-          break
-        await page.keyboard.press('Tab')
-      }
-      await expect(current).toBeFocused()
-      const ring = await current.evaluate((node, phone) => {
-        const style = getComputedStyle(node)
-        const marker = getComputedStyle(node, '::before')
-        const markerSize = phone ? marker.height : marker.width
-        return {
-          focusVisible: node.matches(':focus-visible'),
-          gap:
-            -parseFloat(style.outlineOffset) -
-            parseFloat(style.outlineWidth) -
-            parseFloat(markerSize),
-          markerSize,
-          markerFill: marker.backgroundColor,
-        }
-      }, width === 360)
-      expect(ring.focusVisible).toBe(true)
-      expect(ring.gap).toBeGreaterThan(0)
-      expect(ring.markerSize).toBe(markerWidth)
-      expect(ring.markerFill).toBe(accent)
+      const ring = await checkCurrent(width === 360, `${path} at ${width}`)
+      // Only Profile has a chevron for the ring to clear.
+      expect(ring.chevronGap === null).toBe(path === '/teacher')
     }
   }
+
+  await actAsStudent(page)
+  for (const width of [1280, 320]) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto('/student/homework')
+    await expect(current).toHaveText(en.rail.homework)
+    await checkCurrent(width === 320, `Homework at ${width}`)
+  }
+
+  // Two lines at 320. "Homework" is one word and overflows instead of wrapping.
+  const label = current.locator(':scope > span')
+  await current.evaluate((node) => (node.style.fontSize = '1.625rem'))
+  await label.evaluate((node) => (node.textContent = 'Home work'))
+  expect(await lineCount(label)).toBe(2)
+  const twoLines = await iconRing(current)
+  expect(twoLines.style).toBe('solid')
+  expect(twoLines.barGap).toBeGreaterThan(0)
+
+  // An item that is not current keeps its ring around the whole item.
+  await page.goto('/student/homework')
+  const other = nav.getByRole('link', { name: en.rail.home, exact: true })
+  await tabTo(other)
+  await expect(other).toHaveCSS('outline-style', 'solid')
+  await expect(other).toHaveCSS('outline-color', ringColour)
+  await expect(other.locator('svg')).toHaveCSS('outline-style', 'none')
 })
 
 test('[web-client/R36-S26] Held press uses each layout fill and touch release leaves no hover', async ({

@@ -53,6 +53,12 @@
   padding-block: var(--space-adjacent);
 }
 
+/* Keeps the icon ring off the top bar when the label takes two lines. At rest too, so
+   focus moves nothing; a one-line item stays centred where it was. */
+.tabBar > .item[aria-current='page'] {
+  padding-block: var(--space-inline);
+}
+
 .item {
   position: relative;
   display: flex;
@@ -157,11 +163,17 @@
   outline-offset: calc(-1 * var(--border-width-strong) - var(--focus-offset));
 }
 
+/* A full ring cannot clear both the bar and a long label: the current item's ring goes
+   around its icon. The item's own outline is transparent, not removed, so forced-colors
+   mode still draws it. */
 .item[aria-current='page']:focus-visible {
-  outline-offset: calc(
-    -1 * var(--selection-bar-width) - var(--border-width-strong) -
-      var(--focus-offset)
-  );
+  outline-color: transparent;
+}
+
+.item[aria-current='page']:focus-visible > svg,
+.item[aria-current='page']:focus-visible .iconRow > svg:first-child {
+  outline: var(--border-width-strong) solid var(--color-focus-ring);
+  outline-offset: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {
