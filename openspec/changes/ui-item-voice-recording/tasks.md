@@ -49,7 +49,7 @@ Frontend only: no "Failing tests" section and no test review. Each group lands i
 - [x] 6.1 Apply the merge rule of "Run rules": fetch and, if `origin/main` moved, merge it with a plain merge commit; if a MODIFIED requirement of this change (web-content-items R2, R7, R12, R13; web-course-students R6) changed on `main` meanwhile, return it with the requirement named (the spec writer copies it again).
 - [x] 6.2 The `test-runner` role runs the full suite on all 3 projects (`desktop-chromium`, `phone-chrome`, `phone-safari`) under the lock of "Run rules"; fix what fails. A fresh `reviewer` checks the diff of the existing tests against their scenarios.
 - [x] 6.3 Capture the final shots of design.md "Shot list" (1280x800) by `.agents/zshots.md`, every state of the table once.
-- [ ] 6.4 Write the live-check content of design.md "Live-check items" (LC1 to LC13) for the PR block, and open the follow-up issue for D13 (a precise message for a 400 at `mediaId`) unless an existing issue covers it. (The live-check content is written in the implementer-6 report; the D13 follow-up issue is not yet opened, so this task stays unticked.)
+- [x] 6.4 Write the live-check content of design.md "Live-check items" (LC1 to LC13) for the PR block, and open the follow-up issue for D13 (a precise message for a 400 at `mediaId`) unless an existing issue covers it. (The live-check content is in the PR "Live check" block; D13 is covered by the open issue #701, commented at the clarify phase, so no new issue.)
 
 ## Workflow follow-up
 
