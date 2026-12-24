@@ -1,5 +1,7 @@
+import { useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { listVocabulary, type VocabularyEntry } from '../api/vocabulary'
+import { useAuth } from '../auth/AuthProvider'
 import { FrameBanner } from '../ui/AppFrame'
 import { Button } from '../ui/Button'
 import { ButtonRow } from '../ui/ButtonRow'
@@ -11,11 +13,14 @@ import { PageHeader } from '../ui/PageHeader'
 import { Pager } from '../ui/Pager'
 import { SearchField } from '../ui/SearchField'
 import { StatusBadge } from '../ui/StatusBadge'
+import { StatusMessage } from '../ui/StatusMessage'
 import { Text } from '../ui/Text'
 import { Toolbar } from '../ui/Toolbar'
 import { VocabularyEntryDetail } from '../ui/VocabularyEntryDetail'
 import { VocabularyGroup } from '../ui/VocabularyGroupHeading'
+import { useVocabularyCourses } from './useVocabularyCourses'
 import { useVocabularyList } from './useVocabularyList'
+import { AddWordDialog } from './VocabularyDialogs'
 
 // The entries in the order received, cut into runs of one lesson. The client never sorts or
 // merges: a lesson's entries are contiguous, and a page border can cut a run.
@@ -61,6 +66,8 @@ export function VocabularyPage() {
     loadError,
     retrying,
     retry,
+    reloading,
+    reload,
     draft,
     changeDraft,
     submitSearch,
@@ -73,6 +80,16 @@ export function VocabularyPage() {
     bottomPrevious,
     bottomNext,
   } = useVocabularyList(listVocabulary)
+  const { state } = useAuth()
+  const nativeLanguage =
+    state.status === 'user' ? state.user.nativeLanguage : undefined
+  const addButton = useRef<HTMLButtonElement>(null)
+  const courses = useVocabularyCourses(nativeLanguage, addButton, searchField)
+  const [adding, setAdding] = useState<{ opener: HTMLButtonElement }>()
+  // The one message of the last write.
+  const [message, setMessage] = useState<string>()
+  const hintId = useId()
+  const noCourse = !courses.failed && courses.offered?.length === 0
 
   const pager = (bottom: boolean) => (
     <Pager
@@ -96,9 +113,24 @@ export function VocabularyPage() {
             : new Intl.NumberFormat(i18n.resolvedLanguage).format(total)
         }
         reserveCount
+        action={
+          <Button
+            ref={addButton}
+            icon="plus"
+            disabled={courses.failed || !courses.offered?.length}
+            ariaDescribedBy={noCourse ? hintId : undefined}
+            onClick={(event) => {
+              setMessage(undefined)
+              setAdding({ opener: event.currentTarget })
+            }}
+          >
+            {t('vocabulary.add.action')}
+          </Button>
+        }
       />
       <PageContent>
         <FrameBanner />
+        <StatusMessage tone="success">{message}</StatusMessage>
         {loadError ? (
           <ErrorWithRetry
             message={t('vocabulary.loadFailed')}
@@ -107,6 +139,20 @@ export function VocabularyPage() {
             retryRef={retryButton}
             onRetry={retry}
           />
+        ) : null}
+        {courses.failed ? (
+          <ErrorWithRetry
+            message={t('vocabulary.coursesFailed')}
+            retryVariant="secondary"
+            busy={courses.retrying}
+            retryRef={courses.retryButton}
+            onRetry={() => void courses.retry()}
+          />
+        ) : null}
+        {noCourse ? (
+          <div id={hintId}>
+            <Text>{t('vocabulary.add.hint')}</Text>
+          </div>
         ) : null}
       </PageContent>
       <Toolbar>
@@ -121,7 +167,7 @@ export function VocabularyPage() {
       </Toolbar>
       <div ref={listArea} aria-busy={stale ? true : undefined}>
         <PageContent>
-          {items === undefined ? (
+          {items === undefined || (items.length === 0 && reloading) ? (
             loadError ? null : (
               <Text>{t('ui.loading')}</Text>
             )
@@ -181,6 +227,21 @@ export function VocabularyPage() {
       </div>
       {showPager ? <Toolbar end>{pager(true)}</Toolbar> : null}
       <LiveStatus message={status} />
+      {adding ? (
+        <AddWordDialog
+          courses={courses.offered ?? []}
+          translationLanguage={nativeLanguage}
+          opener={adding.opener}
+          fallbackFocus={searchField}
+          onRefreshCourses={courses.refresh}
+          onCancel={() => setAdding(undefined)}
+          onAdded={(word) => {
+            setAdding(undefined)
+            setMessage(t('vocabulary.added', { word }))
+            reload()
+          }}
+        />
+      ) : null}
     </Page>
   )
 }

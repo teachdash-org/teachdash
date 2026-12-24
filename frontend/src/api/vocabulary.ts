@@ -87,3 +87,19 @@ export async function listVocabulary({
   }
   return { items: body.items.map(toEntry), total: body.total }
 }
+
+export type NewVocabularyEntry = {
+  // Left out when no course is chosen: the backend then answers `REQUIRED` for it.
+  courseId?: string
+  text: string
+  translation: string
+  context: string
+}
+
+// Adds one entry by hand, the texts as typed. The list is read again after it, so the body
+// of the 201 is not needed; a refusal throws the `ApiError` of `apiRequest`.
+export async function createVocabularyEntry(
+  entry: NewVocabularyEntry,
+): Promise<void> {
+  await apiRequest('student/vocabulary', { method: 'POST', body: entry })
+}

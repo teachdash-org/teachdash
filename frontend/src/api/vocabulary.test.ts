@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { listVocabulary } from './vocabulary'
+import { createVocabularyEntry, listVocabulary } from './vocabulary'
 
 const fetchMock = vi.fn()
 
@@ -65,4 +65,18 @@ test.each<[string, unknown]>([
   await expect(listVocabulary({ page: 0, size: 20 })).rejects.toThrow(
     /Response is not/,
   )
+})
+
+test('createVocabularyEntry posts the texts as typed, without a courseId that is not chosen', async () => {
+  fetchMock.mockResolvedValueOnce(new Response(null, { status: 201 }))
+
+  await createVocabularyEntry({ text: ' a ', translation: 'б', context: '' })
+
+  expect(fetchMock.mock.calls[0][0]).toBe('/api/student/vocabulary')
+  expect(fetchMock.mock.calls[0][1].method).toBe('POST')
+  expect(JSON.parse(fetchMock.mock.calls[0][1].body as string)).toEqual({
+    text: ' a ',
+    translation: 'б',
+    context: '',
+  })
 })

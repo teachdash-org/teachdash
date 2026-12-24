@@ -30,7 +30,10 @@
     "LESSON_LIMIT_REACHED": "You have reached the lesson limit.",
     "PART_LIMIT_REACHED": "You have reached the part limit.",
     "ITEM_LIMIT_REACHED": "You have reached the item limit for this part.",
-    "LANGUAGE_PAIR_MISMATCH": "The course languages do not match. Choose a course with the same languages."
+    "LANGUAGE_PAIR_MISMATCH": "The course languages do not match. Choose a course with the same languages.",
+    "DUPLICATE_ENTRY": "This word is already in the dictionary.",
+    "VOCABULARY_LIMIT_REACHED": "The dictionary is full. Delete words you no longer need, then try again.",
+    "TRANSLATION_NOT_APPLICABLE": "Words cannot be added for this course. It needs a target language other than the native language."
   },
   "fieldErrors": {
     "REQUIRED": "Fill this in.",
@@ -240,7 +243,28 @@
       "word": "Word",
       "actions": "Actions"
     },
-    "fromTeacher": "From your teacher"
+    "fromTeacher": "From your teacher",
+    "add": {
+      "action": "Add word",
+      "hint": "To add a word, you need a course with a target language other than your native language. Your teacher assigns courses.",
+      "title": "Add a word",
+      "submit": "Add",
+      "submitting": "Adding…"
+    },
+    "coursesFailed": "Your courses could not be loaded.",
+    "form": {
+      "course": "Course",
+      "coursePlaceholder": "Choose a course…",
+      "word": "Word or phrase",
+      "translation": "Translation",
+      "context": "Sentence with the word (optional)"
+    },
+    "cancel": "Cancel",
+    "added": "“{{word}}” added. You can find it under “Other words”.",
+    "errors": {
+      "courseGone": "This course is no longer available.",
+      "courseRequired": "Choose a course."
+    }
   },
   "homework": {
     "status": {

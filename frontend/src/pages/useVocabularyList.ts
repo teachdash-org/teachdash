@@ -41,6 +41,8 @@ export function useVocabularyList<Item>(loadPage: LoadPage<Item>) {
   const [loadError, setLoadError] = useState(false)
   // A "Try again" press is pending: the error and its button stay.
   const [retrying, setRetrying] = useState(false)
+  // The list is being read again after a write: no rows then means "Loading…", not empty.
+  const [reloading, setReloading] = useState(false)
   const mounted = useRef(false)
   const loadSeq = useRef(0)
   const searchField = useRef<HTMLInputElement>(null)
@@ -103,6 +105,7 @@ export function useVocabularyList<Item>(loadPage: LoadPage<Item>) {
           throw new Error('Response is not a page')
         }
         setRetrying(false)
+        setReloading(false)
         const now = viewRef.current
         if (
           result.items.length === 0 &&
@@ -158,6 +161,7 @@ export function useVocabularyList<Item>(loadPage: LoadPage<Item>) {
           focusRetry.current = retryPressed.current && !retry
           retryPressed.current = false
           setRetrying(false)
+          setReloading(false)
           setStatus('')
           // A failed refresh of the same view keeps its rows; a failed view change drops them.
           setLoaded((previous) =>
@@ -360,6 +364,12 @@ export function useVocabularyList<Item>(loadPage: LoadPage<Item>) {
     status,
     loadError,
     retrying,
+    reloading,
+    // After a write: the same view again, its rows staying meanwhile and after a failure.
+    reload() {
+      setReloading(true)
+      void load()
+    },
     retry() {
       retryPressed.current = true
       void load(true)

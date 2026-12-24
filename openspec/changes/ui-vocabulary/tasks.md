@@ -21,8 +21,8 @@ homework, course, lesson and copy tests; Playwright for `rail`,
 
 ## 2. Adding a word (frontend/)
 
-- [ ] 2.1 `api/vocabulary.ts`: the create call and its refusals; the page reads the courses with `listMyCourses`; "Add word" with its states. Vitest: [web-vocabulary/R1-S16], [web-vocabulary/R2-S2], [web-vocabulary/R2-S3], [web-vocabulary/R2-S15]
-- [ ] 2.2 The add dialog in `pages/VocabularyDialogs.tsx` with its strings and the `errors.*` keys. Vitest: [web-vocabulary/R2-S4], [web-vocabulary/R2-S5], [web-vocabulary/R2-S6], [web-vocabulary/R2-S7], [web-vocabulary/R2-S8], [web-vocabulary/R2-S9], [web-vocabulary/R2-S10], [web-vocabulary/R2-S11], [web-vocabulary/R2-S12], [web-vocabulary/R2-S13], [web-vocabulary/R2-S14]
+- [x] 2.1 `api/vocabulary.ts`: the create call and its refusals; the page reads the courses with `listMyCourses`; "Add word" with its states. Vitest: [web-vocabulary/R1-S16], [web-vocabulary/R2-S2], [web-vocabulary/R2-S3], [web-vocabulary/R2-S15]
+- [x] 2.2 The add dialog in `pages/VocabularyDialogs.tsx` with its strings and the `errors.*` keys. Vitest: [web-vocabulary/R2-S4], [web-vocabulary/R2-S5], [web-vocabulary/R2-S6], [web-vocabulary/R2-S7], [web-vocabulary/R2-S8], [web-vocabulary/R2-S9], [web-vocabulary/R2-S10], [web-vocabulary/R2-S11], [web-vocabulary/R2-S12], [web-vocabulary/R2-S13], [web-vocabulary/R2-S14]
 
 Slice run: Vitest for the vocabulary and copy tests; lint, build and coverage.
 
