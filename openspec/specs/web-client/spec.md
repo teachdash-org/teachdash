@@ -1510,10 +1510,11 @@ h1 of the open signed-in page, except as web-auth R6 says.
 - **AND** continuing with Tab from the last page control reaches the role links in their order and then Profile, which is the last control in the page's sequential focus order
 
 #### Scenario: web-client/R36-S25 Keyboard focus and the current marker remain distinct
-- **GIVEN** the current role link or the current Profile trigger, in separate runs for phone and desktop
+- **GIVEN** the current role link or the current Profile trigger, in separate runs for phone and desktop, and the student's current Homework link, in separate runs at 1280 and 320 CSS px
 - **WHEN** the user reaches it with the keyboard
 - **THEN** there is a visible gap between the focus outline and current marker
 - **AND** the current marker remains fully visible
+- **AND** the visible focus ring, drawn around the item's icon, does not touch or cross the item's label
 
 #### Scenario: web-client/R36-S26 Phone press gives visible feedback without sticky hover
 - **GIVEN** the role links (for the teacher Courses and Students, for the student Home, Homework and Teachers) and Profile menu button in the narrow layout with a touch primary input, and the desktop role links and closed Profile button in separate runs
