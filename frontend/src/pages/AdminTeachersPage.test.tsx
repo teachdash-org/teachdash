@@ -5587,7 +5587,7 @@ test('[web-admin-teachers/R3-S15] Deactivating a pinned new teacher removes her 
 })
 
 test.each([true, false])(
-  '[web-admin-teachers/R3-S15] A held deactivation from a view left behind (link shown above the list: %s)',
+  '[web-admin-teachers/R3-S15] A held deactivation from a view left behind focuses Add teacher (link shown above the list: %s)',
   async (linked) => {
     // given a held deactivation and Back to a view without her, with her link or without
     const gate = heldAnswer()
@@ -5617,12 +5617,12 @@ test.each([true, false])(
     // when the request succeeds
     await gate.release(new Response(null, { status: 204 }))
 
-    // then the box is gone, and focus goes where it goes without one
+    // then the box is gone, and focus is on Add teacher (R4-S17)
     await waitFor(() => expect(listRequests()).toHaveLength(loads + 1))
     await act(async () => {})
     expectNoLink(ANNA_LINK)
     expect(screen.queryByRole('dialog')).toBeNull()
-    expect(document.activeElement).toBe(document.body)
+    expect(document.activeElement).toBe(await addButton())
   },
 )
 
