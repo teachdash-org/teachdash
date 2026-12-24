@@ -285,14 +285,20 @@ test('[web-content-items/R1-S31] While the id is unresolved the pane shows the m
   expect(within(pane()).queryByRole('heading')).toBeNull()
 })
 
-test('[web-content-items/R3-S1] The head holds "Up", "Down" and "Delete" in that order, named with the title', () => {
+test('[web-content-items/R3-S1] The head holds "Up", "Down", "Delete" and "Move" in that order, named with the title', () => {
   render(<EditorPane view={shown({ item: item({ title: 'Greetings' }) })} />)
   const buttons = headButtons()
-  expect(buttons.map((b) => b.textContent)).toEqual(['Up', 'Down', 'Delete'])
+  expect(buttons.map((b) => b.textContent)).toEqual([
+    'Up',
+    'Down',
+    'Delete',
+    'Move',
+  ])
   expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual([
     'Up: Greetings',
     'Down: Greetings',
     'Delete: Greetings',
+    'Move: Greetings',
   ])
   // an item with no title is named by its type name
   cleanup()
@@ -301,10 +307,11 @@ test('[web-content-items/R3-S1] The head holds "Up", "Down" and "Delete" in that
     'Up: Theory',
     'Down: Theory',
     'Delete: Theory',
+    'Move: Theory',
   ])
 })
 
-test('[web-content-items/R3-S1] The Russian head reads «Вверх», «Вниз» and «Удалить»', async () => {
+test('[web-content-items/R3-S1] The Russian head reads «Вверх», «Вниз», «Удалить» and «Переместить»', async () => {
   await i18next.changeLanguage('ru')
   const { container } = render(<EditorPane view={shown()} />)
   expect(
@@ -322,7 +329,40 @@ test('[web-content-items/R3-S1] The Russian head reads «Вверх», «Вни�
       ru.items.delete.action,
       `${ru.items.delete.action}: ${ru.items.types.theory.full}`,
     ],
+    [
+      ru.items.move.action,
+      `${ru.items.move.action}: ${ru.items.types.theory.full}`,
+    ],
   ])
+})
+
+test('[web-content-items/R3-S32] Every saved item\'s head shows an enabled "Move": first, last, only and "Other"', () => {
+  const saved = [
+    { position: 1, total: 3 },
+    { position: 3, total: 3 },
+    { position: 1, total: 1 },
+    { item: item({ type: 'unregistered-type', payload: { text: 'x' } }) },
+  ]
+  for (const overrides of saved) {
+    render(<EditorPane view={shown(overrides)} />)
+    const move = within(pane()).getByRole('button', { name: /^Move: / })
+    expect(move.textContent).toBe('Move')
+    expect((move as HTMLButtonElement).disabled).toBe(false)
+    cleanup()
+  }
+})
+
+test('[web-content-items/R3-S32] A draft\'s head and the loading pane show no "Move"', () => {
+  // the control: the same item, saved, has it
+  const { rerender } = render(<EditorPane view={shown()} />)
+  expect(within(pane()).queryByRole('button', { name: /^Move/ })).not.toBeNull()
+
+  rerender(<EditorPane view={shown({ draftNumber: 1 })} />)
+  expect(within(pane()).queryByRole('button', { name: /^Move/ })).toBeNull()
+
+  rerender(<EditorPane view={{ kind: 'loading' }} />)
+  expect(within(pane()).queryByRole('button', { name: /^Move/ })).toBeNull()
+  expect(within(pane()).queryByRole('heading')).toBeNull()
 })
 
 test('[web-content-items/R3-S5] "Up" is disabled on the first item, "Down" on the last, both on the only one', () => {
@@ -331,10 +371,10 @@ test('[web-content-items/R3-S5] "Up" is disabled on the first item, "Down" on th
     render(<EditorPane view={shown({ position, total })} />)
     return headButtons().map((b) => (b as HTMLButtonElement).disabled)
   }
-  expect(state(1, 3)).toEqual([true, false, false])
-  expect(state(2, 3)).toEqual([false, false, false])
-  expect(state(3, 3)).toEqual([false, true, false])
-  expect(state(1, 1)).toEqual([true, true, false])
+  expect(state(1, 3)).toEqual([true, false, false, false])
+  expect(state(2, 3)).toEqual([false, false, false, false])
+  expect(state(3, 3)).toEqual([false, true, false, false])
+  expect(state(1, 1)).toEqual([true, true, false, false])
 })
 
 // The "How students see it" box of the pane: what follows its h3.

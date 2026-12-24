@@ -2053,7 +2053,7 @@ Below 64rem the bottom bar SHALL have at most four columns. When the role's link
 A confirmation dialog (one that asks before an action and has no fields) SHALL have its body text as its accessible description, except the lesson, part and item delete dialogs. Its body and count line SHALL be in the normal text colour. Its top SHALL be anchored, not centred. Its request error SHALL stand below the footer buttons, and where the dialog with the error fits below its anchored top the buttons SHALL NOT move when the error appears or goes away. Form dialogs are not covered.
 
 #### Scenario: web-client/R50-S1 The body text is the dialog's description
-- **GIVEN** the confirmations: start an item again, start a lesson again, unassign a student from a course, remove a student, turn off the join link, deactivate a teacher, remove an entry, column, question, statement or picture, discard changes, and delete a course
+- **GIVEN** the confirmations: start an item again, start a lesson again, unassign a student from a course, remove a student, turn off the join link, deactivate a teacher, remove an entry, column, question, statement or picture, discard changes, delete a course, close all lessons, close a lesson for all students, and move an item to another lesson (its confirm step)
 - **WHEN** each dialog opens
 - **THEN** its accessible name is its title, its accessible description is its body text, and focus is on the safe choice
 - **AND** the course delete dialog's description is the body paragraph only, without the count line, also when the count has arrived
@@ -2072,7 +2072,7 @@ A confirmation dialog (one that asks before an action and has no fields) SHALL h
 - **AND** in both the dialog's box is inside the window, and content that does not fit scrolls inside the dialog
 
 #### Scenario: web-client/R50-S4 The request error is below the footer buttons
-- **GIVEN** the request fails with 500 in each confirmation that shows a request error: start an item again, start a lesson again, unassign, remove a student, turn off the join link, delete an item, and delete a lesson (the same dialog as part and course delete)
+- **GIVEN** the request fails with 500 in each confirmation that shows a request error: start an item again, start a lesson again, unassign, remove a student, turn off the join link, delete an item, delete a lesson (the same dialog as part and course delete), close all lessons, close a lesson for all students, and move an item to another lesson (its confirm step)
 - **WHEN** the danger button is pressed
 - **THEN** the dialog stays open and its one alert, with the dialog's error text, comes after both footer buttons in reading order
 - **AND** pressing the danger button again takes the alert away while the request runs

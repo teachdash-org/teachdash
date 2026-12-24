@@ -329,7 +329,7 @@ const box = async (locator: ReturnType<Page['locator']>) => {
   return rect
 }
 
-test('[web-content-items/R3-S3] On phones "Delete" is on the title line, "Up" and "Down" are below it, and the tab order is Back, Delete, Up, Down', async ({
+test('[web-content-items/R3-S3] On phones "Delete" is on the title line, "Up", "Down" and "Move" are below it, and the tab order is Back, Delete, Up, Down, Move', async ({
   page,
   playwright,
   baseURL,
@@ -346,13 +346,15 @@ test('[web-content-items/R3-S3] On phones "Delete" is on the title line, "Up" an
   const del = region.getByRole('button', { name: /^Delete/ })
   const up = region.getByRole('button', { name: /^Up/ })
   const down = region.getByRole('button', { name: /^Down/ })
+  const moveTo = region.getByRole('button', { name: /^Move/ })
   const position = region.getByText(/^Item 2 of 3/)
-  const [t, d, u, w, p] = await Promise.all([
+  const [t, d, u, w, p, m] = await Promise.all([
     box(title),
     box(del),
     box(up),
     box(down),
     box(position),
+    box(moveTo),
   ])
 
   // "Delete" is right of the title and on its first line, level with it
@@ -365,19 +367,22 @@ test('[web-content-items/R3-S3] On phones "Delete" is on the title line, "Up" an
   // "Up" and "Down" are 4px apart, on one line
   expect(Math.abs(w.y - u.y)).toBeLessThan(1)
   expect(w.x - (u.x + u.width)).toBeCloseTo(4, 0)
+  // "Move" follows "Down" on the same line
+  expect(Math.abs(m.y - u.y)).toBeLessThan(1)
+  expect(m.x - (w.x + w.width)).toBeCloseTo(4, 0)
 
   test.skip(browserName === 'webkit' && isMobile, SKIP_WEBKIT_PHONE)
-  // the tab order is the back button, Delete, Up, Down
+  // the tab order is the back button, Delete, Up, Down, Move
   await page.evaluate(() => (document.activeElement as HTMLElement)?.blur())
   const names: string[] = []
-  for (let step = 0; step < 12 && names.length < 4; step++) {
+  for (let step = 0; step < 12 && names.length < 5; step++) {
     await page.keyboard.press(tabKey(browserName))
     const name = await page.evaluate(
       () => document.activeElement?.getAttribute('aria-label') ?? '',
     )
-    if (/^(Back|Delete|Up|Down)/.test(name)) names.push(name.split(':')[0])
+    if (/^(Back|Delete|Up|Down|Move)/.test(name)) names.push(name.split(':')[0])
   }
-  expect(names).toEqual(['Back', 'Delete', 'Up', 'Down'])
+  expect(names).toEqual(['Back', 'Delete', 'Up', 'Down', 'Move'])
 })
 
 for (const code of ['en', 'ru'] as const) {
@@ -416,21 +421,27 @@ for (const code of ['en', 'ru'] as const) {
     const down = region.getByRole('button', {
       name: new RegExp(`^${copy.items.move.down}`),
     })
-    const [t, d, u, w] = await Promise.all([
+    const moveTo = region.getByRole('button', {
+      name: new RegExp(`^${copy.items.move.action}`),
+    })
+    const [t, d, u, w, m] = await Promise.all([
       box(title),
       box(del),
       box(up),
       box(down),
+      box(moveTo),
     ])
 
     // "Delete" stays at the right of the title's first line
     expect(d.x).toBeGreaterThanOrEqual(t.x + t.width - 1)
     expect(d.y).toBeLessThan(t.y + 40)
-    // "Up" and "Down" are below the title and "Delete", and clear of them
-    for (const other of [u, w]) {
+    // "Up", "Down" and "Move" are below the title and "Delete", and clear of them
+    for (const other of [u, w, m]) {
       expect(other.y).toBeGreaterThanOrEqual(t.y + t.height)
       expect(other.y).toBeGreaterThanOrEqual(d.y + d.height + 3)
     }
+    // "Move" follows "Down" on its line or wraps below it, never over it
+    expect(m.x >= w.x + w.width + 3 || m.y >= w.y + w.height + 3).toBeTruthy()
     // the page has no horizontal scroll and nothing is clipped
     expect(
       await page.evaluate(

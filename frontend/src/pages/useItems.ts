@@ -263,6 +263,23 @@ export function useItems(
     })
   }
 
+  // An item moved to another part of the lesson leaves one list and is last in the other in one
+  // update, so it is never in no part (the selection would be dropped). Both parts are ready.
+  function transfer(fromId: string, toId: string, item: Item) {
+    setState((current) => {
+      const from = current[fromId]
+      const to = current[toId]
+      if (from?.status !== 'ready' || to?.status !== 'ready') return current
+      const others = (list: Item[]) =>
+        list.filter((other) => other.id !== item.id)
+      return {
+        ...current,
+        [fromId]: { ...from, items: others(from.items) },
+        [toId]: { ...to, items: [...others(to.items), item] },
+      }
+    })
+  }
+
   function of(partId: string): PartItems | undefined {
     return state[partId]
   }
@@ -313,6 +330,7 @@ export function useItems(
     reload,
     relist,
     remove,
+    transfer,
     partOfItem,
     hold,
     busy: () => held.current,

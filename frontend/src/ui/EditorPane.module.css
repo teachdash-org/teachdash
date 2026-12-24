@@ -1,7 +1,9 @@
 /* The editor pane: the surface beside the outline, a divider on its left edge, sticky at the
    height of the window like the tree pane and scrolling its own content. It is the `editor`
    size container of the two-column layout, and its scrolling reserves the sticky footer's row
-   and divider (WCAG 2.4.11, design.md decision 9). */
+   and divider (WCAG 2.4.11, design.md decision 9), plus `--space-adjacent`: Chromium can land
+   a scrolled field a few pixels past the reserved edge (1.3px to 2.5px measured), and the focus
+   scroll of a textarea follows its caret, so a `scroll-margin` on the field does not help. */
 .pane {
   container: editor / inline-size;
   position: sticky;
@@ -15,7 +17,7 @@
   border-inline-start: var(--border-width) solid var(--color-divider);
   overflow-y: auto;
   scroll-padding-block-end: calc(
-    var(--action-bar-height) + var(--border-width)
+    var(--action-bar-height) + var(--border-width) + var(--space-adjacent)
   );
 }
 
@@ -114,7 +116,7 @@
   gap: var(--space-adjacent);
 }
 
-/* Phones: "Up" and "Down" on the line below "Delete", `--space-adjacent` apart. */
+/* Phones: "Up", "Down" and "Move" on the line below "Delete", `--space-adjacent` apart. */
 .moves {
   display: flex;
   flex: 1 0 100%;

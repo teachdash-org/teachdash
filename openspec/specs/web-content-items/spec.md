@@ -976,30 +976,30 @@ Each part SHALL offer the quiet button "Add item", opening the type picker: a po
 
 ### Requirement: R3 Move and delete an item from the editor head
 
-The editor head SHALL hold the word buttons "Up", "Down" and "Delete". "Up" and "Down" move the selected item by one position and are disabled at the ends; "Delete" opens a confirmation dialog with the safe choice first and the affected-student line of web-content-structure R13-R15, and removes the item once confirmed. Each placement of the head and the focus after each action is a scenario.
+The editor head SHALL hold the word buttons "Up", "Down", "Delete" and "Move". "Up" and "Down" move the selected item by one position and are disabled at the ends; "Delete" opens a confirmation dialog with the safe choice first and the affected-student line of web-content-structure R13-R15, and removes the item once confirmed; "Move" opens the move dialog of web-content-structure R17 and is never disabled. Each placement of the head and the focus after each action is a scenario.
 
 #### Scenario: web-content-items/R3-S1 The actions sit at the right of the title when they fit
 - **GIVEN** the editor column (the pane's inner width up to `--reading-width`) at 80rem and wider with enough width for the title block's minimum plus the buttons, an item "Theory" selected, UI language `en`
 - **WHEN** the editor head is shown
-- **THEN** the buttons "Up", "Down" and "Delete" sit in one group at the right on the baseline of the title's first line, `--space-adjacent` apart, and the identity block (icon, title, position line) fills the rest of the line to their left
-- **AND** the tab order is "Up", "Down", "Delete" and their accessible names are "Up: ", "Down: " and "Delete: " followed by the item's title (or type name)
+- **THEN** the buttons "Up", "Down", "Delete" and "Move" sit in one group at the right on the baseline of the title's first line, `--space-adjacent` apart, and the identity block (icon, title, position line) fills the rest of the line to their left
+- **AND** the tab order is "Up", "Down", "Delete", "Move" and their accessible names are "Up: ", "Down: ", "Delete: " and "Move: " followed by the item's title (or type name)
 
 #### Scenario: web-content-items/R3-S2 The actions drop under the title when the head is too narrow
-- **GIVEN** the editor column whose inner width is less than the title block's minimum width (20rem, `calc(var(--reading-width) / 2)`, no token) plus the actions plus the gap (the UI language `ru` at 1024 CSS px, where «Вверх», «Вниз» and «Удалить» are wide; measured by the probe of task 4.2: the actions group is about 237px, so the head needs about 565px, against an inner width of 519px at 1024 and 551px at 1280 with the tree; design.md Risks)
+- **GIVEN** the editor column whose inner width is less than the title block's minimum width (20rem, `calc(var(--reading-width) / 2)`, no token) plus the group of the four buttons plus the gap between them: the UI language `ru`, where «Вверх», «Вниз», «Удалить» and «Переместить» are wide, at 1024 CSS px, at 1280 with the tree and at 1280 with the tree hidden, and the UI language `en` at 1280 with the tree
 - **WHEN** the editor head is shown
 - **THEN** the group of buttons wraps below the identity block, start-aligned with the icon, with the same gaps, and the identity block keeps at least the minimum width
-- **AND** the tab order and the accessible names are those of R3-S1, and the same item at 1280 CSS px with the tree hidden shows R3-S1
+- **AND** the tab order and the accessible names are those of R3-S1, and the same item in `en` at 1280 CSS px with the tree hidden shows R3-S1
 
 #### Scenario: web-content-items/R3-S3 On phones "Delete" is on the title line and "Up" and "Down" below
 - **GIVEN** the editor view at 360 CSS px with an item "Theory" selected in a part with a short name
 - **WHEN** the head is shown
-- **THEN** the first line holds the muted type icon and the heading "Theory" with "Delete" at the right of that line, the position line "Item 2 of 3 in “Vocabulary”" follows under the title, and "Up" and "Down" are on the line below, `--space-adjacent` apart and `--space-adjacent` below the line above
-- **AND** the tab order is "Delete", "Up", "Down", the visual order
+- **THEN** the first line holds the muted type icon and the heading "Theory" with "Delete" at the right of that line, the position line "Item 2 of 3 in “Vocabulary”" follows under the title, and "Up", "Down" and "Move" are on the line below, `--space-adjacent` apart and `--space-adjacent` below the line above
+- **AND** the tab order is "Delete", "Up", "Down", "Move", the visual order
 
 #### Scenario: web-content-items/R3-S4 A long part name or Russian wraps on phones
 - **GIVEN** the editor view at 360 CSS px with a part named with 60 letters and a 200-letter item title, and in a second run the UI language `ru`
 - **WHEN** the head is shown
-- **THEN** the title and the position line wrap and are never truncated, "Delete" («Удалить») stays at the right of the title's first line, and "Up" and "Down" («Вверх», «Вниз») share the line below or wrap to a second line, never overlapping or touching "Delete"
+- **THEN** the title and the position line wrap and are never truncated, "Delete" («Удалить») stays at the right of the title's first line, and "Up", "Down" and "Move" («Вверх», «Вниз», «Переместить») share the line below or wrap to a second line, never overlapping or touching "Delete"
 - **AND** the page has no horizontal scroll, and no minimum title width applies on phones (it would overflow the 312 CSS px of inner width at 360)
 
 #### Scenario: web-content-items/R3-S5 "Up" is disabled on the first item and "Down" on the last
@@ -1031,8 +1031,8 @@ The editor head SHALL hold the word buttons "Up", "Down" and "Delete". "Up" and 
 
 #### Scenario: web-content-items/R3-S10 Repeated presses while a move runs are ignored
 - **GIVEN** the move request held
-- **WHEN** the teacher presses "Down" twice and then "Delete" and the "Add item" of any part while the request is held
-- **THEN** exactly one request is sent, the buttons are not disabled (focus is not lost), "Delete" opens no dialog and "Add item" opens no picker until the list answers
+- **WHEN** the teacher presses "Down" twice and then "Delete", "Move" and the "Add item" of any part while the request is held
+- **THEN** exactly one request is sent, the buttons are not disabled (focus is not lost), "Delete" and "Move" open no dialog and "Add item" opens no picker until the list answers
 
 #### Scenario: web-content-items/R3-S11 A failed move shows an alert under the head and reloads the list
 - **GIVEN** the move request answered with 500
@@ -1113,7 +1113,7 @@ The editor head SHALL hold the word buttons "Up", "Down" and "Delete". "Up" and 
 #### Scenario: web-content-items/R3-S24 Move and delete in Russian
 - **GIVEN** the UI language `ru`
 - **WHEN** the teacher opens an item and its delete dialog
-- **THEN** the head reads «Вверх», «Вниз» and «Удалить», the names «Вверх: », «Вниз: » and «Удалить: » and the item's title, the position line «Элемент 2 из 3 в части «Лексика»» and the statuses «Элемент перемещён на позицию 3 из 3.» and «Элемент удалён.»
+- **THEN** the head reads «Вверх», «Вниз», «Удалить» and «Переместить», the names «Вверх: », «Вниз: », «Удалить: » and «Переместить: » and the item's title, the position line «Элемент 2 из 3 в части «Лексика»» and the statuses «Элемент перемещён на позицию 3 из 3.» and «Элемент удалён.»
 - **AND** no text in the head, the dialog or the alerts is English
 
 #### Scenario: web-content-items/R3-S25 The session ends during a move or a delete
@@ -1123,17 +1123,18 @@ The editor head SHALL hold the word buttons "Up", "Down" and "Delete". "Up" and 
 
 #### Scenario: web-content-items/R3-S26 Item requests and part requests exclude each other
 - **GIVEN** at 80rem and wider an item selected, and in one run a part move held (or the list request after it), in a second run an item move held (or the list request after a move or a delete)
-- **WHEN** in the first run the teacher presses "Up", "Down" and "Delete" in the editor head and "Add item" of any part, and in the second run presses "Rename", "Up", "Down" and "Delete" of a part head and "Add part"
+- **WHEN** in the first run the teacher presses "Up", "Down", "Delete" and "Move" in the editor head and "Add item" of any part, and in the second run presses "Rename", "Up", "Down" and "Delete" of a part head and "Add part"
 - **THEN** in both runs only the held request is sent, no dialog or picker opens, and the buttons are not disabled
 - **AND** once the answer and the list request after it have returned, the presses act again
 - **AND** the same holds while a delete of an item or a create runs, and a press on a row still selects (R2-S26)
 
 #### Scenario: web-content-items/R3-S27 At wide panes the head and the text share one column
-- **GIVEN** an item of a registered type selected at 1440 CSS px with the tree (the editor's inner width about 711 CSS px, below 50rem), and in a second run at 1280 CSS px with the tree
+- **GIVEN** an item of a registered type selected at 1440 CSS px with the tree (the editor's inner width about 711 CSS px, below 50rem), and in a second run at 1280 CSS px with the tree, UI language `en`
 - **WHEN** the editor pane is shown
-- **THEN** the head, the Title field, the editor, the footer and the "How students see it" section sit in that order in one column at most `--reading-width` (40rem) wide, start-aligned in the pane, and the right edge of the "Delete" button is level with the right edge of the column
-- **AND** the surface to the right of the column is empty, and EH1 or EH2 is decided by the column's width, not the pane's
-- **AND** at 1280 with the tree the column fills the pane (R3-S1)
+- **THEN** the head, the Title field, the editor, the footer and the "How students see it" section sit in that order in one column at most `--reading-width` (40rem) wide, start-aligned in the pane
+- **AND** the surface to the right of the column is empty at 1440, and EH1 or EH2 is decided by the column's width, not the pane's
+- **AND** at 1440 the actions are on the title line (R3-S1) and the right edge of the "Move" button is level with the right edge of the column
+- **AND** at 1280 with the tree the column fills the pane and the actions are under the identity block (R3-S2)
 
 #### Scenario: web-content-items/R3-S28 A part that is gone when its item is moved or deleted leaves the outline
 - **GIVEN** the parts "Vocabulary", "Words" and "Dialogues" at 80rem and wider with an item of "Words" selected, and "Words" deleted in another tab, so the move answers 404 `NOT_FOUND` and the items request of "Words" after it answers 404 too; in a second run the same with the delete answering 404; in a third run the whole lesson deleted in another tab, so the parts request answers 404 as well
@@ -1160,6 +1161,24 @@ The editor head SHALL hold the word buttons "Up", "Down" and "Delete". "Up" and 
 - **THEN** the head spans the editor's inner width, and below it the form column (the Title field, the editor and the footer) sits on the left and the "How students see it" section on the right, each at least `--editor-column-min` wide with `--space-section` between them, with no `--reading-width` cap on the two columns
 - **AND** the section stays in view at the top of the pane while the pane scrolls, and the footer stays within the form column and never covers the section
 - **AND** EH1 or EH2 is decided by the head's width, and in the second run the pane shows the head alone (R1-S4)
+
+#### Scenario: web-content-items/R3-S32 "Move" is on every saved item's head and on no draft
+- **GIVEN** a part with three items, a part with one item, an item of a type with no registry entry and an open draft (R15-S1), and an item whose list is still loading
+- **WHEN** the first item, the last item, the only item, the "Other" item, the draft and the loading item are selected in turn
+- **THEN** every saved item's head, the "Other" one included, shows an enabled "Move"
+- **AND** the draft's head shows no "Move", as it shows no "Up", "Down" or "Delete", and while the pane shows "Loading…" it has no head and no "Move"
+
+#### Scenario: web-content-items/R3-S33 "Move" is ignored while another request of the page runs
+- **GIVEN** an item selected, and, one per run, a held Save of it, a held create of an item, a delete of the item answered with the items request after it held and another row then pressed, and a held part move
+- **WHEN** the teacher presses "Move"
+- **THEN** no dialog opens, no "Discard changes?" is asked and no course, lesson or part list is requested for the dialog, the button is not disabled and keeps focus
+- **AND** once the request and the list request after it have answered, "Move" acts again
+
+#### Scenario: web-content-items/R3-S34 "Move" is ignored on an item that is gone
+- **GIVEN** an item with unsaved changes in the state of R8-S19: in a first run entered by one of the page's own gone paths, which has already removed its row (R3-S13), and in a second run entered by a Save answered 404, so its row is still listed
+- **WHEN** the teacher presses "Move"
+- **THEN** in both runs nothing happens: no dialog, no "Discard changes?" and no request, and the typed title and text stay
+- **AND** the button is not disabled and keeps focus
 
 ### Requirement: R7 Item type registry, editor contract and the Theory editor
 
