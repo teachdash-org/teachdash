@@ -58,6 +58,7 @@ export function IssuedLink({
   actions,
   disabled,
   focusOnMount,
+  onFocusedOnMount,
   copy: givenCopy,
   onCopyChange,
   focusMemoryRef,
@@ -73,6 +74,8 @@ export function IssuedLink({
   disabled?: boolean
   // The field takes focus when the box appears (after the owner created the link).
   focusOnMount?: boolean
+  // Called once the field took that focus, so the owner can spend the request.
+  onFocusedOnMount?: () => void
   copy?: CopyStatus
   onCopyChange?: (copy: CopyStatus) => void
   focusMemoryRef?: RefObject<IssuedLinkFocus | null>
@@ -114,7 +117,11 @@ export function IssuedLink({
   }
 
   useEffect(() => {
-    if (focusOnMount && input.current) focusAtStart(input.current)
+    if (!focusOnMount || !input.current) return
+    focusAtStart(input.current)
+    onFocusedOnMount?.()
+    // Only a change of the request matters, not the owner's callback.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusOnMount])
 
   useLayoutEffect(() => {

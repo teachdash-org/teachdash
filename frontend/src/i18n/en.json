@@ -179,6 +179,14 @@
     "copied": "Copied.",
     "copyByHand": "The link could not be copied. Copy it by hand."
   },
+  "mailedLink": {
+    "text": "A link is on its way to {{email}}. It works once within 7 days and replaces any earlier link.",
+    "sendAgain": "Send again",
+    "sending": "Sending…",
+    "close": "Close",
+    "sentAgain": "The link was sent again.",
+    "announce": "A link is on its way to {{email}}."
+  },
   "adminTeacher": {
     "titleFallback": "Teacher",
     "count_one": "{{count, number}}\u00a0student",
