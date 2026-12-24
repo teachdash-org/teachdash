@@ -2793,8 +2793,8 @@ test('[web-content-items/R2-S3] The popover flips up near the bottom edge: its b
   // about 1004 px on Linux, so raised to 1080; ui-item-label-pictures: the fifteenth entry adds
   // 49 px, 976 px on macOS and about 1053 on Linux, which needs a height of 1053 + 28 = 1081:
   // raised to 1150, 69 px to spare; ui-image: the sixteenth entry adds about 49 px, raised by
-  // 80 to 1230; ui-item-audio: the seventeenth entry adds 67 px (measured, its description wraps to two lines; the panel is 1084 px on macOS), raised by 80 to 1310; ui-item-voice-recording: the eighteenth entry and the fifth group label, raised by 160 to 1470, with a margin for Linux fonts)
-  const viewportHeight = 1470
+  // 80 to 1230; ui-item-audio: the seventeenth entry adds 67 px (measured, its description wraps to two lines; the panel is 1084 px on macOS), raised by 80 to 1310; ui-item-voice-recording: the eighteenth entry and the fifth group label, raised by 160 to 1470, with a margin for Linux fonts; ui-item-photo-answer: the nineteenth entry adds about 67 px, raised by 100 to 1570)
+  const viewportHeight = 1570
   await page.setViewportSize({ width: 1280, height: viewportHeight })
   await openLesson(page, manyItems(30))
   const add = addOf(page)
