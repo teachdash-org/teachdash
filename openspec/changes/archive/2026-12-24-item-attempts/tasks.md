@@ -70,4 +70,4 @@ One test per new scenario; update existing tests only as design D8 says. Precond
 
 ## Workflow follow-up
 
-- [ ] Code review gate, archive in the same PR, mark the PR ready for the final code owner review
+- [x] Code review gate, archive in the same PR, mark the PR ready for the final code owner review
