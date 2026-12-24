@@ -4,7 +4,7 @@
 
 ### Requirement: R17 Move an item to another part, lesson or course
 
-The editor head's "Move" SHALL open a dialog with selects of course, lesson and part, offering courses with the current course's instruction and target language and never the item's own part, and SHALL send one `POST .../items/{itemId}/move`, asking to confirm first when the lesson changes. A same-lesson move keeps the item selected; after a move to another lesson the page stays and reports it with a link. Failures show in the dialog.
+The editor head's "Move" SHALL open a dialog with selects of course, lesson and part, offering courses with the current course's instruction and target language and never the item's own part, and SHALL send one `POST .../items/{itemId}/move`, asking to confirm first when the lesson changes. A move inside the lesson into loaded items keeps the item selected; after any other move the page stays and reports it, with a link for another lesson. Failures show in the dialog.
 
 #### Scenario: web-content-structure/R17-S1 The dialog opens with the current course and lesson chosen
 - **GIVEN** the open course "English B1" (instruction `en`, target `en`) with the lesson "Greetings", whose parts are "Vocabulary" (with the item "Theory", selected), "Dialogues" and "Quiz", and in a second run an item with no title of the type Theory
@@ -17,20 +17,21 @@ The editor head's "Move" SHALL open a dialog with selects of course, lesson and 
 - **GIVEN** the open course "Русский для начинающих" (instruction `en`, target `ru`), the courses "Русский 2" (`en`, `ru`), "English B1" (`en`, `en`), "Литература 9 класс" (`ru`, no target) and "Reading" (`en`, no target), "Русский 2" holding the lessons "Падежи" (parts "Разминка" and "Итоги") and "Слова" (one part, "Новые"), and in a second run the open course "Литература 9 класс" with a second `ru` course without a target
 - **WHEN** the teacher opens the dialog, chooses another course, then a lesson, then another lesson, then the current course again
 - **THEN** "Course" offers only the current course, first and labelled "(this course)", and the other courses with the same instruction and target language (a course without a target matches only courses without one)
-- **AND** choosing a course loads its lessons and resets "Lesson" and "Part", and choosing a lesson loads its parts and resets "Part"; a list with exactly one candidate has it preselected, else the placeholder "Choose a lesson…" or "Choose a part…" shows, and with no lesson chosen "Part" offers no part
+- **AND** choosing a course loads its lessons and resets "Lesson" and "Part", and choosing a lesson loads its parts and resets "Part"; a list with exactly one candidate has it preselected (not after a gone target, R17-S18), else the placeholder "Choose a lesson…" or "Choose a part…" shows, and with no lesson chosen "Part" is disabled and shows "Choose a part…"
 - **AND** the primary button reads "Move item" while the current lesson is chosen, and "Continue" otherwise
 - **AND** an answer for a course or lesson that is no longer chosen changes nothing
 
 #### Scenario: web-content-structure/R17-S3 Lists that are loading
 - **GIVEN** the course, lesson and part requests held, and in a second run only the lessons request of a newly chosen course held
 - **WHEN** the dialog is open
-- **THEN** all three selects are there from the start, each whose list has not arrived is disabled and shows "Loading…", and the primary button is disabled
+- **THEN** all three selects are there from the start, each whose list has not arrived is disabled and shows "Loading…", and the primary button is disabled; in the second run "Part", with no lesson chosen, is disabled and shows "Choose a part…"
 - **AND** focus is on "Cancel" when the dialog opens with its lists held, and moves to "Course" once it is loaded if focus is still on "Cancel", else it stays
 
 #### Scenario: web-content-structure/R17-S4 A list that fails to load can be retried
 - **GIVEN** in a first run the course list request fails with a server error, in a second run the lessons request and in a third run the parts request
 - **WHEN** the dialog is opened
 - **THEN** an alert stands above the buttons, "Your courses could not be loaded." in the first run and "Lessons and parts could not be loaded." in the others, with a secondary "Try again" in the place of the primary button
+- **AND** the select whose list failed is disabled and shows its placeholder ("Choose a course…", "Choose a lesson…" or "Choose a part…"), not "Loading…"; "Part" is disabled while no lesson is chosen
 - **AND** while the retry is pending "Try again" has `aria-disabled="true"`, keeps focus and ignores presses, and a retry that fails keeps the alert
 - **AND** after a successful retry the alert goes, the primary button is back, and focus moves to "Course" if it is on "Try again" or "Cancel"
 - **AND** choosing another course or lesson removes the alert and loads that choice
@@ -43,12 +44,11 @@ The editor head's "Move" SHALL open a dialog with selects of course, lesson and 
 - **AND** a new choice removes the field error
 
 #### Scenario: web-content-structure/R17-S6 A move to another part of the same lesson
-- **GIVEN** the item "Theory" of "Vocabulary" selected, the part "Dialogues" holding one item, and in a second run the items of "Dialogues" having failed to load
+- **GIVEN** the item "Theory" of "Vocabulary" selected, the part "Dialogues" with its items loaded, holding one item
 - **WHEN** the teacher chooses "Dialogues" and presses "Move item"
 - **THEN** with no confirm step, one `POST /api/teacher/courses/{courseId}/lessons/{lessonId}/parts/{partId}/items/{itemId}/move` is sent with `targetCourseId`, `targetLessonId` and `targetPartId` and no `position`
 - **AND** the dialog closes, the row leaves "Vocabulary" and is last in "Dialogues", both counts change, the item stays selected with `?item` naming it, the head reads "Item 2 of 2 in “Dialogues”", the editor shows the same title and text, and both parts' items are requested again
 - **AND** the hidden status "Item moved to “Dialogues”." is announced with no visible banner, and focus is on "Move"
-- **AND** in the second run the items of "Dialogues" are requested again and `?item` keeps naming the item, never removed
 
 #### Scenario: web-content-structure/R17-S7 A move to another lesson asks to confirm
 - **GIVEN** the item "Theory" of the lesson "Greetings", the lesson "At the market" with the part "Dialogues", "Greetings" open for 3 students, in a second run for 1, and in a third run a lesson of another matching course
@@ -68,6 +68,7 @@ The editor head's "Move" SHALL open a dialog with selects of course, lesson and 
 - **WHEN** the teacher presses "Back", and in the other runs "Cancel", Escape or the close button, on either step
 - **THEN** "Back" returns to the first step with course, lesson and part still chosen and focus on "Continue", and the next "Continue" reads the count again
 - **AND** "Cancel", Escape and the close button close the dialog with no move request, the item where it was, and focus on the head's "Move"
+- **AND** in a further run the window crosses 64rem while the dialog is open, so the head is built again, and closing the dialog puts focus on that head's "Move", never on `<body>`
 
 #### Scenario: web-content-structure/R17-S10 The dialog is locked while the move runs
 - **GIVEN** the move request held, in a first run from the first step and in a second run from the confirm step
@@ -90,7 +91,7 @@ The editor head's "Move" SHALL open a dialog with selects of course, lesson and 
 #### Scenario: web-content-structure/R17-S13 The link of the status
 - **GIVEN** the status of R17-S11, and in a second run another item open with unsaved changes
 - **WHEN** the teacher activates "Open “At the market”"
-- **THEN** in the first run the target lesson opens with the moved item selected (on phones its editor view), and focus is never on `<body>`
+- **THEN** in the first run the target lesson opens with the moved item selected (on phones its editor view), and focus is on that page's `h1`, never on `<body>`
 - **AND** in the second run "Discard changes?" is asked first (web-content-items R8)
 - **AND** the status and its link are removed when another status takes their place and when the teacher opens a move dialog again
 
@@ -118,18 +119,18 @@ The editor head's "Move" SHALL open a dialog with selects of course, lesson and 
 - **AND** closing shows the gone path of web-content-items R3-S21 and R3-S28: the alert "This item no longer exists. The list has been updated.", the row removed, the lists requested again and focus on a neighbour
 
 #### Scenario: web-content-structure/R17-S18 The chosen course, lesson or part is gone
-- **GIVEN** the move answered 404 `NOT_FOUND`, one per run because the chosen course, the chosen lesson or the chosen part was deleted elsewhere, from the first step and from the confirm step
+- **GIVEN** the move answered 404 `NOT_FOUND`, one per run because the chosen course, the chosen lesson (of the current course in one run, of another course in a second) or the chosen part was deleted elsewhere, from the first step and from the confirm step
 - **WHEN** the answer arrives
-- **THEN** the lists are read again, the target first, and the first step is shown with the gone select back to its placeholder (the selects under it reset), its list updated and focus on it
+- **THEN** the lists are read again, the target first, and the first step is shown with the gone select back to its placeholder, also when exactly one candidate is left (the selects under it reset), its list updated and focus on it
 - **AND** an alert stands above the buttons: "“English B2” no longer exists. The list has been updated." for a course, "That choice no longer exists. The list has been updated." for a lesson or part
 - **AND** a press of the primary button with that select empty sends no request and shows the field error "Choose a course.", "Choose a lesson." or "Choose a part." under it, as in R17-S5, and a new choice removes the alert
-- **AND** a lessons or parts request of the chosen course or lesson that answers 404 while the dialog loads it does the same
+- **AND** a lessons or parts request of a chosen course or lesson other than the current ones (R17-S19) that answers 404 while the dialog loads it does the same
 
 #### Scenario: web-content-structure/R17-S19 The current course or lesson is gone
-- **GIVEN** in a first run the dialog's course list lacks the current course, in a second run the move answers 404 and the current course's lesson list lacks the current lesson, and in a third run the current lesson is gone while the chosen target is in another course
-- **WHEN** the dialog is opened, and in the last two runs "Move item" is confirmed, and in the third "Close" is pressed
-- **THEN** in the first two runs the dialog closes and the page shows the course or lesson not-found state with focus on its `h1`
-- **AND** in the third run the dialog shows the gone state of R17-S17, and after "Close" the page shows the lesson not-found state as in web-content-items R3-S28
+- **GIVEN** one per run: (1) the dialog's course list lacks the current course; (2) the parts request of the current lesson, sent by the dialog, answers 404; (3) the current course's lesson list, read by the dialog, lacks the current lesson; (4) the move answers 404 with the chosen course the current one, and its lesson list lacks the current lesson; (5) the current lesson is gone while the chosen target is in another course; (6) the page's own parts request, held after "Try again" of its load alert, answers 404 while the move dialog is open
+- **WHEN** the dialog is opened, in runs 4 and 5 "Move item" is confirmed, in run 5 "Close" is then pressed, and in run 6 the held request answers
+- **THEN** in every run but the fifth the dialog closes and the page shows the lesson not-found state of R9-S6 with focus on its `h1`, never on `<body>`
+- **AND** in the fifth run the dialog shows the gone state of R17-S17, and after "Close" the page shows the lesson not-found state as in web-content-items R3-S28
 
 #### Scenario: web-content-structure/R17-S20 The lists cannot be read after a 404
 - **GIVEN** the move answered 404 `NOT_FOUND` and the list read that follows fails with a server error
@@ -144,9 +145,23 @@ The editor head's "Move" SHALL open a dialog with selects of course, lesson and 
 - **AND** in the fourth run the session-ended flow of web-auth R6 runs and the login page is shown with no dialog left open
 
 #### Scenario: web-content-structure/R17-S22 A move against the real backend
-- **GIVEN** a teacher with two `en` courses of one language pair and two `ru` courses without a target, each with a lesson, a part and, in the source, an item
+- **GIVEN** a teacher with two `en` courses of one language pair and two `ru` courses without a target, each with a lesson, a part and, in the source, an item, the one of the `ru` pair titled «Слова»
 - **WHEN** the teacher moves the item to the other course in each pair and follows the link
 - **THEN** the item is last in the target part with its title and text, «Слова» and other Cyrillic text kept, and is gone from the source part, also after a reload
+
+#### Scenario: web-content-structure/R17-S23 A move inside the lesson into a part whose items are not loaded
+- **GIVEN** the items A, B, C of "Vocabulary" at 80rem and wider, B selected, the items of "Dialogues" still loading, and in a second run failed to load
+- **WHEN** the teacher chooses "Dialogues", presses "Move item" and the move answers
+- **THEN** the dialog closes, the row of B leaves "Vocabulary", `?item` is dropped by replacing the history entry, the pane shows its prompt, no "Item deleted." is announced, and the items of "Vocabulary" and "Dialogues" are requested again
+- **AND** a visible success status "Item moved to “Dialogues”." is shown in the outline's status place with no link
+- **AND** focus is on C, the next row, else the previous row, else that part's "Add item"
+- **AND** once the items of "Dialogues" load, B is a row there
+
+#### Scenario: web-content-structure/R17-S24 A reload that fails after a move
+- **GIVEN** the target part's items loaded and the items requests sent after the move answered 500, in a first run a move inside the lesson and in a second run a move to another lesson
+- **WHEN** the move answers and then the reloads fail
+- **THEN** the rows as they are after the move stay, under the alert "The items could not be loaded." with "Try again" of each part whose reload failed (web-content-items R3-S12)
+- **AND** in the first run the item stays selected with `?item` naming it and focus on "Move"; in the second the status, its link and the focus are as in R17-S11
 
 ### Requirement: R26 Item move in Russian, on phones and by keyboard
 
@@ -162,7 +177,7 @@ With the UI language `ru` the move dialog, its messages and the statuses SHALL s
 #### Scenario: web-content-structure/R26-S2 The count sentence in Russian
 - **GIVEN** the UI language `ru` and the count answered 1, 2, 5, 11 and 21, one per run
 - **WHEN** the confirm step is shown
-- **THEN** for 1 and 21 the line reads «Урок открыт для 1 ученика. Их ответы на этот элемент будут удалены.» (with 21 for 21), and for 2, 5 and 11 «Урок открыт для 2 учеников. Их ответы на этот элемент будут удалены.» (with the count's number)
+- **THEN** for 1 and 21 the line reads «Урок открыт для 1 ученика. Ответы на этот элемент будут удалены.» (with 21 for 21), and for 2, 5 and 11 «Урок открыт для 2 учеников. Ответы на этот элемент будут удалены.» (with the count's number)
 - **AND** the loading line reads «Подсчёт учеников…» and the failure line «Не удалось подсчитать учеников, которые это видят.»
 
 #### Scenario: web-content-structure/R26-S3 The dialog fits a phone in both languages
@@ -178,12 +193,105 @@ With the UI language `ru` the move dialog, its messages and the statuses SHALL s
 
 #### Scenario: web-content-structure/R26-S5 On phones after a move
 - **GIVEN** the editor view at 360 CSS px of the second of three items
-- **WHEN** the teacher moves it to another part of the lesson, and in a second run to another lesson
+- **WHEN** the teacher moves it to another part of the lesson whose items are loaded, in a second run to another lesson, and in a third run to a part of the lesson whose items are not loaded
 - **THEN** in the first run the editor view stays on the item with its new position line, the status is announced and focus is on "Move"
 - **AND** in the second run the outline is shown with `?item` removed and the editor's history entry replaced, the row is gone, focus is on the next row, else the previous one, else "Add item", and the success status with its link is visible
-- **AND** that status region is in the outline before the message is put into it
+- **AND** in the third run the outline is shown as in the second, with the success status "Item moved to “Dialogues”." and no link (R17-S23)
+- **AND** in the second and third runs that status region is in the outline before the message is put into it
 
 #### Scenario: web-content-structure/R26-S6 The dialog works at 200% zoom
 - **GIVEN** a lesson page at 200% browser zoom
 - **WHEN** the teacher opens the dialog, reaches the confirm step and moves the item to another lesson
 - **THEN** the page has no horizontal scroll and no control or text of the dialog, the status or the link is clipped
+
+## MODIFIED Requirements
+
+### Requirement: R21 Part and item counts on lesson rows
+
+Each lesson row of the lesson page's tree SHALL show under the name a muted line with the lesson's part and item counts, in the UI language, zeros included, from the lessons list. Once the open lesson's parts load, its line SHALL count the parts and items the page shows, with no further request, keeping the last item count while not all items are loaded. A move to another lesson SHALL add one item to its row. A row whose listed counts are missing or invalid SHALL have no line.
+
+#### Scenario: web-content-structure/R21-S1 Every lesson row shows its counts from the lessons list
+- **GIVEN** the lessons list answers "Greetings" (current) with `partCount` 3 and `itemCount` 12, "At the market" with 1 and 1, and "Past simple" with 0 and 0, and the loaded parts and items of "Greetings" agree with its counts
+- **WHEN** the teacher opens the lesson page of "Greetings" at 80rem and wider, then expands "At the market" and collapses "Greetings"
+- **THEN** the rows show under their names "3 parts, 12 items", "1 part, 1 item" and "0 parts, 0 items", on the current and the other rows alike, collapsed or expanded
+- **AND** the lessons list was requested once, and no parts or items of another lesson were requested for a count
+
+#### Scenario: web-content-structure/R21-S2 Russian counts use the Russian plural forms
+- **GIVEN** the UI language is `ru` and four lessons with the part and item counts 1 and 1, 2 and 3, 5 and 11, and 21 and 22, the first of them open, its loaded parts and items agreeing with its counts
+- **WHEN** the tree is shown
+- **THEN** the lines read «1 часть, 1 элемент», «2 части, 3 элемента», «5 частей, 11 элементов» and «21 часть, 22 элемента», each with a non-breaking space between the number and its word
+
+#### Scenario: web-content-structure/R21-S3 Adding and deleting a part updates the open lesson's counts
+- **GIVEN** the open lesson shows "2 parts, 3 items" and all its items are loaded
+- **WHEN** the teacher adds a part, and then deletes a part that holds 2 items
+- **THEN** the line reads "3 parts, 3 items" and then "2 parts, 1 item", without another lessons-list request
+- **AND** the other rows do not change
+
+#### Scenario: web-content-structure/R21-S4 Adding and deleting an item updates the open lesson's counts
+- **GIVEN** the open lesson shows "1 part, 1 item" and its items are loaded
+- **WHEN** the teacher adds a ready-made item from the picker, then saves a new drafted item for the first time, then deletes one item
+- **THEN** the line reads "1 part, 2 items", "1 part, 3 items" and "1 part, 2 items" in turn, without another lessons-list request
+
+#### Scenario: web-content-structure/R21-S5 A part or item found already gone leaves the count
+- **GIVEN** the open lesson shows "2 parts, 4 items" with all items loaded, 2 in each part
+- **WHEN** the teacher deletes an item of the first part that the backend answers with 404, and then renames the second part, which the backend answers with 404
+- **THEN** once the gone item leaves the rows the line reads "2 parts, 3 items", and once the gone part leaves it reads "1 part, 1 item"
+- **AND** the lessons list is not requested again
+
+#### Scenario: web-content-structure/R21-S6 What changes no row changes no count
+- **GIVEN** the open lesson shows "2 parts, 3 items" with all items loaded
+- **WHEN** the teacher, in separate runs, gets a server error or no answer for adding or deleting a part or an item, moves a part or an item up or down, or starts a new item draft without saving it
+- **THEN** the line still reads "2 parts, 3 items" and the lessons list is not requested again
+
+#### Scenario: web-content-structure/R21-S7 Items still loading or failed keep the last item count
+- **GIVEN** the list says 2 parts and 5 items for the open lesson, the first part's items load with 2 rows and the second part's request is held, and in a second run fails
+- **WHEN** the teacher adds an item to the first part, and later the second part's items load with 3 rows, after "Try again" in the second run
+- **THEN** until they load the line reads "2 parts, 5 items", also while the request is retried, with no error or loading state of its own
+- **AND** once they load it reads "2 parts, 6 items"
+
+#### Scenario: web-content-structure/R21-S8 A rename keeps the line and a lesson added from the tree shows zeros
+- **GIVEN** the open lesson "Greetings" shows "2 parts, 3 items"
+- **WHEN** the teacher renames it from the head, and then adds the lesson "Numbers" from the tree, both answered without counts
+- **THEN** the renamed row still shows "2 parts, 3 items"
+- **AND** the row "Numbers" shows "0 parts, 0 items"
+- **AND** in a second run, where the parts request failed and "Try again" is held while the teacher adds "Numbers" from the tree, the row still shows "0 parts, 0 items" after that older lessons request answers without "Numbers"
+
+#### Scenario: web-content-structure/R21-S9 A missing or invalid count hides only that row's line
+- **GIVEN** the lessons list answers one lesson with valid counts, and others, one of them the open lesson, with a count that is missing, negative, not an integer or not a number
+- **WHEN** the lesson page is shown
+- **THEN** the list loads with no error, the valid row has its line, and each of the other rows has its name and chevron and no count line, the open lesson's also after its parts and items load
+
+#### Scenario: web-content-structure/R21-S10 The count is plain text and names of controls do not change
+- **GIVEN** the row "Greetings" shows "3 parts, 12 items"
+- **WHEN** the tree is read by assistive technology and used by keyboard
+- **THEN** the link is still named "Greetings" and the chevron "Show parts: Greetings", neither has a description from the count, and the tab order is unchanged
+- **AND** the count is plain text in the lesson's list item after the link, not hidden from assistive technology, not a live region and not a link or button
+
+#### Scenario: web-content-structure/R21-S11 Long names and counts wrap inside the tree
+- **GIVEN** the UI language is `ru`, a lesson with a 200-letter Cyrillic title without spaces and a lesson with 20 parts and 1000 items, the long-title one open, its loaded parts and items agreeing with its counts
+- **WHEN** the tree is shown in place at 80rem, and in a second run in the drawer at 1024 CSS px
+- **THEN** the count starts where the name starts, below it, and name and count wrap without truncation or overlap
+- **AND** neither the tree nor the page scrolls horizontally
+
+#### Scenario: web-content-structure/R21-S12 The open lesson shows the list's counts while its parts are not loaded
+- **GIVEN** the lessons list says 2 parts and 5 items for the open lesson, and its parts request fails with a server error
+- **WHEN** the teacher presses "Try again" (held), the retry answers a list saying 3 parts and 7 items and fails for the parts again, and a later "Try again" loads the parts and items
+- **THEN** after the first failure and while the retry is held the line reads "2 parts, 5 items", never zeros
+- **AND** after the failed retry it reads the newer list's "3 parts, 7 items"
+- **AND** once the parts and items load it counts the rows the page shows
+
+#### Scenario: web-content-structure/R21-S13 Loaded rows win over a list that disagrees
+- **GIVEN** the lessons list says 2 parts and 5 items for the open lesson, its parts request answers 3 parts, and their items requests, held at first, answer 7 items in all
+- **WHEN** the teacher opens the lesson page, and the items requests then answer
+- **THEN** while the items are held the line reads "3 parts, 5 items", and once they load "3 parts, 7 items", without another lessons-list request
+
+#### Scenario: web-content-structure/R21-S14 A failed reload after a delete keeps the new count
+- **GIVEN** the open lesson shows "2 parts, 6 items" with all items loaded, and the items request that follows a delete fails with a server error
+- **WHEN** the teacher deletes an item
+- **THEN** the part keeps its other rows under the reload-failed notice and the line reads "2 parts, 5 items"
+
+#### Scenario: web-content-structure/R21-S15 A move of an item to another lesson updates both rows
+- **GIVEN** the open lesson "Greetings" shows "2 parts, 3 items" with all items loaded and "At the market" shows "1 part, 1 item", and in a second run the listed counts of "At the market" are invalid
+- **WHEN** the teacher moves an item of "Greetings" to "At the market" (R17-S11)
+- **THEN** "Greetings" reads "2 parts, 2 items" and "At the market" "1 part, 2 items", without a lessons-list request
+- **AND** in the second run "At the market" still has no count line

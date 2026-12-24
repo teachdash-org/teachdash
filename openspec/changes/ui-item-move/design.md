@@ -14,16 +14,18 @@ See `proposal.md`. `POST /api/teacher/courses/{courseId}/lessons/{lessonId}/part
 
 1. **API.** `moveItemToPart(source, itemId, target)` in `api/items.ts`; the body holds the three target ids and no `position`. Not the existing `moveItem`, which changes the position.
 2. **Head button.** `ui/EditorPane.tsx`: a `move` button after "Delete" (desktop) and after "Down" (phone line), with `onMoveTo` and `registerMoveTo` in `EditorActions`. None on a draft.
-3. **Press on "Move"** (`LessonPage`): ignored while `moveLocked()` (a part move, or any item request, a Save and a create included), and when the selection is not found (a row already removed), as "Delete" is. Else through `leaveItem`: with unsaved changes "Discard changes?", then the draft is reset (`dropDraft`) and the dialog opens, the pattern of `openPickerDiscarding`.
-4. **Target lists.** `pages/useMoveTarget.ts` beside `useMatchingCourses`: the chosen lesson and part, `listLessons(courseId)` and `listParts(courseId, lessonId)`, the newest request wins, a single candidate preselected, the item's own part left out. `useMatchingCourses` is used unchanged.
-5. **Dialog.** `pages/MoveItemDialog.tsx` holds the selections and renders one of two separate `Dialog` mounts (distinct components or `key`s): the choose step (a form, no `body`, errors above the foot) and the confirm step (`body` = target line and warning, `describeBody` default, `DeleteImpactLine` with `items.moveTo.impact` as its child, request errors through `error`). One shared `Dialog` node would neither read the description nor set the first focus. `useDeleteImpact` reads the count per mount of the confirm step and aborts it on "Back". While the move runs the count is held (`hold`/`release`). "Back" reopens the choose step with initial focus on the primary. Both mounts return focus to the head's "Move".
+3. **Press on "Move"** (`LessonPage`): ignored while `moveLocked()` (a part move, or any item request, a Save and a create included), and in the whole "item is gone" state (`web-content-items` R8-S19), whether its row is already removed or still listed after a Save answered 404. Else through `leaveItem`: with unsaved changes "Discard changes?", then the draft is reset (`dropDraft`) and the dialog opens, the pattern of `openPickerDiscarding`.
+4. **Target lists.** `pages/useMoveTarget.ts` beside `useMatchingCourses`: the chosen lesson and part, `listLessons(courseId)` and `listParts(courseId, lessonId)`, the newest request wins, a single candidate preselected (never right after a gone target: the select keeps its placeholder), the item's own part left out. A select whose list failed is disabled and shows its placeholder, not "Loading…"; "Part" is disabled while no lesson is chosen. `useMatchingCourses` is used unchanged.
+5. **Dialog.** `pages/MoveItemDialog.tsx` holds the selections and renders one of two separate `Dialog` mounts (distinct components or `key`s): the choose step (a form, no `body`, errors above the foot) and the confirm step (`body` = target line and warning, `describeBody` default, `DeleteImpactLine` with `items.moveTo.impact` as its child, request errors through `error`). One shared `Dialog` node would neither read the description nor set the first focus. `useDeleteImpact` reads the count per mount of the confirm step and aborts it on "Back". While the move runs the count is held (`hold`/`release`). "Back" reopens the choose step with initial focus on the primary. Both mounts return focus to the head's "Move", with `fallbackFocus` naming the registered "Move" button, since crossing 64rem builds the head again. The move dialog is part of `anyDialog` and `closeDialogs()`, so a background read that finds the lesson gone closes it (R17-S19).
 6. **Primary label.** "Move item" while the current lesson is chosen (sends at once), else "Continue".
-7. **404.** Inside the running submit (the dialog stays busy) the lists are read again in this order: courses (current missing: page not found; chosen missing: course gone), the chosen course's lessons (current lesson missing: page not found; chosen missing: lesson gone), the chosen lesson's parts (chosen missing: part gone), else the source is gone. A failed read shows the load state with "Try again" and classifies after a successful retry, as the copy dialog does. A count answered 404 goes straight to the gone state. A lessons or parts load answered 404 is the gone course or lesson.
+7. **404.** Inside the running submit (the dialog stays busy) the lists are read again in this order: courses (current missing: the lesson not-found state; chosen missing: course gone), the chosen course's lessons (when the chosen course is the current one and lacks the current lesson: the lesson not-found state; chosen missing: lesson gone), the chosen lesson's parts (chosen missing: part gone), else the source is gone. A failed read shows the load state with "Try again" and classifies after a successful retry, as the copy dialog does. A count answered 404 goes straight to the gone state. While the dialog opens or loads its lists, the current lesson missing (its parts answer 404, or the current course's lesson list lacks it) closes the dialog and shows the lesson not-found state (R9-S6); any other lessons or parts load answered 404 is the gone course or lesson.
 8. **409 and gone target** return to the choose step; other failures stay on the step that sent the request.
 9. **The page after a move.** The request runs under the one item guard (`items.hold()`), as a delete does.
-   - Same lesson: the row is removed from the source list and appended to the target list in one batch, so `?item` is never dropped and the pane is not rebuilt; both lists are requested again. Where the target list is not ready, it is requested and the selection waits for it. The part of the last action is the target part. Announce `items.movedTo`, focus "Move".
+   - Same lesson, the target part's items loaded at the answer: the row is removed from the source list and appended to the target list in one batch, so `?item` is never dropped and the pane is not rebuilt; both lists are requested again. The part of the last action is the target part. Announce `items.movedTo`, focus "Move".
+   - Same lesson, the target's items loading or failed: the path of the other-lesson move below, with `items.movedTo` as the visible status and no link; the target's items are requested again.
+   - A failed reload after any move keeps the rows under the existing reload-failed notice; a selection that stayed, stays.
    - Other lesson: the path of a finished delete (row removed, `?item` replaced, focus to the neighbour, items requested again) with no "Item deleted."; then the status. The target lesson's `itemCount` in the page's lessons list state is raised by one when it has valid counts (no request).
-10. **Status.** A new kind of the outline's status slot, tone success, with a `TextLink` under it that carries `{title, userId}` link state. It is not a part status, so the parts load alert does not hide it (as `lessonRenamed`). Opening a move dialog clears the slot. On phones the outline mounts when the editor view closes: the text is set after the empty region is in the page (`web-client` R31).
+10. **Status.** A new kind of the outline's status slot, tone success, with a `TextLink` under it that carries `{title, userId}` link state. The same kind without a link shows the not-loaded same-lesson move. It is not a part status, so the parts load alert does not hide it (as `lessonRenamed`). `ui/TextLink` gets an optional `onClick`; with unsaved changes the page's handler takes a plain click (`isPlainClick`), prevents it and navigates through `leaveItem`, which asks "Discard changes?". After the navigation the frame focuses the new page's `h1`. Opening a move dialog clears the slot. On phones the outline mounts when the editor view closes: the text is set after the empty region is in the page (`web-client` R31).
 11. **Source gone, "Close".** The dialog closes and the page runs `finishItemDelete(..., itemGone: true)`, the path of a delete answered 404.
 12. **Errors.** `errors.LANGUAGE_PAIR_MISMATCH` is added, so `messageForCode` shows it here and in the copy dialog. The limit banner is the dialog's own string with the part title.
 13. **`ConfirmCloseDialog`** passes `body={body}` and `error={error}` to `Dialog` and drops its `Text` and `StatusMessage`. Both close confirmations get the R50 look. No string changes.
@@ -31,6 +33,8 @@ See `proposal.md`. `POST /api/teacher/courses/{courseId}/lessons/{lessonId}/part
 No new dependency. No Flyway migration.
 
 ## Wording for `design-code.md` (not edited here; PR block "Decisions to check")
+
+"Buttons, icons and tooltips/Button roles", the edit actions line, becomes: "Edit actions on part and item heads (Rename, Up, Down, Delete, and "Move" on an item head) are words only, in muted text colour (hover: text colour). Move actions are words ("Up", "Down", "Move") at every width, 360 included."
 
 "Components/Builder", editor head: the word buttons become ""Up", "Down", "Delete", "Move" (muted)", and the phone sentence becomes "On phones "Delete" is on the title line at the right and "Up", "Down" and "Move" on the line below".
 
@@ -58,7 +62,6 @@ No assertion is dropped. Tests that pass unchanged and get "Move" added for cove
 - [The count is 0 while students with a closed lesson have answers] → the fixed warning is shown for every count.
 - [Lessons or parts with equal titles look the same in a select] → accepted.
 - [The target part is full and the client learns it only from the 409] → the banner and a new choice.
-- [In the gone state entered by a Save, "Move" asks "Discard changes?" and then only finds the item gone] → the question protects the typed text; R3-S34.
 - [The dialog's box moves from centred to anchored on "Continue"] → accepted (decision 14).
 
 ## UI design
@@ -89,16 +92,17 @@ The teacher's lesson page (editor head, the outline's status place), the new mov
 
 | State | What shows |
 |---|---|
-| Choose, loading | lists not yet there are disabled selects with "Loading…"; primary disabled; focus on Cancel |
+| Choose, loading | lists not yet there are disabled selects with "Loading…" ("Part" with no lesson chosen: disabled, placeholder); primary disabled; focus on Cancel |
 | Choose, empty | muted line under Part or Lesson |
 | Choose, field error | under the select, `aria-invalid`, focused |
-| Choose, load error | danger banner above the foot; "Try again" (secondary) in the primary's place |
+| Choose, load error | danger banner above the foot; "Try again" (secondary) in the primary's place; the failed select disabled with its placeholder |
 | Choose, request error (limit, mismatch, gone target, other) | danger banner above the foot |
 | Confirm | target line, warning, count line (counting, count, nothing for 0, failed); "Back" focused, danger "Move item" |
 | Confirm, request error | banner below the foot (`error`) |
 | Busy | "Moving…" at the reserved width; all controls disabled; Escape blocked |
 | Source gone | banner only; foot "Close" (secondary, focused) |
-| Page, success, same lesson | item selected, last in the target part; no banner |
+| Page, success, same lesson, target loaded | item selected, last in the target part; no banner |
+| Page, success, same lesson, target not loaded | row gone, prompt; success status with no link |
 | Page, success, other lesson | success status in the outline's status place, text link under it |
 | Close confirmations | same text and buttons; body colour, anchored, error below the buttons |
 
@@ -119,8 +123,8 @@ In `ru` a non-breaking space follows each one-letter word. `coursePicker.*` is r
 | `items.moveTo.cancel` / `back` / `close` | Cancel / Back / Close | Отмена / Назад / Закрыть |
 | `items.moveTo.confirm` | Move to “{{part}}” in “{{lesson}}” ({{course}})? | Переместить в часть «{{part}}» урока «{{lesson}}» (курс «{{course}}»)? |
 | `items.moveTo.warning` | Moving to another lesson deletes the answers to this item, also of students whose lesson is closed, and removes it from homework. | При переносе в другой урок ответы на этот элемент удаляются, в том числе у учеников с закрытым уроком, а сам элемент убирается из домашних заданий. |
-| `items.moveTo.impact_one` | The lesson is open for {{count, number}} student. Their answers to this item will be deleted. | Урок открыт для {{count, number}} ученика. Их ответы на этот элемент будут удалены. |
-| `items.moveTo.impact_other` (`ru`: also `_few`, `_many`) | The lesson is open for {{count, number}} students. Their answers to this item will be deleted. | Урок открыт для {{count, number}} учеников. Их ответы на этот элемент будут удалены. |
+| `items.moveTo.impact_one` | The lesson is open for {{count, number}} student. Their answers to this item will be deleted. | Урок открыт для {{count, number}} ученика. Ответы на этот элемент будут удалены. |
+| `items.moveTo.impact_other` (`ru`: also `_few`, `_many`) | The lesson is open for {{count, number}} students. Their answers to this item will be deleted. | Урок открыт для {{count, number}} учеников. Ответы на этот элемент будут удалены. |
 | `items.moveTo.limit` | “{{part}}” has reached the item limit. Choose another part or delete an item there. | В части «{{part}}» достигнут предел числа элементов. Выберите другую часть или удалите элемент в этой. |
 | `items.moveTo.gone` | This item is no longer in this part. It may have been moved or deleted. | Этого элемента больше нет в этой части. Возможно, его переместили или удалили. |
 | `items.moveTo.targetGone` | That choice no longer exists. The list has been updated. | Выбранного больше нет. Список обновлён. |
@@ -138,7 +142,7 @@ In `ru` a non-breaking space follows each one-letter word. `coursePicker.*` is r
 
 ### Components and tokens
 
-Reused: `Button` (`muted`, `secondary`, `danger`), `Dialog`, `DialogActions`, `Form`, `Select`, `Text`, `StatusMessage`, `TextLink`, `DeleteImpactLine`, `useSubmit`, `useFieldErrors`, `useMatchingCourses`, `useDeleteImpact`. New components: the move dialog only. No new token.
+Reused: `Button` (`muted`, `secondary`, `danger`), `Dialog`, `DialogActions`, `Form`, `Select`, `Text`, `StatusMessage`, `TextLink` (gets an optional `onClick`), `DeleteImpactLine`, `useSubmit`, `useFieldErrors`, `useMatchingCourses`, `useDeleteImpact`. New components: the move dialog only. No new token.
 
 ### Visual plan
 
@@ -146,7 +150,7 @@ Reused: `Button` (`muted`, `secondary`, `danger`), `Dialog`, `DialogActions`, `F
 - **Dialog, choose step.** Title `--text-large`; selects `--space-block` apart; foot "Cancel" (secondary), then "Move item" or "Continue" (primary). Centred form dialog.
 - **Dialog, confirm step.** Own `Dialog` mount, same title; target line and warning in body colour, the count line in body colour with reserved height; foot "Back" (secondary), "Move item" (danger); request error below the foot; top anchored.
 - **Dialog, source gone.** Banner; foot "Close" (secondary).
-- **Page after success.** Same lesson: the row last in the target part with the selected look. Other lesson: success `StatusMessage` in the outline's status place, `TextLink` under it.
+- **Page after success.** Same lesson, target loaded: the row last in the target part with the selected look. Same lesson, target not loaded: the success status, no link. Other lesson: success `StatusMessage` in the outline's status place, `TextLink` under it.
 - **"Close all" / "Close for all".** Same text and buttons; body in body colour, dialog anchored, error below the buttons.
 
 ### Live-check items
@@ -159,6 +163,7 @@ Reused: `Button` (`muted`, `secondary`, `danger`), `Dialog`, `DialogActions`, `F
 | same, `en`, `ru`, 360 | dialog with 200-letter course, lesson and part titles; confirm step; limit banner | phone |
 | same, `ru`, 1280 | confirm step with counts 1, 2, 5; success banner and link | locale |
 | same, `ru`, 360 | after a move inside the lesson and to another lesson | phone |
+| same, `en`, 1280, the target's items held | status with no link after a move inside the lesson | needs a held request |
 | same, `en`, 200% zoom | dialog | zoom |
 | student's lessons page, teacher, `ru`, 360 and 640x360 | both close confirmations with a failed request | phone, locale, short window |
 
@@ -196,5 +201,8 @@ Desktop 1280x800, `en`.
 | 6 | crop: no other part, with field error | empty state |
 | 7 | crop: limit banner | long error |
 | 8 | crop: source gone with "Close" | other foot |
-| 9 | crop: list load failure with "Try again" | state |
+| 9 | crop: list load failure with "Try again" and the failed select | state |
 | 10 | crop: "Close all" confirmation with its error below the buttons (with a "before" crop) | the look changes |
+| 11 | crop: confirm step with its request error below the foot | new dialog's error place |
+| 12 | crop: busy "Moving…" | busy state of the new dialog |
+| 13 | crop: confirm step with the count line loading, and failed | count states |

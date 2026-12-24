@@ -197,13 +197,13 @@ The editor head SHALL hold the word buttons "Up", "Down", "Delete" and "Move". "
 - **AND** the draft's head shows no "Move", as it shows no "Up", "Down" or "Delete", and while the pane shows "Loading…" it has no head and no "Move"
 
 #### Scenario: web-content-items/R3-S33 "Move" is ignored while another request of the page runs
-- **GIVEN** an item selected, and, one per run, a held Save of it, a held create of an item, a held delete and a held part move
+- **GIVEN** an item selected, and, one per run, a held Save of it, a held create of an item, a delete of the item answered with the items request after it held and another row then pressed, and a held part move
 - **WHEN** the teacher presses "Move"
 - **THEN** no dialog opens, no "Discard changes?" is asked and no course, lesson or part list is requested for the dialog, the button is not disabled and keeps focus
 - **AND** once the request and the list request after it have answered, "Move" acts again
 
-#### Scenario: web-content-items/R3-S34 "Move" on an item that is gone
+#### Scenario: web-content-items/R3-S34 "Move" is ignored on an item that is gone
 - **GIVEN** an item with unsaved changes in the state of R8-S19: in a first run entered by one of the page's own gone paths, which has already removed its row (R3-S13), and in a second run entered by a Save answered 404, so its row is still listed
 - **WHEN** the teacher presses "Move"
-- **THEN** in the first run nothing happens, as for "Up", "Down" and "Delete": no dialog, no question and no request, and the typed title and text stay
-- **AND** in the second run "Discard changes?" is asked first (web-content-structure R17-S14), "Keep editing" keeps the typed text, and after "Discard changes" the move request or the count request answers 404 and the dialog shows the gone state of web-content-structure R17-S17
+- **THEN** in both runs nothing happens: no dialog, no "Discard changes?" and no request, and the typed title and text stay
+- **AND** the button is not disabled and keeps focus
