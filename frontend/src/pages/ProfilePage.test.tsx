@@ -2002,8 +2002,12 @@ test("[web-profile/R6-S3] A field's message goes away when it is edited", async 
 })
 
 test('[web-profile/R6-S4] Login and set-password show the shared required message', async () => {
-  fetchMock.mockImplementation(() =>
-    Promise.resolve(problem(401, 'UNAUTHENTICATED')),
+  fetchMock.mockImplementation((url: string) =>
+    Promise.resolve(
+      url.endsWith('/password-links/check')
+        ? new Response(null, { status: 204 })
+        : problem(401, 'UNAUTHENTICATED'),
+    ),
   )
   const cases = [
     {

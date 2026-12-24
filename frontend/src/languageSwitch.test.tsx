@@ -178,7 +178,9 @@ test('[web-client/R20-S3] The switch sits at its place on the page', async () =>
     ['/login', en.login.title, en.login.email],
     ['/set-password#token=abc', en.setPassword.title, en.setPassword.password],
   ]) {
-    backend()
+    backend(undefined, {
+      'password-links/check': () => new Response(null, { status: 204 }),
+    })
     const view = open(path)
     // the form is up, not the loading screen: the select is checked against it
     await screen.findByLabelText(field)

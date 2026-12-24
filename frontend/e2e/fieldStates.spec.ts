@@ -6,6 +6,7 @@ import {
   fillChecked,
   goToProfile,
   loginAsAdminInUi,
+  usableLink,
 } from './accounts'
 import { fieldMessage, settle } from './layout'
 
@@ -61,6 +62,7 @@ async function expectBorderAndRing(page: Page, field: Locator) {
 test('[web-client/R30-S2] A focused invalid field shows the red border and the ring', async ({
   page,
 }) => {
+  await usableLink(page)
   // given the set-password page with "abc" typed in the focused new password field
   await page.goto('/set-password#token=abc')
   const field = page.getByLabel(en.setPassword.password, { exact: true })
@@ -117,6 +119,7 @@ async function expectHintLooksLikeError(
 test('[web-client/R30-S6] The set-password hints look like errors', async ({
   page,
 }) => {
+  await usableLink(page)
   // given the set-password page
   await page.goto('/set-password#token=abc')
   const next = page.getByLabel(en.setPassword.password, { exact: true })
@@ -186,6 +189,7 @@ async function messageGeometry(message: Locator) {
 test('[web-client/R30-S4] The error icon is aligned with the first text line', async ({
   page,
 }) => {
+  await usableLink(page)
   // given the set-password page with a hint under the new password field
   await page.goto('/set-password#token=abc')
   const field = page.getByLabel(en.setPassword.password, { exact: true })
