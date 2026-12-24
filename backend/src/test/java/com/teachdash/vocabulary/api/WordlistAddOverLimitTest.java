@@ -105,6 +105,14 @@ class WordlistAddOverLimitTest extends WordlistAddApiTest {
 							.isEqualTo(withoutInstance(small));
 				}
 			});
+			// and the word in a small body, which the service reads: the text of an over-limit body is dropped, so
+			// without this the log check would prove little
+			Response inLimit = client.post(pathOf(openRussian), "application/json", words);
+			soft.assertThat(inLimit.statusCode()).as("small body, open Russian wordlist, status").isEqualTo(400);
+			soft.assertThat(inLimit.jsonPath().getString("code")).as("small body, open Russian wordlist, code")
+					.isEqualTo("VALIDATION_FAILED");
+			soft.assertThat(inLimit.jsonPath().getList("errors")).as("small body, open Russian wordlist, errors")
+					.containsExactly(error("words[0]", "INVALID_FORMAT"));
 
 			// then no entry is added and the log does not contain the word
 			soft.assertThat(countRows("vocabulary_entries")).as("vocabulary entries").isZero();
