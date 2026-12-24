@@ -769,6 +769,33 @@ test('[web-auth/R13-S1] In strict mode the token is only in the check body and o
   ).toHaveLength(1)
 })
 
+test('[web-auth/R13-S1] In strict mode a cancelled check of a new link changes nothing', async () => {
+  // given an open page in strict mode, with every check held
+  const checks = heldChecks()
+  linkBackend({ check: checks.answer })
+  open('#token=abc', true)
+  await waitFor(() => expect(checkCalls()).toHaveLength(1))
+
+  // when the new view starts its check twice, and the first one is cancelled
+  await follow('#token=def')
+  await flush()
+
+  // then
+  expect(checkCalls()).toHaveLength(3)
+  expect([checkBody(1), checkBody(2)]).toEqual([
+    { token: 'def' },
+    { token: 'def' },
+  ])
+  expect((checkCalls()[1][1] as RequestInit).signal!.aborted).toBe(true)
+  expect((checkCalls()[2][1] as RequestInit).signal!.aborted).toBe(false)
+  expect(screen.getByText(en.ui.loading)).toBeTruthy()
+  expect(screen.queryByRole('alert')).toBeNull()
+
+  // and when the live check answers 204, the form is shown
+  checks.releases[2](usable())
+  expect(await screen.findByLabelText(en.setPassword.password)).toBeTruthy()
+})
+
 test('[web-auth/R13-S2] The page shows loading until both checks answer', async () => {
   // given both requests are held
   let releaseMe: (response: Response) => void = () => undefined

@@ -56,8 +56,9 @@ async function expectFitsPhoneScreen(
   expect(layout.innerWidth).toBe(expectedWidth)
 }
 
-// The set-password page needs only a token in the fragment to show its form; the cabinet
-// needs a login, so the admin account the stack was started with is used for it.
+// The set-password page shows its form for a token in the fragment whose link check is
+// answered as usable (`usableLink`); the cabinet needs a login, so the admin account the
+// stack was started with is used for it.
 async function expectAllPagesFit(page: Page, expectedWidth: number) {
   await expectFitsPhoneScreen(page, '/login', expectedWidth)
   await expectFitsPhoneScreen(page, '/set-password#token=abc', expectedWidth)

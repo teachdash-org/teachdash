@@ -64,6 +64,7 @@ E2E: a made-up token now gets a real 410, so `**/api/password-links/check` is mo
 
 | File | Change |
 |---|---|
+| `accounts.ts` | new shared helper `usableLink`, the mock of the check |
 | `fieldStates.spec.ts` (three tests) | mock only |
 | `passwordToggle.spec.ts` (web-client/R45-S2) | mock only |
 | `russianFit.spec.ts` (web-client/R15-S6, R29-S6) | mock only; R15-S6 also gains the dead-link and failed-check states at 360 px in `ru` (new assertions) |
