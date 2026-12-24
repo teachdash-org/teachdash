@@ -1,9 +1,27 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import en from '../src/i18n/en.json' with { type: 'json' }
 import ru from '../src/i18n/ru.json' with { type: 'json' }
-import { chooseLanguage, createTeacherAndLoginInUi } from './accounts'
+import { chooseLanguage, createTeacherAndLoginInUi, tabKey } from './accounts'
+import {
+  endFakeTrack,
+  fakeMic,
+  grantFakeMic,
+  installFakeMic,
+  nextFakeMic,
+  setFakeMode,
+  type FakeMicOptions,
+} from './fakeRecorder'
 import { expectTitleFocused, post } from './itemSetup'
 import { settle } from './layout'
+import { traceCalls } from './studentSetup'
+import {
+  button,
+  form,
+  liveOf,
+  openStudentLesson,
+  seedVoice,
+  voiceItem,
+} from './voiceRecordingSetup'
 
 // The Voice recording item type (web-item-voice-recording) against the real backend, the
 // editor part: the pick that creates the item at once, the first edits, the real `TOO_LONG`
@@ -427,4 +445,622 @@ test('[web-item-voice-recording/R1-S7] The preview box shows the task, the text,
   await record.click({ force: true })
   await expect(record).toBeDisabled()
   await noSideScroll(page)
+})
+
+// The student's recorder (R2) -------------------------------------------------------------------
+//
+// A student of the real backend on the lesson page, the microphone and the recorder the
+// init-script fake of `fakeRecorder.ts` (the same in the three projects); the time runs on
+// `page.clock`. The upload, the review's buttons and the answer are group 4's.
+
+const v = (lang: Lang) => copy(lang).items.voiceRecording
+
+// The time of the page is the clock's: installed before the page loads, paused once the
+// recorder is on screen, and moved by the test only.
+async function pauseClock(page: Page) {
+  const now = await page.evaluate(() => Date.now())
+  await page.clock.pauseAt(now + 1000)
+}
+
+// The options of the fake for the next load, then the load.
+async function reloadWith(page: Page, options: FakeMicOptions) {
+  await nextFakeMic(page, options)
+  await page.reload()
+  await expect(page.locator('form').first()).toBeVisible()
+  await settle(page)
+}
+
+const activeText = (page: Page) =>
+  page.evaluate(() => document.activeElement?.textContent ?? '')
+const activeIsBody = (page: Page) =>
+  page.evaluate(() => document.activeElement === document.body)
+
+for (const missing of ['recorder', 'getUserMedia', 'formats'] as const) {
+  test(`[web-item-voice-recording/R2-S1] Without ${missing} the recorder says so and has no button`, async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    const seeded = await seedVoice(page, playwright, baseURL, [
+      voiceItem('Your room'),
+    ])
+    await installFakeMic(page, { mode: 'unsupported', missing })
+    await openStudentLesson(page, seeded)
+    await expect(form(page).getByText(v('en').unsupported)).toBeVisible()
+    await expect(form(page).getByRole('button')).toHaveCount(1)
+    await expect(button(page, 'Send')).toBeVisible()
+    expect(await fakeMic(page)).toMatchObject({ calls: 0, tracks: 0 })
+  })
+}
+
+test('[web-item-voice-recording/R2-S2] The ready state shows the task, the limit and one primary "Record", and asks for nothing', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const seeded = await seedVoice(page, playwright, baseURL, [
+    voiceItem('Your room', 60, 'My room is small.'),
+  ])
+  await installFakeMic(page)
+  await openStudentLesson(page, seeded)
+  const item = form(page)
+  await expect(item.getByText('Describe your room.')).toBeVisible()
+  await expect(
+    item.getByText(v('en').view.textLabel, { exact: true }),
+  ).toBeVisible()
+  await expect(item.getByText('My room is small.')).toBeVisible()
+  const line = item.getByText('You can record up to 1 minute.', { exact: true })
+  await expect(line).toBeVisible()
+  const record = button(page, 'Record')
+  await expect(record).toBeEnabled()
+  // the one primary button of the Panel, with no icon, in the accent fill
+  await expect(record.locator('svg')).toHaveCount(0)
+  expect(await style(record, 'background-color')).toBe(
+    await resolved(page, 'background-color', 'var(--color-accent)'),
+  )
+  expect(await style(line, 'color')).toBe(
+    await resolved(page, 'color', 'var(--color-text-muted)'),
+  )
+  if (phone) {
+    const box = await rectOf(record)
+    const panel = await rectOf(item.locator('div[lang] > section'))
+    expect(box.width).toBeGreaterThan(panel.width * 0.85)
+  }
+  // nothing was asked for and the focus has not moved into the recorder
+  expect(await fakeMic(page)).toMatchObject({ calls: 0, tracks: 0 })
+  await expect(record).not.toBeFocused()
+  expect(
+    await item
+      .locator('div[lang] > section')
+      .evaluate((el) => el.contains(document.activeElement)),
+  ).toBe(false)
+  await noSideScroll(page)
+})
+
+for (const lang of ['en', 'ru'] as const) {
+  test(`[web-item-voice-recording/R2-S3] "Record" asks for the microphone and "Cancel" is the way out (${lang})`, async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    const seeded = await seedVoice(
+      page,
+      playwright,
+      baseURL,
+      [voiceItem('Your room')],
+      {
+        lang,
+      },
+    )
+    await installFakeMic(page, { mode: 'pending' })
+    await openStudentLesson(page, seeded, lang)
+    const t = v(lang)
+    await button(page, t.record).click()
+    expect(await fakeMic(page)).toMatchObject({
+      calls: 1,
+      lastConstraints: { audio: true },
+    })
+    await expect(form(page).locator('p', { hasText: t.asking })).toBeVisible()
+    await expect(liveOf(page)).toHaveText(t.asking)
+    await expect(button(page, t.cancel)).toBeFocused()
+    // "Cancel" is quiet: no border (its fill shows only under the pointer)
+    expect(await style(button(page, t.cancel), 'border-top-color')).toBe(
+      'rgba(0, 0, 0, 0)',
+    )
+    await button(page, t.cancel).click()
+    await expect(button(page, t.record)).toBeFocused()
+    // a stream that arrives after the cancel is stopped at once and nothing records
+    await grantFakeMic(page)
+    await expect.poll(async () => (await fakeMic(page)).trackStops).toBe(1)
+    expect((await fakeMic(page)).starts).toBe(0)
+    await expect(button(page, t.record)).toBeVisible()
+  })
+}
+
+for (const lang of ['en', 'ru'] as const) {
+  test(`[web-item-voice-recording/R2-S4] A refused permission shows how to allow the microphone, and "Try again" starts the recording (${lang})`, async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    const seeded = await seedVoice(
+      page,
+      playwright,
+      baseURL,
+      [voiceItem('Your room')],
+      {
+        lang,
+      },
+    )
+    await installFakeMic(page, { mode: 'denied' })
+    await openStudentLesson(page, seeded, lang)
+    const t = v(lang)
+    const retry = copy(lang).ui.tryAgain
+    await button(page, t.record).click()
+    const alert = form(page).getByRole('alert')
+    await expect(alert).toHaveText(t.denied.replace('{{retry}}', retry))
+    await expect(button(page, retry)).toBeFocused()
+    await setFakeMode(page, 'ok')
+    await button(page, retry).click()
+    await expect(button(page, t.stop)).toBeFocused()
+    expect((await fakeMic(page)).calls).toBe(2)
+  })
+}
+
+test('[web-item-voice-recording/R2-S5] A missing microphone shows its own text with "Try again", which asks again', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const seeded = await seedVoice(page, playwright, baseURL, [
+    voiceItem('Your room'),
+  ])
+  await installFakeMic(page, { mode: 'nodevice' })
+  await openStudentLesson(page, seeded)
+  await button(page, 'Record').click()
+  await expect(form(page).getByRole('alert')).toHaveText(
+    v('en').noMic.replace('{{retry}}', en.ui.tryAgain),
+  )
+  await expect(button(page, en.ui.tryAgain)).toBeFocused()
+  await button(page, en.ui.tryAgain).click()
+  await expect.poll(async () => (await fakeMic(page)).calls).toBe(2)
+  await expect(form(page).getByRole('alert')).toBeVisible()
+})
+
+test('[web-item-voice-recording/R2-S6] A granted microphone starts the recording at once and shows the exact elapsed and remaining time', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const seeded = await seedVoice(page, playwright, baseURL, [
+    voiceItem('Your room'),
+  ])
+  await installFakeMic(page)
+  await page.clock.install()
+  await openStudentLesson(page, seeded)
+  await pauseClock(page)
+  await button(page, 'Record').click()
+  await expect(button(page, 'Stop')).toBeFocused()
+  expect(await fakeMic(page)).toMatchObject({
+    starts: 1,
+    recorderOptions: [
+      { mimeType: expect.stringMatching(/^audio\/(webm;codecs=opus|mp4)$/) },
+    ],
+  })
+  await page.clock.runFor(12000)
+  const item = form(page)
+  await expect(item.getByText('0:12', { exact: true })).toBeVisible()
+  await expect(item.getByText('0:48 left', { exact: true })).toBeVisible()
+  await expect(item.getByText('Recording', { exact: true })).toBeVisible()
+  await expect(
+    item.getByRole('progressbar', { name: 'Time used' }),
+  ).toHaveAttribute('value', '20')
+  await expect(button(page, 'Stop').locator('svg')).toHaveCount(0)
+  // the elapsed time is tabular, large and strong; the visible timer is not a live region
+  const elapsed = item.getByText('0:12', { exact: true })
+  expect(await style(elapsed, 'font-variant-numeric')).toContain('tabular-nums')
+  expect(await style(elapsed, 'font-weight')).toBe(
+    await resolved(page, 'font-weight', 'var(--weight-strong)'),
+  )
+  expect(
+    await elapsed.evaluate((el) => el.closest('[aria-live], [role="status"]')),
+  ).toBeNull()
+  await page.clock.runFor(10)
+  await expect(liveOf(page)).toHaveText(
+    'Recording started. You can record up to 1 minute.',
+  )
+  // no pulse or other animation
+  expect(
+    await item
+      .locator('div[lang] > section')
+      .evaluate((el) => el.getAnimations({ subtree: true }).length),
+  ).toBe(0)
+})
+
+// What the hidden region of each item wrote, with the empty strings in between.
+async function observeRegions(page: Page) {
+  await page.evaluate(() => {
+    const log: Array<{ item: number; text: string }> = []
+    ;(window as unknown as { __regionLog: typeof log }).__regionLog = log
+    document.querySelectorAll('form').forEach((formEl, item) => {
+      const region = formEl.querySelector('div[lang] > [role="status"]')
+      if (!region) return
+      const last = { text: region.textContent ?? '' }
+      new MutationObserver(() => {
+        const text = region.textContent ?? ''
+        if (text !== last.text) {
+          last.text = text
+          log.push({ item, text })
+        }
+      }).observe(region, {
+        childList: true,
+        characterData: true,
+        subtree: true,
+      })
+    })
+  })
+}
+const regionLog = (page: Page) =>
+  page.evaluate(
+    () =>
+      (
+        window as unknown as {
+          __regionLog: Array<{ item: number; text: string }>
+        }
+      ).__regionLog,
+  )
+
+test('[web-item-voice-recording/R2-S7] The remaining time is announced every 30 seconds and at 10 seconds, never every second', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  test.slow()
+  const limits = [180, 60, 10, 5]
+  const seeded = await seedVoice(
+    page,
+    playwright,
+    baseURL,
+    limits.map((limit) => voiceItem(`Room ${limit}`, limit)),
+  )
+  await installFakeMic(page)
+  await page.clock.install()
+  await openStudentLesson(page, seeded)
+  await pauseClock(page)
+  await observeRegions(page)
+  for (let item = 0; item < limits.length; item++) {
+    await button(page, 'Record', item).click()
+    await expect(button(page, 'Stop', item)).toBeVisible()
+  }
+  for (let second = 0; second < 180; second++) await page.clock.runFor(1000)
+  await page.clock.runFor(10)
+  for (let item = 0; item < limits.length; item++) {
+    await expect(
+      form(page, item).getByText(v('en').limitReached).first(),
+    ).toBeVisible()
+  }
+  const log = await regionLog(page)
+  const written = (item: number) =>
+    log
+      .filter((entry) => entry.item === item && entry.text !== '')
+      .map((entry) => entry.text)
+  const limitNote = 'Time limit reached. Your recording is kept.'
+  expect(written(0)).toEqual([
+    'Recording started. You can record up to 3 minutes.',
+    '2 minutes 30 seconds left',
+    '2 minutes left',
+    '1 minute 30 seconds left',
+    '1 minute left',
+    '30 seconds left',
+    '10 seconds left',
+    limitNote,
+  ])
+  expect(written(1)).toEqual([
+    'Recording started. You can record up to 1 minute.',
+    '30 seconds left',
+    '10 seconds left',
+    limitNote,
+  ])
+  expect(written(2)).toEqual([
+    'Recording started. You can record up to 10 seconds.',
+    limitNote,
+  ])
+  expect(written(3)).toEqual([
+    'Recording started. You can record up to 5 seconds.',
+    limitNote,
+  ])
+  // every text is written after the region was emptied, so a repeated one is announced again
+  for (let item = 0; item < limits.length; item++) {
+    const own = log.filter((entry) => entry.item === item)
+    own.forEach((entry, index) => {
+      if (entry.text !== '') expect(own[index - 1]?.text ?? '').toBe('')
+    })
+  }
+})
+
+test('[web-item-voice-recording/R2-S7] A repeated text is announced again: the region is emptied between two equal texts', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const seeded = await seedVoice(page, playwright, baseURL, [
+    voiceItem('Your room'),
+  ])
+  await installFakeMic(page, { mode: 'pending' })
+  await openStudentLesson(page, seeded)
+  await observeRegions(page)
+  await button(page, 'Record').click()
+  await expect(liveOf(page)).toHaveText(v('en').asking)
+  await button(page, 'Cancel').click()
+  await button(page, 'Record').click()
+  await expect.poll(async () => (await regionLog(page)).length).toBe(3)
+  expect((await regionLog(page)).map((entry) => entry.text)).toEqual([
+    v('en').asking,
+    '',
+    v('en').asking,
+  ])
+})
+
+test('[web-item-voice-recording/R2-S8] The time limit stops the recording once and keeps it; "Stop" at 59.6 seconds shows the floor', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const seeded = await seedVoice(page, playwright, baseURL, [
+    voiceItem('Your room'),
+  ])
+  await installFakeMic(page)
+  await page.clock.install()
+  await openStudentLesson(page, seeded)
+  await pauseClock(page)
+  await button(page, 'Record').click()
+  await expect(button(page, 'Stop')).toBeFocused()
+  await page.clock.runFor(60000)
+  await page.clock.runFor(10)
+  const item = form(page)
+  const note = 'Time limit reached. Your recording is kept.'
+  await expect(item.getByText(note).first()).toBeVisible()
+  await expect(liveOf(page)).toHaveText(note)
+  await expect(item.getByText('Length 1:00', { exact: true })).toBeVisible()
+  await expect(button(page, 'Stop')).toHaveCount(0)
+  await expect(item.getByText('Your recording', { exact: true })).toBeFocused()
+  await expect(button(page, 'Use this recording')).toBeVisible()
+  expect((await fakeMic(page)).trackStops).toBeGreaterThanOrEqual(1)
+  expect(await activeIsBody(page)).toBe(false)
+
+  // a press of "Stop" at 59.6 seconds, in a fresh load
+  await page.reload()
+  await expect(button(page, 'Record')).toBeVisible()
+  await pauseClock(page)
+  await button(page, 'Record').click()
+  await expect(button(page, 'Stop')).toBeVisible()
+  await page.clock.runFor(59600)
+  await button(page, 'Stop').click()
+  await expect(item.getByText('Length 0:59', { exact: true })).toBeVisible()
+  await page.clock.runFor(2000)
+  await expect(item.getByText(note)).toHaveCount(0)
+})
+
+test('[web-item-voice-recording/R2-S9] A microphone that ends mid-recording keeps the take', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const seeded = await seedVoice(page, playwright, baseURL, [
+    voiceItem('Your room'),
+  ])
+  await installFakeMic(page)
+  await page.clock.install()
+  await openStudentLesson(page, seeded)
+  await pauseClock(page)
+  await button(page, 'Record').click()
+  await expect(button(page, 'Stop')).toBeVisible()
+  await page.clock.runFor(20000)
+  await endFakeTrack(page)
+  await page.clock.runFor(10)
+  await expect(
+    form(page).getByText('Length 0:20', { exact: true }),
+  ).toBeVisible()
+  await expect(form(page).getByText(v('en').interrupted).first()).toBeVisible()
+})
+
+test('[web-item-voice-recording/R2-S11] Nothing is uploaded or sent while the student records, stops and presses "Send"', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const seeded = await seedVoice(page, playwright, baseURL, [
+    voiceItem('Your room'),
+  ])
+  await installFakeMic(page)
+  await openStudentLesson(page, seeded)
+  const requests: string[] = []
+  page.on('request', (request) => {
+    if (request.method() !== 'GET')
+      requests.push(`${request.method()} ${new URL(request.url()).pathname}`)
+  })
+  const calls = traceCalls(page)
+  await button(page, 'Record').click()
+  await expect(button(page, 'Stop')).toBeFocused()
+  await button(page, 'Stop').click()
+  await expect(button(page, 'Use this recording')).toBeVisible()
+  await button(page, 'Send').focus()
+  await page.keyboard.press('Enter')
+  await settle(page)
+  expect(
+    requests.filter((request) => request.includes('/api/student/')),
+  ).toEqual([])
+  expect(calls.filter((call) => call.startsWith('PUT'))).toEqual([])
+})
+
+test('[web-item-voice-recording/R2-S13] Two Voice recording items on one page are independent', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const seeded = await seedVoice(page, playwright, baseURL, [
+    voiceItem('First'),
+    voiceItem('Second'),
+  ])
+  await installFakeMic(page)
+  await openStudentLesson(page, seeded)
+  await button(page, 'Record', 0).click()
+  await expect(button(page, 'Stop', 0)).toBeFocused()
+  await button(page, 'Stop', 0).click()
+  await expect(
+    form(page, 0).getByText('Your recording', { exact: true }),
+  ).toBeVisible()
+  await button(page, 'Record', 1).click()
+  await expect(button(page, 'Stop', 1)).toBeVisible()
+  // the first keeps its review while the second records
+  await expect(
+    form(page, 0).getByText('Your recording', { exact: true }),
+  ).toBeVisible()
+  await expect(button(page, 'Stop', 0)).toHaveCount(0)
+  await expect(button(page, 'Record', 0)).toHaveCount(0)
+  expect((await fakeMic(page)).starts).toBe(2)
+})
+
+// Every state in one language at the width of the run: the page does not scroll sideways, the
+// Panel and its buttons lie inside the window, the texts wrap, the buttons are as tall as the
+// touch floor, and the focus is never `<body>`.
+for (const lang of ['en', 'ru'] as const) {
+  test(`[web-item-voice-recording/R2-S14] Every state fits 360 CSS px and the focus is never <body> (${lang})`, async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    test.slow()
+    const t = v(lang)
+    const seeded = await seedVoice(
+      page,
+      playwright,
+      baseURL,
+      [voiceItem('Your room', 60, 'Мой дом.')],
+      { lang, width: 360 },
+    )
+    await installFakeMic(page)
+    await nextFakeMic(page, { mode: 'unsupported' })
+    await page.clock.install()
+    await openStudentLesson(page, seeded, lang)
+    const floor = await px(page, '--control-height')
+    const fits = async (where: string) => {
+      // no frame wait: the clock of the page may be paused
+      expect(
+        await page.evaluate(
+          () =>
+            document.documentElement.scrollWidth -
+            document.documentElement.clientWidth,
+        ),
+        `${where}: sideways scroll`,
+      ).toBeLessThanOrEqual(0)
+      const panel = form(page).locator('div[lang] > section')
+      const box = await rectOf(panel)
+      expect(box.x, `${where}: panel left`).toBeGreaterThanOrEqual(0)
+      expect(box.x + box.width, `${where}: panel right`).toBeLessThanOrEqual(
+        360,
+      )
+      expect(
+        await panel.evaluate((el) =>
+          Array.from(el.querySelectorAll('*')).every(
+            (child) =>
+              child.scrollWidth <= child.clientWidth + 1 ||
+              child.tagName === 'svg',
+          ),
+        ),
+        `${where}: nothing clipped`,
+      ).toBe(true)
+      for (const each of await panel.getByRole('button').all()) {
+        const b = await rectOf(each)
+        expect(b.x, `${where}: button left`).toBeGreaterThanOrEqual(0)
+        expect(b.x + b.width, `${where}: button right`).toBeLessThanOrEqual(360)
+        expect(b.height, `${where}: touch height`).toBeGreaterThanOrEqual(
+          floor - 0.5,
+        )
+      }
+    }
+    await fits('not supported')
+
+    await reloadWith(page, { mode: 'ok' })
+    await fits('ready')
+    await expect(await activeIsBody(page)).toBe(true)
+
+    await reloadWith(page, { mode: 'pending' })
+    await button(page, t.record).click()
+    await expect(button(page, t.cancel)).toBeFocused()
+    await fits('asking')
+
+    await reloadWith(page, { mode: 'denied' })
+    await button(page, t.record).click()
+    await expect(form(page).getByRole('alert')).toBeVisible()
+    await expect(button(page, copy(lang).ui.tryAgain)).toBeFocused()
+    await fits('denied')
+
+    await reloadWith(page, { mode: 'nodevice' })
+    await button(page, t.record).click()
+    await expect(form(page).getByRole('alert')).toBeVisible()
+    await expect(button(page, copy(lang).ui.tryAgain)).toBeFocused()
+    await fits('no microphone')
+
+    await reloadWith(page, { mode: 'ok' })
+    await pauseClock(page)
+    await button(page, t.record).click()
+    await expect(button(page, t.stop)).toBeFocused()
+    await page.clock.runFor(12000)
+    await fits('recording')
+
+    await page.clock.runFor(48000)
+    await page.clock.runFor(10)
+    await expect(form(page).getByText(t.limitReached).first()).toBeVisible()
+    await expect(
+      form(page).getByText(t.review.label, { exact: true }),
+    ).toBeFocused()
+    await fits('stopped by the limit')
+    expect(await activeIsBody(page)).toBe(false)
+  })
+}
+
+test('[web-item-voice-recording/R2-S14] The flow Record, Stop is operable by keyboard alone with the focus ring shown', async ({
+  page,
+  playwright,
+  baseURL,
+  browserName,
+}) => {
+  const seeded = await seedVoice(page, playwright, baseURL, [
+    voiceItem('Your room'),
+  ])
+  await installFakeMic(page)
+  await openStudentLesson(page, seeded)
+  const tab = tabKey(browserName)
+  const record = button(page, 'Record')
+  for (
+    let step = 0;
+    step < 40 &&
+    !(await record.evaluate((el) => el === document.activeElement));
+    step++
+  ) {
+    await page.keyboard.press(tab)
+  }
+  await expect(record).toBeFocused()
+  // the focus ring: an outline in the focus colour at the strong border width
+  expect(await style(record, 'outline-style')).not.toBe('none')
+  expect(await style(record, 'outline-color')).toBe(
+    await resolved(page, 'outline-color', 'var(--color-focus-ring)'),
+  )
+  await page.keyboard.press('Enter')
+  await expect(button(page, 'Stop')).toBeFocused()
+  await page.keyboard.press('Space')
+  await expect(
+    form(page).getByText('Your recording', { exact: true }),
+  ).toBeFocused()
+  // the player and "Use this recording" are reachable from there by Tab
+  for (
+    let step = 0;
+    step < 10 && (await activeText(page)) !== 'Use this recording';
+    step++
+  ) {
+    await page.keyboard.press(tab)
+    expect(await activeIsBody(page)).toBe(false)
+  }
+  await expect(button(page, 'Use this recording')).toBeFocused()
 })

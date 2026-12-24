@@ -52,3 +52,97 @@
   gap: var(--space-inline);
   min-inline-size: 0;
 }
+
+/* The student's recorder: the Panel takes the column's width (up to `--content-width`). */
+.student {
+  min-inline-size: 0;
+}
+
+/* A line of the state's own text in the Panel. */
+.text {
+  margin: 0;
+  font-size: var(--text-base);
+  line-height: var(--line-height);
+  text-wrap: pretty;
+}
+
+/* The microphone icon and the word "Recording" (status is the icon and the word, no pulse). */
+.recording {
+  display: flex;
+  align-items: center;
+  gap: var(--space-inline);
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: var(--weight-strong);
+  line-height: var(--line-height);
+}
+
+/* The elapsed time and the time left on one row; the numbers are tabular so the row is steady. */
+.times {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-inline);
+  align-self: stretch;
+  font-variant-numeric: tabular-nums;
+}
+
+.elapsed {
+  font-size: var(--text-large);
+  font-weight: var(--weight-strong);
+  line-height: var(--line-height);
+}
+
+.times .muted {
+  font-size: var(--text-base);
+}
+
+/* "Your recording" over its length, the player and the buttons. */
+.reviewLabel {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: var(--weight-strong);
+  line-height: var(--line-height);
+}
+
+.player {
+  display: block;
+  inline-size: 100%;
+}
+
+/* A neutral note with its icon: plain text (the hidden region announces it), the look of the
+   neutral status message. */
+.note {
+  display: grid;
+  grid-template-columns: var(--icon-size) minmax(0, 1fr);
+  align-items: start;
+  align-self: stretch;
+  gap: var(--space-inline);
+  margin: 0;
+  padding: var(--space-group);
+  border-radius: var(--radius);
+  background: var(--color-neutral-background);
+  color: var(--color-neutral-text);
+  overflow-wrap: anywhere;
+}
+
+.note > svg {
+  margin-block-start: calc((1lh - var(--icon-size)) / 2);
+}
+
+.note > span {
+  text-wrap: pretty;
+}
+
+/* "Record" fills the Panel on a phone and keeps its own width on a desktop (the phone width
+   of `Button`'s own full-width variant). */
+.phoneWide {
+  align-self: stretch;
+}
+
+@media (max-width: 63.999rem) {
+  .phoneWide > button {
+    inline-size: 100%;
+  }
+}

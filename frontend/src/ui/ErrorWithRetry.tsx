@@ -11,6 +11,7 @@ export function ErrorWithRetry({
   busy,
   retryRef,
   retryLabel,
+  disabled,
 }: {
   message: string
   onRetry: () => void
@@ -22,6 +23,8 @@ export function ErrorWithRetry({
   retryRef?: Ref<HTMLButtonElement>
   // A button that is not "Try again" (the "Reload" of a changed item).
   retryLabel?: string
+  // The button is natively disabled (a caller whose page is busy with another request).
+  disabled?: boolean
 }) {
   const { t } = useTranslation()
   return (
@@ -29,6 +32,7 @@ export function ErrorWithRetry({
       <StatusMessage tone="danger">{message}</StatusMessage>
       <Button
         ref={retryRef}
+        disabled={disabled}
         {...(retryVariant === 'secondary'
           ? { variant: 'secondary' as const, ariaDisabled: busy }
           : { variant: 'primary' as const })}
