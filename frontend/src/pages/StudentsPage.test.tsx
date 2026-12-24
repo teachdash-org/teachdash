@@ -534,6 +534,9 @@ test('[web-teacher-students/R1-S9] Session ends during an action', async () => {
         jsonPage([student(), student({ id: '11', name: 'Boris Ivanov' })]),
       )
     }
+    if (key === 'GET teacher/homework/waiting') {
+      return Promise.resolve(json({ total: 0, students: [] }))
+    }
     if (key === RESET) {
       return Promise.resolve(json({ link: 'https://x.test/old#token=1' }, 201))
     }
