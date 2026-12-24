@@ -31,6 +31,6 @@ Slice run: Vitest for the new page, `SetPasswordPage` and `JoinPage`, then targe
 
 ## Workflow follow-up
 
-- [ ] 4.1 Code review gate
-- [ ] 4.2 Archive the change in the same PR (R11 and R12 added; `web-auth` R7 and `web-client` R20, R36 and R43 modified)
-- [ ] 4.3 Mark the PR ready for the final code owner review
+- [x] 4.1 Code review gate
+- [x] 4.2 Archive the change in the same PR (R11 and R12 added; `web-auth` R7 and `web-client` R20, R36 and R43 modified)
+- [x] 4.3 Mark the PR ready for the final code owner review
