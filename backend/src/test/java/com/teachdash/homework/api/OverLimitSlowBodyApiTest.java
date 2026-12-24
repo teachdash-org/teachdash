@@ -3,6 +3,7 @@ package com.teachdash.homework.api;
 import static com.teachdash.support.OverLimitBodies.NOT_FOUND;
 import static com.teachdash.support.OverLimitBodies.over;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.time.Duration;
 import java.util.UUID;
@@ -141,15 +142,14 @@ class OverLimitSlowBodyApiTest extends HomeworkReviewApiTest {
 		TestClient admin = newClient();
 		admin.login("admin@example.com", "admin-pass-1").then().statusCode(200);
 		TestClient teacher = loggedInAs("b@example.com");
-		HomeworkRow before = readHomework(homework);
 
 		// when teacher B sends a part of a 65537-byte PATCH, the admin deactivates teacher B and the rest is sent
 		String outcome = heldWhile(teacher, "PATCH", homeworkPath(course, student, homework), PATCH_BODY,
 				HOMEWORK_CONTROLLER, "the deactivation",
 				() -> admin.post("/api/admin/teachers/" + teacherB + "/deactivate"));
 
-		// then the held request is 401 UNAUTHENTICATED and the homework is unchanged
+		// then the held request is 401 UNAUTHENTICATED and the homework is gone with the assignment
 		assertEquals("401 UNAUTHENTICATED", outcome);
-		assertEquals(before, readHomework(homework));
+		assertNull(readHomework(homework));
 	}
 }
