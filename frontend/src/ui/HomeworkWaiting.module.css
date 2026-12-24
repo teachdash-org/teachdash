@@ -1,0 +1,41 @@
+/* Under the email in a data table row's name cell: parts of one thing, stacked. Each link
+   keeps its text's width, so its focus ring hugs it. */
+.marker,
+.courses {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-adjacent);
+}
+
+.marker {
+  padding-block-start: var(--space-adjacent);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The one-course link and the line over several links: the icon beside the first line. */
+.marker > a,
+.lead {
+  display: flex;
+  gap: var(--space-inline);
+}
+
+.lead {
+  color: var(--color-text);
+}
+
+.lead > .icon {
+  color: var(--color-text-muted);
+}
+
+.icon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  block-size: 1lh;
+}
+
+/* The course links start at the text edge after the icon. */
+.courses {
+  padding-inline-start: calc(var(--icon-size-small) + var(--space-inline));
+}
