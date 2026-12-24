@@ -7,13 +7,14 @@ Homework in the web client: on the teacher's lesson page, selecting items of the
 ## ADDED Requirements
 
 ### Requirement: R1 The teacher selects items of a lesson
-The loaded lesson page SHALL offer a quiet "Select" after "Add part". It SHALL start select mode, after "Discard changes?" when work is unsaved: the editor closes and "Rename", "Preview", part actions, "Add item", "Add part" and "Select" are not shown. Each item row SHALL have a checkbox, disabled with a reason for a display-only type. A bar SHALL show the count of ticked items, "Add to homework" and "Cancel selection".
+The loaded lesson page SHALL offer a quiet "Select" after "Preview" in the outline head. It SHALL start select mode, after "Discard changes?" when work is unsaved: the editor closes and "Rename", "Preview", part actions, "Add item", "Add part" and "Select" are not shown. Each item row SHALL have a checkbox, disabled with a reason for a display-only type. A bar SHALL show the count of ticked items, "Add to homework" and "Cancel selection". Back or Forward to `?item` SHALL end the mode.
 
-#### Scenario: web-homework/R1-S1 "Select" follows "Add part" once the page has loaded
+#### Scenario: web-homework/R1-S1 "Select" follows "Preview" once the page has loaded
 - **GIVEN** the lesson "Greetings" of the course "English B1", in one run with two parts, in a second with no parts, in a third with the parts request held and in a fourth with it failed
 - **WHEN** the teacher opens the lesson page
-- **THEN** in the first two runs a quiet button "Select" stands after "Add part" at the end of the outline and is the next tab stop after it, whether or not any item can be selected
+- **THEN** in the first two runs a quiet button "Select" stands after "Preview" in the outline head and is the next tab stop after it, whether or not any item can be selected
 - **AND** in the third and fourth runs there is no "Select"
+- **AND** at 360 CSS px "Select" is in the head row of the outline view, and the editor view has none
 
 #### Scenario: web-homework/R1-S2 Entering select mode turns the rows into checkbox rows
 - **GIVEN** the lesson page at 80rem with the gap-fill item "Fill the gaps" open with no unsaved changes, so the address has `?item`
@@ -67,6 +68,11 @@ The loaded lesson page SHALL offer a quiet "Select" after "Add part". It SHALL s
 - **GIVEN** a part move still reloading the list of parts, select mode entered meanwhile, and items of two parts ticked, "Selected: 2"
 - **WHEN** the reloaded list no longer holds one of those parts
 - **THEN** its rows are gone and the count reads "Selected: 1"
+
+#### Scenario: web-homework/R1-S11 Back or Forward to an item ends the mode
+- **GIVEN** the lesson page at 360 CSS px where the teacher opened an item, went back to the outline with the browser's Back, entered select mode and ticked an item
+- **WHEN** the teacher presses the browser's Forward, which puts `?item` in the address
+- **THEN** the mode ends with no question, that item is shown as outside the mode, and after returning to the outline and pressing "Select" nothing is ticked
 
 ### Requirement: R2 The teacher adds the selected items to a student's homework
 "Add to homework" SHALL open a dialog to pick a student assigned to the course, then "New homework" (optional title, instruction and due date) or that student's homework with status `new`. A new homework SHALL be one `POST` with the ticked items in outline order; an existing one SHALL get one `PUT` per item in that order. Success SHALL close the dialog, end select mode and say what was added.

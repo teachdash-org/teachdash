@@ -28,11 +28,11 @@ Unattended run (orchestrator mode).
 - **A5** IDs: `web-homework` R1-R3 only.
 - **A6** After the last slice and before the full test run, final shots and PR-level reviews, `origin/main` is merged with a plain merge commit if it moved; after the reviews start only when the engineer asks.
 
-### Decisions D1-D20, each decided by the main agent on the engineer's delegation
+### Decisions D1-D23, each decided by the main agent on the engineer's delegation
 
 Where no reason is given, the easiest option to undo was taken. Option letters are those of the research.
 
-- **D1** Entry: a quiet "Select" button after "Add part" at the end of the outline (O1-B). Options: after "Preview" in the outline head (O1-A, visible on a long lesson, needs MODIFIED `web-content-items` R21 and `web-content-structure` R9); after "Add part" (O1-B); a row of its own between head and list (the worst). ADDED requirements only; no existing requirement or test changes; easiest to undo. Known cost: on a long lesson the teacher scrolls to it. **ENGINEER MUST LOOK.**
+- **D1** (replaces the first D1) Entry: a quiet "Select" button in the outline head after "Preview" (O1-A), visible without scrolling, on phones too. Options: after "Preview" in the head (O1-A); after "Add part" at the end of the outline (O1-B); a row of its own between head and list (the worst). Why D1 changed: the first D1 took O1-B because it seemed to need only ADDED requirements, but the writing of the spec showed that every place of "Select" changes existing tab-order scenarios (O1-B would break `web-content-structure` R9-S4 and R9-S33), so "ADDED only" does not exist and O1-B lost its advantage. Existing test assertions that spell out the head order get "Select" added and lose nothing. **ENGINEER MUST LOOK.**
 - **D2** Select mode (O2-A; other options: keep the editor open beside checkbox rows; disable "Select" while unsaved): entering asks "Discard changes?" through the existing leave guard when there are unsaved changes or a draft; then the editor closes (`?item` cleared). In the mode "Rename", "Preview", part actions, "Add item", "Add part" and "Select" are not shown; part names, counts and the lesson tree stay. A lesson change or leaving the page ends the mode and drops the selection without a question.
 - **D3** A sticky bottom bar of the outline (O3-A; other option: the same controls in the head row) with "Selected: N", "Add to homework" (primary), "Cancel selection". Reason: the actions stay in reach on a long lesson; undoing it is one CSS change.
 - **D4** A row in the mode is a label with a native checkbox, named "{type}, {text}"; ticked = `--color-accent-subtle` fill, no 3px bar.
@@ -51,15 +51,18 @@ Where no reason is given, the easiest option to undo was taken. Option letters a
 - **D17** A `POST` with no response: read the homework list again, keep "New homework" chosen and say that the homework may have been created (`POST` is not idempotent).
 - **D18** Success: the dialog closes, the mode ends, focus goes to "Select", a success message "Added to homework. Student: {{name}}. Items: {{count}}.", no link (no homework page until #492).
 - **D19** Copy: the en/ru list of the research's design question 12, as written (design.md "Copy").
-- **D20** MODIFIED requirements of this change: none, so no overlap with an open PR.
+- **D20** (replaces the first D20) MODIFIED: `web-content-items` R1 and R21 and `web-content-structure` R9 and R20, each only where its text or scenarios name the head order or need the D21 clause; `web-content-items` R14 is added, because R14-S1 and R14-S9 name the head's "Rename" then "Preview". Open PRs modify `web-content-structure` R5 and R8 only (#976) and no `web-content-items` requirement: no overlap (checked 2026-12-24).
+- **D21** The MODIFIED requirement texts also say in one clause that select mode (web-homework R1) hides or replaces the controls they name; requirements that need no other change (`web-content-items` R2) are not modified, web-homework R1 states the exception.
+- **D22** A browser Back or Forward that puts `?item` in the address while the mode is on ends the mode, drops the selection and shows that item as today.
+- **D23** Accepted details: a kept homework no longer offered falls back to "New homework"; a bar message clears when the ticked count changes; entering announces "Selected: 0"; `{{item}}` in messages is "{type}, {text}"; `?item` is removed by replacing the history entry.
 
 ### Research angles
 
-One angle, `frontend-researcher` (lesson page, homework API, shared components, design rules, visual plan and shot list). Conclusion: the change fits the current builder with no new token, radius, shadow or dependency; it needs a `disabled` checkbox and a date input in `src/ui`, a new `api/homework.ts` and one dialog modelled on `AssignStudentDialog`; the existing `POST` and `PUT` accept what the issue assumes. Its recommendation for the entry point (the outline head) was not taken (D1).
+One angle, `frontend-researcher` (lesson page, homework API, shared components, design rules, visual plan and shot list). Conclusion: the change fits the current builder with no new token, radius, shadow or dependency; it needs a `disabled` checkbox and a date input in `src/ui`, a new `api/homework.ts` and one dialog modelled on `AssignStudentDialog`; the existing `POST` and `PUT` accept what the issue assumes. Its recommendation for the entry point (the outline head) is taken (D1 as replaced).
 
 ## What Changes
 
-- The lesson page gets a "Select" button after "Add part" and a select mode with checkbox rows and a sticky bar.
+- The lesson page gets a "Select" button in the outline head after "Preview" and a select mode with checkbox rows and a sticky bar.
 - A dialog adds the selected items to a new or existing homework of one student of the course, with every refusal shown in it.
 - `ChoiceInput` gains `disabled`; a date field is added to the shared fields; a homework API client is added.
 - `.agents/design/design-code.md` loses the homework-part badge words and points to the homework issues (A1).
@@ -72,11 +75,12 @@ One angle, `frontend-researcher` (lesson page, homework API, shared components, 
 
 ### Modified Capabilities
 
-None.
+- `web-content-items`: R1 (tab order; a row in select mode), R14 (tab order around the first skip link), R21 (the head row and its order).
+- `web-content-structure`: R9 (tab order; select mode), R20 (keyboard order; select mode).
 
 ## Impact
 
-- `frontend/src`: `LessonPage`, `ItemRows`, `Choice`, `TextInput`, a new dialog and `api/homework.ts`, `en.json`, `ru.json`; new tests.
+- `frontend/src`: `LessonPage`, `ItemRows`, `Choice`, `TextInput`, a new dialog and `api/homework.ts`, `en.json`, `ru.json`; new tests, and "Select" added to existing tests that spell out the head order (design.md).
 - `scripts/check-scenario-coverage.sh`: `web-homework` added to `FRONTEND_CAPABILITIES`.
 - No backend, API, migration or dependency change.
 

@@ -12,9 +12,9 @@
 
 ## Decisions
 
-The product decisions are D1-D20 in the proposal. The build follows them:
+The product decisions are D1-D23 in the proposal. The build follows them:
 
-1. Select mode and the ticked ids are state of `LessonView`. Its key by course and lesson drops them on a lesson change or on leaving the page (D2). "Select" goes through `leaveItem`, then the address loses `?item` by replacing the entry.
+1. Select mode and the ticked ids are state of `LessonView`. Its key by course and lesson drops them on a lesson change or on leaving the page (D2). "Select" is in the head actions after "Preview" (D1); it goes through `leaveItem`, then the address loses `?item` by replacing the entry. A `?item` that appears while the mode is on (Back or Forward) ends the mode (D22).
 2. The count and the ids sent are derived from the ticked ids and the loaded items, walked in part order and position, so an item that left the list leaves the selection (D8) and the order is the outline's (D11).
 3. `ItemRows` gets the select mode: a `label` row with `ChoiceInput` (extended with `disabled`) in place of the row button. Display-only is `group === 'material'` of the catalogue row of the type (D5); a type with no row is selectable.
 4. The typed dialog values are held by the page while the mode is on, not by the dialog (D13).
@@ -33,11 +33,32 @@ No new dependency. No Flyway migration. `.agents/design/design-code.md` edits (A
 
 ## Risks / Trade-offs
 
-- **Open point: existing scenarios of `web-content-structure` R9.** R9-S4 says "Add part" is the last element after the last part, and R9-S33 (with its e2e test in `e2e/items.spec.ts`) says Tab goes from "Add part" to the editor pane. With "Select" after "Add part" (D1) both are no longer true. R9's requirement text ("Add part" once loaded, part actions by the reveal rule), `web-content-items` R2 ("Each part SHALL offer ... Add item"), R1 (a row is one button) and `web-content-structure` R20 ("Rename" once loaded) also describe the page without naming the exception of select mode. This change carries no MODIFIED delta (D20); the main agent decides before the first slice.
+- **Existing requirements and tests change** (D1, D20): the head order gains "Select". The tests to change are listed below; they gain "Select" and lose nothing.
+- The head row may wrap to two lines with three buttons on a narrow screen or outline column, above all in Russian at 360 px (not measured). The row keeps one line's height while loading (`BuilderHeader` `reserveActions`), so on a phone the content may move down when the buttons come; `web-content-structure` R20-S14 and `web-content-items` R21-S2 claim no movement at 80rem, where the row is expected to fit.
 - A lost `POST` answer can leave a homework the teacher cannot see until #492; the message of D17 and the list are the mitigation.
-- "Select" is below a long lesson, above all on phones (D1).
 - After #941 merges, `ITEM_TEACHER_ONLY` shows as the "cannot be added (code)" line until milestone 08 (accepted by the issue).
 - `design-code.md` will not describe select mode (A1), although `index.md` "Precedence" asks a behaviour change to update the design file.
+
+### Existing tests that change
+
+A planned change of existing tests that weakens nothing: each keeps every assertion and gains "Select". Paths are under `frontend/`; lines are those at the start of the change.
+
+| Test | File:line | Change |
+|---|---|---|
+| web-content-items/R21-S1 | `src/pages/LessonPage.test.tsx:5685-5688` | the head row's children gain `'Select'` after `'Preview'` |
+| web-content-items/R21-S2 | `src/pages/LessonPage.test.tsx:5769` | `'RenamePreview'` becomes `'RenamePreviewSelect'` |
+| web-content-items/R21-S3 | `src/pages/LessonPage.test.tsx:5795-5796` | "Select" stands next after "Preview", the first skip link next after "Select" |
+| web-content-items/R21-S3 | `e2e/lessonPreview.spec.ts:623-634` | a "Select" stop between "Preview" and the skip link, forward and with Shift+Tab |
+| web-content-items/R21-S10 | `e2e/lessonPreview.spec.ts:731-800` | «Выбрать» / "Select" is also shown, unclipped and overlapping nothing |
+| web-content-items/R14-S1 | `e2e/items.spec.ts:8256-8260` | one more Tab, with "Select" focused, after "Preview" |
+| web-content-items/R14-S2 | `e2e/items.spec.ts:8299-8301` | one more Tab before the first link |
+| web-content-items/R14-S6 | `e2e/items.spec.ts:8495` | the walk from "Rename" takes 14 steps, not 13, so it still reaches "Add part" |
+| web-content-items/R14-S7 | `e2e/items.spec.ts:8584-8585`, `8613-8614` | one more Tab before the first link, twice |
+| web-content-items/R14-S9 | `e2e/itemDraft.spec.ts:213-217` | one more Tab, with "Select" focused, after "Preview" |
+| web-content-structure/R9-S15 | `e2e/partsPhone.spec.ts:173` | `ru.homeworkSelect.start` after the "Preview" name |
+| web-content-structure/R20-S24 | `e2e/lessonMarks.spec.ts:1576`, `1589`, `1628` | `'Select'` after `'Preview: Greetings'` in the three orders |
+
+The list comes from a search of `frontend/src` and `frontend/e2e`; the full run is the check.
 
 ## UI design
 
@@ -63,13 +84,13 @@ desktop, select mode                          360 px, select mode
                                               +-------------------------+
 ```
 
-The bar's buttons stand in one row where they fit. Normal mode is unchanged but for "Select" after "Add part".
+The bar's buttons stand in one row where they fit. Normal mode is unchanged but for "Select" in the head row: "Rename", "Preview", "Select".
 
 ### States per screen
 
 Lesson page:
 
-- Normal: "Select" after "Add part" once ready; none while loading, on load failure or not found.
+- Normal: "Select" after "Preview" in the head row once ready; none while loading, on load failure, not found or in the phone editor view.
 - Select, ready: checkbox rows, bar. Ticked rows filled.
 - Disabled row: material types, with the reason.
 - Loading or failed part: its existing state; no checkboxes until loaded.
@@ -136,7 +157,7 @@ Network, CSRF and other failures use the existing `errors.*`; field errors the e
 
 ### A11y
 
-- Tab order, normal mode: as today, with "Select" after "Add part", then the editor pane.
+- Tab order, normal mode: tree, "Rename", "Preview", "Select", then the outline as today (the first skip link, the parts, "Add part"), then the editor pane.
 - Tab order in the mode: tree, enabled checkboxes in outline order, then the bar ("Add to homework", "Cancel selection"; the message is not a tab stop).
 - Focus: entering goes to the first enabled checkbox (none: "Cancel selection"); "Keep editing", leaving and success go to "Select"; the dialog starts on "Student"; refusals stay on the submit button; field errors go to the first such field. Never `<body>`.
 - A live region announces the count on entering and on each change. The disabled reason is linked by `aria-describedby`; disabled boxes are out of the tab order and the reason is read in browse mode.
@@ -150,7 +171,7 @@ Network, CSRF and other failures use the existing `errors.*`; field errors the e
 
 ### Visual plan
 
-Lesson page, normal (desktop and 360): unchanged, plus quiet "Select" after "Add part". Primary stays the editor's "Save"; "Select" is tertiary. `--space-button-gap`, `--control-height`.
+Lesson page, normal (desktop and 360): unchanged, plus quiet "Select" after "Preview" in the head row. Primary stays the editor's "Save"; "Select" is tertiary, as its neighbours. `--space-button-gap`, `--control-height`; the row wraps at 360.
 
 Lesson page, select mode (desktop, 64rem and wider):
 
@@ -171,7 +192,7 @@ Success: success `StatusMessage` in the outline's existing status place.
 
 ### Live-check items
 
-- The lesson route, teacher, ru, 360 px: select mode, bar above the tab bar, last row not hidden (phone width is not shot).
+- The lesson route, teacher, ru, 360 px: head row wrap, select mode, bar above the tab bar, last row not hidden (phone width is not shot).
 - The same route, teacher, en and ru, 1024 px and 200% zoom: the bar in the outline column, long item texts.
 - The same route, teacher, real iOS Safari and Android Chrome: date field empty and filled, the picker, dialog scroll with the keyboard open.
 - The same route, teacher, keyboard only, VoiceOver: enter the mode, tick, the disabled reason, add, error focus, success.
@@ -207,8 +228,8 @@ valid for this change only; on a conflict `design-code.md` wins
 
 Desktop 1280x800, `en`, teacher:
 
-1. Before: the lesson page with items, scrolled to the end of the outline (it changes).
-2. The lesson page, normal, with "Select" after "Add part".
+1. Before: the lesson page with items (the head row changes).
+2. The lesson page, normal, with "Select" after "Preview".
 3. Select mode: ticked rows, disabled material rows, the bar.
 4. The dialog, "New homework" filled, over the page.
 5. The dialog, partial failure on an existing homework.
