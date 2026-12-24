@@ -11,10 +11,10 @@ Frontend only: no "Failing tests" section and no test review. Each group lands i
 
 ## 1. The registry entry, the strings, `project`, `check` and the `mediaIds[i]` mapping (R1-S1, R1-S2, R3-S12, web-student-content R4-S20)
 
-- [ ] 1.1 Add `web-item-photo-answer` to `FRONTEND_CAPABILITIES` in `scripts/check-scenario-coverage.sh` (D23).
-- [ ] 1.2 The copy keys of design.md "Copy" in `en.json` and `ru.json` (`items.photoAnswer.*`, `items.placeholder.photo-answer`, the Russian plural forms). Test: web-item-photo-answer/R3-S12.
-- [ ] 1.3 `items/photo-answer/limits.ts`, `project.ts` (`project`, `outlineText`), `check.ts` (the value protocol: `REQUIRED`, `NOT_ATTACHED`, `TOO_MANY`), and a minimal `entry.tsx` (names and icon from the catalogue, `initialPayload`, `answerBody`, `check`, placeholder Editor, View and `AnswerResult` completed in groups 3 to 6); append the entry to `ITEM_TYPES` (nineteenth). Tests: web-item-photo-answer/R1-S1, R1-S2; the pick of web-content-items/R2-S33 and R7-S20 once the Editor lands in group 3.
-- [ ] 1.4 `api/studentLessons.ts` `answerProblem` reads `mediaIds[i]` like `answer[i]` (D1). Tests: web-student-content/R4-S20 (a unit test of `answerProblem` in `api/studentLessons.test.ts` and the frame test over a stub entry in `ui/LessonItemView.test.tsx` or where R4-S10 and R4-S17 are proven); the existing cases stay.
+- [x] 1.1 Add `web-item-photo-answer` to `FRONTEND_CAPABILITIES` in `scripts/check-scenario-coverage.sh` (D23).
+- [x] 1.2 The copy keys of design.md "Copy" in `en.json` and `ru.json` (`items.photoAnswer.*`, `items.placeholder.photo-answer`, the Russian plural forms). Test: web-item-photo-answer/R3-S12.
+- [x] 1.3 `items/photo-answer/limits.ts`, `project.ts` (`project`, `outlineText`), `check.ts` (the value protocol: `REQUIRED`, `NOT_ATTACHED`, `TOO_MANY`), and a minimal `entry.tsx` (names and icon from the catalogue, `initialPayload`, `answerBody`, `check`, placeholder Editor, View and `AnswerResult` completed in groups 3 to 6); append the entry to `ITEM_TYPES` (nineteenth). Tests: web-item-photo-answer/R1-S1, R1-S2; the pick of web-content-items/R2-S33 and R7-S20 once the Editor lands in group 3.
+- [x] 1.4 `api/studentLessons.ts` `answerProblem` reads `mediaIds[i]` like `answer[i]` (D1). Tests: web-student-content/R4-S20 (a unit test of `answerProblem` in `api/studentLessons.test.ts` and the frame test over a stub entry in `ui/LessonItemView.test.tsx` or where R4-S10 and R4-S17 are proven); the existing cases stay.
 - [ ] 1.5 Run lint, format check, `VITEST_MAX_WORKERS=4` unit tests of the touched files, build and `scripts/check-scenario-coverage.sh`.
 
 ## 2. The existing tests that count, list or use the types (web-content-items R2, R7, R12, R13; web-course-students R6; the D7 requirements)

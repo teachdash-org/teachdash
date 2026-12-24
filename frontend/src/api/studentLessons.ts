@@ -178,7 +178,8 @@ export async function deleteLessonAnswers(
 }
 
 // The codes of a 400 by where they belong: the item's `answer` itself, and each unit
-// `answer[i]` by its index (design.md decision 3).
+// `answer[i]` or `mediaIds[i]` by its index (design.md decision 3; a photo answer's `mediaIds[i]`
+// is read exactly as `answer[i]`).
 export type AnswerProblem = {
   answer: string[]
   units: Record<number, string[]>
@@ -191,7 +192,7 @@ export function answerProblem(error: ApiError): AnswerProblem {
       problem.answer.push(code)
       continue
     }
-    const match = /^answer\[(\d+)\]$/.exec(field)
+    const match = /^(?:answer|mediaIds)\[(\d+)\]$/.exec(field)
     if (match) {
       const index = Number(match[1])
       ;(problem.units[index] ??= []).push(code)

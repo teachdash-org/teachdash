@@ -756,7 +756,8 @@
     "placeholder": {
       "theory": "Theory text goes here.",
       "free-text": "Write the task for students here.",
-      "voice-recording": "Describe what students should record."
+      "voice-recording": "Describe what students should record.",
+      "photo-answer": "Describe what students should photograph."
     },
     "editor": {
       "label": "Item",
@@ -1640,6 +1641,69 @@
       },
       "result": {
         "sent": "Sent recording"
+      }
+    },
+    "photoAnswer": {
+      "promptLabel": "Task",
+      "maxPhotosLabel": "Number of photos",
+      "maxPhotosHint": "The most photos a student can send, from {{min, number}} to {{max, number}}.",
+      "errors": {
+        "prompt": {
+          "REQUIRED": "Enter the task.",
+          "TOO_LONG": "The task is longer than {{max, number}} characters. Shorten it."
+        },
+        "maxPhotos": {
+          "REQUIRED": "Choose the number of photos.",
+          "INVALID_FORMAT": "Choose a number of photos from {{min, number}} to {{max, number}}."
+        },
+        "unsupported": "This file cannot be read as a photo. Remove it and choose a JPEG, PNG or WebP file.",
+        "tooLarge": "This photo is larger than {{limit}}. Remove it and choose a smaller one.",
+        "tooLargeNoLimit": "This photo is too large. Remove it and choose a smaller one.",
+        "quota": "There is no space left for your answer files. Tell your teacher.",
+        "network": "The connection was lost. The photo was not uploaded. Press “{{retry}}”.",
+        "generic": "The photo could not be uploaded. Press “{{retry}}”.",
+        "invalid": "This photo is no longer valid. Remove it and add it again.",
+        "loadFailed": "This photo could not be shown."
+      },
+      "view": {
+        "previewButton": "Take or choose a photo",
+        "take": "Take a photo",
+        "choose": "Choose from device",
+        "count": "Photos: {{n, number}} of {{max, number}}",
+        "limitReached": "You added the most photos this item allows. Remove one to add another.",
+        "extra_one": "{{count}} photo was added. The other files did not fit.",
+        "extra_other": "{{count}} photos were added. The other files did not fit.",
+        "overLimit_one": "The teacher lowered the number of photos. Remove {{count}} photo to send again.",
+        "overLimit_other": "The teacher lowered the number of photos. Remove {{count}} photos to send again."
+      },
+      "tile": {
+        "name": "Photo {{n}}",
+        "preparing": "Preparing photo {{n}}…",
+        "uploading": "Uploading photo {{n}}…",
+        "progress": "Upload progress: photo {{n}}",
+        "uploaded": "Uploaded",
+        "remove": "Remove photo",
+        "removeNamed": "Remove photo {{n}} of {{total}}",
+        "cancelNamed": "Cancel: photo {{n}}",
+        "retryNamed": "Try again: photo {{n}}"
+      },
+      "answerErrors": {
+        "REQUIRED": "Add at least one photo, then send.",
+        "BUSY": "Wait until every photo is uploaded, then send.",
+        "FAILED": "Some photos were not uploaded. Try again or remove them, then send.",
+        "FAILED_FINAL": "Some photos cannot be uploaded. Remove them, then send."
+      },
+      "announce": {
+        "added_one": "{{count}} photo added.",
+        "added_other": "{{count}} photos added.",
+        "limit": "Photo limit reached.",
+        "removed": "Photo removed. {{n}} of {{max}} photos.",
+        "allUploaded": "All photos are uploaded.",
+        "failed": "Photo {{n}} was not uploaded."
+      },
+      "result": {
+        "label": "Sent photos",
+        "open": "Photo {{n}} of {{total}}: open full size (opens in a new tab)"
       }
     },
     "link": {
