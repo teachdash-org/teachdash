@@ -2,8 +2,8 @@
    height of the window like the tree pane and scrolling its own content. It is the `editor`
    size container of the two-column layout, and its scrolling reserves the sticky footer's row
    and divider (WCAG 2.4.11, design.md decision 9), plus `--space-adjacent`: Chromium can land
-   a scrolled field up to 1.3px past the reserved edge, and its focus scroll of a textarea
-   ignores `scroll-margin`. */
+   a scrolled field a few pixels past the reserved edge (1.3px to 2.5px measured), and the focus
+   scroll of a textarea follows its caret, so a `scroll-margin` on the field does not help. */
 .pane {
   container: editor / inline-size;
   position: sticky;
