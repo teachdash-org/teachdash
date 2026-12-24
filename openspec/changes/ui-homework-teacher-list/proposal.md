@@ -65,6 +65,10 @@ Both Routine.
 - **D25** (F15; extends D23 to the 404 path of D9) The rule of D23 holds on the 404 path of an item `DELETE` too: when the homework read after that 404 lacks an unmarked item, the save stops with the alert of D15 and sends no further `DELETE`.
 - **D26** (F16; refines D17) After the list read that follows a write, focus moves to the `h1` only when it is still on the target row's control or on `<body>`; a teacher who moved it elsewhere keeps it.
 
+### During the code phase, decided by the main agent on the engineer's delegation
+
+- **D27** (Routine; refines D22) `ui/Text` gets an additive `noMargin` prop, so that the overdue line (`Text strong`) adds no gap inside a table row. No token and no existing caller changes.
+
 ## Research
 
 One angle: the UI of the list, the two dialogs and the link (`frontend-researcher`). Conclusion: buildable in the frontend only with existing components and tokens (a `DataTable` list page, a form dialog with deferred item removal, a confirmation dialog); only `web-course-students` R3 and R4 become untrue; no new token, dependency, icon or `.agents/design/` edit; no blocking backend gap. No other angle was agreed.
@@ -89,7 +93,7 @@ None.
 
 ## Impact
 
-- Frontend only: a route, a page, two dialogs, functions in `api/homework.ts`, `teacherHomework.*` strings, the link on `StudentLessonsPage`, an additive `aria-describedby` prop on `ui/Button`.
+- Frontend only: a route, a page, two dialogs, functions in `api/homework.ts`, `teacherHomework.*` strings, the link on `StudentLessonsPage`, additive props on `ui/Button` (`aria-describedby`) and `ui/Text` (`noMargin`).
 - No backend, database, dependency, token or design-source change. `web-homework` is already in `FRONTEND_CAPABILITIES`.
 - Existing tests of the lessons page change (D13).
 

@@ -135,7 +135,7 @@ One-letter Russian words take U+00A0 after them (design-code Copy). A visible "R
 
 ### Components and tokens
 
-Reused: `Page layout="full"`, `PageHeader`, `BackLink`, `PageContent`, `TextLink`, `Text`, `DataTable` (shape `primary-secondary-secondary-fit`), `StatusBadge`, `ButtonRow`, `Button`, `ErrorWithRetry`, `StatusMessage`, `Dialog`, `DialogActions`, `Form`, `TextInput` (native date), `TextArea`, `useSubmit`, the field-error hook, `useLeaveGuardRegistration`. Changed, additive (D22): `ui/Button` gets the prop `ariaDescribedBy` (sets `aria-describedby`; no caller changes) with a `Button` test. The overdue line is the existing `Text strong` (body colour, weight 600); no `DataTable` change. New: the page, the two dialogs and a CSS module for the dialog's item list. Tokens: existing only; new tokens: none.
+Reused: `Page layout="full"`, `PageHeader`, `BackLink`, `PageContent`, `TextLink`, `Text`, `DataTable` (shape `primary-secondary-secondary-fit`), `StatusBadge`, `ButtonRow`, `Button`, `ErrorWithRetry`, `StatusMessage`, `Dialog`, `DialogActions`, `Form`, `TextInput` (native date), `TextArea`, `useSubmit`, the field-error hook, `useLeaveGuardRegistration`. Changed, additive (D22): `ui/Button` gets the prop `ariaDescribedBy` (sets `aria-describedby`; no caller changes) with a `Button` test. The overdue line is the existing `Text strong` (body colour, weight 600) with the additive prop `noMargin` (D27); no `DataTable` change. New: the page, the two dialogs and a CSS module for the dialog's item list. Tokens: existing only; new tokens: none.
 
 ### Visual plan
 
