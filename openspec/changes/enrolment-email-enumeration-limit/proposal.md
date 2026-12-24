@@ -40,6 +40,15 @@ Neither the single nor the bulk endpoint bounds these refused lookups.
   unchanged.
 - **D9** (same basis): out of scope are other endpoints that may answer `EMAIL_TAKEN` (for example a student email
   correction); the critic may raise them as a follow-up.
+- **D10** (pass 1, decided by the tests orchestrator on the engineer's delegation): no stubs and no migration; the
+  tests set the new properties only through `@TestPropertySource`. R19-S10 passes in pass 1 as a guard (a deactivated
+  teacher already gets 401; its setup spends the budget, so a limiter placed before the auth check would fail it); it
+  is not counted in `red` and needs no follow-up issue (reviewer-1 F2). The extra "and ... 429" steps after the THEN
+  lines of R19-S1, S5, S7 and S12 add assertions, weaken nothing, and stay (reviewer-1 F3, no follow-up issue). R19-S1
+  has its own test class with a budget of 3 (reviewer-1 F1). The R19-S12 test also shows the student's calls count
+  nothing (spec-critic-2 F8). Gradle ran in the local `eclipse-temurin:25-jdk` container with the Docker socket
+  mounted and `TESTCONTAINERS_HOST_OVERRIDE=host.docker.internal`, as in PR #1042 (no local JDK). No existing test
+  changed.
 
 ## Research
 
