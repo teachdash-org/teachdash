@@ -27,7 +27,7 @@ Slice run: Vitest for the new page, `SetPasswordPage` and `JoinPage`, then targe
 - [x] 3.2 The test-runner runs the full suite on desktop-chromium, phone-chrome and phone-safari (the one failure, [web-client/R43-S9] on phone-safari, was a test-only Tab issue; fixed, `verifyEmail` and `joinFrame` rerun on all three)
 - [x] 3.3 Final shots of the shot list (`design.md`), by `.agents/zshots.md`
 - [x] 3.4 PR "Live check" block from the live-check items, with `scripts/flow/pr-block live-check`
-- [ ] 3.5 PR-level reviews: visual review of the shots and live-check items
+- [x] 3.5 PR-level reviews: visual review of the shots and live-check items
 
 ## Workflow follow-up
 
