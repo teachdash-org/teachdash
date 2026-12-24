@@ -30,6 +30,9 @@ Unattended run (orchestrator mode). Sources: `.agents/reports/ui-mail-links-admi
 - **D15 (engineer must look: changed existing test)** The Send again busy key `mailedLink.sending` is added to `BUSY_KEYS` in `busyLabels.test.ts`, an extension of an existing test.
 - **D16 (routine)** A 409 `TARGET_ACCOUNT_DEACTIVATED` answer to Send again shows the translated error with no Try again and removes Send again (Close only), as R5 gives no resend to a deactivated teacher; fixed in this PR, not in an issue (R8-S16).
 - **D17 (routine)** The spec critic's F12 (low, wording at `design.md:65`) is fixed in the code phase: the notice is announced by the page-level announcement region, not its own (frontend-spec-critic-3).
+- **D18 (engineer must look: changed existing test)** `copyRules.test.ts` (web-client R15-S5) lists `mailedLink.text` among the ru keys with a number and unit («7 дней», non-breaking space); the new key needs it. Checked by a fresh reviewer: no weakening (reviewer-1).
+- **D19 (engineer must look: changed existing test)** The `statusRegion()` helper of `AdminTeachersPage.test.tsx` asserts the two page-level status regions (the new announcement region, D3) and returns the first; its callers (R6-S8, S9, S19, S22, S25) keep their assertions (reviewer-1).
+- **D20 (engineer must look: changed existing test)** The R29-S5 title in `busyLabels.test.ts` drops the count ("The busy labels exist ..."), as `BUSY_KEYS` now has 14 keys (D15; reviewer-1 F1).
 - **Overlap check (2026-12-24).** Open PRs #1026, #1021, #1020, #1019, #1016 and #997 carry no `web-admin-teachers` delta.
 
 ## Research
