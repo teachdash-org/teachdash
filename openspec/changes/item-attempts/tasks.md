@@ -24,8 +24,8 @@ One test per new scenario; update existing tests only as design D8 says. Precond
 
 ## 4. Answers side (backend)
 
-- [ ] 4.1 Counter, redo read and refusal in the upsert (design D3); verified by `answers/R19-S1`..`R19-S14`
-- [ ] 4.2 Reveal and the entry properties (design D4); verified by `answers/R20-S1`..`R20-S4`, `answers/R8-S1`, `R9-S1`, `homework/R4-S8`, `R7-S1`
+- [x] 4.1 Counter, redo read and refusal in the upsert (design D3); verified by `answers/R19-S1`..`R19-S14`
+- [x] 4.2 Reveal and the entry properties (design D4); verified by `answers/R20-S1`..`R20-S4`, `answers/R8-S1`, `R9-S1`, `homework/R4-S8`, `R7-S1`
 - [ ] 4.3 Mutation checks, each alone, must fail the named test at its THEN, then reverted and never committed; record command and failure
   - setter without `lockItem` (plain read of the item): `answers/R19-S10`
   - setter without `lockForWrite`: `items/R12-S7`, `R12-S8`

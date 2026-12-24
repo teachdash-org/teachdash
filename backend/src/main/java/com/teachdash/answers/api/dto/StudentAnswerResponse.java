@@ -21,7 +21,9 @@ public record StudentAnswerResponse(
 		String comment,
 		Instant commentedAt,
 		PreviousReview previous,
-		boolean locked) {
+		boolean locked,
+		int attempts,
+		Integer maxAttempts) {
 
 	public static StudentAnswerResponse from(StudentAnswer a) {
 		return new StudentAnswerResponse(
@@ -36,6 +38,8 @@ public record StudentAnswerResponse(
 				a.comment(),
 				a.commentedAt(),
 				a.previous(),
-				a.locked());
+				a.locked(),
+				a.attempts(),
+				a.maxAttempts());
 	}
 }
