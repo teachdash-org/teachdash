@@ -29,6 +29,18 @@ Decided by the main agent on the engineer's delegation:
 20. D-B1 (#957): no announcement when the `h1` text changes after the load.
 21. The follow-up of decision 18 is a comment on the open issue #695 (same root cause), not a new issue. The open issue #612 (pending focus tied to a render) stays separate.
 
+Decided by the main agent on the engineer's delegation (the open questions of the first draft and the findings of the spec critic):
+
+22. #954 in select mode: focus on the removed row's checkbox goes to the next row's checkbox, else the previous one's, else "Cancel selection" ("Add item" is hidden there; web-homework does the same). Its wording is replaced by 24.
+23. #963: the editor's own "Remove row?" dialog is closed by the switch (as today, nothing is removed); focus that was in it follows the fallback of decision 17: Title, else heading. This narrows the "or in a dialog" of 17: dialogs of the page that stay open across the switch keep their focus.
+24. Replaces the wording of 22: the next enabled checkbox, else the previous enabled one, else "Cancel selection". The "Selected: N" announcement may change when a ticked item leaves.
+25. #962: every late part or item answer (create, save, move, delete, rename) after the lesson is found gone returns early after its guard release: no announcement, no address change, no reload, no focus move.
+26. #953: "Close item" after a Save 404 when the part has already left the page sends no request and shows no "This part no longer exists"; it closes and focuses the neighbour part, as the part case does.
+27. The first run of R1-S46 uses a theory item.
+28. "Else its heading" leaves the scenario (it stays as the last fallback in the code, with a unit test); the outside-focus run uses a control that exists on both sides of 64rem, with one behaviour per scenario.
+29. Live-check item 6 names account, locale and state.
+30. The rows that other list answers remove under focus or keep stale exist on main: a follow-up issue of their own (#1030), in milestone 14 Teaching comfort.
+
 Research angles (agreed by the main agent on the delegation):
 
 - frontend-researcher-1, the gone paths and late answers (#953, #954, #955, #962, #964): all five are still on main 7b340ff4a; small shared pieces fix them; web-content-items R2 and R3 can stay unmodified and no ADDED requirement is needed.
@@ -56,7 +68,7 @@ None.
 
 ### Modified Capabilities
 
-- `web-content-items`: R1 (R1-S38 changed, R1-S43 to R1-S47 new), R8 (R8-S35 changed, R8-S38 and R8-S39 new), R21 (R21-S11 new).
+- `web-content-items`: R1 (R1-S38 changed, R1-S43 to R1-S49 new), R8 (R8-S35 changed, R8-S38 and R8-S39 new), R21 (R21-S11 new).
 - `web-content-structure`: R9 (R9-S44 new).
 
 No ADDED requirement.
@@ -71,4 +83,5 @@ Frontend only: `frontend/src/pages/LessonPage.tsx`, `pages/useItems.ts`, `pages/
 - Keeping one mounted editor across the switch.
 - The student lesson page's title order (web-student-content R3-S7).
 - #612 (pending focus tied to a render).
+- Focus on a control outside the editor that the 64rem switch itself removes (an outline row, the tree).
 - A parts list answer that drops a part with no open unsaved item: no message and no focus handling is added.

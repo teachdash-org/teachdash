@@ -279,7 +279,7 @@ The lesson page SHALL show each part's items as rows under its head, the item co
 - **AND** in a further run the window is narrowed to 360 CSS px before "Close item" is pressed: the outline is then shown with focus on the same target
 - **AND** in a further run the state of R8-S19 came from a Save answered 404, with the row of B kept, and the answer of "Try again" then no longer holds B: "Close item" acts as R8-S20 says, except that focus goes to the row of C by the rule above, not to the first row
 - **AND** in further runs a parts list answer (the "Try again" of the alert of web-content-structure/R12-S8) no longer holds "Words": "Close item" moves focus to the head of "Dialogues", the next part still listed; when "Dialogues" is gone too, to the head of "Vocabulary"; when no part is left, to "Add part"; never to `<body>`
-- **AND** in a further run the parts answer removes "Words" after the state of R8-S19 came from a Save answered 404: after "Close item" focus is likewise on the head of "Dialogues"
+- **AND** in a further run the parts answer removes "Words" after the state of R8-S19 came from a Save answered 404: after "Close item" focus is likewise on the head of "Dialogues" (else the previous part's head, else "Add part"), the selection and `?item` are cleared, no request is sent and no alert "This part no longer exists" is shown
 
 #### Scenario: web-content-items/R1-S44 A create in the part takes the alert "This item no longer exists" away
 - **GIVEN** at 80rem and wider the alert "This item no longer exists. The list has been updated." above the rows of "Vocabulary" (R3-S13)
@@ -297,18 +297,27 @@ The lesson page SHALL show each part's items as rows under its head, the item co
 - **AND** an items list answer of another part leaves the alert of "Vocabulary" where it is
 
 #### Scenario: web-content-items/R1-S46 The editor keeps focus and the caret when the window crosses 64rem
-- **GIVEN** the lesson page at 1100 CSS px with an item open and focus in its field "Title (optional)", the caret in the middle of the typed text; in a second run the same started at 1000 CSS px
+- **GIVEN** the lesson page at 1100 CSS px with a theory item, its text holding no media, open and focus in its field "Title (optional)", the caret in the middle of the typed text; in a second run the same started at 1000 CSS px
 - **WHEN** the window is narrowed to 1000 CSS px, and in the second run widened to 1100 CSS px
 - **THEN** in both runs focus is on the field "Title (optional)" of the editor, which holds the same typed text with the caret at the same place, never on `<body>`
-- **AND** no request is sent and no dialog opens
+- **AND** in these two runs no request is sent and no dialog opens
 - **AND** in further runs, in both directions, focus stays on the same control: the textarea "Text" with the same text range selected; the "Left" field of the second pair of a matching item, not of the first; the head's "Up" and "Delete"; the editor's heading; and "Close item" in the state of R8-S19
 
 #### Scenario: web-content-items/R1-S47 A control that the switch removes hands focus to the Title field
 - **GIVEN** an audio item open at 1100 CSS px with "Replace" pressed and focus on "Keep the current audio"
 - **WHEN** the window is narrowed to 1000 CSS px, so the editor is shown again without that button
-- **THEN** focus is on the field "Title (optional)" (else, when the editor shows no such field, on its heading), never on `<body>`
-- **AND** in a second run focus is on a row of the outline, outside the editor, when the window is narrowed: the page moves no focus to a control of the editor
-- **AND** in a third run the "Discard changes?" dialog is open with focus in it: focus stays in the dialog, and closing it places focus as R8-S11 says
+- **THEN** focus is on the field "Title (optional)", never on `<body>`
+- **AND** in a second run a numeric item with two questions has the dialog "Remove question 2?" open with focus on "Keep question": after the switch the dialog is gone, both questions are still there, and focus is on the field "Title (optional)"
+
+#### Scenario: web-content-items/R1-S48 Focus outside the editor stays where it is across 64rem
+- **GIVEN** an item open at 1100 CSS px and focus on the link "Skip to main content", which the page has at both widths; in a second run the same started at 1000 CSS px
+- **WHEN** the window is narrowed to 1000 CSS px, and in the second run widened to 1100 CSS px
+- **THEN** focus stays on that link: the page moves no focus to a control of the editor
+
+#### Scenario: web-content-items/R1-S49 A dialog open across 64rem keeps its focus
+- **GIVEN** an item with unsaved changes at 1100 CSS px and the "Discard changes?" dialog open with focus in it
+- **WHEN** the window is narrowed to 1000 CSS px
+- **THEN** the dialog stays open with focus in it, and closing it places focus as R8-S11 says
 
 ### Requirement: R8 Saving an item, leaving with unsaved changes and the student preview
 
@@ -555,7 +564,7 @@ A registered type's editor SHALL keep changes only on Save: a footer with Save, 
 - **THEN** the press opens the "Discard changes?" dialog of R8-S10, since the changes count as unsaved until the Save answers 200, and "Discard changes" leaves as R8-S22 (C selected, focus on the row of C) or R8-S26 (the outline, focus on the row of B) says
 - **AND** on the 200 only B's row changes: it shows "Hello!", and choosing B again shows the title and text of the answer with the note "Saved" and a next Save sending `"version": 4`; nothing is announced, no banner is shown and focus stays where the leave put it
 - **AND** in the further runs with 409, 500 and 400 the answer is dropped: no banner, no field error, no list request and no focus change, and the open item or the outline is unchanged; a 401 still runs the session-ended flow of web-auth R6 (R8-S21)
-- **AND** in the further run with 404, B not having been opened again, B's row leaves "Vocabulary" and the count reads "2 items", with no banner, no alert above the rows, nothing announced and no list request; the selection, `?item` and the open item are unchanged, and focus stays where it is unless it is on B's row (R8-S38), as it is in the second run
+- **AND** in the further run with 404, B not having been opened again, B's row leaves "Vocabulary" and the count reads "2 items", with no banner, no alert above the rows, nothing announced (in select mode the count aside, R8-S38) and no list request; the selection, `?item` and the open item are unchanged, and focus stays where it is unless it is on B's row (R8-S38), as it is in the second run
 - **AND** the same holds for the list request after a 409 when the teacher leaves while it runs: its answer only updates the rows
 - **AND** "Keep editing" in place of "Discard changes" keeps B open, and the answer then acts on B as R8-S5 and R8-S14 to R8-S19 say
 - **AND** in a further run the `PATCH` answers (200, 409, 500 or 404, one per run) while the "Discard changes?" dialog opened by the press is still open: the answer acts on B as R8-S5 and R8-S14 to R8-S19 say (its row, its version, its note, its banner) but moves no focus while the dialog is open, and neither does the answer of the list request that follows a 409 (R8-S15, R8-S18), so focus stays in the dialog; the dialog stays open, and "Keep editing" and "Discard changes" then act as R8-S11 and R8-S22 (R8-S26 in the second run) say
@@ -579,6 +588,8 @@ A registered type's editor SHALL keep changes only on Save: a footer with Save, 
 - **THEN** the row of B leaves, the count reads "2 items", and focus is on the row of C, the next row, never on `<body>`, with no banner, no announcement and no list request
 - **AND** when B is the last row, focus is on the row of A, the previous one; when B is the only item, the part shows the empty text of R1-S7 with "0 items" and focus is on its "Add item"
 - **AND** in a further run at 80rem and wider the teacher chose C, discarding B's changes, and then moved focus back to the row of B: the 404 removes the row and moves focus to the row of C likewise, with C still selected
+- **AND** in further runs at 80rem and wider the items are A, B, C and D, gap-fill except the theory item C, and the teacher pressed "Select" while the Save was held, discarding B's changes, ticked B and left focus on its checkbox: the 404 removes the row and moves focus to the checkbox of D, the next enabled one of the part, past the disabled one of C; when no later checkbox of the part is enabled, to that of A, the previous enabled one; when the part has no other enabled checkbox, to "Cancel selection"; never to `<body>`
+- **AND** in these runs the count goes from "Selected: 1" to "Selected: 0", which the live region may say; nothing else is announced
 
 #### Scenario: web-content-items/R8-S39 A late 404 changes nothing when the same item is open again
 - **GIVEN** at 80rem and wider the Save of B held and B deleted in another tab, the teacher having chosen C, discarding B's changes, and then B again, so B is open with its saved title and text
