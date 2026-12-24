@@ -19,7 +19,7 @@ Frontend only: no "Failing tests" section and no test review. Tests and code are
 
 - [x] 3.1 Run lint, format check, the design-token check and `VITEST_MAX_WORKERS=4` unit tests of `TeacherComment` and the student pages; `scripts/check-scenario-coverage.sh`.
 - [x] 3.2 Targeted Playwright `studentVerdict` with `--workers=2` on `desktop-chromium` and the phone-safari (WebKit) project.
-- [ ] 3.3 Merge `origin/main` (merge rule), then the full Vitest run through `lockf -k /tmp/teachdash-unit.lock` and the full 3-project Playwright run through `lockf -k /tmp/teachdash-e2e.lock` in the background.
+- [x] 3.3 Merge `origin/main` (merge rule; not needed: `origin/main` had not moved at the check before the full runs, D8), then the full Vitest run through `lockf -k /tmp/teachdash-unit.lock` and the full 3-project Playwright run through `lockf -k /tmp/teachdash-e2e.lock` in the background.
 
 ## 4. Shots and live check
 
