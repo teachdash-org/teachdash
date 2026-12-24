@@ -70,6 +70,7 @@ Both Routine.
 - **D27** (Routine; refines D22) `ui/Text` gets an additive `noMargin` prop, so that the overdue line (`Text strong`) adds no gap inside a table row. No token and no existing caller changes.
 - **D28** (Routine) The title of `ui/Dialog` gets `overflow-wrap: anywhere`, so that a homework title of one long word wraps in the delete dialog on a phone (R6-S3). It applies to every dialog title and changes only a word wider than the dialog.
 - Overlap check at the merge of `main` (2026-12-24): `main` did not change `web-course-students` or `web-homework`; the only open PR on them is #1019 (`web-course-students` R6). None.
+- **D29** (Routine) The full run on 34e80e72 had 2 failures, both phone-safari, in specs and dialogs this change does not touch: `web-homework` R2-S3 (`homeworkSelect.spec.ts:314`, the instruction text lost in the "Add to homework" dialog; 2 of 30 on repeat, cause not known) and `web-content-structure` R2-S12 (`courses.spec.ts:190`, known, passed alone). Both are added to #817, not fixed here. The new specs of this change passed 72 of 72 on phone-safari with `--repeat-each=6`.
 
 ## Research
 
