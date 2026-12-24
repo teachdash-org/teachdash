@@ -421,6 +421,8 @@ test("[web-homework/R18-S3] The count links come before the row's buttons by key
     fill(en.students.remove.actionFor, name),
   ]
   const stops = [
+    en.students.joinLink.open,
+    en.students.add,
     'Speaking club: 1, homework waiting, Anna Smith',
     'English B1: 2, homework waiting, Anna Smith',
     ...buttons('Anna Smith'),
@@ -435,10 +437,8 @@ test("[web-homework/R18-S3] The count links come before the row's buttons by key
     await expect(table.getByRole('link')).toHaveCount(3)
 
     // when the teacher tabs from the header through the table
-    await page
-      .getByRole('main')
-      .getByRole('button', { name: en.students.add, exact: true })
-      .focus()
+    // the h1 stands before the total, so the walk passes it
+    await page.getByRole('main').getByRole('heading', { level: 1 }).focus()
     const seen: string[] = []
     for (let step = 0; step < stops.length; step += 1) {
       await page.keyboard.press(tabKey(browserName))
@@ -450,7 +450,7 @@ test("[web-homework/R18-S3] The count links come before the row's buttons by key
   }
 
   // and Enter opens the homework page of the focused link's course and student
-  const link = page.getByRole('link', { name: stops[1], exact: true })
+  const link = page.getByRole('link', { name: stops[3], exact: true })
   await link.focus()
   const homework = page.waitForRequest((request) =>
     request.url().includes('/api/teacher/courses/c2/students/1/homework'),

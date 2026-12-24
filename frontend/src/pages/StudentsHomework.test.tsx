@@ -704,6 +704,30 @@ test.each([
   },
 )
 
+test('[web-homework/R17-S12] Only the newest count answer counts: with none yet, the older one fails first', async () => {
+  // given two pending count requests and no counts yet
+  const count = held()
+  backend({
+    [LIST]: () => page([anna]),
+    [COUNTS]: count.handler,
+    [RESET]: newLink,
+  })
+  open()
+  await screen.findByText('Anna Smith')
+  await reload()
+
+  // when
+  await count.release(problem(500, 'INTERNAL_ERROR'), 0)
+  await flush()
+
+  // then no line while the newer one is pending
+  expect(failureLine()).toBeNull()
+  await count.release(json(counts(2)), 1)
+  await screen.findByRole('link', { name: linkName(2) })
+  expect(headerTotal()).toBe('Homework waiting: 2')
+  expect(failureLine()).toBeNull()
+})
+
 test('[web-homework/R17-S12] A count answer after the page is left changes nothing', async () => {
   // given a pending count request
   const count = held()
