@@ -15,8 +15,8 @@
   overflow-wrap: anywhere;
 }
 
-/* The head's quiet buttons on a row of their own, left-aligned and wrapping; empty, it keeps
-   the height of a control. Below 64rem it is the first row under the title bar, inside the
+/* The head's quiet buttons on a row of their own, left-aligned and wrapping, at least the
+   height of a control. Below 64rem it is the first row under the title bar, inside the
    outline's gutters (the body's top padding is the gap below it). */
 .actions {
   display: flex;
@@ -25,6 +25,15 @@
   min-block-size: var(--control-height);
   margin-block-start: var(--space-block);
   padding-inline: var(--space-group);
+}
+
+/* The stand-ins of the head's buttons while they cannot be shown. */
+.unseen {
+  visibility: hidden;
+}
+
+.unseenLabel::before {
+  content: attr(data-label);
 }
 
 /* Here the row's gutter is its own padding, so Button's .startEdge shift comes out of it: a

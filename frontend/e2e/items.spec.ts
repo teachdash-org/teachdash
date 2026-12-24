@@ -8268,6 +8268,10 @@ test('[web-content-items/R14-S1] The first link is the first stop of the part li
   await page.keyboard.press('Tab')
   await expect(previewLink(page)).toBeFocused()
   await page.keyboard.press('Tab')
+  await expect(
+    page.getByRole('button', { name: en.homeworkSelect.start, exact: true }),
+  ).toBeFocused()
+  await page.keyboard.press('Tab')
 
   // then the link is the next stop, shown with a focus ring over the top of the first head
   await expect(link).toBeFocused()
@@ -8307,6 +8311,7 @@ test('[web-content-items/R14-S2] Enter on the first link focuses the editor head
     const heading = editorOf(page).getByRole('heading', { level: 2 })
     const link = skipLinksOf(page).first()
     await renameLesson(page).focus()
+    await page.keyboard.press('Tab')
     await page.keyboard.press('Tab')
     await page.keyboard.press('Tab')
     await expect(link).toBeFocused()
@@ -8502,7 +8507,7 @@ test('[web-content-items/R14-S6] No skip link without an editor head to go to', 
   const stops = async () => {
     await renameLesson(page).focus()
     const names: string[] = []
-    for (let step = 0; step < 13; step++) {
+    for (let step = 0; step < 14; step++) {
       await page.keyboard.press('Tab')
       names.push(
         await page.evaluate(() => {
@@ -8593,6 +8598,7 @@ test('[web-content-items/R14-S7] The links stay while the selected item is gone'
   await renameLesson(page).focus()
   await page.keyboard.press('Tab')
   await page.keyboard.press('Tab')
+  await page.keyboard.press('Tab')
   await expect(skipLinksOf(page).first()).toBeFocused()
 
   // and Enter focuses the head's title, with the banner and "Close item" unchanged
@@ -8620,6 +8626,7 @@ test('[web-content-items/R14-S7] The links stay while the selected item is gone'
   // then the first link is there and the second is not
   await expect(skipLinksOf(page)).toHaveCount(1)
   await renameLesson(page).focus()
+  await page.keyboard.press('Tab')
   await page.keyboard.press('Tab')
   await page.keyboard.press('Tab')
   await expect(skipLinksOf(page).first()).toBeFocused()

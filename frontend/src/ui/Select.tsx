@@ -21,6 +21,7 @@ export function Select({
   flush,
   icon,
   hint,
+  reserveHint,
   hintId,
   describedBy,
 }: {
@@ -51,6 +52,8 @@ export function Select({
   icon?: IconName
   // A muted line under the control, the select's description.
   hint?: string
+  // Keeps the hint's line while there is no hint, so a hint that comes and goes moves nothing.
+  reserveHint?: boolean
   // The id of the hint, for another control that shares it as its description.
   hintId?: string
   // The id of a hint shown elsewhere that also describes this select.
@@ -113,8 +116,11 @@ export function Select({
           </span>
         ) : null}
       </div>
-      {hint ? (
-        <p id={ownHintId} className={styles.hint}>
+      {hint || reserveHint ? (
+        <p
+          id={hint ? ownHintId : undefined}
+          className={`${styles.hint} ${reserveHint ? styles.reserved : ''}`}
+        >
           {hint}
         </p>
       ) : null}

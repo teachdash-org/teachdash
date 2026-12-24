@@ -150,3 +150,43 @@ test('[web-client/R13-S6] A select with an icon renders it outside the arrow, hi
   expect(plain.parentElement?.querySelector('[data-select-icon]')).toBeNull()
   expect(plain.className).not.toContain(styles.selectWithIcon)
 })
+
+test('optionLang sets the lang of the options it names, and of no other', () => {
+  render(
+    <Select
+      label="Homework"
+      value="a"
+      onChange={() => {}}
+      options={['a', 'b']}
+      optionLang={{ b: 'ru' }}
+    />,
+  )
+  expect(screen.getByRole('option', { name: 'a' }).getAttribute('lang')).toBe(
+    null,
+  )
+  expect(screen.getByRole('option', { name: 'b' }).getAttribute('lang')).toBe(
+    'ru',
+  )
+})
+
+test('a reserved hint keeps its line and describes nothing while empty', () => {
+  const view = (hint?: string) => (
+    <Select
+      label="Homework"
+      value="new"
+      onChange={() => {}}
+      options={['new']}
+      hint={hint}
+      reserveHint
+    />
+  )
+  const { container, rerender } = render(view())
+  const select = screen.getByLabelText('Homework')
+  const line = container.querySelector('p')!
+  expect(line.className).toContain(styles.reserved)
+  expect(line.textContent).toBe('')
+  expect(select.getAttribute('aria-describedby')).toBeNull()
+  rerender(view('Loading…'))
+  expect(select.getAttribute('aria-describedby')).toBe(line.id)
+  expect(line.textContent).toBe('Loading…')
+})
