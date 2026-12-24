@@ -528,11 +528,12 @@ test('[web-item-voice-recording/R2-S2] The ready state shows the task, the limit
   expect(await style(line, 'color')).toBe(
     await resolved(page, 'color', 'var(--color-text-muted)'),
   )
-  if (phone) {
-    const box = await rectOf(record)
-    const panel = await rectOf(item.locator('div[lang] > section'))
-    expect(box.width).toBeGreaterThan(panel.width * 0.85)
-  }
+  // "Record" keeps its natural width at every width, phones included (web-client R27-S9 keeps
+  // the full-width button for the lone submit), and the page does not scroll sideways
+  const box = await rectOf(record)
+  const panel = await rectOf(item.locator('div[lang] > section'))
+  expect(box.width).toBeLessThan(panel.width * 0.6)
+  expect(box.width).toBeGreaterThan(40)
   // nothing was asked for and the focus has not moved into the recorder
   expect(await fakeMic(page)).toMatchObject({ calls: 0, tracks: 0 })
   await expect(record).not.toBeFocused()
@@ -541,6 +542,31 @@ test('[web-item-voice-recording/R2-S2] The ready state shows the task, the limit
       .locator('div[lang] > section')
       .evaluate((el) => el.contains(document.activeElement)),
   ).toBe(false)
+  await noSideScroll(page)
+})
+
+test('[web-item-voice-recording/R2-S2] In Russian the limit lines read in the genitive after «до»', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const seeded = await seedVoice(
+    page,
+    playwright,
+    baseURL,
+    [voiceItem('Первый', 180), voiceItem('Второй', 125)],
+    { lang: 'ru' },
+  )
+  await installFakeMic(page)
+  await openStudentLesson(page, seeded, 'ru')
+  await expect(
+    form(page, 0).getByText('Можно записать до 3 минут.', { exact: true }),
+  ).toBeVisible()
+  await expect(
+    form(page, 1).getByText('Можно записать до 2 минут 5 секунд.', {
+      exact: true,
+    }),
+  ).toBeVisible()
   await noSideScroll(page)
 })
 
@@ -682,6 +708,30 @@ test('[web-item-voice-recording/R2-S6] A granted microphone starts the recording
       .locator('div[lang] > section')
       .evaluate((el) => el.getAnimations({ subtree: true }).length),
   ).toBe(0)
+})
+
+test('[web-item-voice-recording/R2-S6] In Russian the started text reads the limit in the genitive', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const seeded = await seedVoice(
+    page,
+    playwright,
+    baseURL,
+    [voiceItem('Ваша комната')],
+    { lang: 'ru' },
+  )
+  await installFakeMic(page)
+  await page.clock.install()
+  await openStudentLesson(page, seeded, 'ru')
+  await pauseClock(page)
+  await button(page, 'Записать').click()
+  await expect(button(page, 'Остановить')).toBeFocused()
+  await page.clock.runFor(10)
+  await expect(liveOf(page)).toHaveText(
+    'Запись началась. Можно записать до 1 минуты.',
+  )
 })
 
 // What the hidden region of each item wrote, with the empty strings in between.
@@ -1306,6 +1356,13 @@ test('[web-item-voice-recording/R3-S4] A finished upload attaches the recording,
       .locator('audio'),
   ).toHaveCount(1)
   expect(posts).toHaveLength(1)
+  // no instruction of the View is left, and nothing is marked
+  await expect(form(page).locator('[aria-invalid="true"]')).toHaveCount(0)
+  await expect(
+    form(page).getByText(
+      v('en').answerErrors.NOT_ATTACHED.replace('{{use}}', v('en').use),
+    ),
+  ).toHaveCount(0)
 })
 
 test('[web-item-voice-recording/R3-S6] "Send" with no take, and with a take that is not attached, marks the recorder and moves the focus to it', async ({
@@ -1317,6 +1374,7 @@ test('[web-item-voice-recording/R3-S6] "Send" with no take, and with a take that
   await seedOne(page, playwright, baseURL)
   const calls = traceCalls(page)
 
+  await holdMedia(page)
   await button(page, 'Send').click()
   const record = button(page, 'Record')
   await expect(
@@ -1337,6 +1395,20 @@ test('[web-item-voice-recording/R3-S6] "Send" with no take, and with a take that
   ).toBeVisible()
   await expect(use).toHaveAttribute('aria-invalid', 'true')
   await expect(use).toBeFocused()
+
+  // while the upload runs the mark sits on the upload's "Cancel" (the busy button cannot take
+  // the focus), with the same message
+  await use.click()
+  const cancel = button(page, 'Cancel')
+  await expect(cancel).toBeVisible()
+  await button(page, 'Send').click()
+  await expect(cancel).toHaveAttribute('aria-invalid', 'true')
+  await expect(cancel).toBeFocused()
+  await expect(
+    form(page).getByText(
+      v('en').answerErrors.NOT_ATTACHED.replace('{{use}}', v('en').use),
+    ),
+  ).toBeVisible()
   expect(calls.filter((call) => call.startsWith('PUT'))).toEqual([])
 })
 

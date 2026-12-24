@@ -226,6 +226,32 @@ test('[web-item-voice-recording/R2-S2] The ready state shows the limit and "Reco
   expect(onAnswer).not.toHaveBeenCalled()
 })
 
+test.each([
+  [180, 'Можно записать до 3\u00a0минут.'],
+  [125, 'Можно записать до 2\u00a0минут 5\u00a0секунд.'],
+  [60, 'Можно записать до 1\u00a0минуты.'],
+  [21, 'Можно записать до 21\u00a0секунды.'],
+  [1, 'Можно записать до 1\u00a0секунды.'],
+])(
+  '[web-item-voice-recording/R2-S2] In Russian a limit of %s seconds reads in the genitive after «до»',
+  async (limit, line) => {
+    await i18next.changeLanguage('ru')
+    renderView({ content: { ...CONTENT, timeLimitSeconds: limit } })
+    // `getByText` folds a no-break space into a plain one, so the exact text is read off the node
+    const found = screen.getByText(line.replaceAll('\u00a0', ' '))
+    expect(found.textContent).toBe(line)
+  },
+)
+
+test('[web-item-voice-recording/R2-S2] A student View with no usable limit shows no limit line and a Record that cannot be pressed', () => {
+  const { prompt } = CONTENT
+  renderView({ content: { prompt } })
+  expect(screen.queryByText(/You can record up to/)).toBeNull()
+  expect(button('Record').disabled).toBe(true)
+  fireEvent.click(button('Record'))
+  expect(getUserMedia).not.toHaveBeenCalled()
+})
+
 test('[web-item-voice-recording/R2-S2] With a stored answer the Panel adds the note and "Record" starts at once, with no confirmation', async () => {
   getUserMedia.mockReturnValue(new Promise(() => {}))
   renderView({ answer: { mediaId: 'm1' } })
@@ -397,6 +423,19 @@ test('[web-item-voice-recording/R2-S6] A granted microphone starts the recording
     'Recording started. You can record up to 1 minute.',
   )
   expect(screen.getByText('0:12').closest('[aria-live]')).toBeNull()
+})
+
+test('[web-item-voice-recording/R2-S6] In Russian the started text reads the limit in the genitive', async () => {
+  vi.useFakeTimers()
+  await i18next.changeLanguage('ru')
+  GRANTED()
+  renderView()
+  await press('Записать')
+  await settle()
+  pass(1)
+  expect(live().textContent).toBe(
+    'Запись началась. Можно записать до 1\u00a0минуты.',
+  )
 })
 
 test('[web-item-voice-recording/R2-S6] The format falls back to mp4', async () => {

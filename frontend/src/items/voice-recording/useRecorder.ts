@@ -445,7 +445,7 @@ export function useRecorder({
           run.ticker = setInterval(() => tick(run), TICK_MS)
           say(
             translate('items.voiceRecording.announce.started', {
-              time: durationWords(total, translate),
+              time: durationWords(total, translate, true),
             }),
           )
         })

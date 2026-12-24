@@ -17,7 +17,6 @@ import { isBlank } from '../isBlank'
 import type { ViewProps } from '../registry'
 import type { VoiceRecordingAnswer } from './check'
 import { clock, durationWords, pickFormat, type Format } from './format'
-import { DEFAULT_LIMIT } from './limits'
 import type { VoiceRecordingContent } from './project'
 import {
   useRecorder,
@@ -74,11 +73,11 @@ export function VoiceRecordingView({
       {limit === undefined || onAnswer !== undefined ? null : (
         <p className={styles.muted}>
           {t('items.voiceRecording.view.limit', {
-            time: durationWords(limit, t),
+            time: durationWords(limit, t, true),
           })}
         </p>
       )}
-      {onAnswer === undefined ? (
+      {onAnswer === undefined || limit === undefined ? (
         <PreviewRecorder />
       ) : (
         <Recorder
@@ -93,7 +92,9 @@ export function VoiceRecordingView({
   )
 }
 
-// The recorder part of the preview: a natively disabled "Record" and the note under it.
+// The recorder part of the preview: a natively disabled "Record" and the note under it. A
+// student's View with no usable limit shows it too (proposal.md reading 2): no limit line and
+// no usable "Record".
 function PreviewRecorder() {
   const { t } = useTranslation()
   return (
@@ -157,13 +158,13 @@ type Main = 'record' | 'cancel' | 'stop' | 'retry' | 'use' | 'uploadCancel'
 // it comes back to ready with no take (decision 6); `{mediaId}` after an upload and `null`
 // after a confirmed "Record again".
 function Recorder({
-  limit,
+  limit: seconds,
   answer,
   onAnswer,
   disabled,
   errors,
 }: {
-  limit: number | undefined
+  limit: number
   answer: VoiceRecordingAnswer | undefined
   onAnswer: (value: VoiceRecordingAnswer) => void
   disabled: boolean | undefined
@@ -175,10 +176,6 @@ function Recorder({
   // comes back to ready: a confirmed "Record again" clears the second, never the first.
   const [stored] = useState(() => storedOf(answer))
   const reportable = useRef(stored)
-  const seconds =
-    typeof limit === 'number' && Number.isFinite(limit) && limit >= 1
-      ? Math.floor(limit)
-      : DEFAULT_LIMIT
   const {
     state,
     announcement,
@@ -212,21 +209,30 @@ function Recorder({
   // The "Record again" button that opened the confirmation, or `null` when it is closed.
   const [opener, setOpener] = useState<HTMLElement | null>(null)
   // The mark of a failed check lasts until the student's next recorder action or the next change
-  // of state. It is read in the render that gets the new `errors` (their identity), never in an
+  // of state (the phase or the upload's state). It is read in the render that gets the new `errors` (their identity), never in an
   // effect: the frame's layout effect looks for `[aria-invalid="true"]` in that commit.
   const [mark, setMark] = useState({
     errors,
     phase: state.phase,
+    upload: state.upload.tag,
     acted: false,
   })
   let seen = mark
   if (errors !== mark.errors) {
-    seen = { errors, phase: state.phase, acted: false }
+    seen = {
+      errors,
+      phase: state.phase,
+      upload: state.upload.tag,
+      acted: false,
+    }
     setMark(seen)
   }
   const code = codeOf(errors)
   const marked =
-    code !== undefined && !seen.acted && seen.phase === state.phase
+    code !== undefined &&
+    !seen.acted &&
+    seen.phase === state.phase &&
+    seen.upload === state.upload.tag
       ? code
       : undefined
   const acted = () => {
@@ -316,7 +322,7 @@ function Recorder({
           <>
             <p className={styles.muted}>
               {t('items.voiceRecording.view.limit', {
-                time: durationWords(seconds, t),
+                time: durationWords(seconds, t, true),
               })}
             </p>
             {stored === null ? null : (
@@ -324,19 +330,17 @@ function Recorder({
                 {t('items.voiceRecording.view.replaces')}
               </p>
             )}
-            <div className={styles.phoneWide}>
-              <Button
-                ref={recordRef}
-                disabled={disabled}
-                onClick={() => {
-                  acted()
-                  record()
-                }}
-                {...markOf('record')}
-              >
-                {t('items.voiceRecording.record')}
-              </Button>
-            </div>
+            <Button
+              ref={recordRef}
+              disabled={disabled}
+              onClick={() => {
+                acted()
+                record()
+              }}
+              {...markOf('record')}
+            >
+              {t('items.voiceRecording.record')}
+            </Button>
           </>
         ) : null}
         {state.phase === 'asking' ? (

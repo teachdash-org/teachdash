@@ -36,6 +36,9 @@ class FakeRecorder extends EventTarget {
   static isTypeSupported = vi.fn(
     (type: string) => type === 'audio/webm;codecs=opus',
   )
+  static throwOnConstruct = false
+  // The bytes the recorder hands over when it is stopped.
+  static bytesOnStop = 1000
   state: 'inactive' | 'recording' = 'inactive'
   mimeType: string
   start = vi.fn(() => {
@@ -44,11 +47,13 @@ class FakeRecorder extends EventTarget {
   })
   stop = vi.fn(() => {
     this.state = 'inactive'
-    const event = new Event('dataavailable')
-    Object.defineProperty(event, 'data', {
-      value: new Blob([new Uint8Array(1000)]),
-    })
-    this.dispatchEvent(event)
+    if (FakeRecorder.bytesOnStop > 0) {
+      const event = new Event('dataavailable')
+      Object.defineProperty(event, 'data', {
+        value: new Blob([new Uint8Array(FakeRecorder.bytesOnStop)]),
+      })
+      this.dispatchEvent(event)
+    }
     this.dispatchEvent(new Event('stop'))
   })
   constructor(
@@ -56,6 +61,9 @@ class FakeRecorder extends EventTarget {
     options: { mimeType: string },
   ) {
     super()
+    if (FakeRecorder.throwOnConstruct) {
+      throw new DOMException('no', 'NotSupportedError')
+    }
     this.mimeType = options.mimeType
     FakeRecorder.instances.push(this)
   }
@@ -140,6 +148,8 @@ function grantedStream() {
 beforeEach(async () => {
   await setUiLanguage('en')
   FakeRecorder.instances = []
+  FakeRecorder.throwOnConstruct = false
+  FakeRecorder.bytesOnStop = 1000
   FakeXhr.instances = []
   tracks = []
   vi.stubGlobal('MediaRecorder', FakeRecorder)
@@ -759,6 +769,56 @@ test('[web-item-voice-recording/R3-S6] With a stored recording and no new take S
   expect(invalid()).toBeNull()
 })
 
+test('[web-item-voice-recording/R3-S6] An upload that finishes after Send ends the mark, and no instruction is left in the View', async () => {
+  backend()
+  open()
+  await ready()
+  const xhr = await toUploading()
+  fireEvent.click(send())
+  await screen.findByText(SEND_NOT_ATTACHED)
+
+  await act(async () => xhr.created())
+
+  await waitFor(() => expect(screen.getByText(NOTE)).toBeTruthy())
+  expect(screen.queryByText(SEND_NOT_ATTACHED)).toBeNull()
+  expect(invalid()).toBeNull()
+  expect(puts()).toHaveLength(0)
+})
+
+test('[web-item-voice-recording/R3-S6] An upload that fails after Send ends the mark and shows only the upload error', async () => {
+  backend()
+  open()
+  await ready()
+  const xhr = await toUploading()
+  fireEvent.click(send())
+  await screen.findByText(SEND_NOT_ATTACHED)
+
+  await act(async () => xhr.problem(500, 'INTERNAL_ERROR'))
+
+  await screen.findByRole('alert')
+  expect(screen.queryByText(SEND_NOT_ATTACHED)).toBeNull()
+  expect(invalid()).toBeNull()
+})
+
+test("[web-item-voice-recording/R3-S6] In the not-supported state Send marks the recorder's group and moves the focus to it", async () => {
+  backend()
+  vi.stubGlobal('MediaRecorder', undefined)
+  open()
+  const group = await screen.findByRole('group', { name: 'Record' })
+
+  fireEvent.click(send())
+
+  await screen.findByText(SEND_REQUIRED)
+  expect(group.getAttribute('aria-invalid')).toBe('true')
+  expect(group.getAttribute('tabindex')).toBe('-1')
+  expect(group.getAttribute('aria-describedby')).toBe(
+    screen.getByText(SEND_REQUIRED).closest('p')!.id,
+  )
+  expect(invalid()).toBe(group)
+  await waitFor(() => expect(document.activeElement).toBe(group))
+  expect(puts()).toHaveLength(0)
+})
+
 test('[web-item-voice-recording/R3-S12] Send while the microphone is asked for or recording is stopped with "Finish the recording first." on Cancel or Stop', async () => {
   backend({ mediaId: MEDIA_ID })
   let grant: (stream: MediaStream) => void = () => {}
@@ -847,6 +907,66 @@ test('[web-item-voice-recording/R3-S12] A confirmed "Record again" clears the re
   await screen.findByText(SEND_REQUIRED)
   expect(puts()).toHaveLength(0)
 })
+
+async function sendsStored() {
+  fireEvent.click(send())
+  await waitFor(() => expect(puts()).toHaveLength(1))
+  expect(JSON.parse(puts()[0][1].body as string)).toEqual({
+    mediaId: MEDIA_ID,
+  })
+}
+
+test('[web-item-voice-recording/R3-S12] A recorder that throws at its construction hands back the stored answer, so Send sends the stored media id', async () => {
+  backend({ mediaId: MEDIA_ID })
+  FakeRecorder.throwOnConstruct = true
+  open()
+  await ready()
+  await press('Record')
+  await settle()
+  expect(button('Try again')).toBeTruthy()
+
+  await sendsStored()
+})
+
+test('[web-item-voice-recording/R3-S12] A track that ends with no data hands back the stored answer, so Send sends the stored media id', async () => {
+  backend({ mediaId: MEDIA_ID })
+  FakeRecorder.bytesOnStop = 0
+  open()
+  await ready()
+  await press('Record')
+  await settle()
+  act(() => {
+    tracks[0].dispatchEvent(new Event('ended'))
+  })
+  expect(button('Try again')).toBeTruthy()
+
+  await sendsStored()
+})
+
+test.each([
+  ['a denied microphone', 'NotAllowedError'],
+  ['no microphone', 'NotFoundError'],
+])(
+  '[web-item-voice-recording/R3-S12] After a confirmed "Record again" and %s a later Send never sends the stored answer',
+  async (_name, error) => {
+    backend({ mediaId: MEDIA_ID })
+    open()
+    await ready()
+    await toReview()
+    await press('Record again')
+    await press('Discard and record again')
+    getUserMedia.mockRejectedValueOnce(new DOMException('no', error))
+    await press('Record')
+    await settle()
+    expect(button('Try again')).toBeTruthy()
+
+    fireEvent.click(send())
+
+    await screen.findByText(SEND_REQUIRED)
+    expect(invalid()).toBe(button('Try again'))
+    expect(puts()).toHaveLength(0)
+  },
+)
 
 test('[web-item-voice-recording/R3-S9] A rejected media id shows the frame banner, keeps the recording, and "Record again" with a new take makes a media id that is accepted', async () => {
   backend(undefined, {

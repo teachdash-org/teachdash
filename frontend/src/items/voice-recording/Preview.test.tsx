@@ -205,7 +205,7 @@ test('[web-item-voice-recording/R1-S7] The limit line is in words in Russian and
   await waitFor(() =>
     expect(
       Array.from(box.querySelectorAll('p')).map((line) => line.textContent),
-    ).toContain(`Можно записать до 2${nbsp}минуты 5${nbsp}секунд.`),
+    ).toContain(`Можно записать до 2${nbsp}минут 5${nbsp}секунд.`),
   )
   expect(within(box).queryByText('Прочитайте вслух')).toBeNull()
   expect(

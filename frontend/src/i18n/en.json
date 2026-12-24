@@ -1553,7 +1553,11 @@
         "minutes_one": "{{count}} minute",
         "minutes_other": "{{count}} minutes",
         "seconds_one": "{{count}} second",
-        "seconds_other": "{{count}} seconds"
+        "seconds_other": "{{count}} seconds",
+        "minutesUpTo_one": "{{count}} minute",
+        "minutesUpTo_other": "{{count}} minutes",
+        "secondsUpTo_one": "{{count}} second",
+        "secondsUpTo_other": "{{count}} seconds"
       },
       "record": "Record",
       "stop": "Stop",

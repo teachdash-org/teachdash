@@ -1599,7 +1599,15 @@
         "seconds_one": "{{count}}\u00a0секунда",
         "seconds_few": "{{count}}\u00a0секунды",
         "seconds_many": "{{count}}\u00a0секунд",
-        "seconds_other": "{{count}}\u00a0секунды"
+        "seconds_other": "{{count}}\u00a0секунды",
+        "minutesUpTo_one": "{{count}}\u00a0минуты",
+        "minutesUpTo_few": "{{count}}\u00a0минут",
+        "minutesUpTo_many": "{{count}}\u00a0минут",
+        "minutesUpTo_other": "{{count}}\u00a0минут",
+        "secondsUpTo_one": "{{count}}\u00a0секунды",
+        "secondsUpTo_few": "{{count}}\u00a0секунд",
+        "secondsUpTo_many": "{{count}}\u00a0секунд",
+        "secondsUpTo_other": "{{count}}\u00a0секунд"
       },
       "record": "Записать",
       "stop": "Остановить",

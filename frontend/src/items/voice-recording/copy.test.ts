@@ -72,7 +72,7 @@ test('[web-item-voice-recording/R3-S11] The strings of the type exist in English
       .filter((key) => key.startsWith(`duration.${unit}_`))
       .map((key) => key.split('_')[1])
       .sort()
-  for (const unit of ['minutes', 'seconds']) {
+  for (const unit of ['minutes', 'seconds', 'minutesUpTo', 'secondsUpTo']) {
     expect(forms(unit)).toEqual(['few', 'many', 'one', 'other'])
   }
 
