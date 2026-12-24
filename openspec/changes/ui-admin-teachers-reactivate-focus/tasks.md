@@ -12,9 +12,9 @@ Run rules for every task that runs tests: every Vitest run sets `VITEST_MAX_WORK
 
 ## 2. Focus after a held Deactivate (web-admin-teachers R4-S17, R4-S18)
 
-- [ ] 2.1 `fallbackFocus={addTeacher}` on the deactivate `Dialog` (D4); verify with Vitest.
-- [ ] 2.2 Change the held-deactivation run of the approved unit test `[web-admin-teachers/R3-S15]` ("A held deactivation from a view left behind (link shown above the list: %s)"): the `<body>` assertion becomes "Add teacher" in both runs, and the title is reworded (D9); a fresh `reviewer` checks that test diff against R4-S17 and R3-S15; verify it passes.
-- [ ] 2.3 Vitest for R4-S17 and R4-S18, both runs each (no link box, link box above the list), success and failure; on success also that her row entering the view later with focus on `<body>` takes no focus.
+- [x] 2.1 `fallbackFocus={addTeacher}` on the deactivate `Dialog` (D4); verify with Vitest.
+- [x] 2.2 Change the held-deactivation run of the approved unit test `[web-admin-teachers/R3-S15]` ("A held deactivation from a view left behind (link shown above the list: %s)"): the `<body>` assertion becomes "Add teacher" in both runs, and the title is reworded (D9); a fresh `reviewer` checks that test diff against R4-S17 and R3-S15; verify it passes.
+- [x] 2.3 Vitest for R4-S17 and R4-S18, both runs each (no link box, link box above the list), success and failure; on success also that her row entering the view later with focus on `<body>` takes no focus.
 
 ## 3. Real browser checks
 
