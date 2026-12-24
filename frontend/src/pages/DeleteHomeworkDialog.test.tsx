@@ -336,6 +336,47 @@ test('[web-homework/R5-S21] A confirmed delete removes the row', async () => {
   expect(document.activeElement).toBe(courses)
 })
 
+test('[web-homework/R5-S21] The rows and the focus target are those of the newest list', async () => {
+  // given the list read after a save of the first row held, and the delete of the second held
+  const list = held()
+  const deletion = held()
+  backend({
+    [LIST]: inTurn(
+      () => json(all),
+      list.route,
+      () => new Promise<Response>(() => undefined),
+    ),
+    [DELETE('h2')]: deletion.route,
+  })
+  await showList()
+  press(rowButton('Edit', 'Week 1'))
+  const field = await within(dialog()).findByLabelText(
+    en.homeworkDialog.titleLabel,
+  )
+  fireEvent.change(field, { target: { value: 'Week one' } })
+  fireEvent.click(button(h.editDialog.save))
+  await noDialog()
+  press(rowButton('Delete', 'Week 2'))
+  press(confirm())
+
+  // when the list answers with the third row locked, and then the delete
+  await list.release(
+    json([
+      entry('h1', 'Week one'),
+      two,
+      reviewed,
+      entry('h3', 'Week 3', { status: 'returned' }),
+    ]),
+  )
+  await deletion.release(noContent())
+  await noDialog()
+
+  // then the new rows stay, and the focus goes by them: the previous row, not the locked one
+  expect(screen.getByRole('row', { name: /Week one/ })).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Edit: Week 3' })).toBeNull()
+  await focused(() => rowButton('Edit', 'Week one'))
+})
+
 test('[web-homework/R5-S22] While deleting, the dialog is locked', async () => {
   for (const run of ['stay', 'leave']) {
     fetchMock.mockReset()
@@ -744,7 +785,7 @@ test('[web-homework/R6-S2] The dialogs and messages read in Russian', async () =
   const three = [first, second, item('i3', 'Match them')]
   await open({
     [GET('h1')]: () => json(detail({ items: three })),
-    [ITEM('i1')]: () => json(detail()),
+    [ITEM('i1')]: () => json(detail({ items: three.slice(1) })),
     [ITEM('i2')]: () => problem(403, 'CSRF_INVALID'),
   })
   for (const at of [1, 2]) {

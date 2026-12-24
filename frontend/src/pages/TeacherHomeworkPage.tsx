@@ -114,6 +114,12 @@ function HomeworkView({
   const fromState =
     typeof passed === 'string' && passed !== '' ? passed : undefined
   const [homework, setHomework] = useState<HomeworkEntry[]>()
+  // The same rows for a closing dialog, whose handler may be of an earlier render.
+  const latest = useRef<HomeworkEntry[]>([])
+  const showRows = useCallback((rows: HomeworkEntry[]) => {
+    latest.current = rows
+    setHomework(rows)
+  }, [])
   // The name the course's students list gave, when the link carried none.
   const [found, setFound] = useState<string>()
   // The course language; unknown while it is read and when that read fails.
@@ -182,7 +188,7 @@ function HomeworkView({
       } else if (failed) {
         setLoadError(true)
       } else if (list.status === 'fulfilled') {
-        setHomework(list.value)
+        showRows(list.value)
         setLoadError(false)
       }
       setSettled(isRetry ? (!gone && failed ? 'retry' : 'title') : undefined)
@@ -195,7 +201,7 @@ function HomeworkView({
             : [],
       })
     },
-    [courseId, studentId, fromState],
+    [courseId, studentId, fromState, showRows],
   )
 
   useEffect(() => {
@@ -272,7 +278,7 @@ function HomeworkView({
   // Where focus goes once a row is deleted: "Edit" of the next row with buttons, else of the
   // previous one, else the h1. Read before the row is removed.
   function afterDeleted(id: string) {
-    const rows = homework ?? []
+    const rows = latest.current
     const at = rows.findIndex((entry) => entry.id === id)
     const next =
       rows.slice(at + 1).find((entry) => entry.status === 'new') ??
@@ -280,7 +286,7 @@ function HomeworkView({
         .slice(0, at)
         .reverse()
         .find((entry) => entry.status === 'new')
-    setHomework(rows.filter((entry) => entry.id !== id))
+    showRows(rows.filter((entry) => entry.id !== id))
     afterWrite(next ? { id: next.id, control: 'edit' } : 'title', 'deleted')
   }
 
@@ -370,7 +376,9 @@ function HomeworkView({
               ) : (
                 <div>{due}</div>
               )}
-              {editable ? null : <div>{t('teacherHomework.locked')}</div>}
+              {editable ? null : (
+                <Text noMargin>{t('teacherHomework.locked')}</Text>
+              )}
             </>
           ) : undefined
         }

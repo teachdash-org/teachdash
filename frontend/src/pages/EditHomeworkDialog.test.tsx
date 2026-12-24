@@ -108,6 +108,11 @@ const detail = (extra: Record<string, unknown> = {}) => ({
   ...extra,
 })
 
+const holding =
+  (...items: unknown[]) =>
+  () =>
+    json(detail({ items }))
+
 const entry = (extra: Record<string, unknown> = {}) => ({
   id: 'h1',
   title: 'Week 1',
@@ -445,6 +450,7 @@ test('[web-homework/R5-S3] "Save" sends the three fields when one changed', asyn
       }
       if (name === 'not assigned') {
         expect(screen.getByText(en.lessonAccess.notAssigned)).toBeTruthy()
+        expect(pageStatus()).toBeNull()
         expect(screen.queryByRole('table')).toBeNull()
       }
       cleanup()
@@ -498,6 +504,7 @@ test('[web-homework/R5-S5] "Remove" marks an item and "Save" removes it', async 
   backend({
     [GET]: () => json(detail({ items: [fill, voice, sort] })),
     [DELETE('i1')]: gate.route,
+    [DELETE('i3')]: holding(voice),
     [LIST]: inTurn(
       () => json([entry({ itemCount: 3 }), other]),
       () => json([entry({ itemCount: 1 }), other]),
@@ -529,7 +536,7 @@ test('[web-homework/R5-S5] "Remove" marks an item and "Save" removes it', async 
 
   // then no PATCH, and the third DELETE waits for the first
   await waitFor(() => expect(writes()).toEqual([DELETE('i1')]))
-  await gate.release(json(detail()))
+  await gate.release(json(detail({ items: [voice, sort] })))
   await noDialog()
   expect(writes()).toEqual([DELETE('i1'), DELETE('i3')])
   expect(pageStatus()).not.toBeNull()
@@ -810,6 +817,7 @@ test('[web-homework/R5-S14] The homework became locked', async () => {
   fetchMock.mockReset()
   backend({
     [GET]: () => json(detail({ items: [fill, voice, sort, match] })),
+    [DELETE('i1')]: holding(voice, sort, match),
     [DELETE('i2')]: locked,
     [LIST]: inTurn(() => json([entry({ itemCount: 4 })]), sent(3)),
   })
@@ -866,6 +874,7 @@ test('[web-homework/R5-S15] The homework no longer exists', async () => {
     await focused(h1)
     if (run === 'list gone') {
       await screen.findByText(en.lessonAccess.notAssigned)
+      expect(screen.queryByText(h.errors.gone)).toBeNull()
       expect(screen.queryByRole('table')).toBeNull()
       expect(h1().textContent).toBe(h.titleFallback)
     } else {
@@ -894,6 +903,10 @@ test('[web-homework/R5-S15] The homework no longer exists', async () => {
     expect(rowButton(0).textContent).toBe(d.undo)
     await focused(save)
     expect(writes()).toEqual([PATCH])
+    // the 404 leaves the list stale, so "Cancel" reads it again
+    fireEvent.click(button(d.cancel))
+    await noDialog()
+    await waitFor(() => expect(count(LIST)).toBe(2))
     cleanup()
   }
 })
@@ -908,6 +921,7 @@ test('[web-homework/R5-S16] A retry after a removal with no answer', async () =>
       [GET]: three,
       [PATCH]: inTurn(three, without),
       [DELETE('i1')]: offline,
+      [DELETE('i2')]: holding(sort),
       ...routes,
     })
     await openDialog()
@@ -931,7 +945,7 @@ test('[web-homework/R5-S16] A retry after a removal with no answer', async () =>
   )
   expect(bodyOf(PATCH, 1).title).toBe('Changed')
   expect(rows()).toHaveLength(2)
-  await gate.release(json(detail()))
+  await gate.release(json(detail({ items: [sort] })))
   await noDialog()
   expect(pageStatus()).not.toBeNull()
   cleanup()
@@ -978,6 +992,7 @@ test('[web-homework/R5-S16] A retry after a removal with no answer', async () =>
   backend({
     [GET]: inTurn(three, without),
     [DELETE('i1')]: () => problem(404),
+    [DELETE('i2')]: holding(sort),
   })
   await openDialog()
   mark(0)
@@ -1004,6 +1019,47 @@ test('[web-homework/R5-S16] A retry after a removal with no answer', async () =>
   expect(rows()).toHaveLength(1)
   expect(rows()[0].textContent).toContain('Voice recording')
   expect(rowButton(0).textContent).toBe(d.remove)
+  cleanup()
+
+  // a DELETE answered 200 without a kept item: no further DELETE
+  fetchMock.mockReset()
+  backend({ [GET]: three, [DELETE('i1')]: holding(voice) })
+  await openDialog()
+  mark(0)
+  mark(1)
+  press()
+  await dialogAlert(d.itemGone)
+  await focused(save)
+  expect(writes()).toEqual([DELETE('i1')])
+  expect(rows()).toHaveLength(1)
+  expect(rows()[0].textContent).toContain('Voice recording')
+  expect(rowButton(0).textContent).toBe(d.remove)
+  cleanup()
+
+  // a PATCH answered 200 without a kept item: no DELETE at all
+  fetchMock.mockReset()
+  backend({ [GET]: three, [PATCH]: holding(fill, voice) })
+  await openDialog()
+  type(titleField(), 'Changed')
+  mark(0)
+  press()
+  await dialogAlert(d.itemGone)
+  await focused(save)
+  expect(writes()).toEqual([PATCH])
+  expect(rows()).toHaveLength(2)
+  expect(inDialog().queryByText(d.willRemove)).toBeNull()
+  cleanup()
+
+  // marked items missing from a 200 count as removed
+  fetchMock.mockReset()
+  backend({ [GET]: three, [DELETE('i1')]: holding(sort) })
+  await openDialog()
+  mark(0)
+  mark(1)
+  press()
+  await noDialog()
+  expect(writes()).toEqual([DELETE('i1')])
+  expect(pageStatus()).not.toBeNull()
 })
 
 test('[web-homework/R5-S17] A partial failure during the removals', async () => {
@@ -1011,7 +1067,14 @@ test('[web-homework/R5-S17] A partial failure during the removals', async () => 
   const refusal = () => problem(403, 'CSRF_INVALID')
   async function removeThree(routes: Record<string, Route>) {
     fetchMock.mockReset()
-    backend({ [GET]: four, [PATCH]: four, ...routes })
+    backend({
+      [GET]: four,
+      [PATCH]: four,
+      [DELETE('i1')]: holding(voice, sort, match),
+      [DELETE('i2')]: holding(sort, match),
+      [DELETE('i3')]: holding(match),
+      ...routes,
+    })
     await openDialog()
     for (const at of [0, 1, 2]) mark(at)
     press()
@@ -1021,7 +1084,9 @@ test('[web-homework/R5-S17] A partial failure during the removals', async () => 
     inDialog().queryAllByRole('button', { name: /^Undo removal/ }).length
 
   // an answered refusal after one removal
-  await removeThree({ [DELETE('i2')]: inTurn(refusal, () => json(detail())) })
+  await removeThree({
+    [DELETE('i2')]: inTurn(refusal, holding(sort, match)),
+  })
   await dialogAlert(
     'Removed 1 of 3 items. The others are still in the homework. Save again to remove them.',
   )
@@ -1037,9 +1102,9 @@ test('[web-homework/R5-S17] A partial failure during the removals', async () => 
   await removeThree({
     [DELETE('i2')]: inTurn(
       () => problem(500, 'INTERNAL_ERROR'),
-      () => json(detail()),
+      holding(sort, match),
     ),
-    [PATCH]: () => json(detail({ items: [voice, sort, match] })),
+    [PATCH]: holding(voice, sort, match),
   })
   await dialogAlert(d.noAnswer)
   expect(rows()).toHaveLength(3)
@@ -1051,7 +1116,7 @@ test('[web-homework/R5-S17] A partial failure during the removals', async () => 
 
   // nothing removed: the client's usual message
   await removeThree({
-    [DELETE('i1')]: inTurn(refusal, () => json(detail())),
+    [DELETE('i1')]: inTurn(refusal, holding(voice, sort, match)),
   })
   await dialogAlert(en.errors.CSRF_INVALID)
   expect(marks()).toBe(3)
@@ -1084,6 +1149,34 @@ test('[web-homework/R5-S17] A partial failure during the removals', async () => 
   await noDialog()
   await screen.findByText(h.loadFailed)
   await focused(h1)
+  cleanup()
+
+  // after a saved title and a refused removal, "Cancel" reads the list again, and "Save"
+  // with nothing left to send says that the homework was saved
+  for (const leave of ['cancel', 'save']) {
+    fetchMock.mockReset()
+    backend({ [DELETE('i1')]: refusal })
+    await openDialog()
+    type(titleField(), 'Changed')
+    mark(0)
+    press()
+    await dialogAlert(en.errors.CSRF_INVALID)
+    await focused(save)
+    expect(writes()).toEqual([PATCH, DELETE('i1')])
+    if (leave === 'cancel') {
+      fireEvent.click(button(d.cancel))
+    } else {
+      mark(0)
+      press()
+    }
+    await noDialog()
+    await waitFor(() => expect(count(LIST)).toBe(2))
+    await focused(() => editButton())
+    expect(writes()).toHaveLength(2)
+    if (leave === 'cancel') expect(pageStatus()).toBeNull()
+    else expect(pageStatus()).not.toBeNull()
+    cleanup()
+  }
 })
 
 test('[web-homework/R5-S18] No answer to the change of the fields', async () => {
@@ -1133,6 +1226,25 @@ test('[web-homework/R5-S18] No answer to the change of the fields', async () => 
     await focused(() => editButton())
     cleanup()
   }
+
+  // an item DELETE answered 200 with a body that cannot be read: the outcome is unknown
+  fetchMock.mockReset()
+  backend({
+    [DELETE('i1')]: inTurn(
+      () => new Response(null, { status: 200 }),
+      holding(voice),
+    ),
+  })
+  await openDialog()
+  mark(0)
+  press()
+  await dialogAlert(d.noAnswer)
+  await focused(save)
+  expect(rowButton(0).textContent).toBe(d.undo)
+  press()
+  await noDialog()
+  expect(writes()).toEqual([DELETE('i1'), PATCH, DELETE('i1')])
+  cleanup()
 
   await lose(offline)
   const read = fetchMock.getMockImplementation()!

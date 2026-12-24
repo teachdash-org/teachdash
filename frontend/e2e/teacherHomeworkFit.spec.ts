@@ -85,9 +85,10 @@ async function open(
         ],
       })
     }
-    if (request.method() === 'DELETE') {
-      if (!path.includes('/items/')) rows = rows.filter((row) => row.id !== id)
-      return route.fulfill({ status: path.includes('/items/') ? 200 : 204 })
+    const removed = /\/items\/([^/]+)/.exec(path)?.[1]
+    if (request.method() === 'DELETE' && removed === undefined) {
+      rows = rows.filter((row) => row.id !== id)
+      return route.fulfill({ status: 204 })
     }
     if (id) {
       const row = rows.find((one) => one.id === id)!
@@ -98,7 +99,7 @@ async function open(
           instruction: 'Do both',
           dueDate: '2026-03-20',
           status: row.status,
-          items: options.items,
+          items: options.items.filter((item) => item.itemId !== removed),
         },
       })
     }
@@ -422,8 +423,10 @@ test('[web-homework/R6-S5] The dialogs work by keyboard', async ({
       const next = (await focused(page))!
       expect(next.inDialog, `${next.name} is in the dialog`).toBe(true)
       if (next.name === names.at(-1)) continue
-      // a date input marks its own parts, and phone WebKit draws no outline on it
-      if (next.name !== en.homeworkDialog.dueLabel) {
+      // WebKit draws no outline on a date input, which marks its own parts
+      if (!(
+        browserName === 'webkit' && next.name === en.homeworkDialog.dueLabel
+      )) {
         expect(next.outline, `outline on ${next.name}`).toBe(true)
       }
       names.push(next.name)

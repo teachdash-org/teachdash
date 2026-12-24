@@ -323,6 +323,18 @@ for (const lang of ['en', 'ru'] as const) {
       width: 360,
       height: 640,
     })
+    // a total to show, for the place of the link "Homework"
+    const counts = {
+      answerable: 4,
+      correct: 1,
+      wrong: 1,
+      unchecked: 1,
+      unanswered: 1,
+    }
+    await page.route(
+      '**/api/teacher/courses/c1/students/s1/progress',
+      (route) => route.fulfill({ json: { lessons: [], total: counts } }),
+    )
 
     // the Students table of the course page holds the long name as a link
     await page.goto('/teacher/courses/c1')
@@ -354,9 +366,14 @@ for (const lang of ['en', 'ru'] as const) {
       copyOf(lang).teacherHomework.link,
     )
     expect(lineBox.height, 'one line').toBeLessThan(homeworkBox.height * 2)
-    expect(homeworkBox.y + homeworkBox.height).toBeLessThanOrEqual(
-      (await table.boundingBox())!.y,
-    )
+    const total = page.getByText(copyOf(lang).courseProgress.total.teacher)
+    await expect(total).toBeVisible()
+    const totalBox = (await total.boundingBox())!
+    expect(
+      homeworkBox.y + homeworkBox.height,
+      'above the total',
+    ).toBeLessThanOrEqual(totalBox.y)
+    expect(totalBox.y).toBeLessThan((await table.boundingBox())!.y)
 
     // a row is a block: the number and title, the badge under a long title, the button on its own line
     const row = table.getByRole('row').nth(1)
@@ -557,6 +574,10 @@ test('[web-course-students/R4-S3] Keyboard order and focus', async ({
       order.filter((entry) => rowOrder.includes(entry)).length,
       'each row link and button once',
     ).toBe(9)
+    expect(
+      order.filter((entry) => entry === en.teacherHomework.link),
+      'the link "Homework" once',
+    ).toHaveLength(1)
     if (!wide) {
       expect(
         order.findIndex(
@@ -585,6 +606,20 @@ test('[web-course-students/R4-S3] Keyboard order and focus', async ({
     await expect(oneAll).toHaveCSS('outline-style', 'solid')
     await expect(oneAll).toHaveCSS('outline-width', '2px')
     await page.keyboard.press('Shift+Tab')
+
+    // the ring of the link "Homework", reached from the first row by keyboard
+    const homework = page.getByRole('link', {
+      name: en.teacherHomework.link,
+      exact: true,
+    })
+    await oneLink.focus()
+    await page.keyboard.press('Shift+Tab')
+    await expect(homework).toBeFocused()
+    await expect(homework).toHaveCSS('outline-style', 'solid')
+    await expect(homework).toHaveCSS('outline-width', '2px')
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Tab')
+    await expect(one).toBeFocused()
 
     // Enter starts one request and focus is on the same button after the answer
     let requests = 0

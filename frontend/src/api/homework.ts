@@ -229,19 +229,21 @@ export async function updateHomework(
   )
 }
 
-// 'deleted': it was the last item, and the homework went with it (204).
+// 'deleted': it was the last item, and the homework went with it (204). Else resolves to the
+// homework as it is now.
 export async function deleteHomeworkItem(
   courseId: string,
   studentId: string,
   homeworkId: string,
   itemId: string,
-): Promise<'removed' | 'deleted'> {
+): Promise<HomeworkDetail | 'deleted'> {
   const response = await apiRequest(
     homeworkItemPath(courseId, studentId, homeworkId, itemId),
     { method: 'DELETE' },
   )
+  if (response.status !== 204) return readDetail(response)
   discardBody(response)
-  return response.status === 204 ? 'deleted' : 'removed'
+  return 'deleted'
 }
 
 export async function deleteHomework(

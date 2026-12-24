@@ -291,19 +291,19 @@ export function EditHomeworkDialog({
       setMarked(nextMarks)
     }
 
-    // Whether an item the teacher keeps is missing from the homework as read: the save then
-    // stops, so that the marked items cannot take the last ones with them.
-    function keptIsGone(read: HomeworkDetailItem[], except?: string) {
+    // Takes the items of the homework as an answer gives it; the marked ones missing from it
+    // count as removed. False when an item the teacher keeps is missing: the save then stops,
+    // so that the marked items cannot take the last ones with them.
+    function take(read: HomeworkDetailItem[]) {
       const held = new Set(read.map((item) => item.id))
-      if (
-        shown.every(
-          ({ id }) => id === except || left.includes(id) || held.has(id),
-        )
-      ) {
+      if (shown.some(({ id }) => !left.includes(id) && !held.has(id))) {
+        show(read, [])
+        stop(t('teacherHomework.editDialog.itemGone'))
         return false
       }
-      show(read, [])
-      stop(t('teacherHomework.editDialog.itemGone'))
+      const still = left.filter((id) => held.has(id))
+      done += left.length - still.length
+      show(read, still)
       return true
     }
 
@@ -320,17 +320,9 @@ export function EditHomeworkDialog({
       if (!mounted.current) return
       stale.current = true
       wrote.current = true
-      if (!unknown.current) {
-        setBaseline(sent)
-      } else {
-        unknown.current = false
-        setBaseline(fieldsOf(saved))
-        if (keptIsGone(saved.items)) return
-        const held = new Set(saved.items.map((item) => item.id))
-        const still = left.filter((id) => held.has(id))
-        done += left.length - still.length
-        show(saved.items, still)
-      }
+      setBaseline(unknown.current ? fieldsOf(saved) : sent)
+      unknown.current = false
+      if (!take(saved.items)) return
     }
 
     while (left.length > 0) {
@@ -349,11 +341,8 @@ export function EditHomeworkDialog({
         }
         stale.current = true
         wrote.current = true
-        done++
-        show(
-          shown.filter((item) => item.id !== id),
-          left.filter((entry) => entry !== id),
-        )
+        // Without the removed one whatever the body says, so that the loop ends.
+        if (!take(outcome.items.filter((item) => item.id !== id))) return
       } catch (failure) {
         if (!mounted.current) return
         if (statusOf(failure) !== 404) {
@@ -362,18 +351,12 @@ export function EditHomeworkDialog({
         }
         const homework = await readAfterGone()
         if (!homework) return
-        const held = new Set(homework.items.map((item) => item.id))
         // The item is still there: the 404 was about something else.
-        if (held.has(id)) {
+        if (homework.items.some((item) => item.id === id)) {
           stop(errorMessage(failure, t))
           return
         }
-        if (keptIsGone(homework.items, id)) return
-        done++
-        show(
-          shown.filter((item) => held.has(item.id)),
-          left.filter((entry) => held.has(entry)),
-        )
+        if (!take(homework.items)) return
       }
     }
     onClose('saved')

@@ -204,9 +204,15 @@ test('changes a homework with one PATCH of the three fields, blank as null', asy
   })
 })
 
+test('refuses an unreadable 200 to an item DELETE', async () => {
+  fetchMock.mockResolvedValue(new Response(null, { status: 200 }))
+
+  await expect(deleteHomeworkItem('c1', 's1', 'h1', 'i1')).rejects.toThrow()
+})
+
 test('removes an item, telling the last one apart by its 204', async () => {
   answer(one)
-  expect(await deleteHomeworkItem('c1', 's1', 'h/1', 'i1')).toBe('removed')
+  expect(await deleteHomeworkItem('c1', 's1', 'h/1', 'i1')).toEqual(read)
   expect(sent()).toMatchObject({
     url: `${HOMEWORK_URL}/items/i1`,
     method: 'DELETE',
