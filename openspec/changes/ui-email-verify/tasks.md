@@ -23,7 +23,7 @@ Slice run: Vitest for the new page, `SetPasswordPage` and `JoinPage`, then targe
 
 ## 3. Checks of the whole change
 
-- [ ] 3.1 If `origin/main` moved, merge it in with a plain merge commit (no rebase, no force-push)
+- [x] 3.1 If `origin/main` moved, merge it in with a plain merge commit (no rebase, no force-push)
 - [ ] 3.2 The test-runner runs the full suite on desktop-chromium, phone-chrome and phone-safari
 - [ ] 3.3 Final shots of the shot list (`design.md`), by `.agents/zshots.md`
 - [ ] 3.4 PR "Live check" block from the live-check items, with `scripts/flow/pr-block live-check`
