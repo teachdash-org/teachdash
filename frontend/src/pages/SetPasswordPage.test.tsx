@@ -676,7 +676,7 @@ function linkBackend({
 }: {
   me?: () => Response | Promise<Response>
   check?: (init: RequestInit) => Response | Promise<Response>
-  submitAnswer?: () => Response
+  submitAnswer?: () => Response | Promise<Response>
 }) {
   fetchMock.mockImplementation((url: string, init: RequestInit = {}) => {
     const path = url.replace('/api/', '').split('?')[0]
@@ -1082,4 +1082,327 @@ test('[web-auth/R14-S2] A conflict at submit keeps the form', async () => {
   fireEvent.click(button)
   await waitFor(() => expect(linkCalls()).toHaveLength(2))
   expect(checkCalls()).toHaveLength(1)
+})
+
+// A link pasted into the same tab changes only the fragment; jsdom fires `hashchange` later.
+async function follow(hash: string) {
+  await act(async () => {
+    window.location.hash = hash
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  })
+}
+
+const title = () => screen.getByRole('heading', { name: en.setPassword.title })
+
+const passwordField = () =>
+  screen.getByLabelText<HTMLInputElement>(en.setPassword.password)
+
+const confirmField = () =>
+  screen.getByLabelText<HTMLInputElement>(en.setPassword.confirm)
+
+async function fill(first: string, second = first) {
+  fireEvent.change(await screen.findByLabelText(en.setPassword.password), {
+    target: { value: first },
+  })
+  fireEvent.change(confirmField(), { target: { value: second } })
+}
+
+// A submit held until `release`.
+function heldSubmit() {
+  let release: (response: Response) => void = () => undefined
+  const submitAnswer = () =>
+    new Promise<Response>((resolve) => {
+      release = resolve
+    })
+  return { submitAnswer, release: (response: Response) => release(response) }
+}
+
+function expectNothingOfOldLink() {
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(screen.queryByRole('button', { name: en.ui.tryAgain })).toBeNull()
+  expect(screen.queryByText(en.password.tooShort)).toBeNull()
+  expect(screen.queryByText(en.password.mismatch)).toBeNull()
+  expect(screen.queryByDisplayValue(/long-enough|short/)).toBeNull()
+}
+
+test.each([
+  'the dead-link message',
+  'a partly filled form',
+  'a form with a password hint',
+  'a form with a LINK_CONFLICT message',
+  'the failed-check error',
+  'no token',
+])(
+  '[web-auth/R13-S7] A new link in the same tab drops the old one: %s',
+  async (before) => {
+    // given the check of the first link ("abc") and then of "def", which is usable
+    const checks: Record<string, () => Response> = {
+      'the dead-link message': () => problem(410, 'LINK_INVALID'),
+      'the failed-check error': () => problem(500, 'INTERNAL_ERROR'),
+    }
+    linkBackend({
+      check: (init) => {
+        const token = (JSON.parse(String(init.body)) as { token: string }).token
+        return token === 'abc' && checks[before] ? checks[before]() : usable()
+      },
+      submitAnswer: () => problem(409, 'LINK_CONFLICT'),
+    })
+    open(before === 'no token' ? '' : '#token=abc')
+    if (before === 'a partly filled form') {
+      await fill('long-enough-1', '')
+    } else if (before === 'a form with a password hint') {
+      await submit('short')
+      expect(await screen.findByText(en.password.tooShort)).toBeTruthy()
+    } else if (before === 'a form with a LINK_CONFLICT message') {
+      await submit('long-enough-1')
+      expect(await screen.findByText(en.errors.LINK_CONFLICT)).toBeTruthy()
+    } else {
+      expect(await screen.findByRole('alert')).toBeTruthy()
+    }
+    const earlier = checkCalls().length
+
+    // when
+    await follow('#token=def')
+
+    // then
+    expect(window.location.hash).toBe('')
+    expect(
+      (await screen.findByLabelText(en.setPassword.password)).isConnected,
+    ).toBe(true)
+    expect(passwordField().value).toBe('')
+    expect(confirmField().value).toBe('')
+    expectNothingOfOldLink()
+    expect(document.activeElement).toBe(title())
+    await flush()
+    expect(checkCalls()).toHaveLength(earlier + 1)
+    expect(checkBody(earlier)).toEqual({ token: 'def' })
+    expectNoTokenInUrls('def')
+  },
+)
+
+test('[web-auth/R13-S7] A new link during a held current-user check is checked after it', async () => {
+  // given
+  let releaseMe: (response: Response) => void = () => undefined
+  const me = new Promise<Response>((resolve) => {
+    releaseMe = resolve
+  })
+  linkBackend({ me: () => me })
+  open('#token=abc')
+
+  // when
+  await follow('#token=def')
+
+  // then
+  expect(window.location.hash).toBe('')
+  expect(screen.getByText(en.ui.loading)).toBeTruthy()
+  expectNoForm()
+  expect(document.activeElement).toBe(title())
+  expect(checkCalls()).toHaveLength(0)
+  releaseMe(problem(401, 'UNAUTHENTICATED'))
+  expect(await screen.findByLabelText(en.setPassword.password)).toBeTruthy()
+  await flush()
+  expect(checkCalls()).toHaveLength(1)
+  expect(checkBody(0)).toEqual({ token: 'def' })
+  expectNoTokenInUrls('def')
+  expect(passwordField().value).toBe('')
+})
+
+test.each([
+  ['a partly filled form', usable],
+  ['the dead-link message', () => problem(410, 'LINK_INVALID')],
+  ['the failed-check error', () => problem(500, 'INTERNAL_ERROR')],
+])(
+  '[web-auth/R13-S8] The same token again keeps the page: %s',
+  async (_name, check) => {
+    // given
+    linkBackend({ check })
+    open('#token=abc')
+    if (check === usable) {
+      await fill('long-enough-1', '')
+    } else {
+      await screen.findByRole('alert')
+    }
+    await flush()
+    const node = title()
+    const page = screen.getByRole('main').innerHTML
+    const requests = fetchMock.mock.calls.length
+
+    // when
+    await follow('#token=abc')
+
+    // then
+    expect(window.location.hash).toBe('')
+    expect(fetchMock.mock.calls).toHaveLength(requests)
+    expect(title()).toBe(node)
+    expect(screen.getByRole('main').innerHTML).toBe(page)
+    expect(document.activeElement).toBe(document.body)
+    if (check === usable) {
+      expect(passwordField().value).toBe('long-enough-1')
+    }
+  },
+)
+
+test.each(['#token=', '#x'])(
+  '[web-auth/R13-S9] A new fragment without a token: %s',
+  async (hash) => {
+    // given
+    linkBackend({})
+    open('#token=abc')
+    await fill('long-enough-1', '')
+    await flush()
+    const requests = fetchMock.mock.calls.length
+
+    // when
+    await follow(hash)
+
+    // then
+    expect(screen.getByRole('alert').textContent).toBe(
+      en.setPassword.incompleteLink,
+    )
+    expectNoForm()
+    expect(fetchMock.mock.calls).toHaveLength(requests)
+    expect(window.location.hash).toBe('')
+    expect(window.location.href.endsWith('/set-password')).toBe(true)
+    expect(document.activeElement).toBe(title())
+  },
+)
+
+test.each([
+  ['204', usable],
+  ['410', () => problem(410, 'LINK_INVALID')],
+])(
+  '[web-auth/R13-S10] A pending check of the old link is dropped, answering %s late',
+  async (_name, late) => {
+    // given the check of "abc" is held, and the one of "def" too
+    const checks = heldChecks()
+    linkBackend({ check: checks.answer })
+    open('#token=abc')
+    await waitFor(() => expect(checkCalls()).toHaveLength(1))
+    const old = (checkCalls()[0][1] as RequestInit).signal!
+
+    // when
+    await follow('#token=def')
+    checks.releases[0](late())
+    await flush()
+
+    // then
+    expect(old.aborted).toBe(true)
+    expect(checkCalls()).toHaveLength(2)
+    expect(checkBody(1)).toEqual({ token: 'def' })
+    expect(screen.getByText(en.ui.loading)).toBeTruthy()
+    expectNoForm()
+    expect(screen.queryByRole('alert')).toBeNull()
+  },
+)
+
+test('[web-auth/R13-S11] A new link is dropped when the running submit works', async () => {
+  // given a held submit
+  const held = heldSubmit()
+  linkBackend({ submitAnswer: held.submitAnswer })
+  open('#token=abc')
+  await submit('long-enough-1')
+  const busy = await screen.findByRole('button', {
+    name: en.setPassword.submitting,
+  })
+
+  // when
+  await follow('#token=def')
+
+  // then
+  expect(window.location.hash).toBe('')
+  expect(checkCalls()).toHaveLength(1)
+  expect(screen.getByRole('button', { name: en.setPassword.submitting })).toBe(
+    busy,
+  )
+  expect(passwordField().value).toBe('long-enough-1')
+
+  // and when the submit succeeds
+  held.release(teacher())
+  expect(
+    await screen.findByRole('heading', { name: en.rail.courses }),
+  ).toBeTruthy()
+  await flush()
+  expect(checkCalls()).toHaveLength(1)
+  expect(sentToken()).toBe('abc')
+})
+
+test.each([
+  [410, 'LINK_INVALID'],
+  [409, 'LINK_CONFLICT'],
+  [500, 'INTERNAL_ERROR'],
+] as const)(
+  '[web-auth/R13-S12] A new link is checked when the running submit fails with %s',
+  async (status, code) => {
+    // given
+    const held = heldSubmit()
+    linkBackend({ submitAnswer: held.submitAnswer })
+    open('#token=abc')
+    await submit('long-enough-1')
+    await screen.findByRole('button', { name: en.setPassword.submitting })
+    await follow('#token=def')
+
+    // when
+    held.release(problem(status, code))
+    await flush()
+
+    // then
+    expect(checkCalls()).toHaveLength(2)
+    expect(checkBody(1)).toEqual({ token: 'def' })
+    expectNoTokenInUrls('def')
+    expect(
+      (await screen.findByLabelText<HTMLInputElement>(en.setPassword.password))
+        .value,
+    ).toBe('')
+    expect(confirmField().value).toBe('')
+    expectNothingOfOldLink()
+    expect(screen.queryByText(en.errors[code])).toBeNull()
+    expect(document.activeElement).toBe(title())
+  },
+)
+
+test('[web-auth/R13-S12] Of two links during the submit only the last is checked', async () => {
+  // given
+  const held = heldSubmit()
+  linkBackend({ submitAnswer: held.submitAnswer })
+  open('#token=abc')
+  await submit('long-enough-1')
+  await screen.findByRole('button', { name: en.setPassword.submitting })
+  await follow('#token=def')
+  await follow('#token=ghi')
+
+  // when
+  held.release(problem(410, 'LINK_INVALID'))
+  await flush()
+
+  // then
+  expect(checkCalls()).toHaveLength(2)
+  expect(checkBody(1)).toEqual({ token: 'ghi' })
+})
+
+test('[web-auth/R13-S12] A return to the first link during the submit keeps the form and its failure', async () => {
+  // given
+  const held = heldSubmit()
+  linkBackend({ submitAnswer: held.submitAnswer })
+  open('#token=abc')
+  await submit('long-enough-1')
+  await screen.findByRole('button', { name: en.setPassword.submitting })
+  await follow('#token=def')
+  await follow('#token=abc')
+
+  // when
+  held.release(problem(410, 'LINK_INVALID'))
+
+  // then
+  expect((await screen.findByRole('alert')).textContent).toBe(
+    en.errors.LINK_INVALID,
+  )
+  expect(window.location.hash).toBe('')
+  expect(passwordField().value).toBe('long-enough-1')
+  expect(confirmField().value).toBe('long-enough-1')
+  expect(checkCalls()).toHaveLength(1)
+  await waitFor(() =>
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: en.setPassword.submit }),
+    ),
+  )
 })

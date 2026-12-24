@@ -31,7 +31,8 @@ import { useFieldErrors } from '../ui/useFieldErrors'
 import { useHintAnnouncement } from '../ui/useHintAnnouncement'
 import { missingFields } from '../userRules'
 
-// The fragment is removed in a layout effect, after `readToken` has read it in the initialiser.
+// Removed after `readToken` has read it: on the first opening in a layout effect, for a
+// changed fragment in the `hashchange` listener.
 function removeFragment() {
   if (window.location.hash) {
     window.history.replaceState(
@@ -107,13 +108,68 @@ function useLinkCheck(token: string | undefined, checkable: boolean) {
   return { check, recheck }
 }
 
+type SetPasswordWithLink = ReturnType<typeof useAuth>['setPasswordWithLink']
+
+// A changed link gets a new view, so nothing of the old one is left. A running submit holds
+// the view of its link until it fails; a successful one keeps it while the cabinet opens.
 export function SetPasswordPage() {
+  const { setPasswordWithLink } = useAuth()
+  const [latest, setLatest] = useState(readToken)
+  // The link on screen, and how many links the page has shown: the view's key, so that the
+  // token is never one.
+  const [shown, setShown] = useState({ token: latest, count: 0 })
+  const [running, setRunning] = useState(false)
+  useLayoutEffect(removeFragment, [])
+
+  useEffect(() => {
+    // The token leaves the address bar here: a held change mounts no new view to do it.
+    const onHashChange = () => {
+      setLatest(readToken())
+      removeFragment()
+    }
+    window.addEventListener('hashchange', onHashChange)
+    return () => window.removeEventListener('hashchange', onHashChange)
+  }, [])
+
+  if (!running && latest !== shown.token) {
+    setShown({ token: latest, count: shown.count + 1 })
+  }
+
+  const heldSubmit: SetPasswordWithLink = async (token, password) => {
+    setRunning(true)
+    try {
+      // Not released on success: a release could swap the view before it navigates.
+      return await setPasswordWithLink(token, password)
+    } catch (failure) {
+      setRunning(false)
+      throw failure
+    }
+  }
+
+  return (
+    <SetPasswordView
+      key={shown.count}
+      token={shown.token}
+      focusTitle={shown.count > 0}
+      setPasswordWithLink={heldSubmit}
+    />
+  )
+}
+
+// The page for one link.
+function SetPasswordView({
+  token,
+  focusTitle,
+  setPasswordWithLink,
+}: {
+  token: string | undefined
+  focusTitle: boolean
+  setPasswordWithLink: SetPasswordWithLink
+}) {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { state, setPasswordWithLink, retry } = useAuth()
+  const { state, retry } = useAuth()
   const titleRef = useRef<HTMLHeadingElement>(null)
-  const [token] = useState(readToken)
-  useLayoutEffect(removeFragment, [])
   const { check, recheck } = useLinkCheck(
     token,
     state.status === 'anonymous' || state.status === 'user',
@@ -135,6 +191,13 @@ export function SetPasswordPage() {
 
   const hints = passwordHints(password, confirm)
   const announcer = useHintAnnouncement(password, confirm)
+
+  // The view of a changed link replaces the old one: its heading takes focus.
+  useEffect(() => {
+    if (focusTitle) {
+      titleRef.current?.focus()
+    }
+  }, [focusTitle])
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -186,8 +249,8 @@ export function SetPasswordPage() {
   }
 
   // The form waits for the current-user check, as the link check and the submit need the CSRF
-  // cookie that its answer sets, and then for the link check. The page stays mounted, as the
-  // token is only in its state.
+  // cookie that its answer sets, and then for the link check. The view stays mounted
+  // meanwhile.
   function body(): ReactNode {
     if (token === undefined) {
       return (

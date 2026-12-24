@@ -28,7 +28,7 @@ Run rules:
 
 ## 2. A new link in the same tab (frontend/)
 
-- [ ] 2.1 Split the page into the outer page and the keyed view: `hashchange` listener with
+- [x] 2.1 Split the page into the outer page and the keyed view: `hashchange` listener with
       fragment removal, hold while a submit runs, focus on the title. Unit tests of
       web-auth/R13-S7 to S12. Done when they and the other tests of
       `SetPasswordPage.test.tsx` pass.
