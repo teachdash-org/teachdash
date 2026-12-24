@@ -30,6 +30,7 @@ Both approved (constitution §2). Each gets one mock route answering `{"total": 
 
 - `frontend/src/frame.test.tsx`, `[web-client/R36-S3]`: route `teacher/homework/waiting`.
 - `frontend/src/pages/StudentsPage.test.tsx`, `[web-teacher-students/R1-S9]`: the key `GET teacher/homework/waiting`, answered before the session is ended.
+- The helper `backend()` of `StudentsPage.test.tsx` and of `StudentsJoinLink.test.tsx`: a default answer for the same key, used when the test gives no route (Clarifications 16).
 
 ## Risks / Trade-offs
 

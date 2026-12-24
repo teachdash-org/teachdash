@@ -40,6 +40,10 @@ Unattended run (orchestrator mode). Questions, the spec gate, the code gate and 
 - **13** `TextLink` gains `ariaLabel`, `PageHeader` gains one optional slot, and there is a new `ui/HomeworkWaiting` component. Reason: pages set no `className`.
 - **15** The status region of decision 4 is mounted empty at the first count failure and gets its text after, so it is announced; there is none before a failure. Reason: success runs keep the one status region in `main` that the approved `web-teacher-students` R5-S4 reads.
 
+### Code phase, decided by the main agent on the engineer's delegation (2026-12-24): Engineer must look
+
+- **16** Widens 12: the shared mock helper `backend()` of `StudentsPage.test.tsx` and of `StudentsJoinLink.test.tsx` also answers the count request with `{"total": 0, "students": []}` by default (a test's own route wins). No assertion changes; a fresh reviewer checks the test diff. Reason: their 404 fallback is a count failure, so the failure line adds a status text to approved tests about other things (`web-teacher-students` R3-S4, R4-S3, R4-S6, R4-S7, R4-S9, R5-S8). The other option, a line outside a status region, would change R17-S7 and lose the announcement.
+
 ### Critic round 1 (F1-F6), decided by the main agent on the engineer's delegation (2026-12-24)
 
 - **F1** Decision 15 as now worded above.
@@ -73,7 +77,7 @@ None.
 ## Impact
 
 - Frontend only: `StudentsPage`, a strict reader in `api/homework.ts`, `ui/HomeworkWaiting`, additive props on `ui/TextLink` and `ui/PageHeader`, `students.waiting.*` strings.
-- Two approved tests get one mock route each (decision 12).
+- Two approved tests get one mock route each, and two shared test helpers get it by default (decisions 12, 16).
 - No backend, database, dependency, token or design-source change. `web-homework` is already in `FRONTEND_CAPABILITIES`.
 
 ## Out of scope
