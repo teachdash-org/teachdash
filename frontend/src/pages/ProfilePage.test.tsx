@@ -433,6 +433,30 @@ test('[web-profile/R2-S6] Save that fails for another reason', async () => {
   }
 })
 
+test('[web-profile/R2-S6] A save answered 200 with a body that is not a user', async () => {
+  // given
+  teacherWithSave(() => Promise.resolve(Response.json({ name: 'Anna Other' })))
+  await openForm()
+  typeName('Anna Typed')
+
+  // when
+  pressSave()
+
+  // then
+  const profileForm = field(en.profile.name).closest('form')!
+  expect((await within(profileForm).findByRole('alert')).textContent).toBe(
+    en.errors.generic,
+  )
+  expect(screen.queryByText(en.profile.saved)).toBeNull()
+  expect((field(en.profile.name) as HTMLInputElement).value).toBe('Anna Typed')
+  expect(menuShowsName('Anna Smith')).toBe(true)
+  expect(screen.queryByRole('heading', { name: en.login.title })).toBeNull()
+
+  // and the form can be submitted again
+  pressSave()
+  await waitFor(() => expect(saves()).toHaveLength(2))
+})
+
 test('[web-profile/R2-S7] Stored time zone the browser does not list', async () => {
   // given
   // Only the zone list is replaced; the rest of Intl is inherited.

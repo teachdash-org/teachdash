@@ -181,6 +181,22 @@ test('[web-auth/R5-S6] A link without a token', async () => {
   ).toBeNull()
 })
 
+test('A set-password answer that is not a user shows the generic banner', async () => {
+  // given
+  backend(() => Response.json({ id: '1', role: 'TEACHER' }))
+  open('#token=abc')
+
+  // when
+  await submit('long-enough-1')
+
+  // then
+  const form = screen.getByLabelText(en.setPassword.password).closest('form')!
+  expect((await within(form).findByRole('alert')).textContent).toBe(
+    en.errors.generic,
+  )
+  expect(window.location.pathname).toBe('/set-password')
+})
+
 test('[web-client/R31-S3] A rejected password link shows an alert in its form', async () => {
   // given
   backend(() => problem(400, 'LINK_INVALID'))
