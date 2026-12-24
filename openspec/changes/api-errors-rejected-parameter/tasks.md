@@ -14,7 +14,7 @@
 
 ## 4. Review
 
-- [ ] 4.1 Slice review and whole-PR review as `openspec/workflow.md` says; fix findings; final run of the full suite
+- [x] 4.1 Slice review and whole-PR review as `openspec/workflow.md` says; fix findings; final run of the full suite
 
 ## Workflow follow-up
 
