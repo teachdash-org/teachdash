@@ -15,6 +15,7 @@ import { App } from '../App'
 import { setUiLanguage } from '../i18n'
 import en from '../i18n/en.json'
 import ru from '../i18n/ru.json'
+import ruRaw from '../i18n/ru.json?raw'
 import { defaultTimeZone } from '../timeZones'
 import { waitForFocus } from '../test-focus'
 import { expectLanguageRetry, languageRequests } from '../test-language-retry'
@@ -2043,3 +2044,640 @@ test.each([false, true])(
     })
   },
 )
+
+// The notice of a join answered 202.
+
+const LINK = 'http://localhost:8081/verify-email#token=xyz'
+
+const mailedTo = (email = 'anna@example.com', verifyLink?: unknown) =>
+  json({ mailedTo: email, verifyLink }, 202)
+
+const sentence = (text: typeof en = en, email = 'anna@example.com') =>
+  text.join.mailSent.replace('{{email}}', email).replace('{{teacher}}', 'Мария')
+
+const sendAgain = () =>
+  screen.getByRole('button', { name: en.mailedLink.sendAgain })
+
+const noticeShown = () => screen.findByText(sentence())
+
+const noNotice = () => {
+  expect(screen.queryByText(sentence())).toBeNull()
+  expect(
+    screen.queryByRole('button', { name: en.mailedLink.sendAgain }),
+  ).toBeNull()
+}
+
+// Each join takes the next answer.
+function joins(...answers: Array<() => Response | Promise<Response>>) {
+  let next = 0
+  return { 'join-links/join': () => answers[next++]() }
+}
+
+// The form is submitted and answered 202; the answers that follow are those of the resends.
+async function openNotice(
+  ...resends: Array<() => Response | Promise<Response>>
+) {
+  backend(joins(() => mailedTo(undefined, LINK), ...resends))
+  const view = open()
+  await fill()
+  fireEvent.click(form.submit())
+  await noticeShown()
+  return view
+}
+
+function pressSendAgain() {
+  sendAgain().focus()
+  fireEvent.click(sendAgain())
+}
+
+// The alert above "Send again", in the notice's own form.
+function expectAboveSendAgain(banner: HTMLElement) {
+  expect(banner.closest('form')).toBe(sendAgain().closest('form'))
+  expect(
+    banner.compareDocumentPosition(sendAgain()) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
+}
+
+function expectKeptValues() {
+  expect((form.name() as HTMLInputElement).value).toBe('Anna Student')
+  expect((form.email() as HTMLInputElement).value).toBe('Anna@Example.com')
+  expect(form.language().value).toBe('en')
+  expect((form.password() as HTMLInputElement).value).toBe('student-pass-1')
+  expect((form.confirm() as HTMLInputElement).value).toBe('student-pass-1')
+}
+
+test('[web-auth/R7-S26] A join answered 202 starts no session', async () => {
+  // given
+  backend(joins(() => mailedTo()))
+  open()
+  await fill()
+  const before = calls('me').length
+
+  // when
+  fireEvent.click(form.submit())
+
+  // then
+  await noticeShown()
+  expect(calls('me')).toHaveLength(before)
+  expect(window.location.pathname + window.location.hash).toBe(
+    '/join#token=abc',
+  )
+  expect(screen.getByRole('heading', { name: en.join.title })).toBeTruthy()
+  expect(screen.queryByText(joinedText)).toBeNull()
+})
+
+test('[web-auth/R7-S27] A new link is checked when the pending join is answered 202', async () => {
+  // given a held join and a new link
+  const { join } = await heldSubmit()
+  await follow('#token=def')
+
+  // when
+  join.release(mailedTo())
+
+  // then
+  await screen.findByText(intro('Ольга'))
+  await waitForForm()
+  expectEmptyForm()
+  noNotice()
+  expect(previewed()).toEqual(['abc', 'def'])
+  expect(document.activeElement).toBe(title())
+})
+
+test('[web-auth/R11-S1] The notice replaces the form', async () => {
+  for (const [language, text] of [
+    ['en', en],
+    ['ru', ru],
+  ] as const) {
+    // given
+    await act(() => setUiLanguage('en'))
+    backend(joins(() => mailedTo()))
+    const view = open()
+    await fill()
+    await act(() => setUiLanguage(language))
+
+    // when
+    fireEvent.click(screen.getByRole('button', { name: text.join.submit }))
+
+    // then
+    const status = await screen.findByText(sentence(text))
+    expect(status.closest('[role="status"]')).toBeTruthy()
+    if (language === 'ru') {
+      // unit tests read a plain space there (vite.config): the shipped copy is read raw
+      expect(JSON.parse(ruRaw).join.mailSent).toContain('к\u00a0учителю:')
+    }
+    const heading = screen.getByRole('heading', { name: text.join.title })
+    expect(document.activeElement).toBe(heading)
+    expect(screen.queryByLabelText(text.join.name)).toBeNull()
+    expect(
+      screen.queryByText(text.join.intro.replace('{{teacher}}', 'Мария')),
+    ).toBeNull()
+    expect(screen.queryByText(text.join.haveAccount)).toBeNull()
+    const buttons = screen.getAllByRole('button', {
+      name: text.mailedLink.sendAgain,
+    })
+    expect(buttons).toHaveLength(1)
+    expect(buttons[0].className).toContain('secondary')
+    expect(screen.queryByText(text.join.devLink)).toBeNull()
+    expect(screen.queryByRole('link')).toBeNull()
+    view.unmount()
+    fetchMock.mockReset()
+  }
+})
+
+test('[web-auth/R11-S2] The notice is announced', async () => {
+  // given the status region before the intro, empty
+  backend(joins(() => mailedTo()))
+  open()
+  await fill()
+  const region = screen.getByText(intro('Мария')).previousElementSibling!
+  expect(region.getAttribute('role')).toBe('status')
+  expect(region.textContent).toBe('')
+
+  // when
+  fireEvent.click(form.submit())
+  await noticeShown()
+
+  // then
+  expect(region.isConnected).toBe(true)
+  expect(region.textContent).toBe(sentence())
+})
+
+test('[web-auth/R11-S3] The development link is plain text', async () => {
+  for (const verifyLink of [LINK, undefined, '', 7]) {
+    // given
+    backend(joins(() => mailedTo(undefined, verifyLink)))
+    const view = open()
+    await fill()
+
+    // when
+    fireEvent.click(form.submit())
+    await noticeShown()
+
+    // then
+    if (verifyLink === LINK) {
+      const label = screen.getByText(en.join.devLink)
+      const link = screen.getByText(LINK)
+      expect(
+        label.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
+      expect(link.closest('a')).toBeNull()
+    } else {
+      expect(screen.queryByText(en.join.devLink)).toBeNull()
+      expect(document.body.textContent).not.toContain('verify-email')
+    }
+    expect(screen.queryByRole('link')).toBeNull()
+    expect(document.querySelector('a[href*="verify-email"]')).toBeNull()
+    expect(
+      fetchMock.mock.calls.filter(([url]) =>
+        String(url).includes('verify-email'),
+      ),
+    ).toHaveLength(0)
+    view.unmount()
+    fetchMock.mockReset()
+  }
+})
+
+test('[web-auth/R11-S4] A 202 without a usable mailedTo is a failure', async () => {
+  for (const email of [undefined, '', 7]) {
+    const bad = () => json({ mailedTo: email }, 202)
+    // given the form
+    backend(joins(bad))
+    const view = open()
+    await fill()
+    const before = calls('me').length
+
+    // when
+    fireEvent.click(form.submit())
+
+    // then
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toBe(en.errors.generic)
+    expectAboveSubmit(alert)
+    noNotice()
+    expectKeptValues()
+    expect(calls('me')).toHaveLength(before)
+    view.unmount()
+    fetchMock.mockReset()
+
+    // given the notice
+    const second = await openNotice(bad)
+    const loads = calls('me').length
+
+    // when
+    pressSendAgain()
+
+    // then
+    const banner = await screen.findByRole('alert')
+    expect(banner.textContent).toBe(en.errors.generic)
+    expectAboveSendAgain(banner)
+    expect(screen.getByText(sentence())).toBeTruthy()
+    expect(screen.getByText(LINK)).toBeTruthy()
+    expect(calls('me')).toHaveLength(loads)
+    second.unmount()
+    fetchMock.mockReset()
+  }
+})
+
+test('[web-auth/R11-S5] Send again repeats the request once', async () => {
+  // given a notice and a held resend
+  const resend = held()
+  await openNotice(() => resend.gate)
+  const idle = sendAgain()
+
+  // when pressed twice
+  pressSendAgain()
+  fireEvent.click(idle)
+  fireEvent.submit(idle.closest('form')!)
+
+  // then
+  const busy = await screen.findByRole('button', {
+    name: en.mailedLink.sending,
+  })
+  expect(busy).toBe(idle)
+  expect(busy.hasAttribute('disabled')).toBe(true)
+  expect(busy.getAttribute('aria-busy')).toBe('true')
+  // the idle label stays in the button, so the width does not change
+  expect(busy.textContent).toContain(en.mailedLink.sendAgain)
+  expect(screen.getByText(sentence())).toBeTruthy()
+  const sent = calls('join-links/join')
+  expect(sent).toHaveLength(2)
+  expect(bodyOf(sent[1])).toEqual(bodyOf(sent[0]))
+  expect(bodyOf(sent[1])).toMatchObject({
+    token: 'abc',
+    name: 'Anna Student',
+    email: 'Anna@Example.com',
+    password: 'student-pass-1',
+    nativeLanguage: 'en',
+  })
+  expect(bodyOf(sent[1]).timeZone).toBeTruthy()
+  resend.release(mailedTo())
+})
+
+test('[web-auth/R11-S6] A repeated success is said again', async () => {
+  // given
+  const first = held()
+  const second = held()
+  await openNotice(
+    () => first.gate,
+    () => second.gate,
+  )
+
+  for (const [gate, email, link] of [
+    [first, 'anna@example.com', LINK],
+    [second, 'anna2@example.com', `${LINK}-2`],
+  ] as const) {
+    // when
+    pressSendAgain()
+    await screen.findByRole('button', { name: en.mailedLink.sending })
+    // the earlier "sent again" is cleared at the press
+    expect(screen.queryByText(en.mailedLink.sentAgain)).toBeNull()
+    blur()
+    gate.release(mailedTo(email, link))
+
+    // then
+    const status = await screen.findByText(en.mailedLink.sentAgain)
+    expect(status.closest('[role="status"]')).toBeTruthy()
+    expect(
+      status.compareDocumentPosition(sendAgain()) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(screen.getByText(sentence(en, email))).toBeTruthy()
+    expect(screen.getByText(link)).toBeTruthy()
+    await waitForFocus(sendAgain)
+  }
+})
+
+test('[web-auth/R11-S7] A resend that can be repeated', async () => {
+  const failures = [
+    [() => problem(429, 'RATE_LIMITED'), en.errors.RATE_LIMITED],
+    [() => problem(500, 'INTERNAL_ERROR'), en.errors.INTERNAL_ERROR],
+    [() => problem(403, 'FORBIDDEN'), en.errors.FORBIDDEN],
+    [() => Promise.reject(new TypeError('Failed to fetch')), en.errors.generic],
+  ] as const
+  for (const [fail, message] of failures) {
+    // given one successful resend
+    const failing = held()
+    const next = held()
+    const view = await openNotice(
+      () => mailedTo(),
+      () => failing.gate,
+      () => next.gate,
+    )
+    pressSendAgain()
+    await screen.findByText(en.mailedLink.sentAgain)
+
+    // when
+    pressSendAgain()
+    await screen.findByRole('button', { name: en.mailedLink.sending })
+    blur()
+    failing.release(fail())
+
+    // then
+    const banner = await screen.findByRole('alert')
+    expect(banner.textContent).toBe(message)
+    expectAboveSendAgain(banner)
+    expect(screen.queryByText(en.mailedLink.sentAgain)).toBeNull()
+    expect(screen.getByText(sentence())).toBeTruthy()
+    expect(sendAgain().hasAttribute('disabled')).toBe(false)
+    await waitForFocus(sendAgain)
+
+    // when pressed again
+    pressSendAgain()
+
+    // then
+    await screen.findByRole('button', { name: en.mailedLink.sending })
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(calls('join-links/join')).toHaveLength(4)
+    view.unmount()
+    fetchMock.mockReset()
+  }
+})
+
+test('[web-auth/R11-S8] A link that died before the resend', async () => {
+  // given
+  await openNotice(() => problem(410, 'LINK_INVALID'))
+
+  // when
+  pressSendAgain()
+
+  // then
+  expect(await screen.findByText(en.errors.LINK_INVALID)).toBeTruthy()
+  expect(screen.getByRole('link', { name: en.join.signIn })).toBeTruthy()
+  noNotice()
+  await waitForFocus(title)
+})
+
+test('[web-auth/R11-S9] A resend that finds the email taken', async () => {
+  // given a notice after one successful resend
+  await openNotice(
+    () => mailedTo(),
+    () => problem(409, 'EMAIL_TAKEN'),
+    () => mailedTo(),
+  )
+  pressSendAgain()
+  await screen.findByText(en.mailedLink.sentAgain)
+
+  // when
+  pressSendAgain()
+
+  // then
+  const banner = await screen.findByRole('alert')
+  expect(banner.textContent).toContain(
+    en.join.emailTaken.replace('{{teacher}}', 'Мария'),
+  )
+  expectAboveSubmit(banner)
+  expectKeptValues()
+  noNotice()
+  await waitForFocus(form.email)
+
+  // when submitted again
+  fireEvent.click(form.submit())
+
+  // then
+  await noticeShown()
+  expect(screen.queryByText(en.mailedLink.sentAgain)).toBeNull()
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
+test('[web-auth/R11-S10] A resend refused as invalid input', async () => {
+  // given field errors for the name and the password
+  const view = await openNotice(() =>
+    problem(400, 'VALIDATION_FAILED', [
+      { field: 'password', code: 'TOO_SHORT' },
+      { field: 'name', code: 'REQUIRED' },
+    ]),
+  )
+
+  // when
+  pressSendAgain()
+
+  // then
+  await screen.findByText(en.fieldErrors.REQUIRED)
+  noNotice()
+  expectKeptValues()
+  for (const [field, message] of [
+    [form.name(), en.fieldErrors.REQUIRED],
+    [form.password(), en.fieldErrors.TOO_SHORT],
+  ] as const) {
+    expect(descriptions(field)).toContain(message)
+  }
+  await waitForFocus(form.name)
+  view.unmount()
+  fetchMock.mockReset()
+
+  // given no field errors
+  await openNotice(() => problem(400, 'VALIDATION_FAILED'))
+
+  // when
+  pressSendAgain()
+
+  // then
+  const banner = await screen.findByRole('alert')
+  expect(banner.textContent).toBe(en.errors.VALIDATION_FAILED)
+  expectAboveSendAgain(banner)
+  expect(screen.getByText(sentence())).toBeTruthy()
+})
+
+test('[web-auth/R11-S11] A resend by someone who has a student account', async () => {
+  for (const [code, message] of [
+    [
+      'ALREADY_ENROLLED',
+      en.join.alreadyEnrolled.replace('{{teacher}}', 'Мария'),
+    ],
+    ['STUDENT_EXISTS', en.join.studentExists],
+  ] as const) {
+    // given
+    const view = await openNotice(() => problem(409, code))
+
+    // when
+    pressSendAgain()
+
+    // then
+    const banner = await screen.findByText(message)
+    expect(banner.closest('[role="alert"]') !== null).toBe(
+      code === 'STUDENT_EXISTS',
+    )
+    expect(
+      screen.getByRole('link', { name: en.join.signIn }).getAttribute('href'),
+    ).toBe('/login')
+    noNotice()
+    await waitForFocus(title)
+    view.unmount()
+    fetchMock.mockReset()
+  }
+})
+
+test('[web-auth/R11-S12] A resend answered 201', async () => {
+  for (const [status, meFails] of [
+    [201, false],
+    [201, true],
+    [200, false],
+  ] as const) {
+    // given a notice; the resend signs the person in
+    let failing = false
+    let asked = 0
+    backend({
+      me: () =>
+        failing
+          ? problem(500, 'INTERNAL_ERROR')
+          : world.session
+            ? person(world.session)
+            : problem(401, 'UNAUTHENTICATED'),
+      'join-links/join': () => {
+        if (asked++ === 0) return mailedTo()
+        world.session = 'STUDENT'
+        failing = meFails
+        return json({ id: '1' }, status)
+      },
+    })
+    const view = open()
+    await fill()
+    fireEvent.click(form.submit())
+    await noticeShown()
+    const before = calls('me').length
+
+    // when
+    pressSendAgain()
+
+    // then
+    if (meFails) {
+      await screen.findByText(en.startup.error)
+      failing = false
+      fireEvent.click(screen.getByRole('button', { name: en.ui.tryAgain }))
+    }
+    expect(await screen.findByText(joinedText)).toBeTruthy()
+    expect(
+      screen.getByRole('heading', { level: 1, name: en.cabinet.student }),
+    ).toBeTruthy()
+    expect(calls('me').length).toBeGreaterThan(before)
+    expect(calls('join-links/join')).toHaveLength(2)
+    view.unmount()
+    fetchMock.mockReset()
+    window.history.replaceState(null, '', '/')
+  }
+})
+
+test('[web-auth/R11-S13] A changed fragment on the notice', async () => {
+  // given the notice of "abc"
+  backend({ 'join-links/preview': byLink, ...joins(() => mailedTo()) })
+  const view = open()
+  await fill()
+  fireEvent.click(form.submit())
+  await noticeShown()
+
+  // when the fragment holds "abc" again
+  await follow('#token=abc')
+
+  // then
+  expect(screen.getByText(sentence())).toBeTruthy()
+  expect(previewed()).toEqual(['abc'])
+  expect(calls('join-links/join')).toHaveLength(1)
+
+  // when it changes
+  await follow('#token=def')
+
+  // then
+  await screen.findByText(intro('Ольга'))
+  await waitForForm()
+  noNotice()
+  expectEmptyForm()
+  expect(previewed()).toEqual(['abc', 'def'])
+  expect(document.activeElement).toBe(title())
+  view.unmount()
+  fetchMock.mockReset()
+  window.history.replaceState(null, '', '/')
+
+  // given another notice, when the fragment loses its token
+  await openNotice()
+  await follow('#x')
+
+  // then
+  expect(screen.getByText(en.join.linkIncomplete)).toBeTruthy()
+  noNotice()
+})
+
+test('[web-auth/R11-S14] A new link while a resend runs', async () => {
+  const answers = [
+    () => mailedTo(),
+    () => problem(409, 'EMAIL_TAKEN'),
+    () => problem(410, 'LINK_INVALID'),
+    () => problem(429, 'RATE_LIMITED'),
+    () => problem(500, 'INTERNAL_ERROR'),
+    () => {
+      world.session = 'STUDENT'
+      return json({ id: '1' }, 201)
+    },
+  ]
+  for (const [index, answer] of answers.entries()) {
+    // given a held resend and a new link
+    const resend = held()
+    let asked = 0
+    backend({
+      'join-links/preview': byLink,
+      'join-links/join': () => (asked++ === 0 ? mailedTo() : resend.gate),
+    })
+    const view = open()
+    await fill()
+    fireEvent.click(form.submit())
+    await noticeShown()
+    pressSendAgain()
+    await screen.findByRole('button', { name: en.mailedLink.sending })
+    await follow('#token=def')
+    expect(previewed()).toEqual(['abc'])
+
+    // when
+    resend.release(answer())
+
+    // then
+    if (index === answers.length - 1) {
+      await screen.findByText(joinedText)
+      expect(previewed()).toEqual(['abc'])
+    } else {
+      await screen.findByText(intro('Ольга'))
+      await waitForForm()
+      expectEmptyForm()
+      noNotice()
+      expect(screen.queryByText(en.errors.LINK_INVALID)).toBeNull()
+      expect(screen.queryByText(en.mailedLink.sentAgain)).toBeNull()
+      expect(previewed()).toEqual(['abc', 'def'])
+      expect(document.activeElement).toBe(title())
+    }
+    view.unmount()
+    fetchMock.mockReset()
+    window.history.replaceState(null, '', '/')
+  }
+})
+
+test('[web-auth/R11-S15] A reload keeps nothing', async () => {
+  // given
+  const view = await openNotice()
+
+  // when the storages are read
+  const stored = [localStorage, sessionStorage]
+    .flatMap((storage) =>
+      Object.keys(storage).map((key) => `${key}=${storage.getItem(key)}`),
+    )
+    .join('\n')
+    .toLowerCase()
+
+  // then
+  for (const secret of [
+    'anna student',
+    'anna@example.com',
+    'student-pass-1',
+    'verify-email',
+  ]) {
+    expect(stored).not.toContain(secret)
+  }
+
+  // when reloaded
+  view.unmount()
+  open()
+
+  // then the link is checked again, with an empty form
+  await waitForForm()
+  expect(calls('join-links/preview')).toHaveLength(2)
+  expectEmptyForm()
+  noNotice()
+})

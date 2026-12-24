@@ -17,7 +17,11 @@ import {
   startSessionEpoch,
   type SentFrom,
 } from '../api/client'
-import { joinWithToken, type JoinDetails } from '../api/joinLink'
+import {
+  joinWithToken,
+  type JoinDetails,
+  type JoinMailed,
+} from '../api/joinLink'
 import { updateProfile as sendProfile } from '../api/profile'
 import { focusUnmoved } from '../ui/focusUnmoved'
 
@@ -56,11 +60,12 @@ export type AuthContextValue = {
   setPasswordWithLink: (token: string, password: string) => Promise<User>
   // Joins a teacher by a link, then loads the person; resolves with the user, or with
   // undefined when the join worked but loading the person failed (status `error`). It
-  // rejects only when the join itself failed.
+  // rejects only when the join itself failed. A join that waits for the emailed link (202)
+  // resolves with where it went: nobody is loaded or signed in.
   joinWithLink: (
     token: string,
     details?: JoinDetails,
-  ) => Promise<User | undefined>
+  ) => Promise<User | JoinMailed | undefined>
   updateProfile: (
     name: string,
     timeZone: string,
@@ -271,7 +276,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const joinWithLink = useCallback(
     async (token: string, details?: JoinDetails) => {
-      await joinWithToken(token, details)
+      const mailed = await joinWithToken(token, details)
+      if (mailed) {
+        return mailed
+      }
       // The join answers with an id only. When /me fails now, the account and the
       // session exist, so the status becomes `error` and `retry` loads them; the join is
       // done, so this is not a failure of the join.

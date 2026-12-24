@@ -2,10 +2,10 @@ Every task lands its tests with "[<scenario ID>]" at the start of the title. The
 
 ## 1. Join page notice (frontend/)
 
-- [ ] 1.1 `api/joinLink.ts` returns `{mailedTo, verifyLink?}` for a 202 and throws without a usable `mailedTo`; `AuthProvider.joinWithLink` returns it with no `/api/me` and no sign-in
-- [ ] 1.2 `JoinPage`: the notice, the dev link as text, focus and the status region; i18n `join.mailSent`, `join.devLink` (en, ru); tests [web-auth/R7-S26], [web-auth/R7-S27], [web-auth/R11-S1] to [web-auth/R11-S4]
-- [ ] 1.3 "Send again" and its outcomes (design.md "Decisions", D8), with the `mailedLink.sendAgain`, `sending` and `sentAgain` keys; in `[web-client/R27-S9]` (`styles/cssRules.test.ts`) the `JoinPage.tsx` count becomes 3 and its comment names the button; no assertion removed
-- [ ] 1.4 Tests [web-auth/R11-S5] to [web-auth/R11-S15]; [web-auth/R11-S16] in Playwright at 360
+- [x] 1.1 `api/joinLink.ts` returns `{mailedTo, verifyLink?}` for a 202 and throws without a usable `mailedTo`; `AuthProvider.joinWithLink` returns it with no `/api/me` and no sign-in
+- [x] 1.2 `JoinPage`: the notice, the dev link as text, focus and the status region; i18n `join.mailSent`, `join.devLink` (en, ru); tests [web-auth/R7-S26], [web-auth/R7-S27], [web-auth/R11-S1] to [web-auth/R11-S4]
+- [x] 1.3 "Send again" and its outcomes (design.md "Decisions", D8), with the `mailedLink.sendAgain`, `sending` and `sentAgain` keys; in `[web-client/R27-S9]` (`styles/cssRules.test.ts`) the `JoinPage.tsx` count becomes 3 and its comment names the button; no assertion removed
+- [x] 1.4 Tests [web-auth/R11-S5] to [web-auth/R11-S15]; [web-auth/R11-S16] in Playwright at 360
 - [ ] 1.5 A fresh `reviewer` checks the diff of `frontend/src/styles/cssRules.test.ts` against [web-client/R27-S9] (D17)
 
 Slice run: Vitest for `JoinPage`, `AuthProvider` and the CSS and copy tests, then targeted Playwright (desktop-chromium, `--grep-invert zshots`, `--workers=2`) for the join specs, and `scripts/check-scenario-coverage.sh`. The real-stack `[web-auth/R7-S1]` stays green unchanged.
