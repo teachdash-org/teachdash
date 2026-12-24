@@ -46,7 +46,7 @@ class HomeworkStudentNotificationTest extends StudentEventNotificationApiTest {
 
 		// when "Maria Jones" creates a homework with everything and "Ольга Петрова" one with a title and one bare
 		Response full = create(maria.teacherClient(), maria,
-				createBody("Week 1", "Read it twice", "2027-01-15", first, second));
+				createBody("  Week 1  ", "Read it twice", "2027-01-15", first, second));
 		Response titled = create(olga.teacherClient(), olga, createBody("Неделя 1", null, null, titledItem));
 		Response bare = create(olga.teacherClient(), olga, createBody(null, null, null, bareItem));
 

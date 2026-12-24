@@ -2,6 +2,7 @@ package com.teachdash.notifications.support;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
@@ -158,6 +159,33 @@ public abstract class HomeworkNotificationApiTest extends HomeworkReviewApiTest 
 				executor.shutdownNow();
 				if (!executor.awaitTermination(30, TimeUnit.SECONDS)) {
 					throw new AssertionError("the call did not end after the held transaction");
+				}
+			}
+		}
+	}
+
+	/**
+	 * Holds the teacher's row, sends both calls, each only after the one before it is seen waiting for this transaction,
+	 * then releases the row and returns their responses.
+	 */
+	protected List<Response> queuedBehindTeacherRow(UUID teacher, Callable<Response> first, Callable<Response> second)
+			throws Exception {
+		ExecutorService executor = Executors.newFixedThreadPool(2);
+		try (HeldLock lock = new HeldLock(dataSource, "select id from users where id = ? for update", teacher)) {
+			try {
+				Set<Integer> waiting = new HashSet<>();
+				Future<Response> one = executor.submit(first);
+				lock.awaitNewWaiter(jdbc, waiting, "the first call", one);
+				Future<Response> two = executor.submit(second);
+				lock.awaitNewWaiter(jdbc, waiting, "the second call", two);
+				lock.release();
+				return List.of(one.get(30, TimeUnit.SECONDS), two.get(30, TimeUnit.SECONDS));
+			}
+			finally {
+				lock.release();
+				executor.shutdownNow();
+				if (!executor.awaitTermination(30, TimeUnit.SECONDS)) {
+					throw new AssertionError("the calls did not end after the held transaction");
 				}
 			}
 		}

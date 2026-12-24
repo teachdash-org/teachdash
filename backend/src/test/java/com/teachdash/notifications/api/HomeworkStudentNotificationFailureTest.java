@@ -10,6 +10,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Callable;
 import java.util.function.Function;
 
 import org.junit.jupiter.api.DisplayName;
@@ -161,11 +162,16 @@ class HomeworkStudentNotificationFailureTest extends StudentEventNotificationApi
 		// when two identical calls run at the same moment, for each of the five in turn
 		List<List<String>> outcomes = new ArrayList<>();
 		List<List<Stored>> added = new ArrayList<>();
-		for (Function<TestClient, Response> call : calls) {
+		for (Call which : Call.values()) {
+			Function<TestClient, Response> call = calls.get(which.ordinal());
 			List<NotificationRow> before = readNotifications();
 			TestClient first = maria.teacherClient().snapshot();
 			TestClient other = maria.teacherClient().snapshot();
-			List<Response> responses = Parallel.run(List.of(() -> call.apply(first), () -> call.apply(other)));
+			List<Callable<Response>> pair = List.of(() -> call.apply(first), () -> call.apply(other));
+			// a verdict or comment pair is queued behind the teacher's row, so both are under way before either writes
+			List<Response> responses = which == Call.VERDICT || which == Call.COMMENT
+					? queuedBehindTeacherRow(maria.teacher(), pair.get(0), pair.get(1))
+					: Parallel.run(pair);
 			outcomes.add(responses.stream().map(HomeworkStudentNotificationFailureTest::outcome).sorted().toList());
 			added.add(readNotifications().stream()
 					.filter(row -> !before.contains(row))
