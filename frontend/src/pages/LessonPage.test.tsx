@@ -2339,8 +2339,18 @@ test('[web-content-items/R1-S38] Focus inside a part that leaves after its first
 })
 
 // "Words" (and "Dialogues" when `dialoguesToo`) deleted elsewhere before their first items
-// requests answer, those requests held.
-async function openWithHeldItems(dialoguesToo = false) {
+// requests answer, those requests held. `between` puts "Reading" between the two and
+// "Writing" after them, both staying.
+async function openWithHeldItems(dialoguesToo = false, between = false) {
+  const [vocabulary, gone, dialoguesPart] = wordsParts
+  const reading = row('p4', 'Reading', 3)
+  const writing = row('p5', 'Writing', 5)
+  const first = between
+    ? [vocabulary, gone, reading, dialoguesPart, writing]
+    : wordsParts
+  const left = first.filter(
+    (part) => part !== gone && !(dialoguesToo && part === dialoguesPart),
+  )
   const words = held(() => problem(404))
   const dialogues = held(() =>
     dialoguesToo ? problem(404) : json([theory('i3', 'C')]),
@@ -2349,16 +2359,13 @@ async function openWithHeldItems(dialoguesToo = false) {
   backend({
     'teacher/courses/c1/lessons/l1/parts': () => {
       lists++
-      if (lists === 1) return json(wordsParts)
-      return json(
-        dialoguesToo
-          ? [row('p1', 'Vocabulary', 1)]
-          : [row('p1', 'Vocabulary', 1), row('p3', 'Dialogues', 2)],
-      )
+      return json(lists === 1 ? first : left)
     },
     [itemsOf('p1')]: () => json([theory('i1', 'A')]),
     [itemsOf('p2')]: words.route,
     [itemsOf('p3')]: dialogues.route,
+    [itemsOf('p4')]: () => json([]),
+    [itemsOf('p5')]: () => json([]),
   })
   open(lessonPath, linkState)
   await rowsOfPart('Vocabulary')
@@ -2366,14 +2373,15 @@ async function openWithHeldItems(dialoguesToo = false) {
 }
 
 test.each([
-  ['the next head', false, 'Dialogues'],
-  ['both gone, the nearest one left', true, 'Vocabulary'],
+  ['the next head', false, false, 'Dialogues'],
+  ['both gone, the nearest one left', true, false, 'Vocabulary'],
+  ['both gone with a part between them', true, true, 'Reading'],
 ])(
   '[web-content-items/R1-S38] Focus on the tree link of a part that leaves after its first items load goes to a head: %s',
-  async (_run, dialoguesToo, left) => {
+  async (_run, dialoguesToo, between, left) => {
     // given the items request of "Words" (and of "Dialogues") held, focus on the tree link
     // of "Words"
-    const { words, dialogues } = await openWithHeldItems(dialoguesToo)
+    const { words, dialogues } = await openWithHeldItems(dialoguesToo, between)
     const link = await within(tree()).findByRole('link', { name: 'Words' })
     link.focus()
     expect(document.activeElement).toBe(link)
@@ -2390,6 +2398,54 @@ test.each([
     expect(link.isConnected).toBe(false)
   },
 )
+
+test('A part that leaves on a first load hands the focus on in the order last shown, not the one of its request', async () => {
+  // given the items of "Words" held and "Vocabulary" then moved below "Words"
+  const words = held(() => problem(404))
+  let lists = 0
+  backend({
+    'teacher/courses/c1/lessons/l1/parts': () => {
+      lists++
+      if (lists === 1) return json(wordsParts)
+      // the list after the move, then the one after the items 404
+      return json(
+        lists === 2
+          ? [
+              row('p2', 'Words', 1),
+              row('p1', 'Vocabulary', 2),
+              row('p3', 'Dialogues', 3),
+            ]
+          : [row('p1', 'Vocabulary', 1), row('p3', 'Dialogues', 2)],
+      )
+    },
+    'teacher/courses/c1/lessons/l1/parts/p1/position': () =>
+      json(row('p1', 'Vocabulary', 2)),
+    [itemsOf('p1')]: () => json([theory('i1', 'A')]),
+    [itemsOf('p2')]: words.route,
+    [itemsOf('p3')]: () => json([theory('i3', 'C')]),
+  })
+  open(lessonPath, linkState)
+  await rowsOfPart('Vocabulary')
+  act(() => h2('Vocabulary')!.focus())
+  act(() => headButton('Vocabulary', 'Down')!.focus())
+  fireEvent.click(headButton('Vocabulary', 'Down')!)
+  await waitFor(() =>
+    expect(
+      screen
+        .getAllByRole('heading', { level: 2 })
+        .map((head) => head.textContent)
+        .slice(0, 2),
+    ).toEqual(['Words', 'Vocabulary']),
+  )
+  act(() => h2('Words')!.focus())
+
+  // when the first items request of "Words" answers 404
+  await words.release()
+
+  // then the next head of the order shown takes the focus
+  await waitFor(() => expect(h2('Words')).toBeNull())
+  await waitFor(() => expect(document.activeElement).toBe(h2('Vocabulary')))
+})
 
 test('[web-content-items/R1-S38] With nothing focused, a part that leaves after its first items load focuses no head', async () => {
   // given the items request of "Words" held and nothing focused

@@ -685,7 +685,7 @@ function LessonView({
       dropSelectionOf(partId)
       if (moveFocus) focusAfterGone(order, partId)
       else if (onListRetry) focusAfterListRetry(listButton)
-      else if (held) focusAfterLeaving(held, order, partId)
+      else if (held) focusAfterLeaving(held, order, partId, result)
     }
     setStatus({ kind: 'gone' })
     setSettled((count) => count + 1)
@@ -695,14 +695,24 @@ function LessonView({
   // A part that left on a first load takes the focus with it only when the focused element
   // left the page: then its neighbour takes it, or, behind the drawer, where the heads are
   // inert, the current lesson's link in the drawer (R1-S38).
-  function focusAfterLeaving(held: Element, list: Part[], goneId: string) {
+  function focusAfterLeaving(
+    held: Element,
+    list: Part[],
+    goneId: string,
+    left: Part[],
+  ) {
+    // With several parts gone, only the last answer gets here: the neighbour is counted from
+    // the part of the focused element, not from the part that answered.
+    const holder = held.closest<HTMLElement>('[data-part-id], [data-tree-part]')
+    const own = holder?.dataset.partId ?? holder?.dataset.treePart
+    const from = own && !left.some((part) => part.id === own) ? own : goneId
     pendingFocus.set(() => {
       if (held.isConnected || focusMoved(null)) return
       if (drawerLive.current) currentLink.current?.focus()
       else {
         focusPartNear(
           list.map((part) => part.id),
-          goneId,
+          from,
         )
       }
     })
@@ -1105,8 +1115,8 @@ function LessonView({
     selection?.kind === 'unknown' && openGone === undefined
 
   // The item whose Save is in flight, and the run of that Save: `left` once the selection
-  // changed while it ran, so its answer only updates the row (R8-S35). The focus restore of
-  // the editor form after a Save (the opt-in restore of `useFieldErrors`).
+  // changed while it ran, so its answer only updates or removes the row (R8-S35). The focus
+  // restore of the editor form after a Save (the opt-in restore of `useFieldErrors`).
   const [savingItem, setSavingItem] = useState<string>()
   const saveRun = useRef<{ itemId: string; left: boolean }>(undefined)
   // The part of the draft whose first Save runs: a part found gone meanwhile takes that draft
@@ -2312,8 +2322,9 @@ function LessonView({
       void finishItemDelete(target, row, true, started.release)
       return
     }
-    // The part has left with its rows: its list is not read again.
-    if (current.close === 'path') closedRow.current = itemId
+    // The part has left with its rows: its list is not read again, also when the gone state
+    // of a Save was entered anew with the part.
+    if (keptRow.current?.itemId === itemId) closedRow.current = itemId
     const params = new URLSearchParams(location.search)
     params.delete('item')
     void navigate(
@@ -2340,9 +2351,10 @@ function LessonView({
   // "Save" by the restore; a 401 shows nothing (the session-ended flow runs). A 409
   // `VERSION_CONFLICT` keeps the guard for the part's list request and shows the conflict banner
   // (design.md decision 5), and a 404 `NOT_FOUND` the gone state with focus on "Close item"
-  // (R8-S19). When the item was left while the Save ran, a 200 only updates its row and a
-  // failure is dropped (R8-S35). `fromBanner`: "Save again" of the conflict banner,
-  // which leaves with the banner as the Save starts, so focus returns to "Save" (R8-S16).
+  // (R8-S19). When the item was left while the Save ran, a 200 only updates its row, a 404
+  // removes it (R8-S38) and any other failure is dropped (R8-S35). `fromBanner`: "Save again"
+  // of the conflict banner, which leaves with the banner as the Save starts, so focus returns
+  // to "Save" (R8-S16).
   // The first Save of a draft (R16, design.md decision 4): one `POST` under the item guard.
   // On 201 the item is appended last and selected in one update, `?item` is replaced once (the
   // marker of the entry stays on phones), focus goes to the editor heading from "Save" or the

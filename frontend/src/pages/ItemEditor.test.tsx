@@ -1994,7 +1994,7 @@ function SearchProbe() {
 }
 
 async function openWords(after: {
-  words?: ReturnType<typeof wordsItems>
+  words?: ReturnType<typeof wordsItems> | 'notFound'
   parts?: string[]
 }) {
   const sent = { words: 0, parts: 0 }
@@ -2022,7 +2022,7 @@ async function openWords(after: {
       sent.words++
       if (sent.words === 1) return json(wordsItems('A', 'B', 'C', 'D'))
       if (sent.words === 2) return problem(500, 'INTERNAL_ERROR')
-      return json(after.words ?? [])
+      return after.words === 'notFound' ? problem(404) : json(after.words ?? [])
     },
     [`PATCH ${wordsPath}/b/position`]: () => json(wordsItems('B')[0]),
     [`PATCH ${wordsPath}/b`]: () => problem(404),
@@ -2177,6 +2177,29 @@ test('[web-content-items/R1-S43] After a Save answered 404 and a parts answer wi
   await closeAndExpectFocus(() => partHead('Dialogues'))
   expect(fetchMock.mock.calls.length).toBe(sent)
   expect(gonePartAlert()).toBeNull()
+})
+
+test('[web-content-items/R1-S43] After a Save answered 404 and the part found gone by the items "Try again", "Close item" sends nothing and focuses the next head', async () => {
+  // given B in the gone state after a Save, and "Words" found gone by its "Try again"
+  await openWords({ words: 'notFound', parts: ['p1', 'p3'] })
+  fireEvent.change(textArea(), { target: { value: 'Item B typed' } })
+  await failPartList()
+  await failItemList()
+  await saveGone()
+  fireEvent.click(
+    within(partHead('Words').closest('li')!).getByRole('button', {
+      name: en.ui.tryAgain,
+    }),
+  )
+  await waitFor(() => expect(gonePartAlert()).toBeTruthy())
+  await drain()
+  const sent = fetchMock.mock.calls.length
+
+  // when the teacher presses "Close item"
+  // then the focus is on "Dialogues" and no request is sent
+  await closeAndExpectFocus(() => partHead('Dialogues'))
+  await drain()
+  expect(fetchMock.mock.calls.length).toBe(sent)
 })
 
 // A Save left while it runs that then answers 404 (R8-S35, R8-S38, R8-S39): B of
@@ -2384,6 +2407,10 @@ test.each([
     expect(
       screen.getByText('Selected: 1', { selector: 'p, span' }),
     ).toBeTruthy()
+    const others = () =>
+      statusLines().filter((line) => !line?.startsWith('Selected:'))
+    const statuses = others()
+    const sent = reads()
 
     // when the PATCH answers 404
     await release()
@@ -2399,6 +2426,11 @@ test.each([
       screen.getByText('Selected: 0', { selector: 'p, span' }),
     ).toBeTruthy()
     expect(screen.queryByRole('alert')).toBeNull()
+    // With no item left to select, the bar says so (web-homework R1); nothing else is new.
+    expect(others().filter((line) => !statuses.includes(line))).toEqual(
+      target ? [] : [en.homeworkSelect.nothing],
+    )
+    expect(reads()).toBe(sent)
   },
 )
 
@@ -2496,6 +2528,7 @@ test('[web-content-items/R1-S44] A create in the part takes the alert "This item
   const listedRows = await rows()
   expect(listedRows).toHaveLength(3)
   expect(listedRows[2].getAttribute('aria-current')).toBe('true')
+  await waitForFocus(titleField)
   expect(screen.queryByRole('alert')).toBeNull()
   expect(statusLines().filter(Boolean)).toEqual([en.items.created])
 })
@@ -2570,6 +2603,7 @@ test.each([
     })
     fireEvent.click(vocabularyRow(/Item C$/))
     await waitFor(() => expect(textArea().value).toBe('Item C'))
+    const statuses = statusLines()
 
     // when "Up" is pressed and the move and the list after it answer
     fireEvent.click(within(pane()).getByRole('button', { name: /^Up:/ }))
@@ -2585,6 +2619,10 @@ test.each([
       expect(screen.getByRole('button', { name: en.ui.tryAgain })).toBeTruthy()
     } else {
       expect(screen.queryByRole('alert')).toBeNull()
+      // only the move speaks: nothing is announced for the alert that left
+      expect(statusLines().filter((line) => !statuses.includes(line))).toEqual([
+        'Item moved to position 1 of 2.',
+      ])
     }
   },
 )
@@ -2861,4 +2899,28 @@ test('[web-content-items/R1-S49] "Discard changes?" stays open with its focus ac
   )
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   expect(document.activeElement).toBe(titleField())
+})
+
+test('An item left on a phone and opened again takes no field the closed editor held', async () => {
+  // given the editor view with focus in the Title field, left by the back button
+  await openAt(false)
+  titleField().focus()
+  fireEvent.click(screen.getByRole('button', { name: 'Back: Greetings' }))
+  const row = (await rows())[1]
+  const focused: Element[] = []
+  const record = (event: FocusEvent) => focused.push(event.target as Element)
+  document.addEventListener('focusin', record)
+
+  // when the same item is opened again
+  fireEvent.click(row)
+  await waitFor(() => expect(titleField()).toBeTruthy())
+  await waitFor(() =>
+    expect(document.activeElement).toBe(
+      within(pane()).getByRole('heading', { level: 2 }),
+    ),
+  )
+  document.removeEventListener('focusin', record)
+
+  // then the heading takes the focus and no field had it before
+  expect(focused).not.toContain(titleField())
 })
