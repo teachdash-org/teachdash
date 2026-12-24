@@ -12,9 +12,9 @@ Frontend-only change: no "Failing tests" section and no test review task. One sl
 
 ## 2. Verification
 
-- [ ] 2.1 If `origin/main` moved, merge it with a plain merge commit (no rebase).
-- [ ] 2.2 Run the full Vitest suite (`VITEST_MAX_WORKERS=4`, through `lockf -k /tmp/teachdash-unit.lock`) and, by the `test-runner`, the full Playwright suite on all 3 projects (through `lockf -k /tmp/teachdash-e2e.lock`). Done when both pass.
-- [ ] 2.3 Take the final shots of design.md "Shot list".
+- [x] 2.1 If `origin/main` moved, merge it with a plain merge commit (no rebase).
+- [x] 2.2 Run the full Vitest suite (`VITEST_MAX_WORKERS=4`, through `lockf -k /tmp/teachdash-unit.lock`) and, by the `test-runner`, the full Playwright suite on all 3 projects (through `lockf -k /tmp/teachdash-e2e.lock`). Done when both pass.
+- [x] 2.3 Take the final shots of design.md "Shot list".
 - [ ] 2.4 Write the "Live check" PR block from design.md "Live-check items" with `scripts/flow/pr-block`.
 - [ ] 2.5 A fresh `reviewer` checks the test diff of 1.4 against R36-S25 and R48-S7 (proposal D6).
 
