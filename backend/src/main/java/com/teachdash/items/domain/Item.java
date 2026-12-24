@@ -12,6 +12,7 @@ public record Item(
 		JsonNode payload,
 		boolean teacherOnly,
 		String hint,
+		Integer maxAttempts,
 		int position,
 		long version,
 		Instant createdAt,

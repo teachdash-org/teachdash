@@ -31,7 +31,9 @@ public class AnswerReadRepository {
 			Instant previousCheckedAt,
 			String previousComment,
 			Instant previousCommentedAt,
-			Instant previousSubmittedAt) {
+			Instant previousSubmittedAt,
+			int attempts,
+			Integer maxAttempts) {
 	}
 
 	private static final String SELECT = """
@@ -41,7 +43,8 @@ public class AnswerReadRepository {
 			       an.item_snapshot::text as snapshot, an.checked_at,
 			       an.comment_text, an.commented_at,
 			       an.previous_result, an.previous_checked_at, an.previous_comment,
-			       an.previous_commented_at, an.previous_submitted_at
+			       an.previous_commented_at, an.previous_submitted_at,
+			       an.attempts, i.max_attempts
 			""";
 
 	private static final String ANSWERS = """
@@ -238,7 +241,9 @@ public class AnswerReadRepository {
 				instant(rs.getTimestamp("previous_checked_at")),
 				rs.getString("previous_comment"),
 				instant(rs.getTimestamp("previous_commented_at")),
-				instant(rs.getTimestamp("previous_submitted_at")));
+				instant(rs.getTimestamp("previous_submitted_at")),
+				rs.getInt("attempts"),
+				rs.getObject("max_attempts", Integer.class));
 	}
 
 	private static Instant instant(Timestamp timestamp) {

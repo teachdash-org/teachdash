@@ -21,7 +21,8 @@ public class StudentContentRepository {
 			String type,
 			String itemTitle,
 			String payload,
-			String hint) {
+			String hint,
+			Integer maxAttempts) {
 	}
 
 	/** One item with the language its course teaches, null without one. */
@@ -31,6 +32,7 @@ public class StudentContentRepository {
 			String itemTitle,
 			String payload,
 			String hint,
+			Integer maxAttempts,
 			String targetLanguage) {
 	}
 
@@ -50,7 +52,7 @@ public class StudentContentRepository {
 	private static final String LESSON_SELECT = """
 			select l.id as lesson_id, l.title as lesson_title,
 			       p.id as part_id, p.title as part_title,
-			       i.id as item_id, i.type, i.title as item_title, i.payload::text as payload, i.hint
+			       i.id as item_id, i.type, i.title as item_title, i.payload::text as payload, i.hint, i.max_attempts
 			from lessons l
 			""";
 
@@ -68,10 +70,11 @@ public class StudentContentRepository {
 			rs.getString("type"),
 			rs.getString("item_title"),
 			rs.getString("payload"),
-			rs.getString("hint"));
+			rs.getString("hint"),
+			rs.getObject("max_attempts", Integer.class));
 
 	private static final String ITEM_SELECT = """
-			select i.id as item_id, i.type, i.title as item_title, i.payload::text as payload, i.hint,
+			select i.id as item_id, i.type, i.title as item_title, i.payload::text as payload, i.hint, i.max_attempts,
 			       c.target_language
 			from lessons l
 			join courses c on c.id = l.course_id
@@ -85,6 +88,7 @@ public class StudentContentRepository {
 			rs.getString("item_title"),
 			rs.getString("payload"),
 			rs.getString("hint"),
+			rs.getObject("max_attempts", Integer.class),
 			rs.getString("target_language"));
 
 	private final JdbcClient jdbc;

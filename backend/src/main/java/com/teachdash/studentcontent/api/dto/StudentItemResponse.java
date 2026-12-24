@@ -7,5 +7,6 @@ public record StudentItemResponse(
 		String type,
 		String title,
 		Object content,
-		String hint) {
+		String hint,
+		Integer maxAttempts) {
 }
