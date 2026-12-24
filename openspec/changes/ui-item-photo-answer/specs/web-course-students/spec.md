@@ -25,9 +25,9 @@ The results page SHALL list the answered items flat, in the order the answers en
 - **AND** the headings of the page are the `h1` and these `h2` only, with no level skipped
 
 #### Scenario: web-course-students/R6-S4 An item with no title takes the type's catalogue name
-- **GIVEN** (Playwright with `page.route` answering the answers request) entries whose `item.title` is `null` or an empty string and whose `item.type` is `video` (a registered type with no `AnswerResult`), another with an empty title and the code `free-text` and the answer "A text", and another with the title `null` and the code `x-unknown` that is in no catalogue, UI language `en`, and a second run with `ru`
-- **WHEN** the teacher opens the results page
-- **THEN** the headings read "Video", "Written answer" and "Other item", the first and the third followed by their result line only and "Written answer" followed by its result line, the label "Sent answer" and the box holding "A text", and in `ru` «Видео», «Письменный ответ» and «Другой элемент» (the label «Отправленный ответ»)
+- **GIVEN** (Playwright with `page.route` answering the answers request) entries whose `item.title` is `null` or an empty string and whose `item.type` is `video` (a registered type with no `AnswerResult`), another with an empty title and the code `free-text` and the answer "A text", and another with the title `null` and the code `x-unknown` that is in no catalogue, UI language `en`, and a second run with `ru`; and a Vitest test with a stub registry that has no `photo-answer` entry and an item of that type with an empty title (a catalogue code with no registry entry), in `en` and in `ru`
+- **WHEN** the teacher opens the results page, and in the Vitest test the untitled `photo-answer` item is rendered
+- **THEN** the headings read "Video", "Written answer" and "Other item", the first and the third followed by their result line only and "Written answer" followed by its result line, the label "Sent answer" and the box holding "A text", and in `ru` «Видео», «Письменный ответ» and «Другой элемент» (the label «Отправленный ответ»); the Vitest case shows the heading "Photo answer" («Ответ фотографией») followed by the result line only
 - **AND** a title that is not empty is shown as it is, and no heading is empty
 
 #### Scenario: web-course-students/R6-S5 The item is shown as it was answered
