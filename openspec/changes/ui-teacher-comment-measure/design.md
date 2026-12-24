@@ -26,12 +26,12 @@ Non-goals: proposal.md "Out of scope". No new token (C3, C5), no new dependency 
 
    `50ch` meets "about 75" and "under 80" with a margin; `52ch` is the largest value under 80 on this corpus and has none. 1280 and 1920 share the 40rem column; at 360 px the text (about 288 px) is under any cap above 28ch, so nothing changes there.
 3. **No token.** `frontend/scripts/check-design-tokens.mjs` flags only raw `px` and `rem` lengths, colours, fonts and custom properties outside `tokens.css`; other units are not checked. Precedents of a literal `ch`: `Content.module.css` (`min-inline-size: 8ch`, `max-inline-size: 30ch`), `MediaUpload.module.css` (`4ch`). The researcher ran the check with the change on a scratch copy: exit 0. Open PR #1013 adds `--hint-width: 56ch` and modifies web-client R24; this change does not touch either.
-4. **Spec (D4).** R6 is MODIFIED with one sentence and one scenario R6-S10; R6-S2 (box look), R6-S7 and R7-S2 stay true. The e2e test asserts the computed `max-inline-size` of the text against `50ch` resolved in the page (a probe element with `max-inline-size: 50ch` in the text's font) and the rendered line boxes (a `Range` over the text node, characters per line from line rects); the character bound is 80, the margin the measurements give.
+4. **Spec (D4).** R6 is MODIFIED with one sentence and one scenario R6-S10; R6-S2 (box look), R6-S7 and R7-S2 stay true. The e2e test asserts the computed `max-inline-size` of the text against `50ch` resolved in the page (a probe element with `max-inline-size: 50ch` in the text's font) and the box spanning the column with the R6-S2 fill and padding, in `en` and `ru` at 1280x800. It does not count characters per line: the 80-character bound is font dependent (measured on macOS fonts only, and e2e runs in CI only after the merge), so it stays a measurement here and live-check item 4 (D5).
 5. **Sent answer box (D3).** Left as it is; follow-up #1015.
 
 ## Risks / Trade-offs
 
-- Font dependence: `ch` shrinks with a narrower font (Arial: 54ch gave at most 75), so the line length stays near the same on Windows and Android. A font whose "0" is narrow relative to prose would give longer lines; low risk, system stack only. Firefox and Linux CI fonts were not measured: the test bounds (80) have a margin of 3 against the en maximum of 77 on this Mac, and the e2e runs in CI after the merge; a failure there is read as a font finding, not a CSS bug.
+- Font dependence: `ch` shrinks with a narrower font (Arial: 54ch gave at most 75), so the line length stays near the same on Windows and Android. A font whose "0" is narrow relative to prose would give longer lines; low risk, system stack only. Firefox and Linux CI fonts were not measured, so CI asserts only the font-independent part (the width is at most `50ch` of the text's own font, the box spans the column); the 80-character line count is a live-check item (D5), and no CI run can fail on a font metric.
 - A long text leaves a strip of fill (about 112 px at 1280) to its right, like a textarea. Accepted (D2).
 - A long comment grows about 15 percent taller (more lines).
 
@@ -72,7 +72,7 @@ No change of focus, keyboard or `aria-*`: no tab stop, role or live region (R7-S
 1. `/student/courses/<id>/lessons/<id>` as a student, UI `ru`, a comment of 800+ characters and a long free-text answer, 1280 and 1920: lines about 60-65 characters, the text ends before the box's right edge. Not a shot: locale and width are not in the shot list.
 2. Same route, `en`, 200% browser zoom (about 640 px CSS viewport): the box fills the column, the text is capped. Not a shot: zoom state.
 3. Same route, `en` and `ru`, 360 px and 320 px, a comment of 2000 characters with the 60-letter word: no horizontal scroll, the box full width (the phone assertions of R7-S2 cover 360; 320 by hand).
-4. A Windows or Android font (Segoe UI or Roboto), 1280: the longest line stays under 80 (not measurable on this Mac).
+4. A long comment (about 900 characters), `en` and `ru`, at 1280 and 1920, and on a Windows or Android font (Segoe UI or Roboto) at 1280: no full line holds more than about 80 characters (counted by eye or from line rects; not asserted in CI, D5).
 
 ### Design rules in play
 
@@ -101,8 +101,8 @@ valid for this change only; on a conflict `design-code.md` wins
 
 Desktop 1280x800, `en`, student, a teacher-checked free-text answer with a long comment (about 900 characters, paragraph breaks):
 
-1. Full screen: the lesson page, result block with the Sent answer box and the long comment box. Reason: the one look change (text width), against `frontend/screenshots/ui-student-verdict/result-long-comment.png` as the "before" crop (no new before needed).
+1. Full screen: the lesson page, result block with the Sent answer box and the long comment box. Reason: one full screen is enough because one block of one page changes (the width of one text); against `frontend/screenshots/ui-student-verdict/result-long-comment.png` as the "before" crop (no new before needed).
 2. Element crop: the result block in `ru` with the same long comment (lines at most about 65 characters). Reason: Russian is the other language of the criterion.
-3. Element crop (optional): the result block with a short comment ("Well done"), unchanged. Reason: the cap does not touch short comments.
+3. Element crop (required): the result block with a short comment ("Well done"), unchanged. Reason: the cap does not touch short comments.
 
 No phone shot (the phone Playwright assertions and the live check cover 360). Shots go to `frontend/screenshots/ui-teacher-comment-measure/`.

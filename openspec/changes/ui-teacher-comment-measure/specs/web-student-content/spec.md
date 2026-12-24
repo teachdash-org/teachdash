@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: R6 The teacher's verdict and comment on the result
-A correct or wrong result the teacher checked SHALL show a line under the result word saying so, with its date. A teacher's comment SHALL show at the end of the result block, with its date, whatever the result is. Both are plain text, never clipped, never repeat the result word, and are gone once a new send replaces the answer. The comment text keeps its lines to a readable measure, at most about 80 characters on a wide screen.
+A correct or wrong result the teacher checked SHALL show a line under the result word saying so, with its date. A teacher's comment SHALL show at the end of the result block, with its date, whatever the result is. Both are plain text, never clipped, never repeat the result word, and are gone once a new send replaces the answer. The comment text is at most 50ch wide, so its lines hold about 80 characters at most.
 
 #### Scenario: web-student-content/R6-S1 A checked result shows the verdict line under the word
 - **GIVEN** (a component test, browser time zone UTC, UI language `en`) free-text answers entries with `result` `wrong`, `checkedAt` "2026-12-21T09:30:00Z", and with `result` `correct` and the same `checkedAt`
@@ -61,5 +61,5 @@ A correct or wrong result the teacher checked SHALL show a line under the result
 #### Scenario: web-student-content/R6-S10 A long comment keeps a readable line length
 - **GIVEN** (Playwright against the real backend, desktop 1280x800, UI language `en` in one run and `ru` in another) a free-text answer with the teacher's comment of several long sentences, about 900 characters in paragraphs
 - **WHEN** the student opens the lesson
-- **THEN** the comment text is no wider than `50ch` of its own font, and no full line of it (every line but the last of a paragraph) holds more than 80 characters, counted in the test from the rendered line boxes
+- **THEN** the comment text is no wider than `50ch` of its own font
 - **AND** the box still spans the full text column as web-student-content/R7-S2 says, with the fill and padding of web-student-content/R6-S2

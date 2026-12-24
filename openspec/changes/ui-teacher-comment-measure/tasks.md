@@ -13,7 +13,7 @@ Frontend only: no "Failing tests" section and no test review. Tests and code are
 
 ## 2. The test (R6-S10)
 
-- [ ] 2.1 Add one new test `[web-student-content/R6-S10] A long comment keeps a readable line length` to `frontend/e2e/studentVerdict.spec.ts`, in `en` and `ru`, desktop 1280x800: seed as the existing tests do with a long multi-sentence comment; assert the computed `max-inline-size` of the text against `50ch` resolved in the page, no full line over 80 characters (line rects of a `Range` over the text node), and the box width equal to the column width with the R6-S2 fill and padding. Existing tests are untouched.
+- [ ] 2.1 Add one new test `[web-student-content/R6-S10] A long comment keeps a readable line length` to `frontend/e2e/studentVerdict.spec.ts`, written as one test per language in a loop with the language in the title (`[web-student-content/R6-S10] ${lang}: ...`, as the R7-S2 test does), desktop 1280x800: seed as the existing tests do with a long multi-sentence comment; assert the computed `max-inline-size` of the text against `50ch` resolved in the page (font independent) and the box width equal to the column width with the R6-S2 fill and padding. The 80-character line count is not asserted (live-check item 4). Existing tests are untouched.
 
 ## 3. Checks
 
