@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -28,6 +27,7 @@ import com.teachdash.items.api.dto.EditItemRequest;
 import com.teachdash.items.api.dto.ItemResponse;
 import com.teachdash.items.api.dto.MoveItemRequest;
 import com.teachdash.items.api.dto.MoveItemToPartRequest;
+import com.teachdash.items.api.dto.SetItemAttemptsRequest;
 import com.teachdash.items.api.dto.SetItemHintRequest;
 import com.teachdash.items.domain.ItemPayloadValidator;
 import com.teachdash.items.domain.ItemService;
@@ -149,24 +149,28 @@ class ItemController {
 		return ItemResponse.from(items.setHint(teacherId, courseId, lessonId, partId, itemId, null));
 	}
 
-	// STUB: items R12, pass 2 replaces it
 	@PutMapping("/api/teacher/courses/{courseId}/lessons/{lessonId}/parts/{partId}/items/{itemId}/attempts")
-	ResponseEntity<Void> setAttempts(
+	ItemResponse setAttempts(
 			@PathVariable UUID courseId,
 			@PathVariable UUID lessonId,
 			@PathVariable UUID partId,
-			@PathVariable UUID itemId) {
-		return ResponseEntity.status(HttpStatus.NOT_IMPLEMENTED).build();
+			@PathVariable UUID itemId,
+			@Valid @RequestBody SetItemAttemptsRequest request,
+			Principal principal) {
+		UUID teacherId = UUID.fromString(principal.getName());
+		return ItemResponse.from(
+				items.setMaxAttempts(teacherId, courseId, lessonId, partId, itemId, request.maxAttempts()));
 	}
 
-	// STUB: items R12, pass 2 replaces it
 	@DeleteMapping("/api/teacher/courses/{courseId}/lessons/{lessonId}/parts/{partId}/items/{itemId}/attempts")
-	ResponseEntity<Void> clearAttempts(
+	ItemResponse clearAttempts(
 			@PathVariable UUID courseId,
 			@PathVariable UUID lessonId,
 			@PathVariable UUID partId,
-			@PathVariable UUID itemId) {
-		return ResponseEntity.status(HttpStatus.NOT_IMPLEMENTED).build();
+			@PathVariable UUID itemId,
+			Principal principal) {
+		UUID teacherId = UUID.fromString(principal.getName());
+		return ItemResponse.from(items.setMaxAttempts(teacherId, courseId, lessonId, partId, itemId, null));
 	}
 
 	@DeleteMapping("/api/teacher/courses/{courseId}/lessons/{lessonId}/parts/{partId}/items/{itemId}")

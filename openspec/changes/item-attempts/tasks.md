@@ -18,9 +18,9 @@ One test per new scenario; update existing tests only as design D8 says. Precond
 
 ## 3. Item side (backend)
 
-- [ ] 3.1 `maxAttempts` in the item record, teacher response and column lists, `copyForLesson` included (design D2); verified by the `items` R1, R3, R4, R6, R8, R10, R13 scenarios of 1.2, `content-copy/R1-S9`, `content-sharing/R7-S12`
-- [ ] 3.2 Replace the stubs with the request record, the setter and its log line (design D2); verified by `items/R12-S1`..`R12-S8`
-- [ ] 3.3 Lesson read, share preview and homework item (design D5); verified by the scenarios of 1.3 and `homework/R4-S2`, `R4-S3`
+- [x] 3.1 `maxAttempts` in the item record, teacher response and column lists, `copyForLesson` included (design D2); verified by the `items` R1, R3, R4, R6, R8, R10, R13 scenarios of 1.2, `content-copy/R1-S9`, `content-sharing/R7-S12`
+- [x] 3.2 Replace the stubs with the request record, the setter and its log line (design D2); verified by `items/R12-S1`..`R12-S8`
+- [x] 3.3 Lesson read, share preview and homework item (design D5); verified by the scenarios of 1.3 and `homework/R4-S2`, `R4-S3`
 
 ## 4. Answers side (backend)
 
