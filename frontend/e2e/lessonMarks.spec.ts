@@ -1574,6 +1574,7 @@ test('[web-content-structure/R20-S24] Keyboard order with "Add lesson" and "Rena
     en.lessons.add,
     'Rename: Greetings',
     'Preview: Greetings',
+    'Select',
     ...outline,
   ])
 
@@ -1587,6 +1588,7 @@ test('[web-content-structure/R20-S24] Keyboard order with "Add lesson" and "Rena
     en.tree.show,
     'Rename: Greetings',
     'Preview: Greetings',
+    'Select',
     ...outline,
   ])
 
@@ -1626,6 +1628,7 @@ test('[web-content-structure/R20-S24] Keyboard order with "Add lesson" and "Rena
     'Back: English B1',
     'Rename: Greetings',
     'Preview: Greetings',
+    'Select',
     ...outline,
   ])
   expect(phone).not.toContain(en.lessons.add)

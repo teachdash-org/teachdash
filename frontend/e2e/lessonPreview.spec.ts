@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import en from '../src/i18n/en.json' with { type: 'json' }
 import ru from '../src/i18n/ru.json' with { type: 'json' }
 import { chooseLanguage, createTeacherAndLoginInUi, tabKey } from './accounts'
@@ -620,14 +620,22 @@ test('[web-content-items/R21-S3] The tab order is "Rename", "Preview", then the 
   await page.getByRole('button', { name: en.lessons.add }).focus()
   await page.keyboard.press(tab)
 
-  // then the order is "Rename", "Preview", the skip link
+  // then the order is "Rename", "Preview", "Select", the skip link
+  const select = page.getByRole('button', {
+    name: en.homeworkSelect.start,
+    exact: true,
+  })
   await expect(renameOf(page)).toBeFocused()
   await page.keyboard.press(tab)
   await expect(previewOf(page)).toBeFocused()
   await page.keyboard.press(tab)
+  await expect(select).toBeFocused()
+  await page.keyboard.press(tab)
   await expect(skip).toBeFocused()
 
-  // and Shift+Tab from the skip link goes back to "Preview", then "Rename"
+  // and Shift+Tab from the skip link goes back to "Select", "Preview", then "Rename"
+  await page.keyboard.press(`Shift+${tab}`)
+  await expect(select).toBeFocused()
   await page.keyboard.press(`Shift+${tab}`)
   await expect(previewOf(page)).toBeFocused()
   await page.keyboard.press(`Shift+${tab}`)
@@ -728,6 +736,25 @@ test('[web-content-items/R21-S6] A modified or middle click opens the saved vers
   }
 })
 
+// "Select" is shown with its whole label and overlaps neither of the head's other controls.
+async function expectSelectClear(page: Page, name: string, others: Locator[]) {
+  const select = page.getByRole('button', { name, exact: true })
+  await expect(select).toHaveText(name)
+  expect(await select.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+    true,
+  )
+  const a = (await select.boundingBox())!
+  for (const other of others) {
+    const b = (await other.boundingBox())!
+    expect(
+      a.x + a.width <= b.x + 0.5 ||
+        b.x + b.width <= a.x + 0.5 ||
+        a.y + a.height <= b.y + 0.5 ||
+        b.y + b.height <= a.y + 0.5,
+    ).toBe(true)
+  }
+}
+
 test('[web-content-items/R21-S10] In Russian the head row reads «Переименовать» and «Посмотреть» and fits 360 and 320 px with a 200-letter title', async ({
   page,
   playwright,
@@ -763,6 +790,7 @@ test('[web-content-items/R21-S10] In Russian the head row reads «Переиме
       await link.evaluate((el) => el.scrollWidth <= el.clientWidth),
       String(width),
     ).toBe(true)
+    await expectSelectClear(page, ru.homeworkSelect.start, [rename, link])
     await expectNoSideScroll(page, `lesson page ${width}`)
 
     // and the preview's way back reads «Назад: ...»
@@ -802,6 +830,7 @@ test('[web-content-items/R21-S10] In English at 360 px both labels are shown and
       a.y + a.height <= b.y + 0.5 ||
       b.y + b.height <= a.y + 0.5,
   ).toBe(true)
+  await expectSelectClear(page, en.homeworkSelect.start, [rename, link])
   expect(await link.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
     true,
   )

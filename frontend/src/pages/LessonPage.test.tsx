@@ -5685,6 +5685,7 @@ test('[web-content-items/R21-S1] The link sits right of "Rename", is one real li
     expect(Array.from(headRow().children).map((el) => el.textContent)).toEqual([
       'Rename',
       'Preview',
+      'Select',
     ])
     expect(link.parentElement).toBe(renameButton()!.parentElement)
     // and the page holds exactly one such link and no button stands in for it
@@ -5766,7 +5767,7 @@ test('[web-content-items/R21-S2] The link appears and disappears exactly where "
   await rowsOfPart('Vocabulary')
 
   // then the first row holds both labels
-  expect(headRow().textContent).toBe('RenamePreview')
+  expect(headRow().textContent).toBe('RenamePreviewSelect')
   expect(previewLink()).toBeTruthy()
 
   // and in a sixth run the editor view (an item selected) has no link
@@ -5793,7 +5794,9 @@ test('[web-content-items/R21-S3] "Rename", then "Preview", then the skip link: o
   // then the tree comes first, then "Rename", "Preview" and the first skip link, adjacent
   const link = previewLink()!
   expect(index(link)).toBe(index(renameButton()!) + 1)
-  expect(index(skipLinks()[0])).toBe(index(link) + 1)
+  const select = screen.getByRole('button', { name: 'Select' })
+  expect(index(select)).toBe(index(link) + 1)
+  expect(index(skipLinks()[0])).toBe(index(select) + 1)
   expect(
     index(within(tree()).getByRole('link', { name: 'At the market' })),
   ).toBeLessThan(index(renameButton()!))
@@ -6685,4 +6688,539 @@ test('[web-content-structure/R21-S14] A failed reload after a delete keeps the n
   ).toBeTruthy()
   expect(await rowsOfPart('Vocabulary')).toHaveLength(2)
   expect(openLine()).toBe(countsText(2, 5))
+})
+
+// Select mode (web-homework R1).
+const selectButton = () => screen.getByRole('button', { name: 'Select' })
+const noSelect = () => screen.queryByRole('button', { name: 'Select' })
+const boxes = () => screen.queryAllByRole<HTMLInputElement>('checkbox')
+const bar = () => screen.getByRole('button', { name: 'Cancel selection' })
+const barButton = (name: string) => screen.getByRole('button', { name })
+const nothingText = 'Nothing here can be added to homework.'
+const checkboxNames = () =>
+  boxes().map((checkbox) => checkbox.getAttribute('aria-label'))
+const countShown = (count: number) =>
+  within(main()).getByText(`Selected: ${count}`, { selector: 'p' })
+
+async function enterSelect() {
+  fireEvent.click(await screen.findByRole('button', { name: 'Select' }))
+  await screen.findByRole('button', { name: 'Cancel selection' })
+}
+
+test('[web-homework/R1-S1] "Select" follows "Preview" once the page has loaded', async () => {
+  // given two parts in one run and no parts in a second
+  for (const parts of [partsOfL1.slice(0, 2), []]) {
+    backend({ 'teacher/courses/c1/lessons/l1/parts': () => json(parts) })
+
+    // when the teacher opens the lesson page
+    open(lessonPath, linkState)
+
+    // then "Select", a word with no icon, is the next stop after "Preview"
+    const select = await screen.findByRole('button', { name: 'Select' })
+    const link = screen.getByRole('link', { name: 'Preview: Greetings' })
+    expect(select.previousElementSibling).toBe(link)
+    expect(select.textContent).toBe('Select')
+    expect(select.className).toMatch(/quiet/)
+    expect(select.querySelector('svg')).toBeNull()
+    expect(select.tabIndex).toBe(0)
+    cleanup()
+    fetchMock.mockReset()
+  }
+
+  // and with the parts request held, then failed, there is none
+  const gate = held(() => problem(500, 'INTERNAL_ERROR'))
+  backend({ 'teacher/courses/c1/lessons/l1/parts': gate.route })
+  open(lessonPath, linkState)
+  await screen.findByText(en.ui.loading, { selector: 'main p' })
+  expect(noSelect()).toBeNull()
+  gate.release()
+  await within(main()).findByRole('button', { name: en.ui.tryAgain })
+  expect(noSelect()).toBeNull()
+  cleanup()
+  fetchMock.mockReset()
+
+  // and at 360 CSS px it is in the head row of the outline view, the editor view has none
+  setViewport(360)
+  skipBackend()
+  open(lessonPath, linkState)
+  await rowsOfPart('Vocabulary')
+  expect(selectButton().parentElement).toBe(renameButton()!.parentElement)
+  cleanup()
+  skipBackend()
+  open(`${lessonPath}?item=i2`, linkState)
+  await screen.findByRole('region', { name: en.items.editor.label })
+  expect(noSelect()).toBeNull()
+})
+
+test('[web-homework/R1-S2] Entering select mode turns the rows into checkbox rows', async () => {
+  // given the gap-fill item "Fill the gaps" open at 80rem, after a part was added
+  const gapFill = {
+    ...theory('g1', 'x'),
+    type: 'gap-fill',
+    payload: { segments: [{ type: 'text', text: 'Fill the gaps' }] },
+  }
+  backend({ [itemsOf('p1')]: () => json([gapFill, theory('i2', 'B', 2)]) })
+  open(lessonPath, linkState)
+  await rowsOfPart('Vocabulary')
+  routeMethod('POST', () => json(row('p4', 'Words', 4), 201))
+  fireEvent.click(within(main()).getByRole('button', { name: en.parts.add }))
+  const dialog = await screen.findByRole('dialog')
+  fireEvent.change(within(dialog).getByRole('textbox'), {
+    target: { value: 'Words' },
+  })
+  fireEvent.submit(dialog.querySelector('form')!)
+  await screen.findByText('Part “Words” added.')
+  fireEvent.click(
+    within(partItem('Vocabulary')).getByRole('button', {
+      name: /Fill the gaps$/,
+    }),
+  )
+  await waitFor(() => expect(seen.location?.search).toBe('?item=g1'))
+
+  // when the teacher presses "Select"
+  await enterSelect()
+
+  // then every row is a label with a native checkbox named "{type}, {text}", no row a button
+  expect(boxes()).toHaveLength(2)
+  for (const checkbox of boxes()) {
+    const label = checkbox.closest('label')!
+    expect(label.dataset.itemId).toBeTruthy()
+    expect(checkbox.getAttribute('aria-label')).toMatch(/^.+, .+$/)
+    expect(checkbox.getAttribute('aria-label')).toBe(
+      `${label.children[2].textContent}, ${label.children[3].textContent}`,
+    )
+  }
+  const list = screen.getByRole('list', { name: 'Items in “Vocabulary”' })
+  expect(within(list).queryByRole('button')).toBeNull()
+  expect(checkboxNames()).toContain('Gaps, Fill the gaps')
+  // and no part action, "Add item", "Add part" or head action is in the page
+  for (const name of [
+    /^Delete/,
+    /^Rename/,
+    /^Up/,
+    /^Down/,
+    /^Add item/,
+    /^Add part/,
+    /^Select$/,
+  ]) {
+    expect(screen.queryByRole('button', { name }), String(name)).toBeNull()
+  }
+  expect(screen.queryByRole('link', { name: /^Preview/ })).toBeNull()
+  // while the part names, counts and the lesson tree stay
+  expect(screen.getByRole('heading', { name: 'Vocabulary' })).toBeTruthy()
+  expect(screen.getByText('2 items')).toBeTruthy()
+  expect(tree()).toBeTruthy()
+  // and ?item is gone, the pane is empty, the bar and the live region say "Selected: 0"
+  await waitFor(() => expect(seen.location?.search).toBe(''))
+  expect(seen.navigation).toBe('REPLACE')
+  expect(screen.getByText(en.items.editor.empty)).toBeTruthy()
+  expect(countShown(0)).toBeTruthy()
+  expect(barButton('Add to homework')).toBeTruthy()
+  expect(bar()).toBeTruthy()
+  await waitFor(() => expect(isAnnounced('Selected: 0')).toBe(true))
+  await waitForFocus(boxes()[0])
+  // and the earlier status is gone
+  expect(screen.queryByText('Part “Words” added.')).toBeNull()
+  cleanup()
+  fetchMock.mockReset()
+
+  // and with no checkbox to take it, focus is on "Cancel selection"
+  backend()
+  open(lessonPath, linkState)
+  await enterSelect()
+  await waitForFocus(bar())
+})
+
+test('[web-homework/R1-S3] Unsaved work asks "Discard changes?" first', async () => {
+  for (const run of ['item', 'draft', 'save'] as const) {
+    // given an item with unsaved changes, an unsaved draft, or an item whose Save is held
+    const gate = held(() => json(theory('i1', 'Typed')))
+    if (run === 'draft') {
+      draftBackend()
+      openDraftPage()
+      await pickDraft('Vocabulary')
+      fillDraft()
+    } else {
+      skipBackend()
+      if (run === 'save') routeMethod('PATCH', gate.route)
+      open(`${lessonPath}?item=i1`, linkState)
+      const text = await screen.findByRole('textbox', {
+        name: en.items.theory.textLabel,
+      })
+      fireEvent.change(text, { target: { value: 'Typed' } })
+      if (run === 'save') fireEvent.click(saveBtn())
+    }
+    const search = seen.location!.search
+
+    // when the teacher presses "Select" and "Keep editing"
+    selectButton().focus()
+    fireEvent.click(selectButton())
+    expect(asked()).toBeTruthy()
+    answerAsk(en.items.discard.cancel)
+    await noQuestion()
+
+    // then the mode is not entered, the typed text is kept, focus is on "Select"
+    expect(boxes(), run).toHaveLength(0)
+    if (run === 'draft') expect(valueField().value).toBe('x')
+    else
+      expect(
+        screen.getByRole<HTMLTextAreaElement>('textbox', {
+          name: en.items.theory.textLabel,
+        }).value,
+      ).toBe('Typed')
+    await waitForFocus(selectButton())
+    expect(seen.location?.search).toBe(search)
+
+    // and after "Discard changes" the mode is entered with the editor closed
+    const sent = writes().length
+    fireEvent.click(selectButton())
+    answerAsk(en.items.discard.confirm)
+    await screen.findByRole('button', { name: 'Cancel selection' })
+    await waitFor(() => expect(seen.location?.search).toBe(''))
+    expect(screen.getByText(en.items.editor.empty)).toBeTruthy()
+    expect(draftRows()).toHaveLength(0)
+    expect(writes(), run).toHaveLength(sent)
+    expect(sent, run).toBe(run === 'save' ? 1 : 0)
+
+    if (run === 'save') {
+      // and the Save's answer changes neither the mode nor the address
+      gate.release()
+      await screen.findByRole('checkbox', { name: 'Theory, Typed' })
+      expect(seen.location?.search).toBe('')
+      expect(bar()).toBeTruthy()
+    }
+    cleanup()
+    fetchMock.mockReset()
+  }
+})
+
+test('[web-homework/R1-S5] Only items of the display-only types are disabled', async () => {
+  // given one item of each display-only type and four others
+  const display = ['theory', 'image', 'audio', 'video', 'link', 'embed']
+  const others = ['wordlist', 'voice-recording', 'gap-fill', 'mystery-type']
+  backend({
+    [itemsOf('p1')]: () =>
+      json(
+        [...display, ...others].map((type, index) => ({
+          ...theory(`t${index}`, type, index + 1),
+          type,
+          payload: {},
+        })),
+      ),
+  })
+  open(lessonPath, linkState)
+
+  // when the teacher enters select mode
+  await enterSelect()
+  await waitFor(() => expect(boxes()).toHaveLength(10))
+
+  // then the first six are natively disabled, each with its linked reason
+  const reason = 'Cannot be added: there is nothing to answer.'
+  boxes().forEach((checkbox, index) => {
+    const label = checkbox.closest('label')!
+    const described = checkbox.getAttribute('aria-describedby')
+    expect(checkbox.disabled, String(index)).toBe(index < 6)
+    if (index < 6) {
+      expect(document.getElementById(described!)!.textContent).toBe(reason)
+      // pressing the row ticks nothing
+      fireEvent.click(label)
+      expect(checkbox.checked).toBe(false)
+    } else {
+      // and the other four are enabled, with no reason
+      expect(described).toBeNull()
+      expect(within(label).queryByText(reason)).toBeNull()
+    }
+  })
+  expect(countShown(0)).toBeTruthy()
+})
+
+test('[web-homework/R1-S6] A lesson with nothing to select, empty, or not loaded', async () => {
+  // given only display-only items
+  backend({ [itemsOf('p1')]: () => json([theory('i1', 'A')]) })
+  open(lessonPath, linkState)
+  await enterSelect()
+  expect(await screen.findByText(nothingText)).toBeTruthy()
+  cleanup()
+  fetchMock.mockReset()
+
+  // given, in a second run, one part's items held
+  const gate = held(() =>
+    json([{ ...theory('g1', 'x'), type: 'gap-fill', payload: {} }]),
+  )
+  backend({ [itemsOf('p1')]: gate.route })
+  open(lessonPath, linkState)
+  await enterSelect()
+  // then the part shows "Loading…" and the bar does not say there is nothing
+  expect(within(partItem('Vocabulary')).getByText(en.ui.loading)).toBeTruthy()
+  expect(screen.queryByText(nothingText)).toBeNull()
+  expect(boxes()).toHaveLength(0)
+  gate.release()
+  await waitFor(() => expect(boxes()).toHaveLength(1))
+  cleanup()
+  fetchMock.mockReset()
+
+  // given, in a third run, one part's items failed
+  for (const items of [
+    [{ ...theory('g1', 'x'), type: 'gap-fill', payload: {} }],
+    [theory('i1', 'A')],
+  ]) {
+    let fail = true
+    backend({
+      [itemsOf('p1')]: () =>
+        fail ? problem(500, 'INTERNAL_ERROR') : json(items),
+    })
+    open(lessonPath, linkState)
+    await rowsOfPart('Dialogues').catch(() => undefined)
+    await enterSelect()
+    const retry = await within(main()).findByRole('button', {
+      name: en.ui.tryAgain,
+    })
+    expect(screen.queryByText(nothingText)).toBeNull()
+
+    // when "Try again" is pressed after the backend recovers
+    fail = false
+    retry.focus()
+    fireEvent.click(retry)
+    await waitFor(() => expect(boxes()).toHaveLength(1))
+
+    // then focus is on the part's first enabled checkbox, else on the part's head
+    await waitForFocus(
+      boxes()[0].disabled
+        ? screen.getByRole('heading', { name: 'Vocabulary' })
+        : boxes()[0],
+    )
+    expect(document.activeElement).not.toBe(document.body)
+    cleanup()
+    fetchMock.mockReset()
+  }
+
+  // given, in a fourth and fifth run, one empty part and then no parts
+  for (const [parts, text] of [
+    [[row('p1', 'Vocabulary', 1)], 'No items yet.'],
+    [[], 'No parts yet.'],
+  ] as const) {
+    backend({ 'teacher/courses/c1/lessons/l1/parts': () => json(parts) })
+    open(lessonPath, linkState)
+    await enterSelect()
+    expect(await screen.findByText(nothingText)).toBeTruthy()
+    // then the empty texts say nothing about a button
+    expect(within(main()).getByText(text)).toBeTruthy()
+    cleanup()
+    fetchMock.mockReset()
+  }
+  // and in Russian
+  await i18next.changeLanguage('ru')
+  for (const [parts, text] of [
+    [[row('p1', 'Vocabulary', 1)], 'Элементов пока нет.'],
+    [[], 'Частей пока нет.'],
+  ] as const) {
+    backend({ 'teacher/courses/c1/lessons/l1/parts': () => json(parts) })
+    open(lessonPath, linkState)
+    fireEvent.click(await screen.findByRole('button', { name: 'Выбрать' }))
+    expect(await within(main()).findByText(text)).toBeTruthy()
+    cleanup()
+    fetchMock.mockReset()
+  }
+})
+
+test('[web-homework/R1-S7] "Add to homework" with none or more than 50 ticked', async () => {
+  // given select mode on a lesson with 51 items that can be selected
+  backend({
+    [itemsOf('p1')]: () =>
+      json(
+        Array.from({ length: 51 }, (_, index) => ({
+          ...theory(`g${index}`, `x${index}`, index + 1),
+          type: 'gap-fill',
+          payload: {},
+        })),
+      ),
+  })
+  open(lessonPath, linkState)
+  await enterSelect()
+  await waitFor(() => expect(boxes()).toHaveLength(51))
+  const add = barButton('Add to homework') as HTMLButtonElement
+  const sent = requests()
+
+  // when the teacher presses it with none ticked
+  expect(add.disabled).toBe(false)
+  fireEvent.click(add)
+  // then the alert stands above the buttons
+  const none = screen.getByRole('alert')
+  expect(none.textContent).toBe('Choose at least one item.')
+  expect(
+    none.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
+
+  // and it goes when the number ticked changes
+  fireEvent.click(boxes()[0])
+  expect(screen.queryByRole('alert')).toBeNull()
+
+  // when all 51 are ticked
+  boxes()
+    .slice(1)
+    .forEach((checkbox) => fireEvent.click(checkbox))
+  expect(add.disabled).toBe(false)
+  fireEvent.click(add)
+  expect(screen.getByRole('alert').textContent).toBe(
+    'Choose no more than 50 items.',
+  )
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(requests()).toBe(sent)
+
+  // and with 50 ticked there is no message and the button stays enabled
+  fireEvent.click(boxes()[50])
+  expect(screen.queryByRole('alert')).toBeNull()
+  fireEvent.click(add)
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(add.disabled).toBe(false)
+})
+
+test('[web-homework/R1-S8] "Cancel selection" ends the mode', async () => {
+  // given select mode with two items ticked
+  backend({
+    [itemsOf('p1')]: () =>
+      json(
+        ['a', 'b'].map((id, index) => ({
+          ...theory(id, id, index + 1),
+          type: 'gap-fill',
+          payload: {},
+        })),
+      ),
+  })
+  open(lessonPath, linkState)
+  await rowsOfPart('Vocabulary')
+  const buttons = () =>
+    screen.getAllByRole('button').map((el) => el.textContent)
+  await screen.findByRole('button', { name: 'Select' })
+  await waitFor(() =>
+    expect(within(main()).queryByText(en.ui.loading)).toBeNull(),
+  )
+  const before = buttons()
+  await enterSelect()
+  boxes().forEach((checkbox) => fireEvent.click(checkbox))
+  expect(countShown(2)).toBeTruthy()
+
+  // when the teacher presses "Cancel selection"
+  bar().focus()
+  fireEvent.click(bar())
+
+  // then the page is as before the mode, with no question and focus on "Select"
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(boxes()).toHaveLength(0)
+  expect(screen.queryByText(/^Selected:/)).toBeNull()
+  expect(buttons()).toEqual(before)
+  await waitForFocus(selectButton())
+
+  // and after a new "Select" nothing is ticked
+  await enterSelect()
+  expect(countShown(0)).toBeTruthy()
+  expect(boxes().filter((checkbox) => checkbox.checked)).toHaveLength(0)
+})
+
+test('[web-homework/R1-S9] Another lesson or page ends the mode without a question', async () => {
+  // given select mode with an item ticked
+  const items = () =>
+    json([{ ...theory('g1', 'x'), type: 'gap-fill', payload: {} }])
+  backend({ [itemsOf('p1')]: items })
+  open(lessonPath, linkState)
+  await enterSelect()
+  fireEvent.click(boxes()[0])
+
+  for (const away of [
+    () =>
+      fireEvent.click(
+        within(tree()).getByRole('link', { name: 'At the market' }),
+      ),
+    () => act(() => void seen.navigate!('/teacher/courses/c1')),
+  ]) {
+    // when the teacher leaves, by another lesson or the course page, and comes back
+    away()
+    await waitFor(() => expect(seen.location?.pathname).not.toBe(lessonPath))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    act(() => void seen.navigate!(lessonPath, { state: linkState }))
+
+    // then the page is in its normal state, and nothing is ticked after "Select"
+    await screen.findByRole('button', { name: 'Select' })
+    expect(boxes()).toHaveLength(0)
+    await enterSelect()
+    await waitFor(() => expect(boxes()).toHaveLength(1))
+    expect(boxes()[0].checked).toBe(false)
+    fireEvent.click(boxes()[0])
+  }
+})
+
+test('[web-homework/R1-S10] An item that leaves the lesson leaves the selection', async () => {
+  // given a part move whose list reload failed, then select mode with two parts ticked
+  let reads = 0
+  const gapFill = (id: string) =>
+    json([{ ...theory(id, id), type: 'gap-fill', payload: {} }])
+  backend({
+    'teacher/courses/c1/lessons/l1/parts': () => {
+      reads += 1
+      if (reads === 1) return json(partsOfL1)
+      return reads === 2
+        ? problem(500, 'INTERNAL_ERROR')
+        : json([partsOfL1[0], partsOfL1[2]])
+    },
+    [itemsOf('p1')]: () => gapFill('a'),
+    [itemsOf('p2')]: () => gapFill('b'),
+  })
+  routeMethod('PATCH', () => json(partsOfL1[2]))
+  open(lessonPath, linkState)
+  await rowsOfPart('Dialogues')
+  fireEvent.click(screen.getByRole('button', { name: 'Up: Quiz' }))
+  const retry = await within(main()).findByRole('button', {
+    name: en.ui.tryAgain,
+  })
+  await enterSelect()
+  boxes().forEach((checkbox) => fireEvent.click(checkbox))
+  expect(countShown(2)).toBeTruthy()
+
+  // when "Try again" brings a list without one of those parts
+  retry.focus()
+  fireEvent.click(retry)
+
+  // then its rows are gone, the count is 1 and focus is on "Cancel selection"
+  await waitFor(() => expect(boxes()).toHaveLength(1))
+  expect(countShown(1)).toBeTruthy()
+  await waitForFocus(bar())
+})
+
+test('[web-homework/R1-S12] "Select" is ignored while a request holds the page', async () => {
+  for (const run of ['create', 'move'] as const) {
+    // given "Theory" picked with the create held, or a part move held
+    const gate = held(() =>
+      run === 'create' ? json(theory('n1', 'New'), 201) : json(partsOfL1[2]),
+    )
+    skipBackend()
+    routeMethod(run === 'create' ? 'POST' : 'PATCH', gate.route)
+    open(lessonPath, linkState)
+    await rowsOfPart('Dialogues')
+    if (run === 'create') {
+      fireEvent.click(addItem('Vocabulary'))
+      fireEvent.click(pickerEntry(/^Theory/))
+    } else {
+      fireEvent.click(screen.getByRole('button', { name: 'Up: Quiz' }))
+    }
+    const sent = requests()
+    const search = seen.location!.search
+
+    // when the teacher presses "Select"
+    fireEvent.click(selectButton())
+
+    // then nothing changes
+    expect(boxes(), run).toHaveLength(0)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(seen.location?.search).toBe(search)
+    expect(requests()).toBe(sent)
+
+    // and once the request has answered, "Select" enters the mode
+    gate.release()
+    await waitFor(() => {
+      fireEvent.click(selectButton())
+      expect(bar()).toBeTruthy()
+    })
+    cleanup()
+    fetchMock.mockReset()
+  }
 })

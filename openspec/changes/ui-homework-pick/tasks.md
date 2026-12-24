@@ -11,8 +11,8 @@ Existing tests that spell out the head or tab order gain "Select" (design.md "Ex
 - [x] 1.1 Add `web-homework` to `FRONTEND_CAPABILITIES` in `scripts/check-scenario-coverage.sh`; verify the script lists the change's IDs as frontend ones.
 - [x] 1.2 `ui/Choice.tsx`: `disabled` on `ChoiceInput` (only the box dimmed); `ui/Select.tsx`: a `lang` per option (not needed: `optionLang` already does this; only a test added); `ui/TextInput.tsx`: `type="date"` and `max` (or `DateInput`); verify with their Vitest tests.
 - [x] 1.3 `ui/ItemRows.tsx` and its CSS: the checkbox row, the ticked fill, the disabled row with its reason, the empty text without the button clause (design.md decision 3); verify with its Vitest tests.
-- [ ] 1.4 `LessonPage`: "Select" in the head row after "Preview", the mode, its end on Back or Forward to `?item`, the leave guard, the bar with its messages and `scroll-padding`, focus and the live region, "Select" ignored while a request holds the page, the cleared status, the unseen head row, the measured scroll reserve (decisions 1, 2, 10-12); `homeworkSelect.*` in `en.json` and `ru.json`.
-- [ ] 1.5 Change the existing tests, under `frontend/`, for "Select" in the head order (lines as in design.md):
+- [x] 1.4 `LessonPage`: "Select" in the head row after "Preview", the mode, its end on Back or Forward to `?item`, the leave guard, the bar with its messages and `scroll-padding`, focus and the live region, "Select" ignored while a request holds the page, the cleared status, the unseen head row, the measured scroll reserve (decisions 1, 2, 10-12); `homeworkSelect.*` in `en.json` and `ru.json`.
+- [x] 1.5 Change the existing tests, under `frontend/`, for "Select" in the head order (lines as in design.md):
   - `src/pages/LessonPage.test.tsx:5685-5688` (add `'Select'`), `:5769` (`'RenamePreviewSelect'`), `:5795-5796` (skip link after "Select");
   - `e2e/lessonPreview.spec.ts:623-634` (a "Select" stop) and `:731-800` («Выбрать» / "Select" shown);
   - `e2e/items.spec.ts:8256-8260`, `:8299-8301`, `:8584-8585`, `:8613-8614` (one more Tab) and `:8495` (14 steps);
@@ -20,8 +20,8 @@ Existing tests that spell out the head or tab order gain "Select" (design.md "Ex
   - `e2e/partsPhone.spec.ts:173` and `e2e/lessonMarks.spec.ts:1576`, `:1589`, `:1628` (add the name).
 
   Verify with those Vitest files and targeted Playwright.
-- [ ] 1.6 Tests for web-homework/R1-S1 to R1-S13 (R1-S13 in Playwright) (the run of R1-S7 where the dialog opens lands with 2.3); run them, the existing `LessonPage` tests and targeted Playwright.
-- [ ] 1.7 Run lint, format check, the full unit tests under the unit lock, build and `scripts/check-scenario-coverage.sh`.
+- [x] 1.6 Tests for web-homework/R1-S1 to R1-S13 (R1-S13 in Playwright) (the run of R1-S7 where the dialog opens lands with 2.3); run them, the existing `LessonPage` tests and targeted Playwright.
+- [x] 1.7 Run lint, format check, the full unit tests under the unit lock, build and `scripts/check-scenario-coverage.sh`.
 
 ## 2. The dialog
 
