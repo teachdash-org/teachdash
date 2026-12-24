@@ -541,11 +541,13 @@ export function HomeworkDialog({
                   ? t('ui.loading')
                   : undefined
               }
-              reserveHint
+              reserveHint={homeworkRead !== 'failed'}
               inputRef={homeworkRef}
               disabled={submitting}
               onChange={(value) => {
                 clearFailure()
+                // An existing homework hides the date field, and so its message.
+                if (value !== NEW) fieldErrors.clear('dueDate')
                 setDraft((current) => ({
                   ...current,
                   homeworkId: value === NEW ? '' : value,

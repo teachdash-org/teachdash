@@ -691,6 +691,32 @@ test('[web-homework/R2-S9] The line under "Homework" keeps its height while the 
   expect(await tops()).toEqual(before)
 })
 
+test('[web-homework/R2-S9] A failed homework list leaves no empty line above the alert', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  // given the dialog open and the homework list failing
+  const seeded = await seedForHomework(page, playwright, baseURL)
+  await page.route('**/homework', (route) => route.fulfill({ status: 500 }))
+  await select(page).click()
+  await boxes(page).first().check()
+  await addToHomework(page).click()
+
+  // when a student is chosen
+  await chooseStudent(page, seeded.studentId)
+  const alert = dialog(page).getByRole('alert')
+  await expect(alert).toBeVisible()
+
+  // then the alert stands one block gap under "Homework"
+  const which = (await inDialog(
+    page,
+    en.homeworkDialog.homework,
+  ).boundingBox())!
+  const gap = (await alert.boundingBox())!.y - (which.y + which.height)
+  expect(gap).toBeLessThan(24)
+})
+
 test('[web-homework/R3-S12] The flow works by keyboard', async ({
   page,
   playwright,

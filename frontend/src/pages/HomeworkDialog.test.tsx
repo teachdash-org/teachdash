@@ -694,6 +694,29 @@ test('[web-homework/R2-S11] The date error goes when a half typed date is cleare
   }
 })
 
+test('[web-homework/R2-S11] The date error goes when an existing homework hides the date', async () => {
+  // given a half typed date refused on submit
+  backend()
+  await selectAll()
+  openDialog()
+  await chooseStudent()
+  await waitFor(() => expect(options(which())).toContain('Week 1'))
+  Object.defineProperty(due(), 'validity', { value: { badInput: true } })
+  press()
+  await waitForFocus(due)
+
+  // when the teacher chooses an existing homework and then a new one again
+  type(which(), 'h1')
+  type(which(), which().options[0].value)
+
+  // then the blank date field has no message
+  expect(shown(which())).toBe('New homework')
+  expect(due().getAttribute('aria-invalid')).toBeNull()
+  expect(
+    inDialog().queryByText('Enter the full date or clear the field.'),
+  ).toBeNull()
+})
+
 test('[web-homework/R2-S12] Options with the same label are told apart', async () => {
   // given two students "Anna Smith" and homework with repeated labels
   backend({
