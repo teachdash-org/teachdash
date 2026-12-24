@@ -35,11 +35,11 @@ Run rules:
 
 ## 3. Verification
 
-- [ ] 3.1 Run lint, the format check, the full unit tests, the build and
+- [x] 3.1 Run lint, the format check, the full unit tests, the build and
       `scripts/check-scenario-coverage.sh --strict`. Done when all pass.
-- [ ] 3.2 Run the full Playwright suite on all 3 projects (test-runner role). Done when it
+- [x] 3.2 Run the full Playwright suite on all 3 projects (test-runner role). Done when it
       passes.
-- [ ] 3.3 Take the shots of design.md "UI design" and go through its live-check items. Done
+- [x] 3.3 Take the shots of design.md "UI design" and go through its live-check items. Done
       when the shots exist and each item has a result.
 
 ## Workflow follow-up
