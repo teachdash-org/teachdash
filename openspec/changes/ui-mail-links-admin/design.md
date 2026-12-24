@@ -14,11 +14,11 @@ Non-goals: proposal.md "Out of scope". No backend change (§3), no auth or acces
 
 1. **API layer.** `createTeacher` returns `{id?, link?, mailedTo?}`; `issueResetLink` and `reactivateTeacher` return a union of link, mailed (`mailedTo`) or none. `mailedTo` is read before the link is judged unshowable. A usable link wins over `mailedTo` (R8-S12). An answer with neither keeps today's handling: the no-link alert for a create (R2-S24), the unshowable-link alert for link buttons and Reactivate (R5-S8).
 2. **One slot.** `ShownLink` becomes a union (`{kind: 'link', ...}` | `{kind: 'mailed', id, name, mailedTo, issuer?}`), and `linkBox` branches on `kind`. "A new one closes the old one", removal on deactivation, the standalone placement above the list and Close focus (`closeLink`) then hold for the notice with no extra code (R8-S2, R8-S3). The notice takes no focus when it appears.
-3. **Send again** is the `issueResetLink(id)` call run through `runRowAction` with its own `RowAction` value `resend`, so the row guard of R5 holds, the row's buttons are disabled and keep their labels, and only Send again shows a busy label (R8-S4). The notice is keyed `id:mailed`, so a successful resend keeps one element and the focus. A resend that arrives after Close is dropped by a sequence check (R8-S9). It reloads the list like every link press (D8).
+3. **Send again** is the `issueResetLink(id)` call run through `runRowAction` with its own `RowAction` value `resend`, so the row guard of R5 holds, the row's buttons are disabled and keep their labels, and only Send again shows a busy label (R8-S4). The notice is keyed `id:mailed`, so a successful resend keeps one element and the focus. The notice is keyed by teacher and kind so it is not remounted when it moves between the slot above the list and the follow row; its state is kept (R8-S13). A resend answer that arrives when the notice is no longer the shown one (Close, replaced by another link or notice, deactivation, a view change) is dropped by a sequence check tied to the shown notice (R8-S9). An answer with a usable link replaces the notice with the R3 link box; one with neither, or malformed, shows the R5-S8 alert text inside the notice with Try again (R8-S14). A usable `mailedTo` is a non-empty string (R8-S12). A 409 `TARGET_ACCOUNT_DEACTIVATED` shows the error with no Try again and removes Send again (R8-S16, D16). It reloads the list like every link press (D8).
 4. **Component boundary (engineer decision 4).** `frontend/src/ui/MailedLinkNotice.tsx` (+ `.test.tsx`, no CSS of its own) is a `Panel` box like `IssuedLink`. Props: `email`, `onClose`, `onSendAgain?` (absent: Close only, R8-S8), `actions?: ReactNode` (a slot between Send again and Close, left empty here for #528). The notice owns its busy, error and "sent again" state; the page passes `onSendAgain: () => Promise<{ok: true} | {ok: false, message, retryable}>`. Pages set no `className`, so the piece lives in `src/ui`. #526 and #348 reuse it; #528 MODIFIES R8 for its action.
-5. **Announcement.** The notice has its own always-rendered live status (a region must exist before its text); the page `status` is not used because every failed load clears it (R8-S10). The success line "The link was sent again." is an always-rendered success `StatusMessage` below the buttons, cleared and set again on a repeat as `IssuedLink`'s copy feedback is.
+5. **Announcement.** The announcement region is page-level and always rendered, outside the notice component (a region must exist before its text); the page `status` is not used because every failed load clears it. The text is cleared on Close, and a repeated identical text is cleared and set again so it is announced again (R8-S3, R8-S10). The success line "The link was sent again." is an always-rendered success `StatusMessage` below the buttons, cleared and set again on a repeat as `IssuedLink`'s copy feedback is.
 6. **Errors.** Below the button row, so the pressed button does not move: 429 RATE_LIMITED is a danger `StatusMessage` with `errors.RATE_LIMITED` and no retry; other errors use `ErrorWithRetry` (`aria-disabled` while pending, keeps focus). After a successful retry focus goes to Send again (R8-S6, R8-S7).
-7. **Busy label (D1).** The key `mailedLink.sending` joins `BUSY_KEYS` in `i18n/busyLabels.test.ts`. web-client R29 names "the pressed row button, no other"; Send again is a button of a row's notice and follows R29-S1..S3 in behaviour. The R29 sentence is not edited here (open question for the engineer, see the report).
+7. **Busy label (D1).** The key `mailedLink.sending` joins `BUSY_KEYS` in `i18n/busyLabels.test.ts`. R8-S4 states its own busy rule for Send again (natively disabled, `aria-busy="true"`, the label ends "…", in Russian a noun, no spinner, unchanged width) and does not cite web-client R29, which is not modified (D14). The key joins `BUSY_KEYS` as an extension of an existing test (D15).
 8. **Tests.** Existing tests that pin the old mail answer change as proposal D12 says. Mail answers in Playwright come from `page.route` (D10).
 
 ## Risks / Trade-offs
@@ -40,10 +40,11 @@ Desktop (1280): the notice is a `Panel` box (surface fill, `--color-divider` edg
 ### States per screen
 
 - Idle: the sentence and two buttons; the status regions are empty.
-- Loading: Send again native-disabled, "Sending…", `aria-busy`, width unchanged; Close enabled; the row's buttons disabled with their labels; the list's own `aria-busy` while it reloads.
+- Loading: Send again native-disabled, "Sending…", `aria-busy`, width unchanged; Close enabled; the row's buttons disabled with their labels; the notice has no loading state of its own beyond this, and the list's own `aria-busy` while it reloads is unaffected.
 - Success: the status line "The link was sent again." below the buttons.
 - 429: a danger alert with the rate-limit text; both buttons enabled.
 - Other error: a danger banner with "Try again" below it.
+- 409 `TARGET_ACCOUNT_DEACTIVATED`: a danger banner with no Try again; Close only (R8-S16).
 - Empty / disabled: no `onSendAgain` (no usable id) shows Close only; a deactivated teacher has no notice (R5-S3).
 
 ### Copy
@@ -122,6 +123,6 @@ Full screens (4):
 3. `/admin` with the notice above the list (standalone: the lookup finds nothing).
 4. `/admin` with the notice showing a generic error and "Try again" in the follow row.
 
-Element crops of the notice box (each is a state of the one changed component): idle; Send again sending ("Sending…", disabled); sent again (success line); 429 (alert, buttons enabled); the focus ring on Send again.
+Element crops of the notice box (each is a state of the one changed component): idle; Close only (no usable id, R8-S8); Send again sending ("Sending…", disabled); sent again (success line); 429 (alert, buttons enabled); the error with Try again; the deactivated 409 (error, Close only); the focus ring on Send again.
 
 No "before" shot: the R3 link box does not change and the notice replaces its content only. No phone or `ru` shots (the phone Playwright run and the live check cover them).

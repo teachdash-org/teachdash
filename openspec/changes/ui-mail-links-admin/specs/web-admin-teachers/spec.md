@@ -301,7 +301,7 @@ for a row is in progress, none of that row's buttons SHALL send another.
 
 ### Requirement: R8 Mailed-link notice
 
-An answer with `mailedTo` and no link, to a create, a reactivation without a password or a link button, SHALL show a notice in the place of the R3 link box (R8-S1): the link is on its way to the address, works once within 7 days and replaces any earlier link, with "Send again" and "Close". Send again SHALL repeat R5's request and keep one notice; its failures SHALL show inside the notice (R8-S6, R8-S7). Close SHALL restore focus as R3. Nothing of the link SHALL be stored or shown after Close.
+An answer with `mailedTo` and no link, to a create, a reactivation without a password or a link button, SHALL show a notice in the place of the R3 link box (R8-S1): the link is on its way to the address, works once within 7 days and replaces any earlier link, with "Send again" and "Close". Send again SHALL repeat R5's request and keep one notice; its failures SHALL show inside it (R8-S6, R8-S7). Close SHALL restore focus as R3. Nothing of the link SHALL be kept after Close.
 
 #### Scenario: web-admin-teachers/R8-S1 The notice says where the link went
 - **GIVEN** a mail-mode answer `{mailedTo: "anna@example.com"}` to a create, to "Reactivate" or to a link button (R2-S26, R4-S11, R5-S9), in `en` and in a second run in `ru`
@@ -322,13 +322,14 @@ An answer with `mailedTo` and no link, to a create, a reactivation without a pas
 - **WHEN** the admin presses "Close"
 - **THEN** the notice is gone, and the address and the text of the notice are on the page nowhere else and in neither `localStorage` nor `sessionStorage`
 - **AND** focus goes where R3 sends it: the pressed link button, and "Add teacher" for the reactivation and the create (R3-S4, R3-S7)
+- **AND** the announcement text of R8-S10 is cleared from the page's status region
 
 #### Scenario: web-admin-teachers/R8-S4 Send again repeats the reset-link request
 - **GIVEN** the notice for "Anna Smith" is shown and the reset link request is held
 - **WHEN** the admin presses "Send again", then presses it again
 - **THEN** exactly one reset-link request for her is sent, the same call as her link button (R5), and no other endpoint
-- **AND** while it runs "Send again" is natively disabled, has `aria-busy="true"` and reads "Sending…" («Отправка…»), its width does not change (web-client R29), "Close" stays enabled, and her row's buttons are disabled and keep their own labels
-- **AND** no other loading state is shown
+- **AND** while it runs "Send again" is natively disabled, has `aria-busy="true"` and reads "Sending…" («Отправка…»), its width does not change, it shows no spinner, "Close" stays enabled, and her row's buttons are disabled and keep their own labels
+- **AND** "Send again" has no loading state of its own beyond this; the list's own `aria-busy` while it reloads is not affected
 
 #### Scenario: web-admin-teachers/R8-S5 A successful resend keeps one notice and says so
 - **GIVEN** the notice for "Anna Smith" is shown with focus on "Send again"
@@ -345,7 +346,7 @@ An answer with `mailedTo` and no link, to a create, a reactivation without a pas
 - **AND** the notice is still shown, and pressing "Send again" again sends a new request and clears the alert
 
 #### Scenario: web-admin-teachers/R8-S7 Another resend error has Try again
-- **GIVEN** the notice is shown and the resend request fails with 500 `INTERNAL_ERROR`, in a second run with a network failure, and in a third with 409 `TARGET_ACCOUNT_DEACTIVATED`
+- **GIVEN** the notice is shown and the resend request fails with 500 `INTERNAL_ERROR`, and in a second run with a network failure
 - **WHEN** the admin presses "Send again"
 - **THEN** a translated error banner (an alert) with a "Try again" button is shown inside the notice, below the buttons, and the notice stays
 - **AND** pressing "Try again" repeats the resend; while it runs the button is `aria-disabled="true"`, not natively disabled, keeps focus and ignores presses
@@ -357,17 +358,18 @@ An answer with `mailedTo` and no link, to a create, a reactivation without a pas
 - **THEN** the dialog closes, the notice is shown above the list with the text of R8-S1 and the button "Close" only, no lookup request is sent and no error alert is shown
 - **AND** pressing "Close" removes it and focus goes to "Add teacher"
 
-#### Scenario: web-admin-teachers/R8-S9 A resend answered after Close is ignored
-- **GIVEN** the admin pressed "Send again" and the request is held, then pressed "Close" (still enabled)
-- **WHEN** the held request answers 202, in a second run 429, in a third a failure
-- **THEN** the notice does not come back, no message and no alert is shown, and focus stays where "Close" put it
+#### Scenario: web-admin-teachers/R8-S9 A resend answered after the notice is gone is ignored
+- **GIVEN** the admin pressed "Send again" for Anna and the request is held, then in separate runs pressed "Close" (still enabled), pressed a link button of "Bob Brown" so that his link or notice replaced hers, deactivated Anna from the dialog, or changed the view so that her row left it
+- **WHEN** the held request answers 202, in further runs 429, a failure, or 201 with a link
+- **THEN** Anna's notice does not come back, no message and no alert is shown, nothing replaces what is shown now, and focus stays where it was
 - **AND** the list still loads again
 
 #### Scenario: web-admin-teachers/R8-S10 The notice is announced once
-- **GIVEN** the page has loaded, and a status region of the notice exists before any notice is shown
+- **GIVEN** the page has loaded, and a status region for the notice exists at page level, rendered with the page and outside the notice, before any notice is shown
 - **WHEN** a mail-mode answer shows the notice
 - **THEN** that region gains "A link is on its way to anna@example.com." («Ссылка отправляется на anna@example.com.»), once, and the visible sentence of the notice is not a live region
 - **AND** the page's own status region and a failed list load do not clear or repeat it
+- **AND** pressing "Close" clears the region's text, and a second notice with the same text (the same link button pressed again) is announced again, because the text is cleared and set again
 
 #### Scenario: web-admin-teachers/R8-S11 The notice fits a phone
 - **GIVEN** the 360 CSS px phone project, in `en` and in `ru`, the notice shown with an email of 200 characters, then in the states of Send again busy, sent again, 429 and a generic error with "Try again"
@@ -380,3 +382,29 @@ An answer with `mailedTo` and no link, to a create, a reactivation without a pas
 - **WHEN** the admin acts
 - **THEN** with both, the link is shown as R3 and no notice appears
 - **AND** with neither, the no-link alert of R2-S24 or the unshowable-link alert of R5-S8 is shown as before and no notice appears
+- **AND** a usable `mailedTo` is a non-empty string; in further runs `mailedTo` is an empty string, a number, `null` or an object, and counts as absent, so with no usable link the same two alerts are shown and no notice appears
+
+#### Scenario: web-admin-teachers/R8-S13 The notice keeps its state when it moves
+- **GIVEN** the notice for "Anna Smith" is shown above the list because her row is not in the view, "Send again" is pressed and its request is held, and in further runs the notice shows the error with "Try again" or the "sent again" line, with focus on "Send again"
+- **WHEN** her row comes into the view (the lookup answers) so the notice moves into the full-span row, and in another run the row leaves the view so it moves above the list
+- **THEN** the busy state, the error, the "sent again" line and focus on "Send again" are kept, the notice is not remounted, and the answer of the held request lands in the notice
+- **AND** when the pin ends (R3-S9) the notice moves as the link box does and keeps the same state
+
+#### Scenario: web-admin-teachers/R8-S14 A resend answer of another shape
+- **GIVEN** the notice for "Anna Smith" is shown and the resend request is answered 201 `{link}` with a usable link, in a second run 202 with neither a usable link nor a usable `mailedTo`, in a third with a body that is not JSON
+- **WHEN** the admin presses "Send again"
+- **THEN** with a usable link the notice is replaced by the R3 link box for her (the link wins, R8-S12), with no "sent again" line
+- **AND** with neither, or a malformed body, the alert text of R5-S8 is shown inside the notice with "Try again", and "Send again" and "Close" stay
+- **AND** a body with a usable `mailedTo` and no link is the success of R8-S5
+
+#### Scenario: web-admin-teachers/R8-S15 The notice follows the placement rules of the link box
+- **GIVEN** a create answered 201 `{id, mailedTo}` in mail mode, with the lookup of the new teacher failing, in a second run the list reload after the create failing, in a third an email of 250 characters
+- **WHEN** the notice is shown
+- **THEN** it is placed as the link box is in R2-S18, R2-S20, R2-S21, R3-S5 and R3-S10 for the same failure: above the list while her row is not in the view, with the same pin, error and focus rules
+- **AND** with the 250-character email the email wraps inside the box and the box does not widen the page
+
+#### Scenario: web-admin-teachers/R8-S16 A resend to a deactivated teacher offers no retry
+- **GIVEN** the notice for "Anna Smith" is shown and the resend request is answered 409 `TARGET_ACCOUNT_DEACTIVATED`
+- **WHEN** the admin presses "Send again"
+- **THEN** the translated error is shown as an alert inside the notice, below the buttons, with no "Try again" button, and "Send again" is removed, so only "Close" remains, as R5 gives no link to a deactivated teacher
+- **AND** the list loads again, shows her as deactivated, and focus is on "Close"
