@@ -66,6 +66,11 @@
   block-size: calc(var(--text-base) * var(--line-height));
 }
 
+/* A focused box scrolled into view keeps its ring clear of the bars at the window's edge. */
+.check input {
+  scroll-margin-block: var(--space-group);
+}
+
 /* Why a row cannot be ticked: its own line under the type and the text. */
 .reason {
   grid-column: 3 / -1;

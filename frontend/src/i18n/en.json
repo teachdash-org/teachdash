@@ -1549,8 +1549,16 @@
     "notAssigned": "This student is no longer assigned to this course."
   },
   "homeworkSelect": {
+    "start": "Select",
+    "cancel": "Cancel selection",
+    "add": "Add to homework",
+    "count": "Selected: {{count, number}}",
+    "none": "Choose at least one item.",
+    "tooMany": "Choose no more than 50 items.",
+    "notAnswerable": "Cannot be added: there is nothing to answer.",
+    "nothing": "Nothing here can be added to homework.",
     "noItems": "No items yet.",
-    "notAnswerable": "Cannot be added: there is nothing to answer."
+    "noParts": "No parts yet."
   },
   "content": {
     "formulaError": "Formula error:",
