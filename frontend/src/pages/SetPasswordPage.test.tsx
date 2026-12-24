@@ -9,9 +9,10 @@ import {
   within,
 } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest'
 import { setUiLanguage } from '../i18n'
 import { App } from '../App'
+import buttonStyles from '../ui/Button.module.css'
 import en from '../i18n/en.json'
 import ru from '../i18n/ru.json'
 
@@ -41,14 +42,27 @@ function teacher() {
   )
 }
 
-// Answers /api/me as anonymous and the password-link request with `linkAnswer`.
+function usable() {
+  return new Response(null, { status: 204 })
+}
+
+// Answers /api/me as anonymous, the link check as usable and the password-link request with
+// `linkAnswer`.
 function backend(linkAnswer: () => Response) {
   fetchMock.mockImplementation((url: string) =>
     Promise.resolve(
-      url.endsWith('/password-links')
-        ? linkAnswer()
-        : problem(401, 'UNAUTHENTICATED'),
+      url.endsWith('/password-links/check')
+        ? usable()
+        : url.endsWith('/password-links')
+          ? linkAnswer()
+          : problem(401, 'UNAUTHENTICATED'),
     ),
+  )
+}
+
+function checkCalls() {
+  return fetchMock.mock.calls.filter(([url]) =>
+    String(url).endsWith('/password-links/check'),
   )
 }
 
@@ -56,6 +70,11 @@ function linkCalls() {
   return fetchMock.mock.calls.filter(([url]) =>
     String(url).endsWith('/password-links'),
   )
+}
+
+// Lets pending answers and effects run.
+function flush() {
+  return act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)))
 }
 
 function open(hash: string, strict = false) {
@@ -179,6 +198,8 @@ test('[web-auth/R5-S6] A link without a token', async () => {
   expect(
     screen.queryByRole('button', { name: en.setPassword.submit }),
   ).toBeNull()
+  await flush()
+  expect(checkCalls()).toHaveLength(0)
 })
 
 test('[web-client/R31-S3] A rejected password link shows an alert in its form', async () => {
@@ -339,7 +360,11 @@ test('[web-client/R29-S3] The set-password button shows its busy label while the
       ? new Promise<Response>((resolve) => {
           release = resolve
         })
-      : Promise.resolve(problem(401, 'UNAUTHENTICATED')),
+      : Promise.resolve(
+          url.endsWith('/password-links/check')
+            ? usable()
+            : problem(401, 'UNAUTHENTICATED'),
+        ),
   )
   open('#token=abc')
   const idle = await screen.findByRole<HTMLButtonElement>('button', {
@@ -375,7 +400,11 @@ test('[web-client/R29-S9] The set-password fields and both "Show" buttons are di
       ? new Promise<Response>((resolve) => {
           release = resolve
         })
-      : Promise.resolve(problem(401, 'UNAUTHENTICATED')),
+      : Promise.resolve(
+          url.endsWith('/password-links/check')
+            ? usable()
+            : problem(401, 'UNAUTHENTICATED'),
+        ),
   )
   open('#token=abc')
   await screen.findByRole('button', { name: en.setPassword.submit })
@@ -419,7 +448,9 @@ function holdMe() {
             reject(init.signal?.reason as Error),
           )
         })
-      : Promise.resolve(teacher()),
+      : Promise.resolve(
+          url.endsWith('/password-links/check') ? usable() : teacher(),
+        ),
   )
   return (response: Response) => release(response)
 }
@@ -525,6 +556,7 @@ test.each(['a network error', 'a 500', 'no answer in 10 seconds'])(
     const heading = screen.getByRole('heading', { name: en.setPassword.title })
     const retry = screen.getByRole('button', { name: en.ui.tryAgain })
     expectNoForm()
+    expect(checkCalls()).toHaveLength(0)
 
     // and after the backend recovers, "Try again" focuses the title, then shows the form
     const release = holdMe()
@@ -631,4 +663,423 @@ test('[web-auth/R5-S14] The empty check comes before the password rules', async 
     cleanup()
     fetchMock.mockReset()
   }
+})
+
+const visitor = () => problem(401, 'UNAUTHENTICATED')
+
+// Answers /api/me with `me`, the link check with `check`, the submit with `submitAnswer`
+// and what the teacher cabinet asks for.
+function linkBackend({
+  me = visitor,
+  check = usable,
+  submitAnswer = teacher,
+}: {
+  me?: () => Response | Promise<Response>
+  check?: (init: RequestInit) => Response | Promise<Response>
+  submitAnswer?: () => Response
+}) {
+  fetchMock.mockImplementation((url: string, init: RequestInit = {}) => {
+    const path = url.replace('/api/', '').split('?')[0]
+    if (path === 'me') {
+      return Promise.resolve(me())
+    }
+    if (path === 'password-links/check') {
+      return Promise.resolve(check(init))
+    }
+    if (path === 'password-links') {
+      return Promise.resolve(submitAnswer())
+    }
+    return Promise.resolve(
+      new Response(
+        JSON.stringify(
+          path === 'teacher/courses' ? { items: [], total: 0 } : [],
+        ),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    )
+  })
+}
+
+// A request held until `release`; like `fetch`, it rejects when its signal is aborted.
+function heldChecks() {
+  const releases: Array<(response: Response) => void> = []
+  const answer = (init: RequestInit) =>
+    new Promise<Response>((resolve, reject) => {
+      releases.push(resolve)
+      init.signal?.addEventListener('abort', () =>
+        reject(init.signal?.reason as Error),
+      )
+    })
+  return { releases, answer }
+}
+
+function checkBody(index: number) {
+  return JSON.parse(String(checkCalls()[index][1].body)) as unknown
+}
+
+function expectNoTokenInUrls(token: string) {
+  for (const [url] of fetchMock.mock.calls) {
+    expect(String(url)).not.toContain(token)
+  }
+}
+
+test.each([
+  ['a visitor', visitor],
+  ['a signed-in admin', admin],
+])(
+  '[web-auth/R13-S1] A usable link is checked and shows the form, for %s',
+  async (_name, me) => {
+    // given
+    linkBackend({ me })
+
+    // when
+    open('#token=abc')
+
+    // then
+    expect(await screen.findByLabelText(en.setPassword.password)).toBeTruthy()
+    await flush()
+    expect(checkCalls()).toHaveLength(1)
+    expect(checkCalls()[0][0]).toBe('/api/password-links/check')
+    expect(checkCalls()[0][1].method).toBe('POST')
+    expect(checkBody(0)).toEqual({ token: 'abc' })
+    expectNoTokenInUrls('abc')
+    expect(window.location.pathname).toBe('/set-password')
+    expect(window.location.hash).toBe('')
+    expect(document.activeElement).toBe(document.body)
+  },
+)
+
+test('[web-auth/R13-S1] In strict mode the token is only in the check body and one check stays', async () => {
+  // given
+  linkBackend({})
+
+  // when
+  open('#token=abc', true)
+
+  // then
+  expect(await screen.findByLabelText(en.setPassword.password)).toBeTruthy()
+  await flush()
+  const calls = checkCalls()
+  calls.forEach((_call, index) =>
+    expect(checkBody(index)).toEqual({ token: 'abc' }),
+  )
+  expectNoTokenInUrls('abc')
+  expect(
+    calls.filter(([, init]) => !(init as RequestInit).signal?.aborted),
+  ).toHaveLength(1)
+})
+
+test('[web-auth/R13-S2] The page shows loading until both checks answer', async () => {
+  // given both requests are held
+  let releaseMe: (response: Response) => void = () => undefined
+  const checks = heldChecks()
+  linkBackend({
+    me: () =>
+      new Promise<Response>((resolve) => {
+        releaseMe = resolve
+      }),
+    check: checks.answer,
+  })
+
+  // when
+  open('#token=abc')
+  await flush()
+
+  // then the title and "Loading…", and no link check
+  const loading = screen.getByText(en.ui.loading)
+  expect(
+    screen.getByRole('heading', { name: en.setPassword.title }),
+  ).toBeTruthy()
+  expect(checkCalls()).toHaveLength(0)
+
+  // and when the current-user request answers 401
+  releaseMe(problem(401, 'UNAUTHENTICATED'))
+  await waitFor(() => expect(checkCalls()).toHaveLength(1))
+  await flush()
+  expect(
+    screen.getByRole('heading', { name: en.setPassword.title }),
+  ).toBeTruthy()
+  expect(screen.getByText(en.ui.loading)).toBe(loading)
+  expectNoForm()
+  expect(checkCalls()).toHaveLength(1)
+
+  checks.releases[0](usable())
+  expect(await screen.findByLabelText(en.setPassword.password)).toBeTruthy()
+})
+
+const deadAnswers = [
+  [410, 'LINK_INVALID', 'abc'],
+  [400, 'VALIDATION_FAILED', 'a'.repeat(65)],
+] as const
+const deadTexts = [
+  [
+    'en',
+    en,
+    'This link is not valid or has expired. Please ask for a new one.',
+  ],
+  ['ru', ru, 'Эта ссылка недействительна или устарела. Запросите новую.'],
+] as const
+const people = [
+  ['a visitor', visitor],
+  ['a signed-in admin', admin],
+] as const
+
+test.each(
+  deadAnswers.flatMap(([status, code, token]) =>
+    deadTexts.flatMap(([language, text, message]) =>
+      people.map(
+        ([person, me]) =>
+          [status, language, person, code, token, text, message, me] as const,
+      ),
+    ),
+  ),
+)(
+  '[web-auth/R13-S3] A dead link shows one message instead of the form: %s, %s, %s',
+  async (status, language, _person, code, token, text, message, me) => {
+    // given
+    await setUiLanguage(language)
+    onTestFinished(() => setUiLanguage('en'))
+    linkBackend({ me, check: () => problem(status, code) })
+
+    // when
+    open(`#token=${token}`)
+
+    // then
+    expect((await screen.findByRole('alert')).textContent).toBe(message)
+    expect(
+      screen.getByRole('heading', { name: text.setPassword.title }),
+    ).toBeTruthy()
+    expect(screen.queryByLabelText(text.setPassword.password)).toBeNull()
+    expect(screen.queryByLabelText(text.setPassword.confirm)).toBeNull()
+    expect(
+      screen.queryByRole('button', { name: text.setPassword.submit }),
+    ).toBeNull()
+    expect(screen.queryByRole('button', { name: text.ui.tryAgain })).toBeNull()
+    expect(within(screen.getByRole('main')).queryByRole('link')).toBeNull()
+    expect(document.activeElement).toBe(document.body)
+  },
+)
+
+test.each([
+  [
+    'a network error',
+    () => Promise.reject(new TypeError('Failed to fetch')),
+    en.errors.generic,
+  ],
+  [
+    '429',
+    () => Promise.resolve(problem(429, 'RATE_LIMITED')),
+    en.errors.RATE_LIMITED,
+  ],
+  [
+    '500',
+    () => Promise.resolve(problem(500, 'INTERNAL_ERROR')),
+    en.errors.INTERNAL_ERROR,
+  ],
+  ['no answer in 10 seconds', undefined, en.errors.generic],
+])(
+  '[web-auth/R13-S4] A failed link check can be retried: %s',
+  async (_name, failure, message) => {
+    // given the first check fails; the later ones are held
+    const checks = heldChecks()
+    linkBackend({
+      check: (init) =>
+        failure && checkCalls().length === 1 ? failure() : checks.answer(init),
+    })
+    if (!failure) {
+      vi.useFakeTimers()
+    }
+
+    // when
+    open('#token=abc')
+    if (!failure) {
+      await act(() => vi.advanceTimersByTimeAsync(0))
+      expect(checkCalls()).toHaveLength(1)
+      const signal = (checkCalls()[0][1] as RequestInit).signal!
+      await act(() => vi.advanceTimersByTimeAsync(9_999))
+      expect(screen.getByText(en.ui.loading)).toBeTruthy()
+      expect(screen.queryByRole('alert')).toBeNull()
+      expect(signal.aborted).toBe(false)
+      await act(() => vi.advanceTimersByTimeAsync(1))
+      expect(signal.aborted).toBe(true)
+      vi.useRealTimers()
+    }
+
+    // then
+    expect((await screen.findByRole('alert')).textContent).toBe(message)
+    const heading = screen.getByRole('heading', { name: en.setPassword.title })
+    const retry = screen.getByRole('button', { name: en.ui.tryAgain })
+    expect(retry.classList.contains(buttonStyles.secondary)).toBe(true)
+    expectNoForm()
+
+    // and "Try again" focuses the title and sends one new check with the same token
+    fireEvent.click(retry)
+    expect(document.activeElement).toBe(heading)
+    expect(screen.getByText(en.ui.loading)).toBeTruthy()
+    await waitFor(() => expect(checkCalls()).toHaveLength(2))
+    expect(checkBody(1)).toEqual({ token: 'abc' })
+    if (!failure) {
+      // the given-up check answers late
+      checks.releases[0](usable())
+      await flush()
+      expect(screen.getByText(en.ui.loading)).toBeTruthy()
+      expectNoForm()
+    }
+
+    // a new failure shows the error again
+    checks.releases.at(-1)!(problem(500, 'INTERNAL_ERROR'))
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      en.errors.INTERNAL_ERROR,
+    )
+    expect(document.activeElement).toBe(heading)
+    expectNoForm()
+
+    // and a 204 shows the form
+    fireEvent.click(screen.getByRole('button', { name: en.ui.tryAgain }))
+    await waitFor(() => expect(checkCalls()).toHaveLength(3))
+    checks.releases.at(-1)!(usable())
+    expect(await screen.findByLabelText(en.setPassword.password)).toBeTruthy()
+    expect(document.activeElement).toBe(heading)
+  },
+)
+
+function switchToRussian() {
+  onTestFinished(() => setUiLanguage('en'))
+  fireEvent.change(screen.getByRole('combobox'), { target: { value: 'ru' } })
+}
+
+test('[web-auth/R13-S5] A language switch does not check again', async () => {
+  // given a filled form
+  linkBackend({})
+  open('#token=abc')
+  fireEvent.change(await screen.findByLabelText(en.setPassword.password), {
+    target: { value: 'long-enough-1' },
+  })
+  fireEvent.change(screen.getByLabelText(en.setPassword.confirm), {
+    target: { value: 'long-enough-2' },
+  })
+
+  // when
+  switchToRussian()
+
+  // then
+  const password = await screen.findByLabelText<HTMLInputElement>(
+    ru.setPassword.password,
+  )
+  await flush()
+  expect(password.value).toBe('long-enough-1')
+  expect(
+    screen.getByLabelText<HTMLInputElement>(ru.setPassword.confirm).value,
+  ).toBe('long-enough-2')
+  expect(
+    screen.getByRole('button', { name: ru.setPassword.submit }),
+  ).toBeTruthy()
+  expect(checkCalls()).toHaveLength(1)
+})
+
+test('[web-auth/R13-S5] A language switch retranslates a failed check without a new one', async () => {
+  // given
+  linkBackend({ check: () => problem(429, 'RATE_LIMITED') })
+  open('#token=abc')
+  expect((await screen.findByRole('alert')).textContent).toBe(
+    en.errors.RATE_LIMITED,
+  )
+
+  // when
+  switchToRussian()
+
+  // then
+  await waitFor(() =>
+    expect(screen.getByRole('alert').textContent).toBe(ru.errors.RATE_LIMITED),
+  )
+  await flush()
+  expect(checkCalls()).toHaveLength(1)
+})
+
+test('[web-auth/R13-S6] A successful submit does not check again', async () => {
+  // given a second check would answer 410
+  linkBackend({
+    check: () =>
+      checkCalls().length === 1 ? usable() : problem(410, 'LINK_INVALID'),
+  })
+  open('#token=abc')
+
+  // when
+  await submit('long-enough-1')
+
+  // then
+  expect(
+    await screen.findByRole('heading', { name: en.rail.courses }),
+  ).toBeTruthy()
+  await flush()
+  expect(checkCalls()).toHaveLength(1)
+  expect(screen.queryByText(en.errors.LINK_INVALID)).toBeNull()
+})
+
+test.each(['en', 'ru'] as const)(
+  '[web-auth/R14-S1] A dead link at submit keeps the form, in %s',
+  async (language) => {
+    // given
+    const text = language === 'en' ? en : ru
+    await setUiLanguage(language)
+    onTestFinished(() => setUiLanguage('en'))
+    linkBackend({ submitAnswer: () => problem(410, 'LINK_INVALID') })
+    open('#token=abc')
+
+    // when
+    fireEvent.change(await screen.findByLabelText(text.setPassword.password), {
+      target: { value: 'long-enough-1' },
+    })
+    fireEvent.change(screen.getByLabelText(text.setPassword.confirm), {
+      target: { value: 'long-enough-1' },
+    })
+    fireEvent.click(
+      screen.getByRole('button', { name: text.setPassword.submit }),
+    )
+
+    // then
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      text.errors.LINK_INVALID,
+    )
+    const button = screen.getByRole<HTMLButtonElement>('button', {
+      name: text.setPassword.submit,
+    })
+    await waitFor(() => expect(button.disabled).toBe(false))
+    for (const label of [text.setPassword.password, text.setPassword.confirm]) {
+      const field = screen.getByLabelText<HTMLInputElement>(label)
+      expect(field.value).toBe('long-enough-1')
+      expect(field.disabled).toBe(false)
+    }
+    expect(checkCalls()).toHaveLength(1)
+    fireEvent.click(button)
+    await waitFor(() => expect(linkCalls()).toHaveLength(2))
+    expect(checkCalls()).toHaveLength(1)
+  },
+)
+
+test('[web-auth/R14-S2] A conflict at submit keeps the form', async () => {
+  // given
+  linkBackend({ submitAnswer: () => problem(409, 'LINK_CONFLICT') })
+  open('#token=abc')
+
+  // when
+  await submit('long-enough-1')
+
+  // then
+  expect((await screen.findByRole('alert')).textContent).toBe(
+    en.errors.LINK_CONFLICT,
+  )
+  const button = screen.getByRole<HTMLButtonElement>('button', {
+    name: en.setPassword.submit,
+  })
+  await waitFor(() => expect(button.disabled).toBe(false))
+  for (const label of [en.setPassword.password, en.setPassword.confirm]) {
+    expect(screen.getByLabelText<HTMLInputElement>(label).value).toBe(
+      'long-enough-1',
+    )
+  }
+  expect(checkCalls()).toHaveLength(1)
+  fireEvent.click(button)
+  await waitFor(() => expect(linkCalls()).toHaveLength(2))
+  expect(checkCalls()).toHaveLength(1)
 })

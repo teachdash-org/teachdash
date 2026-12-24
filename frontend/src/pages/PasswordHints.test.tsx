@@ -98,7 +98,9 @@ const setPassword: Form = {
       Promise.resolve(
         String(url).endsWith('/password-links')
           ? answer()
-          : problem(401, 'UNAUTHENTICATED'),
+          : String(url).endsWith('/password-links/check')
+            ? new Response(null, { status: 204 })
+            : problem(401, 'UNAUTHENTICATED'),
       ),
     )
     render(

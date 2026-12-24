@@ -1,4 +1,5 @@
 import {
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -7,7 +8,12 @@ import {
 } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
-import { ApiError, errorMessage } from '../api/client'
+import {
+  ApiError,
+  apiRequest,
+  errorMessage,
+  messageForCode,
+} from '../api/client'
 import { useAuth } from '../auth/AuthProvider'
 import { cabinetPath } from '../auth/guards'
 import { readToken } from '../auth/linkToken'
@@ -36,6 +42,71 @@ function removeFragment() {
   }
 }
 
+const CHECK_TIMEOUT_MS = 10_000
+
+// What `POST /api/password-links/check` said about the link. A failure keeps the problem
+// code, so that the message follows a language switch.
+type Check =
+  | { kind: 'checking' }
+  | { kind: 'usable' }
+  | { kind: 'dead' }
+  | { kind: 'failed'; code: string | undefined }
+
+// Checks the token once `checkable`. It is not sent again for a session or language change,
+// only by `recheck`.
+function useLinkCheck(token: string | undefined, checkable: boolean) {
+  const [check, setCheck] = useState<Check>({ kind: 'checking' })
+  const [attempt, setAttempt] = useState(0)
+
+  useEffect(() => {
+    if (token === undefined || !checkable) {
+      return
+    }
+    const request = new AbortController()
+    // Set by the cleanup only: an abort by the time limit is an error to show.
+    let cancelled = false
+    const timeout = setTimeout(
+      () => request.abort(new DOMException('', 'TimeoutError')),
+      CHECK_TIMEOUT_MS,
+    )
+    apiRequest('password-links/check', {
+      method: 'POST',
+      body: { token },
+      signal: request.signal,
+    })
+      .then(() => {
+        if (!cancelled) {
+          setCheck({ kind: 'usable' })
+        }
+      })
+      .catch((failure: unknown) => {
+        if (cancelled) {
+          return
+        }
+        const problem = failure instanceof ApiError ? failure : undefined
+        // 410: a dead link. 400: a malformed token, which a retry cannot help.
+        setCheck(
+          problem?.status === 410 || problem?.status === 400
+            ? { kind: 'dead' }
+            : { kind: 'failed', code: problem?.code },
+        )
+      })
+      .finally(() => clearTimeout(timeout))
+    return () => {
+      cancelled = true
+      clearTimeout(timeout)
+      request.abort()
+    }
+  }, [token, checkable, attempt])
+
+  function recheck() {
+    setCheck({ kind: 'checking' })
+    setAttempt((previous) => previous + 1)
+  }
+
+  return { check, recheck }
+}
+
 export function SetPasswordPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -43,6 +114,10 @@ export function SetPasswordPage() {
   const titleRef = useRef<HTMLHeadingElement>(null)
   const [token] = useState(readToken)
   useLayoutEffect(removeFragment, [])
+  const { check, recheck } = useLinkCheck(
+    token,
+    state.status === 'anonymous' || state.status === 'user',
+  )
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
   const [error, setError] = useState<string>()
@@ -105,13 +180,14 @@ export function SetPasswordPage() {
   }
 
   // "Try again" gives way to "Loading…": the heading takes focus.
-  function retrySession() {
+  function retryFromTitle(again: () => void) {
     titleRef.current?.focus()
-    retry()
+    again()
   }
 
-  // The form waits for the current-user check: the submit needs the CSRF cookie that its
-  // answer sets. The page stays mounted, as the token is only in its state.
+  // The form waits for the current-user check, as the link check and the submit need the CSRF
+  // cookie that its answer sets, and then for the link check. The page stays mounted, as the
+  // token is only in its state.
   function body(): ReactNode {
     if (token === undefined) {
       return (
@@ -120,12 +196,29 @@ export function SetPasswordPage() {
         </StatusMessage>
       )
     }
-    if (state.status === 'loading') {
-      return <Text>{t('ui.loading')}</Text>
-    }
     if (state.status === 'error') {
       return (
-        <ErrorWithRetry message={t('startup.error')} onRetry={retrySession} />
+        <ErrorWithRetry
+          message={t('startup.error')}
+          onRetry={() => retryFromTitle(retry)}
+        />
+      )
+    }
+    if (state.status === 'loading' || check.kind === 'checking') {
+      return <Text>{t('ui.loading')}</Text>
+    }
+    if (check.kind === 'dead') {
+      return (
+        <StatusMessage tone="danger">{t('errors.LINK_INVALID')}</StatusMessage>
+      )
+    }
+    if (check.kind === 'failed') {
+      return (
+        <ErrorWithRetry
+          message={messageForCode(check.code)}
+          onRetry={() => retryFromTitle(recheck)}
+          retryVariant="secondary"
+        />
       )
     }
     return (
