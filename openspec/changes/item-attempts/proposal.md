@@ -20,6 +20,14 @@ Every answer below is **decided by the main agent on the engineer's delegation**
 12. Hidden answers stay hidden in an `on review` or `completed` homework while attempts are left; the teacher can clear the limit. (Decided by the main agent on the engineer's delegation. Look.)
 13. No frontend change (see Impact). (Decided by the main agent on the engineer's delegation. Look: the wrong message for the new 409.)
 14. Order of a submit: 401/403, 413, 404 (unassigned, closed, unknown, teacher-only, non-answerable), body 400, `HOMEWORK_LOCKED`, `NO_ATTEMPTS_LEFT`. A refusal changes nothing and sends no live event. (Decided by the main agent on the engineer's delegation.)
+15. Existing tests with exact property sets gain `attempts` and `maxAttempts` only; no assertion is removed or weakened. Changed existing files (`backend/src/test`):
+    - set only: `AdminContentApiTest`, `AnswersReadApiTest`, `ChoiceAnswersApiTest`, `StudentHomeworkApiTest`, `AudioItemTest`, `ImageItemTest`, `ItemHintTest`, `LabelPicturesItemTest`
+    - set and value: `AddItemTest`, `EditItemTest`, `ListItemsTest`, `MoveItemTest`, `MoveItemToPartTest`, `TeacherOnlyItemTest`, `ReadStudentLessonTest`, `ReadWordlistLessonTest`, `SharePreviewApiTest` (expected projection with null)
+    - values only: `StudentAnswersTest`, `TeacherAnswersTest`, `StudentHomeworkReadApiTest` (which also gets the new `homework/R4-S8` test)
+    - helpers only: `ApiTest`
+
+    Until pass 2, 76 existing tests are red through these shared sets, also in classes that were not edited. (Decided by the main agent on the engineer's delegation. Look.)
+16. `answers/R19-S11` and the two column constraint tests are green in pass 1: insert and delete already behave so, and `V49` is there. `R19-S11` is proven by the mutation check in task 4.3. A refused submit that still replaces media links cannot be observed (only voice-recording and photo-answer link files, and neither is checked automatically), so no test covers it; the event half is in `answers/R19-S2`. (Decided by the main agent on the engineer's delegation.)
 
 Differences between the issue and the code:
 

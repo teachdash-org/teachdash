@@ -27,14 +27,40 @@ One test per new scenario; update existing tests only as design D8 says. Precond
 - [ ] 4.1 Counter, redo read and refusal in the upsert (design D3); verified by `answers/R19-S1`..`R19-S14`
 - [ ] 4.2 Reveal and the entry properties (design D4); verified by `answers/R20-S1`..`R20-S4`, `answers/R8-S1`, `R9-S1`, `homework/R4-S8`, `R7-S1`
 - [ ] 4.3 Mutation checks, each alone, must fail the named test at its THEN, then reverted and never committed; record command and failure
-  - the upsert condition replaced by a read before the upsert: `answers/R19-S9`, `R19-S11`
-  - the setter without `lockItem`: `answers/R19-S10`
+  - setter without `lockItem` (plain read of the item): `answers/R19-S10`
+  - setter without `lockForWrite`: `items/R12-S7`, `R12-S8`
+  - the active-teacher lock of the setter as a plain read: `items/R12-S7`
   - `return` without the assignment `FOR UPDATE`: `answers/R19-S12`
-  - the active-teacher lock of the setter replaced by a plain read: `items/R12-S7`
+  - submit without the assignment `FOR KEY SHARE`: `answers/R19-S12`
+  - submit without the item `FOR KEY SHARE`: `answers/R19-S10`
+  - the upsert condition replaced by a read before the upsert: `answers/R19-S9`, `R19-S11`
+  - refusal without "used up": `answers/R19-S2`
+  - refusal without `correct`: `answers/R19-S3`
   - no redo exemption: `answers/R19-S7`
-  - `marks` not hidden: `answers/R20-S1`
-  - the reveal ignores `correct` (hidden whenever `attempts` < limit): `answers/R20-S2`
+  - redo exemption ignoring the item state: `answers/R19-S8`
+  - redo exemption ignoring the homework status: `answers/R19-S8`
+  - redo exemption from any returned homework, not the newest one: `answers/R19-S8`
+  - reveal ignoring `correct`: `answers/R20-S2`
+  - reveal ignoring `attempts` >= limit: `answers/R20-S2`
+  - `marks` left visible: `answers/R20-S1`
+  - `acceptedAnswers` left visible: `answers/R20-S1`
+  - counter not raised: `answers/R19-S1`
+  - restart keeps the counter: `answers/R19-S6`
+  - counter without saturation: `answers/R19-S14`
   - `copyForLesson` without `max_attempts`: `content-copy/R1-S9`
+  - lesson projection without the limit: `student-content/R3-S9`
+  - homework mapping without the limit: `homework/R4-S8`
+  - setter, course level (lesson lock without `course_id`): `items/R12-S4`
+  - setter, lesson level (part lock without `lesson_id`): `items/R12-S4`
+  - setter, part level (item lock and update without `part_id`): `items/R12-S4`
+  - setter, item level (update without the item `id`): `items/R12-S1`
+  - setter, teacher level (no `teacher_id` in any of its queries; one predicate alone is masked by the others): `items/R12-S4`
+  - setter changes `version`: `items/R12-S1`
+  - setter leaves `updatedAt`: `items/R12-S1`
+  - refusal before `HOMEWORK_LOCKED`: `answers/R19-S4`
+  - refusal before body validation: `answers/R19-S4`
+  - a refused submit still sends the event (`AnswerSaved` published before the refusal, with `noRollbackFor = ApiException.class`; the earlier publish alone is dropped by the rollback): `answers/R19-S2`
+  - a refused submit still replaces media links: no check, not observable (only voice-recording and photo-answer link files, and neither is checked automatically)
 
 ## 5. Verification
 

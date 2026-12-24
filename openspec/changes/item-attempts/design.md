@@ -98,6 +98,8 @@ Approved additions only: the new properties are added to exact sets and expected
 - teacher item set: `AddItemTest`, `ListItemsTest`, `EditItemTest`, `MoveItemTest`, `MoveItemToPartTest`, `TeacherOnlyItemTest`, `ItemHintTest`, `AdminContentApiTest`
 - student item set or projection: `ReadStudentLessonTest`, `ReadWordlistLessonTest`, `AudioItemTest`, `ImageItemTest`, `LabelPicturesItemTest`, `SharePreviewApiTest`, `StudentHomeworkApiTest`
 - answer entry set: `answers/support/AnswersReadApiTest`, `answers/support/ChoiceAnswersApiTest`
+- values of the new properties: `StudentAnswersTest`, `TeacherAnswersTest`, `StudentHomeworkReadApiTest` (also the new `homework/R4-S8` test)
+- setup helpers only: `support/ApiTest`
 
 ### D9. Frontend
 
