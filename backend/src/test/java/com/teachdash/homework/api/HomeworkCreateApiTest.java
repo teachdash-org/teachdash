@@ -334,6 +334,41 @@ class HomeworkCreateApiTest extends HomeworkApiTest {
 		assertEquals("redo", items.get(2).get("state").asString());
 	}
 
+	@Test
+	@DisplayName("[homework/R1-S6] A list of more than 50 entries is one error, whatever its entries are")
+	void aListOfMoreThanFiftyEntriesIsOneError() {
+		// given teacher A with the course "Литература 9 класс", the student "Анна Иванова" assigned to it and a lesson open for her
+		UUID teacher = createTeacher("a@example.com", TEACHER_PASSWORD);
+		UUID course = createCourse(teacher, "Литература 9 класс", "ru", null);
+		UUID student = assignedStudent(teacher, course, "Анна Иванова", "anna@example.com");
+		createAccess(course, student, createLesson(teacher, course, "Сочинение", 1));
+		TestClient client = loggedInAs("a@example.com");
+		String repeated = "\"" + UUID.randomUUID() + "\"";
+		List<String> entries = new ArrayList<>(List.of("\"   \"", "\"abc\"", "null", "5", repeated, repeated));
+		for (int i = 0; i < 45; i++) {
+			entries.add("\"" + UUID.randomUUID() + "\"");
+		}
+		assertEquals(51, entries.size());
+
+		// when teacher A sends 51 entries and then the same list without its last id
+		Response tooLong = postJson(client, homeworkPath(course, student),
+				"{\"itemIds\": [" + String.join(", ", entries) + "]}");
+		Response fifty = postJson(client, homeworkPath(course, student),
+				"{\"itemIds\": [" + String.join(", ", entries.subList(0, 50)) + "]}");
+
+		// then the first is 400 with the one error TOO_LONG at itemIds
+		assertErrors(tooLong, List.of(error("itemIds", "TOO_LONG")));
+		// and the second is 400 with the errors of its entries
+		assertErrors(fifty, List.of(
+				error("itemIds[0]", "INVALID_FORMAT"),
+				error("itemIds[1]", "INVALID_FORMAT"),
+				error("itemIds[2]", "REQUIRED"),
+				error("itemIds[3]", "INVALID_TYPE"),
+				error("itemIds[5]", "INVALID_FORMAT")));
+		// and neither creates a homework
+		assertEquals(0, countHomework());
+	}
+
 	private int lessonPosition;
 
 	/** A gap-fill item in a new lesson of the course, open for nobody. */

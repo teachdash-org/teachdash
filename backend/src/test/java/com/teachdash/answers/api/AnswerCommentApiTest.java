@@ -627,13 +627,13 @@ class AnswerCommentApiTest extends AnswerReviewApiTest {
 
 		// then the first is 204
 		assertNoContent(accepted);
-		// and the 65537 bytes are 413 FILE_TOO_LARGE with limitBytes 65536, to the unknown item too
-		for (Response response : List.of(overItem, overUnknown)) {
-			response.then().statusCode(413)
-					.body("code", equalTo("FILE_TOO_LARGE"))
-					.body("limitBytes", equalTo(65536))
-					.body("$", not(hasKey("errors")));
-		}
+		// and the 65537 bytes to the item are 413 FILE_TOO_LARGE with limitBytes 65536 and no errors property
+		overItem.then().statusCode(413)
+				.body("code", equalTo("FILE_TOO_LARGE"))
+				.body("limitBytes", equalTo(65536))
+				.body("$", not(hasKey("errors")));
+		// and the 65537 bytes to the unknown item id are 404
+		assertNotFoundResponse(overUnknown);
 		// and the broken and trailing bodies to the unknown item are 404
 		assertNotFoundResponse(brokenUnknown);
 		assertNotFoundResponse(trailingUnknown);

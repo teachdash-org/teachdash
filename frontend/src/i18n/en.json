@@ -143,6 +143,12 @@
     "submitting": "Setting password…",
     "incompleteLink": "This link is incomplete. Please use the full link you were given or ask for a new one."
   },
+  "verifyEmail": {
+    "title": "Email confirmation",
+    "incompleteLink": "This link is incomplete. Open the link from the email again.",
+    "linkInvalid": "This link is not valid or has expired. Ask your teacher for a new join link. If you already used this link, sign in.",
+    "linkInvalidSignedIn": "This link is not valid or has expired. Ask your teacher for a new join link."
+  },
   "join": {
     "title": "Join your teacher",
     "intro": "Create an account to join {{teacher}}.",
@@ -166,7 +172,9 @@
     "studentExists": "You already have a teacher. A student can have only one teacher, so you cannot join another.",
     "staff": "Teacher and administrator accounts cannot join a teacher. To join as a student, log out in your cabinet and open the link again.",
     "cabinet": "Go to your cabinet",
-    "joined": "You joined {{teacher}}."
+    "joined": "You joined {{teacher}}.",
+    "mailSent": "We sent a link to {{email}}. Open it to finish joining {{teacher}}.",
+    "devLink": "Link for testing:"
   },
   "startup": {
     "error": "We could not load your session. Check the connection and try again."
@@ -276,6 +284,12 @@
       "confirming": "Removing…",
       "done": "{{name}} is removed from your students.",
       "alreadyRemoved": "This student is no longer in your list. The list has been updated."
+    },
+    "waiting": {
+      "label": "Homework waiting: {{number}}",
+      "labelFor": "Homework waiting: {{number}}, {{name}}",
+      "courseFor": "{{course}}: {{number}}, homework waiting, {{name}}",
+      "loadFailed": "The homework counts could not be loaded."
     },
     "joinLink": {
       "open": "Join link",

@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.teachdash.answers.domain.AnswerCommentService;
+import com.teachdash.common.RequestBodyText;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -35,7 +36,7 @@ class AnswerCommentController {
 			HttpServletRequest request,
 			Principal principal) {
 		comments.set(UUID.fromString(principal.getName()), courseId, studentId, lessonId, itemId,
-				AnswerRequestBody.read(request));
+				RequestBodyText.read(request));
 	}
 
 	@DeleteMapping(PATH)

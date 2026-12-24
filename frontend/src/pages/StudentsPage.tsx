@@ -10,16 +10,24 @@ import {
 import { useTranslation } from 'react-i18next'
 import { isForbidden, errorMessage } from '../api/client'
 import {
+  getWaitingHomework,
+  type WaitingHomework,
+  type WaitingStudent,
+} from '../api/homework'
+import {
   issueResetLink,
   listStudents,
   type Student,
 } from '../api/teacherStudents'
+import { useAuth } from '../auth/AuthProvider'
 import { FrameBanner } from '../ui/AppFrame'
 import { Button } from '../ui/Button'
 import { ButtonRow } from '../ui/ButtonRow'
 import { DataTable, DataTableRow, type DataTableColumn } from '../ui/DataTable'
 import { ErrorWithRetry } from '../ui/ErrorWithRetry'
 import { focusUnmoved } from '../ui/focusUnmoved'
+import { HomeworkWaiting } from '../ui/HomeworkWaiting'
+import { ClockIcon } from '../ui/icons'
 import {
   IssuedLink,
   type CopyStatus,
@@ -50,8 +58,24 @@ type ShownLink = {
 const CONTROL =
   'a[href], button, input, select, textarea, summary, [contenteditable], [role="button"]'
 
+// Mounted empty; its text arrives in a later render, so a screen reader announces it.
+function CountFailureLine({ text }: { text?: string }) {
+  const [ready, setReady] = useState(false)
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the second render is the point
+    setReady(true)
+  }, [])
+  return (
+    <Text live noMargin>
+      {ready ? text : undefined}
+    </Text>
+  )
+}
+
 function StudentRow({
   student,
+  waiting,
+  userId,
   justAdded,
   busy,
   pressed,
@@ -63,6 +87,9 @@ function StudentRow({
   onRemove,
 }: {
   student: Student
+  // The student's homework on review, if any.
+  waiting?: WaitingStudent
+  userId: string | undefined
   justAdded: boolean
   // Any row's request is running: every row action is disabled.
   busy: boolean
@@ -101,7 +128,22 @@ function StudentRow({
           </StatusBadge>
         ) : undefined
       }
-      detail={student.email}
+      detail={
+        waiting ? (
+          <>
+            {student.email}
+            <HomeworkWaiting
+              studentId={student.id}
+              studentName={student.name}
+              count={waiting.count}
+              courses={waiting.courses}
+              userId={userId}
+            />
+          </>
+        ) : (
+          student.email
+        )
+      }
       cells={[
         student.nativeLanguage
           ? t(`languages.${student.nativeLanguage}`, {
@@ -171,6 +213,12 @@ export function StudentsPage() {
   const [loadError, setLoadError] = useState(false)
   // A "Try again" press is pending: the error and its button stay.
   const [retrying, setRetrying] = useState(false)
+  // The last counts read, kept when a later request fails.
+  const [waiting, setWaiting] = useState<WaitingHomework>()
+  const [waitingFailed, setWaitingFailed] = useState(false)
+  const [failureLineSeen, setFailureLineSeen] = useState(false)
+  const auth = useAuth().state
+  const userId = auth.status === 'user' ? auth.user.id : undefined
   const retryButton = useRef<HTMLButtonElement>(null)
   const [shownLink, setShownLink] = useState<ShownLink>()
   const [adding, setAdding] = useState<{ opener: HTMLButtonElement }>()
@@ -196,34 +244,55 @@ export function StudentsPage() {
   const busyRef = useRef(false)
   const mounted = useRef(false)
   const loadSeq = useRef(0)
+  const waitingSeq = useRef(0)
 
-  // Only the newest load may change the state, and none after unmount.
-  // A retry keeps the error until the answer; every other load clears it at the start.
-  const load = useCallback(async (retry = false) => {
-    const seq = ++loadSeq.current
-    if (retry) {
-      setRetrying(true)
-    } else {
-      setLoadError(false)
-    }
+  // Its own guard: only the newest answer counts, and it never holds the list up.
+  const loadWaiting = useCallback(async () => {
+    const seq = ++waitingSeq.current
     try {
-      const list = await listStudents()
-      if (mounted.current && seq === loadSeq.current) {
-        setRetrying(false)
-        setLoadError(false)
-        setStudents(list)
-        // Checked before the render that removes the button.
-        if (retry && focusUnmoved(retryButton.current)) {
-          document.querySelector<HTMLElement>('main h1')?.focus()
-        }
+      const counts = await getWaitingHomework()
+      if (mounted.current && seq === waitingSeq.current) {
+        setWaiting(counts)
+        setWaitingFailed(false)
       }
     } catch {
-      if (mounted.current && seq === loadSeq.current) {
-        setRetrying(false)
-        setLoadError(true)
+      if (mounted.current && seq === waitingSeq.current) {
+        setWaitingFailed(true)
       }
     }
   }, [])
+
+  // Only the newest load may change the state, and none after unmount.
+  // A retry keeps the error until the answer; every other load clears it at the start.
+  const load = useCallback(
+    async (retry = false) => {
+      const seq = ++loadSeq.current
+      if (retry) {
+        setRetrying(true)
+      } else {
+        setLoadError(false)
+      }
+      void loadWaiting()
+      try {
+        const list = await listStudents()
+        if (mounted.current && seq === loadSeq.current) {
+          setRetrying(false)
+          setLoadError(false)
+          setStudents(list)
+          // Checked before the render that removes the button.
+          if (retry && focusUnmoved(retryButton.current)) {
+            document.querySelector<HTMLElement>('main h1')?.focus()
+          }
+        }
+      } catch {
+        if (mounted.current && seq === loadSeq.current) {
+          setRetrying(false)
+          setLoadError(true)
+        }
+      }
+    },
+    [loadWaiting],
+  )
 
   useEffect(() => {
     mounted.current = true
@@ -324,6 +393,17 @@ export function StudentsPage() {
       ;(button ?? addStudent.current)?.focus()
     })
     setStudents((list) => list?.filter((item) => item.id !== student.id))
+    // Their count leaves at once, also if the reload fails.
+    setWaiting((counts) => {
+      const entry = counts?.students.find(
+        (item) => item.studentId === student.id,
+      )
+      if (!counts || !entry) return counts
+      return {
+        total: counts.total - entry.count,
+        students: counts.students.filter((item) => item !== entry),
+      }
+    })
     setShownLink((link) => (link?.id === student.id ? undefined : link))
     setPinnedId((id) => (id === student.id ? undefined : id))
     setRemoval(
@@ -367,6 +447,16 @@ export function StudentsPage() {
   const count = students
     ? new Intl.NumberFormat(i18n.resolvedLanguage).format(students.length)
     : undefined
+  // The header total and the failure line need a loaded list with someone in it.
+  const listed = shown !== undefined && shown.length > 0
+  const total =
+    listed && waiting && waiting.total > 0
+      ? new Intl.NumberFormat(i18n.resolvedLanguage).format(waiting.total)
+      : undefined
+  const failureLineDue = listed && waitingFailed && waiting === undefined
+  if (failureLineDue && !failureLineSeen) {
+    setFailureLineSeen(true)
+  }
 
   return (
     <Page layout="full">
@@ -375,6 +465,14 @@ export function StudentsPage() {
         phoneTitleBar
         count={count}
         reserveCount
+        summary={
+          total === undefined ? null : (
+            <>
+              <ClockIcon size="small" />
+              <span>{t('students.waiting.label', { number: total })}</span>
+            </>
+          )
+        }
         action={
           <ButtonRow flush>
             <Button
@@ -436,6 +534,11 @@ export function StudentsPage() {
         ) : shown.length === 0 && !loadError ? (
           <Text>{t('students.empty')}</Text>
         ) : null}
+        {failureLineSeen ? (
+          <CountFailureLine
+            text={failureLineDue ? t('students.waiting.loadFailed') : undefined}
+          />
+        ) : null}
       </PageContent>
       {shown && shown.length > 0 ? (
         <DataTable
@@ -447,6 +550,10 @@ export function StudentsPage() {
             <StudentRow
               key={student.id}
               student={student}
+              waiting={waiting?.students.find(
+                (item) => item.studentId === student.id,
+              )}
+              userId={userId}
               justAdded={student.id === pinnedId}
               busy={busyId !== undefined}
               pressed={busyId === student.id}

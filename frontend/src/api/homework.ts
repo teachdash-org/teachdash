@@ -290,3 +290,80 @@ export async function addHomeworkItem(
     method: 'PUT',
   })
 }
+
+// Homework on review, grouped by student and then by course, in the backend's order.
+export type WaitingCourse = {
+  courseId: string
+  courseTitle: string
+  count: number
+}
+
+export type WaitingStudent = {
+  studentId: string
+  count: number
+  courses: WaitingCourse[]
+}
+
+export type WaitingHomework = {
+  total: number
+  students: WaitingStudent[]
+}
+
+const malformedCounts = () => new Error('Response is not homework counts')
+
+function toRecord(raw: unknown): Record<string, unknown> {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+    throw malformedCounts()
+  }
+  return raw as Record<string, unknown>
+}
+
+function toList(raw: unknown): unknown[] {
+  if (!Array.isArray(raw)) throw malformedCounts()
+  return raw
+}
+
+function toCount(raw: unknown): number {
+  if (typeof raw !== 'number' || !Number.isInteger(raw) || raw < 0) {
+    throw malformedCounts()
+  }
+  return raw
+}
+
+function toWaitingCourse(raw: unknown): WaitingCourse {
+  const course = toRecord(raw)
+  const courseId = toId(course.courseId)
+  if (courseId === undefined || typeof course.courseTitle !== 'string') {
+    throw malformedCounts()
+  }
+  return {
+    courseId,
+    courseTitle: course.courseTitle,
+    count: toCount(course.count),
+  }
+}
+
+function toWaitingStudent(raw: unknown): WaitingStudent {
+  const student = toRecord(raw)
+  const studentId = toId(student.studentId)
+  if (studentId === undefined) throw malformedCounts()
+  return {
+    studentId,
+    count: toCount(student.count),
+    courses: toList(student.courses)
+      .map(toWaitingCourse)
+      .filter((course) => course.count > 0),
+  }
+}
+
+// Strict: a malformed part fails the whole read. Sums are not compared; groups of 0 are dropped.
+export async function getWaitingHomework(): Promise<WaitingHomework> {
+  const response = await apiRequest('teacher/homework/waiting')
+  const body = toRecord((await response.json()) as unknown)
+  return {
+    total: toCount(body.total),
+    students: toList(body.students)
+      .map(toWaitingStudent)
+      .filter((student) => student.count > 0),
+  }
+}

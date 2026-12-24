@@ -413,8 +413,9 @@ test('[web-client/R27-S9] The full-width variant is for the lone submit on phone
     'pages/SetPasswordPage.tsx',
   ])
 
-  // and each file uses it as often as it has such buttons: the join page's submit and its
-  // "Join {teacher}" button, one submit on each of the others (a tag may span lines)
+  // and each file uses it as often as it has such buttons: the join page's submit, its
+  // "Join {teacher}" button and its "Send again", one submit on each of the others (a tag
+  // may span lines)
   const uses = Object.fromEntries(
     users.map((file) => [
       file,
@@ -422,7 +423,7 @@ test('[web-client/R27-S9] The full-width variant is for the lone submit on phone
     ]),
   )
   expect(uses).toEqual({
-    'pages/JoinPage.tsx': 2,
+    'pages/JoinPage.tsx': 3,
     'pages/LoginPage.tsx': 1,
     'pages/SetPasswordPage.tsx': 1,
   })

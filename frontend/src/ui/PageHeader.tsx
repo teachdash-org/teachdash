@@ -11,6 +11,7 @@ import { TitleBar, type Back } from './TitleBar'
 export function PageHeader({
   title,
   count,
+  summary,
   action,
   reserveAction,
   reserveCount,
@@ -19,6 +20,9 @@ export function PageHeader({
 }: {
   title: string
   count?: string
+  // A muted line after the count, null while there is nothing to show. Passing the prop at
+  // all puts the action on its own line below 64rem, so the line's arrival moves nothing.
+  summary?: ReactNode
   action?: ReactNode
   // Keeps the action's height while it is not there yet (below 64rem it is a row of its own),
   // so below 64rem its arrival moves nothing below the header.
@@ -32,6 +36,9 @@ export function PageHeader({
   const className = phoneTitleBar
     ? `${styles.header} ${styles.withPhoneTitleBar}`
     : styles.header
+
+  const actionClass =
+    summary === undefined ? styles.action : `${styles.action} ${styles.ownLine}`
 
   return (
     <div className={className}>
@@ -52,8 +59,9 @@ export function PageHeader({
               aria-hidden="true"
             />
           ) : null}
+          {summary ? <span className={styles.summary}>{summary}</span> : null}
           {action ? (
-            <div className={styles.action}>{action}</div>
+            <div className={actionClass}>{action}</div>
           ) : reserveAction ? (
             <div className={`${styles.action} ${styles.reserved}`} />
           ) : null}

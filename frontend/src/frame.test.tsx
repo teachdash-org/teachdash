@@ -317,6 +317,8 @@ test('[web-client/R36-S3] The current item uses the matched route in both layout
         'teacher/courses/c1': () => problem(404, 'NOT_FOUND'),
         'teacher/courses/c1/lessons': () => problem(404, 'NOT_FOUND'),
         'teacher/courses/c1/lessons/l1/parts': () => problem(404, 'NOT_FOUND'),
+        'teacher/homework/waiting': () =>
+          Response.json({ total: 0, students: [] }),
       })
       const view = open(path, wide)
       const profile = await profileButton()

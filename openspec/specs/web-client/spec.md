@@ -577,14 +577,14 @@ start and after every change.
 
 ### Requirement: R20 UI language switch
 
-The login, set-password and join pages SHALL show a native language select with a visually hidden label and the options "English" and "Русский", each with its own `lang`, in the public band (R43), also while `/login` waits or fails to start. `/join` SHALL show it to a signed-in person too, as it has no Profile menu; other logged-in pages SHALL offer the language only in the Profile menu at every width (R36). The not-found page, guard states and `HomeRedirect` SHALL NOT show it. A choice SHALL re-render at once, keep focus on the select or return it to the Profile button when chosen in the menu, be stored and set `<html lang>`, with no reload or toast; an error on screen keeps its language (R20-S7). The select SHALL fit 360 pixels.
+The login, set-password, join and verify-email pages SHALL show a native UI-language select (a hidden label; "English", "Русский") in the public band (R43). `/join` and `/verify-email` SHALL show it to a signed-in person too, as they have no Profile menu; other logged-in pages SHALL offer the language only in the Profile menu (R36). The not-found page, guard states and `HomeRedirect` SHALL NOT show it. A choice SHALL apply at once with no reload or toast, be stored and set `<html lang>`.
 
 #### Scenario: web-client/R20-S1 The switch is on the pages that should have it
 - **GIVEN** an anonymous user, a logged-in teacher, student and admin
-- **WHEN** the routes `/login`, `/set-password`, `/join#token=abc`, `/admin`, `/teacher`, `/student` and `/profile` are rendered for the users that may open them (`/join` for the anonymous user and for each logged-in role)
+- **WHEN** the routes `/login`, `/set-password`, `/join#token=abc`, `/verify-email#token=abc` (its verification request held), `/admin`, `/teacher`, `/student` and `/profile` are rendered for the users that may open them (`/join` and `/verify-email` for the anonymous user and for each logged-in role)
 - **THEN** `/login` and `/set-password` show the language select in the band at every width
-- **AND** `/join` shows the language select in the band at every width for the anonymous user and for the signed-in student, teacher and admin
-- **AND** each signed-in page other than `/join` offers the language choices in the Profile menu and has no interface language select at either width
+- **AND** `/join` and `/verify-email` show the language select in the band at every width for the anonymous user and for the signed-in student, teacher and admin
+- **AND** each signed-in page other than `/join` and `/verify-email` offers the language choices in the Profile menu and has no interface language select at either width
 
 #### Scenario: web-client/R20-S2 The switch is absent where it should not be
 - **GIVEN** the app is rendered
@@ -592,7 +592,7 @@ The login, set-password and join pages SHALL show a native language select with 
 - **THEN** none of them shows the language select
 
 #### Scenario: web-client/R20-S3 The switch sits at its place on the page
-- **GIVEN** an anonymous user on `/login` and on `/set-password`, and an anonymous user and a signed-in student on `/join#token=abc`
+- **GIVEN** an anonymous user on `/login` and on `/set-password`, and an anonymous user and a signed-in student on `/join#token=abc` and on `/verify-email`
 - **WHEN** the pages are rendered
 - **THEN** the select is inside the banner landmark (the band), which comes before `<main>` in the DOM; the select is outside `<main>` and outside the form
 - **AND** the select is the first tab stop, before the page title's controls and the form
@@ -1525,12 +1525,12 @@ h1 of the open signed-in page, except as web-auth R6 says.
 - **AND** with reduced motion the feedback is immediate
 
 #### Scenario: web-client/R36-S27 Signed-in navigation appears only on signed-in pages
-- **GIVEN** a viewport below 64rem, and for `/join` also one at 64rem and wider
-- **WHEN** the login page, set-password page, the not-found page for an anonymous user, startup loading or startup error is shown, or `/join` is opened by an anonymous visitor or a signed-in student, teacher or admin
+- **GIVEN** a viewport below 64rem, and for `/join` and `/verify-email` also one at 64rem and wider
+- **WHEN** the login page, set-password page, the not-found page for an anonymous user, startup loading or startup error is shown, or `/join` or `/verify-email` is opened by an anonymous visitor or a signed-in student, teacher or admin
 - **THEN** the phone title and tab bars are absent
 - **AND** the public login and set-password pages still have their own titles and interface language selects, in the band (R43)
 - **AND** the not-found page for a signed-in user is not in this list: it is a signed-in page with the title and tab bars (R44-S1)
-- **AND** the public join page `/join` shows no rail, title bar, tab bar or Profile menu, below 64rem and also at 64rem and wider, for an anonymous visitor and for a signed-in student, teacher and admin, and its band keeps the interface language select (R20)
+- **AND** the public pages `/join` and `/verify-email` show no rail, title bar, tab bar or Profile menu, below 64rem and also at 64rem and wider, for an anonymous visitor and for a signed-in student, teacher and admin, and their band keeps the interface language select (R20)
 
 #### Scenario: web-client/R36-S28 A link to the same path with a different query focuses the h1
 - **GIVEN** a logged-in admin on `/admin?page=3` reached by the pager, with focus on the pager's Next button
@@ -1778,7 +1778,7 @@ The page header SHALL show title and muted count left, action right, capped to l
 
 ### Requirement: R43 Public frame and form layout
 
-The login, set-password and join pages SHALL share one public frame: a banner-landmark band above `<main>` with the wordmark and the interface language select (R20), and below it a centred `--form-width` form column that starts `--login-top-offset` under the band from 40rem and `--space-section` under it below 40rem. The band SHALL stay while `/login` shows its loading text or startup error. The form SHALL NOT be vertically centred, so a banner grows it downward only.
+The login, set-password, join and verify-email pages SHALL share one public frame: a banner-landmark band above `<main>` with the wordmark and the interface language select (R20), and below it a centred `--form-width` form column that starts `--login-top-offset` under the band from 40rem and `--space-section` under it below 40rem. The band SHALL stay while `/login` shows its loading text or startup error. The form SHALL NOT be vertically centred, so a banner grows it downward only.
 
 #### Scenario: web-client/R43-S1 The band is a banner landmark before main with a plain wordmark
 - **GIVEN** an anonymous user on `/login` and on `/set-password` in `en` and in `ru`
@@ -1836,6 +1836,13 @@ The login, set-password and join pages SHALL share one public frame: a banner-la
 - **AND** the visitor form is `--form-width` wide and centred (R43-S3), grows downward only, and the page scrolls on a short window with the submit button reachable
 - **AND** for a signed-in student, teacher and admin on `/join#token=abc` the band and the language select are the same (R20), and the select is the first tab stop
 - **AND** the document has no horizontal scrolling at 360
+
+#### Scenario: web-client/R43-S9 The verify-email page uses the same frame and offset
+- **GIVEN** `/verify-email` loading, without a token, with a 410 answer and with a retryable error (web-auth R12), for a visitor and for a signed-in student, at 1280 and at 360 CSS pixels, in `en` and in `ru`
+- **WHEN** each state is rendered
+- **THEN** each has the band as in R43-S1 and the one heading in `<main>` is the title "Email confirmation" (Russian «Подтверждение электронной почты»), at the same offset from the band as on `/login` at the same width
+- **AND** the language select is shown, for the signed-in student too, and is the first tab stop, before the message's link or "Try again"
+- **AND** the column is `--form-width` wide and centred (R43-S3) and the document has no horizontal scrolling at 360
 
 ### Requirement: R44 Not-found page
 

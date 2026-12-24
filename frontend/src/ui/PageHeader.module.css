@@ -24,10 +24,22 @@
   block-size: var(--control-height);
 }
 
-.count {
+.count,
+.summary {
   color: var(--color-text-muted);
   font-size: var(--text-base);
   font-variant-numeric: tabular-nums;
+}
+
+/* An icon and its words: the words give the baseline, the icon centres beside them. */
+.summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-inline);
+}
+
+.summary > span {
+  align-self: baseline;
 }
 
 /* A hidden sample count, as generated content so there is no DOM text. It has a width, not
@@ -44,6 +56,10 @@
 
   .withPhoneTitleBar .rest {
     padding-inline: var(--space-group);
+  }
+
+  .ownLine {
+    flex-basis: 100%;
   }
 }
 
