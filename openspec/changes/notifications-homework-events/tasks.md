@@ -13,7 +13,7 @@ One test per scenario with `@DisplayName("[<ID>] ...")`, in `com.teachdash.notif
 
 ## 2. Test review
 
-- [ ] 2.1 Engineer approves tests in the PR. HARD STOP
+- [x] 2.1 Engineer approves tests in the PR. HARD STOP
 
 ## 3. Production code (backend)
 
@@ -31,8 +31,8 @@ One test per scenario with `@DisplayName("[<ID>] ...")`, in `com.teachdash.notif
 
 ## 4. Before the code gate
 
-- [ ] 4.1 `git fetch`, check the open PRs and that `R4` and `R5` of `notifications` are still free; do not merge `main` unless files conflict
-- [ ] 4.2 Put the "LOOK" rows of the proposal (2, 3 and 4) into the PR block "Decisions to check"; verify in the PR description
+- [x] 4.1 `git fetch`, check the open PRs and that `R4` and `R5` of `notifications` are still free; do not merge `main` unless files conflict
+- [x] 4.2 Put the "LOOK" rows of the proposal (2, 3 and 4) into the PR block "Decisions to check"; verify in the PR description
 
 ## Workflow follow-up
 
