@@ -1,0 +1,30 @@
+# Tasks
+
+## 1. Failing tests
+
+- [ ] 1.1 Add a stub `TeacherLookupLimiter` and the two properties with defaults if the tests need them to compile
+  (no behaviour); write to `.agents/reports/enrolment-email-enumeration-limit/stubs.md` what is stubbed, and that there
+  is no migration.
+- [ ] 1.2 Tests for student-enrolment/R19-S1 to R19-S10 as in design.md, with the lookup max overridden to 2 or 3;
+  verify that each fails at its THEN step (the add after the limit is not 429) and that the test sources compile.
+- [ ] 1.3 Verify with `scripts/check-scenario-coverage.sh` that every scenario has a test.
+
+## 2. Test review
+
+- [ ] 2.1 Engineer approves tests in the PR. HARD STOP
+
+## 3. Backend
+
+- [ ] 3.1 `TeacherLookupLimiter` in `enrolment/domain` and the properties `teachdash.rate-limit.teacher-lookup.max`
+  and `.window` (default 30 and `1h`) as in design.md; verify with a unit check of the window, the give-back and
+  `max-keys`, if the tests of pass 1 do not cover them.
+- [ ] 3.2 Reserve before the lookup and give back in `StudentRegistrationService`, for the single add and each bulk
+  line, after the teacher lock; verify with R19-S1 to R19-S10, the existing R1, R16 and R17 tests without an edit, and
+  the full backend test suite. Existing tests are expected to stay green (no test makes 30 refusals by one teacher);
+  if one must change, that is a logged run decision.
+
+## Workflow follow-up
+
+- Code review gate.
+- Archive the change in the same PR.
+- Mark the PR ready for the final code owner review.
