@@ -13,6 +13,7 @@ public record StudentHomeworkHead(
 		String instruction,
 		LocalDate dueDate,
 		String status,
+		Instant createdAt,
 		Instant sentAt,
 		Instant completedAt,
 		String reviewComment,
