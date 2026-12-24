@@ -537,8 +537,8 @@ class SubmitAnswerTest extends AnswersApiTest {
 	}
 
 	@Test
-	@DisplayName("[answers/R2-S13] A body over 64 KiB is refused before the lookup")
-	void aBodyOver64KibIsRefusedBeforeTheLookup() {
+	@DisplayName("[answers/R2-S13] A body over 64 KiB is refused after the lookup")
+	void aBodyOver64KibIsRefusedAfterTheLookup() {
 		// given a logged-in student with a lesson "Open" open for them holding a gap-fill item and a theory item, and a lesson "Shut" closed for them holding a gap-fill item
 		Open open = openGapFill("Anna", "anna@example.com", gap("cat"));
 		UUID theory = createItem(open.teacher(), open.part(), "theory", allTypePayloads().get("theory"), 2, "Rule");
