@@ -1,7 +1,9 @@
 /* The editor pane: the surface beside the outline, a divider on its left edge, sticky at the
    height of the window like the tree pane and scrolling its own content. It is the `editor`
    size container of the two-column layout, and its scrolling reserves the sticky footer's row
-   and divider (WCAG 2.4.11, design.md decision 9). */
+   and divider (WCAG 2.4.11, design.md decision 9), plus `--space-adjacent`: Chromium can land
+   a scrolled field up to 1.3px past the reserved edge, and its focus scroll of a textarea
+   ignores `scroll-margin`. */
 .pane {
   container: editor / inline-size;
   position: sticky;
@@ -15,7 +17,7 @@
   border-inline-start: var(--border-width) solid var(--color-divider);
   overflow-y: auto;
   scroll-padding-block-end: calc(
-    var(--action-bar-height) + var(--border-width)
+    var(--action-bar-height) + var(--border-width) + var(--space-adjacent)
   );
 }
 
