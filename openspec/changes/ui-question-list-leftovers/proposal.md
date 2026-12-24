@@ -30,7 +30,7 @@ No angle was agreed with the engineer (unattended). One `frontend-researcher` an
 
 ## Out of scope
 
-Field hints and other texts, hint copy, any other token, firefox and real Linux or Windows fonts. The matching editor's hint and the reorder mode hint stay uncapped; they are a follow-up issue.
+Field hints and other texts, hint copy, any other token, firefox and real Linux or Windows fonts. The matching editor's hint and the reorder mode hint stay uncapped; they are follow-up issue #1014.
 
 ## Capabilities
 
