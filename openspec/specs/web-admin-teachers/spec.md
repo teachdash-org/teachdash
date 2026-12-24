@@ -565,7 +565,7 @@ The page SHALL show a labelled search field with `q` in the URL (a search replac
 - **GIVEN** the list is shown and the next search request fails with a server error
 - **WHEN** the admin searches
 - **THEN** the old rows and the count are gone, a translated error alert with a secondary "Try again" button is shown, and the field keeps the typed text
-- **AND** pressing "Try again" loads the list for that search, and when it succeeds focus is on the search field, not on `<body>`
+- **AND** pressing "Try again" loads the list for that search, and when it succeeds focus is on the search field, not on `<body>`, unless the admin moved focus to another control meanwhile
 
 #### Scenario: web-admin-teachers/R6-S12 Searching does not move focus to the heading
 - **GIVEN** the admin has focus in the search field with a list shown

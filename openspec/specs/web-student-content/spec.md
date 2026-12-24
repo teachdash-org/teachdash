@@ -227,13 +227,13 @@ keyboard.
 - **GIVEN** the lesson request answers 404 (a closed lesson, a lesson removed, a lesson of another course, a malformed id), and in a second run the answers request answers 404
 - **WHEN** the student opens the page
 - **THEN** the h1 "Lesson" (Russian «Урок»), also when the title came in the router state, a danger status message "This lesson is not available. It may be closed or removed." (Russian «Этот урок недоступен. Возможно, он закрыт или удалён.») with `role="alert"`, and a link "Go to the course" (Russian «К курсу») to `/student/courses/<courseId>` are shown, with no part and no item
-- **AND** the same state is shown when a retry answers 404, with focus on the h1
+- **AND** the same state is shown when a retry answers 404, with focus on the h1 when the student has not moved focus meanwhile
 
 #### Scenario: web-student-content/R3-S10 The lesson fails to load and Try again works
 - **GIVEN** the lesson request fails with a server error, and in a second run answers 200 with a body that is not an object
 - **WHEN** the student opens the page
 - **THEN** an alert "The lesson could not be loaded." (Russian «Не удалось загрузить урок.») and a separate secondary "Try again" button are shown under the h1, with no part
-- **AND** while the retry is pending the button keeps its label, is `aria-disabled="true"`, a press sends no second request and focus stays on it; a successful retry shows the lesson and moves focus to the h1, a failed retry keeps the alert and focus on "Try again"
+- **AND** while the retry is pending the button keeps its label, is `aria-disabled="true"`, a press sends no second request and focus stays on it; a successful retry shows the lesson and, when the student has not moved focus meanwhile, moves focus to the h1, also when the lesson has no parts and the answers request fails; a failed retry keeps the alert and, on the same condition, focus on "Try again"
 
 #### Scenario: web-student-content/R3-S11 The reading column on a wide screen
 - **GIVEN** the lesson page loaded at 1280 and at 1920 CSS px wide, with a gap-fill item and a theory item
@@ -258,6 +258,12 @@ keyboard.
 - **WHEN** the page is shown
 - **THEN** the item shows its stored answer and result, and the other entry shows nowhere and raises no error
 - **AND** an item of an unknown shape in the lesson is kept as an unregistered item (R3-S3)
+
+#### Scenario: web-student-content/R3-S15 A retry leaves focus where the student moved it
+- **GIVEN** the lesson request failed, and in other runs the lesson loaded and the answers request failed (R4-S14), with the retried request held, answering 200 in one run, 500 in a second and 404 in a third, for each of the two "Try again" buttons
+- **WHEN** the student presses "Try again", moves focus to the "Teachers" link of the rail or tab bar while the request runs, and the answer then arrives
+- **THEN** focus stays on "Teachers"
+- **AND** the first run shows the lesson with its stored answers, the second the alert of the button that was pressed with "Try again", and the third the not-available state of R3-S9
 
 ### Requirement: R4 The answer frame sends an answer and keeps it
 
@@ -353,8 +359,8 @@ An item whose registry entry has an `AnswerResult` SHALL be a form: its `View` i
 - **GIVEN** the lesson response succeeds and `GET .../answers` fails with a server error
 - **WHEN** the page is shown
 - **THEN** the lesson text is shown, and above the parts an alert "Your earlier answers could not be loaded." (Russian «Не удалось загрузить ваши прежние ответы.») with a secondary "Try again", and every answer frame is held: its `View` is disabled and its "Send" is natively `disabled` with no `busy` label, so a press sends nothing (no pending retry keeps focus there, so design-code "States / Disabled" holds without its exception)
-- **AND** a successful retry fills the inputs, releases the frames and moves focus to the h1; a failed retry keeps the alert, and focus is on "Try again" while the retry is pending
-- **AND** a retry answering 404 shows the not-available state of R3-S9, with focus on the h1, as a 404 of the answers read does on a first open
+- **AND** a successful retry fills the inputs, releases the frames and, when the student has not moved focus meanwhile, moves focus to the h1; a failed retry keeps the alert, and focus is on "Try again" while the retry is pending and, on the same condition, after it
+- **AND** a retry answering 404 shows the not-available state of R3-S9, as a 404 of the answers read does on a first open, with focus on the h1 when the student has not moved focus meanwhile
 
 #### Scenario: web-student-content/R4-S15 Keyboard order and the phone
 - **GIVEN** the lesson of R3-S1 with a result shown for one gap-fill item, at 1280 CSS px and in a second run at 360 CSS px

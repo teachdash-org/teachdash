@@ -42,7 +42,7 @@ A submit with an empty field SHALL mark it and send nothing.
 - **THEN** it shows the translated text telling the user to ask their teacher or administrator for a link
 
 #### Scenario: web-auth/R1-S6 Network error or rejected CSRF check
-- **GIVEN** the login request fails with a network error, or the backend answers with code `CSRF_INVALID`
+- **GIVEN** the login request fails with a network error, the backend answers with code `CSRF_INVALID`, or it answers 200 with a body that is not a user (R2-S7)
 - **WHEN** the user submits the login form
 - **THEN** the generic message or the translated message for `CSRF_INVALID` is shown
 - **AND** the form can be submitted again
@@ -107,7 +107,7 @@ recheck the user: another role is routed likewise, else one message shows.
 - **THEN** a loading state is shown, and neither the cabinet nor the login page
 
 #### Scenario: web-auth/R2-S7 Failure to load the user is not a logout
-- **GIVEN** the current-user request fails with a network error or a 500 with code `INTERNAL_ERROR`
+- **GIVEN** the current-user request fails with a network error or a 500 with code `INTERNAL_ERROR`, or answers 200 with a body that is not a user: it has no usable `id` (a non-empty string or a number), its `role` is none of `ADMIN`, `TEACHER` and `STUDENT`, or its `name` is not a string
 - **WHEN** the user opens `/teacher`
 - **THEN** a translated error with a "Try again" button is shown, and not the login page
 - **AND** after the backend recovers, pressing "Try again" shows `/teacher` for a logged-in teacher
@@ -131,7 +131,7 @@ recheck the user: another role is routed likewise, else one message shows.
 
 #### Scenario: web-auth/R2-S10 A 403 with an unchanged role shows one message
 - **GIVEN** a teacher's action is answered with 403 `FORBIDDEN`: a student's reset link, and in separate runs a move of a lesson, part or item
-- **WHEN** the check of who is logged in answers with a teacher, and in separate runs fails with a network error, a 500, or gets no answer in 10 seconds
+- **WHEN** the check of who is logged in answers with a teacher, and in separate runs fails with a network error, a 500, answers 200 with a body that is not a user (R2-S7), or gets no answer in 10 seconds
 - **THEN** the teacher stays on the page, exactly one alert is shown at the action (the translated `FORBIDDEN` message for the link, the move's error for a move), focus is on the pressed control and the controls work again
 - **AND** for the link the list keeps its rows and is not reloaded
 - **AND** for a move the list is requested again, as web-content-structure/R7-S5 and R11-S11 and web-content-items/R3-S11 say, and when that succeeds no second alert appears
