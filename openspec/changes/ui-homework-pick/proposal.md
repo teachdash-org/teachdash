@@ -83,6 +83,11 @@ The other findings (F10, F13, F16, F17) are fixed as the critic wrote them.
 
 - **D40** An existing test the list in design.md missed: `web-content-structure/R20-S25` (`frontend/e2e/lessonMarks.spec.ts:1680-1684`) counts exactly one button in the head row. The count becomes two, and the test gains the check behind it: "Preview" and "Select" stand at least `--space-button-gap` clear of «Переименовать», at both widths. The THEN ("touches neither the title nor another button") is unchanged and is now measured, so nothing is weakened. **ENGINEER MUST LOOK.**
 
+- **D41** (F1, F3 of `code-gate-reviewer-1`) The dimmed box of a disabled row is a rule of the select row, not of the shared `ChoiceInput`, so the student's test and true-false answers are not dimmed twice. An existing student e2e test gains the assertion that the input's own opacity is 1 and loses nothing. **ENGINEER MUST LOOK.**
+- **D42** (F2, F5 of `code-gate-reviewer-1`) The refusal message goes when the teacher picks another student or homework, as in the assign and copy dialogs; the automatic reset after a 404 keeps it (R3-S13). The date error goes when a half-typed date is cleared.
+- **D43** (F4 of `code-gate-reviewer-1`; other option: a number) Homework options that still read the same with the minutes show the seconds.
+- **D44** (F1-F3 of `visual-reviewer-1`) The line under "Homework" keeps its height with and without "Loading…"; from 64rem the bar reaches the edges of the outline pane with the existing `--space-block`; the state of D39 is shot.
+
 ### Research angles
 
 One angle, `frontend-researcher` (lesson page, homework API, shared components, design rules, visual plan and shot list). Conclusion: the change fits the current builder with no new token, radius, shadow or dependency; it needs a `disabled` checkbox and a date input in `src/ui`, a new `api/homework.ts` and one dialog modelled on `AssignStudentDialog`; the existing `POST` and `PUT` accept what the issue assumes. Its recommendation for the entry point (the outline head) is taken (D1 as replaced).
