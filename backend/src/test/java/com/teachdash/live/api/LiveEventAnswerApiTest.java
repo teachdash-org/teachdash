@@ -13,9 +13,12 @@ import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.mock.web.MockServletContext;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.teachdash.answers.domain.AnswerService;
+import com.teachdash.common.RequestBodyText;
 
 import com.teachdash.live.support.LiveEventApiTest;
 import com.teachdash.live.support.SseStream;
@@ -269,7 +272,9 @@ class LiveEventAnswerApiTest extends LiveEventApiTest {
 
 		// when "Anna" submits to the first item inside a transaction that is rolled back, then submits to the second item through the endpoint
 		transactions.executeWithoutResult(status -> {
-			answers.submit(anna, english.course(), english.lesson(), rolledBack, gapAnswer("went"));
+			answers.submit(anna, english.course(), english.lesson(), rolledBack,
+					RequestBodyText.read(MockMvcRequestBuilders.put("/").content(gapAnswer("went"))
+							.buildRequest(new MockServletContext())));
 			status.setRollbackOnly();
 		});
 		Response submitted = submitAnswer(loggedInAs("anna@example.com"), english.course(), english.lesson(),

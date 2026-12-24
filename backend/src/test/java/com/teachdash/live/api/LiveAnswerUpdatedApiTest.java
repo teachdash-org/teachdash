@@ -11,9 +11,12 @@ import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.mock.web.MockServletContext;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.teachdash.answers.domain.AnswerCommentService;
+import com.teachdash.common.RequestBodyText;
 import com.teachdash.live.support.LiveAnswerChangeApiTest;
 import com.teachdash.live.support.SseStream;
 import com.teachdash.live.support.SseStream.Event;
@@ -261,7 +264,9 @@ class LiveAnswerUpdatedApiTest extends LiveAnswerChangeApiTest {
 				verdictBody("correct", submittedAtOf(anna, textItem).minusSeconds(3600)));
 		transactions.executeWithoutResult(status -> {
 			comments.set(teacherA, english.course(), anna, english.lesson(), textItem,
-					commentBody("Nice", submittedAtOf(anna, textItem)));
+					RequestBodyText.read(
+							MockMvcRequestBuilders.put("/").content(commentBody("Nice", submittedAtOf(anna, textItem)))
+									.buildRequest(new MockServletContext())));
 			status.setRollbackOnly();
 		});
 
