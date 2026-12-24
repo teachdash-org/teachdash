@@ -55,7 +55,7 @@ The lessons page (web-course-students R3), while its table shows, SHALL hold the
 #### Scenario: web-homework/R4-S8 The way back to the lessons page
 - **GIVEN** the homework page reached from the link of R4-S1, at 64rem and wider and in a second run below 64rem
 - **WHEN** the teacher activates the way back
-- **THEN** in the first run it is the link "Back: Anna Smith" above the `h1` ("Back: Lessons" while the name is not known), and in the second the title bar's back button, whose parent line is "Anna Smith" (else "Lessons"), with no back link in the page body
+- **THEN** in the first run it is the link "Back: Anna Smith" above the `h1` ("Back: Lessons" while the name is not known and in the not-assigned state), and in the second the title bar's back button, whose parent line is "Anna Smith" (else "Lessons"), with no back link in the page body
 - **AND** both lead to `/teacher/courses/c1/students/s1` and focus its `h1`
 - **AND** the link passes no router state, so below 64rem that page's parent line reads "Course"
 
@@ -72,7 +72,7 @@ The lessons page (web-course-students R3), while its table shows, SHALL hold the
 #### Scenario: web-homework/R4-S11 A student with no homework
 - **GIVEN** the backend returns `[]`
 - **WHEN** the teacher opens the page
-- **THEN** it shows "This student has no homework in this course yet. To give one, open a lesson of the course, press “Select” and then “Add to homework”." and the link "Go to the course" to `/teacher/courses/c1`, with no table
+- **THEN** it shows "This student has no homework in this course yet. To give one, open a lesson of the course, press “Select”, tick the items and press “Add to homework”." and the link "Go to the course" to `/teacher/courses/c1`, with no table
 
 #### Scenario: web-homework/R4-S12 A failed or unusable response is a load error
 - **GIVEN** the homework request fails with status 500; in other runs it answers 200 with a body that is not a list, or with one good entry and one malformed entry: null, no usable id, a `title` neither a string nor null, a `dueDate` neither a real `YYYY-MM-DD` date nor null, an unknown `status`, an `itemCount` that is not a non-negative integer, or a `createdAt` that is not a string
@@ -82,9 +82,10 @@ The lessons page (web-course-students R3), while its table shows, SHALL hold the
 - **AND** after a success the list is shown with focus on the `h1`, and after another failure focus stays on "Try again", in both only when the teacher has not moved focus meanwhile
 
 #### Scenario: web-homework/R4-S13 The student is not assigned
-- **GIVEN** the homework request answers 404 `NOT_FOUND`; in a second run a page opened directly gets a students list without `s1`, and in a third the students request answers 404
+- **GIVEN** the homework request answers 404 `NOT_FOUND`; in a second run a page opened directly gets a students list without `s1`, in a third the students request answers 404, and in a fourth the page is reached from the link of R4-S1, with the name in the link state, and the homework request answers 404
 - **WHEN** the page loads
 - **THEN** the `h1` reads "Homework", the alert "This student is no longer assigned to this course." and the link "Go to the course" are shown, with no table and no student's name
+- **AND** in the fourth run too "Anna Smith" is nowhere: the back link reads "Back: Lessons", and below 64rem the back button's parent line is "Lessons"
 
 #### Scenario: web-homework/R4-S14 Only a teacher gets the page
 - **GIVEN** a signed-in admin, a signed-in student and a signed-out visitor, one at a time, and a teacher whose list request answers 401
@@ -93,7 +94,7 @@ The lessons page (web-course-students R3), while its table shows, SHALL hold the
 - **AND** the teacher's 401 runs the session-ended flow of web-auth R6
 
 ### Requirement: R5 The teacher edits and deletes a new homework
-"Edit" SHALL open a dialog with the homework's title, instruction, due date and items. "Save" SHALL send `PATCH` only when a field changed, then one item `DELETE` at a time for items marked "Remove", stopping at the first failure; the last unmarked item cannot be removed. "Delete" SHALL send the homework's `DELETE` only after a confirmation saying the answers stay. A 409 `HOMEWORK_LOCKED` or a 404 SHALL read the data again. No answer (none, or 5xx) SHALL claim no outcome.
+"Edit" SHALL open a dialog with the homework's title, instruction, due date and items. "Save" SHALL send `PATCH` only when a field changed or an outcome is unknown, then one item `DELETE` at a time for items marked "Remove", stopping at the first failure; the last unmarked item cannot be removed. "Delete" SHALL send the `DELETE` only after a confirmation saying the answers stay. A homework read as locked, a 409 or a 404 SHALL read the data again. No answer (none, or 5xx) SHALL claim no outcome.
 
 #### Scenario: web-homework/R5-S1 "Edit" opens the dialog on the stored homework
 - **GIVEN** the `new` homework "Week 1" with the instruction "Do both", the due date "2026-03-20" and two items: a gap-fill item "Fill the gaps" of the lesson "Greetings" and a voice-recording item with no title of "Урок два", in a course with target language "en", and `GET .../homework/{homeworkId}` held
@@ -101,22 +102,23 @@ The lessons page (web-course-students R3), while its table shows, SHALL hold the
 - **THEN** while held, the dialog "Edit homework" shows "Loading…", "Save" cannot be used and focus is on "Cancel"
 - **AND** then it shows "Title (optional)", "Instruction (optional)" and "Due date (optional)" (a native date input) filled with the stored values, and under "Items" an ordered list in the received order, named "Gap fill, Fill the gaps" and "Voice recording", each with its lesson title in muted text and a muted "Remove" named "Remove item 1: Gap fill, Fill the gaps" and "Remove item 2: Voice recording"
 - **AND** focus moves to "Title (optional)", unless the teacher moved it from "Cancel", and the title and instruction fields, the item names and the lesson titles carry `lang="en"`
+- **AND** in a second run, where the title, instruction and due date are null, one item title is null and one item has a type the client does not know, the dialog opens normally with those fields empty and both items listed
 
 #### Scenario: web-homework/R5-S2 The homework cannot be loaded, or is gone
-- **GIVEN** the `GET` of the homework fails with status 500 or answers 200 with a malformed body, and in a second run it answers 404 `NOT_FOUND` and the list read again no longer holds it
-- **WHEN** the teacher presses "Edit", and in the first run then presses "Try again"
-- **THEN** in the first run the dialog shows the alert "The homework could not be loaded." with "Try again" in the place of "Save"; the press reads the homework again, with focus on "Cancel" while it loads and then on "Title (optional)"
-- **AND** in the second run the dialog closes, the list is read again, the alert "This homework no longer exists. The list has been updated." is shown on the page and focus is on the `h1`
+- **GIVEN** the `GET` of the homework fails with status 500; in other runs it answers 200 with a malformed body: not an object, no usable id, a `title` or `instruction` neither a string nor null, a `dueDate` neither a real `YYYY-MM-DD` date nor null, an unknown `status`, `items` not a list, or an item that is null, has no usable `itemId`, has a `lessonTitle` or `type` that is not a string or a `title` neither a string nor null; and in a last run it answers 404 `NOT_FOUND` and the list read again no longer holds it
+- **WHEN** the teacher presses "Edit", and in every run but the last then presses "Try again"
+- **THEN** in every run but the last the dialog shows the alert "The homework could not be loaded." with "Try again" in the place of "Save"; the press reads the homework again, with focus on "Cancel" while it loads and then on "Title (optional)"
+- **AND** in the last run the dialog closes, the list is read again, the alert "This homework no longer exists. The list has been updated." is shown on the page and focus is on the `h1`
 
 #### Scenario: web-homework/R5-S3 "Save" sends the three fields when one changed
 - **GIVEN** the dialog of "Week 1"
 - **WHEN** the teacher changes the title to "Неделя 2", clears the instruction to spaces and clears the due date, and presses "Save"
 - **THEN** one `PATCH .../homework/{homeworkId}` is sent with `{"title": "Неделя 2", "instruction": null, "dueDate": null}`, and no `DELETE`
 - **AND** after the 200 the dialog closes, "Homework saved." is shown as a status, focus is on that row's "Edit", and the list is read again, the rows staying until it answers, with the row then showing "Неделя 2" and no due line
-- **AND** in a second run where that list read fails, the page shows the load error of R4-S12
+- **AND** in further runs where that list read fails, answers 404, or returns that row locked or without it, focus moves to the `h1`, also after a save with removals (R5-S5): the first shows the load error of R4-S12 below "Homework saved.", the second the not-assigned state of R4-S13
 
 #### Scenario: web-homework/R5-S4 Nothing changed closes and sends nothing
-- **GIVEN** the dialog of a homework with a null title and two items
+- **GIVEN** the dialog of a homework with a null title and two items, with no save yet
 - **WHEN** the teacher presses "Save" without any change, and in a second run after typing spaces in the title, pressing "Remove" and then "Undo" on an item
 - **THEN** the dialog closes with focus on that row's "Edit", no `PATCH` and no `DELETE` is sent, and no status is shown
 
@@ -165,41 +167,48 @@ The lessons page (web-course-students R3), while its table shows, SHALL hold the
 - **THEN** each field shows its field error, linked by `aria-describedby` with `aria-invalid="true"`, focus is on "Title (optional)", the typed text and the mark are kept and no `DELETE` is sent
 
 #### Scenario: web-homework/R5-S13 A date that is not complete is not sent
-- **GIVEN** the dialog with the due date half typed over a stored one, and in a second run holding a year of five digits
+- **GIVEN** the dialog with the due date half typed over a stored one, in a second run holding a year of five digits, and in a third half typed over an empty stored date with nothing else changed
 - **WHEN** the teacher presses "Save"
-- **THEN** "Enter the full date or clear the field." is shown under "Due date (optional)", focus is on that field and nothing is sent
+- **THEN** "Enter the full date or clear the field." is shown under "Due date (optional)", focus is on that field, nothing is sent and the dialog stays open
 
 #### Scenario: web-homework/R5-S14 The homework became locked
-- **GIVEN** the dialog of a homework the student has since sent: in one run a field is changed and the `PATCH` answers 409 `HOMEWORK_LOCKED`; in a second three items are marked, the first `DELETE` answers 200 and the second 409 `HOMEWORK_LOCKED`
-- **WHEN** the teacher presses "Save"
+- **GIVEN** the dialog of a homework the student has since sent: in one run a field is changed and the `PATCH` answers 409 `HOMEWORK_LOCKED`; in a second three items are marked, the first `DELETE` answers 200 and the second 409 `HOMEWORK_LOCKED`; and in other runs a row still listed "New" is of a homework whose `GET` answers 200 with the status "on review", "returned" or "completed"
+- **WHEN** the teacher presses "Save", and in the other runs "Edit"
 - **THEN** no further request of the save is sent, the dialog closes, the list is read again, the alert "This homework can no longer be changed. The list has been updated." is shown and focus is on the `h1`
 - **AND** the row then shows the new status with no "Edit" or "Delete", and in the second run one item fewer
+- **AND** in the other runs no field or item is shown: the dialog closes with the same list read, alert and focus, and no write is sent
 
 #### Scenario: web-homework/R5-S15 The homework no longer exists
-- **GIVEN** the dialog, with the `PATCH` answering 404 `NOT_FOUND`, and in a second run the item `DELETE` answering 404; in both the `GET` of the homework then answers 404; and in a third run the list read answers 404 too
+- **GIVEN** the dialog, with the `PATCH` answering 404 `NOT_FOUND`, and in a second run the item `DELETE` answering 404; in both the `GET` of the homework then answers 404; in a third run the list read answers 404 too; and in later runs the `GET` after a 404 gets no response, answers 502 or answers 403 `FORBIDDEN`
 - **WHEN** the teacher presses "Save"
 - **THEN** in the first two runs the dialog closes, the list is read again, the alert "This homework no longer exists. The list has been updated." is shown and focus is on the `h1`
 - **AND** in the third the page shows the not-assigned state of R4-S13 with focus on the `h1`
 - **AND** in a fourth run, where after the `PATCH` 404 the `GET` answers 200, the dialog stays with the typed text, shows the client's usual message and focus is on "Save"
+- **AND** when the `GET` gets no response or answers 502 the dialog stays with the typed text and marks and the no-answer alert of R5-S16, and when it answers 403 with the client's usual message; focus is on "Save"
 
 #### Scenario: web-homework/R5-S16 A retry after a removal with no answer
 - **GIVEN** the title changed and two items marked; the `PATCH` answers 200 and the first `DELETE` gets no response although the backend removed the item
-- **WHEN** the teacher presses "Save", then "Save" again, when that `DELETE` answers 404 and the `GET` of the homework answers 200 without the item
+- **WHEN** the teacher presses "Save", then "Save" again when the backend answers
 - **THEN** after the first press no second `DELETE` is sent, the dialog stays with both marks and the alert "No answer came from the server. Your changes may have been saved. Saving again is safe.", with focus on "Save"
-- **AND** the second press sends no `PATCH`; the first item leaves the dialog as removed, the second `DELETE` is sent, and after its 200 the dialog closes with "Homework saved."
+- **AND** the second press sends the `PATCH` with the shown values; its 200 lacks the first item, which leaves the dialog as removed, the second `DELETE` is sent, and after its 200 the dialog closes with "Homework saved."
+- **AND** in a second run, where "Undo" is pressed on the first item before the second press, after the `PATCH` and the second `DELETE` the dialog stays open without the first item, with the alert "An item is no longer in this homework. The items have been updated." and focus on "Save"
+- **AND** in a third run, with no save left unanswered, a `DELETE` answers 404 and the `GET` answers 200 without that item: it leaves the dialog as removed and the save goes on
 
 #### Scenario: web-homework/R5-S17 A partial failure during the removals
 - **GIVEN** a homework of four items with three marked; the first `DELETE` answers 200 and the second 403 `CSRF_INVALID`, in a second run the second answers 500, and in a third the first answers 403
 - **WHEN** the teacher presses "Save"
 - **THEN** no further `DELETE` is sent, the dialog stays open and focus is on "Save"; in the first two runs the first item has left the dialog and the other two stay marked
 - **AND** the first run's alert reads "Removed 1 of 3 items. The others are still in the homework. Save again to remove them.", the second's "No answer came from the server. Your changes may have been saved. Saving again is safe.", and the third's is the client's usual message for that answer, with all three marked
-- **AND** pressing "Save" again sends `DELETE` for the items still marked, in order; closing the dialog instead, after anything was saved, reads the list again
+- **AND** pressing "Save" again sends `DELETE` for the items still marked, in order, in the second run after a `PATCH`, its outcome being unknown
+- **AND** closing the dialog instead, after anything was saved or a save got no answer, reads the list again, with focus on that row's "Edit", or on the `h1` as in R5-S3
 
 #### Scenario: web-homework/R5-S18 No answer to the change of the fields
 - **GIVEN** the title changed and an item marked, and the `PATCH` getting no response, in a second run answering 502
 - **WHEN** the teacher presses "Save", and then presses it again when the backend answers
 - **THEN** after the first press no `DELETE` is sent, the dialog stays with the typed text and the mark, the alert of R5-S16 is shown and focus is on "Save"
 - **AND** the second press sends the `PATCH` again and then the `DELETE`
+- **AND** in further runs where the old title is typed back and "Undo" pressed before the second press, the `PATCH` is still sent, with the stored values, no `DELETE` follows and the dialog closes with "Homework saved."
+- **AND** in further runs where the teacher presses "Cancel" instead, the list is read again, with focus on that row's "Edit", or on the `h1` as in R5-S3
 
 #### Scenario: web-homework/R5-S19 A removal that answers 204
 - **GIVEN** a homework of two items, one marked, whose other item was deleted elsewhere, so the `DELETE` answers 204
@@ -217,6 +226,7 @@ The lessons page (web-course-students R3), while its table shows, SHALL hold the
 - **WHEN** the teacher presses "Delete" and then "Delete homework"
 - **THEN** one `DELETE` is sent, the dialog closes, the row is gone, "Homework deleted." is shown as a status and the list is read again
 - **AND** focus is on "Edit" of the next row that has buttons (the first run, past the locked row), else of the previous one (the second), else on the `h1`, the page showing the empty text of R4-S11 (the third)
+- **AND** in further runs where that list read fails, answers 404, or returns the focused row locked or without it, focus moves to the `h1`
 
 #### Scenario: web-homework/R5-S22 While deleting, the dialog is locked
 - **GIVEN** the delete dialog and the `DELETE` held
@@ -235,11 +245,19 @@ The lessons page (web-course-students R3), while its table shows, SHALL hold the
 - **WHEN** the teacher presses "Delete homework", and then presses it again when it answers 404
 - **THEN** after the first press the dialog stays open with the client's usual message for that answer as an alert under the buttons, focus is on "Delete homework" and the row is still listed
 - **AND** the second press closes it as a successful delete
+- **AND** in further runs where "Keep homework" is pressed instead of the second press, after no response or a 500 the list is read again, with focus on that row's "Delete", or on the `h1` when that read fails, answers 404 or returns the row locked or without it; after the 403 no list is read
 
 #### Scenario: web-homework/R5-S25 The session ends in a dialog
 - **GIVEN** in separate runs the `GET` of the homework, the `PATCH`, an item `DELETE` and the homework `DELETE` answering 401
 - **WHEN** the teacher reaches that request
 - **THEN** each runs the session-ended flow of web-auth R6, and no further request of the save is sent
+
+#### Scenario: web-homework/R5-S26 The page shows one message at a time, above the table
+- **GIVEN** the list with three `new` homework
+- **WHEN** the teacher saves a change to the first, deletes the second, deletes the third, then presses "Edit" on the first, changes it and presses "Save", which answers 409 `HOMEWORK_LOCKED`; and in a second run the list read after a successful save fails
+- **THEN** each status or alert stands in one place above the table, and a status line and an alert are never shown together
+- **AND** pressing "Edit" or "Delete" clears the message, so the second "Homework deleted." is announced again
+- **AND** in the second run "Homework saved." stands above the load error
 
 ### Requirement: R6 The teacher's homework list in Russian, on phones and by keyboard
 With the UI language `ru` the link, the list, both dialogs and their messages SHALL read in Russian as `design-code.md` "Copy and languages" requires. The list and dialogs SHALL fit 360 and 320 CSS px with long text wrapped, never truncated, and work at 200% zoom. Every control SHALL be native, reachable by keyboard in a meaningful order, with focus visible and never left on `<body>`.
@@ -249,14 +267,14 @@ With the UI language `ru` the link, the list, both dialogs and their messages SH
 - **WHEN** the teacher opens the page from the link «Задания», and in other runs sees loading, the empty list, the load error and the not-assigned state
 - **THEN** the `h1` reads «Задания ученика: Анна Иванова» (without the name «Задания»), the back link «Назад: Анна Иванова» («Назад: Уроки»), the table is named «Задания ученика» with the columns «Задание», «Статус», «Элементы», «Действия»
 - **AND** the statuses read «Новое», «На проверке», «Возвращено», «Выполнено»; the counts «1 элемент», «2 элемента», «5 элементов», «21 элемент»; the overdue line «Просрочено. Срок: 20 марта 2026 г.»; the untitled one «Задание от 3 декабря 2026 г.»; the buttons «Изменить» and «Удалить», named «Изменить: {title}» and «Удалить: {title}»; the locked line «Изменить или удалить можно только новое задание.»
-- **AND** the other states read «Загрузка…», «У этого ученика пока нет заданий по этому курсу. Чтобы задать, откройте урок курса, нажмите «Выбрать», а затем «Добавить в домашнее задание».» with «К курсу», «Не удалось загрузить список заданий.» with «Повторить попытку», and «Ученик больше не прикреплён к этому курсу.»
+- **AND** the other states read «Загрузка…», «У этого ученика пока нет заданий по этому курсу. Чтобы задать, откройте урок курса, нажмите «Выбрать», отметьте элементы и нажмите «Добавить в домашнее задание».» with «К курсу», «Не удалось загрузить список заданий.» with «Повторить попытку», and «Ученик больше не прикреплён к этому курсу.»
 - **AND** "Week 1" is shown unchanged and no UI text is English
 
 #### Scenario: web-homework/R6-S2 The dialogs and messages read in Russian
 - **GIVEN** the UI language `ru` and a `new` homework "Week 1"
-- **WHEN** the teacher uses both dialogs: marks and unmarks an item, saves, deletes, and in other runs meets the load failure, the last item, a half typed date, a partial failure, no answer, a locked homework and a gone homework
+- **WHEN** the teacher uses both dialogs: marks and unmarks an item, saves, deletes, and in other runs meets the load failure, the last item, a half typed date, a partial failure, no answer, an item gone meanwhile, a locked homework and a gone homework
 - **THEN** the edit dialog reads «Изменить задание», «Название (необязательно)», «Инструкция (необязательно)», «Срок сдачи (необязательно)», «Элементы», «Убрать» (named «Убрать элемент 1: {name}»), «Вернуть» (named «Вернуть элемент 1: {name}»), «Будет убран после сохранения.», «Отмена», «Сохранить», busy «Сохранение…», and on success «Задание сохранено.»
-- **AND** its other messages read «Не удалось загрузить задание.», «В задании должен остаться хотя бы один элемент. Чтобы убрать его, удалите задание.», «Введите дату полностью или очистите поле.», «Убрано элементов: 1 из 2. Остальные ещё в задании. Сохраните ещё раз, чтобы убрать их.», «Сервер не ответил. Возможно, изменения уже сохранены. Сохранить ещё раз безопасно.», «Это задание уже нельзя изменить. Список обновлён.» and «Этого задания больше нет. Список обновлён.»
+- **AND** its other messages read «Не удалось загрузить задание.», «В задании должен остаться хотя бы один элемент. Чтобы убрать его, удалите задание.», «Введите дату полностью или очистите поле.», «Убрано элементов: 1 из 2. Остальные ещё в задании. Сохраните ещё раз, чтобы убрать их.», «Сервер не ответил. Возможно, изменения уже сохранены. Сохранить ещё раз безопасно.», «Одного из элементов больше нет в задании. Элементы обновлены.», «Это задание уже нельзя изменить. Список обновлён.» and «Этого задания больше нет. Список обновлён.»
 - **AND** the delete dialog reads «Удалить: Week 1?», «Ученик больше не будет видеть это задание. Его ответы сохранятся.», «Оставить задание», «Удалить задание», busy «Удаление…», then «Задание удалено.»
 
 #### Scenario: web-homework/R6-S3 Long text fits a phone screen and 200% zoom

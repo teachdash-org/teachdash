@@ -38,6 +38,19 @@ Unattended run (orchestrator mode).
 - **D13** (ENGINEER MUST LOOK: changed existing tests) MODIFIED: `web-course-students` R3 (S1, S12) and R4 (S3; the link is named in S1 and S2). Existing tests gain the link and lose no assertion (design.md "Existing tests that change").
 - **D14** (Routine) The phone parent line of the lessons page reads "Course" after "Back" from the homework page (no state is passed), as from the results page.
 
+### After the spec critique (round 1), decided by the main agent on the engineer's delegation
+
+All Routine.
+
+- **D15** (F1; refines D7 and D9) After a save with an unknown outcome (no answer, 5xx) nothing counts as unchanged: the next "Save" always sends the `PATCH` with the shown values, and the homework in its 200 is the new baseline. Marked items missing from it count as removed; the rest are deleted one by one. If an item the teacher wants to keep (its mark undone) is missing from it, the dialog stays open without that item, with the alert "An item is no longer in this homework. The items have been updated." / «Одного из элементов больше нет в задании. Элементы обновлены.» and focus on "Save"; saying nothing would claim the undo worked.
+- **D16** (F2) A homework read by "Edit" with a status other than `new` gets the locked outcome of D9 (close, list again, alert, focus `h1`).
+- **D17** (F3; refines D10) When the list read after a write fails, answers 404, or returns the focus row locked or gone, focus goes to the `h1`.
+- **D18** (F5) The status line and the locked/gone alert stand in one place above the table (above the load error when the read after the write failed, since the write is still true); one replaces the other; pressing "Edit" or "Delete" clears them, so a second identical message is announced.
+- **D19** (F6) Closing either dialog after an unknown outcome reads the list again; focus on the row's "Edit" ("Delete" from the delete dialog), or the `h1` as D17.
+- **D20** (F9) When the read after a 404 in a save fails: no answer or 5xx gives the no-answer text, another error the usual message; the dialog stays with the typed text and marks, focus on "Save".
+- **D21** (F10) Empty text: "This student has no homework in this course yet. To give one, open a lesson of the course, press “Select”, tick the items and press “Add to homework”." / «У этого ученика пока нет заданий по этому курсу. Чтобы задать, откройте урок курса, нажмите «Выбрать», отметьте элементы и нажмите «Добавить в домашнее задание».»
+- **D22** (F13) `ui/Button` gets an additive `aria-describedby` prop; the overdue line uses the existing `Text strong`; no `DataTable` change.
+
 ## Research
 
 One angle: the UI of the list, the two dialogs and the link (`frontend-researcher`). Conclusion: buildable in the frontend only with existing components and tokens (a `DataTable` list page, a form dialog with deferred item removal, a confirmation dialog); only `web-course-students` R3 and R4 become untrue; no new token, dependency, icon or `.agents/design/` edit; no blocking backend gap. No other angle was agreed.
@@ -62,7 +75,7 @@ None.
 
 ## Impact
 
-- Frontend only: a route, a page, two dialogs, functions in `api/homework.ts`, `teacherHomework.*` strings, the link on `StudentLessonsPage`.
+- Frontend only: a route, a page, two dialogs, functions in `api/homework.ts`, `teacherHomework.*` strings, the link on `StudentLessonsPage`, an additive `aria-describedby` prop on `ui/Button`.
 - No backend, database, dependency, token or design-source change. `web-homework` is already in `FRONTEND_CAPABILITIES`.
 - Existing tests of the lessons page change (D13).
 

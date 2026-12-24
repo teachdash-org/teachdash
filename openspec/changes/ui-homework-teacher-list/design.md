@@ -10,15 +10,16 @@ Goals: the teacher's list, edit and delete (proposal). Non-goals: the proposal's
 
 ## Decisions
 
-1. **API functions** in `api/homework.ts`: a strict list reader (a new function; `listHomework`, its shape and its tests stay, D11), a strict read of one homework, `PATCH`, item `DELETE` (telling 200 from 204) and homework `DELETE`. Blank fields are sent as null with the existing `orNull`.
+1. **API functions** in `api/homework.ts`: a strict list reader (a new function; `listHomework`, its shape and its tests stay, D11), a strict read of one homework (also reading the `PATCH` 200), `PATCH`, item `DELETE` (telling 200 from 204) and homework `DELETE`. Blank fields are sent as null with the existing `orNull`. The read of one homework rejects (a load error): a body that is not an object, no usable id, a `title` or `instruction` neither a string nor null, a `dueDate` neither a real `YYYY-MM-DD` date nor null, an unknown `status`, `items` not a list, and an item that is null, has no usable `itemId`, has a `lessonTitle` or `type` that is not a string or a `title` neither a string nor null. Null fields and an unknown item type are legal.
 2. **Status map**: `STATUS` of `StudentHomeworkPage` moves to a shared module used by both pages, with no behaviour change. Dates: `formatCalendarDate`, `isBeforeToday`.
 3. **Labels**: `homeworkLabels(list, language, '', untitled)` (R4-S6), for the rows, the button names and the delete title.
 4. **Name and language**: `ownLinkState` (it already drops `studentName` of another user), else `listCourseStudents`, loaded together with the list. The course is read once with `getCourse`; `lang` is `targetLanguage ?? instructionLanguage`, and none when that read fails.
-5. **Save**: the baseline is the homework as read; "changed" compares the values to be sent (after `orNull`) with it. After the `PATCH` answers 200 the baseline takes the sent values, so a retry sends no second `PATCH`; a removed item leaves the dialog after its answer. Nothing more is sent once the dialog is gone.
-6. **404 in a save**: read the homework. 404: close, read the list (its 404 is not-assigned). 200 without the item whose `DELETE` answered 404: the item counts as removed, items no longer returned leave the dialog, and the save goes on (D9). Any other 200: the client's usual message.
+5. **Save**: the date check comes first, before the "nothing changed" comparison (a half-typed date reads blank). The baseline is the homework as read; "changed" compares the values to be sent (after `orNull`) with it. After the `PATCH` answers 200 the baseline takes the sent values, so a retry after an answered failure sends no second `PATCH`; a removed item leaves the dialog after its answer. Nothing more is sent once the dialog is gone.
+   - **Unknown outcome** (D15): after a `PATCH` or item `DELETE` with no answer or a 5xx, nothing counts as unchanged until a `PATCH` answers 200: "Save" sends the `PATCH` with the shown values even if they equal the baseline. The homework in that 200 is the new baseline. Items missing from it leave the dialog; the marked ones count as removed and the rest of the marked are deleted one by one. If an item that is not marked (its mark undone) is missing, the dialog then stays open, with the `itemGone` alert and focus on "Save", instead of closing as saved. A `DELETE` 204 keeps its own outcome (the homework is deleted).
+6. **404 in a save**: read the homework. 404: close, read the list (its 404 is not-assigned). 200 without the item whose `DELETE` answered 404: the item counts as removed, items no longer returned leave the dialog, and the save goes on (D9). Any other 200: the client's usual message. The read gets no answer or a 5xx: the no-answer text; another error: the usual message; in both the dialog stays with the typed text and marks, focus on "Save" (D20).
 7. **Partial message**: the "Removed N of M items" text is for an answered failure other than 400, 401, 404 and 409 after at least one removal of this save; with none removed the client's usual message is shown. None and 5xx always give the no-answer text, so no outcome is claimed.
-8. **After a write**: the list is read again after a successful save or delete and after a 409 or 404; the rows stay until it answers, only the newest read counts, and a failed read is the page's load error. A deleted row is removed at once.
-9. **Delete focus**: the target (next row with buttons, else previous, else `h1`) is chosen from the rows before the deleted one is removed; an item `DELETE` that answers 204 uses it too.
+8. **After a write**: the list is read again after a successful save or delete, after a 409 or 404, after a homework read by "Edit" with a status other than `new` (the locked outcome of D9, D16), and when either dialog is closed after anything was saved or a `PATCH` or `DELETE` of it got no answer or a 5xx (D19). The rows stay until it answers, only the newest read counts, and a failed read is the page's load error. A deleted row is removed at once. The status line and the locked or gone alert stand in one place above the table (above the load error when the read failed); one replaces the other, and pressing "Edit" or "Delete" clears them (D18).
+9. **Focus after a write**: the delete target (next row with buttons, else previous, else `h1`) is chosen from the rows before the deleted one is removed; an item `DELETE` that answers 204 uses it too. A save targets the row's "Edit"; closing after an unknown outcome the row's "Edit" or "Delete". When the list read then fails, answers 404, or returns that row locked or without it, focus goes to the `h1` (D17).
 10. **Unsaved edits**: `useLeaveGuardRegistration(dirty, (proceed) => proceed())`. Only its `beforeunload` matters: the modal dialog makes the in-app links inert, and browser Back is not intercepted (#666).
 11. **Item names** are "{type}, {title}", or the type alone, with the type named from the catalogue as the lesson page names it, an unknown type too.
 12. No new dependency, no Flyway migration, no new or changed token, no `.agents/design/` edit (E1-E3).
@@ -38,7 +39,7 @@ None loses an assertion; each gains the link "Homework".
 ## Risks / Trade-offs
 
 - `PATCH` has no version: two tabs overwrite each other silently (backend behaviour, unchanged here).
-- The student sends the homework while the dialog is open: the 409 closes it and the typed text is lost. With nothing changed, "Save" just closes and the row stays stale until the next read.
+- The student sends the homework before "Edit" reads it: the locked outcome, nothing typed. Sent while the dialog is open: the 409 closes it and the typed text is lost; with nothing changed, "Save" just closes and the row stays stale until the next read.
 - `PATCH` plus `DELETE`s is not atomic: "Save" can half succeed, and the messages say so or claim nothing.
 - `homeworkLabels` stamps real titles too when two repeat: intended.
 
@@ -81,8 +82,8 @@ edit dialog (both widths; buttons stack at 360, "Cancel" first)
 ### States per screen
 
 - Lessons page: the link with the table only.
-- List: loading (`h1` and "Loading…"), ready, locked rows, empty (text and "Go to the course"), load error (`ErrorWithRetry`), not assigned (alert and course link); status line "Homework saved." / "Homework deleted."; alert for locked or gone.
-- Edit dialog: loading (Save disabled), load error ("Try again" in Save's place), ready, marked item, one item left (disabled "Remove" with the reason), saving (disabled, "Saving…"), field errors, partial, no answer, other error (banner above the footer).
+- List: loading (`h1` and "Loading…"), ready, locked rows, empty (text and "Go to the course"), load error (`ErrorWithRetry`), not assigned (alert and course link; back control "Back: Lessons" / "Lessons", no name); status line "Homework saved." / "Homework deleted." or the alert for locked or gone, never both, above the table (above the load error), cleared by "Edit" or "Delete".
+- Edit dialog: loading (Save disabled), load error ("Try again" in Save's place), ready, marked item, one item left (disabled "Remove" with the reason), saving (disabled, "Saving…"), field errors, partial, no answer, item gone meanwhile, other error (banner above the footer).
 - Delete dialog: idle, deleting (disabled, "Deleting…"), error below the footer.
 
 ### Copy (i18n keys and text)
@@ -100,7 +101,7 @@ New namespace `teacherHomework`; reused: `homework.status.*`, `studentHomework.d
 | edit / editFor | Edit / Edit: {{title}} | Изменить / Изменить: {{title}} |
 | delete / deleteFor | Delete / Delete: {{title}} | Удалить / Удалить: {{title}} |
 | locked | Cannot be edited or deleted: only new homework can be changed. | Изменить или удалить можно только новое задание. |
-| empty | This student has no homework in this course yet. To give one, open a lesson of the course, press “Select” and then “Add to homework”. | У этого ученика пока нет заданий по этому курсу. Чтобы задать, откройте урок курса, нажмите «Выбрать», а затем «Добавить в домашнее задание». |
+| empty | This student has no homework in this course yet. To give one, open a lesson of the course, press “Select”, tick the items and press “Add to homework”. | У этого ученика пока нет заданий по этому курсу. Чтобы задать, откройте урок курса, нажмите «Выбрать», отметьте элементы и нажмите «Добавить в домашнее задание». |
 | loadFailed | The homework list could not be loaded. | Не удалось загрузить список заданий. |
 | editDialog.title | Edit homework | Изменить задание |
 | editDialog.loadFailed | The homework could not be loaded. | Не удалось загрузить задание. |
@@ -112,6 +113,7 @@ New namespace `teacherHomework`; reused: `homework.status.*`, `studentHomework.d
 | editDialog.cancel / save / saving | Cancel / Save / Saving… | Отмена / Сохранить / Сохранение… |
 | editDialog.partial | Removed {{done}} of {{total}} items. The others are still in the homework. Save again to remove them. | Убрано элементов: {{done}} из {{total}}. Остальные ещё в задании. Сохраните ещё раз, чтобы убрать их. |
 | editDialog.noAnswer | No answer came from the server. Your changes may have been saved. Saving again is safe. | Сервер не ответил. Возможно, изменения уже сохранены. Сохранить ещё раз безопасно. |
+| editDialog.itemGone | An item is no longer in this homework. The items have been updated. | Одного из элементов больше нет в задании. Элементы обновлены. |
 | saved / deleted | Homework saved. / Homework deleted. | Задание сохранено. / Задание удалено. |
 | errors.locked | This homework can no longer be changed. The list has been updated. | Это задание уже нельзя изменить. Список обновлён. |
 | errors.gone | This homework no longer exists. The list has been updated. | Этого задания больше нет. Список обновлён. |
@@ -121,19 +123,19 @@ New namespace `teacherHomework`; reused: `homework.status.*`, `studentHomework.d
 
 One-letter Russian words take U+00A0 after them (design-code Copy). A visible "Remove"/"Undo" must start its accessible name (design-code Tooltips, WCAG 2.5.3): the keys above do.
 
-One-letter Russian words are followed by U+00A0 (design code "Copy and languages").
-
 ### a11y (focus order, keyboard, aria-*)
 
 - 360/320: table's narrow layout (title and status; due line and item count; actions on their own line); title wraps, never truncated; dialog buttons stack, Cancel first. Link is one short line.
 - Order, list: rail, back link, rows (Edit, Delete); below 64rem: back button, rows, tab bar. Lessons page: Open all, Close all, Homework, rows.
 - Edit dialog: close, Title (first focus once loaded; Cancel while loading), Instruction, Due date, each item's Remove, Cancel, Save. Busy: fields and buttons disabled, Escape ignored (design-code Accessibility).
 - Delete dialog: first focus "Keep homework"; title and body labelled and described (web-client R50-S1).
-- Items are an `<ol>` (order is real); a marked item is announced by a polite status (WCAG 4.1.3); no colour or strike-through alone.
+- Items are an `<ol>` (order is real); a marked item is announced by a polite status (WCAG 4.1.3); no colour or strike-through alone. The disabled "Remove" is described by the reason (`aria-describedby`).
+- Page messages: "saved"/"deleted" is a status, locked/gone an alert; "Edit" or "Delete" clears the message, so the same text is announced again.
+- Focus never stays on a removed control: the `h1` when the list read after a write cannot keep the row (decision 9).
 
 ### Components and tokens
 
-Reused: `Page layout="full"`, `PageHeader`, `BackLink`, `PageContent`, `TextLink`, `Text`, `DataTable` (shape `primary-secondary-secondary-fit`), `StatusBadge`, `ButtonRow`, `Button`, `ErrorWithRetry`, `StatusMessage`, `Dialog`, `DialogActions`, `Form`, `TextInput` (native date), `TextArea`, `useSubmit`, the field-error hook, `useLeaveGuardRegistration`. New: the page, the two dialogs and a CSS module for the dialog's item list. Tokens: existing only; new tokens: none.
+Reused: `Page layout="full"`, `PageHeader`, `BackLink`, `PageContent`, `TextLink`, `Text`, `DataTable` (shape `primary-secondary-secondary-fit`), `StatusBadge`, `ButtonRow`, `Button`, `ErrorWithRetry`, `StatusMessage`, `Dialog`, `DialogActions`, `Form`, `TextInput` (native date), `TextArea`, `useSubmit`, the field-error hook, `useLeaveGuardRegistration`. Changed, additive (D22): `ui/Button` gets the prop `ariaDescribedBy` (sets `aria-describedby`; no caller changes) with a `Button` test. The overdue line is the existing `Text strong` (body colour, weight 600); no `DataTable` change. New: the page, the two dialogs and a CSS module for the dialog's item list. Tokens: existing only; new tokens: none.
 
 ### Visual plan
 
@@ -143,8 +145,8 @@ Reused: `Page layout="full"`, `PageHeader`, `BackLink`, `PageContent`, `TextLink
 
 #### Homework list, ready
 - Hierarchy: h1 primary; titles (`--weight-strong`) secondary; due, count, actions muted. No primary button.
-- Layout: wide `BackLink`, `PageHeader` (h1 only, `phoneTitleBar`), status line in `PageContent`, `DataTable` `primary-secondary-secondary-fit`; narrow areas primary / end-top / end-bottom / full.
-- Row: title (`lang` = course); detail "Due {date}" or "Overdue: was due {date}" (strong weight, as the student list); status `StatusBadge`; "{n} items"; `ButtonRow` muted "Edit", "Delete".
+- Layout: wide `BackLink`, `PageHeader` (h1 only, `phoneTitleBar`), status line or locked/gone alert in `PageContent` above the table, `DataTable` `primary-secondary-secondary-fit`; narrow areas primary / end-top / end-bottom / full.
+- Row: title (`lang` = course); detail "Due {date}" or "Overdue: was due {date}" (existing `Text strong`); status `StatusBadge`; "{n} items"; `ButtonRow` muted "Edit", "Delete".
 - Locked row: detail adds the reason line; actions cell empty.
 - Tokens: existing only (`--color-text-muted`, `--weight-strong`, `--space-adjacent`). Density as the lessons table.
 
@@ -163,23 +165,29 @@ Reused: `Page layout="full"`, `PageHeader`, `BackLink`, `PageContent`, `TextLink
 
 ### Live-check items
 
-- `/teacher/courses/{c}/students/{s}`, teacher, en and ru, 360 and 320: link line under the header; phone is not shot.
-- `.../homework`, teacher, ru, 360, 320 and 1024-1279: long title, badge «На проверке», locked row, actions on own line; other locale/width not shot.
-- Same route, ru at 1920: column widths; width not shot.
-- Edit dialog, ru, 360: 10+ items, scroll to footer, stacked buttons; phone not shot.
-- Edit and delete dialogs, keyboard and VoiceOver: removal announcement, focus after delete; not visible in a shot.
-- Reload with unsaved edits: browser warning; not capturable.
+Route L is `/teacher/courses/{c}/students/{s}/homework`; the account is the teacher of the assigned student in each.
+
+- `/teacher/courses/{c}/students/{s}`, teacher, table shown, en and ru, 360 and 320: link line under the header; phone is not shot.
+- L, teacher, homework of all statuses with a long title, en and ru, 360 and 320: narrow layout, actions on their own line, badge «На проверке», locked row, last row above the tab bar; phone is not shot.
+- L, teacher, same data, ru, 1024: the actions take their own line under the name (only below a window of about 1232px: main at most 72rem plus the 5rem rail); width not shot.
+- L, teacher, same data, ru, 1920: column widths; width not shot.
+- L, edit dialog on a `new` homework of 10+ items, teacher, en and ru, 360 and 320: scroll to the footer, stacked buttons; phone is not shot.
+- L, delete dialog, teacher, en and ru, 360 and 320: stacked buttons, "Keep homework" first; phone is not shot.
+- L, edit dialog with an item marked and delete dialog, teacher, en, desktop, keyboard and VoiceOver: removal announcement, focus after delete, the status line announced; not visible in a shot.
+- L, edit dialog with a changed title, teacher, en, desktop, reload: browser warning; not capturable.
 
 ### Shot list (desktop 1280x800)
 
 1. Before: crop of the lessons page header and first rows (look changes).
 2. Full: lessons page with the "Homework" link.
 3. Full: list, en, all four statuses, one overdue, one untitled.
-4. Full: list, ru (reason for the extra shot: the Russian actions row changes the table layout at this width).
+4. Full: list, ru (reason for the extra shot: long Russian strings in the badge, locked line and row buttons, which English does not show).
 5. Full: edit dialog ready, one item marked for removal.
-- Crops: empty state; load error; not-assigned; edit dialog with one item (disabled Remove); edit dialog partial-failure banner; delete dialog.
+- Crops of the list: loading; empty; load error; not-assigned; the "saved" status line above the table; the locked alert (the gone alert is the same component).
+- Crops of the edit dialog: loading; load error; one item (disabled Remove); field errors; "Saving…"; partial-failure banner; no-answer banner; item-gone banner.
+- Crops of the delete dialog: idle; "Deleting…"; error below the footer.
 
-Reasons: 1-2 show the changed look of the lessons page; 3 and 5 the new page and dialog; the crops show the states of the new components that the full shots do not.
+Reasons: 1-2 show the changed look of the lessons page; 3 and 5 the new page and dialog; the crops show each state of the new components that the full shots do not.
 
 ### Design rules in play
 
