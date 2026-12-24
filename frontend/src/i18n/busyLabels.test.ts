@@ -23,7 +23,7 @@ const BUSY_KEYS = [
 const enLeaves = new Map(leaves(en))
 const ruLeaves = new Map(leaves(ru))
 
-test('[web-client/R29-S5] The thirteen busy labels exist in both languages, end with the single ellipsis and differ between languages', () => {
+test('[web-client/R29-S5] The busy labels exist in both languages, end with the single ellipsis and differ between languages', () => {
   for (const key of BUSY_KEYS) {
     const english = enLeaves.get(key)
     const russian = ruLeaves.get(key)
