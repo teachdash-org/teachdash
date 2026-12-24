@@ -49,6 +49,8 @@ No question was put to the engineer. Decisions 1-12 are **decided by the main ag
 28. Measured in the code phase (decision 10): the head needs 598 px in `en` and 701 px in `ru`. It wraps in `en` at 1024 and at 1280 with the tree, in `ru` also at 1280 with the tree hidden and at 1440 with the tree. R3-S1, S2 and S27 are true as written.
 29. Two clauses of R17 were corrected to what is built, before the code review: in S18 a gone course or lesson comes only from the confirm step (the first step sends only inside the current lesson); in S4 a choice removes the alert only where a select is enabled.
 30. `main` was merged into the branch in the code phase, because #987 (select mode and the homework dialog) landed and conflicted in `LessonPage.tsx`. Both sides' behaviour is kept; #987 did not change R3, `web-content-structure` R21 or `web-client` R50.
+31. **Decisions to check.** After the code review (visual F1): a status that lies outside the window after a move is scrolled into it, link included, and focus stays on the neighbour row. With a very long outline that row can then be off screen until the next key press; the status and link are the only sign of where the item went, so they win.
+32. After the code review (code F3, F4): R17-S11 and S9 name two more runs in which focus must not end on `<body>`: the page's lessons list failed to load, and the browser's Back on a phone under an open dialog. The same gaps of the older item delete are not changed here and are filed as an issue.
 
 ## Research
 

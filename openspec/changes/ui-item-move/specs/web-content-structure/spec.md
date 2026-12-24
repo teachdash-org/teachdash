@@ -69,6 +69,7 @@ The editor head's "Move" SHALL open a dialog with selects of course, lesson and 
 - **THEN** "Back" returns to the first step with course, lesson and part still chosen and focus on "Continue", and the next "Continue" reads the count again
 - **AND** "Cancel", Escape and the close button close the dialog with no move request, the item where it was, and focus on the head's "Move"
 - **AND** in a further run the window crosses 64rem while the dialog is open, so the head is built again, and closing the dialog puts focus on that head's "Move", never on `<body>`
+- **AND** in a further run on a phone the teacher goes back in the browser while the dialog is open, so no head is left: "Cancel" puts focus on the item's row, and a move that then succeeds puts it as R17-S6 or R17-S11 say, or on the row's neighbour when that place is gone, never on `<body>`
 
 #### Scenario: web-content-structure/R17-S10 The dialog is locked while the move runs
 - **GIVEN** the move request held, in a first run from the first step and in a second run from the confirm step
@@ -81,6 +82,8 @@ The editor head's "Move" SHALL open a dialog with selects of course, lesson and 
 - **THEN** the dialog closes, the address keeps the lesson and drops `?item` by replacing the history entry, the row leaves, the pane shows its prompt, the source part's items are requested again, and "At the market" shows "1 part, 2 items" without a lessons-list request
 - **AND** a visible success status "Item moved to “At the market”." is shown in the outline's status place above the parts, with the link "Open “At the market”" under it, and no "Item deleted." is announced
 - **AND** focus is on the next row in the part, else the previous row, else that part's "Add item"
+- **AND** in a further run with an outline longer than the window, scrolled down, and the same on phones, the status and its link are scrolled into the window without moving focus
+- **AND** in a further run where the page's lessons list failed to load while the item's editor works, the message is announced through the page's hidden status and focus is on the load alert's "Try again", never on `<body>`
 
 #### Scenario: web-content-structure/R17-S12 A move to a lesson of another course
 - **GIVEN** the matching course "English B2" with the lesson "Travel" and the part "Words"
@@ -154,6 +157,7 @@ The editor head's "Move" SHALL open a dialog with selects of course, lesson and 
 - **WHEN** the teacher chooses "Dialogues", presses "Move item" and the move answers
 - **THEN** the dialog closes, the row of B leaves "Vocabulary", `?item` is dropped by replacing the history entry, the pane shows its prompt, no "Item deleted." is announced, and the items of "Vocabulary" and "Dialogues" are requested again
 - **AND** a visible success status "Item moved to “Dialogues”." is shown in the outline's status place with no link
+- **AND** the status is scrolled into the window as in R17-S11
 - **AND** focus is on C, the next row, else the previous row, else that part's "Add item"
 - **AND** once the items of "Dialogues" load, B is a row there, and the open lesson's count line in the tree never changes, before or after
 
