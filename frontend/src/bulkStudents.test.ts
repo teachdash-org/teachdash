@@ -24,8 +24,9 @@ test.each(['\n', '\r\n'])(
       ['Eve Black', 'eve@example.com'],
       ['Fred Fox', 'fred@example.com'],
     ])
-    expect(parseStudentLines(text).students.at(-1)!.line).toBe(
-      'Fred Fox<fred@example.com>',
+    // The line as typed, without its line end.
+    expect(parseStudentLines(text).students[0].line).toBe(
+      'Anna Smith, anna@example.com',
     )
   },
 )
