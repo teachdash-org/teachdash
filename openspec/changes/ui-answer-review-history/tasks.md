@@ -26,7 +26,7 @@ on its changed files. e2e specs are written or updated, never run by an agent.
 
 ## 3. The student's pages (SC R14, R5, R6, R15)
 
-- [ ] 3.1 The block in the result of `AnswerFrame`. Tests (Vitest): SC R14-S1 to S7, the
+- [x] 3.1 The block in the result of `AnswerFrame`. Tests (Vitest): SC R14-S1 to S7, the
   modified R6-S8 (both runs and the failed re-read), the student runs of R15-S1 and R15-S4, the
   student side of R15-S3. The modified SC R5 changes no code and keeps its existing tests; the
   earlier check's verdict beside the current one is proven by R14-S3.
