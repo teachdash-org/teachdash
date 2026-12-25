@@ -7,7 +7,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { App } from '../App'
 import { onCaughtError } from '../caughtError'
@@ -23,8 +23,14 @@ import { gapFillEntry } from '../items/gapFill/entry'
 import { setWide } from '../test-viewport'
 import { waitForFocus } from '../test-focus'
 
-// The review actions of the teacher's results page (web-course-students R7, and R9 on a
-// re-read), against a stubbed backend.
+// The review actions of the teacher's results page (web-course-students R7, the comment of
+// R8, and R9 on a re-read), against a stubbed backend.
+
+// jsdom lays nothing out, so the Profile menu would find its trigger hidden and close.
+vi.mock('../ui/overlayPosition', async (importActual) => ({
+  ...(await importActual<typeof import('../ui/overlayPosition')>()),
+  watchOverlayPosition: () => () => undefined,
+}))
 
 const fetchMock = vi.fn()
 
@@ -120,9 +126,12 @@ const put = (itemId: string) => `PUT ${verdict(itemId)}`
 const remove = (itemId: string) => `DELETE ${verdict(itemId)}`
 
 let routes: Record<string, Route> = {}
+// What a path with no route answers.
+let unknown: Route = () => problem(401, 'UNAUTHENTICATED')
 
 // A route is keyed by its path, or by method and path for a write.
 function backend(own: Record<string, Route>) {
+  unknown = () => problem(401, 'UNAUTHENTICATED')
   routes = {
     me: () =>
       Response.json({
@@ -148,9 +157,7 @@ function backend(own: Record<string, Route>) {
     const path = String(url).replace('/api/', '').split('?')[0]
     const method = init?.method ?? 'GET'
     const handler = routes[method === 'GET' ? path : `${method} ${path}`]
-    return Promise.resolve(
-      handler ? handler() : problem(401, 'UNAUTHENTICATED'),
-    )
+    return Promise.resolve(handler ? handler() : unknown())
   })
 }
 
@@ -176,11 +183,15 @@ const writes = () =>
     return method !== 'GET'
   }).length
 
+function Where() {
+  return <span data-testid="where">{useLocation().pathname}</span>
+}
+
 async function open(
   shown = 'Your room',
-  { types }: { types?: AnyItemTypeEntry[] } = {},
+  { types, wide = true }: { types?: AnyItemTypeEntry[]; wide?: boolean } = {},
 ) {
-  setWide(true)
+  setWide(wide)
   const app = (
     <MemoryRouter
       initialEntries={[
@@ -195,6 +206,7 @@ async function open(
       ]}
     >
       <App />
+      <Where />
     </MemoryRouter>
   )
   const view = render(
@@ -233,6 +245,35 @@ const h1 = () => screen.getByRole('heading', { level: 1 })
 const backLink = () => screen.getByRole('link', { name: 'Back: Anna Smith' })
 const disabledByAria = (node: Element) => node.getAttribute('aria-disabled')
 const loading = () => screen.queryByText(en.ui.loading)
+
+const putComment = (itemId: string) =>
+  `PUT ${verdict(itemId).replace('/verdict', '/comment')}`
+const removeComment = (itemId: string) =>
+  `DELETE ${verdict(itemId).replace('/verdict', '/comment')}`
+const commentUrl = (itemId: string) =>
+  verdict(itemId).replace('/verdict', '/comment')
+const commented = entry('i1', 'Your room', {
+  comment: 'Old comment.',
+  commentedAt: '2026-12-05T10:00:00Z',
+})
+
+const addComment = (title: string) => button(title, review.addComment)
+const editComment = (title: string) => button(title, review.editComment)
+const removeButton = (title: string) => button(title, review.removeComment)
+const saveButton = (title: string) => button(title, review.save)
+const cancelButton = (title: string) => button(title, review.cancel)
+const field = (title: string) =>
+  row(title).getByRole('textbox', {
+    name: `${review.comment}: ${title}`,
+  }) as HTMLTextAreaElement
+const noField = (title: string) =>
+  expect(row(title).queryByRole('textbox')).toBeNull()
+const type = (title: string, value: string) =>
+  fireEvent.change(field(title), { target: { value } })
+const dialog = () => screen.getByRole('dialog') as HTMLDialogElement
+const inDialog = (name: string) =>
+  within(dialog()).getByRole('button', { name })
+const confirmRemove = () => inDialog(review.removeComment)
 
 function press(control: HTMLElement) {
   control.focus()
@@ -287,8 +328,17 @@ test('[web-course-students/R7-S1] Which rows have the verdict buttons', async ()
   expect(takeBack('Photo').textContent).toBe('Take back verdict')
   expect(takeBack('Photo').className).toContain('muted')
   for (const title of ['Right gaps', 'Wrong gaps']) {
-    expect(row(title).queryAllByRole('button')).toEqual([])
+    expect(
+      row(title)
+        .queryAllByRole('button')
+        .map((node) => node.getAttribute('aria-label')),
+    ).toEqual([`Add comment: ${title}`])
   }
+  // the verdict buttons stand before the comment block
+  expect(
+    wrong('Written').compareDocumentPosition(addComment('Written')) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
 
   // after the answer
   const answer = row('Written').getByText('A small room.')
@@ -318,12 +368,19 @@ test('[web-course-students/R7-S2] Marking an answer, while pending and after', a
   expect(sent('PUT', verdict('i1'))).toEqual([
     `{"result":"correct","submittedAt":"${SENT}"}`,
   ])
-  for (const control of [markCorrect, wrong('Your room')]) {
+  for (const control of [
+    markCorrect,
+    wrong('Your room'),
+    addComment('Your room'),
+  ]) {
     expect(disabledByAria(control)).toBe('true')
     expect(control.disabled).toBe(false)
   }
   expect(markCorrect.textContent).toBe('Mark correct')
   expect(wrong('Your room').textContent).toBe('Mark not correct')
+  expect(addComment('Your room').textContent).toBe('Add comment')
+  fireEvent.click(addComment('Your room'))
+  expect(row('Your room').queryByRole('textbox')).toBeNull()
   expect(document.activeElement).toBe(markCorrect)
   expect(status('Your room')).toBe('Saving…')
 
@@ -586,10 +643,11 @@ test.each([
   },
 )
 
-// The comment editor's text of R7-S9 is asserted with the comments (task 3.3).
 test('[web-course-students/R7-S9] Saved, but the answers cannot be reloaded', async () => {
   backend({ [put('i1')]: noContent })
   await open()
+  press(addComment('Your day'))
+  type('Your day', 'Half a thought')
   change({ [paths.answers]: inTurn(failing, json([roomRight, day])) })
   press(correct('Your room'))
   await waitFor(() =>
@@ -599,6 +657,7 @@ test('[web-course-students/R7-S9] Saved, but the answers cannot be reloaded', as
   expect(status('Your room')).toBe('')
   expect(retry('Your room')).toBeTruthy()
   expect(h2('Your day')).toBeTruthy()
+  expect(field('Your day').value).toBe('Half a thought')
   expect(loading()).toBeNull()
 
   press(retry('Your room'))
@@ -608,6 +667,7 @@ test('[web-course-students/R7-S9] Saved, but the answers cannot be reloaded', as
   await waitFor(() => expect(alerts('Your room')).toEqual([]))
   await waitForFocus(correct('Your room'))
   expect(writes()).toBe(1)
+  expect(field('Your day').value).toBe('Half a thought')
   expect(loading()).toBeNull()
 })
 
@@ -654,35 +714,54 @@ test.each([
   },
 )
 
-// The comment's `PUT` and `DELETE` runs of R7-S11 are with the comments (task 3.3).
-test.each([['the verdict PUT'], ['the verdict DELETE'], ['the re-read']])(
-  '[web-course-students/R7-S11] The session ends during %s',
-  async (run) => {
-    let ended = false
-    const end = () => {
-      ended = true
-      return problem(401, 'UNAUTHENTICATED')
-    }
-    backend({
-      [paths.answers]: json([run === 'the verdict DELETE' ? roomRight : room]),
-      [put('i1')]: run === 'the re-read' ? noContent : end,
-      [remove('i1')]: end,
-    })
-    const me = routes.me
-    change({ me: () => (ended ? end() : me()) })
-    await open()
-    if (run === 'the re-read') change({ [paths.answers]: end })
+test.each([
+  ['the verdict PUT'],
+  ['the verdict DELETE'],
+  ['the comment PUT'],
+  ['the comment DELETE'],
+  ['the re-read'],
+])('[web-course-students/R7-S11] The session ends during %s', async (run) => {
+  let ended = false
+  const end = () => {
+    ended = true
+    return problem(401, 'UNAUTHENTICATED')
+  }
+  backend({
+    [paths.answers]: json([
+      run === 'the verdict DELETE'
+        ? roomRight
+        : run === 'the comment DELETE'
+          ? commented
+          : room,
+    ]),
+    [put('i1')]: run === 'the re-read' ? noContent : end,
+    [remove('i1')]: end,
+    [putComment('i1')]: end,
+    [removeComment('i1')]: end,
+  })
+  const me = routes.me
+  change({ me: () => (ended ? end() : me()) })
+  await open()
+  if (run === 'the re-read') change({ [paths.answers]: end })
+  if (run === 'the comment PUT') {
+    press(addComment('Your room'))
+    type('Your room', 'Good.')
+    press(saveButton('Your room'))
+  } else if (run === 'the comment DELETE') {
+    press(removeButton('Your room'))
+    press(confirmRemove())
+  } else {
     press(
       run === 'the verdict DELETE'
         ? takeBack('Your room')
         : correct('Your room'),
     )
-    await screen.findByRole('heading', { level: 1, name: en.login.title })
-    expect(screen.getByText(en.login.sessionEnded)).toBeTruthy()
-    expect(screen.queryByText(en.errors.generic)).toBeNull()
-    expect(screen.queryByText(review.reloadFailed)).toBeNull()
-  },
-)
+  }
+  await screen.findByRole('heading', { level: 1, name: en.login.title })
+  expect(screen.getByText(en.login.sessionEnded)).toBeTruthy()
+  expect(screen.queryByText(en.errors.generic)).toBeNull()
+  expect(screen.queryByText(review.reloadFailed)).toBeNull()
+})
 
 const third = entry('i3', 'Your town', checked('wrong'))
 
@@ -869,4 +948,650 @@ test('[web-course-students/R9-S10] Focus on the section\'s "Try again" that a re
   await answers.answer(json([roomRight, day]))
   await saved('Your room')
   await waitForFocus(h2('To check'))
+})
+
+const gaps = entry('g1', 'Cats', {
+  result: 'correct',
+  item: { type: 'gap-fill', title: 'Cats', payload: { segments: [] } },
+})
+
+test('[web-course-students/R8-S1] Adding a comment opens an editor in the row', async () => {
+  backend({ [paths.answers]: json([gaps, room]) })
+  await open('Cats')
+  for (const title of ['Cats', 'Your room']) {
+    expect(addComment(title).textContent).toBe('Add comment')
+    expect(addComment(title).className).toContain('quiet')
+    noField(title)
+  }
+  for (const title of ['Cats', 'Your room']) {
+    press(addComment(title))
+    expect(
+      row(title).queryByRole('button', { name: `Add comment: ${title}` }),
+    ).toBeNull()
+    expect(document.activeElement).toBe(field(title))
+    expect(field(title).getAttribute('maxlength')).toBeNull()
+    expect(row(title).getByText('Comment')).toBeTruthy()
+    expect(row(title).getByText('0 of 2,000')).toBeTruthy()
+    expect(saveButton(title).textContent).toBe('Save')
+    expect(saveButton(title).disabled).toBe(false)
+    expect(disabledByAria(saveButton(title))).toBeNull()
+    expect(cancelButton(title).textContent).toBe('Cancel')
+  }
+  type('Cats', 'Good.')
+  expect(field('Your room').value).toBe('')
+  expect(row('Cats').getByText('5 of 2,000')).toBeTruthy()
+  expect(writes()).toBe(0)
+})
+
+test('[web-course-students/R8-S2] A saved comment', async () => {
+  const text = 'Well done.\n**a** <b>b</b> https://example.com'
+  backend({
+    [paths.answers]: json([
+      entry('i1', 'Your room', {
+        comment: text,
+        commentedAt: '2026-12-05T10:00:00Z',
+      }),
+      entry('i2', 'Your day', { comment: 'Fine.', commentedAt: 'soon' }),
+    ]),
+  })
+  await open()
+  expect(
+    row('Your room').getByText('Comment from December 5, 2026'),
+  ).toBeTruthy()
+  const body = row('Your room').getByText(/Well done/)
+  expect(body.textContent).toBe(text)
+  expect(body.children).toHaveLength(0)
+  expect(row('Your room').queryByRole('link')).toBeNull()
+  expect(row('Your day').getByText('Comment')).toBeTruthy()
+  for (const title of ['Your room', 'Your day']) {
+    expect(editComment(title).textContent).toBe('Edit comment')
+    expect(editComment(title).className).toContain('muted')
+    expect(removeButton(title).textContent).toBe('Remove comment')
+    expect(removeButton(title).className).toContain('muted')
+  }
+  expect(screen.queryByText(/Comment from your teacher/)).toBeNull()
+  expect(screen.queryByRole('button', { name: /^Add comment/ })).toBeNull()
+})
+
+test.each([['as typed'], ['then typed on'], ['focus moved']])(
+  '[web-course-students/R8-S3] Saving a comment, %s',
+  async (run) => {
+    const saving = held()
+    const text = ' First line\nsecond line'
+    backend({
+      [paths.answers]: json([commented, day]),
+      [putComment('i1')]: saving.route,
+    })
+    await open()
+    press(editComment('Your room'))
+    expect(field('Your room').value).toBe('Old comment.')
+    type('Your room', text)
+    const save = saveButton('Your room')
+    press(save)
+    fireEvent.click(save)
+    expect(sent('PUT', commentUrl('i1'))).toEqual([
+      JSON.stringify({ text, submittedAt: SENT }),
+    ])
+    for (const control of [save, cancelButton('Your room')]) {
+      expect(disabledByAria(control)).toBe('true')
+      expect(control.disabled).toBe(false)
+    }
+    expect(save.textContent).toBe('Save')
+    fireEvent.click(cancelButton('Your room'))
+    expect(field('Your room').value).toBe(text)
+    expect(document.activeElement).toBe(save)
+    expect(disabledByAria(correct('Your room'))).toBe('true')
+    expect(status('Your room')).toBe('Saving…')
+    expect(disabledByAria(correct('Your day'))).toBeNull()
+    expect(disabledByAria(addComment('Your day'))).toBeNull()
+    if (run === 'then typed on') type('Your room', 'Later text')
+    if (run === 'focus moved') correct('Your day').focus()
+
+    change({
+      [paths.answers]: json([
+        entry('i1', 'Your room', {
+          comment: text,
+          commentedAt: '2026-12-06T10:00:00Z',
+        }),
+        day,
+      ]),
+    })
+    await saving.answer(noContent)
+    await saved('Your room')
+    if (run === 'then typed on') {
+      expect(field('Your room').value).toBe('Later text')
+      expect(document.activeElement).toBe(save)
+      return
+    }
+    noField('Your room')
+    expect(
+      row('Your room').getByText('Comment from December 6, 2026'),
+    ).toBeTruthy()
+    expect(row('Your room').getByText(/First line/).textContent).toBe(text)
+    if (run === 'focus moved') {
+      expect(document.activeElement).toBe(correct('Your day'))
+    } else await waitForFocus(editComment('Your room'))
+  },
+)
+
+test.each([
+  ['REQUIRED', '   ', 'Fill this in.', '3 of 2,000'],
+  [
+    'TOO_LONG',
+    `😀${'a'.repeat(1999)}`,
+    'Use at most 2,000 characters.',
+    '2,001 of 2,000',
+  ],
+  ['INVALID_FORMAT', 'bad', 'This value is not valid. Check it.', '3 of 2,000'],
+])(
+  '[web-course-students/R8-S4] The backend refuses the text: %s',
+  async (code, text, message, counter) => {
+    backend({
+      [putComment('i1')]: () =>
+        Response.json(
+          {
+            status: 400,
+            code: 'VALIDATION_FAILED',
+            errors: [{ field: 'text', code }],
+          },
+          {
+            status: 400,
+            headers: { 'Content-Type': 'application/problem+json' },
+          },
+        ),
+    })
+    await open()
+    press(addComment('Your room'))
+    type('Your room', text)
+    const before = reads()
+    press(saveButton('Your room'))
+    const shown = await row('Your room').findByText(message)
+    expect(sent('PUT', commentUrl('i1'))).toEqual([
+      JSON.stringify({ text, submittedAt: SENT }),
+    ])
+    const input = field('Your room')
+    expect(input.getAttribute('aria-invalid')).toBe('true')
+    const described = input.getAttribute('aria-describedby')?.split(' ') ?? []
+    expect(
+      described.some((id) => document.getElementById(id)?.contains(shown)),
+    ).toBe(true)
+    await waitForFocus(input)
+    expect(input.value).toBe(text)
+    expect(row('Your room').getByText(counter)).toBeTruthy()
+    expect(alerts('Your room')).not.toContain(en.errors.generic)
+    expect(reads()).toEqual(before)
+  },
+)
+
+test('[web-course-students/R8-S5] A comment on a replaced answer keeps the draft', async () => {
+  backend({
+    [putComment('i1')]: inTurn(
+      () => problem(409, 'ANSWER_CHANGED'),
+      () => new Promise<Response>(() => undefined),
+    ),
+  })
+  await open()
+  press(addComment('Your room'))
+  type('Your room', 'My draft')
+  change({
+    [paths.answers]: json([
+      entry('i1', 'Your room', { answer: 'A large room.', submittedAt: LATER }),
+      day,
+    ]),
+  })
+  const save = saveButton('Your room')
+  press(save)
+  await row('Your room').findByText('A large room.')
+  await waitFor(() => expect(disabledByAria(save)).toBeNull())
+  expect(alerts('Your room')).toEqual([review.answerChanged])
+  expect(field('Your room').value).toBe('My draft')
+  expect(document.activeElement).toBe(save)
+  expect(writes()).toBe(1)
+  fireEvent.click(save)
+  expect(sent('PUT', commentUrl('i1'))[1]).toBe(
+    JSON.stringify({ text: 'My draft', submittedAt: LATER }),
+  )
+})
+
+test("[web-course-students/R8-S6] A draft survives another row's re-read", async () => {
+  backend({ [put('i1')]: noContent })
+  await open()
+  press(addComment('Your day'))
+  type('Your day', 'Keep me')
+  change({
+    [paths.answers]: json([entry('i0', 'Your street'), roomRight, day]),
+  })
+  press(correct('Your room'))
+  await saved('Your room')
+  expect(field('Your day').value).toBe('Keep me')
+  noField('Your street')
+  expect(addComment('Your street')).toBeTruthy()
+})
+
+test.each([['stays'], ['moves']])(
+  '[web-course-students/R8-S7] Removing a comment, focus %s',
+  async (focus) => {
+    const removing = held()
+    backend({
+      [paths.answers]: json([commented, day]),
+      [removeComment('i1')]: removing.route,
+    })
+    await open()
+    const opener = removeButton('Your room')
+    for (const leave of ['keep', 'escape']) {
+      press(opener)
+      expect(
+        within(dialog()).getByRole('heading', { name: 'Remove the comment?' }),
+      ).toBeTruthy()
+      expect(
+        within(dialog()).getByText('The student will no longer see it.'),
+      ).toBeTruthy()
+      const keep = inDialog(review.keep)
+      expect(document.activeElement).toBe(keep)
+      expect(
+        keep.compareDocumentPosition(confirmRemove()) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
+      expect(confirmRemove().className).toContain('danger')
+      if (leave === 'keep') fireEvent.click(keep)
+      else fireEvent(dialog(), new Event('cancel', { cancelable: true }))
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(document.activeElement).toBe(opener)
+    }
+    expect(writes()).toBe(0)
+
+    press(opener)
+    press(confirmRemove())
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(sent('DELETE', commentUrl('i1'))).toEqual([undefined])
+    expect(status('Your room')).toBe('Saving…')
+    expect(document.activeElement).toBe(opener)
+    expect(disabledByAria(opener)).toBe('true')
+    if (focus === 'moves') backLink().focus()
+
+    change({ [paths.answers]: json([room, day]) })
+    await removing.answer(noContent)
+    await saved('Your room')
+    expect(row('Your room').queryByText('Old comment.')).toBeNull()
+    if (focus === 'moves') expect(document.activeElement).toBe(backLink())
+    else await waitForFocus(addComment('Your room'))
+  },
+)
+
+test('[web-course-students/R8-S8] A failed removal shows in the row', async () => {
+  backend({
+    [paths.answers]: json([commented, day]),
+    [removeComment('i1')]: failing,
+  })
+  await open()
+  press(removeButton('Your room'))
+  press(confirmRemove())
+  await waitFor(() => expect(alerts('Your room')).toEqual([en.errors.generic]))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(row('Your room').getByText('Old comment.')).toBeTruthy()
+  expect(document.activeElement).toBe(removeButton('Your room'))
+})
+
+test.each([['Add comment'], ['Edit comment']])(
+  '[web-course-students/R8-S9] Cancelling the editor opened by "%s"',
+  async (how) => {
+    const added = how === 'Add comment'
+    const opener = () =>
+      added ? addComment('Your room') : editComment('Your room')
+    const original = added ? '' : 'Old comment.'
+    backend({ [paths.answers]: json([added ? room : commented, day]) })
+    await open()
+
+    // unchanged, and changed back
+    for (const changed of [false, true]) {
+      press(opener())
+      if (changed) {
+        type('Your room', 'Other')
+        type('Your room', original)
+      }
+      press(cancelButton('Your room'))
+      expect(screen.queryByRole('dialog')).toBeNull()
+      noField('Your room')
+      expect(document.activeElement).toBe(opener())
+    }
+
+    press(opener())
+    type('Your room', 'Other')
+    press(cancelButton('Your room'))
+    expect(
+      within(dialog()).getByRole('heading', { name: 'Discard changes?' }),
+    ).toBeTruthy()
+    expect(
+      within(dialog()).getByText('The unsaved comment will be lost.'),
+    ).toBeTruthy()
+    fireEvent.click(inDialog(en.items.discard.cancel))
+    expect(field('Your room').value).toBe('Other')
+    expect(document.activeElement).toBe(cancelButton('Your room'))
+
+    press(cancelButton('Your room'))
+    fireEvent.click(inDialog(en.items.discard.confirm))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    noField('Your room')
+    await waitForFocus(opener())
+    expect(writes()).toBe(0)
+  },
+)
+
+const unloadPrevented = () => {
+  const event = new Event('beforeunload', { cancelable: true })
+  window.dispatchEvent(event)
+  return event.defaultPrevented
+}
+const elsewhere = {
+  ...inList('i9', 'Your food'),
+  lessonId: 'l2',
+  lessonTitle: 'Food',
+}
+const where = () => screen.getByTestId('where').textContent
+const RESULTS = '/teacher/courses/c1/students/s1/lessons/l1'
+
+// The in-app ways out: each control, what presses it, and where "Discard changes" leads.
+const ways: [string, boolean, () => Promise<HTMLElement>, string][] = [
+  [
+    'the back link',
+    true,
+    async () => backLink(),
+    '/teacher/courses/c1/students/s1',
+  ],
+  [
+    "the title bar's back button",
+    false,
+    async () => screen.getByRole('button', { name: 'Back: Anna Smith' }),
+    '/teacher/courses/c1/students/s1',
+  ],
+  [
+    'a link of another lesson',
+    true,
+    async () => toCheck().getByRole('link', { name: 'Your food: Food' }),
+    '/teacher/courses/c1/students/s1/lessons/l2',
+  ],
+  [
+    'a rail link',
+    true,
+    async () => screen.getByRole('link', { name: en.rail.courses }),
+    '/teacher',
+  ],
+  [
+    'a tab bar link',
+    false,
+    async () => screen.getByRole('link', { name: en.rail.courses }),
+    '/teacher',
+  ],
+  [
+    'Log out',
+    true,
+    async () => {
+      press(screen.getByRole('button', { name: en.header.profile }))
+      return screen.findByRole('menuitem', { name: en.header.logout })
+    },
+    '',
+  ],
+]
+
+test.each(ways)(
+  '[web-course-students/R8-S10] Leaving with unsaved text by %s',
+  async (name, wide, control, to) => {
+    backend({ [paths.list]: json([inList('i2', 'Your day'), elsewhere]) })
+    await open('Your room', { wide })
+    unknown = () => new Promise<Response>(() => undefined)
+    const logout = () => sent('POST', 'auth/logout').length
+    press(addComment('Your room'))
+    type('Your room', 'Draft')
+    expect(unloadPrevented()).toBe(true)
+
+    const first = await control()
+    // Log out returns focus to the menu's button
+    const opener =
+      name === 'Log out'
+        ? screen.getByRole('button', { name: en.header.profile })
+        : first
+    if (name !== 'Log out') first.focus()
+    fireEvent.click(first)
+    expect(
+      within(dialog()).getByText('The unsaved comment will be lost.'),
+    ).toBeTruthy()
+    fireEvent.click(inDialog(en.items.discard.cancel))
+    expect(where()).toBe(RESULTS)
+    expect(field('Your room').value).toBe('Draft')
+    expect(document.activeElement).toBe(opener)
+    expect(logout()).toBe(0)
+
+    fireEvent.click(await control())
+    fireEvent.click(inDialog(en.items.discard.confirm))
+    if (name === 'Log out') {
+      await waitFor(() => expect(logout()).toBe(1))
+    } else {
+      await waitFor(() => expect(where()).toBe(to))
+    }
+  },
+)
+
+test('[web-course-students/R8-S10] A same-lesson link, a modified click and unchanged text ask nothing', async () => {
+  backend({
+    [paths.answers]: json([commented, day]),
+    [paths.list]: json([inList('i2', 'Your day'), elsewhere]),
+  })
+  await open()
+  unknown = () => new Promise<Response>(() => undefined)
+  press(editComment('Your room'))
+  expect(unloadPrevented()).toBe(false)
+  type('Your room', 'Changed')
+  expect(unloadPrevented()).toBe(true)
+  fireEvent.click(toCheck().getByRole('link', { name: 'Your day: Greetings' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(document.activeElement).toBe(h2('Your day'))
+  for (const link of [
+    backLink(),
+    toCheck().getByRole('link', { name: 'Your food: Food' }),
+    screen.getByRole('link', { name: en.rail.courses }),
+  ]) {
+    fireEvent.click(link, { ctrlKey: true })
+    expect(screen.queryByRole('dialog')).toBeNull()
+  }
+  expect(where()).toBe(RESULTS)
+
+  // text equal to the saved one is not unsaved
+  type('Your room', 'Old comment.')
+  expect(unloadPrevented()).toBe(false)
+  fireEvent.click(backLink())
+  expect(screen.queryByRole('dialog')).toBeNull()
+  await waitFor(() => expect(where()).toBe('/teacher/courses/c1/students/s1'))
+})
+
+const notFoundRoute = () => problem(404, 'NOT_FOUND')
+
+async function typedOn(own: Record<string, Route>) {
+  backend(own)
+  await open()
+  press(addComment('Your room'))
+  type('Your room', 'My draft')
+}
+
+test('[web-course-students/R8-S11] A comment that fails keeps the editor and the text', async () => {
+  await typedOn({ [putComment('i1')]: failing })
+  press(saveButton('Your room'))
+  await waitFor(() => expect(alerts('Your room')).toEqual([en.errors.generic]))
+  expect(field('Your room').value).toBe('My draft')
+  expect(document.activeElement).toBe(saveButton('Your room'))
+})
+
+test('[web-course-students/R8-S11] A comment on an answer that is gone', async () => {
+  await typedOn({ [putComment('i1')]: notFoundRoute })
+  change({ [paths.answers]: json([day]) })
+  press(saveButton('Your room'))
+  await waitFor(() => expect(pageAlerts()).toEqual([review.answerGone]))
+  expect(screen.queryByRole('heading', { name: 'Your room' })).toBeNull()
+  expect(unloadPrevented()).toBe(false)
+  unknown = () => new Promise<Response>(() => undefined)
+  fireEvent.click(backLink())
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+test('[web-course-students/R8-S11] A saved comment that cannot be reloaded', async () => {
+  await typedOn({ [putComment('i1')]: noContent })
+  const withComment = entry('i1', 'Your room', {
+    comment: 'My draft',
+    commentedAt: '2026-12-06T10:00:00Z',
+  })
+  change({ [paths.answers]: inTurn(failing, json([withComment, day])) })
+  press(saveButton('Your room'))
+  await waitFor(() =>
+    expect(alerts('Your room')).toEqual([review.reloadFailed]),
+  )
+  expect(field('Your room').value).toBe('My draft')
+  expect(unloadPrevented()).toBe(false)
+  press(retry('Your room'))
+  await waitFor(() => noField('Your room'))
+  await waitForFocus(editComment('Your room'))
+  noField('Your room')
+  expect(alerts('Your room')).toEqual([])
+  expect(row('Your room').getByText('My draft')).toBeTruthy()
+  expect(writes()).toBe(1)
+})
+
+test('[web-course-students/R8-S11] A 404 whose re-read fails keeps the text unsaved', async () => {
+  await typedOn({ [putComment('i1')]: notFoundRoute })
+  change({ [paths.answers]: failing })
+  press(saveButton('Your room'))
+  await waitFor(() =>
+    expect(alerts('Your room')).toEqual([review.answersReloadFailed]),
+  )
+  expect(retry('Your room')).toBeTruthy()
+  expect(document.body.textContent).not.toMatch(/saved\./i)
+  expect(field('Your room').value).toBe('My draft')
+  expect(unloadPrevented()).toBe(true)
+  fireEvent.click(backLink())
+  expect(dialog()).toBeTruthy()
+})
+
+test('[web-course-students/R8-S11] A 404 whose re-read is not found', async () => {
+  await typedOn({ [putComment('i1')]: notFoundRoute })
+  change({ [paths.answers]: notFoundRoute })
+  press(saveButton('Your room'))
+  await screen.findByText(en.lessonResults.notFound)
+  expect(unloadPrevented()).toBe(false)
+  unknown = () => new Promise<Response>(() => undefined)
+  fireEvent.click(screen.getByRole('link', { name: 'Back: Lessons' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+const town = entry('i3', 'Your town', {
+  comment: 'Town comment.',
+  commentedAt: '2026-12-05T10:00:00Z',
+})
+
+test('[web-course-students/R8-S13] A new answer under an open editor keeps the draft', async () => {
+  backend({
+    [paths.answers]: json([room, day]),
+    [put('i1')]: noContent,
+    [putComment('i2')]: () => new Promise<Response>(() => undefined),
+  })
+  await open()
+  press(addComment('Your day'))
+  type('Your day', 'My draft')
+  change({
+    [paths.answers]: json([
+      roomRight,
+      entry('i2', 'Your day', { submittedAt: LATER }),
+    ]),
+  })
+  press(correct('Your room'))
+  await saved('Your room')
+  expect(alerts('Your day')).toEqual([review.answerChanged])
+  expect(field('Your day').value).toBe('My draft')
+  expect(document.activeElement).toBe(correct('Your room'))
+  press(saveButton('Your day'))
+  expect(sent('PUT', commentUrl('i2'))).toEqual([
+    JSON.stringify({ text: 'My draft', submittedAt: LATER }),
+  ])
+})
+
+test('[web-course-students/R8-S13] A removed comment finds another answer', async () => {
+  backend({
+    [paths.answers]: json([room, town]),
+    [removeComment('i3')]: noContent,
+  })
+  await open()
+  change({
+    [paths.answers]: json([
+      room,
+      entry('i3', 'Your town', { submittedAt: LATER }),
+    ]),
+  })
+  press(removeButton('Your town'))
+  press(confirmRemove())
+  await waitFor(() =>
+    expect(alerts('Your town')).toEqual([review.answerChanged]),
+  )
+  await waitFor(() =>
+    expect(disabledByAria(addComment('Your town'))).toBeNull(),
+  )
+  expect(status('Your town')).toBe('')
+  await waitForFocus(addComment('Your town'))
+})
+
+test.each([['on a button of another row'], ['in the field']])(
+  '[web-course-students/R8-S13] A re-read drops a row with a draft, focus %s',
+  async (focus) => {
+    const reread = held()
+    backend({ [put('i1')]: noContent })
+    await open()
+    press(addComment('Your day'))
+    type('Your day', 'My draft')
+    change({ [paths.answers]: reread.route })
+    press(correct('Your room'))
+    await waitFor(() => expect(reread.calls()).toBe(1))
+    if (focus === 'in the field') field('Your day').focus()
+    await reread.answer(json([roomRight]))
+    await saved('Your room')
+    expect(screen.queryByRole('heading', { name: 'Your day' })).toBeNull()
+    expect(pageAlerts()).toEqual([review.answerGone])
+    expect(unloadPrevented()).toBe(false)
+    if (focus === 'in the field') await waitForFocus(h1())
+    else expect(document.activeElement).toBe(correct('Your room'))
+    unknown = () => new Promise<Response>(() => undefined)
+    fireEvent.click(backLink())
+    expect(screen.queryByRole('dialog')).toBeNull()
+  },
+)
+
+test('[web-course-students/R8-S13] A focused "Remove comment" that a re-read removes passes focus to "Add comment"', async () => {
+  const reread = held()
+  backend({ [paths.answers]: json([room, town]), [put('i1')]: noContent })
+  await open()
+  change({ [paths.answers]: reread.route })
+  press(correct('Your room'))
+  await waitFor(() => expect(reread.calls()).toBe(1))
+  removeButton('Your town').focus()
+  await reread.answer(json([roomRight, entry('i3', 'Your town')]))
+  await saved('Your room')
+  await waitForFocus(addComment('Your town'))
+})
+
+test('[web-course-students/R8-S13] A focused editor that a later read closes passes focus to "Edit comment"', async () => {
+  const withComment = entry('i2', 'Your day', {
+    comment: 'My draft',
+    commentedAt: '2026-12-06T10:00:00Z',
+  })
+  const later = held()
+  backend({ [put('i1')]: noContent, [putComment('i2')]: noContent })
+  await open()
+  press(addComment('Your day'))
+  type('Your day', 'My draft')
+  change({ [paths.answers]: failing })
+  press(saveButton('Your day'))
+  await waitFor(() => expect(alerts('Your day')).toEqual([review.reloadFailed]))
+  change({ [paths.answers]: later.route })
+  press(correct('Your room'))
+  await waitFor(() => expect(later.calls()).toBe(1))
+  field('Your day').focus()
+  await later.answer(json([roomRight, withComment]))
+  await saved('Your room')
+  noField('Your day')
+  await waitForFocus(editComment('Your day'))
 })

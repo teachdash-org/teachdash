@@ -639,15 +639,18 @@ test.describe('R5 the page opens', () => {
       const firstMain = regions.indexOf('main')
       const lastMain = regions.lastIndexOf('main')
       // the page's own controls: the back link, or the back button, then the link of the
-      // list to check, then the verdict buttons of the unchecked item, and nothing more
+      // list to check, then the controls of each item, and nothing more
       expect(
         stops.filter((stop) => stop.region === 'main').map((s) => s.name),
         where,
       ).toEqual([
         'Back: Anna Smith',
         'Describe your room: Greetings',
+        'Add comment: Cats',
+        'Add comment: Dogs',
         'Mark correct: Describe your room',
         'Mark not correct: Describe your room',
+        'Add comment: Describe your room',
       ])
       expect(firstMain, where).toBeGreaterThan(0)
       // the frame's controls first; the rail (wide) too; the tab bar (narrow) last
@@ -783,10 +786,14 @@ test.describe('R6 the result of each item', () => {
     await expect(dogRows.first()).toContainText('dog')
     await expect(dogsSection).not.toContainText('Right answer')
 
-    // read-only: no form, input or button among the items
+    // no form and no input; neither item has a verdict button, and the only button under
+    // each is "Add comment"
     await expect(
-      page.locator('main form, main input, main button, main textarea'),
+      page.locator('main form, main input, main textarea'),
     ).toHaveCount(0)
+    await expect(catsSection.getByRole('button')).toHaveText(['Add comment'])
+    await expect(dogsSection.getByRole('button')).toHaveText(['Add comment'])
+    await expect(page.locator('main button')).toHaveCount(2)
   })
 
   test('[web-course-students/R6-S2] A type with no AnswerResult shows the heading and the result line only', async ({
@@ -820,14 +827,15 @@ test.describe('R6 the result of each item', () => {
       'Describe your room',
     )
     await expect(free.locator('p')).toHaveText(['Waiting for the teacher'])
-    // nothing else but the verdict buttons (R7): no answer text, no "cannot be shown" line,
-    // no other control, no list
+    // nothing else but the controls of R7 and R8: no answer text, no "cannot be shown"
+    // line, no other control, no list
     await expect(free.getByRole('button')).toHaveText([
       'Mark correct',
       'Mark not correct',
+      'Add comment',
     ])
     await expect(free).toHaveText(
-      /^Describe your room\s*Waiting for the teacher\s*Mark correct\s*Mark not correct$/,
+      /^Describe your room\s*Waiting for the teacher\s*Mark correct\s*Mark not correct\s*Add comment$/,
     )
     await expect(
       free.locator('input, textarea, a, ul, ol, li, form'),
@@ -1822,23 +1830,31 @@ test.describe('R6 the data cases and the content language', () => {
     )
     await openResults(page, seed)
     await expectCats(itemOf(page, 'Cats'))
+    // the comment is shown with its date (R8)
+    const cats = itemOf(page, 'Cats')
+    await expect(cats.getByText('Check the spelling')).toBeVisible()
+    await expect(cats.getByText('Comment from December 1, 2026')).toBeVisible()
     const text = await main(page).innerText()
+    // no date but the comment's: the result line has no date line
     for (const hidden of [
-      'Check the spelling',
       'oldanswerzz',
       'prevgapzz',
-      '2026',
-      'Dec',
+      'December 2',
+      'Checked by your teacher',
+      'Comment from your teacher',
     ]) {
       expect(text, hidden).not.toContain(hidden)
     }
     expect(text.toLowerCase()).not.toContain('changed')
-    // `checkedAt` is set: the three verdict buttons (R7), and no other control
+    await expect(cats.locator('p').first()).toHaveText('Not correct')
+    // `checkedAt` is set: the three verdict buttons (R7) and the comment's (R8), no more
     const items = page.locator('main section')
     await expect(items.getByRole('button')).toHaveText([
       'Mark correct',
       'Mark not correct',
       'Take back verdict',
+      'Edit comment',
+      'Remove comment',
     ])
     await expect(items.getByRole('textbox')).toHaveCount(0)
     await expect(items.getByRole('radio')).toHaveCount(0)
@@ -1888,8 +1904,11 @@ test.describe('R6 the data cases and the content language', () => {
         en.studentLesson.result.wrong,
       ])
       await expect(section.getByRole('list')).toHaveCount(0)
+      // and the comment's button (R8), nothing else
       await expect(section).toHaveText(
-        new RegExp(`^${title}\\s*${en.studentLesson.result.wrong}$`),
+        new RegExp(
+          `^${title}\\s*${en.studentLesson.result.wrong}\\s*Add comment$`,
+        ),
       )
     }
     await expect(main(page).getByRole('alert')).toHaveCount(0)

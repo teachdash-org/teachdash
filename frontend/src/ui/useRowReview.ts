@@ -9,6 +9,10 @@ export type RowProblem =
   | { kind: 'error' }
   | { kind: 'reload'; after: 'saved' | 'changed' | 'gone'; control: string }
 
+// How an action ended: its write saved and the answers read again, saved and not read again,
+// or anything else (refused, failed, or a press while the row was busy).
+export type Outcome = 'saved' | 'unread' | 'other'
+
 // The state of one row's review actions (web-course-students R7, R8): one request at a time
 // per row, pending until the re-read it started ends. A control is named by a string, which
 // the row resolves to an element when focus is to go there.
@@ -28,6 +32,8 @@ export function useRowReview({
   const [saved, setSaved] = useState(false)
   const [newAnswer, setNewAnswer] = useState(false)
   const [problem, setProblem] = useState<RowProblem | null>(null)
+  // The control of the last action: its failure shows below it.
+  const [last, setLast] = useState<string | null>(null)
   // Where focus goes once "Try again" has removed itself; a new object for every request.
   const [focusRequest, setFocusRequest] = useState<{
     control: string
@@ -42,13 +48,19 @@ export function useRowReview({
   // Every refusal and failure reads as the generic error (R7-S8, R7-S10).
   const failed: RowProblem = { kind: 'error' }
 
-  const write = async (control: string, send: () => Promise<void>) => {
+  const write = async (
+    control: string,
+    send: () => Promise<void>,
+    refused?: (failure: unknown) => boolean,
+  ): Promise<Outcome> => {
     try {
       await send()
     } catch (failure) {
       const status = failure instanceof ApiError ? failure.status : undefined
       // The session-ended flow is the API client's: the row says nothing.
-      if (status === 401) return
+      if (status === 401) return 'other'
+      // A refusal the control shows itself: nothing is read again.
+      if (refused?.(failure)) return 'other'
       if (
         failure instanceof ApiError &&
         status === 409 &&
@@ -70,25 +82,35 @@ export function useRowReview({
       } else {
         setProblem(failed)
       }
-      return
+      return 'other'
     }
     const outcome = await reread()
-    if (outcome === 'ok') setSaved(true)
+    if (outcome === 'ok') {
+      setSaved(true)
+      return 'saved'
+    }
     if (outcome === 'failed') {
       setProblem({ kind: 'reload', after: 'saved', control })
+      return 'unread'
     }
+    return 'other'
   }
 
   // A press while the row is busy sends nothing.
-  const run = async (control: string, send: () => Promise<void>) => {
-    if (running.current) return
+  const run = async (
+    control: string,
+    send: () => Promise<void>,
+    refused?: (failure: unknown) => boolean,
+  ): Promise<Outcome> => {
+    if (running.current) return 'other'
     running.current = true
+    setLast(control)
     setBusy('write')
     setSaved(false)
     setNewAnswer(false)
     setProblem(null)
     try {
-      await write(control, send)
+      return await write(control, send, refused)
     } finally {
       running.current = false
       setBusy(null)
@@ -116,7 +138,17 @@ export function useRowReview({
     setFocusRequest({ control: after === 'changed' ? 'heading' : control })
   }
 
+  // The next action of the row that sends nothing (the editor, the dialog) clears its
+  // messages; a reload alert stays, as its "Try again" is still needed.
+  const dismiss = () => {
+    setSaved(false)
+    setNewAnswer(false)
+    setProblem((current) => (current?.kind === 'reload' ? current : null))
+  }
+
   return {
+    last,
+    dismiss,
     pending: busy !== null,
     writing: busy === 'write',
     saved,

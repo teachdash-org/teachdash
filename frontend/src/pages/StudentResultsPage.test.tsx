@@ -561,7 +561,7 @@ test('[web-course-students/R6-S7] A failing or malformed item keeps its heading 
     const section = screen.getByRole('heading', { level: 2, name: title })
       .parentElement as HTMLElement
     expect(within(section).queryByRole('list')).toBeNull()
-    expect(section.textContent).toBe(`${title}Not correct`)
+    expect(section.textContent).toBe(`${title}Not correctAdd comment`)
   }
   for (const title of ['Marks null', 'Answer odd']) {
     const section = screen.getByRole('heading', { level: 2, name: title })

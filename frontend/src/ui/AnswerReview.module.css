@@ -1,4 +1,5 @@
-/* The review controls of one answered item. An empty status line takes no space. */
-.review > :not(:first-child):not(:empty) {
+/* The review controls of one answered item. An empty status line takes no space, also before
+   the first control of an item with no verdict buttons. */
+.review > :not(:empty) ~ :not(:empty) {
   margin-block-start: var(--space-group);
 }

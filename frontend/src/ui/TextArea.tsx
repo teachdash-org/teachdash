@@ -9,6 +9,7 @@ import { FieldError } from './FieldError'
 // shown elsewhere (a `FieldErrors` list, given as `children`, which stands under the hint).
 export function TextArea({
   label,
+  ariaLabel,
   value,
   onChange,
   rows = 12,
@@ -26,6 +27,8 @@ export function TextArea({
   children,
 }: {
   label: string
+  // The accessible name where the page has several such fields; it starts with the label.
+  ariaLabel?: string
   value: string
   onChange: (value: string) => void
   rows?: number
@@ -75,6 +78,7 @@ export function TextArea({
         id={id}
         className={`${styles.input} ${styles.textarea} ${marked ? styles.invalid : ''}`}
         rows={rows}
+        aria-label={ariaLabel}
         value={value}
         lang={lang}
         disabled={disabled}

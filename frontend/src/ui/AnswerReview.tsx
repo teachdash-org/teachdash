@@ -10,6 +10,7 @@ import type { ReRead } from '../pages/useStudentResults'
 import styles from './AnswerReview.module.css'
 import { Button } from './Button'
 import { ButtonRow } from './ButtonRow'
+import { CommentReview } from './CommentReview'
 import { ErrorWithRetry } from './ErrorWithRetry'
 import { focusUnmoved } from './focusUnmoved'
 import { answerAnchor } from './itemHeading'
@@ -19,17 +20,26 @@ import { useRowReview } from './useRowReview'
 
 export type Verdict = 'correct' | 'wrong'
 
-// The teacher's review of one answered item (web-course-students R7): the verdict buttons,
-// the row's status line and its alerts. Focus on a control of the row that a re-read removes
-// goes to "Mark correct", else to the item's heading, never to <body>.
+// Where focus was in the row: decides where it goes when a re-read removes that element.
+type Area = 'verdict' | 'comment' | 'other'
+
+// The teacher's review of one answered item (web-course-students R7, R8): the verdict buttons,
+// the comment, the row's status line and its alerts. Focus on a control of the row that a
+// re-read removes goes to "Mark correct" (a verdict control) or to "Add comment" or "Edit
+// comment" (a comment control), else to the item's heading, never to <body>.
 export function AnswerReview({
   itemId,
   title,
   verdictable,
   checked,
   submittedAt,
+  comment,
+  commentedAt,
   onMark,
   onTakeBack,
+  onSaveComment,
+  onRemoveComment,
+  onUnsaved,
   reread,
   onAct,
   expectGone,
@@ -42,8 +52,14 @@ export function AnswerReview({
   // It has a verdict of the teacher.
   checked: boolean
   submittedAt: string
+  comment: string | null
+  commentedAt: string | null
   onMark: (result: Verdict) => Promise<void>
   onTakeBack: () => Promise<void>
+  onSaveComment: (text: string) => Promise<void>
+  onRemoveComment: () => Promise<void>
+  // Whether the row holds typed text that leaving would lose.
+  onUnsaved: (itemId: string, unsaved: boolean) => void
   reread: () => Promise<ReRead>
   // The element the page keeps in its place in the window while the list above changes.
   onAct: (anchor: HTMLElement) => void
@@ -55,8 +71,14 @@ export function AnswerReview({
   const markCorrect = useRef<HTMLButtonElement>(null)
   const markWrong = useRef<HTMLButtonElement>(null)
   const takeBack = useRef<HTMLButtonElement>(null)
+  const addComment = useRef<HTMLButtonElement>(null)
+  const editComment = useRef<HTMLButtonElement>(null)
+  const removeComment = useRef<HTMLButtonElement>(null)
+  const saveComment = useRef<HTMLButtonElement>(null)
+  const verdictArea = useRef<HTMLDivElement>(null)
+  const commentArea = useRef<HTMLDivElement>(null)
   // The element of the item that has, or last had, focus.
-  const focused = useRef<Element>(null)
+  const focused = useRef<{ element: Element; area: Area }>(null)
   const handled = useRef<object>(null)
 
   // The whole item counts, also what the type draws above these controls.
@@ -64,14 +86,28 @@ export function AnswerReview({
     const row = box.current?.closest('section') ?? box.current
     if (!row) return
     const enter = (event: Event) => {
-      focused.current = event.target as Element
+      const element = event.target as Element
+      // A dialog of the row gives focus back itself.
+      if (element.closest('dialog')) return
+      focused.current = {
+        element,
+        area: verdictArea.current?.contains(element)
+          ? 'verdict'
+          : commentArea.current?.contains(element)
+            ? 'comment'
+            : 'other',
+      }
     }
     const leave = (event: Event) => {
       const target = event.target as Element
       // Forget an element the person left. A removed one loses focus too, so look after
       // the commit: it is still in the page only if it was left.
       queueMicrotask(() => {
-        if (target.isConnected && document.activeElement !== target) {
+        if (
+          focused.current?.element === target &&
+          target.isConnected &&
+          document.activeElement !== target
+        ) {
           focused.current = null
         }
       })
@@ -90,6 +126,25 @@ export function AnswerReview({
     if (button.current) button.current.focus({ preventScroll: true })
     else focusHeading()
   }
+  // The first of these that is on the page, scrolled into view if it must be.
+  const focusComment = (...buttons: RefObject<HTMLButtonElement | null>[]) => {
+    const found = buttons.find((button) => button.current)
+    if (found) found.current?.focus()
+    else focusHeading()
+  }
+
+  // Focus on an element that the last commit removed, if the person did not move it.
+  const keepFocus = (only?: Area) => {
+    const last = focused.current
+    if (!last || last.element.isConnected) return
+    if (only && last.area !== only) return
+    focused.current = null
+    const active = document.activeElement
+    if (active && active !== document.body) return
+    if (last.area === 'verdict') focusButton(markCorrect)
+    else if (last.area === 'comment') focusComment(editComment, addComment)
+    else focusHeading()
+  }
 
   useLayoutEffect(() => {
     const wanted = review.focusRequest
@@ -100,14 +155,14 @@ export function AnswerReview({
         else if (wanted.control === 'wrong') focusButton(markWrong)
         else if (wanted.control === 'takeBack') {
           focusButton(takeBack.current ? takeBack : markCorrect)
+        } else if (wanted.control === 'save') {
+          focusComment(editComment, saveComment, addComment)
+        } else if (wanted.control === 'remove') {
+          focusComment(addComment, removeComment)
         } else focusHeading()
       }
     }
-    const last = focused.current
-    if (!last || last.isConnected) return
-    focused.current = null
-    const active = document.activeElement
-    if (!active || active === document.body) focusButton(markCorrect)
+    keepFocus()
   })
 
   // Safari focuses no pressed button: take focus, and keep it on a pending one.
@@ -134,51 +189,8 @@ export function AnswerReview({
   }
 
   const { problem } = review
-  return (
-    <div ref={box} className={styles.review}>
-      {verdictable ? (
-        <ButtonRow flush>
-          <Button
-            ref={markCorrect}
-            variant="secondary"
-            ariaLabel={t('lessonResults.review.markCorrectFor', { title })}
-            ariaDisabled={review.pending}
-            onMouseDown={holdFocus}
-            onClick={(event) => act(event, 'correct', () => onMark('correct'))}
-          >
-            {t('lessonResults.review.markCorrect')}
-          </Button>
-          <Button
-            ref={markWrong}
-            variant="secondary"
-            ariaLabel={t('lessonResults.review.markWrongFor', { title })}
-            ariaDisabled={review.pending}
-            onMouseDown={holdFocus}
-            onClick={(event) => act(event, 'wrong', () => onMark('wrong'))}
-          >
-            {t('lessonResults.review.markWrong')}
-          </Button>
-          {checked ? (
-            <Button
-              ref={takeBack}
-              variant="muted"
-              ariaLabel={t('lessonResults.review.takeBackFor', { title })}
-              ariaDisabled={review.pending}
-              onMouseDown={holdFocus}
-              onClick={(event) => act(event, 'takeBack', onTakeBack)}
-            >
-              {t('lessonResults.review.takeBack')}
-            </Button>
-          ) : null}
-        </ButtonRow>
-      ) : null}
-      <Text live noMargin>
-        {review.writing
-          ? t('lessonResults.review.saving')
-          : review.saved && !review.newAnswer
-            ? t('lessonResults.review.saved')
-            : null}
-      </Text>
+  const alerts = (
+    <>
       {review.newAnswer ? (
         <StatusMessage tone="danger">
           {t('lessonResults.review.answerChanged')}
@@ -206,6 +218,84 @@ export function AnswerReview({
           }}
         />
       ) : null}
+    </>
+  )
+  // A failure shows below the control that failed.
+  const belowComment = review.last === 'save' || review.last === 'remove'
+  return (
+    <div ref={box} className={styles.review}>
+      {verdictable ? (
+        <div ref={verdictArea}>
+          <ButtonRow flush>
+            <Button
+              ref={markCorrect}
+              variant="secondary"
+              ariaLabel={t('lessonResults.review.markCorrectFor', { title })}
+              ariaDisabled={review.pending}
+              onMouseDown={holdFocus}
+              onClick={(event) =>
+                act(event, 'correct', () => onMark('correct'))
+              }
+            >
+              {t('lessonResults.review.markCorrect')}
+            </Button>
+            <Button
+              ref={markWrong}
+              variant="secondary"
+              ariaLabel={t('lessonResults.review.markWrongFor', { title })}
+              ariaDisabled={review.pending}
+              onMouseDown={holdFocus}
+              onClick={(event) => act(event, 'wrong', () => onMark('wrong'))}
+            >
+              {t('lessonResults.review.markWrong')}
+            </Button>
+            {checked ? (
+              <Button
+                ref={takeBack}
+                variant="muted"
+                ariaLabel={t('lessonResults.review.takeBackFor', { title })}
+                ariaDisabled={review.pending}
+                onMouseDown={holdFocus}
+                onClick={(event) => act(event, 'takeBack', onTakeBack)}
+              >
+                {t('lessonResults.review.takeBack')}
+              </Button>
+            ) : null}
+          </ButtonRow>
+        </div>
+      ) : null}
+      <Text live noMargin>
+        {review.writing
+          ? t('lessonResults.review.saving')
+          : review.saved && !review.newAnswer
+            ? t('lessonResults.review.saved')
+            : null}
+      </Text>
+      {belowComment ? null : alerts}
+      <div ref={commentArea}>
+        <CommentReview
+          itemId={itemId}
+          title={title}
+          comment={comment}
+          commentedAt={commentedAt}
+          submittedAt={submittedAt}
+          review={review}
+          addRef={addComment}
+          editRef={editComment}
+          removeRef={removeComment}
+          saveRef={saveComment}
+          onSave={onSaveComment}
+          onRemove={onRemoveComment}
+          // The buttons of the comment may go away: the block's place is kept.
+          onAct={() => {
+            if (box.current) onAct(box.current)
+          }}
+          onUnsaved={onUnsaved}
+          // The editor closes without a render of this component.
+          onCommit={() => keepFocus('comment')}
+        />
+      </div>
+      {belowComment ? alerts : null}
     </div>
   )
 }

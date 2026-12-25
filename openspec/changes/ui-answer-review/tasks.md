@@ -59,13 +59,13 @@ before the first group. Each slice aims at an agent context under about 150k.
 
 ## 3. Comments (R8)
 
-- [ ] 3.1 The API writes of the comment; `TeacherComment` label; the comment block and editor with
+- [x] 3.1 The API writes of the comment; `TeacherComment` label; the comment block and editor with
   the counter, field errors, pending, re-read behaviour and focus; `TextArea` accessible name and
   the row's names (D24).
-- [ ] 3.2 The remove dialog; the discard dialog (`DiscardChangesDialog` `body`); the leave guard,
+- [x] 3.2 The remove dialog; the discard dialog (`DiscardChangesDialog` `body`); the leave guard,
   `BackLink` `onClick`, the title-bar back button and the list links; the comment keys in both
   languages.
-- [ ] 3.3 Tests (Vitest): R8-S1 to R8-S11 and R8-S13; the parts left from 2.2 (R7-S1, S2, S9,
+- [x] 3.3 Tests (Vitest): R8-S1 to R8-S11 and R8-S13; the parts left from 2.2 (R7-S1, S2, S9,
   S11). Playwright: R8-S12; R9-S9 complete; the draft clauses of R9-S6 and R9-S8; the comment
   parts of R6-S1, S2, S6 and of the R5-S14 Tab order. Run lint,
   format check, unit tests, build, `scripts/check-scenario-coverage.sh` and `answerReview`,

@@ -9,7 +9,10 @@ import { csrfHeaders, loginContext, loginInUi } from './accounts'
 import { settle } from './layout'
 import {
   closeLessonForStudent,
+  greetings,
+  lessonUrl,
   notHidden,
+  putAnswer,
   putTextAnswer,
   seedStudent,
   teacherReview,
@@ -214,6 +217,16 @@ for (const how of ['a click', 'Enter'] as const) {
     const seed = await twoLessons({ page, playwright, baseURL })
     await openResults(page, seed, 1)
     await expect(itemHeading(page, 'Dinner')).toBeVisible()
+    // typed, unsaved text in another row
+    await page
+      .getByRole('button', { name: 'Add comment: Breakfast', exact: true })
+      .click()
+    const draft = page.getByRole('textbox', {
+      name: 'Comment: Breakfast',
+      exact: true,
+    })
+    await draft.fill('Half a thought')
+    await page.evaluate(() => window.scrollTo(0, 0))
     await settle(page)
     await expect(itemHeading(page, 'Dinner')).not.toBeInViewport()
 
@@ -234,6 +247,7 @@ for (const how of ['a click', 'Enter'] as const) {
     await settle(page)
     expect(requests).toEqual([])
     await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(draft).toHaveValue('Half a thought')
   })
 }
 
@@ -326,6 +340,14 @@ test('[web-course-students/R9-S8] A new tab and a pasted address show the item a
   // WebKit opens no tab on a modified click
   if (browserName !== 'webkit') {
     await openResults(page, seed, 0)
+    // typed, unsaved text on the first page
+    await page
+      .getByRole('button', { name: 'Add comment: Describe your room' })
+      .click()
+    const draft = page.getByRole('textbox', {
+      name: 'Comment: Describe your room',
+    })
+    await draft.fill('Half a thought')
     const link = page.getByRole('link', { name: 'Food diary: Food' })
     const opened = page.context().waitForEvent('page')
     await link.click({ modifiers: ['ControlOrMeta'] })
@@ -335,7 +357,10 @@ test('[web-course-students/R9-S8] A new tab and a pasted address show the item a
     await expect(page).toHaveURL(resultsUrl(seed, 0))
     await expect(itemHeading(page, 'Describe your room')).toBeVisible()
     await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(draft).toHaveValue('Half a thought')
     await tab.close()
+    // leaving the first page by its address now would ask the browser's question
+    page.once('dialog', (dialog) => void dialog.accept())
   }
 
   await page.goto(entryUrl(seed, 1, 1))
@@ -429,9 +454,97 @@ test('[web-course-students/R9-S9] The list follows the verdicts and the acted ro
   await expect(entries).toHaveCount(2)
   await expect(count(2)).toBeVisible()
 
+  // a comment changes neither entry
+  await action('Second', 'Add comment').click()
+  await page
+    .getByRole('textbox', { name: 'Comment: Second', exact: true })
+    .fill('Nearly.')
+  await action('Second', 'Save').click()
+  await expect(rowOf('Second').getByRole('status')).toHaveText('Saved.')
+  await expect(rowOf('Second').getByText('Nearly.')).toBeVisible()
+  await expect(entries).toHaveCount(2)
+  await expect(count(2)).toBeVisible()
+
   await pressKeepingPlace('Second', 'Mark not correct')
   await expect(count(1)).toBeVisible()
   await pressKeepingPlace('First', 'Mark correct')
   await expect(section.getByText('Nothing to check.')).toBeVisible()
   await expect(entries).toHaveCount(0)
+})
+
+test('[web-course-students/R8-S12] A comment goes from the teacher to the student', async ({
+  page,
+  playwright,
+  baseURL,
+}: Fixtures) => {
+  const seed = await seedStudent(page, playwright, baseURL, [greetings], {
+    studentName: 'Anna Smith',
+  })
+  // the gap-fill item stands after the theory item
+  const [, itemId] = seed.lessons[0].itemIds
+  await putAnswer(page, seed, 0, itemId, ['kitty', 'dog', 'mat'])
+  const title = 'Colours'
+
+  const asStudent = async () => {
+    await page.context().clearCookies()
+    await loginInUi(page, seed.student, /\/student$/)
+    await page.goto(lessonUrl(seed))
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  }
+  const review = async () => {
+    await asTeacher(page, seed)
+    await openResults(page, seed, 0)
+  }
+  const button = (name: string) =>
+    page.getByRole('button', { name: `${name}: ${title}`, exact: true })
+  const field = () =>
+    page.getByRole('textbox', { name: `Comment: ${title}`, exact: true })
+  const status = () =>
+    page
+      .locator('main section', { has: itemHeading(page, title) })
+      .getByRole('status')
+  const save = async (text: string) => {
+    await field().fill(text)
+    await button('Save').click()
+    await expect(status()).toHaveText('Saved.')
+    await expect(field()).toHaveCount(0)
+  }
+  // the student reads this text under "Comment from your teacher", line breaks kept
+  const expectForStudent = async (text: string) => {
+    await asStudent()
+    await expect(page.getByText(/Comment from your teacher/)).toBeVisible()
+    await expect(page.getByText(text)).toHaveText(text, {
+      useInnerText: true,
+    })
+  }
+  const expectForTeacher = async (text: string) => {
+    await review()
+    await expect(page.getByText(text)).toHaveText(text, {
+      useInnerText: true,
+    })
+  }
+
+  await review()
+  await button('Add comment').click()
+  await save('Good work.\nMind the second word.')
+  await expectForTeacher('Good work.\nMind the second word.')
+  await expectForStudent('Good work.\nMind the second word.')
+
+  await review()
+  await button('Edit comment').click()
+  await save('Better now.\nWell done.')
+  await expectForTeacher('Better now.\nWell done.')
+  await expectForStudent('Better now.\nWell done.')
+
+  await review()
+  await button('Remove comment').click()
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Remove comment' })
+    .click()
+  await expect(status()).toHaveText('Saved.')
+  await expect(button('Add comment')).toBeFocused()
+  await asStudent()
+  await expect(page.getByText(/Comment from your teacher/)).toHaveCount(0)
+  await expect(page.getByText('Well done.')).toHaveCount(0)
 })

@@ -106,13 +106,19 @@ export async function listUncheckedAnswers(
   return (await getList(path, signal)).map(toUnchecked)
 }
 
-const verdictPath = (
+const answerPath = (
   courseId: string,
   studentId: string,
   lessonId: string,
   itemId: string,
 ) =>
-  `${studentPath(courseId, studentId)}/lessons/${encodeURIComponent(lessonId)}/items/${encodeURIComponent(itemId)}/answer/verdict`
+  `${studentPath(courseId, studentId)}/lessons/${encodeURIComponent(lessonId)}/items/${encodeURIComponent(itemId)}/answer`
+
+const verdictPath = (...of: Parameters<typeof answerPath>) =>
+  `${answerPath(...of)}/verdict`
+
+const commentPath = (...of: Parameters<typeof answerPath>) =>
+  `${answerPath(...of)}/comment`
 
 // Sets the teacher's verdict on an answer (`answers` R10). `submittedAt` is the value as it
 // was read: an answer sent since is refused with 409 `ANSWER_CHANGED`.
@@ -136,6 +142,32 @@ export async function takeBackVerdict(
   itemId: string,
 ): Promise<void> {
   await apiRequest(verdictPath(courseId, studentId, lessonId, itemId), {
+    method: 'DELETE',
+  })
+}
+
+// Sets the teacher's comment on an answer (`answers` R12), the text as typed. An answer sent
+// since `submittedAt` is refused with 409 `ANSWER_CHANGED`.
+export async function saveComment(
+  courseId: string,
+  studentId: string,
+  lessonId: string,
+  itemId: string,
+  comment: { text: string; submittedAt: string },
+): Promise<void> {
+  await apiRequest(commentPath(courseId, studentId, lessonId, itemId), {
+    method: 'PUT',
+    body: { text: comment.text, submittedAt: comment.submittedAt },
+  })
+}
+
+export async function removeComment(
+  courseId: string,
+  studentId: string,
+  lessonId: string,
+  itemId: string,
+): Promise<void> {
+  await apiRequest(commentPath(courseId, studentId, lessonId, itemId), {
     method: 'DELETE',
   })
 }

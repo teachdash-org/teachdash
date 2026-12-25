@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -13,6 +14,8 @@ import {
   useParams,
 } from 'react-router'
 import {
+  removeComment,
+  saveComment,
   setVerdict,
   takeBackVerdict,
   UNCHECKED_CAP,
@@ -27,13 +30,18 @@ import { BackLink } from '../ui/BackLink'
 import { ErrorWithRetry } from '../ui/ErrorWithRetry'
 import { focusUnmoved } from '../ui/focusUnmoved'
 import { answerAnchor, itemHeading } from '../ui/itemHeading'
-import { isPlainClick } from '../ui/LeaveGuard'
+import {
+  isPlainClick,
+  useLeaveGuard,
+  useLeaveGuardRegistration,
+} from '../ui/LeaveGuard'
 import { Page, PageIntro } from '../ui/Page'
 import { StatusMessage } from '../ui/StatusMessage'
 import { Text } from '../ui/Text'
 import { TextLink } from '../ui/TextLink'
 import { TitleBar } from '../ui/TitleBar'
 import { ToCheckList } from '../ui/ToCheckList'
+import { DiscardChangesDialog } from './ItemDialogs'
 import { ownLinkState } from './linkState'
 import { useStudentResults } from './useStudentResults'
 
@@ -96,6 +104,14 @@ function Results({
   // The control of the row last acted on, and where it stood just before a re-read's change.
   const acted = useRef<HTMLElement>(null)
   const held = useRef<{ element: HTMLElement; top: number }>(null)
+  // The rows with typed text that leaving would lose.
+  const drafts = useRef(new Set<string>())
+  const [unsaved, setUnsaved] = useState(false)
+  const onUnsaved = useCallback((itemId: string, dirty: boolean) => {
+    if (dirty) drafts.current.add(itemId)
+    else drafts.current.delete(itemId)
+    setUnsaved(drafts.current.size > 0)
+  }, [])
   // The rows on the page, and those whose write found no answer.
   const shown = useRef<string[]>([])
   const awaited = useRef(new Set<string>())
@@ -117,9 +133,11 @@ function Results({
       const inRow = row?.contains(document.activeElement) ?? false
       const expected = awaited.current.delete(itemId)
       // Nothing of the teacher's is lost with any other row: it goes without a message.
-      if (!inRow && !expected) continue
+      if (!inRow && !expected && !drafts.current.has(itemId)) continue
       setAnswerGone(true)
-      if (inRow || focusUnmoved(null)) setGoneFocus((count) => count + 1)
+      if (inRow || (expected && focusUnmoved(null))) {
+        setGoneFocus((count) => count + 1)
+      }
     }
   }, [])
   const results = useStudentResults(courseId, studentId, lessonId, beforeApply)
@@ -175,24 +193,50 @@ function Results({
   // failed), so the items carry no `lang` of their own.
   const lang = results.contentLanguage ?? ''
 
+  // Leaving inside the app, or closing the tab, asks while typed text would be lost; the
+  // not-found state shows none, so leaving it asks nothing (D23).
+  const guard = useLeaveGuard()
+  const [leaving, setLeaving] = useState<{
+    proceed: () => void
+    opener: HTMLElement | null
+  } | null>(null)
+  // Runs once the dialog has closed and given its focus back.
+  const confirmed = useRef<() => void>(null)
+  useLeaveGuardRegistration(unsaved && !notFound, (proceed, opener) =>
+    setLeaving({ proceed, opener }),
+  )
+  useEffect(() => {
+    const proceed = confirmed.current
+    if (leaving || !proceed) return
+    confirmed.current = null
+    proceed()
+  }, [leaving])
+  const toStudent = () => void navigate(studentHref)
+
   const toCheckEntry = (answer: UncheckedAnswer) => {
     const anchor = answerAnchor(answer.itemId)
     const here = answer.lessonId === lessonId
+    const to = `${studentHref}/lessons/${encodeURIComponent(answer.lessonId)}#${anchor}`
+    const state = {
+      lessonTitle: answer.lessonTitle,
+      ...(studentName ? { studentName } : {}),
+      userId,
+    }
     return {
       key: `${answer.lessonId}/${answer.itemId}`,
       item: itemHeading(answer.itemType, answer.itemTitle, t),
       lesson: answer.lessonTitle,
       submittedAt: answer.submittedAt,
-      to: `${studentHref}/lessons/${encodeURIComponent(answer.lessonId)}#${anchor}`,
-      state: {
-        lessonTitle: answer.lessonTitle,
-        ...(studentName ? { studentName } : {}),
-        userId,
-      },
+      to,
+      state,
       // An item of this page is shown in place: no navigation and no history entry. A
       // modified click stays the browser's.
       onClick: (event: MouseEvent<HTMLAnchorElement>) => {
-        if (!here || !isPlainClick(event)) return
+        if (!here) {
+          guard.guardClick(event, () => void navigate(to, { state }))
+          return
+        }
+        if (!isPlainClick(event)) return
         event.preventDefault()
         showAnswer(anchor, true)
       },
@@ -202,7 +246,10 @@ function Results({
   return (
     <Page layout="lesson">
       {wide ? (
-        <BackLink to={studentHref}>
+        <BackLink
+          to={studentHref}
+          onClick={(event) => void guard.guardClick(event, toStudent)}
+        >
           {studentName
             ? t('lessonResults.back', { name: studentName })
             : t('lessonResults.backFallback')}
@@ -217,7 +264,8 @@ function Results({
             ? undefined
             : {
                 label: parent,
-                onClick: () => void navigate(studentHref),
+                onClick: (event: MouseEvent<HTMLButtonElement>) =>
+                  guard.leave(toStudent, event.currentTarget),
                 avoidBelow: intro,
               }
         }
@@ -281,6 +329,18 @@ function Results({
                   }
                   checked={entry.checkedAt !== null}
                   submittedAt={entry.submittedAt}
+                  comment={entry.comment}
+                  commentedAt={entry.commentedAt}
+                  onSaveComment={(text) =>
+                    saveComment(courseId, studentId, lessonId, entry.itemId, {
+                      text,
+                      submittedAt: entry.submittedAt,
+                    })
+                  }
+                  onRemoveComment={() =>
+                    removeComment(courseId, studentId, lessonId, entry.itemId)
+                  }
+                  onUnsaved={onUnsaved}
                   onMark={(result) =>
                     setVerdict(courseId, studentId, lessonId, entry.itemId, {
                       result,
@@ -303,6 +363,17 @@ function Results({
             ))
           )}
         </>
+      ) : null}
+      {leaving ? (
+        <DiscardChangesDialog
+          body={t('lessonResults.review.discardBody')}
+          opener={leaving.opener}
+          onCancel={() => setLeaving(null)}
+          onConfirm={() => {
+            confirmed.current = leaving.proceed
+            setLeaving(null)
+          }}
+        />
       ) : null}
     </Page>
   )

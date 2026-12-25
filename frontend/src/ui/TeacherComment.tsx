@@ -8,9 +8,12 @@ import styles from './TeacherComment.module.css'
 export function TeacherComment({
   comment,
   commentedAt,
+  label,
 }: {
   comment: unknown
   commentedAt?: unknown
+  // The label of a caller that is not the student's page; it gets the date, if there is one.
+  label?: (date: string | undefined) => string
 }) {
   const { t, i18n } = useTranslation()
   if (typeof comment !== 'string' || comment.trim() === '') return null
@@ -18,9 +21,11 @@ export function TeacherComment({
   return (
     <div className={styles.box}>
       <p className={styles.label}>
-        {date === undefined
-          ? t('studentLesson.review.comment')
-          : t('studentLesson.review.commentOn', { date })}
+        {label
+          ? label(date)
+          : date === undefined
+            ? t('studentLesson.review.comment')
+            : t('studentLesson.review.commentOn', { date })}
       </p>
       <p className={styles.text}>{comment}</p>
     </div>

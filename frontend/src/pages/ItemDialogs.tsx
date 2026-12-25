@@ -123,18 +123,21 @@ export function DiscardChangesDialog({
   fallbackFocus,
   onCancel,
   onConfirm,
+  body,
 }: {
   opener: HTMLElement | null
   fallbackFocus?: RefObject<HTMLElement | null>
   onCancel: () => void
   onConfirm: () => void
+  // What would be lost, when it is not the open item's changes.
+  body?: string
 }) {
   const { t } = useTranslation()
   const keep = useRef<HTMLButtonElement>(null)
   return (
     <Dialog
       title={t('items.discard.title')}
-      body={t('items.discard.body')}
+      body={body ?? t('items.discard.body')}
       returnFocusTo={opener}
       fallbackFocus={fallbackFocus}
       initialFocus={keep}

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { MouseEvent, ReactNode } from 'react'
 import { TextLink } from './TextLink'
 import styles from './BackLink.module.css'
 
@@ -6,13 +6,18 @@ import styles from './BackLink.module.css'
 export function BackLink({
   to,
   children,
+  onClick,
 }: {
   to: string
   children: ReactNode
+  // May `preventDefault` to take the click over (a page that asks before it is left).
+  onClick?: (event: MouseEvent<HTMLAnchorElement>) => void
 }) {
   return (
     <p className={styles.back}>
-      <TextLink to={to}>{children}</TextLink>
+      <TextLink to={to} onClick={onClick}>
+        {children}
+      </TextLink>
     </p>
   )
 }
