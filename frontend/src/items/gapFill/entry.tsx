@@ -4,7 +4,11 @@ import { InlineAnswerInput } from '../../ui/InlineAnswerInput'
 import { ResultRow, ResultRows } from '../../ui/ResultRows'
 import { UnitMark } from '../../ui/UnitMark'
 import { UnitMessages } from '../../ui/UnitMessages'
-import type { AnswerResultProps, ItemTypeEntry, ViewProps } from '../registry'
+import type {
+  AnswerResultProps,
+  ItemTypeEntry,
+  MarkedViewProps,
+} from '../registry'
 import { catalogueRowOf } from '../catalogue'
 import {
   isAcceptedList,
@@ -79,7 +83,7 @@ function GapFillView({
   disabled,
   errors,
   checked,
-}: ViewProps<GapFillContent, string[]>) {
+}: MarkedViewProps<GapFillContent, string[]>) {
   const { t, i18n } = useTranslation()
   const [values, setValues] = useState<string[]>([])
   const messageId = useId()

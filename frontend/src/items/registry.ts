@@ -60,8 +60,11 @@ export type ViewProps<C, A> = {
   onAnswer?: (value: A) => void
   disabled?: boolean
   errors?: Readonly<Record<number, readonly string[]>>
-  // The answer the shown result was checked for, with its marks; given only to an entry
-  // with `marksInView`, and never for a partial result or a changed item.
+}
+
+// `checked` is the answer the shown result was checked for, with its marks; given only to an
+// entry with `marksInView`, and never for a partial result or a changed item.
+export type MarkedViewProps<C, A> = ViewProps<C, A> & {
   checked?: { answer: A; marks: unknown; acceptedAnswers: unknown }
 }
 
@@ -91,7 +94,6 @@ type EntryCommon<P, C, A> = {
   Editor: ComponentType<EditorProps<P>>
   // The student's content, computed on the client.
   project: (payload: P) => C
-  View: ComponentType<ViewProps<C, A>>
   // The body of an answer; the default is `{answer: value}` (voice and photo return value).
   answerBody?: (value: A) => unknown
   // A client check run by the answer frame before a send (web-student-content R4-S18): unit
@@ -104,12 +106,23 @@ type EntryCommon<P, C, A> = {
   // The teacher checks the answer, not the backend at once: the submit button reads "Send",
   // not "Check".
   teacherChecked?: true
-  // The `View` marks each unit itself (`checked`), so the answer frame draws no
-  // `AnswerResult`; the teacher's results page still does.
-  marksInView?: true
   // Answerable types only.
   AnswerResult?: ComponentType<AnswerResultProps<C, A>>
 }
+
+type EntryView<C, A> =
+  | {
+      // `unknown` rejects a `View` that reads `checked`: a plain `ViewProps` would take it,
+      // as its extra prop is optional.
+      View: ComponentType<ViewProps<C, A> & { checked?: unknown }>
+      marksInView?: never
+    }
+  | {
+      View: ComponentType<MarkedViewProps<C, A>>
+      // The `View` marks each unit itself (`checked`), so the answer frame draws no
+      // `AnswerResult`; the teacher's results page still does.
+      marksInView: true
+    }
 
 // `initialPayload` is the payload a new item is created with. A type with no valid one
 // returns `null` and then gives `draftPayload`, the incomplete object its Editor starts from,
@@ -119,6 +132,7 @@ export type ItemTypeEntry<P = unknown, C = unknown, A = unknown> = EntryCommon<
   C,
   A
 > &
+  EntryView<C, A> &
   (
     | {
         initialPayload: (lang: Lang) => P
