@@ -1339,7 +1339,7 @@ h1 of the open signed-in page, except as web-auth R6 says.
 - **WHEN** their first page is rendered
 - **THEN** the page has no header and no "Back to cabinet" button
 - **AND** the rail holds the plain-text wordmark "teachdash" with `translate="no"` that is not a link, then a `<nav>` named "Main" (Russian «Главное меню»)
-- **AND** the nav has one link for the admin, two for the teacher and three for the student: "Teachers" to `/admin` for the admin, "Courses" (Russian «Курсы») to `/teacher` then "Students" (Russian «Ученики») to `/teacher/students` for the teacher, and "Home" (Russian «Главная», the `home` icon) to `/student`, then "Homework" (Russian «Задания», the `todo` icon) to `/student/homework`, then "Teachers" (Russian «Учителя», the `people` icon) to `/student/teachers` for the student, each with its icon and visible word
+- **AND** the nav has one link for the admin, two for the teacher and four for the student: "Teachers" to `/admin` for the admin, "Courses" (Russian «Курсы») to `/teacher` then "Students" (Russian «Ученики») to `/teacher/students` for the teacher, and "Home" (Russian «Главная», the `home` icon) to `/student`, then "Homework" (Russian «Задания», the `todo` icon) to `/student/homework`, then "Teachers" (Russian «Учителя», the `people` icon) to `/student/teachers`, then "Dictionary" (Russian «Словарь», the `book` icon) to `/student/vocabulary` for the student, each with its icon and visible word
 - **AND** a "Profile" menu button directly below the last nav item is the only other rail control, with a muted small chevron to the right of its icon, in the icon row, that marks it as a menu and leaves its word centred under the icon, and the page has one `<main>`
 - **AND** a non-current rail item and the closed Profile button show the pressed fill (`--color-neutral-background`) while pressed
 
@@ -1347,11 +1347,11 @@ h1 of the open signed-in page, except as web-auth R6 says.
 - **GIVEN** a logged-in admin, teacher and student in separate runs below 64rem, including at 360 CSS px in English and Russian
 - **WHEN** the corresponding landing page or `/profile` is rendered
 - **THEN** the fixed bottom bar exposes a named Main navigation with the localized role links of desktop and an adjacent native Profile menu button, both with visible icon and text
-- **AND** the bar has at most four columns: role links that would make more are under "More" (R47, R48), and no "More" is shown with the links listed here
+- **AND** the bar has at most four columns: role links that would make more are under "More" (R47, R48), and of these roles only the student's bar shows "More"
 - **AND** the rail, wordmark, old header controls and signed-in interface language select are absent
-- **AND** there is exactly one role link for the admin, exactly two for the teacher (Courses, Students, then Profile), exactly three for the student (Home, Homework, Teachers, then Profile), and one Profile menu button, and the page has one `<main>`
+- **AND** there is exactly one role link for the admin, exactly two for the teacher (Courses, Students, then Profile), exactly two in the bar for the student (Home, Homework, then "More", then Profile), with Teachers and Dictionary only under "More", and one Profile menu button, and the page has one `<main>`
 - **AND** the teacher's three items (three columns) and the student's four items (four columns) each share the bar's width equally and are on one row at 360 and at 320 CSS px in English and Russian
-- **AND** the full labels (including «Ученики», «Учителя», «Главная» and «Задания» in Russian) are visible, nothing is clipped, and the page has no horizontal scroll
+- **AND** the full labels (including «Ученики», «Главная», «Задания» and «Ещё» in Russian in the bar, and «Учителя» and «Словарь» in the open "More" menu) are visible, nothing is clipped, and the page has no horizontal scroll
 
 #### Scenario: web-client/R36-S3 The current item is marked, also Profile on its own page
 - **GIVEN** a logged-in teacher in a run below 64rem and a run at 64rem and wider
@@ -1422,12 +1422,12 @@ h1 of the open signed-in page, except as web-auth R6 says.
 - **WHEN** the teacher chooses "Log out" in the Profile menu
 - **THEN** the menu is closed, the page stays, and a danger banner with `role="alert"` and the translated text "Could not log out. Please try again." (Russian from `header.logoutError`) is shown inside the page's `<main>`, under the h1
 - **AND** focus is on the Profile button
-- **AND** the banner is the same on the cabinet, Teachers and Profile pages, on the student's `/student/teachers`, on the admin's `/admin/teachers/<id>`, and on the teacher's lesson preview and student results pages, and a second attempt hides it first and, if it succeeds, shows the login page
+- **AND** the banner is the same on the cabinet, Teachers and Profile pages, on the student's `/student/teachers` and `/student/vocabulary`, on the admin's `/admin/teachers/<id>`, and on the teacher's lesson preview and student results pages, and a second attempt hides it first and, if it succeeds, shows the login page
 
 #### Scenario: web-client/R36-S12 Rail labels wrap and the rail stays in view
 - **GIVEN** a logged-in student with the UI language `ru`, and a logged-in teacher with the UI language `ru`, each on a tall page, at 1024 CSS px, 1280 and 1920 wide
 - **WHEN** the page is rendered and scrolled to the bottom
-- **THEN** the student's Home rail item reads «Главная» in full, the student's Homework item reads «Задания» in full, the student's Teachers item reads «Учителя» in full, and the teacher's reads «Курсы» in full on one line, with nothing truncated or clipped and no horizontal page scroll
+- **THEN** the student's Home rail item reads «Главная» in full, the student's Homework item reads «Задания» in full, the student's Teachers item reads «Учителя» in full, the student's Dictionary item reads «Словарь» in full, and the teacher's reads «Курсы» in full on one line, with nothing truncated or clipped and no horizontal page scroll
 - **AND** the rail is `--rail-width` wide, keeps its full viewport height and stays at the top of the viewport while the page scrolls
 - **AND** no tooltip is shown on a rail item on hover or focus
 
@@ -1507,7 +1507,7 @@ h1 of the open signed-in page, except as web-auth R6 says.
 - **WHEN** the user reaches that control with Tab and, in a separate run, by scrolling to the end
 - **THEN** the scroll container reserves at least the occupied bar height through scroll padding, including any exposed bottom safe-area inset
 - **AND** the entire control is visible above the bar and can be activated
-- **AND** continuing with Tab from the last page control reaches the role links in their order and then Profile, which is the last control in the page's sequential focus order
+- **AND** continuing with Tab from the last page control reaches the role links shown in the bar in their order, then "More" where the bar has one, and then Profile, which is the last control in the page's sequential focus order
 
 #### Scenario: web-client/R36-S25 Keyboard focus and the current marker remain distinct
 - **GIVEN** the current role link or the current Profile trigger, in separate runs for phone and desktop, and the student's current Homework link, in separate runs at 1280 and 320 CSS px
@@ -1517,9 +1517,9 @@ h1 of the open signed-in page, except as web-auth R6 says.
 - **AND** the visible focus ring, drawn around the item's icon, does not touch or cross the item's label
 
 #### Scenario: web-client/R36-S26 Phone press gives visible feedback without sticky hover
-- **GIVEN** the role links (for the teacher Courses and Students, for the student Home, Homework and Teachers) and Profile menu button in the narrow layout with a touch primary input, and the desktop role links and closed Profile button in separate runs
+- **GIVEN** the role links (for the teacher Courses and Students, for the student Home and Homework, with Teachers and Dictionary under "More") and Profile menu button in the narrow layout with a touch primary input, and the desktop role links and closed Profile button in separate runs
 - **WHEN** the user holds a press on one control and then releases, with a run that requests reduced motion
-- **THEN** the narrow pressed control's computed fill resolves to `--color-tabbar-pressed` (`#c5d7e0`) while held, with no layout shift, and only the pressed role link takes it: pressing Courses does not fill Students (nor the student's Home link the Homework or Teachers link), and every other role link keeps its resting or current look
+- **THEN** the narrow pressed control's computed fill resolves to `--color-tabbar-pressed` (`#c5d7e0`) while held, with no layout shift, and only the pressed role link takes it: pressing Courses does not fill Students (nor the student's Home link the Homework link or "More"), and every other role link keeps its resting or current look
 - **AND** the held desktop role link and closed Profile button retain the existing `--color-neutral-background` fill
 - **AND** the current marker remains visible where present and the control uses its appropriate resting, current, open or pointer hover appearance on release, with no retained hover fill after touch
 - **AND** with reduced motion the feedback is immediate
@@ -1538,16 +1538,17 @@ h1 of the open signed-in page, except as web-auth R6 says.
 - **THEN** the page's h1 is focused, as for any other view change, and the page shows page 1
 - **AND** a pager press from that page, which changes only the query string, leaves focus on the pager button
 
-#### Scenario: web-client/R36-S29 The student's two role links are current on their own routes
+#### Scenario: web-client/R36-S29 The student's four role links are current on their own routes
 - **GIVEN** a logged-in student, in a run below 64rem and a run at 64rem and wider, and in separate runs in English and Russian at 1024 CSS px
 - **WHEN** `/student` is shown, then `/student/courses/<id>`, then `/student/homework`, then `/student/homework/<id>`, then `/student/teachers`, then `/profile`
-- **THEN** on `/student` the Home link has `aria-current="page"` and the Homework and Teachers links and the Profile button have none
-- **AND** on `/student/courses/<id>` the Home link is the one current link and has `aria-current="page"`, and the Homework and Teachers links and the Profile button have none
+- **THEN** on `/student` the Home link has `aria-current="page"` and the Homework, Teachers and Dictionary links and the Profile button have none
+- **AND** on `/student/courses/<id>` the Home link is the one current link and has `aria-current="page"`, and the Homework, Teachers and Dictionary links and the Profile button have none
 - **AND** on `/student/homework` and on `/student/homework/<id>` the Homework link is the one current link, with `aria-current="page"`
-- **AND** on `/student/teachers` the Teachers link has `aria-current="page"` and the Home and Homework links and the Profile button have none, so never two role links are current at once
-- **AND** on `/profile` the Profile button is current and the three role links are not
-- **AND** the current link has its 3px accent bar at the top on phones and along the start edge on the rail, and in Russian at 1024 px the labels «Главная», «Задания» and «Учителя» are complete, with no clipping and no horizontal page scroll
-- **AND** activating the Teachers link from `/student` focuses the new page's h1 (the view-change rule above)
+- **AND** on `/student/teachers` the Teachers link has `aria-current="page"` and the Home, Homework and Dictionary links and the Profile button have none, so never two role links are current at once
+- **AND** below 64rem, where Teachers is under "More", "More" has `aria-current="page"` on `/student/teachers` and the link in its menu is marked current (R48-S7)
+- **AND** on `/profile` the Profile button is current and the four role links are not
+- **AND** the current link has its 3px accent bar at the top on phones (on "More" for a link under it) and along the start edge on the rail, and in Russian at 1024 px the labels «Главная», «Задания», «Учителя» and «Словарь» are complete, with no clipping and no horizontal page scroll
+- **AND** activating the Teachers link from `/student` (below 64rem in the "More" menu) focuses the new page's h1 (the view-change rule above)
 
 #### Scenario: web-client/R36-S30 A Log out in progress is shown busy and is not sent twice
 - **GIVEN** a signed-in user with the logout request held, in separate runs below 64rem and at 64rem and wider, in `en` and in `ru`
@@ -1573,6 +1574,13 @@ h1 of the open signed-in page, except as web-auth R6 says.
 - **WHEN** the user chooses "Русский" in the Profile menu and then the request fails
 - **THEN** the banner shows the Russian text of `header.logoutError`
 - **AND** a language chosen after the banner is shown does not change its text (R20-S7)
+
+#### Scenario: web-client/R36-S34 Dictionary is current on the student's dictionary page
+- **GIVEN** (Playwright against the real backend) a logged-in student at 64rem and wider, and in a second run at 360 CSS px
+- **WHEN** the student activates "Dictionary" from `/student`, on the rail in the first run and in the "More" menu in the second
+- **THEN** `/student/vocabulary` is shown without a page reload and its h1 is focused
+- **AND** "Dictionary" follows "Teachers" in the list, has the `book` icon and has `aria-current="page"`, and Home, Homework, Teachers and the Profile button have none
+- **AND** at 360 CSS px "More" has `aria-current="page"` too and the open menu holds "Teachers" then "Dictionary"
 
 ### Requirement: R37 Data table semantics
 
@@ -1976,10 +1984,11 @@ Below 64rem the bottom bar SHALL have at most four columns. When the role's link
 - **WHEN** the rail is rendered
 - **THEN** it shows all five links in list order, then the Profile button, and no "More"
 
-#### Scenario: web-client/R47-S4 The real role lists show no More
-- **GIVEN** a logged-in admin, teacher and student in separate runs at 360 CSS px, with their own role lists of one, two and three links (R36-S2)
+#### Scenario: web-client/R47-S4 Only the student's role list shows More
+- **GIVEN** a logged-in admin, teacher and student in separate runs at 360 CSS px, with their own role lists of one, two and four links (R36-S2)
 - **WHEN** each landing page is rendered
-- **THEN** the bar shows every one of those links and then Profile, and no "More"
+- **THEN** for the admin and the teacher the bar shows every one of those links and then Profile, and no "More"
+- **AND** for the student it shows Home, Homework, "More" and Profile, and the "More" menu holds Teachers and then Dictionary
 
 #### Scenario: web-client/R47-S5 Four columns fit a narrow phone in both languages
 - **GIVEN** a role list of five links, the first two carrying the longest current rail labels («Учителя» and «Ученики» in Russian, the same keys in English), at 360 and at 320 CSS px, in English and in Russian

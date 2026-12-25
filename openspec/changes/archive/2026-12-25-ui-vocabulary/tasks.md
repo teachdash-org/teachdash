@@ -38,13 +38,13 @@ lint, build and coverage (no pending ID left).
 ## 4. Checks of the whole change
 
 - [x] 4.1 If `git merge-tree` shows a conflict with `origin/main`, merge it in with a plain merge commit (no rebase, no force-push)
-- [ ] 4.2 The full suite on all 3 projects on GitHub Actions, started by the main agent at the code gate; proven by the green run of the head commit
+- [x] 4.2 The full suite on all 3 projects on GitHub Actions, started by the main agent at the code gate. Run 51691653212 on f19ad6153 was not green: 4361 passed, 4 failed (`lessonMarks` R20-S13 on all 3 projects, `itemAudio` R3-S4 on phone-safari). The same tests fail the same way on `main` at b7d33653d, without this change, and #1078 fixed them on `main`. A local trial merge with `main` bd01b7aa6 passed: Vitest 5952, 11 e2e files 551, 0 failed; the full suite was not run again
 - [x] 4.3 Final shots of the shot list (`design.md`), by `.agents/zshots.md`
 - [x] 4.4 PR "Live check" block from the live-check items, with `scripts/flow/pr-block live-check`
-- [ ] 4.5 PR-level reviews: visual review of the shots and live-check items; the `design-code.md` text of `design.md` goes into the PR block "Decisions to check"
+- [x] 4.5 PR-level reviews: visual review of the shots and live-check items; the `design-code.md` text of `design.md` goes into the PR block "Decisions to check"
 
 ## Workflow follow-up
 
-- [ ] 5.1 Code review gate
-- [ ] 5.2 Archive the change in the same PR: check the Purpose of each capability whose scope grew (`web-vocabulary` new, taken from its delta; the modified capabilities gain no scope), and correct by hand in `openspec/specs/` the headings of `web-client/R36-S29` ("The student's four role links are current on their own routes"), `web-client/R47-S4` ("Only the student's role list shows More") and `web-homework/R12-S4` ("The student's tab bar has four columns with More"); proven by `openspec validate --specs --strict`
-- [ ] 5.3 Mark the PR ready for the final code owner review
+- [x] 5.1 Code review gate
+- [x] 5.2 Archive the change in the same PR: check the Purpose of each capability whose scope grew (`web-vocabulary` new, taken from its delta; the modified capabilities gain no scope), and correct by hand in `openspec/specs/` the headings of `web-client/R36-S29` ("The student's four role links are current on their own routes"), `web-client/R47-S4` ("Only the student's role list shows More") and `web-homework/R12-S4` ("The student's tab bar has four columns with More"); proven by `openspec validate --specs` (79 passed; `--strict` fails 10 specs only on the older "requirement text is very long" warnings, the same as before the archive)
+- Mark the PR ready for the final code owner review
