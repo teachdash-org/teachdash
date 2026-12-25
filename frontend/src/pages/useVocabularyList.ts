@@ -27,12 +27,19 @@ type Loaded<Item> = { items: Item[]; total: number; q: string; page: number }
 
 // A searched and paged dictionary list kept in the URL, with the rules of the admin teacher
 // list (web-admin-teachers R6): debounce, stale answers, past-the-end page, pager focus,
-// announcements. `loadPage` must keep its identity across renders.
+// announcements. `loadPage` must keep its identity across renders. The import list uses it
+// without the search, with `options`.
 export function useVocabularyList<Item extends { id: string }>(
   loadPage: LoadPage<Item>,
   // A search, a page change, Back or Forward, not the past-the-end replace. Must keep its
   // identity across renders.
   onViewChange: () => void,
+  options?: {
+    // The announcement of a response that is not a page of several.
+    found: (total: number) => string
+    // Takes the focus where the search field did, and from a row that a read drops.
+    focusTarget: () => HTMLElement | null
+  },
 ) {
   const { t, i18n } = useTranslation()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -58,6 +65,9 @@ export function useVocabularyList<Item extends { id: string }>(
   // The next view change is the past-the-end replace: not one the person made.
   const pastEnd = useRef(false)
   const searchField = useRef<HTMLInputElement>(null)
+  const optionsRef = useRef(options)
+  // The element of a row that had focus when a read's answer replaced the rows.
+  const heldRow = useRef<Element | null>(null)
   // The view in the URL now: a load reads it when it is sent.
   const viewRef = useRef({ q, page })
   const setParamsRef = useRef(setSearchParams)
@@ -83,7 +93,21 @@ export function useVocabularyList<Item extends { id: string }>(
   useEffect(() => {
     viewRef.current = { q, page }
     setParamsRef.current = setSearchParams
+    optionsRef.current = options
   })
+
+  const focusHome = useCallback((focusOptions?: FocusOptions) => {
+    const target = optionsRef.current
+      ? optionsRef.current.focusTarget()
+      : searchField.current
+    target?.focus(focusOptions)
+  }, [])
+
+  const holdRowFocus = useCallback(() => {
+    const active = document.activeElement
+    heldRow.current =
+      optionsRef.current && listArea.current?.contains(active) ? active : null
+  }, [])
 
   // Only the newest load may change the state, and none after unmount. A retry keeps the
   // error until the answer; every other load clears it at the start.
@@ -130,6 +154,7 @@ export function useVocabularyList<Item extends { id: string }>(
         ) {
           // Past the end: "Loading…" until the replace to the last page (or page 1) has loaded.
           const last = Math.ceil(result.total / PAGE_SIZE)
+          holdRowFocus()
           setLoaded(undefined)
           ownChange.current = true
           pastEnd.current = true
@@ -148,6 +173,7 @@ export function useVocabularyList<Item extends { id: string }>(
           return
         }
         setLoadError(false)
+        holdRowFocus()
         setLoaded({ items: result.items, total: result.total, ...view })
         if (announce.current) {
           const pages = Math.ceil(result.total / PAGE_SIZE)
@@ -158,9 +184,11 @@ export function useVocabularyList<Item extends { id: string }>(
                   page: format.format(view.page),
                   pages: format.format(pages),
                 })
-              : result.total === 0 && view.q !== ''
-                ? t('vocabulary.search.noMatchStatus')
-                : t('vocabulary.search.found', { count: result.total }),
+              : optionsRef.current
+                ? optionsRef.current.found(result.total)
+                : result.total === 0 && view.q !== ''
+                  ? t('vocabulary.search.noMatchStatus')
+                  : t('vocabulary.search.found', { count: result.total }),
           )
           announce.current = false
         }
@@ -168,7 +196,7 @@ export function useVocabularyList<Item extends { id: string }>(
           retryPressed.current = false
           // Checked before the render that removes the button.
           if (focusUnmoved(retryButton.current)) {
-            searchField.current?.focus()
+            focusHome()
           }
         }
       } catch (error) {
@@ -191,8 +219,19 @@ export function useVocabularyList<Item extends { id: string }>(
         }
       }
     },
-    [t, i18n, loadPage],
+    [t, i18n, loadPage, focusHome, holdRowFocus],
   )
+
+  useLayoutEffect(() => {
+    const held = heldRow.current
+    if (!held) {
+      return
+    }
+    heldRow.current = null
+    if (!held.isConnected) {
+      focusHome()
+    }
+  }, [loaded, focusHome])
 
   useEffect(() => {
     mounted.current = true
@@ -354,9 +393,11 @@ export function useVocabularyList<Item extends { id: string }>(
     }
     if (!showPager) {
       pagerFocus.current = null
-      ;(retryButton.current ?? searchField.current)?.focus({
-        preventScroll: true,
-      })
+      if (retryButton.current) {
+        retryButton.current.focus({ preventScroll: true })
+      } else {
+        focusHome({ preventScroll: true })
+      }
       return
     }
     if (at.current?.disabled) {
@@ -370,7 +411,7 @@ export function useVocabularyList<Item extends { id: string }>(
               : bottomPrevious
       other.current?.focus({ preventScroll: true })
     }
-  }, [showPager, page, pageCount, loadError])
+  }, [showPager, page, pageCount, loadError, focusHome])
 
   return {
     items: loaded?.items,
@@ -390,14 +431,17 @@ export function useVocabularyList<Item extends { id: string }>(
     notFound,
     retrying,
     reloading,
+    // A load is on its way.
+    isReading: () => loading.current,
     // After a write: the same view again, its rows staying meanwhile and after a failure.
-    reload() {
+    // Resolves when the read has been handled, failed or not.
+    reload(): Promise<void> {
       // The write answered after the page was left.
       if (!mounted.current) {
-        return
+        return Promise.resolve()
       }
       setReloading(true)
-      void load()
+      return load()
     },
     // After an import with nothing rejected: page 1 of the same search. A change of page is
     // this page's own, as the past-the-end replace: not announced, and no view change that

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { ReactNode, Ref } from 'react'
 import styles from './PageHeader.module.css'
 import { Title } from './Title'
 import { TitleBar, type Back } from './TitleBar'
@@ -17,6 +17,7 @@ export function PageHeader({
   reserveCount,
   phoneTitleBar,
   back,
+  titleRef,
 }: {
   title: string
   count?: string
@@ -32,6 +33,8 @@ export function PageHeader({
   phoneTitleBar?: boolean
   // The phone title bar's back button and parent line; pass it only below 64rem.
   back?: Back
+  // For a page that moves focus to its own h1.
+  titleRef?: Ref<HTMLHeadingElement>
 }) {
   const className = phoneTitleBar
     ? `${styles.header} ${styles.withPhoneTitleBar}`
@@ -43,9 +46,9 @@ export function PageHeader({
   return (
     <div className={className}>
       {phoneTitleBar ? (
-        <TitleBar title={title} back={back} />
+        <TitleBar title={title} back={back} titleRef={titleRef} />
       ) : (
-        <Title tabIndex={-1} noMargin>
+        <Title tabIndex={-1} noMargin ref={titleRef}>
           {title}
         </Title>
       )}

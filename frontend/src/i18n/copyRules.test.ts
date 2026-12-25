@@ -5,7 +5,12 @@ import en from './en.json'
 import ru from './ru.json'
 
 const NBSP = ' '
-const CYRILLIC_ALLOW = new Set(['app.name', 'uiLanguage.name.en'])
+const CYRILLIC_ALLOW = new Set([
+  'app.name',
+  'uiLanguage.name.en',
+  // The name of the file format.
+  'imports.list.pdf',
+])
 const DENY = [/учетн/iu, /пожалуйста/iu, /преподавател/iu]
 // `\b` is ASCII-only, so the whole word is found with Unicode lookarounds.
 const WHOLE_WORD_YESHCHO = /(?<!\p{L})еще(?!\p{L})/iu

@@ -642,6 +642,44 @@
     "wrongPassword": "The current password is incorrect. Please try again.",
     "passwordValidationFailed": "The passwords were not accepted. Please check them and try again."
   },
+  "imports": {
+    "title": "Import from a file",
+    "back": "Back to the lesson",
+    "backParent": "Lesson",
+    "list": {
+      "label": "Imported files",
+      "uploaded": "Uploaded",
+      "status": "Status",
+      "expiry": "Expires",
+      "actions": "Actions",
+      "empty": "No imported files yet. Add one with Choose file above.",
+      "loadFailed": "Your files could not be loaded.",
+      "found_one": "{{count, number}}\u00a0file",
+      "found_other": "{{count, number}}\u00a0files",
+      "image": "Image",
+      "pdf": "PDF",
+      "pages_one": "{{count, number}}\u00a0page",
+      "pages_other": "{{count, number}}\u00a0pages",
+      "expires": "Deleted on {{date}}",
+      "statusChanged": "File of {{date}}: {{status}}",
+      "deleted": "File deleted.",
+      "gone": "This file no longer exists."
+    },
+    "status": {
+      "ready": "Ready",
+      "processing": "Processing",
+      "failed": "Failed"
+    },
+    "delete": {
+      "action": "Delete",
+      "actionFor": "Delete: file of {{date}}",
+      "title": "Delete this file?",
+      "body": "The file and its pages are removed. Exercises you already saved stay.",
+      "keep": "Keep file",
+      "confirm": "Delete file",
+      "confirming": "Deleting…"
+    }
+  },
   "frame": {
     "skipToMain": "Skip to main content"
   },
