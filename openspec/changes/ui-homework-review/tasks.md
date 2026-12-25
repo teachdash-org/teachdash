@@ -46,7 +46,7 @@ or updated, never run by an agent.
   S13, S15, S17, the second run of S14, the last step of
   its third run (the press opens the dialog), the second run of R8-S2; `i18n/copyRules.test.ts` and
   `i18n/busyLabels.test.ts`.
-- [ ] 4.3 Write R9-S16 (Playwright, `e2e/homeworkReview.spec.ts`); check it with
+- [x] 4.3 Write R9-S16 (Playwright, `e2e/homeworkReview.spec.ts`); check it with
   `scripts/frontend-files check` only.
 
 ## 5. The list link and the edit dialog fix (R4, R5, R6)
