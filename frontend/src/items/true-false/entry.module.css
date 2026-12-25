@@ -119,6 +119,33 @@
   }
 }
 
+/* The checked result: the status fill and edge take the place of the accent ones, also while
+   disabled; the mark icon stands on the first text line, as the native input does. */
+.box.correct:has(input:checked) {
+  background: var(--color-success-background);
+  border-color: var(--color-success-text);
+}
+
+.box.wrong:has(input:checked) {
+  background: var(--color-danger-background);
+  border-color: var(--color-danger-text);
+}
+
+.box > [aria-hidden] {
+  flex: none;
+  margin-block-start: calc(
+    (
+        var(--text-reading) * var(--line-height-reading) -
+          var(--icon-size-small)
+      ) /
+      2
+  );
+}
+
+.legendMark {
+  margin-inline-start: var(--space-adjacent);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .box {
     transition: none;

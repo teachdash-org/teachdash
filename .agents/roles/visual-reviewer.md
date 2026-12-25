@@ -22,7 +22,7 @@ unreachable states from the `frontend-implementer`'s report. You do not read
 `frontend/screenshots/<change-name>/working/` (the engineer's working shots). Read the code of the PR and the
 "UI design" plan first, then read the PNGs in that folder once, in one fresh pass, and check
 them against the screens and states of "UI design". Other widths and locales are not shot:
-phone Playwright assertions and the live check cover them, and the `code-gate-reviewer`
+the live check and the phone Playwright assertions (on `main` after the merge) cover them, and the `code-gate-reviewer`
 checks their code. If you were given no shots, say "no screenshots: <reason>" and stop.
 
 Reading:

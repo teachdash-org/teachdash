@@ -163,6 +163,20 @@ prefix_rule(
     decision = "allow",
     match = ["npm --prefix frontend run test:e2e -- zshots --project=desktop-chromium --project=phone-chrome"],
 )
+
+# full-build takes only --all; frontend-files takes only file paths and passes no option on.
+prefix_rule(
+    pattern = [["scripts/full-build", "./scripts/full-build"]],
+    decision = "allow",
+    match = ["scripts/full-build", "./scripts/full-build --all"],
+)
+
+prefix_rule(
+    pattern = [["scripts/frontend-files", "./scripts/frontend-files"], ["check", "format", "test"]],
+    decision = "allow",
+    match = ["scripts/frontend-files check frontend/src/App.tsx", "./scripts/frontend-files test frontend/src/App.test.tsx"],
+    not_match = ["scripts/frontend-files"],
+)
 prefix_rule(
     pattern = ["scripts/check-scenario-coverage.sh"],
     decision = "allow",

@@ -92,15 +92,18 @@ export function ShortLinkStatusRow({
   )
 }
 
-// A homework: title, course and due line stacked, its status at the end. Not a link.
+// A homework: title, course and due line stacked, its status at the end. The title is the
+// link, named by the title alone; its hit area is the whole row.
 // `overdue` sets the due line apart by weight; the words say it.
 export function ShortLinkHomeworkRow({
+  to,
   title,
   course,
   due,
   overdue,
   status,
 }: {
+  to: string
   title: string
   course: string
   due?: string
@@ -111,7 +114,11 @@ export function ShortLinkHomeworkRow({
     <li className={styles.item}>
       <div className={`${styles.row} ${styles.homework}`}>
         <span className={`${styles.name} ${styles.lines}`}>
-          <span className={styles.title}>{title}</span>
+          <span className={styles.title}>
+            <Link to={to} className={styles.titleLink}>
+              {title}
+            </Link>
+          </span>
           <span className={styles.meta}>{course}</span>
           {due === undefined ? null : (
             <span className={overdue ? styles.overdue : styles.meta}>

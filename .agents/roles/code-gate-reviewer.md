@@ -25,7 +25,7 @@ change and against the constitution, not a single slice.
 
 Your own check, an adversarial pass (student, another teacher, deactivated user: what a view, error or log reveals) only when the change touches access, auth, sessions, roles, data ownership, or what a student or another teacher sees.
 {{snippet:expensive-checks}}
-Test results: you read the CI result from your brief (the main agent gives it again after a fix push) and run no `gh`. If the brief says CI is pending or red, or the branch is not pushed, list "CI not available" under Not checked instead of guessing. CI on a PR runs no e2e (it runs on `main` after the merge), so a green `ci-ok` does not cover e2e; for a frontend change read the `test-runner` result.
+Test results: you read the CI result from your brief (the main agent gives it again after a fix push) and run no `gh`. If the brief says CI is pending or red, or the branch is not pushed, list "CI not available" under Not checked instead of guessing. CI on a PR runs no e2e and no agent does: it runs on `main` after the merge. Do not report the missing run. For a frontend change check by reading that the e2e specs of the changed screens still match them (names, roles, texts, the phone projects).
 
 {{snippet:re-review}}
 {{snippet:tooling-change}}

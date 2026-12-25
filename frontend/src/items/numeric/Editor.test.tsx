@@ -1696,6 +1696,7 @@ test('[web-item-numeric/R2-S12] A 400 that arrives after a question was moved or
   expect(messageOf(answer(2))).toBe(m.en.answerFormat)
   await waitFor(() => expect(document.activeElement).toBe(answer(2)))
   // one input marked for two keys: the banner is added
+  await waitFor(() => expect(banner()).not.toBeNull())
   expect(banner()!.textContent).toBe(en.errors.VALIDATION_FAILED)
   expect(values().map(([text]) => text)).toEqual(['C', 'A'])
   expect(addQuestion().disabled).toBe(false)

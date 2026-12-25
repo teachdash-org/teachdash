@@ -179,8 +179,13 @@ is_frontend_capability() {
   return 1
 }
 
+# The "[<id>]" of every @DisplayName under backend/src/test, one per line, read once.
+backend_ids="$work/backend_ids.txt"
+{ grep -r -h -o -E '@DisplayName\("\[[^]]*\]' backend/src/test 2>/dev/null || true; } \
+  | sed 's/^@DisplayName("//' | LC_ALL=C sort -u >"$backend_ids"
+
 has_backend_test() {
-  grep -r -F -q "@DisplayName(\"[$1]" backend/src/test 2>/dev/null
+  grep -q -F -x -e "[$1]" "$backend_ids"
 }
 
 has_test() {

@@ -78,7 +78,7 @@ Always return, on the screens the change touches:
   screens for the main screens the change modifies, plus element crops for the states of the
   changed components, each with a reason. More shots only with a written reason. A "before"
   shot only where the look changes (a state "before" is a crop). Phone width and other
-  locales are not shot: phone Playwright assertions and the live check cover them.
+  locales are not shot: the live check and the phone Playwright assertions (on `main` after the merge) cover them.
 - **Other open questions**: any other open question (behaviour, scope, process). The
   main agent asks both lists; the answers go into the proposal's Clarifications, and
   only the answers to the design questions go into "UI design".

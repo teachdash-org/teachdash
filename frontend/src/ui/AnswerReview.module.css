@@ -1,0 +1,26 @@
+/* The review controls of one answered item. */
+.review {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-group);
+}
+
+/* An empty status line takes no space, and no gap. */
+.review > :empty {
+  position: absolute;
+}
+
+/* After a comment save or removal the status line and the alerts stand below the comment
+   block, so the field and the pressed button do not move. */
+.after > [role='status'] {
+  order: 1;
+}
+
+.after > .commentArea ~ * {
+  order: 2;
+}
+
+/* "Try again" belongs to its banner: more room before what follows than inside the pair. */
+.review > .retry:not(:last-child) {
+  margin-block-end: calc(var(--space-block) - var(--space-group));
+}

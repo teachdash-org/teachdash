@@ -39,7 +39,10 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     include: ['src/**/*.test.{ts,tsx}'],
-    setupFiles: ['src/test-setup.ts'],
+    // One worker process serves many files, each in its own VM context: half the processor
+    // time of a new process per file.
+    pool: 'vmForks',
+    setupFiles: ['vitest-vm-setup.ts', 'src/test-setup.ts'],
     // Dates in tests must not depend on the machine's zone; CI already runs in UTC.
     env: { TZ: 'UTC' },
   },

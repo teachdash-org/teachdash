@@ -8,7 +8,7 @@ Accessibility guidelines based on WCAG 2.2, level AA. Goal: make content usable 
 
 When the slice changes a rendered page:
 
-1. Run the Playwright suite: `npm run test:e2e` in `frontend/`, against the built app on port 8081 (`docker compose up --build --wait` first). Locate elements in tests by role and name (`getByRole`, `getByLabel`): a test that finds a button by its name proves the button has that accessible name.
+1. Write Playwright and Vitest tests for it; the Playwright suite runs on `main` after the merge, not in the change. Locate elements in tests by role and name (`getByRole`, `getByLabel`): a test that finds a button by its name proves the button has that accessible name.
 2. Do a keyboard pass over the changed flow: Tab and Shift+Tab reach every control in a logical order, focus is always visible, Enter and Space activate, Escape closes a dialog and focus goes back to the control that opened it.
 3. Take Playwright screenshots as the frontend-implementer role says (desktop shots of the agreed shot list; phone width is proven by the phone Playwright assertions and the live check). Check them for contrast, visible focus, target size, reflow and states shown by more than colour.
 4. Fix the source, then run the same tests and the keyboard pass again.
@@ -268,7 +268,7 @@ Use live regions to announce dynamic content changes without moving focus. `src/
 
 ## Testing checklist
 
-Automated: `npm run test:e2e` (Playwright) with role and label locators, plus the screenshots of the workflow above. Manual:
+Automated: Playwright (on `main` after the merge) with role and label locators, plus the screenshots of the workflow above. Manual:
 
 - [ ] **Keyboard navigation:** Tab through the changed flow, use Enter/Space to activate
 - [ ] **Screen reader:** Test with VoiceOver (Mac), NVDA (Windows), or TalkBack (Android)

@@ -54,3 +54,13 @@
   color: var(--color-text);
   overflow-wrap: anywhere;
 }
+
+/* The mark icon follows the last word of the unit. */
+.unit > span {
+  margin-inline-start: var(--space-adjacent);
+}
+
+/* The field's largest width leaves room for the icon on its line. */
+.marked > input {
+  max-inline-size: calc(100% - var(--icon-size-small) - var(--space-inline));
+}

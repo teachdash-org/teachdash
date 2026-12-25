@@ -51,13 +51,24 @@ type Route = () => Response | Promise<Response>
 const paths = {
   course: 'teacher/courses/c1',
   answers: 'teacher/courses/c1/students/s1/lessons/l1/answers',
+  list: 'teacher/courses/c1/students/s1/answers/unchecked',
 }
+
+const unchecked = (itemId: string) => ({
+  lessonId: 'l1',
+  lessonTitle: 'Greetings',
+  itemId,
+  itemType: 'gap-fill',
+  itemTitle: 'Cats',
+  submittedAt: '2026-12-02T10:00:00Z',
+})
 
 // Every route answers its default unless the test replaces it.
 function backend(routes: Record<string, Route> = {}) {
   const all: Record<string, Route> = {
     [paths.course]: () => json(course()),
     [paths.answers]: () => json([entry('i1')]),
+    [paths.list]: () => json([unchecked('i1')]),
     ...routes,
   }
   fetchMock.mockImplementation((url: string) => {
@@ -78,6 +89,8 @@ test('[web-course-students/R5-S4] The answers and the course load together, and 
   await waitFor(() => expect(result.current.page).toBe('ready'))
   expect(calls(paths.answers)).toHaveLength(1)
   expect(calls(paths.course)).toHaveLength(1)
+  expect(calls(paths.list)).toHaveLength(1)
+  expect(result.current.toCheck).toHaveLength(1)
   expect(result.current.results).toHaveLength(1)
   expect(result.current.results[0].item.title).toBe('Cats')
   expect(result.current.results[0].acceptedAnswers).toEqual([['cat']])
@@ -187,4 +200,181 @@ test('[web-course-students/R5-S10] A 401 reaches the session-ended handler', asy
   backend({ [paths.answers]: () => failure(401) })
   load()
   await waitFor(() => expect(ended).toHaveBeenCalled())
+})
+
+test('[web-course-students/R9-S5] A 404 of the list alone is not found; a 401 reaches the session-ended handler', async () => {
+  backend({ [paths.list]: () => failure(404) })
+  const first = load()
+  await waitFor(() => expect(first.result.current.page).toBe('notFound'))
+  expect(first.result.current.results).toEqual([])
+  first.unmount()
+
+  const ended = vi.fn()
+  setUnauthorizedHandler(ended)
+  backend({ [paths.list]: () => failure(401) })
+  load()
+  await waitFor(() => expect(ended).toHaveBeenCalled())
+})
+
+test('[web-course-students/R9-S4] A failed list leaves the items; its retry reads the list only', async () => {
+  backend({ [paths.list]: () => failure(500) })
+  const { result } = load()
+  await waitFor(() => expect(result.current.page).toBe('ready'))
+  expect(result.current.toCheck).toBeNull()
+  expect(result.current.results).toHaveLength(1)
+
+  backend()
+  await act(() => result.current.retryList())
+  expect(result.current.toCheck).toHaveLength(1)
+  expect(result.current.listRetrying).toBe(false)
+  expect(calls(paths.list)).toHaveLength(2)
+  expect(calls(paths.answers)).toHaveLength(1)
+  expect(calls(paths.course)).toHaveLength(1)
+})
+
+test('a list retry answered 404 is not found with a focus move', async () => {
+  backend({ [paths.list]: () => failure(500) })
+  const { result } = load()
+  await waitFor(() => expect(result.current.page).toBe('ready'))
+  backend({ [paths.list]: () => failure(404) })
+  await act(() => result.current.retryList())
+  expect(result.current.page).toBe('notFound')
+  expect(result.current.focus).toBeDefined()
+})
+
+// A request answered when the test says so.
+function held() {
+  let answer: (response: Response) => void = () => undefined
+  const response = new Promise<Response>((resolve) => {
+    answer = resolve
+  })
+  return { route: () => response, answer }
+}
+
+const ids = (list: { itemId: string }[] | null) =>
+  list?.map((one) => one.itemId)
+
+async function ready() {
+  backend()
+  const view = load()
+  await waitFor(() => expect(view.result.current.page).toBe('ready'))
+  return view.result
+}
+
+test('a re-read reads the answers and the list only, without a loading state', async () => {
+  const result = await ready()
+  const answers = held()
+  backend({
+    [paths.answers]: answers.route,
+    [paths.list]: () => json([]),
+  })
+  let outcome!: Promise<string>
+  act(() => {
+    outcome = result.current.reread()
+  })
+  expect(result.current.page).toBe('ready')
+  expect(ids(result.current.results)).toEqual(['i1'])
+  await act(async () => {
+    answers.answer(json([entry('i2')]))
+    expect(await outcome).toBe('ok')
+  })
+  expect(ids(result.current.results)).toEqual(['i2'])
+  expect(result.current.toCheck).toEqual([])
+  expect(calls(paths.course)).toHaveLength(1)
+})
+
+test.each([
+  ['the older one answers last', [1, 0]],
+  ['the older one answers first', [0, 1]],
+])(
+  'overlapping re-reads: both callers wait for the newer one (%s)',
+  async (_name, order) => {
+    const result = await ready()
+    const answers = [held(), held()]
+    const lists = [held(), held()]
+    const done: string[] = []
+    const outcomes: Promise<unknown>[] = []
+    for (const index of [0, 1]) {
+      backend({
+        [paths.answers]: answers[index].route,
+        [paths.list]: lists[index].route,
+      })
+      act(() => {
+        outcomes.push(
+          result.current.reread().then((end) => done.push(`${index} ${end}`)),
+        )
+      })
+    }
+    for (const [turn, index] of order.entries()) {
+      await act(async () => {
+        answers[index].answer(json([entry(`a${index}`)]))
+        lists[index].answer(json([unchecked(`l${index}`)]))
+        await new Promise((resolve) => setTimeout(resolve))
+      })
+      // only the older one has answered: nothing changes and nobody is released
+      if (turn === 0 && index === 0) {
+        expect(ids(result.current.results)).toEqual(['i1'])
+        expect(ids(result.current.toCheck)).toEqual(['i1'])
+        expect(done).toEqual([])
+      }
+    }
+    await act(() => Promise.all(outcomes))
+    expect(ids(result.current.results)).toEqual(['a1'])
+    expect(ids(result.current.toCheck)).toEqual(['l1'])
+    expect(done).toEqual(['0 ok', '1 ok'])
+  },
+)
+
+test('a re-read whose answers fail keeps them; a failed list alone replaces the list', async () => {
+  const result = await ready()
+  backend({ [paths.answers]: () => failure(500) })
+  await act(async () => {
+    expect(await result.current.reread()).toBe('failed')
+  })
+  expect(ids(result.current.results)).toEqual(['i1'])
+  expect(result.current.page).toBe('ready')
+
+  backend({ [paths.list]: () => failure(500) })
+  await act(async () => {
+    expect(await result.current.reread()).toBe('ok')
+  })
+  expect(result.current.toCheck).toBeNull()
+})
+
+test.each(['answers', 'list'] as const)(
+  'a re-read with a 404 of the %s is not found with a focus move',
+  async (which) => {
+    const result = await ready()
+    backend({ [paths[which]]: () => failure(404) })
+    await act(async () => {
+      expect(await result.current.reread()).toBe('notFound')
+    })
+    expect(result.current.page).toBe('notFound')
+    expect(result.current.focus).toBeDefined()
+  },
+)
+
+test('[web-course-students/R9-S4] An older list retry never overwrites a re-read, which also ends its pending state', async () => {
+  backend({ [paths.list]: () => failure(500) })
+  const { result } = load()
+  await waitFor(() => expect(result.current.page).toBe('ready'))
+  const slow = held()
+  backend({ [paths.list]: slow.route })
+  let retried!: Promise<void>
+  act(() => {
+    retried = result.current.retryList()
+  })
+  expect(result.current.listRetrying).toBe(true)
+
+  backend({ [paths.list]: () => json([unchecked('new')]) })
+  await act(() => result.current.reread())
+  expect(result.current.listRetrying).toBe(false)
+  expect(ids(result.current.toCheck)).toEqual(['new'])
+
+  await act(async () => {
+    slow.answer(failure(404))
+    await retried
+  })
+  expect(result.current.page).toBe('ready')
+  expect(ids(result.current.toCheck)).toEqual(['new'])
 })

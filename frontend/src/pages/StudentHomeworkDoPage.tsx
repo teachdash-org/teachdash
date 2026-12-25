@@ -1,0 +1,789 @@
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
+import { useTranslation } from 'react-i18next'
+import { useNavigate, useOutletContext, useParams } from 'react-router'
+import { ApiError } from '../api/client'
+import { listMyCourses, type StudentCourse } from '../api/studentCourses'
+import {
+  getHomework,
+  sendHomework,
+  type StudentHomeworkDetails,
+  type StudentHomeworkItem,
+} from '../api/studentHomework'
+import {
+  deleteItemAnswer,
+  submitAnswer,
+  type StoredAnswer,
+} from '../api/studentLessons'
+import { formatCalendarDate, isBeforeToday } from '../calendarDate'
+import type { Lang } from '../items/registry'
+import { AnswerFrame, type StoredChange } from '../ui/AnswerFrame'
+import { FrameBanner } from '../ui/AppFrame'
+import { BackLink } from '../ui/BackLink'
+import { ErrorWithRetry } from '../ui/ErrorWithRetry'
+import { focusUnmoved } from '../ui/focusUnmoved'
+import { formatLongDate } from '../ui/formatLongDate'
+import { HomeworkBar } from '../ui/HomeworkBar'
+import { HomeworkHead } from '../ui/HomeworkHead'
+import { HomeworkLayout } from '../ui/HomeworkLayout'
+import { HomeworkPanel, type PanelEntry } from '../ui/HomeworkPanel'
+import type { IconName } from '../ui/icons'
+import { LessonItem } from '../ui/LessonItem'
+import { LessonItemView } from '../ui/LessonItemView'
+import { LiveStatus } from '../ui/LiveStatus'
+import { PageIntro } from '../ui/Page'
+import { ClosedQuestion, Question } from '../ui/Question'
+import { SendHomeworkDialog } from '../ui/SendHomeworkDialog'
+import { StatusBadge } from '../ui/StatusBadge'
+import { StatusMessage } from '../ui/StatusMessage'
+import { TeacherComment } from '../ui/TeacherComment'
+import { Text } from '../ui/Text'
+import { TextLink } from '../ui/TextLink'
+import { TitleBar } from '../ui/TitleBar'
+import { STATUS } from './homeworkStatus'
+
+const LIST = '/student/homework'
+
+// What the page says about a homework that is no longer new.
+const STATUS_LINE = {
+  'on review': 'homeworkPage.onReview',
+  returned: 'homeworkPage.returned',
+  completed: 'homeworkPage.completed',
+} as const
+
+export function StudentHomeworkDoPage() {
+  const { homeworkId = '' } = useParams()
+  // Another homework is another page: nothing of the old one is kept.
+  return <Homework key={homeworkId} homeworkId={homeworkId} />
+}
+
+type Loaded =
+  | { status: 'loading' }
+  | {
+      status: 'ready'
+      homework: StudentHomeworkDetails
+      // Grows with each applied read: how a frame sees new page data.
+      read: number
+      // The number of the read that gave `homework`.
+      seq: number
+      // Grows after a successful send and when a read turns the page read-only: every frame
+      // is remounted, so nothing typed looks sent.
+      generation: number
+    }
+  | { status: 'notFound' }
+  | { status: 'failed' }
+
+// What a frame said since some read: it holds over every read that started before it.
+type Override = {
+  saved?: { value: boolean; at: number }
+  lockedAt?: number
+  // When a save of this page answered 200. It only moves forward, so it needs no `at`.
+  submittedAt?: string
+}
+
+// How an item of a returned or completed homework stands with the teacher.
+type Mark = 'toRedo' | 'redone' | 'done'
+
+// The icon and tone of each mark, the same in the panel and in the badge at the item.
+const MARK = {
+  toRedo: { icon: 'todo', tone: 'neutral' },
+  redone: { icon: 'check', tone: 'neutral' },
+  done: { icon: 'right', tone: 'success' },
+} as const
+
+// Where focus was when new page data arrived, and the item that asked for it.
+type FocusPlan = { was: Element | null; itemId?: string; readOnly: boolean }
+
+type Ready = Extract<Loaded, { status: 'ready' }>
+
+function isNotFound(failure: unknown) {
+  return failure instanceof ApiError && failure.status === 404
+}
+
+function takesAnswers(homework: StudentHomeworkDetails) {
+  return homework.status === 'new' || homework.status === 'returned'
+}
+
+// The status follows first, then the locks, and a `done` item of a returned homework is
+// finished.
+function isEditable(
+  homework: StudentHomeworkDetails,
+  item: StudentHomeworkItem,
+  locked: boolean,
+) {
+  return (
+    item.available &&
+    takesAnswers(homework) &&
+    !item.locked &&
+    !locked &&
+    !(homework.status === 'returned' && item.state === 'done')
+  )
+}
+
+// Whether the focus went with what was removed (or with a button that was disabled).
+function focusLost(was: Element | null) {
+  return (
+    !was ||
+    was === document.body ||
+    was.tagName === 'MAIN' ||
+    !was.isConnected ||
+    was.matches(':disabled')
+  )
+}
+
+function itemOf(element: Element | null) {
+  return (
+    element?.closest('[data-question]')?.getAttribute('data-question') ??
+    undefined
+  )
+}
+
+function focusHeading(number: number) {
+  document.getElementById(`question-${number}`)?.focus()
+}
+
+function Homework({ homeworkId }: { homeworkId: string }) {
+  const { t, i18n } = useTranslation()
+  const wide = useOutletContext<boolean>()
+  const navigate = useNavigate()
+  const [loaded, setLoaded] = useState<Loaded>({ status: 'loading' })
+  const [courses, setCourses] = useState<StudentCourse[]>([])
+  const [retrying, setRetrying] = useState(false)
+  // Where focus goes once a retry has settled: the pressed button is gone after a success.
+  const [settled, setSettled] = useState<'title' | 'retry'>()
+  const [overrides, setOverrides] = useState<ReadonlyMap<string, Override>>(
+    () => new Map(),
+  )
+  const [unsaved, setUnsaved] = useState<ReadonlySet<string>>(() => new Set())
+  // Bumped by a "Reload" of one item: only its frame is remounted.
+  const [reloads, setReloads] = useState<ReadonlyMap<string, number>>(
+    () => new Map(),
+  )
+  // The open confirmation, by the button that opened it.
+  const [confirming, setConfirming] = useState<HTMLElement>()
+  const [announced, setAnnounced] = useState('')
+  const title = useRef<HTMLHeadingElement>(null)
+  const statusLine = useRef<HTMLDivElement>(null)
+  // A send succeeded: the next applied read starts every frame again.
+  const justSent = useRef(false)
+  const latest = useRef<StudentHomeworkDetails>(undefined)
+  const focusPlan = useRef<FocusPlan>(undefined)
+  const reloadFocus = useRef<{ was: Element | null; itemId: string }>(undefined)
+  const retryButton = useRef<HTMLButtonElement>(null)
+  const intro = useRef<HTMLDivElement>(null)
+  const mounted = useRef(false)
+  const loadSeq = useRef(0)
+  // The newest read the page has applied. A read is dropped only when a newer one was
+  // applied: one that is only started may still fail.
+  const appliedSeq = useRef(0)
+  // Where the closed confirmation puts focus when "Send to" is gone with its page.
+  const [afterDialog] = useState(() => ({
+    get current(): HTMLElement | null {
+      return statusLine.current ?? retryButton.current ?? title.current
+    },
+  }))
+
+  const apply = useCallback(
+    (homework: StudentHomeworkDetails, seq: number, actor?: string) => {
+      const turned =
+        latest.current !== undefined &&
+        takesAnswers(latest.current) &&
+        !takesAnswers(homework)
+      if (latest.current !== undefined) {
+        const was = document.activeElement
+        focusPlan.current = {
+          was,
+          itemId: itemOf(was) ?? actor,
+          readOnly: turned,
+        }
+      }
+      latest.current = homework
+      appliedSeq.current = seq
+      const restarts = turned || justSent.current
+      justSent.current = false
+      setLoaded((before) => ({
+        status: 'ready',
+        homework,
+        seq,
+        read: before.status === 'ready' ? before.read + 1 : 0,
+        generation:
+          before.status === 'ready'
+            ? before.generation + (restarts ? 1 : 0)
+            : 0,
+      }))
+    },
+    [],
+  )
+
+  // The homework is deleted or no longer the student's: the whole page says so.
+  const gone = useCallback(() => {
+    if (!mounted.current) return
+    appliedSeq.current = ++loadSeq.current
+    focusPlan.current = { was: document.activeElement, readOnly: false }
+    setLoaded({ status: 'notFound' })
+  }, [])
+
+  // No read changes the state after a newer one was applied, and none after unmount.
+  const load = useCallback(
+    async (isRetry: boolean) => {
+      const seq = ++loadSeq.current
+      const overtaken = () => seq < appliedSeq.current
+      if (isRetry) setRetrying(true)
+      try {
+        const homework = await getHomework(homeworkId)
+        if (!mounted.current) return
+        if (!overtaken()) {
+          // A retry starts the page afresh, after a stale one too.
+          if (isRetry) latest.current = undefined
+          apply(homework, seq)
+        }
+        setSettled(isRetry ? 'title' : undefined)
+      } catch (failure) {
+        if (!mounted.current) return
+        const notFound = isNotFound(failure)
+        if (!overtaken()) {
+          if (notFound) appliedSeq.current = seq
+          setLoaded({ status: notFound ? 'notFound' : 'failed' })
+        }
+        setSettled(
+          isRetry ? (notFound || overtaken() ? 'title' : 'retry') : undefined,
+        )
+      }
+      setRetrying(false)
+    },
+    [homeworkId, apply],
+  )
+
+  // Reads the homework again under the page as it is, for the item `actor`. A failure
+  // leaves the page and every typed value alone; the caller gets it.
+  const readAgain = useCallback(
+    async (actor: string) => {
+      const seq = ++loadSeq.current
+      const homework = await getHomework(homeworkId)
+      if (mounted.current && seq > appliedSeq.current) {
+        apply(homework, seq, actor)
+      }
+      return homework
+    },
+    [homeworkId, apply],
+  )
+
+  useEffect(() => {
+    mounted.current = true
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- initial fetch
+    void load(false)
+    return () => {
+      mounted.current = false
+    }
+  }, [load])
+
+  // The courses give the content language; they never hold the page and their failure
+  // shows nothing.
+  useEffect(() => {
+    const controller = new AbortController()
+    listMyCourses(controller.signal)
+      .then(setCourses)
+      .catch(() => undefined)
+    return () => controller.abort()
+  }, [])
+
+  // After a re-read: focus that went with a removed control goes to what replaced it.
+  useLayoutEffect(() => {
+    const plan = focusPlan.current
+    if (!plan) return
+    focusPlan.current = undefined
+    if (!focusLost(plan.was)) return
+    if (loaded.status === 'notFound') title.current?.focus()
+    if (loaded.status !== 'ready') return
+    if (plan.readOnly) {
+      statusLine.current?.focus()
+      return
+    }
+    if (plan.itemId === undefined) return
+    const at = loaded.homework.items.findIndex((one) => one.id === plan.itemId)
+    if (at === -1) title.current?.focus()
+    else if (!loaded.homework.items[at].available) focusHeading(at + 1)
+  }, [loaded])
+
+  // After a "Reload" of one item: its button is gone with the old frame.
+  useLayoutEffect(() => {
+    const plan = reloadFocus.current
+    if (!plan) return
+    reloadFocus.current = undefined
+    if (!focusLost(plan.was)) return
+    const at =
+      latest.current?.items.findIndex((one) => one.id === plan.itemId) ?? -1
+    if (at !== -1) focusHeading(at + 1)
+  }, [reloads])
+
+  useLayoutEffect(() => {
+    if (!settled || !focusUnmoved(retryButton.current)) return
+    if (settled === 'title') title.current?.focus()
+    else retryButton.current?.focus()
+  }, [settled])
+
+  const homework = loaded.status === 'ready' ? loaded.homework : undefined
+  const course = courses.find((one) => one.id === homework?.courseId)
+  const lang: Lang =
+    course?.targetLanguage ??
+    course?.instructionLanguage ??
+    i18n.resolvedLanguage ??
+    i18n.language
+  const heading = homework
+    ? (homework.title ??
+      t('homeworkDialog.untitled', {
+        date: formatLongDate(homework.createdAt, i18n.language),
+      }))
+    : t('rail.homework')
+
+  function badge(item: StudentHomeworkItem) {
+    // A completed homework says it once, in its status line.
+    const mark =
+      ready?.homework.status === 'returned' ? markOf(item) : undefined
+    return mark ? (
+      <StatusBadge tone={MARK[mark].tone} icon={MARK[mark].icon}>
+        {t(`homeworkPage.state.${mark}`)}
+      </StatusBadge>
+    ) : undefined
+  }
+
+  function head(entry: StudentHomeworkDetails) {
+    const status = STATUS[entry.status]
+    const overdue =
+      status.toDo && entry.dueDate !== null && isBeforeToday(entry.dueDate)
+    // The teacher's overall comment belongs to a return or a completion only.
+    const commented =
+      entry.status === 'returned' || entry.status === 'completed'
+    return (
+      <HomeworkHead
+        course={entry.courseTitle}
+        due={
+          entry.dueDate === null
+            ? undefined
+            : t(overdue ? 'studentHomework.overdue' : 'studentHomework.due', {
+                date: formatCalendarDate(entry.dueDate, i18n.language),
+              })
+        }
+        overdue={overdue}
+        status={
+          <StatusBadge tone={status.tone} icon={status.icon}>
+            {t(status.label)}
+          </StatusBadge>
+        }
+        line={
+          entry.status === 'new' ? null : (
+            <div ref={statusLine} tabIndex={-1}>
+              <StatusMessage tone="neutral">
+                {t(STATUS_LINE[entry.status])}
+              </StatusMessage>
+            </div>
+          )
+        }
+        comment={
+          commented ? (
+            <TeacherComment
+              comment={entry.reviewComment}
+              commentedAt={entry.reviewCommentAt}
+            />
+          ) : null
+        }
+        instruction={entry.instruction}
+      />
+    )
+  }
+
+  const ready = loaded.status === 'ready' ? loaded : undefined
+
+  // What a frame said holds over a read that started before it was said.
+  const holds = (at: number | undefined) =>
+    ready !== undefined && at !== undefined && at >= ready.seq
+  const isSaved = (item: StudentHomeworkItem) => {
+    const said = overrides.get(item.id)?.saved
+    return said && holds(said.at) ? said.value : item.answer !== undefined
+  }
+  const isLocked = (item: StudentHomeworkItem) =>
+    holds(overrides.get(item.id)?.lockedAt)
+  const editable = (item: StudentHomeworkItem) =>
+    ready !== undefined && isEditable(ready.homework, item, isLocked(item))
+  const notSaved = (item: StudentHomeworkItem) =>
+    editable(item) && unsaved.has(item.id)
+
+  function override(itemId: string, change: 'locked' | boolean) {
+    const at = loadSeq.current
+    setOverrides((before) =>
+      new Map(before).set(itemId, {
+        ...before.get(itemId),
+        ...(change === 'locked'
+          ? { lockedAt: at }
+          : { saved: { value: change, at } }),
+      }),
+    )
+  }
+
+  function saved(itemId: string, submittedAt: string | null) {
+    override(itemId, true)
+    if (submittedAt === null) return
+    setOverrides((before) =>
+      new Map(before).set(itemId, { ...before.get(itemId), submittedAt }),
+    )
+  }
+
+  // "Done" or not after a return, and whether the answer is newer than the send it returned.
+  function markOf(item: StudentHomeworkItem): Mark | undefined {
+    const entry = ready?.homework
+    if (!entry || !item.available) return undefined
+    if (entry.status === 'completed') {
+      return item.state === 'done' ? 'done' : undefined
+    }
+    if (entry.status !== 'returned') return undefined
+    if (item.state === 'done') return 'done'
+    const sentAt = Date.parse(entry.sentAt ?? '')
+    const redone =
+      isSaved(item) &&
+      [item.answer?.submittedAt, overrides.get(item.id)?.submittedAt].some(
+        (at) => typeof at === 'string' && Date.parse(at) > sentAt,
+      )
+    return redone ? 'redone' : 'toRedo'
+  }
+
+  // The confirmed send. It resolves when the page has taken over and the dialog is closed,
+  // and rejects when the dialog must say that the send failed.
+  async function send() {
+    setAnnounced('')
+    let failure: { cause: unknown } | undefined
+    try {
+      await sendHomework(homeworkId)
+    } catch (cause) {
+      failure = { cause }
+    }
+    if (!mounted.current) return
+    const status =
+      failure?.cause instanceof ApiError ? failure.cause.status : undefined
+    // Neither refused nor done for certain: the answer of a send that worked may be lost.
+    const unsure = failure !== undefined && status !== 409 && status !== 404
+    const announce = () => {
+      if (status === 404) return
+      setAnnounced(
+        t(status === 409 ? 'homeworkPage.alreadySent' : 'homeworkPage.sent'),
+      )
+    }
+    // Set before the read, so a newer read that overtakes it starts the frames again too.
+    if (!failure) justSent.current = true
+
+    const seq = ++loadSeq.current
+    let read: StudentHomeworkDetails
+    try {
+      read = await getHomework(homeworkId)
+    } catch (readFailure) {
+      if (unsure) throw failure!.cause
+      if (!mounted.current) return
+      setConfirming(undefined)
+      announce()
+      if (seq < appliedSeq.current) return
+      if (isNotFound(readFailure)) {
+        gone()
+        focusPlan.current = { was: null, readOnly: false }
+        return
+      }
+      // The page is known to be stale: the load error replaces it, and no older read may
+      // bring it back.
+      appliedSeq.current = seq
+      setLoaded({ status: 'failed' })
+      setSettled('retry')
+      return
+    }
+    if (!mounted.current) return
+    if (unsure && read.status !== 'on review') {
+      if (seq > appliedSeq.current) apply(read, seq)
+      throw failure!.cause
+    }
+    if (unsure) justSent.current = true
+    setConfirming(undefined)
+    announce()
+    if (seq < appliedSeq.current) return
+    apply(read, seq)
+    if (status !== 404) focusPlan.current = { was: null, readOnly: true }
+  }
+
+  function storedChanged(itemId: string, change: StoredChange) {
+    if (change !== 'locked') {
+      override(itemId, change === 'answered')
+      return
+    }
+    override(itemId, 'locked')
+    // The lock may be the sent homework: the page reads it again.
+    void readAgain(itemId).catch((failure: unknown) => {
+      if (isNotFound(failure)) gone()
+    })
+  }
+
+  function unsavedChanged(itemId: string, is: boolean) {
+    setUnsaved((before) => {
+      const next = new Set(before)
+      if (is) next.add(itemId)
+      else next.delete(itemId)
+      return next
+    })
+  }
+
+  // The stored answers of a read, for the frame that saved or retries. A 404 is thrown:
+  // the frame's retry then says the homework is not available.
+  async function reread(itemId: string): Promise<StoredAnswer[]> {
+    const read = await readAgain(itemId)
+    return read.items.flatMap((one) => (one.answer ? [one.answer] : []))
+  }
+
+  // After a 404 on a save or a restart: is the homework, and this item, still there?
+  async function probe(itemId: string): Promise<'gone' | 'there' | 'failed'> {
+    try {
+      const read = await readAgain(itemId)
+      return read.items.some((one) => one.id === itemId && one.available)
+        ? 'there'
+        : 'gone'
+    } catch (failure) {
+      if (!isNotFound(failure)) return 'failed'
+      gone()
+      return 'gone'
+    }
+  }
+
+  // "Reload": the homework is read again and this one item starts again from it. `false`
+  // when the read failed and the page stayed as it was.
+  async function reload(itemId: string) {
+    let read: StudentHomeworkDetails
+    try {
+      read = await readAgain(itemId)
+    } catch (failure) {
+      if (!isNotFound(failure)) return false
+      gone()
+      return
+    }
+    // A page that turned read-only remounts every frame and takes the focus itself.
+    if (!mounted.current || !takesAnswers(read)) return
+    reloadFocus.current = { was: document.activeElement, itemId }
+    setReloads((before) =>
+      new Map(before).set(itemId, (before.get(itemId) ?? 0) + 1),
+    )
+  }
+
+  function body(item: StudentHomeworkItem, ready: Ready) {
+    const entry = ready.homework
+    if (!item.available) {
+      return (
+        <LessonItem title={item.title}>
+          <ClosedQuestion
+            lesson={t('homeworkPage.lesson', { title: item.lessonTitle })}
+            state={t('homeworkPage.state.closed')}
+          />
+        </LessonItem>
+      )
+    }
+    // The page status, or the item's own state, already says why it cannot change.
+    const said =
+      !takesAnswers(entry) ||
+      (entry.status === 'returned' && item.state === 'done')
+    // After a restart the last read may still hold the removed answer.
+    const told = overrides.get(item.id)?.saved
+    return (
+      <LessonItemView
+        key={`${ready.generation}/${reloads.get(item.id) ?? 0}`}
+        itemId={item.id}
+        type={item.type}
+        title={item.title}
+        lang={lang}
+        source={{ content: item.content }}
+        frame={(type) => (
+          <AnswerFrame
+            entry={type}
+            itemId={item.id}
+            content={item.content}
+            lang={lang}
+            title={item.title}
+            stored={
+              told && holds(told.at) && !told.value ? undefined : item.answer
+            }
+            read={ready.read}
+            readOnly={!editable(item)}
+            hideLockLine={said}
+            held={false}
+            submitLabel={t('homeworkPage.save')}
+            submitBusyLabel={t('homeworkPage.saving')}
+            submitVariant="secondary"
+            messages={{
+              sendFailed: t('homeworkPage.saveFailed'),
+              tooLarge: t('homeworkPage.tooLarge'),
+              answerInvalid: t('homeworkPage.answerInvalid'),
+              resultLoadFailed: t('homeworkPage.resultLoadFailed'),
+            }}
+            send={(itemId, sent) =>
+              submitAnswer(entry.courseId, item.lessonId, itemId, sent)
+            }
+            remove={(itemId) =>
+              deleteItemAnswer(entry.courseId, item.lessonId, itemId)
+            }
+            reread={() => reread(item.id)}
+            recheck={async () =>
+              (await probe(item.id)) === 'gone' ? 'gone' : 'there'
+            }
+            probe={() => probe(item.id)}
+            onNotFound={gone}
+            onReload={() => reload(item.id)}
+            onStoredChange={storedChanged}
+            onSaved={(itemId, sent) => saved(itemId, sent.submittedAt)}
+            onUnsavedChange={unsavedChanged}
+          />
+        )}
+      />
+    )
+  }
+
+  function panelState(item: StudentHomeworkItem): [IconName, string] {
+    if (!item.available) return ['lock', t('homeworkPage.state.closed')]
+    if (notSaved(item)) return ['info', t('homeworkPage.state.notSaved')]
+    const mark = markOf(item)
+    if (mark) return [MARK[mark].icon, t(`homeworkPage.state.${mark}`)]
+    return isSaved(item)
+      ? ['check', t('homeworkPage.state.answered')]
+      : ['todo', t('homeworkPage.state.notAnswered')]
+  }
+
+  function panelEntry(item: StudentHomeworkItem, index: number): PanelEntry {
+    const [icon, state] = panelState(item)
+    return {
+      number: index + 1,
+      label: t('homeworkPage.question', { number: index + 1 }),
+      icon,
+      state,
+    }
+  }
+
+  const items = ready?.homework.items ?? []
+  const open = items.filter((item) => item.available)
+  const changed = items.filter(notSaved).length
+
+  return (
+    <HomeworkLayout
+      head={
+        <>
+          {wide ? (
+            <BackLink to={LIST}>{t('homeworkPage.back')}</BackLink>
+          ) : null}
+          <TitleBar
+            title={heading}
+            reading
+            titleRef={title}
+            back={
+              wide
+                ? undefined
+                : {
+                    label: t('rail.homework'),
+                    onClick: () => void navigate(LIST),
+                    avoidBelow: intro,
+                  }
+            }
+          />
+        </>
+      }
+      panel={
+        ready && items.length > 0 ? (
+          <HomeworkPanel
+            title={t('homeworkPage.answers')}
+            entries={items.map(panelEntry)}
+            whenSend={
+              takesAnswers(ready.homework)
+                ? {
+                    title: t('homeworkPage.whenSend.title'),
+                    body: t('homeworkPage.whenSend.body', {
+                      name: ready.homework.teacherName,
+                    }),
+                  }
+                : undefined
+            }
+          />
+        ) : undefined
+      }
+    >
+      <LiveStatus message={announced} />
+      <PageIntro ref={intro}>
+        <FrameBanner />
+        {loaded.status === 'loading' ? (
+          <Text>{t('ui.loading')}</Text>
+        ) : loaded.status === 'failed' ? (
+          <ErrorWithRetry
+            message={t('homeworkPage.loadFailed')}
+            retryVariant="secondary"
+            busy={retrying}
+            retryRef={retryButton}
+            onRetry={() => {
+              setSettled(undefined)
+              void load(true)
+            }}
+          />
+        ) : loaded.status === 'notFound' ? (
+          <>
+            <StatusMessage tone="danger">
+              {t('homeworkPage.notFound')}
+            </StatusMessage>
+            <Text>
+              <TextLink to={LIST}>{t('homeworkPage.toList')}</TextLink>
+            </Text>
+          </>
+        ) : (
+          head(loaded.homework)
+        )}
+      </PageIntro>
+      {!ready ? null : items.length === 0 ? (
+        <Text>{t('homeworkPage.empty')}</Text>
+      ) : (
+        items.map((item, index) => (
+          <Question
+            key={item.id}
+            itemId={item.id}
+            number={index + 1}
+            label={t('homeworkPage.question', { number: index + 1 })}
+            badge={badge(item)}
+          >
+            {body(item, ready)}
+          </Question>
+        ))
+      )}
+      {ready && items.length > 0 && takesAnswers(ready.homework) ? (
+        <HomeworkBar
+          progress={
+            open.length === 0
+              ? undefined
+              : t('homeworkPage.progress', {
+                  done: open.filter(isSaved).length,
+                  total: open.length,
+                })
+          }
+          unsaved={
+            changed === 0
+              ? undefined
+              : t('homeworkPage.unsavedCount', { count: changed })
+          }
+          send={t('homeworkPage.send', { name: ready.homework.teacherName })}
+          onSend={(button) => {
+            setAnnounced('')
+            setConfirming(button)
+          }}
+        />
+      ) : null}
+      {confirming ? (
+        <SendHomeworkDialog
+          unanswered={open.filter((item) => !isSaved(item)).length}
+          unsaved={changed}
+          opener={confirming}
+          fallbackFocus={afterDialog}
+          send={send}
+          onCancel={() => setConfirming(undefined)}
+        />
+      ) : null}
+    </HomeworkLayout>
+  )
+}

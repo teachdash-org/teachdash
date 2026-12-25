@@ -5,9 +5,12 @@ import styles from './Section.module.css'
 export function Section({
   title,
   headingRef,
+  id,
   children,
 }: {
   title: string
+  // For a link or an address that points at the heading, which is then a focus target too.
+  id?: string
   // For a page that moves focus to the heading (`tabIndex={-1}`: a focus target, not a tab stop).
   headingRef?: Ref<HTMLHeadingElement>
   children?: ReactNode
@@ -16,8 +19,9 @@ export function Section({
     <section className={styles.section}>
       <h2
         ref={headingRef}
-        tabIndex={headingRef ? -1 : undefined}
-        className={styles.heading}
+        id={id}
+        tabIndex={headingRef || id ? -1 : undefined}
+        className={id ? `${styles.heading} ${styles.anchor}` : styles.heading}
       >
         {title}
       </h2>

@@ -204,7 +204,7 @@ for (const run of [
     const uploaded = await answer
     expect(uploaded.status()).toBe(201)
     const mediaId = ((await uploaded.json()) as { id: string }).id
-    await expect(replace(page, run.lang)).toBeVisible()
+    await expect(replace(page, run.lang)).toBeFocused()
     if (run.caption !== '') await caption(page, run.lang).fill(run.caption)
     if (run.alt !== '') await altText(page, run.lang).fill(run.alt)
 
@@ -627,7 +627,7 @@ for (const lang of ['en', 'ru'] as const) {
     await pane(page, lang)
       .locator('input[type=file]')
       .setInputFiles(pngFile('bus.png'))
-    await expect(replace(page, lang)).toBeVisible()
+    await expect(replace(page, lang)).toBeFocused()
     await caption(page, lang).fill('a'.repeat(1001))
     await altText(page, lang).fill('a'.repeat(301))
 

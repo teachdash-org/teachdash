@@ -42,34 +42,25 @@ Steps:
    add a new role-named token to `frontend/src/styles/tokens.css` only when none fits
    and the "UI design" section lists it. Changing an existing token's value, renaming
    or deleting it is an engineer decision: stop and report instead.
-3. Run these commands, all from the repo root, and no other
-   frontend commands:
-   - `npm --prefix frontend run build`
-   - `npm --prefix frontend run lint`
-   - `npm --prefix frontend run format:check`
-   - `npm --prefix frontend run test`
-   - `scripts/check-scenario-coverage.sh`
-   - targeted Playwright runs per slice: `npm --prefix frontend run test:e2e -- --project=desktop-chromium --reporter=line --grep-invert zshots`
-     with the spec files of the slice added (npm runs the script in `frontend/`, where the
-     Playwright config is). The `--grep-invert zshots` stays while the temporary
-     `frontend/e2e/zshots.spec.ts` exists.
-   - the full suite on all 3 projects is not yours: the `test-runner` runs it after the last
-     slice (CI runs no e2e on a PR). Never run Playwright unfiltered while the `zshots` file exists: it would run it
-     on the phone projects and write desktop-named PNGs from phone viewports.
-   - for the final screenshot run: `npm --prefix frontend run test:e2e -- zshots --project=desktop-chromium`
-     (the stack must be freshly built, see the next paragraph).
-   Every Playwright run needs a stack built from the current code: `global-setup.ts` fails
-   when the web port (`TEACHDASH_WEB_PORT`, default 8081) does not answer, and a stale container proves nothing. Before the first
-   targeted run, and again after every production-code change, build and start it with
-   `docker compose up --build --wait` from the repo root.
+3. Run only these commands, from the repo root:
+   - `scripts/frontend-files check <file>...` on the files you changed (ESLint and Prettier);
+   - `scripts/frontend-files test <file>...` on the Vitest files you wrote or changed;
+   - `scripts/frontend-files format <file>...` before each commit, the first one included.
+   The full build (types, all tests, lint, scenario coverage) runs once before the code gate,
+   not per slice: `scripts/full-build`, only when your brief asks for it.
+   You never run e2e: it runs on `main` after the merge. You still write and update the specs in
+   `frontend/e2e/`. Behaviour that Vitest can check goes to Vitest; e2e keeps the key user flows.
+   Only for screenshots: build and start the stack with `docker compose up --build --wait`
+   (`global-setup.ts` fails when the web port, `TEACHDASH_WEB_PORT`, default 8081, does not answer,
+   and a stale container proves nothing), then
+   `npm --prefix frontend run test:e2e -- zshots --project=desktop-chromium`.
    Keep output short: on a failure show the tail, and the full output only when the tail is
    not enough.
    If `node_modules` or the Playwright browsers are missing, stop and report; do not
    install them.
 4. Self-critique against `visual-criteria.md` and `critique-rubric.md` before
    reporting; fix what fails, and say in the report what you checked. Also check that every
-   THEN of your scenarios has an assertion that can fail, and run `npm --prefix frontend run format`
-   (not only `format:check`) before each commit, the pass-1 commit included. Look only at your
+   THEN of your scenarios has an assertion that can fail. Look only at your
    own shots, and at crops where a crop is enough.
 
 Screenshots: you take none per slice, except a before set (below) and, in the slice the brief
@@ -83,8 +74,8 @@ clearing the screenshot folder, or creating or running a Playwright spec.
 
 For rendered UI, take one final set after all slices: the desktop shots of the agreed shot
 list in "UI design" (3-5 full screens at 1280x800 plus element crops for the states of the
-changed components), taken once as that list says. Phone width is proven by the phone
-Playwright assertions and the live check, not by shots. Save the set in
+changed components), taken once as that list says. Phone width is proven by the live
+check and by the phone Playwright assertions on `main` after the merge, not by shots. Save the set in
 `frontend/screenshots/<change-name>/` (gitignored). A "before" shot only where the look
 changes, taken by the same method into `frontend/screenshots/<change-name>/before/` before
 your first slice changes production code under `frontend/src`, so the build still shows

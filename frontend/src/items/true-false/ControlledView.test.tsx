@@ -406,3 +406,38 @@ test('[web-item-true-false/R5-S8] A View with no unit errors marks nothing and d
     unmount()
   }
 })
+
+test('[web-item-true-false/R6-S5] The View marks nothing for a result that does not line up', () => {
+  const answer = ['true', 'true', 'true']
+  const fine = {
+    answer,
+    marks: ['correct', 'wrong', 'correct'],
+    acceptedAnswers: [['true'], ['false'], ['true']],
+  }
+  const shown = (checked: typeof fine) =>
+    render(
+      <View
+        content={content(3)}
+        lang="en"
+        answer={answer}
+        onAnswer={() => {}}
+        checked={checked}
+      />,
+    )
+  const count = () =>
+    document.querySelectorAll('[aria-hidden="true"] > svg').length
+  for (const bad of [
+    { marks: ['correct', 'wrong'] },
+    { acceptedAnswers: [[], []] },
+    { answer: ['true', 'true'] },
+    { answer: 'true' },
+    { marks: ['correct', 'no', 'correct'] },
+    { acceptedAnswers: [['true'], 'false', ['true']] },
+  ]) {
+    shown({ ...fine, ...bad } as typeof fine)
+    expect(count()).toBe(0)
+    cleanup()
+  }
+  shown(fine)
+  expect(count()).toBe(3)
+})

@@ -2,12 +2,23 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChoiceInput } from '../../ui/Choice'
 import { ResultRow, ResultRows } from '../../ui/ResultRows'
+import { MarkDescription, MarkIcon } from '../../ui/UnitMark'
 import { UnitMessages } from '../../ui/UnitMessages'
 import { catalogueRowOf } from '../catalogue'
 import { isBlank } from '../isBlank'
-import { isAcceptedList, isMarkList } from '../resultUnits'
+import {
+  isAcceptedList,
+  isMarkList,
+  SLOT,
+  unitMarks,
+  withSlot,
+} from '../resultUnits'
 import { PlainText } from '../PlainText'
-import type { AnswerResultProps, ItemTypeEntry, ViewProps } from '../registry'
+import type {
+  AnswerResultProps,
+  ItemTypeEntry,
+  MarkedViewProps,
+} from '../registry'
 import { firstLine } from '../text'
 import { TrueFalseEditor, type TrueFalsePayload } from './Editor'
 import styles from './entry.module.css'
@@ -137,7 +148,8 @@ function TrueFalseView({
   onAnswer,
   disabled,
   errors,
-}: ViewProps<TrueFalseContent, (string | null)[]>) {
+  checked,
+}: MarkedViewProps<TrueFalseContent, (string | null)[]>) {
   const { t, i18n } = useTranslation()
   const base = useId()
   const fields = objectOf(content)
@@ -213,6 +225,18 @@ function TrueFalseView({
     )
   }
 
+  const units = unitMarks(checked, answer, count)
+
+  const rightAnswer = (code: unknown) => {
+    const key = wordKey(code)
+    return key === undefined
+      ? undefined
+      : withSlot(
+          t('items.trueFalse.result.rightAnswer', { answer: SLOT }),
+          t(key),
+        )
+  }
+
   return (
     <div className={styles.view}>
       {statements.map((statement, index) => {
@@ -222,51 +246,85 @@ function TrueFalseView({
           Array.isArray(errors?.[index]) &&
           errors[index].length > 0
         const messageId = `${base}-m${index}`
+        const unit = marked ? undefined : units[index]
+        const markId = `${base}-mark-${index}`
+        // The mark stands on the picked box, else on the legend.
+        const legendMark =
+          unit && shown?.[index] === null ? unit.mark : undefined
         return (
           <fieldset
             key={index}
             className={styles.statement}
-            aria-describedby={marked ? messageId : undefined}
+            aria-describedby={
+              marked ? messageId : legendMark ? markId : undefined
+            }
             aria-invalid={marked ? 'true' : undefined}
             tabIndex={marked ? -1 : undefined}
             disabled={controlled ? disabled : undefined}
           >
             <legend className={styles.legend}>
               <PlainText text={statement.text} lang={lang || undefined} />
+              {legendMark && (
+                <span className={styles.legendMark}>
+                  <MarkIcon mark={legendMark} />
+                </span>
+              )}
             </legend>
             <div className={styles.options}>
               {ANSWERS.filter(
                 ([code]) => code !== 'not-stated' || allowNotStated,
-              ).map(([code, key]) => (
-                <label key={code} className={styles.box}>
-                  <ChoiceInput
-                    type="radio"
-                    name={`${base}-${index}`}
-                    checked={
-                      shown
-                        ? shown[index] === code
-                        : live[index]?.answer === code
+              ).map(([code, key]) => {
+                const mark = shown?.[index] === code ? unit?.mark : undefined
+                return (
+                  <label
+                    key={code}
+                    className={
+                      mark ? `${styles.box} ${styles[mark]}` : styles.box
                     }
-                    onChange={() => {
-                      if (onAnswer) {
-                        const reported = fitted(answer, count, allowNotStated)
-                        reported[index] = code
-                        lastPick.current = { over: answer, value: reported }
-                        onAnswer(reported)
-                        return
+                  >
+                    <ChoiceInput
+                      type="radio"
+                      name={`${base}-${index}`}
+                      checked={
+                        shown
+                          ? shown[index] === code
+                          : live[index]?.answer === code
                       }
-                      setPicks({
-                        ...live,
-                        [index]: { text: statement.text, answer: code },
-                      })
-                    }}
-                  />
-                  <span lang={i18n.resolvedLanguage ?? i18n.language}>
-                    {t(key)}
-                  </span>
-                </label>
-              ))}
+                      describedBy={mark && markId}
+                      onChange={() => {
+                        if (onAnswer) {
+                          const reported = fitted(answer, count, allowNotStated)
+                          reported[index] = code
+                          lastPick.current = { over: answer, value: reported }
+                          onAnswer(reported)
+                          return
+                        }
+                        setPicks({
+                          ...live,
+                          [index]: { text: statement.text, answer: code },
+                        })
+                      }}
+                    />
+                    <span lang={i18n.resolvedLanguage ?? i18n.language}>
+                      {t(key)}
+                    </span>
+                    {mark && <MarkIcon mark={mark} />}
+                  </label>
+                )
+              })}
             </div>
+            {unit && (
+              <MarkDescription
+                id={markId}
+                mark={unit.mark}
+                below
+                rightAnswer={
+                  unit.mark === 'wrong'
+                    ? rightAnswer(unit.accepted[0])
+                    : undefined
+                }
+              />
+            )}
             {marked ? (
               <UnitMessages
                 inset
@@ -383,6 +441,7 @@ export const trueFalseEntry: ItemTypeEntry<
   Editor: TrueFalseEditor,
   project,
   View: TrueFalseView,
+  marksInView: true,
   AnswerResult: TrueFalseAnswerResult,
   check,
 }

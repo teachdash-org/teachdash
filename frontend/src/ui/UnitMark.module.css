@@ -1,0 +1,68 @@
+/* The mark of a checked unit. */
+.field {
+  white-space: nowrap;
+}
+
+/* The control's largest width leaves room for the icon on its line. */
+.field > :is(input, select, button):not(:last-child) {
+  max-inline-size: calc(
+    100% - var(--icon-size-small) - 2 * var(--space-adjacent) -
+      var(--space-inline)
+  );
+  margin-inline-end: var(--space-adjacent);
+}
+
+.correctIcon,
+.wrongIcon {
+  display: inline-block;
+  vertical-align: middle;
+  line-height: 0;
+}
+
+.correctIcon {
+  color: var(--color-success-text);
+}
+
+.wrongIcon {
+  color: var(--color-danger-text);
+}
+
+.description {
+  position: relative;
+}
+
+.rightAnswer {
+  margin-inline-start: var(--space-adjacent);
+  font-size: var(--text-base);
+  color: var(--color-text-muted);
+}
+
+.spaceAfter {
+  margin-inline-end: var(--space-inline);
+}
+
+/* The line under a block control, inset as a unit message is (ui/UnitMessages). */
+.below {
+  display: block;
+  margin-block-start: var(--space-inline);
+  padding-inline: calc(var(--border-width) + var(--space-group))
+    var(--space-group);
+  font-size: var(--text-base);
+  overflow-wrap: anywhere;
+}
+
+.below .rightAnswer {
+  margin-inline-start: 0;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: var(--size-visually-hidden);
+  height: var(--size-visually-hidden);
+  margin: calc(var(--size-visually-hidden) * -1);
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}

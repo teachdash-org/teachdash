@@ -424,3 +424,37 @@ test('[web-item-test/R5-S7] A 400 at the answer gives the View no unit error: no
   expect(document.querySelector('[aria-invalid]')).toBeNull()
   expect(document.querySelector('[id*="-m"]')).toBeNull()
 })
+
+test('[web-item-test/R6-S5] The View marks nothing for a result that does not line up', () => {
+  const answer: TestAnswer = [[0], [0], [0]]
+  const fine = {
+    answer,
+    marks: ['correct', 'wrong', 'correct'],
+    acceptedAnswers: [['a1'], ['b2'], []],
+  }
+  const shown = (checked: typeof fine) =>
+    render(
+      <View
+        content={three}
+        lang="en"
+        answer={answer}
+        onAnswer={() => {}}
+        checked={checked}
+      />,
+    )
+  const count = () =>
+    document.querySelectorAll('[aria-hidden="true"] > svg').length
+  for (const bad of [
+    { marks: ['correct', 'wrong'] },
+    { acceptedAnswers: [[], []] },
+    { answer: [[0], [0]] },
+    { marks: ['correct', 'no', 'correct'] },
+    { acceptedAnswers: [['a1'], 'b2', []] },
+  ]) {
+    shown({ ...fine, ...bad } as typeof fine)
+    expect(count()).toBe(0)
+    cleanup()
+  }
+  shown(fine)
+  expect(count()).toBe(3)
+})

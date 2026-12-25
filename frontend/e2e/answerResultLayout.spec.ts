@@ -1,6 +1,7 @@
 import {
   expect,
   test,
+  type Locator,
   type Page,
   type PlaywrightWorkerArgs,
 } from '@playwright/test'
@@ -126,8 +127,10 @@ function edges(page: Page, index: number) {
         .map((child) => child.getBoundingClientRect())
         .filter((box) => box.height > 1)
       const send = button.getBoundingClientRect()
-      // the result block is the child with the rows; "Answer again" follows it (R8-S1)
-      const result = children.find((child) => child.querySelector('ol'))
+      // the result block is the child with the result line; "Answer again" follows it (R8-S1)
+      const result = children.find((child) =>
+        child.querySelector(':scope > [tabindex="-1"] p'),
+      )
       return {
         viewEnd: Math.max(...view.map((box) => box.bottom)),
         banner: banner?.getBoundingClientRect().toJSON() as DOMRect | undefined,
@@ -195,7 +198,7 @@ for (const width of [1280, 360]) {
     await page.unrouteAll()
     await answerAll(page, seeded)
     await openLesson(page, seeded)
-    await expect(page.locator('form ol[aria-label]')).not.toHaveCount(0)
+    await expect(page.locator('form > div > [tabindex="-1"] p')).toHaveCount(3)
     await page.route('**/items/*/answer', (route) =>
       route.fulfill({
         status: 500,
@@ -224,7 +227,9 @@ for (const width of [1280, 360]) {
     await page.unrouteAll()
     await answerAll(page, seeded, rightAnswers)
     await page.goto(lessonUrl(seeded))
-    await expect(page.locator('form ol[aria-label]')).toHaveCount(3)
+    // gap fill and dropdown mark their gaps in place and draw no list
+    await expect(page.locator('form > div > [tabindex="-1"] p')).toHaveCount(3)
+    await expect(page.locator('form ol[aria-label]')).toHaveCount(1)
     await expect(page.locator('form button[type="submit"]')).toHaveCount(0)
     await settle(page)
     for (const index of [0, 1, 2]) {
@@ -289,13 +294,18 @@ function rowEdges(page: Page) {
   )
 }
 
-async function expectRowsOnTheWordEdge(page: Page, where: string) {
-  await expect(page.locator('main ol[aria-label]')).toHaveCount(3)
+// `lines`: the lines of each list on the page, in the order of the items.
+async function expectRowsOnTheWordEdge(
+  page: Page,
+  where: string,
+  lines: number[],
+) {
+  await expect(page.locator('main ol[aria-label]')).toHaveCount(lines.length)
   await settle(page)
   const small = await tokenPx(page, '--icon-size-small')
   const lists = await rowEdges(page)
   // Label lines, matching's "Your match" lines and the right-answer lines of wrong rows.
-  expect(lists.map((list) => list.lines.length)).toEqual([4, 4, 8])
+  expect(lists.map((list) => list.lines.length)).toEqual(lines)
   for (const [index, list] of lists.entries()) {
     for (const x of list.lines) {
       expect(
@@ -323,14 +333,15 @@ for (const width of [1280, 360]) {
     const seeded = await seed(page, playwright, baseURL)
     await answerAll(page, seeded)
     await openLesson(page, seeded)
-    await expectRowsOnTheWordEdge(page, 'lesson page')
+    // gap fill and dropdown show no rows to the student
+    await expectRowsOnTheWordEdge(page, 'lesson page', [8])
 
     await page.context().clearCookies()
     await loginInUi(page, seeded.teacher, /\/teacher$/)
     await page.goto(
       `/teacher/courses/${seeded.courseId}/students/${seeded.studentId}/lessons/${seeded.lessons[0].id}`,
     )
-    await expectRowsOnTheWordEdge(page, 'results page')
+    await expectRowsOnTheWordEdge(page, 'results page', [4, 4, 8])
   })
 }
 
@@ -432,19 +443,29 @@ test('[web-student-content/R6-S2] A comment follows the rows in a box', async ({
   await page.setViewportSize({ width: 1280, height: 800 })
   const seeded = await seed(page, playwright, baseURL)
   await answerAll(page, seeded)
-  const [gaps] = seeded.lessons[0].itemIds
+  const [gaps, , matching] = seeded.lessons[0].itemIds
   await teacherReview(playwright, baseURL, seeded, gaps, {
     comment: 'Check the second gap',
+  })
+  await teacherReview(playwright, baseURL, seeded, matching, {
+    comment: 'Check the words',
   })
   await openLesson(page, seeded)
 
   const block = resultBlock(page.locator('main form').first())
   await expect(block.getByText(/^Checked by your teacher/)).toHaveCount(0)
-  // the order: the item result, the rows, the box
-  const order = await block.evaluate((node) =>
-    [...node.children].map((child) => child.tagName),
-  )
-  expect(order).toEqual(['DIV', 'OL', 'DIV'])
+  // the order: the item result and the box, the gaps carrying the marks; a type that shows
+  // rows has them between the two
+  const order = (node: Locator) =>
+    node.evaluate((element) =>
+      [...element.children].map((child) => child.tagName),
+    )
+  expect(await order(block)).toEqual(['DIV', 'DIV'])
+  expect(await order(resultBlock(page.locator('main form').nth(2)))).toEqual([
+    'DIV',
+    'OL',
+    'DIV',
+  ])
   await expect(block.locator(':scope > div').first()).toHaveText(
     en.studentLesson.result.wrong,
   )

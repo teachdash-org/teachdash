@@ -6,7 +6,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type FocusEvent,
   type ReactNode,
   type Ref,
   type RefObject,
@@ -25,6 +24,7 @@ import { Button } from './Button'
 import { Choice } from './Choice'
 import { EditorFooter } from './EditorFooter'
 import { icons } from './icons'
+import { useKeepFieldClear } from './keepFieldClear'
 import { StatusBadge } from './StatusBadge'
 import { StatusMessage } from './StatusMessage'
 import { TextInput } from './TextInput'
@@ -641,27 +641,8 @@ function DraftPreview({
   )
 }
 
-// WebKit reveals a focused field with its own scroll a moment after the focus, ignoring the
-// `scroll-padding` that reserves the tab bar and the footer: a field behind them stays hidden
-// (R10-S9) or lands clipped. Scrolling it once, at the focus and before that reveal, finds it
-// in view and leaves it there; `nearest` honours the reserve and moves nothing when the field
-// is already clear.
-function keepFieldClear(event: FocusEvent<HTMLElement>) {
-  const field = event.target
-  if (
-    field instanceof HTMLInputElement ||
-    field instanceof HTMLTextAreaElement ||
-    field instanceof HTMLSelectElement
-  ) {
-    // The box of a radio or a checkbox is only the first line of its row: reveal the whole row.
-    const row =
-      field instanceof HTMLInputElement &&
-      (field.type === 'radio' || field.type === 'checkbox')
-        ? field.closest('label')
-        : null
-    ;(row ?? field).scrollIntoView({ block: 'nearest' })
-  }
-}
+// The document events that end a press on a field of the editor.
+const RELEASE_EVENTS = ['pointerup', 'pointercancel'] as const
 
 // The third pane of the lesson page, from 64rem, and the phone editor view. One column at most
 // `--reading-width` wide, start-aligned: the head, then for a registered type the form (the
@@ -699,70 +680,21 @@ export function EditorPane({
   // A saved item that is not gone: it has the checkbox and the line of the badge.
   const saved =
     view.kind === 'item' && view.draftNumber === undefined && !view.gone
-  // The field that lost the focus because the window or the tab did: when it gets the focus
-  // back the page stays where the teacher left it. It is recorded when the window blurs, while
-  // the field still holds the focus: `document.hasFocus()` inside the field's own blur differs
-  // by browser.
-  const lostWithWindow = useRef<EventTarget | null>(null)
   const sectionRef = useRef<HTMLElement>(null)
-  // A press that is under way (down, not yet up): the focus it gives a field must not scroll
-  // the page before the click lands.
-  const pressing = useRef(false)
   useHeldFocus(
     sectionRef,
     view.kind === 'item' ? view.item.id : undefined,
     heldFocusRef,
   )
-  useEffect(() => {
-    if (!phone) return
-    function recordField() {
-      const active = document.activeElement
-      lostWithWindow.current =
-        active && sectionRef.current?.contains(active) ? active : null
-    }
-    function onHidden() {
-      if (document.visibilityState === 'hidden') recordField()
-    }
-    function release() {
-      pressing.current = false
-    }
-    window.addEventListener('blur', recordField)
-    document.addEventListener('visibilitychange', onHidden)
-    document.addEventListener('pointerup', release, true)
-    document.addEventListener('pointercancel', release, true)
-    return () => {
-      window.removeEventListener('blur', recordField)
-      document.removeEventListener('visibilitychange', onHidden)
-      document.removeEventListener('pointerup', release, true)
-      document.removeEventListener('pointercancel', release, true)
-    }
-  }, [phone])
-  function onFieldFocus(event: FocusEvent<HTMLElement>) {
-    const returning = lostWithWindow.current === event.target
-    lostWithWindow.current = null
-    if (!returning && !pressing.current) keepFieldClear(event)
-  }
+  const fieldClear = useKeepFieldClear(sectionRef, RELEASE_EVENTS, phone)
   return (
     <section
       ref={sectionRef}
       aria-label={t('items.editor.label')}
       className={phone ? styles.view : styles.pane}
-      onFocus={phone ? onFieldFocus : undefined}
-      onPointerDown={
-        phone
-          ? () => {
-              pressing.current = true
-              lostWithWindow.current = null
-            }
-          : undefined
-      }
-      onKeyDown={
-        phone
-          ? () => {
-              pressing.current = false
-            }
-          : undefined
-      }
+      onFocus={phone ? fieldClear.onFocus : undefined}
+      onPointerDown={phone ? fieldClear.onPointerDown : undefined}
+      onKeyDown={phone ? fieldClear.onKeyDown : undefined}
     >
       {view.kind === 'prompt' ? (
         <p className={styles.muted}>{t('items.editor.empty')}</p>

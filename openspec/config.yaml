@@ -33,18 +33,18 @@ rules:
     - 'Section 2 is the task "Engineer approves tests in the PR" - a hard stop. A test added or changed after it (a scenario added after the first test review, or an approved test fixed in pass 2) goes in the task group that needs it, followed in the same group by the task "Engineer approves these test changes in the PR. HARD STOP", numbered in sequence (as 4.1 and 5.1 in the archived change enrolment-reset-links). Implementation tasks of that group come after it'
     - 'Implementation task groups (after the test review task, or every group in a frontend change) are split by layer: a group touches either code under frontend/ or code under backend/, never both, so each group is one slice for one implementer role. Repository tooling (scripts/ and config files) may go with either group. A frontend change whose delta uses a capability that is not in FRONTEND_CAPABILITIES has, as the first task of its first group, "Add `<capability>` to `FRONTEND_CAPABILITIES` in `scripts/check-scenario-coverage.sh`"'
     - 'End with a "Workflow follow-up" section: code review gate, archive in the same PR, mark the PR ready for the final code owner review'
-    - 'For a change touching frontend/: size each slice so an agent context stays under about 150k, splitting by separable work; give each slice targeted Playwright runs (desktop-chromium, with --grep-invert zshots while the temporary zshots spec exists) and leave the full suite on all 3 projects (desktop-chromium, phone-chrome, phone-safari) to the test-runner role, which runs it after the last slice, not to the implementer'
+    - 'For a change touching frontend/: size each slice so an agent context stays under about 150k, splitting by separable work; a slice runs only its own Vitest files and scripts/frontend-files on its changed files; the full build runs once before the code gate; e2e runs only on main after the merge (openspec/workflow.md "Test runs")'
     - 'Rule for every frontend change (it has no backend scenarios): no "Failing tests" section and no test review task. Each task group lands its own Vitest or Playwright tests, one per scenario, with "[<scenario ID>]" at the start of the test title. Tests and code are reviewed together at the code gate'
     - 'Exception for a tooling change (CI, scripts, repository tooling) with skip_specs: true: no "Failing tests" section and no test review task. Each task says how that part is proven, and the proof is recorded in the PR'
 
 operations:
   apply:
     guidance:
-      - 'Work in two passes. Pass 1 - complete only the "Failing tests" section, run the tests and scripts/check-scenario-coverage.sh, confirm every test fails at its THEN step (not in setup), then push and STOP: ask for test review in the PR with the commit range of pass 1.'
+      - 'Work in two passes. Pass 1 - complete only the "Failing tests" section, run the tests, confirm every test fails at its THEN step (not in setup), then push and STOP: ask for test review in the PR with the commit range of pass 1.'
       - 'Pass 1 follows the Red rules of constitution section 2 ("Red (pass 1)"): stubs and schema migrations only, no setup through unimplemented endpoints. List stubs and migrations in the PR description: the implementer writes .agents/reports/<change-name>/stubs.md and the flow publishes it with scripts/flow/pr-block stubs.'
       - 'Pass 2 starts only after the engineer approves the tests in the PR. Approved tests: constitution section 2 ("Approved tests").'
-      - Finish pass 2 only when the full test suite is green.
-      - 'A frontend-only change has one pass: no test review stop (constitution section 2). Write tests and code together and finish when the slice test commands and scripts/check-scenario-coverage.sh pass; for a change touching frontend/, the slice runs targeted Playwright (desktop-chromium) and the test-runner role runs the full suite on all 3 projects after the last slice, not the implementer.'
+      - Finish pass 2 only when scripts/full-build is green.
+      - 'A frontend-only change has one pass: no test review stop (constitution section 2). Write tests and code together. The slice runs only its own tests; scripts/full-build, with the scenario coverage check, runs once before the code gate request. No agent runs e2e (openspec/workflow.md "Test runs").'
       - 'A tooling change with skip_specs: true has no "Failing tests" section and no test review stop. Its tasks say how each part is proven; record the proof in the PR.'
   archive:
     guidance:

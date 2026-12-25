@@ -2,11 +2,28 @@ import { Fragment, useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { InlineAnswerInput } from '../../ui/InlineAnswerInput'
 import { ResultRow, ResultRows } from '../../ui/ResultRows'
+import { UnitMark } from '../../ui/UnitMark'
 import { UnitMessages } from '../../ui/UnitMessages'
-import type { AnswerResultProps, ItemTypeEntry, ViewProps } from '../registry'
+import type {
+  AnswerResultProps,
+  ItemTypeEntry,
+  MarkedViewProps,
+} from '../registry'
 import { catalogueRowOf } from '../catalogue'
-import { isAcceptedList, isMarkList, SLOT, withSlot } from '../resultUnits'
-import { atLineStart, outlineText, segmentsOf, typeOf } from '../segments'
+import {
+  isAcceptedList,
+  isMarkList,
+  SLOT,
+  unitMarks,
+  withSlot,
+} from '../resultUnits'
+import {
+  atLineStart,
+  outlineText,
+  segmentsOf,
+  spaceFollows,
+  typeOf,
+} from '../segments'
 import { GapFillEditor, type GapFillPayload } from './Editor'
 import { MAX_TYPED_ANSWER_LENGTH } from './limits'
 import styles from './entry.module.css'
@@ -71,7 +88,8 @@ function GapFillView({
   onAnswer,
   disabled,
   errors,
-}: ViewProps<GapFillContent, string[]>) {
+  checked,
+}: MarkedViewProps<GapFillContent, string[]>) {
   const { t, i18n } = useTranslation()
   const [values, setValues] = useState<string[]>([])
   const messageId = useId()
@@ -132,6 +150,8 @@ function GapFillView({
       })
     }
   }
+  const units = unitMarks(checked, answer, gaps)
+  const ui = i18n.resolvedLanguage ?? i18n.language
   let gap = 0
   const text = (
     <p className={styles.text} lang={lang || undefined}>
@@ -141,18 +161,20 @@ function GapFillView({
         }
         const at = gap++
         const own = messages[at] ?? []
-        return (
+        // An error shown at the gap wins over its mark.
+        const unit = own.length > 0 ? undefined : units[at]
+        const markId = `${messageId}-${at}-mark`
+        const described = unit ? [markId] : own.map((m) => m.id)
+        const input = (
           <InlineAnswerInput
-            key={index}
             label={t('items.gapFill.gapLabel', { number: at + 1 })}
             lineStart={atLineStart(content.segments, index)}
             value={shown[at] ?? ''}
             lang={lang || undefined}
             disabled={controlled ? disabled : undefined}
             invalid={own.length > 0}
-            describedBy={
-              own.length > 0 ? own.map((m) => m.id).join(' ') : undefined
-            }
+            mark={unit?.mark}
+            describedBy={described.length ? described.join(' ') : undefined}
             onChange={(value) => {
               if (onAnswer) {
                 const next = fitted(answer, gaps)
@@ -169,6 +191,28 @@ function GapFillView({
               })
             }}
           />
+        )
+        // A preview has no result: its inputs stand in the text as they are.
+        if (!controlled) return <Fragment key={index}>{input}</Fragment>
+        return (
+          <UnitMark
+            key={index}
+            id={markId}
+            mark={unit?.mark}
+            spaceAfter={spaceFollows(content.segments, index)}
+            rightAnswer={
+              unit?.mark === 'wrong' && unit.accepted.length > 0
+                ? withSlot(
+                    t('items.gapFill.result.rightAnswer', { answers: SLOT }),
+                    <span lang={lang || undefined}>
+                      {listOf(unit.accepted, lang || ui, ui)}
+                    </span>,
+                  )
+                : undefined
+            }
+          >
+            {input}
+          </UnitMark>
         )
       })}
     </p>
@@ -262,5 +306,6 @@ export const gapFillEntry: ItemTypeEntry<
   Editor: GapFillEditor,
   project,
   View: GapFillView,
+  marksInView: true,
   AnswerResult: GapFillAnswerResult,
 }

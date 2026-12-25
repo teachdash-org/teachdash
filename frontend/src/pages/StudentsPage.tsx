@@ -16,6 +16,7 @@ import {
   type WaitingStudent,
 } from '../api/homework'
 import {
+  correctStudentEmail,
   issueResetLink,
   listStudents,
   type Student,
@@ -25,6 +26,7 @@ import { FrameBanner } from '../ui/AppFrame'
 import { Button } from '../ui/Button'
 import { ButtonLink } from '../ui/ButtonLink'
 import { ButtonRow } from '../ui/ButtonRow'
+import { CorrectEmailDialog } from '../ui/CorrectEmailDialog'
 import { DataTable, DataTableRow, type DataTableColumn } from '../ui/DataTable'
 import { ErrorWithRetry } from '../ui/ErrorWithRetry'
 import { focusUnmoved } from '../ui/focusUnmoved'
@@ -60,6 +62,9 @@ type ShownLink = {
   issuer?: HTMLButtonElement
   // The link field takes focus on appearing: the notice it replaces held the focus.
   focusLink?: boolean
+  // The notice's "Wrong address?" takes focus on appearing: the dialog that corrected the
+  // address held it.
+  focusCorrect?: boolean
 } & ({ kind: 'link'; link: string } | { kind: 'mailed'; mailedTo: string })
 
 // A box as placed: `box` counts the boxes, so a new one remounts its notice.
@@ -247,11 +252,18 @@ export function StudentsPage() {
   const shownRef = useRef<PlacedLink>(undefined)
   const shownSeq = useRef(0)
   const [adding, setAdding] = useState<{ opener: HTMLButtonElement }>()
+  // The "Wrong address?" dialog: the notice it was opened from (kept by its box number, so a
+  // later notice gets a fresh dialog) and the button that opened it.
+  const [correcting, setCorrecting] = useState<{
+    notice: PlacedLink
+    opener: HTMLElement
+  }>()
+  const correctButton = useRef<HTMLButtonElement>(null)
   const [pinnedId, setPinnedId] = useState<string>()
   const [busyId, setBusyId] = useState<string>()
   // What the running request is: a row's link press, or the "Send again" of a notice (which
   // shows no busy label on the row's button).
-  const [busyAction, setBusyAction] = useState<'link' | 'resend'>()
+  const [busyAction, setBusyAction] = useState<'link' | 'resend' | 'correct'>()
   const [actionError, setActionError] = useState<string>()
   const [refocusId, setRefocusId] = useState<string>()
   const [removing, setRemoving] = useState<{
@@ -485,6 +497,72 @@ export function StudentsPage() {
     return { ok: false, message, retryable: true }
   }
 
+  // A refusal or a field error: the backend changed nothing, so the list is not loaded again.
+  function changedNothing(failure: unknown): boolean {
+    return (
+      failure instanceof ApiError &&
+      (failure.status === 403 ||
+        failure.status === 429 ||
+        failure.status === 422 ||
+        failure.fieldErrors.length > 0 ||
+        (failure.status === 409 && failure.code === 'EMAIL_TAKEN'))
+    )
+  }
+
+  // "Save" of the dialog: the request of R23 under the page's guard. A failure goes back to the
+  // dialog, not to the page's alert. On success the dialog state is cleared first (its cleanup
+  // returns focus), then the new box is placed with its one-shot focus flag; her row shows the
+  // new address at once and the list loads again unless nothing changed. A 404 is the dialog's
+  // `onNotFound`: the removal path loads the list itself.
+  async function correct(notice: PlacedLink, email: string): Promise<void> {
+    if (busyRef.current) {
+      throw new Error('The page is busy')
+    }
+    busyRef.current = true
+    setBusyId(notice.id)
+    setBusyAction('correct')
+    clearMessages()
+    let reload = true
+    try {
+      const answer = await correctStudentEmail(notice.id, email)
+      if (mounted.current) {
+        setStudents((list) =>
+          list?.map((item) =>
+            item.id === notice.id ? { ...item, email } : item,
+          ),
+        )
+        setCorrecting(undefined)
+        const base = { id: notice.id, name: notice.name, issuer: notice.issuer }
+        if ('link' in answer) {
+          setLinkCopy('idle')
+          linkFocus.current = null
+          place({ ...base, focusLink: true, kind: 'link', link: answer.link })
+        } else {
+          place({
+            ...base,
+            focusCorrect: true,
+            kind: 'mailed',
+            mailedTo: answer.mailedTo,
+          })
+        }
+      }
+    } catch (failure) {
+      reload =
+        !changedNothing(failure) &&
+        !(failure instanceof ApiError && failure.status === 404)
+      throw failure
+    } finally {
+      busyRef.current = false
+      if (mounted.current) {
+        setBusyId(undefined)
+        setBusyAction(undefined)
+        if (reload) {
+          void load()
+        }
+      }
+    }
+  }
+
   // The focus of a link answer is taken once, on the first mount of its box: a later remount
   // (the box moves when the list reloads) must not take focus again.
   function spendLinkFocus(box: number) {
@@ -520,13 +598,18 @@ export function StudentsPage() {
 
   // A removed student leaves the list at once; the reload then confirms it. A 404 means they
   // were not in it any more.
-  function onRemoved(student: Student, alreadyGone: boolean) {
-    if (!mounted.current || shown === undefined) {
+  function onRemoved(
+    student: Pick<Student, 'id' | 'name'>,
+    alreadyGone: boolean,
+  ) {
+    if (!mounted.current) {
       return
     }
     // The next row as displayed, else the previous one, else "Add student".
-    const index = shown.findIndex((item) => item.id === student.id)
-    const neighbour = shown[index + 1] ?? shown[index - 1]
+    // A student who is not listed has no neighbour.
+    const index = shown?.findIndex((item) => item.id === student.id) ?? -1
+    const neighbour =
+      shown && index >= 0 ? (shown[index + 1] ?? shown[index - 1]) : undefined
     pendingFocus.set(() => {
       const button = neighbour && removeButtons.get(neighbour.id)
       ;(button ?? addStudent.current)?.focus()
@@ -572,6 +655,39 @@ export function StudentsPage() {
     : undefined
   // The stored name wins over the entered one for an account that already existed.
   const linkStudent = shown?.find((item) => item.id === shownLink?.id)
+  // The new notice's "Wrong address?" takes the focus of the dialog that made it, once, when it
+  // is enabled (the request is still ending when the notice first appears). Where focus rested
+  // when the box appeared (the dialog's cleanup has moved it) is remembered; focus the teacher
+  // moved elsewhere before the button is enabled is not taken.
+  const focusCorrect = shownLink?.focusCorrect
+  const focusBox = shownLink?.box
+  const pageBusy = busyId !== undefined
+  const correctRest = useRef<{ box: number; at: Element | null }>(undefined)
+  useEffect(() => {
+    if (!focusCorrect || focusBox === undefined) {
+      return
+    }
+    if (correctRest.current?.box !== focusBox) {
+      correctRest.current = { box: focusBox, at: document.activeElement }
+    }
+    const button = correctButton.current
+    if (!button || button.disabled) {
+      return
+    }
+    if (
+      document.activeElement === correctRest.current.at ||
+      focusUnmoved(button)
+    ) {
+      button.focus()
+    }
+    const spent = (current: PlacedLink | undefined) =>
+      current && current.box === focusBox
+        ? { ...current, focusCorrect: undefined }
+        : current
+    shownRef.current = spent(shownRef.current)
+    setShownLink(spent)
+  }, [focusCorrect, focusBox, pageBusy])
+
   const linkRowShown = linkStudent !== undefined
   const linkBox = shownLink ? (
     shownLink.kind === 'mailed' ? (
@@ -729,6 +845,21 @@ export function StudentsPage() {
               onClose={() => closeLink(shownLink.issuer)}
               onSendAgain={() => resend(shownLink)}
               sendDisabled={busyId !== undefined}
+              actions={
+                <Button
+                  ref={correctButton}
+                  variant="secondary"
+                  disabled={busyId !== undefined}
+                  onClick={(event) =>
+                    setCorrecting({
+                      notice: shownLink,
+                      opener: event.currentTarget,
+                    })
+                  }
+                >
+                  {t('emailCorrect.open')}
+                </Button>
+              }
             />,
             noticeHost,
           )
@@ -738,6 +869,26 @@ export function StudentsPage() {
           opener={adding.opener}
           onCancel={() => setAdding(undefined)}
           onAdded={onAdded}
+        />
+      ) : null}
+      {correcting && correcting.notice.kind === 'mailed' ? (
+        <CorrectEmailDialog
+          key={correcting.notice.box}
+          currentEmail={correcting.notice.mailedTo}
+          opener={correcting.opener}
+          fallbackFocus={() => addStudent.current}
+          send={(email) => correct(correcting.notice, email)}
+          onCancel={() => setCorrecting(undefined)}
+          onNotFound={() => {
+            setCorrecting(undefined)
+            onRemoved(
+              students?.find((item) => item.id === correcting.notice.id) ?? {
+                id: correcting.notice.id,
+                name: correcting.notice.name,
+              },
+              true,
+            )
+          }}
         />
       ) : null}
       {removing ? (

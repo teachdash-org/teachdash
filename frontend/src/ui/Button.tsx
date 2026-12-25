@@ -53,7 +53,8 @@ export function Button({
   ref?: Ref<HTMLButtonElement>
 } & (
   | {
-      variant: 'secondary' | 'muted'
+      // No `variant` is `primary`.
+      variant?: 'primary' | 'secondary' | 'quiet' | 'muted'
       // Not natively disabled, so focus stays on the button: dimmed and aria-disabled (no
       // aria-busy); the caller ignores the presses.
       ariaDisabled?: boolean

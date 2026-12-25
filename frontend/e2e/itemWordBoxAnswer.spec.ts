@@ -9,8 +9,14 @@ import {
 import en from '../src/i18n/en.json' with { type: 'json' }
 import ru from '../src/i18n/ru.json' with { type: 'json' }
 import { ACCEPT } from '../src/api/headers'
-import { chooseLanguage, csrfHeaders, loginContext, tabKey } from './accounts'
-import { settle } from './layout'
+import {
+  chooseLanguage,
+  csrfHeaders,
+  loginContext,
+  loginInUi,
+  tabKey,
+} from './accounts'
+import { settle, visibleTextRects } from './layout'
 import {
   expectNoSideScroll,
   lessonUrl,
@@ -99,7 +105,7 @@ const word = (page: Page, name: string, item = 0) =>
     .locator('ul')
     .getByRole('button', { name, exact: true })
     .first()
-const gaps = (page: Page, item = 0) => form(page, item).locator('p > button')
+const gaps = (page: Page, item = 0) => form(page, item).locator('p button')
 const gapName = (lang: Lang, number: number, filled?: string) =>
   filled === undefined
     ? fill(copy(lang).items.wordBox.view.gapEmpty, { number })
@@ -129,6 +135,17 @@ const rows = (page: Page, lang: Lang = 'en', item = 0) =>
   form(page, item)
     .getByRole('list', { name: copy(lang).items.wordBox.result.perGap })
     .getByRole('listitem')
+// The mark icon after a gap button, and what a wrong gap is described by.
+const iconOf = (control: Locator) =>
+  control.locator('xpath=following-sibling::span[@aria-hidden="true"]')
+const rightLine = (lang: Lang, answer: string) =>
+  `${copy(lang).studentLesson.result.wrong} ${fill(copy(lang).items.wordBox.result.rightAnswer, { answer })}`
+const expectNoMarks = async (page: Page, item = 0) => {
+  for (const control of await gaps(page, item).all()) {
+    await expect(control).toHaveAccessibleDescription('')
+    await expect(iconOf(control)).toHaveCount(0)
+  }
+}
 const changedNote = (page: Page, item = 0) =>
   form(page, item)
     .getByRole('status')
@@ -396,8 +413,11 @@ test('[web-item-word-box/R5-S4] Send sends one word per gap, and only "Send" sen
   expect(entries).toHaveLength(1)
   expect(entries[0].answer).toEqual(['go', 'ran', 'go'])
 
-  // and no row of the result is a tab stop; the right answer leaves no "Check"
-  await expect(rows(page)).toHaveCount(3)
+  // and no mark is a tab stop; the right answer leaves no "Check"
+  await expect(rows(page)).toHaveCount(0)
+  for (const control of await gaps(page).all()) {
+    await expect(control).toHaveAccessibleDescription('Correct')
+  }
   await expect(form(page).locator('button[type="submit"]')).toHaveCount(0)
   await expectTabStops([
     swim,
@@ -481,7 +501,7 @@ for (const [variant, lang, filled] of [
     expect(places).toEqual(empty.map((_, at) => at))
     // the block is under the text and above "Start again"
     const box = async (target: Locator) => (await target.boundingBox())!
-    const textBox = await box(form(page).locator('p:has(> button)'))
+    const textBox = await box(form(page).locator('p:has(button)'))
     const firstLine = await box(message(page, required(lang, empty[0])))
     const lastLine = await box(message(page, required(lang, empty.at(-1)!)))
     const restart = await box(startAgain(page, lang))
@@ -557,7 +577,7 @@ for (const [variant, lang, filled] of [
 // Where the gaps and the runs of plain text stand, measured from the paragraph.
 const textLayout = (page: Page) =>
   form(page)
-    .locator('p:has(> button)')
+    .locator('p:has(button)')
     .evaluate((paragraph) => {
       const origin = paragraph.getBoundingClientRect()
       const round = (value: number) => Math.round(value * 10) / 10
@@ -570,9 +590,9 @@ const textLayout = (page: Page) =>
       const nodes = [...paragraph.childNodes]
       return {
         height: round(origin.height),
-        gaps: nodes
-          .filter((node) => node instanceof HTMLButtonElement)
-          .map((node) => box(node.getBoundingClientRect())),
+        gaps: [...paragraph.querySelectorAll('button')].map((node) =>
+          box(node.getBoundingClientRect()),
+        ),
         text: nodes
           .filter((node) => node.nodeType === Node.TEXT_NODE)
           .flatMap((node) => {
@@ -673,10 +693,15 @@ test('[web-item-word-box/R5-S6] While busy or held the View is disabled and focu
     ...(await words(page).all()),
     ...(await gaps(page).all()),
   ]
+  // the borders as they stand before a send: a mark stays while the send is in flight
   const borders: string[] = []
-  for (const button of await controls()) {
-    borders.push(await styleOf(button, 'border-top-color'))
+  const readBorders = async () => {
+    borders.length = 0
+    for (const button of await controls()) {
+      borders.push(await styleOf(button, 'border-top-color'))
+    }
   }
+  await readBorders()
   const placements = async () => {
     for (const [at, name] of ['go', 'go', 'ran'].entries()) {
       await expect(gaps(page).nth(at)).toHaveAccessibleName(
@@ -732,6 +757,7 @@ test('[web-item-word-box/R5-S6] While busy or held the View is disabled and focu
   expect(sent).toHaveLength(1)
 
   // and the same while the re-read is held
+  await readBorders()
   const reread = await hold(page, ANSWERS, 'GET')
   await send(page)
   await busy()
@@ -825,6 +851,7 @@ test('[web-item-word-box/R5-S7] An item that lost a gap answers the send with th
   await expect(banner).toHaveCount(0)
   await expect(resultLine(page, en.studentLesson.result.correct)).toHaveCount(0)
   await expect(rows(page)).toHaveCount(0)
+  await expectNoMarks(page)
 })
 
 // --- R6: the result and the stored answer ----------------------------------------------------
@@ -853,6 +880,7 @@ test('[web-item-word-box/R6-S5] A reload shows the stored words and the result',
       )
     }
     await expect(rows(page, 'en', item)).toHaveCount(0)
+    await expectNoMarks(page, item)
     for (const result of Object.values(en.studentLesson.result)) {
       await expect(resultLine(page, result, item)).toHaveCount(0)
     }
@@ -865,6 +893,7 @@ test('[web-item-word-box/R6-S5] A reload shows the stored words and the result',
 
   // when the first item has a stored answer and the page is shown again
   await putAnswer(page, seeded, 0, ['go', null, 'go'])
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.reload()
   await expect(resultLine(page, en.studentLesson.result.wrong)).toBeVisible()
 
@@ -879,14 +908,41 @@ test('[web-item-word-box/R6-S5] A reload shows the stored words and the result',
     await expect(button).toHaveAccessibleName(/^go\s*, used$/)
   }
   await expect(word(page, 'went')).toBeEnabled()
-  await expect(rows(page)).toHaveCount(3)
-  await expect(rows(page).nth(1)).toContainText('Right answer: went')
+  await expect(rows(page)).toHaveCount(0)
+  await expect(gaps(page).nth(0)).toHaveAccessibleDescription('Correct')
+  await expect(gaps(page).nth(1)).toHaveAccessibleDescription(
+    rightLine('en', 'went'),
+  )
+  await expect(gaps(page).nth(2)).toHaveAccessibleDescription('Correct')
+  await expect(iconOf(gaps(page).nth(1))).toHaveCount(1)
+
+  // and a marked gap has the status border and fill, which a hover keeps
+  for (const [at, tone] of [
+    [0, 'success'],
+    [1, 'danger'],
+  ] as const) {
+    const control = gaps(page).nth(at)
+    await expect(control).toHaveCSS('transition-duration', '0s')
+    const border = await tokenOf(page, 'color', `--color-${tone}-text`)
+    await expect(control).toHaveCSS('border-top-color', border)
+    await expect(control).toHaveCSS(
+      'background-color',
+      await tokenOf(page, 'background-color', `--color-${tone}-background`),
+    )
+    await control.hover()
+    await expect(control).toHaveCSS('border-top-color', border)
+  }
+  // the word " C " follows the right answer, which has an end space
+  await expect(form(page).getByText('Right answer: went')).toHaveCSS(
+    'margin-inline-end',
+    await tokenOf(page, 'width', '--space-inline'),
+  )
 
   // and the second item has every gap empty and no result
   await emptyItem(1, 1)
 })
 
-test('[web-item-word-box/R6-S6] A changed item shows the note and no rows', async ({
+test('[web-item-word-box/R6-S6] A changed item shows the note, no rows and no marks', async ({
   page,
   playwright,
   baseURL,
@@ -923,6 +979,7 @@ test('[web-item-word-box/R6-S6] A changed item shows the note and no rows', asyn
       (await line.boundingBox())!.y,
     )
     await expect(rows(page, 'en', item)).toHaveCount(0)
+    await expectNoMarks(page, item)
     await expect(gaps(page, item)).toHaveCount(count)
     await expect(gaps(page, item).nth(0)).toHaveAccessibleName(
       gapName('en', 1, 'go'),
@@ -934,10 +991,11 @@ test('[web-item-word-box/R6-S6] A changed item shows the note and no rows', asyn
     }
   }
 
-  // and after the empty gap is filled and sent, the rows of the current item are shown
+  // and after the empty gap is filled and sent, the gaps of the current item are marked
   await place(page, 'run', 2)
   await send(page)
-  await expect(rows(page)).toHaveCount(2)
+  await expect(gaps(page).nth(0)).toHaveAccessibleDescription('Correct')
+  await expect(gaps(page).nth(1)).toHaveAccessibleDescription('Correct')
   await expect(changedNote(page)).toHaveCount(0)
   await expect(changedNote(page, 1)).toBeVisible()
 })
@@ -981,7 +1039,7 @@ for (const width of [360, 320]) {
       await settle(page)
       for (const locator of [
         form(page).locator('ul'),
-        form(page).locator('p:has(> button)'),
+        form(page).locator('p:has(button)'),
         ...(await lines.all()),
         ...(await words(page).all()),
       ]) {
@@ -993,7 +1051,7 @@ for (const width of [360, 320]) {
         expect(fit.clipped).toBe(false)
       }
       const line = await form(page)
-        .locator('p:has(> button)')
+        .locator('p:has(button)')
         .evaluate((el) => el.clientWidth)
       for (const button of await gaps(page).all()) {
         expect((await button.boundingBox())!.width).toBeLessThanOrEqual(line)
@@ -1031,17 +1089,18 @@ for (const width of [360, 320]) {
       playwright,
       baseURL,
     }) => {
-      // given 25 gaps, every word of 100 letters and every one sent to the wrong gap
+      // given 25 gaps, every word of 100 letters and every one sent to the wrong gap: the box
+      // words are moved on by one gap, and no two neighbours are equal
       const other = 'r'.repeat(100)
       const answers = Array.from({ length: 25 }, (_, at) =>
-        at % 2 ? other : LONG,
+        at === 24 ? other : [LONG, other, 's'.repeat(100)][at % 3],
       )
       const item = wordBox(
         'Many gaps',
         answers.flatMap((answer, at) => [text(` word${at + 1} `), gap(answer)]),
       )
       const seeded = await seed(page, playwright, baseURL, [item], width)
-      const sent = answers.map((answer) => (answer === LONG ? other : LONG))
+      const sent = answers.map((_, at) => answers[(at + 1) % 25])
       await putAnswer(page, seeded, 0, sent)
       if (lang === 'ru') await chooseLanguage(page, 'ru')
 
@@ -1051,28 +1110,27 @@ for (const width of [360, 320]) {
       const result = resultLine(page, t.studentLesson.result.wrong)
       await expect(result).toBeVisible()
 
-      // then the label, the sent word and the right answer of every row wrap whole
-      await expect(rows(page, lang)).toHaveCount(25)
-      for (const [at, row] of (await rows(page, lang).all()).entries()) {
-        await expect(row).toContainText(gapName(lang, at + 1).split(',')[0])
-        await expect(row).toContainText(sent[at])
-        await expect(row).toContainText(
-          fill(t.items.wordBox.result.rightAnswer, { answer: answers[at] }),
+      // then every gap is marked wrong, and the words, icons and right answers fit
+      await expect(rows(page, lang)).toHaveCount(0)
+      await expect(gaps(page)).toHaveCount(25)
+      for (const [at, control] of (await gaps(page).all()).entries()) {
+        await expect(control).toContainText(sent[at])
+        await expect(control).toHaveAccessibleDescription(
+          rightLine(lang, answers[at]),
         )
-        const fit = await row.evaluate((el) => ({
-          right: el.getBoundingClientRect().right,
-          // the visually hidden word is clipped by design
-          clipped: [el, ...el.querySelectorAll('div, p, span:not([class])')]
-            .filter((node) => node.scrollWidth > node.clientWidth)
-            .filter((node) => getComputedStyle(node).display !== 'inline')
-            .map((node) => node.outerHTML.slice(0, 80)),
-        }))
-        expect(fit.right).toBeLessThanOrEqual(width)
-        expect(fit.clipped).toEqual([])
-        for (const span of await row.locator('span[lang="en"]').all()) {
-          const box = (await span.boundingBox())!
+        await expect(iconOf(control)).toHaveCount(1)
+        for (const part of [control, iconOf(control)]) {
+          const box = (await part.boundingBox())!
           expect(box.x + box.width).toBeLessThanOrEqual(width)
         }
+        expect(
+          await control.evaluate((el) => el.scrollWidth <= el.clientWidth),
+        ).toBe(true)
+      }
+      const lines = form(page).locator('p [id] > span:last-child > [lang="en"]')
+      await expect(lines).toHaveText(answers)
+      for (const box of (await visibleTextRects(lines)).flat()) {
+        expect(box.right).toBeLessThanOrEqual(width)
       }
 
       // and the item result wraps whole, with no side scroll
@@ -1081,6 +1139,40 @@ for (const width of [360, 320]) {
         lineHeight * 1.5,
       )
       await expectNoSideScroll(page, `${width} ${lang}`)
+
+      // and the rows of the teacher's results page wrap at 360, with no side scroll
+      if (width !== 360) return
+      await page.context().clearCookies()
+      await page.evaluate(() => localStorage.clear())
+      await loginInUi(page, seeded.teacher, /\/teacher$/)
+      if (lang === 'ru') await chooseLanguage(page, 'ru')
+      await page.goto(
+        `/teacher/courses/${seeded.courseId}/students/${seeded.studentId}/lessons/${seeded.lessons[0].id}`,
+      )
+      const listed = page
+        .getByRole('list', { name: t.items.wordBox.result.perGap })
+        .getByRole('listitem')
+      await expect(listed).toHaveCount(25)
+      await expect(listed.first()).toContainText(
+        fill(t.items.wordBox.result.rightAnswer, { answer: answers[0] }),
+      )
+      await expect(listed.first()).toContainText(
+        fill(t.items.gapFill.gapLabel, { number: 1 }),
+      )
+      await expect(listed.first()).toContainText(sent[0])
+      const fit = await listed.evaluateAll((nodes) =>
+        nodes.map((node) => ({
+          right: node.getBoundingClientRect().right,
+          clipped: node.scrollWidth > node.clientWidth,
+          focusable: node.querySelectorAll('a, button, [tabindex]').length,
+        })),
+      )
+      for (const row of fit) {
+        expect(row.right).toBeLessThanOrEqual(width)
+        expect(row.clipped).toBe(false)
+        expect(row.focusable).toBe(0)
+      }
+      await expectNoSideScroll(page, `teacher ${width} ${lang}`)
     })
   }
 }

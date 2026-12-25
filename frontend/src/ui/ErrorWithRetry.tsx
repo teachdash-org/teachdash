@@ -11,6 +11,7 @@ export function ErrorWithRetry({
   busy,
   retryRef,
   retryLabel,
+  retryName,
   disabled,
   invalid,
   describedBy,
@@ -25,6 +26,9 @@ export function ErrorWithRetry({
   retryRef?: Ref<HTMLButtonElement>
   // A button that is not "Try again" (the "Reload" of a changed item).
   retryLabel?: string
+  // The button's accessible name, where the page has several such buttons; it starts with
+  // the visible words.
+  retryName?: string
   // The button is natively disabled (a caller whose page is busy with another request).
   disabled?: boolean
   // The retry is the control a failed check marks (the answer frame focuses it).
@@ -37,6 +41,7 @@ export function ErrorWithRetry({
       <StatusMessage tone="danger">{message}</StatusMessage>
       <Button
         ref={retryRef}
+        ariaLabel={retryName}
         disabled={disabled}
         ariaInvalid={invalid}
         ariaDescribedBy={describedBy}

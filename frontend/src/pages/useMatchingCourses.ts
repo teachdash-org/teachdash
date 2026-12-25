@@ -8,7 +8,9 @@ export type MatchingCoursesPhase = 'loading' | 'ready' | 'error'
 // the list's order. The list loads on mount. A list without the current course calls
 // `onCurrentGone`. A later `reload` keeps the phase while it reads; a failed one is the
 // error phase. `reload` and `retry` resolve to the matching courses, or to nothing when
-// there is nothing more to do (failed, current course gone, superseded or unmounted).
+// there is nothing more to do (failed, current course gone, superseded, dropped or unmounted).
+// A read its caller has `dropped` meanwhile changes neither the phase nor the list, but still
+// reports a gone current course.
 export function useMatchingCourses(
   currentCourseId: string,
   onCurrentGone: () => void,
@@ -25,43 +27,50 @@ export function useMatchingCourses(
     currentGone.current = onCurrentGone
   })
 
-  const reload = useCallback(async (): Promise<Course[] | undefined> => {
-    if (!mounted.current) {
-      return
-    }
-    const seq = ++loadSeq.current
-    let list: Course[] | undefined
-    try {
-      list = await listCourses()
-    } catch {
-      list = undefined
-    }
-    if (!mounted.current || seq !== loadSeq.current) {
-      return
-    }
-    setRetrying(false)
-    if (!list) {
-      setPhase('error')
-      return
-    }
-    const current = list.find((course) => course.id === currentCourseId)
-    if (!current) {
-      currentGone.current()
-      return
-    }
-    const matching = [
-      current,
-      ...list.filter(
-        (course) =>
-          course.id !== current.id &&
-          course.instructionLanguage === current.instructionLanguage &&
-          course.targetLanguage === current.targetLanguage,
-      ),
-    ]
-    setCourses(matching)
-    setPhase('ready')
-    return matching
-  }, [currentCourseId])
+  const reload = useCallback(
+    async (dropped?: () => boolean): Promise<Course[] | undefined> => {
+      if (!mounted.current) {
+        return
+      }
+      const seq = ++loadSeq.current
+      let list: Course[] | undefined
+      try {
+        list = await listCourses()
+      } catch {
+        list = undefined
+      }
+      if (!mounted.current || seq !== loadSeq.current) {
+        return
+      }
+      setRetrying(false)
+      if (!list) {
+        if (!dropped?.()) setPhase('error')
+        return
+      }
+      const current = list.find((course) => course.id === currentCourseId)
+      // Before the dropped check: the page itself is gone.
+      if (!current) {
+        currentGone.current()
+        return
+      }
+      if (dropped?.()) {
+        return
+      }
+      const matching = [
+        current,
+        ...list.filter(
+          (course) =>
+            course.id !== current.id &&
+            course.instructionLanguage === current.instructionLanguage &&
+            course.targetLanguage === current.targetLanguage,
+        ),
+      ]
+      setCourses(matching)
+      setPhase('ready')
+      return matching
+    },
+    [currentCourseId],
+  )
 
   useEffect(() => {
     mounted.current = true

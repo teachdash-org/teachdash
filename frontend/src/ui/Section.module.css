@@ -9,3 +9,8 @@
   line-height: var(--line-height-large);
   text-wrap: balance;
 }
+
+/* A heading a link scrolls to: clear of the window's edge. */
+.anchor {
+  scroll-margin-block: var(--space-group);
+}

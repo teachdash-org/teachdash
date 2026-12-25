@@ -2,11 +2,28 @@ import { Fragment, useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { InlineSelect } from '../../ui/InlineSelect'
 import { ResultRow, ResultRows } from '../../ui/ResultRows'
+import { UnitMark } from '../../ui/UnitMark'
 import { UnitMessages } from '../../ui/UnitMessages'
-import type { AnswerResultProps, ItemTypeEntry, ViewProps } from '../registry'
+import type {
+  AnswerResultProps,
+  ItemTypeEntry,
+  MarkedViewProps,
+} from '../registry'
 import { catalogueRowOf } from '../catalogue'
-import { isAcceptedList, isMarkList, SLOT, withSlot } from '../resultUnits'
-import { atLineStart, outlineText, segmentsOf, typeOf } from '../segments'
+import {
+  isAcceptedList,
+  isMarkList,
+  SLOT,
+  unitMarks,
+  withSlot,
+} from '../resultUnits'
+import {
+  atLineStart,
+  outlineText,
+  segmentsOf,
+  typeOf,
+  spaceFollows,
+} from '../segments'
 import { DropdownEditor, type DropdownPayload } from './Editor'
 import styles from './entry.module.css'
 
@@ -111,7 +128,8 @@ function DropdownView({
   onAnswer,
   disabled,
   errors,
-}: ViewProps<DropdownContent, (number | null)[]>) {
+  checked,
+}: MarkedViewProps<DropdownContent, (number | null)[]>) {
   const { t, i18n } = useTranslation()
   const [picked, setPicked] = useState<string[]>([])
   const messageId = useId()
@@ -184,6 +202,7 @@ function DropdownView({
       })
     })
   }
+  const units = unitMarks(checked, answer, gaps.length)
   let gap = 0
   const text = (
     <p className={styles.text} lang={lang || undefined}>
@@ -204,9 +223,12 @@ function DropdownView({
               ? local
               : ''
         }
-        return (
+        // An error shown at the gap wins over its mark.
+        const unit = own.length > 0 ? undefined : units[at]
+        const markId = `${messageId}-${at}-mark`
+        const described = unit ? [markId] : own.map((m) => m.id)
+        const select = (
           <InlineSelect
-            key={index}
             label={t('items.gapFill.gapLabel', { number: at + 1 })}
             lineStart={atLineStart(segments, index)}
             value={value}
@@ -216,9 +238,8 @@ function DropdownView({
             placeholderLang={ui}
             disabled={controlled ? disabled : undefined}
             invalid={own.length > 0}
-            describedBy={
-              own.length > 0 ? own.map((m) => m.id).join(' ') : undefined
-            }
+            mark={unit?.mark}
+            describedBy={described.length ? described.join(' ') : undefined}
             onChange={(next) => {
               if (onAnswer) {
                 const reported = fitted(answer, gaps)
@@ -238,6 +259,26 @@ function DropdownView({
               })
             }}
           />
+        )
+        // A preview has no result: its selects stand in the text as they are.
+        if (!controlled) return <Fragment key={index}>{select}</Fragment>
+        return (
+          <UnitMark
+            key={index}
+            id={markId}
+            mark={unit?.mark}
+            spaceAfter={spaceFollows(segments, index)}
+            rightAnswer={
+              unit?.mark === 'wrong' && unit.accepted.length > 0
+                ? withSlot(
+                    t('items.dropdown.result.rightAnswer', { answer: SLOT }),
+                    <span lang={lang || undefined}>{unit.accepted[0]}</span>,
+                  )
+                : undefined
+            }
+          >
+            {select}
+          </UnitMark>
         )
       })}
     </p>
@@ -322,6 +363,7 @@ export const dropdownEntry: ItemTypeEntry<
   Editor: DropdownEditor,
   project,
   View: DropdownView,
+  marksInView: true,
   check,
   AnswerResult: DropdownAnswerResult,
 }

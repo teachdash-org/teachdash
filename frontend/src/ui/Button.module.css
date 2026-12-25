@@ -209,7 +209,8 @@
   pointer-events: none;
 }
 
-.dimmed {
+.dimmed,
+.quiet[aria-disabled='true'] > svg {
   opacity: var(--opacity-disabled);
 }
 

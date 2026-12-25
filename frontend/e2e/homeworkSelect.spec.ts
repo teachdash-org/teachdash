@@ -581,10 +581,14 @@ for (const [code, copy] of [
     await boxes(page).nth(1).focus()
     for (let step = 0; step < 8; step++) {
       await page.keyboard.press(tabKey(browserName))
-      const focused = page.locator('input:focus')
-      expect(await bottom(focused)).toBeLessThanOrEqual(
-        (await bar.boundingBox())!.y,
-      )
+      const focused = boxes(page).nth(step + 2)
+      await expect(focused).toBeFocused()
+      // the scroll to the focused checkbox can come after the key press
+      await expect(async () => {
+        expect(await bottom(focused)).toBeLessThanOrEqual(
+          (await bar.boundingBox())!.y,
+        )
+      }).toPass({ timeout: 5000 })
     }
 
     // when the teacher ticks an item and opens the dialog (by Space: WebKit focuses no

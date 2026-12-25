@@ -34,8 +34,9 @@ function isNotFound(failure: unknown) {
 // current one, the lessons of the chosen course and the parts of the chosen lesson, the item's
 // own part left out (design.md decision 4). The current course and lesson start chosen. Choosing
 // a course or lesson resets the choices under it. A list that answers with one candidate has it
-// chosen. The newest request of a list wins, and none lands after unmount. A load answered 404
-// is the gone course or lesson (decision 7), and `classify` tells why a move answered 404.
+// chosen. The newest request of a list wins, and none lands after unmount. An answer still
+// waited for that shows the current course or lesson gone is the gone page; any other 404 is a
+// gone target or item, and `classify` tells which after a move answered 404.
 export function useMoveTarget(source: PartPlace, events: MoveTargetEvents) {
   const courses = useMatchingCourses(source.courseId, events.onPageGone)
   // Courses whose lessons answered 404: they are not offered again.
@@ -139,9 +140,12 @@ export function useMoveTarget(source: PartPlace, events: MoveTargetEvents) {
   // The gone choice goes back to the placeholder, also with one candidate left, and the
   // choices under it reset (R17-S18).
   function goneCourse(courseId: string, title = titleOf(courseId)) {
+    if (courseId === source.courseId) {
+      latest.current.events.onPageGone()
+      return
+    }
     lessonsSeq.current++
-    // The current lesson's parts still report that the lesson is gone.
-    if (courseId !== source.courseId) partsSeq.current++
+    partsSeq.current++
     setDropped((ids) => [...ids, courseId])
     setChoice({ courseId: '', lessonId: '', partId: '' })
     setLessons(loading)
@@ -182,7 +186,7 @@ export function useMoveTarget(source: PartPlace, events: MoveTargetEvents) {
     unclassified.current = place
     const title = titleOf(place.courseId)
     const stale = () => !mounted.current || unclassified.current !== place
-    const listed = await courses.reload()
+    const listed = await courses.reload(stale)
     if (stale()) return
     // Failed, or the current course is gone and the page has already said so.
     if (!listed) return failedRead('courses')

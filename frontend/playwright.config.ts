@@ -9,6 +9,10 @@ export default defineConfig({
   reporter: [
     ['list'],
     ['html', { outputFolder: 'playwright-report', open: 'never' }],
+    // scripts/flow/main-red names the failed tests of a CI run from this file.
+    ...(process.env.CI
+      ? [['json', { outputFile: 'test-results/test-report.json' }] as const]
+      : []),
   ],
   use: {
     baseURL: `http://localhost:${readPort('TEACHDASH_WEB_PORT', 8081)}`,
