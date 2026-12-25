@@ -2397,3 +2397,343 @@ test.each([
     await onHeading()
   },
 )
+
+// web-homework R10-S1: the same page and states in Russian. The data is Cyrillic too, so that
+// any Latin letter in the page or a dialog is UI text left in English.
+const RU_TITLE = 'Неделя 1'
+const ruAnswered = (
+  itemId: string,
+  title: string,
+  extra: Record<string, unknown> = {},
+) => ({
+  ...answered(itemId, title, { answer: 'Мой ответ', ...extra }),
+  lessonTitle: 'Приветствия',
+})
+const ruItems = [
+  ruAnswered('a', 'Альфа'),
+  inState(ruAnswered('b', 'Бета'), 'done'),
+  inState({ ...unanswered('c', 'Гамма'), lessonTitle: 'Приветствия' }, 'redo'),
+]
+const ruHomework =
+  (extra: Record<string, unknown> = {}) =>
+  () =>
+    Response.json(
+      homework({
+        title: RU_TITLE,
+        instruction: 'Сделайте всё',
+        reviewComment: 'Исправьте два ответа',
+        status: 'on review',
+        items: ruItems,
+        ...extra,
+      }),
+    )
+const noLatin = (node: HTMLElement) =>
+  expect(node.textContent).not.toMatch(/[A-Za-z]/)
+const inMain = (text: string) =>
+  expect(within(main()).getAllByText(text).length).toBeGreaterThan(0)
+
+async function openRu(
+  extra: Record<string, unknown> = {},
+  own: Record<string, Route> = {},
+) {
+  await setUiLanguage('ru')
+  backend({
+    [HOMEWORK]: ruHomework(extra),
+    [COURSE]: () =>
+      Response.json(
+        course({ title: 'Литература 9 класс', targetLanguage: null }),
+      ),
+    ...own,
+  })
+  open({ studentName: 'Анна Иванова', userId: '1' })
+  await screen.findByRole('heading', { level: 2, name: '1. Альфа' })
+}
+
+async function ruConfirm(opener: string, text = '') {
+  press(opener)
+  if (text) {
+    fireEvent.change(
+      within(dialog()).getByRole('textbox', {
+        name: 'Комментарий для ученика (необязательно)',
+      }),
+      { target: { value: text } },
+    )
+  }
+  const confirm = inDialog(opener)
+  confirm.focus()
+  await act(async () => void fireEvent.click(confirm))
+}
+
+test('[web-homework/R10-S1] The page reads in Russian while loading, failed and not found', async () => {
+  await setUiLanguage('ru')
+  const first = gate()
+  backend({ [HOMEWORK]: first.route })
+  open({ studentName: 'Анна Иванова', userId: '1' })
+
+  await heading('Задание')
+  inMain('Загрузка…')
+  expect(screen.getByRole('link', { name: 'Назад: Задания' })).toBeTruthy()
+
+  await first.release(failing())
+  await screen.findByText('Не удалось загрузить задание.')
+  change({ [HOMEWORK]: () => problem(404, 'NOT_FOUND') })
+  await act(async () => press('Повторить попытку'))
+
+  await screen.findByText(
+    'Это задание недоступно. Возможно, его удалили или ученика открепили.',
+  )
+  expect(screen.getByRole('link', { name: 'К заданиям' })).toBeTruthy()
+  noLatin(main())
+})
+
+test.each([
+  ['new', 'Ученик ещё не отправил это задание.', '2026-03-18T10:00:00Z'],
+  [
+    'returned',
+    'Задание возвращено ученику. Отмечать элементы можно после повторной отправки.',
+    null,
+  ],
+  [
+    'completed',
+    'Задание выполнено. Здесь текущие ответы ученика, они могут отличаться от проверенных вами.',
+    '2026-03-18T10:00:00Z',
+  ],
+])(
+  '[web-homework/R10-S1] The note and the overall comment of a %s homework read in Russian',
+  async (status, note, commentedAt) => {
+    await openRu({
+      status,
+      title: status === 'returned' ? null : RU_TITLE,
+      reviewCommentAt: commentedAt,
+    })
+
+    inMain(note)
+    inMain('Ученик: Анна Иванова')
+    if (commentedAt) {
+      expect(main().textContent).toContain('Общий комментарий от 18 марта')
+    } else {
+      inMain('Общий комментарий')
+    }
+    if (status === 'returned') {
+      expect(h1().textContent).toContain('Задание от 3 декабря')
+    }
+    noLatin(main())
+  },
+)
+
+test('[web-homework/R10-S1] The page on review and a mark read in Russian', async () => {
+  const put = gate()
+  await openRu({}, { [putState('a')]: put.route })
+
+  expect(section('1. Альфа').textContent).toContain('Урок: Приветствия')
+  inMain('Нет ответа')
+  expect(['1. Альфа', '2. Бета', '3. Гамма'].map(badge)).toEqual([
+    'Не отмечено',
+    'Принято',
+    'На доработку',
+  ])
+  expect(button('Принять: 1. Альфа').textContent).toBe('Принять')
+  expect(button('Вернуть на доработку: 1. Альфа').textContent).toBe(
+    'Вернуть на доработку',
+  )
+  inMain('Принято элементов: 1 из 3')
+  expectDisabled('Завершить', 'Чтобы завершить, примите все элементы.')
+  expect(button('Вернуть ученику')).toBeTruthy()
+
+  press('Принять: 1. Альфа')
+  expect(markStatus('1. Альфа')).toBe('Сохранение…')
+  await put.release(noContent())
+  await waitFor(() => expect(markStatus('1. Альфа')).toBe('Сохранено.'))
+  noLatin(main())
+
+  cleanup()
+  await openRu({ items: ruItems.slice(0, 2).map((e) => inState(e, 'done')) })
+  inMain('Принято элементов: 2 из 2')
+  expectDisabled(
+    'Вернуть ученику',
+    'Чтобы вернуть, хотя бы один элемент не должен быть принят.',
+  )
+  noLatin(main())
+})
+
+test.each([
+  [
+    'return',
+    'Вернуть задание?',
+    'Элементов на доработку: 2. Ученик сможет изменить эти ответы и отправить задание снова.',
+    'Вернуть ученику',
+    'Возврат…',
+    'returned',
+    'Задание возвращено ученику.',
+  ],
+  [
+    'complete',
+    'Завершить задание?',
+    'Ученик больше не сможет отправить это задание. Отменить это нельзя.',
+    'Завершить',
+    'Завершение…',
+    'completed',
+    'Задание выполнено.',
+  ],
+])(
+  '[web-homework/R10-S1] The %s dialog and its success read in Russian',
+  async (closing, title, body, opener, busy, after, success) => {
+    const items =
+      closing === 'return' ? ruItems : ruItems.map((e) => inState(e, 'done'))
+    const request = gate()
+    await openRu(
+      { items },
+      { [`POST ${post(closing as 'return' | 'complete')}`]: request.route },
+    )
+    // an item comment typed and not saved
+    press('Добавить комментарий: 1. Альфа')
+    fireEvent.change(
+      screen.getByRole('textbox', { name: 'Комментарий: 1. Альфа' }),
+      { target: { value: 'Черновик' } },
+    )
+
+    press(opener)
+    const shown = dialog()
+    for (const text of [
+      title,
+      'Прежний общий комментарий будет удалён, если не написать новый.',
+      'Часть комментариев к элементам не сохранена. Ученик их не увидит.',
+    ]) {
+      expect(shown.textContent).toContain(text)
+    }
+    expect(shown.textContent).toContain(body)
+    expect(
+      within(shown).getByRole('textbox', {
+        name: 'Комментарий для ученика (необязательно)',
+      }),
+    ).toBeTruthy()
+    expect(inDialog('Продолжить проверку')).toBeTruthy()
+    noLatin(shown)
+
+    change({ [HOMEWORK]: ruHomework({ items, status: after }) })
+    const confirm = inDialog(opener)
+    confirm.focus()
+    await act(async () => void fireEvent.click(confirm))
+    expect(dialog().textContent).toContain(busy)
+    await request.release(noContent())
+    await closed()
+
+    inMain(success)
+    noLatin(main())
+  },
+)
+
+test.each([
+  ['return', 'on review', 'Не удалось вернуть задание. Попробуйте ещё раз.'],
+  [
+    'complete',
+    'on review',
+    'Не удалось завершить задание. Попробуйте ещё раз.',
+  ],
+  [
+    'return',
+    'unreadable',
+    'Сервер не ответил. Возможно, задание уже возвращено. Повторить безопасно.',
+  ],
+  [
+    'complete',
+    'unreadable',
+    'Сервер не ответил. Возможно, задание уже выполнено. Повторить безопасно.',
+  ],
+])(
+  '[web-homework/R10-S1] An unanswered %s with the homework %s reads in Russian',
+  async (closing, found, message) => {
+    const items =
+      closing === 'return' ? ruItems : ruItems.map((e) => inState(e, 'done'))
+    await openRu(
+      { items },
+      { [`POST ${post(closing as 'return' | 'complete')}`]: noAnswer },
+    )
+    if (found === 'unreadable') change({ [HOMEWORK]: failing })
+
+    await ruConfirm(closing === 'return' ? 'Вернуть ученику' : 'Завершить')
+
+    await waitFor(() =>
+      expect(within(dialog()).getByRole('alert').textContent).toBe(message),
+    )
+    noLatin(dialog())
+  },
+)
+
+test.each([
+  ['return', 'HOMEWORK_NOT_ON_REVIEW', 'Задание больше не на проверке.'],
+  [
+    'return',
+    'HOMEWORK_ITEMS_ALL_DONE',
+    'Все элементы приняты, поэтому вернуть задание нельзя.',
+  ],
+  [
+    'complete',
+    'HOMEWORK_ITEMS_OPEN',
+    'Не все элементы приняты, поэтому завершить задание нельзя.',
+  ],
+])(
+  '[web-homework/R10-S1] A %s refused with %s and not read back reads in Russian',
+  async (closing, code, message) => {
+    const items =
+      closing === 'return' ? ruItems : ruItems.map((e) => inState(e, 'done'))
+    await openRu(
+      { items },
+      {
+        [`POST ${post(closing as 'return' | 'complete')}`]: () =>
+          problem(409, code),
+      },
+    )
+    change({ [HOMEWORK]: failing })
+
+    await ruConfirm(closing === 'return' ? 'Вернуть ученику' : 'Завершить')
+    await closed()
+
+    expect(alerts()).toEqual([message, 'Не удалось обновить задание.'])
+    expect(button('Повторить попытку')).toBeTruthy()
+    noLatin(main())
+  },
+)
+
+test('[web-homework/R10-S1] A mark that is not read back and a sent return read in Russian', async () => {
+  await openRu({}, { [putState('a')]: noContent })
+  change({ [HOMEWORK]: failing })
+  await act(async () => press('Принять: 1. Альфа'))
+
+  await waitFor(() =>
+    expect(itemAlerts('1. Альфа')).toEqual([
+      'Изменение сохранено, но обновить задание не удалось.',
+    ]),
+  )
+  expect(button('Повторить попытку: отметка, 1. Альфа').textContent).toBe(
+    'Повторить попытку',
+  )
+  noLatin(main())
+
+  cleanup()
+  await openRu({}, { [`POST ${post('return')}`]: noContent })
+  change({ [HOMEWORK]: failing })
+  await ruConfirm('Вернуть ученику')
+  await closed()
+
+  expect(alerts()).toEqual([
+    'Изменение сохранено, но обновить задание не удалось.',
+  ])
+  expect(button('Повторить попытку: задание').textContent).toBe(
+    'Повторить попытку',
+  )
+  noLatin(main())
+})
+
+test('[web-homework/R10-S1] A gone item reads in Russian', async () => {
+  await openRu({}, { [putState('a')]: () => problem(404, 'NOT_FOUND') })
+  change({ [HOMEWORK]: ruHomework({ items: ruItems.slice(1) }) })
+  await act(async () => press('Принять: 1. Альфа'))
+
+  await waitFor(() =>
+    expect(alerts()).toEqual([
+      'Этого элемента больше нет в задании. Страница обновлена.',
+    ]),
+  )
+  noLatin(main())
+})
