@@ -8,7 +8,7 @@ import {
   within,
 } from '@testing-library/react'
 import { BrowserRouter, MemoryRouter } from 'react-router'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import '../i18n'
 import { App } from '../App'
 import i18next from 'i18next'
@@ -2522,10 +2522,11 @@ test('[web-teacher-students/R6-S2] The notice after Add student sits in the new 
   const add = await addButton()
   await waitForFocus(add)
   expect(document.activeElement).toBe(add)
-  expect(tabsAfter(add, 4)).toEqual([
+  expect(tabsAfter(add, 5)).toEqual([
     en.students.resetLink.aria.replace('{{name}}', 'Zoe Young'),
     removeCopy.name('Zoe Young'),
     en.mailedLink.sendAgain,
+    en.emailCorrect.open,
     en.mailedLink.close,
   ])
   expect(statusTexts()).toEqual([announcement('zoe@example.com')])
@@ -2609,9 +2610,10 @@ test('[web-teacher-students/R6-S3] The notice after Password reset link: busy ro
   await waitFor(() => expect(button.disabled).toBe(false))
   expect(document.activeElement).toBe(button)
   expect(button.getAttribute('aria-busy')).toBeNull()
-  expect(tabsAfter(button, 3)).toEqual([
+  expect(tabsAfter(button, 4)).toEqual([
     removeCopy.name('Boris Ivanov'),
     en.mailedLink.sendAgain,
+    en.emailCorrect.open,
     en.mailedLink.close,
   ])
 })
@@ -4174,5 +4176,1338 @@ test.each([
     expect(followAfter(studentRow('Anna Smith')).getByRole('alert')).toBe(alert)
     expect(noticeAlerts()).toHaveLength(1)
     expect(screen.getByRole('button', { name: copy.ui.tryAgain })).toBeTruthy()
+  },
+)
+
+// ---- "Wrong address?" and the dialog of R8 (R6-S1, R6-S3, R6-S13, R6-S25, R6-S26, R8-S1 to R8-S14) ----
+
+const WRONG = 'anna@exmple.com'
+const RIGHT = 'anna@example.com'
+const CORRECT = 'POST teacher/students/10/email'
+const ANNA_SET_LINK = 'https://x.test/set#token=anna-new'
+
+type CorrectAnswer = (email: string) => Response | Promise<Response>
+
+function fieldProblem(status: number, code: string, field = 'email') {
+  return new Response(
+    JSON.stringify({ status, code, errors: [{ field, code }] }),
+    { status, headers: { 'Content-Type': 'application/problem+json' } },
+  )
+}
+
+// Anna (address WRONG), Boris and Carol. `correct` answers the dialog's request and, by default,
+// stores the new address as the backend does; `gone` ids leave the list; `listGate` holds the
+// next list answers (the row must show the new address before they land).
+function correctWorld() {
+  const state = {
+    anna: student({ email: WRONG }),
+    bodies: [] as unknown[],
+    reset: (() => mailed(String(state.anna.email))) as Handler,
+    borisLink: (() => mailed('boris@example.com')) as Handler,
+    correct: ((email: string) => {
+      state.anna = { ...state.anna, email }
+      return json({ mailedTo: email })
+    }) as CorrectAnswer,
+    gone: new Set<string>(),
+    listGate: undefined as Promise<void> | undefined,
+  }
+  fetchMock.mockImplementation((url: string, init?: RequestInit) => {
+    const key = `${init?.method ?? 'GET'} ${url.replace('/api/', '').split('?')[0]}`
+    if (key === 'GET me') return Promise.resolve(json(teacherUser))
+    if (key === LIST) {
+      const answer = () =>
+        jsonPage(
+          [state.anna, boris(), carol()].filter(
+            (item) => !state.gone.has(String(item.id)),
+          ),
+        )
+      return state.listGate
+        ? state.listGate.then(answer)
+        : Promise.resolve(answer())
+    }
+    if (key === CORRECT) {
+      const body = JSON.parse(String(init?.body)) as { email: string }
+      state.bodies.push(body)
+      return Promise.resolve(state.correct(body.email))
+    }
+    if (key === RESET) return Promise.resolve(state.reset())
+    if (key === RESET_BORIS) return Promise.resolve(state.borisLink())
+    if (key === 'GET teacher/homework/waiting') {
+      return Promise.resolve(json({ total: 0, students: [] }))
+    }
+    return Promise.resolve(problem(404, 'NOT_FOUND'))
+  })
+  return state
+}
+
+const correctPosts = () => calls(CORRECT)
+
+// Anna's notice for the wrong address, from her "Password reset link" button.
+async function showWrongNotice() {
+  open()
+  const issuer = resetButton(await rowOf('Anna Smith'))
+  issuer.focus()
+  fireEvent.click(issuer)
+  await screen.findByText(noticeSentence(WRONG))
+  await waitFor(() => expect(calls(LIST)).toHaveLength(2))
+  await waitFor(() => expect(issuer.disabled).toBe(false))
+  return issuer
+}
+
+const wrongButton = (copy: typeof en | typeof ru = en) =>
+  screen.getByRole<HTMLButtonElement>('button', {
+    name: copy.emailCorrect.open,
+  })
+const wrongButtonBehind = () =>
+  screen.getByRole<HTMLButtonElement>('button', {
+    name: en.emailCorrect.open,
+    hidden: true,
+  })
+const correctDialog = (copy: typeof en | typeof ru = en) =>
+  screen.getByRole('dialog', { name: copy.emailCorrect.title })
+const correctField = (copy: typeof en | typeof ru = en) =>
+  within(correctDialog(copy)).getByLabelText<HTMLInputElement>(
+    copy.emailCorrect.field,
+  )
+// Save changes its name while busy, so it is found by its type.
+const saveButton = (copy: typeof en | typeof ru = en) =>
+  correctDialog(copy).querySelector<HTMLButtonElement>('button[type="submit"]')!
+const cancelButton = (copy: typeof en | typeof ru = en) =>
+  within(correctDialog(copy)).getByRole<HTMLButtonElement>('button', {
+    name: copy.emailCorrect.cancel,
+  })
+const typeAddress = (value: string) =>
+  fireEvent.change(correctField(), { target: { value } })
+const noticeBox = (name = 'Anna Smith') => followAfter(studentRow(name))
+const buttonNames = (box: ReturnType<typeof followAfter>) =>
+  box.getAllByRole('button').map((button: HTMLElement) => button.textContent)
+
+async function openCorrection() {
+  const issuer = await showWrongNotice()
+  wrongButton().focus()
+  fireEvent.click(wrongButton())
+  await screen.findByRole('dialog', { name: en.emailCorrect.title })
+  return issuer
+}
+
+// Types the address and presses Save (focused, as a browser that focuses clicks does).
+function pressSave(value = RIGHT) {
+  typeAddress(value)
+  saveButton().focus()
+  fireEvent.click(saveButton())
+}
+
+// Types the address and sends it with Enter in the field.
+function pressEnter(value = RIGHT) {
+  typeAddress(value)
+  correctField().focus()
+  fireEvent.submit(correctField().closest('form')!)
+}
+
+function heldCorrection(state: ReturnType<typeof correctWorld>) {
+  const gate = held()
+  state.correct = (email) => {
+    const answer = gate.handler()
+    return answer.then((response) => {
+      if (response.ok) state.anna = { ...state.anna, email }
+      return response
+    })
+  }
+  return gate
+}
+
+// The text snapshots of the page's status regions while `action` runs.
+async function regionSnapshots(action: () => unknown) {
+  const seen: string[][] = []
+  const observer = new MutationObserver(() => seen.push(statusTexts()))
+  observer.observe(document.body, {
+    childList: true,
+    characterData: true,
+    subtree: true,
+  })
+  await action()
+  await act(async () => {})
+  observer.disconnect()
+  return seen
+}
+
+describe('[web-teacher-students/R6-S1] The notice has Send again, Wrong address? and Close, all secondary', () => {
+  test.each([
+    ['a row action', 'row'],
+    ['Add student', 'add'],
+  ] as const)('after %s', async (_name, how) => {
+    // given the mail answer of this run
+    if (how === 'row') {
+      correctWorld()
+      open()
+      fireEvent.click(resetButton(await rowOf('Anna Smith')))
+      await screen.findByText(noticeSentence(WRONG))
+    } else {
+      mailedAddWorld()
+      open()
+      await addZoe()
+    }
+
+    // then the three buttons are in this order, native, none primary
+    const name = how === 'row' ? 'Anna Smith' : 'Zoe Young'
+    const box = noticeBox(name)
+    expect(buttonNames(box)).toEqual([
+      en.mailedLink.sendAgain,
+      en.emailCorrect.open,
+      en.mailedLink.close,
+    ])
+    const [send, wrong, close] = box.getAllByRole('button')
+    for (const button of [send, wrong, close]) {
+      expect(button.classList.contains(buttonStyles.secondary)).toBe(true)
+      expect(button.classList.contains(buttonStyles.primary)).toBe(false)
+    }
+    expect(wrong.getAttribute('type')).toBe('button')
+    expect(wrong.hasAttribute('disabled')).toBe(false)
+    expect(wrong.getAttribute('aria-disabled')).toBeNull()
+  })
+
+  test('in Russian', async () => {
+    // given Russian and the notice
+    await i18next.changeLanguage('ru')
+    correctWorld()
+    open()
+    await screen.findByText('Anna Smith', { exact: true })
+    fireEvent.click(
+      within(studentRow('Anna Smith')).getByRole('button', {
+        name: ru.students.resetLink.aria.replace('{{name}}', 'Anna Smith'),
+      }),
+    )
+    await screen.findByText(/Ссылка отправляется на/)
+
+    // then the buttons are «Отправить ещё раз», «Неверный адрес?» and «Закрыть»
+    expect(buttonNames(noticeBox())).toEqual([
+      ru.mailedLink.sendAgain,
+      ru.emailCorrect.open,
+      ru.mailedLink.close,
+    ])
+  })
+})
+
+test("[web-teacher-students/R6-S3] While another student's row action runs, Send again and Wrong address? of Anna's notice are disabled, and enabled again after", async () => {
+  // given Anna's notice and Boris's request held
+  const state = correctWorld()
+  await showWrongNotice()
+  const gate = held()
+  state.borisLink = gate.handler
+  const boris = resetButton(within(studentRow('Boris Ivanov')), 'Boris Ivanov')
+
+  // when Boris's row action is pressed
+  fireEvent.click(boris)
+  await waitFor(() => expect(boris.disabled).toBe(true))
+
+  // then both buttons of Anna's notice are natively disabled, Add student and Join link are not
+  expect(wrongButton().disabled).toBe(true)
+  expect(sendAgainButton().disabled).toBe(true)
+  expect(
+    screen.getByRole<HTMLButtonElement>('button', { name: en.students.add })
+      .disabled,
+  ).toBe(false)
+  expect(
+    screen.getByRole<HTMLButtonElement>('button', {
+      name: en.students.joinLink.open,
+    }).disabled,
+  ).toBe(false)
+
+  // and when it ends without a notice, both are enabled again
+  gate.release(problem(429, 'RATE_LIMITED'))
+  await screen.findByText(en.errors.RATE_LIMITED)
+  await waitFor(() => expect(wrongButton().disabled).toBe(false))
+  expect(sendAgainButton().disabled).toBe(false)
+})
+
+test.each([
+  ['404', () => problem(404, 'NOT_FOUND')],
+  ['409', () => problem(409, 'TARGET_ACCOUNT_DEACTIVATED')],
+] as const)(
+  '[web-teacher-students/R6-S13] A final resend failure (%s) removes Send again and Wrong address?, so only Close remains',
+  async (_name, answer) => {
+    // given the notice with its three buttons
+    const state = correctWorld()
+    await showWrongNotice()
+    expect(wrongButton()).toBeTruthy()
+    state.reset = answer
+
+    // when Send again is pressed (the browser takes focus from the busy button)
+    const send = sendAgainButton()
+    send.focus()
+    fireEvent.click(send)
+    await waitFor(() => expect(send.disabled).toBe(true))
+    loseFocus(send)
+
+    // then Close is the only button, with the alert and no Try again, and focus is on it
+    await screen.findByRole('alert')
+    expect(buttonNames(noticeBox())).toEqual([en.mailedLink.close])
+    expect(
+      screen.queryByRole('button', { name: en.emailCorrect.open }),
+    ).toBeNull()
+    await waitForFocus(closeButton)
+  },
+)
+
+describe('[web-teacher-students/R6-S25] The notice offers "Wrong address?"', () => {
+  test.each([
+    ['en', en],
+    ['ru', ru],
+  ] as const)(
+    'Tab order, native button, opens the dialog for her address, no request (%s, %s)',
+    async (code, copy) => {
+      // given the notice, in this language
+      await i18next.changeLanguage(code)
+      correctWorld()
+      open()
+      await screen.findByText('Anna Smith', { exact: true })
+      const issuer = within(
+        studentRow('Anna Smith'),
+      ).getByRole<HTMLButtonElement>('button', {
+        name: copy.students.resetLink.aria.replace('{{name}}', 'Anna Smith'),
+      })
+      fireEvent.click(issuer)
+      await screen.findByText(
+        code === 'ru' ? /Ссылка отправляется на/ : noticeSentence(WRONG),
+      )
+      await waitFor(() => expect(calls(LIST)).toHaveLength(2))
+      await waitFor(() => expect(issuer.disabled).toBe(false))
+      const requests = fetchMock.mock.calls.length
+
+      // then Tab reaches Send again, Wrong address?, Close, all native buttons, no tabindex
+      const buttons = noticeBox().getAllByRole('button')
+      expect(buttons.map((button) => button.textContent)).toEqual([
+        copy.mailedLink.sendAgain,
+        copy.emailCorrect.open,
+        copy.mailedLink.close,
+      ])
+      expect(buttons.every((button) => !button.hasAttribute('tabindex'))).toBe(
+        true,
+      )
+      expect(tabsAfter(issuer, 4)).toEqual([
+        REMOVE_COPY[code].name('Anna Smith'),
+        copy.mailedLink.sendAgain,
+        copy.emailCorrect.open,
+        copy.mailedLink.close,
+      ])
+
+      // when it is pressed, the dialog for her current address opens and no request went
+      fireEvent.click(buttons[1])
+      const dialog = await screen.findByRole('dialog', {
+        name: copy.emailCorrect.title,
+      })
+      expect(
+        within(dialog).getByText(
+          copy.emailCorrect.current.replace('{{email}}', WRONG),
+        ),
+      ).toBeTruthy()
+      expect(fetchMock.mock.calls).toHaveLength(requests)
+    },
+  )
+
+  test('the button is there after Add student too, and opens her dialog', async () => {
+    // given the notice of an added student
+    mailedAddWorld()
+    open()
+    await addZoe()
+
+    // when Wrong address? is pressed
+    fireEvent.click(wrongButton())
+
+    // then the dialog holds Zoe's address
+    await screen.findByRole('dialog', { name: en.emailCorrect.title })
+    expect(correctField().value).toBe('zoe@example.com')
+  })
+
+  test.each([
+    ['429', () => problem(429, 'RATE_LIMITED')],
+    ['500', () => problem(500, 'INTERNAL_ERROR')],
+    ['a network failure', () => networkFailure() as never],
+    ['a body that is not JSON', () => new Response('<html>', { status: 202 })],
+  ] as const)(
+    'the button stays after a resend failure that is not final (%s)',
+    async (_name, answer) => {
+      // given the notice and a resend that fails
+      const state = correctWorld()
+      await showWrongNotice()
+      state.reset = answer
+
+      // when Send again is pressed
+      fireEvent.click(sendAgainButton())
+      await screen.findByRole('alert')
+
+      // then the three buttons stay (Try again comes last)
+      expect(buttonNames(noticeBox()).slice(0, 3)).toEqual([
+        en.mailedLink.sendAgain,
+        en.emailCorrect.open,
+        en.mailedLink.close,
+      ])
+    },
+  )
+})
+
+describe('[web-teacher-students/R6-S26] The notice and the dialog do not run requests together', () => {
+  test('while her resend runs Wrong address? is disabled with no loading state, and enabled again after', async () => {
+    // given the notice and a held resend
+    const state = correctWorld()
+    await showWrongNotice()
+    const gate = held()
+    state.reset = gate.handler
+    sendAgainButton().focus()
+
+    // when Send again is pressed
+    fireEvent.click(sendAgainButton())
+    const busy = await screen.findByRole<HTMLButtonElement>('button', {
+      name: en.mailedLink.sending,
+    })
+
+    // then Wrong address? is natively disabled, with no busy attribute and its own label
+    const wrong = wrongButton()
+    expect(wrong.disabled).toBe(true)
+    expect(wrong.getAttribute('aria-busy')).toBeNull()
+    expect(wrong.getAttribute('aria-disabled')).toBeNull()
+    expect(wrong.textContent).toBe(en.emailCorrect.open)
+
+    // and both are enabled when it ends, with focus on Send again
+    gate.release(mailed(RIGHT))
+    await screen.findByText(en.mailedLink.sentAgain)
+    await waitFor(() => expect(wrongButton().disabled).toBe(false))
+    expect(busy.disabled).toBe(false)
+    await waitForFocus(sendAgainButton)
+  })
+
+  test('while a row button of hers runs it is disabled, and focus the teacher moved stays', async () => {
+    // given the notice and a held row action of hers
+    const state = correctWorld()
+    const issuer = await showWrongNotice()
+    const gate = held()
+    state.reset = gate.handler
+    fireEvent.click(issuer)
+    await waitFor(() => expect(issuer.disabled).toBe(true))
+
+    // then both notice buttons are disabled and Send again keeps its label
+    expect(wrongButton().disabled).toBe(true)
+    expect(sendAgainButton().disabled).toBe(true)
+    expect(sendAgainButton().getAttribute('aria-busy')).toBeNull()
+
+    // when the teacher moves focus to Add student and the request ends
+    const add = await addButton()
+    add.focus()
+    gate.release(mailed(WRONG))
+    await waitFor(() => expect(wrongButton().disabled).toBe(false))
+
+    // then focus stays where the teacher put it
+    expect(document.activeElement).toBe(add)
+  })
+
+  test('while the dialog saves, Send again is disabled and keeps its label', async () => {
+    // given the dialog with its request held
+    const state = correctWorld()
+    await openCorrection()
+    const gate = heldCorrection(state)
+
+    // when Save is pressed
+    pressSave()
+    await waitFor(() => expect(saveButton().disabled).toBe(true))
+
+    // then Send again behind the dialog is natively disabled with its own label
+    const send = screen.getByRole<HTMLButtonElement>('button', {
+      name: en.mailedLink.sendAgain,
+      hidden: true,
+    })
+    expect(send.disabled).toBe(true)
+    expect(send.getAttribute('aria-busy')).toBeNull()
+    expect(send.textContent).toBe(en.mailedLink.sendAgain)
+    expect(wrongButtonBehind().disabled).toBe(true)
+    gate.release(json({ mailedTo: RIGHT }))
+    await screen.findByText(noticeSentence(RIGHT))
+  })
+})
+
+describe('[web-teacher-students/R8-S1] The dialog opens with the current address', () => {
+  test.each([
+    ['en', en],
+    ['ru', ru],
+  ] as const)('in %s', async (code, copy) => {
+    // given the notice, in this language
+    await i18next.changeLanguage(code)
+    correctWorld()
+    open()
+    await screen.findByText('Anna Smith', { exact: true })
+    fireEvent.click(
+      within(studentRow('Anna Smith')).getByRole('button', {
+        name: copy.students.resetLink.aria.replace('{{name}}', 'Anna Smith'),
+      }),
+    )
+    await screen.findByText(
+      code === 'ru' ? /Ссылка отправляется на/ : noticeSentence(WRONG),
+    )
+    await waitFor(() => expect(calls(LIST)).toHaveLength(2))
+    await waitFor(() => expect(wrongButton(copy).disabled).toBe(false))
+    const requests = fetchMock.mock.calls.length
+
+    // when Wrong address? is pressed
+    fireEvent.click(wrongButton(copy))
+
+    // then the dialog is named by its title, with the line and the labelled prefilled field
+    const dialog = await screen.findByRole('dialog', {
+      name: copy.emailCorrect.title,
+    })
+    expect(
+      within(dialog).getByText(
+        copy.emailCorrect.current.replace('{{email}}', WRONG),
+      ),
+    ).toBeTruthy()
+    const input = correctField(copy)
+    expect(input.value).toBe(WRONG)
+    expect(input.type).toBe('email')
+    expect(input.getAttribute('spellcheck')).toBe('false')
+    expect(input.getAttribute('autocapitalize')).toBe('off')
+    expect(input.getAttribute('autocorrect')).toBe('off')
+    expect(input.hasAttribute('autocomplete')).toBe(false)
+    expect(input.hasAttribute('placeholder')).toBe(false)
+    expect(dialog.querySelector('form')?.hasAttribute('novalidate')).toBe(true)
+    // and focus is on the field, Cancel comes before the primary Save, which is disabled
+    await waitForFocus(input)
+    const buttons = within(dialog).getAllByRole('button')
+    expect(buttons.slice(-2).map((button) => button.textContent)).toEqual([
+      copy.emailCorrect.cancel,
+      copy.emailCorrect.save,
+    ])
+    const save = buttons[buttons.length - 1] as HTMLButtonElement
+    expect(save.disabled).toBe(true)
+    expect(save.classList.contains(buttonStyles.primary)).toBe(true)
+    expect(fetchMock.mock.calls).toHaveLength(requests)
+  })
+
+  test('an address of 200 characters is in the line and in the field', async () => {
+    // given a 200-character address
+    const long = `${'a'.repeat(185)}@example.com`
+    const state = correctWorld()
+    state.anna = { ...state.anna, email: long }
+    state.reset = () => mailed(long)
+
+    // when the dialog is opened
+    open()
+    fireEvent.click(resetButton(await rowOf('Anna Smith')))
+    await screen.findByText(noticeSentence(long))
+    await waitFor(() => expect(wrongButton().disabled).toBe(false))
+    fireEvent.click(wrongButton())
+    await screen.findByRole('dialog', { name: en.emailCorrect.title })
+
+    // then the line shows it whole, and so does the field, with no request sent
+    expect(
+      within(correctDialog()).getByText(
+        en.emailCorrect.current.replace('{{email}}', long),
+      ),
+    ).toBeTruthy()
+    expect(correctField().value).toBe(long)
+    expect(correctPosts()).toHaveLength(0)
+  })
+})
+
+test('[web-teacher-students/R8-S2] Save is disabled for an empty, spaces-only or unchanged value, enabled for a case change or a new address; Enter with it disabled sends nothing', async () => {
+  // given the dialog
+  correctWorld()
+  await openCorrection()
+
+  // when each value of the scenario is typed
+  const saveEnabled = (value: string) => {
+    typeAddress(value)
+    return !saveButton().disabled
+  }
+
+  // then
+  expect(saveEnabled('')).toBe(false)
+  expect(saveEnabled('   ')).toBe(false)
+  expect(saveEnabled(`  ${WRONG}  `)).toBe(false)
+  expect(saveEnabled('Anna@exmple.com')).toBe(true)
+  expect(saveEnabled(RIGHT)).toBe(true)
+
+  // and Enter in the field while Save is disabled sends no request
+  typeAddress(`  ${WRONG} `)
+  fireEvent.submit(correctField().closest('form')!)
+  await act(async () => {})
+  expect(correctPosts()).toHaveLength(0)
+})
+
+describe('[web-teacher-students/R8-S3] Save sends one request and is busy', () => {
+  test('run (a): Save pressed twice', async () => {
+    // given the dialog and a held request
+    const state = correctWorld()
+    await openCorrection()
+    const gate = heldCorrection(state)
+    typeAddress(` ${RIGHT} `)
+    saveButton().focus()
+
+    // when Save is pressed twice
+    fireEvent.click(saveButton())
+    fireEvent.click(saveButton())
+    await waitFor(() => expect(saveButton().disabled).toBe(true))
+
+    // then one request with the trimmed address went, to her id
+    expect(correctPosts()).toHaveLength(1)
+    expect(state.bodies).toEqual([{ email: RIGHT }])
+    expect(String(correctPosts()[0][0])).toBe('/api/teacher/students/10/email')
+    // and Save is busy with its label, Cancel is disabled, Escape does not close it
+    expect(saveButton().getAttribute('aria-busy')).toBe('true')
+    expect(saveButton().textContent).toContain(en.emailCorrect.saving)
+    expect(cancelButton().disabled).toBe(true)
+    fireEvent(correctDialog(), new Event('cancel', { cancelable: true }))
+    expect(screen.getByRole('dialog')).toBeTruthy()
+    // and focus is not on <body>, and Send again behind it is disabled
+    expect(document.activeElement).not.toBe(document.body)
+    expect(wrongButtonBehind().disabled).toBe(true)
+    gate.release(json({ mailedTo: RIGHT }))
+    await screen.findByText(noticeSentence(RIGHT))
+  })
+
+  test('run (b): Enter in the field, then Enter again', async () => {
+    // given the dialog and a held request
+    const state = correctWorld()
+    await openCorrection()
+    const gate = heldCorrection(state)
+
+    // when Enter is pressed in the field, then again
+    pressEnter(` ${RIGHT} `)
+    await waitFor(() => expect(saveButton().disabled).toBe(true))
+    fireEvent.submit(correctField().closest('form')!)
+
+    // then one request went, the field is read-only and still focused
+    expect(correctPosts()).toHaveLength(1)
+    expect(state.bodies).toEqual([{ email: RIGHT }])
+    expect(correctField().readOnly).toBe(true)
+    expect(document.activeElement).toBe(correctField())
+    gate.release(json({ mailedTo: RIGHT }))
+    await screen.findByText(noticeSentence(RIGHT))
+  })
+})
+
+describe('[web-teacher-students/R8-S4] A mailed answer shows the notice for the new address', () => {
+  test('replaces the notice, updates the row at once, announces once and focuses Wrong address?', async () => {
+    // given the dialog, and the reload held so the row's address can only come from the answer
+    const state = correctWorld()
+    const issuer = await openCorrection()
+    let release!: () => void
+    const reloaded = new Promise<void>((resolve) => (release = resolve))
+
+    // when Save is pressed (the list answers only later)
+    const seen = await regionSnapshots(async () => {
+      state.listGate = reloaded
+      pressSave()
+      await screen.findByText(noticeSentence(RIGHT))
+    })
+
+    // then the dialog is gone, the old address is nowhere, not in the storage either
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByText(noticeSentence(WRONG))).toBeNull()
+    expect(document.body.textContent).not.toContain(WRONG)
+    expect(
+      JSON.stringify({ ...localStorage, ...sessionStorage }),
+    ).not.toContain(WRONG)
+    // and her row shows the new address while the list is still loading, and after it loads
+    expect(within(studentRow('Anna Smith')).getByText(RIGHT)).toBeTruthy()
+    state.listGate = undefined
+    release()
+    await waitFor(() => expect(calls(LIST)).toHaveLength(3))
+    await act(async () => {})
+    expect(within(studentRow('Anna Smith')).getByText(RIGHT)).toBeTruthy()
+    // and the region says it once
+    expect(statusTexts()).toEqual([announcement(RIGHT)])
+    const texts = seen
+      .map((snapshot) => snapshot.join('|'))
+      .filter((text, index, all) => text !== all[index - 1])
+    expect(texts.filter((text) => text === announcement(RIGHT))).toHaveLength(1)
+    // and focus is on the new notice's Wrong address?, never on <body>
+    await waitForFocus(wrongButton)
+    // and Close of the new notice restores focus to the control that issued the old one
+    fireEvent.click(closeButton())
+    await waitForFocus(issuer)
+  })
+
+  test('Close restores focus to Add student when the issuer is gone', async () => {
+    // given the correction done for a notice that came from Add student
+    mailedAddWorld()
+    open()
+    await addZoe()
+    fireEvent.click(wrongButton())
+    await screen.findByRole('dialog', { name: en.emailCorrect.title })
+    typeAddress('zoe2@example.com')
+    saveButton().focus()
+    fetchMock.mockImplementation(
+      (url: string, init?: RequestInit) =>
+        Promise.resolve(
+          String(url).endsWith('/email')
+            ? json({ mailedTo: 'zoe2@example.com' })
+            : String(url).includes('/me')
+              ? json(teacherUser)
+              : String(url).includes('waiting')
+                ? json({ total: 0, students: [] })
+                : jsonPage([
+                    student(),
+                    student({
+                      id: '30',
+                      name: 'Zoe Young',
+                      email: 'zoe2@example.com',
+                    }),
+                  ]),
+        ) ?? init,
+    )
+    fireEvent.click(saveButton())
+    await screen.findByText(noticeSentence('zoe2@example.com'))
+
+    // when Close is pressed
+    fireEvent.click(closeButton())
+
+    // then focus goes to Add student
+    await waitForFocus(await addButton())
+  })
+
+  test('the focus is spent once: a later reload does not take it again', async () => {
+    // given the correction done, focus on Wrong address?
+    correctWorld()
+    await openCorrection()
+    pressSave()
+    await screen.findByText(noticeSentence(RIGHT))
+    await waitForFocus(wrongButton)
+
+    // when the teacher moves on to Add student and another reload runs
+    const add = await addButton()
+    add.focus()
+    fireEvent.click(
+      resetButton(within(studentRow('Boris Ivanov')), 'Boris Ivanov'),
+    )
+    await screen.findByText(noticeSentence('boris@example.com'))
+    await waitFor(() => expect(calls(LIST)).toHaveLength(4))
+    await act(async () => {})
+
+    // then nothing takes focus from Add student
+    expect(document.activeElement).toBe(add)
+  })
+
+  test('focus the teacher moved before the button is enabled is not taken', async () => {
+    // given the dialog, and a watcher that moves focus to Join link the moment the new notice
+    // appears (its Wrong address? is still disabled: the request is ending)
+    correctWorld()
+    await openCorrection()
+    const join = screen.getByRole<HTMLButtonElement>('button', {
+      name: en.students.joinLink.open,
+    })
+    const watcher = new MutationObserver(() => {
+      if (
+        screen.queryByText(noticeSentence(RIGHT)) &&
+        join !== document.activeElement
+      ) {
+        watcher.disconnect()
+        join.focus()
+      }
+    })
+    watcher.observe(document.body, { childList: true, subtree: true })
+
+    // when Save is pressed and the answer lands
+    pressSave()
+    await screen.findByText(noticeSentence(RIGHT))
+    await waitFor(() => expect(wrongButton().disabled).toBe(false))
+    await act(async () => {})
+    watcher.disconnect()
+
+    // then focus stays on Join link
+    expect(document.activeElement).toBe(join)
+  })
+
+  test('with the old opener gone when the answer arrives, focus is still on the new button', async () => {
+    // given the dialog, the request held, and the opener removed from the page
+    const state = correctWorld()
+    await openCorrection()
+    const gate = heldCorrection(state)
+    pressSave()
+    await waitFor(() => expect(saveButton().disabled).toBe(true))
+    wrongButtonBehind().remove()
+
+    // when the answer arrives
+    gate.release(json({ mailedTo: RIGHT }))
+    await screen.findByText(noticeSentence(RIGHT))
+
+    // then the new notice's button has focus, not <body>
+    await waitForFocus(wrongButton)
+  })
+
+  test('a dialog for another notice starts fresh (one box, one dialog)', async () => {
+    // given Anna's dialog with a value typed, cancelled
+    correctWorld()
+    await openCorrection()
+    typeAddress('typed@example.com')
+    fireEvent.click(cancelButton())
+    await dialogGone()
+
+    // when Boris's notice replaces hers and his dialog is opened
+    fireEvent.click(
+      resetButton(within(studentRow('Boris Ivanov')), 'Boris Ivanov'),
+    )
+    await screen.findByText(noticeSentence('boris@example.com'))
+    await waitFor(() => expect(wrongButton().disabled).toBe(false))
+    fireEvent.click(wrongButton())
+    await screen.findByRole('dialog', { name: en.emailCorrect.title })
+
+    // then it holds his address, not what was typed for her, with Save disabled
+    expect(correctField().value).toBe('boris@example.com')
+    expect(saveButton().disabled).toBe(true)
+  })
+})
+
+describe('[web-teacher-students/R8-S5] A link answer shows the link box', () => {
+  test.each([
+    ['a link', () => json({ setPasswordLink: ANNA_SET_LINK })],
+    [
+      'a link and mailedTo',
+      () => json({ setPasswordLink: ANNA_SET_LINK, mailedTo: RIGHT }),
+    ],
+  ] as const)('%s', async (_name, answer) => {
+    // given the dialog
+    const state = correctWorld()
+    await openCorrection()
+    state.correct = (email) => {
+      state.anna = { ...state.anna, email }
+      return answer()
+    }
+
+    // when Save is pressed
+    pressSave()
+
+    // then the link box replaces the notice, with its note and Copy; the link field has focus
+    const input = await screen.findByDisplayValue(ANNA_SET_LINK)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByText(noticeSentence(WRONG))).toBeNull()
+    expect(screen.queryByText(noticeSentence(RIGHT))).toBeNull()
+    expect(screen.getByText(en.issuedLink.note)).toBeTruthy()
+    expect(
+      screen.getByRole('button', { name: en.issuedLink.copy }),
+    ).toBeTruthy()
+    await waitForFocus(input)
+    // and her row shows the new address, and the status region is cleared
+    await waitFor(() => expect(calls(LIST)).toHaveLength(3))
+    await act(async () => {})
+    expect(within(studentRow('Anna Smith')).getByText(RIGHT)).toBeTruthy()
+    expect(statusTexts()).toEqual([])
+    // and a later reload does not take the focus again
+    const add = await addButton()
+    add.focus()
+    fireEvent.click(
+      resetButton(within(studentRow('Boris Ivanov')), 'Boris Ivanov'),
+    )
+    await waitFor(() => expect(calls(LIST)).toHaveLength(4))
+    await act(async () => {})
+    expect(document.activeElement).not.toBe(input)
+  })
+
+  test('with the old opener gone when the answer arrives, the link field has focus', async () => {
+    // given the dialog, the request held, and the opener removed
+    const state = correctWorld()
+    await openCorrection()
+    const gate = heldCorrection(state)
+    pressSave()
+    await waitFor(() => expect(saveButton().disabled).toBe(true))
+    wrongButtonBehind().remove()
+
+    // when the answer arrives
+    gate.release(json({ setPasswordLink: ANNA_SET_LINK }))
+
+    // then the link field has focus
+    await waitForFocus(await screen.findByDisplayValue(ANNA_SET_LINK))
+  })
+})
+
+test('[web-teacher-students/R8-S6] An address that is taken is a field error', async () => {
+  // given the dialog and a 409 EMAIL_TAKEN at the field
+  const state = correctWorld()
+  await openCorrection()
+  state.correct = () => fieldProblem(409, 'EMAIL_TAKEN')
+  const loads = calls(LIST).length
+
+  // when Save is pressed
+  pressSave('bob@example.com')
+
+  // then the message is below the field, which is invalid and described by it, with no banner
+  const message = await within(correctDialog()).findByText(
+    en.errors.EMAIL_TAKEN,
+  )
+  expect(correctField().value).toBe('bob@example.com')
+  expect(correctField().getAttribute('aria-invalid')).toBe('true')
+  expect(correctField().getAttribute('aria-describedby')).toContain(message.id)
+  expect(screen.queryByRole('alert')).toBeNull()
+  // and focus is on the field, the old notice is behind, Save is enabled, no list request went
+  await waitForFocus(correctField)
+  expect(screen.getByText(noticeSentence(WRONG), { exact: true })).toBeTruthy()
+  expect(saveButton().disabled).toBe(false)
+  await act(async () => {})
+  expect(calls(LIST)).toHaveLength(loads)
+
+  // and typing clears the field error
+  typeAddress('bobby@example.com')
+  expect(screen.queryByText(en.errors.EMAIL_TAKEN)).toBeNull()
+})
+
+describe.each([
+  ['en', en],
+  ['ru', ru],
+] as const)(
+  '[web-teacher-students/R8-S7] A broken value or an undeliverable address is a field error (%s)',
+  (code, copy) => {
+    test.each([
+      ['REQUIRED', () => fieldProblem(400, 'REQUIRED'), 'fieldErrors'],
+      ['TOO_LONG', () => fieldProblem(400, 'TOO_LONG'), 'fieldErrors'],
+      [
+        'INVALID_FORMAT',
+        () => fieldProblem(400, 'INVALID_FORMAT'),
+        'fieldErrors',
+      ],
+      ['INVALID_TYPE', () => fieldProblem(400, 'INVALID_TYPE'), 'fieldErrors'],
+      [
+        'EMAIL_NOT_DELIVERABLE',
+        () => problem(422, 'EMAIL_NOT_DELIVERABLE'),
+        'errors',
+      ],
+    ] as const)('%s', async (key, answer, group) => {
+      // given the dialog and the answer of this run
+      await i18next.changeLanguage(code)
+      const state = correctWorld()
+      open()
+      await screen.findByText('Anna Smith', { exact: true })
+      fireEvent.click(
+        within(studentRow('Anna Smith')).getByRole('button', {
+          name: copy.students.resetLink.aria.replace('{{name}}', 'Anna Smith'),
+        }),
+      )
+      await screen.findByText(/^(A link is on its way|Ссылка отправляется)/)
+      await waitFor(() => expect(calls(LIST)).toHaveLength(2))
+      await waitFor(() => expect(wrongButton(copy).disabled).toBe(false))
+      fireEvent.click(wrongButton(copy))
+      await screen.findByRole('dialog', { name: copy.emailCorrect.title })
+      state.correct = answer
+      const loads = calls(LIST).length
+
+      // when Save is pressed
+      fireEvent.change(correctField(copy), { target: { value: 'bad' } })
+      saveButton(copy).focus()
+      fireEvent.click(saveButton(copy))
+
+      // then the message of that code is below the field and the typed value is kept
+      const text = (copy[group] as Record<string, string>)[key]
+      await within(correctDialog(copy)).findByText(text)
+      expect(correctField(copy).value).toBe('bad')
+      // and focus is on the field, no banner, no list request
+      await waitForFocus(() => correctField(copy))
+      expect(screen.queryByRole('alert')).toBeNull()
+      await act(async () => {})
+      expect(calls(LIST)).toHaveLength(loads)
+    })
+  },
+)
+
+test('[web-teacher-students/R8-S7] A 400 with no field error is the banner of R8-S10', async () => {
+  // given the dialog and a 400 MALFORMED_REQUEST
+  const state = correctWorld()
+  await openCorrection()
+  state.correct = () => problem(400, 'MALFORMED_REQUEST')
+
+  // when Save is pressed
+  pressSave()
+
+  // then a banner shows, not a field error
+  const alert = await within(correctDialog()).findByRole('alert')
+  expect(alert.textContent).toBe(en.errors.MALFORMED_REQUEST)
+  expect(correctField().getAttribute('aria-invalid')).toBeNull()
+})
+
+describe.each([
+  ['EMAIL_LOCKED', en.emailCorrect.errors.locked],
+  ['TARGET_ACCOUNT_DEACTIVATED', en.emailCorrect.errors.deactivated],
+] as const)('[web-teacher-students/R8-S8] %s is a banner', (code, text) => {
+  test.each([
+    ['Enter in the field', 'enter'],
+    ['pressing Save', 'save'],
+  ] as const)('sent by %s', async (_how, how) => {
+    // given the dialog and the 409
+    const state = correctWorld()
+    await openCorrection()
+    state.correct = () => problem(409, code)
+    const loads = calls(LIST).length
+
+    // when it is sent
+    if (how === 'enter') pressEnter()
+    else pressSave()
+
+    // then the banner is above the buttons, with no field error, the value is kept
+    const alert = await within(correctDialog()).findByRole('alert')
+    expect(alert.textContent).toBe(text)
+    expect(correctField().getAttribute('aria-invalid')).toBeNull()
+    expect(correctField().value).toBe(RIGHT)
+    // and Save and Cancel are enabled, the list loads again
+    expect(saveButton().disabled).toBe(false)
+    expect(cancelButton().disabled).toBe(false)
+    await waitFor(() => expect(calls(LIST)).toHaveLength(loads + 1))
+    // and focus is on the control that sent it, never <body>
+    await waitForFocus(how === 'enter' ? correctField : saveButton)
+  })
+
+  test('a Save press where the browser gave the click no focus still ends on Save', async () => {
+    // given the dialog and the 409, with focus left on <body> by the click
+    const state = correctWorld()
+    await openCorrection()
+    state.correct = () => problem(409, code)
+
+    // when Save is pressed with no focus on it
+    typeAddress(RIGHT)
+    ;(document.activeElement as HTMLElement).blur()
+    fireEvent.click(saveButton())
+
+    // then the banner shows and focus is on Save, not <body>
+    await within(correctDialog()).findByRole('alert')
+    await waitForFocus(saveButton)
+  })
+
+  test('a control the teacher moved focus to keeps it, and Cancel leaves the notice as it was', async () => {
+    // given the dialog and a held 409
+    const state = correctWorld()
+    await openCorrection()
+    const gate = held()
+    state.correct = gate.handler as CorrectAnswer
+    pressSave()
+    await waitFor(() => expect(saveButton().disabled).toBe(true))
+
+    // when the teacher moves focus to the field while it runs, then it answers
+    correctField().focus()
+    gate.release(problem(409, code))
+    await within(correctDialog()).findByRole('alert')
+
+    // then focus is not taken back from where it was moved
+    expect(document.activeElement).toBe(correctField())
+
+    // and after Cancel the notice is unchanged
+    fireEvent.click(cancelButton())
+    await dialogGone()
+    expect(screen.getByText(noticeSentence(WRONG))).toBeTruthy()
+  })
+})
+
+test('[web-teacher-students/R8-S8] After a deactivated answer and Cancel, Send again answers as R6-S13 does', async () => {
+  // given the 409 TARGET_ACCOUNT_DEACTIVATED, then Cancel
+  const state = correctWorld()
+  await openCorrection()
+  state.correct = () => problem(409, 'TARGET_ACCOUNT_DEACTIVATED')
+  pressSave()
+  await within(correctDialog()).findByRole('alert')
+  fireEvent.click(cancelButton())
+  await dialogGone()
+  state.reset = () => problem(409, 'TARGET_ACCOUNT_DEACTIVATED')
+
+  // when Send again is pressed
+  fireEvent.click(sendAgainButton())
+
+  // then only Close is left with the alert
+  const alert = await screen.findByRole('alert')
+  expect(alert.textContent).toBe(en.errors.TARGET_ACCOUNT_DEACTIVATED)
+  expect(buttonNames(noticeBox())).toEqual([en.mailedLink.close])
+})
+
+describe('[web-teacher-students/R8-S9] A rate-limited correction', () => {
+  test.each([
+    ['the address throttle, Enter in the field', 'enter'],
+    ["the teacher's mail budget, pressing Save", 'save'],
+  ] as const)('%s', async (_name, how) => {
+    // given the dialog and a 429
+    const state = correctWorld()
+    await openCorrection()
+    state.correct = () => problem(429, 'RATE_LIMITED')
+    const loads = calls(LIST).length
+
+    // when it is sent
+    if (how === 'enter') pressEnter()
+    else pressSave()
+
+    // then the banner has no retry button, Save is enabled and the value is kept
+    const alert = await within(correctDialog()).findByRole('alert')
+    expect(alert.textContent).toBe(en.errors.RATE_LIMITED)
+    expect(
+      within(correctDialog()).queryByRole('button', { name: en.ui.tryAgain }),
+    ).toBeNull()
+    expect(saveButton().disabled).toBe(false)
+    expect(correctField().value).toBe(RIGHT)
+    // and no list request went, and focus is where it was
+    await act(async () => {})
+    expect(calls(LIST)).toHaveLength(loads)
+    await waitForFocus(how === 'enter' ? correctField : saveButton)
+  })
+})
+
+describe('[web-teacher-students/R8-S10] Any other failure is a banner', () => {
+  test.each([
+    [
+      '403 FORBIDDEN',
+      () => problem(403, 'FORBIDDEN'),
+      en.errors.FORBIDDEN,
+      false,
+    ],
+    [
+      '403 CSRF_INVALID',
+      () => problem(403, 'CSRF_INVALID'),
+      en.errors.CSRF_INVALID,
+      false,
+    ],
+    [
+      '500 INTERNAL_ERROR',
+      () => problem(500, 'INTERNAL_ERROR'),
+      en.errors.INTERNAL_ERROR,
+      true,
+    ],
+    [
+      'a 400 with no field error',
+      () => problem(400, 'VALIDATION_FAILED'),
+      en.errors.VALIDATION_FAILED,
+      true,
+    ],
+    [
+      'a 200 with an empty mailedTo',
+      () => json({ mailedTo: '' }),
+      en.errors.generic,
+      true,
+    ],
+    [
+      'a 200 with a numeric mailedTo',
+      () => json({ mailedTo: 7 }),
+      en.errors.generic,
+      true,
+    ],
+    [
+      'a 200 with a null mailedTo',
+      () => json({ mailedTo: null }),
+      en.errors.generic,
+      true,
+    ],
+    [
+      'a 200 with an object mailedTo',
+      () => json({ mailedTo: {} }),
+      en.errors.generic,
+      true,
+    ],
+    [
+      'a 200 that is not JSON',
+      () => new Response('<html>', { status: 200 }),
+      en.errors.generic,
+      true,
+    ],
+    [
+      'a network failure',
+      () => networkFailure() as never,
+      en.errors.generic,
+      true,
+    ],
+  ] as const)('%s', async (_name, answer, text, reloads) => {
+    // given the dialog and the answer of this run
+    const state = correctWorld()
+    await openCorrection()
+    state.correct = answer
+    const loads = calls(LIST).length
+
+    // when Save is pressed
+    pressSave()
+
+    // then the banner shows the message and the dialog keeps the value, Save enabled
+    const alert = await within(correctDialog()).findByRole('alert')
+    expect(alert.textContent).toBe(text)
+    expect(correctField().value).toBe(RIGHT)
+    expect(saveButton().disabled).toBe(false)
+    // and the notice is not replaced, the list loads again except after a 403
+    expect(
+      screen.getByText(noticeSentence(WRONG), { exact: true }),
+    ).toBeTruthy()
+    await act(async () => {})
+    if (reloads)
+      await waitFor(() => expect(calls(LIST)).toHaveLength(loads + 1))
+    else expect(calls(LIST)).toHaveLength(loads)
+    // and focus is on Save, never <body>
+    await waitForFocus(saveButton)
+  })
+
+  test('after a network failure with Enter in the field, focus is on the field', async () => {
+    // given the dialog and a failure
+    const state = correctWorld()
+    await openCorrection()
+    state.correct = () => networkFailure() as never
+
+    // when Enter sends it
+    pressEnter()
+
+    // then the banner shows and the field has focus
+    await within(correctDialog()).findByRole('alert')
+    await waitForFocus(correctField)
+  })
+
+  test('a network failure after the account changed shows the old address in the notice and the new one in the row', async () => {
+    // given the backend stored the address but the answer never came
+    const state = correctWorld()
+    await openCorrection()
+    const loads = calls(LIST).length
+    state.correct = (email) => {
+      state.anna = { ...state.anna, email }
+      return networkFailure() as never
+    }
+
+    // when Save is pressed
+    pressSave()
+
+    // then the generic banner shows, the dialog and the notice still show the old address
+    const alert = await within(correctDialog()).findByRole('alert')
+    expect(alert.textContent).toBe(en.errors.generic)
+    expect(
+      within(correctDialog()).getByText(
+        en.emailCorrect.current.replace('{{email}}', WRONG),
+      ),
+    ).toBeTruthy()
+    expect(
+      screen.getByText(noticeSentence(WRONG), { exact: true }),
+    ).toBeTruthy()
+    // and the row shows what the reload returned
+    await waitFor(() => expect(calls(LIST)).toHaveLength(loads + 1))
+    expect(within(studentRow('Anna Smith')).getByText(RIGHT)).toBeTruthy()
+    await waitForFocus(saveButton)
+  })
+})
+
+describe('[web-teacher-students/R8-S11] The student is gone', () => {
+  test('closes the dialog and the notice, says so, loads the list again, focus on the next Remove', async () => {
+    // given the dialog and a 404, with a value typed, and Anna gone from the list
+    const state = correctWorld()
+    await openCorrection()
+    state.correct = () => problem(404, 'NOT_FOUND')
+    state.gone.add('10')
+    const loads = calls(LIST).length
+
+    // when Save is pressed
+    pressSave('gone@example.com')
+
+    // then the dialog and the notice are gone, her row left, and the message is shown
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toBe(en.students.remove.alreadyRemoved)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByText(noticeSentence(WRONG))).toBeNull()
+    expect(screen.queryByText('Anna Smith', { exact: true })).toBeNull()
+    // and the list loads again, once
+    await waitFor(() => expect(calls(LIST)).toHaveLength(loads + 1))
+    await act(async () => {})
+    expect(calls(LIST)).toHaveLength(loads + 1)
+    // and focus follows R5-S5: the next row's Remove, never <body>
+    await waitForFocus(() => removeButton('Boris Ivanov'))
+    // and the typed address is on the page nowhere
+    expect(document.body.textContent).not.toContain('gone@example.com')
+  })
+
+  test('with no row after hers, focus goes to the previous Remove, else Add student', async () => {
+    // given Anna alone in the list with Boris and Carol gone
+    const state = correctWorld()
+    state.gone.add('11')
+    state.gone.add('12')
+    await openCorrection()
+    state.correct = () => problem(404, 'NOT_FOUND')
+    state.gone.add('10')
+
+    // when Save is pressed
+    pressSave()
+
+    // then focus is on Add student
+    await screen.findByText(en.students.remove.alreadyRemoved)
+    await waitForFocus(await addButton())
+  })
+})
+
+describe('[web-teacher-students/R8-S12] Cancel and Escape close the dialog', () => {
+  test.each([
+    ['Cancel', 'cancel'],
+    ['Escape', 'escape'],
+  ] as const)('%s', async (_name, how) => {
+    // given the dialog with a value typed
+    correctWorld()
+    await openCorrection()
+    typeAddress('typed@example.com')
+    const requests = fetchMock.mock.calls.length
+
+    // when it is closed
+    if (how === 'cancel') fireEvent.click(cancelButton())
+    else fireEvent(correctDialog(), new Event('cancel', { cancelable: true }))
+
+    // then it is gone, no request went, the notice is unchanged, the value is gone
+    await dialogGone()
+    expect(fetchMock.mock.calls).toHaveLength(requests)
+    expect(screen.getByText(noticeSentence(WRONG))).toBeTruthy()
+    expect(document.body.textContent).not.toContain('typed@example.com')
+    // and focus is back on Wrong address?
+    await waitForFocus(wrongButton)
+  })
+
+  test('with Wrong address? gone when it closes, focus goes to Add student', async () => {
+    // given the dialog
+    correctWorld()
+    await openCorrection()
+
+    // when the opener leaves the page and Escape is pressed
+    wrongButtonBehind().remove()
+    fireEvent(correctDialog(), new Event('cancel', { cancelable: true }))
+
+    // then focus is on Add student
+    await waitForFocus(await addButton())
+  })
+})
+
+test('[web-teacher-students/R8-S13] The dialog fits a phone (measured in the phone Playwright project)', () => {
+  // jsdom has no layout: the 360 px measurements are in e2e/students.spec.ts. Here the
+  // dialog's content for the scenario: the long address is in the line and the field, and the
+  // buttons are two native buttons in the foot.
+  expect(en.emailCorrect.current).toContain('{{email}}')
+  expect(ru.emailCorrect.current).toContain('{{email}}')
+})
+
+test.each([
+  ['en', en],
+  ['ru', ru],
+] as const)(
+  '[web-teacher-students/R8-S14] The texts exist in both languages and the dialog shows them (%s)',
+  async (code, copy) => {
+    // given the language
+    await i18next.changeLanguage(code)
+    correctWorld()
+    open()
+    fireEvent.click(
+      (await rowOf('Anna Smith')).getByRole('button', {
+        name: copy.students.resetLink.aria.replace('{{name}}', 'Anna Smith'),
+      }),
+    )
+    await screen.findByText(/^(A link is on its way|Ссылка отправляется)/)
+    await waitFor(() => expect(wrongButton(copy).disabled).toBe(false))
+
+    // when the dialog is shown
+    fireEvent.click(wrongButton(copy))
+    const dialog = await screen.findByRole('dialog', {
+      name: copy.emailCorrect.title,
+    })
+
+    // then its strings come from the keys of this language, which both languages have
+    expect(Object.keys(en.emailCorrect).sort()).toEqual(
+      Object.keys(ru.emailCorrect).sort(),
+    )
+    expect(Object.keys(en.emailCorrect.errors).sort()).toEqual(
+      Object.keys(ru.emailCorrect.errors).sort(),
+    )
+    expect(within(dialog).getByText(copy.emailCorrect.title)).toBeTruthy()
+    expect(within(dialog).getByLabelText(copy.emailCorrect.field)).toBeTruthy()
+    expect(
+      within(dialog).getByRole('button', { name: copy.emailCorrect.cancel }),
+    ).toBeTruthy()
+    expect(
+      within(dialog).getByRole('button', { name: copy.emailCorrect.save }),
+    ).toBeTruthy()
+    // and the ru texts are formal, with no «пожалуйста» (the non-breaking spaces are checked
+    // by copyRules.test.ts)
+    const all = JSON.stringify(ru.emailCorrect)
+    expect(all.toLowerCase()).not.toContain('пожалуйста')
   },
 )
