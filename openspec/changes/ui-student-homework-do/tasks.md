@@ -11,7 +11,7 @@ Frontend only: no "Failing tests" section and no test review. Each group lands i
 
 ## 1. Shared pieces, with no behaviour change on the lesson page
 
-- [ ] 1.1 Optional `AnswerFrame` props of design.md "The answer frame" (`readOnly`, `hideLockLine`, submit label, busy label and variant, `onUnsavedChange`, `onSaved`, `messages`), with unit tests of each (the fitted value on mount, a change and its undo, a save in flight, a failed save, "Answer again" with a fitting view and with voice and photo, a `pending` value, a refit of an untouched item on new content). Verify: the existing `AnswerFrame` and `StudentLessonPage` tests pass unedited.
+- [ ] 1.1 Optional `AnswerFrame` props of design.md "The answer frame" (`readOnly`, `hideLockLine`, submit label, busy label and variant, `onUnsavedChange`, `read`, `onSaved`, `messages`), with unit tests of each (the fitted value on mount, a change and its undo, a save in flight, a failed save, "Answer again" with a fitting view and with voice and photo, a `pending` value, a refit of an untouched item on new content, a change after a new `read` with no refit, on an answered and an unanswered item). Verify: the existing `AnswerFrame` and `StudentLessonPage` tests pass unedited.
 - [ ] 1.2 Export the answer-entry mapping of `api/studentLessons.ts`; move `SelectBar`'s scroll-padding effect to a hook. Verify: the existing tests of both pass unedited.
 
 ## 2. The page, read (R13)
@@ -22,7 +22,7 @@ Frontend only: no "Failing tests" section and no test review. Each group lands i
 
 ## 3. Answering, the panel and the bar (R13)
 
-- [ ] 3.1 Per-item "Save" through the frame with the page's `messages`, "Answer again", `reread`, `recheck`, `probe` and `onNotFound` of design.md "The answer frame", "Reload", the re-reads without remounting and their failure, overrides kept over an older read (a unit test), the focus moves. Tests: web-homework/R13-S5 to S11, S27 to S34.
+- [ ] 3.1 Per-item "Save" through the frame with the page's `messages`, "Answer again", `reread`, `recheck`, `probe` and `onNotFound` of design.md "The answer frame", "Reload", the re-reads without remounting and their failure with `read` passed to each frame, overrides kept over an older read (a unit test: "Answer again" while a read is held, then that read answers), the focus moves. Tests: web-homework/R13-S5 to S11, S27 to S34.
 - [ ] 3.2 Panel with states (icons and tones of design.md "Visual plan") and links, disclosure, two-column layout, bar with counts. Tests: web-homework/R13-S26, S12 to S14 (Vitest; S13's scrolling and S25 in Playwright, a new `e2e/studentHomeworkDo.spec.ts`).
 - [ ] 3.3 Targeted Playwright run of the new spec and `studentLesson` with `--workers=2`.
 

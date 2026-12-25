@@ -28,6 +28,7 @@ Goals: `web-homework` R13-R16 and the changed R11, R12. Non-goals: the out-of-sc
 | `hideLockLine` | no "This item is in homework you sent" where the page status says it (D6) |
 | `submitLabel`, `submitBusyLabel`, `submitVariant` | "Save" / "Saving…", secondary (D2) |
 | `onUnsavedChange(itemId, unsaved)` | panel, bar and confirmation (D3, D8) |
+| `read` | a number that grows with each applied read: how the frame sees new page data ("Unsaved") |
 | `onSaved(itemId, sent)` | a 200 counts as saved even when the re-read after it fails; `sent.submittedAt` gives "Redone" |
 | `messages` (`sendFailed`, `tooLarge`, `answerInvalid`, `resultLoadFailed`) | save wording with no "lesson" (D27); the default is the `studentLesson.*` text |
 
@@ -48,14 +49,14 @@ So only a 404 of the homework itself gives "This homework is not available"; one
 
 - The baseline is the value reported while the frame mounts, else the stored answer. After a 200 it is the sent value.
 - After "Answer again" it is the value the remounted view reports, else empty: never the removed answer, which the `stored` prop still holds until a read.
-- When new page data reaches a frame that is not unsaved, a value its view reports while taking it in (a refit after the teacher's content edit) becomes the baseline, so an item the student did not touch is never "Not saved".
+- When new page data reaches a frame that is not unsaved, a value its view reports while taking it in (a refit after the teacher's content edit) becomes the baseline, so an item the student did not touch is never "Not saved". New page data is a new `read`, not a new `stored`, which stays `undefined` on an unanswered item. Only a report from the effects of that commit counts: the frame's own effect, which runs after the view's, ends the window whether or not the view reported, so a later change is "Not saved".
 - Unsaved = the value is `{pending: true}` (voice and photo: recording, take not attached, uploading, failed), or `answerBody(value)` differs from that of the baseline, `null` and `undefined` being the same. `pending` needs its own test: its `answerBody` equals the empty one (`{mediaId: undefined}`), and a send would drop the take without a word.
 
 A save in flight stays unsaved until the 200 (D3).
 
 ### Item state
 
-The page holds, per item, whether an answer is saved and its `submittedAt`: the last read, overridden by the `onSaved` and `onStoredChange` made since that read **started**, so a read that began before a save finished does not undo it. In this order:
+The page holds, per item, whether an answer is saved and its `submittedAt`: the last read, overridden by the `onSaved` and `onStoredChange` made since that read **started**, so a read that began before a save or a restart finished does not undo it. In this order:
 
 1. `available` false: "Not available now". No frame is rendered.
 2. editable and unsaved: "Not saved".
@@ -71,13 +72,13 @@ A label-pictures item has no `AnswerResult`, so `LessonItemView` renders its pla
 
 ### Re-reads without losing typed values
 
-The frames are keyed by `generation/itemId`. A re-read replaces the page's data: each frame gets a new `stored` object, which it already takes over while keeping the typed value (`AnswerFrame.tsx`, `seenStored`); views fit by counts and words, not by the identity of `content`. `generation` grows only after a successful send (204 or R14-S11) and when a re-read turns the page read-only, so inputs then show the stored answers and nothing typed looks sent (D20). Only the newest read is applied.
+The frames are keyed by `generation/itemId`. A re-read replaces the page's data: a frame of an answered item gets a new `stored` object, which it already takes over while keeping the typed value (`AnswerFrame.tsx`, `seenStored`); an unanswered one's stays `undefined`, so "Unsaved" goes by `read`; views fit by counts and words, not by the identity of `content`. `generation` grows only after a successful send (204 or R14-S11) and when a re-read turns the page read-only, so inputs then show the stored answers and nothing typed looks sent (D20). Only the newest read is applied.
 
 A re-read follows: a 200 on a save (`reread`), `onStoredChange(.., 'locked')` (a 409 on a save or a restart), a 404 on a save or a restart, the result retry, "Reload", and every outcome of a send.
 
 The frame's "Reload" (`answerInvalid`, `onReload`) and its restart that got 404 with the item still there are explicit reloads of one item: only that frame is remounted, as the lesson page remounts on "Reload". Without it the restart dialog would stay open. The other frames keep what was typed.
 
-When a re-read after a 404 or 409 of a save or restart, or a "Reload", fails (D26), the page and every typed value stay and there is no page banner: after a 404 the item shows the save error with "Save" usable (a restart shows the dialog's error), after a 409 the locked line with focus as above, and after "Reload" the item is as before. The next save, restart or send reads again.
+When a re-read after a 404 or 409 of a save or restart, or a "Reload", fails (D26), the page and every typed value stay and there is no page banner: after a 404 the item shows the save error with "Save" usable (a restart shows the dialog's error), after a 409 the locked line with focus as above, and after "Reload" the item is as before. The next save or send reads again.
 
 Focus, when a re-read removes the focused control: the page read-only, to the status line; an item closed, to its question heading; the homework gone, to the h1. A locked item in a still editable homework keeps focus on its line.
 
@@ -132,7 +133,7 @@ For the PR block (D22), replacing the last sentence of "Short link list": "The h
 - Strings inside the shared item views still speak of sending or of the lesson on this page (D28): "Press “Use …” to attach your recording, then send", "Add at least one photo, then send" and the other "then send" lines, "Remove N photos to send again", "Reload the lesson and …", and "You already sent a recording" on a saved, unsent answer (also shown read-only). A wording context would change `ViewProps` and nine views that #1094 and #1098 edit now; #596, which changes the same answer frame, has the follow-up as a comment.
 - `NO_ATTEMPTS_LEFT` shows the lock line until #596 (D18).
 - A save pressed just before the send can lose the race and be refused; the confirmation counts it as unsaved.
-- A re-read that started before a save finished can show that item's older result line until the next read; the panel, the bar and the typed value are unaffected.
+- A re-read that started before a save or a restart finished can show that item's older result line until the next read; the panel, the bar and the typed value are unaffected.
 
 ## Migration Plan
 
@@ -286,7 +287,6 @@ Reused: `LessonItemView`, the registry, `AnswerFrame`, `ResultLine`, `TeacherCom
 - Same route, student, en, real iOS Safari: virtual keyboard with the sticky bar (no emulation).
 - Same route, student, keyboard and VoiceOver: panel link focus, disclosure, dialog, announcement after send (assistive technology).
 - Same route, student, `new` with a voice and a photo item: record/upload, then Save, then Send (real microphone and camera).
-- Same route, student, states not shot, in en at 1280 px: locked line in a `new` homework, "Saving…", a save failure under an item, pending "Sending…", "Redone", `completed` (badge, comment, "Done"), loading, zero items; and the open disclosure at 360 px.
 - `/student/homework`, student, ru, 360 px: row link hit area and wrap (width and locale).
 
 ### Design rules in play

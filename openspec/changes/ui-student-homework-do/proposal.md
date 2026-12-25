@@ -82,7 +82,7 @@ Unattended run. Each was decided by the main agent on the engineer's delegation;
 
 Each was decided by the main agent on the engineer's delegation; [look] means the engineer must look, [routine] is routine.
 
-- **D26** [routine] When the re-read after a save or restart 404/409 fails, the page and all typed values stay, no page banner; the item keeps its own line (404: the save error, "Save" stays usable; 409: the locked line, focus as today), and the next save, restart or send reads again.
+- **D26** [routine] When the re-read after a save or restart 404/409 fails, the page and all typed values stay, no page banner; the item keeps its own line (404: the save error, "Save" stays usable; 409: the locked line, focus as today), and the next save or send reads again.
 - **D27** [look] The homework page passes its own frame messages (save wording, no "lesson") through optional props, `en` and `ru`; the lesson page's strings stay.
 - **D28** [look] The strings inside the shared item views ("then send", "You already sent a recording", "Reload the lesson") stay: a known limit recorded in design Risks, plus a comment on #596. Reason: a wording context changes `ViewProps` and nine views that #1094 and #1098 edit now. Undo: pass the context later.
 - **D29** [routine] When no item is available the bar hides "Answered: 0 of 0"; the send stays allowed.

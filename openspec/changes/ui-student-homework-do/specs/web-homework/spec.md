@@ -153,18 +153,20 @@
 - **WHEN** the student, in separate runs, starts a recording, stops it without attaching it, has its upload running or failed, and picks a photo whose upload is running or failed
 - **THEN** the panel says "Not saved" for that item and the confirmation counts it as not saved and as unanswered
 - **AND** after "Cancel" of a recording not yet made the voice item says "Not answered" again
+- **AND** with the recording attached, or the photo uploaded, and not saved, the panel says "Not saved" for that item
 
 #### Scenario: web-homework/R13-S27 An item the student did not touch is never "Not saved"
 - **GIVEN** a `new` homework with a saved gap-fill item and an unanswered one, both untouched, whose content the teacher then changes by adding a gap, and a third item
 - **WHEN** the student saves the third item, so the page reads the homework again
 - **THEN** the items show the new content, and the panel says "Answered" and "Not answered", with no "Not saved" line in the confirmation
+- **AND** then typing in either of those two items says "Not saved" for it
 
 #### Scenario: web-homework/R13-S28 The read after a refused save or restart fails
 - **GIVEN** a `new` homework with typed text in two items, and a "Save" that gets 404 or 409 `HOMEWORK_LOCKED` while the read of the homework fails
 - **WHEN** the student presses that "Save", in separate runs
 - **THEN** the page and both typed values stay, with no page banner and no load error
 - **AND** after the 404 the item shows "The answer could not be saved. Try again." with "Save" enabled; after the 409 it shows "This item is in homework you sent", which takes focus
-- **AND** the next save, restart or send reads the homework again
+- **AND** the next save or send reads the homework again
 
 #### Scenario: web-homework/R13-S29 A restart answered 404
 - **GIVEN** a `new` homework with typed text in one item and "Answer again" confirmed on another, whose `DELETE` gets 404
@@ -191,10 +193,10 @@
 - **THEN** the first run shows the page of R13-S20 with focus on its h1
 - **AND** the second shows only that item as "Not available now", with focus on its question heading
 
-#### Scenario: web-homework/R13-S33 A save that finishes during a read is not undone
-- **GIVEN** a `new` homework, with the read that follows the save of item A held
-- **WHEN** item B is saved with 200, the read after it fails, and then the held read answers with B still unanswered
-- **THEN** the panel and the bar still count B as "Answered"
+#### Scenario: web-homework/R13-S33 A change made during a read is not undone
+- **GIVEN** a `new` homework where item B has a saved answer, with the read that follows the save of item A held
+- **WHEN** "Answer again" is confirmed on B with 204, and then the held read answers with B still answered
+- **THEN** the panel says "Not answered" for B, and the bar does not count it as answered
 
 #### Scenario: web-homework/R13-S34 A label-pictures item has no answer form
 - **GIVEN** a label-pictures item in a `new` homework and in an `on review` one
