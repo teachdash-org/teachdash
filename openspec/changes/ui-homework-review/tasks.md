@@ -22,7 +22,7 @@ or updated, never run by an agent.
 
 ## 2. Verdicts and comments on the page (R7)
 
-- [ ] 2.1 Move the draft and leave-guard state of `StudentResultsPage` to a shared hook without
+- [x] 2.1 Move the draft and leave-guard state of `StudentResultsPage` to a shared hook without
   behaviour change; run its existing test files unchanged.
 - [ ] 2.2 `AnswerReview` on the page with the item's `lessonId`, the re-read alerts and focus.
   Tests (Vitest): R7-S11 to S15 (the run of S13 with focus on "Done" is added by 3.1), the
