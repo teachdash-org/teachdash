@@ -393,6 +393,7 @@ export const numericEntry: ItemTypeEntry<
   (string | null)[]
 > = {
   code: NUMERIC.code,
+  autoChecked: true,
   names: NUMERIC.names,
   icon: NUMERIC.icon,
   // No valid payload exists before a question is written: the Editor starts from the draft.

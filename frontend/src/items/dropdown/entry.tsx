@@ -313,6 +313,7 @@ export const dropdownEntry: ItemTypeEntry<
   (number | null)[]
 > = {
   code: DROPDOWN.code,
+  autoChecked: true,
   names: DROPDOWN.names,
   icon: DROPDOWN.icon,
   // No valid payload exists before a gap is written: the Editor starts from the draft.

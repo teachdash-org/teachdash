@@ -35,6 +35,8 @@ function theory(id: string, position: number) {
     position,
     version: 1,
     teacherOnly: false,
+    hint: null,
+    maxAttempts: null,
     createdAt: '',
     updatedAt: '',
   }

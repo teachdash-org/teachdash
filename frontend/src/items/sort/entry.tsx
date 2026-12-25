@@ -672,6 +672,7 @@ const SORT = catalogueRowOf('sort')
 
 export const sortEntry: ItemTypeEntry<SortPayload, SortContent, string[][]> = {
   code: SORT.code,
+  autoChecked: true,
   names: SORT.names,
   icon: SORT.icon,
   // No valid payload exists before two columns have words: the Editor starts from the draft.

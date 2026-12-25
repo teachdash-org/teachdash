@@ -31,6 +31,7 @@ export const labelPicturesEntry: ItemTypeEntry<
   LabelPicturesContent
 > = {
   code: LABEL_PICTURES.code,
+  autoChecked: true,
   names: LABEL_PICTURES.names,
   icon: LABEL_PICTURES.icon,
   // No valid payload exists before two pictures are uploaded: the Editor starts from the draft.

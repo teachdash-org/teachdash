@@ -33,6 +33,8 @@ function item(overrides: Partial<Item> = {}): Item {
     position: 2,
     version: 1,
     teacherOnly: false,
+    hint: null,
+    maxAttempts: null,
     createdAt: '2026-01-01T00:00:00Z',
     updatedAt: '2026-01-01T00:00:00Z',
     ...overrides,

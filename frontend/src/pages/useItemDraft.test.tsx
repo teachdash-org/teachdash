@@ -12,6 +12,8 @@ function item(overrides: Partial<Item> = {}): Item {
     position: 1,
     version: 3,
     teacherOnly: false,
+    hint: null,
+    maxAttempts: null,
     createdAt: '',
     updatedAt: '',
     ...overrides,

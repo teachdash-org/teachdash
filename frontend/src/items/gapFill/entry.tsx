@@ -253,6 +253,7 @@ export const gapFillEntry: ItemTypeEntry<
   string[]
 > = {
   code: GAP_FILL.code,
+  autoChecked: true,
   names: GAP_FILL.names,
   icon: GAP_FILL.icon,
   // No valid payload exists before a gap is written: the Editor starts from the draft.

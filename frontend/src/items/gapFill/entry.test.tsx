@@ -128,6 +128,8 @@ function row(id: string, type: string, payload: unknown): Item {
     position: 1,
     version: 1,
     teacherOnly: false,
+    hint: null,
+    maxAttempts: null,
     createdAt: '',
     updatedAt: '',
   }

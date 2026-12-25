@@ -81,6 +81,7 @@ export type AnswerResultProps<C, A> = {
 
 type EntryCommon<P, C, A> = {
   code: string
+  autoChecked?: true
   // i18n keys, so #545 can move the texts into the catalogue; a `group` can be added later.
   names: { short: string; full: string; description: string }
   icon: IconName

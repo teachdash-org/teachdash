@@ -1063,6 +1063,8 @@ function LessonView({
       position: 0,
       version: 0,
       teacherOnly: false,
+      hint: null,
+      maxAttempts: null,
       createdAt: '',
       updatedAt: '',
     }
