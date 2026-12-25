@@ -207,7 +207,7 @@ export function VocabularyPage() {
         ) : null}
         {noCourse ? (
           <div id={hintId}>
-            <Text>{t('vocabulary.add.hint')}</Text>
+            <Text noMargin>{t('vocabulary.add.hint')}</Text>
           </div>
         ) : null}
       </PageContent>
@@ -342,6 +342,7 @@ export function VocabularyPage() {
         <EditWordDialog
           entry={editing.entry}
           opener={editing.opener}
+          fallbackFocus={searchField}
           send={(change) => updateVocabularyEntry(editing.entry.id, change)}
           onCancel={() => setEditing(undefined)}
           onSaved={({ text, translation, context }) => {
@@ -361,6 +362,7 @@ export function VocabularyPage() {
           confirmLabel={t('vocabulary.delete.confirm')}
           busyLabel={t('vocabulary.delete.confirming')}
           opener={deleting.opener}
+          fallbackFocus={searchField}
           send={async () => {
             await deleteVocabularyEntry(deleting.entry.id)
             remove(

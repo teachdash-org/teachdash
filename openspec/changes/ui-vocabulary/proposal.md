@@ -68,6 +68,7 @@ Implementation (decided by the main agent on the engineer's delegation):
 
 - U19. No `vocabulary.pair` key: `ui/languagePair.ts` composes the language pair, because the copy test requires Cyrillic in every `ru` string.
 - U20. A list load still pending when an edit is saved is sent again, so an older answer cannot bring the old texts back.
+- U21. After the spec gate the THEN of `web-vocabulary` R2-S11 and R3-S5 was made precise: a 500 shows the existing server error text, a network error the generic one. No behaviour changed.
 
 ## Research angles
 

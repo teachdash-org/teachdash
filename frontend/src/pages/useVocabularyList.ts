@@ -174,7 +174,7 @@ export function useVocabularyList<Item extends { id: string }>(
           focusRetry.current = retryPressed.current && !retry
           retryPressed.current = false
           setRetrying(false)
-          setReloading(false)
+          // `reloading` stays: the next view must not take the emptied list for an empty one.
           setStatus('')
           // A failed refresh of the same view keeps its rows; a failed view change drops them.
           setLoaded((previous) =>
@@ -384,6 +384,10 @@ export function useVocabularyList<Item extends { id: string }>(
     reloading,
     // After a write: the same view again, its rows staying meanwhile and after a failure.
     reload() {
+      // The write answered after the page was left.
+      if (!mounted.current) {
+        return
+      }
       setReloading(true)
       void load()
     },
@@ -399,7 +403,7 @@ export function useVocabularyList<Item extends { id: string }>(
             ),
           },
       )
-      if (loading.current) {
+      if (loading.current && mounted.current) {
         void load()
       }
     },

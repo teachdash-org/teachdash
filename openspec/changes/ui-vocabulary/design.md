@@ -269,6 +269,8 @@ space there.
   was removed; the topmost marked field after a 400; a failed delete: "Keep word"
   (`DeleteDialog`).
 - List retry: focus to the search field; courses retry: to "Add word".
+- A row that leaves the list while its edit or delete dialog is open (a pending search, Back,
+  a reload): closing the dialog focuses the search field (`Dialog` `fallbackFocus`).
 
 ### Components and tokens
 
@@ -312,7 +314,7 @@ Account: seeded or e2e student; `/student/vocabulary` unless said.
 
 Desktop 1280x800, `en`, student. No "before" shot (new page); the nav "before" is the nav agent's call.
 Full: 1) list with two lesson groups + "Other words", a teacher badge, a long sentence, pager (main screen); 2) add dialog over it (main action); 3) empty dictionary (first-visit screen).
-Crops: a) empty search with "Clear search"; b) load error + retry; c) disabled Add + hint; d) add dialog with field errors and the duplicate banner; e) edit dialog with read-only lines; f) delete confirmation; g) the success message after an add; h) courses failed: banner, "Try again" and the disabled "Add word". Eight crops: one per distinct state of the page and its new components. The gone banner has no shot: it is the same Banner component in the same place as the load error. 360 px and `ru` are not shot: phone Playwright assertions and the live check cover them.
+Crops: a) empty search with "Clear search"; b) load error + retry; c) disabled Add + hint; d) add dialog with field errors and the duplicate banner; e) edit dialog with read-only lines; f) delete confirmation; g) the success message after an add; h) courses failed: banner, "Try again" and the disabled "Add word". Also: i) the first load, "Loading…"; j) both reads failed, two banners with "Try again"; k) a failed delete, the banner under the footer. Eleven crops in twelve files (d is two: a 400 and a 409 cannot show at once): one per distinct state of the page and its new components. The gone banner has no shot: it is the same Banner component in the same place as the load error. 360 px and `ru` are not shot: phone Playwright assertions and the live check cover them.
 
 ### Design rules in play
 

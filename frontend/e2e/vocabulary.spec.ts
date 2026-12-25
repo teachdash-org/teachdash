@@ -44,7 +44,8 @@ test('[web-vocabulary/R1-S8] Long texts fit a phone screen', async ({
   const spaced = (length: number) => 'word '.repeat(length / 5).trim()
   const texts = [
     ['a'.repeat(200), 'б'.repeat(500), 'c'.repeat(1000)],
-    [spaced(200), spaced(500), spaced(1000)],
+    // the second sentence has a line break, which must show
+    [spaced(200), spaced(500), spaced(1000).replace(' ', '\n')],
   ]
   await page.route('**/api/student/vocabulary?*', (route) =>
     route.fulfill({
@@ -86,6 +87,10 @@ test('[web-vocabulary/R1-S8] Long texts fit a phone screen', async ({
         await expect(element).toBeVisible()
         await expectWhole(element, text.slice(0, 20))
       }
+      await expect(page.getByText(context, { exact: true })).toHaveCSS(
+        'white-space',
+        /pre-wrap/,
+      )
     }
     // and the row actions are whole, on their own line under the texts
     for (const [word, , context] of texts) {

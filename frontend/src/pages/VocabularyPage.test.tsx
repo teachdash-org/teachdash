@@ -521,6 +521,34 @@ test('[web-vocabulary/R1-S12] The pager and Back and Forward', async () => {
   await go(1)
   await screen.findByText('word-20')
   expect(searchBox().value).toBe('word-2')
+
+  // and at an end of the pager the other button takes the focus
+  await go('/student/vocabulary?page=2')
+  await screen.findByText('word-21')
+  pagerButton('next').focus()
+  fireEvent.click(pagerButton('next'))
+  await screen.findByText('word-41')
+  expect(pagerButton('next').disabled).toBe(true)
+  await waitForFocus(pagerButton('previous'))
+  fireEvent.click(pagerButton('previous'))
+  await screen.findByText('word-21')
+  fireEvent.click(pagerButton('previous'))
+  await screen.findByText('word-01')
+  expect(pagerButton('previous').disabled).toBe(true)
+  await waitForFocus(pagerButton('next'))
+
+  // and the bottom pager pages too, scrolling back to the top of the list
+  const scrolled = vi.fn()
+  Element.prototype.scrollIntoView = scrolled
+  pagerButton('next', 1).focus()
+  fireEvent.click(pagerButton('next', 1))
+  await screen.findByText('word-21')
+  expect(scrolled).toHaveBeenCalledExactlyOnceWith({
+    behavior: 'auto',
+    block: 'start',
+  })
+  expect(document.activeElement).toBe(pagerButton('next', 1))
+  delete (Element.prototype as Partial<Element>).scrollIntoView
 })
 
 test('[web-vocabulary/R1-S13] Old rows stay while loading and a late answer is ignored', async () => {
@@ -786,8 +814,16 @@ test('[web-vocabulary/R1-S19] Searches and pages are announced', async () => {
   backend(list)
   open()
   await screen.findByText('word-01')
+  const status = region()
+  const seen: string[] = []
+  new MutationObserver(() => seen.push(status.textContent ?? '')).observe(
+    status,
+    { childList: true, characterData: true, subtree: true },
+  )
   fireEvent.click(pagerButton('next'))
   await waitFor(() => expect(region().textContent).toBe('Page 2 of 3'))
+  await pause(50)
+  expect(seen.filter((text) => text === 'Page 2 of 3')).toHaveLength(1)
 })
 
 test('[web-client/R36-S11] A failed Log out shows an error on the student dictionary page', async () => {
@@ -2325,6 +2361,29 @@ test('[web-vocabulary/R3-S16] The list fails to load after a removal', async () 
       fetchMock.mockReset()
     }
   }
+
+  // and a view change after the failure shows "Loading…", not the empty text
+  const data = dictionary(entries(21))
+  const gate = held()
+  let reads = 0
+  backend((params) => {
+    reads += 1
+    if (reads === 2) return serverError()
+    return reads === 3
+      ? gate.promise.then(() => data.list(params))
+      : data.list(params)
+  }, data.routes)
+  open('/student/vocabulary?page=2')
+  await screen.findByText('word-21')
+  openRow(deleteOf('word-21'))
+  press(confirmButton())
+  await screen.findByText(en.vocabulary.loadFailed)
+  fireEvent.click(pagerButton('previous'))
+  expect(screen.getByText(en.ui.loading)).toBeTruthy()
+  expect(screen.queryByText(en.vocabulary.empty)).toBeNull()
+  await act(async () => gate.release())
+  await screen.findByText('word-01')
+  expect(screen.queryByText(en.ui.loading)).toBeNull()
 })
 
 test('[web-vocabulary/R3-S17] One message, until the view changes or a dialog opens', async () => {
@@ -2446,4 +2505,78 @@ test('a list still being read when an edit is saved does not bring the old word 
   await act(async () => gate.release())
   await pause(50)
   expect(screen.getByText('spruce')).toBeTruthy()
+})
+
+// No scenario: R3, "focus SHALL never fall to the body".
+test('a dialog whose row left the list while it was open hands the focus to the search field', async () => {
+  for (const run of ['edit cancel', 'edit save', 'delete keep'] as const) {
+    // given the dialog is open over a row
+    const data = dictionary(entries(2))
+    backend(data.list, data.routes)
+    const view = open()
+    await screen.findByText('word-01')
+    openRow(run === 'delete keep' ? deleteOf('word-01') : editOf('word-01'))
+
+    // when the list changes under it and it closes
+    await go('/student/vocabulary?q=word-02')
+    await waitFor(() => expect(screen.queryByText('word-01')).toBeNull())
+    if (run === 'edit save') {
+      press(saveButton())
+    } else {
+      fireEvent.click(run === 'delete keep' ? keepButton() : cancelButton())
+    }
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+
+    // then
+    expect(document.activeElement, run).toBe(searchBox())
+    view.unmount()
+    fetchMock.mockReset()
+  }
+})
+
+// No scenario: a write that answers after the page was left reads no list.
+test('a write answered after the student left the page sends no list request', async () => {
+  for (const run of ['delete', 'edit'] as const) {
+    // given a held write and, for the edit, a list read still pending
+    const data = dictionary(entries(1))
+    const write = held()
+    const read = held()
+    let reads = 0
+    const route = `${run === 'delete' ? 'DELETE' : 'PATCH'} student/vocabulary/01`
+    const answer = data.routes[route]
+    backend(
+      (params) => {
+        reads += 1
+        return reads === 1
+          ? data.list(params)
+          : read.promise.then(() => data.list(params))
+      },
+      {
+        ...data.routes,
+        // Answered at once, as the handler reads the request; delivered when released.
+        [route]: () => {
+          const response = answer()
+          return write.promise.then(() => response)
+        },
+      },
+    )
+    const view = open()
+    await screen.findByText('word-01')
+    if (run === 'edit') {
+      await go('/student/vocabulary?q=word')
+    }
+    openRow(run === 'delete' ? deleteOf('word-01') : editOf('word-01'))
+    press(run === 'delete' ? confirmButton() : saveButton())
+    const sent = listRequests().length
+
+    // when the student leaves and the write answers
+    await go('/student/teachers')
+    await act(async () => write.release())
+    await pause(50)
+
+    // then
+    expect(listRequests(), run).toHaveLength(sent)
+    view.unmount()
+    fetchMock.mockReset()
+  }
 })

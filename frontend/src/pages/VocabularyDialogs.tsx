@@ -240,6 +240,7 @@ export function AddWordDialog({
 export function EditWordDialog({
   entry,
   opener,
+  fallbackFocus,
   send,
   onCancel,
   onSaved,
@@ -247,6 +248,8 @@ export function EditWordDialog({
 }: {
   entry: VocabularyEntry
   opener: HTMLElement
+  // Takes the focus when the row left the list while the dialog was open.
+  fallbackFocus: RefObject<HTMLElement | null>
   send: (change: VocabularyChange) => Promise<VocabularyEntry>
   onCancel: () => void
   onSaved: (saved: VocabularyEntry) => void
@@ -302,6 +305,7 @@ export function EditWordDialog({
     <Dialog
       title={t('vocabulary.edit.title')}
       returnFocusTo={opener}
+      fallbackFocus={fallbackFocus}
       initialFocus={textRef}
       onCancel={() => {
         if (!inFlight.current) {
