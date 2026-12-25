@@ -42,6 +42,8 @@ The exact code list gains `'wordlist'` after `'photo-answer'` in:
 - `web-content-items/R7-S9` (`registry.test.tsx`), `web-content-items/R13-S4` (`testOnlySetup.test.ts`);
 - `web-content-items/R7-S17` and `R12-S9` (`src/ui/ItemPicker.test.tsx`).
 
+`web-content-items/R12-S6` (`registry.test.tsx`) also reads the `wordlist` entry, with its `en` and `ru` texts and its `items.types.wordlist.*` keys.
+
 Catalogue (`src/items/catalogue.test.ts`): `CODES` gains `'wordlist'` after `'embed'` and the `en` and `ru` text tables a `wordlist` row (`R12-S1` to `R12-S4`); `R12-S1` adds it to the `material` list; `R12-S2` expects 20 different icons, not 19.
 
 Icons, `web-content-items/R12-S5` (`src/ui/icons.test.tsx`): the `t-*` rows stay 19 and equal the catalogue's icon names without `book` (the set comparison); the two "different icons" counts become 20; `book` is added to the loop's expectations by looking each catalogue row up in the whole table, and its own row is asserted to exist. The `book` row then gets every attribute assertion of the loop.
@@ -241,5 +243,8 @@ Desktop 1280x800, `en`. No "before" shots: the type is new.
 10. Crop: the student row and "How students see it" with Markdown, HTML and `$` values shown literally.
 11. Crop: the not-applicable banner.
 12. Crop: the draft editor: one empty row, "Remove word" disabled, the select's placeholder and the draft preview line.
+13. Crop: the row badge holding keyboard focus.
+14. Crop: "Try again" while its retry runs, the add buttons disabled.
+15. Crop: the error of the list itself under "Add word".
 
 More than five crops: each is a distinct state of the one new component.

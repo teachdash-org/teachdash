@@ -161,6 +161,7 @@ On the student's lesson page "Add" SHALL post `{words: [the row's word]}` and "A
 - **WHEN** the student presses "Add" of that row and then "Reload"
 - **THEN** the alert "This list changed or is no longer available. Reload the lesson." («Список изменён или больше недоступен. Загрузите урок заново.») is shown with the button "Reload", which takes focus, and no row is marked
 - **AND** "Reload" reads the lesson again as the page's other "Reload" does, so the list shows its current words, and a closed lesson shows the not-available state
+- **AND** while "Reload" runs the add buttons of the list are disabled
 
 #### Scenario: web-item-wordlist/R3-S8 Nothing is kept after leaving, a reload or a new load of the lesson
 - **GIVEN** a list with a marked row and a result line, and in a second run an add held
