@@ -12,9 +12,21 @@ let pressing = false
 // The control that kept the focus when the window or the tab lost it.
 let lostWithWindow: EventTarget | null = null
 
-function release() {
+function stopListening() {
   window.removeEventListener('pointerup', release, true)
   window.removeEventListener('pointercancel', release, true)
+  window.removeEventListener('keydown', onKeyDown, true)
+}
+
+// A key ends a press whose end never came (a context menu can take `pointerup`), at once: the
+// Tab of this key moves the focus before any timer runs.
+function onKeyDown() {
+  stopListening()
+  pressing = false
+}
+
+function release() {
+  stopListening()
   // A label focuses its control on the click, which follows `pointerup` in the same task.
   setTimeout(() => {
     pressing = false
@@ -25,6 +37,7 @@ function onPointerDown() {
   pressing = true
   window.addEventListener('pointerup', release, true)
   window.addEventListener('pointercancel', release, true)
+  window.addEventListener('keydown', onKeyDown, true)
 }
 
 function onBlur(event: FocusEvent) {

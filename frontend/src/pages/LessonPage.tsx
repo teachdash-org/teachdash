@@ -847,6 +847,10 @@ function LessonView({
   function onDeleted(deleted: Part) {
     if (!mounted.current || notFoundShown.current || parts === undefined) return
     dropSelectionOf(deleted.id)
+    // What was typed into an item of this part goes with it, and focus goes to a part head.
+    // The list loses the part before the address loses `?item`: without this the render in
+    // between would take the gone state and its focus (web-content-items R33-S5).
+    if (lastDraft.current?.partId === deleted.id) lastDraft.current = undefined
     lock.current = 'reload'
     focusAfterGone(parts, deleted.id)
     setParts(without(parts, deleted.id))

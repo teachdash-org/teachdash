@@ -226,6 +226,9 @@ test('[web-content-items/R25-S9] Saving only the hint sends one PUT and shows th
   await expect(
     pane(page).getByRole('textbox', { name: en.items.editor.titleLabel }),
   ).toHaveValue('Cats')
+  await expect(
+    pane(page).getByRole('textbox', { name: en.items.gapFill.label }),
+  ).toHaveValue('She has a [dog].')
   if (testInfo.project.name === 'desktop-chromium') {
     // (a row shows the text of its item, not the title)
     await expect(page.locator(`[data-item-id="${item.id}"]`)).toContainText(
@@ -520,7 +523,8 @@ const focusInPane = (page: Page) =>
     }
   })
 
-test('[web-item-true-false/R4-S5] Tab and Shift+Tab keep every control of a preview taller than the pane in view, and a pointer press scrolls nothing', async ({
+// design.md decision 12
+test('Tab and Shift+Tab keep every control of a preview taller than the pane in view, and a pointer press scrolls nothing', async ({
   page,
   playwright,
   baseURL,
@@ -615,11 +619,7 @@ test('[web-content-items/R33-S1] A typed hint asks "Discard changes?" on the way
   const leave = () =>
     phone
       ? page.getByRole('button', { name: /^Back: / }).click()
-      : page
-          .locator('[data-item-id]')
-          .filter({ hasNot: page.locator(`[data-item-id="${item.id}"]`) })
-          .nth(1)
-          .click()
+      : page.locator('[data-item-id]').nth(1).click()
   const dialog = page.getByRole('dialog', { name: en.items.discard.title })
   const sent = writes(page)
 

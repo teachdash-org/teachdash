@@ -10,11 +10,13 @@ function setup({
   at,
   row = -700,
   position = 'sticky',
+  height = 20,
 }: {
   top: number
   at: number
   row?: number
   position?: 'sticky' | 'static'
+  height?: number
 }) {
   vi.stubGlobal('innerHeight', 800)
   render(
@@ -38,7 +40,7 @@ function setup({
   box('grid', row, 1500)
   box('form', row, 1500)
   box('preview', top, 900)
-  box('control', top + at, 20)
+  box('control', top + at, height)
   const pane = screen.getByTestId('pane')
   Object.defineProperty(pane, 'clientHeight', { value: 800 })
   pane.scrollTop = 700
@@ -76,6 +78,14 @@ describe('[web-item-true-false/R4-S5] A keyboard focus in a tall sticky preview'
     expect(pane.scrollTop).toBe(700 - 700 - 20)
   })
 
+  it('keeps the top of a control too tall for the pane in view', () => {
+    // the control of 800 from 50 ends at 850; its top, not its bottom, decides: the preview's
+    // top goes to -10, where the control starts at 20
+    const { pane, focus } = setup({ top: 20, at: 30, height: 800 })
+    focus()
+    expect(pane.scrollTop).toBe(700 + (800 - 900 - -10))
+  })
+
   it('does not scroll when the control is in view', () => {
     const { pane, focus } = setup({ top: 20, at: 100 })
     focus()
@@ -103,6 +113,29 @@ describe('[web-item-true-false/R4-S5] A keyboard focus in a tall sticky preview'
 
     act(() => control.blur())
     act(() => vi.runAllTimers())
+    focus()
+    expect(pane.scrollTop).not.toBe(700)
+  })
+
+  it.each([
+    [
+      'a cancelled pointer (a touch scroll)',
+      (control: HTMLElement) => {
+        fireEvent.pointerCancel(control)
+        act(() => vi.runAllTimers())
+      },
+    ],
+    [
+      'a key, when the end of the press never came (a context menu)',
+      (control: HTMLElement) => {
+        fireEvent.keyDown(control, { key: 'Tab' })
+      },
+    ],
+  ])('scrolls again after %s', (_name, end) => {
+    vi.useFakeTimers()
+    const { pane, control, focus } = setup({ top: 20, at: 830 })
+    fireEvent.pointerDown(control)
+    end(control)
     focus()
     expect(pane.scrollTop).not.toBe(700)
   })

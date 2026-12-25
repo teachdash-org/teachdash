@@ -259,6 +259,11 @@ const button = () =>
 const noteText = () => button().nextElementSibling!.textContent
 const titleField = () =>
   within(pane()).getByRole('textbox', { name: en.items.editor.titleLabel })
+// The text of a gap-fill item in its form.
+const textField = () =>
+  within(pane()).getByRole<HTMLTextAreaElement>('textbox', {
+    name: en.items.gapFill.label,
+  })
 
 const seen = { pathname: '', search: '' }
 function Probe() {
@@ -504,6 +509,7 @@ test('[web-content-items/R25-S9] Saving only the hint', async () => {
   )
   expect(rowOf('i1').textContent).toContain('Changed elsewhere')
   expect(titleField()).toHaveProperty('value', 'Renamed')
+  expect(textField().value).toBe('Changed elsewhere')
   await press()
   expect(writes()).toHaveLength(1)
 })
@@ -1907,8 +1913,11 @@ test.each(['item', 'part'])(
       items = items.filter((item) => item.id !== 'i1')
       return new Response(null, { status: 204 })
     }
+    const other = { ...row('p2', 'Dialogues'), position: 2 }
+    routes[`GET ${PARTS}`] = () => json([row('p1', 'Vocabulary'), other])
+    routes[`GET ${PARTS}/p2/items`] = () => json([])
     routes[`DELETE ${PARTS}/p1`] = () => {
-      routes[`GET ${PARTS}`] = () => json([])
+      routes[`GET ${PARTS}`] = () => json([other])
       return new Response(null, { status: 204 })
     }
     await open()
@@ -1934,6 +1943,15 @@ test.each(['item', 'part'])(
     expect(rowOf('i1')).toBeNull()
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.queryByDisplayValue('Typed')).toBeNull()
+    if (what === 'part') {
+      // The head of the neighbour part takes the focus and keeps it.
+      await waitFor(() =>
+        expect(document.activeElement).toBe(
+          within(partSection('p2')).getByRole('heading', { level: 2 }),
+        ),
+      )
+      expect(screen.queryByText(goneMessage)).toBeNull()
+    }
   },
 )
 
@@ -1943,10 +1961,13 @@ test('[web-content-items/R33-S6] "Discard" leaves the typed settings alone', asy
   await open()
   type('Typed')
   expect(itemDiscard().disabled).toBe(true)
+  const savedText = textField().value
   rename('New title')
+  fireEvent.change(textField(), { target: { value: 'New [text].' } })
   await click(itemDiscard())
   await discard()
   expect(titleField()).toHaveProperty('value', 'i1')
+  expect(textField().value).toBe(savedText)
   expect(hint().value).toBe('Typed')
   expect(noteText()).toBe(note.unsaved)
   expect(itemDiscard().disabled).toBe(true)
@@ -1960,6 +1981,7 @@ async function conflicted() {
   }
   await open()
   rename('Mine')
+  fireEvent.change(textField(), { target: { value: 'My [text].' } })
   await click(buttonOf(en.items.editor.save))
   expect(buttonOf(en.items.editor.conflict.load)).toBeTruthy()
 }
@@ -1970,6 +1992,7 @@ test('[web-content-items/R33-S6] "Load saved version" leaves the typed settings 
   await click(buttonOf(en.items.editor.conflict.load))
   await discard()
   expect(titleField()).toHaveProperty('value', 'Theirs')
+  expect(textField().value).not.toBe('My [text].')
   expect(hint().value).toBe('Typed')
   expect(noteText()).toBe(note.unsaved)
 })
@@ -2013,7 +2036,11 @@ test.each([
   async (_run, version, title) => {
     items = [stored('gap-fill', { version: 3 })]
     routes[HINT] = (init) => {
-      Object.assign(find('i1'), { version, title })
+      Object.assign(find('i1'), {
+        version,
+        title,
+        payload: { segments: [{ type: 'text', text: `Text of ${title}` }] },
+      })
       return store()(init)
     }
     routes[PATCH] = () =>
@@ -2029,6 +2056,8 @@ test.each([
     expect(within(pane()).getByRole('heading', { level: 2 }).textContent).toBe(
       title,
     )
+    // (a gap-fill row shows the item's text, so the stored text changes with the title)
+    expect(rowOf('i1').textContent).toContain(`Text of ${title}`)
     await click(buttonOf(en.items.editor.save))
     expect(bodyOf(PATCH)[0].version).toBe(3)
     expect(
@@ -2128,6 +2157,7 @@ test('[web-content-items/R33-S11] A version conflict stays through a settings sa
   expect(noteText()).toBe(note.saved)
   expect(buttonOf(en.items.editor.conflict.saveAgain)).toBeTruthy()
   expect(titleField()).toHaveProperty('value', 'Mine')
+  expect(textField().value).toBe('My [text].')
   routes[PATCH] = saves(6)
   await click(buttonOf(en.items.editor.conflict.saveAgain))
   expect(bodyOf(PATCH)[1].version).toBe(2)
@@ -2208,9 +2238,12 @@ test.each([
   },
 )
 
-test.each(['before', 'after'])(
-  '[web-content-items/R33-S16] B opened again before the answer, a value typed %s it',
-  async (when) => {
+test.each([
+  ['a value typed before it', 'before'],
+  ['nothing typed meanwhile', 'after'],
+])(
+  '[web-content-items/R33-S16] B opened again before the answer, %s',
+  async (_run, when) => {
     items = [stored('gap-fill', { maxAttempts: 7 }), stored('theory', {}, 'i2')]
     const call = held(store())
     routes[LIMIT] = call.route
