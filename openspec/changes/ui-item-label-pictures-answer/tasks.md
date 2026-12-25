@@ -48,7 +48,7 @@ Frontend only: no "Failing tests" section and no test review. Each group lands i
 
 ## 7. Adapt to the #1106 frame (D14)
 
-- [ ] 7.1 Rename and adapt the unit and e2e tests of this change to the new scenario text ("Check", "Checking…", the edit-after-a-right-result runs of R5-S2, R6-S7 and R7-S8, no button after a right result in R7-S1 and R7-S5, focus after a right result as web-student-content R4-S26 says; negative asserts included): only the tests this change added, plus the two D1 tests (`entry.test.tsx` R1-S1, `e2e/itemLabelPictures.spec.ts` R3-S9); name any other existing test file edit in the PR.
+- [ ] 7.1 Rename and adapt the unit and e2e tests of this change to the new scenario text ("Check", "Checking…", the edit-after-a-right-result runs of R5-S2, R6-S7 and R7-S8, no button after a right result in R7-S1 and R7-S5, focus after a right result as web-student-content R4-S26 says, in the wrong-result and the right-result run of R5-S7 and R6-S5; the busy label in `ru` is «Проверка…»; R3-S2 asserts no "Check" button and no previous-answer line in R7-S6; negative asserts included): only the tests this change added, plus the two D1 tests (`entry.test.tsx` R1-S1, `e2e/itemLabelPictures.spec.ts` R3-S9); name any other existing test file edit in the PR.
 - [ ] 7.2 Adapt the code if a scenario needs it (the View should need none: the frame draws the button).
 - [ ] 7.3 The `test-runner` role runs the full suite on all 3 projects under the lock of "Run rules"; fix what fails.
 - [ ] 7.4 Retake the final shots of design.md "Shot list" (shot 2 is a right result with no button and "Answer again" the only control; shot 4 after a keyboard "Check"; the held shots read "Checking…").
