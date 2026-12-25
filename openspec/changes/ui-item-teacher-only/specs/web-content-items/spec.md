@@ -214,7 +214,7 @@ The checkbox, the badge and their messages SHALL be in English and Russian, fit 
 #### Scenario: web-content-items/R24-S2 A hidden item fits a phone
 - **GIVEN** hidden items with a 200-character title with no spaces and a long text, in `en` and in `ru`
 - **WHEN** the outline, the editor view (also while the call is held and with the alert of R23-S13) and select mode are shown 360 and 320 CSS px wide
-- **THEN** the page has no horizontal scroll, the badges and the label are shown in full inside their row or head and not clipped, the title, the texts and the badges' words wrap, and no control overlaps another
+- **THEN** the page has no horizontal scroll, the badges and the label are shown in full inside their row or head and not clipped, the title and the texts wrap, the badges' words wrap when they do not fit, and no control overlaps another
 - **AND** the row badge stands on its own line under the type and the text, no wider than that space
 - **AND** the hit target of the checkbox is at least 24 by 24 CSS px
 

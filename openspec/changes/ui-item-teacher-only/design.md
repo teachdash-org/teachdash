@@ -31,7 +31,7 @@ No new dependency. No Flyway migration. No new token. Frontend only (constitutio
 ### Proposed text for design-code.md (PR block "Decisions to check" only; the file is not edited)
 
 - `#Buttons, icons and tooltips/Icons`, table row after `eye`: "| eye-off | `M2.5 10s2.8-5 7.5-5 7.5 5 7.5 5-2.8 5-7.5 5-7.5-5-7.5-5z` + circle cx 10 cy 10 r 2.25 + `M3.5 16.5l13-13` |"; in "Meanings are fixed" add: "`eye-off` is \"Hidden from students\"."
-- `#Components/Badge`, append: "An item hidden from students carries a neutral badge \"Hidden from students\" (ru «Скрыт от учеников»); its words wrap below 64rem. With `eye-off` in the icon table the badge takes it."
+- `#Components/Badge`, append: "An item hidden from students carries a neutral badge \"Hidden from students\" (ru «Скрыт от учеников»); its words wrap below 64rem when they do not fit. With `eye-off` in the icon table the badge takes it."
 - `#Components/Builder`, "Item row", append: "A hidden item's row has that badge on its own line under the text, and its accessible name ends with the badge's words." "Editor", after the head sentence, append: "Under the head a saved item has the checkbox \"Hidden from students\", which saves at once, outside the Save form; the badge sits under the position line."
 
 ## Risks / Trade-offs
@@ -57,7 +57,7 @@ Frontend only, no data change; rollback is a revert.
 
 ### Layout (desktop and 360 px)
 
-Desktop: the head block is head (title, position line, badge; buttons as now), then the checkbox row, then the notice; in the two-column editor it spans both columns. The checkbox label starts at the head's left edge and the box sits inset by the label's own padding, with no negative margin (D35). 360 px: the checkbox is below the "Up Down Move" line, the label wraps beside the box, "Saving…" wraps below it, the badge's words wrap.
+Desktop: the head block is head (title, position line, badge; buttons as now), then the checkbox row, then the notice; in the two-column editor it spans both columns. The checkbox label starts at the head's left edge and the box sits inset by the label's own padding, with no negative margin (D35). 360 px: the checkbox is below the "Up Down Move" line, the label wraps beside the box, "Saving…" wraps below it, the badge's words wrap when they do not fit.
 
 ```
 [icon] Title                       Up Down Delete Move
@@ -111,7 +111,7 @@ Lesson page, saved visible item (1280 and the phone editor view)
 
 Saved hidden item
 - Head: neutral text-only `StatusBadge` under the position line; checkbox ticked; muted note under "How students see it".
-- Row: badge on its own line from column 2 to the end (under the type and the text), at most as wide as that space, not stretched, `--space-adjacent` above (as `.reason`); its words wrap below 64rem; the selected row keeps fill and bar.
+- Row: badge on its own line from column 2 to the end (under the type and the text), at most as wide as that space, not stretched, `--space-adjacent` above (as `.reason`); its words wrap below 64rem when they do not fit; the selected row keeps fill and bar.
 - Tokens: `--color-neutral-background/-text`, `--color-text-muted`, `--text-small`, `--space-adjacent`, `--space-inline`.
 
 Saving: muted `--text-small` "Saving…" after the label; it wraps below at 360; no layout jump above it.
@@ -119,12 +119,12 @@ Error (409, other): danger `StatusMessage` under the checkbox, full column width
 Select mode: a hidden row disabled as a material row, reason line in muted `--text-small`.
 Draft, gone state: no checkbox, no badge.
 Preview page: no new element; hidden items absent; an emptied part shows the existing muted text.
-360 px: checkbox below the "Up Down Move" line, label wraps beside the box; row and head badge wrap their words (`wrapLabelOnNarrow`).
+360 px: checkbox below the "Up Down Move" line, label wraps beside the box; row and head badge wrap their words when they do not fit (`wrapLabelOnNarrow`).
 
 ### Live-check items
 
 - `/teacher/courses/{c}/lessons/{l}?item={i}`, teacher, `ru`, 360 px: tick and untick, badge in the outline after Back; the phone is not shot.
-- Same, 320 px, `ru`: row badge inside the row, its words wrapped and not clipped, no horizontal scroll.
+- Same, 320 px, `ru`: row badge inside the row, shown in full (its words wrap when they do not fit), no horizontal scroll.
 - Same, 1024 and 1920 px, `ru`: checkbox and badge in the head (50rem two columns); width not shot.
 - Same, `ru`, a homework item, by keyboard: the refusal text and focus still on the checkbox; other locale.
 - Same, keyboard and a screen reader: the row name ends with the words; the checkbox name is unchanged while saving; a second hidden item is announced again; not visible in a shot.
