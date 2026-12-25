@@ -10,7 +10,7 @@ Frontend only: no "Failing tests" section and no test review. Tests and code are
 
 ## 1. API answer union (R2, R3, R6)
 
-- [ ] 1.1 In `frontend/src/api/teacherStudents.ts` read link and `mailedTo` as non-empty strings: `addStudent` returns `{id, link?, mailedTo?}`, `issueResetLink` returns a union of link, mailed or (as today) a thrown generic error; a usable link wins over `mailedTo`. Change the tests at about lines 40-44 and 66-70 of `teacherStudents.test.ts` (proposal decision 9) and add unit tests for R6-S22 (both, neither, empty string, number, `null`, object).
+- [x] 1.1 In `frontend/src/api/teacherStudents.ts` read link and `mailedTo` as non-empty strings: `addStudent` returns `{id, link?, mailedTo?}`, `issueResetLink` returns a union of link, mailed or (as today) a thrown generic error; a usable link wins over `mailedTo`. Change the tests at about lines 40-44 and 66-70 of `teacherStudents.test.ts` (proposal decision 9) and add unit tests for R6-S22 (both, neither, empty string, number, `null`, object).
 
 ## 2. Page state, the slot and the notice (R2, R3, R6)
 

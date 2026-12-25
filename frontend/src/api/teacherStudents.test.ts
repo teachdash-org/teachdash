@@ -40,7 +40,10 @@ test('addStudent returns the link of a response-mode answer', async () => {
 test('addStudent accepts a mailed answer without a link', async () => {
   answer({ id: 30, mailedTo: 'zoe@example.com' })
 
-  expect(await addStudent(NEW_STUDENT)).toEqual({ id: '30', link: undefined })
+  const added = await addStudent(NEW_STUDENT)
+
+  expect(added).toEqual({ id: '30', mailedTo: 'zoe@example.com' })
+  expect(added.link).toBeUndefined()
 })
 
 test('addStudent fails when the answer has neither a link nor mailedTo', async () => {
@@ -60,13 +63,15 @@ test('addStudent fails when the answer has no id', async () => {
 test('issueResetLink returns the link of a response-mode answer', async () => {
   answer({ link: 'https://x.test/set#token=anna' })
 
-  expect(await issueResetLink('10')).toBe('https://x.test/set#token=anna')
+  expect(await issueResetLink('10')).toEqual({
+    link: 'https://x.test/set#token=anna',
+  })
 })
 
 test('issueResetLink accepts a mailed answer without a link', async () => {
   answer({ mailedTo: 'anna@example.com' }, 202)
 
-  expect(await issueResetLink('10')).toBeUndefined()
+  expect(await issueResetLink('10')).toEqual({ mailedTo: 'anna@example.com' })
 })
 
 test('issueResetLink fails when the answer has neither a link nor mailedTo', async () => {
@@ -74,6 +79,52 @@ test('issueResetLink fails when the answer has neither a link nor mailedTo', asy
 
   await expect(issueResetLink('10')).rejects.toThrow('Response has no link')
 })
+
+test('[R6-S22] a usable link wins over mailedTo in both answers', async () => {
+  answer({ id: 30, setPasswordLink: 'https://x.test/a', mailedTo: 'z@x.test' })
+  answer({ link: 'https://x.test/b', mailedTo: 'a@x.test' }, 202)
+
+  expect(await addStudent(NEW_STUDENT)).toEqual({
+    id: '30',
+    link: 'https://x.test/a',
+  })
+  expect(await issueResetLink('10')).toEqual({ link: 'https://x.test/b' })
+})
+
+test.each<[string, unknown]>([
+  ['an empty string', ''],
+  ['a number', 5],
+  ['null', null],
+  ['an object', { a: 1 }],
+])(
+  '[R6-S22] %s counts as an absent link and an absent mailedTo',
+  async (_name, value) => {
+    answer({ id: 30, setPasswordLink: value, mailedTo: value })
+    await expect(addStudent(NEW_STUDENT)).rejects.toThrow(
+      'Response has no setPasswordLink',
+    )
+    answer({ link: value, mailedTo: value }, 202)
+    await expect(issueResetLink('10')).rejects.toThrow('Response has no link')
+  },
+)
+
+test.each<[string, unknown]>([
+  ['an empty string', ''],
+  ['a number', 5],
+  ['null', null],
+  ['an object', { a: 1 }],
+])(
+  '[R6-S22] %s as the link leaves a usable mailedTo to win',
+  async (_name, value) => {
+    answer({ id: 30, setPasswordLink: value, mailedTo: 'z@x.test' })
+    expect(await addStudent(NEW_STUDENT)).toEqual({
+      id: '30',
+      mailedTo: 'z@x.test',
+    })
+    answer({ link: value, mailedTo: 'a@x.test' }, 202)
+    expect(await issueResetLink('10')).toEqual({ mailedTo: 'a@x.test' })
+  },
+)
 
 const ANNA = {
   id: '10',

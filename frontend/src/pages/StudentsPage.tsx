@@ -335,8 +335,10 @@ export function StudentsPage() {
     // A refused request changed nothing: the list stays as it is.
     let refused = false
     try {
-      const link = await issueResetLink(student.id)
-      if (mounted.current && link !== undefined) {
+      const answer = await issueResetLink(student.id)
+      // The mailed notice is page work (slice 2); until then a mailed answer shows nothing.
+      if (mounted.current && 'link' in answer) {
+        const { link } = answer
         // A new link starts with a fresh copy status and no remembered focus.
         setLinkCopy('idle')
         linkFocus.current = null
