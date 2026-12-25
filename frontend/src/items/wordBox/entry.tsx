@@ -10,6 +10,7 @@ import {
 import { useTranslation } from 'react-i18next'
 import { Button } from '../../ui/Button'
 import { ResultRow, ResultRows } from '../../ui/ResultRows'
+import { Translatable } from '../../ui/Translatable'
 import { UnitMark } from '../../ui/UnitMark'
 import { UnitMessages } from '../../ui/UnitMessages'
 import { catalogueRowOf } from '../catalogue'
@@ -395,7 +396,11 @@ function WordBoxView({
       <p className={styles.text} lang={lang || undefined}>
         {shown.segments.map((segment, index) => {
           if (segment.type === 'text') {
-            return <Fragment key={index}>{segment.text}</Fragment>
+            return (
+              <Translatable key={index}>
+                <span>{segment.text}</span>
+              </Translatable>
+            )
           }
           const at = gap++
           const slot = slotOf(at)

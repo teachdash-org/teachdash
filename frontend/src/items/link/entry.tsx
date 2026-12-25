@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { Translatable } from '../../ui/Translatable'
 import { catalogueRowOf } from '../catalogue'
 import { isBlank } from '../isBlank'
 import { PlainText } from '../PlainText'
@@ -46,9 +47,11 @@ function LinkView({ content, lang }: ViewProps<LinkPayload, unknown>) {
         <p className={styles.line}>
           {hasTitle &&
             (host === undefined ? (
-              <span className={styles.title}>
-                <PlainText text={title} lang={own} />
-              </span>
+              <Translatable>
+                <span className={styles.title}>
+                  <PlainText text={title} lang={own} />
+                </span>
+              </Translatable>
             ) : (
               <a
                 className={styles.link}
@@ -68,9 +71,11 @@ function LinkView({ content, lang }: ViewProps<LinkPayload, unknown>) {
         </p>
       )}
       {note !== undefined && (
-        <p className={styles.note} lang={own}>
-          {note}
-        </p>
+        <Translatable>
+          <p className={styles.note} lang={own}>
+            {note}
+          </p>
+        </Translatable>
       )}
     </div>
   )

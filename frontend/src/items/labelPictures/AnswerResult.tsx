@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { ResultRow, ResultRows } from '../../ui/ResultRows'
+import { Translatable } from '../../ui/Translatable'
 import { PlainText } from '../PlainText'
 import type { AnswerResultProps } from '../registry'
 import { isAcceptedList, isMarkList, SLOT, withSlot } from '../resultUnits'
@@ -34,6 +35,16 @@ export function LabelPicturesAnswerResult({
   const format = new Intl.NumberFormat(i18n.language)
   // An empty `lang` means "no content language": no `lang` attribute.
   const own = lang === '' ? undefined : lang
+  // In "type" mode the sent label is typed and the right one is not a student's to see, so
+  // neither is offered for translation.
+  const stored = (text: string) => {
+    const shown = <PlainText text={text} lang={own} />
+    return content.mode === 'type' ? (
+      shown
+    ) : (
+      <Translatable>{shown}</Translatable>
+    )
+  }
   return (
     <ResultRows
       label={t('items.labelPictures.result.perPicture')}
@@ -71,7 +82,7 @@ export function LabelPicturesAnswerResult({
               ) : (
                 withSlot(
                   t('items.labelPictures.result.yourLabel', { label: SLOT }),
-                  <PlainText text={text} lang={own} />,
+                  stored(text),
                 )
               )
             }
@@ -82,7 +93,7 @@ export function LabelPicturesAnswerResult({
                     t('items.labelPictures.result.rightAnswer', {
                       answer: SLOT,
                     }),
-                    <PlainText text={accepted} lang={own} />,
+                    stored(accepted),
                   )}
                 </p>
               )

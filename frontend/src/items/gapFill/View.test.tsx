@@ -269,7 +269,8 @@ test('[web-content-items/R11-S2] An item with no segments shows the muted line, 
     expect(
       within(pane())
         .getAllByText('Only text')
-        .some((el) => el.tagName === 'P'),
+        // the text segment stands in a span of its own inside the paragraph
+        .some((el) => el.closest('p')?.textContent === 'Only text'),
     ).toBe(true),
   )
   expect(gapInputs()).toHaveLength(0)

@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '../../ui/Button'
 import { LiveStatus } from '../../ui/LiveStatus'
 import { ResultRow, ResultRows } from '../../ui/ResultRows'
+import { Translatable } from '../../ui/Translatable'
 import { UnitMessages } from '../../ui/UnitMessages'
 import { catalogueRowOf } from '../catalogue'
 import { isBlank } from '../isBlank'
@@ -188,6 +189,11 @@ function Column({
         number: new Intl.NumberFormat(i18n.language).format(number),
       })
     : title
+  const heading = (
+    <h4 id={headingId} className={styles.title}>
+      <PlainText text={shown} lang={lang || undefined} />
+    </h4>
+  )
   return (
     <div className={styles.cell}>
       <div
@@ -202,9 +208,7 @@ function Column({
         }
       >
         <div className={styles.head}>
-          <h4 id={headingId} className={styles.title}>
-            <PlainText text={shown} lang={lang || undefined} />
-          </h4>
+          {isBlank(title) ? heading : <Translatable>{heading}</Translatable>}
           <p id={countId} className={styles.count}>
             {t('items.sort.view.count', { count: slots.length })}
           </p>
@@ -638,7 +642,11 @@ function SortAnswerResult({
           <ResultRow
             key={at}
             mark={marks[at]}
-            label={<PlainText text={word} lang={own} />}
+            label={
+              <Translatable>
+                <PlainText text={word} lang={own} />
+              </Translatable>
+            }
             sent={withSlot(
               t('items.sort.result.yourColumn', { title: SLOT }),
               isBlank(title) ? (
@@ -648,7 +656,9 @@ function SortAnswerResult({
                   ),
                 })
               ) : (
-                <PlainText text={title} lang={own} />
+                <Translatable>
+                  <PlainText text={title} lang={own} />
+                </Translatable>
               ),
             )}
             rightAnswer={
@@ -656,7 +666,9 @@ function SortAnswerResult({
                 <p>
                   {withSlot(
                     t('items.sort.result.rightAnswer', { answer: SLOT }),
-                    <PlainText text={accepted} lang={own} />,
+                    <Translatable>
+                      <PlainText text={accepted} lang={own} />
+                    </Translatable>,
                   )}
                 </p>
               )

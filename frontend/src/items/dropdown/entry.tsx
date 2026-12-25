@@ -2,6 +2,7 @@ import { Fragment, useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { InlineSelect } from '../../ui/InlineSelect'
 import { ResultRow, ResultRows } from '../../ui/ResultRows'
+import { Translatable } from '../../ui/Translatable'
 import { UnitMark } from '../../ui/UnitMark'
 import { UnitMessages } from '../../ui/UnitMessages'
 import type {
@@ -208,7 +209,11 @@ function DropdownView({
     <p className={styles.text} lang={lang || undefined}>
       {segments.map((segment, index) => {
         if (segment.type === 'text') {
-          return <Fragment key={index}>{segment.text}</Fragment>
+          return (
+            <Translatable key={index}>
+              <span>{segment.text}</span>
+            </Translatable>
+          )
         }
         const at = gap++
         const options = gaps[at]

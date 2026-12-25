@@ -9,7 +9,7 @@ Frontend only: no "Failing tests" section and no test review. Each group lands i
 
 ## 2. Marks in the item types (Vitest)
 
-- [ ] 2.1 `ui/Translatable.tsx` (no provider: the element alone) and the marks of the design's table in `ui/LessonItem.tsx` and the item views, with the text-segment spans in gap fill, dropdown and word box. Vitest asserts which elements carry `data-translate` and their text: the marking halves of R1-S5, R1-S6, R1-S7, R1-S8, R1-S9 (files per type); run the touched item tests to show the spans break nothing. `ui/AnswerFrame.tsx` is not edited.
+- [x] 2.1 `ui/Translatable.tsx` (no provider: the element alone) and the marks of the design's table in `ui/LessonItem.tsx` and the item views, with the text-segment spans in gap fill, dropdown and word box. Vitest asserts which elements carry `data-translate` and their text: the marking halves of R1-S5, R1-S6, R1-S7, R1-S8, R1-S9 (one table-driven file over all types, `items/translateMarks.test.tsx`, not a file per type); run the touched item tests to show the spans break nothing. `ui/AnswerFrame.tsx` is not edited.
 
 ## 3. The control: selection and button (Vitest)
 

@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import i18n from '../../i18n'
 import { Content } from '../../ui/Content'
 import { TextArea } from '../../ui/TextArea'
+import { Translatable } from '../../ui/Translatable'
 import type { EditorProps, ItemTypeEntry, ViewProps } from '../registry'
 import { catalogueRowOf } from '../catalogue'
 import { firstLine, payloadText } from '../text'
@@ -55,7 +56,11 @@ function TheoryView({ content, lang }: ViewProps<TheoryPayload, unknown>) {
       </p>
     )
   }
-  return <Content text={text} lang={lang} headingLevel={4} />
+  return (
+    <Translatable>
+      <Content text={text} lang={lang} headingLevel={4} />
+    </Translatable>
+  )
 }
 
 const THEORY = catalogueRowOf('theory')
