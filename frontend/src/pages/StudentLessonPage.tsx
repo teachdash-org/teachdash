@@ -16,6 +16,7 @@ import {
 import { ApiError } from '../api/client'
 import { listMyCourses, type StudentCourse } from '../api/studentCourses'
 import {
+  addWordlistWords,
   deleteItemAnswer,
   deleteLessonAnswers,
   getLesson,
@@ -308,7 +309,13 @@ function Lesson({
   ) {
     return (
       // a word list offers its add actions here, not in the teacher's preview
-      <WordlistActions key={item.id} value>
+      <WordlistActions
+        key={item.id}
+        value={{
+          add: (words) => addWordlistWords(courseId, lessonId, item.id, words),
+          reload,
+        }}
+      >
         <LessonItemView
           itemId={item.id}
           type={item.type}

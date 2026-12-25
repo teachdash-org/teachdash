@@ -1,12 +1,19 @@
 import { expect, test, type Page } from '@playwright/test'
 import en from '../src/i18n/en.json' with { type: 'json' }
 import ru from '../src/i18n/ru.json' with { type: 'json' }
-import { chooseLanguage, createTeacherAndLoginInUi, tabKey } from './accounts'
+import { ACCEPT } from '../src/api/headers'
+import {
+  chooseLanguage,
+  createTeacherAndLoginInUi,
+  csrfHeaders,
+  loginContext,
+  tabKey,
+} from './accounts'
 import { post } from './itemSetup'
 import { settle } from './layout'
 import { seedStudent } from './studentSetup'
 
-// The "Word list" item type (web-item-wordlist R1, R2) against the real backend: the picker's
+// The "Word list" item type (web-item-wordlist R1 to R3) against the real backend: the picker's
 // entry and the editor by keyboard with 50 rows, in Russian, and the student's view of the
 // longest list. An editor run is 1280 CSS px wide on desktop-chromium and 360 on the two
 // phone projects; a test that is for a width sets it.
@@ -309,5 +316,163 @@ test('[web-item-wordlist/R2-S4] The longest list fits a student page at 320, 360
       expect(found.overlaps, run).toBe(0)
       expect(await overflow(page), run).toBeLessThanOrEqual(0)
     }
+  }
+})
+
+// Where every word and translation stands inside its list, so a moved column or row shows.
+const places = (page: Page) =>
+  page
+    .getByRole('listitem')
+    .locator('span[lang]')
+    .evaluateAll((spans) =>
+      spans.map((span) => {
+        const box = span.getBoundingClientRect()
+        const list = span.closest('ul')!.getBoundingClientRect()
+        return [Math.round(box.x - list.x), Math.round(box.y - list.y)]
+      }),
+    )
+
+test('[web-item-wordlist/R3-S9] A student adds words by keyboard, in Russian, on a phone width', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const seeded = await seedStudent(
+    page,
+    playwright,
+    baseURL,
+    [
+      {
+        title: 'Greetings',
+        open: true,
+        parts: [
+          {
+            title: 'Vocabulary',
+            items: [
+              {
+                type: 'wordlist',
+                payload: {
+                  translationLanguage: 'ru',
+                  words: [
+                    { word: 'apple', translation: 'яблоко' },
+                    { word: 'dog', translation: 'собака' },
+                  ],
+                },
+              },
+            ],
+          },
+        ],
+      },
+    ],
+    { targetLanguage: 'en' },
+  )
+  const teacher = await loginContext(
+    playwright,
+    baseURL,
+    seeded.teacher.email,
+    seeded.teacher.password,
+  )
+  const changed = await teacher.patch(
+    `/api/teacher/students/${seeded.studentId}`,
+    {
+      headers: await csrfHeaders(teacher),
+      data: { nativeLanguage: 'ru' },
+    },
+  )
+  expect(changed.status(), 'the native language').toBe(200)
+  await teacher.dispose()
+  await page.setViewportSize({ width: 360, height: 800 })
+  await chooseLanguage(page, 'ru')
+  const address = `/student/courses/${seeded.courseId}/lessons/${seeded.lessons[0].id}`
+  await page.goto(address)
+
+  const view = ru.items.wordlist.view
+  const rows = page
+    .getByRole('listitem')
+    .filter({ has: page.locator('[lang="ru"] button') })
+  const addAll = page.getByRole('button', { name: view.addAll })
+  const apple = page.getByRole('button', {
+    name: view.addName.replace('{{word}}', 'apple'),
+  })
+  // the list's own status region: the only one that names a language
+  const status = page.locator('[role="status"][lang="ru"]')
+  await expect(addAll).toBeVisible()
+  await expect(rows).toHaveCount(2)
+  await expect(status).toHaveCount(1)
+  await expect(status).toHaveText('')
+
+  const controlHeight = await page.evaluate(() => {
+    const probe = document.createElement('div')
+    probe.style.height = 'var(--control-height)'
+    document.body.append(probe)
+    const height = probe.getBoundingClientRect().height
+    probe.remove()
+    return height
+  })
+  expect(controlHeight).toBeGreaterThan(0)
+  for (const button of [addAll, ...(await rows.getByRole('button').all())]) {
+    expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(
+      controlHeight,
+    )
+  }
+
+  // the first request is held, to see the busy button keep its width
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  await page.route(
+    '**/vocabulary',
+    async (route) => {
+      await held
+      await route.continue()
+    },
+    { times: 1 },
+  )
+  const first = page
+    .getByRole('listitem')
+    .filter({ hasText: 'яблоко' })
+    .getByRole('button')
+  const idle = (await first.boundingBox())!.width
+  await apple.focus()
+  await page.keyboard.press('Enter')
+  await expect(first).toHaveAttribute('aria-busy', 'true')
+  expect((await first.boundingBox())!.width).toBeCloseTo(idle, 0)
+  release()
+
+  const mark = page
+    .getByRole('listitem')
+    .filter({ hasText: 'яблоко' })
+    .locator('[tabindex="-1"]')
+  await expect(mark).toHaveText(view.added)
+  await expect(mark).toBeFocused()
+  await expect(status).toHaveText('Добавлено: 1.')
+
+  await addAll.focus()
+  await page.keyboard.press('Space')
+  await expect(status).toHaveText('Добавлено: 1. Уже в словаре: 1.')
+  await expect(addAll).toBeFocused()
+  await expect(addAll).toHaveAttribute('aria-disabled', 'true')
+  await settle(page)
+  expect(await overflow(page)).toBeLessThanOrEqual(0)
+
+  const dictionary = await page.request.get('/api/student/vocabulary', {
+    headers: { Accept: ACCEPT },
+  })
+  const { items: entries } = (await dictionary.json()) as {
+    items: { text: string }[]
+  }
+  expect(entries.map((entry) => entry.text).sort()).toEqual(['apple', 'dog'])
+
+  // no word or translation moves when the buttons become marks, stacked or in columns
+  for (const width of [360, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.reload()
+    await expect(apple).toBeVisible()
+    await settle(page)
+    const before = await places(page)
+    expect(before).toHaveLength(4)
+    await addAll.click()
+    await expect(addAll).toHaveAttribute('aria-disabled', 'true')
+    await settle(page)
+    expect(await places(page), `at ${width}`).toEqual(before)
   }
 })

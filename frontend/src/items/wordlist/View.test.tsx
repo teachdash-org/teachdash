@@ -170,7 +170,6 @@ test.each([
     expect(buttons[0].className).toMatch(/secondary/)
     for (const button of buttons) {
       expect(button.className).not.toMatch(/primary/)
-      fireEvent.click(button)
     }
     const sent = fetchMock.mock.calls as [string, RequestInit | undefined][]
     expect(

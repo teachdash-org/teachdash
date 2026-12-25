@@ -22,6 +22,11 @@
   margin-inline-start: auto;
 }
 
+/* The result line. Empty, it leaves the flow and so adds no gap, but stays in the page. */
+.status:empty {
+  position: absolute;
+}
+
 .words,
 .wordsWithActions {
   margin: 0;
@@ -47,11 +52,31 @@
   font-weight: var(--weight-strong);
 }
 
-/* The quiet button's label starts on the text's edge. */
+/* The button and the badge in one cell, as wide as the wider of the two and as high as a
+   button, whichever of them is shown. */
 .action {
   display: grid;
   align-self: flex-start;
+  justify-items: start;
+  align-items: center;
+  min-block-size: var(--control-height);
+}
+
+.action > * {
+  grid-area: 1 / 1;
+}
+
+/* The quiet button's label starts on the text's edge. */
+.action button {
   margin-inline-start: calc(-1 * var(--space-inline));
+}
+
+.reserve {
+  visibility: hidden;
+}
+
+.reserveText::before {
+  content: attr(data-label);
 }
 
 /* Wide: one grid for all rows, so the columns line up whatever the action cell holds. */
@@ -78,7 +103,10 @@
 
   .action {
     align-self: baseline;
-    justify-self: end;
+    justify-items: end;
+  }
+
+  .action button {
     margin-inline-start: 0;
   }
 }

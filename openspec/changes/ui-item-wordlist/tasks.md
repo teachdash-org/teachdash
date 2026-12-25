@@ -18,9 +18,9 @@ Frontend only: one pass, no test review stop. Each scenario gets one Vitest or P
 
 ## 3. Adding to the dictionary (frontend/)
 
-- [ ] 3.1 The call in `api/studentLessons.ts`, the context from `StudentLessonPage`, marks, busy state and result line: [web-item-wordlist/R3-S1] to [web-item-wordlist/R3-S3], [web-item-wordlist/R3-S10]
-- [ ] 3.2 Full, not applicable, failure, changed list and the fresh state after a new load: [web-item-wordlist/R3-S4] to [web-item-wordlist/R3-S8]
-- [ ] 3.3 Playwright (`e2e/itemWordlist.spec.ts`, real backend): [web-item-wordlist/R3-S9]
+- [x] 3.1 The call in `api/studentLessons.ts`, the context from `StudentLessonPage`, marks, busy state and result line: [web-item-wordlist/R3-S1] to [web-item-wordlist/R3-S3], [web-item-wordlist/R3-S10]
+- [x] 3.2 Full, not applicable, failure, changed list and the fresh state after a new load: [web-item-wordlist/R3-S4] to [web-item-wordlist/R3-S8]
+- [x] 3.3 Playwright (`e2e/itemWordlist.spec.ts`, real backend): [web-item-wordlist/R3-S9]
 
 ## 4. Checks of the whole change
 
