@@ -70,7 +70,7 @@ keyboard.
 
 #### Scenario: web-student-content/R1-S10 A retry of the courses leaves focus where the student moved it
 - **GIVEN** the courses request failed and the retried one is held, succeeding in one run and failing in a second
-- **WHEN** the student presses "Try again", moves focus to the "Teachers" link of the rail or tab bar while the request runs, and the answer then arrives
+- **WHEN** the student presses "Try again", moves focus to the "Teachers" link of the rail, or of the "More" menu below 64rem, while the request runs, and the answer then arrives
 - **THEN** focus stays on "Teachers"
 - **AND** the first run shows the course list and the second the load-error alert with "Try again"
 
@@ -165,7 +165,7 @@ keyboard.
 
 #### Scenario: web-student-content/R2-S15 A retry of the lessons leaves focus where the student moved it
 - **GIVEN** the lessons request failed and the retried one is held, answering 200 in one run, 500 in a second and 404 in a third
-- **WHEN** the student presses "Try again", moves focus to the "Teachers" link of the rail or tab bar while the request runs, and the answer then arrives
+- **WHEN** the student presses "Try again", moves focus to the "Teachers" link of the rail, or of the "More" menu below 64rem, while the request runs, and the answer then arrives
 - **THEN** focus stays on "Teachers"
 - **AND** the first run shows the lesson list, the second the load-error alert with "Try again", and the third the not-found state of R2-S6
 
@@ -261,7 +261,7 @@ keyboard.
 
 #### Scenario: web-student-content/R3-S15 A retry leaves focus where the student moved it
 - **GIVEN** the lesson request failed, and in other runs the lesson loaded and the answers request failed (R4-S14), with the retried request held, answering 200 in one run, 500 in a second and 404 in a third, for each of the two "Try again" buttons
-- **WHEN** the student presses "Try again", moves focus to the "Teachers" link of the rail or tab bar while the request runs, and the answer then arrives
+- **WHEN** the student presses "Try again", moves focus to the "Teachers" link of the rail, or of the "More" menu below 64rem, while the request runs, and the answer then arrives
 - **THEN** focus stays on "Teachers"
 - **AND** the first run shows the lesson with its stored answers, the second the alert of the button that was pressed with "Try again", and the third the not-available state of R3-S9
 

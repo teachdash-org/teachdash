@@ -207,7 +207,12 @@ test('[web-client/R36-S1] The rail shows the wordmark, the role item and the Pro
         role === 'TEACHER'
           ? [first, copy.rail.students]
           : role === 'STUDENT'
-            ? [first, copy.rail.homework, copy.rail.teachers]
+            ? [
+                first,
+                copy.rail.homework,
+                copy.rail.teachers,
+                copy.rail.dictionary,
+              ]
             : [first],
       )
       expect(links[0].getAttribute('href')).toBe(path)
@@ -217,6 +222,12 @@ test('[web-client/R36-S1] The rail shows the wordmark, the role item and the Pro
       if (role === 'STUDENT') {
         expect(links[1].getAttribute('href')).toBe('/student/homework')
         expect(links[2].getAttribute('href')).toBe('/student/teachers')
+        expect(links[3].getAttribute('href')).toBe('/student/vocabulary')
+        const book = render(<icons.book />)
+        expect(links[3].querySelector('svg')?.innerHTML).toBe(
+          book.container.querySelector('svg')?.innerHTML,
+        )
+        book.unmount()
         const todo = render(<icons.todo />)
         expect(links[1].querySelector('svg')?.innerHTML).toBe(
           todo.container.querySelector('svg')?.innerHTML,
@@ -265,7 +276,8 @@ test('[web-client/R36-S2] The tab bar follows main and changes to the rail at 64
       expect(menuButton.querySelector('svg')).toBeTruthy()
       expect(menuButton.getAttribute('aria-haspopup')).toBe('menu')
       const links = within(nav).getAllByRole('link')
-      expect(links).toHaveLength({ ADMIN: 1, TEACHER: 2, STUDENT: 3 }[role])
+      // The student's Teachers and Dictionary links are under "More".
+      expect(links).toHaveLength({ ADMIN: 1, TEACHER: 2, STUDENT: 2 }[role])
       expect(links[0]).toBe(link)
       expect(nav.dataset.columns).toBe(
         { ADMIN: '2', TEACHER: '3', STUDENT: '4' }[role],
@@ -277,7 +289,27 @@ test('[web-client/R36-S2] The tab bar follows main and changes to the rail at 64
             .getAttribute('href'),
         ).toBe('/student/homework')
       }
-      expect(within(nav).getAllByRole('button')).toEqual([menuButton])
+      const buttons = within(nav).getAllByRole('button')
+      if (role === 'STUDENT') {
+        const more = within(nav).getByRole('button', { name: copy.rail.more })
+        expect(buttons).toEqual([more, menuButton])
+        expect(links.map((item) => item.textContent)).toEqual([
+          label,
+          copy.rail.homework,
+        ])
+        expect(
+          screen.queryByRole('link', { name: copy.rail.teachers }),
+        ).toBeNull()
+        fireEvent.click(more)
+        expect(
+          within(screen.getByRole('menu'))
+            .getAllByRole('menuitem')
+            .map((item) => item.textContent),
+        ).toEqual([copy.rail.teachers, copy.rail.dictionary])
+        fireEvent.click(more)
+      } else {
+        expect(buttons).toEqual([menuButton])
+      }
       expect(screen.queryByRole('banner')).toBeNull()
       expect(screen.queryByText('teachdash')).toBeNull()
       expect(

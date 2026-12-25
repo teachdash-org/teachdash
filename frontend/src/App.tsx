@@ -31,6 +31,7 @@ import { StudentsPage } from './pages/StudentsPage'
 import { StudentTeachersPage } from './pages/StudentTeachersPage'
 import { TeacherHomeworkPage } from './pages/TeacherHomeworkPage'
 import { VerifyEmailPage } from './pages/VerifyEmailPage'
+import { VocabularyPage } from './pages/VocabularyPage'
 
 export function App() {
   const { t } = useTranslation()
@@ -174,6 +175,14 @@ export function App() {
             element={
               <RequireRole role="STUDENT">
                 <StudentTeachersPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/student/vocabulary"
+            element={
+              <RequireRole role="STUDENT">
+                <VocabularyPage />
               </RequireRole>
             }
           />

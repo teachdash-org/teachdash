@@ -1,0 +1,26 @@
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-adjacent);
+  max-inline-size: var(--content-width);
+}
+
+.translation,
+.context,
+.pair {
+  margin: 0;
+}
+
+.translation {
+  color: var(--color-text);
+}
+
+/* The sentence keeps its line breaks. */
+.context {
+  white-space: pre-wrap;
+}
+
+.pair {
+  font-size: var(--text-small);
+  line-height: var(--line-height-small);
+}

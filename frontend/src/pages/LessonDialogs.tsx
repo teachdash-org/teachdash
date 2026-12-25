@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApiError } from '../api/client'
 import { lessonDeleteImpact } from '../api/deleteImpact'
@@ -189,6 +189,7 @@ export function DeleteDialog({
   confirmLabel,
   busyLabel,
   opener,
+  fallbackFocus,
   impact,
   send,
   onCancel,
@@ -202,6 +203,8 @@ export function DeleteDialog({
   confirmLabel: string
   busyLabel: string
   opener: HTMLElement
+  // Takes the focus when `opener` left the page while the dialog was open. Must keep its identity.
+  fallbackFocus?: RefObject<HTMLElement | null>
   impact?: { read: DeleteImpactRead; pluralKey: string }
   // Resolves when the delete succeeded; the owner then closes (unmounts) the dialog.
   send: () => Promise<void>
@@ -248,6 +251,7 @@ export function DeleteDialog({
       describeBody={describeBody}
       error={error}
       returnFocusTo={opener}
+      fallbackFocus={fallbackFocus}
       initialFocus={keep}
       onCancel={() => {
         if (!inFlight.current) {
