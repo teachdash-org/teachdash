@@ -17,10 +17,10 @@ All four capabilities are in `FRONTEND_CAPABILITIES` already. Already done on `m
 
 ## 2. The messages (design.md decisions D6, D7, D8)
 
-- [ ] 2.1 `en.json` and `ru.json`: add `items.gapFill.errors.strayAtLineStart` and `noAnswer` (design.md "Copy"); `items/gapFill/messages.ts`, `items/dropdown/messages.ts` and `items/wordBox/messages.ts` use them. Verify with the tests below and the i18n key checks.
-- [ ] 2.2 `items/gapFill/Editor.test.tsx`: add R10-S11 and R10-S12; in the R10-S4 test for a long text with no gap add `await waitFor(() => expect(document.activeElement).toBe(textArea()))` and an assert of the text area's value (D8). `items/dropdown/Editor.test.tsx`: add R2-S12. `items/wordBox/Editor.check.test.tsx`: add R2-S20. The other message assertions of these files (`[go/]`, `[b//c]`, `after “A”`) stay.
-- [ ] 2.3 `e2e/itemGapFill.spec.ts` R10-S9: the three texts "has an empty answer." of the 25 `[]` gaps become "has no answer.".
-- [ ] 2.4 Run lint, format check, the full unit tests under the unit lock, build, targeted Playwright of `itemGapFill.spec.ts` and `scripts/check-scenario-coverage.sh`.
+- [x] 2.1 `en.json` and `ru.json`: add `items.gapFill.errors.strayAtLineStart` and `noAnswer` (design.md "Copy"); `items/gapFill/messages.ts`, `items/dropdown/messages.ts` and `items/wordBox/messages.ts` use them. Verify with the tests below and the i18n key checks.
+- [x] 2.2 `items/gapFill/Editor.test.tsx`: add R10-S11 and R10-S12; in the R10-S4 test for a long text with no gap add `await waitFor(() => expect(document.activeElement).toBe(textArea()))` and an assert of the text area's value (D8). `items/dropdown/Editor.test.tsx`: add R2-S12. `items/wordBox/Editor.check.test.tsx`: add R2-S20. The other message assertions of these files (`[go/]`, `[b//c]`, `after “A”`) stay.
+- [x] 2.3 `e2e/itemGapFill.spec.ts` R10-S9: the three texts "has an empty answer." of the 25 `[]` gaps become "has no answer.".
+- [x] 2.4 Run lint, format check, the full unit tests under the unit lock, build, targeted Playwright of `itemGapFill.spec.ts` and `scripts/check-scenario-coverage.sh`.
 
 ## 3. After the last slice
 

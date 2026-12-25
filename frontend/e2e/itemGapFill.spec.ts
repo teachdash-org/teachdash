@@ -634,10 +634,10 @@ test('[web-content-items/R10-S9] Twenty-five messages keep the sticky footer and
   const list = pane(page).locator('ul', { hasText: 'Gap 1 “[]”' })
   await expect(list.locator('li')).toHaveCount(25)
   await expect(list.locator('li').first()).toContainText(
-    'Gap 1 “[]” has an empty answer.',
+    'Gap 1 “[]” has no answer.',
   )
   await expect(list.locator('li').last()).toContainText(
-    'Gap 25 “[]” has an empty answer.',
+    'Gap 25 “[]” has no answer.',
   )
   await expect(pane(page).getByRole('alert')).toHaveCount(1)
   await expect(textArea(page)).toBeFocused()
