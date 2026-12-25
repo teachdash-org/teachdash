@@ -19,11 +19,11 @@ jobs:
   backend:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    # The suite runs on three runners, split by a hash of the class name (testShard in backend/build.gradle.kts).
+    # The suite runs on four runners, split by a hash of the class name (testShard in backend/build.gradle.kts).
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     env:
       TESTCONTAINERS_RYUK_DISABLED: "true"
     steps:
@@ -61,7 +61,7 @@ jobs:
         run: |
           # Pull the Postgres image of ApiTest while Gradle starts; Testcontainers pulls it anyway if this fails.
           docker pull postgres:17-alpine >/dev/null 2>&1 &
-          ./gradlew cleanTest test -PtestShard="$SHARD/3"
+          ./gradlew cleanTest test -PtestShard="$SHARD/4"
       - name: Count tests
         run: |
           total=0

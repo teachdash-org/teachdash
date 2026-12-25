@@ -71,7 +71,7 @@ Expected: a frontend change about 2:00, a backend change about 3:30. A build aft
 
 | Job | Runs | Content |
 |---|---|---|
-| `backend` | 3 shards | as today, with the settings above from `build.gradle.kts` |
+| `backend` | 4 shards | as today, with the settings above from `build.gradle.kts` |
 | `format` | 1 | as today |
 | `vitest` | 3 shards | `vitest run --shard=<i>/3` |
 | `frontend` | 1 | lint, format check, build |
@@ -81,7 +81,7 @@ Expected: a frontend change about 2:00, a backend change about 3:30. A build aft
 
 - `ci-ok` needs all of them. An e2e job that is skipped on a pull request stays accepted; on any other event it must succeed.
 - `e2e` has `needs` on the other jobs and `if: ${{ !cancelled() && github.event_name != 'pull_request' }}`, so a failed unit test does not hide an e2e break. `main` waits about 5 minutes longer for e2e; nobody waits for that run.
-- Jobs at once: 10 on a PR (11 with a fourth backend shard) and 10 for e2e on `main`. GitHub's free plan allows 20, so a PR run of 10 fits beside an e2e run; with a fourth backend shard its last job waits for the first one to end. With two PR runs at the same time some jobs wait until others end; without `needs` one `main` run alone would take all 20.
+- Jobs at once: 11 on a PR and 10 for e2e on `main`. GitHub's free plan allows 20, so beside an e2e run the last job of a PR run waits until its first one ends, about a minute. With two PR runs at the same time some jobs wait until others end; without `needs` one `main` run alone would take all 20.
 - Expected Playwright step, from run 51813971059: `desktop-chromium` 21.6 minutes over 3 shards, `phone-chrome` 18.3 over 2, `phone-safari` 32.7 over 5: about 7, 9 and 7 minutes each.
 - `main` has no required check by the name of a job other than `ci-ok`; checked before the job names change.
 
