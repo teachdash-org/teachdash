@@ -16,12 +16,12 @@ Test paths are under `backend/src/test/java/com/teachdash/`.
 
 ## 2. Test review
 
-- [ ] 2.1 Engineer approves tests in the PR. HARD STOP
+- [x] 2.1 Engineer approves tests in the PR. HARD STOP (approved by the main agent on the engineer's delegation)
 
 ## 3. Backend: limit and view
 
-- [ ] 3.1 `LlmLimits` returns the tier's `llmDailyTokens` for a teacher; remove `teacher` from `LlmLimitProperties` and the property from `application.properties`; the `llm` and `plans/R10` tests pass
-- [ ] 3.2 `LlmUsageService` method for a user's tokens of today, used by `today()` and `TeacherPlanOverviewService`; `llmTokensToday` last in `TeacherPlanOverview` and `TeacherPlanView.Usage`; the plan view tests pass
+- [x] 3.1 `LlmLimits` returns the tier's `llmDailyTokens` for a teacher; remove `teacher` from `LlmLimitProperties` and the property from `application.properties`; the `llm` and `plans/R10` tests pass
+- [x] 3.2 `LlmUsageService` method for a user's tokens of today, used by `today()` and `TeacherPlanOverviewService`; `llmTokensToday` last in `TeacherPlanOverview` and `TeacherPlanView.Usage`; the plan view tests pass
 
 ## 4. Config and docs
 

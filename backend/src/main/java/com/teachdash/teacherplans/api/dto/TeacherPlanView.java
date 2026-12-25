@@ -15,6 +15,7 @@ public record TeacherPlanView(
 
 	public record Usage(
 			long students,
-			long mediaBytes) {
+			long mediaBytes,
+			long llmTokensToday) {
 	}
 }

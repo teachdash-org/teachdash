@@ -90,10 +90,23 @@ public class LlmUsageService {
 	/** The user's own tokens recorded today and their limit, null for none; over a limit it answers too. */
 	public UsageToday today(UUID userId) {
 		User user = knownUser(userId);
-		LocalDate day = LocalDate.ofInstant(clock.instant(), ZoneOffset.UTC);
-		long used = usage.sumForUser(userId, startOf(day), startOf(day.plusDays(1)));
+		LocalDate day = currentDay();
+		long used = usedOn(userId, day);
 		OptionalLong limit = limits.dailyTokens(user);
 		return new UsageToday(day, used, limit.isPresent() ? limit.getAsLong() : null);
+	}
+
+	/** The user's own tokens recorded today, 0 without any. */
+	public long tokensToday(UUID userId) {
+		return usedOn(userId, currentDay());
+	}
+
+	private LocalDate currentDay() {
+		return LocalDate.ofInstant(clock.instant(), ZoneOffset.UTC);
+	}
+
+	private long usedOn(UUID userId, LocalDate day) {
+		return usage.sumForUser(userId, startOf(day), startOf(day.plusDays(1)));
 	}
 
 	private User knownUser(UUID userId) {
