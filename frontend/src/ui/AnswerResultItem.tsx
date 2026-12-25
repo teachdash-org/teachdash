@@ -11,6 +11,7 @@ import styles from './AnswerResultItem.module.css'
 import { ItemBoundary } from './ItemBoundary'
 import { ResultLine } from './ResultLine'
 import { Section } from './Section'
+import { StatusBadge } from './StatusBadge'
 
 type Props = {
   type: string
@@ -21,6 +22,9 @@ type Props = {
   marks: unknown
   acceptedAnswers: unknown
   lang: Lang
+  attempts?: number | null
+  maxAttempts?: number | null
+  teacherOnly?: boolean
 }
 
 // The projection runs here, inside the boundary, so a throwing `project` or `AnswerResult`
@@ -59,6 +63,9 @@ export function AnswerResultItem({
   marks,
   acceptedAnswers,
   lang,
+  attempts,
+  maxAttempts,
+  teacherOnly,
 }: Props) {
   const { t } = useTranslation()
   const types = use(ItemTypesContext)
@@ -70,7 +77,26 @@ export function AnswerResultItem({
   return (
     <Section title={heading}>
       <div className={styles.body}>
-        <ResultLine result={result} />
+        {teacherOnly ? (
+          <div className={styles.marker}>
+            <StatusBadge tone="neutral" wrapLabelOnNarrow>
+              {t('items.hidden.label')}
+            </StatusBadge>
+          </div>
+        ) : null}
+        {attempts != null && maxAttempts != null ? (
+          <div className={styles.result}>
+            <ResultLine result={result} />
+            <p className={styles.attempts}>
+              {t('lessonResults.attempts', {
+                used: attempts,
+                max: maxAttempts,
+              })}
+            </p>
+          </div>
+        ) : (
+          <ResultLine result={result} />
+        )}
         {entry?.AnswerResult ? (
           <ItemBoundary
             resetKeys={[type, payload, result, answer, marks, acceptedAnswers]}

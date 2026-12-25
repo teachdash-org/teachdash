@@ -1956,6 +1956,7 @@
     "actionFor": "Results: {{title}}",
     "title": "Results: {{lesson}}",
     "titleFallback": "Results",
+    "attempts": "Attempts: {{used, number}} of {{max, number}}",
     "back": "Back: {{name}}",
     "backFallback": "Back: Lessons",
     "empty": "No answers yet.",

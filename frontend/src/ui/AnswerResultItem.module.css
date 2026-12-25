@@ -2,3 +2,28 @@
   display: grid;
   gap: var(--space-group);
 }
+
+/* Holds the badge at its own width: the grid stretches the wrapper. */
+.marker {
+  display: flex;
+  align-items: flex-start;
+}
+
+/* The result word and the attempts line under it. */
+.result {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-adjacent);
+}
+
+/* Starts under the result word, like the verdict line of ResultLine. */
+.attempts {
+  margin: 0;
+  padding-inline-start: calc(var(--icon-size) + var(--space-inline));
+  color: var(--color-text-muted);
+  font-size: var(--text-base);
+  font-weight: var(--weight-regular);
+  line-height: var(--line-height);
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
