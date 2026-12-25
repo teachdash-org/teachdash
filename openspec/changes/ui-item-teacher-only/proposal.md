@@ -2,7 +2,7 @@
 
 ## Clarifications
 
-Unattended run. The engineer delegated the gates and the questions of this issue to the main agent. Decisions 1-11 and D12-D42 below are all **decided by the main agent on the engineer's delegation** (D40 to D42 by the orchestrator in the same run). D25-D42 win over earlier text.
+Unattended run. The engineer delegated the gates and the questions of this issue to the main agent. Decisions 1-11 and D12-D43 below are all **decided by the main agent on the engineer's delegation** (D40 to D43 by the orchestrator in the same run). D25-D43 win over earlier text.
 
 **Engineer must look:**
 
@@ -64,6 +64,7 @@ In the code phase (unattended run):
 - D40 (reviewer-4 F8). R24-S2 asked for the alert of R23-S13 with hidden items only, but that alert comes from hiding an item that is not hidden. The GIVEN and WHEN now name such an item; the THEN is unchanged.
 - D41 (reviewer-2 F4). The new head checkbox also changes these existing tests, with no weaker assertion and no changed THEN (checked by a fresh `reviewer`): `[web-content-items/R1-S22]` in `items.spec.ts` (one more control in the list), `[web-content-items/R7-S3]` in `ItemEditor.test.tsx`, `[web-homework/R3-S9]` in `HomeworkDialog.test.tsx`, `[web-content-items/R11-S5]` in `items/gapFill/View.test.tsx`, and the badge test of slice 1 in `EditorPane.test.tsx`.
 - D42 (visual-reviewer-1 F1). The head of a saved item keeps the line of the badge free while the item is not hidden, so the checkbox and the buttons under or beside it stay where they are when the badge comes or goes. Without it the box moved about 30px down after a tick, and a second click at the same spot pressed "Up", "Down" or "Delete". Cost: an empty line in the head of a visible item. No scenario changes. Rejected: the badge below the checkbox (against R23-S4 "under its position line", D12 and D13).
+- D43. With the line of D42 the editor of a short item is about 20px taller than an 800px window, so the page can scroll. On macOS the "End" key then scrolls the page and does not move the caret, as it does on every longer page. In `items.spec.ts` the tests that pressed "End" only to put the caret at the end of a field (among them `[web-content-items/R7-S12]` and `[web-content-items/R8-S30]`) now set the caret directly. Only this GIVEN step changes; WHEN, THEN and assertions stay. A fresh `reviewer` checks the diff.
 
 Research angles (agreed by the main agent on the delegation):
 
