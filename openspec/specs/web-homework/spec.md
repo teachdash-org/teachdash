@@ -808,7 +808,7 @@ With the UI language `ru` the counts and the failure line SHALL read in Russian 
 
 ### Requirement: R13 The student reads and answers a homework
 
-`/student/homework/:homeworkId`, for students only, SHALL show the homework of `GET /api/student/homework/{homeworkId}`: head, items numbered as received with stored answers and results, a "Your answers" panel and a count bar. Each item is saved by its own "Save" to the homework's `courseId` and its `lessonId`; a label-pictures item has no answer form until #1098 (no "Save", never disabled). It SHALL show loading, load-error, not-available and logout-error states.
+`/student/homework/:homeworkId`, for students only, SHALL show the homework of `GET /api/student/homework/{homeworkId}`: head, items numbered as received with stored answers and results, a "Your answers" panel and a count bar. Each item is saved by its own "Save" to the homework's `courseId` and its `lessonId`, a label-pictures item like the others. It SHALL show loading, load-error, not-available and logout-error states.
 
 #### Scenario: web-homework/R13-S1 The page head of a new homework
 - **GIVEN** today is 2026-03-21 and a `new` homework "Week 1" of the course "English B1" with the due date "2026-03-20", an instruction of two lines and no `reviewComment`
@@ -1004,10 +1004,13 @@ With the UI language `ru` the counts and the failure line SHALL read in Russian 
 - **WHEN** "Answer again" is confirmed on B with 204, and then the held read answers with B still answered
 - **THEN** the panel says "Not answered" for B, and the bar does not count it as answered
 
-#### Scenario: web-homework/R13-S34 A label-pictures item has no answer form
-- **GIVEN** a label-pictures item in a `new` homework and in an `on review` one
-- **WHEN** each page is shown
-- **THEN** the item has no "Save", its controls are not disabled, and the panel says "Not answered"
+#### Scenario: web-homework/R13-S34 A label-pictures item is answered on the page
+- **GIVEN** a `new` homework with an unanswered "type" label-pictures item of two pictures, and an `on review` one with that item answered
+- **WHEN** on the first the student presses "Save" with one picture without a label, then labels both and presses "Save", and then the second is opened
+- **THEN** the first "Save" sends nothing and marks that picture "Label this picture." with focus on it
+- **AND** after the second the panel goes "Not answered", "Not saved", "Answered", and two result rows are shown, one per picture
+- **AND** exactly one `PUT` of the two labels goes to the homework's course and the item's lesson
+- **AND** on the `on review` page the inputs hold the stored labels and are disabled, the two result rows are shown, and there is no "Save"
 
 ### Requirement: R14 The student sends a homework
 
