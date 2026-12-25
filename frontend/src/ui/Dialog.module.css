@@ -9,6 +9,8 @@
   border-radius: var(--radius);
   box-shadow: var(--shadow-overlay);
   overflow: auto;
+  /* A control scrolled to on focus keeps the dialog's padding, and so its focus ring. */
+  scroll-padding-block: var(--space-block);
 }
 
 /* A confirmation's top is anchored, so it grows downward only and its buttons stay where they
