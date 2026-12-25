@@ -2926,6 +2926,11 @@ test.each(['anna', 'added', 'other'] as const)(
     )
     if (run === 'other') {
       expect(screen.getByText(noticeSentence(email))).toBeTruthy()
+      expect(
+        followAfter(studentRow('Boris Ivanov')).getByText(
+          noticeSentence(email),
+        ),
+      ).toBeTruthy()
       expect(statusTexts()).toContain(announcement(email))
     } else {
       noNotice()
@@ -3582,6 +3587,24 @@ test.each([
     expect(sendAgainButton().getAttribute('aria-disabled')).toBeNull()
   },
 )
+
+test('[web-teacher-students/R6-S12] A resend answered 403 shows the FORBIDDEN banner with Try again and does not reload the list', async () => {
+  // given
+  const { world } = await noticeWorld()
+  const lists = calls(LIST).length
+  world.next = () => problem(403, 'FORBIDDEN')
+
+  // when Send again is refused
+  fireEvent.click(sendAgainButton())
+
+  // then the banner is inside the notice and the list is not loaded again
+  const alert = await screen.findByRole('alert')
+  expect(alert.textContent).toBe(en.errors.FORBIDDEN)
+  expect(followAfter(studentRow('Anna Smith')).getByRole('alert')).toBe(alert)
+  expect(screen.queryByRole('button', { name: en.ui.tryAgain })).toBeTruthy()
+  await waitFor(() => expect(sendAgainButton().disabled).toBe(false))
+  expect(calls(LIST)).toHaveLength(lists)
+})
 
 test.each([
   ['404', () => problem(404, 'NOT_FOUND'), en.errors.NOT_FOUND],
