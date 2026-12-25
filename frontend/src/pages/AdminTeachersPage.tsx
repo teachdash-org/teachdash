@@ -14,6 +14,7 @@ import { useLocation, useNavigationType, useSearchParams } from 'react-router'
 import {
   createTeacher,
   deactivateTeacher,
+  correctTeacherEmail,
   issueResetLink,
   LinkNotShownError,
   type LinkAnswer,
@@ -28,6 +29,7 @@ import { timeZoneOptions, defaultTimeZone } from '../timeZones'
 import { FrameBanner, OWN_QUERY_CHANGE } from '../ui/AppFrame'
 import { Button } from '../ui/Button'
 import { ButtonRow } from '../ui/ButtonRow'
+import { CorrectEmailDialog } from '../ui/CorrectEmailDialog'
 import { DataTable, DataTableRow, type DataTableColumn } from '../ui/DataTable'
 import { Dialog, DialogActions } from '../ui/Dialog'
 import { ErrorWithRetry } from '../ui/ErrorWithRetry'
@@ -86,6 +88,9 @@ type ShownLink = {
   hasPassword?: boolean
   // The link field takes focus on appearing: the box it replaces held the focus.
   focusLink?: boolean
+  // The notice's "Wrong address?" takes focus on appearing: the dialog that corrected the
+  // address held the focus.
+  focusCorrect?: boolean
 } & ({ kind: 'link'; link: string } | { kind: 'mailed'; mailedTo: string })
 
 // A box as placed: `box` counts the boxes, so a new one remounts its notice (a resend and a move
@@ -124,7 +129,8 @@ function NoticeSlot({
 }
 
 // The action a row's request runs, so only the pressed button shows its busy label.
-type RowAction = 'invite' | 'reset' | 'reactivate' | 'deactivate' | 'resend'
+type RowAction =
+  'invite' | 'reset' | 'reactivate' | 'deactivate' | 'resend' | 'correct'
 
 // 'add': no button of the row takes focus; Add teacher does when the row has left the view.
 type Refocus = 'reactivate' | 'link' | 'add'
@@ -492,6 +498,13 @@ export function AdminTeachersPage() {
   const shownRef = useRef<PlacedLink | undefined>(undefined)
   const shownSeq = useRef(0)
   const [creating, setCreating] = useState<{ opener: HTMLButtonElement }>()
+  // The "Wrong address?" dialog: the notice it was opened from (kept by its box number, so a
+  // later notice gets a fresh dialog) and the button that opened it.
+  const [correcting, setCorrecting] = useState<{
+    notice: PlacedLink
+    opener: HTMLElement
+  }>()
+  const correctButton = useRef<HTMLButtonElement>(null)
   const [pin, setPin] = useState<Pin>()
   const [busyActions, setBusyActions] = useState<Record<string, RowAction>>({})
   const [confirming, setConfirming] = useState<{
@@ -1021,6 +1034,8 @@ export function AdminTeachersPage() {
     pressed: RowAction,
     action: () => Promise<LinkAnswer | null | void>,
     issuer?: HTMLButtonElement,
+    // False after a failure that changed nothing: the list is not loaded again.
+    reloads: () => boolean = () => true,
   ): Promise<boolean> {
     if (busyRef.current.has(teacher.id)) {
       return false
@@ -1042,22 +1057,30 @@ export function AdminTeachersPage() {
       if (mounted.current && answer) {
         // Decided when the answer arrives: focus the admin moved elsewhere meanwhile stays.
         const active = document.activeElement
+        const corrected = pressed === 'correct'
         const focusLink =
           (pressed === 'resend' &&
             (active === document.body || noticeHost.contains(active))) ||
+          // A corrected address: the dialog held the focus, so the link field takes it once.
+          (corrected && 'link' in answer) ||
           undefined
         const base = {
           id: teacher.id,
           name: teacher.name,
           issuer,
           focusLink,
+          focusCorrect: (corrected && !('link' in answer)) || undefined,
           // The copy of a later "Send again" failure names the link this teacher is offered.
           hasPassword:
             pressed === 'reset'
               ? true
-              : pressed === 'invite'
+              : pressed === 'invite' || pressed === 'correct'
                 ? false
                 : teacher.hasPassword,
+        }
+        if (corrected) {
+          // The dialog goes first: its cleanup returns focus, and the new box then takes it.
+          setCorrecting(undefined)
         }
         showLink(
           'link' in answer
@@ -1094,7 +1117,7 @@ export function AdminTeachersPage() {
       }
     } finally {
       setBusy(teacher.id, undefined)
-      if (mounted.current && !keepList) {
+      if (mounted.current && !keepList && reloads()) {
         reloadSince.current = landed.current
         if (focusLinkButton) {
           setRefocus({
@@ -1140,6 +1163,18 @@ export function AdminTeachersPage() {
     return ran && seq === shownSeq.current ? out.result : undefined
   }
 
+  // A refusal or a field error: the backend changed nothing, so no reload.
+  function changedNothing(failure: unknown): boolean {
+    return (
+      failure instanceof ApiError &&
+      (failure.status === 403 ||
+        failure.status === 429 ||
+        failure.status === 422 ||
+        failure.fieldErrors.length > 0 ||
+        (failure.status === 409 && failure.code === 'EMAIL_TAKEN'))
+    )
+  }
+
   function resendFailure(failure: unknown, notice: ShownLink): SendAgainResult {
     if (failure instanceof LinkNotShownError) {
       const withPassword =
@@ -1168,6 +1203,59 @@ export function AdminTeachersPage() {
       }
     }
     return { ok: false, message, retryable: true }
+  }
+
+  // The row and the pin show the corrected address at once; the reload that follows confirms it.
+  function showEmail(id: string, email: string) {
+    setLoaded(
+      (previous) =>
+        previous && {
+          ...previous,
+          teachers: previous.teachers.map((item) =>
+            item.id === id ? { ...item, email } : item,
+          ),
+        },
+    )
+    const current = pinRef.current
+    if (current?.teacher.id === id) {
+      setPinTo({ ...current, teacher: { ...current.teacher, email } })
+    }
+  }
+
+  // "Save" of the dialog: the request of R22 under the row's guard. A failure goes back to the
+  // dialog, not to the page's alert; the list loads again unless nothing changed.
+  async function correct(notice: PlacedLink, email: string): Promise<void> {
+    const out: { failure?: unknown; reload: boolean } = { reload: true }
+    const ran = await runRowAction(
+      notice,
+      'correct',
+      async () => {
+        try {
+          const answer = await correctTeacherEmail(notice.id, email)
+          showEmail(notice.id, email)
+          return answer
+        } catch (failure) {
+          out.failure = failure
+          out.reload = !changedNothing(failure)
+          return null
+        }
+      },
+      notice.issuer,
+      () => out.reload,
+    )
+    if (out.failure !== undefined) {
+      throw out.failure
+    }
+    if (!ran) {
+      throw new Error('The row is busy')
+    }
+  }
+
+  // The 404 of "Save": the teacher is gone, so her notice goes with the dialog.
+  function onCorrectNotFound(id: string) {
+    setCorrecting(undefined)
+    dropLink(id)
+    setActionError({ text: t('errors.NOT_FOUND') })
   }
 
   async function onConfirmDeactivate() {
@@ -1323,6 +1411,25 @@ export function AdminTeachersPage() {
     shownRef.current = spent(shownRef.current)
     setShownLink(spent)
   }
+
+  // The new notice's "Wrong address?" takes the focus of the dialog that made it, once, when it
+  // is enabled (the corrected row's request is still ending when the notice first appears).
+  const focusCorrect = shownLink?.focusCorrect
+  const focusBox = shownLink?.box
+  const rowBusy = Object.keys(busyActions).length > 0
+  useEffect(() => {
+    const button = correctButton.current
+    if (!focusCorrect || focusBox === undefined || !button || button.disabled) {
+      return
+    }
+    button.focus()
+    const spent = (current: PlacedLink | undefined) =>
+      current && current.box === focusBox
+        ? { ...current, focusCorrect: undefined }
+        : current
+    shownRef.current = spent(shownRef.current)
+    setShownLink(spent)
+  }, [focusCorrect, focusBox, rowBusy])
 
   const linkRowShown =
     shownLink !== undefined && shown?.some((item) => item.id === shownLink.id)
@@ -1482,6 +1589,23 @@ export function AdminTeachersPage() {
               onClose={() => closeLink(shownLink.issuer)}
               onSendAgain={shownLink.id ? () => resend(shownLink) : undefined}
               sendDisabled={shownLink.id in busyActions}
+              actions={
+                shownLink.id ? (
+                  <Button
+                    ref={correctButton}
+                    variant="secondary"
+                    disabled={rowBusy}
+                    onClick={(event) =>
+                      setCorrecting({
+                        notice: shownLink,
+                        opener: event.currentTarget,
+                      })
+                    }
+                  >
+                    {t('emailCorrect.open')}
+                  </Button>
+                ) : undefined
+              }
             />,
             noticeHost,
           )
@@ -1522,6 +1646,17 @@ export function AdminTeachersPage() {
             </Button>
           </DialogActions>
         </Dialog>
+      ) : null}
+      {correcting && correcting.notice.kind === 'mailed' ? (
+        <CorrectEmailDialog
+          key={correcting.notice.box}
+          currentEmail={correcting.notice.mailedTo}
+          opener={correcting.opener}
+          fallbackFocus={() => addTeacher.current}
+          send={(email) => correct(correcting.notice, email)}
+          onCancel={() => setCorrecting(undefined)}
+          onNotFound={() => onCorrectNotFound(correcting.notice.id)}
+        />
       ) : null}
       {creating ? (
         <CreateDialog

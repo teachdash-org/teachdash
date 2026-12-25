@@ -229,3 +229,11 @@ test('[web-teacher-students/R8-S10] correctStudentEmail fails on an answer with 
     'Response has no setPasswordLink',
   )
 })
+
+test('[web-teacher-students/R8-S10] correctStudentEmail fails on an answer that is not JSON', async () => {
+  fetchMock.mockResolvedValueOnce(new Response('not json', { status: 200 }))
+
+  await expect(correctStudentEmail('10', 'a@x.test')).rejects.toBeInstanceOf(
+    SyntaxError,
+  )
+})

@@ -18,9 +18,9 @@ Frontend only: no "Failing tests" section and no test review. Tests and code are
 
 ## 2. Admin page wiring (R12, R8)
 
-- [ ] 2.1 In `frontend/src/pages/AdminTeachersPage.tsx` pass "Wrong address?" in the notice's `actions` when the notice has an account id, disabled while any row request runs, `Object.keys(busyActions).length > 0` (R8-S17, R8-S18, the third run of R8-S18 for Bob's row); open the dialog with the opener and the "Add teacher" fallback; `send` runs a new `RowAction` under `runRowAction`, errors returned to the dialog, not to `actionError`.
-- [ ] 2.2 On success clear the dialog state first (`setCorrecting(undefined)`), then place the new notice or link box through `place()` with the old issuer, a one-shot focus flag decided at the answer (applied by the new box's mount effect, so it runs after the dialog cleanup), the row's email and the pin's email updated, then the usual reload by the rule of design.md decision 8 (R12-S4 to R12-S6, R12-S9 to R12-S11); 404 through `dropLink`, the `NOT_FOUND` alert, reload, focus "Add teacher" (R12-S12).
-- [ ] 2.3 Page tests in `AdminTeachersPage.test.tsx` for R8-S1 (button), R8-S16, R8-S17, R8-S18 and R12-S1 to R12-S13, with `[<scenario ID>]` titles; the two tests that expect `[Close]` (about lines 6303, 6661) stay unchanged.
+- [x] 2.1 In `frontend/src/pages/AdminTeachersPage.tsx` pass "Wrong address?" in the notice's `actions` when the notice has an account id, disabled while any row request runs, `Object.keys(busyActions).length > 0` (R8-S17, R8-S18, the third run of R8-S18 for Bob's row); open the dialog with the opener and the "Add teacher" fallback; `send` runs a new `RowAction` under `runRowAction`, errors returned to the dialog, not to `actionError`.
+- [x] 2.2 On success clear the dialog state first (`setCorrecting(undefined)`), then place the new notice or link box through `place()` with the old issuer, a one-shot focus flag decided at the answer (applied by the new box's mount effect, so it runs after the dialog cleanup), the row's email and the pin's email updated, then the usual reload by the rule of design.md decision 8 (R12-S4 to R12-S6, R12-S9 to R12-S11); 404 through `dropLink`, the `NOT_FOUND` alert, reload, focus "Add teacher" (R12-S12).
+- [x] 2.3 Page tests in `AdminTeachersPage.test.tsx` for R8-S1 (button), R8-S16, R8-S17, R8-S18 and R12-S1 to R12-S13, with `[<scenario ID>]` titles; the two tests that expect `[Close]` (about lines 6303, 6661) stay unchanged.
 
 ## 3. Students page wiring (R8, R6)
 

@@ -95,6 +95,19 @@ export function CorrectEmailDialog({
     }
   }, [])
 
+  // The dialog focused the field in its own effect, which has run by now. WebKit puts the
+  // caret of a freshly mounted email field at the start, and an email field has no selection
+  // API to set it, so the value is set again with focus on it: the caret goes to the end and
+  // typing appends (R12-S1).
+  useEffect(() => {
+    const input = fieldRef.current
+    if (input && document.activeElement === input) {
+      const typed = input.value
+      input.value = ''
+      input.value = typed
+    }
+  }, [])
+
   const trimmed = value.trim()
   const unchanged = trimmed === '' || trimmed === currentEmail
 
