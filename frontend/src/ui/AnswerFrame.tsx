@@ -196,11 +196,13 @@ export function AnswerFrame({
     takingIn.current = false
   }, [read, viewKey])
 
+  // Layout effects: the page is current in the commit that shows the frame's new state, so
+  // nothing painted says "Not saved" beside a saved result.
   const unsavedListener = useRef(onUnsavedChange)
-  useEffect(() => {
+  useLayoutEffect(() => {
     unsavedListener.current = onUnsavedChange
   })
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!unsaved) return
     unsavedListener.current?.(itemId, true)
     return () => unsavedListener.current?.(itemId, false)

@@ -745,6 +745,38 @@ test('[web-homework/R13-S5] Each item is saved to its own lesson', async () => {
   ).toContain('primary')
 })
 
+test('the panel and the bar are current in the commit that shows the result', async () => {
+  const held = pending()
+  const data = server({ items: [item({ id: 'a' })] })
+  backend(data.read, { [answerPath('11', 'a')]: () => held.promise })
+  open()
+  await h1('Week 1')
+  type(1, 'cat')
+  press(saveButton(1))
+
+  // the observer runs after a commit and before its passive effects
+  let atResult: unknown
+  const observer = new MutationObserver(() => {
+    if (
+      !screen.queryByText(en.studentLesson.result.correct, {
+        selector: 'p *, p',
+      })
+    )
+      return
+    atResult ??= [panelStates(), counts()]
+  })
+  observer.observe(main().ownerDocument.body, {
+    subtree: true,
+    childList: true,
+    characterData: true,
+  })
+  data.setItem('a', { answer: answer('a') })
+  held.finish(saved('a')())
+  await waitFor(() => expect(atResult).toBeDefined())
+  observer.disconnect()
+  expect(atResult).toEqual([['Answered'], ['Answered: 1 of 1']])
+})
+
 class FakeTrack extends EventTarget {
   stop = vi.fn()
 }
@@ -1456,10 +1488,12 @@ test('[web-homework/R13-S31] Reload starts one item again', async () => {
   fetchMock.mockClear()
   press(reloadButton())
   await waitFor(() => expect(reads()).toHaveLength(1))
-  await settle()
+  // busy from the press until the failed read is dealt with
+  await waitFor(() =>
+    expect(reloadButton().getAttribute('aria-disabled')).not.toBe('true'),
+  )
   expect(box(1).value).toBe('kept')
   expect(box(2).value).toBe('changed')
-  expect(reloadButton().getAttribute('aria-disabled')).not.toBe('true')
 
   broken = false
   data.setItem('b', { content: gap('New words '), answer: answer('b') })
@@ -1532,7 +1566,8 @@ test('[web-homework/R13-S33] A change made during a read is not undone', async (
   await h1('Week 1')
   type(1, 'cat')
   press(saveButton(1))
-  await waitFor(() => expect(hold).toBe(true))
+  // the read after the save has started, so it is older than the restart
+  await waitFor(() => expect(reads()).toHaveLength(2))
   await answerAgain(2)
   await waitFor(() => expect(panelStates()[1]).toBe('Not answered'))
 
@@ -1545,7 +1580,10 @@ test('[web-homework/R13-S33] A change made during a read is not undone', async (
       ),
     )
   })
-  await settle()
+  // the old read is applied once item 1 shows its result
+  await question(1).findByText(en.studentLesson.result.correct, {
+    selector: 'p *, p',
+  })
   expect(panelStates()).toEqual(['Answered', 'Not answered'])
   expect(counts()).toEqual(['Answered: 1 of 2'])
   expect(box(2).value).toBe('')
