@@ -24,6 +24,7 @@ export function Select({
   reserveHint,
   hintId,
   describedBy,
+  wrapValue,
 }: {
   // Lets another control point at the select (`aria-controls`).
   id?: string
@@ -58,6 +59,9 @@ export function Select({
   hintId?: string
   // The id of a hint shown elsewhere that also describes this select.
   describedBy?: string
+  // Shows the chosen label on as many lines as it needs, for a label longer than a phone is
+  // wide: a closed native select cuts it off.
+  wrapValue?: boolean
 }) {
   const generatedId = useId()
   const id = givenId ?? generatedId
@@ -79,7 +83,13 @@ export function Select({
       >
         {label}
       </label>
-      <div className={styles.selectWrap}>
+      <div
+        className={
+          wrapValue
+            ? `${styles.selectWrap} ${styles.wrapValue}`
+            : styles.selectWrap
+        }
+      >
         <select
           ref={inputRef}
           id={id}
@@ -113,6 +123,12 @@ export function Select({
             data-select-icon
           >
             <Icon />
+          </span>
+        ) : null}
+        {wrapValue ? (
+          // The select's own text is transparent under it and stays its accessible value.
+          <span className={styles.value} aria-hidden="true" data-select-value>
+            {labels?.[value] ?? value}
           </span>
         ) : null}
       </div>

@@ -39,7 +39,7 @@ test.each([
 
     // then it is the sixteenth entry (Audio is appended after it), with the catalogue's names and icon
     expect(entry).toBe(imageEntry)
-    expect(ITEM_TYPES).toHaveLength(18)
+    expect(ITEM_TYPES).toHaveLength(19)
     expect(ITEM_TYPES[15]).toBe(imageEntry)
     expect(entry?.names).toEqual({
       short: 'items.types.image.short',
@@ -85,9 +85,9 @@ test.each([
     const all = within(
       screen.getByRole('list', { name: i18next.t('items.picker.label') }),
     ).getAllByRole('button')
-    expect(all).toHaveLength(18)
+    expect(all).toHaveLength(19)
     expect(all.at(-1)?.textContent).toContain(
-      ui === 'en' ? 'Voice recording' : 'Запись голоса',
+      ui === 'en' ? 'Photo answer' : 'Ответ фотографией',
     )
   },
 )

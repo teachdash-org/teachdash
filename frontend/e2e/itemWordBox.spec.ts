@@ -2081,14 +2081,15 @@ for (const lang of ['en', 'ru'] as const) {
     baseURL,
     browserName,
   }) => {
-    // given the lesson page at 1280 x 1480 and at 360, an empty part
+    // given the lesson page at 1280 x 1580 and at 360, an empty part
     const lesson = await (
       await setup(page, playwright, baseURL, lang)
-    ).fresh(phone ? 360 : 1280, 1480)
+    ).fresh(phone ? 360 : 1280, 1580)
     const kinds = copy(lang).items
     const names = kinds.types
     for (const width of phone ? [360] : [1280, 360]) {
-      await page.setViewportSize({ width, height: 1480 })
+      // ui-item-photo-answer: the nineteenth entry adds about 67 px, so raised by 100 to 1580
+      await page.setViewportSize({ width, height: 1580 })
       await lesson.open()
       await expect(page.getByText(kinds.empty)).toBeVisible()
       const sent = recordRequests(page)
@@ -2102,9 +2103,9 @@ for (const lang of ['en', 'ru'] as const) {
 
       // then the group "Gaps" lists the entry after "List choice", the other groups as before:
       // the entry stands after "List choice" and before "Multiple choice", the last one is
-      // "Voice recording"
+      // "Photo answer"
       const entries = picker.getByRole('button')
-      await expect(entries, at).toHaveCount(18)
+      await expect(entries, at).toHaveCount(19)
       const listed = await entries.evaluateAll((all) =>
         all.map((each) => each.textContent ?? ''),
       )
@@ -2122,6 +2123,7 @@ for (const lang of ['en', 'ru'] as const) {
       expect(at2(names.sort.full), at).toBe(15)
       expect(at2(names.labelPictures.full), at).toBe(16)
       expect(at2(names.voiceRecording.full), at).toBe(17)
+      expect(at2(names.photoAnswer.full), at).toBe(18)
       const group = picker.getByRole('list', { name: kinds.groups.gaps })
       await expect(group.getByRole('button'), at).toHaveCount(3)
       const entry = group.getByRole('button').nth(2)
@@ -2139,7 +2141,7 @@ for (const lang of ['en', 'ru'] as const) {
       ).toBeVisible()
 
       if (width === 1280) {
-        // the panel does not scroll inside at a viewport height of 1480 (the test sets it; 1160 before ui-image's sixteenth entry, 1240 before ui-item-audio's seventeenth and 1320 before ui-item-voice-recording's eighteenth and fifth group label, about 49 px more for Image, 67 px, measured, for Audio and 160 for the last, with a margin for Linux fonts).
+        // the panel does not scroll inside at a viewport height of 1580 (the test sets it; 1480 before ui-item-photo-answer's nineteenth entry, 1160 before ui-image's sixteenth entry, 1240 before ui-item-audio's seventeenth and 1320 before ui-item-voice-recording's eighteenth and fifth group label, about 49 px more for Image, 67 px, measured, for Audio and 160 for the last, with a margin for Linux fonts).
         // Fifteen entries were 976 px (en) and 1013 px (ru) on macOS; Linux fonts add about 60 to
         // 76 px, so they need about 1070 (en) and 1100 (ru) with the room being the height - 16
         const inner = await picker.evaluate((el) => {
@@ -2158,11 +2160,12 @@ for (const lang of ['en', 'ru'] as const) {
         // the Tab order is that of R2-S20: the entries in the DOM order
         const key = tabKey(browserName)
         await entries.first().focus()
-        for (let index = 1; index < 18; index++) {
+        for (let index = 1; index < 19; index++) {
           await page.keyboard.press(key)
           await expect(entries.nth(index), `${at} entry ${index}`).toBeFocused()
         }
-        await expect(entries.last()).toContainText(names.voiceRecording.full)
+        await expect(entries.nth(17)).toContainText(names.voiceRecording.full)
+        await expect(entries.last()).toContainText(names.photoAnswer.full)
       } else {
         // at 360 the inline panel has no horizontal scroll and no clipped name or description
         await noSideScroll(page)

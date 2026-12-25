@@ -1,0 +1,20 @@
+.progress {
+  position: relative;
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  line-height: var(--line-height-small);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* The visually hidden rule, copied: read before the numbers, not seen. */
+.hidden {
+  position: absolute;
+  inline-size: var(--size-visually-hidden);
+  block-size: var(--size-visually-hidden);
+  margin: calc(-1 * var(--size-visually-hidden));
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}

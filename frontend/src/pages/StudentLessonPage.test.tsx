@@ -2281,6 +2281,138 @@ test('[web-student-content/R4-S17] A 400 that maps to nothing is the generic ban
   expect(sendOfSecond().disabled).toBe(false)
 })
 
+// A stand-in entry whose answer is `{mediaIds}` and whose View marks the unit of each index it
+// receives in `errors` (web-student-content R4-S20).
+const mediaEntry = {
+  ...theoryEntry,
+  code: 'media-units',
+  project: () => ({}),
+  View: ({
+    answer,
+    onAnswer,
+    errors,
+  }: {
+    answer?: string[]
+    onAnswer?: (value: string[]) => void
+    errors?: Readonly<Record<number, readonly string[]>>
+  }) => {
+    const value = answer ?? ['', '', '']
+    return (
+      <div>
+        {value.map((text, at) => (
+          <input
+            key={at}
+            aria-label={`Unit ${at + 1}`}
+            value={text}
+            aria-invalid={errors?.[at] ? true : undefined}
+            onChange={(event) =>
+              onAnswer?.(
+                value.map((old, to) => (to === at ? event.target.value : old)),
+              )
+            }
+          />
+        ))}
+      </div>
+    )
+  },
+  AnswerResult: () => null,
+  answerBody: (value: string[]) => ({ mediaIds: value }),
+} as unknown as AnyItemTypeEntry
+
+test('[web-student-content/R4-S20] A 400 at mediaIds[i] is shown at unit i like a 400 at answer[i]', async () => {
+  const runs = [
+    {
+      errors: [{ field: 'mediaIds[1]', code: 'INVALID_FORMAT' }],
+      marked: 1,
+      banner: null,
+    },
+    {
+      errors: [{ field: 'mediaIds[5]', code: 'INVALID_FORMAT' }],
+      marked: null,
+      banner: en.studentLesson.sendFailed,
+    },
+    {
+      errors: [{ field: 'mediaIds', code: 'TOO_LONG' }],
+      marked: null,
+      banner: en.studentLesson.sendFailed,
+    },
+    {
+      errors: [
+        { field: 'mediaIds[1]', code: 'INVALID_FORMAT' },
+        { field: 'answer', code: 'TOO_SHORT' },
+      ],
+      marked: null,
+      banner: en.studentLesson.answerInvalid,
+    },
+  ]
+  for (const run of runs) {
+    // given an item of the stub entry whose three units hold typed text, and a 400 at `run`
+    const body = {
+      id: '5',
+      title: 'Greetings',
+      parts: [
+        {
+          id: 'p1',
+          title: 'Practice',
+          items: [{ id: 'a1', type: 'media-units', title: null, content: {} }],
+        },
+      ],
+    }
+    let reply: () => Response = () =>
+      withErrors(400, 'VALIDATION_FAILED', run.errors)
+    backend(() => Response.json(body), {
+      [`${LESSON}/items/a1/answer`]: () => reply(),
+    })
+    const view = open(fromLink, { types: [...ITEM_TYPES, mediaEntry] })
+    await ready()
+    const units = () =>
+      ['Unit 1', 'Unit 2', 'Unit 3'].map(
+        (name) => screen.getByRole('textbox', { name }) as HTMLInputElement,
+      )
+    fireEvent.change(units()[0], { target: { value: 'kept' } })
+    sendButtons()[0].focus()
+
+    // when the student sends
+    fireEvent.click(sendButtons()[0])
+
+    // then the PUT body is `{mediaIds}` and the 400 is read as the spec says
+    await waitFor(() => expect(puts()).toHaveLength(1))
+    expect(JSON.parse((puts()[0][1] as RequestInit).body as string)).toEqual({
+      mediaIds: ['kept', '', ''],
+    })
+    const at = run.marked
+    if (at !== null) {
+      // the View received `{1: ['INVALID_FORMAT']}`: unit 2 is marked and focused, no banner
+      await waitFor(() =>
+        expect(units()[at].getAttribute('aria-invalid')).toBe('true'),
+      )
+      expect(document.querySelectorAll('[aria-invalid="true"]')).toHaveLength(1)
+      expect(document.activeElement).toBe(units()[at])
+      expect(screen.queryByRole('alert')).toBeNull()
+      expect(units()[0].value).toBe('kept')
+
+      // and the mark leaves when the next send starts
+      const held = pending()
+      reply = () => held.promise as unknown as Response
+      fireEvent.click(sendButtons()[0])
+      await waitFor(() =>
+        expect(units()[at].getAttribute('aria-invalid')).toBeNull(),
+      )
+      held.finish(Response.json({ itemId: 'a1', result: 'unchecked' }))
+    } else {
+      // nothing is drawn: the banner of the run is shown, no unit is marked, the answer stays
+      expect((await banner(run.banner!))?.textContent).toBe(run.banner)
+      expect(document.querySelector('[aria-invalid="true"]')).toBeNull()
+      expect(units()[0].value).toBe('kept')
+      if (run.banner === en.studentLesson.sendFailed) {
+        expect(document.activeElement).toBe(sendButtons()[0])
+      }
+    }
+    view.unmount()
+    fetchMock.mockReset()
+  }
+})
+
 test('[web-student-content/R4-S5] The result of a PUT alone stays with aria-busy and a held Try again while the next send runs', async () => {
   // given a 200 whose re-read failed, so the item result stands alone with "Try again"
   let reads = 0

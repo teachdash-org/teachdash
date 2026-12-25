@@ -8,7 +8,13 @@ import {
 } from '@playwright/test'
 import en from '../src/i18n/en.json' with { type: 'json' }
 import ru from '../src/i18n/ru.json' with { type: 'json' }
-import { chooseLanguage, createTeacher, loginAsAdminInUi } from './accounts'
+import {
+  chooseLanguage,
+  createTeacher,
+  csrfHeaders,
+  loginAsAdmin,
+  loginAsAdminInUi,
+} from './accounts'
 import { holdRequest } from './hold'
 import { stableBox } from './layout'
 
@@ -263,6 +269,133 @@ test('[web-client/R32-S4] Reactivate receives replacement focus unless the admin
     await expect(reactivate).toBeVisible()
     await expect(moveFocus ? add : reactivate).toBeFocused()
     await page.unroute(TEACHERS_LIST, holdRefresh)
+  }
+})
+
+test('[web-admin-teachers/R4-S12] A reactivation answered 204 and pressed with the keyboard focuses Password reset link', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  // given a deactivated teacher who has set a password
+  const api = await playwright.request.newContext({ baseURL })
+  const teacher = await createTeacher(api, 'Keyboard Reactivated')
+  const token = new URLSearchParams(
+    new URL(teacher.setPasswordLink).hash.slice(1),
+  ).get('token')
+  const anonymous = await playwright.request.newContext({ baseURL })
+  const set = await anonymous.post('/api/password-links', {
+    headers: await csrfHeaders(anonymous),
+    data: { token, password: 'teacher-pass-1' },
+  })
+  expect(set.status()).toBe(200)
+  await anonymous.dispose()
+  await loginAsAdmin(api)
+  const found = await api.get(
+    `/api/admin/teachers?page=0&size=20&q=${encodeURIComponent(teacher.email)}`,
+  )
+  const { items } = (await found.json()) as { items: { id: string | number }[] }
+  const deactivated = await api.post(
+    `/api/admin/teachers/${items[0].id}/deactivate`,
+    { headers: await csrfHeaders(api) },
+  )
+  expect(deactivated.status()).toBe(204)
+  await api.dispose()
+  await loginAsAdminInUi(page)
+  await page.goto(`/admin?q=${encodeURIComponent(teacher.email)}`)
+  const row = page
+    .locator('tbody')
+    .getByRole('row')
+    .filter({ hasText: teacher.email })
+  const reactivate = button(row, en.adminTeachers.actions.reactivate)
+  await expect(reactivate).toBeVisible()
+
+  // when Enter is pressed on "Reactivate" and the backend answers 204
+  await reactivate.focus()
+  await page.keyboard.press('Enter')
+
+  // then the row swaps its button and focus is on "Password reset link"
+  const resetLink = button(row, en.adminTeachers.actions.resetLink)
+  await expect(resetLink).toBeVisible()
+  await expect(reactivate).toHaveCount(0)
+  await expect(resetLink).toBeFocused()
+})
+
+test('[web-admin-teachers/R4-S17] Back from a held deactivation focuses Add teacher', async ({
+  page,
+}) => {
+  // given 21 teachers: page 1 holds fillers, page 2 holds her (the real one, found by email)
+  const teacher = await createTeacher(page.request, 'Held Back Teacher')
+  await page.route(TEACHERS_LIST, async (route) => {
+    const url = new URL(route.request().url())
+    if (url.searchParams.get('page') === '0') {
+      const items = Array.from({ length: 20 }, (_, index) => ({
+        id: String(900 + index),
+        name: `Filler Person ${String(index + 1).padStart(2, '0')}`,
+        email: `filler${index + 1}@example.com`,
+        role: 'TEACHER',
+        timeZone: 'UTC',
+        active: true,
+        hasPassword: true,
+      }))
+      return route.fulfill({ json: { items, total: 21 } })
+    }
+    const real = new URL(url)
+    real.searchParams.set('page', '0')
+    real.searchParams.set('q', teacher.email)
+    const response = await route.fetch({ url: real.toString() })
+    const body = (await response.json()) as { items: unknown[] }
+    return route.fulfill({ json: { items: body.items, total: 21 } })
+  })
+  await page.goto('/admin')
+  await expect(page.getByText('Filler Person 01')).toBeVisible()
+  await page
+    .getByRole('button', { name: en.adminTeachers.pager.next })
+    .first()
+    .click()
+  await expect(page).toHaveURL(/\?page=2$/)
+  const row = page
+    .locator('tbody')
+    .getByRole('row')
+    .filter({ hasText: teacher.email })
+  await expect(row).toBeVisible()
+
+  // and her deactivation is confirmed and held
+  let release = () => {}
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const held = async (route: Route) => {
+    await gate
+    await route.fallback()
+  }
+  await page.route(DEACTIVATE, held)
+  try {
+    await button(row, en.adminTeachers.actions.deactivate).click()
+    const dialog = page.getByRole('dialog')
+    await button(dialog, en.adminTeachers.deactivate.confirm).click()
+    await expect(
+      button(dialog, en.adminTeachers.deactivate.confirming),
+    ).toBeDisabled()
+
+    // and the admin goes Back to the view without her row
+    await page.goBack()
+    await expect(page.getByText('Filler Person 01')).toBeVisible()
+    await expect(row).toHaveCount(0)
+
+    // when the request succeeds
+    const answered = page.waitForResponse(
+      (r) => r.url().includes('/deactivate') && r.status() === 204,
+    )
+    release()
+    await answered
+
+    // then the dialog is closed and focus is on "Add teacher"
+    await expect(page.getByRole('dialog')).toBeHidden()
+    await expect(button(page, en.adminTeachers.add)).toBeFocused()
+  } finally {
+    release()
+    await page.unroute(DEACTIVATE, held)
   }
 })
 

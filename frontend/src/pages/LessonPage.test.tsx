@@ -1879,6 +1879,15 @@ test('[web-content-structure/R9-S17] Heads with items that no source names show 
   }
   // and each head still shows its name and its count
   expect(partItem('Dialogues').textContent).toContain('1\u00a0item')
+  // the hidden buttons exist: they keep the lines' space
+  for (const word of ['Delete', 'Rename', 'Up', 'Down']) {
+    expect(
+      within(list).queryAllByRole('button', {
+        name: new RegExp(`^${word}: `),
+        hidden: true,
+      }),
+    ).toHaveLength(3)
+  }
 })
 
 test('[web-content-structure/R9-S19] A part whose items are loading shows its actions until the items answer', async () => {

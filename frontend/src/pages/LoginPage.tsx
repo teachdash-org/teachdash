@@ -12,6 +12,7 @@ import { PasswordInput } from '../ui/PasswordInput'
 import { StatusMessage } from '../ui/StatusMessage'
 import { Text } from '../ui/Text'
 import { TextInput } from '../ui/TextInput'
+import { TextLink } from '../ui/TextLink'
 import { Title } from '../ui/Title'
 import { useFieldErrors } from '../ui/useFieldErrors'
 import { missingFields } from '../userRules'
@@ -141,6 +142,9 @@ export function LoginPage() {
           {t('login.submit')}
         </Button>
       </Form>
+      <Text>
+        <TextLink to="/forgot-password">{t('login.forgotPassword')}</TextLink>
+      </Text>
       <Text>{t('login.linkHint')}</Text>
     </Page>
   )

@@ -44,6 +44,12 @@
   }
 }
 
+/* A judged answer: read, not operated. */
+.judged {
+  background: var(--color-surface-sunken);
+  border-color: var(--color-divider);
+}
+
 .input:disabled {
   opacity: var(--opacity-disabled);
   cursor: not-allowed;
@@ -83,6 +89,51 @@
   align-items: center;
   color: var(--color-text-muted);
   pointer-events: none;
+}
+
+/* `wrapValue`: the chosen label is drawn over the select, which grows with it. */
+.wrapValue {
+  display: grid;
+}
+
+.wrapValue > .select,
+.value {
+  grid-area: 1 / 1;
+}
+
+.wrapValue > .select {
+  block-size: 100%;
+  color: transparent;
+}
+
+/* The open list keeps its text where the options take the select's colour. */
+.wrapValue > .select > option {
+  color: var(--color-text);
+}
+
+.value {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+  min-block-size: var(--control-height);
+  padding: var(--space-adjacent)
+    calc(var(--space-group) + var(--icon-size) + var(--space-inline))
+    var(--space-adjacent) var(--space-group);
+  border: var(--border-width) solid transparent;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+
+.select:disabled ~ .value {
+  opacity: var(--opacity-disabled);
+}
+
+/* Forced colours paint the select's own text: the drawn one would double it. */
+@media (forced-colors: active) {
+  .value {
+    visibility: hidden;
+  }
 }
 
 .select:disabled + .arrow,

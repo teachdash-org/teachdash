@@ -3,7 +3,8 @@ import { Outlet } from 'react-router'
 import styles from './PublicFrame.module.css'
 import { UiLanguageSelect } from './UiLanguageSelect'
 
-// The band above login and set-password: the wordmark and the interface language select.
+// The band above the public pages (login, forgot-password, set-password, join and
+// verify-email): the wordmark and the interface language select.
 // A layout route, so it stays while the page shows its loading text or startup error.
 export function PublicFrame() {
   const { t } = useTranslation()

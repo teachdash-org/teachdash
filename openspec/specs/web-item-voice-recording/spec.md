@@ -12,16 +12,16 @@ results.
 
 ### Requirement: R1 The teacher adds a Voice recording item, edits its task, text and time limit, and previews it
 
-The client SHALL register the type `voice-recording` (eighteenth entry, appended last; group "Recorded answers"). Its Editor SHALL hold "Task" (Markdown, required), "Text to read aloud (optional)" and "Time limit in seconds" (a whole number 1 to 180, "up to 3 minutes"), emit `{prompt, text?, timeLimitSeconds}`, and show a client check and a 400 at `payload.prompt|text|timeLimitSeconds`. "How students see it" SHALL show the prompt, the text, the limit and a disabled "Record" with a note.
+The client SHALL register the type `voice-recording` (eighteenth entry; group "Recorded answers", first). Its Editor SHALL hold "Task" (Markdown, required), "Text to read aloud (optional)" and "Time limit in seconds" (a whole number 1 to 180, "up to 3 minutes"), emit `{prompt, text?, timeLimitSeconds}`, and show a client check and a 400 at `payload.prompt|text|timeLimitSeconds`. "How students see it" SHALL show the prompt, the text, the limit and a disabled "Record" with a note.
 
 #### Scenario: web-item-voice-recording/R1-S1 The registry entry of the type
 - **GIVEN** the application's registry (a unit test), the UI language `en` and in a second run `ru`
 - **WHEN** the entry of `voice-recording` is read, `initialPayload` is called with "en" and with "ru" (twice), and `outlineText` and `answerBody` are called
-- **THEN** it is the eighteenth entry (index 17, appended last), its names are the keys `items.types.voiceRecording.short`, `.full` and `.description` ("Voice", "Voice recording", "The student records the answer by voice."; «Голос», «Запись голоса», «Ученик записывает ответ голосом.») and its icon is the catalogue's `tVoiceRecording`
+- **THEN** it is the eighteenth entry (index 17), its names are the keys `items.types.voiceRecording.short`, `.full` and `.description` ("Voice", "Voice recording", "The student records the answer by voice."; «Голос», «Запись голоса», «Ученик записывает ответ голосом.») and its icon is the catalogue's `tVoiceRecording`
 - **AND** `initialPayload` returns a new object each call, `{"prompt": "Describe what students should record.", "timeLimitSeconds": 60}` in the first run and `{"prompt": "Опишите, что ученикам нужно записать.", "timeLimitSeconds": 60}` in the second, the prompt being in the UI language whatever `lang` is, with no `text` key
 - **AND** the entry has no `draftPayload` and no `draftFocus` (`image` stays the only entry with `draftFocus`, web-content-items R7-S18), and has `answerBody`, `check` and `AnswerResult`; `answerBody({"mediaId": "<uuid>"})` returns `{"mediaId": "<uuid>"}` and nothing else
 - **AND** `outlineText({"prompt": "\n\nFirst line\nSecond line", "timeLimitSeconds": 60})` returns "First line" (the first non-blank line as written, blank by the shared `isBlank`, no Markdown stripping) and `""` for a blank or non-string prompt and for `null`, and never throws
-- **AND** the picker lists it under the group label "Recorded answers" («Ответ записью») as its only entry and as the last entry of the picker, and a pick creates it at once (web-content-items R2-S32)
+- **AND** the picker lists it under the group label "Recorded answers" («Ответ записью») as its first entry (web-item-photo-answer R1 adds the second), and a pick creates it at once (web-content-items R2-S32)
 
 #### Scenario: web-item-voice-recording/R1-S2 `project` gives the student's content and drops what a student cannot use
 - **GIVEN** the entry's `project` (a unit test) and the payloads `{"prompt": "Read.", "text": "The cat sat.", "timeLimitSeconds": 90}`, `{"prompt": "Read.", "text": "  \n ", "timeLimitSeconds": 60}`, `{"prompt": 5, "timeLimitSeconds": 0}`, `{"prompt": "Read.", "timeLimitSeconds": 181}`, `{"prompt": "Read.", "timeLimitSeconds": "60"}` and `null`

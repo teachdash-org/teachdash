@@ -1,5 +1,6 @@
 package com.teachdash.accounts.persistence;
 
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -73,7 +74,13 @@ public interface UserRepository extends CrudRepository<User, UUID> {
 	@Query("update users set native_language = :nativeLanguage where id = :id")
 	void updateNativeLanguage(@Param("id") UUID id, @Param("nativeLanguage") String nativeLanguage);
 
+	/** The new address is not proven yet, so the mark is cleared. */
 	@Modifying
-	@Query("update users set email = :email where id = :id")
+	@Query("update users set email = :email, email_verified_at = null where id = :id")
 	void updateEmail(@Param("id") UUID id, @Param("email") String email);
+
+	/** Records that the account's address was proven; an earlier time is kept. */
+	@Modifying
+	@Query("update users set email_verified_at = :at where id = :id and email_verified_at is null")
+	void markEmailVerified(@Param("id") UUID id, @Param("at") Instant at);
 }

@@ -1,0 +1,68 @@
+/* One tile of the photo list: the thumbnail frame over "Photo n" (600), one status line and the
+   buttons, `--space-adjacent` apart. The tile grows downward with a long message or a long
+   Russian label; its row height is its own (the grid aligns to the start). */
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-adjacent);
+  min-inline-size: 0;
+}
+
+.name {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: var(--weight-strong);
+  line-height: var(--line-height);
+  overflow-wrap: anywhere;
+}
+
+/* The status words are tertiary: small and muted, with their icon beside them. */
+.status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-inline);
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  line-height: var(--line-height-small);
+  overflow-wrap: anywhere;
+}
+
+.status svg {
+  flex: none;
+}
+
+.busy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-adjacent);
+  min-inline-size: 0;
+}
+
+/* The bar, its percent and the quiet "Cancel" in one wrapping row: the bar grows, the percent and
+   "Cancel" keep their width, and "Cancel" wraps under the bar on a narrow tile. The numbers are
+   tabular so the row stays steady. */
+.progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-group);
+}
+
+.progress > progress {
+  flex: 1 1 calc(1.5 * var(--space-block));
+  min-inline-size: 0;
+}
+
+.cancel {
+  flex: none;
+}
+
+.percent {
+  flex: none;
+  min-inline-size: 4ch;
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  line-height: var(--line-height-small);
+  font-variant-numeric: tabular-nums;
+}

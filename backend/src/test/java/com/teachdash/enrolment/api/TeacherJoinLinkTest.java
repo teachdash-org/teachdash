@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test;
 
 import io.restassured.response.Response;
 
+import com.teachdash.enrolment.support.PendingRegistrations;
 import com.teachdash.support.ApiTest;
 import com.teachdash.support.TestClient;
 
@@ -131,7 +132,7 @@ class TeacherJoinLinkTest extends ApiTest {
 		TestClient a = loggedInAs("a@example.com");
 		TestClient b = loggedInAs("b@example.com");
 
-		// when each teacher views their link, and a visitor joins through teacher B's link
+		// when each teacher views their link, and a visitor joins through teacher B's link and uses the verification link
 		var viewA = a.get(LINK);
 		var viewB = b.get(LINK);
 		var join = newClient().post(JOIN, Map.of(
@@ -141,14 +142,17 @@ class TeacherJoinLinkTest extends ApiTest {
 				"timeZone", "UTC",
 				"nativeLanguage", "en",
 				"password", "new-password-1"));
+		var verification = newClient().post(PendingRegistrations.VERIFY,
+				Map.of("token", PendingRegistrations.verifyToken(join)));
 
 		// then the two links differ
 		viewA.then().statusCode(200).body("link", equalTo(urlOf(tokenA)));
 		viewB.then().statusCode(200).body("link", equalTo(urlOf(tokenB)));
 		assertNotEquals(viewA.<String>path("link"), viewB.<String>path("link"));
 		// and the new student is in teacher B's list and not in teacher A's
-		join.then().statusCode(201);
-		b.get(STUDENTS).then().statusCode(200).body("items.id", contains(join.<String>path("studentId")));
+		join.then().statusCode(202);
+		verification.then().statusCode(201);
+		b.get(STUDENTS).then().statusCode(200).body("items.id", contains(verification.<String>path("id")));
 		a.get(STUDENTS).then().statusCode(200).body("items", empty());
 	}
 

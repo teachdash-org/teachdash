@@ -4,6 +4,7 @@ import {
   createStudent,
   createTeacherWithJoinLink,
   goToProfile,
+  linkPath,
   loginInUi,
 } from './accounts'
 import { settle } from './layout'
@@ -39,11 +40,15 @@ test('[web-auth/R7-S1] A visitor joins with a real link and lands in the student
   await page.getByRole('button', { name: en.join.submit }).click()
 
   // then
+  // no mail on the local stack: the notice shows the link the mail would hold
+  const verifyLink = page.getByText(/\/verify-email#token=/)
+  await expect(verifyLink, 'the notice shows the verifyLink').toBeVisible()
+  await page.goto(linkPath(await verifyLink.innerText()))
   await expect(page).toHaveURL(/\/student$/)
   await expect(
     page.getByText(en.join.joined.replace('{{teacher}}', teacher.name)),
   ).toBeVisible()
-  // the pressed submit is gone: focus is on the cabinet title (design.md A11y)
+  // the verification page hands over with focus on the cabinet title
   await expect(
     page.getByRole('heading', { level: 1, name: en.cabinet.student }),
   ).toBeFocused()

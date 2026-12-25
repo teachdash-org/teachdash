@@ -331,7 +331,7 @@ The picker SHALL list "Gap fill with a word box" after "List choice" in the grou
 - **WHEN** the teacher presses "Add item"
 - **THEN** the group "Gaps" («Пропуски») lists "Gap fill with a word box" (600, with the muted line "The student fills the gaps from a box of words.", Russian «Пропуски со списком слов» with «Ученик заполняет пропуски словами из набора.») after "List choice", each a native button with its type icon, `tWordBox` for this entry (the existing icon of R1-S7); the other groups and their entries are as web-content-items R2-S2 says
 - **AND** at 360 CSS px the inline panel has no horizontal scroll and no clipped name or description in either language, and a pick of "Gap fill with a word box" opens the draft of R1-S5 and sends nothing
-- **AND** the Tab order through the picker is that of web-content-items R2-S20, the entry coming after "List choice" and before "Multiple choice", the last entry being "Voice recording"
+- **AND** the Tab order through the picker is that of web-content-items R2-S20, the entry coming after "List choice" and before "Multiple choice"
 
 #### Scenario: web-item-word-box/R4-S2 The preview follows the typed item and keeps the placements while the received box is unchanged
 - **GIVEN** a selected word-box item with the payload of R2-S1, in the editor at 80rem and wider (a component test, the preview delay passed), with "dog" placed in the first gap in the preview

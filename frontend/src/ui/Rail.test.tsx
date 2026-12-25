@@ -35,7 +35,7 @@ afterEach(async () => {
   await setUiLanguage('en')
 })
 
-// Stand-in links: the real role lists are too short for "More".
+// Stand-in links: what "More" does must not move when a role's list does.
 const link = (to: string, label: string, icon: IconName): RoleItem => ({
   to,
   icon,

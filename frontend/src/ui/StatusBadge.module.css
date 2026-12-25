@@ -14,6 +14,16 @@
   align-self: baseline;
 }
 
+/* For a badge on a line of text: it sits on the baseline of its text, not of the icon,
+   which stays centred. */
+.alignBaseline {
+  align-items: baseline;
+}
+
+.alignBaseline > svg {
+  align-self: center;
+}
+
 @media (max-width: 63.999rem) {
   .wrapLabelOnNarrow {
     max-inline-size: 100%;

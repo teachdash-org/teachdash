@@ -90,7 +90,7 @@ const roleItems: Record<User['role'], RoleItem[]> = {
       to: '/student/vocabulary',
       icon: 'book',
       label: 'rail.dictionary',
-      current: [{ path: '/student/vocabulary', end: true }],
+      current: [{ path: '/student/vocabulary', end: false }],
     },
   ],
 }

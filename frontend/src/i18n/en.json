@@ -113,7 +113,8 @@
     "password": "Password",
     "submit": "Sign in",
     "submitting": "Signing in…",
-    "linkHint": "No password, or forgot it? Ask your teacher or administrator for a new link.",
+    "forgotPassword": "Forgot password?",
+    "linkHint": "Use “Forgot password?” to get a link by email. If the email does not arrive, ask your teacher or administrator for a new link.",
     "sessionEnded": "Your session has ended. Please sign in again.",
     "unreachable": "The server cannot be reached."
   },
@@ -138,6 +139,14 @@
     "mismatch": "The passwords do not match.",
     "tooShort": "The password must be at least 8 characters.",
     "tooLong": "The password is too long (at most 72 bytes)."
+  },
+  "forgotPassword": {
+    "title": "Reset your password",
+    "intro": "Enter your account email to get a link for a new password.",
+    "submit": "Send link",
+    "submitting": "Sending…",
+    "sent": "If this address has an account, a link is on its way.",
+    "sentTo": "Address: {{email}}"
   },
   "setPassword": {
     "title": "Set your password",
@@ -287,7 +296,43 @@
       "gone": "This word no longer exists.",
       "courseGone": "This course is no longer available.",
       "courseRequired": "Choose a course."
-    }
+    },
+    "practice": {
+      "action": "Practise",
+      "hint": "Add a word to start practising.",
+      "title": "Practice",
+      "back": "Back: Dictionary",
+      "mode": "Mode",
+      "choose": "Choose the translation",
+      "type": "Type the word",
+      "languages": "Languages",
+      "pair_one": "{{pair}} ({{count, number}} word, {{learned, number}} learned)",
+      "pair_other": "{{pair}} ({{count, number}} words, {{learned, number}} learned)",
+      "start": "Start",
+      "empty": "No words to practise yet.",
+      "openDictionary": "Open the dictionary",
+      "allLearned": "All words learned.",
+      "chooseHint": "Add at least 4 words with different translations.",
+      "loadFailed": "Your practice could not be loaded.",
+      "progress": "{{n}} of {{total}}",
+      "answer": "Your answer",
+      "check": "Check",
+      "checking": "Checking…",
+      "typeWord": "Type the word.",
+      "expected": "Expected: {{word}}",
+      "learnedNow": "Learned!",
+      "next": "Next",
+      "end": "End session",
+      "skipped": "The previous word was deleted, so it was skipped.",
+      "score": "{{right, number}} of {{total, number}} correct",
+      "learnedList": "Learned in this session",
+      "missed": "Missed words",
+      "again": "Practise again",
+      "toDictionary": "Back to the dictionary"
+    },
+    "learned": "Learned",
+    "learnedProgress": "{{n}} of 3",
+    "learnedPractice": "Practice:"
   },
   "homework": {
     "status": {
@@ -838,7 +883,8 @@
     "placeholder": {
       "theory": "Theory text goes here.",
       "free-text": "Write the task for students here.",
-      "voice-recording": "Describe what students should record."
+      "voice-recording": "Describe what students should record.",
+      "photo-answer": "Describe what students should photograph."
     },
     "editor": {
       "label": "Item",
@@ -1722,6 +1768,69 @@
       },
       "result": {
         "sent": "Sent recording"
+      }
+    },
+    "photoAnswer": {
+      "promptLabel": "Task",
+      "maxPhotosLabel": "Number of photos",
+      "maxPhotosHint": "The most photos a student can send, from {{min, number}} to {{max, number}}.",
+      "errors": {
+        "prompt": {
+          "REQUIRED": "Enter the task.",
+          "TOO_LONG": "The task is longer than {{max, number}} characters. Shorten it."
+        },
+        "maxPhotos": {
+          "REQUIRED": "Choose the number of photos.",
+          "INVALID_FORMAT": "Choose a number of photos from {{min, number}} to {{max, number}}."
+        },
+        "unsupported": "This file cannot be read as a photo. Remove it and choose a JPEG, PNG or WebP file.",
+        "tooLarge": "This photo is larger than {{limit}}. Remove it and choose a smaller one.",
+        "tooLargeNoLimit": "This photo is too large. Remove it and choose a smaller one.",
+        "quota": "There is no space left for your answer files. Tell your teacher.",
+        "network": "The connection was lost. The photo was not uploaded. Press “{{retry}}”.",
+        "generic": "The photo could not be uploaded. Press “{{retry}}”.",
+        "invalid": "This photo is no longer valid. Remove it and add it again.",
+        "loadFailed": "This photo could not be shown."
+      },
+      "view": {
+        "previewButton": "Take or choose a photo",
+        "take": "Take a photo",
+        "choose": "Choose from device",
+        "count": "Photos: {{n, number}} of {{max, number}}",
+        "limitReached": "You added the most photos this item allows. Remove one to add another.",
+        "extra_one": "{{count}} photo was added. The other files did not fit.",
+        "extra_other": "{{count}} photos were added. The other files did not fit.",
+        "overLimit_one": "The teacher lowered the number of photos. Remove {{count}} photo to send again.",
+        "overLimit_other": "The teacher lowered the number of photos. Remove {{count}} photos to send again."
+      },
+      "tile": {
+        "name": "Photo {{n}}",
+        "preparing": "Preparing photo {{n}}…",
+        "uploading": "Uploading photo {{n}}…",
+        "progress": "Upload progress: photo {{n}}",
+        "uploaded": "Uploaded",
+        "remove": "Remove photo",
+        "removeNamed": "Remove photo {{n}} of {{total}}",
+        "cancelNamed": "Cancel: photo {{n}}",
+        "retryNamed": "Try again: photo {{n}}"
+      },
+      "answerErrors": {
+        "REQUIRED": "Add at least one photo, then send.",
+        "BUSY": "Wait until every photo is uploaded, then send.",
+        "FAILED": "Some photos were not uploaded. Try again or remove them, then send.",
+        "FAILED_FINAL": "Some photos cannot be uploaded. Remove them, then send."
+      },
+      "announce": {
+        "added_one": "{{count}} photo added.",
+        "added_other": "{{count}} photos added.",
+        "limit": "Photo limit reached.",
+        "removed": "Photo removed. {{n}} of {{max}} photos.",
+        "allUploaded": "All photos are uploaded.",
+        "failed": "Photo {{n}} was not uploaded."
+      },
+      "result": {
+        "label": "Sent photos",
+        "open": "Photo {{n}} of {{total}}: open full size (opens in a new tab)"
       }
     },
     "link": {

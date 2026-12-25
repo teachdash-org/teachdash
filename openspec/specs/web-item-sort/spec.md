@@ -368,7 +368,7 @@ The picker SHALL list "Sorting into columns" after "Ordering" in the group "Orde
 - **WHEN** the teacher presses "Add item"
 - **THEN** the group "Order and match" («Порядок и соответствие») lists "Sorting into columns" (600, with the muted line "The student sorts words into columns.", Russian «Сортировка по столбцам» with «Ученик раскладывает слова по столбцам.») after "Ordering", each a native button with its type icon, `tSort` for "Sorting into columns"; the groups before it and their entries are as web-content-items R2-S2 says, "Questions" with its four entries
 - **AND** at 360 CSS px the inline panel has no horizontal scroll and no clipped name or description in either language, and a pick of "Sorting into columns" opens the draft of R1-S5 and sends nothing
-- **AND** the Tab order through the picker is that of web-content-items R2-S20, the entry after "Sorting into columns" being "Picture labels" and the last entry "Voice recording"
+- **AND** the Tab order through the picker is that of web-content-items R2-S20, the entry after "Sorting into columns" being "Picture labels"
 
 #### Scenario: web-item-sort/R4-S2 The preview follows the typed columns and keeps the placements while the words are unchanged
 - **GIVEN** a selected sort item with the columns of R2-S1, in the editor at 80rem and wider (a component test, the preview delay passed), with "cat" placed in the first column in the preview

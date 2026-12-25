@@ -1121,6 +1121,7 @@ function LessonView({
   // The reveal rule of the part heads (R9-S16 to R9-S29): S is the part of the selected item.
   const reveal = useRevealedParts({
     wide,
+    selectedItemId,
     selectedPartId:
       selection?.kind === 'found'
         ? selection.partId
@@ -3434,14 +3435,11 @@ function LessonView({
                       partId={part.id}
                       // A part with no items, or whose items are loading or failed, always
                       // shows its actions (R9-S18 to R9-S20).
-                      revealed={
-                        !selecting &&
-                        reveal.isRevealed(
-                          part.id,
-                          partItems.status !== 'ready' ||
-                            partItems.items.length === 0,
-                        )
-                      }
+                      revealed={reveal.isRevealed(
+                        part.id,
+                        partItems.status !== 'ready' ||
+                          partItems.items.length === 0,
+                      )}
                       busy={partItems.status === 'loading'}
                       body={
                         partItems.status === 'loading' ? (
@@ -3558,63 +3556,70 @@ function LessonView({
                         }
                       }}
                       deleteAction={
-                        <Button
-                          ref={button('delete')}
-                          variant="muted"
-                          ariaLabel={t('parts.delete.actionFor', {
-                            title: part.title,
-                          })}
-                          onClick={(event) => {
-                            if (moveLocked()) return
-                            // A dialog takes focus off the part: the head stays (R9-S35).
-                            reveal.markAction(part.id)
-                            setStatus(undefined)
-                            setDeleting({ part, opener: event.currentTarget })
-                          }}
-                        >
-                          {t('parts.delete.action')}
-                        </Button>
-                      }
-                      actions={
-                        <>
+                        selecting ? undefined : (
                           <Button
-                            ref={button('rename')}
+                            ref={button('delete')}
                             variant="muted"
-                            ariaLabel={t('parts.rename.actionFor', {
+                            ariaLabel={t('parts.delete.actionFor', {
                               title: part.title,
                             })}
                             onClick={(event) => {
                               if (moveLocked()) return
+                              // A dialog takes focus off the part: the head stays (R9-S35).
                               reveal.markAction(part.id)
                               setStatus(undefined)
-                              setRenaming({ part, opener: event.currentTarget })
+                              setDeleting({ part, opener: event.currentTarget })
                             }}
                           >
-                            {t('parts.rename.action')}
+                            {t('parts.delete.action')}
                           </Button>
-                          <Button
-                            ref={button('up')}
-                            variant="muted"
-                            disabled={index === 0}
-                            ariaLabel={t('parts.move.upFor', {
-                              title: part.title,
-                            })}
-                            onClick={() => void onMove(part, 'up')}
-                          >
-                            {t('parts.move.up')}
-                          </Button>
-                          <Button
-                            ref={button('down')}
-                            variant="muted"
-                            disabled={index === parts.length - 1}
-                            ariaLabel={t('parts.move.downFor', {
-                              title: part.title,
-                            })}
-                            onClick={() => void onMove(part, 'down')}
-                          >
-                            {t('parts.move.down')}
-                          </Button>
-                        </>
+                        )
+                      }
+                      actions={
+                        selecting ? undefined : (
+                          <>
+                            <Button
+                              ref={button('rename')}
+                              variant="muted"
+                              ariaLabel={t('parts.rename.actionFor', {
+                                title: part.title,
+                              })}
+                              onClick={(event) => {
+                                if (moveLocked()) return
+                                reveal.markAction(part.id)
+                                setStatus(undefined)
+                                setRenaming({
+                                  part,
+                                  opener: event.currentTarget,
+                                })
+                              }}
+                            >
+                              {t('parts.rename.action')}
+                            </Button>
+                            <Button
+                              ref={button('up')}
+                              variant="muted"
+                              disabled={index === 0}
+                              ariaLabel={t('parts.move.upFor', {
+                                title: part.title,
+                              })}
+                              onClick={() => void onMove(part, 'up')}
+                            >
+                              {t('parts.move.up')}
+                            </Button>
+                            <Button
+                              ref={button('down')}
+                              variant="muted"
+                              disabled={index === parts.length - 1}
+                              ariaLabel={t('parts.move.downFor', {
+                                title: part.title,
+                              })}
+                              onClick={() => void onMove(part, 'down')}
+                            >
+                              {t('parts.move.down')}
+                            </Button>
+                          </>
+                        )
                       }
                     />
                   )

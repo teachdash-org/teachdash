@@ -15,7 +15,8 @@ import org.springframework.stereotype.Component;
  * <p>
  * The guard reads only the configured APP_BASE_URL, not how the server is reached. A response-mode instance made
  * reachable from other machines (changed port mapping, reverse proxy, tunnel) still starts and hands out set-password
- * links in responses, so response mode must never be reachable from other machines.
+ * and reset links, and the email verification link of a visitor's join, in responses, so response mode must never be
+ * reachable from other machines.
  */
 @Component
 public class MailDeliveryGuard {

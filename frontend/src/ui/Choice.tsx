@@ -13,6 +13,7 @@ type InputProps = {
   // Marks the input `aria-invalid="true"`; false or absent leaves the attribute off. It has no
   // style of its own: the message of the row carries the look.
   invalid?: boolean
+  disabled?: boolean
 }
 
 // The bare form: the native radio or checkbox in its look (the box size, the accent), with no
@@ -27,7 +28,7 @@ export function ChoiceInput({
   invalid,
   ariaLabel,
   disabled,
-}: InputProps & { ariaLabel?: string; disabled?: boolean }) {
+}: InputProps & { ariaLabel?: string }) {
   return (
     <input
       ref={inputRef}

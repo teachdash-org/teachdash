@@ -8,7 +8,7 @@ import { Rail, type RoleItem } from '../../src/ui/Rail'
 import { useIsWide } from '../../src/ui/useIsWide'
 import i18n from './railI18n'
 
-// The real role lists are too short for "More", so the fixture passes five links of its own,
+// The fixture passes five links of its own, so it does not move when a role's list does,
 // with existing copy. The two bar links carry the longest current rail labels.
 function link(to: string, icon: RoleItem['icon'], label: string): RoleItem {
   return { to, icon, label, current: [{ path: to, end: false }] }

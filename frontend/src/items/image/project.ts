@@ -12,7 +12,8 @@ export type ImagePayload = {
 // texts, each only when it is not blank. `{}` when there is no usable image.
 export type ImageContent = { url?: string; caption?: string; alt?: string }
 
-const CANONICAL_UUID =
+// A canonical lowercase UUID: the only form of a media id the views trust.
+export const CANONICAL_UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 export const mediaUrl = (mediaId: string) => `/api/media/${mediaId}`

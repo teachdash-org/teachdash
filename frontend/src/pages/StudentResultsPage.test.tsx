@@ -431,7 +431,7 @@ test("[web-course-students/R6-S4] An item with no title takes the type's catalog
   backend({
     [paths.answers]: () =>
       Response.json([
-        entry('a', 'photo-answer', null, { result: 'unchecked' }),
+        entry('a', 'video', null, { result: 'unchecked' }),
         entry('b', 'free-text', '', { result: 'unchecked', answer: 'A text' }),
         entry('c', 'x-unknown', null, { result: 'unchecked' }),
         entry('d', 'free-text', 'Describe your room', {
@@ -441,9 +441,9 @@ test("[web-course-students/R6-S4] An item with no title takes the type's catalog
       ]),
   })
   open()
-  await screen.findByRole('heading', { level: 2, name: 'Photo answer' })
+  await screen.findByRole('heading', { level: 2, name: 'Video' })
   expect(h2s()).toEqual([
-    'Photo answer',
+    'Video',
     'Written answer',
     'Other item',
     'Describe your room',
@@ -463,18 +463,14 @@ test('[web-course-students/R6-S4] In Russian the catalogue names are Russian', a
     languages: () => Response.json([{ code: 'ru', content: false }]),
     [paths.answers]: () =>
       Response.json([
-        entry('a', 'photo-answer', null, { result: 'unchecked' }),
+        entry('a', 'video', null, { result: 'unchecked' }),
         entry('b', 'free-text', '', { result: 'unchecked', answer: 'A text' }),
         entry('c', 'x-unknown', null, { result: 'unchecked' }),
       ]),
   })
   open()
-  await screen.findByRole('heading', { level: 2, name: 'Ответ фотографией' })
-  expect(h2s()).toEqual([
-    'Ответ фотографией',
-    'Письменный ответ',
-    'Другой элемент',
-  ])
+  await screen.findByRole('heading', { level: 2, name: 'Видео' })
+  expect(h2s()).toEqual(['Видео', 'Письменный ответ', 'Другой элемент'])
   expect(
     screen.getByRole('group', { name: ru.items.freeText.result.sent })
       .textContent,

@@ -485,7 +485,7 @@ With the UI language `ru` the course page, its dialogs and its messages SHALL sh
 
 ### Requirement: R9 The lesson page and the lesson tree
 
-The lesson page SHALL list parts by position under the `h1` beside the tree. A missing lesson or 404 SHALL give not-found. It SHALL show loading, empty, load-failed states and "Add part" once loaded. The tree SHALL be there from 80rem, a drawer from 64rem, absent below, with a back button to the course. Part heads SHALL show count and actions by the reveal rule. Link state titles and parts SHALL count only for their writer. Select mode (web-homework R1) hides "Add part" and part actions.
+The lesson page SHALL list parts by position under the `h1`. A missing lesson or 404 SHALL give not-found. It SHALL show loading, empty and load-failed states, and "Add part" once loaded. The tree SHALL be in place from 80rem, a drawer from 64rem, absent below (back button). Part heads SHALL show counts, and actions by the reveal rule, hidden ones keeping their space. Link state titles and parts SHALL count only for their writer. Select mode (web-homework R1) hides "Add part" and part actions.
 
 #### Scenario: web-content-structure/R9-S1 A lesson title opens the lesson page
 - **GIVEN** a logged-in teacher on `/teacher/courses/c1` with the lesson "Greetings" (id `l1`), at 64rem and wider
@@ -600,8 +600,9 @@ The lesson page SHALL list parts by position under the `h1` beside the tree. A m
 #### Scenario: web-content-structure/R9-S17 A part head that is not revealed shows only its name and count
 - **GIVEN** the same lesson, and the head of "Dialogues" with items, no selected item in it, no keyboard focus in it and not the part of the last action
 - **WHEN** the lesson page is shown at 80rem and wider
-- **THEN** the head of "Dialogues" shows the name line with the `h2` and the count "2 items", without "Delete", and no second line
-- **AND** the four buttons are not rendered (not just transparent): they are not in the accessibility tree and not in the tab order, and the gap they left is not kept
+- **THEN** the head of "Dialogues" shows the name line with the `h2` and the count "2 items"; "Delete" and the second line are not visible, and each keeps its space
+- **AND** the four buttons are not visible, not in the accessibility tree, not in the tab order and cannot be pressed: a press where one of them would be opens nothing and sends no request
+- **AND** the head is as tall, and its rows are at the same place, as when it shows its actions
 
 #### Scenario: web-content-structure/R9-S18 An empty part always shows its actions
 - **GIVEN** a part whose items have loaded and are none, with no item selected, no keyboard focus in it and not the part of the last action, at 80rem and wider
@@ -626,6 +627,7 @@ The lesson page SHALL list parts by position under the `h1` beside the tree. A m
 - **WHEN** the outline is shown
 - **THEN** every head shows the name line with "Delete" at the right of the first line and the second line with "Rename", "Up" and "Down", wrapping to a second line when they do not fit, and the count beside the name
 - **AND** the heads never change with selection, focus or action (the editor is another view), and the page has no horizontal scroll
+- **AND** every head keeps its height and place, and each enabled button of every head is reached by Tab and activates on a tap
 
 #### Scenario: web-content-structure/R9-S22 The part holding the selected item shows its actions
 - **GIVEN** three parts with items and no item selected, at 80rem and wider, with the heads of all three hidden (R9-S17)
@@ -659,14 +661,15 @@ The lesson page SHALL list parts by position under the `h1` beside the tree. A m
 - **GIVEN** the first part shown as the part of the last action and nothing selected or focused in it
 - **WHEN** the teacher adds an item to the second part
 - **THEN** the head of the second part is shown (last action and selected), and the head of the first part is hidden again
-- **AND** the row or entry the teacher acted from stays within 1 CSS px of where it was (the scroll compensation of R9-S30 applies to this change of lines above it too)
+- **AND** every part head, and every row and "Add item" above the new item, stays within 1 CSS px of where it was, and the window scroll does not change
 
 #### Scenario: web-content-structure/R9-S28 A mouse down never adds an action line
 - **GIVEN** three parts with items, the heads hidden, no item selected, at 80rem and wider
-- **WHEN** the teacher presses the mouse button down on a row of the second part and holds it, and on release
-- **THEN** while the button is down the head of the second part stays hidden and no line moves
+- **WHEN** the teacher presses the mouse button down on a row of the second part and holds it, and on release; in a further run the head of the first part is shown only by keyboard focus on its row when the button goes down
+- **THEN** while the button is down the head of the second part stays hidden and no part head or row moves
 - **AND** on release the click selects the item and the head is shown by the selection (R9-S22), not by the mouse down
 - **AND** a mouse down on a part's name heading or on blank space adds no action line either
+- **AND** in the further run the first part's head stays shown while the button is down, although focus has left it, and is hidden after the click, with no part head or row moving
 
 #### Scenario: web-content-structure/R9-S29 At most three parts show their actions
 - **GIVEN** five parts with items at 80rem and wider: an item selected in the first, keyboard focus in the second, the last action done in the third, and a sixth part that is empty
@@ -675,20 +678,23 @@ The lesson page SHALL list parts by position under the `h1` beside the tree. A m
 - **AND** when the three sources name only two parts, only those two show
 
 #### Scenario: web-content-structure/R9-S30 Choosing a row keeps it under the pointer when action lines go
-- **GIVEN** the outline scrolled so that a row of the third part is under the pointer, the head of the first part shown by an earlier selection (two action lines above it), with enough content below and above the row for the scroll to move by the removed height (the limits are R9-S38)
+- **GIVEN** the outline scrolled so that a row of the third part is under the pointer, the head of the first part shown by an earlier selection (its action lines visible above the row)
 - **WHEN** the teacher clicks that row, which selects it and hides the first part's lines, and in a second run focuses the row by Tab and presses Enter, and in a third run Space
-- **THEN** in every run the row's top edge is within 1 CSS px of where it was before the activation, because the window's scroll is adjusted after the layout change and before the next paint
+- **THEN** in every run the first part's lines are hidden, the third part's are shown, and the row's top edge stays within 1 CSS px of where it was before the activation, at every frame
+- **AND** no part head and no row moves, and the window scroll does not change
 
 #### Scenario: web-content-structure/R9-S31 Choosing a row keeps it under the pointer when its own part's lines appear
 - **GIVEN** the head of the third part hidden and a row of that part under the pointer
 - **WHEN** the teacher clicks that row, which reveals the part's two action lines above it
-- **THEN** the row's top edge is within 1 CSS px of where it was before the click
+- **THEN** the row's top edge stays within 1 CSS px of where it was before the click, at every frame
+- **AND** no part head and no row moves, and the window scroll does not change
 - **AND** Enter and Space are not run here: a keyboard focus on the row has already revealed the head (R9-S32), so they are covered by R9-S30
 
 #### Scenario: web-content-structure/R9-S32 Tabbing into a hidden part keeps the focused row in view
 - **GIVEN** the head of a part hidden and focus on the last control of the part above it
 - **WHEN** the teacher presses Tab into the part's first row, which reveals its head above the row
-- **THEN** the row's top edge is within 1 CSS px of where it was, so the focused row does not jump down
+- **THEN** the row's top edge is within 1 CSS px of where it was, at every frame, so the focused row does not jump down
+- **AND** no part head and no row moves, and the window scroll does not change
 
 #### Scenario: web-content-structure/R9-S33 Tab order across parts skips hidden actions
 - **GIVEN** three parts with items, the second selected, the others hidden, and the first part's last row focused
@@ -713,14 +719,15 @@ The lesson page SHALL list parts by position under the `h1` beside the tree. A m
 - **AND** once focus moves to another part the head stays shown until an action is done in another part (R9-S27)
 
 #### Scenario: web-content-structure/R9-S37 Tab out of a revealed part keeps the focused row where it was
-- **GIVEN** three parts with items, the heads hidden, the second part's head revealed only by keyboard focus on its "Add item", enough content below and above for the scroll to move by the removed height
+- **GIVEN** three parts with items, the heads hidden, the second part's head revealed only by keyboard focus on its "Add item"
 - **WHEN** the teacher presses Tab, so focus enters the third part's first row, which hides the lines of the second part above it, and in a second run presses Shift+Tab back
-- **THEN** in both runs the focused row's top edge is within 1 CSS px of where it was before the key
+- **THEN** in both runs the focused control's top edge is within 1 CSS px of where it was before the key, at every frame
+- **AND** no part head and no row moves, and the window scroll does not change
 
 #### Scenario: web-content-structure/R9-S38 At the end of the document the compensation is limited by the scroll range
-- **GIVEN** a click on a row of the last part, with fewer CSS px of content below the row than the height of the lines that go, or the window scrolled to 0 with lines that appear above the row
-- **WHEN** the lines are removed or added
-- **THEN** the window scroll is adjusted as far as the document allows (the browser clamps it to the scroll range), and the row moves by the remaining shortfall at most
+- **GIVEN** the window scrolled to the end of the document with a row of the last part, whose head is hidden, under the pointer, and the head of an earlier part shown; in a second run the window scrolled to 0 and a row under the pointer in a part whose head is hidden
+- **WHEN** the teacher clicks the row, so that one part's lines are hidden and its own part's lines are shown
+- **THEN** in both runs the row's top edge stays within 1 CSS px of where it was, no part head and no row moves, and the window scroll does not change
 - **AND** the row stays in view and keeps its focus, and no error is shown
 
 #### Scenario: web-content-structure/R9-S39 The tree and the rail item follow the width
@@ -733,12 +740,14 @@ The lesson page SHALL list parts by position under the `h1` beside the tree. A m
 - **GIVEN** three parts with items, the heads hidden, no item selected, at 80rem and wider, and the head of the second part revealed only by keyboard focus (Tab into its first row), in every browser, also where a clicked button takes no focus (Safari)
 - **WHEN** the teacher moves the pointer to that head's "Rename" and clicks it, and in further runs clicks its "Delete" and its "Down"
 - **THEN** in every run the head stays rendered while the mouse button is down and the click activates the pressed button: "Rename" opens the rename dialog, "Delete" opens the delete dialog and "Down" moves the part
+- **AND** no part head and no row moves from the press to the click
 - **AND** from then on the head is held as the part of the last action, as in R9-S34 to R9-S36
+- **AND** in a further run the head of a part whose items are loading (R9-S19), with no focus or selection in it, has its "Delete" pressed and the items answer with items before the release: the head stays shown while the button is down, "Delete" does not move, and the click opens the delete dialog
 
 #### Scenario: web-content-structure/R9-S41 A pointer press on a keyboard-revealed head lands while another part's head goes at the top of the page
 - **GIVEN** three short parts with items at 64rem and wider (1280 CSS px) that fit the viewport, so the page is at the top and cannot scroll, no item selected, the first part renamed through its dialog so that its head is shown as the part of the last action (R9-S26), and the head of the second part revealed only by keyboard focus (Tab into its first row)
 - **WHEN** the teacher moves the pointer to the second part's "Rename" and clicks it, and in further runs clicks its "Delete" and its "Down"
-- **THEN** in every run the pressed button stays under the pointer while the mouse button is down, so it does not move away before the click lands, and the click activates it: "Rename" opens the rename dialog, "Delete" opens the delete dialog and "Down" moves the part
+- **THEN** in every run the pressed button stays under the pointer while the mouse button is down, no part head or row moves, the window stays at the top, the first part's head stays shown until the click, and the click activates the pressed button: "Rename" opens the rename dialog, "Delete" opens the delete dialog and "Down" moves the part
 - **AND** once the click has landed the second part is the part of the last action and the head of the first part is hidden again, as in R9-S27
 
 #### Scenario: web-content-structure/R9-S42 Titles written for another account are not shown
@@ -766,6 +775,44 @@ The lesson page SHALL list parts by position under the `h1` beside the tree. A m
 - **AND** in further runs the held request is instead the first Save of a draft answered 201, a Save of B answered 200 or 409 `VERSION_CONFLICT`, or a create answered 404 `NOT_FOUND`: no "Item added." or "Changes saved." is announced, the address stays (`?item=new` for the draft), no request is sent (no items list after the 409, no parts list after the 404) and focus stays on that link
 - **AND** in further runs it is a move of B answered 200 or 404 `NOT_FOUND`, or answered 200 before the 404 of the parts request with the items list request after it held: no move is announced, focus stays on that link and, in the runs where the move answers after the not-found state shows, `?item` stays and no request is sent
 - **AND** in further runs it is, on the part that holds B, the delete answered 204 or 404 `NOT_FOUND`, the rename answered 200 or 404 `NOT_FOUND`, or the move answered 200 or 404 `NOT_FOUND`, or it is the create of a part answered 201, each held when the parts request answers 404: nothing is announced, the address and `?item` stay, no request is sent and focus stays on that link
+
+#### Scenario: web-content-structure/R9-S45 Selecting an item and moving focus move nothing in the outline
+- **GIVEN** three parts with items, one part title long enough to wrap, no item selected, the window tall enough for the whole outline, in the UI language `en` and in a second run `ru`, each at 80rem and wider and at 64rem (1024 CSS px)
+- **WHEN** the teacher clicks a row of the second part, then a row of the third, then Tabs into the first part, chooses its row with Enter and in a further run with Space, and then Tabs out of the parts
+- **THEN** after every step each part head, row, "Add item" and "Add part" has the top edge and height it had at the start (within 1 CSS px)
+- **AND** the window scroll does not change
+
+#### Scenario: web-content-structure/R9-S46 A press below a head shown by keyboard focus lands its click
+- **GIVEN** three parts with items at 80rem and wider, no item selected, the page at scroll 0, and the head of the second part shown only by keyboard focus on its first row
+- **WHEN** the teacher presses the mouse button on a row of the third part and releases it, and in a further run on the "Add item" of the third part
+- **THEN** while the button is down no part head or row moves and the pressed control stays under the pointer
+- **AND** the click lands: in the first run `?item` names the pressed row, in the further run the item type picker of that part opens
+
+#### Scenario: web-content-structure/R9-S47 A press the page ignores keeps the head of the pressed button
+- **GIVEN** three parts with items at 80rem and wider, "Down" pressed on the first part with the position request held, and then the head of the third part shown only by keyboard focus on its first row
+- **WHEN** the teacher clicks that head's "Rename" with the mouse, in a browser that gives a clicked button focus
+- **THEN** no dialog opens and no request is sent, the head stays shown and focus is on the pressed "Rename", not on the page body
+- **AND** a head whose own button has focus stays shown, with or without a focus ring; once focus leaves it the head is hidden, since the ignored press marked no part as the last action
+- **AND** in a browser where a clicked button takes no focus (Safari) the click leaves focus on no control and the head is hidden, and no part head or row moves and the window scroll does not change
+
+#### Scenario: web-content-structure/R9-S48 A press that brings no click holds nothing
+- **GIVEN** three parts with items at 80rem and wider, no item selected, and the head of the second part shown only by keyboard focus on its first row
+- **WHEN** on a row of the third part, one per run, the teacher presses and releases the right button or the middle button; presses the primary button, moves the pointer away and releases it outside the row, or outside the window; or presses and the browser cancels the press or opens the context menu (Ctrl+click on macOS, a touch long press)
+- **THEN** in the right and middle button runs the press holds nothing: also while the button is down, no head is shown where the press takes focus off the second part's row (Chromium focuses the pressed row with no ring, Safari drops focus), and the second part's head alone is shown where the browser leaves focus on that row
+- **AND** in the other runs, within 1 second of the release, cancel or menu and with no further click or key, no head is shown where focus has left the second part's row (a mouse press in Chromium and Safari), and the second part's head alone is shown where focus is still on that row (a cancel or menu that moved no focus)
+- **AND** in every run no item is chosen, no dialog opens, no request is sent and no part head or row moves
+
+#### Scenario: web-content-structure/R9-S49 Choosing a row below a discarded draft row keeps it in place
+- **GIVEN** three parts with items at 80rem and wider, an untouched "Gap fill" draft open as the last row of the first part, and the outline scrolled so that a row of the third part is under the pointer, with room to scroll up and down
+- **WHEN** the teacher clicks that row, and in further runs focuses it by Tab and presses Enter or Space
+- **THEN** in every run no dialog opens, the draft and its row go, the chosen row is selected and keeps focus, and its top edge stays within 1 CSS px of where it was, at every frame
+- **AND** in further runs with the window at scroll 0, and at the end of the document, the window scroll is adjusted as far as the document allows, the row moves by the remaining shortfall at most, stays in view and keeps its focus, and no error is shown
+
+#### Scenario: web-content-structure/R9-S50 Part actions are reachable by touch and by keyboard from 64rem
+- **GIVEN** three parts with items, the heads hidden, no item selected, on a touch screen at 80rem and wider and in a second run at 64rem (1024 CSS px), and in a third run with a keyboard only
+- **WHEN** on touch the teacher taps a row of the second part and then that head's "Rename", closes the dialog and taps "Delete"; by keyboard Tabs into the first row of the third part, presses Shift+Tab up to "Rename" and presses Enter
+- **THEN** on touch the tap on the row shows that head's actions, and each tap on an action opens that part's dialog
+- **AND** by keyboard Shift+Tab reaches "Down" unless disabled, "Up" and "Rename" in turn, Enter opens the rename dialog, and focus returns to "Rename" when it closes
 
 ### Requirement: R10 Create a part
 
@@ -2110,3 +2157,72 @@ With the UI language `ru` the move dialog, its messages and the statuses SHALL s
 - **GIVEN** a lesson page at 200% browser zoom
 - **WHEN** the teacher opens the dialog, reaches the confirm step and moves the item to another lesson
 - **THEN** the page has no horizontal scroll and no control or text of the dialog, the status or the link is clipped
+
+### Requirement: R27 The lesson tree's spacing and rows
+
+In the lesson tree, in place and in the drawer, lesson rows SHALL be evenly spaced: one name-to-count distance, the chevron centred on the name's first line, space around a wrapped name and inside the current lesson's block, and a guide line ending at the last part. A lesson's name and count line SHALL be one row for hover, focus and press, which opens the lesson; the link's accessible name and the plain count text SHALL stay as they are.
+
+#### Scenario: web-content-structure/R27-S1 The count stands equally far from one-line and wrapped names
+- **GIVEN** a lesson whose name takes one line in the tree and a lesson whose name takes two or more, both with counts, a fine pointer, the UI language `en` with Latin titles and in a second run `ru` with Cyrillic titles, each at 80rem and wider (the tree in place) and at 1024 CSS px (the drawer)
+- **WHEN** the tree is shown
+- **THEN** the distance from the last line of the name to the first line of the count is the same for both rows (within 1 CSS px)
+- **AND** the count starts where the name starts, and nothing overlaps or is cut
+
+#### Scenario: web-content-structure/R27-S2 A wrapped lesson name has space above and below
+- **GIVEN** a lesson whose name takes two or more lines, with counts, the UI language `en` with Latin titles and in a second run `ru` with Cyrillic titles, each at 80rem and wider (the tree in place) and at 1024 CSS px (the drawer)
+- **WHEN** the tree is shown
+- **THEN** the name's first line is at least `--space-adjacent` below the top edge of its row, and its last line at least `--space-adjacent` above the count line (within 1 CSS px)
+
+#### Scenario: web-content-structure/R27-S3 The chevron is centred on the first line of the name
+- **GIVEN** a lesson whose name takes one line and a lesson whose name takes two or more, the UI language `en` with Latin titles and in a second run `ru` with Cyrillic titles, each at 80rem and wider (the tree in place) and at 1024 CSS px (the drawer), once with a fine pointer and once with a coarse pointer
+- **WHEN** the tree is shown, collapsed and expanded
+- **THEN** in every row the vertical centre of the chevron is at the vertical centre of the first line of the name (within 1 CSS px)
+
+#### Scenario: web-content-structure/R27-S4 The current lesson's block has space above the name and below the last part
+- **GIVEN** the current lesson with three parts, expanded, the UI language `en` with Latin titles and in a second run `ru` with Cyrillic titles, each at 80rem and wider (the tree in place) and at 1024 CSS px (the drawer)
+- **WHEN** the tree is shown
+- **THEN** the white block has at least `--space-adjacent` between its top edge and the lesson's row, and between the last part row and its bottom edge
+- **AND** the guide line ends at the bottom of the last part row, not at the block's edge
+- **AND** while the parts are loading, have failed or are none, the row shown in their place has the same space below it
+
+#### Scenario: web-content-structure/R27-S5 A collapsed current lesson keeps the space
+- **GIVEN** the current lesson collapsed with its chevron, with a one-line name and in a second case a wrapped one, the UI language `en` with Latin titles and in a second run `ru` with Cyrillic titles, each at 80rem and wider (the tree in place) and at 1024 CSS px (the drawer)
+- **WHEN** the tree is shown
+- **THEN** the white block has at least `--space-adjacent` above the lesson's row and below it
+
+#### Scenario: web-content-structure/R27-S6 A row without a count line is the name alone
+- **GIVEN** a lesson whose listed counts are invalid (R21-S9), one of them with a wrapped name, the UI language `en` with Latin titles and in a second run `ru` with Cyrillic titles, each at 80rem and wider (the tree in place) and at 1024 CSS px (the drawer)
+- **WHEN** the tree is shown and the row is pointed at and focused by keyboard
+- **THEN** the row has no count line and no empty space for one, the chevron is centred on the name's first line and a wrapped name has space above and below
+- **AND** the hover fill and the focus ring cover the name's row
+
+#### Scenario: web-content-structure/R27-S7 Hover covers the name and the count as one row
+- **GIVEN** a lesson row with a count line, a pointer that can hover, the UI language `en` with Latin titles and in a second run `ru` with Cyrillic titles, each at 80rem and wider (the tree in place) and at 1024 CSS px (the drawer)
+- **WHEN** the pointer is over the name, and in a second run over the count
+- **THEN** in both runs one hover fill covers the name and the count line, and not the chevron
+- **AND** pointing at the chevron fills the chevron alone, as before
+
+#### Scenario: web-content-structure/R27-S8 The focus ring surrounds the name and the count
+- **GIVEN** a lesson row with a count line, the UI language `en` with Latin titles and in a second run `ru` with Cyrillic titles, each at 80rem and wider (the tree in place) and at 1024 CSS px (the drawer), and in a further run forced colours
+- **WHEN** the lesson link is focused by keyboard
+- **THEN** the focus ring runs inside the edges of the same box as the hover fill, around name and count, and is not clipped
+- **AND** in forced colours a focus ring is still visible on the row
+
+#### Scenario: web-content-structure/R27-S9 A press on the count opens the lesson
+- **GIVEN** a lesson other than the current one with a count line, the UI language `en` with Latin titles and in a second run `ru` with Cyrillic titles, each at 80rem and wider (the tree in place) and at 1024 CSS px (the drawer)
+- **WHEN** the teacher clicks its count line
+- **THEN** that lesson's page opens as from its name, in the drawer closing it
+- **AND** with unsaved changes the click asks "Discard changes?" first, as on the name (web-content-items R8-S24)
+- **AND** a Cmd-click or Ctrl-click on the count opens the lesson in a new tab and leaves the page as it is
+
+#### Scenario: web-content-structure/R27-S10 The row is still one link with the same name
+- **GIVEN** the row "Greetings" with "3 parts, 12 items", the UI language `en` with Latin titles and in a second run `ru` with Cyrillic titles, each at 80rem and wider (the tree in place) and at 1024 CSS px (the drawer)
+- **WHEN** the tree is read by assistive technology and walked with Tab
+- **THEN** the row holds one link named by the lesson title, with no description from the count, and one tab stop for it after the chevron
+- **AND** the count is plain text after the link, not part of it (R21-S10)
+
+#### Scenario: web-content-structure/R27-S11 A touch screen keeps the geometry
+- **GIVEN** a coarse pointer, a lesson with a one-line name and one with a wrapped name, the UI language `en` with Latin titles and in a second run `ru` with Cyrillic titles, each at 80rem and wider (the tree in place) and at 1024 CSS px (the drawer)
+- **WHEN** the tree is shown and the teacher taps the count line of another lesson
+- **THEN** the name-to-count distance is equal for both rows, the chevron is centred on the first line and a wrapped name has space above and below
+- **AND** the tap opens that lesson

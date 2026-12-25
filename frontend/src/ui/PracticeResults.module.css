@@ -1,0 +1,37 @@
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-inline);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-group);
+}
+
+.text {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.translation {
+  color: var(--color-text-muted);
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-button-gap);
+  margin-block: var(--space-section) var(--space-block);
+}
+
+@media (min-width: 64rem) {
+  .actions {
+    flex-direction: row;
+    align-items: center;
+  }
+}

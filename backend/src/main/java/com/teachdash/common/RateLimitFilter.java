@@ -46,6 +46,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
 	private static final String PASSWORD_LINK_PATH = "/api/password-links";
 	private static final String PASSWORD_LINK_CHECK_PATH = "/api/password-links/check";
 	private static final String PASSWORD_RESET_PATH = "/api/password-resets";
+	private static final String EMAIL_VERIFICATION_PATH = "/api/email-verifications";
 	private static final Duration FULL_MAP_WARN_INTERVAL = Duration.ofMinutes(1);
 
 	private static final Logger log = LoggerFactory.getLogger(RateLimitFilter.class);
@@ -72,6 +73,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
 			@Value("${teachdash.rate-limit.password-link-check.window}") Duration passwordLinkCheckWindow,
 			@Value("${teachdash.rate-limit.password-reset-ip.max}") int passwordResetMax,
 			@Value("${teachdash.rate-limit.password-reset-ip.window}") Duration passwordResetWindow,
+			@Value("${teachdash.rate-limit.email-verification.max}") int emailVerificationMax,
+			@Value("${teachdash.rate-limit.email-verification.window}") Duration emailVerificationWindow,
 			@Value("${teachdash.rate-limit.max-keys}") int maxKeys) {
 		this.clock = clock;
 		// Both share preview endpoints, the share copy and the share copy-course spend one per-IP budget.
@@ -92,10 +95,13 @@ public class RateLimitFilter extends OncePerRequestFilter {
 				Map.entry(PASSWORD_LINK_PATH,
 						new Limiter("password-link", passwordLinkMax, passwordLinkWindow, maxKeys, true)),
 				Map.entry(PASSWORD_RESET_PATH,
-						new Limiter("password-reset", passwordResetMax, passwordResetWindow, maxKeys, true)));
+						new Limiter("password-reset", passwordResetMax, passwordResetWindow, maxKeys, true)),
+				Map.entry(EMAIL_VERIFICATION_PATH,
+						new Limiter("email-verification", emailVerificationMax, emailVerificationWindow, maxKeys,
+								false)));
 	}
 
-	/** Keeps the password reset limit at its default for callers that tune only the older limits. */
+	/** Keeps the password reset and email verification limits at their defaults for callers that tune only the older limits. */
 	RateLimitFilter(
 			Clock clock,
 			int previewMax,
@@ -115,7 +121,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
 			int maxKeys) {
 		this(clock, previewMax, previewWindow, joinMax, joinWindow, sharePreviewMax, sharePreviewWindow, loginMax,
 				loginWindow, passwordChangeMax, passwordChangeWindow, passwordLinkMax, passwordLinkWindow,
-				passwordLinkCheckMax, passwordLinkCheckWindow, 10, Duration.ofMinutes(10), maxKeys);
+				passwordLinkCheckMax, passwordLinkCheckWindow, 10, Duration.ofMinutes(10), 30, Duration.ofMinutes(10),
+				maxKeys);
 	}
 
 	/** IPv4 and IPv4-mapped IPv6 by the address, IPv6 by its /64 prefix, anything else by the raw string. */

@@ -65,6 +65,8 @@ class JoinLinkFullStoreAtLimitTest extends ApiTest {
 		// and no account is created
 		assertEquals(usersBefore,
 				jdbc.sql("select count(*) from users").query(Long.class).single());
+		// and no pending registration is stored
+		assertEquals(0, countRows("pending_registrations"));
 		// and the joins from IP 1 and IP 2 are 429
 		againFromIpOne.then().statusCode(429);
 		againFromIpTwo.then().statusCode(429);

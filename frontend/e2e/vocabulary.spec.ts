@@ -8,6 +8,22 @@ const DESKTOP = { width: 1280, height: 800 }
 const row = (page: Page, word: string) =>
   page.getByRole('row').filter({ hasText: word })
 
+// The y of the text baseline of an element's own text, read with a zero-size box in the line.
+const baseline = (text: Locator) =>
+  text.evaluate((element) => {
+    const node = [...element.childNodes].find(
+      (each) => each.nodeType === Node.TEXT_NODE && each.textContent!.trim(),
+    )!
+    const line = document.createElement('span')
+    const probe = document.createElement('span')
+    probe.style.display = 'inline-block'
+    node.replaceWith(line)
+    line.append(node, probe)
+    const y = probe.getBoundingClientRect().bottom
+    line.replaceWith(node)
+    return y
+  })
+
 // Nothing of the text is cut: no ellipsis or clamp, no hidden overflow, inside the window.
 async function expectWhole(text: Locator, where: string) {
   const cut = await text.evaluate((element) => {
@@ -171,4 +187,118 @@ test('[web-vocabulary/R3-S14] Add, edit and delete against the real backend', as
   await page.getByRole('button', { name: en.vocabulary.delete.confirm }).click()
   await expect(page.getByText(en.vocabulary.empty)).toBeVisible()
   await expect(row(page, 'Ёлка')).toHaveCount(0)
+})
+
+test('[web-vocabulary/R9-S2] The markers in Russian on a phone', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  // given long words with the teacher's badge and each kind of marker
+  await seedStudent(page, playwright, baseURL, [], { targetLanguage: 'ru' })
+  const rows = [
+    { letter: 'а', addedBy: 'TEACHER', practice: { streak: 3, learned: true } },
+    {
+      letter: 'б',
+      addedBy: 'STUDENT',
+      practice: { streak: 2, learned: false },
+    },
+    {
+      letter: 'в',
+      addedBy: 'TEACHER',
+      practice: { streak: 1, learned: false },
+    },
+  ]
+  await page.route('**/api/student/vocabulary?*', (route) =>
+    route.fulfill({
+      json: {
+        items: rows.map(({ letter, addedBy, practice }, index) => ({
+          id: String(index + 1),
+          text: letter.repeat(200),
+          translation: 'word',
+          context: null,
+          sourceLanguage: 'ru',
+          translationLanguage: 'en',
+          course: null,
+          lesson: null,
+          addedBy,
+          practice,
+        })),
+        total: rows.length,
+      },
+    }),
+  )
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.evaluate(() => localStorage.setItem('teachdash.lang', 'ru'))
+
+  // when
+  await page.goto('/student/vocabulary')
+  await expect(
+    page.getByRole('heading', { level: 1, name: ru.rail.dictionary }),
+  ).toBeVisible()
+
+  // then each marker is whole and under its word
+  const progress = (n: number) =>
+    ru.vocabulary.learnedProgress.replace('{{n}}', String(n))
+  const expected = [ru.vocabulary.learned, progress(2), progress(1)]
+  for (const [index, { letter, addedBy, practice }] of rows.entries()) {
+    const word = page.getByText(letter.repeat(200), { exact: true })
+    const item = row(page, letter.repeat(200))
+    const marker = practice.learned
+      ? item.getByText(expected[index], { exact: true })
+      : item.getByText(expected[index])
+    await expect(marker).toBeVisible()
+    await expectWhole(marker, expected[index])
+    const above = (await word.boundingBox())!
+    const box = (await marker.boundingBox())!
+    expect(box.y, expected[index]).toBeGreaterThanOrEqual(
+      above.y + above.height - 1,
+    )
+    if (addedBy === 'TEACHER') {
+      await expect(item.getByText(ru.vocabulary.fromTeacher)).toBeVisible()
+    }
+    if (!practice.learned) {
+      // read before the numbers, not seen
+      const hidden = item.getByText(ru.vocabulary.learnedPractice, {
+        exact: true,
+      })
+      const size = (await hidden.boundingBox())!
+      expect(size.width).toBeLessThanOrEqual(1)
+      expect(size.height).toBeLessThanOrEqual(1)
+    }
+  }
+  await expectNoSideScroll(page, ru.rail.dictionary)
+
+  // and on a wide screen both badges stand on the baseline of their short word
+  await page.route('**/api/student/vocabulary?*', (route) =>
+    route.fulfill({
+      json: {
+        items: [
+          {
+            id: '1',
+            text: 'кот',
+            translation: 'cat',
+            context: null,
+            sourceLanguage: 'ru',
+            translationLanguage: 'en',
+            course: null,
+            lesson: null,
+            addedBy: 'TEACHER',
+            practice: { streak: 3, learned: true },
+          },
+        ],
+        total: 1,
+      },
+    }),
+  )
+  await page.setViewportSize(DESKTOP)
+  await page.reload()
+  const word = page.getByText('кот', { exact: true })
+  await expect(word).toBeVisible()
+  const wordBaseline = await baseline(word)
+  for (const label of [ru.vocabulary.fromTeacher, ru.vocabulary.learned]) {
+    const badge = row(page, 'кот').getByText(label, { exact: true })
+    const offset = (await baseline(badge)) - wordBaseline
+    expect(Math.abs(offset), label).toBeLessThanOrEqual(1)
+  }
 })
