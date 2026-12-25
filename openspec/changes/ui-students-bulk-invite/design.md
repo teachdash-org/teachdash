@@ -63,9 +63,12 @@ Flyway migration.
 ### Files and existing tests to edit
 
 - New: `bulkStudents.ts` and `bulkStudents.test.ts`, `pages/AddStudentsDialog.tsx`,
-  `pages/StudentsBulk.test.tsx`, the result table in `ui/`, `e2e/studentsBulk.spec.ts`.
-- Edited: `pages/StudentsPage.tsx`, `api/teacherStudents.ts`, `ui/Dialog.tsx`, `i18n/en.json`,
-  `i18n/ru.json`, `.agents/design/design-code.md` (only the sentences this change makes false:
+  `pages/AddStudentsResult.tsx`, `pages/StudentZoneLanguageFields.tsx` (the time zone and native
+  language fields, taken out of the single add), `pages/StudentsBulk.test.tsx`, the result table
+  in `ui/`, `e2e/studentsBulk.spec.ts`.
+- Edited: `pages/StudentsPage.tsx`, `pages/AddStudentDialog.tsx` (uses the shared fields, no
+  change of behaviour), `api/teacherStudents.ts`, `ui/Dialog.tsx`, `ui/Dialog.module.css`,
+  `i18n/en.json`, `i18n/ru.json`, `.agents/design/design-code.md` (only the sentences this change makes false:
   "Page header", one quiet button beside the primary; "Data table", one pinned "Just added" row).
 - `pages/timeZoneField.test.tsx` (web-client R2-S6, R2-S12): add the "Add several students"
   dialog to its `FORMS`.

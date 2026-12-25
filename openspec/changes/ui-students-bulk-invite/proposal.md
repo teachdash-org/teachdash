@@ -130,7 +130,8 @@ None.
 ## Impact
 
 `frontend/src`: `pages/StudentsPage.tsx`, new `pages/AddStudentsDialog.tsx`, a new line parser,
-`api/teacherStudents.ts`, `ui/Dialog.tsx`, a new table in `ui/`, `i18n/en.json` and `ru.json`;
-Vitest files, a new Playwright spec and two edited ones; `.agents/design/design-code.md` (Page
-header, Data table). No backend, database or dependency change. Size: 2 ADDED requirements and
-3 MODIFIED.
+new `pages/StudentZoneLanguageFields.tsx` (the time zone and native language fields, shared with
+`pages/AddStudentDialog.tsx`, which is edited to use it), `api/teacherStudents.ts`,
+`ui/Dialog.tsx` and its CSS, a new table in `ui/`, `i18n/en.json` and `ru.json`; Vitest files, a
+new Playwright spec and three edited ones; `.agents/design/design-code.md` (Page header, Data
+table). No backend, database or dependency change. Size: 2 ADDED requirements and 3 MODIFIED.
