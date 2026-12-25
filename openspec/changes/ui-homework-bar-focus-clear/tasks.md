@@ -9,7 +9,7 @@
 
 ## 2. Integration
 
-- [ ] 2.1 Run `scripts/full-build`; verify it is green, scenario coverage included.
+- [x] 2.1 Run `scripts/full-build`; verify it is green, scenario coverage included.
 
 ## Workflow follow-up
 

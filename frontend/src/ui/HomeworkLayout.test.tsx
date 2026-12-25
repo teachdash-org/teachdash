@@ -81,6 +81,10 @@ test.each([
   ['a link', 'Link'],
   ['a summary', 'Summary'],
   ['a button of the panel', 'Panel button'],
+  ['an audio player', 'Audio'],
+  ['a video', 'Video'],
+  ['a frame', 'Frame'],
+  ['an element with tabindex 0', 'Focusable'],
 ])('%s focused by key is scrolled into the clear', (_, text) => {
   const scroll = renderWithMockScroll(
     <HomeworkLayout
@@ -92,10 +96,20 @@ test.each([
       <details>
         <summary>Summary</summary>
       </details>
+      <audio controls title="Audio">
+        <track kind="captions" />
+      </audio>
+      <video title="Video">
+        <track kind="captions" />
+      </video>
+      <iframe title="Frame" />
+      <div role="button" tabIndex={0}>
+        Focusable
+      </div>
     </HomeworkLayout>,
   )
 
-  fireEvent.focus(screen.getByText(text))
+  fireEvent.focus(screen.queryByTitle(text) ?? screen.getByText(text))
   expect(scroll).toHaveBeenCalledWith({ block: 'nearest' })
 })
 
@@ -148,17 +162,20 @@ test('an element with tabindex -1 is not scrolled to', () => {
   expect(scroll).not.toHaveBeenCalled()
 })
 
-test('a button inside a sticky box is not scrolled to', () => {
-  const scroll = renderWithMockScroll(
-    <HomeworkLayout head={null}>
-      <div>
-        <button type="button">Button</button>
-      </div>
-    </HomeworkLayout>,
-  )
-  const button = screen.getByRole('button')
-  button.parentElement!.style.position = 'sticky'
+test.each(['sticky', 'fixed'])(
+  'a button inside a %s box is not scrolled to',
+  (position) => {
+    const scroll = renderWithMockScroll(
+      <HomeworkLayout head={null}>
+        <div>
+          <button type="button">Button</button>
+        </div>
+      </HomeworkLayout>,
+    )
+    const button = screen.getByRole('button')
+    button.parentElement!.style.position = position
 
-  fireEvent.focus(button)
-  expect(scroll).not.toHaveBeenCalled()
-})
+    fireEvent.focus(button)
+    expect(scroll).not.toHaveBeenCalled()
+  },
+)
