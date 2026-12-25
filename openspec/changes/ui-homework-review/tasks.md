@@ -62,7 +62,7 @@ or updated, never run by an agent.
 
 - [x] 6.1 R10-S1 (Vitest); R10-S2 to S5 (Playwright, `e2e/homeworkReview.spec.ts`), checked with
   `scripts/frontend-files check` only.
-- [ ] 6.2 Working shots of every state in design.md "Shot list" and the widths of R10-S2 by `.agents/zshots.md`;
+- [x] 6.2 Working shots of every state in design.md "Shot list" and the widths of R10-S2 by `.agents/zshots.md`;
   fix what the look shows.
 
 ## 7. After the last slice
