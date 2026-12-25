@@ -292,6 +292,42 @@ export async function setHomeworkItemState(
   )
 }
 
+// The teacher returns or completes a homework on review. A blank comment is not sent; any
+// other goes as typed.
+async function closeHomework(
+  action: 'return' | 'complete',
+  courseId: string,
+  studentId: string,
+  homeworkId: string,
+  comment: string,
+): Promise<void> {
+  const homework = homeworkItemPath(courseId, studentId, homeworkId)
+  discardBody(
+    await apiRequest(`${homework}/${action}`, {
+      method: 'POST',
+      body: comment.trim() === '' ? {} : { comment },
+    }),
+  )
+}
+
+export function returnHomework(
+  courseId: string,
+  studentId: string,
+  homeworkId: string,
+  comment: string,
+): Promise<void> {
+  return closeHomework('return', courseId, studentId, homeworkId, comment)
+}
+
+export function completeHomework(
+  courseId: string,
+  studentId: string,
+  homeworkId: string,
+  comment: string,
+): Promise<void> {
+  return closeHomework('complete', courseId, studentId, homeworkId, comment)
+}
+
 // Resolves to the homework as the backend stored it.
 export async function updateHomework(
   courseId: string,

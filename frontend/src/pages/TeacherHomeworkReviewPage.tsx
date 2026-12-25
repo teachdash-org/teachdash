@@ -29,6 +29,7 @@ import { AnswerResultItem } from '../ui/AnswerResultItem'
 import { AnswerReview } from '../ui/AnswerReview'
 import { FrameBanner } from '../ui/AppFrame'
 import { BackLink } from '../ui/BackLink'
+import { ClosingBlock } from '../ui/ClosingBlock'
 import { ErrorWithRetry } from '../ui/ErrorWithRetry'
 import { focusUnmoved } from '../ui/focusUnmoved'
 import { formatLongDate } from '../ui/formatLongDate'
@@ -152,6 +153,11 @@ function Review({
   const review = useHomeworkReview(courseId, studentId, homeworkId, beforeApply)
   const title = useRef<HTMLHeadingElement>(null)
   const intro = useRef<HTMLDivElement>(null)
+  const toHeading = useCallback(() => {
+    title.current?.focus()
+    // WebKit may leave the window where it was after that focus: bring the heading into view.
+    title.current?.scrollIntoView?.({ block: 'nearest', behavior: 'instant' })
+  }, [])
 
   // The `h1` takes over only from an element that went with what was taken away, or for a write that
   // found none while the teacher is nowhere else.
@@ -167,10 +173,7 @@ function Review({
         (focused !== null && !focused.isConnected) ||
         (expected && focusUnmoved(null)),
     )
-    if (!move) return
-    title.current?.focus()
-    // WebKit may leave the window where it was after that focus: bring the heading into view.
-    title.current?.scrollIntoView?.({ block: 'nearest', behavior: 'instant' })
+    if (move) toHeading()
   })
 
   // A retry or a re-read took away what had focus: it goes to the `h1`, never <body>.
@@ -417,6 +420,16 @@ function Review({
         {homework ? head(homework) : null}
       </PageIntro>
       {homework?.items.map(item)}
+      {homework ? (
+        <ClosingBlock
+          open={homework.status === 'on review'}
+          done={homework.items.filter((entry) => entry.state === 'done').length}
+          total={homework.items.length}
+          held={stateWrites.any}
+          onChoose={() => setMessage(undefined)}
+          onFocusLost={toHeading}
+        />
+      ) : null}
       {notFound ? null : dialog}
     </Page>
   )

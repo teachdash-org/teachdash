@@ -1127,6 +1127,24 @@ const inState = <T extends object>(entry: T, state: string) => ({
   ...entry,
   state,
 })
+const RETURN = 'Send back to the student'
+const closingAlone = (name: string) =>
+  screen.queryByRole('button', { name }) as HTMLButtonElement | null
+// Held: the button whose condition is met ignores presses and keeps focus; the other one stays
+// natively disabled with its reason.
+function expectHeld(held: boolean) {
+  expect(button(RETURN).getAttribute('aria-disabled')).toBe(
+    held ? 'true' : null,
+  )
+  expect(button(RETURN).hasAttribute('disabled')).toBe(false)
+  expectDisabled('Complete', en.homeworkReview.needDone)
+  expect(button('Complete').hasAttribute('aria-disabled')).toBe(false)
+}
+function expectDisabled(name: string, reason: string) {
+  expect(button(name).hasAttribute('disabled')).toBe(true)
+  const described = button(name).getAttribute('aria-describedby')!
+  expect(document.getElementById(described)?.textContent).toBe(reason)
+}
 // Waits until the mark's write and re-read have ended.
 const settled = (name: string) =>
   waitFor(() =>
@@ -1184,6 +1202,11 @@ test.each([['new'], ['on review'], ['returned'], ['completed']])(
         ) & Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy()
     }
+
+    const review = homeworkStatus === 'on review'
+    expect(closingAlone(RETURN) !== null).toBe(review)
+    expect(closingAlone('Complete') !== null).toBe(review)
+    expect(screen.queryByText(/^Items done:/) !== null).toBe(review)
 
     const notes: Record<string, string> = en.homeworkReview.note
     for (const [key, note] of Object.entries(notes)) {
@@ -1321,6 +1344,9 @@ test.each([['stays'], ['has moved']])(
     expect(screen.queryByRole('button', { name: /^(Done|Send back):/ })).toBe(
       null,
     )
+    expect(closingAlone(RETURN)).toBeNull()
+    expect(closingAlone('Complete')).toBeNull()
+    expect(screen.queryByText(/^Items done:/)).toBeNull()
     expect(document.activeElement).toBe(
       focus === 'has moved' ? back : h2Of('1. Alpha'),
     )
@@ -1425,6 +1451,7 @@ test.each([
       expect(main().textContent!.toLowerCase()).not.toContain('saved')
     }
     expect(h2s()).toEqual(['1. Alpha', '2. Beta'])
+    expectHeld(true)
 
     // "Try again" reads only, and keeps focus while pending
     const again = gate()
@@ -1446,6 +1473,7 @@ test.each([
       expect(screen.queryByRole('button', { name: /^Try again/ })).toBeNull(),
     )
     expect(writes()).toBe(1)
+    if (run !== 'refused') expectHeld(false)
     // the button that had focus is gone: the item's heading takes it
     expect(document.activeElement).toBe(h2Of('1. Alpha'))
     expect(alerts()).toEqual(
@@ -1466,12 +1494,14 @@ test('[web-homework/R8-S7] A newer read ends the reload alert with no press', as
   change({ [HOMEWORK]: failing })
   press('Done: 1. Alpha')
   await waitFor(() => expect(alerts()).toHaveLength(1))
+  expectHeld(true)
 
   change({ [HOMEWORK]: read([inState(A, 'done'), B]) })
   press('Mark correct: 2. Beta')
   await waitFor(() => expect(alerts()).toEqual([]))
   expect(badge('1. Alpha')).toBe('Done')
   expect(markStatus('1. Alpha')).toBe('Saved.')
+  await waitFor(() => expectHeld(false))
   expect(sent('PUT', stateOf('a'))).toHaveLength(1)
   expect(document.activeElement).toBe(button('Mark correct: 2. Beta'))
 })
@@ -1545,7 +1575,27 @@ test('[web-homework/R8-S9] The teacher leaves during a state write', async () =>
   expect(document.activeElement).toBe(focused)
 })
 
-test.each([['on the "Done" of an unanswered item'], ['on the back link']])(
+test('[web-homework/R8-S10] The last open item is marked while focus moves to the closing button', async () => {
+  const marked = [inState(A, 'done'), unanswered('b', 'Beta')]
+  await openItems(marked, { [putState('b')]: noContent })
+  const reread = gate()
+  change({ [HOMEWORK]: reread.route })
+  press('Done: 2. Beta')
+  await waitFor(() => expect(calls(HOMEWORK)).toHaveLength(2))
+  button(RETURN).focus()
+  expect(document.activeElement).toBe(button(RETURN))
+
+  await reread.release(read([marked[0], inState(marked[1], 'done')])())
+
+  await waitFor(() => expectDisabled(RETURN, en.homeworkReview.needOpen))
+  expect(document.activeElement).toBe(h1())
+})
+
+test.each([
+  ['on the "Done" of an unanswered item'],
+  ['on "Send back to the student"'],
+  ['on the back link'],
+])(
   '[web-homework/R8-S10] A re-read brings returned while focus is %s',
   async (run) => {
     await openItems([A, unanswered('b', 'Beta')])
@@ -1553,14 +1603,94 @@ test.each([['on the "Done" of an unanswered item'], ['on the back link']])(
     const focused =
       run === 'on the back link'
         ? screen.getByRole('link', { name: 'Back: Homework' })
-        : button('Done: 2. Beta')
+        : run === 'on "Send back to the student"'
+          ? button(RETURN)
+          : button('Done: 2. Beta')
     focused.focus()
     await reread.release(read([A, unanswered('b', 'Beta')], 'returned')())
     await waitFor(() => expect(status('1. Alpha')).toBe(review.saved))
 
     expect(screen.queryByRole('button', { name: /^Done:/ })).toBeNull()
+    expect(closingAlone(RETURN)).toBeNull()
     expect(document.activeElement).toBe(
-      run === 'on the back link' ? focused : h2Of('2. Beta'),
+      run === 'on the back link'
+        ? focused
+        : run === 'on "Send back to the student"'
+          ? h1()
+          : h2Of('2. Beta'),
     )
   },
 )
+
+test.each([
+  ['one item done', ['done', 'todo', 'redo'], '1 of 3'],
+  ['every item done', ['done', 'done', 'done'], '3 of 3'],
+  ['all but a hidden one done', ['done', 'done', 'todo'], '2 of 3'],
+])(
+  '[web-homework/R9-S1] The closing block says what is missing, %s',
+  async (_, states, progress) => {
+    const items = [A, B, answered('c', 'Gamma', { teacherOnly: true })]
+    await openItems(items.map((entry, index) => inState(entry, states[index])))
+
+    const counted = screen.getByText(`Items done: ${progress}`)
+    const sendBack = button(RETURN)
+    const complete = button('Complete')
+    const after = (first: Element, second: Element) =>
+      first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING
+    expect(after(button('Send back: 3. Gamma'), counted)).toBeTruthy()
+    expect(after(counted, sendBack)).toBeTruthy()
+    expect(after(sendBack, complete)).toBeTruthy()
+    expect(sendBack.className).toContain('secondary')
+    expect(complete.className).toContain('primary')
+
+    const allDone = progress === '3 of 3'
+    const [open, shut] = allDone ? [complete, sendBack] : [sendBack, complete]
+    expectDisabled(
+      shut.textContent!,
+      allDone
+        ? 'To send back, at least one item must not be done.'
+        : 'To complete, mark every item done.',
+    )
+    expect(open.hasAttribute('disabled')).toBe(false)
+    expect(open.hasAttribute('aria-disabled')).toBe(false)
+    expect(open.hasAttribute('aria-describedby')).toBe(false)
+  },
+)
+
+test('[web-homework/R9-S14] A state write holds the closing buttons until it is read back', async () => {
+  const put = gate()
+  await openItems([A, B], { [putState('a')]: put.route })
+  const reread = gate()
+  change({ [HOMEWORK]: reread.route })
+  press('Done: 1. Alpha')
+
+  const ignored = () => {
+    expectHeld(true)
+    press(RETURN)
+    expect(document.activeElement).toBe(button(RETURN))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(writes()).toBe(1)
+  }
+  ignored()
+  await put.release(noContent())
+  await waitFor(() => expect(calls(HOMEWORK)).toHaveLength(2))
+  ignored()
+
+  await reread.release(read([inState(A, 'done'), B])())
+  await waitFor(() => expectHeld(false))
+})
+
+test('[web-homework/R9-S14] The closing buttons stay held while a mark cannot be read back', async () => {
+  await openItems([A, B], { [putState('a')]: noContent })
+  change({ [HOMEWORK]: failing })
+  press('Done: 1. Alpha')
+  await waitFor(() => expect(alerts()).toHaveLength(1))
+  await waitFor(() =>
+    expect(button('Done: 1. Alpha').getAttribute('aria-disabled')).toBeNull(),
+  )
+  expectHeld(true)
+
+  change({ [HOMEWORK]: read([inState(A, 'done'), B]) })
+  press('Try again: mark of 1. Alpha')
+  await waitFor(() => expectHeld(false))
+})

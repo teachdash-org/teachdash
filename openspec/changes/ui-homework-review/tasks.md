@@ -37,7 +37,7 @@ or updated, never run by an agent.
 
 ## 4. Return and complete (R9)
 
-- [ ] 4.1 The closing block and the `return` and `complete` calls; the three `errors.*` codes and
+- [x] 4.1 The closing block and the `return` and `complete` calls; the three `errors.*` codes and
   the other keys; the busy labels in `i18n/busyLabels.test.ts`. Tests (Vitest): R9-S1, the first
   run of R9-S14 and the lock of its third run (the rest needs the dialog of 4.2), and the closing block assertions
   of R8-S1, S7 and S10.

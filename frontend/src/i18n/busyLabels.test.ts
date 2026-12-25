@@ -20,6 +20,8 @@ const BUSY_KEYS = [
   'studentLesson.checking',
   'homeworkPage.saving',
   'homeworkPage.sending',
+  'homeworkReview.dialog.returning',
+  'homeworkReview.dialog.completing',
   'header.loggingOut',
   'mailedLink.sending',
   'emailCorrect.saving',

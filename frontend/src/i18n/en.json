@@ -35,7 +35,9 @@
     "DUPLICATE_ENTRY": "This word is already in the dictionary.",
     "VOCABULARY_LIMIT_REACHED": "The dictionary is full. Delete words you no longer need, then try again.",
     "TRANSLATION_NOT_APPLICABLE": "Words cannot be added for this course. It needs a target language other than the native language.",
-    "HOMEWORK_NOT_ON_REVIEW": "This homework is no longer on review."
+    "HOMEWORK_NOT_ON_REVIEW": "This homework is no longer on review.",
+    "HOMEWORK_ITEMS_ALL_DONE": "Every item is done, so the homework cannot be sent back.",
+    "HOMEWORK_ITEMS_OPEN": "Some items are not done, so the homework cannot be completed."
   },
   "fieldErrors": {
     "REQUIRED": "Fill this in.",
@@ -2291,6 +2293,30 @@
     "stateRetryFor": "Try again: mark of {{title}}",
     "reloadFailed": "Your change is saved, but the homework could not be reloaded.",
     "homeworkReloadFailed": "The homework could not be reloaded.",
+    "returnOpen": "Send back to the student",
+    "complete": "Complete",
+    "progress": "Items done: {{done}} of {{total}}",
+    "needOpen": "To send back, at least one item must not be done.",
+    "needDone": "To complete, mark every item done.",
+    "dialog": {
+      "returnTitle": "Send the homework back?",
+      "completeTitle": "Complete the homework?",
+      "returnBody": "Items to redo: {{count, number}}. The student can change those answers and send the homework again.",
+      "completeBody": "The student can no longer send this homework. This cannot be undone.",
+      "replaces": "Your earlier overall comment is removed unless you write a new one.",
+      "unsaved": "Some item comments are not saved. The student will not see them.",
+      "field": "Comment for the student (optional)",
+      "keep": "Keep reviewing",
+      "returning": "Sending back…",
+      "completing": "Completing…",
+      "returnFailed": "The homework could not be sent back. Try again.",
+      "completeFailed": "The homework could not be completed. Try again.",
+      "returnUnknown": "No answer came from the server. The homework may have been sent back. Trying again is safe.",
+      "completeUnknown": "No answer came from the server. The homework may have been completed. Trying again is safe."
+    },
+    "returned": "Homework sent back to the student.",
+    "completed": "Homework completed.",
+    "homeworkRetryFor": "Try again: homework",
     "errors": {
       "itemGone": "This item is no longer in this homework. The page has been updated."
     }

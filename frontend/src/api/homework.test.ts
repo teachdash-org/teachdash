@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import {
   addHomeworkItem,
+  completeHomework,
   createHomework,
   deleteHomeworkItem,
   getHomework,
@@ -8,6 +9,7 @@ import {
   getWaitingHomework,
   listHomework,
   listHomeworkEntries,
+  returnHomework,
   updateHomework,
 } from './homework'
 
@@ -351,3 +353,26 @@ test('the reader shared with the edit dialog asks for no answer', async () => {
 
   expect((await getHomework('c1', 's1', 'h1')).items).toHaveLength(1)
 })
+
+test.each([
+  ['return', returnHomework],
+  ['complete', completeHomework],
+] as const)(
+  'posts %s with a comment only when it is not blank',
+  async (action, close) => {
+    for (const [typed, body] of [
+      ['', {}],
+      ['  \n ', {}],
+      [' Line one\nLine two', { comment: ' Line one\nLine two' }],
+    ] as const) {
+      fetchMock.mockReset()
+      fetchMock.mockResolvedValue(new Response(null, { status: 204 }))
+      await close('c1', 's/1', 'h1', typed)
+      expect(sent()).toEqual({
+        url: `/api/teacher/courses/c1/students/s%2F1/homework/h1/${action}`,
+        method: 'POST',
+        body,
+      })
+    }
+  },
+)
