@@ -46,6 +46,8 @@ export function WordlistView({
   const allMarked = words.every((row) => marks.has(row.word))
   const busy = (target: Target) =>
     pending !== undefined && !pending.retry && pending.target === target
+  // no add starts while another runs, nor while the lesson is being read again
+  const held = pending !== undefined || reloading
   const adding = t('items.wordlist.view.adding')
   const added = t('items.wordlist.view.added')
   const summary = result
@@ -78,7 +80,7 @@ export function WordlistView({
                 variant="secondary"
                 busy={busy('all')}
                 busyLabel={adding}
-                disabled={pending !== undefined}
+                disabled={held}
                 ariaDisabled={allMarked}
                 onClick={(event) => {
                   if (allMarked) return
@@ -150,7 +152,7 @@ export function WordlistView({
                     icon="plus"
                     busy={busy(index)}
                     busyLabel={adding}
-                    disabled={pending !== undefined}
+                    disabled={held}
                     ariaLabel={t('items.wordlist.view.addName', {
                       word: row.word,
                     })}

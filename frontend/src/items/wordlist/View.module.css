@@ -22,9 +22,19 @@
   margin-inline-start: auto;
 }
 
-/* The result line. Empty, it leaves the flow and so adds no gap, but stays in the page. */
-.status:empty {
-  position: absolute;
+/* The text of the list is student reading text; its buttons and badges keep their own sizes. */
+.muted,
+.status,
+.words,
+.wordsWithActions {
+  font-size: var(--text-reading);
+  line-height: var(--line-height-reading);
+}
+
+/* The result line, on the student's page only. One line is kept while it is empty, so an
+   answer moves no row. */
+.status {
+  min-block-size: calc(var(--text-reading) * var(--line-height-reading));
 }
 
 .words,

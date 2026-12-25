@@ -319,7 +319,8 @@ test('[web-item-wordlist/R2-S4] The longest list fits a student page at 320, 360
   }
 })
 
-// Where every word and translation stands inside its list, so a moved column or row shows.
+// Where every word and translation stands inside the item, from the language line down, so a
+// moved column or row shows.
 const places = (page: Page) =>
   page
     .getByRole('listitem')
@@ -327,8 +328,8 @@ const places = (page: Page) =>
     .evaluateAll((spans) =>
       spans.map((span) => {
         const box = span.getBoundingClientRect()
-        const list = span.closest('ul')!.getBoundingClientRect()
-        return [Math.round(box.x - list.x), Math.round(box.y - list.y)]
+        const view = span.closest('ul')!.parentElement!.getBoundingClientRect()
+        return [Math.round(box.x - view.x), Math.round(box.y - view.y)]
       }),
     )
 
@@ -400,6 +401,30 @@ test('[web-item-wordlist/R3-S9] A student adds words by keyboard, in Russian, on
   await expect(rows).toHaveCount(2)
   await expect(status).toHaveCount(1)
   await expect(status).toHaveText('')
+
+  // the words, their translations, the language line and the result line are reading text
+  const fontOf = (el: Element) => {
+    const style = getComputedStyle(el)
+    return [style.fontSize, style.lineHeight]
+  }
+  const reading = await page.evaluate(() => {
+    const probe = document.createElement('div')
+    probe.style.fontSize = 'var(--text-reading)'
+    probe.style.lineHeight = 'var(--line-height-reading)'
+    document.body.append(probe)
+    const style = getComputedStyle(probe)
+    const font = [style.fontSize, style.lineHeight]
+    probe.remove()
+    return font
+  })
+  for (const text of [
+    page.getByText('apple', { exact: true }),
+    page.getByText('яблоко', { exact: true }),
+    page.getByText(view.translation.replace('{{language}}', ru.languages.ru)),
+    status,
+  ]) {
+    expect(await text.evaluate(fontOf)).toEqual(reading)
+  }
 
   const controlHeight = await page.evaluate(() => {
     const probe = document.createElement('div')

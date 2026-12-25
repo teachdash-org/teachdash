@@ -251,7 +251,8 @@ test('[web-item-wordlist/R2-S3] A draft keeps the line "Appears here after you s
   expect(
     line.parentElement!.querySelector('[data-surface="sunken"]'),
   ).toBeNull()
-  expect(screen.queryByRole('list', { name: /Word/ })).toBeNull()
+  // what the View of a draft's empty rows would read
+  expect(screen.queryByText(en.items.editor.preview.empty)).toBeNull()
 })
 
 // Both values character for character, and nothing made from them.

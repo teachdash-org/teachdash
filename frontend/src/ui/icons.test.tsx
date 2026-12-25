@@ -461,7 +461,7 @@ test.each(table)(
 )
 
 test('[web-content-items/R12-S5] The 19 type icons of the catalogue match the table and are decorative', () => {
-  // given the 19 codes of the catalogue and the hand copy of the icon table
+  // given the 20 codes of the catalogue and the hand copy of the icon table
   const kebab = (name: string) =>
     name.replace(/[A-Z]/g, (l) => `-${l.toLowerCase()}`)
   const typeRows = table.filter((icon) => icon.name.startsWith('t-'))

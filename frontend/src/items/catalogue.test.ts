@@ -6,7 +6,7 @@ import ru from '../i18n/ru.json'
 import { icons } from '../ui/icons'
 import { CATALOGUE, CATALOGUE_GROUPS, catalogueRow } from './catalogue'
 
-// The catalogue of the 19 item types (web-content-items R12): codes, groups, strings, icons.
+// The catalogue of the 20 item types (web-content-items R12): codes, groups, strings, icons.
 
 const CODES = [
   'theory',
@@ -200,7 +200,7 @@ const camel = (code: string) =>
 
 test('[web-content-items/R12-S1] The catalogue lists the 19 codes in order with their groups', () => {
   // given the catalogue, when its codes are read in order
-  // then they are the 19 codes of the picker's order, each in its group
+  // then they are the 20 codes of the picker's order, each in its group
   expect(CATALOGUE.map((row) => row.code)).toEqual(CODES)
   expect(CATALOGUE.map((row) => `${row.group}:${row.code}`)).toEqual([
     ...['theory', 'image', 'audio', 'video', 'link', 'embed', 'wordlist'].map(

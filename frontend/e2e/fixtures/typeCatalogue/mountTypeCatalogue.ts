@@ -3,7 +3,7 @@ import { build } from 'vite'
 import { settle } from '../../layout'
 import { CATALOGUE } from '../../../src/items/catalogue'
 
-// The application's `App` with a registry of all 19 catalogue types (entry.tsx) and a mocked
+// The application's `App` with a registry of all 20 catalogue types (entry.tsx) and a mocked
 // `/api`, for the fit checks of web-content-items R13: the lesson page holds one item of each
 // type in its first part. The same build serves the icon sheet at `ICON_SHEET` (shot S1). The
 // build is the application's own vite.config.ts with only the entry replaced; nothing is

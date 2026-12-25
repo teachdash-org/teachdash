@@ -145,6 +145,8 @@ function page(lists: string[][] = [['apple', 'dog']]) {
     adds: [] as { url: string; method: string; body: unknown }[],
     respond: [] as Held['respond'][],
     lessonReads: 0,
+    // the lesson was closed: the next read of it answers 404
+    closed: false,
     lists,
   }
   fetchMock.mockImplementation((url: string, init?: RequestInit) => {
@@ -190,6 +192,7 @@ function page(lists: string[][] = [['apple', 'dog']]) {
       },
       'student/courses/c1/lessons/l1/answers': [],
     }
+    if (state.closed) delete routes['student/courses/c1/lessons/l1']
     const body = routes[path]
     return Promise.resolve(json(body ?? {}, body === undefined ? 404 : 200))
   })
@@ -446,6 +449,7 @@ async function failed(
 test.each([
   { name: 'a network error', failure: () => new TypeError('offline') },
   { name: 'a 500', failure: () => json({}, 500) },
+  { name: 'a 200 without the lists', failure: () => json({}) },
 ])(
   '[web-item-wordlist/R3-S6] "Try again" after $name sends the same body and marks the row',
   async ({ failure }) => {
@@ -532,6 +536,49 @@ test.each([
     expect(screen.queryByRole('alert')).toBeNull()
   },
 )
+
+test('[web-item-wordlist/R3-S7] The add buttons are held while "Reload" runs', async () => {
+  let finish = () => {}
+  reloadSpy.mockImplementationOnce(
+    () => new Promise<void>((resolve) => (finish = resolve)),
+  )
+  const sent = holdAdds()
+  render(<List id="w1" words={['apple', 'dog']} />)
+  press(add('apple'))
+  sent[0].respond(refusal(404, 'NOT_FOUND'))
+  await screen.findByRole('alert')
+  const reload = button(en.studentLesson.reload)
+  await waitForFocus(reload)
+
+  fireEvent.click(reload)
+  const adds = () => [add('apple'), add('dog'), addAll()]
+  expect(adds().map((node) => node.disabled)).toEqual([true, true, true])
+  for (const node of adds()) fireEvent.click(node)
+  expect(sent).toHaveLength(1)
+  expect(document.activeElement).toBe(reload)
+
+  finish()
+  await waitFor(() =>
+    expect(adds().map((node) => node.disabled)).toEqual([false, false, false]),
+  )
+})
+
+test('[web-item-wordlist/R3-S7] "Reload" of a lesson that was closed shows the not-available state', async () => {
+  const backend = page()
+  openPage()
+  await reading()
+  press(screen.getByRole('button', { name: 'Add: apple' }))
+  await waitFor(() => expect(backend.respond).toHaveLength(1))
+  backend.respond[0](refusal(404, 'NOT_FOUND'))
+  const reload = await screen.findByRole('button', {
+    name: en.studentLesson.reload,
+  })
+
+  backend.closed = true
+  fireEvent.click(reload)
+  expect(await screen.findByText(en.studentLesson.notFound)).toBeTruthy()
+  expect(screen.queryByText('apple')).toBeNull()
+})
 
 // The student's page with "apple" of the first list marked.
 async function markedPage(lists?: string[][]) {
@@ -625,3 +672,19 @@ test('[web-item-wordlist/R3-S10] "Ёлка" and "елка" are two words, both m
   sent[1].respond(answer([], ['елка']))
   await waitFor(() => expect(badges()).toHaveLength(2))
 })
+
+test.each([
+  { name: '"ё" and "е"', words: ['ёлка', 'елка'] },
+  { name: 'an outer space', words: ['go', 'go '] },
+])(
+  '[web-item-wordlist/R3-S10] Words that differ only by $name are two words',
+  async ({ words }) => {
+    const sent = holdAdds()
+    render(<List id="w1" words={words} />)
+    press(addAll())
+    sent[0].respond(answer([words[0]]))
+
+    await waitFor(() => expect(badges()).toHaveLength(1))
+    expect(unmarked()).toEqual([words[1]])
+  },
+)

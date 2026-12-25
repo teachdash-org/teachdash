@@ -4,8 +4,8 @@ import ru from '../src/i18n/ru.json' with { type: 'json' }
 import { CATALOGUE } from '../src/items/catalogue'
 import { mountTypeCatalogue } from './fixtures/typeCatalogue/mountTypeCatalogue'
 
-// The fit of the 19 type names (web-content-items R13) on a build of `App` with a registry of
-// all 19 types and a mocked `/api` (fixtures/typeCatalogue/). Each test runs `en` and `ru` at
+// The fit of the 20 type names (web-content-items R13) on a build of `App` with a registry of
+// all 20 types and a mocked `/api` (fixtures/typeCatalogue/). Each test runs `en` and `ru` at
 // 360 and 1280 CSS px on its own project's fonts. A word split is found by the line boxes of
 // the word's `Range`: a word whose rectangles sit on two lines was broken inside.
 
