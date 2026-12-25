@@ -148,7 +148,7 @@ const course = (extra: Record<string, unknown> = {}) => ({
   ...extra,
 })
 
-function backend(routes: Record<string, Route> = {}, role = 'TEACHER') {
+function backend(own: Record<string, Route> = {}, role = 'TEACHER') {
   const all: Record<string, Route> = {
     me: () =>
       Response.json({
@@ -170,13 +170,21 @@ function backend(routes: Record<string, Route> = {}, role = 'TEACHER') {
           assignedAt: '2026-03-01T10:00:00Z',
         },
       ]),
-    ...routes,
+    ...own,
   }
-  fetchMock.mockImplementation((url: string) => {
-    const handler = all[String(url).replace('/api/', '').split('?')[0]]
+  routes = all
+  // A route is keyed by its path, or by method and path for a write.
+  fetchMock.mockImplementation((url: string, init?: RequestInit) => {
+    const path = String(url).replace('/api/', '').split('?')[0]
+    const method = init?.method ?? 'GET'
+    const handler = routes[method === 'GET' ? path : `${method} ${path}`]
     return Promise.resolve(handler ? handler() : problem(500, 'INTERNAL_ERROR'))
   })
 }
+
+let routes: Record<string, Route>
+// Replaces routes once the page is up.
+const change = (own: Record<string, Route>) => Object.assign(routes, own)
 
 function calls(path: string) {
   return fetchMock.mock.calls.filter(
@@ -292,6 +300,10 @@ test('[web-homework/R7-S1] The page opens from the list with its head and items'
 
   // and the numbered items with their lesson lines
   expect(h2s()).toEqual(['1. Fill the gaps', '2. Say hi'])
+  // neither is answered, so neither has a verdict or comment control
+  expect(screen.queryByRole('button', { name: /^(Mark|Add comment)/ })).toBe(
+    null,
+  )
   for (const name of h2s()) {
     expect(
       within(section(name!)).getByText(
@@ -423,9 +435,19 @@ test('[web-homework/R7-S3] Unanswered, hidden, unknown, failing and untitled ite
   expect(section('3. Hidden one').textContent).toContain(en.items.hidden.label)
   expect(section('3. Hidden one').textContent).toContain('A text')
   expect(screen.getAllByText(en.items.hidden.label)).toHaveLength(1)
+  // the unanswered ones have no control, every answered one keeps its own
+  for (const name of ['1. Open one', '2. Hidden unanswered']) {
+    expect(within(section(name)).queryAllByRole('button')).toHaveLength(0)
+  }
+  for (const name of h2s().slice(2) as string[]) {
+    expect(button(`Mark correct: ${name}`)).toBeTruthy()
+    expect(button(`Mark not correct: ${name}`)).toBeTruthy()
+    expect(button(`Add comment: ${name}`)).toBeTruthy()
+  }
   for (const name of ['6. Other item', '7. Result throws']) {
     expect(section(name).textContent).toBe(
-      `${name}Lesson: GreetingsWaiting for the teacher`,
+      `${name}Lesson: GreetingsWaiting for the teacher` +
+        'Mark correctMark not correctAdd comment',
     )
   }
   expect(screen.queryByRole('alert')).toBeNull()
@@ -673,4 +695,386 @@ test('[web-homework/R7-S10] The way back to the list', async () => {
     await waitFor(() => expect(document.activeElement).toBe(h1()))
     view.unmount()
   }
+})
+
+// The verdict and comment writes (R7-S8, S11 to S15).
+
+const review = en.lessonResults.review
+const SENT = '2026-03-19T10:00:00Z'
+const LATER = '2026-03-20T09:00:00Z'
+const noContent = () => new Response(null, { status: 204 })
+
+const button = (name: string) => screen.getByRole('button', { name })
+// A press of the teacher focuses the button.
+function press(name: string) {
+  const pressed = button(name)
+  pressed.focus()
+  fireEvent.click(pressed)
+}
+const field = (name: string) =>
+  screen.getByRole('textbox', {
+    name: `Comment: ${name}`,
+  }) as HTMLTextAreaElement
+function draft(name: string, text: string) {
+  press(`Add comment: ${name}`)
+  fireEvent.change(field(name), { target: { value: text } })
+}
+const alerts = () =>
+  screen.queryAllByRole('alert').map((node) => node.textContent)
+const status = (name: string) =>
+  within(section(name)).getByRole('status').textContent
+
+const write = (itemId: string, what: 'verdict' | 'comment', lessonId = 'l1') =>
+  `teacher/courses/c1/students/s1/lessons/${lessonId}/items/${itemId}/answer/${what}`
+
+function sent(method: string, path: string) {
+  return fetchMock.mock.calls
+    .filter(
+      (call) =>
+        String(call[0]) === `/api/${path}` &&
+        ((call[1] as RequestInit | undefined)?.method ?? 'GET') === method,
+    )
+    .map((call) =>
+      JSON.parse(String((call[1] as RequestInit).body ?? 'null') || 'null'),
+    )
+}
+const writes = () =>
+  fetchMock.mock.calls.filter(
+    (call) => ((call[1] as RequestInit | undefined)?.method ?? 'GET') !== 'GET',
+  ).length
+
+function answered(
+  itemId: string,
+  title: string,
+  extra: Record<string, unknown> = {},
+) {
+  return item(itemId, 'free-text', title, {
+    answer: answer(itemId, 'free-text', title, extra),
+  })
+}
+const unanswered = (itemId: string, title: string) =>
+  item(itemId, 'free-text', title)
+
+const onReview = (items: unknown[]) => () =>
+  Response.json(homework({ status: 'on review', items }))
+
+const A = answered('a', 'Alpha')
+const B = answered('b', 'Beta')
+const C = answered('c', 'Gamma')
+const D = answered('d', 'Delta')
+
+async function openItems(
+  items: unknown[],
+  own: Record<string, Route> = {},
+  { wide = true }: { wide?: boolean } = {},
+) {
+  backend({ [HOMEWORK]: onReview(items), ...own })
+  const view = open(named, { wide })
+  await heading('Week 1')
+  await screen.findAllByRole('heading', { level: 2 })
+  return view
+}
+
+const unloadPrevented = () => {
+  const unload = new Event('beforeunload', { cancelable: true })
+  window.dispatchEvent(unload)
+  return unload.defaultPrevented
+}
+
+test.each([['new'], ['on review'], ['returned'], ['completed']])(
+  '[web-homework/R7-S11] Verdict and comment write to the item’s lesson while %s',
+  async (homeworkStatus) => {
+    const other = { lessonId: 'l2', lessonTitle: 'Numbers' }
+    const unchecked = answered('a', 'Alpha')
+    const mine = (extra: Record<string, unknown> = {}) => ({
+      ...answered('b', 'Beta', extra),
+      ...other,
+    })
+    const auto = {
+      ...answered('c', 'Gamma', { result: 'correct' }),
+      ...other,
+    }
+    const read = (b: unknown) => () =>
+      Response.json(
+        homework({ status: homeworkStatus, items: [unchecked, b, auto] }),
+      )
+    const checked = { result: 'correct', checkedAt: LATER }
+    const commented = { comment: 'Good.', commentedAt: LATER }
+    backend({
+      [HOMEWORK]: read(mine()),
+      [`PUT ${write('b', 'verdict', 'l2')}`]: noContent,
+      [`DELETE ${write('b', 'verdict', 'l2')}`]: noContent,
+      [`PUT ${write('b', 'comment', 'l2')}`]: noContent,
+      [`DELETE ${write('b', 'comment', 'l2')}`]: noContent,
+    })
+    open()
+    await h2('2. Beta')
+
+    // the verdict buttons only for an answer that waits or was checked by the teacher
+    expect(button('Mark correct: 1. Alpha')).toBeTruthy()
+    expect(
+      screen.queryByRole('button', { name: 'Mark correct: 3. Gamma' }),
+    ).toBeNull()
+    expect(button('Add comment: 3. Gamma')).toBeTruthy()
+
+    // pending: the button keeps focus and sends nothing more
+    const reread = gate()
+    change({ [HOMEWORK]: reread.route })
+    press('Mark correct: 2. Beta')
+    await waitFor(() => expect(calls(HOMEWORK)).toHaveLength(2))
+    const mark = button('Mark correct: 2. Beta')
+    expect(mark.getAttribute('aria-disabled')).toBe('true')
+    expect(document.activeElement).toBe(mark)
+    fireEvent.click(mark)
+    expect(status('2. Beta')).toBe(review.saving)
+    expect(screen.queryByText(en.ui.loading)).toBeNull()
+    await reread.release(read(mine(checked))())
+    await waitFor(() => expect(status('2. Beta')).toBe(review.saved))
+    expect(sent('PUT', write('b', 'verdict', 'l2'))).toEqual([
+      { result: 'correct', submittedAt: SENT },
+    ])
+
+    change({ [HOMEWORK]: read(mine()) })
+    press('Take back verdict: 2. Beta')
+    await waitFor(() => expect(calls(HOMEWORK)).toHaveLength(3))
+    await waitFor(() => expect(status('2. Beta')).toBe(review.saved))
+    expect(sent('DELETE', write('b', 'verdict', 'l2'))).toHaveLength(1)
+
+    change({ [HOMEWORK]: read(mine(commented)) })
+    draft('2. Beta', 'Good.')
+    press('Save: 2. Beta')
+    await waitFor(() => expect(calls(HOMEWORK)).toHaveLength(4))
+    await waitFor(() => expect(status('2. Beta')).toBe(review.saved))
+    expect(sent('PUT', write('b', 'comment', 'l2'))).toEqual([
+      { text: 'Good.', submittedAt: SENT },
+    ])
+    expect(document.activeElement).toBe(button('Edit comment: 2. Beta'))
+
+    change({ [HOMEWORK]: read(mine()) })
+    press('Remove comment: 2. Beta')
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: review.removeComment,
+      }),
+    )
+    await waitFor(() => expect(calls(HOMEWORK)).toHaveLength(5))
+    await waitFor(() => expect(status('2. Beta')).toBe(review.saved))
+    expect(sent('DELETE', write('b', 'comment', 'l2'))).toHaveLength(1)
+    expect(button('Add comment: 2. Beta')).toBeTruthy()
+    expect(screen.queryByText(en.ui.loading)).toBeNull()
+    expect(writes()).toBe(4)
+  },
+)
+
+test('[web-homework/R7-S12] The student sent a new answer', async () => {
+  const PUT = `PUT ${write('a', 'comment')}`
+  await openItems([A], { [PUT]: () => problem(409, 'ANSWER_CHANGED') })
+  draft('1. Alpha', 'Nearly.')
+  change({
+    [HOMEWORK]: onReview([
+      answered('a', 'Alpha', { answer: 'Another text', submittedAt: LATER }),
+    ]),
+  })
+  press('Save: 1. Alpha')
+
+  await waitFor(() => expect(alerts()).toEqual([review.answerChanged]))
+  expect(calls(HOMEWORK)).toHaveLength(2)
+  expect(section('1. Alpha').textContent).toContain('Another text')
+  expect(field('1. Alpha').value).toBe('Nearly.')
+  expect(document.activeElement).toBe(button('Save: 1. Alpha'))
+  expect(writes()).toBe(1)
+
+  change({ [PUT]: noContent })
+  press('Save: 1. Alpha')
+  await waitFor(() =>
+    expect(sent('PUT', write('a', 'comment'))).toHaveLength(2),
+  )
+  expect(sent('PUT', write('a', 'comment'))[1]).toEqual({
+    text: 'Nearly.',
+    submittedAt: LATER,
+  })
+  await waitFor(() => expect(status('1. Alpha')).toBe(review.saved))
+})
+
+// A write on item A whose re-read is held until the test releases it.
+async function markAlpha() {
+  const reread = gate()
+  change({ [`PUT ${write('a', 'verdict')}`]: noContent })
+  change({ [HOMEWORK]: reread.route })
+  press('Mark correct: 1. Alpha')
+  await waitFor(() => expect(calls(HOMEWORK)).toHaveLength(2))
+  return reread
+}
+
+test('[web-homework/R7-S13] Drafts survive a re-read that changes nothing else', async () => {
+  await openItems([A, B, C, D])
+  draft('2. Beta', 'For B')
+  draft('3. Gamma', 'For C')
+  const reread = await markAlpha()
+  await reread.release(onReview([A, B, C, D])())
+  await waitFor(() => expect(status('1. Alpha')).toBe(review.saved))
+
+  expect(field('2. Beta').value).toBe('For B')
+  expect(field('3. Gamma').value).toBe('For C')
+  expect(alerts()).toEqual([])
+})
+
+test.each([['is in its editor'], ['has moved on']])(
+  '[web-homework/R7-S13] A restarted answer is announced while the teacher %s',
+  async (where) => {
+    await openItems([A, B, C, D])
+    draft('2. Beta', 'For B')
+    draft('3. Gamma', 'For C')
+    const reread = await markAlpha()
+    const back = screen.getByRole('link', { name: 'Back: Homework' })
+    if (where === 'has moved on') back.focus()
+    else field('2. Beta').focus()
+    await reread.release(
+      onReview([A, unanswered('b', 'Beta'), C, unanswered('d', 'Delta')])(),
+    )
+
+    await waitFor(() => expect(alerts()).toEqual([review.answerGone]))
+    expect(section('2. Beta').textContent).toContain('Not answered')
+    expect(section('4. Delta').textContent).toContain('Not answered')
+    expect(within(section('2. Beta')).queryAllByRole('button')).toHaveLength(0)
+    expect(field('3. Gamma').value).toBe('For C')
+    expect(document.activeElement).toBe(where === 'has moved on' ? back : h1())
+  },
+)
+
+test('[web-homework/R7-S13] A removed answer with no draft and no focus goes without a word', async () => {
+  await openItems([A, D])
+  const reread = await markAlpha()
+  await reread.release(onReview([A, unanswered('d', 'Delta')])())
+  await waitFor(() => expect(status('1. Alpha')).toBe(review.saved))
+
+  expect(section('2. Delta').textContent).toContain('Not answered')
+  expect(alerts()).toEqual([])
+  expect(document.activeElement).toBe(button('Mark correct: 1. Alpha'))
+})
+
+test.each([['is gone'], ['lacks the item'], ['has no answer'], ['holds it']])(
+  '[web-homework/R7-S14] A verdict answered 404 and a re-read where the homework %s',
+  async (run) => {
+    await openItems([A, B], {
+      [`PUT ${write('a', 'verdict')}`]: () => problem(404, 'NOT_FOUND'),
+    })
+    change({
+      [HOMEWORK]:
+        run === 'is gone'
+          ? () => problem(404, 'NOT_FOUND')
+          : onReview(
+              run === 'lacks the item'
+                ? [B]
+                : run === 'has no answer'
+                  ? [unanswered('a', 'Alpha'), B]
+                  : [A, B],
+            ),
+    })
+    press('Mark correct: 1. Alpha')
+
+    if (run === 'is gone') {
+      await waitFor(() =>
+        expect(alerts()).toEqual([en.homeworkReview.notFound]),
+      )
+      expect(screen.queryByRole('heading', { level: 2 })).toBeNull()
+      expect(document.activeElement).toBe(h1())
+    } else if (run === 'holds it') {
+      await waitFor(() => expect(alerts()).toEqual([en.errors.generic]))
+      expect(within(section('1. Alpha')).getByRole('alert').textContent).toBe(
+        en.errors.generic,
+      )
+    } else {
+      await waitFor(() => expect(alerts()).toEqual([review.answerGone]))
+      expect(document.activeElement).toBe(h1())
+      expect(screen.queryByRole('button', { name: /Alpha/ })).toBeNull()
+    }
+    expect(writes()).toBe(1)
+  },
+)
+
+test('[web-homework/R7-S14] A saved comment whose re-read fails is read again by "Try again"', async () => {
+  await openItems([A], { [`PUT ${write('a', 'comment')}`]: noContent })
+  draft('1. Alpha', 'Good.')
+  change({ [HOMEWORK]: () => problem(500, 'INTERNAL_ERROR') })
+  press('Save: 1. Alpha')
+  await waitFor(() => expect(alerts()).toEqual([review.reloadFailed]))
+
+  change({
+    [HOMEWORK]: onReview([
+      answered('a', 'Alpha', { comment: 'Good.', commentedAt: LATER }),
+    ]),
+  })
+  press('Try again: 1. Alpha')
+  await waitFor(() => expect(alerts()).toEqual([]))
+  expect(calls(HOMEWORK)).toHaveLength(3)
+  expect(writes()).toBe(1)
+  expect(section('1. Alpha').textContent).toContain('Good.')
+  expect(screen.queryByRole('textbox')).toBeNull()
+})
+
+test.each([
+  ['the back link', true],
+  ['a rail link', true],
+  ['the title bar’s back button', false],
+])(
+  '[web-homework/R7-S15] Leaving by %s with an unsaved comment asks first',
+  async (way, wide) => {
+    await openItems([A], {}, { wide })
+    // no typed text yet: a reload asks nothing
+    expect(unloadPrevented()).toBe(false)
+    draft('1. Alpha', 'Half a thought')
+    expect(unloadPrevented()).toBe(true)
+    const leave = () =>
+      fireEvent.click(
+        way === 'the back link'
+          ? screen.getByRole('link', { name: 'Back: Homework' })
+          : way === 'a rail link'
+            ? screen.getByRole('link', { name: en.rail.courses })
+            : screen.getByRole('button', { name: 'Back: Homework' }),
+      )
+
+    leave()
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByRole('heading').textContent).toBe(
+      en.items.discard.title,
+    )
+    expect(dialog.textContent).toContain(review.discardBody)
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: en.items.discard.cancel }),
+    )
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(where()).toBe(PATH)
+    expect(field('1. Alpha').value).toBe('Half a thought')
+
+    leave()
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: en.items.discard.confirm,
+      }),
+    )
+    await waitFor(() => expect(where()).not.toBe(PATH))
+    expect(where()).toBe(way === 'a rail link' ? '/teacher' : LIST)
+  },
+)
+
+test('[web-homework/R7-S8] A re-read finds no homework, with a comment unsaved', async () => {
+  await openItems([A, B], { [`PUT ${write('a', 'verdict')}`]: noContent })
+  draft('2. Beta', 'Half a thought')
+  change({ [HOMEWORK]: () => problem(404, 'NOT_FOUND') })
+  press('Mark correct: 1. Alpha')
+
+  await waitFor(() => expect(alerts()).toEqual([en.homeworkReview.notFound]))
+  expect(h1().textContent).toBe('Homework')
+  expect(document.activeElement).toBe(h1())
+  expect(
+    screen.getByRole('link', { name: 'Go to homework' }).getAttribute('href'),
+  ).toBe(LIST)
+  expect(screen.queryByRole('heading', { level: 2 })).toBeNull()
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(main().textContent).not.toContain('Anna Smith')
+  expect(unloadPrevented()).toBe(false)
+  fireEvent.click(screen.getByRole('link', { name: 'Back: Homework' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  await waitFor(() => expect(where()).toBe(LIST))
 })

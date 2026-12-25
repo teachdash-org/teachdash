@@ -2268,7 +2268,6 @@
     "opensInNewTab": "(opens in a new tab)"
   },
   "homeworkReview": {
-    "back": "Back: Homework",
     "titleFallback": "Homework",
     "student": "Student: {{name}}",
     "note": {
@@ -2278,8 +2277,7 @@
     },
     "overall": "Overall comment",
     "overallOn": "Overall comment from {{date}}",
-    "notFound": "This homework is not available. It may have been deleted, or the student unassigned.",
-    "toList": "Go to homework"
+    "notFound": "This homework is not available. It may have been deleted, or the student unassigned."
   },
   "teacherHomework": {
     "link": "Homework",
