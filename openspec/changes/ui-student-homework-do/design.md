@@ -50,7 +50,7 @@ So only a 404 of the homework itself gives "This homework is not available"; one
 - The baseline is the value reported while the frame mounts, else the stored answer. After a 200 it is the sent value.
 - After "Answer again" it is the value the remounted view reports, else empty: never the removed answer, which the `stored` prop still holds until a read.
 - When new page data reaches a frame that is not unsaved, a value its view reports while taking it in (a refit after the teacher's content edit) becomes the baseline, so an item the student did not touch is never "Not saved". New page data is a new `read`, not a new `stored`, which stays `undefined` on an unanswered item. Only a report from the effects of that commit counts: the frame's own effect, which runs after the view's, ends the window whether or not the view reported, so a later change is "Not saved".
-- Unsaved = the value is `{pending: true}` (voice and photo: recording, take not attached, uploading, failed), or `answerBody(value)` differs from that of the baseline, `null` and `undefined` being the same. `pending` needs its own test: its `answerBody` equals the empty one (`{mediaId: undefined}`), and a send would drop the take without a word.
+- Unsaved = the value is `{pending: true}` (voice and photo: recording, take not attached, uploading, failed), or `answerBody(value)` differs from that of the baseline, `null` and `undefined` being the same. `pending` needs its own test: its `answerBody` equals the empty one (`{mediaId: undefined}`), and a send would drop the take without a word. A value that equals the shown stored answer (of an item not changed since) is saved too: the response of its save may have been lost.
 
 A save in flight stays unsaved until the 200 (D3).
 
@@ -74,11 +74,11 @@ A label-pictures item has no `AnswerResult`, so `LessonItemView` renders its pla
 
 ### Re-reads without losing typed values
 
-The frames are keyed by `generation/itemId`. A re-read replaces the page's data: a frame of an answered item gets a new `stored` object, which it already takes over while keeping the typed value (`AnswerFrame.tsx`, `seenStored`); an unanswered one's stays `undefined`, so "Unsaved" goes by `read`; views fit by counts and words, not by the identity of `content`. `generation` grows only after a successful send (204 or R14-S11) and when a re-read turns the page read-only, so inputs then show the stored answers and nothing typed looks sent (D20). Only the newest read is applied.
+The frames are keyed by `generation/itemId`. A re-read replaces the page's data: a frame of an answered item gets a new `stored` object, which it already takes over while keeping the typed value (`AnswerFrame.tsx`, `seenStored`); an unanswered one's stays `undefined`, so "Unsaved" goes by `read`; views fit by counts and words, not by the identity of `content`. `generation` grows only after a successful send (204 or R14-S11) and when a re-read turns the page read-only, so inputs then show the stored answers and nothing typed looks sent (D20). A read is dropped only when a newer one was applied, so a newer read that fails hides none. When the read after a 204 or a 409 fails and no newer one was applied, the load error replaces the page and no older read brings it back.
 
 A re-read follows: a 200 on a save (`reread`), `onStoredChange(.., 'locked')` (a 409 on a save or a restart), a 404 on a save or a restart, the result retry, "Reload", and every outcome of a send.
 
-The frame's "Reload" (`answerInvalid`, `onReload`) and its restart that got 404 with the item still there are explicit reloads of one item: only that frame is remounted, as the lesson page remounts on "Reload". Without it the restart dialog would stay open. The other frames keep what was typed.
+The frame's "Reload" (`answerInvalid`, `onReload`) and its restart that got 404 with the item still there are explicit reloads of one item: only that frame is remounted, as the lesson page remounts on "Reload". Without it the restart dialog would stay open. The other frames keep what was typed. A new read with the full result of the saved answer (not older than it) ends the frame's "details could not be loaded" state.
 
 When a re-read after a 404 or 409 of a save or restart, or a "Reload", fails (D26), the page and every typed value stay and there is no page banner: after a 404 the item shows the save error with "Save" usable (a restart shows the dialog's error), after a 409 the locked line with focus as above, and after "Reload" the item is as before. The next save or send reads again.
 
@@ -90,7 +90,7 @@ Focus, when a re-read removes the focused control: the page read-only, to the st
 
 ### Layout
 
-One DOM for both layouts: items, bar, then the panel. CSS container queries on `main` place the panel beside from 59rem (`--side-panel-now`); the elements that read it are not `main` itself. Below that the panel follows the text with its disclosure. Rendering one of two trees would remount the frames and lose a recording. The bar reserves `scroll-padding-bottom` with the effect of `SelectBar`, moved into a shared hook used by both.
+One DOM for both layouts: items, bar, then the panel. CSS container queries on `main` place the panel beside from 59rem (`--side-panel-now`); the elements that read it are not `main` itself. Below that the panel follows the text with its disclosure. Rendering one of two trees would remount the frames and lose a recording. With no panel (loading, load error, 404, no items) the head and the text keep the panel's width free as an end margin from 59rem (the head from 64rem only), so nothing moves when the panel arrives. The bar reserves `scroll-padding-bottom` with the effect of `SelectBar`, moved into a shared hook used by both.
 
 WebKit ignores that padding when a field takes focus, so the layout also calls `keepFieldClear` (R16-S4 on phone-safari), moved unchanged from `ui/EditorPane.tsx` to its own file, under the editor's own conditions: not on a press, and not when the window gets its focus back.
 

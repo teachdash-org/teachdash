@@ -212,6 +212,23 @@ test('[web-homework/R13-S25] The panel is beside the text or behind a disclosure
   await expect(whenSend).toBeVisible()
   await disclosure.click()
   await expect(links.first()).toBeHidden()
+
+  // and a page with no panel starts where the page with one does: nothing moves on loading
+  const widths = [1920, 1280, 1024, 1000, 800]
+  const offsets = async () => {
+    const found: number[] = []
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 700 })
+      const title = page.getByRole('heading', { level: 1 })
+      const course = page.getByText('English B1', { exact: true })
+      found.push((await stableBox(title)).x, (await stableBox(course)).x)
+    }
+    return found
+  }
+  const withPanel = await offsets()
+  await openHomework(page, { items: [] })
+  await expect(panel).toHaveCount(0)
+  expect(await offsets()).toEqual(withPanel)
 })
 
 test('[web-homework/R14-S5] Cancelling sends nothing', async ({
@@ -355,6 +372,7 @@ test('[web-homework/R16-S4] The bar stays above the tab bar and never hides focu
       {
         ...item('1'),
         answer: {
+          itemId: '1',
           result: 'correct',
           answer: ['cat'],
           submittedAt: '2026-03-20T10:00:00Z',
@@ -463,6 +481,7 @@ test('[web-homework/R16-S5] A homework is done and sent by keyboard', async ({
     (route) => {
       const submittedAt = '2026-03-21T10:00:00Z'
       answer = {
+        itemId: '1',
         result: 'correct',
         answer: ['cat'],
         submittedAt,

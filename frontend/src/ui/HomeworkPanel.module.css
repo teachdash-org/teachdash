@@ -13,7 +13,8 @@
 
 .list,
 .closed {
-  margin: var(--space-group) 0 0;
+  /* the rows' inner padding stands outside, so their numbers line up with the headings */
+  margin: var(--space-group) calc(-1 * var(--space-inline)) 0;
   padding: 0;
   list-style: none;
 }

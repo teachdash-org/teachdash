@@ -364,3 +364,64 @@ test('the page words its own message for a result that did not load', async () =
   await press('Check')
   expect(screen.getByText(messages.resultLoadFailed)).toBeTruthy()
 })
+
+test('a value that equals the stored answer is not unsaved: the response of its save was lost', async () => {
+  const frame = setup({ send: () => Promise.reject(new TypeError('lost')) })
+  type('car')
+  await press('Check')
+  expect(frame.unsaved()).toBe(true)
+  // another read brings what the server did store
+  frame.update({ stored: storedAnswer(['car']), read: 2 })
+  expect(frame.unsaved()).toBe(false)
+  type('bus')
+  expect(frame.unsaved()).toBe(true)
+})
+
+test('the stored answer of a changed item does not count as saved', () => {
+  const frame = setup()
+  type('car')
+  frame.update({
+    stored: { ...storedAnswer(['car']), itemChanged: true },
+    read: 2,
+  })
+  expect(frame.unsaved()).toBe(true)
+})
+
+test('a pending take is unsaved beside a stored answer', async () => {
+  const frame = setup({
+    entry: photoAnswerEntry as unknown as AnyItemTypeEntry,
+    content: { prompt: 'Photograph it.', maxPhotos: 3 },
+    stored: storedAnswer({
+      mediaIds: ['0b8c0f43-6a56-4a39-9d0e-2a3c4d5e6f70'],
+    }),
+  })
+  expect(frame.unsaved()).toBe(false)
+  const file = new File(['x'], 'a.jpg', { type: 'image/jpeg' })
+  await act(async () => {
+    fireEvent.change(
+      document.querySelectorAll<HTMLInputElement>('input[type="file"]')[1],
+      { target: { files: [file] } },
+    )
+  })
+  expect(frame.unsaved()).toBe(true)
+})
+
+test('a read with the saved answer ends "the details could not be loaded"', async () => {
+  const frame = setup({ reread: () => Promise.reject(new Error('offline')) })
+  type('car')
+  await press('Check')
+  const retry = () => screen.queryByRole('button', { name: 'Try again' })
+  expect(retry()).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Answer again' })).toBeNull()
+
+  // a read older than the save keeps the state
+  frame.update({ stored: storedAnswer(['bus']), read: 2 })
+  expect(retry()).toBeTruthy()
+
+  frame.update({
+    stored: { ...storedAnswer(['car']), submittedAt: sent.submittedAt },
+    read: 3,
+  })
+  expect(retry()).toBeNull()
+  expect(screen.getByRole('button', { name: 'Answer again' })).toBeTruthy()
+})

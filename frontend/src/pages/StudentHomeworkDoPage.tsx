@@ -178,6 +178,9 @@ function Homework({ homeworkId }: { homeworkId: string }) {
   const intro = useRef<HTMLDivElement>(null)
   const mounted = useRef(false)
   const loadSeq = useRef(0)
+  // The newest read the page has applied. A read is dropped only when a newer one was
+  // applied: one that is only started may still fail.
+  const appliedSeq = useRef(0)
   // Where the closed confirmation puts focus when "Send to" is gone with its page.
   const [afterDialog] = useState(() => ({
     get current(): HTMLElement | null {
@@ -200,6 +203,7 @@ function Homework({ homeworkId }: { homeworkId: string }) {
         }
       }
       latest.current = homework
+      appliedSeq.current = seq
       const restarts = turned || justSent.current
       justSent.current = false
       setLoaded((before) => ({
@@ -219,27 +223,36 @@ function Homework({ homeworkId }: { homeworkId: string }) {
   // The homework is deleted or no longer the student's: the whole page says so.
   const gone = useCallback(() => {
     if (!mounted.current) return
-    loadSeq.current += 1
+    appliedSeq.current = ++loadSeq.current
     focusPlan.current = { was: document.activeElement, readOnly: false }
     setLoaded({ status: 'notFound' })
   }, [])
 
-  // Only the newest load may change the state, and none after unmount.
+  // No read changes the state after a newer one was applied, and none after unmount.
   const load = useCallback(
     async (isRetry: boolean) => {
       const seq = ++loadSeq.current
-      const current = () => mounted.current && seq === loadSeq.current
+      const overtaken = () => seq < appliedSeq.current
       if (isRetry) setRetrying(true)
       try {
         const homework = await getHomework(homeworkId)
-        if (!current()) return
-        apply(homework, seq)
+        if (!mounted.current) return
+        if (!overtaken()) {
+          // A retry starts the page afresh, after a stale one too.
+          if (isRetry) latest.current = undefined
+          apply(homework, seq)
+        }
         setSettled(isRetry ? 'title' : undefined)
       } catch (failure) {
-        if (!current()) return
+        if (!mounted.current) return
         const notFound = isNotFound(failure)
-        setLoaded({ status: notFound ? 'notFound' : 'failed' })
-        setSettled(isRetry ? (notFound ? 'title' : 'retry') : undefined)
+        if (!overtaken()) {
+          if (notFound) appliedSeq.current = seq
+          setLoaded({ status: notFound ? 'notFound' : 'failed' })
+        }
+        setSettled(
+          isRetry ? (notFound || overtaken() ? 'title' : 'retry') : undefined,
+        )
       }
       setRetrying(false)
     },
@@ -252,7 +265,7 @@ function Homework({ homeworkId }: { homeworkId: string }) {
     async (actor: string) => {
       const seq = ++loadSeq.current
       const homework = await getHomework(homeworkId)
-      if (mounted.current && seq === loadSeq.current) {
+      if (mounted.current && seq > appliedSeq.current) {
         apply(homework, seq, actor)
       }
       return homework
@@ -471,27 +484,28 @@ function Homework({ homeworkId }: { homeworkId: string }) {
       if (!mounted.current) return
       setConfirming(undefined)
       announce()
-      if (seq !== loadSeq.current) return
+      if (seq < appliedSeq.current) return
       if (isNotFound(readFailure)) {
         gone()
         focusPlan.current = { was: null, readOnly: false }
         return
       }
-      // The page is known to be stale: the load error replaces it.
-      latest.current = undefined
+      // The page is known to be stale: the load error replaces it, and no older read may
+      // bring it back.
+      appliedSeq.current = seq
       setLoaded({ status: 'failed' })
       setSettled('retry')
       return
     }
     if (!mounted.current) return
     if (unsure && read.status !== 'on review') {
-      if (seq === loadSeq.current) apply(read, seq)
+      if (seq > appliedSeq.current) apply(read, seq)
       throw failure!.cause
     }
     if (unsure) justSent.current = true
     setConfirming(undefined)
     announce()
-    if (seq !== loadSeq.current) return
+    if (seq < appliedSeq.current) return
     apply(read, seq)
     if (status !== 404) focusPlan.current = { was: null, readOnly: true }
   }

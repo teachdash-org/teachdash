@@ -66,6 +66,25 @@
     grid-column: 1;
   }
 
+  /* With no panel (loading, a load error, no items) its width stays free at the end, so
+     nothing moves when it arrives. The padding's `100%` is the column, margin included. */
+  .noPanel > .head,
+  .noPanel > .text {
+    margin-inline-end: var(--side-panel-now);
+    padding-inline: max(
+      var(--space-page),
+      (100% - var(--side-panel-now) - var(--reading-width)) / 2
+    );
+  }
+
+  /* Below 64rem the head spans both columns, with a panel or without. */
+  @media (max-width: 63.999rem) {
+    .noPanel > .head {
+      margin-inline-end: 0;
+      padding-inline: max(var(--space-page), (100% - var(--reading-width)) / 2);
+    }
+  }
+
   /* The band and the divider run the whole height; what it holds stays in view. */
   .panel {
     box-sizing: border-box;

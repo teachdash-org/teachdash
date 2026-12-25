@@ -161,10 +161,18 @@ export function AnswerFrame({
   // A 400 with unit errors is waiting for its first invalid input to be drawn.
   const unitFocus = useRef(false)
 
-  // A new read of the page replaces what the frame shows; the typed value stays.
+  // A new read of the page replaces what the frame shows; the typed value stays. One that
+  // has the saved answer's full result ends the "details could not be loaded" state.
   if (stored !== seenStored) {
     setSeenStored(stored)
     setShown(stored)
+    if (
+      partial?.submittedAt &&
+      stored?.submittedAt &&
+      Date.parse(stored.submittedAt) >= Date.parse(partial.submittedAt)
+    ) {
+      setPartial(null)
+    }
   }
 
   const report = useCallback((next: unknown) => {
@@ -172,9 +180,15 @@ export function AnswerFrame({
     if (takingIn.current) setBaseline(next)
   }, [])
 
+  // The answer the shown result was checked for, unless the item changed since (R4-S21).
+  const checked =
+    partial ?? (shown && shown.itemChanged !== true ? shown : null)
+  const edited = checked !== null && !sameAnswer(entry, value, checked.answer)
   // `sameAnswer` equals nothing to a pending take, so it is always unsaved: its body is the
-  // empty one, and it would be dropped without a word.
-  const unsaved = !sameAnswer(entry, value, baseline)
+  // empty one, and it would be dropped without a word. A value that equals the shown stored
+  // answer is saved too: the response of its save may have been lost.
+  const unsaved =
+    !sameAnswer(entry, value, baseline) && (checked === null || edited)
 
   // The window opens at a mount, a restart and a new read, unless the student has a change
   // to keep. The `View`'s effects run before the frame's own effect, which closes it in the
@@ -280,10 +294,6 @@ export function AnswerFrame({
 
   const locked = readOnly || conflict || shown?.locked === true
 
-  // The answer the shown result was checked for, unless the item changed since (R4-S21).
-  const checked =
-    partial ?? (shown && shown.itemChanged !== true ? shown : null)
-  const edited = checked !== null && !sameAnswer(entry, value, checked.answer)
   // Nothing is left to check: no button, and Enter sends nothing.
   const answeredRight =
     checked?.result === 'correct' && !edited && !busy && !banner && !unitErrors

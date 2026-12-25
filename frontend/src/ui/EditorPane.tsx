@@ -6,7 +6,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type FocusEvent,
   type ReactNode,
   type Ref,
   type RefObject,
@@ -25,7 +24,7 @@ import { Button } from './Button'
 import { Choice } from './Choice'
 import { EditorFooter } from './EditorFooter'
 import { icons } from './icons'
-import { keepFieldClear } from './keepFieldClear'
+import { useKeepFieldClear } from './keepFieldClear'
 import { StatusBadge } from './StatusBadge'
 import { StatusMessage } from './StatusMessage'
 import { TextInput } from './TextInput'
@@ -642,6 +641,9 @@ function DraftPreview({
   )
 }
 
+// The document events that end a press on a field of the editor.
+const RELEASE_EVENTS = ['pointerup', 'pointercancel'] as const
+
 // The third pane of the lesson page, from 64rem, and the phone editor view. One column at most
 // `--reading-width` wide, start-aligned: the head, then for a registered type the form (the
 // Title field, the type's Editor and the footer) and, after the form, "How students see it".
@@ -678,70 +680,21 @@ export function EditorPane({
   // A saved item that is not gone: it has the checkbox and the line of the badge.
   const saved =
     view.kind === 'item' && view.draftNumber === undefined && !view.gone
-  // The field that lost the focus because the window or the tab did: when it gets the focus
-  // back the page stays where the teacher left it. It is recorded when the window blurs, while
-  // the field still holds the focus: `document.hasFocus()` inside the field's own blur differs
-  // by browser.
-  const lostWithWindow = useRef<EventTarget | null>(null)
   const sectionRef = useRef<HTMLElement>(null)
-  // A press that is under way (down, not yet up): the focus it gives a field must not scroll
-  // the page before the click lands.
-  const pressing = useRef(false)
   useHeldFocus(
     sectionRef,
     view.kind === 'item' ? view.item.id : undefined,
     heldFocusRef,
   )
-  useEffect(() => {
-    if (!phone) return
-    function recordField() {
-      const active = document.activeElement
-      lostWithWindow.current =
-        active && sectionRef.current?.contains(active) ? active : null
-    }
-    function onHidden() {
-      if (document.visibilityState === 'hidden') recordField()
-    }
-    function release() {
-      pressing.current = false
-    }
-    window.addEventListener('blur', recordField)
-    document.addEventListener('visibilitychange', onHidden)
-    document.addEventListener('pointerup', release, true)
-    document.addEventListener('pointercancel', release, true)
-    return () => {
-      window.removeEventListener('blur', recordField)
-      document.removeEventListener('visibilitychange', onHidden)
-      document.removeEventListener('pointerup', release, true)
-      document.removeEventListener('pointercancel', release, true)
-    }
-  }, [phone])
-  function onFieldFocus(event: FocusEvent<HTMLElement>) {
-    const returning = lostWithWindow.current === event.target
-    lostWithWindow.current = null
-    if (!returning && !pressing.current) keepFieldClear(event)
-  }
+  const fieldClear = useKeepFieldClear(sectionRef, RELEASE_EVENTS, phone)
   return (
     <section
       ref={sectionRef}
       aria-label={t('items.editor.label')}
       className={phone ? styles.view : styles.pane}
-      onFocus={phone ? onFieldFocus : undefined}
-      onPointerDown={
-        phone
-          ? () => {
-              pressing.current = true
-              lostWithWindow.current = null
-            }
-          : undefined
-      }
-      onKeyDown={
-        phone
-          ? () => {
-              pressing.current = false
-            }
-          : undefined
-      }
+      onFocus={phone ? fieldClear.onFocus : undefined}
+      onPointerDown={phone ? fieldClear.onPointerDown : undefined}
+      onKeyDown={phone ? fieldClear.onKeyDown : undefined}
     >
       {view.kind === 'prompt' ? (
         <p className={styles.muted}>{t('items.editor.empty')}</p>

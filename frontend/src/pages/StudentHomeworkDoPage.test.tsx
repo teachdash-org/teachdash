@@ -923,11 +923,13 @@ test('[web-homework/R13-S6] Voice and photo answers are recorded and saved on th
   const data = server({ items: [voiceItem(), photoItem()] })
   backend(data.read, {
     [answerPath('11', 'v')]: () => {
-      data.setItem('v', { answer: answer('v', { answer: MEDIA }) })
+      data.setItem('v', { answer: answer('v', { answer: { mediaId: MEDIA } }) })
       return saved('v')()
     },
     [answerPath('12', 'p')]: () => {
-      data.setItem('p', { answer: answer('p', { answer: [MEDIA] }) })
+      data.setItem('p', {
+        answer: answer('p', { answer: { mediaIds: [MEDIA] } }),
+      })
       return saved('p')()
     },
   })
@@ -1007,8 +1009,8 @@ test('[web-homework/R13-S7] An answered item can be answered again', async () =>
 
   fakeMedia()
   for (const one of [
-    voiceItem({ answer: answer('v', { answer: MEDIA }) }),
-    photoItem({ answer: answer('p', { answer: [MEDIA] }) }),
+    voiceItem({ answer: answer('v', { answer: { mediaId: MEDIA } }) }),
+    photoItem({ answer: answer('p', { answer: { mediaIds: [MEDIA] } }) }),
   ]) {
     backend(serves({ items: [one] }), {
       [answerPath(one.lessonId as string, one.id as string)]: noContent,
@@ -1757,6 +1759,115 @@ test('[web-homework/R14-S4] Items of closed lessons are not counted', async () =
   press(sendTo())
   expect(dialogLines()).toEqual([])
   expect(dialogButton('Send').disabled).toBe(false)
+})
+
+// A save of item 1 in flight, then a confirmed send answered `response`: its read, and then the
+// save's, are held, to be finished in either order.
+async function sendBesideSave(response: () => Response) {
+  const data = server({ items: [item({ id: 'a' })] })
+  const save = pending()
+  const reading: ReturnType<typeof pending>[] = []
+  let hold = false
+  backend(
+    () => {
+      if (!hold) return data.read()
+      reading.push(pending())
+      return reading.at(-1)!.promise
+    },
+    {
+      [answerPath('11', 'a')]: () => save.promise,
+      [SEND]: () => {
+        hold = true
+        data.set({ status: 'on review', sentAt: '2026-03-21T12:00:00Z' })
+        return response()
+      },
+    },
+  )
+  open()
+  await h1('Week 1')
+  type(1, 'cat')
+  press(saveButton(1))
+  await confirmSend()
+  await waitFor(() => expect(reading).toHaveLength(1))
+  const finish = async (index: number, next: () => Response) => {
+    await act(async () => reading[index].finish(next()))
+  }
+  return {
+    data,
+    reading,
+    finish,
+    saveAnswers: async () => {
+      await act(async () => save.finish(saved('a')()))
+      await waitFor(() => expect(reading.length).toBeGreaterThan(1))
+    },
+  }
+}
+
+const sendOutcomes = [
+  ['204', noContent, 'Homework sent.'],
+  [
+    '409',
+    () => problem(409, 'HOMEWORK_NOT_SENDABLE'),
+    'This homework was already sent.',
+  ],
+] as const
+
+test.each(sendOutcomes)(
+  'the read after a %s is applied although a newer read has started and fails',
+  async (_, response, message) => {
+    const run = await sendBesideSave(response)
+    await run.saveAnswers()
+    await run.finish(0, run.data.read)
+    await run.finish(1, failing)
+
+    await waitForFocus(lineOf(en.homeworkPage.onReview))
+    announced(message)
+    expectReadOnly()
+    expect(screen.queryByText(en.homeworkPage.loadFailed)).toBeNull()
+  },
+)
+
+test.each(sendOutcomes)(
+  'the read after a %s and a newer read both fail: the load error shows',
+  async (_, response) => {
+    const run = await sendBesideSave(response)
+    await run.saveAnswers()
+    await run.finish(0, failing)
+    await run.finish(1, failing)
+
+    expect(screen.getByText(en.homeworkPage.loadFailed)).toBeTruthy()
+    expect(within(main()).queryByRole('textbox')).toBeNull()
+  },
+)
+
+test('a newer applied read wins over an older one that answers later', async () => {
+  const run = await sendBesideSave(noContent)
+  await run.saveAnswers()
+  await run.finish(1, run.data.read)
+  await run.finish(0, () =>
+    Response.json(homework({ title: 'Old', items: [item({ id: 'a' })] })),
+  )
+
+  expect(screen.queryByRole('heading', { level: 1, name: 'Old' })).toBeNull()
+  expect(within(main()).getByText(en.homeworkPage.onReview)).toBeTruthy()
+  expectReadOnly()
+})
+
+test('a retry overtaken by a read that fails does not stay busy', async () => {
+  const run = await sendBesideSave(noContent)
+  await run.finish(0, failing)
+  press(tryAgain())
+  await waitFor(() => expect(run.reading).toHaveLength(2))
+  // the save answers during the retry: its read is newer
+  await run.saveAnswers()
+  await run.finish(1, failing)
+
+  expect(tryAgain().getAttribute('aria-disabled')).toBeNull()
+  press(tryAgain())
+  await waitFor(() => expect(run.reading).toHaveLength(4))
+  await run.finish(3, run.data.read)
+  await waitForFocus(await h1('Week 1'))
+  expectReadOnly()
 })
 
 // A `new` homework with a saved, an unanswered and a changed item; the send turns it.
