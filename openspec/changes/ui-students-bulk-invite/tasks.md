@@ -18,9 +18,9 @@ written, linted and type-checked, never run. Each new Vitest test is proven able
 ## 2. Result view and the list after it (frontend)
 
 - [x] 2.1 `Dialog` `titleRef`, the result view and its table in `src/ui`, "Add the failed lines again" and Close; tests for R10-S3 to R10-S8 (R10-S6 with the created entries with neither link nor `mailedTo`), R10-S18 and R9-S17; the existing `Dialog` tests stay green
-- [ ] 2.2 `StudentsPage.tsx`: the list of pinned ids and the bulk handler; tests for R10-S9 to R10-S12 and the list reload and kept messages of R10-S6; the existing tests of `StudentsPage.test.tsx` stay green
-- [ ] 2.3 `e2e/studentsBulk.spec.ts`: R10-S19 against the real stack in `response` mode (three students from a paste), and the 360 px checks R9-S16 (12 failing lines) and R10-S20 in `en` and `ru`; written, not run; verify with `scripts/frontend-files check` on the file
-- [ ] 2.4 `.agents/design/design-code.md`: update only the sentences this change makes false, in "Page header" (the quiet buttons beside "Add student") and "Data table" (the pinned "Just added" rows); verify by reading the diff
+- [x] 2.2 `StudentsPage.tsx`: the list of pinned ids and the bulk handler; tests for R10-S9 to R10-S12 and the list reload and kept messages of R10-S6; the existing tests of `StudentsPage.test.tsx` stay green
+- [x] 2.3 `e2e/studentsBulk.spec.ts`: R10-S19 against the real stack in `response` mode (three students from a paste), and the 360 px checks R9-S16 (12 failing lines) and R10-S20 in `en` and `ru`; written, not run; verify with `scripts/frontend-files check` on the file
+- [x] 2.4 `.agents/design/design-code.md`: update only the sentences this change makes false, in "Page header" (the quiet buttons beside "Add student") and "Data table" (the pinned "Just added" rows); verify by reading the diff
 
 ## 3. Checks and shots
 
