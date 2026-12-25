@@ -147,7 +147,8 @@ function NoticeSlot({
 // The action a row's request runs, so only the pressed button shows its busy label.
 type RowAction = 'invite' | 'reset' | 'reactivate' | 'deactivate' | 'resend'
 
-type Refocus = 'reactivate' | 'link'
+// 'add': no button of the row takes focus; Add teacher does when the row has left the view.
+type Refocus = 'reactivate' | 'link' | 'add'
 
 function TeacherRow({
   teacher,
@@ -1204,12 +1205,14 @@ export function AdminTeachersPage() {
       if (done) {
         // The backend voids the links of a deactivated account.
         dropLink(target.id)
-        setRefocus({
-          id: target.id,
-          to: 'reactivate',
-          since: reloadSince.current,
-        })
       }
+      // After a failure too: the view may change before the reload lands, and then the
+      // opener's focus is lost with its row.
+      setRefocus({
+        id: target.id,
+        to: done ? 'reactivate' : 'add',
+        since: reloadSince.current,
+      })
     }
   }
 
@@ -1297,9 +1300,10 @@ export function AdminTeachersPage() {
     }
   }, [pin])
 
-  // The reload after the action has landed without her row (the view changed meanwhile): the
-  // intent is dropped, so a later reload cannot pull focus. Focus lost with a reactivated
-  // row's button goes to Add teacher. A row that is in the view takes its own focus.
+  // The reload after the action has landed: the intent of a row that is not in the view is
+  // dropped, so a later reload cannot pull focus, and focus that was lost goes to Add teacher
+  // (the opener or the pressed button left with the row). A row that is in the view takes its
+  // own focus; the intent after a failed deactivation ends there.
   useEffect(() => {
     if (!refocus || !teachers || landed.current <= refocus.since) {
       return
@@ -1308,11 +1312,14 @@ export function AdminTeachersPage() {
       pinnedId === refocus.id ||
       teachers.some((item) => item.id === refocus.id)
     ) {
+      if (refocus.to === 'add') {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- follows the landed reload
+        setRefocus(undefined)
+      }
       return
     }
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- follows the landed reload
     setRefocus(undefined)
-    if (refocus.to === 'link' && focusUnmoved(null)) {
+    if (focusUnmoved(null)) {
       addTeacher.current?.focus()
     }
   }, [refocus, teachers, pinnedId])

@@ -7391,3 +7391,141 @@ describe('[web-admin-teachers/R4-S18] Back from a held deactivation that fails',
     await waitForFocus(deactivateButton(await rowOf('Anna Smith')))
   })
 })
+
+// ---- Focus when the list of the view left for is slower than the answer (R4-S16 to R4-S18) ----
+
+// A backend with `all` teachers whose list requests for the API page `slow` wait until
+// `releaseLists`, once `hold()` was called.
+function slowListBackend(
+  all: ReturnType<typeof teacher>[],
+  slow: string,
+  others: Record<string, Handler>,
+) {
+  const list = searchable(all)
+  const waiting: Array<() => void> = []
+  let holding = false
+  listBackend(
+    (params) =>
+      holding && params.get('page') === slow
+        ? new Promise<Response>((resolve) => {
+            waiting.push(() => resolve(list(params)))
+          })
+        : list(params),
+    others,
+  )
+  return {
+    hold: () => {
+      holding = true
+    },
+    waiting: () => waiting.length,
+    releaseLists: () =>
+      act(async () => {
+        waiting.splice(0).forEach((release) => release())
+      }),
+    releaseFirstList: () => waiting.shift()!(),
+  }
+}
+
+describe('[web-admin-teachers/R4-S17] A held deactivation answered before the list of the view left for', () => {
+  test.each(
+    (['before the list', 'with the list'] as const).flatMap((when) =>
+      [false, true].flatMap((linked) =>
+        [
+          ['succeeds', 204],
+          ['fails', 404],
+        ].map(([outcome, status]) => [when, linked, outcome, status] as const),
+      ),
+    ),
+  )(
+    '[web-admin-teachers/R4-S17] The answer arrives %s (link shown above the list: %s), the request %s',
+    async (when, linked, _outcome, status) => {
+      // given a held deactivation, Back to page 1 and the list of page 1 still on its way
+      let answer!: (response: Response) => void
+      const answered = new Promise<Response>((resolve) => {
+        answer = resolve
+      })
+      const all = people(45)
+      const backend = slowListBackend(all, '0', {
+        'POST admin/users/120/reset-link': () => json({ link: ANNA_LINK }, 201),
+        'POST admin/teachers/120/deactivate': () => answered,
+      })
+      openAt(['/admin', '/admin?page=2'])
+      if (linked) {
+        fireEvent.click(
+          (await rowOf('Person 21')).getByRole('button', {
+            name: en.adminTeachers.actions.resetLink,
+          }),
+        )
+        await screen.findByDisplayValue(ANNA_LINK)
+        await waitFor(() => expect(listRequests()).toHaveLength(2))
+      }
+      await confirmDeactivation(await rowOf('Person 21'))
+      backend.hold()
+      await go(-1)
+      await waitFor(() => expect(backend.waiting()).toBe(1))
+      Object.assign(all[20], { active: status !== 204 })
+
+      // when the answer arrives (and, in the second run, the list lands with it)
+      await act(async () => {
+        answer(
+          status === 204
+            ? new Response(null, { status })
+            : problem(404, 'NOT_FOUND'),
+        )
+        if (when === 'with the list') {
+          backend.releaseFirstList()
+        }
+      })
+      await waitFor(() =>
+        expect(backend.waiting()).toBe(when === 'with the list' ? 1 : 2),
+      )
+      await backend.releaseLists()
+      await screen.findByText('Person 01')
+      await act(async () => {})
+
+      // then focus is on Add teacher, and the dialog is closed
+      expect(screen.queryByRole('dialog')).toBeNull()
+      await waitForFocus(await addButton())
+      expect(
+        screen.queryByRole('button', {
+          name: en.adminTeachers.actions.reactivate,
+        }),
+      ).toBeNull()
+    },
+  )
+})
+
+describe('[web-admin-teachers/R4-S16] The reactivated row returns to the view before the answer', () => {
+  test('[web-admin-teachers/R4-S16] The list of her view lands after the answer: her link button takes focus', async () => {
+    // given a held reactivation of Person 21 (page 2), page 3 shown, and the list of page 2 on
+    // its way again
+    const all = people(70)
+    all[20] = { ...all[20], active: false }
+    const gate = heldAnswer()
+    const backend = slowListBackend(all, '1', {
+      'POST admin/teachers/120/reactivate': () => gate.answer,
+    })
+    openAt(['/admin?page=2'])
+    await screen.findByText('Person 21')
+    const button = rowButton(await rowOf('Person 21'), 'reactivate')
+    button.focus()
+    fireEvent.click(button)
+    await waitFor(() => expect(button.disabled).toBe(true))
+    await leaveView('pager')
+    backend.hold()
+    press(pagerButton(0, 'previous'), false)
+    await waitFor(() => expect(backend.waiting()).toBe(1))
+    loseFocus()
+
+    // when the answer arrives first, then the lists land
+    all[20] = { ...all[20], active: true }
+    await gate.release(answers204())
+    await waitFor(() => expect(backend.waiting()).toBe(2))
+    await backend.releaseLists()
+    await screen.findByText('Person 21')
+    await act(async () => {})
+
+    // then her link button has focus, not Add teacher
+    await waitForFocus(rowButton(await rowOf('Person 21'), 'resetLink'))
+  })
+})
