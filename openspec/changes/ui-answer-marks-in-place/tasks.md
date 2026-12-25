@@ -32,11 +32,11 @@ Run rules for every task that runs tests: every Vitest run sets `VITEST_MAX_WORK
 
 ## 5. After the last slice
 
-- [ ] 5.1 Merge `origin/main` into the branch only if `git merge-tree` shows a conflict, with a plain merge commit, before the full run and the final shots.
-- [ ] 5.2 The `test-runner` role runs the full Playwright suite on all 3 projects (desktop-chromium, phone-chrome, phone-safari) and the full Vitest suite. All green, or each failure explained as not from this change.
+- [x] 5.1 Merge `origin/main` into the branch only if `git merge-tree` shows a conflict: not needed, `git merge-tree` with `origin/main` 962defe98 (#1112 merged) shows none.
+- [ ] 5.2 The specs of the changed pages run locally on all 3 projects (desktop-chromium, phone-chrome, phone-safari); the full Playwright suite on the 3 projects and the full Vitest suite run on Linux (`ci.yml`, started by hand on the final code). All green, or each failure explained as not from this change.
 - [x] 5.3 Final shots of design.md "Shot list" from a temporary zshots spec (the "before" crop from `main`); verify the files exist and the spec is not committed.
-- [ ] 5.4 Put the "Live check" block in the PR from design.md "Live-check items" (`scripts/flow/pr-block live-check <file>`); verify the PR description holds it.
-- [ ] 5.5 Put the "Decisions to check" block in the PR (`scripts/flow/pr-block decisions <file>`): several-answers questions are marked on the question, not the option (**engineer must look**); the assumed decisions 16, 17, 19 and 20; the homework page of #1103 gets the marks. Verify the PR description holds it.
+- [x] 5.4 Put the "Live check" block in the PR from design.md "Live-check items" (`scripts/flow/pr-block live-check <file>`); verify the PR description holds it.
+- [x] 5.5 Put the "Decisions to check" block in the PR (`scripts/flow/pr-block decisions <file>`): several-answers questions are marked on the question, not the option (**engineer must look**); the assumed decisions 16, 17, 19 and 20; the homework page of #1103 gets the marks. Verify the PR description holds it.
 - [ ] 5.6 Report to the main agent that a follow-up issue for picture labels is due after #1098 merges, with its text (the agent does not create it).
 
 ## Workflow follow-up
