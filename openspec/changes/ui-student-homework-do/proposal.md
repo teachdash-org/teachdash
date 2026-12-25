@@ -88,6 +88,10 @@ Each was decided by the main agent on the engineer's delegation; [look] means th
 - **D29** [routine] When no item is available the bar hides "Answered: 0 of 0"; the send stays allowed.
 - **D30** [routine] The slices of tasks.md stay as they are (critique F17, root cause noted on #776): an assertion of R13-S26, S27 or S33 on the panel or on the confirmation is written in the slice that builds that part (3.2, 4.1).
 
+### Code phase: a rule of `main` merged after the spec gate
+
+- **D31** [look] #1106 (#943) hides the submit button of the shared answer frame while the stored answer is right and unchanged (web-student-content R4-S21, "in any capability"). The homework page follows it: no "Save" on a saved right answer until it is edited or "Answer again" is used. So a returned "To redo" item whose stored answer is right stays "To redo" until then; the send is not blocked. Rejected: such an item keeps "Save" until it is saved after the return (a new frame prop, a sentence in R15, a scenario and a new spec gate). Merge conflicts in `ui/AnswerFrame.tsx` (the comparison, the lock line, the button) and `busyLabels.test.ts` kept both sides; `sameAnswer` replaces the page's own comparison. Noted on #580.
+
 Findings fixed as the critic proposed (`fix-in-spec`), refining the decisions above:
 
 - D3: a `pending` voice or photo value counts as unsaved; the baseline after "Answer again" is empty; an item the student did not touch is never "Not saved".

@@ -40,7 +40,7 @@ Frontend only: no "Failing tests" section and no test review. Each group lands i
 
 ## After the last slice
 
-- [ ] 6.1 If `origin/main` moved, merge it with a plain merge commit (never a rebase, never a force-push); a mechanical conflict keeps both sides, a clash of behaviour is returned with the files named. If `web-homework` R11 or R12 changed on `main`, return it so the delta is copied again.
+- [x] 6.1 If `origin/main` moved, merge it with a plain merge commit (never a rebase, never a force-push); a mechanical conflict keeps both sides, a clash of behaviour is returned with the files named. If `web-homework` R11 or R12 changed on `main`, return it so the delta is copied again.
 - [ ] 6.2 Full tests: Vitest under its lock and the `test-runner`'s full Playwright run under its lock; fix what fails. A fresh `reviewer` checks the diff of the existing tests against their scenarios (D23).
 - [ ] 6.3 Final shots of design.md "Shot list" (1280x800), every crop of its list.
 - [ ] 6.4 The Live check block of design.md "Live-check items" and the proposed `design-code.md` line for the PR.
