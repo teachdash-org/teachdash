@@ -1106,7 +1106,7 @@ const viewAt = (scope: Locator | Page, lang: Lang, at = 0) =>
     .nth(at)
     .locator('xpath=..')
 const wordsOf = (view: Locator) => view.locator('ul button')
-const gapsOf = (view: Locator) => view.locator('p > button')
+const gapsOf = (view: Locator) => view.locator('p button')
 const againOf = (view: Locator, lang: Lang) =>
   view.getByRole('button', { name: viewText(lang).startAgain, exact: true })
 const statusOf = (view: Locator) => view.getByRole('status')
@@ -1255,7 +1255,7 @@ function readView(view: Locator) {
       box: container(list),
       words: [...list.querySelectorAll('button')].map(button),
       text: container(text),
-      gaps: [...text.querySelectorAll(':scope > button')].map(button),
+      gaps: [...text.querySelectorAll('button')].map(button),
       start: rect(start),
     }
   })

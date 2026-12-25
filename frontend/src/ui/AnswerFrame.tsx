@@ -386,6 +386,11 @@ export function AnswerFrame({
         onAnswer={setValue}
         disabled={busy || held || locked}
         errors={unitErrors}
+        checked={
+          entry.marksInView && !partial && shown?.itemChanged !== true
+            ? shown
+            : undefined
+        }
       />
       {locked ? (
         <div ref={lockLine} tabIndex={-1} className={styles.lockLine}>
@@ -448,7 +453,7 @@ export function AnswerFrame({
           ) : null}
           {previousResult}
           {resultOf(shown.result, shown.checkedAt)}
-          {AnswerResult && !shown.itemChanged ? (
+          {AnswerResult && !entry.marksInView && !shown.itemChanged ? (
             <ItemBoundary resetKeys={[itemId, content, shown]} fallback={null}>
               <AnswerResult
                 content={content}

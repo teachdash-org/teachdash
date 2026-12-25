@@ -91,7 +91,7 @@
 
 @media (hover: hover) {
   .word:not([aria-pressed='true'], :disabled):hover,
-  .gap:not([aria-invalid='true'], :disabled):hover {
+  .gap:not([aria-invalid='true'], .correct, .wrong, :disabled):hover {
     border-color: var(--color-text-muted);
   }
 }
@@ -134,24 +134,42 @@
   min-inline-size: var(--answer-width);
   padding-block: 0;
   padding-inline: var(--space-group);
+  white-space: pre-wrap;
   margin-block: var(--space-adjacent);
   margin-inline: var(--space-adjacent);
   vertical-align: middle;
 }
 
-/* A gap the check or the server marked: the strong danger edge, the padding reduced by one
+/* A gap with an error or a checked result: a strong edge, the padding reduced by one
    border width so the word does not move. The state is also `aria-invalid` and the message. */
-.gap[aria-invalid='true'] {
+.gap[aria-invalid='true'],
+.gap.correct,
+.gap.wrong {
   padding-inline: calc(
     var(--space-group) - var(--border-width-strong) + var(--border-width)
   );
   border-width: var(--border-width-strong);
+}
+
+.gap[aria-invalid='true'],
+.gap.wrong {
   border-color: var(--color-danger-text);
+}
+
+.gap.correct {
+  border-color: var(--color-success-text);
+  background: var(--color-success-background);
+}
+
+.gap.wrong {
+  background: var(--color-danger-background);
 }
 
 /* A word on several lines has no block padding to give the wider edge: its own box gives it, so
    the gap keeps its height and the text does not move. */
-.gap[aria-invalid='true'] > span:not(.visuallyHidden) {
+.gap[aria-invalid='true'] > span:not(.visuallyHidden),
+.gap.correct > span:not(.visuallyHidden),
+.gap.wrong > span:not(.visuallyHidden) {
   display: block;
   margin-block: calc(var(--border-width) - var(--border-width-strong));
 }

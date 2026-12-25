@@ -19,6 +19,7 @@ export function InlineAnswerInput({
   invalid,
   describedBy,
   lineStart,
+  mark,
 }: {
   // The accessible name, for example "Gap 1". Not given when `labelledBy` names the input.
   label?: string
@@ -41,6 +42,8 @@ export function InlineAnswerInput({
   describedBy?: string
   // The input starts the text or a line: no start margin.
   lineStart?: boolean
+  // The look of a checked answer: a success or danger border and fill.
+  mark?: 'correct' | 'wrong'
 }) {
   return (
     <input
@@ -51,6 +54,7 @@ export function InlineAnswerInput({
         invalid ? styles.invalid : '',
         tabularNumbers ? styles.tabular : '',
         lineStart ? styles.lineStart : '',
+        mark ? styles[mark] : '',
       ]
         .filter(Boolean)
         .join(' ')}
