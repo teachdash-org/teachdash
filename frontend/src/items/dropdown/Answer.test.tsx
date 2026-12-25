@@ -135,7 +135,9 @@ const selects = () => screen.getAllByRole('combobox') as HTMLSelectElement[]
 const pick = (at: number, value: string) =>
   fireEvent.change(selects()[at], { target: { value } })
 const send = () =>
-  screen.getByRole('button', { name: /^(Send|Sending…|Отправить|Отправка…)$/ })
+  screen.getByRole('button', {
+    name: /^(Check|Checking…|Проверить|Проверка…)$/,
+  })
 const puts = () =>
   fetchMock.mock.calls.filter(
     (call) => (call[1] as RequestInit | undefined)?.method === 'PUT',
@@ -144,7 +146,7 @@ async function ready() {
   await screen.findAllByRole('combobox')
   await act(async () => {})
 }
-// "Send" is pressed from the keyboard: focus on it, then Space as a click.
+// "Check" is pressed from the keyboard: focus on it, then Space as a click.
 function pressSend() {
   const button = send()
   button.focus()
@@ -166,7 +168,7 @@ test('[web-item-dropdown/R5-S2] Send sends the option index of each gap, in the 
     answer: [2, 0],
   })
   // the 200 is followed by one re-read of the answers
-  await waitFor(() => expect(send().textContent).toBe('Send'))
+  await waitFor(() => expect(send().textContent).toBe('Check'))
   const reads = fetchMock.mock.calls.filter(
     (call) => String(call[0]) === `/api/${LESSON}/answers`,
   )
@@ -204,11 +206,11 @@ test.each([
     expect(screen.queryByText(message(2))).toBeNull()
     expect(first.closest('[role="alert"]')).toBeNull()
     await waitForFocus(all[0])
-    // no request, no banner, Send idle with its label, the pick stays
+    // no request, no banner, Check idle with its label, the pick stays
     expect(fetchMock.mock.calls).toHaveLength(requests)
     expect(screen.queryByRole('alert')).toBeNull()
     expect((send() as HTMLButtonElement).disabled).toBe(false)
-    expect(send().textContent).toBe(ui === 'en' ? 'Send' : 'Отправить')
+    expect(send().textContent).toBe(ui === 'en' ? 'Check' : 'Проверить')
     expect(all[1].value).toBe('1')
   },
 )
@@ -310,14 +312,14 @@ test('[web-item-dropdown/R5-S5] While the PUT is held the selects are disabled a
   fireEvent.click(send())
   fireEvent.submit(container.querySelector('form')!)
 
-  await waitFor(() => expect(screen.getByText('Sending…')).toBeTruthy())
+  await waitFor(() => expect(screen.getByText('Checking…')).toBeTruthy())
   expect(send().getAttribute('aria-busy')).toBe('true')
   expect(selects().every((s) => s.disabled)).toBe(true)
   expect((send() as HTMLButtonElement).disabled).toBe(true)
   expect(puts()).toHaveLength(1)
 
   held.finish(Response.json({ itemId: 'i2', result: 'wrong' }))
-  await waitFor(() => expect(send().textContent).toBe('Send'))
+  await waitFor(() => expect(send().textContent).toBe('Check'))
   expect(selects().every((s) => !s.disabled)).toBe(true)
   await waitForFocus(send())
   expect(selects()[0]).toBe(select)
@@ -346,7 +348,7 @@ test('[web-item-dropdown/R5-S5] A failed answers read holds every select and Sen
   await screen.findAllByRole('combobox')
   await waitFor(() => expect(selects().every((s) => s.disabled)).toBe(true))
   expect((send() as HTMLButtonElement).disabled).toBe(true)
-  expect(send().textContent).toBe('Send')
+  expect(send().textContent).toBe('Check')
   fireEvent.click(send())
   expect(puts()).toHaveLength(0)
 })
@@ -478,7 +480,7 @@ test('[web-item-dropdown/R5-S6] A 400 at a gap at or past the gap count marks no
 
   fireEvent.click(send())
 
-  // an index at or past the gap count draws no select: the generic banner, focus on Send
+  // an index at or past the gap count draws no select: the generic banner, focus on Check
   const alert = await screen.findByRole('alert')
   expect(alert.textContent).toBe(en.studentLesson.sendFailed)
   expect(document.querySelector('[aria-invalid="true"]')).toBeNull()
@@ -496,7 +498,7 @@ test('[web-item-dropdown/R5-S6] A 400 at a gap at or past the gap count marks no
   await waitFor(() => expect(screen.queryByText(/not valid/)).toBeNull())
   expect(document.querySelector('[aria-invalid="true"]')).toBeNull()
   held.finish(Response.json({ itemId: 'i2', result: 'wrong' }))
-  await waitFor(() => expect(send().textContent).toBe('Send'))
+  await waitFor(() => expect(send().textContent).toBe('Check'))
 })
 
 test('[web-item-dropdown/R5-S6] A 400 at the answer is the changed-item banner and marks no select', async () => {
@@ -542,7 +544,7 @@ test('[web-item-dropdown/R5-S7] A locked answer, a too large body and any other 
     expect(selects().map((s) => s.value)).toEqual(['1', '1', '1'])
     expect(selects().every((s) => s.disabled)).toBe(true)
     expect(document.querySelector('[aria-invalid="true"]')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Send' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Check' })).toBeNull()
     expect(document.activeElement).toBe(line.closest('[tabindex="-1"]'))
     view.unmount()
     fetchMock.mockReset()
@@ -578,7 +580,7 @@ test('[web-item-dropdown/R5-S7] A locked answer, a too large body and any other 
     fireEvent.click(send())
     await waitFor(() => expect(screen.queryByText(text)).toBeNull())
     held.finish(Response.json({ itemId: 'i2', result: 'wrong' }))
-    await waitFor(() => expect(send().textContent).toBe('Send'))
+    await waitFor(() => expect(send().textContent).toBe('Check'))
     view.unmount()
     fetchMock.mockReset()
   }
@@ -712,7 +714,7 @@ test('[web-item-dropdown/R6-S3] A pick changes no row, a new send replaces the r
 
   expect(rowTexts()).toEqual(before)
   expect(selects()[1].value).toBe('1')
-  expect(send().textContent).toBe('Send')
+  expect(send().textContent).toBe('Check')
   expect((send() as HTMLButtonElement).disabled).toBe(false)
   expect(puts()).toHaveLength(0)
 
@@ -791,7 +793,7 @@ test('[web-item-dropdown/R6-S5] A reload shows the stored choices and the result
   open()
   await screen.findAllByRole('combobox')
   await waitFor(() => expect(selects().every((s) => s.disabled)).toBe(true))
-  const buttons = screen.getAllByRole('button', { name: 'Send' })
+  const buttons = screen.getAllByRole('button', { name: 'Check' })
   expect(buttons).toHaveLength(2)
   expect(buttons.every((b) => (b as HTMLButtonElement).disabled)).toBe(true)
 })

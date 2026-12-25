@@ -201,7 +201,7 @@ test.each([
     ])
 
     // and the filled gap is shown in the text, and one form holds the instruction, the box,
-    // the gaps, "Start again" and one "Send" button
+    // the gaps, "Start again" and one "Check" button
     expect(gapOf(filled(1, cat)).textContent).toBe(filled(1, cat))
     const forms = document.querySelectorAll('form')
     expect(forms).toHaveLength(1)
@@ -212,10 +212,10 @@ test.each([
     expect(forms[0].contains(gapOf(empty(2)))).toBe(true)
     expect(form.getByRole('button', { name: start })).toBeTruthy()
     expect(
-      screen.getAllByRole('button', { name: bundle.studentLesson.send }),
+      screen.getAllByRole('button', { name: bundle.studentLesson.check }),
     ).toHaveLength(1)
     expect(
-      form.getByRole('button', { name: bundle.studentLesson.send }),
+      form.getByRole('button', { name: bundle.studentLesson.check }),
     ).toBeTruthy()
 
     // and no request is sent for the placements

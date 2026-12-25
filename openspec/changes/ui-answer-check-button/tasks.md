@@ -6,12 +6,12 @@ Run rules for every task that runs tests: every Vitest run sets `VITEST_MAX_WORK
 
 ## 1. The label (design.md decisions 1, 2, 9, 11, 12, 17)
 
-- [ ] 1.1 New `ui/sameAnswer.ts`: `sameAnswer(entry, a, b)` compares the JSON of `answerBody(value)`, default `{answer: value}`, `undefined` read as `null`, no trimming; a value with `pending: true` equals nothing (decisions 15, 16). Unit test `ui/sameAnswer.test.ts`: equal and different values, a trailing space, `answerBody`, `undefined` against `null`, a pending take.
-- [ ] 1.2 `items/registry.ts`: `teacherChecked?: true` on `EntryCommon`; set it in the free-text, voice-recording and photo-answer entries only.
-- [ ] 1.3 `en.json`, `ru.json`: `studentLesson.check`, `checking`, `previousResult` (design.md "Copy"); `ui/AnswerFrame.tsx` takes the label and busy label by the flag; `i18n/busyLabels.test.ts` lists `studentLesson.checking`. A test for web-student-content/R4-S1 covers both labels.
-- [ ] 1.4 Rename in the unit tests named in design.md "Existing tests that change", the negative asserts (`queryByRole('button', {name: 'Send'})` and `{name: /send/i}` `toBeNull`) included.
-- [ ] 1.5 Rename in the e2e tests named there, the preview absence checks included. Each absence check names the label that could appear; for a type with no button, both.
-- [ ] 1.6 Run lint, format check, the full unit tests under the unit lock, build and targeted Playwright of the changed e2e specs.
+- [x] 1.1 New `ui/sameAnswer.ts`: `sameAnswer(entry, a, b)` compares the JSON of `answerBody(value)`, default `{answer: value}`, `undefined` read as `null`, no trimming; a value with `pending: true` equals nothing (decisions 15, 16). Unit test `ui/sameAnswer.test.ts`: equal and different values, a trailing space, `answerBody`, `undefined` against `null`, a pending take.
+- [x] 1.2 `items/registry.ts`: `teacherChecked?: true` on `EntryCommon`; set it in the free-text, voice-recording and photo-answer entries only.
+- [x] 1.3 `en.json`, `ru.json`: `studentLesson.check`, `checking`, `previousResult` (design.md "Copy"); `ui/AnswerFrame.tsx` takes the label and busy label by the flag; `i18n/busyLabels.test.ts` lists `studentLesson.checking`. A test for web-student-content/R4-S1 covers both labels.
+- [x] 1.4 Rename in the unit tests named in design.md "Existing tests that change", the negative asserts (`queryByRole('button', {name: 'Send'})` and `{name: /send/i}` `toBeNull`) included.
+- [x] 1.5 Rename in the e2e tests named there, the preview absence checks included. Each absence check names the label that could appear; for a type with no button, both.
+- [x] 1.6 Run lint, format check, the full unit tests under the unit lock, build and targeted Playwright of the changed e2e specs.
 
 ## 2. The right answer (design.md decisions 3 to 8, 10, 13, 14, 18, 19)
 

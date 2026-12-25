@@ -109,7 +109,7 @@ const startAgain = (page: Page, lang: Lang = 'en', item = 0) =>
     name: copy(lang).items.wordBox.view.startAgain,
     exact: true,
   })
-// The lesson's own "Answer again: <title>" button of an answered item (after "Send").
+// The lesson's own "Answer again: <title>" button of an answered item (after "Check").
 const restartItem = (page: Page, title: string, lang: Lang = 'en', item = 0) =>
   form(page, item).getByRole('button', {
     name: fill(copy(lang).studentLesson.restart.item.actionFor, { title }),
@@ -117,7 +117,7 @@ const restartItem = (page: Page, title: string, lang: Lang = 'en', item = 0) =>
   })
 const sendButton = (page: Page, lang: Lang = 'en', item = 0) =>
   form(page, item).getByRole('button', {
-    name: copy(lang).studentLesson.send,
+    name: copy(lang).studentLesson.check,
     exact: true,
   })
 // The result line of an item ("Not correct"), not the hidden words of the rows.
@@ -154,7 +154,7 @@ async function place(page: Page, name: string, number: number, item = 0) {
     .click()
 }
 
-// Presses Send the way a keyboard user does (Safari does not focus a button on a click).
+// Presses Check the way a keyboard user does (Safari does not focus a button on a click).
 async function send(page: Page, lang: Lang = 'en', item = 0) {
   await sendButton(page, lang, item).focus()
   await page.keyboard.press('Enter')
@@ -318,7 +318,7 @@ test('[web-item-word-box/R5-S4] Send sends one word per gap, and only "Send" sen
     expect(await holdsFocus(page), 'nothing stands after Send').toBe(false)
   }
 
-  // then with nothing filled Tab visits the box words, the gaps and "Send"
+  // then with nothing filled Tab visits the box words, the gaps and "Check"
   const all = async (locator: Locator) =>
     Array.from({ length: await locator.count() }, (_, at) => locator.nth(at))
   await expect(words(page)).toHaveCount(4)
@@ -377,7 +377,7 @@ test('[web-item-word-box/R5-S4] Send sends one word per gap, and only "Send" sen
     sendButton(page),
   ])
 
-  // when the student presses "Send"
+  // when the student presses "Check"
   await sendButton(page).click()
   await expect(resultLine(page, en.studentLesson.result.correct)).toBeVisible()
 
@@ -430,7 +430,7 @@ for (const [variant, lang, filled] of [
     const height = await heightOf(marked)
     const padding = parseFloat(await styleOf(marked, 'padding-left'))
 
-    // when the student presses "Send" from the keyboard
+    // when the student presses "Check" from the keyboard
     await sendButton(page, lang).focus()
     await page.keyboard.press('Space')
 
@@ -489,7 +489,7 @@ for (const [variant, lang, filled] of [
     expect(lastLine.y + lastLine.height).toBeLessThanOrEqual(restart.y)
     await expect(form(page).getByRole('alert')).toHaveCount(0)
 
-    // and focus is on the first empty gap, "Send" stays as it was, no banner, no request
+    // and focus is on the first empty gap, "Check" stays as it was, no banner, no request
     await expect(marked).toBeFocused()
     await expect(sendButton(page, lang)).toBeEnabled()
     await expect(page.getByText(t.studentLesson.sendFailed)).toHaveCount(0)
@@ -526,7 +526,7 @@ for (const [variant, lang, filled] of [
     await expect(first).toHaveAccessibleName(gapName(lang, 1))
     await expect(first).not.toHaveAttribute('aria-invalid', /.*/)
 
-    // when "Send" is pressed again, the empty gaps are marked and gap 1 takes focus
+    // when "Check" is pressed again, the empty gaps are marked and gap 1 takes focus
     await send(page, lang)
     for (const number of empty) {
       await expect(gaps(page).nth(number - 1)).toHaveAttribute(
@@ -701,7 +701,9 @@ test('[web-item-word-box/R5-S6] While busy or held the View is disabled and focu
       await expect(button).toHaveCSS('border-top-color', borders[at])
     }
     await placements()
-    const sending = page.getByRole('button', { name: en.studentLesson.sending })
+    const sending = page.getByRole('button', {
+      name: en.studentLesson.checking,
+    })
     await expect(sending).toBeDisabled()
     expect((await sending.boundingBox())!.width).toBeCloseTo(idleWidth, 0)
   }
@@ -714,7 +716,7 @@ test('[web-item-word-box/R5-S6] While busy or held the View is disabled and focu
     await placements()
   }
 
-  // when "Send" is pressed with the PUT held, and a second submit is dispatched in code
+  // when "Check" is pressed with the PUT held, and a second submit is dispatched in code
   const put = await hold(page, ANSWER_PUT, 'PUT')
   await send(page)
   await busy()
@@ -722,7 +724,7 @@ test('[web-item-word-box/R5-S6] While busy or held the View is disabled and focu
   put.release()
   await put.stop()
 
-  // then one PUT only was sent, the View is enabled and focus is on "Send"
+  // then one PUT only was sent, the View is enabled and focus is on "Check"
   await expect(resultLine(page, en.studentLesson.result.correct)).toBeVisible()
   await idle()
   await expect(sendButton(page)).toBeFocused()
@@ -966,7 +968,7 @@ for (const width of [360, 320]) {
       await expect(gaps(page)).toHaveCount(25)
       await expect(word(page, LONG)).toBeVisible()
 
-      // when the student presses "Send"
+      // when the student presses "Check"
       await sendButton(page, lang).focus()
       await page.keyboard.press('Space')
 
@@ -1009,7 +1011,7 @@ for (const width of [360, 320]) {
         (await bar())!.y,
       )
 
-      // and "Send" is full width and not hidden when focused
+      // and "Check" is full width and not hidden when focused
       const button = sendButton(page, lang)
       await button.focus()
       await expect.poll(() => notHidden(button)).toBe(true)

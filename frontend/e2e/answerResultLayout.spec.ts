@@ -19,7 +19,7 @@ import {
   type Seeded,
 } from './studentSetup'
 
-// Where the result rows, the banner and "Send" of the three answer types stand
+// Where the result rows, the banner and "Check" of the three answer types stand
 // (web-student-content R4, R5).
 
 const verbs: SeedItem = {
@@ -85,7 +85,7 @@ async function answerAll(page: Page, seeded: Seeded) {
 }
 
 const sendButtons = (page: Page) =>
-  page.getByRole('button', { name: en.studentLesson.send, exact: true })
+  page.getByRole('button', { name: en.studentLesson.check, exact: true })
 
 async function openLesson(page: Page, seeded: Seeded) {
   await page.goto(lessonUrl(seeded))
@@ -105,7 +105,7 @@ async function tokenPx(page: Page, token: string) {
 }
 
 // The vertical edges of a form: where the View ends (with its unit messages), the banner,
-// the "Send" button and the result block.
+// the "Check" button and the result block.
 function edges(page: Page, index: number) {
   return page
     .locator('form')
@@ -210,7 +210,7 @@ for (const width of [1280, 360]) {
       await settle(page)
       const at = await edges(page, index)
       expectGap(at.banner!.top - at.viewEnd, block, `banner, item ${index}`)
-      expectGap(at.sendTop - at.banner!.bottom, group, `Send, item ${index}`)
+      expectGap(at.sendTop - at.banner!.bottom, group, `Check, item ${index}`)
       expectGap(at.resultTop! - at.sendBottom, block, `result ${index}`)
     }
   })

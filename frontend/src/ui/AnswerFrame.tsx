@@ -35,8 +35,8 @@ const bannerKey = {
   answerInvalid: 'studentLesson.answerInvalid',
 } as const
 
-// The form of an answerable item: the entry's controlled `View`, one "Send" and the result
-// block of the stored answer (web-student-content R4, R5; design.md decisions 4 to 6). The
+// The form of an answerable item: the entry's controlled `View`, one submit button and the
+// result block of the stored answer (web-student-content R4, R5; design.md decisions 4 to 6). The
 // page wraps it in the item boundary, so a throwing `View` drops the whole form.
 export function AnswerFrame({
   entry,
@@ -382,9 +382,17 @@ export function AnswerFrame({
               ref={sendButton}
               busy={busy}
               disabled={held || reloading}
-              busyLabel={t('studentLesson.sending')}
+              busyLabel={t(
+                entry.teacherChecked
+                  ? 'studentLesson.sending'
+                  : 'studentLesson.checking',
+              )}
             >
-              {t('studentLesson.send')}
+              {t(
+                entry.teacherChecked
+                  ? 'studentLesson.send'
+                  : 'studentLesson.check',
+              )}
             </Button>
           </div>
         </div>

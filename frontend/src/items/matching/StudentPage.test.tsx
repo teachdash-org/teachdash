@@ -162,15 +162,15 @@ test.each([
       ),
     ).toEqual(content.left)
 
-    // and the item is one form holding the two lists and exactly one Send button
+    // and the item is one form holding the two lists and exactly one Check button
     const form = start.closest('form')!
     expect(document.querySelectorAll('form')).toHaveLength(1)
     expect(within(form).getAllByRole('list')).toHaveLength(2)
     expect(
-      within(form).getAllByRole('button', { name: bundle.studentLesson.send }),
+      within(form).getAllByRole('button', { name: bundle.studentLesson.check }),
     ).toHaveLength(1)
     expect(
-      screen.getAllByRole('button', { name: bundle.studentLesson.send }),
+      screen.getAllByRole('button', { name: bundle.studentLesson.check }),
     ).toHaveLength(1)
 
     // and the pair is shown with its badge and no request is sent for it

@@ -229,7 +229,7 @@ const rowOf = (page: Page, number: number, text: string) =>
     .filter({ hasText: new RegExp(`^${escape(text)}$`) })
 const sendButton = (page: Page, lang: Lang = 'en') =>
   form(page).getByRole('button', {
-    name: copy(lang).studentLesson.send,
+    name: copy(lang).studentLesson.check,
     exact: true,
   })
 const clearButton = (page: Page, number: number, lang: Lang = 'en') =>
@@ -256,7 +256,7 @@ async function openLesson(page: Page, seeded: Seeded, lang: Lang = 'en') {
   await settle(page)
 }
 
-// Presses Send the way a keyboard user does (Safari does not focus a button on a click).
+// Presses Check the way a keyboard user does (Safari does not focus a button on a click).
 async function send(page: Page, lang: Lang = 'en') {
   await sendButton(page, lang).focus()
   await page.keyboard.press('Enter')
@@ -349,7 +349,7 @@ const rowText = (...parts: string[]) =>
 const sentence = (template: string, answer: string) =>
   template.replace('{{answer}}', answer)
 
-// ---- R5-S3: Send ----
+// ---- R5-S3: Check ----
 
 test('[web-item-test/R5-S3] Send sends the picks of every question, [] for an unanswered one, with no client check', async ({
   page,
@@ -361,7 +361,7 @@ test('[web-item-test/R5-S3] Send sends the picks of every question, [] for an un
   await openLesson(page, seeded)
   const bodies = sentBodies(page)
 
-  // when the student presses Send with nothing picked
+  // when the student presses Check with nothing picked
   await send(page)
 
   // then a request is sent with an empty list for each question, and the result shows
@@ -369,7 +369,7 @@ test('[web-item-test/R5-S3] Send sends the picks of every question, [] for an un
   expect(bodies).toEqual([{ answer: [[], [], []] }])
   await expect(rowsOf(page).getByRole('listitem')).toHaveCount(3)
 
-  // and when "run", "red" and "blue" are picked and Send is pressed again
+  // and when "run", "red" and "blue" are picked and Check is pressed again
   await pick(page, 1, 'run').check()
   await pick(page, 2, 'red').check()
   await pick(page, 2, 'blue').check()
@@ -453,8 +453,8 @@ test('[web-item-test/R5-S4] While busy every question is disabled, Send reads Se
     await rowOf(page, 1, 'table').hover({ force: true })
     await expect(rowOf(page, 1, 'table')).toHaveCSS('border-top-color', edge)
   }
-  // and Send is disabled, reads "Sending…" at its kept width
-  const sending = page.getByRole('button', { name: en.studentLesson.sending })
+  // and Check is disabled, reads "Checking…" at its kept width
+  const sending = page.getByRole('button', { name: en.studentLesson.checking })
   await expect(sending).toBeDisabled()
   expect(Math.round((await sending.boundingBox())!.width)).toBe(
     Math.round(idle.width),
@@ -473,7 +473,7 @@ test('[web-item-test/R5-S4] While busy every question is disabled, Send reads Se
   await expect(question(page, 2)).toHaveJSProperty('disabled', false)
   await expect(pick(page, 2, 'blue')).toBeFocused()
 
-  // and a send from Send itself brings focus back to Send
+  // and a send from Check itself brings focus back to Check
   const again = await hold(page, ANSWER_PUT, 'PUT')
   await send(page)
   await expect(sending).toBeDisabled()
@@ -502,7 +502,7 @@ test('[web-item-test/R5-S4] The stored answers fail to load, so the questions an
   }
   await expect(sendButton(page)).toBeDisabled()
   await expect(
-    page.getByRole('button', { name: en.studentLesson.sending }),
+    page.getByRole('button', { name: en.studentLesson.checking }),
   ).toHaveCount(0)
 })
 
@@ -531,7 +531,7 @@ for (const lang of ['en', 'ru'] as const) {
     await teacherEdit(playwright, baseURL, seeded, 0, edited)
     const t = copy(lang)
 
-    // when the student picks two options in question 2, one in the others, and clicks Send
+    // when the student picks two options in question 2, one in the others, and clicks Check
     await pick(page, 1, w.run).check()
     await pick(page, 2, w.red).check()
     await pick(page, 2, w.blue2).check()
@@ -614,7 +614,7 @@ test('[web-item-test/R5-S7] A 400 at the answer is the frame banner with Reload,
   })
   await teacherEdit(playwright, baseURL, seeded, 0, grown)
 
-  // when the student picks and presses Send
+  // when the student picks and presses Check
   await pick(page, 1, 'run').check()
   await send(page)
 
@@ -738,7 +738,7 @@ test('[web-item-test/R5-S8] Enter on a radio and on a checkbox submits the form 
   await page.keyboard.press('ArrowDown')
   await expect(pick(page, 1, 'table')).toBeChecked()
   await expect(pick(page, 1, 'run')).not.toBeChecked()
-  // neither key sent anything: the one request that follows is the awaited Send, with both changes
+  // neither key sent anything: the one request that follows is the awaited Check, with both changes
   await send(page)
   await expect.poll(() => bodies.length).toBe(3)
   expect(bodies).toEqual([
@@ -1076,7 +1076,7 @@ test('[web-item-test/R6-S4] After a result the picks stay editable and carry no 
     form(page).getByText(en.items.test.unitErrors.invalid),
   ).toHaveCount(0)
 
-  // and when Send is pressed with the PUT held, the old block is aria-busy
+  // and when Check is pressed with the PUT held, the old block is aria-busy
   const held = await hold(page, ANSWER_PUT, 'PUT')
   await send(page)
   await expect(form(page).locator('div[aria-busy="true"]')).toHaveCount(1)
@@ -1177,7 +1177,7 @@ for (const lang of ['en', 'ru'] as const) {
     for (const text of [w.run, w.table]) {
       await expect(pick(page, 1, text)).not.toBeChecked()
     }
-    // and no message shows until Send
+    // and no message shows until Check
     await expect(form(page).locator('[aria-invalid]')).toHaveCount(0)
     await expect(form(page).getByRole('alert')).toHaveCount(0)
   })
@@ -1212,7 +1212,7 @@ for (const width of sizes) {
       await teacherEdit(playwright, baseURL, seeded, 0, edited)
       const t = copy(lang)
 
-      // when the student picks two options in each of those and one in the others, and Send
+      // when the student picks two options in each of those and one in the others, and Check
       for (let number = 1; number <= 25; number++) {
         await pick(page, number, 'a'.repeat(LETTERS)).check()
         if ([2, 3, 25].includes(number)) {
@@ -1279,7 +1279,7 @@ for (const width of sizes) {
       }
       await expectNoSideScroll(page, `${width} ${lang}`)
 
-      // and Send is full width and the page has no horizontal scroll
+      // and Check is full width and the page has no horizontal scroll
       const sendBox = (await sendButton(page, lang).boundingBox())!
       expect(Math.abs(sendBox.width - formBox.width)).toBeLessThanOrEqual(1)
 
@@ -1371,7 +1371,7 @@ for (const width of sizes) {
       )
       await expectNoSideScroll(page, `${width} ${lang}`)
 
-      // and Send is full width
+      // and Check is full width
       const formBox = (await form(page).boundingBox())!
       const sendBox = (await sendButton(page, lang).boundingBox())!
       expect(Math.abs(sendBox.width - formBox.width)).toBeLessThanOrEqual(1)

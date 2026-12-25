@@ -98,6 +98,9 @@ type EntryCommon<P, C, A> = {
     value: A,
     content: C,
   ) => Readonly<Record<number, readonly string[]>> | undefined
+  // The teacher checks the answer, not the backend at once: the submit button reads "Send",
+  // not "Check".
+  teacherChecked?: true
   // Answerable types only.
   AnswerResult?: ComponentType<AnswerResultProps<C, A>>
 }

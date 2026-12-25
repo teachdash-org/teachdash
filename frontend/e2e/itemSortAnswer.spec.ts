@@ -113,7 +113,7 @@ const viewButtons = (page: Page, item = 0) =>
   form(page, item).locator('button[type="button"]')
 const sendButton = (page: Page, lang: Lang = 'en', item = 0) =>
   form(page, item).getByRole('button', {
-    name: copy(lang).studentLesson.send,
+    name: copy(lang).studentLesson.check,
     exact: true,
   })
 // The result line of an item ("Not correct"), not the hidden words of the rows.
@@ -159,7 +159,7 @@ async function placeAll(page: Page, columns: Column[], item = 0) {
   }
 }
 
-// Presses Send the way a keyboard user does (Safari does not focus a button on a click).
+// Presses Check the way a keyboard user does (Safari does not focus a button on a click).
 async function send(
   page: Page,
   lang: Lang = 'en',
@@ -367,7 +367,7 @@ test('[web-item-sort/R5-S3] Send sends one list of words per column in the order
   const calls = traceCalls(page)
   await placeAll(page, twoColumns)
 
-  // when the student presses "Send"
+  // when the student presses "Check"
   await send(page)
 
   // then exactly one PUT for this item with one list per column, then one read
@@ -438,7 +438,7 @@ test('[web-item-sort/R5-S3] Enter and Space on a word, "Put here" and "Start aga
       await expect(stop).toBeFocused()
     }
   }
-  // then, with nothing picked, Tab walks the bank words and then "Send": both "Put here" and
+  // then, with nothing picked, Tab walks the bank words and then "Check": both "Put here" and
   // "Start again" are disabled
   await walk([...order.map((w) => bankWord(page, w)), sendButton(page)])
 
@@ -451,7 +451,7 @@ test('[web-item-sort/R5-S3] Enter and Space on a word, "Put here" and "Start aga
   await expect(placed(page, 'Animals')).toHaveText(['cat'])
 
   // and with "apple" picked the order is the bank, per column "Put here" and its words, then
-  // "Start again" and "Send"
+  // "Start again" and "Check"
   await bankWord(page, 'apple').focus()
   await page.keyboard.press('Space')
   await walk([
@@ -480,7 +480,7 @@ test('[web-item-sort/R5-S3] Enter and Space on a word, "Put here" and "Start aga
   expect(calls).toEqual([])
   await expect(form(page).locator('[aria-invalid]')).toHaveCount(0)
 
-  // and only "Send" sends
+  // and only "Check" sends
   await placeAll(page, twoColumns)
   await send(page, 'en', 'Space')
   await expect(rowsOf(page)).toBeVisible()
@@ -510,7 +510,7 @@ for (const [variant, lang, catPlaced] of [
       shapes.set(word, await shapeOf(bankWord(page, word, lang)))
     }
 
-    // when the student presses "Send" from the keyboard
+    // when the student presses "Check" from the keyboard
     await send(page, lang, 'Space')
 
     // then every loose word carries the danger border, at its old size, and names one message
@@ -553,7 +553,7 @@ for (const [variant, lang, catPlaced] of [
       true,
     )
 
-    // and nothing is sent, "Send" is enabled with its label, the result region is empty
+    // and nothing is sent, "Check" is enabled with its label, the result region is empty
     await settle(page)
     expect(calls).toEqual([])
     await expect(sendButton(page, lang)).toBeEnabled()
@@ -652,7 +652,7 @@ test('[web-item-sort/R5-S6] While the send and the re-read are held the View is 
     await expect(placed(page, 'Animals')).toHaveText(['cat', 'dog'])
     await expect(placed(page, 'Fruit')).toHaveText(['apple', 'pear'])
     const sending = form(page).getByRole('button', {
-      name: en.studentLesson.sending,
+      name: en.studentLesson.checking,
     })
     await expect(sending).toBeDisabled()
     expect(Math.round((await sending.boundingBox())!.width)).toBe(
@@ -660,7 +660,7 @@ test('[web-item-sort/R5-S6] While the send and the re-read are held the View is 
     )
   }
 
-  // when "Send" is pressed with the PUT held and a second submit is dispatched in code
+  // when "Check" is pressed with the PUT held and a second submit is dispatched in code
   const first = await hold(page, ANSWER_PUT, 'PUT')
   await send(page)
   await busy()
@@ -669,7 +669,7 @@ test('[web-item-sort/R5-S6] While the send and the re-read are held the View is 
   first.release()
   await first.stop()
 
-  // then one PUT only, the View is enabled with the same placements and focus is on "Send"
+  // then one PUT only, the View is enabled with the same placements and focus is on "Check"
   await expect(resultWord(page, en.studentLesson.result.correct)).toBeVisible()
   expect(sent).toHaveLength(1)
   await expect(placed(page, 'Animals').first()).toBeEnabled()
@@ -874,7 +874,7 @@ test('[web-item-sort/R6-S7] After the teacher edits the item it shows the note, 
   playwright,
   baseURL,
 }) => {
-  // given an item sent as [cat, apple], [dog, pear] through "Send"
+  // given an item sent as [cat, apple], [dog, pear] through "Check"
   const seeded = await seed(page, playwright, baseURL, [animals])
   await openLesson(page, seeded)
   await place(page, 'cat', 'Animals')
@@ -1002,7 +1002,7 @@ for (const width of [360, 320]) {
       const loose = bankWords(page, lang)
       await expect(loose).toHaveCount(50)
 
-      // when the student presses "Send" with the page scrolled to it
+      // when the student presses "Check" with the page scrolled to it
       await send(page, lang, 'Space')
 
       // then the words, the message and the columns wrap inside the width, nothing is clipped
@@ -1026,7 +1026,7 @@ for (const width of [360, 320]) {
       await expectFits(title, width, 'title')
       await expectNoSideScroll(page, `${width} ${lang}`)
 
-      // and the first loose word is in view, clear of the tab bar, and "Send" is full width
+      // and the first loose word is in view, clear of the tab bar, and "Check" is full width
       await expectInView(page, first, lang)
       const sendBox = (await sendButton(page, lang).boundingBox())!
       expect(sendBox.width).toBeCloseTo(

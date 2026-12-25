@@ -2370,7 +2370,7 @@ for (const lang of ['en', 'ru'] as const) {
       const sent = recordRequests(page)
 
       // then the item is one form with the instruction line, the box in exactly the order
-      // received, the text with its gaps, "Start again" and one "Send" button; no "cannot be
+      // received, the text with its gaps, "Start again" and one "Check" button; no "cannot be
       // shown" line, the theory item as usual
       const form = page.locator('main form')
       await expect(form, at).toHaveCount(1)
@@ -2385,13 +2385,13 @@ for (const lang of ['en', 'ru'] as const) {
       await expect(againOf(view, lang)).toBeVisible()
       await expect(
         form.getByRole('button', {
-          name: copy(lang).studentLesson.send,
+          name: copy(lang).studentLesson.check,
           exact: true,
         }),
       ).toHaveCount(1)
       await expect(
         page.getByRole('button', {
-          name: copy(lang).studentLesson.send,
+          name: copy(lang).studentLesson.check,
           exact: true,
         }),
       ).toHaveCount(1)

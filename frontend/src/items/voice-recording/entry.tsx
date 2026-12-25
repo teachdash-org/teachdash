@@ -36,4 +36,5 @@ export const voiceRecordingEntry: ItemTypeEntry<
   answerBody: (value) => ({ mediaId: value?.mediaId }),
   check: voiceRecordingCheck,
   AnswerResult: VoiceRecordingAnswerResult,
+  teacherChecked: true,
 }

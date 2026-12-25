@@ -150,7 +150,7 @@ async function open() {
     </ItemTypesContext>,
     { onCaughtError },
   )
-  await screen.findAllByRole('button', { name: /^(Send|Отправить)$/ })
+  await screen.findAllByRole('button', { name: /^(Check|Проверить)$/ })
   await act(async () => {})
   return view
 }
@@ -174,7 +174,7 @@ const startAgain = (at: number) =>
   ] as HTMLButtonElement
 const send = () =>
   screen.getByRole('button', {
-    name: /^(Send|Sending…)$/,
+    name: /^(Check|Checking…)$/,
   }) as HTMLButtonElement
 const puts = () =>
   fetchMock.mock.calls.filter(
@@ -193,12 +193,12 @@ const itemLine = (word: string) =>
     .filter((node) => !node.closest('ol, [role="status"]'))
 
 test.each([
-  { ui: 'en', name: 'Result per exercise', ok: 'Correct', send: 'Send' },
+  { ui: 'en', name: 'Result per exercise', ok: 'Correct', send: 'Check' },
   {
     ui: 'ru',
     name: 'Результат по упражнениям',
     ok: 'Верно',
-    send: 'Отправить',
+    send: 'Проверить',
   },
 ])(
   '[web-item-reorder/R6-S1] The page shows the item result once and the rows under it, UI language $ui',
@@ -258,11 +258,11 @@ test('[web-item-reorder/R6-S4] After a result the lines stay editable, and a new
     expect(button.hasAttribute('aria-invalid')).toBe(false)
     expect(button.getAttribute('class')).not.toMatch(/right|wrong|success/i)
   }
-  expect(send().textContent).toBe('Send')
+  expect(send().textContent).toBe('Check')
   expect(send().disabled).toBe(false)
   expect(puts()).toHaveLength(0)
 
-  // and "Send" sends the new order, the old block staying busy while held
+  // and "Check" sends the new order, the old block staying busy while held
   fireEvent.click(send())
   await waitFor(() => expect(reads).toBe(2))
   expect(body(puts()[0]!)).toEqual({
@@ -394,7 +394,7 @@ test('[web-item-reorder/R6-S7] A reworded unit: the note, the kept units, no row
   expect(banks().map(texts)).toEqual([['pears'], []])
   expect(screen.queryByText('Place all the parts.')).toBeNull()
 
-  // when "Send" is pressed, nothing is sent: exercise 1 is marked and focused
+  // when "Check" is pressed, nothing is sent: exercise 1 is marked and focused
   fireEvent.click(send())
   await screen.findByText('Place all the parts.')
   const boxes = screen.getAllByRole('group', { name: 'Your answer' })

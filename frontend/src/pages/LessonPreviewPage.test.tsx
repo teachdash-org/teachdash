@@ -469,7 +469,9 @@ test('[web-content-items/R22-S4] A typed answer stays local: no form, no Send, n
   expect((first as HTMLInputElement).value).toBe('cat')
   expect((second as HTMLInputElement).value).toBe('dog')
   expect(main().querySelector('form')).toBeNull()
-  expect(within(main()).queryByRole('button', { name: /send/i })).toBeNull()
+  expect(
+    within(main()).queryByRole('button', { name: /check|send/i }),
+  ).toBeNull()
   expect(main().querySelector('[aria-live]')).toBeNull()
   expect(screen.getAllByRole('status')).toHaveLength(1)
   expect(screen.getByRole('status').textContent).toBe(en.lessonPreview.notice)

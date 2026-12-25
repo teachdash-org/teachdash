@@ -130,7 +130,9 @@ const fields = () => screen.getAllByRole('textbox') as HTMLInputElement[]
 const type = (at: number, value: string) =>
   fireEvent.change(fields()[at], { target: { value } })
 const send = () =>
-  screen.getByRole('button', { name: /^(Send|Sending…|Отправить|Отправка…)$/ })
+  screen.getByRole('button', {
+    name: /^(Check|Checking…|Проверить|Проверка…)$/,
+  })
 const puts = () =>
   fetchMock.mock.calls.filter(
     (call) => (call[1] as RequestInit | undefined)?.method === 'PUT',
@@ -172,7 +174,7 @@ test('[web-item-numeric/R5-S10] A 400 at the answer is the changed-item banner a
   await fillAll()
   send().focus()
 
-  // when the student presses "Send"
+  // when the student presses "Check"
   fireEvent.click(send())
 
   // then the frame's banner with "Reload" shows, no field is marked, the texts stay
@@ -228,7 +230,7 @@ test('[web-item-numeric/R5-S10] A locked answer, a too large body, any other fai
   expect(fields().map((field) => field.value)).toEqual(['58', '-0,5', '5'])
   expect(document.querySelector('[aria-invalid="true"]')).toBeNull()
   expect(screen.queryByText(en.items.numeric.unitErrors.number)).toBeNull()
-  expect(screen.queryByRole('button', { name: 'Send' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Check' })).toBeNull()
   expect(document.activeElement).toBe(line.closest('[tabindex="-1"]'))
   view.unmount()
   fetchMock.mockReset()
@@ -325,7 +327,7 @@ test('[web-item-numeric/R6-S4] A change in a field changes no row, a new send re
   expect(rowTexts()).toEqual(before)
   expect(fields()[0].value).toBe('60')
   expect(document.querySelector('[aria-invalid="true"]')).toBeNull()
-  expect(send().textContent).toBe('Send')
+  expect(send().textContent).toBe('Check')
 
   fireEvent.click(send())
   await waitFor(() => expect(puts()).toHaveLength(1))

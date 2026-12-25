@@ -47,13 +47,13 @@ const gaps = (page: Page) => page.getByRole('textbox', { name: /^Gap \d+$/ })
 const gap = (page: Page, number: number, item = 0) =>
   form(page, item).getByRole('textbox', { name: `Gap ${number}`, exact: true })
 const sendButton = (page: Page) =>
-  page.getByRole('button', { name: en.studentLesson.send, exact: true })
+  page.getByRole('button', { name: en.studentLesson.check, exact: true })
 // The result line of an item ("Not correct"), not the hidden words of the rows.
 const resultWord = (page: Page, text: string, index = 0) =>
   form(page, index)
     .locator('p > span')
     .filter({ hasText: new RegExp(`^${text}$`) })
-// The submit button, whatever it reads (its label is "Sending…" while busy).
+// The submit button, whatever it reads (its label is "Checking…" while busy).
 const submit = (page: Page) => form(page).locator('button[type="submit"]')
 const h1 = (page: Page) => page.getByRole('heading', { level: 1 })
 
@@ -676,7 +676,7 @@ test('[web-student-content/R4-S6] Enter in a gap sends the form once, and a seco
   await page.keyboard.press('Enter')
   await expect(submit(page)).toBeDisabled()
   await expect(
-    page.getByRole('button', { name: en.studentLesson.sending }),
+    page.getByRole('button', { name: en.studentLesson.checking }),
   ).toHaveAttribute('aria-busy', 'true')
   await form(page).evaluate((node) => (node as HTMLFormElement).requestSubmit())
   expect(bodies).toHaveLength(1)
@@ -705,7 +705,7 @@ test('[web-student-content/R4-S7] After a 200 the answers are read again, focus 
   await fillGap(page, 2, 'cat')
   await fillGap(page, 3, 'rug')
 
-  // a press on Send: one PUT and then one read; the result comes from the read
+  // a press on Check: one PUT and then one read; the result comes from the read
   await send(page)
   const result = resultWord(page, en.studentLesson.result.wrong)
   await expect(result).toBeVisible()
@@ -745,7 +745,7 @@ test('[web-student-content/R4-S7] After a 200 the answers are read again, focus 
   expect(seen[0]).toBe('')
   expect(seen.at(-1)).toBe(en.studentLesson.result.wrong)
 
-  // sent by Enter in "Gap 2": focus returns to it, not to Send
+  // sent by Enter in "Gap 2": focus returns to it, not to Check
   // (the PUT is held until the busy state is seen, so a fast answer cannot end it between polls)
   let releaseEnter: () => void = () => undefined
   const enterGate = new Promise<void>((resolve) => (releaseEnter = resolve))
@@ -794,7 +794,7 @@ test('[web-student-content/R4-S8] After a result the View stays editable and a n
   const wrong = resultWord(page, en.studentLesson.result.wrong)
   await expect(wrong).toBeVisible()
 
-  // the inputs stayed editable and hold what was typed, Send keeps its label
+  // the inputs stayed editable and hold what was typed, Check keeps its label
   await expect(gap(page, 2)).toBeEnabled()
   await expect(gap(page, 2)).toHaveValue('cat')
   await expect(sendButton(page)).toBeEnabled()
@@ -922,7 +922,7 @@ async function typeAnswer(page: Page) {
 const banner = (page: Page, text: string) =>
   form(page).getByRole('alert').filter({ hasText: text })
 
-// A mouse click on Send as Safari handles it: the button takes no focus, the click lands on
+// A mouse click on Check as Safari handles it: the button takes no focus, the click lands on
 // the page region (`main`, tabindex -1). Chromium would focus the button, so the press is
 // shaped the same way in every browser.
 async function clickSendLikeSafari(page: Page) {
@@ -1021,7 +1021,7 @@ test('[web-student-content/R4-S9] The re-read fails after a 200: the result of t
     form(page).getByText(en.studentLesson.resultLoadFailed),
   ).toBeVisible()
 
-  // a successful retry shows the stored result and moves focus to Send
+  // a successful retry shows the stored result and moves focus to Check
   mode = 'ok'
   await activate(retry)
   await expect(
@@ -1145,7 +1145,7 @@ test('[web-student-content/R4-S10] A 400 scrolls to a first invalid gap left abo
     ),
   )
 
-  // with focus on "Send" and its scroll landed, "Gap 2" is above the window
+  // with focus on "Check" and its scroll landed, "Gap 2" is above the window
   await sendButton(page).focus()
   await expect(sendButton(page)).toBeFocused()
   await expect.poll(() => notHidden(sendButton(page))).toBe(true)
@@ -1194,7 +1194,7 @@ test('[web-student-content/R4-S11] A 400 at the answer means the item changed, R
     await expect(
       form(page).getByRole('button', { name: en.studentLesson.reload }),
     ).toBeVisible()
-    // between the View and the send row; focus stays on Send; the typed answers stay
+    // between the View and the send row; focus stays on Check; the typed answers stay
     expect(
       await form(page).evaluate((node) => {
         const alertNode = node.querySelector('[role="alert"]')!
@@ -1354,7 +1354,7 @@ test('[web-student-content/R4-S14] The stored answers fail to load, so the frame
   await expect(alert).toBeVisible()
   const retry = page.getByRole('button', { name: en.ui.tryAgain })
   await expect(retry).toBeVisible()
-  // the View is disabled and Send is natively disabled with the plain label
+  // the View is disabled and Check is natively disabled with the plain label
   await expect(submit(page)).toBeDisabled()
   await expect(sendButton(page)).not.toHaveAttribute('aria-busy', 'true')
   for (const input of await gaps(page).all()) await expect(input).toBeDisabled()
@@ -1633,7 +1633,7 @@ for (const width of [1280, 360, 320]) {
     ).toBeVisible()
 
     // the focusable controls of the page are the back control (the link on a wide screen, the
-    // title bar's button below 64rem), the inputs, Send and "Answer again"; the lesson has no
+    // title bar's button below 64rem), the inputs, Check and "Answer again"; the lesson has no
     // second answered item, so the lesson button is the one that follows
     const lessonAction = en.studentLesson.restart.lesson.action
     const wide = width >= 1024
@@ -1652,11 +1652,11 @@ for (const width of [1280, 360, 320]) {
       'Gap 1',
       'Gap 2',
       'Gap 3',
-      en.studentLesson.send,
+      en.studentLesson.check,
       'Answer again: Colours',
       lessonAction,
     ])
-    // Tab walks the inputs in order, then Send, "Answer again" and the lesson button
+    // Tab walks the inputs in order, then Check, "Answer again" and the lesson button
     const key = tabKey(browserName)
     await page
       .getByRole(wide ? 'link' : 'button', { name: `Back: ${COURSE_TITLE}` })
@@ -1677,7 +1677,7 @@ for (const width of [1280, 360, 320]) {
       'Gap 1',
       'Gap 2',
       'Gap 3',
-      en.studentLesson.send,
+      en.studentLesson.check,
       'Answer again: Colours',
       lessonAction,
     ])
@@ -1694,7 +1694,7 @@ for (const width of [1280, 360, 320]) {
     ).toBe(0)
 
     if (!wide) {
-      // Send is full width and, focused, not hidden by the tab bar
+      // Check is full width and, focused, not hidden by the tab bar
       const send = sendButton(page)
       await send.focus()
       const sendBox = (await send.boundingBox())!
@@ -1710,7 +1710,7 @@ for (const width of [1280, 360, 320]) {
   })
 }
 
-// --- R5-S1 and R4-S5: the look of the result lines and the width of Send --------------------
+// --- R5-S1 and R4-S5: the look of the result lines and the width of Check --------------------
 
 for (const [code, bundle] of [
   ['en', en],
@@ -1812,13 +1812,13 @@ for (const [code, bundle] of [
     await settle(page)
     const idle = await stableBox(submit(page))
 
-    // the PUT is held: the button reads "Sending…" at the same width
+    // the PUT is held: the button reads "Checking…" at the same width
     const held = await holdRequest(page, ANSWER_PUT, 'PUT')
     await submit(page).focus()
     await page.keyboard.press('Enter')
     await expect(submit(page)).toBeDisabled()
     await expect(submit(page)).toHaveAttribute('aria-busy', 'true')
-    await expect(submit(page)).toContainText(bundle.studentLesson.sending)
+    await expect(submit(page)).toContainText(bundle.studentLesson.checking)
     const busy = await submit(page).boundingBox()
     expect(busy!.width).toBeCloseTo(idle.width, 0)
     expect(busy!.height).toBeCloseTo(idle.height, 0)
@@ -2018,7 +2018,7 @@ for (const width of [1280, 360]) {
       expect(labelStart - frameBox.x, `start ${index}`).toBeCloseTo(inset, 0)
       expect(box.width, `natural ${index}`).toBeLessThan(frameBox.width / 2)
       expect(box.x + box.width).toBeLessThanOrEqual(frameBox.x + frameBox.width)
-      // "Send" stays the only primary button of the item, in its place
+      // "Check" stays the only primary button of the item, in its place
       await expect(frame.locator('button[type="submit"]')).toHaveCount(1)
       await expect(frame.getByRole('button')).toHaveCount(2)
       const send = (await sendButton(page).nth(index).boundingBox())!
@@ -2110,7 +2110,7 @@ test('[web-student-content/R8-S4] A 204 gives the item back unanswered and leave
     .press('Enter')
   await expect(dialog).toHaveCount(0)
 
-  // empty and editable, with the result block and its button gone, focus on "Send"
+  // empty and editable, with the result block and its button gone, focus on "Check"
   const frame = form(page, 0)
   for (const input of await frame.getByRole('textbox').all()) {
     await expect(input).toHaveValue('')
@@ -2122,7 +2122,7 @@ test('[web-student-content/R8-S4] A 204 gives the item back unanswered and leave
   await expect(
     frame.getByRole('button', { name: /^Answer again/ }),
   ).toHaveCount(0)
-  const send = frame.getByRole('button', { name: en.studentLesson.send })
+  const send = frame.getByRole('button', { name: en.studentLesson.check })
   await expect(send).toBeEnabled()
   await expect(send).toBeFocused()
   await expect(frame.getByRole('status')).toHaveText(
@@ -2167,7 +2167,7 @@ test('[web-student-content/R8-S9] A 409 on a send switches the item to the locke
     const input = frame.getByRole('textbox', { name: 'Gap 1', exact: true })
     await input.fill(typed)
     const answered = index === 0
-    await frame.getByRole('button', { name: en.studentLesson.send }).focus()
+    await frame.getByRole('button', { name: en.studentLesson.check }).focus()
     await page.keyboard.press('Enter')
 
     const line = frame.getByText(en.studentLesson.locked)
@@ -2409,7 +2409,7 @@ test('[web-student-content/R9-S7] Both restarts work by keyboard', async ({
         '',
     )
 
-  // the order on the page: the back link, each item's inputs, "Send", "Answer again", then the lesson button
+  // the order on the page: the back link, each item's inputs, "Check", "Answer again", then the lesson button
   await page.getByRole('link', { name: `Back: ${COURSE_TITLE}` }).focus()
   const walked: string[] = []
   for (let step = 0; step < 8; step += 1) {
@@ -2420,10 +2420,10 @@ test('[web-student-content/R9-S7] Both restarts work by keyboard', async ({
     'Gap 1',
     'Gap 2',
     'Gap 3',
-    en.studentLesson.send,
+    en.studentLesson.check,
     'Answer again: Colours',
     'Gap 1',
-    en.studentLesson.send,
+    en.studentLesson.check,
     'Answer again: Second',
   ])
   await page.keyboard.press(key)
@@ -2476,7 +2476,7 @@ test('[web-student-content/R9-S7] Both restarts work by keyboard', async ({
   await expect(dialog).toHaveCount(0)
   await expect(opener).toBeFocused()
 
-  // a failure leaves focus on the danger button, a success puts it on that item's "Send"
+  // a failure leaves focus on the danger button, a success puts it on that item's "Check"
   const removal = await stubDelete(page, ITEM_DELETE, failure)
   await opener.press('Enter')
   await dialog.getByRole('button').last().press('Enter')
@@ -2491,7 +2491,7 @@ test('[web-student-content/R9-S7] Both restarts work by keyboard', async ({
   await danger.press('Enter')
   await expect(dialog).toHaveCount(0)
   await expect(
-    form(page, 0).getByRole('button', { name: en.studentLesson.send }),
+    form(page, 0).getByRole('button', { name: en.studentLesson.check }),
   ).toBeFocused()
 
   // the lesson dialog: a failure keeps focus on the danger button, a held request ignores two Escapes
@@ -2621,10 +2621,10 @@ test('[web-student-content/R8-S8] An item in a homework the student sent is read
     }),
   ).toBeVisible()
   await expect(
-    form(page, 1).getByRole('button', { name: en.studentLesson.send }),
+    form(page, 1).getByRole('button', { name: en.studentLesson.check }),
   ).toBeVisible()
   await expect(
-    form(page, 2).getByRole('button', { name: en.studentLesson.send }),
+    form(page, 2).getByRole('button', { name: en.studentLesson.check }),
   ).toBeVisible()
   await expect(
     form(page, 2).getByRole('button', { name: /^Answer again/ }),

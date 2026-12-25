@@ -493,7 +493,12 @@ test('[web-item-label-pictures/R3-S9] The student page and the lesson preview sh
     await selects.nth(0).selectOption({ label: 'a ferry' })
     await expect(selects.nth(0).locator('option:checked')).toHaveText('a ferry')
     await expect(
-      page.getByRole('button', { name: en.studentLesson.send }),
+      page.getByRole('button', {
+        name: new RegExp(
+          `${en.studentLesson.check}|${en.studentLesson.send}`,
+          'i',
+        ),
+      }),
     ).toHaveCount(0)
     await expect(page.locator('main [class*=result]')).toHaveCount(0)
     await page.waitForLoadState('networkidle')
