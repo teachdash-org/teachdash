@@ -458,7 +458,7 @@ async function expectBadgeClearOfButtons(
   where: string,
 ) {
   const badge = await rectOf(headBadge(page, copy).locator('xpath=..'))
-  // The item has no title of its own: the buttons are named after the head's heading.
+  // The buttons are named after the head's heading: the item's title, or what stands for it.
   const title = (await editorHeading(page).textContent())!
   for (const label of [
     copy.items.delete.actionFor,
@@ -536,13 +536,24 @@ for (const [code, copy] of [
           expect(Math.round(lines), `badge lines at ${width}`).toBe(1)
           await expectBadgeClearOfButtons(page, copy, where)
           // and starts under the title, where its words fit beside that indent
-          const badgeLeft = (
-            await rectOf(headBadge(page, copy).locator('xpath=..'))
-          ).left
-          expect(badgeLeft, where).toBeCloseTo(
+          const badge = await rectOf(headBadge(page, copy).locator('xpath=..'))
+          expect(badge.left, where).toBeCloseTo(
             (await rectOf(editorHeading(page))).left,
             0,
           )
+          // and on a phone stands above the line of "Up", "Down" and "Move"
+          if (width >= 1024) continue
+          const title = (await editorHeading(page).textContent())!
+          const up = await rectOf(
+            page.getByRole('button', {
+              name: copy.items.move.upFor.replace('{{title}}', title),
+              exact: true,
+            }),
+          )
+          expect(
+            badge.bottom,
+            `${where}: badge above "Up"`,
+          ).toBeLessThanOrEqual(up.top + 0.5)
         }
       }
     })
@@ -817,8 +828,33 @@ for (const [code, copy, letter] of [
     const [badge] = await expectBadgesInFull(page, words, 'large badge')
     expect(badge.wraps).toBe(true)
 
-    // and so does the head's badge, on its own line of the head at the narrower width
+    // and the head's badge, at the narrower width, keeps one line while its words fit the
+    // whole line but not beside the indent under the title: the indent gives way. The letter
+    // spacing comes from the widths measured here, so this holds with any fonts.
     await page.goto(`${lesson.url}?item=${hidden}`)
+    const sized = await headBadge(page, copy)
+      .locator('xpath=..')
+      .evaluate((badge) => {
+        const line = badge.parentElement!
+        const box = badge.getBoundingClientRect()
+        const indent = box.left - line.getBoundingClientRect().left
+        const characters = badge.textContent!.length
+        const spacing = (line.clientWidth - indent / 2 - box.width) / characters
+        badge.style.letterSpacing = `${spacing}px`
+        badge.style.width = 'max-content'
+        badge.style.maxWidth = 'none'
+        badge.style.flexShrink = '0'
+        const natural = badge.getBoundingClientRect().width
+        badge.style.width = badge.style.maxWidth = badge.style.flexShrink = ''
+        return { indent, natural, line: line.clientWidth }
+      })
+    expect(sized.indent).toBeGreaterThan(1)
+    expect(sized.natural).toBeGreaterThan(sized.line - sized.indent)
+    expect(sized.natural).toBeLessThan(sized.line)
+    const [full] = await expectBadgesInFull(page, words, 'full-line head badge')
+    expect(full.wraps).toBe(false)
+
+    // and where they do not fit even the whole line, it wraps them too, over no button
     await headBadge(page, copy)
       .locator('xpath=..')
       .evaluate((element) => {
@@ -827,6 +863,7 @@ for (const [code, copy, letter] of [
     const [large] = await expectBadgesInFull(page, words, 'large head badge')
     expect(large.wraps).toBe(true)
     await expectNoOverlap(page, 'large head badge')
+    await expectBadgeClearOfButtons(page, copy, 'large head badge')
   })
 }
 
