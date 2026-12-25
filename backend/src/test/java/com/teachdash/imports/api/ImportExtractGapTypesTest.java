@@ -16,8 +16,6 @@ import org.junit.jupiter.api.Test;
 
 import com.teachdash.imports.support.ImportExtractDraftTest;
 
-import io.restassured.response.Response;
-
 /** content-import R9: drafts of the gap family, {@code gap-fill}, {@code gap-fill-word-box} and {@code dropdown}. */
 class ImportExtractGapTypesTest extends ImportExtractDraftTest {
 
@@ -73,20 +71,17 @@ class ImportExtractGapTypesTest extends ImportExtractDraftTest {
 		return answer(Map.of("pieces", List.of(pieces), "extraWords", extraWords), "page");
 	}
 
-	private static String raw(Map<String, ?> item) {
-		return answer(item, "page");
-	}
-
 	@Test
 	@DisplayName("[content-import/R9-S1] A gap-fill draft in English and Russian")
 	void aGapFillDraftInEnglishAndRussian() {
 		// given teacher A with an en course and a ru course, and answers of pieces
 		Scene a = scene("a@example.com");
 		UUID ru = createCourse(a.teacherId(), "Чтение", "ru", null);
-		String english = pieces(text("1. Mila "), text(""), answers("has painted ", "painted"), text(" the fence "),
-				text("(paint).\n2. "), answers(" Is"), text(" it dry?"));
+		String english = raw(numbered(Map.of("pieces", List.of(text("1. Mila "), text(""),
+				answers("has painted ", "painted"), text(" the fence "), text("(paint).\n2. "), answers(" Is"),
+				text(" it dry?")))));
 		String russian = pieces(text(""), answers("ёжик"), text(" спит под "), text("ёлкой, а на двери висит "),
-				answers("замо\u0301к"));
+				answers("замо\u0301к"), text(" "), answers("но\u0301вый"));
 
 		// when
 		Draft en = roundTrip(a, a.course(), GAP_FILL, english);
@@ -103,7 +98,9 @@ class ImportExtractGapTypesTest extends ImportExtractDraftTest {
 				() -> assertEquals(saved(GAP_FILL, "page", Map.of("segments", List.of(
 						gapSegment("ёжик"),
 						textSegment(" спит под ёлкой, а на двери висит "),
-						gapSegment("замо\u0301к")))), second, "ru"));
+						gapSegment("замо\u0301к"),
+						textSegment(" "),
+						gapSegment("но\u0301вый")))), second, "ru"));
 	}
 
 	@Test
@@ -112,8 +109,8 @@ class ImportExtractGapTypesTest extends ImportExtractDraftTest {
 		// given teacher A with an en course and a ru course, and answers of pieces and extra words
 		Scene a = scene("a@example.com");
 		UUID ru = createCourse(a.teacherId(), "Чтение", "ru", null);
-		String english = boxed(List.of(" den", "web"), text("A bee lives in a "), word("hive "),
-				text(" and a rook in a "), word("nest"), text("."));
+		String english = raw(numbered(Map.of("pieces", List.of(text("A bee lives in a "), word("hive "),
+				text(" and a rook in a "), word("nest"), text(".")), "extraWords", List.of(" den", "web"))));
 		String russian = answer(Map.of("pieces", List.of(text("Ёж пьёт "), word("молоко\u0301"),
 				text(", и кот пьёт "), word("молоко\u0301"), text(".")), "extraWords", List.of()), "suggested");
 
@@ -145,8 +142,9 @@ class ImportExtractGapTypesTest extends ImportExtractDraftTest {
 		// given teacher A with an en course and a ru course, and answers of pieces with options
 		Scene a = scene("a@example.com");
 		UUID ru = createCourse(a.teacherId(), "Чтение", "ru", null);
-		String english = pieces(text("Owls "), choice("sleep ", List.of("sleep ", "sleeps")), text(" by day and "),
-				choice("hunt", List.of("hunts", "hunt", "hunting")), text(" at night."));
+		String english = raw(numbered(Map.of("pieces", List.of(text("Owls "),
+				choice("sleep ", List.of("sleep ", "sleeps")), text(" by day and "),
+				choice("hunt", List.of("hunts", "hunt", "hunting")), text(" at night.")))));
 		String russian = pieces(text("Моя ёлка "),
 				choice("высо\u0301кая", List.of("высо\u0301кий", "высо\u0301кая")), text("."));
 
@@ -210,6 +208,9 @@ class ImportExtractGapTypesTest extends ImportExtractDraftTest {
 		cases.put("text a number", badPiece.apply(Map.of("text", 5)));
 		cases.put("answers a string", badPiece.apply(Map.of("answers", "y")));
 		cases.put("a number in answers", badPiece.apply(answers("y", 5)));
+		cases.put("a piece with answers and answer",
+				badPiece.apply(Map.of("answers", List.of("y"), "answer", "y")));
+		cases.put("a piece with text and correct", badPiece.apply(Map.of("text", "B ", "correct", "y")));
 		cases.put("no extraWords", wordBox.apply(pieces(text("A "), word("hive"))));
 		cases.put("extraWords a string", wordBox.apply(boxed("den", text("A "), word("hive"))));
 		cases.put("a number in extraWords", wordBox.apply(boxed(List.of("den", 5), text("A "), word("hive"))));
@@ -219,6 +220,12 @@ class ImportExtractGapTypesTest extends ImportExtractDraftTest {
 		cases.put("correct a number", dropdown.apply(pieces(text("A "), choice(0, List.of("sleep", "sleeps")))));
 		cases.put("correct Sleep", dropdown.apply(pieces(text("A "), choice("Sleep", List.of("sleep", "sleeps")))));
 		cases.put("options a string", dropdown.apply(pieces(text("A "), choice("sleep", "sleep"))));
+		cases.put("a gap with options, correct and answers", dropdown.apply(pieces(text("A "),
+				Map.of("options", List.of("sleep", "sleeps"), "correct", "sleep", "answers", List.of("sleep")))));
+		cases.put("an option that is a number",
+				dropdown.apply(pieces(text("A "), choice("sleep", List.of("sleep", "sleeps", 5)))));
+		cases.put("correct sleep with a space in the option",
+				dropdown.apply(pieces(text("A "), choice("sleep", List.of("sleep ", "sleeps")))));
 
 		// when and then
 		assertCases(a, cases);
@@ -251,20 +258,21 @@ class ImportExtractGapTypesTest extends ImportExtractDraftTest {
 				pieces(text("A "), answers("a", "b", "c", "d", "e", "f")), INVALID_ONCE));
 		cases.put("5 answers", new Case(GAP_FILL,
 				pieces(text("A "), answers("a", "b", "c", "d", "e")), OK_ONCE));
-		cases.put("answer of 101", new Case(GAP_FILL, pieces(text("A "), answers(chars.apply(101))), INVALID_ONCE));
+		cases.put("answer of 101",
+				new Case(GAP_FILL, pieces(text("A "), answers("x", chars.apply(101))), INVALID_ONCE));
 		cases.put("answer of 100", new Case(GAP_FILL, pieces(text("A "), answers(chars.apply(100))), OK_ONCE));
-		cases.put("answers a, a", new Case(GAP_FILL, pieces(text("A "), answers("a", "a")), INVALID_ONCE));
-		cases.put("answer of one space", new Case(GAP_FILL, pieces(text("A "), answers(" ")), INVALID_ONCE));
+		cases.put("answers a, a", new Case(GAP_FILL, pieces(text("A "), answers("a", "a", "b")), INVALID_ONCE));
+		cases.put("answer of one space", new Case(GAP_FILL, pieces(text("A "), answers("x", " ")), INVALID_ONCE));
 		cases.put("11 extra words", new Case(WORD_BOX,
 				boxed(List.of(words.apply(11)), text("A "), word("x")), INVALID_ONCE));
 		cases.put("10 extra words", new Case(WORD_BOX,
 				boxed(List.of(words.apply(10)), text("A "), word("x")), OK_ONCE));
 		cases.put("extra word of 101", new Case(WORD_BOX,
-				boxed(List.of(chars.apply(101)), text("A "), word("x")), INVALID_ONCE));
+				boxed(List.of("den", chars.apply(101)), text("A "), word("x")), INVALID_ONCE));
 		cases.put("extra word of 100", new Case(WORD_BOX,
 				boxed(List.of(chars.apply(100)), text("A "), word("x")), OK_ONCE));
 		cases.put("extra word equal to an answer", new Case(WORD_BOX,
-				boxed(List.of("x"), text("A "), word("x")), INVALID_ONCE));
+				boxed(List.of("den", "x"), text("A "), word("x")), INVALID_ONCE));
 		cases.put("1 option", new Case(DROPDOWN, pieces(text("A "), choice("a", List.of("a"))), INVALID_ONCE));
 		cases.put("2 options", new Case(DROPDOWN, pieces(text("A "), choice("a", List.of("a", "b"))), OK_ONCE));
 		cases.put("6 options", new Case(DROPDOWN,
@@ -272,11 +280,11 @@ class ImportExtractGapTypesTest extends ImportExtractDraftTest {
 		cases.put("5 options", new Case(DROPDOWN,
 				pieces(text("A "), choice("a", List.of("a", "b", "c", "d", "e"))), OK_ONCE));
 		cases.put("option of 101", new Case(DROPDOWN,
-				pieces(text("A "), choice("b", List.of(chars.apply(101), "b"))), INVALID_ONCE));
+				pieces(text("A "), choice("b", List.of(chars.apply(101), "b", "c"))), INVALID_ONCE));
 		cases.put("option of 100", new Case(DROPDOWN,
 				pieces(text("A "), choice("b", List.of(chars.apply(100), "b"))), OK_ONCE));
 		cases.put("options to, to", new Case(DROPDOWN,
-				pieces(text("A "), choice("to", List.of("to", "to"))), INVALID_ONCE));
+				pieces(text("A "), choice("to", List.of("to", "to", "too"))), INVALID_ONCE));
 
 		// when and then
 		assertCases(a, cases);

@@ -44,6 +44,26 @@ public abstract class ImportExtractDraftTest extends ImportExtractApiTest {
 			String expected) {
 	}
 
+	/** An answer of status ok, answerSource "page", with this item. */
+	protected static String raw(Map<String, ?> item) {
+		return answer(item, "page");
+	}
+
+	/** A copy of the item with an unknown key {@code number} on it and on every entry in its lists. */
+	protected static Map<String, Object> numbered(Map<String, ?> item) {
+		Map<String, Object> copy = new LinkedHashMap<>();
+		item.forEach((key, value) -> copy.put(key,
+				value instanceof List<?> list ? list.stream().map(ImportExtractDraftTest::numberedEntry).toList()
+						: value));
+		copy.put("number", 1);
+		return copy;
+	}
+
+	@SuppressWarnings("unchecked")
+	private static Object numberedEntry(Object entry) {
+		return entry instanceof Map<?, ?> map ? numbered((Map<String, ?>) map) : entry;
+	}
+
 	/** The draft that is accepted at once and is saved as an item. */
 	protected static Draft saved(String type, String answerSource, Map<String, Object> payload) {
 		return new Draft("200", type, answerSource, payload, 1, 201);

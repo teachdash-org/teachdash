@@ -26,7 +26,7 @@ class ImportExtractListTypesTest extends ImportExtractDraftTest {
 
 	// Entries of an answer, and of an expected payload: they have the same shape.
 
-	private static Map<String, Object> question(String text, Object... options) {
+	private static Map<String, Object> question(Object text, Object... options) {
 		return Map.of("text", text, "options", List.of(options));
 	}
 
@@ -34,11 +34,11 @@ class ImportExtractListTypesTest extends ImportExtractDraftTest {
 		return Map.of("text", text, "multiple", true, "options", List.of(options));
 	}
 
-	private static Map<String, Object> option(String text, Object correct) {
+	private static Map<String, Object> option(Object text, Object correct) {
 		return Map.of("text", text, "correct", correct);
 	}
 
-	private static Map<String, Object> statement(String text, Object answer) {
+	private static Map<String, Object> statement(Object text, Object answer) {
 		return Map.of("text", text, "answer", answer);
 	}
 
@@ -47,10 +47,6 @@ class ImportExtractListTypesTest extends ImportExtractDraftTest {
 	}
 
 	// Answers, all with answerSource "page".
-
-	private static String raw(Map<String, ?> item) {
-		return answer(item, "page");
-	}
 
 	private static String questions(Object... questions) {
 		return raw(Map.of("questions", List.of(questions)));
@@ -73,9 +69,9 @@ class ImportExtractListTypesTest extends ImportExtractDraftTest {
 		Object[] flying = { option(" a swallow", true), option("a mole", false), option("a bat", true) };
 		Object[] baking = { option("bread", true), option("shoes", false) };
 		Object[] squirrel = { option("в дупле\u0301", true), option("в норе\u0301", false) };
-		String english = questions(
+		String english = raw(numbered(Map.of("questions", List.of(
 				question("Which of these can fly? ", flying),
-				question("What does a baker bake?", baking));
+				question("What does a baker bake?", baking)))));
 		String russian = questions(question("Где живёт бе\u0301лка?", squirrel));
 
 		// when
@@ -100,7 +96,7 @@ class ImportExtractListTypesTest extends ImportExtractDraftTest {
 		Object[] shop = { statement(" The shop opens at nine.", "true"), statement("Tom bought a kite.", "false") };
 		Object[] village = { statement("Пётр живёт в дере\u0301вне.", "true"),
 				statement("У него есть ёж.", "not-stated") };
-		String english = statements(true, shop);
+		String english = raw(numbered(Map.of("allowNotStated", true, "statements", List.of(shop))));
 		String russian = answer(Map.of("allowNotStated", false, "statements", List.of(village)), "suggested");
 
 		// when
@@ -125,7 +121,8 @@ class ImportExtractListTypesTest extends ImportExtractDraftTest {
 		Object[] young = { pair("ёж", "ежо\u0301нок"), pair("у\u0301тка", "утёнок") };
 
 		// when
-		Draft en = roundTrip(a, a.course(), MATCHING, pairs(animals));
+		String english = raw(numbered(Map.of("pairs", List.of(animals))));
+		Draft en = roundTrip(a, a.course(), MATCHING, english);
 		Draft second = roundTrip(a, ru, MATCHING, pairs(young));
 
 		// then
@@ -178,15 +175,21 @@ class ImportExtractListTypesTest extends ImportExtractDraftTest {
 		cases.put("no correct option",
 				badQuestion.apply(question("R?", option("x", false), option("y", false))));
 		cases.put("options []", badQuestion.apply(question("R?")));
+		cases.put("a question text a number",
+				badQuestion.apply(question(5, option("x", true), option("y", false))));
+		cases.put("an option text a number",
+				badQuestion.apply(question("R?", option("x", true), option("y", false), option(5, false))));
 		cases.put("no allowNotStated", trueFalse.apply(raw(Map.of("statements", List.of(fact)))));
 		cases.put("allowNotStated \"true\" as a string", trueFalse.apply(statements("true", fact)));
 		cases.put("no statements", trueFalse.apply(raw(Map.of("allowNotStated", false))));
 		cases.put("answer True", badAnswer.apply("True"));
 		cases.put("answer Верно", badAnswer.apply("Верно"));
 		cases.put("answer true as a boolean", badAnswer.apply(true));
+		cases.put("a statement text a number", trueFalse.apply(statements(false, fact, statement(5, "true"))));
 		cases.put("no pairs", matching.apply(raw(Map.of())));
 		cases.put("a pair without right", badPair.apply(Map.of("left", "cat")));
 		cases.put("left a number", badPair.apply(pair(5, "kitten")));
+		cases.put("right a number", badPair.apply(pair("cat", 5)));
 
 		// when and then
 		assertCases(a, cases);
@@ -220,41 +223,46 @@ class ImportExtractListTypesTest extends ImportExtractDraftTest {
 		cases.put("2 options", new Case(TEST, questions(question("Q?", options.apply(2))), OK_ONCE));
 		cases.put("11 options", new Case(TEST, questions(question("Q?", options.apply(11))), INVALID_ONCE));
 		cases.put("10 options", new Case(TEST, questions(question("Q?", options.apply(10))), OK_ONCE));
+		// a refused entry stands beside enough valid ones, so that dropping it would give a valid draft
+		Object plain = question("Q?", options.apply(2));
 		cases.put("question of 501",
-				new Case(TEST, questions(question(chars.apply(501), options.apply(2))), INVALID_ONCE));
+				new Case(TEST, questions(plain, question(chars.apply(501), options.apply(2))), INVALID_ONCE));
 		cases.put("question of 500",
 				new Case(TEST, questions(question(chars.apply(500), options.apply(2))), OK_ONCE));
 		cases.put("option of 101", new Case(TEST,
-				questions(question("Q?", option(chars.apply(101), true), option("b", false))), INVALID_ONCE));
+				questions(question("Q?", option("b", true), option("c", false), option(chars.apply(101), false))),
+				INVALID_ONCE));
 		cases.put("option of 100", new Case(TEST,
 				questions(question("Q?", option(chars.apply(100), true), option("b", false))), OK_ONCE));
 		cases.put("same option text twice", new Case(TEST,
-				questions(question("Q?", option("x", true), option("x", false))), INVALID_ONCE));
+				questions(question("Q?", option("x", true), option("x", false), option("y", false))), INVALID_ONCE));
 
 		cases.put("statements []", new Case(TRUE_FALSE, statements(false), INVALID_ONCE));
 		cases.put("26 statements", new Case(TRUE_FALSE, statements(false, statements.apply(26)), INVALID_ONCE));
 		cases.put("25 statements", new Case(TRUE_FALSE, statements(false, statements.apply(25)), OK_ONCE));
+		Object other = statement("T", "false");
 		cases.put("statement of 501",
-				new Case(TRUE_FALSE, statements(false, statement(chars.apply(501), "true")), INVALID_ONCE));
+				new Case(TRUE_FALSE, statements(false, other, statement(chars.apply(501), "true")), INVALID_ONCE));
 		cases.put("statement of 500",
 				new Case(TRUE_FALSE, statements(false, statement(chars.apply(500), "true")), OK_ONCE));
 		cases.put("same statement twice", new Case(TRUE_FALSE,
-				statements(false, statement("S", "true"), statement("S", "true")), INVALID_ONCE));
+				statements(false, statement("S", "true"), statement("S", "true"), other), INVALID_ONCE));
 
 		cases.put("1 pair", new Case(MATCHING, pairs(pairs.apply(1)), INVALID_ONCE));
 		cases.put("2 pairs", new Case(MATCHING, pairs(pairs.apply(2)), OK_ONCE));
 		cases.put("26 pairs", new Case(MATCHING, pairs(pairs.apply(26)), INVALID_ONCE));
 		cases.put("25 pairs", new Case(MATCHING, pairs(pairs.apply(25)), OK_ONCE));
+		Object spare = pair("e", "f");
 		cases.put("left of 101",
-				new Case(MATCHING, pairs(pair(chars.apply(101), "x"), pair("c", "d")), INVALID_ONCE));
+				new Case(MATCHING, pairs(pair(chars.apply(101), "x"), pair("c", "d"), spare), INVALID_ONCE));
 		cases.put("left of 100",
 				new Case(MATCHING, pairs(pair(chars.apply(100), "x"), pair("c", "d")), OK_ONCE));
 		cases.put("right of 101",
-				new Case(MATCHING, pairs(pair("x", chars.apply(101)), pair("c", "d")), INVALID_ONCE));
+				new Case(MATCHING, pairs(pair("x", chars.apply(101)), pair("c", "d"), spare), INVALID_ONCE));
 		cases.put("right of 100",
 				new Case(MATCHING, pairs(pair("x", chars.apply(100)), pair("c", "d")), OK_ONCE));
-		cases.put("same left twice", new Case(MATCHING, pairs(pair("a", "b"), pair("a", "d")), INVALID_ONCE));
-		cases.put("same right twice", new Case(MATCHING, pairs(pair("a", "b"), pair("c", "b")), INVALID_ONCE));
+		cases.put("same left twice", new Case(MATCHING, pairs(pair("a", "b"), pair("a", "d"), spare), INVALID_ONCE));
+		cases.put("same right twice", new Case(MATCHING, pairs(pair("a", "b"), pair("c", "b"), spare), INVALID_ONCE));
 
 		// when and then
 		assertCases(a, cases);
