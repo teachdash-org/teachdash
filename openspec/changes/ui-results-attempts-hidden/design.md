@@ -32,7 +32,7 @@ Order in `.body`:
 
 - `.marker { display: flex; align-items: flex-start; }`: a block wrapper, so the `.body` grid stretches the wrapper and not the badge; a flex box adds no line gap under the inline badge.
 - `.result { display: flex; flex-direction: column; gap: var(--space-adjacent); }`, as `ResultLine`'s `.group`.
-- `.attempts`: `margin: 0; padding-inline-start: calc(var(--icon-size) + var(--space-inline)); color: var(--color-text-muted); font-size: var(--text-base); font-weight: var(--weight-regular); line-height: var(--line-height); overflow-wrap: anywhere; text-wrap: pretty;`, so it starts under the result word, as `.verdict`.
+- `.attempts`: `margin: 0; padding-inline-start: calc(var(--icon-size) + var(--space-inline)); color: var(--color-text-muted); font-size: var(--text-base); font-weight: var(--weight-regular); line-height: var(--line-height); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; text-wrap: pretty;`, so it starts under the result word, as `.verdict`.
 
 Alternative rejected: the line inside `ResultLine` (it would reach the student's pages and vanish with an unknown result).
 
