@@ -35,7 +35,7 @@ Frontend only: no "Failing tests" section and no test review. Tests and code are
 ## 5. Checks
 
 - [x] 5.1 Run lint, format check, the design-token check, `VITEST_MAX_WORKERS=4` unit tests of the changed files and `scripts/check-scenario-coverage.sh`.
-- [ ] 5.2 Merge `origin/main` (merge rule), then the full Vitest run through `lockf -k /tmp/teachdash-unit.lock` and the full 3-project Playwright run on `desktop-chromium`, `phone-chrome` and `phone-safari` through the test-runner with `lockf -k /tmp/teachdash-e2e.lock`.
+- [x] 5.2 Merge `origin/main` (merge rule), then the full Vitest run through `lockf -k /tmp/teachdash-unit.lock` and the full 3-project Playwright run on `desktop-chromium`, `phone-chrome` and `phone-safari` through the test-runner with `lockf -k /tmp/teachdash-e2e.lock`.
 
 ## 6. Shots and live check
 
