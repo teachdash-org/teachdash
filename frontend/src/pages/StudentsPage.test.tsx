@@ -6114,11 +6114,17 @@ test.each([
     const requests = fetchMock.mock.calls.length
 
     // when
-    const dialog = correctDialog()
+    const dialog = correctDialog() as HTMLDialogElement
     if (how === 'cancel') fireEvent.click(cancelButton())
-    else escape()
-    if (how === 'twice') {
-      fireEvent(dialog, new Event('cancel', { cancelable: true }))
+    else if (how === 'escape') escape()
+    else {
+      // one act, so the dialog is still attached for the second Escape, on which
+      // Chrome closes the <dialog> itself
+      act(() => {
+        escape()
+        expect(dialog.isConnected).toBe(true)
+        dialog.close()
+      })
     }
 
     // then

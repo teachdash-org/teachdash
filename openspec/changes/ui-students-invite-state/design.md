@@ -27,12 +27,12 @@ radius or shadow is deleted or changed.
   name, so focus and the issuer of a box survive a relabel.
 - **Dialog target.** `correcting` holds `{key, id, name, email, issuer}` and the opener instead
   of a `PlacedLink`. The notice passes its `mailedTo` and box number; the row passes
-  `student.email`, its button as `issuer`, and a key of its own per opening. `correct()` already
-  uses only id, name and issuer. Alternative: a second dialog instance for rows; rejected as
-  duplication.
-- **Fallback focus.** For a row target the dialog's `fallbackFocus` returns the row's link
-  button (kept in a map, like `removeButtons`) when it is connected, else "Add student". The
-  notice target keeps "Add student".
+  `student.email`, its button as `issuer`, its link button element as `rowLink`, and a key of
+  its own per opening. `correct()` already uses only id, name and issuer. Alternative: a second
+  dialog instance for rows; rejected as duplication.
+- **Fallback focus.** The row passes its link button element with the target, and the dialog's
+  `fallbackFocus` returns it while it is `isConnected`, else "Add student". The notice target
+  has none, so it keeps "Add student".
 - **A removed, focused "Change email" (D5).** A stable (`useCallback`) ref on the button; its
   cleanup, when the button holds focus, sets `pendingFocus` to the row's link button if still
   connected, else "Add student". It runs after the commit, so a whole row that goes is seen as
