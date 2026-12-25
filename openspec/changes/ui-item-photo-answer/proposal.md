@@ -51,6 +51,10 @@ Each point below is "decided by the main agent on the engineer's delegation (una
 - **C4** The Russian copy adds U+00A0 after one-letter words beyond the Copy table (web-client R15-S5).
 - **C5** `items/image/project.ts` exports `CANONICAL_UUID`, and the files `mark.ts`, `tile.ts`, `testKit.ts` are added beyond decision 1 (no behaviour change).
 - **C6** Under a held `PUT` no busy or failed tile can exist (the check blocks a pending send), so the busy tile's enabled "Cancel" under D is proven by Vitest on the View only (R2-S9).
+- **C7** Flaky tests not caused by this PR, seen under machine load, are commented on #969 (Vitest) and #817 (e2e phone-safari).
+- **C8** Two plain merges of `origin/main` (07812d734, a2880ee3f) kept both sides of the `FRONTEND_CAPABILITIES` conflict; main changed none of the requirements this change modifies.
+- **C9** The busy tile's quiet "Cancel" keeps the inset label of every quiet button (`.agents/reports/ui-item-photo-answer/visual-reviewer-1.md` F2 not applied): putting the label on the tile's edge needs a negative margin that puts the button box 8 px outside the tile, which R2-S12 forbids (each tile's controls inside the tile); the spec wins (C0). Undo: a spec change of R2-S12 and the margin (`.agents/reports/ui-item-photo-answer/frontend-implementer-7.md` D1).
+- **C10** The R2-S9 e2e does not assert that focus stays off `<body>` while the `PUT` is held: the frame's own "Send" disables itself and loses focus, which is `AnswerFrame` behaviour outside this change (added to #1051); the View's part is asserted in its unit test (`frontend-implementer-7.md` D2).
 
 ### Lessons of #479 applied to this spec
 
