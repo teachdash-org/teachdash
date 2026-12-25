@@ -9,6 +9,17 @@
   border-block-start: var(--border-width) solid var(--color-divider);
 }
 
+/* From 64rem the divider is as wide as the item form's footer divider, which reaches past the
+   column by the focus ring; the content keeps the column's edges. */
+@media (min-width: 64rem) {
+  .form {
+    margin-inline: calc(
+      -1 * (var(--border-width-strong) + var(--focus-offset))
+    );
+    padding-inline: calc(var(--border-width-strong) + var(--focus-offset));
+  }
+}
+
 .heading {
   margin: 0;
   font-size: var(--text-base);

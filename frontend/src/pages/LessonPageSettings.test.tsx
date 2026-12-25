@@ -358,6 +358,20 @@ test.each(codes(autoChecked))(
 test.each(codes(notChecked))(
   '[web-content-items/R25-S2] A %s item has the hint alone',
   async (code) => {
+    // The types the scenario names are among those the registry gives the runs.
+    expect(codes(notChecked)).toEqual(
+      expect.arrayContaining([
+        'theory',
+        'image',
+        'audio',
+        'video',
+        'link',
+        'embed',
+        'free-text',
+        'voice-recording',
+        'photo-answer',
+      ]),
+    )
     items = [stored(code)]
     await open()
     expect(within(form()).getByRole('heading').textContent).toBe(
