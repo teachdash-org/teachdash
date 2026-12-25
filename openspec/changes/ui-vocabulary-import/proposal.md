@@ -2,7 +2,7 @@
 
 ## Clarifications
 
-Unattended run: the questions were not asked. Items 1-37 were each decided by the main agent on the engineer's delegation.
+Unattended run: the questions were not asked. Items 1-38 were each decided by the main agent on the engineer's delegation.
 
 1. An opt-in full-screen variant of `Dialog` below 64rem, used only by the import dialog. No token change. `design-code.md` is not edited; the text it needs goes to the PR block. Decided by the main agent on the engineer's delegation.
 2. After a partial result the textarea holds only the rejected lines, and under it stands "Line N: <reason>" with the quoted line. Decided by the main agent on the engineer's delegation.
@@ -41,6 +41,7 @@ Unattended run: the questions were not asked. Items 1-37 were each decided by th
 35. Before a course is chosen the pair line and the example line are held blank, so the dialog does not grow. Decided by the main agent on the engineer's delegation.
 36. The full-screen variant of `Dialog` sets `overscroll-behavior: contain`, so a scroll does not chain to the page behind it (code review F4); the other dialogs are unchanged, and the live check tries it on a real phone. Decided by the main agent on the engineer's delegation.
 37. The change to page 1 after an import works on the current URL and drops a waiting "Page N of M" announcement (code review F2). Decided by the main agent on the engineer's delegation.
+38. The slow dictionary tests of #499 and before ([web-vocabulary/R1-S19], [web-vocabulary/R3-S17], [web-vocabulary/R4-S8], [web-vocabulary/R5-S24]) are split into one test per run with the same IDs and every assertion, because R5-S24 timed out on Linux. Decided by the main agent on the engineer's delegation.
 
 ## Research
 

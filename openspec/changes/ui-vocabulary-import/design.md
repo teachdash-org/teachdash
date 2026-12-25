@@ -65,6 +65,8 @@ Each checks as much as before.
 | `pages/TeacherVocabularyPage.test.tsx` | [web-vocabulary/R4-S2] | header text `Smith3Add word` becomes `Smith3ImportAdd word`; the scenario is unchanged |
 | `i18n/copyRules.test.ts` | [web-client/R15-S5] | the list of keys with a number and its unit gains `vocabulary.import.reasons.longWord` and `longTranslation` (stricter) |
 | `i18n/busyLabels.test.ts` | [web-client/R29-S5] | the list of busy labels gains `vocabulary.import.submitting` (stricter) |
+| `pages/TeacherVocabularyPage.test.tsx` | [web-vocabulary/R4-S8], [web-vocabulary/R5-S24] | split into one test per run, every assertion kept: R5-S24 passed the 5 s limit on Linux |
+| `pages/VocabularyPage.test.tsx` | [web-vocabulary/R1-S19], [web-vocabulary/R3-S17] | split the same way |
 
 ## Text for `design-code.md` (not edited; PR block "Decisions to check")
 
