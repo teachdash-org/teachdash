@@ -21,7 +21,7 @@ One pass: tests and code together (`openspec/config.yaml`); no test review gate.
 
 - [x] 3.1 Targeted Playwright on desktop-chromium, phone-chrome and phone-safari: `vocabulary`, `teacherVocabulary`, `practice`; lint, build, Vitest and `scripts/check-scenario-coverage.sh` pass
 - [x] 3.2 Final shots of the shot list in `design.md`, the "before" header from `main`
-- [ ] 3.3 PR blocks: "Live check" with the live-check items of `design.md`; "Decisions to check" with the exact `design-code.md` text of `design.md` (the file is not edited), the departures from the issue under "Engineer must look" (the 404 text, "English – Russian", the hint's spaces, no `lang` on the textarea and the quoted lines) and the changed existing tests
+- [x] 3.3 PR blocks: "Live check" with the live-check items of `design.md`; "Decisions to check" with the exact `design-code.md` text of `design.md` (the file is not edited), the departures from the issue under "Engineer must look" (the 404 text, "English – Russian", the hint's spaces, no `lang` on the textarea and the quoted lines) and the changed existing tests
 
 ## Workflow follow-up
 
