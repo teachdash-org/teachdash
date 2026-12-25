@@ -380,6 +380,12 @@
     "errors": {
       "duplicate": "This student already has this word. If you don't see it in the list, it may belong to a course you don't teach.",
       "full": "The student's dictionary is full. Words need to be deleted before new ones can be added."
+    },
+    "import": {
+      "added_one": "{{count, number}}\u00a0word added to {{name}}'s dictionary",
+      "added_other": "{{count, number}}\u00a0words added to {{name}}'s dictionary",
+      "skipped": "{{count, number}}\u00a0already there",
+      "full": "Nothing was added: these words would take the student's dictionary over its limit. Import fewer lines or delete words."
     }
   },
   "homework": {

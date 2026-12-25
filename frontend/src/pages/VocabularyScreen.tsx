@@ -36,7 +36,10 @@ import {
 } from './useVocabularyCourses'
 import { useVocabularyList } from './useVocabularyList'
 import { AddWordDialog, EditWordDialog } from './VocabularyDialogs'
-import { VocabularyImportDialog } from './VocabularyImportDialog'
+import {
+  VocabularyImportDialog,
+  type ImportTexts,
+} from './VocabularyImportDialog'
 
 // The entries in the order received, cut into runs of one lesson. The client never sorts or
 // merges: a lesson's entries are contiguous, and a page border can cut a run.
@@ -69,6 +72,8 @@ export type VocabularyTexts = {
   added: (word: string) => string
   // The add and edit dialogs' own message for a refusal code.
   errors?: Partial<Record<string, string>>
+  // The import dialog's own texts, where they differ from the student's.
+  importTexts?: ImportTexts
 }
 
 // The dictionary of one person, for the student and for their teacher.
@@ -103,7 +108,8 @@ export function VocabularyScreen({
   // Replaces the page when a read answers 404; without it a 404 is a failed read.
   notFound?: ReactNode
   // Keeps one blank line for the lead until the courses read ends, so the page under it
-  // does not move when the line comes.
+  // does not move when the line comes, at widths where the line fits on one line; where it
+  // wraps (360 px) the list moves by one line, which is accepted.
   holdLead?: boolean
 }) {
   const { t, i18n } = useTranslation()
@@ -502,6 +508,7 @@ export function VocabularyScreen({
           courses={courses.offered ?? []}
           translationLanguage={nativeLanguage}
           deactivatedHint={texts.deactivatedHint}
+          texts={texts.importTexts}
           opener={importing.opener}
           fallbackFocus={searchField}
           onRefreshCourses={courses.refresh}

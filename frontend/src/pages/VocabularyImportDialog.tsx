@@ -41,6 +41,14 @@ const REASONS: Record<string, string> = {
   'translation:TOO_LONG': 'longTranslation',
 }
 
+// The texts of the dialog that the teacher's page says in its own words.
+export type ImportTexts = {
+  added: (count: number) => string
+  skipped: (count: number) => string
+  // The words would take the dictionary over its limit.
+  full: string
+}
+
 // "Import words": a course and a pasted list, sent unchanged. The browser parses no line; it
 // only counts, and refuses a blank text and one over the limits. Rejected lines stay in the
 // dialog with their reasons.
@@ -48,6 +56,7 @@ export function VocabularyImportDialog({
   courses,
   translationLanguage,
   deactivatedHint,
+  texts,
   opener,
   fallbackFocus,
   onRefreshCourses,
@@ -61,6 +70,8 @@ export function VocabularyImportDialog({
   translationLanguage: string | undefined
   // The alert when a re-read shows that the student is deactivated.
   deactivatedHint?: string
+  // The student's own texts where not given.
+  texts?: ImportTexts
   opener: HTMLElement
   // Takes the focus when "Import" on the page is disabled at the close.
   fallbackFocus: RefObject<HTMLElement | null>
@@ -163,8 +174,11 @@ export function VocabularyImportDialog({
   // The counts of an answer as one sentence; only "added" is said when it is zero.
   function summary(added: number, skipped: number, rejected: number) {
     const parts = [
-      t('vocabulary.import.added', { count: added }),
-      skipped ? t('vocabulary.import.skipped', { count: skipped }) : '',
+      texts?.added(added) ?? t('vocabulary.import.added', { count: added }),
+      skipped
+        ? (texts?.skipped(skipped) ??
+          t('vocabulary.import.skipped', { count: skipped }))
+        : '',
       rejected ? t('vocabulary.import.rejected', { count: rejected }) : '',
     ]
     return `${parts.filter(Boolean).join(', ')}.`
@@ -212,7 +226,7 @@ export function VocabularyImportDialog({
       failure.code === 'TRANSLATION_NOT_APPLICABLE'
         ? `${t('vocabulary.import.nothingAdded')} ${failure.message}`
         : failure.code === 'VOCABULARY_LIMIT_REACHED'
-          ? t('vocabulary.import.full')
+          ? (texts?.full ?? t('vocabulary.import.full'))
           : undefined
     return message
       ? new ApiError({ message, status: failure.status, code: failure.code })
