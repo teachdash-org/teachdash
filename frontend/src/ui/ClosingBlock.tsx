@@ -15,9 +15,9 @@ export type Closing = 'return' | 'complete'
 
 // The end of a homework on review (web-homework R9): how many items are done, "Send back to
 // the student" and "Complete". A button whose condition is not met is natively disabled with
-// its reason; while `held`, the other one ignores presses and keeps focus. It stays mounted in
-// every status, so that its `children` are not closed by a read. Focus on a button that a read
-// removes or disables is handed to the page.
+// its reason; while `held`, the other one ignores presses and keeps focus. A `notice` stands
+// under them. It stays mounted in every status, so that its `children` are not closed by a
+// read. Focus on a button that a read removes or disables is handed to the page.
 export function ClosingBlock({
   open,
   done,
@@ -25,17 +25,19 @@ export function ClosingBlock({
   held,
   onChoose,
   onFocusLost,
+  notice,
   children,
 }: {
   // The homework is on review: the block shows.
   open: boolean
   done: number
   total: number
-  // An item state is being written or is not read back.
+  // An item state, a return or a completion is being written or is not read back.
   held: boolean
   // A press that counts, with the button that focus is to return to.
   onChoose: (closing: Closing, opener: HTMLButtonElement) => void
   onFocusLost: () => void
+  notice?: ReactNode
   children?: ReactNode
 }) {
   const { t } = useTranslation()
@@ -105,6 +107,7 @@ export function ClosingBlock({
           <p id={reasonId} className={styles.reason}>
             {t(allDone ? 'homeworkReview.needOpen' : 'homeworkReview.needDone')}
           </p>
+          {notice}
         </div>
       ) : null}
       {children}

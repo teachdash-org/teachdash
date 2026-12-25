@@ -30,6 +30,7 @@ import { AnswerReview } from '../ui/AnswerReview'
 import { FrameBanner } from '../ui/AppFrame'
 import { BackLink } from '../ui/BackLink'
 import { ClosingBlock } from '../ui/ClosingBlock'
+import { ClosingDialog } from '../ui/ClosingDialog'
 import { ErrorWithRetry } from '../ui/ErrorWithRetry'
 import { focusUnmoved } from '../ui/focusUnmoved'
 import { formatLongDate } from '../ui/formatLongDate'
@@ -45,6 +46,7 @@ import { TextLink } from '../ui/TextLink'
 import { TitleBar } from '../ui/TitleBar'
 import { STATUS } from './homeworkStatus'
 import { ownLinkState } from './linkState'
+import { useClosing, type ClosingMessage } from './useClosing'
 import { useDraftLeaveGuard, useUnsavedDrafts } from './useDraftGuard'
 import { useHomeworkReview } from './useHomeworkReview'
 import { useRowFlags } from './useRowFlags'
@@ -55,6 +57,8 @@ const ITEM_STATE = {
   done: { icon: 'right', tone: 'success' },
   redo: { icon: 'todo', tone: 'neutral' },
 } as const
+
+type Message = 'answerGone' | 'itemGone' | ClosingMessage
 
 export function TeacherHomeworkReviewPage() {
   const { courseId = '', studentId = '', homeworkId = '' } = useParams()
@@ -103,16 +107,30 @@ function Review({
   const removed = useRef<{ focused: Element | null; expected: boolean }[]>([])
   // The page shows one message at a time. It is inserted again for each new one, so that it
   // is announced again.
-  const [message, setMessage] = useState<{
-    kind: 'answerGone' | 'itemGone'
-    seq: number
-  }>()
+  const [message, setMessage] = useState<{ kind: Message; seq: number }>()
   const seq = useRef(0)
+  const say = useCallback((kind?: Message) => {
+    setMessage(kind && { kind, seq: ++seq.current })
+  }, [])
+  const title = useRef<HTMLHeadingElement>(null)
+  const toHeading = useCallback(() => {
+    title.current?.focus()
+    // WebKit may leave the window where it was after that focus: bring the heading into view.
+    title.current?.scrollIntoView?.({ block: 'nearest', behavior: 'instant' })
+  }, [])
+  const closing = useClosing({
+    courseId,
+    studentId,
+    homeworkId,
+    say,
+    toHeading,
+  })
+  const { applied } = closing
 
   const beforeApply = useCallback(
     (next: HomeworkReview) => {
-      const say = (kind: 'answerGone' | 'itemGone') =>
-        setMessage({ kind, seq: ++seq.current })
+      const retry = applied(next)
+      if (retry) removed.current.push({ focused: retry, expected: false })
       const focusedIn = (itemId: string) => {
         const row = document
           .getElementById(answerAnchor(itemId))
@@ -148,16 +166,10 @@ function Review({
       }
       gone.current.clear()
     },
-    [drafts],
+    [applied, drafts, say],
   )
   const review = useHomeworkReview(courseId, studentId, homeworkId, beforeApply)
-  const title = useRef<HTMLHeadingElement>(null)
   const intro = useRef<HTMLDivElement>(null)
-  const toHeading = useCallback(() => {
-    title.current?.focus()
-    // WebKit may leave the window where it was after that focus: bring the heading into view.
-    title.current?.scrollIntoView?.({ block: 'nearest', behavior: 'instant' })
-  }, [])
 
   // The `h1` takes over only from an element that went with what was taken away, or for a write that
   // found none while the teacher is nowhere else.
@@ -189,7 +201,19 @@ function Review({
   const toList = () => void navigate(listHref, { state: listState })
   // The not-found state shows no comment, so leaving it asks nothing.
   const notFound = review.page === 'notFound'
-  const { guard, dialog } = useDraftLeaveGuard(unsaved && !notFound)
+  // The closing comment can be lost only while its block shows.
+  const commented =
+    homework?.status === 'on review' && closing.comment.trim() !== ''
+  const { guard, dialog } = useDraftLeaveGuard(
+    (unsaved || commented) && !notFound,
+  )
+  const shown = review.page === 'ready' ? message : undefined
+  const outcome =
+    shown?.kind === 'returned' || shown?.kind === 'completed'
+      ? shown.kind
+      : undefined
+  const alert = outcome ? undefined : shown
+  const reload = () => void closing.retry(review.reread)
 
   const heading = !homework ? (
     t('homeworkReview.titleFallback')
@@ -333,9 +357,10 @@ function Review({
           }
           answers={review.homework}
           reread={review.reread}
-          onPress={() => setMessage(undefined)}
+          onPress={() => say()}
           expectGone={() => gone.current.add(entry.id)}
           onHeld={stateWrites.onFlag}
+          locked={closing.unread !== undefined}
         />
       </>
     )
@@ -389,14 +414,29 @@ function Review({
       />
       <PageIntro ref={intro}>
         <FrameBanner />
-        {message && review.page === 'ready' ? (
-          <StatusMessage key={message.seq} tone="danger">
+        <StatusMessage tone="success">
+          {outcome ? t(`homeworkReview.${outcome}`) : undefined}
+        </StatusMessage>
+        {alert ? (
+          <StatusMessage key={alert.seq} tone="danger">
             {t(
-              message.kind === 'itemGone'
+              alert.kind === 'itemGone'
                 ? 'homeworkReview.errors.itemGone'
-                : 'lessonResults.review.answerGone',
+                : alert.kind === 'answerGone'
+                  ? 'lessonResults.review.answerGone'
+                  : `errors.${alert.kind}`,
             )}
           </StatusMessage>
+        ) : null}
+        {closing.unread === 'refused' && review.page === 'ready' ? (
+          <ErrorWithRetry
+            spaced
+            message={t('homeworkReview.homeworkReloadFailed')}
+            retryVariant="secondary"
+            retryRef={closing.retryRef}
+            busy={closing.retrying}
+            onRetry={reload}
+          />
         ) : null}
         {review.page === 'loading' ? (
           <Text>{t('ui.loading')}</Text>
@@ -425,10 +465,38 @@ function Review({
           open={homework.status === 'on review'}
           done={homework.items.filter((entry) => entry.state === 'done').length}
           total={homework.items.length}
-          held={stateWrites.any}
-          onChoose={() => setMessage(undefined)}
+          held={stateWrites.any || closing.unread !== undefined}
+          onChoose={closing.choose}
           onFocusLost={toHeading}
-        />
+          notice={
+            closing.unread === 'saved' ? (
+              <ErrorWithRetry
+                message={t('homeworkReview.reloadFailed')}
+                retryVariant="secondary"
+                retryName={t('homeworkReview.homeworkRetryFor')}
+                busy={closing.retrying}
+                onRetry={reload}
+              />
+            ) : null
+          }
+        >
+          {closing.chosen ? (
+            <ClosingDialog
+              closing={closing.chosen.closing}
+              opener={closing.chosen.opener}
+              fallbackFocus={title}
+              comment={closing.comment}
+              onComment={closing.setComment}
+              redo={
+                homework.items.filter((entry) => entry.state !== 'done').length
+              }
+              replaces={Boolean(homework.reviewComment?.trim())}
+              unsaved={unsaved}
+              send={() => closing.send(review.reread)}
+              onCancel={closing.cancel}
+            />
+          ) : null}
+        </ClosingBlock>
       ) : null}
       {notFound ? null : dialog}
     </Page>

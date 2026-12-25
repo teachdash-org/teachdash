@@ -9,7 +9,7 @@ import {
 } from '@testing-library/react'
 import { useEffect } from 'react'
 import { MemoryRouter, useLocation, useNavigate } from 'react-router'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { App } from '../App'
 import { onCaughtError } from '../caughtError'
 import { setUiLanguage } from '../i18n'
@@ -1253,6 +1253,22 @@ test('[web-homework/R8-S2] Marking an item, while pending and after', async () =
   expect(writes()).toBe(1)
 })
 
+test('[web-homework/R8-S2] A press of a state button removes the page alert', async () => {
+  await openItems([A, B], {
+    [POST_RETURN]: () => problem(409, 'HOMEWORK_ITEMS_ALL_DONE'),
+    [putState('a')]: noContent,
+  })
+  await confirmIn('return')
+  await waitFor(() =>
+    expect(alerts()).toEqual([en.errors.HOMEWORK_ITEMS_ALL_DONE]),
+  )
+
+  press('Done: 1. Alpha')
+
+  expect(alerts()).toEqual([])
+  await settled('1. Alpha')
+})
+
 test('[web-homework/R8-S3] A state is changed and sent again', async () => {
   await openItems([inState(A, 'done')], { [putState('a')]: noContent })
   press('Done: 1. Alpha')
@@ -1690,7 +1706,679 @@ test('[web-homework/R9-S14] The closing buttons stay held while a mark cannot be
   )
   expectHeld(true)
 
+  press(RETURN)
+  expect(screen.queryByRole('dialog')).toBeNull()
+
   change({ [HOMEWORK]: read([inState(A, 'done'), B]) })
   press('Try again: mark of 1. Alpha')
   await waitFor(() => expectHeld(false))
+  press(RETURN)
+  expect(screen.getByRole('dialog')).toBeTruthy()
 })
+
+// Return and complete (R9).
+
+const closingDialog = en.homeworkReview.dialog
+const post = (action: 'return' | 'complete') => `${HOMEWORK}/${action}`
+const POST_RETURN = `POST ${post('return')}`
+const DONE = [inState(A, 'done'), inState(B, 'done')]
+const dialog = () => screen.getByRole('dialog')
+const noDialog = () => expect(screen.queryByRole('dialog')).toBeNull()
+const inDialog = (name: string) =>
+  within(dialog()).getByRole('button', { name }) as HTMLButtonElement
+const commentField = () =>
+  within(dialog()).getByRole('textbox', {
+    name: closingDialog.field,
+  }) as HTMLTextAreaElement
+const type = (text: string) =>
+  fireEvent.change(commentField(), { target: { value: text } })
+const label = (closing: 'return' | 'complete') =>
+  closing === 'return' ? RETURN : 'Complete'
+// Opens the dialog, types and confirms.
+async function confirmIn(closing: 'return' | 'complete', text = '') {
+  press(label(closing))
+  if (text) type(text)
+  const confirm = inDialog(label(closing))
+  confirm.focus()
+  await act(async () => void fireEvent.click(confirm))
+}
+// The status line at the top: the first status of the page.
+const topStatus = () => within(main()).getAllByRole('status')[0].textContent
+const closed = () => waitFor(noDialog)
+const onHeading = () => waitFor(() => expect(document.activeElement).toBe(h1()))
+const sentBack = 'Homework sent back to the student.'
+const noAnswer = () => Promise.reject(new TypeError('Failed to fetch'))
+const stateButtons = () =>
+  screen.queryAllByRole('button', { name: /^(Done|Send back):/ })
+const expectLocked = () => {
+  expect(stateButtons()).toHaveLength(4)
+  for (const node of stateButtons()) {
+    expect(node.getAttribute('aria-disabled')).toBe('true')
+    expect(node.hasAttribute('disabled')).toBe(false)
+  }
+}
+// The verdict write of the first item, whose re-read is what `change` set.
+async function markAnswer() {
+  change({ [`PUT ${write('a', 'verdict')}`]: noContent })
+  await act(async () => press('Mark correct: 1. Alpha'))
+}
+
+test.each([
+  ['with neither', false],
+  ['with an earlier comment and an unsaved one', true],
+])('[web-homework/R9-S2] The return dialog, %s', async (_, more) => {
+  backend({
+    [HOMEWORK]: () =>
+      Response.json(
+        homework({
+          status: 'on review',
+          reviewComment: more ? 'Fix two' : null,
+          items: [A, B, inState(C, 'done')],
+        }),
+      ),
+  })
+  open()
+  await h2('3. Gamma')
+  if (more) draft('1. Alpha', 'Typed')
+
+  press(RETURN)
+
+  expect(dialog().querySelector('h2')!.textContent).toBe(
+    'Send the homework back?',
+  )
+  expect(
+    within(dialog()).getByText(
+      'Items to redo: 2. The student can change those answers and send the homework again.',
+    ),
+  ).toBeTruthy()
+  expect(commentField().hasAttribute('maxlength')).toBe(false)
+  expect(within(dialog()).getByText('0 of 2,000')).toBeTruthy()
+  expect(document.activeElement).toBe(commentField())
+  expect(
+    inDialog('Keep reviewing').compareDocumentPosition(inDialog(RETURN)) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
+  for (const line of [closingDialog.replaces, closingDialog.unsaved]) {
+    expect(within(dialog()).queryByText(line) !== null).toBe(more)
+  }
+  expect(writes()).toBe(0)
+})
+
+test.each([
+  ['with neither', false],
+  ['with an earlier comment and an unsaved one', true],
+])('[web-homework/R9-S3] The complete dialog, %s', async (_, more) => {
+  backend({
+    [HOMEWORK]: () =>
+      Response.json(
+        homework({
+          status: 'on review',
+          reviewComment: more ? 'Fix two' : null,
+          items: DONE,
+        }),
+      ),
+  })
+  open()
+  await h2('2. Beta')
+  if (more) draft('1. Alpha', 'Typed')
+
+  press('Complete')
+
+  expect(dialog().querySelector('h2')!.textContent).toBe(
+    'Complete the homework?',
+  )
+  expect(
+    within(dialog()).getByText(
+      'The student can no longer send this homework. This cannot be undone.',
+    ),
+  ).toBeTruthy()
+  expect(within(dialog()).getByText('0 of 2,000')).toBeTruthy()
+  expect(document.activeElement).toBe(commentField())
+  const confirm = inDialog('Complete')
+  expect(confirm.className).toContain('primary')
+  expect(confirm.className).not.toContain('danger')
+  expect(
+    inDialog('Keep reviewing').compareDocumentPosition(confirm) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
+  for (const line of [closingDialog.replaces, closingDialog.unsaved]) {
+    expect(within(dialog()).queryByText(line) !== null).toBe(more)
+  }
+  expect(writes()).toBe(0)
+})
+
+test.each([
+  ['return', '', {}],
+  ['return', '   ', {}],
+  ['return', ' First line\nsecond', { comment: ' First line\nsecond' }],
+  ['complete', '', {}],
+  ['complete', 'Well done', { comment: 'Well done' }],
+] as const)(
+  '[web-homework/R9-S4] Sending a %s with the comment %j',
+  async (closing, text, body) => {
+    const items = closing === 'return' ? [A, B] : DONE
+    const target = closing === 'return' ? 'returned' : 'completed'
+    await openItems(items, { [`POST ${post(closing)}`]: noContent })
+    draft('2. Beta', 'Kept')
+    change({
+      [HOMEWORK]: () =>
+        Response.json(
+          homework({ status: target, reviewComment: 'As read', items }),
+        ),
+    })
+
+    await confirmIn(closing, text)
+
+    await closed()
+    expect(sent('POST', post(closing))).toEqual([body])
+    expect(topStatus()).toBe(
+      closing === 'return' ? sentBack : 'Homework completed.',
+    )
+    expect(screen.getByText(en.homeworkReview.note[target])).toBeTruthy()
+    expect(screen.getByText('As read')).toBeTruthy()
+    expect(stateButtons()).toHaveLength(0)
+    expect(closingAlone(RETURN)).toBeNull()
+    expect(closingAlone('Complete')).toBeNull()
+    await onHeading()
+    expect(field('2. Beta').value).toBe('Kept')
+
+    // the sent comment is gone: a later review starts with an empty field
+    change({ [HOMEWORK]: read(items) })
+    await markAnswer()
+    await waitFor(() => expect(closingAlone(label(closing))).toBeTruthy())
+    press(label(closing))
+    expect(commentField().value).toBe('')
+  },
+)
+
+test('[web-homework/R9-S4] A sent comment is not asked about on leaving', async () => {
+  await openItems([A, B], { [POST_RETURN]: noContent })
+  change({ [HOMEWORK]: read([A, B], 'returned') })
+  await confirmIn('return', 'Sent')
+  await closed()
+  expect(unloadPrevented()).toBe(false)
+})
+
+test.each([
+  ['return', 204, 'Sending back…'],
+  ['complete', 502, 'Completing…'],
+] as const)(
+  '[web-homework/R9-S5] While a %s answered %i is sent, the dialog is locked',
+  async (closing, answered, busy) => {
+    const items = closing === 'return' ? [A, B] : DONE
+    const target = closing === 'return' ? 'returned' : 'completed'
+    const request = gate()
+    await openItems(items, { [`POST ${post(closing)}`]: request.route })
+    // a verdict re-read begun before the dialog
+    const early = await markAlpha()
+    press(label(closing))
+    const confirm = inDialog(label(closing))
+    fireEvent.click(confirm)
+
+    const locked = () => {
+      expect(confirm.getAttribute('aria-busy')).toBe('true')
+      expect(confirm.disabled).toBe(true)
+      // both labels share the button's cell, so it keeps its width
+      expect(confirm.textContent).toContain(label(closing))
+      expect(confirm.textContent).toContain(busy)
+      expect(commentField().disabled).toBe(true)
+      expect(inDialog('Keep reviewing').disabled).toBe(true)
+      expect(inDialog(en.ui.closeDialog).disabled).toBe(true)
+      fireEvent.click(confirm)
+      fireEvent.click(inDialog(en.ui.closeDialog))
+      const escape = new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        cancelable: true,
+      })
+      act(() => void document.body.dispatchEvent(escape))
+      expect(escape.defaultPrevented).toBe(true)
+      expect(sent('POST', post(closing))).toHaveLength(1)
+      expect(screen.queryByText(sentBack)).toBeNull()
+      expect(screen.queryByText('Homework completed.')).toBeNull()
+    }
+    locked()
+    await early.release(read(items, 'returned')())
+    // the closing block went with that read; the dialog stays
+    expect(screen.queryByText(/^Items done:/)).toBeNull()
+    locked()
+
+    const late = gate()
+    change({ [HOMEWORK]: late.route })
+    await request.release(
+      answered === 204 ? noContent() : problem(502, 'INTERNAL_ERROR'),
+    )
+    locked()
+    await late.release(read(items, target)())
+    await closed()
+  },
+)
+
+test.each([
+  ['TOO_LONG', 'x'.repeat(2001), 'Use at most 2,000 characters.', '2,001'],
+  ['INVALID_FORMAT', 'a\u0007b', 'This value is not valid. Check it.', '3'],
+])(
+  '[web-homework/R9-S6] The backend refuses the comment with %s',
+  async (code, text, message, length) => {
+    await openItems([A, B], {
+      [POST_RETURN]: () =>
+        new Response(
+          JSON.stringify({
+            status: 400,
+            code: 'VALIDATION_FAILED',
+            errors: [{ field: 'comment', code }],
+          }),
+          {
+            status: 400,
+            headers: { 'Content-Type': 'application/problem+json' },
+          },
+        ),
+    })
+
+    await confirmIn('return', text)
+
+    await waitFor(() => expect(document.activeElement).toBe(commentField()))
+    expect(sent('POST', post('return'))).toEqual([{ comment: text }])
+    expect(commentField().getAttribute('aria-invalid')).toBe('true')
+    const described = commentField()
+      .getAttribute('aria-describedby')!
+      .split(' ')
+      .map((id) => document.getElementById(id)?.textContent)
+    expect(described).toContain(message)
+    expect(commentField().value).toBe(text)
+    expect(within(dialog()).getByText(`${length} of 2,000`)).toBeTruthy()
+    expect(calls(HOMEWORK)).toHaveLength(1)
+  },
+)
+
+test.each([['Keep reviewing'], ['Escape'], ['the close button']])(
+  '[web-homework/R9-S7] Closing with %s keeps the typed comment',
+  async (way) => {
+    await openItems([A, B], { [putState('a')]: noContent })
+    change({ [putState('b')]: noContent })
+    press(RETURN)
+    type('Typed text')
+
+    if (way === 'Escape') {
+      fireEvent(dialog(), new Event('cancel', { cancelable: true }))
+    } else {
+      fireEvent.click(
+        inDialog(way === 'Keep reviewing' ? way : en.ui.closeDialog),
+      )
+    }
+
+    noDialog()
+    expect(writes()).toBe(0)
+    expect(document.activeElement).toBe(button(RETURN))
+    press(RETURN)
+    expect(commentField().value).toBe('Typed text')
+    fireEvent.click(inDialog('Keep reviewing'))
+
+    // the other dialog holds it too
+    change({ [HOMEWORK]: read(DONE) })
+    press('Done: 1. Alpha')
+    await waitFor(() =>
+      expect(button('Complete').hasAttribute('disabled')).toBe(false),
+    )
+    press('Complete')
+    expect(commentField().value).toBe('Typed text')
+    fireEvent.click(inDialog('Keep reviewing'))
+
+    expect(unloadPrevented()).toBe(true)
+    fireEvent.click(screen.getByRole('link', { name: 'Back: Homework' }))
+    expect(inDialog(en.items.discard.confirm)).toBeTruthy()
+    expect(where()).toBe(PATH)
+  },
+)
+
+test.each([
+  ['return', 'HOMEWORK_NOT_ON_REVIEW', 'returned'],
+  ['return', 'HOMEWORK_ITEMS_ALL_DONE', 'on review'],
+  ['complete', 'HOMEWORK_ITEMS_OPEN', 'on review'],
+] as const)(
+  '[web-homework/R9-S8] A %s refused with %s',
+  async (closing, code, status) => {
+    const before = closing === 'return' ? [A, B] : DONE
+    // what the refusal's re-read finds: the other closing is now the one to use
+    const after = closing === 'return' ? DONE : [A, B]
+    const request = gate()
+    await openItems(before, {
+      [`POST ${post(closing)}`]: request.route,
+      [putState('a')]: noContent,
+    })
+    await confirmIn(closing, 'Typed text')
+    const reread = gate()
+    change({ [HOMEWORK]: reread.route })
+    await request.release(problem(409, code))
+    expect(dialog()).toBeTruthy()
+
+    await reread.release(read(after, status)())
+
+    await closed()
+    await onHeading()
+    expect(alerts()).toEqual([en.errors[code]])
+
+    if (code === 'HOMEWORK_NOT_ON_REVIEW') {
+      expect(unloadPrevented()).toBe(false)
+      change({ [HOMEWORK]: read(before) })
+      await markAnswer()
+      await waitFor(() => expect(closingAlone(RETURN)).toBeTruthy())
+      press(RETURN)
+      expect(commentField().value).toBe('Typed text')
+      return
+    }
+    const other = closing === 'return' ? 'complete' : 'return'
+    press(label(other))
+    expect(commentField().value).toBe('Typed text')
+    expect(alerts()).toEqual([])
+    fireEvent.click(inDialog('Keep reviewing'))
+  },
+)
+
+test('[web-homework/R9-S8] A mark or a success removes the refusal, which is shown again', async () => {
+  const refused = () => problem(409, 'HOMEWORK_ITEMS_ALL_DONE')
+  await openItems([A, B], {
+    [POST_RETURN]: refused,
+    [putState('a')]: noContent,
+  })
+  const alertNode = () => screen.getByRole('alert')
+  await confirmIn('return')
+  await waitFor(() => expect(alerts()).toHaveLength(1))
+  const first = alertNode()
+
+  // the same refusal again is a new alert, so it is announced again
+  await confirmIn('return')
+  await closed()
+  await waitFor(() => expect(alerts()).toHaveLength(1))
+  expect(alertNode()).not.toBe(first)
+
+  press('Done: 1. Alpha')
+  expect(alerts()).toEqual([])
+  await settled('1. Alpha')
+
+  await confirmIn('return')
+  await waitFor(() => expect(alerts()).toHaveLength(1))
+  change({ [POST_RETURN]: noContent, [HOMEWORK]: read([A, B], 'returned') })
+  await confirmIn('return')
+  await closed()
+  expect(alerts()).toEqual([])
+  expect(topStatus()).toBe(sentBack)
+})
+
+const unanswering: [string, Route][] = [
+  ['no response', noAnswer],
+  ['502', () => problem(502, 'INTERNAL_ERROR')],
+]
+
+describe.each(unanswering)('after %s', (_, route) => {
+  test.each(['return', 'complete'] as const)(
+    '[web-homework/R9-S9] A %s that was done ends as success',
+    async (closing) => {
+      const items = closing === 'return' ? [A, B] : DONE
+      await openItems(items, { [`POST ${post(closing)}`]: route })
+      change({
+        [HOMEWORK]: read(
+          items,
+          closing === 'return' ? 'returned' : 'completed',
+        ),
+      })
+      await confirmIn(closing, 'Typed text')
+      await closed()
+      expect(topStatus()).toBe(
+        closing === 'return' ? sentBack : 'Homework completed.',
+      )
+      await onHeading()
+      expect(unloadPrevented()).toBe(false)
+    },
+  )
+
+  test.each([
+    ['return', 'on review', closingDialog.returnFailed],
+    ['complete', 'on review', closingDialog.completeFailed],
+    ['return', 'unreadable', closingDialog.returnUnknown],
+    ['complete', 'unreadable', closingDialog.completeUnknown],
+  ] as const)(
+    '[web-homework/R9-S9] A %s with the homework %s stays in the dialog',
+    async (closing, found, message) => {
+      const items = closing === 'return' ? [A, B] : DONE
+      await openItems(items, { [`POST ${post(closing)}`]: route })
+      if (found === 'unreadable') change({ [HOMEWORK]: failing })
+
+      await confirmIn(closing, 'Typed text')
+
+      await waitFor(() =>
+        expect(within(dialog()).getByRole('alert').textContent).toBe(message),
+      )
+      expect(calls(HOMEWORK)).toHaveLength(2)
+      expect(commentField().value).toBe('Typed text')
+      expect(document.activeElement).toBe(inDialog(label(closing)))
+      expect(screen.queryByText(sentBack)).toBeNull()
+      expect(screen.queryByText('Homework completed.')).toBeNull()
+    },
+  )
+
+  test('[web-homework/R9-S9] Another status ends as not on review', async () => {
+    await openItems([A, B], { [POST_RETURN]: route })
+    change({ [HOMEWORK]: read([A, B], 'completed') })
+    await confirmIn('return', 'Typed text')
+    await closed()
+    await onHeading()
+    expect(alerts()).toEqual([en.errors.HOMEWORK_NOT_ON_REVIEW])
+  })
+})
+
+test('[web-homework/R9-S10] Another failure stays in the dialog', async () => {
+  await openItems([A, B], {
+    [POST_RETURN]: () => problem(403, 'FORBIDDEN'),
+  })
+  await confirmIn('return', 'Typed text')
+  await waitFor(() =>
+    expect(within(dialog()).getByRole('alert').textContent).toBe(
+      en.errors.FORBIDDEN,
+    ),
+  )
+  expect(commentField().value).toBe('Typed text')
+  expect(document.activeElement).toBe(inDialog(RETURN))
+  expect(calls(HOMEWORK)).toHaveLength(1)
+})
+
+test('[web-homework/R9-S11] A 404 of a homework that is gone shows not found', async () => {
+  const gone = () => problem(404, 'NOT_FOUND')
+  await openItems([A, B], { [POST_RETURN]: gone })
+  change({ [HOMEWORK]: gone })
+  await confirmIn('return', 'Typed text')
+  await closed()
+  expect(alerts()).toEqual([en.homeworkReview.notFound])
+  await onHeading()
+  expect(unloadPrevented()).toBe(false)
+})
+
+test('[web-homework/R9-S11] A 404 of a homework on review stays in the dialog', async () => {
+  await openItems([A, B], {
+    [POST_RETURN]: () => problem(404, 'NOT_FOUND'),
+  })
+  await confirmIn('return', 'Typed text')
+  await waitFor(() =>
+    expect(within(dialog()).getByRole('alert').textContent).toBe(
+      en.errors.NOT_FOUND,
+    ),
+  )
+  expect(calls(HOMEWORK)).toHaveLength(2)
+  expect(commentField().value).toBe('Typed text')
+  expect(document.activeElement).toBe(inDialog(RETURN))
+})
+
+test('[web-homework/R9-S11] A 404 that cannot be read back holds the page', async () => {
+  await openItems([A, B], {
+    [POST_RETURN]: () => problem(404, 'NOT_FOUND'),
+  })
+  change({ [HOMEWORK]: failing })
+  await confirmIn('return', 'Typed text')
+  await closed()
+  await onHeading()
+  expect(alerts()).toEqual(['The homework could not be reloaded.'])
+  expect(button(en.ui.tryAgain)).toBeTruthy()
+  expectLocked()
+  expectHeld(true)
+  expect(screen.queryByText(sentBack)).toBeNull()
+  expect(topStatus()).toBe('')
+})
+
+const SAVED_UNREAD =
+  'Your change is saved, but the homework could not be reloaded.'
+
+async function sentUnread() {
+  await openItems([A, B], { [POST_RETURN]: noContent })
+  change({ [HOMEWORK]: failing })
+  const opener = button(RETURN)
+  press(RETURN)
+  fireEvent.click(inDialog(RETURN))
+  await closed()
+  return opener
+}
+
+test('[web-homework/R9-S12] Sent but not read back: held until "Try again"', async () => {
+  const opener = await sentUnread()
+
+  expect(document.activeElement).toBe(opener)
+  expect(alerts()).toEqual([SAVED_UNREAD])
+  const retry = button('Try again: homework')
+  expect(retry.textContent).toBe(en.ui.tryAgain)
+  expectLocked()
+  await act(async () => press('Done: 1. Alpha'))
+  expectHeld(true)
+  press(RETURN)
+  noDialog()
+  expect(writes()).toBe(1)
+  // verdict and comment still work
+  for (const name of ['Mark correct: 1. Alpha', 'Add comment: 1. Alpha']) {
+    expect(button(name).hasAttribute('aria-disabled')).toBe(false)
+  }
+
+  const reread = gate()
+  change({ [HOMEWORK]: reread.route })
+  press('Try again: homework')
+  expect(retry.getAttribute('aria-disabled')).toBe('true')
+  await reread.release(read([A, B], 'returned')())
+
+  await waitFor(() => expect(alerts()).toEqual([]))
+  expect(topStatus()).toBe(sentBack)
+  expect(screen.getByText(en.homeworkReview.note.returned)).toBeTruthy()
+  expect(writes()).toBe(1)
+  await onHeading()
+})
+
+test('[web-homework/R9-S12] A verdict’s read ends the hold', async () => {
+  await sentUnread()
+  change({ [HOMEWORK]: read([A, B], 'returned') })
+  const add = button('Add comment: 2. Beta')
+
+  await markAnswer()
+
+  await waitFor(() => expect(topStatus()).toBe(sentBack))
+  expect(alerts()).toEqual([])
+  // the opener, which had focus, was left for the verdict button: nothing moves
+  expect(document.activeElement).toBe(button('Mark correct: 1. Alpha'))
+  expect(add.isConnected).toBe(true)
+})
+
+test.each([['the request'], ['the re-read']])(
+  '[web-homework/R9-S13] The session ends on %s',
+  async (where401) => {
+    const ended = () => problem(401, 'UNAUTHENTICATED')
+    await openItems([A, B], {
+      [POST_RETURN]: where401 === 'the request' ? ended : noContent,
+    })
+    change({ [HOMEWORK]: ended })
+    await confirmIn('return', 'Typed text')
+    await heading(en.login.title)
+    noDialog()
+  },
+)
+
+test.each([['verdict'], ['comment']])(
+  '[web-homework/R9-S14] A pending %s does not hold the closing buttons',
+  async (what) => {
+    const pending = gate()
+    await openItems([A, B], {
+      [`PUT ${write('a', what as 'verdict' | 'comment')}`]: pending.route,
+    })
+    if (what === 'verdict') {
+      press('Mark correct: 1. Alpha')
+    } else {
+      draft('1. Alpha', 'Typed')
+      press('Save: 1. Alpha')
+    }
+    expect(button(RETURN).hasAttribute('aria-disabled')).toBe(false)
+    press(RETURN)
+    expect(dialog()).toBeTruthy()
+  },
+)
+
+test('[web-homework/R9-S15] Leaving while a return is pending', async () => {
+  const request = gate()
+  backend({ [HOMEWORK]: read([A]), [POST_RETURN]: request.route })
+  open(null, { path: '/profile' })
+  await heading(en.profile.title)
+  await act(async () => go(PATH, named))
+  await h2('1. Alpha')
+  await confirmIn('return')
+
+  await act(async () => goBack())
+  await heading(en.profile.title)
+  const focused = document.activeElement
+  const messages = () =>
+    [...screen.queryAllByRole('status'), ...screen.queryAllByRole('alert')].map(
+      (node) => node.textContent,
+    )
+  const before = messages()
+  await request.release(noContent())
+
+  noDialog()
+  expect(messages()).toEqual(before)
+  expect(document.activeElement).toBe(focused)
+  expect(calls(HOMEWORK)).toHaveLength(1)
+})
+
+test.each([
+  ['return', 'HOMEWORK_NOT_ON_REVIEW'],
+  ['return', 'HOMEWORK_ITEMS_ALL_DONE'],
+  ['complete', 'HOMEWORK_ITEMS_OPEN'],
+] as const)(
+  '[web-homework/R9-S17] A %s refused with %s that cannot be read back',
+  async (closing, code) => {
+    const items = closing === 'return' ? [A, B] : DONE
+    await openItems(items, {
+      [`POST ${post(closing)}`]: () => problem(409, code),
+    })
+    change({ [HOMEWORK]: failing })
+
+    await confirmIn(closing, 'Typed text')
+
+    await closed()
+    await onHeading()
+    expect(alerts()).toEqual([
+      en.errors[code],
+      'The homework could not be reloaded.',
+    ])
+    expectLocked()
+    const other = closing === 'return' ? 'Complete' : RETURN
+    expect(button(label(closing)).getAttribute('aria-disabled')).toBe('true')
+    expect(button(other).hasAttribute('disabled')).toBe(true)
+    expect(button(other).hasAttribute('aria-disabled')).toBe(false)
+    press(label(closing))
+    noDialog()
+    expect(button('Mark correct: 1. Alpha').hasAttribute('aria-disabled')).toBe(
+      false,
+    )
+
+    change({ [HOMEWORK]: read(items, 'returned') })
+    press(en.ui.tryAgain)
+
+    await waitFor(() => expect(alerts()).toEqual([en.errors[code]]))
+    expect(screen.queryByRole('button', { name: en.ui.tryAgain })).toBeNull()
+    expect(screen.getByText(en.homeworkReview.note.returned)).toBeTruthy()
+    expect(writes()).toBe(1)
+    await onHeading()
+  },
+)

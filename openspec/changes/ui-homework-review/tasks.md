@@ -41,7 +41,7 @@ or updated, never run by an agent.
   the other keys; the busy labels in `i18n/busyLabels.test.ts`. Tests (Vitest): R9-S1, the first
   run of R9-S14 and the lock of its third run (the rest needs the dialog of 4.2), and the closing block assertions
   of R8-S1, S7 and S10.
-- [ ] 4.2 The closing dialog: comment field, pending, field errors, kept text and leave guard,
+- [x] 4.2 The closing dialog: comment field, pending, field errors, kept text and leave guard,
   refusals, unknown outcome, success, the lock after a failed re-read. Tests (Vitest): R9-S2 to
   S13, S15, S17, the second run of S14, the last step of
   its third run (the press opens the dialog), the second run of R8-S2; `i18n/copyRules.test.ts` and

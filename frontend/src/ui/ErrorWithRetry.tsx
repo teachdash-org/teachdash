@@ -15,6 +15,7 @@ export function ErrorWithRetry({
   disabled,
   invalid,
   describedBy,
+  spaced,
 }: {
   message: string
   onRetry: () => void
@@ -34,10 +35,12 @@ export function ErrorWithRetry({
   // The retry is the control a failed check marks (the answer frame focuses it).
   invalid?: boolean
   describedBy?: string
+  // Content follows in the same column: the box keeps a block's distance from it.
+  spaced?: boolean
 }) {
   const { t } = useTranslation()
   return (
-    <div className={styles.box}>
+    <div className={spaced ? `${styles.box} ${styles.spaced}` : styles.box}>
       <StatusMessage tone="danger">{message}</StatusMessage>
       <Button
         ref={retryRef}

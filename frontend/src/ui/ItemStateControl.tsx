@@ -36,6 +36,7 @@ export function ItemStateControl({
   onPress,
   expectGone,
   onHeld,
+  locked = false,
 }: {
   itemId: string
   // The numbered item heading, which the accessible names carry.
@@ -52,6 +53,8 @@ export function ItemStateControl({
   expectGone: () => void
   // Whether a write is pending or not read back.
   onHeld: (itemId: string, held: boolean) => void
+  // A return or completion is not read back: the buttons ignore presses.
+  locked?: boolean
 }) {
   const { t } = useTranslation()
   const running = useRef(false)
@@ -141,7 +144,7 @@ export function ItemStateControl({
     event: MouseEvent<HTMLButtonElement>,
     mark: ItemMark,
   ) => {
-    if (running.current) return
+    if (locked || running.current) return
     running.current = true
     // Safari focuses no pressed button.
     const active = document.activeElement
@@ -175,10 +178,10 @@ export function ItemStateControl({
     <Button
       variant="secondary"
       ariaLabel={name}
-      ariaDisabled={busy !== null}
+      ariaDisabled={locked || busy !== null}
       // Safari takes focus off a button the mouse presses: a pending one keeps it.
       onMouseDown={(event) => {
-        if (busy) event.preventDefault()
+        if (locked || busy) event.preventDefault()
       }}
       onClick={(event) => void press(event, mark)}
     >
