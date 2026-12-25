@@ -23,7 +23,7 @@ Users of the steps:
 - The changed-line counts against the limit of 150 in `gate-check` and `gate-approve`: the sum over the steps. When a merge lies in the range, `gate-check` prints under its `CHECK diff` line one `git diff <a> <b>` per step: these are what the main agent reads. The range that `--diff-checked` and the `approved` entry name stays `<reviewed>..<head>`.
 - The tests gate: the file lists (a changed earlier test, a file outside the tests, a gap between two requests) are the files of the steps. A report whose range or head ends at `b` counts for a request that ends at a later commit when there is no step between them. After a merge the gate is requested again with the same start and the new head.
 
-A merge edited by hand never passes as `CHECK diff`: `gate-check` fails, names the merge and prints `git show --remerge-diff <merge>`, which shows the resolution only. A fresh reviewer gets that command, not the PR. If fix commits were made too, it gets both diffs. This review is not one of the 2 re-review rounds, and its findings are to be fixed in the PR.
+A merge that needs a review never passes as `CHECK diff`: `gate-check` fails, names the merge and prints `git show --remerge-diff <merge>`, which shows the resolution only. A fresh reviewer gets that command, not the PR. If fix commits were made too, it gets both diffs. This review is not one of the 2 re-review rounds, and its findings are to be fixed in the PR.
 
 `gate-status` counts commits after the code approval by their date. When these are only bookkeeping and merges of `main` that need no review, the line says so.
 
@@ -33,15 +33,15 @@ A merge edited by hand never passes as `CHECK diff`: `gate-check` fails, names t
 
 `base_conflict <base>` in `lib.sh` fetches `origin/<base>` and runs `git merge-tree` on it and `HEAD`. It changes nothing in the working tree. It has four results: no conflict, a conflict with the file names, not readable for now (a failed fetch), and not possible (the base branch is gone, or git is older than 2.38).
 
-- `gate-request` runs it first, before it edits the PR or posts anything. On a conflict it refuses and prints the files and what to do: the two commands of the merge, or, for a PR whose base is not `main` or whose state block has another `base`, that nothing is merged and `restack` is run once the parent has landed. Not readable is exit 3 with `RETRY`, as in the other scripts; not possible is a refusal with the reason.
+- `gate-request` runs it first, before it edits the PR or posts anything. On a conflict it refuses and prints the files and what to do: the two commands of the merge, or, for a PR whose base is not `main` or whose state block has another `base`, that nothing is merged, that `restack` is run once the parent has landed, and that the issue is parked when it has not landed or `restack` refuses. Not readable is exit 3 with `RETRY`, as in the other scripts; not possible is a refusal with the reason.
 - `gate-check` runs it for every gate: a conflict or "not possible" is a `FAIL`, so it does not wait for CI, and not readable is `RETRY`.
 
 ## The rule for agents
 
 - Before every gate request the agent that runs the flow runs `gate-request`; if it refuses with a conflict, the agent merges `origin/main` once, resolves, runs the tests of the files with a conflict, commits, pushes and requests again. Without a conflict nothing is merged.
 - The proof after the merge is CI on the new head. The full build is not repeated after it.
-- A fresh reviewer of the gate's role reads the resolution only. A merge that git made without a hand edit is not reviewed.
-- A stacked PR merges neither `main` nor its parent. A conflict with a parent that moved parks the issue; this goes into the stop list.
+- A fresh reviewer of each role that has a report for the gate reads the resolution only: for a code gate with screenshots the `visual-reviewer` too, because `gate-check` asks for its latest report on the reviewed code. A merge that git made without a hand edit is not reviewed.
+- A stacked PR merges neither `main` nor its parent. A conflict that `restack` cannot solve (the parent has not landed, it moved, or `main` changed a file of the change) parks the issue; this goes into the stop list.
 - When `main` changed behaviour that the change relies on, so that the resolution is a decision, the agent stops and asks. An unattended run takes it to the stop list or decides and logs it, as for other questions.
 - A conflict after the last gate is resolved once more, right before the merge, by the same rules: the resolution is reviewed, the code gate is requested and approved again, then `archived`. The engineer or `gate-check` finds the conflict.
 
