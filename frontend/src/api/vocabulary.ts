@@ -74,25 +74,28 @@ function toEntry(raw: unknown): VocabularyEntry {
   }
 }
 
-// One page of the student's dictionary in the backend's order: `page` is 0-based, `q` is left
-// out when empty. A body that is not `{items, total}`, or one malformed entry, throws: neither
-// an empty nor a partial list is ever shown.
-export async function listVocabulary({
-  page,
-  size,
-  q,
-  signal,
-}: {
-  page: number
-  size: number
-  q?: string
-  signal?: AbortSignal
-}): Promise<{ items: VocabularyEntry[]; total: number }> {
+// One page of a dictionary in the backend's order: `page` is 0-based, `q` is left out when
+// empty. A body that is not `{items, total}`, or one malformed entry, throws: neither an empty
+// nor a partial list is ever shown.
+async function listEntries(
+  base: string,
+  {
+    page,
+    size,
+    q,
+    signal,
+  }: {
+    page: number
+    size: number
+    q?: string
+    signal?: AbortSignal
+  },
+): Promise<{ items: VocabularyEntry[]; total: number }> {
   const params = new URLSearchParams({ page: String(page), size: String(size) })
   if (q) {
     params.set('q', q)
   }
-  const response = await apiRequest(`student/vocabulary?${params.toString()}`, {
+  const response = await apiRequest(`${base}?${params.toString()}`, {
     signal,
   })
   const body = (await response.json()) as {
@@ -115,10 +118,11 @@ export type NewVocabularyEntry = {
 
 // Adds one entry by hand, the texts as typed. The list is read again after it, so the body
 // of the 201 is not needed; a refusal throws the `ApiError` of `apiRequest`.
-export async function createVocabularyEntry(
+async function createEntry(
+  base: string,
   entry: NewVocabularyEntry,
 ): Promise<void> {
-  await apiRequest('student/vocabulary', { method: 'POST', body: entry })
+  await apiRequest(base, { method: 'POST', body: entry })
 }
 
 // The fields an edit changed; `{}` when none did.
@@ -126,21 +130,72 @@ export type VocabularyChange = Partial<
   Pick<NewVocabularyEntry, 'text' | 'translation' | 'context'>
 >
 
-export async function updateVocabularyEntry(
+async function updateEntry(
+  base: string,
   id: string,
   change: VocabularyChange,
 ): Promise<VocabularyEntry> {
-  const response = await apiRequest(
-    `student/vocabulary/${encodeURIComponent(id)}`,
-    { method: 'PATCH', body: change },
-  )
+  const response = await apiRequest(`${base}/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: change,
+  })
   return toEntry(await response.json())
 }
 
-export async function deleteVocabularyEntry(id: string): Promise<void> {
-  await apiRequest(`student/vocabulary/${encodeURIComponent(id)}`, {
-    method: 'DELETE',
-  })
+async function deleteEntry(base: string, id: string): Promise<void> {
+  await apiRequest(`${base}/${encodeURIComponent(id)}`, { method: 'DELETE' })
+}
+
+// The list and the writes of one dictionary under `base`: the student's own, or a teacher's
+// view of a student's.
+export function vocabularyApi(base: string) {
+  return {
+    list: (request: Parameters<typeof listEntries>[1]) =>
+      listEntries(base, request),
+    create: (entry: NewVocabularyEntry) => createEntry(base, entry),
+    update: (id: string, change: VocabularyChange) =>
+      updateEntry(base, id, change),
+    remove: (id: string) => deleteEntry(base, id),
+  }
+}
+
+export type VocabularyApi = ReturnType<typeof vocabularyApi>
+
+export const studentVocabulary = vocabularyApi('student/vocabulary')
+export const {
+  list: listVocabulary,
+  create: createVocabularyEntry,
+  update: updateVocabularyEntry,
+  remove: deleteVocabularyEntry,
+} = studentVocabulary
+
+// The courses the teacher can add a word for to this student, and the student's native
+// language. A malformed body throws.
+export async function listStudentVocabularyCourses(studentId: string) {
+  const response = await apiRequest(
+    `teacher/students/${encodeURIComponent(studentId)}/vocabulary/courses`,
+  )
+  const body = (await response.json()) as Record<string, unknown> | null
+  if (!Array.isArray(body?.courses)) {
+    throw new Error('Response is not a list of courses')
+  }
+  const { nativeLanguage } = body
+  return {
+    nativeLanguage:
+      typeof nativeLanguage === 'string' ? nativeLanguage : undefined,
+    courses: body.courses.map((raw) => {
+      const item = raw as Record<string, unknown> | null
+      const id = toId(item?.id)
+      if (
+        id === undefined ||
+        typeof item?.title !== 'string' ||
+        typeof item.targetLanguage !== 'string'
+      ) {
+        throw new Error('Response is not a course')
+      }
+      return { id, title: item.title, targetLanguage: item.targetLanguage }
+    }),
+  }
 }
 
 export type PracticeMode = 'CHOOSE' | 'TYPE'

@@ -786,7 +786,7 @@ With the UI language `ru` the counts and the failure line SHALL read in Russian 
 #### Scenario: web-homework/R18-S3 The count links come before the row's buttons by keyboard
 - **GIVEN** a student with homework in two courses and another with homework in one, at 64rem and wider and below 64rem
 - **WHEN** the teacher tabs from the header through the table and presses Enter on a count link
-- **THEN** in each row the stops are its count links in the order shown, then "Password reset link", then "Remove"; the lead line and the header total are not stops
+- **THEN** in each row the stops are its count links in the order shown, then "Dictionary", then "Password reset link", then "Remove"; the lead line and the header total are not stops
 - **AND** Enter opens the homework page of that link's course and student
 
 #### Scenario: web-homework/R18-S4 A focused count link has a visible ring
