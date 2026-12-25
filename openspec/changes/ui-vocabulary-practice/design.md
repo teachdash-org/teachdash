@@ -33,7 +33,7 @@ D numbers are those of `proposal.md`.
   without `practice` stay as they are. #499's teacher list can share `toEntry`.
 - **Start data.** One `GET ... mode=TYPE` on arrival gives `pairs` and the default pair
   (never a 409). "All learned" is `learned === total` of the chosen pair, so a pair change
-  sends nothing. "Start" and "Practise again" send `mode` and both languages and leave
+  sends nothing. The pairs and the "all learned" test are in `PracticeStart`. "Start" and "Practise again" send `mode` and both languages and leave
   `size` to the default. Returning to the start view inside a session (a 409, "End session"
   with no answer) keeps the pair and mode and sends nothing.
 - **A batch with no tasks** shows the start view built from that response. When the chosen
@@ -41,7 +41,8 @@ D numbers are those of `proposal.md`.
   selected, with no error and focus on the h1.
 - **Every task answered 404.** No "0 of 0" summary: focus moves to the h1 before the question
   goes, then the arrival `GET` is sent again. The page shows "Loading…", then the start view
-  as on arrival with the skip line, or the arrival load error (R6-S11). "End session"
+  as on arrival (the default pair, "Choose the translation" selected, the block of choosing
+  cleared) with the skip line, or the arrival load error (R6-S11). "End session"
   with no answer, also after skips, returns to the start view without a request.
 - **Failed batch request.** On arrival the error replaces the form; after "Start" or
   "Practise again" the view stays and the error stands under it, so the choice is kept.
@@ -72,12 +73,27 @@ D numbers are those of `proposal.md`.
   again" (answer) or to the pressed button (Start, Practise again).
 - **Skip line.** One `role="status"` (`StatusMessage`, neutral) rendered by `PracticePage`
   above all views and kept mounted across them; it has no children when there is no line.
+  It goes on "Next", "End session", a POST 409 and a batch request that succeeds; so on the
+  start view after a reload it stays through a change of mode or pair.
+- **Answered options.** The `CHOOSE` busy label stands where the option's digit was; after
+  a failed answer no option is marked.
+- **"Learned in this session"** lists every answer with `learned: true`.
+- **Full width on phones.** "Check" and "Next" get it from a layout wrapper in
+  `ui/PracticeTask` (`PracticeAction`), not from `Button fullWidth`: `web-client` R27-S9
+  keeps that variant for the lone submits of login, set-password and join, and its test is
+  unchanged. "Practise again" and "Back to the dictionary" are stacked and full width below
+  64rem (`SummaryActions` in `ui/PracticeResults`).
+- **Long pair label.** A closed native select cuts it at 360 px (R6-S14 forbids it), so
+  `ui/Select` has an optional `wrapValue`: the label is drawn, `aria-hidden`, over the
+  select's transparent text and wraps; the select grows with it and keeps its accessible
+  value. Under forced colours the drawn label is hidden. Other selects do not change.
 - **Marker (R9).** `ui/LearnedMarker` takes the `practice` value only, so #499 can use it
   in the teacher's list. Nothing else is prepared for #499 or #592.
 - **"Practise" (D11, D13).** Uses the list's last `total`, which is the unsearched total
   only while no search is active; with a search the button is enabled. "A search is active"
   means the search of the shown `total` (`searched` of the list hook), not the URL's `q`, so
-  clearing a no-match search does not disable it before the answer. The hint shows only when
+  clearing a no-match search does not disable it before the answer. While no list is shown,
+  the URL's `q`, which `useVocabularyList` returns as `query`, decides it. The hint shows only when
   "Add word" is enabled.
 
 ## File plan
@@ -86,12 +102,17 @@ Paths under `frontend/src/` unless said otherwise.
 
 - New: `pages/PracticePage.tsx` (session state), `pages/PracticeStart.tsx`,
   `pages/PracticeQuestion.tsx`, `pages/PracticeSummary.tsx`, `ui/ChoiceGroup.tsx` and CSS
-  (fieldset and legend), `ui/PracticeOptions.tsx` and CSS (option buttons and the static
-  list; long texts wrap), `ui/LearnedMarker.tsx` and CSS if it needs any, `frontend/e2e/practice.spec.ts`,
-  `pages/PracticePage.test.tsx`.
+  (fieldset, legend and the radio's hint), `ui/PracticeOptions.tsx` and CSS (option buttons
+  and the static list; long texts wrap), `ui/PracticeTask.tsx` and CSS (prompt, feedback and
+  the layout of the task's buttons), `ui/PracticeResults.tsx` and CSS (word lists and summary
+  buttons), `ui/LearnedMarker.tsx` and CSS, `frontend/e2e/practice.spec.ts`,
+  `pages/PracticePage.test.tsx`. `PracticeStart.tsx` also exports `BatchFailure` (the alert
+  and "Try again" of a batch request), which the summary uses.
 - Changed: `api/vocabulary.ts` (`practice` typed and checked, the two calls),
-  `pages/VocabularyPage.tsx` (header action, marker), `ui/Choice.tsx` (`disabled`),
-  `ui/Rail.tsx` (Dictionary `end: false`), their tests, `frontend/e2e/vocabulary.spec.ts`.
+  `pages/VocabularyPage.tsx` (header action, marker), `pages/useVocabularyList.ts` (returns
+  `query`), `ui/Choice.tsx` and CSS (`disabled`), `ui/Select.tsx` with `ui/Field.module.css`
+  (`wrapValue`), `ui/Rail.tsx` (Dictionary `end: false`), their tests,
+  `frontend/e2e/vocabulary.spec.ts`.
 - Shared files, small edits only, because open PRs #1076 and #1047 touch them: `App.tsx`
   (one import, one route), `i18n/en.json` and `i18n/ru.json` (keys added beside the
   `vocabulary` section, none reordered).
@@ -108,6 +129,9 @@ For the engineer:
   disabled with focus moved away, not `aria-disabled` with focus kept as
   `design-code.md#States` says for a pending retry. Chosen so that `ui/Button.tsx` does not
   change.
+- `web-client` R27-S9 limits `Button fullWidth` to the lone submits of login, set-password
+  and join, so "Check" and "Next" get their width from a wrapper instead. Should R27-S9 name
+  the practice page?
 - One change although it touches the dictionary page too, past the one-page limit of
   `openspec/workflow.md`: the button and the marker are the entry and the result of the
   same flow, and the issue asks for them together.
@@ -155,7 +179,8 @@ Desktop (64rem and wider), reading column:
 ```
 
 360 px: title bar (back button, parent "Dictionary", "Practice"), the same column;
-"Check" and "Next" full width; the tab bar below.
+"Check", "Next", "Practise again" and "Back to the dictionary" full width; a long pair label
+wraps inside the select; the tab bar below.
 
 ### Visual plan
 
@@ -220,7 +245,7 @@ Keys under `vocabulary.practice.*` and `vocabulary.learned*`. Reused: `ui.loadin
 | Next | Дальше |
 | End session | Закончить |
 | This word was deleted, so it was skipped. | Это слово удалено, поэтому пропущено. |
-| {{count}} of {{total}} correct | Верно {{count}} из {{total}} |
+| {{right}} of {{total}} correct | Верно {{right}} из {{total}} |
 | Learned in this session | Выучено сейчас |
 | Missed words | Слова с ошибками |
 | Practise again | Тренироваться ещё |
@@ -242,9 +267,11 @@ Non-breaking spaces after one-letter words and ё as in the copy rules.
 ### Components and tokens
 
 Reused: `Page`, `PageHeader`, `TitleBar`, `BackLink`, `Button`, `ButtonLink`, `ButtonRow`,
-`Select`, `Choice`, `TextInput`, `ResultLine`, `StatusBadge`, `StatusMessage`,
-`ErrorWithRetry`, `LiveStatus`, `Text`, `TextLink`, the `play` and `check` icons.
-New: `ChoiceGroup`, `PracticeOptions`, `LearnedMarker`. New tokens: none.
+`Select` (with the new `wrapValue`), `Choice`, `TextInput`, `Form`, `Section` (summary
+headings), `ResultLine`, `StatusBadge`, `StatusMessage`, `ErrorWithRetry`, `LiveStatus`,
+`Text`, `TextLink`, the `play` and `check` icons.
+New: `ChoiceGroup`, `PracticeOptions`, `PracticeTask`, `PracticeResults`, `LearnedMarker`.
+New tokens: none.
 
 ### Live-check items
 

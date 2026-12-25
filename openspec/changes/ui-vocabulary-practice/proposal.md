@@ -32,6 +32,14 @@ Decisions on spec critic round 1, by the orchestrator under the same delegation:
 - 21. "A search is active" means the search of the shown `total`; the "Practise" hint shows only when "Add word" is enabled.
 - 22. One change although it touches the dictionary page too: the button and the marker are the entry and the result of the same flow, and the issue asks for them together.
 
+Decisions taken during implementation, by the orchestrator under the same delegation:
+
+- 23. [orchestrator] `ui/Select` got an optional `wrapValue`: a closed native select cuts a long pair label at 360 px, which R6-S14 forbids. The label is drawn over the select's transparent text, `aria-hidden`; the select keeps its accessible value; other selects do not change.
+- 24. [orchestrator] `useVocabularyList` returns the URL's `q` as `query`: while no list is shown, it decides whether a search is active (number 9 needs it); once a list is shown, the search of the shown `total` decides (number 21).
+- 25. [orchestrator] "Check" and "Next" are full width on phones (R7-S21) through a layout wrapper in `ui/PracticeTask`, not through `Button fullWidth`: `web-client` R27-S9 keeps that variant for the lone submits of login, set-password and join, and its test is unchanged. Engineer must look: whether R27-S9 should name the practice page instead.
+- 26. [orchestrator] After a batch in which every task answered 404, the start view is as on arrival: the default pair, "Choose the translation" selected, and the block of choosing cleared.
+- 27. [orchestrator] No e2e test walks the Tab order of the dictionary page, so only the Vitest test of R3-S1 changed (tasks.md 1.2).
+
 Research decisions (accepted by number 1):
 
 - D1. The mode is two radios and a primary "Start".
@@ -79,7 +87,7 @@ None.
 
 ## Impact
 
-- `frontend/` only: a page, a few `ui/` components, two calls in the vocabulary API module, the rail rule, the route, `en` and `ru` strings, tests.
+- `frontend/` only: a page, a few `ui/` components, an optional `wrapValue` of `ui/Select`, two calls in the vocabulary API module, the rail rule, the route, `en` and `ru` strings, tests.
 - No backend change, no migration, no new dependency, token or icon.
 
 ## Out of scope
