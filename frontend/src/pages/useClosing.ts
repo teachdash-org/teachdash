@@ -24,7 +24,9 @@ export type ClosingMessage =
   (typeof REFUSALS)[number] | 'returned' | 'completed'
 
 // A sent or refused return or completion that is not read back: the page is held.
-type Unread = { after: 'saved'; closing: Closing } | { after: 'refused' }
+type Unread =
+  | { after: 'saved'; closing: Closing }
+  | { after: 'refused'; message?: (typeof REFUSALS)[number] }
 
 // The return or completion of the teacher's homework page (web-homework R9): the open
 // dialog, the comment both dialogs keep, what the request and its re-read came to, and the
@@ -80,19 +82,23 @@ export function useClosing({
   }, [])
 
   // For every applied re-read, whoever started it: it ends the hold. Returns the focused
-  // button of the page-top alert, which goes with it.
+  // button of the page-top alert, which goes with it, and whether the outcome of the return
+  // or completion holds the page's one message: nothing else found by this read replaces it.
   const applied = useCallback(
     (next: HomeworkReview) => {
       status.current = next.status
       const pending = held.current
-      if (!pending) return null
+      if (!pending) return { retry: null, stands: false }
       hold(undefined)
       if (pending.after === 'saved') {
         say(CLOSINGS[pending.closing].done)
-        return null
+        return { retry: null, stands: true }
       }
       const active = document.activeElement
-      return active === retryRef.current ? active : null
+      return {
+        retry: active === retryRef.current ? active : null,
+        stands: pending.message !== undefined,
+      }
     },
     [hold, say],
   )
@@ -114,7 +120,7 @@ export function useClosing({
     }
     const refuse = (outcome: ReRead, message?: (typeof REFUSALS)[number]) => {
       if (message) say(message)
-      if (outcome === 'failed') hold({ after: 'refused' })
+      if (outcome === 'failed') hold({ after: 'refused', message })
       close(true)
     }
     say(undefined)

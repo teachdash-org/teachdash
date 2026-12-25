@@ -129,7 +129,7 @@ function Review({
 
   const beforeApply = useCallback(
     (next: HomeworkReview) => {
-      const retry = applied(next)
+      const { retry, stands } = applied(next)
       if (retry) removed.current.push({ focused: retry, expected: false })
       const focusedIn = (itemId: string) => {
         const row = document
@@ -152,7 +152,7 @@ function Review({
         const focused = focusedIn(itemId)
         // Nothing of the teacher's is lost with any other item: it changes without a message.
         if (!focused && !expected && !drafts.current.has(itemId)) continue
-        say('answerGone')
+        if (!stands) say('answerGone')
         removed.current.push({ focused, expected })
       }
       for (const itemId of listed.current) {
@@ -161,7 +161,7 @@ function Review({
       }
       for (const itemId of gone.current) {
         if (stays(itemId)) continue
-        say('itemGone')
+        if (!stands) say('itemGone')
         removed.current.push({ focused: null, expected: true })
       }
       gone.current.clear()

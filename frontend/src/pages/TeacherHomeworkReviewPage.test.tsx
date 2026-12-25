@@ -563,6 +563,17 @@ test('[web-homework/R7-S5] The content language comes from the course', async ()
   expect(main().textContent).not.toContain('English B1')
   expect(screen.getByText('Do both').closest('main [lang]')).toBeNull()
   expect(h1().querySelector('[lang]')).toBeNull()
+  // nor the answers, the item titles and the lesson titles
+  for (const text of ['dog', 'cat']) {
+    expect(screen.getByText(text).closest('main [lang]')).toBeNull()
+  }
+  const [titled] = screen.getAllByRole('heading', { level: 2 })
+  expect(titled.textContent).toBe('1. Fill the gaps')
+  expect(titled.querySelector('[lang]')).toBeNull()
+  expect(titled.closest('main [lang]')).toBeNull()
+  for (const node of screen.getAllByText('Greetings')) {
+    expect(node.closest('main [lang]')).toBeNull()
+  }
   expect(screen.queryByRole('alert')).toBeNull()
 })
 
@@ -1190,11 +1201,15 @@ test.each([['new'], ['on review'], ['returned'], ['completed']])(
       expect(tone('1. Alpha')).toContain('neutral')
       expect(tone('2. Beta')).toContain('success')
       expect(tone('3. Gamma')).toContain('neutral')
-      for (const name of names) {
-        expect(
-          section(name).querySelector('span[class*="badge"] svg'),
-        ).toBeTruthy()
-      }
+      // `todo` (a dashed circle) for not marked and sent back, `right` for done
+      const [todo, right, redo] = names.map(
+        (name) =>
+          section(name).querySelector('span[class*="badge"] svg')!.innerHTML,
+      )
+      expect(redo).toBe(todo)
+      expect(todo).toContain('stroke-dasharray')
+      expect(right).not.toBe(todo)
+      expect(right).toContain('M7 10.2l2 2 4-4.4')
     }
 
     const buttons = screen.queryAllByRole('button', {
@@ -2295,6 +2310,47 @@ test('[web-homework/R9-S12] A verdict’s read ends the hold', async () => {
   // the opener, which had focus, was left for the verdict button: nothing moves
   expect(document.activeElement).toBe(button('Mark correct: 1. Alpha'))
   expect(add.isConnected).toBe(true)
+})
+
+test('[web-homework/R9-S12] The success line wins when the read that ends the hold removes an answer', async () => {
+  await openItems([A, B], { [POST_RETURN]: noContent })
+  draft('1. Alpha', 'Typed')
+  change({ [HOMEWORK]: failing })
+  press(RETURN)
+  fireEvent.click(inDialog(RETURN))
+  await closed()
+  change({ [HOMEWORK]: read([unanswered('a', 'Alpha'), B], 'returned') })
+
+  await act(async () => press('Try again: homework'))
+
+  await waitFor(() => expect(topStatus()).toBe(sentBack))
+  expect(alerts()).toEqual([])
+  expect(screen.getByText(en.homeworkPage.state.notAnswered)).toBeTruthy()
+  await onHeading()
+})
+
+test('[web-homework/R9-S17] The refusal stays when the read that ends the hold removes an answer', async () => {
+  await openItems([A, B], {
+    [POST_RETURN]: () => problem(409, 'HOMEWORK_ITEMS_ALL_DONE'),
+  })
+  draft('1. Alpha', 'Typed')
+  change({ [HOMEWORK]: failing })
+  press(RETURN)
+  fireEvent.click(inDialog(RETURN))
+  await closed()
+  change({ [HOMEWORK]: read([unanswered('a', 'Alpha'), B]) })
+
+  await act(async () =>
+    fireEvent.click(
+      screen.getByRole('button', { name: en.ui.tryAgain, exact: true }),
+    ),
+  )
+
+  await waitFor(() =>
+    expect(alerts()).toEqual([en.errors.HOMEWORK_ITEMS_ALL_DONE]),
+  )
+  expect(screen.getByText(en.homeworkPage.state.notAnswered)).toBeTruthy()
+  await onHeading()
 })
 
 test.each([['the request'], ['the re-read']])(
