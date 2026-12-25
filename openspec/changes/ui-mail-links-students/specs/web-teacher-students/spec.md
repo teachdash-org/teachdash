@@ -233,9 +233,9 @@ An answer with `mailedTo` and no usable link, to "Add student" or "Password rese
 - **AND** the list still loads again
 
 #### Scenario: web-teacher-students/R6-S17 Removing the student closes the notice
-- **GIVEN** the notice for "Anna Smith" is shown after her row, in a second run above the table, in a third run it is the notice of a student just added, and in a fourth run the notice is for "Boris Ivanov"
-- **WHEN** the teacher removes "Anna Smith" (in the third run, the added student) and confirms
-- **THEN** in the first three runs the notice is gone, also above the table, and its announcement is cleared, and in the fourth run the notice of "Boris Ivanov" stays after his row
+- **GIVEN** the notice for "Anna Smith" is shown after her row, in a second run it is the notice of a student just added, and in a third run the notice is for "Boris Ivanov"
+- **WHEN** the teacher removes "Anna Smith" (in the second run, the added student) and confirms
+- **THEN** in the first two runs the notice is gone and its announcement is cleared, and in the third run the notice of "Boris Ivanov" stays after his row
 - **AND** focus follows R5-S5 and never rests on `<body>`
 
 #### Scenario: web-teacher-students/R6-S18 The notice stays when the list fails to reload
