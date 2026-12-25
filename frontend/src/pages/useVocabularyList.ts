@@ -8,6 +8,7 @@ import {
 } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigationType, useSearchParams } from 'react-router'
+import { ApiError } from '../api/client'
 import { OWN_QUERY_CHANGE } from '../ui/AppFrame'
 import { focusUnmoved } from '../ui/focusUnmoved'
 import { PAGE_PATTERN, readPage, readQuery } from '../ui/listQuery'
@@ -44,6 +45,8 @@ export function useVocabularyList<Item extends { id: string }>(
   const [loaded, setLoaded] = useState<Loaded<Item>>()
   const [status, setStatus] = useState('')
   const [loadError, setLoadError] = useState(false)
+  // The newest load that answered or failed was a 404.
+  const [notFound, setNotFound] = useState(false)
   // A "Try again" press is pending: the error and its button stay.
   const [retrying, setRetrying] = useState(false)
   // The list is being read again after a write: no rows then means "Loading…", not empty.
@@ -115,6 +118,7 @@ export function useVocabularyList<Item extends { id: string }>(
         ) {
           throw new Error('Response is not a page')
         }
+        setNotFound(false)
         setRetrying(false)
         setReloading(false)
         const now = viewRef.current
@@ -167,9 +171,10 @@ export function useVocabularyList<Item extends { id: string }>(
             searchField.current?.focus()
           }
         }
-      } catch {
+      } catch (error) {
         if (mounted.current && seq === loadSeq.current) {
           loading.current = false
+          setNotFound(error instanceof ApiError && error.status === 404)
           announce.current = false
           focusRetry.current = retryPressed.current && !retry
           retryPressed.current = false
@@ -382,6 +387,7 @@ export function useVocabularyList<Item extends { id: string }>(
     goToPage,
     status,
     loadError,
+    notFound,
     retrying,
     reloading,
     // After a write: the same view again, its rows staying meanwhile and after a failure.

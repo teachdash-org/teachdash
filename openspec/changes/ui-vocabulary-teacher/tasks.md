@@ -4,7 +4,7 @@ One pass: tests and code together (`openspec/config.yaml`). Every test carries "
 
 ## 1. The shared screen (frontend/)
 
-- [ ] 1.1 Move the body of `VocabularyPage` to a shared screen with the parameters of `design.md`; `useVocabularyCourses` takes a loader, `useVocabularyList` reports `notFound`, `api/vocabulary.ts` takes a base path. Proven by the student page tests of `design.md` passing with no edit: `VocabularyPage.test.tsx`, `PracticePage.test.tsx`, `api/vocabulary.test.ts`
+- [x] 1.1 Move the body of `VocabularyPage` to a shared screen with the parameters of `design.md`; `useVocabularyCourses` takes a loader, `useVocabularyList` reports `notFound`, `api/vocabulary.ts` takes a base path. Proven by the student page tests of `design.md` passing with no edit: `VocabularyPage.test.tsx`, `PracticePage.test.tsx`, `api/vocabulary.test.ts`
 
 ## 2. The row link (frontend/)
 

@@ -6,67 +6,94 @@ import {
   useState,
   type RefObject,
 } from 'react'
-import { listMyCourses, type StudentCourse } from '../api/studentCourses'
+import { ApiError } from '../api/client'
+import type { StudentCourse } from '../api/studentCourses'
 import { focusUnmoved } from '../ui/focusUnmoved'
 
-// The courses a word can be added for: the backend refuses a course with no target language
-// and one whose target is the student's native language (409 `TRANSLATION_NOT_APPLICABLE`).
-function suitable(courses: StudentCourse[], nativeLanguage?: string) {
-  return courses.filter(
+// What the courses read tells. A teacher's read also names the student; the student's own
+// read leaves the native language to the session.
+export type VocabularyRead = {
+  nativeLanguage?: string
+  student?: { name: string; active: boolean }
+}
+
+export type CoursesRead = VocabularyRead & { courses: StudentCourse[] }
+
+// The courses a word can be added for: none for a deactivated student, else those with a
+// target language other than the native one (the backend refuses the rest, 409
+// `TRANSLATION_NOT_APPLICABLE`).
+function suitable(read: CoursesRead, nativeLanguage?: string) {
+  if (read.student?.active === false) {
+    return []
+  }
+  return read.courses.filter(
     (course) =>
       course.targetLanguage !== null &&
       course.targetLanguage !== nativeLanguage,
   )
 }
 
-// The student's courses for "Add word": read once when the page opens, again from the
-// "Try again" of a failed read, and by the add dialog after a refusal about the course.
+// The courses for "Add word": read once when the page opens, again from the "Try again" of a
+// failed read, and by the add dialog after a refusal about the course. `load` must keep its
+// identity across renders.
 export function useVocabularyCourses(
-  nativeLanguage: string | undefined,
+  load: () => Promise<CoursesRead>,
+  sessionLanguage: string | undefined,
   addButton: RefObject<HTMLButtonElement | null>,
   searchField: RefObject<HTMLInputElement | null>,
 ) {
-  const [courses, setCourses] = useState<StudentCourse[]>()
+  const [data, setData] = useState<CoursesRead>()
   const [failed, setFailed] = useState(false)
   const [retrying, setRetrying] = useState(false)
+  // Some read answered 404: there is no such student for this person.
+  const [notFound, setNotFound] = useState(false)
   const retryButton = useRef<HTMLButtonElement>(null)
   const mounted = useRef(false)
   // A retry succeeded and the person did not move focus: it goes on once the button is drawn.
   const focusAdd = useRef(false)
 
-  // The new list, or undefined when the read failed: then the old list is kept.
-  const read = useCallback(async () => {
-    try {
-      const list = await listMyCourses()
-      if (!mounted.current) {
-        return undefined
-      }
-      setCourses(list)
-      setFailed(false)
-      return list
-    } catch {
-      return undefined
+  // For any failed read; a 404 stays reported.
+  const noteNotFound = useCallback((error: unknown) => {
+    if (mounted.current && error instanceof ApiError && error.status === 404) {
+      setNotFound(true)
     }
   }, [])
 
+  // What was read, or undefined when the read failed: then the old list is kept.
+  const read = useCallback(async () => {
+    try {
+      const result = await load()
+      if (!mounted.current) {
+        return undefined
+      }
+      setData(result)
+      setFailed(false)
+      return result
+    } catch (error) {
+      noteNotFound(error)
+      return undefined
+    }
+  }, [load, noteNotFound])
+
   useEffect(() => {
     mounted.current = true
-    void listMyCourses().then(
-      (list) => {
+    void load().then(
+      (result) => {
         if (mounted.current) {
-          setCourses(list)
+          setData(result)
         }
       },
-      () => {
+      (error: unknown) => {
         if (mounted.current) {
           setFailed(true)
+          noteNotFound(error)
         }
       },
     )
     return () => {
       mounted.current = false
     }
-  }, [])
+  }, [load, noteNotFound])
 
   useLayoutEffect(() => {
     if (!focusAdd.current) {
@@ -79,34 +106,45 @@ export function useVocabularyCourses(
     } else {
       searchField.current?.focus()
     }
-  }, [courses, addButton, searchField])
+  }, [data, addButton, searchField])
 
-  const offered = courses ? suitable(courses, nativeLanguage) : undefined
+  const nativeLanguage = data?.nativeLanguage ?? sessionLanguage
 
   return {
     // Undefined until a read answers.
-    offered,
+    offered: data && suitable(data, nativeLanguage),
+    nativeLanguage,
+    student: data?.student,
     failed,
+    notFound,
     retrying,
     retryButton,
     async retry() {
       setRetrying(true)
       // Read before the answer removes the button.
-      const list = await listMyCourses().catch(() => undefined)
+      const result = await load().catch((error: unknown) => {
+        noteNotFound(error)
+        return undefined
+      })
       if (!mounted.current) {
         return
       }
       setRetrying(false)
-      if (list) {
+      if (result) {
         focusAdd.current = focusUnmoved(retryButton.current)
-        setCourses(list)
+        setData(result)
         setFailed(false)
       }
     },
-    // Reads again and tells which courses are offered now; undefined when the read failed.
+    // Reads again and tells what is offered now; undefined when the read failed.
     async refresh() {
-      const list = await read()
-      return list && suitable(list, nativeLanguage)
+      const result = await read()
+      return (
+        result && {
+          offered: suitable(result, result.nativeLanguage ?? sessionLanguage),
+          student: result.student,
+        }
+      )
     },
   }
 }
