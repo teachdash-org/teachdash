@@ -1930,7 +1930,6 @@
         "title": "To check",
         "count": "Answers to check in this course: {{count, number}}",
         "capped": "Answers to check in this course: 200 or more. The oldest 200 are shown.",
-        "entry": "{{item}}: {{lesson}}",
         "sent": "Sent {{date}}",
         "empty": "Nothing to check.",
         "loadFailed": "The list to check could not be loaded."

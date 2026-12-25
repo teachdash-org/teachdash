@@ -101,10 +101,8 @@ export function ToCheckList({
                       <TextLink
                         to={entry.to}
                         state={entry.state}
-                        ariaLabel={t('lessonResults.review.toCheck.entry', {
-                          item: entry.item,
-                          lesson: entry.lesson,
-                        })}
+                        // Two names with no words to translate (R9-S1).
+                        ariaLabel={`${entry.item}: ${entry.lesson}`}
                         onClick={entry.onClick}
                       >
                         {entry.item}

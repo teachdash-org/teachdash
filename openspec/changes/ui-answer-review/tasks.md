@@ -33,7 +33,7 @@ before the first group. Each slice aims at an agent context under about 150k.
 - [x] 1.3 The links: hrefs and state, the same-lesson click, the hash scroll and focus
   (`Section` id; an `h2` ref is not needed: the heading is found by that id). Tests: R9-S6 (Playwright and the Vitest run), R9-S7, R9-S8, without
   their draft clauses (3.3); R9-S1 (Playwright, `e2e/answerReview.spec.ts`).
-- [ ] 1.4 Edit the existing tests of design.md "Existing tests this change edits" that the list
+- [x] 1.4 Edit the existing tests of design.md "Existing tests this change edits" that the list
   breaks (stub routes, `h2` lists, request lists) and the tests of R5-S2, S4 to S8 and S11 to
   the modified text. Run lint, format check, the full Vitest run through the lock, build,
   `scripts/check-scenario-coverage.sh` and `studentResults`, `errorBanner`, `answerReview` on
