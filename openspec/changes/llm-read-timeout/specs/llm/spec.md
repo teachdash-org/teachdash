@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: R2 Timeout, provider failure and rejected answer map to fixed codes; a rejection is retried once
-A connect or read timeout SHALL throw 504 `LLM_TIMEOUT`; the read timeout covers the whole call, to the last byte. A 4xx or 5xx status (even with a slow body), a connection broken before the limit, another client failure and a 200 answer not JSON or without content or `usage` SHALL throw 502 `LLM_PROVIDER_ERROR` without provider text. A rejected answer SHALL be retried once; a second rejection throws `LlmBadAnswerException`. A timeout or provider error is not retried and replaces a rejection.
+A connect or read timeout SHALL throw 504 `LLM_TIMEOUT`; the read timeout covers the whole call. A 4xx or 5xx (even with a slow body), a connection failed or broken before the limit, another client failure and a 200 not JSON or without content or `usage` SHALL throw 502 `LLM_PROVIDER_ERROR`, no provider text. A rejected answer SHALL be retried once; a second throws 502 `LLM_BAD_ANSWER`. Tokens of all attempts are summed. A timeout or provider error is not retried and replaces a rejection.
 
 #### Scenario: llm/R2-S1 A read timeout is 504 LLM_TIMEOUT
 - **GIVEN** a stub that delays its answer past the adapter's read timeout (set to 200 ms)
@@ -61,6 +61,6 @@ A connect or read timeout SHALL throw 504 `LLM_TIMEOUT`; the read timeout covers
 - **THEN** it throws an `ApiException` with status 504 and code `LLM_TIMEOUT`, the stub saw two requests, `llm.calls` has `outcome=timeout` 1, and `llm.tokens` has grown by 100 input and 10 output
 
 #### Scenario: llm/R2-S12 A body that is too slow is a timeout, a broken one a provider error
-- **GIVEN** a `SimpleMeterRegistry`, a stub that sends 200 and the headers at once and then holds the body past the adapter's read timeout, a second stub that sends 200 and the headers and then breaks the connection at once, and a third stub that sends 503 and the headers and then holds the body like the first
+- **GIVEN** a `SimpleMeterRegistry`, a stub that sends 200, the headers and part of the body at once and then holds the rest past the adapter's read timeout, a second stub that sends 200, the headers and part of the body and then breaks the connection at once, and a third stub that sends 503 and only the headers and then holds the body past the read timeout
 - **WHEN** `complete` is called on each
 - **THEN** the first throws an `ApiException` with status 504 and code `LLM_TIMEOUT`, its stub saw one request and `llm.calls` with `outcome=timeout` is 1; the second and the third each throw an `ApiException` with status 502 and code `LLM_PROVIDER_ERROR`

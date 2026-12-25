@@ -13,8 +13,9 @@ All decided by the main agent on the engineer's delegation (unattended run).
 3. The production fix goes by elapsed time on a monotonic clock, unless Spring has a cleaner sign. Usage counting, no retry of a timeout and no provider text stay.
 4. A test that is not about the timeout gets a generous timeout. A test about it gets its own short one, with a delay clearly longer and room for a cold first call in mixed tests.
 5. The stub can send and flush the headers and then hold the body until the test ends.
-6. Proof in the PR: the llm tests repeated under load in a Linux container before and after (probes about a minute, 2-3 CPUs at most).
+6. Proof in the PR block "Proofs": a probe of the three `HttpLlmClient*Test` classes only, before and after, in a Linux JDK 25 container with the CI JVM flags, a fresh JVM per repetition, several side by side on 2 CPUs, at least 20 JVMs per run, about a minute or a little more. The run before must show at least one failure with an unexpected 504 or 502 (the load is raised until it does), the run after with the same load none.
 7. The PR has `Closes #1089`.
+8. R2 is shortened to stay under the 500-character limit; the exception type (`LlmBadAnswerException`) stays in `llm/R2-S7` and the malformed-URL example in `llm/R2-S10`. No behaviour change.
 
 Details:
 
@@ -22,7 +23,7 @@ Details:
 - B. A connection that breaks while the body is read, at or after the limit, is also 504: the caller has waited the whole read timeout, and both are failures without a retry. A break before the limit stays 502.
 - C. A 4xx, 429 or 5xx status stays 502 also when its body comes too slowly: the provider has already answered with a failure.
 - D. An `IllegalArgumentException` (malformed URL) stays 502 with no clock; `ResourceAccessException` keeps the check by type.
-- E. `llm/R2-S12` has three parts: headers and then a held body is 504, counted as `timeout`, not retried; headers and then a broken connection is 502; a 503 with a held body is 502 (C). The last two parts pass today and stop the fix from calling every body failure a timeout.
+- E. `llm/R2-S12` has three parts: headers, part of the body and then a held rest is 504, counted as `timeout`, not retried; headers, part of the body and then a broken connection is 502; a 503 with only the headers and a held body is 502 (C). The last two parts pass today and stop the fix from calling every body failure a timeout.
 - F. Test timeouts: default 10 s; 2 s for a test where the timed-out request must first reach the stub; 200 ms only where nothing depends on that (`llm/R2-S1`, `llm/R4-S6`). The held delay is 30 s and ends when the stub closes.
 - G. No new dependency, no property and no default changes (60 s read, 5 s connect). `docs/deployment.md` says what the 60 s cover.
 - H. PR #1147 (`local-llm-bridge`) does not change `HttpLlmClient`, `LlmProperties` or llm R2. Its bridge answers within 55 s, below the 60 s.

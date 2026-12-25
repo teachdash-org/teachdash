@@ -61,14 +61,19 @@ The connect timeout of the tests stays 2 s.
 
 ### Stub
 
-`StubLlmServer.Reply` gets two options, both after `sendResponseHeaders(status, length)` with the body's content length and a flush of the response stream (without the flush the JDK server does not send the headers early):
+`StubLlmServer.Reply` gets two options. Both call `sendResponseHeaders(status, length)` with the body's content length, write the asked first part of the body (less than all of it; none for the 503 of `llm/R2-S12`) and flush the response stream (without the flush the JDK server does not send the headers early). The two existing uses of the 4-argument `Reply` constructor keep compiling. Then:
 
-- hold the body: wait for the given delay, which the stub's close interrupts;
-- break: close the exchange at once without writing the body, so the client sees the connection end short of the content length.
+- hold the rest of the body: wait for the given delay, which the stub's close interrupts;
+- break: close the exchange at once without writing the rest, so the client sees the connection end short of the content length.
 
 ### Cost and proof
 
-Five waits of 2 s instead of 0.2 s and two new ones: about 13 s more over three test classes. Proof runs: the llm tests repeated under load in a Linux container (2-3 CPUs at most, each probe about a minute), before and after the change, recorded in the PR block "Proofs".
+Five waits of 2 s instead of 0.2 s and two new ones: about 13 s more over three test classes. Proof runs, before and after the change, recorded in the PR block "Proofs":
+
+- only the three `HttpLlmClient*Test` classes (no database);
+- a Linux JDK 25 container with the CI JVM flags `-XX:TieredStopAtLevel=1 -XX:+UseSerialGC`, on 2 CPUs;
+- a fresh JVM for each repetition (the cause is the cold first call), several side by side, at least 20 JVMs per run, about a minute or a little more;
+- the run before must show at least one failure with an unexpected 504 or 502, otherwise the load is raised until it does; the run after, with the same load, must show none.
 
 ## Risks / Trade-offs
 
