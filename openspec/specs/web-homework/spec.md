@@ -6,7 +6,7 @@ Homework in the web client, in English and Russian, on desktop and phones, and b
 ## Requirements
 
 ### Requirement: R1 The teacher selects items of a lesson
-The loaded lesson page SHALL offer a quiet "Select", without an icon, after "Preview" in the outline head. It SHALL start select mode, after "Discard changes?" when work is unsaved: the editor closes; "Rename", "Preview", part actions, "Add item", "Add part" and "Select" are not shown. Item rows SHALL get checkboxes, disabled with a reason for display-only types. A bar SHALL show the ticked count, "Add to homework" and "Cancel selection". Back or Forward to `?item` SHALL end the mode.
+The loaded lesson page SHALL offer a quiet "Select", without an icon, after "Preview" in the outline head. It SHALL start select mode, after "Discard changes?" when work is unsaved: the editor closes and the head, part and add actions are not shown. Item rows SHALL get checkboxes, disabled with a reason for display-only types and hidden items (web-content-items R23). A bar SHALL show the ticked count, "Add to homework" and "Cancel selection". Back or Forward to `?item` SHALL end the mode.
 
 #### Scenario: web-homework/R1-S1 "Select" follows "Preview" once the page has loaded
 - **GIVEN** the lesson "Greetings" of the course "English B1", in one run with two parts, in a second with no parts, in a third with the parts request held and in a fourth with it failed

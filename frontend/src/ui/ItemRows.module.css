@@ -87,6 +87,14 @@
   text-wrap: pretty;
 }
 
+/* The badge of a hidden item: its own line under the type and the text, as wide as its words. */
+.badge {
+  display: flex;
+  grid-column: 2 / -1;
+  min-inline-size: 0;
+  margin-block-start: var(--space-adjacent);
+}
+
 /* The icon is centred on the first line of text, which is taller than the icon. */
 .icon {
   display: flex;

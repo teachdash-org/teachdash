@@ -4,7 +4,8 @@
 
 Teacher-written content items in the web client: the shared content renderer that turns a
 teacher's Markdown text with `$...$` formulas into safe HTML, and the reading layout of that
-content, in English and Russian, on desktop and phones.
+content, in English and Russian, on desktop and phones. It also covers hiding a saved item from
+students in the lesson editor, and showing the teacher which items are hidden.
 
 ## Requirements
 
@@ -1346,7 +1347,7 @@ A registered type's editor SHALL keep changes only on Save: a footer with Save, 
 - **WHEN** the editor is shown
 - **THEN** after the type's editor a footer holds the primary button "Save" («Сохранить»), the secondary button "Discard" («Сбросить»), natively disabled, and the muted note "Saved" («Сохранено») with the `check` icon
 - **AND** the note is not a live region and has no `role`
-- **AND** the tab order in the pane after the head's buttons is the Title field, the textarea, "Save" (the disabled "Discard" is skipped), then the links and scroll regions inside the "How students see it" box
+- **AND** the tab order in the pane after the head's buttons is the checkbox "Hidden from students" («Скрыт от учеников», web-content-items/R23), the Title field, the textarea, "Save" (the disabled "Discard" is skipped), then the links and scroll regions inside the "How students see it" box
 - **AND** this is the footer of a saved item: the footer of a draft keeps "Discard" enabled and the note "Not saved yet" (web-content-items/R15-S2, R17-S1)
 
 #### Scenario: web-content-items/R8-S2 Typing makes the changes unsaved and the head keeps the saved state
@@ -2327,7 +2328,7 @@ The outline head of the lesson page SHALL show a link "Preview" (Russian «По�
 
 ### Requirement: R22 The preview page shows the lesson through the registry views with local state only
 
-The preview page SHALL show the lesson as the student page does (web-student-content R3): the `h1` is the lesson title, parts as `h2` sections, items with their title and registry `View` over `project(payload)` of the saved item, in the course language and without `onAnswer`, so with local state only: no Send, no result, no answer request. A notice under the `h1` SHALL say nothing is saved or sent. The page SHALL show loading, error, not-found, empty and unsupported states, and fit a phone.
+The preview page SHALL show the lesson as the student page does (web-student-content R3): the `h1` is the lesson title, parts as `h2` sections, items not hidden from students with title and registry `View` over the saved item's `project(payload)`, in the course language, without `onAnswer`: local state only, no Send, result or answer request. A notice under the `h1` SHALL say nothing is saved or sent. The page SHALL show loading, error, not-found, empty and unsupported states, and fit a phone.
 
 #### Scenario: web-content-items/R22-S1 The saved lesson is shown in order through the registry views
 - **GIVEN** the lesson "Present Simple" of the course "English B1" with the part "Warm-up" holding a theory item titled "Hello" (text "Say **hello**.") and the part "Practice" holding an untitled gap-fill item (text "I have a ", gap with the accepted answer "cat", text "."), the editor of the lesson page open on the theory item with an unsaved change, and in a second run the UI language `ru` with the Cyrillic lesson "Простое настоящее" and a gap-fill item whose accepted answer is «кот»
@@ -2416,3 +2417,239 @@ The preview page SHALL show the lesson as the student page does (web-student-con
 - **WHEN** the teacher presses "Try again" (of the page in the first two runs, of the part in the others), moves focus to the back link above the `h1` while the request runs, and the answer then arrives
 - **THEN** focus stays on the back link
 - **AND** the first run shows the lesson, the second the not-found state of R22-S9, the third that part's items, and the fourth the other parts without that part
+
+#### Scenario: web-content-items/R22-S14 Items hidden from students are left out of the preview
+- **GIVEN** the lesson with the part "Warm-up" holding a theory item titled "Hello" and a hidden theory item titled "Teacher note" (text "Do not read aloud."), followed by the part "Notes" whose only item is hidden, titled "Answers" (text "Key: cat."), and then the part "Practice" with an item that is not hidden
+- **WHEN** the teacher opens the preview page, and in a second run presses "Try again" of a part whose items failed and whose retry answers with one item hidden and one not
+- **THEN** neither the hidden titles nor their texts are anywhere in the page's DOM, in text or in an attribute, and in the second run the retried part shows only the item that is not hidden
+- **AND** the part "Notes" keeps its `h2` and shows "Nothing in this part yet.", the other parts and items keep their order, and the requests are those of R22-S1
+- **AND** the lesson page of the same lesson still lists the hidden items, with their badge (R23)
+
+### Requirement: R23 A teacher hides an item from students and sees which items are hidden
+The head of a saved item SHALL end with the checkbox "Hidden from students", ticked for a hidden item. A change SHALL send at once `PUT` or `DELETE` `.../items/{itemId}/teacher-only` under the page's one item guard, and the page SHALL show what the server confirmed. A hidden item SHALL carry a badge with text in its row and head, and SHALL NOT be tickable in select mode.
+
+#### Scenario: web-content-items/R23-S1 A saved item of any type has the checkbox as the last row of its head
+- **GIVEN** the lesson page at 80rem and wider, UI language `en`, with a part holding the theory item A and an item X of a type with no registry entry, neither hidden
+- **WHEN** A is selected, and in a second run X
+- **THEN** in both runs the last row of the editor head is an unticked checkbox named "Hidden from students", after the buttons "Up", "Down", "Delete" and "Move" and before the form of A (X has none)
+- **AND** the head and the row have no badge, the "How students see it" section of A has no line about hiding, and nothing but the page's loading requests is sent
+- **AND** with no item selected, and while the selected item is still loading, there is no checkbox
+
+#### Scenario: web-content-items/R23-S2 A draft has no checkbox until its first Save
+- **GIVEN** an open draft of a type with no starting payload (R15-S1), filled so that it can be saved
+- **WHEN** the draft is shown, and the teacher then presses "Save" and the create answers 201
+- **THEN** while the item is a draft, also while its Save is held, its head has no checkbox and no badge and its row no badge
+- **AND** after the answer the head has the checkbox, unticked, with no badge
+
+#### Scenario: web-content-items/R23-S3 An item that is gone has no checkbox and no badge in its head
+- **GIVEN** the hidden item B selected with unsaved changes at 80rem and wider, B deleted in another tab, and in a second run B not hidden
+- **WHEN** the teacher presses "Save", the `PATCH` answers 404 `NOT_FOUND` and the editor shows the state of R8-S19
+- **THEN** in both runs the head has no checkbox and no badge, and nothing in the pane can send a `teacher-only` request
+
+#### Scenario: web-content-items/R23-S4 Ticking the checkbox hides the item
+- **GIVEN** the part "Vocabulary" with the theory items "Hello, Anna" and "Goodbye", neither hidden, the first selected at 80rem and wider, UI language `en`
+- **WHEN** the teacher ticks "Hidden from students" and the `PUT` answers 200 with `teacherOnly` true
+- **THEN** exactly one request was sent: a `PUT` to the item's `teacher-only` path with no body
+- **AND** the box is ticked, the editor head shows under its position line a badge with the text "Hidden from students", and the row shows the same badge on its own line under the type and the text
+- **AND** the row's accessible name is "Theory, Hello, Anna, Hidden from students", and the row "Goodbye" is unchanged
+- **AND** the "How students see it" section keeps its box and adds the line "Students do not see this item while it is hidden."
+- **AND** the page's hidden status says "The item is hidden from students.", the page moves no focus (a box pressed by keyboard keeps it), and the part's count still reads "2 items"
+- **AND** when "Goodbye" is then chosen and hidden too, the status is empty as soon as the box is pressed and says the sentence again after the answer
+
+#### Scenario: web-content-items/R23-S5 Unticking the checkbox shows the item again
+- **GIVEN** the hidden theory item "Hello, Anna" selected, so its box is ticked
+- **WHEN** the teacher unticks it and the `DELETE` answers 200 with `teacherOnly` false
+- **THEN** exactly one request was sent: a `DELETE` to the item's `teacher-only` path with no body
+- **AND** the box is unticked, the badges of the head and the row and the line under "How students see it" are gone, and the row's accessible name is "Theory, Hello, Anna"
+- **AND** the page's hidden status says "The item is no longer hidden." and the page moves no focus (a box pressed by keyboard keeps it)
+
+#### Scenario: web-content-items/R23-S6 An item that is already hidden is marked when the page loads
+- **GIVEN** a part whose items answer holds the hidden theory item "Hello, Anna", the theory item "Goodbye" that is not hidden, and a hidden item of a type with no registry entry and no `text`
+- **WHEN** the teacher opens the lesson page with `?item` naming the first
+- **THEN** the rows of the two hidden items show the badge and have the accessible names "Theory, Hello, Anna, Hidden from students" and "Other, Hidden from students", and the row "Goodbye" has no badge
+- **AND** the box of the selected item is ticked, its head shows the badge and "How students see it" the line of R23-S4, with no `PUT` or `DELETE` sent
+
+#### Scenario: web-content-items/R23-S7 While the call runs the box shows the request and the marker the confirmed state
+- **GIVEN** a selected item that is not hidden, with its `PUT` held, and in a second run a hidden item with its `DELETE` held
+- **WHEN** the teacher presses the checkbox
+- **THEN** the box shows the requested state (ticked in the first run, unticked in the second), "Saving…" stands beside it, and the box is not disabled; when it was pressed by keyboard it keeps focus
+- **AND** the checkbox's accessible name stays "Hidden from students", "Saving…" not being part of it
+- **AND** the badges of the head and the row and the line under "How students see it" still show the state before the press
+- **AND** when the answer arrives "Saving…" goes and they show the state of the answer
+
+#### Scenario: web-content-items/R23-S8 A second press while the call runs sends nothing
+- **GIVEN** a selected item that is not hidden and its `PUT` held, and in a second run a hidden item and its `DELETE` held
+- **WHEN** the teacher presses the checkbox twice in quick succession and then once more
+- **THEN** exactly one request has been sent, and the box still shows the state the first press asked for
+- **AND** after the answer the box, the badges and the row show the answered state and no further request follows
+
+#### Scenario: web-content-items/R23-S9 Other item and part requests are ignored while the call runs
+- **GIVEN** a selected item with a typed change in "Title" and its `PUT` held
+- **WHEN** the teacher presses "Save", presses Enter in "Title", presses "Up", "Down", "Delete" and "Move" of the editor head, "Add item", "Add part", "Up", "Rename" and "Delete" of a part head, and "Select"
+- **THEN** no further request is sent, no dialog and no picker opens and select mode is not entered
+- **AND** the typed title stays with the note "Unsaved changes", and "Save" does not show its busy state
+- **AND** after the answer "Save" sends its `PATCH`
+
+#### Scenario: web-content-items/R23-S10 A press while another request runs sends nothing
+- **GIVEN** the lesson page at 80rem and wider with an item selected, and, one per run, a held request: its Save, its move "Down", the items request after the delete of another item (the teacher having then chosen this one), the items request after "Move" took it to another part, a create picked in "Add item", a part move, and the "Try again" of another part's items
+- **WHEN** the teacher presses the checkbox of the selected item
+- **THEN** no `PUT` or `DELETE` of `teacher-only` is sent, the box keeps its state and no "Saving…" is shown beside it
+- **AND** after the held request has answered, a press sends one request
+
+#### Scenario: web-content-items/R23-S11 Success keeps unsaved title and text and does not send them
+- **GIVEN** a theory item at version 1 with a title and a text typed and not saved; in a second run the footer banner of a failed Save shown; in a third the conflict banner of R8-S15 shown
+- **WHEN** the teacher ticks the checkbox and the `PUT` answers 200
+- **THEN** the `PUT` had no body, the typed title and text stay, the note reads "Unsaved changes", the head and the row show the saved title and text with the badge, and the banner of the second and third runs stays
+- **AND** in the first run "Save" then sends a `PATCH` with `version` 1 and the typed title and text, and no `teacherOnly`; it answers 200, "Changes saved." is announced and the item keeps its badge
+
+#### Scenario: web-content-items/R23-S12 A failure keeps unsaved title and text
+- **GIVEN** a theory item with a title and a text typed and not saved, not hidden
+- **WHEN** the teacher ticks the checkbox, the `PUT` answers 500 and the list requested after it holds the item unchanged
+- **THEN** the typed title and text stay with the note "Unsaved changes", and nothing of them was sent
+- **AND** the next "Save" sends the `PATCH` with the version the draft was based on and answers 200
+
+#### Scenario: web-content-items/R23-S13 An item in a homework cannot be hidden
+- **GIVEN** a selected item that is in a homework not yet completed, so the `PUT` answers 409 `ITEM_IN_HOMEWORK`, UI language `en`
+- **WHEN** the teacher ticks the checkbox
+- **THEN** an alert "This item is in a homework that is not completed, so it cannot be hidden. You can hide it once the homework is completed." is shown directly under the checkbox, and the checkbox is described by it (`aria-describedby`)
+- **AND** the box is unticked, the page moves no focus (a box pressed by keyboard keeps it), no badge is shown, nothing is announced and no items list is requested
+- **AND** in one further run a second press removes the alert as it sends its `PUT`; in another, choosing another item and then this one again shows no alert
+
+#### Scenario: web-content-items/R23-S14 The head shows one alert, of the latest press
+- **GIVEN** the item of R23-S13 with its alert shown, between two other items; in a second run the alert of a failed move (R3-S11) shown
+- **WHEN** the teacher presses "Down" in the first run, and the checkbox in the second
+- **THEN** in each run the earlier alert is gone as soon as the press is made, also before the new request answers
+
+#### Scenario: web-content-items/R23-S15 A server error or a lost connection, and the item is unchanged
+- **GIVEN** a selected item that is not hidden whose `PUT` answers 500, in a second run whose `PUT` fails with no answer, and in a third a hidden item whose `DELETE` answers 500, and the items list of the part, held, then holding the item as before
+- **WHEN** the teacher presses the checkbox
+- **THEN** after the failure the part's items are requested once, and "Saving…" stays while that request is held
+- **AND** after it answers, the box shows the listed state, an alert "Something went wrong. Please try again." is shown directly under the checkbox, the badges are as before the press, nothing is announced and the page moves no focus (a box pressed by keyboard keeps it)
+
+#### Scenario: web-content-items/R23-S16 A failed answer whose change did happen counts as a success
+- **GIVEN** a selected item that is not hidden whose `PUT` fails with no answer, and in a second run a hidden item whose `DELETE` answers 500, and the items list then holding the item in the requested state
+- **WHEN** the teacher presses the checkbox and the list answers
+- **THEN** the box, the badges and the row show the requested state, the page's hidden status says "The item is hidden from students." (in the second run "The item is no longer hidden."), and no alert is shown
+
+#### Scenario: web-content-items/R23-S17 The list after a failure fails too
+- **GIVEN** a selected item that is not hidden, its `PUT` answering 500 and the items list after it answering 500, and in a second run the same for a hidden item and its `DELETE`
+- **WHEN** the teacher presses the checkbox
+- **THEN** the box returns to the last confirmed state, the badges are as before, and the alert "Something went wrong. Please try again." is shown under the checkbox
+- **AND** the part's rows stay, with the alert "The items could not be loaded." and "Try again" above them (R3-S12)
+
+#### Scenario: web-content-items/R23-S18 The list after a failure no longer holds the item
+- **GIVEN** the items A, B and C, B selected and deleted in another tab, its `PUT` answering 500: in the first run with unsaved changes and in the second with none the items list no longer holds it, and in a third run, with no unsaved changes, the items list answers 404 and the parts list no longer holds the part
+- **WHEN** the teacher ticks the checkbox and the answers arrive
+- **THEN** in the first two runs exactly one items request of the part was sent, the row of B is removed with the alert "This item no longer exists. The list has been updated." above the rows, and no alert of the checkbox is shown
+- **AND** in the first run the editor shows the state of R8-S19 with the typed text kept, no checkbox and focus on "Close item"
+- **AND** in the second run `?item` is removed, the editor pane shows the prompt of R1-S18 and focus is on the row of C, the next row (else the previous row, else "Add item")
+- **AND** in the third run the part leaves with "This part no longer exists. The list has been updated." and focus on the next part's head, as R3-S28 says
+
+#### Scenario: web-content-items/R23-S19 The session ends during the call
+- **GIVEN** a logged-in teacher with an item selected
+- **WHEN** the `PUT` or the `DELETE` answers 401, one per run
+- **THEN** the session-ended flow of web-auth R6 runs and the login page is shown, with no error text of the checkbox and no items request
+
+#### Scenario: web-content-items/R23-S20 A refused call returns the box
+- **GIVEN** a selected item that is not hidden, the `PUT` answering 403 `FORBIDDEN`, and the check of who is logged in answering the same teacher
+- **WHEN** the teacher ticks the checkbox
+- **THEN** once that check has answered, the box is unticked, the alert "Something went wrong. Please try again." is shown under it, and no items list is requested
+
+#### Scenario: web-content-items/R23-S21 The item no longer exists
+- **GIVEN** the selected item B of the items A, B, C, with no unsaved changes, already deleted in another tab, and in a second run B hidden
+- **WHEN** the teacher presses the checkbox and the call answers 404 `NOT_FOUND`
+- **THEN** the alert "This item no longer exists. The list has been updated." is shown above the rows of the part, the row of B is removed, `?item` is removed, the pane shows the prompt of R1-S18 and the items are requested again, as R3-S13 says
+- **AND** focus is on the row of C, the next row (else the previous row, else "Add item")
+
+#### Scenario: web-content-items/R23-S22 The item with unsaved changes no longer exists
+- **GIVEN** the selected item B with unsaved changes, deleted in another tab
+- **WHEN** the teacher ticks the checkbox and the `PUT` answers 404 `NOT_FOUND`
+- **THEN** the editor shows the state of R8-S19: the typed title and text are kept, "Close item" has focus, `?item` still names B, and the head has no checkbox
+- **AND** the row of B is removed with the alert of R3-S13 above the rows, as after a move (R3-S13)
+
+#### Scenario: web-content-items/R23-S23 The part of the item no longer exists
+- **GIVEN** an item of the part "Words" selected with no unsaved changes, "Words" deleted in another tab, so the `PUT` and the items request of "Words" after it answer 404; in a second run the whole lesson deleted, so the parts request answers 404 too
+- **WHEN** the teacher ticks the checkbox
+- **THEN** in the first run "Words" leaves the outline with "This part no longer exists. The list has been updated." and focus on the next part's head, as R3-S28 says
+- **AND** in the second run the lesson not-found state of web-content-structure/R9-S6 is shown with focus on its `h1`
+
+#### Scenario: web-content-items/R23-S24 A success for an item that was left only updates its row
+- **GIVEN** the items A and B, neither with unsaved changes, A selected at 80rem and wider and its `PUT` held; in a second run the editor view of A at 360 CSS px, left for the outline with the back button while the `PUT` is held
+- **WHEN** the teacher chooses B (first run) and the `PUT` then answers 200
+- **THEN** in the first run B stays selected, its box unticked with no "Saving…", and a press on it while A's call still ran sent nothing
+- **AND** in both runs the row of A gets its badge, nothing is announced and focus does not move
+
+#### Scenario: web-content-items/R23-S25 A failure for an item that was left shows nothing
+- **GIVEN** A selected with its `PUT` held, B chosen meanwhile, and A still in the part's list
+- **WHEN** the `PUT` answers 409 `ITEM_IN_HOMEWORK`, in a second run 403 `FORBIDDEN` (the teacher still logged in), and in a third 500
+- **THEN** in every run B stays selected and no alert of the checkbox is shown, for B or for A when A is chosen again
+- **AND** only in the third run the part's items are requested again, and A's row shows the listed state
+
+#### Scenario: web-content-items/R23-S26 A 404 for an item that was left removes its row and keeps the selection
+- **GIVEN** A, already deleted in another tab, selected with its `PUT` held, and B chosen meanwhile
+- **WHEN** the `PUT` answers 404 `NOT_FOUND`
+- **THEN** the row of A is removed with the alert of R3-S13 above the rows and the items are requested again, B stays selected and focus stays on the row of B, as R3-S29 says
+
+#### Scenario: web-content-items/R23-S27 Back on the item before the answer it is shown as if never left
+- **GIVEN** the `PUT` of A held, B chosen, and then A chosen again
+- **WHEN** the call then answers 200, and in a second run 409 `ITEM_IN_HOMEWORK`
+- **THEN** before the answer the box of A is ticked with "Saving…" beside it
+- **AND** after a 200 the badge is shown and "The item is hidden from students." is announced; after the 409 the box is unticked with the alert of R23-S13
+
+#### Scenario: web-content-items/R23-S28 After the page is left or the lesson is gone the answer changes nothing
+- **GIVEN** the `PUT` of an item held: in the first run the teacher leaves for the course page, and in the second the lesson is shown as not found because a parts list request, pressed "Try again" before the tick, answers 404
+- **WHEN** the `PUT` then answers 500
+- **THEN** in both runs no items list is requested and nothing is announced
+- **AND** in the second run the not-found state and its focus stay
+
+#### Scenario: web-content-items/R23-S29 A hidden item keeps its badge when it is moved or edited
+- **GIVEN** the hidden item A with the items of the parts "Vocabulary" and "Dialogues" shown
+- **WHEN** the teacher presses "Down", in a second run moves A to "Dialogues" with "Move", and in a third changes its title and presses "Save", each answering with `teacherOnly` true
+- **THEN** in every run the row of A, in its new place, and the head show the badge, and the box is ticked
+
+#### Scenario: web-content-items/R23-S30 A hidden item cannot be added to homework
+- **GIVEN** a part with a hidden gap-fill item, a hidden theory item and a gap-fill item that is not hidden; in a second run a lesson whose only items are hidden
+- **WHEN** the teacher enters select mode (web-homework R1) and presses the rows of the hidden items
+- **THEN** their checkboxes are natively disabled and unticked, each row shows "Cannot be added: it is hidden from students." linked to its checkbox by `aria-describedby`, also the theory one, and no badge; their names stay "{type}, {text}"
+- **AND** the count does not rise, the other item can be ticked, and in the second run the bar says "Nothing here can be added to homework."
+
+#### Scenario: web-content-items/R23-S31 An item found hidden after it was ticked is left out
+- **GIVEN** select mode with two gap-fill items ticked, "Selected: 2", in a part that shows the reload alert of R3-S12, and the first of them hidden in another tab
+- **WHEN** the teacher presses that part's "Try again" and the list answers
+- **THEN** the first row is disabled and unticked with the reason of R23-S30, and the count reads "Selected: 1"
+- **AND** the dialog of "Add to homework" then sends the second item only
+
+#### Scenario: web-content-items/R23-S32 A failure for a left item whose list no longer holds it removes its row
+- **GIVEN** the items A, B and C, A selected with its `PUT` held, A deleted in another tab, and B chosen meanwhile
+- **WHEN** the `PUT` answers 500 and the items list requested after it no longer holds A
+- **THEN** exactly one items request of the part was sent, the row of A is removed with the alert "This item no longer exists. The list has been updated." above the rows, and no alert of the checkbox is shown
+- **AND** B stays selected and focus stays on the row of B, as R3-S29 says
+
+### Requirement: R24 Hiding an item in Russian, on phones and by keyboard
+The checkbox, the badge and their messages SHALL be in English and Russian, fit a phone screen with no horizontal scroll, and be usable by keyboard alone.
+
+#### Scenario: web-content-items/R24-S1 Every string is in Russian
+- **GIVEN** the UI language `ru` and a theory item that is not hidden
+- **WHEN** the teacher ticks the checkbox with the answer held and then answered, unticks it, meets a 409 `ITEM_IN_HOMEWORK` and a 500 whose list is unchanged, and then enters select mode with the item hidden
+- **THEN** the checkbox and the badges read «Скрыт от учеников», the pending text «Сохранение…», the line under "How students see it" «Пока элемент скрыт, ученики его не видят.», and the row's name ends with «, Скрыт от учеников»
+- **AND** the announcements are «Элемент скрыт от учеников.» and «Элемент больше не скрыт.», the alerts «Этот элемент входит в незавершённое домашнее задание, поэтому скрыть его нельзя. Его можно будет скрыть, когда задание будет завершено.» (U+00A0 after the first «в») and «Что-то пошло не так. Попробуйте ещё раз.», and the reason in select mode «Нельзя добавить: элемент скрыт от учеников.»
+
+#### Scenario: web-content-items/R24-S2 A hidden item fits a phone
+- **GIVEN** hidden items and one item that is not hidden, each with a 200-character title with no spaces and a long text, in `en` and in `ru`
+- **WHEN** the outline, the editor view (also while the call is held and with the alert of R23-S13 on the item that is not hidden) and select mode are shown 360 and 320 CSS px wide
+- **THEN** the page has no horizontal scroll, the badges and the label are shown in full inside their row or head and not clipped, the title and the texts wrap, the badges' words wrap when they do not fit, and no control overlaps another
+- **AND** the row badge stands on its own line under the type and the text, no wider than that space
+- **AND** the hit target of the checkbox is at least 24 by 24 CSS px
+
+#### Scenario: web-content-items/R24-S3 The whole flow works by keyboard on a desktop
+- **GIVEN** the lesson page at 80rem and wider with a theory item selected, UI language `en`
+- **WHEN** the teacher tabs from "Move" of the editor head, presses Space, waits for the answer and presses Space again
+- **THEN** one Tab from "Move" focuses the checkbox "Hidden from students" with the focus ring and the next Tab goes to "Title"
+- **AND** the first Space sends the `PUT` and the second the `DELETE`, and focus stays on the checkbox while each call runs and after it
+- **AND** after the first answer the item's row, reached by keyboard, has the accessible name ending with "Hidden from students"
+
+#### Scenario: web-content-items/R24-S4 The whole flow works by keyboard on a phone
+- **GIVEN** the editor view at 360 CSS px of a theory item, UI language `en`
+- **WHEN** the teacher tabs through the head, presses Space on the checkbox, and after the answer goes back to the outline
+- **THEN** the tab order in the head is "Delete", "Up", "Down", "Move", the checkbox, then "Title"
+- **AND** focus stays on the checkbox through the call, and the item's row in the outline has the badge and the accessible name ending with "Hidden from students"

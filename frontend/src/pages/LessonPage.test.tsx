@@ -6995,7 +6995,10 @@ test('[web-homework/R1-S3] Unsaved work asks "Discard changes?" first', async ()
     await noQuestion()
 
     // then the mode is not entered, the typed text is kept, focus is on "Select"
-    expect(boxes(), run).toHaveLength(0)
+    expect(
+      document.querySelectorAll('[data-item-id] input[type="checkbox"]'),
+      run,
+    ).toHaveLength(0)
     if (run === 'draft') expect(valueField().value).toBe('x')
     else
       expect(
@@ -7400,4 +7403,123 @@ test('An items "Try again" that answers 404 after the not-found state sends no p
   // then no parts request is sent and the focus stays on the link
   expect(fetchMock.mock.calls.length).toBe(requests)
   expect(document.activeElement).toBe(toCourse)
+})
+
+// Items hidden from students in select mode (web-content-items R23).
+const gapItem = (id: string, text: string, position: number) => ({
+  ...theory(id, text, position),
+  type: 'gap-fill',
+  payload: { segments: [{ type: 'text', text }] },
+})
+const hiddenReason = 'Cannot be added: it is hidden from students.'
+
+test('[web-content-items/R23-S30] A hidden item cannot be added to homework', async () => {
+  // given a hidden gap-fill item, a hidden theory item and a gap-fill item that is not hidden
+  backend({
+    [itemsOf('p1')]: () =>
+      json([
+        { ...gapItem('g1', 'Secret', 1), teacherOnly: true },
+        { ...theory('t1', 'Note', 2), teacherOnly: true },
+        gapItem('g2', 'Open', 3),
+      ]),
+  })
+  open(lessonPath, linkState)
+
+  // when the teacher enters select mode and presses the rows of the hidden items
+  await enterSelect()
+  await waitFor(() => expect(boxes()).toHaveLength(3))
+  const [hiddenGap, hiddenTheory, visible] = boxes()
+
+  // then both are disabled and unticked with the reason linked, and no badge
+  for (const checkbox of [hiddenGap, hiddenTheory]) {
+    const label = checkbox.closest('label')!
+    fireEvent.click(label)
+    expect(checkbox.disabled).toBe(true)
+    expect(checkbox.checked).toBe(false)
+    expect(
+      document.getElementById(checkbox.getAttribute('aria-describedby')!)!
+        .textContent,
+    ).toBe(hiddenReason)
+    expect(within(label).queryByText('Hidden from students')).toBeNull()
+  }
+  expect(checkboxNames()).toEqual([
+    'Gaps, Secret',
+    'Theory, Note',
+    'Gaps, Open',
+  ])
+  // and the count does not rise, and the other item can be ticked
+  expect(countShown(0)).toBeTruthy()
+  expect(screen.queryByText(nothingText)).toBeNull()
+  fireEvent.click(visible)
+  expect(countShown(1)).toBeTruthy()
+  cleanup()
+  fetchMock.mockReset()
+
+  // and in a lesson whose only items are hidden the bar says there is nothing
+  backend({
+    [itemsOf('p1')]: () =>
+      json([{ ...gapItem('g1', 'Secret', 1), teacherOnly: true }]),
+  })
+  open(lessonPath, linkState)
+  await enterSelect()
+  expect(await screen.findByText(nothingText)).toBeTruthy()
+})
+
+test('[web-content-items/R23-S31] An item found hidden after it was ticked is left out', async () => {
+  // given a part whose reload after a delete failed, then two gap-fill items ticked
+  let reads = 0
+  const first = gapItem('g1', 'One', 1)
+  const second = gapItem('g2', 'Two', 2)
+  backend({
+    [itemsOf('p1')]: () => {
+      reads += 1
+      if (reads === 1) return json([first, second, theory('t1', 'Note', 3)])
+      return reads === 2
+        ? problem(500, 'INTERNAL_ERROR')
+        : json([{ ...first, teacherOnly: true }, second])
+    },
+    'teacher/courses/c1/students': () =>
+      json([
+        { id: 's1', name: 'Anna Smith', assignedAt: '2026-12-01T10:00:00Z' },
+      ]),
+    'teacher/courses/c1/students/s1/homework': () => json([]),
+  })
+  routeMethod('DELETE', () => new Response(null, { status: 204 }))
+  open(`${lessonPath}?item=t1`, linkState)
+  await rowsOfPart('Vocabulary')
+  await deleteSelectedItem()
+  const retry = await within(partItem('Vocabulary')).findByRole('button', {
+    name: en.ui.tryAgain,
+  })
+  await enterSelect()
+  boxes().forEach((checkbox) => fireEvent.click(checkbox))
+  expect(countShown(2)).toBeTruthy()
+
+  // when "Try again" brings the first item hidden (in another tab)
+  fireEvent.click(retry)
+
+  // then its row is disabled and unticked with the reason, and the count is 1
+  await waitFor(() => expect(boxes()[0].disabled).toBe(true))
+  expect(boxes()[0].checked).toBe(false)
+  expect(
+    document.getElementById(boxes()[0].getAttribute('aria-describedby')!)!
+      .textContent,
+  ).toBe(hiddenReason)
+  expect(countShown(1)).toBeTruthy()
+
+  // and the dialog of "Add to homework" sends the second item only
+  routeMethod('POST', () => json({}, 201))
+  fireEvent.click(barButton('Add to homework'))
+  const dialog = screen.getByRole('dialog', { name: 'Add to homework' })
+  const student = await within(dialog).findByRole<HTMLSelectElement>(
+    'combobox',
+    { name: en.homeworkDialog.student },
+  )
+  await waitFor(() => expect(student.options.length).toBeGreaterThan(1))
+  fireEvent.change(student, { target: { value: 's1' } })
+  fireEvent.click(
+    within(dialog).getByRole('button', { name: en.homeworkDialog.submit }),
+  )
+  await waitFor(() => expect(bodies('POST')).toHaveLength(1))
+  expect(bodies('POST')[0].itemIds).toEqual(['g2'])
 })

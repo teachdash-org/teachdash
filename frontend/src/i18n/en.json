@@ -22,6 +22,7 @@
     "LINK_CONFLICT": "This link cannot be used right now. Please try again or ask for a new link.",
     "LINK_INVALID": "This link is not valid or has expired. Please ask for a new one.",
     "RATE_LIMITED": "Too many requests. Try again in a few minutes.",
+    "EMAIL_NOT_DELIVERABLE": "A link cannot be sent to this email address. Check that the address is correct.",
     "ACCOUNT_DEACTIVATED": "This account is deactivated.",
     "WRONG_PASSWORD": "The password is incorrect.",
     "INVALID_CREDENTIALS": "The email and password do not match.",
@@ -993,6 +994,13 @@
       "cancel": "Keep item",
       "impact_one": "{{count, number}}\u00a0student loses access to this item, and the answers to it are deleted.",
       "impact_other": "{{count, number}}\u00a0students lose access to this item, and the answers to it are deleted."
+    },
+    "hidden": {
+      "label": "Hidden from students",
+      "inHomework": "This item is in a homework that is not completed, so it cannot be hidden. You can hide it once the homework is completed.",
+      "preview": "Students do not see this item while it is hidden.",
+      "done": "The item is hidden from students.",
+      "undone": "The item is no longer hidden."
     },
     "draft": {
       "notSaved": "Not saved yet",
@@ -2037,6 +2045,7 @@
     "none": "Choose at least one item.",
     "tooMany": "Choose no more than 50 items.",
     "notAnswerable": "Cannot be added: there is nothing to answer.",
+    "hidden": "Cannot be added: it is hidden from students.",
     "nothing": "Nothing here can be added to homework.",
     "noItems": "No items yet.",
     "noParts": "No parts yet."

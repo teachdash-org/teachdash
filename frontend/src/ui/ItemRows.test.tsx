@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react'
 import i18next from 'i18next'
 import { useState } from 'react'
 import { afterEach, beforeAll, beforeEach, expect, test } from 'vitest'
@@ -59,6 +65,7 @@ function item(id: string, type: string, payload: unknown): Item {
     payload,
     position: 1,
     version: 1,
+    teacherOnly: false,
     createdAt: '',
     updatedAt: '',
   }
@@ -315,4 +322,29 @@ test('An empty part in select mode says no items yet, without the button', () =>
   render(<SelectHarness items={[]} />)
   expect(screen.getByText(en.homeworkSelect.noItems)).toBeTruthy()
   expect(screen.queryByText(en.items.empty)).toBeNull()
+})
+
+test('A hidden item row ends with a text-only badge and its name says it', () => {
+  render(
+    <ItemTypesContext value={registry}>
+      <ItemRows
+        title="Vocabulary"
+        items={[
+          { ...stubItem, teacherOnly: true },
+          theoryItem,
+          { ...item('o1', 'no-such-type', {}), teacherOnly: true },
+        ]}
+      />
+    </ItemTypesContext>,
+  )
+  const [hidden, visible, bare] = screen.getAllByRole('button')
+  expect(hidden.getAttribute('aria-label')).toBe(
+    'Stub, 3 gaps, Hidden from students',
+  )
+  const badge = within(hidden).getByText(en.items.hidden.label)
+  expect(hidden.lastElementChild!.contains(badge)).toBe(true)
+  expect(hidden.lastElementChild!.querySelector('svg')).toBeNull()
+  expect(visible.getAttribute('aria-label')).toBe('Theory, First line')
+  expect(within(visible).queryByText(en.items.hidden.label)).toBeNull()
+  expect(bare.getAttribute('aria-label')).toBe('Other, Hidden from students')
 })

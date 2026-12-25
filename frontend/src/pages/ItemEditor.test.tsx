@@ -519,7 +519,14 @@ test('[web-content-items/R7-S3] A type with no entry keeps the "Other" row and i
     expect(within(pane()).getByRole('heading', { level: 2 }).textContent).toBe(
       en.items.types.other.full,
     )
-    expect(pane().querySelector('form, input, textarea, footer')).toBeNull()
+    expect(pane().querySelector('form, textarea, footer')).toBeNull()
+    // the head's checkbox (web-content-items R23) is the only input
+    expect(
+      Array.from(
+        pane().querySelectorAll('input'),
+        (input) => input.closest('label')?.textContent,
+      ),
+    ).toEqual([en.items.hidden.label])
     expect(
       within(pane()).queryByRole('button', { name: en.items.editor.save }),
     ).toBeNull()

@@ -1142,3 +1142,43 @@ test.each([
     expect(document.activeElement).toBe(other)
   },
 )
+
+test('[web-teacher-students/R6-S19] The join-link panel and the notice do not disturb each other', async () => {
+  // given the panel shows a link
+  backend({
+    [GET_LINK]: () => json(L1),
+    'POST teacher/students/10/reset-link': () =>
+      json({ mailedTo: 'anna@example.com' }, 202),
+  })
+  open()
+  await openPanel()
+  await screen.findByDisplayValue(L1.link)
+
+  // when the notice of a row action is shown
+  const issuer = (await screen.findByRole('button', {
+    name: en.students.resetLink.aria.replace('{{name}}', 'Anna Smith'),
+  })) as HTMLButtonElement
+  fireEvent.click(issuer)
+  const sentence = en.mailedLink.text.replace('{{email}}', 'anna@example.com')
+  await screen.findByText(sentence)
+
+  // then each keeps its own content and the one-time note is shown nowhere
+  expect(screen.getByDisplayValue(L1.link)).toBeTruthy()
+  expect(screen.queryByText(en.issuedLink.note)).toBeNull()
+
+  // when the panel is closed, the notice stays
+  fireEvent.click(await toggle())
+  expect(screen.queryByDisplayValue(L1.link)).toBeNull()
+  expect(screen.getByText(sentence)).toBeTruthy()
+
+  // when the panel is open again and the notice is closed
+  fireEvent.click(await toggle())
+  await screen.findByDisplayValue(L1.link)
+  await waitFor(() => expect(issuer.disabled).toBe(false))
+  fireEvent.click(screen.getByRole('button', { name: en.mailedLink.close }))
+
+  // then focus returns to the issuing action, not to "Join link", and the panel stays
+  await waitFor(() => expect(document.activeElement).toBe(issuer))
+  expect(screen.getByDisplayValue(L1.link)).toBeTruthy()
+  expect(screen.queryByText(sentence)).toBeNull()
+})
