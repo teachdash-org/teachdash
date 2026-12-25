@@ -24,11 +24,11 @@ All four capabilities are in `FRONTEND_CAPABILITIES` already. Already done on `m
 
 ## 3. After the last slice
 
-- [ ] 3.1 Merge `origin/main` into the branch only if `git merge-tree` shows a conflict (likely only `en.json` and `ru.json`, after #1047 or #1091), with a plain merge commit, before the full run and the final shots.
+- [x] 3.1 Merge `origin/main` into the branch only if `git merge-tree` shows a conflict (likely only `en.json` and `ru.json`, after #1047 or #1091), with a plain merge commit, before the full run and the final shots.
 - [ ] 3.2 The `test-runner` role runs the full Playwright suite on all 3 projects (desktop-chromium, phone-chrome, phone-safari) and the full Vitest suite. All green, or each failure explained as not from this change.
 - [x] 3.3 Final shots of design.md "Shot list" from a temporary zshots spec (shot 7 with a stubbed 400 and a held send); verify the files exist and the spec is not committed.
-- [ ] 3.4 Put the "Live check" block in the PR from design.md "Live-check items" (`scripts/flow/pr-block live-check <file>`); verify the PR description holds it.
-- [ ] 3.5 Put the "Decisions to check" block in the PR (`scripts/flow/pr-block decisions <file>`): D1 with the fixed 10ch in browsers without `field-sizing`, D2 with the text of design.md "Text for design-code.md", D4 as replacing the issue's line height, D9 as done on `main`. Verify the PR description holds it.
+- [x] 3.4 Put the "Live check" block in the PR from design.md "Live-check items" (`scripts/flow/pr-block live-check <file>`); verify the PR description holds it.
+- [x] 3.5 Put the "Decisions to check" block in the PR (`scripts/flow/pr-block decisions <file>`): D1 with the fixed 10ch in browsers without `field-sizing`, D2 with the text of design.md "Text for design-code.md", D4 as replacing the issue's line height, D9 as done on `main`. Verify the PR description holds it.
 
 ## Workflow follow-up
 
