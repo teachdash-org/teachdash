@@ -118,7 +118,7 @@ At 360 px: the header wraps; each row is word, translation, then button or badge
 |---|---|---|---|---|---|
 | Picker | no entry without a target language | "Adding…" does not apply (a draft) | as today | as today | draft opens |
 | Editor | draft with one empty row; preview `items.draft.preview` | language list loading, as `LanguageSelect` does | field errors; language list alert with "Try again"; footer banner; conflict banner | "Remove word" at 1 row, "Add word" at 50 | "Saved" |
-| Student view | not reachable (1 word at least) | "Adding…", other add buttons disabled; on a retry the alert stays and "Try again" is `aria-disabled` | full, not applicable (focus back to the pressed button), failure with "Try again", changed with "Reload"; each cleared when the next add starts | "Add all" once all rows are marked | result line, badges |
+| Student view | not reachable (1 word at least) | "Adding…", other add buttons disabled; on a retry the alert stays and "Try again" is `aria-disabled` | full, not applicable (focus back to the pressed button), failure with "Try again", changed with "Reload"; each cleared when the next add starts | "Add all" once all rows are marked; every add button while "Reload" runs | result line, badges |
 | Preview | a saved item with no complete row: `items.editor.preview.empty`; a draft: `items.draft.preview` | none | none | none | list only |
 
 ### Copy
@@ -182,7 +182,7 @@ Reused: `LanguageSelect`, `TextInput`, `IconButton` (`close`), `Button` (quiet w
 
 **Student view**
 - Hierarchy: words first (`--weight-strong`), translations second (regular), "Translation: ..." muted, actions quiet.
-- Header: flex wrap, language line at the start, secondary "Add all" at the end, `--space-button-gap`; result line or banner directly under it.
+- Header: flex wrap, language line at the start, secondary "Add all" at the end, `--space-button-gap`; the result line directly under it, with one line kept while it is empty (student page only), then the banner.
 - Rows: a `ul`, `--color-divider` between, `--space-group` padding; container of 30rem and wider: word, translation, action in columns, the action column holding button or badge so nothing jumps; narrower: stacked.
 - Type: `--text-reading` on `--line-height-reading`; `overflow-wrap: anywhere`.
 

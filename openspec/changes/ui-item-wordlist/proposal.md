@@ -103,6 +103,9 @@ Code phase, decided by the orchestrator under the unattended delegation:
 - C2. An error of the list itself (`payload.words`)? The message stands under "Add word" and the shared footer banner is shown too, as for matching (`web-content-items/R7-S13`: no control is marked); R1-S7 now says it.
 - C3. No jump when the badge replaces "Add"? A marked row keeps its button in the page, hidden from sight and from assistive technology, to hold the width and height of the action column.
 - C4. Which failures offer "Try again"? Every failure other than the two 409 refusals, 400 and 404. A press of "Try again" counts as an add press for the focus rule of F12.
+- C5. "Reload" running (code review F1)? The add buttons of that list are disabled until the lesson is read again, so no add is stored without a mark; R3-S7 says it. Another list of the lesson is not held.
+- C6. Rows moving at each add (visual review F2)? The student page keeps one line for the result while it is empty; the preview keeps none.
+- C7. The list error is not linked to its group for screen readers (code review F7)? The same in the matching and row list editors: issue #1116.
 
 ## Research
 
