@@ -142,3 +142,98 @@ export async function deleteVocabularyEntry(id: string): Promise<void> {
     method: 'DELETE',
   })
 }
+
+export type PracticeMode = 'CHOOSE' | 'TYPE'
+
+export type LanguagePair = {
+  sourceLanguage: string
+  translationLanguage: string
+}
+
+// The words of one language pair of the dictionary.
+export type PracticePair = LanguagePair & { total: number; learned: number }
+
+export type PracticeTask = {
+  entryId: string
+  // The word in `CHOOSE`, the translation in `TYPE`.
+  prompt: string
+  // The four translations of a `CHOOSE` task.
+  options?: string[]
+}
+
+export type PracticeBatch = {
+  pairs: PracticePair[]
+  // The pair of the tasks, the default one when none was asked for; null with no words.
+  languages: LanguagePair | null
+  tasks: PracticeTask[]
+}
+
+function toLanguages(raw: Record<string, unknown>): LanguagePair {
+  const { sourceLanguage, translationLanguage } = raw
+  if (
+    typeof sourceLanguage !== 'string' ||
+    typeof translationLanguage !== 'string'
+  ) {
+    throw new Error('Response is not a practice batch')
+  }
+  return { sourceLanguage, translationLanguage }
+}
+
+function toPair(raw: unknown): PracticePair {
+  const pair = (raw ?? {}) as Record<string, unknown>
+  if (typeof pair.total !== 'number' || typeof pair.learned !== 'number') {
+    throw new Error('Response is not a practice batch')
+  }
+  return { ...toLanguages(pair), total: pair.total, learned: pair.learned }
+}
+
+function toTask(raw: unknown, mode: PracticeMode): PracticeTask {
+  const task = (raw ?? {}) as Record<string, unknown>
+  const entryId = toId(task.entryId)
+  if (entryId === undefined || typeof task.prompt !== 'string') {
+    throw new Error('Response is not a practice batch')
+  }
+  if (mode === 'TYPE') return { entryId, prompt: task.prompt }
+  const { options } = task
+  if (
+    !Array.isArray(options) ||
+    options.length !== 4 ||
+    !options.every((option) => typeof option === 'string')
+  ) {
+    throw new Error('Response is not a practice batch')
+  }
+  return { entryId, prompt: task.prompt, options: options as string[] }
+}
+
+// The next tasks of the trainer, of the asked pair or of the default one. A body that is not a
+// batch throws; a refusal throws the `ApiError` of `apiRequest`.
+export async function getPracticeBatch({
+  mode,
+  languages,
+}: {
+  mode: PracticeMode
+  languages?: LanguagePair
+}): Promise<PracticeBatch> {
+  const params = new URLSearchParams({ mode })
+  if (languages) {
+    params.set('sourceLanguage', languages.sourceLanguage)
+    params.set('translationLanguage', languages.translationLanguage)
+  }
+  const response = await apiRequest(
+    `student/vocabulary/practice?${params.toString()}`,
+  )
+  const body = (await response.json()) as Record<string, unknown> | null
+  if (!Array.isArray(body?.pairs) || !Array.isArray(body.tasks)) {
+    throw new Error('Response is not a practice batch')
+  }
+  const tasks = body.tasks.map((task) => toTask(task, mode))
+  return {
+    pairs: body.pairs.map(toPair),
+    // Tasks need their languages; a batch of no words has none.
+    languages:
+      tasks.length === 0 && body.sourceLanguage == null
+        ? null
+        : toLanguages(body),
+    tasks,
+  }
+}

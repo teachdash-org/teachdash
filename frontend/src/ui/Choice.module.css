@@ -25,8 +25,14 @@
   );
 }
 
+/* A disabled choice: dimmed, with no hover fill. */
+.label:has(> .input:disabled) {
+  opacity: var(--opacity-disabled);
+  cursor: not-allowed;
+}
+
 @media (hover: hover) {
-  .label:hover {
+  .label:hover:not(:has(> .input:disabled)) {
     background: var(--color-surface-sunken);
   }
 }

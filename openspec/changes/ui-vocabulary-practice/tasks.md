@@ -17,9 +17,9 @@ slice: the main agent starts it on GitHub Actions.
 
 ## 2. Start view (frontend/)
 
-- [ ] 2.1 The batch call with response checking and its unit tests; `ui/ChoiceGroup`, `Choice` `disabled`; the start view with loading, load error, no words, all learned and pair choice. Vitest: [R6-S6], [R6-S8], [R6-S9], [R6-S11]
-- [ ] 2.2 "Start": busy, failure, 409 and empty batch. Vitest: [R6-S7], [R6-S10], [R6-S12], [R6-S13]
-- [ ] 2.3 `e2e/practice.spec.ts`: [R6-S14]
+- [x] 2.1 The batch call with response checking and its unit tests; `ui/ChoiceGroup`, `Choice` `disabled`; the start view with loading, load error, no words, all learned and pair choice. Vitest: [R6-S6], [R6-S8], [R6-S9], [R6-S11]
+- [x] 2.2 "Start": busy, failure, 409 and empty batch. Vitest: [R6-S7], [R6-S10], [R6-S12], [R6-S13]
+- [x] 2.3 `e2e/practice.spec.ts`: [R6-S14]
 
 ## 3. Questions and feedback (frontend/)
 

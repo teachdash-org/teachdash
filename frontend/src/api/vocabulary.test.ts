@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import {
   createVocabularyEntry,
   deleteVocabularyEntry,
+  getPracticeBatch,
   listVocabulary,
   updateVocabularyEntry,
 } from './vocabulary'
@@ -131,4 +132,85 @@ test('deleteVocabularyEntry sends a DELETE for the entry', async () => {
 
   expect(fetchMock.mock.calls[0][0]).toBe('/api/student/vocabulary/1')
   expect(fetchMock.mock.calls[0][1].method).toBe('DELETE')
+})
+
+const PAIR = {
+  sourceLanguage: 'en',
+  translationLanguage: 'ru',
+  total: 4,
+  learned: 1,
+}
+const BATCH = {
+  mode: 'CHOOSE',
+  sourceLanguage: 'en',
+  translationLanguage: 'ru',
+  pairs: [PAIR],
+  tasks: [{ entryId: '1', prompt: 'apple', options: ['a', 'b', 'c', 'd'] }],
+}
+
+test('[web-vocabulary/R6-S7] getPracticeBatch sends the mode and the pair and reads the batch', async () => {
+  fetchMock.mockResolvedValueOnce(Response.json(BATCH))
+
+  const result = await getPracticeBatch({ mode: 'CHOOSE', languages: PAIR })
+
+  expect(fetchMock.mock.calls[0][0]).toBe(
+    '/api/student/vocabulary/practice?mode=CHOOSE&sourceLanguage=en&translationLanguage=ru',
+  )
+  expect(result).toEqual({
+    pairs: [PAIR],
+    languages: { sourceLanguage: 'en', translationLanguage: 'ru' },
+    tasks: BATCH.tasks,
+  })
+})
+
+test('[web-vocabulary/R6-S8] getPracticeBatch reads a batch of no words', async () => {
+  fetchMock.mockResolvedValueOnce(
+    Response.json({
+      mode: 'TYPE',
+      sourceLanguage: null,
+      translationLanguage: null,
+      pairs: [],
+      tasks: [],
+    }),
+  )
+
+  expect(await getPracticeBatch({ mode: 'TYPE' })).toEqual({
+    pairs: [],
+    languages: null,
+    tasks: [],
+  })
+})
+
+test.each<[string, unknown]>([
+  ['null', null],
+  ['no pairs', { ...BATCH, pairs: undefined }],
+  ['no tasks', { ...BATCH, tasks: undefined }],
+  ['a null pair', { ...BATCH, pairs: [null] }],
+  ['a pair without a total', { ...BATCH, pairs: [{ ...PAIR, total: '4' }] }],
+  [
+    'a pair without a language',
+    { ...BATCH, pairs: [{ ...PAIR, sourceLanguage: undefined }] },
+  ],
+  ['tasks without a language', { ...BATCH, sourceLanguage: null }],
+  ['a task without an id', { ...BATCH, tasks: [{ prompt: 'a' }] }],
+  [
+    'a task without a prompt',
+    { ...BATCH, tasks: [{ ...BATCH.tasks[0], prompt: 1 }] },
+  ],
+  [
+    'a choice without options',
+    { ...BATCH, tasks: [{ entryId: '1', prompt: 'a' }] },
+  ],
+  [
+    'a choice of three',
+    { ...BATCH, tasks: [{ ...BATCH.tasks[0], options: ['a', 'b', 'c'] }] },
+  ],
+  [
+    'an option that is no text',
+    { ...BATCH, tasks: [{ ...BATCH.tasks[0], options: ['a', 'b', 'c', 1] }] },
+  ],
+])('[web-vocabulary/R6-S11] getPracticeBatch rejects %s', async (_n, body) => {
+  fetchMock.mockResolvedValueOnce(Response.json(body))
+
+  await expect(getPracticeBatch({ mode: 'CHOOSE' })).rejects.toThrow()
 })
