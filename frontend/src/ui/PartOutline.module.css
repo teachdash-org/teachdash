@@ -59,6 +59,12 @@
   gap: var(--space-adjacent);
 }
 
+/* A head that is not revealed keeps the height of both lines, also of a wrapped one. */
+.delete[aria-hidden='true'],
+.actions[aria-hidden='true'] {
+  visibility: hidden;
+}
+
 .add {
   align-self: flex-start;
 }

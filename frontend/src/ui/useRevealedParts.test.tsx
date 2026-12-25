@@ -44,7 +44,11 @@ function Harness({
   selected?: string
   kinds: Kind[]
 }) {
-  const reveal = useRevealedParts({ wide, selectedPartId: selected })
+  const reveal = useRevealedParts({
+    wide,
+    selectedPartId: selected,
+    selectedItemId: selected && `${selected}-item`,
+  })
   return (
     <>
       <button>before</button>
@@ -123,18 +127,21 @@ test('[web-content-structure/R9-S16] A revealed head shows the name line and the
   ).toBe('-1')
 })
 
-test('[web-content-structure/R9-S17] A head that is not revealed renders no buttons and keeps no gap', () => {
+test('[web-content-structure/R9-S17] A head that is not revealed keeps both lines, hidden, with no button in the accessibility tree', () => {
   render(<Harness selected="p1" kinds={items3} />)
 
-  // then the other heads show their name only: nothing of them is in the document
+  // then the other heads show their name only: no role query finds their buttons
   for (const id of ['p2', 'p3']) {
     const part = screen.getAllByRole('listitem')[Number(id[1]) - 1]
     expect(screen.queryByRole('button', { name: `Rename ${id}` })).toBeNull()
     expect(screen.queryByRole('button', { name: `Up ${id}` })).toBeNull()
     expect(screen.queryByRole('button', { name: `Down ${id}` })).toBeNull()
     expect(shown(id)).toBeNull()
-    // the head is the name, then the body: no empty line is kept for the actions
-    expect(part.children).toHaveLength(2)
+    // both lines are there and marked hidden, which the stylesheet keys on
+    for (const name of [`Delete ${id}`, `Rename ${id}`]) {
+      const hidden = within(part).getByRole('button', { name, hidden: true })
+      expect(hidden.closest('[aria-hidden="true"]')).not.toBeNull()
+    }
     expect(within(part).getByRole('heading', { level: 2 })).toBeTruthy()
   }
 })
@@ -403,4 +410,25 @@ test('[web-content-structure/R9-S41] Once the click on a keyboard-revealed head 
   expect(visibleHeads()).toBe('p2')
   act(() => button('after').focus())
   expect(visibleHeads()).toBe('p2')
+})
+
+test('An action marked while a head button has focus scrolls the window by what the button moved', () => {
+  // given focus on a head button that the next render will move up by 20px
+  const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => {})
+  render(<Harness kinds={items3} />)
+  focusKey('Row p1')
+  focusKey('Delete p1')
+  const pressed = button('Delete p1')
+  vi.spyOn(pressed, 'getBoundingClientRect')
+    .mockReturnValueOnce({ top: 100 } as DOMRect)
+    .mockReturnValue({ top: 80 } as DOMRect)
+
+  // when another part becomes the part of the last action
+  fireEvent.click(button('act p2'))
+
+  // then the window follows the button
+  expect(scrollBy).toHaveBeenCalledExactlyOnceWith({
+    top: -20,
+    behavior: 'instant',
+  })
 })

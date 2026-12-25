@@ -1678,11 +1678,17 @@ function withItems() {
   }
 }
 
-const headButton = (word: string, title: string) =>
-  screen.queryByRole<HTMLButtonElement>('button', {
+// `hidden: true` reaches the page under an open dialog; a button of a head that is not
+// revealed also exists, so it is left out here.
+const headButton = (word: string, title: string) => {
+  const found = screen.queryByRole<HTMLButtonElement>('button', {
     name: `${word}: ${title}`,
     hidden: true,
   })
+  return found?.closest('[data-head-actions][aria-hidden="true"]')
+    ? null
+    : found
+}
 
 // Keyboard focus enters the first row of "Dialogues" and Shift+Tab then reaches a head button:
 // the head is shown by that focus alone.

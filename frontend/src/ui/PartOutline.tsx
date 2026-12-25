@@ -48,8 +48,9 @@ export function PartList({
 // A part's head: the name as a heading of level 2 that is a focus target only (a pick and a
 // delete move focus here), "Delete" at the right of the first line and the other actions on
 // a second line. The tab order is the visual order, so `deleteAction` comes first. A head
-// that is not `revealed` renders neither line: the buttons are not in the tab order or the
-// accessibility tree, and the line's space is not kept (R9-S17). Both lines carry
+// that is not `revealed` keeps both lines and their space but hides them, so nothing moves on
+// a reveal and the buttons leave the tab order and the accessibility tree (R9-S17). The
+// stylesheet and unit tests (jsdom applies no CSS) rely on `aria-hidden`. Both lines carry
 // `data-head-actions`, so the reveal rule knows a press on them (R9-S40).
 export function PartHead({
   partId,
@@ -83,16 +84,21 @@ export function PartHead({
           </h2>
           {count ? <span className={styles.count}>{count}</span> : null}
         </div>
-        {revealed && deleteAction ? (
-          <div className={styles.delete} data-head-actions="">
+        {deleteAction ? (
+          <div
+            className={styles.delete}
+            data-head-actions=""
+            aria-hidden={revealed ? undefined : true}
+          >
             {deleteAction}
           </div>
         ) : null}
       </div>
-      {revealed && actions ? (
+      {actions ? (
         <div
           className={`${styles.actions} ${buttonStyles.startEdge}`}
           data-head-actions=""
+          aria-hidden={revealed ? undefined : true}
         >
           {actions}
         </div>
