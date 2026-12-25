@@ -90,6 +90,14 @@ delegation:
 - **M26 [R]** The sentences of `.agents/design/design-code.md` that this change makes false are
   updated in the code phase.
 
+Added in the code phase, decided by the main agent on the engineer's delegation:
+
+- **M27 [L]** Existing tests changed, only as R4 and `web-client` R2 require and with no assertion
+  removed: `StudentsJoinLink.test.tsx` (R4-S1), `timeZoneField.test.tsx` (R2-S6, R2-S12),
+  `e2e/studentsJoinLink.spec.ts` (R4-S8, R4-S12), `e2e/studentsHomework.spec.ts` (header Tab stops
+  of `web-homework` R18-S3), `e2e/timeZone.spec.ts` (R2-S11); `teacherStudents.test.ts` has
+  additions only. A fresh reviewer compared the diff with the scenarios.
+
 ## Research
 
 One angle, agreed for a change touching `frontend/`: a `frontend-researcher` on the dialog, the
