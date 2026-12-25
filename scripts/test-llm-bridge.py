@@ -1292,14 +1292,13 @@ class ShutdownTest(BridgeTest):
         draining, release = self.held(bridge, "drain")
         self.patch(bridge, SHUTDOWN_WAIT=0.2)
         self.start()
-        self.fake([["hang", 0]], ignore_term=True)
+        self.fake([*answered(), ["hang", 0]], ignore_term=True)
         sock = self.send()
-        wait_until(lambda: len(self.calls()) == 1, "the child started")
+        self.assertTrue(draining.wait(WAIT), "the call was not held")
 
         self.app.stop()
 
         try:
-            self.assertTrue(draining.is_set(), "the call was not held")
             self.assertEqual([], os.listdir(self.tmp))
             pid = self.the_call()["pid"]
             wait_until(lambda: exited(pid), "the child was killed")
