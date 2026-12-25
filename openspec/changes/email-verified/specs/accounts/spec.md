@@ -31,7 +31,7 @@
 - **THEN** after each correction that account's `email_verified_at` is empty, and after its link is used it is set again
 
 ### Requirement: R21 A join-link registration is pending until the mailed link is used
-A visitor's join SHALL store a pending registration (token and password hashed), one per email ignoring case, newest wins, 7 days. Public `POST /api/email-verifications` `{token}` SHALL create the student under the stored teacher, delete the row, sign them in and answer 201 `{id, teacherName}`. Dead token or inactive teacher: 410 `LINK_INVALID`, checked first; taken email: 409 `EMAIL_TAKEN`; both keep rows. Per IP: 30 per 10 minutes by default. Expired rows are purged daily.
+A visitor's join SHALL store a pending registration (token and password hashed), one per email ignoring case, newest wins, 7 days. Public `POST /api/email-verifications` `{token}` SHALL create the student under the stored teacher, delete the row, sign in and answer 201 `{id, teacherName}`. Dead token or inactive teacher: 410 `LINK_INVALID`, checked first; taken email: 409 `EMAIL_TAKEN`; both keep rows. Verification is limited per IP (default 30 per 10 minutes). Expired rows are purged daily.
 
 #### Scenario: accounts/R21-S1 Using the link creates the verified student and signs them in
 - **GIVEN** teacher A with a join link, and a client with a CSRF cookie and no session
@@ -56,9 +56,9 @@ A visitor's join SHALL store a pending registration (token and password hashed),
 - **THEN** the first five responses are 410 with code `LINK_INVALID` and the same body, no account is created by them and no session is started, and the last response is 201
 
 #### Scenario: accounts/R21-S5 A changed join link or a reactivated teacher does not end a registration
-- **GIVEN** pending registrations of three teachers, where the first teacher then generated a new join link, the second disabled theirs, and the third was deactivated and reactivated
-- **WHEN** clients send the three tokens
-- **THEN** all three responses are 201, and each student is in the list of the teacher whose link they joined through
+- **GIVEN** pending registrations of three teachers, where the first teacher then generated a new join link, the second disabled theirs, and the third was deactivated
+- **WHEN** clients send the three tokens, and after the third teacher is reactivated the third token is sent again
+- **THEN** the first two responses are 201, the third is 410 with code `LINK_INVALID` and then 201, and each student is in the list of the teacher whose link they joined through
 
 #### Scenario: accounts/R21-S6 Invalid requests are rejected and keep the registration
 - **GIVEN** a pending registration and its token
@@ -68,7 +68,7 @@ A visitor's join SHALL store a pending registration (token and password hashed),
 #### Scenario: accounts/R21-S7 A newer registration replaces the older one for the same email
 - **GIVEN** teachers A and B, each with a join link, and a client with no session
 - **WHEN** the client joins through teacher A's link with the email " Anna@Example.com " and one name and password, then through teacher B's link with "anna@example.com" and another name and password, and then sends the token of the first join, and then the token of the second
-- **THEN** the first response is 410 with code `LINK_INVALID`, the second is 201, the account has the name and password of the second join, it is in teacher B's list only, and teacher A's list is empty
+- **THEN** both joins are 202, the first verification is 410 with code `LINK_INVALID`, the second verification is 201, the account has the name and password of the second join, it is in teacher B's list only, and teacher A's list is empty
 
 #### Scenario: accounts/R21-S8 An account that appeared meanwhile is not touched
 - **GIVEN** a pending registration through teacher A's link, and teacher B who then registered a student with the same email

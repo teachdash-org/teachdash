@@ -60,7 +60,7 @@ these endpoints, each for their own link.
 - **THEN** the generate response carries an expiry 7 days after it was generated, the first preview is 200, the second preview and both joins are 410 with code `LINK_INVALID`, no account is created, the student still has no teacher, the view is 200 with no link, and the preview of L2 is 200 with an expiry 7 days after L2 was generated in the generate response
 
 ### Requirement: R9 Visitor joins through a join link
-Without a session a client SHALL preview an active join link (the teacher's name) and register with name, email, time zone, native language (R13) and password. The join creates no account or session: 202 `{mailedTo}` (accounts R21). It mails fixed text in `en` or `ru` (native `ru`) with `APP_BASE_URL/verify-email#token=`; `response` mode returns `verifyLink`. Refusals, in order: teacher or admin 403, input 400, link 410, taken email 409, then (`smtp` only) 422, mail 429. All change nothing.
+Without a session a client SHALL be able to preview an active join link (the teacher's name) and register with name, email, time zone, native language (R13), password. The join creates no account or session: 202 `{mailedTo}` (accounts R21). It mails fixed text in `en` or `ru` (native `ru`) with `APP_BASE_URL/verify-email#token=`; `response` mode returns `verifyLink`. Refusal order: teacher or admin 403, input 400, link 410, taken email 409, then (`smtp` only) 422, mail 429. All change nothing.
 
 #### Scenario: student-enrolment/R9-S1 Visitor registers and is assigned
 - **GIVEN** teacher A with a join link, and a client with a CSRF cookie and no session
@@ -145,9 +145,9 @@ Without a session a client SHALL preview an active join link (the teacher's name
 - **AND** no log line written by the requests contains a returned token or link, the password or the email address
 
 #### Scenario: student-enrolment/R9-S17 In smtp mode a refused join stores and queues nothing
-- **GIVEN** `smtp` mode, teacher A with a join link, a logged-in teacher B, a student account with email "anna@example.com", and a client with no session
+- **GIVEN** `smtp` mode, teacher A with a join link, a logged-in teacher B, a student account with email "anna@example.com" whose address has already used its 5 mails of the hour (mail R3), and a client with no session
 - **WHEN** teacher B joins through the link with a new email, and the client joins without a CSRF token, then with an invalid email, then through an unknown link token, and then with "anna@example.com"
-- **THEN** the responses are 403, 403 with code `CSRF_INVALID`, 400 with code `VALIDATION_FAILED`, 410 with code `LINK_INVALID` and 409 with code `EMAIL_TAKEN`, and no pending registration and no `mail.send` job exists
+- **THEN** the responses are 403, 403 with code `CSRF_INVALID`, 400 with code `VALIDATION_FAILED`, 410 with code `LINK_INVALID` and 409 with code `EMAIL_TAKEN`, no pending registration exists, and these requests queue no `mail.send` job
 
 ### Requirement: R11 Join endpoints are rate limited
 The join-link preview and join endpoints SHALL be limited per client IP key (accounts R14), each with its own limit per window; over it: 429 `RATE_LIMITED` with `Retry-After`, changing nothing. Rejected requests count. A new key that finds the key store full drops expired windows first, then below-limit ones (lowest count, then oldest start), never one at or over its limit; if none can be dropped, it gets 429 with `Retry-After`.
