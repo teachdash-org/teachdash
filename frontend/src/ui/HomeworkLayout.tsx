@@ -19,25 +19,21 @@ export function HomeworkLayout({
   children: ReactNode
   panel?: ReactNode
 }) {
-  // A field reached by Tab must not stay under the sticky bar (web-homework R16-S4).
-  const text = useRef<HTMLDivElement>(null)
-  const fieldClear = useKeepFieldClear(text, RELEASE_EVENTS)
+  // A control reached by Tab must not stay under the sticky bar (web-homework R16-S4).
+  const main = useRef<HTMLElement>(null)
+  const fieldClear = useKeepFieldClear(main, RELEASE_EVENTS, true, 'controls')
 
   return (
     <main
+      ref={main}
       id={MAIN_ID}
       tabIndex={-1}
       className={panel ? styles.main : `${styles.main} ${styles.noPanel}`}
+      onFocus={fieldClear.onFocus}
+      onPointerDown={fieldClear.onPointerDown}
     >
       <div className={styles.head}>{head}</div>
-      <div
-        ref={text}
-        className={styles.text}
-        onFocus={fieldClear.onFocus}
-        onPointerDown={fieldClear.onPointerDown}
-      >
-        {children}
-      </div>
+      <div className={styles.text}>{children}</div>
       {panel ? <aside className={styles.panel}>{panel}</aside> : null}
     </main>
   )

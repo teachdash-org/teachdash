@@ -5,32 +5,52 @@ import { useEffect, useRef, type FocusEvent, type RefObject } from 'react'
 // (R10-S9) or lands clipped. Scrolling it once, at the focus and before that reveal, finds it
 // in view and leaves it there; `nearest` honours the reserve and moves nothing when the field
 // is already clear.
-function keepFieldClear(event: FocusEvent<HTMLElement>) {
-  const field = event.target
-  if (
-    field instanceof HTMLInputElement ||
-    field instanceof HTMLTextAreaElement ||
-    field instanceof HTMLSelectElement
-  ) {
-    // The box of a radio or a checkbox is only the first line of its row: reveal the whole row.
-    const row =
-      field instanceof HTMLInputElement &&
-      (field.type === 'radio' || field.type === 'checkbox')
-        ? field.closest('label')
-        : null
-    ;(row ?? field).scrollIntoView({ block: 'nearest' })
-  }
+function scrollClear(target: HTMLElement) {
+  // The box of a radio or a checkbox is only the first line of its row: reveal the whole row.
+  const row =
+    target instanceof HTMLInputElement &&
+    (target.type === 'radio' || target.type === 'checkbox')
+      ? target.closest('label')
+      : null
+  // jsdom has no `scrollIntoView`.
+  ;(row ?? target).scrollIntoView?.({ block: 'nearest' })
 }
 
-// `keepFieldClear` for the fields inside `rootRef`, except where the page must stay where it
-// is. `releaseEvents` are the document events that end a press; it is a constant of the module
-// that passes it.
+function isField(target: EventTarget) {
+  return (
+    target instanceof HTMLInputElement ||
+    target instanceof HTMLTextAreaElement ||
+    target instanceof HTMLSelectElement
+  )
+}
+
+// Keep in step with the `scroll-margin-block` rule of `HomeworkLayout.module.css`.
+const CONTROLS =
+  'a[href], button, input, select, textarea, summary, audio[controls], video, iframe, [tabindex]:not([tabindex="-1"])'
+
+// Scrolling the document cannot move such a box, so it would only jump the page.
+function isPinned(target: Element, root: Element) {
+  for (
+    let node: Element | null = target;
+    node && node !== root;
+    node = node.parentElement
+  ) {
+    const { position } = getComputedStyle(node)
+    if (position === 'sticky' || position === 'fixed') return true
+  }
+  return false
+}
+
+// Scrolls the focused field inside `rootRef`, or with `targets: 'controls'` any focused control,
+// into the clear, except where the page must stay where it is. `releaseEvents` are the document
+// events that end a press; it is a constant of the module that passes it.
 export function useKeepFieldClear(
   rootRef: RefObject<HTMLElement | null>,
   releaseEvents: readonly (
     'pointerup' | 'pointercancel' | 'click' | 'keydown'
   )[],
   enabled = true,
+  targets: 'fields' | 'controls' = 'fields',
 ) {
   // The field that lost the focus because the window or the tab did: when it gets the focus
   // back the page stays where the person left it. It is recorded when the window blurs, while
@@ -40,6 +60,9 @@ export function useKeepFieldClear(
   // A press that is under way: the focus it gives a field must not scroll the page before
   // the click lands.
   const pressing = useRef(false)
+  // The last input was a pointer: a control that a tap makes a script focus, long after the
+  // press ended, must not move the page either. A field is scrolled to all the same.
+  const byPointer = useRef(false)
   useEffect(() => {
     if (!enabled) return
     function recordField() {
@@ -53,6 +76,14 @@ export function useKeepFieldClear(
     function release() {
       pressing.current = false
     }
+    function onPointer() {
+      byPointer.current = true
+    }
+    function onKey() {
+      byPointer.current = false
+    }
+    document.addEventListener('pointerdown', onPointer, true)
+    document.addEventListener('keydown', onKey, true)
     window.addEventListener('blur', recordField)
     document.addEventListener('visibilitychange', onHidden)
     releaseEvents.forEach((type) =>
@@ -61,6 +92,8 @@ export function useKeepFieldClear(
     return () => {
       window.removeEventListener('blur', recordField)
       document.removeEventListener('visibilitychange', onHidden)
+      document.removeEventListener('pointerdown', onPointer, true)
+      document.removeEventListener('keydown', onKey, true)
       releaseEvents.forEach((type) =>
         document.removeEventListener(type, release, true),
       )
@@ -70,7 +103,18 @@ export function useKeepFieldClear(
     onFocus(event: FocusEvent<HTMLElement>) {
       const returning = lostWithWindow.current === event.target
       lostWithWindow.current = null
-      if (!returning && !pressing.current) keepFieldClear(event)
+      if (returning || pressing.current) return
+      const { target, currentTarget } = event
+      const field = isField(target)
+      if (targets === 'fields') {
+        if (field) scrollClear(target)
+      } else if (
+        target.matches(CONTROLS) &&
+        (field || !byPointer.current) &&
+        !isPinned(target, currentTarget)
+      ) {
+        scrollClear(target)
+      }
     },
     onPointerDown() {
       pressing.current = true
