@@ -26,6 +26,7 @@ import { ProfilePage } from './pages/ProfilePage'
 import { SetPasswordPage } from './pages/SetPasswordPage'
 import { StudentCoursePage } from './pages/StudentCoursePage'
 import { StudentHomeworkPage } from './pages/StudentHomeworkPage'
+import { StudentHomeworkDoPage } from './pages/StudentHomeworkDoPage'
 import { StudentLessonPage } from './pages/StudentLessonPage'
 import { StudentLessonsPage } from './pages/StudentLessonsPage'
 import { StudentResultsPage } from './pages/StudentResultsPage'
@@ -187,6 +188,14 @@ export function App() {
             element={
               <RequireRole role="STUDENT">
                 <StudentHomeworkPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/student/homework/:homeworkId"
+            element={
+              <RequireRole role="STUDENT">
+                <StudentHomeworkDoPage />
               </RequireRole>
             }
           />

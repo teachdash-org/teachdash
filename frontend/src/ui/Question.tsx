@@ -1,0 +1,45 @@
+import type { ReactNode } from 'react'
+import { icons } from './icons'
+import styles from './Question.module.css'
+
+// One numbered question of a homework. The h2 shows the number alone and reads as
+// "Question 3"; it takes focus when the question is gone to.
+export function Question({
+  number,
+  label,
+  children,
+}: {
+  number: number
+  label: string
+  children: ReactNode
+}) {
+  return (
+    <div className={styles.question}>
+      <h2 id={`question-${number}`} tabIndex={-1} className={styles.number}>
+        <span aria-hidden="true">{number}</span>
+        <span className={styles.hidden}>{label}</span>
+      </h2>
+      <div className={styles.content}>{children}</div>
+    </div>
+  )
+}
+
+// What a question of a closed lesson shows: the lesson's name and why there is no form.
+export function ClosedQuestion({
+  lesson,
+  state,
+}: {
+  lesson: string
+  state: string
+}) {
+  const Lock = icons.lock
+  return (
+    <div className={styles.closed}>
+      <p>{lesson}</p>
+      <p className={styles.state}>
+        <Lock size="small" />
+        {state}
+      </p>
+    </div>
+  )
+}

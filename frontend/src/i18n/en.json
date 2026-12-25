@@ -234,6 +234,18 @@
     "due": "Due {{date}}",
     "overdue": "Overdue: was due {{date}}"
   },
+  "homeworkPage": {
+    "back": "Back: Homework",
+    "question": "Question {{number}}",
+    "lesson": "Lesson: {{title}}",
+    "state": {
+      "closed": "Not available now"
+    },
+    "notFound": "This homework is not available. It may have been deleted.",
+    "toList": "Go to homework",
+    "loadFailed": "The homework could not be loaded.",
+    "empty": "This homework has no questions to show."
+  },
   "vocabulary": {
     "empty": "No words yet. Words you add, and words your teacher adds for you, appear here.",
     "loadFailed": "Your dictionary could not be loaded.",

@@ -10,6 +10,7 @@ type Entry = {
   title: string | null
   dueDate: string | null
   status: string
+  createdAt: string
 }
 
 function entry(id: string, fields: Partial<Entry> = {}): Entry {
@@ -19,6 +20,7 @@ function entry(id: string, fields: Partial<Entry> = {}): Entry {
     title: `Week ${id}`,
     dueDate: null,
     status: 'new',
+    createdAt: '2026-03-09T12:00:00Z',
     ...fields,
   }
 }

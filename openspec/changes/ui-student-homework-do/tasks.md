@@ -16,9 +16,9 @@ Frontend only: no "Failing tests" section and no test review. Each group lands i
 
 ## 2. The page, read (R13)
 
-- [ ] 2.1 `getHomework` with its parser and API tests; `createdAt` required by both parsers, list and page (D16), with the fixtures of `StudentHomeworkPage.test.tsx`, `studentHomework.test.ts` and `e2e/studentHomework.spec.ts` in the same step. Tests: web-homework/R13-S21, R11-S13.
-- [ ] 2.2 The route, the head, the created-date title, items numbered and read-only for now, the closed item, unsupported type, zero items, loading, load error, 404, guard and logout banner, content `lang`; the strings in `en` and `ru`. Tests: web-homework/R13-S1 to S4, S15 to S20, S22 to S24.
-- [ ] 2.3 Targeted Playwright run of `studentHomework` and `rail` with the stub of design.md "Existing tests this change edits" for `rail.spec.ts`; verify it passes.
+- [x] 2.1 `getHomework` with its parser and API tests; `createdAt` required by both parsers, list and page (D16), with the fixtures of `StudentHomeworkPage.test.tsx`, `studentHomework.test.ts` and `e2e/studentHomework.spec.ts` in the same step. Tests: web-homework/R13-S21, R11-S13.
+- [x] 2.2 The route, the head, the created-date title, items numbered and read-only for now, the closed item, unsupported type, zero items, loading, load error, 404, guard and logout banner, content `lang`; the strings in `en` and `ru`. Tests: web-homework/R13-S1 to S4, S15 to S20, S22 to S24.
+- [x] 2.3 Targeted Playwright run of `studentHomework` and `rail` with the stub of design.md "Existing tests this change edits" for `rail.spec.ts`; verify it passes.
 
 ## 3. Answering, the panel and the bar (R13)
 

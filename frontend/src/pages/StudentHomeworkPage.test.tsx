@@ -78,6 +78,7 @@ function homework(fields: Record<string, unknown> = {}) {
     title: 'Week 1',
     dueDate: null,
     status: 'new',
+    createdAt: '2026-03-09T12:00:00Z',
     itemCount: 5,
     answeredCount: 3,
     ...fields,
@@ -419,6 +420,8 @@ test('[web-homework/R11-S13] An unusable response is a load error', async () => 
     ['month 13', [good, homework({ dueDate: '2026-13-01' })]],
     ['February 30', [good, homework({ dueDate: '2026-02-30' })]],
     ['a status', [good, homework({ status: 'done' })]],
+    ['no createdAt', [good, homework({ createdAt: undefined })]],
+    ['a createdAt', [good, homework({ createdAt: 'today' })]],
   ]
   for (const [name, body] of bodies) {
     backend(() => Response.json(body))
