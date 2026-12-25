@@ -9,7 +9,7 @@
 - **WHEN** the teacher presses "Wrong address?" (R6-S25)
 - **THEN** a modal dialog titled "Change email address" («Изменение адреса электронной почты») opens, with the line "Current address: anna@exmple.com" («Текущий адрес: anna@exmple.com») above one labelled field "New email address" («Новый адрес электронной почты») holding "anna@exmple.com"
 - **AND** the field is an email field with spellcheck, autocapitalize and autocorrect off, no autocomplete token and no placeholder, and the form does not use browser validation
-- **AND** focus is on the field with the caret at the end of the value and nothing selected, "Cancel" («Отмена») comes first and "Save" («Сохранить») is the primary button after it, and "Save" is disabled
+- **AND** focus is on the field and nothing is selected (typing "x" right after the dialog opens gives "anna@exmple.comx"), "Cancel" («Отмена») comes first and "Save" («Сохранить») is the primary button after it, and "Save" is disabled
 - **AND** an address of 200 characters wraps in the line and scrolls inside the field, and no request has been sent
 
 #### Scenario: web-teacher-students/R8-S2 When Save is disabled
@@ -19,10 +19,11 @@
 - **AND** pressing Enter in the field while "Save" is disabled sends no request
 
 #### Scenario: web-teacher-students/R8-S3 Save sends one request and is busy
-- **GIVEN** the dialog is open with " anna@example.com " typed and the request held
-- **WHEN** the teacher presses "Save", then presses it again and presses Enter in the field
-- **THEN** exactly one `POST /api/teacher/students/{id}/email` with `{"email": "anna@example.com"}` is sent, for her id, and no other endpoint
-- **AND** while it runs "Save" is natively disabled, has `aria-busy="true"` and reads "Saving…" («Сохранение…»), its width does not change, the field is read-only and keeps focus, "Cancel" is disabled and Escape does not close the dialog
+- **GIVEN** the dialog is open with " anna@example.com " typed and the request held, in two runs
+- **WHEN** in run (a) the teacher presses "Save" twice, and in run (b) presses Enter in the field and then Enter again
+- **THEN** in each run exactly one `POST /api/teacher/students/{id}/email` with `{"email": "anna@example.com"}` is sent, for her id, and no other endpoint
+- **AND** while it runs "Save" is natively disabled, has `aria-busy="true"` and reads "Saving…" («Сохранение…»), its width does not change, "Cancel" is disabled and Escape does not close the dialog
+- **AND** in run (a) focus is not on `<body>`; in run (b) the field is read-only and still focused
 - **AND** "Send again" of the notice behind it is natively disabled (R6-S26)
 
 #### Scenario: web-teacher-students/R8-S4 A mailed answer shows the notice for the new address
@@ -30,49 +31,52 @@
 - **WHEN** the teacher presses "Save"
 - **THEN** the dialog closes and the old notice is replaced by the notice of R6-S1 for "anna@example.com" in the full-span row after her row (above the list while her row is not listed, R6-S18), with the old address nowhere on the page and in neither `localStorage` nor `sessionStorage`
 - **AND** the page's status region says "A link is on its way to anna@example.com." once (R6-S20), and her row shows "anna@example.com" at once and after the list loads again
-- **AND** focus is on "Wrong address?" of the new notice, set once when the notice appears, and never on `<body>`
+- **AND** focus is on "Wrong address?" of the new notice, set once when the notice appears, and never on `<body>`; this holds in a further run where the notice that opened the dialog is already gone when the answer arrives (a notice answer replacing a notice), checked by `document.activeElement`
 - **AND** "Close" of the new notice restores focus to the control that issued the old notice, or to "Add student" when it is absent or disabled (R6-S4, R6-S5)
 
 #### Scenario: web-teacher-students/R8-S5 A link answer shows the link box
 - **GIVEN** the dialog is open and the request is answered 200 `{setPasswordLink: "https://example.com/set/abc"}`, and in a second run with `mailedTo` as well
 - **WHEN** the teacher presses "Save"
 - **THEN** the dialog closes and the R3 link box for her is shown with that link, its one-time note and "Copy", in the place of the old notice, and her row shows the new address
-- **AND** the link field takes focus once, when the box first appears, and in the second run a usable link wins over `mailedTo` (R6-S22)
+- **AND** the link field takes focus once, when the box first appears, also in a further run where the opener is already gone when the answer arrives, checked by `document.activeElement`; in the second run a usable link wins over `mailedTo` (R6-S22)
 - **AND** the page's status region of R6-S20 is cleared
 
 #### Scenario: web-teacher-students/R8-S6 An address that is taken is a field error
 - **GIVEN** the dialog is open with "bob@example.com" typed and the request is answered 409 `EMAIL_TAKEN` with the error at `email`
 - **WHEN** the teacher presses "Save"
 - **THEN** the dialog stays open, the field keeps "bob@example.com" and shows "An account with this email already exists." (in `ru` the text of `errors.EMAIL_TAKEN`) below it, marked invalid and described by the message, and no banner is shown
-- **AND** focus is on the field once; the old notice stays behind the dialog, and "Save" is enabled when the value differs from the current address
+- **AND** focus is on the field once; the old notice stays behind the dialog, and "Save" is enabled when the value differs from the current address, and no list request is sent
 - **AND** typing in the field clears the field error
 
 #### Scenario: web-teacher-students/R8-S7 A broken value or an undeliverable address is a field error
 - **GIVEN** the request is answered, in separate runs, 400 with the code `REQUIRED`, `TOO_LONG`, `INVALID_FORMAT` and `INVALID_TYPE` at `email`, and 422 `EMAIL_NOT_DELIVERABLE`
 - **WHEN** the teacher presses "Save"
 - **THEN** the message of that code ("Fill this in.", "This value is too long.", "This value is not valid. Check it.", and for 422 "A link cannot be sent to this email address. Check that the address is correct.") shows below the field, in `en` and in `ru` from the translation resources
-- **AND** the dialog stays open with the typed value, focus is on the field once, and no banner is shown
+- **AND** the dialog stays open with the typed value, focus is on the field once, no banner is shown and no list request is sent
 - **AND** a 400 with no field error (`MALFORMED_REQUEST`, `VALIDATION_FAILED`) is the banner of R8-S10
 
 #### Scenario: web-teacher-students/R8-S8 An account that cannot change its address is a banner
 - **GIVEN** the request is answered 409 `EMAIL_LOCKED` (the student has set a password), and in a second run 409 `TARGET_ACCOUNT_DEACTIVATED`
 - **WHEN** the teacher presses "Save"
 - **THEN** a danger banner (an alert) above the buttons reads "This account already has a password; the address cannot be changed here." («У этой учётной записи уже есть пароль; адрес здесь изменить нельзя.»), and in the second run "This account is deactivated, so its address cannot be changed." («Эта учётная запись деактивирована, поэтому изменить её адрес нельзя.»), and no field error is shown
-- **AND** the dialog stays open with the typed value, "Save" and "Cancel" are enabled, and focus is on the control that had it when the request started (the field if Enter sent it, else "Save"), unless the teacher moved focus to another control meanwhile, which keeps it
-- **AND** the list loads again
+- **AND** the dialog stays open with the typed value, "Save" and "Cancel" are enabled, and the list loads again (a final answer: something may have changed)
+- **AND** focus is as in two runs: the request sent by Enter in the field, the field is focused; sent by pressing "Save", "Save" is focused, also where the browser gave the click no focus; in no run does focus end on `<body>`, and a control the teacher moved focus to meanwhile keeps it
+- **AND** after Cancel the notice is unchanged, and "Send again" answers as R6-S13 does for a deactivated or removed student
 
 #### Scenario: web-teacher-students/R8-S9 A rate-limited correction
 - **GIVEN** the request is answered 429 `RATE_LIMITED` (the address throttle, and in a second run the teacher's mail budget)
 - **WHEN** the teacher presses "Save"
 - **THEN** a danger banner above the buttons reads "Too many requests. Try again in a few minutes." (in `ru` the text of `errors.RATE_LIMITED`) with no retry button
-- **AND** the dialog stays open with the typed value, "Save" is enabled, and focus is on the control that had it when the request started, else on "Save"
+- **AND** the dialog stays open with the typed value, "Save" is enabled, and no list request is sent (nothing changed)
+- **AND** focus is as in R8-S8: the field after Enter, "Save" after pressing it, never `<body>`
 
 #### Scenario: web-teacher-students/R8-S10 Any other failure is a banner
 - **GIVEN** the request fails, in separate runs, with 403 `FORBIDDEN`, 403 `CSRF_INVALID`, 500 `INTERNAL_ERROR`, a 400 with no field error, a network failure, and 200 with neither a usable `mailedTo` nor a usable `setPasswordLink` (empty, number, `null`, object or not JSON)
 - **WHEN** the teacher presses "Save"
 - **THEN** a danger banner above the buttons shows the translated message of that code, and "Something went wrong. Please try again." for the network failure and the malformed 200
-- **AND** the dialog stays open with the typed value, "Save" is enabled, and focus is as in R8-S8
-- **AND** the old notice is not replaced, and the list loads again, except after a 403
+- **AND** the dialog stays open with the typed value, "Save" is enabled, and focus is as in R8-S8 (both runs, never `<body>`)
+- **AND** the old notice is not replaced; the list loads again after the 500, the 400, the network failure and the malformed 200, and no list request is sent after a 403 (nothing changed)
+- **AND** in the network and malformed-200 runs the row shows whatever the reload returns, and the notice and the dialog still show the old address
 
 #### Scenario: web-teacher-students/R8-S11 The student is gone
 - **GIVEN** the request is answered 404 `NOT_FOUND` (another session removed her, or she is no longer this teacher's student)
@@ -128,7 +132,7 @@ An answer with `mailedTo` and no usable link, to "Add student" or "Password rese
 - **THEN** exactly one request is sent and the notice is shown in a full-span row immediately after his row, without a "Just added" badge
 - **AND** while the request runs his button shows its busy label (`students.resetLink.busy`) with `aria-busy="true"` and every row action is disabled, as in R3-S2
 - **AND** after the notice appears focus is still on his "Password reset link" button, and Tab reaches his "Remove", then "Send again", then "Wrong address?", then "Close"
-- **AND** while any row action runs, the "Send again" and "Wrong address?" of a notice shown for another student (Anna) are natively disabled and becomes enabled when the request ends, and "Add student" and "Join link" stay enabled
+- **AND** while any row action runs, the "Send again" and "Wrong address?" of a notice shown for another student (Anna) are natively disabled and become enabled when the request ends, and "Add student" and "Join link" stay enabled
 
 #### Scenario: web-teacher-students/R6-S4 Closing the notice of a row action
 - **GIVEN** the notice of a "Password reset link" press is shown and its row action is still available
@@ -281,7 +285,7 @@ An answer with `mailedTo` and no usable link, to "Add student" or "Password rese
 - **WHEN** a request of the page runs (a resend or any row action, the guard is page-wide, R6-S9), and in the second run the dialog's save request runs
 - **THEN** while the first runs "Wrong address?" is natively disabled with no loading state, and is enabled again when the request ends
 - **AND** while the dialog's request runs "Send again" is natively disabled and keeps its label, and "Wrong address?" is not pressable because the dialog is modal
-- **AND** a resend answer cannot arrive while the dialog is open, so the opener is never removed by a late answer (R6-S16)
+- **AND** no answer of the page can arrive while the dialog is open, so the opener is never removed by a late answer (R6-S16)
 - **AND** after the first run ends focus is on the pressed control, unless the teacher moved focus to another control, which keeps it
 
 #### Scenario: web-teacher-students/R6-S27 The notice with three buttons fits a phone
