@@ -70,6 +70,10 @@ Decided by the main agent on the engineer's delegation (unattended run) unless m
 14. (o) The prompt asks for the answer form that fits the sentence, no underscores beside a
     gap, a hint in brackets kept in the text, and one gap per blank mark. In `dropdown` only, a
     choice printed in the line ("go/goes") is a gap with those options, removed from the text.
+15. (o) After the test review (reviewer-1 F1, F3, F4), cases were added to R9-S1 to S3, S5 and
+    R10-S1 to S3, S5 that spell out what clarifications 2 and 4 already say (blank text kept,
+    unknown keys ignored, more wrong shapes); no behaviour changed. The spec gate was approved
+    before this.
 
 ## Research
 
