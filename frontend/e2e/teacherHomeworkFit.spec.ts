@@ -307,8 +307,11 @@ function focused(page: Page) {
 }
 
 const rowStops = [
+  'Week 1',
   'Edit: Week 1',
   'Delete: Week 1',
+  'Week 2',
+  'Week 3',
   'Edit: Week 3',
   'Delete: Week 3',
 ]
@@ -350,10 +353,11 @@ for (const layout of [
     const names = stops.map((stop) => stop.name)
     const first = names.indexOf(rowStops[0])
     const trail = names.join(' > ')
-    expect(names.slice(first, first + 4), trail).toEqual(rowStops)
+    const after = first + rowStops.length
+    expect(names.slice(first, after), trail).toEqual(rowStops)
     expect(
       names.filter((name) => /Week/.test(name)),
-      `the locked row has no stop: ${trail}`,
+      `the locked row's only stop is its title: ${trail}`,
     ).toEqual(rowStops)
     const back = names[first - 1]
     if (layout.name === 'wide') {
@@ -365,7 +369,7 @@ for (const layout of [
         trail,
       ).toBe(true)
       expect(
-        stops.slice(first + 4).some((stop) => stop.inNav),
+        stops.slice(after).some((stop) => stop.inNav),
         trail,
       ).toBe(false)
     } else {
@@ -378,7 +382,7 @@ for (const layout of [
         stops.slice(0, first).some((stop) => stop.inNav),
         trail,
       ).toBe(false)
-      expect(stops[first + 4]?.inNav, trail).toBe(true)
+      expect(stops[after]?.inNav, trail).toBe(true)
     }
 
     // Enter and Space open both dialogs
@@ -396,6 +400,36 @@ for (const layout of [
         await expect(opener).toBeFocused()
       }
     }
+
+    // Enter on a title link opens that homework's page
+    await page.route(`**/api/${PATH.slice(1)}/h1`, (route) =>
+      route.fulfill({
+        json: {
+          id: 'h1',
+          title: 'Week 1',
+          instruction: 'Do both',
+          dueDate: '2026-03-20',
+          status: 'new',
+          createdAt: '2026-03-01T10:00:00Z',
+          reviewComment: null,
+          reviewCommentAt: null,
+          items: items(2, 'Fill the gaps', 'Greetings').map((item) => ({
+            ...item,
+            state: 'todo',
+            answer: null,
+          })),
+        },
+      }),
+    )
+    await page.getByRole('link', { name: 'Week 1', exact: true }).focus()
+    await page.keyboard.press('Enter')
+    await expect(page).toHaveURL(new RegExp(`${PATH}/h1$`))
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Week 1' }),
+    ).toBeVisible()
+    await expect(
+      page.getByRole('heading', { level: 2, name: '1. Fill the gaps' }),
+    ).toBeVisible()
   })
 }
 

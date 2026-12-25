@@ -1,6 +1,7 @@
 import { isCalendarDate } from '../calendarDate'
 import { apiRequest, discardBody } from './client'
-import type { HomeworkStatus } from './studentHomework'
+import type { HomeworkItemState, HomeworkStatus } from './studentHomework'
+import { toResult, type StudentResult } from './studentResults'
 import { toId } from './toId'
 
 // A homework of one student as the list shows it.
@@ -178,8 +179,7 @@ function toDetailItem(raw: unknown): HomeworkDetailItem {
 
 // Strict: a malformed body fails the whole read. An item type the client does not know and
 // null fields are legal.
-async function readDetail(response: Response): Promise<HomeworkDetail> {
-  const body = (await response.json()) as Record<string, unknown> | null
+function toDetail(body: Record<string, unknown> | null): HomeworkDetail {
   const status = STATUSES.find((known) => known === body?.status)
   if (
     toId(body?.id) === undefined ||
@@ -200,6 +200,10 @@ async function readDetail(response: Response): Promise<HomeworkDetail> {
   }
 }
 
+async function readDetail(response: Response): Promise<HomeworkDetail> {
+  return toDetail((await response.json()) as Record<string, unknown> | null)
+}
+
 export async function getHomework(
   courseId: string,
   studentId: string,
@@ -208,6 +212,120 @@ export async function getHomework(
   return readDetail(
     await apiRequest(homeworkItemPath(courseId, studentId, homeworkId)),
   )
+}
+
+// One homework as the teacher's review page reads it.
+export type HomeworkReview = Omit<HomeworkDetail, 'items'> & {
+  // The ISO instant the backend stored: it names an untitled homework.
+  createdAt: string
+  reviewComment: string | null
+  reviewCommentAt: unknown
+  items: HomeworkReviewItem[]
+}
+
+export type HomeworkReviewItem = HomeworkDetailItem & {
+  lessonId: string
+  state: HomeworkItemState
+  // The student's current answer, or null when there is none.
+  answer: StudentResult | null
+}
+
+const ITEM_STATES: readonly HomeworkItemState[] = ['todo', 'done', 'redo']
+
+// Beyond the shared item fields: a `PATCH` and an item `DELETE` answer without an answer, so
+// only the review page asks for one.
+function toReviewItem(raw: unknown): HomeworkReviewItem {
+  const shared = toDetailItem(raw)
+  const item = raw as Record<string, unknown>
+  const lessonId = toId(item.lessonId)
+  const state = ITEM_STATES.find((known) => known === item.state)
+  const { answer } = item
+  if (
+    lessonId === undefined ||
+    state === undefined ||
+    (answer !== null && (typeof answer !== 'object' || Array.isArray(answer)))
+  ) {
+    throw new Error('Response is not a homework item')
+  }
+  return {
+    ...shared,
+    lessonId,
+    state,
+    answer: answer === null ? null : toResult(answer),
+  }
+}
+
+export async function getHomeworkReview(
+  courseId: string,
+  studentId: string,
+  homeworkId: string,
+): Promise<HomeworkReview> {
+  const response = await apiRequest(
+    homeworkItemPath(courseId, studentId, homeworkId),
+  )
+  const body = (await response.json()) as Record<string, unknown> | null
+  const detail = toDetail(body)
+  const { createdAt, reviewComment, reviewCommentAt, items } = body!
+  if (typeof createdAt !== 'string' || !isText(reviewComment)) {
+    throw new Error('Response is not a homework')
+  }
+  return {
+    ...detail,
+    createdAt,
+    reviewComment,
+    reviewCommentAt,
+    items: (items as unknown[]).map(toReviewItem),
+  }
+}
+
+// The teacher's mark of one item of a homework on review; no control sends `todo`.
+export async function setHomeworkItemState(
+  courseId: string,
+  studentId: string,
+  homeworkId: string,
+  itemId: string,
+  state: Exclude<HomeworkItemState, 'todo'>,
+): Promise<void> {
+  const item = homeworkItemPath(courseId, studentId, homeworkId, itemId)
+  discardBody(
+    await apiRequest(`${item}/state`, { method: 'PUT', body: { state } }),
+  )
+}
+
+// The teacher returns or completes a homework on review. A blank comment is not sent; any
+// other goes as typed.
+async function closeHomework(
+  action: 'return' | 'complete',
+  courseId: string,
+  studentId: string,
+  homeworkId: string,
+  comment: string,
+): Promise<void> {
+  const homework = homeworkItemPath(courseId, studentId, homeworkId)
+  discardBody(
+    await apiRequest(`${homework}/${action}`, {
+      method: 'POST',
+      body: comment.trim() === '' ? {} : { comment },
+    }),
+  )
+}
+
+export function returnHomework(
+  courseId: string,
+  studentId: string,
+  homeworkId: string,
+  comment: string,
+): Promise<void> {
+  return closeHomework('return', courseId, studentId, homeworkId, comment)
+}
+
+export function completeHomework(
+  courseId: string,
+  studentId: string,
+  homeworkId: string,
+  comment: string,
+): Promise<void> {
+  return closeHomework('complete', courseId, studentId, homeworkId, comment)
 }
 
 // Resolves to the homework as the backend stored it.

@@ -8,7 +8,8 @@ import {
   within,
 } from '@testing-library/react'
 import i18next from 'i18next'
-import { MemoryRouter } from 'react-router'
+import { useEffect } from 'react'
+import { MemoryRouter, useLocation, type Location } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import '../i18n'
 import { App } from '../App'
@@ -430,22 +431,94 @@ test('[web-homework/R4-S6] Untitled and repeated titles are told apart', async (
 })
 
 test('[web-homework/R4-S7] A row is not a link', async () => {
-  backend({ [HOMEWORK]: () => json(four) })
-  open()
-
+  // given homework of every status, an untitled one and two titled "Week 1"
+  backend({
+    [HOMEWORK]: () =>
+      json([
+        entry('h1', 'Week 1', { createdAt: '2026-12-03T10:15:01Z' }),
+        entry('h2', 'Week 1', {
+          status: 'on review',
+          createdAt: '2026-12-03T10:15:02Z',
+        }),
+        entry('h3', null, { status: 'returned' }),
+        entry('h4', 'Four', { status: 'completed' }),
+      ]),
+  })
+  let location: Location | undefined
+  function Where() {
+    const current = useLocation()
+    useEffect(() => {
+      location = current
+    })
+    return null
+  }
+  render(
+    <MemoryRouter initialEntries={[{ pathname: PATH, state: named }]}>
+      <App />
+      <Where />
+    </MemoryRouter>,
+  )
   const element = await table()
-  expect(within(element).queryByRole('link')).toBeNull()
-  fireEvent.click(screen.getByText('One'))
-  fireEvent.click(bodyRows(element)[1])
+  const rows = bodyRows(element)
+  await waitFor(() =>
+    expect(rows[0].querySelector('[lang]')?.textContent).toBe('Week 1'),
+  )
+
+  // when the teacher clicks rows outside their titles, nothing changes
+  for (const row of rows) {
+    fireEvent.click(row)
+    fireEvent.click(cells(row)[1])
+    fireEvent.click(cells(row)[2])
+  }
+  expect(location!.pathname).toBe(PATH)
   expect(h1().textContent).toBe('Homework for Anna Smith')
   expect(screen.getByRole('table', { name: h.tableLabel })).toBe(element)
+  expect(screen.queryByRole('dialog')).toBeNull()
+
+  // then each row has one link, its title, named by its label, then its buttons; the rows
+  // are no stops
+  const at = (iso: string) =>
+    `Week 1 (${new Intl.DateTimeFormat('en', { dateStyle: 'long' }).format(new Date(iso))}, ${new Intl.DateTimeFormat('en', { timeStyle: 'medium' }).format(new Date(iso))})`
+  const first = at('2026-12-03T10:15:01Z')
+  const second = at('2026-12-03T10:15:02Z')
+  const untitled = `Homework of ${new Intl.DateTimeFormat('en', { dateStyle: 'long' }).format(new Date('2026-12-03T10:00:00Z'))}`
   const stops = Array.from(
     element.querySelectorAll<HTMLElement>('a[href], button, input, [tabindex]'),
   )
-  expect(stops.map((stop) => stop.getAttribute('aria-label'))).toEqual([
-    'Edit: One',
-    'Delete: One',
+  expect(
+    stops.map((stop) => stop.getAttribute('aria-label') ?? stop.textContent),
+  ).toEqual([
+    first,
+    `Edit: ${first}`,
+    `Delete: ${first}`,
+    second,
+    untitled,
+    'Four',
   ])
+  const links = rows.map((row) => within(row).getAllByRole('link'))
+  expect(links.map((own) => own.length)).toEqual([1, 1, 1, 1])
+  for (const [index, label] of [first, second, untitled, 'Four'].entries()) {
+    expect(within(rows[index]).getByRole('link', { name: label })).toBe(
+      links[index][0],
+    )
+  }
+  // and `lang` is on the teacher's own title only
+  expect(
+    rows.map((row) =>
+      Array.from(row.querySelectorAll('[lang]'), (node) => [
+        node.getAttribute('lang'),
+        node.textContent,
+      ]),
+    ),
+  ).toEqual([[['en', 'Week 1']], [['en', 'Week 1']], [], [['en', 'Four']]])
+
+  // when a title link is followed, then it opens that homework in the same tab
+  const link = links[1][0]
+  expect(link.getAttribute('href')).toBe(`${PATH}/h2`)
+  expect(link.getAttribute('target')).toBeNull()
+  fireEvent.click(link)
+  expect(location!.pathname).toBe(`${PATH}/h2`)
+  expect(location!.state).toEqual({ studentName: 'Anna Smith', userId: '1' })
 })
 
 test('[web-homework/R4-S8] The way back to the lessons page', async () => {

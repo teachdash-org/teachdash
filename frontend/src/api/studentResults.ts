@@ -47,7 +47,7 @@ function toCount(value: unknown): number | null {
     : null
 }
 
-function toResult(raw: unknown): StudentResult {
+export function toResult(raw: unknown): StudentResult {
   const entry = isRecord(raw) ? raw : {}
   const item = isRecord(entry.item) ? entry.item : {}
   return {

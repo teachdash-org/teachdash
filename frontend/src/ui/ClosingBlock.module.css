@@ -1,0 +1,30 @@
+/* The end of a review, apart from the items above it. */
+.closing {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-group);
+  margin-block-start: var(--space-section);
+  border-block-start: var(--border-width) solid var(--color-divider);
+  padding-block-start: var(--space-group);
+}
+
+.progress {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Why one of the buttons is disabled. */
+.reason {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  line-height: var(--line-height-small);
+}
+
+/* Below 64rem: each button on its own line, at full width. */
+@media (max-width: 63.999rem) {
+  .actions button {
+    flex-basis: 100%;
+  }
+}

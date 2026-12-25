@@ -1,4 +1,4 @@
-import type { MouseEvent, Ref, RefObject } from 'react'
+import type { MouseEvent, ReactNode, Ref, RefObject } from 'react'
 import { IconButton } from './IconButton'
 import { Title } from './Title'
 import styles from './TitleBar.module.css'
@@ -18,7 +18,8 @@ export function TitleBar({
   reading,
   titleRef,
 }: {
-  title: string
+  // A title whose teacher-written part carries `lang` is a node.
+  title: ReactNode
   back?: Back
   reading?: boolean
   // For a page that moves focus to its own h1.

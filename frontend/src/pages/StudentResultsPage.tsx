@@ -1,6 +1,5 @@
 import {
   useCallback,
-  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -27,15 +26,10 @@ import { AnswerResultItem } from '../ui/AnswerResultItem'
 import { AnswerReview } from '../ui/AnswerReview'
 import { FrameBanner } from '../ui/AppFrame'
 import { BackLink } from '../ui/BackLink'
-import { DiscardChangesDialog } from '../ui/DiscardChangesDialog'
 import { ErrorWithRetry } from '../ui/ErrorWithRetry'
 import { focusUnmoved } from '../ui/focusUnmoved'
 import { answerAnchor, itemHeading } from '../ui/itemHeading'
-import {
-  isPlainClick,
-  useLeaveGuard,
-  useLeaveGuardRegistration,
-} from '../ui/LeaveGuard'
+import { isPlainClick } from '../ui/LeaveGuard'
 import { Page, PageIntro } from '../ui/Page'
 import { StatusMessage } from '../ui/StatusMessage'
 import { Text } from '../ui/Text'
@@ -43,6 +37,7 @@ import { TextLink } from '../ui/TextLink'
 import { TitleBar } from '../ui/TitleBar'
 import { ToCheckList } from '../ui/ToCheckList'
 import { ownLinkState } from './linkState'
+import { useDraftLeaveGuard, useUnsavedDrafts } from './useDraftGuard'
 import { useStudentResults } from './useStudentResults'
 
 // A name the Results link passed in the navigation state: only a non-empty string counts, and
@@ -105,13 +100,7 @@ function Results({
   const acted = useRef<HTMLElement>(null)
   const held = useRef<{ element: HTMLElement; top: number }>(null)
   // The rows with typed text that leaving would lose.
-  const drafts = useRef(new Set<string>())
-  const [unsaved, setUnsaved] = useState(false)
-  const onUnsaved = useCallback((itemId: string, dirty: boolean) => {
-    if (dirty) drafts.current.add(itemId)
-    else drafts.current.delete(itemId)
-    setUnsaved(drafts.current.size > 0)
-  }, [])
+  const { drafts, unsaved, onUnsaved } = useUnsavedDrafts()
   // The rows on the page, and those whose write found no answer.
   const shown = useRef<string[]>([])
   const awaited = useRef(new Set<string>())
@@ -120,32 +109,35 @@ function Results({
   const [answersGone, setAnswersGone] = useState(0)
   const [goneFocus, setGoneFocus] = useState(0)
 
-  const beforeApply = useCallback((answers?: StudentResult[]) => {
-    const element = acted.current
-    if (element?.isConnected) {
-      held.current = { element, top: element.getBoundingClientRect().top }
-    }
-    if (!answers) return
-    for (const itemId of shown.current) {
-      if (answers.some((entry) => entry.itemId === itemId)) {
-        awaited.current.delete(itemId)
-        continue
+  const beforeApply = useCallback(
+    (answers?: StudentResult[]) => {
+      const element = acted.current
+      if (element?.isConnected) {
+        held.current = { element, top: element.getBoundingClientRect().top }
       }
-      const row = document
-        .getElementById(answerAnchor(itemId))
-        ?.closest('section')
-      const inRow = row?.contains(document.activeElement) ?? false
-      const expected = awaited.current.delete(itemId)
-      // Nothing of the teacher's is lost with any other row: it goes without a message.
-      if (!inRow && !expected && !drafts.current.has(itemId)) continue
-      setAnswersGone((count) => count + 1)
-      if (inRow || (expected && focusUnmoved(null))) {
-        setGoneFocus((count) => count + 1)
-        // The `h1` and the alert are to be in view: the acted row is not kept in place.
-        held.current = null
+      if (!answers) return
+      for (const itemId of shown.current) {
+        if (answers.some((entry) => entry.itemId === itemId)) {
+          awaited.current.delete(itemId)
+          continue
+        }
+        const row = document
+          .getElementById(answerAnchor(itemId))
+          ?.closest('section')
+        const inRow = row?.contains(document.activeElement) ?? false
+        const expected = awaited.current.delete(itemId)
+        // Nothing of the teacher's is lost with any other row: it goes without a message.
+        if (!inRow && !expected && !drafts.current.has(itemId)) continue
+        setAnswersGone((count) => count + 1)
+        if (inRow || (expected && focusUnmoved(null))) {
+          setGoneFocus((count) => count + 1)
+          // The `h1` and the alert are to be in view: the acted row is not kept in place.
+          held.current = null
+        }
       }
-    }
-  }, [])
+    },
+    [drafts],
+  )
   const results = useStudentResults(courseId, studentId, lessonId, beforeApply)
   const title = useRef<HTMLHeadingElement>(null)
   const intro = useRef<HTMLDivElement>(null)
@@ -204,22 +196,7 @@ function Results({
 
   // Leaving inside the app, or closing the tab, asks while typed text would be lost; the
   // not-found state shows none, so leaving it asks nothing (D23).
-  const guard = useLeaveGuard()
-  const [leaving, setLeaving] = useState<{
-    proceed: () => void
-    opener: HTMLElement | null
-  } | null>(null)
-  // Runs once the dialog has closed and given its focus back.
-  const confirmed = useRef<() => void>(null)
-  useLeaveGuardRegistration(unsaved && !notFound, (proceed, opener) =>
-    setLeaving({ proceed, opener }),
-  )
-  useEffect(() => {
-    const proceed = confirmed.current
-    if (leaving || !proceed) return
-    confirmed.current = null
-    proceed()
-  }, [leaving])
+  const { guard, dialog } = useDraftLeaveGuard(unsaved && !notFound)
   const toStudent = () => void navigate(studentHref)
 
   const toCheckEntry = (answer: UncheckedAnswer) => {
@@ -374,17 +351,7 @@ function Results({
           )}
         </>
       ) : null}
-      {leaving ? (
-        <DiscardChangesDialog
-          body={t('lessonResults.review.discardBody')}
-          opener={leaving.opener}
-          onCancel={() => setLeaving(null)}
-          onConfirm={() => {
-            confirmed.current = leaving.proceed
-            setLeaving(null)
-          }}
-        />
-      ) : null}
+      {dialog}
     </Page>
   )
 }

@@ -355,16 +355,21 @@ function HomeworkView({
       <DataTableRow
         key={entry.id}
         name={
-          // Only the teacher's own words are in the course language: the date a repeated
-          // title adds, and the whole label of an untitled one, are in the UI language.
-          entry.title === null ? (
-            label
-          ) : (
-            <>
-              <span lang={lang}>{entry.title}</span>
-              {label.slice(entry.title.length)}
-            </>
-          )
+          <TextLink
+            to={`${studentLink}/homework/${encodeURIComponent(entry.id)}`}
+            state={{ studentName: name, userId }}
+          >
+            {/* Only the teacher's own words are in the course language: the date a repeated
+                title adds, and the whole label of an untitled one, are in the UI language. */}
+            {entry.title === null ? (
+              label
+            ) : (
+              <>
+                <span lang={lang}>{entry.title}</span>
+                {label.slice(entry.title.length)}
+              </>
+            )}
+          </TextLink>
         }
         detail={
           due !== undefined || !editable ? (

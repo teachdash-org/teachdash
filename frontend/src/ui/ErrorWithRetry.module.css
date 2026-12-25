@@ -6,6 +6,10 @@
   gap: var(--space-block);
 }
 
+.spaced {
+  margin-block-end: var(--space-block);
+}
+
 .box > button {
   align-self: flex-start;
 }
