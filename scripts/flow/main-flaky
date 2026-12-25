@@ -1,0 +1,107 @@
+#!/usr/bin/env bash
+# Records the flaky e2e tests of a CI run of `main`: tests that failed and then passed on the
+# retry, so the run stays green. Each one is a comment on its open issue: the one titled exactly
+# `Flaky test: <name>`, else the oldest with "flaky" in its title that names the spec file and the
+# whole scenario ID on one line of its title, body or a comment; else a new issue is created (no
+# milestone; label `area:devops` only if it exists). At most 10 tests per run are recorded, the
+# others are only printed. Prints one line per test.
+# Env (set by the ci.yml job): GITHUB_RUN_ID, GITHUB_SHA, GITHUB_REPOSITORY, GH_TOKEN
+# (GITHUB_RUN_ATTEMPT, default 1, and GITHUB_SERVER_URL are optional). No arguments.
+# Exit 0 when every test was recorded or there was none; 1 when a write failed or no e2e report
+# could be read; 3 with `RETRY could not read <x>` when a gh read keeps failing; 2 for a usage error.
+# CI text is untrusted: names are reduced to [A-Za-z0-9_.$ -], go to gh only as arguments, the
+# error is printed as an indented code block, the body goes in a file; nothing is evaluated.
+set -euo pipefail
+
+here=$(cd "$(dirname "$0")" && pwd)
+# shellcheck source=lib.sh
+. "$here/lib.sh"
+
+[ $# -eq 0 ] || { echo "usage: GITHUB_RUN_ID=<id> GITHUB_SHA=<sha> GITHUB_REPOSITORY=<owner/repo> scripts/flow/main-flaky" >&2; exit 2; }
+run=${GITHUB_RUN_ID:-}
+sha=${GITHUB_SHA:-}
+repo=${GITHUB_REPOSITORY:-}
+attempt=${GITHUB_RUN_ATTEMPT:-1}
+[[ $run =~ ^[0-9]+$ ]] || { echo "main-flaky: GITHUB_RUN_ID must be a number" >&2; exit 2; }
+[[ $sha =~ ^[0-9a-f]{7,40}$ ]] || { echo "main-flaky: GITHUB_SHA must be a commit hash" >&2; exit 2; }
+[[ $attempt =~ ^[0-9]+$ ]] || { echo "main-flaky: GITHUB_RUN_ATTEMPT must be a number" >&2; exit 2; }
+[[ $repo =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || { echo "main-flaky: GITHUB_REPOSITORY must be <owner>/<repo>" >&2; exit 2; }
+command -v jq >/dev/null || die "jq is required"
+export GH_REPO=$repo
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+mkdir "$work/reports"
+retry gh run download "$run" --pattern "test-report-$attempt-e2e-*" --dir "$work/reports" >/dev/null 2>&1 || true
+found=$work/found
+: >"$found"
+read_reports=0
+for report in "$work"/reports/*/test-report.json; do
+  [ -f "$report" ] || continue
+  if report_tests e2e "$report" flaky >>"$found" 2>/dev/null; then read_reports=$((read_reports + 1)); fi
+done
+[ "$read_reports" -gt 0 ] || die "no e2e report of run $run could be read"
+if [ ! -s "$found" ]; then
+  echo "no flaky e2e test in run $run"
+  exit 0
+fi
+
+# The open issues with "flaky" in the title, oldest first; every line of text of an issue.
+issues=$(retry gh issue list --state open --search "flaky in:title" --json number,title,body,comments --limit 200) || retry_exit "the issues"
+
+# find_issue <issue title> <spec file> <raw title of the test>: the number of the open issue, or "".
+find_issue() {
+  local id=""
+  [[ $3 =~ \[([a-z0-9-]+/R[0-9]+-S[0-9]+)\] ]] && id=${BASH_REMATCH[1]}
+  jq -r --arg title "$1" --arg file "$(basename "$2" .spec.ts)" --arg id "$id" '
+    # A path like e2e/x.spec.ts:61 is cut at the slash, an ID like web-client/R1-S2 is not.
+    def names($word; $cut): split($cut; null) | index($word) != null;
+    sort_by(.number)
+    | ([.[] | select(.title == $title)] + [.[] | select($id != "" and (.title | test("flaky"; "i")))
+        | select([.title, .body, (.comments[]?.body)] | map(. // "" | split("\n")[]) | any(names($id; "[^A-Za-z0-9/-]+") and names($file; "[^A-Za-z0-9-]+")))])
+    | .[0].number // empty' <<<"$issues"
+}
+
+label_args=()
+if lab_out=$(retry gh label list --search area:devops --json name --limit 100 2>/dev/null) &&
+  jq -e 'any(.[]; .name == "area:devops")' >/dev/null 2>&1 <<<"$lab_out"; then
+  label_args=(--label area:devops)
+fi
+
+rc=0
+limit=10
+count=0
+while IFS= read -r test; do
+  name=$(test_name "$(jq -r '.name | gsub("[\n\t]"; " ")' <<<"$test")")
+  title="Flaky test: $name"
+  count=$((count + 1))
+  if [ "$count" -gt "$limit" ]; then
+    printf '%s: not recorded, more than %s flaky tests in this run\n' "$title" "$limit"
+    continue
+  fi
+  body=$work/body.md
+  {
+    printf 'Failed and then passed on the retry in a CI run of main.\n\n'
+    printf -- '- Run: %s/%s/actions/runs/%s\n- SHA: %s\n- Test: %s\n' "${GITHUB_SERVER_URL:-https://github.com}" "$repo" "$run" "$sha" "$name"
+    printf -- '- Projects: %s\n' "$(jq -r '.projects | join(", ")' <<<"$test" | tr -c 'A-Za-z0-9_., \n-' ' ')"
+    error=$(jq -r '.error' <<<"$test")
+    # The paragraph ends the list: only then are the indented lines a code block.
+    [ -z "$error" ] || printf '\nFirst error:\n\n%s\n' "$(printf '%s\n' "$error" | sed 's/^/    /')"
+  } >"$body"
+  issue=$(find_issue "$title" "$(jq -r .file <<<"$test")" "$(jq -r .title <<<"$test")")
+  if [ -n "$issue" ]; then
+    if gh issue comment "$issue" --body-file "$body" >/dev/null; then
+      printf '%s: commented on #%s\n' "$title" "$issue"
+    else
+      printf '%s: could not comment on #%s\n' "$title" "$issue" >&2
+      rc=1
+    fi
+  elif url=$(gh issue create --title "$title" ${label_args[@]+"${label_args[@]}"} --body-file "$body"); then
+    printf '%s: created %s\n' "$title" "$url"
+  else
+    printf '%s: could not create the issue\n' "$title" >&2
+    rc=1
+  fi
+done < <(jq -cs 'group_by(.name)[] | .[0] + {projects: (map(.project) | unique)}' "$found")
+exit "$rc"

@@ -70,6 +70,20 @@ type ShownLink = {
 // A box as placed: `box` counts the boxes, so a new one remounts its notice.
 type PlacedLink = ShownLink & { box: number }
 
+// Whose address the dialog of R8 corrects: the notice's ("Wrong address?") or a row's
+// ("Change email").
+type CorrectTarget = {
+  // One per opening, or per notice, so the dialog never carries a value over to another.
+  key: string
+  id: string
+  name: string
+  email: string
+  // Close of the new notice or link box returns focus here.
+  issuer?: HTMLButtonElement
+  // A row's: its link button gets the focus when the opener is gone.
+  rowLink?: HTMLButtonElement | null
+}
+
 const CONTROL =
   'a[href], button, input, select, textarea, summary, [contenteditable], [role="button"]'
 
@@ -98,6 +112,8 @@ function StudentRow({
   linkBox,
   onRefocused,
   onLink,
+  onChangeEmail,
+  onChangeEmailGone,
   removeRef,
   onRemove,
 }: {
@@ -115,11 +131,28 @@ function StudentRow({
   linkBox?: ReactNode
   onRefocused: () => void
   onLink: (issuer: HTMLButtonElement) => void
+  onChangeEmail: (
+    opener: HTMLButtonElement,
+    rowLink: HTMLButtonElement | null,
+  ) => void
+  // "Change email" left the page while it held the focus. Must keep its identity.
+  onChangeEmailGone: (rowLink: HTMLButtonElement | null) => void
   removeRef: (button: HTMLButtonElement) => () => void
   onRemove: (opener: HTMLButtonElement) => void
 }) {
   const { t } = useTranslation()
   const action = useRef<HTMLButtonElement>(null)
+  const invited = student.hasPassword === false
+  // Runs before the button leaves the DOM, so it still holds the focus then. A stable callback:
+  // an inline one would run its cleanup on every render.
+  const changeEmail = useCallback(
+    (button: HTMLButtonElement) => () => {
+      if (document.activeElement === button) {
+        onChangeEmailGone(action.current)
+      }
+    },
+    [onChangeEmailGone],
+  )
 
   useLayoutEffect(() => {
     if (refocus && !busy) {
@@ -137,11 +170,18 @@ function StudentRow({
     <DataTableRow
       name={student.name}
       badge={
-        justAdded ? (
-          <StatusBadge tone="neutral" icon="check" wrapLabelOnNarrow>
-            {t('students.justAdded')}
-          </StatusBadge>
-        ) : undefined
+        <>
+          {justAdded ? (
+            <StatusBadge tone="neutral" icon="check" wrapLabelOnNarrow>
+              {t('students.justAdded')}
+            </StatusBadge>
+          ) : null}
+          {invited ? (
+            <StatusBadge tone="neutral" icon="clock" wrapLabelOnNarrow>
+              {t('students.inviteNotUsed')}
+            </StatusBadge>
+          ) : null}
+        </>
       }
       detail={
         waiting ? (
@@ -184,11 +224,35 @@ function StudentRow({
             disabled={busy}
             busy={pressed}
             busyLabel={t('students.resetLink.busy')}
-            ariaLabel={t('students.resetLink.aria', { name: student.name })}
+            ariaLabel={t(
+              invited
+                ? 'students.resendInvite.aria'
+                : 'students.resetLink.aria',
+              { name: student.name },
+            )}
             onClick={(event) => onLink(event.currentTarget)}
           >
-            {t('students.resetLink.label')}
+            {t(
+              invited
+                ? 'students.resendInvite.label'
+                : 'students.resetLink.label',
+            )}
           </Button>
+          {invited ? (
+            <Button
+              ref={changeEmail}
+              variant="quiet"
+              icon="pencil"
+              rowAction
+              disabled={busy}
+              ariaLabel={t('students.changeEmail.aria', { name: student.name })}
+              onClick={(event) =>
+                onChangeEmail(event.currentTarget, action.current)
+              }
+            >
+              {t('students.changeEmail.label')}
+            </Button>
+          ) : null}
           <Button
             ref={(button) => (button ? removeRef(button) : undefined)}
             variant="quiet"
@@ -252,12 +316,12 @@ export function StudentsPage() {
   const shownRef = useRef<PlacedLink>(undefined)
   const shownSeq = useRef(0)
   const [adding, setAdding] = useState<{ opener: HTMLButtonElement }>()
-  // The "Wrong address?" dialog: the notice it was opened from (kept by its box number, so a
-  // later notice gets a fresh dialog) and the button that opened it.
+  // The dialog of R8: whose address it corrects and the button that opened it.
   const [correcting, setCorrecting] = useState<{
-    notice: PlacedLink
+    target: CorrectTarget
     opener: HTMLElement
   }>()
+  const rowOpenings = useRef(0)
   const correctButton = useRef<HTMLButtonElement>(null)
   const [pinnedId, setPinnedId] = useState<string>()
   const [busyId, setBusyId] = useState<string>()
@@ -378,6 +442,15 @@ export function StudentsPage() {
   }
 
   const clearRefocus = useCallback(() => setRefocusId(undefined), [])
+  // A list reload took a focused "Change email" away (the student has a password now, or left
+  // the list): the row's link button gets the focus, else "Add student".
+  const focusAfterChangeEmail = useCallback(
+    (rowLink: HTMLButtonElement | null) =>
+      pendingFocus.set(() => {
+        ;(rowLink?.isConnected ? rowLink : addStudent.current)?.focus()
+      }),
+    [pendingFocus],
+  )
 
   async function onLink(student: Student, issuer: HTMLButtonElement) {
     if (busyRef.current) {
@@ -514,25 +587,25 @@ export function StudentsPage() {
   // returns focus), then the new box is placed with its one-shot focus flag; her row shows the
   // new address at once and the list loads again unless nothing changed. A 404 is the dialog's
   // `onNotFound`: the removal path loads the list itself.
-  async function correct(notice: PlacedLink, email: string): Promise<void> {
+  async function correct(target: CorrectTarget, email: string): Promise<void> {
     if (busyRef.current) {
       throw new Error('The page is busy')
     }
     busyRef.current = true
-    setBusyId(notice.id)
+    setBusyId(target.id)
     setBusyAction('correct')
     clearMessages()
     let reload = true
     try {
-      const answer = await correctStudentEmail(notice.id, email)
+      const answer = await correctStudentEmail(target.id, email)
       if (mounted.current) {
         setStudents((list) =>
           list?.map((item) =>
-            item.id === notice.id ? { ...item, email } : item,
+            item.id === target.id ? { ...item, email } : item,
           ),
         )
         setCorrecting(undefined)
-        const base = { id: notice.id, name: notice.name, issuer: notice.issuer }
+        const base = { id: target.id, name: target.name, issuer: target.issuer }
         if ('link' in answer) {
           setLinkCopy('idle')
           linkFocus.current = null
@@ -808,6 +881,7 @@ export function StudentsPage() {
           label={t('students.table')}
           columns={columns}
           equalNarrowTracks
+          actionsBelow={shown.some((student) => student.hasPassword === false)}
         >
           {shown.map((student) => (
             <StudentRow
@@ -824,6 +898,21 @@ export function StudentsPage() {
               linkBox={shownLink?.id === student.id ? linkBox : undefined}
               onRefocused={clearRefocus}
               onLink={(issuer) => void onLink(student, issuer)}
+              onChangeEmail={(opener, rowLink) => {
+                clearMessages()
+                setCorrecting({
+                  target: {
+                    key: `row-${++rowOpenings.current}`,
+                    id: student.id,
+                    name: student.name,
+                    email: student.email,
+                    issuer: opener,
+                    rowLink,
+                  },
+                  opener,
+                })
+              }}
+              onChangeEmailGone={focusAfterChangeEmail}
               removeRef={(button) => {
                 removeButtons.set(student.id, button)
                 return () => removeButtons.delete(student.id)
@@ -852,7 +941,13 @@ export function StudentsPage() {
                   disabled={busyId !== undefined}
                   onClick={(event) =>
                     setCorrecting({
-                      notice: shownLink,
+                      target: {
+                        key: `notice-${shownLink.box}`,
+                        id: shownLink.id,
+                        name: shownLink.name,
+                        email: shownLink.mailedTo,
+                        issuer: shownLink.issuer,
+                      },
                       opener: event.currentTarget,
                     })
                   }
@@ -871,20 +966,23 @@ export function StudentsPage() {
           onAdded={onAdded}
         />
       ) : null}
-      {correcting && correcting.notice.kind === 'mailed' ? (
+      {correcting ? (
         <CorrectEmailDialog
-          key={correcting.notice.box}
-          currentEmail={correcting.notice.mailedTo}
+          key={correcting.target.key}
+          currentEmail={correcting.target.email}
           opener={correcting.opener}
-          fallbackFocus={() => addStudent.current}
-          send={(email) => correct(correcting.notice, email)}
+          fallbackFocus={() => {
+            const rowLink = correcting.target.rowLink
+            return rowLink?.isConnected ? rowLink : addStudent.current
+          }}
+          send={(email) => correct(correcting.target, email)}
           onCancel={() => setCorrecting(undefined)}
           onNotFound={() => {
             setCorrecting(undefined)
             onRemoved(
-              students?.find((item) => item.id === correcting.notice.id) ?? {
-                id: correcting.notice.id,
-                name: correcting.notice.name,
+              students?.find((item) => item.id === correcting.target.id) ?? {
+                id: correcting.target.id,
+                name: correcting.target.name,
               },
               true,
             )

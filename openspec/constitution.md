@@ -16,6 +16,10 @@ The workflow (roles, steps, gates) is in `openspec/workflow.md`.
 - Every spec scenario has a matching test. CI runs `scripts/check-scenario-coverage.sh`
   and fails on a missing test.
 - Frontend: Vitest for logic, Playwright E2E for key user flows. No review gate.
+- Every new or changed backend and Vitest test is proven able to fail: break the
+  production code it covers, see it fail for the right reason, restore the code. The
+  report names the break and the failure. In pass 1 the red run is this proof. An e2e
+  test has none, because it runs only on `main`, so what Vitest can check goes to Vitest.
 
 ### Red (pass 1)
 

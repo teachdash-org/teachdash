@@ -9,6 +9,9 @@ export type Student = {
   timeZone: string
   // Missing when the backend has none stored.
   nativeLanguage?: string
+  // `false`: the student has set no password yet. Only the list and the one-student answers
+  // carry it; missing when the answer had no boolean.
+  hasPassword?: boolean
 }
 
 export type NewStudent = {
@@ -52,6 +55,8 @@ function toStudent(raw: unknown): Student {
     timeZone: item.timeZone,
     nativeLanguage:
       typeof language === 'string' && language !== '' ? language : undefined,
+    hasPassword:
+      typeof item.hasPassword === 'boolean' ? item.hasPassword : undefined,
   }
 }
 

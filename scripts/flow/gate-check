@@ -28,6 +28,9 @@
 # does not change the exit code; gate-approve prints it on its pass path.
 # After each CHECK diff line a DIFFIDS line (role, finding ids, full range) is printed;
 # gate-approve records it in the state file and the next gate-check reads it back.
+# A conflict of the branch with the PR's base fails every gate (GitHub starts no CI for it).
+# What merges of main brought in is not counted as an edit of the change (own_steps in lib.sh). A
+# merge edited by hand, a resolved conflict included, needs a review of that edit only.
 # FLOW_STATE_FILE overrides the state file path (tests).
 set -euo pipefail
 # shellcheck source=lib.sh
@@ -110,6 +113,33 @@ if [ "$gate" != archived ]; then
   if [ "$range_ok" = 0 ] && "$here/gate-status" "$pr" 2>/dev/null | grep "^$gate:" | grep -q STALE; then
     fail "gate-status says STALE for $gate"
   fi
+fi
+
+# (1a) A conflict with the PR's own base (a stacked change has its parent's branch, SD3).
+# base_rc: 0 no conflict, 1 conflict, 2 unreadable, 3 unusable.
+base_rc=0
+conflict=""
+pr_base=$(retry gh pr view "$pr" --json baseRefName --jq .baseRefName) || pr_base=""
+if [ -z "$pr_base" ] || [ "$pr_base" = null ]; then
+  pr_base=""
+  base_rc=2
+  echo "RETRY could not read the PR base branch"
+  unreadable=1
+else
+  conflict=$(base_conflict "$pr_base") || base_rc=$?
+  case $base_rc in
+    0) pass "no conflict with $pr_base" ;;
+    1)
+      state_base=""
+      [ -z "$issue" ] || state_base=$(state_get "$state_file" "$issue" base 2>/dev/null || true)
+      fail "the branch conflicts with $pr_base in: $(printf '%s' "$conflict" | tr '\n' ' '). $(conflict_help "$pr_base" "$state_base")"
+      ;;
+    2)
+      echo "RETRY could not fetch origin/$pr_base"
+      unreadable=1
+      ;;
+    *) fail "$conflict" ;;
+  esac
 fi
 
 # (1b) The tests gate: the earlier approval, the union of the Tests requests since the last logged
@@ -212,7 +242,7 @@ if [ "$gate" = tests ]; then
   # after the start of the span so far is superseded (same start, or covered by a newer one) and is
   # skipped. An older link ends at the span start, overlaps it, or ends before it; in the last case
   # only commits that change no file under backend/src/test/ may lie between.
-  gap_has_tests() { git diff --name-only --no-renames "$1" "$2" 2>/dev/null | grep '^backend/src/test/' >/dev/null; }
+  gap_has_tests() { own_names "$1" "$2" 2>/dev/null | grep '^backend/src/test/' >/dev/null; }
   span_start=""
   for ((ci = ${#cand_b[@]} - 1; ci >= 0; ci--)); do
     ca=${cand_a[ci]}
@@ -461,7 +491,7 @@ for path in "$@"; do
         case $open in *" $closure_id/low/fix-in-pr/"* | "$closure_id/low/fix-in-pr/"* | *" $closure_id/low/fix-in-spec/"* | "$closure_id/low/fix-in-spec/"*) ;; *) continue ;; esac
         [ "$(open_rounds "$closure_id" | wc -l | tr -d ' ')" = 1 ] || continue
         git merge-base --is-ancestor "$full_b" "$head" 2>/dev/null || continue
-        closed_lines=$(git diff --numstat --no-renames "$full_a" "$full_b" | awk '$1 == "-" { s += 1000000; next } { s += $1 + $2 } END { print s + 0 }')
+        closed_lines=$(own_lines "$full_a" "$full_b")
         [ "$closed_lines" -le "$max_fix_lines" ] || continue
         checked=0
         if [ -z "$latest_head" ] || ! git merge-base --is-ancestor "$full_b" "$latest_head" 2>/dev/null; then
@@ -497,17 +527,28 @@ for path in "$@"; do
       pass "$base: head ${head:0:7}, no open finding, Sources skipped present"
     fi
   else
-    lines=$(git diff --numstat --no-renames "$reviewed_full" "$head" | awk '$1 == "-" { s += 1000000; next } { s += $1 + $2 } END { print s + 0 }')
+    lines=$(own_lines "$reviewed_full" "$head")
+    by_hand=$(hand_merges "$reviewed_full" "$head")
     others=1
     if only_bookkeeping "$reviewed_full" "$head"; then others=0; fi
-    if [ -n "$open" ] && [ "$all_low_fix" = 1 ] && [ "$lines" -le "$max_fix_lines" ]; then
+    if [ -n "$by_hand" ]; then
+      for merge in $by_hand; do
+        fail "$base: the merge ${merge:0:7} of main was edited by hand and has no review; a fresh reviewer reads: git show --remerge-diff ${merge:0:7}"
+      done
+      [ -z "$open" ] || fail "$base: open: ${ids% }"
+    elif [ -n "$open" ] && [ "$all_low_fix" = 1 ] && [ "$lines" -le "$max_fix_lines" ]; then
       check_diff=1
       echo "CHECK diff ${reviewed_full:0:7}..${head:0:7} ($lines changed lines): ${ids% } low, fixed without a re-review; read the diff"
+      steps=$(own_steps "$reviewed_full" "$head")
+      # With a merge of main in the range, the range itself also shows all of main.
+      if [ "$steps" != "$reviewed_full $head -" ]; then
+        printf '%s\n' "$steps" | awk 'NF { print "  read: git diff " substr($1, 1, 9) " " substr($2, 1, 9) }'
+      fi
       echo "DIFFIDS $role ${ids% } $reviewed_full..$head"
     elif [ -n "$open" ]; then
       fail "$base: open: ${ids% } (reviewed ${reviewed_full:0:7}, head ${head:0:7}, $lines changed lines; a re-review is needed)"
     elif [ "$others" = 0 ]; then
-      pass "$base: no open finding; later commits touch only task ticks, the archive move, the spec sync or reports"
+      pass "$base: no open finding; later commits touch only task ticks, the archive move, the spec sync or reports, or merge main"
     elif [ -n "$diff_b" ]; then
       pass "$base: no open finding; the fixes in ${diff_a:0:7}..${diff_b:0:7} were diff-checked, later commits touch only bookkeeping files"
     else
@@ -543,7 +584,7 @@ if [ "$gate" = tests ] && [ "$ws_only" = 0 ]; then
   # at its start and are modified or deleted (a rename counts as a delete). New test files and stubs do not.
   changed_tests=""
   if [ "$range_ok" = 1 ] && [ -n "$span_a" ]; then
-    changed_tests=$(git diff --diff-filter=MDT --name-only --no-renames "$span_a" "$range_end" -- backend/src/test/ | head -n 3 | tr '\n' ' ')
+    changed_tests=$(own_names "$span_a" "$range_end" --diff-filter=MDT | { grep '^backend/src/test/' || true; } | head -n 3 | tr '\n' ' ')
   fi
   if [ "$union_n" -eq 1 ] && [ -n "$union_bad" ]; then
     fail "tests union ${union_s:0:7}..${head:0:7}: $union_bad"
@@ -560,10 +601,10 @@ if [ "$gate" = tests ] && [ "$ws_only" = 0 ]; then
       link_found=0
       for rr in $round_ranges; do
         [[ $rr =~ ^([0-9a-f]+)\.\.([0-9a-f]+)$ ]] || continue
-        if [ "$(commit_of "${BASH_REMATCH[1]}")" = "${chain_a[ci]}" ] && [ "$(commit_of "${BASH_REMATCH[2]}")" = "${chain_b[ci]}" ]; then link_found=1; fi
+        if [ "$(commit_of "${BASH_REMATCH[1]}")" = "${chain_a[ci]}" ] && same_work "$(commit_of "${BASH_REMATCH[2]}")" "${chain_b[ci]}"; then link_found=1; fi
       done
       for rr in $round_heads; do
-        [ "$rr" != "${chain_b[ci]}" ] || link_found=1
+        ! same_work "$rr" "${chain_b[ci]}" || link_found=1
       done
       if [ "$link_found" = 0 ]; then
         union_bad="${union_bad:+$union_bad; }no report round for the request ${chain_a[ci]:0:7}..${chain_b[ci]:0:7}"
@@ -605,7 +646,7 @@ if [ "$gate" = tests ] && [ "$ws_only" = 0 ]; then
       rep_a=$(commit_of "${BASH_REMATCH[1]}")
       rep_b=$(commit_of "${BASH_REMATCH[2]}")
     fi
-    if [ -z "$req_a_full" ] || [ "$rep_a" != "$req_a_full" ] || [ "$rep_b" != "$range_end" ]; then
+    if [ -z "$req_a_full" ] || [ "$rep_a" != "$req_a_full" ] || ! same_work "$rep_b" "$range_end"; then
       reapproval_bad="${reapproval_bad:+$reapproval_bad; }the report range ${report_range:-(none)} is not the request range $req_a..$req_b"
     fi
     if [ -n "$span_a" ]; then
@@ -613,10 +654,10 @@ if [ "$gate" = tests ] && [ "$ws_only" = 0 ]; then
       if [ "$union_n" -ge 2 ]; then
         test_files=""
         for ((ci = 0; ci < union_n; ci++)); do
-          test_files+=$(git diff --name-only --no-renames "${chain_a[ci]}" "${chain_b[ci]}")$'\n'
+          test_files+=$(own_names "${chain_a[ci]}" "${chain_b[ci]}")$'\n'
         done
       else
-        test_files=$(git diff --name-only --no-renames "$span_a" "$range_end")
+        test_files=$(own_names "$span_a" "$range_end")
       fi
       test_files=$(printf '%s\n' "$test_files" | grep -v '^$' || true)
       outside=$(printf '%s\n' "$test_files" | grep -vE "^(backend/src/test/|$TICKS_AND_REPORTS|${TESTS_RANGE_EXTRA//CHANGE/$change})" | grep -v '^$' | head -n 3 | tr '\n' ' ' || true)
@@ -647,41 +688,20 @@ if [ "$gate" = archived ]; then
   tests_needed=0
   [[ $tests_line == *"approved by"* && $tests_line != *"(not the PR author)"* ]] && tests_needed=1
   printf '%s\n' "$requests" | grep -qF "Tests gate: please review" && tests_needed=1
-  # The base is the PR's own (a stacked change has its parent's branch, SD3). Fetched read-only with
-  # an explicit refspec before the merge-base: a fetch that fails is RETRY unless origin confirms the
-  # branch is gone (FAIL); an unreadable base is RETRY; a missing merge-base is FAIL, never a skip.
+  # The base was read and fetched in (1a); an unusable or unreadable one is reported there. A
+  # missing merge-base is FAIL, never a skip.
   merge_base=""
-  pr_base_rc=0
-  pr_base=$(retry gh pr view "$pr" --json baseRefName --jq .baseRefName) || pr_base_rc=$?
-  if [ "$pr_base_rc" != 0 ] || [ -z "$pr_base" ] || [ "$pr_base" = null ]; then
-    echo "RETRY could not read the PR base branch"
-    unreadable=1
-  elif ! git check-ref-format --branch "$pr_base" >/dev/null 2>&1 || [[ $pr_base == -* ]]; then
-    fail "the PR base '$pr_base' is not a valid branch name"
-  else
-    fetch_rc=0
-    git fetch -q origin "+refs/heads/$pr_base:refs/remotes/origin/$pr_base" >/dev/null 2>&1 || fetch_rc=$?
-    if [ "$fetch_rc" != 0 ]; then
-      ls_rc=0
-      git ls-remote --exit-code --heads origin "refs/heads/$pr_base" >/dev/null 2>&1 || ls_rc=$?
-      if [ "$ls_rc" = 2 ]; then
-        fail "the PR base branch $pr_base is gone from origin; no merge-base for the tests-needed check"
-      else
-        echo "RETRY could not fetch origin/$pr_base"
-        unreadable=1
-      fi
-    else
-      merge_base=$(git merge-base HEAD "refs/remotes/origin/$pr_base" 2>/dev/null || true)
-      [ -n "$merge_base" ] || fail "no merge-base of HEAD with origin/$pr_base; the tests-needed check cannot run"
-    fi
+  if [ "$base_rc" -le 1 ]; then
+    merge_base=$(git merge-base HEAD "refs/remotes/origin/$pr_base" 2>/dev/null || true)
+    [ -n "$merge_base" ] || fail "no merge-base of HEAD with origin/$pr_base; the tests-needed check cannot run"
   fi
   # A stacked PR still based on its parent would merge into the parent branch (FR7). An unreadable base is RETRY above.
-  if [ "$pr_base_rc" = 0 ] && [ -n "$pr_base" ] && [ "$pr_base" != null ] && [ "$pr_base" != main ]; then
+  if [ -n "$pr_base" ] && [ "$pr_base" != main ]; then
     fail "the PR base is '$pr_base', not main: run scripts/flow/restack (or retarget the PR to main) first; a merge would land on '$pr_base', not on main"
   fi
   # A backend diff needs the tests gate, unless the change is a skip_specs tooling change (its
   # .openspec.yaml, active or archived) and the diff touches nothing under backend/src/main or
-  # frontend/src (#637; the migration folder is under backend/src/main).
+  # frontend/src but Vitest files (#637; the migration folder is under backend/src/main).
   skip_specs=0
   for yaml in "$top/openspec/changes/$change/.openspec.yaml" "$top"/openspec/changes/archive/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]-"$change"/.openspec.yaml; do
     [ -f "$yaml" ] || continue
@@ -689,7 +709,7 @@ if [ "$gate" = archived ]; then
     break
   done
   if [ -n "$merge_base" ] && git diff --name-only --no-renames "$merge_base" HEAD | grep '^backend/' >/dev/null; then
-    if [ "$skip_specs" = 1 ] && ! git diff --name-only --no-renames "$merge_base" HEAD | grep -E '^(backend/src/main/|frontend/src/)' >/dev/null; then
+    if [ "$skip_specs" = 1 ] && ! git diff --name-only --no-renames "$merge_base" HEAD | grep -E '^(backend/src/main/|frontend/src/)' | grep -vE '^frontend/src/.*\.test\.tsx?$' >/dev/null; then
       pass "skip_specs tooling change: a backend diff outside backend/src/main needs no tests gate"
     else
       tests_needed=1
@@ -718,7 +738,13 @@ if [ "$gate" = archived ]; then
     elif only_bookkeeping "$code_end" "$head"; then
       pass "commits after the last code request touch only the archive move, the spec sync, task ticks or reports"
     else
-      fail "commits after the last code request ${code_end:0:7} touch other files: $(git diff --name-only --no-renames "$code_end" "$head" | grep -vE '^(openspec/(specs|changes)/|\.agents/reports/)' | head -n 3 | tr '\n' ' ')"
+      for merge in $(hand_merges "$code_end" "$head"); do
+        fail "the merge ${merge:0:7} of main after the last code request was edited by hand; a fresh reviewer reads: git show --remerge-diff ${merge:0:7}; then request and approve the code gate again"
+      done
+      others=$(own_names "$code_end" "$head" | grep -vE '^(openspec/(specs|changes)/|\.agents/reports/)' | head -n 3 | tr '\n' ' ' || true)
+      if [ -n "$others" ] || [ -z "$(hand_merges "$code_end" "$head")" ]; then
+        fail "commits after the last code request ${code_end:0:7} touch other files: $others"
+      fi
     fi
   else
     fail "no Code gate request comment with a range"
