@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import {
+  correctTeacherEmail,
   createTeacher,
   issueResetLink,
   LinkNotShownError,
@@ -357,3 +358,72 @@ test.each(linkRequests)(
     }
   },
 )
+
+function postedBody(): unknown {
+  const init = fetchMock.mock.calls[0][1] as RequestInit
+  return JSON.parse(init.body as string)
+}
+
+test('[web-admin-teachers/R12-S4] correctTeacherEmail posts the address to her id and returns mailedTo', async () => {
+  fetchMock.mockResolvedValueOnce(reply({ mailedTo: 'anna@example.com' }))
+
+  expect(await correctTeacherEmail('10', 'anna@example.com')).toStrictEqual({
+    mailedTo: 'anna@example.com',
+  })
+
+  expect(fetchMock.mock.calls[0][0]).toBe('/api/admin/teachers/10/email')
+  expect((fetchMock.mock.calls[0][1] as RequestInit).method).toBe('POST')
+  expect(postedBody()).toStrictEqual({ email: 'anna@example.com' })
+})
+
+test('[web-admin-teachers/R12-S5] correctTeacherEmail returns the link, and a usable link wins over mailedTo', async () => {
+  fetchMock.mockResolvedValueOnce(
+    reply({ setPasswordLink: 'https://x.test/set/abc' }),
+  )
+  fetchMock.mockResolvedValueOnce(
+    reply({
+      setPasswordLink: 'https://x.test/set/abc',
+      mailedTo: 'anna@example.com',
+    }),
+  )
+
+  expect(await correctTeacherEmail('10', 'a@x.test')).toStrictEqual({
+    link: 'https://x.test/set/abc',
+  })
+  expect(await correctTeacherEmail('10', 'a@x.test')).toStrictEqual({
+    link: 'https://x.test/set/abc',
+  })
+})
+
+test('[web-admin-teachers/R12-S11] correctTeacherEmail throws when neither is usable', async () => {
+  for (const value of ['', 7, null, { a: 1 }, undefined]) {
+    fetchMock.mockResolvedValueOnce(
+      reply({ setPasswordLink: value, mailedTo: value }),
+    )
+
+    await expect(correctTeacherEmail('10', 'a@x.test')).rejects.toBeInstanceOf(
+      LinkNotShownError,
+    )
+  }
+  fetchMock.mockResolvedValueOnce(new Response('not json', { status: 200 }))
+
+  await expect(correctTeacherEmail('10', 'a@x.test')).rejects.toBeInstanceOf(
+    LinkNotShownError,
+  )
+})
+
+test('[web-admin-teachers/R12-S11] correctTeacherEmail keeps an ApiError of a refusal', async () => {
+  fetchMock.mockResolvedValueOnce(
+    new Response(JSON.stringify({ code: 'EMAIL_LOCKED' }), {
+      status: 409,
+      headers: { 'Content-Type': 'application/problem+json' },
+    }),
+  )
+
+  const failure = await correctTeacherEmail('10', 'a@x.test').catch(
+    (error: unknown) => error,
+  )
+
+  expect(failure).toBeInstanceOf(ApiError)
+  expect((failure as ApiError).code).toBe('EMAIL_LOCKED')
+})
