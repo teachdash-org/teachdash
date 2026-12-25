@@ -127,12 +127,14 @@ Each entry, also a teacher-added one, SHALL have "Edit" and "Delete". Edit is a 
 - **THEN** "Practise" is a natively disabled quiet button and is not in the Tab order
 - **AND** with a suitable course it is described by the visible hint "Add a word to start practising." (Russian «Чтобы начать тренировку, добавьте слово.»)
 - **AND** with none only the "Add word" hint of R2-S1 is shown and no second hint
+- **AND** the practising hint shows only when "Add word" is enabled: not while the courses load or after they failed
 
 #### Scenario: web-vocabulary/R6-S4 Practise while the number of words is not the whole
-- **GIVEN** the dictionary page, in separate runs: the first list request held; it failed; `?q=a` in the URL with the request held, failed, or answered with `total` 0; and one entry that the student then deletes
+- **GIVEN** the dictionary page, in separate runs: the first list request held; it failed; `?q=a` in the URL with the request held, failed, or answered with `total` 0; one entry that the student then deletes; and a search answered with `total` 0 that the student clears, with the unsearched request held
 - **WHEN** the header is shown
 - **THEN** with no search and nothing loaded "Practise" is disabled with no hint about practising
-- **AND** while a search is active it is enabled, and no other request is sent to decide it
+- **AND** while a search is active it is enabled, and no other request is sent to decide it, where a search is active means that the shown `total` is that of a search
+- **AND** so after the clearing it stays enabled, with no hint, until the unsearched answer arrives
 - **AND** after the only entry is deleted and the list is read again it is disabled
 
 #### Scenario: web-vocabulary/R6-S5 Dictionary stays current on the practice page
@@ -152,7 +154,7 @@ Each entry, also a teacher-added one, SHALL have "Edit" and "Delete". Edit is a 
 - **GIVEN** the start view with two pairs, the second pair chosen, and the batch response held
 - **WHEN** the student presses "Start" twice, with "Choose the translation" and in a second run with "Type the word"
 - **THEN** one request is sent with the chosen `mode` and both languages of the chosen pair
-- **AND** meanwhile "Start" reads "Loading…", has `aria-busy="true"` and `aria-disabled="true"` and keeps focus
+- **AND** focus moves to the h1, and meanwhile "Start" reads "Loading…", is natively `disabled` and has `aria-busy="true"`, and the mode radios and the select are disabled
 - **AND** when the response arrives the first task of it is shown
 
 #### Scenario: web-vocabulary/R6-S8 A dictionary with no words
@@ -185,14 +187,16 @@ Each entry, also a teacher-added one, SHALL have "Edit" and "Delete". Edit is a 
 #### Scenario: web-vocabulary/R6-S12 Start fails
 - **GIVEN** the start view, and a batch request that fails with a network error, a 500, a 403 or a body that is not a batch, in separate runs
 - **WHEN** the student presses "Start"
-- **THEN** the form and its choices stay, with the translated error alert of the failure and "Try again" under it, and focus stays on "Start"
-- **AND** "Try again" sends the same request, and success shows the first task
+- **THEN** the form and its choices stay, with the translated error alert of the failure and "Try again" under it, and focus is on "Start"
+- **AND** "Try again" sends the same request; meanwhile focus is on the h1, "Try again" reads "Loading…", natively `disabled` with `aria-busy="true"`, and "Start", the radios and the select are disabled
+- **AND** success shows the first task, and another failure keeps the alert and puts focus on "Try again"
 - **AND** changing the mode or the pair removes the alert
 
 #### Scenario: web-vocabulary/R6-S13 A started batch has no tasks
 - **GIVEN** the start view, and a batch response with `tasks` `[]` whose `pairs` show the chosen pair fully learned
 - **WHEN** the student presses "Start"
 - **THEN** the start view shows that response: "All words learned." for the chosen pair, or the state of R6-S8 when `pairs` is `[]`, and focus is on the h1
+- **AND** in a second run, where `pairs` lacks the chosen pair but has others, the first pair of the response is selected with its numbers, with no error, and focus is on the h1
 
 #### Scenario: web-vocabulary/R6-S14 The start view fits a phone
 - **GIVEN** two pairs and the hint of R6-S10, in `en` and `ru`
@@ -201,14 +205,14 @@ Each entry, also a teacher-added one, SHALL have "Edit" and "Delete". Edit is a 
 
 ### Requirement: R7 A student answers one task at a time
 
-A session SHALL be one batch, shown one task at a time with its number: the word with four translations to choose from, or the translation with a field for the word. Answers SHALL go to `POST /api/student/vocabulary/{id}/practice` as given, and the backend's result SHALL be shown as icon and text and announced. The student SHALL be able to answer by keyboard, retry a failed answer and end the session at any time. Focus SHALL never fall to the body.
+A session SHALL be one batch, shown one numbered task at a time: the word with four translations to choose from, or the translation with a field for the word. Answers SHALL go to `POST /api/student/vocabulary/{id}/practice` as given, and the result SHALL be shown as icon and text and announced. The student SHALL be able to answer by keyboard, retry a failed answer and end the session at any time. A repeat of a held Enter or Space SHALL do nothing on the page. Focus SHALL never fall to the body.
 
 #### Scenario: web-vocabulary/R7-S1 A choose-the-translation task
 - **GIVEN** a `CHOOSE` batch of 10 for `en`-`ru`
 - **WHEN** the first task is shown
 - **THEN** it shows "1 of 10", the word as sent with `lang="en"`, four buttons with the options as sent and in order, each with `lang="ru"`, and a quiet "End session"
 - **AND** focus is on the group of options, which is named by the word and described by the progress line
-- **AND** on a device that can hover each option shows its digit 1-4, hidden from assistive technology
+- **AND** on a device that can hover each option shows its digit 1-4, hidden from assistive technology, and on one that cannot, no digit is shown
 
 #### Scenario: web-vocabulary/R7-S2 A type-the-word task
 - **GIVEN** a `TYPE` batch of 10 for `en`-`ru`
@@ -220,7 +224,7 @@ A session SHALL be one batch, shown one task at a time with its number: the word
 - **GIVEN** a `CHOOSE` task with the response held
 - **WHEN** the student presses an option twice, or holds Enter on it
 - **THEN** one request is sent to the task's entry with exactly `{"mode":"CHOOSE","answer":"<the option as sent>"}`
-- **AND** meanwhile that option reads "Checking…" at the same width with `aria-busy="true"`, every option has `aria-disabled="true"`, and focus stays on it
+- **AND** focus moves to the group of options, and meanwhile that option reads "Checking…" at the same width, natively `disabled` with `aria-busy="true"`, and the other three have `aria-disabled="true"`
 
 #### Scenario: web-vocabulary/R7-S4 Feedback for a chosen translation
 - **GIVEN** a `CHOOSE` task, answered in separate runs: right; wrong; wrong with an `expected` that is none of the four options
@@ -233,13 +237,14 @@ A session SHALL be one batch, shown one task at a time with its number: the word
 - **GIVEN** a `TYPE` task with the response held, and the typed value "  Ёлка " in a `ru`-`en` batch
 - **WHEN** the student presses Enter twice
 - **THEN** one request is sent with exactly `{"mode":"TYPE","answer":"  Ёлка "}`
-- **AND** meanwhile the input is read-only and "Check" reads "Checking…" at the same width with `aria-busy="true"` and `aria-disabled="true"`
+- **AND** focus is in the input, and meanwhile the input is read-only and "Check" reads "Checking…" at the same width, natively `disabled` with `aria-busy="true"`
 - **AND** then the input stays read-only with the value, the result and "Expected: <expected>" (in the pair's source `lang`) are shown and announced as in R7-S4, and focus is on "Next"
 
 #### Scenario: web-vocabulary/R7-S6 A held Enter does not skip the feedback
 - **GIVEN** a `TYPE` task, answered with Enter held down so that the key repeats
 - **WHEN** the response arrives and focus moves to "Next"
 - **THEN** the repeated key presses nothing: the feedback stays until a new press of Enter, Space or "Next"
+- **AND** in a second run a held Space on "Next" presses it no more than a single press would
 
 #### Scenario: web-vocabulary/R7-S7 An answer that cannot be sent
 - **GIVEN** a `TYPE` task, in separate runs: the input empty; only white space; an answer the backend refuses with 400 on `answer` with `TOO_LONG`
@@ -265,11 +270,11 @@ A session SHALL be one batch, shown one task at a time with its number: the word
 - **AND** Tab reaches the options in order, and Enter and Space press them
 
 #### Scenario: web-vocabulary/R7-S11 A network or server failure can be retried
-- **GIVEN** a task in either mode, and an answer that fails with a network error or a 500
+- **GIVEN** a task in either mode, and an answer that fails with a network error, a 500 or a 200 that is not a result (no `correct` or no `expected`), in separate runs
 - **WHEN** the failure arrives
-- **THEN** the translated error alert of the failure and "Try again" are under the answer, the answer is kept, the options or "Check" are `aria-disabled="true"` or the input read-only, and focus is on "Try again"
-- **AND** "Try again" sends the same entry, mode and answer; while it is pending it has `aria-disabled="true"`, keeps focus and sends nothing more
-- **AND** a success shows the feedback with focus on "Next", and another failure keeps the alert and the button
+- **THEN** the translated error alert of the failure and "Try again" are under the answer, the answer is kept, the options are `aria-disabled="true"` or the input is read-only with "Check" `disabled`, and focus is on "Try again"
+- **AND** "Try again" sends the same entry, mode and answer; focus moves to the group of options or into the input, and while pending the button reads "Checking…", natively `disabled` with `aria-busy="true"`, and nothing more is sent
+- **AND** a success shows the feedback with focus on "Next", and another failure keeps the alert and puts focus on "Try again"
 
 #### Scenario: web-vocabulary/R7-S12 Another refusal shows the server text
 - **GIVEN** an answer that is refused with a 403 `CSRF_INVALID`
@@ -280,12 +285,15 @@ A session SHALL be one batch, shown one task at a time with its number: the word
 - **GIVEN** task 2 of 10, whose entry was deleted elsewhere
 - **WHEN** the answer gets 404
 - **THEN** task 3 is shown as "3 of 10" with the neutral line "This word was deleted, so it was skipped." (Russian «Это слово удалено, поэтому пропущено.») above it, and focus as for a new task
+- **AND** the line appears inside a `role="status"` region that was on the page before the answer
 - **AND** the line is gone at the task after it, and the skipped task is not counted in the summary
 
 #### Scenario: web-vocabulary/R7-S14 The last word was deleted
-- **GIVEN** the last task of a batch after other answers
-- **WHEN** its answer gets 404
-- **THEN** the summary is shown with the line of R7-S13 above its heading, its counts leave the task out, and the heading has focus
+- **GIVEN** the last task of a batch after other answers, and in a second run a batch whose every task, one or several, answers 404
+- **WHEN** the last answer gets 404
+- **THEN** in the first run the summary is shown with the line of R7-S13 above its heading, its counts leave the task out, and the heading has focus
+- **AND** in the second no summary is shown: the arrival request of R6-S6 is sent again, and its start view is shown with the line and the h1 focused
+- **AND** in both the line appears in the `role="status"` region of R7-S13
 
 #### Scenario: web-vocabulary/R7-S15 A choice is no longer possible during a session
 - **GIVEN** a `CHOOSE` task
@@ -293,7 +301,7 @@ A session SHALL be one batch, shown one task at a time with its number: the word
 - **THEN** the start view is shown with the same pair and no new request, "Choose the translation" disabled with the hint of R6-S10, and "Type the word" selected and focused
 
 #### Scenario: web-vocabulary/R7-S16 End session
-- **GIVEN** a session with no answer, with two answers on a question, and with two answers on the second feedback, in separate runs
+- **GIVEN** a session with no answer, with only a skipped task and no answer, with two answers on a question, and with two answers on the second feedback, in separate runs
 - **WHEN** the student presses "End session"
 - **THEN** no confirmation is asked and no request is sent
 - **AND** with no answer the start view is shown with the same pair and mode and the h1 focused
@@ -304,6 +312,7 @@ A session SHALL be one batch, shown one task at a time with its number: the word
 - **WHEN** the student presses "End session", and the response then arrives
 - **THEN** "End session" works while the request runs: the start view in the first run, the summary of the one answered task in the second
 - **AND** the request is not aborted, and its late response changes nothing on the page and moves no focus
+- **AND** in a third run the student presses "Start" again after the first run and is served the same entry: the late response changes nothing in the new session, and before "Start" focus was on the h1
 
 #### Scenario: web-vocabulary/R7-S18 Leaving in the middle
 - **GIVEN** a session with answers given, with one more response held in a second run
@@ -322,15 +331,26 @@ A session SHALL be one batch, shown one task at a time with its number: the word
 - **WHEN** the question and the feedback of both modes are shown 360 CSS px wide in `en` and `ru`
 - **THEN** the options are in one column, every text wraps with nothing truncated or clipped, "Check" and "Next" are full width, and there is no horizontal page scroll
 
+#### Scenario: web-vocabulary/R7-S21 A key held on Next or Start does not answer the next task
+- **GIVEN** the feedback of a `TYPE` task with focus on "Next", and in a second run the `TYPE` start view with focus on "Start"
+- **WHEN** Enter is held down so that it repeats, and the next task appears
+- **THEN** the task is shown with focus in its empty input, the repeats send nothing and "Type the word." is not shown
+
+#### Scenario: web-vocabulary/R7-S22 A key held on Try again sends one retry
+- **GIVEN** a task in either mode with the retry of R7-S11, where every attempt fails at once
+- **WHEN** Enter, and in a second run Space, is held down on "Try again" so that it repeats
+- **THEN** no more than one retry request is sent
+
 ### Requirement: R8 A session ends with a summary
 
-After the last task, or "End session" with answers given, the page SHALL show how many answers of those given were right, the words learned in the session, the missed words with what was expected, "Practise again" (a new batch of the same mode and pair) and "Back to the dictionary".
+After the last task, or "End session", with at least one answer given, the page SHALL show how many answers of those given were right, the words learned in the session, the missed words with what was expected, "Practise again" (a new batch of the same mode and pair) and "Back to the dictionary".
 
 #### Scenario: web-vocabulary/R8-S1 The summary lists the learned and the missed words
-- **GIVEN** a session of six answers, four right, one of them with `learned` true, in `CHOOSE` and in a second run in `TYPE`
+- **GIVEN** a session that answers, in this order, "apple" right with `learned` true, "pear" wrong, "plum" right, "fig" wrong, "map" right and "cup" right, in `CHOOSE` and in a second run in `TYPE`
 - **WHEN** "Next" is pressed on the last task
 - **THEN** the level 2 heading "4 of 6 correct" has focus
-- **AND** under "Learned in this session" and "Missed words" each word stands with its translation, each with its `lang`, the word first in both modes
+- **AND** under "Learned in this session" stands only "apple", and under "Missed words" "pear" then "fig"; "plum", "map" and "cup" are under neither
+- **AND** each of the three stands with its translation, each with its `lang`, the word first in both modes
 - **AND** then come a primary "Practise again" and a quiet link "Back to the dictionary"
 
 #### Scenario: web-vocabulary/R8-S2 A list with nothing in it is left out
@@ -341,19 +361,21 @@ After the last task, or "End session" with answers given, the page SHALL show ho
 #### Scenario: web-vocabulary/R8-S3 Practise again loads a new batch
 - **GIVEN** the summary of a session, and the next batch held
 - **WHEN** the student presses "Practise again" twice
-- **THEN** one request is sent with the same mode and languages, and the button reads "Loading…", `aria-busy` and `aria-disabled`, with focus kept
+- **THEN** one request is sent with the same mode and languages, focus moves to the summary heading, and the button reads "Loading…", natively `disabled` with `aria-busy="true"`
 - **AND** then task 1 of the new batch is shown with no result of the old session, with focus as for a new task
 
 #### Scenario: web-vocabulary/R8-S4 Practise again fails
 - **GIVEN** the summary, and a batch request that fails with a network error or a 500
 - **WHEN** the student presses "Practise again"
-- **THEN** the summary stays with the translated error alert and "Try again" under its buttons, and focus stays on "Practise again"
-- **AND** "Try again" sends the same request, and success shows the new batch
+- **THEN** the summary stays with the translated error alert and "Try again" under its buttons, and focus is on "Practise again"
+- **AND** "Try again" sends the same request; meanwhile focus is on the summary heading and "Try again" reads "Loading…", natively `disabled` with `aria-busy="true"`, and "Practise again" is disabled
+- **AND** success shows the new batch, and another failure keeps the alert and puts focus on "Try again"
 
 #### Scenario: web-vocabulary/R8-S5 Practise again has nothing to give
 - **GIVEN** the summary, and a batch request answered, in separate runs, with `tasks` `[]` and the pair fully learned, and with 409 `NOT_ENOUGH_ENTRIES`
 - **WHEN** the student presses "Practise again"
 - **THEN** the start view is shown: in the first run with "All words learned." and focus on the h1, in the second as after R7-S15
+- **AND** in a third run, where `tasks` is `[]` and `pairs` lacks the session's pair but has others, the first pair of the response is selected with its numbers, with no error, and focus is on the h1
 
 #### Scenario: web-vocabulary/R8-S6 Back to the dictionary
 - **GIVEN** the summary
@@ -385,6 +407,7 @@ Each row of the student's dictionary list SHALL show "Learned", as icon and text
 - **GIVEN** a student who saw an entry with no marker, then answered it right on the practice page
 - **WHEN** the student returns to the dictionary, and then edits that entry
 - **THEN** the list is read again and the row shows "1 of 3", and after the edit is saved it still does
+- **AND** the answer to the edit has no `practice`: it is read as never practised, is no error, and leaves the marker of the row
 
 #### Scenario: web-vocabulary/R9-S4 Practice against the real backend
 - **GIVEN** (Playwright against the real backend) a logged-in student with one seeded word that was never practised

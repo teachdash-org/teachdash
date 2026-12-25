@@ -24,29 +24,60 @@ D numbers are those of `proposal.md`.
 
 - **Views in component state (D14).** No state in the URL; leaving loses the session.
   Alternative: query parameters for mode and pair (more to keep in step, not asked for).
+- **`practice` on an entry.** `api/vocabulary.ts` reads it as `{streak, learned, ...}` or
+  null. Absent reads as null, because `PATCH` answers carry no `practice` (vocabulary
+  R8-S3) and share `toEntry` with `listVocabulary`; a present value without a numeric
+  `streak` and a boolean `learned` is a malformed entry. The page takes only `text`,
+  `translation` and `context` from a `PATCH` answer, so the marker stays. The fixture
+  `practice: { correct: 1 }` of `api/vocabulary.test.ts` becomes a valid value; the fixtures
+  without `practice` stay as they are. #499's teacher list can share `toEntry`.
 - **Start data.** One `GET ... mode=TYPE` on arrival gives `pairs` and the default pair
   (never a 409). "All learned" is `learned === total` of the chosen pair, so a pair change
   sends nothing. "Start" and "Practise again" send `mode` and both languages and leave
   `size` to the default. Returning to the start view inside a session (a 409, "End session"
   with no answer) keeps the pair and mode and sends nothing.
-- **A batch with no tasks** shows the start view built from that response.
+- **A batch with no tasks** shows the start view built from that response. When the chosen
+  pair is not among its `pairs` and others remain, the first pair of the response is
+  selected, with no error and focus on the h1.
+- **Every task answered 404.** No "0 of 0" summary: the arrival `GET` is sent again and the
+  start view shows as on arrival, with the skip line and focus on the h1. "End session"
+  with no answer, also after skips, returns to the start view without a request.
 - **Failed batch request.** On arrival the error replaces the form; after "Start" or
   "Practise again" the view stays and the error stands under it, so the choice is kept.
 - **Errors kept as kinds.** The page stores the failure, not its translated text, so a
   language switch re-renders it.
-- **Late answers.** A POST is never aborted. Its response is applied only while its task is
-  still the one shown (checked after "End session" and unmount).
-- **Keys (D4).** `onKeyDown` on the question group only, ignoring `repeat`, Ctrl, Meta and
-  Alt; no handler on a `<button>`. A repeated Enter is ignored so a held key does not press
-  "Next".
-- **Focus.** A pressed control that stays usable keeps focus on a failure ("Start",
-  "Practise again"); where the answer controls are held, focus goes to "Try again".
-- **Busy controls.** `aria-disabled`, not native `disabled`, and a read-only input, so
-  focus never drops to `<body>`.
+- **Late answers.** A POST is never aborted. Its response is applied only when the session
+  and the task position it was sent from are still the ones shown, never by entry id: a new
+  session usually serves the unanswered entry again.
+- **A result.** A 200 to the POST without a boolean `correct` and `learned`, a string
+  `expected` and a numeric `streak` is a failure with "Try again", like a 5xx.
+- **Keys (D4).** 1-4: `onKeyDown` on the question group, ignoring `repeat`, Ctrl, Meta and
+  Alt. Held keys: while the page is mounted, one capture-phase `keydown` listener on the
+  document prevents the default of a repeated Enter or Space, so it covers the TYPE input,
+  "Next", "Start" and "Try again" too. No handler on a `<button>`.
+- **Busy controls.** No change of `ui/Button.tsx`. The pressed "Start", "Practise again",
+  "Check", "Try again" or option uses the native `busy` (disabled, `aria-busy`, busy label:
+  "Loading…" for a batch, "Checking…" for an answer). The other three options use
+  `ariaDisabled` (variant `secondary`). "Check" beside a failed answer, and "Start" or
+  "Practise again" while its "Try again" is pending, are plain `disabled`. The mode radios
+  and the pair select are disabled while a batch request from the start view is pending.
+  These "Try again" buttons are `Button`s under a danger `StatusMessage`, not
+  `ErrorWithRetry`, which keeps a pending retry `aria-disabled`; only the arrival load
+  error uses `ErrorWithRetry`.
+- **Focus.** Native `disabled` would drop focus, so the page moves it before disabling:
+  option or "Try again" in CHOOSE to the question group; "Check" or "Try again" in TYPE to
+  the input (read-only while pending); "Start" and its "Try again" to the h1; "Practise
+  again" and its "Try again" to the summary heading. After a failure focus goes to "Try
+  again" (answer) or to the pressed button (Start, Practise again).
+- **Skip line.** One `role="status"` (`StatusMessage`, neutral) rendered by `PracticePage`
+  above all views and kept mounted across them; it has no children when there is no line.
 - **Marker (R9).** `ui/LearnedMarker` takes the `practice` value only, so #499 can use it
   in the teacher's list. Nothing else is prepared for #499 or #592.
 - **"Practise" (D11, D13).** Uses the list's last `total`, which is the unsearched total
-  only while no search is active; with a search the button is enabled.
+  only while no search is active; with a search the button is enabled. "A search is active"
+  means the search of the shown `total` (`searched` of the list hook), not the URL's `q`, so
+  clearing a no-match search does not disable it before the answer. The hint shows only when
+  "Add word" is enabled.
 
 ## File plan
 
@@ -69,6 +100,16 @@ Paths under `frontend/src/` unless said otherwise.
 
 Exact wording proposed for `.agents/design/design-code.md`; the file is not edited here.
 It goes into the PR block "Decisions to check".
+
+For the engineer:
+
+- A pending "Try again" under "Start", "Practise again" and a failed answer is natively
+  disabled with focus moved away, not `aria-disabled` with focus kept as
+  `design-code.md#States` says for a pending retry. Chosen so that `ui/Button.tsx` does not
+  change.
+- One change although it touches the dictionary page too, past the one-page limit of
+  `openspec/workflow.md`: the button and the marker are the entry and the result of the
+  same flow, and the issue asks for them together.
 
 The file does not name Dictionary yet (the text proposed by #498 was not applied), so:
 
@@ -133,7 +174,7 @@ h1 "Practice"; 360: title bar with back button and parent "Dictionary". `FrameBa
 4. Question CHOOSE. Primary: the word (`--text-large` 600, `lang`). Secondary: four full-width secondary options, one column, `--space-button-gap`, text start-aligned, wraps. Tertiary: "3 of 10" (small muted, above), digits, quiet "End session" (`--space-section` below).
 5. Question TYPE: the translation in the same place; labelled input, "Check" primary (full width at 360); "End session" below.
 6. Feedback: same layout and position; options static (chosen: icon + border) or the typed input read-only; `ResultLine`; "Expected:" line; "Learned!" success badge; primary "Next" (full width at 360). Controls above do not move.
-7. Busy: chosen option or "Check" shows "Checking…" with width kept; others `aria-disabled`. Retry: banner + "Try again" below the answer. Skipped: neutral banner above the task.
+7. Busy: chosen option, "Check" or the retry shows "Checking…" with width kept, natively disabled; other options `aria-disabled`. Retry: banner + "Try again" below the answer. Skipped: neutral banner above the task.
 8. Summary. Primary: h2 "4 of 6 correct" (focused). Secondary: h2 "Learned in this session" and "Missed words", plain lists (word, then translation muted; `lang`); an empty list is left out. Then "Practise again" primary, "Back to the dictionary" quiet, stacked at 360.
 9. Dictionary page: header action row "Practise" (quiet, `play`) + "Add word" (primary); disabled hint line in `PageContent`. Row name line: word, "From your teacher", then "Learned" badge or "2 of 3".
 
@@ -141,10 +182,10 @@ h1 "Practice"; 360: title bar with back button and parent "Dictionary". `FrameBa
 
 | View | Loading | Empty | Error | Disabled / busy | Success |
 | --- | --- | --- | --- | --- | --- |
-| Start | "Loading…" | no words; all learned | load banner with retry; "Start" failure under the form | "Start" busy; choosing disabled with hint | first task |
-| Question | - | - | field error (TYPE); banner with retry; skip line | chosen option or "Check" "Checking…" | feedback |
+| Start | "Loading…" | no words; all learned | load banner with retry; "Start" failure under the form; skip line | "Start" or its retry busy, mode and pair disabled; choosing disabled with hint | first task |
+| Question | - | - | field error (TYPE); banner with retry; skip line | chosen option, "Check" or retry "Checking…" | feedback |
 | Feedback | - | - | - | options static, input read-only | result, expected, "Learned!" |
-| Summary | - | a list left out | "Practise again" failure with retry | "Practise again" busy | counts and lists |
+| Summary | - | a list left out | "Practise again" failure with retry | "Practise again" or its retry busy | counts and lists |
 | Dictionary | - | "Practise" disabled with hint | - | disabled while nothing loaded | marker on rows |
 
 ### Copy
@@ -191,9 +232,10 @@ Non-breaking spaces after one-letter words and ё as in the copy rules.
 
 ### A11y
 
-- Focus: arrival and a successful load retry, the h1; after a 409 on "Start", the "Type the word" radio; each `CHOOSE` task the option group (named by the word, `aria-describedby` progress); each `TYPE` task the input (described by word and progress); a failed answer "Try again"; after an answer "Next"; the summary its heading; never `<body>`.
+- Focus: the moves before a button is disabled are in "Decisions", Focus. Arrival and a successful load retry, the h1; after a 409 on "Start", the "Type the word" radio; each `CHOOSE` task the option group (named by the word, `aria-describedby` progress); each `TYPE` task the input (described by word and progress); a failed answer "Try again"; after an answer "Next"; the summary its heading; never `<body>`.
 - Keys: 1-4 only with focus in the group, no modifiers, no repeat; Enter and Space native; Enter sends the form in `TYPE`.
 - `lang`: the source language on the word and the typed input, the translation language on translations, in options, feedback and summary.
+- Skip line: in the page-level `role="status"`, present before its text (WCAG 4.1.3).
 - Result: icon and word; `role="status"` present before its text; decorative digits `aria-hidden`; `aria-keyshortcuts` optional.
 
 ### Components and tokens
@@ -209,10 +251,10 @@ Account: an e2e or seeded student with 12 or more words in one pair and a second
 
 - `/student/vocabulary/practice`, 360, en and ru, all four views, a 500-character translation option and a 200-character word: no horizontal scroll, nothing under the tab bar (phone, not shot).
 - `/student/vocabulary`, 360 and 1280 ru: header with "Practise" and "Add word"; name line with both badges (locale, width).
-- Keyboard only, one session per mode: focus after each step, held Enter does not skip feedback, 1-4 inert outside the group and with Ctrl or Cmd (behaviour).
-- VoiceOver: the prompt read on each task, the result announced once with the expected word in its language (not a shot).
-- Browser Back, Forward and reload mid-session; language switch on the feedback view; expired session on "Check", then sign in (state, not a shot).
-- Delete a served word in another tab, then answer it (404 skip).
+- `/student/vocabulary/practice`, the account above, keyboard only, one session per mode: focus after each step, held Enter does not skip feedback or answer the next task, 1-4 inert outside the group and with Ctrl or Cmd (behaviour).
+- The same route and account, VoiceOver: the prompt read on each task, the result announced once with the expected word in its language, the skip line announced (not a shot).
+- The same route and account: browser Back, Forward and reload mid-session; language switch on the feedback view; expired session on "Check", then sign in (state, not a shot).
+- The same route and account: delete a served word on `/student/vocabulary` in another tab, then answer it (404 skip).
 
 ### Shot list
 
@@ -235,6 +277,14 @@ Crops, one per distinct state of the new components:
 - (f) No entries.
 - (g) Answer retry banner.
 - (h) Disabled "Practise" with its hint.
+- (i) Option busy "Checking…" (response held): the new option component's busy look.
+- (j) `CHOOSE` right feedback: (b) shows only `TYPE`.
+- (k) `TYPE` wrong feedback: (a) shows only `CHOOSE`.
+- (l) "Start" failure under the form: a new place for an error and retry.
+- (m) Skip line above a task.
+
+Not shot: the load error and the "Practise again" failure, which look like (g), (l) and the
+load errors of existing screens.
 
 ### Design rules in play
 

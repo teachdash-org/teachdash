@@ -18,6 +18,20 @@ except those marked [orchestrator], which the orchestrator decided under it.
 - 10. [orchestrator] The learned marker is a small component of its own, so #499 can reuse it. Nothing else is built for #499 or #592.
 - 11. [orchestrator] One smoke test runs against the real backend beside the `page.route` mocks.
 
+Decisions on spec critic round 1, by the orchestrator under the same delegation:
+
+- 12. The spec writer's choices of the first draft are confirmed, except where a line below changes them.
+- 13. No change of `ui/Button.tsx`. A pressed "Start", "Practise again", "Check", "Try again" or option uses the native `busy` of `Button` (disabled, `aria-busy`, busy label); the other three options use `ariaDisabled` (variant secondary). Before the button is disabled the page moves focus: option or "Try again" in CHOOSE to the question group; "Check" or "Try again" in TYPE to the input (read-only while pending); "Start" and its "Try again" to the h1; "Practise again" and its "Try again" to the summary heading. After a failure focus goes to "Try again" (answer) or to the pressed button (Start, Practise again).
+- 14. A repeated (held) Enter or Space does nothing anywhere on the practice page.
+- 15. When the chosen pair is missing from the returned `pairs` and others remain, the start view shows with the first pair of the response selected and its numbers, no error, focus on the h1.
+- 16. The skip line stands in an always-rendered `role="status"`.
+- 17. Mode and pair are held (disabled) while "Start" is pending.
+- 18. A late answer is matched by session and task position, never by entry id.
+- 19. A 200 without a valid result is a failure with "Try again", like a 5xx.
+- 20. When every task of the batch answered 404, no "0 of 0" summary: the start view is loaded again (a new GET) with the skip line, focus on the h1. "End session" with only skips and no answer goes to the start view without a request.
+- 21. "A search is active" means the search of the shown `total`; the "Practise" hint shows only when "Add word" is enabled.
+- 22. One change although it touches the dictionary page too: the button and the marker are the entry and the result of the same flow, and the issue asks for them together.
+
 Research decisions (accepted by number 1):
 
 - D1. The mode is two radios and a primary "Start".

@@ -10,7 +10,7 @@ slice: the main agent starts it on GitHub Actions.
 
 ## 1. Marker, "Practise" button and navigation (frontend/)
 
-- [ ] 1.1 `api/vocabulary.ts`: type and check `practice`, with unit tests for null, a value and a malformed one; `ui/LearnedMarker` in the rows. Vitest: [R9-S1], the edit part of [R9-S3]
+- [ ] 1.1 `api/vocabulary.ts`: type and check `practice` (absent reads as null), with unit tests for absent, null, a value and a malformed one; the fixture `{ correct: 1 }` becomes a valid value and the other existing list, page and e2e fixtures stay as they are and green; `ui/LearnedMarker` in the rows. Vitest: [R9-S1], the edit part of [R9-S3]
 - [ ] 1.2 "Practise" in the dictionary header with its states and hint; the Tab order of the modified R3-S1 (change the existing test and the e2e Tab order). Vitest: [R3-S1], [R6-S3], [R6-S4]
 - [ ] 1.3 `ui/Rail.tsx` `end: false`, the route with its role guard and the page shell (h1, back link, title bar). Vitest: [R6-S1], [R6-S2], [R6-S5]
 - [ ] 1.4 Playwright: [R9-S2] in `vocabulary.spec.ts`; the other tests of that file stay green
@@ -23,9 +23,9 @@ slice: the main agent starts it on GitHub Actions.
 
 ## 3. Questions and feedback (frontend/)
 
-- [ ] 3.1 The answer call; `ui/PracticeOptions`; both question kinds and the feedback. Vitest: [R7-S1], [R7-S2], [R7-S3], [R7-S4], [R7-S5], [R7-S7], [R7-S8], [R7-S9]
-- [ ] 3.2 Keys, held Enter and failures. Vitest: [R7-S6], [R7-S10], [R7-S11], [R7-S12], [R7-S13], [R7-S15], [R7-S19]
-- [ ] 3.3 Playwright (`practice.spec.ts`): [R7-S20]
+- [ ] 3.1 The answer call with response checking and its unit test for a 200 that is not a result; `ui/PracticeOptions`; both question kinds and the feedback. Vitest: [R7-S1], [R7-S2], [R7-S3], [R7-S4], [R7-S5], [R7-S7], [R7-S8], [R7-S9]
+- [ ] 3.2 Keys, held Enter and Space, failures and the skip line. Vitest: [R7-S10] (digits and where they are inert), [R7-S11], [R7-S12], [R7-S13], [R7-S15], [R7-S19]
+- [ ] 3.3 Playwright (`practice.spec.ts`): [R7-S20]; and what jsdom cannot prove: [R7-S6], [R7-S21], [R7-S22], Enter and Space on the options of [R7-S10], Enter in the input of [R7-S5], and the digits of [R7-S1] shown on desktop-chromium and absent on the phone projects
 
 ## 4. Summary and the end of a session (frontend/)
 
