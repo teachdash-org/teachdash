@@ -19,6 +19,10 @@ Decided in the unattended run:
 10. The researcher's proposal of a `workflow_dispatch` e2e run is rejected: the night rules forbid e2e before the merge.
 11. The student lesson page has the same gap against the tab bar: outside this change, follow-up issue.
 12. No screenshots: nothing looks different.
+13. The follow-up issue for the lesson page is #1137.
+14. A control that is not a field is skipped while the last input was a pointer (a flag set on `pointerdown`, cleared only by `keydown`); fields and `EditorPane` behave as today.
+15. A control in a sticky panel that is not yet stuck (side panel below 64rem) is left to the browser's own scroll; design.md names it as a known limit.
+16. The live check of the side panel is at 1000x700, and task 1.3 names the selector and how it is verified.
 
 Research angle (one, frontend): why the focused control is covered on phone-safari. Conclusion: the page is wrong and the test is right.
 
@@ -31,7 +35,7 @@ The e2e test of web-homework/R16-S4 fails on phone-safari on main (#1132; #1127 
 
 ## What Changes
 
-- On the student homework page every control focused by key or script, not only a field, is scrolled clear of the bar and the tab bar, if it is not clear already. Controls inside a sticky or fixed box are left alone.
+- On the student homework page every control focused by key, or by script after a key, not only a field, is scrolled clear of the bar and the tab bar, if it is not clear already. A tap or click scrolls nothing new. Controls inside a sticky or fixed box are left alone.
 - web-homework R16-S4 names fields, buttons and links.
 - The content editor behaves as before.
 
@@ -53,6 +57,6 @@ Proof before the merge is Vitest. phone-safari is proven only by the next run of
 
 ## Out of scope
 
-- The student lesson page, which has the same gap against the tab bar: follow-up issue filed by the orchestrator.
+- The student lesson page, which has the same gap against the tab bar: follow-up issue #1137.
 - The content editor.
 - Changes to the e2e test.
