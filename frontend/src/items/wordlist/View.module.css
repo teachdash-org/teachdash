@@ -1,0 +1,138 @@
+.view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-group);
+  container-type: inline-size;
+}
+
+.muted {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+/* The language line at the start, "Add all" at the end; both wrap on a narrow screen. */
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-button-gap);
+}
+
+.addAll {
+  margin-inline-start: auto;
+}
+
+/* The text of the list is student reading text; its buttons and badges keep their own sizes. */
+.muted,
+.status,
+.words,
+.wordsWithActions {
+  font-size: var(--text-reading);
+  line-height: var(--line-height-reading);
+}
+
+/* The result line, on the student's page only. One line is kept while it is empty, so an
+   answer moves no row. It stays in the flow, unlike the empty status regions of base.css. */
+.view > .status:empty,
+.status {
+  position: static;
+  min-block-size: calc(var(--text-reading) * var(--line-height-reading));
+}
+
+.words,
+.wordsWithActions {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Narrow: word, translation and the action stacked. */
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-adjacent);
+  padding-block: var(--space-group);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.row + .row {
+  border-block-start: var(--border-width) solid var(--color-divider);
+}
+
+.word {
+  font-weight: var(--weight-strong);
+}
+
+/* The button and the badge in one cell, as wide as the wider of the two and as high as a
+   button, whichever of them is shown. */
+.action {
+  display: grid;
+  align-self: flex-start;
+  justify-items: start;
+  align-items: center;
+  min-block-size: var(--control-height);
+}
+
+.action > * {
+  grid-area: 1 / 1;
+}
+
+/* The quiet button starts near its column's edge, as a badge does. Its baseline is the label's,
+   not the icon's, so "Add" stands on the line of the word. */
+.action button {
+  flex-wrap: wrap;
+  align-content: center;
+  align-items: baseline;
+  margin-inline-start: calc(-1 * var(--space-inline));
+}
+
+.action button > svg {
+  align-self: center;
+}
+
+/* The label stays by the icon; the width kept for "Adding…" follows it. */
+.action button > span {
+  justify-items: start;
+}
+
+/* The badge's wrapper takes the badge's own box, so its focus ring is even and rounded. */
+.mark {
+  display: flex;
+  border-radius: var(--radius);
+}
+
+.reserve {
+  visibility: hidden;
+}
+
+.reserveText::before {
+  content: attr(data-label);
+}
+
+/* Wide: one grid for all rows, so the columns line up whatever the action cell holds. */
+@container (min-width: 30rem) {
+  .words,
+  .wordsWithActions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: var(--space-group);
+  }
+
+  .wordsWithActions {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: subgrid;
+    grid-column: 1 / -1;
+    align-items: baseline;
+    /* a subgrid keeps its own gap unless told */
+    column-gap: var(--space-group);
+  }
+
+  .action {
+    align-self: baseline;
+  }
+}

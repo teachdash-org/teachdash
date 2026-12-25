@@ -51,7 +51,7 @@ test.each([
     // then it is the tenth entry (index 9), after Ordering, with the names of the catalogue
     expect(entry).toBe(sortEntry)
     expect(ITEM_TYPES.at(9)).toBe(sortEntry)
-    expect(ITEM_TYPES).toHaveLength(19)
+    expect(ITEM_TYPES).toHaveLength(20)
     expect(ITEM_TYPES.at(8)?.code).toBe('reorder')
     expect(sortEntry.names).toEqual({
       short: 'items.types.sort.short',

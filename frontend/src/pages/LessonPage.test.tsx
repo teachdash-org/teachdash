@@ -7034,8 +7034,16 @@ test('[web-homework/R1-S3] Unsaved work asks "Discard changes?" first', async ()
 
 test('[web-homework/R1-S5] Only items of the display-only types are disabled', async () => {
   // given one item of each display-only type and four others
-  const display = ['theory', 'image', 'audio', 'video', 'link', 'embed']
-  const others = ['wordlist', 'voice-recording', 'gap-fill', 'mystery-type']
+  const display = [
+    'theory',
+    'image',
+    'audio',
+    'video',
+    'link',
+    'embed',
+    'wordlist',
+  ]
+  const others = ['photo-answer', 'voice-recording', 'gap-fill', 'mystery-type']
   backend({
     [itemsOf('p1')]: () =>
       json(
@@ -7050,15 +7058,15 @@ test('[web-homework/R1-S5] Only items of the display-only types are disabled', a
 
   // when the teacher enters select mode
   await enterSelect()
-  await waitFor(() => expect(boxes()).toHaveLength(10))
+  await waitFor(() => expect(boxes()).toHaveLength(11))
 
-  // then the first six are natively disabled, each with its linked reason
+  // then the first seven are natively disabled, each with its linked reason
   const reason = 'Cannot be added: there is nothing to answer.'
   boxes().forEach((checkbox, index) => {
     const label = checkbox.closest('label')!
     const described = checkbox.getAttribute('aria-describedby')
-    expect(checkbox.disabled, String(index)).toBe(index < 6)
-    if (index < 6) {
+    expect(checkbox.disabled, String(index)).toBe(index < 7)
+    if (index < 7) {
       expect(document.getElementById(described!)!.textContent).toBe(reason)
       // pressing the row ticks nothing
       fireEvent.click(label)

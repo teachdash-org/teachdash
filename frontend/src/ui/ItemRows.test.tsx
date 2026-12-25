@@ -291,15 +291,23 @@ test('In select mode a row is a label of a checkbox, ticked by its text and fill
 })
 
 test('Only the rows of the display-only types are disabled, each with its reason', () => {
-  const material = ['theory', 'image', 'audio', 'video', 'link', 'embed']
-  const others = ['wordlist', 'voice-recording', 'gap-fill', 'no-such-type']
+  const material = [
+    'theory',
+    'image',
+    'audio',
+    'video',
+    'link',
+    'embed',
+    'wordlist',
+  ]
+  const others = ['photo-answer', 'voice-recording', 'gap-fill', 'no-such-type']
   render(
     <SelectHarness
       items={[...material, ...others].map((type) => item(type, type, {}))}
     />,
   )
   const rows = screen.getAllByRole('listitem')
-  expect(rows).toHaveLength(10)
+  expect(rows).toHaveLength(11)
   rows.forEach((row, index) => {
     const input = row.querySelector('input')!
     const describedBy = input.getAttribute('aria-describedby')

@@ -52,7 +52,7 @@ test.each([
     // then it is the eleventh entry (index 10), after Sorting into columns, which stays the tenth
     expect(entry).toBe(wordBoxEntry)
     expect(ITEM_TYPES.at(10)).toBe(wordBoxEntry)
-    expect(ITEM_TYPES).toHaveLength(19)
+    expect(ITEM_TYPES).toHaveLength(20)
     expect(ITEM_TYPES.at(9)?.code).toBe('sort')
     expect(ITEM_TYPES.map((item) => item.code)).toEqual([
       'theory',
@@ -74,6 +74,7 @@ test.each([
       'audio',
       'voice-recording',
       'photo-answer',
+      'wordlist',
     ])
 
     // and its names are the catalogue's keys and the texts of the language

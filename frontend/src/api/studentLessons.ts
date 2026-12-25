@@ -177,6 +177,37 @@ export async function deleteLessonAnswers(
   })
 }
 
+// The words of a word list to add to the student's dictionary: some stored words, or all.
+export type WordsToAdd = { words: string[] } | { all: true }
+
+// The words the answer names, both as stored in the list.
+export type AddedWords = { added: string[]; skipped: string[] }
+
+// A body without both lists throws, so it is never read as "nothing was added".
+export async function addWordlistWords(
+  courseId: string,
+  lessonId: string,
+  itemId: string,
+  body: WordsToAdd,
+): Promise<AddedWords> {
+  const response = await apiRequest(
+    `${base(courseId, lessonId)}/items/${encodeURIComponent(itemId)}/vocabulary`,
+    { method: 'POST', body },
+  )
+  const sent = (await response.json()) as unknown
+  if (
+    !isRecord(sent) ||
+    !Array.isArray(sent.added) ||
+    !Array.isArray(sent.skipped)
+  ) {
+    throw new Error('Response is not an add result')
+  }
+  return {
+    added: sent.added.filter(isRecord).map((entry) => text(entry.text)),
+    skipped: sent.skipped.filter(isRecord).map((entry) => text(entry.word)),
+  }
+}
+
 // The codes of a 400 by where they belong: the item's `answer` itself, and each unit
 // `answer[i]` or `mediaIds[i]` by its index (design.md decision 3; a photo answer's `mediaIds[i]`
 // is read exactly as `answer[i]`).

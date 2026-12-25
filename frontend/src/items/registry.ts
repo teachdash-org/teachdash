@@ -19,6 +19,7 @@ import { trueFalseEntry } from './true-false/entry'
 import { videoEntry } from './video/entry'
 import { voiceRecordingEntry } from './voice-recording/entry'
 import { wordBoxEntry } from './wordBox/entry'
+import { wordlistEntry } from './wordlist/entry'
 
 // The item type registry and the contract every item editor plugs into (web-content-items
 // R7, design.md decision 1). The picker lists the registered types; a row and the editor
@@ -83,6 +84,9 @@ type EntryCommon<P, C, A> = {
   // i18n keys, so #545 can move the texts into the catalogue; a `group` can be added later.
   names: { short: string; full: string; description: string }
   icon: IconName
+  // The picker offers the type only for a course with a target language. A stored item of
+  // the type is shown and edited in every course.
+  needsTargetLanguage?: boolean
   // The text of the item's row in the outline.
   outlineText: (payload: P) => string
   Editor: ComponentType<EditorProps<P>>
@@ -133,7 +137,7 @@ export type ItemTypeEntry<P = unknown, C = unknown, A = unknown> = EntryCommon<
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type AnyItemTypeEntry = ItemTypeEntry<any, any, any>
 
-// The application's registry, in the picker's order: Theory (#119), then Gap fill (#120), then List choice (#464), then Matching (#465), then Test (#466), then Number answer (#467), then Written answer (#468), then True or false (#469), then Ordering (#470), then Sorting into columns (#471), then Gap fill with a word box (#472), then Video (#475), then Link (#474), then Embed (#547), then Picture labels (#473), then Image (#477), then Audio (#478), then Voice recording (#479), then Photo answer (#480).
+// The application's registry, in the picker's order: Theory (#119), then Gap fill (#120), then List choice (#464), then Matching (#465), then Test (#466), then Number answer (#467), then Written answer (#468), then True or false (#469), then Ordering (#470), then Sorting into columns (#471), then Gap fill with a word box (#472), then Video (#475), then Link (#474), then Embed (#547), then Picture labels (#473), then Image (#477), then Audio (#478), then Voice recording (#479), then Photo answer (#480), then Word list (#500).
 export const ITEM_TYPES: readonly AnyItemTypeEntry[] = [
   theoryEntry,
   gapFillEntry,
@@ -154,6 +158,7 @@ export const ITEM_TYPES: readonly AnyItemTypeEntry[] = [
   audioEntry,
   voiceRecordingEntry,
   photoAnswerEntry,
+  wordlistEntry,
 ]
 
 // The registry the picker, the rows and the editor pane read; a component test gives a stub.

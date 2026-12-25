@@ -45,7 +45,7 @@ test.each([
 
     // then it is the eighteenth entry (the nineteenth, Photo answer, follows), with the catalogue's names and icon
     expect(entry).toBe(voiceRecordingEntry)
-    expect(ITEM_TYPES).toHaveLength(19)
+    expect(ITEM_TYPES).toHaveLength(20)
     expect(ITEM_TYPES[17]).toBe(voiceRecordingEntry)
     expect(entry?.names).toEqual({
       short: 'items.types.voiceRecording.short',

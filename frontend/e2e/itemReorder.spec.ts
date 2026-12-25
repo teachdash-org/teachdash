@@ -39,13 +39,15 @@ async function setup(
   baseURL: string | undefined,
   lang: Lang = 'en',
   width = phone ? 360 : 1280,
+  // `null`: a course with no target language, for any UI language.
+  targetLanguage: string | null = lang === 'ru' ? null : 'en',
 ) {
   await createTeacherAndLoginInUi(page, playwright, baseURL, 'Anna')
   if (lang === 'ru') await chooseLanguage(page, 'ru')
   const course = await post(page, 'teacher/courses', {
     title: 'English B1',
     instructionLanguage: lang === 'ru' ? 'ru' : 'en',
-    targetLanguage: lang === 'ru' ? null : 'en',
+    targetLanguage,
   })
   const lessons = `teacher/courses/${course.id}/lessons`
   const lesson = await post(page, lessons, { title: 'Greetings' })
@@ -476,7 +478,7 @@ for (const lang of ['en', 'ru'] as const) {
     baseURL,
   }) => {
     // given the lesson page, at 1280 and at 360 CSS px
-    const lesson = await setup(page, playwright, baseURL, lang, 1280)
+    const lesson = await setup(page, playwright, baseURL, lang, 1280, null)
     const t = copy(lang).items
 
     for (const width of phone ? [360] : [1280, 360]) {

@@ -275,6 +275,7 @@ function LessonView({
   const [course, setCourse] = useState<{
     title?: string
     language?: string
+    hasTargetLanguage?: boolean
     failed: boolean
   }>()
   const [lessons, setLessons] = useState<ListedLesson[]>()
@@ -460,6 +461,7 @@ function LessonView({
             language:
               courseResult.value.targetLanguage ??
               courseResult.value.instructionLanguage,
+            hasTargetLanguage: Boolean(courseResult.value.targetLanguage),
             failed: false,
           }
         : { failed: true },
@@ -3666,6 +3668,7 @@ function LessonView({
                                   }
                                 }}
                                 {...pickers.propsFor(part.id)}
+                                hasTargetLanguage={course?.hasTargetLanguage}
                                 onOpenChange={(open) => {
                                   // A running item request or part move holds the page: a
                                   // picker does not open meanwhile (R3-S10, R3-S26).
