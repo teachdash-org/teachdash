@@ -206,6 +206,11 @@ spec delta.
 - D42 (code F6). `DiscardChangesDialog` moves unchanged from `src/pages` to `src/ui`; three existing
   tests change their import path only.
 
+- D43 (code review round 2, F8, low). A row `h2` or comment control that gets focus from a re-read
+  can still end out of view when another row is kept in place. It is the same class as F4, so by
+  the re-review rule it is not fixed in another round here: the root cause is a comment on #580,
+  the next change of the same page.
+
 ### Overlap check (2026-12-25)
 
 Open pull requests 1095, 1094, 1093, 1091, 1062 and 1045 touch `web-homework`,

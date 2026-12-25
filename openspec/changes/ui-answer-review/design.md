@@ -44,7 +44,7 @@ D numbers are those of the proposal's Clarifications, where each is stated in fu
 | D29 | A removed row without focus or draft goes without a message | nothing of the teacher's is lost |
 | D30 | Any focused row control a re-read removes passes focus on in its row | R10: never `<body>` |
 
-D19 to D42 are decided by the main agent on the engineer's delegation.
+D19 to D43 are decided by the main agent on the engineer's delegation.
 
 ### Loader and writes
 
@@ -379,6 +379,7 @@ Run and expected to pass unchanged (edit only if one fails, and name it in the P
 - With 200 entries the list is long on a phone; a "Show all" can be added later.
 - The list covers this course only (`answers` R14); other courses would need backend work.
 - Browser Back drops unsaved text (#666).
+- A row heading focused by a re-read can end out of view on a long page (D43, #580).
 
 ## Migration Plan
 
