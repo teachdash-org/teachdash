@@ -694,13 +694,13 @@ test.each([['stays'], ['moves']])(
 )
 
 test.each([
-  ['saved', noContent, 'elsewhere'],
-  ['saved', noContent, 'on "Try again"'],
-  ['changed', () => problem(409, 'ANSWER_CHANGED'), 'elsewhere'],
-  ['gone', () => problem(404, 'NOT_FOUND'), 'elsewhere'],
-] as [string, Route, string][])(
-  '[web-course-students/R7-S9] A later read ends the reload alert: %s, focus %#, %s',
-  async (after, answer, focus) => {
+  ['saved', 'elsewhere', noContent],
+  ['saved', 'on "Try again"', noContent],
+  ['changed', 'elsewhere', () => problem(409, 'ANSWER_CHANGED')],
+  ['gone', 'elsewhere', () => problem(404, 'NOT_FOUND')],
+] as [string, string, Route][])(
+  '[web-course-students/R7-S9] A later read ends the reload alert: %s, focus %s',
+  async (after, focus, answer) => {
     const later = held()
     backend({ [put('i1')]: answer, [put('i2')]: noContent })
     await open()
