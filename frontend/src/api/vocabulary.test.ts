@@ -275,6 +275,14 @@ test.each<[string, unknown]>([
     'a rejected line without a number',
     { added: [], skipped: [], rejected: [{ field: 'line', code: 'X' }] },
   ],
+  [
+    'a rejected line whose field is not a string',
+    { added: [], skipped: [], rejected: [{ line: 1, code: 'X' }] },
+  ],
+  [
+    'a rejected line whose code is not a string',
+    { added: [], skipped: [], rejected: [{ line: 1, field: 'line', code: 2 }] },
+  ],
 ])('importWords rejects a body with %s', async (_name, body) => {
   fetchMock.mockResolvedValueOnce(Response.json(body))
 

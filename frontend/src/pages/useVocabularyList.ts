@@ -401,19 +401,24 @@ export function useVocabularyList<Item extends { id: string }>(
     },
     // After an import with nothing rejected: page 1 of the same search. A change of page is
     // this page's own, as the past-the-end replace: not announced, and no view change that
-    // would clear the message of the write. Either way one request is sent.
+    // would clear the message of the write. It starts from the current URL, not the one of
+    // the submit: a Back during the request keeps its search. Either way one request is sent.
     reloadFirstPage() {
       if (!mounted.current) {
         return
       }
       setReloading(true)
+      // A pager read still waiting is replaced by this one, which announces no page.
+      if (announce.current === 'page') {
+        announce.current = false
+      }
       if (viewRef.current.page === 1) {
         void load()
         return
       }
       ownChange.current = true
       pastEnd.current = true
-      setSearchParams(
+      setParamsRef.current(
         (previous) => {
           const params = new URLSearchParams(previous)
           params.delete('page')

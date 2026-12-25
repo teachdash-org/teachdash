@@ -3219,6 +3219,12 @@ async function send() {
   })
 }
 
+// Sent from the primary: jsdom leaves focus on a button it disables, so only the dialog
+// takes it to the text field.
+async function sendWithPrimary() {
+  await act(async () => press(importPrimary()))
+}
+
 // The page over one row with the dialog open and two lines in it.
 async function openFilledImport(
   routes: Record<string, Handler>,
@@ -3278,6 +3284,89 @@ test('[web-vocabulary/R10-S6] Nothing rejected closes the dialog and shows page 
   ])
   expect(said.join('|')).not.toContain('Page 1 of')
   expect(pageMessages()).toEqual([message])
+  observer.disconnect()
+})
+
+test('[web-vocabulary/R10-S6] After a Back during the import, page 1 keeps the search of the URL', async () => {
+  // given an import sent from page 2 of a search, its answer held
+  const gate = held()
+  const rows = Array.from({ length: 25 }, (_, index) =>
+    entry(String(index), { text: `ab-${index}` }),
+  )
+  backend(searchable(rows), {
+    'student/courses': coursesAre(ENGLISH),
+    [IMPORT]: () => gate.promise.then(() => answer(2)),
+  })
+  open('/student/vocabulary?q=b&page=2')
+  await screen.findByText('ab-20')
+  await go('/student/vocabulary?q=a&page=2')
+  await pause()
+  await openImport()
+  enterText('apple - яблоко')
+  await send()
+
+  // when Back is pressed and the answer arrives after it
+  await go(-1)
+  expect(here()).toBe('/student/vocabulary?q=b&page=2|POP')
+  await act(async () => gate.release())
+
+  // then
+  await pause()
+  expect(here()).toBe('/student/vocabulary?q=b|REPLACE')
+  expect(searchBox().value).toBe('b')
+  const last = listRequests().at(-1)!
+  expect([last.get('q'), last.get('page')]).toEqual(['b', '0'])
+})
+
+test('[web-vocabulary/R10-S6] A page read still waiting is not announced as page 1', async () => {
+  // given "Next page" pressed and its read held
+  const gate = held()
+  let holding = false
+  const list = searchable(entries(45))
+  backend(
+    async (params) => {
+      if (holding) {
+        await gate.promise
+      }
+      return list(params)
+    },
+    {
+      'student/courses': coursesAre(ENGLISH),
+      [IMPORT]: () => answer(2),
+    },
+  )
+  open()
+  await screen.findByText('word-01')
+  holding = true
+  await act(async () => press(pagerButton('next')))
+  await openImport()
+  enterText('apple - яблоко')
+  const said: string[] = []
+  const observer = new MutationObserver(() => {
+    said.push(
+      ...(Array.from(
+        main().querySelectorAll('[role="status"]'),
+        flat,
+      ) as string[]),
+    )
+  })
+  observer.observe(main(), {
+    childList: true,
+    characterData: true,
+    subtree: true,
+  })
+
+  // when
+  await send()
+  await act(async () => gate.release())
+  await pause()
+
+  // then
+  expect(here()).toBe('/student/vocabulary|REPLACE')
+  expect(listRequests().at(-1)!.get('page')).toBe('0')
+  expect(screen.getByText('word-01')).toBeTruthy()
+  expect(said.join('|')).toContain('2 words added.')
+  expect(said.join('|')).not.toContain('Page 1 of')
   observer.disconnect()
 })
 
@@ -3371,7 +3460,7 @@ test('[web-vocabulary/R10-S8] A partial result keeps only the rejected lines', a
   const before = listRequests().length
 
   // when
-  await send()
+  await sendWithPrimary()
 
   // then
   expect(dialog().open).toBe(true)
@@ -3581,7 +3670,7 @@ test('[web-vocabulary/R10-S14] A refused field is marked by its code', async () 
     await openFilledImport({ [IMPORT]: () => invalid(['text', code]) })
 
     // when
-    await send()
+    await sendWithPrimary()
 
     // then
     expect(document.activeElement, code).toBe(importText())
