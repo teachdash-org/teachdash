@@ -194,7 +194,7 @@ The head of a saved item SHALL end with the checkbox "Hidden from students", tic
 - **GIVEN** select mode with two gap-fill items ticked, "Selected: 2", in a part that shows the reload alert of R3-S12, and the first of them hidden in another tab
 - **WHEN** the teacher presses that part's "Try again" and the list answers
 - **THEN** the first row is disabled and unticked with the reason of R23-S30, and the count reads "Selected: 1"
-- **AND** the dialog of "Add to homework" then lists and sends the second item only
+- **AND** the dialog of "Add to homework" then sends the second item only
 
 #### Scenario: web-content-items/R23-S32 A failure for a left item whose list no longer holds it removes its row
 - **GIVEN** the items A, B and C, A selected with its `PUT` held, A deleted in another tab, and B chosen meanwhile
@@ -212,8 +212,8 @@ The checkbox, the badge and their messages SHALL be in English and Russian, fit 
 - **AND** the announcements are «Элемент скрыт от учеников.» and «Элемент больше не скрыт.», the alerts «Этот элемент входит в незавершённое домашнее задание, поэтому скрыть его нельзя. Его можно будет скрыть, когда задание будет завершено.» (U+00A0 after the first «в») and «Что-то пошло не так. Попробуйте ещё раз.», and the reason in select mode «Нельзя добавить: элемент скрыт от учеников.»
 
 #### Scenario: web-content-items/R24-S2 A hidden item fits a phone
-- **GIVEN** hidden items with a 200-character title with no spaces and a long text, in `en` and in `ru`
-- **WHEN** the outline, the editor view (also while the call is held and with the alert of R23-S13) and select mode are shown 360 and 320 CSS px wide
+- **GIVEN** hidden items and one item that is not hidden, each with a 200-character title with no spaces and a long text, in `en` and in `ru`
+- **WHEN** the outline, the editor view (also while the call is held and with the alert of R23-S13 on the item that is not hidden) and select mode are shown 360 and 320 CSS px wide
 - **THEN** the page has no horizontal scroll, the badges and the label are shown in full inside their row or head and not clipped, the title and the texts wrap, the badges' words wrap when they do not fit, and no control overlaps another
 - **AND** the row badge stands on its own line under the type and the text, no wider than that space
 - **AND** the hit target of the checkbox is at least 24 by 24 CSS px

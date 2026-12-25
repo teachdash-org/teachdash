@@ -2,13 +2,13 @@
 
 ## Clarifications
 
-Unattended run. The engineer delegated the gates and the questions of this issue to the main agent. Decisions 1-11 and D12-D38 below are all **decided by the main agent on the engineer's delegation**. D25-D38 win over earlier text.
+Unattended run. The engineer delegated the gates and the questions of this issue to the main agent. Decisions 1-11 and D12-D41 below are all **decided by the main agent on the engineer's delegation** (D40 and D41 by the orchestrator in the same run). D25-D41 win over earlier text.
 
 **Engineer must look:**
 
 - There is no marker in the lesson tree, although the issue asks for one. The tree lists lessons and parts only, no items (decision 8).
 - The badge is text only, which departs from design-code Badge ("Icon + word") (D29). The row proposed for the icon table, not added: "| eye-off | `M2.5 10s2.8-5 7.5-5 7.5 5 7.5 5-2.8 5-7.5 5-7.5-5-7.5-5z` + circle cx 10 cy 10 r 2.25 + `M3.5 16.5l13-13` |".
-- Existing tests change (D30): the Tab walk of `[web-content-items/R8-S1]` gains the checkbox; `[web-homework/R1-S3]` and `[web-homework/R1-S11]` count checkboxes in the item rows only, still zero.
+- Existing tests change (D30): the Tab walk of `[web-content-items/R8-S1]` gains the checkbox; `[web-homework/R1-S3]` and `[web-homework/R1-S11]` count checkboxes in the item rows only, still zero. Five more changed for the same new checkbox (D41).
 
 1. Q1: a checkbox "Hidden from students" under the editor head, outside the Save form. None on a local draft or on an item that is gone.
 2. Q2: it saves at once with its own call under the page's item guard. The input stays enabled and shows "Saving…"; the marker follows the server's answer, not the click. After a network or 5xx failure the list is read again. A fast double press sends no crossed requests; the last state the server confirmed wins.
@@ -57,6 +57,12 @@ On the critique, round 1 (orchestrator, unattended run):
 - D36 (F8, corrected). Only a `new` homework can be deleted (web-homework R4, R5), so the text does not ask to delete it: "This item is in a homework that is not completed, so it cannot be hidden. You can hide it once the homework is completed." / «Этот элемент входит в незавершённое домашнее задание, поэтому скрыть его нельзя. Его можно будет скрыть, когда задание будет завершено.» (U+00A0 after the first «в»).
 - D37 (F9). `web-homework` R1 is MODIFIED: one clause (a hidden item is disabled too, web-content-items R23) and the title of R1-S5; the scenario's steps stay. The title stays as it is after all: `openspec validate` refuses a renamed scenario in a MODIFIED block.
 - D38 (F10). The refusal text of `ITEM_TEACHER_ONLY` is not part of this change: follow-up issue #1092, milestone 14.
+
+In the code phase (unattended run):
+
+- D39 (reviewer-1 F1, decided by the main agent on the engineer's delegation). An approved THEN is corrected: R23-S31 said the "Add to homework" dialog "lists and sends the second item only", but the dialog lists no items (web-homework R2). It now says "sends the second item only"; the test asserts that the `itemIds` of the `POST` hold exactly that item.
+- D40 (reviewer-4 F8). R24-S2 asked for the alert of R23-S13 with hidden items only, but that alert comes from hiding an item that is not hidden. The GIVEN and WHEN now name such an item; the THEN is unchanged.
+- D41 (reviewer-2 F4). The new head checkbox also changes these existing tests, with no weaker assertion and no changed THEN (checked by a fresh `reviewer`): `[web-content-items/R1-S22]` in `items.spec.ts` (one more control in the list), `[web-content-items/R7-S3]` in `ItemEditor.test.tsx`, `[web-homework/R3-S9]` in `HomeworkDialog.test.tsx`, `[web-content-items/R11-S5]` in `items/gapFill/View.test.tsx`, and the badge test of slice 1 in `EditorPane.test.tsx`.
 
 Research angles (agreed by the main agent on the delegation):
 
