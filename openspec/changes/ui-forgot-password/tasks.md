@@ -21,8 +21,8 @@ Slice run: Vitest for `App`, `languageSwitch` and the copy tests, then targeted 
 
 ## 3. Checks of the whole change
 
-- [ ] 3.1 Merge `origin/main` with a plain merge commit (no rebase, no force-push), before the full runs, the final shots and the PR-level reviews
-- [ ] 3.2 Full Vitest through `lockf -k /tmp/teachdash-unit.lock` (`VITEST_MAX_WORKERS=4`); the test-runner runs the full suite on desktop-chromium, phone-chrome and phone-safari through `lockf -k /tmp/teachdash-e2e.lock` in the background
+- [x] 3.1 Merge `origin/main` with a plain merge commit (no rebase, no force-push), before the full runs, the final shots and the PR-level reviews
+- [x] 3.2 Full Vitest through `lockf -k /tmp/teachdash-unit.lock` (`VITEST_MAX_WORKERS=4`); the test-runner runs the full suite on desktop-chromium, phone-chrome and phone-safari through `lockf -k /tmp/teachdash-e2e.lock` in the background
 - [ ] 3.3 Final shots of the shot list (`design.md`), by `.agents/zshots.md`
 - [ ] 3.4 PR "Live check" block from the live-check items, with the dev reset-link note, with `scripts/flow/pr-block live-check`
 - [ ] 3.5 PR-level reviews, in parallel: the `code-gate-reviewer` (the whole diff) and the `visual-reviewer` (the shots and live-check items)
