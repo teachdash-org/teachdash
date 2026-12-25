@@ -73,10 +73,10 @@ before the first group. Each slice aims at an agent context under about 150k.
 
 ## 4. End to end, Russian, phones, keyboard (R7-S12, R10)
 
-- [ ] 4.1 Playwright against the real backend: R7-S12 (voice, photo, free text; reuse
+- [x] 4.1 Playwright against the real backend: R7-S12 (voice, photo, free text; reuse
   `voiceRecordingSetup.ts` and `photoAnswerSetup.ts`), R10-S1 (with `page.route` for failures).
-- [ ] 4.2 Playwright on the three projects: R10-S2, R10-S3, R10-S4; fix what they find.
-- [ ] 4.3 Working shots of design.md "Shot list" (all seven items; forced states through
+- [x] 4.2 Playwright on the three projects: R10-S2, R10-S3, R10-S4; fix what they find.
+- [x] 4.3 Working shots of design.md "Shot list" (all seven items; forced states through
   `page.route`) by `.agents/zshots.md`; fix what the look shows.
   Run lint, format check, unit tests, build, `scripts/check-scenario-coverage.sh --strict` and
   `answerReview` on `desktop-chromium`, then on `phone-chrome` and `phone-safari` once.
