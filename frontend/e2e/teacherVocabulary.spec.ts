@@ -305,7 +305,12 @@ test('[web-vocabulary/R5-S27] Add, edit and delete against the real backend', as
     fill(en.teacherVocabulary.empty, { name: seed.studentName }),
   )
   const row = page.getByRole('row').filter({ hasText: 'Ёлка' })
-  await page.goto(`/teacher/students/${seed.studentId}/vocabulary`)
+  await page.goto('/teacher/students')
+  await page
+    .getByRole('link', {
+      name: fill(en.students.dictionary.aria, { name: seed.studentName }),
+    })
+    .click()
   await expect(empty).toBeVisible()
 
   // when the word is added
@@ -351,4 +356,58 @@ test('[web-vocabulary/R5-S27] Add, edit and delete against the real backend', as
   await page.getByRole('button', { name: en.vocabulary.delete.confirm }).click()
   await expect(empty).toBeVisible()
   await expect(row).toHaveCount(0)
+})
+
+test('[web-teacher-students/R7-S2] The Dictionary link opens the dictionary', async ({
+  page,
+  context,
+  playwright,
+  baseURL,
+}) => {
+  // given the students page
+  const seed = await asTeacher(page, playwright, baseURL, 'Anna Smith')
+  await page.goto('/teacher/students')
+  const link = page.getByRole('link', {
+    name: fill(en.students.dictionary.aria, { name: 'Anna Smith' }),
+  })
+  const title = page.getByRole('heading', {
+    level: 1,
+    name: fill(en.teacherVocabulary.title, { name: 'Anna Smith' }),
+  })
+  await expect(link).toBeVisible()
+  await page.evaluate(() => Object.assign(window, { notReloaded: true }))
+
+  // when the teacher activates the link
+  await link.focus()
+  await page.keyboard.press('Enter')
+
+  // then her dictionary opens without a reload, its heading focused
+  const address = `/teacher/students/${seed.studentId}/vocabulary`
+  await expect(page).toHaveURL(new RegExp(`${address}$`))
+  await expect(title).toBeFocused()
+  expect(await page.evaluate(() => 'notReloaded' in window), 'no reload').toBe(
+    true,
+  )
+  // and the link hands the name over in the router state
+  expect(
+    await page.evaluate(
+      () =>
+        (window.history.state as { usr: { studentName?: string } }).usr
+          .studentName,
+    ),
+  ).toBe('Anna Smith')
+
+  // and Back returns to the list
+  await page.goBack()
+  await expect(page).toHaveURL(/\/teacher\/students$/)
+  await expect(link).toBeVisible()
+
+  // and in a second run a Ctrl or Meta click opens a new tab and the list stays
+  const opened = context.waitForEvent('page')
+  await link.click({ modifiers: ['ControlOrMeta'] })
+  const tab = await opened
+  await expect(tab).toHaveURL(new RegExp(`${address}$`))
+  await expect(page).toHaveURL(/\/teacher\/students$/)
+  await expect(link).toBeVisible()
+  await tab.close()
 })

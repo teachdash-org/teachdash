@@ -8,8 +8,8 @@ One pass: tests and code together (`openspec/config.yaml`). Every test carries "
 
 ## 2. The row link (frontend/)
 
-- [ ] 2.1 `ButtonLink` `rowAction`, the "Dictionary" link in `StudentsPage.tsx`, its strings. Vitest: [web-teacher-students/R7-S1], [web-teacher-students/R7-S4]. Playwright (`e2e/students.spec.ts`): [web-teacher-students/R7-S3], [web-teacher-students/R7-S5]
-- [ ] 2.2 Change the existing tests of `design.md` "Changed existing tests", dropping no assertion: `students.spec.ts` (R2-S1, R5-S13), `studentsHomework.spec.ts` (R17-S1, R17-S5, R18-S2, R18-S3, R18-S4, R18-S5), `StudentsHomework.test.tsx` (R17-S2, R17-S3, R18-S1). The [web-teacher-students/R3-S2] tests pass unchanged
+- [x] 2.1 `ButtonLink` `rowAction`, the "Dictionary" link in `StudentsPage.tsx`, its strings. Vitest: [web-teacher-students/R7-S1], [web-teacher-students/R7-S4]. Playwright (`e2e/students.spec.ts`): [web-teacher-students/R7-S3], [web-teacher-students/R7-S5]
+- [x] 2.2 Change the existing tests of `design.md` "Changed existing tests", dropping no assertion: `students.spec.ts` (R2-S1, R5-S13), `studentsHomework.spec.ts` (R17-S1, R17-S5, R18-S2, R18-S3, R18-S4, R18-S5), `StudentsHomework.test.tsx` (R17-S2, R17-S3, R18-S1). The [web-teacher-students/R3-S2] tests pass unchanged
 
 ## 3. The page and its list (frontend/)
 
@@ -23,7 +23,7 @@ One pass: tests and code together (`openspec/config.yaml`). Every test carries "
 
 ## 5. Checks of the whole change
 
-- [ ] 5.1 Targeted Playwright on the 3 projects: `students`, `studentsHomework`, `studentsJoinLink`, `teacherVocabulary`, `vocabulary`, `practice`; lint, build and coverage
+- [x] 5.1 Targeted Playwright on the 3 projects: `students`, `studentsHomework`, `studentsJoinLink`, `teacherVocabulary`, `vocabulary`, `practice`; lint, build and coverage
 - [ ] 5.2 Shots of the shot list, the PR "Live check" block, and the `design-code.md` text of `design.md` in the PR block "Decisions to check"
 
 ## Workflow follow-up

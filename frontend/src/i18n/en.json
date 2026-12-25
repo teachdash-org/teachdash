@@ -383,6 +383,10 @@
     "empty": "No students yet. Use the button above to add the first one.",
     "loadFailed": "The students could not be loaded.",
     "justAdded": "Just added",
+    "dictionary": {
+      "label": "Dictionary",
+      "aria": "Dictionary: {{name}}"
+    },
     "create": {
       "title": "Add a student",
       "name": "Name",
