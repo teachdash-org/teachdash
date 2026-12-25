@@ -1,7 +1,11 @@
 package com.teachdash.llm;
 
 import static com.teachdash.llm.support.LlmTestData.LONGER_THAN_READ_TIMEOUT;
+import static com.teachdash.llm.support.LlmTestData.READ_TIMEOUT;
+import static com.teachdash.llm.support.LlmTestData.REQUEST_ARRIVES_READ_TIMEOUT;
+import static com.teachdash.llm.support.LlmTestData.SHORT_READ_TIMEOUT;
 import static com.teachdash.llm.support.LlmTestData.properties;
+import static com.teachdash.llm.support.LlmTestData.withReadTimeout;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -52,6 +56,11 @@ class LlmUsageRecordTest extends LlmUsageTestBase {
 
 	private MeteredLlmClient meteredAdapter(StubLlmServer stub) {
 		LlmProperties properties = properties(stub.baseUrl() + "/v1");
+		return metered(adapter(properties), properties, usageService);
+	}
+
+	private MeteredLlmClient meteredAdapter(StubLlmServer stub, Duration readTimeout) {
+		LlmProperties properties = withReadTimeout(properties(stub.baseUrl() + "/v1"), readTimeout);
 		return metered(adapter(properties), properties, usageService);
 	}
 
@@ -156,7 +165,8 @@ class LlmUsageRecordTest extends LlmUsageTestBase {
 			List<Outcome> outcomes = new ArrayList<>();
 			List<List<String>> written = new ArrayList<>();
 			for (StubLlmServer stub : List.of(slow, down, blank)) {
-				outcomes.add(call(meteredAdapter(stub), requestFor(teacherA, notBad)));
+				Duration readTimeout = stub == slow ? REQUEST_ARRIVES_READ_TIMEOUT : READ_TIMEOUT;
+				outcomes.add(call(meteredAdapter(stub, readTimeout), requestFor(teacherA, notBad)));
 				written.add(tokensOfRows());
 				jdbc.sql("delete from llm_usage").update();
 			}
@@ -221,7 +231,7 @@ class LlmUsageRecordTest extends LlmUsageTestBase {
 			noUsage.reply(Reply.completionWithoutUsage("Hello"));
 			List<MeteredLlmClient> clients = List.of(
 					metered(adapter(unconfigured), unconfigured, usageService),
-					meteredAdapter(slow),
+					meteredAdapter(slow, SHORT_READ_TIMEOUT),
 					meteredAdapter(down),
 					meteredAdapter(noUsage));
 

@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.net.SocketTimeoutException;
 import java.net.http.HttpClient;
 import java.net.http.HttpTimeoutException;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.LinkedHashMap;
@@ -124,6 +125,7 @@ public class HttpLlmClient implements LlmClient {
 	private Reported send(LlmRequest request, String feature) {
 		String body = body(request);
 		String text;
+		long startNanos = System.nanoTime();
 		try {
 			text = restClient.post()
 					.uri(properties.baseUrl().replaceFirst("/$", "") + "/chat/completions")
@@ -139,7 +141,10 @@ public class HttpLlmClient implements LlmClient {
 		catch (ResourceAccessException e) {
 			throw new LlmFailure(isTimeout(e), null, e);
 		}
-		catch (RestClientException | IllegalArgumentException e) {
+		catch (RestClientException e) {
+			throw new LlmFailure(reachedReadTimeout(startNanos), null, e);
+		}
+		catch (IllegalArgumentException e) {
 			throw new LlmFailure(false, null, e);
 		}
 		try {
@@ -170,6 +175,12 @@ public class HttpLlmClient implements LlmClient {
 		catch (JacksonException e) {
 			throw new LlmFailure(false, 200, e);
 		}
+	}
+
+	// A read timeout after the headers has no exception type of its own, only the elapsed time tells it.
+	private boolean reachedReadTimeout(long startNanos) {
+		Duration elapsed = Duration.ofNanos(System.nanoTime() - startNanos);
+		return elapsed.toMillis() >= properties.readTimeout().toMillis();
 	}
 
 	private String body(LlmRequest request) {
