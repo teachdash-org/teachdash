@@ -4,7 +4,7 @@
 
 ### Requirement: R5 The result view shows the marks and the right answers
 
-An answered item SHALL show its result once as an icon and a word (correct, wrong, waiting for the teacher). Gap fill, and each type whose result requirement says so, SHALL give the student no rows but mark each unit in place (R5-S2). Any other type shows its `AnswerResult` under the word, as the teacher's results page does for every type. `marks` null or misaligned give no mark or row; `itemChanged` adds a note and gives neither. An edited answer adds a "previous answer" line (R5-S6).
+An answered item SHALL show its result once as an icon and a word. Gap fill, and types whose result requirement says so, mark each unit in place; other types and the teacher's page draw `AnswerResult` rows. Null or misaligned `marks`, or `itemChanged` (with a note), give neither. A result mark, unlike the error mark of R4, shows only while its unit holds the checked value with no error, and never on a partial result. An edit adds a "previous answer" line.
 
 #### Scenario: web-student-content/R5-S1 The three results are an icon and a word
 - **GIVEN** answers entries with the result `correct`, `wrong` and `unchecked` for three items of a test registry whose entries have an `AnswerResult` (a component test; gap fill never has `unchecked`)
@@ -18,13 +18,14 @@ An answered item SHALL show its result once as an icon and a word (correct, wron
 - **THEN** under the item result "Not correct" there is no list "Result per gap"; in the text, the input "Gap 1" is marked correct (a `--border-width-strong` `--color-success-text` border, the `--color-success-background` fill, and after it the `right` icon at `--icon-size-small`, `aria-hidden`) and "Gap 2" is marked wrong (the same with the danger tokens and the `wrong` icon)
 - **AND** directly after the icon of "Gap 2", and before the next word of the text, stands "Right answer: mat or rug" (Russian «Правильный ответ: mat or rug») muted at `--text-base`; nothing of the kind follows "Gap 1"; in the second run the empty input is marked wrong and followed by its right answer
 - **AND** marking moves no typed text inside an input
-- **AND** the `AnswerResult` of gap fill, drawn by the teacher's results page (a component test over `content`, `answer`, `marks`, `acceptedAnswers` and `lang`), is still an ordered list named "Result per gap" («Результат по пропускам») with a row for every gap, whatever the item result: the mark icon at `--icon-size-small`, the hidden word, "Gap n" in weight 600 and the answer sent in the content `lang`; a wrong row adds the muted line "Right answer: mat or rug", a correct row adds none, and an empty sent answer shows the label alone, with its right answer when wrong
+- **AND** the `AnswerResult` of gap fill, drawn by the teacher's results page (a component test over `content`, `answer`, `marks`, `acceptedAnswers` and `lang`), is still an ordered list named "Result per gap" («Результат по пропускам») with a row for every gap, whatever the item result: the mark icon at `--icon-size-small`, the hidden word "Correct" or "Not correct", "Gap n" in weight 600 and the answer sent in the content `lang`; a wrong row adds the muted line "Right answer: mat or rug", a correct row adds none, and an empty sent answer shows the label alone, with its right answer when wrong, and no row is a tab stop
+- **AND** with a hover pointer, an input under the pointer keeps its success or danger border colour (computed style)
 
 #### Scenario: web-student-content/R5-S3 The right answers of a gap are listed in the content language
 - **GIVEN** a wrong gap with `acceptedAnswers` `[["котёнок", "кот", "кошка"]]` in a course whose content language is `ru` with the UI language `en`, and in a second run one accepted answer, and in a third run an accepted answer of 200 characters without spaces at 360 CSS px
 - **WHEN** the result is shown, on the lesson page and by the `AnswerResult` of the teacher's results page
 - **THEN** both read "Right answer: котёнок, кот или кошка" (the list joined by `Intl.ListFormat` of the content language, type disjunction, in a span with `lang="ru"`), the second run "Right answer: кот", and the third wraps without a horizontal scroll
-- **AND** the answers are never clipped or ended with an ellipsis, and a correct gap shows no right answer
+- **AND** the answers are never clipped or ended with an ellipsis, they are shown as plain text, and a correct gap shows no right answer
 - **AND** a wrong gap, dropdown gap or word-box gap whose accepted list is empty is marked wrong with no right-answer text
 
 #### Scenario: web-student-content/R5-S4 Units that do not line up, or marks that are null, show the item result alone
@@ -103,10 +104,11 @@ An answered item SHALL show its result once as an icon and a word (correct, wron
 - **AND** in the second run the inputs are disabled and dimmed, each still has its mark, and the icons and the right answer are not dimmed
 
 #### Scenario: web-student-content/R5-S16 What a screen reader gets from a mark
-- **GIVEN** the item of R5-S2, in `en` and in `ru`
+- **GIVEN** the item of R5-S2, in `en` and in `ru`, in a course whose content language is the other of the two
 - **WHEN** the inputs are read by their accessible name and description
 - **THEN** the names are "Gap 1" and "Gap 2" (Russian «Пропуск 1», «Пропуск 2»), as without marks; the description of "Gap 1" is "Correct" («Верно») and that of "Gap 2" is "Not correct" («Неверно») followed by "Right answer: mat or rug"
 - **AND** no input has `aria-invalid`, the icons are `aria-hidden`, no element of a mark has `role="alert"` or a live region, the page has the same live regions as without marks, and the marks add no tab stop
+- **AND** for every type that marks in place, inside a content paragraph too, the hidden word and the "Right answer" words carry the UI language as `lang`, and the right answers that are content stand in a span with the content `lang`
 
 #### Scenario: web-student-content/R5-S17 Focus and the caret stay when a mark goes and returns
 - **GIVEN** (Playwright) the item of R5-S2 with focus in "Gap 2" and the caret after "do"

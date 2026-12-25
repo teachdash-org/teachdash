@@ -9,15 +9,15 @@ After a send and after a reload a word-box item SHALL show its stored words in t
 #### Scenario: web-item-word-box/R6-S1 A correct result has a row for every gap
 - **GIVEN** a word-box item of two gaps answered `["go", "ran"]` with `marks` `["correct", "correct"]` and `acceptedAnswers` `[["go"], ["ran"]]`, `itemChanged` false, content language `en`, UI language `en`, in a second run `ru` (a component test of the `AnswerResult`, and the page over stubbed requests)
 - **WHEN** the result is shown
-- **THEN** on the lesson page the item result is "Correct" (Russian «Верно») and there is no list "Result per gap": each gap button is marked correct as web-student-content R5-S2 says (success border and fill, the `right` icon after it), with the hidden word "Correct" in its description, its accessible name unchanged and no "Right answer" text
+- **THEN** on the lesson page the item result is "Correct" (Russian «Верно») and there is no list "Result per gap": each gap button is marked correct as web-student-content R5-S2 says (success border and fill, the `right` icon after it), with the hidden word "Correct" in its description, its accessible name unchanged and no "Right answer" text; the item result word is the only visible word of the result and no mark is a tab stop
 - **AND** the `AnswerResult` of the teacher's results page is an ordered list named "Result per gap" (Russian «Результат по пропускам») with one row for each gap: the `right` icon (`aria-hidden`), the hidden word "Correct", the label "Gap 1" or "Gap 2" and the stored word on one line in a span with the content `lang`, with no "Right answer" line and no tab stop
 
 #### Scenario: web-item-word-box/R6-S2 A wrong or partial result marks each gap and gives the right answer under a wrong gap
 - **GIVEN** a word-box item of four gaps with the box `["go", "go", "go", "ran", "**swim**"]` answered `["go", "go", null, "  "]` with the result `wrong`, `marks` `["correct", "wrong", "wrong", "wrong"]` and `acceptedAnswers` `[["go"], ["ran"], ["go"], ["**swim**"]]`
 - **WHEN** the result is shown, in `en` and in `ru`
 - **THEN** on the lesson page, under "Not correct" («Неверно») and with no list, gap 1 is marked correct; gap 2 is marked wrong with "Right answer: ran" (Russian «Правильный ответ: ran») directly after it; the empty gap 3 is marked wrong with "Right answer: go"; gap 4, whose stored blank no box word can show, is empty and unmarked, and the previous-answer line of web-student-content R5-S6 is shown
-- **AND** in the `AnswerResult` of the teacher's results page row 1 has the `right` icon and "go", row 2 the `wrong` icon, the hidden word, "Gap 2", "go" and "Right answer: ran", and rows 3 and 4 the label alone with "Right answer: go" and the right answer `**swim**` as those characters, with no `strong` or `b` element
-- **AND** the right answer, in both places, is plain text (no Markdown, formula or link) in a span with the content `lang`, never clipped; the strings are the keys `items.wordBox.result.perGap` and `items.wordBox.result.rightAnswer`
+- **AND** in the `AnswerResult` of the teacher's results page row 1 has the `right` icon and "go", row 2 the `wrong` icon, the hidden word, "Gap 2", "go" and "Right answer: ran", and rows 3 and 4 the label alone (a `null` or blank word) with "Right answer: go" and the right answer `**swim**` as those characters, with no `strong` or `b` element
+- **AND** the stored word of a row and the right answer, in both places, are plain text (no Markdown, formula or link) in a span with the content `lang`, never clipped; the strings are the keys `items.wordBox.result.perGap` and `items.wordBox.result.rightAnswer`
 
 #### Scenario: web-item-word-box/R6-S3 After a result the View stays editable and a new send replaces the rows
 - **GIVEN** the item of R6-S2 shown with its result
@@ -48,6 +48,7 @@ After a send and after a reload a word-box item SHALL show its stored words in t
 - **GIVEN** a word-box item of 25 gaps all wrong with 100-letter words sent and accepted, in `en` and in `ru` (a browser test against the real backend)
 - **WHEN** the result is shown at 360 and 320 CSS px
 - **THEN** every gap is marked wrong, the words in the gaps, the icons and the lines "Right answer: …" («Правильный ответ: …») wrap and are not clipped, the item result wraps whole, and the page has no horizontal scroll
+- **AND** on the teacher's results page for that answer at 360 CSS px the rows' labels, sent words and right-answer lines wrap and are not clipped, no row is a tab stop, and the page has no horizontal scroll
 
 #### Scenario: web-item-word-box/R6-S8 The teacher's results page shows the same rows
 - **GIVEN** a teacher's results page (web-course-students R6) over a word-box item answered `["ran", "go"]` with `marks` `["wrong", "wrong"]` and `acceptedAnswers` `[["go"], ["ran"]]`, a course whose content language cannot be read (`lang` is `''`) and in a second run `en`, UI language `en`

@@ -32,8 +32,10 @@ Details left open by the brief, each the option easiest to undo (**assumed**):
 
 16. **assumed.** "Has a unit error" means an error is shown on it: a dropdown, numeric, word-box, test or true / false unit whose message went away because it was edited can show its mark again when restored; a gap-fill message stays until the next send, and so does the missing mark.
 17. **assumed.** Unit equality is the JSON of that unit's element (`undefined` as `null`), exactly as `sameAnswer` compares the whole: no trimming, and the order of test picks counts. From the screen the picks are always ascending, so only an API client can store another order.
-18. **assumed.** On a locked or busy test or true / false question the marked row is not dimmed as a whole: its input and text are, its mark icon is not.
+18. **Decided by the main agent** (spec critic round 1). On a locked or busy test or true / false question a marked row is dimmed whole, its mark icon included, with `--opacity-disabled`, as `web-item-test/R5-S4` and `web-item-true-false/R5-S6` say today; the right-answer line, outside the rows, is not dimmed.
 19. **assumed.** A wrong gap, dropdown or word-box unit whose accepted list is empty gets the mark and no right-answer text. A wrong test question with an empty list reads "Right answer: no option", as its row does.
+20. **assumed.** The mark icon at a legend (no pick, several answers) stands outside the rows, so like the legend text it is not dimmed.
+21. **Decided by the main agent** (spec critic round 1). The right-answer line of a test question stands where its message stands, between the options and "Clear choice"; `web-item-test` R5 is restated for it, with "Check" and "Checking…" where its text still said "Send" and "Sending…".
 
 ## Research
 
@@ -55,11 +57,12 @@ None.
 ### Modified Capabilities
 
 - `web-student-content`: R5 (marks in place, gap fill included), R6 (the comment no longer follows rows of a type that marks in place). No ADDED requirement.
-- `web-item-word-box`, `web-item-dropdown`, `web-item-test`, `web-item-true-false`, `web-item-numeric`: R6 each.
+- `web-item-word-box`, `web-item-dropdown`, `web-item-true-false`, `web-item-numeric`: R6 each.
+- `web-item-test`: R6, and R5 ("Clear choice" stands below the right-answer line too; the button and busy labels read "Check" and "Checking…").
 
 ## Impact
 
-Frontend only, one PR. `ui/AnswerFrame.tsx`, a new `ui/UnitMark`, `items/registry.ts`, `items/resultUnits.ts`, the six entries and their CSS, `ui/InlineAnswerInput`, `ui/InlineSelect`, unit and e2e tests. No API, backend, migration, token, i18n key or dependency. The homework page of #1103 reuses the frame and gets the marks too.
+Frontend only, one PR. `ui/AnswerFrame.tsx`, a new `ui/UnitMark`, `items/registry.ts`, `items/resultUnits.ts`, the six entries and their CSS, `ui/InlineAnswerInput`, `ui/InlineSelect`, unit and e2e tests (the adapted `e2e/answerResultLayout.spec.ts` and the teacher-page runs of the "rows fit a phone" scenarios among them). The "Clear choice" button of a test question moves below the right-answer line. No API, backend, migration, token, i18n key or dependency. The homework page of #1103 reuses the frame and gets the marks too.
 
 ## Out of scope
 

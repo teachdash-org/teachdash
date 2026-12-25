@@ -12,7 +12,7 @@ See proposal.md "Why". `ui/AnswerFrame.tsx` renders the entry's controlled `View
 
 ## Decisions
 
-Numbers are those of proposal.md "Clarifications" (1 to 15 decided, 16 to 19 assumed).
+Numbers are those of proposal.md "Clarifications" (1 to 15, 18 and 21 decided; 16, 17, 19 and 20 assumed).
 
 | # | Decision | Rejected | Undo |
 |---|---|---|---|
@@ -27,8 +27,10 @@ Numbers are those of proposal.md "Clarifications" (1 to 15 decided, 16 to 19 ass
 | 9 | Fixed DOM shape around a field | a wrapper added when marked (remounts the input, loses focus) | not needed |
 | 16 | The shown error wins | hiding the mark as long as the frame holds any error for the unit | pass the raw `errors` to the condition |
 | 17 | Exact per-element equality | a set comparison of test picks (research), trimming: both can show a mark while the previous-answer line says the answer changed | change one comparison in the helper |
-| 18 | Marked rows of a disabled question dim their input and text, not the row | the icon outside the label (narrows the row only when marked) | CSS only |
+| 18 | A marked row of a disabled question is dimmed whole, icon included, by `ui/Choice` as it is; the icon sits inside the label | dimming input and text but not the icon (main's R5-S4 and R5-S6 say the row) | CSS only |
 | 19 | No right-answer text for an empty list | "Right answer: " with nothing after it | one condition |
+| 20 | A legend icon is not dimmed, as the legend | dimming it alone beside an undimmed legend | CSS only |
+| 21 | The test right-answer line stands in the message's place, above "Clear choice" (the two never show together) | below the button (the answer away from its options) | move one element |
 
 ### Implementation notes
 
@@ -63,7 +65,7 @@ Read in the tree at `e85514690`. Each test keeps its ID and checks the same fact
 | `e2e/itemTrueFalseAnswer.spec.ts` | R5-S3, R6-S1, S2, S3, S4, S6, S7, S8 | "Result per statement" |
 | `e2e/itemWordBoxAnswer.spec.ts` | R5-S4, R5-S7, R6-S5, S6, S7 | "Result per gap"; R5-S7 asserts it is absent |
 | `e2e/studentLesson.spec.ts` | R4-S7, R4-S8, R4-S9, R5-S2, R5-S5, R5-S10 | they use the gap-fill list |
-| `e2e/answerResultLayout.spec.ts` | R4-S19, R5-S9, R6-S2 | R4-S19 finds the result block and its presence by the `ol`; R5-S9 expects lists of three types on the student page, now matching only there; R6-S2 expects `DIV, OL, DIV` |
+| `e2e/answerResultLayout.spec.ts` | R4-S19, R5-S9, R6-S2 | R4-S19 finds the result block and its presence by the `ol`; R5-S9 expects lists of three types on the student page, now matching only there; R6-S2 expects `DIV, OL, DIV`. Gap fill loses its list in group 1, dropdown in group 2, so both groups adapt it |
 | `e2e/russianFit.spec.ts` | R5-S7 | it measures the 25 rows |
 | `items/dropdown/Answer.test.tsx` | R6-S1, S3, S5, S6 | list "Result per gap" |
 | `items/numeric/Answer.test.tsx` | R6-S1, S4, S6, S7 | list and row texts |
@@ -71,6 +73,10 @@ Read in the tree at `e85514690`. Each test keeps its ID and checks the same fact
 | `items/true-false/Answer.test.tsx` | R6-S4, R6-S6 (the first), R6-S7 | the same |
 | `items/wordBox/Answer.test.tsx` | R6-S1, S3, S5, both S6 | the same |
 | `pages/StudentLessonPage.test.tsx` | R4-S7, R4-S8, R4-S9 (the first), R5-S1 (the second), R5-S5, R5-S6, R5-S8, R6-S2, R6-S4, R7-S3 | they use gap-fill rows or `closest('ol')` / `querySelector('ol')`; R7-S3 keeps its order check on an item of a type with rows |
+
+The busy and held tests, web-item-test/R5-S4 and web-item-true-false/R5-S6, keep their assertions (decision 18). In web-item-test/R5-S10 the spacing above "Clear choice" is measured from the right-answer line when it is shown.
+
+New runs: the teacher-page clause of word-box and dropdown R6-S7 and of numeric, test and true / false R6-S8 is added to the same browser test as the student run.
 
 Unchanged: every `AnswerResult.test.tsx`, `AnswerResultItem*.test.tsx`, `StudentResultsPage*.test.tsx`, `e2e/studentResults*.spec.ts`, the R6-S8 / S9 tests of the teacher's page, `e2e/answerButton.spec.ts` (it reads no list) and the stub-type tests of `StudentLessonPage.test.tsx`.
 
@@ -94,7 +100,7 @@ No new column or container. The rows block under the result line is gone, so the
 - Gap fill and dropdown: `field icon Right answer: X` in the text flow. The icon stays on the field's line (the field's largest width leaves room for it); the right answer wraps anywhere.
 - Word box: the same after the gap button.
 - Numeric: `input unit icon` on the field's line; the right-answer line below, inset like a unit message.
-- Test and true / false: the picked row or box holds the icon at its end; with several answers, or no pick, the icon follows the legend text; the right-answer line stands below the options, before "Clear choice".
+- Test and true / false: the picked row or box holds the icon at its end; with several answers, or no pick, the icon follows the legend text; the right-answer line stands below the options, where a unit message stands (never both), before "Clear choice".
 - At 360 and 320 px the same order; long answers and Russian lines wrap; no horizontal scroll.
 
 ### States per screen
@@ -108,7 +114,7 @@ No new column or container. The rows block under the result line is gone, so the
 | Unit error | the error look and message only |
 | Loading (send in flight) | the View disabled, marks of unchanged units stay |
 | Error (banner) | as today plus the marks of unchanged units |
-| Disabled (held, locked) | controls dimmed; mark icons and right answers not dimmed |
+| Disabled (held, locked) | controls dimmed, a marked test row or true / false box whole with its icon; the other mark icons (inline, numeric, legend) and the right answers not dimmed |
 | Partial, `itemChanged`, marks held back | no marks |
 
 ### Copy
@@ -117,11 +123,11 @@ No new key. Hidden words `studentLesson.result.correct` / `wrong` ("Correct" / Â
 
 ### a11y
 
-Focus order and keyboard are unchanged: a mark adds no tab stop and no key handler. Icons are `aria-hidden`. The control keeps its name. `aria-describedby` names the hidden word and, when wrong, the right-answer text: on the input, select or word-box gap button; on the checked radio; on the `fieldset` for several answers or no pick (after the hint id of a test question). A radio's hidden word stays outside its `<label>`. No `aria-invalid`, no `role="alert"`, no live region. After Enter in a field a screen reader may say the result word twice (live region, then the field's description): accepted.
+Focus order and keyboard are unchanged: a mark adds no tab stop and no key handler. Icons are `aria-hidden`. The control keeps its name. `aria-describedby` names the hidden word and, when wrong, the right-answer text: on the input, select or word-box gap button; on the checked radio; on the `fieldset` for several answers or no pick (after the hint id of a test question). A radio's hidden word stays outside its `<label>`. No `aria-invalid`, no `role="alert"`, no live region. The hidden word and the "Right answer" words carry the UI language as `lang`, also inside a `<p lang={content}>`; right answers that are content stand in a span with the content `lang` (WCAG 3.1.2). After Enter in a field a screen reader may say the result word twice (live region, then the field's description): accepted.
 
 ### Components and tokens
 
-- New `ui/UnitMark.tsx` with its CSS: the `aria-hidden` mark icon and the description span (hidden word, optional right answer); spans only, as it stands inside a `<p>`.
+- New `ui/UnitMark.tsx` with its CSS: the `aria-hidden` mark icon and the description span (hidden word, optional right answer); spans only, as it stands inside a `<p>`. The hidden word and the right-answer line carry `lang={ui}`, the content answers inside it `lang={content}`.
 - `ui/InlineAnswerInput`, `ui/InlineSelect`: an optional `mark` prop for the look; without it they render as today (previews).
 - Reused: `RightIcon`, `WrongIcon`, `UnitMessages`, `ChoiceInput` (`describedBy`), `PlainText`.
 - Tokens, all existing: `--color-success-text`, `--color-success-background`, `--color-danger-text`, `--color-danger-background`, `--color-text-muted`, `--text-base`, `--border-width`, `--border-width-strong`, `--space-adjacent`, `--icon-size-small`, `--opacity-disabled`. New: none.
@@ -131,7 +137,7 @@ Focus order and keyboard are unchanged: a mark adds no tab stop and no key handl
 Hierarchy: content and fields first; marks second (colour and icon); right answer third (`--color-text-muted`, `--text-base`); then "Check", the result line, "Answer again".
 
 - Marked control: border `--border-width-strong` `--color-success-text` / `--color-danger-text`; fill `--color-success-background` / `--color-danger-background`; padding reduced by one border width so the text does not move. Icon `--icon-size-small` in the same text colour, `--space-adjacent` after.
-- A hover keeps the status border. A marked test row or true / false box replaces the accent checked look.
+- A hover keeps the status border (the marked selector must outrank `.input:hover:not(:disabled)` of `InlineAnswerInput.module.css`). A marked test row or true / false box replaces the accent checked look.
 - Density: the rows block goes; a correct unit adds only its icon.
 - Selected and pending looks (`accent`) are unchanged; an unmarked unit looks as today.
 
@@ -177,6 +183,8 @@ valid for this change only; on a conflict `design-code.md` wins
 | 5 | crop: one unit edited | the mark gone, the others and the previous-answer line stay |
 | 6 | crop: a wrong mark beside a unit error | the two danger looks must be told apart |
 | 7 | crop "before": today's gap fill with rows (from `main`) | what the change removes |
+| 8 | crop: a locked item with marks (a test question and a gap fill) | what is dimmed and what is not |
+| 9 | crop: a test question answered with no pick | the icon at the legend |
 
 ## Proposed design-code.md text (not applied)
 
