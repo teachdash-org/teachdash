@@ -2,6 +2,7 @@ package com.teachdash.enrolment.domain;
 
 import java.time.Clock;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
@@ -22,12 +23,15 @@ import com.teachdash.enrolment.persistence.TeacherStudentRepository;
 @Service
 public class StudentRegistrationService {
 
+	private static final Set<String> REFUSALS = Set.of("EMAIL_TAKEN", "STUDENT_EXISTS", "ALREADY_ENROLLED");
+
 	private final UserRepository users;
 	private final TeacherStudentRepository assignments;
 	private final AccountService accounts;
 	private final PasswordLinkService links;
 	private final Clock clock;
 	private final TeacherMailLimiter mailLimiter;
+	private final TeacherLookupLimiter lookupLimiter;
 
 	StudentRegistrationService(
 			UserRepository users,
@@ -35,13 +39,15 @@ public class StudentRegistrationService {
 			AccountService accounts,
 			PasswordLinkService links,
 			Clock clock,
-			TeacherMailLimiter mailLimiter) {
+			TeacherMailLimiter mailLimiter,
+			TeacherLookupLimiter lookupLimiter) {
 		this.users = users;
 		this.assignments = assignments;
 		this.accounts = accounts;
 		this.links = links;
 		this.clock = clock;
 		this.mailLimiter = mailLimiter;
+		this.lookupLimiter = lookupLimiter;
 	}
 
 	@Transactional
@@ -78,6 +84,25 @@ public class StudentRegistrationService {
 		// or waits until this registration commits and then releases the new student too.
 		users.findActiveByIdForUpdate(teacherId)
 				.orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED"));
+		lookupLimiter.check(teacherId);
+		try {
+			return registerChecked(teacherId, name, email, timeZone, nativeLanguage, mailed);
+		}
+		catch (ApiException e) {
+			if (REFUSALS.contains(e.code())) {
+				lookupLimiter.count(teacherId);
+			}
+			throw e;
+		}
+	}
+
+	private Registration registerChecked(
+			UUID teacherId,
+			String name,
+			String email,
+			String timeZone,
+			String nativeLanguage,
+			boolean mailed) {
 		Optional<User> existing = users.findByEmailIgnoreCase(email);
 		if (existing.isEmpty()) {
 			CreatedAccount created = accounts.createPasswordlessUser(
