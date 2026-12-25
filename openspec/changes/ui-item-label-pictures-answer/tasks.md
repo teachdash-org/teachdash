@@ -57,6 +57,6 @@ Frontend only: no "Failing tests" section and no test review. Each group lands i
 
 ## Workflow follow-up
 
-- [ ] 6.1 Code review gate: the slice reviews and the whole-PR review (`code-gate-reviewer`), the visual review of the shots.
+- [x] 6.1 Code review gate: the slice reviews and the whole-PR review (`code-gate-reviewer`), the visual review of the shots.
 - [ ] 6.2 Archive the change in the same PR, before the final code owner review.
 - [ ] 6.3 Mark the PR ready for the final code owner review.
