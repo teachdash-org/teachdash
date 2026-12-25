@@ -17,6 +17,7 @@ const BUSY_KEYS = [
   'items.adding',
   'items.delete.confirming',
   'studentLesson.sending',
+  'studentLesson.checking',
   'header.loggingOut',
   'mailedLink.sending',
   'vocabulary.import.submitting',

@@ -125,7 +125,7 @@ const select = (page: Page, number: number, item = 0, lang: Lang = 'en') =>
 const selects = (page: Page, item = 0) => form(page, item).getByRole('combobox')
 const sendButton = (page: Page, lang: Lang = 'en') =>
   page.getByRole('button', {
-    name: copy(lang).studentLesson.send,
+    name: copy(lang).studentLesson.check,
     exact: true,
   })
 // The result line of an item ("Not correct"), not the hidden words of the rows.
@@ -147,10 +147,10 @@ async function openLesson(page: Page, seeded: Seeded, lang: Lang = 'en') {
   await settle(page)
 }
 
-// Presses Send the way a keyboard user does (Safari does not focus a button on a click).
+// Presses Check the way a keyboard user does (Safari does not focus a button on a click).
 async function send(page: Page, lang: Lang = 'en', item = 0) {
   const button = form(page, item).getByRole('button', {
-    name: copy(lang).studentLesson.send,
+    name: copy(lang).studentLesson.check,
     exact: true,
   })
   await button.focus()
@@ -322,11 +322,11 @@ test('[web-item-dropdown/R5-S2] Enter in a select sends nothing and the select w
   const bodies = sentBodies(page)
   const calls = traceCalls(page)
 
-  // then the item form has one exposed button, "Send", and one submit button
+  // then the item form has one exposed button, "Check", and one submit button
   await expect(form(page).getByRole('button')).toHaveCount(1)
   await expect(form(page).locator('button[type="submit"]')).toHaveCount(1)
 
-  // and "Send" with the gaps empty sends nothing: the first gap is marked and focused
+  // and "Check" with the gaps empty sends nothing: the first gap is marked and focused
   await sendButton(page).focus()
   await page.keyboard.press('Enter')
   await expect(select(page, 1)).toHaveAttribute('aria-invalid', 'true')
@@ -354,20 +354,23 @@ test('[web-item-dropdown/R5-S2] Enter in a select sends nothing and the select w
   await expect(select(page, 1)).toHaveValue('1')
   await expect(select(page, 2)).toHaveValue('0')
 
-  // and Tab from the last select goes to "Send" (Alt+Tab in WebKit on macOS)
+  // and Tab from the last select goes to "Check" (Alt+Tab in WebKit on macOS)
   await page.keyboard.press(tabKey(browserName))
   await expect(sendButton(page)).toBeFocused()
 
-  // and Space, then Enter, on "Send" each send
+  // and Space, then Enter, on "Check" each send
   await sendButton(page).focus()
   await page.keyboard.press('Space')
   await expect.poll(() => bodies.length).toBe(1)
   expect(bodies[0]).toEqual({ answer: [1, 0] })
   await expect(rowsOf(page)).toBeVisible()
+  // the answer is right, so the button is gone until a choice changes
+  await expect(form(page).locator('button[type="submit"]')).toHaveCount(0)
+  await select(page, 1).selectOption('2')
   await sendButton(page).focus()
   await page.keyboard.press('Enter')
   await expect.poll(() => bodies.length).toBe(2)
-  expect(bodies[1]).toEqual({ answer: [1, 0] })
+  expect(bodies[1]).toEqual({ answer: [2, 0] })
 })
 
 test('[web-item-dropdown/R5-S2] Send sends the option index of each gap, in the stored order', async ({
@@ -394,7 +397,7 @@ test('[web-item-dropdown/R5-S2] Send sends the option index of each gap, in the 
   await settle(page)
   expect(bodies).toEqual([])
 
-  // when the student presses "Send"
+  // when the student presses "Check"
   await send(page)
 
   // then exactly one PUT is sent with the indexes, followed by one read of the answers
@@ -435,7 +438,7 @@ for (const [variant, lang, picked] of [
     if (picked) await select(page, 2, 0, lang).selectOption({ label: 'cat' })
     const empty = picked ? [1, 3] : [1, 2, 3]
 
-    // when the student presses "Send" from the keyboard
+    // when the student presses "Check" from the keyboard
     await sendButton(page, lang).focus()
     await page.keyboard.press('Space')
 
@@ -488,7 +491,7 @@ for (const [variant, lang, picked] of [
       true,
     )
 
-    // and Send stays enabled with its label, no banner, the live region is not written
+    // and Check stays enabled with its label, no banner, the live region is not written
     await expect(sendButton(page, lang)).toBeEnabled()
     await expect(
       page.getByText(copy(lang).studentLesson.sendFailed),
@@ -532,7 +535,7 @@ test('[web-item-dropdown/R5-S5] While busy or held the selects are disabled and 
       await expect(field).toHaveCSS('border-top-color', border)
     }
     const sending = page.getByRole('button', {
-      name: en.studentLesson.sending,
+      name: en.studentLesson.checking,
     })
     await expect(sending).toBeDisabled()
     expect(Math.round((await sending.boundingBox())!.width)).toBe(
@@ -540,7 +543,7 @@ test('[web-item-dropdown/R5-S5] While busy or held the selects are disabled and 
     )
   }
 
-  // when Send is pressed and a second submit is dispatched in code
+  // when Check is pressed and a second submit is dispatched in code
   const first = await hold(page, ANSWER_PUT, 'PUT')
   await send(page)
   await busy()
@@ -548,7 +551,7 @@ test('[web-item-dropdown/R5-S5] While busy or held the selects are disabled and 
   first.release()
   await first.stop()
 
-  // then one PUT only was sent, the selects are enabled and focus is on Send
+  // then one PUT only was sent, the selects are enabled and focus is on Check
   await expect(resultWord(page, en.studentLesson.result.wrong)).toBeVisible()
   expect(bodies).toHaveLength(1)
   await expect(select(page, 1)).toBeEnabled()
@@ -797,7 +800,7 @@ test('[web-item-dropdown/R6-S3] After a result the selects stay editable, the ro
   expect(await status()).toEqual(announced)
   expect(bodies).toEqual([])
 
-  // when the student presses "Send" with the PUT held
+  // when the student presses "Check" with the PUT held
   const held = await hold(page, ANSWER_PUT, 'PUT')
   await send(page)
 
@@ -961,7 +964,7 @@ for (const width of [360, 320]) {
       await openLesson(page, seeded, lang)
       const t = copy(lang)
 
-      // when the student presses "Send"
+      // when the student presses "Check"
       await sendButton(page, lang).focus()
       await page.keyboard.press('Space')
 
@@ -998,7 +1001,7 @@ for (const width of [360, 320]) {
       }
       await expectNoSideScroll(page, `${width} ${lang}`)
 
-      // and focus is on the first select, clear of the tab bar, Send is full width
+      // and focus is on the first select, clear of the tab bar, Check is full width
       const first = select(page, 1, 0, lang)
       await expect(first).toBeFocused()
       await expect.poll(() => notHidden(first)).toBe(true)

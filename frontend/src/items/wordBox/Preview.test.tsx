@@ -228,9 +228,9 @@ test('[web-item-word-box/R4-S2] The preview follows the typed item and keeps the
   )
   expect(box()).toBeNull()
 
-  // and the preview holds no result, no mark and no Send, and nothing was saved
+  // and the preview holds no result, no mark and no Check, and nothing was saved
   expect(
-    within(previewBox()).queryByRole('button', { name: /send/i }),
+    within(previewBox()).queryByRole('button', { name: /check|send/i }),
   ).toBeNull()
   expect(previewBox().querySelector('[aria-invalid]')).toBeNull()
   expect(writes()).toEqual([])

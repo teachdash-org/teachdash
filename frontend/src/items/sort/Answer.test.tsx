@@ -206,14 +206,14 @@ test('[web-item-sort/R5-S3] Send sends one list of words per column, and only "S
   )
   expect(calls('PUT')).toHaveLength(0)
 
-  // Tab visits the DOM order: per column "Put here" and its words, "Start again", "Send"; no
+  // Tab visits the DOM order: per column "Put here" and its words, "Start again", "Check"; no
   // column is a tab stop
   expect(
     Array.from(
       form().querySelectorAll('button:not(:disabled), [tabindex]'),
       (node) => node.textContent,
     ),
-  ).toEqual(['cat', 'dog', 'apple', 'pear', 'Start again', 'Send'])
+  ).toEqual(['cat', 'dog', 'apple', 'pear', 'Start again', 'Check'])
 
   press(send())
 
@@ -266,7 +266,7 @@ test.each([
     await waitForFocus(bankButtons()[0])
     expect(fetchMock.mock.calls).toHaveLength(requests)
     expect(send().disabled).toBe(false)
-    expect(send().textContent).toBe(bundle.studentLesson.send)
+    expect(send().textContent).toBe(bundle.studentLesson.check)
     // the result live region is not written
     expect(
       Array.from(
@@ -342,7 +342,7 @@ test.each(['en', 'ru'])(
     press(send())
     fireEvent.submit(form())
 
-    const sending = ui === 'en' ? 'Sending…' : 'Отправка…'
+    const sending = ui === 'en' ? 'Checking…' : 'Проверка…'
     await waitFor(() => expect(send().textContent).toContain(sending))
     expect(controls().every((button) => button.disabled)).toBe(true)
     expect(send().disabled).toBe(true)
@@ -556,6 +556,6 @@ test('[web-item-sort/R5-S8] a 409 is the locked state of the frame, with no bann
     ['apple', 'pear'],
   ])
   expect(form().querySelectorAll('[aria-invalid]')).toHaveLength(0)
-  expect(within(form()).queryByRole('button', { name: 'Send' })).toBeNull()
+  expect(within(form()).queryByRole('button', { name: 'Check' })).toBeNull()
   expect(document.activeElement).toBe(line.closest('[tabindex="-1"]'))
 })

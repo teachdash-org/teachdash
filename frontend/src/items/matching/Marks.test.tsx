@@ -136,7 +136,9 @@ const pair = (left: string, right: string) => {
   press(right)
 }
 const send = () =>
-  screen.getByRole('button', { name: /^(Send|Sending…|Отправить|Отправка…)$/ })
+  screen.getByRole('button', {
+    name: /^(Check|Checking…|Проверить|Проверка…)$/,
+  })
 const items = () =>
   within(document.querySelector('form')!)
     .getAllByRole('list')
@@ -151,7 +153,7 @@ async function ready() {
   await screen.findByRole('button', { name: /^apple(, .+)?$/ })
   await act(async () => {})
 }
-// "Send" is pressed from the keyboard: focus on it, then Space as a click.
+// "Check" is pressed from the keyboard: focus on it, then Space as a click.
 function pressSend() {
   const button = send()
   button.focus()
@@ -201,11 +203,11 @@ test.each([
     // no right item is marked
     expect(item('дом').getAttribute('aria-invalid')).toBeNull()
     await waitForFocus(item('dog'))
-    // no request, no banner, Send idle and enabled, no live write; the pairs and the pick stay
+    // no request, no banner, Check idle and enabled, no live write; the pairs and the pick stay
     expect(fetchMock.mock.calls).toHaveLength(requests)
     expect(screen.queryByRole('alert')).toBeNull()
     expect((send() as HTMLButtonElement).disabled).toBe(false)
-    expect(send().textContent).toBe(ui === 'en' ? 'Send' : 'Отправить')
+    expect(send().textContent).toBe(ui === 'en' ? 'Check' : 'Проверить')
     expect(statuses()).toEqual(before)
     expect(item('apple').textContent).toContain('1')
     expect(item('дом').getAttribute('aria-pressed')).toBe('true')
@@ -328,7 +330,7 @@ test('[web-item-matching/R5-S5] While the PUT is held the items are disabled and
   fireEvent.click(send())
   fireEvent.submit(container.querySelector('form')!)
 
-  await waitFor(() => expect(screen.getByText('Sending…')).toBeTruthy())
+  await waitFor(() => expect(screen.getByText('Checking…')).toBeTruthy())
   expect(send().getAttribute('aria-busy')).toBe('true')
   expect(items()).toHaveLength(6)
   expect(items().every((button) => button.disabled)).toBe(true)
@@ -341,7 +343,7 @@ test('[web-item-matching/R5-S5] While the PUT is held the items are disabled and
   expect(puts()).toHaveLength(1)
 
   held.finish(Response.json({ itemId: 'i2', result: 'correct' }))
-  await waitFor(() => expect(send().textContent).toBe('Send'))
+  await waitFor(() => expect(send().textContent).toBe('Check'))
   expect(items().every((button) => !button.disabled)).toBe(true)
   await waitForFocus(send())
   expect(item('apple').textContent).toContain('1')
@@ -376,7 +378,7 @@ test('[web-item-matching/R5-S5] A failed answers read holds every item and Send'
     expect(items().every((button) => button.disabled)).toBe(true),
   )
   expect((send() as HTMLButtonElement).disabled).toBe(true)
-  expect(send().textContent).toBe('Send')
+  expect(send().textContent).toBe('Check')
   fireEvent.click(send())
   expect(puts()).toHaveLength(0)
 })
@@ -561,7 +563,7 @@ test('[web-item-matching/R5-S6] A 400 at an item past the left count marks nothi
   await waitFor(() => expect(screen.queryByText(/not valid/)).toBeNull())
   expect(document.querySelector('[aria-invalid="true"]')).toBeNull()
   held.finish(Response.json({ itemId: 'i2', result: 'correct' }))
-  await waitFor(() => expect(send().textContent).toBe('Send'))
+  await waitFor(() => expect(send().textContent).toBe('Check'))
 })
 
 test('[web-item-matching/R5-S7] A locked answer, a too large body and any other failure are the frame banners', async () => {
@@ -581,7 +583,7 @@ test('[web-item-matching/R5-S7] A locked answer, a too large body and any other 
     expect(screen.queryByRole('alert')).toBeNull()
     expect(item('dog').textContent).toContain('2')
     expect(document.querySelector('[aria-invalid="true"]')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Send' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Check' })).toBeNull()
     expect(document.activeElement).toBe(line.closest('[tabindex="-1"]'))
     view.unmount()
     fetchMock.mockReset()
@@ -617,7 +619,7 @@ test('[web-item-matching/R5-S7] A locked answer, a too large body and any other 
     fireEvent.click(send())
     await waitFor(() => expect(screen.queryByText(text)).toBeNull())
     held.finish(Response.json({ itemId: 'i2', result: 'correct' }))
-    await waitFor(() => expect(send().textContent).toBe('Send'))
+    await waitFor(() => expect(send().textContent).toBe('Check'))
     view.unmount()
     fetchMock.mockReset()
   }
@@ -764,7 +766,7 @@ test('[web-item-matching/R5-S9] A marked item reads its state and its message th
     'This match is not valid. Reload the lesson and pair this item again.',
   ])
   expect(house.hasAttribute('role')).toBe(false)
-  // Tab order: the items, then Send; the messages are no tab stop
+  // Tab order: the items, then Check; the messages are no tab stop
   const form = house.closest('form')!
   expect(
     Array.from(form.querySelectorAll('[tabindex]')).filter(

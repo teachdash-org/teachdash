@@ -339,4 +339,5 @@ export const freeTextEntry: ItemTypeEntry<FreeTextPayload, FreeTextContent> = {
   View: FreeTextView,
   check: freeTextCheck,
   AnswerResult: FreeTextAnswerResult,
+  teacherChecked: true,
 }

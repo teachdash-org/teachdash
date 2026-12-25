@@ -1959,7 +1959,7 @@ test.describe('R5 the whole flow', () => {
     await second.fill('dog')
     await expect(second).toHaveValue('dog')
     const send = page.getByRole('button', {
-      name: en.studentLesson.send,
+      name: en.studentLesson.check,
       exact: true,
     })
     // by the keyboard: a mouse press does not focus a button in Safari
@@ -2003,7 +2003,7 @@ test.describe('R5 the whole flow', () => {
     await expect(
       rows.nth(1).getByText('Right answer: mat or rug'),
     ).toBeVisible()
-    // the teacher never sees the student's form or a Send button
+    // the teacher never sees the student's form or a Check button
     await expect(page.locator('form')).toHaveCount(0)
     await expect(send).toHaveCount(0)
     await expect(page.getByRole('textbox')).toHaveCount(0)

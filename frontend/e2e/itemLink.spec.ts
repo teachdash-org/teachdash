@@ -323,7 +323,7 @@ test('[web-item-link/R3-S5] The student page shows link items with no answer for
   await expect(two.getByText('example.com', { exact: true })).toBeVisible()
   await expect(two.locator('p')).toHaveCount(1)
 
-  // and neither has "Send", a field, a result or a live region
+  // and neither has "Check", a field, a result or a live region
   for (const item of [one, two]) {
     await expect(
       item.locator(
@@ -332,7 +332,12 @@ test('[web-item-link/R3-S5] The student page shows link items with no answer for
     ).toHaveCount(0)
   }
   await expect(
-    main.getByRole('button', { name: en.studentLesson.send }),
+    main.getByRole('button', {
+      name: new RegExp(
+        `${en.studentLesson.check}|${en.studentLesson.send}`,
+        'i',
+      ),
+    }),
   ).toHaveCount(0)
   await expect(main.getByRole('textbox')).toHaveCount(0)
 

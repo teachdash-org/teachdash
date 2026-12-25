@@ -1162,7 +1162,7 @@ test('[web-content-items/R11-S14] A stored, a disabled and a marked input keep t
 
   // and the disabled and the marked input keep the width and the place
   const send = page.getByRole('button', {
-    name: en.studentLesson.send,
+    name: en.studentLesson.check,
     exact: true,
   })
   await send.focus()

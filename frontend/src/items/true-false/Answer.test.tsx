@@ -116,7 +116,9 @@ function open() {
 const sets = () =>
   Array.from(document.querySelectorAll('fieldset')) as HTMLFieldSetElement[]
 const send = () =>
-  screen.getByRole('button', { name: /^(Send|Sending…|Отправить|Отправка…)$/ })
+  screen.getByRole('button', {
+    name: /^(Check|Checking…|Проверить|Проверка…)$/,
+  })
 const puts = () =>
   fetchMock.mock.calls.filter(
     (call) => (call[1] as RequestInit | undefined)?.method === 'PUT',
@@ -240,7 +242,7 @@ test('[web-item-true-false/R5-S8] A locked answer, a too large body and any othe
       set.textContent!.includes(en.items.trueFalse.unitErrors.invalid),
     ),
   ).toBe(false)
-  expect(screen.queryByRole('button', { name: 'Send' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Check' })).toBeNull()
   expect(document.activeElement).toBe(line.closest('[tabindex="-1"]'))
   view.unmount()
   fetchMock.mockReset()
