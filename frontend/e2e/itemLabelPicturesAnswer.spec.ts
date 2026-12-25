@@ -392,6 +392,7 @@ test('[web-item-label-pictures/R5-S7] While the PUT is held the controls are dis
   await expect(sendButton(page, 'en', 0)).toHaveCount(0)
   await expect(inputs(page, 0).nth(1)).toBeFocused()
   expect(bodies).toHaveLength(2)
+  expect(bodies[1]).toEqual({ answer: ['cat', 'dog', 'Fox'] })
 
   // A wrong result by the button (the pick item, edited): focus is back on "Check"
   await selects(page, 1).nth(2).selectOption({ label: 'bird' })
@@ -404,6 +405,7 @@ test('[web-item-label-pictures/R5-S7] While the PUT is held the controls are dis
   await expect(resultWord(page, en.studentLesson.result.wrong, 1)).toBeVisible()
   await expect(sendButton(page, 'en', 1)).toBeFocused()
   expect(bodies).toHaveLength(3)
+  expect(bodies[2]).toEqual({ answer: ['cat', 'dog', 'bird'] })
 
   // A wrong result by Enter (the type item, edited): focus is back on the input, "Check" shown
   await inputs(page, 0).nth(2).fill('x')
@@ -418,6 +420,7 @@ test('[web-item-label-pictures/R5-S7] While the PUT is held the controls are dis
   await expect(sendButton(page, 'en', 0)).toBeVisible()
   await expect(inputs(page, 0).nth(1)).toBeFocused()
   expect(bodies).toHaveLength(4)
+  expect(bodies[3]).toEqual({ answer: ['cat', 'dog', 'x'] })
 })
 
 // 12 pictures with labels of 100 letters, one with no space.
