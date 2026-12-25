@@ -4988,6 +4988,39 @@ test('[web-content-items/R17-S10] A draft whose part is found gone shows the gon
   }
 })
 
+test('[web-content-items/R17-S10] A draft whose part delete is answered 404 shows the gone state', async () => {
+  // given an edited new-item draft open in "Words", and the delete of "Words" answered 404
+  const sent = await wordsDraft(() => 'partGone', {
+    'teacher/courses/c1/lessons/l1/parts/p2/delete-impact': () =>
+      json({ affectedStudents: 0 }),
+  })
+  routeMethod('DELETE', () => problem(404))
+
+  // when the teacher deletes "Words" through its delete dialog
+  fireEvent.click(headButton('Words', 'Delete')!)
+  const confirm = within(await screen.findByRole('dialog')).getByRole(
+    'button',
+    { name: en.parts.delete.confirm },
+  )
+  await waitFor(() =>
+    expect((confirm as HTMLButtonElement).disabled).toBe(false),
+  )
+  fireEvent.click(confirm)
+
+  // then "Words" leaves the outline and the pane shows the gone state with the typed values,
+  // ?item=new kept and "Close item" focused
+  expect(await within(main()).findByText(en.parts.errors.gone)).toBeTruthy()
+  expect(sent.parts).toBe(2)
+  expect(h2('Words')).toBeNull()
+  const close = await within(editorPane()).findByRole('button', {
+    name: en.items.editor.gone.close,
+  })
+  await waitFor(() => expect(document.activeElement).toBe(close))
+  expect(titleField().value).toBe('Intro')
+  expect(valueField().value).toBe('x')
+  expect(seen.location?.search).toBe('?item=new')
+})
+
 test('[web-content-items/R17-S10] A draft whose part answers 404 to the items reload of "Try again" shows the gone state', async () => {
   // given an item move of "Words" whose reload failed (500), so its notice with "Try again"
   // stays, and the draft opened in "Words" with its values typed
