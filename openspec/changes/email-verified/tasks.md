@@ -14,15 +14,15 @@ Environment: the host has no JDK, so Gradle runs through Docker; run the full ba
 
 ## 2. Test review
 
-- [ ] 2.1 Engineer approves tests in the PR. HARD STOP
+- [x] 2.1 Engineer approves tests in the PR. HARD STOP
 
 ## 3. Backend: the email-verified mark
 
-- [ ] 3.1 Set `email_verified_at` when empty on a link use and for the first admin, and clear it on an address correction. Verify R20-S1 to S5 pass.
+- [x] 3.1 Set `email_verified_at` when empty on a link use and for the first admin, and clear it on an address correction. Verify R20-S1 to S5 pass.
 
 ## 4. Backend: pending registration and join
 
-- [ ] 4.1 Pending repository, the join transaction with the 202 answer and `verifyLink`, and the `verify-email.en.txt` and `.ru.txt` templates (fixed text and `{link}` only, `design.md` "Join transaction"). Verify R9-S1, S8, S9, S14, S16 and R11-S2 pass, and R9-S2 to S6, S11, S12, S17 and R11-S1, S4, S9 still pass.
+- [x] 4.1 Pending repository, the join transaction with the 202 answer and `verifyLink`, and the `verify-email.en.txt` and `.ru.txt` templates (fixed text and `{link}` only, `design.md` "Join transaction"). Verify R9-S1, S8, S9, S14, S16 and R11-S2 pass, and R9-S2 to S6, S11, S12, S17 and R11-S1, S4, S9 still pass.
 
 ## 5. Backend: verification, limit and purge
 
