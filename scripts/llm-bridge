@@ -10,6 +10,7 @@ Design and docs: docs/deployment.md, "Local stack with Claude".
 import argparse
 import errno
 import hmac
+import io
 import json
 import os
 import re
@@ -32,6 +33,7 @@ BACKLOG = 64
 
 MAX_BODY = 8 * 1024 * 1024
 READ_TIMEOUT = 10.0  # each read of the socket
+HEAD_TIME = 10.0  # the request line and headers as a whole
 BODY_TIME = 10.0  # the body as a whole
 DEADLINE = 55.0  # from the end of the body; below the backend's read timeout of 60 s
 SLOT_WAIT = 15.0
@@ -476,17 +478,17 @@ class App:
                         elif b"\n" in chunk:
                             *lines, buffered = buffered.split(b"\n")
                         for line in lines:
-                            if failed or not line.strip():
+                            if not line.strip():
                                 continue
                             try:
                                 answer = stream.feed(line)
                             except Refused as e:
-                                if e.reason == ISOLATION:
-                                    raise
-                                failed = e
+                                if e.reason == ISOLATION or not stream.isolated:
+                                    raise  # nothing may go on running without a good init
+                                failed = failed or e
                                 deadline = min(deadline, time.monotonic() + EXIT_GRACE)
                                 continue
-                            if answer:
+                            if answer and not failed:
                                 return answer
                         if not chunk:
                             raise failed or Refused(502, UNREADABLE)
@@ -509,6 +511,25 @@ class App:
             key.fileobj.close()
 
 
+class TimedReader(io.RawIOBase):
+    """The socket's input. Until `end` is cleared, all reads together have to be done by then."""
+
+    def __init__(self, connection):
+        self.connection = connection
+        self.end = time.monotonic() + HEAD_TIME
+
+    def readable(self):
+        return True
+
+    def readinto(self, buffer):
+        if self.end is not None:
+            left = self.end - time.monotonic()
+            if left <= 0:
+                raise socket.timeout()
+            self.connection.settimeout(min(left, READ_TIMEOUT))
+        return self.connection.recv_into(buffer)
+
+
 class Handler(BaseHTTPRequestHandler):
     """One request per connection. All answers are written by `answer`, errors of
     http.server itself included: its own pages and request log, which repeat the request,
@@ -517,6 +538,9 @@ class Handler(BaseHTTPRequestHandler):
     def setup(self):
         self.timeout = READ_TIMEOUT
         super().setup()
+        self.rfile.close()
+        self.reader = TimedReader(self.connection)
+        self.rfile = io.BufferedReader(self.reader)
         self.app = self.server.app
         self.model = "-"
         self.started = time.monotonic()
@@ -537,10 +561,9 @@ class Handler(BaseHTTPRequestHandler):
         if len(self.raw_requestline) > 65536:
             self.send_error(414)
         elif self.raw_requestline and self.parse_request():
+            self.reader.end = None  # the headers are there; the body has its own time
+            self.connection.settimeout(READ_TIMEOUT)
             self.route()
-
-    def handle_expect_100(self):
-        return True  # sent only once the request is accepted, just before the body is read
 
     def send_error(self, code, message=None, explain=None):
         self.answer(code, "bad request", ERROR_BODY)
@@ -603,7 +626,8 @@ class Handler(BaseHTTPRequestHandler):
         length = lengths[0].strip()
         if len(lengths) != 1 or not re.fullmatch(r"[0-9]+", length):
             raise bad("bad Content-Length")
-        if len(length.lstrip("0")) > 8 or int(length) > MAX_BODY:
+        length = length.lstrip("0") or "0"  # int() refuses thousands of digits, zeros included
+        if len(length) > 8 or int(length) > MAX_BODY:
             raise Refused(413, "the body is larger than 8 MB")
         left, body = int(length), bytearray()
         if self.headers.get("Expect", "").lower() == "100-continue":

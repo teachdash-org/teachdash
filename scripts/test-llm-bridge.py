@@ -216,6 +216,12 @@ def alive(pid):
     return True
 
 
+def exited(pid):
+    """Ended, reaped or not."""
+    state = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], stdout=subprocess.PIPE).stdout
+    return not state.strip() or state.strip().startswith(b"Z")
+
+
 def free_port():
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
@@ -269,7 +275,7 @@ class BridgeTest(unittest.TestCase):
         self.patch_environ(TMPDIR=self.tmp)
         self.patch(tempfile, tempdir=self.tmp)
         self.patch(bridge, DEADLINE=WAIT, SLOT_WAIT=WAIT, DRAIN_TIME=1.0, EXIT_GRACE=1.0,
-                   READ_TIMEOUT=5.0, BODY_TIME=5.0, LINGER=0.5)
+                   READ_TIMEOUT=5.0, HEAD_TIME=5.0, BODY_TIME=5.0, LINGER=0.5)
         self.records = os.path.join(CONTROL, "records")
         for name in os.listdir(self.records):
             os.remove(os.path.join(self.records, name))
@@ -364,6 +370,34 @@ class BridgeTest(unittest.TestCase):
     def assert_line(self, line, status, reason, model="haiku", tokens="-"):
         self.assertRegex(line, r"^\d\d:\d\d:\d\d model=%s status=%s seconds=\d+\.\d tokens=%s %s$"
                          % (re.escape(model), status, tokens, re.escape(reason)))
+
+
+class DesignedValuesTest(unittest.TestCase):
+    """The other tests shorten the times and pass the port: here nothing is patched."""
+
+    def test_the_times_and_limits(self):
+        module = load_bridge()
+        expected = {
+            "DEADLINE": 55, "SLOT_WAIT": 15, "HEAD_TIME": 10, "BODY_TIME": 10,
+            "READ_TIMEOUT": 10, "DRAIN_TIME": 2, "EXIT_GRACE": 1, "LINGER": 1,
+            "SHUTDOWN_WAIT": 5, "THINKING_HEADROOM": 4000, "MAX_TOKENS": 32000,
+            "MAX_BODY": 8 * 1024 * 1024, "BACKLOG": 64,
+        }
+
+        self.assertEqual(expected, {name: getattr(module, name) for name in expected})
+
+    def test_the_default_port_and_places(self):
+        module = load_bridge()
+        path = os.path.join(BASE, "env-defaults")
+        with open(path, "w") as f:
+            f.write("LLM_API_KEY=%s\n" % KEY)
+
+        with mock.patch.object(sys, "argv", ["llm-bridge", "--env-file", path]), \
+                mock.patch.object(module, "App", side_effect=SystemExit) as app:
+            with self.assertRaises(SystemExit):
+                module.main()
+
+        self.assertEqual((11500, 3), app.call_args[0][2:4])
 
 
 class ConversionTest(BridgeTest):
@@ -648,6 +682,52 @@ class RefusalTest(BridgeTest):
         self.assertEqual(b"", read_all(self.connect(b"POST /v1/chat")))
         self.assertEqual([], self.lines)
 
+    def test_a_trickling_request_line_or_header_is_dropped_when_their_time_is_up(self):
+        self.patch(bridge, HEAD_TIME=0.3)
+        self.start()
+        for head in (b"POST /v1/", ("POST %s HTTP/1.1\r\nX: " % PATH).encode()):
+            with self.subTest(head=head):
+                sock = self.connect(head)
+
+                for _ in range(200):  # each byte is well within the time of one read
+                    if select.select([sock], [], [], 0.05)[0]:
+                        break
+                    sock.sendall(b"a")
+                else:
+                    self.fail("not dropped while it trickles")
+
+                try:
+                    self.assertEqual(b"", sock.recv(100))
+                except ConnectionResetError:
+                    pass  # closed with a byte still unread
+        self.assertEqual([], self.lines)
+
+    def test_the_time_of_the_headers_does_not_run_on_into_the_body(self):
+        self.patch(bridge, HEAD_TIME=1.0)
+        self.start()
+        body = encoded(request_body())
+        sock = self.connect(raw_request(body, headers={"Expect": "100-continue"})[:-len(body)])
+        self.assertEqual(b"HTTP/1.1 100 Continue\r\n\r\n", sock.recv(100))
+
+        time.sleep(1.2)  # past the time of the headers
+        sock.sendall(body)
+
+        self.assertEqual(200, self.receive(sock)[0])
+
+    def test_a_length_of_thousands_of_zeros_is_zero(self):
+        def limited(value):  # python 3.11 and newer refuse over 4300 digits, zeros included
+            if isinstance(value, str) and len(value) > 4300:
+                raise ValueError("too many digits")
+            return int(value)
+
+        patcher = mock.patch.object(bridge, "int", limited, create=True)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.start()
+
+        self.refused(raw_request(headers={"Content-Length": "0" * 5000}), 400,
+                     "the body is not valid JSON")
+
     def test_a_body_that_is_not_the_one_accepted_shape(self):
         self.start()
         system = {"role": "system", "content": "s"}
@@ -761,6 +841,20 @@ class IsolationTest(BridgeTest):
     def test_a_cut_answer_without_init(self):
         self.assert_stopped([delta("max_tokens")])
 
+    def test_a_tool_after_a_broken_line_is_still_seen(self):
+        self.assert_stopped([init(), ["text", "{\n"], init(tools=["Bash"])])
+
+    def test_a_broken_line_before_init_stops_the_child_at_once(self):
+        # A child that got time to exit would leave the client without an answer.
+        self.patch(bridge, EXIT_GRACE=3 * WAIT, DEADLINE=3 * WAIT)
+        self.start()
+        self.fake([["text", "{\n"], ["hang", 0]])
+
+        self.assertEqual(502, self.post()[0])
+
+        self.assert_line(self.console(), 502, "unreadable answer of claude, exit code -15; "
+                                              "run `claude -p hi` by hand")
+
 
 class CutTest(BridgeTest):
 
@@ -821,7 +915,8 @@ class FailureTest(BridgeTest):
             ([init(), assistant(), delta(), ["text", "{\n"], result(), ["exit", 0]], 502,
              unreadable % 0),
             ([init()], 502, unreadable % 0),
-            ([["text", "not json\n"], ["exit", 2]], 502, unreadable % 2),
+            # before init the child is stopped at once, so the exit code is the signal's
+            ([["text", "not json\n"], ["hang", 0]], 502, unreadable % -15),
             ([init(), ["text", "[1]\n"], ["exit", 2]], 502, unreadable % 2),
             ([init(), assistant(), result(usage=None), ["exit", 0]], 502, unreadable % 0),
             ([init(), assistant(), result(usage=dict(USAGE, output_tokens=-1)), ["exit", 0]],
@@ -991,14 +1086,24 @@ class StopTest(BridgeTest):
 
         self.assertTrue(os.path.exists(marker))
 
+    def test_what_the_child_writes_while_stopping_is_read(self):
+        marker = os.path.join(CONTROL, "written-%d" % time.monotonic_ns())
+        self.patch(bridge, DRAIN_TIME=5.0)
+        self.start()
+        # More than a pipe buffer holds: unread, the grandchild stays in the write.
+        trap = "trap 'head -c 1000000 /dev/zero; : > %s; exit' TERM; " % marker
+        self.fake([["grandchild", {"trap": trap + 'sleep 60 & : > "$1"; wait; '}], *answered()])
+
+        self.assertEqual(200, self.post()[0])
+
+        self.assertTrue(os.path.exists(marker), "the write did not end")
+
     def test_a_child_that_has_exited_but_is_not_reaped(self):
         """On macOS `killpg` then raises PermissionError."""
         real = bridge.signal_group
 
         def after_exit(proc, sig):
-            wait_until(lambda: subprocess.run(
-                ["ps", "-o", "stat=", "-p", str(proc.pid)],
-                stdout=subprocess.PIPE).stdout.strip().startswith(b"Z"), "a zombie")
+            wait_until(lambda: exited(proc.pid), "a zombie")  # not reaped before this returns
             real(proc, sig)
 
         self.patch(bridge, signal_group=after_exit)
@@ -1168,6 +1273,73 @@ class ShutdownTest(BridgeTest):
         record = self.the_call()
         for pid in [record["pid"], *record["children"]]:
             wait_until(lambda: not alive(pid), "process %d ended" % pid)
+
+    def held(self, target, name):
+        """Makes `target.name` wait. Returns the events "it is waiting" and "go on"."""
+        real = getattr(target, name)
+        entered, release = threading.Event(), threading.Event()
+
+        def waiting(*args):
+            entered.set()
+            release.wait(WAIT)
+            return real(*args)
+
+        self.patch(target, **{name: waiting})
+        self.addCleanup(release.set)
+        return entered, release
+
+    def test_a_call_still_open_after_the_wait_loses_its_child_and_folder(self):
+        draining, release = self.held(bridge, "drain")
+        self.patch(bridge, SHUTDOWN_WAIT=0.2)
+        self.start()
+        self.fake([["hang", 0]], ignore_term=True)
+        sock = self.send()
+        wait_until(lambda: len(self.calls()) == 1, "the child started")
+
+        self.app.stop()
+
+        try:
+            self.assertTrue(draining.is_set(), "the call was not held")
+            self.assertEqual([], os.listdir(self.tmp))
+            pid = self.the_call()["pid"]
+            wait_until(lambda: exited(pid), "the child was killed")
+        finally:
+            release.set()
+        self.assertEqual(503, self.receive(sock)[0])
+        wait_until(lambda: not self.app.calls, "the call finished")
+
+    def test_stop_returns_only_after_the_answer_is_sent(self):
+        answering, release = self.held(bridge.Handler, "answer")
+        self.patch(bridge, SHUTDOWN_WAIT=WAIT)
+        self.start()
+        sock = self.send()
+        self.assertTrue(answering.wait(WAIT), "no answer to send")
+        stopper = threading.Thread(target=self.app.stop)
+        stopper.start()
+
+        stopper.join(0.5)  # a stop() that does not wait for the answer is over by now
+
+        self.assertTrue(stopper.is_alive(), "stop() did not wait for the answer")
+        release.set()
+        stopper.join(WAIT)
+        self.assertFalse(stopper.is_alive())
+        self.assertEqual(200, self.receive(sock)[0])
+
+    def test_a_call_that_ends_during_the_shutdown_is_503(self):
+        draining, release = self.held(bridge, "drain")
+        self.start()
+        sock = self.send()
+        self.assertTrue(draining.wait(WAIT), "the answer of claude was not read")
+        stopper = threading.Thread(target=self.app.stop)
+        stopper.start()
+        wait_until(lambda: self.app.stopping, "the shutdown began")
+
+        release.set()
+
+        status, _, body = self.receive(sock)
+        self.assertEqual((503, ERROR_BODY), (status, body))
+        stopper.join(WAIT)
+        self.assert_line(self.console(), 503, "bridge stopped")
 
     def test_nothing_is_spawned_once_the_shutdown_began(self):
         self.start()
@@ -1356,7 +1528,10 @@ FAKE_API_KEY = "sk-ant-fake-key-of-the-installed-claude-check"
 CANARY = "The purple heron counts seven invented lanterns"
 REPLY = "A reply of the fake API"
 MANAGED_SETTINGS = ("/Library/Application Support/ClaudeCode/managed-settings.json",
-                    "/etc/claude-code/managed-settings.json")
+                    "/Library/Application Support/ClaudeCode/managed-settings.d",
+                    "/Library/Managed Preferences/com.anthropic.claudecode.plist",
+                    "/etc/claude-code/managed-settings.json",
+                    "/etc/claude-code/managed-settings.d")
 
 # Stands first on the bridge's PATH and becomes the real claude, always against the fake API.
 # mode.json switches a barrier against `@path` off.
