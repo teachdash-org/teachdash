@@ -2341,9 +2341,7 @@ test('[web-homework/R9-S17] The refusal stays when the read that ends the hold r
   change({ [HOMEWORK]: read([unanswered('a', 'Alpha'), B]) })
 
   await act(async () =>
-    fireEvent.click(
-      screen.getByRole('button', { name: en.ui.tryAgain, exact: true }),
-    ),
+    fireEvent.click(screen.getByRole('button', { name: en.ui.tryAgain })),
   )
 
   await waitFor(() =>
