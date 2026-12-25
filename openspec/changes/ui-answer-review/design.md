@@ -44,7 +44,7 @@ D numbers are those of the proposal's Clarifications, where each is stated in fu
 | D29 | A removed row without focus or draft goes without a message | nothing of the teacher's is lost |
 | D30 | Any focused row control a re-read removes passes focus on in its row | R10: never `<body>` |
 
-D19 to D33 are decided by the main agent on the engineer's delegation.
+D19 to D35 are decided by the main agent on the engineer's delegation.
 
 ### Loader and writes
 
@@ -124,7 +124,7 @@ not numbered decisions. Confirmed by D18.
   closes when a read shows the saved comment.
 - Text typed while a save is pending is kept: the editor closes only if the field still holds the
   sent text.
-- Row alert and "Saved." are cleared by the row's next action; the new-answer alert stands in
+- Row alert and "Saved." are cleared by the row's next action (not the failed re-read, D35); the new-answer alert stands in
   place of "Saved." (D19).
 
 ## UI design
@@ -199,7 +199,7 @@ Russian one-letter words take a non-breaking space after them.
 | commentFor (aria-label) | Comment: {{title}} | Комментарий: {{title}} |
 | saveFor / cancelFor (aria-label) | Save: {{title}} / Cancel: {{title}} | Сохранить: {{title}} / Отмена: {{title}} |
 | tryAgainFor (aria-label) | Try again: {{title}} | Повторить попытку: {{title}} |
-| tooLong | Use at most 2,000 characters. | Не больше 2000 символов. |
+| tooLong | Use at most 2,000 characters. | Не больше 2000 символов. |
 | removeTitle / removeBody | Remove the comment? / The student will no longer see it. | Удалить комментарий? / Ученик больше не увидит его. |
 | keep | Keep comment | Оставить комментарий |
 | discardBody | The unsaved comment will be lost. | Несохранённый комментарий будет потерян. |
@@ -351,6 +351,7 @@ of an unmodified scenario is weakened; a fresh reviewer checks this diff (D17). 
 | `src/api/studentResults.test.ts` | the expected mapped entries gain the four fields with their fallbacks ("Loader and writes") |
 | `src/pages/StudentResultsPage.test.tsx` | the backend stub needs the list route; `h2` lists gain "To check"; R5-S4 and R5-S8 expectations; R6 control expectations |
 | `src/pages/useStudentResults.test.tsx` | the loader reads the list; the default stub answers 500 |
+| `src/i18n/copyRules.test.ts` | its list of values with a number and a unit gains `lessonResults.review.tooLong` (D34) |
 | `src/frame.test.tsx` | R36-S11's `teacherPages` needs the list route, or a second alert appears |
 | `src/items/reorder/Result.test.tsx` | R6-S8 renders the teacher page and `serve` answers 401 on an unknown route |
 | `e2e/studentResults.spec.ts` | `h2` lists and counts, the R6-S1, S2, S6 "no control" assertions, the R5-S4 request list, the R5-S14 Tab order |

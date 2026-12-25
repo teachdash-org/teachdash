@@ -168,6 +168,12 @@ Findings F13 to F16 are fixed as the critique recommends.
 - D33. The page alert of D10 stays until the page is left: clearing it on the next press would move
   the pressed button.
 
+- D34. The existing test `src/i18n/copyRules.test.ts` (`web-client` R15-S5) gains the key
+  `lessonResults.review.tooLong` in its list of values with a number and a unit; nothing is
+  removed. The Russian text has U+00A0 between 2000 and the unit, as R15-S5 asks.
+- D35. "Cleared by the row's next action" does not cover the "could not be reloaded" alert: it
+  stays on Add, Edit, Remove and Cancel, because its "Try again" is still needed.
+
 ### Overlap check (2026-12-25)
 
 Open pull requests 1095, 1094, 1093, 1091, 1062 and 1045 touch `web-homework`,
