@@ -40,7 +40,8 @@ D numbers are those of `proposal.md`.
   pair is not among its `pairs` and others remain, the first pair of the response is
   selected, with no error and focus on the h1.
 - **Every task answered 404.** No "0 of 0" summary: focus moves to the h1 before the question
-  goes, then the arrival `GET` is sent again. The page shows "Loading…", then the start view
+  goes (unless the person moved it out of the question during the request), then the arrival
+  `GET` is sent again. The page shows "Loading…", then the start view
   as on arrival (the default pair, "Choose the translation" selected, the block of choosing
   cleared) with the skip line, or the arrival load error (R6-S11). "End session"
   with no answer, also after skips, returns to the start view without a request.
@@ -70,7 +71,9 @@ D numbers are those of `proposal.md`.
   option or "Try again" in CHOOSE to the question group; "Check" or "Try again" in TYPE to
   the input (read-only while pending); "Start" and its "Try again" to the h1; "Practise
   again" and its "Try again" to the summary heading. After a failure focus goes to "Try
-  again" (answer) or to the pressed button (Start, Practise again).
+  again" (answer) or to the pressed button (Start, Practise again). After a late 404 the
+  summary heading or the h1 takes focus unless the person moved it out of the question (the
+  answer controls and "End session") during the request.
 - **Skip line.** One `role="status"` (`StatusMessage`, neutral) rendered by `PracticePage`
   above all views and kept mounted across them; it has no children when there is no line.
   It goes on "Next", "End session", a POST 409 and a batch request that succeeds; so on the
@@ -110,7 +113,9 @@ Paths under `frontend/src/` unless said otherwise.
   and "Try again" of a batch request), which the summary uses.
 - Changed: `api/vocabulary.ts` (`practice` typed and checked, the two calls),
   `pages/VocabularyPage.tsx` (header action, marker), `pages/useVocabularyList.ts` (returns
-  `query`), `ui/Choice.tsx` and CSS (`disabled`), `ui/Select.tsx` with `ui/Field.module.css`
+  `query`), `ui/Choice.tsx` and CSS (`disabled`), `ui/TextInput.tsx` (`judged`, styled in
+  `ui/Field.module.css`), `ui/StatusBadge.tsx` and CSS (`alignBaseline`), `ui/Select.tsx`
+  with `ui/Field.module.css`
   (`wrapValue`), `ui/Rail.tsx` (Dictionary `end: false`), their tests,
   `frontend/e2e/vocabulary.spec.ts`.
 - Shared files, small edits only, because open PRs #1076 and #1047 touch them: `App.tsx`
@@ -189,7 +194,7 @@ valid for this change only; on a conflict `design-code.md` wins
 
 Tokens (all existing, none new): `--content-width`, `--text-title/-large/-base/-small`,
 `--weight-strong`, `--space-adjacent/-inline/-group/-block/-section`, `--space-button-gap`,
-`--color-surface/-surface-sunken/-text/-text-muted/-control-border/-success-*/-danger-*/-neutral-*`,
+`--color-surface/-surface-sunken/-divider/-text/-text-muted/-control-border/-success-*/-danger-*/-neutral-*`,
 `--control-height`, `--radius`, `--icon-size/-small`.
 
 Frame (all practice views): `Page` reading column; wide: `BackLink` "Back: Dictionary",
@@ -268,8 +273,9 @@ Non-breaking spaces after one-letter words and ё as in the copy rules.
 ### Components and tokens
 
 Reused: `Page`, `PageHeader`, `TitleBar`, `BackLink`, `Button`, `ButtonLink`, `ButtonRow`,
-`Select` (with the new `wrapValue`), `Choice`, `TextInput`, `Form`, `Section` (summary
-headings), `ResultLine`, `StatusBadge`, `StatusMessage`, `ErrorWithRetry`, `LiveStatus`,
+`Select` (with the new `wrapValue`), `Choice`, `TextInput` (with the new `judged`), `Form`,
+`Section` (summary headings), `ResultLine`, `StatusBadge` (with the new `alignBaseline`),
+`StatusMessage`, `ErrorWithRetry`, `LiveStatus`,
 `Text`, `TextLink`, the `play` and `check` icons.
 New: `ChoiceGroup`, `PracticeOptions`, `PracticeTask`, `PracticeResults`, `LearnedMarker`.
 New tokens: none.

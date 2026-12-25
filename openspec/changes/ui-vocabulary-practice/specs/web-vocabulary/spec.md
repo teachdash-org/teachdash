@@ -294,6 +294,7 @@ A session SHALL be one batch, shown one numbered task at a time: the word with f
 - **THEN** in the first run the summary is shown with the line of R7-S13 above its heading, its counts leave the task out, and the heading has focus
 - **AND** in the second no summary is shown: the h1 gets focus before the question goes, the arrival request of R6-S6 is sent again with "Loading…" meanwhile, and then its start view is shown with the line and the h1 still focused, or, when the request fails, the load error of R6-S11
 - **AND** in both the line appears in the `role="status"` region of R7-S13
+- **AND** focus the person moved out of the question (the answer controls and "End session") while the answer was on its way stays where they put it: neither run moves it to the heading or the h1
 
 #### Scenario: web-vocabulary/R7-S15 A choice is no longer possible during a session
 - **GIVEN** a `CHOOSE` task

@@ -41,6 +41,7 @@ Decisions taken during implementation, by the orchestrator under the same delega
 - 27. [orchestrator] No e2e test walks the Tab order of the dictionary page, so only the Vitest test of R3-S1 changed (tasks.md 1.2).
 - 28. [orchestrator] Two wordings change after the spec approval. The skip line reads "The previous word was deleted, so it was skipped." («Предыдущее слово удалено, поэтому пропущено.»), because "This word" read as the word being asked (visual review F4). The hint "Add at least 4 words with different translations." ends with a full stop in both languages, as the sibling hint does (F5); the hint in the issue has none. Only the text changes; no behaviour or check gets weaker.
 - 29. [orchestrator] `ui/StatusBadge` got an optional `alignBaseline`, used only by the learned marker and the teacher badge of the dictionary row: their text stood 3-4 px above the baseline of the word. Badges on other pages do not change here.
+- 30. [orchestrator] After a late 404 (R7-S14) the summary heading or the h1 does not take focus the person moved out of the question (the answer controls and "End session") during the request; it stays there. Found by the code review.
 
 Research decisions (accepted by number 1):
 
