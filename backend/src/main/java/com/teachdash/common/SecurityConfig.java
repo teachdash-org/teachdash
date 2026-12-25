@@ -68,7 +68,8 @@ class SecurityConfig {
 						.requestMatchers("/api/plans", "/api/plans/**").hasAnyRole("ADMIN", "TEACHER")
 						.requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/password-links",
 								"/api/password-links/check", "/api/password-resets",
-								"/api/join-links/preview", "/api/join-links/join")
+								"/api/join-links/preview", "/api/join-links/join",
+								"/api/email-verifications")
 						.permitAll()
 						.requestMatchers(HttpMethod.GET, "/api/languages").permitAll()
 						.requestMatchers("/actuator/health", "/actuator/health/**", "/error").permitAll()

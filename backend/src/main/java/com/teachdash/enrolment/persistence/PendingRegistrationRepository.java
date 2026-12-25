@@ -3,10 +3,13 @@ package com.teachdash.enrolment.persistence;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+
+import com.teachdash.enrolment.domain.PendingRegistration;
 
 /** Join-link registrations waiting for the mailed link (accounts R21); only hashes of the secrets are stored. */
 @Repository
@@ -48,6 +51,37 @@ public class PendingRegistrationRepository {
 				.param("passwordHash", passwordHash)
 				.param("teacherId", teacherId)
 				.param("expiresAt", Timestamp.from(expiresAt))
+				.update();
+	}
+
+	public Optional<UUID> findTeacherId(String tokenHash) {
+		return jdbc.sql("select teacher_id from pending_registrations where token_hash = :tokenHash")
+				.param("tokenHash", tokenHash)
+				.query(UUID.class)
+				.optional();
+	}
+
+	/** Takes the registration of the token if it has not expired; of parallel callers only one gets it. */
+	public Optional<PendingRegistration> deleteUnexpired(String tokenHash, Instant now) {
+		return jdbc.sql("""
+				delete from pending_registrations where token_hash = :tokenHash and expires_at > :now
+				returning email, name, time_zone, native_language, password_hash, teacher_id
+				""")
+				.param("tokenHash", tokenHash)
+				.param("now", Timestamp.from(now))
+				.query((rs, rowNum) -> new PendingRegistration(
+						rs.getString("email"),
+						rs.getString("name"),
+						rs.getString("time_zone"),
+						rs.getString("native_language"),
+						rs.getString("password_hash"),
+						rs.getObject("teacher_id", UUID.class)))
+				.optional();
+	}
+
+	public void deleteExpired(Instant now) {
+		jdbc.sql("delete from pending_registrations where expires_at <= :now")
+				.param("now", Timestamp.from(now))
 				.update();
 	}
 }
