@@ -6,12 +6,12 @@ Run rules for every task that runs tests: every Vitest run sets `VITEST_MAX_WORK
 
 ## 1. The shared mark and gap fill (design.md decisions 1 to 5, 8, 9, 16, 17)
 
-- [ ] 1.1 `items/resultUnits.ts`: `unitMarks(checked, value, count)` as in design.md "Implementation notes", with unit tests: equal and different elements, `null`/`undefined`, a trailing space, array elements in another order, null, misaligned and malformed marks, lists and answers; it never throws.
-- [ ] 1.2 `items/registry.ts`: `ViewProps.checked`, `marksInView?: true`. `ui/AnswerFrame.tsx`: pass `checked` to a flagged entry (not partial, not `itemChanged`) and draw no `AnswerResult` for it.
-- [ ] 1.3 New `ui/UnitMark.tsx` and CSS; `ui/InlineAnswerInput` takes `mark`; the gap-fill View marks its gaps with a fixed DOM shape and the right answer after a wrong one, the UI words with `lang={ui}` and the answers with the content `lang`; set `marksInView` on gap fill.
-- [ ] 1.4 Component and page tests for web-student-content/R5-S1 to S6, S8, S11 to S16, S19, R6-S2 and R6-S4; adapt `pages/StudentLessonPage.test.tsx` (design.md table).
-- [ ] 1.5 Playwright: web-student-content/R5-S7, S9, S10, S17, S18, the computed colours of R5-S2 (hover included), and the existing tests of `studentLesson.spec.ts`, `answerResultLayout.spec.ts` and `russianFit.spec.ts`.
-- [ ] 1.6 Lint, format check, full unit tests under the unit lock, build, targeted Playwright of the three specs and `studentVerdict.spec.ts`, `answerButton.spec.ts`; `scripts/check-scenario-coverage.sh` may report only the scenarios of groups 2 to 4.
+- [x] 1.1 `items/resultUnits.ts`: `unitMarks(checked, value, count)` as in design.md "Implementation notes", with unit tests: equal and different elements, `null`/`undefined`, a trailing space, array elements in another order, null, misaligned and malformed marks, lists and answers; it never throws.
+- [x] 1.2 `items/registry.ts`: `ViewProps.checked`, `marksInView?: true`. `ui/AnswerFrame.tsx`: pass `checked` to a flagged entry (not partial, not `itemChanged`) and draw no `AnswerResult` for it.
+- [x] 1.3 New `ui/UnitMark.tsx` and CSS; `ui/InlineAnswerInput` takes `mark`; the gap-fill View marks its gaps with a fixed DOM shape and the right answer after a wrong one, the UI words with `lang={ui}` and the answers with the content `lang`; set `marksInView` on gap fill.
+- [x] 1.4 Component and page tests for web-student-content/R5-S1 to S6, S8, S11 to S16, S19, R6-S2 and R6-S4; adapt `pages/StudentLessonPage.test.tsx` (design.md table).
+- [x] 1.5 Playwright: web-student-content/R5-S7, S9, S10, S17, S18, the computed colours of R5-S2 (hover included), and the existing tests of `studentLesson.spec.ts`, `answerResultLayout.spec.ts` and `russianFit.spec.ts`.
+- [x] 1.6 Lint, format check, full unit tests under the unit lock, build, targeted Playwright of the three specs and `studentVerdict.spec.ts`, `answerButton.spec.ts`; `scripts/check-scenario-coverage.sh` may report only the scenarios of groups 2 to 4.
 
 ## 2. Dropdown and word box (decisions 5, 9, 19)
 

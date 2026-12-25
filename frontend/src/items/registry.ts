@@ -60,6 +60,9 @@ export type ViewProps<C, A> = {
   onAnswer?: (value: A) => void
   disabled?: boolean
   errors?: Readonly<Record<number, readonly string[]>>
+  // The answer the shown result was checked for, with its marks; given only to an entry
+  // with `marksInView`, and never for a partial result or a changed item.
+  checked?: { answer: A; marks: unknown; acceptedAnswers: unknown }
 }
 
 // `AnswerFrame` draws no `AnswerResult` for a changed item: `marks` and `acceptedAnswers` come
@@ -101,6 +104,9 @@ type EntryCommon<P, C, A> = {
   // The teacher checks the answer, not the backend at once: the submit button reads "Send",
   // not "Check".
   teacherChecked?: true
+  // The `View` marks each unit itself (`checked`), so the answer frame draws no
+  // `AnswerResult`; the teacher's results page still does.
+  marksInView?: true
   // Answerable types only.
   AnswerResult?: ComponentType<AnswerResultProps<C, A>>
 }

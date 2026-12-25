@@ -8,7 +8,7 @@ import {
 import en from '../src/i18n/en.json' with { type: 'json' }
 import ru from '../src/i18n/ru.json' with { type: 'json' }
 import { ACCEPT } from '../src/api/headers'
-import { csrfHeaders, loginContext, tabKey } from './accounts'
+import { csrfHeaders, loginContext, loginInUi, tabKey } from './accounts'
 import { holdRequest } from './hold'
 import { settle, stableBox } from './layout'
 import {
@@ -139,6 +139,16 @@ function entry(itemId: string, over: Record<string, unknown> = {}) {
 }
 
 const SAVED = 'Your answer was sent'
+
+// What each gap of the item is described by: its mark and right answer, '' for none.
+async function expectMarks(page: Page, marks: string[], item = 0) {
+  for (const [index, mark] of marks.entries()) {
+    await expect(gap(page, index + 1, item)).toHaveAccessibleDescription(mark)
+  }
+}
+const correctMark = en.studentLesson.result.correct
+const wrongMark = (answer: string) =>
+  `${en.studentLesson.result.wrong} Right answer: ${answer}`
 
 // --- R2: the open from the course link --------------------------------------------------
 
@@ -714,10 +724,7 @@ test('[web-student-content/R4-S7] After a 200 the answers are read again, focus 
   expect(calls).toEqual(['PUT answer', 'GET answers'])
   const live = form(page).locator('div[role="status"]')
   await expect(live).toHaveText(en.studentLesson.result.wrong)
-  const rows = form(page).getByRole('list', {
-    name: en.items.gapFill.result.perGap,
-  })
-  await expect(rows.getByRole('listitem')).toHaveCount(3)
+  await expectMarks(page, [correctMark, wrongMark('dog'), correctMark])
 
   // the live region is cleared and written again for an identical second result
   await live.evaluate((node) => {
@@ -806,9 +813,8 @@ test('[web-student-content/R4-S8] After a result the View stays editable and a n
   await send(page)
   await expect(submit(page)).toBeDisabled()
   await expect(wrong).toBeVisible()
-  await expect(
-    form(page).getByRole('list', { name: en.items.gapFill.result.perGap }),
-  ).toBeVisible()
+  // the unchanged gaps keep their marks, the changed one has none
+  await expectMarks(page, [correctMark, '', correctMark])
   held.release()
   await held.stop()
   await expect(sendButton(page)).toBeEnabled()
@@ -817,14 +823,10 @@ test('[web-student-content/R4-S8] After a result the View stays editable and a n
   await send(page)
   await expect(resultWord(page, en.studentLesson.result.correct)).toBeVisible()
   expect(bodies.at(-1)).toEqual({ answer: ['cat', 'dog', 'rug'] })
-  await expect(
-    form(page)
-      .getByRole('list', { name: en.items.gapFill.result.perGap })
-      .getByText(en.studentLesson.result.wrong),
-  ).toHaveCount(0)
+  await expectMarks(page, [correctMark, correctMark, correctMark])
 })
 
-test('[web-student-content/R5-S2] The gap-fill result has a row for every gap, with the right answers under a wrong one', async ({
+test('[web-student-content/R5-S2] Each gap is marked in the text, with the right answer after a wrong one', async ({
   page,
   playwright,
   baseURL,
@@ -851,53 +853,220 @@ test('[web-student-content/R5-S2] The gap-fill result has a row for every gap, w
     },
   ])
   await openLesson(page, seed)
+  // where the typed text starts inside its input
+  const textStart = (input: Locator) =>
+    input.evaluate((node) => {
+      const style = getComputedStyle(node)
+      return parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft)
+    })
+  const startBefore = await textStart(gap(page, 1))
   await fillGap(page, 1, 'cat')
   await fillGap(page, 2, 'dog')
   await send(page)
 
   await expect(resultWord(page, en.studentLesson.result.wrong)).toBeVisible()
-  const list = form(page).getByRole('list', {
-    name: en.items.gapFill.result.perGap,
-  })
-  const rows = list.getByRole('listitem')
-  await expect(rows).toHaveCount(2)
-  // the first row: mark, hidden word, label in weight 600, the answer sent, no right answers
-  await expect(rows.nth(0)).toContainText('Gap 1')
-  await expect(rows.nth(0)).toContainText('cat')
-  await expect(rows.nth(0)).not.toContainText('Right answer')
-  await expect(rows.nth(0)).toContainText(en.studentLesson.result.correct)
-  await expect(rows.nth(1)).toContainText(en.studentLesson.result.wrong)
-  await expect(rows.nth(1)).toContainText('Gap 2')
-  await expect(rows.nth(1)).toContainText('dog')
-  const right = rows.nth(1).getByText('Right answer: mat or rug')
-  await expect(right).toBeVisible()
-  await expect(right).toHaveCSS(
+  await expect(form(page).getByRole('list')).toHaveCount(0)
+  await expectMarks(page, [correctMark, wrongMark('mat or rug')])
+
+  const strong = await tokenOf(page, 'width', '--border-width-strong')
+  const small = parseFloat(await tokenOf(page, 'width', '--icon-size-small'))
+  const icons = form(page).locator('p [aria-hidden="true"] > svg')
+  await expect(icons).toHaveCount(2)
+  for (const [index, tone] of (['success', 'danger'] as const).entries()) {
+    const input = gap(page, index + 1)
+    const border = await tokenOf(page, 'color', `--color-${tone}-text`)
+    await expect(input).toHaveCSS('border-top-width', strong)
+    await expect(input).toHaveCSS('border-top-color', border)
+    await expect(input).toHaveCSS(
+      'background-color',
+      await tokenOf(page, 'background-color', `--color-${tone}-background`),
+    )
+    expect(await textStart(input)).toBeCloseTo(startBefore, 1)
+    const icon = icons.nth(index)
+    expect(
+      await icon.evaluate((node) => !!node.closest('[aria-hidden="true"]')),
+    ).toBe(true)
+    await expect(icon).toHaveCSS('color', border)
+    const box = (await icon.boundingBox())!
+    expect(box.width).toBeCloseTo(small, 0)
+    const at = (await input.boundingBox())!
+    expect(box.x).toBeGreaterThanOrEqual(at.x + at.width)
+    // on the input's line
+    expect(box.y + box.height / 2).toBeGreaterThan(at.y)
+    expect(box.y + box.height / 2).toBeLessThan(at.y + at.height)
+    // a hover keeps the status border
+    await input.hover()
+    await expect(input).toHaveCSS('border-top-color', border)
+  }
+
+  // the right answer follows the second icon, before the full stop, muted
+  const line = form(page).getByText('Right answer: mat or rug')
+  await expect(line).toBeVisible()
+  await expect(line).toHaveCSS(
     'color',
     await tokenOf(page, 'color', '--color-text-muted'),
   )
-  await expect(right).toHaveCSS(
+  await expect(line).toHaveCSS(
     'font-size',
     await tokenOf(page, 'font-size', '--text-base'),
   )
-  const mark = rows.nth(0).locator('svg')
-  await expect(mark).toHaveAttribute('aria-hidden', 'true')
-  const small = parseFloat(await tokenOf(page, 'width', '--icon-size-small'))
-  expect((await mark.boundingBox())!.width).toBeCloseTo(small, 0)
-  await expect(rows.nth(0).getByText('Gap 1', { exact: true })).toHaveCSS(
-    'font-weight',
-    '600',
+  await expect(form(page).getByText(/Right answer/)).toHaveCount(1)
+  await expect(form(page).locator('p').first()).toContainText(
+    /Right answer: mat or rug\.$/,
   )
 
-  // typing into a gap after the result changes none of it and writes nothing to the live region
+  // typing into a gap removes its mark alone and writes nothing to the live region
   const live = form(page).locator('div[role="status"]')
   const announced = await live.textContent()
   await fillGap(page, 2, 'dogs')
-  await expect(rows.nth(1)).toContainText('dog')
-  await expect(rows.nth(1)).not.toContainText('dogs')
+  await expectMarks(page, [correctMark, ''])
+  await expect(line).toHaveCount(0)
   await expect(live).toHaveText(announced ?? '')
+})
 
-  // none of the result is a tab stop
-  expect(await list.locator('a, button, input, [tabindex]').count()).toBe(0)
+test('[web-student-content/R5-S15] A locked item keeps its marks readable, the icons and right answer not dimmed', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const { seed, itemId } = await stubbed(page, playwright, baseURL)
+  await page.route(ANSWERS, (route) =>
+    route.fulfill({ json: [entry(itemId, { locked: true })] }),
+  )
+  await page.goto(lessonUrl(seed))
+  await expect(page.getByText(en.studentLesson.locked)).toBeVisible()
+
+  const dimmed = await tokenOf(page, 'opacity', '--opacity-disabled')
+  // the opacity a node is painted with: its own times its ancestors'
+  const painted = (node: Element) => {
+    let opacity = 1
+    for (let at: Element | null = node; at; at = at.parentElement) {
+      opacity *= Number(getComputedStyle(at).opacity)
+    }
+    return opacity
+  }
+  await expectMarks(page, [correctMark, wrongMark('dog'), correctMark])
+  for (const number of [1, 2, 3]) {
+    await expect(gap(page, number)).toBeDisabled()
+    await expect(gap(page, number)).toHaveCSS('opacity', dimmed)
+  }
+  for (const icon of await form(page)
+    .locator('p [aria-hidden="true"] > svg')
+    .all()) {
+    expect(await icon.evaluate(painted)).toBe(1)
+  }
+  expect(
+    await form(page).getByText('Right answer: dog').evaluate(painted),
+  ).toBe(1)
+})
+
+test('[web-student-content/R5-S17] Focus and the caret stay when a mark goes and returns', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const seed = await seedStudent(page, playwright, baseURL, [greetings])
+  await putAnswer(page, seed, 0, seed.lessons[0].itemIds[1], [
+    'cat',
+    'dog',
+    'bog',
+  ])
+  await openLesson(page, seed)
+  const input = gap(page, 2)
+  const line = form(page).getByText('Right answer: mat or rug')
+  await expectMarks(page, [correctMark, correctMark, wrongMark('mat or rug')])
+
+  // the caret after "do" of the second gap
+  await input.focus()
+  await input.evaluate((node: HTMLInputElement) => {
+    node.setSelectionRange(2, 2)
+    ;(window as unknown as { typed: Element }).typed = node
+  })
+  const same = () =>
+    input.evaluate((node: HTMLInputElement) => [
+      node === (window as unknown as { typed: Element }).typed,
+      node === document.activeElement,
+      node.selectionStart,
+      node.selectionEnd,
+    ])
+
+  await page.keyboard.press('x')
+  await expect(input).toHaveValue('doxg')
+  await expect(input).toHaveAccessibleDescription('')
+  await expect(form(page).locator('p [aria-hidden="true"] > svg')).toHaveCount(
+    2,
+  )
+  expect(await same()).toEqual([true, true, 3, 3])
+
+  await page.keyboard.press('Backspace')
+  await expect(input).toHaveValue('dog')
+  await expect(input).toHaveAccessibleDescription(correctMark)
+  await expect(form(page).locator('p [aria-hidden="true"] > svg')).toHaveCount(
+    3,
+  )
+  expect(await same()).toEqual([true, true, 2, 2])
+  await expect(line).toBeVisible()
+
+  // a wrong gap's right answer goes and returns the same way
+  await gap(page, 3).press('End')
+  await page.keyboard.press('s')
+  await expect(line).toHaveCount(0)
+  await page.keyboard.press('Backspace')
+  await expect(line).toBeVisible()
+  await expect(gap(page, 3)).toBeFocused()
+})
+
+test('[web-student-content/R5-S18] A reload shows the marks, and a preview shows none', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const seed = await seedStudent(page, playwright, baseURL, [greetings], {
+    instructionLanguage: 'ru',
+  })
+  await openLesson(page, seed)
+  await fillGap(page, 1, 'cat')
+  await fillGap(page, 2, 'cat')
+  await fillGap(page, 3, 'rug')
+  await send(page)
+  const marks = [correctMark, wrongMark('dog'), correctMark]
+  await expectMarks(page, marks)
+
+  await page.reload()
+  await expect(gap(page, 1)).toHaveValue('cat')
+  await expect(gap(page, 2)).toHaveValue('cat')
+  await expect(gap(page, 3)).toHaveValue('rug')
+  await expectMarks(page, marks)
+  await expect(form(page).getByText('dog', { exact: true })).toHaveAttribute(
+    'lang',
+    'ru',
+  )
+
+  await page.context().clearCookies()
+  await loginInUi(page, seed.teacher, /\/teacher$/)
+  const lessonId = seed.lessons[0].id
+  await page.goto(
+    `/teacher/courses/${seed.courseId}/lessons/${lessonId}/preview`,
+  )
+  const inputs = page.getByRole('textbox', { name: /^Gap \d+$/ })
+  await expect(inputs).toHaveCount(3)
+  for (const input of await inputs.all()) {
+    await expect(input).toHaveAccessibleDescription('')
+  }
+  await expect(page.locator('main p [aria-hidden="true"] > svg')).toHaveCount(0)
+  await expect(page.getByText(/Right answer|Not correct/)).toHaveCount(0)
+
+  await page.goto(
+    `/teacher/courses/${seed.courseId}/students/${seed.studentId}/lessons/${lessonId}`,
+  )
+  const rows = page
+    .getByRole('list', { name: en.items.gapFill.result.perGap })
+    .getByRole('listitem')
+  await expect(rows).toHaveCount(3)
+  await expect(rows.nth(1)).toContainText('Right answer: dog')
+  await expect(page.locator('main input[aria-describedby]')).toHaveCount(0)
 })
 
 // --- R4 and R5: the answers the backend cannot give on demand -----------------------------
@@ -1028,9 +1197,7 @@ for (const [run, result, byEnter] of [
     await expect(
       form(page).getByText(en.studentLesson.resultLoadFailed),
     ).toBeVisible()
-    await expect(
-      form(page).getByRole('list', { name: en.items.gapFill.result.perGap }),
-    ).toHaveCount(0)
+    await expectMarks(page, ['', '', ''])
     const resultLine = resultBlock(form(page)).locator(
       ':scope > [tabindex="-1"]',
     )
@@ -1063,9 +1230,7 @@ for (const [run, result, byEnter] of [
     // a successful retry shows the stored result and moves focus on
     mode = 'ok'
     await activate(retry)
-    await expect(
-      form(page).getByRole('list', { name: en.items.gapFill.result.perGap }),
-    ).toBeVisible()
+    await expectMarks(page, [correctMark, wrongMark('dog'), correctMark])
     await expect(form(page).getByText(SAVED)).toHaveCount(0)
     if (right) {
       await expect(submit(page)).toHaveCount(0)
@@ -1603,15 +1768,17 @@ test('[web-student-content/R5-S5] A changed item shows a note above the result b
   // the first item has two gaps and one stored answer: the answer fitted
   const first = form(page, 0)
   await expect(resultWord(page, en.studentLesson.result.wrong, 0)).toBeVisible()
-  await expect(
-    first.getByRole('list', { name: en.items.gapFill.result.perGap }),
-  ).toHaveCount(0)
+  await expect(first.getByRole('list')).toHaveCount(0)
+  await expectMarks(page, ['', ''], 0)
+  await expect(first.locator('p [aria-hidden="true"] > svg')).toHaveCount(0)
   await expect(first.getByRole('textbox', { name: 'Gap 1' })).toHaveValue('cat')
   await expect(first.getByRole('textbox', { name: 'Gap 2' })).toHaveValue('')
-  // the second has one gap, the same as the stored answer: still no rows
+  // the second has one gap, the same as the stored answer: still no rows and no mark
   await expect(resultWord(page, en.studentLesson.result.wrong, 1)).toBeVisible()
+  await expect(form(page, 1).getByRole('list')).toHaveCount(0)
+  await expectMarks(page, [''], 1)
   await expect(
-    form(page, 1).getByRole('list', { name: en.items.gapFill.result.perGap }),
+    form(page, 1).locator('p [aria-hidden="true"] > svg'),
   ).toHaveCount(0)
   await expect(
     form(page, 1).getByRole('textbox', { name: 'Gap 1' }),
@@ -1677,10 +1844,14 @@ test('[web-student-content/R5-S10] A changed gap-fill item shows no rows', async
     }),
   ).toBeVisible()
   await expect(resultWord(page, en.studentLesson.result.wrong)).toBeVisible()
-  // with no rows and no right answer
+  // with no rows, no mark and no right answer
   await expect(
     form(page).getByRole('list', { name: en.items.gapFill.result.perGap }),
   ).toHaveCount(0)
+  await expectMarks(page, ['', ''])
+  await expect(form(page).locator('p [aria-hidden="true"] > svg')).toHaveCount(
+    0,
+  )
   await expect(form(page).getByText(/Right answer/)).toHaveCount(0)
   // and the inputs still hold what was sent
   await expect(gap(page, 1)).toHaveValue('cat')

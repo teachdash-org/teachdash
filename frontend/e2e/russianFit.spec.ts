@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import en from '../src/i18n/en.json' with { type: 'json' }
 import ru from '../src/i18n/ru.json' with { type: 'json' }
 import {
   createTeacherAndLoginInUi,
@@ -1461,69 +1462,95 @@ for (const width of [360, 320]) {
     await expectNoSideScroll(page, `${width} focused`)
   })
 
-  test(`[web-student-content/R5-S7] A Russian result of 25 wrong gaps fits ${width} px`, async ({
-    page,
-    playwright,
-    baseURL,
-  }) => {
-    await page.setViewportSize({ width, height: 800 })
-    // 25 gaps, each with one accepted answer of 20 characters
-    const lesson = longLesson('Ы', (index) => [
-      `${'п'.repeat(18)}${String(index).padStart(2, '0')}`,
-    ])
-    lesson.parts[0].items[0].payload = {
-      segments: Array.from({ length: 25 }, (_, index) => [
-        gapSegment(`${'п'.repeat(18)}${String(index + 1).padStart(2, '0')}`),
-        textSegment(' слово '),
-      ]).flat(),
-    }
-    lesson.title = 'Урок'
-    lesson.parts[0].title = 'Практика'
-    const seed = await seedStudent(page, playwright, baseURL, [lesson], {
-      instructionLanguage: 'ru',
-      courseTitle: 'Английский B1',
-    })
-    await putAnswer(
+  for (const ui of ['ru', 'en'] as const) {
+    test(`[web-student-content/R5-S7] A ${ui} result of 25 wrong gaps fits ${width} px`, async ({
       page,
-      seed,
-      0,
-      seed.lessons[0].itemIds[0],
-      Array.from({ length: 25 }, () => 'неверный-ответ-пропуска'),
-    )
-    await page.goto(lessonUrl(seed))
-    await useRussian(page)
-    const rows = page
-      .getByRole('list', { name: ru.items.gapFill.result.perGap })
-      .getByRole('listitem')
-    await expect(rows).toHaveCount(25)
-    await expectFits(page, `${width}`)
+      playwright,
+      baseURL,
+    }) => {
+      await page.setViewportSize({ width, height: 800 })
+      // 25 gaps, each with one accepted answer of 20 characters
+      const lesson = longLesson('Ы', (index) => [
+        `${'п'.repeat(18)}${String(index).padStart(2, '0')}`,
+      ])
+      lesson.parts[0].items[0].payload = {
+        segments: Array.from({ length: 25 }, (_, index) => [
+          gapSegment(`${'п'.repeat(18)}${String(index + 1).padStart(2, '0')}`),
+          textSegment(' слово '),
+        ]).flat(),
+      }
+      lesson.title = 'Урок'
+      lesson.parts[0].title = 'Практика'
+      const seed = await seedStudent(page, playwright, baseURL, [lesson], {
+        instructionLanguage: 'ru',
+        courseTitle: 'Английский B1',
+      })
+      await putAnswer(
+        page,
+        seed,
+        0,
+        seed.lessons[0].itemIds[0],
+        Array.from({ length: 25 }, () => 'неверный-ответ-пропуска'),
+      )
+      await page.goto(lessonUrl(seed))
+      if (ui === 'ru') await useRussian(page)
+      const copy = ui === 'ru' ? ru : en
+      const inputs = page.locator('form p input')
+      const icons = page.locator('form p [aria-hidden="true"] > svg')
+      const lines = page.getByText(
+        ui === 'ru' ? /^Правильный ответ: / : /^Right answer: /,
+      )
+      await expect(inputs).toHaveCount(25)
+      await expect(icons).toHaveCount(25)
+      await expect(lines).toHaveCount(25)
+      await expectFits(page, `${width}`)
 
-    // the item result wraps whole and the labels, answers and right answers are not clipped
-    await expect(
-      page.locator('form p > span').filter({ hasText: /^Неверно$/ }),
-    ).toBeVisible()
-    await expect(rows.first()).toContainText('Пропуск 1')
-    await expect(rows.first()).toContainText('неверный-ответ-пропуска')
-    await expect(rows.last()).toContainText(
-      `Правильный ответ: ${'п'.repeat(18)}25`,
-    )
-    for (const row of await rows.all()) {
-      const box = await stableBox(row)
-      expect(box.x).toBeGreaterThanOrEqual(0)
-      expect(box.x + box.width).toBeLessThanOrEqual(width)
+      // every gap is marked wrong
+      const danger = await page.evaluate(() => {
+        const probe = document.createElement('div')
+        probe.style.color = 'var(--color-danger-text)'
+        document.body.append(probe)
+        const color = getComputedStyle(probe).color
+        probe.remove()
+        return color
+      })
+      for (const input of await inputs.all()) {
+        await expect(input).toHaveCSS('border-top-color', danger)
+      }
+      // the item result wraps whole; inputs, icons and right answers stay in the column
+      await expect(
+        page.locator('form p > span').filter({
+          hasText: new RegExp(`^${copy.studentLesson.result.wrong}$`),
+        }),
+      ).toBeVisible()
+      await expect(lines.last()).toContainText(`${'п'.repeat(18)}25`)
+      const column = await stableBox(page.locator('form p').first())
+      for (const part of [inputs, icons, lines]) {
+        for (const node of await part.all()) {
+          const box = await stableBox(node)
+          expect(box.x).toBeGreaterThanOrEqual(column.x - 0.5)
+          expect(box.x + box.width).toBeLessThanOrEqual(
+            column.x + column.width + 0.5,
+          )
+        }
+      }
       expect(
-        await row.evaluate((node) => node.scrollWidth - node.clientWidth),
+        await page
+          .locator('form p')
+          .first()
+          .evaluate((node) => node.scrollWidth - node.clientWidth),
       ).toBeLessThanOrEqual(0)
-    }
-    // no row of the result is a tab stop
-    expect(
-      await page
-        .locator('form ol')
-        .locator('a, button, input, [tabindex]')
-        .count(),
-    ).toBe(0)
-    await expectNoSideScroll(page, `${width}`)
-  })
+      // no mark and no right answer is a tab stop
+      expect(
+        await page
+          .locator('form p')
+          .first()
+          .locator('a, button, [tabindex]')
+          .count(),
+      ).toBe(0)
+      await expectNoSideScroll(page, `${width}`)
+    })
+  }
 }
 
 test('[web-content-structure/R25-S5] Russian course actions on a narrow main area', async ({
