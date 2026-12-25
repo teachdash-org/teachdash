@@ -15,6 +15,8 @@ export type TextInputProps = {
   disabled?: boolean
   // Keeps focus and the value but refuses typing, for a form whose request is running.
   readOnly?: boolean
+  // A read-only answer that has been judged: the look of a box that is not operated.
+  judged?: boolean
   // Turns off spell checking, for an email address.
   spellCheck?: boolean
   // Marks the field invalid with a message shown elsewhere, and the id of that message.
@@ -53,6 +55,7 @@ export function TextInput({
   required,
   disabled,
   readOnly,
+  judged,
   spellCheck,
   invalid,
   describedBy,
@@ -79,7 +82,7 @@ export function TextInput({
         <input
           ref={inputRef}
           id={id}
-          className={`${styles.input} ${error || invalid ? styles.invalid : ''}`}
+          className={`${styles.input} ${judged ? styles.judged : ''} ${error || invalid ? styles.invalid : ''}`}
           type={type}
           max={max}
           value={value}

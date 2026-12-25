@@ -190,3 +190,8 @@ test('a reserved hint keeps its line and describes nothing while empty', () => {
   expect(select.getAttribute('aria-describedby')).toBe(line.id)
   expect(line.textContent).toBe('Loading…')
 })
+
+test('only `wrapValue` draws the chosen label over the select', () => {
+  const select = renderSelect()
+  expect(select.parentElement!.querySelector('[data-select-value]')).toBeNull()
+})

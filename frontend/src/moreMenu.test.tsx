@@ -14,8 +14,8 @@ import en from './i18n/en.json'
 import { setWide } from './test-viewport'
 import type { RoleItem } from './ui/Rail'
 
-// The real role lists are too short for "More": the app gets the real `Rail` with the links
-// set here, or with the role's own when none are set. `unsaved` turns the stand-in course
+// The app gets the real `Rail` with the links set here, or with the role's own when none are
+// set: the stand-in links do not move when a role's list does. `unsaved` turns the stand-in course
 // page into a page with unsaved changes.
 const app = vi.hoisted(() => ({
   links: undefined as RoleItem[] | undefined,

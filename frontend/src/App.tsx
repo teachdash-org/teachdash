@@ -20,6 +20,7 @@ import { LessonPage } from './pages/LessonPage'
 import { LessonPreviewPage } from './pages/LessonPreviewPage'
 import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
+import { PracticePage } from './pages/PracticePage'
 import { ProfilePage } from './pages/ProfilePage'
 import { SetPasswordPage } from './pages/SetPasswordPage'
 import { StudentCoursePage } from './pages/StudentCoursePage'
@@ -183,6 +184,14 @@ export function App() {
             element={
               <RequireRole role="STUDENT">
                 <VocabularyPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/student/vocabulary/practice"
+            element={
+              <RequireRole role="STUDENT">
+                <PracticePage />
               </RequireRole>
             }
           />

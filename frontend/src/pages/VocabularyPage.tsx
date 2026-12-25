@@ -10,9 +10,11 @@ import {
 import { useAuth } from '../auth/AuthProvider'
 import { FrameBanner } from '../ui/AppFrame'
 import { Button } from '../ui/Button'
+import { ButtonLink } from '../ui/ButtonLink'
 import { ButtonRow } from '../ui/ButtonRow'
 import { DataTable, DataTableRow, type DataTableColumn } from '../ui/DataTable'
 import { ErrorWithRetry } from '../ui/ErrorWithRetry'
+import { LearnedMarker } from '../ui/LearnedMarker'
 import { LiveStatus } from '../ui/LiveStatus'
 import { Page, PageContent } from '../ui/Page'
 import { PageHeader } from '../ui/PageHeader'
@@ -67,6 +69,7 @@ export function VocabularyPage() {
     items,
     total,
     searched,
+    query,
     stale,
     page,
     pageCount,
@@ -107,7 +110,14 @@ export function VocabularyPage() {
   // A row was removed: the entry whose "Edit" takes the focus, if there is one.
   const afterRemoval = useRef<{ id?: string }>(undefined)
   const hintId = useId()
+  const practiseHintId = useId()
   const noCourse = !courses.failed && courses.offered?.length === 0
+  const canAdd = !courses.failed && !!courses.offered?.length
+  // The search of the shown total; with nothing shown, the one in the URL. With a search the
+  // unsearched total is not known, so "Practise" is enabled.
+  const searchActive = (total === undefined ? query : searched) !== ''
+  const canPractise = searchActive || !!total
+  const practiseHint = !canPractise && total === 0 && canAdd
 
   useEffect(() => {
     shown.current = items
@@ -165,18 +175,34 @@ export function VocabularyPage() {
         }
         reserveCount
         action={
-          <Button
-            ref={addButton}
-            icon="plus"
-            disabled={courses.failed || !courses.offered?.length}
-            ariaDescribedBy={noCourse ? hintId : undefined}
-            onClick={(event) => {
-              setMessage(undefined)
-              setAdding({ opener: event.currentTarget })
-            }}
-          >
-            {t('vocabulary.add.action')}
-          </Button>
+          <ButtonRow flush>
+            {canPractise ? (
+              <ButtonLink to="/student/vocabulary/practice" icon="play">
+                {t('vocabulary.practice.action')}
+              </ButtonLink>
+            ) : (
+              <Button
+                variant="quiet"
+                icon="play"
+                disabled
+                ariaDescribedBy={practiseHint ? practiseHintId : undefined}
+              >
+                {t('vocabulary.practice.action')}
+              </Button>
+            )}
+            <Button
+              ref={addButton}
+              icon="plus"
+              disabled={!canAdd}
+              ariaDescribedBy={noCourse ? hintId : undefined}
+              onClick={(event) => {
+                setMessage(undefined)
+                setAdding({ opener: event.currentTarget })
+              }}
+            >
+              {t('vocabulary.add.action')}
+            </Button>
+          </ButtonRow>
         }
       />
       <PageContent>
@@ -208,6 +234,11 @@ export function VocabularyPage() {
         {noCourse ? (
           <div id={hintId}>
             <Text noMargin>{t('vocabulary.add.hint')}</Text>
+          </div>
+        ) : null}
+        {practiseHint ? (
+          <div id={practiseHintId}>
+            <Text noMargin>{t('vocabulary.practice.hint')}</Text>
           </div>
         ) : null}
       </PageContent>
@@ -260,11 +291,18 @@ export function VocabularyPage() {
                     key={entry.id}
                     name={<span lang={entry.sourceLanguage}>{entry.text}</span>}
                     badge={
-                      entry.addedBy === 'TEACHER' ? (
-                        <StatusBadge tone="neutral" icon="people">
-                          {t('vocabulary.fromTeacher')}
-                        </StatusBadge>
-                      ) : undefined
+                      <>
+                        {entry.addedBy === 'TEACHER' ? (
+                          <StatusBadge
+                            tone="neutral"
+                            icon="people"
+                            alignBaseline
+                          >
+                            {t('vocabulary.fromTeacher')}
+                          </StatusBadge>
+                        ) : null}
+                        <LearnedMarker practice={entry.practice} />
+                      </>
                     }
                     detail={
                       <VocabularyEntryDetail

@@ -1,0 +1,33 @@
+.group {
+  min-inline-size: 0;
+  margin: 0 0 var(--space-block);
+  padding: 0;
+  border: 0;
+}
+
+.legend {
+  padding: 0;
+  font-weight: var(--weight-strong);
+}
+
+/* The boxes of the choices stand on the content edge, under the legend: the list is shifted
+   by the inline padding of a choice. */
+.choices {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin-inline-start: calc((var(--icon-size) - var(--row-action-size)) / 2);
+}
+
+/* On the text column of the choice it explains. */
+.hint {
+  /* Room below, so that it reads with the choice above it and not the next one. */
+  margin: 0 0 var(--space-inline);
+  padding-inline-start: calc(
+    (var(--row-action-size) - var(--icon-size)) / 2 + var(--icon-size) +
+      var(--space-inline)
+  );
+  font-size: var(--text-small);
+  line-height: var(--line-height-small);
+  color: var(--color-text-muted);
+}
