@@ -1973,14 +1973,60 @@ test('[web-content-structure/R17-S19] The current course or lesson is gone', asy
   await openDialog()
   await own.release()
   await lessonNotFound()
+})
 
-  // run 7: the move answers after the not-found state: it changes nothing
-  reset()
-  const move = held(moveTo('p2'))
+test('[web-content-structure/R17-S19] A return to the current course whose lessons answer 404 shows the not-found state', async () => {
+  // run 7
+  await ready()
+  await openDialog()
+  choose(courseSelect(), 'c2')
+  await waitFor(() => expect(chosen(lessonSelect())).toBe('Travel'))
+  backend({ [LESSONS_GET]: () => problem(404) })
+  choose(courseSelect(), 'c1')
+  await lessonNotFound()
+})
+
+test('[web-content-structure/R17-S19] After a move answered 404, a lessons 404 of the current course shows the not-found state', async () => {
+  // run 8: the course list still holds the current course
+  backend({
+    [MOVE]: () => {
+      backend({ [LESSONS_GET]: () => problem(404) })
+      return problem(404)
+    },
+  })
+  await ready()
+  await fromPlace(true, {})
+  fireEvent.click(submit())
+  await lessonNotFound()
+})
+
+test('[web-content-structure/R17-S19] A lessons 404 on opening shows the not-found state', async () => {
+  // run 9
+  await ready()
+  backend({ [LESSONS_GET]: () => problem(404) })
+  fireEvent.click(moveButton())
+  await lessonNotFound()
+})
+
+test('[web-content-structure/R17-S19] A lessons 404 after "Try again" shows the not-found state', async () => {
+  // run 10
+  await ready()
+  backend({ [LESSONS_GET]: serverError })
+  fireEvent.click(moveButton())
+  await waitFor(() => expect(alertIn()).toBeTruthy())
+  backend({ [LESSONS_GET]: () => problem(404) })
+  fireEvent.click(dialogButton(en.ui.tryAgain))
+  await lessonNotFound()
+})
+
+// Runs 11 to 13: run 6 with a move sent while the page's parts request is held. The move
+// answers after the not-found state and changes nothing.
+async function lateMove(send: () => Promise<void>, answer: Route) {
+  const move = held(answer)
   backend({ [LESSONS_GET]: serverError, [MOVE]: move.route })
   open()
   const again = await screen.findByRole('button', { name: en.ui.tryAgain })
-  const late = held(gone404)
+  const late = held(() => problem(404))
   backend({
     [LESSONS_GET]: () => json([greetings, market]),
     [PARTS]: late.route,
@@ -1988,17 +2034,47 @@ test('[web-content-structure/R17-S19] The current course or lesson is gone', asy
   await loaded()
   fireEvent.click(again)
   backend({ [PARTS]: () => json([vocabulary, dialogues, quiz]) })
+  await send()
+  expect(moveCalls()).toHaveLength(1)
+  await late.release()
+  await lessonNotFound()
+  await flush()
+
+  const requests = fetchMock.mock.calls.length
+  const announced = statusTexts()
+  const address = seen.search
+  await move.release()
+  await flush()
+  expect(statusTexts()).toEqual(announced)
+  expect(statusTexts().join()).not.toContain('Item moved to')
+  expect(fetchMock.mock.calls).toHaveLength(requests)
+  expect(seen.search).toBe(address)
+  expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }))
+}
+
+async function sendInside() {
   await openDialog()
   choose(partSelect(), 'p2')
   fireEvent.click(submit())
-  await late.release()
-  await lessonNotFound()
-  const reads = calls(itemsKey('p1')).length
-  await move.release()
-  await flush()
-  expect(moveCalls()).toHaveLength(1)
-  expect(statusTexts()).not.toContain('Item moved to “Dialogues”.')
-  expect(calls(itemsKey('p1'))).toHaveLength(reads)
+}
+
+test('[web-content-structure/R17-S19] A move inside the lesson that answers after the not-found state changes nothing', async () => {
+  // run 11
+  await lateMove(sendInside, moveTo('p2'))
+})
+
+test('[web-content-structure/R17-S19] A move to another lesson that answers after the not-found state changes nothing', async () => {
+  // run 12
+  backend({ [IMPACT]: impact(0) })
+  await lateMove(async () => {
+    await toConfirm()
+    fireEvent.click(submit())
+  }, moveAway)
+})
+
+test('[web-content-structure/R17-S19] A move answered 404 after the not-found state changes nothing', async () => {
+  // run 13
+  await lateMove(sendInside, () => problem(404))
 })
 
 test('[web-content-structure/R17-S20] The lists cannot be read after a 404', async () => {
@@ -2161,6 +2237,137 @@ test('[web-content-structure/R17-S20] A held "Try again" keeps the error, and a 
   await flush()
   expect(chosen(lessonSelect())).toBe('Food')
   expect(chosen(partSelect())).toBe('Fruit')
+  expect(within(dialog()).queryByRole('alert')).toBeNull()
+  expect(proceed()).toBeTruthy()
+})
+
+// "Try again" after a failed read of `key`, with its course list read held, then a new choice
+// made on `used`.
+async function chooseDuringHeldCourses(
+  key: string,
+  answer: Route,
+  used: () => HTMLSelectElement,
+  value: string,
+  more: Record<string, Route> = {},
+) {
+  await unreadAfterMove(key, more)
+  const courses = held(answer)
+  backend({ [COURSES]: courses.route })
+  fireEvent.click(dialogButton(en.ui.tryAgain))
+  await flush()
+  used().focus()
+  choose(used(), value)
+  await flush()
+  await courses.release()
+  await flush()
+}
+
+// The dialog is as for any choice: no alert, the primary button back, the selects enabled.
+function expectUsable(used: () => HTMLSelectElement) {
+  expect(within(dialog()).queryByRole('alert')).toBeNull()
+  expect(proceed()).toBeTruthy()
+  expect(courseSelect().disabled).toBe(false)
+  expect(lessonSelect().disabled).toBe(false)
+  expect(partSelect().disabled).toBe(false)
+  expect(document.activeElement).toBe(used())
+}
+
+test('[web-content-structure/R17-S20] A dropped course read that fails after a new course changes nothing', async () => {
+  await chooseDuringHeldCourses(
+    lessonsOf('c2'),
+    serverError,
+    courseSelect,
+    'c1',
+  )
+  expect(chosen(courseSelect())).toBe('English B1 (this course)')
+  expect(options(courseSelect())).toEqual([
+    'English B1 (this course)',
+    'English B2',
+  ])
+  expect(options(lessonSelect())).toEqual([
+    'Greetings (this lesson)',
+    'At the market',
+  ])
+  // no lesson is chosen, so "Part" waits for one
+  expect(within(dialog()).queryByRole('alert')).toBeNull()
+  expect(proceed()).toBeTruthy()
+  expect(courseSelect().disabled).toBe(false)
+  expect(lessonSelect().disabled).toBe(false)
+  expect(document.activeElement).toBe(courseSelect())
+})
+
+test('[web-content-structure/R17-S20] A dropped course read that fails after a new lesson changes nothing', async () => {
+  await chooseDuringHeldCourses(
+    partsOf('c2', 'l7'),
+    serverError,
+    lessonSelect,
+    'l8',
+    {
+      [lessonsOf('c2')]: () =>
+        json([row('l7', 'Travel', 1), row('l8', 'Food', 2)]),
+      [partsOf('c2', 'l8')]: () => json([row('p81', 'Fruit', 1)]),
+    },
+  )
+  expect(chosen(courseSelect())).toBe('English B2')
+  expect(options(courseSelect())).toEqual([
+    'English B1 (this course)',
+    'English B2',
+  ])
+  expect(chosen(lessonSelect())).toBe('Food')
+  expect(chosen(partSelect())).toBe('Fruit')
+  expectUsable(lessonSelect)
+})
+
+const c3 = course('c3', 'English C1')
+
+test('[web-content-structure/R17-S20] A dropped course list without the newly chosen course leaves the choice', async () => {
+  await chooseDuringHeldCourses(
+    lessonsOf('c2'),
+    courseList(b2, b1),
+    courseSelect,
+    'c3',
+    {
+      [COURSES]: courseList(c3, b2, b1),
+      [lessonsOf('c3')]: () => json([row('l30', 'Idioms', 1)]),
+      [partsOf('c3', 'l30')]: () => json([row('p30', 'Sayings', 1)]),
+    },
+  )
+  expect(options(courseSelect())).toEqual([
+    'English B1 (this course)',
+    'English C1',
+    'English B2',
+  ])
+  expect(chosen(courseSelect())).toBe('English C1')
+  expect(chosen(lessonSelect())).toBe('Idioms')
+  expectUsable(courseSelect)
+})
+
+test('[web-content-structure/R17-S20] A dropped course list without the current course shows the not-found state', async () => {
+  await unreadAfterMove(lessonsOf('c2'))
+  const courses = held(courseList(b2))
+  backend({ [COURSES]: courses.route })
+  fireEvent.click(dialogButton(en.ui.tryAgain))
+  await flush()
+  choose(courseSelect(), 'c1')
+  await courses.release()
+  await lessonNotFound()
+})
+
+test('[web-content-structure/R17-S20] A new part chosen while the retry reads the parts stays', async () => {
+  const twoParts = () =>
+    json([row('p70', 'Words', 1), row('p71', 'Phrases', 2)])
+  await unreadAfterMove(lessonsOf('c2'), { [partsOf('c2', 'l7')]: twoParts })
+  const parts = held(twoParts)
+  backend({
+    [lessonsOf('c2')]: () => json([row('l7', 'Travel', 1)]),
+    [partsOf('c2', 'l7')]: parts.route,
+  })
+  fireEvent.click(dialogButton(en.ui.tryAgain))
+  await flush()
+  choose(partSelect(), 'p71')
+  await parts.release()
+  await flush()
+  expect(chosen(partSelect())).toBe('Phrases')
   expect(within(dialog()).queryByRole('alert')).toBeNull()
   expect(proceed()).toBeTruthy()
 })
