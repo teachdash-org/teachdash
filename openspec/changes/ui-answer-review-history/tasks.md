@@ -54,7 +54,7 @@ on its changed files. e2e specs are written or updated, never run by an agent.
 
 ## 7. After the last slice
 
-- [ ] 7.1 Capture the final shots of design.md "Shot list" by `.agents/zshots.md`, the "before"
+- [x] 7.1 Capture the final shots of design.md "Shot list" by `.agents/zshots.md`, the "before"
   shot from `main`; seed for the states of shots 4, 9 and 10 (verdict only, reviewed again, the
   lesson dialog); fix what the look shows.
 - [ ] 7.2 Write the live-check block for the PR from design.md "Live-check items" and "Engineer
