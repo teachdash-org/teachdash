@@ -11,14 +11,14 @@ Changed existing tests change only their timeouts, no assertion. That is a run d
 
 ## 2. Test review
 
-- [ ] 2.1 Engineer approves tests in the PR. HARD STOP
+- [x] 2.1 Engineer approves tests in the PR. HARD STOP
 
 ## 3. Fix (backend)
 
 - [x] 3.1 `HttpLlmClient.send`: the elapsed-time check of design.md; verify `llm/R2-S12` and the llm tests pass
 - [x] 3.2 Prove the tests can fail, restoring the code after each break: without the clock check the first part of `llm/R2-S12` fails; with every body failure a timeout its second part fails; with an error status also judged by the clock its third part fails; with no failure a timeout (check by type included) every test of the design.md table fails at its 504 expectation
 - [x] 3.3 `docs/deployment.md`, the timeout sentence of the LLM section: the 60 s read timeout covers the whole call, from sending the request to the last byte of the answer
-- [ ] 3.4 Run the probe of 1.1 with the same load on the fixed code; verify no failure, and write both results to the PR block "Proofs" (`scripts/flow/pr-block proofs <file>`)
+- [x] 3.4 Run the probe of 1.1 with the same load on the fixed code; verify no failure, and write both results to the PR block "Proofs" (`scripts/flow/pr-block proofs <file>`)
 - [ ] 3.5 `scripts/full-build` once, green, before the code gate
 
 ## Workflow follow-up
