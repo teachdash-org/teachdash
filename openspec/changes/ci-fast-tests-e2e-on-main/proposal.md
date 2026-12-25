@@ -4,21 +4,26 @@ Second of the three PRs of #1119: its Part 1.
 
 ## Clarifications
 
-Unattended run. The owner's decisions are in #1119, "Decisions". D1-D13 were decided by the main agent on the engineer's delegation.
+Unattended run. The owner's decisions are in #1119, "Decisions", and in the answers below. D1-D14 were decided by the main agent on the engineer's delegation.
 
+- Asked (2026-12-25): two clones that build at once take 15 minutes each and about 100 Vitest tests fail under the load. What then? Answer: a queue in the script: the second build waits for the first and says so.
+- Asked: may the script skip a half whose files did not change since its last green run? Answer: yes; `--all` runs everything, and CI always does.
+- Asked: may the main agent start `ci.yml` on this branch once to prove the e2e shards, although #1119 says agents never do that? Answer: yes, and more than once if needed. This holds for this PR only.
+- Asked: may this PR add the full build and the checks of single files to the three permission files? Answer: yes.
 - D1. `skip_specs: true`: CI, scripts, build and test configuration, workflow and role texts. Nothing changes under `backend/src/main`, `frontend/src` or the migrations.
-- D2. The local full build is one script, `scripts/full-build`: backend tests with the format check, Vitest, and lint, format, build and the coverage check, side by side. No lock. A half whose files did not change since its last green run is skipped, as Gradle does already; `--all` runs everything. With everything run anew the build takes about 5 minutes on the developer's machine, so the limit of #1119 is met with the skip and only just reached without it.
+- D2. The local full build is one script, `scripts/full-build`: backend tests with the format check, Vitest, and lint, format, build and the coverage check, side by side. Two builds on one machine never run at the same time: the second waits. The two old locks are gone, and e2e is in none. A half whose files did not change since its last green run is skipped, as Gradle does already; `--all` runs everything. With everything run anew the build takes about 5 minutes on the developer's machine, so the limit of #1119 is met with the skip and only just reached without it.
 - D3. The backend suite is limited by CPU, not by waiting (design.md). The test JVMs run with the quick compiler only (`-XX:TieredStopAtLevel=1`) and the serial collector, in CI too, and the test configuration hashes passwords at the lowest strength, as the test accounts already do.
 - D4. Test JVMs: 60% of the processors, at least 2. That is 6 on the developer's machine and 2 on a GitHub runner. Vitest keeps its own default in CI; the script gives it 40% of the processors.
 - D5. Vitest runs in its pool `vmForks`, which needs half of the processor time. The 4 files that check errors created by Node keep the old pool (design.md). Only `vite.config.ts` changes.
 - D6. The coverage check stays in the full build. It gets faster by reading the backend test names once, instead of one search of the whole test folder per scenario. What it accepts does not change.
 - D7. Vitest runs in CI in 3 shards; lint, format and build have a job of their own; the checks of the workflow scripts leave the `coverage` job for their own. The backend keeps 3 shards if every job stays under 5 minutes with D3, else it gets a fourth.
-- D8. E2e on `main`: 3 shards for `desktop-chromium`, 2 for `phone-chrome`, 5 for `phone-safari`, 10 jobs. The free plan runs 20 jobs at once. E2e starts after the other jobs of the run, also when they failed, so a `main` run never needs more than 10 at once and a PR run fits beside it.
+- D8. E2e on `main`: 3 shards for `desktop-chromium`, 2 for `phone-chrome`, 5 for `phone-safari`, 10 jobs. The free plan runs 20 jobs at once. E2e starts after the other jobs of the run, also when they failed, so one PR run always fits beside it.
 - D9. `items.spec.ts` is not split. It takes 3 minutes in its slowest project; its length is no problem for the shards.
-- D10. `main-red` reads the JSON reports of Vitest and Playwright from artifacts of the run. The issue is named by file and test title. A job with no readable report is named by job and step, as today.
+- D10. `main-red` reads the JSON reports of Vitest and Playwright from artifacts of the run. The issue is named by the path of the file and the test title. A failed file is named by its path; a job with no readable report, or with errors outside tests, by job and step, as today.
 - D11. Limit: if more than 10 different tests of one kind (backend, Vitest, e2e) fail in a run, the failed jobs of that kind get one issue each, with the first 10 names in it.
-- D12. A red `main` issue belongs to the orchestrator whose PR is in the listed range, before its next queue item (the default of #1119). With several PRs in the range, the newest one whose diff touches the failed area takes it; if none does, the newest.
-- D13. The `test-runner` role stays and says that only the engineer starts it. `workflow_dispatch` stays for the engineer. This PR itself dispatches one run, since its new e2e shards can be proven in no other way before the merge.
+- D12. Red `main` issues are picked up by the main agent of an unattended run whose queue holds a PR of the listed range, before its next queue item (the default of #1119, with the main agent in place of the orchestrator, which has ended by then).
+- D13. The `test-runner` role stays and says that only the engineer starts it. `workflow_dispatch` stays for the engineer. 
+- D14. A slice checks its changed files with two new npm scripts, `lint:files` and `format:files`, so that one narrow permission entry covers each.
 
 ## Why
 
