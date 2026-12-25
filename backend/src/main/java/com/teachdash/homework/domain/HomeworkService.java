@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -18,6 +19,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.teachdash.accounts.domain.User;
 import com.teachdash.accounts.persistence.UserRepository;
 import com.teachdash.answers.domain.AnswerReadService;
 import com.teachdash.answers.domain.AnswerReadService.TeacherAnswer;
@@ -31,6 +33,9 @@ import com.teachdash.courses.persistence.CourseRepository;
 import com.teachdash.homework.persistence.HomeworkRepository;
 import com.teachdash.homework.persistence.HomeworkRepository.CourseItem;
 import com.teachdash.items.domain.CommentText;
+import com.teachdash.notifications.domain.NotificationPair;
+import com.teachdash.notifications.domain.NotificationType;
+import com.teachdash.notifications.domain.Notifications;
 
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.DeserializationFeature;
@@ -63,6 +68,8 @@ public class HomeworkService {
 
 	private final AnswerReadService answers;
 
+	private final Notifications notifications;
+
 	HomeworkService(
 			UserRepository users,
 			CourseRepository courses,
@@ -71,7 +78,8 @@ public class HomeworkService {
 			OptionalTitle titles,
 			ObjectMapper mapper,
 			Clock clock,
-			AnswerReadService answers) {
+			AnswerReadService answers,
+			Notifications notifications) {
 		this.users = users;
 		this.courses = courses;
 		this.homework = homework;
@@ -80,12 +88,13 @@ public class HomeworkService {
 		this.mapper = mapper;
 		this.clock = clock;
 		this.answers = answers;
+		this.notifications = notifications;
 	}
 
 	/** Locks in the order of the answers submit: teacher, course, assignment. */
 	@Transactional
 	public HomeworkView create(UUID teacherId, UUID courseId, UUID studentId, RequestBodyText body) {
-		users.findActiveByIdForUpdate(teacherId)
+		User teacher = users.findActiveByIdForUpdate(teacherId)
 				.orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED"));
 		if (!courses.lockCourse(courseId, teacherId) || !homework.lockAssignmentForUpdate(courseId, studentId)) {
 			throw ApiException.notFound();
@@ -99,6 +108,7 @@ public class HomeworkService {
 		for (int i = 0; i < input.itemIds().size(); i++) {
 			homework.insertItem(id, input.itemIds().get(i), i + 1);
 		}
+		notifyAssigned(teacher.getName(), teacherId, courseId, studentId, id, input);
 		return homework.find(teacherId, courseId, studentId, id).orElseThrow();
 	}
 
@@ -128,7 +138,7 @@ public class HomeworkService {
 	/** Locks: teacher, course, assignment, then the homework; the 404s come before the 413, the 400 and the lock check. */
 	@Transactional
 	public HomeworkView patch(UUID teacherId, UUID courseId, UUID studentId, UUID homeworkId, RequestBodyText body) {
-		String status = lockWrite(teacherId, courseId, studentId, homeworkId);
+		String status = lockWrite(teacherId, courseId, studentId, homeworkId).status();
 		PatchInput input = parsePatch(body.text());
 		requireNew(status);
 		homework.updateFields(homeworkId, input.title(), input.instruction(), input.dueDate(), now());
@@ -137,13 +147,13 @@ public class HomeworkService {
 
 	@Transactional
 	public void delete(UUID teacherId, UUID courseId, UUID studentId, UUID homeworkId) {
-		requireNew(lockWrite(teacherId, courseId, studentId, homeworkId));
+		requireNew(lockWrite(teacherId, courseId, studentId, homeworkId).status());
 		homework.delete(homeworkId);
 	}
 
 	@Transactional
 	public HomeworkView addItem(UUID teacherId, UUID courseId, UUID studentId, UUID homeworkId, UUID itemId) {
-		String status = lockWrite(teacherId, courseId, studentId, homeworkId);
+		String status = lockWrite(teacherId, courseId, studentId, homeworkId).status();
 		CourseItem item = homework.findCourseItem(courseId, itemId).orElseThrow(ApiException::notFound);
 		requireNew(status);
 		if (!homework.hasItem(homeworkId, itemId)) {
@@ -159,7 +169,7 @@ public class HomeworkService {
 	@Transactional
 	public Optional<HomeworkView> removeItem(UUID teacherId, UUID courseId, UUID studentId, UUID homeworkId,
 			UUID itemId) {
-		String status = lockWrite(teacherId, courseId, studentId, homeworkId);
+		String status = lockWrite(teacherId, courseId, studentId, homeworkId).status();
 		if (!homework.hasItem(homeworkId, itemId)) {
 			throw ApiException.notFound();
 		}
@@ -176,7 +186,7 @@ public class HomeworkService {
 	@Transactional
 	public void setItemState(UUID teacherId, UUID courseId, UUID studentId, UUID homeworkId, UUID itemId,
 			RequestBodyText body) {
-		String status = lockWrite(teacherId, courseId, studentId, homeworkId);
+		String status = lockWrite(teacherId, courseId, studentId, homeworkId).status();
 		if (!homework.hasItem(homeworkId, itemId)) {
 			throw ApiException.notFound();
 		}
@@ -189,34 +199,62 @@ public class HomeworkService {
 
 	@Transactional
 	public void returnHomework(UUID teacherId, UUID courseId, UUID studentId, UUID homeworkId, RequestBodyText body) {
-		String status = lockWrite(teacherId, courseId, studentId, homeworkId);
+		LockedHomework locked = lockWrite(teacherId, courseId, studentId, homeworkId);
 		String comment = parseComment(body.text());
-		requireOnReview(status);
+		requireOnReview(locked.status());
 		if (homework.countItemsNotDone(homeworkId) == 0) {
 			throw ApiException.conflict("HOMEWORK_ITEMS_ALL_DONE");
 		}
 		homework.markReturned(homeworkId, comment, now());
+		notifyReviewed(NotificationType.HOMEWORK_RETURNED, locked.teacherName(), teacherId, studentId, homeworkId);
 	}
 
 	@Transactional
 	public void completeHomework(UUID teacherId, UUID courseId, UUID studentId, UUID homeworkId, RequestBodyText body) {
-		String status = lockWrite(teacherId, courseId, studentId, homeworkId);
+		LockedHomework locked = lockWrite(teacherId, courseId, studentId, homeworkId);
 		String comment = parseComment(body.text());
-		requireOnReview(status);
+		requireOnReview(locked.status());
 		if (homework.countItemsNotDone(homeworkId) > 0) {
 			throw ApiException.conflict("HOMEWORK_ITEMS_OPEN");
 		}
 		homework.markCompleted(homeworkId, comment, now());
+		notifyReviewed(NotificationType.HOMEWORK_COMPLETED, locked.teacherName(), teacherId, studentId, homeworkId);
 	}
 
-	/** Takes the three locks of decision 5 and the homework row; returns the status of the homework. */
-	private String lockWrite(UUID teacherId, UUID courseId, UUID studentId, UUID homeworkId) {
-		users.findActiveByIdForUpdate(teacherId)
+	/** The teacher's name and the status of the homework, both read under their row locks. */
+	private record LockedHomework(
+			String teacherName,
+			String status) {
+	}
+
+	/** Takes the three locks of decision 5 and the homework row. */
+	private LockedHomework lockWrite(UUID teacherId, UUID courseId, UUID studentId, UUID homeworkId) {
+		User teacher = users.findActiveByIdForUpdate(teacherId)
 				.orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED"));
 		if (!courses.lockCourse(courseId, teacherId) || !homework.lockAssignmentForUpdate(courseId, studentId)) {
 			throw ApiException.notFound();
 		}
-		return homework.lockHomework(courseId, studentId, homeworkId).orElseThrow(ApiException::notFound);
+		String status = homework.lockHomework(courseId, studentId, homeworkId).orElseThrow(ApiException::notFound);
+		return new LockedHomework(teacher.getName(), status);
+	}
+
+	private void notifyAssigned(String teacherName, UUID teacherId, UUID courseId, UUID studentId, UUID homeworkId,
+			CreateInput input) {
+		// The title and date keys are kept when not given, which Map.of cannot hold.
+		Map<String, Object> params = new HashMap<>();
+		params.put("homeworkId", homeworkId);
+		params.put("courseId", courseId);
+		params.put("title", input.title());
+		params.put("dueDate", input.dueDate() == null ? null : input.dueDate().toString());
+		params.put("teacherName", teacherName);
+		notifications.add(studentId, NotificationType.HOMEWORK_ASSIGNED, params,
+				new NotificationPair(teacherId, studentId));
+	}
+
+	private void notifyReviewed(NotificationType type, String teacherName, UUID teacherId, UUID studentId,
+			UUID homeworkId) {
+		notifications.add(studentId, type, Map.of("homeworkId", homeworkId, "teacherName", teacherName),
+				new NotificationPair(teacherId, studentId));
 	}
 
 	private static void requireNew(String status) {

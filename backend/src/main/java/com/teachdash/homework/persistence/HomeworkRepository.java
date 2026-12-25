@@ -33,6 +33,12 @@ public class HomeworkRepository {
 			boolean teacherOnly) {
 	}
 
+	/** The course and the teacher of a homework. */
+	public record CourseTeacher(
+			UUID courseId,
+			UUID teacherId) {
+	}
+
 	/** A homework row without its items. */
 	public record Row(
 			UUID id,
@@ -308,12 +314,14 @@ public class HomeworkRepository {
 				.update();
 	}
 
-	/** The course of the student's homework, read without a lock. */
-	public Optional<UUID> findStudentHomeworkCourse(UUID studentId, UUID homeworkId) {
-		return jdbc.sql("select course_id from homework where id = :homeworkId and student_id = :studentId")
+	/** The course and teacher of the student's homework, read without a lock. */
+	public Optional<CourseTeacher> findStudentHomeworkCourse(UUID studentId, UUID homeworkId) {
+		return jdbc.sql("select course_id, teacher_id from homework where id = :homeworkId and student_id = :studentId")
 				.param("homeworkId", homeworkId)
 				.param("studentId", studentId)
-				.query(UUID.class)
+				.query((rs, rowNum) -> new CourseTeacher(
+						rs.getObject("course_id", UUID.class),
+						rs.getObject("teacher_id", UUID.class)))
 				.optional();
 	}
 

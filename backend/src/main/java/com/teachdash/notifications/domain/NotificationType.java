@@ -2,5 +2,11 @@ package com.teachdash.notifications.domain;
 
 public enum NotificationType {
 	LESSON_OPENED,
-	LESSONS_OPENED
+	LESSONS_OPENED,
+	HOMEWORK_SENT,
+	HOMEWORK_ASSIGNED,
+	HOMEWORK_RETURNED,
+	HOMEWORK_COMPLETED,
+	ANSWER_CHECKED,
+	ANSWER_COMMENTED
 }

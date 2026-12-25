@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -20,6 +21,9 @@ import com.teachdash.common.FieldErrorDetail;
 import com.teachdash.common.RequestBodyText;
 import com.teachdash.items.domain.ItemType;
 import com.teachdash.items.domain.ItemTypeRegistry;
+import com.teachdash.notifications.domain.NotificationPair;
+import com.teachdash.notifications.domain.NotificationType;
+import com.teachdash.notifications.domain.Notifications;
 
 import tools.jackson.databind.JsonNode;
 
@@ -40,37 +44,47 @@ public class AnswerVerdictService {
 
 	private final ApplicationEventPublisher events;
 
+	private final Notifications notifications;
+
 	AnswerVerdictService(
 			AnswerLookup lookup,
 			AnswerVerdictRepository verdicts,
 			ItemTypeRegistry registry,
 			AnswerService answerService,
 			Clock clock,
-			ApplicationEventPublisher events) {
+			ApplicationEventPublisher events,
+			Notifications notifications) {
 		this.lookup = lookup;
 		this.verdicts = verdicts;
 		this.registry = registry;
 		this.answerService = answerService;
 		this.clock = clock;
 		this.events = events;
+		this.notifications = notifications;
 	}
 
 	@Transactional
 	public void set(UUID teacherId, UUID courseId, UUID studentId, UUID lessonId, UUID itemId, RequestBodyText body) {
-		String itemType = lookup.lockAndFind(teacherId, courseId, studentId, lessonId, itemId);
+		AnswerLookup.Found found = lookup.lockAndFind(teacherId, courseId, studentId, lessonId, itemId);
 		Input input = parseInput(body.text());
-		refuseAutoChecked(itemType);
+		refuseAutoChecked(found.answer().itemType());
 		Instant now = Instant.now(clock).truncatedTo(ChronoUnit.MILLIS);
 		if (!verdicts.setVerdict(studentId, itemId, input.result(), now, input.submittedAt())) {
 			throw new ApiException(HttpStatus.CONFLICT, "ANSWER_CHANGED");
+		}
+		if (!input.result().equals(found.answer().result())) {
+			notifications.add(studentId, NotificationType.ANSWER_CHECKED,
+					Map.of("courseId", courseId, "lessonId", lessonId, "itemId", itemId,
+							"teacherName", found.teacherName()),
+					new NotificationPair(teacherId, studentId));
 		}
 		events.publishEvent(new AnswerUpdated(studentId, lessonId, itemId));
 	}
 
 	@Transactional
 	public void clear(UUID teacherId, UUID courseId, UUID studentId, UUID lessonId, UUID itemId) {
-		String itemType = lookup.lockAndFind(teacherId, courseId, studentId, lessonId, itemId);
-		refuseAutoChecked(itemType);
+		AnswerLookup.Found found = lookup.lockAndFind(teacherId, courseId, studentId, lessonId, itemId);
+		refuseAutoChecked(found.answer().itemType());
 		verdicts.clearVerdict(studentId, itemId);
 		events.publishEvent(new AnswerUpdated(studentId, lessonId, itemId));
 	}
