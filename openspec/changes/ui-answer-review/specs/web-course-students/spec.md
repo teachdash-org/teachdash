@@ -239,6 +239,7 @@ The results page, once shown, SHALL hold above the items a section "To check" li
 - **THEN** the first run shows the row with its verdict and "Saved.", and in the section, in place of the old list, "The list to check could not be loaded." with "Try again"
 - **AND** the second shows the not-found state of R5-S7, as does a 404 to the section's "Try again"
 - **AND** in the third the older answer changes nothing
+- **AND** with focus moved to the marked item's "To check" link while the re-read is held, focus ends on the `h2` "To check", both in the first run and in a further run whose re-read drops that entry
 
 ### Requirement: R10 Answer review in Russian, on phones and by keyboard
 With the UI language `ru` the controls, comment, dialogs and list of R7 to R9 SHALL show Russian text that follows `design-code.md` "Copy and languages". They SHALL fit 360 CSS px in both languages, work at 200% zoom and be reachable by keyboard, and no action SHALL leave focus on `<body>`.

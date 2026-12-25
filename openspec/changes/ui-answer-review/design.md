@@ -102,6 +102,8 @@ not numbered decisions. Confirmed by D18.
   re-read: row gone, the page alert; row there, the generic error.
 - A row's "Try again" is `aria-disabled` while it runs; a failure keeps the message and focus.
 - A successful "Try again" in the list section focuses the `h2` "To check".
+- When a re-read removes the "To check" link that has focus, or replaces the list with its error or
+  with "Nothing to check.", focus goes to the `h2` "To check", never `<body>` (D26).
 - A successful "Try again" in a row focuses what the action would have focused (D3, D5, D7); after
   `ANSWER_CHANGED`, the row's `h2`.
 - A row stays pending while any re-read it started runs, also the one after `ANSWER_CHANGED` or

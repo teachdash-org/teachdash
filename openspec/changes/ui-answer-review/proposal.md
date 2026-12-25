@@ -131,6 +131,10 @@ All findings F1 to F12 are fixed as the critique recommends.
   link name in "To check": the sent date beside the link tells them apart (accepted).
 - D25 (F12). D3 is added to "Engineer must look" next to D7, and both quotes are marked as
   departed from in design.md's excerpt.
+- D26. When a re-read removes the "To check" link that has focus, or replaces the list with its
+  error or with "Nothing to check.", focus goes to the `h2` "To check" (never `<body>`). D21 holds
+  "as far as the page can scroll", nothing is padded; tolerance 2 CSS px. The row's own status line
+  may push "Add comment" down inside the row (accepted; the pressed button does not move).
 
 ### Overlap check (2026-12-25)
 
