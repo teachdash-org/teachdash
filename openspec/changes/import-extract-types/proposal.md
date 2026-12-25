@@ -72,8 +72,8 @@ Decided by the main agent on the engineer's delegation (unattended run) unless m
     choice printed in the line ("go/goes") is a gap with those options, removed from the text.
 15. (o) After the test review (reviewer-1 F1, F3, F4), cases were added to R9-S1 to S3, S5 and
     R10-S1 to S3, S5 that spell out what clarifications 2 and 4 already say (blank text kept,
-    unknown keys ignored, more wrong shapes); no behaviour changed. The spec gate was approved
-    before this.
+    unknown keys ignored, more wrong shapes); no behaviour changed. In
+    R9-S6 two lists got one more valid entry (F2). The spec gate was approved before this.
 
 ## Research
 
