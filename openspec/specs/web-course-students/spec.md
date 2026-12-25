@@ -461,10 +461,10 @@ The results page SHALL list the answered items flat, in the answers endpoint's o
 - **AND** the result line is the result of the answer as it was marked
 
 #### Scenario: web-course-students/R6-S6 The comment and the other fields of the entry are not shown
-- **GIVEN** (Playwright with `page.route` answering the answers request) a gap-fill entry with `result` `wrong`, `comment` "Check the spelling", `commentedAt`, `checkedAt`, `itemChanged` true and a `previous` answer set, UI language `en`
+- **GIVEN** (Playwright with `page.route` answering the answers request) a gap-fill entry with `result` `wrong`, `comment` "Check the spelling", `commentedAt`, `checkedAt`, `itemChanged` true and `previous` `{result: "correct", checkedAt: "2026-11-20T10:00:00Z", comment: "Earlier note", commentedAt: "2026-11-21T10:00:00Z", answerSubmittedAt: "2026-11-19T10:00:00Z"}`, UI language `en`
 - **WHEN** the teacher opens the results page
 - **THEN** the comment "Check the spelling" is shown with its date as R8 says, and the buttons "Mark correct", "Mark not correct" and "Take back verdict" are shown because `checkedAt` is set (R7)
-- **AND** nothing of `previous` or `itemChanged` is shown, the result line has no date line, and no text "Checked by your teacher" or "Comment from your teacher" is on the page
+- **AND** of `previous` only the earlier check of R14 is shown (the group "Earlier check" with "For the answer sent November 19, 2026", "Correct", "Checked on November 20, 2026", "Comment from November 21, 2026" and "Earlier note"); nothing of `itemChanged` is shown, the result line has no date line, and no text "Checked by your teacher" or "Comment from your teacher" is on the page
 - **AND** the heading, the result line and the `AnswerResult` rows are those of R6-S1
 
 #### Scenario: web-course-students/R6-S7 A failing item leaves its heading and result line
@@ -667,7 +667,7 @@ Every answered item of the results page SHALL show its saved comment and let the
 - **AND** when B is removed the page alert of R7-S8 is shown, its draft is forgotten and leaving asks nothing; focus stays on A's button, and in the last run goes to the `h1`
 
 ### Requirement: R9 The list of answers to check
-The results page, once shown, SHALL hold above the items a section "To check" listing this student's answers in this course that wait for a check (`GET /api/teacher/courses/{courseId}/students/{studentId}/answers/unchecked`), oldest first, each a link to that answered item on the results page of its lesson. A list change after a row's action SHALL NOT move that row on screen, as far as the page can scroll.
+The results page, once shown, SHALL hold above the items a section "To check" listing this student's answers in this course that wait for a check (`GET /api/teacher/courses/{courseId}/students/{studentId}/answers/unchecked`), oldest first, each a link to that answered item on the results page of its lesson. A list change after a row's action SHALL NOT move that row on screen, as far as the page can scroll, except to bring into view focus that the same read moved.
 
 #### Scenario: web-course-students/R9-S1 Answers of two lessons
 - **GIVEN** (Playwright against the real backend) a student with unchecked answers in the lessons "Greetings" and "Food" of the course, one of them then closed, one item without a title, and an unchecked answer in another course
@@ -732,6 +732,12 @@ The results page, once shown, SHALL hold above the items a section "To check" li
 - **AND** in the third the older answer changes nothing
 - **AND** with focus moved to the marked item's "To check" link while the re-read is held, focus ends on the `h2` "To check", both in the first run and in a further run whose re-read drops that entry
 - **AND** in a run where the section already shows that error and focus is moved to its "Try again" while a verdict's re-read is held, the list then answering 200, focus ends on the `h2` "To check"
+
+#### Scenario: web-course-students/R9-S11 Focus moved by a re-read is brought into view after the row is kept in place
+- **GIVEN** (Vitest; `window.scrollBy`, the pressed button's `getBoundingClientRect` with two different tops and `Element.prototype.scrollIntoView` stubbed) two `unchecked` items A and B, A showing "Your change is saved, but the answers could not be reloaded." with "Try again", and in a second run an ordinary mark of B whose re-read moves no focus
+- **WHEN** the teacher presses "Mark correct" of B, moves focus to A's "Try again" while the re-read is held, and the re-read then answers and ends A's alert
+- **THEN** focus is on A's `h2`, and after the `window.scrollBy` that keeps B's row in place that `h2` receives `scrollIntoView({block: 'nearest', behavior: 'instant'})`
+- **AND** in the second run, with focus still on the pressed button, the row is kept in place and `scrollIntoView` is not called
 
 ### Requirement: R10 Answer review in Russian, on phones and by keyboard
 With the UI language `ru` the controls, comment, dialogs and list of R7 to R9 SHALL show Russian text that follows `design-code.md` "Copy and languages". They SHALL fit 360 CSS px in both languages, work at 200% zoom and be reachable by keyboard, and no action SHALL leave focus on `<body>`.
@@ -1060,6 +1066,51 @@ Each row of the student's lessons page SHALL end with a button "All students" th
 - **THEN** the dialog order is the close control, the list (a named tab stop with a visible focus outline), "Cancel", "Close for all", "Open for all", and focus does not leave the open dialog by Tab
 - **AND** the arrow keys scroll the focused list
 - **AND** after Escape focus is on the "All students" button that opened the dialog
+
+### Requirement: R14 The earlier check on the teacher's pages
+Each answered row of the results page and each answered item of the homework review page SHALL show the entry's `previous` review (`answers` R22) after the answer and before the review controls, in a group titled "Earlier check": the date of the answer it was about, the verdict and the comment, each only when there. A `previous` that is null or has neither a verdict `correct` or `wrong` nor a non-blank comment SHALL show nothing. Its form is that of web-student-content R15.
+
+#### Scenario: web-course-students/R14-S1 A waiting answer shows the earlier verdict and comment before the buttons
+- **GIVEN** (Vitest, browser time zone UTC, UI language `en`) the results page with a `free-text` entry with `result` `unchecked`, `checkedAt`, `comment` and `commentedAt` null and `previous` `{result: "wrong", checkedAt: "2026-12-21T09:30:00Z", comment: "Say it slowly", commentedAt: "2026-12-22T18:00:00Z", answerSubmittedAt: "2026-12-20T08:00:00Z"}`
+- **WHEN** the page is shown
+- **THEN** the row reads, in DOM order, the `h2`, "Waiting for the teacher", the answer, a group named "Earlier check" and then the buttons "Mark correct" and "Mark not correct" and "Add comment"
+- **AND** the group reads "Earlier check", "For the answer sent December 20, 2026", "Not correct" with its icon, "Checked on December 21, 2026", "Comment from December 22, 2026" and "Say it slowly", in this order
+
+#### Scenario: web-course-students/R14-S2 A verdict only and a comment only
+- **GIVEN** (Vitest, UI language `en`) one entry whose `previous` has `result` `correct`, a `checkedAt`, `comment` and `commentedAt` null, and another whose `previous` has `result` and `checkedAt` null, `comment` "Repeat the ending" and a `commentedAt`, both with `answerSubmittedAt`
+- **WHEN** the results page is shown
+- **THEN** the first group has the title, the sent line, "Correct" and "Checked on" with its date, and no comment label
+- **AND** the second has the title, the sent line, "Comment from" with its date and "Repeat the ending", and no verdict word, icon or "Checked on"
+
+#### Scenario: web-course-students/R14-S3 A missing or unusable earlier review shows nothing and breaks nothing
+- **GIVEN** (a unit test of the reader and a Vitest test of the page) entries whose `previous` is null, absent, a string, a number, a list, `{}`, `{result: "unchecked", comment: "  "}`, `{result: "other", comment: 7}`, and one with `result` `wrong` and `checkedAt`, `commentedAt` and `answerSubmittedAt` that are not dates, with `comment` "Kept"
+- **WHEN** the results page is shown
+- **THEN** every entry but the last shows its row as before, with no group "Earlier check" and no error
+- **AND** the last shows the group with "Not correct", no "Checked on" and no "For the answer sent" line, the label "Comment" and "Kept", and nothing reads "Invalid Date"
+
+#### Scenario: web-course-students/R14-S4 The earlier check stands beside a new review
+- **GIVEN** (Vitest, UI language `en`) an entry with `result` `correct`, a `checkedAt`, `comment` "Much better" and a `commentedAt`, and `previous` `{result: "wrong", checkedAt: "2026-12-21T09:30:00Z", comment: "Say it slowly", commentedAt: "2026-12-22T18:00:00Z", answerSubmittedAt: "2026-12-20T08:00:00Z"}`
+- **WHEN** the results page is shown
+- **THEN** the row reads, in DOM order, the `h2`, the current result "Correct", the answer, the group "Earlier check" with "Not correct" and "Say it slowly", the three verdict buttons and then "Much better" with its "Edit comment" and "Remove comment"
+- **AND** "Say it slowly" is inside the group and "Much better" is not
+
+#### Scenario: web-course-students/R14-S5 The homework review page shows the same
+- **GIVEN** (Vitest, UI language `en`) an `on review` homework with an answered `unchecked` item whose `answer.previous` is `{result: "wrong", checkedAt: "2026-12-21T09:30:00Z", comment: "Say it slowly", commentedAt: "2026-12-22T18:00:00Z", answerSubmittedAt: "2026-12-20T08:00:00Z"}`, an answered item with `previous` null and an unanswered item
+- **WHEN** the homework review page is shown
+- **THEN** the first item reads, in DOM order, the answer, the group "Earlier check" with the texts of R14-S1, "Mark correct", "Mark not correct", "Add comment", "Done" and "Send back"
+- **AND** the other two items have no group "Earlier check"
+
+#### Scenario: web-course-students/R14-S6 The block stays when the type draws nothing or the row has no verdict buttons
+- **GIVEN** (Vitest) entries with `previous` `{result: "wrong", checkedAt: "2026-12-21T09:30:00Z", comment: "Say it slowly", commentedAt: "2026-12-22T18:00:00Z", answerSubmittedAt: "2026-12-20T08:00:00Z"}`: a `teacherOnly` item, an item of an unknown type, an item whose `AnswerResult` throws, and an auto-checked gap-fill entry (`correct`, `checkedAt` null)
+- **WHEN** the results page is shown
+- **THEN** each row shows the group "Earlier check"
+- **AND** in the auto-checked row, which has no verdict buttons, it stands before "Add comment"
+
+#### Scenario: web-course-students/R14-S7 A re-read brings the earlier check, and a new review keeps it
+- **GIVEN** (Vitest) an `unchecked` entry with `previous` null, a verdict `PUT` answered 409 `ANSWER_CHANGED` with a re-read giving a new answer with `previous` `{result: "wrong", checkedAt: "2026-12-21T09:30:00Z", comment: "Say it slowly", commentedAt: "2026-12-22T18:00:00Z", answerSubmittedAt: "2026-12-20T08:00:00Z"}`, and then a `PUT` answered 204 with a re-read giving `result` `correct` and the same `previous`
+- **WHEN** the teacher presses "Mark correct" twice
+- **THEN** after the first re-read the group "Earlier check" appears above "Mark correct" and the row's new-answer alert stays below the buttons, with focus still on "Mark correct"
+- **AND** after the second the row reads "Correct" and the group is unchanged
 
 ### Requirement: R15 Attempts used and the hidden marker in an entry
 An entry of the results page SHALL show the badge "Hidden from students" under its heading when its `teacherOnly` is `true`, and the line "Attempts: {used} of {max}" under its result line when `attempts` and `maxAttempts` are both positive integers, with the numbers as sent. Both show whatever the result and the item's type, also where the type draws nothing. Otherwise the entry gains nothing and no error shows.

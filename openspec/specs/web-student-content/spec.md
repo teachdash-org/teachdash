@@ -459,7 +459,7 @@ An item with an `AnswerResult` SHALL be a form of its controlled `View` and a su
 
 ### Requirement: R5 The result view shows the marks and the right answers
 
-An answered item SHALL show its result once as an icon and a word. Gap fill, and types whose result requirement says so, mark each unit in place; other types and the teacher's page draw `AnswerResult` rows. Null or misaligned `marks`, or `itemChanged` (with a note), give neither. A result mark, unlike the error mark of R4, shows only while its unit holds the checked value with no error, and never on a partial result. An edit adds a "previous answer" line.
+An answered item SHALL show its current result once as an icon and a word, the R14 earlier check aside. Gap fill, and types whose result requirement says so, mark each unit in place; other types and the teacher's page draw `AnswerResult` rows. Null or misaligned `marks`, or `itemChanged` (with a note), give neither. A result mark, unlike the error mark of R4, shows only while its unit holds the checked value with no error, and never on a partial result. An edit adds a "previous answer" line.
 
 #### Scenario: web-student-content/R5-S1 The three results are an icon and a word
 - **GIVEN** answers entries with the result `correct`, `wrong` and `unchecked` for three items of a test registry whose entries have an `AnswerResult` (a component test; gap fill never has `unchecked`)
@@ -584,7 +584,7 @@ An answered item SHALL show its result once as an icon and a word. Gap fill, and
 
 ### Requirement: R6 The teacher's verdict and comment on the result
 
-A correct or wrong result the teacher checked SHALL show a line under the result word saying so, with its date. A teacher's comment SHALL show at the end of the result block, with its date, whatever the result is. Both are plain text, never clipped, never repeat the result word, and are gone once a new send replaces the answer. The comment text is at most 50ch wide, so its lines hold about 80 characters at most.
+A correct or wrong result the teacher checked SHALL show a line under the result word saying so, with its date. A teacher's comment SHALL show after the rows in the result block, with its date, whatever the result is. Both are plain text, never clipped, never repeat the result word, and are about the current review only. A new send removes them; the old review is then the earlier check (R14). The comment text is at most 50ch wide (about 80 characters a line).
 
 #### Scenario: web-student-content/R6-S1 A checked result shows the verdict line under the word
 - **GIVEN** (a component test, browser time zone UTC, UI language `en`) free-text answers entries with `result` `wrong`, `checkedAt` "2026-12-21T09:30:00Z", and with `result` `correct` and the same `checkedAt`
@@ -630,16 +630,16 @@ A correct or wrong result the teacher checked SHALL show a line under the result
 - **AND** the box has no `lang` attribute
 
 #### Scenario: web-student-content/R6-S8 A new send removes the verdict and the comment
-- **GIVEN** a free-text item shown with "Not correct", the verdict line and a comment, and the student sends a new answer, the PUT answered 200 and the re-read answer having `result` `unchecked`, `checkedAt`, `comment` and `commentedAt` null (backend answers R11, R13)
+- **GIVEN** (Vitest) a free-text item shown with "Not correct", the verdict line and a comment, and the student sends a new answer, the PUT answered 200 and the re-read answer having `result` `unchecked`, `checkedAt`, `comment` and `commentedAt` null and `previous` holding that verdict and comment (backend answers R13, R21, R22), and in a second run `previous` null
 - **WHEN** the student presses "Send" and the answers are read again
-- **THEN** during the request the old block stays with `aria-busy` as web-student-content/R4-S5 says, and after the re-read the block reads "Waiting for the teacher" alone, with no verdict line and no box
-- **AND** when the PUT answers 200 but the re-read fails, the partial result line shows alone, with no stale verdict line and no box
+- **THEN** during the request the old block stays with `aria-busy` as web-student-content/R4-S5 says, and after the re-read the block reads "Waiting for the teacher" with no current verdict line and no comment box, followed by the earlier check of R14 with the old verdict and comment; in the second run it reads "Waiting for the teacher" alone
+- **AND** when the PUT answers 200 but the re-read fails, the partial result line shows alone, with no stale verdict line, no box and no earlier check
 
 #### Scenario: web-student-content/R6-S9 The student sees the teacher's verdict and comment from the real backend
 - **GIVEN** (Playwright against the real backend) a student who answered a free-text item, and the teacher then sets the result `wrong` and the comment "See the second sentence" for that answer through the teacher's endpoints (answers R10, R12)
 - **WHEN** the student opens the lesson
 - **THEN** the item shows "Not correct", the line "Checked by your teacher on" and the date of the check, computed in the test with the same `Intl.DateTimeFormat` options (`dateStyle: 'long'`, UI language) in the browser's time zone, and the comment box with "See the second sentence" and its date
-- **AND** after the student sends a new answer the block reads "Waiting for the teacher" with no verdict line and no box
+- **AND** after the student sends a new answer the block reads "Waiting for the teacher" with no current verdict line and no comment box, and the earlier check of R14 shows "Not correct", "Checked on" with that date and the comment "See the second sentence"
 
 #### Scenario: web-student-content/R6-S10 A long comment keeps a readable line length
 - **GIVEN** (Playwright against the real backend, desktop 1280x800, UI language `en` in one run and `ru` in another) a free-text answer with the teacher's comment of several long sentences, about 900 characters in paragraphs
@@ -684,7 +684,7 @@ An answered item that is not locked SHALL have a muted "Answer again" button aft
 #### Scenario: web-student-content/R8-S2 The dialog names what is removed, and Cancel changes nothing
 - **GIVEN** the answered item "Colours" of R8-S1 with its result shown, in `en`
 - **WHEN** the student presses "Answer again", and then presses "Cancel", in a second run presses Escape, and in a third run presses the head close button
-- **THEN** a modal dialog titled "Answer this item again?" opens with the text "Your answer, the teacher's check and the comment will be removed. This cannot be undone. Then you can answer the item again.", a head close button, a secondary "Cancel" (Russian «Отмена») with the first focus, and after it a danger "Answer again"; no request is sent
+- **THEN** a modal dialog titled "Answer this item again?" opens with the text "Your answer, the teacher's check and the comment will be removed. This cannot be undone. Then you can answer the item again." followed by a second paragraph "Any earlier check by your teacher will be removed too.", a head close button, a secondary "Cancel" (Russian «Отмена») with the first focus, and after it a danger "Answer again"; no request is sent
 - **AND** in each of the three runs the dialog closes, focus returns to the "Answer again" button, the typed answer and the result block are as they were, and no request is sent
 
 #### Scenario: web-student-content/R8-S3 While the delete runs the dialog stays open
@@ -749,7 +749,7 @@ The lesson page SHALL have a muted "Start the lesson again" button after its las
 #### Scenario: web-student-content/R9-S2 The dialog says what is kept, and Cancel changes nothing
 - **GIVEN** the lesson of R9-S1 (b), in `en`
 - **WHEN** the student presses "Start the lesson again", and then presses "Cancel", in a second run Escape, and in a third run the head close button
-- **THEN** a modal dialog titled "Start the lesson again?" opens with the text "All your answers in this lesson, the teacher's checks and comments will be removed. Answers of items in homework you sent are kept. This cannot be undone.", a head close button, a secondary "Cancel" with the first focus, and after it a danger "Start the lesson again"
+- **THEN** a modal dialog titled "Start the lesson again?" opens with the text "All your answers in this lesson, the teacher's checks and comments will be removed. Answers of items in homework you sent are kept. This cannot be undone." followed by a second paragraph "Any earlier check of a removed answer will be removed too.", a head close button, a secondary "Cancel" with the first focus, and after it a danger "Start the lesson again"
 - **AND** in each run the dialog closes, focus returns to the lesson button and nothing has changed and no request is sent
 
 #### Scenario: web-student-content/R9-S3 A 204 reads the lesson and the answers again
@@ -770,7 +770,7 @@ The lesson page SHALL have a muted "Start the lesson again" button after its las
 #### Scenario: web-student-content/R9-S5 Both restarts read in Russian
 - **GIVEN** the UI language `ru`, the lesson of R9-S1 (a) with "Colours" titled, and the `DELETE` answering 500 in a second run
 - **WHEN** the student opens and confirms the item restart, and then the lesson restart
-- **THEN** the buttons read «Ответить заново» (name «Ответить заново: Colours») and «Начать урок заново»; the item dialog reads «Ответить на этот элемент заново?», «Ваш ответ, проверка учителя и комментарий будут удалены. Это нельзя отменить. После этого вы сможете ответить на элемент снова.», «Отмена» and «Ответить заново»; the lesson dialog reads «Начать урок заново?», «Все ваши ответы в этом уроке, проверки и комментарии учителя будут удалены. Ответы на элементы из отправленного домашнего задания сохранятся. Это нельзя отменить.», «Отмена» and «Начать урок заново», each with U+00A0 after «и», «в», «на» and «из»; the busy label reads «Удаление…»
+- **THEN** the buttons read «Ответить заново» (name «Ответить заново: Colours») and «Начать урок заново»; the item dialog reads «Ответить на этот элемент заново?», «Ваш ответ, проверка учителя и комментарий будут удалены. Это нельзя отменить. После этого вы сможете ответить на элемент снова.» with the second paragraph «Прежняя проверка учителя, если она есть, тоже будет удалена.», «Отмена» and «Ответить заново»; the lesson dialog reads «Начать урок заново?», «Все ваши ответы в этом уроке, проверки и комментарии учителя будут удалены. Ответы на элементы из отправленного домашнего задания сохранятся. Это нельзя отменить.» with the second paragraph «Прежняя проверка удаляемого ответа, если она есть, тоже будет удалена.», «Отмена» and «Начать урок заново», each with U+00A0 after «и», «в», «на» and «из»; the busy label reads «Удаление…»
 - **AND** the messages read «Ответ удалён. Вы можете ответить снова.», «Ваши ответы удалены.», «Не удалось удалить ответ. Попробуйте ещё раз.» and «Не удалось удалить ответы. Попробуйте ещё раз.», and no text of the restarts is English
 
 #### Scenario: web-student-content/R9-S6 Both restarts fit a phone in both languages
@@ -893,3 +893,80 @@ With the UI language `ru` the counts, the totals and their loading and error mes
 - **GIVEN** the teacher's lessons page and the student's lesson list with counts, the total and a progress error, at 200% browser zoom
 - **WHEN** the person uses the page
 - **THEN** the page has no horizontal scroll, no count, label or control is clipped, and the total line, the progress alert and its "Try again" button are fully visible and reachable by scrolling
+
+### Requirement: R14 The student sees the earlier check
+The student's lesson page and homework page SHALL show an answer's `previous` review (`answers` R22) last in the result block, after the current comment and before "Answer again", in a group titled "Earlier check by your teacher": the date of the answer it was about, the verdict and the comment, each only when there; nothing under the condition of web-course-students R14. It stays while the answer is edited, sent or locked, and goes when the answer is removed.
+
+#### Scenario: web-student-content/R14-S1 After a resubmit the earlier check shows without a reload
+- **GIVEN** (Vitest, browser time zone UTC, UI language `en`) a free-text item shown with "Not correct" and the teacher's comment "Say it slowly", a `PUT` answered 200, and the re-read answering `unchecked`, `checkedAt`, `comment` and `commentedAt` null and `previous` `{result: "wrong", checkedAt: "2026-12-21T09:30:00Z", comment: "Say it slowly", commentedAt: "2026-12-22T18:00:00Z", answerSubmittedAt: "2026-12-20T08:00:00Z"}`
+- **WHEN** the student changes the text and presses "Send"
+- **THEN** with no reload the block reads "Waiting for the teacher" and then a group named "Earlier check by your teacher" with "For the answer sent December 20, 2026", "Not correct" with its icon, "Checked on December 21, 2026", "Comment from December 22, 2026" and "Say it slowly"
+- **AND** "Answer again" stands after the block
+
+#### Scenario: web-student-content/R14-S2 A verdict only, a comment only, and nothing
+- **GIVEN** (Vitest) stored answers whose `previous` has only a verdict, only a comment (`result` and `checkedAt` null), is null, is a string, and is `{result: "other", comment: "  "}`
+- **WHEN** the lesson page is shown
+- **THEN** the first group has no comment label and the second no verdict word, icon or "Checked on"
+- **AND** the other three show their result block as before, with no group and no error
+
+#### Scenario: web-student-content/R14-S3 The earlier check stands beside a new verdict and comment
+- **GIVEN** (Vitest) a stored answer with `result` `correct`, a `checkedAt`, `comment` "Much better" and a `commentedAt`, and `previous` `{result: "wrong", checkedAt: "2026-12-21T09:30:00Z", comment: "Say it slowly", commentedAt: "2026-12-22T18:00:00Z", answerSubmittedAt: "2026-12-20T08:00:00Z"}`
+- **WHEN** the lesson page is shown
+- **THEN** the block reads, in DOM order, "Correct", the current verdict line, the comment box with "Much better" and then the group with "Not correct" and "Say it slowly"; "Answer again" follows the block
+
+#### Scenario: web-student-content/R14-S4 The block stays while the answer is edited, sent, changed or locked
+- **GIVEN** (Vitest) stored answers with `previous` `{result: "wrong", checkedAt: "2026-12-21T09:30:00Z", comment: "Say it slowly", commentedAt: "2026-12-22T18:00:00Z", answerSubmittedAt: "2026-12-20T08:00:00Z"}`: one whose text the student then changes without sending, one whose `PUT` is held, one with `itemChanged` true, one with `locked` true
+- **WHEN** each is shown
+- **THEN** the group is shown in all four: with the typed change below "Result of your previous answer" and keeping its own "For the answer sent" line, with the held send inside the `aria-busy` block, and with the changed item and the locked item unchanged
+
+#### Scenario: web-student-content/R14-S5 The homework page
+- **GIVEN** (Vitest) a `returned` homework with a `redo` item checked `wrong` with a comment and `previous` null, and an answered item of a closed lesson with `previous` set; in a second run a `completed` homework with an answer with `previous` `{result: "wrong", checkedAt: "2026-12-21T09:30:00Z", comment: "Say it slowly", commentedAt: "2026-12-22T18:00:00Z", answerSubmittedAt: "2026-12-20T08:00:00Z"}`, and in the first run a `PUT` answered 200 whose re-read gives the `redo` item `previous` with that verdict and comment
+- **WHEN** the student saves the `redo` item, and opens the `completed` homework
+- **THEN** after the save the `redo` item reads "Waiting for the teacher" and its group "Earlier check by your teacher" with no reload, and before it the item had no group; the item of the closed lesson, which has no frame, shows none
+- **AND** the `completed` homework shows the group
+
+#### Scenario: web-student-content/R14-S6 A failed re-read shows no earlier check until a retry succeeds
+- **GIVEN** (Vitest) an answer with a current review, a `PUT` answered 200, the re-read failing with 500 and then answering with `previous` set
+- **WHEN** the student sends, and then presses "Try again"
+- **THEN** first the partial result shows with no group, and after the successful retry the group is shown
+
+#### Scenario: web-student-content/R14-S7 Removing the answer removes the earlier check
+- **GIVEN** (Vitest) an answered item with `previous` set, and the `DELETE` answering 204
+- **WHEN** the student confirms "Answer again"
+- **THEN** the result block and the group are gone, with no re-read
+
+#### Scenario: web-student-content/R14-S8 The whole flow against the real backend
+- **GIVEN** (Playwright) a student who answered a free-text item of a lesson that is also in a `new` homework, and the teacher then sets `wrong` and the comment "See the second sentence"
+- **WHEN** the student sends a new answer on the lesson page, and the teacher opens the results page and the homework review page
+- **THEN** the student sees "Waiting for the teacher" and the earlier check with that verdict and comment without a reload, and also after a reload and on the homework page
+- **AND** both teacher pages show the group "Earlier check" with the same verdict and comment
+
+### Requirement: R15 The earlier check in Russian, on phones and by keyboard
+On the four pages of web-course-students R14 and web-student-content R14 the earlier check SHALL be plain text, never clipped, with long dates in the browser's time zone and the UI language, an unreadable date left out. It SHALL add no interactive element, tab stop, heading or announcement, SHALL be a group named by its title, SHALL read in Russian with the UI language `ru` and SHALL fit 360 and 320 CSS px and 200% zoom.
+
+#### Scenario: web-student-content/R15-S1 It reads in Russian on all four pages
+- **GIVEN** (Vitest) the UI language `ru`, the browser time zone UTC, an entry with `previous` `{result: "wrong", checkedAt: "2026-12-21T09:30:00Z", comment: "Say it slowly", commentedAt: "2026-12-22T18:00:00Z", answerSubmittedAt: "2026-12-20T08:00:00Z"}` on the results page, the homework review page, the student's lesson page and homework page, and a second entry whose dates are not dates
+- **WHEN** each page is shown
+- **THEN** the teacher pages title the group «Прежняя проверка» and the student pages «Прежняя проверка учителя», with «К ответу, отправленному 20 декабря 2026 г.» (U+00A0 after «К»), «Неверно», «Проверено: 21 декабря 2026 г.» and «Комментарий от 22 декабря 2026 г.»
+- **AND** the second entry reads «Комментарий», with no sent line and no «Проверено», and no text of the group is English except the teacher's own
+
+#### Scenario: web-student-content/R15-S2 Dates follow the browser's time zone
+- **GIVEN** (Vitest) `answerSubmittedAt`, `checkedAt` and `commentedAt` "2026-12-21T23:30:00Z", the UI language `en` and the time zone `Pacific/Auckland` (`vi.stubEnv('TZ', ...)`)
+- **WHEN** the block is rendered
+- **THEN** each of the three dates reads "December 22, 2026", the long date of that instant in the browser's time zone and UI language, with no time of day
+
+#### Scenario: web-student-content/R15-S3 A long comment is kept whole as plain text
+- **GIVEN** (Vitest) an earlier comment of 2000 characters with line breaks, an emoji, a 60-letter word and `<b>bold</b> **x** https://example.com`
+- **WHEN** the block is rendered on a teacher page and on a student page
+- **THEN** the element holds the text exactly as sent, with no element made of it, no link and no `lang` attribute
+
+#### Scenario: web-student-content/R15-S4 No control, tab stop or announcement, and a named group
+- **GIVEN** (Vitest) a student's lesson page and a teacher's results page with an earlier check, and a send on the lesson page
+- **WHEN** the accessibility tree is read and the send finishes
+- **THEN** the block is a `group` whose accessible name is its title, it holds no link, button, field, heading, `tabindex` or live region, its icon is `aria-hidden`, and the Tab order of each page is that of the same page without it
+- **AND** the live region announces only the result word, and the teacher's status line only what it did before
+
+#### Scenario: web-student-content/R15-S5 Phones and zoom
+- **GIVEN** (Playwright) at 360 and 320 CSS px and at 200% zoom, in `en` and `ru`, the four pages with an earlier check beside a current review, its comment of 2000 characters with a 60-letter word
+- **WHEN** each page is shown
+- **THEN** the text wraps and is complete with its line breaks, the comment is at most 50ch wide, the page has no horizontal scroll, and the last control or answer is not hidden by the fixed tab bar
