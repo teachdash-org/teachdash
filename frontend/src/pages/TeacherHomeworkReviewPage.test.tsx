@@ -254,11 +254,26 @@ const meta = () => {
 }
 
 test('[web-homework/R7-S1] The page opens from the list with its head and items', async () => {
-  // given a teacher elsewhere in the app, who follows the list's link to the homework
-  backend()
-  open(null, { path: '/profile' })
-  await heading(en.profile.title)
-  await act(async () => go(PATH, named))
+  // given the student's homework list, where the teacher follows the link "Week 1"
+  backend({
+    [LIST.slice(1)]: () =>
+      Response.json([
+        {
+          id: 'h1',
+          title: 'Week 1',
+          dueDate: '2026-03-20',
+          status: 'returned',
+          itemCount: 2,
+          createdAt: '2026-12-03T10:00:00Z',
+        },
+      ]),
+  })
+  open(named, { path: LIST })
+  const link = await screen.findByRole('link', { name: 'Week 1' })
+  // the list's own course read is not one of the page's
+  await waitFor(() => expect(calls(COURSE)).toHaveLength(1))
+  fetchMock.mockClear()
+  fireEvent.click(link)
 
   // then the address, the h1 with focus, the current rail item and one read of each
   await heading('Week 1')

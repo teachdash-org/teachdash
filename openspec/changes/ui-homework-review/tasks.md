@@ -51,7 +51,7 @@ or updated, never run by an agent.
 
 ## 5. The list link and the edit dialog fix (R4, R5, R6)
 
-- [ ] 5.1 The title link with its router state in `TeacherHomeworkPage`. Update the test R4-S7 of
+- [x] 5.1 The title link with its router state in `TeacherHomeworkPage`. Update the test R4-S7 of
   `TeacherHomeworkPage.test.tsx` and `rowStops` of R6-S4 in `e2e/teacherHomeworkFit.spec.ts`;
   R6-S4 also gets its new step, Enter on a title link opening the homework's page; add the link
   step of R7-S1.
