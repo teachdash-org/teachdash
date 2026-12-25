@@ -215,14 +215,17 @@ export function useItems(
     return request(partId, true, gone ? 'gone' : undefined)
   }
 
-  // The list of a part requested again after a Save of one of its items answered 409
-  // (design.md decision 5, M14). The answer is placed only when `accept(list)` says so as it
-  // arrives (the page keeps the rows of an item it still shows as missing); a failure leaves
-  // the rows as they are, with no notice, since the editor's banner says it. Resolves the
-  // list, or how the request failed ('stale' when a newer request or an unmount drops it).
+  // The list of a part requested again for the page to look at: after a Save of one of its
+  // items answered 409 (design.md decision 5, M14) and after a failed call of the checkbox
+  // "Hidden from students". The answer is placed only when `accept(list)` says so as it
+  // arrives (the page keeps the rows of an item it still shows as missing); 'gone' places it
+  // under the notice of the gone item (R3-S13). A failure leaves the rows as they are, with
+  // no notice unless `keep` asks for "reloadFailed" (R3-S12). Resolves the list, or how the
+  // request failed ('stale' when a newer request or an unmount drops it).
   async function relist(
     partId: string,
-    accept: (list: Item[]) => boolean,
+    accept: (list: Item[]) => boolean | 'gone',
+    keep = false,
   ): Promise<Item[] | Exclude<ItemsAnswer, 'loaded'>> {
     const mine = (seq.current.get(partId) ?? 0) + 1
     seq.current.set(partId, mine)
@@ -234,12 +237,27 @@ export function useItems(
       notFound = failure instanceof ApiError && failure.status === 404
     }
     if (!mounted.current || seq.current.get(partId) !== mine) return 'stale'
-    if (list === undefined) return notFound ? 'notFound' : 'failed'
-    if (accept(list)) {
+    if (list === undefined) {
+      if (keep) {
+        setState((current) => {
+          const entry = current[partId]
+          return entry?.status === 'ready'
+            ? {
+                ...current,
+                [partId]: { ...entry, notice: 'reloadFailed' },
+              }
+            : current
+        })
+      }
+      return notFound ? 'notFound' : 'failed'
+    }
+    const taken = accept(list)
+    if (taken) {
       const placed = list
+      const notice = taken === 'gone' ? 'gone' : undefined
       setState((current) =>
         current[partId]?.status === 'ready'
-          ? { ...current, [partId]: { status: 'ready', items: placed } }
+          ? { ...current, [partId]: { status: 'ready', items: placed, notice } }
           : current,
       )
     }

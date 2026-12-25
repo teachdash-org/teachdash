@@ -34,6 +34,7 @@ function theory(id: string, position: number) {
     payload: { text: 'Hello' },
     position,
     version: 1,
+    teacherOnly: false,
     createdAt: '',
     updatedAt: '',
   }

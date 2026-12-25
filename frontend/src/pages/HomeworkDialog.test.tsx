@@ -1390,7 +1390,10 @@ test('[web-homework/R3-S9] Leaving the page or the mode stops the requests', asy
     } else {
       // and the mode has ended, with that item shown
       expect(router.path).toBe(`${lessonUrl}?item=i1`)
-      expect(screen.queryByRole('checkbox')).toBeNull()
+      // no row has a checkbox (the item's head has its own, web-content-items R23)
+      expect(
+        document.querySelector('[data-item-id] input[type="checkbox"]'),
+      ).toBeNull()
       await waitForFocus(() => screen.getByRole('heading', { level: 2 }))
     }
     cleanup()
