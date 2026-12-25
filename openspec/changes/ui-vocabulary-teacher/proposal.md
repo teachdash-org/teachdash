@@ -2,7 +2,7 @@
 
 ## Clarifications
 
-Unattended run: the questions were not asked. Items 1-18 were each decided by the main agent on the engineer's delegation.
+Unattended run: the questions were not asked. Items 1-19 were each decided by the main agent on the engineer's delegation.
 
 1. Row action: a link "Dictionary" (icon `book`, name "Dictionary: <name>"), first in the row; `ButtonLink` gets `rowAction`. Decided by the main agent on the engineer's delegation. Reason: navigation is a link, the destructive action stays last, and making the name a link would depart from the issue.
 2. h1 "Dictionary for <name>" / «Словарь ученика: <name>», wide back link "Back: Students" / «Назад: Ученики», phone title bar with parent "Students". Decided by the main agent on the engineer's delegation. Reason: the pattern of the teacher's homework page; a colon form keeps the name in the base case.
@@ -22,6 +22,7 @@ Unattended run: the questions were not asked. Items 1-18 were each decided by th
 16. MODIFIED also: `web-teacher-students` R1 (its text names the link) and R5 (its phone scenario says "both row actions"). Decided by the main agent on the engineer's delegation. Reason: both would be incomplete or false.
 17. One shared screen with parameters for the student and the teacher; the student page tests stay unchanged; a `getStudent` read with `active` is added to `api/teacherStudents.ts`. Decided by the main agent on the engineer's delegation. Reason: a second copy of the page would duplicate about 300 lines.
 18. The open PR #1093 (`ui-mail-links-students`) modifies `web-teacher-students` R2 and R3 and adds R6, and two changes must not modify one requirement in parallel. So R2 and R3 are not modified: the link gets its own ADDED requirement R7, which holds its place, the Tab order and that it stays enabled while the row's buttons are disabled; R2-S1 and R3-S2 keep their words and are read with R7. ADDED total: 3. This replaces the matching parts of items 8, 10 and 16 (engineer must look; R2-S1 and R3-S2 should name the link in the next change that modifies them). Decided by the main agent on the engineer's delegation. Reason: waiting would block #499 and #592 on a PR at its spec gate, and modifying anyway would let one archive overwrite the other.
+19. Three points after the spec critique. `teacherVocabulary.emptyUnnamed` is confirmed: an empty list whose student name is unknown must still read as a sentence. Changed MODIFIED scenarios keep their IDs, because `openspec validate --strict` rejects a dropped ID. Correction of item 18 on R3-S2: its test needs no change (it starts from "Password reset link", and the link stands before it). R7 is read with every scenario of the capability that counts a row's Tab stops or disables "row actions", not only R2-S1 and R3-S2. Decided by the main agent on the engineer's delegation.
 
 ## Research
 

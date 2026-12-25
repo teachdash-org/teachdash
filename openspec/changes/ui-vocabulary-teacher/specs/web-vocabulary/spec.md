@@ -134,6 +134,7 @@ The page of R4 SHALL offer "Add word" with the dialog and checks of R2, over the
 - **WHEN** the teacher presses "Try again" under "The student's courses could not be loaded."
 - **THEN** before the press there is one such alert, "Add word" is disabled with no hint and the list is shown
 - **AND** the press reads both the student and the courses again, and success with a course removes the alert, enables "Add word" and focuses it, unless the teacher moved focus
+- **AND** in the second run, loaded directly, the h1 is "Dictionary" before the press and "Dictionary for Anna Smith" after a successful one
 - **AND** success with no course shows the hint of R5-S2 and focuses the search field, and a failure keeps the alert and the button
 
 #### Scenario: web-vocabulary/R5-S4 Both reads of the page fail
@@ -184,6 +185,7 @@ The page of R4 SHALL offer "Add word" with the dialog and checks of R2, over the
 - **THEN** the student and courses are read again, the dialog and texts stay and the alert reads "Words cannot be added for this course. It needs a target language other than the native language."
 - **AND** a course still offered stays chosen with focus on "Add", one no longer offered is cleared with focus on "Course"
 - **AND** with none "Add" is removed, focus is on "Cancel" and closing focuses the search field, and after a failed read the choices are as before with focus on "Add"
+- **AND** in a run where the student, native `ru` at first, is read again as native `en`, the page's language line says English, the dialog's label is "Translation (English)" and the translation has `lang="en"`
 
 #### Scenario: web-vocabulary/R5-S12 The course is no longer available
 - **GIVEN** the filled dialog for an active student, and courses read again with another course, none, or a failure, in separate runs

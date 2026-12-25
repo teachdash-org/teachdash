@@ -2,7 +2,7 @@
 
 ### Requirement: R7 Dictionary link
 
-Each student row SHALL have a "Dictionary" link to `/teacher/students/{studentId}/vocabulary`, first among its actions, with the `book` icon and a name that includes the student's name. It is navigation and SHALL stay enabled while the row's buttons are disabled. R2-S1 and R3-S2 SHALL be read with it: the link comes before "Password reset link" in the Tab order, and the disabled "row actions" are the row's buttons.
+Each student row SHALL have a "Dictionary" link to `/teacher/students/{studentId}/vocabulary`, first among its actions, with the `book` icon and a name that includes the student's name. It is navigation and SHALL stay enabled while the row's buttons are disabled. A scenario of this capability that counts a row's Tab stops SHALL include it before "Password reset link"; one that says "row actions" are disabled means the row's buttons.
 
 #### Scenario: web-teacher-students/R7-S1 The link names the student
 - **GIVEN** students "Anna Smith" and "Boris Ivanov"

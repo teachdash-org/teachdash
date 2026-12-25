@@ -19,7 +19,7 @@ The body of `VocabularyPage` (grouping, columns, search, pager, rows, marker, di
 |---|---|---|
 | list (stable identity) | `listVocabulary` | same parser, base `teacher/students/{id}/vocabulary` |
 | create, update, remove | current exports | same base |
-| courses loader (stable): `{courses, nativeLanguage?}` | `listMyCourses`, language from the session | student read and courses read |
+| courses loader (stable): `{courses, nativeLanguage?, student?: {name, active}}` | `listMyCourses`, language from the session | student read and courses read |
 | title and way back | `rail.dictionary`, none | "Dictionary for {{name}}", "Students" |
 | extra header action and hint | "Practise" (gets `{total, query, searched, canAdd}`) | none |
 | lead line | none | language line |
@@ -27,9 +27,10 @@ The body of `VocabularyPage` (grouping, columns, search, pager, rows, marker, di
 | copy | `vocabulary.*` | `teacherVocabulary.*` |
 | translation label of the add dialog | "Translation" | "Translation (<language>)" |
 | add disabled with its hint | no | deactivated (wins over no course) |
+| add dialog alert when a re-read offers no course | "This course is no longer available", as today | the deactivated hint when `student.active` is false |
 | not found | ignored | swaps to `NotFoundPage` |
 
-- `useVocabularyCourses` takes the loader in place of its three `listMyCourses` calls and reports `notFound`. A failure of either teacher read is one failed courses read; a 404 of either is `notFound`, also on a retry and on the dialog's re-read.
+- `useVocabularyCourses` takes the loader in place of its three `listMyCourses` calls and reports `notFound`. A failure of either teacher read is one failed courses read; a 404 of either is `notFound`, also on a retry and on the dialog's re-read. The load, the retry and the re-read (the refresh result) all carry `nativeLanguage` and `student`: the title takes `student.name`, the hint and the dialog `student.active`, the language line and the dialog's label and `lang` `nativeLanguage`.
 - `useVocabularyList` adds `notFound` for a 404 of the newest load; `loadError` stays as it is, so the student page does not change.
 - A list or loader built inline on each render would reload in a loop: both are stable per `studentId`, and the teacher page is keyed by `studentId`.
 - The `NotFoundPage` swap focuses its h1 itself (`AppFrame` moves focus on view changes only).
@@ -61,7 +62,7 @@ In `#Buttons, icons and tooltips/Icons`, the "Meanings are fixed" paragraph does
 
 ## Risks / Trade-offs
 
-- [PR #1093 (`ui-mail-links-students`, #526) also changes `pages/StudentsPage.tsx`, `api/teacherStudents.ts` and `e2e/students.spec.ts`] → keep the edits there small; the change that lands second resolves the conflicts. Its new R2 and R3 text does not name the link; R7 is read with them.
+- [PR #1093 (`ui-mail-links-students`, #526) also changes `pages/StudentsPage.tsx`, `api/teacherStudents.ts` and `e2e/students.spec.ts`] → keep the edits there small; the change that lands second resolves the conflicts. Its new R2 and R3 text and its R6 do not name the link; R7 is read with them. Its R6-S2, R6-S3 and R6-S9 Tab tests walk the row's stops and fail by one stop once both land: the change that lands second adds the "Dictionary" stop.
 - [`book` also means "Courses" on the teacher rail] → accepted: it is the student's Dictionary icon, and no new icon is drawn.
 - [Three row actions in Russian may crowd the name column at about 1232-1300 px; not measured] → live check.
 - [A duplicate 409 reveals that a word the teacher cannot see exists] → backend behaviour (`vocabulary` R5); the copy explains it.
@@ -150,7 +151,7 @@ Reused: `Page`, `PageHeader` (`phoneTitleBar`, `back`, `reserveCount`), `BackLin
 - Same route, ru 1280: title, badges, hints, messages (locale).
 - Same route, other teacher's or removed student id, direct load and reload: not-found page, focus on h1 (state).
 - Same route, student removed in another tab, then "Delete word": not-found, no dead retry (state).
-- Deactivated student: disabled "Add word" with hint; edit and delete work (needs a seeded account).
+- `/teacher/students/<id>/vocabulary` (teacher, a student of theirs with `users.active` set to false in the local database, as no backend path deactivates a student): disabled "Add word" with hint; edit and delete work (state).
 - Browser Back from the dictionary to the list; Ctrl/Cmd-click "Dictionary" opens a new tab (behaviour).
 - `/teacher/students` (teacher, en and ru) at 360 with homework count links and three row actions (phone, not a shot).
 
@@ -178,4 +179,4 @@ valid for this change only; on a conflict `design-code.md` wins
 ### Shot list (desktop 1280x800)
 
 Full: (1) `/teacher/students` with the "Dictionary" action and a homework marker; (2) teacher dictionary with groups, both "Added by" badges and a learned marker; (3) add dialog with "Translation (Russian)".
-Crops: (a) one students row "before" and after (the look changes); (b) empty dictionary; (c) disabled "Add word" with the hint; (d) duplicate alert in the dialog; (e) delete dialog; (f) not-found page. Reason: one per new or changed state; loading, search and load error look as on the student page and are not shot.
+Crops: (a) one students row "before" and after (the look changes); (b) empty dictionary; (c) disabled "Add word" with the hint; (d) duplicate alert in the dialog; (e) delete dialog; (f) not-found page; (g) add dialog after a found deactivation (alert, only "Cancel"); (h) success message with the student's name. Reason: one per new or changed state; loading, search and load error look as on the student page and are not shot.
