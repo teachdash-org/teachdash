@@ -1,4 +1,5 @@
 import type { HomeworkSummary } from '../api/homework'
+import { formatLongDate } from '../ui/formatLongDate'
 
 // What the homework dialog holds while select mode is on (web-homework R2-S6): the typed
 // values, the choice, and the last read options that name it, so a reopened dialog shows
@@ -33,13 +34,12 @@ export function homeworkLabels(
   newLabel: string,
   untitled: (date: string) => string,
 ): Record<string, string> {
-  const date = new Intl.DateTimeFormat(language, { dateStyle: 'long' })
   const time = new Intl.DateTimeFormat(language, { timeStyle: 'short' })
   const seconds = new Intl.DateTimeFormat(language, { timeStyle: 'medium' })
   const entries = list.map((homework) => {
     const created = new Date(homework.createdAt)
     const known = !Number.isNaN(created.getTime())
-    const day = known ? date.format(created) : ''
+    const day = formatLongDate(homework.createdAt, language) ?? ''
     const stamped = (format: Intl.DateTimeFormat) =>
       known ? `${day}, ${format.format(created)}` : ''
     return {

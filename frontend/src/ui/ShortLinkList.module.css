@@ -72,7 +72,32 @@
 }
 
 .homework {
+  position: relative;
   align-items: flex-start;
+}
+
+.titleLink {
+  color: var(--color-accent);
+  text-decoration: underline;
+  text-underline-offset: var(--underline-offset);
+}
+
+/* The link covers its row, so a press anywhere on it opens the homework. */
+.titleLink::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+/* The ring goes round the row, inset, in place of the one round the words (which forced
+   colors still draw). */
+.titleLink:focus-visible {
+  outline-color: transparent;
+}
+
+.titleLink:focus-visible::after {
+  outline: var(--border-width-strong) solid var(--color-focus-ring);
+  outline-offset: calc(-1 * var(--border-width-strong));
 }
 
 .lines {
@@ -91,7 +116,8 @@
 }
 
 @media (hover: hover) {
-  .link:hover {
+  .link:hover,
+  .homework:hover {
     background: var(--color-surface-sunken);
   }
 }
@@ -123,6 +149,10 @@
 
   .row {
     padding-inline: var(--space-group);
+    border-radius: var(--radius);
+  }
+
+  .titleLink::after {
     border-radius: var(--radius);
   }
 

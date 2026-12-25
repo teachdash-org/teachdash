@@ -923,6 +923,26 @@ test("[web-client/R36-S29] The student's four role links are current on their ow
   await page.setViewportSize({ width: 1280, height: 800 })
   await createTeacherAndLoginInUi(page, playwright, baseURL, 'Anna Smith')
   await actAsStudent(page)
+  // `/student/homework/5` is a page: it reads this homework
+  await page.route('**/api/student/homework/5', (route) =>
+    route.fulfill({
+      json: {
+        id: '5',
+        courseId: '7',
+        courseTitle: 'Basic English',
+        teacherName: 'Anna Smith',
+        title: 'Week 5',
+        instruction: null,
+        dueDate: null,
+        status: 'new',
+        createdAt: '2026-03-09T12:00:00Z',
+        sentAt: null,
+        reviewComment: null,
+        reviewCommentAt: null,
+        items: [],
+      },
+    }),
+  )
   const accent = await tokenOf(page, 'background-color', '--color-accent')
 
   const runs = [

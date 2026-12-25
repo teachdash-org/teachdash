@@ -1,0 +1,52 @@
+/* Sticky at the bottom of the text column, a little wider than it, so the focus ring of a
+   control scrolling under it does not show beside it. The negative end margin takes the
+   column's bottom padding. */
+.bar {
+  position: sticky;
+  inset-block-end: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-button-gap);
+  min-block-size: var(--action-bar-height);
+  box-sizing: border-box;
+  margin-block: var(--space-section) calc(-1 * var(--space-block));
+  margin-inline: calc(-1 * var(--space-group));
+  padding: var(--space-group);
+  background: var(--color-surface);
+  border-block-start: var(--border-width) solid var(--color-divider);
+}
+
+.counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-adjacent) var(--space-group);
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  line-height: var(--line-height-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.send {
+  display: flex;
+  justify-content: flex-end;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Below 64rem: directly above the tab bar, the counts on their own line over a full-width
+   button. */
+@media (max-width: 63.999rem) {
+  .bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-inline);
+    inset-block-end: var(--tabbar-occupied-height);
+  }
+
+  .send > * {
+    flex: 1;
+    min-inline-size: 0;
+  }
+}
