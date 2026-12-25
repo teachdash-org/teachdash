@@ -4,7 +4,7 @@
 
 The page is the teacher's side of `homework` R7 and R8 (the API exists). It reuses the review
 machinery of #481 on a homework instead of one lesson. Decisions: proposal.md "Clarifications"
-(D1-D18). Scenario IDs below are of `web-homework`. No new dependency, no Flyway migration, no
+(D1-D34). Scenario IDs below are of `web-homework`. No new dependency, no Flyway migration, no
 backend change.
 
 ## Data and reuse (D17)
@@ -19,17 +19,31 @@ backend change.
 - New hook `useHomeworkReview` with the generation and `settle` contract of `useStudentResults`
   (`reread` returns `ok`, `failed` or `notFound`; the newest read wins). The results page's loader
   and behaviour are not touched. It reads the homework and the course together; a course failure
-  is tolerated.
+  is tolerated. Any newer applied read, whoever started it, ends every reload alert, as
+  `endReload` of `useRowReview` does, and after a 204 of return or complete sets the success
+  status line (D28).
 - Shared without copies: `AnswerResultItem`, `AnswerReview`, `CommentReview`, `useRowReview`,
   `LeaveGuard`, `DiscardChangesDialog`, `Dialog`, `StatusBadge`, `homeworkStatus.ts`,
   `homeworkLabels`, `ownLinkState`.
-- `AnswerResultItem` gets an optional item number and an unanswered mode (no result line, no
-  answer body). `HomeworkHead` gets an optional course, the instruction's `lang` and an optional
-  student. The draft and leave-guard state of `StudentResultsPage` moves to a shared hook without
+- Shared parts are extended with no behaviour change for their present users (D32):
+  `AnswerResultItem` gets an optional item number, an unanswered mode (no result line, no answer
+  body) and a slot between the heading and the result for the lesson line and state badge
+  (`children` render after the answer); `Section` and `TitleBar`/`Title` take a title whose
+  teacher-written part carries `lang` (today a `string`); `HomeworkHead` gets an optional course,
+  the instruction's `lang` and an optional student. Numbers, fallback names, labels and
+  accessible names carry no `lang` (D23). The draft and leave-guard state of `StudentResultsPage` moves to a shared hook without
   behaviour change. `AnswerReview` gets the numbered heading as its `title`, so that names of two
   untitled items differ.
 - The verdict and comment writes use the item's `lessonId`; their `reread` is the homework `GET`.
 - The state control has its own request state; it and `AnswerReview` call the one `reread`.
+- Focus after a re-read (D27): only when the focused element is removed or natively disabled by
+  it; inside an item to its `h2`, in the closing block to the `h1`; the named targets of
+  `web-course-students` R7, R8 and of D9-D11 stand. `AnswerReview` rescues only answered items
+  (`closest('section')`), so the state control covers unanswered items and the closing block
+  covers itself. The `h1` move for a removed answer (R7-S13) looks only at the answer, verdict
+  and comment parts, not at "Done" and "Send back" (unlike `row.contains(activeElement)`).
+- The closing block stays mounted while its dialog is open, so that no other read closes it
+  (D28).
 - F6 (`EditHomeworkDialog.tsx`, D15): `PATCH` 404 branch
   `const hw = await readAfterGone(); if (hw && take(hw.items)) stop(usual)`; `DELETE` 404 branch:
   after `readAfterGone`, `if (!take(homework.items)) return`, then if the item is still there
@@ -89,10 +103,14 @@ bar.
 | item, pending | state buttons `aria-disabled`, words unchanged, "Saving..." |
 | item, success / failed | "Saved." / alert under the buttons, "Try again" after a failed re-read |
 | closing button unmet | natively `disabled` with a visible reason |
-| closing buttons during a state write | `aria-disabled` |
-| dialog, pending | busy label, field and buttons disabled |
+| closing buttons during a state write or its reload alert | `aria-disabled` |
+| dialog, pending (the `POST` and its re-read) | busy label, field and buttons disabled; no other read closes it |
 | dialog, field error / failed / unknown | error under the field / alert above the footer |
 | success | dialog closed, status line at the top |
+| 204, re-read failed | reload alert and "Try again" in the closing block; state and closing buttons `aria-disabled`; verdict and comment usable |
+| refusal or closing 404, re-read failed | dialog closed; alerts and "Try again" at the top; the same lock |
+| a newer applied read | ends every reload alert; after a 204 the success status line |
+| page message | one at a time; a press of a state button, a closing button or a dialog's confirm clears it; the status region stays mounted |
 
 ### Copy
 
@@ -113,8 +131,8 @@ Russian one-letter words take a non-breaking space after them. Also reused:
 | notAnswered | reuse `homeworkPage.state.notAnswered` | «Нет ответа» |
 | lesson | reuse `homeworkPage.lesson` | «Урок: {{title}}» |
 | state.todo / done / redo | Not marked / Done / Sent back | Не отмечено / Принято / На доработку |
-| done / sendBack (item buttons) | Done / Send back | Принять / На доработку |
-| doneFor / sendBackFor | Done: {{title}} / Send back: {{title}} | Принять: {{title}} / На доработку: {{title}} |
+| done / sendBack (item buttons) | Done / Send back | Принять / Вернуть на доработку |
+| doneFor / sendBackFor | Done: {{title}} / Send back: {{title}} | Принять: {{title}} / Вернуть на доработку: {{title}} |
 | returnOpen | Send back to the student | Вернуть ученику |
 | complete | Complete | Завершить |
 | progress | Items done: {{done}} of {{total}} | Принято элементов: {{done}} из {{total}} |
@@ -134,15 +152,18 @@ Russian one-letter words take a non-breaking space after them. Also reused:
 | dialog confirm buttons: reuse returnOpen / complete (D8) | Send back to the student / Complete | Вернуть ученику / Завершить |
 | dialog.returning / completing | Sending back… / Completing… | Возврат… / Завершение… |
 | dialog.returnFailed / completeFailed | The homework could not be sent back. Try again. / The homework could not be completed. Try again. | Не удалось вернуть задание. Попробуйте ещё раз. / Не удалось завершить задание. Попробуйте ещё раз. |
-| dialog.returnUnknown / completeUnknown | No answer came from the server. The homework may have been sent back/completed. Trying again is safe. | Сервер не ответил. Возможно, задание уже возвращено/выполнено. Повторить безопасно. |
+| dialog.returnUnknown | No answer came from the server. The homework may have been sent back. Trying again is safe. | Сервер не ответил. Возможно, задание уже возвращено. Повторить безопасно. |
+| dialog.completeUnknown | No answer came from the server. The homework may have been completed. Trying again is safe. | Сервер не ответил. Возможно, задание уже выполнено. Повторить безопасно. |
 | returned / completed (status line) | Homework sent back to the student. / Homework completed. | Задание возвращено ученику. / Задание выполнено. |
-| errors.HOMEWORK_NOT_ON_REVIEW (global) | This homework is no longer on review. The page has been updated. | Задание больше не на проверке. Страница обновлена. |
+| errors.HOMEWORK_NOT_ON_REVIEW (global) | This homework is no longer on review. | Задание больше не на проверке. |
 | errors.HOMEWORK_ITEMS_ALL_DONE (global) | Every item is done, so the homework cannot be sent back. | Все элементы приняты, поэтому вернуть задание нельзя. |
 | errors.HOMEWORK_ITEMS_OPEN (global) | Some items are not done, so the homework cannot be completed. | Не все элементы приняты, поэтому завершить задание нельзя. |
 | errors.itemGone | This item is no longer in this homework. The page has been updated. | Этого элемента больше нет в задании. Страница обновлена. |
 | reloadFailed / homeworkReloadFailed | Your change is saved, but the homework could not be reloaded. / The homework could not be reloaded. | Изменение сохранено, но обновить задание не удалось. / Не удалось обновить задание. |
 | notFound | This homework is not available. It may have been deleted, or the student unassigned. | Это задание недоступно. Возможно, его удалили или ученика открепили. |
 | toList | Go to homework | К заданиям |
+| stateRetryFor (name of an item's "Try again") | Try again: mark of {{title}} | Повторить попытку: отметка, {{title}} |
+| homeworkRetryFor (name of the closing block's "Try again") | Try again: homework | Повторить попытку: задание |
 
 ### a11y
 
@@ -153,10 +174,14 @@ Russian one-letter words take a non-breaking space after them. Also reused:
   numbered heading.
 - Pending item: `aria-disabled="true"`, no `disabled`, no `aria-busy`, presses ignored; one
   `role="status"` per item's state control, always rendered; errors are `role="alert"`.
-- Disabled closing button: native `disabled`, reason named by `aria-describedby`.
+- A closing button whose condition is unmet: native `disabled`, reason named by
+  `aria-describedby`. A closing button held by a state write or a failed re-read:
+  `aria-disabled`, so that a dialog can return focus to it.
+- "Try again" names (D33): "Try again: mark of {numbered heading}" in an item, "Try again:
+  homework" in the closing block; they stay apart from `AnswerReview`'s "Try again: {title}".
 - Dialog: native `<dialog>`, first focus on the field, Escape ignored while pending.
-- Focus targets: R7-S13, R8-S5, R8-S6, R9-S4, R9-S6, R9-S8 to S10, R9-S12; never `<body>`, and
-  not moved when the teacher moved it.
+- Focus targets: R7-S13, R8-S5, R8-S6, R8-S10, R9-S4, R9-S6, R9-S8 to S10, R9-S12, R9-S17;
+  never `<body>`, and not moved when the teacher moved it.
 
 ### Components and tokens
 
@@ -189,19 +214,26 @@ All states: `Page layout="lesson"`, `--reading-width` column on `--color-surface
 | same, en, 360 px, keyboard | focused row and closing buttons clear of the tab bar (WCAG 2.4.11) | behaviour, not a picture |
 | same, teacher, en, desktop | voice and photo answers play and open; student restarts an answer in another window | needs two sessions |
 | same, teacher, ru, desktop | `new` and `returned` notes, overdue line | other locale |
+| `/teacher/courses/:c/students/:s/homework/:h`, teacher, ru, 360 px, homework read failing | reload alerts with "Try again" in an item, the closing block and the page top | phone width; needs a forced failure |
 | `/teacher/courses/:c/students/:s/homework`, teacher, ru, 320 px | long title link wraps in all four statuses | phone width |
 
 ### Shot list
 
 Desktop 1280x800, en.
-1. Full: `on review`, head with earlier overall comment and instruction, first items (one done, one sent back). The main new screen.
-2. Full: `on review`, scrolled to the end: unanswered item, closing block with "Complete" disabled and reason.
-3. Full: `completed` with its note and no decision controls.
-4. Full: the teacher's homework list with title links (all statuses). Before shot: a crop of one row from `main`.
-5. Crop: state group with "Saved."; and one with the refusal alert.
-6. Crop: return dialog with typed text and the two extra body lines.
-7. Crop: complete dialog pending ("Completing…").
-8. Crop: closing block with "Send back to the student" disabled.
+
+| # | Shot | Reason |
+|---|---|---|
+| 1 | Full: `on review`, head with earlier overall comment and instruction, first items ("Not marked", "Done", "Sent back") | the main new screen and the three badges |
+| 2 | Full: `on review`, scrolled to the end: unanswered item, closing block with "Complete" disabled and its reason | the unanswered item and the closing block in place |
+| 3 | Full: `completed` with its note and no decision controls | the read-only variant |
+| 4 | Full: the teacher's homework list with title links, all statuses (before shot: one row from `main`) | the one visible change to an existing screen |
+| 5 | Crop: state group with "Saving…", and with "Saved." | pending and success of the new control |
+| 6 | Crop: state group with the refusal alert, and with the reload alert and "Try again" | its two kinds of alert and their spacing |
+| 7 | Crop: return dialog with typed text and the two extra body lines, and with the field error | the tallest dialog; where a field error sits |
+| 8 | Crop: return dialog with the request-error banner | where a failed or unanswered request shows |
+| 9 | Crop: complete dialog pending ("Completing…") | busy label and locked controls |
+| 10 | Crop: closing block with "Send back to the student" disabled, and with the reload alert and "Try again" | the other disabled button; the locked state |
+| 11 | Crop: page top with the success status line, and with the refusal alert, reload message and "Try again" | the two page-level messages |
 
 ### Design rules in play
 
@@ -239,7 +271,7 @@ Paths under `frontend/`.
 | Test | Why |
 |---|---|
 | `src/pages/TeacherHomeworkPage.test.tsx`, R4-S7 | the title is now a link; same scenario title, new checks |
-| `e2e/teacherHomeworkFit.spec.ts`, R6-S4 (`rowStops`) | each row has a title link stop, the locked one too |
+| `e2e/teacherHomeworkFit.spec.ts`, R6-S4 (`rowStops`) | each row has a title link stop, the locked one too, and Enter on a title link opens its page |
 | `src/pages/EditHomeworkDialog.test.tsx`, R5-S15, R5-S16 | extended with the new runs; no existing check removed |
 
 ## Merging main
@@ -262,8 +294,15 @@ rebase, never force-push.
   `design-code.md` "States" (as #481 D3).
 - D1: the page takes neither the side panel nor the sticky bar that `design-code.md` gives the
   student's homework page and text pages.
-- D1: the course name in the head comes from the same course read as `lang`, so when that read
-  fails the name is missing too, not only `lang`.
+- D1, D22: the course name in the head comes from the same course read as `lang`, so when that
+  read fails the name is missing too, not only `lang`.
+- D19: after "no longer on review" the typed closing comment is kept on the page but does not
+  hold the teacher, so leaving loses it with no question.
+- D25: the teacher sees "Sent back" / «На доработку» where the student's page says "To redo" /
+  «Переделать»; in Russian the button reads «Вернуть на доработку» and the badge «На доработку».
+- D26, D28: after a return, completion or refusal that cannot be read back, state and closing
+  buttons stay locked until a read succeeds; a closing 404 then closes the dialog too, which
+  narrows D21.
 
 ## Risks
 
@@ -271,6 +310,8 @@ rebase, never force-push.
   never blanks the page (R7-S13).
 - A return with the comment field empty removes the earlier overall comment: the dialog says so.
 - A repeated return after an unanswered one applies again if the student re-sent meanwhile.
+- A `POST` with no response or a 502 may still apply after the re-read showed `on review`, so
+  the page claims no success and never that nothing was sent (D30).
 
 ## Migration Plan
 

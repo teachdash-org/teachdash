@@ -13,29 +13,38 @@ or updated, never run by an agent.
   reuse"), with their Vitest tests. The shared item reader still accepts a body with no `answer`.
 - [ ] 1.2 The route, the page with head, notes, instruction, items and answers, load, failed and
   not-found states, the way back; `HomeworkHead` and `AnswerResultItem` extensions; the keys of
-  design.md "Copy" that these show, in `en.json` and `ru.json`. Tests (Vitest): R7-S1 (opened at
-  the address with the link state; the list's link is 5.1), R7-S2 to S7, S9, S10, and the
-  first-load run of S8. Run also the existing tests of `AnswerResultItem` and `HomeworkHead`.
+  design.md "Copy" that these show, in `en.json` and `ru.json`; the `Section` and
+  `TitleBar`/`Title` extensions. Tests (Vitest): R7-S1 (opened at the address with the link
+  state; the list's link is 5.1), R7-S2 to S7, S9, S10, and the first-load run of S8. The
+  assertions of R7-S1 and S3 on verdict and comment controls are added by 2.2, those on "Done"
+  and "Send back" by 3.1. Run also the existing tests of `AnswerResultItem`, `HomeworkHead`,
+  `Section` and `TitleBar`.
 
 ## 2. Verdicts and comments on the page (R7)
 
 - [ ] 2.1 Move the draft and leave-guard state of `StudentResultsPage` to a shared hook without
   behaviour change; run its existing test files unchanged.
 - [ ] 2.2 `AnswerReview` on the page with the item's `lessonId`, the re-read alerts and focus.
-  Tests (Vitest): R7-S11 to S15, the re-read run of R7-S8.
+  Tests (Vitest): R7-S11 to S15 (the run of S13 with focus on "Done" is added by 3.1), the
+  re-read run of R7-S8 and its leaving check.
 
 ## 3. Item states (R8)
 
 - [ ] 3.1 The state `PUT`, the state control, badges, pending, alerts, retry and focus, the keys.
-  Tests (Vitest): R8-S1 (the closing block's presence is 4.1) to R8-S9; `i18n/copyRules.test.ts`.
+  Tests (Vitest): R8-S1 to R8-S10, the third run of R7-S13; `i18n/copyRules.test.ts`. Assertions
+  on the closing block (R8-S1, the closing buttons of R8-S7, its runs of R8-S10) are added by
+  4.1, the page alert run of R8-S2 by 4.2.
 
 ## 4. Return and complete (R9)
 
 - [ ] 4.1 The closing block and the `return` and `complete` calls; the three `errors.*` codes and
-  the other keys; the busy labels in `i18n/busyLabels.test.ts`. Tests (Vitest): R9-S1, R9-S14.
+  the other keys; the busy labels in `i18n/busyLabels.test.ts`. Tests (Vitest): R9-S1, R9-S14
+  first and third runs (the second needs the dialog of 4.2), and the closing block assertions
+  of R8-S1, S7 and S10.
 - [ ] 4.2 The closing dialog: comment field, pending, field errors, kept text and leave guard,
-  refusals, unknown outcome, success. Tests (Vitest): R9-S2 to S13, S15; `i18n/copyRules.test.ts`
-  and `i18n/busyLabels.test.ts`.
+  refusals, unknown outcome, success, the lock after a failed re-read. Tests (Vitest): R9-S2 to
+  S13, S15, S17, the second run of S14 and of R8-S2; `i18n/copyRules.test.ts` and
+  `i18n/busyLabels.test.ts`.
 - [ ] 4.3 Write R9-S16 (Playwright, `e2e/homeworkReview.spec.ts`); check it with
   `scripts/frontend-files check` only.
 
@@ -43,7 +52,8 @@ or updated, never run by an agent.
 
 - [ ] 5.1 The title link with its router state in `TeacherHomeworkPage`. Update the test R4-S7 of
   `TeacherHomeworkPage.test.tsx` and `rowStops` of R6-S4 in `e2e/teacherHomeworkFit.spec.ts`;
-  add the link step of R7-S1.
+  R6-S4 also gets its new step, Enter on a title link opening the homework's page; add the link
+  step of R7-S1.
 - [ ] 5.2 F6 in `EditHomeworkDialog.tsx` (design.md "Data and reuse"); extend the tests R5-S15
   (`PATCH` 404 branch) and R5-S16 (`DELETE` 404 branch) in `EditHomeworkDialog.test.tsx`.
 
@@ -51,7 +61,7 @@ or updated, never run by an agent.
 
 - [ ] 6.1 R10-S1 (Vitest); R10-S2 to S5 (Playwright, `e2e/homeworkReview.spec.ts`), checked with
   `scripts/frontend-files check` only.
-- [ ] 6.2 Working shots of design.md "Shot list" and the widths of R10-S2 by `.agents/zshots.md`;
+- [ ] 6.2 Working shots of every state in design.md "Shot list" and the widths of R10-S2 by `.agents/zshots.md`;
   fix what the look shows.
 
 ## 7. After the last slice
@@ -59,7 +69,7 @@ or updated, never run by an agent.
 - [ ] 7.1 `scripts/full-build` is green, with the scenario coverage check, before the code gate
   request; once more after a fix round that changed code.
 - [ ] 7.2 A fresh `reviewer` checks the diff of the existing tests against their scenarios (D18).
-- [ ] 7.3 Capture the final shots of design.md "Shot list" by `.agents/zshots.md`.
+- [ ] 7.3 Capture the final shots of every state in design.md "Shot list" by `.agents/zshots.md`.
 - [ ] 7.4 Write the live-check block for the PR from design.md "Live-check items" and "Engineer
   must look".
 
