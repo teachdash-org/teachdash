@@ -4,6 +4,7 @@ import {
   createHomework,
   deleteHomeworkItem,
   getHomework,
+  getHomeworkReview,
   getWaitingHomework,
   listHomework,
   listHomeworkEntries,
@@ -261,4 +262,92 @@ test('a malformed group of 0 still fails the counts', async () => {
   })
 
   await expect(getWaitingHomework()).rejects.toThrow('homework counts')
+})
+
+const reviewAnswer = {
+  itemId: 'i1',
+  result: 'unchecked',
+  answer: 'A text',
+  submittedAt: '2026-03-19T10:00:00Z',
+  item: { type: 'free-text', title: 'Say hi', payload: {} },
+}
+const reviewItem = {
+  itemId: 'i1',
+  lessonId: 'l1',
+  lessonTitle: 'Greetings',
+  type: 'free-text',
+  title: null,
+  state: 'redo',
+  answer: reviewAnswer as unknown,
+}
+const review = {
+  id: 'h1',
+  title: null,
+  instruction: null,
+  dueDate: null,
+  status: 'on review',
+  createdAt: '2026-12-03T10:00:00Z',
+  reviewComment: 'Fix two',
+  reviewCommentAt: '2026-03-18T10:00:00Z',
+  items: [reviewItem],
+}
+
+test('[web-homework/R7-S1] reads one homework for review, with each item’s lesson, state and answer', async () => {
+  answer({
+    ...review,
+    items: [reviewItem, { ...reviewItem, itemId: 'i2', answer: null }],
+  })
+
+  const read = await getHomeworkReview('c1', 's1', 'h/1')
+
+  expect(sent().url).toBe('/api/teacher/courses/c1/students/s1/homework/h%2F1')
+  expect(read.createdAt).toBe(review.createdAt)
+  expect(read.reviewComment).toBe('Fix two')
+  expect(read.items[0]).toMatchObject({
+    id: 'i1',
+    lessonId: 'l1',
+    state: 'redo',
+    answer: { submittedAt: '2026-03-19T10:00:00Z', answer: 'A text' },
+  })
+  expect(read.items[1].answer).toBeNull()
+})
+
+test('[web-homework/R7-S7] refuses a body that is not a homework to review', async () => {
+  const items = (changes: Record<string, unknown>) => ({
+    items: [{ ...reviewItem, ...changes }],
+  })
+  const broken: Record<string, unknown>[] = [
+    { id: null },
+    { status: 'sent' },
+    { items: {} },
+    items({ itemId: undefined }),
+    items({ lessonId: '' }),
+    items({ lessonTitle: 3 }),
+    items({ type: null }),
+    items({ title: 3 }),
+    items({ state: 'open' }),
+    items({ answer: 'text' }),
+    items({ answer: [] }),
+    items({ answer: undefined }),
+    { instruction: 3 },
+    { reviewComment: 3 },
+    { dueDate: '2026-02-30' },
+    { createdAt: null },
+  ]
+  for (const changes of broken) {
+    answer({ ...review, ...changes })
+    await expect(
+      getHomeworkReview('c1', 's1', 'h1'),
+      JSON.stringify(changes),
+    ).rejects.toThrow()
+  }
+})
+
+test('the reader shared with the edit dialog asks for no answer', async () => {
+  answer({
+    ...review,
+    items: [{ itemId: 'i1', lessonTitle: 'Greetings', type: 'x', title: null }],
+  })
+
+  expect((await getHomework('c1', 's1', 'h1')).items).toHaveLength(1)
 })
