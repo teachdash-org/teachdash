@@ -60,12 +60,13 @@ The teacher page `/teacher/imports`, opened by "Import from a file" on the lesso
 - **WHEN** an upload answers 201
 - **THEN** a success status reads "page.jpg uploaded." with a link "Open" to `/teacher/imports/{id}?courseId=c1&lessonId=l1`
 - **AND** the teacher stays on the list, which shows page 1 with `courseId` and `lessonId` kept, the limits are read again, and focus, if it was in the upload part or on `<body>`, is on "Choose file"
-- **AND** in a second run, with focus moved to a row's link or a pager button before the answer, focus stays there
+- **AND** in a second run, with focus moved to "Back to the lesson" before the answer, focus stays there
+- **AND** in a third, with focus on a row's link of page 2, that row leaves the list and focus goes to "Choose file"
 
 #### Scenario: web-import/R1-S9 Cancel and leaving stop the upload
-- **GIVEN** an upload in progress, and in a second run one being prepared
+- **GIVEN** an upload in progress on `?page=2`, and in a second run one being prepared
 - **WHEN** the teacher presses "Cancel", and in further runs leaves the page by a link
-- **THEN** after "Cancel" the request is aborted or never sent, a status reads "Upload canceled.", no error is shown, focus is on "Choose file", and the list and the limits are read again
+- **THEN** after "Cancel" the request is aborted or never sent, a status reads "Upload canceled.", no error is shown, focus is on "Choose file", the list shows page 1 and the limits are read again
 - **AND** leaving aborts it with no question, and nothing from it shows on a later visit
 
 #### Scenario: web-import/R1-S10 Paste
@@ -116,7 +117,7 @@ The teacher page `/teacher/imports`, opened by "Import from a file" on the lesso
 - **GIVEN** a sent file
 - **WHEN** the request fails, in separate runs, with a network error, a 500, a 403 `CSRF_INVALID` and a 201 that is not an import
 - **THEN** an alert above the upload area reads "The connection was lost. Check the list before you try again." for the network error and "The upload may not have finished. Check the list before you try again." for the others, with "Try again" and focus on the alert's wrapper
-- **AND** in every run the list and the limits are read again
+- **AND** in every run, also from `?page=2`, the list shows page 1 and the limits are read again
 - **AND** "Try again" sends the same bytes again with progress and "Cancel"
 
 #### Scenario: web-import/R1-S18 The upload part reads in Russian
@@ -189,6 +190,7 @@ The teacher page `/teacher/imports`, opened by "Import from a file" on the lesso
 - **WHEN** 3 seconds pass repeatedly, and then the row is answered `ready`, in a second run `failed`
 - **THEN** the current page is read again 3 seconds after each answer, one request at a time, with no announcement and no "Loading…" while nothing changes
 - **AND** when the row's status changes "File of <date and time>: Ready" (or "Failed") is announced once, and with no processing row shown no further request is sent
+- **AND** when a read drops the row that holds focus (newer files push it off the page), focus goes to "Choose file", or to the h1 when "Choose file" is absent or disabled
 
 #### Scenario: web-import/R2-S9 Following stops and resumes
 - **GIVEN** a shown page with a processing row
@@ -247,7 +249,7 @@ The teacher page `/teacher/imports`, opened by "Import from a file" on the lesso
 - **GIVEN** the import read held, in a second run failing with a 500, and in a third answering an unknown status
 - **WHEN** the viewer is opened, and "Try again" pressed with the read answering
 - **THEN** while held it reads "Loading…", and in the other runs an alert "This file could not be loaded." with "Try again"
-- **AND** the retry shows the import
+- **AND** the retry shows the import, and focus, if it was on "Try again", is on the h1
 
 #### Scenario: web-import/R3-S8 The file is not available
 - **GIVEN** an expired, deleted, unknown or malformed import id, or another teacher's
@@ -278,7 +280,7 @@ The teacher page `/teacher/imports`, opened by "Import from a file" on the lesso
 - **GIVEN** a ready import of several pages whose page image and one thumbnail fail to load
 - **WHEN** the viewer shows it, and the teacher presses "Try again" with the image loading, and in further runs with the import read answering 404 or a lost session
 - **THEN** an alert "This page could not be loaded." with "Try again" stands in the image's place, with the pager and thumbnails working, and the failed thumbnail shows its page number
-- **AND** the retry reads the import again, then shows the image
+- **AND** the retry reads the import again, then shows the image, and focus, if it was on "Try again", is on the image area group
 - **AND** on 404 the state of R3-S8 is shown, and with a lost session the login page
 
 #### Scenario: web-import/R3-S13 Names and tab order

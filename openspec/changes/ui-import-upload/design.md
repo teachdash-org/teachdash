@@ -58,13 +58,15 @@ Errors, each in a `tabIndex={-1}` wrapper above the zone that gets focus:
 | No status (network) | `errors.network` | yes |
 | Anything else, an unreadable 201 included | `errors.generic` | yes |
 
-`ApiError` drops `maxImports`; nothing needs it, so `client.ts` is unchanged. The limits are also read again after a success and after a delete; a failed re-read keeps the last values. After "Cancel", a network error or an "anything else" failure the server may have stored the file, so the list (`reload`, the same view) and the limits are read again, and no text claims that it was not stored.
+`ApiError` drops `maxImports`; nothing needs it, so `client.ts` is unchanged. The limits are also read again after a success and after a delete; a failed re-read keeps the last values. After "Cancel", a network error or an "anything else" failure the server may have stored the file, so page 1 of the list (`reloadFirstPage`, newest first, so a stored file shows) and the limits are read again, and no text claims that it was not stored.
 
 On success "Choose file" takes focus only if focus is in the upload part or on `<body>`, the guard `MediaUpload` has.
 
 ### The list
 
-`useVocabularyList` gets an optional third argument `{found: (total) => string, focusTarget: () => HTMLElement | null}`: the announcement of a response that is not a page of several, and the element that takes focus where the search field did. Without it nothing changes, so its existing tests stay. `reload` returns the promise of its load, for polling; its existing callers ignore it. The page uses `reload`, `reloadFirstPage` (after an upload), `drop` and `goToPage`, which already keep other query parameters. Rejected: a second paged-list hook, which would duplicate the stale-answer and pager-focus rules.
+`useVocabularyList` gets an optional third argument `{found: (total) => string, focusTarget: () => HTMLElement | null}`: the announcement of a response that is not a page of several, and the element that takes focus where the search field did. Without it nothing changes, so its existing tests stay. `reload` returns the promise of its load, for polling; its existing callers ignore it. The page uses `reload`, `reloadFirstPage` (after an upload that succeeded, was canceled or failed with a network or "anything else" error), `drop` and `goToPage`, which already keep other query parameters. Rejected: a second paged-list hook, which would duplicate the stale-answer and pager-focus rules.
+
+With the option, a read that drops the row holding focus (after an upload, a cancel or a failure, or a poll) hands focus to `focusTarget`. Focus on a control that survives the read stays.
 
 The page's `focusTarget` gives "Choose file", or the h1 when "Choose file" is absent (limits loading or failed) or disabled (an upload). Every use of "Choose file" as a focus target goes through it: after a delete, after "Try again" and when the pager vanishes. `PageHeader` gets an optional `titleRef` for its h1, which already has `tabIndex={-1}`.
 
@@ -285,7 +287,7 @@ Reused: `ui.tryAgain`, `ui.loading`, `adminTeachers.pager.*`, the lesson page's 
 - Tab order, list: back, "Choose file" ("Cancel"), top pager, rows (date link, "Delete"), bottom pager. Viewer: back, thumbnails, pager, image area (`tabindex="0"`, `role="group"`, named "Page n of m"). The order follows the visual order at both widths.
 - Announcements: upload start and end by `LiveStatus` and `StatusMessage`, no per-percent speech; a page change "Page n of m"; processing only start, ready and failure; errors `role="alert"`.
 - `<progress>` named "Upload progress: {name}"; "Delete" has `aria-label` "Delete: file of {date, time}"; the page image's `alt` is "Page n of m"; thumbnails are buttons named "Page n" with `alt=""`.
-- Focus: "Cancel" while uploading when the upload started from the control, "Choose file" after cancel, and after success only if focus is in the upload part or on `<body>`; the alert's wrapper after an error; after a delete the next row's link, else the previous, else "Choose file"; a page change keeps focus, a pager button disabled by a press or an arrow key hands it to the other one. The h1 replaces "Choose file" wherever it is absent or disabled.
+- Focus: "Cancel" while uploading when the upload started from the control, "Choose file" after cancel, and after success only if focus is in the upload part or on `<body>`; the alert's wrapper after an error; after a delete the next row's link, else the previous, else "Choose file"; a focused row that a read drops from the list gives "Choose file"; in the viewer, "Try again" that had focus gives it to the image area group (page image) or the h1 (failed import read); a page change keeps focus, a pager button disabled by a press or an arrow key hands it to the other one. The h1 replaces "Choose file" wherever it is absent or disabled.
 - Keys: Left and Right in the viewer only.
 
 ### Components and tokens

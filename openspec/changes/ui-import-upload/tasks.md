@@ -10,7 +10,7 @@ One pass: tests and code together (`openspec/config.yaml`); no test review gate.
 
 ## 2. The list page and delete (frontend/)
 
-- [ ] 2.1 Route `/teacher/imports`, `ImportsPage` with header, way back, the query helper and the strings of the list in one `imports` block of `en.json` and `ru.json`; the `useVocabularyList` option and focus target, `PageHeader` `titleRef`, top and bottom pager. Vitest (`pages/ImportsPage.test.tsx`): [web-import/R2-S1], [web-import/R2-S2], [web-import/R2-S3]; the vocabulary tests pass unchanged
+- [ ] 2.1 Route `/teacher/imports`, `ImportsPage` with header, way back, the query helper and the strings of the list in one `imports` block of `en.json` and `ru.json`; the `useVocabularyList` option and focus target (also for a focused row that a read drops), `PageHeader` `titleRef`, top and bottom pager. Vitest (`pages/ImportsPage.test.tsx`): [web-import/R2-S1], [web-import/R2-S2], [web-import/R2-S3]; the vocabulary tests pass unchanged
 - [ ] 2.2 Delete with `DeleteDialog`, the focus after it and the gone banner; add `imports.delete.confirming` to `i18n/busyLabels.test.ts`. Vitest: [web-import/R2-S4], [web-import/R2-S5], [web-import/R2-S6], [web-import/R2-S7]
 - [ ] 2.3 The polling hook, `reload` returning its promise, and the followed processing rows. Vitest: [web-import/R2-S8], [web-import/R2-S9]
 
