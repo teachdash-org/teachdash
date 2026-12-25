@@ -35,8 +35,8 @@ Frontend only: no "Failing tests" section and no test review. Each group lands i
 ## 5. The list link, Russian, phones and keyboard (R11, R12, R16)
 
 - [x] 5.1 The link form of the homework row and the created-date fallback in the list; remove `studentHomework.untitled`; edit the existing tests of design.md "Existing tests this change edits". Tests: web-homework/R11-S1, S3, S8, S16 (S16 and the row click of S8 in Playwright), R12-S1, S5; verify R11-S2, S4 to S7, S9 to S15 and R12-S2 to S4 still pass.
-- [ ] 5.2 The page in Russian, plurals, 360 and 320 px, bar clearance and keyboard path. Tests: web-homework/R16-S1, S2 (Vitest), R16-S3 to S6 (Playwright; S4 checks the bar while questions continue below, not past the end of the text).
-- [ ] 5.3 Targeted Playwright run of `studentHomework` and `studentHomeworkDo`, then on `phone-chrome` and `phone-safari` once.
+- [x] 5.2 The page in Russian, plurals, 360 and 320 px, bar clearance and keyboard path. Tests: web-homework/R16-S1, S2 (Vitest), R16-S3 to S6 (Playwright; S4 checks the bar while questions continue below, not past the end of the text).
+- [x] 5.3 Targeted Playwright run of `studentHomework` and `studentHomeworkDo`, then on `phone-chrome` and `phone-safari` once.
 
 ## After the last slice
 

@@ -431,6 +431,7 @@ test('[web-homework/R13-S15] An item of a closed lesson', async () => {
           available: false,
           content: null,
           state: 'redo',
+          answer: answer('b'),
         }),
       ],
     }),
@@ -448,6 +449,7 @@ test('[web-homework/R13-S15] An item of a closed lesson', async () => {
   expect(closed.queryByRole('textbox')).toBeNull()
   expect(closed.queryByRole('button')).toBeNull()
   expect(closed.queryByText(/Answered|To redo/)).toBeNull()
+  expect(closed.queryByText(en.studentLesson.result.correct)).toBeNull()
   expect(
     within(panel())
       .getByRole('link', { name: /Question 2/ })
@@ -495,8 +497,11 @@ test('[web-homework/R13-S18] The homework is loading', async () => {
   backend(() => held.promise)
   open()
 
-  await h1('Homework')
-  expect(await screen.findByText('Loading…')).toBeTruthy()
+  const title = await h1('Homework')
+  const loading = await screen.findByText('Loading…')
+  expect(
+    title.compareDocumentPosition(loading) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
   expect(within(main()).queryByRole('textbox')).toBeNull()
   expect(within(main()).queryByRole('button')).toBeNull()
   expect(within(main()).queryByRole('heading', { level: 2 })).toBeNull()
@@ -1305,6 +1310,7 @@ test('[web-homework/R13-S28] The read after a refused save or restart fails', as
           return response()
         },
         [answerPath('11', 'a')]: saved('a'),
+        [SEND]: noContent,
       },
     )
     const view = open()
@@ -1333,6 +1339,12 @@ test('[web-homework/R13-S28] The read after a refused save or restart fails', as
     const before = reads().length
     press(saveButton(1))
     await waitFor(() => expect(reads().length).toBeGreaterThan(before))
+    // and so does the next send
+    const gets = () => reads().filter((call) => call[1]?.method !== 'POST')
+    await settle()
+    const read = gets().length
+    await confirmSend()
+    await waitFor(() => expect(gets().length).toBeGreaterThan(read))
     view.unmount()
     fetchMock.mockReset()
   }
@@ -1410,6 +1422,7 @@ test('[web-homework/R13-S30] A restart refused because the homework was sent', a
   await waitFor(() => expect(lockedLine()).toBeNull())
   await waitForFocus(statusLine)
   expect(box(1).disabled).toBe(true)
+  expectReadOnly()
 })
 
 const invalidAnswer = () =>
@@ -2177,3 +2190,207 @@ test('a restart whose reload fails shows the dialog error and keeps the page', a
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(box(1).value).toBe('kept')
 })
+
+const buttonsNamed = (name: string) => screen.queryAllByRole('button', { name })
+const ruDialog = () =>
+  screen.getByRole('dialog', { name: 'Отправить задание?' })
+
+test('[web-homework/R16-S1] The page reads in Russian', async () => {
+  await setUiLanguage('ru')
+  const items = (saved: string, open: string) => [
+    item({
+      id: 'a',
+      title: 'Past Simple',
+      state: saved,
+      answer: answer('a', {
+        submittedAt: '2026-03-14T10:00:00Z',
+        checkedAt: '2026-03-15T12:00:00Z',
+        comment: 'Look again.',
+      }),
+    }),
+    item({ id: 'b', state: open }),
+    item({
+      id: 'c',
+      title: 'Colours',
+      lessonTitle: 'Food',
+      available: false,
+      content: null,
+    }),
+  ]
+  const fields = {
+    title: null,
+    teacherName: 'Анна Петрова',
+    instruction: 'Do all of it.',
+    reviewComment: 'Check the verbs',
+    reviewCommentAt: '2026-03-16T12:00:00Z',
+    sentAt: '2026-03-15T10:00:00Z',
+  }
+  const teacherTexts = () => {
+    for (const text of [
+      'English B1',
+      'Do all of it.',
+      'Past Simple',
+      'Look again.',
+      'Colours',
+      'Урок: Food',
+    ]) {
+      expect(within(main()).getByText(text), text).toBeTruthy()
+    }
+  }
+
+  backend(serves({ ...fields, sentAt: null, items: items('todo', 'todo') }), {
+    [answerPath('11', 'b')]: failing,
+  })
+  const view = open()
+  await h1('Задание от 9 марта 2026 г.')
+
+  teacherTexts()
+  for (const number of [1, 2, 3]) {
+    expect(
+      screen.getByRole('heading', { level: 2, name: `Вопрос ${number}` }),
+    ).toBeTruthy()
+  }
+  for (const name of ['Ваши ответы', 'Когда вы отправите']) {
+    expect(within(panel()).getByRole('heading', { name }), name).toBeTruthy()
+  }
+  expect(buttonsNamed('Сохранить')).toHaveLength(2)
+  expect(within(main()).getByText('Отвечено: 1 из 2')).toBeTruthy()
+  expect(panelStates()).toEqual([
+    'Есть ответ',
+    'Нет ответа',
+    'Сейчас недоступно',
+  ])
+  press(screen.getByRole('button', { name: 'Отправить: Анна Петрова' }))
+  for (const name of ['Продолжить', 'Отправить']) {
+    expect(within(ruDialog()).getByRole('button', { name }), name).toBeTruthy()
+  }
+  fireEvent.click(
+    within(ruDialog()).getByRole('button', { name: 'Продолжить' }),
+  )
+
+  const question2 = within(
+    screen.getByRole('heading', { level: 2, name: 'Вопрос 2' }).parentElement!,
+  )
+  fireEvent.change(question2.getByRole('textbox'), {
+    target: { value: 'cat' },
+  })
+  press(question2.getByRole('button', { name: 'Сохранить' }))
+  expect(
+    await question2.findByText(
+      'Не удалось сохранить ответ. Попробуйте ещё раз.',
+    ),
+  ).toBeTruthy()
+  view.unmount()
+
+  for (const run of [
+    {
+      status: 'on review',
+      saved: 'done',
+      open: 'redo',
+      badge: 'На проверке',
+      line: 'Отправлено на проверку. Сейчас ответы изменить нельзя.',
+      states: ['Есть ответ', 'Нет ответа', 'Сейчас недоступно'],
+    },
+    {
+      status: 'returned',
+      saved: 'done',
+      open: 'redo',
+      badge: 'Возвращено',
+      line: 'Задание вернули. Переделайте отмеченные вопросы и отправьте снова.',
+      states: ['Принято', 'Переделать', 'Сейчас недоступно'],
+    },
+    {
+      status: 'returned',
+      saved: 'redo',
+      open: 'done',
+      badge: 'Возвращено',
+      line: 'Задание вернули. Переделайте отмеченные вопросы и отправьте снова.',
+      states: ['Переделать', 'Принято', 'Сейчас недоступно'],
+      // answered after the send that was returned
+      sentAt: '2026-03-13T10:00:00Z',
+      redone: true,
+    },
+    {
+      status: 'completed',
+      saved: 'done',
+      open: 'todo',
+      badge: 'Выполнено',
+      line: 'Задание выполнено. Ответы изменить уже нельзя.',
+      states: ['Принято', 'Нет ответа', 'Сейчас недоступно'],
+    },
+  ]) {
+    backend(
+      serves({
+        ...fields,
+        status: run.status,
+        sentAt: run.sentAt ?? fields.sentAt,
+        items: items(run.saved, run.open),
+      }),
+    )
+    const other = open()
+    await h1('Задание от 9 марта 2026 г.')
+    expect(within(main()).getByText(run.badge), run.status).toBeTruthy()
+    expect(within(main()).getByText(run.line), run.status).toBeTruthy()
+    expect(panelStates(), run.status).toEqual(
+      run.redone ? ['Переделано', ...run.states.slice(1)] : run.states,
+    )
+    teacherTexts()
+    expect(
+      within(main()).queryByText('Check the verbs') !== null,
+      run.status,
+    ).toBe(run.status !== 'on review')
+    other.unmount()
+  }
+})
+
+test('[web-homework/R16-S2] The counts have Russian plural forms', async () => {
+  await setUiLanguage('ru')
+  for (const [count, unanswered, unsaved] of [
+    [
+      1,
+      'Без ответа остался 1 вопрос.',
+      '1 ответ не сохранён и не будет отправлен.',
+    ],
+    [
+      2,
+      'Без ответа остались 2 вопроса.',
+      '2 ответа не сохранены и не будут отправлены.',
+    ],
+    [
+      5,
+      'Без ответа осталось 5 вопросов.',
+      '5 ответов не сохранены и не будут отправлены.',
+    ],
+    [
+      21,
+      'Без ответа остался 21 вопрос.',
+      '21 ответ не сохранён и не будет отправлен.',
+    ],
+  ] as const) {
+    backend(
+      serves({
+        items: Array.from({ length: count }, (_, index) =>
+          item({ id: `i${index}` }),
+        ),
+      }),
+    )
+    const view = open()
+    await h1('Week 1')
+    for (const input of within(main()).getAllByRole('textbox')) {
+      fireEvent.change(input, { target: { value: 'cat' } })
+    }
+    press(screen.getByRole('button', { name: 'Отправить: Anna' }))
+
+    const description = document.getElementById(
+      ruDialog().getAttribute('aria-describedby')!,
+    )!
+    expect(
+      [...description.children]
+        .slice(1)
+        // the one-letter words are followed by a non-breaking space
+        .map((line) => line.textContent!.replace(/\s/g, ' ')),
+    ).toEqual([unanswered, unsaved])
+    view.unmount()
+    fetchMock.mockReset()
+  }
+}, 30_000)
