@@ -11,7 +11,7 @@ A frontend change: no "Failing tests" section and no test review task. Every tes
 
 ## 2. Frontend: the flaky move tests (#969)
 
-- [ ] 2.1 Read the comments on #969 and find why R17-S11, S13 and S23 fail with `expected '?item=i1' to be ''` (the file also alone and repeatedly); record the cause and the evidence in the PR. Then exactly one of: (a) a test that does not wait: fix it here without losing an assertion, and verify with a forced ordering that reproduces the failure before the fix and not after, or with repeated runs under load before and after it; (b) a small product bug inside the move dialog: return a question with the options to the main agent, no fix yet; (c) any other product bug: an issue or a comment on one. If the cause is not found, record what was tried on #969
+- [x] 2.1 Read the comments on #969 and find why R17-S11, S13 and S23 fail with `expected '?item=i1' to be ''` (the file also alone and repeatedly); record the cause and the evidence in the PR (the PR text is written by the main agent from the implementer's report). Then exactly one of: (a) a test that does not wait: fix it here without losing an assertion, and verify with a forced ordering that reproduces the failure before the fix and not after, or with repeated runs under load before and after it; (b) a small product bug inside the move dialog: return a question with the options to the main agent, no fix yet; (c) any other product bug: an issue or a comment on one. If the cause is not found, record what was tried on #969
 
 ## 3. Frontend: checks
 

@@ -239,6 +239,11 @@ function Probe() {
   return null
 }
 
+// The router applies a new address as a React transition, so it can lag behind the rows,
+// the dialog and the status of the same answer: wait for it before reading it or acting.
+const addressBecomes = (search: string) =>
+  waitFor(() => expect(seen.search).toBe(search))
+
 function open(itemId: string | null = 'i1') {
   const query = itemId === null ? '' : `?item=${itemId}`
   return render(
@@ -870,7 +875,7 @@ test('[web-content-structure/R17-S23] A move into a part whose items are not loa
 
     await waitFor(noMoveDialog)
     await waitFor(() => expect(rowsOf('p1')).toEqual(['i3', 'i4']))
-    expect(seen.search).toBe('')
+    await addressBecomes('')
     expect(seen.navigation).toBe('REPLACE')
     expect(screen.queryByRole('button', { name: /^Move: / })).toBeNull()
     expect(statusTexts()).not.toContain(en.items.deleted)
@@ -979,6 +984,7 @@ test('[web-content-items/R3-S33] "Move" is ignored while another request of the 
           screen.getByRole('button', { name: en.items.delete.confirm }),
         )
         await waitFor(() => expect(itemRow('i1')).toBeNull())
+        await addressBecomes('')
         fireEvent.click(itemRow('i3'))
         return 'Rules'
       },
@@ -1207,8 +1213,10 @@ test('[web-content-structure/R17-S8] The count never blocks the move', async () 
     // the count's height is kept in every state, so the buttons do not move
     expect(region.parentElement!.dataset.reserve).toContain('88')
     const shown = () => region.querySelector('p')?.textContent ?? ''
-    if (run.line === '') expect(region.textContent).toBe('')
-    else expect(shown()).toContain(run.line)
+    await waitFor(() => {
+      if (run.line === '') expect(region.textContent).toBe('')
+      else expect(shown()).toContain(run.line)
+    })
     expect(within(dialog()).getByText(/removes it from homework/)).toBeTruthy()
     expect(submit().disabled).toBe(false)
     expect(document.activeElement).toBe(back())
@@ -1381,7 +1389,7 @@ test('[web-content-structure/R17-S11] After a move to another lesson the page st
 
     await waitFor(noDialog)
     await waitFor(() => expect(rowsOf('p1')).toEqual(run.left))
-    expect(seen.search).toBe('')
+    await addressBecomes('')
     expect(seen.navigation).toBe('REPLACE')
     expect(screen.queryByRole('button', { name: /^Move: / })).toBeNull()
     expect(calls(itemsKey('p1'))).toHaveLength(reads + 1)
@@ -1500,7 +1508,7 @@ test('[web-content-structure/R17-S13] The link of the status', async () => {
   await toConfirm()
   fireEvent.click(submit())
   await waitFor(() => expect(openLink()).toBeTruthy())
-  expect(seen.search).toBe('')
+  await addressBecomes('')
   fireEvent.click(openLink())
   await loaded()
   expect(seen.search).toBe('?item=i1')
@@ -1591,7 +1599,9 @@ test('[web-content-structure/R17-S24] A reload that fails after a move to anothe
     within(main()).getByRole('button', { name: en.ui.tryAgain }),
   ).toBeTruthy()
   expect(rowsOf('p1')).toEqual(['i3', 'i4'])
-  expect(statusTexts()).toContain('Item moved to “At the market”.')
+  await waitFor(() =>
+    expect(statusTexts()).toContain('Item moved to “At the market”.'),
+  )
   expect(openLink()).toBeTruthy()
   await waitForFocus(() => itemRow('i4'))
 })
@@ -1745,7 +1755,7 @@ test('[web-content-structure/R17-S17] The item is no longer where it was', async
         en.items.errors.gone,
       )
       expect(calls(itemsKey('p1'))).toHaveLength(reads + 1)
-      expect(seen.search).toBe('')
+      await addressBecomes('')
       await waitForFocus(() => itemRow('i3'))
     }
   }
