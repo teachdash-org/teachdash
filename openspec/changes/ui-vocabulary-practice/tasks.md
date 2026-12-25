@@ -37,7 +37,7 @@ slice: the main agent starts it on GitHub Actions.
 ## 5. Checks of the whole change
 
 - [x] 5.1 `npm run lint`, `npm run build`, Vitest and `scripts/check-scenario-coverage.sh` pass with no pending `web-vocabulary` ID
-- [ ] 5.2 Final shots of the shot list (`design.md`), by `.agents/zshots.md`
+- [x] 5.2 Final shots of the shot list (`design.md`), by `.agents/zshots.md`
 - [ ] 5.3 PR "Live check" block from the live-check items, with `scripts/flow/pr-block live-check`; the text of `design.md` "Decisions to check" goes into the PR block
 
 ## Workflow follow-up
