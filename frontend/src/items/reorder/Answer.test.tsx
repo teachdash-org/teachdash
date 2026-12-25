@@ -129,7 +129,7 @@ async function open() {
     </ItemTypesContext>,
     { onCaughtError },
   )
-  await screen.findByRole('button', { name: /^(Send|Отправить)$/ })
+  await screen.findByRole('button', { name: /^(Check|Проверить)$/ })
   await act(async () => {})
   return view
 }
@@ -155,8 +155,10 @@ const take = (at: number, name: string) =>
 const startAgain = (at: number) =>
   screen.getAllByRole('button', { name: /^(Start again|Начать заново)$/ })[at]!
 const send = () =>
-  screen.getByRole('button', { name: /^(Send|Sending…|Отправить|Отправка…)$/ })
-// "Send" is pressed from the keyboard: focus on it, then Space as a click.
+  screen.getByRole('button', {
+    name: /^(Check|Checking…|Проверить|Проверка…)$/,
+  })
+// "Check" is pressed from the keyboard: focus on it, then Space as a click.
 function pressSend() {
   const button = send()
   button.focus()
@@ -192,7 +194,7 @@ test.each([{ ui: 'en' }, { ui: 'ru' }])(
     place(1, ...ORDER[1]!)
     const before = reads().length
 
-    // when "Send" is pressed
+    // when "Check" is pressed
     pressSend()
 
     // then one PUT carries one list per entry, the texts in line order
@@ -259,7 +261,7 @@ test.each([
     const held = () => [...lines(), ...banks()].map(texts)
     const was = held()
 
-    // when "Send" is pressed from the keyboard
+    // when "Check" is pressed from the keyboard
     pressSend()
 
     // then entries 1 and 3 are marked on their boxes, with their message under box and hint
@@ -298,7 +300,7 @@ test.each([
     expect(fetchMock.mock.calls).toHaveLength(requests)
     expect(screen.queryByRole('alert')).toBeNull()
     expect((send() as HTMLButtonElement).disabled).toBe(false)
-    expect(send().textContent).toBe(ui === 'en' ? 'Send' : 'Отправить')
+    expect(send().textContent).toBe(ui === 'en' ? 'Check' : 'Проверить')
     expect(statuses()).toEqual(before)
     expect(held()).toEqual(was)
   },
@@ -392,8 +394,8 @@ test('[web-item-reorder/R5-S4] A message from a 400 goes when the line of its en
 })
 
 test.each([
-  { ui: 'en', busy: 'Sending…', idle: 'Send' },
-  { ui: 'ru', busy: 'Отправка…', idle: 'Отправить' },
+  { ui: 'en', busy: 'Checking…', idle: 'Check' },
+  { ui: 'ru', busy: 'Проверка…', idle: 'Проверить' },
 ])(
   '[web-item-reorder/R5-S5] While the PUT and the re-read are held every unit and "Start again" are disabled, then focus is on "Send", UI language $ui',
   async ({ ui, busy, idle }) => {
@@ -419,11 +421,11 @@ test.each([
     const disabled = () =>
       buttons().map((button) => (button as HTMLButtonElement).disabled)
 
-    // when "Send" is pressed and a second submit is dispatched while the first is in flight
+    // when "Check" is pressed and a second submit is dispatched while the first is in flight
     pressSend()
     fireEvent.submit(container.querySelector('form')!)
 
-    // then everything is natively disabled, "Send" reads the busy label and one PUT is sent
+    // then everything is natively disabled, "Check" reads the busy label and one PUT is sent
     expect(disabled()).toEqual(Array(9).fill(true))
     expect(send().textContent).toContain(busy)
     expect(puts()).toHaveLength(1)
@@ -434,7 +436,7 @@ test.each([
     })
     expect(disabled()).toEqual(Array(9).fill(true))
 
-    // and after the re-read the units are enabled in the same lines, focus on "Send"
+    // and after the re-read the units are enabled in the same lines, focus on "Check"
     await act(async () => {
       reread.finish(Response.json([]))
     })
@@ -639,7 +641,7 @@ test('[web-item-reorder/R5-S8] 409 is the locked state of the frame, with no ban
   expect(screen.queryByRole('alert')).toBeNull()
   expect(invalid()).toEqual([false, false])
   expect(lines().map(texts)).toEqual(ORDER)
-  expect(screen.queryByRole('button', { name: 'Send' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Check' })).toBeNull()
   expect(document.activeElement).toBe(line.closest('[tabindex="-1"]'))
 })
 

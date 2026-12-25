@@ -138,13 +138,13 @@ test.each([
     const requests = fetchMock.mock.calls.length
     fireEvent.change(select, { target: { value: '1' } })
 
-    // then the dropdown is one form with its text, the select and one Send button
+    // then the dropdown is one form with its text, the select and one Check button
     expect(select.getAttribute('lang')).toBe(target)
     expect(select.options[0].textContent).toBe(bundle.items.dropdown.choose)
     expect(select.options[0].getAttribute('lang')).toBe(ui)
     const form = select.closest('form')!
     expect(
-      within(form).getAllByRole('button', { name: bundle.studentLesson.send }),
+      within(form).getAllByRole('button', { name: bundle.studentLesson.check }),
     ).toHaveLength(1)
     expect(form.textContent).toContain('The cat')
     expect(document.querySelectorAll('form')).toHaveLength(1)

@@ -1005,7 +1005,12 @@ test('[web-item-audio/R3-S2] A hidden script shows the player only and its text 
   expect(await page.content()).not.toContain('Secret line')
   // no answer form
   await expect(
-    main(page).getByRole('button', { name: en.studentLesson.send }),
+    main(page).getByRole('button', {
+      name: new RegExp(
+        `${en.studentLesson.check}|${en.studentLesson.send}`,
+        'i',
+      ),
+    }),
   ).toHaveCount(0)
   await expect(main(page).locator('form')).toHaveCount(0)
   await expect(main(page).getByRole('textbox')).toHaveCount(0)
@@ -1190,9 +1195,14 @@ for (const lang of ['en', 'ru'] as const) {
     )
     await expect(summary).toHaveAttribute('lang', lang)
 
-    // and there is no "Send", no answer field and no result
+    // and there is no "Check", no answer field and no result
     await expect(
-      main(page).getByRole('button', { name: copy(lang).studentLesson.send }),
+      main(page).getByRole('button', {
+        name: new RegExp(
+          `${copy(lang).studentLesson.check}|${copy(lang).studentLesson.send}`,
+          'i',
+        ),
+      }),
     ).toHaveCount(0)
     await expect(main(page).locator('form')).toHaveCount(0)
     await expect(main(page).getByRole('textbox')).toHaveCount(0)
@@ -1407,7 +1417,12 @@ for (const lang of ['en', 'ru'] as const) {
     await expect(players(view)).toHaveAttribute('src', `/api/media/${mediaId}`)
     await expect(summaries(view, lang)).toBeVisible()
     await expect(
-      view.getByRole('button', { name: copy(lang).studentLesson.send }),
+      view.getByRole('button', {
+        name: new RegExp(
+          `${copy(lang).studentLesson.check}|${copy(lang).studentLesson.send}`,
+          'i',
+        ),
+      }),
     ).toHaveCount(0)
 
     // and a payload with no usable file shows the muted line in the box, in `--text-base`

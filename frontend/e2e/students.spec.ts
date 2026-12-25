@@ -847,7 +847,7 @@ test('[web-teacher-students/R6-S2] After adding in mail mode the notice is in th
   )
   const isMacWebKit = browserName === 'webkit' && process.platform === 'darwin'
   const tab = isMacWebKit ? 'Alt+Tab' : 'Tab'
-  // The Dictionary link of the new row comes before its reset button.
+  // The "Dictionary" link is the row's first stop (R7).
   await page.keyboard.press(tab)
   await expect(
     page.getByRole('link', {

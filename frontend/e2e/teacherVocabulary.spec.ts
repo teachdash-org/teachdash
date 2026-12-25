@@ -461,3 +461,299 @@ test('[web-teacher-students/R7-S2] The Dictionary link opens the dictionary', as
   await expect(link).toBeVisible()
   await tab.close()
 })
+
+const LONG_LINE = 'x'.repeat(500)
+// 30 lines the backend refuses, one of them 500 characters with no space.
+const REFUSED = [
+  LONG_LINE,
+  ...Array.from({ length: 29 }, (_, index) => `refused line ${index + 2}`),
+].join('\n')
+
+const boxOf = async (element: Locator) => (await element.boundingBox())!
+
+test('[web-vocabulary/R11-S6] The dialog fills a phone screen', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  // given both dictionary pages, and an import that rejects 30 lines
+  const seed = await seedStudent(page, playwright, baseURL, [], {
+    targetLanguage: 'ru',
+  })
+  await page.route('**/vocabulary/import', (route) =>
+    route.fulfill({
+      json: {
+        added: [],
+        skipped: [],
+        rejected: Array.from({ length: 30 }, (_, index) => ({
+          line: index + 1,
+          field: 'line',
+          code: 'INVALID_FORMAT',
+        })),
+      },
+    }),
+  )
+  const paths = [
+    '/student/vocabulary',
+    `/teacher/students/${seed.studentId}/vocabulary`,
+  ]
+
+  for (const path of paths) {
+    if (path.startsWith('/teacher')) {
+      // the login page is read in English
+      await page.evaluate(() => localStorage.removeItem('teachdash.lang'))
+      await page.context().clearCookies()
+      await loginInUi(page, seed.teacher, /\/teacher$/)
+    }
+    for (const [code, copy] of [
+      ['en', en],
+      ['ru', ru],
+    ] as const) {
+      const where = `${path} ${code}`
+      await page.setViewportSize(PHONE)
+      await inLanguage(page, code, path)
+      const opener = page.getByRole('button', {
+        name: copy.vocabulary.import.action,
+        exact: true,
+      })
+      const addButton = page.getByRole('button', {
+        name: copy.vocabulary.add.action,
+        exact: true,
+      })
+      await expect(opener).toBeEnabled()
+
+      // when the page is shown, then its header buttons stay inside the window, on more
+      // than one row where they do not fit one
+      await expectNoSideScroll(page, where)
+      const header = [opener, addButton]
+      if (path === paths[0]) {
+        header.unshift(
+          page.getByRole('button', {
+            name: copy.vocabulary.practice.action,
+            exact: true,
+          }),
+        )
+      }
+      const boxes = await Promise.all(header.map(boxOf))
+      for (const box of boxes) {
+        expect(box.x, where).toBeGreaterThanOrEqual(0)
+        expect(box.x + box.width, where).toBeLessThanOrEqual(PHONE.width)
+      }
+      if (path === paths[0]) {
+        expect(
+          new Set(boxes.map((box) => Math.round(box.y))).size,
+          `${where}: the header buttons wrap`,
+        ).toBeGreaterThan(1)
+      }
+
+      // and the add dialog keeps its margin and radius
+      await addButton.click()
+      const add = page.getByRole('dialog', { name: copy.vocabulary.add.title })
+      const small = await boxOf(add)
+      expect(small.x, where).toBeGreaterThan(0)
+      expect(small.width, where).toBeLessThan(PHONE.width)
+      await expect(add).not.toHaveCSS('border-top-left-radius', '0px')
+      await add
+        .getByRole('button', { name: copy.vocabulary.cancel, exact: true })
+        .click()
+
+      // and when the filled import dialog is shown
+      await opener.click()
+      const dialog = page.getByRole('dialog', {
+        name: copy.vocabulary.import.title,
+      })
+      const field = dialog.getByRole('textbox', {
+        name: copy.vocabulary.import.text,
+      })
+      const cancel = dialog.getByRole('button', {
+        name: copy.vocabulary.cancel,
+        exact: true,
+      })
+      const submit = dialog.getByRole('button', {
+        name: copy.vocabulary.import.action,
+        exact: true,
+      })
+      await field.fill(REFUSED)
+
+      // then, before and after the partial result, it fills the screen
+      const expectFullScreen = async (state: string) => {
+        expect(await boxOf(dialog), state).toEqual({ x: 0, y: 0, ...PHONE })
+        await expect(dialog).toHaveCSS('border-top-left-radius', '0px')
+        await expectNoSideScroll(page, state)
+        for (const element of [dialog, field]) {
+          expect(
+            await element.evaluate(
+              (node) => node.scrollWidth - node.clientWidth,
+            ),
+            `${state}: scrolls sideways`,
+          ).toBeLessThanOrEqual(1)
+        }
+        // "Cancel" over "Import", each as wide as the text field, both reachable
+        await submit.scrollIntoViewIfNeeded()
+        await expect(submit, state).toBeInViewport({ ratio: 1 })
+        const [above, below, wide] = await Promise.all(
+          [cancel, submit, field].map(boxOf),
+        )
+        expect(below.y, state).toBeGreaterThanOrEqual(above.y + above.height)
+        expect(above.width, state).toBeCloseTo(wide.width, 0)
+        expect(below.width, state).toBeCloseTo(wide.width, 0)
+        await cancel.scrollIntoViewIfNeeded()
+        await expect(cancel, state).toBeInViewport({ ratio: 1 })
+      }
+      await expectFullScreen(`${where} filled`)
+      await submit.click()
+      const items = dialog.getByRole('listitem')
+      await expect(items).toHaveCount(30)
+      await expect(field).toHaveValue(REFUSED)
+      await expectFullScreen(`${where} partial`)
+      // and it is the dialog that scrolls
+      expect(
+        await dialog.evaluate(
+          (node) => node.scrollHeight > node.clientHeight && node.scrollTop > 0,
+        ),
+        `${where}: the dialog scrolls inside`,
+      ).toBe(true)
+      const long = items.filter({ hasText: LONG_LINE })
+      await long.scrollIntoViewIfNeeded()
+      await expectWhole(long, `${where}: the long line`)
+      expect((await boxOf(long)).height, where).toBeGreaterThan(
+        (await boxOf(items.nth(1))).height,
+      )
+      await expectWhole(items.last(), `${where}: the last line`)
+
+      // and when the screen is wide, it is a centred dialog as wide as the others
+      await page.setViewportSize({ width: 1280, height: 800 })
+      const large = await boxOf(dialog)
+      await expect(dialog).not.toHaveCSS('border-top-left-radius', '0px')
+      expect(large.x + large.width / 2, where).toBeCloseTo(640, 0)
+      expect(large.y + large.height / 2, where).toBeCloseTo(400, 0)
+      await cancel.click()
+      await addButton.click()
+      expect((await boxOf(add)).width, where).toBe(large.width)
+      await add
+        .getByRole('button', { name: copy.vocabulary.cancel, exact: true })
+        .click()
+    }
+  }
+})
+
+test('[web-vocabulary/R11-S7] The dialog is named, announced and used by keyboard', async ({
+  page,
+  playwright,
+  baseURL,
+  browserName,
+}) => {
+  // given a dictionary page at 1280, and two held answers with the same counts
+  await seedStudent(page, playwright, baseURL, [], { targetLanguage: 'ru' })
+  let sent = 0
+  let release = () => {}
+  await page.route('**/api/student/vocabulary/import', async (route) => {
+    sent += 1
+    await new Promise<void>((resolve) => {
+      release = resolve
+    })
+    await route.fulfill({
+      json: {
+        added: [{}],
+        skipped: [],
+        rejected: [{ line: 1, field: 'line', code: 'INVALID_FORMAT' }],
+      },
+    })
+  })
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('/student/vocabulary')
+  const tab =
+    browserName === 'webkit' && process.platform === 'darwin'
+      ? 'Alt+Tab'
+      : 'Tab'
+  const opener = page.getByRole('button', {
+    name: en.vocabulary.import.action,
+    exact: true,
+  })
+  await expect(opener).toBeEnabled()
+
+  // when the dialog is opened with Enter
+  await opener.focus()
+  await page.keyboard.press('Enter')
+
+  // then it and its text area are named, and the area described
+  const dialog = page.getByRole('dialog', { name: en.vocabulary.import.title })
+  const course = dialog.getByRole('combobox', {
+    name: en.vocabulary.form.course,
+  })
+  const field = dialog.getByRole('textbox', {
+    name: en.vocabulary.import.text,
+  })
+  const close = dialog.getByRole('button', { name: en.ui.closeDialog })
+  const cancel = dialog.getByRole('button', {
+    name: en.vocabulary.cancel,
+    exact: true,
+  })
+  const submit = dialog.getByRole('button', {
+    name: en.vocabulary.import.action,
+    exact: true,
+  })
+  await expect(course).toBeFocused()
+  const hint = await field.evaluate((node) =>
+    (node.getAttribute('aria-describedby') ?? '')
+      .split(' ')
+      .map((id) => document.getElementById(id)!.textContent)
+      .join(' '),
+  )
+  expect(hint).toContain(en.vocabulary.import.hint)
+  expect(hint).toContain('Lines: 0 of 300. Characters: 0 of 60,000.')
+
+  // and Tab goes round an empty text area to "Cancel", "Import" being disabled
+  await page.keyboard.press(`Shift+${tab}`)
+  await expect(close).toBeFocused()
+  for (const next of [course, field, cancel]) {
+    await page.keyboard.press(tab)
+    await expect(next).toBeFocused()
+  }
+  await expect(submit).toBeDisabled()
+  await page.keyboard.press(`Shift+${tab}`)
+  await expect(field).toBeFocused()
+
+  // and with a line in it Tab goes on to "Import"
+  await page.keyboard.type('bad line')
+  await page.keyboard.press(`Shift+${tab}`)
+  await expect(course).toBeFocused()
+  for (const next of [field, cancel, submit]) {
+    await page.keyboard.press(tab)
+    await expect(next).toBeFocused()
+  }
+
+  // and Enter in the text area adds a line and sends nothing
+  await page.keyboard.press(`Shift+${tab}`)
+  await page.keyboard.press(`Shift+${tab}`)
+  await expect(field).toBeFocused()
+  await field.evaluate((node: HTMLTextAreaElement) =>
+    node.setSelectionRange(node.value.length, node.value.length),
+  )
+  await page.keyboard.press('Enter')
+  await expect(field).toHaveValue('bad line\n')
+  expect(sent).toBe(0)
+
+  // and the banner's status region is there before the first answer, empty during each
+  // request and filled by each answer, also with the same counts
+  const region = (await dialog.getByRole('status').first().elementHandle())!
+  const said = () =>
+    region.evaluate((node) =>
+      node.isConnected ? node.textContent!.replace(/\u00a0/g, ' ') : 'gone',
+    )
+  expect(await said()).toBe('')
+  for (const run of [1, 2]) {
+    await page.keyboard.press(tab)
+    await expect(cancel).toBeFocused()
+    await page.keyboard.press(tab)
+    await expect(submit).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect.poll(() => sent).toBe(run)
+    await expect(submit).toHaveCount(0)
+    await expect.poll(said).toBe('')
+    release()
+    await expect.poll(said).toBe('1 word added, 1 line not imported.')
+    await expect(field).toBeFocused()
+  }
+  expect(sent).toBe(2)
+})

@@ -17,9 +17,11 @@ const BUSY_KEYS = [
   'items.adding',
   'items.delete.confirming',
   'studentLesson.sending',
+  'studentLesson.checking',
   'header.loggingOut',
   'mailedLink.sending',
   'emailCorrect.saving',
+  'vocabulary.import.submitting',
 ]
 
 const enLeaves = new Map(leaves(en))

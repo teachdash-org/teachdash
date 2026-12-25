@@ -136,7 +136,9 @@ const pair = (left: string, right: string) => {
   press(right)
 }
 const send = () =>
-  screen.getByRole('button', { name: /^(Send|Sending…|Отправить|Отправка…)$/ })
+  screen.getByRole('button', {
+    name: /^(Check|Checking…|Проверить|Проверка…)$/,
+  })
 const items = () =>
   within(document.querySelector('form')!)
     .getAllByRole('list')
@@ -183,7 +185,7 @@ test('[web-item-matching/R5-S2] Send sends the right text of each left item in t
   pair('dog', 'собака')
   // Enter or Space on an item is a press: nothing is sent by the presses
   expect(puts()).toHaveLength(0)
-  // Tab order: the left items, the right items, then Send; no row or message is a tab stop
+  // Tab order: the left items, the right items, then Check; no row or message is a tab stop
   const form = container.querySelector('form')!
   const stops = Array.from(
     form.querySelectorAll<HTMLElement>('button, [tabindex]'),
@@ -194,7 +196,7 @@ test('[web-item-matching/R5-S2] Send sends the right text of each left item in t
     'dog',
     'house',
   ])
-  expect(stops[6]).toBe('Send')
+  expect(stops[6]).toBe('Check')
   for (const button of Array.from(form.querySelectorAll('li button'))) {
     expect(button.getAttribute('type')).toBe('button')
   }
@@ -205,7 +207,7 @@ test('[web-item-matching/R5-S2] Send sends the right text of each left item in t
   expect(String(puts()[0][0])).toBe(`/api/${PUT}`)
   expect(body(puts()[0])).toEqual({ answer: ['яблоко', 'собака', 'дом'] })
   // the 200 is followed by one more read of the answers, nothing for another item
-  await waitFor(() => expect(send().textContent).toBe('Send'))
+  await waitFor(() => expect(send().textContent).toBe('Check'))
   const reads = fetchMock.mock.calls.filter(
     (call) => String(call[0]) === `/api/${LESSON}/answers`,
   )
@@ -296,7 +298,7 @@ test('[web-item-matching/R6-S3] A pair changes no row, the buttons carry no mark
     expect(button.querySelector('svg')).toBeNull()
     expect(button.hasAttribute('aria-invalid')).toBe(false)
   }
-  expect(send().textContent).toBe('Send')
+  expect(send().textContent).toBe('Check')
   expect((send() as HTMLButtonElement).disabled).toBe(false)
   expect(puts()).toHaveLength(0)
 

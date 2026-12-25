@@ -1285,9 +1285,14 @@ for (const lang of ['en', 'ru'] as const) {
       `/api/media/${ids[0]}`,
     )
 
-    // and there is no "Send", no answer field and no result
+    // and there is no "Check", no answer field and no result
     await expect(
-      main(page).getByRole('button', { name: copy(lang).studentLesson.send }),
+      main(page).getByRole('button', {
+        name: new RegExp(
+          `${copy(lang).studentLesson.check}|${copy(lang).studentLesson.send}`,
+          'i',
+        ),
+      }),
     ).toHaveCount(0)
     await expect(main(page).locator('form')).toHaveCount(0)
     await expect(main(page).getByRole('textbox')).toHaveCount(0)
@@ -1598,6 +1603,11 @@ test('[web-item-image/R4-S3] The lesson preview page shows the same View, agains
   )
   await expect(figure.locator('svg')).toHaveCount(0)
   await expect(
-    main(page).getByRole('button', { name: en.studentLesson.send }),
+    main(page).getByRole('button', {
+      name: new RegExp(
+        `${en.studentLesson.check}|${en.studentLesson.send}`,
+        'i',
+      ),
+    }),
   ).toHaveCount(0)
 })

@@ -144,7 +144,7 @@ const startAgain = () =>
   }) as HTMLButtonElement
 const send = () =>
   screen.getByRole('button', {
-    name: /^(Send|Sending…|Отправить|Отправка…)$/,
+    name: /^(Check|Checking…|Проверить|Проверка…)$/,
   }) as HTMLButtonElement
 const calls = (method: string) =>
   fetchMock.mock.calls.filter(
@@ -192,7 +192,7 @@ test('[web-item-word-box/R5-S4] Send sends one word per gap, and only "Send" sen
   expect(own.map((button) => button.type)).toEqual(own.map(() => 'button'))
   expect(calls('PUT')).toHaveLength(0)
 
-  // Tab visits the DOM order: the words, the gaps, "Start again", "Send"
+  // Tab visits the DOM order: the words, the gaps, "Start again", "Check"
   const form = document.querySelector('form')!
   expect(Array.from(form.querySelectorAll('button, [tabindex]'))).toEqual([
     ...own,
@@ -243,7 +243,7 @@ test.each([
     await waitForFocus(gaps()[0])
     expect(fetchMock.mock.calls).toHaveLength(requests)
     expect(send().disabled).toBe(false)
-    expect(send().textContent).toBe(bundle.studentLesson.send)
+    expect(send().textContent).toBe(bundle.studentLesson.check)
 
     // a press on a marked empty gap with nothing picked keeps the mark
     press(gaps()[2])
@@ -301,7 +301,7 @@ test.each(['en', 'ru'])(
     press(send())
     fireEvent.submit(container.querySelector('form')!)
 
-    const sending = ui === 'en' ? 'Sending…' : 'Отправка…'
+    const sending = ui === 'en' ? 'Checking…' : 'Проверка…'
     await waitFor(() => expect(screen.getByText(sending)).toBeTruthy())
     expect(everything().every((button) => button.disabled)).toBe(true)
     expect(send().disabled).toBe(true)
@@ -425,7 +425,7 @@ test.each([
     await waitFor(() => expect(screen.queryByText(message)).toBeNull())
     expect(invalid()).toEqual([null, null, null])
     held.finish(Response.json({ itemId: 'i2', result: 'wrong' }))
-    await waitFor(() => expect(send().textContent).toBe(en.studentLesson.send))
+    await waitFor(() => expect(send().textContent).toBe(en.studentLesson.check))
   },
 )
 
@@ -491,7 +491,7 @@ test('[web-item-word-box/R5-S7] 409 is the locked state of the frame, with no ba
     'ran',
     'go',
   ])
-  expect(screen.queryByRole('button', { name: 'Send' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Check' })).toBeNull()
   expect(document.activeElement).toBe(line.closest('[tabindex="-1"]'))
 })
 
@@ -608,7 +608,7 @@ test('[web-item-word-box/R6-S3] After a result the View stays editable and a new
 
   expect(rowTexts()).toEqual(before)
   expect(live()).toEqual([])
-  expect(send().textContent).toBe(en.studentLesson.send)
+  expect(send().textContent).toBe(en.studentLesson.check)
   expect(send().disabled).toBe(false)
   expect(calls('PUT')).toHaveLength(0)
 
@@ -683,7 +683,9 @@ test('[web-item-word-box/R6-S5] A reload shows the stored words and the result, 
   open()
   await shownGaps(6)
   await waitFor(() => expect(gaps().every((gap) => gap.disabled)).toBe(true))
-  const buttons = screen.getAllByRole('button', { name: en.studentLesson.send })
+  const buttons = screen.getAllByRole('button', {
+    name: en.studentLesson.check,
+  })
   expect(buttons).toHaveLength(2)
   expect(buttons.every((b) => (b as HTMLButtonElement).disabled)).toBe(true)
 })

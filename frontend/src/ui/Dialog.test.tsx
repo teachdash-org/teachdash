@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { createRef, StrictMode } from 'react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { Dialog } from './Dialog'
+import styles from './Dialog.module.css'
 import '../i18n'
 
 afterEach(cleanup)
@@ -121,4 +122,27 @@ test('[web-client/R32-S3] Escape is default-prevented only while busy, also from
   view.unmount()
   expect(escape(document.body)).toBe(true)
   document.removeEventListener('keydown', heard)
+})
+
+test('The full screen below the wide layout is opt-in and off by default', () => {
+  const initialFocus = createRef<HTMLButtonElement>()
+  const dialog = (fullScreenNarrow?: boolean) => (
+    <Dialog
+      title="Title"
+      onCancel={() => undefined}
+      onClose={() => undefined}
+      initialFocus={initialFocus}
+      fullScreenNarrow={fullScreenNarrow}
+    >
+      <button ref={initialFocus}>Ok</button>
+    </Dialog>
+  )
+
+  const view = render(dialog())
+  expect(screen.getByRole('dialog').className).toBe(styles.dialog)
+
+  view.rerender(dialog(true))
+  expect(screen.getByRole('dialog').className).toBe(
+    `${styles.dialog} ${styles.fullScreenNarrow}`,
+  )
 })

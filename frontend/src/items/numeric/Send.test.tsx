@@ -121,7 +121,9 @@ const fields = () => screen.getAllByRole('textbox') as HTMLInputElement[]
 const type = (at: number, value: string) =>
   fireEvent.change(fields()[at], { target: { value } })
 const send = () =>
-  screen.getByRole('button', { name: /^(Send|Sending…|Отправить|Отправка…)$/ })
+  screen.getByRole('button', {
+    name: /^(Check|Checking…|Проверить|Проверка…)$/,
+  })
 const puts = () =>
   fetchMock.mock.calls.filter(
     (call) => (call[1] as RequestInit | undefined)?.method === 'PUT',
@@ -137,7 +139,7 @@ test('[web-item-numeric/R5-S5] Send sends the typed texts in the stored order, a
   open()
   await ready()
 
-  // when the student types the texts and presses "Send"
+  // when the student types the texts and presses "Check"
   type(0, '58')
   type(1, ' -0,5 ')
   type(2, '4')
@@ -166,7 +168,7 @@ test.each([
     type(2, 'abc')
     const requests = fetchMock.mock.calls.length
 
-    // when "Send" is pressed with the keyboard
+    // when "Check" is pressed with the keyboard
     send().focus()
     fireEvent.click(send())
 
@@ -188,7 +190,7 @@ test.each([
     expect(fetchMock.mock.calls).toHaveLength(requests)
     expect(screen.queryByRole('alert')).toBeNull()
 
-    // when a number is typed into question 3 and "Send" is pressed again
+    // when a number is typed into question 3 and "Check" is pressed again
     type(2, '4')
     fireEvent.click(send())
 
@@ -206,7 +208,7 @@ test.each([
 )
 
 test('[web-item-numeric/R5-S6] A marked field changed to another invalid text stays marked and focused after Send', async () => {
-  // given 58 and 5 in questions 1 and 2, abc in question 3, and "Send" pressed once
+  // given 58 and 5 in questions 1 and 2, abc in question 3, and "Check" pressed once
   backend()
   open()
   await ready()
@@ -219,7 +221,7 @@ test('[web-item-numeric/R5-S6] A marked field changed to another invalid text st
   )
   await waitForFocus(fields()[2])
 
-  // when the marked field is changed to another text that is not a number and "Send" is pressed
+  // when the marked field is changed to another text that is not a number and "Check" is pressed
   type(2, 'abd')
   fireEvent.click(send())
 
@@ -255,7 +257,7 @@ test.each([
     type(1, '2')
     type(2, '3')
 
-    // when "Send" is pressed and the 400 arrives
+    // when "Check" is pressed and the 400 arrives
     fireEvent.click(send())
 
     // then each field is marked: the 32-character text, "Enter a number." twice

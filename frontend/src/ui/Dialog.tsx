@@ -26,6 +26,7 @@ function openModal(dialog: HTMLDialogElement, target?: HTMLElement | null) {
 // browsers like Safari do not focus a clicked button, so activeElement cannot be trusted).
 // A confirmation passes `body`: its text is in the body colour, it describes the dialog and the
 // dialog's top is anchored, so the buttons stay put when `error` appears below them.
+// `fullScreenNarrow` fills the window below the wide layout, for a form that needs the room.
 export function Dialog({
   title,
   body,
@@ -38,6 +39,7 @@ export function Dialog({
   returnFocusTo,
   fallbackFocus,
   initialFocus,
+  fullScreenNarrow,
 }: {
   title: string
   // A confirmation's paragraphs, shown before `children`.
@@ -57,6 +59,7 @@ export function Dialog({
   // meanwhile). Must keep its identity.
   fallbackFocus?: RefObject<HTMLElement | null>
   initialFocus: RefObject<HTMLElement | null>
+  fullScreenNarrow?: boolean
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
@@ -104,9 +107,13 @@ export function Dialog({
   return (
     <dialog
       ref={ref}
-      className={
-        paragraphs ? `${styles.dialog} ${styles.confirmation}` : styles.dialog
-      }
+      className={[
+        styles.dialog,
+        paragraphs && styles.confirmation,
+        fullScreenNarrow && styles.fullScreenNarrow,
+      ]
+        .filter(Boolean)
+        .join(' ')}
       aria-labelledby={titleId}
       aria-describedby={paragraphs && describeBody ? bodyId : undefined}
       onFocus={(event) => {

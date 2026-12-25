@@ -206,19 +206,19 @@ test.each([
     expect(texts(banks[0])).toEqual(bank.filter((unit) => unit !== second2))
 
     // and the picks are shown in the line, the hint and "Start again" are there, and each
-    // reorder item has one "Send" button
+    // reorder item has one "Check" button
     expect(texts(lines[0])).toEqual([second2])
     expect(screen.getByText(hint)).toBeTruthy()
     expect(screen.getAllByRole('button', { name: start })).toHaveLength(2)
     expect(
-      screen.getAllByRole('button', { name: bundle.studentLesson.send }),
+      screen.getAllByRole('button', { name: bundle.studentLesson.check }),
     ).toHaveLength(2)
     for (const list of banks.concat(
       screen.getAllByRole('list', { name: secondBank }),
     )) {
       expect(
         within(list.closest('form')!).getAllByRole('button', {
-          name: bundle.studentLesson.send,
+          name: bundle.studentLesson.check,
         }),
       ).toHaveLength(1)
     }

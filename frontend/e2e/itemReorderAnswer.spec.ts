@@ -109,7 +109,7 @@ const startAgain = (scope: Locator, lang: Lang = 'en') =>
   })
 const sendButton = (page: Page, lang: Lang = 'en', item = 0) =>
   form(page, item).getByRole('button', {
-    name: copy(lang).studentLesson.send,
+    name: copy(lang).studentLesson.check,
     exact: true,
   })
 const rowsOf = (page: Page, lang: Lang = 'en', item = 0) =>
@@ -158,7 +158,7 @@ async function place(
   for (const text of texts) await unit(bank(scope, lang, mode), text).click()
 }
 
-// Presses Send the way a keyboard user does (Safari does not focus a button on a click).
+// Presses Check the way a keyboard user does (Safari does not focus a button on a click).
 async function send(
   page: Page,
   lang: Lang = 'en',
@@ -326,7 +326,7 @@ for (const lang of ['en', 'ru'] as const) {
     await place(exercise(page, 1, lang), I_LIKE, lang)
     await place(exercise(page, 2, lang), SHE_READS, lang)
 
-    // when the student presses "Send"
+    // when the student presses "Check"
     await send(page, lang)
     await expect(rowsOf(page, lang)).toBeVisible()
     await settle(page)
@@ -370,7 +370,7 @@ test('[web-item-reorder/R5-S2] Tab visits the line units, the bank units and "St
   const puts = sentPuts(page)
   const calls = traceCalls(page)
   const buttons = form(page).getByRole('button')
-  // 1 line unit, 3 bank units, "Start again"; 1 line unit, 2 bank units, "Start again"; "Send"
+  // 1 line unit, 3 bank units, "Start again"; 1 line unit, 2 bank units, "Start again"; "Check"
   await expect(buttons).toHaveCount(10)
   await expect(line(one).getByRole('button')).toHaveText(['I'])
   await expect(bank(one).getByRole('button')).toHaveCount(3)
@@ -379,7 +379,7 @@ test('[web-item-reorder/R5-S2] Tab visits the line units, the bank units and "St
   await expect(buttons.nth(5)).toHaveText('She')
   await expect(buttons.nth(8)).toHaveText(en.items.reorder.view.startAgain)
 
-  // then Tab walks them in that order and ends on "Send"
+  // then Tab walks them in that order and ends on "Check"
   await buttons.nth(0).focus()
   for (let index = 1; index < 10; index++) {
     await page.keyboard.press(tabKey(browserName))
@@ -443,7 +443,7 @@ for (const lang of ['en', 'ru'] as const) {
     const oneBefore = await shape(one, oneText())
     const threeBefore = await shape(three, threeText())
 
-    // when the student presses "Send" from the keyboard
+    // when the student presses "Check" from the keyboard
     await send(page, lang, 0, 'Space')
 
     // then the boxes of entries 1 and 3 are marked, entry 2 is not, and focus is on the first
@@ -530,7 +530,9 @@ test('[web-item-reorder/R5-S5] While busy or held the units are disabled and foc
   ])
   await openLesson(page, seeded)
   const puts = sentPuts(page)
-  await place(exercise(page, 1), I_LIKE)
+  // a wrong order, so the result is wrong and "Check" stays
+  const wrongOrder = ['like', 'I', 'green', 'apples']
+  await place(exercise(page, 1), wrongOrder)
   await place(exercise(page, 2), SHE_READS)
   const idle = (await sendButton(page).boundingBox())!
   const opacity = await tokenOf(page, 'opacity', '--opacity-disabled')
@@ -568,7 +570,7 @@ test('[web-item-reorder/R5-S5] While busy or held the units are disabled and foc
       await page.mouse.move(0, 0)
     }
     const sending = page.getByRole('button', {
-      name: en.studentLesson.sending,
+      name: en.studentLesson.checking,
     })
     await expect(sending).toBeDisabled()
     expect(Math.round((await sending.boundingBox())!.width)).toBe(
@@ -576,7 +578,7 @@ test('[web-item-reorder/R5-S5] While busy or held the units are disabled and foc
     )
   }
 
-  // when "Send" is pressed and a second submit is dispatched in code
+  // when "Check" is pressed and a second submit is dispatched in code
   const first = await hold(page, ANSWER_PUT, 'PUT')
   await send(page)
   await busy()
@@ -584,11 +586,13 @@ test('[web-item-reorder/R5-S5] While busy or held the units are disabled and foc
   first.release()
   await first.stop()
 
-  // then one PUT was sent, the units are enabled in the same lines, focus is on "Send"
+  // then one PUT was sent, the units are enabled in the same lines, focus is on "Check"
   await expect(rowsOf(page)).toBeVisible()
   await settle(page)
   expect(puts).toHaveLength(1)
-  await expect(line(exercise(page, 1)).getByRole('button')).toHaveText(I_LIKE)
+  await expect(line(exercise(page, 1)).getByRole('button')).toHaveText(
+    wrongOrder,
+  )
   await expect(line(exercise(page, 2)).getByRole('button')).toHaveText(
     SHE_READS,
   )
@@ -797,7 +801,7 @@ for (const change of changes) {
     }
 
     if (change.name === 'a reworded unit') {
-      // when the student presses "Send": entry 1 is incomplete, so nothing is sent
+      // when the student presses "Check": entry 1 is incomplete, so nothing is sent
       const before = calls.length
       await send(page)
       await expect(box(scope(1))).toHaveAttribute('aria-invalid', 'true')
@@ -968,7 +972,7 @@ for (const width of [360, 320]) {
       await openLesson(page, seeded, lang)
       const t = copy(lang)
 
-      // when the student presses "Send"
+      // when the student presses "Check"
       await send(page, lang, 0, 'Space')
 
       // then the 25 messages stand in their exercises, wrap and are not clipped
@@ -1020,7 +1024,7 @@ for (const width of [360, 320]) {
       expect(firstBox.y - reach).toBeGreaterThanOrEqual(0)
       expect(firstBox.y + firstBox.height + reach).toBeLessThanOrEqual(bar.y)
 
-      // and "Send" is full width and not hidden when focused
+      // and "Check" is full width and not hidden when focused
       const button = sendButton(page, lang)
       await button.focus()
       const sendBox = (await button.boundingBox())!

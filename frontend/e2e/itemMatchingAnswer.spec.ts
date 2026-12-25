@@ -55,6 +55,12 @@ const threePairs: Pair[] = [
 ]
 const treePair: Pair = { left: 'tree', right: 'дерево' }
 const fourPairs: Pair[] = [...threePairs, treePair]
+// Two matches swapped: a wrong result, after which "Check" stays.
+const wrongPairs: Pair[] = [
+  { left: 'apple', right: 'дом' },
+  { left: 'dog', right: 'собака' },
+  { left: 'house', right: 'яблоко' },
+]
 const three = matching('Three', threePairs)
 const four = matching('Four', fourPairs)
 
@@ -121,7 +127,7 @@ const everyItem = (page: Page, item = 0) =>
   form(page, item).locator('ul button')
 const sendButton = (page: Page, lang: Lang = 'en', item = 0) =>
   form(page, item).getByRole('button', {
-    name: copy(lang).studentLesson.send,
+    name: copy(lang).studentLesson.check,
     exact: true,
   })
 // The result line of an item ("Not correct"), not the hidden words of the rows.
@@ -148,7 +154,7 @@ async function openLesson(page: Page, seeded: Seeded, lang: Lang = 'en') {
   await settle(page)
 }
 
-// Presses Send the way a keyboard user does (Safari does not focus a button on a click).
+// Presses Check the way a keyboard user does (Safari does not focus a button on a click).
 async function send(
   page: Page,
   lang: Lang = 'en',
@@ -369,7 +375,7 @@ test('[web-item-matching/R5-S2] Tab visits the left items, the right items and S
   await expect(buttons).toHaveCount(7)
   await expect(form(page).locator('button[type="submit"]')).toHaveCount(1)
 
-  // then Tab walks the left items, the right items, then "Send", and nothing else
+  // then Tab walks the left items, the right items, then "Check", and nothing else
   await buttons.nth(0).focus()
   for (let index = 1; index < 7; index++) {
     await page.keyboard.press(tabKey(browserName))
@@ -399,8 +405,8 @@ test('[web-item-matching/R5-S2] Tab visits the left items, the right items and S
   await settle(page)
   expect(bodies).toEqual([])
 
-  // and only "Send" sends: Space, then Enter, each send
-  await pairAll(page, threePairs)
+  // and only "Check" sends: Space, then Enter, each send
+  await pairAll(page, wrongPairs)
   await sendButton(page).focus()
   await page.keyboard.press('Space')
   await expect.poll(() => bodies.length).toBe(1)
@@ -408,7 +414,7 @@ test('[web-item-matching/R5-S2] Tab visits the left items, the right items and S
   await sendButton(page).focus()
   await page.keyboard.press('Enter')
   await expect.poll(() => bodies.length).toBe(2)
-  expect(bodies[1]).toEqual({ answer: stored(threePairs) })
+  expect(bodies[1]).toEqual({ answer: stored(wrongPairs) })
 })
 
 test('[web-item-matching/R5-S2] Send sends the right text of each left item in the left order', async ({
@@ -430,7 +436,7 @@ test('[web-item-matching/R5-S2] Send sends the right text of each left item in t
   await pair(page, 'apple', 'яблоко')
   await pair(page, 'dog', 'собака')
 
-  // when the student presses "Send"
+  // when the student presses "Check"
   await send(page)
 
   // then exactly one PUT is sent with the right texts in the left order, then one read
@@ -485,7 +491,7 @@ for (const [variant, lang, run] of [
       shapes.set(text, await shapeOf(unpaired(left, text)))
     }
 
-    // when the student presses "Send" from the keyboard
+    // when the student presses "Check" from the keyboard
     await send(page, lang, 0, 'Space')
 
     // then no request is sent and the unpaired left items carry the danger mark
@@ -532,7 +538,7 @@ for (const [variant, lang, run] of [
       true,
     )
 
-    // and Send stays enabled with its label, no banner, the live regions are not written, and
+    // and Check stays enabled with its label, no banner, the live regions are not written, and
     // the pending pick stays
     await expect(sendButton(page, lang)).toBeEnabled()
     await expect(
@@ -595,7 +601,7 @@ test('[web-item-matching/R5-S5] While busy or held the items are disabled and fo
   const seeded = await seed(page, playwright, baseURL, [three])
   await openLesson(page, seeded)
   const bodies = sentBodies(page)
-  await pairAll(page, threePairs)
+  await pairAll(page, wrongPairs)
   const idle = (await sendButton(page).boundingBox())!
   const opacity = await tokenOf(page, 'opacity', '--opacity-disabled')
   const hovers = await canHover(page)
@@ -625,7 +631,7 @@ test('[web-item-matching/R5-S5] While busy or held the items are disabled and fo
       }
     }
     const sending = page.getByRole('button', {
-      name: en.studentLesson.sending,
+      name: en.studentLesson.checking,
     })
     await expect(sending).toBeDisabled()
     expect(Math.round((await sending.boundingBox())!.width)).toBe(
@@ -633,7 +639,7 @@ test('[web-item-matching/R5-S5] While busy or held the items are disabled and fo
     )
   }
 
-  // when Send is pressed and a second submit is dispatched in code
+  // when Check is pressed and a second submit is dispatched in code
   const first = await hold(page, ANSWER_PUT, 'PUT')
   await send(page)
   await busy()
@@ -641,8 +647,8 @@ test('[web-item-matching/R5-S5] While busy or held the items are disabled and fo
   first.release()
   await first.stop()
 
-  // then one PUT only was sent, the items are enabled with the same badges, focus is on Send
-  await expect(resultWord(page, en.studentLesson.result.correct)).toBeVisible()
+  // then one PUT only was sent, the items are enabled with the same badges, focus is on Check
+  await expect(resultWord(page, en.studentLesson.result.wrong)).toBeVisible()
   expect(bodies).toHaveLength(1)
   await expect(everyItem(page).first()).toBeEnabled()
   await expect(paired(leftList(page), 'house', 3)).toBeEnabled()
@@ -769,7 +775,7 @@ test('[web-item-matching/R5-S6] A pair added by the teacher gives the changed it
   await teacherEdit(playwright, baseURL, seeded, 0, fourPairs)
   await send(page)
 
-  // then the banner with "Reload" shows, no item is marked, focus stays on "Send"
+  // then the banner with "Reload" shows, no item is marked, focus stays on "Check"
   const banner = page.getByText(en.studentLesson.answerInvalid)
   await expect(banner).toBeVisible()
   await expect(form(page).locator('[aria-invalid="true"]')).toHaveCount(0)
@@ -1068,12 +1074,12 @@ test('[web-item-matching/R6-S3] After a result the lists stay editable, the rows
   expect(await rowsOf(page).innerText()).toBe(before)
   await expect(resultWord(page, en.studentLesson.result.wrong)).toBeVisible()
   await expect(sendButton(page)).toBeEnabled()
-  await expect(sendButton(page)).toHaveText(en.studentLesson.send)
+  await expect(sendButton(page)).toHaveText(en.studentLesson.check)
   await expect(everyItem(page).locator('svg')).toHaveCount(0)
   expect(await frameStatus(page).allInnerTexts()).toEqual(announced)
   expect(bodies).toEqual([])
 
-  // when the student presses "Send" with the PUT held
+  // when the student presses "Check" with the PUT held
   const held = await hold(page, ANSWER_PUT, 'PUT')
   await send(page)
 
@@ -1096,16 +1102,25 @@ test('[web-item-matching/R6-S3] After a result the lists stay editable, the rows
   // and the frame's live region reads the new result word after the re-read
   await expect(frameStatus(page)).toHaveText(en.studentLesson.result.correct)
 
+  // and, the right answer having no button, a changed answer is sent and is wrong
+  await expect(form(page).locator('button[type="submit"]')).toHaveCount(0)
+  await left.getByRole('button', { name: /^apple/ }).click()
+  await left.getByRole('button', { name: /^house/ }).click()
+  await pair(page, 'apple', 'дом')
+  await pair(page, 'house', 'яблоко')
+  await send(page)
+  await expect(frameStatus(page)).toHaveText(en.studentLesson.result.wrong)
+
   // and a send with the same result clears the region and reads the word again
   const again = await hold(page, ANSWER_PUT, 'PUT')
   await send(page)
   await expect(
-    page.getByRole('button', { name: en.studentLesson.sending }),
+    page.getByRole('button', { name: en.studentLesson.checking }),
   ).toBeDisabled()
   await expect(frameStatus(page)).toHaveText('')
   again.release()
   await again.stop()
-  await expect(frameStatus(page)).toHaveText(en.studentLesson.result.correct)
+  await expect(frameStatus(page)).toHaveText(en.studentLesson.result.wrong)
 })
 
 test('[web-item-matching/R6-S5] A reload shows the stored pairs with numbers in left order and the result', async ({
@@ -1222,7 +1237,7 @@ test('[web-item-matching/R6-S6] A changed item shows the note and drops the pair
   await expect(resultWord(page, en.studentLesson.result.correct)).toBeVisible()
   await expect(rowsOf(page)).toHaveCount(0)
 
-  // when the student presses "Send", "dog" is unpaired: nothing is sent and it is marked
+  // when the student presses "Check", "dog" is unpaired: nothing is sent and it is marked
   const before = calls.length
   await send(page)
   await expect(unpaired(left, 'dog')).toHaveAttribute('aria-invalid', 'true')
@@ -1322,7 +1337,7 @@ for (const width of [360, 320]) {
       await openLesson(page, seeded, lang)
       const t = copy(lang)
 
-      // when the student presses "Send"
+      // when the student presses "Check"
       await send(page, lang, 0, 'Space')
 
       // then the 25 messages wrap inside the block and none is clipped
@@ -1378,7 +1393,7 @@ for (const width of [360, 320]) {
         messageBox.y + 0.5,
       )
 
-      // and "Send" is full width and not hidden when focused
+      // and "Check" is full width and not hidden when focused
       const button = sendButton(page, lang)
       await button.focus()
       await expect.poll(() => notHidden(button)).toBe(true)

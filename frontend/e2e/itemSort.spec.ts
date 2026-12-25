@@ -2509,7 +2509,7 @@ for (const lang of ['en', 'ru'] as const) {
       const sent = recordRequests(page)
 
       // then the words stand in exactly the order received, the columns in the order of the
-      // titles with their count and "Put here", "Start again", and one "Send" in the one form
+      // titles with their count and "Put here", "Start again", and one "Check" in the one form
       expect(received.length, at).toBe(1)
       expect(await bankWords(view, lang).allTextContents(), at).toEqual(
         received[0],
@@ -2538,13 +2538,13 @@ for (const lang of ['en', 'ru'] as const) {
       await expect(againOf(form, lang)).toBeVisible()
       await expect(
         form.getByRole('button', {
-          name: copy(lang).studentLesson.send,
+          name: copy(lang).studentLesson.check,
           exact: true,
         }),
       ).toHaveCount(1)
       await expect(
         page.getByRole('button', {
-          name: copy(lang).studentLesson.send,
+          name: copy(lang).studentLesson.check,
           exact: true,
         }),
       ).toHaveCount(1)

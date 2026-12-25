@@ -64,6 +64,9 @@ test('an entry that is not an object, an item that is null and a numeric title m
       answer: undefined,
       marks: undefined,
       acceptedAnswers: undefined,
+      attempts: null,
+      maxAttempts: null,
+      teacherOnly: false,
       item: noItem,
     },
     {
@@ -72,6 +75,9 @@ test('an entry that is not an object, an item that is null and a numeric title m
       answer: undefined,
       marks: undefined,
       acceptedAnswers: undefined,
+      attempts: null,
+      maxAttempts: null,
+      teacherOnly: false,
       item: noItem,
     },
     {
@@ -80,6 +86,9 @@ test('an entry that is not an object, an item that is null and a numeric title m
       answer: ['a'],
       marks: undefined,
       acceptedAnswers: undefined,
+      attempts: null,
+      maxAttempts: null,
+      teacherOnly: false,
       item: noItem,
     },
     {
@@ -88,6 +97,9 @@ test('an entry that is not an object, an item that is null and a numeric title m
       answer: undefined,
       marks: undefined,
       acceptedAnswers: undefined,
+      attempts: null,
+      maxAttempts: null,
+      teacherOnly: false,
       item: { type: 'gap-fill', title: null, payload: { segments: [] } },
     },
     {
@@ -96,6 +108,9 @@ test('an entry that is not an object, an item that is null and a numeric title m
       answer: undefined,
       marks: ['wrong'],
       acceptedAnswers: [['b']],
+      attempts: null,
+      maxAttempts: null,
+      teacherOnly: false,
       item: { type: '', title: 'Gaps', payload: 1 },
     },
   ])

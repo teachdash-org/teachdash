@@ -122,7 +122,9 @@ function open() {
 const sets = () =>
   Array.from(document.querySelectorAll('fieldset')) as HTMLFieldSetElement[]
 const send = () =>
-  screen.getByRole('button', { name: /^(Send|Sending…|Отправить|Отправка…)$/ })
+  screen.getByRole('button', {
+    name: /^(Check|Checking…|Проверить|Проверка…)$/,
+  })
 const checked = () =>
   Array.from(document.querySelectorAll('input'))
     .filter((input) => input.checked)
@@ -229,7 +231,7 @@ test('[web-item-test/R5-S7] A locked answer, a too large body and any other fail
   expect(screen.queryByRole('alert')).toBeNull()
   expect(checked()).toEqual(['run', 'red', 'blue', 'hi'])
   expect(document.querySelector('[aria-invalid="true"]')).toBeNull()
-  expect(screen.queryByRole('button', { name: 'Send' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Check' })).toBeNull()
   expect(document.activeElement).toBe(line.closest('[tabindex="-1"]'))
   view.unmount()
   fetchMock.mockReset()

@@ -36,4 +36,5 @@ export const photoAnswerEntry: ItemTypeEntry<
   answerBody: (value) => ({ mediaIds: value?.mediaIds }),
   check: photoAnswerCheck,
   AnswerResult: PhotoAnswerResult,
+  teacherChecked: true,
 }
