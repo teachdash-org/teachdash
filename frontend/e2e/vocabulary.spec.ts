@@ -302,3 +302,84 @@ test('[web-vocabulary/R9-S2] The markers in Russian on a phone', async ({
     expect(Math.abs(offset), label).toBeLessThanOrEqual(1)
   }
 })
+
+test('[web-vocabulary/R10-S10] Fixing the lines and importing again', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  // given a first import that adds 2, skips 1 and rejects 2 lines, each answer held
+  await seedStudent(page, playwright, baseURL, [], { targetLanguage: 'ru' })
+  const rejected = (line: number) => ({
+    line,
+    field: 'line',
+    code: 'INVALID_FORMAT',
+  })
+  const answers = [
+    { added: [{}, {}], skipped: [{}], rejected: [rejected(2), rejected(4)] },
+    { added: [{}], skipped: [], rejected: [rejected(2)] },
+    { added: [{}], skipped: [{}], rejected: [] },
+  ]
+  const sent: { text: string }[] = []
+  let release = () => {}
+  await page.route('**/api/student/vocabulary/import', async (route) => {
+    const answer = answers[sent.length]
+    sent.push(route.request().postDataJSON())
+    await new Promise<void>((resolve) => {
+      release = resolve
+    })
+    await route.fulfill({ json: answer })
+  })
+  await page.goto('/student/vocabulary')
+  await page
+    .getByRole('button', { name: en.vocabulary.import.action, exact: true })
+    .click()
+  const dialog = page.getByRole('dialog', { name: en.vocabulary.import.title })
+  const field = dialog.getByRole('textbox', {
+    name: en.vocabulary.import.text,
+  })
+  const submit = dialog.getByRole('button', {
+    name: en.vocabulary.import.action,
+    exact: true,
+  })
+  const banner = dialog.getByText(/words? added/)
+  const items = dialog.getByRole('listitem')
+  await field.fill('a - b\nbad one\nc - d\nbad two')
+  await submit.click()
+  await expect.poll(() => sent.length).toBe(1)
+  release()
+  await expect(banner).toHaveText(
+    /2.words added, 1.already in your dictionary, 2.lines not imported\./,
+  )
+  await expect(items).toHaveCount(2)
+  await expect(field).toHaveValue('bad one\nbad two')
+
+  // when the lines are edited, the banner and the list stay
+  await field.fill('pear - груша\nbad two')
+  await expect(banner).toBeVisible()
+  await expect(items).toHaveCount(2)
+
+  // and each submit removes them and sends the field's text
+  await submit.click()
+  await expect.poll(() => sent.length).toBe(2)
+  await expect(banner).toHaveCount(0)
+  await expect(items).toHaveCount(0)
+  expect(sent[1].text).toBe('pear - груша\nbad two')
+  release()
+  // then the rejected line is numbered as in the text just sent
+  await expect(items).toHaveText([/^Line 2: .*“bad two”$/])
+  await expect(field).toHaveValue('bad two')
+
+  // and after one more fix the dialog closes with the sums of all answers
+  await field.fill('plum - слива')
+  await submit.click()
+  await expect.poll(() => sent.length).toBe(3)
+  expect(sent[2].text).toBe('plum - слива')
+  release()
+  await expect(dialog).toBeHidden()
+  await expect(
+    page.getByText(
+      /^4.words added, 2.already in your dictionary\. You can find the new words under “Other words”\.$/,
+    ),
+  ).toBeVisible()
+})

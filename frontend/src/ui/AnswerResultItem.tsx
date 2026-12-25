@@ -11,6 +11,7 @@ import { answerAnchor, itemHeading } from './itemHeading'
 import { ItemBoundary } from './ItemBoundary'
 import { ResultLine } from './ResultLine'
 import { Section } from './Section'
+import { StatusBadge } from './StatusBadge'
 
 type Props = {
   type: string
@@ -26,6 +27,9 @@ type Props = {
   // The teacher's review controls, after the answer and outside its boundary, so they stay
   // when the type draws nothing or fails.
   children?: ReactNode
+  attempts?: number | null
+  maxAttempts?: number | null
+  teacherOnly?: boolean
 }
 
 // The projection runs here, inside the boundary, so a throwing `project` or `AnswerResult`
@@ -68,6 +72,9 @@ export function AnswerResultItem({
   lang,
   itemId,
   children,
+  attempts,
+  maxAttempts,
+  teacherOnly,
 }: Props) {
   const { t } = useTranslation()
   const types = use(ItemTypesContext)
@@ -78,7 +85,28 @@ export function AnswerResultItem({
       id={itemId ? answerAnchor(itemId) : undefined}
     >
       <div className={styles.body}>
-        <ResultLine result={result} />
+        {/* The badge and the attempts line stand outside `ItemBoundary` and `ResultLine`: both
+            stay when the type draws nothing or fails (R15-S6). */}
+        {teacherOnly ? (
+          <div className={styles.marker}>
+            <StatusBadge tone="neutral" wrapLabelOnNarrow>
+              {t('items.hidden.label')}
+            </StatusBadge>
+          </div>
+        ) : null}
+        {attempts != null && maxAttempts != null ? (
+          <div className={styles.result}>
+            <ResultLine result={result} />
+            <p className={styles.attempts}>
+              {t('lessonResults.attempts', {
+                used: attempts,
+                max: maxAttempts,
+              })}
+            </p>
+          </div>
+        ) : (
+          <ResultLine result={result} />
+        )}
         {entry?.AnswerResult ? (
           <ItemBoundary
             resetKeys={[type, payload, result, answer, marks, acceptedAnswers]}

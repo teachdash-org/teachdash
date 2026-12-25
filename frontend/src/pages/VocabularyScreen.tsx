@@ -36,6 +36,10 @@ import {
 } from './useVocabularyCourses'
 import { useVocabularyList } from './useVocabularyList'
 import { AddWordDialog, EditWordDialog } from './VocabularyDialogs'
+import {
+  VocabularyImportDialog,
+  type ImportTexts,
+} from './VocabularyImportDialog'
 
 // The entries in the order received, cut into runs of one lesson. The client never sorts or
 // merges: a lesson's entries are contiguous, and a page border can cut a run.
@@ -61,13 +65,15 @@ export type VocabularyTexts = {
   loadFailed: string
   coursesFailed: string
   noCourseHint: string
-  // Why "Add word" is disabled for a deactivated student.
+  // Why "Import" and "Add word" are disabled for a deactivated student.
   deactivatedHint?: string
   translationLabel?: string
   deleteBody: string
   added: (word: string) => string
   // The add and edit dialogs' own message for a refusal code.
   errors?: Partial<Record<string, string>>
+  // The import dialog's own texts, where they differ from the student's.
+  importTexts?: ImportTexts
 }
 
 // The dictionary of one person, for the student and for their teacher.
@@ -92,7 +98,7 @@ export function VocabularyScreen({
   addedByLabel: (addedBy: VocabularyEntry['addedBy']) => string | undefined
   // The way back: the link on the wide layout, the title bar's parent line on the narrow one.
   back?: { to: string; label: string; parent: string }
-  // A second header action and its hint, before "Add word".
+  // A second header action and its hint, before "Import" and "Add word".
   extra?: (view: {
     total: number | undefined
     query: string
@@ -102,7 +108,8 @@ export function VocabularyScreen({
   // Replaces the page when a read answers 404; without it a 404 is a failed read.
   notFound?: ReactNode
   // Keeps one blank line for the lead until the courses read ends, so the page under it
-  // does not move when the line comes.
+  // does not move when the line comes, at widths where the line fits on one line; where it
+  // wraps (360 px) the list moves by one line, which is accepted.
   holdLead?: boolean
 }) {
   const { t, i18n } = useTranslation()
@@ -142,6 +149,7 @@ export function VocabularyScreen({
     retry,
     reloading,
     reload,
+    reloadFirstPage,
     update,
     drop,
     draft,
@@ -166,6 +174,7 @@ export function VocabularyScreen({
   const { nativeLanguage, student } = courses
   const texts = textsFor({ nativeLanguage, student })
   const [adding, setAdding] = useState<{ opener: HTMLButtonElement }>()
+  const [importing, setImporting] = useState<{ opener: HTMLButtonElement }>()
   type Row = { entry: VocabularyEntry; opener: HTMLButtonElement }
   const [editing, setEditing] = useState<Row>()
   const [deleting, setDeleting] = useState<Row>()
@@ -176,7 +185,7 @@ export function VocabularyScreen({
   const afterRemoval = useRef<{ id?: string }>(undefined)
   const hintId = useId()
   const canAdd = !courses.failed && !!courses.offered?.length
-  // Why "Add word" is disabled, where there is something to say: deactivated wins.
+  // Why "Import" and "Add word" are disabled, where there is something to say: deactivated wins.
   const addHint = courses.failed
     ? undefined
     : student?.active === false
@@ -283,6 +292,18 @@ export function VocabularyScreen({
         action={
           <ButtonRow flush>
             {second?.action}
+            <Button
+              variant="quiet"
+              icon="plus"
+              disabled={!canAdd}
+              ariaDescribedBy={addHint ? hintId : undefined}
+              onClick={(event) => {
+                setMessage(undefined)
+                setImporting({ opener: event.currentTarget })
+              }}
+            >
+              {t('vocabulary.import.action')}
+            </Button>
             <Button
               ref={addButton}
               icon="plus"
@@ -479,6 +500,25 @@ export function VocabularyScreen({
             setAdding(undefined)
             setMessage({ text: texts.added(word) })
             reload()
+          }}
+        />
+      ) : null}
+      {importing ? (
+        <VocabularyImportDialog
+          courses={courses.offered ?? []}
+          translationLanguage={nativeLanguage}
+          deactivatedHint={texts.deactivatedHint}
+          texts={texts.importTexts}
+          opener={importing.opener}
+          fallbackFocus={searchField}
+          onRefreshCourses={courses.refresh}
+          send={api.importWords}
+          onCancel={() => setImporting(undefined)}
+          onPartial={reload}
+          onImported={(message) => {
+            setImporting(undefined)
+            setMessage({ text: message })
+            reloadFirstPage()
           }}
         />
       ) : null}

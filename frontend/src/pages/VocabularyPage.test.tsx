@@ -23,6 +23,9 @@ import ru from '../i18n/ru.json'
 import { waitForFocus } from '../test-focus'
 import { setWide } from '../test-viewport'
 import { icons } from '../ui/icons'
+import fieldStyles from '../ui/Field.module.css'
+import liveStyles from '../ui/LiveStatus.module.css'
+import statusStyles from '../ui/StatusMessage.module.css'
 
 // jsdom has no layout: the menu's placement would find its opener off screen.
 vi.mock('../ui/overlayPosition', async (importActual) => ({
@@ -753,9 +756,10 @@ test('[web-vocabulary/R1-S18] A load error and Try again', async () => {
   expect(document.activeElement).toBe(elsewhere)
 })
 
-test('[web-vocabulary/R1-S19] Searches and pages are announced', async () => {
+// A list whose total follows the search text, answering after a moment.
+function countedList(): ListHandler {
   const counts: Record<string, number> = { three: 3, one: 1, none: 0, five: 5 }
-  const list: ListHandler = async (params) => {
+  return async (params) => {
     await new Promise((resolve) => setTimeout(resolve, 20))
     const q = params.get('q')
     const all = entries(q ? counts[q] : 45)
@@ -765,12 +769,16 @@ test('[web-vocabulary/R1-S19] Searches and pages are announced', async () => {
       total: all.length,
     })
   }
-  for (const language of ['en', 'ru'] as const) {
+}
+
+test.each(['en', 'ru'] as const)(
+  '[web-vocabulary/R1-S19] Searches and pages are announced (%s)',
+  async (language) => {
     // given a loaded page with an empty region
     await setUiLanguage(language)
     const copy = language === 'en' ? en : ru
-    backend(list)
-    const view = open()
+    backend(countedList())
+    open()
     await screen.findByText('word-01')
     const status = region()
     expect(status.textContent).toBe('')
@@ -805,13 +813,13 @@ test('[web-vocabulary/R1-S19] Searches and pages are announced', async () => {
     for (const [, message] of messages) {
       expect(seen.filter((text) => text === message)).toHaveLength(1)
     }
-    view.unmount()
-    fetchMock.mockReset()
-  }
+  },
+)
 
+test('[web-vocabulary/R1-S19] Searches and pages are announced (a page change)', async () => {
   // and a page change
   await setUiLanguage('en')
-  backend(list)
+  backend(countedList())
   open()
   await screen.findByText('word-01')
   const status = region()
@@ -1803,6 +1811,7 @@ test('[web-vocabulary/R3-S1] The row buttons name their word and work by keyboar
     const next = copy.adminTeachers.pager.next
     expect(controls).toEqual([
       copy.vocabulary.practice.action,
+      copy.vocabulary.import.action,
       copy.vocabulary.add.action,
       'search',
       next,
@@ -2387,8 +2396,9 @@ test('[web-vocabulary/R3-S16] The list fails to load after a removal', async () 
   expect(screen.queryByText(en.ui.loading)).toBeNull()
 })
 
-test('[web-vocabulary/R3-S17] One message, until the view changes or a dialog opens', async () => {
-  for (const kind of ['saved', 'gone'] as const) {
+test.each(['saved', 'gone'] as const)(
+  '[web-vocabulary/R3-S17] One message, until the view changes or a dialog opens (%s)',
+  async (kind) => {
     // given more than 20 entries; the second row is gone for the banner runs
     const data = dictionary(entries(45))
     backend(data.list, {
@@ -2396,7 +2406,7 @@ test('[web-vocabulary/R3-S17] One message, until the view changes or a dialog op
       'DELETE student/vocabulary/02': gone,
       'DELETE student/vocabulary/22': gone,
     })
-    const view = open()
+    open()
     await screen.findByText('word-01')
     const message = () =>
       screen.queryByText(
@@ -2458,10 +2468,10 @@ test('[web-vocabulary/R3-S17] One message, until the view changes or a dialog op
         inDialog().getByRole('button', { name: en.ui.closeDialog }),
       )
     }
-    view.unmount()
-    fetchMock.mockReset()
-  }
+  },
+)
 
+test('[web-vocabulary/R3-S17] One message, until the view changes or a dialog opens (a later write)', async () => {
   // and after a later write only that write's message is shown
   const data = dictionary(entries(3))
   backend(data.list, { ...data.routes, 'DELETE student/vocabulary/02': gone })
@@ -2824,4 +2834,1115 @@ test('[web-vocabulary/R9-S3] An edit keeps the marker of the row', async () => {
   expect(screen.queryByRole('alert')).toBeNull()
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(markersOf('word-01').map((item) => item.textContent)).toEqual([marker])
+})
+
+// Importing a pasted list (web-vocabulary R10).
+
+const IMPORT = 'POST student/vocabulary/import'
+const report: Handler = () =>
+  Response.json({ added: [], skipped: [], rejected: [] })
+
+// The page's "Import", which stands before the dialog's in the document.
+const importButton = (name = en.vocabulary.import.action) =>
+  screen.getAllByRole<HTMLButtonElement>('button', { name })[0]
+const importPrimary = () =>
+  dialog().querySelector<HTMLButtonElement>('button[type="submit"]')!
+const importText = () =>
+  inDialog().getByRole<HTMLTextAreaElement>('textbox', {
+    name: en.vocabulary.import.text,
+  })
+const enterText = (value: string) =>
+  fireEvent.change(importText(), { target: { value } })
+const importPosts = () =>
+  fetchMock.mock.calls.filter(
+    (call) => call[0] === '/api/student/vocabulary/import',
+  )
+const counterOf = (lines: string, chars: string) =>
+  `Lines: ${lines} of 300. Characters: ${chars} of 60,000.`
+
+async function openImport() {
+  await waitFor(() => expect(importButton().disabled).toBe(false))
+  const button = importButton()
+  button.focus()
+  fireEvent.click(button)
+  return button
+}
+
+const follows = (first: Node, second: Node) =>
+  Boolean(
+    first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING,
+  )
+
+test('[web-vocabulary/R10-S1] The Import button follows Add word', async () => {
+  const never = new Promise<Response>(() => {})
+  const runs: Array<[string, Handler]> = [
+    ['suitable', coursesAre(ENGLISH)],
+    ['none', coursesAre()],
+    ['no target', coursesAre(course('c1', 'History', null))],
+    ['native target', coursesAre(course('c1', 'Russian', 'ru'))],
+    ['held', () => never],
+    ['failed', serverError],
+  ]
+  for (const [name, courses] of runs) {
+    // given
+    backend(searchable(entries(1)), { 'student/courses': courses })
+
+    // when
+    const view = open()
+    await screen.findByText('word-01')
+    await act(async () => {})
+
+    // then a quiet "Import" with the plus, between "Practise" and "Add word"
+    const button = importButton()
+    const actions = Array.from(
+      button.parentElement!.children,
+      (child) => child.textContent,
+    )
+    expect(actions, name).toEqual(['Practise', 'Import', 'Add word'])
+    expect(button.className, name).toContain('quiet')
+    const sample = render(<icons.plus />)
+    expect(button.querySelector('svg')!.innerHTML).toBe(
+      sample.container.querySelector('svg')!.innerHTML,
+    )
+    sample.unmount()
+
+    const suitable = name === 'suitable'
+    expect(button.disabled, name).toBe(!suitable)
+    expect(addButton().disabled, name).toBe(!suitable)
+    const hinted = ['none', 'no target', 'native target'].includes(name)
+    if (hinted) {
+      const hint = screen.getAllByText(en.vocabulary.add.hint)
+      expect(hint, name).toHaveLength(1)
+      expect(description(button), name).toBe(en.vocabulary.add.hint)
+      expect(description(addButton()), name).toBe(en.vocabulary.add.hint)
+    } else {
+      expect(button.getAttribute('aria-describedby'), name).toBeNull()
+      expect(addButton().getAttribute('aria-describedby'), name).toBeNull()
+      expect(screen.queryByText(en.vocabulary.add.hint), name).toBeNull()
+    }
+    view.unmount()
+    fetchMock.mockReset()
+  }
+})
+
+test("[web-vocabulary/R10-S2] The dialog's content, order and first focus", async () => {
+  // given one suitable course and a success message on the page
+  backend(searchable(entries(1)), {
+    'student/courses': coursesAre(ENGLISH),
+    'POST student/vocabulary': created,
+  })
+  let view = open()
+  await openDialog()
+  fill()
+  press(submitButton())
+  await screen.findByText(/“apple” added/)
+
+  // when
+  await openImport()
+
+  // then
+  expect(screen.queryByText(/“apple” added/)).toBeNull()
+  expect(
+    screen.getByRole('dialog', { name: 'Import words' }).textContent,
+  ).toBeTruthy()
+  const field = importText()
+  const pair = inDialog().getByText('English – Russian')
+  const hint = inDialog().getByText(
+    /^One word per line: word — translation, with a dash that has a space on each side, or a tab\./,
+  )
+  const counter = inDialog().getByText(counterOf('0', '0'))
+  const cancel = cancelButton()
+  const parts = [
+    courseSelect(),
+    pair,
+    field,
+    hint,
+    counter,
+    cancel,
+    importPrimary(),
+  ]
+  parts.slice(1).forEach((part, index) => {
+    expect(follows(parts[index], part), String(index)).toBe(true)
+  })
+  expect(importPrimary().textContent).toBe('Import')
+  expect(field.getAttribute('rows')).toBe('10')
+  expect(field.getAttribute('spellcheck')).toBe('false')
+  expect(document.activeElement).toBe(courseSelect())
+  expect(chosenText()).toBe('English B1')
+  const sample = (text: string) => within(hint).getByText(text)
+  expect(sample('apple').getAttribute('lang')).toBe('en')
+  expect(sample('яблоко').getAttribute('lang')).toBe('ru')
+  expect(hint.textContent).toContain('apple — яблоко')
+  view.unmount()
+  fetchMock.mockReset()
+
+  // and with two courses nothing is chosen and there is no pair and no example
+  backend(searchable(entries(1)), {
+    'student/courses': coursesAre(ENGLISH, SECOND),
+  })
+  view = open()
+  await openImport()
+  expect(courseSelect().value).toBe('')
+  expect(courseSelect().options[0].textContent).toBe('Choose a course…')
+  expect(inDialog().queryByText('English – Russian')).toBeNull()
+  expect(dialog().textContent).not.toContain('apple')
+  fireEvent.change(courseSelect(), { target: { value: 'c2' } })
+  expect(inDialog().getByText('English – Russian')).toBeTruthy()
+  expect(dialog().textContent).toContain('apple — яблоко')
+  view.unmount()
+  fetchMock.mockReset()
+
+  // and a language with no sample word has the hint and no example
+  backend(searchable(entries(1)), {
+    'student/courses': coursesAre(course('c1', 'Dutch', 'nl')),
+  })
+  open()
+  await openImport()
+  expect(inDialog().getByText(en.vocabulary.import.hint)).toBeTruthy()
+  expect(dialog().textContent).not.toContain('яблоко')
+  expect(dialog().querySelector('[lang]')).toBeNull()
+})
+
+test('[web-vocabulary/R10-S3] The counter counts as the backend does', async () => {
+  // given
+  backend(searchable(entries(1)), { 'student/courses': coursesAre(ENGLISH) })
+  open()
+  await openImport()
+
+  for (const [value, lines, chars] of [
+    ['  \t \n\n \t', '0', '8'],
+    ['apple - яблоко\n\n\u00a0', '1', '17'],
+    ['a\r\nb\r\n', '2', '4'],
+    ['a\nb\n', '2', '4'],
+    ['\u0085', '0', '1'],
+    ['\ufeff', '1', '1'],
+    ['🍎', '1', '2'],
+  ]) {
+    // when
+    enterText(value)
+
+    // then
+    const name = JSON.stringify(value)
+    expect(inDialog().getByText(counterOf(lines, chars)), name).toBeTruthy()
+    expect(importPrimary().disabled, name).toBe(lines === '0')
+  }
+})
+
+test('[web-vocabulary/R10-S4] Over a limit the counter is an error and Import is disabled', async () => {
+  // given
+  backend(searchable(entries(1)), { 'student/courses': coursesAre(ENGLISH) })
+  open()
+  await openImport()
+  const region = dialog().querySelector<HTMLElement>(`.${liveStyles.status}`)!
+  expect(region.getAttribute('role')).toBe('status')
+  const said: string[] = []
+  const observer = new MutationObserver(() => {
+    said.push(region.textContent ?? '')
+  })
+  observer.observe(region, {
+    childList: true,
+    characterData: true,
+    subtree: true,
+  })
+  const lines = (count: number) => Array(count).fill('a').join('\n')
+  const chars = (count: number) => 'a'.repeat(count)
+  const within300 = async (value: string, counter: string) => {
+    enterText(value)
+    await act(async () => {})
+    const muted = inDialog().getByText(counter)
+    expect(muted.className).toContain(fieldStyles.limits)
+    expect(muted.className).not.toContain(fieldStyles.error)
+    expect(importText().hasAttribute('aria-invalid')).toBe(false)
+    expect(description(importText())).toContain(counter)
+    expect(importPrimary().disabled).toBe(false)
+    expect(region.textContent).toBe('')
+  }
+  const over = async (value: string, counter: string) => {
+    enterText(value)
+    await act(async () => {})
+    const message = `${counter} Import fewer lines at once.`
+    const error = document.getElementById(
+      importText().getAttribute('aria-describedby')!.split(' ')[0],
+    )!
+    expect(error.textContent).toBe(message)
+    expect(error.className).toContain(fieldStyles.error)
+    // the muted line is gone: the counter is the error
+    expect(inDialog().queryByText(counter)).toBeNull()
+    expect(importText().getAttribute('aria-invalid')).toBe('true')
+    expect(importPrimary().disabled).toBe(true)
+    return message
+  }
+
+  // when and then: the line limit
+  await within300(lines(300), counterOf('300', '599'))
+  const first = await over(lines(301), counterOf('301', '601'))
+  expect(said).toEqual([first])
+
+  // the character limit, over it more, back, and over again
+  said.length = 0
+  await within300(chars(60000), counterOf('1', '60,000'))
+  expect(said).toEqual([''])
+  said.length = 0
+  const second = await over(chars(60001), counterOf('1', '60,001'))
+  await over(chars(60010), counterOf('1', '60,010'))
+  expect(said).toEqual([second])
+  said.length = 0
+  await within300(chars(10), counterOf('1', '10'))
+  const third = await over(chars(60001), counterOf('1', '60,001'))
+  expect(said).toEqual(['', third])
+  observer.disconnect()
+})
+
+test('[web-vocabulary/R10-S5] The text is sent as pasted and once', async () => {
+  // given
+  const gate = held()
+  backend(searchable(entries(1)), {
+    'student/courses': coursesAre(ENGLISH),
+    [IMPORT]: () => gate.promise.then(report),
+  })
+  open()
+  await openImport()
+  const pasted = '  apple - яблоко  \n\n\tpear\tгруша\nplum \n\n'
+  enterText(pasted)
+
+  // when "Import" is pressed twice, and Escape
+  const primary = importPrimary()
+  press(primary)
+  fireEvent.click(primary)
+  fireEvent.submit(dialog().querySelector('form')!)
+  const escape = fireEvent.keyDown(document.body, { key: 'Escape' })
+  fireEvent(dialog(), new Event('cancel', { cancelable: true }))
+
+  // then
+  expect(importPosts()).toHaveLength(1)
+  expect(importPosts()[0][1].method).toBe('POST')
+  expect(JSON.parse(importPosts()[0][1].body as string)).toEqual({
+    courseId: 'c1',
+    text: pasted,
+  })
+  expect(importText().value).toBe(pasted)
+  expect(primary.textContent).toContain('Importing…')
+  expect(primary.disabled).toBe(true)
+  expect(primary.getAttribute('aria-busy')).toBe('true')
+  expect(courseSelect().disabled).toBe(true)
+  expect(importText().disabled).toBe(true)
+  expect(cancelButton().disabled).toBe(true)
+  expect(
+    inDialog().getByRole<HTMLButtonElement>('button', {
+      name: en.ui.closeDialog,
+    }).disabled,
+  ).toBe(true)
+  expect(escape).toBe(false)
+  expect(dialog().open).toBe(true)
+  await act(async () => gate.release())
+})
+
+test('[web-vocabulary/R10-S18] An idle dialog is dismissed without a question', async () => {
+  const dismissals = {
+    escape: () =>
+      fireEvent(dialog(), new Event('cancel', { cancelable: true })),
+    cancel: () => fireEvent.click(cancelButton()),
+    close: () =>
+      fireEvent.click(
+        inDialog().getByRole('button', { name: en.ui.closeDialog }),
+      ),
+  }
+  for (const failed of [false, true]) {
+    for (const [name, dismiss] of Object.entries(dismissals)) {
+      // given typed text, with no request or after a failed one
+      backend(searchable(entries(1)), {
+        'student/courses': coursesAre(ENGLISH),
+        [IMPORT]: serverError,
+      })
+      const view = open()
+      const opener = await openImport()
+      enterText('apple - яблоко')
+      if (failed) {
+        press(importPrimary())
+        await inDialog().findByRole('alert')
+      }
+      const requests = fetchMock.mock.calls.length
+
+      // when
+      await act(async () => {
+        dismiss()
+      })
+
+      // then
+      expect(screen.queryByRole('dialog'), name).toBeNull()
+      expect(screen.queryByText('Discard changes?'), name).toBeNull()
+      expect(fetchMock.mock.calls.length, name).toBe(requests)
+      expect(document.activeElement, name).toBe(opener)
+      await openImport()
+      expect(importText().value, name).toBe('')
+      expect(inDialog().getByText(counterOf('0', '0')), name).toBeTruthy()
+      expect(inDialog().queryByRole('alert'), name).toBeNull()
+      expect(importPrimary().textContent, name).toBe('Import')
+      view.unmount()
+      fetchMock.mockReset()
+    }
+  }
+})
+
+// An answer of the import: of `added` and `skipped` only the number is used.
+const answer = (
+  added: number,
+  skipped = 0,
+  rejected: { line: number; field: string; code: string }[] = [],
+) =>
+  Response.json({
+    added: Array(added).fill({}),
+    skipped: Array(skipped).fill({}),
+    rejected,
+  })
+const bad = (line: number, field = 'line', code = 'INVALID_FORMAT') => ({
+  line,
+  field,
+  code,
+})
+// Text as read, with the no-break spaces as spaces.
+const flat = (element: Element | null | undefined) =>
+  element?.textContent?.replace(/\u00a0/g, ' ')
+const banner = () => dialog().querySelector(`.${statusStyles.neutral}`)
+const rejectedItems = () => inDialog().queryAllByRole('listitem').map(flat)
+// The page's messages, outside the dialog.
+const pageMessages = () =>
+  Array.from(
+    document.querySelectorAll(
+      `.${statusStyles.success}, .${statusStyles.danger}`,
+    ),
+  )
+    .filter((element) => !element.closest('dialog'))
+    .map(flat)
+const tryAgain = en.ui.tryAgain
+
+// Sent from the text field, so that only the dialog moves the focus afterwards.
+async function send() {
+  const box = dialog().querySelector('textarea')!
+  box.focus()
+  await act(async () => {
+    fireEvent.submit(dialog().querySelector('form')!)
+  })
+}
+
+// Sent from the primary: jsdom leaves focus on a button it disables, so only the dialog
+// takes it to the text field.
+async function sendWithPrimary() {
+  await act(async () => press(importPrimary()))
+}
+
+// The page over one row with the dialog open and two lines in it.
+async function openFilledImport(
+  routes: Record<string, Handler>,
+  list: ListHandler = searchable(entries(1)),
+) {
+  backend(list, { 'student/courses': coursesAre(ENGLISH), ...routes })
+  const view = open()
+  await openImport()
+  enterText('apple - яблоко\npear - груша')
+  return view
+}
+
+test('[web-vocabulary/R10-S6] Nothing rejected closes the dialog and shows page 1', async () => {
+  // given the page on a search and page 2, and two good lines
+  const rows = Array.from({ length: 25 }, (_, index) =>
+    entry(String(index), { text: `apple-${index}` }),
+  )
+  backend(searchable(rows), {
+    'student/courses': coursesAre(ENGLISH),
+    [IMPORT]: () => answer(2),
+  })
+  open('/student/vocabulary?q=a&page=2')
+  await screen.findByText('apple-20')
+  const opener = await openImport()
+  enterText('apple - яблоко\npear - груша')
+  const before = listRequests().length
+  const said: string[] = []
+  const observer = new MutationObserver(() => {
+    said.push(
+      ...(Array.from(
+        main().querySelectorAll('[role="status"]'),
+        flat,
+      ) as string[]),
+    )
+  })
+  observer.observe(main(), {
+    childList: true,
+    characterData: true,
+    subtree: true,
+  })
+
+  // when
+  await send()
+  await screen.findByText('apple-0')
+
+  // then
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(document.activeElement).toBe(opener)
+  const message =
+    '2 words added. You can find the new words under “Other words”.'
+  expect(pageMessages()).toEqual([message])
+  expect(here()).toBe('/student/vocabulary?q=a|REPLACE')
+  await pause()
+  const sent = listRequests().slice(before)
+  expect(sent.map((params) => [params.get('q'), params.get('page')])).toEqual([
+    ['a', '0'],
+  ])
+  expect(said.join('|')).not.toContain('Page 1 of')
+  expect(pageMessages()).toEqual([message])
+  observer.disconnect()
+})
+
+test('[web-vocabulary/R10-S6] After a Back during the import, page 1 keeps the search of the URL', async () => {
+  // given an import sent from page 2 of a search, its answer held
+  const gate = held()
+  const rows = Array.from({ length: 25 }, (_, index) =>
+    entry(String(index), { text: `ab-${index}` }),
+  )
+  backend(searchable(rows), {
+    'student/courses': coursesAre(ENGLISH),
+    [IMPORT]: () => gate.promise.then(() => answer(2)),
+  })
+  open('/student/vocabulary?q=b&page=2')
+  await screen.findByText('ab-20')
+  await go('/student/vocabulary?q=a&page=2')
+  await pause()
+  await openImport()
+  enterText('apple - яблоко')
+  await send()
+
+  // when Back is pressed and the answer arrives after it
+  await go(-1)
+  expect(here()).toBe('/student/vocabulary?q=b&page=2|POP')
+  await act(async () => gate.release())
+
+  // then
+  await pause()
+  expect(here()).toBe('/student/vocabulary?q=b|REPLACE')
+  expect(searchBox().value).toBe('b')
+  const last = listRequests().at(-1)!
+  expect([last.get('q'), last.get('page')]).toEqual(['b', '0'])
+})
+
+test('[web-vocabulary/R10-S6] A page read still waiting is not announced as page 1', async () => {
+  // given "Next page" pressed and its read held
+  const gate = held()
+  let holding = false
+  const list = searchable(entries(45))
+  backend(
+    async (params) => {
+      if (holding) {
+        await gate.promise
+      }
+      return list(params)
+    },
+    {
+      'student/courses': coursesAre(ENGLISH),
+      [IMPORT]: () => answer(2),
+    },
+  )
+  open()
+  await screen.findByText('word-01')
+  holding = true
+  await act(async () => press(pagerButton('next')))
+  await openImport()
+  enterText('apple - яблоко')
+  const said: string[] = []
+  const observer = new MutationObserver(() => {
+    said.push(
+      ...(Array.from(
+        main().querySelectorAll('[role="status"]'),
+        flat,
+      ) as string[]),
+    )
+  })
+  observer.observe(main(), {
+    childList: true,
+    characterData: true,
+    subtree: true,
+  })
+
+  // when
+  await send()
+  await act(async () => gate.release())
+  await pause()
+
+  // then
+  expect(here()).toBe('/student/vocabulary|REPLACE')
+  expect(listRequests().at(-1)!.get('page')).toBe('0')
+  expect(screen.getByText('word-01')).toBeTruthy()
+  expect(said.join('|')).toContain('2 words added.')
+  expect(said.join('|')).not.toContain('Page 1 of')
+  observer.disconnect()
+})
+
+test('[web-vocabulary/R10-S7] Zero counts and plural forms', async () => {
+  const runs: Array<[number, number, number, string, string]> = [
+    [
+      0,
+      3,
+      0,
+      '0 words added, 3 already in your dictionary.',
+      'Добавлено 0 слов, 3 уже в словаре.',
+    ],
+    [
+      1,
+      0,
+      1,
+      '1 word added, 1 line not imported.',
+      'Добавлено 1 слово, 1 строка не импортирована.',
+    ],
+    [
+      0,
+      2,
+      2,
+      '0 words added, 2 already in your dictionary, 2 lines not imported.',
+      'Добавлено 0 слов, 2 уже в словаре, 2 строки не импортированы.',
+    ],
+    [
+      5,
+      1,
+      5,
+      '5 words added, 1 already in your dictionary, 5 lines not imported.',
+      'Добавлено 5 слов, 1 уже в словаре, 5 строк не импортировано.',
+    ],
+    [
+      21,
+      0,
+      21,
+      '21 words added, 21 lines not imported.',
+      'Добавлено 21 слово, 21 строка не импортирована.',
+    ],
+  ]
+  for (const language of ['en', 'ru'] as const) {
+    const copy = language === 'en' ? en : ru
+    await setUiLanguage(language)
+    for (const [added, skipped, rejected, english, russian] of runs) {
+      // given
+      const expected = language === 'en' ? english : russian
+      backend(searchable(entries(1)), {
+        'student/courses': coursesAre(ENGLISH),
+        [IMPORT]: () =>
+          answer(
+            added,
+            skipped,
+            Array.from({ length: rejected }, (_, index) => bad(index + 1)),
+          ),
+      })
+      const view = open()
+      await waitFor(() =>
+        expect(importButton(copy.vocabulary.import.action).disabled).toBe(
+          false,
+        ),
+      )
+      fireEvent.click(importButton(copy.vocabulary.import.action))
+      fireEvent.change(inDialog().getByRole('textbox'), {
+        target: { value: Array(25).fill('a').join('\n') },
+      })
+
+      // when
+      await send()
+
+      // then
+      if (rejected === 0) {
+        expect(screen.queryByRole('dialog'), expected).toBeNull()
+        expect(pageMessages(), expected).toEqual([expected])
+      } else {
+        expect(flat(banner()), expected).toBe(expected)
+        expect(pageMessages(), expected).toEqual([])
+      }
+      view.unmount()
+      fetchMock.mockReset()
+    }
+  }
+})
+
+test('[web-vocabulary/R10-S8] A partial result keeps only the rejected lines', async () => {
+  // given
+  await openFilledImport({
+    [IMPORT]: () => answer(2, 0, [bad(3), bad(6, 'translation', 'REQUIRED')]),
+  })
+  enterText('apple - яблоко\n\npear -груша\n\nplum - слива\n  fig - ')
+  const before = listRequests().length
+
+  // when
+  await sendWithPrimary()
+
+  // then
+  expect(dialog().open).toBe(true)
+  expect(flat(banner())).toBe('2 words added, 2 lines not imported.')
+  expect(banner()!.closest('[role="status"]')).not.toBeNull()
+  expect(follows(banner()!, importText())).toBe(true)
+  expect(importText().value).toBe('pear -груша\n  fig - ')
+  expect(importText().getAttribute('aria-invalid')).toBe('true')
+  expect(rejectedItems()).toEqual([
+    'Line 3: No tab and no dash with spaces around it. “pear -груша”',
+    'Line 6: The translation is missing. “  fig - ”',
+  ])
+  const list = inDialog().getByRole('list')
+  expect(follows(inDialog().getByText(counterOf('2', '20')), list)).toBe(true)
+  expect(document.activeElement).toBe(importText())
+  const described = description(importText())
+  expect(described).toContain(banner()!.textContent)
+  expect(described).toContain(list.textContent)
+  const sent = listRequests()
+  expect(sent).toHaveLength(before + 1)
+  expect(sent[before].toString()).toBe(sent[before - 1].toString())
+  expect(pageMessages()).toEqual([])
+})
+
+test('[web-vocabulary/R10-S9] Each reason is said in plain words', async () => {
+  const rejected = [
+    bad(1, 'line', 'INVALID_FORMAT'),
+    bad(2, 'text', 'REQUIRED'),
+    bad(3, 'translation', 'REQUIRED'),
+    bad(4, 'text', 'TOO_LONG'),
+    bad(5, 'translation', 'TOO_LONG'),
+    bad(6, 'translation', 'SOMETHING_NEW'),
+  ]
+  const reasons = {
+    en: [
+      'No tab and no dash with spaces around it.',
+      'The word is missing.',
+      'The translation is missing.',
+      'The word is longer than 200 characters.',
+      'The translation is longer than 500 characters.',
+      'This line could not be imported.',
+    ],
+    ru: [
+      'Нет табуляции или тире с пробелами вокруг.',
+      'Нет слова.',
+      'Нет перевода.',
+      'Слово длиннее 200 символов.',
+      'Перевод длиннее 500 символов.',
+      'Эту строку не удалось импортировать.',
+    ],
+  }
+  for (const language of ['en', 'ru'] as const) {
+    const copy = language === 'en' ? en : ru
+    await setUiLanguage(language)
+    // given
+    backend(searchable(entries(1)), {
+      'student/courses': coursesAre(ENGLISH),
+      [IMPORT]: () => answer(0, 0, rejected),
+    })
+    const view = open()
+    await waitFor(() =>
+      expect(importButton(copy.vocabulary.import.action).disabled).toBe(false),
+    )
+    fireEvent.click(importButton(copy.vocabulary.import.action))
+    fireEvent.change(inDialog().getByRole('textbox'), {
+      target: { value: 'a\nb\nc\nd\ne\nf' },
+    })
+
+    // when
+    await send()
+
+    // then
+    expect(rejectedItems()).toEqual(
+      reasons[language].map((reason, index) => {
+        const quoted = 'abcdef'[index]
+        return language === 'en'
+          ? `Line ${index + 1}: ${reason} “${quoted}”`
+          : `Строка ${index + 1}: ${reason} «${quoted}»`
+      }),
+    )
+    view.unmount()
+    fetchMock.mockReset()
+  }
+})
+
+test('[web-vocabulary/R10-S11] Closing after a partial result', async () => {
+  const dismissals = {
+    escape: () =>
+      fireEvent(dialog(), new Event('cancel', { cancelable: true })),
+    cancel: () => fireEvent.click(cancelButton()),
+    close: () =>
+      fireEvent.click(
+        inDialog().getByRole('button', { name: en.ui.closeDialog }),
+      ),
+  }
+  for (const [name, dismiss] of Object.entries(dismissals)) {
+    // given a partial result, after which the list holds one word more
+    const rows = [entry('01')]
+    await openFilledImport(
+      {
+        [IMPORT]: () => {
+          rows.push(entry('02'))
+          return answer(1, 0, [bad(2)])
+        },
+      },
+      (params) => searchable(rows)(params),
+    )
+    await send()
+    await screen.findByText('word-02')
+    const requests = fetchMock.mock.calls.length
+
+    // when
+    await act(async () => {
+      dismiss()
+    })
+
+    // then
+    expect(screen.queryByRole('dialog'), name).toBeNull()
+    expect(screen.queryByText('Discard changes?'), name).toBeNull()
+    expect(fetchMock.mock.calls.length, name).toBe(requests)
+    expect(document.activeElement, name).toBe(importButton())
+    expect(screen.getByText('word-02'), name).toBeTruthy()
+    expect(pageMessages(), name).toEqual([])
+    await openImport()
+    expect(importText().value, name).toBe('')
+    expect(inDialog().getByText(counterOf('0', '0')), name).toBeTruthy()
+    expect(banner(), name).toBeNull()
+    expect(inDialog().queryByRole('list'), name).toBeNull()
+    expect(importText().hasAttribute('aria-invalid'), name).toBe(false)
+    cleanup()
+    fetchMock.mockReset()
+  }
+})
+
+const PAIR_REFUSAL =
+  'Nothing was added. Words cannot be added for this course. It needs a target language other than the native language.'
+const notApplicable: Handler = () => problem(409, 'TRANSLATION_NOT_APPLICABLE')
+
+test('[web-vocabulary/R10-S12] The course gives no translation', async () => {
+  const runs: Array<[string, Handler, string, () => HTMLElement]> = [
+    ['still suitable', coursesAre(ENGLISH), 'c1', importPrimary],
+    ['only another', coursesAre(SECOND), '', () => courseSelect()],
+    ['none', coursesAre(), '', cancelButton],
+    ['failed', serverError, 'c1', importPrimary],
+  ]
+  for (const [name, reread, chosen, focused] of runs) {
+    // given
+    await openFilledImport({
+      'student/courses': inTurn(coursesAre(ENGLISH), reread),
+      [IMPORT]: notApplicable,
+    })
+
+    // when
+    await send()
+    await act(async () => {})
+
+    // then
+    expect(courseRequests(), name).toBe(2)
+    expect(dialogAlerts(), name).toEqual([PAIR_REFUSAL])
+    expect(screen.getAllByRole('alert'), name).toHaveLength(1)
+    expect(importText().value, name).toBe('apple - яблоко\npear - груша')
+    expect(courseSelect().value, name).toBe(chosen)
+    expect(document.activeElement, name).toBe(focused())
+    if (name === 'none') {
+      expect(dialog().querySelector('button[type="submit"]')).toBeNull()
+      fireEvent.click(cancelButton())
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(document.activeElement).toBe(searchBox())
+    }
+    if (name === 'failed') {
+      expect(offeredTitles()).toEqual(['English B1'])
+    }
+    cleanup()
+    fetchMock.mockReset()
+  }
+})
+
+test('[web-vocabulary/R10-S13] The words would take the dictionary over its limit', async () => {
+  // given
+  await openFilledImport({
+    [IMPORT]: () => problem(409, 'VOCABULARY_LIMIT_REACHED'),
+  })
+
+  // when
+  await send()
+
+  // then
+  expect(dialogAlerts()).toEqual([
+    'Nothing was added: these words would take the dictionary over its limit. Import fewer lines or delete words.',
+  ])
+  const alert = inDialog().getByRole('alert')
+  expect(follows(alert, cancelButton())).toBe(true)
+  expect(importText().value).toBe('apple - яблоко\npear - груша')
+  expect(courseSelect().value).toBe('c1')
+  expect(document.activeElement).toBe(importPrimary())
+  expect(courseRequests()).toBe(1)
+})
+
+test('[web-vocabulary/R10-S14] A refused field is marked by its code', async () => {
+  const counter = counterOf('2', '27')
+  for (const [code, message] of [
+    ['TOO_LONG', `${counter} Import fewer lines at once.`],
+    ['INVALID_FORMAT', 'This value is not valid. Check it.'],
+    ['REQUIRED', 'Fill this in.'],
+  ]) {
+    // given
+    await openFilledImport({ [IMPORT]: () => invalid(['text', code]) })
+
+    // when
+    await sendWithPrimary()
+
+    // then
+    expect(document.activeElement, code).toBe(importText())
+    expect(importText().getAttribute('aria-invalid'), code).toBe('true')
+    const error = document.getElementById(
+      importText().getAttribute('aria-describedby')!.split(' ')[0],
+    )!
+    expect(error.textContent, code).toBe(message)
+    expect(error.className, code).toContain(fieldStyles.error)
+    expect(inDialog().queryByRole('alert'), code).toBeNull()
+    expect(inDialog().queryByText(counter) === null, code).toBe(
+      code === 'TOO_LONG',
+    )
+    expect(importText().value, code).toBe('apple - яблоко\npear - груша')
+    expect(importPrimary().disabled, code).toBe(false)
+    enterText('apple - яблоко')
+    expect(importText().hasAttribute('aria-invalid'), code).toBe(false)
+    expect(inDialog().queryByText(message), code).toBeNull()
+    expect(inDialog().getByText(counterOf('1', '14')).className).toContain(
+      fieldStyles.limits,
+    )
+    if (code === 'TOO_LONG') {
+      // the browser's own count still applies
+      enterText(Array(301).fill('a').join('\n'))
+      expect(importText().getAttribute('aria-invalid')).toBe('true')
+      expect(importPrimary().disabled).toBe(true)
+    }
+    cleanup()
+    fetchMock.mockReset()
+  }
+
+  // and with no course chosen
+  backend(searchable(entries(1)), {
+    'student/courses': coursesAre(ENGLISH, SECOND),
+    [IMPORT]: () => invalid(['courseId', 'REQUIRED']),
+  })
+  open()
+  await openImport()
+  enterText('apple - яблоко')
+  await send()
+  expect(JSON.parse(importPosts()[0][1].body as string)).toEqual({
+    text: 'apple - яблоко',
+  })
+  expect(document.activeElement).toBe(courseSelect())
+  expect(courseSelect().getAttribute('aria-invalid')).toBe('true')
+  expect(description(courseSelect())).toBe('Choose a course.')
+  expect(inDialog().queryByRole('alert')).toBeNull()
+  fireEvent.change(courseSelect(), { target: { value: 'c1' } })
+  expect(inDialog().queryByText('Choose a course.')).toBeNull()
+})
+
+test('[web-vocabulary/R10-S15] The course is no longer available', async () => {
+  const runs: Array<[string, Handler, string[], () => HTMLElement]> = [
+    ['another', coursesAre(SECOND), ['English A2'], () => courseSelect()],
+    ['none', coursesAre(), [], cancelButton],
+    ['failed', serverError, ['English B1'], () => courseSelect()],
+  ]
+  for (const [name, reread, offered, focused] of runs) {
+    // given
+    await openFilledImport({
+      'student/courses': inTurn(coursesAre(ENGLISH), reread),
+      [IMPORT]: () => problem(404, 'NOT_FOUND'),
+    })
+
+    // when
+    await send()
+    await act(async () => {})
+
+    // then
+    expect(courseRequests(), name).toBe(2)
+    expect(importText().value, name).toBe('apple - яблоко\npear - груша')
+    expect(courseSelect().value, name).toBe('')
+    expect(offeredTitles(), name).toEqual(offered)
+    expect(dialogAlerts(), name).toEqual([
+      'This course is no longer available.',
+    ])
+    expect(document.activeElement, name).toBe(focused())
+    if (name === 'none') {
+      expect(dialog().querySelector('button[type="submit"]')).toBeNull()
+      fireEvent.click(cancelButton())
+      expect(document.activeElement).toBe(searchBox())
+    }
+    cleanup()
+    fetchMock.mockReset()
+  }
+})
+
+test('[web-vocabulary/R10-S16] A failed request offers Try again', async () => {
+  const notAReport: Handler = () => Response.json({ added: 2 })
+  const runs: Array<[string, Handler, string, string]> = [
+    ['network', networkError, en.errors.generic, tryAgain],
+    ['500', serverError, en.errors.INTERNAL_ERROR, tryAgain],
+    [
+      '403',
+      () => problem(403, 'CSRF_INVALID'),
+      en.errors.CSRF_INVALID,
+      'Import',
+    ],
+    ['bad 200', notAReport, en.errors.generic, 'Import'],
+  ]
+  for (const [name, failure, message, label] of runs) {
+    // given
+    const gate = held()
+    await openFilledImport({
+      [IMPORT]: inTurn(failure, () => gate.promise.then(() => answer(2))),
+    })
+    const before = listRequests().length
+
+    // when
+    await send()
+
+    // then
+    expect(dialogAlerts(), name).toEqual([message])
+    expect(follows(inDialog().getByRole('alert'), cancelButton())).toBe(true)
+    expect(importText().value, name).toBe('apple - яблоко\npear - груша')
+    expect(courseSelect().value, name).toBe('c1')
+    expect(document.activeElement, name).toBe(importPrimary())
+    expect(importPrimary().textContent, name).toBe(label)
+    enterText('apple - яблоко')
+    expect(importPrimary().textContent, name).toBe(label)
+    expect(listRequests(), name).toHaveLength(before)
+
+    // and pressing it sends again
+    await send()
+    expect(importPosts(), name).toHaveLength(2)
+    expect(importPrimary().textContent, name).toContain('Importing…')
+    expect(importPrimary().textContent, name).not.toContain(tryAgain)
+    await act(async () => gate.release())
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await waitFor(() => expect(listRequests(), name).toHaveLength(before + 1))
+    cleanup()
+    fetchMock.mockReset()
+  }
+})
+
+test('[web-vocabulary/R10-S17] The list is slow or fails to load after an import', async () => {
+  const runs = [
+    { name: 'page 1', path: '', count: 1, partial: false, row: 'word-01' },
+    {
+      name: 'page 2',
+      path: '?page=2',
+      count: 21,
+      partial: false,
+      row: 'word-21',
+    },
+    { name: 'empty', path: '', count: 0, partial: false, row: undefined },
+    { name: 'partial', path: '', count: 1, partial: true, row: 'word-01' },
+  ]
+  for (const { name, path, count, partial, row } of runs) {
+    // given an import over a list whose next read is held
+    const gate = held()
+    let holding = false
+    backend(
+      async (params) => {
+        if (holding) {
+          await gate.promise
+          return problem(500, 'INTERNAL_ERROR')
+        }
+        return searchable(entries(count))(params)
+      },
+      {
+        'student/courses': coursesAre(ENGLISH),
+        [IMPORT]: () => {
+          holding = true
+          return answer(1, 0, partial ? [bad(2)] : [])
+        },
+      },
+    )
+    open(`/student/vocabulary${path}`)
+    await screen.findByText(row ?? en.vocabulary.empty)
+    await openImport()
+    enterText('apple - яблоко\npear')
+    const result = () => (partial ? flat(banner()) : pageMessages()[0])
+    const expected = partial
+      ? '1 word added, 1 line not imported.'
+      : '1 word added. You can find the new words under “Other words”.'
+
+    // when the 200 arrives
+    await send()
+
+    // then
+    expect(result(), name).toBe(expected)
+    expect(screen.queryByText(en.vocabulary.empty), name).toBeNull()
+    expect(screen.queryByText(en.ui.loading) !== null, name).toBe(!row)
+    if (row) {
+      expect(screen.getByText(row), name).toBeTruthy()
+    }
+
+    // and the held read fails
+    await act(async () => gate.release())
+    await screen.findByText(en.vocabulary.loadFailed)
+    expect(
+      screen.getByRole('button', { name: tryAgain, hidden: true }),
+      name,
+    ).toBeTruthy()
+    expect(screen.queryByText(en.vocabulary.empty), name).toBeNull()
+    expect(screen.queryByText(en.ui.loading), name).toBeNull()
+    if (row) {
+      // the rows of another view are dropped
+      expect(screen.queryByText(row) !== null, name).toBe(name !== 'page 2')
+    }
+    expect(result(), name).toBe(expected)
+    if (partial) {
+      expect(rejectedItems()).toHaveLength(1)
+    }
+    cleanup()
+    fetchMock.mockReset()
+  }
+})
+
+test('[web-vocabulary/R10-S19] The import reads in Russian', async () => {
+  await setUiLanguage('ru')
+  // given
+  const gate = held()
+  backend(searchable(entries(1)), {
+    'student/courses': coursesAre(ENGLISH),
+    [IMPORT]: inTurn(
+      () => gate.promise.then(networkError),
+      notApplicable,
+      () => problem(409, 'VOCABULARY_LIMIT_REACHED'),
+      () => answer(1),
+    ),
+  })
+  open()
+  await waitFor(() =>
+    expect(importButton('Импортировать').disabled).toBe(false),
+  )
+
+  // when the dialog is opened and filled
+  fireEvent.click(importButton('Импортировать'))
+  const box = inDialog().getByRole<HTMLTextAreaElement>('textbox', {
+    name: 'Слова',
+  })
+  fireEvent.change(box, { target: { value: 'apple - яблоко' } })
+
+  // then
+  expect(screen.getByRole('dialog', { name: 'Импорт слов' })).toBeTruthy()
+  const has = (text: string) => expect(flat(dialog())).toContain(text)
+  has('Курс')
+  has('Английский – Русский')
+  has(
+    'По одному слову в строке: слово — перевод. Тире с пробелами вокруг или табуляция.',
+  )
+  has('Строк: 1 из 300. Символов: 14 из 60 000.')
+  expect(inDialog().getByRole('button', { name: 'Отмена' })).toBeTruthy()
+  expect(importPrimary().textContent).toBe('Импортировать')
+  fireEvent.change(box, { target: { value: Array(301).fill('a').join('\n') } })
+  has('Импортируйте меньше строк за раз.')
+  fireEvent.change(box, { target: { value: 'apple - яблоко' } })
+  expect(flat(dialog())).not.toContain('Импортируйте меньше')
+
+  await send()
+  expect(flat(importPrimary())).toContain('Импорт…')
+  await act(async () => gate.release())
+  expect(importPrimary().textContent).toBe('Повторить попытку')
+  await send()
+  expect(flat(inDialog().getByRole('alert'))).toBe(
+    'Ничего не добавлено. Для этого курса нельзя добавлять слова: изучаемый язык должен отличаться от родного.',
+  )
+  await send()
+  expect(flat(inDialog().getByRole('alert'))).toBe(
+    'Ничего не добавлено: с этими словами словарь превысил бы лимит. Импортируйте меньше строк или удалите слова.',
+  )
+  await send()
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(pageMessages()).toEqual([
+    'Добавлено 1 слово. Ищите в разделе «Другие слова».',
+  ])
 })

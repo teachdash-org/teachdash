@@ -19,6 +19,7 @@ const BUSY_KEYS = [
   'studentLesson.sending',
   'header.loggingOut',
   'mailedLink.sending',
+  'vocabulary.import.submitting',
 ]
 
 const enLeaves = new Map(leaves(en))

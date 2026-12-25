@@ -14,6 +14,9 @@ export type StudentResult = {
   checkedAt: string | null
   comment: string | null
   commentedAt: string | null
+  attempts: number | null
+  maxAttempts: number | null
+  teacherOnly: boolean
   item: { type: string; title: string | null; payload: unknown }
 }
 
@@ -37,6 +40,12 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 const text = (value: unknown) => (typeof value === 'string' ? value : '')
 const textOrNull = (value: unknown) =>
   typeof value === 'string' ? value : null
+// A count the server sends: a positive integer, else nothing is shown.
+function toCount(value: unknown): number | null {
+  return typeof value === 'number' && Number.isInteger(value) && value > 0
+    ? value
+    : null
+}
 
 function toResult(raw: unknown): StudentResult {
   const entry = isRecord(raw) ? raw : {}
@@ -51,6 +60,9 @@ function toResult(raw: unknown): StudentResult {
     checkedAt: textOrNull(entry.checkedAt),
     comment: textOrNull(entry.comment),
     commentedAt: textOrNull(entry.commentedAt),
+    attempts: toCount(entry.attempts),
+    maxAttempts: toCount(entry.maxAttempts),
+    teacherOnly: entry.teacherOnly === true,
     item: {
       type: text(item.type),
       title: textOrNull(item.title),
