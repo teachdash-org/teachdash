@@ -179,7 +179,11 @@ test('[web-homework/R11-S1] The homework is listed in the order of the backend',
     ])
     expect(calls()).toHaveLength(1)
     // the whole text of each row is asserted above: no item or answer count (5, 3)
-    expect(main().querySelector('a, button, input, select, nav')).toBeNull()
+    for (const row of found) {
+      expect(within(row).getAllByRole('link')).toHaveLength(1)
+    }
+    expect(main().querySelectorAll('a')).toHaveLength(found.length)
+    expect(main().querySelector('button, input, select, nav')).toBeNull()
     view.unmount()
     fetchMock.mockReset()
   }
@@ -212,11 +216,14 @@ test('[web-homework/R11-S2] Each status has its icon and word', async () => {
   }
 })
 
-test('[web-homework/R11-S3] A homework without a title is called Untitled homework', async () => {
+test('[web-homework/R11-S3] A homework without a title is called by its created date', async () => {
   backend(list(homework({ title: null })))
   open()
   const [row] = await rows()
-  expect(row.textContent).toBe('Untitled homeworkBasic EnglishNew')
+  expect(row.textContent).toBe('Homework of March 9, 2026Basic EnglishNew')
+  expect(
+    within(row).getByRole('link', { name: 'Homework of March 9, 2026' }),
+  ).toBeTruthy()
 })
 
 test('[web-homework/R11-S4] The due date is shown as a long date, and only when there is one', async () => {
@@ -272,24 +279,39 @@ test('[web-homework/R11-S6] The due day itself is not overdue', async () => {
   }
 })
 
-test('[web-homework/R11-S8] A row is not a link', async () => {
-  backend(
-    list(
-      ...['new', 'on review', 'returned', 'completed'].map((status) =>
-        homework({ status }),
-      ),
-    ),
+test('[web-homework/R11-S8] A row holds one link, named by its title', async () => {
+  const entries = ['new', 'on review', 'returned', 'completed'].map((status) =>
+    homework({ status }),
   )
+  const opened = entries[2]
+  const detail = vi.fn(() =>
+    Response.json({
+      ...opened,
+      teacherName: 'Anna',
+      instruction: null,
+      sentAt: '2026-03-09T13:00:00Z',
+      reviewComment: null,
+      reviewCommentAt: null,
+      items: [],
+    }),
+  )
+  backend(list(...entries), { [`student/homework/${opened.id}`]: detail })
   open()
   const found = await rows()
-  for (const row of found) {
-    fireEvent.click(within(row).getByText('Week 1'))
-    expect(row.querySelector('a, button, [tabindex]')).toBeNull()
+  expect(found).toHaveLength(entries.length)
+  for (const [index, row] of found.entries()) {
+    const link = within(row).getByRole('link', { name: 'Week 1' })
+    expect(within(row).getAllByRole('link')).toHaveLength(1)
+    expect(link.getAttribute('href')).toBe(
+      `/student/homework/${entries[index].id}`,
+    )
+    expect(within(row).queryByRole('button')).toBeNull()
   }
-  // the page is still this one, loaded once
-  expect(await rows()).toHaveLength(4)
-  expect(screen.getByRole('heading', { name: en.rail.homework })).toBeTruthy()
-  expect(calls()).toHaveLength(1)
+
+  // the title opens its homework; the rest of the row is proven with layout (Playwright)
+  fireEvent.click(within(found[2]).getByRole('link'))
+  expect(await screen.findByText(en.homeworkPage.empty)).toBeTruthy()
+  expect(detail).toHaveBeenCalledTimes(1)
 })
 
 test('[web-homework/R11-S9] A student with no homework sees a text', async () => {
@@ -531,7 +553,7 @@ test('[web-homework/R12-S1] The list reads in Russian', async () => {
     within(found[0]).getByText('Просрочено. Срок: 20 марта 2026 г.'),
   ).toBeTruthy()
   expect(within(found[3]).getByText('Срок: 20 марта 2026 г.')).toBeTruthy()
-  expect(within(found[2]).getByText('Задание без названия')).toBeTruthy()
+  expect(within(found[2]).getByText('Задание от 9 марта 2026 г.')).toBeTruthy()
   for (const index of [0, 1, 3]) {
     expect(within(found[index]).getByText(title)).toBeTruthy()
   }

@@ -88,6 +88,85 @@ test.describe('west of UTC', () => {
     await expect(row).not.toContainText('March 19')
     await expect(row).not.toContainText('Overdue')
   })
+
+  test("[web-homework/R11-S16] The created date is the browser's local day", async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    // given a homework created at a time that is still March 9 in New York
+    await createTeacherAndLoginInUi(page, playwright, baseURL, 'Anna Smith')
+    await actAsStudent(page, (route) =>
+      route.fulfill({
+        json: [entry('1', { title: null, createdAt: '2026-03-10T02:00:00Z' })],
+      }),
+    )
+
+    // when
+    await page.goto('/student/homework')
+
+    // then
+    await expect(
+      page
+        .getByRole('list', { name: en.studentHomework.listLabel })
+        .getByRole('link'),
+    ).toHaveText('Homework of March 9, 2026')
+  })
+})
+
+// The homework page of the entry `id`, for the tests that open one.
+const answerHomework = (page: Page, id: string) =>
+  page.route(`**/api/student/homework/${id}`, (route) =>
+    route.fulfill({
+      json: {
+        ...entry(id),
+        courseId: '7',
+        teacherName: 'Anna',
+        instruction: null,
+        sentAt: null,
+        reviewComment: null,
+        reviewCommentAt: null,
+        items: [],
+      },
+    }),
+  )
+
+// The scenario R11-S8 is in Vitest; a press outside the title needs layout.
+test('a press anywhere on a homework row opens it', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  await createTeacherAndLoginInUi(page, playwright, baseURL, 'Anna Smith')
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await actAsStudent(page, (route) =>
+    route.fulfill({ json: [entry('1'), entry('2', { status: 'completed' })] }),
+  )
+  await answerHomework(page, '2')
+  const row = page
+    .getByRole('list', { name: en.studentHomework.listLabel })
+    .getByRole('listitem')
+    .nth(1)
+  const opened = page.getByRole('heading', { level: 1, name: 'Week 2' })
+
+  for (const target of ['course', 'title', 'badge', 'corner']) {
+    await page.goto('/student/homework')
+    const box = await stableBox(row)
+    const spot = {
+      course: row.getByText('Basic English'),
+      title: row.getByRole('link', { name: 'Week 2' }),
+      badge: row.getByText(en.homework.status.completed),
+    }[target]
+    const point = spot
+      ? await stableBox(spot).then((it) => ({
+          x: it.x + it.width / 2,
+          y: it.y + it.height / 2,
+        }))
+      : { x: box.x + box.width - 8, y: box.y + box.height - 8 }
+    await page.mouse.click(point.x, point.y)
+    await expect(page, target).toHaveURL(/\/student\/homework\/2$/)
+    await expect(opened, target).toBeVisible()
+  }
 })
 
 for (const [code, texts] of [
@@ -252,6 +331,7 @@ test('[web-homework/R12-S5] The page works by keyboard', async ({
       ? route.fulfill(failure)
       : route.fulfill({ json: [entry('1'), entry('2')] })
   })
+  await answerHomework(page, '2')
   const nav = page.getByRole('navigation', { name: en.rail.label })
   const bar = [
     nav.getByRole('link', { name: en.rail.home, exact: true }),
@@ -264,14 +344,52 @@ test('[web-homework/R12-S5] The page works by keyboard', async ({
   // plain Tab moves no focus in WebKit on macOS (links included)
   const tab = () => page.keyboard.press(tabKey(browserName))
 
-  // with the list shown, Tab from the h1 goes straight to the bar
+  // with the list shown, Tab from the h1 stops once on each row's link, then on the bar
   await page.goto('/student/homework')
-  await expect(page.getByRole('listitem').first()).toBeVisible()
+  const links = page
+    .getByRole('list', { name: en.studentHomework.listLabel })
+    .getByRole('link')
+  await expect(links).toHaveCount(2)
   await title.focus()
+  for (const link of await links.all()) {
+    await tab()
+    await expect(link).toBeFocused()
+    // the outline is drawn on the box that covers the row, inside its edges
+    const ring = await link.evaluate((node) => {
+      const style = getComputedStyle(node, '::after')
+      const row = node.closest('li')!.firstElementChild!
+      return {
+        style: style.outlineStyle,
+        width: style.outlineWidth,
+        offset: style.outlineOffset,
+        colour: style.outlineColor,
+        position: style.position,
+        box: [style.top, style.right, style.bottom, style.left],
+        row: getComputedStyle(row).position,
+      }
+    })
+    expect(ring).toMatchObject({
+      style: 'solid',
+      width: '2px',
+      offset: '-2px',
+      position: 'absolute',
+      box: ['0px', '0px', '0px', '0px'],
+      row: 'relative',
+    })
+    expect(ring.colour).not.toBe('rgba(0, 0, 0, 0)')
+  }
   for (const item of bar) {
     await tab()
     await expect(item).toBeFocused()
   }
+
+  // Enter on a row's link opens that homework
+  await links.nth(1).focus()
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/student\/homework\/2$/)
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Week 2' }),
+  ).toBeFocused()
 
   // with the load error, "Try again" comes first, outlined, and both keys retry
   fail = true

@@ -230,7 +230,6 @@
     "listLabel": "Your homework",
     "empty": "You have no homework yet. Your teacher gives it.",
     "loadFailed": "Your homework could not be loaded.",
-    "untitled": "Untitled homework",
     "due": "Due {{date}}",
     "overdue": "Overdue: was due {{date}}"
   },
