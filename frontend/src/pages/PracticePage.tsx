@@ -14,6 +14,7 @@ import {
   type PracticeBatch,
   type PracticeMode,
   type PracticePair,
+  type PracticeResult,
   type PracticeTask,
 } from '../api/vocabulary'
 import { FrameBanner } from '../ui/AppFrame'
@@ -21,6 +22,7 @@ import { BackLink } from '../ui/BackLink'
 import { ErrorWithRetry } from '../ui/ErrorWithRetry'
 import { focusUnmoved } from '../ui/focusUnmoved'
 import { Page, PageIntro } from '../ui/Page'
+import { StatusMessage } from '../ui/StatusMessage'
 import { Text } from '../ui/Text'
 import { TitleBar } from '../ui/TitleBar'
 import { PracticeQuestion } from './PracticeQuestion'
@@ -28,11 +30,20 @@ import { pairKey, PracticeStart, type StartFailure } from './PracticeStart'
 
 const DICTIONARY = '/student/vocabulary'
 
-// The batch being practised.
+// The batch being practised, or just practised.
 type Session = {
+  // Sets this session apart from an earlier one with the same tasks.
+  id: number
   mode: PracticeMode
   languages: LanguagePair
   tasks: PracticeTask[]
+  // The index of the shown task.
+  position: number
+  // The judged answers, in order, with what was asked.
+  answers: (PracticeResult & { task: PracticeTask })[]
+  // Tasks whose entry was deleted: they have no answer.
+  skipped: number
+  ended: boolean
 }
 
 export function PracticePage() {
@@ -46,6 +57,7 @@ export function PracticePage() {
   const startRetryButton = useRef<HTMLButtonElement>(null)
   const loadRetryButton = useRef<HTMLButtonElement>(null)
   const mounted = useRef(false)
+  const sessions = useRef(0)
 
   // Absent until the arrival request has succeeded.
   const [pairs, setPairs] = useState<PracticePair[]>()
@@ -57,6 +69,8 @@ export function PracticePage() {
   const [pending, setPending] = useState<'start' | 'retry'>()
   const [failure, setFailure] = useState<StartFailure>()
   const [session, setSession] = useState<Session>()
+  // The line that the task before this view was skipped.
+  const [skipLine, setSkipLine] = useState(false)
   // Where focus goes in the render that follows an answered request.
   const [focusAfter, setFocusAfter] = useState<{
     to: 'title' | 'type' | 'start' | 'retry' | 'loadRetry'
@@ -149,10 +163,16 @@ export function PracticePage() {
       setFailure(undefined)
       showPairs(batch, sent.languages)
       if (batch.languages && batch.tasks.length > 0) {
+        setSkipLine(false)
         setSession({
+          id: ++sessions.current,
           mode: sent.mode,
           languages: batch.languages,
           tasks: batch.tasks,
+          position: 0,
+          answers: [],
+          skipped: 0,
+          ended: false,
         })
       }
     } catch (error) {
@@ -170,6 +190,36 @@ export function PracticePage() {
       }
     }
   }
+
+  // The one end of a session, after the last task and on "End session". For now it leads back
+  // to the start view whatever was answered.
+  const endSession = (ended: Session) => {
+    title.current?.focus()
+    setSession({ ...ended, ended: true })
+  }
+
+  // To the task after the shown one; `gone` when the shown one was deleted.
+  const advance = (from: Session, gone: boolean) => {
+    const skipped = from.skipped + (gone ? 1 : 0)
+    setSkipLine(gone)
+    if (from.position + 1 < from.tasks.length) {
+      setSession({ ...from, position: from.position + 1, skipped })
+    } else {
+      endSession({ ...from, skipped })
+    }
+  }
+
+  // A choice is no longer possible: back to the start view, with no request.
+  const blockChoice = () => {
+    setSession(undefined)
+    setSkipLine(false)
+    setFailure(undefined)
+    setChooseBlocked(true)
+    setMode('TYPE')
+    setFocusAfter({ to: 'type' })
+  }
+
+  const running = session && !session.ended ? session : undefined
 
   return (
     <Page>
@@ -192,17 +242,36 @@ export function PracticePage() {
       />
       <PageIntro ref={intro}>
         <FrameBanner />
+        {/* Above every view and always there, so the line is announced when it comes. */}
+        <StatusMessage tone="neutral">
+          {skipLine ? t('vocabulary.practice.skipped') : null}
+        </StatusMessage>
       </PageIntro>
-      {session ? (
+      {running ? (
         <PracticeQuestion
-          task={session.tasks[0]}
-          number={1}
-          total={session.tasks.length}
-          lang={
-            session.mode === 'CHOOSE'
-              ? session.languages.sourceLanguage
-              : session.languages.translationLanguage
+          key={`${running.id}-${running.position}`}
+          task={running.tasks[running.position]}
+          number={running.position + 1}
+          total={running.tasks.length}
+          mode={running.mode}
+          languages={running.languages}
+          titleRef={title}
+          onAnswered={(result) =>
+            setSession({
+              ...running,
+              answers: [
+                ...running.answers,
+                { ...result, task: running.tasks[running.position] },
+              ],
+            })
           }
+          onNext={() => advance(running, false)}
+          onGone={() => advance(running, true)}
+          onChoiceImpossible={blockChoice}
+          onEnd={() => {
+            setSkipLine(false)
+            endSession(running)
+          }}
         />
       ) : loadError ? (
         <ErrorWithRetry

@@ -1,6 +1,14 @@
-import { expect, test, type Locator } from '@playwright/test'
+import {
+  expect,
+  test,
+  type Locator,
+  type Page,
+  type PlaywrightWorkerArgs,
+  type Route,
+} from '@playwright/test'
 import en from '../src/i18n/en.json' with { type: 'json' }
 import ru from '../src/i18n/ru.json' with { type: 'json' }
+import { tabKey } from './accounts'
 import { expectNoSideScroll, seedStudent } from './studentSetup'
 
 const PAIRS = [
@@ -110,5 +118,399 @@ test('[web-vocabulary/R6-S14] The start view fits a phone', async ({
       .boundingBox())!
     const box = (await start.boundingBox())!
     expect(box.y + box.height).toBeLessThanOrEqual(bar.y)
+  }
+})
+
+const EN_RU = {
+  sourceLanguage: 'en',
+  translationLanguage: 'ru',
+  total: 12,
+  learned: 0,
+}
+
+type Mode = 'CHOOSE' | 'TYPE'
+type Task = { entryId: string; prompt: string; options?: string[] }
+
+const OPTIONS = ['яблоко', 'груша', 'слива', 'инжир']
+const task = (mode: Mode, number: number): Task => ({
+  entryId: String(number),
+  prompt: `${mode === 'CHOOSE' ? 'word' : 'перевод'} ${number}`,
+  ...(mode === 'CHOOSE' ? { options: OPTIONS } : {}),
+})
+const tasks = (mode: Mode, count: number) =>
+  Array.from({ length: count }, (_, index) => task(mode, index + 1))
+
+// Answers the practice endpoints: a batch of `batch()` and, to every answer, `answer`.
+// The bodies of the answers are collected in `sent`.
+async function mockPractice(
+  page: Page,
+  batch: () => Task[],
+  answer: (route: Route) => Promise<void> = (route) =>
+    route.fulfill({
+      json: {
+        correct: true,
+        expected: 'яблоко',
+        streak: 1,
+        learned: false,
+      },
+    }),
+) {
+  const sent: unknown[] = []
+  await page.route('**/api/student/vocabulary/practice?*', (route) =>
+    route.fulfill({
+      json: {
+        mode: 'TYPE',
+        sourceLanguage: 'en',
+        translationLanguage: 'ru',
+        pairs: [EN_RU],
+        tasks: batch(),
+      },
+    }),
+  )
+  await page.route('**/api/student/vocabulary/*/practice', (route) => {
+    sent.push(route.request().postDataJSON())
+    return answer(route)
+  })
+  return sent
+}
+
+const serverError = (route: Route) =>
+  route.fulfill({
+    status: 500,
+    contentType: 'application/problem+json',
+    body: JSON.stringify({ status: 500, code: 'INTERNAL_ERROR' }),
+  })
+
+async function seed(
+  page: Page,
+  playwright: PlaywrightWorkerArgs['playwright'],
+  baseURL: string | undefined,
+) {
+  await seedStudent(page, playwright, baseURL, [], { targetLanguage: 'ru' })
+}
+
+async function start(page: Page, mode: Mode, copy = en) {
+  await page.goto('/student/vocabulary/practice')
+  await page
+    .getByRole('radio', {
+      name:
+        mode === 'CHOOSE'
+          ? copy.vocabulary.practice.choose
+          : copy.vocabulary.practice.type,
+    })
+    .check()
+  await page
+    .getByRole('button', { name: copy.vocabulary.practice.start })
+    .click()
+}
+
+const named = (page: Page, name: string) =>
+  page.getByRole('button', { name, exact: true })
+const input = (page: Page, copy = en) =>
+  page.getByRole('textbox', { name: copy.vocabulary.practice.answer })
+const next = (page: Page, copy = en) =>
+  named(page, copy.vocabulary.practice.next)
+const progress = (page: Page, number: number, total: number) =>
+  page.getByText(`${number} of ${total}`, { exact: true })
+
+// Repeats of a key that is already down; each `down` of a held key is a repeat.
+async function repeat(page: Page, key: string) {
+  for (let times = 0; times < 4; times++) await page.keyboard.down(key)
+}
+
+test('[web-vocabulary/R7-S1] A choose-the-translation task shows digits to those with keys', async ({
+  page,
+  playwright,
+  baseURL,
+  isMobile,
+}) => {
+  await seed(page, playwright, baseURL)
+  await mockPractice(page, () => tasks('CHOOSE', 2))
+  await start(page, 'CHOOSE')
+
+  await expect(page.getByRole('group', { name: 'word 1' })).toBeFocused()
+  for (const [index, option] of OPTIONS.entries()) {
+    const digit = named(page, option).getByText(String(index + 1), {
+      exact: true,
+    })
+    if (isMobile) await expect(digit).toBeHidden()
+    else await expect(digit).toBeVisible()
+  }
+})
+
+test('[web-vocabulary/R7-S3] Enter held on an option sends one answer', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  await seed(page, playwright, baseURL)
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  const sent = await mockPractice(
+    page,
+    () => tasks('CHOOSE', 2),
+    async (route) => {
+      await held
+      await route.fulfill({
+        json: { correct: true, expected: 'груша', streak: 1, learned: false },
+      })
+    },
+  )
+  await start(page, 'CHOOSE')
+
+  // the width of the button stays while it waits
+  const option = named(page, 'груша')
+  const idle = (await option.boundingBox())!
+  await option.focus()
+  await page.keyboard.down('Enter')
+  const busy = page.locator('button[aria-busy="true"]')
+  await expect(busy).toContainText(en.vocabulary.practice.checking)
+  await repeat(page, 'Enter')
+  const box = (await busy.boundingBox())!
+  expect(box.width).toBeCloseTo(idle.width, 0)
+  expect(box.height).toBeCloseTo(idle.height, 0)
+
+  release()
+  await expect(next(page)).toBeFocused()
+  await repeat(page, 'Enter')
+  await page.keyboard.up('Enter')
+  await expect(progress(page, 1, 2)).toBeVisible()
+  expect(sent).toEqual([{ mode: 'CHOOSE', answer: 'груша' }])
+})
+
+test('[web-vocabulary/R7-S5] Enter in the input sends the typed answer', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  await seed(page, playwright, baseURL)
+  const sent = await mockPractice(page, () => tasks('TYPE', 2))
+  await start(page, 'TYPE')
+
+  await input(page).fill('  apple ')
+  await input(page).press('Enter')
+
+  await expect(next(page)).toBeFocused()
+  await expect(input(page)).toHaveValue('  apple ')
+  expect(sent).toEqual([{ mode: 'TYPE', answer: '  apple ' }])
+})
+
+test('[web-vocabulary/R7-S6] A held Enter does not skip the feedback', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  await seed(page, playwright, baseURL)
+  await mockPractice(page, () => tasks('TYPE', 3))
+  await start(page, 'TYPE')
+
+  // Enter held from the input until "Next" has the focus, and on
+  await input(page).fill('apple')
+  await page.keyboard.down('Enter')
+  await expect(next(page)).toBeFocused()
+  await repeat(page, 'Enter')
+  await page.keyboard.up('Enter')
+  await expect(progress(page, 1, 3)).toBeVisible()
+  await expect(next(page)).toBeFocused()
+
+  // and a held Space presses "Next" once
+  await page.keyboard.down('Space')
+  await repeat(page, 'Space')
+  await page.keyboard.up('Space')
+  await expect(progress(page, 2, 3)).toBeVisible()
+  await expect(input(page)).toBeFocused()
+  await expect(progress(page, 3, 3)).toBeHidden()
+})
+
+test('[web-vocabulary/R7-S21] A key held on Next or Start does not answer the next task', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  await seed(page, playwright, baseURL)
+  const sent = await mockPractice(page, () => tasks('TYPE', 2))
+  const empty = page.getByText(en.vocabulary.practice.typeWord)
+
+  // from "Start"
+  await page.goto('/student/vocabulary/practice')
+  await page.getByRole('radio', { name: en.vocabulary.practice.type }).check()
+  await named(page, en.vocabulary.practice.start).focus()
+  await page.keyboard.down('Enter')
+  await expect(input(page)).toBeFocused()
+  await repeat(page, 'Enter')
+  await page.keyboard.up('Enter')
+  await expect(empty).toBeHidden()
+  await expect(input(page)).toHaveValue('')
+  expect(sent).toHaveLength(0)
+
+  // and from "Next"
+  await input(page).fill('apple')
+  await input(page).press('Enter')
+  await expect(next(page)).toBeFocused()
+  await page.keyboard.down('Enter')
+  await expect(progress(page, 2, 2)).toBeVisible()
+  await expect(input(page)).toBeFocused()
+  await repeat(page, 'Enter')
+  await page.keyboard.up('Enter')
+  await expect(empty).toBeHidden()
+  await expect(input(page)).toHaveValue('')
+  expect(sent).toHaveLength(1)
+})
+
+test('[web-vocabulary/R7-S22] A key held on Try again sends one retry', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  await seed(page, playwright, baseURL)
+  for (const mode of ['CHOOSE', 'TYPE'] as const) {
+    for (const key of ['Enter', 'Space']) {
+      await page.unrouteAll({ behavior: 'wait' })
+      const posts = await mockPractice(page, () => tasks(mode, 1), serverError)
+      await start(page, mode)
+      if (mode === 'CHOOSE') await named(page, 'груша').click()
+      else {
+        await input(page).fill('apple')
+        await input(page).press('Enter')
+      }
+      const retry = named(page, en.ui.tryAgain)
+      await expect(retry).toBeFocused()
+
+      await page.keyboard.down(key)
+      if (key === 'Enter') {
+        // the retry fails at once and the button has the focus again
+        await expect.poll(() => posts.length).toBe(2)
+        await expect(retry).toBeFocused()
+      }
+      await repeat(page, key)
+      await page.keyboard.up(key)
+      await expect.poll(() => posts.length).toBe(2)
+      await expect(retry).toBeFocused()
+      // nothing more follows
+      await page.waitForLoadState('networkidle')
+      expect(posts, `${mode} ${key}`).toHaveLength(2)
+    }
+  }
+})
+
+test('[web-vocabulary/R7-S10] Tab reaches the options, and Enter and Space press them', async ({
+  page,
+  playwright,
+  baseURL,
+  browserName,
+}) => {
+  await seed(page, playwright, baseURL)
+  const sent = await mockPractice(page, () => tasks('CHOOSE', 2))
+  await start(page, 'CHOOSE')
+  const tab = tabKey(browserName)
+
+  await expect(page.getByRole('group', { name: 'word 1' })).toBeFocused()
+  for (const option of OPTIONS) {
+    await page.keyboard.press(tab)
+    await expect(named(page, option)).toBeFocused()
+  }
+  await page.keyboard.press('Enter')
+  await expect(next(page)).toBeFocused()
+  await next(page).click()
+  await expect(page.getByRole('group', { name: 'word 2' })).toBeFocused()
+  await page.keyboard.press(tab)
+  await page.keyboard.press('Space')
+  await expect(next(page)).toBeFocused()
+  expect(sent).toEqual([
+    { mode: 'CHOOSE', answer: 'инжир' },
+    { mode: 'CHOOSE', answer: 'яблоко' },
+  ])
+})
+
+const LONG_WORD = 'a'.repeat(200)
+const SPACED_WORD = 'word '.repeat(40).trim()
+const LONG_OPTION = 'я'.repeat(500)
+const SPACED_OPTION = 'слово '.repeat(83).trim()
+
+test('[web-vocabulary/R7-S20] A task with long texts fits a phone', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  await seed(page, playwright, baseURL)
+  await page.setViewportSize({ width: 360, height: 640 })
+  const options = [LONG_OPTION, SPACED_OPTION, 'груша', 'слива']
+
+  for (const copy of [en, ru]) {
+    await page.evaluate(
+      (code) => localStorage.setItem('teachdash.lang', code),
+      copy === ru ? 'ru' : 'en',
+    )
+    for (const [prompt, mode] of [
+      [LONG_WORD, 'CHOOSE'],
+      [SPACED_WORD, 'CHOOSE'],
+      [LONG_WORD, 'TYPE'],
+      [SPACED_WORD, 'TYPE'],
+    ] as const) {
+      await page.unrouteAll({ behavior: 'wait' })
+      await mockPractice(
+        page,
+        () => [{ entryId: '1', prompt, options }],
+        (route) =>
+          route.fulfill({
+            json: {
+              correct: false,
+              expected: mode === 'CHOOSE' ? LONG_OPTION : LONG_WORD,
+              streak: 0,
+              learned: true,
+            },
+          }),
+      )
+      await start(page, mode, copy)
+      const where = `${copy === ru ? 'ru' : 'en'} ${mode} ${prompt.slice(0, 6)}`
+      const main = page.getByRole('main')
+      await expectWhole(main.getByText(prompt, { exact: true }).first(), where)
+
+      if (mode === 'CHOOSE') {
+        const buttons = page.getByRole('group').getByRole('button')
+        await expect(buttons).toHaveCount(4)
+        const boxes = await buttons.evaluateAll((all) =>
+          all.map((each) => {
+            const box = each.getBoundingClientRect()
+            return { left: box.left, width: box.width }
+          }),
+        )
+        expect(new Set(boxes.map((box) => box.left)).size, where).toBe(1)
+        expect(new Set(boxes.map((box) => box.width)).size, where).toBe(1)
+        for (const option of options) {
+          await expectWhole(buttons.getByText(option, { exact: true }), where)
+        }
+        await expectNoSideScroll(page, `${where} question`)
+        await buttons.first().click()
+        for (const option of options) {
+          await expectWhole(
+            page.getByRole('listitem').getByText(option, { exact: true }),
+            where,
+          )
+        }
+      } else {
+        const check = named(page, copy.vocabulary.practice.check)
+        expect((await check.boundingBox())!.width, where).toBeCloseTo(
+          (await input(page, copy).boundingBox())!.width,
+          0,
+        )
+        await expectNoSideScroll(page, `${where} question`)
+        await input(page, copy).fill(LONG_WORD)
+        await check.click()
+      }
+
+      const forward = next(page, copy)
+      await expect(forward).toBeFocused()
+      const column = (await main.boundingBox())!
+      expect((await forward.boundingBox())!.width, where).toBeGreaterThan(
+        column.width - 40,
+      )
+      const expected = mode === 'CHOOSE' ? LONG_OPTION : LONG_WORD
+      await expectWhole(
+        page.getByRole('status').getByText(expected, { exact: true }),
+        `${where} expected`,
+      )
+      await expectNoSideScroll(page, `${where} feedback`)
+    }
   }
 })

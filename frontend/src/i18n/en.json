@@ -304,7 +304,16 @@
       "allLearned": "All words learned.",
       "chooseHint": "Add at least 4 words with different translations",
       "loadFailed": "Your practice could not be loaded.",
-      "progress": "{{n}} of {{total}}"
+      "progress": "{{n}} of {{total}}",
+      "answer": "Your answer",
+      "check": "Check",
+      "checking": "Checking…",
+      "typeWord": "Type the word.",
+      "expected": "Expected: {{word}}",
+      "learnedNow": "Learned!",
+      "next": "Next",
+      "end": "End session",
+      "skipped": "This word was deleted, so it was skipped."
     },
     "learned": "Learned",
     "learnedProgress": "{{n}} of 3",

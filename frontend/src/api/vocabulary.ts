@@ -237,3 +237,28 @@ export async function getPracticeBatch({
     tasks,
   }
 }
+
+// What the backend says about one answer.
+export type PracticeResult = Practice & { correct: boolean; expected: string }
+
+// Stores one answer, as given. A 200 that is not a result throws, like a failed request.
+export async function answerPractice(
+  entryId: string,
+  { mode, answer }: { mode: PracticeMode; answer: string },
+): Promise<PracticeResult> {
+  const response = await apiRequest(
+    `student/vocabulary/${encodeURIComponent(entryId)}/practice`,
+    { method: 'POST', body: { mode, answer } },
+  )
+  const body = (await response.json()) as Record<string, unknown> | null
+  const { correct, expected, streak, learned } = body ?? {}
+  if (
+    typeof correct !== 'boolean' ||
+    typeof expected !== 'string' ||
+    typeof streak !== 'number' ||
+    typeof learned !== 'boolean'
+  ) {
+    throw new Error('Response is not a practice result')
+  }
+  return { correct, expected, streak, learned }
+}

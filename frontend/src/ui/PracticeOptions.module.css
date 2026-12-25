@@ -1,0 +1,102 @@
+.options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-button-gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The buttons are rows of one column: the text starts at their edge and wraps. */
+.options button {
+  justify-content: flex-start;
+  padding-block: var(--space-inline);
+  text-align: start;
+}
+
+.options button > span {
+  flex: 1;
+  min-inline-size: 0;
+  justify-items: stretch;
+}
+
+.option {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-inline);
+  min-inline-size: 0;
+}
+
+.text {
+  flex: 1;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The key that presses the option, for those who have keys. */
+.digit {
+  display: none;
+  color: var(--color-text-muted);
+  font-weight: var(--weight-regular);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (hover: hover) {
+  .digit {
+    display: inline;
+  }
+}
+
+/* Kept empty until the answer, so the text wraps the same before and after it. */
+.mark {
+  display: flex;
+  flex: none;
+  inline-size: var(--icon-size);
+}
+
+/* A judged option: the box of the button it replaces, with the edge of what is not operated. */
+.item {
+  display: flex;
+  box-sizing: border-box;
+  align-items: center;
+  min-block-size: var(--control-height);
+  padding: var(--space-inline) var(--space-group);
+  border: var(--border-width) solid var(--color-divider);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  font-weight: var(--weight-strong);
+  line-height: var(--line-height-tight);
+}
+
+.right,
+.wrong {
+  outline: var(--border-width-strong) solid;
+  outline-offset: calc(-1 * var(--border-width-strong));
+}
+
+.right {
+  outline-color: var(--color-success-text);
+}
+
+.right .mark {
+  color: var(--color-success-text);
+}
+
+.wrong {
+  outline-color: var(--color-danger-text);
+}
+
+.wrong .mark {
+  color: var(--color-danger-text);
+}
+
+.hidden {
+  position: absolute;
+  inline-size: var(--size-visually-hidden);
+  block-size: var(--size-visually-hidden);
+  margin: calc(-1 * var(--size-visually-hidden));
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

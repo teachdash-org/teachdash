@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import {
+  answerPractice,
   createVocabularyEntry,
   deleteVocabularyEntry,
   getPracticeBatch,
@@ -213,4 +214,20 @@ test.each<[string, unknown]>([
   fetchMock.mockResolvedValueOnce(Response.json(body))
 
   await expect(getPracticeBatch({ mode: 'CHOOSE' })).rejects.toThrow()
+})
+
+const RESULT = { correct: false, expected: 'a', streak: 0, learned: false }
+
+test.each<[string, unknown]>([
+  ['null', null],
+  ['no correct', { ...RESULT, correct: undefined }],
+  ['no learned', { ...RESULT, learned: 'no' }],
+  ['no expected', { ...RESULT, expected: null }],
+  ['no streak', { ...RESULT, streak: undefined }],
+])('[web-vocabulary/R7-S11] answerPractice rejects %s', async (_n, body) => {
+  fetchMock.mockResolvedValueOnce(Response.json(body))
+
+  await expect(
+    answerPractice('1', { mode: 'TYPE', answer: 'a' }),
+  ).rejects.toThrow()
 })
