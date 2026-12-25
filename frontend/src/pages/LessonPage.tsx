@@ -9,6 +9,7 @@ import {
   type MouseEvent,
   type RefObject,
 } from 'react'
+import i18next from 'i18next'
 import { useTranslation } from 'react-i18next'
 import {
   useLocation,
@@ -91,6 +92,7 @@ import { normaliseTitle, useItemDraft } from './useItemDraft'
 import { useItems, type PartItems } from './useItems'
 import {
   hintToSend,
+  holdsSent,
   useItemSettings,
   type SettingsField,
 } from './useItemSettings'
@@ -167,6 +169,21 @@ type ShownItem = {
   total: number
   // Set for a draft: its gone state keeps the draft head and the draft preview line (D30).
   draftNumber?: number
+}
+
+// The message (an i18n key) under a settings field whose call failed (R25): the code of a 400
+// for that field, else the generic text.
+function settingsErrorKey(field: SettingsField, failure: unknown): string {
+  const code =
+    failure instanceof ApiError && failure.status === 400
+      ? failure.fieldErrors.find(
+          (entry) => entry.field === (field === 'hint' ? 'text' : field),
+        )?.code
+      : undefined
+  if (field === 'hint' && code === 'TOO_LONG') return 'items.answering.tooLong'
+  return code && i18next.exists(`fieldErrors.${code}`)
+    ? `fieldErrors.${code}`
+    : 'errors.generic'
 }
 
 // A lesson the backend created, placed by the position it returned; a copy the list already
@@ -2311,8 +2328,12 @@ function LessonView({
   // A guarded way out of the open item (a row press, "Add item", the phone back button): asks
   // while it has unsaved changes, also in the gone state (R8-S19), else leaves at once. Until a
   // Save answers 200 the changes stay unsaved, so a leave during a Save asks too (M25).
-  // A draft counts as unsaved until its first Save answers 201 (R16-S11).
-  const leaveGuarded = itemDraft?.unsaved === true || savingItem === 'new'
+  // A draft counts as unsaved until its first Save answers 201 (R16-S11). Typed settings of
+  // the item count as its changes do (R25-S31).
+  const leaveGuarded =
+    itemDraft?.unsaved === true ||
+    itemSettings?.unsaved === true ||
+    savingItem === 'new'
   function leaveItem(proceed: () => void, opener: HTMLElement | null) {
     if (leaveGuarded) ask(proceed, opener)
     else proceed()
@@ -2621,12 +2642,14 @@ function LessonView({
   }
 
   // Whether the open item `itemId` takes the gone state when it is found gone: it has unsaved
-  // changes, or already shows that state (M27, M33).
+  // changes, typed settings included, or already shows that state (M27, M33).
   function keepsGone(itemId: string) {
     const draft = latestDraft.current
     return (
       latestGone.current?.itemId === itemId ||
       (draft?.itemId === itemId && draft.unsaved) ||
+      (latestSettings.current?.itemId === itemId &&
+        latestSettings.current.unsaved) ||
       (itemId === 'new' &&
         (firstSave.current !== undefined ||
           (lastDraft.current?.itemId === 'new' && lastDraft.current.unsaved)))
@@ -3016,8 +3039,10 @@ function LessonView({
   // The save of the number of attempts and the hint (web-content-items R25), under the one item
   // guard: with no guard nothing is sent or changed. Only changed fields are sent, the values
   // those of the press, the limit first. Each answer updates the row and, while its item is
-  // open, its field. A call with no known outcome leaves its field unsaved until a later list
-  // or answer says what is stored.
+  // open, its field. A refused field keeps what is typed and shows why. After a call with no
+  // known outcome the part's list is read once, under the same guard, to learn what is stored;
+  // when that read fails too the field stays unsaved until a later list or answer says it.
+  // After a 404 the item is gone; after a 401 the session-ended flow runs.
   async function onSettingsSave(form: HTMLFormElement) {
     if (selection?.kind !== 'found' || itemSettings === undefined) return
     const settings = itemSettings
@@ -3053,13 +3078,20 @@ function LessonView({
       announce(t('items.answering.tooLong'))
       return
     }
+    // The rows as they are now: a gone item's neighbour is read from them.
+    const shown = items.of(partId)
+    const order =
+      shown?.status === 'ready' ? shown.items.map((row) => row.id) : []
     const run = { itemId: item.id, left: false }
     settingsRun.current = run
     settings.markSent(fields)
     settingsFields.rememberFocus(form)
     setSavingSettings(item.id)
-    // The fields whose call had no known outcome: they stay sent until every call has ended.
+    // The fields whose call had no known outcome: they stay sent until every call, and the list
+    // read, has ended.
     const unknown: SettingsField[] = []
+    const failures: Partial<Record<SettingsField, unknown>> = {}
+    let refused: 401 | 404 | undefined
     let saved = 0
     for (const field of fields) {
       if (run.left || latestGone.current?.itemId === run.itemId) break
@@ -3088,18 +3120,90 @@ function LessonView({
         continue
       }
       const status = failure instanceof ApiError ? failure.status : undefined
+      // The session has ended, or the item is gone: nothing more is sent or read.
+      if (status === 401 || status === 404) {
+        refused = status
+        break
+      }
+      failures[field] = failure
+      // No answer, a server error or an unreadable 200: it may or may not be stored.
       if (status === undefined || status >= 500) unknown.push(field)
-      // The session has ended, or the item is gone: nothing more is sent.
-      if (status === 401 || status === 404) break
+    }
+    const over = () => !mounted.current || notFoundShown.current
+    // The list read found the item, or its part, gone.
+    let gone = false
+    let listed: Item | undefined
+    if (unknown.length > 0 && refused === undefined && !over()) {
+      const list = await items.relist(
+        partId,
+        (rows) => {
+          if (notFoundShown.current) return false
+          if (rows.some((row) => row.id === item.id)) return true
+          gone = true
+          takeGoneItem(
+            partId,
+            item.id,
+            nextSurviving(order, item.id, (id) =>
+              rows.some((row) => row.id === id),
+            ),
+          )
+          return 'gone'
+        },
+        true,
+      )
+      // A read that failed, or that a newer one dropped, says nothing.
+      if (Array.isArray(list)) {
+        listed = list.find((row) => row.id === item.id)
+      } else if (list === 'notFound' && !over()) {
+        gone = await reloadPartsFor(partId)
+      }
+    }
+    for (const field of unknown) {
+      if (run.left) break
+      if (!listed) {
+        settings.markUnknown(field)
+        continue
+      }
+      settings.settle(field, listed, pressed[field])
+      if (holdsSent(field, listed, pressed[field])) {
+        saved += 1
+        delete failures[field]
+      }
     }
     release()
     if (settingsRun.current === run) settingsRun.current = undefined
     if (!mounted.current) return
-    if (!run.left) unknown.forEach(settings.markUnknown)
     // Refused or never sent; a field settled or unknown above is not marked as sent any more.
     fields.forEach(settings.release)
     setSavingSettings(undefined)
-    if (notFoundShown.current || run.left || !isOpen(run.itemId)) return
+    if (notFoundShown.current) return
+    // Left and not open again, and gone: its row goes, as after a Save.
+    if (refused === 404 && !isOpen(run.itemId)) {
+      removeLeftRow(partId, run.itemId)
+      return
+    }
+    if (run.left || !isOpen(run.itemId)) return
+    if (refused === 404) {
+      enterGone(run.itemId, partId, 'path')
+      return
+    }
+    if (refused === 401 || gone || latestGone.current?.itemId === run.itemId) {
+      return
+    }
+    const errors: Partial<Record<SettingsField, string>> = {}
+    for (const field of fields) {
+      if (field in failures) {
+        errors[field] = settingsErrorKey(field, failures[field])
+      }
+    }
+    const firstError = errors.maxAttempts ?? errors.hint
+    if (firstError) {
+      // `show` focuses the first field with an error, so nothing returns to the button.
+      setSettingsErrorsOf(item.id)
+      settingsFields.show(errors)
+      announce(t(firstError))
+      return
+    }
     settingsFields.endRequest()
     if (saved !== fields.length) return
     // "Saved" only if no field is unsaved once the answers have rendered.

@@ -75,6 +75,18 @@ function fieldChanged(state: SettingsState, field: SettingsField): boolean {
     : state.maxAttempts.typed !== state.maxAttempts.base
 }
 
+// Whether `item` holds what the call for `field` sent, `pressed` being the field's typed value
+// at the press.
+export function holdsSent<F extends SettingsField>(
+  field: F,
+  item: Item,
+  pressed: Typed[F],
+): boolean {
+  if (field === 'maxAttempts') return item.maxAttempts === pressed
+  const sent = hintToSend(pressed as string)
+  return comparable(item.hint) === comparable(sent)
+}
+
 function typedOf<F extends SettingsField>(field: F, stored: Item[F]): Typed[F] {
   return (field === 'hint' ? (stored ?? '') : stored) as Typed[F]
 }
@@ -177,20 +189,15 @@ export function useItemSettings(
     settle: (field, from, pressed) =>
       update((state) => {
         const value = from[field]
-        const sent =
-          field === 'hint' ? hintToSend(pressed as string) : (pressed as number)
-        const holdsSent =
-          field === 'hint'
-            ? comparable(value as string | null) ===
-              comparable(sent as string | null)
-            : value === sent
         const typed = state[field].typed
         return {
           ...state,
           [field]: {
             base: value,
             typed:
-              holdsSent && typed === pressed ? typedOf(field, value) : typed,
+              holdsSent(field, from, pressed) && typed === pressed
+                ? typedOf(field, value)
+                : typed,
           },
         }
       }),

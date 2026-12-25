@@ -12,7 +12,7 @@ Frontend only: no "Failing tests" section and no test review task. Each task gro
 
 - [x] 2.1 `ui/ItemSettingsForm.tsx`, the left-column wrapper in `ui/EditorPane.tsx` (not `keepFieldClear`), copy in `en.json` and `ru.json` (design decisions 9 and 11; the two preview keys `attempt` and `showHint` come with 5.1). Verify: Vitest R25-S1 to S7.
 - [x] 2.2 The save handler, note, announcement, busy state and focus (design decisions 5 to 7). Verify: Vitest R25-S9 to S16, S18 to S20, S32 (its success runs), S33.
-- [ ] 2.3 Errors, partial failure, the list read and the unknown outcome. Verify: Vitest R25-S17, S21 to S31, S32 (the failure runs, which need the field errors), S34.
+- [x] 2.3 Errors, partial failure, the list read and the unknown outcome. Verify: Vitest R25-S17, S21 to S31, S32 (the failure runs, which need the field errors), S34.
 ## 3. Existing tests and the first e2e (frontend)
 
 - [ ] 3.1 The existing Vitest and e2e tests of design.md "Existing tests that change" (Tab and element lists, locators), `items.spec.ts` R8-S1 and `itemsPhone.spec.ts` R8-S33 extended. Verify: all of Vitest and the changed e2e files pass; R8-S1 in `en` and `ru`, R8-S33 on phone-chrome.

@@ -20,6 +20,23 @@ import { statusTexts } from '../test-status'
 // fields, its two calls, the note, the button and focus. Every held request is released by
 // the test.
 
+// A list read a newer one dropped answers 'stale': no request the page lets through while it
+// holds the guard can cause it, so the hook's answer is replaced here.
+const listReads = vi.hoisted(() => ({ stale: false }))
+
+vi.mock('./useItems', async (importActual) => {
+  const actual = await importActual<typeof import('./useItems')>()
+  return {
+    ...actual,
+    useItems: (...args: Parameters<typeof actual.useItems>) => {
+      const api = actual.useItems(...args)
+      const relist: typeof api.relist = async (...request) =>
+        listReads.stale ? 'stale' : api.relist(...request)
+      return { ...api, relist }
+    },
+  }
+})
+
 vi.mock('../ui/overlayPosition', async (importActual) => ({
   ...(await importActual<typeof import('../ui/overlayPosition')>()),
   watchOverlayPosition: () => () => {},
@@ -55,6 +72,7 @@ beforeEach(async () => {
     }) as unknown as MediaQueryList
   Element.prototype.scrollIntoView = vi.fn()
   window.scrollTo = vi.fn()
+  listReads.stale = false
   reset()
 })
 
@@ -241,7 +259,7 @@ const titleField = () =>
   within(pane()).getByRole('textbox', { name: en.items.editor.titleLabel })
 
 async function open(id = 'i1') {
-  render(
+  const view = render(
     <MemoryRouter
       initialEntries={[`/teacher/courses/c1/lessons/l1?item=${id}`]}
     >
@@ -249,6 +267,7 @@ async function open(id = 'i1') {
     </MemoryRouter>,
   )
   await screen.findByRole('textbox', { name: copy.hint })
+  return view
 }
 
 const type = (value: string) => fireEvent.change(hint(), { target: { value } })
@@ -667,7 +686,8 @@ test('[web-content-items/R25-S19] A refused call is not shown as saved and leave
   expect(writes()).toHaveLength(2)
   expect(limit().value).toBe('3')
   expect(noteText()).toBe(note.unsaved)
-  expect(statusTexts()).toEqual([])
+  // The refusal is said; that anything was saved is not.
+  expect(statusTexts()).toEqual([en.errors.generic])
   expect(button().disabled).toBe(false)
   await press()
   expect(writes().slice(2)).toEqual([{ call: LIMIT, body: { maxAttempts: 3 } }])
@@ -816,4 +836,537 @@ test('[web-content-items/R8-S19] A gone item keeps the settings fields with no b
   expect(form().textContent).not.toContain(note.unsaved)
   await act(async () => fireEvent.submit(form()))
   expect(writes()).toHaveLength(1)
+})
+
+const generic = en.errors.generic
+const invalid = en.fieldErrors.INVALID_FORMAT
+const refused =
+  (field: string, code = 'INVALID_FORMAT'): Route =>
+  () =>
+    new Response(
+      JSON.stringify({
+        status: 400,
+        code: 'VALIDATION_FAILED',
+        errors: [{ field, code }],
+      }),
+      { status: 400, headers: { 'Content-Type': 'application/problem+json' } },
+    )
+const broken: Route = () => problem(500, 'INTERNAL_ERROR')
+const offline: Route = () => Promise.reject(new TypeError('Failed to fetch'))
+const LIST = `GET ${ITEMS}`
+
+const listRequests = () =>
+  (fetchMock.mock.calls as [string, RequestInit | undefined][]).filter(
+    ([url, init]) =>
+      url === `/api/${ITEMS}` && (init?.method ?? 'GET') === 'GET',
+  ).length
+
+// The message under a field, with the field marked invalid and described by it.
+function errorOf(field: HTMLElement) {
+  if (field.getAttribute('aria-invalid') !== 'true') return null
+  const [first] = field.getAttribute('aria-describedby')!.split(' ')
+  return document.getElementById(first)!.textContent
+}
+
+const goneMessage = en.items.editor.gone.message
+const closeItem = () =>
+  within(pane()).getByRole('button', { name: en.items.editor.gone.close })
+
+// Another item can be saved: the page's guard is free.
+async function expectGuardFree() {
+  const before = writes().length
+  await act(async () => fireEvent.click(rowOf('i2')))
+  const discard = screen.queryByRole('button', {
+    name: en.items.discard.confirm,
+  })
+  if (discard) await act(async () => fireEvent.click(discard))
+  type('Free')
+  await press()
+  expect(writes().slice(before)).toEqual([
+    { call: `PUT ${ITEMS}/i2/hint`, body: { text: 'Free' } },
+  ])
+}
+
+function withSecondItem(settings: Partial<Stored> = {}) {
+  items = [stored('gap-fill', settings), stored('theory', {}, 'i2')]
+  routes[`PUT ${ITEMS}/i2/hint`] = store('i2')
+}
+
+test.each(['a\u0000b', 'a\ud800'])(
+  '[web-content-items/R25-S17] A hint refused for its characters %j stays',
+  async (text) => {
+    routes[HINT] = refused('text')
+    await open()
+    type(text)
+    await press()
+    expect(writes()).toEqual([{ call: HINT, body: { text } }])
+    expect(errorOf(hint())).toBe(invalid)
+    expect(document.activeElement).toBe(hint())
+    expect(hint().value).toBe(text)
+    expect(noteText()).toBe(note.unsaved)
+  },
+)
+
+test('[web-content-items/R25-S21] The limit is refused and the hint is saved', async () => {
+  withSecondItem()
+  routes[LIMIT] = refused('maxAttempts')
+  await open()
+  choose('3')
+  type('Look')
+  await press()
+  expect(writes()).toEqual([
+    { call: LIMIT, body: { maxAttempts: 3 } },
+    { call: HINT, body: { text: 'Look' } },
+  ])
+  expect(errorOf(limit())).toBe(invalid)
+  expect(errorOf(hint())).toBeNull()
+  expect(document.activeElement).toBe(limit())
+  expect(limit().value).toBe('3')
+  expect(find('i1').hint).toBe('Look')
+  expect(noteText()).toBe(note.unsaved)
+  expect(statusTexts()).toEqual([invalid])
+  expect(listRequests()).toBe(1)
+  await press()
+  expect(writes().slice(2)).toEqual([{ call: LIMIT, body: { maxAttempts: 3 } }])
+  await expectGuardFree()
+})
+
+test('[web-content-items/R25-S22] The limit is saved and the hint is refused', async () => {
+  routes[HINT] = refused('text', 'TOO_LONG')
+  await open()
+  choose('3')
+  type('Look')
+  await press()
+  expect(limit().value).toBe('3')
+  expect(errorOf(limit())).toBeNull()
+  expect(errorOf(hint())).toBe(copy.tooLong)
+  expect(document.activeElement).toBe(hint())
+  expect(hint().value).toBe('Look')
+  expect(noteText()).toBe(note.unsaved)
+  expect(statusTexts()).toEqual([copy.tooLong])
+  await press()
+  expect(writes().slice(2)).toEqual([{ call: HINT, body: { text: 'Look' } }])
+})
+
+test('[web-content-items/R25-S23] Both calls fail', async () => {
+  withSecondItem()
+  routes[LIMIT] = () => problem(429, 'RATE_LIMITED')
+  routes[HINT] = () => problem(429, 'RATE_LIMITED')
+  await open()
+  choose('3')
+  type('Look')
+  await press()
+  expect(errorOf(limit())).toBe(generic)
+  expect(errorOf(hint())).toBe(generic)
+  expect(document.activeElement).toBe(limit())
+  expect(statusTexts()).toEqual([generic])
+  expect(limit().value).toBe('3')
+  expect(hint().value).toBe('Look')
+  expect(noteText()).toBe(note.unsaved)
+  expect(listRequests()).toBe(1)
+  const again = held(() => problem(429, 'RATE_LIMITED'))
+  routes[LIMIT] = again.route
+  await press()
+  expect(errorOf(limit())).toBeNull()
+  expect(errorOf(hint())).toBeNull()
+  await again.release()
+  expect(writes()).toHaveLength(4)
+  await expectGuardFree()
+})
+
+test('[web-content-items/R25-S24] A limit refused for a wrong flag shows under the select', async () => {
+  routes[LIMIT] = refused('maxAttempts')
+  await open()
+  choose('3')
+  await press()
+  expect(errorOf(limit())).toBe(invalid)
+  expect(limit().value).toBe('3')
+  expect(pane().querySelectorAll('[role="alert"]')).toHaveLength(0)
+})
+
+test('[web-content-items/R25-S25] The session ends during the save', async () => {
+  const call = held(() => problem(401, 'UNAUTHENTICATED'))
+  routes[LIMIT] = call.route
+  await open()
+  choose('3')
+  type('Look')
+  await press()
+  await call.release()
+  expect(await screen.findByText(en.login.sessionEnded)).toBeTruthy()
+  expect(writes()).toEqual([{ call: LIMIT, body: { maxAttempts: 3 } }])
+  expect(screen.queryByText(generic)).toBeNull()
+  expect(listRequests()).toBe(1)
+})
+
+test.each(['FORBIDDEN', 'CSRF_INVALID'])(
+  '[web-content-items/R25-S26] A 403 %s of the limit still sends the hint',
+  async (code) => {
+    routes[LIMIT] = () => problem(403, code)
+    await open()
+    choose('3')
+    type('Look')
+    await press()
+    await waitFor(() => expect(errorOf(limit())).toBe(generic))
+    expect(writes()[1]).toEqual({ call: HINT, body: { text: 'Look' } })
+    expect(errorOf(hint())).toBeNull()
+    expect(limit().value).toBe('3')
+    expect(noteText()).toBe(note.unsaved)
+    expect(listRequests()).toBe(1)
+  },
+)
+
+const lost: [string, Route][] = [
+  ['a network error', offline],
+  ['a 500', broken],
+  ['a cut body', () => new Response('{"id":', { status: 200 })],
+  ['no item', () => json({})],
+]
+
+test.each(lost)(
+  '[web-content-items/R25-S27] A limit lost to %s that the list holds is saved',
+  async (_, answer) => {
+    withSecondItem()
+    routes[LIMIT] = (init) => {
+      find('i1').maxAttempts = 3
+      return answer(init)
+    }
+    await open()
+    const list = held(routes[LIST])
+    routes[LIST] = list.route
+    choose('3')
+    await press()
+    // Under the guard, the button busy until the list answers.
+    expect(listRequests()).toBe(2)
+    expect(button().textContent).toContain(en.items.editor.saving)
+    expect(button().disabled).toBe(true)
+    await act(async () => fireEvent.submit(form()))
+    expect(writes()).toHaveLength(1)
+    expect(statusTexts()).toEqual([])
+    await list.release()
+    expect(errorOf(limit())).toBeNull()
+    expect(limit().value).toBe('3')
+    expect(noteText()).toBe(note.saved)
+    expect(statusTexts()).toEqual([en.items.editor.saved])
+    expect(listRequests()).toBe(2)
+    await expectGuardFree()
+  },
+)
+
+test.each(
+  lost.flatMap(([name, answer]) => [
+    [name, 'a hint', 'Look', HINT, answer] as const,
+    [name, 'a removal', '', HINT_REMOVE, answer] as const,
+  ]),
+)(
+  '[web-content-items/R25-S27] %s for %s that the list holds is saved',
+  async (_, __, typed, call, answer) => {
+    items = [stored('gap-fill', { hint: typed === '' ? 'Old' : null })]
+    routes[call] = (init) => {
+      find('i1').hint = typed === '' ? null : typed
+      return answer(init)
+    }
+    await open()
+    type(typed)
+    await press()
+    expect(errorOf(hint())).toBeNull()
+    expect(hint().value).toBe(typed)
+    expect(noteText()).toBe(note.saved)
+    expect(statusTexts()).toEqual([en.items.editor.saved])
+    expect(listRequests()).toBe(2)
+  },
+)
+
+test.each([3, 7])(
+  '[web-content-items/R25-S28] A lost answer and a list holding %i',
+  async (listed) => {
+    withSecondItem({ maxAttempts: 3 })
+    routes[LIMIT] = () => {
+      find('i1').maxAttempts = listed
+      return problem(500, 'INTERNAL_ERROR')
+    }
+    await open()
+    choose('5')
+    await press()
+    expect(limit().value).toBe('5')
+    expect(errorOf(limit())).toBe(generic)
+    expect(noteText()).toBe(note.unsaved)
+    expect(statusTexts()).toEqual([generic])
+    // The listed value, chosen again, is no change.
+    choose(String(listed))
+    expect(noteText()).toBe('')
+    await act(async () => fireEvent.click(rowOf('i2')))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await act(async () => fireEvent.click(rowOf('i1')))
+    routes[LIMIT] = store()
+    choose('9')
+    await press()
+    expect(writes().slice(1)).toEqual([
+      { call: LIMIT, body: { maxAttempts: 9 } },
+    ])
+  },
+)
+
+test('[web-content-items/R25-S28] What is typed while the list is read is kept', async () => {
+  routes[HINT] = () => {
+    find('i1').hint = 'Look'
+    return problem(500, 'INTERNAL_ERROR')
+  }
+  await open()
+  const list = held(routes[LIST])
+  routes[LIST] = list.route
+  type('Look')
+  await press()
+  type('Looking')
+  await list.release()
+  expect(hint().value).toBe('Looking')
+  expect(errorOf(hint())).toBeNull()
+  expect(noteText()).toBe(note.unsaved)
+  expect(statusTexts()).toEqual([])
+})
+
+// A limit of 3, "5" chosen, the call lost and the list read failing.
+async function loseBoth() {
+  withSecondItem({ maxAttempts: 3 })
+  routes[LIMIT] = offline
+  await open()
+  const list = routes[LIST]
+  routes[LIST] = broken
+  choose('5')
+  await press()
+  routes[LIST] = list
+}
+
+test('[web-content-items/R25-S29] A lost answer and a failed list leave the outcome unknown', async () => {
+  await loseBoth()
+  expect(errorOf(limit())).toBe(generic)
+  expect(screen.getByText(en.items.loadFailed)).toBeTruthy()
+  expect(screen.getByRole('button', { name: en.ui.tryAgain })).toBeTruthy()
+  expect(noteText()).toBe(note.unsaved)
+  expect(statusTexts()).toEqual([generic])
+  choose('3')
+  expect(noteText()).toBe(note.unsaved)
+  await act(async () => fireEvent.click(rowOf('i2')))
+  await act(async () =>
+    fireEvent.click(
+      screen.getByRole('button', { name: en.items.discard.cancel }),
+    ),
+  )
+  routes[LIMIT] = store()
+  await press()
+  expect(writes()[1]).toEqual({ call: LIMIT, body: { maxAttempts: 3 } })
+  expect(noteText()).toBe(note.saved)
+})
+
+test('[web-content-items/R25-S29] "Try again" says what is stored', async () => {
+  await loseBoth()
+  choose('3')
+  await act(async () =>
+    fireEvent.click(screen.getByRole('button', { name: en.ui.tryAgain })),
+  )
+  expect(limit().value).toBe('3')
+  expect(noteText()).toBe('')
+  await press()
+  expect(writes()).toHaveLength(1)
+  await expectGuardFree()
+})
+
+test('[web-content-items/R25-S29] A list read dropped by a newer one is not taken as saved', async () => {
+  withSecondItem()
+  routes[LIMIT] = (init) => {
+    find('i1').maxAttempts = 3
+    return offline(init)
+  }
+  await open()
+  listReads.stale = true
+  choose('3')
+  await press()
+  expect(errorOf(limit())).toBe(generic)
+  expect(noteText()).toBe(note.unsaved)
+  expect(statusTexts()).toEqual([generic])
+  choose('')
+  expect(noteText()).toBe(note.unsaved)
+  await expectGuardFree()
+})
+
+test('[web-content-items/R25-S30] The list read no longer holds the item', async () => {
+  withSecondItem()
+  routes[HINT] = () => {
+    items = items.filter((item) => item.id !== 'i1')
+    return problem(500, 'INTERNAL_ERROR')
+  }
+  await open()
+  type('Look')
+  await press()
+  expect(screen.getByText(en.items.errors.gone)).toBeTruthy()
+  expect(within(pane()).getByText(goneMessage)).toBeTruthy()
+  await waitFor(() => expect(document.activeElement).toBe(closeItem()))
+  expect(hint().value).toBe('Look')
+  expect(errorOf(hint())).toBeNull()
+  expect(button()).toBeNull()
+  await expectGuardFree()
+})
+
+test('[web-content-items/R25-S31] A request that never answers', async () => {
+  withSecondItem()
+  routes[HINT] = held(store()).route
+  await open()
+  type('Look')
+  await press()
+  vi.useFakeTimers()
+  await act(async () => vi.advanceTimersByTime(60 * 60 * 1000))
+  vi.useRealTimers()
+  expect(button().textContent).toContain(en.items.editor.saving)
+  expect(button().disabled).toBe(true)
+  expect(hint().disabled).toBe(false)
+  type('Looks')
+  expect(hint().value).toBe('Looks')
+  await act(async () => fireEvent.click(rowOf('i2')))
+  expect(
+    screen.getByRole('dialog', { name: en.items.discard.title }),
+  ).toBeTruthy()
+})
+
+test.each([
+  ['the button', 'limit'],
+  ['lost', 'limit'],
+  ['the Title field', 'title'],
+])(
+  '[web-content-items/R25-S32] A failure with focus on %s',
+  async (where, target) => {
+    const call = held(refused('maxAttempts'))
+    routes[LIMIT] = call.route
+    await open()
+    choose('3')
+    type('Look')
+    await press()
+    if (where === 'lost') dropFocus()
+    if (where === 'the Title field') act(() => titleField().focus())
+    await call.release()
+    expect(document.activeElement).toBe(
+      target === 'limit' ? limit() : titleField(),
+    )
+    expect(errorOf(limit())).toBe(invalid)
+  },
+)
+
+test('[web-content-items/R25-S34] A 500, then the part found deleted by the list read', async () => {
+  routes[LIMIT] = broken
+  await open()
+  // The list answers after the hint's answer has rendered, as over a network.
+  const list = held(() => problem(404, 'NOT_FOUND'))
+  routes[LIST] = list.route
+  routes[`GET ${PARTS}`] = () => json([])
+  choose('3')
+  type('Look')
+  await press()
+  await list.release()
+  await waitFor(() =>
+    expect(within(pane()).getByText(goneMessage)).toBeTruthy(),
+  )
+  await waitFor(() => expect(document.activeElement).toBe(closeItem()))
+  expect(limit().value).toBe('3')
+  expect(hint().value).toBe('Look')
+  expect(errorOf(limit())).toBeNull()
+  expect(button()).toBeNull()
+})
+
+test('[web-content-items/R25-S34] A 500, then a 404 of the hint', async () => {
+  withSecondItem()
+  routes[LIMIT] = broken
+  routes[HINT] = () => problem(404, 'NOT_FOUND')
+  await open()
+  choose('3')
+  type('Look')
+  await press()
+  expect(listRequests()).toBe(1)
+  expect(within(pane()).getByText(goneMessage)).toBeTruthy()
+  await waitFor(() => expect(document.activeElement).toBe(closeItem()))
+  expect(limit().value).toBe('3')
+  expect(hint().value).toBe('Look')
+  expect(errorOf(limit())).toBeNull()
+  expect(errorOf(hint())).toBeNull()
+  expect(button()).toBeNull()
+  await expectGuardFree()
+})
+
+test('[web-content-items/R25-S34] A 500, then a 401 of the hint', async () => {
+  routes[LIMIT] = broken
+  routes[HINT] = () => problem(401, 'UNAUTHENTICATED')
+  await open()
+  choose('3')
+  type('Look')
+  await press()
+  expect(await screen.findByText(en.login.sessionEnded)).toBeTruthy()
+  expect(listRequests()).toBe(1)
+})
+
+// B with a changed limit and hint, the limit's call held, and C opened with "Discard changes".
+async function leaveDuringSave(answer: Route) {
+  items = [stored(), stored('gap-fill', { maxAttempts: 7, hint: 'C' }, 'i2')]
+  const call = held(answer)
+  routes[LIMIT] = call.route
+  const view = await open()
+  choose('3')
+  type('Look')
+  await press()
+  await act(async () => fireEvent.click(rowOf('i2')))
+  await act(async () =>
+    fireEvent.click(
+      screen.getByRole('button', { name: en.items.discard.confirm }),
+    ),
+  )
+  return { call, view }
+}
+
+// Nothing follows for C: its stored values, no error, note, announcement or focus move.
+async function expectQuiet(release: () => Promise<void>) {
+  const focused = document.activeElement
+  await release()
+  expect(writes()).toEqual([{ call: LIMIT, body: { maxAttempts: 3 } }])
+  expect(limit().value).toBe('7')
+  expect(hint().value).toBe('C')
+  expect(errorOf(limit())).toBeNull()
+  expect(errorOf(hint())).toBeNull()
+  expect(noteText()).toBe('')
+  expect(statusTexts()).toEqual([])
+  expect(document.activeElement).toBe(focused)
+}
+
+test('[web-content-items/R33-S13] The save of an item left finds it deleted', async () => {
+  const { call } = await leaveDuringSave(() => problem(404, 'NOT_FOUND'))
+  routes[`PUT ${ITEMS}/i2/hint`] = store('i2')
+  await expectQuiet(call.release)
+  expect(rowOf('i1')).toBeNull()
+  expect(rowOf('i2')).not.toBeNull()
+  expect(screen.queryByText(en.items.errors.gone)).toBeNull()
+  expect(within(pane()).queryByText(goneMessage)).toBeNull()
+  expect(listRequests()).toBe(1)
+  type('Free')
+  await press()
+  expect(writes().slice(1)).toEqual([
+    { call: `PUT ${ITEMS}/i2/hint`, body: { text: 'Free' } },
+  ])
+})
+
+test('[web-content-items/R33-S15] A late 200 updates the row alone', async () => {
+  const { call } = await leaveDuringSave(store())
+  await expectQuiet(call.release)
+  expect(listRequests()).toBe(1)
+  await act(async () => fireEvent.click(rowOf('i1')))
+  expect(limit().value).toBe('3')
+  expect(hint().value).toBe('')
+})
+
+test('[web-content-items/R33-S15] A late 500 reads the list and says nothing', async () => {
+  const { call } = await leaveDuringSave(broken)
+  await expectQuiet(call.release)
+  expect(listRequests()).toBe(2)
+})
+
+test('[web-content-items/R33-S15] An answer after the page was left changes nothing', async () => {
+  const { call, view } = await leaveDuringSave(store())
+  view.unmount()
+  await call.release()
+  expect(writes()).toHaveLength(1)
+  expect(listRequests()).toBe(1)
 })
