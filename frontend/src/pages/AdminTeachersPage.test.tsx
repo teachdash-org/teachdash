@@ -7390,6 +7390,32 @@ describe('[web-admin-teachers/R4-S18] Back from a held deactivation that fails',
     expect(screen.queryByRole('dialog')).toBeNull()
     await waitForFocus(deactivateButton(await rowOf('Anna Smith')))
   })
+
+  test('[web-admin-teachers/R4-S18] With her row in the view, the intent is dropped: a later view without her takes no focus', async () => {
+    // given a held deactivation of Person 21 (page 2), her row in the view, and the request fails
+    const gate = heldAnswer()
+    listBackend(searchable(people(45)), {
+      'POST admin/teachers/120/deactivate': () => gate.answer,
+    })
+    openAt(['/admin?page=2'])
+    await confirmDeactivation(await rowOf('Person 21'))
+    const loads = listRequests().length
+    await gate.release(problem(404, 'NOT_FOUND'))
+    await waitFor(() => expect(listRequests()).toHaveLength(loads + 1))
+    await act(async () => {})
+
+    // when focus is lost and a pager click that does not focus loads a page without her
+    loseFocus()
+    const pages = listRequests().length
+    press(pagerButton(0, 'next'), false)
+    await waitFor(() => expect(listRequests()).toHaveLength(pages + 1))
+    await screen.findByText('Person 41')
+    await act(async () => {})
+    expect(screen.queryByText('Person 21')).toBeNull()
+
+    // then no intent is left to pull focus to Add teacher
+    expect(document.activeElement).toBe(document.body)
+  })
 })
 
 // ---- Focus when the list of the view left for is slower than the answer (R4-S16 to R4-S18) ----
@@ -7426,72 +7452,81 @@ function slowListBackend(
   }
 }
 
+// One run of a held deactivation answered while the list of the view left for is still on its way.
+async function answeredBeforeTheSlowList(
+  when: 'before the list' | 'with the list',
+  linked: boolean,
+  status: number,
+) {
+  // given a held deactivation, Back to page 1 and the list of page 1 still on its way
+  let answer!: (response: Response) => void
+  const answered = new Promise<Response>((resolve) => {
+    answer = resolve
+  })
+  const all = people(45)
+  const backend = slowListBackend(all, '0', {
+    'POST admin/users/120/reset-link': () => json({ link: ANNA_LINK }, 201),
+    'POST admin/teachers/120/deactivate': () => answered,
+  })
+  openAt(['/admin', '/admin?page=2'])
+  if (linked) {
+    fireEvent.click(
+      (await rowOf('Person 21')).getByRole('button', {
+        name: en.adminTeachers.actions.resetLink,
+      }),
+    )
+    await screen.findByDisplayValue(ANNA_LINK)
+    await waitFor(() => expect(listRequests()).toHaveLength(2))
+  }
+  await confirmDeactivation(await rowOf('Person 21'))
+  backend.hold()
+  await go(-1)
+  await waitFor(() => expect(backend.waiting()).toBe(1))
+  Object.assign(all[20], { active: status !== 204 })
+
+  // when the answer arrives (and, in the second run, the list lands with it)
+  await act(async () => {
+    answer(
+      status === 204
+        ? new Response(null, { status })
+        : problem(404, 'NOT_FOUND'),
+    )
+    if (when === 'with the list') {
+      backend.releaseFirstList()
+    }
+  })
+  await waitFor(() =>
+    expect(backend.waiting()).toBe(when === 'with the list' ? 1 : 2),
+  )
+  await backend.releaseLists()
+  await screen.findByText('Person 01')
+  await act(async () => {})
+
+  // then focus is on Add teacher, and the dialog is closed
+  expect(screen.queryByRole('dialog')).toBeNull()
+  await waitForFocus(await addButton())
+  expect(
+    screen.queryByRole('button', {
+      name: en.adminTeachers.actions.reactivate,
+    }),
+  ).toBeNull()
+}
+
+const SLOW_LIST_RUNS = (['before the list', 'with the list'] as const).flatMap(
+  (when) => [false, true].map((linked) => [when, linked] as const),
+)
+
 describe('[web-admin-teachers/R4-S17] A held deactivation answered before the list of the view left for', () => {
-  test.each(
-    (['before the list', 'with the list'] as const).flatMap((when) =>
-      [false, true].flatMap((linked) =>
-        [
-          ['succeeds', 204],
-          ['fails', 404],
-        ].map(([outcome, status]) => [when, linked, outcome, status] as const),
-      ),
-    ),
-  )(
-    '[web-admin-teachers/R4-S17] The answer arrives %s (link shown above the list: %s), the request %s',
-    async (when, linked, _outcome, status) => {
-      // given a held deactivation, Back to page 1 and the list of page 1 still on its way
-      let answer!: (response: Response) => void
-      const answered = new Promise<Response>((resolve) => {
-        answer = resolve
-      })
-      const all = people(45)
-      const backend = slowListBackend(all, '0', {
-        'POST admin/users/120/reset-link': () => json({ link: ANNA_LINK }, 201),
-        'POST admin/teachers/120/deactivate': () => answered,
-      })
-      openAt(['/admin', '/admin?page=2'])
-      if (linked) {
-        fireEvent.click(
-          (await rowOf('Person 21')).getByRole('button', {
-            name: en.adminTeachers.actions.resetLink,
-          }),
-        )
-        await screen.findByDisplayValue(ANNA_LINK)
-        await waitFor(() => expect(listRequests()).toHaveLength(2))
-      }
-      await confirmDeactivation(await rowOf('Person 21'))
-      backend.hold()
-      await go(-1)
-      await waitFor(() => expect(backend.waiting()).toBe(1))
-      Object.assign(all[20], { active: status !== 204 })
+  test.each(SLOW_LIST_RUNS)(
+    '[web-admin-teachers/R4-S17] The answer arrives %s (link shown above the list: %s), the request succeeds',
+    (when, linked) => answeredBeforeTheSlowList(when, linked, 204),
+  )
+})
 
-      // when the answer arrives (and, in the second run, the list lands with it)
-      await act(async () => {
-        answer(
-          status === 204
-            ? new Response(null, { status })
-            : problem(404, 'NOT_FOUND'),
-        )
-        if (when === 'with the list') {
-          backend.releaseFirstList()
-        }
-      })
-      await waitFor(() =>
-        expect(backend.waiting()).toBe(when === 'with the list' ? 1 : 2),
-      )
-      await backend.releaseLists()
-      await screen.findByText('Person 01')
-      await act(async () => {})
-
-      // then focus is on Add teacher, and the dialog is closed
-      expect(screen.queryByRole('dialog')).toBeNull()
-      await waitForFocus(await addButton())
-      expect(
-        screen.queryByRole('button', {
-          name: en.adminTeachers.actions.reactivate,
-        }),
-      ).toBeNull()
-    },
+describe('[web-admin-teachers/R4-S18] A held deactivation that fails, answered before the list of the view left for', () => {
+  test.each(SLOW_LIST_RUNS)(
+    '[web-admin-teachers/R4-S18] The answer arrives %s (link shown above the list: %s), the request fails',
+    (when, linked) => answeredBeforeTheSlowList(when, linked, 404),
   )
 })
 
