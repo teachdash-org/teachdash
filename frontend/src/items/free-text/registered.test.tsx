@@ -42,6 +42,7 @@ test.each([
       'audio',
       'voice-recording',
       'photo-answer',
+      'wordlist',
     ])
     expect(ITEM_TYPES[6]).toBe(freeTextEntry)
     expect(entryFor('free-text')).toBe(freeTextEntry)

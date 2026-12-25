@@ -48,11 +48,11 @@ test.each([
     await i18next.changeLanguage(ui)
     const entry = entryFor('photo-answer')
 
-    // then it is the nineteenth entry, appended last, with the catalogue's names and icon
+    // then it is the nineteenth entry (the twentieth, Word list, follows), with the catalogue's names and icon
     expect(entry).toBe(photoAnswerEntry)
-    expect(ITEM_TYPES).toHaveLength(19)
+    expect(ITEM_TYPES).toHaveLength(20)
     expect(ITEM_TYPES[18]).toBe(photoAnswerEntry)
-    expect(ITEM_TYPES.at(-1)).toBe(photoAnswerEntry)
+    expect(ITEM_TYPES.at(-2)).toBe(photoAnswerEntry)
     expect(entry?.names).toEqual({
       short: 'items.types.photoAnswer.short',
       full: 'items.types.photoAnswer.full',

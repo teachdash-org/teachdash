@@ -14,7 +14,7 @@ import '../../../src/styles/base.css'
 import './sheet.css'
 
 // The test registry of web-content-items R13 (design.md decision 8): an entry for each of the
-// 19 types of the catalogue, with the catalogue's own names, description and icon and a stub
+// 20 types of the catalogue, with the catalogue's own names, description and icon and a stub
 // editor. It is not the application's registry; this folder is test-only and deletable as one
 // unit (mountTypeCatalogue.ts serves it). The marker below is searched for in `frontend/dist`
 // after the build (R13-S4): it must never be found there.
@@ -38,7 +38,7 @@ const registry: readonly AnyItemTypeEntry[] = CATALOGUE.map(
     }) as AnyItemTypeEntry,
 )
 
-// The icon sheet (shot S1): the 19 icons in the catalogue's order, one row at 20 px in the
+// The icon sheet (shot S1): the 20 icons in the catalogue's order, one row at 20 px in the
 // muted colour of the product, then the same icons at 80 px (wrapping where the width ends).
 function IconSheet() {
   const row = (className: string) => (

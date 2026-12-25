@@ -3,7 +3,7 @@ import { build } from 'vite'
 import { settle } from '../../layout'
 import { CATALOGUE } from '../../../src/items/catalogue'
 
-// The application's `App` with a registry of all 19 catalogue types (entry.tsx) and a mocked
+// The application's `App` with a registry of all 20 catalogue types (entry.tsx) and a mocked
 // `/api`, for the fit checks of web-content-items R13: the lesson page holds one item of each
 // type in its first part. The same build serves the icon sheet at `ICON_SHEET` (shot S1). The
 // build is the application's own vite.config.ts with only the entry replaced; nothing is
@@ -89,7 +89,7 @@ export type CatalogueOptions = {
 /**
  * Serves the fixture with the security headers of the running stack (read from a real
  * `GET /`) and mocks `/api` with a lesson whose part "Vocabulary" holds one title-less item of
- * each of the 19 types. `open()` goes to the lesson page, `openItem(code)` to that item's
+ * each of the 20 types. `open()` goes to the lesson page, `openItem(code)` to that item's
  * editor, `openSheet()` to the icon sheet.
  */
 export async function mountTypeCatalogue(
@@ -184,7 +184,7 @@ export async function mountTypeCatalogue(
               id: 'c1',
               title: lang === 'ru' ? 'Русский B1' : 'English B1',
               instructionLanguage: lang,
-              targetLanguage: null,
+              targetLanguage: lang,
             },
           })
         }

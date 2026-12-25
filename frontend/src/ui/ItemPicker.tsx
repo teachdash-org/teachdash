@@ -139,7 +139,10 @@ export function ItemPicker({
   error,
   onPick,
   triggerRef,
+  hasTargetLanguage = false,
 }: {
+  // The course has a target language: without one, a type that needs it is not offered.
+  hasTargetLanguage?: boolean
   open: boolean
   onOpenChange: (open: boolean) => void
   // The code of the type being created (its entry reads "Adding…"), undefined while idle.
@@ -155,7 +158,9 @@ export function ItemPicker({
   const id = useId()
   const wide = useIsWide()
   const types = use(ItemTypesContext)
-  const groups = groupEntries(types)
+  const groups = groupEntries(
+    types.filter((entry) => hasTargetLanguage || !entry.needsTargetLanguage),
+  )
   const trigger = useRef<HTMLButtonElement | null>(null)
   const panel = useRef<HTMLDivElement>(null)
   const busy = busyType !== undefined

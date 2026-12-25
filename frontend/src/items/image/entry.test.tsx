@@ -39,7 +39,7 @@ test.each([
 
     // then it is the sixteenth entry (Audio is appended after it), with the catalogue's names and icon
     expect(entry).toBe(imageEntry)
-    expect(ITEM_TYPES).toHaveLength(19)
+    expect(ITEM_TYPES).toHaveLength(20)
     expect(ITEM_TYPES[15]).toBe(imageEntry)
     expect(entry?.names).toEqual({
       short: 'items.types.image.short',

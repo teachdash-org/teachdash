@@ -461,7 +461,7 @@ test.each(table)(
 )
 
 test('[web-content-items/R12-S5] The 19 type icons of the catalogue match the table and are decorative', () => {
-  // given the 19 codes of the catalogue and the hand copy of the icon table
+  // given the 20 codes of the catalogue and the hand copy of the icon table
   const kebab = (name: string) =>
     name.replace(/[A-Z]/g, (l) => `-${l.toLowerCase()}`)
   const typeRows = table.filter((icon) => icon.name.startsWith('t-'))
@@ -471,13 +471,17 @@ test('[web-content-items/R12-S5] The 19 type icons of the catalogue match the ta
   const names = CATALOGUE.map((row) => kebab(row.icon))
 
   // then each is a row of the table with its component in the shared set, and none is extra
-  expect(new Set(names)).toEqual(new Set(typeRows.map((icon) => icon.name)))
+  // (Word list reuses `book`, which is no type icon and has its own row)
+  expect(new Set(names.filter((name) => name !== 'book'))).toEqual(
+    new Set(typeRows.map((icon) => icon.name)),
+  )
+  expect(table.some((icon) => icon.name === 'book')).toBe(true)
   // and no two codes share one icon
-  expect(new Set(names).size).toBe(19)
-  expect(new Set(CATALOGUE.map((row) => row.icon)).size).toBe(19)
+  expect(new Set(names).size).toBe(20)
+  expect(new Set(CATALOGUE.map((row) => row.icon)).size).toBe(20)
 
   for (const row of CATALOGUE) {
-    const entry = typeRows.find((icon) => icon.name === kebab(row.icon))!
+    const entry = table.find((icon) => icon.name === kebab(row.icon))!
     expect(icons.icons[row.icon]).toBe(
       (icons as unknown as Record<string, unknown>)[entry.component],
     )
