@@ -17,7 +17,13 @@ import {
   unitMarks,
   withSlot,
 } from '../resultUnits'
-import { atLineStart, outlineText, segmentsOf, typeOf } from '../segments'
+import {
+  atLineStart,
+  outlineText,
+  segmentsOf,
+  spaceFollows,
+  typeOf,
+} from '../segments'
 import { GapFillEditor, type GapFillPayload } from './Editor'
 import { MAX_TYPED_ANSWER_LENGTH } from './limits'
 import styles from './entry.module.css'
@@ -193,6 +199,7 @@ function GapFillView({
             key={index}
             id={markId}
             mark={unit?.mark}
+            spaceAfter={spaceFollows(content.segments, index)}
             rightAnswer={
               unit?.mark === 'wrong' && unit.accepted.length > 0
                 ? withSlot(

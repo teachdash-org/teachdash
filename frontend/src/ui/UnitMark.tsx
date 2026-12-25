@@ -28,12 +28,14 @@ export function MarkDescription({
   mark,
   rightAnswer,
   below = false,
+  spaceAfter = false,
 }: {
   id: string
   mark: Mark
   rightAnswer?: ReactNode
   // The right answer is a line of its own under a block control, not part of the text flow.
   below?: boolean
+  spaceAfter?: boolean
 }) {
   const { t, i18n } = useTranslation()
   const ui = i18n.resolvedLanguage ?? i18n.language
@@ -51,7 +53,14 @@ export function MarkDescription({
         {`${t(`studentLesson.result.${mark}`)} `}
       </span>
       {rightAnswer !== undefined && (
-        <span className={styles.rightAnswer} lang={ui}>
+        <span
+          className={
+            spaceAfter
+              ? `${styles.rightAnswer} ${styles.spaceAfter}`
+              : styles.rightAnswer
+          }
+          lang={ui}
+        >
           {rightAnswer}
         </span>
       )}
@@ -66,12 +75,15 @@ export function UnitMark({
   id,
   mark,
   rightAnswer,
+  spaceAfter,
   children,
 }: {
   // The id of the description, for the control's `aria-describedby`.
   id: string
   mark: Mark | undefined
   rightAnswer?: ReactNode
+  // Parts the right answer from a following word. A gap before punctuation would detach it.
+  spaceAfter?: boolean
   children: ReactNode
 }) {
   return (
@@ -81,7 +93,12 @@ export function UnitMark({
         {mark && <MarkIcon mark={mark} />}
       </span>
       {mark && (
-        <MarkDescription id={id} mark={mark} rightAnswer={rightAnswer} />
+        <MarkDescription
+          id={id}
+          mark={mark}
+          rightAnswer={rightAnswer}
+          spaceAfter={spaceAfter}
+        />
       )}
     </>
   )

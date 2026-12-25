@@ -10,7 +10,7 @@ import ru from '../src/i18n/ru.json' with { type: 'json' }
 import { ACCEPT } from '../src/api/headers'
 import { csrfHeaders, loginContext, loginInUi, tabKey } from './accounts'
 import { holdRequest } from './hold'
-import { settle, stableBox } from './layout'
+import { settle, stableBox, visibleTextRects } from './layout'
 import {
   COURSE_TITLE,
   colours,
@@ -852,7 +852,10 @@ test('[web-student-content/R5-S2] Each gap is marked in the text, with the right
       parts: [{ title: 'Pairs', items: [pair] }],
     },
   ])
+  // the border transition would let a hover read the old colour
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   await openLesson(page, seed)
+  await expect(gap(page, 1)).toHaveCSS('transition-duration', '0s')
   // where the typed text starts inside its input
   const textStart = (input: Locator) =>
     input.evaluate((node) => {
@@ -915,6 +918,10 @@ test('[web-student-content/R5-S2] Each gap is marked in the text, with the right
     /Right answer: mat or rug\.$/,
   )
 
+  // before the full stop the right answer has no end space
+  const spaceAfter = await tokenOf(page, 'width', '--space-inline')
+  await expect(line).toHaveCSS('margin-inline-end', '0px')
+
   // typing into a gap removes its mark alone and writes nothing to the live region
   const live = form(page).locator('div[role="status"]')
   const announced = await live.textContent()
@@ -922,6 +929,40 @@ test('[web-student-content/R5-S2] Each gap is marked in the text, with the right
   await expectMarks(page, [correctMark, ''])
   await expect(line).toHaveCount(0)
   await expect(live).toHaveText(announced ?? '')
+
+  // before a word it has one
+  await fillGap(page, 1, 'dog')
+  await send(page)
+  await expect(form(page).getByText('Right answer: cat or kitty')).toHaveCSS(
+    'margin-inline-end',
+    spaceAfter,
+  )
+})
+
+test('[web-student-content/R5-S3] A right answer of 200 characters wraps on a 360 px lesson page', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const { seed, itemId } = await stubbed(page, playwright, baseURL)
+  await page.setViewportSize({ width: 360, height: 800 })
+  const long = 'a'.repeat(200)
+  await page.route(ANSWERS, (route) =>
+    route.fulfill({
+      json: [entry(itemId, { acceptedAnswers: [['kitty'], [long], ['mat']] })],
+    }),
+  )
+  await page.goto(lessonUrl(seed))
+  const line = form(page).getByText(`Right answer: ${long}`)
+  await expect(line).toBeVisible()
+  await expect(line).toHaveCSS('text-overflow', 'clip')
+
+  const column = (await stableBox(form(page).locator('p').first()))!
+  for (const box of (await visibleTextRects(line)).flat()) {
+    expect(box.left).toBeGreaterThanOrEqual(column.x - 0.5)
+    expect(box.right).toBeLessThanOrEqual(column.x + column.width + 0.5)
+  }
+  await expectNoSideScroll(page, '360')
 })
 
 test('[web-student-content/R5-S15] A locked item keeps its marks readable, the icons and right answer not dimmed', async ({
@@ -1066,6 +1107,19 @@ test('[web-student-content/R5-S18] A reload shows the marks, and a preview shows
     .getByRole('listitem')
   await expect(rows).toHaveCount(3)
   await expect(rows.nth(1)).toContainText('Right answer: dog')
+  await expect(rows.nth(1).getByText('Gap 2', { exact: true })).toHaveCSS(
+    'font-weight',
+    '600',
+  )
+  const right = rows.nth(1).getByText('Right answer: dog')
+  await expect(right).toHaveCSS(
+    'color',
+    await tokenOf(page, 'color', '--color-text-muted'),
+  )
+  await expect(right).toHaveCSS(
+    'font-size',
+    await tokenOf(page, 'font-size', '--text-base'),
+  )
   await expect(page.locator('main input[aria-describedby]')).toHaveCount(0)
 })
 

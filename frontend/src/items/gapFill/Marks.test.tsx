@@ -86,6 +86,45 @@ test.each([
   },
 )
 
+test('[web-student-content/R5-S2] The right answer keeps an end space before a word only', () => {
+  const view = show({ marks: ['wrong', 'wrong'] })
+  const spaced = () =>
+    [...view.container.querySelectorAll('p [id] > span:last-child')].map(
+      (answer) => answer.className.includes('spaceAfter'),
+    )
+  expect(spaced()).toEqual([true, true])
+  view.unmount()
+  // before a full stop, and at the end of the paragraph
+  const punctuated = render(
+    <View
+      {...({
+        content: {
+          segments: [
+            { type: 'gap' },
+            { type: 'text', text: '. ' },
+            { type: 'gap' },
+          ],
+        },
+        lang: 'en',
+        answer: ['cat', 'dog'],
+        onAnswer: () => {},
+        checked: {
+          answer: ['cat', 'dog'],
+          marks: ['wrong', 'wrong'],
+          acceptedAnswers: [['kitty'], ['mat']],
+        },
+      } as ViewProps<GapFillContent, string[]>)}
+    />,
+  )
+  const answers = punctuated.container.querySelectorAll(
+    'p [id] > span:last-child',
+  )
+  expect(answers).toHaveLength(2)
+  for (const answer of answers) {
+    expect(answer.className).not.toContain('spaceAfter')
+  }
+})
+
 test('[web-student-content/R5-S2] An empty wrong gap is marked and followed by its right answer', () => {
   show({ answer: ['', ''] })
   expect(marked()).toEqual(['correct', 'wrong'])

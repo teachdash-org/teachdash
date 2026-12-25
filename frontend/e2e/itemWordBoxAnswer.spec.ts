@@ -16,7 +16,7 @@ import {
   loginInUi,
   tabKey,
 } from './accounts'
-import { settle } from './layout'
+import { settle, visibleTextRects } from './layout'
 import {
   expectNoSideScroll,
   lessonUrl,
@@ -893,6 +893,7 @@ test('[web-item-word-box/R6-S5] A reload shows the stored words and the result',
 
   // when the first item has a stored answer and the page is shown again
   await putAnswer(page, seeded, 0, ['go', null, 'go'])
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.reload()
   await expect(resultLine(page, en.studentLesson.result.wrong)).toBeVisible()
 
@@ -914,6 +915,28 @@ test('[web-item-word-box/R6-S5] A reload shows the stored words and the result',
   )
   await expect(gaps(page).nth(2)).toHaveAccessibleDescription('Correct')
   await expect(iconOf(gaps(page).nth(1))).toHaveCount(1)
+
+  // and a marked gap has the status border and fill, which a hover keeps
+  for (const [at, tone] of [
+    [0, 'success'],
+    [1, 'danger'],
+  ] as const) {
+    const control = gaps(page).nth(at)
+    await expect(control).toHaveCSS('transition-duration', '0s')
+    const border = await tokenOf(page, 'color', `--color-${tone}-text`)
+    await expect(control).toHaveCSS('border-top-color', border)
+    await expect(control).toHaveCSS(
+      'background-color',
+      await tokenOf(page, 'background-color', `--color-${tone}-background`),
+    )
+    await control.hover()
+    await expect(control).toHaveCSS('border-top-color', border)
+  }
+  // the word " C " follows the right answer, which has an end space
+  await expect(form(page).getByText('Right answer: went')).toHaveCSS(
+    'margin-inline-end',
+    await tokenOf(page, 'width', '--space-inline'),
+  )
 
   // and the second item has every gap empty and no result
   await emptyItem(1, 1)
@@ -1106,9 +1129,7 @@ for (const width of [360, 320]) {
       }
       const lines = form(page).locator('p [id] > span:last-child > [lang="en"]')
       await expect(lines).toHaveText(answers)
-      for (const box of await lines.evaluateAll((nodes) =>
-        nodes.flatMap((node) => [...node.getClientRects()]),
-      )) {
+      for (const box of (await visibleTextRects(lines)).flat()) {
         expect(box.right).toBeLessThanOrEqual(width)
       }
 
@@ -1135,6 +1156,10 @@ for (const width of [360, 320]) {
       await expect(listed.first()).toContainText(
         fill(t.items.wordBox.result.rightAnswer, { answer: answers[0] }),
       )
+      await expect(listed.first()).toContainText(
+        fill(t.items.gapFill.gapLabel, { number: 1 }),
+      )
+      await expect(listed.first()).toContainText(sent[0])
       const fit = await listed.evaluateAll((nodes) =>
         nodes.map((node) => ({
           right: node.getBoundingClientRect().right,

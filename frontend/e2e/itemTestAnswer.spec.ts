@@ -16,7 +16,7 @@ import {
   loginInUi,
   tabKey,
 } from './accounts'
-import { settle } from './layout'
+import { settle, visibleTextRects } from './layout'
 import {
   expectNoSideScroll,
   lessonUrl,
@@ -1050,6 +1050,10 @@ for (const lang of ['en', 'ru'] as const) {
     }
     await page.mouse.move(0, 0)
     await expect(rowOf(page, 2, w.blue2)).toHaveCSS('border-top-color', resting)
+    await expect(rowOf(page, 2, w.red)).toHaveCSS(
+      'border-top-color',
+      await tokenOf(page, 'color', '--color-accent'),
+    )
     const under = (await rowOf(page, 1, w.blue1).boundingBox())!
     expect((await lineOf(page, 1).boundingBox())!.y).toBeGreaterThanOrEqual(
       under.y + under.height,
@@ -1500,16 +1504,13 @@ for (const width of sizes) {
             .querySelector('[aria-hidden="true"] > svg')!
             .getBoundingClientRect()
           const row = node.querySelector('label:has(svg)')
-          const texts = [
-            node.querySelector('legend')!,
-            node.querySelector('[id] > span[lang] + span[lang]')!,
-          ]
+          const legend = node.querySelector('legend')!
           return {
             iconInside: icon.left >= own.left && icon.right <= own.right + 0.5,
             textRight:
               row?.querySelector('span')!.getBoundingClientRect().right ?? 0,
             iconLeft: row ? icon.left : 1,
-            clipped: texts.some((text) => text.scrollWidth > text.clientWidth),
+            clipped: legend.scrollWidth > legend.clientWidth,
           }
         }),
       )
@@ -1517,6 +1518,20 @@ for (const width of sizes) {
         expect(one.iconInside).toBe(true)
         expect(one.clipped).toBe(false)
         expect(one.textRight).toBeLessThanOrEqual(one.iconLeft)
+      }
+      // an inline element has no scroll width: its visible text is compared instead
+      const columns = await fieldsets(page).evaluateAll((nodes) =>
+        nodes.map((node) => node.getBoundingClientRect().toJSON() as DOMRect),
+      )
+      const answers = await visibleTextRects(
+        fieldsets(page).locator('[id] > span[lang] + span[lang]'),
+      )
+      expect(answers).toHaveLength(columns.length)
+      for (const [at, rects] of answers.entries()) {
+        for (const rect of rects) {
+          expect(rect.left).toBeGreaterThanOrEqual(columns[at].left)
+          expect(rect.right).toBeLessThanOrEqual(columns[at].right + 0.5)
+        }
       }
       await expectNoSideScroll(page, `${width} ${lang}`)
 

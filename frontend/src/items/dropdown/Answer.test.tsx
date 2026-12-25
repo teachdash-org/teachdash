@@ -797,12 +797,12 @@ test('[web-item-dropdown/R6-S3] A pick takes the mark of its gap, restoring it b
   expect(JSON.parse((puts()[0][1] as RequestInit).body as string)).toEqual({
     answer: [0, 1, 1],
   })
-  expect(container.querySelector('[aria-busy="true"]')).not.toBeNull()
+  expect(container.querySelector('div[aria-busy="true"]')).not.toBeNull()
   expect(marks()).toEqual([right, '', wrong('was')])
 
   held.finish(Response.json({ itemId: 'i2', result: 'correct' }))
   await waitFor(() => expect(marks()).toEqual([right, right, right]))
-  expect(container.querySelector('[aria-busy="true"]')).toBeNull()
+  expect(container.querySelector('div[aria-busy="true"]')).toBeNull()
   expect(
     screen.getByText('Correct', { selector: 'p > span:not([lang])' }),
   ).toBeTruthy()

@@ -11,7 +11,7 @@ import {
   usableLink,
 } from './accounts'
 import { holdRequest } from './hold'
-import { fieldMessage, settle, stableBox } from './layout'
+import { fieldMessage, settle, stableBox, visibleTextRects } from './layout'
 import { goOnline, trackOnlineListeners } from './online'
 import {
   expectNoSideScroll,
@@ -1525,7 +1525,7 @@ for (const width of [360, 320]) {
       ).toBeVisible()
       await expect(lines.last()).toContainText(`${'п'.repeat(18)}25`)
       const column = await stableBox(page.locator('form p').first())
-      for (const part of [inputs, icons, lines]) {
+      for (const part of [inputs, icons]) {
         for (const node of await part.all()) {
           const box = await stableBox(node)
           expect(box.x).toBeGreaterThanOrEqual(column.x - 0.5)
@@ -1533,6 +1533,10 @@ for (const width of [360, 320]) {
             column.x + column.width + 0.5,
           )
         }
+      }
+      for (const rect of (await visibleTextRects(lines)).flat()) {
+        expect(rect.left).toBeGreaterThanOrEqual(column.x - 0.5)
+        expect(rect.right).toBeLessThanOrEqual(column.x + column.width + 0.5)
       }
       expect(
         await page

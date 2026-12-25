@@ -17,7 +17,13 @@ import {
   unitMarks,
   withSlot,
 } from '../resultUnits'
-import { atLineStart, outlineText, segmentsOf, typeOf } from '../segments'
+import {
+  atLineStart,
+  outlineText,
+  segmentsOf,
+  typeOf,
+  spaceFollows,
+} from '../segments'
 import { DropdownEditor, type DropdownPayload } from './Editor'
 import styles from './entry.module.css'
 
@@ -261,6 +267,7 @@ function DropdownView({
             key={index}
             id={markId}
             mark={unit?.mark}
+            spaceAfter={spaceFollows(segments, index)}
             rightAnswer={
               unit?.mark === 'wrong' && unit.accepted.length > 0
                 ? withSlot(

@@ -678,7 +678,7 @@ test('[web-item-word-box/R6-S3] After a result the View stays editable, the mark
   press(send())
   await waitFor(() => expect(calls('PUT')).toHaveLength(1))
   expect(body()).toEqual({ answer: ['go', 'ran', 'go', '**swim**'] })
-  expect(container.querySelector('[aria-busy="true"]')).not.toBeNull()
+  expect(container.querySelector('div[aria-busy="true"]')).not.toBeNull()
   expect(marks()).toEqual([right, '', '', ''])
 
   held.finish(Response.json({ itemId: 'i2', result: 'wrong' }))

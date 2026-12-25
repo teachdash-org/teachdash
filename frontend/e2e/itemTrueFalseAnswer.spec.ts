@@ -15,7 +15,7 @@ import {
   loginContext,
   loginInUi,
 } from './accounts'
-import { settle } from './layout'
+import { settle, visibleTextRects } from './layout'
 import {
   expectNoSideScroll,
   lessonUrl,
@@ -1200,14 +1200,12 @@ for (const width of sizes) {
           const icon = node
             .querySelector('label [aria-hidden="true"] > svg')!
             .getBoundingClientRect()
-          const texts = [
-            node.querySelector('legend')!,
-            node.querySelector('[id] > span[lang] + span[lang]')!,
-          ]
+          const legend = node.querySelector('legend')!
+          const line = node.querySelector('[id] > span[lang] + span[lang]')!
           return {
             iconInside: icon.left >= own.left && icon.right <= own.right + 0.5,
-            clipped: texts.some((text) => text.scrollWidth > text.clientWidth),
-            overflow: getComputedStyle(texts[1]).textOverflow,
+            clipped: legend.scrollWidth > legend.clientWidth,
+            overflow: getComputedStyle(line).textOverflow,
           }
         }),
       )
@@ -1216,6 +1214,20 @@ for (const width of sizes) {
         expect(one.iconInside).toBe(true)
         expect(one.clipped).toBe(false)
         expect(one.overflow).toBe('clip')
+      }
+      // an inline element has no scroll width: its visible text is compared instead
+      const columns = await fieldsets(page).evaluateAll((nodes) =>
+        nodes.map((node) => node.getBoundingClientRect().toJSON() as DOMRect),
+      )
+      const answers = await visibleTextRects(
+        fieldsets(page).locator('[id] > span[lang] + span[lang]'),
+      )
+      expect(answers).toHaveLength(columns.length)
+      for (const [at, rects] of answers.entries()) {
+        for (const rect of rects) {
+          expect(rect.left).toBeGreaterThanOrEqual(columns[at].left)
+          expect(rect.right).toBeLessThanOrEqual(columns[at].right + 0.5)
+        }
       }
       await expectNoSideScroll(page, `${width} ${lang}`)
 

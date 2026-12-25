@@ -16,7 +16,7 @@ import {
   loginContext,
   loginInUi,
 } from './accounts'
-import { settle } from './layout'
+import { settle, visibleTextRects } from './layout'
 import {
   expectNoSideScroll,
   lessonUrl,
@@ -1311,20 +1311,17 @@ for (const width of [360, 320]) {
       )
       for (const right of icons) expect(right).toBeLessThanOrEqual(width)
       // and the question texts, units and right-answer lines wrap and are not clamped
-      const texts = await form(page)
-        .locator('label, [id*="-unit-"], [id*="-mark-"] > span:last-child')
-        .evaluateAll((nodes) =>
-          nodes.map((node) => ({
-            right: Math.max(
-              ...[...node.getClientRects()].map((rect) => rect.right),
-            ),
-            overflow: getComputedStyle(node).textOverflow,
-          })),
-        )
-      expect(texts).toHaveLength(25 + 13 + 25)
-      for (const text of texts) {
-        expect(text.right).toBeLessThanOrEqual(width)
-        expect(text.overflow).toBe('clip')
+      const texts = form(page).locator(
+        'label, [id*="-unit-"], [id*="-mark-"] > span:last-child',
+      )
+      await expect(texts).toHaveCount(25 + 13 + 25)
+      for (const rect of (await visibleTextRects(texts)).flat()) {
+        expect(rect.right).toBeLessThanOrEqual(width)
+      }
+      for (const overflow of await texts.evaluateAll((nodes) =>
+        nodes.map((node) => getComputedStyle(node).textOverflow),
+      )) {
+        expect(overflow).toBe('clip')
       }
       await expect(field(page, 1)).toHaveAccessibleDescription(
         rightLine(

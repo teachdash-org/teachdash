@@ -28,7 +28,7 @@ import {
   unitMarks,
   withSlot,
 } from '../resultUnits'
-import { outlineText, segmentsOf, typeOf } from '../segments'
+import { outlineText, segmentsOf, typeOf, spaceFollows } from '../segments'
 import { check, slotsFor, usable } from './answer'
 import { WordBoxEditor, type WordBoxPayload } from './Editor'
 import { nextStatus } from './status'
@@ -440,6 +440,7 @@ function WordBoxView({
               key={index}
               id={markId}
               mark={unit?.mark}
+              spaceAfter={spaceFollows(shown.segments, index)}
               rightAnswer={
                 unit?.mark === 'wrong' && unit.accepted.length > 0
                   ? withSlot(

@@ -37,6 +37,10 @@
   color: var(--color-text-muted);
 }
 
+.spaceAfter {
+  margin-inline-end: var(--space-inline);
+}
+
 /* The line under a block control, inset as a unit message is (ui/UnitMessages). */
 .below {
   display: block;

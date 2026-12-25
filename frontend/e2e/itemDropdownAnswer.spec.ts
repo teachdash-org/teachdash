@@ -16,7 +16,7 @@ import {
   loginInUi,
   tabKey,
 } from './accounts'
-import { settle } from './layout'
+import { settle, visibleTextRects } from './layout'
 import {
   expectNoSideScroll,
   lessonUrl,
@@ -798,6 +798,18 @@ for (const lang of ['en', 'ru'] as const) {
     )
     await expectMarked(page, field(2), rightLine(lang, 'dog'), 'danger')
     await expectMarked(page, field(3), rightLine(lang, 'was'), 'danger')
+    // a hover keeps the status border
+    for (const [number, tone] of [
+      [1, 'success'],
+      [2, 'danger'],
+    ] as const) {
+      await withoutTransitions(page, field(number))
+      await field(number).hover()
+      await expect(field(number)).toHaveCSS(
+        'border-top-color',
+        await tokenOf(page, 'color', `--color-${tone}-text`),
+      )
+    }
     await expect(field(2)).toHaveValue('')
     await expect(field(3)).toHaveValue('1')
 
@@ -808,6 +820,15 @@ for (const lang of ['en', 'ru'] as const) {
       await expect(answer).toBeVisible()
       await expect(answer).toHaveCSS('text-overflow', 'clip')
     }
+    // an end space before a word, none before the full stop
+    await expect(answers.first().locator('..')).toHaveCSS(
+      'margin-inline-end',
+      await tokenOf(page, 'width', '--space-inline'),
+    )
+    await expect(answers.last().locator('..')).toHaveCSS(
+      'margin-inline-end',
+      '0px',
+    )
   })
 }
 
@@ -851,14 +872,14 @@ test('[web-item-dropdown/R6-S3] A pick takes the mark of its gap, restoring it b
   // then the second PUT carries the new choices, the old result waits under aria-busy
   await expect.poll(() => bodies.length).toBe(1)
   expect(bodies).toEqual([{ answer: [0, 1, 1] }])
-  await expect(form(page).locator('[aria-busy="true"]')).not.toHaveCount(0)
+  await expect(form(page).locator('div[aria-busy="true"]')).toHaveCount(1)
   await described(1).toHaveAccessibleDescription('Correct')
   await described(3).toHaveAccessibleDescription(wrong('was'))
 
   // and the re-read replaces the marks
   held.release()
   await held.stop()
-  await expect(form(page).locator('[aria-busy="true"]')).toHaveCount(0)
+  await expect(form(page).locator('div[aria-busy="true"]')).toHaveCount(0)
   await described(2).toHaveAccessibleDescription(wrong('dog'))
 })
 
@@ -1127,9 +1148,7 @@ for (const width of [360, 320]) {
         'p [id] > span:last-child > [lang="en"]',
       )
       await expect(answers).toHaveCount(25)
-      for (const box of await answers.evaluateAll((nodes) =>
-        nodes.flatMap((node) => [...node.getClientRects()]),
-      )) {
+      for (const box of (await visibleTextRects(answers)).flat()) {
         expect(box.right).toBeLessThanOrEqual(width)
       }
       await expect(selects(page).first()).toHaveAccessibleDescription(
@@ -1179,6 +1198,11 @@ for (const width of [360, 320]) {
       await expect(rows.nth(1)).toContainText(
         t.items.dropdown.result.rightAnswer.replace('{{answer}}', LONG),
       )
+      // the first row: its label in weight 600 and the 100-letter option that was sent
+      await expect(rows.first()).toContainText(other)
+      await expect(
+        rows.first().getByText(gapName(lang, 1), { exact: true }),
+      ).toHaveCSS('font-weight', '600')
       await expectNoSideScroll(page, `teacher ${width} ${lang}`)
     })
   }
