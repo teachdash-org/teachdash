@@ -24,7 +24,7 @@ Non-goals: Select mode (D6), the layout below 64rem, the reveal rule's sources (
 
 "The pointer is down in the parts list" replaces the `press` source. A ref holds it (focus events read it synchronously), and state holds the parts shown when it began, so `isRevealed(id)` is "shown now or held".
 
-- **Start:** `pointerdown` on the list with `isPrimary` and `button === 0`. It records the parts named by S, F and A. A second finger (`isPrimary` false) and the right and middle buttons start nothing. A later primary press ends a stale one first: one press at a time.
+- **Start:** `pointerdown` on the list with `isPrimary` and `button === 0`. It records every part whose head is shown: each `[data-part-id]` in the list whose action lines carry no `aria-hidden`. This takes in a head shown only because its part is empty, loading or failed, so items that answer between the press and the release do not hide the pressed head (R9-S40). A second finger (`isPrimary` false) and the right and middle buttons start nothing. A later primary press ends a stale one first: one press at a time.
 - **While down:** `onFocus` and `onBlur` leave F alone, so the press adds no head (R9-S28) and removes none. A and S may still change.
 - **End,** by `window` listeners, matched by `pointerId` for pointer events:
   - `click` (bubble phase, so the page's handlers have run);
@@ -45,10 +45,12 @@ Event order the rule has to survive:
 | Ctrl+click on macOS | `pointerdown`, `contextmenu`, no `click` | ends at `contextmenu` |
 | Press the page ignores | as a mouse press; the handler returns early | D8: focus stays on the pressed button, so its head stays |
 
-### 3. Scroll compensation (D9)
+### 3. Scroll compensation (D9, D12)
 
-- **Goes:** the measurement on every focus and action change (`change`'s `held` argument, `markAction` and `onFocus` calling `holdPosition`), and the `signature` of focus, action, selected part and width. No line changes height, so there is nothing to compensate.
-- **Stays:** `holdPosition(row)`, called by `selectItem`, with its layout effect keyed on the selected item id. Choosing a row removes an untouched draft of an earlier part in the same commit, which would move the chosen row up by one row (R9-S49). The effect runs once for that change, keeps the 500 ms staleness check, scrolls by the measured shift and drops the anchor.
+- **Goes:** the measurement on a focus change (`onFocus` and `onBlur` holding a position through `change`, and `change`'s `held` argument), and focus and width in the effect's key. No action line changes height, so a reveal has nothing to compensate.
+- **Stays, for a head button (D12):** `markAction` still measures the focused element. "Rename", "Delete", "Up" and "Down" also clear the status banner above the list in the same commit, so the pressed button is held in place, as today. The effect is keyed on the selected item id (a new parameter of the hook) and on the action part A, so it runs when A changes; a press on the part that is already A is not held, as today. Where a mouse press gives the button no focus (Safari), no element in the parts is focused and nothing is held, as today.
+- **The phone picker.** Below 64rem the picker panel is inline, so closing it on Tab-out moves what follows up. By the code the focus measurement does not hold it: the picker closes in its blur handler, and React commits that update before the focus event of the next control, so the measurement already sees the new position. This is not proven in a browser: task 1.2 checks it on the current code first, and if the next control is held today, the focus measurement stays below 64rem.
+- **Stays, for choosing a row:** `holdPosition(row)`, called by `selectItem`. Choosing a row removes an untouched draft of an earlier part in the same commit, which would move the chosen row up by one row (R9-S49). The effect runs once for that change, keeps the 500 ms staleness check, scrolls by the measured shift and drops the anchor.
 - Replacing a draft through the picker was not compensated (its entry leaves the page in the same commit) and stays as it is.
 
 ### 4. How unit tests see "hidden"
@@ -82,7 +84,7 @@ div.parts
 
 ## Rejected options for the part head
 
-- **A, always shown** (the researcher's recommendation): no reveal rule and no hook, the smallest code. Rejected by D1: it reverses the written reveal rule of `design-code.md`. To switch later: always pass `revealed`, delete the hook's sources and press state (compensation for R9-S49 stays), drop R9-S17 to S29 and S47 and S48 or rewrite them, and change the Builder paragraph. The layout is already the same, so nothing moves on the switch.
+- **A, always shown** (the researcher's recommendation): no reveal rule and no hook, the smallest code. Rejected by D1: it reverses the written reveal rule of `design-code.md`. To switch later: always pass `revealed`, delete the hook's sources and press state (compensation for R9-S49 and for head button presses, D12, stays), drop R9-S17 to S29 and S47 and S48 or rewrite them, and change the Builder paragraph. The layout is already the same, so nothing moves on the switch.
 - **C, actions on the name line:** four Russian words are about 380px (estimate) against 336px at 360 CSS px; icons would break "words only".
 - **D, a menu:** needs a disabled menu item, a "below" placement and a trigger design, breaks "words only", adds a press per move and rewrites the focus scenarios of R9 and R11. Hardest to undo.
 
@@ -93,6 +95,8 @@ div.parts
 - A press whose `pointerup` never reaches the window stays held until the next primary press.
 - Forced colours shows the link's own outline as well as the row's.
 - A long MODIFIED R9 can lose a scenario at archive: all 44 ids are restated and six are new.
+- With a mouse in Safari, a press on a head button that removes the status banner moves the rows up by the banner's height: nothing is focused, so nothing is held (D12), as today.
+- The titles of R9-S30, S31 and S38 still speak of lines that go or appear and of a clamped compensation, while their Then clauses say nothing moves. OpenSpec refuses a new title inside MODIFIED: `validate --strict` and `archive` fail with `MODIFIED "R9 The lesson page and the lesson tree" omits scenario(s) the current spec still has`, and `archive` with `current spec contains scenario(s) not present in the modified block`. An earlier change (`2026-12-23-ui-item-free-text-answer`) retitled scenarios in `openspec/specs/` after the sync; that is not part of this change.
 
 ## Open Questions
 
@@ -161,6 +165,7 @@ Lesson page, part head (builder outline)
 - Same route, teacher, `ru` and `en`, 360px: part head actions wrap without horizontal scroll; phone width, not shot (unchanged behaviour).
 - Same route, 1280px with a touch pointer or emulation: 44px chevron against the first line, name-to-count gap; not the shot pointer.
 - Same route, forced colours, focus on a lesson row: ring visible around name and count.
+- Same route, teacher, `en`, 1280px, macOS Safari and Firefox, a part head shown only by keyboard focus (Tab into its first row; Safari needs Option+Tab unless Tab highlights every item): press "Rename" (the dialog opens, the head stays while the button is down), then from the same state press a row below (it is selected and nothing moves): Playwright runs neither desktop browser.
 
 ### Design rules in play
 
@@ -187,10 +192,14 @@ valid for this change only; on a conflict `design-code.md` wins
 
 1. Full: lesson page, item selected, several non-empty parts, long wrapped and one-line lesson names: main screen.
 2. Full: same page, scrolled to the last part and "Add part", nothing selected: heads and tree block end.
+7. Full: a course with many lessons, the current lesson last in the tree with a wrapped name, the tree scrolled so that the end of its block and "Add lesson" show, an item of its first part selected: the block's end, guide line and padding in the whole page.
 3. Crop before and after: tree with the current lesson expanded (spacing, chevron, block end).
 4. Crop before and after: a non-selected part head with its items (the reserved gap).
 5. Crop: a non-current lesson row hovered; crop: the same row keyboard-focused (new states).
 6. Crop pair: the same part head and rows before and after one of its rows is selected (the rows keep their place).
+8. Crop before and after: a tree row without a count line, with a wrapped name (R27-S6).
+9. Crop before and after: the current lesson collapsed (R27-S5).
+10. Crops: inside the current lesson's block, the loading note, the failed alert and the empty note (R27-S4).
 
 ## Text for design-code.md
 
@@ -200,7 +209,7 @@ Components/Builder, the part head paragraph:
 
 1. After "(a `focusin` that matches `:focus-visible`, so a mouse down never counts)" replace the parenthesis with: "(a `focusin` that matches `:focus-visible`, so a mouse down on a row never counts, or focus on one of the head's own buttons, with or without a ring)".
 2. Replace "otherwise the buttons are not rendered (not `opacity`), so they leave the tab order and the accessibility tree." with: "otherwise both action lines keep their space and are hidden with `visibility: hidden` (not `opacity`, not removed), so their buttons leave the tab order, the accessibility tree and pointer presses, and showing or hiding them moves nothing. In select mode there is no line and no space."
-3. Replace "When a click on a row, or a keyboard focus change, adds or removes action lines above a row, the window scroll is adjusted in a layout effect so the row stays within 1 CSS px of where it was (the outline scrolls with the document, so this is the window scroll, not a pane's); it holds only while the document has room above and below the row." with: "While the primary pointer button is down in the parts list the heads shown stay shown and no head is added; the press ends at its click, a cancel, a context menu, or 500 ms after a release with no click. Choosing a row can remove the untouched draft row of an earlier part; the window scroll is then adjusted in a layout effect so the chosen row stays within 1 CSS px of where it was (the outline scrolls with the document, so this is the window scroll, not a pane's); it holds only while the document has room above and below the row."
+3. Replace "When a click on a row, or a keyboard focus change, adds or removes action lines above a row, the window scroll is adjusted in a layout effect so the row stays within 1 CSS px of where it was (the outline scrolls with the document, so this is the window scroll, not a pane's); it holds only while the document has room above and below the row." with: "While the primary pointer button is down in the parts list the heads shown stay shown and no head is added; the press ends at its click, a cancel, a context menu, or 500 ms after a release with no click. Choosing a row can remove the untouched draft row of an earlier part, and "Rename", "Delete", "Up" and "Down" can remove the status banner above the list; the window scroll is then adjusted in a layout effect so the chosen row or the focused button stays within 1 CSS px of where it was (the outline scrolls with the document, so this is the window scroll, not a pane's); it holds only while the document has room above and below the row."
 
 Components/Tree, after the "Lesson row" bullet's first sentence:
 

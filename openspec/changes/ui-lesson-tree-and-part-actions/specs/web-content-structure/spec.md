@@ -121,7 +121,7 @@ The lesson page SHALL list parts by position under the `h1`. A missing lesson or
 - **WHEN** the lesson page is shown at 80rem and wider
 - **THEN** the head of "Dialogues" shows the name line with the `h2` and the count "2 items"; "Delete" and the second line are not visible, and each keeps its space
 - **AND** the four buttons are not visible, not in the accessibility tree, not in the tab order and cannot be pressed: a press where one of them would be opens nothing and sends no request
-- **AND** the head is as tall, and its rows are at the same place, as when it shows its actions, also where the second line wraps
+- **AND** the head is as tall, and its rows are at the same place, as when it shows its actions
 
 #### Scenario: web-content-structure/R9-S18 An empty part always shows its actions
 - **GIVEN** a part whose items have loaded and are none, with no item selected, no keyboard focus in it and not the part of the last action, at 80rem and wider
@@ -244,7 +244,7 @@ The lesson page SHALL list parts by position under the `h1`. A missing lesson or
 - **AND** no part head and no row moves, and the window scroll does not change
 
 #### Scenario: web-content-structure/R9-S38 At the end of the document the compensation is limited by the scroll range
-- **GIVEN** the window scrolled to the end of the document with fewer CSS px below a row of the last part than two action lines are high, and the head of an earlier part shown; in a second run the window scrolled to 0 and a row under the pointer in a part whose head is hidden
+- **GIVEN** the window scrolled to the end of the document, and the head of an earlier part shown; in a second run the window scrolled to 0 and a row under the pointer in a part whose head is hidden
 - **WHEN** the teacher clicks the row, so that one part's lines are hidden and its own part's lines are shown
 - **THEN** in both runs the row's top edge stays within 1 CSS px of where it was, no part head and no row moves, and the window scroll does not change
 - **AND** the row stays in view and keeps its focus, and no error is shown
@@ -261,6 +261,7 @@ The lesson page SHALL list parts by position under the `h1`. A missing lesson or
 - **THEN** in every run the head stays rendered while the mouse button is down and the click activates the pressed button: "Rename" opens the rename dialog, "Delete" opens the delete dialog and "Down" moves the part
 - **AND** no part head and no row moves from the press to the click
 - **AND** from then on the head is held as the part of the last action, as in R9-S34 to R9-S36
+- **AND** in a further run the head of a part whose items are loading (R9-S19), with no focus or selection in it, has its "Delete" pressed and the items answer with items before the release: the head stays shown while the button is down, "Delete" does not move, and the click opens the delete dialog
 
 #### Scenario: web-content-structure/R9-S41 A pointer press on a keyboard-revealed head lands while another part's head goes at the top of the page
 - **GIVEN** three short parts with items at 64rem and wider (1280 CSS px) that fit the viewport, so the page is at the top and cannot scroll, no item selected, the first part renamed through its dialog so that its head is shown as the part of the last action (R9-S26), and the head of the second part revealed only by keyboard focus (Tab into its first row)
@@ -316,8 +317,8 @@ The lesson page SHALL list parts by position under the `h1`. A missing lesson or
 #### Scenario: web-content-structure/R9-S48 A press that brings no click holds nothing
 - **GIVEN** three parts with items at 80rem and wider, no item selected, and the head of the second part shown only by keyboard focus on its first row
 - **WHEN** on a row of the third part, one per run, the teacher presses and releases the right button or the middle button; presses the primary button, moves the pointer away and releases it outside the row, or outside the window; or presses and the browser cancels the press or opens the context menu (Ctrl+click on macOS, a touch long press)
-- **THEN** in the right and middle button runs the press holds nothing: also while the button is down, the heads shown are those the focus and the other sources give at that moment
-- **AND** in the other runs, within 1 second of the release, cancel or menu and with no further click or key, the heads shown are those the focus and the other sources give
+- **THEN** in the right and middle button runs the press holds nothing: also while the button is down, no head is shown where the press takes focus off the second part's row (Chromium focuses the pressed row with no ring, Safari drops focus), and the second part's head alone is shown where the browser leaves focus on that row
+- **AND** in the other runs, within 1 second of the release, cancel or menu and with no further click or key, no head is shown where focus has left the second part's row (a mouse press in Chromium and Safari), and the second part's head alone is shown where focus is still on that row (a cancel or menu that moved no focus)
 - **AND** in every run no item is chosen, no dialog opens, no request is sent and no part head or row moves
 
 #### Scenario: web-content-structure/R9-S49 Choosing a row below a discarded draft row keeps it in place

@@ -25,6 +25,8 @@ Unattended run (orchestrator mode).
 - **D10** Delta shape: MODIFIED `web-content-structure` R9 (reveal scenarios, ids kept; new ids from R9-S45); one ADDED requirement for the tree's spacing and rows (R27 is free on main, 31a7b67d0). R11, R19 and R21 are changed only if a sentence there becomes false. No delta to `web-content-items` (open PR #1047 changes it).
 - **D11** `.agents/design/` is not edited in this run (it asks for permission). The new text for `design-code.md` goes to the PR block "Decisions to check".
 
+- **D12** Scroll compensation also stays for a press on a head button ("Rename", "Delete", "Up", "Down") that changes the part of the last action, because the status banner above the list may go in the same commit: today's behaviour, the smallest change. Only the measurement on a focus change goes (and it stays too where a phone picker closing on Tab-out is held by it today).
+
 ## Research
 
 One angle: the UI of the lesson tree and the part head (`frontend-researcher`). Conclusion: one change and one PR; the tree needs a constant computed padding and a row-wide hover, ring and press target; the lesson link's `padding-block` is not on main. For the part head it recommended showing the actions always (option A); D1 took the reserved hidden line (option B) instead. No existing token is missing; no change to `web-content-items`. No other angle.
@@ -33,7 +35,7 @@ One angle: the UI of the lesson tree and the part head (`frontend-researcher`). 
 
 - Part heads keep the space of their hidden action lines, from 64rem. Selecting an item or moving focus moves nothing in the outline.
 - A primary press in the parts list holds the shown heads until its click, cancel, context menu or release; a head whose own button has focus stays shown.
-- The scroll compensation stays only for choosing a row that removes an earlier part's untouched draft.
+- The scroll compensation stays only for choosing a row that removes an earlier part's untouched draft, and for a head button press that may remove the status banner; the measurement on a focus change goes.
 - Lesson tree: even name-to-count distance, chevron on the first line, padding inside the current lesson's block, one row for name and count for hover, focus and press.
 
 ## Capabilities
@@ -56,5 +58,5 @@ R11, R19 and R21 were checked and stay true. `web-content-items` and `web-homewo
 
 - Always-shown actions or a menu (design.md "Rejected options").
 - Select mode, the layout below 64rem, item rows, the student lesson pane.
-- Rows moving when a banner appears above the list after an action: not selection or focus.
+- Rows moving when a banner appears above the list after an action, or, in Safari, when a mouse press on a head button removes it: not selection or focus, as today.
 - Edits under `.agents/design/` (D11).
