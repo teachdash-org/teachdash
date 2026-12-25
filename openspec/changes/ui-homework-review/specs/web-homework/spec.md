@@ -149,7 +149,7 @@ While `on review`, each item SHALL have "Done" and "Send back", which set its st
 - **GIVEN** a re-read that fails with 500 and then succeeds, after a `PUT` answered 204 in one run, 409 `HOMEWORK_NOT_ON_REVIEW` in a second and 404 in a third; and in a fourth run a later verdict write on another item whose re-read succeeds
 - **WHEN** the teacher presses "Done" and then "Try again", and in the fourth run makes the verdict write instead
 - **THEN** the first run shows "Your change is saved, but the homework could not be reloaded." with "Try again", the second the alert of R8-S5 with "The homework could not be reloaded." and "Try again", the third "The homework could not be reloaded." with "Try again" and nowhere the word "saved"
-- **AND** "Try again" is named "Try again: mark of " plus the item's numbered heading, and while the alert stands both closing buttons are `aria-disabled` and ignore presses
+- **AND** "Try again" is named "Try again: mark of " plus the item's numbered heading, and while the alert stands the closing button whose condition is met is `aria-disabled` and ignores presses, and the other stays natively disabled with its reason (R9-S1)
 - **AND** every item stays shown, "Try again" sends no write, is `aria-disabled` and keeps focus while pending, and after its success the read homework is shown and focus never falls on `<body>`
 - **AND** in the fourth run the newer read ends the alert and shows the read homework with no press of "Try again"
 
@@ -250,7 +250,7 @@ An `on review` homework SHALL have after its items "Send back to the student", f
 - **GIVEN** the `POST` answering 204 and the re-read failing with 500, then succeeding; in a second run the successful read is that of a verdict write on an item
 - **WHEN** the teacher confirms, and then presses "Try again" (second run: marks an answer)
 - **THEN** the dialog closes, focus returns to the button that opened it, and the closing block shows "Your change is saved, but the homework could not be reloaded." with "Try again", named "Try again: homework"
-- **AND** until a read succeeds the item state buttons and both closing buttons are `aria-disabled`, not natively disabled, and ignore presses, while verdict and comment controls work
+- **AND** until a read succeeds the item state buttons are `aria-disabled`, not natively disabled, and ignore presses; the closing button whose condition is met is `aria-disabled` and ignores presses, and the other stays natively disabled with its reason (R9-S1); verdict and comment controls work
 - **AND** "Try again" sends no `POST`; after it the alert is gone, the status line of R9-S4 and the new status are shown, with focus on the `h1`
 - **AND** in the second run the newer read ends the alert and shows that status line, and focus moves to the `h1` only if the read removes the focused control
 
@@ -262,9 +262,9 @@ An `on review` homework SHALL have after its items "Send back to the student", f
 #### Scenario: web-homework/R9-S14 A pending state write holds the closing buttons
 - **GIVEN** an `on review` homework with a state `PUT` held and then its re-read held; in a second run a verdict `PUT` and a comment `PUT` held; in a third a state `PUT` answered 204 with a re-read that fails, then succeeds on "Try again"
 - **WHEN** the teacher presses the enabled closing button
-- **THEN** in the first run both closing buttons are `aria-disabled` through the write and its re-read and the press opens no dialog and sends nothing
+- **THEN** in the first run, through the write and its re-read, the closing button whose condition is met is `aria-disabled` and ignores presses, and the other stays natively disabled with its reason (R9-S1); the press opens no dialog and sends nothing
 - **AND** in the second the dialog opens
-- **AND** in the third they stay `aria-disabled` while the reload alert stands, and after the successful retry the press opens the dialog
+- **AND** in the third the two buttons stay so while the reload alert stands, and after the successful retry the press opens the dialog
 
 #### Scenario: web-homework/R9-S15 Leaving while a return is pending
 - **GIVEN** a confirm dialog with the `POST` held
@@ -281,7 +281,7 @@ An `on review` homework SHALL have after its items "Send back to the student", f
 - **GIVEN** a confirm dialog with typed text, the `POST` answering each 409 refusal of R9-S8, and a re-read that fails with 500, then succeeds
 - **WHEN** the teacher confirms, and then presses "Try again"
 - **THEN** the dialog closes, focus is on the `h1`, and at the top stand the refusal's alert of R9-S8 and "The homework could not be reloaded." with "Try again"
-- **AND** until a read succeeds the item state buttons and both closing buttons are `aria-disabled` and ignore presses, while verdict and comment controls work
+- **AND** until a read succeeds the item state buttons are `aria-disabled` and ignore presses; the closing button whose condition is met is `aria-disabled` and ignores presses, and the other stays natively disabled with its reason (R9-S1); verdict and comment controls work
 - **AND** "Try again" sends no `POST`; after it the read homework is shown, the reload message and button are gone, the refusal alert stays and focus is on the `h1`
 
 ### Requirement: R10 Homework review in Russian, on phones and by keyboard

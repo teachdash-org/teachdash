@@ -4,7 +4,7 @@
 
 The page is the teacher's side of `homework` R7 and R8 (the API exists). It reuses the review
 machinery of #481 on a homework instead of one lesson. Decisions: proposal.md "Clarifications"
-(D1-D34). Scenario IDs below are of `web-homework`. No new dependency, no Flyway migration, no
+(D1-D36). Scenario IDs below are of `web-homework`. No new dependency, no Flyway migration, no
 backend change.
 
 ## Data and reuse (D17)
@@ -102,12 +102,12 @@ bar.
 | item, unanswered | "Not answered"; state buttons stay |
 | item, pending | state buttons `aria-disabled`, words unchanged, "Saving..." |
 | item, success / failed | "Saved." / alert under the buttons, "Try again" after a failed re-read |
-| closing button unmet | natively `disabled` with a visible reason |
-| closing buttons during a state write or its reload alert | `aria-disabled` |
+| closing button unmet | natively `disabled` with a visible reason, in held states too |
+| closing buttons during a state write or its reload alert | the met one `aria-disabled`; the unmet one stays natively `disabled` with its reason |
 | dialog, pending (the `POST` and its re-read) | busy label, field and buttons disabled; no other read closes it |
 | dialog, field error / failed / unknown | error under the field / alert above the footer |
 | success | dialog closed, status line at the top |
-| 204, re-read failed | reload alert and "Try again" in the closing block; state and closing buttons `aria-disabled`; verdict and comment usable |
+| 204, re-read failed | reload alert and "Try again" in the closing block; state buttons and the met closing button `aria-disabled`, the unmet one natively `disabled` with its reason; verdict and comment usable |
 | refusal or closing 404, re-read failed | dialog closed; alerts and "Try again" at the top; the same lock |
 | a newer applied read | ends every reload alert; after a 204 the success status line |
 | page message | one at a time; a press of a state button, a closing button or a dialog's confirm clears it; the status region stays mounted |
@@ -175,8 +175,9 @@ Russian one-letter words take a non-breaking space after them. Also reused:
 - Pending item: `aria-disabled="true"`, no `disabled`, no `aria-busy`, presses ignored; one
   `role="status"` per item's state control, always rendered; errors are `role="alert"`.
 - A closing button whose condition is unmet: native `disabled`, reason named by
-  `aria-describedby`. A closing button held by a state write or a failed re-read:
-  `aria-disabled`, so that a dialog can return focus to it.
+  `aria-describedby`, also while the closing block is held. A closing button whose condition is
+  met, held by a state write or a failed re-read: `aria-disabled`, so that a dialog can return
+  focus to it (D36).
 - "Try again" names (D33): "Try again: mark of {numbered heading}" in an item, "Try again:
   homework" in the closing block; they stay apart from `AnswerReview`'s "Try again: {title}".
 - Dialog: native `<dialog>`, first focus on the field, Escape ignored while pending.
@@ -232,7 +233,7 @@ Desktop 1280x800, en.
 | 7 | Crop: return dialog with typed text and the two extra body lines, and with the field error | the tallest dialog; where a field error sits |
 | 8 | Crop: return dialog with the request-error banner | where a failed or unanswered request shows |
 | 9 | Crop: complete dialog pending ("Completing…") | busy label and locked controls |
-| 10 | Crop: closing block with "Send back to the student" disabled, and with the reload alert and "Try again" | the other disabled button; the locked state |
+| 10 | Crop: closing block with "Send back to the student" disabled, and with the reload alert and "Try again" (the unmet button natively disabled with its reason, the other `aria-disabled`) | the other disabled button; the locked state |
 | 11 | Crop: page top with the success status line, and with the refusal alert, reload message and "Try again" | the two page-level messages |
 
 ### Design rules in play
