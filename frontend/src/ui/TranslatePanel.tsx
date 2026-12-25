@@ -5,11 +5,12 @@ import { ApiError } from '../api/client'
 import { Button } from './Button'
 import { ErrorWithRetry } from './ErrorWithRetry'
 import { IconButton } from './IconButton'
+import { CheckIcon } from './icons'
 import { languagePair } from './languagePair'
 import { StatusMessage } from './StatusMessage'
 import { watchSelectionPosition } from './translateAnchor'
 import { OWN_UI_ATTRIBUTE } from './translateContext'
-import type { OpenPanel } from './TranslateControl'
+import type { OpenPanel, Translation } from './TranslateControl'
 import styles from './TranslatePanel.module.css'
 import { useIsWide } from './useIsWide'
 
@@ -50,6 +51,23 @@ function translationOf(answer: unknown) {
   return typeof text === 'string' && text ? text : undefined
 }
 
+// Where an add to the dictionary stands; nothing before the press.
+type Add = {
+  status: 'adding' | 'added' | 'full' | 'failed'
+  // The "Try again" of a failed add is pending.
+  retrying?: boolean
+  // As for the translation: a repeated failure's alert is out for one render.
+  cleared?: boolean
+  // Focus was not moved by the student: the answer's text or button takes it.
+  focus?: boolean
+}
+
+function addAnswered(error: unknown): Add['status'] {
+  const code = error instanceof ApiError ? error.code : undefined
+  if (code === 'DUPLICATE_ENTRY') return 'added'
+  return code === 'VOCABULARY_LIMIT_REACHED' ? 'full' : 'failed'
+}
+
 // The controls of the panel, in Tab order.
 const CONTROLS = 'button:not(:disabled)'
 
@@ -59,6 +77,7 @@ export function TranslatePanel({
   open,
   courseLanguage,
   nativeLanguage,
+  addToDictionary,
   onRetry,
   onDismiss,
   onLeave,
@@ -66,6 +85,7 @@ export function TranslatePanel({
   open: OpenPanel
   courseLanguage: string
   nativeLanguage: string
+  addToDictionary?: Translation['addToDictionary']
   onRetry: () => void
   onDismiss: () => void
   onLeave: () => void
@@ -75,7 +95,54 @@ export function TranslatePanel({
   const [dialog, setDialog] = useState<HTMLDivElement | null>(null)
   const retry = useRef<HTMLButtonElement>(null)
   const [outcome, setOutcome] = useState<Outcome | null>(null)
+  const [add, setAdd] = useState<Add | null>(null)
+  const addRetry = useRef<HTMLButtonElement>(null)
+  const added = useRef<HTMLParagraphElement>(null)
   const { capture, request } = open
+
+  useEffect(() => {
+    if (!add?.cleared) return
+    const timer = window.setTimeout(() => setAdd({ ...add, cleared: false }))
+    return () => window.clearTimeout(timer)
+  }, [add])
+
+  useLayoutEffect(() => {
+    if (!add?.focus) return
+    if (add.status === 'added') added.current?.focus()
+    else addRetry.current?.focus()
+  }, [add])
+
+  function addWords(translation: string) {
+    const again = add?.status === 'failed'
+    // Before the button is disabled, or focus goes to <body>.
+    if (!again) dialog?.focus({ preventScroll: true })
+    setAdd(
+      again
+        ? { status: 'failed', retrying: true }
+        : { status: 'adding', focus: false },
+    )
+    // No signal: a closed panel's add goes on, and its answer changes nothing here.
+    function answer(status: Add['status']) {
+      const active = document.activeElement
+      const unmoved = active === dialog || active === addRetry.current
+      // A "Try again" that goes away takes focus with it: the panel keeps it.
+      if (status === 'full' && active === addRetry.current) dialog?.focus()
+      setAdd({
+        status,
+        cleared: status === 'failed' && again,
+        focus: status !== 'full' && unmoved,
+      })
+    }
+    addToDictionary!({
+      itemId: capture.itemId,
+      text: capture.selection.normalize('NFC'),
+      translation,
+      context: capture.context,
+    }).then(
+      () => answer('added'),
+      (error) => answer(addAnswered(error)),
+    )
+  }
 
   useLayoutEffect(() => {
     dialog?.focus({ preventScroll: true })
@@ -138,11 +205,17 @@ export function TranslatePanel({
     function onKeyDown(event: KeyboardEvent) {
       if (event.defaultPrevented) return
       if (event.key === 'Tab') {
-        const controls = dialog!.querySelectorAll(CONTROLS)
-        const active = document.activeElement
+        const controls = [...dialog!.querySelectorAll(CONTROLS)]
+        const active = document.activeElement!
+        // Forward, nothing left to reach: the last control, or a text after it.
         const leaves = event.shiftKey
           ? active === dialog || active === controls[0]
-          : active === controls[controls.length - 1]
+          : dialog!.contains(active) &&
+            !controls.some(
+              (control) =>
+                active.compareDocumentPosition(control) &
+                Node.DOCUMENT_POSITION_FOLLOWING,
+            )
         if (!leaves) return
       } else if (event.key !== 'Escape') {
         return
@@ -214,6 +287,46 @@ export function TranslatePanel({
           </p>
         )}
       </div>
+      {addToDictionary && (
+        // In the panel before the add, so "In your dictionary" is announced; in the UI
+        // language, so not with the translation.
+        <div role="status" className={styles.added}>
+          {add?.status === 'added' && (
+            <p ref={added} tabIndex={-1} className={styles.done}>
+              <CheckIcon />
+              {t('items.wordlist.view.added')}
+            </p>
+          )}
+        </div>
+      )}
+      {addToDictionary &&
+        outcome?.translation &&
+        (!add || add.status === 'adding') && (
+          <div className={styles.action}>
+            <Button
+              variant="secondary"
+              busy={add?.status === 'adding'}
+              busyLabel={t('items.wordlist.view.adding')}
+              onClick={() => addWords(outcome.translation!)}
+            >
+              {t('selectionTranslate.add')}
+            </Button>
+          </div>
+        )}
+      {add?.status === 'failed' && (
+        <ErrorWithRetry
+          message={add.cleared ? '' : t('selectionTranslate.addFailed')}
+          retryVariant="secondary"
+          busy={add.retrying}
+          retryRef={addRetry}
+          onRetry={() => addWords(outcome!.translation!)}
+        />
+      )}
+      {add?.status === 'full' && (
+        <StatusMessage tone="danger">
+          {t('errors.VOCABULARY_LIMIT_REACHED')}
+        </StatusMessage>
+      )}
       {!outcome && (
         <div className={styles.action}>
           <Button

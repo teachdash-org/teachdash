@@ -133,6 +133,7 @@ export function TranslateControl({
           open={open}
           courseLanguage={translation.courseLanguage}
           nativeLanguage={translation.nativeLanguage}
+          addToDictionary={translation.addToDictionary}
           onRetry={retry}
           onDismiss={dismiss}
           onLeave={leave}

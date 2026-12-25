@@ -18,7 +18,7 @@ Frontend only: no "Failing tests" section and no test review. Each group lands i
 ## 4. The panel and the dictionary button (Vitest)
 
 - [x] 4.1 The dialog panel: loading, success, errors by code, retry, abort and stale answers, focus, Escape, Tab out, outside press, announcement, sheet and popover CSS, the rest of the `selectionTranslate` keys (design "Copy"). Vitest: R2-S1, R2-S2, R2-S3, R2-S4, R2-S5, R2-S6, R2-S7, R2-S8, R2-S10, R4-S4, R4-S5, R4-S6, R4-S7, R4-S8, R4-S9, R4-S10, R4-S11; the last-position run of R4-S7 and the plain-text run of R2-S2 are part of them.
-- [ ] 4.2 Add to dictionary in the panel: adding, added, duplicate, full, retry, not cancelled by closing; R3-S3 asserts `document.activeElement` is the dialog, R3-S6 a new alert element on a repeated failure. Vitest: R3-S3, R3-S4, R3-S5, R3-S6, R3-S7, and the loading, error and no-add-function halves of R3-S1.
+- [x] 4.2 Add to dictionary in the panel: adding, added, duplicate, full, retry, not cancelled by closing; R3-S3 asserts `document.activeElement` is the dialog, R3-S6 a new alert element on a repeated failure. Vitest: R3-S3, R3-S4, R3-S5, R3-S6, R3-S7, and the loading, error and no-add-function halves of R3-S1.
 
 ## 5. Pages, API and e2e specs
 

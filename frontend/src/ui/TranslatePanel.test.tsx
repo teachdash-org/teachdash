@@ -159,7 +159,8 @@ test.each([
     const panel = dialog()!
     expect(screen.queryByRole('button', { name: 'Translating…' })).toBeNull()
     expect(within(panel).getByText(words).getAttribute('lang')).toBe(course)
-    const translated = within(panel).getByRole('status').firstElementChild!
+    const translated =
+      within(panel).getAllByRole('status')[0].firstElementChild!
     expect(translated.textContent).toBe(text)
     expect(translated.getAttribute('lang')).toBe(native)
     expect(translated.children).toHaveLength(0)
@@ -571,20 +572,28 @@ test('[web-translate/R4-S8] One panel at a time', () => {
 })
 
 test('[web-translate/R4-S9] The result is announced in its language', async () => {
-  const { container, answer } = show()
+  const { container, translation, answer } = show()
+  translation.addToDictionary.mockResolvedValue(undefined)
   const live = () =>
     document.querySelectorAll('[role="status"], [role="alert"], [aria-live]')
   select(container, 'green apples')
   expect(live()).toHaveLength(0)
 
   open(container)
-  const region = within(dialog()!).getByRole('status')
+  const region = within(dialog()!).getAllByRole('status')[0]
   expect(region.textContent).toBe('')
+  const dictionary = within(dialog()!).getAllByRole('status')[1]
+  expect(dictionary.textContent).toBe('')
   await answer(answered)
 
-  expect(within(dialog()!).getByRole('status')).toBe(region)
+  expect(within(dialog()!).getAllByRole('status')[0]).toBe(region)
   expect(region.textContent).toBe('зелёные яблоки')
   expect(region.firstElementChild!.getAttribute('lang')).toBe('ru')
+  await act(async () =>
+    fireEvent.click(screen.getByRole('button', { name: 'Add to dictionary' })),
+  )
+  expect(within(dialog()!).getAllByRole('status')[1]).toBe(dictionary)
+  expect(dictionary.textContent).toBe('In your dictionary')
 })
 
 test('[web-translate/R4-S10] Russian interface', async () => {
@@ -695,3 +704,246 @@ test.each([
     expect(translation.translate).toHaveBeenCalledTimes(1)
   },
 )
+
+// The panel with a translation, and add requests that the test answers one by one.
+async function translated(languages: Partial<Translation> = {}) {
+  const shown = show(theory(THEORY), languages)
+  const adds: PromiseWithResolvers<unknown>[] = []
+  shown.translation.addToDictionary.mockImplementation(() => {
+    adds.push(Promise.withResolvers())
+    return adds[adds.length - 1].promise
+  })
+  open(shown.container)
+  await shown.answer(answered)
+  const settleAdd = async (error?: unknown) => {
+    const request = adds[adds.length - 1]
+    await act(async () =>
+      error ? request.reject(error) : request.resolve(undefined),
+    )
+    // The alert of a repeated failure is put back after a render.
+    act(() => vi.advanceTimersByTime(1))
+  }
+  return { ...shown, settleAdd }
+}
+
+const addButton = () =>
+  screen.queryByRole('button', { name: /^(Add to dictionary|Adding…)$/ })
+const pressAdd = () => fireEvent.click(addButton()!)
+const inDictionary = () => screen.queryByText('In your dictionary')
+const ADD_FAILED = 'Could not add to your dictionary. Try again.'
+const entry = {
+  itemId: 'i1',
+  text: 'green apples',
+  translation: 'зелёные яблоки',
+  context: THEORY,
+}
+
+test('[web-translate/R3-S1] No add button while loading or after an error', async () => {
+  const { container, fail, answer } = show()
+  open(container)
+  expect(addButton()).toBeNull()
+  await fail(offline())
+  expect(addButton()).toBeNull()
+  fireEvent.click(retry()!)
+  await answer(answered)
+  expect(addButton()).not.toBeNull()
+})
+
+test('[web-translate/R3-S1] Without an add function there is no add button', async () => {
+  const { container, answer } = show(theory(THEORY), {
+    addToDictionary: undefined,
+  })
+  open(container)
+  await answer(answered)
+  expect(screen.getByText('зелёные яблоки')).not.toBeNull()
+  expect(addButton()).toBeNull()
+  expect(within(dialog()!).getAllByRole('status')).toHaveLength(1)
+})
+
+test('[web-translate/R3-S3] Adding and then added', async () => {
+  const { translation, settleAdd } = await translated()
+  const region = within(dialog()!).getAllByRole('status')[1]
+  const add = addButton() as HTMLButtonElement
+  act(() => add.focus())
+  let focusedWhenDisabled: Element | null = null
+  const seen = new MutationObserver(() => {
+    focusedWhenDisabled ??= document.activeElement
+  })
+  seen.observe(add, { attributeFilter: ['disabled'] })
+
+  pressAdd()
+  await act(async () => {})
+  seen.disconnect()
+
+  expect(focusedWhenDisabled).toBe(dialog())
+  expect(document.activeElement).toBe(dialog())
+  expect(add.disabled).toBe(true)
+  expect(add.getAttribute('aria-busy')).toBe('true')
+  expect(screen.getByRole('button', { name: 'Adding…' })).toBe(add)
+  // Both labels share a cell, so the width stays.
+  expect(add.textContent).toContain('Add to dictionary')
+  pressAdd()
+  expect(translation.addToDictionary).toHaveBeenCalledTimes(1)
+  expect(translation.addToDictionary).toHaveBeenCalledWith(entry)
+
+  await settleAdd()
+  const done = inDictionary()!
+  expect(addButton()).toBeNull()
+  expect(region.contains(done)).toBe(true)
+  expect(done.closest('[lang]')?.getAttribute('lang')).not.toBe('ru')
+  expect(done.querySelector('svg')).not.toBeNull()
+  expect(done.getAttribute('tabindex')).toBe('-1')
+  expect(document.activeElement).toBe(done)
+  // Nothing follows it: Tab leaves the panel as from the last control.
+  press('Tab')
+  expect(dialog()).toBeNull()
+})
+
+test('[web-translate/R3-S3] A focus the student moved stays where it is', async () => {
+  const { settleAdd } = await translated()
+  pressAdd()
+  act(() => close().focus())
+  await settleAdd()
+  expect(inDictionary()).not.toBeNull()
+  expect(document.activeElement).toBe(close())
+})
+
+test('[web-translate/R3-S4] A word that is already there counts as added', async () => {
+  const { settleAdd } = await translated()
+  pressAdd()
+  await settleAdd(problem(409, 'DUPLICATE_ENTRY'))
+  expect(inDictionary()).not.toBeNull()
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
+test('[web-translate/R3-S5] A full dictionary has no retry', async () => {
+  const { settleAdd } = await translated()
+  pressAdd()
+  await settleAdd(problem(409, 'VOCABULARY_LIMIT_REACHED'))
+  expect(screen.getByRole('alert').textContent).toBe(
+    'The dictionary is full. Delete words you no longer need, then try again.',
+  )
+  expect(screen.getByText('зелёные яблоки')).not.toBeNull()
+  expect(addButton()).toBeNull()
+  expect(retry()).toBeNull()
+  expect(dialog()!.contains(document.activeElement)).toBe(true)
+})
+
+test('[web-translate/R3-S5] A full dictionary on a retry keeps focus in the panel', async () => {
+  const { settleAdd } = await translated()
+  pressAdd()
+  await settleAdd(offline())
+  fireEvent.click(retry()!)
+  await settleAdd(problem(409, 'VOCABULARY_LIMIT_REACHED'))
+  expect(retry()).toBeNull()
+  expect(document.activeElement).toBe(dialog())
+})
+
+test.each([
+  ['a network error', offline()],
+  ['a 500', problem(500)],
+  ['a 404', problem(404, 'NOT_FOUND')],
+])(
+  '[web-translate/R3-S6] Another failure can be retried: %s',
+  async (_name, error) => {
+    const { translation, settleAdd } = await translated()
+    pressAdd()
+    await settleAdd(error)
+    const alert = screen.getByRole('alert')
+    expect(alert.textContent).toBe(ADD_FAILED)
+    expect(screen.getByText('зелёные яблоки')).not.toBeNull()
+    expect(addButton()).toBeNull()
+    expect(document.activeElement).toBe(retry())
+
+    const button = retry()!
+    fireEvent.click(button)
+    expect(retry()).toBe(button)
+    expect(button.getAttribute('aria-disabled')).toBe('true')
+    fireEvent.click(button)
+    expect(translation.addToDictionary).toHaveBeenCalledTimes(2)
+    expect(translation.addToDictionary).toHaveBeenLastCalledWith(entry)
+
+    await settleAdd()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(document.activeElement).toBe(inDictionary())
+  },
+)
+
+test('[web-translate/R3-S6] A repeated failure is announced again', async () => {
+  const { settleAdd } = await translated()
+  pressAdd()
+  await settleAdd(offline())
+  const first = screen.getByRole('alert')
+  const button = retry()!
+  fireEvent.click(button)
+  await settleAdd(offline())
+  const second = screen.getByRole('alert')
+  expect(second).not.toBe(first)
+  expect(second.textContent).toBe(ADD_FAILED)
+  expect(retry()).toBe(button)
+  expect(document.activeElement).toBe(button)
+})
+
+test('[web-translate/R3-S6] A failure does not take a focus the student moved', async () => {
+  const { settleAdd } = await translated()
+  pressAdd()
+  act(() => close().focus())
+  await settleAdd(offline())
+  expect(retry()).not.toBeNull()
+  expect(document.activeElement).toBe(close())
+})
+
+test('[web-translate/R3-S7] Closing does not cancel the add', async () => {
+  const { container, translation, answer, settleAdd } = await translated()
+  pressAdd()
+  fireEvent.click(close())
+  open(container, 'like')
+  await answer({ ...answered, translation: 'нравятся' })
+  const focused = document.activeElement
+
+  await settleAdd()
+
+  // The add takes no signal, so nothing can have aborted it.
+  expect(translation.addToDictionary.mock.calls[0]).toHaveLength(1)
+  expect(addButton()).not.toBeNull()
+  expect(inDictionary()).toBeNull()
+  expect(document.activeElement).toBe(focused)
+})
+
+test('[web-translate/R4-S10] The add states in Russian', async () => {
+  await i18n.changeLanguage('ru')
+  const shown = show()
+  const adds: PromiseWithResolvers<unknown>[] = []
+  shown.translation.addToDictionary.mockImplementation(() => {
+    adds.push(Promise.withResolvers())
+    return adds[adds.length - 1].promise
+  })
+  const translate = async () => {
+    select(shown.container, 'green apples')
+    fireEvent.click(screen.getByRole('button', { name: 'Перевести' }))
+    await shown.answer(answered)
+    fireEvent.click(screen.getByRole('button', { name: 'Добавить в словарь' }))
+  }
+  const reject = async (error: unknown) =>
+    act(async () => adds[adds.length - 1].reject(error))
+
+  await translate()
+  expect(screen.getByRole('button', { name: 'Добавление…' })).not.toBeNull()
+  await reject(offline())
+  expect(screen.getByRole('alert').textContent).toBe(
+    'Не удалось добавить в словарь. Попробуйте ещё раз.',
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Повторить попытку' }))
+  await reject(problem(409, 'VOCABULARY_LIMIT_REACHED'))
+  expect(screen.getByRole('alert').textContent).toBe(
+    'Словарь заполнен. Удалите ненужные слова и повторите попытку.',
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Закрыть перевод' }))
+  collapse()
+  act(() => (document.activeElement as HTMLElement).blur())
+  settle()
+
+  await translate()
+  await act(async () => adds[adds.length - 1].resolve(undefined))
+  expect(screen.getByText('В вашем словаре')).not.toBeNull()
+})

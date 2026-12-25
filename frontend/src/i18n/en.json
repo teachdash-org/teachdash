@@ -2316,7 +2316,9 @@
     "network": "No connection to the server. Check your internet and try again.",
     "notApplicable": "Translation is not available for this course.",
     "refused": "These words could not be translated. Select other words. If the lesson has changed, reload the page.",
-    "gone": "This item is no longer available."
+    "gone": "This item is no longer available.",
+    "add": "Add to dictionary",
+    "addFailed": "Could not add to your dictionary. Try again."
   },
   "homeworkReview": {
     "titleFallback": "Homework",
