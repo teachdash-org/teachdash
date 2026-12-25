@@ -1,10 +1,16 @@
 package com.teachdash.imports.support;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+
+import com.teachdash.llm.LlmRequest;
 
 import io.restassured.response.Response;
 
@@ -14,6 +20,12 @@ import io.restassured.response.Response;
  * count is that of one extraction.
  */
 public abstract class ImportExtractDraftTest extends ImportExtractApiTest {
+
+	protected static final String INVALID_ONCE = "422 EXTRACTION_INVALID after 1";
+
+	protected static final String INVALID_TWICE = "422 EXTRACTION_INVALID after 2";
+
+	protected static final String OK_ONCE = "200 after 1";
 
 	/** What an extraction and the creation of an item from its payload gave; the outcome comes first in a failure. */
 	public record Draft(
@@ -75,6 +87,50 @@ public abstract class ImportExtractDraftTest extends ImportExtractApiTest {
 				.statusCode();
 		return new Draft(draft.outcome(), draft.type(), draft.answerSource(), draft.payload(), draft.requests(),
 				created);
+	}
+
+	/**
+	 * Reads the type list and extracts every type once with its valid answer: the list holds them and {@code theory}, each
+	 * user text names its type and holds the common and its own phrases, and each system text states when
+	 * {@code answerSource} is "page".
+	 */
+	protected void assertPrompts(Scene a, Map<String, String> valid, List<String> common,
+			Map<String, List<String>> own) {
+		// when
+		Response listed = a.client().get(EXTRACTORS);
+		Map<String, String> outcomes = new LinkedHashMap<>();
+		Map<String, List<LlmRequest>> requests = new LinkedHashMap<>();
+		valid.forEach((type, answer) -> {
+			Response response = extract(a, a.course(), type, answer);
+			outcomes.put(type, outcome(response));
+			requests.put(type, llm.requests());
+		});
+
+		// then
+		assertAll(
+				() -> {
+					assertEquals("200", outcome(listed), listed.asString());
+					List<String> types = listed.jsonPath().getList("types", String.class);
+					assertTrue(types.containsAll(valid.keySet()) && types.contains("theory"), types.toString());
+				},
+				() -> assertAll(valid.keySet().stream().map(type -> () -> {
+					assertEquals("200", outcomes.get(type), type);
+					assertEquals(1, requests.get(type).size(), type);
+					LlmRequest request = requests.get(type).get(0);
+					assertTrue(request.userText().contains("Item type: " + type + "\n"), request.userText());
+					List<String> missing = new ArrayList<>();
+					common.stream().filter(phrase -> !request.userText().contains(phrase)).forEach(missing::add);
+					own.get(type)
+							.stream()
+							.filter(phrase -> !request.userText().contains(phrase))
+							.forEach(missing::add);
+					for (String phrase : List.of("prints the solution of every part", "are not a solution")) {
+						if (!request.systemText().contains(phrase)) {
+							missing.add("system: " + phrase);
+						}
+					}
+					assertEquals(List.of(), missing, type);
+				})));
 	}
 
 	/**

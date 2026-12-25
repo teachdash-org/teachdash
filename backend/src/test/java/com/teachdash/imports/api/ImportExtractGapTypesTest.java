@@ -2,7 +2,6 @@ package com.teachdash.imports.api;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -16,7 +15,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import com.teachdash.imports.support.ImportExtractDraftTest;
-import com.teachdash.llm.LlmRequest;
 
 import io.restassured.response.Response;
 
@@ -28,12 +26,6 @@ class ImportExtractGapTypesTest extends ImportExtractDraftTest {
 	private static final String WORD_BOX = "gap-fill-word-box";
 
 	private static final String DROPDOWN = "dropdown";
-
-	private static final String INVALID_ONCE = "422 EXTRACTION_INVALID after 1";
-
-	private static final String INVALID_TWICE = "422 EXTRACTION_INVALID after 2";
-
-	private static final String OK_ONCE = "200 after 1";
 
 	// Pieces of an answer.
 
@@ -192,41 +184,8 @@ class ImportExtractGapTypesTest extends ImportExtractDraftTest {
 				WORD_BOX, List.of("\"answer\"", "\"extraWords\"", "word box out of the text", "must change their form"),
 				DROPDOWN, List.of("\"options\"", "\"correct\"", "copied exactly", "choice printed in the line"));
 
-		// when
-		Response listed = a.client().get(EXTRACTORS);
-		Map<String, String> outcomes = new LinkedHashMap<>();
-		Map<String, List<LlmRequest>> requests = new LinkedHashMap<>();
-		valid.forEach((type, answer) -> {
-			Response response = extract(a, a.course(), type, answer);
-			outcomes.put(type, outcome(response));
-			requests.put(type, llm.requests());
-		});
-
-		// then
-		assertAll(
-				() -> {
-					assertEquals("200", outcome(listed), listed.asString());
-					List<String> types = listed.jsonPath().getList("types", String.class);
-					assertTrue(types.containsAll(List.of(GAP_FILL, WORD_BOX, DROPDOWN, "theory")), types.toString());
-				},
-				() -> assertAll(valid.keySet().stream().map(type -> () -> {
-					assertEquals("200", outcomes.get(type), type);
-					assertEquals(1, requests.get(type).size(), type);
-					LlmRequest request = requests.get(type).get(0);
-					assertTrue(request.userText().contains("Item type: " + type + "\n"), request.userText());
-					List<String> missing = new ArrayList<>();
-					common.stream().filter(phrase -> !request.userText().contains(phrase)).forEach(missing::add);
-					own.get(type)
-							.stream()
-							.filter(phrase -> !request.userText().contains(phrase))
-							.forEach(missing::add);
-					for (String phrase : List.of("prints the solution of every part", "are not a solution")) {
-						if (!request.systemText().contains(phrase)) {
-							missing.add("system: " + phrase);
-						}
-					}
-					assertEquals(List.of(), missing, type);
-				})));
+		// when and then
+		assertPrompts(a, valid, common, own);
 	}
 
 	@Test
