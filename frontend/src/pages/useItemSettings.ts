@@ -10,6 +10,9 @@ type FieldState<F extends SettingsField> = {
   // The stored value the typed one is compared with.
   base: Item[F]
   typed: Typed[F]
+  // A call sent this field and its outcome is not told yet: the field follows no listed
+  // item, so a value typed back to the base meanwhile is not overwritten by a row refresh.
+  sent?: true
   // A call for this field had an unknown outcome: the field is unsaved whatever it holds,
   // until an item listed later says what is stored. `seen` is the item listed at the moment
   // of the failure, set by the first render after it.
@@ -33,11 +36,16 @@ export type ItemSettings = {
   unsaved: boolean
   setMaxAttempts: (maxAttempts: number | null) => void
   setHint: (hint: string) => void
+  // The press sends these fields: until each is settled, released or marked unknown it
+  // follows no listed item.
+  markSent: (fields: SettingsField[]) => void
+  // Nothing more will be said about what `field` sent (the call was refused or not made):
+  // it follows the listed item again if it is unchanged.
+  release: (field: SettingsField) => void
   // `item` (an answer, or the item of a list read) says what is stored after a call that
   // sent the value `pressed`, the field's typed value at the press. The stored value becomes
   // the base. It also becomes the typed value if it is the value sent and nothing was typed
-  // since the press. Call it in the same update that puts `item` in the rows: a field typed
-  // back to its base meanwhile would else follow the row first.
+  // since the press.
   settle: <F extends SettingsField>(
     field: F,
     item: Item,
@@ -89,6 +97,7 @@ function resolveField<F extends SettingsField>(
   item: Item,
 ): FieldState<F> {
   const current = state[field] as FieldState<F>
+  if (current.sent) return current
   if (current.unknown) {
     const { seen } = current.unknown
     if (seen === item) return current
@@ -151,6 +160,20 @@ export function useItemSettings(
       })),
     setHint: (typed) =>
       update((state) => ({ ...state, hint: { ...state.hint, typed } })),
+    markSent: (fields) =>
+      update((state) => {
+        let next = state
+        for (const field of fields) {
+          next = { ...next, [field]: { ...next[field], sent: true } }
+        }
+        return next
+      }),
+    release: (field) =>
+      update((state) =>
+        state[field].sent
+          ? { ...state, [field]: { ...state[field], sent: undefined } }
+          : state,
+      ),
     settle: (field, from, pressed) =>
       update((state) => {
         const value = from[field]
@@ -174,7 +197,7 @@ export function useItemSettings(
     markUnknown: (field) =>
       update((state) => ({
         ...state,
-        [field]: { ...state[field], unknown: {} },
+        [field]: { ...state[field], sent: undefined, unknown: {} },
       })),
     drop: () =>
       setStored((previous) =>

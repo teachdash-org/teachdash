@@ -298,7 +298,7 @@ test('[web-content-items/R25-S29] A row replaced in the update that marks the fi
   expect(now().unsaved).toBe(false)
 })
 
-test('[web-content-items/R33-S12] An item that is not listed for a while keeps the typed values', () => {
+test('[web-content-items/R33-S17] An item that is not listed for a while keeps the typed values', () => {
   const { result, now, list } = setup()
   act(() => now().setHint('Mine'))
   list(undefined)
@@ -355,4 +355,53 @@ test('[web-content-items/R33-S2] Dropping the settings shows the listed values a
   act(() => now().drop())
   expect(now()).toMatchObject({ hint: 'Look', maxAttempts: 2, unsaved: false })
   expect(result.current.draft).toMatchObject({ title: 'Hi', unsaved: true })
+})
+
+test('[web-content-items/R33-S16] A selection with no listed item drops the typed values', () => {
+  const { result, now, list } = setup()
+  act(() => now().setHint('Mine'))
+  act(() => result.current.select('i2'))
+  expect(result.current.settings).toBeUndefined()
+  act(() => result.current.select('i1'))
+  list(item())
+  expect(now()).toMatchObject({ itemId: 'i1', hint: '', unsaved: false })
+})
+
+test('[web-content-items/R25-S20] A sent field typed back before its outcome is known keeps what is typed', () => {
+  const { result, now, list } = setup()
+  act(() => now().setMaxAttempts(3))
+  act(() => now().setHint('Look'))
+  act(() => now().markSent(['maxAttempts', 'hint']))
+  // The limit's call failed, its outcome not yet known; "No limit" is chosen again.
+  act(() => now().setMaxAttempts(null))
+  // The hint's answer already holds the limit the backend stored.
+  const answer = item({ maxAttempts: 3, hint: 'Look' })
+  act(() => {
+    result.current.setRow(answer)
+    now().settle('hint', answer, 'Look')
+  })
+  expect(now()).toMatchObject({
+    maxAttempts: null,
+    base: { maxAttempts: null },
+  })
+  // The list read says what is stored.
+  list(item({ maxAttempts: 3, hint: 'Look' }))
+  act(() => now().settle('maxAttempts', item({ maxAttempts: 3 }), 3))
+  expect(now()).toMatchObject({
+    maxAttempts: null,
+    base: { maxAttempts: 3 },
+    changed: { maxAttempts: true, hint: false },
+  })
+})
+
+test('[web-content-items/R33-S17] A released field follows the listed item again', () => {
+  const { now, list } = setup()
+  act(() => now().markSent(['maxAttempts']))
+  list(item({ maxAttempts: 4 }))
+  expect(now()).toMatchObject({
+    maxAttempts: null,
+    base: { maxAttempts: null },
+  })
+  act(() => now().release('maxAttempts'))
+  expect(now()).toMatchObject({ maxAttempts: 4, unsaved: false })
 })
