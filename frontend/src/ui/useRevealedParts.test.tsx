@@ -28,6 +28,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
   vi.restoreAllMocks()
 })
 
@@ -39,16 +40,22 @@ function Harness({
   wide = true,
   selected,
   kinds,
+  locked = false,
 }: {
   wide?: boolean
   selected?: string
   kinds: Kind[]
+  // The page ignores presses on "Rename" and "Delete", as while a move runs.
+  locked?: boolean
 }) {
   const reveal = useRevealedParts({
     wide,
     selectedPartId: selected,
     selectedItemId: selected && `${selected}-item`,
   })
+  const takeAction = (id: string) => {
+    if (!locked) reveal.markAction(id)
+  }
   return (
     <>
       <button>before</button>
@@ -61,10 +68,12 @@ function Harness({
               partId={id}
               title={`Part ${index + 1}`}
               revealed={reveal.isRevealed(id, kind !== 'items')}
-              deleteAction={<button>Delete {id}</button>}
+              deleteAction={
+                <button onClick={() => takeAction(id)}>Delete {id}</button>
+              }
               actions={
                 <>
-                  <button>Rename {id}</button>
+                  <button onClick={() => takeAction(id)}>Rename {id}</button>
                   <button>Up {id}</button>
                   <button>Down {id}</button>
                 </>
@@ -103,6 +112,15 @@ const visibleHeads = () =>
 function focusKey(name: string) {
   act(() => button(name).focus())
 }
+
+// jsdom's default is not a primary press.
+const press = (target: Element, init: PointerEventInit = {}) =>
+  fireEvent.pointerDown(target, {
+    isPrimary: true,
+    button: 0,
+    pointerId: 1,
+    ...init,
+  })
 
 test('[web-content-structure/R9-S16] A revealed head shows the name line and the second line in the tab order', () => {
   // given the part of the selected item at 80rem and wider
@@ -345,7 +363,7 @@ test('[web-content-structure/R9-S40] A pointer press on a head revealed only by 
     // button with no ring, Safari focuses nothing, so focus leaves the parts
     keyboard = false
     const rename = button('Rename p2')
-    fireEvent.pointerDown(rename)
+    press(rename)
     if (takesFocus) act(() => rename.focus())
     else act(() => button('Row p2').blur())
 
@@ -354,6 +372,7 @@ test('[web-content-structure/R9-S40] A pointer press on a head revealed only by 
     expect(visibleHeads()).toBe('p2')
 
     // and it is held as the part of the last action once focus is elsewhere
+    fireEvent.click(rename)
     act(() => button('after').focus())
     expect(visibleHeads()).toBe('p2')
     cleanup()
@@ -365,7 +384,7 @@ test('[web-content-structure/R9-S41] A pointer press on a keyboard-revealed head
     // given the first part as the part of the last action and the head of the second part
     // revealed only by keyboard focus on its row
     keyboard = true
-    render(<Harness kinds={items3} />)
+    render(<Harness locked kinds={items3} />)
     fireEvent.click(button('act p1'))
     focusKey('Row p2')
     expect(visibleHeads()).toBe('p1 p2')
@@ -374,7 +393,7 @@ test('[web-content-structure/R9-S41] A pointer press on a keyboard-revealed head
     // the button with no ring, Safari focuses nothing)
     keyboard = false
     const rename = button('Rename p2')
-    fireEvent.pointerDown(rename)
+    press(rename)
     if (takesFocus) act(() => rename.focus())
     else act(() => button('Row p2').blur())
 
@@ -383,8 +402,10 @@ test('[web-content-structure/R9-S41] A pointer press on a keyboard-revealed head
     expect(visibleHeads()).toBe('p1 p2')
 
     // and a click that the page ignores (no action marks the part) leaves the first part
-    // as the part of the last action
+    // as the part of the last action; the pressed button keeps its head while it has focus
     fireEvent.click(rename)
+    expect(visibleHeads()).toBe(takesFocus ? 'p1 p2' : 'p1')
+    act(() => button('after').focus())
     expect(visibleHeads()).toBe('p1')
     cleanup()
   }
@@ -401,7 +422,7 @@ test('[web-content-structure/R9-S41] Once the click on a keyboard-revealed head 
   // when the pointer presses the second head's "Rename" and the click's action marks it
   keyboard = false
   const rename = button('Rename p2')
-  fireEvent.pointerDown(rename)
+  press(rename)
   act(() => rename.focus())
   expect(visibleHeads()).toBe('p1 p2')
   fireEvent.click(button('act p2'))
@@ -410,6 +431,145 @@ test('[web-content-structure/R9-S41] Once the click on a keyboard-revealed head 
   expect(visibleHeads()).toBe('p2')
   act(() => button('after').focus())
   expect(visibleHeads()).toBe('p2')
+})
+
+test('[web-content-structure/R9-S40] A head shown because its part is loading stays when the items arrive during a press on it', () => {
+  // given a loading part, with no focus or selection in it
+  const { rerender } = render(<Harness kinds={['items', 'loading']} />)
+  expect(visibleHeads()).toBe('p2')
+
+  // when its "Delete" is pressed and the items answer before the release
+  keyboard = false
+  const pressed = button('Delete p2')
+  press(pressed)
+  rerender(<Harness kinds={['items', 'items']} />)
+
+  // then the head stays shown, and the click lands on it
+  expect(shown('p2')).toBe(pressed)
+  fireEvent.pointerUp(pressed, { pointerId: 1 })
+  fireEvent.click(pressed)
+  expect(visibleHeads()).toBe('p2')
+})
+
+test('[web-content-structure/R9-S47] An ignored press keeps the head of a focused action button, not of a button that took no focus', () => {
+  for (const takesFocus of [true, false]) {
+    // given the head of the third part shown only by keyboard focus on its row
+    keyboard = true
+    render(<Harness locked kinds={items3} />)
+    focusKey('Row p3')
+
+    // when "Rename" is clicked with a pointer and the page ignores it
+    keyboard = false
+    const rename = button('Rename p3')
+    press(rename)
+    if (takesFocus) act(() => rename.focus())
+    else act(() => button('Row p3').blur())
+    fireEvent.click(rename)
+
+    // then the head stays where the button has focus, without a ring
+    expect(visibleHeads()).toBe(takesFocus ? 'p3' : '')
+    if (takesFocus) expect(document.activeElement).toBe(rename)
+
+    // and it goes once focus leaves: the ignored press marked no last action
+    act(() => button('after').focus())
+    expect(visibleHeads()).toBe('')
+    cleanup()
+  }
+})
+
+// A mouse press on a row of the third part while the second part's head is shown only by
+// keyboard focus; `moves` says whether the browser takes focus off the second part's row.
+function pressBelowFocus(moves: boolean, init: PointerEventInit = {}) {
+  keyboard = true
+  render(<Harness kinds={items3} />)
+  focusKey('Row p2')
+  keyboard = false
+  const row = button('Row p3')
+  press(row, init)
+  if (moves) act(() => row.focus())
+  // where focus stays, its row keeps the ring
+  else keyboard = true
+  return row
+}
+
+test('[web-content-structure/R9-S48] A cancelled press holds nothing', () => {
+  for (const moves of [true, false]) {
+    const row = pressBelowFocus(moves)
+    expect(visibleHeads()).toBe('p2')
+
+    // another pointer's cancel is not this press
+    fireEvent.pointerCancel(row, { pointerId: 2 })
+    expect(visibleHeads()).toBe('p2')
+    fireEvent.pointerCancel(row, { pointerId: 1 })
+
+    expect(visibleHeads()).toBe(moves ? '' : 'p2')
+    cleanup()
+  }
+})
+
+test('[web-content-structure/R9-S48] A press that opens the context menu holds nothing', () => {
+  for (const moves of [true, false]) {
+    const row = pressBelowFocus(moves)
+    expect(visibleHeads()).toBe('p2')
+
+    fireEvent.contextMenu(row)
+
+    expect(visibleHeads()).toBe(moves ? '' : 'p2')
+    cleanup()
+  }
+})
+
+test('[web-content-structure/R9-S48] A right button, a middle button or a second finger holds nothing', () => {
+  for (const init of [{ button: 2 }, { button: 1 }, { isPrimary: false }]) {
+    for (const moves of [true, false]) {
+      pressBelowFocus(moves, init)
+
+      // already while the button is down
+      expect(visibleHeads()).toBe(moves ? '' : 'p2')
+      cleanup()
+    }
+  }
+})
+
+test('[web-content-structure/R9-S48] A release that brings no click holds nothing after 500 ms', () => {
+  vi.useFakeTimers()
+  for (const moves of [true, false]) {
+    const row = pressBelowFocus(moves)
+    fireEvent.pointerUp(row, { pointerId: 1 })
+
+    act(() => vi.advanceTimersByTime(499))
+    expect(visibleHeads()).toBe('p2')
+    act(() => vi.advanceTimersByTime(1))
+
+    expect(visibleHeads()).toBe(moves ? '' : 'p2')
+    cleanup()
+  }
+})
+
+test('[web-content-structure/R9-S48] Unmounting during a press removes its window listeners and its timer', () => {
+  vi.useFakeTimers()
+  const added = vi.spyOn(window, 'addEventListener')
+  const removed = vi.spyOn(window, 'removeEventListener')
+  const { unmount } = render(<Harness kinds={items3} />)
+  added.mockClear()
+  press(button('Row p3'))
+  fireEvent.pointerUp(button('Row p3'), { pointerId: 1 })
+  const listeners = added.mock.calls.map(([type, listener]) => [type, listener])
+  expect(listeners.map(([type]) => type).sort()).toEqual([
+    'click',
+    'contextmenu',
+    'pointercancel',
+    'pointerup',
+  ])
+  expect(vi.getTimerCount()).toBe(1)
+
+  unmount()
+
+  for (const [type, listener] of listeners) {
+    expect(removed).toHaveBeenCalledWith(type, listener)
+  }
+  // nothing is left to update state later
+  expect(vi.getTimerCount()).toBe(0)
 })
 
 test('An action marked while a head button has focus scrolls the window by what the button moved', () => {

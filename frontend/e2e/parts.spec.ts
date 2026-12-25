@@ -3,6 +3,7 @@ import en from '../src/i18n/en.json' with { type: 'json' }
 import ru from '../src/i18n/ru.json' with { type: 'json' }
 import { ACCEPT } from '../src/api/headers'
 import { chooseLanguage, createTeacherAndLoginInUi } from './accounts'
+import { holdAnswers } from './hold'
 
 // The lesson page against mocked answers: its layout, tree and focus rules are browser
 // behaviour. The part actions at the end run against the real backend.
@@ -677,6 +678,49 @@ async function mockPartsWithItems(page: Page) {
   })
 }
 
+// Where the window is scrolled to, and the top of every name, row and button in the parts
+// (hidden ones too): a press that moves nothing leaves it unchanged.
+const outlinePlaces = (page: Page) =>
+  page.evaluate(() => ({
+    scroll: window.scrollY,
+    tops: [...document.querySelectorAll('[data-part-id] :is(h2, button)')].map(
+      (element) => element.getBoundingClientRect().top,
+    ),
+  }))
+
+async function expectStill(
+  page: Page,
+  before: Awaited<ReturnType<typeof outlinePlaces>>,
+  label: string,
+) {
+  const after = await outlinePlaces(page)
+  expect(after.scroll, `${label}: scroll`).toBe(before.scroll)
+  expect(before.tops.length, label).toBeGreaterThan(5)
+  expect(after.tops.length, label).toBe(before.tops.length)
+  after.tops.forEach((top, index) =>
+    expect(Math.abs(top - before.tops[index]), label).toBeLessThanOrEqual(1),
+  )
+}
+
+// The parts whose "Delete" a role query finds, in order.
+const shownDeletes = (page: Page) =>
+  page
+    .getByRole('button', { name: /^Delete: / })
+    .evaluateAll((buttons) =>
+      buttons.map((button) => button.getAttribute('aria-label')),
+    )
+
+const rowIn = (page: Page, part: string) =>
+  page
+    .getByRole('list', { name: `Items in “${part}”` })
+    .getByRole('button')
+    .first()
+
+const centre = async (target: Locator) => {
+  const box = (await target.boundingBox())!
+  return [box.x + box.width / 2, box.y + box.height / 2] as const
+}
+
 // Keyboard focus on `target`. Mobile WebKit emulation moves no focus with the Tab key: there
 // a key press followed by a script focus gives the same keyboard focus (the head that shows
 // proves it).
@@ -735,11 +779,13 @@ test('[web-content-structure/R9-S40] A pointer press on a head revealed only by 
     // when the pointer is pressed on that head's button and held
     const box = (await pressed.boundingBox())!
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    const still = await outlinePlaces(page)
     await page.mouse.down()
 
     // then the head stays rendered while the button is down
     await expect(pressed, word).toHaveCount(1)
     await expect(dialoguesDelete, word).toHaveCount(1)
+    await expectStill(page, still, `${word}, button down`)
 
     // and on release the click activates the pressed button
     await page.mouse.up()
@@ -769,6 +815,53 @@ test('[web-content-structure/R9-S40] A pointer press on a head revealed only by 
     await page.getByRole('button', { name: en.parts.add }).focus()
     await expect(dialoguesDelete, word).toHaveCount(1)
   }
+})
+
+test('[web-content-structure/R9-S40] A press on the "Delete" of a loading part keeps its head while the items arrive', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  await createTeacherAndLoginInUi(page, playwright, baseURL, 'Anna')
+  await mockPartsWithItems(page)
+  const answerItems = await holdAnswers(page, /\/parts\/p2\/items$/)
+  await page.setViewportSize({ width: 1280, height: 1200 })
+  await page.goto('/teacher/courses/c1/lessons/l1')
+
+  // given the items of "Dialogues" loading, so its head alone is shown, with no focus in it
+  await expect(rowIn(page, 'Vocabulary')).toBeVisible()
+  await expect(rowIn(page, 'Quiz')).toBeVisible()
+  await expect.poll(() => shownDeletes(page)).toEqual(['Delete: Dialogues'])
+  const pressed = page.getByRole('button', {
+    name: 'Delete: Dialogues',
+    exact: true,
+  })
+
+  // when its "Delete" is pressed and the items answer before the release
+  const before = (await pressed.boundingBox())!
+  await page.mouse.move(...(await centre(pressed)))
+  await page.mouse.down()
+  await answerItems(200, [
+    {
+      id: 'p2-i1',
+      type: 'theory',
+      title: null,
+      payload: { text: 'Late text' },
+      position: 1,
+      version: 1,
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-01T00:00:00Z',
+    },
+  ])
+  await expect(rowIn(page, 'Dialogues')).toBeVisible()
+
+  // then the head stays shown and "Delete" does not move
+  await expect(pressed).toHaveCount(1)
+  expect(await pressed.boundingBox()).toEqual(before)
+
+  // and the click opens the delete dialog
+  await page.mouse.up()
+  await expect(page.getByRole('dialog')).toContainText('Dialogues')
 })
 
 test("[web-content-structure/R9-S41] A pointer press on a keyboard-revealed head lands while another part's head goes at the top of the page", async ({
@@ -838,11 +931,15 @@ test("[web-content-structure/R9-S41] A pointer press on a keyboard-revealed head
       before.x + before.width / 2,
       before.y + before.height / 2,
     )
+    const still = await outlinePlaces(page)
     await page.mouse.down()
 
     // then the pressed button stays under the pointer while the mouse button is down
     await expect(pressed, word).toHaveCount(1)
     expect(await pressed.boundingBox(), word).toEqual(before)
+    // no part head or row moves, the window stays at the top, the first head stays shown
+    await expectStill(page, still, `${word}, button down`)
+    await expect(deleteOf('Vocabulary'), word).toHaveCount(1)
 
     // and on release the click activates it
     await page.mouse.up()
@@ -871,5 +968,183 @@ test("[web-content-structure/R9-S41] A pointer press on a keyboard-revealed head
     await page.getByRole('button', { name: en.parts.add }).focus()
     await expect(deleteOf('Dialogues'), word).toHaveCount(1)
     await expect(deleteOf('Vocabulary'), word).toHaveCount(0)
+  }
+})
+
+// Three parts with items at 1280, none selected, the page at the top: the head of
+// "Dialogues" is shown only by keyboard focus on its first row.
+async function openFocusedHead(
+  page: Page,
+  browserName: string,
+  isMobile: boolean,
+  part = 'Dialogues',
+) {
+  await page.setViewportSize({ width: 1280, height: 1200 })
+  await page.goto('/teacher/courses/c1/lessons/l1')
+  await expect(rowIn(page, 'Quiz')).toBeVisible()
+  await expect.poll(() => shownDeletes(page)).toEqual([])
+  await focusByKeyboard(page, rowIn(page, part), browserName, isMobile)
+  await expect.poll(() => shownDeletes(page)).toEqual([`Delete: ${part}`])
+  expect(await page.evaluate(() => window.scrollY)).toBe(0)
+}
+
+test('[web-content-structure/R9-S46] A press below a head shown by keyboard focus lands its click', async ({
+  page,
+  playwright,
+  baseURL,
+  browserName,
+  isMobile,
+}) => {
+  await createTeacherAndLoginInUi(page, playwright, baseURL, 'Anna')
+  await mockPartsWithItems(page)
+  for (const target of ['row', 'Add item']) {
+    // given the head of the second part shown only by keyboard focus, at scroll 0
+    await openFocusedHead(page, browserName, isMobile)
+    const pressed =
+      target === 'row'
+        ? rowIn(page, 'Quiz')
+        : page.getByRole('button', { name: 'Add item' }).nth(2)
+
+    // when the mouse button is pressed on a control of the third part
+    const before = (await pressed.boundingBox())!
+    await page.mouse.move(...(await centre(pressed)))
+    const still = await outlinePlaces(page)
+    await page.mouse.down()
+
+    // then nothing moves and the control stays under the pointer
+    await expectStill(page, still, `${target}, button down`)
+    expect(await pressed.boundingBox(), target).toEqual(before)
+    expect(await shownDeletes(page), target).toEqual(['Delete: Dialogues'])
+
+    // and on release the click lands
+    await page.mouse.up()
+    if (target === 'row') {
+      await expect(page).toHaveURL(/item=p3-i1$/)
+    } else {
+      await expect(
+        page.getByRole('list', { name: en.items.picker.label }),
+      ).toBeVisible()
+    }
+  }
+})
+
+test('[web-content-structure/R9-S47] A press the page ignores keeps the head of the pressed button', async ({
+  page,
+  playwright,
+  baseURL,
+  browserName,
+  isMobile,
+}) => {
+  await createTeacherAndLoginInUi(page, playwright, baseURL, 'Anna')
+  await mockPartsWithItems(page)
+  // The move of "Vocabulary" is never answered, so the page ignores the other head buttons.
+  await page.route(/\/parts\/p1\/position$/, () => new Promise(() => {}))
+  const writes: string[] = []
+  page.on('request', (request) => {
+    if (request.url().includes('/api/') && request.method() !== 'GET') {
+      writes.push(request.url())
+    }
+  })
+  await page.setViewportSize({ width: 1280, height: 1200 })
+  await page.goto('/teacher/courses/c1/lessons/l1')
+  await expect(rowIn(page, 'Quiz')).toBeVisible()
+  await focusByKeyboard(page, rowIn(page, 'Vocabulary'), browserName, isMobile)
+  // by keyboard: after a mouse click mobile WebKit shows no ring for the focus below
+  await page
+    .getByRole('button', { name: 'Down: Vocabulary', exact: true })
+    .focus()
+  await page.keyboard.press('Enter')
+  await expect.poll(() => writes.length).toBe(1)
+  // then the head of the third part shown only by keyboard focus on its first row
+  await focusByKeyboard(page, rowIn(page, 'Quiz'), browserName, isMobile)
+  await expect
+    .poll(() => shownDeletes(page))
+    .toEqual(['Delete: Vocabulary', 'Delete: Quiz'])
+
+  // when its "Rename" is clicked with the mouse
+  const rename = page.getByRole('button', {
+    name: 'Rename: Quiz',
+    exact: true,
+  })
+  const still = await outlinePlaces(page)
+  await page.mouse.click(...(await centre(rename)))
+
+  // then no dialog opens, no request is sent and nothing moves
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  expect(writes).toHaveLength(1)
+  await expectStill(page, still, 'after the ignored press')
+  const addPart = page.getByRole('button', { name: en.parts.add })
+  // Safari gives a clicked button no focus
+  if (browserName === 'webkit') {
+    await expect.poll(() => shownDeletes(page)).toEqual(['Delete: Vocabulary'])
+    // on no control: WebKit leaves it on the page's main area or body
+    expect(
+      await page.evaluate(() =>
+        document.activeElement?.matches('button, a, input, [data-part-id] *'),
+      ),
+    ).toBe(false)
+  } else {
+    // the head stays with focus on the pressed button, which shows no ring
+    await expect(rename).toBeFocused()
+    expect(await rename.evaluate((el) => el.matches(':focus-visible'))).toBe(
+      false,
+    )
+    expect(await shownDeletes(page)).toEqual([
+      'Delete: Vocabulary',
+      'Delete: Quiz',
+    ])
+    // and once focus leaves it the head is hidden: no last action was marked
+    await addPart.focus()
+    await expect.poll(() => shownDeletes(page)).toEqual(['Delete: Vocabulary'])
+  }
+})
+
+test('[web-content-structure/R9-S48] A press that brings no click holds nothing', async ({
+  page,
+  playwright,
+  baseURL,
+  browserName,
+  isMobile,
+}) => {
+  await createTeacherAndLoginInUi(page, playwright, baseURL, 'Anna')
+  await mockPartsWithItems(page)
+  const requests: string[] = []
+  page.on('request', (request) => {
+    if (request.url().includes('/api/')) requests.push(request.url())
+  })
+  for (const run of ['right', 'middle', 'released outside'] as const) {
+    // given the head of the second part shown only by keyboard focus on its first row
+    await openFocusedHead(page, browserName, isMobile)
+    const sent = requests.length
+    const still = await outlinePlaces(page)
+    await page.mouse.move(...(await centre(rowIn(page, 'Quiz'))))
+    const button = run === 'released outside' ? 'left' : run
+
+    // when a row of the third part is pressed
+    await page.mouse.down({ button })
+    const focusStayed = await rowIn(page, 'Dialogues').evaluate(
+      (el) => el === document.activeElement,
+    )
+    if (browserName === 'chromium') expect(focusStayed, run).toBe(false)
+    const left = focusStayed ? ['Delete: Dialogues'] : []
+    // a right or middle button holds nothing, also while it is down
+    if (run !== 'released outside') {
+      await expect.poll(() => shownDeletes(page), run).toEqual(left)
+    } else {
+      expect(await shownDeletes(page), run).toEqual(['Delete: Dialogues'])
+      const viewport = page.viewportSize()!
+      await page.mouse.move(viewport.width - 5, viewport.height - 5)
+    }
+    await page.mouse.up({ button })
+
+    // then nothing is held within a second of the release, with no further click
+    await expect
+      .poll(() => shownDeletes(page), { message: run, timeout: 1000 })
+      .toEqual(left)
+    // and nothing is chosen, opened, sent or moved
+    await expect(page, run).not.toHaveURL(/item=/)
+    await expect(page.getByRole('dialog'), run).toHaveCount(0)
+    expect(requests.length, run).toBe(sent)
+    await expectStill(page, still, run)
   }
 })

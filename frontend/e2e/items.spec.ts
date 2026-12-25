@@ -932,6 +932,7 @@ test('[web-content-structure/R9-S27] An item added to another part moves the hea
 
 test('[web-content-structure/R9-S28] A mouse down on a row, on a name heading or on blank space adds no action line', async ({
   page,
+  browserName,
 }) => {
   await openParts(page, three)
   const titles = ['Vocabulary', 'Dialogues', 'Quiz']
@@ -939,10 +940,12 @@ test('[web-content-structure/R9-S28] A mouse down on a row, on a name heading or
   // when the mouse is pressed on a row of the second part and held
   const row = (await firstRowOf(page, 'Dialogues').boundingBox())!
   await page.mouse.move(row.x + 20, row.y + row.height / 2)
+  const still = await outlineState(page)
   await page.mouse.down()
 
   // then the head stays hidden and no line moves
   expect(await shownHeads(page, titles)).toEqual([])
+  await expectUnmoved(page, still, 'button down')
   const before = (await firstRowOf(page, 'Dialogues').boundingBox())!
   expect(before.y).toBe(row.y)
 
@@ -966,6 +969,25 @@ test('[web-content-structure/R9-S28] A mouse down on a row, on a name heading or
   await page.mouse.down()
   expect(await shownHeads(page, titles)).toEqual(['Dialogues'])
   await page.mouse.up()
+
+  // in a further run the first head is shown only by keyboard focus on its row
+  await openParts(page, three)
+  await tabTo(page, tabKey(browserName), firstRowOf(page, 'Vocabulary'))
+  await expect.poll(() => shownHeads(page, titles)).toEqual(['Vocabulary'])
+  const other = (await firstRowOf(page, 'Dialogues').boundingBox())!
+  await page.mouse.move(other.x + 20, other.y + other.height / 2)
+  const held = await outlineState(page)
+  await page.mouse.down()
+
+  // then it stays shown while the button is down, although focus has left its row
+  await expect(firstRowOf(page, 'Vocabulary')).not.toBeFocused()
+  expect(await shownHeads(page, titles)).toEqual(['Vocabulary'])
+  await expectUnmoved(page, held, 'held head, button down')
+
+  // and is hidden after the click, with nothing moving
+  await page.mouse.up()
+  await expect.poll(() => shownHeads(page, titles)).toEqual(['Dialogues'])
+  await expectUnmoved(page, held, 'after the click')
 })
 
 test('[web-content-structure/R9-S29] At most three parts show their actions, an empty part is no fourth', async ({

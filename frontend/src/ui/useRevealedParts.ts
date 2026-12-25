@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -15,10 +16,32 @@ function partOf(element: EventTarget | null): string | undefined {
   )
 }
 
+// F: a part whose focused element shows a ring, or is one of its head's own buttons, with a
+// ring or without (a press the page ignores leaves focus there).
+function focusedPartOf(element: EventTarget | null): string | undefined {
+  if (!(element instanceof Element)) return undefined
+  const counts =
+    element.matches(':focus-visible') ||
+    element.closest('[data-head-actions]') !== null
+  return counts ? partOf(element) : undefined
+}
+
+// The parts whose head is shown now, read from the page: that also takes in a head shown
+// only because its part is empty, loading or failed.
+function partsShown(list: Element) {
+  return new Set(
+    [...list.querySelectorAll('[data-part-id]')]
+      .filter(
+        (part) =>
+          !part.querySelector('[data-head-actions][aria-hidden="true"]'),
+      )
+      .map(partOf),
+  )
+}
+
 // The sources that are state of their own: F, the part holding keyboard focus, and A, the
 // part of the last action. S, the part of the selected item, is derived by the caller.
-// `press` is no source: it keeps the head of a pointer press shown until its click.
-type Sources = { focus?: string; action?: string; press?: string }
+type Sources = { focus?: string; action?: string }
 
 // Which part heads show their action lines (R9-S16 to R9-S29). From 64rem a head shows them
 // when its part is in a source (S, F or A: at most three parts) or when the caller says it
@@ -34,6 +57,12 @@ export function useRevealedParts({
   selectedItemId: string | undefined
 }) {
   const [sources, setSources] = useState<Sources>({})
+  // While the primary pointer button is down in the parts: the heads shown when it went down
+  // stay shown, and focus changes leave F alone. The ref holds how to drop the press, as
+  // focus events have to see it at once.
+  const [held, setHeld] = useState<ReadonlySet<string | undefined>>()
+  const stopPress = useRef<() => void>(null)
+  useEffect(() => () => stopPress.current?.(), [])
 
   // Scroll compensation: the chosen row stays when the untouched draft row of an earlier part
   // goes with the choice (R9-S49), and a pressed head button stays when the status banner
@@ -52,12 +81,13 @@ export function useRevealedParts({
   }, [])
 
   useLayoutEffect(() => {
-    const held = anchor.current
-    if (!held) return
+    const measured = anchor.current
+    if (!measured) return
     anchor.current = null
+    const { element, top, at } = measured
     // An old measurement is of a change that never came.
-    if (performance.now() - held.at > 500 || !held.element.isConnected) return
-    const shift = held.element.getBoundingClientRect().top - held.top
+    if (performance.now() - at > 500 || !element.isConnected) return
+    const shift = element.getBoundingClientRect().top - top
     if (shift !== 0) window.scrollBy({ top: shift, behavior: 'instant' })
   }, [selectedItemId, sources.action])
 
@@ -81,43 +111,55 @@ export function useRevealedParts({
     [change, holdPosition],
   )
 
-  // Focus entering a part: F is that part only when the browser shows a focus ring on the
-  // target (`:focus-visible`), so a mouse down never reveals a head (R9-S28).
+  // Focus entering a part: a mouse down on a row never reveals a head (R9-S28).
   function onFocus(event: FocusEvent) {
-    const partId = partOf(event.target)
-    if (partId === undefined) return
-    change({
-      focus: event.target.matches(':focus-visible') ? partId : undefined,
-    })
+    if (stopPress.current || partOf(event.target) === undefined) return
+    change({ focus: focusedPartOf(event.target) })
   }
 
-  // A pointer press on the buttons of a head keeps that head shown until its click has
-  // landed: the press may drop F (the button takes focus with no ring, or, in Safari, none
-  // at all), and the head must stay under the pointer (R9-S40). The press changes no source,
-  // so no other head goes before the click (R9-S41); the click's own action marks A, and a
-  // press that the page ignores changes nothing (R3-S26).
+  // A press holds the heads until its click has landed, so a pressed button stays under the
+  // pointer (R9-S40, R9-S41). It ends without a click on a cancel, a context menu, or a
+  // release that brings none (R9-S48); F is then read from the focused element.
   function onPointerDown(event: PointerEvent) {
-    if (!(event.target instanceof Element)) return
-    if (!event.target.closest('[data-head-actions]')) return
-    const partId = partOf(event.target)
-    if (partId === undefined) return
-    setSources((current) => ({ ...current, press: partId }))
-    // After the click (its handlers have run) or a cancelled press.
-    const release = () => {
-      window.removeEventListener('click', release)
-      window.removeEventListener('pointercancel', release)
-      setSources((current) =>
-        current.press === partId ? { ...current, press: undefined } : current,
-      )
+    if (!event.isPrimary || event.button !== 0) return
+    stopPress.current?.()
+    const { pointerId } = event
+    let noClick: number | undefined
+
+    function stop() {
+      window.clearTimeout(noClick)
+      window.removeEventListener('click', end)
+      window.removeEventListener('contextmenu', end)
+      window.removeEventListener('pointercancel', onCancel)
+      window.removeEventListener('pointerup', onUp)
+      stopPress.current = null
     }
-    window.addEventListener('click', release)
-    window.addEventListener('pointercancel', release)
+    function end() {
+      stop()
+      setHeld(undefined)
+      change({ focus: focusedPartOf(document.activeElement) })
+    }
+    function onCancel(cancel: globalThis.PointerEvent) {
+      if (cancel.pointerId === pointerId) end()
+    }
+    // On touch the click may come well after the release.
+    function onUp(up: globalThis.PointerEvent) {
+      if (up.pointerId === pointerId) noClick = window.setTimeout(end, 500)
+    }
+
+    // Bubble phase: the page's click handlers have run.
+    window.addEventListener('click', end)
+    window.addEventListener('contextmenu', end)
+    window.addEventListener('pointercancel', onCancel)
+    window.addEventListener('pointerup', onUp)
+    stopPress.current = stop
+    setHeld(partsShown(event.currentTarget))
   }
 
   // Focus leaving the parts clears F; focus moving into a part (also another one) is
   // settled by its own focus event, so the buttons about to take focus stay shown.
   function onBlur(event: FocusEvent) {
-    if (partOf(event.relatedTarget) !== undefined) return
+    if (stopPress.current || partOf(event.relatedTarget) !== undefined) return
     change({ focus: undefined })
   }
 
@@ -126,8 +168,8 @@ export function useRevealedParts({
     return (
       partId === sources.focus ||
       partId === sources.action ||
-      partId === sources.press ||
-      partId === selectedPartId
+      partId === selectedPartId ||
+      held?.has(partId) === true
     )
   }
 

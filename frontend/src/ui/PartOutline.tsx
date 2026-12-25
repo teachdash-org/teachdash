@@ -51,7 +51,7 @@ export function PartList({
 // that is not `revealed` keeps both lines and their space but hides them, so nothing moves on
 // a reveal and the buttons leave the tab order and the accessibility tree (R9-S17). The
 // stylesheet and unit tests (jsdom applies no CSS) rely on `aria-hidden`. Both lines carry
-// `data-head-actions`, so the reveal rule knows a press on them (R9-S40).
+// `data-head-actions`, so the reveal rule knows focus on them and which heads are shown.
 export function PartHead({
   partId,
   revealed,
