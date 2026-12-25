@@ -160,7 +160,9 @@ test('[web-item-wordlist/R1-S10] A word list by keyboard, in Russian, up to 50 r
   // Enter in a row input saves the form and adds no row
   await translation(3).focus()
   await page.keyboard.press('Enter')
-  await expect(pane.getByText('Сохранено')).toBeVisible()
+  // exact: the draft's note «Ещё не сохранено» holds the same word, and rows typed before
+  // the first save has landed can be lost
+  await expect(pane.getByText('Сохранено', { exact: true })).toBeVisible()
   await expect(rows).toHaveCount(3)
 
   // up to 50 rows, then "Save"
