@@ -16,7 +16,7 @@ Non-goals: proposal.md "Out of scope". No backend change (§3), no auth or acces
 2. **One slot.** `ShownLink` becomes a union (`{kind: 'link', ...}` | `{kind: 'mailed', id, name, mailedTo, issuer?}`); `linkBox` branches on `kind`. "A new one closes the old one", removal with the student (R5-S7, R6-S17) and Close focus (`closeLink`, R3-S5) hold for the notice with no extra code. The notice takes no focus when it appears.
 3. **Send again** is `issueResetLink(id)` run through the page's request guard (`busyRef`, page-wide), so the row buttons and every Remove are disabled and Remove cannot overlap a resend (R5-S11, R6-S9). It has its own path, not `onLink`: a `busyAction` ('link' | 'resend') beside `busyId` keeps the busy label off the row's reset button, it does not set `refocusId`, and its own `catch` shows failures inside the notice, never in `actionError`. It reloads the list, as every link press does. A resend answer that arrives when the notice is no longer the shown one (Close, or a new box from Add student) is dropped by a sequence check tied to the shown notice (R6-S16).
 4. **Notice state when it moves (decision 3 of the proposal).** After every add the notice shows above the list first and moves into its row when the reload lists the student; `frontend/src/ui/NoticeSlot.tsx` (a copy of the admin page's `NoticeSlot`) hosts it by `createPortal`, keyed per box, so its busy state, error, "sent again" line and focus survive (R6-S18). The admin page keeps its own copy until #1063 merges.
-5. **Component boundary.** `frontend/src/ui/MailedLinkNotice.tsx` is reused as it is: props `email`, `onClose`, `onSendAgain`, `sendDisabled`, `actions` (empty here), and the result `{ok: true} | {ok: false, message, retryable, final?}`. 404 and 409 return `final`.
+5. **Component boundary.** `frontend/src/ui/MailedLinkNotice.tsx` is reused as it is: props `email`, `onClose`, `onSendAgain`, `sendDisabled` (`busyId !== undefined`: any row action or resend running, the page guard is page-wide), `actions` (empty here), and the result `{ok: true} | {ok: false, message, retryable, final?}`. 404 and 409 return `final`.
 6. **Announcement.** A separate always-rendered `LiveStatus` on the page, written once when the notice appears, cleared on Close, on a replacing link box and when the notice goes with its student, cleared and set again for a repeat (R6-S20). The page's own success message (removal) is not used: `clearMessages()` clears it.
 7. **Errors.** On the first actions the places are as today: create fails in the `useSubmit` banner of the dialog (429 through `errors.RATE_LIMITED`, 422 through the new key; no code needed, `messageForCode` finds the key); a row action fails in `actionError` above the list (R3-S7), 403 keeps the list. Send again failures go inside the notice below the buttons: 429 a danger alert without retry; other errors `ErrorWithRetry` (pending retry `aria-disabled`, focus kept); 404 and 409 final.
 8. **Busy label.** `mailedLink.sending` is already in `BUSY_KEYS`; no change to `busyLabels.test.ts`. `copyRules.test.ts` already lists `mailedLink.text`.
@@ -59,6 +59,7 @@ Desktop (1280): hierarchy as today: the one primary "Add student", the table, th
 
 - Idle: the sentence and two buttons; the status regions are empty.
 - Sending: Send again native-disabled, "Sending…", `aria-busy`, width unchanged (the longer label reserves it); Close enabled; every row action disabled with its own label.
+- Send again disabled by another request: while any row action runs, Send again of a notice shown for another student is natively disabled (`sendDisabled={busyId !== undefined}`), enabled again when the request ends; "Add student" and "Join link" stay enabled (R6-S3, R6-S16).
 - Sent again: the status line "The link was sent again." below the buttons (the region exists from first render).
 - 429: a danger alert below the buttons, no Try again; both buttons enabled.
 - Other error: a danger banner filling its column with "Try again" at its own width below it; the pending retry is dimmed with `--opacity-disabled`, `aria-disabled`, focus kept.
@@ -99,13 +100,13 @@ Reused: `MailedLinkNotice`, `Panel`, `ButtonRow`, `Button`, `IssuedLink` (with `
 
 ### Live-check items
 
-- `/teacher/students`, teacher, en, 360 px: add a student in mail mode (the notice in the follow row), then Send again busy, sent, 429, other error with Try again, final error (phone width is not shot).
-- `/teacher/students`, teacher, ru, 360 px and 1280 px: the same states; button wrapping, the longer sentence with a 200-character email (the other locale is not shot).
+- `/teacher/students`, teacher, en, 360 px: add a student in mail mode (the notice in the follow row), then Send again busy, sent, 429, other error with Try again, final error (shot as crops 15-20; check the live behaviour).
+- `/teacher/students`, teacher, ru, 360 px and 1280 px: the same states; button wrapping, the longer sentence with a 200-character email (shot as crops 25-26; check the live behaviour).
 - `/teacher/students`, teacher, en: add in mail mode while the list reload fails (route 500 on the list): the notice above the list with Try again, then the retry moves it into the row with its state.
 - Keyboard pass, en: Tab order after Add student and after Password reset link; Close focus in both; Send again keeps focus after success, 429 and error; removing the notice's student closes it (keyboard and VoiceOver only, not shot).
 - Screen reader (VoiceOver, Safari): one announcement when the notice appears, one per successful Send again, an alert for errors, no double announcement.
 - Safari and Firefox: focus on Send again after it was natively disabled and enabled again.
-- 422 and 429 texts in ru in the dialog banner and the page alert at 360 px (text length).
+- 422 and 429 texts in ru in the dialog banner and the page alert at 360 px (shot as crops 27; text length checked live).
 - Real smtp mode with the mail throttle (repeated Send again until 429), if the live stack has mail mode; otherwise `page.route` mocks only.
 - 200% zoom and 1920 px: the box stays capped at `--content-width`, left-aligned in the follow row.
 
@@ -131,7 +132,7 @@ valid for this change only; on a conflict `design-code.md` wins
 
 ### Shot list
 
-Desktop 1280x800, `en`, teacher, mail answers by `page.route` mocks, into `frontend/screenshots/ui-mail-links-students/`. No "before" shots: the look of the link box does not change and the notice replaces its content. No phone or `ru` shots (the phone Playwright assertions and the live check cover them).
+Desktop 1280x800, `en`, teacher, mail answers by `page.route` mocks, into `frontend/screenshots/ui-mail-links-students/`. No "before" shots: the look of the link box does not change and the notice replaces its content. Desktop shots below are `en`; the 360 px and `ru` crops are listed after them.
 
 Full screens (4):
 1. `/teacher/students` right after Add student in mail mode: the new row first with "Just added", the notice in the follow row (the main change).
@@ -143,4 +144,9 @@ Element crops (each a state of the changed component or text):
 5. Notice idle. 6. Sending ("Sending…", disabled, `aria-busy`). 7. Sent again (status line). 8. Other error with Try again. 9. Retrying (Try again `aria-disabled`, held by `page.route`). 10. Final error (404 or 409, Close only). 11. Focus ring on Send again.
 12. Add student dialog with the 422 banner (new text; fields keep values). 13. Add student dialog with the 429 banner. 14. The page alert above the list for a reset-link 422 (new text, existing place).
 
-Total 4 full screens and 10 crops.
+
+360 px and `ru` crops (viewport 360x800 set before navigation, `locator.screenshot`, `scale: 'css'`, under `desktop-chromium`; one crop per state and width/language that differs):
+15. 360 px, `en`: the notice in the follow row idle with a 200-character email. 16. Sending. 17. Sent again. 18. 429. 19. Other error with Try again. 20. Final error. 21. The Add student dialog banner with the 422 text. 22. The dialog banner with the 429 text. 23. The page alert with the 422 text. 24. The page alert with the 429 text.
+25. `ru`, 1280 px: the notice idle, sending, sent again, 429, other error with Try again and final error (six crops, 25a to 25f). 26. `ru`, 360 px: the same six notice states plus the button wrapping (26a to 26f; the idle crop shows the wrapping). 27. `ru`: the 422 and 429 texts in the dialog banner and the page alert at 360 px (four crops, 27a to 27d).
+
+Total 4 full screens and 10 desktop crops, 10 crops at 360 px in `en`, and 16 `ru` crops (6 at 1280 px, 6 at 360 px, 4 of the 422 and 429 texts).

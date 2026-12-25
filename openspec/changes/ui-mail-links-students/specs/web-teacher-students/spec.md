@@ -142,6 +142,7 @@ An answer with `mailedTo` and no usable link, to "Add student" or "Password rese
 - **THEN** exactly one request is sent and the notice is shown in a full-span row immediately after his row, without a "Just added" badge
 - **AND** while the request runs his button shows its busy label (`students.resetLink.busy`) with `aria-busy="true"` and every row action is disabled, as in R3-S2
 - **AND** after the notice appears focus is still on his "Password reset link" button, and Tab reaches his "Remove", then "Send again", then "Close"
+- **AND** while any row action runs, the "Send again" of a notice shown for another student (Anna) is natively disabled and becomes enabled when the request ends, and "Add student" and "Join link" stay enabled
 
 #### Scenario: web-teacher-students/R6-S4 Closing the notice of a row action
 - **GIVEN** the notice of a "Password reset link" press is shown and its row action is still available
@@ -209,6 +210,7 @@ An answer with `mailedTo` and no usable link, to "Add student" or "Password rese
 - **WHEN** the teacher presses "Send again"
 - **THEN** the translated error of that code is shown as an alert inside the notice, below the buttons, with no "Try again" button, and "Send again" is removed, so only "Close" remains
 - **AND** the list loads again, and focus is on "Close"
+- **AND** when the reload no longer lists the student (and likewise when another session removed her and the reload of R6-S9 drops her row), the notice with its final error stays, above the list, with "Close" only, and focus stays on "Close"
 
 #### Scenario: web-teacher-students/R6-S14 A resend answered with a link
 - **GIVEN** the notice for "Anna Smith" is shown and the resend request is answered 201 `{link}` with a usable link
@@ -227,6 +229,7 @@ An answer with `mailedTo` and no usable link, to "Add student" or "Password rese
 - **GIVEN** the teacher pressed "Send again" for Anna and the request is held, then in separate runs pressed "Close" (still enabled), or added a student whose answer brought a link or a notice of its own that replaced hers (the row actions are disabled meanwhile, R6-S9)
 - **WHEN** the held request answers 202, in further runs 429, a failure, or 201 with a link
 - **THEN** Anna's notice does not come back, no message and no alert is shown, nothing replaces what is shown now, and focus stays where it was
+- **AND** after "Close" focus is on "Add student" (the issuer is disabled while the resend runs), and after the late answer it still is
 - **AND** the list still loads again
 
 #### Scenario: web-teacher-students/R6-S17 Removing the student closes the notice
