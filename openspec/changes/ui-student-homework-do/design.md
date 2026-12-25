@@ -28,17 +28,34 @@ Goals: `web-homework` R13-R16 and the changed R11, R12. Non-goals: the out-of-sc
 | `hideLockLine` | no "This item is in homework you sent" where the page status says it (D6) |
 | `submitLabel`, `submitBusyLabel`, `submitVariant` | "Save" / "Saving…", secondary (D2) |
 | `onUnsavedChange(itemId, unsaved)` | panel, bar and confirmation (D3, D8) |
-| `onSaved(itemId, sent)` | a 200 counts as saved even when the re-read of the answers fails; `sent.submittedAt` gives "Redone" |
+| `onSaved(itemId, sent)` | a 200 counts as saved even when the re-read after it fails; `sent.submittedAt` gives "Redone" |
+| `messages` (`sendFailed`, `tooLarge`, `answerInvalid`, `resultLoadFailed`) | save wording with no "lesson" (D27); the default is the `studentLesson.*` text |
 
 Today the frame reports only through `onStoredChange` (`answered`, `locked`, `none`), and only after a successful re-read; `locked` comes only from the stored entry or a 409; a 409 of any code is a lock (`NO_ATTEMPTS_LEFT` included, D18).
 
-Each item binds `send`, `remove` and `reread` to the homework's `courseId` and its own `lessonId`.
+Each item binds `send` and `remove` to the homework's `courseId` and its own `lessonId`. The frame's four read callbacks all read the homework again (`getHomework`), and the page takes the new data:
 
-**Unsaved.** A view reports a fitted value while mounting (`items/gapFill/entry.tsx:88-93` and the other answerable views), and voice and photo report nothing until the student acts, so "differs from stored" alone is wrong. The baseline is the value reported during the frame's mount, else the stored answer; it is taken again after "Answer again" and becomes the sent value after a 200. Unsaved = `answerBody(value)` differs from that of the baseline, `null` and `undefined` being the same. A save in flight stays unsaved until the 200 (D3).
+| Callback | Homework page |
+|---|---|
+| `reread` | returns the items' answers of that read; a homework 404 throws it, so the frame's retry calls `onNotFound` |
+| `recheck` (404 on a save) | "gone" when the homework is 404 or the item is no longer available, else "there", a failed read included |
+| `probe` (404 on a restart) | "gone" as `recheck`; "failed" when the read fails otherwise, so the dialog keeps its error; else "there" |
+| `onNotFound` | the not-available page, focus on its h1 |
+
+So only a 404 of the homework itself gives "This homework is not available"; one closed lesson turns only that item into the closed state, unlike the lesson page's `notAvailable`.
+
+**Unsaved.** A view reports a fitted value while mounting (`items/gapFill/entry.tsx` and the other answerable views), and voice and photo report nothing until the student acts, so "differs from stored" alone is wrong.
+
+- The baseline is the value reported while the frame mounts, else the stored answer. After a 200 it is the sent value.
+- After "Answer again" it is the value the remounted view reports, else empty: never the removed answer, which the `stored` prop still holds until a read.
+- When new page data reaches a frame that is not unsaved, a value its view reports while taking it in (a refit after the teacher's content edit) becomes the baseline, so an item the student did not touch is never "Not saved".
+- Unsaved = the value is `{pending: true}` (voice and photo: recording, take not attached, uploading, failed), or `answerBody(value)` differs from that of the baseline, `null` and `undefined` being the same. `pending` needs its own test: its `answerBody` equals the empty one (`{mediaId: undefined}`), and a send would drop the take without a word.
+
+A save in flight stays unsaved until the 200 (D3).
 
 ### Item state
 
-The page holds, per item, whether an answer is saved and its `submittedAt`: the last read, overridden by `onSaved` and `onStoredChange` since. In this order:
+The page holds, per item, whether an answer is saved and its `submittedAt`: the last read, overridden by the `onSaved` and `onStoredChange` made since that read **started**, so a read that began before a save finished does not undo it. In this order:
 
 1. `available` false: "Not available now". No frame is rendered.
 2. editable and unsaved: "Not saved".
@@ -48,15 +65,19 @@ The page holds, per item, whether an answer is saved and its `submittedAt`: the 
 
 Editable (D19): status `new` or `returned`, not `locked`, and not a `done` item of a returned homework (the issue: `done` and locked items are read-only; R6 leaves a `done` item unlocked when a newer homework holds it). The lock line is hidden on `on review` and `completed` pages and on a `done` item of a returned one, whose badge says it; elsewhere a locked item shows it.
 
-"Answered: n of m" and the unanswered line count available items by their saved answer; "Not saved" counts editable ones.
+"Answered: n of m" and the unanswered line count available items by their saved answer; "Not saved" counts editable ones. With no available item the bar hides "Answered: 0 of 0" and the send stays allowed (D29).
+
+A label-pictures item has no `AnswerResult`, so `LessonItemView` renders its plain `View`: no frame, no "Save", not disabled on a read-only page, "Not answered" (until #1098).
 
 ### Re-reads without losing typed values
 
 The frames are keyed by `generation/itemId`. A re-read replaces the page's data: each frame gets a new `stored` object, which it already takes over while keeping the typed value (`AnswerFrame.tsx`, `seenStored`); views fit by counts and words, not by the identity of `content`. `generation` grows only after a successful send (204 or R14-S11) and when a re-read turns the page read-only, so inputs then show the stored answers and nothing typed looks sent (D20). Only the newest read is applied.
 
-A re-read follows: `onStoredChange(.., 'locked')` (a 409 on a save or a restart), `recheck` (404 on a save), and every outcome of a send. `recheck` answers "gone" when the homework is 404 or the item is no longer available, else "there".
+A re-read follows: a 200 on a save (`reread`), `onStoredChange(.., 'locked')` (a 409 on a save or a restart), a 404 on a save or a restart, the result retry, "Reload", and every outcome of a send.
 
-The frame's "Reload" (`answerInvalid`) and its restart that got 404 with the item still there are explicit reloads of one item: only that frame is remounted, as the lesson page remounts on "Reload". Without it the restart dialog would stay open.
+The frame's "Reload" (`answerInvalid`, `onReload`) and its restart that got 404 with the item still there are explicit reloads of one item: only that frame is remounted, as the lesson page remounts on "Reload". Without it the restart dialog would stay open. The other frames keep what was typed.
+
+When a re-read after a 404 or 409 of a save or restart, or a "Reload", fails (D26), the page and every typed value stay and there is no page banner: after a 404 the item shows the save error with "Save" usable (a restart shows the dialog's error), after a 409 the locked line with focus as above, and after "Reload" the item is as before. The next save, restart or send reads again.
 
 Focus, when a re-read removes the focused control: the page read-only, to the status line; an item closed, to its question heading; the homework gone, to the h1. A locked item in a still editable homework keeps focus on its line.
 
@@ -74,7 +95,7 @@ One DOM for both layouts: items, bar, then the panel. CSS container queries on `
 
 ### Tests by runner
 
-Vitest proves R11-S1 to S6, S9 to S15, R12-S1, S2, R13-S1 to S12, S14 to S24, R14-S1 to S4 and S6 to S13, R15-S1 to S8, R16-S1 and S2. Playwright proves what needs layout, real focus or navigation: R11-S7 and S16 (the browser's zone), S8 (the row's hit area), R12-S3 to S5, R13-S13 (scrolled into view), R13-S25, R14-S5 (Escape and focus return on a real dialog), R16-S3 to S6.
+Vitest proves R11-S1 to S6, S9 to S15, R12-S1, S2, R13-S1 to S12, S14 to S24, S26 to S34, R14-S1 to S4 and S6 to S14, R15-S1 to S8, R16-S1 and S2. Playwright proves what needs layout, real focus or navigation: R11-S7 and S16 (the browser's zone), S8 (the row's hit area), R12-S3 to S5, R13-S13 (scrolled into view), R13-S25, R14-S5 (Escape and focus return on a real dialog), R16-S3 to S6.
 
 ## Existing tests this change edits
 
@@ -105,12 +126,13 @@ For the PR block (D22), replacing the last sentence of "Short link list": "The h
 
 ## Risks / Trade-offs
 
-- The titles of web-homework R11-S3 ("is called Untitled homework") and R11-S8 ("A row is not a link") are stale: their bodies say the opposite now and are what counts. `openspec validate --strict` refuses a MODIFIED requirement whose scenario title changes (it reads it as a dropped scenario), as `ui-student-homework-list` found for web-client R36. The test titles carry the ID and may describe the new behaviour.
+- The titles of web-homework R11-S3 ("is called Untitled homework") and R11-S8 ("A row is not a link") are stale: their bodies say the opposite now and are what counts. The archive commit renames both titles in the main spec (tasks.md). `openspec validate --strict` refuses a MODIFIED requirement whose scenario title changes (it reads it as a dropped scenario), as `ui-student-homework-list` found for web-client R36. The test titles carry the ID and may describe the new behaviour.
 - Leaving the page loses unsaved answers without a warning (D5).
 - A label-pictures item stays interactive, also on review, and saves nothing until #1098 (D15).
+- Strings inside the shared item views still speak of sending or of the lesson on this page (D28): "Press “Use …” to attach your recording, then send", "Add at least one photo, then send" and the other "then send" lines, "Remove N photos to send again", "Reload the lesson and …", and "You already sent a recording" on a saved, unsent answer (also shown read-only). A wording context would change `ViewProps` and nine views that #1094 and #1098 edit now; a follow-up issue passes it later.
 - `NO_ATTEMPTS_LEFT` shows the lock line until #596 (D18).
 - A save pressed just before the send can lose the race and be refused; the confirmation counts it as unsaved.
-- A re-read that started before a save finished can show that item's older result until the next read; the typed value is unaffected.
+- A re-read that started before a save finished can show that item's older result line until the next read; the panel, the bar and the typed value are unaffected.
 
 ## Migration Plan
 
@@ -159,14 +181,15 @@ Desktop 1280, main 59rem and wider
 ### Visual plan
 
 Page `/student/homework/:homeworkId`, desktop (main 59rem and wider)
-- Hierarchy: primary = the questions, then "Send to <teacher>" (the only primary button); secondary = title, status badge, due, teacher's comment; tertiary = panel, course name, counts.
+- Hierarchy: primary = the questions, then "Send to <teacher>" (primary; the item's "Save" is secondary, and a shared view's own buttons, such as voice "Record", "Stop" and "Use this recording", stay primary); secondary = title, status badge, due, teacher's comment; tertiary = panel, course name, counts.
 - Layout: two areas. Left: white `--color-surface`, column `--reading-width` centred: BackLink, h1, meta line (course, due/overdue in words, `StatusBadge`), status line or banner, comment box, instruction (`--text-reading`, `pre-wrap`), questions, bar. Right: panel `--side-panel-now`, `--color-background`, divider, sticky, scrolls inside: h2 "Your answers", `ol` of number + state (icon, word) links, h2 "When you send".
+- State icons and tones (panel and badge the same): "Answered" `check`, "Not answered" `todo`, "Not saved" `info`, "To redo" `todo` in a neutral badge, "Redone" `check` in a neutral badge, "Done" `right` in a success badge, "Not available now" `lock`. All five icons are in `ui/icons.tsx`.
 - Question: grid of number column `--control-height` (number `--text-large` 600, tabular) and content; badge "To redo"/"Redone"/"Done"; item title, View, "Save" (secondary), result, verdict, comment, "Answer again". `--space-section` between questions.
 - Bar: sticky bottom of the text column, surface, `--color-divider` top, `--space-group` padding, min `--action-bar-height`; counts left (`--text-small`, muted), button right; a long name wraps.
 - Density: as the student lesson page. Tokens: only existing ones; no new token, radius or shadow.
 
 Below 59rem and 360 px
-- One column: title bar (back, parent "Homework"), meta, comment, instruction, questions (number column `--space-block`), bar, then the "Your answers" disclosure (secondary button, chevron, `aria-expanded`, `aria-controls`, closed at first) and "When you send".
+- One column: title bar (back, parent "Homework"), meta, comment, instruction, questions (number column `--space-block`), bar, then the "Your answers" disclosure (secondary button, chevron, `aria-expanded`, `aria-controls`, closed at first) and "When you send". The bar is sticky while the questions continue below; past the end of the text it scrolls away with it.
 - Bar below 64rem: above the tab bar (`--tabbar-occupied-height`), counts on their own line, button full width; document `scroll-padding-bottom` = measured bar + tab bar. No horizontal scroll; nothing truncated.
 
 `/student/homework` list
@@ -182,6 +205,7 @@ Below 59rem and 360 px
 - `on review`: status line (`tabindex="-1"`, `role="status"`), controls disabled, no Save, no bar, no comment box; panel without "When you send".
 - `completed`: as on review, success badge, comment box.
 - Closed item: `lock`, muted "Not available now", lesson name; no controls.
+- No available item: the bar has the button only.
 - Saving: button "Saving…", width kept. Refused because sent elsewhere: the frame's locked line takes focus, then the page status updates and the bar goes.
 - Unsupported type: "This item cannot be shown yet."
 - Confirmation: title, body, unanswered line (n>0), unsaved line (k>0); "Keep editing" (first focus), "Send" (primary, "Sending…"); failure banner under the buttons; stacked buttons below 64rem.
@@ -190,7 +214,7 @@ Below 59rem and 360 px
 
 ### Copy
 
-Reused: `homework.status.*`, `studentHomework.due|overdue`, `homeworkDialog.untitled`, `studentLesson.*` (result, review with `commentOn` for `reviewComment`, locked, restart, errors, unsupported), `ui.loading`, `ui.tryAgain`, `rail.homework`. New, namespace `homeworkPage.*`; Russian one-letter words take U+00A0.
+Reused: `homework.status.*`, `studentHomework.due|overdue`, `homeworkDialog.untitled`, `studentLesson.*` (result, review with `commentOn` for `reviewComment`, locked, restart, item changed, reload, unsupported; the four save messages are the page's own, below, and the lesson page's strings stay), `ui.loading`, `ui.tryAgain`, `rail.homework`. New, namespace `homeworkPage.*`; Russian one-letter words take U+00A0.
 
 | Key | en | ru |
 |---|---|---|
@@ -211,6 +235,10 @@ Reused: `homework.status.*`, `studentHomework.due|overdue`, `homeworkDialog.unti
 | `unsavedCount` | Not saved: {{count, number}} | Не сохранено: {{count, number}} |
 | `save` | Save | Сохранить |
 | `saving` | Saving… | Сохранение… |
+| `saveFailed` | The answer could not be saved. Try again. | Не удалось сохранить ответ. Попробуйте ещё раз. |
+| `tooLarge` | The answer is too large to save. Shorten it and save again. | Ответ слишком большой для сохранения. Сократите его и сохраните снова. |
+| `answerInvalid` | This item changed. Reload it and answer again. | Элемент изменился. Загрузите его заново и ответьте снова. |
+| `resultLoadFailed` | Your answer was saved, but the details of the result could not be loaded. | Ответ сохранён, но подробности результата не удалось загрузить. |
 | `send` | Send to {{name}} | Отправить: {{name}} |
 | `sending` | Sending… | Отправка… |
 | `confirm.title` | Send the homework? | Отправить задание? |
@@ -258,6 +286,7 @@ Reused: `LessonItemView`, the registry, `AnswerFrame`, `ResultLine`, `TeacherCom
 - Same route, student, en, real iOS Safari: virtual keyboard with the sticky bar (no emulation).
 - Same route, student, keyboard and VoiceOver: panel link focus, disclosure, dialog, announcement after send (assistive technology).
 - Same route, student, `new` with a voice and a photo item: record/upload, then Save, then Send (real microphone and camera).
+- Same route, student, states not shot, in en at 1280 px: locked line in a `new` homework, "Saving…", a save failure under an item, pending "Sending…", "Redone", `completed` (badge, comment, "Done"), loading, zero items; and the open disclosure at 360 px.
 - `/student/homework`, student, ru, 360 px: row link hit area and wrap (width and locale).
 
 ### Design rules in play
@@ -297,4 +326,4 @@ Full screens:
 4. Confirmation dialog with unanswered items over the page (the decision point).
 5. `/student/homework` list with links and an untitled row, plus a "before" (the look changes).
 
-Crops: panel states; a closed item; bar with "Not saved"; dialog with a send failure; load error; 404; a list row with keyboard focus.
+Crops: panel states ("Redone" and "Not saved" among them); a closed item; bar with "Not saved"; a locked line in a `new` homework; "Saving…"; a save failure under an item; dialog with "Sending…" and with a send failure; `completed` head, comment and a "Done" item; loading; zero items; load error; 404; the open disclosure (narrow window); a list row with keyboard focus.

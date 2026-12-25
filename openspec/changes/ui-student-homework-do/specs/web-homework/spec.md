@@ -2,7 +2,7 @@
 
 ### Requirement: R13 The student reads and answers a homework
 
-`/student/homework/:homeworkId`, for students only, SHALL show the homework of `GET /api/student/homework/{homeworkId}`: its head, its items numbered in the order received with their stored answers and results, a "Your answers" panel of links and a bar of counts. Each item is saved by its own "Save" to the `courseId` of the homework and its `lessonId`. It SHALL show loading, load-error, not-available and logout-error states.
+`/student/homework/:homeworkId`, for students only, SHALL show the homework of `GET /api/student/homework/{homeworkId}`: head, items numbered as received with stored answers and results, a "Your answers" panel and a count bar. Each item is saved by its own "Save" to the homework's `courseId` and its `lessonId`; a label-pictures item has no answer form until #1098 (no "Save", never disabled). It SHALL show loading, load-error, not-available and logout-error states.
 
 #### Scenario: web-homework/R13-S1 The page head of a new homework
 - **GIVEN** today is 2026-03-21 and a `new` homework "Week 1" of the course "English B1" with the due date "2026-03-20", an instruction of two lines and no `reviewComment`
@@ -31,8 +31,8 @@
 - **GIVEN** a `new` homework of the course 7 from the teacher "Anna" with unanswered items of the lessons 11 and 12
 - **WHEN** the student answers the item of lesson 12 and presses its "Save", with the response held and then 200
 - **THEN** one `PUT /api/student/courses/7/lessons/12/items/<itemId>/answer` is sent and the button is disabled, reads "Saving…", is marked `aria-busy` and keeps its width
-- **AND** after the answers of lesson 12 are read again the item shows its result, the panel says "Answered" for it and the bar "Answered: 1 of 2"
-- **AND** the item buttons read "Save", not "Send", and are secondary; "Send to Anna" is the only primary button
+- **AND** after the homework is read again the item shows its result, the panel says "Answered" for it and the bar "Answered: 1 of 2"
+- **AND** the item's button reads "Save", not "Send", and is secondary; in the bar "Send to Anna" is primary
 
 #### Scenario: web-homework/R13-S6 Voice and photo answers are recorded and saved on the page
 - **GIVEN** a homework with a voice recording item and a photo answer item, the uploads succeeding
@@ -44,11 +44,13 @@
 - **WHEN** the student presses "Answer again" and confirms in the dialog
 - **THEN** a `DELETE` of the answer goes to the homework's course and the item's lesson, the item is empty, and the panel says "Not answered"
 - **AND** a locked item and a read-only page have no "Answer again"
+- **AND** the same for a saved voice or photo answer: after the restart the panel says "Not answered", not "Not saved"
 
 #### Scenario: web-homework/R13-S8 A failed save keeps what the student typed
 - **GIVEN** a `new` homework with an unanswered item, and a save that fails with a server error
 - **WHEN** the student types an answer and presses "Save"
-- **THEN** the typed answer stays, "The answer could not be sent. Try again." is shown under the item, "Save" is enabled again, and the panel says "Not saved"
+- **THEN** the typed answer stays, "The answer could not be saved. Try again." is shown under the item, "Save" is enabled again, and the panel says "Not saved"
+- **AND** a 413 reads "The answer is too large to save. Shorten it and save again.", a 400 naming the answer "This item changed. Reload it and answer again.", and a failed read after a 200 "Your answer was saved, but the details of the result could not be loaded."
 
 #### Scenario: web-homework/R13-S9 A save answered 404 re-reads the homework
 - **GIVEN** a `new` homework with typed, unsaved answers in two items, and a save of the second that gets 404, in one run because its lesson was closed and in another because the homework was deleted
@@ -146,9 +148,62 @@
 - **THEN** in the wide one "Your answers" and, under it, "When you send" stand beside the text, stay in view while it scrolls, and there is no disclosure button
 - **AND** in the narrow one they are under the text: a button "Your answers" with `aria-expanded="false"` and `aria-controls` opens and closes the list
 
+#### Scenario: web-homework/R13-S26 A recording or photo not yet saved is unsaved
+- **GIVEN** a `new` homework with an unanswered voice item and an unanswered photo item
+- **WHEN** the student, in separate runs, starts a recording, stops it without attaching it, has its upload running or failed, and picks a photo whose upload is running or failed
+- **THEN** the panel says "Not saved" for that item and the confirmation counts it as not saved and as unanswered
+- **AND** after "Cancel" of a recording not yet made the voice item says "Not answered" again
+
+#### Scenario: web-homework/R13-S27 An item the student did not touch is never "Not saved"
+- **GIVEN** a `new` homework with a saved gap-fill item and an unanswered one, both untouched, whose content the teacher then changes by adding a gap, and a third item
+- **WHEN** the student saves the third item, so the page reads the homework again
+- **THEN** the items show the new content, and the panel says "Answered" and "Not answered", with no "Not saved" line in the confirmation
+
+#### Scenario: web-homework/R13-S28 The read after a refused save or restart fails
+- **GIVEN** a `new` homework with typed text in two items, and a "Save" that gets 404 or 409 `HOMEWORK_LOCKED` while the read of the homework fails
+- **WHEN** the student presses that "Save", in separate runs
+- **THEN** the page and both typed values stay, with no page banner and no load error
+- **AND** after the 404 the item shows "The answer could not be saved. Try again." with "Save" enabled; after the 409 it shows "This item is in homework you sent", which takes focus
+- **AND** the next save, restart or send reads the homework again
+
+#### Scenario: web-homework/R13-S29 A restart answered 404
+- **GIVEN** a `new` homework with typed text in one item and "Answer again" confirmed on another, whose `DELETE` gets 404
+- **WHEN** the read of the homework shows, in separate runs, the lesson closed, the homework 404, the item still there, or fails
+- **THEN** with the lesson closed only that item shows "Not available now", its question heading takes focus and the typed text stays
+- **AND** with the homework 404 the page of R13-S20 is shown with focus on its h1; with the item there only that item starts again from the stored answer
+- **AND** with the read failed the dialog stays with "The answer could not be removed. Try again."
+
+#### Scenario: web-homework/R13-S30 A restart refused because the homework was sent
+- **GIVEN** a `new` homework with a saved answer, sent from another tab
+- **WHEN** the student confirms "Answer again" and gets 409 `HOMEWORK_LOCKED`
+- **THEN** the dialog closes, "This item is in homework you sent" takes focus and the homework is read again
+- **AND** once it is read the page is read-only and the status line takes focus
+
+#### Scenario: web-homework/R13-S31 Reload starts one item again
+- **GIVEN** typed text in one item and a "Save" of another that got a 400 naming the answer
+- **WHEN** the student presses "Reload" under that item
+- **THEN** the homework is read again, that item starts again from its stored answer and its new content, and the other keeps the typed text
+- **AND** if the read fails the page stays as it was, with "Reload" usable
+
+#### Scenario: web-homework/R13-S32 The retry of the result details finds a change
+- **GIVEN** a save that got 200 while the read after it failed
+- **WHEN** the student presses "Try again" under the result and the read gets 404, in one run, or shows the item's lesson closed, in another
+- **THEN** the first run shows the page of R13-S20 with focus on its h1
+- **AND** the second shows only that item as "Not available now", with focus on its question heading
+
+#### Scenario: web-homework/R13-S33 A save that finishes during a read is not undone
+- **GIVEN** a `new` homework, with the read that follows the save of item A held
+- **WHEN** item B is saved with 200, the read after it fails, and then the held read answers with B still unanswered
+- **THEN** the panel and the bar still count B as "Answered"
+
+#### Scenario: web-homework/R13-S34 A label-pictures item has no answer form
+- **GIVEN** a label-pictures item in a `new` homework and in an `on review` one
+- **WHEN** each page is shown
+- **THEN** the item has no "Save", its controls are not disabled, and the panel says "Not answered"
+
 ### Requirement: R14 The student sends a homework
 
-A `new` or `returned` homework with items SHALL offer "Send to <teacher>" in the bar. It opens a confirmation that counts the unanswered and the unsaved answers of available items and still allows the send. Confirming calls `POST /api/student/homework/{homeworkId}/send`; then the homework is read again and the page is read-only with status "On review". A page already `on review` is read-only and shows no item states of the teacher's review.
+A `new` or `returned` homework with items SHALL offer "Send to <teacher>" in the bar, with a confirmation that counts unanswered and unsaved answers of available items and still allows the send. Confirming calls `POST /api/student/homework/{homeworkId}/send`, reads the homework again and leaves it read-only, "On review". An `on review` page is read-only, with no item states of the review. The `reviewComment` box shows only in `returned` and `completed`.
 
 #### Scenario: web-homework/R14-S1 The confirmation counts unanswered questions
 - **GIVEN** a `new` homework with three available items, one of them answered
@@ -216,11 +271,17 @@ A `new` or `returned` homework with items SHALL offer "Send to <teacher>" in the
 - **THEN** the dialog closes, the load error of R13-S19 replaces the homework with focus on "Try again", "Homework sent." is announced, and a successful retry shows the read-only page
 
 #### Scenario: web-homework/R14-S13 A homework on review is read-only without the teacher's marks
-- **GIVEN** an `on review` homework with an unanswered item and answered items that have the states `done` and `redo`, one with the teacher's comment
+- **GIVEN** an `on review` homework with a non-null `reviewComment`, an unanswered item and answered items that have the states `done` and `redo`, one with the teacher's comment
 - **WHEN** the student opens it
 - **THEN** the status line "Sent for review. You cannot change your answers now." is shown, every input is disabled, and there is no "Save", "Answer again", bar, "When you send" or "This item is in homework you sent"
 - **AND** the panel says only "Answered" and "Not answered", and nothing says "Done", "To redo" or "Redone"
 - **AND** the comment on the answer is shown as on the lesson page, and no `reviewComment` box
+
+#### Scenario: web-homework/R14-S14 A homework with no available item
+- **GIVEN** a `new` homework whose items are all of closed lessons
+- **WHEN** the student presses "Send to Anna"
+- **THEN** the bar shows the button with no "Answered: 0 of 0", and the dialog has no line about unanswered or unsaved answers
+- **AND** "Send" is enabled
 
 ### Requirement: R15 A returned or completed homework
 
@@ -258,9 +319,10 @@ A `returned` homework SHALL show its status, the teacher's `reviewComment` when 
 - **THEN** it shows "Not available now" as in R13-S15, with no "To redo" badge, and the panel says "Not available now"
 
 #### Scenario: web-homework/R15-S7 A returned homework is sent again
-- **GIVEN** a `returned` homework with one `redo` item saved again
+- **GIVEN** a `returned` homework with a `reviewComment` and one `redo` item saved again
 - **WHEN** the student presses "Send to Anna" and confirms
 - **THEN** the send is made, and the page becomes read-only with "On review" as in R14-S6
+- **AND** the `reviewComment` box is gone
 
 #### Scenario: web-homework/R15-S8 A completed homework is read-only
 - **GIVEN** a `completed` homework with a `reviewComment`, its items `done`, one of them arriving with `locked` false
@@ -276,6 +338,7 @@ The homework page SHALL take every UI text from i18n in `en` and `ru` with corre
 - **GIVEN** the UI language is `ru`, a `new` homework without a title created on 2026-03-09 from the teacher "Анна Петрова" with one saved, one unanswered and one closed item, then the same homework `on review`, `returned` and `completed`
 - **WHEN** the page is shown and the confirmation of the `new` one is opened
 - **THEN** the h1 is «Задание от 9 марта 2026 г.», the headings «Вопрос 1», «Ваши ответы», «Когда вы отправите», the buttons «Сохранить», «Отправить: Анна Петрова», «Продолжить» and «Отправить», the bar «Отвечено: 1 из 2» and the states «Есть ответ», «Нет ответа», «Сейчас недоступно»
+- **AND** a failed save reads «Не удалось сохранить ответ. Попробуйте ещё раз.»
 - **AND** the three other statuses show their Russian status lines and states, and the teacher's texts are unchanged
 
 #### Scenario: web-homework/R16-S2 The counts have Russian plural forms
@@ -292,7 +355,7 @@ The homework page SHALL take every UI text from i18n in `en` and `ru` with corre
 #### Scenario: web-homework/R16-S4 The bar stays above the tab bar and never hides focus
 - **GIVEN** a `new` homework longer than the window at 360 CSS px
 - **WHEN** the student scrolls, and moves through every control with Tab and Shift+Tab
-- **THEN** the bar stays in view directly above the tab bar with the counts on their own line and a full-width "Send to" button
+- **THEN** while the questions continue below the window, the bar is in view directly above the tab bar with the counts on their own line and a full-width "Send to" button
 - **AND** no focused control is covered by the bar or the tab bar
 
 #### Scenario: web-homework/R16-S5 A homework is done and sent by keyboard

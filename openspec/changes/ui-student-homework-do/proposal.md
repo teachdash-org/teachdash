@@ -11,7 +11,7 @@ A student sees the list of their homework (#494) but cannot open one: there is n
 - A sent or completed homework is read-only; a returned one marks what to redo and can be sent again.
 - In the list the row title becomes a link and the whole row is its hit area; an untitled homework is called "Homework of <created date>".
 - Strings in `en` and `ru`; works at 360 CSS px and by keyboard.
-- The shared answer frame gains optional props; the student's lesson page does not change.
+- The shared answer frame gains optional props, the page's own save messages among them; the student's lesson page does not change.
 
 ## Capabilities
 
@@ -32,6 +32,7 @@ Frontend only: one route, two API functions (read, send) and `createdAt` in the 
 - A warning before leaving with unsaved answers (D5).
 - Showing `hint` and `maxAttempts`, and telling `NO_ATTEMPTS_LEFT` apart from a lock (#596).
 - Saving label-pictures answers (#1098).
+- Rewording the "send" and "lesson" strings inside the shared item views (D28, follow-up issue).
 - The teacher's earlier comment on an answer after it is redone (D24).
 - Any backend change; editing `.agents/design/design-code.md` (D22, proposed text in design.md).
 
@@ -76,6 +77,24 @@ Unattended run. Each was decided by the main agent on the engineer's delegation;
 - **D23** [look] Existing tests change for R11-S3, R11-S8, R12-S5 and the `createdAt` fixtures (design.md "Existing tests this change edits"): the engineer's issue comments ask for the behaviour change.
 - **D24** [routine] After the student saves a redo item the teacher's comment on the earlier answer is no longer shown (the backend moves it to `previous`, the shared frame does not show it): same as the lesson page, out of scope.
 - **D25** [routine] The course `lang` for item content comes from `GET /api/student/courses` as on the lesson page; if that request fails the homework is still shown, without the course's `lang`, as the lesson page does (it then marks content with the UI language).
+
+### Critic round 1: D26-D29 and fixes
+
+Each was decided by the main agent on the engineer's delegation; [look] means the engineer must look, [routine] is routine.
+
+- **D26** [routine] When the re-read after a save or restart 404/409 fails, the page and all typed values stay, no page banner; the item keeps its own line (404: the save error, "Save" stays usable; 409: the locked line, focus as today), and the next save, restart or send reads again.
+- **D27** [look] The homework page passes its own frame messages (save wording, no "lesson") through optional props, `en` and `ru`; the lesson page's strings stay.
+- **D28** [look] The strings inside the shared item views ("then send", "You already sent a recording", "Reload the lesson") stay: a known limit recorded in design Risks, plus a follow-up issue. Reason: a wording context changes `ViewProps` and nine views that #1094 and #1098 edit now. Undo: pass the context later.
+- **D29** [routine] When no item is available the bar hides "Answered: 0 of 0"; the send stays allowed.
+
+Findings fixed as the critic proposed (`fix-in-spec`), refining the decisions above:
+
+- D3: a `pending` voice or photo value counts as unsaved; the baseline after "Answer again" is empty; an item the student did not touch is never "Not saved".
+- D8, D9: icons and tones: Answered `check`, Not answered `todo`, Not saved `info`, To redo `todo` neutral badge, Redone `check` neutral badge, Done `right` success badge, Not available now `lock`.
+- D15: the spec text carves out a label-pictures item until the client has an answer form for the type (#1098).
+- D20: `probe`, `onNotFound`, `reread` and `recheck` all read the homework again; only a 404 of the homework gives "This homework is not available", one closed lesson turns only that item into the closed state.
+- `reviewComment` shows only in `returned` and `completed`.
+- A state made after a re-read started is kept over that read.
 
 ### Research angles
 
