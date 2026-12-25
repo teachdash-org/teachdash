@@ -169,6 +169,35 @@ export const {
   remove: deleteVocabularyEntry,
 } = studentVocabulary
 
+// The courses the teacher can add a word for to this student, and the student's native
+// language. A malformed body throws.
+export async function listStudentVocabularyCourses(studentId: string) {
+  const response = await apiRequest(
+    `teacher/students/${encodeURIComponent(studentId)}/vocabulary/courses`,
+  )
+  const body = (await response.json()) as Record<string, unknown> | null
+  if (!Array.isArray(body?.courses)) {
+    throw new Error('Response is not a list of courses')
+  }
+  const { nativeLanguage } = body
+  return {
+    nativeLanguage:
+      typeof nativeLanguage === 'string' ? nativeLanguage : undefined,
+    courses: body.courses.map((raw) => {
+      const item = raw as Record<string, unknown> | null
+      const id = toId(item?.id)
+      if (
+        id === undefined ||
+        typeof item?.title !== 'string' ||
+        typeof item.targetLanguage !== 'string'
+      ) {
+        throw new Error('Response is not a course')
+      }
+      return { id, title: item.title, targetLanguage: item.targetLanguage }
+    }),
+  }
+}
+
 export type PracticeMode = 'CHOOSE' | 'TYPE'
 
 export type LanguagePair = {

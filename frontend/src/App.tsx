@@ -31,6 +31,7 @@ import { StudentResultsPage } from './pages/StudentResultsPage'
 import { StudentsPage } from './pages/StudentsPage'
 import { StudentTeachersPage } from './pages/StudentTeachersPage'
 import { TeacherHomeworkPage } from './pages/TeacherHomeworkPage'
+import { TeacherVocabularyPage } from './pages/TeacherVocabularyPage'
 import { VerifyEmailPage } from './pages/VerifyEmailPage'
 import { VocabularyPage } from './pages/VocabularyPage'
 
@@ -136,6 +137,14 @@ export function App() {
             element={
               <RequireRole role="TEACHER">
                 <StudentsPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/teacher/students/:studentId/vocabulary"
+            element={
+              <RequireRole role="TEACHER">
+                <TeacherVocabularyPage />
               </RequireRole>
             }
           />

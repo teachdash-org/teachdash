@@ -60,6 +60,22 @@ export async function listStudents(signal?: AbortSignal): Promise<Student[]> {
   return fetchAllPages('teacher/students', toStudent, signal)
 }
 
+// One own student; 404 means the id is not in the teacher's list.
+export async function getStudent(
+  id: string,
+): Promise<Student & { active: boolean }> {
+  const response = await apiRequest(
+    `teacher/students/${encodeURIComponent(id)}`,
+  )
+  const body = await readJson(response)
+  const student = toStudent(body)
+  const { active } = body as Record<string, unknown>
+  if (typeof active !== 'boolean') {
+    throw new Error('Response is not a student')
+  }
+  return { ...student, active }
+}
+
 function optionalString(body: unknown, key: string): string | undefined {
   const value =
     typeof body === 'object' && body !== null
