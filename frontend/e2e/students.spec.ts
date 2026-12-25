@@ -8,8 +8,14 @@ import {
 } from '@playwright/test'
 import en from '../src/i18n/en.json' with { type: 'json' }
 import ru from '../src/i18n/ru.json' with { type: 'json' }
-import { chooseLanguage, createTeacherAndLoginInUi, pageOf } from './accounts'
+import {
+  chooseLanguage,
+  createStudent,
+  createTeacherAndLoginInUi,
+  pageOf,
+} from './accounts'
 import { holdAnswers } from './hold'
+import { post } from './itemSetup'
 import { headerBox, settle, stableBox } from './layout'
 
 const longEmail = `${'a'.repeat(28)}@example.com`.slice(0, 40)
@@ -2382,3 +2388,198 @@ for (const language of ['en', 'ru'] as const) {
     await expect(world.wrong).toBeEnabled()
   })
 }
+
+// ---- A student who has not used the invite, against the real backend (R1-S14) ----
+
+const studentRowOf = (page: Page, texts: typeof en, email: string) =>
+  page
+    .getByRole('table', { name: texts.students.table })
+    .getByRole('row')
+    .filter({ hasText: email })
+
+// Whether the row's actions are on their own line under the name, or beside it.
+async function expectActions(row: Locator, under: boolean) {
+  const cells = row.getByRole('cell')
+  const name = await stableBox(cells.nth(0))
+  const first = await stableBox(cells.nth(3).getByRole('link'))
+  if (under) {
+    expect(first.y).toBeGreaterThanOrEqual(name.y + name.height - 1)
+    expect(Math.abs(first.x - name.x)).toBeLessThanOrEqual(1.5)
+  } else {
+    expect(first.y).toBeLessThan(name.y + name.height)
+    expect(first.x).toBeGreaterThanOrEqual(name.x + name.width - 1)
+  }
+}
+
+// The pairs of links and buttons of the page's content that touch or overlap.
+function touchingControls(page: Page) {
+  return page.evaluate(() => {
+    const controls = [...document.querySelectorAll('main a, main button')]
+      .map((node) => ({
+        text: node.textContent,
+        box: node.getBoundingClientRect(),
+      }))
+      .filter(({ box }) => box.width > 1 && box.height > 1)
+    return controls.flatMap(({ text, box }, index) =>
+      controls
+        .slice(index + 1)
+        .filter(
+          (other) =>
+            Math.max(
+              other.box.left - box.right,
+              box.left - other.box.right,
+              other.box.top - box.bottom,
+              box.top - other.box.bottom,
+            ) < 1,
+        )
+        .map((other) => `${text} / ${other.text}`),
+    )
+  })
+}
+
+test('[web-teacher-students/R1-S14] The invited row against the real backend fits every width', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  test.slow()
+  // given a teacher with one student who has set a password
+  const teacher = await createTeacherAndLoginInUi(
+    page,
+    playwright,
+    baseURL,
+    'Tina',
+  )
+  const anna = await createStudent(playwright, baseURL, teacher, {
+    name: 'Anna Smith',
+  })
+
+  // then the actions are beside the name, at 1280 in Russian and at 1024 in English
+  for (const [code, width] of [
+    ['ru', 1280],
+    ['en', 1024],
+  ] as const) {
+    const texts = code === 'ru' ? ru : en
+    await chooseLanguage(page, code)
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto('/teacher/students')
+    const row = studentRowOf(page, texts, anna.email)
+    await expect(row).toBeVisible()
+    await expectActions(row, false)
+  }
+
+  // when a second student is added who has not set a password
+  const boris = {
+    name: 'Boris Ivanov',
+    email: `e2e-invited-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`,
+  }
+  await post(page, 'teacher/students', {
+    ...boris,
+    timeZone: 'Europe/Moscow',
+    nativeLanguage: 'ru',
+  })
+
+  for (const code of ['en', 'ru'] as const) {
+    const texts = code === 'ru' ? ru : en
+    await chooseLanguage(page, code)
+    for (const width of [360, 1024, 1280, 1440]) {
+      // and the page is loaded again and "Send invite again" is pressed
+      await page.setViewportSize({ width, height: 800 })
+      await page.goto('/teacher/students')
+      const invited = studentRowOf(page, texts, boris.email)
+      const other = studentRowOf(page, texts, anna.email)
+      const named = (template: string, name: string) =>
+        template.replace('{{name}}', name)
+      const send = invited.getByRole('button', {
+        name: named(texts.students.resendInvite.aria, boris.name),
+      })
+      await send.click()
+
+      // then the link box is shown
+      await expect(
+        page.getByLabel(named(texts.issuedLink.label, boris.name)),
+      ).toBeVisible()
+      await expect(send).toBeEnabled()
+
+      // and only the second student has the badge and the invite actions
+      const badgeText = invited.getByText(texts.students.inviteNotUsed, {
+        exact: true,
+      })
+      await expect(badgeText).toBeVisible()
+      await expect(other.getByText(texts.students.inviteNotUsed)).toHaveCount(0)
+      const { students } = texts
+      for (const [row, name, actions] of [
+        [
+          invited,
+          boris.name,
+          [
+            ['link', students.dictionary],
+            ['button', students.resendInvite],
+            ['button', students.changeEmail],
+            [
+              'button',
+              {
+                label: students.remove.action,
+                aria: students.remove.actionFor,
+              },
+            ],
+          ],
+        ],
+        [
+          other,
+          anna.name,
+          [
+            ['link', students.dictionary],
+            ['button', students.resetLink],
+            [
+              'button',
+              {
+                label: students.remove.action,
+                aria: students.remove.actionFor,
+              },
+            ],
+          ],
+        ],
+      ] as const) {
+        const cell = row.getByRole('cell').nth(3)
+        // No other action: neither invite action on the row of a student with a password.
+        await expect(cell.locator('a, button')).toHaveCount(actions.length)
+        for (const [role, action] of actions) {
+          const control = cell.getByRole(role, {
+            name: named(action.aria, name),
+          })
+          await expect(control).toContainText(action.label)
+          await expect(control.locator('svg')).toBeVisible()
+        }
+      }
+
+      // and the actions of both rows are under the name in ru, and in en at 1024
+      if (width > 360) {
+        const under = code === 'ru' || width === 1024
+        await expectActions(invited, under)
+        await expectActions(other, under)
+      }
+
+      // and the badge overlaps no other column
+      const cells = invited.getByRole('cell')
+      const name = await stableBox(cells.nth(0))
+      const badge = await stableBox(badgeText.locator('..'))
+      expect(badge.x + badge.width).toBeLessThanOrEqual(
+        name.x + name.width + 0.5,
+      )
+      for (const index of [1, 2, 3]) {
+        const column = await stableBox(cells.nth(index))
+        const overlaps =
+          badge.x < column.x + column.width - 0.5 &&
+          column.x < badge.x + badge.width - 0.5 &&
+          badge.y < column.y + column.height - 0.5 &&
+          column.y < badge.y + badge.height - 0.5
+        expect(overlaps, `the badge and column ${index}`).toBe(false)
+      }
+
+      // and no button touches another, with no horizontal scroll
+      expect(await touchingControls(page)).toEqual([])
+      expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0)
+    }
+  }
+})

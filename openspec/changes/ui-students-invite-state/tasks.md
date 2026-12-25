@@ -20,8 +20,8 @@ its changed files (`openspec/workflow.md` "Test runs"); no slice runs e2e.
 
 - [x] 3.1 `DataTable` prop and CSS of D4 and D14, set while any shown student is invited; verify with `scripts/frontend-files check` and `test` on the changed files, a `StudentsPage.test.tsx` assertion that the table has the class only while an invited row is shown, and a look at 1024, 1280 and 1440 in `ru` and `en`
 - [x] 3.2 Update `.agents/design/design-code.md` (required by this change): in "Button roles", "Data table", "Layout and screens" and "Tokens/Layout" (the container list), while any shown row is invited the actions line of the Students table applies in Russian at every wide width and in English when the main container is 72rem or less; verify by reading the four places against the CSS
-- [ ] 3.3 One Playwright test for R1-S14 in `e2e/students.spec.ts` (design.md "Tests"); written, not run; verify with `scripts/frontend-files check` on the file
-- [ ] 3.4 One Playwright test for `web-client` R40-S4 in `e2e/dataTable.spec.ts` with the opt-in Students table in `e2e/fixtures/dataTable.tsx` and `mountDataTable.ts` (design.md "Tests"); written, not run; verify with `scripts/frontend-files check` on the three files
+- [x] 3.3 One Playwright test for R1-S14 in `e2e/students.spec.ts` (design.md "Tests"); written, not run; verify with `scripts/frontend-files check` on the file
+- [x] 3.4 One Playwright test for `web-client` R40-S4 in `e2e/dataTable.spec.ts` with the opt-in Students table in `e2e/fixtures/dataTable.tsx` and `mountDataTable.ts` (design.md "Tests"); written, not run; verify with `scripts/frontend-files check` on the three files
 
 ## 4. Checks and shots
 
