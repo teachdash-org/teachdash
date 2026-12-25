@@ -38,7 +38,7 @@ Frontend only: no "Failing tests" section and no test review task. Each task gro
 
 ## Workflow follow-up
 
-- The test-runner role runs the full Playwright suite on all 3 projects after the last slice; then the final shots.
+- `scripts/full-build` before the code gate; the final shots. The e2e suite runs on `main` after the merge.
 - Code review gate (code-gate-reviewer and visual-reviewer).
 - Publish the live-check block and, in "Decisions to check", the items of the proposal's "Engineer must look", the changed existing tests, that nothing links `autoChecked` to the backend at build time, and the proposed `design-code.md` text.
 - Archive the change in the same PR (update the Purpose of `web-content-items` if its scope grew).
