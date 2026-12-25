@@ -7,6 +7,7 @@ import {
 } from '@playwright/test'
 import { ACCEPT } from '../src/api/headers'
 import en from '../src/i18n/en.json' with { type: 'json' }
+import ru from '../src/i18n/ru.json' with { type: 'json' }
 import { loginInUi, tabKey } from './accounts'
 import { settingsStops } from './itemSettingsStops'
 import { csrf, post, realLesson } from './itemSetup'
@@ -849,4 +850,407 @@ test('[web-content-items/R33-S18] The width switch keeps the typed values, the f
     await expect(note(page)).toHaveText(en.items.editor.note.unsaved)
   }
   expect(sent).toEqual([])
+})
+
+// ---- Phones, keyboard and layout (web-content-items R29) ----
+
+const texts = { en, ru }
+
+// The page again in Russian or English.
+async function reloadIn(page: Page, lang: 'en' | 'ru') {
+  await page.evaluate(
+    (value) => localStorage.setItem('teachdash.lang', value),
+    lang,
+  )
+  await page.reload()
+  await expect(page.locator('html')).toHaveAttribute('lang', lang)
+}
+
+// The controls of the editor in the UI language `lang`.
+function editorIn(page: Page, lang: 'en' | 'ru') {
+  const t = texts[lang].items
+  const editor = page.getByRole('region', { name: t.editor.label })
+  const form = editor.locator('form:not(:has(footer))')
+  const word = (text: string) =>
+    editor.locator('button').filter({ hasText: new RegExp(`^${text}$`) })
+  return {
+    editor,
+    form,
+    limit: form.getByRole('combobox'),
+    hint: form.getByRole('textbox'),
+    save: form.locator('button[type="submit"]'),
+    note: form.locator('button[type="submit"] + p'),
+    footer: editor.locator('footer'),
+    previewHeading: editor.getByRole('heading', {
+      name: t.editor.preview.heading,
+    }),
+    box: editor
+      .getByRole('heading', { name: t.editor.preview.heading })
+      .locator('xpath=../following-sibling::*[1]'),
+    itemSave: word(t.editor.save),
+    discard: word(t.editor.discard),
+    up: word(t.move.up),
+    down: word(t.move.down),
+    remove: word(t.delete.action),
+  }
+}
+
+// Both settings are refused by the backend, as a format error each.
+async function refuseSettings(page: Page) {
+  for (const [segment, field] of [
+    ['hint', 'text'],
+    ['attempts', 'maxAttempts'],
+  ]) {
+    await page.route(`**/items/*/${segment}`, (route) =>
+      route.fulfill({
+        status: 400,
+        contentType: 'application/problem+json',
+        body: JSON.stringify({
+          status: 400,
+          code: 'VALIDATION_FAILED',
+          errors: [{ field, code: 'INVALID_FORMAT' }],
+        }),
+      }),
+    )
+  }
+}
+
+const longHint =
+  'Look at the verb and at the time words around it, then think about who does it. '.repeat(
+    5,
+  )
+
+test('[web-content-items/R29-S2] At 360 CSS px with wider letters the fields are one column, the button wraps its words and nothing scrolls sideways', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  // given the editor view at 360 CSS px of an auto-checked item with a long hint
+  await page.setViewportSize({ width: 360, height: 800 })
+  await openItem({ page, playwright, baseURL }, gapFill, {
+    hint: longHint.trim(),
+    maxAttempts: 3,
+  })
+  await refuseSettings(page)
+
+  for (const lang of ['en', 'ru'] as const) {
+    await reloadIn(page, lang)
+    const at = editorIn(page, lang)
+    const copyIn = texts[lang].items.answering
+    await expect(at.hint).toHaveValue(longHint.trim())
+    // (wide enough that the button's words cannot stand on one line in either language)
+    await widenText(page, '0.5em')
+
+    // when the form, an error under each field and the box with the hint shown are on screen
+    await at.hint.fill(`${longHint}More.`)
+    await at.limit.selectOption('2')
+    await at.save.click()
+    await expect(
+      at.form.getByText(texts[lang].fieldErrors.INVALID_FORMAT),
+    ).toHaveCount(2)
+    await expect(at.save).toBeEnabled()
+    await at.box.getByRole('button', { name: copyIn.showHint }).click()
+    await expect(at.box.getByText('More.')).toBeFocused()
+
+    // then the page has no horizontal scroll
+    await expectNoSideScroll(page, lang)
+    // and the fields are one column
+    const limit = (await at.limit.boundingBox())!
+    const hint = (await at.hint.boundingBox())!
+    expect(hint.y, lang).toBeGreaterThanOrEqual(limit.y + limit.height)
+    expect(Math.abs(hint.x - limit.x), lang).toBeLessThanOrEqual(0.5)
+    expect(Math.abs(hint.width - limit.width), lang).toBeLessThanOrEqual(0.5)
+    // and the button's words take more than one line and are not cut
+    const words = await at.save.evaluate((el) => {
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+      const range = document.createRange()
+      range.selectNodeContents(walker.nextNode()!)
+      const rects = [...range.getClientRects()]
+      const own = el.getBoundingClientRect()
+      return {
+        lines: new Set(rects.map((rect) => Math.round(rect.top))).size,
+        cut: rects.some(
+          (rect) =>
+            rect.left < own.left - 0.5 ||
+            rect.right > own.right + 0.5 ||
+            rect.top < own.top - 0.5 ||
+            rect.bottom > own.bottom + 0.5,
+        ),
+        right: own.right,
+      }
+    })
+    expect(words.lines, lang).toBeGreaterThan(1)
+    expect(words.cut, lang).toBe(false)
+    expect(words.right, lang).toBeLessThanOrEqual(limit.x + limit.width + 0.5)
+    // and the note stands on its own line, under the button
+    const save = (await at.save.boundingBox())!
+    const note = (await at.note.boundingBox())!
+    await expect(at.note).not.toBeEmpty()
+    expect(note.y, lang).toBeGreaterThanOrEqual(save.y + save.height)
+    // and the help texts and errors are shown in full
+    for (const line of await at.form.locator('p').all()) {
+      const over = await line.evaluate((el) => el.scrollWidth - el.clientWidth)
+      expect(over, `${lang} ${await line.textContent()}`).toBeLessThanOrEqual(0)
+    }
+    // and each control is at least 24 CSS px high
+    for (const control of [at.limit, at.hint, at.save]) {
+      expect(
+        (await control.boundingBox())!.height,
+        lang,
+      ).toBeGreaterThanOrEqual(24)
+    }
+  }
+})
+
+test('[web-content-items/R29-S3] By keyboard the limit is chosen, the hint typed, saved and shown', async ({
+  page,
+  playwright,
+  baseURL,
+  browserName,
+}, testInfo) => {
+  // (Mobile WebKit moves no focus with Tab)
+  test.skip(testInfo.project.name === 'phone-safari', 'no Tab focus')
+  if (testInfo.project.name !== 'desktop-chromium') {
+    await page.setViewportSize({ width: 360, height: 800 })
+  }
+  // given an auto-checked item
+  const item = await openItem({ page, playwright, baseURL }, gapFill)
+  const sent = writes(page)
+  const tab = () => page.keyboard.press(tabKey(browserName))
+
+  // when the teacher tabs from the item form's "Save"
+  await pane(page)
+    .getByRole('button', { name: en.items.editor.save, exact: true })
+    .focus()
+  await tab()
+
+  // then the select is next, and a limit is chosen with the keys
+  await expect(limitField(page)).toBeFocused()
+  await page.keyboard.press('3')
+  await expect(limitField(page)).toHaveValue('3')
+  // and Enter on the closed select sends nothing
+  await page.keyboard.press('Enter')
+  await expect(button(page)).not.toHaveAttribute('aria-busy')
+  expect(sent).toEqual([])
+  // (where Enter opens the list, close it)
+  await page.keyboard.press('Escape')
+  await limitField(page).focus()
+
+  // and the textarea follows, where Enter only adds a line
+  await tab()
+  await expect(hintField(page)).toBeFocused()
+  await page.keyboard.type('Look at')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('the verb')
+  await expect(hintField(page)).toHaveValue('Look at\nthe verb')
+  await expect(button(page)).not.toHaveAttribute('aria-busy')
+  expect(sent).toEqual([])
+
+  // and then the button, which sends and keeps the focus after the answers
+  await tab()
+  await expect(button(page)).toBeFocused()
+  const answered = answerTo(page, 'hint')
+  await page.keyboard.press('Enter')
+  await answered
+  await expect(note(page)).toHaveText(en.items.editor.note.saved)
+  await expect(button(page)).toBeFocused()
+  expect(sent).toEqual([
+    { call: 'PUT attempts', body: { maxAttempts: 3 } },
+    { call: 'PUT hint', body: { text: 'Look at\nthe verb' } },
+  ])
+  expect(await item.stored()).toMatchObject({
+    maxAttempts: 3,
+    hint: 'Look at\nthe verb',
+  })
+
+  // and Tab goes on into the box, to "Show hint", whose press moves focus to the text
+  for (let step = 0; step < 10; step += 1) {
+    await tab()
+    expect(
+      await previewBox(page).evaluate((el) =>
+        el.contains(document.activeElement),
+      ),
+      `Tab ${step} after the button`,
+    ).toBe(true)
+    if (await showHint(page).evaluate((el) => el === document.activeElement))
+      break
+  }
+  await expect(showHint(page)).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(previewBox(page).getByText('Look at')).toBeFocused()
+  expect(sent).toHaveLength(2)
+})
+
+test('[web-content-items/R29-S6] The note coming and going moves neither the settings button, the box nor the footer and the head buttons', async ({
+  page,
+  playwright,
+  baseURL,
+}, testInfo) => {
+  const desktop = testInfo.project.name === 'desktop-chromium'
+  if (!desktop) await page.setViewportSize({ width: 360, height: 800 })
+  // given an auto-checked item with a stored limit and hint, so that the box keeps its lines
+  await openItem({ page, playwright, baseURL }, gapFill, {
+    hint: 'Stored',
+    maxAttempts: 3,
+  })
+  const widths = desktop ? [1280, 360] : [360]
+  for (const lang of ['en', 'ru'] as const) {
+    for (const width of widths) {
+      const where = `${lang} at ${width}`
+      await page.setViewportSize({ width, height: 800 })
+      await reloadIn(page, lang)
+      const at = editorIn(page, lang)
+      const t = texts[lang].items.editor
+      await expect(at.hint).toHaveValue('Stored')
+      // scrolled to the end of the page
+      await at.box.evaluate((el) => el.scrollIntoView({ block: 'end' }))
+      const places = async () => {
+        const all: Record<string, unknown> = {}
+        for (const [name, locator] of Object.entries({
+          button: at.save,
+          box: at.previewHeading,
+          footer: at.footer,
+          itemSave: at.itemSave,
+          discard: at.discard,
+          up: at.up,
+          down: at.down,
+          remove: at.remove,
+        })) {
+          await expect(locator, `${where} ${name}`).toHaveCount(1)
+          const box = (await locator.boundingBox())!
+          all[name] = [box.x, box.y, box.width, box.height].map(Math.round)
+        }
+        return all
+      }
+      // the pointer stays over the button
+      await at.save.hover()
+      const before = await places()
+      const stays = async (state: string) =>
+        expect(await places(), `${where}: ${state}`).toEqual(before)
+      await expect(at.note).toHaveText('')
+
+      // when the note goes to "Unsaved changes"
+      await at.hint.evaluate((el: HTMLElement) =>
+        el.focus({ preventScroll: true }),
+      )
+      await page.keyboard.press('ControlOrMeta+a')
+      await page.keyboard.insertText('Typed')
+      await expect(at.note).toHaveText(t.note.unsaved)
+      await stays('unsaved')
+
+      // and while the save runs
+      const release = await hold(page, 'hint')
+      await at.save.click()
+      await expect(at.save).toHaveAttribute('aria-busy', 'true')
+      await stays('busy')
+
+      // and to "Saved"
+      release()
+      await expect(at.note).toHaveText(t.note.saved)
+      await expect(at.save).toBeEnabled()
+      await stays('saved')
+      await page.unroute('**/items/*/hint')
+
+      // and to absent
+      await at.hint.evaluate((el: HTMLElement) =>
+        el.focus({ preventScroll: true }),
+      )
+      await page.keyboard.press('ControlOrMeta+a')
+      await page.keyboard.insertText('Other')
+      await expect(at.note).toHaveText(t.note.unsaved)
+      await page.keyboard.press('ControlOrMeta+a')
+      await page.keyboard.insertText('Typed')
+      await expect(at.note).toHaveText('')
+      await stays('absent')
+
+      // and with a refused save, whose error stands under the field above the button: what
+      // is above that field stays, and nothing moves when the error stays through a press
+      await refuseSettings(page)
+      await at.hint.fill('Refused')
+      await at.save.click()
+      await expect(
+        at.form.getByText(texts[lang].fieldErrors.INVALID_FORMAT),
+      ).toBeVisible()
+      await expect(at.save).toBeEnabled()
+      await at.box.evaluate((el) => el.scrollIntoView({ block: 'end' }))
+      const failed = await places()
+      for (const name of ['footer', 'itemSave', 'discard', 'up', 'down']) {
+        expect((failed[name] as number[])[0], `${where} ${name}`).toBe(
+          (before[name] as number[])[0],
+        )
+      }
+      await page.unroute('**/items/*/hint')
+      await page.unroute('**/items/*/attempts')
+
+      // the stored hint again, for the next run
+      await at.hint.fill('Stored')
+      const restored = answerTo(page, 'hint')
+      await at.save.click()
+      await restored
+      await expect(at.note).toHaveText(t.note.saved)
+    }
+  }
+})
+
+test('[web-content-items/R29-S7] With an item form taller than the window no settings control is hidden by the footer or the tab bar', async ({
+  page,
+  playwright,
+  baseURL,
+}, testInfo) => {
+  const desktop = testInfo.project.name === 'desktop-chromium'
+  if (!desktop) await page.setViewportSize({ width: 360, height: 640 })
+  // given an item with a textarea taller than the window
+  await openItem({ page, playwright, baseURL }, gapFill)
+  for (const [width, height] of desktop
+    ? [
+        [1280, 800],
+        [360, 640],
+      ]
+    : [[360, 640]]) {
+    await page.setViewportSize({ width, height })
+    await page.reload()
+    await expect(hintField(page)).toBeVisible()
+    const itemText = pane(page).getByRole('textbox', {
+      name: en.items.gapFill.label,
+    })
+    await itemText.evaluate((el: HTMLTextAreaElement) => (el.rows = 60))
+    expect((await itemText.boundingBox())!.height).toBeGreaterThan(height)
+    for (const [name, control] of [
+      ['select', limitField(page)],
+      ['textarea', hintField(page)],
+      ['button', button(page)],
+    ] as const) {
+      // when it is focused, coming from above and coming from below
+      for (const from of ['above', 'below'] as const) {
+        const edge =
+          from === 'above'
+            ? itemText
+            : previewBox(page).locator('xpath=..').last()
+        await edge.evaluate(
+          (el, block) => el.scrollIntoView({ block }),
+          from === 'above' ? ('start' as const) : ('end' as const),
+        )
+        await control.focus()
+        await expect(control).toBeFocused()
+        // then nothing lies over it: every point of it that is probed is its own
+        const hidden = await control.evaluate((el) => {
+          const own = el.getBoundingClientRect()
+          const over: string[] = []
+          for (const x of [own.left + 6, own.left + own.width / 2]) {
+            for (const y of [
+              own.top + 3,
+              own.top + own.height / 2,
+              own.bottom - 3,
+            ]) {
+              const hit = document.elementFromPoint(x, y)
+              if (hit === null || !(hit === el || el.contains(hit)))
+                over.push(`${Math.round(x)},${Math.round(y)}: ${hit?.tagName}`)
+            }
+          }
+          return over
+        })
+        expect(hidden, `${name} from ${from} at ${width}`).toEqual([])
+      }
+    }
+  }
 })

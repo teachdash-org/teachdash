@@ -60,6 +60,16 @@ export function ItemSettingsForm({
         event.preventDefault()
         if (!gone) onSave?.(event.currentTarget)
       }}
+      // Chromium submits the form on the keypress of Enter in a closed select; only the
+      // button sends (R29-S3). The keydown stays untouched.
+      onKeyPress={(event) => {
+        if (
+          event.key === 'Enter' &&
+          event.target instanceof HTMLSelectElement
+        ) {
+          event.preventDefault()
+        }
+      }}
     >
       <h3 className={styles.heading}>
         {t(

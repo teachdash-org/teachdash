@@ -8,6 +8,7 @@ import {
   within,
 } from '@testing-library/react'
 import i18next from 'i18next'
+import { readFileSync } from 'node:fs'
 import { useLayoutEffect } from 'react'
 import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
@@ -2538,3 +2539,157 @@ test.each([
     expect(langOf(within(box).getByText('Hint text'))).toBe(content)
   },
 )
+
+// ---- Russian, names and errors (web-content-items R29) ----
+
+async function openIn(lang: 'en' | 'ru') {
+  await i18next.changeLanguage(lang)
+  const view = render(
+    <MemoryRouter initialEntries={['/teacher/courses/c1/lessons/l1?item=i1']}>
+      <App />
+    </MemoryRouter>,
+  )
+  await screen.findByRole('textbox', {
+    name: (lang === 'ru' ? ru : en).items.answering.hint,
+  })
+  return view
+}
+
+const describedTexts = (field: HTMLElement) =>
+  field
+    .getAttribute('aria-describedby')!
+    .split(' ')
+    .map((id) => document.getElementById(id)!.textContent)
+
+test('[web-content-items/R29-S1] The texts in Russian', async () => {
+  await openIn('ru')
+  const editor = screen.getByRole('region', { name: ru.items.editor.label })
+  const hintBox = () =>
+    within(editor).getByRole<HTMLTextAreaElement>('textbox', {
+      name: 'Подсказка для учеников (необязательно)',
+    })
+  const select = within(editor).getByRole<HTMLSelectElement>('combobox', {
+    name: 'Число попыток',
+  })
+  // (the unit tests read a plain space after a one-letter word, vite.config.ts; the shipped
+  // file is read at the end)
+  const save = within(editor).getByRole('button', {
+    name: 'Сохранить подсказку и попытки',
+  })
+  const noteLine = () => save.nextElementSibling!.textContent
+
+  expect(
+    within(editor).getByRole('heading', { level: 3, name: /^Подсказка/ })
+      .textContent,
+  ).toBe('Подсказка и попытки')
+  expect(select.options[0].textContent).toBe('Без ограничения')
+  expect(describedTexts(select)).toEqual([
+    'После последней попытки ученики видят правильный ответ. Кто уже использовал столько попыток, не\u00a0сможет отправить ответ снова.',
+  ])
+  expect(describedTexts(hintBox())).toEqual([
+    'До 500\u00a0символов. Пустое поле удаляет подсказку.',
+  ])
+
+  fireEvent.change(select, { target: { value: '3' } })
+  fireEvent.change(hintBox(), { target: { value: 'Look' } })
+  expect(noteLine()).toBe('Есть несохранённые изменения')
+  expect(
+    screen.getByText('Попытка 1 из\u00a03', { normalizer: (text) => text }),
+  ).toBeDefined()
+
+  await click(save)
+  expect(noteLine()).toBe('Сохранено')
+  expect(statusTexts()).toEqual(['Изменения сохранены.'])
+
+  await click(screen.getByRole('button', { name: 'Показать подсказку' }))
+  expect(screen.getByText('Look', { selector: 'p' })).toBeDefined()
+
+  fireEvent.change(hintBox(), { target: { value: 'a'.repeat(501) } })
+  await click(save)
+  expect(describedTexts(hintBox())[0]).toBe(
+    'Подсказка длиннее 500\u00a0символов. Сократите её.',
+  )
+
+  cleanup()
+  items = [stored('theory')]
+  await openIn('ru')
+  const theory = screen.getByRole('region', { name: ru.items.editor.label })
+  expect(
+    within(theory).getByRole('heading', { level: 3, name: 'Подсказка' }),
+  ).toBeDefined()
+  expect(
+    within(theory).getByRole('button', { name: 'Сохранить подсказку' }),
+  ).toBeDefined()
+
+  // U+00A0 in the file as it ships
+  const shipped = (
+    JSON.parse(
+      readFileSync(`${import.meta.dirname}/../i18n/ru.json`, 'utf8'),
+    ) as typeof ru
+  ).items.answering
+  expect(shipped.attemptsHelp).toContain('не\u00a0сможет')
+  expect(shipped.hintHelp).toContain('500\u00a0символов')
+  expect(shipped.tooLong).toContain('500\u00a0символов')
+  expect(shipped.heading).toContain('и\u00a0попытки')
+  expect(shipped.save).toContain('и\u00a0попытки')
+  expect(shipped.attempt).toContain('из\u00a0{{max}}')
+})
+
+test.each([
+  ['en', 'gap-fill', 'Save', 'Save hint and attempts'],
+  ['en', 'theory', 'Save', 'Save hint'],
+  ['ru', 'gap-fill', 'Сохранить', 'Сохранить подсказку и попытки'],
+  ['ru', 'theory', 'Сохранить', 'Сохранить подсказку'],
+] as const)(
+  '[web-content-items/R29-S4] The two save buttons have different names (%s, %s)',
+  async (lang, type, itemName, settingsName) => {
+    items = [stored(type)]
+    await openIn(lang)
+
+    // exactly one button has each name (`getByRole` throws on a second one)
+    const item = screen.getByRole('button', { name: itemName })
+    const settings = screen.getByRole('button', { name: settingsName })
+    expect(item).not.toBe(settings)
+    expect(item.closest('form')!.querySelector('footer')).not.toBeNull()
+    expect(settings.closest('form')!.querySelector('footer')).toBeNull()
+  },
+)
+
+test('[web-content-items/R29-S5] An error is tied to its field, and a press that succeeds removes the marks', async () => {
+  await open()
+  const help = {
+    limit: describedTexts(limit()),
+    hint: describedTexts(hint()),
+  }
+  expect(help).toEqual({
+    limit: [copy.attemptsHelp],
+    hint: [copy.hintHelp],
+  })
+
+  routes[LIMIT] = refused('maxAttempts')
+  routes[HINT] = refused('text')
+  choose('3')
+  type('Typed')
+  await press()
+
+  for (const [field, helpText] of [
+    [limit(), copy.attemptsHelp],
+    [hint(), copy.hintHelp],
+  ] as const) {
+    expect(field.getAttribute('aria-invalid')).toBe('true')
+    expect(describedTexts(field)).toEqual([invalid, helpText])
+  }
+
+  routes[LIMIT] = store()
+  routes[HINT] = store()
+  await press()
+
+  expect(noteText()).toBe(note.saved)
+  for (const [field, helpText] of [
+    [limit(), copy.attemptsHelp],
+    [hint(), copy.hintHelp],
+  ] as const) {
+    expect(field.getAttribute('aria-invalid')).not.toBe('true')
+    expect(describedTexts(field)).toEqual([helpText])
+  }
+})
