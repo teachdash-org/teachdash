@@ -801,7 +801,15 @@ function LessonView({
     lock.current = 'reload'
     // An edited draft of the part is no row the delete answer takes: it shows the gone state
     // with its typed text (R17-S10).
-    if (!renamed) dropSelectionOf(goneId, true)
+    if (!renamed) {
+      dropSelectionOf(goneId, true)
+      // As after a delete that succeeded: what was typed into a saved item of the part goes
+      // with it, so focus stays on a part head (web-content-items R33-S5).
+      const draft = lastDraft.current
+      if (draft?.partId === goneId && draft.itemId !== 'new') {
+        lastDraft.current = undefined
+      }
+    }
     dropGone(goneId)
     // A rename takes no item away: an edited one keeps its text in the gone state, whose
     // focus replaces the head's (web-content-items R1-S42).

@@ -1895,6 +1895,19 @@ const unload = () => {
   return event.defaultPrevented
 }
 
+// (jsdom submits no form on a key, and the Linux Chromium of CI none on Enter in a select, so
+// the guard itself is checked here: the keypress's default is what submits on macOS)
+test('[web-content-items/R29-S3] Enter on the closed select has no default action', async () => {
+  await open()
+  expect(fireEvent.keyDown(limit(), { key: 'Enter' })).toBe(true)
+  expect(fireEvent.keyPress(limit(), { key: 'Enter', charCode: 13 })).toBe(
+    false,
+  )
+  expect(fireEvent.keyPress(limit(), { key: 'a', charCode: 97 })).toBe(true)
+  expect(fireEvent.keyPress(hint(), { key: 'Enter', charCode: 13 })).toBe(true)
+  expect(writes()).toEqual([])
+})
+
 test('[web-content-items/R33-S4] Closing or reloading the tab asks while the limit is unsaved alone', async () => {
   await open()
   expect(unload()).toBe(false)
@@ -1906,7 +1919,7 @@ test('[web-content-items/R33-S4] Closing or reloading the tab asks while the lim
   expect(unload()).toBe(false)
 })
 
-test.each(['item', 'part'])(
+test.each(['item', 'part', 'part already gone'])(
   '[web-content-items/R33-S5] Deleting the %s asks nothing about the settings',
   async (what) => {
     items = [stored(), stored('theory', {}, 'i2')]
@@ -1919,7 +1932,9 @@ test.each(['item', 'part'])(
     routes[`GET ${PARTS}/p2/items`] = () => json([])
     routes[`DELETE ${PARTS}/p1`] = () => {
       routes[`GET ${PARTS}`] = () => json([other])
-      return new Response(null, { status: 204 })
+      return what === 'part'
+        ? new Response(null, { status: 204 })
+        : problem(404, 'NOT_FOUND')
     }
     await open()
     type('Typed')
@@ -1944,7 +1959,7 @@ test.each(['item', 'part'])(
     expect(rowOf('i1')).toBeNull()
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.queryByDisplayValue('Typed')).toBeNull()
-    if (what === 'part') {
+    if (what !== 'item') {
       // The head of the neighbour part takes the focus and keeps it.
       await waitFor(() =>
         expect(document.activeElement).toBe(
@@ -1981,19 +1996,21 @@ async function conflicted() {
     return problem(409, 'VERSION_CONFLICT')
   }
   await open()
+  const savedText = textField().value
   rename('Mine')
   fireEvent.change(textField(), { target: { value: 'My [text].' } })
   await click(buttonOf(en.items.editor.save))
   expect(buttonOf(en.items.editor.conflict.load)).toBeTruthy()
+  return savedText
 }
 
 test('[web-content-items/R33-S6] "Load saved version" leaves the typed settings alone', async () => {
-  await conflicted()
+  const savedText = await conflicted()
   type('Typed')
   await click(buttonOf(en.items.editor.conflict.load))
   await discard()
   expect(titleField()).toHaveProperty('value', 'Theirs')
-  expect(textField().value).not.toBe('My [text].')
+  expect(textField().value).toBe(savedText)
   expect(hint().value).toBe('Typed')
   expect(noteText()).toBe(note.unsaved)
 })

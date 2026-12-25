@@ -742,6 +742,24 @@ test('[web-content-items/R32-S8] At 360 CSS px the shown hint keeps its line bre
   expect(lines.right).toBeLessThanOrEqual(box.x + box.width + 0.5)
   // and the page has no horizontal scroll
   await expectNoSideScroll(page, 'the hint shown')
+
+  // and two short lines, which would fit on one, stay one under the other
+  await hintField(page).fill('ab\ncd')
+  const short = previewBox(page).getByText(/^ab\s*cd$/)
+  await expect(short).toHaveText('ab cd')
+  const tops = await short.evaluate((el) => {
+    const range = document.createRange()
+    return [
+      [0, 2],
+      [3, 5],
+    ].map(([from, to]) => {
+      range.setStart(el.firstChild!, from)
+      range.setEnd(el.firstChild!, to)
+      const rect = range.getBoundingClientRect()
+      return { top: rect.top, bottom: rect.bottom }
+    })
+  })
+  expect(tops[1].top).toBeGreaterThanOrEqual(tops[0].bottom - 1)
 })
 
 // ---- Leaving with typed settings (web-content-items R33) ----
@@ -1163,31 +1181,42 @@ test('[web-content-items/R29-S6] The note coming and going moves neither the set
       await expect(at.note).toHaveText('')
       await stays('absent')
 
-      // and with a refused save, whose error stands under the field above the button: what
-      // is above that field stays, and nothing moves when the error stays through a press
-      await refuseSettings(page)
-      await at.hint.fill('Refused')
-      await at.save.click()
-      await expect(
-        at.form.getByText(texts[lang].fieldErrors.INVALID_FORMAT),
-      ).toBeVisible()
-      await expect(at.save).toBeEnabled()
-      await at.box.evaluate((el) => el.scrollIntoView({ block: 'end' }))
-      const failed = await places()
-      for (const name of ['footer', 'itemSave', 'discard', 'up', 'down']) {
-        expect((failed[name] as number[])[0], `${where} ${name}`).toBe(
-          (before[name] as number[])[0],
+      // and with a refused save, whose error stands under the field: the item form's footer
+      // and buttons, above that field, stay when the error comes and when it goes (the
+      // settings button, under the error, may move)
+      const itemForm = async () => {
+        const all = await places()
+        return ['footer', 'itemSave', 'discard', 'up', 'down', 'remove'].map(
+          (name) => [name, all[name]],
         )
       }
+      // (no locator scroll between the reading and the comparisons)
+      const retype = async (text: string) => {
+        await at.hint.evaluate((el: HTMLElement) =>
+          el.focus({ preventScroll: true }),
+        )
+        await page.keyboard.press('ControlOrMeta+a')
+        await page.keyboard.insertText(text)
+      }
+      const error = at.form.getByText(texts[lang].fieldErrors.INVALID_FORMAT)
+      await refuseSettings(page)
+      await retype('Refused')
+      const unfailed = await itemForm()
+      await at.save.click()
+      await expect(error).toBeVisible()
+      await expect(at.save).toBeEnabled()
+      expect(await itemForm(), `${where}: the error comes`).toEqual(unfailed)
       await page.unroute('**/items/*/hint')
       await page.unroute('**/items/*/attempts')
 
-      // the stored hint again, for the next run
-      await at.hint.fill('Stored')
+      // and the stored hint again, for the next run
+      await retype('Stored')
       const restored = answerTo(page, 'hint')
       await at.save.click()
       await restored
       await expect(at.note).toHaveText(t.note.saved)
+      await expect(error).toHaveCount(0)
+      expect(await itemForm(), `${where}: the error goes`).toEqual(unfailed)
     }
   }
 })
@@ -1220,12 +1249,15 @@ test('[web-content-items/R29-S7] With an item form taller than the window no set
       ['textarea', hintField(page)],
       ['button', button(page)],
     ] as const) {
-      // when it is focused, coming from above and coming from below
-      for (const from of ['above', 'below'] as const) {
+      // when it is focused, coming from above, from below, and after it was scrolled to the
+      // window's end itself, where the footer and the tab bar stand
+      for (const from of ['above', 'below', 'end'] as const) {
         const edge =
           from === 'above'
             ? itemText
-            : previewBox(page).locator('xpath=..').last()
+            : from === 'below'
+              ? previewBox(page).locator('xpath=..').last()
+              : control
         await edge.evaluate(
           (el, block) => el.scrollIntoView({ block }),
           from === 'above' ? ('start' as const) : ('end' as const),
