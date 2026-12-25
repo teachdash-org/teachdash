@@ -29,7 +29,7 @@ Test paths are under `backend/src/test/java/com/teachdash/`.
 
 ## 5. Final checks
 
-- [ ] 5.1 Full backend suite (`spotlessCheck test`), `scripts/check-scenario-coverage.sh` and `openspec validate plan-limit-llm --strict` pass
+- [x] 5.1 Full backend suite (`spotlessCheck test`), `scripts/check-scenario-coverage.sh` and `openspec validate plan-limit-llm --strict` pass
 
 ## Workflow follow-up
 
