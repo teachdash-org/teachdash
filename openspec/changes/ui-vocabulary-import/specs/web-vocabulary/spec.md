@@ -176,7 +176,7 @@ The teacher's page of a student's dictionary SHALL offer the import of R10 over 
 #### Scenario: web-vocabulary/R11-S6 The dialog fills a phone screen
 - **GIVEN** both dictionary pages in `en` and `ru`, an answer that rejects 30 lines, one of them 500 characters with no space
 - **WHEN** the page, the filled dialog and then its partial result are shown 360 CSS px wide, and the dialog again at 1280 CSS px
-- **THEN** the header buttons wrap, and at 360 the dialog fills the width and height of the screen, scrolls inside itself, and "Cancel" and "Import" are stacked, full width and reachable
+- **THEN** the header buttons wrap where they do not fit one row, none leaving the screen, and at 360 the dialog fills the width and height of the screen, scrolls inside itself, and "Cancel" and "Import" are stacked, full width and reachable
 - **AND** the long line wraps in the text area and in the list, nothing is truncated and there is no horizontal scroll
 - **AND** at 1280 the dialog is centred at the width of the other dialogs, and at 360 the add dialog is not full screen
 

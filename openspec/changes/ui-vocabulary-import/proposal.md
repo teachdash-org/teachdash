@@ -2,7 +2,7 @@
 
 ## Clarifications
 
-Unattended run: the questions were not asked. Items 1-31 were each decided by the main agent on the engineer's delegation.
+Unattended run: the questions were not asked. Items 1-36 were each decided by the main agent on the engineer's delegation.
 
 1. An opt-in full-screen variant of `Dialog` below 64rem, used only by the import dialog. No token change. `design-code.md` is not edited; the text it needs goes to the PR block. Decided by the main agent on the engineer's delegation.
 2. After a partial result the textarea holds only the rejected lines, and under it stands "Line N: <reason>" with the quoted line. Decided by the main agent on the engineer's delegation.
@@ -35,6 +35,11 @@ Unattended run: the questions were not asked. Items 1-31 were each decided by th
 29. The shot list adds the disabled header with its hint, the empty dialog with two courses and none chosen, and the deactivated-in-dialog state; the live check adds 768 and 1000 px, the "Try again" primary and the 409 pair alert. Decided by the main agent on the engineer's delegation.
 30. The Serbian sample word is in Cyrillic. Decided by the main agent on the engineer's delegation.
 31. The Russian label of the "Import" button is «Импортировать» (the design code's infinitive rule). Decided by the main agent on the engineer's delegation.
+32. The first THEN of R11-S6 says that the header buttons wrap where they do not fit one row, none leaving the screen: on the teacher's page in `en` at 360 both buttons fit one row. Decided by the main agent on the engineer's delegation.
+33. The existing copy test of [web-client/R15-S5] changes too: its list of keys with a number and its unit gains `vocabulary.import.reasons.longWord` and `longTranslation`, which is stricter. Decided by the main agent on the engineer's delegation.
+34. The description order of the textarea in the design is the one of `TextArea`: the error when there is one, the hint, the counter, then the banner and the list. Decided by the main agent on the engineer's delegation.
+35. Before a course is chosen the pair line and the example line are held blank, so the dialog does not grow. Decided by the main agent on the engineer's delegation.
+36. The live check gains a scroll in the full-screen dialog on a real phone: `Dialog` sets no `overscroll-behavior`, so the scroll may chain to the page behind it. Decided by the main agent on the engineer's delegation.
 
 ## Research
 

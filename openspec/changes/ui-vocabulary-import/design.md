@@ -13,7 +13,7 @@ See `proposal.md`. The endpoints exist (#591, `vocabulary` R10, R11). Both dicti
 
 ### One dialog in the shared screen
 
-`pages/VocabularyImportDialog.tsx`, opened by `VocabularyScreen` for both pages; the role differences (texts, translation language, deactivated hint) come from `VocabularyTexts`. Rejected: two dialogs, which would duplicate the result logic. The header button reuses `canAdd`, `addHint` and `hintId`. The teacher page's `errors` overrides and `inOwnWords` do not apply to the import: it has its own limit text.
+`pages/VocabularyImportDialog.tsx`, opened by `VocabularyScreen` for both pages; the role differences in texts and the deactivated hint come from `VocabularyTexts`, the translation language from the courses read. Rejected: two dialogs, which would duplicate the result logic. The header button reuses `canAdd`, `addHint` and `hintId`. The teacher page's `errors` overrides and `inOwnWords` do not apply to the import: it has its own limit text.
 
 ### API
 
@@ -63,6 +63,8 @@ Each checks as much as before.
 | `pages/VocabularyPage.test.tsx` | [web-vocabulary/R3-S1] | "Import" in the order list |
 | `pages/TeacherVocabularyPage.test.tsx` | [web-vocabulary/R5-S1] | "Import" in the order list |
 | `pages/TeacherVocabularyPage.test.tsx` | [web-vocabulary/R4-S2] | header text `Smith3Add word` becomes `Smith3ImportAdd word`; the scenario is unchanged |
+| `i18n/copyRules.test.ts` | [web-client/R15-S5] | the list of keys with a number and its unit gains `vocabulary.import.reasons.longWord` and `longTranslation` (stricter) |
+| `i18n/busyLabels.test.ts` | [web-client/R29-S5] | the list of busy labels gains `vocabulary.import.submitting` (stricter) |
 
 ## Text for `design-code.md` (not edited; PR block "Decisions to check")
 
@@ -108,7 +110,7 @@ Dictionary 3        [Practise] [+ Import] [+ Add word]   Import words           
 ### States per screen
 
 - Header: "Import" follows "Add word" (no suitable course, courses loading or failed, teacher: deactivated), described by the same single hint.
-- Dialog, ready: as in the sketch; the pair line and example once a course is chosen.
+- Dialog, ready: as in the sketch; the pair line and example once a course is chosen; before a course is chosen their two lines are held blank, so the dialog does not grow.
 - Empty text: counter at zero, "Import" disabled.
 - Over limit: the counter becomes the field error (alert icon, danger text, 2px border), "Import" disabled.
 - Server `TOO_LONG` (the browser's count within limits): the counter is shown as the field error, "Import" enabled; editing brings the muted counter back.
@@ -154,7 +156,7 @@ Reused: `vocabulary.cancel`, `vocabulary.form.course`, `vocabulary.form.coursePl
 
 ### A11y
 
-Tab in the dialog: close, course, textarea (Tab leaves it), "Cancel", "Import" (with a blank text "Import" is disabled and Tab ends on "Cancel"); first focus on "Course"; no key handlers added. The dialog is labelled by its title; the textarea is described by hint, counter, then the error or the banner and the list. The banner's status region is always rendered and emptied at submit; the over-limit `LiveStatus` is a second region, emptied when the text is back within the limits. Focus returns to the page's "Import", or to the search field when it is disabled. Icons are decorative.
+Tab in the dialog: close, course, textarea (Tab leaves it), "Cancel", "Import" (with a blank text "Import" is disabled and Tab ends on "Cancel"); first focus on "Course"; no key handlers added. The dialog is labelled by its title; the textarea is described by the error (when there is one), hint, counter, then the banner and the list; a counter shown as the error stands in place of the muted counter. The banner's status region is always rendered and emptied at submit; the over-limit `LiveStatus` is a second region, emptied when the text is back within the limits. Focus returns to the page's "Import", or to the search field when it is disabled. Icons are decorative.
 
 ### Components and tokens
 
@@ -177,6 +179,7 @@ Reused: `Dialog`, `DialogActions`, `Form`, `Select`, `TextArea`, `FieldErrors`, 
 
 - `/student/vocabulary` (student, ru and en) 360: three header buttons wrap, no horizontal scroll (phone width and locale).
 - Same route, dialog 360, en/ru: full screen, on-screen keyboard open, buttons reachable (real device behaviour).
+- Same route, dialog on a phone: a scroll in the full-screen dialog may chain to the page behind it (`Dialog` sets no `overscroll-behavior`) (real device behaviour).
 - Same route 360 and ru 1280: partial result with a long line without spaces and 30+ rejected lines (overflow, locale).
 - Same route, student, the dialog with long lines at 768 and 1000 px: full screen, line length of the textarea and the stacked buttons (widths between the two checked).
 - Same route, student: the "Try again" primary after a network failure, and the 409 pair alert (states no shot covers).
@@ -210,4 +213,4 @@ valid for this change only; on a conflict `design-code.md` wins
 
 Full: (1) student dictionary with "Import" in the header; (2) the dialog, filled, course and pair shown; (3) partial result with banner and rejected list.
 
-Crops: (a) the header "before" and (b) after (the look changes); (c) over-limit counter with disabled "Import"; (d) limit error banner; (e) busy footer; (f) success message; (g) teacher dialog top with the student's pair; (h) header with "Import" and "Add word" disabled and the hint (student with no course); (i) empty dialog with two courses and none chosen, "Import" disabled, no pair or example; (j) teacher dialog after the student is found deactivated: the alert and no primary. Reason: one per new or changed state. (c) also stands for the look of a 400 field error under the textarea or "Course" (`TOO_LONG` differs only in the enabled "Import"); (d) also for the other request banners above the footer. The "Try again" label is in the live check.
+Crops: (a) the header "before" and (b) after (the look changes); (c) over-limit counter with disabled "Import"; (d) limit error banner; (e) busy footer; (f) success message; (g) teacher dialog top with the student's pair; (h) header with "Import" and "Add word" disabled and the hint (student with no course); (i) empty dialog with two courses and none chosen, "Import" disabled, no pair or example (their lines blank); (j) teacher dialog after the student is found deactivated: the alert and no primary. Reason: one per new or changed state. (c) also stands for the look of a 400 field error under the textarea or "Course" (`TOO_LONG` differs only in the enabled "Import"); (d) also for the other request banners above the footer. The "Try again" label is in the live check.
