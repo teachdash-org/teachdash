@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -35,6 +36,26 @@ const bannerKey = {
   answerInvalid: 'studentLesson.answerInvalid',
 } as const
 
+// Save wording of a page that does not speak of the lesson; the default is `studentLesson.*`.
+export type AnswerMessages = Record<Banner | 'resultLoadFailed', string>
+
+// Whether the value is not the saved one. A voice or photo take that is not attached is always
+// unsaved: its body is the empty one, and it would be dropped without a word.
+function isUnsaved(
+  entry: AnyItemTypeEntry,
+  value: unknown,
+  baseline: unknown,
+): boolean {
+  if ((value as { pending?: unknown } | null | undefined)?.pending === true) {
+    return true
+  }
+  const body = (of: unknown) =>
+    JSON.stringify(
+      entry.answerBody ? entry.answerBody(of ?? null) : { answer: of ?? null },
+    )
+  return body(value) !== body(baseline)
+}
+
 // The form of an answerable item: the entry's controlled `View`, one "Send" and the result
 // block of the stored answer (web-student-content R4, R5; design.md decisions 4 to 6). The
 // page wraps it in the item boundary, so a throwing `View` drops the whole form.
@@ -54,6 +75,15 @@ export function AnswerFrame({
   onNotFound,
   onReload,
   onStoredChange,
+  readOnly = false,
+  hideLockLine = false,
+  submitLabel,
+  submitBusyLabel,
+  submitVariant,
+  onUnsavedChange,
+  read,
+  onSaved,
+  messages,
 }: {
   entry: AnyItemTypeEntry
   itemId: string
@@ -83,6 +113,21 @@ export function AnswerFrame({
   onReload: () => Promise<void>
   // The stored state of this item changed (a send, a 409 lock, a restart).
   onStoredChange?: (itemId: string, change: StoredChange) => void
+  // Locked by the page, whatever the stored entry says.
+  readOnly?: boolean
+  // The page says why the item is locked: no locked line.
+  hideLockLine?: boolean
+  submitLabel?: string
+  submitBusyLabel?: string
+  submitVariant?: 'primary' | 'secondary'
+  // `true` while the value differs from the saved one; `false` again when it does not, or the
+  // frame goes.
+  onUnsavedChange?: (itemId: string, unsaved: boolean) => void
+  // A number that grows with each read the page applies: new page data.
+  read?: number
+  // The `PUT` answered 200, whether or not the re-read after it succeeds.
+  onSaved?: (itemId: string, sent: SentAnswer) => void
+  messages?: AnswerMessages
 }) {
   const { t } = useTranslation()
   const form = useRef<HTMLFormElement>(null)
@@ -96,6 +141,11 @@ export function AnswerFrame({
   // The control that had focus when the send started, if it is inside the form.
   const focusAtSend = useRef<Element | null>(null)
   const [value, setValue] = useState<unknown>(stored?.answer)
+  // The value that counts as saved.
+  const [baseline, setBaseline] = useState<unknown>(stored?.answer)
+  // True while the `View` takes in a mount or new page data: what it reports then is its own
+  // fit, not the student's change, so it is the baseline too.
+  const takingIn = useRef(false)
   const [shown, setShown] = useState(stored)
   const [seenStored, setSeenStored] = useState(stored)
   const [busy, setBusy] = useState(false)
@@ -125,6 +175,35 @@ export function AnswerFrame({
     setSeenStored(stored)
     setShown(stored)
   }
+
+  const report = useCallback((next: unknown) => {
+    setValue(next)
+    if (takingIn.current) setBaseline(next)
+  }, [])
+
+  const unsaved = isUnsaved(entry, value, baseline)
+
+  // The window opens at a mount, a restart and a new read, unless the student has a change
+  // to keep. The `View`'s effects run before the frame's own effect, which closes it in the
+  // same commit whether or not the `View` reported.
+  useLayoutEffect(() => {
+    takingIn.current = !unsaved
+    // Only new data opens it, never a change of `unsaved`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [read, viewKey])
+  useEffect(() => {
+    takingIn.current = false
+  }, [read, viewKey])
+
+  const unsavedListener = useRef(onUnsavedChange)
+  useEffect(() => {
+    unsavedListener.current = onUnsavedChange
+  })
+  useEffect(() => {
+    if (!unsaved) return
+    unsavedListener.current?.(itemId, true)
+    return () => unsavedListener.current?.(itemId, false)
+  }, [unsaved, itemId])
 
   useLayoutEffect(() => {
     mounted.current = true
@@ -197,7 +276,7 @@ export function AnswerFrame({
     if (sendFocus > 0) sendButton.current?.focus()
   }, [sendFocus])
 
-  const locked = conflict || shown?.locked === true
+  const locked = readOnly || conflict || shown?.locked === true
 
   // The one place a failed send is handled (design.md decision 3): the typed answer stays
   // in every case; an `answer` code wins over unit codes; a 400 that shows nothing is the
@@ -275,6 +354,8 @@ export function AnswerFrame({
         if (mounted.current) await handleFailure(failure)
         return
       }
+      if (mounted.current) setBaseline(value)
+      onSaved?.(itemId, sent)
       try {
         const answers = await reread()
         if (mounted.current && apply(answers)) lockedByConflict.current = true
@@ -332,6 +413,7 @@ export function AnswerFrame({
     setBanner(null)
     setUnitErrors(undefined)
     setValue(undefined)
+    setBaseline(undefined)
     setViewKey((count) => count + 1)
     setStatus(t('studentLesson.restart.item.done'))
     onStoredChange?.(itemId, 'none')
@@ -353,38 +435,43 @@ export function AnswerFrame({
         content={content}
         lang={lang}
         answer={value}
-        onAnswer={setValue}
+        onAnswer={report}
         disabled={busy || held || locked}
         errors={unitErrors}
       />
       {locked ? (
-        <div ref={lockLine} tabIndex={-1} className={styles.lockLine}>
-          <StatusMessage tone="neutral">
-            {t('studentLesson.locked')}
-          </StatusMessage>
-        </div>
+        hideLockLine ? null : (
+          <div ref={lockLine} tabIndex={-1} className={styles.lockLine}>
+            <StatusMessage tone="neutral">
+              {t('studentLesson.locked')}
+            </StatusMessage>
+          </div>
+        )
       ) : (
         <div className={styles.actions}>
           {banner === 'answerInvalid' ? (
             <ErrorWithRetry
-              message={t(bannerKey.answerInvalid)}
+              message={messages?.answerInvalid ?? t(bannerKey.answerInvalid)}
               retryLabel={t('studentLesson.reload')}
               retryVariant="secondary"
               busy={reloading}
               onRetry={() => void reload()}
             />
           ) : banner ? (
-            <StatusMessage tone="danger">{t(bannerKey[banner])}</StatusMessage>
+            <StatusMessage tone="danger">
+              {messages?.[banner] ?? t(bannerKey[banner])}
+            </StatusMessage>
           ) : null}
           <div className={styles.send}>
             <Button
               type="submit"
               ref={sendButton}
+              variant={submitVariant}
               busy={busy}
               disabled={held || reloading}
-              busyLabel={t('studentLesson.sending')}
+              busyLabel={submitBusyLabel ?? t('studentLesson.sending')}
             >
-              {t('studentLesson.send')}
+              {submitLabel ?? t('studentLesson.send')}
             </Button>
           </div>
         </div>
@@ -394,7 +481,9 @@ export function AnswerFrame({
         <div className={styles.result} aria-busy={busy ? true : undefined}>
           <ResultLine result={partial.result} />
           <ErrorWithRetry
-            message={t('studentLesson.resultLoadFailed')}
+            message={
+              messages?.resultLoadFailed ?? t('studentLesson.resultLoadFailed')
+            }
             retryVariant="secondary"
             busy={retrying || busy}
             onRetry={() => void retryDetails()}

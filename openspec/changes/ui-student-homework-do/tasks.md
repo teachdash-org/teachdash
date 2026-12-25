@@ -11,8 +11,8 @@ Frontend only: no "Failing tests" section and no test review. Each group lands i
 
 ## 1. Shared pieces, with no behaviour change on the lesson page
 
-- [ ] 1.1 Optional `AnswerFrame` props of design.md "The answer frame" (`readOnly`, `hideLockLine`, submit label, busy label and variant, `onUnsavedChange`, `read`, `onSaved`, `messages`), with unit tests of each (the fitted value on mount, a change and its undo, a save in flight, a failed save, "Answer again" with a fitting view and with voice and photo, a `pending` value, a refit of an untouched item on new content, a change after a new `read` with no refit, on an answered and an unanswered item). Verify: the existing `AnswerFrame` and `StudentLessonPage` tests pass unedited.
-- [ ] 1.2 Export the answer-entry mapping of `api/studentLessons.ts`; move `SelectBar`'s scroll-padding effect to a hook. Verify: the existing tests of both pass unedited.
+- [x] 1.1 Optional `AnswerFrame` props of design.md "The answer frame" (`readOnly`, `hideLockLine`, submit label, busy label and variant, `onUnsavedChange`, `read`, `onSaved`, `messages`), with unit tests of each (the fitted value on mount, a change and its undo, a save in flight, a failed save, "Answer again" with a fitting view and with voice and photo, a `pending` value, a refit of an untouched item on new content, a change after a new `read` with no refit, on an answered and an unanswered item). Verify: the existing `AnswerFrame` and `StudentLessonPage` tests pass unedited.
+- [x] 1.2 Export the answer-entry mapping of `api/studentLessons.ts`; move `SelectBar`'s scroll-padding effect to a hook. Verify: the existing tests of both pass unedited.
 
 ## 2. The page, read (R13)
 
