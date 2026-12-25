@@ -6,9 +6,11 @@
   },
   "include": [
     "e2e",
+    "e2e-smoke",
     "vite.config.ts",
     "vitest-vm-setup.ts",
     "playwright.config.ts",
+    "playwright.smoke.config.ts",
     "stack-env.ts"
   ]
 }

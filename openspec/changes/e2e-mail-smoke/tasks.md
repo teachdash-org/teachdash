@@ -4,9 +4,9 @@
 
 ## 1. Smoke specs (frontend/)
 
-- [ ] 1.1 `frontend/playwright.smoke.config.ts`, `frontend/tsconfig.node.json`, `frontend/Dockerfile.dockerignore` (design "Playwright config", "Type check and web image"). Proof: `npx tsc -p tsconfig.node.json --listFilesOnly` lists the config (and, after 1.3, the files of `e2e-smoke`); `scripts/frontend-files check` passes on the new config; the web image builds in task 4.6.
-- [ ] 1.2 `frontend/e2e-smoke/mailpit.ts` and `teacher.ts`. Proof: type check, lint and format pass; behaviour in tasks 4.3 and 4.6.
-- [ ] 1.3 `teacher-invite.spec.ts`, `forgot-password.spec.ts`, `join-verify.spec.ts`. Each `logOut` is followed by the wait for `/login` (design "Helpers"). Proof: type check, lint and format pass; `playwright test --list` with the smoke config lists these three tests in `desktop-chromium`, and with the default config lists none of them; behaviour in tasks 4.3 and 4.6.
+- [x] 1.1 `frontend/playwright.smoke.config.ts`, `frontend/tsconfig.node.json`, `frontend/Dockerfile.dockerignore` (design "Playwright config", "Type check and web image"). Proof: `npx tsc -p tsconfig.node.json --listFilesOnly` lists the config (and, after 1.3, the files of `e2e-smoke`); `scripts/frontend-files check` passes on the new config; the web image builds in task 4.6.
+- [x] 1.2 `frontend/e2e-smoke/mailpit.ts` and `teacher.ts`. Proof: type check, lint and format pass; behaviour in tasks 4.3 and 4.6.
+- [x] 1.3 `teacher-invite.spec.ts`, `forgot-password.spec.ts`, `join-verify.spec.ts`. Each `logOut` is followed by the wait for `/login` (design "Helpers"). Proof: type check, lint and format pass; `playwright test --list` with the smoke config lists these three tests in `desktop-chromium`, and with the default config lists none of them; behaviour in tasks 4.3 and 4.6.
 
 ## 2. Stack and CI
 
