@@ -150,3 +150,71 @@ export async function removeStudent(id: string): Promise<void> {
     method: 'DELETE',
   })
 }
+
+export type NewStudents = {
+  timeZone: string
+  nativeLanguage: string
+  students: { name: string; email: string }[]
+}
+
+// What the backend did with one sent line. `mode`: how a created student gets the link
+// (`response`: a row action shows it, `mail`: it was mailed), absent when the answer says
+// neither. The link itself is dropped here: a bulk add shows none. `fields`: the fields a
+// failed line names.
+export type BulkResult =
+  | { status: 'created'; id: string; mode?: 'mail' | 'response' }
+  | { status: 'failed'; code?: string; fields: string[] }
+
+function toBulkResult(raw: unknown): BulkResult {
+  const item = raw as Record<string, unknown> | null
+  if (item?.status === 'failed') {
+    const errors = Array.isArray(item.errors) ? item.errors : []
+    return {
+      status: 'failed',
+      code: usableString(item, 'code'),
+      fields: errors.flatMap((error) => usableString(error, 'field') ?? []),
+    }
+  }
+  const id = toId(item?.id)
+  if (item?.status !== 'created' || id === undefined) {
+    throw new Error('Response is not a bulk result')
+  }
+  const mode =
+    usableString(item, 'setPasswordLink') !== undefined
+      ? 'response'
+      : usableString(item, 'mailedTo') !== undefined
+        ? 'mail'
+        : undefined
+  return { status: 'created', id, mode }
+}
+
+// Adds the students with one time zone and native language. The answers are in the order of
+// the lines sent; an answer that does not have exactly one per line is an error.
+export async function addStudentsBulk(
+  request: NewStudents,
+): Promise<BulkResult[]> {
+  const response = await apiRequest('teacher/students/bulk', {
+    method: 'POST',
+    body: request,
+  })
+  const body = (await readJson(response)) as { results?: unknown } | null
+  const sent = request.students.length
+  if (!Array.isArray(body?.results) || body.results.length !== sent) {
+    throw new Error('Response has no result for every line')
+  }
+  const results = new Array<BulkResult | undefined>(sent)
+  for (const raw of body.results as unknown[]) {
+    const index = (raw as { index?: unknown } | null)?.index
+    if (
+      typeof index !== 'number' ||
+      !Number.isInteger(index) ||
+      index < 0 ||
+      index >= sent ||
+      results[index] !== undefined
+    ) {
+      throw new Error('Response has a bad line index')
+    }
+    results[index] = toBulkResult(raw)
+  }
+  return results as BulkResult[]
+}

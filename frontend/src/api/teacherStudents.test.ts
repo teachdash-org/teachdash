@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import {
   addStudent,
+  addStudentsBulk,
   correctStudentEmail,
   issueResetLink,
   listStudents,
@@ -255,3 +256,111 @@ test.each<[string, unknown, boolean | undefined]>([
     expect(listed.hasPassword).toBe(expected)
   },
 )
+
+const NEW_STUDENTS = {
+  timeZone: 'UTC',
+  nativeLanguage: 'de',
+  students: [
+    { name: 'Zoe Young', email: 'zoe@example.com' },
+    { name: 'Max Roe', email: 'max@example.com' },
+  ],
+}
+
+const created = (index: number, extra: object = {}) => ({
+  index,
+  status: 'created',
+  id: `id${index}`,
+  ...extra,
+})
+
+test('addStudentsBulk sends the lines and drops the links of response mode', async () => {
+  answer(
+    {
+      results: [
+        created(1, { setPasswordLink: 'https://x.test/set#token=max' }),
+        created(0, { setPasswordLink: 'https://x.test/set#token=zoe' }),
+      ],
+    },
+    200,
+  )
+
+  const results = await addStudentsBulk(NEW_STUDENTS)
+
+  expect(results).toStrictEqual([
+    { status: 'created', id: 'id0', mode: 'response' },
+    { status: 'created', id: 'id1', mode: 'response' },
+  ])
+  const [url, init] = fetchMock.mock.calls[0]
+  expect(url).toBe('/api/teacher/students/bulk')
+  expect(init.method).toBe('POST')
+  expect(JSON.parse(init.body)).toEqual(NEW_STUDENTS)
+})
+
+test('addStudentsBulk reads mail mode and a created entry with neither', async () => {
+  answer(
+    {
+      results: [
+        created(0, { mailedTo: 'zoe@example.com' }),
+        created(1, { mailedTo: '', setPasswordLink: null }),
+      ],
+    },
+    200,
+  )
+
+  expect(await addStudentsBulk(NEW_STUDENTS)).toEqual([
+    { status: 'created', id: 'id0', mode: 'mail' },
+    { status: 'created', id: 'id1', mode: undefined },
+  ])
+})
+
+test('addStudentsBulk keeps the code and fields of a failed line', async () => {
+  answer(
+    {
+      results: [
+        {
+          index: 0,
+          status: 'failed',
+          code: 'VALIDATION_FAILED',
+          errors: [
+            { field: 'name', code: 'TOO_LONG' },
+            null,
+            { field: 'email', code: 'INVALID_FORMAT' },
+          ],
+        },
+        { index: 1, status: 'failed' },
+      ],
+    },
+    200,
+  )
+
+  expect(await addStudentsBulk(NEW_STUDENTS)).toEqual([
+    { status: 'failed', code: 'VALIDATION_FAILED', fields: ['name', 'email'] },
+    { status: 'failed', code: undefined, fields: [] },
+  ])
+})
+
+test.each([
+  ['no results', {}],
+  ['null', null],
+  ['too few entries', { results: [created(0)] }],
+  ['too many entries', { results: [created(0), created(1), created(2)] }],
+  ['a repeated index', { results: [created(0), created(0)] }],
+  ['an index out of range', { results: [created(0), created(2)] }],
+  ['a negative index', { results: [created(0), created(-1)] }],
+  ['a fractional index', { results: [created(0), created(0.5)] }],
+  ['a text index', { results: [created(0), { ...created(1), index: '1' }] }],
+  ['no status', { results: [created(0), { index: 1, id: 'x' }] }],
+  [
+    'an unknown status',
+    { results: [created(0), created(1, { status: 'ok' })] },
+  ],
+  [
+    'a created entry without id',
+    { results: [created(0), created(1, { id: '' })] },
+  ],
+  ['an entry that is null', { results: [created(0), null] }],
+])('addStudentsBulk fails on an answer with %s', async (_, body) => {
+  answer(body, 200)
+
+  await expect(addStudentsBulk(NEW_STUDENTS)).rejects.toThrow(/Response/)
+})
