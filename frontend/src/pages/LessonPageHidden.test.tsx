@@ -465,6 +465,35 @@ test('[web-content-items/R23-S4] Ticking the checkbox hides the item', async () 
   expect(statusTexts()).toContain('The item is hidden from students.')
 })
 
+test('[web-content-items/R23-S4] An answer that comes with the lesson drawer open is said in the drawer', async () => {
+  // given the lesson page at 1024 CSS px, where the tree is a drawer, and the PUT held
+  window.matchMedia = (query: string) =>
+    ({
+      media: query,
+      onchange: null,
+      matches: Number(/min-width: (\d+)rem/.exec(query)?.[1] ?? Infinity) <= 64,
+      addEventListener() {},
+      removeEventListener() {},
+      addListener() {},
+      removeListener() {},
+      dispatchEvent: () => false,
+    }) as unknown as MediaQueryList
+  stored.p1 = [theory('a', 'Hello, Anna')]
+  const call = held(hide('a', true))
+  routes[hideKey('PUT', 'a')] = call.route
+  await openItem('a')
+  fireEvent.click(box())
+
+  // when the teacher opens the drawer and the answer then arrives
+  fireEvent.click(screen.getByRole('button', { name: en.tree.show }))
+  const drawer = screen.getByRole('dialog', { name: en.tree.label })
+  await call.release()
+
+  // then the sentence stands in the drawer's status, not behind the modal
+  expect(statusTexts(within(drawer))).toEqual([en.items.hidden.done])
+  expect(statusTexts()).toEqual([en.items.hidden.done])
+})
+
 test('[web-content-items/R23-S5] Unticking the checkbox shows the item again', async () => {
   // given the hidden item "Hello, Anna" selected
   stored.p1 = [theory('a', 'Hello, Anna', true)]

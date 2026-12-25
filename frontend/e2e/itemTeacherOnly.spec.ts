@@ -1,0 +1,765 @@
+import {
+  expect,
+  test,
+  type Locator,
+  type Page,
+  type PlaywrightWorkerArgs,
+  type Route,
+} from '@playwright/test'
+import en from '../src/i18n/en.json' with { type: 'json' }
+import ru from '../src/i18n/ru.json' with { type: 'json' }
+import {
+  chooseLanguage,
+  createTeacherAndLoginInUi,
+  loginInUi,
+  tabKey,
+} from './accounts'
+import { csrf, post } from './itemSetup'
+import {
+  expectNoSideScroll,
+  gapSegment,
+  seedStudent,
+  textSegment,
+} from './studentSetup'
+
+// The checkbox "Hidden from students" of the lesson page against the real backend
+// (web-content-items R23, R24). Only the answers a case cannot make happen are stubbed.
+
+type Playwright = PlaywrightWorkerArgs['playwright']
+
+const theory = (text: string, title?: string) => ({
+  type: 'theory',
+  ...(title ? { title } : {}),
+  payload: { text },
+})
+
+const gapFill = (text: string) => ({
+  type: 'gap-fill',
+  payload: { segments: [textSegment(text), gapSegment('cat')] },
+})
+
+type Seed = { item: object; hidden?: boolean }
+
+// A teacher's lesson with the given parts, its items hidden through the API where asked.
+async function seed(
+  page: Page,
+  playwright: Playwright,
+  baseURL: string | undefined,
+  lessons: Seed[][][],
+) {
+  await createTeacherAndLoginInUi(page, playwright, baseURL, 'Anna')
+  const course = await post(page, 'teacher/courses', {
+    title: 'English B1',
+    instructionLanguage: 'en',
+    targetLanguage: null,
+  })
+  const base = `teacher/courses/${course.id}/lessons`
+  const made: { url: string; ids: string[] }[] = []
+  for (const [index, parts] of lessons.entries()) {
+    const lesson = await post(page, base, { title: `Lesson ${index + 1}` })
+    const ids: string[] = []
+    for (const [partIndex, items] of parts.entries()) {
+      const partsPath = `${base}/${lesson.id}/parts`
+      const part = await post(page, partsPath, {
+        title: partIndex === 0 ? 'Vocabulary' : 'Dialogues',
+      })
+      const path = `${partsPath}/${part.id}/items`
+      for (const { item, hidden } of items) {
+        const { id } = await post(page, path, item)
+        ids.push(String(id))
+        if (!hidden) continue
+        const response = await page.request.put(
+          `/api/${path}/${id}/teacher-only`,
+          { headers: await csrf(page) },
+        )
+        expect(response.status()).toBe(200)
+      }
+    }
+    made.push({
+      url: `/teacher/courses/${course.id}/lessons/${lesson.id}`,
+      ids,
+    })
+  }
+  return made
+}
+
+const checkbox = (page: Page, copy = en) =>
+  page.getByRole('checkbox', { name: copy.items.hidden.label, exact: true })
+const row = (page: Page, id: string) => page.locator(`[data-item-id="${id}"]`)
+const rowBadge = (page: Page, id: string, copy = en) =>
+  row(page, id).getByText(copy.items.hidden.label, { exact: true })
+// The words of the head's badge: neither the checkbox's label nor a row's badge.
+const headBadge = (page: Page, copy = en) =>
+  page.locator(
+    `xpath=//span[not(*)][.="${copy.items.hidden.label}"]` +
+      '[not(ancestor::label)][not(ancestor::*[@data-item-id])]',
+  )
+const previewLine = (page: Page, copy = en) =>
+  page.getByText(copy.items.hidden.preview, { exact: true })
+const saving = (page: Page, copy = en) =>
+  page.getByText(copy.items.editor.saving, { exact: true })
+const said = (page: Page, sentence: string) =>
+  page.getByRole('status').filter({ hasText: sentence })
+
+// The requests of the checkbox as "METHOD body".
+function hideRequests(page: Page) {
+  const log: string[] = []
+  page.on('request', (request) => {
+    if (!request.url().endsWith('/teacher-only')) return
+    log.push(`${request.method()} ${request.postData()}`)
+  })
+  return log
+}
+
+// Holds every request of the checkbox until `release()`, then lets `answer` handle it (the
+// backend by default). `stop()` removes the hold once the held requests are answered.
+async function holdHide(
+  page: Page,
+  answer: (route: Route) => Promise<void> = (route) => route.continue(),
+) {
+  let release = () => {}
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const answered: Promise<void>[] = []
+  const handler = async (route: Route) => {
+    const done = gate.then(() => answer(route))
+    answered.push(done)
+    await done
+  }
+  await page.route('**/teacher-only', handler)
+  return {
+    release: () => release(),
+    stop: async () => {
+      await Promise.all(answered)
+      await page.unroute('**/teacher-only', handler)
+    },
+  }
+}
+
+const problem = (status: number, code: string) => (route: Route) =>
+  route.fulfill({
+    status,
+    contentType: 'application/problem+json',
+    body: JSON.stringify({ status, code }),
+  })
+
+test('[web-content-items/R23-S4] Ticking the checkbox hides the item, and unticking it after a reload shows it again (R23-S5)', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  // given "Hello, Anna" and "Goodbye", neither hidden, the first selected
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const [lesson] = await seed(page, playwright, baseURL, [
+    [[{ item: theory('Hello, Anna') }, { item: theory('Goodbye') }]],
+  ])
+  const [first, second] = lesson.ids
+  await page.goto(`${lesson.url}?item=${first}`)
+  await expect(checkbox(page)).not.toBeChecked()
+  const requests = hideRequests(page)
+
+  // when the teacher ticks the box by keyboard
+  await checkbox(page).focus()
+  await page.keyboard.press('Space')
+
+  // then one PUT with no body, and the head, the row and the preview say it is hidden
+  await expect(headBadge(page)).toBeVisible()
+  expect(requests).toEqual(['PUT null'])
+  await expect(checkbox(page)).toBeChecked()
+  await expect(checkbox(page)).toBeFocused()
+  await expect(rowBadge(page, first)).toBeVisible()
+  await expect(row(page, first)).toHaveAccessibleName(
+    `Theory, Hello, Anna, ${en.items.hidden.label}`,
+  )
+  await expect(row(page, second)).toHaveAccessibleName('Theory, Goodbye')
+  await expect(rowBadge(page, second)).toHaveCount(0)
+  await expect(previewLine(page)).toBeVisible()
+  await expect(said(page, en.items.hidden.done)).toHaveCount(1)
+  await expect(page.getByText('2 items', { exact: true })).toBeVisible()
+
+  // and the backend keeps it
+  await page.reload()
+  await expect(checkbox(page)).toBeChecked()
+  await expect(headBadge(page)).toBeVisible()
+  await expect(rowBadge(page, first)).toBeVisible()
+
+  // and unticking sends one DELETE and takes every mark away
+  requests.length = 0
+  await checkbox(page).click()
+  await expect(said(page, en.items.hidden.undone)).toHaveCount(1)
+  expect(requests).toEqual(['DELETE null'])
+  await expect(checkbox(page)).not.toBeChecked()
+  await expect(headBadge(page)).toHaveCount(0)
+  await expect(rowBadge(page, first)).toHaveCount(0)
+  await expect(previewLine(page)).toHaveCount(0)
+  await expect(row(page, first)).toHaveAccessibleName('Theory, Hello, Anna')
+  await page.reload()
+  await expect(checkbox(page)).not.toBeChecked()
+  await expect(headBadge(page)).toHaveCount(0)
+})
+
+test('[web-content-items/R23-S13] An item in a homework cannot be hidden', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  // given a selected item that is in a homework not yet completed
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const seeded = await seedStudent(page, playwright, baseURL, [
+    {
+      title: 'Greetings',
+      open: true,
+      parts: [{ title: 'Vocabulary', items: [gapFill('First ')] }],
+    },
+  ])
+  await page.context().clearCookies()
+  await loginInUi(page, seeded.teacher, /\/teacher$/)
+  const [itemId] = seeded.lessons[0].itemIds
+  await post(
+    page,
+    `teacher/courses/${seeded.courseId}/students/${seeded.studentId}/homework`,
+    { title: 'Week 1', itemIds: [itemId] },
+  )
+  await page.goto(
+    `/teacher/courses/${seeded.courseId}/lessons/${seeded.lessons[0].id}?item=${itemId}`,
+  )
+  await expect(checkbox(page)).not.toBeChecked()
+  const requests = hideRequests(page)
+  const lists: string[] = []
+  page.on('request', (request) => {
+    if (request.url().endsWith('/items')) lists.push(request.url())
+  })
+
+  // when the teacher ticks the checkbox
+  await checkbox(page).focus()
+  await page.keyboard.press('Space')
+
+  // then the refusal stands under the box, which it describes
+  const alert = page.getByRole('alert')
+  await expect(alert).toHaveText(en.items.hidden.inHomework)
+  expect(requests).toEqual(['PUT null'])
+  await expect(checkbox(page)).toHaveAttribute(
+    'aria-describedby',
+    (await alert.getAttribute('id'))!,
+  )
+  const boxBottom = await checkbox(page).evaluate(
+    (input) => input.closest('label')!.getBoundingClientRect().bottom,
+  )
+  const gap = (await alert.boundingBox())!.y - boxBottom
+  expect(gap).toBeGreaterThanOrEqual(0)
+  expect(gap).toBeLessThan(16)
+  // and the item is as before, nothing announced and no list read
+  await expect(checkbox(page)).not.toBeChecked()
+  await expect(checkbox(page)).toBeFocused()
+  await expect(headBadge(page)).toHaveCount(0)
+  await expect(rowBadge(page, itemId)).toHaveCount(0)
+  expect(
+    (await page.getByRole('status').allTextContents()).filter(Boolean),
+  ).toEqual([])
+  expect(lists).toEqual([])
+})
+
+test('[web-content-items/R23-S30] A hidden item cannot be added to homework', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  // given a hidden gap-fill, a hidden theory item and a gap-fill that is not hidden; a
+  // second lesson holds only hidden items
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const [mixed, onlyHidden] = await seed(page, playwright, baseURL, [
+    [
+      [
+        { item: gapFill('Secret gap '), hidden: true },
+        { item: theory('Secret note'), hidden: true },
+        { item: gapFill('Open gap ') },
+      ],
+    ],
+    [
+      [
+        { item: gapFill('Secret gap '), hidden: true },
+        { item: theory('Secret note'), hidden: true },
+      ],
+    ],
+  ])
+  const [hiddenGap, hiddenNote, open] = mixed.ids
+  const count = (value: number) =>
+    page.locator('main p').filter({ hasText: `Selected: ${value}` })
+  const expectRefused = async (id: string, name: RegExp) => {
+    const box = row(page, id).getByRole('checkbox')
+    await expect(box).toBeDisabled()
+    await expect(box).not.toBeChecked()
+    await expect(box).toHaveAccessibleName(name)
+    await expect(box).toHaveAccessibleDescription(en.homeworkSelect.hidden)
+    await expect(rowBadge(page, id)).toHaveCount(0)
+  }
+
+  // when the teacher enters select mode and presses the rows of the hidden items
+  await page.goto(mixed.url)
+  await page
+    .getByRole('button', { name: en.homeworkSelect.start, exact: true })
+    .click()
+  await expectRefused(hiddenGap, /^[^,]+, Secret gap [^,]*$/)
+  await expectRefused(hiddenNote, /^Theory, Secret note$/)
+  // A press on the label of a disabled box: forced, as Playwright waits for it to enable.
+  await row(page, hiddenGap).click({ force: true })
+  await row(page, hiddenNote).click({ force: true })
+
+  // then nothing is counted, and the other item can be ticked
+  await expect(count(0)).toBeVisible()
+  await expect(row(page, hiddenGap).getByRole('checkbox')).not.toBeChecked()
+  await row(page, open).getByRole('checkbox').check()
+  await expect(count(1)).toBeVisible()
+  await expect(page.getByText(en.homeworkSelect.nothing)).toHaveCount(0)
+
+  // and in the lesson of hidden items only the bar says so
+  await page.goto(onlyHidden.url)
+  await page
+    .getByRole('button', { name: en.homeworkSelect.start, exact: true })
+    .click()
+  await expect(page.getByText(en.homeworkSelect.nothing)).toBeVisible()
+  for (const id of onlyHidden.ids) {
+    await expect(row(page, id).getByRole('checkbox')).toBeDisabled()
+  }
+})
+
+test('[web-content-items/R24-S1] Every string is in Russian', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  // given the Russian UI and a theory item that is not hidden
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const [lesson] = await seed(page, playwright, baseURL, [
+    [[{ item: theory('Привет, Анна') }]],
+  ])
+  const [id] = lesson.ids
+  await chooseLanguage(page, 'ru')
+  await page.goto(`${lesson.url}?item=${id}`)
+  await expect(
+    page.getByRole('checkbox', { name: 'Скрыт от учеников', exact: true }),
+  ).not.toBeChecked()
+  const box = checkbox(page, ru)
+
+  // when the box is ticked with the answer held
+  const tick = await holdHide(page)
+  await box.click()
+  // then
+  await expect(page.getByText('Сохранение…', { exact: true })).toBeVisible()
+  tick.release()
+  await tick.stop()
+  await expect(headBadge(page, ru)).toHaveText('Скрыт от учеников')
+  await expect(rowBadge(page, id, ru)).toHaveText('Скрыт от учеников')
+  await expect(
+    page.getByText('Пока элемент скрыт, ученики его не видят.', {
+      exact: true,
+    }),
+  ).toBeVisible()
+  await expect(row(page, id)).toHaveAccessibleName(/, Скрыт от учеников$/)
+  await expect(said(page, 'Элемент скрыт от учеников.')).toHaveCount(1)
+
+  // and unticked
+  await box.click()
+  await expect(said(page, 'Элемент больше не скрыт.')).toHaveCount(1)
+
+  // and refused with 409
+  const refusal = await holdHide(page, problem(409, 'ITEM_IN_HOMEWORK'))
+  refusal.release()
+  await box.click()
+  const alert = page.getByRole('alert')
+  await expect(alert).toHaveText(
+    'Этот элемент входит в незавершённое домашнее задание, поэтому скрыть его нельзя. Его можно будет скрыть, когда задание будет завершено.',
+  )
+  // `toHaveText` reads any space as any other, so the no-break space is checked apart.
+  expect(await alert.textContent()).toContain('входит в\u00a0незавершённое')
+  await refusal.stop()
+
+  // and failed with 500, the list unchanged
+  const failure = await holdHide(page, problem(500, 'INTERNAL_ERROR'))
+  failure.release()
+  await box.click()
+  await expect(alert).toHaveText('Что-то пошло не так. Попробуйте ещё раз.')
+  await failure.stop()
+
+  // and in select mode with the item hidden
+  await box.click()
+  await expect(box).toBeChecked()
+  await page
+    .getByRole('button', { name: ru.homeworkSelect.start, exact: true })
+    .click()
+  await expect(row(page, id).getByRole('checkbox')).toHaveAccessibleDescription(
+    'Нельзя добавить: элемент скрыт от учеников.',
+  )
+})
+
+// The head's badge and every row's badge are shown in full inside their head or row, their
+// words on one line unless they do not fit.
+async function expectBadgesInFull(page: Page, words: string, where: string) {
+  const badges = page.locator(`xpath=//span[not(*)][.="${words}"]`)
+  const found = await badges.evaluateAll((leaves) =>
+    leaves
+      .filter((leaf) => !leaf.closest('label:has(input)'))
+      .map((leaf) => {
+        const badge = leaf.parentElement!
+        const holder = badge.parentElement!
+        const lineHeight = parseFloat(getComputedStyle(leaf).lineHeight)
+        const lines = Math.round(
+          leaf.getBoundingClientRect().height / lineHeight,
+        )
+        const probe = badge.cloneNode(true) as HTMLElement
+        // Added to the badge's own inline style, which may size its text.
+        probe.style.cssText +=
+          ';position:absolute;visibility:hidden;white-space:nowrap;max-width:none;width:max-content'
+        holder.append(probe)
+        const natural = probe.getBoundingClientRect().width
+        probe.remove()
+        const box = badge.getBoundingClientRect()
+        const around = (
+          badge.closest('[data-item-id]') ?? holder.parentElement!
+        ).getBoundingClientRect()
+        return {
+          wraps: lines > 1,
+          fits: natural <= holder.clientWidth + 0.5,
+          whiteSpace: getComputedStyle(badge).whiteSpace,
+          clipped:
+            leaf.scrollWidth > leaf.clientWidth + 1 ||
+            badge.scrollWidth > badge.clientWidth + 1,
+          inside:
+            box.left >= around.left - 0.5 &&
+            box.right <= around.right + 0.5 &&
+            box.right <= document.documentElement.clientWidth,
+        }
+      }),
+  )
+  expect(found.length, `${where}: badges`).toBeGreaterThan(0)
+  for (const badge of found) {
+    expect(badge, where).toEqual({
+      wraps: !badge.fits,
+      fits: badge.fits,
+      whiteSpace: 'normal',
+      clipped: false,
+      inside: true,
+    })
+  }
+  return found
+}
+
+// No two controls of the page overlap; what is stuck to the window's edge is left out.
+async function expectNoOverlap(page: Page, where: string) {
+  const overlapping = await page.locator('body').evaluate((main) => {
+    const stuck = (element: Element | null): boolean =>
+      element !== null &&
+      element !== main &&
+      (['sticky', 'fixed'].includes(getComputedStyle(element).position) ||
+        stuck(element.parentElement))
+    const controls = Array.from(
+      main.querySelectorAll('button, a, input, label'),
+    ).filter(
+      (element) =>
+        !stuck(element) &&
+        element.getBoundingClientRect().width > 1 &&
+        getComputedStyle(element).visibility !== 'hidden',
+    )
+    return controls.flatMap((one, index) =>
+      controls.slice(index + 1).flatMap((other) => {
+        if (one.contains(other) || other.contains(one)) return []
+        const a = one.getBoundingClientRect()
+        const b = other.getBoundingClientRect()
+        const x = Math.min(a.right, b.right) - Math.max(a.left, b.left)
+        const y = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)
+        return x > 0.5 && y > 0.5
+          ? [`${one.textContent} / ${other.textContent}`]
+          : []
+      }),
+    )
+  })
+  expect(overlapping, `${where}: overlap`).toEqual([])
+}
+
+const rectOf = (locator: Locator) =>
+  locator.evaluate((element) =>
+    element.getBoundingClientRect().toJSON(),
+  ) as Promise<DOMRect>
+
+// The element wraps inside its box: more than one line and nothing cut off.
+async function expectWrapped(locator: Locator, where: string) {
+  const size = await locator.evaluate((element) => ({
+    lines:
+      element.getBoundingClientRect().height /
+      parseFloat(getComputedStyle(element).lineHeight),
+    over: element.scrollWidth - element.clientWidth,
+  }))
+  expect(size.lines, `${where}: lines`).toBeGreaterThan(1.5)
+  expect(size.over, `${where}: cut off`).toBeLessThanOrEqual(1)
+}
+
+async function expectFits(page: Page, words: string, where: string) {
+  await expectNoSideScroll(page, where)
+  await expectBadgesInFull(page, words, where)
+  await expectNoOverlap(page, where)
+}
+
+async function expectHeadFits(page: Page, copy: typeof en, where: string) {
+  const heading = page.getByRole('heading', { level: 2 })
+  await expectWrapped(heading, `${where}: title`)
+  await expectNoSideScroll(page, where)
+  await expectNoOverlap(page, where)
+  // The label is the hit target, shown in full.
+  const label = await checkbox(page, copy).evaluate((input) => {
+    const element = input.closest('label')!
+    const { left, right, width, height } = element.getBoundingClientRect()
+    return {
+      width,
+      height,
+      inside: left >= 0 && right <= document.documentElement.clientWidth,
+      over: element.scrollWidth - element.clientWidth,
+    }
+  })
+  expect(label.width, where).toBeGreaterThanOrEqual(24)
+  expect(label.height, where).toBeGreaterThanOrEqual(24)
+  expect(label.inside, where).toBe(true)
+  expect(label.over, where).toBeLessThanOrEqual(1)
+}
+
+for (const [code, copy, letter] of [
+  ['en', en, 'W'],
+  ['ru', ru, 'Ж'],
+] as const) {
+  test(`[web-content-items/R24-S2] A hidden item fits a phone (${code})`, async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    // given hidden items with a 200-character title with no spaces and a long text, and an
+    // item that is not hidden for the refusal
+    const title = letter.repeat(200)
+    const long =
+      code === 'en'
+        ? 'A long explanation of the present simple tense '.repeat(6)
+        : 'Длинное объяснение настоящего простого времени '.repeat(6)
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const [lesson] = await seed(page, playwright, baseURL, [
+      [
+        [
+          { item: theory(long, title), hidden: true },
+          { item: theory(long, title) },
+        ],
+      ],
+    ])
+    const [hidden, visible] = lesson.ids
+    if (code === 'ru') await chooseLanguage(page, 'ru')
+    const words = copy.items.hidden.label
+
+    for (const width of [360, 320]) {
+      const at = (what: string) => `${what} at ${width}`
+      await page.setViewportSize({ width, height: 800 })
+
+      // the outline: the badge on its own line under the type and the text
+      await page.goto(lesson.url)
+      await expect(rowBadge(page, hidden, copy)).toBeVisible()
+      await expectFits(page, words, at('outline'))
+      const [, type, text] = await row(page, hidden)
+        .locator(':scope > span')
+        .all()
+      const badge = await rectOf(
+        rowBadge(page, hidden, copy).locator('xpath=..'),
+      )
+      expect(badge.top).toBeGreaterThanOrEqual(
+        (await rectOf(type)).bottom - 0.5,
+      )
+      expect(badge.top).toBeGreaterThanOrEqual(
+        (await rectOf(text)).bottom - 0.5,
+      )
+      expect(badge.left).toBeCloseTo((await rectOf(type)).left, 0)
+      expect(badge.right).toBeLessThanOrEqual((await rectOf(text)).right + 0.5)
+      await expectWrapped(text, at('row text'))
+
+      // the editor view
+      await page.goto(`${lesson.url}?item=${hidden}`)
+      await expect(headBadge(page, copy)).toBeVisible()
+      await expectFits(page, words, at('editor'))
+      await expectHeadFits(page, copy, at('editor'))
+      const position = page
+        .getByRole('heading', { level: 2 })
+        .locator('xpath=following-sibling::p[1]')
+      expect((await rectOf(headBadge(page, copy))).top).toBeGreaterThanOrEqual(
+        (await rectOf(position)).bottom - 0.5,
+      )
+
+      // while the call is held
+      const held = await holdHide(page, problem(500, 'INTERNAL_ERROR'))
+      await checkbox(page, copy).click()
+      await expect(saving(page, copy)).toBeVisible()
+      await expectFits(page, words, at('saving'))
+      await expectHeadFits(page, copy, at('saving'))
+      held.release()
+      await held.stop()
+
+      // with the alert of the refusal
+      await page.goto(`${lesson.url}?item=${visible}`)
+      const refusal = await holdHide(page, problem(409, 'ITEM_IN_HOMEWORK'))
+      refusal.release()
+      await checkbox(page, copy).click()
+      await expect(page.getByRole('alert')).toHaveText(
+        copy.items.hidden.inHomework,
+      )
+      await expectHeadFits(page, copy, at('alert'))
+      await refusal.stop()
+
+      // select mode
+      await page.goto(lesson.url)
+      await page
+        .getByRole('button', { name: copy.homeworkSelect.start, exact: true })
+        .click()
+      await expect(
+        row(page, hidden).getByText(copy.homeworkSelect.hidden),
+      ).toBeVisible()
+      await expectNoSideScroll(page, at('select'))
+      await expectNoOverlap(page, at('select'))
+      await expectWrapped(
+        row(page, hidden).getByText(copy.homeworkSelect.hidden),
+        at('reason'),
+      )
+    }
+
+    // and where the words do not fit (the badge's text made twice as large), it wraps them
+    await page.goto(lesson.url)
+    await rowBadge(page, hidden, copy)
+      .locator('xpath=..')
+      .evaluate((element) => {
+        element.style.fontSize = '1.625rem'
+      })
+    const [badge] = await expectBadgesInFull(page, words, 'large badge')
+    expect(badge.wraps).toBe(true)
+  })
+}
+
+test('[web-content-items/R24-S3] The whole flow works by keyboard on a desktop', async ({
+  page,
+  playwright,
+  baseURL,
+  browserName,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop-chromium')
+  // given the lesson page with a theory item selected
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const [lesson] = await seed(page, playwright, baseURL, [
+    [[{ item: theory('Hello, Anna') }]],
+  ])
+  const [id] = lesson.ids
+  await page.goto(`${lesson.url}?item=${id}`)
+  await expect(checkbox(page)).not.toBeChecked()
+  const requests = hideRequests(page)
+  const tab = tabKey(browserName)
+
+  // when the teacher tabs from "Move"
+  await page.getByRole('button', { name: /^Move:/ }).focus()
+  await page.keyboard.press(tab)
+
+  // then the checkbox has focus and its ring, and the next Tab goes to "Title"
+  await expect(checkbox(page)).toBeFocused()
+  await expect(checkbox(page)).toHaveCSS('outline-style', 'solid')
+  await expect(checkbox(page)).toHaveCSS('outline-width', '2px')
+  await page.keyboard.press(tab)
+  await expect(
+    page.getByRole('textbox', { name: en.items.editor.titleLabel }),
+  ).toBeFocused()
+  await page.keyboard.press(`Shift+${tab}`)
+
+  // and each Space sends one call, with focus on the box while it runs and after it
+  for (const [method, sentence] of [
+    ['PUT', en.items.hidden.done],
+    ['DELETE', en.items.hidden.undone],
+  ]) {
+    const held = await holdHide(page)
+    await expect(checkbox(page)).toBeFocused()
+    await page.keyboard.press('Space')
+    await expect(saving(page)).toBeVisible()
+    await expect(checkbox(page)).toBeFocused()
+    held.release()
+    await held.stop()
+    await expect(said(page, sentence)).toHaveCount(1)
+    await expect(saving(page)).toHaveCount(0)
+    await expect(checkbox(page)).toBeFocused()
+    expect(requests.splice(0)).toEqual([`${method} null`])
+    if (method !== 'PUT') continue
+
+    // and the row, reached by keyboard, says the item is hidden
+    for (let step = 0; step < 20; step++) {
+      await page.keyboard.press(`Shift+${tab}`)
+      if (await row(page, id).evaluate((el) => el === document.activeElement)) {
+        break
+      }
+    }
+    await expect(row(page, id)).toBeFocused()
+    await expect(row(page, id)).toHaveAccessibleName(
+      new RegExp(`${en.items.hidden.label}$`),
+    )
+    for (let step = 0; step < 20; step++) {
+      await page.keyboard.press(tab)
+      if (
+        await checkbox(page).evaluate((el) => el === document.activeElement)
+      ) {
+        break
+      }
+    }
+  }
+})
+
+test('[web-content-items/R24-S4] The whole flow works by keyboard on a phone', async ({
+  page,
+  playwright,
+  baseURL,
+}, testInfo) => {
+  // Mobile WebKit moves no focus with Tab.
+  test.skip(testInfo.project.name !== 'phone-chrome')
+  // given the editor view at 360 CSS px of a theory item between two others
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const [lesson] = await seed(page, playwright, baseURL, [
+    [
+      [
+        { item: theory('Before') },
+        { item: theory('Hello, Anna') },
+        { item: theory('After') },
+      ],
+    ],
+  ])
+  const id = lesson.ids[1]
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.goto(lesson.url)
+  await row(page, id).click()
+  await expect(checkbox(page)).not.toBeChecked()
+
+  // when the teacher tabs through the head
+  await page.getByRole('button', { name: /^Delete:/ }).focus()
+  for (const name of [/^Move up:|^Up:/, /^Move down:|^Down:/, /^Move:/]) {
+    await page.keyboard.press('Tab')
+    await expect(page.getByRole('button', { name })).toBeFocused()
+  }
+  await page.keyboard.press('Tab')
+  await expect(checkbox(page)).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(
+    page.getByRole('textbox', { name: en.items.editor.titleLabel }),
+  ).toBeFocused()
+  await page.keyboard.press('Shift+Tab')
+
+  // and presses Space on the checkbox
+  const held = await holdHide(page)
+  await page.keyboard.press('Space')
+  await expect(saving(page)).toBeVisible()
+  await expect(checkbox(page)).toBeFocused()
+  held.release()
+  await held.stop()
+  await expect(said(page, en.items.hidden.done)).toHaveCount(1)
+  await expect(checkbox(page)).toBeFocused()
+
+  // then, back in the outline, the row has the badge and says so
+  await page.getByRole('button', { name: /^Back:/ }).focus()
+  await page.keyboard.press('Enter')
+  await expect(rowBadge(page, id)).toBeVisible()
+  await expect(row(page, id)).toHaveAccessibleName(
+    new RegExp(`${en.items.hidden.label}$`),
+  )
+})
