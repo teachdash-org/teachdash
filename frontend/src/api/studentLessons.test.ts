@@ -225,6 +225,40 @@ test('a 400 answer[i] maps to the unit index and an answer code stays apart', as
   })
 })
 
+test('[web-student-content/R4-S20] answerProblem reads mediaIds[i] exactly as answer[i]', async () => {
+  reply(
+    {
+      code: 'VALIDATION_FAILED',
+      errors: [
+        { field: 'mediaIds[1]', code: 'INVALID_FORMAT' },
+        { field: 'mediaIds[1]', code: 'TOO_LONG' },
+        { field: 'answer[1]', code: 'REQUIRED' },
+        { field: 'mediaIds[0]', code: 'REQUIRED' },
+        { field: 'mediaIds', code: 'TOO_LONG' },
+        { field: 'mediaIds[x]', code: 'INVALID_TYPE' },
+        { field: 'mediaIds[1].x', code: 'INVALID_TYPE' },
+        { field: 'mediaIds[]', code: 'INVALID_TYPE' },
+        { field: 'mediaIds[-1]', code: 'INVALID_TYPE' },
+        { field: 'xmediaIds[2]', code: 'INVALID_TYPE' },
+      ],
+    },
+    400,
+    'application/problem+json',
+  )
+  const error = await submitAnswer('c', 'l', 'i', { answer: [] }).catch(
+    (failure: unknown) => failure,
+  )
+  expect(error).toBeInstanceOf(ApiError)
+  // the index is a decimal integer of the path, any other shape of path maps to nothing
+  expect(answerProblem(error as ApiError)).toEqual({
+    answer: [],
+    units: {
+      1: ['INVALID_FORMAT', 'TOO_LONG', 'REQUIRED'],
+      0: ['REQUIRED'],
+    },
+  })
+})
+
 test('a 413 whose body is not problem+json is an ApiError with the status and no code', async () => {
   reply('<html>Request Entity Too Large</html>', 413, 'text/html')
   const error = await submitAnswer('c', 'l', 'i', { answer: [] }).catch(

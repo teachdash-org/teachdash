@@ -515,8 +515,8 @@ test('[web-content-items/R2-S19] The Russian picker and its limit banner fit at 
   // entry, raised by 70 again; ui-item-link: the thirteenth, raised by 70 again from 1010; with the banner it is 978 px
   // on macOS, about 1027 on Linux; ui-item-embed: the fourteenth, raised by 70 from 1080; with the
   // banner it is 1043 px on macOS, about 1094 on Linux; ui-item-label-pictures: the fifteenth, 49 px,
-  // raised by 70 from 1150; ui-image: the sixteenth entry, raised by 80 to 1300; ui-item-audio: the seventeenth entry adds 67 px (measured, its description wraps to two lines; the panel is 1084 px on macOS), raised by 80 to 1380)
-  await page.setViewportSize({ width: 360, height: 1380 })
+  // raised by 70 from 1150; ui-image: the sixteenth entry, raised by 80 to 1300; ui-item-audio: the seventeenth entry adds 67 px (measured, its description wraps to two lines; the panel is 1084 px on macOS), raised by 80 to 1380; ui-item-photo-answer: the nineteenth entry adds about 67 px, so raised by 100 to 1480)
+  await page.setViewportSize({ width: 360, height: 1480 })
   await createTeacherAndLoginInUi(page, playwright, baseURL, 'Анна')
   await useRussian(page)
   await page.route('**/api/teacher/courses/c1/students', (route) =>
@@ -548,7 +548,8 @@ test('[web-content-items/R2-S19] The Russian picker and its limit banner fit at 
   await page.goto('/teacher/courses/c1/lessons/l1')
 
   for (const width of [360, 1280]) {
-    await page.setViewportSize({ width, height: 1540 })
+    // ui-item-photo-answer: the nineteenth entry adds about 67 px, so raised by 100 to 1640
+    await page.setViewportSize({ width, height: 1640 })
     const add = page.getByRole('button', { name: ru.items.add })
     await expect(add).toBeVisible()
     await add.click()
@@ -617,6 +618,10 @@ test('[web-content-items/R2-S19] The Russian picker and its limit banner fit at 
     await expect(entries.nth(17)).toContainText(
       ru.items.types.voiceRecording.description,
     )
+    await expect(entries.nth(18)).toContainText(ru.items.types.photoAnswer.full)
+    await expect(entries.nth(18)).toContainText(
+      ru.items.types.photoAnswer.description,
+    )
     // the group labels are there, each naming its list, and are not clipped
     for (const label of [
       ru.items.groups.material,
@@ -663,6 +668,7 @@ test('[web-content-items/R2-S19] The Russian picker and its limit banner fit at 
       entries.nth(15),
       entries.nth(16),
       entries.nth(17),
+      entries.nth(18),
       banner,
     ]) {
       const cut = await cell.evaluate((el) => el.scrollWidth - el.clientWidth)

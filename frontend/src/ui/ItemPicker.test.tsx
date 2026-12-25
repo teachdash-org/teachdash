@@ -160,7 +160,7 @@ test('[web-content-items/R2-S2] From 64rem the popover opens one space-adjacent 
   expect(floating.style.top).toBe('200px')
   expect(floating.dataset.side).toBe('below')
   const buttons = within(list).getAllByRole('button')
-  expect(buttons).toHaveLength(18)
+  expect(buttons).toHaveLength(19)
   expect(buttons[0].textContent).toContain(en.items.types.theory.full)
   expect(buttons[0].textContent).toContain(en.items.types.theory.description)
   expect(buttons[0].querySelector('svg')).not.toBeNull()
@@ -930,6 +930,7 @@ test('[web-content-items/R7-S17] An entry whose code is in no catalogue group is
     'image',
     'audio',
     'voice-recording',
+    'photo-answer',
   ])
 })
 
@@ -1037,6 +1038,7 @@ test('[web-content-items/R12-S9] A later type issue only adds its registry entry
     'image',
     'audio',
     'voice-recording',
+    'photo-answer',
   ])
 })
 

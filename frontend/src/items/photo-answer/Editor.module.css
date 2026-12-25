@@ -1,0 +1,17 @@
+/* The Photo answer editor: the Task area and the number-of-photos select, `--space-block`
+   apart as the fields of a form are, and `--space-block` from what follows. */
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-block);
+  min-inline-size: 0;
+  margin: 0 0 var(--space-block);
+}
+
+/* The select is `--answer-width` wide (one digit); its wrapper takes that width, so the arrow
+   stays inside the select, and the label and the hint keep the width of the column. */
+.count :has(> select) {
+  box-sizing: border-box;
+  inline-size: var(--answer-width);
+  max-inline-size: 100%;
+}

@@ -1,0 +1,72 @@
+/* The Photo answer View: the prompt and the pickers, `--space-group` apart at every width. */
+.view {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-group);
+  min-inline-size: 0;
+}
+
+/* The prompt keeps the width of the column. */
+.prompt {
+  align-self: stretch;
+  min-inline-size: 0;
+}
+
+/* The line shown for a blank prompt (as the Voice recording View's). */
+.empty {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-base);
+  line-height: var(--line-height);
+  text-wrap: pretty;
+}
+
+/* The counter, the notes and the grid of tiles under the pickers, `--space-inline` apart. The extra-files note is
+   always in the page (its status region announces it), so an empty region takes no gap. */
+.notes {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.notes > :not(:empty):not(:first-child) {
+  margin-block-start: var(--space-inline);
+}
+
+/* The counter is secondary and muted; it is a script target for the focus (`tabindex="-1"`), as wide as its text so the ring
+   hugs the text and not the column. */
+.count {
+  align-self: flex-start;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-base);
+  line-height: var(--line-height);
+  font-variant-numeric: tabular-nums;
+}
+
+.limit {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-base);
+  line-height: var(--line-height);
+  text-wrap: pretty;
+}
+
+/* Two tiles per row at 336 px (and at 296 px), three in the 40rem column: the track is at most
+   the thumbnail width and at least a half of the row less half the gap, so a phone never gets
+   a third column. */
+.grid {
+  align-self: stretch;
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(var(--thumbnail-width), calc(50% - var(--space-group) / 2)), 1fr)
+  );
+  gap: var(--space-group);
+  align-items: start;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

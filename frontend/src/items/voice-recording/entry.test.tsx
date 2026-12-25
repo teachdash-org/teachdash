@@ -27,23 +27,25 @@ test.each([
     ],
     prompt: 'Describe what students should record.',
     group: 'Recorded answers',
+    photo: 'Photo answer',
   },
   {
     ui: 'ru',
     names: ['Голос', 'Запись голоса', 'Ученик записывает ответ голосом.'],
     prompt: 'Опишите, что ученикам нужно записать.',
     group: 'Ответ записью',
+    photo: 'Ответ фотографией',
   },
 ])(
   '[web-item-voice-recording/R1-S1] The registry entry of the type, UI language $ui',
-  async ({ ui, names, prompt, group }) => {
+  async ({ ui, names, prompt, group, photo }) => {
     // given the registry and the UI language, when the entry is read
     await i18next.changeLanguage(ui)
     const entry = entryFor('voice-recording')
 
-    // then it is the eighteenth entry, appended last, with the catalogue's names and icon
+    // then it is the eighteenth entry (the nineteenth, Photo answer, follows), with the catalogue's names and icon
     expect(entry).toBe(voiceRecordingEntry)
-    expect(ITEM_TYPES).toHaveLength(18)
+    expect(ITEM_TYPES).toHaveLength(19)
     expect(ITEM_TYPES[17]).toBe(voiceRecordingEntry)
     expect(entry?.names).toEqual({
       short: 'items.types.voiceRecording.short',
@@ -93,17 +95,21 @@ test.each([
       expect(entry?.outlineText(payload)).toBe('')
     }
 
-    // and the picker lists it under "Recorded answers" as its only entry and as the last entry
+    // and the picker lists it under "Recorded answers" first, followed by Photo answer, and as the entry before the last
     Element.prototype.scrollIntoView = vi.fn()
     render(<ItemPicker open onOpenChange={() => {}} onPick={() => {}} />)
     const recorded = within(screen.getByRole('list', { name: group }))
       .getAllByRole('button')
       .map((button) => button.textContent)
-    expect(recorded).toEqual([expect.stringContaining(names[1])])
+    expect(recorded).toEqual([
+      expect.stringContaining(names[1]),
+      expect.stringContaining(photo),
+    ])
     const all = within(
       screen.getByRole('list', { name: i18next.t('items.picker.label') }),
     ).getAllByRole('button')
-    expect(all).toHaveLength(18)
-    expect(all.at(-1)?.textContent).toContain(names[1])
+    expect(all).toHaveLength(19)
+    expect(all.at(-2)?.textContent).toContain(names[1])
+    expect(all.at(-1)?.textContent).toContain(photo)
   },
 )

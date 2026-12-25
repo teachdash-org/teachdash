@@ -779,7 +779,7 @@ test.each([
       screen.getByRole('list', { name: bundle().items.picker.label }),
     )
       .getAllByRole('button')
-      .at(-1)!
+      .at(-2)!
     expect(entry.textContent).toContain(name)
     fireEvent.click(entry)
     await waitFor(() => expect(bodies).toHaveLength(1))

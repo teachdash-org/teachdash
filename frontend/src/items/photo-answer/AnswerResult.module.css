@@ -1,0 +1,14 @@
+/* The sent photos under the result line (web-item-photo-answer R4): the label, then the grid.
+   No box around it. */
+.sent {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-inline);
+  min-inline-size: 0;
+}
+
+.label {
+  font-size: var(--text-base);
+  font-weight: var(--weight-strong);
+  line-height: var(--line-height);
+}

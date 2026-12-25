@@ -267,7 +267,7 @@ keyboard.
 
 ### Requirement: R4 The answer frame sends an answer and keeps it
 
-An item whose registry entry has an `AnswerResult` SHALL be a form: its `View` in controlled mode (`answer`, `onAnswer`, `disabled`, `errors`) and one "Send" button. The stored answers fill it after a reload. A send calls `PUT .../items/<itemId>/answer` with `answerBody(value)`, by default `{answer: value}`, and after a 200 reads the answers again. Errors show at the unit or as a banner. An entry's optional `check(value, content)` may stop the send with unit errors. Gap fill is the first type.
+An item whose registry entry has an `AnswerResult` SHALL be a form: its `View` in controlled mode (`answer`, `onAnswer`, `disabled`, `errors`) and one "Send" button. The stored answers fill it after a reload. A send calls `PUT .../items/<itemId>/answer` with `answerBody(value)`, by default `{answer: value}`, and after a 200 reads the answers again. Errors show at the unit (`answer[i]`, `mediaIds[i]`) or as a banner. An entry's optional `check(value, content)` may stop the send with unit errors.
 
 #### Scenario: web-student-content/R4-S1 An answerable item has a form with one Send button
 - **GIVEN** a lesson holding a gap-fill item (an entry with `AnswerResult`), a theory item and an unregistered item
@@ -394,6 +394,14 @@ An item whose registry entry has an `AnswerResult` SHALL be a form: its `View` i
 - **THEN** without a banner the send row starts `--space-block` below the end of the `View`, the unit messages under a `View` being part of it, for every answer type
 - **AND** with a banner the banner starts `--space-block` below the end of the `View` and the send row starts `--space-group` below the banner
 - **AND** in a run where each item has a stored result, the result block starts `--space-block` below the send row
+
+#### Scenario: web-student-content/R4-S20 A 400 at `mediaIds[i]` is shown at unit i like a 400 at `answer[i]`
+- **GIVEN** an answerable item of a stub entry in a component test over `LessonItemView`, whose `answerBody` returns `{mediaIds}` and whose View marks the unit of each index it receives in `errors` below its three units, and a `PUT` answering 400 `VALIDATION_FAILED` with `errors` `[{"field": "mediaIds[1]", "code": "INVALID_FORMAT"}]`; in a second run `mediaIds[5]` `INVALID_FORMAT`, in a third `mediaIds` `TOO_LONG` alone, and in a fourth `mediaIds[1]` `INVALID_FORMAT` together with `answer` `TOO_SHORT`
+- **WHEN** the student sends
+- **THEN** in the first run the View receives `errors` `{1: ["INVALID_FORMAT"]}`, marks its unit 1, the frame focuses the first `[aria-invalid="true"]`, no banner is shown, the typed answer stays, and the mark and its message leave when the next send starts, as R4-S10 says for `answer[i]`
+- **AND** in the second run nothing is drawn, so the generic banner of R4-S17 is shown and focus stays on "Send"
+- **AND** in the third run `mediaIds` alone maps to nothing and the generic banner of R4-S17 is shown (only the unit paths `answer[i]` and `mediaIds[i]` are read), and in the fourth the `answer` code wins and the changed-item banner of R4-S11 and R4-S16 is shown
+- **AND** `answerProblem` of `api/studentLessons.ts` reads `mediaIds[i]` exactly as `answer[i]` (a unit test): the index is a decimal integer of the path, any other shape of path maps to nothing
 
 ### Requirement: R5 The result view shows the marks and the right answers
 
