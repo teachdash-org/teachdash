@@ -113,7 +113,7 @@ Hint for students (optional)
 
 | Key | en | ru |
 |---|---|---|
-| `items.answering.heading` | Hint and attempts | Подсказка и попытки |
+| `items.answering.heading` | Hint and attempts | Подсказка и\u00a0попытки |
 | `items.answering.headingHint` | Hint | Подсказка |
 | `items.answering.attempts` | Number of attempts | Число попыток |
 | `items.answering.noLimit` | No limit | Без ограничения |
