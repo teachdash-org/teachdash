@@ -153,7 +153,7 @@ const forms = () =>
   Array.from(document.querySelectorAll('form')) as HTMLFormElement[]
 const send = (at = 0) =>
   within(forms()[at]).getByRole('button', {
-    name: /^(Send|Sending…)$/,
+    name: /^(Check|Checking…)$/,
   }) as HTMLButtonElement
 const puts = () =>
   fetchMock.mock.calls.filter(
@@ -171,7 +171,7 @@ const stored = (extra: Record<string, unknown> = {}) => ({
   ...extra,
 })
 const ready = async () => {
-  await screen.findAllByRole('button', { name: 'Send' })
+  await screen.findAllByRole('button', { name: 'Check' })
   await act(async () => {})
 }
 const rowsOf = (form: HTMLElement) =>
@@ -201,7 +201,7 @@ const ROWS = [
 ]
 
 test.each(MODES)(
-  '[web-item-label-pictures/R7-S5] A reload shows the stored labels and the result, whatever the order of the pool, and a Send without a change sends the stored answer, %s',
+  '[web-item-label-pictures/R7-S5] A reload shows the stored labels and the result, whatever the order of the pool, and a Check without a change sends the stored answer, %s',
   async (mode) => {
     // the backend reshuffles the labels on every read
     const orders = [
@@ -283,7 +283,7 @@ test.each(MODES)(
       view.unmount()
     }
 
-    // a press of "Send" without a change sends the stored answer again, as one PUT
+    // a press of "Check" without a change sends the stored answer again, as one PUT
     open()
     await ready()
     expect(puts()).toHaveLength(0)
@@ -292,6 +292,34 @@ test.each(MODES)(
     expect(bodyOf(puts()[0])).toEqual({ answer: ['cat', 'dog', 'bird'] })
     await act(async () => {})
     expect(puts()).toHaveLength(1)
+  },
+)
+
+test.each(MODES)(
+  '[web-item-label-pictures/R7-S5] A stored right answer shows no Check and Answer again is the only control after the rows, %s',
+  async (mode) => {
+    backend(
+      () => content(mode),
+      () => [
+        stored({
+          result: 'correct',
+          answer: ['cat', 'dog', 'Fox'],
+          marks: ['correct', 'correct', 'correct'],
+        }),
+      ],
+    )
+    open()
+    await screen.findAllByRole('button', { name: 'Answer again' })
+    await act(async () => {})
+    expect(
+      within(forms()[0]).queryByRole('button', { name: /^Check/ }),
+    ).toBeNull()
+    // the unanswered second item keeps its "Check"
+    expect(send(1).textContent).toBe('Check')
+    expect(
+      within(forms()[0]).getAllByRole('list', { name: 'Result per picture' }),
+    ).toHaveLength(1)
+    expect(puts()).toHaveLength(0)
   },
 )
 
@@ -313,10 +341,14 @@ const changed = (extra: Record<string, unknown> = {}) =>
 const alert = () => document.querySelector('[role="alert"]')
 const marked = () =>
   Array.from(document.querySelectorAll('[aria-invalid="true"]'))
-const noRows = () =>
+const noRows = () => {
   expect(screen.queryByRole('list', { name: 'Result per picture' })).toBeNull()
+  // the mount report changes the frame's value with no student edit: only the note stands
+  // (web-student-content R5-S11)
+  expect(screen.queryByText('Result of your previous answer')).toBeNull()
+}
 
-test('[web-item-label-pictures/R7-S6] A renamed label shows picture 2 as unlabelled, the note and no rows, and Send is refused at that picture, pick', async () => {
+test('[web-item-label-pictures/R7-S6] A renamed label shows picture 2 as unlabelled, the note and no rows, and Check is refused at that picture, pick', async () => {
   const { mode, labels } = pictureFixture('pick')
   backend(
     () => content(mode, labels),
@@ -330,9 +362,10 @@ test('[web-item-label-pictures/R7-S6] A renamed label shows picture 2 as unlabel
   )
   const line = within(form).getByText('Not correct')
   // the note stands inside the result block, above the item result line
-  expect(note.closest('[role="status"]')?.parentElement).toBe(
-    line.closest('p')?.parentElement,
-  )
+  // (the result line sits in its own focusable wrapper since the #1106 frame)
+  const block = note.closest('[role="status"]')?.parentElement
+  expect(block).not.toBe(form)
+  expect(block?.contains(line)).toBe(true)
   expect(
     note.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy()
@@ -385,7 +418,7 @@ test('[web-item-label-pictures/R7-S6] A renamed label placed on a picture is dro
   noRows()
 })
 
-test('[web-item-label-pictures/R7-S6] A fourth picture is empty, and Send is refused at it, type', async () => {
+test('[web-item-label-pictures/R7-S6] A fourth picture is empty, and Check is refused at it, type', async () => {
   backend(
     () => content('type', undefined, 4),
     () => [changed({ answer: ['cat', 'dog', 'Fox'] })],
@@ -432,7 +465,7 @@ test('[web-item-label-pictures/R7-S6] A fourth picture in a pick item is reporte
 })
 
 test.each(MODES)(
-  '[web-item-label-pictures/R7-S6] A removed last picture reports the answer cut to two, so the next Send is not refused at the answer, %s',
+  '[web-item-label-pictures/R7-S6] A removed last picture reports the answer cut to two, so the next Check is not refused at the answer, %s',
   async (mode) => {
     backend(
       () => content(mode, ['cat', 'dog', 'Fox', 'bird'], 2),
@@ -507,12 +540,49 @@ test.each(MODES)(
         within(forms()[0]).queryAllByRole('button', { pressed: true }),
       ).toHaveLength(0)
     }
-    // focus is on "Send", never <body>
+    // focus is on "Check", never <body>
     expect(document.activeElement).toBe(send(0))
 
-    // "Send" with no label marks every picture rather than posting an empty answer
+    // "Check" with no label marks every picture rather than posting an empty answer
     fireEvent.click(send(0))
     await waitFor(() => expect(marked()).toHaveLength(3))
     expect(puts()).toHaveLength(0)
+  },
+)
+
+test.each(MODES)(
+  '[web-item-label-pictures/R7-S9] "Answer again" after a right answer brings Check back with focus on it, %s',
+  async (mode) => {
+    backend(
+      () => content(mode),
+      () => [
+        stored({
+          result: 'correct',
+          answer: ['cat', 'dog', 'Fox'],
+          marks: ['correct', 'correct', 'correct'],
+        }),
+      ],
+    )
+    open()
+    await screen.findAllByRole('button', { name: 'Answer again' })
+    await act(async () => {})
+    const form = forms()[0]
+    expect(within(form).queryByRole('button', { name: /^Check/ })).toBeNull()
+    fireEvent.click(within(form).getByRole('button', { name: 'Answer again' }))
+    const dialog = await screen.findByRole('dialog', {
+      name: en.studentLesson.restart.item.title,
+    })
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Answer again' }),
+    )
+    await waitFor(() =>
+      expect(
+        within(forms()[0]).queryByRole('button', { name: 'Answer again' }),
+      ).toBeNull(),
+    )
+    await act(async () => {})
+    expect(send(0).textContent).toBe('Check')
+    expect(document.activeElement).toBe(send(0))
+    expect(rowsOf(forms()[0])).toEqual([])
   },
 )

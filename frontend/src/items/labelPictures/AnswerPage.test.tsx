@@ -144,7 +144,9 @@ function open() {
 }
 
 const send = () =>
-  screen.getByRole('button', { name: /^(Send|Sending…|Отправить|Отправка…)$/ })
+  screen.getByRole('button', {
+    name: /^((Check|Checking…|Проверить|Проверка…))$/,
+  })
 const puts = () =>
   fetchMock.mock.calls.filter(
     (call) => (call[1] as RequestInit | undefined)?.method === 'PUT',
@@ -152,7 +154,7 @@ const puts = () =>
 const bodyOf = (call: unknown[]) =>
   JSON.parse((call[1] as RequestInit).body as string)
 const ready = async () => {
-  await screen.findByRole('button', { name: 'Send' })
+  await screen.findByRole('button', { name: 'Check' })
   await act(async () => {})
 }
 const boxes = () => screen.getAllByRole('textbox') as HTMLInputElement[]
@@ -180,12 +182,12 @@ test.each([
   { ui: 'en', bundle: en },
   { ui: 'ru', bundle: ru },
 ])(
-  '[web-item-label-pictures/R5-S3] A refused Send marks every unlabelled picture and focuses the first, no request, $ui',
+  '[web-item-label-pictures/R5-S3] A refused Check marks every unlabelled picture and focuses the first, no request, $ui',
   async ({ ui, bundle }) => {
     await setUiLanguage(ui)
     backend(content('type'))
     open()
-    await screen.findByRole('button', { name: bundle.studentLesson.send })
+    await screen.findByRole('button', { name: bundle.studentLesson.check })
     await act(async () => {})
     fireEvent.change(boxes()[0], { target: { value: 'cat' } })
     fireEvent.change(boxes()[2], { target: { value: '  ' } })
@@ -361,66 +363,124 @@ test.each([
   },
 )
 
-test.each(['type', 'pick'] as const)(
-  '[web-item-label-pictures/R5-S7] While the PUT is held every control is disabled, one PUT is sent and focus comes back to Send, %s',
-  async (mode) => {
+const sentAnswer = ['cat', 'dog', 'Fox']
+
+// The stored entry the re-read finds after the send: right, or wrong at picture 3.
+const storedAfter = (result: 'correct' | 'wrong') =>
+  Response.json([
+    {
+      itemId: 'i2',
+      result,
+      answer: sentAnswer,
+      marks:
+        result === 'correct'
+          ? ['correct', 'correct', 'correct']
+          : ['correct', 'correct', 'wrong'],
+      acceptedAnswers: [
+        ['cat'],
+        ['dog'],
+        result === 'correct' ? ['Fox'] : ['x'],
+      ],
+      itemChanged: false,
+    },
+  ])
+
+// The line that takes focus when "Check" is gone (web-student-content R4-S26).
+const resultLine = () =>
+  screen
+    .getAllByText(en.studentLesson.result.correct)
+    .map((text) => text.closest('[tabindex="-1"]'))
+    .find((line) => line !== null && line.closest('form') !== null)
+
+test.each(
+  (['type', 'pick'] as const).flatMap((mode) =>
+    (['wrong', 'correct'] as const).map((result) => ({ mode, result })),
+  ),
+)(
+  '[web-item-label-pictures/R5-S7] While the PUT is held every control is disabled, one PUT is sent and focus comes back as R4-S26 says, $mode, $result',
+  async ({ mode, result }) => {
     const held = pending()
-    backend(content(mode), { [PUT]: () => held.promise as unknown as Response })
+    let reads = 0
+    backend(content(mode), {
+      [PUT]: () => held.promise as unknown as Response,
+      [`${LESSON}/answers`]: () => {
+        reads += 1
+        return reads === 1 ? Response.json([]) : storedAfter(result)
+      },
+    })
     open()
     await ready()
-    fill(mode, ['cat', 'dog', 'Fox'])
+    fill(mode, sentAnswer)
     send().focus()
     fireEvent.click(send())
     await waitFor(() => expect(puts()).toHaveLength(1))
     expect(controls(mode).every((control) => control.disabled)).toBe(true)
-    expect(send().textContent).toContain('Sending…')
+    expect(send().textContent).toContain('Checking…')
     // a second submit in code is refused
     fireEvent.submit(send().closest('form')!)
     await act(async () => {})
     expect(puts()).toHaveLength(1)
 
-    held.finish(Response.json({ itemId: 'i2', result: 'correct' }))
+    held.finish(Response.json({ itemId: 'i2', result }))
     await waitFor(() =>
       expect(controls(mode).every((control) => !control.disabled)).toBe(true),
     )
-    expect(send().textContent).toBe('Send')
-    expect(document.activeElement).toBe(send())
+    if (result === 'wrong') {
+      expect(send().textContent).toBe('Check')
+      expect(document.activeElement).toBe(send())
+    } else {
+      // a right result has no "Check": focus is on the result line
+      await waitFor(() =>
+        expect(screen.queryByRole('button', { name: 'Check' })).toBeNull(),
+      )
+      expect(document.activeElement).toBe(resultLine())
+      expect(document.activeElement).not.toBe(document.body)
+    }
     expect(
       mode === 'type'
         ? boxes().map((box) => box.value)
         : selects().map((s) => s.selectedOptions[0].textContent),
-    ).toEqual(['cat', 'dog', 'Fox'])
+    ).toEqual(sentAnswer)
   },
 )
 
-test('[web-item-label-pictures/R5-S7] Enter in an input sends and focus returns to that input; a held re-read keeps the controls disabled', async () => {
-  const reread = pending()
-  let reads = 0
-  backend(content('type'), {
-    [`${LESSON}/answers`]: () => {
-      reads += 1
-      return reads === 1
-        ? Response.json([])
-        : (reread.promise as unknown as Response)
-    },
-  })
-  open()
-  await ready()
-  fill('type', ['cat', 'dog', 'Fox'])
-  boxes()[1].focus()
-  fireEvent.submit(boxes()[1].closest('form')!)
-  await waitFor(() => expect(puts()).toHaveLength(1))
-  await waitFor(() => expect(reads).toBe(2))
-  // the answer was sent and the re-read is held
-  expect(boxes().every((box) => box.disabled)).toBe(true)
-  expect(puts()).toHaveLength(1)
-  reread.finish(Response.json([]))
-  await waitFor(() => expect(boxes().every((box) => !box.disabled)).toBe(true))
-  expect(document.activeElement).toBe(boxes()[1])
-})
+test.each(['wrong', 'correct'] as const)(
+  '[web-item-label-pictures/R5-S7] Enter in an input sends and focus returns to that input; a held re-read keeps the controls disabled, %s',
+  async (result) => {
+    const reread = pending()
+    let reads = 0
+    backend(content('type'), {
+      [`${LESSON}/answers`]: () => {
+        reads += 1
+        return reads === 1
+          ? Response.json([])
+          : (reread.promise as unknown as Response)
+      },
+    })
+    open()
+    await ready()
+    fill('type', sentAnswer)
+    boxes()[1].focus()
+    fireEvent.submit(boxes()[1].closest('form')!)
+    await waitFor(() => expect(puts()).toHaveLength(1))
+    await waitFor(() => expect(reads).toBe(2))
+    // the answer was sent and the re-read is held
+    expect(boxes().every((box) => box.disabled)).toBe(true)
+    expect(puts()).toHaveLength(1)
+    reread.finish(storedAfter(result))
+    await waitFor(() =>
+      expect(boxes().every((box) => !box.disabled)).toBe(true),
+    )
+    expect(document.activeElement).toBe(boxes()[1])
+    // "Check" is back after a wrong result and gone after a right one
+    expect(screen.queryByRole('button', { name: 'Check' }) === null).toBe(
+      result === 'correct',
+    )
+  },
+)
 
 test.each(['type', 'pick'] as const)(
-  '[web-item-label-pictures/R5-S7] When the stored answers cannot be loaded every control and Send are disabled, %s',
+  '[web-item-label-pictures/R5-S7] When the stored answers cannot be loaded every control and Check are disabled, %s',
   async (mode) => {
     backend(content(mode), {
       [`${LESSON}/answers`]: () => problem(500, 'INTERNAL_ERROR'),

@@ -500,12 +500,7 @@ test('[web-item-label-pictures/R3-S9] The student page and the lesson preview sh
     // the student's view stands in the answer frame with its own button (R5); the lesson
     // preview has none
     await expect(
-      page.getByRole('button', {
-        name: new RegExp(
-          `${en.studentLesson.check}|${en.studentLesson.send}`,
-          'i',
-        ),
-      }),
+      page.getByRole('button', { name: en.studentLesson.check }),
     ).toHaveCount(student ? 1 : 0)
     if (student) await expect(page.locator('main form select')).toHaveCount(3)
     await expect(page.locator('main [class*=result]')).toHaveCount(0)

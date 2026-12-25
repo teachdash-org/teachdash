@@ -142,7 +142,9 @@ function open() {
 }
 
 const send = () =>
-  screen.getByRole('button', { name: /^(Send|Sending…|Отправить|Отправка…)$/ })
+  screen.getByRole('button', {
+    name: /^((Check|Checking…|Проверить|Проверка…))$/,
+  })
 const puts = () =>
   fetchMock.mock.calls.filter(
     (call) => (call[1] as RequestInit | undefined)?.method === 'PUT',
@@ -150,7 +152,7 @@ const puts = () =>
 const bodyOf = (call: unknown[]) =>
   JSON.parse((call[1] as RequestInit).body as string)
 const ready = async () => {
-  await screen.findByRole('button', { name: 'Send' })
+  await screen.findByRole('button', { name: 'Check' })
   await act(async () => {})
 }
 const label = (text: string) =>
@@ -186,7 +188,7 @@ const stored = (answer: (string | null)[], result = 'wrong') =>
     },
   ])
 
-test('[web-item-label-pictures/R6-S3] A refused Send marks every unplaced picture on its group, focuses the first and sends nothing', async () => {
+test('[web-item-label-pictures/R6-S3] A refused Check marks every unplaced picture on its group, focuses the first and sends nothing', async () => {
   backend(content())
   open()
   await ready()
@@ -210,7 +212,7 @@ test('[web-item-label-pictures/R6-S3] A refused Send marks every unplaced pictur
   ).toContain('“cat” put on picture 1.')
 })
 
-test('[web-item-label-pictures/R6-S3] Send from a stored answer with a label outside the pool marks that picture', async () => {
+test('[web-item-label-pictures/R6-S3] Check from a stored answer with a label outside the pool marks that picture', async () => {
   backend(content(), {
     [`${LESSON}/answers`]: () => stored(['cat', 'zebra', 'Fox']),
   })
@@ -224,7 +226,7 @@ test('[web-item-label-pictures/R6-S3] Send from a stored answer with a label out
   expect(puts()).toHaveLength(0)
 })
 
-test('[web-item-label-pictures/R6-S4] A mark leaves when its picture is placed and the next Send marks again', async () => {
+test('[web-item-label-pictures/R6-S4] A mark leaves when its picture is placed and the next Check marks again', async () => {
   backend(content())
   open()
   await ready()
@@ -302,36 +304,63 @@ test('[web-item-label-pictures/R6-S4] A 400 at the answer is the changed-item ba
   }
 })
 
-test('[web-item-label-pictures/R6-S5] While the PUT is held every control is disabled, the selection is kept, one PUT is sent and focus comes back to Send', async () => {
-  const held = pending()
-  backend(content(), { [PUT]: () => held.promise as unknown as Response })
-  open()
-  await ready()
-  place('cat', 1)
-  place('dog', 2)
-  place('Fox', 3)
-  fireEvent.click(label('bird'))
-  send().focus()
-  fireEvent.click(send())
-  await waitFor(() => expect(puts()).toHaveLength(1))
-  const buttons = () =>
-    within(document.querySelector('form')!)
-      .getAllByRole<HTMLButtonElement>('button')
-      .filter((button) => button !== send())
-  expect(buttons().every((button) => button.disabled)).toBe(true)
-  expect(label('bird').getAttribute('aria-pressed')).toBe('true')
-  fireEvent.submit(send().closest('form')!)
-  await act(async () => {})
-  expect(puts()).toHaveLength(1)
-  held.finish(Response.json({ itemId: 'i2', result: 'correct' }))
-  await waitFor(() => expect(label('bird').disabled).toBe(false))
-  await waitFor(() => expect(send().textContent).toBe('Send'))
-  expect(document.activeElement).toBe(send())
-  expect(label('bird').getAttribute('aria-pressed')).toBe('true')
-  expect(placed('cat', 1)).toBeTruthy()
-})
+test.each(['wrong', 'correct'] as const)(
+  '[web-item-label-pictures/R6-S5] While the PUT is held every control is disabled, the selection is kept, one PUT is sent and focus comes back as R4-S26 says, %s',
+  async (result) => {
+    const held = pending()
+    let reads = 0
+    backend(content(), {
+      [PUT]: () => held.promise as unknown as Response,
+      [`${LESSON}/answers`]: () => {
+        reads += 1
+        return reads === 1
+          ? Response.json([])
+          : stored(['cat', 'dog', 'bird'], result)
+      },
+    })
+    open()
+    await ready()
+    place('cat', 1)
+    place('dog', 2)
+    place('bird', 3)
+    fireEvent.click(label('Fox'))
+    send().focus()
+    fireEvent.click(send())
+    await waitFor(() => expect(puts()).toHaveLength(1))
+    const buttons = () =>
+      within(document.querySelector('form')!)
+        .getAllByRole<HTMLButtonElement>('button')
+        .filter((button) => button !== send())
+    expect(buttons().every((button) => button.disabled)).toBe(true)
+    expect(label('Fox').getAttribute('aria-pressed')).toBe('true')
+    expect(send().textContent).toContain('Checking…')
+    fireEvent.submit(send().closest('form')!)
+    await act(async () => {})
+    expect(puts()).toHaveLength(1)
+    held.finish(Response.json({ itemId: 'i2', result }))
+    await waitFor(() => expect(label('Fox').disabled).toBe(false))
+    if (result === 'wrong') {
+      await waitFor(() => expect(send().textContent).toBe('Check'))
+      expect(document.activeElement).toBe(send())
+    } else {
+      // a right result has no "Check": focus is on the result line
+      await waitFor(() =>
+        expect(screen.queryByRole('button', { name: 'Check' })).toBeNull(),
+      )
+      const line = screen
+        .getAllByText(en.studentLesson.result.correct)
+        .map((text) => text.closest('[tabindex="-1"]'))
+        .find((found) => found !== null && found.closest('form') !== null)
+      expect(line).toBeTruthy()
+      expect(document.activeElement).toBe(line)
+    }
+    expect(document.activeElement).not.toBe(document.body)
+    expect(label('Fox').getAttribute('aria-pressed')).toBe('true')
+    expect(placed('cat', 1)).toBeTruthy()
+  },
+)
 
-test('[web-item-label-pictures/R6-S5] When the stored answers cannot be loaded every control and Send are disabled', async () => {
+test('[web-item-label-pictures/R6-S5] When the stored answers cannot be loaded every control and Check are disabled', async () => {
   backend(content(), {
     [`${LESSON}/answers`]: () => problem(500, 'INTERNAL_ERROR'),
   })

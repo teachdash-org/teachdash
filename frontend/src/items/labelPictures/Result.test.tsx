@@ -131,7 +131,9 @@ function open() {
 }
 
 const send = () =>
-  screen.getByRole('button', { name: /^(Send|Sending…|Отправить|Отправка…)$/ })
+  screen.getByRole('button', {
+    name: /^(Check|Checking…|Проверить|Проверка…)$/,
+  })
 const puts = () =>
   fetchMock.mock.calls.filter(
     (call) => (call[1] as RequestInit | undefined)?.method === 'PUT',
@@ -180,6 +182,13 @@ test('[web-item-label-pictures/R7-S1] The page shows the item result once and th
   expect(visible).toHaveLength(1)
   const list = within(form).getByRole('list', { name: 'Result per picture' })
   expect(list.querySelectorAll('button, [tabindex]')).toHaveLength(0)
+  // a right result has no "Check", and "Answer again" is the only control after the rows
+  expect(screen.queryByRole('button', { name: /^Check/ })).toBeNull()
+  expect(
+    within(form)
+      .getAllByRole('button')
+      .map((button) => button.textContent),
+  ).toEqual(['Answer again'])
 })
 
 test.each(['type', 'pick', 'drag'] as const)(
@@ -246,6 +255,8 @@ test.each(['type', 'pick', 'drag'] as const)(
     }
 
     expect(resultRows()).toEqual(before)
+    // the changed answer is marked as unchecked (web-student-content R5-S6)
+    screen.getByText('Result of your previous answer')
     const form = container.querySelector('form')!
     // the View carries no mark, icon or colour of the result: it draws the icons it had
     expect(form.querySelector('[aria-invalid="true"]')).toBeNull()
@@ -256,7 +267,7 @@ test.each(['type', 'pick', 'drag'] as const)(
         live,
       )
     }
-    expect(send().textContent).toBe('Send')
+    expect(send().textContent).toBe('Check')
     expect((send() as HTMLButtonElement).disabled).toBe(false)
     expect(puts()).toHaveLength(0)
 
@@ -278,5 +289,97 @@ test.each(['type', 'pick', 'drag'] as const)(
       ]),
     )
     expect(container.querySelector('[aria-busy="true"]')).toBeNull()
+    // the new result replaced the old one: no previous-answer line
+    expect(screen.queryByText('Result of your previous answer')).toBeNull()
+  },
+)
+
+// Picture 3 gets the label "Fox", or none (`null`), in the way of each mode.
+function setThird(mode: Mode, label: string | null) {
+  if (mode === 'type') {
+    fireEvent.change(
+      screen.getByRole('textbox', { name: 'Label for picture 3' }),
+      { target: { value: label ?? '' } },
+    )
+  } else if (mode === 'pick') {
+    const select = screen.getByRole('combobox', {
+      name: 'Label for picture 3',
+    }) as HTMLSelectElement
+    fireEvent.change(select, {
+      target: {
+        value: Array.from(select.options).find(
+          (option) => option.textContent === (label ?? 'Choose'),
+        )!.value,
+      },
+    })
+  } else if (label === null) {
+    fireEvent.click(screen.getByRole('button', { name: 'Fox, picture 3' }))
+  } else {
+    fireEvent.click(screen.getByRole('button', { name: label }))
+    fireEvent.click(screen.getByRole('button', { name: 'Put here: picture 3' }))
+  }
+}
+const rightStored = () =>
+  Response.json([
+    stored({
+      result: 'correct',
+      answer: ['cat', 'dog', 'Fox'],
+      marks: ['correct', 'correct', 'correct'],
+    }),
+  ])
+const checkButton = () => screen.queryByRole('button', { name: /^Check/ })
+const previous = () => screen.queryByText('Result of your previous answer')
+
+test.each(['type', 'pick', 'drag'] as const)(
+  '[web-item-label-pictures/R7-S8] A right result: Check is gone, an edit brings it back with the previous-answer line, putting the label back hides both with no request, %s',
+  async (mode) => {
+    backend(mode, { [`${LESSON}/answers`]: rightStored })
+    open()
+    await ready()
+    const before = resultRows()
+    expect(checkButton()).toBeNull()
+    expect(previous()).toBeNull()
+
+    setThird(mode, null)
+    const button = checkButton() as HTMLButtonElement
+    expect(button.textContent).toBe('Check')
+    expect(button.disabled).toBe(false)
+    expect(previous()).not.toBeNull()
+    expect(resultRows()).toEqual(before)
+
+    setThird(mode, 'Fox')
+    expect(checkButton()).toBeNull()
+    expect(previous()).toBeNull()
+    expect(resultRows()).toEqual(before)
+    expect(puts()).toHaveLength(0)
+  },
+)
+
+test.each(['type', 'pick', 'drag'] as const)(
+  '[web-item-label-pictures/R7-S8] After a refused Check on an edited right answer the View drops the mark, Check stays shown with the answer restored and a press sends one PUT, %s',
+  async (mode) => {
+    backend(mode, { [`${LESSON}/answers`]: rightStored })
+    open()
+    await ready()
+    setThird(mode, null)
+    fireEvent.click(checkButton()!)
+    await waitFor(() =>
+      expect(document.querySelectorAll('[aria-invalid="true"]')).toHaveLength(
+        1,
+      ),
+    )
+    expect(puts()).toHaveLength(0)
+
+    setThird(mode, 'Fox')
+    // the View drops the mark of the changed picture, the frame keeps its unit errors
+    expect(document.querySelectorAll('[aria-invalid="true"]')).toHaveLength(0)
+    expect(checkButton()).not.toBeNull()
+    expect(previous()).toBeNull()
+
+    fireEvent.click(checkButton()!)
+    await waitFor(() => expect(puts()).toHaveLength(1))
+    expect(JSON.parse(puts()[0][1].body as string)).toEqual({
+      answer: ['cat', 'dog', 'Fox'],
+    })
   },
 )

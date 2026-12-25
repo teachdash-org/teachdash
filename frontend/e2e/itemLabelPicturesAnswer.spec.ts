@@ -1,6 +1,7 @@
 import {
   expect,
   test,
+  type Locator,
   type Page,
   type PlaywrightWorkerArgs,
   type Route,
@@ -84,9 +85,16 @@ async function seed(
 const form = (page: Page, at = 0) => page.locator('main form').nth(at)
 const sendButton = (page: Page, lang: Lang = 'en', at = 0) =>
   form(page, at).getByRole('button', {
-    name: copy(lang).studentLesson.send,
+    name: copy(lang).studentLesson.check,
     exact: true,
   })
+// The focus target that wraps the result line (it takes focus when "Check" is gone, R4-S26).
+const resultLine = (page: Page, at = 0) =>
+  resultBlock(form(page, at)).locator(':scope > [tabindex="-1"]')
+const previous = (page: Page, at = 0) =>
+  form(page, at).getByText(en.studentLesson.previousResult)
+const answerAgain = (page: Page, at = 0) =>
+  form(page, at).getByRole('button', { name: /^Answer again/ })
 const inputs = (page: Page, at = 0) => form(page, at).getByRole('textbox')
 const selects = (page: Page, at = 0) => form(page, at).getByRole('combobox')
 const resultWord = (page: Page, text: string, at = 0) =>
@@ -103,7 +111,7 @@ async function openLesson(page: Page, seeded: Seeded, lang: Lang = 'en') {
   await settle(page)
 }
 
-// Presses Send the way a keyboard user does (Safari does not focus a button on a click).
+// Presses Check the way a keyboard user does (Safari does not focus a button on a click).
 async function send(page: Page, lang: Lang = 'en', at = 0, key = 'Space') {
   await sendButton(page, lang, at).focus()
   await page.keyboard.press(key)
@@ -122,9 +130,24 @@ function sentBodies(page: Page) {
 
 const ANSWER_PUT = '**/api/student/courses/*/lessons/*/items/*/answer'
 
+// Holds every answer `PUT` until the returned function is called.
+async function holdPut(page: Page) {
+  await page.unroute(ANSWER_PUT)
+  let release: () => void = () => undefined
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route(ANSWER_PUT, async (route) => {
+    if (route.request().method() !== 'PUT') return route.fallback()
+    await gate
+    return route.continue()
+  })
+  return release
+}
+
 const cat3 = ['cat', 'dog', 'Fox']
 
-test('[web-item-label-pictures/R5-S2] Send sends one text per picture in the picture order and the result reads back, type and pick', async ({
+test('[web-item-label-pictures/R5-S2] Check sends one text per picture in the picture order and the result reads back, type and pick, with the edit after a right result', async ({
   page,
   playwright,
   baseURL,
@@ -143,7 +166,7 @@ test('[web-item-label-pictures/R5-S2] Send sends one text per picture in the pic
     }
   })
 
-  // the type item: " CAT ", "dog", "fox"; Tab visits the inputs in order, then Send
+  // the type item: " CAT ", "dog", "fox"; Tab visits the inputs in order, then Check
   const boxes = inputs(page)
   await boxes.nth(0).fill(' CAT ')
   await boxes.nth(1).fill('dog')
@@ -161,6 +184,18 @@ test('[web-item-label-pictures/R5-S2] Send sends one text per picture in the pic
   ).toBeVisible()
   expect(bodies).toEqual([{ answer: [' CAT ', 'dog', 'fox'] }])
   expect(gets).toHaveLength(1) // each 200 is followed by one read
+  // a right result has no "Check" (web-student-content R4-S21)
+  await expect(sendButton(page, 'en', 0)).toHaveCount(0)
+  await expect(previous(page, 0)).toHaveCount(0)
+
+  // after a right result Tab goes from the inputs to "Answer again", and Enter sends nothing
+  await boxes.nth(2).focus()
+  await page.keyboard.press(tabKey(browserName))
+  await expect(answerAgain(page, 0)).toBeFocused()
+  await boxes.nth(1).focus()
+  await page.keyboard.press('Enter')
+  await page.waitForLoadState('networkidle')
+  expect(bodies).toHaveLength(1)
 
   // the pick item
   const picks = selects(page, 1)
@@ -175,18 +210,33 @@ test('[web-item-label-pictures/R5-S2] Send sends one text per picture in the pic
     { answer: [' CAT ', 'dog', 'fox'] },
     { answer: ['cat', 'dog', 'Fox'] },
   ])
+  await expect(sendButton(page, 'en', 1)).toHaveCount(0)
 
-  // a second send of the pick item with "bird" for picture 3
+  // an edit after the right result: "bird" for picture 3 brings "Check" back, marks the old
+  // result as the previous answer and sends nothing by itself
   await picks.nth(2).selectOption({ label: 'bird' })
-  await send(page, 'en', 1)
+  await expect(sendButton(page, 'en', 1)).toBeVisible()
+  await expect(previous(page, 1)).toBeVisible()
+  expect(bodies).toHaveLength(2)
+  await picks.nth(2).focus()
+  await page.keyboard.press(tabKey(browserName))
+  await expect(sendButton(page, 'en', 1)).toBeFocused()
+  await page.keyboard.press('Space')
   await expect(resultWord(page, en.studentLesson.result.wrong, 1)).toBeVisible()
   expect(bodies.at(-1)).toEqual({ answer: ['cat', 'dog', 'bird'] })
+  await expect(previous(page, 1)).toHaveCount(0)
+  await expect(sendButton(page, 'en', 1)).toBeVisible()
 
-  // Enter in an input submits the form as "Send" does, and focus returns to the input
+  // the type item: an edit brings "Check" back, and Enter in an input submits the form as
+  // "Check" does, with focus staying in the input
+  await boxes.nth(2).fill('x')
+  await expect(sendButton(page, 'en', 0)).toBeVisible()
+  await expect(previous(page, 0)).toBeVisible()
   await boxes.nth(1).focus()
   await page.keyboard.press('Enter')
   await expect.poll(() => bodies.length).toBe(4)
-  expect(bodies.at(-1)).toEqual({ answer: [' CAT ', 'dog', 'fox'] })
+  expect(bodies.at(-1)).toEqual({ answer: [' CAT ', 'dog', 'x'] })
+  await expect(resultWord(page, en.studentLesson.result.wrong, 0)).toBeVisible()
   await expect(boxes.nth(1)).toBeFocused()
 })
 
@@ -273,7 +323,7 @@ test('[web-item-label-pictures/R5-S6] A 400 at a picture is shown at that pictur
   expect(bodies).toHaveLength(3)
 })
 
-test('[web-item-label-pictures/R5-S7] While the PUT is held the controls are disabled, one PUT is sent, focus comes back to Send and to the input after Enter', async ({
+test('[web-item-label-pictures/R5-S7] While the PUT is held the controls are disabled, one PUT is sent, and focus comes back as R4-S26 says after a wrong and after a right result, by the button and by Enter', async ({
   page,
   playwright,
   baseURL,
@@ -288,15 +338,6 @@ test('[web-item-label-pictures/R5-S7] While the PUT is held the controls are dis
     await inputs(page, 0).nth(at).fill(text)
     await selects(page, 1).nth(at).selectOption({ label: text })
   }
-  let release: () => void = () => undefined
-  const gate = new Promise<void>((resolve) => {
-    release = resolve
-  })
-  await page.route(ANSWER_PUT, async (route) => {
-    if (route.request().method() !== 'PUT') return route.fallback()
-    await gate
-    return route.continue()
-  })
   const disabledOpacity = await page.evaluate(() => {
     const probe = document.createElement('div')
     probe.style.opacity = 'var(--opacity-disabled)'
@@ -305,51 +346,78 @@ test('[web-item-label-pictures/R5-S7] While the PUT is held the controls are dis
     probe.remove()
     return value
   })
+  // every control of the item is disabled while the request is held
+  const expectDisabled = async (controls: Locator) => {
+    for (const control of await controls.all()) {
+      await expect(control).toBeDisabled()
+      await expect(control).toHaveCSS('cursor', 'not-allowed')
+      await expect(control).toHaveCSS('opacity', disabledOpacity)
+    }
+  }
 
-  // Send in the pick item, then Enter in the input of picture 2 of the type item
+  // A right result by the button (the pick item): the button reads "Checking…", and after the
+  // request "Check" is gone and the result line has focus
+  let release = await holdPut(page)
   await send(page, 'en', 1)
   await expect(selects(page, 1).nth(0)).toBeDisabled()
-  for (const control of await selects(page, 1).all()) {
-    await expect(control).toBeDisabled()
-    await expect(control).toHaveCSS('cursor', 'not-allowed')
-    await expect(control).toHaveCSS('opacity', disabledOpacity)
-  }
+  await expectDisabled(selects(page, 1))
   await expect(selects(page, 1).nth(1).locator('option:checked')).toHaveText(
     'dog',
   )
-  await expect(
-    form(page, 1).getByRole('button', { name: /^Send/ }),
-  ).toContainText(en.studentLesson.sending)
+  await expect(form(page, 1).locator('button[type="submit"]')).toContainText(
+    en.studentLesson.checking,
+  )
   // one PUT only, held
   expect(bodies).toEqual([{ answer: ['cat', 'dog', 'Fox'] }])
   release()
   await expect(selects(page, 1).nth(0)).toBeEnabled()
-  await expect(sendButton(page, 'en', 1)).toBeFocused()
-  expect(bodies).toEqual([{ answer: ['cat', 'dog', 'Fox'] }])
+  await expect(
+    resultWord(page, en.studentLesson.result.correct, 1),
+  ).toBeVisible()
+  await expect(sendButton(page, 'en', 1)).toHaveCount(0)
+  await expect(resultLine(page, 1)).toBeFocused()
+  expect(bodies).toHaveLength(1)
 
-  // Enter in the second input: disabled while held, enabled again with focus back on it
-  await page.unroute(ANSWER_PUT)
-  let release2: () => void = () => undefined
-  const gate2 = new Promise<void>((resolve) => {
-    release2 = resolve
-  })
-  await page.route(ANSWER_PUT, async (route) => {
-    if (route.request().method() !== 'PUT') return route.fallback()
-    await gate2
-    return route.continue()
-  })
+  // A right result by Enter in an input (the type item): focus stays in the input
+  release = await holdPut(page)
   await inputs(page, 0).nth(1).focus()
   await page.keyboard.press('Enter')
-  for (const control of await inputs(page, 0).all()) {
-    await expect(control).toBeDisabled()
-    await expect(control).toHaveCSS('cursor', 'not-allowed')
-    await expect(control).toHaveCSS('opacity', disabledOpacity)
-  }
+  await expectDisabled(inputs(page, 0))
   await expect(inputs(page, 0).nth(1)).toHaveValue('dog')
-  release2()
+  release()
   await expect(inputs(page, 0).nth(1)).toBeEnabled()
+  await expect(
+    resultWord(page, en.studentLesson.result.correct, 0),
+  ).toBeVisible()
+  await expect(sendButton(page, 'en', 0)).toHaveCount(0)
   await expect(inputs(page, 0).nth(1)).toBeFocused()
   expect(bodies).toHaveLength(2)
+
+  // A wrong result by the button (the pick item, edited): focus is back on "Check"
+  await selects(page, 1).nth(2).selectOption({ label: 'bird' })
+  await expect(sendButton(page, 'en', 1)).toBeVisible()
+  release = await holdPut(page)
+  await send(page, 'en', 1)
+  await expect(selects(page, 1).nth(0)).toBeDisabled()
+  release()
+  await expect(selects(page, 1).nth(0)).toBeEnabled()
+  await expect(resultWord(page, en.studentLesson.result.wrong, 1)).toBeVisible()
+  await expect(sendButton(page, 'en', 1)).toBeFocused()
+  expect(bodies).toHaveLength(3)
+
+  // A wrong result by Enter (the type item, edited): focus is back on the input, "Check" shown
+  await inputs(page, 0).nth(2).fill('x')
+  await expect(sendButton(page, 'en', 0)).toBeVisible()
+  release = await holdPut(page)
+  await inputs(page, 0).nth(1).focus()
+  await page.keyboard.press('Enter')
+  await expectDisabled(inputs(page, 0))
+  release()
+  await expect(inputs(page, 0).nth(1)).toBeEnabled()
+  await expect(resultWord(page, en.studentLesson.result.wrong, 0)).toBeVisible()
+  await expect(sendButton(page, 'en', 0)).toBeVisible()
+  await expect(inputs(page, 0).nth(1)).toBeFocused()
+  expect(bodies).toHaveLength(4)
 })
 
 // 12 pictures with labels of 100 letters, one with no space.
@@ -359,7 +427,7 @@ const longLabels = Array.from({ length: 12 }, (_, at) =>
 
 for (const width of [360, 320]) {
   for (const lang of ['en', 'ru'] as const) {
-    test(`[web-item-label-pictures/R5-S9] The messages and Send fit a phone at ${width} px in ${lang}`, async ({
+    test(`[web-item-label-pictures/R5-S9] The messages and Check fit a phone at ${width} px in ${lang}`, async ({
       page,
       playwright,
       baseURL,
@@ -431,7 +499,7 @@ for (const width of [360, 320]) {
           messageBox.y + 0.5,
         )
 
-        // and Send is full width and not hidden when focused
+        // and Check is full width and not hidden when focused
         const button = sendButton(page, lang, at)
         await button.focus()
         await expect.poll(() => notHidden(button)).toBe(true)
@@ -493,14 +561,13 @@ async function place(
   await page.keyboard.press('Space')
 }
 
-test('[web-item-label-pictures/R6-S7] A drag answer is placed by keyboard, sent and read back after two reloads, a refused Send marks the group', async ({
+test('[web-item-label-pictures/R6-S7] A drag answer is placed by keyboard, sent and read back after two reloads, an edit after the right result brings Check back, a refused Check marks the group', async ({
   page,
   playwright,
   baseURL,
 }) => {
   test.skip(phone, 'desktop-chromium only')
   const seeded = await seed(page, playwright, baseURL, [
-    item('drag', cat3, ['bird']),
     item('drag', cat3, ['bird']),
   ])
   await openLesson(page, seeded)
@@ -512,10 +579,12 @@ test('[web-item-label-pictures/R6-S7] A drag answer is placed by keyboard, sent 
   await send(page)
   await expect(resultWord(page, en.studentLesson.result.correct)).toBeVisible()
   expect(bodies).toEqual([{ answer: ['cat', 'dog', 'Fox'] }])
+  // a right result has no "Check"
+  await expect(sendButton(page)).toHaveCount(0)
 
   for (const reload of [1, 2]) {
     await page.reload()
-    await expect(sendButton(page).first()).toBeVisible()
+    await expect(answerAgain(page)).toBeVisible()
     await settle(page)
     for (const [at, text] of cat3.entries()) {
       await expect(placedOn(page, text, at + 1)).toBeVisible()
@@ -525,37 +594,42 @@ test('[web-item-label-pictures/R6-S7] A drag answer is placed by keyboard, sent 
     await expect(
       resultWord(page, en.studentLesson.result.correct),
     ).toBeVisible()
+    await expect(sendButton(page)).toHaveCount(0)
     expect(reload).toBeGreaterThan(0)
   }
   expect(bodies).toHaveLength(1)
 
-  // the second item: Send with only "cat" placed marks pictures 2 and 3 and sends nothing
-  await place(page, 'cat', 1, 'en', 1)
-  await send(page, 'en', 1)
-  await expect(cellGroup(page, 2, 'en', 1)).toBeFocused()
-  await expect(cellGroup(page, 2, 'en', 1)).toHaveAttribute(
-    'aria-invalid',
-    'true',
-  )
-  await expect(cellGroup(page, 3, 'en', 1)).toHaveAttribute(
-    'aria-invalid',
-    'true',
-  )
-  await expect(cellGroup(page, 1, 'en', 1)).not.toHaveAttribute(
-    'aria-invalid',
-    /.*/,
-  )
+  // taking "Fox" back brings "Check" back and marks the result as the previous answer;
+  // placing it again hides both with no request
+  await placedOn(page, 'Fox', 3).click()
+  await expect(sendButton(page)).toBeVisible()
+  await expect(previous(page)).toBeVisible()
+  await place(page, 'Fox', 3)
+  await expect(sendButton(page)).toHaveCount(0)
+  await expect(previous(page)).toHaveCount(0)
+  expect(bodies).toHaveLength(1)
+
+  // "dog" and "Fox" taken back, "Check" with only "cat" placed marks pictures 2 and 3 and
+  // sends nothing
+  await placedOn(page, 'dog', 2).click()
+  await placedOn(page, 'Fox', 3).click()
+  await send(page)
+  await expect(cellGroup(page, 2)).toBeFocused()
+  await expect(cellGroup(page, 2)).toHaveAttribute('aria-invalid', 'true')
+  await expect(cellGroup(page, 3)).toHaveAttribute('aria-invalid', 'true')
+  await expect(cellGroup(page, 1)).not.toHaveAttribute('aria-invalid', /.*/)
   await expect(
-    form(page, 1).getByText(en.items.labelPictures.unitErrors.REQUIRED),
+    form(page).getByText(en.items.labelPictures.unitErrors.REQUIRED),
   ).toHaveCount(2)
   expect(bodies).toHaveLength(1)
 
-  // placing the wrong "bird" on picture 3 (and "dog" on 2) and sending reads "Not correct"
-  await place(page, 'dog', 2, 'en', 1)
-  await place(page, 'bird', 3, 'en', 1)
-  await send(page, 'en', 1)
-  await expect(resultWord(page, en.studentLesson.result.wrong, 1)).toBeVisible()
+  // placing the wrong "bird" on picture 3 (and "dog" on 2) and pressing "Check" reads "Not correct"
+  await place(page, 'dog', 2)
+  await place(page, 'bird', 3)
+  await send(page)
+  await expect(resultWord(page, en.studentLesson.result.wrong)).toBeVisible()
   expect(bodies.at(-1)).toEqual({ answer: ['cat', 'dog', 'bird'] })
+  await expect(previous(page)).toHaveCount(0)
 })
 
 test('[web-item-label-pictures/R6-S4] A stubbed 400 at answer[1] marks picture 2 and a 400 at the answer is the banner, drag', async ({
@@ -599,29 +673,17 @@ test('[web-item-label-pictures/R6-S4] A stubbed 400 at answer[1] marks picture 2
   await expect(form(page).locator('[aria-invalid="true"]')).toHaveCount(0)
 })
 
-test('[web-item-label-pictures/R6-S5] While the PUT is held every drag control is disabled, the selection is kept and focus comes back to Send', async ({
+test('[web-item-label-pictures/R6-S5] While the PUT is held every drag control is disabled, the selection is kept and focus comes back as R4-S26 says after a right and after a wrong result', async ({
   page,
   playwright,
   baseURL,
 }) => {
   const seeded = await seed(page, playwright, baseURL, [
     item('drag', cat3, ['bird', 'cow']),
+    item('drag', cat3, ['bird', 'cow']),
   ])
   await openLesson(page, seeded)
   const bodies = sentBodies(page)
-  await place(page, 'cat', 1)
-  await place(page, 'dog', 2)
-  await place(page, 'Fox', 3)
-  await bankLabel(page, 'cow').click()
-  let release: () => void = () => undefined
-  const gate = new Promise<void>((resolve) => {
-    release = resolve
-  })
-  await page.route(ANSWER_PUT, async (route) => {
-    if (route.request().method() !== 'PUT') return route.fallback()
-    await gate
-    return route.continue()
-  })
   const disabledOpacity = await page.evaluate(() => {
     const probe = document.createElement('div')
     probe.style.opacity = 'var(--opacity-disabled)'
@@ -630,27 +692,59 @@ test('[web-item-label-pictures/R6-S5] While the PUT is held every drag control i
     probe.remove()
     return value
   })
-  await send(page)
-  const buttons = form(page)
-    .locator('button')
-    .filter({
-      hasNot: page.locator('[type="submit"]'),
-    })
-  await expect(placedOn(page, 'cat', 1)).toBeDisabled()
-  for (const control of await buttons.all()) {
-    if ((await control.getAttribute('type')) === 'submit') continue
-    await expect(control).toBeDisabled()
-    await expect(control).toHaveCSS('cursor', 'not-allowed')
-    await expect(control).toHaveCSS('opacity', disabledOpacity)
+
+  // the first item is right, the second wrong ("bird" on picture 3); "cow" is selected
+  for (const [at, last] of [
+    [0, 'Fox'],
+    [1, 'bird'],
+  ] as const) {
+    await place(page, 'cat', 1, 'en', at)
+    await place(page, 'dog', 2, 'en', at)
+    await place(page, last, 3, 'en', at)
+    await bankLabel(page, 'cow', 'en', at).click()
+    const release = await holdPut(page)
+    await send(page, 'en', at)
+    const buttons = form(page, at)
+      .locator('button')
+      .filter({ hasNot: page.locator('[type="submit"]') })
+    await expect(placedOn(page, 'cat', 1, 'en', at)).toBeDisabled()
+    for (const control of await buttons.all()) {
+      await expect(control).toBeDisabled()
+      await expect(control).toHaveCSS('cursor', 'not-allowed')
+      await expect(control).toHaveCSS('opacity', disabledOpacity)
+    }
+    await expect(form(page, at).locator('button[type="submit"]')).toContainText(
+      en.studentLesson.checking,
+    )
+    await expect(bankLabel(page, 'cow', 'en', at)).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    await expect(placedOn(page, 'dog', 2, 'en', at)).toBeVisible()
+    expect(bodies).toHaveLength(at + 1)
+    expect(bodies[at]).toEqual({ answer: ['cat', 'dog', last] })
+    release()
+    await expect(placedOn(page, 'cat', 1, 'en', at)).toBeEnabled()
+    if (at === 0) {
+      // a right result: "Check" is gone and the result line has focus
+      await expect(
+        resultWord(page, en.studentLesson.result.correct, at),
+      ).toBeVisible()
+      await expect(sendButton(page, 'en', at)).toHaveCount(0)
+      await expect(resultLine(page, at)).toBeFocused()
+    } else {
+      // a wrong result: "Check" is back with focus
+      await expect(
+        resultWord(page, en.studentLesson.result.wrong, at),
+      ).toBeVisible()
+      await expect(sendButton(page, 'en', at)).toBeFocused()
+    }
+    await expect(bankLabel(page, 'cow', 'en', at)).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(bodies).toHaveLength(at + 1)
   }
-  await expect(bankLabel(page, 'cow')).toHaveAttribute('aria-pressed', 'true')
-  await expect(placedOn(page, 'dog', 2)).toBeVisible()
-  expect(bodies).toEqual([{ answer: ['cat', 'dog', 'Fox'] }])
-  release()
-  await expect(placedOn(page, 'cat', 1)).toBeEnabled()
-  await expect(sendButton(page)).toBeFocused()
-  await expect(bankLabel(page, 'cow')).toHaveAttribute('aria-pressed', 'true')
-  expect(bodies).toHaveLength(1)
 })
 
 for (const width of [360, 320]) {
@@ -728,7 +822,7 @@ for (const width of [360, 320]) {
       await expect(bank(page, lang).locator(':focus')).toHaveCount(1)
       await expectNoSideScroll(page, `${width} ${lang} placed`)
 
-      // "Send" is full width and not hidden when focused
+      // "Check" is full width and not hidden when focused
       const button = sendButton(page, lang)
       await button.focus()
       await expect.poll(() => notHidden(button)).toBe(true)
@@ -817,7 +911,7 @@ const ROWS_WRONG = [
   'Not correctPicture 3Your label: birdRight answer: Fox',
 ]
 
-test('[web-item-label-pictures/R7-S5] A reload shows the stored labels in every mode and the result, twice, and a Send without a change sends the stored answer', async ({
+test('[web-item-label-pictures/R7-S5] A reload shows the stored labels in every mode and the result, twice, and a Check without a change sends the stored answer, a stored right answer has no Check', async ({
   page,
   playwright,
   baseURL,
@@ -827,11 +921,14 @@ test('[web-item-label-pictures/R7-S5] A reload shows the stored labels in every 
     item('pick', cat3, ['bird']),
     item('drag', cat3, ['bird']),
     item('type', cat3),
+    item('type', cat3),
   ])
   const ids = seeded.lessons[0].itemIds
   for (const at of [0, 1, 2]) {
     await putAnswer(page, seeded, 0, ids[at], ['cat', 'dog', 'bird'])
   }
+  // the fifth item holds a right answer
+  await putAnswer(page, seeded, 0, ids[4], cat3)
   await openLesson(page, seeded)
   const bodies = sentBodies(page)
 
@@ -868,10 +965,20 @@ test('[web-item-label-pictures/R7-S5] A reload shows the stored labels in every 
       await expect(box).toHaveValue('')
     await expect(rowsList(page, 'en', 3)).toHaveCount(0)
     await expect(resultBlock(form(page, 3))).toHaveCount(0)
+    // the stored right answer shows no "Check", and "Answer again" is its only control after the rows
+    await expect(
+      resultWord(page, en.studentLesson.result.correct, 4),
+    ).toBeVisible()
+    await expect(sendButton(page, 'en', 4)).toHaveCount(0)
+    await expect(answerAgain(page, 4)).toBeVisible()
+    // and "Check" stays on the wrong ones
+    for (const at of [0, 1, 2]) {
+      await expect(sendButton(page, 'en', at)).toBeVisible()
+    }
   }
   expect(bodies).toEqual([])
 
-  // "Send" without a change sends the stored answer again, once
+  // "Check" without a change sends the stored answer again, once
   await send(page, 'en', 0)
   await expect.poll(() => bodies.length).toBe(1)
   expect(bodies[0]).toEqual({ answer: ['cat', 'dog', 'bird'] })
@@ -912,9 +1019,13 @@ test('[web-item-label-pictures/R7-S6] After the teacher edits the item the note 
     await expect(
       resultWord(page, en.studentLesson.result.correct, at),
     ).toBeVisible()
+    // the mount report changes the value with no student edit: only the note stands
+    await expect(previous(page, at)).toHaveCount(0)
+    // a changed item keeps "Check" (web-student-content R4-S23)
+    await expect(sendButton(page, 'en', at)).toBeVisible()
   }
 
-  // pick: picture 2 shows "Choose", the others keep their labels, and Send marks picture 2
+  // pick: picture 2 shows "Choose", the others keep their labels, and Check marks picture 2
   await expect(selects(page, 0).nth(1).locator('option:checked')).toHaveText(
     en.items.labelPictures.view.choose,
   )
@@ -944,7 +1055,7 @@ test('[web-item-label-pictures/R7-S6] After the teacher edits the item the note 
   )
   expect(bodies).toEqual([])
 
-  // type: the picture was removed, the answer is cut to two, and the next Send is accepted
+  // type: the picture was removed, the answer is cut to two, and the next Check is accepted
   await expect(inputs(page, 2)).toHaveCount(2)
   await send(page, 'en', 2)
   await expect.poll(() => bodies.length).toBe(1)
@@ -953,6 +1064,9 @@ test('[web-item-label-pictures/R7-S6] After the teacher edits the item the note 
     form(page, 2).getByText(en.studentLesson.itemChanged),
   ).toHaveCount(0)
   await expect(rowsList(page, 'en', 2).getByRole('listitem')).toHaveCount(2)
+  // the cut answer is right: no "Check" and no previous-answer line
+  await expect(sendButton(page, 'en', 2)).toHaveCount(0)
+  await expect(previous(page, 2)).toHaveCount(0)
 })
 
 test("[web-item-label-pictures/R7-S7] The teacher's results page shows the same rows with no View, in Russian, against the real backend", async ({
