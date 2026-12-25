@@ -2,7 +2,7 @@
 
 ## Clarifications
 
-Unattended run. The engineer delegated the gates and the questions of this issue to the main agent. Decision 1 is the engineer's own. Decisions 2-28 are **decided by the main agent on the engineer's delegation** (20-28 answer the spec critic's findings F1-F9), and so are O1-O27 (taken by the orchestrator in the same run). On a conflict O wins over the research reports, and the numbered decisions win over O. D15 is widened by R33 (still at most 4 ADDED).
+Unattended run. The engineer delegated the gates and the questions of this issue to the main agent. Decision 1 is the engineer's own. Decisions 2-29 are **decided by the main agent on the engineer's delegation** (20-29 answer the spec critic's findings F1-F11), and so are O1-O27 (taken by the orchestrator in the same run). On a conflict O wins over the research reports, and the numbered decisions win over O. D15 is widened by R33 (still at most 4 ADDED).
 
 ### Engineer must look
 
@@ -44,6 +44,7 @@ Unattended run. The engineer delegated the gates and the questions of this issue
 26. (F7) The generic failure stays under its field with the field's normal error look (see "Engineer must look").
 27. (F8) The `Select` stretches to the field column like the other fields; the shot list gains a third full screen (`ru`) and crops of the "Saved" note, the untouched empty section and the gone state.
 28. (F9) The existing tests and the new e2e file are their own task group. The listed existing tests are red between that group and the one before it, and the change is pushed for review only after both.
+29. (F10, F11, round 2) `ui/ItemRows.test.tsx` also passes the required settings prop. A saved value replaces the typed one only when the typed one is exactly what it was at the press, so blanks typed while a removal is being saved stay (O4). Both gaps came from the fixes of F1 and F4, so they were fixed here and no issue was filed.
 
 - **O1.** One press sends the changed fields one after the other, the limit first, then the hint, under the page's one item guard (`items.hold()`), held until the last answer (and list read) is done. Not in parallel: each answer carries the whole item.
 - **O2.** After a failure of the first field the second is still sent, except after 401 (session flow) and 404 (item gone), and except when the item was left or the page is over (O6).

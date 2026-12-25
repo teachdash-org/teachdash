@@ -6,7 +6,7 @@ Frontend only: no "Failing tests" section and no test review task. Each task gro
 
 - [ ] 1.1 `Item.hint` and `Item.maxAttempts` in `api/items.ts` with `setItemHint` and `setItemAttempts`, two nulls on the draft item of `LessonPage.tsx`, in `valid` of `api/items.test.ts` and in the five `Item` factories (design decision 1). Verify: api tests of the paths, bodies, `DELETE` and malformed values; `tsc` passes.
 - [ ] 1.2 `autoChecked?: true` on its own line in `items/registry.ts` and in the ten entries (design decision 2). Verify: a Vitest test that the flagged codes are exactly the ten names.
-- [ ] 1.3 `useItemSettings` (design decisions 3 and 4). Verify: hook tests of clean and dirty following, typed blanks staying when the listed value does not differ from the base, the blank and CRLF comparison, `unknown`, `drop`, another item.
+- [ ] 1.3 `useItemSettings` (design decisions 3 and 4). Verify: hook tests of clean and dirty following, typed blanks staying when the listed value does not differ from the base, blanks typed while a removal is being saved staying, the blank and CRLF comparison, `unknown`, `drop`, another item.
 
 ## 2. The form, saving and errors (frontend)
 
