@@ -70,7 +70,7 @@ or updated, never run by an agent.
 - [ ] 7.1 `scripts/full-build` is green, with the scenario coverage check, before the code gate
   request; once more after a fix round that changed code.
 - [ ] 7.2 A fresh `reviewer` checks the diff of the existing tests against their scenarios (D18).
-- [ ] 7.3 Capture the final shots of every state in design.md "Shot list" by `.agents/zshots.md`.
+- [x] 7.3 Capture the final shots of every state in design.md "Shot list" by `.agents/zshots.md`.
 - [ ] 7.4 Write the live-check block for the PR from design.md "Live-check items" and "Engineer
   must look".
 
