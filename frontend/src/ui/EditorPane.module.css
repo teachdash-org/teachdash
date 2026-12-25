@@ -182,10 +182,14 @@
   line-height: var(--line-height-small);
 }
 
-/* A flex row, so the badge is as wide as its words. */
+/* A flex row, so the badge is as wide as its words. Without a badge it is as tall as a badge
+   of one line (its text line and its block padding), so what stands below does not move. */
 .hiddenBadge {
   display: flex;
   min-inline-size: 0;
+  min-block-size: calc(
+    var(--text-small) * var(--line-height-small) + 2 * var(--space-adjacent)
+  );
 }
 
 /* "How students see it": the heading (on phones the type's name above it), then the box. */

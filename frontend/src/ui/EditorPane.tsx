@@ -156,10 +156,14 @@ function EditorHead({
   phone,
   headingRef,
   draft,
+  badgeLine,
   hidden,
 }: {
   item: Item
-  // The badge "Hidden from students" under the position line.
+  // The line of the badge under the position line: a saved item that is not gone keeps it
+  // free while it has no badge, so nothing below moves when the badge comes or goes.
+  badgeLine: boolean
+  // The badge "Hidden from students" on that line.
   hidden: boolean
   partTitle: string
   position: number
@@ -240,11 +244,13 @@ function EditorHead({
                   part: partTitle,
                 })}
           </p>
-          {hidden ? (
+          {badgeLine ? (
             <div className={styles.hiddenBadge}>
-              <StatusBadge tone="neutral" wrapLabelOnNarrow>
-                {t('items.hidden.label')}
-              </StatusBadge>
+              {hidden ? (
+                <StatusBadge tone="neutral" wrapLabelOnNarrow>
+                  {t('items.hidden.label')}
+                </StatusBadge>
+              ) : null}
             </div>
           ) : null}
         </div>
@@ -680,6 +686,9 @@ export function EditorPane({
     view.kind === 'item' ? entryFor(view.item.type, types) : undefined
   // The marker of an item hidden from students; an item that is gone has none.
   const hidden = view.kind === 'item' && view.item.teacherOnly && !view.gone
+  // A saved item that is not gone: it has the checkbox and the line of the badge.
+  const saved =
+    view.kind === 'item' && view.draftNumber === undefined && !view.gone
   // The field that lost the focus because the window or the tab did: when it gets the focus
   // back the page stays where the teacher left it. It is recorded when the window blurs, while
   // the field still holds the focus: `document.hasFocus()` inside the field's own blur differs
@@ -761,11 +770,12 @@ export function EditorPane({
               phone={phone}
               headingRef={headingRef}
               draft={view.draftNumber !== undefined}
+              badgeLine={saved}
               hidden={hidden}
             />
             {/* The last row of the head, outside the item form: in no Save and no unsaved
                 comparison. A draft and an item that is gone have none. */}
-            {view.draftNumber === undefined && !view.gone ? (
+            {saved ? (
               <div className={styles.hiddenSwitch}>
                 <Choice
                   type="checkbox"

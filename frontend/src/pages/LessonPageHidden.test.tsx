@@ -1197,6 +1197,31 @@ test.each([false, true])(
   },
 )
 
+test('[web-content-items/R23-S17] The items list answers 404 after a failure and the part stays', async () => {
+  // given a selected item whose call answers 500 and whose items list answers 404, while the
+  // parts list still holds the part
+  stored.p1 = [theory('a', 'Alpha')]
+  routes[hideKey('PUT', 'a')] = serverError
+  await openItem('a')
+  routes[itemsKey('p1')] = () => problem(404, 'NOT_FOUND')
+
+  // when the teacher presses the checkbox
+  fireEvent.click(box())
+  await within(partSection('p1')).findByText(en.items.loadFailed)
+
+  // then the box returns, with the alert under it, and the rows stay under their alert
+  await waitFor(() => expect(saving()).toBeNull())
+  expect(box().checked).toBe(false)
+  expectAlert(en.errors.generic)
+  expectMarked('a', false)
+  expectNothingAnnounced()
+  expect(
+    within(partSection('p1'))
+      .getByRole('alert')
+      .compareDocumentPosition(itemRow('a')) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
+})
+
 test.each(['unsaved', 'saved', 'last rows', 'part gone'] as const)(
   '[web-content-items/R23-S18] The list after a failure no longer holds the item: %s',
   async (run) => {
@@ -1593,38 +1618,44 @@ test.each(['left the page', 'lesson not found'] as const)(
   },
 )
 
-test('[web-content-items/R23-S28] A list that arrives on the lesson not-found page changes nothing', async () => {
-  // given the PUT of an item answered 500 and the items list after it held, with a "Try
-  // again" of the parts list that will answer 404
-  stored.p1 = [theory('a', 'Alpha')]
-  routes[hideKey('PUT', 'a')] = serverError
-  await openItem('a')
-  const retried = held(() => problem(404, 'NOT_FOUND'))
-  routes[`PATCH ${PARTS}/p1/position`] = () => json(row('p1', 'Vocabulary', 2))
-  routes[`GET ${PARTS}`] = serverError
-  fireEvent.click(
-    within(main()).getByRole('button', { name: 'Down: Vocabulary' }),
-  )
-  const again = await within(main()).findByRole('button', {
-    name: en.ui.tryAgain,
-  })
-  routes[`GET ${PARTS}`] = retried.route
-  fireEvent.click(again)
-  const list = held(() => json([]))
-  routes[itemsKey('p1')] = list.route
-  const before = reads()
-  fireEvent.click(box())
-  await waitFor(() => expect(reads()).toBe(before + 1))
+test.each(['without the item', 'with the item hidden'] as const)(
+  '[web-content-items/R23-S28] A list that arrives on the lesson not-found page changes nothing: %s',
+  async (run) => {
+    // given the PUT of an item answered 500 and the items list after it held, with a "Try
+    // again" of the parts list that will answer 404
+    stored.p1 = [theory('a', 'Alpha')]
+    routes[hideKey('PUT', 'a')] = serverError
+    await openItem('a')
+    const retried = held(() => problem(404, 'NOT_FOUND'))
+    routes[`PATCH ${PARTS}/p1/position`] = () =>
+      json(row('p1', 'Vocabulary', 2))
+    routes[`GET ${PARTS}`] = serverError
+    fireEvent.click(
+      within(main()).getByRole('button', { name: 'Down: Vocabulary' }),
+    )
+    const again = await within(main()).findByRole('button', {
+      name: en.ui.tryAgain,
+    })
+    routes[`GET ${PARTS}`] = retried.route
+    fireEvent.click(again)
+    const listed =
+      run === 'without the item' ? [] : [theory('a', 'Alpha', true)]
+    const list = held(() => json(listed))
+    routes[itemsKey('p1')] = list.route
+    const before = reads()
+    fireEvent.click(box())
+    await waitFor(() => expect(reads()).toBe(before + 1))
 
-  // when the lesson is shown as not found and then a list without the item arrives
-  await retried.release()
-  await screen.findByText(en.parts.lessonNotFound)
-  await waitForFocus(screen.getByRole('heading', { level: 1 }))
-  await list.release()
-  await act(async () => {})
+    // when the lesson is shown as not found and then the list arrives
+    await retried.release()
+    await screen.findByText(en.parts.lessonNotFound)
+    await waitForFocus(screen.getByRole('heading', { level: 1 }))
+    await list.release()
+    await act(async () => {})
 
-  // then the address keeps the item and nothing is announced
-  expect(address.search).toBe('?item=a')
-  expect(screen.getByText(en.parts.lessonNotFound)).toBeTruthy()
-  expectNothingAnnounced()
-})
+    // then the address keeps the item and nothing is announced
+    expect(address.search).toBe('?item=a')
+    expect(screen.getByText(en.parts.lessonNotFound)).toBeTruthy()
+    expectNothingAnnounced()
+  },
+)

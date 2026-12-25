@@ -410,6 +410,125 @@ test('[web-content-items/R24-S1] Every string is in Russian', async ({
   )
 })
 
+// The title of the editor head: the parts of the outline have headings of the same level.
+const editorHeading = (page: Page) => page.locator('#item-editor-heading')
+
+// Where the checkbox stands: on the page, and under the top of the head's title, which a
+// scroll of the page does not change.
+async function checkboxPlace(page: Page, copy: typeof en) {
+  const box = await rectOf(checkbox(page, copy))
+  const title = await rectOf(editorHeading(page))
+  return {
+    x: box.x,
+    y: box.y,
+    fromTitle: box.y - title.y,
+    width: box.width,
+    height: box.height,
+  }
+}
+
+async function expectSamePlace(
+  page: Page,
+  copy: typeof en,
+  before: Awaited<ReturnType<typeof checkboxPlace>>,
+  where: string,
+) {
+  const now = await checkboxPlace(page, copy)
+  for (const key of Object.keys(before) as (keyof typeof before)[]) {
+    expect(
+      Math.abs(now[key] - before[key]),
+      `${where}: ${key}`,
+    ).toBeLessThanOrEqual(0.5)
+  }
+}
+
+for (const [code, copy] of [
+  ['en', en],
+  ['ru', ru],
+] as const) {
+  test(`[web-content-items/R23-S4] The checkbox stays where it is when the badge comes and goes (${code})`, async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    // given a saved item that is not hidden
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const [lesson] = await seed(page, playwright, baseURL, [
+      [[{ item: theory('Hello, Anna') }]],
+    ])
+    const [id] = lesson.ids
+    if (code === 'ru') await chooseLanguage(page, 'ru')
+
+    for (const width of [1280, 1024, 360, 320]) {
+      await page.setViewportSize({ width, height: 800 })
+      await page.goto(`${lesson.url}?item=${id}`)
+      await expect(checkbox(page, copy)).not.toBeChecked()
+      await expect(headBadge(page, copy)).toHaveCount(0)
+      const before = await checkboxPlace(page, copy)
+
+      // when the box is ticked and then unticked, each answer held
+      for (const [hidden, sentence] of [
+        [true, copy.items.hidden.done],
+        [false, copy.items.hidden.undone],
+      ] as const) {
+        const where = `${hidden ? 'tick' : 'untick'} at ${width}`
+        const held = await holdHide(page)
+        await checkbox(page, copy).click()
+        await expect(saving(page, copy)).toBeVisible()
+        // then the box has not moved, while saving and after the answer
+        await expectSamePlace(page, copy, before, `${where}, saving`)
+        held.release()
+        await held.stop()
+        await expect(said(page, sentence)).toHaveCount(1)
+        await expect(saving(page, copy)).toHaveCount(0)
+        await expect(headBadge(page, copy)).toHaveCount(hidden ? 1 : 0)
+        await expectSamePlace(page, copy, before, `${where}, answered`)
+        if (!hidden) continue
+        // and the badge is on one line: a second one would move the box
+        const lines = await headBadge(page, copy).evaluate(
+          (leaf) =>
+            leaf.getBoundingClientRect().height /
+            parseFloat(getComputedStyle(leaf).lineHeight),
+        )
+        expect(Math.round(lines), `badge lines at ${width}`).toBe(1)
+      }
+    }
+  })
+}
+
+test('[web-content-items/R23-S2] The head of a draft keeps no line for the badge', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  // given a saved item that is not hidden: its title, position line and the badge's line
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const [lesson] = await seed(page, playwright, baseURL, [
+    [[{ item: theory('Hello, Anna') }]],
+  ])
+  const [id] = lesson.ids
+  await page.goto(`${lesson.url}?item=${id}`)
+  await expect(checkbox(page)).not.toBeChecked()
+  const lines = editorHeading(page).locator('xpath=../*')
+  await expect(lines).toHaveCount(3)
+
+  // when the teacher starts a new video, which is a draft until its first Save
+  await page
+    .getByRole('main')
+    .getByRole('button', { name: en.items.add })
+    .first()
+    .click()
+  await page
+    .getByRole('list', { name: en.items.picker.label })
+    .getByRole('button', { name: /^Video/ })
+    .click()
+  await expect(page).toHaveURL(/\?item=new$/)
+
+  // then the draft's head holds the title and the position line only
+  await expect(checkbox(page)).toHaveCount(0)
+  await expect(lines).toHaveCount(2)
+})
+
 // The head's badge and every row's badge are shown in full inside their head or row, their
 // words on one line unless they do not fit.
 async function expectBadgesInFull(page: Page, words: string, where: string) {
