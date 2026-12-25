@@ -17,13 +17,13 @@ Unattended run. The owner's decisions are in #1119, "Decisions", and in the answ
 - D5. Vitest runs in its pool `vmForks`, which needs half of the processor time. The 4 files that check errors created by Node keep the old pool (design.md). Only `vite.config.ts` changes.
 - D6. The coverage check stays in the full build. It gets faster by reading the backend test names once, instead of one search of the whole test folder per scenario. What it accepts does not change.
 - D7. Vitest runs in CI in 3 shards; lint, format and build have a job of their own; the checks of the workflow scripts leave the `coverage` job for their own. The backend keeps 3 shards if every job stays under 5 minutes with D3, else it gets a fourth.
-- D8. E2e on `main`: 3 shards for `desktop-chromium`, 2 for `phone-chrome`, 5 for `phone-safari`, 10 jobs. The free plan runs 20 jobs at once. E2e starts after the other jobs of the run, also when they failed, so one PR run always fits beside it.
+- D8. E2e on `main`: 3 shards for `desktop-chromium`, 2 for `phone-chrome`, 5 for `phone-safari`, 10 jobs. The free plan runs 20 jobs at once. E2e starts after the other jobs of the run, also when they failed, so a PR run fits beside it.
 - D9. `items.spec.ts` is not split. It takes 3 minutes in its slowest project; its length is no problem for the shards.
 - D10. `main-red` reads the JSON reports of Vitest and Playwright from artifacts of the run. The issue is named by the path of the file and the test title. A failed file is named by its path; a job with no readable report, or with errors outside tests, by job and step, as today.
 - D11. Limit: if more than 10 different tests of one kind (backend, Vitest, e2e) fail in a run, the failed jobs of that kind get one issue each, with the first 10 names in it.
 - D12. Red `main` issues are picked up by the main agent of an unattended run whose queue holds a PR of the listed range, before its next queue item (the default of #1119, with the main agent in place of the orchestrator, which has ended by then).
 - D13. The `test-runner` role stays and says that only the engineer starts it. `workflow_dispatch` stays for the engineer. 
-- D14. A slice checks its changed files with two new npm scripts, `lint:files` and `format:files`, so that one narrow permission entry covers each.
+- D14. A slice checks, formats and tests its own files with `scripts/frontend-files`, which accepts only file paths. So the permission entry allows no option of ESLint, Prettier or Vitest.
 
 ## Why
 
@@ -31,7 +31,7 @@ Every change runs the full Vitest and the full 3-project Playwright suite on the
 
 ## What Changes
 
-- `scripts/full-build`; faster backend test JVMs; the Vitest pool; a faster coverage check.
+- `scripts/full-build`, `scripts/frontend-files`; faster backend test JVMs; the Vitest pool; a faster coverage check.
 - `.github/workflows/ci.yml`: the shards and jobs of D7 and D8, JSON reports for `main-red`.
 - `scripts/flow/main-red`: one issue per failed Vitest and e2e test, with projects, error, run link and the PRs merged since the last green run of `main`; the limit.
 - `openspec/workflow.md`, `openspec/config.yaml`, `.agents/orchestrator.md`, `.agents/delegated-mode.md`, `.agents/roles/`, `README.md`: agents run no e2e; a slice runs only its own tests and checks its changed files; the full build runs before the code gate request and once after a fix round that changed code.

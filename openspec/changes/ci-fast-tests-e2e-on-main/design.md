@@ -17,7 +17,9 @@ UI design: none, no product code changes.
 - ESLint and Prettier use a cache in `frontend/node_modules/.cache/`, keyed by file content. No ESLint rule in use looks at another file, so a cached result is as good as a new one. CI runs both without a cache.
 - Gradle skips the backend tests when nothing they depend on changed, so a frontend change pays only for the frontend.
 - An interrupt stops the three groups it started, and nothing else.
-- Queue: the script takes a `flock` on `${TMPDIR:-/tmp}/teachdash-full-build.lock` before it starts anything. If another build holds it, it prints `waiting for the full build of <folder>` once and waits. The kernel drops the lock when the script ends in any way, a kill included, so there is no stale lock to clean up. The child processes do not inherit the lock, or the Gradle daemon would keep it. macOS has no `flock` command; one line of `python3` takes it on a file descriptor of the script.
+- Queue: the script takes a `flock` on `/tmp/teachdash-full-build-<user id>.lock` before it starts anything. The path does not use `TMPDIR`, which differs between tools. If another build holds it, it prints `waiting for the full build of <folder>` once and waits. The kernel drops the lock when the script ends in any way, so there is no stale lock to clean up. The child processes do not inherit the lock, or the Gradle daemon would keep it. macOS has no `flock` command; one line of `python3` takes it on a file descriptor of the script.
+- INT and TERM stop the child processes before the script ends. A `kill -9` of the script alone cannot do that: its children then run on while the next build may start. That is accepted; the worst result is a slow or red build.
+- With the queue a build can take 10 minutes or more, longer than the command limit of some tools. The rules say: start it in the background, wait for its end without a `sleep` loop, and never start a second one because the first is waiting.
 
 ### Why the backend was slow
 
@@ -79,13 +81,13 @@ Expected: a frontend change about 2:00, a backend change about 3:30. A build aft
 
 - `ci-ok` needs all of them. An e2e job that is skipped on a pull request stays accepted; on any other event it must succeed.
 - `e2e` has `needs` on the other jobs and `if: ${{ !cancelled() && github.event_name != 'pull_request' }}`, so a failed unit test does not hide an e2e break. `main` waits about 5 minutes longer for e2e; nobody waits for that run.
-- Jobs at once: 10 on a PR (11 with a fourth backend shard) and 10 for e2e on `main`. GitHub's free plan allows 20, so one PR run always fits beside an e2e run. With two PR runs at the same time some jobs wait until others end; without `needs` one `main` run alone would take all 20.
+- Jobs at once: 10 on a PR (11 with a fourth backend shard) and 10 for e2e on `main`. GitHub's free plan allows 20, so a PR run of 10 fits beside an e2e run; with a fourth backend shard its last job waits for the first one to end. With two PR runs at the same time some jobs wait until others end; without `needs` one `main` run alone would take all 20.
 - Expected Playwright step, from run 51813971059: `desktop-chromium` 21.6 minutes over 3 shards, `phone-chrome` 18.3 over 2, `phone-safari` 32.7 over 5: about 7, 9 and 7 minutes each.
 - `main` has no required check by the name of a job other than `ci-ok`; checked before the job names change.
 
 ### Reports
 
-- Vitest shards run with `--reporter=default --reporter=json`, Playwright gets a `json` reporter in `playwright.config.ts` when `CI` is set. Both write `frontend/test-results/test-report.json`, in a folder that git and Prettier ignore.
+- Vitest shards run with `--reporter=default --reporter=json --outputFile.json=test-results/test-report.json`, Playwright gets a `json` reporter in `playwright.config.ts` when `CI` is set. Both write `frontend/test-results/test-report.json`, in a folder that git and Prettier ignore.
 - Every Vitest and e2e job uploads its report, green or red, kept 7 days: the reports also give the time per file for later shard changes.
 - Artifact names: `test-report-<run attempt>-vitest-<shard>` and `test-report-<run attempt>-e2e-<project>-<shard>`. `main-red` reads only the names of its own `GITHUB_RUN_ATTEMPT`, so a rerun neither collides nor names the tests of an earlier attempt. The jobs get the names `vitest (<shard>)` and `e2e (<project>, <shard>)`, which map one to one to the artifacts.
 
@@ -96,7 +98,7 @@ Expected: a frontend change about 2:00, a backend change about 3:30. A build aft
 3. Names go through `reduce_name`, which drops characters outside its list and cuts at 150. If that dropped a letter or cut the name, 8 characters of a hash of the full name are added at the end, so two different tests never share an issue.
 4. Breaks outside a test:
    - a test file that fails as a whole (an import error, a failed `beforeAll`) is named by its path;
-   - a report with errors that belong to no file, a missing or unreadable report, or a report that names no failure: the job is named by job and step, as today, beside the tests that are named. So a stack that did not start, or a step that ran out of time, still files an issue. An unhandled error is not in Vitest's JSON; the job is also named when its report has fewer failures than its exit code explains, that is when the report says nothing failed.
+   - a report with errors that belong to no file, a missing or unreadable report, or a report that names no failure: the job is named by job and step, as today, beside the tests that are named. So a stack that did not start, or a step that ran out of time, still files an issue. An unhandled error is not in Vitest's JSON. If nothing else failed, the job is named by the rule above. Beside a failed test it is not filed in that run; it files its own issue in the first run after that test is fixed.
 5. The same name from several projects is one issue that lists the projects.
 6. Limit: more than 10 different names of one kind, and the failed jobs of that kind are named by job and step instead, with the first 10 names in the body.
 7. The body: run, SHA, the failed test, the project(s), the first lines of the error, and the PRs merged since the last green run.
@@ -109,23 +111,27 @@ Expected: a frontend change about 2:00, a backend change about 3:30. A build aft
 | Rule | Files |
 |---|---|
 | Agents run no e2e, locally or on GitHub for a branch. They write and update the specs; `npm run lint` and `npm run build` check them (`tsconfig.node.json` includes `e2e`). Their first run is on `main`. | `workflow.md`, `orchestrator.md`, `config.yaml`, `frontend-implementer.md`, `code-gate-reviewer.md` |
-| A slice runs only the tests it wrote or changed, and `npm --prefix frontend run lint:files -- <files>` and `format:files -- <files>` on its changed files. | `implementer.md`, `frontend-implementer.md`, `config.yaml` |
+| A slice runs only the tests it wrote or changed, and checks its changed files, both with `scripts/frontend-files` (section below). | `implementer.md`, `frontend-implementer.md`, `config.yaml` |
 | `scripts/full-build` runs before the code gate request and once after a fix round that changed code. Not for the spec gate, the tests gate, the archive or a clean merge of `main`. The coverage check is part of it. | `workflow.md`, `orchestrator.md`, `config.yaml`, `implementer.md`, `frontend-implementer.md` |
 | A change's `tasks.md` has no "Run rules" with machine-wide locks. The only queue is inside `scripts/full-build`. | `workflow.md` |
-| The permission files allow `scripts/full-build`, `scripts/full-build --all`, `lint:files` and `format:files`. They also allow `npm --prefix frontend run test -- <files>` for single Vitest files. | `.claude/settings.json`, `opencode.json`, `.codex/rules/flow.rules` |
+| The permission files allow `scripts/full-build`, `scripts/full-build --all` and `scripts/frontend-files *`. | `.claude/settings.json`, `opencode.json`, `.codex/rules/flow.rules` |
 | `test-runner` runs only when the engineer asks. | `test-runner.md`, `orchestrator.md` |
 | Screenshots for the visual review stay local, `desktop-chromium` only. | `frontend-implementer.md`, `.agents/zshots.md`, `visual-reviewer.md` |
 | Phone width is covered by the live check and by e2e on `main` after the merge. The reviewer checks that the phone assertions exist, not that they ran. | `frontend-implementer.md`, `visual-reviewer.md`, `frontend-researcher.md`, `code-gate-reviewer.md` |
 | Red `main` issues are picked up (section below). | `workflow.md`, `orchestrator.md`, `delegated-mode.md` |
+
+### Checks of single files
+
+`scripts/frontend-files <check|format|test> <file>...`: `check` runs ESLint and `prettier --check`, `format` runs `prettier --write`, `test` runs Vitest. It accepts only existing files under `frontend/`, given relative to the repo root, and refuses everything else with exit 2: an argument that starts with `-`, a path that leads out of `frontend/`, for `test` a file that is no `*.test.ts(x)`. A permission entry for `eslint *` or `vitest *` would also allow options that write any file, such as `eslint -o <path>`; this script passes no option on.
 
 ### Who takes a red `main`
 
 The orchestrator of a merged PR has already ended when e2e runs, so the main agent does it:
 
 - Before it starts a queue item, and in its final or morning report, it lists the open issues with `main red:` in the title.
-- An issue whose PR range holds a PR of its own queue goes before the next queue item, although it has no milestone. An issue with only other PRs in the range is named in the report and left. Two clones with a PR in the range: the newest PR takes it.
+- An issue whose PR range holds a PR of its own queue goes before the next queue item, although it has no milestone. An issue that an open PR already names is skipped. An issue with only other PRs in the range is named in the report and left. Two clones with a PR in the range: the newest PR takes it.
 - The fix is an ordinary change with its own PR. For an e2e failure the error, the trace and the page snapshot come from the artifacts of the run. The proof before the merge is a Vitest or backend test when the break is in the code; for a break in the e2e spec it is lint and types, and the next `main` run.
-- The issue is closed by the main agent after the test passed on `main`.
+- The fix PR has `Closes #<n>`, so the merge closes the issue. If the test fails again on `main`, `main-red` finds no open issue and files a new one.
 - Outside an unattended run the main agent only tells the engineer about these issues.
 
 One gap is accepted by the owner in #1119: an e2e break is found after the merge, and its fix is a new PR.
