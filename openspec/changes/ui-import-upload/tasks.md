@@ -4,9 +4,9 @@ One pass: tests and code together (`openspec/config.yaml`); no test review gate.
 
 ## 1. API and re-encoding (frontend/)
 
-- [ ] 1.1 Add `web-import` to `FRONTEND_CAPABILITIES` in `scripts/check-scenario-coverage.sh`; verified by reading the line
-- [ ] 1.2 `media/prepareImage.ts`: the `{maxSide, quality}` options and the exported browser engine; `api/imports.ts`: `prepareImportImage` with the sniffed type and the plain `Blob`. Vitest (`api/imports.test.ts`): [web-import/R1-S6]; the `prepareImage` tests pass unchanged
-- [ ] 1.3 `api/imports.ts`: limits, list, detail, delete, upload and image address, with the parsers of `design.md` (#548's fields optional, unknown status malformed); proven by Vitest unit tests of the parsers
+- [x] 1.1 Add `web-import` to `FRONTEND_CAPABILITIES` in `scripts/check-scenario-coverage.sh`; verified by reading the line
+- [x] 1.2 `media/prepareImage.ts`: the `{maxSide, quality}` options and the exported browser engine; `api/imports.ts`: `prepareImportImage` with the sniffed type and the plain `Blob`. Vitest (`api/imports.test.ts`): [web-import/R1-S6]; the `prepareImage` tests pass unchanged
+- [x] 1.3 `api/imports.ts`: limits, list, detail, delete, upload and image address, with the parsers of `design.md` (#548's fields optional, unknown status malformed); proven by Vitest unit tests of the parsers
 
 ## 2. The list page and delete (frontend/)
 

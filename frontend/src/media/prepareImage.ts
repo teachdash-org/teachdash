@@ -45,10 +45,10 @@ export function sniffImageType(bytes: Uint8Array): ImageType | undefined {
   return undefined
 }
 
-// The size to draw: the longest side at most `MAX_SIDE`, the ratio kept, whole
+// The size to draw: the longest side at most `maxSide`, the ratio kept, whole
 // pixels of at least 1, never enlarged.
-export function targetSize(width: number, height: number) {
-  const scale = Math.min(1, MAX_SIDE / Math.max(width, height))
+export function targetSize(width: number, height: number, maxSide = MAX_SIDE) {
+  const scale = Math.min(1, maxSide / Math.max(width, height))
   return {
     width: Math.max(1, Math.round(width * scale)),
     height: Math.max(1, Math.round(height * scale)),
@@ -57,10 +57,10 @@ export function targetSize(width: number, height: number) {
 
 // The type and quality asked of the encoder; the Blob's own type tells what it
 // produced.
-export function encodingFor(type: ImageType) {
+export function encodingFor(type: ImageType, jpegQuality = JPEG_QUALITY) {
   return {
     type: type === 'image/gif' ? 'image/png' : type,
-    quality: type === 'image/jpeg' ? JPEG_QUALITY : undefined,
+    quality: type === 'image/jpeg' ? jpegQuality : undefined,
   }
 }
 
@@ -124,8 +124,9 @@ export type ImageEngine = {
   ): Promise<Blob | null>
 }
 
-const browserEngine: ImageEngine = {
-  decode: (file) => createImageBitmap(file),
+export const browserImageEngine: ImageEngine = {
+  // Upright: the Exif orientation is applied before the Exif is dropped.
+  decode: (file) => createImageBitmap(file, { imageOrientation: 'from-image' }),
   encode: (bitmap, { width, height }, type, quality) => {
     const canvas = document.createElement('canvas')
     canvas.width = width
@@ -140,6 +141,14 @@ const browserEngine: ImageEngine = {
 export async function prepareImageWith(
   file: Blob,
   engine: ImageEngine,
+  {
+    maxSide,
+    quality,
+  }: {
+    maxSide?: number
+    // Of a JPEG; a PNG or WebP takes none.
+    quality?: number
+  } = {},
 ): Promise<Blob> {
   let type: ImageType | undefined
   try {
@@ -152,10 +161,10 @@ export async function prepareImageWith(
   let bitmap: Bitmap | undefined
   try {
     bitmap = await engine.decode(file)
-    const wanted = encodingFor(type)
+    const wanted = encodingFor(type, quality)
     const blob = await engine.encode(
       bitmap,
-      targetSize(bitmap.width, bitmap.height),
+      targetSize(bitmap.width, bitmap.height, maxSide),
       wanted.type,
       wanted.quality,
     )
@@ -176,5 +185,5 @@ export async function prepareImageWith(
 // Exif segment (the browser's own one is removed too), or a GIF unchanged; anything else rejects with `UnsupportedImageError`.
 // No `blob:` URL and no `<img>` are used, so the page's CSP is not touched.
 export function prepareImage(file: Blob): Promise<Blob> {
-  return prepareImageWith(file, browserEngine)
+  return prepareImageWith(file, browserImageEngine)
 }
