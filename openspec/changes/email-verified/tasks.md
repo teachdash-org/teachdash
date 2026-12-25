@@ -26,11 +26,11 @@ Environment: the host has no JDK, so Gradle runs through Docker; run the full ba
 
 ## 5. Backend: verification, limit and purge
 
-- [ ] 5.1 The verification endpoint and transaction, `permitAll`, the limiter and its properties, and the purge job, removing every `STUB`; `application.properties` holds `teachdash.rate-limit.email-verification.max=30` and `.window=10m`, the default of accounts R21 (checked by reading the file, as for the other limits). Verify all tests of R9, accounts R21, R8-S4 and R13-S5 pass.
+- [x] 5.1 The verification endpoint and transaction, `permitAll`, the limiter and its properties, and the purge job, removing every `STUB`; `application.properties` holds `teachdash.rate-limit.email-verification.max=30` and `.window=10m`, the default of accounts R21 (checked by reading the file, as for the other limits). Verify all tests of R9, accounts R21, R8-S4 and R13-S5 pass.
 
 ## 6. Docs
 
-- [ ] 6.1 `docs/deployment.md` Mail section (the verification mail; with mail not configured a join answers 202 and no mail goes out), the `.env.example` comment on `response` mode, and the property and class comments that name which links `response` mode returns. Verify no such text still lists only set-password and reset links.
+- [x] 6.1 `docs/deployment.md` Mail section (the verification mail; with mail not configured a join answers 202 and no mail goes out), the `.env.example` comment on `response` mode, and the property and class comments that name which links `response` mode returns. Verify no such text still lists only set-password and reset links.
 
 ## 7. Final checks
 
