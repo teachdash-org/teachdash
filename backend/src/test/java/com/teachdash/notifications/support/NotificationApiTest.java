@@ -10,6 +10,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
+import org.springframework.jdbc.core.simple.JdbcClient;
+
 import io.restassured.response.Response;
 
 import tools.jackson.databind.JsonNode;
@@ -61,6 +63,11 @@ public abstract class NotificationApiTest extends LessonAccessApiTest {
 
 	/** Every stored notification, oldest first. */
 	protected List<NotificationRow> readNotifications() {
+		return readNotifications(jdbc);
+	}
+
+	/** The same read for a test base that is not below this class. */
+	static List<NotificationRow> readNotifications(JdbcClient jdbc) {
 		return jdbc.sql("""
 				select id, recipient_id, type, params::text as params, teacher_id, student_id, created_at, read_at
 				from notifications order by created_at, id
