@@ -15,9 +15,9 @@ A frontend change: no "Failing tests" section and no test review task. Every tes
 
 ## 3. Frontend: checks
 
-- [ ] 3.1 Run `e2e/moveItem.spec.ts` on all 3 projects, unchanged; verify it passes (the full suite is the main agent's)
-- [ ] 3.2 Do the live-check items of `design.md`; verify they are recorded in the PR
-- [ ] 3.3 Run `scripts/check-scenario-coverage.sh`, `openspec validate ui-move-dialog-followups --strict` and the frontend tests, lint and build; verify all pass
+- [x] 3.1 Run `e2e/moveItem.spec.ts` on all 3 projects, unchanged; verify it passes (the full suite is the main agent's)
+- [x] 3.2 Do the live-check items of `design.md`; verify they are recorded in the PR
+- [x] 3.3 Run `scripts/check-scenario-coverage.sh`, `openspec validate ui-move-dialog-followups --strict` and the frontend tests, lint and build; verify all pass
 
 ## Workflow follow-up
 
