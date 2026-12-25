@@ -287,6 +287,15 @@ export async function expectNoSideScroll(page: Page, where: string) {
   )
 }
 
+// Widens every glyph of the page, as the wider fonts of another machine do. A constructed
+// stylesheet, as the page's content security policy lets no style element in.
+export const widenText = (page: Page, spacing: string) =>
+  page.evaluate((value) => {
+    const sheet = new CSSStyleSheet()
+    sheet.replaceSync(`* { letter-spacing: ${value} !important; }`)
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet]
+  }, spacing)
+
 // Whether some point of `locator` that lies in the window is the topmost element there, so
 // the element is not entirely hidden behind the tab bar or anything else.
 export function notHidden(locator: Locator) {
