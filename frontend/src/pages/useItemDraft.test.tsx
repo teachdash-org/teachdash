@@ -11,6 +11,7 @@ function item(overrides: Partial<Item> = {}): Item {
     payload: { text: 'Hello' },
     position: 1,
     version: 3,
+    teacherOnly: false,
     createdAt: '',
     updatedAt: '',
     ...overrides,

@@ -22,9 +22,11 @@ import {
   type PayloadErrors,
 } from '../items/registry'
 import { Button } from './Button'
+import { Choice } from './Choice'
 import { EditorFooter } from './EditorFooter'
 import { icons } from './icons'
 import { keepFieldClear } from './keepFieldClear'
+import { StatusBadge } from './StatusBadge'
 import { StatusMessage } from './StatusMessage'
 import { TextInput } from './TextInput'
 import {
@@ -80,6 +82,11 @@ export type EditorView =
       draft: EditorDraft
       // A Save of this item is in flight: "Save" shows "Saving…" and "Discard" is disabled.
       saving?: boolean
+      // The call of the checkbox "Hidden from students" is in flight: the state it asked for,
+      // which the box shows with "Saving…" (the badge shows `item.teacherOnly` meanwhile).
+      hiding?: boolean
+      // The id of the checkbox's alert under it, which describes the control.
+      hidingAlertId?: string
       // The errors of this item's last Save; cleared when the next one starts.
       errors?: SaveErrors
       // The version conflict of this item's last Save; cleared when the next one starts.
@@ -114,6 +121,8 @@ export type EditorView =
 // "Close item", which the page focuses through `registerCloseItem`.
 export type EditorActions = {
   onMove?: (direction: 'up' | 'down') => void
+  // The checkbox "Hidden from students", given the state it asks for.
+  onHiddenChange?: (hidden: boolean) => void
   onDelete?: () => void
   onMoveTo?: () => void
   onSave?: (
@@ -148,8 +157,15 @@ function EditorHead({
   phone,
   headingRef,
   draft,
+  badgeLine,
+  hidden,
 }: {
   item: Item
+  // The line of the badge under the position line: a saved item that is not gone keeps it
+  // free while it has no badge, so nothing below moves when the badge comes or goes.
+  badgeLine: boolean
+  // The badge "Hidden from students" on that line.
+  hidden: boolean
   partTitle: string
   position: number
   total: number
@@ -205,6 +221,23 @@ function EditorHead({
       {t('items.move.action')}
     </Button>
   )
+  // Under the position line. On a phone it is a line of the head, not of the title column
+  // beside "Delete", so that the words fit on one line with wider fonts too.
+  const badge = badgeLine ? (
+    <div
+      className={
+        phone
+          ? `${styles.hiddenBadge} ${styles.hiddenBadgeLine}`
+          : styles.hiddenBadge
+      }
+    >
+      {hidden ? (
+        <StatusBadge tone="neutral" wrapLabelOnNarrow>
+          {t('items.hidden.label')}
+        </StatusBadge>
+      ) : null}
+    </div>
+  ) : null
   return (
     <div className={styles.head}>
       <div className={styles.identity}>
@@ -229,8 +262,10 @@ function EditorHead({
                   part: partTitle,
                 })}
           </p>
+          {phone ? null : badge}
         </div>
       </div>
+      {phone ? badge : null}
       {draft ? null : phone ? (
         <>
           {deleteButton}
@@ -544,11 +579,14 @@ function ItemPreview({
   payload,
   lang,
   phone,
+  hidden,
 }: {
   entry: AnyItemTypeEntry
   payload: unknown
   lang: string
   phone: boolean
+  // A line says students do not see the item.
+  hidden: boolean
 }) {
   const { t } = useTranslation()
   const [shown, setShown] = useState(payload)
@@ -567,6 +605,9 @@ function ItemPreview({
         <h3 className={styles.previewHeading}>
           {t('items.editor.preview.heading')}
         </h3>
+        {hidden ? (
+          <p className={styles.hiddenNote}>{t('items.hidden.preview')}</p>
+        ) : null}
       </div>
       <div className={styles.box} lang={lang} data-surface="sunken">
         <View content={content} lang={lang} />
@@ -632,6 +673,11 @@ export function EditorPane({
   const types = use(ItemTypesContext)
   const entry =
     view.kind === 'item' ? entryFor(view.item.type, types) : undefined
+  // The marker of an item hidden from students; an item that is gone has none.
+  const hidden = view.kind === 'item' && view.item.teacherOnly && !view.gone
+  // A saved item that is not gone: it has the checkbox and the line of the badge.
+  const saved =
+    view.kind === 'item' && view.draftNumber === undefined && !view.gone
   // The field that lost the focus because the window or the tab did: when it gets the focus
   // back the page stays where the teacher left it. It is recorded when the window blurs, while
   // the field still holds the focus: `document.hasFocus()` inside the field's own blur differs
@@ -713,7 +759,28 @@ export function EditorPane({
               phone={phone}
               headingRef={headingRef}
               draft={view.draftNumber !== undefined}
+              badgeLine={saved}
+              hidden={hidden}
             />
+            {/* The last row of the head, outside the item form: in no Save and no unsaved
+                comparison. A draft and an item that is gone have none. */}
+            {saved ? (
+              <div className={styles.hiddenSwitch}>
+                <Choice
+                  type="checkbox"
+                  checked={view.hiding ?? view.item.teacherOnly}
+                  onChange={(next) => actions.onHiddenChange?.(next)}
+                  describedBy={view.hidingAlertId}
+                >
+                  {t('items.hidden.label')}
+                </Choice>
+                {view.hiding === undefined ? null : (
+                  <span className={styles.hiddenSaving}>
+                    {t('items.editor.saving')}
+                  </span>
+                )}
+              </div>
+            ) : null}
             {notice}
           </div>
           {entry ? (
@@ -747,6 +814,7 @@ export function EditorPane({
               payload={view.draft.payload}
               lang={view.lang}
               phone={phone}
+              hidden={hidden}
             />
           ) : null}
         </div>

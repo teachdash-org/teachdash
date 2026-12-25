@@ -17,6 +17,16 @@ export function typeOf(segment: unknown): unknown {
     : undefined
 }
 
+// Whether the segment at `index` starts the text or a line: nothing stands before it, or the
+// text before it ends with a line break.
+export function atLineStart(segments: unknown[], index: number): boolean {
+  if (index === 0) return true
+  const before = segments[index - 1]
+  if (typeOf(before) !== 'text') return false
+  const { text } = before as { text?: unknown }
+  return typeof text === 'string' && text.endsWith('\n')
+}
+
 // The row's text: the segments joined with each gap as `___`, then the first non-blank line;
 // a corrupt payload or segment never throws (web-content-items R11-S6).
 export function outlineText(payload: unknown): string {

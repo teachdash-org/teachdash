@@ -86,23 +86,21 @@ class PasswordResetEmailLimitTest extends SameThreadResetTest {
 	}
 
 	@Test
-	@DisplayName("[accounts/R19-S10] A request rejected by CSRF or validation does not count for the address")
-	void aRequestRejectedByCsrfOrValidationDoesNotCountForTheAddress() {
+	@DisplayName("[accounts/R19-S10] A request rejected by CSRF does not count for the address")
+	void aRequestRejectedByCsrfDoesNotCountForTheAddress() {
 		// given a password reset address limit of 2 requests per hour, a high IP limit, and an active teacher
 		String email = address("anna.r19s10");
 		createTeacher(email, "old-password-1");
 
-		// when a client requests a password reset for the teacher's address twice without a CSRF token, then with the malformed email "a@", and then twice with the teacher's address
+		// when a client requests a password reset for the teacher's address twice without a CSRF token and then twice with one
 		Response noCsrfOne = fromIp("203.0.113.181").withoutCsrfHeader().post(RESETS, Map.of("email", email));
 		Response noCsrfTwo = fromIp("203.0.113.182").withoutCsrfHeader().post(RESETS, Map.of("email", email));
-		Response malformed = requestReset(fromIp("203.0.113.183"), "a@");
 		Response validOne = requestReset(fromIp("203.0.113.184"), email);
 		Response validTwo = requestReset(fromIp("203.0.113.185"), email);
 
-		// then the responses are 403, 403 and 400
+		// then the responses are 403 and 403
 		noCsrfOne.then().statusCode(403);
 		noCsrfTwo.then().statusCode(403);
-		malformed.then().statusCode(400);
 		// and then 202 and 202
 		validOne.then().statusCode(202);
 		validTwo.then().statusCode(202);

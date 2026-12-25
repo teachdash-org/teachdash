@@ -25,6 +25,7 @@ import {
   ITEM_LIMIT,
   moveItem,
   moveItemToPart,
+  setItemTeacherOnly,
   updateItem,
   type Item,
 } from '../api/items'
@@ -1003,6 +1004,7 @@ function LessonView({
             .filter(
               (item) =>
                 ticked.has(item.id) &&
+                !item.teacherOnly &&
                 catalogueRow(item.type)?.group !== 'material',
             )
             .map((item) => item.id)
@@ -1014,7 +1016,8 @@ function LessonView({
       return (
         entry?.status === 'ready' &&
         entry.items.every(
-          (item) => catalogueRow(item.type)?.group === 'material',
+          (item) =>
+            item.teacherOnly || catalogueRow(item.type)?.group === 'material',
         )
       )
     }) ?? false
@@ -1057,6 +1060,7 @@ function LessonView({
       payload,
       position: 0,
       version: 0,
+      teacherOnly: false,
       createdAt: '',
       updatedAt: '',
     }
@@ -1166,6 +1170,20 @@ function LessonView({
     setConflict(undefined)
   }
   const conflictRun = useRef<object>(undefined)
+  // The call of the checkbox "Hidden from students" in flight, and the alert of the item
+  // whose last one failed (it goes when the selection changes), both by item id.
+  const [hiding, setHiding] = useState<{
+    itemId: string
+    requested: boolean
+  }>()
+  const [hideAlert, setHideAlert] = useState<{
+    itemId: string
+    message: 'items.hidden.inHomework' | 'errors.generic'
+  }>()
+  if (hideAlert && hideAlert.itemId !== selectedItemId) {
+    setHideAlert(undefined)
+  }
+  const hideAlertId = useId()
   // The conflict banner's "Save again", the focus target after a "Try again" that loaded the
   // list (R8-S18).
   const saveAgain = useRef<HTMLButtonElement | null>(null)
@@ -1214,6 +1232,12 @@ function LessonView({
             lang: course?.language ?? i18n.resolvedLanguage ?? i18n.language,
             draft: itemDraft,
             saving: savingItem === selection.item.id,
+            hiding:
+              hiding?.itemId === selection.item.id
+                ? hiding.requested
+                : undefined,
+            hidingAlertId:
+              hideAlert?.itemId === selection.item.id ? hideAlertId : undefined,
             formKey:
               adopted?.id === selection.item.id ? adopted.key : undefined,
             errors:
@@ -1527,6 +1551,43 @@ function LessonView({
   // The editor head's "Up" and "Down", to give them focus after a move.
   const [headButtons] = useState(() => new Map<string, HTMLButtonElement>())
 
+  // An item the backend no longer has, found by its own request or by a list read for it:
+  // the row and the selection go at once; the list follows and keeps the notice. The
+  // selection and the focus go only while the gone item is still the selected one: a row
+  // chosen while the request ran stays selected (R3-S29). `neighbour`: the row that takes the
+  // focus. Answers true when the editor keeps the typed text in the gone state.
+  function takeGoneItem(
+    partId: string,
+    itemId: string,
+    neighbour: string | undefined,
+  ): boolean {
+    const current = latestLocation.current
+    const params = new URLSearchParams(current.search)
+    const selected = params.get('item') === itemId
+    // On a phone back on the outline the gone row holds the focus (R3-S30).
+    const active = document.activeElement
+    const rowFocused =
+      active instanceof HTMLElement && active.dataset.itemId === itemId
+    // Unsaved changes: the editor (on a phone the editor view) stays in the gone state with
+    // `?item` kept; "Close item" then clears it and focuses the neighbour (R3-S13, R3-S23).
+    const keptGone = selected && keepsGone(itemId)
+    items.remove(partId, itemId)
+    if (keptGone) {
+      enterGone(itemId, partId, 'row')
+      return true
+    }
+    // The focus waits for the outline (a phone shows it once the address is replaced).
+    if (selected || rowFocused) deleteFocus.current = { partId, neighbour }
+    if (selected) {
+      params.delete('item')
+      void navigate(
+        { pathname: current.pathname, search: params.toString() },
+        { replace: true, state: withoutMarker(current.state) },
+      )
+    }
+    return false
+  }
+
   // "Up" or "Down" of the editor head. The target is the item's index in the shown list plus
   // or minus one, never its stored position. The request and the list reload that follows run
   // under the one item guard, so every other item or part request is ignored until the list
@@ -1538,6 +1599,7 @@ function LessonView({
     if (!release) return
     reveal.markAction(partId)
     setMoveFailedFor(undefined)
+    setHideAlert(undefined)
     setAnnouncement('')
     const shown = items.of(partId)
     const rows = shown?.status === 'ready' ? shown.items : []
@@ -1565,33 +1627,7 @@ function LessonView({
     // The editor shows the gone state, with focus on "Close item".
     let keptGone = false
     if (itemGone) {
-      // The row and the selection go at once; the list follows and keeps the notice. The
-      // selection and the focus go only while the gone item is still the selected one: a
-      // row chosen while the move ran stays selected (R3-S29).
-      const current = latestLocation.current
-      const params = new URLSearchParams(current.search)
-      const selected = params.get('item') === item.id
-      // On a phone back on the outline the gone row holds the focus (R3-S30).
-      const active = document.activeElement
-      const rowFocused =
-        active instanceof HTMLElement && active.dataset.itemId === item.id
-      // Unsaved changes: the editor (on a phone the editor view) stays in the gone state with
-      // `?item` kept; "Close item" then clears it and focuses the neighbour (R3-S13, R3-S23).
-      keptGone = selected && keepsGone(item.id)
-      items.remove(partId, item.id)
-      if (keptGone) {
-        enterGone(item.id, partId, 'row')
-      } else {
-        // The focus waits for the outline (a phone shows it once the address is replaced).
-        if (selected || rowFocused) deleteFocus.current = { partId, neighbour }
-        if (selected) {
-          params.delete('item')
-          void navigate(
-            { pathname: current.pathname, search: params.toString() },
-            { replace: true, state: withoutMarker(current.state) },
-          )
-        }
-      }
+      keptGone = takeGoneItem(partId, item.id, neighbour)
     } else if (failure !== undefined) {
       setMoveFailedFor(item.id)
     }
@@ -1630,6 +1666,112 @@ function LessonView({
       ;(target ?? editorHeading.current)?.focus()
     })
     setSettled((count) => count + 1)
+  }
+
+  // The checkbox of the editor head, under the one item guard: with no guard nothing is sent
+  // and the box keeps its state. The badges and the rows follow what the server confirmed,
+  // not the press, and the page moves no focus unless the item is gone. After a network or
+  // server failure the part's list is read under the same guard, to learn whether the change
+  // happened. After a 404 the item is gone, as after a move. An item left meanwhile takes the
+  // answer only in its row; once the page is left or the lesson is gone nothing is done.
+  async function onHiddenChange(requested: boolean) {
+    if (selection?.kind !== 'found') return
+    const { partId, item } = selection
+    const release = items.hold()
+    if (!release) return
+    // The rows as they are now: a gone item's neighbour is read from them.
+    const shown = items.of(partId)
+    const order =
+      shown?.status === 'ready' ? shown.items.map((row) => row.id) : []
+    setHiding({ itemId: item.id, requested })
+    setHideAlert(undefined)
+    setMoveFailedFor(undefined)
+    // Emptied at the press, so the same sentence for another item is announced again.
+    setAnnouncement('')
+    setDrawerAnnouncement('')
+    let answer: Item | undefined
+    let failure: unknown
+    try {
+      answer = await setItemTeacherOnly(
+        courseId,
+        lessonId,
+        partId,
+        item.id,
+        requested,
+      )
+    } catch (caught) {
+      failure = caught
+    }
+    const over = () => !mounted.current || notFoundShown.current
+    if (over()) {
+      release()
+      return
+    }
+    const status = failure instanceof ApiError ? failure.status : undefined
+    let confirmed = answer !== undefined
+    let alert: NonNullable<typeof hideAlert>['message'] | undefined
+    if (answer) {
+      items.replaceItem(partId, answer)
+    } else if (
+      failure instanceof ApiError &&
+      failure.code === 'ITEM_IN_HOMEWORK'
+    ) {
+      alert = 'items.hidden.inHomework'
+    } else if (status === 403) {
+      alert = 'errors.generic'
+    } else if (status === 404) {
+      takeGoneItem(
+        partId,
+        item.id,
+        nextSurviving(order, item.id, () => true),
+      )
+      setHiding(undefined)
+      const reloaded = await items.reload(partId, true)
+      // The items answered 404: the part may be gone too (R3-S28).
+      if (reloaded === 'notFound' && mounted.current) {
+        await reloadPartsFor(partId)
+      }
+      release()
+      return
+    } else if (status !== 401) {
+      // (A 401 shows nothing: the session-ended flow runs.)
+      const list = await items.relist(
+        partId,
+        (rows) => {
+          if (notFoundShown.current) return false
+          if (rows.some((row) => row.id === item.id)) return true
+          takeGoneItem(
+            partId,
+            item.id,
+            nextSurviving(order, item.id, (id) =>
+              rows.some((row) => row.id === id),
+            ),
+          )
+          return 'gone'
+        },
+        true,
+      )
+      if (over()) {
+        release()
+        return
+      }
+      if (Array.isArray(list)) {
+        const listed = list.find((row) => row.id === item.id)
+        confirmed = listed?.teacherOnly === requested
+        if (listed && !confirmed) alert = 'errors.generic'
+      } else if (list !== 'notFound' || !(await reloadPartsFor(partId))) {
+        alert = 'errors.generic'
+      }
+    }
+    release()
+    if (!mounted.current) return
+    setHiding(undefined)
+    if (!isOpen(item.id)) return
+    if (alert) setHideAlert({ itemId: item.id, message: alert })
+    if (!confirmed) return
+    const message = t(requested ? 'items.hidden.done' : 'items.hidden.undone')
+    if (drawerLive.current) setDrawerAnnouncement(message)
+    else setAnnouncement(message)
   }
 
   // The editor head's "Delete": the dialog's opener, and its focus fallback when the head was
@@ -2456,6 +2598,7 @@ function LessonView({
     if (shown === undefined) return
     setGoneItem({ itemId, partId, shown, close })
     setSaveErrors(undefined)
+    setHideAlert(undefined)
     endConflict()
     // From an effect (a part found gone by a rename or a move) the banner is not rendered
     // yet: it takes the focus as it appears. A row gone (an own delete) waits for nothing.
@@ -2791,6 +2934,7 @@ function LessonView({
 
   const editorActions = {
     onMove: (direction: 'up' | 'down') => void onMoveItem(direction),
+    onHiddenChange: (hidden: boolean) => void onHiddenChange(hidden),
     onSave: (
       form: HTMLFormElement,
       fromBanner?: boolean,
@@ -2834,8 +2978,14 @@ function LessonView({
       moveHead.current = element
     },
   }
-  const moveNotice =
-    selection?.kind === 'found' && moveFailedFor === selection.item.id ? (
+  // One alert under the head: of a failed move or of the checkbox, whichever was pressed last.
+  const headNotice =
+    selection?.kind !== 'found' ? undefined : hideAlert?.itemId ===
+      selection.item.id ? (
+      <StatusMessage tone="danger" id={hideAlertId}>
+        {t(hideAlert.message)}
+      </StatusMessage>
+    ) : moveFailedFor === selection.item.id ? (
       <StatusMessage tone="danger">{t('errors.generic')}</StatusMessage>
     ) : undefined
 
@@ -3168,7 +3318,7 @@ function LessonView({
             headingRef={editorHeading}
             titleRef={titleInput}
             actions={editorActions}
-            notice={moveNotice}
+            notice={headNotice}
             heldFocusRef={heldFocus}
           />
         ) : undefined
@@ -3311,7 +3461,7 @@ function LessonView({
             headingRef={editorHeading}
             titleRef={titleInput}
             actions={editorActions}
-            notice={moveNotice}
+            notice={headNotice}
             heldFocusRef={heldFocus}
           />
         ) : notFound ? (

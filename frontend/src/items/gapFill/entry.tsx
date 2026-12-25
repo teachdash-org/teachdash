@@ -6,7 +6,7 @@ import { UnitMessages } from '../../ui/UnitMessages'
 import type { AnswerResultProps, ItemTypeEntry, ViewProps } from '../registry'
 import { catalogueRowOf } from '../catalogue'
 import { isAcceptedList, isMarkList, SLOT, withSlot } from '../resultUnits'
-import { outlineText, segmentsOf, typeOf } from '../segments'
+import { atLineStart, outlineText, segmentsOf, typeOf } from '../segments'
 import { GapFillEditor, type GapFillPayload } from './Editor'
 import { MAX_TYPED_ANSWER_LENGTH } from './limits'
 import styles from './entry.module.css'
@@ -145,6 +145,7 @@ function GapFillView({
           <InlineAnswerInput
             key={index}
             label={t('items.gapFill.gapLabel', { number: at + 1 })}
+            lineStart={atLineStart(content.segments, index)}
             value={shown[at] ?? ''}
             lang={lang || undefined}
             disabled={controlled ? disabled : undefined}

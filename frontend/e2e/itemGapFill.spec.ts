@@ -7,9 +7,21 @@ import {
 } from '@playwright/test'
 import en from '../src/i18n/en.json' with { type: 'json' }
 import ru from '../src/i18n/ru.json' with { type: 'json' }
-import { chooseLanguage, createTeacherAndLoginInUi } from './accounts'
+import {
+  chooseLanguage,
+  createTeacherAndLoginInUi,
+  csrfHeaders,
+} from './accounts'
+import {
+  baselineOffset,
+  expectLinesApart,
+  expectWhole,
+  textRoom,
+  tokenPx,
+} from './inline'
 import { expectTitleFocused, post } from './itemSetup'
 import { settle } from './layout'
+import { lessonUrl, seedStudent } from './studentSetup'
 
 // The gap-fill item type (web-content-items R9-R11) against the real backend: the draft flow,
 // the first Save, the layout numbers. A run is 1280 CSS px wide on desktop-chromium and 360 on
@@ -568,6 +580,8 @@ test('[web-content-items/R11-S4] The preview fits with 25 gaps and a long word, 
   expect(await word.evaluate((el) => getComputedStyle(el).overflowWrap)).toBe(
     'anywhere',
   )
+  // and the inputs of consecutive lines stand a margin above and below apart
+  await expectLinesApart(inputs)
   // and every input is control-height high, and the focused one is not hidden by the sticky
   // footer or the tab bar
   for (const index of [0, 12, 24]) {
@@ -620,10 +634,10 @@ test('[web-content-items/R10-S9] Twenty-five messages keep the sticky footer and
   const list = pane(page).locator('ul', { hasText: 'Gap 1 “[]”' })
   await expect(list.locator('li')).toHaveCount(25)
   await expect(list.locator('li').first()).toContainText(
-    'Gap 1 “[]” has an empty answer.',
+    'Gap 1 “[]” has no answer.',
   )
   await expect(list.locator('li').last()).toContainText(
-    'Gap 25 “[]” has an empty answer.',
+    'Gap 25 “[]” has no answer.',
   )
   await expect(pane(page).getByRole('alert')).toHaveCount(1)
   await expect(textArea(page)).toBeFocused()
@@ -790,4 +804,376 @@ test('[web-content-items/R11-S7] At 1280 the selected gap-fill row has the accen
     ),
   ).toBeLessThan(1.5)
   await noSideScroll(page)
+})
+
+// ---- the inputs in the line (web-content-items R11-S8 to S12 and S14) ----
+
+const text = (value: string) => ({ type: 'text', text: value })
+const gap = (...answers: string[]) => ({ type: 'gap', answers })
+const gaps = (page: Page) =>
+  page.getByRole('textbox', { name: /^(Gap|Пропуск) \d+$/ })
+
+// The paragraph of an input: its line width is what the input may grow to.
+const lineWidth = (input: Locator) =>
+  input.evaluate((el) => el.parentElement!.getBoundingClientRect().width)
+
+// A gap-fill item on the lesson preview page, which shows the same `View` as the preview box in
+// a wider column; `show` reloads it at a width.
+async function gapPreview(
+  page: Page,
+  playwright: Parameters<typeof createTeacherAndLoginInUi>[1],
+  baseURL: string | undefined,
+  lang: Lang,
+  segments: unknown[],
+) {
+  const lesson = await setup(page, playwright, baseURL, lang)
+  await post(page, lesson.itemsPath, {
+    type: 'gap-fill',
+    payload: { segments },
+  })
+  return async (width: number) => {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto(`${lesson.url}/preview`)
+    await expect(gaps(page).first()).toBeVisible()
+    await settle(page)
+  }
+}
+
+for (const run of [
+  {
+    lang: 'en' as const,
+    words: ['She ', ' it.'],
+    answer: 'has never seen',
+    typed: ['has never seen', 'it is still little in the city'],
+  },
+  {
+    lang: 'ru' as const,
+    words: ['Она ', ' это.'],
+    answer: 'никогда не видела',
+    typed: ['никогда не видела', 'если бы я знал это тогда'],
+  },
+]) {
+  test(`[web-content-items/R11-S8] An input grows with the typed text and shrinks back (${run.lang})`, async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    // given the preview of one gap between words
+    const show = await gapPreview(page, playwright, baseURL, run.lang, [
+      text(run.words[0]),
+      gap(run.answer),
+      text(run.words[1]),
+    ])
+    for (const width of [1280, 360]) {
+      await show(width)
+      const input = gaps(page).first()
+      const least = await tokenPx(input, '--answer-width')
+      const control = await tokenPx(input, '--control-height')
+      expect(
+        Math.abs((await textRoom(input)).width - least),
+      ).toBeLessThanOrEqual(0.5)
+
+      // when the texts are typed, then each shows whole and the input is never narrower
+      let grown = 0
+      for (const value of run.typed) {
+        await input.fill('')
+        await input.pressSequentially(value)
+        const read = await expectWhole(input)
+        expect(read.width).toBeGreaterThanOrEqual(least - 0.5)
+        expect(Math.abs(read.height - control)).toBeLessThanOrEqual(0.5)
+        grown = read.width
+      }
+      expect(grown).toBeGreaterThan(least + 1)
+      await noSideScroll(page)
+
+      // and the cleared input is the minimum again
+      await input.fill('')
+      expect(
+        Math.abs((await textRoom(input)).width - least),
+      ).toBeLessThanOrEqual(0.5)
+    }
+  })
+}
+
+for (const [letter, lang] of [
+  ['W', 'en'],
+  ['Ш', 'ru'],
+] as const) {
+  test(`[web-content-items/R11-S9] An input grows no wider than its line (${lang})`, async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    // given a gap at the start of the text and one after words, at 360
+    const show = await gapPreview(page, playwright, baseURL, lang, [
+      gap('a'),
+      text(' and then '),
+      gap('a'),
+      text('.'),
+    ])
+    await show(360)
+
+    // when 200 letters are typed into each
+    const [first, second] = [gaps(page).nth(0), gaps(page).nth(1)]
+    await first.fill(letter.repeat(200))
+    await second.fill(letter.repeat(200))
+
+    // then each is as wide as its line less its margins, and its text scrolls inside it
+    const inline = await tokenPx(first, '--space-inline')
+    for (const [input, margins] of [
+      [first, 1],
+      [second, 2],
+    ] as const) {
+      const read = await textRoom(input)
+      const line = await lineWidth(input)
+      expect(
+        Math.abs(read.width - (line - margins * inline)),
+      ).toBeLessThanOrEqual(1)
+      expect(read.text).toBeGreaterThan(read.room)
+    }
+    await noSideScroll(page)
+  })
+}
+
+test('[web-content-items/R11-S10] The width never tells the right answer', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  // given two gaps with a short and a long right answer
+  const show = await gapPreview(page, playwright, baseURL, 'en', [
+    text('One '),
+    gap('a'),
+    text(' two '),
+    gap('x'.repeat(60)),
+    text('.'),
+  ])
+  await show(phone ? 360 : 1280)
+  const [first, second] = [gaps(page).nth(0), gaps(page).nth(1)]
+  const widths = async () => [
+    (await textRoom(first)).width,
+    (await textRoom(second)).width,
+  ]
+
+  // when both are read empty, then the widths are the minimum
+  const least = await tokenPx(first, '--answer-width')
+  for (const width of await widths())
+    expect(Math.abs(width - least)).toBeLessThanOrEqual(0.5)
+
+  // and after the same text they are equal and wider
+  await first.fill('abcdefghijklmnopqrst')
+  await second.fill('abcdefghijklmnopqrst')
+  const [a, b] = await widths()
+  expect(Math.abs(a - b)).toBeLessThanOrEqual(0.5)
+  expect(a).toBeGreaterThan(least + 1)
+})
+
+for (const run of [
+  { lang: 'en' as const, words: ['The cat ', ' here.'] },
+  { lang: 'ru' as const, words: ['Кот ', ' тут.'] },
+]) {
+  test(`[web-content-items/R11-S11] The typed text stands on the baseline of the words around it (${run.lang})`, async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    // given the preview of one gap between words
+    const show = await gapPreview(page, playwright, baseURL, run.lang, [
+      text(run.words[0]),
+      gap('is'),
+      text(run.words[1]),
+    ])
+    for (const width of [1280, 360]) {
+      await show(width)
+      const input = gaps(page).first()
+      // then the baselines agree, empty and typed
+      expect(await baselineOffset(input)).toBeLessThanOrEqual(1)
+      await input.fill('is')
+      expect(await baselineOffset(input)).toBeLessThanOrEqual(1)
+    }
+  })
+}
+
+test('[web-content-items/R11-S12] Side margins keep the focus ring off the words, and a gap at a line start has no start margin', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  // given gaps at the text start, between words, after a line break and after a gap
+  const lesson = await setup(page, playwright, baseURL)
+  const item = await post(page, lesson.itemsPath, {
+    type: 'gap-fill',
+    payload: {
+      segments: [
+        gap('a'),
+        text(' then '),
+        gap('b'),
+        text('. Next\n'),
+        gap('c'),
+        gap('d'),
+        text(' end '),
+        gap('e'),
+      ],
+    },
+  })
+  for (const width of [1280, 360]) {
+    await page.setViewportSize({ width, height: 800 })
+    await lesson.open(`?item=${item.id}`)
+    const inputs = gaps(page)
+    await expect(inputs).toHaveCount(5)
+    const [a, b, c, d, e] = [0, 1, 2, 3, 4].map((at) => inputs.nth(at))
+    const inline = await tokenPx(a, '--space-inline')
+    const measure = () =>
+      inputs.evaluateAll((all) =>
+        all.map((el) => {
+          const box = el.getBoundingClientRect()
+          const style = getComputedStyle(el)
+          const left = el.parentElement!.getBoundingClientRect().left
+          return {
+            left: box.left - left,
+            right: box.right - left,
+            top: box.top,
+            start: parseFloat(style.marginLeft),
+            end: parseFloat(style.marginRight),
+          }
+        }),
+      )
+    // when the inputs are measured
+    await settle(page)
+    const boxes = await measure()
+
+    // then A and C stand on the column edge and B keeps both margins
+    expect(Math.abs(boxes[0].left)).toBeLessThanOrEqual(0.5)
+    expect(Math.abs(boxes[2].left)).toBeLessThanOrEqual(0.5)
+    expect(boxes[1].start).toBeCloseTo(inline, 1)
+    expect(boxes[1].end).toBeCloseTo(inline, 1)
+    // where the text after B starts: a zero-size inline box put right before it, since WebKit
+    // snaps the rects of a text range to whole pixels
+    const stop = await b.evaluate((el) => {
+      const range = document.createRange()
+      range.setStart(el.nextSibling!, 0)
+      range.setEnd(el.nextSibling!, 1)
+      const box = el.getBoundingClientRect()
+      const sameLine = range.getBoundingClientRect().top < box.bottom
+      const mark = document.createElement('span')
+      mark.style.cssText = 'display:inline-block;width:0;height:0'
+      el.after(mark)
+      const gap = mark.getBoundingClientRect().left - box.right
+      mark.remove()
+      return { gap, sameLine }
+    })
+    // in the narrow column the "." may wrap to the next line (`text-wrap: pretty`), and then
+    // it is not beside B; in the wide one it is
+    if (width === 1280) expect(stop.sameLine).toBe(true)
+    if (stop.sameLine) expect(stop.gap).toBeGreaterThanOrEqual(inline - 0.5)
+    // and D, directly after a gap, keeps its margin
+    expect(Math.abs(boxes[3].top - boxes[2].top)).toBeLessThanOrEqual(1)
+    expect(
+      Math.abs(boxes[3].left - boxes[2].right - 2 * inline),
+    ).toBeLessThanOrEqual(1)
+    // and E, measured again when 200 letters wrap it onto a line of its own, keeps its margin
+    await e.fill('W'.repeat(200))
+    await settle(page)
+    const [, , , above, last] = await measure()
+    expect(last.top).toBeGreaterThan(above.top + 1)
+    expect(Math.abs(last.left - inline)).toBeLessThanOrEqual(1)
+
+    // and nothing that clips cuts the ring of A, focused with the keyboard
+    await b.focus()
+    await page.keyboard.press('Shift+Tab')
+    await expect(a).toBeFocused()
+    const clipped = await a.evaluate((el) => {
+      const left = el.getBoundingClientRect().left
+      const near: string[] = []
+      for (let up = el.parentElement; up; up = up.parentElement) {
+        const style = getComputedStyle(up)
+        if (style.overflowX === 'visible' && style.overflowY === 'visible')
+          continue
+        if (left - up.getBoundingClientRect().left < 4) near.push(up.className)
+      }
+      return near
+    })
+    expect(clipped).toEqual([])
+    expect(await c.isVisible()).toBe(true)
+    expect(await d.isVisible()).toBe(true)
+    await noSideScroll(page)
+  }
+})
+
+test('[web-content-items/R11-S14] A stored, a disabled and a marked input keep the grown width', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  // given a student's lesson with a stored answer, and a PUT that is held and answered 400
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const seeded = await seedStudent(page, playwright, baseURL, [
+    {
+      title: 'Greetings',
+      open: true,
+      parts: [
+        {
+          title: 'Warm-up',
+          items: [
+            {
+              type: 'gap-fill',
+              payload: { segments: [text('She '), gap('a'), text(' it.')] },
+            },
+          ],
+        },
+      ],
+    },
+  ])
+  const answer = `/api/student/courses/${seeded.courseId}/lessons/${seeded.lessons[0].id}/items/${seeded.lessons[0].itemIds[0]}/answer`
+  const stored = await page.request.put(answer, {
+    headers: await csrfHeaders(page.request),
+    data: { answer: ['has never seen the sea'] },
+  })
+  expect(stored.status()).toBe(200)
+  let release: () => void = () => undefined
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route(`**${answer}`, async (route) => {
+    if (route.request().method() !== 'PUT') return route.fallback()
+    await held
+    await route.fulfill({
+      status: 400,
+      contentType: 'application/problem+json',
+      body: JSON.stringify({
+        status: 400,
+        code: 'VALIDATION_FAILED',
+        errors: [{ field: 'answer[0]', code: 'TOO_LONG' }],
+      }),
+    })
+  })
+
+  // when the page is shown
+  await page.goto(lessonUrl(seeded))
+  const input = gaps(page).first()
+  await expect(input).toHaveValue('has never seen the sea')
+  await settle(page)
+
+  // then the stored text shows whole without typing
+  const shown = await expectWhole(input)
+  expect(shown.width).toBeGreaterThan(
+    (await tokenPx(input, '--answer-width')) + 1,
+  )
+
+  // and the disabled and the marked input keep the width and the place
+  const send = page.getByRole('button', {
+    name: en.studentLesson.send,
+    exact: true,
+  })
+  await send.focus()
+  await page.keyboard.press('Enter')
+  await expect(input).toBeDisabled()
+  expect(
+    Math.abs((await textRoom(input)).width - shown.width),
+  ).toBeLessThanOrEqual(0.5)
+  release()
+  await expect(input).toHaveAttribute('aria-invalid', 'true')
+  const marked = await textRoom(input)
+  expect(Math.abs(marked.width - shown.width)).toBeLessThanOrEqual(0.5)
+  expect(Math.abs(marked.left - shown.left)).toBeLessThanOrEqual(0.5)
 })

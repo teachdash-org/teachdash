@@ -22,6 +22,7 @@
     "LINK_CONFLICT": "This link cannot be used right now. Please try again or ask for a new link.",
     "LINK_INVALID": "This link is not valid or has expired. Please ask for a new one.",
     "RATE_LIMITED": "Too many requests. Try again in a few minutes.",
+    "EMAIL_NOT_DELIVERABLE": "A link cannot be sent to this email address. Check that the address is correct.",
     "ACCOUNT_DEACTIVATED": "This account is deactivated.",
     "WRONG_PASSWORD": "The password is incorrect.",
     "INVALID_CREDENTIALS": "The email and password do not match.",
@@ -381,6 +382,29 @@
     "learnedProgress": "{{n}} of 3",
     "learnedPractice": "Practice:"
   },
+  "teacherVocabulary": {
+    "title": "Dictionary for {{name}}",
+    "titleFallback": "Dictionary",
+    "back": "Back: Students",
+    "addedByYou": "Added by you",
+    "addedByStudent": "Added by the student",
+    "language": "Translations are in {{language}}, the student's native language.",
+    "translationLabel": "Translation ({{language}})",
+    "empty": "No words for your courses yet. Words you add, and words {{name}} adds in your courses, appear here.",
+    "emptyUnnamed": "No words for your courses yet. Words you add, and words the student adds in your courses, appear here.",
+    "loadFailed": "The dictionary could not be loaded.",
+    "coursesFailed": "The student's courses could not be loaded.",
+    "hint": {
+      "noCourse": "To add a word, this student needs one of your courses with a target language other than their native language.",
+      "deactivated": "This student's account is deactivated, so words cannot be added."
+    },
+    "deleteBody": "The word is removed from the student's dictionary. This cannot be undone.",
+    "added": "“{{word}}” added to {{name}}'s dictionary. You can find it under “Other words”.",
+    "errors": {
+      "duplicate": "This student already has this word. If you don't see it in the list, it may belong to a course you don't teach.",
+      "full": "The student's dictionary is full. Words need to be deleted before new ones can be added."
+    }
+  },
   "homework": {
     "status": {
       "new": "New",
@@ -417,6 +441,10 @@
     "empty": "No students yet. Use the button above to add the first one.",
     "loadFailed": "The students could not be loaded.",
     "justAdded": "Just added",
+    "dictionary": {
+      "label": "Dictionary",
+      "aria": "Dictionary: {{name}}"
+    },
     "create": {
       "title": "Add a student",
       "name": "Name",
@@ -1014,6 +1042,13 @@
       "cancel": "Keep item",
       "impact_one": "{{count, number}}\u00a0student loses access to this item, and the answers to it are deleted.",
       "impact_other": "{{count, number}}\u00a0students lose access to this item, and the answers to it are deleted."
+    },
+    "hidden": {
+      "label": "Hidden from students",
+      "inHomework": "This item is in a homework that is not completed, so it cannot be hidden. You can hide it once the homework is completed.",
+      "preview": "Students do not see this item while it is hidden.",
+      "done": "The item is hidden from students.",
+      "undone": "The item is no longer hidden."
     },
     "draft": {
       "notSaved": "Not saved yet",
@@ -1681,7 +1716,9 @@
         "unclosed": "Gap {{number}} “{{snippet}}” is not closed. Add ] after it.",
         "nested": "Gap {{number}} “{{snippet}}” has a second [. Write \\[ to use it as text.",
         "stray": "A ] after “{{snippet}}” has no [ before it. Write \\] to use it as text.",
+        "strayAtLineStart": "A ] at the start of a line has no [ before it. Write \\] to use it as text.",
         "emptyAnswer": "Gap {{number}} “{{snippet}}” has an empty answer. Write the answer or remove the extra slash.",
+        "noAnswer": "Gap {{number}} “{{snippet}}” has no answer. Write the answer inside the brackets.",
         "duplicate": "Gap {{number}} “{{snippet}}” lists an answer twice. List each answer once.",
         "tooManyAnswers": "Gap {{number}} “{{snippet}}” has more than {{max}} answers.",
         "answerTooLong": "An answer in gap {{number}} “{{snippet}}” is longer than {{max}} characters.",
@@ -2045,6 +2082,7 @@
     "none": "Choose at least one item.",
     "tooMany": "Choose no more than 50 items.",
     "notAnswerable": "Cannot be added: there is nothing to answer.",
+    "hidden": "Cannot be added: it is hidden from students.",
     "nothing": "Nothing here can be added to homework.",
     "noItems": "No items yet.",
     "noParts": "No parts yet."

@@ -91,6 +91,11 @@ function Preview({
   const lang = preview.contentLanguage ?? ''
 
   function renderPart({ part, items }: PreviewPart) {
+    // Students never see a hidden item.
+    const shown =
+      items.status === 'ready'
+        ? items.items.filter((item) => !item.teacherOnly)
+        : []
     return (
       <Section
         key={part.id}
@@ -109,10 +114,10 @@ function Preview({
             busy={items.retrying}
             onRetry={() => void preview.retryPart(part.id)}
           />
-        ) : items.items.length === 0 ? (
+        ) : shown.length === 0 ? (
           <Text>{t('studentLesson.partEmpty')}</Text>
         ) : (
-          items.items.map((item) => (
+          shown.map((item) => (
             <LessonItemView
               key={item.id}
               itemId={item.id}

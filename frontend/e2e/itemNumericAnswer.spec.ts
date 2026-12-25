@@ -26,6 +26,7 @@ import {
   type SeedItem,
   type Seeded,
 } from './studentSetup'
+import { expectWhole, textRoom, tokenPx } from './inline'
 
 // The Number answer item on the student lesson page (web-item-numeric R5 and R6) against the
 // real backend: a teacher builds the course through the API and the page is logged in as the
@@ -1080,10 +1081,23 @@ for (const width of [360, 320]) {
         expect(read.height, `input ${number}`).toBeGreaterThanOrEqual(
           control - 0.5,
         )
-        expect(read.width, `input ${number} width`).toBeCloseTo(
-          Math.min(read.tokenWidth, read.rowWidth),
-          0,
+        expect(read.width, `input ${number} width`).toBeGreaterThanOrEqual(
+          Math.min(read.tokenWidth, read.rowWidth) - 0.5,
         )
+        expect(read.width, `input ${number} width`).toBeLessThanOrEqual(
+          read.rowWidth + 0.5,
+        )
+        // only the 33 digits of question 4 grow their field past `--answer-width`
+        if (number === 4) {
+          expect(read.width, 'input 4 grown').toBeGreaterThan(
+            read.tokenWidth + 1,
+          )
+        } else {
+          expect(read.width, `input ${number} width`).toBeCloseTo(
+            Math.min(read.tokenWidth, read.rowWidth),
+            0,
+          )
+        }
         if (read.unitRight !== null) {
           expect(read.unitRight, `unit ${number}`).toBeLessThanOrEqual(width)
           expect(read.unitLeft!, `unit ${number}`).toBeGreaterThanOrEqual(0)
@@ -1293,3 +1307,56 @@ for (const width of [1280, 360]) {
     }
   }
 }
+
+test('[web-item-numeric/R5-S13] A stored, a disabled and a marked field keep the grown width', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  // given a student's lesson with a long stored number, and a PUT that is held and answered 400
+  const seeded = await seed(page, playwright, baseURL, [speed()], {
+    width: 1280,
+  })
+  const long = '123456789012345678901234567890,5'
+  await putAnswer(page, seeded, [long, '1', '4'])
+  let release: () => void = () => undefined
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route(ANSWER_PUT, async (route) => {
+    if (route.request().method() !== 'PUT') return route.fallback()
+    await held
+    await route.fulfill({
+      status: 400,
+      contentType: 'application/problem+json',
+      body: JSON.stringify({
+        status: 400,
+        code: 'VALIDATION_FAILED',
+        errors: [{ field: 'answer[0]', code: 'TOO_LONG' }],
+      }),
+    })
+  })
+
+  // when the page is shown
+  await openLesson(page, seeded)
+  const input = field(page, 1)
+  await expect(input).toHaveValue(long)
+
+  // then the stored text shows whole without typing
+  const shown = await expectWhole(input)
+  expect(shown.width).toBeGreaterThan(
+    (await tokenPx(input, '--answer-width')) + 1,
+  )
+
+  // and the disabled and the marked field keep the width and the place
+  await send(page)
+  await expect(input).toBeDisabled()
+  expect(
+    Math.abs((await textRoom(input)).width - shown.width),
+  ).toBeLessThanOrEqual(0.5)
+  release()
+  await expect(input).toHaveAttribute('aria-invalid', 'true')
+  const marked = await textRoom(input)
+  expect(Math.abs(marked.width - shown.width)).toBeLessThanOrEqual(0.5)
+  expect(Math.abs(marked.left - shown.left)).toBeLessThanOrEqual(0.5)
+})

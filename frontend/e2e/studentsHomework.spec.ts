@@ -91,7 +91,13 @@ test('[web-homework/R17-S1] One course: the whole count links to the homework li
 
   // then one link with the clock icon, under the email in the name cell
   await expect(link).toHaveText('Homework waiting: 2')
-  await expect(row.getByRole('link')).toHaveCount(1)
+  // the row's other link is "Dictionary": the count link is the only one in the name cell
+  await expect(row.getByRole('link')).toHaveCount(2)
+  await expect(
+    row.getByRole('link', {
+      name: fill(en.students.dictionary.aria, 'Anna Smith'),
+    }),
+  ).toBeVisible()
   await expect(link.locator('svg path')).toHaveAttribute('d', 'M10 6v4l2.5 2')
   await expect(link.locator('svg')).toHaveAttribute('aria-hidden', 'true')
   const nameCell = row.getByRole('cell').first()
@@ -210,6 +216,10 @@ async function mockWaiting(page: Page, students: [string, Course[]][]) {
 // The rows of the students table, without the header row.
 const bodyRows = (page: Page) => page.locator('tbody > tr')
 
+// The count links stand in the name cells; the actions hold the "Dictionary" links.
+const countLinks = (scope: Locator | Page) =>
+  scope.locator('td:first-child').getByRole('link')
+
 // The element's box beside its name cell's box, and whether it cuts any of its own text.
 function fit(link: Locator) {
   return link.evaluate((node) => {
@@ -285,7 +295,9 @@ test('[web-homework/R17-S5] The list does not wait for the counts, and their arr
       await page.keyboard.press('Escape')
       await expect(page.getByRole('dialog')).toBeHidden()
       await expect(main.getByText(copy.ui.loading)).toHaveCount(0)
-      await expect(table.getByRole('link')).toHaveCount(0)
+      await expect(countLinks(table)).toHaveCount(0)
+      // the only links are the two "Dictionary" ones
+      await expect(table.getByRole('link')).toHaveCount(2)
       const waiting = copy.students.waiting.label.split(':')[0]
       await expect(main.getByText(waiting)).toHaveCount(0)
 
@@ -355,7 +367,7 @@ test('[web-homework/R18-S2] Long titles and many courses fit a phone', async ({
       await page.setViewportSize({ width, height: 780 })
       await page.goto('/teacher/students')
       const row = bodyRows(page).first()
-      const links = row.getByRole('link')
+      const links = countLinks(row)
 
       // then every course link is shown, whole and inside the name cell
       await expect(links).toHaveText(titles.map((title) => `${title}: 1`))
@@ -417,6 +429,7 @@ test("[web-homework/R18-S3] The count links come before the row's buttons by key
     ['Boris Ivanov', [['English B1', 1]]],
   ])
   const buttons = (name: string) => [
+    fill(en.students.dictionary.aria, name),
     fill(en.students.resetLink.aria, name),
     fill(en.students.remove.actionFor, name),
   ]
@@ -434,7 +447,8 @@ test("[web-homework/R18-S3] The count links come before the row's buttons by key
     await page.setViewportSize({ width, height: 800 })
     await page.goto('/teacher/students')
     const table = page.getByRole('table', { name: en.students.table })
-    await expect(table.getByRole('link')).toHaveCount(3)
+    await expect(countLinks(table)).toHaveCount(3)
+    await expect(table.getByRole('link')).toHaveCount(5)
 
     // when the teacher tabs from the header through the table
     // the h1 stands before the total, so the walk passes it
@@ -445,7 +459,7 @@ test("[web-homework/R18-S3] The count links come before the row's buttons by key
       seen.push(await focusedName(page))
     }
 
-    // then each row's stops are its count links, then its two buttons
+    // then each row's stops are its count links, "Dictionary", then its two buttons
     expect(seen, `at ${width}`).toEqual(stops)
   }
 
@@ -483,7 +497,7 @@ test('[web-homework/R18-S4] A focused count link has a visible ring', async ({
   for (const width of [1280, 360]) {
     await page.setViewportSize({ width, height: 800 })
     await page.goto('/teacher/students')
-    const links = page.getByRole('table').getByRole('link')
+    const links = countLinks(page.getByRole('table'))
     await expect(links).toHaveCount(3)
     expect((await fit(links.nth(2))).lines).toBeGreaterThan(1)
     await page
@@ -491,7 +505,7 @@ test('[web-homework/R18-S4] A focused count link has a visible ring', async ({
       .getByRole('button', { name: en.students.add, exact: true })
       .focus()
 
-    // when each takes focus by keyboard (the row's two buttons lie between the rows)
+    // when each takes focus by keyboard (the row's three actions lie between the rows)
     let next = 0
     for (let step = 0; step < 6 && next < 3; step += 1) {
       await page.keyboard.press(tabKey(browserName))
@@ -553,14 +567,14 @@ test('[web-homework/R18-S5] Count links are spaced for touch', async ({
   ])
   await page.setViewportSize({ width: 360, height: 780 })
   await page.goto('/teacher/students')
-  const links = page.getByRole('table').getByRole('link')
+  const links = countLinks(page.getByRole('table'))
   await expect(links).toHaveCount(4)
 
   // when the link boxes are measured
   const measured = await page.getByRole('main').evaluate((main) => {
     const targets = Array.from(main.querySelectorAll('a, button')).map(
       (node) => ({
-        count: node.matches('tbody a'),
+        count: node.matches('tbody td:first-child a'),
         box: node.getBoundingClientRect(),
       }),
     )
