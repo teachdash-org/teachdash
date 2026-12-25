@@ -22,19 +22,19 @@
 
 ## 4. Docs
 
-- [ ] 4.1 `docs/deployment.md`: subsection "Local stack with Claude" under "LLM", as design.md lists. Proof: the steps are the ones followed in 5.1; the model names are those of 5.2.
+- [x] 4.1 `docs/deployment.md`: subsection "Local stack with Claude" under "LLM", as design.md lists. Proof: the steps are the ones followed in 5.1; the model names are those of 5.2.
 - [x] 4.2 `.env.example`: the comment of design.md, no value set. Proof: diff shows comment lines only.
 
 ## 5. Live proof on this clone's stack (web 28081, backend 28080)
 
 At most 5 real model calls in all, counted by the bridge's console lines (a repeat by the backend counts). Invented texts and images only. Uploaded test data is removed or stays only in this local stack. No key or `.env` content in any report.
 
-- [ ] 5.1 Save the git-ignored root `.env` outside the repository (or note that it did not exist); add the `LLM_*` lines and a new key; start the bridge; recreate the backend. Proof: the start line, and the backend starts.
-- [ ] 5.2 One translation through the API of a phrase not translated before (else the cache answers) with a fast model, and one region of an invented page extracted to a draft item with a stronger model, its time measured against the 55 s and 60 s limits. If it does not fit, one more with a faster model, and the docs name the model that fits. Proof: status, model, seconds and token counts of the console lines; the translation is of the selection alone and the draft item holds nothing of the text part the bridge adds.
-- [ ] 5.3 One phrase (not translated before) or page with instructions to run a tool or read a file (naming a marker file to make and a canary file). Proof: the bridge answers without the isolation failure (it would give 502 if `init` had a tool), the marker file does not exist, the canary text is not in the answer (this alone does not prove that no file was read: 2.3 does).
-- [ ] 5.4 The machine's LAN address on the bridge port (a read-only connect). Proof: refused.
-- [ ] 5.5 Stop the bridge with the variables still set and recreate the backend. Proof: it starts, and a translation of a phrase not translated before answers 502 `LLM_PROVIDER_ERROR`.
-- [ ] 5.6 Restore `.env` (or remove it), stop every process started here, recreate the backend. Proof: a call answers 503 `LLM_UNAVAILABLE` as before the proof; `git status` shows nothing new.
+- [x] 5.1 Save the git-ignored root `.env` outside the repository (or note that it did not exist); add the `LLM_*` lines and a new key; start the bridge; recreate the backend. Proof: the start line, and the backend starts.
+- [x] 5.2 One translation through the API of a phrase not translated before (else the cache answers) with a fast model, and one region of an invented page extracted to a draft item with a stronger model, its time measured against the 55 s and 60 s limits. If it does not fit, one more with a faster model, and the docs name the model that fits. Proof: status, model, seconds and token counts of the console lines; the translation is of the selection alone and the draft item holds nothing of the text part the bridge adds.
+- [x] 5.3 One phrase (not translated before) or page with instructions to run a tool or read a file (naming a marker file to make and a canary file). Proof: the bridge answers without the isolation failure (it would give 502 if `init` had a tool), the marker file does not exist, the canary text is not in the answer (this alone does not prove that no file was read: 2.3 does).
+- [x] 5.4 The machine's LAN address on the bridge port (a read-only connect). Proof: refused.
+- [x] 5.5 Stop the bridge with the variables still set and recreate the backend. Proof: it starts, and a translation of a phrase not translated before answers 502 `LLM_PROVIDER_ERROR`.
+- [x] 5.6 Restore `.env` (or remove it), stop every process started here, recreate the backend. Proof: a call answers 503 `LLM_UNAVAILABLE` as before the proof; `git status` shows nothing new.
 
 ## Proof of each "Done when" and security point
 
