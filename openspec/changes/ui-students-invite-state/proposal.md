@@ -65,6 +65,13 @@ All entries: decided by the main agent on the engineer's delegation (unattended 
   languages. Alternative: state the exception only in `web-teacher-students`, which leaves two
   specs in contradiction. No open PR has a `web-client` delta (checked: 1131, 1129, 1114, 1098).
   Undo: drop the delta with the prop.
+- **D16 [L] English at 1280 with an invited row** (visual review round 1, F1, low; decided by the
+  main agent on the engineer's delegation). D14's "1280 is as before" holds only while no invited
+  row is shown: with one, the four actions beside the name narrow the text columns of every row
+  (name about 340 to 273 px, one more line per time zone, a long address breaks mid-word). Kept
+  as D14 decided; nothing is cut or overlaps. Alternative: D14 option (c) for English.
+- **D17 [L] Changed existing test.** Only R3-S1 of `StudentsPage.test.tsx`, as design.md "Tests"
+  says; a fresh `reviewer` found no weaker test (`reviewer-1.md`).
 
 ## Research
 
