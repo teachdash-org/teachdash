@@ -25,9 +25,9 @@ Run rules for every task that runs tests: every Vitest run sets `VITEST_MAX_WORK
 
 ## 3. The lesson tree (web-content-structure R27, design.md decision 5)
 
-- [ ] 3.1 `ui/LessonTree` and its CSS: the name-and-count wrapper, the link's padding and `::after`, the current block's padding, the class that replaces `.counts + .parts`, row hover and the focus ring.
-- [ ] 3.2 Playwright `e2e/lessonTree.spec.ts`: R27-S1 to S11, each geometry test in `en` and `ru`, in the pane (1280) and the drawer (1024), with coarse-pointer runs for S3 and S11 and forced colours for S8.
-- [ ] 3.3 Run lint, format check, the full unit tests under the unit lock (R21 and R9-S8 tree tests unchanged), build, targeted Playwright of `lessonTree.spec.ts`, `parts.spec.ts` and every spec that names the tree, and `scripts/check-scenario-coverage.sh --strict`.
+- [x] 3.1 `ui/LessonTree.module.css`: the name and count as one row, the link's padding, the current block's padding, row hover and the focus ring. Done in CSS alone: the name-and-count wrapper, the link's `::after` and the class replacing `.counts + .parts` are not needed: the wrapper changes the lesson's markup, which the R9-S8 and R21 unit tests (to stay unchanged) assert; the lesson is a grid instead and the link spans the name's and the count's rows (subgrid), so `ui/LessonTree.tsx` is unchanged.
+- [x] 3.2 Playwright `e2e/lessonTree.spec.ts`: R27-S1 to S11, each geometry test in `en` and `ru`, in the pane (1280) and the drawer (1024), with coarse-pointer runs for S3 and S11 and forced colours for S8. S4's "parts are loading" run is not needed: the app never shows the current lesson's parts as loading (the lessons and its parts arrive together); the loading note is the element and CSS of the "no parts" note, which is run.
+- [x] 3.3 Run lint, format check, the full unit tests under the unit lock (R21 and R9-S8 tree tests unchanged), build, targeted Playwright of `lessonTree.spec.ts`, `parts.spec.ts` and every spec that names the tree, and `scripts/check-scenario-coverage.sh --strict`.
 
 ## 4. After the last slice
 

@@ -56,13 +56,23 @@
   border-radius: var(--radius);
 }
 
-.row {
-  display: flex;
-  align-items: flex-start;
+/* The name and its count are one row: the link spans both and the count lies over it,
+   letting presses through, so hover, focus and press take the whole box. */
+.item {
+  display: grid;
+  grid-template-columns: var(--row-action-size) minmax(0, 1fr);
 }
 
+.row {
+  display: contents;
+}
+
+/* Spans the name and the count, so it sets the height of neither. */
 .chevron {
   display: grid;
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  align-self: start;
   flex: none;
   place-items: center;
   inline-size: var(--row-action-size);
@@ -94,7 +104,6 @@
 .partLink {
   display: flex;
   align-items: center;
-  flex: 1;
   min-inline-size: 0;
   min-block-size: var(--row-action-size);
   padding-inline: var(--space-adjacent);
@@ -104,16 +113,45 @@
   text-decoration: none;
 }
 
+/* The name is in the first grid row, the count in the second. The space around the name
+   makes one line the row's height, so it is centred on the chevron. */
+.lessonLink {
+  display: grid;
+  grid-column: 2;
+  grid-row: 1;
+  grid-template-rows: subgrid;
+  align-content: start;
+  padding-block: max(
+    var(--space-adjacent),
+    calc((var(--row-action-size) - var(--text-base) * var(--line-height)) / 2)
+  );
+}
+
+.row:has(+ .counts) > .lessonLink {
+  grid-row: 1 / span 2;
+}
+
+.current {
+  padding-block: var(--space-adjacent);
+}
+
 .current .lessonLink {
   font-weight: var(--weight-strong);
 }
 
-/* Starts where the lesson name starts: after the chevron and the link's padding. */
+/* Starts where the lesson name starts: after the link's padding. */
 .counts {
+  grid-column: 2;
+  grid-row: 2;
   margin: 0;
-  padding-block-end: var(--space-adjacent);
-  padding-inline: calc(var(--row-action-size) + var(--space-adjacent))
+  /* The space under the name is the count's: the link's own is under the count's row. */
+  padding-block: max(
+      var(--space-adjacent),
+      calc((var(--row-action-size) - var(--text-base) * var(--line-height)) / 2)
+    )
     var(--space-adjacent);
+  padding-inline: var(--space-adjacent);
+  pointer-events: none;
   color: var(--color-text-muted);
   font-size: var(--text-small);
   font-variant-numeric: tabular-nums;
@@ -122,6 +160,8 @@
 }
 
 .parts {
+  grid-column: 1 / -1;
+  grid-row: 3;
   /* The guide line sits under the chevron's centre; part names start where the lesson
      name starts. */
   margin-inline-start: var(--tree-indent);
