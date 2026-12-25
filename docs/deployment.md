@@ -18,6 +18,11 @@ prod environments only.
   server → `docker compose pull && docker compose up -d`.
 - Production never loads the root `compose.yaml` or `infra/docker-compose.dev.yml`:
   the dev file lifts the login rate limits for e2e.
+- Live lesson streams are server-sent events. Production Caddy uses the same route for
+  them as `infra/Caddyfile` (#9 applies it). A proxy in front of it must not buffer or
+  compress `text/event-stream`, must allow idle connections of at least 60 s (`:keepalive`
+  every 20 s, `teachdash.live.heartbeat`) and streams of up to 12 h 20 s
+  (`teachdash.live.max-duration` plus one heartbeat).
 
 ## Backups
 

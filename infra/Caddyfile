@@ -57,6 +57,19 @@
 		reverse_proxy {$BACKEND_UPSTREAM:backend:8080}
 	}
 
+	# Live event streams (server-sent events): no encode and no buffering, so each event
+	# leaves at once. No timeout: a stream stays open for hours.
+	# A new event stream path must be added to this matcher.
+	@events path /api/teacher/live-sessions/*/events /api/student/live-session/events
+	handle @events {
+		request_body {
+			max_size 1MB
+		}
+		reverse_proxy {$BACKEND_UPSTREAM:backend:8080} {
+			flush_interval -1
+		}
+	}
+
 	handle /api/* {
 		encode zstd gzip
 		request_body {
