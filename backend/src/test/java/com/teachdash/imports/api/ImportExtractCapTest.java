@@ -32,6 +32,9 @@ import com.teachdash.support.TestClient;
 @TestPropertySource(properties = "teachdash.import.extract-max-concurrent=2")
 class ImportExtractCapTest extends ImportExtractApiTest {
 
+	/** The daily tokens of the tier free. */
+	private static final long FREE_TIER_TOKENS = 200_000;
+
 	@MockitoSpyBean
 	private FakeLlmClient spiedProvider;
 
@@ -76,7 +79,7 @@ class ImportExtractCapTest extends ImportExtractApiTest {
 		actual.add(outcome(a.extract()));
 		llm.willFail(new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "LLM_UNAVAILABLE"));
 		actual.add(outcome(a.extract()));
-		UUID own = insertUsage(a.teacherId(), limits.dailyTokens().teacher());
+		UUID own = insertUsage(a.teacherId(), FREE_TIER_TOKENS);
 		actual.add(outcome(a.extract()));
 		deleteUsage(own);
 		UUID all = insertUsage(filler, limits.globalDailyTokens());
@@ -90,6 +93,7 @@ class ImportExtractCapTest extends ImportExtractApiTest {
 	void everyOutcomeFreesThePlacesOfTheExtraction() {
 		// given a cap of 2, teacher A with a readable page, a cut page and an import without bytes, and teacher B
 		Scene a = scene("a@example.com");
+		testPlans().set(a.teacherId(), "free");
 		UUID cut = cutImportOf(a.teacherId());
 		ImportRow noBytes = createImport(a.teacherId(), ImportFixtures.png(300, 200), "image/png", 300, 200);
 		try {

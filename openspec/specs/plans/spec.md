@@ -1,7 +1,7 @@
 # plans Specification
 
 ## Purpose
-The catalogue of tiers a teacher can be on, with the limits of each, and each teacher's plan: which tier, until when, and how much of it is used. Kept in the database; the admin reads the catalogue and sets and reads any teacher's plan, a teacher reads the catalogue and the own plan.
+The catalogue of tiers a teacher can be on, with the limits of each, and each teacher's plan: which tier, until when, and how much of it is used, today's LLM tokens included. The tier decides a teacher's daily LLM token limit. Kept in the database; the admin reads the catalogue and sets and reads any teacher's plan, a teacher reads the catalogue and the own plan.
 
 ## Requirements
 
@@ -12,7 +12,7 @@ The database SHALL hold three tiers: `free` (rank 1, default, 5 students, 107374
 - **GIVEN** the application's main configuration without environment variables, not the test profile's
 - **WHEN** the stored `free` tier is read
 - **THEN** its media quota equals `teachdash.media.quota-bytes` read from that configuration
-- **AND** its daily LLM tokens equal the default teacher daily limit read from that configuration
+- **AND** its daily LLM tokens are 200000
 
 #### Scenario: plans/R1-S2 A tier that breaks the default rule is refused
 - **GIVEN** the three seeded tiers
@@ -62,10 +62,10 @@ The database SHALL hold three tiers: `free` (rank 1, default, 5 students, 107374
 An admin SHALL set, with `PUT /api/admin/teachers/{id}/plan` `{planCode, validUntil}`, and read, with `GET` on the same path, the plan of any teacher, active or not. `validUntil` is a `YYYY-MM-DD` date or nothing. Checks go: malformed id (404), body (400), not a teacher (404). A refused request MUST change nothing; no other role may call these paths. The store MUST keep at most one plan per teacher, naming an existing tier.
 
 #### Scenario: plans/R3-S1 The admin sets a plan with a date and reads it back
-- **GIVEN** an admin, a teacher with 2 students and one library file of 1000 bytes, and another teacher with one student and a 30-byte file
+- **GIVEN** an admin, a teacher with 2 students, one library file of 1000 bytes and 120 LLM tokens recorded today, and another teacher with one student, a 30-byte file and 45 tokens today
 - **WHEN** the admin sends `{"planCode":"standard","validUntil":"2030-01-31"}` for the teacher and then reads the teacher's plan
 - **THEN** both answers are 200 with a `Cache-Control` that contains `no-store` and exactly this body
-  `{"plan":{"code":"standard","maxStudents":30,"mediaQuotaBytes":5368709120,"llmDailyTokens":500000},"validUntil":"2030-01-31","usage":{"students":2,"mediaBytes":1000}}`
+  `{"plan":{"code":"standard","maxStudents":30,"mediaQuotaBytes":5368709120,"llmDailyTokens":500000},"validUntil":"2030-01-31","usage":{"students":2,"mediaBytes":1000,"llmTokensToday":120}}`
 
 #### Scenario: plans/R3-S2 A new PUT replaces the whole plan
 - **GIVEN** a teacher on `pro` with `validUntil` `2030-01-31`
@@ -111,9 +111,9 @@ An admin SHALL set, with `PUT /api/admin/teachers/{id}/plan` `{planCode, validUn
 - **AND** no plan is stored for any of them
 
 #### Scenario: plans/R3-S9 A deactivated teacher's plan is read and set, and kept on reactivation
-- **GIVEN** a teacher on `pro` with one student and one library file of 100 bytes, deactivated by the admin
+- **GIVEN** a teacher on `pro` with one student, one library file of 100 bytes and 70 LLM tokens recorded today, deactivated by the admin
 - **WHEN** the admin reads the plan, sets `{"planCode":"standard","validUntil":"2030-01-31"}`, reactivates the teacher and reads the plan again
-- **THEN** the first read answers 200 with `pro` and usage `{"students":0,"mediaBytes":100}`
+- **THEN** the first read answers 200 with `pro` and usage `{"students":0,"mediaBytes":100,"llmTokensToday":70}`
 - **AND** the `PUT` and the last read answer 200 with `standard`, `2030-01-31` and the same usage
 
 #### Scenario: plans/R3-S10 Only an admin with a CSRF token reaches the admin paths
@@ -140,7 +140,7 @@ A created teacher SHALL get, in the same transaction, the tier of `teachdash.pla
 #### Scenario: plans/R4-S1 A new teacher is on the top tier
 - **GIVEN** an admin, `teachdash.plans.initial-plan` as the main configuration sets it, and link delivery `response`
 - **WHEN** the admin creates a teacher with `POST /api/admin/teachers` and reads the teacher's plan
-- **THEN** the creation answers 201 and the read 200 with `plan.code` `pro`, `validUntil` null and usage `{"students":0,"mediaBytes":0}`
+- **THEN** the creation answers 201 and the read 200 with `plan.code` `pro`, `validUntil` null and usage `{"students":0,"mediaBytes":0,"llmTokensToday":0}`
 
 #### Scenario: plans/R4-S2 A new teacher whose link is mailed is on the top tier
 - **GIVEN** an admin, the main configuration's `initial-plan`, and link delivery `smtp`
@@ -181,26 +181,99 @@ A created teacher SHALL get, in the same transaction, the tier of `teachdash.pla
 - **THEN** the plan stored for the teacher is `standard`, with no date
 
 ### Requirement: R5 A teacher reads the own plan and usage
-`GET /api/teacher/plan` SHALL answer a teacher with 200, not to be stored by caches, and the caller's own `{plan, validUntil, usage: {students, mediaBytes}}`, never another teacher's. `students` counts the teacher's students, and `mediaBytes` sums the sizes of the teacher's library files, answer files excluded. An admin or a student MUST get 403 and a request without a session 401.
+`GET /api/teacher/plan` SHALL answer a teacher with 200, not to be stored by caches, and the caller's own `{plan, validUntil, usage: {students, mediaBytes, llmTokensToday}}`, never another teacher's. `students` counts the teacher's students, and `mediaBytes` sums the sizes of the teacher's library files, answer files excluded; `llmTokensToday` is R11's. An admin or a student MUST get 403 and a request without a session 401.
 
 #### Scenario: plans/R5-S1 A teacher with nothing yet reads the own plan
 - **GIVEN** a teacher on `pro` with no date, no students and no files
 - **WHEN** the teacher calls `GET /api/teacher/plan`
 - **THEN** the answer is 200 with a `Cache-Control` that contains `no-store` and exactly this body
-  `{"plan":{"code":"pro","maxStudents":200,"mediaQuotaBytes":21474836480,"llmDailyTokens":2000000},"validUntil":null,"usage":{"students":0,"mediaBytes":0}}`
+  `{"plan":{"code":"pro","maxStudents":200,"mediaQuotaBytes":21474836480,"llmDailyTokens":2000000},"validUntil":null,"usage":{"students":0,"mediaBytes":0,"llmTokensToday":0}}`
 
 #### Scenario: plans/R5-S2 A teacher never reads another teacher's plan
-- **GIVEN** teacher A on `standard` with `validUntil` `2030-01-31`, two students and a 700-byte file, and teacher B on `free` with no date, one student and a 30-byte file
+- **GIVEN** teacher A on `standard` with `validUntil` `2030-01-31`, two students, a 700-byte file and 900 LLM tokens today, and teacher B on `free` with no date, one student, a 30-byte file and 41 tokens today
 - **WHEN** teacher B calls `GET /api/teacher/plan` with the query `?id=<A's id>&teacherId=<A's id>`
-- **THEN** the answer is 200 with B's `free` values, `validUntil` null and usage `{"students":1,"mediaBytes":30}`
+- **THEN** the answer is 200 with B's `free` values, `validUntil` null and usage `{"students":1,"mediaBytes":30,"llmTokensToday":41}`
 
 #### Scenario: plans/R5-S3 Usage counts the students and the library files
-- **GIVEN** a teacher with two students who have a password, one student without a password, an active join link, library files of 1000 and 234 bytes that no item uses, and a student's answer file of 500 bytes
+- **GIVEN** a teacher with two students who have a password, one student without a password, an active join link, library files of 1000 and 234 bytes that no item uses, a student's answer file of 500 bytes, and LLM usage rows of 100 and 20 and of 30 and 5 tokens today
 - **WHEN** the teacher calls `GET /api/teacher/plan`
-- **THEN** `usage` is exactly `{"students":3,"mediaBytes":1234}`
+- **THEN** `usage` is exactly `{"students":3,"mediaBytes":1234,"llmTokensToday":155}`
 
 #### Scenario: plans/R5-S4 Only a teacher reads the own plan
 - **GIVEN** a teacher, an admin, a student and a client without a session
 - **WHEN** each of them calls `GET /api/teacher/plan`
 - **THEN** the teacher gets 200
 - **AND** the admin and the student get 403 `FORBIDDEN` and the client without a session 401 `UNAUTHENTICATED`, with no plan in the body
+
+### Requirement: R10 A teacher's LLM limit comes from the tier
+A teacher's daily LLM limit at each call SHALL be the `llmDailyTokens` of the teacher's stored tier, else of the default tier. A tier change, up or down, MUST apply from the next call and MUST reset no tokens. A call that has already passed the check SHALL end and be recorded. `validUntil` changes no limit. A student's and the admin's limit come from no tier.
+
+#### Scenario: plans/R10-S1 Each tier has its own limit
+- **GIVEN** teacher A on `free` with 199999 LLM tokens today, teacher B on `standard` with 499999, teacher C on `pro` with 1999999, and a provider that answers each call with 1 input and 0 output tokens
+- **WHEN** each of the three calls the metered client twice
+- **THEN** each first call reaches the provider and writes a row
+- **AND** each second call, made at exactly 200000, 500000 and 2000000 tokens, throws 429 `LLM_LIMIT_REACHED`, without a provider request or a new row
+
+#### Scenario: plans/R10-S2 An upgrade applies to the next call
+- **GIVEN** teachers A and B on `free` with 200000 tokens today each, both refused with 429 `LLM_LIMIT_REACHED`, and a provider that answers with 10 and 5 tokens
+- **WHEN** the admin sets A to `standard`, then A and B call again and A reads `GET /api/llm/usage`
+- **THEN** A's call reaches the provider and A's usage shows `usedTokens` 200015 and `limitTokens` 500000
+- **AND** B's call still throws 429 `LLM_LIMIT_REACHED` and B's tokens of today are 200000
+
+#### Scenario: plans/R10-S3 A downgrade below the tokens used refuses until midnight
+- **GIVEN** the clock at 12:00 UTC of day D, and teachers A and B on `pro` with 600000 tokens today each
+- **WHEN** the admin sets A to `standard`, A and B call, A reads `GET /api/llm/usage`, and A calls again at 00:00 UTC of D+1
+- **THEN** A's first call throws 429 `LLM_LIMIT_REACHED` with `Retry-After` 43200 and A's usage shows `usedTokens` 600000 and `limitTokens` 500000
+- **AND** B's call reaches the provider, and so does A's call on D+1
+
+#### Scenario: plans/R10-S4 A running call ends although the tier is lowered
+- **GIVEN** teachers A and B on `pro` with 300000 tokens today each, and a call of A held at the provider
+- **WHEN** the admin sets A to `free` while the call is held, the call is then released, and A and B call
+- **THEN** the admin gets 200 while the call is still held, and the released call returns its answer and writes its row
+- **AND** A's next call throws 429 `LLM_LIMIT_REACHED` and B's call reaches the provider
+
+#### Scenario: plans/R10-S5 No stored plan means the default tier, and a past date changes nothing
+- **GIVEN** teacher A without a stored plan and with 200000 tokens today, and teacher B on `pro` with `validUntil` `2020-06-15` and 200000 tokens today
+- **WHEN** A and B call, and B calls again with 2000000 tokens today
+- **THEN** A's call throws 429 `LLM_LIMIT_REACHED`, B's first call reaches the provider and B's second throws 429 `LLM_LIMIT_REACHED`
+
+#### Scenario: plans/R10-S6 Import extraction spends the teacher's limit
+- **GIVEN** teacher A on `free` and teacher B on `standard`, each with an import, a course and 200000 tokens today
+- **WHEN** A and B each extract a page over HTTP, the admin then sets A to `standard`, and A extracts again
+- **THEN** A's first answer is 429 `LLM_LIMIT_REACHED` with `Retry-After`, with no provider request and no new row
+- **AND** B's answer is 200 and writes a row of the feature `import` for B, and A's second answer is 200
+
+#### Scenario: plans/R10-S7 A student's and the admin's limit come from no tier
+- **GIVEN** student S1 of teacher A, who is on `pro`, with 100000 tokens today; teacher B on `free` with 200000 and B's student S2 with none; and an admin with 3000000 tokens today
+- **WHEN** S1, S2 and the admin call the metered client
+- **THEN** S1 gets 429 `LLM_LIMIT_REACHED`, and the calls of S2 and the admin reach the provider
+
+### Requirement: R11 The plan view shows today's LLM use
+`usage.llmTokensToday`, in the teacher's `GET` and the admin's `GET` and `PUT` of a plan, SHALL be the input plus output tokens recorded for that teacher on the current UTC day of the application clock, the number `usedTokens` of `GET /api/llm/usage` gives: a JSON integer, 0 without rows, not capped at the limit. It MUST NOT count another user's rows, those of the teacher's students and of the admin included.
+
+#### Scenario: plans/R11-S1 A teacher sees only the own tokens of today
+- **GIVEN** teacher A on `standard` with today's rows of 100 and 20 tokens (`translation`) and 30 and 5 (`import`) and a row of the day before at 23:59:59.999, teacher B on `free` with a row of 500 and 500 today, and a student of A with a row of 7 and 3 today
+- **WHEN** A reads `GET /api/teacher/plan` and `GET /api/llm/usage`, and B reads `GET /api/teacher/plan?id=<A's id>&teacherId=<A's id>`
+- **THEN** A's `usage.llmTokensToday` is 155, equal to A's `usedTokens`, and B's is 1000
+
+#### Scenario: plans/R11-S2 The admin sees each teacher's own tokens
+- **GIVEN** teacher A with 155 tokens today, teacher B with 1000, and an admin with 40
+- **WHEN** the admin reads the plans of A and of B
+- **THEN** `usage.llmTokensToday` is 155 for A and 1000 for B
+
+#### Scenario: plans/R11-S3 The number is whole and not capped at the limit
+- **GIVEN** teacher A on `free` with rows today summing to 5000000000 tokens, and teacher B on `pro` with 600000
+- **WHEN** A reads the own plan, the admin reads A's plan, and the admin sets B to `free`
+- **THEN** both reads of A give `llmTokensToday` 5000000000, written as a JSON integer
+- **AND** the `PUT` answers 200 with the `free` limits and B's `llmTokensToday` 600000
+
+#### Scenario: plans/R11-S4 The day is the UTC day
+- **GIVEN** a teacher whose time zone is `Pacific/Kiritimati` (UTC+14), with one usage row of 50 tokens created at exactly 00:00:00.000 UTC of day D
+- **WHEN** the teacher reads the own plan at 23:59:59 UTC of D-1, at 23:59:59 UTC of D and at 00:00:00 UTC of D+1
+- **THEN** `llmTokensToday` is 0, 50 and 0 in that order
+
+#### Scenario: plans/R11-S5 Teachers without a stored plan or deactivated
+- **GIVEN** teacher A without a stored plan with 120 tokens today, teacher B deactivated with 70, and teacher C with 45
+- **WHEN** the admin reads the plans of A and of B, reactivates B and reads B's plan again
+- **THEN** A's read gives the `free` limits, `validUntil` null and `llmTokensToday` 120
+- **AND** both reads of B give `llmTokensToday` 70

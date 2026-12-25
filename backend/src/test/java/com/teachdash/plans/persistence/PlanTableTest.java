@@ -19,8 +19,6 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import com.teachdash.llm.domain.LlmLimitProperties;
-import com.teachdash.llm.domain.LlmUsageConfig;
 import com.teachdash.support.ApiTest;
 
 /** plans R1: the seeded tiers and what the table refuses. */
@@ -31,25 +29,23 @@ class PlanTableTest extends ApiTest {
 	@Autowired
 	private PlatformTransactionManager transactionManager;
 
-	/** The two limits of today, as the main configuration gives them. */
-	private record Today(
+	/** The two limits of a tier that the scenario names. */
+	private record Limits(
 			long mediaQuotaBytes,
-			long teacherDailyTokens) {
+			long dailyTokens) {
 	}
 
-	/** Reads the main configuration: no environment variables and no active profile. */
-	private static Today readMainConfiguration() {
-		AtomicReference<Today> today = new AtomicReference<>();
+	/** Reads the media quota of the main configuration: no environment variables and no active profile. */
+	private static long mediaQuotaOfMainConfiguration() {
+		AtomicReference<Long> quota = new AtomicReference<>();
 		new ApplicationContextRunner()
 				.withInitializer(context -> context.getEnvironment()
 						.getPropertySources()
 						.remove(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME))
 				.withInitializer(new ConfigDataApplicationContextInitializer())
-				.withUserConfiguration(LlmUsageConfig.class)
-				.run(context -> today.set(new Today(
-						context.getEnvironment().getRequiredProperty("teachdash.media.quota-bytes", Long.class),
-						context.getBean(LlmLimitProperties.class).dailyTokens().teacher())));
-		return today.get();
+				.run(context -> quota.set(
+						context.getEnvironment().getRequiredProperty("teachdash.media.quota-bytes", Long.class)));
+		return quota.get();
 	}
 
 	/**
@@ -107,17 +103,17 @@ class PlanTableTest extends ApiTest {
 	@DisplayName("[plans/R1-S1] The free tier keeps today's limits")
 	void theFreeTierKeepsTodaysLimits() {
 		// given the application's main configuration without environment variables, not the test profile's
-		Today today = readMainConfiguration();
+		long mediaQuota = mediaQuotaOfMainConfiguration();
 
 		// when the stored free tier is read
 		var free = jdbc.sql("select media_quota_bytes, llm_daily_tokens from plans where code = 'free'")
-				.query((rs, i) -> new Today(rs.getLong("media_quota_bytes"), rs.getLong("llm_daily_tokens")))
+				.query((rs, i) -> new Limits(rs.getLong("media_quota_bytes"), rs.getLong("llm_daily_tokens")))
 				.single();
 
 		// then its media quota equals teachdash.media.quota-bytes read from that configuration
-		assertEquals(today.mediaQuotaBytes(), free.mediaQuotaBytes());
-		// and its daily LLM tokens equal the default teacher daily limit read from that configuration
-		assertEquals(today.teacherDailyTokens(), free.teacherDailyTokens());
+		assertEquals(mediaQuota, free.mediaQuotaBytes());
+		// and its daily LLM tokens are 200000
+		assertEquals(200_000, free.dailyTokens());
 	}
 
 	@Test

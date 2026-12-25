@@ -14,6 +14,7 @@ import com.teachdash.common.ApiException;
 import com.teachdash.common.FieldErrorCodes;
 import com.teachdash.common.FieldErrorDetail;
 import com.teachdash.enrolment.domain.EnrolmentQueryService;
+import com.teachdash.llm.domain.LlmUsageService;
 import com.teachdash.media.domain.MediaService;
 import com.teachdash.plans.domain.PlanService;
 import com.teachdash.plans.domain.TeacherPlan;
@@ -27,16 +28,19 @@ public class TeacherPlanOverviewService {
 	private final TeacherAdminService teachers;
 	private final EnrolmentQueryService enrolments;
 	private final MediaService media;
+	private final LlmUsageService llmUsage;
 
 	TeacherPlanOverviewService(
 			PlanService plans,
 			TeacherAdminService teachers,
 			EnrolmentQueryService enrolments,
-			MediaService media) {
+			MediaService media,
+			LlmUsageService llmUsage) {
 		this.plans = plans;
 		this.teachers = teachers;
 		this.enrolments = enrolments;
 		this.media = media;
+		this.llmUsage = llmUsage;
 	}
 
 	/** The plan and usage of the caller, who is a teacher. */
@@ -94,6 +98,7 @@ public class TeacherPlanOverviewService {
 	}
 
 	private TeacherPlanOverview overview(UUID teacherId, TeacherPlan plan) {
-		return new TeacherPlanOverview(plan, enrolments.countStudents(teacherId), media.usedBytes(teacherId));
+		return new TeacherPlanOverview(plan, enrolments.countStudents(teacherId), media.usedBytes(teacherId),
+				llmUsage.tokensToday(teacherId));
 	}
 }

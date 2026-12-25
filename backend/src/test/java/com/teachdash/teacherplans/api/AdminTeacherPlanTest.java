@@ -29,14 +29,17 @@ class AdminTeacherPlanTest extends TeacherPlanApiTestBase {
 	@Test
 	@DisplayName("[plans/R3-S1] The admin sets a plan with a date and reads it back")
 	void theAdminSetsAPlanWithADateAndReadsItBack() {
-		// given an admin, a teacher with 2 students and one library file of 1000 bytes, and another teacher with one student and a 30-byte file
+		// given an admin, a teacher with 2 students, one library file of 1000 bytes and 120 tokens today, and another teacher with one student, a 30-byte file and 45 tokens today
+		noonToday();
 		TestClient admin = loggedInAdmin();
 		UUID teacher = createTeacher("teacher@example.com", "teacher-pass-1");
 		createStudentsOf(teacher, "own", 2);
 		createLibraryFile(teacher, 1000);
+		recordTokens(teacher, 100, 20);
 		UUID other = createTeacher("other@example.com", "teacher-pass-1");
 		createStudentsOf(other, "their", 1);
 		createLibraryFile(other, 30);
+		recordTokens(other, 40, 5);
 		testPlans().set(other, "free", LocalDate.of(2040, 12, 31));
 		var otherPlan = testPlans().find(other);
 
@@ -48,7 +51,7 @@ class AdminTeacherPlanTest extends TeacherPlanApiTestBase {
 		for (Response response : List.of(put, read)) {
 			response.then().statusCode(200)
 					.header("Cache-Control", containsString("no-store"))
-					.body("$", equalTo(view("standard", "2030-01-31", 2, 1000)));
+					.body("$", equalTo(view("standard", "2030-01-31", 2, 1000, 120)));
 		}
 		assertEquals(otherPlan, testPlans().find(other));
 	}
@@ -167,14 +170,17 @@ class AdminTeacherPlanTest extends TeacherPlanApiTestBase {
 	@Test
 	@DisplayName("[plans/R3-S9] A deactivated teacher's plan is read and set, and kept on reactivation")
 	void aDeactivatedTeachersPlanIsReadAndSetAndKept() {
-		// given a teacher on pro with one student and one library file of 100 bytes, deactivated by the admin
+		// given a teacher on pro with one student, one library file of 100 bytes and 70 tokens today, deactivated by the admin
+		noonToday();
 		TestClient admin = loggedInAdmin();
 		UUID teacher = createTeacher("teacher@example.com", "teacher-pass-1");
 		createStudentsOf(teacher, "own", 1);
 		createLibraryFile(teacher, 100);
+		recordTokens(teacher, 60, 10);
 		UUID other = createTeacher("other@example.com", "teacher-pass-1");
 		createStudentsOf(other, "their", 2);
 		createLibraryFile(other, 7);
+		recordTokens(other, 8, 1);
 		admin.post("/api/admin/teachers/" + teacher + "/deactivate").then().statusCode(204);
 
 		// when the admin reads the plan, sets standard with a date, reactivates the teacher and reads the plan again
@@ -183,12 +189,12 @@ class AdminTeacherPlanTest extends TeacherPlanApiTestBase {
 		var reactivated = admin.post("/api/admin/teachers/" + teacher + "/reactivate");
 		var last = admin.get(planPath(teacher));
 
-		// then the first read answers 200 with pro and usage {"students":0,"mediaBytes":100}
+		// then the first read answers 200 with pro and usage {"students":0,"mediaBytes":100,"llmTokensToday":70}
 		reactivated.then().statusCode(204);
-		first.then().statusCode(200).body("$", equalTo(view("pro", null, 0, 100)));
+		first.then().statusCode(200).body("$", equalTo(view("pro", null, 0, 100, 70)));
 		// and the PUT and the last read answer 200 with standard, 2030-01-31 and the same usage
-		put.then().statusCode(200).body("$", equalTo(view("standard", "2030-01-31", 0, 100)));
-		last.then().statusCode(200).body("$", equalTo(view("standard", "2030-01-31", 0, 100)));
+		put.then().statusCode(200).body("$", equalTo(view("standard", "2030-01-31", 0, 100, 70)));
+		last.then().statusCode(200).body("$", equalTo(view("standard", "2030-01-31", 0, 100, 70)));
 	}
 
 	@Test

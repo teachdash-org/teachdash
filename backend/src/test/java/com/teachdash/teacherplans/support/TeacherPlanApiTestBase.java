@@ -1,8 +1,11 @@
 package com.teachdash.teacherplans.support;
 
 import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -47,6 +50,11 @@ public abstract class TeacherPlanApiTestBase extends ApiTest {
 
 	/** The view of a tier as JSON reads it: a small number is an Integer and a large one a Long. */
 	protected static Map<String, Object> view(String tier, String validUntil, int students, long mediaBytes) {
+		return view(tier, validUntil, students, mediaBytes, 0);
+	}
+
+	protected static Map<String, Object> view(String tier, String validUntil, int students, long mediaBytes,
+			long llmTokensToday) {
 		Map<String, Object> plan = switch (tier) {
 			case "free" -> plan("free", 5, 1073741824, 200000);
 			case "standard" -> plan("standard", 30, 5368709120L, 500000);
@@ -56,15 +64,51 @@ public abstract class TeacherPlanApiTestBase extends ApiTest {
 		Map<String, Object> view = new LinkedHashMap<>();
 		view.put("plan", plan);
 		view.put("validUntil", validUntil);
-		Number bytes = mediaBytes <= Integer.MAX_VALUE ? (Number) (int) mediaBytes : (Number) mediaBytes;
-		view.put("usage", Map.of("students", students, "mediaBytes", bytes));
+		view.put("usage", Map.of("students", students, "mediaBytes", jsonNumber(mediaBytes),
+				"llmTokensToday", jsonNumber(llmTokensToday)));
 		return view;
+	}
+
+	private static Number jsonNumber(long value) {
+		return value <= Integer.MAX_VALUE ? (Number) (int) value : (Number) value;
 	}
 
 	private static Map<String, Object> plan(String code, int maxStudents, Number mediaQuotaBytes,
 			int llmDailyTokens) {
 		return Map.of("code", code, "maxStudents", maxStudents, "mediaQuotaBytes", mediaQuotaBytes,
 				"llmDailyTokens", llmDailyTokens);
+	}
+
+	/** Moves the clock to 12:00 UTC of today, so that rows of today stay of today; returns the start of the day. */
+	protected Instant noonToday() {
+		Instant startOfDay = LocalDate.ofInstant(clock.instant(), ZoneOffset.UTC)
+				.atStartOfDay(ZoneOffset.UTC)
+				.toInstant();
+		setClock(startOfDay.plus(12, ChronoUnit.HOURS));
+		return startOfDay;
+	}
+
+	protected void setClock(Instant target) {
+		testClock().advance(Duration.between(clock.instant(), target));
+	}
+
+	/** Inserts an LLM usage row of the user, created now. */
+	protected void recordTokens(UUID userId, long inputTokens, long outputTokens) {
+		recordTokens(userId, "import", inputTokens, outputTokens, clock.instant());
+	}
+
+	protected void recordTokens(UUID userId, String feature, long inputTokens, long outputTokens, Instant createdAt) {
+		jdbc.sql("""
+				insert into llm_usage (id, user_id, feature, model, input_tokens, output_tokens, created_at)
+				values (:id, :user, :feature, 'test-model', :input, :output, :created)
+				""")
+				.param("id", UUID.randomUUID())
+				.param("user", userId)
+				.param("feature", feature)
+				.param("input", inputTokens)
+				.param("output", outputTokens)
+				.param("created", Timestamp.from(createdAt))
+				.update();
 	}
 
 	/** Inserts a library file row of the given size; the usage sum needs no stored bytes. */
@@ -101,8 +145,8 @@ public abstract class TeacherPlanApiTestBase extends ApiTest {
 	}
 
 	/**
-	 * A second teacher whose plan, date, students, library file and answer file all differ from the scenario's, so a
-	 * read without the teacher filter shows.
+	 * A second teacher whose plan, date, students, library file, answer file and tokens of today all differ from the
+	 * scenario's, so a read without the teacher filter shows.
 	 */
 	protected void createBystander() {
 		UUID teacher = createTeacher("bystander@example.com", "teacher-pass-1");
@@ -110,5 +154,6 @@ public abstract class TeacherPlanApiTestBase extends ApiTest {
 		createStudentsOf(teacher, "bystander", 4);
 		createLibraryFile(teacher, 77);
 		createAnswerFile(teacher, createStudent("bystander-answer@example.com", "student-pass-1"), 99);
+		recordTokens(teacher, 888, 111);
 	}
 }

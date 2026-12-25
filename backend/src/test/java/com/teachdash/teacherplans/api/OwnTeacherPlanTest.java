@@ -43,29 +43,33 @@ class OwnTeacherPlanTest extends TeacherPlanApiTestBase {
 	@Test
 	@DisplayName("[plans/R5-S2] A teacher never reads another teacher's plan")
 	void aTeacherNeverReadsAnotherTeachersPlan() {
-		// given teacher A on standard with a date, two students and a 700-byte file, and teacher B on free with one student and a 30-byte file
+		// given teacher A on standard with a date, two students, a 700-byte file and 900 tokens today, and teacher B on free with one student, a 30-byte file and 41 tokens today
+		noonToday();
 		UUID a = createTeacher("a@example.com", "teacher-pass-1");
 		testPlans().set(a, "standard", DATE);
 		createStudentsOf(a, "a", 2);
 		createLibraryFile(a, 700);
+		recordTokens(a, 800, 100);
 		createAnswerFile(a, createStudent("a-answer@example.com", "student-pass-1"), 500);
 		UUID b = createTeacher("b@example.com", "teacher-pass-1");
 		testPlans().set(b, "free");
 		createStudentsOf(b, "b", 1);
 		createLibraryFile(b, 30);
+		recordTokens(b, 40, 1);
 		TestClient own = loggedInAs("b@example.com");
 
 		// when teacher B reads the own plan with A's id in the query
 		Response read = own.get(OWN_PLAN + "?id=" + a + "&teacherId=" + a);
 
 		// then the answer is 200 with B's values
-		read.then().statusCode(200).body("$", equalTo(view("free", null, 1, 30)));
+		read.then().statusCode(200).body("$", equalTo(view("free", null, 1, 30, 41)));
 	}
 
 	@Test
 	@DisplayName("[plans/R5-S3] Usage counts the students and the library files")
 	void usageCountsTheStudentsAndTheLibraryFiles() {
-		// given two students with a password, one without, an active join link, library files of 1000 and 234 bytes and an answer file of 500 bytes
+		// given two students with a password, one without, an active join link, library files of 1000 and 234 bytes and an answer file of 500 bytes, and usage rows of 100 and 20 and of 30 and 5 tokens today
+		noonToday();
 		UUID teacher = createTeacher("teacher@example.com", "teacher-pass-1");
 		UUID first = createStudent("first@example.com", "student-pass-1");
 		assignStudent(teacher, first);
@@ -75,6 +79,8 @@ class OwnTeacherPlanTest extends TeacherPlanApiTestBase {
 		createLibraryFile(teacher, 1000);
 		createLibraryFile(teacher, 234);
 		createAnswerFile(teacher, first, 500);
+		recordTokens(teacher, 100, 20);
+		recordTokens(teacher, 30, 5);
 		createBystander();
 		TestClient own = loggedInAs("teacher@example.com");
 
@@ -83,10 +89,11 @@ class OwnTeacherPlanTest extends TeacherPlanApiTestBase {
 		createLibraryFile(teacher, 3_000_000_000L);
 		Response large = own.get(OWN_PLAN);
 
-		// then usage is exactly 3 students and 1234 bytes
-		read.then().statusCode(200).body("usage", equalTo(Map.of("students", 3, "mediaBytes", 1234)));
+		// then usage is exactly 3 students, 1234 bytes and 155 tokens
+		read.then().statusCode(200).body("usage",
+				equalTo(Map.of("students", 3, "mediaBytes", 1234, "llmTokensToday", 155)));
 		// and the sum above 2 GiB is whole
-		large.then().statusCode(200).body("$", equalTo(view("pro", null, 3, 3_000_001_234L)));
+		large.then().statusCode(200).body("$", equalTo(view("pro", null, 3, 3_000_001_234L, 155)));
 	}
 
 	@Test

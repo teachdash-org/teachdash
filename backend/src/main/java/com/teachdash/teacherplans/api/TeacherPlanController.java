@@ -54,6 +54,7 @@ class TeacherPlanController {
 						new TeacherPlanView.Limits(plan.code(), plan.maxStudents(), plan.mediaQuotaBytes(),
 								plan.llmDailyTokens()),
 						Objects.toString(validUntil, null),
-						new TeacherPlanView.Usage(overview.students(), overview.mediaBytes())));
+						new TeacherPlanView.Usage(overview.students(), overview.mediaBytes(),
+								overview.llmTokensToday())));
 	}
 }

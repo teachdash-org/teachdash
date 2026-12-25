@@ -42,6 +42,9 @@ import com.teachdash.support.TestClient;
 /** content-import R8: the list of types, the limits, the metering and what may not be logged. */
 class ImportExtractLimitTest extends ImportExtractApiTest {
 
+	/** The daily tokens of the tier free. */
+	private static final long FREE_TIER_TOKENS = 200_000;
+
 	@MockitoSpyBean
 	private FakeLlmClient spiedProvider;
 
@@ -231,8 +234,9 @@ class ImportExtractLimitTest extends ImportExtractApiTest {
 		Scene b = scene("b@example.com");
 		Scene c = scene("c@example.com");
 		UUID other = createTeacher("d@example.com", "teacher-pass-1");
-		insertUsage(a.teacherId(), limits.dailyTokens().teacher());
-		UUID filler = insertUsage(other, limits.globalDailyTokens() - limits.dailyTokens().teacher());
+		testPlans().set(a.teacherId(), "free");
+		insertUsage(a.teacherId(), FREE_TIER_TOKENS);
+		UUID filler = insertUsage(other, limits.globalDailyTokens() - FREE_TIER_TOKENS);
 
 		// when
 		Response ofA = a.extract();

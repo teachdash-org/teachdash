@@ -6,5 +6,6 @@ import com.teachdash.plans.domain.TeacherPlan;
 public record TeacherPlanOverview(
 		TeacherPlan plan,
 		long students,
-		long mediaBytes) {
+		long mediaBytes,
+		long llmTokensToday) {
 }
