@@ -12,7 +12,11 @@ import {
   useOutletContext,
   useParams,
 } from 'react-router'
-import type { HomeworkReview, HomeworkReviewItem } from '../api/homework'
+import {
+  setHomeworkItemState,
+  type HomeworkReview,
+  type HomeworkReviewItem,
+} from '../api/homework'
 import {
   removeComment,
   saveComment,
@@ -30,6 +34,7 @@ import { focusUnmoved } from '../ui/focusUnmoved'
 import { formatLongDate } from '../ui/formatLongDate'
 import { HomeworkHead } from '../ui/HomeworkHead'
 import { answerAnchor, itemHeading } from '../ui/itemHeading'
+import { ItemStateControl } from '../ui/ItemStateControl'
 import { Page, PageIntro } from '../ui/Page'
 import { StatusBadge } from '../ui/StatusBadge'
 import { StatusMessage } from '../ui/StatusMessage'
@@ -41,6 +46,14 @@ import { STATUS } from './homeworkStatus'
 import { ownLinkState } from './linkState'
 import { useDraftLeaveGuard, useUnsavedDrafts } from './useDraftGuard'
 import { useHomeworkReview } from './useHomeworkReview'
+import { useRowFlags } from './useRowFlags'
+
+// The badge of each item state (web-homework R8), in every status but `new`.
+const ITEM_STATE = {
+  todo: { icon: 'todo', tone: 'neutral' },
+  done: { icon: 'right', tone: 'success' },
+  redo: { icon: 'todo', tone: 'neutral' },
+} as const
 
 export function TeacherHomeworkReviewPage() {
   const { courseId = '', studentId = '', homeworkId = '' } = useParams()
@@ -76,34 +89,63 @@ function Review({
     return typeof passed === 'string' && passed !== '' ? passed : undefined
   })
   const { drafts, unsaved, onUnsaved } = useUnsavedDrafts()
-  // The items shown with an answer, and those whose write found none.
+  // The item states that are written or not read back: a return or completion waits for them.
+  const stateWrites = useRowFlags()
+  // The items shown, those of them with an answer, and those whose write found none.
+  const listed = useRef<string[]>([])
   const answered = useRef<string[]>([])
   const awaited = useRef(new Set<string>())
-  // Answers removed by the last read, looked at once the page shows it: whether the focused
-  // element went with one is known only then.
+  // The items whose state write was answered "not found", until a read is applied.
+  const gone = useRef(new Set<string>())
+  // What the last read took away, looked at once the page shows it: whether the focused
+  // element went with it is known only then.
   const removed = useRef<{ focused: Element | null; expected: boolean }[]>([])
-  // The alert is inserted again for each removed answer, so that it is announced again.
-  const [answersGone, setAnswersGone] = useState(0)
+  // The page shows one message at a time. It is inserted again for each new one, so that it
+  // is announced again.
+  const [message, setMessage] = useState<{
+    kind: 'answerGone' | 'itemGone'
+    seq: number
+  }>()
+  const seq = useRef(0)
 
   const beforeApply = useCallback(
     (next: HomeworkReview) => {
+      const say = (kind: 'answerGone' | 'itemGone') =>
+        setMessage({ kind, seq: ++seq.current })
+      const focusedIn = (itemId: string) => {
+        const row = document
+          .getElementById(answerAnchor(itemId))
+          ?.closest('section')
+        return row?.contains(document.activeElement)
+          ? document.activeElement
+          : null
+      }
+      const stays = (itemId: string) =>
+        next.items.some((entry) => entry.id === itemId)
       for (const itemId of answered.current) {
         if (next.items.some((entry) => entry.id === itemId && entry.answer)) {
           awaited.current.delete(itemId)
           continue
         }
-        const row = document
-          .getElementById(answerAnchor(itemId))
-          ?.closest('section')
-        const focused = row?.contains(document.activeElement)
-          ? document.activeElement
-          : null
         const expected = awaited.current.delete(itemId)
+        // A state write that found nothing speaks of the whole item, below.
+        if (gone.current.has(itemId) && !stays(itemId)) continue
+        const focused = focusedIn(itemId)
         // Nothing of the teacher's is lost with any other item: it changes without a message.
         if (!focused && !expected && !drafts.current.has(itemId)) continue
-        setAnswersGone((count) => count + 1)
+        say('answerGone')
         removed.current.push({ focused, expected })
       }
+      for (const itemId of listed.current) {
+        if (stays(itemId)) continue
+        removed.current.push({ focused: focusedIn(itemId), expected: false })
+      }
+      for (const itemId of gone.current) {
+        if (stays(itemId)) continue
+        say('itemGone')
+        removed.current.push({ focused: null, expected: true })
+      }
+      gone.current.clear()
     },
     [drafts],
   )
@@ -111,9 +153,10 @@ function Review({
   const title = useRef<HTMLHeadingElement>(null)
   const intro = useRef<HTMLDivElement>(null)
 
-  // The `h1` takes over only from an element that went with the answer, or for a write that
+  // The `h1` takes over only from an element that went with what was taken away, or for a write that
   // found none while the teacher is nowhere else.
   useLayoutEffect(() => {
+    listed.current = review.homework?.items.map((entry) => entry.id) ?? []
     answered.current =
       review.homework?.items
         .filter((entry) => entry.answer)
@@ -224,6 +267,8 @@ function Review({
     const shown = answer ? answer.item : entry
     // The verdict and the comment are written to the item's own lesson.
     const write = [courseId, studentId, entry.lessonId, entry.id] as const
+    const title = `${index + 1}. ${itemHeading(shown.type, shown.title, t)}`
+    const mark = ITEM_STATE[entry.state]
     const common = {
       itemId: entry.id,
       number: index + 1,
@@ -233,7 +278,64 @@ function Review({
       // An empty string means "no content language" (the course read failed).
       lang: lang ?? '',
       lead: lesson(entry.lessonTitle),
+      badge:
+        homework?.status === 'new' ? undefined : (
+          <StatusBadge tone={mark.tone} icon={mark.icon}>
+            {t(`homeworkReview.state.${entry.state}`)}
+          </StatusBadge>
+        ),
     }
+    // In one place for both kinds of item: the mark's messages outlive a removed answer.
+    const controls = (
+      <>
+        {answer ? (
+          <AnswerReview
+            itemId={entry.id}
+            title={title}
+            verdictable={
+              answer.result === 'unchecked' || answer.checkedAt !== null
+            }
+            checked={answer.checkedAt !== null}
+            submittedAt={answer.submittedAt}
+            comment={answer.comment}
+            commentedAt={answer.commentedAt}
+            onSaveComment={(text) =>
+              saveComment(...write, { text, submittedAt: answer.submittedAt })
+            }
+            onRemoveComment={() => removeComment(...write)}
+            onUnsaved={onUnsaved}
+            onMark={(result) =>
+              setVerdict(...write, { result, submittedAt: answer.submittedAt })
+            }
+            onTakeBack={() => takeBackVerdict(...write)}
+            answers={review.homework}
+            reread={review.reread}
+            // No list above the items shrinks here: nothing to keep in place.
+            onAct={() => {}}
+            expectGone={() => awaited.current.add(entry.id)}
+          />
+        ) : null}
+        <ItemStateControl
+          itemId={entry.id}
+          title={title}
+          open={homework?.status === 'on review'}
+          onSet={(state) =>
+            setHomeworkItemState(
+              courseId,
+              studentId,
+              homeworkId,
+              entry.id,
+              state,
+            )
+          }
+          answers={review.homework}
+          reread={review.reread}
+          onPress={() => setMessage(undefined)}
+          expectGone={() => gone.current.add(entry.id)}
+          onHeld={stateWrites.onFlag}
+        />
+      </>
+    )
     return answer ? (
       <AnswerResultItem
         key={entry.id}
@@ -247,34 +349,12 @@ function Review({
         maxAttempts={answer.maxAttempts}
         teacherOnly={answer.teacherOnly}
       >
-        <AnswerReview
-          itemId={entry.id}
-          title={`${index + 1}. ${itemHeading(shown.type, shown.title, t)}`}
-          verdictable={
-            answer.result === 'unchecked' || answer.checkedAt !== null
-          }
-          checked={answer.checkedAt !== null}
-          submittedAt={answer.submittedAt}
-          comment={answer.comment}
-          commentedAt={answer.commentedAt}
-          onSaveComment={(text) =>
-            saveComment(...write, { text, submittedAt: answer.submittedAt })
-          }
-          onRemoveComment={() => removeComment(...write)}
-          onUnsaved={onUnsaved}
-          onMark={(result) =>
-            setVerdict(...write, { result, submittedAt: answer.submittedAt })
-          }
-          onTakeBack={() => takeBackVerdict(...write)}
-          answers={review.homework}
-          reread={review.reread}
-          // No list above the items shrinks here: nothing to keep in place.
-          onAct={() => {}}
-          expectGone={() => awaited.current.add(entry.id)}
-        />
+        {controls}
       </AnswerResultItem>
     ) : (
-      <AnswerResultItem key={entry.id} {...common} unanswered />
+      <AnswerResultItem key={entry.id} {...common} unanswered>
+        {controls}
+      </AnswerResultItem>
     )
   }
 
@@ -306,9 +386,13 @@ function Review({
       />
       <PageIntro ref={intro}>
         <FrameBanner />
-        {answersGone > 0 && review.page === 'ready' ? (
-          <StatusMessage key={answersGone} tone="danger">
-            {t('lessonResults.review.answerGone')}
+        {message && review.page === 'ready' ? (
+          <StatusMessage key={message.seq} tone="danger">
+            {t(
+              message.kind === 'itemGone'
+                ? 'homeworkReview.errors.itemGone'
+                : 'lessonResults.review.answerGone',
+            )}
           </StatusMessage>
         ) : null}
         {review.page === 'loading' ? (

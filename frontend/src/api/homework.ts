@@ -278,6 +278,20 @@ export async function getHomeworkReview(
   }
 }
 
+// The teacher's mark of one item of a homework on review; no control sends `todo`.
+export async function setHomeworkItemState(
+  courseId: string,
+  studentId: string,
+  homeworkId: string,
+  itemId: string,
+  state: Exclude<HomeworkItemState, 'todo'>,
+): Promise<void> {
+  const item = homeworkItemPath(courseId, studentId, homeworkId, itemId)
+  discardBody(
+    await apiRequest(`${item}/state`, { method: 'PUT', body: { state } }),
+  )
+}
+
 // Resolves to the homework as the backend stored it.
 export async function updateHomework(
   courseId: string,

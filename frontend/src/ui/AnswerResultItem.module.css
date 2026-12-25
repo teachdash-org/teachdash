@@ -3,10 +3,12 @@
   gap: var(--space-group);
 }
 
-/* Holds the badge at its own width: the grid stretches the wrapper. */
+/* Holds each badge at its own width: the grid stretches the wrapper. */
 .marker {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
+  gap: var(--space-inline);
 }
 
 /* The result word and the attempts line under it. */

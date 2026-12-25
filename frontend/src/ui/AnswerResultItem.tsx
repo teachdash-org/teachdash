@@ -26,6 +26,8 @@ type Common = {
   titleLang?: string
   // Lines about the item, under the heading and before the answer.
   lead?: ReactNode
+  // A badge about the item, in one row with "Hidden from students".
+  badge?: ReactNode
   // The teacher's review controls, after the answer and outside its boundary, so they stay
   // when the type draws nothing or fails.
   children?: ReactNode
@@ -103,6 +105,7 @@ export function AnswerResultItem({
   number,
   titleLang,
   lead,
+  badge,
 }: Props) {
   const { t } = useTranslation()
   const types = use(ItemTypesContext)
@@ -120,13 +123,16 @@ export function AnswerResultItem({
     >
       <div className={styles.body}>
         {lead}
-        {/* The badge and the attempts line stand outside `ItemBoundary` and `ResultLine`: both
+        {/* The badges and the attempts line stand outside `ItemBoundary` and `ResultLine`: both
             stay when the type draws nothing or fails (R15-S6). */}
-        {teacherOnly ? (
+        {teacherOnly || badge ? (
           <div className={styles.marker}>
-            <StatusBadge tone="neutral" wrapLabelOnNarrow>
-              {t('items.hidden.label')}
-            </StatusBadge>
+            {teacherOnly ? (
+              <StatusBadge tone="neutral" wrapLabelOnNarrow>
+                {t('items.hidden.label')}
+              </StatusBadge>
+            ) : null}
+            {badge}
           </div>
         ) : null}
         {unanswered ? (

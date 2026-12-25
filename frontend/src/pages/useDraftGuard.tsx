@@ -1,19 +1,14 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DiscardChangesDialog } from '../ui/DiscardChangesDialog'
 import { useLeaveGuard, useLeaveGuardRegistration } from '../ui/LeaveGuard'
+import { useRowFlags } from './useRowFlags'
 
 // The typed comments of a page's rows that leaving would lose: `drafts` holds their rows,
 // `onUnsaved` is what a row reports with.
 export function useUnsavedDrafts() {
-  const drafts = useRef(new Set<string>())
-  const [unsaved, setUnsaved] = useState(false)
-  const onUnsaved = useCallback((itemId: string, dirty: boolean) => {
-    if (dirty) drafts.current.add(itemId)
-    else drafts.current.delete(itemId)
-    setUnsaved(drafts.current.size > 0)
-  }, [])
-  return { drafts, unsaved, onUnsaved }
+  const { rows, any, onFlag } = useRowFlags()
+  return { drafts: rows, unsaved: any, onUnsaved: onFlag }
 }
 
 // While `unsaved`, leaving inside the app or closing the tab asks first. The page renders

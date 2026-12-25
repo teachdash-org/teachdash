@@ -34,7 +34,8 @@
     "LANGUAGE_PAIR_MISMATCH": "The course languages do not match. Choose a course with the same languages.",
     "DUPLICATE_ENTRY": "This word is already in the dictionary.",
     "VOCABULARY_LIMIT_REACHED": "The dictionary is full. Delete words you no longer need, then try again.",
-    "TRANSLATION_NOT_APPLICABLE": "Words cannot be added for this course. It needs a target language other than the native language."
+    "TRANSLATION_NOT_APPLICABLE": "Words cannot be added for this course. It needs a target language other than the native language.",
+    "HOMEWORK_NOT_ON_REVIEW": "This homework is no longer on review."
   },
   "fieldErrors": {
     "REQUIRED": "Fill this in.",
@@ -2277,7 +2278,22 @@
     },
     "overall": "Overall comment",
     "overallOn": "Overall comment from {{date}}",
-    "notFound": "This homework is not available. It may have been deleted, or the student unassigned."
+    "notFound": "This homework is not available. It may have been deleted, or the student unassigned.",
+    "state": {
+      "todo": "Not marked",
+      "done": "Done",
+      "redo": "Sent back"
+    },
+    "done": "Done",
+    "sendBack": "Send back",
+    "doneFor": "Done: {{title}}",
+    "sendBackFor": "Send back: {{title}}",
+    "stateRetryFor": "Try again: mark of {{title}}",
+    "reloadFailed": "Your change is saved, but the homework could not be reloaded.",
+    "homeworkReloadFailed": "The homework could not be reloaded.",
+    "errors": {
+      "itemGone": "This item is no longer in this homework. The page has been updated."
+    }
   },
   "teacherHomework": {
     "link": "Homework",

@@ -1,0 +1,18 @@
+/* "Done" and "Send back" of one item, with their status line and alerts. */
+.state {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-group);
+}
+
+/* With nothing to show, and an empty status line: no space, and no gap. */
+.state:empty,
+.state > :empty {
+  position: absolute;
+}
+
+/* The mark stands apart from the review of the answer above it. */
+.divided {
+  border-block-start: var(--border-width) solid var(--color-divider);
+  padding-block-start: var(--space-group);
+}

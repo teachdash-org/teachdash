@@ -30,7 +30,7 @@ or updated, never run by an agent.
 
 ## 3. Item states (R8)
 
-- [ ] 3.1 The state `PUT`, the state control, badges, pending, alerts, retry and focus, the keys.
+- [x] 3.1 The state `PUT`, the state control, badges, pending, alerts, retry and focus, the keys.
   Tests (Vitest): R8-S1 to R8-S10, the third run of R7-S13; `i18n/copyRules.test.ts`. Assertions
   on the closing block (R8-S1, the closing buttons of R8-S7, its runs of R8-S10) are added by
   4.1, the page alert run of R8-S2 by 4.2.
