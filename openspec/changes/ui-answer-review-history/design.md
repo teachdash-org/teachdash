@@ -184,6 +184,8 @@ zshots.md). Method: `.agents/zshots.md`.
    (the confusable case on the student side, SC R14-S3).
 10. `student-lesson-restart-dialog.png`: crop; the lesson dialog with its new paragraph, whose
     wording differs from the item dialog's.
+11. `student-result-typed-change.png`: crop; a typed, unsent change: "Result of your previous
+    answer" and the earlier check in one block (D6, SC R14-S4).
 
 ### Design rules in play
 
@@ -222,6 +224,7 @@ Paths under `frontend/`.
 | `src/api/studentResults.test.ts`, `src/api/studentLessons.test.ts` | the full expected objects get `previous: null` |
 | `src/ui/AnswerFrame.test.tsx` (`storedAnswer` fixture) | the typed fixture gets `previous: null` |
 | `src/items/photo-answer/Upload.test.tsx` (`stored` fixture) | the typed fixture gets `previous: null` (D14) |
+| `src/confirmationDialogs.test.tsx`, `web-client` R50-S1 | both restart dialogs' descriptions have the second paragraph (D15) |
 | `src/pages/StudentLessonPage.test.tsx`, R8-S2, R9-S2, R9-S5 | the dialogs have a second paragraph; checks are added |
 | `e2e/studentVerdict.spec.ts`, R6-S9 | after the resubmit the earlier check shows the old comment (D9) |
 | `e2e/studentResults.spec.ts`, R6-S6 | the fixture gets the real shape of `previous`, the checks follow D12 |

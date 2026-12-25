@@ -74,6 +74,12 @@ R13 and R16 are modified by open PRs and are not touched here.
 - D14. The typed fixture of `src/items/photo-answer/Upload.test.tsx`, not named at the spec
   stage, gets `previous: null` too: the type check fails without it. No assertion changes
   (decided by the main agent on the engineer's delegation). ENGINEER MUST LOOK.
+- D15. `src/confirmationDialogs.test.tsx`, `web-client` R50-S1, not named at the spec stage,
+  expects the full description of both restart dialogs, so it gets the second paragraph of D8.
+  Its THEN (the description is the body text) stays, and so do its assertions (decided by the
+  main agent on the engineer's delegation). ENGINEER MUST LOOK.
+- D16. Shot 11 is added after the first visual review: a typed, unsent change beside the earlier
+  check (D6) (decided by the main agent on the engineer's delegation).
 
 ### Research angles and conclusions
 
