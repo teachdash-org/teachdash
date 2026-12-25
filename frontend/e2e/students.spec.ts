@@ -184,6 +184,12 @@ test('[web-teacher-students/R2-S1] After adding, focus is on Add student and Tab
   const tab = isMacWebKit ? 'Alt+Tab' : 'Tab'
   await page.keyboard.press(tab)
   await expect(
+    page.getByRole('link', {
+      name: en.students.dictionary.aria.replace('{{name}}', 'Zoe Young'),
+    }),
+  ).toBeFocused()
+  await page.keyboard.press(tab)
+  await expect(
     page.getByRole('button', {
       name: en.students.resetLink.aria.replace('{{name}}', 'Zoe Young'),
     }),
@@ -582,7 +588,11 @@ test('[web-teacher-students/R5-S13] Removal fits a 360 px screen', async ({
       name: copy.students.resetLink.aria.replace('{{name}}', longName),
     })
     const remove = removeButton(page, longName, copy)
+    const dictionary = table.getByRole('link', {
+      name: copy.students.dictionary.aria.replace('{{name}}', longName),
+    })
     for (const [button, word] of [
+      [dictionary, copy.students.dictionary.label],
       [link, copy.students.resetLink.label],
       [remove, copy.students.remove.action],
     ] as const) {
@@ -1365,3 +1375,136 @@ for (const code of ['en', 'ru'] as const) {
     await fits()
   })
 }
+
+// Anna (id 1) has homework on review in two courses.
+async function mockWaiting(page: Page) {
+  await page.route('**/api/teacher/homework/waiting', (route) =>
+    route.fulfill({
+      json: {
+        total: 3,
+        students: [
+          {
+            studentId: '1',
+            count: 3,
+            courses: [
+              { courseId: 'c1', courseTitle: 'English B1', count: 2 },
+              { courseId: 'c2', courseTitle: 'Speaking club', count: 1 },
+            ],
+          },
+        ],
+      },
+    }),
+  )
+}
+
+test('[web-teacher-students/R7-S3] The Dictionary link comes first among the row actions by keyboard', async ({
+  page,
+  playwright,
+  baseURL,
+  browserName,
+}) => {
+  await createTeacherAndLoginInUi(page, playwright, baseURL, 'Tina')
+  // given a student with homework on review and Zoe, just added
+  await mockAdd(page, {
+    status: 201,
+    json: { id: '3', setPasswordLink: zoeLink },
+  })
+  await mockWaiting(page)
+  await page.goto('/teacher/students')
+  await expect(page.getByText('Anna Smith')).toBeVisible()
+  const dialog = await fillAddDialog(page, en)
+  await dialog.getByRole('button', { name: en.students.create.submit }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(
+    page.getByRole('button', { name: en.students.add }),
+  ).toBeFocused()
+  await expect(
+    page.getByRole('link', {
+      name: 'English B1: 2, homework waiting, Anna Smith',
+    }),
+  ).toBeVisible()
+
+  // when the teacher presses Tab
+  const fill = (copy: string, name: string) => copy.replace('{{name}}', name)
+  const actions = (name: string) => [
+    fill(en.students.dictionary.aria, name),
+    fill(en.students.resetLink.aria, name),
+    fill(en.students.remove.actionFor, name),
+  ]
+  const stops = [
+    ...actions('Zoe Young'),
+    fill(en.issuedLink.label, 'Zoe Young'),
+    en.issuedLink.copy,
+    en.issuedLink.close,
+    'English B1: 2, homework waiting, Anna Smith',
+    'Speaking club: 1, homework waiting, Anna Smith',
+    ...actions('Anna Smith'),
+  ]
+  const tab =
+    browserName === 'webkit' && process.platform === 'darwin'
+      ? 'Alt+Tab'
+      : 'Tab'
+  const seen: string[] = []
+  for (let step = 0; step < stops.length; step += 1) {
+    await page.keyboard.press(tab)
+    seen.push(
+      await page.evaluate(() => {
+        const element = document.activeElement as HTMLInputElement
+        return (
+          element.getAttribute('aria-label') ??
+          element.labels?.[0]?.textContent ??
+          element.textContent ??
+          element.tagName
+        )
+      }),
+    )
+  }
+
+  // then
+  expect(seen).toEqual(stops)
+})
+
+test('[web-teacher-students/R7-S5] The rows with the Dictionary link fit a 360 px screen', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  await createTeacherAndLoginInUi(page, playwright, baseURL, 'Tina')
+  // given a long name, homework count links and a 40-character email
+  await mockRemove(page, [longName, 'Boris Ivanov'])
+  await mockWaiting(page)
+  for (const code of ['en', 'ru'] as const) {
+    if (code === 'ru') await chooseLanguage(page, 'ru')
+    const copy = code === 'ru' ? ru : en
+
+    // when
+    await page.setViewportSize({ width: 360, height: 800 })
+    await page.goto('/teacher/students')
+    const table = page.getByRole('table', { name: copy.students.table })
+    await expect(
+      table.getByRole('link', { name: /English B1: 2/ }),
+    ).toBeVisible()
+    await expect(table.getByText(longEmail)).toBeVisible()
+
+    // then
+    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0)
+    for (const name of [longName, 'Boris Ivanov']) {
+      const fill = (text: string) => text.replace('{{name}}', name)
+      for (const [role, label, word] of [
+        ['link', copy.students.dictionary.aria, copy.students.dictionary.label],
+        ['button', copy.students.resetLink.aria, copy.students.resetLink.label],
+        ['button', copy.students.remove.actionFor, copy.students.remove.action],
+      ] as const) {
+        const action = table.getByRole(role, { name: fill(label) })
+        await expect(action).toBeVisible()
+        await expect(action).toHaveText(word)
+        await expect(action.locator('svg')).toBeVisible()
+        await expectInViewportWidth(action)
+        // the word is not cut inside its action
+        expect(
+          await action.evaluate((node) => node.scrollWidth - node.clientWidth),
+        ).toBeLessThanOrEqual(1)
+      }
+    }
+  }
+})

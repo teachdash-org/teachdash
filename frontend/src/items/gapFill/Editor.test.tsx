@@ -522,6 +522,8 @@ test.each([
     fireEvent.click(saveButton())
     await waitFor(() => expect(messages()).toEqual([message]))
     expect(textArea().getAttribute('aria-invalid')).toBe('true')
+    await waitFor(() => expect(document.activeElement).toBe(textArea()))
+    expect(textArea().value).toBe('a'.repeat(501))
   },
 )
 
@@ -731,3 +733,91 @@ test('[web-content-items/R10-S10] A path whose segment index the sent payload do
   expect(banner.textContent).toBe(en.errors.VALIDATION_FAILED)
   expect(list()).toBeNull()
 })
+
+const atLineStart = {
+  en: 'A ] at the start of a line has no [ before it. Write \\] to use it as text.',
+  ru: 'В начале строки стоит ] без парной [. Напишите \\], чтобы использовать её как текст.',
+}
+const afterA = {
+  en: 'A ] after “a” has no [ before it. Write \\] to use it as text.',
+  ru: 'После «a» стоит ] без парной [. Напишите \\], чтобы использовать её как текст.',
+}
+
+test.each(
+  (['en', 'ru'] as const).flatMap((ui) =>
+    [
+      { markup: '] b', message: atLineStart[ui] },
+      { markup: 'a\n] b', message: atLineStart[ui] },
+      { markup: 'a\n  ] b', message: atLineStart[ui] },
+      { markup: 'a] b', message: afterA[ui] },
+    ].map((run) => ({ ui, ...run })),
+  ),
+)(
+  '[web-content-items/R10-S11] A `]` at the start of a line gets a message with no quote ($ui, $markup)',
+  async ({ ui, markup, message }) => {
+    await i18next.changeLanguage(ui)
+    await openSaved(kitty)
+    type(markup)
+    saveButton().focus()
+    fireEvent.click(saveButton())
+    await waitFor(() => expect(messages()).toEqual([message]))
+    expect(writes()).toEqual([])
+    expect(textArea().getAttribute('aria-invalid')).toBe('true')
+    await waitFor(() => expect(document.activeElement).toBe(textArea()))
+  },
+)
+
+test.each([
+  {
+    ui: 'en',
+    markup: 'I [] and [ ] go.',
+    paths: ['payload.segments[1].answers[0]', 'payload.segments[3].answers[0]'],
+    expected: [
+      'Gap 1 “[]” has no answer. Write the answer inside the brackets.',
+      'Gap 2 “[]” has no answer. Write the answer inside the brackets.',
+    ],
+  },
+  {
+    ui: 'ru',
+    markup: 'I [] and [ ] go.',
+    paths: ['payload.segments[1].answers[0]', 'payload.segments[3].answers[0]'],
+    expected: [
+      'В пропуске 1 «[]» нет ответа. Напишите ответ внутри скобок.',
+      'В пропуске 2 «[]» нет ответа. Напишите ответ внутри скобок.',
+    ],
+  },
+  {
+    ui: 'en',
+    markup: 'I [go/] and [/] go.',
+    paths: ['payload.segments[1].answers[1]', 'payload.segments[3].answers[0]'],
+    expected: [
+      'Gap 1 “[go/]” has an empty answer. Write the answer or remove the extra slash.',
+      'Gap 2 “[/]” has an empty answer. Write the answer or remove the extra slash.',
+    ],
+  },
+  {
+    ui: 'ru',
+    markup: 'I [go/] and [/] go.',
+    paths: ['payload.segments[1].answers[1]', 'payload.segments[3].answers[0]'],
+    expected: [
+      'В пропуске 1 «[go/]» есть пустой ответ. Напишите ответ или уберите лишнюю косую черту.',
+      'В пропуске 2 «[/]» есть пустой ответ. Напишите ответ или уберите лишнюю косую черту.',
+    ],
+  },
+])(
+  '[web-content-items/R10-S12] A gap with no answer has its own message, without the slash advice ($ui, $markup)',
+  async ({ ui, markup, paths, expected }) => {
+    await i18next.changeLanguage(ui)
+    await openSaved(kitty, {
+      [`PATCH ${itemsPath}/g1`]: () =>
+        invalid(paths.map((field) => ({ field, code: 'REQUIRED' }))),
+    })
+    type(markup)
+    saveButton().focus()
+    fireEvent.click(saveButton())
+    await waitFor(() => expect(messages()).toEqual(expected))
+    expect(textArea().getAttribute('aria-invalid')).toBe('true')
+    await waitFor(() => expect(document.activeElement).toBe(textArea()))
+    expect(textArea().value).toBe(markup)
+  },
+)

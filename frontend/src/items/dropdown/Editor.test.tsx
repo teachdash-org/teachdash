@@ -976,3 +976,26 @@ test.each(edge)(
     expect(writes()).toEqual([])
   },
 )
+
+test.each(
+  (['en', 'ru'] as const).flatMap((ui) =>
+    ['] b', 'a\n] b'].map((markup) => ({ ui, markup })),
+  ),
+)(
+  '[web-item-dropdown/R2-S12] A `]` at the start of a line gets the message with no quote ($ui, $markup)',
+  async ({ ui, markup }) => {
+    await i18next.changeLanguage(ui)
+    await openSaved(cat)
+    type(markup)
+    await press()
+    expect(writes()).toEqual([])
+    expect(textArea().getAttribute('aria-invalid')).toBe('true')
+    expect(document.activeElement).toBe(textArea())
+    expect(messages()).toEqual([
+      {
+        en: 'A ] at the start of a line has no [ before it. Write \\] to use it as text.',
+        ru: 'В начале строки стоит ] без парной [. Напишите \\], чтобы использовать её как текст.',
+      }[ui],
+    ])
+  },
+)

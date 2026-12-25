@@ -1,0 +1,123 @@
+import { useCallback, useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { useLocation, useParams } from 'react-router'
+import { ApiError } from '../api/client'
+import { getStudent } from '../api/teacherStudents'
+import { listStudentVocabularyCourses, vocabularyApi } from '../api/vocabulary'
+import { useAuth } from '../auth/AuthProvider'
+import { ownLinkState } from './linkState'
+import { NotFoundPage } from './NotFoundPage'
+import { VocabularyScreen } from './VocabularyScreen'
+
+function isNotFound(failure: unknown) {
+  return failure instanceof ApiError && failure.status === 404
+}
+
+// The not-found page in place of the dictionary: no view changed, so the frame does not
+// move the focus.
+function StudentNotFound() {
+  useEffect(() => {
+    document.querySelector<HTMLElement>('main h1')?.focus()
+  }, [])
+  return <NotFoundPage />
+}
+
+// A teacher's page of the dictionary of an own student.
+export function TeacherVocabularyPage() {
+  const { studentId = '' } = useParams()
+  // Another student starts a fresh page.
+  return <StudentDictionary key={studentId} studentId={studentId} />
+}
+
+function StudentDictionary({ studentId }: { studentId: string }) {
+  const { t } = useTranslation()
+  const location = useLocation()
+  const auth = useAuth().state
+  const userId = auth.status === 'user' ? auth.user.id : undefined
+  const passed = ownLinkState(location.state, userId).studentName
+  const fromState =
+    typeof passed === 'string' && passed !== '' ? passed : undefined
+  const [api] = useState(() =>
+    vocabularyApi(
+      `teacher/students/${encodeURIComponent(studentId)}/vocabulary`,
+    ),
+  )
+  // The student and the courses are one read: either failing fails it, and a 404 of either
+  // means there is no such student.
+  const loadCourses = useCallback(async () => {
+    const [student, read] = await Promise.allSettled([
+      getStudent(studentId),
+      listStudentVocabularyCourses(studentId),
+    ])
+    if (student.status === 'rejected' || read.status === 'rejected') {
+      const failures: unknown[] = [student, read].flatMap((result) =>
+        result.status === 'rejected' ? [result.reason] : [],
+      )
+      throw failures.find(isNotFound) ?? failures[0]
+    }
+    const { name, active } = student.value
+    return {
+      nativeLanguage: read.value.nativeLanguage,
+      courses: read.value.courses.map((course) => ({
+        ...course,
+        instructionLanguage: null,
+      })),
+      student: { name, active },
+    }
+  }, [studentId])
+  const language = (code: string) =>
+    t(`languages.${code}`, { defaultValue: code })
+
+  return (
+    <VocabularyScreen
+      api={api}
+      loadCourses={loadCourses}
+      texts={({ nativeLanguage, student }) => {
+        const name = student?.name ?? fromState
+        return {
+          title: name
+            ? t('teacherVocabulary.title', { name })
+            : t('teacherVocabulary.titleFallback'),
+          lead: nativeLanguage
+            ? t('teacherVocabulary.language', {
+                language: language(nativeLanguage),
+              })
+            : undefined,
+          empty: name
+            ? t('teacherVocabulary.empty', { name })
+            : t('teacherVocabulary.emptyUnnamed'),
+          loadFailed: t('teacherVocabulary.loadFailed'),
+          coursesFailed: t('teacherVocabulary.coursesFailed'),
+          noCourseHint: t('teacherVocabulary.hint.noCourse'),
+          deactivatedHint: t('teacherVocabulary.hint.deactivated'),
+          translationLabel: nativeLanguage
+            ? t('teacherVocabulary.translationLabel', {
+                language: language(nativeLanguage),
+              })
+            : undefined,
+          deleteBody: t('teacherVocabulary.deleteBody'),
+          // A word is added only once the student has been read, so the name is known.
+          added: (word) => t('teacherVocabulary.added', { word, name }),
+          errors: {
+            DUPLICATE_ENTRY: t('teacherVocabulary.errors.duplicate'),
+            VOCABULARY_LIMIT_REACHED: t('teacherVocabulary.errors.full'),
+          },
+        }
+      }}
+      addedByLabel={(addedBy) =>
+        t(
+          addedBy === 'TEACHER'
+            ? 'teacherVocabulary.addedByYou'
+            : 'teacherVocabulary.addedByStudent',
+        )
+      }
+      back={{
+        to: '/teacher/students',
+        label: t('teacherVocabulary.back'),
+        parent: t('rail.students'),
+      }}
+      notFound={<StudentNotFound />}
+      holdLead
+    />
+  )
+}

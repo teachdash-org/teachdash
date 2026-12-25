@@ -210,6 +210,11 @@ The `Editor` SHALL offer a text area of markup (`[answer]`) with a limits line, 
 - **AND** (d) gives, in turn, the one gap; two gaps with no text between them; gap, the text " " and gap (a text of spaces between gaps is kept: the backend accepts it); the text "x " and the gap; the gap and the text " x"; the gap and the text "  "; the emitted segments never hold an empty text and never two texts in a row, so the backend's `REQUIRED` of an empty text and `INVALID_FORMAT` of adjacent texts cannot come from typing
 - **AND** (e) the lengths are UTF-16 units, as the backend counts them: 50 emoji (100 units) and 100 letters show no mark on their chip and the Save sends them, 51 emoji (102 units) and 101 letters mark the chip (R2-S7) and the real backend answers `TOO_LONG` at the answer (R2-S14), the word "characters" of the limits line and the messages counting those units
 
+#### Scenario: web-item-word-box/R2-S20 A `]` at the start of a line gets the message with no quote
+- **GIVEN** a word-box item with unsaved changes and one run for each of the texts `] b` and `a` + line break + `] b`, UI language `en`, and each again in `ru` (a component test)
+- **WHEN** the teacher presses "Save"
+- **THEN** no request is sent, the text area is marked `aria-invalid="true"` and takes focus, and the list holds the one message "A ] at the start of a line has no [ before it. Write \] to use it as text." (Russian «В начале строки стоит ] без парной [. Напишите \], чтобы использовать её как текст.»), the key of web-content-items R10-S11
+
 ### Requirement: R3 The interactive view: pick a word from the box, then put it in a gap
 
 The `View` SHALL show an instruction line, the word box above the text as native buttons, the text with one native button for each gap, and "Start again". A press on a box word picks it, a press on an empty gap puts it there (or says "Select a word first."), a press on a filled gap empties it, over state kept by slot. Focus goes to a named control after every action and one polite status says it. Gaps are enabled unless the View is `disabled` (R5); every target is at least `--control-height`.

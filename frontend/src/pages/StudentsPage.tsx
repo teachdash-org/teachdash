@@ -23,6 +23,7 @@ import {
 import { useAuth } from '../auth/AuthProvider'
 import { FrameBanner } from '../ui/AppFrame'
 import { Button } from '../ui/Button'
+import { ButtonLink } from '../ui/ButtonLink'
 import { ButtonRow } from '../ui/ButtonRow'
 import { DataTable, DataTableRow, type DataTableColumn } from '../ui/DataTable'
 import { ErrorWithRetry } from '../ui/ErrorWithRetry'
@@ -161,6 +162,15 @@ function StudentRow({
           : '',
         <TimeZoneCell key="zone" id={student.timeZone} />,
         <ButtonRow key="actions" flush>
+          <ButtonLink
+            to={`/teacher/students/${student.id}/vocabulary`}
+            state={{ userId, studentName: student.name }}
+            icon="book"
+            rowAction
+            ariaLabel={t('students.dictionary.aria', { name: student.name })}
+          >
+            {t('students.dictionary.label')}
+          </ButtonLink>
           <Button
             ref={action}
             variant="quiet"
