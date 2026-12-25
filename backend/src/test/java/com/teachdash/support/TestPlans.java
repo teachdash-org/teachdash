@@ -14,6 +14,9 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 /** Direct writes and reads of the stored teacher plans, so that setup does not depend on the endpoints. */
 public class TestPlans {
 
+	/** A test tier with a library quota of 5000 bytes; {@code ApiTest.cleanDatabase} removes it. */
+	public static final String QUOTA_5000 = "test-5000";
+
 	/** A teacher_plans row as stored. */
 	public record Row(
 			UUID teacherId,
@@ -44,6 +47,9 @@ public class TestPlans {
 	}
 
 	public void set(UUID teacherId, String code, LocalDate validUntil) {
+		if (QUOTA_5000.equals(code)) {
+			insertQuota5000();
+		}
 		jdbc.sql("""
 				insert into teacher_plans (teacher_id, plan_code, valid_until, updated_at)
 				values (:teacher, :code, :until, :now)
@@ -54,6 +60,17 @@ public class TestPlans {
 				.param("code", code)
 				.param("until", validUntil, java.sql.Types.DATE)
 				.param("now", Timestamp.from(Instant.now(clock)))
+				.update();
+	}
+
+	/** Ranked above every other tier, not the default, with the other limits of pro. */
+	private void insertQuota5000() {
+		jdbc.sql("""
+				insert into plans (code, rank, is_default, max_students, media_quota_bytes, llm_daily_tokens)
+				select :code, 1000, false, max_students, 5000, llm_daily_tokens from plans where code = 'pro'
+				on conflict (code) do nothing
+				""")
+				.param("code", QUOTA_5000)
 				.update();
 	}
 

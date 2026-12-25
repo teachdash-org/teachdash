@@ -4,17 +4,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.postgresql.util.PSQLException;
 import org.postgresql.util.ServerErrorMessage;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
-import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.core.NestedExceptionUtils;
-import org.springframework.core.env.StandardEnvironment;
 import org.springframework.dao.DataAccessException;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -33,19 +29,6 @@ class PlanTableTest extends ApiTest {
 	private record Limits(
 			long mediaQuotaBytes,
 			long dailyTokens) {
-	}
-
-	/** Reads the media quota of the main configuration: no environment variables and no active profile. */
-	private static long mediaQuotaOfMainConfiguration() {
-		AtomicReference<Long> quota = new AtomicReference<>();
-		new ApplicationContextRunner()
-				.withInitializer(context -> context.getEnvironment()
-						.getPropertySources()
-						.remove(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME))
-				.withInitializer(new ConfigDataApplicationContextInitializer())
-				.run(context -> quota.set(
-						context.getEnvironment().getRequiredProperty("teachdash.media.quota-bytes", Long.class)));
-		return quota.get();
 	}
 
 	/**
@@ -102,16 +85,15 @@ class PlanTableTest extends ApiTest {
 	@Test
 	@DisplayName("[plans/R1-S1] The free tier keeps today's limits")
 	void theFreeTierKeepsTodaysLimits() {
-		// given the application's main configuration without environment variables, not the test profile's
-		long mediaQuota = mediaQuotaOfMainConfiguration();
+		// given the three seeded tiers
 
 		// when the stored free tier is read
 		var free = jdbc.sql("select media_quota_bytes, llm_daily_tokens from plans where code = 'free'")
 				.query((rs, i) -> new Limits(rs.getLong("media_quota_bytes"), rs.getLong("llm_daily_tokens")))
 				.single();
 
-		// then its media quota equals teachdash.media.quota-bytes read from that configuration
-		assertEquals(mediaQuota, free.mediaQuotaBytes());
+		// then its media quota is 1073741824 bytes
+		assertEquals(1_073_741_824L, free.mediaQuotaBytes());
 		// and its daily LLM tokens are 200000
 		assertEquals(200_000, free.dailyTokens());
 	}

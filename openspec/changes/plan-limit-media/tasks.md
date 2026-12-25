@@ -4,9 +4,9 @@ Test paths are under `backend/src/test/java/com/teachdash/`. Pass 1 changes test
 
 ## 1. Failing tests
 
-- [ ] 1.1 Test support: `support/TestPlans` inserts the tier `test-5000` when a teacher is put on it; `support/ApiTest.cleanDatabase` deletes `plans where code like 'test-%'` after the truncate; `ApiTest` gets the overridable tier of a new teacher used by `createUser` (default `pro`)
-- [ ] 1.2 Override the tier with `test-5000` in `media/support/MediaApiTest` (covers every class that extends it, design.md "Test helper"), `imports/api/ImportStoreBytesTest`, `imports/api/ImportCropRefusalTest` and `imports/api/ImportCropLimitTest`; assertions unchanged
-- [ ] 1.3 `media-files/R2-S7` in `MediaLimitsTest` reads the seeded `free` quota instead of the property; `plans/R1-S1` in `plans/persistence/PlanTableTest` compares with 1073741824 and no longer reads the configuration for the media quota
+- [x] 1.1 Test support: `support/TestPlans` inserts the tier `test-5000` when a teacher is put on it; `support/ApiTest.cleanDatabase` deletes `plans where code like 'test-%'` after the truncate; `ApiTest` gets the overridable tier of a new teacher used by `createUser` (default `pro`)
+- [x] 1.2 Override the tier with `test-5000` in `media/support/MediaApiTest` (covers every class that extends it, design.md "Test helper"), `imports/api/ImportStoreBytesTest`, `imports/api/ImportCropRefusalTest` and `imports/api/ImportCropLimitTest`; assertions unchanged
+- [x] 1.3 `media-files/R2-S7` in `MediaLimitsTest` reads the seeded `free` quota instead of the property; `plans/R1-S1` in `plans/persistence/PlanTableTest` compares with 1073741824 and no longer reads the configuration for the media quota
 - [ ] 1.4 New tests plans/R8-S1 to S3, S5, S9 and S10 over HTTP, and plans/R8-S4 beside the `imports/api/` crop tests, with real tiers and large library rows inserted directly. plans/R8-S5 records the storage writes of each copy separately
 - [ ] 1.5 New lock tests plans/R8-S6 to S8, with a switchable storage and a second database session; S8 has a round each for the upload, the lesson copy and the course copy. A test whose request is refused by today's pre-check never reaches the held write or the lock: it waits for either the hold or the response, so it fails at its THEN and does not hang
 - [ ] 1.6 New tests plans/R9-S1 to S3 (R9-S1 runs the cleanup while U is unused and attaches it after; R9-S2 moves the clock past the grace and signs in again)

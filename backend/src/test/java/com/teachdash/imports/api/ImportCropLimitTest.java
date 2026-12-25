@@ -35,6 +35,7 @@ import com.teachdash.imports.support.StreamGate;
 import com.teachdash.media.support.LeakyStorageConfig;
 import com.teachdash.media.support.LeakyStorageConfig.LeakyStorage;
 import com.teachdash.support.TestClient;
+import com.teachdash.support.TestPlans;
 
 import io.restassured.response.Response;
 
@@ -58,6 +59,11 @@ class ImportCropLimitTest extends ImportCropApiTest {
 
 	@Autowired
 	private DataSource dataSource;
+
+	@Override
+	protected String newTeacherTier() {
+		return TestPlans.QUOTA_5000;
+	}
 
 	@BeforeEach
 	void resetStorages() {
