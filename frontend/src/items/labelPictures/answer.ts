@@ -41,6 +41,23 @@ export function fit(
   })
 }
 
+// The pool entry each picture's text stands on in the drag mode (D4): the first entry with that
+// exact text not used by an earlier picture, in picture order; `null` for a picture with no
+// text or no such entry. Texts that repeat in a corrupt pool are consumed one for each picture.
+export function placements(
+  texts: readonly (string | null)[],
+  labels: readonly string[],
+): (number | null)[] {
+  const used = new Set<number>()
+  return texts.map((text) => {
+    if (text === null) return null
+    const at = labels.findIndex((label, i) => label === text && !used.has(i))
+    if (at === -1) return null
+    used.add(at)
+    return at
+  })
+}
+
 // `answer` is already what `fit` would give: the View then reports nothing.
 export function fits(
   answer: unknown,

@@ -237,6 +237,8 @@ test.each(['type', 'pick', 'drag'] as const)(
         },
       })
     } else {
+      // the stored "bird" stands on picture 3: take it back, then put "Fox" there
+      fireEvent.click(screen.getByRole('button', { name: 'bird, picture 3' }))
       fireEvent.click(screen.getByRole('button', { name: 'Fox' }))
       fireEvent.click(
         screen.getByRole('button', { name: 'Put here: picture 3' }),
@@ -260,12 +262,10 @@ test.each(['type', 'pick', 'drag'] as const)(
 
     fireEvent.click(send())
     await waitFor(() => expect(puts()).toHaveLength(1))
-    // the second PUT carries the new answer (the drag mode is controlled in a later slice)
-    if (mode !== 'drag') {
-      expect(JSON.parse(puts()[0][1].body as string)).toEqual({
-        answer: ['cat', 'dog', 'Fox'],
-      })
-    }
+    // the second PUT carries the new answer, in every mode
+    expect(JSON.parse(puts()[0][1].body as string)).toEqual({
+      answer: ['cat', 'dog', 'Fox'],
+    })
     expect(container.querySelector('[aria-busy="true"] ol')).not.toBeNull()
     expect(resultRows()).toEqual(before)
 

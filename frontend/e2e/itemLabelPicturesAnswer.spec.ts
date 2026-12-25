@@ -20,8 +20,8 @@ import {
   type Seeded,
 } from './studentSetup'
 
-// The picture labels item in the type and pick modes on the student lesson page
-// (web-item-label-pictures R5) against the real backend: a teacher builds the course through
+// The picture labels item on the student lesson page (web-item-label-pictures R5 in the type and
+// pick modes, R6 in the drag mode) against the real backend: a teacher builds the course through
 // the API and the page is logged in as the assigned student. The held and the refused requests
 // are stubbed with `page.route` over the real page.
 
@@ -37,7 +37,7 @@ const runWidth = () => (phone ? 360 : 1280)
 
 // An item of the type: its pictures are uploaded through the teacher's page.
 const item = (
-  mode: 'type' | 'pick',
+  mode: 'type' | 'pick' | 'drag',
   labels: string[],
   extraLabels: string[] = [],
 ): SeedItem => ({
@@ -55,7 +55,7 @@ const item = (
         label,
       })
     }
-    return { mode, pictures, ...(mode === 'pick' ? { extraLabels } : {}) }
+    return { mode, pictures, ...(mode === 'type' ? {} : { extraLabels }) }
   },
 })
 
@@ -435,6 +435,305 @@ for (const width of [360, 320]) {
         )
         expect(sendBox.y + sendBox.height).toBeLessThanOrEqual(bar.y + 1)
       }
+    })
+  }
+}
+
+// R6: the drag mode.
+
+const view = (lang: Lang) => copy(lang).items.labelPictures.view
+const bank = (page: Page, lang: Lang = 'en', at = 0) =>
+  form(page, at).getByRole('list', { name: view(lang).bankName })
+const bankLabel = (page: Page, text: string, lang: Lang = 'en', at = 0) =>
+  bank(page, lang, at).getByRole('button', { name: text, exact: true })
+const putHere = (page: Page, number: number, lang: Lang = 'en', at = 0) =>
+  form(page, at).getByRole('button', {
+    name: view(lang).targetFor.replace('{{number}}', String(number)),
+    exact: true,
+  })
+const placedOn = (
+  page: Page,
+  text: string,
+  number: number,
+  lang: Lang = 'en',
+  at = 0,
+) =>
+  form(page, at).getByRole('button', {
+    name: view(lang)
+      .placedFor.replace('{{label}}', text)
+      .replace('{{number}}', String(number)),
+    exact: true,
+  })
+const cellGroup = (page: Page, number: number, lang: Lang = 'en', at = 0) =>
+  form(page, at).getByRole('group', {
+    name: view(lang).answer.replace('{{number}}', String(number)),
+    exact: true,
+  })
+const startAgain = (page: Page, lang: Lang = 'en', at = 0) =>
+  form(page, at).getByRole('button', { name: view(lang).startAgain })
+
+// Places a label by keys: select it, then press "Put here" of the picture.
+async function place(
+  page: Page,
+  text: string,
+  number: number,
+  lang: Lang = 'en',
+  at = 0,
+) {
+  await bankLabel(page, text, lang, at).focus()
+  await page.keyboard.press('Space')
+  await putHere(page, number, lang, at).focus()
+  await page.keyboard.press('Space')
+}
+
+test('[web-item-label-pictures/R6-S7] A drag answer is placed by keyboard, sent and read back after two reloads, a refused Send marks the group', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  test.skip(phone, 'desktop-chromium only')
+  const seeded = await seed(page, playwright, baseURL, [
+    item('drag', cat3, ['bird']),
+    item('drag', cat3, ['bird']),
+  ])
+  await openLesson(page, seeded)
+  const bodies = sentBodies(page)
+
+  await place(page, 'cat', 1)
+  await place(page, 'dog', 2)
+  await place(page, 'Fox', 3)
+  await send(page)
+  await expect(resultWord(page, en.studentLesson.result.correct)).toBeVisible()
+  expect(bodies).toEqual([{ answer: ['cat', 'dog', 'Fox'] }])
+
+  for (const reload of [1, 2]) {
+    await page.reload()
+    await expect(sendButton(page).first()).toBeVisible()
+    await settle(page)
+    for (const [at, text] of cat3.entries()) {
+      await expect(placedOn(page, text, at + 1)).toBeVisible()
+    }
+    await expect(bank(page).getByRole('button')).toHaveText(['bird'])
+    await expect(startAgain(page)).toBeEnabled()
+    await expect(
+      resultWord(page, en.studentLesson.result.correct),
+    ).toBeVisible()
+    expect(reload).toBeGreaterThan(0)
+  }
+  expect(bodies).toHaveLength(1)
+
+  // the second item: Send with only "cat" placed marks pictures 2 and 3 and sends nothing
+  await place(page, 'cat', 1, 'en', 1)
+  await send(page, 'en', 1)
+  await expect(cellGroup(page, 2, 'en', 1)).toBeFocused()
+  await expect(cellGroup(page, 2, 'en', 1)).toHaveAttribute(
+    'aria-invalid',
+    'true',
+  )
+  await expect(cellGroup(page, 3, 'en', 1)).toHaveAttribute(
+    'aria-invalid',
+    'true',
+  )
+  await expect(cellGroup(page, 1, 'en', 1)).not.toHaveAttribute(
+    'aria-invalid',
+    /.*/,
+  )
+  await expect(
+    form(page, 1).getByText(en.items.labelPictures.unitErrors.REQUIRED),
+  ).toHaveCount(2)
+  expect(bodies).toHaveLength(1)
+
+  // placing the wrong "bird" on picture 3 (and "dog" on 2) and sending reads "Not correct"
+  await place(page, 'dog', 2, 'en', 1)
+  await place(page, 'bird', 3, 'en', 1)
+  await send(page, 'en', 1)
+  await expect(resultWord(page, en.studentLesson.result.wrong, 1)).toBeVisible()
+  expect(bodies.at(-1)).toEqual({ answer: ['cat', 'dog', 'bird'] })
+})
+
+test('[web-item-label-pictures/R6-S4] A stubbed 400 at answer[1] marks picture 2 and a 400 at the answer is the banner, drag', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const seeded = await seed(page, playwright, baseURL, [
+    item('drag', cat3, ['bird']),
+  ])
+  await openLesson(page, seeded)
+  await place(page, 'cat', 1)
+  await place(page, 'dog', 2)
+  await place(page, 'Fox', 3)
+  await page.route(
+    ANSWER_PUT,
+    refuse(problem([{ field: 'answer[1]', code: 'INVALID_FORMAT' }])),
+  )
+  await send(page)
+  await expect(cellGroup(page, 2)).toBeFocused()
+  await expect(cellGroup(page, 2)).toHaveAttribute('aria-invalid', 'true')
+  await expect(form(page).locator('[aria-invalid="true"]')).toHaveCount(1)
+  await expect(
+    form(page).getByText(en.items.labelPictures.unitErrors.invalid),
+  ).toBeVisible()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  // taking the label back clears the mark
+  await placedOn(page, 'dog', 2).click()
+  await expect(form(page).locator('[aria-invalid="true"]')).toHaveCount(0)
+
+  await page.unroute(ANSWER_PUT)
+  await page.route(
+    ANSWER_PUT,
+    refuse(problem([{ field: 'answer', code: 'TOO_SHORT' }])),
+  )
+  await place(page, 'dog', 2)
+  await send(page)
+  await expect(
+    form(page).getByText(en.studentLesson.answerInvalid),
+  ).toBeVisible()
+  await expect(form(page).locator('[aria-invalid="true"]')).toHaveCount(0)
+})
+
+test('[web-item-label-pictures/R6-S5] While the PUT is held every drag control is disabled, the selection is kept and focus comes back to Send', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const seeded = await seed(page, playwright, baseURL, [
+    item('drag', cat3, ['bird', 'cow']),
+  ])
+  await openLesson(page, seeded)
+  const bodies = sentBodies(page)
+  await place(page, 'cat', 1)
+  await place(page, 'dog', 2)
+  await place(page, 'Fox', 3)
+  await bankLabel(page, 'cow').click()
+  let release: () => void = () => undefined
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route(ANSWER_PUT, async (route) => {
+    if (route.request().method() !== 'PUT') return route.fallback()
+    await gate
+    return route.continue()
+  })
+  const disabledOpacity = await page.evaluate(() => {
+    const probe = document.createElement('div')
+    probe.style.opacity = 'var(--opacity-disabled)'
+    document.body.append(probe)
+    const value = getComputedStyle(probe).opacity
+    probe.remove()
+    return value
+  })
+  await send(page)
+  const buttons = form(page)
+    .locator('button')
+    .filter({
+      hasNot: page.locator('[type="submit"]'),
+    })
+  await expect(placedOn(page, 'cat', 1)).toBeDisabled()
+  for (const control of await buttons.all()) {
+    if ((await control.getAttribute('type')) === 'submit') continue
+    await expect(control).toBeDisabled()
+    await expect(control).toHaveCSS('cursor', 'not-allowed')
+    await expect(control).toHaveCSS('opacity', disabledOpacity)
+  }
+  await expect(bankLabel(page, 'cow')).toHaveAttribute('aria-pressed', 'true')
+  await expect(placedOn(page, 'dog', 2)).toBeVisible()
+  expect(bodies).toEqual([{ answer: ['cat', 'dog', 'Fox'] }])
+  release()
+  await expect(placedOn(page, 'cat', 1)).toBeEnabled()
+  await expect(sendButton(page)).toBeFocused()
+  await expect(bankLabel(page, 'cow')).toHaveAttribute('aria-pressed', 'true')
+  expect(bodies).toHaveLength(1)
+})
+
+for (const width of [360, 320]) {
+  for (const lang of ['en', 'ru'] as const) {
+    test(`[web-item-label-pictures/R6-S8] The drag mode and its marks fit a phone at ${width} px in ${lang}`, async ({
+      page,
+      playwright,
+      baseURL,
+    }) => {
+      const seeded = await seed(
+        page,
+        playwright,
+        baseURL,
+        [item('drag', longLabels)],
+        width,
+      )
+      if (lang === 'ru') await chooseLanguage(page, 'ru')
+      await openLesson(page, seeded, lang)
+      const t = copy(lang)
+
+      await send(page, lang)
+      const marked = form(page).locator('[aria-invalid="true"]')
+      await expect(marked).toHaveCount(12)
+      await expectNoSideScroll(page, `${width} ${lang} marked`)
+      // every marked cell keeps its edge and message inside the page
+      const boxes = await marked.evaluateAll((nodes) =>
+        nodes.map((node) => {
+          const box = node.getBoundingClientRect()
+          const message = document.getElementById(
+            node.getAttribute('aria-describedby') ?? '',
+          )!
+          const text = message.getBoundingClientRect()
+          return {
+            left: box.left,
+            right: box.right,
+            textRight: text.right,
+            clipped: message.scrollWidth > message.clientWidth,
+            wrap: getComputedStyle(message).overflowWrap,
+          }
+        }),
+      )
+      for (const box of boxes) {
+        expect(box.left).toBeGreaterThanOrEqual(0)
+        expect(box.right).toBeLessThanOrEqual(width)
+        expect(box.textRight).toBeLessThanOrEqual(width)
+        expect(box.clipped).toBe(false)
+        expect(box.wrap).toBe('anywhere')
+      }
+      // the labels wrap whole
+      const labels = await bank(page, lang)
+        .getByRole('button')
+        .evaluateAll((nodes) =>
+          nodes.map((node) => ({
+            right: node.getBoundingClientRect().right,
+            clipped: node.scrollWidth > node.clientWidth,
+          })),
+        )
+      for (const one of labels) {
+        expect(one.right).toBeLessThanOrEqual(width)
+        expect(one.clipped).toBe(false)
+      }
+      const first = cellGroup(page, 1, lang)
+      await expect(first).toBeFocused()
+      await expect.poll(() => notHidden(first)).toBe(true)
+
+      // select the unbroken long label by tap and put it on the first marked picture
+      await bankLabel(page, longLabels[4], lang).click()
+      await putHere(page, 1, lang).click()
+      await expect(cellGroup(page, 1, lang)).not.toHaveAttribute(
+        'aria-invalid',
+        /.*/,
+      )
+      await expect(marked).toHaveCount(11)
+      // focus went to a label of the list, the one that took its place (R6-S6; the pool is shuffled)
+      await expect(bank(page, lang).locator(':focus')).toHaveCount(1)
+      await expectNoSideScroll(page, `${width} ${lang} placed`)
+
+      // "Send" is full width and not hidden when focused
+      const button = sendButton(page, lang)
+      await button.focus()
+      await expect.poll(() => notHidden(button)).toBe(true)
+      const bar = (await page
+        .getByRole('navigation', { name: t.rail.label })
+        .boundingBox())!
+      const sendBox = (await button.boundingBox())!
+      expect(sendBox.width).toBeCloseTo(
+        (await form(page).boundingBox())!.width,
+        0,
+      )
+      expect(sendBox.y + sendBox.height).toBeLessThanOrEqual(bar.y + 1)
     })
   }
 }
