@@ -1,6 +1,5 @@
 import { use } from 'react'
 import { useTranslation } from 'react-i18next'
-import { catalogueRow } from '../items/catalogue'
 import {
   entryFor,
   ItemTypesContext,
@@ -8,6 +7,7 @@ import {
   type Lang,
 } from '../items/registry'
 import styles from './AnswerResultItem.module.css'
+import { answerAnchor, itemHeading } from './itemHeading'
 import { ItemBoundary } from './ItemBoundary'
 import { ResultLine } from './ResultLine'
 import { Section } from './Section'
@@ -21,6 +21,8 @@ type Props = {
   marks: unknown
   acceptedAnswers: unknown
   lang: Lang
+  // The answered item: its heading is what a link to it scrolls to.
+  itemId?: string
 }
 
 // The projection runs here, inside the boundary, so a throwing `project` or `AnswerResult`
@@ -32,7 +34,9 @@ function Body({
   marks,
   acceptedAnswers,
   lang,
-}: Omit<Props, 'type' | 'title' | 'result'> & { entry: AnyItemTypeEntry }) {
+}: Omit<Props, 'type' | 'title' | 'result' | 'itemId'> & {
+  entry: AnyItemTypeEntry
+}) {
   const AnswerResult = entry.AnswerResult
   if (!AnswerResult) return null
   return (
@@ -46,10 +50,10 @@ function Body({
   )
 }
 
-// One answered item of the teacher's results page: a heading (the snapshot title, else the
-// catalogue name of the type, else "Other item"), the result line and, for a type whose
-// registry entry has an `AnswerResult`, its per-unit result. An unknown type, an entry with
-// none or a failing one shows the heading and the result line only (R6, D6, D7).
+// One answered item of the teacher's results page: a heading (`itemHeading`), the result line
+// and, for a type whose registry entry has an `AnswerResult`, its per-unit result. An unknown
+// type, an entry with none or a failing one shows the heading and the result line only (R6, D6,
+// D7).
 export function AnswerResultItem({
   type,
   title,
@@ -59,16 +63,16 @@ export function AnswerResultItem({
   marks,
   acceptedAnswers,
   lang,
+  itemId,
 }: Props) {
   const { t } = useTranslation()
   const types = use(ItemTypesContext)
   const entry = entryFor(type, types)
-  const heading =
-    title !== null && title !== ''
-      ? title
-      : t(catalogueRow(type)?.names.full ?? 'items.types.other.full')
   return (
-    <Section title={heading}>
+    <Section
+      title={itemHeading(type, title, t)}
+      id={itemId ? answerAnchor(itemId) : undefined}
+    >
       <div className={styles.body}>
         <ResultLine result={result} />
         {entry?.AnswerResult ? (

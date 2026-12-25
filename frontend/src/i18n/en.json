@@ -1924,7 +1924,18 @@
     "backFallback": "Back: Lessons",
     "empty": "No answers yet.",
     "loadFailed": "The results could not be loaded.",
-    "notFound": "These results are not available. The student may have been unassigned or the lesson removed."
+    "notFound": "These results are not available. The student may have been unassigned or the lesson removed.",
+    "review": {
+      "toCheck": {
+        "title": "To check",
+        "count": "Answers to check in this course: {{count, number}}",
+        "capped": "Answers to check in this course: 200 or more. The oldest 200 are shown.",
+        "entry": "{{item}}: {{lesson}}",
+        "sent": "Sent {{date}}",
+        "empty": "Nothing to check.",
+        "loadFailed": "The list to check could not be loaded."
+      }
+    }
   },
   "lessonAccess": {
     "title": "Lessons for {{name}}",

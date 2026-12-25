@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   useLocation,
@@ -6,17 +6,21 @@ import {
   useOutletContext,
   useParams,
 } from 'react-router'
+import { UNCHECKED_CAP, type UncheckedAnswer } from '../api/studentResults'
 import { useAuth } from '../auth/AuthProvider'
 import { AnswerResultItem } from '../ui/AnswerResultItem'
 import { FrameBanner } from '../ui/AppFrame'
 import { BackLink } from '../ui/BackLink'
 import { ErrorWithRetry } from '../ui/ErrorWithRetry'
 import { focusUnmoved } from '../ui/focusUnmoved'
+import { answerAnchor, itemHeading } from '../ui/itemHeading'
+import { isPlainClick } from '../ui/LeaveGuard'
 import { Page, PageIntro } from '../ui/Page'
 import { StatusMessage } from '../ui/StatusMessage'
 import { Text } from '../ui/Text'
 import { TextLink } from '../ui/TextLink'
 import { TitleBar } from '../ui/TitleBar'
+import { ToCheckList } from '../ui/ToCheckList'
 import { ownLinkState } from './linkState'
 import { useStudentResults } from './useStudentResults'
 
@@ -28,6 +32,15 @@ function stateText(state: unknown, key: 'lessonTitle' | 'studentName') {
     return typeof value === 'string' && value !== '' ? value : undefined
   }
   return undefined
+}
+
+// Focus, if wanted, and then an instant scroll to the heading of an answered item. Nothing
+// happens when the page has no such item.
+function showAnswer(anchor: string, focus: boolean) {
+  const heading = document.getElementById(anchor)
+  if (!heading) return
+  if (focus) heading.focus({ preventScroll: true })
+  heading.scrollIntoView?.({ block: 'start', behavior: 'instant' })
 }
 
 export function StudentResultsPage() {
@@ -77,6 +90,19 @@ function Results({
     if (focus && focusUnmoved(null)) title.current?.focus()
   }, [focus])
 
+  // An address with `#answer-<itemId>`: once, when the answers are first shown, the page
+  // scrolls to that item. After a view change the `h1` has focus and the item takes it over;
+  // a first load, or a teacher who moved on, keeps focus where it is (R9-S7, R9-S8).
+  const [hash] = useState(() => location.hash)
+  const anchored = useRef(false)
+  useLayoutEffect(() => {
+    if (results.page !== 'ready' || anchored.current) return
+    anchored.current = true
+    if (hash.startsWith(`#${answerAnchor('')}`)) {
+      showAnswer(hash.slice(1), document.activeElement === title.current)
+    }
+  }, [results.page, hash])
+
   const notFound = results.page === 'notFound'
   const heading =
     !notFound && fromState.lessonTitle
@@ -90,6 +116,30 @@ function Results({
   // The course language; an empty string means "no content language" (the course read
   // failed), so the items carry no `lang` of their own.
   const lang = results.contentLanguage ?? ''
+
+  const toCheckEntry = (answer: UncheckedAnswer) => {
+    const anchor = answerAnchor(answer.itemId)
+    const here = answer.lessonId === lessonId
+    return {
+      key: `${answer.lessonId}/${answer.itemId}`,
+      item: itemHeading(answer.itemType, answer.itemTitle, t),
+      lesson: answer.lessonTitle,
+      submittedAt: answer.submittedAt,
+      to: `${studentHref}/lessons/${encodeURIComponent(answer.lessonId)}#${anchor}`,
+      state: {
+        lessonTitle: answer.lessonTitle,
+        ...(studentName ? { studentName } : {}),
+        userId,
+      },
+      // An item of this page is shown in place: no navigation and no history entry. A
+      // modified click stays the browser's.
+      onClick: (event: MouseEvent<HTMLAnchorElement>) => {
+        if (!here || !isPlainClick(event)) return
+        event.preventDefault()
+        showAnswer(anchor, true)
+      },
+    }
+  }
 
   return (
     <Page layout="lesson">
@@ -134,25 +184,36 @@ function Results({
             busy={results.retrying}
             onRetry={() => void results.retry()}
           />
-        ) : results.results.length === 0 ? (
-          <Text>{t('lessonResults.empty')}</Text>
         ) : null}
       </PageIntro>
-      {results.page === 'ready'
-        ? results.results.map((entry, index) => (
-            <AnswerResultItem
-              key={`${entry.itemId}/${index}`}
-              type={entry.item.type}
-              title={entry.item.title}
-              payload={entry.item.payload}
-              result={entry.result}
-              answer={entry.answer}
-              marks={entry.marks}
-              acceptedAnswers={entry.acceptedAnswers}
-              lang={lang}
-            />
-          ))
-        : null}
+      {results.page === 'ready' ? (
+        <>
+          <ToCheckList
+            entries={results.toCheck?.map(toCheckEntry) ?? null}
+            capped={(results.toCheck?.length ?? 0) >= UNCHECKED_CAP}
+            retrying={results.listRetrying}
+            onRetry={() => void results.retryList()}
+          />
+          {results.results.length === 0 ? (
+            <Text>{t('lessonResults.empty')}</Text>
+          ) : (
+            results.results.map((entry) => (
+              <AnswerResultItem
+                key={entry.itemId}
+                itemId={entry.itemId}
+                type={entry.item.type}
+                title={entry.item.title}
+                payload={entry.item.payload}
+                result={entry.result}
+                answer={entry.answer}
+                marks={entry.marks}
+                acceptedAnswers={entry.acceptedAnswers}
+                lang={lang}
+              />
+            ))
+          )}
+        </>
+      ) : null}
     </Page>
   )
 }

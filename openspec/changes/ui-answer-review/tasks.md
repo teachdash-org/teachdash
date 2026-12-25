@@ -22,16 +22,16 @@ before the first group. Each slice aims at an agent context under about 150k.
 
 ## 1. The loader and the "To check" list (R9, R5)
 
-- [ ] 1.1 `api/studentResults.ts`: the four entry fields with the fallbacks of design.md "Loader and
+- [x] 1.1 `api/studentResults.ts`: the four entry fields with the fallbacks of design.md "Loader and
   writes" (edit `api/studentResults.test.ts` for them) and `listUncheckedAnswers`.
   `useStudentResults`: the three reads, the list's own error and retry, the quiet re-read with
   generations (the list's own also covers its retry, a list 404 is not-found; tests in
   `useStudentResults.test.tsx`); rows keyed by `itemId`.
-- [ ] 1.2 The list component in `src/ui`, the section on the page, the `toCheck.*` keys in
+- [x] 1.2 The list component in `src/ui`, the section on the page, the `toCheck.*` keys in
   `en.json` and `ru.json`, the count and capped lines. Tests (Vitest): R9-S2, R9-S3, R9-S4,
   R9-S5.
-- [ ] 1.3 The links: hrefs and state, the same-lesson click, the hash scroll and focus
-  (`Section` id, the `h2` ref). Tests: R9-S6 (Playwright and the Vitest run), R9-S7, R9-S8, without
+- [x] 1.3 The links: hrefs and state, the same-lesson click, the hash scroll and focus
+  (`Section` id; an `h2` ref is not needed: the heading is found by that id). Tests: R9-S6 (Playwright and the Vitest run), R9-S7, R9-S8, without
   their draft clauses (3.3); R9-S1 (Playwright, `e2e/answerReview.spec.ts`).
 - [ ] 1.4 Edit the existing tests of design.md "Existing tests this change edits" that the list
   breaks (stub routes, `h2` lists, request lists) and the tests of R5-S2, S4 to S8 and S11 to

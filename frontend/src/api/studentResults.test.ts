@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { listStudentResults } from './studentResults'
+import { listStudentResults, listUncheckedAnswers } from './studentResults'
 
 const fetchMock = vi.fn()
 
@@ -64,6 +64,10 @@ test('an entry that is not an object, an item that is null and a numeric title m
       answer: undefined,
       marks: undefined,
       acceptedAnswers: undefined,
+      submittedAt: '',
+      checkedAt: null,
+      comment: null,
+      commentedAt: null,
       item: noItem,
     },
     {
@@ -72,6 +76,10 @@ test('an entry that is not an object, an item that is null and a numeric title m
       answer: undefined,
       marks: undefined,
       acceptedAnswers: undefined,
+      submittedAt: '',
+      checkedAt: null,
+      comment: null,
+      commentedAt: null,
       item: noItem,
     },
     {
@@ -80,6 +88,10 @@ test('an entry that is not an object, an item that is null and a numeric title m
       answer: ['a'],
       marks: undefined,
       acceptedAnswers: undefined,
+      submittedAt: '',
+      checkedAt: null,
+      comment: null,
+      commentedAt: null,
       item: noItem,
     },
     {
@@ -88,6 +100,10 @@ test('an entry that is not an object, an item that is null and a numeric title m
       answer: undefined,
       marks: undefined,
       acceptedAnswers: undefined,
+      submittedAt: '',
+      checkedAt: null,
+      comment: null,
+      commentedAt: null,
       item: { type: 'gap-fill', title: null, payload: { segments: [] } },
     },
     {
@@ -96,7 +112,77 @@ test('an entry that is not an object, an item that is null and a numeric title m
       answer: undefined,
       marks: ['wrong'],
       acceptedAnswers: [['b']],
+      submittedAt: '',
+      checkedAt: null,
+      comment: null,
+      commentedAt: null,
       item: { type: '', title: 'Gaps', payload: 1 },
     },
   ])
+})
+
+test('the review fields are read as sent, and a wrongly typed one takes its fallback', async () => {
+  reply([
+    {
+      submittedAt: '2026-12-02T10:00:00.1234567Z',
+      checkedAt: '2026-12-03T10:00:00Z',
+      comment: ' Good ',
+      commentedAt: '2026-12-04T10:00:00Z',
+    },
+    { submittedAt: 1, checkedAt: true, comment: {}, commentedAt: 7 },
+  ])
+  const [sent, odd] = await listStudentResults('c', 's', 'l')
+  expect(sent).toMatchObject({
+    submittedAt: '2026-12-02T10:00:00.1234567Z',
+    checkedAt: '2026-12-03T10:00:00Z',
+    comment: ' Good ',
+    commentedAt: '2026-12-04T10:00:00Z',
+  })
+  expect(odd).toMatchObject({
+    submittedAt: '',
+    checkedAt: null,
+    comment: null,
+    commentedAt: null,
+  })
+})
+
+test('the list to check is read from the course path of the student, with fallbacks', async () => {
+  reply([
+    {
+      lessonId: 'l1',
+      lessonTitle: 'Food',
+      itemId: 'i1',
+      itemType: 'free-text',
+      itemTitle: 'Diary',
+      submittedAt: '2026-12-02T10:00:00Z',
+    },
+    { itemTitle: 4 },
+  ])
+  const entries = await listUncheckedAnswers('c 1', 's/2')
+  expect(fetchMock.mock.calls[0][0]).toBe(
+    '/api/teacher/courses/c%201/students/s%2F2/answers/unchecked',
+  )
+  expect(entries).toEqual([
+    {
+      lessonId: 'l1',
+      lessonTitle: 'Food',
+      itemId: 'i1',
+      itemType: 'free-text',
+      itemTitle: 'Diary',
+      submittedAt: '2026-12-02T10:00:00Z',
+    },
+    {
+      lessonId: '',
+      lessonTitle: '',
+      itemId: '',
+      itemType: '',
+      itemTitle: null,
+      submittedAt: '',
+    },
+  ])
+})
+
+test('a list to check that is not a list throws, never "nothing to check"', async () => {
+  reply({})
+  await expect(listUncheckedAnswers('c', 's')).rejects.toThrow()
 })

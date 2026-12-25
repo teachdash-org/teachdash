@@ -1,0 +1,4 @@
+/* A section's distance to what follows, also to a plain line such as "No answers yet.". */
+.section {
+  margin-block-end: var(--space-section);
+}

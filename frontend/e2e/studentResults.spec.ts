@@ -23,6 +23,7 @@ import {
   gapSegment,
   notHidden,
   putAnswer,
+  putTextAnswer,
   seedStudent,
   textSegment,
   type Seeded,
@@ -122,6 +123,8 @@ function teacherCalls(page: Page) {
 const answersPath = (seed: Seeded, index = 0) =>
   `/api/teacher/courses/${seed.courseId}/students/${seed.studentId}/lessons/${seed.lessons[index].id}/answers`
 const coursePath = (seed: Seeded) => `/api/teacher/courses/${seed.courseId}`
+const uncheckedPath = (seed: Seeded) =>
+  `/api/teacher/courses/${seed.courseId}/students/${seed.studentId}/answers/unchecked`
 
 const h1 = (page: Page) => page.getByRole('heading', { level: 1 })
 
@@ -224,14 +227,20 @@ test.describe('R5 the page opens', () => {
       await expect(h1(page)).toHaveText('Results: Greetings')
       await expect(h1(page)).toBeFocused()
       await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+        'To check',
         'Cats',
         'Dogs',
       ])
       await settle(page)
 
-      // the answers once and the course once, nothing else (no lessons, no students)
+      // the answers, the course and the list to check once each, nothing else (no lessons,
+      // no students)
       expect([...calls].sort()).toEqual(
-        [`GET ${answersPath(seed)}`, `GET ${coursePath(seed)}`].sort(),
+        [
+          `GET ${answersPath(seed)}`,
+          `GET ${coursePath(seed)}`,
+          `GET ${uncheckedPath(seed)}`,
+        ].sort(),
       )
       // the rail item "Courses" is the current one
       await expect(
@@ -305,6 +314,7 @@ test.describe('R5 the page opens', () => {
       // the page of R5-S4: a pasted address has no names
       await expect(h1(tab)).toHaveText('Results')
       await expect(tab.getByRole('heading', { level: 2 })).toHaveText([
+        'To check',
         'Cats',
         'Dogs',
       ])
@@ -365,6 +375,7 @@ test.describe('R5 the page opens', () => {
     ).toHaveAttribute('href', studentUrl(seed))
     release()
     await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+      'To check',
       'Cats',
       'Dogs',
     ])
@@ -374,20 +385,25 @@ test.describe('R5 the page opens', () => {
     // never a student's name or a lesson title on the page
     await expect(page.locator('main')).not.toContainText('Anna Smith')
     await expect(page.locator('main')).not.toContainText('Greetings')
-    // the two requests go out together (before either answer), once each, and nothing else
+    // the three requests go out together (before any answer), once each, and nothing else
     expect(
       events.filter((event) => event.startsWith('request')).sort(),
     ).toEqual(
-      [`request ${answersPath(seed)}`, `request ${coursePath(seed)}`].sort(),
+      [
+        `request ${answersPath(seed)}`,
+        `request ${coursePath(seed)}`,
+        `request ${uncheckedPath(seed)}`,
+      ].sort(),
     )
     expect(
-      events.slice(0, 2).every((event) => event.startsWith('request')),
+      events.slice(0, 3).every((event) => event.startsWith('request')),
     ).toBe(true)
 
     // below 64rem: the title bar has the back button and the parent line
     await page.setViewportSize({ width: 800, height: 900 })
     await page.goto(resultsUrl(seed))
     await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+      'To check',
       'Cats',
       'Dogs',
     ])
@@ -406,6 +422,7 @@ test.describe('R5 the page opens', () => {
     await expect(h1(page)).toHaveText('Results: Greetings')
     await page.reload()
     await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+      'To check',
       'Cats',
       'Dogs',
     ])
@@ -456,12 +473,20 @@ test.describe('R5 the page opens', () => {
       expect(plain.children).toBe(0)
       expect(plain.content).toBe(0)
       await expect(page.getByRole('table')).toHaveCount(0)
-      await expect(page.getByRole('heading', { level: 2 })).toHaveCount(0)
+      // the section "To check" above the text, and no other heading
+      await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+        'To check',
+      ])
+      const nothing = page.getByText(en.lessonResults.review.toCheck.empty)
+      const above = (await nothing.boundingBox())!
+      const below = (await empty.boundingBox())!
+      expect(above.y + above.height).toBeLessThanOrEqual(below.y)
     }
 
     // the third run: the closed lesson shows its items as an open one does
     await openResults(page, seed, 2)
     await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+      'To check',
       'Cats',
       'Dogs',
     ])
@@ -482,7 +507,7 @@ test.describe('R5 the page opens', () => {
     for (const wide of [true, false]) {
       await page.setViewportSize({ width: wide ? 1280 : 800, height: 900 })
       await openResults(page, seed)
-      await expect(page.getByRole('heading', { level: 2 })).toHaveCount(2)
+      await expect(page.getByRole('heading', { level: 2 })).toHaveCount(3)
       let back: Locator
       if (wide) {
         back = page.getByRole('link', { name: 'Back: Anna Smith' })
@@ -554,7 +579,7 @@ test.describe('R5 the page opens', () => {
     await expect(page).toHaveURL(/\/login/)
     await expect(h1(page)).toHaveText(en.login.title)
 
-    expect(calls, 'no answers or course request in any run').toEqual([])
+    expect(calls, 'no answers, course or list request in any run').toEqual([])
   })
 
   for (const wide of [true, false]) {
@@ -570,17 +595,24 @@ test.describe('R5 the page opens', () => {
         browserName === 'webkit' && isMobile,
         'Mobile WebKit emulation moves no focus with the Tab key',
       )
-      const seed = await seedStudent(page, playwright, baseURL, [GREETINGS], {
+      // one answer waits for a check, so the list to check has a link
+      const lesson = lessonOf('Greetings', [
+        cats,
+        dogs,
+        freeText('Describe your room', 'Write about your room.'),
+      ])
+      const seed = await seedStudent(page, playwright, baseURL, [lesson], {
         ...ANNA,
       })
       await answerGreetings(page, seed)
+      await putTextAnswer(page, seed, seed.lessons[0].itemIds[2], 'A bed.')
       await asTeacher(page, seed)
       await page.setViewportSize({ width: wide ? 1280 : 800, height: 900 })
       await openResults(page, seed)
-      await expect(page.getByRole('heading', { level: 2 })).toHaveCount(2)
+      await expect(page.getByRole('heading', { level: 2 })).toHaveCount(4)
       // a fresh load, so the Tab starts at the top of the page, not after the focused h1
       await page.goto(resultsUrl(seed))
-      await expect(page.getByRole('heading', { level: 2 })).toHaveCount(2)
+      await expect(page.getByRole('heading', { level: 2 })).toHaveCount(4)
       await settle(page)
 
       // Tab from the top of the page, noting where each stop is
@@ -603,11 +635,12 @@ test.describe('R5 the page opens', () => {
       const regions = stops.map((stop) => stop.region)
       const firstMain = regions.indexOf('main')
       const lastMain = regions.lastIndexOf('main')
-      // the page's own controls: the back link, or the back button, and nothing more
+      // the page's own controls: the back link, or the back button, then the link of the
+      // list to check, and nothing more
       expect(
         stops.filter((stop) => stop.region === 'main').map((s) => s.name),
         where,
-      ).toEqual(['Back: Anna Smith'])
+      ).toEqual(['Back: Anna Smith', 'Describe your room: Greetings'])
       expect(firstMain, where).toBeGreaterThan(0)
       // the frame's controls first; the rail (wide) too; the tab bar (narrow) last
       expect(
@@ -678,6 +711,7 @@ test.describe('R5 the page opens', () => {
     await expect(retry).toBeFocused()
     await page.keyboard.press('Enter')
     await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+      'To check',
       'Cats',
       'Dogs',
     ])
@@ -820,6 +854,7 @@ test.describe('R6 the result of each item', () => {
     await openResults(page, seed)
 
     await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+      'To check',
       'A',
       'C',
       'D',
@@ -832,7 +867,13 @@ test.describe('R6 the result of each item', () => {
       .evaluateAll((nodes) =>
         nodes.map((node) => `${node.tagName} ${node.textContent}`),
       )
-    expect(levels).toEqual(['H1 Results: Greetings', 'H2 A', 'H2 C', 'H2 D'])
+    expect(levels).toEqual([
+      'H1 Results: Greetings',
+      'H2 To check',
+      'H2 A',
+      'H2 C',
+      'H2 D',
+    ])
   })
 
   test('[web-course-students/R6-S5] The item is shown as it was answered, not as it is now', async ({
@@ -878,7 +919,10 @@ test.describe('R6 the result of each item', () => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await openResults(page, seed)
 
-    await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Cats'])
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+      'To check',
+      'Cats',
+    ])
     const section = itemOf(page, 'Cats')
     const rows = section.getByRole('list', { name: 'Result per gap' })
     await expect(rows.getByRole('listitem')).toHaveCount(1)
@@ -1100,7 +1144,7 @@ const focusOf = (page: Page) =>
 const main = (page: Page) => page.locator('main')
 
 test.describe('R5 the page.route and mixed scenarios', () => {
-  for (const how of ['link', 'pasted'] as const) {
+  for (const how of ['link', 'pasted', 'list held'] as const) {
     test(`[web-course-students/R5-S5] The answers are loading: the title and back link show, and the items arrive without moving focus (${how})`, async ({
       page,
       playwright,
@@ -1118,11 +1162,18 @@ test.describe('R5 the page.route and mixed scenarios', () => {
       await page.setViewportSize({ width: 1280, height: 800 })
       let release!: () => void
       const held = new Promise<void>((resolve) => (release = resolve))
-      await answersRoute(page, seed, async (route) => {
+      // the third run holds the list to check alone, from the link
+      const holdRequest = async (route: Route) => {
         await held
         await route.continue()
-      })
-      if (how === 'link') {
+      }
+      if (how === 'list held') {
+        await page.route(`**${uncheckedPath(seed)}`, holdRequest)
+      } else {
+        await answersRoute(page, seed, holdRequest)
+      }
+      const fromLink = how !== 'pasted'
+      if (fromLink) {
         await page.goto(studentUrl(seed))
         await page.getByRole('link', { name: 'Results: Greetings' }).click()
       } else {
@@ -1130,12 +1181,12 @@ test.describe('R5 the page.route and mixed scenarios', () => {
       }
       await expect(page).toHaveURL(resultsUrl(seed))
       await expect(h1(page)).toHaveText(
-        how === 'link' ? 'Results: Greetings' : 'Results',
+        fromLink ? 'Results: Greetings' : 'Results',
         { useInnerText: true },
       )
       await expect(
         page.getByRole('link', {
-          name: how === 'link' ? 'Back: Anna Smith' : 'Back: Lessons',
+          name: fromLink ? 'Back: Anna Smith' : 'Back: Lessons',
         }),
       ).toBeVisible()
       await expect(main(page).getByText(en.ui.loading)).toBeVisible()
@@ -1147,6 +1198,7 @@ test.describe('R5 the page.route and mixed scenarios', () => {
       const title = await h1(page).innerText()
       release()
       await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+        'To check',
         'Cats',
         'Dogs',
       ])
@@ -1212,6 +1264,7 @@ test.describe('R5 the page.route and mixed scenarios', () => {
 
       if (run === 'works') {
         await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+          'To check',
           'Cats',
         ])
         await expect(h1(page)).toBeFocused()
@@ -1449,7 +1502,10 @@ test.describe('R5 Russian and the phone', () => {
     await expect(
       page.getByRole('link', { name: 'Назад: Анна Иванова' }),
     ).toBeVisible()
-    await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Коты'])
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+      'На проверку',
+      'Коты',
+    ])
     await expect(itemOf(page, 'Коты').locator('p').first()).toHaveText(
       'Неверно',
     )
@@ -1459,7 +1515,10 @@ test.describe('R5 Russian and the phone', () => {
     await pasteResults(page, seed)
     await expect(h1(page)).toHaveText('Результаты', { useInnerText: true })
     await expect(page.getByRole('link', { name: 'Назад: Уроки' })).toBeVisible()
-    await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Коты'])
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+      'На проверку',
+      'Коты',
+    ])
     expect(await main(page).innerText()).not.toMatch(/[A-Za-z]/)
 
     // loading
@@ -1473,7 +1532,7 @@ test.describe('R5 Russian and the phone', () => {
     await expect(main(page).getByText('Загрузка…')).toBeVisible()
     expect(await page.locator('body').innerText()).not.toMatch(/Loading/)
     release()
-    await expect(page.getByRole('heading', { level: 2 })).toHaveCount(1)
+    await expect(page.getByRole('heading', { level: 2 })).toHaveCount(2)
     await page.unroute(`**${answersPath(seed)}`)
 
     // the load error
@@ -1695,7 +1754,11 @@ test.describe('R6 the data cases and the content language', () => {
           ? ['Видео', 'Письменный ответ', 'Другой элемент']
           : ['Video', 'Written answer', 'Other item']
       const headings = page.getByRole('heading', { level: 2 })
-      await expect(headings).toHaveText([...names, 'Describe your room'])
+      await expect(headings).toHaveText([
+        copy.lessonResults.review.toCheck.title,
+        ...names,
+        'Describe your room',
+      ])
       for (const text of await headings.allInnerTexts()) {
         expect(text.trim(), 'no heading is empty').not.toBe('')
       }
@@ -1789,6 +1852,7 @@ test.describe('R6 the data cases and the content language', () => {
     )
     await openResults(page, seed)
     await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+      'To check',
       'Cats',
       'Marks null',
       'Marks short',
@@ -1917,6 +1981,7 @@ test.describe('R6 the data cases and the content language', () => {
     )
     await page.getByRole('link', { name: 'Results: Greetings' }).click()
     await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+      'To check',
       'Cats',
       'Dogs',
     ])
@@ -1989,7 +2054,7 @@ test.describe('R5 the whole flow', () => {
     await expect(h1(page)).toHaveText('Results: Greetings')
     const section = itemOf(page, 'Cats')
     await expect(section.getByRole('heading', { level: 2 })).toHaveText('Cats')
-    await expect(page.getByRole('heading', { level: 2 })).toHaveCount(1)
+    await expect(page.getByRole('heading', { level: 2 })).toHaveCount(2)
     await expectCats(section)
     // the first gap marked right with "kitty", the second wrong with "dog" and its answers
     const rows = section

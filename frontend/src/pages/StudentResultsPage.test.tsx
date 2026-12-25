@@ -118,6 +118,7 @@ const cats = entry('i1', 'gap-fill', 'Cats')
 const paths = {
   course: 'teacher/courses/c1',
   answers: 'teacher/courses/c1/students/s1/lessons/l1/answers',
+  list: 'teacher/courses/c1/students/s1/answers/unchecked',
 }
 const ADDRESS = '/teacher/courses/c1/students/s1/lessons/l1'
 const STUDENT_ADDRESS = '/teacher/courses/c1/students/s1'
@@ -129,6 +130,7 @@ function backend(routes: Record<string, Route> = {}, role = 'TEACHER') {
     languages: () => Response.json([{ code: 'en', content: false }]),
     [paths.course]: () => Response.json(course()),
     [paths.answers]: () => Response.json([cats]),
+    [paths.list]: () => Response.json([]),
     // the student's lessons page's progress request; nothing to show
     'teacher/courses/c1/students/s1/progress': () =>
       Response.json({
@@ -203,6 +205,7 @@ test('[web-course-students/R5-S4] A pasted address has no names: the h1 reads "R
   expect(back.getAttribute('href')).toBe(STUDENT_ADDRESS)
   expect(calls(paths.answers)).toHaveLength(1)
   expect(calls(paths.course)).toHaveLength(1)
+  expect(calls(paths.list)).toHaveLength(1)
   // a first load moves no focus
   expect(document.activeElement).not.toBe(
     screen.getByRole('heading', { level: 1 }),
@@ -377,6 +380,7 @@ test('[web-course-students/R5-S10] A 401 on the first request shows the login pa
     me: () => problem(401, 'UNAUTHENTICATED'),
     [paths.course]: () => problem(401, 'UNAUTHENTICATED'),
     [paths.answers]: () => problem(401, 'UNAUTHENTICATED'),
+    [paths.list]: () => problem(401, 'UNAUTHENTICATED'),
   })
   open()
   await h1(en.login.title)
@@ -392,6 +396,7 @@ test('[web-course-students/R5-S10] A 401 on "Try again" shows the login page and
     me: () => problem(401, 'UNAUTHENTICATED'),
     [paths.course]: () => problem(401, 'UNAUTHENTICATED'),
     [paths.answers]: () => problem(401, 'UNAUTHENTICATED'),
+    [paths.list]: () => problem(401, 'UNAUTHENTICATED'),
   })
   fireEvent.click(tryAgain())
   await h1(en.login.title)
@@ -405,7 +410,12 @@ test('[web-course-students/R5-S8] An empty list shows the plain text "No answers
   expect(text.getAttribute('role')).toBeNull()
   expect(within(text).queryByRole('img')).toBeNull()
   expect(screen.queryByRole('alert')).toBeNull()
-  expect(screen.queryByRole('heading', { level: 2 })).toBeNull()
+  // the section "To check" stands above the text, and nothing else has a heading
+  expect(h2s()).toEqual(['To check'])
+  expect(
+    screen.getByRole('heading', { level: 2 }).compareDocumentPosition(text) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
 })
 
 test('[web-course-students/R5-S12] The page reads in Russian: the h1, the back link, the states', async () => {
@@ -443,6 +453,7 @@ test("[web-course-students/R6-S4] An item with no title takes the type's catalog
   open()
   await screen.findByRole('heading', { level: 2, name: 'Video' })
   expect(h2s()).toEqual([
+    'To check',
     'Video',
     'Written answer',
     'Other item',
@@ -470,7 +481,12 @@ test('[web-course-students/R6-S4] In Russian the catalogue names are Russian', a
   })
   open()
   await screen.findByRole('heading', { level: 2, name: 'Видео' })
-  expect(h2s()).toEqual(['Видео', 'Письменный ответ', 'Другой элемент'])
+  expect(h2s()).toEqual([
+    'На проверку',
+    'Видео',
+    'Письменный ответ',
+    'Другой элемент',
+  ])
   expect(
     screen.getByRole('group', { name: ru.items.freeText.result.sent })
       .textContent,
@@ -531,6 +547,7 @@ test('[web-course-students/R6-S7] A failing or malformed item keeps its heading 
   })
   await screen.findByRole('heading', { level: 2, name: 'Dogs' })
   expect(h2s()).toEqual([
+    'To check',
     'Cats',
     'Project throws',
     'Result throws',
@@ -607,6 +624,7 @@ test('[web-course-students/R5-S11] A student never reaches the page and no answe
   )
   expect(calls(paths.answers)).toHaveLength(0)
   expect(calls(paths.course)).toHaveLength(0)
+  expect(calls(paths.list)).toHaveLength(0)
 })
 
 const dropdownPayload = {
@@ -795,3 +813,183 @@ test.each([
     expect(document.activeElement).toBe(back)
   },
 )
+
+function unchecked(
+  itemId: string,
+  extra: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    lessonId: 'l1',
+    lessonTitle: 'Greetings',
+    itemId,
+    itemType: 'gap-fill',
+    itemTitle: `Item ${itemId}`,
+    submittedAt: '2026-12-02T10:00:00Z',
+    ...extra,
+  }
+}
+const many = (count: number) =>
+  Array.from({ length: count }, (_, index) => unchecked(`u${index}`))
+const toCheck = () =>
+  screen.getByRole('heading', { level: 2, name: 'To check' })
+const section = () => toCheck().parentElement as HTMLElement
+const countLine = (count: number) => `Answers to check in this course: ${count}`
+
+test.each([
+  [199, countLine(199)],
+  [
+    200,
+    'Answers to check in this course: 200 or more. The oldest 200 are shown.',
+  ],
+])(
+  '[web-course-students/R9-S2] A list of %i entries: its count line, and every entry listed',
+  async (count, line) => {
+    backend({ [paths.list]: () => Response.json(many(count)) })
+    open()
+    expect(await screen.findByText(line)).toBeTruthy()
+    expect(within(section()).getAllByRole('link')).toHaveLength(count)
+  },
+)
+
+test.each([
+  ['with answered items', [cats]],
+  ['with no answered item', []],
+])(
+  '[web-course-students/R9-S3] An empty list says "Nothing to check." (%s)',
+  async (_name, answers) => {
+    backend({ [paths.answers]: () => Response.json(answers) })
+    open()
+    expect(await screen.findByText('Nothing to check.')).toBeTruthy()
+    expect(screen.queryByText(/Answers to check/)).toBeNull()
+    expect(within(section()).queryByRole('list')).toBeNull()
+    expect(screen.queryByText(en.lessonResults.empty) === null).toBe(
+      answers.length > 0,
+    )
+  },
+)
+
+test('[web-course-students/R9-S3] There is no section while the page is loading, failed or not found', async () => {
+  const none = () =>
+    expect(screen.queryByRole('heading', { name: 'To check' })).toBeNull()
+
+  const held = gate(() => Response.json(many(1)))
+  backend({ [paths.list]: held.route })
+  open()
+  expect(await screen.findByText(en.ui.loading)).toBeTruthy()
+  await waitFor(() => expect(calls(paths.answers)).toHaveLength(1))
+  none()
+  expect(screen.queryByRole('heading', { level: 2 })).toBeNull()
+  await held.release()
+  await screen.findByText(countLine(1))
+  cleanup()
+
+  for (const [route, text] of [
+    [failing, en.lessonResults.loadFailed],
+    [() => problem(404, 'NOT_FOUND'), en.lessonResults.notFound],
+  ] as const) {
+    backend({ [paths.answers]: route })
+    open()
+    await screen.findByText(text)
+    none()
+    cleanup()
+  }
+})
+
+test.each([
+  ['fails again', failing],
+  ['succeeds', () => Response.json(many(2))],
+] as const)(
+  '[web-course-students/R9-S4] The list cannot be loaded and its retry %s',
+  async (outcome, answer) => {
+    backend({ [paths.list]: failing })
+    open()
+    await screen.findByRole('heading', { level: 2, name: 'Cats' })
+    expect(within(section()).getByRole('alert').textContent).toBe(
+      'The list to check could not be loaded.',
+    )
+    const held = gate(answer)
+    backend({ [paths.list]: held.route })
+    const before = [calls(paths.answers).length, calls(paths.course).length]
+    const listBefore = calls(paths.list).length
+    const button = tryAgain()
+    button.focus()
+    fireEvent.click(button)
+    await waitFor(() =>
+      expect(button.getAttribute('aria-disabled')).toBe('true'),
+    )
+    expect(button.disabled).toBe(false)
+    expect(document.activeElement).toBe(button)
+    fireEvent.click(button)
+    expect(calls(paths.list)).toHaveLength(listBefore + 1)
+    expect([calls(paths.answers).length, calls(paths.course).length]).toEqual(
+      before,
+    )
+
+    await held.release()
+    if (outcome === 'fails again') {
+      await waitFor(() =>
+        expect(button.getAttribute('aria-disabled')).toBeNull(),
+      )
+      expect(within(section()).getByRole('alert')).toBeTruthy()
+      expect(document.activeElement).toBe(button)
+    } else {
+      await screen.findByText(countLine(2))
+      expect(screen.queryByRole('alert')).toBeNull()
+      await waitForFocus(toCheck)
+    }
+  },
+)
+
+test('[web-course-students/R9-S4] A retry that succeeds leaves focus where the teacher moved it', async () => {
+  backend({ [paths.list]: failing })
+  open()
+  await screen.findByRole('heading', { level: 2, name: 'Cats' })
+  const held = gate(() => Response.json(many(1)))
+  backend({ [paths.list]: held.route })
+  tryAgain().focus()
+  fireEvent.click(tryAgain())
+  const back = screen.getByRole('link', { name: 'Back: Anna Smith' })
+  back.focus()
+  await held.release()
+  await screen.findByText(countLine(1))
+  expect(document.activeElement).toBe(back)
+})
+
+test('[web-course-students/R9-S5] A list answered 404 is the not-found state with its one alert and no items', async () => {
+  backend({ [paths.list]: () => problem(404, 'NOT_FOUND') })
+  open()
+  expect((await screen.findByRole('alert')).textContent).toBe(
+    en.lessonResults.notFound,
+  )
+  expect(screen.getAllByRole('alert')).toHaveLength(1)
+  expect(screen.queryByRole('heading', { level: 2 })).toBeNull()
+})
+
+test('[web-course-students/R9-S5] A list answered 401 runs the session-ended flow', async () => {
+  let ended = false
+  backend({
+    me: () => (ended ? problem(401, 'UNAUTHENTICATED') : user('TEACHER')),
+    [paths.list]: () => {
+      ended = true
+      return problem(401, 'UNAUTHENTICATED')
+    },
+  })
+  open()
+  await h1(en.login.title)
+  expect(await screen.findByText(en.login.sessionEnded)).toBeTruthy()
+})
+
+test('[web-course-students/R9-S6] A link of this lesson whose item is not on the page does nothing', async () => {
+  backend({ [paths.list]: () => Response.json([unchecked('gone')]) })
+  open()
+  const link = await screen.findByRole('link', {
+    name: 'Item gone: Greetings',
+  })
+  link.focus()
+  const requests = fetchMock.mock.calls.length
+  fireEvent.click(link)
+  expect(document.activeElement).toBe(link)
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(screen.getByTestId('where').textContent).toBe(ADDRESS)
+  expect(fetchMock.mock.calls).toHaveLength(requests)
+})
