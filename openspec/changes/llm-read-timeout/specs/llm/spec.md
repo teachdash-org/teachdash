@@ -61,6 +61,6 @@ A connect or read timeout SHALL throw 504 `LLM_TIMEOUT`; the read timeout covers
 - **THEN** it throws an `ApiException` with status 504 and code `LLM_TIMEOUT`, the stub saw two requests, `llm.calls` has `outcome=timeout` 1, and `llm.tokens` has grown by 100 input and 10 output
 
 #### Scenario: llm/R2-S12 A body that is too slow is a timeout, a broken one a provider error
-- **GIVEN** a `SimpleMeterRegistry`, a stub that sends 200 and the headers at once and then holds the body past the adapter's read timeout, and a second stub that sends 200 and the headers and then breaks the connection at once
+- **GIVEN** a `SimpleMeterRegistry`, a stub that sends 200 and the headers at once and then holds the body past the adapter's read timeout, a second stub that sends 200 and the headers and then breaks the connection at once, and a third stub that sends 503 and the headers and then holds the body like the first
 - **WHEN** `complete` is called on each
-- **THEN** the first throws an `ApiException` with status 504 and code `LLM_TIMEOUT`, its stub saw one request and `llm.calls` with `outcome=timeout` is 1; the second throws an `ApiException` with status 502 and code `LLM_PROVIDER_ERROR`
+- **THEN** the first throws an `ApiException` with status 504 and code `LLM_TIMEOUT`, its stub saw one request and `llm.calls` with `outcome=timeout` is 1; the second and the third each throw an `ApiException` with status 502 and code `LLM_PROVIDER_ERROR`

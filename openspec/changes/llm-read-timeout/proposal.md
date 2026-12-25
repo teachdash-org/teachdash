@@ -22,7 +22,7 @@ Details:
 - B. A connection that breaks while the body is read, at or after the limit, is also 504: the caller has waited the whole read timeout, and both are failures without a retry. A break before the limit stays 502.
 - C. A 4xx, 429 or 5xx status stays 502 also when its body comes too slowly: the provider has already answered with a failure.
 - D. An `IllegalArgumentException` (malformed URL) stays 502 with no clock; `ResourceAccessException` keeps the check by type.
-- E. `llm/R2-S12` has two halves: headers and then a held body is 504, counted as `timeout`, not retried; headers and then a broken connection is 502. The second half passes today and stops the fix from calling every body failure a timeout.
+- E. `llm/R2-S12` has three parts: headers and then a held body is 504, counted as `timeout`, not retried; headers and then a broken connection is 502; a 503 with a held body is 502 (C). The last two parts pass today and stop the fix from calling every body failure a timeout.
 - F. Test timeouts: default 10 s; 2 s for a test where the timed-out request must first reach the stub; 200 ms only where nothing depends on that (`llm/R2-S1`, `llm/R4-S6`). The held delay is 30 s and ends when the stub closes.
 - G. No new dependency, no property and no default changes (60 s read, 5 s connect). `docs/deployment.md` says what the 60 s cover.
 - H. PR #1147 (`local-llm-bridge`) does not change `HttpLlmClient`, `LlmProperties` or llm R2. Its bridge answers within 55 s, below the 60 s.

@@ -52,7 +52,7 @@ The log line is unchanged: outcome, status `-` and the exception class. No Flywa
 | `llm/R2-S8` `HttpLlmClientErrorTest` | 2 s | counts requests |
 | `llm/R2-S9` `HttpLlmClientErrorTest` | 2 s | script; earlier calls must succeed |
 | `llm/R2-S11` `HttpLlmClientErrorTest` | 2 s | the first attempt must be answered |
-| `llm/R2-S12` `HttpLlmClientErrorTest` | 2 s | counts requests (both halves) |
+| `llm/R2-S12` `HttpLlmClientErrorTest` | 2 s | for the two clients whose stub holds the body (200 and 503); the client of the broken connection keeps the default, so a stall cannot turn its 502 into 504 |
 | `llm/R3-S4` `HttpLlmClientNotConfiguredTest` | 2 s | script |
 | `llm/R4-S4` `LlmUsageRecordTest.aFailedRetryRecordsTheAnsweredTokens` | 2 s for the `slow` stub's client only | the first attempt must be answered |
 | `llm/R4-S6` `LlmUsageRecordTest` | 200 ms for the `slow` stub's client only | the other clients expect other results and keep the default |
@@ -68,7 +68,7 @@ The connect timeout of the tests stays 2 s.
 
 ### Cost and proof
 
-About six waits of 2 s instead of 0.2 s: about 11 s more over three test classes. Proof runs: the llm tests repeated under load in a Linux container (2-3 CPUs at most, each probe about a minute), before and after the change, recorded in the PR block "Proofs".
+Five waits of 2 s instead of 0.2 s and two new ones: about 13 s more over three test classes. Proof runs: the llm tests repeated under load in a Linux container (2-3 CPUs at most, each probe about a minute), before and after the change, recorded in the PR block "Proofs".
 
 ## Risks / Trade-offs
 
