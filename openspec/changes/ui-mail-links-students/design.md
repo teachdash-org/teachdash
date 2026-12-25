@@ -142,11 +142,11 @@ Full screens (4):
 
 Element crops (each a state of the changed component or text):
 5. Notice idle. 6. Sending ("Sending…", disabled, `aria-busy`). 7. Sent again (status line). 8. Other error with Try again. 9. Retrying (Try again `aria-disabled`, held by `page.route`). 10. Final error (404 or 409, Close only). 11. Focus ring on Send again.
-12. Add student dialog with the 422 banner (new text; fields keep values). 13. Add student dialog with the 429 banner. 14. The page alert above the list for a reset-link 422 (new text, existing place).
+12. Add student dialog with the 422 banner (new text; fields keep values). 13. Add student dialog with the 429 banner. 14. The page alert above the list for a reset-link 422 (new text, existing place). 28. Send again natively disabled by another request: one student's notice while another student's "Password reset link" is held by `page.route` (R6-S3).
 
 
 360 px and `ru` crops (viewport 360x800 set before navigation, `locator.screenshot`, `scale: 'css'`, under `desktop-chromium`; one crop per state and width/language that differs):
 15. 360 px, `en`: the notice in the follow row idle with a 200-character email. 16. Sending. 17. Sent again. 18. 429. 19. Other error with Try again. 20. Final error. 21. The Add student dialog banner with the 422 text. 22. The dialog banner with the 429 text. 23. The page alert with the 422 text. 24. The page alert with the 429 text.
 25. `ru`, 1280 px: the notice idle, sending, sent again, 429, other error with Try again and final error (six crops, 25a to 25f). 26. `ru`, 360 px: the same six notice states plus the button wrapping (26a to 26f; the idle crop shows the wrapping). 27. `ru`: the 422 and 429 texts in the dialog banner and the page alert at 360 px (four crops, 27a to 27d).
 
-Total 4 full screens and 10 desktop crops, 10 crops at 360 px in `en`, and 16 `ru` crops (6 at 1280 px, 6 at 360 px, 4 of the 422 and 429 texts).
+Total 4 full screens and 11 desktop crops (5-14 and 28), 10 crops at 360 px in `en`, and 16 `ru` crops (6 at 1280 px, 6 at 360 px, 4 of the 422 and 429 texts).
