@@ -47,6 +47,7 @@ import { StatusMessage } from '../ui/StatusMessage'
 import { Text } from '../ui/Text'
 import { TimeZoneCell } from '../ui/TimeZoneCell'
 import { AddStudentDialog, type AddedStudent } from './AddStudentDialog'
+import { AddStudentsDialog } from './AddStudentsDialog'
 import { JoinLinkPanel } from './JoinLinkPanel'
 import { RemoveStudentDialog } from './RemoveStudentDialog'
 import { usePendingFocus } from './usePendingFocus'
@@ -316,6 +317,9 @@ export function StudentsPage() {
   const shownRef = useRef<PlacedLink>(undefined)
   const shownSeq = useRef(0)
   const [adding, setAdding] = useState<{ opener: HTMLButtonElement }>()
+  const [addingSeveral, setAddingSeveral] = useState<{
+    opener: HTMLButtonElement
+  }>()
   // The dialog of R8: whose address it corrects and the button that opened it.
   const [correcting, setCorrecting] = useState<{
     target: CorrectTarget
@@ -826,6 +830,15 @@ export function StudentsPage() {
               {t('students.joinLink.open')}
             </Button>
             <Button
+              variant="quiet"
+              icon="plus"
+              onClick={(event) =>
+                setAddingSeveral({ opener: event.currentTarget })
+              }
+            >
+              {t('students.bulk.open')}
+            </Button>
+            <Button
               ref={addStudent}
               icon="plus"
               onClick={(event) => setAdding({ opener: event.currentTarget })}
@@ -964,6 +977,16 @@ export function StudentsPage() {
           opener={adding.opener}
           onCancel={() => setAdding(undefined)}
           onAdded={onAdded}
+        />
+      ) : null}
+      {addingSeveral ? (
+        <AddStudentsDialog
+          opener={addingSeveral.opener}
+          onCancel={() => setAddingSeveral(undefined)}
+          onSent={() => {
+            setAddingSeveral(undefined)
+            void load()
+          }}
         />
       ) : null}
       {correcting ? (

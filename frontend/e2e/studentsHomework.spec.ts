@@ -435,6 +435,7 @@ test("[web-homework/R18-S3] The count links come before the row's buttons by key
   ]
   const stops = [
     en.students.joinLink.open,
+    en.students.bulk.open,
     en.students.add,
     'Speaking club: 1, homework waiting, Anna Smith',
     'English B1: 2, homework waiting, Anna Smith',

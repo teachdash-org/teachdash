@@ -75,10 +75,17 @@ function json(body: unknown, status = 200) {
   })
 }
 
-type FormName = 'createTeacher' | 'addStudent' | 'join' | 'profile'
-const FORMS: FormName[] = ['createTeacher', 'addStudent', 'join', 'profile']
+type FormName =
+  'createTeacher' | 'addStudent' | 'addStudents' | 'join' | 'profile'
+const FORMS: FormName[] = [
+  'createTeacher',
+  'addStudent',
+  'addStudents',
+  'join',
+  'profile',
+]
 
-// Answers the routes of the four forms for a user whose stored zone is `zone`. A save of
+// Answers the routes of the five forms for a user whose stored zone is `zone`. A save of
 // the profile waits for `save` when given.
 function backend(form: FormName, zone: string, save?: Promise<void>) {
   const role =
@@ -107,6 +114,9 @@ function backend(form: FormName, zone: string, save?: Promise<void>) {
     if (path === 'join-links/preview') {
       return json({ teacherName: 'Maria' })
     }
+    if (path === 'teacher/students/bulk') {
+      return json({ results: [{ index: 0, status: 'created', id: '2' }] })
+    }
     if (method === 'POST') {
       return json({ id: '2' }, 201)
     }
@@ -117,6 +127,7 @@ function backend(form: FormName, zone: string, save?: Promise<void>) {
 const PATHS: Record<FormName, string> = {
   createTeacher: '/admin',
   addStudent: '/teacher/students',
+  addStudents: '/teacher/students',
   join: '/join#token=abc',
   profile: '/profile',
 }
@@ -147,9 +158,15 @@ async function openForm(
       await screen.findByRole('button', { name: text.students.add }),
     )
   }
+  if (form === 'addStudents') {
+    fireEvent.click(
+      await screen.findByRole('button', { name: text.students.bulk.open }),
+    )
+  }
   const label = {
     createTeacher: text.adminTeachers.create.timeZone,
     addStudent: text.students.create.timeZone,
+    addStudents: text.students.create.timeZone,
     join: text.join.timeZone,
     profile: text.profile.timeZone,
   }[form]
@@ -464,16 +481,23 @@ async function fill(form: FormName) {
   const text = {
     createTeacher: en.adminTeachers.create,
     addStudent: en.students.create,
+    addStudents: en.students.create,
     join: en.join,
     profile: en.profile,
   }[form]
   const set = (label: string, value: string) =>
     fireEvent.change(screen.getByLabelText(label), { target: { value } })
-  set(text.name, 'Zoe')
+  if (form === 'addStudents') {
+    set(en.students.bulk.lines, 'Zoe zoe@example.com')
+  } else {
+    set(text.name, 'Zoe')
+  }
   if (form === 'profile') {
     return
   }
-  set((text as typeof en.join).email, 'zoe@example.com')
+  if (form !== 'addStudents') {
+    set((text as typeof en.join).email, 'zoe@example.com')
+  }
   const language = screen.getByLabelText<HTMLSelectElement>(
     (text as typeof en.join).nativeLanguage,
   )

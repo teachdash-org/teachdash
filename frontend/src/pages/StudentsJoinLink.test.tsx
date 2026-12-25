@@ -193,7 +193,7 @@ test.each([
   },
 )
 
-test('[web-teacher-students/R4-S1] "Join link" is quiet and "Add student" is the only primary button', async () => {
+test('[web-teacher-students/R4-S1] "Join link" and "Add several" are quiet and "Add student" is the only primary button', async () => {
   // given
   backend({ [GET_LINK]: () => json(L1) })
   open()
@@ -207,6 +207,14 @@ test('[web-teacher-students/R4-S1] "Join link" is quiet and "Add student" is the
     .filter((item) => /primary/.test(item.className))
   expect(primary.map((item) => item.textContent)).toEqual([en.students.add])
   expect(/quiet/.test(button.className)).toBe(true)
+  const several = screen.getByRole('button', { name: en.students.bulk.open })
+  expect(/quiet/.test(several.className)).toBe(true)
+  const header = Array.from(several.parentElement!.children)
+  expect(header.map((item) => item.textContent)).toEqual([
+    en.students.joinLink.open,
+    en.students.bulk.open,
+    en.students.add,
+  ])
 })
 
 test('[web-teacher-students/R4-S2] Loading, then no link', async () => {

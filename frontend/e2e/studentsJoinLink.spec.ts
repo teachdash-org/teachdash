@@ -55,6 +55,9 @@ test('[web-teacher-students/R4-S12] The panel fits a phone and a long Russian te
     const toggle = page.getByRole('button', {
       name: copy.students.joinLink.open,
     })
+    const several = page.getByRole('button', {
+      name: copy.students.bulk.open,
+    })
     const add = page.getByRole('button', { name: copy.students.add })
     await toggle.click()
     const field = page.getByLabel(copy.students.joinLink.label)
@@ -63,15 +66,22 @@ test('[web-teacher-students/R4-S12] The panel fits a phone and a long Russian te
     // the header buttons sit under the title, side by side or wrapped, without overlap
     const title = await stableBox(page.getByRole('heading', { level: 1 }))
     const toggleBox = await stableBox(toggle)
+    const severalBox = await stableBox(several)
     const addBox = await stableBox(add)
     expect(toggleBox.y).toBeGreaterThanOrEqual(title.y + title.height)
-    const apart =
-      toggleBox.x + toggleBox.width <= addBox.x ||
-      addBox.x + addBox.width <= toggleBox.x ||
-      toggleBox.y + toggleBox.height <= addBox.y ||
-      addBox.y + addBox.height <= toggleBox.y
-    expect(apart).toBe(true)
-    for (const box of [toggleBox, addBox]) {
+    for (const [first, second] of [
+      [toggleBox, severalBox],
+      [toggleBox, addBox],
+      [severalBox, addBox],
+    ]) {
+      const apart =
+        first.x + first.width <= second.x ||
+        second.x + second.width <= first.x ||
+        first.y + first.height <= second.y ||
+        second.y + second.height <= first.y
+      expect(apart).toBe(true)
+    }
+    for (const box of [toggleBox, severalBox, addBox]) {
       expect(box.x).toBeGreaterThanOrEqual(0)
       expect(box.x + box.width).toBeLessThanOrEqual(360)
     }
@@ -129,12 +139,13 @@ test('[web-teacher-students/R4-S8] The keyboard walks the panel and Escape retur
   await expect(field).toBeFocused()
   await expect(statusMessages(page)).toHaveText(en.students.joinLink.created)
 
-  // Tab order: Join link, Add student, then the panel (field, Copy, Replace, Turn off)
+  // Tab order: Join link, Add several, Add student, then the panel (field, Copy, Replace, Turn off)
   // macOS WebKit needs Option+Tab to visit all controls (same as students.spec.ts R2-S1).
   const isMacWebKit = browserName === 'webkit' && process.platform === 'darwin'
   const tab = isMacWebKit ? 'Alt+Tab' : 'Tab'
   await toggle.focus()
   const order = [
+    en.students.bulk.open,
     en.students.add,
     null,
     en.issuedLink.copy,

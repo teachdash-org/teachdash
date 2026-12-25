@@ -6,12 +6,11 @@ import { defaultTimeZone, timeZoneOptions } from '../timeZones'
 import { Button } from '../ui/Button'
 import { Dialog, DialogActions } from '../ui/Dialog'
 import { Form } from '../ui/Form'
-import { LanguageSelect } from '../ui/LanguageSelect'
-import { TimeZoneSelect } from '../ui/TimeZoneSelect'
 import { StatusMessage } from '../ui/StatusMessage'
 import { TextInput } from '../ui/TextInput'
 import { useFieldErrors } from '../ui/useFieldErrors'
 import { missingFields, USER_FIELDS } from '../userRules'
+import { StudentZoneLanguageFields } from './StudentZoneLanguageFields'
 import { useSubmit } from './useSubmit'
 
 export type AddedStudent = {
@@ -120,29 +119,22 @@ export function AddStudentDialog({
           error={errors.email}
           inputRef={emailRef}
         />
-        <TimeZoneSelect
-          label={t('students.create.timeZone')}
-          required
-          value={timeZone}
-          onChange={(value) => {
+        <StudentZoneLanguageFields
+          zones={zones}
+          timeZone={timeZone}
+          onTimeZone={(value) => {
             setTimeZone(value)
             fieldErrors.clear('timeZone')
           }}
-          error={errors.timeZone}
-          inputRef={timeZoneRef}
-          zones={zones}
-        />
-        <LanguageSelect
-          label={t('students.create.nativeLanguage')}
-          ariaRequired
-          hint={t('students.create.languageHint')}
-          value={nativeLanguage}
-          onChange={(value) => {
+          timeZoneError={errors.timeZone}
+          timeZoneRef={timeZoneRef}
+          nativeLanguage={nativeLanguage}
+          onNativeLanguage={(value) => {
             setNativeLanguage(value)
             fieldErrors.clear('nativeLanguage')
           }}
-          error={errors.nativeLanguage}
-          inputRef={languageRef}
+          nativeLanguageError={errors.nativeLanguage}
+          nativeLanguageRef={languageRef}
         />
         {error ? <StatusMessage tone="danger">{error}</StatusMessage> : null}
         <DialogActions>
