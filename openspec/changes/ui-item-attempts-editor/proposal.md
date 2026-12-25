@@ -20,7 +20,7 @@ Unattended run. The engineer delegated the gates and the questions of this issue
 3. One own button saves both fields, in an own form between the item footer and the preview. Not on blur, not with the item's Save. Only a changed field is sent; an empty hint or "No limit" sends DELETE.
 4. The two requests can end differently: the saved one counts as saved, the other keeps the typed value and shows its error at its field. No silent loss.
 5. The button is "Save hint and attempts" (material and non-auto types: "Save hint"). Existing e2e "Save" locators get `exact: true`; every changed existing test is listed in the PR.
-6. The limit field shows only where `autoChecked` is true (10 of 19 registry entries). A test compares the flags with the backend's list, or the PR states plainly that nothing syncs them; no build-time link is invented.
+6. The limit field shows only where `autoChecked` is true (10 of the 19 registry entries at 38abfb176; `wordlist`, added on main since, is not one of them). A test compares the flags with the backend's list, or the PR states plainly that nothing syncs them; no build-time link is invented.
 7. See above.
 8. The preview box follows the typed values, local state only, nothing sent. The lesson preview page (R22) stays as it is.
 9. The label is "Hint for students (optional)"; the reorder editor already has "Hint (optional)".

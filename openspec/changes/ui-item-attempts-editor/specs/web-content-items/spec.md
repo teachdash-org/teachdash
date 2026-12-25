@@ -12,7 +12,7 @@ The editor of a saved item of a registered type SHALL have the field "Hint for s
 - **AND** no request is sent and no note stands beside the button
 
 #### Scenario: web-content-items/R25-S2 A type not checked automatically has only the hint
-- **GIVEN** a saved item of each of the types theory, image, audio, video, link, embed, free-text, voice-recording and photo-answer, one per run
+- **GIVEN** a saved item of each registered type that is not checked automatically, one per run: theory, image, audio, video, link, embed, free-text, voice-recording, photo-answer and every other such type (`wordlist` too, where it is registered)
 - **WHEN** the item is opened
 - **THEN** in every run the form holds the heading "Hint", the textarea "Hint for students (optional)" and the button "Save hint", and no select "Number of attempts"
 

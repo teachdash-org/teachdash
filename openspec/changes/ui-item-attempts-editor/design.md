@@ -139,7 +139,7 @@ Reused: `items.editor.saving`, `items.editor.note.saved`, `items.editor.note.uns
 
 ### Components and tokens
 
-Reused: `Select` (`hint`, `flush`), `TextArea` (`hint`, `lang`, `flush`), `Button` (secondary, `busy`), `FieldError`, `LiveStatus`, `CheckIcon`. New components: `ItemSettingsForm`, `HintPreview`. Tokens reused: `--color-divider`, `--color-text-muted`, `--text-base`, `--text-small`, `--space-adjacent`, `--space-inline`, `--space-block`, `--space-group`. New tokens: none.
+Reused: `Select` (`hint`, `flush`), `TextArea` (`hint`, `lang`, `flush`), `Button` (secondary, `busy`), `FieldError`, `LiveStatus`, `CheckIcon`. New components: `ItemSettingsForm`, `HintPreview`. Tokens reused: `--color-divider`, `--color-text-muted`, `--text-base`, `--text-small`, `--space-adjacent`, `--space-inline`, `--space-block`, `--space-group`. New tokens: none. One raw length: the note beside the button has the flex basis `16em`, for which no token exists; it only decides whether the note stands beside the button or under it, whatever its text, so nothing moves when the text changes. The shown hint has the reading size of the student text above it (`--text-reading`, `--line-height-reading`).
 
 ### Visual plan
 
@@ -198,5 +198,6 @@ At 1280x800.
 8. Crop: the untouched empty section of an auto-checked item ("No limit", empty textarea, no note).
 9. Crop: the gone state (typed values kept, no button, no note).
 10. Crop: preview box after "Show hint" (state of the new control).
+11. Crop: both fields after a failed save, "Something went wrong. Please try again." under each (D26).
 
 Before: one crop of the editor between footer and preview from main.
