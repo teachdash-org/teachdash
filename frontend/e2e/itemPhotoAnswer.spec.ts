@@ -281,6 +281,12 @@ test('[web-item-photo-answer/R1-S3] The select is --answer-width wide, the field
   )
   expect(select.width).toBeLessThan(column.width)
   expect(Math.abs(select.x - column.x)).toBeLessThan(1)
+  // the arrow stands inside the select, not at the end of the column
+  const arrow = await rectOf(
+    count(page).locator('xpath=following-sibling::*[@data-select-arrow]'),
+  )
+  expect(arrow.x).toBeGreaterThan(select.x)
+  expect(arrow.x + arrow.width).toBeLessThan(select.x + select.width)
   // in order, one column, six rows
   expect(column.y).toBeLessThan(select.y)
   expect(await task(page).getAttribute('rows')).toBe('6')
@@ -532,6 +538,10 @@ test('[web-item-photo-answer/R2-S3] At the limit the pickers are disabled with t
     await expect(button(page, name)).toHaveCSS('opacity', /^0\.[0-9]+$/)
   }
   await expect(counterOf(page)).toBeFocused()
+  // its focus ring hugs the text, not the whole column
+  expect((await rectOf(counterOf(page))).width).toBeLessThan(
+    (await rectOf(form(page).getByRole('list').first())).width / 2,
+  )
   await expect(form(page).getByText('Uploaded', { exact: true })).toHaveCount(3)
   await button(page, 'Remove photo 3 of 3').click()
   await expect(button(page, 'Take a photo')).toBeEnabled()

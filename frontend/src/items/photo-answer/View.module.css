@@ -35,8 +35,10 @@
   margin-block-start: var(--space-inline);
 }
 
-/* The counter is secondary and muted; it is a script target for the focus (`tabindex="-1"`). */
+/* The counter is secondary and muted; it is a script target for the focus (`tabindex="-1"`), as wide as its text so the ring
+   hugs the text and not the column. */
 .count {
+  align-self: flex-start;
   margin: 0;
   color: var(--color-text-muted);
   font-size: var(--text-base);

@@ -8,10 +8,9 @@
   margin: 0 0 var(--space-block);
 }
 
-/* The select is `--answer-width` wide (one digit), the label and the hint keep the width of
-   the column. */
-.count select {
-  flex: none;
+/* The select is `--answer-width` wide (one digit); its wrapper takes that width, so the arrow
+   stays inside the select, and the label and the hint keep the width of the column. */
+.count :has(> select) {
   box-sizing: border-box;
   inline-size: var(--answer-width);
   max-inline-size: 100%;
