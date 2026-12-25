@@ -592,7 +592,7 @@ test.each([
     backend({
       [LIST]: () =>
         jsonPage([
-          student({ id: '1' }),
+          student({ id: '1', hasPassword: true }),
           student({ id: '2', name: 'Boris Ivanov' }),
         ]),
     })
@@ -602,6 +602,11 @@ test.each([
 
     // then
     await screen.findByText('Anna Smith')
+    expect(
+      screen.queryAllByRole('button', {
+        name: new RegExp(`^${copy.students.changeEmail.label}`),
+      }),
+    ).toHaveLength(0)
     for (const name of ['Anna Smith', 'Boris Ivanov']) {
       const button = within(studentRow(name)).getByRole('button', {
         name: copy.students.resetLink.aria.replace('{{name}}', name),
@@ -5527,5 +5532,848 @@ test.each([
     // by copyRules.test.ts)
     const all = JSON.stringify(ru.emailCorrect)
     expect(all.toLowerCase()).not.toContain('пожалуйста')
+  },
+)
+
+// ---- A student who has not used the invite (R1-S11 to S13, R3-S9 to S14, R8-S15 to S23) ----
+
+const CLOCK_FACE = 'M10 6v4l2.5 2'
+const PENCIL_PATH = 'M4 16l1-4 8-8 3 3-8 8zM11 6l3 3'
+const LINK_PATH =
+  'M8.5 11.5l3-3M9 6.5l1.5-1.5a3 3 0 0 1 4.2 4.2l-1.5 1.5M11 13.5l-1.5 1.5a3 3 0 0 1-4.2-4.2l1.5-1.5'
+const BOTH_COPIES = [
+  ['en', en],
+  ['ru', ru],
+] as const
+
+type Copy = typeof en | typeof ru
+
+const invitedAnna = () => student({ hasPassword: false })
+const invitedBoris = () =>
+  student({
+    id: '11',
+    name: 'Boris Ivanov',
+    email: 'boris@example.com',
+    hasPassword: false,
+  })
+
+// The list is `world.list`, answered by `world.answer` (a test holds or fails it there).
+function inviteWorld(
+  students: ReturnType<typeof student>[],
+  extra: Record<string, Handler> = {},
+) {
+  const world = {
+    list: students,
+    answer: (): Response | Promise<Response> => jsonPage(world.list),
+  }
+  backend({ [LIST]: () => world.answer(), ...extra })
+  return world
+}
+
+const CHANGE = (id = '10') => `POST teacher/students/${id}/email`
+
+const named = (text: string, name: string) => text.replace('{{name}}', name)
+const rowButton = (text: string, name: string) =>
+  screen.getByRole<HTMLButtonElement>('button', { name: named(text, name) })
+const invite = (name = 'Anna Smith', copy: Copy = en) =>
+  rowButton(copy.students.resendInvite.aria, name)
+const change = (name = 'Anna Smith', copy: Copy = en) =>
+  rowButton(copy.students.changeEmail.aria, name)
+const resetLink = (name = 'Anna Smith') =>
+  rowButton(en.students.resetLink.aria, name)
+const noChange = (name = 'Anna Smith', copy: Copy = en) =>
+  expect(
+    screen.queryByRole('button', {
+      name: named(copy.students.changeEmail.aria, name),
+      hidden: true,
+    }),
+  ).toBeNull()
+const badge = (name: string, copy: Copy = en) =>
+  within(studentRow(name).cells[0]).queryByText(copy.students.inviteNotUsed)
+
+async function listed(name = 'Anna Smith') {
+  await screen.findByText(name, { exact: true })
+}
+
+// Presses a row's "Change email" as a browser that focuses clicks does.
+async function openFromRow(name = 'Anna Smith', copy: Copy = en) {
+  await listed(name)
+  const opener = change(name, copy)
+  opener.focus()
+  fireEvent.click(opener)
+  await screen.findByRole('dialog', { name: copy.emailCorrect.title })
+  return opener
+}
+
+const escape = () =>
+  fireEvent(correctDialog(), new Event('cancel', { cancelable: true }))
+
+// The list answer that a test holds, and then releases with the list of that moment.
+function holdList(world: ReturnType<typeof inviteWorld>) {
+  const gate = held()
+  world.answer = gate.handler
+  return (response: Response = jsonPage(world.list)) => gate.release(response)
+}
+
+test.each(BOTH_COPIES)(
+  '[web-teacher-students/R1-S11] Only a student without a password has the badge (%s)',
+  async (code, copy) => {
+    // given one student of each value
+    await i18next.changeLanguage(code)
+    const others = [
+      ['11', 'Boris Ivanov', true],
+      ['12', 'Carol White', undefined],
+      ['13', 'Dan Brown', 'false'],
+      ['14', 'Eve Green', 0],
+      ['15', 'Fay Stone', null],
+    ] as const
+    inviteWorld([
+      invitedAnna(),
+      ...others.map(([id, name, hasPassword]) =>
+        student({ id, name, hasPassword }),
+      ),
+    ])
+
+    // when the page is shown
+    open()
+    await listed()
+
+    // then Anna alone has the neutral badge with the clock, after her name
+    const mark = badge('Anna Smith', copy)!.closest(`.${badgeStyles.badge}`)!
+    expect(mark.classList.contains(badgeStyles.neutral)).toBe(true)
+    const icon = mark.querySelector('svg')!
+    expect(icon.getAttribute('aria-hidden')).toBe('true')
+    expect(icon.querySelector('path')?.getAttribute('d')).toBe(CLOCK_FACE)
+    expect(
+      screen
+        .getByText('Anna Smith', { exact: true })
+        .compareDocumentPosition(mark) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(screen.getAllByText(copy.students.inviteNotUsed)).toHaveLength(1)
+    // and the columns are those of R1-S1
+    expect(
+      screen.getAllByRole('columnheader').map((header) => header.textContent),
+    ).toEqual([
+      copy.students.columns.name,
+      copy.students.columns.nativeLanguage,
+      copy.students.columns.timeZone,
+      copy.students.columns.actions,
+    ])
+    // and every other row is as before, with no load error
+    for (const [, name] of others) {
+      expect(badge(name, copy)).toBeNull()
+      expect(rowButton(copy.students.resetLink.aria, name)).toBeTruthy()
+      noChange(name, copy)
+    }
+    expect(screen.queryByRole('alert')).toBeNull()
+  },
+)
+
+test('[web-teacher-students/R1-S11] With no student without a password no row has the badge', async () => {
+  // given
+  inviteWorld([student({ hasPassword: true })])
+
+  // when
+  open()
+  await listed()
+
+  // then
+  expect(screen.queryByText(en.students.inviteNotUsed)).toBeNull()
+  noChange()
+})
+
+test('[web-teacher-students/R1-S12] A just-added student gets the badge when the list reload lands', async () => {
+  // given an add answered with a link, and the list that follows held
+  const world = inviteWorld([student({ hasPassword: true })], {
+    [LANGUAGES]: () => languages(),
+    [ADD]: () => json({ id: '30', setPasswordLink: ZOE_LINK }, 201),
+  })
+  open()
+  await listed()
+  const release = holdList(world)
+  await fillForm()
+  fireEvent.click(submitButton())
+  await dialogGone()
+  await screen.findByDisplayValue(ZOE_LINK)
+
+  // then while it is held there is no row and no badge
+  expect(screen.queryByText('Zoe Young', { exact: true })).toBeNull()
+  expect(screen.queryByText(en.students.inviteNotUsed)).toBeNull()
+
+  // when the list answers
+  world.list = [
+    ...world.list,
+    student({ id: '30', name: 'Zoe Young', hasPassword: false }),
+  ]
+  release()
+
+  // then her row is first, with "Just added" and then "Invite not used" after her name
+  await listed('Zoe Young')
+  const nameCell = tableRows()[0].cells[0]
+  expect(nameCell.textContent).toContain(
+    `Zoe Young${en.students.justAdded}${en.students.inviteNotUsed}`,
+  )
+})
+
+test('[web-teacher-students/R1-S13] A failed reload keeps the badge', async () => {
+  // given Anna without a password, and a list request that fails after her invite
+  const world = inviteWorld([invitedAnna()], {
+    [RESET]: () => json({ link: ANNA_LINK }, 201),
+  })
+  open()
+  await listed()
+  world.answer = () => problem(500, 'INTERNAL_ERROR')
+
+  // when
+  fireEvent.click(invite())
+
+  // then
+  await screen.findByText(en.students.loadFailed)
+  expect(screen.getByRole('button', { name: en.ui.tryAgain })).toBeTruthy()
+  expect(badge('Anna Smith')).not.toBeNull()
+  expect(invite()).toBeTruthy()
+  expect(change()).toBeTruthy()
+})
+
+test.each(BOTH_COPIES)(
+  '[web-teacher-students/R3-S9] A student without a password has the invite actions (%s)',
+  async (code, copy) => {
+    // given
+    await i18next.changeLanguage(code)
+    inviteWorld([
+      invitedAnna(),
+      student({ id: '11', name: 'Boris Ivanov', hasPassword: true }),
+    ])
+
+    // when
+    open()
+    await listed()
+
+    // then Anna's row has the actions in this order
+    const row = within(studentRow('Anna Smith'))
+    const actions = studentRow('Anna Smith').cells[3]
+    expect(
+      Array.from(actions.querySelectorAll('a, button'), (item) =>
+        item.getAttribute('aria-label'),
+      ),
+    ).toEqual([
+      named(copy.students.dictionary.aria, 'Anna Smith'),
+      named(copy.students.resendInvite.aria, 'Anna Smith'),
+      named(copy.students.changeEmail.aria, 'Anna Smith'),
+      named(copy.students.remove.actionFor, 'Anna Smith'),
+    ])
+    for (const [button, text, path] of [
+      [invite('Anna Smith', copy), copy.students.resendInvite.label, LINK_PATH],
+      [
+        change('Anna Smith', copy),
+        copy.students.changeEmail.label,
+        PENCIL_PATH,
+      ],
+    ] as const) {
+      expect(button.textContent).toBe(text)
+      expect(button.querySelector('path')?.getAttribute('d')).toBe(path)
+      expect(button.classList.contains(buttonStyles.quiet)).toBe(true)
+      expect(button.classList.contains(buttonStyles.rowAction)).toBe(true)
+    }
+    expect(
+      row.queryByRole('button', {
+        name: named(copy.students.resetLink.aria, 'Anna Smith'),
+      }),
+    ).toBeNull()
+    // and Boris's row is as before
+    expect(rowButton(copy.students.resetLink.aria, 'Boris Ivanov')).toBeTruthy()
+    noChange('Boris Ivanov', copy)
+    // and the new strings are in both languages
+    for (const texts of [en.students, ru.students]) {
+      expect(texts.inviteNotUsed).toBeTruthy()
+      expect(Object.keys(texts.resendInvite)).toEqual(['label', 'aria'])
+      expect(Object.keys(texts.changeEmail)).toEqual(['label', 'aria'])
+    }
+  },
+)
+
+test('[web-teacher-students/R3-S10] Send invite again sends the same request and shows the link', async () => {
+  // given the reset-link answer held
+  const gate = held()
+  inviteWorld([invitedAnna(), invitedBoris()], { [RESET]: gate.handler })
+  open()
+  await listed()
+  const button = invite()
+  button.focus()
+
+  // when pressed twice
+  fireEvent.click(button)
+  await waitFor(() => expect(button.disabled).toBe(true))
+  fireEvent.click(button)
+
+  // then it is busy and every row button is disabled
+  expect(button.textContent).toContain(en.students.resetLink.busy)
+  expect(button.getAttribute('aria-busy')).toBe('true')
+  expect(rowButtons().length).toBeGreaterThan(5)
+  expect(rowButtons().every((item) => item.disabled)).toBe(true)
+  expect(change().disabled).toBe(true)
+
+  // and one request shows the link after her row, with focus kept, and the list loads again
+  gate.release(json({ link: ANNA_LINK }, 201))
+  await screen.findByDisplayValue(ANNA_LINK)
+  expect(calls(RESET)).toHaveLength(1)
+  await waitFor(() => expect(calls(LIST)).toHaveLength(2))
+  await act(async () => {})
+  followAfter(studentRow('Anna Smith')).getByDisplayValue(ANNA_LINK)
+  expect(document.activeElement).toBe(button)
+  expect(badge('Anna Smith')).not.toBeNull()
+  expect(invite()).toBe(button)
+  expect(change()).toBeTruthy()
+  const close = screen.getByRole('button', { name: en.issuedLink.close })
+  close.focus()
+  fireEvent.click(close)
+  expect(document.activeElement).toBe(button)
+})
+
+test('[web-teacher-students/R3-S11] In mail mode Send invite again shows the notice', async () => {
+  // given
+  inviteWorld([invitedAnna()], {
+    [RESET]: () => mailed('anna@example.com'),
+  })
+  open()
+  await listed()
+  const button = invite()
+  button.focus()
+
+  // when
+  fireEvent.click(button)
+
+  // then the notice is after her row, with no link box, and focus stays
+  await screen.findByText(noticeSentence('anna@example.com'))
+  expect(noticeBox().getByText(noticeSentence('anna@example.com'))).toBeTruthy()
+  expect(screen.queryByText(en.issuedLink.note)).toBeNull()
+  await waitFor(() => expect(button.disabled).toBe(false))
+  expect(document.activeElement).toBe(button)
+  closeButton().focus()
+  fireEvent.click(closeButton())
+  expect(document.activeElement).toBe(button)
+})
+
+// The focusable elements of the page in tab (document) order.
+const tabStops = () =>
+  Array.from(
+    document.querySelectorAll<HTMLElement>(
+      'a[href], input, button:not(:disabled)',
+    ),
+  )
+const stopNames = (from: HTMLElement, count: number) => {
+  const stops = tabStops()
+  const start = stops.indexOf(from)
+  return stops
+    .slice(start, start + count)
+    .map((item) => item.getAttribute('aria-label') ?? item.textContent)
+}
+
+test('[web-teacher-students/R3-S12] Tab order of an invited row', async () => {
+  // given Anna with homework waiting and her link box shown
+  inviteWorld([invitedAnna(), invitedBoris()], {
+    [RESET]: () => json({ link: ANNA_LINK }, 201),
+    'GET teacher/homework/waiting': () =>
+      json({
+        total: 1,
+        students: [
+          {
+            studentId: '10',
+            count: 1,
+            courses: [{ courseId: '1', courseTitle: 'English B1', count: 1 }],
+          },
+        ],
+      }),
+  })
+  open()
+  await listed()
+  await waitFor(() =>
+    expect(studentRow('Anna Smith').cells[0].querySelector('a')).not.toBeNull(),
+  )
+  fireEvent.click(invite())
+  await screen.findByDisplayValue(ANNA_LINK)
+  await waitFor(() => expect(invite().disabled).toBe(false))
+
+  // then her row's stops come in this order
+  const homework = studentRow('Anna Smith').cells[0].querySelector('a')!
+  const field = screen.getByDisplayValue(ANNA_LINK)
+  const stops = tabStops()
+  expect(
+    stops.slice(
+      stops.indexOf(homework),
+      stops.indexOf(screen.getByRole('button', { name: en.issuedLink.copy })) +
+        1,
+    ),
+  ).toEqual([
+    homework,
+    screen.getByRole('link', {
+      name: named(en.students.dictionary.aria, 'Anna Smith'),
+    }),
+    invite(),
+    change(),
+    removeButton('Anna Smith'),
+    field,
+    screen.getByRole('button', { name: en.issuedLink.copy }),
+  ])
+})
+
+test('[web-teacher-students/R3-S12] The first stop from Add student is the just-added student', async () => {
+  // given Zoe, added without a password
+  const world = inviteWorld([invitedAnna()], {
+    [LANGUAGES]: () => languages(),
+    [ADD]: () => {
+      world.list = [
+        ...world.list,
+        student({ id: '30', name: 'Zoe Young', hasPassword: false }),
+      ]
+      return json({ id: '30', mailedTo: 'zoe@example.com' }, 201)
+    },
+  })
+  open()
+  await addZoe()
+  const add = await addButton()
+  add.focus()
+
+  // then
+  expect(stopNames(add, 3)).toEqual([
+    en.students.add,
+    named(en.students.dictionary.aria, 'Zoe Young'),
+    named(en.students.resendInvite.aria, 'Zoe Young'),
+  ])
+})
+
+test.each([
+  ['a row link request', 'row'],
+  ['Send again of the notice', 'resend'],
+] as const)(
+  '[web-teacher-students/R3-S13] Change email is disabled while %s runs',
+  async (_name, how) => {
+    // given two invited students and the notice of the first
+    let next: Handler = () => mailed('anna@example.com')
+    inviteWorld([invitedAnna(), invitedBoris()], { [RESET]: () => next() })
+    open()
+    await listed()
+    fireEvent.click(invite())
+    await screen.findByText(noticeSentence('anna@example.com'))
+    await waitFor(() => expect(invite().disabled).toBe(false))
+    const gate = held()
+    next = gate.handler
+
+    // when a request runs and each "Change email" is pressed
+    fireEvent.click(how === 'row' ? invite() : sendAgainButton())
+    await waitFor(() => expect(change().disabled).toBe(true))
+    for (const name of ['Anna Smith', 'Boris Ivanov']) {
+      const button = change(name)
+      expect(button.disabled).toBe(true)
+      expect(button.textContent).toBe(en.students.changeEmail.label)
+      expect(button.getAttribute('aria-busy')).toBeNull()
+      fireEvent.click(button)
+    }
+
+    // then no dialog opens, and after the answer they are enabled
+    expect(screen.queryByRole('dialog')).toBeNull()
+    gate.release(mailed('anna@example.com'))
+    await waitFor(() => expect(change().disabled).toBe(false))
+    expect(change('Boris Ivanov').disabled).toBe(false)
+    expect(screen.queryByRole('dialog')).toBeNull()
+  },
+)
+
+test.each([
+  ['with focus left on the link button', false],
+  ['with focus moved to Change email', true],
+] as const)(
+  '[web-teacher-students/R3-S14] A reload that finds a password relabels the row, %s',
+  async (_name, moved) => {
+    // given the link answered and the list that follows held
+    const world = inviteWorld([invitedAnna()], {
+      [RESET]: () => json({ link: ANNA_LINK }, 201),
+    })
+    open()
+    await listed()
+    const button = invite()
+    button.focus()
+    const release = holdList(world)
+    fireEvent.click(button)
+    await screen.findByDisplayValue(ANNA_LINK)
+    await waitFor(() => expect(button.disabled).toBe(false))
+    if (moved) change().focus()
+
+    // when the list answers that she has a password
+    world.list = [student({ hasPassword: true })]
+    release()
+
+    // then the badge and "Change email" go, and the same button is the reset link with focus
+    await waitFor(() => expect(badge('Anna Smith')).toBeNull())
+    noChange()
+    expect(resetLink()).toBe(button)
+    expect(button.textContent).toContain(en.students.resetLink.label)
+    await waitForFocus(button)
+  },
+)
+
+test.each(BOTH_COPIES)(
+  '[web-teacher-students/R8-S15] Change email of a row opens the dialog (%s)',
+  async (code, copy) => {
+    // given Anna without a password and Boris's link box
+    await i18next.changeLanguage(code)
+    inviteWorld(
+      [
+        student({ email: WRONG, hasPassword: false }),
+        student({ id: '11', name: 'Boris Ivanov', hasPassword: true }),
+      ],
+      { [RESET_BORIS]: () => json({ link: ANNA_LINK }, 201) },
+    )
+    open()
+    await listed()
+    fireEvent.click(rowButton(copy.students.resetLink.aria, 'Boris Ivanov'))
+    await screen.findByDisplayValue(ANNA_LINK)
+    await waitFor(() => expect(change('Anna Smith', copy).disabled).toBe(false))
+    await waitFor(() => expect(calls(LIST)).toHaveLength(2))
+    const requests = fetchMock.mock.calls.length
+
+    // when
+    await openFromRow('Anna Smith', copy)
+
+    // then the dialog holds her address, nothing is sent, and the box stays behind
+    expect(
+      within(correctDialog(copy)).getByText(
+        copy.emailCorrect.current.replace('{{email}}', WRONG),
+      ),
+    ).toBeTruthy()
+    expect(correctField(copy).value).toBe(WRONG)
+    await waitForFocus(correctField(copy))
+    expect(fetchMock.mock.calls).toHaveLength(requests)
+    expect(screen.getByDisplayValue(ANNA_LINK)).toBeTruthy()
+  },
+)
+
+test.each([
+  ['a removal message', 'removal'],
+  ['the alert of a refused link request', 'refused'],
+] as const)(
+  '[web-teacher-students/R8-S16] Opening from a row clears %s',
+  async (_name, how) => {
+    // given the message
+    const world = inviteWorld([invitedAnna(), invitedBoris()], {
+      [RESET]: () => problem(404, 'NOT_FOUND'),
+      [deleteKey('11')]: () => {
+        world.list = [invitedAnna()]
+        return new Response(null, { status: 204 })
+      },
+    })
+    open()
+    await listed()
+    if (how === 'removal') await confirmRemove('Boris Ivanov')
+    else fireEvent.click(invite())
+    const message =
+      how === 'removal'
+        ? named(en.students.remove.done, 'Boris Ivanov')
+        : en.errors.NOT_FOUND
+    await screen.findByText(message)
+    await waitFor(() => expect(change().disabled).toBe(false))
+
+    // when
+    await openFromRow()
+
+    // then
+    expect(screen.queryByText(message)).toBeNull()
+  },
+)
+
+test.each([
+  ['Cancel', 'cancel'],
+  ['Escape', 'escape'],
+  ['a second Escape', 'twice'],
+] as const)(
+  '[web-teacher-students/R8-S17] %s returns to the row',
+  async (_name, how) => {
+    // given the notice of another student and the dialog with a value typed
+    inviteWorld([invitedAnna(), invitedBoris()], {
+      [RESET_BORIS]: () => mailed('boris@example.com'),
+    })
+    open()
+    await listed()
+    fireEvent.click(invite('Boris Ivanov'))
+    await screen.findByText(noticeSentence('boris@example.com'))
+    await waitFor(() => expect(change().disabled).toBe(false))
+    await waitFor(() => expect(calls(LIST)).toHaveLength(2))
+    const opener = await openFromRow()
+    typeAddress('typed@example.com')
+    const requests = fetchMock.mock.calls.length
+
+    // when
+    const dialog = correctDialog()
+    if (how === 'cancel') fireEvent.click(cancelButton())
+    else escape()
+    if (how === 'twice') {
+      fireEvent(dialog, new Event('cancel', { cancelable: true }))
+    }
+
+    // then
+    await dialogGone()
+    await act(async () => {})
+    expect(fetchMock.mock.calls).toHaveLength(requests)
+    expect(screen.getByText(noticeSentence('boris@example.com'))).toBeTruthy()
+    expect(document.body.textContent).not.toContain('typed@example.com')
+    expect(document.activeElement).toBe(opener)
+  },
+)
+
+// The dialog opened from Anna's row while Boris's link box is shown, its request held.
+async function changeFromRowHeld() {
+  const gate = held()
+  const world = inviteWorld(
+    [student({ email: WRONG, hasPassword: false }), invitedBoris()],
+    {
+      [RESET_BORIS]: () => json({ link: ANNA_LINK }, 201),
+      [CHANGE()]: gate.handler,
+    },
+  )
+  open()
+  await listed()
+  fireEvent.click(invite('Boris Ivanov'))
+  await screen.findByDisplayValue(ANNA_LINK)
+  await waitFor(() => expect(change().disabled).toBe(false))
+  await waitFor(() => expect(calls(LIST)).toHaveLength(2))
+  const opener = await openFromRow()
+  pressSave()
+  await waitFor(() => expect(saveButton().disabled).toBe(true))
+  const answer = (body: unknown) => {
+    world.list = [student({ email: RIGHT, hasPassword: false }), invitedBoris()]
+    gate.release(json(body))
+  }
+  return { world, opener, answer }
+}
+
+test.each([
+  ['her Change email', false],
+  ['Add student once it is gone', true],
+] as const)(
+  '[web-teacher-students/R8-S18] A mailed answer to a change from a row; Close returns to %s',
+  async (_name, gone) => {
+    // given
+    const { world, opener, answer } = await changeFromRowHeld()
+    expect(screen.getByDisplayValue(ANNA_LINK)).toBeTruthy()
+    const release = holdList(world)
+
+    // when the answer arrives
+    answer({ mailedTo: RIGHT })
+
+    // then her notice replaces Boris's box, her row shows the address at once with the badge
+    await screen.findByText(noticeSentence(RIGHT))
+    expect(screen.queryByDisplayValue(ANNA_LINK)).toBeNull()
+    expect(noticeBox().getByText(noticeSentence(RIGHT))).toBeTruthy()
+    expect(within(studentRow('Anna Smith')).getByText(RIGHT)).toBeTruthy()
+    expect(badge('Anna Smith')).not.toBeNull()
+    expect(calls(CHANGE())).toHaveLength(1)
+    expect(
+      JSON.parse((calls(CHANGE())[0][1] as RequestInit).body as string),
+    ).toEqual({ email: RIGHT })
+    await waitFor(() => expect(calls(LIST)).toHaveLength(3))
+    await waitForFocus(wrongButton)
+    if (gone) {
+      world.list = [student({ email: RIGHT, hasPassword: true })]
+    }
+    release()
+    if (gone) await waitFor(() => noChange())
+    await act(async () => {})
+
+    // and Close returns focus
+    closeButton().focus()
+    fireEvent.click(closeButton())
+    expect(document.activeElement).toBe(gone ? await addButton() : opener)
+  },
+)
+
+test.each([
+  ['her Change email', false],
+  ['Add student once it is gone', true],
+] as const)(
+  '[web-teacher-students/R8-S19] A link answer to a change from a row; Close returns to %s',
+  async (_name, gone) => {
+    // given
+    const { world, opener, answer } = await changeFromRowHeld()
+    const release = holdList(world)
+
+    // when
+    answer({ setPasswordLink: ANNA_SET_LINK })
+
+    // then the link box is after her row, its field focused, the address new
+    const field = await screen.findByDisplayValue(ANNA_SET_LINK)
+    followAfter(studentRow('Anna Smith')).getByDisplayValue(ANNA_SET_LINK)
+    await waitForFocus(field)
+    expect(within(studentRow('Anna Smith')).getByText(RIGHT)).toBeTruthy()
+    if (gone) {
+      world.list = [student({ email: RIGHT, hasPassword: true })]
+    }
+    release()
+    if (gone) await waitFor(() => noChange())
+    await act(async () => {})
+    const close = screen.getByRole('button', { name: en.issuedLink.close })
+    close.focus()
+    fireEvent.click(close)
+    expect(document.activeElement).toBe(gone ? await addButton() : opener)
+  },
+)
+
+// The dialog from Anna's row, answered EMAIL_LOCKED with the list that follows held.
+async function lockedFromRow() {
+  const world = inviteWorld([invitedAnna(), invitedBoris()], {
+    [CHANGE()]: () => problem(409, 'EMAIL_LOCKED'),
+  })
+  open()
+  const opener = await openFromRow()
+  const release = holdList(world)
+  pressSave('new@example.com')
+  await screen.findByText(en.emailCorrect.errors.locked)
+  return { world, opener, release }
+}
+
+test.each([
+  ['she has a password', true],
+  ['she is no longer listed', false],
+] as const)(
+  '[web-teacher-students/R8-S20] The student set a password meanwhile: %s',
+  async (_name, kept) => {
+    // given the locked banner
+    const { world, release } = await lockedFromRow()
+
+    // when the reload lands while the dialog is open
+    world.list = kept
+      ? [student({ hasPassword: true }), invitedBoris()]
+      : [invitedBoris()]
+    release()
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', {
+          name: named(en.students.changeEmail.aria, 'Anna Smith'),
+          hidden: true,
+        }),
+      ).toBeNull(),
+    )
+
+    // then the dialog stays with its banner, and the row behind lost the badge
+    expect(screen.getByText(en.emailCorrect.errors.locked)).toBeTruthy()
+    if (kept) expect(badge('Anna Smith')).toBeNull()
+
+    // and after Cancel focus is on her link button, else on Add student
+    fireEvent.click(cancelButton())
+    await dialogGone()
+    await act(async () => {})
+    expect(document.activeElement).toBe(kept ? resetLink() : await addButton())
+  },
+)
+
+test.each([
+  ['it moves to her link button', 'relabel'],
+  ['focus the teacher moved stays', 'moved'],
+  ['it moves to Add student when she is gone', 'gone'],
+  ['a failed reload leaves it', 'failed'],
+] as const)(
+  '[web-teacher-students/R8-S21] Cancel before the reload after a locked address: %s',
+  async (_name, how) => {
+    // given the locked banner with the list still held
+    const { world, opener, release } = await lockedFromRow()
+    fireEvent.click(cancelButton())
+    await dialogGone()
+    expect(document.activeElement).toBe(opener)
+    const other = screen.getByRole('link', {
+      name: named(en.students.dictionary.aria, 'Boris Ivanov'),
+    })
+    if (how === 'moved') other.focus()
+
+    // when the list answers
+    world.list =
+      how === 'gone'
+        ? [invitedBoris()]
+        : [student({ hasPassword: true }), invitedBoris()]
+    if (how === 'failed') {
+      release(problem(500, 'INTERNAL_ERROR'))
+      await screen.findByText(en.students.loadFailed)
+    } else {
+      release()
+      await waitFor(() => noChange())
+    }
+    await act(async () => {})
+
+    // then
+    const target = {
+      relabel: () => resetLink(),
+      moved: () => other,
+      gone: () => screen.getByRole('button', { name: en.students.add }),
+      failed: () => opener,
+    }[how]()
+    expect(document.activeElement).toBe(target)
+    expect(document.activeElement).not.toBe(document.body)
+  },
+)
+
+test('[web-teacher-students/R8-S22] The student is gone, from a row', async () => {
+  // given the dialog from Boris's row, with Anna's link box shown
+  const carolInvited = student({ id: '12', name: 'Carol White' })
+  const world = inviteWorld([invitedAnna(), invitedBoris(), carolInvited], {
+    [RESET]: () => json({ link: ANNA_LINK }, 201),
+    [CHANGE('11')]: () => {
+      world.list = [invitedAnna(), carolInvited]
+      return problem(404, 'NOT_FOUND')
+    },
+  })
+  open()
+  await listed()
+  fireEvent.click(invite())
+  await screen.findByDisplayValue(ANNA_LINK)
+  await waitFor(() => expect(change('Boris Ivanov').disabled).toBe(false))
+  await openFromRow('Boris Ivanov')
+
+  // when
+  pressSave('gone@example.com')
+
+  // then
+  const alert = await screen.findByRole('alert')
+  expect(alert.textContent).toBe(en.students.remove.alreadyRemoved)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.queryByText('Boris Ivanov', { exact: true })).toBeNull()
+  await waitForFocus(() => removeButton('Carol White'))
+  expect(screen.getByDisplayValue(ANNA_LINK)).toBeTruthy()
+})
+
+test.each([
+  ['a taken address', 409, 'EMAIL_TAKEN', en.errors.EMAIL_TAKEN],
+  [
+    'a deactivated account',
+    409,
+    'TARGET_ACCOUNT_DEACTIVATED',
+    en.emailCorrect.errors.deactivated,
+  ],
+  ['a rate limit', 429, 'RATE_LIMITED', en.errors.RATE_LIMITED],
+] as const)(
+  '[web-teacher-students/R8-S23] Another failure from a row: %s',
+  async (_name, status, code, message) => {
+    // given the dialog from Anna's row
+    inviteWorld([invitedAnna()], {
+      [CHANGE()]: () =>
+        code === 'EMAIL_TAKEN'
+          ? fieldProblem(status, code)
+          : problem(status, code),
+    })
+    open()
+    const opener = await openFromRow()
+
+    // when Save is pressed
+    pressSave('new@example.com')
+
+    // then the failure is in the dialog, the value kept, with no notice or link box
+    await within(correctDialog()).findByText(message)
+    expect(correctField().value).toBe('new@example.com')
+    noNotice()
+    expect(screen.queryByText(en.issuedLink.note)).toBeNull()
+
+    // and Cancel returns to her "Change email"
+    await waitFor(() => expect(cancelButton().disabled).toBe(false))
+    fireEvent.click(cancelButton())
+    await dialogGone()
+    await act(async () => {})
+    expect(document.activeElement).toBe(opener)
   },
 )

@@ -7,14 +7,14 @@ its changed files (`openspec/workflow.md` "Test runs"); no slice runs e2e.
 
 ## 1. Badge and invite actions
 
-- [ ] 1.1 `api/teacherStudents.ts`: add `Student.hasPassword?: boolean`, kept only when boolean; proven by new cases (`true`, `false`, missing, non-boolean) in `teacherStudents.test.ts`
-- [ ] 1.2 `StudentsPage.tsx` and `en.json` / `ru.json` (design.md "Copy"): the "Invite not used" badge after "Just added"; tests in `StudentsPage.test.tsx` for R1-S11, R1-S12, R1-S13
-- [ ] 1.3 The relabelled link button and the new "Change email" button (disabled while any row request runs); tests for R3-S9 to R3-S13; update the R3-S1 test as design.md "Tests" says
+- [x] 1.1 `api/teacherStudents.ts`: add `Student.hasPassword?: boolean`, kept only when boolean; proven by new cases (`true`, `false`, missing, non-boolean) in `teacherStudents.test.ts`
+- [x] 1.2 `StudentsPage.tsx` and `en.json` / `ru.json` (design.md "Copy"): the "Invite not used" badge after "Just added"; tests in `StudentsPage.test.tsx` for R1-S11, R1-S12, R1-S13
+- [x] 1.3 The relabelled link button and the new "Change email" button (disabled while any row request runs); tests for R3-S9 to R3-S13; update the R3-S1 test as design.md "Tests" says
 
 ## 2. Change email from a row
 
-- [ ] 2.1 Generalise `correcting` to the dialog target of design.md, wire the row's "Change email" (clearing old messages) and the row's fallback focus; tests for R8-S15 to R8-S19, R8-S22, R8-S23
-- [ ] 2.2 The focus move when a focused "Change email" is removed; tests for R3-S14, R8-S20, R8-S21; verify by the existing R8 and R5 tests of `StudentsPage.test.tsx` staying green
+- [x] 2.1 Generalise `correcting` to the dialog target of design.md, wire the row's "Change email" (clearing old messages) and the row's fallback focus; tests for R8-S15 to R8-S19, R8-S22, R8-S23
+- [x] 2.2 The focus move when a focused "Change email" is removed; tests for R3-S14, R8-S20, R8-S21; verify by the existing R8 and R5 tests of `StudentsPage.test.tsx` staying green
 
 ## 3. Wide layout of an invited list and end to end
 

@@ -237,3 +237,21 @@ test('[web-teacher-students/R8-S10] correctStudentEmail fails on an answer that 
     SyntaxError,
   )
 })
+
+test.each<[string, unknown, boolean | undefined]>([
+  ['true', true, true],
+  ['false', false, false],
+  ['a missing value', undefined, undefined],
+  ['a string', 'false', undefined],
+  ['a number', 0, undefined],
+  ['null', null, undefined],
+])(
+  '[web-teacher-students/R1-S11] listStudents reads hasPassword from %s',
+  async (_name, value, expected) => {
+    answerPage({ ...ANNA, hasPassword: value })
+
+    const [listed] = await listStudents()
+
+    expect(listed.hasPassword).toBe(expected)
+  },
+)
