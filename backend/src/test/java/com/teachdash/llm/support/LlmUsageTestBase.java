@@ -4,6 +4,7 @@ import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -11,6 +12,8 @@ import java.util.function.Supplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.boot.context.properties.source.MapConfigurationPropertySource;
 import org.springframework.http.HttpStatus;
 
 import com.teachdash.accounts.persistence.UserRepository;
@@ -24,6 +27,7 @@ import com.teachdash.llm.domain.LlmLimitProperties;
 import com.teachdash.llm.domain.LlmLimits;
 import com.teachdash.llm.domain.LlmUsageService;
 import com.teachdash.llm.persistence.LlmUsageRepository;
+import com.teachdash.plans.domain.PlanService;
 import com.teachdash.support.ApiTest;
 
 /** Base of the usage and limit tests: rows by SQL, metered clients built by hand and call outcomes. */
@@ -37,6 +41,9 @@ public abstract class LlmUsageTestBase extends ApiTest {
 
 	@Autowired
 	private UserRepository userRepository;
+
+	@Autowired
+	private PlanService planService;
 
 	/** The clock is shared by the cached context: leave it on real time for other classes. */
 	@AfterEach
@@ -96,11 +103,16 @@ public abstract class LlmUsageTestBase extends ApiTest {
 		testClock().advance(Duration.between(clock.instant(), target));
 	}
 
-	/** A service with other limits than the configured ones, on the real database and the test clock. */
-	protected LlmUsageService serviceWithLimits(long teacher, long student, long global) {
-		LlmLimitProperties limits = new LlmLimitProperties(new LlmLimitProperties.DailyTokens(teacher, student),
-				global);
-		return new LlmUsageService(usageRepository, userRepository, new LlmLimits(limits), limits, clock);
+	/**
+	 * A service with another student limit and global cap than the configured ones, on the real database and the test
+	 * clock; a teacher's limit is that of the stored plan.
+	 */
+	protected LlmUsageService serviceWithLimits(long student, long global) {
+		LlmLimitProperties limits = new Binder(new MapConfigurationPropertySource(Map.of(
+				"teachdash.llm.daily-tokens.student", student,
+				"teachdash.llm.global-daily-tokens", global)))
+				.bindOrCreate("teachdash.llm", LlmLimitProperties.class);
+		return new LlmUsageService(usageRepository, userRepository, new LlmLimits(limits, planService), limits, clock);
 	}
 
 	/** A metered client whose model is test-model, around a client that needs no provider. */

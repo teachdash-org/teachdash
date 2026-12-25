@@ -45,6 +45,8 @@ class LlmUsageEndpointTest extends LlmUsageTestBase {
 		LocalDate day = noonToday();
 		UUID teacherA = createTeacher("a@example.com", "teacher-pass-1");
 		UUID teacherB = createTeacher("b@example.com", "teacher-pass-1");
+		testPlans().set(teacherA, "free");
+		testPlans().set(teacherB, "standard");
 		UUID student = createStudent("s@example.com", "student-pass-1");
 		insertUsage(teacherA, 100, 20);
 		insertUsage(teacherA, 30, 5);
@@ -53,10 +55,12 @@ class LlmUsageEndpointTest extends LlmUsageTestBase {
 		insertUsage(teacherB, 500, 500);
 		insertUsage(student, 7, 3);
 		TestClient asTeacher = loggedInAs("a@example.com");
+		TestClient asOtherTeacher = loggedInAs("b@example.com");
 		TestClient asStudent = loggedInAs("s@example.com");
 
 		// when
 		Response ofTeacher = asTeacher.get(PATH);
+		Response ofOtherTeacher = asOtherTeacher.get(PATH);
 		Response ofStudent = asStudent.get(PATH);
 
 		// then
@@ -65,6 +69,10 @@ class LlmUsageEndpointTest extends LlmUsageTestBase {
 				.body("day", equalTo(day.toString()))
 				.body("usedTokens", equalTo(155))
 				.body("limitTokens", equalTo(200_000));
+		ofOtherTeacher.then()
+				.statusCode(200)
+				.body("usedTokens", equalTo(1000))
+				.body("limitTokens", equalTo(500_000));
 		ofStudent.then()
 				.statusCode(200)
 				.body("usedTokens", equalTo(10))
@@ -97,7 +105,8 @@ class LlmUsageEndpointTest extends LlmUsageTestBase {
 	void noUsageIsZeroAndNoSessionIs401() {
 		// given
 		noonToday();
-		createTeacher("a@example.com", "teacher-pass-1");
+		UUID teacherA = createTeacher("a@example.com", "teacher-pass-1");
+		testPlans().set(teacherA, "free");
 		UUID teacherB = createTeacher("b@example.com", "teacher-pass-1");
 		insertUsage(teacherB, 500, 500);
 		TestClient asTeacher = loggedInAs("a@example.com");
@@ -120,6 +129,7 @@ class LlmUsageEndpointTest extends LlmUsageTestBase {
 		// given
 		noonToday();
 		UUID teacherA = createTeacher("a@example.com", "teacher-pass-1");
+		testPlans().set(teacherA, "free");
 		insertUsage(teacherA, 3_000_000_000L, 0);
 		insertUsage(teacherA, 0, 2_000_000_000L);
 		TestClient asTeacher = loggedInAs("a@example.com");
