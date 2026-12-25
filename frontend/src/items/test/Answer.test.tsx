@@ -13,6 +13,7 @@ import { App } from '../../App'
 import { onCaughtError } from '../../caughtError'
 import { setUiLanguage } from '../../i18n'
 import en from '../../i18n/en.json'
+import ru from '../../i18n/ru.json'
 import { setWide } from '../../test-viewport'
 import { ITEM_TYPES, ItemTypesContext } from '../registry'
 
@@ -247,13 +248,27 @@ const stored = (extra: Record<string, unknown> = {}) => ({
   itemChanged: false,
   ...extra,
 })
-const rowTexts = () =>
-  within(screen.getByRole('list', { name: en.items.test.result.perQuestion }))
-    .getAllByRole('listitem')
-    .map((row) => row.textContent)
-// The item result line: the visible word outside the rows.
+// What `aria-describedby` reads, part by part.
+const told = (node: Element) =>
+  (node.getAttribute('aria-describedby') ?? '')
+    .split(' ')
+    .filter(Boolean)
+    .map((id) => document.getElementById(id)!.textContent!.trim())
+const ICON = '[aria-hidden="true"] > svg'
+// Per fieldset: whether the legend holds a mark icon, and the rows that hold one.
+const icons = () =>
+  sets().map((set) => ({
+    legend: set.querySelector(`legend ${ICON}`) !== null,
+    rows: Array.from(set.querySelectorAll('label'))
+      .filter((label) => label.querySelector(ICON))
+      .map((label) => label.textContent),
+  }))
+const none = { legend: false, rows: [] }
+const atLegend = { legend: true, rows: [] }
+const onRow = (text: string) => ({ legend: false, rows: [text] })
+// The item result line: the visible word, not the hidden word of a mark, which has a `lang`.
 const itemLine = (word: string) =>
-  screen.getAllByText(word).filter((node) => !node.closest('ol'))
+  screen.getAllByText(word).filter((node) => !node.hasAttribute('lang'))
 
 test('[web-item-test/R6-S6] A reload shows the stored picks and the result, and the View stays editable', async () => {
   backend({
@@ -267,14 +282,17 @@ test('[web-item-test/R6-S6] A reload shows the stored picks and the result, and 
   expect(screen.queryByRole('alert')).toBeNull()
   expect(document.querySelector('[aria-invalid="true"]')).toBeNull()
   expect(itemLine('Not correct')).toHaveLength(1)
-  expect(
-    screen.getByRole('list', { name: en.items.test.result.perQuestion }),
-  ).toBeTruthy()
-  expect(rowTexts()).toEqual([
-    'Not correctWhich word is a verb?Your answer: tableRight answer: run',
-    'Not correctPick the coloursYour answer: red and dogRight answer: red and blue',
-    'CorrectSay helloNo answer',
+  expect(screen.queryByRole('list', { name: /Result per/ })).toBeNull()
+  // then the single pick is marked on its row, the others at the legend
+  expect(icons()).toEqual([onRow('table'), atLegend, atLegend])
+  expect(told(screen.getByLabelText('table'))).toEqual([
+    'Not correct Right answer: run',
   ])
+  expect(told(sets()[1])).toEqual([
+    en.items.test.view.hintMany,
+    'Not correct Right answer: red and blue',
+  ])
+  expect(told(sets()[2])).toEqual([en.items.test.view.hintOne, 'Correct'])
   const fetches = fetchMock.mock.calls.length
   fireEvent.click(screen.getByLabelText('run'))
   expect(checked()).toEqual(['run', 'red', 'dog'])
@@ -291,6 +309,8 @@ test('[web-item-test/R6-S6] A stored answer whose indexes no longer exist is fit
   await screen.findByLabelText('run')
   await act(async () => {})
   expect(checked()).toEqual(['table', 'blue'])
+  // no mark on a question whose stored picks the View cannot show
+  expect(icons()).toEqual([none, none, none])
   expect(document.querySelector('[aria-invalid="true"]')).toBeNull()
   expect(screen.queryByRole('alert')).toBeNull()
 })
@@ -313,5 +333,207 @@ test('[web-item-test/R6-S7] A changed item shows the note and no rows, and the p
     screen.queryByRole('list', { name: en.items.test.result.perQuestion }),
   ).toBeNull()
   expect(checked()).toEqual(['table', 'red'])
+  expect(icons()).toEqual([none, none, none])
+  expect(screen.queryByText(/Right answer/)).toBeNull()
   expect(document.querySelector('[aria-invalid="true"]')).toBeNull()
+})
+
+async function ready() {
+  await screen.findByLabelText('run')
+  await act(async () => {})
+}
+const press = (name: string) => fireEvent.click(screen.getByLabelText(name))
+const answersOf =
+  (...reads: Record<string, unknown>[]): Handler =>
+  () =>
+    Response.json([reads.length > 1 ? reads.shift() : reads[0]])
+const right = {
+  result: 'correct',
+  answer: [[0], [0, 2], []],
+  marks: ['correct', 'correct', 'correct'],
+}
+
+test.each(['en', 'ru'] as const)(
+  '[web-item-test/R6-S1] A correct result marks the picked option or the legend, with no rows, UI language %s',
+  async (ui) => {
+    await setUiLanguage(ui)
+    const t = ui === 'ru' ? ru : en
+    backend({ [`${LESSON}/answers`]: answersOf(stored(right)) })
+    open()
+    await ready()
+
+    expect(itemLine(t.studentLesson.result.correct)).toHaveLength(1)
+    expect(screen.queryByRole('list', { name: /Result|Результат/ })).toBeNull()
+    expect(icons()).toEqual([onRow('run'), atLegend, atLegend])
+    expect(told(screen.getByLabelText('run'))).toEqual([
+      t.studentLesson.result.correct,
+    ])
+    expect(screen.queryByText(/Right answer|Правильный ответ/)).toBeNull()
+  },
+)
+
+test.each(['en', 'ru'] as const)(
+  '[web-item-test/R6-S2] A wrong result gives the right options under a wrong question, UI language %s',
+  async (ui) => {
+    await setUiLanguage(ui)
+    backend({ [`${LESSON}/answers`]: answersOf(stored()) })
+    open()
+    await ready()
+
+    const lines = Array.from(
+      document.querySelectorAll('[id] > span[lang]'),
+    ).filter((line) => line.querySelector('[lang]'))
+    // the UI words with the UI language, the options with the content language
+    expect(lines.map((line) => line.getAttribute('lang'))).toEqual([ui, ui])
+    expect(
+      lines.map((line) => line.querySelector('[lang]')!.textContent),
+    ).toEqual(['run', 'red and blue'])
+    expect(
+      lines.map((line) => line.querySelector('[lang]')!.getAttribute('lang')),
+    ).toEqual(['en', 'en'])
+    // the right answer stands under the options
+    expect(
+      sets()[0].querySelector('ul')!.compareDocumentPosition(lines[0]) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+  },
+)
+
+test('[web-item-test/R6-S3] No pick is marked at the legend and a question with no correct option reads "no option"', async () => {
+  backend({
+    [`${LESSON}/answers`]: answersOf(
+      stored({
+        answer: [[0], [], [0]],
+        marks: ['correct', 'wrong', 'wrong'],
+        acceptedAnswers: [['run'], ['red', 'blue'], []],
+      }),
+    ),
+  })
+  open()
+  await ready()
+
+  expect(icons()).toEqual([onRow('run'), atLegend, onRow('hi')])
+  expect(told(sets()[1])[1]).toBe('Not correct Right answer: red and blue')
+  expect(told(screen.getByLabelText('hi'))).toEqual([
+    `Not correct ${en.items.test.result.rightAnswerNone}`,
+  ])
+})
+
+test('[web-item-test/R6-S4] A changed question loses its mark, and a new send replaces the marks', async () => {
+  backend({
+    [`${LESSON}/answers`]: answersOf(stored(), stored(right)),
+  })
+  open()
+  await ready()
+
+  press('run')
+  expect(icons()).toEqual([none, atLegend, atLegend])
+  expect(screen.queryByText('Right answer:', { exact: false })).not.toBeNull()
+  expect(sets()[0].textContent).not.toContain('Right answer')
+  press('table')
+  expect(icons()).toEqual([onRow('table'), atLegend, atLegend])
+  press('run')
+  press('dog')
+  press('blue')
+  fireEvent.click(send())
+  await waitFor(() =>
+    expect(icons()).toEqual([onRow('run'), atLegend, atLegend]),
+  )
+  expect(screen.queryAllByText('Not correct')).toHaveLength(0)
+  expect(screen.queryByText(/Right answer/)).toBeNull()
+})
+
+// Two single-choice questions and a several-answers one.
+const marksContent = {
+  questions: [
+    content.questions[0],
+    {
+      text: 'Say goodbye',
+      multiple: false,
+      options: [{ text: 'hi' }, { text: 'bye' }],
+    },
+    content.questions[1],
+  ],
+}
+const marksLesson = () =>
+  Response.json({
+    id: '5',
+    title: 'Greetings',
+    parts: [
+      {
+        id: 'p1',
+        title: 'Warm-up',
+        items: [{ id: 'i2', type: 'test', title: null, content: marksContent }],
+      },
+    ],
+  })
+const marksStored = (extra: Record<string, unknown> = {}) =>
+  stored({
+    answer: [[], [0], [0, 1]],
+    marks: ['wrong', 'wrong', 'wrong'],
+    acceptedAnswers: [['run'], ['bye'], ['red', 'blue']],
+    ...extra,
+  })
+
+test('[web-item-test/R6-S10] The mark is described at the legend or the checked radio and follows the picks', async () => {
+  backend({
+    [LESSON]: marksLesson,
+    [`${LESSON}/answers`]: answersOf(marksStored()),
+  })
+  open()
+  await ready()
+
+  expect(icons()).toEqual([atLegend, onRow('hi'), atLegend])
+  expect(told(sets()[0])).toEqual([
+    en.items.test.view.hintOne,
+    'Not correct Right answer: run',
+  ])
+  expect(told(screen.getByLabelText('hi'))).toEqual([
+    'Not correct Right answer: bye',
+  ])
+  expect(told(sets()[1])).toEqual([en.items.test.view.hintOne])
+  expect(told(sets()[2])[1]).toBe('Not correct Right answer: red and blue')
+  // the names are unchanged, nothing is invalid and every icon is hidden
+  for (const name of ['run', 'table', 'hi', 'bye', 'red', 'dog', 'blue']) {
+    const role = ['red', 'dog', 'blue'].includes(name) ? 'checkbox' : 'radio'
+    expect(screen.getByRole(role, { name })).toBeTruthy()
+  }
+  expect(document.querySelector('[aria-invalid]')).toBeNull()
+  expect(document.querySelectorAll(ICON)).toHaveLength(3)
+
+  press('run')
+  expect(icons()[0]).toEqual(none)
+  fireEvent.click(
+    within(sets()[0]).getByRole('button', { name: en.items.test.view.clear }),
+  )
+  expect(icons()[0]).toEqual(atLegend)
+
+  press('red')
+  expect(icons()[2]).toEqual(none)
+  expect(told(sets()[2])).toEqual([en.items.test.view.hintMany])
+  press('red')
+  expect(icons()[2]).toEqual(atLegend)
+  expect(told(sets()[2])[1]).toBe('Not correct Right answer: red and blue')
+})
+
+test('[web-item-test/R6-S10] A question with a server error shows its message and no mark', async () => {
+  backend({
+    [LESSON]: marksLesson,
+    [`${LESSON}/answers`]: answersOf(marksStored()),
+    [PUT]: () =>
+      problem(400, 'VALIDATION_FAILED', [
+        { field: 'answer[1]', code: 'INVALID_FORMAT' },
+      ]),
+  })
+  open()
+  await ready()
+  fireEvent.click(send())
+  await screen.findByText(en.items.test.unitErrors.invalid)
+
+  expect(icons()).toEqual([atLegend, none, atLegend])
+  expect(told(sets()[1])).toEqual([
+    en.items.test.view.hintOne,
+    en.items.test.unitErrors.invalid,
+  ])
+  expect(told(screen.getByLabelText('hi'))).toEqual([])
 })

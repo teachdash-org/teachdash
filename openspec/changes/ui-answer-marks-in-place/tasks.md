@@ -7,7 +7,7 @@ Run rules for every task that runs tests: every Vitest run sets `VITEST_MAX_WORK
 ## 1. The shared mark and gap fill (design.md decisions 1 to 5, 8, 9, 16, 17)
 
 - [x] 1.1 `items/resultUnits.ts`: `unitMarks(checked, value, count)` as in design.md "Implementation notes", with unit tests: equal and different elements, `null`/`undefined`, a trailing space, array elements in another order, null, misaligned and malformed marks, lists and answers; it never throws.
-- [x] 1.2 `items/registry.ts`: `ViewProps.checked`, `marksInView?: true`. `ui/AnswerFrame.tsx`: pass `checked` to a flagged entry (not partial, not `itemChanged`) and draw no `AnswerResult` for it.
+- [x] 1.2 `items/registry.ts`: the separate type `MarkedViewProps` (`ViewProps` plus `checked`), tied by type to `marksInView?: true`; `ViewProps` itself is unchanged. `ui/AnswerFrame.tsx`: pass `checked` to a flagged entry (not partial, not `itemChanged`) and draw no `AnswerResult` for it.
 - [x] 1.3 New `ui/UnitMark.tsx` and CSS; `ui/InlineAnswerInput` takes `mark`; the gap-fill View marks its gaps with a fixed DOM shape and the right answer after a wrong one, the UI words with `lang={ui}` and the answers with the content `lang`; set `marksInView` on gap fill.
 - [x] 1.4 Component and page tests for web-student-content/R5-S1 to S6, S8, S11 to S16, S19, R6-S2 and R6-S4; adapt `pages/StudentLessonPage.test.tsx` (design.md table).
 - [x] 1.5 Playwright: web-student-content/R5-S7, S9, S10, S17, S18, the computed colours of R5-S2 (hover included), and the existing tests of `studentLesson.spec.ts`, `answerResultLayout.spec.ts` and `russianFit.spec.ts`.
@@ -26,9 +26,9 @@ Run rules for every task that runs tests: every Vitest run sets `VITEST_MAX_WORK
 
 ## 4. Test and true / false (decisions 6, 8, 18)
 
-- [ ] 4.1 The test View: single choice marks the picked row (legend with no pick), several answers the legend only; the right answer under the options and above "Clear choice", `lang` as in 1.3; a disabled marked row dimmed whole (decisions 18, 20); set the flag. web-item-test/R5-S4 and R5-S10 stay green, S10 measuring from the right-answer line. Tests for web-item-test/R6-S1 to S10 (component, page, `itemTestAnswer.spec.ts`, the teacher-page run of S8 in it).
-- [ ] 4.2 The true-false View the same way for its boxes; set the flag. Tests for web-item-true-false/R6-S1 to S10 (component, page, `itemTrueFalseAnswer.spec.ts`, the teacher-page run of S8 in it).
-- [ ] 4.3 Lint, format check, full unit tests under the unit lock, build, targeted Playwright of the two specs and `answerResultLayout.spec.ts`; `scripts/check-scenario-coverage.sh` passes.
+- [x] 4.1 The test View: single choice marks the picked row (legend with no pick), several answers the legend only; the right answer under the options and above "Clear choice", `lang` as in 1.3; a disabled marked row dimmed whole (decisions 18, 20); set the flag. web-item-test/R5-S4 and R5-S10 stay green, S10 measuring from the right-answer line. Tests for web-item-test/R6-S1 to S10 (component, page, `itemTestAnswer.spec.ts`, the teacher-page run of S8 in it).
+- [x] 4.2 The true-false View the same way for its boxes; set the flag. Tests for web-item-true-false/R6-S1 to S10 (component, page, `itemTrueFalseAnswer.spec.ts`, the teacher-page run of S8 in it).
+- [x] 4.3 Lint, format check, full unit tests under the unit lock, build, targeted Playwright of the two specs and `answerResultLayout.spec.ts`; `scripts/check-scenario-coverage.sh` passes.
 
 ## 5. After the last slice
 

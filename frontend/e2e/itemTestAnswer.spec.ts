@@ -247,6 +247,61 @@ const rowsOf = (page: Page, lang: Lang = 'en') =>
     name: copy(lang).items.test.result.perQuestion,
   })
 
+// The mark icons of the form; the result line has its own icon.
+const ICON = '[aria-hidden="true"] > svg'
+const markIcons = (page: Page) => form(page).locator(ICON)
+const legendIcon = (page: Page, number: number) =>
+  question(page, number).locator(`legend ${ICON}`)
+// The right-answer line of a unit, under its options.
+const lineOf = (page: Page, number: number) =>
+  question(page, number).locator('[id] > span[lang] + span[lang]')
+
+// A checked row or box carries its mark: the status edge and fill, and its icon.
+async function expectMark(page: Page, row: Locator, mark: 'correct' | 'wrong') {
+  const tone = mark === 'correct' ? 'success' : 'danger'
+  await withoutTransitions(page, row)
+  await expect(row).toHaveCSS(
+    'border-top-color',
+    await tokenOf(page, 'color', `--color-${tone}-text`),
+  )
+  await expect(row).toHaveCSS(
+    'background-color',
+    await tokenOf(page, 'color', `--color-${tone}-background`),
+  )
+  await expect(row.locator(ICON)).toHaveCount(1)
+  await expect(row.locator(ICON).locator('..')).toHaveCSS(
+    'color',
+    await tokenOf(page, 'color', `--color-${tone}-text`),
+  )
+}
+
+async function openTeacherResults(page: Page, seeded: Seeded, lang: Lang) {
+  await page.context().clearCookies()
+  await page.evaluate(() => localStorage.clear())
+  await loginInUi(page, seeded.teacher, /\/teacher$/)
+  if (lang === 'ru') await chooseLanguage(page, 'ru')
+  await page.goto(
+    `/teacher/courses/${seeded.courseId}/students/${seeded.studentId}/lessons/${seeded.lessons[0].id}`,
+  )
+  const rows = page
+    .getByRole('list', { name: copy(lang).items.test.result.perQuestion })
+    .getByRole('listitem')
+  await expect(rows.first()).toBeVisible()
+  return rows
+}
+
+// The stored answers read as locked, as a sent homework's are.
+async function lockAnswers(page: Page) {
+  await page.route(ANSWERS, async (route) => {
+    const response = await route.fetch()
+    const answers = (await response.json()) as object[]
+    await route.fulfill({
+      response,
+      json: answers.map((answer) => ({ ...answer, locked: true })),
+    })
+  })
+}
+
 // `right`: the stored answer is right, so there is no "Check".
 async function openLesson(
   page: Page,
@@ -260,7 +315,7 @@ async function openLesson(
   )
   if (right) {
     await expect(page.locator('form button[type="submit"]')).toHaveCount(0)
-    await expect(page.locator('form ol').first()).toBeVisible()
+    await expect(markIcons(page).first()).toBeVisible()
   } else {
     await expect(sendButton(page, lang)).toBeVisible()
   }
@@ -378,7 +433,11 @@ test('[web-item-test/R5-S3] Send sends the picks of every question, [] for an un
   // then a request is sent with an empty list for each question, and the result shows
   await expect(resultWord(page, en.studentLesson.result.wrong)).toBeVisible()
   expect(bodies).toEqual([{ answer: [[], [], []] }])
-  await expect(rowsOf(page).getByRole('listitem')).toHaveCount(3)
+  await expect(rowsOf(page)).toHaveCount(0)
+  for (const number of [1, 2, 3]) {
+    await expect(legendIcon(page, number)).toHaveCount(1)
+  }
+  await expect(markIcons(page)).toHaveCount(3)
 
   // and when "run", "red" and "blue" are picked and Check is pressed again
   await pick(page, 1, 'run').check()
@@ -460,6 +519,12 @@ test('[web-item-test/R5-S4] While busy every question is disabled, Send reads Se
     }
   }
   await expect(rowOf(page, 1, 'run')).toHaveCSS('border-top-width', strong)
+  // a marked row is dimmed whole and keeps its mark
+  await expect(rowOf(page, 1, 'run').locator(ICON)).toHaveCount(1)
+  await expect(rowOf(page, 1, 'run')).toHaveCSS(
+    'border-top-color',
+    await tokenOf(page, 'color', '--color-success-text'),
+  )
   if (hovers) {
     await rowOf(page, 1, 'table').hover({ force: true })
     await expect(rowOf(page, 1, 'table')).toHaveCSS('border-top-color', edge)
@@ -834,9 +899,15 @@ test('[web-item-test/R5-S10] Clear choice clears a radio question, stays after a
   await pick(page, 3, 'hi').check()
   await send(page)
   await expect(resultWord(page, en.studentLesson.result.wrong)).toBeVisible()
-  await expect(rowsOf(page).getByRole('listitem').nth(2)).toContainText(
-    en.items.test.result.rightAnswerNone,
+  await expect(pick(page, 3, 'hi')).toHaveAccessibleDescription(
+    `${en.studentLesson.result.wrong} ${en.items.test.result.rightAnswerNone}`,
   )
+  // and Clear choice stands `--space-inline` below the right-answer line
+  const under = (await lineOf(page, 3).locator('..').boundingBox())!
+  const button = (await clearButton(page, 3).boundingBox())!
+  expect(
+    Math.abs(button.y - (under.y + under.height) - inline),
+  ).toBeLessThanOrEqual(1)
   await clearButton(page, 3).click()
   await expect(pick(page, 3, 'hi')).not.toBeChecked()
   await send(page)
@@ -882,10 +953,26 @@ for (const lang of ['en', 'ru'] as const) {
     await openLesson(page, seeded, lang, true)
     await expect(resultWord(page, t.studentLesson.result.correct)).toBeVisible()
 
-    // then an ordered list of three rows, a right mark, the question and the answer each
-    const rows = rowsOf(page, lang).getByRole('listitem')
+    // then there is no list, "run" is marked on its row and the two others at their legends
+    await expect(rowsOf(page, lang)).toHaveCount(0)
+    await expectMark(page, rowOf(page, 1, w.run), 'correct')
+    await expect(legendIcon(page, 2)).toHaveCount(1)
+    await expect(legendIcon(page, 3)).toHaveCount(1)
+    await expect(markIcons(page)).toHaveCount(3)
+    const control = await tokenOf(page, 'color', '--color-control-border')
+    await page.mouse.move(0, 0)
+    await expect(rowOf(page, 1, w.table)).toHaveCSS('border-top-color', control)
+    await expect(
+      form(page).getByText(/Right answer|Правильный ответ/),
+    ).toHaveCount(0)
+
+    // and the teacher's results page has an ordered list of three rows, a right mark, the
+    // question and the answer each
+    const rows = await openTeacherResults(page, seeded, lang)
     await expect(rows).toHaveCount(3)
-    await expect(rowsOf(page, lang)).toHaveJSProperty('tagName', 'OL')
+    await expect(
+      page.getByRole('list', { name: t.items.test.result.perQuestion }),
+    ).toHaveJSProperty('tagName', 'OL')
     const ok = t.studentLesson.result.correct
     const mine = (text: string) =>
       sentence(t.items.test.result.yourAnswer, text)
@@ -904,9 +991,7 @@ for (const lang of ['en', 'ru'] as const) {
       )
     }
     // and no row has a right-answer line
-    await expect(
-      form(page).getByText(/Right answer|Правильный ответ/),
-    ).toHaveCount(0)
+    await expect(page.getByText(/Right answer|Правильный ответ/)).toHaveCount(0)
     // and the texts carry the content language
     await expect(rows.nth(0).locator(`span[lang="${lang}"]`)).toHaveText([
       w.q1,
@@ -936,8 +1021,48 @@ for (const lang of ['en', 'ru'] as const) {
     await openLesson(page, seeded, lang)
     await expect(resultWord(page, t.studentLesson.result.wrong)).toBeVisible()
 
-    // then the rows are as the scenario gives them
-    const rows = rowsOf(page, lang).getByRole('listitem')
+    // then there is no list, "table" is marked wrong and question 2 at its legend, each with
+    // its right answer under the options; question 3 is right
+    await expect(rowsOf(page, lang)).toHaveCount(0)
+    await expectMark(page, rowOf(page, 1, w.table), 'wrong')
+    await expect(rowOf(page, 1, w.run).locator(ICON)).toHaveCount(0)
+    await expect(legendIcon(page, 2)).toHaveCount(1)
+    await expect(legendIcon(page, 3)).toHaveCount(1)
+    await expect(markIcons(page)).toHaveCount(3)
+    const listed =
+      lang === 'ru' ? `${w.red} и ${w.blue2}` : `${w.red} and ${w.blue2}`
+    const line = (answer: string) =>
+      sentence(t.items.test.result.rightAnswer, answer)
+    await expect(lineOf(page, 1)).toHaveText(line(w.run))
+    await expect(lineOf(page, 2)).toHaveText(line(listed))
+    await expect(lineOf(page, 3)).toHaveCount(0)
+    await expect(lineOf(page, 1)).toHaveAttribute('lang', lang)
+    await expect(lineOf(page, 1).locator('[lang]')).toHaveAttribute(
+      'lang',
+      lang,
+    )
+    await expect(pick(page, 1, w.table)).toHaveAccessibleDescription(
+      `${t.studentLesson.result.wrong} ${line(w.run)}`,
+    )
+    const resting = await tokenOf(page, 'color', '--color-control-border')
+    for (const text of [w.red, w.blue2]) {
+      await expect(rowOf(page, 2, text).locator(ICON)).toHaveCount(0)
+    }
+    await page.mouse.move(0, 0)
+    await expect(rowOf(page, 2, w.blue2)).toHaveCSS('border-top-color', resting)
+    const under = (await rowOf(page, 1, w.blue1).boundingBox())!
+    expect((await lineOf(page, 1).boundingBox())!.y).toBeGreaterThanOrEqual(
+      under.y + under.height,
+    )
+    for (const number of [1, 2]) {
+      await expect(lineOf(page, number)).toHaveCSS(
+        'color',
+        await tokenOf(page, 'color', '--color-text-muted'),
+      )
+    }
+
+    // and the teacher's results page shows the same facts as rows
+    const rows = await openTeacherResults(page, seeded, lang)
     await expect(rows).toHaveCount(3)
     const bad = t.studentLesson.result.wrong
     const ok = t.studentLesson.result.correct
@@ -1026,9 +1151,22 @@ for (const lang of ['en', 'ru'] as const) {
     await openLesson(page, seeded, lang)
     await expect(resultWord(page, t.studentLesson.result.wrong)).toBeVisible()
 
-    // then the unanswered question reads No answer, the question 3 reads its pick and
-    // "no option" as the right answer
-    const rows = rowsOf(page, lang).getByRole('listitem')
+    // then the unanswered question is marked at its legend, the pick of question 3 on its
+    // row with "no option" as the right answer, said nowhere else
+    await expectMark(page, rowOf(page, 1, w.run), 'correct')
+    await expect(legendIcon(page, 2)).toHaveCount(1)
+    await expectMark(page, rowOf(page, 3, w.bye), 'wrong')
+    await expect(legendIcon(page, 3)).toHaveCount(0)
+    await expect(lineOf(page, 3)).toHaveText(
+      t.items.test.result.rightAnswerNone,
+    )
+    await expect(
+      form(page).getByText(t.items.test.result.rightAnswerNone),
+    ).toHaveCount(1)
+
+    // and on the teacher's results page the unanswered question reads No answer, the
+    // question 3 reads its pick and "no option" as the right answer
+    const rows = await openTeacherResults(page, seeded, lang)
     const ok = t.studentLesson.result.correct
     const bad = t.studentLesson.result.wrong
     const joined =
@@ -1054,14 +1192,14 @@ for (const lang of ['en', 'ru'] as const) {
     )
     // and "no option" appears in that row only
     await expect(
-      form(page).getByText(t.items.test.result.rightAnswerNone),
+      page.getByText(t.items.test.result.rightAnswerNone),
     ).toHaveCount(1)
   })
 }
 
 // ---- R6-S4: picks stay editable ----
 
-test('[web-item-test/R6-S4] After a result the picks stay editable and carry no marks, and a new send replaces the rows', async ({
+test('[web-item-test/R6-S4] After a result the picks stay editable and carry no marks, and a new send replaces the marks', async ({
   page,
   playwright,
   baseURL,
@@ -1071,35 +1209,41 @@ test('[web-item-test/R6-S4] After a result the picks stay editable and carry no 
   await putAnswer(page, seeded, 0, [[1], [0], []])
   await openLesson(page, seeded)
   await expect(resultWord(page, en.studentLesson.result.wrong)).toBeVisible()
-  const rows = rowsOf(page).getByRole('listitem')
-  const before = await rowsOf(page).innerText()
-  await expect(rows.nth(0)).toContainText('Your answer: table')
+  await expectMark(page, rowOf(page, 1, 'table'), 'wrong')
+  const accent = await tokenOf(page, 'color', '--color-accent')
 
   // when the student changes the pick of question 1
   await pick(page, 1, 'run').check()
 
-  // then the rows and the line are unchanged, the options carry no mark, no message shows
-  await expect(pick(page, 1, 'run')).toBeChecked()
-  expect(await rowsOf(page).innerText()).toBe(before)
+  // then question 1 has no mark and no right answer, the new row has the usual checked look,
+  // question 2 keeps its mark, the line is unchanged and no message shows
+  await expect(question(page, 1).locator(ICON)).toHaveCount(0)
+  await expect(lineOf(page, 1)).toHaveCount(0)
+  await expect(rowOf(page, 1, 'run')).toHaveCSS('border-top-color', accent)
+  await expect(legendIcon(page, 2)).toHaveCount(1)
   await expect(resultWord(page, en.studentLesson.result.wrong)).toBeVisible()
-  await expect(fieldsets(page).locator('svg')).toHaveCount(0)
   await expect(form(page).locator('[aria-invalid]')).toHaveCount(0)
   await expect(
     form(page).getByText(en.items.test.unitErrors.invalid),
   ).toHaveCount(0)
 
+  // and restoring the pick brings the mark and the line back
+  await pick(page, 1, 'table').check()
+  await expectMark(page, rowOf(page, 1, 'table'), 'wrong')
+  await expect(lineOf(page, 1)).toHaveCount(1)
+  await pick(page, 1, 'run').check()
+
   // and when Check is pressed with the PUT held, the old block is aria-busy
   const held = await hold(page, ANSWER_PUT, 'PUT')
   await send(page)
   await expect(form(page).locator('div[aria-busy="true"]')).toHaveCount(1)
-  expect(await rowsOf(page).innerText()).toBe(before)
+  await expect(legendIcon(page, 2)).toHaveCount(1)
   held.release()
   await held.stop()
 
-  // then the rows follow the new answer
-  await expect(rows.nth(0)).toContainText('Your answer: run')
-  await expect(rows.nth(0)).toHaveText(/^Correct/)
-  expect(await rowsOf(page).innerText()).not.toBe(before)
+  // then the marks follow the new answer
+  await expectMark(page, rowOf(page, 1, 'run'), 'correct')
+  await expect(lineOf(page, 1)).toHaveCount(0)
   await expect(form(page).locator('div[aria-busy="true"]')).toHaveCount(0)
   await expect(resultWord(page, en.studentLesson.result.wrong)).toBeVisible()
 })
@@ -1130,12 +1274,14 @@ test('[web-item-test/R6-S6] A reload shows the stored picks and the result, and 
   expect(
     (await form(page).locator('[role="status"]').allInnerTexts()).join(''),
   ).toBe('')
-  // and the result block is as stored
+  // and the result block is as stored, the questions marked with no list
   await expect(resultWord(page, en.studentLesson.result.wrong)).toBeVisible()
-  await expect(rowsOf(page).getByRole('listitem')).toHaveCount(3)
-  await expect(rowsOf(page).getByRole('listitem').nth(0)).toContainText(
-    'Your answer: blue',
-  )
+  await expect(rowsOf(page)).toHaveCount(0)
+  await expectMark(page, rowOf(page, 1, 'blue'), 'wrong')
+  await expect(lineOf(page, 1)).toHaveText('Right answer: run')
+  await expect(legendIcon(page, 2)).toHaveCount(1)
+  await expect(legendIcon(page, 3)).toHaveCount(1)
+  await expect(markIcons(page)).toHaveCount(3)
   // and the View is editable
   await pick(page, 1, 'run').check()
   await expect(pick(page, 1, 'run')).toBeChecked()
@@ -1182,6 +1328,10 @@ for (const lang of ['en', 'ru'] as const) {
     ).boundingBox())!
     expect(noteBox.y).toBeLessThan(lineBox.y)
     await expect(rowsOf(page, lang)).toHaveCount(0)
+    await expect(markIcons(page)).toHaveCount(0)
+    await expect(
+      form(page).getByText(/Right answer|Правильный ответ/),
+    ).toHaveCount(0)
 
     // and the picks that still exist are checked, the dropped ones leave nothing in their place
     await expect(pick(page, 2, w.red)).toBeChecked()
@@ -1307,18 +1457,23 @@ for (const width of sizes) {
       }
     })
 
-    test(`[web-item-test/R6-S8] The rows fit ${width} px with 25 questions (${lang})`, async ({
+    test(`[web-item-test/R6-S8] The marks fit ${width} px with 25 questions (${lang})`, async ({
       page,
       playwright,
       baseURL,
     }) => {
       test.setTimeout(120_000)
-      // given a wrong result of 25 questions of 100-letter options
+      // given a wrong result of 25 questions of 100-letter options, every second one with
+      // several answers
+      const payload = longItem(false)
+      payload.questions.forEach((one, at) => {
+        one.multiple = at % 2 === 1
+      })
       const seeded = await seed(
         page,
         playwright,
         baseURL,
-        [testItem(longItem(false))],
+        [testItem(payload)],
         { width },
       )
       await putAnswer(
@@ -1335,16 +1490,55 @@ for (const width of sizes) {
       await expect(resultWord(page, t.studentLesson.result.wrong)).toBeVisible()
       await settle(page)
 
-      // then the rows are one column, the texts wrap and are never clamped
-      const list = rowsOf(page, lang)
-      const rows = list.getByRole('listitem')
+      // then every question is marked, a marked row's text wraps beside its icon, and the
+      // legends, their icons and the right-answer lines stay inside the column, unclamped
+      await expect(markIcons(page)).toHaveCount(25)
+      const geometry = await fieldsets(page).evaluateAll((nodes) =>
+        nodes.map((node) => {
+          const own = node.getBoundingClientRect()
+          const icon = node
+            .querySelector('[aria-hidden="true"] > svg')!
+            .getBoundingClientRect()
+          const row = node.querySelector('label:has(svg)')
+          const texts = [
+            node.querySelector('legend')!,
+            node.querySelector('[id] > span[lang] + span[lang]')!,
+          ]
+          return {
+            iconInside: icon.left >= own.left && icon.right <= own.right + 0.5,
+            textRight:
+              row?.querySelector('span')!.getBoundingClientRect().right ?? 0,
+            iconLeft: row ? icon.left : 1,
+            clipped: texts.some((text) => text.scrollWidth > text.clientWidth),
+          }
+        }),
+      )
+      for (const one of geometry) {
+        expect(one.iconInside).toBe(true)
+        expect(one.clipped).toBe(false)
+        expect(one.textRight).toBeLessThanOrEqual(one.iconLeft)
+      }
+      await expectNoSideScroll(page, `${width} ${lang}`)
+
+      // and Check is full width
+      const formBox = (await form(page).boundingBox())!
+      const sendBox = (await sendButton(page, lang).boundingBox())!
+      expect(Math.abs(sendBox.width - formBox.width)).toBeLessThanOrEqual(1)
+
+      // and the rows of the teacher's results page wrap at 360, with no side scroll
+      if (width !== 360) return
+      const rows = await openTeacherResults(page, seeded, lang)
       await expect(rows).toHaveCount(25)
-      const geometry = await list.evaluate((ol) => {
+      const word = (await page
+        .locator('p > span')
+        .filter({ hasText: new RegExp(`^${t.studentLesson.result.wrong}$`) })
+        .first()
+        .boundingBox())!
+      const list = page.getByRole('list', {
+        name: t.items.test.result.perQuestion,
+      })
+      const teacher = await list.evaluate((ol) => {
         const own = ol.getBoundingClientRect()
-        const line = ol.previousElementSibling!
-        const range = document.createRange()
-        range.selectNodeContents(line.querySelector('span')!)
-        const word = range.getClientRects()[0].x
         const lines: { x: number; clipped: boolean }[] = []
         const rowsBox: { x: number; right: number }[] = []
         for (const row of ol.querySelectorAll(':scope > li')) {
@@ -1361,16 +1555,16 @@ for (const width of sizes) {
             })
           }
         }
-        return { own: { x: own.x, right: own.right }, word, lines, rowsBox }
+        return { own: { x: own.x, right: own.right }, lines, rowsBox }
       })
-      expect(geometry.lines).toHaveLength(75)
-      for (const row of geometry.rowsBox) {
-        expect(row.x).toBe(geometry.own.x)
-        expect(row.right).toBeLessThanOrEqual(geometry.own.right + 0.5)
+      expect(teacher.lines).toHaveLength(75)
+      for (const row of teacher.rowsBox) {
+        expect(row.x).toBe(teacher.own.x)
+        expect(row.right).toBeLessThanOrEqual(teacher.own.right + 0.5)
       }
-      for (const line of geometry.lines) {
+      for (const line of teacher.lines) {
         // the text of a row starts under the result word, and nothing is clipped
-        expect(Math.abs(line.x - geometry.word)).toBeLessThanOrEqual(1)
+        expect(Math.abs(line.x - word.x)).toBeLessThanOrEqual(1)
         expect(line.clipped).toBe(false)
       }
       await expect(rows.first().locator('div > div')).toHaveCSS(
@@ -1381,15 +1575,80 @@ for (const width of sizes) {
         'overflow-wrap',
         'anywhere',
       )
-      await expectNoSideScroll(page, `${width} ${lang}`)
-
-      // and Check is full width
-      const formBox = (await form(page).boundingBox())!
-      const sendBox = (await sendButton(page, lang).boundingBox())!
-      expect(Math.abs(sendBox.width - formBox.width)).toBeLessThanOrEqual(1)
+      await expectNoSideScroll(page, `teacher ${width} ${lang}`)
     })
   }
 }
+
+// ---- R6-S10: where the mark and its description sit ----
+
+test('[web-item-test/R6-S10] The mark is described at the legend or the checked radio, follows the picks and stays readable when locked', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  // given question 1 answered with no pick, question 2 (several) and question 3 wrong
+  const seeded = await seed(page, playwright, baseURL, [testItem(itemOf())])
+  await putAnswer(page, seeded, 0, [[], [0], [1]])
+  await openLesson(page, seeded)
+  const { result } = en.studentLesson
+  const line = (answer: string) =>
+    `${result.wrong} ${sentence(en.items.test.result.rightAnswer, answer)}`
+
+  // then each mark is described where it stands
+  await expect(question(page, 1)).toHaveAccessibleDescription(
+    `${en.items.test.view.hintOne} ${line('run')}`,
+  )
+  await expect(question(page, 2)).toHaveAccessibleDescription(
+    `${en.items.test.view.hintMany} ${line('red and blue')}`,
+  )
+  await expect(pick(page, 3, 'bye')).toHaveAccessibleDescription(
+    `${result.wrong} ${en.items.test.result.rightAnswerNone}`,
+  )
+  await expect(form(page).locator('[aria-invalid]')).toHaveCount(0)
+  await expect(markIcons(page)).toHaveCount(3)
+
+  // and a pick removes the mark of question 1 and Clear choice brings it back
+  await pick(page, 1, 'table').check()
+  await expect(question(page, 1).locator(ICON)).toHaveCount(0)
+  await clearButton(page, 1).click()
+  await expect(legendIcon(page, 1)).toHaveCount(1)
+
+  // and unchecking and checking the same option again brings the mark of question 2 back
+  await pick(page, 2, 'red').uncheck()
+  await expect(legendIcon(page, 2)).toHaveCount(0)
+  await expect(lineOf(page, 2)).toHaveCount(0)
+  await pick(page, 2, 'red').check()
+  await expect(legendIcon(page, 2)).toHaveCount(1)
+  await expect(lineOf(page, 2)).toHaveCount(1)
+
+  // and locked, the rows are dimmed whole and keep their mark, the legend icons and the
+  // right answers are not dimmed
+  await lockAnswers(page)
+  await page.reload()
+  await expect(form(page).getByText(en.studentLesson.locked)).toBeVisible()
+  const opacity = await tokenOf(page, 'opacity', '--opacity-disabled')
+  for (const row of await fieldsets(page).locator('label').all()) {
+    await expect(row).toHaveCSS('opacity', opacity)
+  }
+  await expectMark(page, rowOf(page, 3, 'bye'), 'wrong')
+  for (const element of [
+    legendIcon(page, 1),
+    legendIcon(page, 2),
+    lineOf(page, 1),
+    lineOf(page, 2),
+  ]) {
+    expect(
+      await element.evaluate((node) => {
+        let dim = 1
+        for (let at: Element | null = node; at; at = at.parentElement) {
+          dim *= Number(getComputedStyle(at).opacity)
+        }
+        return dim
+      }),
+    ).toBe(1)
+  }
+})
 
 // ---- R6-S9: the teacher's results page ----
 
