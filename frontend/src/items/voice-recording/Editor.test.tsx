@@ -636,6 +636,7 @@ test('[web-item-voice-recording/R1-S6] The path payload adds the banner with foc
   touch()
   await press()
   await waitFor(() => expect(marked()).toEqual(['prompt']))
+  await waitFor(() => expect(banner()).not.toBeNull())
   expect(banner()!.textContent).toBe(en.errors.VALIDATION_FAILED)
 })
 
@@ -739,6 +740,7 @@ test('[web-content-items/R7-S19] The Editor receives the errors at its three pay
   expect(messageOf(reading())).toContain(
     'The text to read aloud is longer than',
   )
+  await waitFor(() => expect(banner()).not.toBeNull())
   expect(banner()!.textContent).toBe(en.errors.VALIDATION_FAILED)
   await waitFor(() => expect(document.activeElement).toBe(reading()))
 })
