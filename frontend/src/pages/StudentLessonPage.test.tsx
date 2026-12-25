@@ -4693,53 +4693,80 @@ test('[web-student-content/R6-S4] The comment shows for every result and when th
   )
 })
 
-test('[web-student-content/R6-S8] A new send removes the verdict and the comment', async () => {
-  // given a checked answer with a comment, a held PUT, then an unchecked re-read
-  const held = pending()
-  let reads = 0
-  backend(lesson, {
-    [ANSWERS]: () => {
-      reads += 1
-      return Response.json([
-        reads === 1
-          ? entryOf('i3', {
-              answer: ['a', 'b'],
-              checkedAt: CHECKED,
-              comment: 'Look again',
-              commentedAt: COMMENTED,
-            })
-          : entryOf('i3', {
-              result: 'unchecked',
-              answer: ['a', 'b'],
-              marks: [null, null],
-              checkedAt: null,
-              comment: null,
-              commentedAt: null,
-            }),
-      ])
-    },
-    [PUT_I3]: () => held.promise as unknown as Response,
-  })
-  const { container } = open()
-  await ready()
-  const form = forms(container)[1]
-  expect(within(form).getByText('Look again')).toBeTruthy()
+test.each([['with', true] as const, ['without', false] as const])(
+  '[web-student-content/R6-S8] A new send removes the verdict and the comment, %s an earlier check',
+  async (_, kept) => {
+    // given a checked answer with a comment, a held PUT, then an unchecked re-read
+    const held = pending()
+    let reads = 0
+    backend(lesson, {
+      [ANSWERS]: () => {
+        reads += 1
+        return Response.json([
+          reads === 1
+            ? entryOf('i3', {
+                answer: ['a', 'b'],
+                checkedAt: CHECKED,
+                comment: 'Look again',
+                commentedAt: COMMENTED,
+              })
+            : entryOf('i3', {
+                result: 'unchecked',
+                answer: ['a', 'b'],
+                marks: [null, null],
+                checkedAt: null,
+                comment: null,
+                commentedAt: null,
+                previous: kept
+                  ? {
+                      result: 'wrong',
+                      checkedAt: CHECKED,
+                      comment: 'Look again',
+                      commentedAt: COMMENTED,
+                      answerSubmittedAt: '2026-01-01T00:00:00Z',
+                    }
+                  : null,
+              }),
+        ])
+      },
+      [PUT_I3]: () => held.promise as unknown as Response,
+    })
+    const { container } = open()
+    await ready()
+    const form = forms(container)[1]
+    expect(within(form).getByText('Look again')).toBeTruthy()
 
-  // when the student sends
-  fireEvent.click(sendButtons()[1])
-  await waitFor(() => expect(screen.getByText('Checking…')).toBeTruthy())
+    // when the student sends
+    fireEvent.click(sendButtons()[1])
+    await waitFor(() => expect(screen.getByText('Checking…')).toBeTruthy())
 
-  // then during the request the old block stays with aria-busy
-  expect(resultBlock(form).getAttribute('aria-busy')).toBe('true')
-  expect(within(form).getByText('Look again')).toBeTruthy()
+    // then during the request the old block stays with aria-busy
+    expect(resultBlock(form).getAttribute('aria-busy')).toBe('true')
+    expect(within(form).getByText('Look again')).toBeTruthy()
 
-  // and after the re-read: the waiting line alone
-  held.finish(Response.json({ itemId: 'i3', result: 'unchecked' }))
-  await waitFor(() => expect(screen.queryByText('Checking…')).toBeNull())
-  expect(resultBlock(form).textContent).toBe(en.studentLesson.result.unchecked)
-  expect(within(form).queryByText(/Checked by your teacher/)).toBeNull()
-  expect(within(form).queryByText('Look again')).toBeNull()
-})
+    // and after the re-read: the waiting line alone
+    held.finish(Response.json({ itemId: 'i3', result: 'unchecked' }))
+    await waitFor(() => expect(screen.queryByText('Checking…')).toBeNull())
+    expect(within(form).queryByText(/Checked by your teacher/)).toBeNull()
+    expect(within(form).queryByText(/Comment from your teacher/)).toBeNull()
+    const after = [...resultBlock(form).children]
+    expect(after[0].textContent).toBe(en.studentLesson.result.unchecked)
+    if (!kept) {
+      expect(after).toHaveLength(1)
+      expect(within(form).queryByText('Look again')).toBeNull()
+      return
+    }
+    // and the old verdict and comment stand in the earlier check, and only there
+    const group = within(form).getByRole('group', {
+      name: en.earlierCheck.titleStudent,
+    })
+    expect(after.slice(1)).toEqual([group])
+    expect(within(group).getByText(en.studentLesson.result.wrong)).toBeTruthy()
+    expect(within(form).getAllByText('Look again')).toEqual([
+      within(group).getByText('Look again'),
+    ])
+  },
+)
 
 test('[web-student-content/R6-S8] A failed re-read shows the partial result with no stale verdict or box', async () => {
   // given a checked answer with a comment, a 200 and a failing re-read
@@ -4754,6 +4781,13 @@ test('[web-student-content/R6-S8] A failed re-read shows the partial result with
               checkedAt: CHECKED,
               comment: 'Look again',
               commentedAt: COMMENTED,
+              previous: {
+                result: 'wrong',
+                checkedAt: CHECKED,
+                comment: 'Older',
+                commentedAt: COMMENTED,
+                answerSubmittedAt: '2025-12-01T00:00:00Z',
+              },
             }),
           ])
         : failing()
@@ -4772,6 +4806,9 @@ test('[web-student-content/R6-S8] A failed re-read shows the partial result with
   expect(within(form).getByText(en.studentLesson.result.correct)).toBeTruthy()
   expect(within(form).queryByText(/Checked by your teacher/)).toBeNull()
   expect(within(form).queryByText('Look again')).toBeNull()
+  // and no earlier check
+  expect(within(form).queryByRole('group')).toBeNull()
+  expect(within(form).queryByText('Older')).toBeNull()
 })
 
 test('[web-student-content/R7-S1] The verdict and the comment read in Russian', async () => {

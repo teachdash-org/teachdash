@@ -18,6 +18,7 @@ import { RestartDialog } from './RestartDialog'
 import styles from './AnswerFrame.module.css'
 import { Button } from './Button'
 import { ButtonRow } from './ButtonRow'
+import { EarlierCheck } from './EarlierCheck'
 import { ErrorWithRetry } from './ErrorWithRetry'
 import { ItemBoundary } from './ItemBoundary'
 import { LiveStatus } from './LiveStatus'
@@ -579,6 +580,7 @@ export function AnswerFrame({
             comment={shown.comment}
             commentedAt={shown.commentedAt}
           />
+          <EarlierCheck previous={shown.previous} audience="student" />
         </div>
       ) : null}
       {shown &&
