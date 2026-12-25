@@ -29,11 +29,11 @@ The student's dictionary page SHALL offer "Import", a dialog that sends a course
 
 #### Scenario: web-vocabulary/R10-S4 Over a limit the counter is an error and Import is disabled
 - **GIVEN** the open dialog
-- **WHEN** the student enters 300 non-blank lines and then 301, and in a second run 60,000 characters and then 60,001, and then more, and then removes the excess
+- **WHEN** the student enters 300 non-blank lines and then 301, and in a second run 60,000 characters and then 60,001, and then more, then removes the excess and then goes over again
 - **THEN** at 300 lines and at 60,000 characters "Import" is enabled and the counter is a muted line
 - **AND** at 301 or 60,001 the counter is the field's error, with the same figures and "Import fewer lines at once.", the text area has `aria-invalid="true"` and is described by it, and "Import" is disabled
-- **AND** the dialog's status region gets that text once, when the limit is crossed, and not again while the text stays over it
-- **AND** back within the limits the error is gone and "Import" is enabled
+- **AND** the dialog's over-limit status region, separate from the banner's, gets that text once, when the limit is crossed, and not again while the text stays over it
+- **AND** back within the limits the error is gone, "Import" is enabled and that region is emptied, so the second crossing gets the text again
 
 #### Scenario: web-vocabulary/R10-S5 The text is sent as pasted and once
 - **GIVEN** the dialog with a text that has leading and trailing spaces, tabs, blank lines and lines with and without a dash, and the response held
@@ -58,7 +58,7 @@ The student's dictionary page SHALL offer "Import", a dialog that sends a course
 - **GIVEN** the text "apple - яблоко", a blank line, "pear -груша", a blank line, "plum - слива", "  fig - "
 - **WHEN** the answer is 200 with 2 added and lines 3 and 6 rejected
 - **THEN** the dialog stays, a neutral status banner above the text area reads "2 words added, 2 lines not imported.", and the text area holds exactly "pear -груша" and "  fig - " with `aria-invalid="true"`
-- **AND** under the counter a list has one item per rejected line, in order: "Line 3: …" quoting “pear -груша” and "Line 6: …" quoting “  fig - ”
+- **AND** under the counter a list has one item per rejected line, in order, each one string of number, reason and quoted line: "Line 3: … “pear -груша”" and "Line 6: … “  fig - ”"
 - **AND** focus is on the text area, which is described by the banner and the list, the list of words is read again for the same view, and the page shows no message
 
 #### Scenario: web-vocabulary/R10-S9 Each reason is said in plain words
@@ -97,7 +97,8 @@ The student's dictionary page SHALL offer "Import", a dialog that sends a course
 - **GIVEN** the filled dialog, in separate runs: a 400 on `text` with `TOO_LONG`, with `INVALID_FORMAT` and with `REQUIRED`; and two suitable courses with none chosen and a 400 on `courseId` with `REQUIRED`
 - **WHEN** the student presses "Import"
 - **THEN** in the last run the request has no `courseId`, and "Course" shows "Choose a course." and has focus
-- **AND** `TOO_LONG` shows the counter as the field's error, as in R10-S4, and the other two codes show under the text area "This value is not valid. Check it." and "Fill this in.", each with focus on the text area
+- **AND** `TOO_LONG` shows the counter with "Import fewer lines at once." as the field's error, and the other two codes show under the text area "This value is not valid. Check it." and "Fill this in.", each with focus on the text area
+- **AND** after `TOO_LONG` "Import" stays enabled, and editing the text brings back the muted counter unless the browser's own count is over a limit, as in R10-S4
 - **AND** the field has `aria-invalid="true"` with the message as its description, there is no form-level alert, the text stays, and editing the field removes its error
 
 #### Scenario: web-vocabulary/R10-S15 The course is no longer available
@@ -114,6 +115,8 @@ The student's dictionary page SHALL offer "Import", a dialog that sends a course
 - **THEN** the translated error alert of the failure (generic for the network error and the bad 200, the server error text for the others) stands above the buttons, the text and the choice stay and focus is on the primary button
 - **AND** after the network error and the 500 that button reads "Try again", also after the text is edited, and pressing it sends the request again, reading "Importing…" meanwhile
 - **AND** after the 403 and the bad 200 it reads "Import"
+- **AND** no list read follows any of these failures
+- **AND** after the bad 200, pressing "Import" again sends the request again, and its valid report reads the list
 
 #### Scenario: web-vocabulary/R10-S17 The list is slow or fails to load after an import
 - **GIVEN** an import with nothing rejected, over a list with rows on page 1, over page 2 and over an empty dictionary, and a partial one over a list with rows, with the list request that follows held
@@ -129,9 +132,10 @@ The student's dictionary page SHALL offer "Import", a dialog that sends a course
 
 #### Scenario: web-vocabulary/R10-S19 The import reads in Russian
 - **GIVEN** the UI language is `ru`, a suitable course with target `en` and a student with native language `ru`
-- **WHEN** the student opens the dialog, enters "apple - яблоко", then goes over the limit, comes back, gets a network error, then 409 `VOCABULARY_LIMIT_REACHED`, and then a success
+- **WHEN** the student opens the dialog, enters "apple - яблоко", then goes over the limit, comes back, gets a network error, then 409 `TRANSLATION_NOT_APPLICABLE` with the course still suitable, then 409 `VOCABULARY_LIMIT_REACHED`, and then a success
 - **THEN** the page button reads «Импортировать», the dialog «Импорт слов», «Курс», «Английский – Русский», «Слова», «По одному слову в строке: слово — перевод. Тире с пробелами вокруг или табуляция.», «Отмена» and «Импортировать», and the counter «Строк: 1 из 300. Символов: 14 из 60 000.»
 - **AND** over the limit the error ends «Импортируйте меньше строк за раз.», the busy button reads «Импорт…», and after the network error «Повторить попытку»
+- **AND** the 409 pair alert reads «Ничего не добавлено. Для этого курса нельзя добавлять слова: изучаемый язык должен отличаться от родного.»
 - **AND** the limit alert reads «Ничего не добавлено: с этими словами словарь превысил бы лимит. Импортируйте меньше строк или удалите слова.» and the success message «Добавлено 1 слово. Ищите в разделе «Другие слова».»
 
 ### Requirement: R11 A teacher imports words, on any screen and by keyboard
@@ -178,10 +182,11 @@ The teacher's page of a student's dictionary SHALL offer the import of R10 over 
 
 #### Scenario: web-vocabulary/R11-S7 The dialog is named, announced and used by keyboard
 - **GIVEN** a dictionary page at 1280, and two answers in turn with the same counts and one rejected line
-- **WHEN** the person opens "Import" with Enter, moves with Tab and Shift+Tab, presses Enter in the text area, and imports twice by keyboard
+- **WHEN** the person opens "Import" with Enter, moves with Tab and Shift+Tab while the text area is empty, types a line, moves with Tab again, presses Enter in the text area, and imports twice by keyboard
 - **THEN** the dialog is named "Import words", and the text area is named "Words" and described by the hint and the counter
-- **AND** Shift+Tab from "Course" reaches the close button, and Tab goes from "Course" to the text area, "Cancel" and "Import"; Enter in the text area adds a line and sends nothing
-- **AND** a status region is in the dialog before the first answer, is empty while each request runs and gets the counts of each answer, also when they repeat
+- **AND** Shift+Tab from "Course" reaches the close button; with the text area empty Tab goes from "Course" to the text area and ends on "Cancel", and with a line in it Tab goes from "Course" to the text area, "Cancel" and "Import"
+- **AND** Enter in the text area adds a line and sends nothing
+- **AND** the banner's status region is in the dialog before the first answer, is empty while each request runs and gets the counts of each answer, also when they repeat
 
 ## MODIFIED Requirements
 
