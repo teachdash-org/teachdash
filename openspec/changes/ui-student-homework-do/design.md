@@ -54,6 +54,8 @@ So only a 404 of the homework itself gives "This homework is not available"; one
 
 A save in flight stays unsaved until the 200 (D3).
 
+**Right answer (D31).** `main`'s rule of the shared frame (web-student-content R4-S21) holds here too: no "Save" while the stored answer is right and unchanged; an edit or "Answer again" brings it back, also on a "To redo" item. `sameAnswer` is the only comparison.
+
 ### Item state
 
 The page holds, per item, whether an answer is saved and its `submittedAt`: the last read, overridden by the `onSaved` and `onStoredChange` made since that read **started**, so a read that began before a save or a restart finished does not undo it. In this order:
@@ -89,6 +91,8 @@ Focus, when a re-read removes the focused control: the page read-only, to the st
 ### Layout
 
 One DOM for both layouts: items, bar, then the panel. CSS container queries on `main` place the panel beside from 59rem (`--side-panel-now`); the elements that read it are not `main` itself. Below that the panel follows the text with its disclosure. Rendering one of two trees would remount the frames and lose a recording. The bar reserves `scroll-padding-bottom` with the effect of `SelectBar`, moved into a shared hook used by both.
+
+WebKit ignores that padding when a field takes focus, so the layout also calls `keepFieldClear` (R16-S4 on phone-safari), moved unchanged from `ui/EditorPane.tsx` to its own file, under the editor's own conditions: not on a press, and not when the window gets its focus back.
 
 ### The list row
 
@@ -326,4 +330,4 @@ Full screens:
 4. Confirmation dialog with unanswered items over the page (the decision point).
 5. `/student/homework` list with links and an untitled row, plus a "before" (the look changes).
 
-Crops: panel states ("Redone" and "Not saved" among them); a closed item; bar with "Not saved"; a locked line in a `new` homework; "Saving…"; a save failure under an item; dialog with "Sending…" and with a send failure; `completed` head, comment and a "Done" item; loading; zero items; load error; 404; the open disclosure (narrow window); a list row with keyboard focus.
+Crops: panel states ("Redone" and "Not saved" among them); a closed item; bar with "Not saved"; a locked line in a `new` homework; "Saving…"; a save failure under an item; dialog with "Sending…" and with a send failure; `completed` head, comment and a "Done" item; loading; zero items; load error; 404; the open disclosure (narrow window); a list row with keyboard focus; a hovered list row; a "Redone" badge at its item; a panel link with keyboard focus.

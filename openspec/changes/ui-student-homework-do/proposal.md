@@ -91,6 +91,7 @@ Each was decided by the main agent on the engineer's delegation; [look] means th
 ### Code phase: a rule of `main` merged after the spec gate
 
 - **D31** [look] #1106 (#943) hides the submit button of the shared answer frame while the stored answer is right and unchanged (web-student-content R4-S21, "in any capability"). The homework page follows it: no "Save" on a saved right answer until it is edited or "Answer again" is used. So a returned "To redo" item whose stored answer is right stays "To redo" until then; the send is not blocked. Rejected: such an item keeps "Save" until it is saved after the return (a new frame prop, a sentence in R15, a scenario and a new spec gate). Merge conflicts in `ui/AnswerFrame.tsx` (the comparison, the lock line, the button) and `busyLabels.test.ts` kept both sides; `sameAnswer` replaces the page's own comparison. Noted on #580.
+- **D32** [routine] `keepFieldClear` moves unchanged out of `ui/EditorPane.tsx` and the homework layout uses it: on phone-safari a focused field stayed under the sticky bar (R16-S4).
 
 Findings fixed as the critic proposed (`fix-in-spec`), refining the decisions above:
 
