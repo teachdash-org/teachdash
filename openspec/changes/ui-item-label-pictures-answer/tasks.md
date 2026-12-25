@@ -64,8 +64,8 @@ Frontend only: no "Failing tests" section and no test review. Each group lands i
 - [x] 8.4 The extra shot `homework-label-pictures.png` (D18); retake other final shots only where the result changed.
 - [x] 8.5 The "Live-check items" block for the PR, LC1 to LC11.
 - [ ] 8.6 `scripts/full-build` once before the code gate request.
-- [ ] 8.7 Before the gate request, a trial merge with `origin/main`, with the unit tests of the homework page, the results page and `items/labelPictures`.
-- [ ] 8.8 A fresh `reviewer` checks the diffs of the existing tests edited (8.1, 8.2).
+- [x] 8.7 Before the gate request, a trial merge with `origin/main`, with the unit tests of the homework page, the results page and `items/labelPictures`.
+- [x] 8.8 A fresh `reviewer` checks the diffs of the existing tests edited (8.1, 8.2).
 
 ## Workflow follow-up
 
