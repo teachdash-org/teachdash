@@ -577,12 +577,12 @@ start and after every change.
 
 ### Requirement: R20 UI language switch
 
-The login, set-password, join and verify-email pages SHALL show a native UI-language select (a hidden label; "English", "Русский") in the public band (R43). `/join` and `/verify-email` SHALL show it to a signed-in person too, as they have no Profile menu; other logged-in pages SHALL offer the language only in the Profile menu (R36). The not-found page, guard states and `HomeRedirect` SHALL NOT show it. A choice SHALL apply at once with no reload or toast, be stored and set `<html lang>`.
+The login, set-password, join, verify-email and forgot-password pages SHALL show a native UI-language select (hidden label) in the public band (R43). `/join` and `/verify-email` SHALL show it to a signed-in person too, as they have no Profile menu; other logged-in pages SHALL offer the language only in the Profile menu (R36). The not-found page, guard states and `HomeRedirect` SHALL NOT show it. A choice SHALL apply at once with no reload or toast, be stored and set `<html lang>`.
 
 #### Scenario: web-client/R20-S1 The switch is on the pages that should have it
 - **GIVEN** an anonymous user, a logged-in teacher, student and admin
-- **WHEN** the routes `/login`, `/set-password`, `/join#token=abc`, `/verify-email#token=abc` (its verification request held), `/admin`, `/teacher`, `/student` and `/profile` are rendered for the users that may open them (`/join` and `/verify-email` for the anonymous user and for each logged-in role)
-- **THEN** `/login` and `/set-password` show the language select in the band at every width
+- **WHEN** the routes `/login`, `/forgot-password` (anonymous only), `/set-password`, `/join#token=abc`, `/verify-email#token=abc` (its verification request held), `/admin`, `/teacher`, `/student` and `/profile` are rendered for the users that may open them (`/join` and `/verify-email` for the anonymous user and for each logged-in role)
+- **THEN** `/login`, `/forgot-password` and `/set-password` show the language select in the band at every width
 - **AND** `/join` and `/verify-email` show the language select in the band at every width for the anonymous user and for the signed-in student, teacher and admin
 - **AND** each signed-in page other than `/join` and `/verify-email` offers the language choices in the Profile menu and has no interface language select at either width
 
@@ -592,7 +592,7 @@ The login, set-password, join and verify-email pages SHALL show a native UI-lang
 - **THEN** none of them shows the language select
 
 #### Scenario: web-client/R20-S3 The switch sits at its place on the page
-- **GIVEN** an anonymous user on `/login` and on `/set-password`, and an anonymous user and a signed-in student on `/join#token=abc` and on `/verify-email`
+- **GIVEN** an anonymous user on `/login`, on `/forgot-password` and on `/set-password`, and an anonymous user and a signed-in student on `/join#token=abc` and on `/verify-email`
 - **WHEN** the pages are rendered
 - **THEN** the select is inside the banner landmark (the band), which comes before `<main>` in the DOM; the select is outside `<main>` and outside the form
 - **AND** the select is the first tab stop, before the page title's controls and the form
@@ -886,14 +886,11 @@ operates SHALL use the control border; decorative edges SHALL use `--color-divid
 ### Requirement: R27 Button roles and states
 
 `Button` SHALL have the variants `primary`, `secondary`, `quiet`, `dangerText`, `muted`
-and `danger`, and no green variant. "Add teacher" (with its plus icon) and "Create
-teacher" SHALL be the primary variant (accent fill with `--color-on-accent` text). The
-danger variant SHALL fill with `--color-danger-action`. The row "Deactivate" button SHALL
-use `dangerText`. The confirmation dialog's "Deactivate" button SHALL use `danger`. The secondary
-variant SHALL have `--color-text` text. Every variant SHALL have hover (only under `@media (hover: hover)`), disabled and focus states, and an active state except the danger fill, made only of design tokens. The `icon` prop SHALL accept any icon of the
-shared set, and a button that leads with an icon SHALL start its padding
-`--button-icon-inset` closer to the edge than `--space-group`. A full-width variant for
-phones SHALL be used only by a submit of the public pages (R43) and "Join {teacher}".
+and `danger`, no green one, of design tokens only, with hover, disabled, focus and
+(danger fill aside) active states. "Add teacher" (with its plus icon) and
+"Create teacher" SHALL be primary, the row "Deactivate" `dangerText`, its dialog's
+"Deactivate" `danger`. The `icon` prop SHALL accept any shared icon. The full-width
+variant SHALL be used only by a submit of the public pages (R43) and "Join {teacher}".
 
 #### Scenario: web-client/R27-S1 Add teacher and Create teacher are the accent primary
 - **GIVEN** a logged-in admin on `/admin`
@@ -947,7 +944,7 @@ phones SHALL be used only by a submit of the public pages (R43) and "Join {teach
 - **GIVEN** `Button.module.css` and the TSX files under `frontend/src`, read as text
 - **WHEN** the full-width rule and its uses are read
 - **THEN** the rule is inside `@media (max-width: 63.999rem)` and makes the button fill its row, and above that width the button keeps its natural width
-- **AND** only the submit buttons of `LoginPage`, `SetPasswordPage` and `JoinPage` and the "Join {teacher}" button of `JoinPage` use it, so the files that use it are exactly `LoginPage.tsx`, `SetPasswordPage.tsx` and `JoinPage.tsx`, and the `ButtonRow` rules do not set a width
+- **AND** only the submit buttons of `LoginPage`, `SetPasswordPage`, `JoinPage` and `ForgotPasswordPage` and the "Join {teacher}" button of `JoinPage` use it, so the files that use it are exactly `LoginPage.tsx`, `SetPasswordPage.tsx`, `JoinPage.tsx` and `ForgotPasswordPage.tsx`, and the `ButtonRow` rules do not set a width
 
 ### Requirement: R28 No card shadows, shared select chevron
 
@@ -1778,7 +1775,7 @@ The page header SHALL show title and muted count left, action right, capped to l
 
 ### Requirement: R43 Public frame and form layout
 
-The login, set-password, join and verify-email pages SHALL share one public frame: a banner-landmark band above `<main>` with the wordmark and the interface language select (R20), and below it a centred `--form-width` form column that starts `--login-top-offset` under the band from 40rem and `--space-section` under it below 40rem. The band SHALL stay while `/login` shows its loading text or startup error. The form SHALL NOT be vertically centred, so a banner grows it downward only.
+The login, set-password, join, verify-email and forgot-password pages SHALL share one public frame: a banner-landmark band above `<main>` with the wordmark and the language select (R20), and below it a centred `--form-width` form column, `--login-top-offset` under the band from 40rem and `--space-section` below 40rem. The band SHALL stay while `/login` or `/forgot-password` shows its loading text or startup error. The form SHALL NOT be vertically centred, so a banner grows it downward only.
 
 #### Scenario: web-client/R43-S1 The band is a banner landmark before main with a plain wordmark
 - **GIVEN** an anonymous user on `/login` and on `/set-password` in `en` and in `ru`
@@ -1824,7 +1821,7 @@ The login, set-password, join and verify-email pages SHALL share one public fram
 #### Scenario: web-client/R43-S7 The login help line wraps without a lone last word
 - **GIVEN** `/login` at 1280 and at 360 CSS pixels in `ru`, and in `en`, and `Text.module.css` read as text
 - **WHEN** the help line under the form is rendered
-- **THEN** the shared `Text` rule has `text-wrap: pretty` and the help line's words are unchanged; in `ru` the space after each one-letter word in it is a non-breaking space (U+00A0)
+- **THEN** the shared `Text` rule has `text-wrap: pretty` and the help line shows the words of `web-auth` R10, of which the wrapping rule changes none; in `ru` the space after each one-letter word in it is a non-breaking space (U+00A0)
 - **AND** in `ru` no line of the help line ends on a one-letter word, at 1280 and at 360
 - **AND** where the browser supports it, the last line of the Russian line at 360 holds more than one word
 
@@ -1842,6 +1839,13 @@ The login, set-password, join and verify-email pages SHALL share one public fram
 - **WHEN** each state is rendered
 - **THEN** each has the band as in R43-S1 and the one heading in `<main>` is the title "Email confirmation" (Russian «Подтверждение электронной почты»), at the same offset from the band as on `/login` at the same width
 - **AND** the language select is shown, for the signed-in student too, and is the first tab stop, before the message's link or "Try again"
+- **AND** the column is `--form-width` wide and centred (R43-S3) and the document has no horizontal scrolling at 360
+
+#### Scenario: web-client/R43-S10 The forgot-password page uses the same frame and offset
+- **GIVEN** `/forgot-password` for a visitor with the form, a field error, a 429 alert, the confirmation, the loading text and the startup error, at 1280 and at 360 CSS pixels, in `en` and in `ru`
+- **WHEN** each state is rendered
+- **THEN** each has the band as in R43-S1, and in the form and confirmation states the one heading in `<main>` is the title, at the same offset from the band as on `/login` at the same width
+- **AND** the language select is shown and is the first tab stop
 - **AND** the column is `--form-width` wide and centred (R43-S3) and the document has no horizontal scrolling at 360
 
 ### Requirement: R44 Not-found page

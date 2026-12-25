@@ -29,7 +29,7 @@ Slice run: Vitest for `App`, `languageSwitch` and the copy tests, then targeted 
 
 ## Workflow follow-up
 
-- [ ] 4.1 Code review gate
-- [ ] 4.2 Archive the change in the same PR (`web-auth` R9 and R10 added; `web-auth` R1 and `web-client` R20, R27 and R43 modified)
-- [ ] 4.3 Leave the note for #586 as an issue comment (D14): the reset limits are not lifted in the dev compose
-- [ ] 4.4 Mark the PR ready for the final code owner review
+- [x] 4.1 Code review gate
+- [x] 4.2 Archive the change in the same PR (`web-auth` R9 and R10 added; `web-auth` R1 and `web-client` R20, R27 and R43 modified)
+- [x] 4.3 Leave the note for #586 as an issue comment (D14): the reset limits are not lifted in the dev compose
+- [x] 4.4 Mark the PR ready for the final code owner review
