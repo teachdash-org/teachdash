@@ -1,0 +1,440 @@
+import {
+  expect,
+  test,
+  type Page,
+  type PlaywrightWorkerArgs,
+  type Route,
+} from '@playwright/test'
+import en from '../src/i18n/en.json' with { type: 'json' }
+import ru from '../src/i18n/ru.json' with { type: 'json' }
+import { chooseLanguage, tabKey } from './accounts'
+import { csrf } from './itemSetup'
+import { settle } from './layout'
+import { pngFile } from './pictureFiles'
+import {
+  expectNoSideScroll,
+  lessonUrl,
+  notHidden,
+  seedStudent,
+  type SeedItem,
+  type Seeded,
+} from './studentSetup'
+
+// The picture labels item in the type and pick modes on the student lesson page
+// (web-item-label-pictures R5) against the real backend: a teacher builds the course through
+// the API and the page is logged in as the assigned student. The held and the refused requests
+// are stubbed with `page.route` over the real page.
+
+type Lang = 'en' | 'ru'
+const copy = (lang: Lang) => (lang === 'ru' ? ru : en)
+
+let phone = false
+// eslint-disable-next-line no-empty-pattern
+test.beforeEach(({}, testInfo) => {
+  phone = testInfo.project.name !== 'desktop-chromium'
+})
+const runWidth = () => (phone ? 360 : 1280)
+
+// An item of the type: its pictures are uploaded through the teacher's page.
+const item = (
+  mode: 'type' | 'pick',
+  labels: string[],
+  extraLabels: string[] = [],
+): SeedItem => ({
+  type: 'label-pictures',
+  payload: async (page: Page) => {
+    const pictures = []
+    for (const [at, label] of labels.entries()) {
+      const response = await page.request.post('/api/teacher/media', {
+        headers: await csrf(page),
+        multipart: { file: pngFile(`p${at}.png`) },
+      })
+      expect(response.status()).toBe(201)
+      pictures.push({
+        mediaId: ((await response.json()) as { id: string }).id,
+        label,
+      })
+    }
+    return { mode, pictures, ...(mode === 'pick' ? { extraLabels } : {}) }
+  },
+})
+
+async function seed(
+  page: Page,
+  playwright: PlaywrightWorkerArgs['playwright'],
+  baseURL: string | undefined,
+  items: SeedItem[],
+  width = runWidth(),
+) {
+  await page.setViewportSize({ width, height: 800 })
+  return seedStudent(page, playwright, baseURL, [
+    {
+      title: 'Greetings',
+      open: true,
+      parts: [{ title: 'Warm-up', items }],
+    },
+  ])
+}
+
+const form = (page: Page, at = 0) => page.locator('main form').nth(at)
+const sendButton = (page: Page, lang: Lang = 'en', at = 0) =>
+  form(page, at).getByRole('button', {
+    name: copy(lang).studentLesson.send,
+    exact: true,
+  })
+const inputs = (page: Page, at = 0) => form(page, at).getByRole('textbox')
+const selects = (page: Page, at = 0) => form(page, at).getByRole('combobox')
+const resultWord = (page: Page, text: string, at = 0) =>
+  form(page, at)
+    .locator('p > span')
+    .filter({ hasText: new RegExp(`^${text}$`) })
+
+async function openLesson(page: Page, seeded: Seeded, lang: Lang = 'en') {
+  await page.goto(lessonUrl(seeded))
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    seeded.lessons[0].title,
+  )
+  await expect(sendButton(page, lang).first()).toBeVisible()
+  await settle(page)
+}
+
+// Presses Send the way a keyboard user does (Safari does not focus a button on a click).
+async function send(page: Page, lang: Lang = 'en', at = 0, key = 'Space') {
+  await sendButton(page, lang, at).focus()
+  await page.keyboard.press(key)
+}
+
+// The bodies of the answer PUTs, in order.
+function sentBodies(page: Page) {
+  const bodies: unknown[] = []
+  page.on('request', (request) => {
+    if (request.method() === 'PUT' && request.url().endsWith('/answer')) {
+      bodies.push(request.postDataJSON())
+    }
+  })
+  return bodies
+}
+
+const ANSWER_PUT = '**/api/student/courses/*/lessons/*/items/*/answer'
+
+const cat3 = ['cat', 'dog', 'Fox']
+
+test('[web-item-label-pictures/R5-S2] Send sends one text per picture in the picture order and the result reads back, type and pick', async ({
+  page,
+  playwright,
+  baseURL,
+  browserName,
+}) => {
+  const seeded = await seed(page, playwright, baseURL, [
+    item('type', cat3),
+    item('pick', cat3, ['bird']),
+  ])
+  await openLesson(page, seeded)
+  const bodies = sentBodies(page)
+  const gets: string[] = []
+  page.on('request', (request) => {
+    if (request.method() === 'GET' && request.url().endsWith('/answers')) {
+      gets.push(request.url())
+    }
+  })
+
+  // the type item: " CAT ", "dog", "fox"; Tab visits the inputs in order, then Send
+  const boxes = inputs(page)
+  await boxes.nth(0).fill(' CAT ')
+  await boxes.nth(1).fill('dog')
+  await boxes.nth(2).fill('fox')
+  await boxes.nth(0).focus()
+  await page.keyboard.press(tabKey(browserName))
+  await expect(boxes.nth(1)).toBeFocused()
+  await page.keyboard.press(tabKey(browserName))
+  await expect(boxes.nth(2)).toBeFocused()
+  await page.keyboard.press(tabKey(browserName))
+  await expect(sendButton(page, 'en', 0)).toBeFocused()
+  await page.keyboard.press('Space')
+  await expect(
+    resultWord(page, en.studentLesson.result.correct, 0),
+  ).toBeVisible()
+  expect(bodies).toEqual([{ answer: [' CAT ', 'dog', 'fox'] }])
+  expect(gets).toHaveLength(1) // each 200 is followed by one read
+
+  // the pick item
+  const picks = selects(page, 1)
+  for (const [at, text] of cat3.entries()) {
+    await picks.nth(at).selectOption({ label: text })
+  }
+  await send(page, 'en', 1)
+  await expect(
+    resultWord(page, en.studentLesson.result.correct, 1),
+  ).toBeVisible()
+  expect(bodies).toEqual([
+    { answer: [' CAT ', 'dog', 'fox'] },
+    { answer: ['cat', 'dog', 'Fox'] },
+  ])
+
+  // a second send of the pick item with "bird" for picture 3
+  await picks.nth(2).selectOption({ label: 'bird' })
+  await send(page, 'en', 1)
+  await expect(resultWord(page, en.studentLesson.result.wrong, 1)).toBeVisible()
+  expect(bodies.at(-1)).toEqual({ answer: ['cat', 'dog', 'bird'] })
+
+  // Enter in an input submits the form as "Send" does, and focus returns to the input
+  await boxes.nth(1).focus()
+  await page.keyboard.press('Enter')
+  await expect.poll(() => bodies.length).toBe(4)
+  expect(bodies.at(-1)).toEqual({ answer: [' CAT ', 'dog', 'fox'] })
+  await expect(boxes.nth(1)).toBeFocused()
+})
+
+const refuse =
+  (body: unknown, status = 400) =>
+  async (route: Route) => {
+    if (route.request().method() !== 'PUT') return route.fallback()
+    return route.fulfill({
+      status,
+      contentType: 'application/problem+json',
+      body: JSON.stringify(body),
+    })
+  }
+
+const problem = (errors: { field: string; code: string }[]) => ({
+  status: 400,
+  code: 'VALIDATION_FAILED',
+  errors,
+})
+
+test('[web-item-label-pictures/R5-S6] A 400 at a picture is shown at that picture, a 400 at the answer is the changed-item banner', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const seeded = await seed(page, playwright, baseURL, [
+    item('type', cat3),
+    item('pick', cat3, ['bird']),
+  ])
+  await openLesson(page, seeded)
+  const bodies = sentBodies(page)
+  for (const [at, text] of ['cat', 'dog', 'Fox'].entries()) {
+    await inputs(page, 0).nth(at).fill(text)
+    await selects(page, 1).nth(at).selectOption({ label: text })
+  }
+  const invalid = en.items.labelPictures.unitErrors.invalid
+
+  // pictures 1 and 3 are not valid, in both items
+  await page.route(
+    ANSWER_PUT,
+    refuse(
+      problem([
+        { field: 'answer[0]', code: 'INVALID_FORMAT' },
+        { field: 'answer[2]', code: 'INVALID_TYPE' },
+      ]),
+    ),
+  )
+  for (const [at, controls] of [
+    [0, inputs(page, 0)],
+    [1, selects(page, 1)],
+  ] as const) {
+    await send(page, 'en', at)
+    await expect(controls.nth(0)).toHaveAttribute('aria-invalid', 'true')
+    await expect(controls.nth(2)).toHaveAttribute('aria-invalid', 'true')
+    await expect(controls.nth(1)).not.toHaveAttribute('aria-invalid', /.*/)
+    await expect(controls.nth(0)).toBeFocused()
+    await expect(form(page, at).getByText(invalid)).toHaveCount(2)
+    await expect(controls.nth(0)).toHaveCSS(
+      'border-top-color',
+      await page.evaluate(() => {
+        const probe = document.createElement('div')
+        probe.style.color = 'var(--color-danger-text)'
+        document.body.append(probe)
+        const value = getComputedStyle(probe).color
+        probe.remove()
+        return value
+      }),
+    )
+  }
+  await expect(page.getByRole('alert')).toHaveCount(0)
+
+  // a 400 at the answer alone is the banner and marks nothing
+  await page.unroute(ANSWER_PUT)
+  await page.route(
+    ANSWER_PUT,
+    refuse(problem([{ field: 'answer', code: 'TOO_SHORT' }])),
+  )
+  await send(page, 'en', 0)
+  await expect(
+    form(page, 0).getByText(en.studentLesson.answerInvalid),
+  ).toBeVisible()
+  await expect(form(page, 0).locator('[aria-invalid="true"]')).toHaveCount(0)
+  await expect(sendButton(page, 'en', 0)).toBeFocused()
+  expect(bodies).toHaveLength(3)
+})
+
+test('[web-item-label-pictures/R5-S7] While the PUT is held the controls are disabled, one PUT is sent, focus comes back to Send and to the input after Enter', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const seeded = await seed(page, playwright, baseURL, [
+    item('type', cat3),
+    item('pick', cat3, ['bird']),
+  ])
+  await openLesson(page, seeded)
+  const bodies = sentBodies(page)
+  for (const [at, text] of cat3.entries()) {
+    await inputs(page, 0).nth(at).fill(text)
+    await selects(page, 1).nth(at).selectOption({ label: text })
+  }
+  let release: () => void = () => undefined
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route(ANSWER_PUT, async (route) => {
+    if (route.request().method() !== 'PUT') return route.fallback()
+    await gate
+    return route.continue()
+  })
+  const disabledOpacity = await page.evaluate(() => {
+    const probe = document.createElement('div')
+    probe.style.opacity = 'var(--opacity-disabled)'
+    document.body.append(probe)
+    const value = getComputedStyle(probe).opacity
+    probe.remove()
+    return value
+  })
+
+  // Send in the pick item, then Enter in the input of picture 2 of the type item
+  await send(page, 'en', 1)
+  await expect(selects(page, 1).nth(0)).toBeDisabled()
+  for (const control of await selects(page, 1).all()) {
+    await expect(control).toBeDisabled()
+    await expect(control).toHaveCSS('cursor', 'not-allowed')
+  }
+  await expect(selects(page, 1).nth(0)).toHaveCSS('opacity', disabledOpacity)
+  await expect(selects(page, 1).nth(1).locator('option:checked')).toHaveText(
+    'dog',
+  )
+  await expect(
+    form(page, 1).getByRole('button', { name: /^Send/ }),
+  ).toContainText(en.studentLesson.sending)
+  // one PUT only, held
+  expect(bodies).toEqual([{ answer: ['cat', 'dog', 'Fox'] }])
+  release()
+  await expect(selects(page, 1).nth(0)).toBeEnabled()
+  await expect(sendButton(page, 'en', 1)).toBeFocused()
+  expect(bodies).toEqual([{ answer: ['cat', 'dog', 'Fox'] }])
+
+  // Enter in the second input: disabled while held, enabled again with focus back on it
+  await page.unroute(ANSWER_PUT)
+  let release2: () => void = () => undefined
+  const gate2 = new Promise<void>((resolve) => {
+    release2 = resolve
+  })
+  await page.route(ANSWER_PUT, async (route) => {
+    if (route.request().method() !== 'PUT') return route.fallback()
+    await gate2
+    return route.continue()
+  })
+  await inputs(page, 0).nth(1).focus()
+  await page.keyboard.press('Enter')
+  for (const control of await inputs(page, 0).all()) {
+    await expect(control).toBeDisabled()
+  }
+  await expect(inputs(page, 0).nth(1)).toHaveValue('dog')
+  release2()
+  await expect(inputs(page, 0).nth(1)).toBeEnabled()
+  await expect(inputs(page, 0).nth(1)).toBeFocused()
+  expect(bodies).toHaveLength(2)
+})
+
+// 12 pictures with labels of 100 letters, one with no space.
+const longLabels = Array.from({ length: 12 }, (_, at) =>
+  at === 4 ? 'q'.repeat(100) : `${at} ${'lorem '.repeat(20)}`.slice(0, 100),
+)
+
+for (const width of [360, 320]) {
+  for (const lang of ['en', 'ru'] as const) {
+    test(`[web-item-label-pictures/R5-S9] The messages and Send fit a phone at ${width} px in ${lang}`, async ({
+      page,
+      playwright,
+      baseURL,
+    }) => {
+      const seeded = await seed(
+        page,
+        playwright,
+        baseURL,
+        [item('type', longLabels), item('pick', longLabels)],
+        width,
+      )
+      if (lang === 'ru') await chooseLanguage(page, 'ru')
+      await openLesson(page, seeded, lang)
+      const t = copy(lang)
+      // a text of 101 letters in the first box of the type item, nothing else
+      await inputs(page, 0).nth(0).fill('a'.repeat(101))
+
+      for (const at of [0, 1]) {
+        await send(page, lang, at)
+        const marked = form(page, at).locator('[aria-invalid="true"]')
+        await expect(marked).toHaveCount(12)
+        // the messages stand under their pictures, wrap and are not clipped
+        const messages = form(page, at).locator('p[id$="-error"]')
+        await expect(messages).toHaveCount(12)
+        const fit = await messages.evaluateAll((nodes) =>
+          nodes.map((node) => {
+            const box = node.getBoundingClientRect()
+            return {
+              left: box.left,
+              right: box.right,
+              clipped: node.scrollWidth > node.clientWidth,
+              wrap: getComputedStyle(node).overflowWrap,
+            }
+          }),
+        )
+        for (const line of fit) {
+          expect(line.right).toBeLessThanOrEqual(width)
+          expect(line.left).toBeGreaterThanOrEqual(0)
+          expect(line.clipped).toBe(false)
+          expect(line.wrap).toBe('anywhere')
+        }
+        await expectNoSideScroll(page, `${width} ${lang} item ${at}`)
+        // the pictures stand in one column
+        const lefts = await form(page, at)
+          .locator('li img')
+          .evaluateAll((nodes) =>
+            nodes.map((node) => Math.round(node.getBoundingClientRect().left)),
+          )
+        expect(new Set(lefts).size).toBe(1)
+
+        // focus is on the first marked control, clear of the tab bar, its ring clear of the
+        // message
+        const first = marked.first()
+        await expect(first).toBeFocused()
+        await expect.poll(() => notHidden(first)).toBe(true)
+        const bar = (await page
+          .getByRole('navigation', { name: t.rail.label })
+          .boundingBox())!
+        const firstBox = (await first.boundingBox())!
+        expect(firstBox.y + firstBox.height / 2).toBeLessThanOrEqual(bar.y)
+        const ring = await first.evaluate((el) => {
+          const style = getComputedStyle(el)
+          return (
+            parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset)
+          )
+        })
+        const messageBox = (await messages.first().boundingBox())!
+        expect(firstBox.y + firstBox.height + ring).toBeLessThanOrEqual(
+          messageBox.y + 0.5,
+        )
+
+        // and Send is full width and not hidden when focused
+        const button = sendButton(page, lang, at)
+        await button.focus()
+        await expect.poll(() => notHidden(button)).toBe(true)
+        const sendBox = (await button.boundingBox())!
+        expect(sendBox.width).toBeCloseTo(
+          (await form(page, at).boundingBox())!.width,
+          0,
+        )
+        expect(sendBox.y + sendBox.height).toBeLessThanOrEqual(bar.y + 1)
+      }
+    })
+  }
+}

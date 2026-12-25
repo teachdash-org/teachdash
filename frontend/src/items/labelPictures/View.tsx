@@ -1,4 +1,5 @@
 import {
+  useEffect,
   useId,
   useLayoutEffect,
   useRef,
@@ -15,7 +16,8 @@ import { PlainText } from '../PlainText'
 import type { ViewProps } from '../registry'
 import { nextStatus } from '../reorder/status'
 import { PictureFrame } from './PictureFrame'
-import type { Answer } from './answer'
+import { unitMessage } from './answerMessages'
+import { fit, fits, type Answer } from './answer'
 import type { LabelPicturesContent } from './project'
 import styles from './View.module.css'
 
@@ -30,9 +32,19 @@ type Target = { part: 'bank' | 'picture'; at: number; pointer: boolean }
 // sent, and they start again when the mode, the pictures or the labels change. In the drag mode
 // a label is picked from the list and put on a picture; a label is known by its index in the
 // received list, so equal texts stay apart, and is used once (R4).
+//
+// With `onAnswer` the type and pick modes are controlled by the answer frame (R5): the View shows
+// `fit(answer)`, keeps no copy of it, reports the whole fitted array on every change, and when
+// it mounts or the picture count or the pool's set of texts changes while `answer` does not
+// fit. `disabled` is native; `errors` mark pictures, a mark leaving when its picture's value
+// changes (once for each `errors` object). The drag mode is controlled in a later slice.
 export function LabelPicturesView({
   content,
   lang,
+  answer: given,
+  onAnswer,
+  disabled,
+  errors,
 }: ViewProps<LabelPicturesContent, Answer>) {
   const { t, i18n } = useTranslation()
   const ui = i18n.resolvedLanguage ?? i18n.language
@@ -60,6 +72,72 @@ export function LabelPicturesView({
   const bankId = useId()
   const nodes = useRef(new Map<string, HTMLButtonElement>())
   const target = useRef<Target | null>(null)
+
+  // The controlled mode (type and pick): the shown value is `fit(answer)`.
+  const controlled = onAnswer !== undefined && content.mode !== 'drag'
+  const count = content.pictures.length
+  const shown: Answer = controlled ? fit(given, content) : []
+  // The pool as a set of texts: a reorder of the same texts reports nothing.
+  const poolSet =
+    content.mode === 'pick' ? JSON.stringify([...new Set(labels)].sort()) : ''
+  const latest = useRef({ answer: given, onAnswer, content })
+  useEffect(() => {
+    latest.current = { answer: given, onAnswer, content }
+  })
+  // The fitted array is reported when the View mounts and when the picture count or the pool's
+  // set of texts changes, only when `answer` does not already fit (R5-S1), so a first Send never
+  // posts a missing or a longer array.
+  useEffect(() => {
+    const { answer, onAnswer: report, content: now } = latest.current
+    if (controlled && report && !fits(answer, now)) report(fit(answer, now))
+  }, [controlled, count, poolSet])
+
+  // The pictures whose value changed since `errors` last changed (their marks are hidden), and
+  // the values they were compared with. Reset in the render that receives a new `errors`
+  // identity, never in an effect: the frame's focus effect reads the marked inputs in the commit
+  // that applies the errors (D7).
+  const [record, setRecord] = useState<{
+    errors: typeof errors
+    values: Answer | null
+    changed: readonly number[]
+  }>({ errors, values: null, changed: [] })
+  let seen = record
+  if (controlled) {
+    if (errors !== record.errors || record.values === null) {
+      seen = { errors, values: shown, changed: [] }
+    } else {
+      const before = record.values
+      const moved = shown.flatMap((text, at) =>
+        (before[at] ?? null) !== text && !record.changed.includes(at)
+          ? [at]
+          : [],
+      )
+      if (moved.length > 0 || before.length !== shown.length) {
+        seen = {
+          errors,
+          values: shown,
+          changed: [...record.changed, ...moved],
+        }
+      }
+    }
+  }
+  if (seen !== record) setRecord(seen)
+
+  // The input or select of each picture, and the picture that last had focus: a re-read that
+  // removes it moves focus to the last remaining one (D13), never while the frame has the View
+  // disabled (its restore applies after the request). A blur counts only while the control is
+  // still in the page, since removing a control may blur it too.
+  const controls = useRef(new Map<number, HTMLElement>())
+  const focused = useRef<number | null>(null)
+  useLayoutEffect(() => {
+    const at = focused.current
+    if (!controlled || at === null || at < count) return
+    focused.current = null
+    if (disabled || count === 0) return
+    const active = document.activeElement
+    if (active !== null && active !== document.body) return
+    controls.current.get(count - 1)?.focus()
+  })
 
   // Focus goes to the control the press computed, once the DOM holds it.
   useLayoutEffect(() => {
@@ -201,25 +279,58 @@ export function LabelPicturesView({
     const label = t('items.labelPictures.view.answer', {
       number: format.format(index + 1),
     })
+    const type = content.mode === 'type'
+    const text = shown[index] ?? null
+    // The select's value is the index of the shown label, never the text.
+    const value = controlled
+      ? type
+        ? (text ?? '')
+        : text === null
+          ? ''
+          : String(labels.indexOf(text))
+      : (values[index] ?? '')
+    const change = (next: string) => {
+      if (!controlled) return answer(index, next)
+      const chosen = next === '' ? null : type ? next : labels[Number(next)]
+      onAnswer?.(shown.map((was, at) => (at === index ? chosen : was)))
+    }
+    const codes = controlled && !seen.changed.includes(index) && errors?.[index]
+    const error =
+      Array.isArray(codes) && codes.length > 0
+        ? (() => {
+            const message = unitMessage(codes[0], (key) => i18n.exists(key))
+            return t(message.key, message.values)
+          })()
+        : undefined
+    const register = (node: HTMLElement | null) => {
+      if (node) controls.current.set(index, node)
+      else controls.current.delete(index)
+    }
     return (
       <div lang={ui}>
-        {content.mode === 'type' ? (
+        {type ? (
           <TextInput
             label={label}
-            value={values[index] ?? ''}
-            onChange={(value) => answer(index, value)}
+            value={value}
+            onChange={change}
             autoComplete="off"
             lang={lang || undefined}
+            disabled={controlled && disabled}
+            error={error}
+            inputRef={register}
             flush
           />
         ) : (
           <Select
             label={label}
-            value={values[index] ?? ''}
-            onChange={(value) => answer(index, value)}
+            value={value}
+            onChange={change}
             options={['', ...options]}
             labels={optionTexts}
             optionLang={optionLangs}
+            disabled={controlled && disabled}
+            error={error}
+            inputRef={register}
             flush
           />
         )}
@@ -264,7 +375,14 @@ export function LabelPicturesView({
       ) : null}
       <ul className={styles.pictures}>
         {content.pictures.map((picture, index) => (
-          <li key={index} className={styles.cell}>
+          <li
+            key={index}
+            className={styles.cell}
+            onFocus={() => (focused.current = index)}
+            onBlur={(event) => {
+              if (event.currentTarget.isConnected) focused.current = null
+            }}
+          >
             <PictureFrame
               url={picture.url}
               alt={

@@ -226,12 +226,16 @@ test.each(['type', 'pick', 'drag'] as const)(
         },
       )
     } else if (mode === 'pick') {
-      fireEvent.change(
-        screen.getByRole('combobox', { name: 'Label for picture 3' }),
-        {
-          target: { value: 'Fox' },
+      const select = screen.getByRole('combobox', {
+        name: 'Label for picture 3',
+      }) as HTMLSelectElement
+      fireEvent.change(select, {
+        target: {
+          value: Array.from(select.options).find(
+            (option) => option.textContent === 'Fox',
+          )!.value,
         },
-      )
+      })
     } else {
       fireEvent.click(screen.getByRole('button', { name: 'Fox' }))
       fireEvent.click(
@@ -256,6 +260,12 @@ test.each(['type', 'pick', 'drag'] as const)(
 
     fireEvent.click(send())
     await waitFor(() => expect(puts()).toHaveLength(1))
+    // the second PUT carries the new answer (the drag mode is controlled in a later slice)
+    if (mode !== 'drag') {
+      expect(JSON.parse(puts()[0][1].body as string)).toEqual({
+        answer: ['cat', 'dog', 'Fox'],
+      })
+    }
     expect(container.querySelector('[aria-busy="true"] ol')).not.toBeNull()
     expect(resultRows()).toEqual(before)
 
