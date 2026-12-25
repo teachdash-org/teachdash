@@ -1,0 +1,49 @@
+# Mail-mode link notice on the students page
+
+## Clarifications
+
+Unattended run (orchestrator mode). Sources: `.agents/reports/ui-mail-links-students/clarify.md` and `.agents/reports/ui-mail-links-students/frontend-researcher-1.md`. Issue #526. Every decision below was decided by the main agent on the engineer's delegation (unattended run), the option easiest to undo.
+
+1. (routine) The new requirement is R6 "Mailed-link notice": R5 is taken on main by "Remove a student", so the issue's "R5" is a stale reservation.
+2. (engineer must look; deviates from the issue wording) The notice text reuses `mailedLink.*` verbatim, including "and replaces any earlier link", which the issue sentence omits. The words are the same on both pages and the clause is true (R3-S3). No new strings for the notice. Undo: a new key with the issue's sentence.
+3. (routine) `NoticeSlot` is copied from `AdminTeachersPage.tsx` to `frontend/src/ui/NoticeSlot.tsx` and used on the students page by portal, so the notice keeps its state when it moves into its row after the list reload. `AdminTeachersPage.tsx` is not touched (open PR #1063 edits it); switching the admin page to the shared file is a follow-up after #1063 merges. Undo: delete the file.
+4. (routine) A Send again answer 404 `NOT_FOUND` is final like 409 `TARGET_ACCOUNT_DEACTIVATED` (error, no Try again, Send again removed, focus on Close), because R3-S7 lists both as this page's refusals. Difference from admin R8. Undo: drop 404 from the final codes.
+5. (engineer must look; new string for both pages) 422 `EMAIL_NOT_DELIVERABLE` gets `errors.EMAIL_NOT_DELIVERABLE` in this change: en "A link cannot be sent to this email address. Check that the address is correct." and ru «На этот адрес электронной почты нельзя отправить ссылку. Проверьте, что адрес указан верно.». It is written as a scenario of R6 (R6-S24: the dialog banner for create, the page alert of R3-S7 for the reset-link, inside the notice for Send again). The key is shared, so `/admin` shows the same text with no admin scenario. Not split into its own issue. Undo: delete two keys and one scenario.
+6. (routine) A 422 on Send again keeps "Try again", as admin R8 is written, so both pages behave alike (a retry is harmless: nothing is stored or sent).
+7. (routine) Source-decided items accepted as the researcher lists them: both notice buttons secondary; a `Panel` box in the follow row with no divider; a separate always-rendered `LiveStatus` announces the notice; 429 is an alert without retry and other errors are a banner with Try again; the pending retry is `aria-disabled`; no new token.
+8. (routine) Out of scope, existing behaviour unchanged: a 201 create with `mailedTo` and no usable `id` (generic error in the dialog), and a 201 create with neither link nor `mailedTo`.
+9. (engineer must look; changed existing tests) Tests the new behaviour forces to change: in `frontend/src/pages/StudentsPage.test.tsx` the two "smtp mode" tests (about lines 1498-1550: they asserted no notice and no Close; they now expect the notice, Close and the announcement) and in `frontend/src/api/teacherStudents.test.ts` the tests at about lines 40-44 and 66-70 (the answer now carries `mailedTo`). Not a weakening: the new THEN adds assertions. In the code phase a fresh `reviewer` checks the test diff against the scenarios.
+10. (routine) The R2 body was 487 characters; MODIFIED R2 is reworded to stay below 500 without changing its meaning ("with a hint under it" becomes "with a hint", and it names "the link (R3) or notice (R6)"). Its scenarios are unchanged.
+- **Overlap check (2026-12-25).** Open PRs #1090, #1086, #1080, #1076, #1063, #1062, #1047 and #1045 carry no `web-teacher-students` delta. #1063 edits `AdminTeachersPage.tsx` (see decision 3); #1076 edits `en.json` and `ru.json` (different keys).
+
+## Why
+
+In mail mode (#417) the backend sends the link by email and answers `{mailedTo}` without a link. On `/teacher/students` the API layer drops the address, so after "Add student" or "Password reset link" the teacher sees nothing, and cannot tell that the mail left (#526). The admin page got its notice in #489.
+
+## What Changes
+
+- "Add student" and "Password reset link" accept `mailedTo` and show the shared notice in the place of the R3 link box (the full-span row after the student): "A link is on its way to {email}. It works once within 7 days and replaces any earlier link." with "Send again" and "Close".
+- Send again repeats the reset-link request, keeps one notice and shows its failures (429, other errors, final errors) inside it.
+- 429 on the first action shows the rate-limit message; 422 `EMAIL_NOT_DELIVERABLE` shows a new translated text (decision 5).
+- New requirement R6 (scenarios R6-S1..S24); R2 and R3 MODIFIED (body only, "link (R3) or notice (R6)"); their scenarios are unchanged.
+- Reused: `MailedLinkNotice` and `mailedLink.*` from #489. New: `frontend/src/ui/NoticeSlot.tsx` (a copy, decision 3), the two `errors.EMAIL_NOT_DELIVERABLE` keys.
+
+## Out of scope
+
+- "Wrong address?" (#528); the place of row-action errors (#931); the admin student lookup (#348).
+- Decision 8 (create answers with no usable `id`, or with neither link nor `mailedTo`).
+- Any backend or API change; the real smtp path in e2e (#586).
+
+## Capabilities
+
+### New Capabilities
+
+None.
+
+### Modified Capabilities
+
+- `web-teacher-students`: MODIFIED R2, R3 (the notice beside the link); ADDED R6 (the mailed-link notice). R1, R4 and R5 stay as they are.
+
+## Impact
+
+`frontend/src/api/teacherStudents.ts`, `frontend/src/pages/StudentsPage.tsx`, `frontend/src/pages/AddStudentDialog.tsx` (added-student payload), the new `frontend/src/ui/NoticeSlot.tsx`, `frontend/src/i18n/en.json` and `ru.json` (the two error keys), and the tests `StudentsPage.test.tsx`, `teacherStudents.test.ts`, `e2e/students.spec.ts`. No dependency, token, endpoint or migration; no `web-client` or `web-admin-teachers` requirement changes.
