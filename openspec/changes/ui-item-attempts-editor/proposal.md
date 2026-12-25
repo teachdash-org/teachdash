@@ -2,7 +2,7 @@
 
 ## Clarifications
 
-Unattended run. The engineer delegated the gates and the questions of this issue to the main agent. Decision 1 is the engineer's own. Decisions 2-19 are **decided by the main agent on the engineer's delegation**, and so are O1-O27 (taken by the orchestrator in the same run). On a conflict O wins over the research reports, and the numbered decisions win over O. D15 is widened by R33 (still at most 4 ADDED).
+Unattended run. The engineer delegated the gates and the questions of this issue to the main agent. Decision 1 is the engineer's own. Decisions 2-28 are **decided by the main agent on the engineer's delegation** (20-28 answer the spec critic's findings F1-F9), and so are O1-O27 (taken by the orchestrator in the same run). On a conflict O wins over the research reports, and the numbered decisions win over O. D15 is widened by R33 (still at most 4 ADDED).
 
 ### Engineer must look
 
@@ -11,6 +11,7 @@ Unattended run. The engineer delegated the gates and the questions of this issue
 - **D7.** The hint is offered on every type, as the issue says, material types included. No student sees a hint of a material type until #596, whose answer frame does not cover those types.
 - **O7** departs from the research: after a network failure or a 5xx the part's list is read once, so choosing the old value back cannot show "Saved" while the server holds the new one.
 - **Existing tests change** (O26): the list is in design.md "Existing tests that change". No assertion is weakened.
+- **D26** departs from `design-code.md#States` (a form-level error is a banner) and from web-content-items/R8-S14 (a 5xx or network error marks no field): a failed settings call shows "Something went wrong. Please try again." under its own field, with the field's normal error look, so the teacher sees which of the two values was not saved (decision 4).
 
 ### Routine
 
@@ -34,24 +35,34 @@ Unattended run. The engineer delegated the gates and the questions of this issue
 18. `autoChecked` is optional (`autoChecked?: true`), so an entry of another open PR still compiles. A test compares the set of entries with the flag with the backend's ten types by name; the PR says plainly that nothing links it to the backend at build time.
 19. No assertion depends on one machine's font widths (`widenText` of `e2e/studentSetup.ts`). The new form must not move the footer or the buttons of the item form when a note or an error comes or goes under the pointer.
 
+20. (F1) The list of changed existing tests is complete, over unit and e2e tests. The settings prop of `EditorView` is required for a saved item, not optional, so no test passes without the form; the `EditorPane` tests change.
+21. (F2) "Changes saved." is announced only when every sent field was saved and no settings field is unsaved then. Corrects O5.
+22. (F3) Only a changed hint is checked for 500 units. Corrects O14.
+23. (F4) A clean field is replaced only when the listed value differs from its base, as `useItemDraft.resolve` does; typed blanks stay in the textarea. Corrects O3 and O11.
+24. (F5) A list read after a lost answer that answers 404 is handled as for the checkbox: the parts are read again, and a part that is gone keeps the typed values in the gone state. No list read follows a 401 or 404 of either call: 404 goes to the gone state, 401 to the session flow. Narrows O7.
+25. (F6) The drop of the settings also clears their errors and the "Saved" note; the gone path clears the errors. Corrects O18.
+26. (F7) The generic failure stays under its field with the field's normal error look (see "Engineer must look").
+27. (F8) The `Select` stretches to the field column like the other fields; the shot list gains a third full screen (`ru`) and crops of the "Saved" note, the untouched empty section and the gone state.
+28. (F9) The existing tests and the new e2e file are their own task group. The listed existing tests are red between that group and the one before it, and the change is pushed for review only after both.
+
 - **O1.** One press sends the changed fields one after the other, the limit first, then the hint, under the page's one item guard (`items.hold()`), held until the last answer (and list read) is done. Not in parallel: each answer carries the whole item.
 - **O2.** After a failure of the first field the second is still sent, except after 401 (session flow) and 404 (item gone), and except when the item was left or the page is over (O6).
-- **O3.** An answer sets only the base of the field it was sent for. The listed item is replaced by the answer as the checkbox does, so the row, the head and a clean item form follow it; a dirty item form keeps its typed values and its base version. Clean settings fields follow the listed item; dirty ones never.
+- **O3.** An answer sets only the base of the field it was sent for. The listed item is replaced by the answer as the checkbox does, so the row, the head and a clean item form follow it; a dirty item form keeps its typed values and its base version. Clean settings fields follow the listed item when its value differs from their base (D23); dirty ones never.
 - **O4.** A value typed or chosen while the save runs stays and stays unsaved.
-- **O5.** A failed field keeps its value, is unsaved and shows the error under itself: the 400 code's text, else the generic error. Focus goes to the first field with an error if focus is still on the button or lost; otherwise it stays. Success: note "Saved", announced "Changes saved." once, only when every sent field was saved. Partial: no success announcement; the error is announced.
+- **O5.** A failed field keeps its value, is unsaved and shows the error under itself: the 400 code's text, else the generic error. Focus goes to the first field with an error if focus is still on the button or lost; otherwise it stays. Success: note "Saved", announced "Changes saved." once, only when every sent field was saved and no settings field is unsaved (D21). Partial: no success announcement; the error is announced.
 - **O6.** Left during the save: the running request is not cancelled and its answer updates only the row; a field not sent yet is not sent (the teacher confirmed "Discard changes"). The same after the page is left or the lesson is gone.
-- **O7.** After a network failure or a 5xx the part's list is read once under the same guard, as #486 does, after the last request. If it holds the sent value the field counts as saved with no error. If the read fails too, the field stays unsaved whatever its value until an answer or a list confirms it.
+- **O7.** After a network failure or a 5xx, with no 401 or 404 from the other call (D24), the part's list is read once under the same guard, as #486 does, after the last request. If it holds the sent value the field counts as saved with no error. If the read fails too, the field stays unsaved whatever its value until an answer or a list confirms it.
 - **O8.** A hanging request: "Saving...", guard held, fields editable, second press ignored, leaving asks. No new timeout.
 - **O9.** The item's Save, the checkbox, move and delete are ignored while settings are being saved and the other way round (one guard). An ignored press changes nothing; the values stay and stay unsaved.
 - **O10.** 404: as the item's Save (R8-S19): the gone state, typed values kept, no settings button or note; "Close item" goes on. Left: the row goes (R8-S38).
-- **O11.** Changed means the value differs from its base; for the hint a blank hint equals "no hint" and line ends are normalised, so a stored hint with CRLF is not unsaved by being opened.
+- **O11.** Changed means the value differs from its base; for the hint a blank hint equals "no hint" and line ends are normalised, so a stored hint with CRLF is not unsaved by being opened; blanks typed into the textarea stay there (D23).
 - **O12.** Every way out that asks for the item form also asks for unsaved settings. One dialog covers both; confirming drops both.
 - **O13.** The footer's "Discard" and "Load saved version" act on the item form only and never drop settings. The settings form has no "Discard" of its own.
-- **O14.** Over 500 UTF-16 units: error under the hint, focus there, and nothing is sent, the limit included. NUL and lone surrogates are sent as typed; the 400 shows at the field.
+- **O14.** A changed hint over 500 UTF-16 units (D22): error under the hint, focus there, and nothing is sent, the limit included. NUL and lone surrogates are sent as typed; the 400 shows at the field.
 - **O15.** A stored limit that is an integer outside 1-10 is shown as its own extra option, selected; anything else malformed reads as "No limit". An unchanged field is never sent.
 - **O16.** A type with no registry entry keeps the head alone: no fields.
 - **O17.** "Attempt 1 of N" when the type is auto-checked and a limit is chosen; "Show hint" when the typed hint is not blank. The press replaces the button by the text and focus moves to it. Cleared hint: the text goes, and the next typed hint starts with the button. Nothing is sent. Both follow the typed values.
-- **O18.** The note beside the settings button: nothing until something changes; "Unsaved changes" while unsaved; "Saved" after a settings save until the next change, or until the item is left. Its line is reserved. A field's error line may push what is below it; an error never appears or goes between a pointer press and its release (errors are cleared on submit).
+- **O18.** The note beside the settings button: nothing until something changes; "Unsaved changes" while unsaved; "Saved" after a settings save until the next change, or until the item is left. Its line is reserved. A field's error line may push what is below it; an error never appears or goes between a pointer press and its release (errors are cleared on submit, by the drop of O19, which also clears "Saved", and by the gone path, D25).
 - **O19.** The settings have their own drop, called only where a leave keeps the item open or replaces it (`openMove`, `openPickerDiscarding`, a selection change). `dropDraft` stays for the item form.
 - **O20.** Unsaved settings count in `leaveGuarded`, `keepsGone`, `lastDraft`, `openItemUnsaved` and the picker checks.
 - **O21.** See above.

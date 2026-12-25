@@ -79,7 +79,8 @@ The editor of a saved item of a registered type SHALL have the field "Hint for s
 - **GIVEN** a theory item with the stored hint "Look"; in a second run the same; in a third run a theory item with no hint
 - **WHEN** the teacher empties the textarea (first run), or replaces its text by spaces, a line break and U+00A0 (second run), or types those into the empty textarea (third run), and presses "Save hint"
 - **THEN** in the first two runs one `DELETE .../hint` with no body is sent and after its 200 the textarea is empty and the note reads "Saved"
-- **AND** in the third run nothing is sent, no note appears and leaving the item asks nothing
+- **AND** in the third run, typed key by key, the textarea keeps what was typed, nothing is sent, no note appears and leaving the item asks nothing
+- **AND** in a fourth run like the third, a letter is then typed before the press: the textarea holds the blanks followed by the letter, and `PUT .../hint` sends exactly that text
 
 #### Scenario: web-content-items/R25-S14 "No limit" removes the limit
 - **GIVEN** a gap-fill item with the limit 3
@@ -194,6 +195,13 @@ The editor of a saved item of a registered type SHALL have the field "Hint for s
 - **WHEN** the teacher chooses "2", presses the button and the `PUT` answers 200
 - **THEN** the note reads "Saved" and no warning or dialog is shown; the only word about used attempts is the select's help text
 
+#### Scenario: web-content-items/R25-S34 A 404 or 401 around the list read
+- **GIVEN** a changed limit and hint, the `PUT` of the limit answering 500
+- **WHEN** in one run the `PUT` of the hint answers 200 and the part's list 404 `NOT_FOUND`, the part being deleted; in a second run the `PUT` of the hint answers 404 `NOT_FOUND`; in a third run 401
+- **THEN** in the first run the parts are read again and the editor stays in the gone state of web-content-items/R33-S14 with the typed limit kept
+- **AND** in the second run no list is requested, and the editor shows the state of web-content-items/R8-S19 with the typed values kept and no field error
+- **AND** in the third run no list is requested and the session-ended flow of web-auth R6 runs
+
 ### Requirement: R33 Unsaved attempts and hint are not lost
 Unsaved attempts or hint SHALL count as unsaved changes of the item: each way out that asks about the item form SHALL ask about them too, an item found gone SHALL keep them, and "Discard" and "Load saved version" SHALL leave them alone. Their save and the other item requests SHALL exclude each other. An answer for an item left meanwhile SHALL update only its row, and no answer SHALL overwrite a typed value.
 
@@ -204,10 +212,10 @@ Unsaved attempts or hint SHALL count as unsaved changes of the item: each way ou
 - **AND** "Discard changes" does what the press does in web-content-items/R8-S22 to R8-S37, and B opened again shows its stored limit, hint and title with no note
 
 #### Scenario: web-content-items/R33-S2 "Move", "Add item" and a draft pick drop the typed settings on confirm
-- **GIVEN** B open with a typed hint and a chosen limit unsaved
+- **GIVEN** B open with a typed hint and a chosen limit unsaved; in the first two runs its hint was saved once before and a press has just been refused for both, so each field shows its error
 - **WHEN** the teacher presses "Move" of the head, in a second run "Add item" of a part, in a third run picks a type with no starting payload in a picker that was open before the values were typed; and confirms "Discard changes"
 - **THEN** in every run the dialog opens first, and after the confirm the Move dialog, the picker or the new draft opens as web-content-items says
-- **AND** in the first two runs B stays open and shows its stored limit and hint, also after the Move dialog is closed or B is moved to another part of the lesson
+- **AND** in the first two runs B stays open and shows its stored limit and hint with no error and no note, also after the Move dialog is closed or B is moved to another part of the lesson
 
 #### Scenario: web-content-items/R33-S3 A create that answers while the teacher types leaves the item open
 - **GIVEN** a create of another item held, and then a hint typed in the open item B
