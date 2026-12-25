@@ -1,12 +1,15 @@
 import { expect, test, type Page } from '@playwright/test'
+import en from '../src/i18n/en.json' with { type: 'json' }
 import ru from '../src/i18n/ru.json' with { type: 'json' }
 import { chooseLanguage, createTeacherAndLoginInUi, tabKey } from './accounts'
 import { post } from './itemSetup'
 import { settle } from './layout'
+import { seedStudent } from './studentSetup'
 
-// The "Word list" item type (web-item-wordlist R1) against the real backend, in Russian: the
-// picker's entry and the editor by keyboard with 50 rows. A run is 1280 CSS px wide on
-// desktop-chromium and 360 on the two phone projects.
+// The "Word list" item type (web-item-wordlist R1, R2) against the real backend: the picker's
+// entry and the editor by keyboard with 50 rows, in Russian, and the student's view of the
+// longest list. An editor run is 1280 CSS px wide on desktop-chromium and 360 on the two
+// phone projects; a test that is for a width sets it.
 
 let phone = false
 // eslint-disable-next-line no-empty-pattern
@@ -198,4 +201,113 @@ test('[web-item-wordlist/R1-S10] A word list by keyboard, in Russian, up to 50 r
   await expect(translation(1)).toHaveAttribute('lang', 'ru')
   await expect(rows).toHaveCount(50)
   expect(await overflow(page)).toBeLessThanOrEqual(0)
+})
+
+test('[web-item-wordlist/R2-S4] The longest list fits a student page at 320, 360 and 1280, in both languages', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  // 50 rows, each with a word of 100 characters and a translation of 200; in the first row
+  // neither has a space
+  const long = (start: string, unit: string, length: number) =>
+    `${start} ${unit.repeat(length)}`.slice(0, length)
+  const words = Array.from({ length: 50 }, (_, index) => ({
+    word:
+      index === 0 ? 'w'.repeat(100) : long(`${index + 1}`, 'word ', 100).trim(),
+    translation:
+      index === 0
+        ? 'п'.repeat(200)
+        : long(`${index + 1}`, 'слово ', 200).trim(),
+  }))
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const seeded = await seedStudent(
+    page,
+    playwright,
+    baseURL,
+    [
+      {
+        title: 'Greetings',
+        open: true,
+        parts: [
+          {
+            title: 'Vocabulary',
+            items: [
+              {
+                type: 'wordlist',
+                payload: { translationLanguage: 'ru', words },
+              },
+            ],
+          },
+        ],
+      },
+    ],
+    { targetLanguage: 'en' },
+  )
+  const address = `/student/courses/${seeded.courseId}/lessons/${seeded.lessons[0].id}`
+
+  for (const [lang, texts] of [
+    ['en', en],
+    ['ru', ru],
+  ] as const) {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.goto('/student')
+    await chooseLanguage(page, lang)
+    await page.goto(address)
+    const addAll = page.getByRole('button', {
+      name: texts.items.wordlist.view.addAll,
+    })
+    await expect(addAll).toBeVisible()
+
+    for (const width of [320, 360, 1280]) {
+      const run = `${lang} at ${width}`
+      await page.setViewportSize({ width, height: 800 })
+      await settle(page)
+      const found = await addAll.evaluate((button) => {
+        // the button's cell, the header, the View
+        const view = button.parentElement!.parentElement!.parentElement!
+        const spans = [...view.querySelectorAll('li span[lang]')]
+        const texts = [view.querySelector('p')!, ...spans]
+        const textBoxes = texts.flatMap((node) => [...node.getClientRects()])
+        const buttons = [...view.querySelectorAll('button')].map((node) =>
+          node.getBoundingClientRect(),
+        )
+        const frame = view.getBoundingClientRect()
+        const overlap = (a: DOMRect, b: DOMRect) =>
+          a.left < b.right - 0.5 &&
+          b.left < a.right - 0.5 &&
+          a.top < b.bottom - 0.5 &&
+          b.top < a.bottom - 0.5
+        return {
+          texts: spans.map((node) => node.textContent),
+          buttons: buttons.length,
+          // boxes that reach outside the View
+          outside: textBoxes.filter(
+            (box) =>
+              box.left < frame.left - 0.5 || box.right > frame.right + 0.5,
+          ).length,
+          truncated: [view, ...view.querySelectorAll('*')].filter((node) => {
+            const style = getComputedStyle(node)
+            return (
+              style.textOverflow === 'ellipsis' ||
+              style.webkitLineClamp !== 'none' ||
+              (node.clientWidth > 0 && node.scrollWidth > node.clientWidth + 1)
+            )
+          }).length,
+          overlaps: buttons.flatMap((box, at) => [
+            ...textBoxes.filter((text) => overlap(box, text)),
+            ...buttons.slice(at + 1).filter((other) => overlap(box, other)),
+          ]).length,
+        }
+      })
+      expect(found.texts, run).toEqual(
+        words.flatMap((row) => [row.word, row.translation]),
+      )
+      expect(found.buttons, run).toBe(51)
+      expect(found.outside, run).toBe(0)
+      expect(found.truncated, run).toBe(0)
+      expect(found.overlaps, run).toBe(0)
+      expect(await overflow(page), run).toBeLessThanOrEqual(0)
+    }
+  }
 })

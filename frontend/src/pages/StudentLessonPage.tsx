@@ -34,6 +34,7 @@ import { Button } from '../ui/Button'
 import { ErrorWithRetry } from '../ui/ErrorWithRetry'
 import { LessonFooter } from '../ui/LessonFooter'
 import { LessonItemView } from '../ui/LessonItemView'
+import { WordlistActions } from '../items/wordlist/actions'
 import { LiveStatus } from '../ui/LiveStatus'
 import { Page, PageIntro } from '../ui/Page'
 import { Section } from '../ui/Section'
@@ -306,36 +307,38 @@ function Lesson({
     held: boolean,
   ) {
     return (
-      <LessonItemView
-        key={item.id}
-        itemId={item.id}
-        type={item.type}
-        title={item.title}
-        lang={lang}
-        source={{ content: item.content }}
-        // An entry with an `AnswerResult` is answerable: its form is the answer frame.
-        frame={(entry) => (
-          <AnswerFrame
-            entry={entry}
-            itemId={item.id}
-            content={item.content}
-            lang={lang}
-            title={item.title}
-            stored={answers.get(item.id)}
-            send={(itemId, body) =>
-              submitAnswer(courseId, lessonId, itemId, body)
-            }
-            remove={(itemId) => deleteItemAnswer(courseId, lessonId, itemId)}
-            reread={() => listAnswers(courseId, lessonId)}
-            held={held}
-            recheck={recheck}
-            probe={probe}
-            onNotFound={notAvailable}
-            onReload={reload}
-            onStoredChange={report}
-          />
-        )}
-      />
+      // a word list offers its add actions here, not in the teacher's preview
+      <WordlistActions key={item.id} value>
+        <LessonItemView
+          itemId={item.id}
+          type={item.type}
+          title={item.title}
+          lang={lang}
+          source={{ content: item.content }}
+          // An entry with an `AnswerResult` is answerable: its form is the answer frame.
+          frame={(entry) => (
+            <AnswerFrame
+              entry={entry}
+              itemId={item.id}
+              content={item.content}
+              lang={lang}
+              title={item.title}
+              stored={answers.get(item.id)}
+              send={(itemId, body) =>
+                submitAnswer(courseId, lessonId, itemId, body)
+              }
+              remove={(itemId) => deleteItemAnswer(courseId, lessonId, itemId)}
+              reread={() => listAnswers(courseId, lessonId)}
+              held={held}
+              recheck={recheck}
+              probe={probe}
+              onNotFound={notAvailable}
+              onReload={reload}
+              onStoredChange={report}
+            />
+          )}
+        />
+      </WordlistActions>
     )
   }
 

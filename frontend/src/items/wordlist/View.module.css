@@ -10,17 +10,32 @@
   color: var(--color-text-muted);
 }
 
-.words {
+/* The language line at the start, "Add all" at the end; both wrap on a narrow screen. */
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-button-gap);
+}
+
+.addAll {
+  margin-inline-start: auto;
+}
+
+.words,
+.wordsWithActions {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+/* Narrow: word, translation and the action stacked. */
 .row {
   display: flex;
   flex-direction: column;
   gap: var(--space-adjacent);
   padding-block: var(--space-group);
+  min-inline-size: 0;
   overflow-wrap: anywhere;
 }
 
@@ -32,10 +47,38 @@
   font-weight: var(--weight-strong);
 }
 
+/* The quiet button's label starts on the text's edge. */
+.action {
+  display: grid;
+  align-self: flex-start;
+  margin-inline-start: calc(-1 * var(--space-inline));
+}
+
+/* Wide: one grid for all rows, so the columns line up whatever the action cell holds. */
 @container (min-width: 30rem) {
-  .row {
+  .words,
+  .wordsWithActions {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     column-gap: var(--space-group);
+  }
+
+  .wordsWithActions {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: subgrid;
+    grid-column: 1 / -1;
+    align-items: baseline;
+    /* a subgrid keeps its own gap unless told */
+    column-gap: var(--space-group);
+  }
+
+  .action {
+    align-self: baseline;
+    justify-self: end;
+    margin-inline-start: 0;
   }
 }

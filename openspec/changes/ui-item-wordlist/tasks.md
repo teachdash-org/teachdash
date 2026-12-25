@@ -13,8 +13,8 @@ Frontend only: one pass, no test review stop. Each scenario gets one Vitest or P
 
 ## 2. The student and preview view (frontend/)
 
-- [ ] 2.1 The View: language line, list, `lang`, the preview without add actions and the empty line: [web-item-wordlist/R2-S1] to [web-item-wordlist/R2-S3], [web-item-wordlist/R2-S5]
-- [ ] 2.2 Playwright: [web-item-wordlist/R2-S4]
+- [x] 2.1 The View: language line, list, `lang`, the preview without add actions and the empty line: [web-item-wordlist/R2-S1] to [web-item-wordlist/R2-S3], [web-item-wordlist/R2-S5]
+- [x] 2.2 Playwright: [web-item-wordlist/R2-S4]
 
 ## 3. Adding to the dictionary (frontend/)
 
