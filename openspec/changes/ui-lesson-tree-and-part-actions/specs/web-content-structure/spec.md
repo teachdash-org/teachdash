@@ -244,7 +244,7 @@ The lesson page SHALL list parts by position under the `h1`. A missing lesson or
 - **AND** no part head and no row moves, and the window scroll does not change
 
 #### Scenario: web-content-structure/R9-S38 At the end of the document the compensation is limited by the scroll range
-- **GIVEN** the window scrolled to the end of the document, and the head of an earlier part shown; in a second run the window scrolled to 0 and a row under the pointer in a part whose head is hidden
+- **GIVEN** the window scrolled to the end of the document with a row of the last part, whose head is hidden, under the pointer, and the head of an earlier part shown; in a second run the window scrolled to 0 and a row under the pointer in a part whose head is hidden
 - **WHEN** the teacher clicks the row, so that one part's lines are hidden and its own part's lines are shown
 - **THEN** in both runs the row's top edge stays within 1 CSS px of where it was, no part head and no row moves, and the window scroll does not change
 - **AND** the row stays in view and keeps its focus, and no error is shown
