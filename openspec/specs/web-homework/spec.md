@@ -1164,7 +1164,7 @@ The homework page SHALL take every UI text from i18n in `en` and `ru` with corre
 - **GIVEN** a `new` homework longer than the window at 360 CSS px
 - **WHEN** the student scrolls, and moves through every control with Tab and Shift+Tab
 - **THEN** while the questions continue below the window, the bar is in view directly above the tab bar with the counts on their own line and a full-width "Send to" button
-- **AND** no focused control is covered by the bar or the tab bar
+- **AND** no focused control, whether a field, a button or a link, is covered by the bar or the tab bar
 
 #### Scenario: web-homework/R16-S5 A homework is done and sent by keyboard
 - **GIVEN** a `new` homework with a gap-fill item at 360 CSS px
