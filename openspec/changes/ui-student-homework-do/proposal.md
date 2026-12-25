@@ -86,6 +86,7 @@ Each was decided by the main agent on the engineer's delegation; [look] means th
 - **D27** [look] The homework page passes its own frame messages (save wording, no "lesson") through optional props, `en` and `ru`; the lesson page's strings stay.
 - **D28** [look] The strings inside the shared item views ("then send", "You already sent a recording", "Reload the lesson") stay: a known limit recorded in design Risks, plus a comment on #596. Reason: a wording context changes `ViewProps` and nine views that #1094 and #1098 edit now. Undo: pass the context later.
 - **D29** [routine] When no item is available the bar hides "Answered: 0 of 0"; the send stays allowed.
+- **D30** [routine] The slices of tasks.md stay as they are (critique F17, root cause noted on #776): an assertion of R13-S26, S27 or S33 on the panel or on the confirmation is written in the slice that builds that part (3.2, 4.1).
 
 Findings fixed as the critic proposed (`fix-in-spec`), refining the decisions above:
 
