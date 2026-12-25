@@ -67,11 +67,12 @@ or updated, never run by an agent.
 
 ## 7. After the last slice
 
-- [ ] 7.1 `scripts/full-build` is green, with the scenario coverage check, before the code gate
-  request; once more after a fix round that changed code.
-- [ ] 7.2 A fresh `reviewer` checks the diff of the existing tests against their scenarios (D18).
+- [ ] 7.1 `scripts/full-build`: Vitest, checks and scenario coverage are green before the code gate
+  request; once more after a fix round that changed code. Its backend group does not start on this
+  machine (no Java runtime); the change has no backend file, and CI on the PR runs those tests.
+- [x] 7.2 A fresh `reviewer` checks the diff of the existing tests against their scenarios (D18).
 - [x] 7.3 Capture the final shots of every state in design.md "Shot list" by `.agents/zshots.md`.
-- [ ] 7.4 Write the live-check block for the PR from design.md "Live-check items" and "Engineer
+- [x] 7.4 Write the live-check block for the PR from design.md "Live-check items" and "Engineer
   must look".
 
 ## Workflow follow-up

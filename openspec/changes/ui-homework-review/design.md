@@ -234,7 +234,8 @@ Desktop 1280x800, en.
 | 8 | Crop: return dialog with the request-error banner | where a failed or unanswered request shows |
 | 9 | Crop: complete dialog pending ("Completing…") | busy label and locked controls |
 | 10 | Crop: closing block with "Send back to the student" disabled, and with the reload alert and "Try again" (the unmet button natively disabled with its reason, the other `aria-disabled`) | the other disabled button; the locked state |
-| 11 | Crop: page top with the success status line, and with the refusal alert, reload message and "Try again" | the two page-level messages |
+| 11 | Crop: page top with the success status line down to the first item's heading, and with the refusal alert, reload message and "Try again" | the two page-level messages; the `returned` note under the success line |
+| 12 | Crop: head of an answered item that is hidden from students, with its state badge | the two badges in one row |
 
 ### Design rules in play
 
