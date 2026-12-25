@@ -188,6 +188,7 @@ async function teacherSites(page: Page) {
 
   await page.route(coursePage, answer(course))
   await page.route(`${coursePage}/students/s1/lessons/l1/answers`, fail)
+  await page.route(`${coursePage}/students/s1/answers/unchecked`, answer([]))
   await page.goto('/teacher/courses/c1/students/s1/lessons/l1')
   await expectFillsColumn(page, 'results')
   await page.unrouteAll()

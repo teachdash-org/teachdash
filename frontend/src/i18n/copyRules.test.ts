@@ -66,6 +66,7 @@ test('[web-client/R15-S5] The Russian copy follows the typographic rules', () =>
     'items.editor.titleErrors.TOO_LONG',
     'items.numeric.unitErrors.tooLong',
     'items.theory.errors.TOO_LONG',
+    'lessonResults.review.tooLong',
     'mailedLink.text',
     'password.tooLong',
     'password.tooShort',

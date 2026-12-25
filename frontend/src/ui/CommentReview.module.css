@@ -1,0 +1,4 @@
+/* The comment block of one answered item: the box or the field, then its buttons. */
+.comment > :not(:first-child) {
+  margin-block-start: var(--space-group);
+}

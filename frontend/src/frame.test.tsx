@@ -1860,6 +1860,7 @@ const teacherPages: Record<string, Handler> = {
     Response.json([{ id: 'l1', title: 'Greetings', position: 1 }]),
   'teacher/courses/c1/lessons/l1/parts': () => Response.json([]),
   'teacher/courses/c1/students/s1/lessons/l1/answers': () => Response.json([]),
+  'teacher/courses/c1/students/s1/answers/unchecked': () => Response.json([]),
 }
 const newBannerPages = [
   ['/teacher/courses/c1/lessons/l1/preview', 'Greetings'],
