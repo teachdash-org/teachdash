@@ -24,7 +24,7 @@ Frontend only: no "Failing tests" section. Each task group lands its own tests; 
 - [x] 3.2 In the same file `[web-content-items/R24-S1]` (`ru`), `[web-content-items/R24-S2]` (360 and 320 px, `en` and `ru`, no side scroll, badge shown in full, its words wrapped only when they do not fit, target at least 24 px), `[web-content-items/R24-S3]` (desktop keyboard) and `[web-content-items/R24-S4]` (phone keyboard, on phone-chrome; Mobile WebKit moves no focus with Tab). Verify: passes on the three projects for the phone and desktop runs.
 - [x] 3.3 Check that these stay green with no edit: `frontend/e2e/items.spec.ts` R3-S1 to S5, R3-S11, R3-S27, R3-S31 and R14 (head geometry and tab order: the checkbox is inside the head block and after the buttons), `itemsPhone.spec.ts` R3-S3 (phone button order), `russianFit.spec.ts` R1-S27, `typeCatalogueFit.spec.ts` R13-S5, `homeworkSelect.spec.ts` (apart from the R1-S11 locator of 2.1) and `itemDraft.spec.ts`. Verify: targeted runs pass; a failure is fixed in the code, no assertion weakened.
 - [x] 3.4 Vitest, lint, type check, the design token check and `scripts/check-scenario-coverage.sh` pass.
-- [ ] 3.5 The shots of design.md "Shot list", with the "before" crop from main.
+- [x] 3.5 The shots of design.md "Shot list", with the "before" crop from main.
 
 ## Workflow follow-up
 
