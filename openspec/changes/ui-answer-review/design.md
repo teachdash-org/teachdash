@@ -18,7 +18,7 @@ D numbers are those of the proposal's Clarifications, where each is stated in fu
 |---|----------|--------|
 | D1 | Three buttons; shown by `result` and `checkedAt` | the issue's data rule; no list of types in the UI; `Button` has no pressed style, and radios would send on arrow keys |
 | D2 | Controls after the answer, outside the item boundary | read, judge, comment; a broken `AnswerResult` must not block the review; `AnswerResult` is shared with students |
-| D3 | `aria-disabled` while pending | native `disabled` drops focus; precedent `web-course-students` R3-S6 |
+| D3 | `aria-disabled` while pending | native `disabled` drops focus; precedent `web-course-students` R3-S6. Engineer must look |
 | D4 | One request per row | rows are independent answers |
 | D5 | Inline editor, no autosave | each save notifies the student |
 | D6 | No client check, no `maxLength` | the backend owns the rules; a silent cut of pasted text is worse |
@@ -30,16 +30,38 @@ D numbers are those of the proposal's Clarifications, where each is stated in fu
 | D12 | Real `href`; same lesson handled in place | new tab and pasted address work; a same-path navigation would move focus to the `h1` |
 | D13 | List fetched with the answers | a later list would push items down after an anchor scroll |
 | D14-D17 | See the proposal | |
+| D18 | "Derived details" below are confirmed | main agent, on the engineer's delegation |
+| D19 | A changed `submittedAt` or a removed row is announced | a draft or a press must not go to another answer unseen |
+| D20 | A list failure on a re-read replaces the list by its error | a stale count and stale links would mislead |
+| D21 | The acted row keeps its place in the window | a second tap must not hit another button |
+| D22 | No focus move when the teacher moved focus | several editors may be open |
+| D23 | Failed re-reads after 404, repeated retries, no guard on not-found | "saved" would be false |
+| D24 | Item heading in the names of field and row buttons | several editors give several equal names |
+| D25 | D3 is listed under "Engineer must look" | it departs from the design code |
+
+D19 to D25 are decided by the main agent on the engineer's delegation.
 
 ### Loader and writes
 
 - `api/studentResults.ts` reads `submittedAt` (kept as the received string, never parsed and
   formatted back), `checkedAt`, `comment`, `commentedAt`; adds `listUncheckedAnswers`,
   `setVerdict`, `takeBackVerdict`, `saveComment`, `removeComment`.
+  Fallbacks for a missing or wrongly typed field: `submittedAt` `''`; `checkedAt`, `comment` and
+  `commentedAt` `null`.
 - `useStudentResults` reads answers, course and list with `allSettled`. A second function, the
   quiet re-read, reads the answers and the list only: it never sets `loading`, never clears the
   results, and applies an answer only if its generation is the newest. Its promise for every
   waiting row settles when the newest one does (D4).
+- The list has its own generation, taken by the first load, every quiet re-read and the section's
+  "Try again", so an older list answer never overwrites a newer one. A failed list request
+  replaces the old list by the section error; a list 404 from any of the three is not-found (D20).
+- When a re-read is applied, each row's `submittedAt` is compared with the one held: a changed one
+  sets the row's new-answer alert; a missing row with a draft or focus sets the page alert, and
+  its draft is dropped (D19).
+- Keeping the acted row in place (D21): measure its pressed control (or the row) before the list
+  changes and, in a layout effect, scroll the window by the difference, instantly. Browsers with
+  scroll anchoring then measure no difference. Nothing is padded or reserved, so a page that
+  cannot scroll that far moves the row.
 - Rows are keyed by `itemId`, not by `itemId/index`, so a new item does not remount rows.
 - Row state (pending, status, alert, draft) lives with the row's component or in a map by
   `itemId`; the page knows whether any draft differs from its saved comment (`''` if none).
@@ -47,7 +69,8 @@ D numbers are those of the proposal's Clarifications, where each is stated in fu
 ### Leave guard
 
 The page is inside the frame's `LeaveGuardProvider` and calls
-`useLeaveGuardRegistration(unsaved, ask)`; `ask` shows `DiscardChangesDialog`. Rail, tab bar and
+`useLeaveGuardRegistration(unsaved && !notFound, ask)`; `ask` shows `DiscardChangesDialog`.
+The not-found state shows no typed text, so leaving it asks nothing (D23). Rail, tab bar and
 Profile menu already ask the guard. Verified in the code:
 
 - `ui/BackLink.tsx` takes no `onClick` today; it gains an optional one passed to `TextLink`
@@ -71,8 +94,13 @@ and `location.hash` names an item: scroll to it, and move focus to it only if fo
 ### Derived details
 
 These follow from the decisions and the design code's "focus moves to a named target"; they are
-not numbered decisions.
+not numbered decisions. Confirmed by D18.
 
+- Every focus move named here or in D3, D5, D7, D10 and D19 after a request happens only when the
+  teacher has not moved focus meanwhile (D22).
+- After a 404 on a write whose re-read failed, the successful "Try again" is read as D10's
+  re-read: row gone, the page alert; row there, the generic error.
+- A row's "Try again" is `aria-disabled` while it runs; a failure keeps the message and focus.
 - A successful "Try again" in the list section focuses the `h2` "To check".
 - A successful "Try again" in a row focuses what the action would have focused (D3, D5, D7); after
   `ANSWER_CHANGED`, the row's `h2`.
@@ -82,7 +110,8 @@ not numbered decisions.
   closes when a read shows the saved comment.
 - Text typed while a save is pending is kept: the editor closes only if the field still holds the
   sent text.
-- Row alert and "Saved." are cleared by the row's next action.
+- Row alert and "Saved." are cleared by the row's next action; the new-answer alert stands in
+  place of "Saved." (D19).
 
 ## UI design
 
@@ -125,6 +154,8 @@ scroll, a focused target is not under the tab bar.
 | list empty | "Nothing to check.", no count line |
 | list failed | `ErrorWithRetry` (secondary) in the section; items shown |
 | list capped | the capped count line |
+| gone answer | danger page alert, the row removed |
+| row, field error | the field in its error look, the message under it |
 | row, needs a verdict | secondary "Mark correct", "Mark not correct"; quiet "Add comment" |
 | row, verdict set | the same and muted "Take back verdict" |
 | row, auto-checked | comment controls only |
@@ -151,6 +182,9 @@ Russian one-letter words take a non-breaking space after them.
 | comment / commentOn | Comment / Comment from {{date}} | Комментарий / Комментарий от {{date}} |
 | counter | {{n, number}} of {{max, number}} | {{n, number}} из {{max, number}} |
 | save / cancel | Save / Cancel | Сохранить / Отмена |
+| commentFor (aria-label) | Comment: {{title}} | Комментарий: {{title}} |
+| saveFor / cancelFor (aria-label) | Save: {{title}} / Cancel: {{title}} | Сохранить: {{title}} / Отмена: {{title}} |
+| tryAgainFor (aria-label) | Try again: {{title}} | Повторить попытку: {{title}} |
 | tooLong | Use at most 2,000 characters. | Не больше 2000 символов. |
 | removeTitle / removeBody | Remove the comment? / The student will no longer see it. | Удалить комментарий? / Ученик больше не увидит его. |
 | keep | Keep comment | Оставить комментарий |
@@ -176,12 +210,15 @@ string, it is reused.
 - Order: list links, then per item its answer, "Mark correct", "Mark not correct", "Take back
   verdict", comment controls.
 - Native buttons, links and `textarea`; no key handlers added.
-- Names of row buttons carry the item heading; visible words start the name.
+- Names of row buttons, of the comment field and of the row's "Try again" carry the item heading;
+  visible words start the name (D24).
+- Two untitled items of one type and lesson give the same link name in "To check"; the sent date
+  beside the link tells them apart (accepted, D24).
 - Pending: `aria-disabled="true"`, no `disabled`, no `aria-busy`, presses ignored.
 - One `role="status"` per row, always rendered; errors are `role="alert"`.
 - Field: `aria-invalid` and `aria-describedby`; focus to it after a refusal.
-- Focus targets: D3, D5, D7, D10, D12 and "Derived details"; never `<body>`, and not moved when
-  the teacher moved it.
+- Focus targets: D3, D5, D7, D10, D12, D19 and "Derived details"; never `<body>`, and not moved
+  when the teacher moved it.
 
 ### Components and tokens
 
@@ -191,7 +228,8 @@ Reused: `Section`, `ResultLine` (without `checkedAt`), `TeacherComment`, `TextAr
 
 Changed, additive: `AnswerResultItem` (a slot after the item boundary, and the heading's id and
 ref), `Section` (id), `TeacherComment` (a label of its caller), `BackLink` (`onClick`),
-`DiscardChangesDialog` (`body`), `Button` (`ariaDisabled` also for `primary` and `quiet`, with
+`DiscardChangesDialog` (`body`), `TextArea` (accessible name), `ErrorWithRetry` (retry's
+accessible name), `Button` (`ariaDisabled` also for `primary` and `quiet`, with
 the existing `.dimmed` label and `--opacity-disabled`).
 
 New: small composition components in `src/ui` for the row's review block and the list (pages set
@@ -212,6 +250,8 @@ no `className`). Tokens: existing only; new tokens: none.
   "Remove comment".
 - Row, editor: `TextArea`, primary "Save" and secondary "Cancel"; field error under the field;
   saving keeps the words, both `aria-disabled` (D3).
+- After an action: when the list above changes, the acted row stays where it was in the window,
+  by an instant scroll, no animation and no reserved space (D21).
 - Row, pending or failed: button label and edge dimmed (`--opacity-disabled`), muted live line;
   danger banner below the control that failed.
 - Dialogs: existing `Dialog`, safe choice first, danger second.
@@ -243,9 +283,20 @@ Desktop 1280x800, `en`.
 2. Full: a photo answer with a verdict and a saved comment. Result, verdict and comment together.
 3. Full: a row with the editor open, text typed, counter.
 4. Full: "Nothing to check." above an auto-checked item with no verdict buttons.
-5. Crops: verdict pending; row failure banner; new-answer alert with the draft kept; field error
-   (blank); list load failure with retry; remove dialog; discard dialog. One each per new state.
+5. Crops: verdict pending, on a row without a comment; row failure banner; new-answer alert with
+   the draft kept; field error (blank); list load failure with retry; remove dialog; discard
+   dialog. One each per new state.
 6. Before (1 full): today's page with an unchecked answer.
+7. Crops, one each. Forced states come from `page.route`.
+   - "Saved." on a row: the success state.
+   - "Your change is saved, but the answers could not be reloaded." with "Try again": a new row
+     failure with its own text and button.
+   - "The answers could not be reloaded." with the new-answer alert and "Try again": two banners
+     stacked.
+   - The gone-answer page alert: the only new page-level banner.
+   - The capped count line (200 entries): the longest count line.
+   - The editor while saving: the new `aria-disabled` look of `primary` "Save". The quiet one
+     shows in the verdict pending crop ("Add comment").
 
 ### Design rules in play
 
@@ -254,11 +305,11 @@ Valid for this change only; on a conflict `design-code.md` wins.
 - "Primary: accent fill... one primary per group. Secondary: surface fill, control border. Quiet: transparent, text colour, hover fill." (`design-code.md#Buttons, icons and tooltips/Button roles`)
 - "Create and page-level quiet actions are icon + word in text colour... Their icon is `plus`." and "Edit actions ... are words only, in muted text colour" (same)
 - "Danger (red) text is only for admin account actions... Delete is a muted, non-red word button... the danger button appears only for the destructive confirmation inside that dialog." (same)
-- "Loading (a request in flight): the button is disabled, its label becomes the progressive form... `aria-busy=\"true\"`, and its width does not change" (`design-code.md#States`)
+- "Loading (a request in flight): the button is disabled, its label becomes the progressive form... `aria-busy=\"true\"`, and its width does not change" (`design-code.md#States`), departed from by D3 (precedent R3-S6)
 - "Error: an input gets a `--border-width-strong` `--color-danger-text` border... `aria-invalid=\"true\"` and `aria-describedby`. A form-level error is a banner." (same)
 - "Empty: text that says what is missing and, where there is one, a `src/ui/` action; no image assets" (same)
 - "A list of unknown height reserves no space: the content grows downward." (same)
-- "The safe choice comes first... First focus skips the head close button and goes to... the safe choice when there are no fields... Its request error is a banner under the footer buttons" (`design-code.md#Components/Dialog`)
+- "The safe choice comes first... First focus skips the head close button and goes to... the safe choice when there are no fields... Its request error is a banner under the footer buttons" (`design-code.md#Components/Dialog`), the request-error part departed from by D7
 - "Error banners are `role=\"alert\"`; success and neutral banners are `role=\"status\"`." (`design-code.md#Components/Banner`)
 - "When the pressed control disappears, focus moves to a named target, never to `<body>`; a view change focuses the new view's heading unless a rule names another target" (`design-code.md#Accessibility`)
 - "After a form request ends... focus returns to the control that had it when the request started... nothing is restored when the person moved focus" (same)
@@ -270,6 +321,12 @@ Valid for this change only; on a conflict `design-code.md` wins.
 - "Use one appropriate atomic status message" for async updates, without moving focus (ui-ux-pro-max ux "Contextual Live Badge Updates"); "An async... update needs `aria-live`" (`checklist.md#Rules`)
 - "Is there one clearly primary element per screen"; "Is there no... label above content that adds nothing" (`visual-criteria.md#1. Hierarchy`, `#7. Generic AI defaults to avoid`)
 
+## Engineer must look
+
+- D3: pending buttons are `aria-disabled` with unchanged words, not the "Loading" grammar of
+  `design-code.md` "States" (precedent R3-S6).
+- D7: the remove dialog closes on confirm and a failure shows in the row, not in the dialog.
+
 ## Existing tests this change edits
 
 The page makes one more request (`answers/unchecked`) and shows new controls and an `h2`. No THEN
@@ -278,6 +335,7 @@ of an unmodified scenario is weakened; a fresh reviewer checks this diff (D17). 
 
 | Test file | Why |
 |---|---|
+| `src/api/studentResults.test.ts` | the expected mapped entries gain the four fields with their fallbacks ("Loader and writes") |
 | `src/pages/StudentResultsPage.test.tsx` | the backend stub needs the list route; `h2` lists gain "To check"; R5-S4 and R5-S8 expectations; R6 control expectations |
 | `src/pages/useStudentResults.test.tsx` | the loader reads the list; the default stub answers 500 |
 | `src/frame.test.tsx` | R36-S11's `teacherPages` needs the list route, or a second alert appears |

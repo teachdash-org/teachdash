@@ -36,7 +36,7 @@ Options and reasons: the frontend research, same Q numbers. Modified requirement
   natively disabled), focus stays, presses ignored, a polite live line "Saving…" then "Saved.";
   failure is an alert in the row. After take back focus goes to "Mark correct" (its button is
   gone). Departs from `design-code.md` "States"; precedent R3-S6. No focus move when the teacher
-  moved focus meanwhile.
+  moved focus meanwhile. **Engineer must look** (D25).
 - D4 (Q4). One request at a time per row (verdict and comment share it); other rows stay usable.
   The row is pending until the re-read that follows its 204 ends. A newer re-read replaces an
   older one and serves every row that waits; an old answer never overwrites a newer one.
@@ -100,6 +100,37 @@ Options and reasons: the frontend research, same Q numbers. Modified requirement
 - D17. Existing tests are edited because the page now makes one more request and has new
   controls; no THEN of an unmodified scenario is weakened. They are listed in design.md; a fresh
   reviewer checks that test diff in the code phase.
+
+- D18. The "Derived details" of design.md (focus after "Try again", a row pending during any
+  re-read, the editor kept after a 204 with a failed re-read, typing during a pending save) are
+  confirmed; the ru capped count line is the spec writer's.
+
+### Decided by the main agent on the engineer's delegation, after spec critique round 1
+
+All findings F1 to F12 are fixed as the critique recommends.
+
+- D19 (F1). Any re-read, whoever started it, that brings a changed `submittedAt` for a row shows
+  "The student sent a new answer" in that row (instead of "Saved."), keeps its open draft and
+  moves no focus. This also covers a take back or comment DELETE answered 204 after a resend. A
+  row removed by a re-read: if it had a draft or focus, the page alert of D10; focus to the `h1`
+  only if focus was in the row; its draft is forgotten and asks nothing any more. The alert stays
+  until the next action in that row.
+- D20 (F2). A re-read whose list request fails (answers 200): the row still reads "Saved.", the
+  old list is replaced by the section error with "Try again". A list 404, on a re-read or on the
+  list's own retry, is the page's not-found state. An older list answer never overwrites a newer
+  one, the list retry included.
+- D21 (F3). When the list above changes after an action, the acted row keeps its viewport position
+  (tolerance stated in the scenario), on all three Playwright projects; instant, no animation.
+- D22 (F4). Every focus move after a request happens only when the teacher has not moved focus
+  meanwhile; proven in R7-S8, R8-S3 and R8-S7.
+- D23 (F7). A 404 on a write whose re-read fails: "The answers could not be reloaded." and "Try
+  again" (never "saved"). A row's "Try again" that fails again keeps the message and focus; a press
+  while it runs is ignored. The leave guard is off on the not-found state.
+- D24 (F8). "Comment", "Save", "Cancel" and the row's "Try again" carry the item heading in the
+  accessible name, visible word first. Two untitled items of one type and lesson keep the same
+  link name in "To check": the sent date beside the link tells them apart (accepted).
+- D25 (F12). D3 is added to "Engineer must look" next to D7, and both quotes are marked as
+  departed from in design.md's excerpt.
 
 ### Overlap check (2026-12-25)
 

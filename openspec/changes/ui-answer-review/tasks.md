@@ -22,15 +22,17 @@ before the first group. Each slice aims at an agent context under about 150k.
 
 ## 1. The loader and the "To check" list (R9, R5)
 
-- [ ] 1.1 `api/studentResults.ts`: the four entry fields and `listUncheckedAnswers`.
+- [ ] 1.1 `api/studentResults.ts`: the four entry fields with the fallbacks of design.md "Loader and
+  writes" (edit `api/studentResults.test.ts` for them) and `listUncheckedAnswers`.
   `useStudentResults`: the three reads, the list's own error and retry, the quiet re-read with
-  generations; rows keyed by `itemId`.
+  generations (the list's own also covers its retry, a list 404 is not-found; tests in
+  `useStudentResults.test.tsx`); rows keyed by `itemId`.
 - [ ] 1.2 The list component in `src/ui`, the section on the page, the `toCheck.*` keys in
   `en.json` and `ru.json`, the count and capped lines. Tests (Vitest): R9-S2, R9-S3, R9-S4,
   R9-S5.
 - [ ] 1.3 The links: hrefs and state, the same-lesson click, the hash scroll and focus
-  (`Section` id, the `h2` ref). Tests: R9-S6 (Playwright and the Vitest run), R9-S7, R9-S8; R9-S1
-  (Playwright, `e2e/answerReview.spec.ts`).
+  (`Section` id, the `h2` ref). Tests: R9-S6 (Playwright and the Vitest run), R9-S7, R9-S8, without
+  their draft clauses (3.3); R9-S1 (Playwright, `e2e/answerReview.spec.ts`).
 - [ ] 1.4 Edit the existing tests of design.md "Existing tests this change edits" that the list
   breaks (stub routes, `h2` lists, request lists) and the tests of R5-S2, S4 to S8 and S11 to
   the modified text. Run lint, format check, the full Vitest run through the lock, build,
@@ -41,30 +43,39 @@ before the first group. Each slice aims at an agent context under about 150k.
 
 - [ ] 2.1 The API writes of the verdict; `Button` `ariaDisabled` for `primary` and `quiet`; the
   slot of `AnswerResultItem`; the row's verdict block with pending, status, alerts, retry and
-  focus; the page alert of a gone answer; the verdict keys in both languages.
-- [ ] 2.2 Tests (Vitest): R7-S1 to R7-S11 (the comment half of R7-S11 lands in 3.3).
+  focus; the page alert of a gone or changed answer (D19); the list's error on a re-read; keeping
+  the acted row in place (D21); `ErrorWithRetry` retry name; the verdict keys in both languages.
+- [ ] 2.2 Tests (Vitest): R7-S1 to R7-S11 and R7-S13 (R7-S5 in both answer orders), R9-S10. Left
+  for 3.3: the comment block assertions of R7-S1 and R7-S2, B's editor in R7-S9, the comment half
+  of R7-S11.
 - [ ] 2.3 Edit the existing "no control" assertions the tests of R6-S1 to S4 and S6 and the Tab
-  order of R5-S14 to the modified text, and the voice-recording R4-S3 locator. Playwright: R9-S9's verdict half. Run
+  order of R5-S14 to the modified text without their comment parts (3.3), and the voice-recording
+  R4-S3 locator. Playwright: R9-S9's verdict steps and button positions, on all three projects. Run
   lint, format check, unit tests, build, `scripts/check-scenario-coverage.sh` and
-  `studentResults`, `itemVoiceRecordingDevice`, `answerReview` on `desktop-chromium`.
+  `studentResults`, `itemVoiceRecordingDevice`, `answerReview` on `desktop-chromium`, and R9-S9 also
+  on `phone-chrome` and `phone-safari`.
 
 ## 3. Comments (R8)
 
 - [ ] 3.1 The API writes of the comment; `TeacherComment` label; the comment block and editor with
-  the counter, field errors, pending, re-read behaviour and focus.
+  the counter, field errors, pending, re-read behaviour and focus; `TextArea` accessible name and
+  the row's names (D24).
 - [ ] 3.2 The remove dialog; the discard dialog (`DiscardChangesDialog` `body`); the leave guard,
   `BackLink` `onClick`, the title-bar back button and the list links; the comment keys in both
   languages.
-- [ ] 3.3 Tests (Vitest): R8-S1 to R8-S11 and the comment actions of R7-S11. Playwright: R8-S12;
-  R9-S9 complete. Run lint, format check, unit tests, build, `scripts/check-scenario-coverage.sh`
-  and `answerReview`, `studentResults` on `desktop-chromium`.
+- [ ] 3.3 Tests (Vitest): R8-S1 to R8-S11 and R8-S13; the parts left from 2.2 (R7-S1, S2, S9,
+  S11). Playwright: R8-S12; R9-S9 complete; the draft clauses of R9-S6 and R9-S8; the comment
+  parts of R6-S1, S2, S6 and of the R5-S14 Tab order. Run lint,
+  format check, unit tests, build, `scripts/check-scenario-coverage.sh` and `answerReview`,
+  `studentResults` on `desktop-chromium`.
 
 ## 4. End to end, Russian, phones, keyboard (R7-S12, R10)
 
 - [ ] 4.1 Playwright against the real backend: R7-S12 (voice, photo, free text; reuse
   `voiceRecordingSetup.ts` and `photoAnswerSetup.ts`), R10-S1 (with `page.route` for failures).
 - [ ] 4.2 Playwright on the three projects: R10-S2, R10-S3, R10-S4; fix what they find.
-- [ ] 4.3 Working shots of design.md "Shot list" by `.agents/zshots.md`; fix what the look shows.
+- [ ] 4.3 Working shots of design.md "Shot list" (all seven items; forced states through
+  `page.route`) by `.agents/zshots.md`; fix what the look shows.
   Run lint, format check, unit tests, build, `scripts/check-scenario-coverage.sh --strict` and
   `answerReview` on `desktop-chromium`, then on `phone-chrome` and `phone-safari` once.
 
@@ -75,9 +86,10 @@ before the first group. Each slice aims at an agent context under about 150k.
 - [ ] 5.2 The `test-runner` role runs the full suite on all 3 projects under the lock; fix what
   fails.
 - [ ] 5.3 A fresh `reviewer` checks the diff of the existing tests against their scenarios (D17).
-- [ ] 5.4 Capture the final shots of design.md "Shot list" (1280x800) by `.agents/zshots.md`.
+- [ ] 5.4 Capture the final shots of design.md "Shot list", items 1 to 7 (1280x800), by
+  `.agents/zshots.md`.
 - [ ] 5.5 Write the live-check block for the PR from design.md "Live-check items" (1 to 8) and the
-  "Engineer must look" item (D7).
+  "Engineer must look" items (D3, D7).
 
 ## Workflow follow-up
 

@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: R7 The teacher sets and takes back a verdict
-The results page SHALL give an answered item whose `result` is `unchecked` or whose `checkedAt` is not null the actions "Mark correct" and "Mark not correct", and, only with a `checkedAt`, "Take back verdict". They SHALL write the verdict of `answers` R10, with the entry's `submittedAt` unchanged, and then show what the server reads back. Pending and failure show in that row.
+The results page SHALL give an answered item whose `result` is `unchecked` or whose `checkedAt` is not null the actions "Mark correct" and "Mark not correct", and, only with a `checkedAt`, "Take back verdict". They SHALL write the verdict of `answers` R10, with the entry's `submittedAt` unchanged, and then show what the server reads back. Pending and failure show in that row. A re-read that changes or removes an answer SHALL say so. Focus moves only if the teacher has not moved it.
 
 #### Scenario: web-course-students/R7-S1 Which rows have the verdict buttons
 - **GIVEN** (Vitest) entries: a `free-text` and a `video` item with `result` `unchecked`; a `photo-answer` item with `result` `correct` and a `checkedAt`; a gap-fill item `correct` and another `wrong`, both with `checkedAt` null; and, with a stub registry, an `unchecked` item whose `AnswerResult` throws
@@ -30,9 +30,10 @@ The results page SHALL give an answered item whose `result` is `unchecked` or wh
 
 #### Scenario: web-course-students/R7-S5 Overlapping re-reads never show an old answer
 - **GIVEN** (Vitest) two `unchecked` items A and B, and the re-reads held
-- **WHEN** the teacher marks A, its `PUT` answers 204, then marks B, its `PUT` answers 204, and the second re-read answers (both checked) before the first one (only A checked)
+- **WHEN** the teacher marks A, its `PUT` answers 204, then marks B, its `PUT` answers 204, and the second re-read answers (both checked) before the first one (only A checked); in a second run the first one answers before the second
 - **THEN** both rows stay pending until the newer re-read answers, then both show their verdicts and "Saved."
-- **AND** the late older answer changes nothing: B still reads its verdict
+- **AND** in the first run the late older answer changes nothing: B still reads its verdict
+- **AND** in the second run, after the older answer alone, both rows are still pending and B reads "Waiting for the teacher"
 
 #### Scenario: web-course-students/R7-S6 The student sent a new answer
 - **GIVEN** (Vitest) an `unchecked` item, a `PUT` answered 409 `ANSWER_CHANGED`, and a re-read giving a new answer and `submittedAt` "2026-12-03T09:00:00Z"
@@ -41,17 +42,20 @@ The results page SHALL give an answered item whose `result` is `unchecked` or wh
 - **AND** the second press sends `submittedAt` "2026-12-03T09:00:00Z" and removes the alert
 
 #### Scenario: web-course-students/R7-S7 The new answer cannot be read
-- **GIVEN** (Vitest) the `PUT` answers 409 `ANSWER_CHANGED` and the re-read answers 500, then 200
+- **GIVEN** (Vitest) the `PUT` answers 409 `ANSWER_CHANGED` and the re-read answers 500, then 200; in a second run it answers 500, 500 (held), then 200; in a third the `PUT` answers 404 and the re-read 500, then 200 with the item
 - **WHEN** the teacher presses "Mark correct" and then "Try again" in the row
 - **THEN** first the row shows "The student sent a new answer", "The answers could not be reloaded." and "Try again", and the rows stay
-- **AND** "Try again" sends only reads; after it the new answer is shown, the reload message and button are gone, the new-answer alert stays, and focus is on the row's `h2`
+- **AND** "Try again" is named "Try again: " plus the heading and sends only reads; after it the new answer is shown, the reload message and button are gone, the new-answer alert stays, and focus is on the row's `h2`
+- **AND** in the second run, while the retry is held the button is `aria-disabled`, keeps focus and a second press sends nothing; after its 500 the message, the button and focus stay
+- **AND** the third shows "The answers could not be reloaded." with "Try again" and nowhere the word "saved"; after the successful retry the row shows the generic error of R7-S8
 
 #### Scenario: web-course-students/R7-S8 The answer is not found
-- **GIVEN** (Vitest) a `PUT` answered 404, and a re-read that in one run answers 404, in a second run lacks that item, and in a third still holds it
+- **GIVEN** (Vitest) a `PUT` answered 404, and a re-read that in one run answers 404, in a second run lacks that item, in a third still holds it, and in a fourth lacks it while held, the teacher having moved focus to the back link
 - **WHEN** the teacher presses "Mark correct"
 - **THEN** the first run shows the not-found state of R5-S7 with focus on the `h1`
 - **AND** the second shows the page alert "This answer no longer exists. The list has been updated.", the other rows, no row for that item, and focus on the `h1`
 - **AND** the third shows "Something went wrong. Please try again." as an alert in the row and no page alert
+- **AND** the fourth shows what the second shows, with focus still on the back link
 
 #### Scenario: web-course-students/R7-S9 Saved, but the answers cannot be reloaded
 - **GIVEN** (Vitest) an open comment editor with typed text on item B, and on item A a `PUT` of a verdict answered 204 followed by a re-read answered 500, then 200
@@ -76,26 +80,35 @@ The results page SHALL give an answered item whose `result` is `unchecked` or wh
 - **THEN** the teacher has the player, the thumbnails and the text of each answer, and every file request is a `GET /api/media/{id}` answered to the teacher's session
 - **AND** after a reload the teacher sees the same verdicts, and the student sees "Correct" and "Not correct" with "Checked by your teacher" and "Waiting for the teacher" for the third
 
+#### Scenario: web-course-students/R7-S13 A re-read brings another answer or drops one
+- **GIVEN** (Vitest) `unchecked` items A and B and a checked item C, with no editor open
+- **WHEN** in turn: the re-read after a mark of A gives B a new `submittedAt`; the take back of C answers 204 and its re-read gives C a new `submittedAt`; the re-read after a mark of A lacks B while focus is in B's row, and in a last run while focus is elsewhere
+- **THEN** B shows its new answer under an alert "The student sent a new answer", focus does not move, and B's next press sends the new `submittedAt` and removes the alert
+- **AND** C's row shows that alert instead of "Saved."
+- **AND** with focus in B's row the page alert of R7-S8 is shown and focus is on the `h1`; in the last run B goes with no alert and no focus move
+
 ### Requirement: R8 The teacher comments on an answer
-Every answered item of the results page SHALL show its saved comment and let the teacher add, edit and remove it in the row (`answers` R12), sending the text as typed and the entry's `submittedAt` unchanged. Unsaved text SHALL survive a re-read, and leaving inside the app or closing the tab SHALL ask first. Saving and failure show in the row.
+Every answered item of the results page SHALL show its saved comment and let the teacher add, edit and remove it in the row as plain text (`answers` R12), sending the text as typed and the entry's `submittedAt` unchanged. Unsaved text SHALL survive a re-read, and leaving inside the app or closing the tab SHALL ask first. Saving and failure show in the row. After a request, focus moves only if the teacher has not moved it.
 
 #### Scenario: web-course-students/R8-S1 Adding a comment opens an editor in the row
 - **GIVEN** (Vitest) an auto-checked gap-fill item and an `unchecked` item, neither with a comment
 - **WHEN** the teacher presses "Add comment" on the first and then on the second
 - **THEN** each row has had the quiet button "Add comment" named "Add comment: " plus the heading, and now shows in its place a field "Comment" with no `maxlength`, the counter "0 of 2,000", "Save" (enabled with the field empty) and "Cancel"; both editors stay open
+- **AND** the accessible names of each field and its buttons are "Comment: ", "Save: " and "Cancel: " plus that row's heading, as in every later scenario
 - **AND** focus is in the field of the row just pressed, and typing sends no request
 
 #### Scenario: web-course-students/R8-S2 A saved comment
-- **GIVEN** (Vitest) an entry with a two-line `comment` and `commentedAt` "2026-12-05T10:00:00Z", and another with a `comment` and a `commentedAt` that is not a date
+- **GIVEN** (Vitest) an entry with a two-line `comment`, its second line `**a** <b>b</b> https://example.com`, and `commentedAt` "2026-12-05T10:00:00Z", and another with a `comment` and a `commentedAt` that is not a date
 - **WHEN** the results page is shown
 - **THEN** the first shows the label "Comment from December 5, 2026", the text with its line break as typed, and the muted buttons "Edit comment" and "Remove comment" named with the heading; the second shows the label "Comment"
 - **AND** neither shows "Comment from your teacher" or "Add comment"
+- **AND** the second line is shown literally as plain text: no bold, no element made of it and no link
 
 #### Scenario: web-course-students/R8-S3 Saving a comment
-- **GIVEN** (Vitest) a saved comment, `submittedAt` "2026-12-02T10:00:00.1234567Z", a held `PUT`, and in a second run text typed into the field while it is held
+- **GIVEN** (Vitest) a saved comment, `submittedAt` "2026-12-02T10:00:00.1234567Z", a held `PUT`, in a second run text typed into the field while it is held, and in a third the teacher moving focus to another row's button while it is held
 - **WHEN** the teacher presses "Edit comment", changes the text to two lines with a leading space, and presses "Save" twice
 - **THEN** one `PUT .../items/{itemId}/answer/comment` is sent with the body exactly `{"text": <the field's text, unchanged>, "submittedAt": "2026-12-02T10:00:00.1234567Z"}`; while pending "Save" and "Cancel" keep their words and are `aria-disabled` and not natively disabled, "Save" keeps focus, the row's verdict buttons are `aria-disabled`, the status reads "Saving…", and another row is usable
-- **AND** after the 204 and the re-read the editor is replaced by the new comment, the status reads "Saved." and focus is on "Edit comment"; in the second run the editor stays open with the later text
+- **AND** after the 204 and the re-read the editor is replaced by the new comment, the status reads "Saved." and focus is on "Edit comment"; in the second run the editor stays open with the later text; in the third the new comment is shown and focus stays on the other row's button
 
 #### Scenario: web-course-students/R8-S4 The backend refuses the text
 - **GIVEN** (Vitest) an open editor and a `PUT` answered 400 `VALIDATION_FAILED` at the field `text` with `REQUIRED`, `TOO_LONG` and `INVALID_FORMAT` in turn
@@ -116,11 +129,11 @@ Every answered item of the results page SHALL show its saved comment and let the
 - **AND** the new item has no editor
 
 #### Scenario: web-course-students/R8-S7 Removing a comment
-- **GIVEN** (Vitest) a saved comment and a held `DELETE`
+- **GIVEN** (Vitest) a saved comment, a held `DELETE`, and a second run in which the teacher moves focus to the back link while it is held
 - **WHEN** the teacher presses "Remove comment", closes the dialog with "Keep comment", presses it again and confirms
 - **THEN** the dialog is titled "Remove the comment?" with "The student will no longer see it." and focus on "Keep comment", before the danger "Remove comment"; keeping or Escape sends nothing and returns focus to the row's button
 - **AND** confirming closes the dialog at once, sends one `DELETE .../answer/comment` with no body, the status reads "Saving…", and the row's button keeps focus with `aria-disabled="true"`
-- **AND** after the 204 and the re-read the comment is gone, the status reads "Saved." and focus is on "Add comment"
+- **AND** after the 204 and the re-read the comment is gone and the status reads "Saved."; focus is on "Add comment" in the first run and stays on the back link in the second
 
 #### Scenario: web-course-students/R8-S8 A failed removal shows in the row
 - **GIVEN** (Vitest) a saved comment and a `DELETE` answered 500
@@ -141,11 +154,13 @@ Every answered item of the results page SHALL show its saved comment and let the
 - **AND** a "To check" link of the same lesson and a modified click ask nothing, and with no changed text nothing asks
 
 #### Scenario: web-course-students/R8-S11 A comment that cannot be saved or reloaded
-- **GIVEN** (Vitest) an open editor with typed text, and in turn: the `PUT` answers 500; answers 404 with a re-read lacking the item; answers 204 with a re-read answering 500 and then 200
-- **WHEN** the teacher presses "Save" and, in the last run, "Try again"
+- **GIVEN** (Vitest) an open editor with typed text, and in turn: the `PUT` answers 500; answers 404 with a re-read lacking the item; answers 204 with a re-read answering 500 and then 200; answers 404 with a re-read answering 500; answers 404 with a re-read answering 404
+- **WHEN** the teacher presses "Save" and, in the third run, "Try again"
 - **THEN** the first run keeps the editor and text under an alert "Something went wrong. Please try again."
 - **AND** the second shows the page alert of R7-S8, no row and no prompt on leaving
 - **AND** the third shows "Your change is saved, but the answers could not be reloaded." with the editor and text still there and leaving unasked; "Try again" only reads, then the saved comment replaces the editor and focus is on "Edit comment"
+- **AND** the fourth shows "The answers could not be reloaded." with "Try again", not the word "saved", the editor and text stay and leaving asks
+- **AND** the fifth shows the not-found state of R5-S7, and leaving it asks nothing and no `beforeunload` is prevented
 
 #### Scenario: web-course-students/R8-S12 A comment from teacher to student
 - **GIVEN** (Playwright against the real backend) a student's answered gap-fill item, UI language `en`
@@ -153,8 +168,15 @@ Every answered item of the results page SHALL show its saved comment and let the
 - **THEN** the student sees the added and then the edited text under "Comment from your teacher", and no comment after the removal
 - **AND** the teacher's page shows the same text after a reload
 
+#### Scenario: web-course-students/R8-S13 A re-read under an open editor or a removed comment
+- **GIVEN** (Vitest) an open editor with changed text on item B, focus on a verdict button of item A, and a saved comment on item C
+- **WHEN** in turn: the re-read after a mark of A gives B a new `submittedAt` and `comment` null, and B is then saved; the `DELETE` of C's comment answers 204 and its re-read gives C a new `submittedAt`; the re-read after a mark of A lacks B, and in a last run lacks B while focus is in B's field
+- **THEN** B shows "The student sent a new answer" with the editor and text kept and focus not moved, and its `PUT` carries the new `submittedAt`
+- **AND** C's row shows that alert instead of "Saved."
+- **AND** when B is removed the page alert of R7-S8 is shown, its draft is forgotten and leaving asks nothing; focus stays on A's button, and in the last run goes to the `h1`
+
 ### Requirement: R9 The list of answers to check
-The results page, once shown, SHALL hold above the items a section "To check" listing this student's answers in this course that wait for a check (`GET /api/teacher/courses/{courseId}/students/{studentId}/answers/unchecked`), oldest first, each a link to that answered item on the results page of its lesson.
+The results page, once shown, SHALL hold above the items a section "To check" listing this student's answers in this course that wait for a check (`GET /api/teacher/courses/{courseId}/students/{studentId}/answers/unchecked`), oldest first, each a link to that answered item on the results page of its lesson. A list change after a row's action SHALL NOT move that row on screen, as far as the page can scroll.
 
 #### Scenario: web-course-students/R9-S1 Answers of two lessons
 - **GIVEN** (Playwright against the real backend) a student with unchecked answers in the lessons "Greetings" and "Food" of the course, one of them then closed, one item without a title, and an unchecked answer in another course
@@ -205,10 +227,18 @@ The results page, once shown, SHALL hold above the items a section "To check" li
 - **AND** on each first load the page scrolls to the item once the answers are shown, the app moves no focus, and the back link reads "Back: Lessons" for the pasted address
 
 #### Scenario: web-course-students/R9-S9 The list follows the review
-- **GIVEN** (Playwright against the real backend) two unchecked answers
-- **WHEN** the teacher marks one, takes the verdict back, and saves a comment on the other
+- **GIVEN** (Playwright against the real backend, on all three projects) two unchecked answers on a page long enough that each row's buttons can stand mid-window with the whole list above it
+- **WHEN** the teacher marks one, takes the verdict back, saves a comment on the other, and then marks both
 - **THEN** after the mark the entry is gone and the count is 1, after take back it is there again and the count is 2
-- **AND** the comment leaves both entries
+- **AND** the comment leaves both entries, and after both marks the section reads "Nothing to check."
+- **AND** after every verdict press the pressed button (after take back, "Mark correct") is, once "Saved." shows, within 2 CSS px of its place in the window before the press, with no animated scroll
+
+#### Scenario: web-course-students/R9-S10 The list fails or is late on a re-read
+- **GIVEN** (Vitest) two `unchecked` items, and after a verdict the answers re-read answering 200 with the list: in one run 500, in a second 404, in a third an older list request (a "Try again" of the section or an earlier re-read) answering after a newer one
+- **WHEN** the teacher marks an item
+- **THEN** the first run shows the row with its verdict and "Saved.", and in the section, in place of the old list, "The list to check could not be loaded." with "Try again"
+- **AND** the second shows the not-found state of R5-S7, as does a 404 to the section's "Try again"
+- **AND** in the third the older answer changes nothing
 
 ### Requirement: R10 Answer review in Russian, on phones and by keyboard
 With the UI language `ru` the controls, comment, dialogs and list of R7 to R9 SHALL show Russian text that follows `design-code.md` "Copy and languages". They SHALL fit 360 CSS px in both languages, work at 200% zoom and be reachable by keyboard, and no action SHALL leave focus on `<body>`.
@@ -217,6 +247,7 @@ With the UI language `ru` the controls, comment, dialogs and list of R7 to R9 SH
 - **GIVEN** (Playwright against the real backend, and `page.route` for the failures) the UI language `ru`, the course «Литература 9 класс» and unchecked and auto-checked answers of «Анна Иванова»
 - **WHEN** the teacher marks, takes back, adds, edits and removes a comment, opens both dialogs, and sees the new-answer alert, the gone answer, both reload failures, a blank and a too long text, an empty list and a failed list
 - **THEN** the buttons read «Отметить как верный», «Отметить как неверный», «Отменить оценку», «Добавить комментарий», «Изменить комментарий», «Удалить комментарий», «Сохранить», «Отмена», the statuses «Сохранение…» and «Сохранено.», the section «На проверку» with «Ответов на проверку в этом курсе: 2» and «Отправлено: » with the date
+- **AND** the field and the row buttons are named «Комментарий: », «Сохранить: », «Отмена: » and «Повторить попытку: » plus the item's heading
 - **AND** every other new text is the Russian text of design.md "Copy", and no new text is English
 
 #### Scenario: web-course-students/R10-S2 The review fits a phone
