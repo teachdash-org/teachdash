@@ -87,7 +87,7 @@ before the first group. Each slice aims at an agent context under about 150k.
   meanwhile, return it with the requirement named (the spec writer copies it again).
 - [x] 5.2 The `test-runner` role runs the full suite on all 3 projects under the lock; fix what
   fails.
-- [ ] 5.3 A fresh `reviewer` checks the diff of the existing tests against their scenarios (D17).
+- [x] 5.3 A fresh `reviewer` checks the diff of the existing tests against their scenarios (D17).
 - [x] 5.4 Capture the final shots of design.md "Shot list", items 1 to 7 (1280x800), by
   `.agents/zshots.md`.
 - [x] 5.5 Write the live-check block for the PR from design.md "Live-check items" (1 to 8) and the

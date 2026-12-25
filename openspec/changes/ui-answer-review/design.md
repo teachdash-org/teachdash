@@ -17,7 +17,7 @@ D numbers are those of the proposal's Clarifications, where each is stated in fu
 | # | Decision | Reason |
 |---|----------|--------|
 | D1 | Three buttons; shown by `result` and `checkedAt` | the issue's data rule; no list of types in the UI; `Button` has no pressed style, and radios would send on arrow keys |
-| D2 | Controls after the answer, outside the item boundary | read, judge, comment; a broken `AnswerResult` must not block the review; `AnswerResult` is shared with students |
+| D2 | Controls after the answer, outside the item boundary; status line below the control that acted (D38) | read, judge, comment; a broken `AnswerResult` must not block the review; `AnswerResult` is shared with students |
 | D3 | `aria-disabled` while pending | native `disabled` drops focus; precedent `web-course-students` R3-S6. Engineer must look |
 | D4 | One request per row | rows are independent answers |
 | D5 | Inline editor, no autosave | each save notifies the student |
@@ -44,7 +44,7 @@ D numbers are those of the proposal's Clarifications, where each is stated in fu
 | D29 | A removed row without focus or draft goes without a message | nothing of the teacher's is lost |
 | D30 | Any focused row control a re-read removes passes focus on in its row | R10: never `<body>` |
 
-D19 to D37 are decided by the main agent on the engineer's delegation.
+D19 to D41 are decided by the main agent on the engineer's delegation.
 
 ### Loader and writes
 
@@ -66,7 +66,7 @@ D19 to D37 are decided by the main agent on the engineer's delegation.
 - Keeping the acted row in place (D21): measure its pressed control (or the row) before the list
   changes and, in a layout effect, scroll the window by the difference, instantly. Browsers with
   scroll anchoring then measure no difference. Nothing is padded or reserved, so a page that
-  cannot scroll that far moves the row.
+  cannot scroll that far moves the row. Not done when the re-read sends focus to the `h1` (D40).
 - Rows are keyed by `itemId`, not by `itemId/index`, so a new item does not remount rows.
 - Row state (pending, status, alert, draft) lives with the row's component or in a map by
   `itemId`; the page knows whether any draft differs from its saved comment (`''` if none).
@@ -124,8 +124,10 @@ not numbered decisions. Confirmed by D18.
   closes when a read shows the saved comment.
 - Text typed while a save is pending is kept: the editor closes only if the field still holds the
   sent text.
-- Row alert and "Saved." are cleared by the row's next action (not the failed re-read, D35); the new-answer alert stands in
-  place of "Saved." (D19).
+- Row alert and "Saved." are cleared by the row's next action (not the failed re-read, D35);
+  the new-answer alert stands in place of "Saved." (D19).
+- A failed re-read's alert also ends when any newer read of the answers is applied, as after a
+  successful "Try again" (D39).
 
 ## UI design
 
@@ -150,9 +152,10 @@ Describe your room                         h2
 (clock) Waiting for the teacher
 <answer: player, photos or text>
 [Mark correct] [Mark not correct] [Take back verdict]
-Saved.                                     live line / alert
+Saved.                                     live line / alert after a verdict
 + Add comment     or   comment box, Edit / Remove
                   or   field, counter, [Save] [Cancel]
+Saved.                                     live line / alert after a comment save or removal
 ```
 
 At 360 px: one column, button rows wrap, the field is full width, long titles wrap, no horizontal
@@ -310,6 +313,7 @@ Desktop 1280x800, `en`.
    - The capped count line (200 entries): the longest count line.
    - The editor while saving: the new `aria-disabled` look of `primary` "Save". The quiet one
      shows in the verdict pending crop ("Add comment").
+   - A failed comment save: the banner below "Save" and "Cancel" (`row-comment-failed.png`).
 
 ### Design rules in play
 

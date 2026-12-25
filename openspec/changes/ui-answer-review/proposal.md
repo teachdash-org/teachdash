@@ -185,6 +185,24 @@ Findings F13 to F16 are fixed as the critique recommends.
   the end of the "Cats" entry, because R15-S1 says the rows are those of R6-S1 and this change's
   R6-S1 adds that button. No assertion is removed; R15 and R16 are not modified.
 
+### Decided by the main agent on the engineer's delegation, after code review round 1
+
+The findings of the three reports are fixed as the reviewers recommend; none needs a change of the
+spec delta.
+
+- D38 (visual F1; amends the layout of D2). After a comment save or removal the row's status line
+  stands below the comment block, where its alerts already go, so the field and the pressed
+  button do not move. After a verdict it stays under the verdict buttons. It is one always
+  rendered `role="status"`.
+- D39 (code F1; amends D35). A row's "could not be reloaded" alert and its "Try again" end as after
+  a successful "Try again" when any newer read of the answers is applied, also one that another row
+  started. Focus moves only if it was on the removed "Try again": to the row's `h2` (D30).
+- D40 (code F4, F5; narrows D21). When a re-read sends focus to the `h1`, the acted row is not kept
+  in place, so the heading and the page alert are in view. A second gone answer is announced
+  again; the alert's look and place do not change (D33).
+- D41 (visual F4). "The student sent a new answer" stays without a full stop, as issue #481 and
+  R7-S6 word it; the engineer decides whether to change it.
+
 ### Overlap check (2026-12-25)
 
 Open pull requests 1095, 1094, 1093, 1091, 1062 and 1045 touch `web-homework`,
