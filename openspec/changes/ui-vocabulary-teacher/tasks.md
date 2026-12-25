@@ -17,9 +17,9 @@ One pass: tests and code together (`openspec/config.yaml`). Every test carries "
 
 ## 4. Add, edit and delete (frontend/)
 
-- [ ] 4.1 "Add word" with its states and hints, the add dialog. Vitest: [web-vocabulary/R5-S2], [web-vocabulary/R5-S3], [web-vocabulary/R5-S4], [web-vocabulary/R5-S5], [web-vocabulary/R5-S6], [web-vocabulary/R5-S7], [web-vocabulary/R5-S8], [web-vocabulary/R5-S9], [web-vocabulary/R5-S10], [web-vocabulary/R5-S11], [web-vocabulary/R5-S12], [web-vocabulary/R5-S13], [web-vocabulary/R5-S14], [web-vocabulary/R5-S15], [web-vocabulary/R5-S16]
-- [ ] 4.2 Edit and delete, messages and focus. Vitest: [web-vocabulary/R5-S1], [web-vocabulary/R5-S17], [web-vocabulary/R5-S18], [web-vocabulary/R5-S19], [web-vocabulary/R5-S20], [web-vocabulary/R5-S21], [web-vocabulary/R5-S22], [web-vocabulary/R5-S23], [web-vocabulary/R5-S24], [web-vocabulary/R5-S25]
-- [ ] 4.3 Playwright (`e2e/teacherVocabulary.spec.ts`, real backend): [web-vocabulary/R4-S19], [web-vocabulary/R5-S26], [web-vocabulary/R5-S27]
+- [x] 4.1 "Add word" with its states and hints, the add dialog. Vitest: [web-vocabulary/R5-S2], [web-vocabulary/R5-S3], [web-vocabulary/R5-S4], [web-vocabulary/R5-S5], [web-vocabulary/R5-S6], [web-vocabulary/R5-S7], [web-vocabulary/R5-S8], [web-vocabulary/R5-S9], [web-vocabulary/R5-S10], [web-vocabulary/R5-S11], [web-vocabulary/R5-S12], [web-vocabulary/R5-S13], [web-vocabulary/R5-S14], [web-vocabulary/R5-S15], [web-vocabulary/R5-S16]
+- [x] 4.2 Edit and delete, messages and focus. Vitest: [web-vocabulary/R5-S1], [web-vocabulary/R5-S17], [web-vocabulary/R5-S18], [web-vocabulary/R5-S19], [web-vocabulary/R5-S20], [web-vocabulary/R5-S21], [web-vocabulary/R5-S22], [web-vocabulary/R5-S23], [web-vocabulary/R5-S24], [web-vocabulary/R5-S25]
+- [x] 4.3 Playwright (`e2e/teacherVocabulary.spec.ts`, real backend): [web-vocabulary/R4-S19], [web-vocabulary/R5-S26], [web-vocabulary/R5-S27]
 
 ## 5. Checks of the whole change
 

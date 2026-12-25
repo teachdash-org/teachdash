@@ -19,6 +19,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { App } from '../App'
 import { setUiLanguage } from '../i18n'
 import en from '../i18n/en.json'
+import ru from '../i18n/ru.json'
 import { waitForFocus } from '../test-focus'
 import { statusTexts } from '../test-status'
 import { setWide } from '../test-viewport'
@@ -1010,4 +1011,1422 @@ test('[web-vocabulary/R4-S18] The page reads in Russian', async () => {
     expect(await screen.findByText(text)).toBeTruthy()
     empty.unmount()
   }
+})
+
+// Adding, editing and deleting a student's words (web-vocabulary R5).
+
+const course = (id: string, title: string, targetLanguage = 'en') => ({
+  id,
+  title,
+  targetLanguage,
+})
+const ENGLISH = course('c1', 'English B1')
+const SECOND = course('c2', 'English A2')
+
+const coursesAre =
+  (list: unknown[] = [ENGLISH], nativeLanguage = 'ru'): Handler =>
+  () =>
+    Response.json({ nativeLanguage, courses: list })
+const readAs =
+  (over: Entry = {}): Handler =>
+  () =>
+    Response.json(student('7', over))
+
+// Each call takes the next answer; the last one stays.
+function inTurn(...answers: Handler[]): Handler {
+  let index = 0
+  return () => answers[Math.min(index++, answers.length - 1)]()
+}
+
+const networkError: Handler = () =>
+  Promise.reject(new TypeError('Failed to fetch'))
+const created: Handler = () => new Response(null, { status: 201 })
+const gone: Handler = () => notFound()
+
+function invalid(...errors: [string, string][]) {
+  return new Response(
+    JSON.stringify({
+      status: 400,
+      code: 'VALIDATION_FAILED',
+      errors: errors.map(([field, code]) => ({ field, code })),
+    }),
+    { status: 400, headers: { 'Content-Type': 'application/problem+json' } },
+  )
+}
+
+const sentBody = () => {
+  const [, init] = fetchMock.mock.calls.at(-1)!
+  return JSON.parse(String((init as RequestInit).body))
+}
+
+// The writes sent, each with its body.
+const writes = (method: 'POST' | 'PATCH' | 'DELETE') =>
+  fetchMock.mock.calls
+    .filter((call) => (call[1] as RequestInit | undefined)?.method === method)
+    .map((call) => ({
+      url: String(call[0]),
+      body: (call[1] as RequestInit).body
+        ? JSON.parse(String((call[1] as RequestInit).body))
+        : undefined,
+    }))
+
+// A dictionary of student 7 that the writes change, as the backend does.
+function dictionary(all: Entry[], over: Student = {}) {
+  const state = { all }
+  const writes: Record<string, Handler> = { 'POST /vocabulary': created }
+  for (const item of all) {
+    const path = `/vocabulary/${item.id}`
+    writes[`DELETE ${path}`] = () => {
+      state.all = state.all.filter((other) => other.id !== item.id)
+      return new Response(null, { status: 204 })
+    }
+    writes[`PATCH ${path}`] = () => {
+      const body = sentBody()
+      state.all = state.all.map((other) =>
+        other.id === item.id ? { ...other, ...body } : other,
+      )
+      return Response.json(state.all.find((other) => other.id === item.id))
+    }
+  }
+  const one: Student = {
+    list: (params) => searchable(state.all)(params),
+    courses: coursesAre(),
+    ...over,
+    writes: { ...writes, ...over.writes },
+  }
+  return { state, one }
+}
+
+const dialog = () => screen.getByRole<HTMLDialogElement>('dialog')
+const inDialog = () => within(dialog())
+const courseSelect = (copy = en) =>
+  inDialog().getByRole<HTMLSelectElement>('combobox', {
+    name: copy.vocabulary.form.course,
+  })
+const offeredTitles = () =>
+  Array.from(courseSelect().options)
+    .filter((option) => option.value !== '')
+    .map((option) => option.textContent)
+const wordField = () =>
+  inDialog().getByRole<HTMLInputElement>('textbox', {
+    name: en.vocabulary.form.word,
+  })
+const translationField = (name = 'Translation (Russian)') =>
+  inDialog().getByRole<HTMLInputElement>('textbox', { name })
+const contextField = () =>
+  inDialog().getByRole<HTMLTextAreaElement>('textbox', {
+    name: en.vocabulary.form.context,
+  })
+const textFields = () =>
+  Array.from(
+    dialog().querySelectorAll<HTMLInputElement>('input, textarea'),
+    (field) => field,
+  )
+const submitButton = (name = en.vocabulary.add.submit) =>
+  inDialog().getByRole<HTMLButtonElement>('button', { name })
+const noSubmit = () =>
+  inDialog().queryByRole('button', { name: en.vocabulary.add.submit })
+const cancelButton = (name = en.vocabulary.cancel) =>
+  inDialog().getByRole<HTMLButtonElement>('button', { name })
+const dialogAlerts = () =>
+  inDialog()
+    .queryAllByRole('alert')
+    .map((alert) => alert.textContent!.replaceAll('\u00a0', ' '))
+const plain = (text: string | null | undefined) =>
+  (text ?? '').replaceAll('\u00a0', ' ')
+const description = (element: HTMLElement) =>
+  (element.getAttribute('aria-describedby') ?? '')
+    .split(' ')
+    .filter(Boolean)
+    .map((id) => document.getElementById(id)?.textContent)
+    .join(' ')
+const statuses = () => statusTexts(within(main())).map(plain)
+
+const press = (button: HTMLElement) => {
+  button.focus()
+  fireEvent.click(button)
+}
+
+const rowButton = (name: string) =>
+  within(main()).getByRole<HTMLButtonElement>('button', { name })
+const editOf = (word: string) => rowButton(`Edit: ${word}`)
+const deleteOf = (word: string) => rowButton(`Delete: ${word}`)
+const addByName = (name: string) =>
+  screen.getByRole<HTMLButtonElement>('button', { name })
+
+async function openAdd(name = en.vocabulary.add.action) {
+  await waitFor(() => expect(addByName(name).disabled).toBe(false))
+  press(addByName(name))
+  return addByName(name)
+}
+
+// The three texts in the order of the fields.
+function fill(
+  word = 'apple',
+  translation = 'яблоко',
+  context = 'An apple a day.',
+) {
+  textFields().forEach((field, index) =>
+    fireEvent.change(field, {
+      target: { value: [word, translation, context][index] },
+    }),
+  )
+}
+const texts = () => textFields().map((field) => field.value)
+const FILLED = ['apple', 'яблоко', 'An apple a day.']
+
+// Sent with Enter from a field: jsdom leaves focus on a button it disables, so only this
+// shows that the dialog itself moves focus after a refusal.
+function sendWithEnter() {
+  textFields()[1].focus()
+  fireEvent.submit(dialog().querySelector('form')!)
+}
+
+// The page over one row, the dialog open and filled.
+async function openFilled(over: Student) {
+  const data = dictionary(entries(1), over)
+  backend({ '7': data.one })
+  const view = open()
+  await screen.findByText('word-01')
+  await openAdd()
+  fill()
+  return view
+}
+
+const courseReads = () => reads('7/vocabulary/courses').length
+const studentReads = () => reads('7').length
+
+const NO_COURSE = {
+  en: 'To add a word, this student needs one of your courses with a target language other than their native language.',
+  ru: 'Чтобы добавить слово, ученику нужен ваш курс, изучаемый язык которого отличается от родного языка ученика.',
+}
+const DEACTIVATED = {
+  en: "This student's account is deactivated, so words cannot be added.",
+  ru: 'Учётная запись ученика деактивирована, поэтому добавлять слова нельзя.',
+}
+const COURSES_FAILED = "The student's courses could not be loaded."
+const LOAD_FAILED = 'The dictionary could not be loaded.'
+
+test('[web-vocabulary/R5-S1] The controls by keyboard', async () => {
+  // given a suitable course and 21 entries, "apple" first
+  const all = entries(21)
+  all[0] = entry('01', { text: 'apple' })
+  backend({ '7': dictionary(all).one })
+
+  // when
+  open()
+  await screen.findByText('apple')
+  await waitFor(() => expect(addButton().disabled).toBe(false))
+
+  // then the controls stand in the Tab order
+  const controls = Array.from(
+    main().querySelectorAll<HTMLElement>(
+      'button:not(:disabled), input, a[href]',
+    ),
+    (control) =>
+      control.tagName === 'INPUT'
+        ? 'search'
+        : (control.getAttribute('aria-label') ?? control.textContent),
+  )
+  const next = en.adminTeachers.pager.next
+  expect(controls).toEqual([
+    'Back: Students',
+    'Add word',
+    'search',
+    next,
+    ...all
+      .slice(0, 20)
+      .flatMap((item) => [`Edit: ${item.text}`, `Delete: ${item.text}`]),
+    next,
+  ])
+  expect(main().querySelector('[tabindex]:not([tabindex="-1"])')).toBeNull()
+  for (const [button, icon] of [
+    [editOf('apple'), icons.pencil],
+    [deleteOf('apple'), icons.trash],
+  ] as const) {
+    expect(button.className).toContain('quiet')
+    expect(button.className).not.toMatch(/danger/)
+    const Icon = icon
+    const sample = render(<Icon />)
+    expect(button.querySelector('svg')!.innerHTML).toBe(
+      sample.container.querySelector('svg')!.innerHTML,
+    )
+    sample.unmount()
+  }
+})
+
+test('[web-vocabulary/R5-S2] Without a suitable course the button is disabled with a hint', async () => {
+  for (const language of ['en', 'ru'] as const) {
+    // given an active student with no course
+    await setUiLanguage(language)
+    const copy = language === 'en' ? en : ru
+    backend({ '7': dictionary(entries(2), { courses: coursesAre([]) }).one })
+
+    // when
+    const view = open()
+    await screen.findByText('word-01')
+    const hint = await screen.findByText(NO_COURSE[language], {
+      normalizer: plain,
+    })
+
+    // then
+    const add = addByName(copy.vocabulary.add.action)
+    expect(add.disabled).toBe(true)
+    expect(description(add)).toBe(hint.textContent)
+    // and the row buttons and the search work
+    press(rowButton(`${copy.vocabulary.edit.action}: word-01`))
+    expect(dialog()).toBeTruthy()
+    fireEvent.click(cancelButton(copy.vocabulary.cancel))
+    press(rowButton(`${copy.vocabulary.delete.action}: word-01`))
+    fireEvent.click(cancelButton(copy.vocabulary.delete.keep))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    fireEvent.change(
+      screen.getByRole('searchbox', { name: copy.vocabulary.search.label }),
+      { target: { value: 'word-02' } },
+    )
+    await waitFor(() => expect(screen.queryByText('word-01')).toBeNull())
+    expect(screen.getByText('word-02')).toBeTruthy()
+    view.unmount()
+    fetchMock.mockReset()
+  }
+})
+
+test('[web-vocabulary/R5-S3] The courses or the student fail to load', async () => {
+  for (const run of [
+    'suitable',
+    'none',
+    'failure',
+    'moved',
+    'student',
+  ] as const) {
+    // given one of the two reads fails, and the retry is held
+    const gate = held()
+    const answer: Handler =
+      run === 'none'
+        ? coursesAre([])
+        : run === 'failure'
+          ? serverError
+          : coursesAre()
+    backend({
+      '7': {
+        list: searchable(entries(1)),
+        read: run === 'student' ? inTurn(serverError, readAs()) : readAs(),
+        courses:
+          run === 'student'
+            ? coursesAre()
+            : inTurn(serverError, () => gate.then(() => answer() as Response)),
+      },
+    })
+    const view = open()
+    await screen.findByRole('alert')
+    await screen.findByText('word-01')
+
+    // then before the press
+    expect(alerts()).toEqual([COURSES_FAILED])
+    expect(addButton().disabled).toBe(true)
+    expect(addButton().getAttribute('aria-describedby')).toBeNull()
+    expect(screen.queryByText(NO_COURSE.en)).toBeNull()
+    if (run === 'student') {
+      expect(h1().textContent).toBe('Dictionary')
+    }
+
+    // when
+    const button = tryAgain()
+    press(button)
+    const back = screen.getByRole('link', { name: 'Back: Students' })
+    if (run === 'moved') back.focus()
+    await gate.release()
+
+    // then both are read again
+    await waitFor(() => expect(courseReads()).toBe(2))
+    expect(studentReads(), run).toBe(2)
+    if (run === 'failure') {
+      expect(alerts()).toEqual([COURSES_FAILED])
+      expect(tryAgain()).toBe(button)
+      expect(addButton().disabled).toBe(true)
+    } else {
+      await waitFor(() => expect(alerts(), run).toEqual([]))
+      expect(addButton().disabled, run).toBe(run === 'none')
+      expect(screen.queryByText(NO_COURSE.en) !== null).toBe(run === 'none')
+      await waitForFocus(
+        run === 'none' ? searchBox() : run === 'moved' ? back : addButton(),
+      )
+    }
+    if (run === 'student') {
+      expect(h1().textContent).toBe('Dictionary for Anna Smith')
+    }
+    view.unmount()
+    fetchMock.mockReset()
+  }
+})
+
+test('[web-vocabulary/R5-S4] Both reads of the page fail', async () => {
+  for (const first of [true, false]) {
+    // given
+    let failing = true
+    backend({
+      '7': {
+        list: (params) =>
+          failing ? serverError() : searchable(entries(1))(params),
+        courses: () => (failing ? serverError() : coursesAre()()),
+      },
+    })
+    const view = open()
+    await waitFor(() => expect(alerts()).toHaveLength(2))
+
+    // then before the press
+    expect(alerts()).toEqual([LOAD_FAILED, COURSES_FAILED])
+    const buttons = screen.getAllByRole('button', { name: en.ui.tryAgain })
+    expect(buttons).toHaveLength(2)
+
+    // when
+    failing = false
+    const before = [listRequests().length, courseReads(), studentReads()]
+    press(buttons[first ? 0 : 1])
+    await waitFor(() => expect(alerts()).toHaveLength(1))
+
+    // then only its own reads
+    expect([
+      listRequests().length - before[0],
+      courseReads() - before[1],
+      studentReads() - before[2],
+    ]).toEqual(first ? [1, 0, 0] : [0, 1, 1])
+    expect(alerts()).toEqual([first ? COURSES_FAILED : LOAD_FAILED])
+    view.unmount()
+    fetchMock.mockReset()
+  }
+})
+
+test('[web-vocabulary/R5-S5] A deactivated student gets no new word', async () => {
+  for (const language of ['en', 'ru'] as const) {
+    for (const list of [[ENGLISH], []]) {
+      // given
+      await setUiLanguage(language)
+      const copy = language === 'en' ? en : ru
+      const data = dictionary(entries(2), {
+        read: readAs({ active: false }),
+        courses: coursesAre(list),
+      })
+      backend({ '7': data.one })
+
+      // when
+      const view = open()
+      await screen.findByText('word-01')
+      const hint = await screen.findByText(DEACTIVATED[language], {
+        normalizer: plain,
+      })
+
+      // then
+      const add = addByName(copy.vocabulary.add.action)
+      expect(add.disabled).toBe(true)
+      expect(description(add)).toBe(hint.textContent)
+      expect(screen.queryByText(NO_COURSE[language])).toBeNull()
+
+      // and editing and deleting work
+      press(rowButton(`${copy.vocabulary.edit.action}: word-01`))
+      press(submitButton(copy.vocabulary.edit.submit))
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      expect(writes('PATCH')).toHaveLength(1)
+      press(rowButton(`${copy.vocabulary.delete.action}: word-01`))
+      press(submitButton(copy.vocabulary.delete.confirm))
+      await waitFor(() => expect(screen.queryByText('word-01')).toBeNull())
+      expect(writes('DELETE')).toHaveLength(1)
+      view.unmount()
+      fetchMock.mockReset()
+    }
+  }
+})
+
+test('[web-vocabulary/R5-S6] The add dialog', async () => {
+  for (const language of ['en', 'ru'] as const) {
+    for (const list of [[ENGLISH], [ENGLISH, SECOND]]) {
+      // given
+      await setUiLanguage(language)
+      const copy = language === 'en' ? en : ru
+      backend({
+        '7': dictionary(entries(1), { courses: coursesAre(list) }).one,
+      })
+      const view = open()
+      await screen.findByText('word-01')
+
+      // when
+      await openAdd(copy.vocabulary.add.action)
+
+      // then
+      expect(
+        screen.getByRole('dialog', { name: copy.vocabulary.add.title }),
+      ).toBeTruthy()
+      expect(
+        Array.from(dialog().querySelectorAll('label'), (label) =>
+          plain(label.textContent),
+        ),
+      ).toEqual(
+        language === 'en'
+          ? [
+              'Course',
+              'Word or phrase',
+              'Translation (Russian)',
+              'Sentence with the word (optional)',
+            ]
+          : [
+              'Курс',
+              'Слово или выражение',
+              'Перевод (Русский)',
+              'Предложение с этим словом (необязательно)',
+            ],
+      )
+      expect(cancelButton(copy.vocabulary.cancel)).toBeTruthy()
+      expect(submitButton(copy.vocabulary.add.submit)).toBeTruthy()
+      const select = courseSelect(copy)
+      expect(document.activeElement).toBe(select)
+      expect(select.value).toBe(list.length === 1 ? 'c1' : '')
+      expect(select.selectedOptions[0].textContent).toBe(
+        list.length === 1
+          ? 'English B1'
+          : copy.vocabulary.form.coursePlaceholder,
+      )
+      if (list.length === 2) {
+        fireEvent.change(select, { target: { value: 'c1' } })
+      }
+      const fields = textFields()
+      expect(fields.map((field) => field.getAttribute('lang'))).toEqual([
+        'en',
+        'ru',
+        'en',
+      ])
+      expect(
+        fields.slice(0, 2).map((field) => field.getAttribute('autocomplete')),
+      ).toEqual(['off', 'off'])
+      for (const field of fields) {
+        expect(field.getAttribute('maxlength')).toBeNull()
+      }
+      view.unmount()
+      fetchMock.mockReset()
+    }
+  }
+})
+
+test('[web-vocabulary/R5-S7] Adding sends the texts as typed and names the student', async () => {
+  for (const [language, name, message] of [
+    [
+      'en',
+      'Anna Smith',
+      "“  apple ” added to Anna Smith's dictionary. You can find it under “Other words”.",
+    ],
+    [
+      'ru',
+      'Анна Иванова',
+      'Слово «  apple » добавлено в словарь ученика: Анна Иванова. Ищите в разделе «Другие слова».',
+    ],
+  ] as const) {
+    // given
+    await setUiLanguage(language)
+    const copy = language === 'en' ? en : ru
+    const gate = held()
+    const data = dictionary(entries(45, { text: 'apple' }), {
+      read: readAs({ name }),
+      writes: {
+        'POST /vocabulary': () => gate.then(() => created() as Response),
+      },
+    })
+    backend({ '7': data.one })
+    open(`${PAGE}?q=a&page=2`)
+    await screen.findByText('слово-21')
+    const opener = await openAdd(copy.vocabulary.add.action)
+    fill('  apple ', 'яблоко', 'An apple a day.')
+    const lists = listRequests().length
+
+    // when
+    const submit = submitButton(copy.vocabulary.add.submit)
+    press(submit)
+    fireEvent.click(submit)
+    const escape = fireEvent.keyDown(dialog(), { key: 'Escape' })
+    fireEvent(dialog(), new Event('cancel', { cancelable: true }))
+
+    // then one request, busy, the dialog stays
+    expect(escape).toBe(false)
+    expect(writes('POST')).toEqual([
+      {
+        url: '/api/teacher/students/7/vocabulary',
+        body: {
+          courseId: 'c1',
+          text: '  apple ',
+          translation: 'яблоко',
+          context: 'An apple a day.',
+        },
+      },
+    ])
+    expect(submit.disabled).toBe(true)
+    expect(submit.getAttribute('aria-busy')).toBe('true')
+    expect(submit.textContent).toContain(copy.vocabulary.add.submitting)
+    expect(cancelButton(copy.vocabulary.cancel).disabled).toBe(true)
+    expect(screen.getByRole('dialog')).toBeTruthy()
+
+    // and after the 201
+    await gate.release()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await waitForFocus(opener)
+    expect(statuses()).toContain(message)
+    await waitFor(() => expect(listRequests()).toHaveLength(lists + 1))
+    expect(listRequests().at(-1)!.toString()).toBe('page=1&size=20&q=a')
+    expect(here()).toBe(`${PAGE}?q=a&page=2|POP`)
+    cleanup()
+    fetchMock.mockReset()
+  }
+})
+
+test('[web-vocabulary/R5-S8] Field errors and failures keep the dialog', async () => {
+  // given two courses, so none is chosen
+  const data = dictionary(entries(1), {
+    courses: coursesAre([ENGLISH, SECOND]),
+    writes: {
+      'POST /vocabulary': inTurn(
+        () =>
+          invalid(
+            ['courseId', 'REQUIRED'],
+            ['text', 'REQUIRED'],
+            ['translation', 'REQUIRED'],
+          ),
+        () => invalid(['text', 'TOO_LONG'], ['context', 'TOO_LONG']),
+      ),
+    },
+  })
+  backend({ '7': data.one })
+  const view = open()
+  await screen.findByText('word-01')
+  await openAdd()
+
+  // when
+  press(submitButton())
+
+  // then
+  await waitForFocus(courseSelect())
+  for (const [control, message] of [
+    [courseSelect(), 'Choose a course.'],
+    [wordField(), en.fieldErrors.REQUIRED],
+    [translationField(), en.fieldErrors.REQUIRED],
+  ] as const) {
+    expect(control.getAttribute('aria-invalid')).toBe('true')
+    expect(description(control)).toBe(message)
+  }
+  expect(dialogAlerts()).not.toContain(en.errors.VALIDATION_FAILED)
+  fireEvent.change(wordField(), { target: { value: 'a'.repeat(201) } })
+  expect(wordField().getAttribute('aria-invalid')).toBeNull()
+  expect(courseSelect().getAttribute('aria-invalid')).toBe('true')
+  expect(translationField().getAttribute('aria-invalid')).toBe('true')
+
+  fireEvent.change(contextField(), { target: { value: 'b'.repeat(1001) } })
+  press(submitButton())
+  await waitForFocus(wordField())
+  expect(description(wordField())).toBe(en.fieldErrors.TOO_LONG)
+  expect(description(contextField())).toBe(en.fieldErrors.TOO_LONG)
+  expect(texts()).toEqual(['a'.repeat(201), '', 'b'.repeat(1001)])
+  view.unmount()
+  fetchMock.mockReset()
+
+  // and a network or server failure is a message above the buttons
+  for (const [fail, message] of [
+    [networkError, en.errors.generic],
+    [serverError, en.errors.INTERNAL_ERROR],
+  ] as const) {
+    const run = await openFilled({
+      courses: coursesAre([ENGLISH, SECOND]),
+      writes: { 'POST /vocabulary': fail },
+    })
+    fireEvent.change(courseSelect(), { target: { value: 'c2' } })
+    sendWithEnter()
+    await inDialog().findByRole('alert')
+    expect(dialogAlerts()).toEqual([message])
+    expect(
+      inDialog().getByRole('alert').compareDocumentPosition(cancelButton()) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(texts()).toEqual(FILLED)
+    expect(courseSelect().value).toBe('c2')
+    await waitForFocus(submitButton())
+    fireEvent.click(submitButton())
+    await waitFor(() => expect(writes('POST')).toHaveLength(2))
+    await inDialog().findByRole('alert')
+    run.unmount()
+    fetchMock.mockReset()
+  }
+})
+
+test('[web-vocabulary/R5-S9] A duplicate says what the teacher cannot see', async () => {
+  for (const [language, message] of [
+    [
+      'en',
+      "This student already has this word. It may belong to a course you don't teach, so it is not listed here.",
+    ],
+    [
+      'ru',
+      'У ученика уже есть это слово. Возможно, оно относится к курсу, который ведёте не вы, поэтому здесь его нет.',
+    ],
+  ] as const) {
+    for (const dialogKind of ['add', 'edit'] as const) {
+      // given
+      await setUiLanguage(language)
+      const copy = language === 'en' ? en : ru
+      const duplicate = () => problem(409, 'DUPLICATE_ENTRY')
+      backend({
+        '7': dictionary(entries(1), {
+          writes: {
+            'POST /vocabulary': duplicate,
+            'PATCH /vocabulary/01': duplicate,
+          },
+        }).one,
+      })
+      const view = open()
+      await screen.findByText('word-01')
+      if (dialogKind === 'add') {
+        await openAdd(copy.vocabulary.add.action)
+      } else {
+        press(rowButton(`${copy.vocabulary.edit.action}: word-01`))
+      }
+      fill('apple', 'яблоко', 'An apple a day.')
+      const send = () =>
+        submitButton(
+          dialogKind === 'add'
+            ? copy.vocabulary.add.submit
+            : copy.vocabulary.edit.submit,
+        )
+
+      // when
+      sendWithEnter()
+      await inDialog().findByRole('alert')
+
+      // then
+      expect(dialogAlerts()).toEqual([message])
+      expect(
+        inDialog().getByRole('alert').compareDocumentPosition(send()) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
+      expect(texts()).toEqual(FILLED)
+      expect(screen.getByText('слово-01')).toBeTruthy()
+      await waitForFocus(send())
+      view.unmount()
+      fetchMock.mockReset()
+    }
+  }
+})
+
+test('[web-vocabulary/R5-S10] A full dictionary', async () => {
+  for (const [language, message] of [
+    [
+      'en',
+      "The student's dictionary is full. Words need to be deleted before new ones can be added.",
+    ],
+    [
+      'ru',
+      'Словарь ученика заполнен. Чтобы добавить новые слова, нужно сначала удалить часть старых.',
+    ],
+  ] as const) {
+    // given
+    await setUiLanguage(language)
+    const copy = language === 'en' ? en : ru
+    backend({
+      '7': dictionary(entries(1), {
+        writes: {
+          'POST /vocabulary': () => problem(409, 'VOCABULARY_LIMIT_REACHED'),
+        },
+      }).one,
+    })
+    const view = open()
+    await screen.findByText('word-01')
+    await openAdd(copy.vocabulary.add.action)
+    fill()
+
+    // when
+    sendWithEnter()
+    await inDialog().findByRole('alert')
+
+    // then
+    expect(dialogAlerts()).toEqual([message])
+    expect(texts()).toEqual(FILLED)
+    await waitForFocus(submitButton(copy.vocabulary.add.submit))
+    view.unmount()
+    fetchMock.mockReset()
+  }
+})
+
+test('[web-vocabulary/R5-S11] The course gives no translation', async () => {
+  for (const [run, reread] of [
+    ['still offered', coursesAre([ENGLISH, SECOND])],
+    ['another', coursesAre([SECOND])],
+    ['none', coursesAre([])],
+    ['failure', serverError],
+    ['native en', coursesAre([course('c3', 'Russian A1', 'ru')], 'en')],
+  ] as const) {
+    // given
+    const view = await openFilled({
+      courses: inTurn(coursesAre(), reread),
+      writes: {
+        'POST /vocabulary': () => problem(409, 'TRANSLATION_NOT_APPLICABLE'),
+      },
+    })
+
+    // when
+    sendWithEnter()
+    await inDialog().findByRole('alert')
+
+    // then
+    expect([studentReads(), courseReads()], run).toEqual([2, 2])
+    expect(dialogAlerts(), run).toEqual([en.errors.TRANSLATION_NOT_APPLICABLE])
+    expect(screen.queryByText(COURSES_FAILED), run).toBeNull()
+    expect(texts(), run).toEqual(FILLED)
+    if (run === 'still offered' || run === 'failure') {
+      expect(courseSelect().value, run).toBe('c1')
+      expect(offeredTitles()).toEqual(
+        run === 'failure' ? ['English B1'] : ['English B1', 'English A2'],
+      )
+      await waitForFocus(submitButton())
+    } else if (run === 'none') {
+      expect(noSubmit()).toBeNull()
+      await waitForFocus(cancelButton())
+      fireEvent.click(cancelButton())
+      await waitForFocus(searchBox())
+    } else {
+      expect(courseSelect().value, run).toBe('')
+      expect(offeredTitles()).toEqual(
+        run === 'another' ? ['English A2'] : ['Russian A1'],
+      )
+      await waitForFocus(courseSelect())
+    }
+    if (run === 'native en') {
+      expect(translationField('Translation (English)').lang).toBe('en')
+      expect(languageLine()![0]).toBe('Translations are in English')
+    }
+    view.unmount()
+    fetchMock.mockReset()
+  }
+})
+
+test('[web-vocabulary/R5-S12] The course is no longer available', async () => {
+  for (const [run, reread] of [
+    ['another', coursesAre([SECOND])],
+    ['none', coursesAre([])],
+    ['failure', serverError],
+  ] as const) {
+    // given
+    const view = await openFilled({
+      courses: inTurn(coursesAre(), reread),
+      writes: { 'POST /vocabulary': gone },
+    })
+
+    // when
+    press(submitButton())
+    await inDialog().findByRole('alert')
+
+    // then
+    expect([studentReads(), courseReads()], run).toEqual([2, 2])
+    expect(dialogAlerts(), run).toEqual(['This course is no longer available.'])
+    expect(texts()).toEqual(FILLED)
+    expect(courseSelect().value, run).toBe('')
+    if (run === 'none') {
+      expect(noSubmit()).toBeNull()
+      await waitForFocus(cancelButton())
+    } else {
+      expect(offeredTitles()).toEqual(
+        run === 'another' ? ['English A2'] : ['English B1'],
+      )
+      await waitForFocus(courseSelect())
+    }
+    view.unmount()
+    fetchMock.mockReset()
+  }
+})
+
+test('[web-vocabulary/R5-S13] The student was deactivated while the dialog was open', async () => {
+  for (const refusal of [
+    gone,
+    () => problem(409, 'TRANSLATION_NOT_APPLICABLE'),
+  ]) {
+    // given
+    const view = await openFilled({
+      read: inTurn(readAs(), readAs({ active: false })),
+      writes: { 'POST /vocabulary': refusal },
+    })
+
+    // when
+    press(submitButton())
+    await inDialog().findByRole('alert')
+
+    // then
+    expect(dialogAlerts()).toEqual([DEACTIVATED.en])
+    expect(noSubmit()).toBeNull()
+    expect(offeredTitles()).toEqual([])
+    await waitForFocus(cancelButton())
+    fireEvent.click(cancelButton())
+    await waitForFocus(searchBox())
+    expect(addButton().disabled).toBe(true)
+    expect(description(addButton())).toBe(DEACTIVATED.en)
+    view.unmount()
+    fetchMock.mockReset()
+  }
+})
+
+test('[web-vocabulary/R5-S14] An add that finds the student gone', async () => {
+  for (const which of ['read', 'courses'] as const) {
+    // given
+    let removed = false
+    await openFilled({
+      read: () => (removed && which === 'read' ? notFound() : readAs()()),
+      courses: () =>
+        removed && which === 'courses' ? notFound() : coursesAre()(),
+      writes: {
+        'POST /vocabulary': () => {
+          removed = true
+          return notFound()
+        },
+      },
+    })
+
+    // when
+    press(submitButton())
+
+    // then
+    await expectNotFound()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    cleanup()
+    fetchMock.mockReset()
+  }
+})
+
+test('[web-vocabulary/R5-S15] An idle dialog is dismissed', async () => {
+  for (const how of ['escape', 'cancel', 'close'] as const) {
+    // given
+    const view = await openFilled({})
+    const sent = fetchMock.mock.calls.length
+
+    // when
+    if (how === 'escape') {
+      fireEvent(dialog(), new Event('cancel', { cancelable: true }))
+    } else if (how === 'cancel') {
+      fireEvent.click(cancelButton())
+    } else {
+      fireEvent.click(
+        inDialog().getByRole('button', { name: en.ui.closeDialog }),
+      )
+    }
+
+    // then
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(fetchMock.mock.calls).toHaveLength(sent)
+    await waitForFocus(addButton())
+    await openAdd()
+    expect(texts(), how).toEqual(['', '', ''])
+    view.unmount()
+    fetchMock.mockReset()
+  }
+})
+
+test('[web-vocabulary/R5-S16] The list is slow or fails after an add', async () => {
+  for (const count of [2, 0]) {
+    // given the list read after the add is held, then fails
+    const gate = held()
+    let lists = 0
+    backend({
+      '7': dictionary(entries(count), {
+        list: (params) => {
+          lists += 1
+          return lists === 2
+            ? gate.then(() => serverError())
+            : searchable(entries(count))(params)
+        },
+      }).one,
+    })
+    const view = open()
+    await (count
+      ? screen.findByText('word-01')
+      : screen.findByText(/^No words for your courses yet/))
+    await openAdd()
+    fill()
+
+    // when
+    press(submitButton())
+    const message =
+      "“apple” added to Anna Smith's dictionary. You can find it under “Other words”."
+    await screen.findByText(message)
+
+    // then while it is held
+    if (count) {
+      expect(wordsOf(tables()[0])).toEqual(['word-01', 'word-02'])
+      expect(screen.queryByText(en.ui.loading)).toBeNull()
+    } else {
+      expect(screen.getByText(en.ui.loading)).toBeTruthy()
+    }
+    expect(main().textContent).not.toContain('No words')
+
+    // and after the failure
+    await gate.release()
+    expect(alerts()).toEqual([LOAD_FAILED])
+    expect(tryAgain()).toBeTruthy()
+    expect(screen.getByText(message)).toBeTruthy()
+    expect(screen.queryByText(en.ui.loading)).toBeNull()
+    expect(main().textContent).not.toContain('No words')
+    expect(tables().flatMap(wordsOf)).toEqual(
+      count ? ['word-01', 'word-02'] : [],
+    )
+    view.unmount()
+    fetchMock.mockReset()
+  }
+})
+
+test('[web-vocabulary/R5-S17] Editing a word', async () => {
+  for (const [key, value, body] of [
+    ['translation', 'ель', { translation: 'ель' }],
+    ['context', '', { context: '' }],
+    [undefined, '', {}],
+  ] as const) {
+    // given an entry of the student, the answer held
+    const gate = held()
+    const data = dictionary([
+      entry('1'),
+      entry('2', { context: 'One\ntwo.' }),
+      entry('3'),
+    ])
+    const save = data.one.writes!['PATCH /vocabulary/2']
+    data.one.writes!['PATCH /vocabulary/2'] = () => {
+      const answer = save() as Response
+      return gate.then(() => answer)
+    }
+    backend({ '7': data.one })
+    const view = open()
+    await screen.findByText('word-2')
+    const lists = listRequests().length
+    press(editOf('word-2'))
+
+    // then the dialog
+    expect(
+      screen.getByRole('dialog', { name: en.vocabulary.edit.title }),
+    ).toBeTruthy()
+    expect(
+      Array.from(dialog().querySelectorAll('form p'), (p) => p.textContent),
+    ).toEqual([
+      'Course: English B1',
+      'Lesson: Food',
+      'Languages: English – Russian',
+    ])
+    expect(document.activeElement).toBe(textFields()[0])
+
+    // when
+    if (key) {
+      fireEvent.change(textFields()[key === 'translation' ? 1 : 2], {
+        target: { value },
+      })
+    }
+    const button = submitButton(en.vocabulary.edit.submit)
+    press(button)
+
+    // then
+    expect(writes('PATCH')).toEqual([
+      { url: '/api/teacher/students/7/vocabulary/2', body },
+    ])
+    expect(button.textContent).toContain('Saving…')
+    await gate.release()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(wordsOf(tables()[0])).toEqual(['word-1', 'word-2', 'word-3'])
+    const row = rows(tables()[0])[1]
+    expect(row.textContent).toContain('Added by the student')
+    expect(row.textContent).toContain(key === 'translation' ? 'ель' : 'слово-2')
+    expect(row.textContent!.includes('One\ntwo.')).toBe(key !== 'context')
+    expect(h2s()).toEqual(['Food'])
+    expect(listRequests()).toHaveLength(lists)
+    await waitForFocus(editOf('word-2'))
+    expect(statuses()).toEqual(['“word-2” saved.'])
+    view.unmount()
+    fetchMock.mockReset()
+  }
+})
+
+test('[web-vocabulary/R5-S18] A refused edit keeps the dialog', async () => {
+  for (const [fail, message] of [
+    [() => invalid(['text', 'REQUIRED']), undefined],
+    [networkError, en.errors.generic],
+    [serverError, en.errors.INTERNAL_ERROR],
+  ] as const) {
+    // given
+    backend({
+      '7': dictionary(entries(1), {
+        writes: { 'PATCH /vocabulary/01': fail },
+      }).one,
+    })
+    const view = open()
+    await screen.findByText('word-01')
+    press(editOf('word-01'))
+    fireEvent.change(textFields()[1], { target: { value: 'typed' } })
+
+    // when
+    sendWithEnter()
+
+    // then
+    if (message === undefined) {
+      await waitForFocus(wordField())
+      expect(wordField().getAttribute('aria-invalid')).toBe('true')
+      expect(description(wordField())).toBe(en.fieldErrors.REQUIRED)
+    } else {
+      await inDialog().findByRole('alert')
+      expect(dialogAlerts()).toEqual([message])
+      await waitForFocus(submitButton(en.vocabulary.edit.submit))
+    }
+    expect(textFields()[1].value).toBe('typed')
+    expect(screen.getByText('слово-01')).toBeTruthy()
+    view.unmount()
+    fetchMock.mockReset()
+  }
+})
+
+test('[web-vocabulary/R5-S19] Delete asks first', async () => {
+  for (const [language, title, body, keep, confirm] of [
+    [
+      'en',
+      'Delete “apple”?',
+      "The word is removed from the student's dictionary. This cannot be undone.",
+      'Keep word',
+      'Delete word',
+    ],
+    [
+      'ru',
+      'Удалить «apple»?',
+      'Слово будет удалено из словаря ученика. Отменить это нельзя.',
+      'Оставить слово',
+      'Удалить слово',
+    ],
+  ] as const) {
+    for (const how of ['keep', 'escape'] as const) {
+      // given
+      await setUiLanguage(language)
+      const copy = language === 'en' ? en : ru
+      backend({ '7': dictionary([entry('1', { text: 'apple' })]).one })
+      const view = open()
+      await screen.findByText('apple')
+      const opener = rowButton(`${copy.vocabulary.delete.action}: apple`)
+
+      // when
+      press(opener)
+
+      // then
+      const asked = screen.getByRole('dialog', { name: title })
+      expect(plain(description(asked))).toBe(body)
+      expect(
+        cancelButton(keep).compareDocumentPosition(submitButton(confirm)) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
+      expect(document.activeElement).toBe(cancelButton(keep))
+
+      // and keeping sends nothing
+      if (how === 'keep') {
+        fireEvent.click(cancelButton(keep))
+      } else {
+        fireEvent(asked, new Event('cancel', { cancelable: true }))
+      }
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(writes('DELETE')).toHaveLength(0)
+      await waitForFocus(opener)
+      view.unmount()
+      fetchMock.mockReset()
+    }
+  }
+})
+
+test('[web-vocabulary/R5-S20] A confirmed delete moves focus', async () => {
+  for (const run of [
+    'next',
+    'previous',
+    'only',
+    'deactivated',
+    'last page',
+  ] as const) {
+    // given the answer held
+    const all =
+      run === 'last page'
+        ? entries(21)
+        : run === 'next' || run === 'previous'
+          ? entries(3)
+          : entries(1)
+    const target =
+      run === 'next'
+        ? '02'
+        : run === 'previous'
+          ? '03'
+          : run === 'last page'
+            ? '21'
+            : '01'
+    const gate = held()
+    const data = dictionary(all, {
+      read: readAs({ active: run !== 'deactivated' }),
+    })
+    const remove = data.one.writes![`DELETE /vocabulary/${target}`]
+    data.one.writes![`DELETE /vocabulary/${target}`] = () =>
+      gate.then(() => remove() as Response)
+    backend({ '7': data.one })
+    const view = open(run === 'last page' ? `${PAGE}?page=2` : PAGE)
+    await screen.findByText(`word-${target}`)
+    await waitFor(() =>
+      expect(addButton().disabled).toBe(run === 'deactivated'),
+    )
+    press(deleteOf(`word-${target}`))
+    const lists = listRequests().length
+
+    // when
+    const confirm = submitButton(en.vocabulary.delete.confirm)
+    press(confirm)
+    fireEvent.click(confirm)
+
+    // then
+    expect(writes('DELETE').map((write) => write.url)).toEqual([
+      `/api/teacher/students/7/vocabulary/${target}`,
+    ])
+    expect(confirm.textContent).toContain('Deleting…')
+    await gate.release()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByText(`word-${target}`)).toBeNull()
+    expect(statuses()).toContain(`“word-${target}” deleted.`)
+    if (run === 'last page') {
+      await screen.findByText('word-01')
+    }
+    expect(listRequests().length).toBeGreaterThan(lists)
+    await waitForFocus(
+      run === 'next'
+        ? editOf('word-03')
+        : run === 'previous'
+          ? editOf('word-02')
+          : run === 'deactivated'
+            ? searchBox()
+            : addButton(),
+    )
+    view.unmount()
+    fetchMock.mockReset()
+  }
+})
+
+test('[web-vocabulary/R5-S21] A failed delete keeps the word', async () => {
+  for (const [fail, message] of [
+    [networkError, en.errors.generic],
+    [serverError, en.errors.INTERNAL_ERROR],
+  ] as const) {
+    // given
+    backend({
+      '7': dictionary(entries(1), {
+        writes: { 'DELETE /vocabulary/01': fail },
+      }).one,
+    })
+    const view = open()
+    await screen.findByText('word-01')
+    press(deleteOf('word-01'))
+
+    // when
+    const confirm = () => submitButton(en.vocabulary.delete.confirm)
+    press(confirm())
+
+    // then
+    await inDialog().findByRole('alert')
+    expect(dialogAlerts()).toEqual([message])
+    expect(
+      confirm().compareDocumentPosition(inDialog().getByRole('alert')) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(wordsOf(tables()[0])).toEqual(['word-01'])
+    view.unmount()
+    fetchMock.mockReset()
+  }
+})
+
+test('[web-vocabulary/R5-S22] A word that is gone', async () => {
+  for (const write of ['edit', 'delete'] as const) {
+    // given two rows, the first deleted elsewhere
+    const data = dictionary(entries(2), {
+      writes: {
+        'PATCH /vocabulary/01': gone,
+        'DELETE /vocabulary/01': gone,
+      },
+    })
+    backend({ '7': data.one })
+    const view = open()
+    await screen.findByText('word-01')
+    press(write === 'edit' ? editOf('word-01') : deleteOf('word-01'))
+    data.state.all = data.state.all.slice(1)
+    const lists = listRequests().length
+
+    // when
+    press(
+      submitButton(
+        write === 'edit'
+          ? en.vocabulary.edit.submit
+          : en.vocabulary.delete.confirm,
+      ),
+    )
+
+    // then
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(screen.queryByText('word-01')).toBeNull()
+    const banner = within(main()).getByRole('alert')
+    expect(banner.textContent).toBe('This word no longer exists.')
+    expect(banner.className).toContain('danger')
+    expect(listRequests()).toHaveLength(lists + 1)
+    await waitForFocus(editOf('word-02'))
+    view.unmount()
+    fetchMock.mockReset()
+  }
+})
+
+test('[web-vocabulary/R5-S23] An edit or delete that finds the student gone', async () => {
+  for (const write of ['edit', 'delete'] as const) {
+    // given
+    let removed = false
+    const remove = () => {
+      removed = true
+      return notFound()
+    }
+    backend({
+      '7': dictionary(entries(2), {
+        list: (params) =>
+          removed ? notFound() : searchable(entries(2))(params),
+        writes: {
+          'PATCH /vocabulary/01': remove,
+          'DELETE /vocabulary/01': remove,
+        },
+      }).one,
+    })
+    const view = open()
+    await screen.findByText('word-01')
+    press(write === 'edit' ? editOf('word-01') : deleteOf('word-01'))
+
+    // when
+    press(
+      submitButton(
+        write === 'edit'
+          ? en.vocabulary.edit.submit
+          : en.vocabulary.delete.confirm,
+      ),
+    )
+
+    // then
+    await expectNotFound()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    view.unmount()
+    fetchMock.mockReset()
+  }
+})
+
+test('[web-vocabulary/R5-S24] One message at a time', async () => {
+  for (const kind of ['saved', 'gone'] as const) {
+    // given more than 20 entries; the second row is gone for the banner runs
+    const data = dictionary(entries(45), {
+      writes: {
+        'DELETE /vocabulary/02': gone,
+        'DELETE /vocabulary/22': gone,
+      },
+    })
+    backend({ '7': data.one })
+    const view = open()
+    await screen.findByText('word-01')
+    const message = () =>
+      screen.queryByText(
+        kind === 'saved' ? /” saved\.$/ : 'This word no longer exists.',
+      )
+    // A write on the first rows of the page, which leaves its message.
+    async function write() {
+      const word = wordsOf(tables()[0])[0]!
+      if (kind === 'saved') {
+        press(editOf(word))
+        press(submitButton(en.vocabulary.edit.submit))
+      } else {
+        press(deleteOf(word === 'word-21' ? 'word-22' : 'word-02'))
+        press(submitButton(en.vocabulary.delete.confirm))
+      }
+      await waitFor(() => expect(message()).not.toBeNull())
+    }
+    const expectGone = (after: string) =>
+      waitFor(() => expect(message(), after).toBeNull())
+
+    // when a search is made, the message goes
+    await write()
+    type('word')
+    enter()
+    await expectGone('search')
+
+    await screen.findByText('word-01')
+    await write()
+    fireEvent.click(pagerButton('next'))
+    await expectGone('next page')
+
+    await screen.findByText('word-21')
+    await write()
+    await go(-1)
+    await expectGone('back')
+
+    await screen.findByText('word-01')
+    await write()
+    await go(1)
+    await expectGone('forward')
+
+    // and each dialog opens
+    await screen.findByText('word-21')
+    for (const opener of [
+      () => addButton(),
+      () => editOf('word-21'),
+      () => deleteOf('word-21'),
+    ]) {
+      await write()
+      await waitFor(() => expect(addButton().disabled).toBe(false))
+      press(opener())
+      expect(message()).toBeNull()
+      fireEvent.click(
+        inDialog().getByRole('button', { name: en.ui.closeDialog }),
+      )
+    }
+    view.unmount()
+    fetchMock.mockReset()
+  }
+
+  // and after a later write only that write's message is shown
+  backend({
+    '7': dictionary(entries(3), { writes: { 'DELETE /vocabulary/02': gone } })
+      .one,
+  })
+  open()
+  await screen.findByText('word-01')
+  press(deleteOf('word-02'))
+  press(submitButton(en.vocabulary.delete.confirm))
+  await screen.findByText('This word no longer exists.')
+  press(editOf('word-01'))
+  press(submitButton(en.vocabulary.edit.submit))
+  await screen.findByText('“word-01” saved.')
+  expect(screen.queryByText('This word no longer exists.')).toBeNull()
+  press(deleteOf('word-03'))
+  press(submitButton(en.vocabulary.delete.confirm))
+  await screen.findByText('“word-03” deleted.')
+  expect(screen.queryByText('“word-01” saved.')).toBeNull()
+})
+
+test('[web-vocabulary/R5-S25] The dialogs read in Russian', async () => {
+  // given
+  await setUiLanguage('ru')
+  backend({ '7': dictionary([entry('1', { text: 'apple' })]).one })
+  open()
+  await screen.findByText('apple')
+
+  // when a word is added
+  await openAdd('Добавить слово')
+  expect(screen.getByRole('dialog', { name: 'Новое слово' })).toBeTruthy()
+  expect(plain(dialog().querySelector('label')!.textContent)).toBe('Курс')
+  fill('pear', 'груша', '')
+  press(submitButton('Добавить'))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+
+  // and edited
+  press(rowButton('Изменить: apple'))
+  expect(screen.getByRole('dialog', { name: 'Изменение слова' })).toBeTruthy()
+  press(submitButton('Сохранить'))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(statuses()).toEqual(['Сохранено: «apple».'])
+
+  // and deleted
+  press(rowButton('Удалить: apple'))
+  expect(screen.getByRole('dialog', { name: 'Удалить «apple»?' })).toBeTruthy()
+  expect(cancelButton('Оставить слово')).toBeTruthy()
+  press(submitButton('Удалить слово'))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(statuses()).toEqual(['Удалено: «apple».'])
 })
