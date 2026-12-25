@@ -87,7 +87,7 @@ The Editor's check (web-content-items R7-S15) SHALL stop Save, before any reques
 
 ### Requirement: R3 The interactive view: one select for each gap
 
-The `View` of `dropdown` SHALL show the projected text with a native `<select>` for each gap, named "Gap n": the first option is the selectable empty "Choose", the others are in the stored order. Without `onAnswer` it keeps its own state, with no request and no result. `project` drops `correct`, and no `correct` reaches the DOM. A select is at least `--answer-width` wide and, with its side margins, at most the line wide, so a long option never scrolls the page.
+The `View` of `dropdown` SHALL show the projected text with a native `<select>` "Gap n" per gap: the empty "Choose" first, then the options in stored order. Without `onAnswer` it keeps its own state, with no request or result. `project` drops `correct`; none reaches the DOM. A select SHALL stand on the text's baseline and take block margins, with no start margin at a line start. It is at least `--answer-width` wide and, with side margins, at most the line.
 
 #### Scenario: web-item-dropdown/R3-S1 The view shows the text with a select for each gap
 - **GIVEN** a dropdown content (a component test of the `View`) with the segments text "The cat ", gap "is", "was", "are", text " here and the ", gap "dog", "cat", text " there.", UI language `en`, in a second run the UI language `ru` with a Russian content and the content language `ru`, and in a third run (`en`) the text segment "Use <b>x</b>, **a**, $$a$$ and [l](u): " followed by a gap with the options `<i>a</i>`, `**b**`, `$$c$$` and `[d](u)`

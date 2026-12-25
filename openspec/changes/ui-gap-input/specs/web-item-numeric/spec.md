@@ -4,7 +4,7 @@
 
 ### Requirement: R3 The interactive view: a text input with a unit suffix per question
 
-The `View` of `numeric` SHALL show the student's shape `{questions: [{text, unit?}]}` in the stored order: for each question its text as the label of a text input, with the unit as a suffix after the input. With `onAnswer` it is controlled (R5); without it, it keeps the typed text in its own state and sends nothing. It never shows an answer or a tolerance. `project` returns that shape with the stored index `at` of each question and the stored `count`, and leaves out blank questions.
+The `View` of `numeric` SHALL show `{questions: [{text, unit?}]}` in the stored order: each text as the label of a text input, with the unit after it. The input SHALL grow with its typed text, from `--answer-width` to the row. With `onAnswer` it is controlled (R5); without it, it keeps the typed text and sends nothing. It never shows an answer or a tolerance. `project` returns that shape with the stored index `at` of each question and the stored `count`, leaving out blank questions.
 
 #### Scenario: web-item-numeric/R3-S1 The view shows each question as a label, a text input and the unit after it
 - **GIVEN** a numeric content `{"questions": [{"text": "A train covers 120 km in 2 hours. How fast is it?", "unit": "km/h"}, {"text": "Freezing point of the solution?"}]}` (a component test of the `View`), UI language `en`, content language `en`; in a second run the UI language `ru` with the content `{"questions": [{"text": "Поезд проходит 120 км за 2 часа. Какая у него скорость?", "unit": "км/ч"}]}`; in a third run the texts `<b>x</b>`, `**a**`, `$$a$$` and `[l](u)` as questions and a unit `<i>u</i>`, and a question text of two lines; and in a fourth run the backend's own shape and the shape `project` returns, both given to the `View` in turn
@@ -57,8 +57,8 @@ The `View` of `numeric` SHALL show the student's shape `{questions: [{text, unit
 #### Scenario: web-item-numeric/R3-S8 The input grows with the typed text up to the row, and no margin is added
 - **GIVEN** the `View` in the preview with two questions with the unit "km/h", at 1280 CSS px and at 360 CSS px, UI language `en`, and in a second run `ru` with Russian questions and the unit «км/ч» (a browser test)
 - **WHEN** the first input is read empty, then a number of 20 digits is typed, then 100 digits, and then the input is cleared
-- **THEN** the empty input is `--answer-width` wide within 0.5 CSS px, and with 20 digits it is wider and shows them whole (`scrollWidth` at most `clientWidth`), with the unit `--space-inline` beside it, or under its start edge where the two do not fit the row
-- **AND** with 100 digits the input is as wide as its row within 1 CSS px, the text scrolls inside it, the unit stands under it, the page has no horizontal scroll, and the cleared input is `--answer-width` wide again
+- **THEN** the empty input is `--answer-width` wide within 0.5 CSS px, and with 20 digits it is wider and shows them whole (its width, measured by a probe in the input's font, is at most the input's width less its padding and border (plus 1 CSS px), and the input's `scrollLeft` is 0), with the unit `--space-inline` beside it, or under its start edge where the two do not fit the row
+- **AND** with 100 digits the input is as wide as its row within 1 CSS px, the text scrolls inside it (measured the same way, it is wider than the input's width less its padding and border), the unit stands under it, the page has no horizontal scroll, and the cleared input is `--answer-width` wide again
 - **AND** the input's computed margins are 0 and the questions stay `--space-section` apart
 
 ### Requirement: R5 The student sends a numeric answer
@@ -138,11 +138,11 @@ The `View` of `numeric` SHALL be controlled by `answer`, `onAnswer`, `disabled` 
 #### Scenario: web-item-numeric/R5-S12 The fields, messages and Send fit a phone in English and Russian
 - **GIVEN** a numeric item of 25 questions, each with a text of 500 characters with a word of 100 letters with no space, and a unit of 20 letters in some of them, and a student page at 360 CSS px and at 320 CSS px, UI language `en` and `ru`, with several fields left blank or holding `abc` so that the check marks them (a browser test, `phone-chrome` and `phone-safari`; on `phone-safari` it also covers the scroll after the frame's focus)
 - **WHEN** the page is shown and "Send" is pressed
-- **THEN** the questions are one column, each input is at least `--answer-width` wide and never wider than its row (wider only for a typed text that does not fit, as the 33 digits of question 4; R3-S8), with the unit beside it or wrapped under it as R3-S6 says, the messages wrap (the 33-character text "Введите число не длиннее 32 символов." included) and are `--space-inline` below their row (not doubled), "Send" is full width below 64rem, the page has no horizontal scroll, and the focused marked field is not hidden by the tab bar
+- **THEN** the questions are one column, each input is at least `--answer-width` wide and at most as wide as its row, and wider than `--answer-width` only for a typed text that does not fit it (question 4, 33 digits; R3-S8), with the unit beside it or wrapped under it as R3-S6 says, the messages wrap (the 33-character text "Введите число не длиннее 32 символов." included) and are `--space-inline` below their row (not doubled), "Send" is full width below 64rem, the page has no horizontal scroll, and the focused marked field is not hidden by the tab bar
 - **AND** a touch pointer shows no sticky hover border, and each input is at least `--control-height` high
 
 #### Scenario: web-item-numeric/R5-S13 A stored, a disabled and a marked field keep the grown width
 - **GIVEN** a student lesson page over a stubbed lesson with a numeric item whose stored answer is `123456789012345678901234567890,5`, at 1280 CSS px, with the `PUT` of a new send held and then answered 400 at `answer[0]` (a browser test)
 - **WHEN** the page is shown, "Send" is pressed, and the 400 arrives
-- **THEN** on arrival the stored text is whole inside the input without typing (`scrollWidth` at most `clientWidth`) and the input is wider than `--answer-width`
+- **THEN** on arrival the stored text is whole inside the input without typing (its width, measured by a probe in the input's font, is at most the input's width less its padding and border (plus 1 CSS px), and the input's `scrollLeft` is 0) and the input is wider than `--answer-width`
 - **AND** while the request is held the disabled input has the same width, and the input marked by the 400 has the same width and left edge within 0.5 CSS px

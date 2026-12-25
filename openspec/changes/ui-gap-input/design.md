@@ -41,7 +41,7 @@ On the gap-fill input (`.text input`) and the select's wrapper. A line with a co
 
 ### D5 Line start by a prop
 
-The View knows the segments: a gap is at a line start when no segment stands before it, or the segment before it is a text that ends with a line break. It passes a `lineStart` prop to the control, which drops the start margin and allows one margin more width. A gap that wraps to a new visual line, or follows a gap, keeps its margin; CSS cannot detect the wrap. Rejected: `:first-child` (ignores text nodes); gap fill only (the dropdown has the same edge).
+The View knows the segments: a gap is at a line start when no segment stands before it, or the segment before it is a text that ends with a line break. It passes a `lineStart` prop to the control, which drops the start margin and allows one margin more width. A gap that wraps to a new visual line, or follows a gap, keeps its margin; CSS cannot detect the wrap. For the implementer: `.text input { margin-inline }` (specificity 0,1,1) outranks a `lineStart` class in the control's own module (0,1,0), so the selector must account for it. Rejected: `:first-child` (ignores text nodes); gap fill only (the dropdown has the same edge).
 
 ### D6 and D7 Two message keys
 
@@ -125,12 +125,12 @@ Reused: `ui/InlineAnswerInput`, `ui/InlineSelect` (both gain a `lineStart` prop)
 
 ### Live-check items
 
-- `/student/courses/<c>/lessons/<l>`, student, `en` and `ru`, 360 px: type a long Latin and Cyrillic answer in the first, a middle and the last gap: no sideways scroll, caret visible, input clear of the tab bar.
+- `/student/courses/<c>/lessons/<l>`, student, `en` and `ru`, 360 px, a gap-fill item of three or more gaps with nothing sent: type a long Latin and Cyrillic answer in the first, a middle and the last gap: no sideways scroll, caret visible, input clear of the tab bar.
 - Same route, real iPhone Safari: typing across the wrap point, the keyboard stays, no zoom or jump.
 - Same route, reload after "Send": stored long answers open at full width; disabled while sending keeps the width.
 - `/teacher/courses/<c>/lessons/<l>/preview`, teacher, 1280 and 1920: numeric with a unit after a 32-character value.
-- Builder editor, teacher, `ru`, 360 px: the two new messages wrap.
-- Firefox desktop on the student page: baseline and growth (no Playwright project).
+- `/teacher/courses/<c>/lessons/<l>`, teacher, `ru`, 360 px, a gap-fill item opened in the editor; "Save" with the text `] кот`, then with `кот []` (a syntax error stops the request, so one save shows one of them): the two new messages wrap.
+- `/student/courses/<c>/lessons/<l>`, student, Firefox desktop, 1280, a gap-fill and a dropdown item, the inputs empty and then holding "has never seen": baseline and growth (no Playwright project).
 
 ### Design rules in play
 
@@ -157,10 +157,11 @@ valid for this change only; on a conflict `design-code.md` wins
 
 1. Full: student lesson page with gap fill (first gap at the text start, one long answer, punctuation after a gap), dropdown and numeric: the main changed screen.
 2. Full: builder, gap-fill item, "How students see it" with several wrapped lines of gaps: lines no longer touch.
-3. Full: builder, gap-fill editor showing both new messages (`]` at a line start and `[]`): the copy change.
+3. Full, two captures: builder, gap-fill editor with the message of a `]` at a line start, and with that of `[]` (a syntax error stops the request, so one save shows one of them): the copy change.
 4. Crop, before and after: a line "word [input]. [select] word": baseline and punctuation distance.
 5. Crop, before and after: two consecutive lines of controls, one focused: clearance and ring.
 6. Crop: an input at maximum width, and a numeric input grown beside its unit: the grown states.
+7. Crop: the invalid and disabled states of input and select on the student lesson page, one crop of two captures (route-stubbed): after a refused send the marked empty input and the marked select with their messages, and during a held send the disabled grown input and select: the baseline and margins of the changed components in these states.
 
 ## Risks / Trade-offs
 
