@@ -71,6 +71,12 @@ After the first spec critique (all of its findings F1-F15 are fixed as it recomm
 - D35 (reading of D26, D28, D33). A return/complete 404 whose re-read fails closes the dialog as a refusal does: "The homework could not be reloaded." with "Try again" at the top of the page and the page locked. The page-top "Try again" keeps its plain name. After a state-write refusal with a failed re-read only the closing buttons lock; the item buttons stay usable, the server refusing a stale press.
 - D36 (F16; narrows D28). In every held state the closing button whose condition is not met stays natively disabled with its visible reason (D7); only the other one, which would be usable, is `aria-disabled` and ignores presses. F15: task 4.1 tests the first run of R9-S14 and the lock of the third; 4.2 the second run and the third run's last step.
 
+In the code phase, on the engineer's delegation:
+
+- D37 (code review F2). One read can both end the hold of a sent or refused return or completion and find an answer or item gone. The page shows one message (D29): the closing's outcome stands (R9-S12, R9-S17), and the lost answer or item is not announced by that read.
+- D38. The backend group of `scripts/full-build` does not start on this machine (no Java runtime). The change has no backend file; CI on the PR runs the backend tests.
+- D39 (visual review F3). A held primary button keeps its full fill: shared `Button` behaviour already on `main`, left to issue #1134.
+
 ### Research angles and conclusions
 
 The engineer's delegation covered the angles; two were run.
