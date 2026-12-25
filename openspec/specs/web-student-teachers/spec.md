@@ -12,10 +12,10 @@ and Russian, on desktop and phones, and by keyboard.
 
 #### Scenario: web-student-teachers/R1-S1 The student's teacher is shown
 - **GIVEN** the backend returns `[{id, name: "Anna Smith"}]` for a logged-in student
-- **WHEN** the student presses the Teachers item in the rail or the tab bar
+- **WHEN** the student presses the Teachers item in the rail, or in the "More" menu below 64rem
 - **THEN** `/student/teachers` shows one main heading "Teachers" (Russian «Учителя») and the teacher's name "Anna Smith" as one plain line with no box, and with no count, email, button or back button
 - **AND** the page's h1 is focused after the press and is not focused after a first load of the URL
-- **AND** exactly one `GET /api/student/teachers` request is sent, and the Teachers item has `aria-current="page"` (web-client R36-S29)
+- **AND** exactly one `GET /api/student/teachers` request is sent, and the Teachers item has `aria-current="page"`, and below 64rem "More" has it too (web-client R36-S29)
 
 #### Scenario: web-student-teachers/R1-S2 The student has no teacher
 - **GIVEN** the backend returns `[]`, as for a student who has not joined, whose teacher removed them or whose teacher was deactivated

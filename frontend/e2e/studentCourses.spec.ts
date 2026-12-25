@@ -215,12 +215,11 @@ for (const [code, texts] of [
       await expect(nav.getByRole('link')).toHaveText([
         texts.rail.home,
         texts.rail.homework,
-        texts.rail.teachers,
       ])
       const items = [
         nav.getByRole('link').first(),
         nav.getByRole('link', { name: texts.rail.homework }),
-        nav.getByRole('link').last(),
+        nav.getByRole('button', { name: texts.rail.more }),
         nav.getByRole('button', { name: texts.header.profile }),
       ]
       const ys = new Set<number>()

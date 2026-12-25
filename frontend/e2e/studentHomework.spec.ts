@@ -177,7 +177,7 @@ for (const [code, texts] of [
     }
   })
 
-  test(`[web-homework/R12-S4] The student's tab bar has four columns and no More (${code})`, async ({
+  test(`[web-homework/R12-S4] The student's tab bar has four columns with More (${code})`, async ({
     page,
     playwright,
     baseURL,
@@ -194,7 +194,7 @@ for (const [code, texts] of [
       const items = [
         nav.getByRole('link', { name: texts.rail.home, exact: true }),
         nav.getByRole('link', { name: texts.rail.homework }),
-        nav.getByRole('link', { name: texts.rail.teachers }),
+        nav.getByRole('button', { name: texts.rail.more }),
         nav.getByRole('button', { name: texts.header.profile }),
       ]
       await settle(page)
@@ -229,7 +229,7 @@ for (const [code, texts] of [
       )
       await expect(
         nav.getByRole('button', { name: texts.rail.more }),
-      ).toHaveCount(0)
+      ).not.toHaveAttribute('aria-current', 'page')
     }
   })
 }
@@ -254,7 +254,7 @@ test('[web-homework/R12-S5] The page works by keyboard', async ({
   const bar = [
     nav.getByRole('link', { name: en.rail.home, exact: true }),
     nav.getByRole('link', { name: en.rail.homework }),
-    nav.getByRole('link', { name: en.rail.teachers }),
+    nav.getByRole('button', { name: en.rail.more }),
     nav.getByRole('button', { name: en.header.profile }),
   ]
   const title = page.getByRole('heading', { name: en.rail.homework })

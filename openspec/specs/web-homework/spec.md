@@ -619,7 +619,7 @@ With the UI language `ru` the link, the list, both dialogs and their messages SH
 
 #### Scenario: web-homework/R11-S12 A retry leaves focus where the student moved it
 - **GIVEN** the request failed and the retried one is held, succeeding in one run and failing in a second
-- **WHEN** the student presses "Try again", moves focus to the "Teachers" link of the rail or tab bar while the request runs, and the answer then arrives
+- **WHEN** the student presses "Try again", moves focus to the "Teachers" link of the rail, or of the "More" menu below 64rem, while the request runs, and the answer then arrives
 - **THEN** focus stays on "Teachers"
 - **AND** the first run shows the list and the second the load-error alert with "Try again"
 
@@ -641,7 +641,7 @@ With the UI language `ru` the link, the list, both dialogs and their messages SH
 
 ### Requirement: R12 The homework list in Russian, on phones and by keyboard
 
-The student's homework list SHALL take every UI text from i18n in `en` and `ru`, show titles and course titles as received, fit 360 and 320 CSS px with long text wrapped and never truncated, and be usable by keyboard. Below 64rem the student's bar SHALL show Home, Homework, Teachers and Profile with no "More" (web-client R47).
+The student's homework list SHALL take every UI text from i18n in `en` and `ru`, show titles and course titles as received, fit 360 and 320 CSS px with long text wrapped and never truncated, and be usable by keyboard. Below 64rem the student's bar SHALL show Home, Homework, "More" and Profile, with Teachers and Dictionary under "More" (web-client R47).
 
 #### Scenario: web-homework/R12-S1 The list reads in Russian
 - **GIVEN** the UI language is `ru`, today is 2026-03-21, homework of all four statuses, a `new` one due "2026-03-20" among them, a `completed` one due "2026-03-20", an untitled one, and a title and a course title in English
@@ -661,15 +661,15 @@ The student's homework list SHALL take every UI text from i18n in `en` and `ru`,
 - **WHEN** `/student/homework` is shown 360 and 320 CSS px wide in English and Russian
 - **THEN** the title and the course title wrap inside their row, nothing is truncated or clipped, the status badge stays at the right of the row and whole, the rows form a full-width band with dividers, and the page has no horizontal scroll
 
-#### Scenario: web-homework/R12-S4 The student's tab bar has four columns and no More
+#### Scenario: web-homework/R12-S4 The student's tab bar has four columns with More
 - **GIVEN** a logged-in student on `/student/homework` at 360 and 320 CSS px in English and Russian
 - **WHEN** the bar is rendered
-- **THEN** it shows "Home", "Homework", "Teachers" and "Profile" (ru «Главная», «Задания», «Учителя», «Профиль») in four equal columns on one row, each label whole, with "Homework" current and no "More"
+- **THEN** it shows "Home", "Homework", "More" and "Profile" (ru «Главная», «Задания», «Ещё», «Профиль») in four equal columns on one row, each label whole, with "Homework" current and "More" not current
 
 #### Scenario: web-homework/R12-S5 The page works by keyboard
 - **GIVEN** a logged-in student below 64rem, with the list shown in one run and the load error in a second
 - **WHEN** the student moves through the page with Tab from the h1, and in the second run presses Enter or Space on "Try again"
-- **THEN** with the list shown focus goes straight to "Home", "Homework", "Teachers" and "Profile", with no stop on a row
+- **THEN** with the list shown focus goes straight to "Home", "Homework", "More" and "Profile", with no stop on a row
 - **AND** with the load error "Try again" is reached before those four, has a visible focus outline and both keys retry the request
 - **AND** the "Homework" link, reached with Tab and activated with Enter from `/student`, opens the page and focuses its h1
 
