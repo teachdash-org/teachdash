@@ -16,7 +16,7 @@ Frontend only: no "Failing tests" section and no test review task. Each task gro
 ## 3. Existing tests and the first e2e (frontend)
 
 - [ ] 3.1 The existing Vitest and e2e tests of design.md "Existing tests that change" (Tab and element lists, locators), `items.spec.ts` R8-S1 and `itemsPhone.spec.ts` R8-S33 extended. Verify: all of Vitest and the changed e2e files pass; R8-S1 in `en` and `ru`, R8-S33 on phone-chrome.
-- [ ] 3.2 The new `e2e/itemAttempts.spec.ts` with R25-S8 and S9 to S11. Verify: they pass.
+- [x] 3.2 The new `e2e/itemAttempts.spec.ts` with R25-S8 and S9 to S11. Verify: they pass.
 
 ## 4. Leaving, gone items and concurrency (frontend)
 

@@ -1,0 +1,493 @@
+import {
+  expect,
+  test,
+  type Page,
+  type PlaywrightWorkerArgs,
+  type Request,
+} from '@playwright/test'
+import { ACCEPT } from '../src/api/headers'
+import en from '../src/i18n/en.json' with { type: 'json' }
+import { loginInUi, tabKey } from './accounts'
+import { settingsStops } from './itemSettingsStops'
+import { csrf, post, realLesson } from './itemSetup'
+import { gapSegment, putAnswer, seedStudent, textSegment } from './studentSetup'
+
+// The number of attempts and the hint of a saved item (web-content-items R25), on the real
+// backend.
+
+type Fixtures = {
+  page: Page
+  playwright: PlaywrightWorkerArgs['playwright']
+  baseURL: string | undefined
+}
+
+const copy = en.items.answering
+
+const gapFill = {
+  type: 'gap-fill',
+  payload: {
+    segments: [textSegment('I have a '), gapSegment('cat'), textSegment('.')],
+  },
+}
+const theory = { type: 'theory', payload: { text: 'Present simple.' } }
+const dropdown = {
+  type: 'dropdown',
+  payload: {
+    segments: [
+      textSegment('The cat '),
+      { type: 'gap', options: ['is', 'was'], correct: 0 },
+      textSegment(' here.'),
+    ],
+  },
+}
+
+type Stored = {
+  id: string | number
+  title: string | null
+  version: number
+  hint: string | null
+  maxAttempts: number | null
+}
+
+const pane = (page: Page) =>
+  page.getByRole('region', { name: en.items.editor.label })
+const hintField = (page: Page) =>
+  pane(page).getByRole('textbox', { name: copy.hint, exact: true })
+const limitField = (page: Page) =>
+  pane(page).getByRole('combobox', { name: copy.attempts, exact: true })
+// The settings' own form: the one with no footer.
+const settingsForm = (page: Page) =>
+  pane(page).locator('form:not(:has(footer))')
+const button = (page: Page) =>
+  settingsForm(page).locator('button[type="submit"]')
+const note = (page: Page) =>
+  settingsForm(page).locator('button[type="submit"] + p')
+const announced = (page: Page) =>
+  page.getByRole('status').filter({ hasText: en.items.editor.saved })
+
+// A lesson holding one item made through the API, its editor open in the window of the
+// project.
+async function openItem(
+  { page, playwright, baseURL }: Fixtures,
+  item: { type: string; title?: string; payload: unknown },
+  settings: { hint?: string; maxAttempts?: number } = {},
+) {
+  const size = page.viewportSize()!
+  const lesson = await realLesson(page, playwright, baseURL, ['Warm-up'])
+  const itemsPath = lesson.itemsPath(0)
+  const id = String((await post(page, itemsPath, item)).id)
+  for (const [path, data] of [
+    ['hint', settings.hint && { text: settings.hint }],
+    ['attempts', settings.maxAttempts && { maxAttempts: settings.maxAttempts }],
+  ] as const) {
+    if (!data) continue
+    const response = await page.request.put(`/api/${itemsPath}/${id}/${path}`, {
+      headers: await csrf(page),
+      data,
+    })
+    expect(response.status(), path).toBe(200)
+  }
+  await lesson.open()
+  const url = `${new URL(page.url()).pathname}?item=${id}`
+  await page.setViewportSize(size)
+  await page.goto(url)
+  await expect(hintField(page)).toBeVisible()
+  // What the backend holds now.
+  const stored = async () => {
+    const response = await page.request.get(`/api/${itemsPath}`, {
+      headers: { Accept: ACCEPT },
+    })
+    expect(response.status(), 'the items').toBe(200)
+    const items = (await response.json()) as Stored[]
+    return items.find((each) => String(each.id) === id)!
+  }
+  return { id, itemsPath, url, stored }
+}
+
+// The calls that change something, from now on, as "METHOD last-segment" and the body.
+function writes(page: Page) {
+  const sent: { call: string; body: unknown }[] = []
+  page.on('request', (request: Request) => {
+    const { pathname } = new URL(request.url())
+    if (!pathname.startsWith('/api/') || request.method() === 'GET') return
+    const body = request.postData()
+    sent.push({
+      call: `${request.method()} ${pathname.split('/').at(-1)}`,
+      body: body === null ? undefined : (JSON.parse(body) as unknown),
+    })
+  })
+  return sent
+}
+
+const answerTo = (page: Page, segment: 'hint' | 'attempts') =>
+  page.waitForResponse(
+    (response) =>
+      response.request().method() !== 'GET' &&
+      response.url().endsWith(`/${segment}`),
+  )
+
+// Presses the settings button as a keyboard does.
+async function press(page: Page) {
+  await button(page).focus()
+  await page.keyboard.press('Enter')
+}
+
+// Holds the requests to one setting until `release`, then lets them reach the backend.
+async function hold(page: Page, segment: 'hint' | 'attempts') {
+  let release!: () => void
+  const gate = new Promise<void>((resolve) => (release = resolve))
+  await page.route(`**/items/*/${segment}`, async (route) => {
+    await gate
+    await route.continue()
+  })
+  return release
+}
+
+test('[web-content-items/R25-S8] In a dropdown item Tab goes from "Save" through the number of attempts, the hint and their button into the preview box', async ({
+  page,
+  playwright,
+  baseURL,
+  browserName,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop-chromium', 'a desktop run')
+  // given at 80rem and wider a saved dropdown item with no unsaved changes
+  await openItem({ page, playwright, baseURL }, dropdown)
+  const discard = pane(page).getByRole('button', {
+    name: en.items.editor.discard,
+    exact: true,
+  })
+  await expect(discard).toBeDisabled()
+  const box = pane(page)
+    .getByRole('heading', { name: en.items.editor.preview.heading })
+    .locator('xpath=../following-sibling::*[1]')
+
+  // when focus is moved to "Save" of the item and Tab is pressed
+  await pane(page)
+    .getByRole('button', { name: en.items.editor.save, exact: true })
+    .focus()
+
+  // then the select, the textarea and the button take focus in turn, and only then the box
+  for (const stop of settingsStops(pane(page), { autoChecked: true })) {
+    await page.keyboard.press(tabKey(browserName))
+    await expect(stop).toBeFocused()
+  }
+  await page.keyboard.press(tabKey(browserName))
+  await expect(
+    box.getByRole('combobox', { name: 'Gap 1', exact: true }),
+  ).toBeFocused()
+})
+
+test('[web-content-items/R25-S9] Saving only the hint sends one PUT and shows the item of the answer', async ({
+  page,
+  playwright,
+  baseURL,
+}, testInfo) => {
+  // given a gap-fill item with no limit and no hint, its title and text then changed in
+  // another tab
+  const item = await openItem({ page, playwright, baseURL }, gapFill)
+  const renamed = await page.request.patch(
+    `/api/${item.itemsPath}/${item.id}`,
+    {
+      headers: await csrf(page),
+      data: {
+        version: 1,
+        title: 'Cats',
+        payload: {
+          segments: [
+            textSegment('She has a '),
+            gapSegment('dog'),
+            textSegment('.'),
+          ],
+        },
+      },
+    },
+  )
+  expect(renamed.status()).toBe(200)
+  await hintField(page).fill('Look at the verb')
+  const sent = writes(page)
+
+  // when the teacher presses the button and the backend answers 200
+  const answered = answerTo(page, 'hint')
+  await press(page)
+  expect((await answered).status()).toBe(200)
+
+  // then one request was sent, the note says "Saved" with its icon, it is announced once and
+  // the button is enabled with focus on it
+  await expect(note(page)).toHaveText(en.items.editor.note.saved)
+  await expect(note(page).locator('svg')).toHaveCount(1)
+  await expect(announced(page)).toHaveCount(1)
+  await expect(button(page)).toBeEnabled()
+  await expect(button(page)).toBeFocused()
+  expect(sent).toEqual([
+    { call: 'PUT hint', body: { text: 'Look at the verb' } },
+  ])
+  // and the head, the item form and the row show the item of the answer
+  await expect(pane(page).getByRole('heading', { level: 2 })).toHaveText('Cats')
+  await expect(
+    pane(page).getByRole('textbox', { name: en.items.editor.titleLabel }),
+  ).toHaveValue('Cats')
+  if (testInfo.project.name === 'desktop-chromium') {
+    // (a row shows the text of its item, not the title)
+    await expect(page.locator(`[data-item-id="${item.id}"]`)).toContainText(
+      'She has a',
+    )
+  }
+  expect((await item.stored()).hint).toBe('Look at the verb')
+  // and pressing the button again sends nothing: a later save is the next request
+  await press(page)
+  await hintField(page).fill('Look again')
+  const next = answerTo(page, 'hint')
+  await press(page)
+  await next
+  expect(sent.slice(1)).toEqual([
+    { call: 'PUT hint', body: { text: 'Look again' } },
+  ])
+})
+
+test('[web-content-items/R25-S10] Saving only the limit sends one PUT of the number', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  // given a gap-fill item with no limit and a hint
+  const item = await openItem({ page, playwright, baseURL }, gapFill, {
+    hint: 'Look at the verb',
+  })
+  await expect(hintField(page)).toHaveValue('Look at the verb')
+  const sent = writes(page)
+
+  // when the teacher chooses "3" and presses the button
+  await limitField(page).selectOption('3')
+  const answered = answerTo(page, 'attempts')
+  await press(page)
+  expect((await answered).status()).toBe(200)
+
+  // then one request was sent, the note says "Saved" and it is announced
+  await expect(note(page)).toHaveText(en.items.editor.note.saved)
+  await expect(announced(page)).toHaveCount(1)
+  expect(sent).toEqual([{ call: 'PUT attempts', body: { maxAttempts: 3 } }])
+  expect(await item.stored()).toMatchObject({
+    maxAttempts: 3,
+    hint: 'Look at the verb',
+    version: 1,
+  })
+})
+
+test('[web-content-items/R25-S11] Saving both sends the limit first and then the hint, and says "saved" once', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  // given "3" chosen and "Look" typed on an item with neither, both calls held
+  const item = await openItem({ page, playwright, baseURL }, gapFill)
+  await limitField(page).selectOption('3')
+  await hintField(page).fill('Look')
+  const releaseLimit = await hold(page, 'attempts')
+  const releaseHint = await hold(page, 'hint')
+  const sent = writes(page)
+
+  // when the teacher presses the button
+  await press(page)
+
+  // then only the limit has been sent while its call is held
+  await expect(button(page)).toHaveAttribute('aria-busy', 'true')
+  await expect.poll(() => sent.length).toBe(1)
+  expect(sent).toEqual([{ call: 'PUT attempts', body: { maxAttempts: 3 } }])
+
+  // and the hint is sent after its answer, nothing announced yet
+  releaseLimit()
+  await expect.poll(() => sent.length).toBe(2)
+  expect(sent[1]).toEqual({ call: 'PUT hint', body: { text: 'Look' } })
+  await expect(announced(page)).toHaveCount(0)
+
+  // and after the second answer both are shown as saved, announced once
+  releaseHint()
+  await expect(note(page)).toHaveText(en.items.editor.note.saved)
+  await expect(announced(page)).toHaveCount(1)
+  await expect(limitField(page)).toHaveValue('3')
+  await expect(hintField(page)).toHaveValue('Look')
+  expect(await item.stored()).toMatchObject({ maxAttempts: 3, hint: 'Look' })
+})
+
+test('[web-content-items/R25-S13] An emptied and a blank hint remove the stored one, also after a reload', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const item = await openItem({ page, playwright, baseURL }, theory, {
+    hint: 'Look',
+  })
+  const sent = writes(page)
+  for (const typed of ['', '  \n\u00a0']) {
+    // given a theory item with the stored hint "Look"
+    if ((await item.stored()).hint === null) {
+      await hintField(page).fill('Look')
+      const restored = answerTo(page, 'hint')
+      await press(page)
+      await restored
+    }
+    await expect(hintField(page)).toHaveValue('Look')
+    sent.length = 0
+
+    // when the teacher empties the textarea, or leaves blanks, and presses the button
+    await hintField(page).fill(typed)
+    const answered = answerTo(page, 'hint')
+    await press(page)
+    expect((await answered).status()).toBe(200)
+
+    // then one DELETE with no body is sent, the textarea is empty and the note says "Saved"
+    await expect(hintField(page)).toHaveValue('')
+    await expect(note(page)).toHaveText(en.items.editor.note.saved)
+    expect(sent).toEqual([{ call: 'DELETE hint', body: undefined }])
+    expect((await item.stored()).hint).toBeNull()
+    await page.reload()
+    await expect(hintField(page)).toHaveValue('')
+    await expect(note(page)).toHaveText('')
+  }
+})
+
+test('[web-content-items/R25-S16] A hint of 500 UTF-16 units is stored whole and one of 501 is not sent', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  // given a gap-fill item with no hint and no limit
+  const item = await openItem({ page, playwright, baseURL }, gapFill)
+  const sent = writes(page)
+
+  // when 250 emoji (500 units) are saved, then 498 Cyrillic letters and one emoji
+  for (const text of ['🙂'.repeat(250), `${'ё'.repeat(498)}𝄞`]) {
+    expect(text.length).toBe(500)
+    sent.length = 0
+    await hintField(page).fill(text)
+    const answered = answerTo(page, 'hint')
+    await press(page)
+
+    // then the hint is sent whole and stored
+    expect((await answered).status()).toBe(200)
+    expect(sent).toEqual([{ call: 'PUT hint', body: { text } }])
+    expect((await item.stored()).hint).toBe(text)
+    await page.reload()
+    await expect(hintField(page)).toHaveValue(text)
+  }
+
+  // and when one more unit is typed with "3" chosen, nothing at all is sent
+  const stored = (await item.stored()).hint!
+  const long = `${'🙂'.repeat(250)}a`
+  expect(long.length).toBe(501)
+  sent.length = 0
+  await limitField(page).selectOption('3')
+  await hintField(page).fill(long)
+  await press(page)
+  await expect(hintField(page)).toBeFocused()
+  await expect(hintField(page)).toHaveAttribute('aria-invalid', 'true')
+  await expect(
+    settingsForm(page).getByText(copy.tooLong, { exact: true }),
+  ).toBeVisible()
+  await expect(hintField(page)).not.toHaveAttribute('maxlength')
+  await expect(hintField(page)).toHaveValue(long)
+  await expect(limitField(page)).toHaveValue('3')
+  await expect(note(page)).toHaveText(en.items.editor.note.unsaved)
+  expect(sent).toEqual([])
+  // and the backend refuses that text too, so the page's limit is the backend's
+  const refused = await page.request.put(
+    `/api/${item.itemsPath}/${item.id}/hint`,
+    { headers: await csrf(page), data: { text: long } },
+  )
+  expect(refused.status()).toBe(400)
+  expect(await refused.json()).toMatchObject({
+    code: 'VALIDATION_FAILED',
+    errors: [{ field: 'text', code: 'TOO_LONG' }],
+  })
+  expect(await item.stored()).toMatchObject({
+    hint: stored,
+    maxAttempts: null,
+  })
+})
+
+test('[web-content-items/R25-S17] The backend refuses a NUL and a lone surrogate, and the hint says so', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const item = await openItem({ page, playwright, baseURL }, theory)
+  const sent = writes(page)
+  for (const code of [0, 0xd800]) {
+    // given a hint holding U+0000, and then a lone surrogate, put in by script (a lone
+    // surrogate does not survive the way Playwright types)
+    await page.reload()
+    await expect(hintField(page)).toBeVisible()
+    sent.length = 0
+    await hintField(page).evaluate((el: HTMLTextAreaElement, unit) => {
+      Object.getOwnPropertyDescriptor(
+        HTMLTextAreaElement.prototype,
+        'value',
+      )!.set!.call(el, `a${String.fromCharCode(unit)}b`)
+      el.dispatchEvent(new Event('input', { bubbles: true }))
+    }, code)
+    const text = `a${String.fromCharCode(code)}b`
+
+    // when the teacher presses the button
+    const answered = answerTo(page, 'hint')
+    await press(page)
+    const response = await answered
+
+    // then the text was sent as typed and refused for its format
+    expect(sent).toEqual([{ call: 'PUT hint', body: { text } }])
+    expect(response.status()).toBe(400)
+    expect(await response.json()).toMatchObject({
+      code: 'VALIDATION_FAILED',
+      errors: [{ field: 'text', code: 'INVALID_FORMAT' }],
+    })
+    // and the message stands under the textarea, which takes focus and keeps the text
+    await expect(
+      settingsForm(page).getByText(en.fieldErrors.INVALID_FORMAT, {
+        exact: true,
+      }),
+    ).toBeVisible()
+    await expect(hintField(page)).toBeFocused()
+    await expect(hintField(page)).toHaveValue(text)
+    await expect(note(page)).toHaveText(en.items.editor.note.unsaved)
+    expect((await item.stored()).hint).toBeNull()
+  }
+})
+
+test('[web-content-items/R25-S33] A limit below the attempts a student has used is accepted with no warning', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  // given an item with no limit for which a student has used 4 attempts
+  const seed = await seedStudent(page, playwright, baseURL, [
+    {
+      title: 'Greetings',
+      open: true,
+      parts: [{ title: 'Warm-up', items: [gapFill] }],
+    },
+  ])
+  const itemId = seed.lessons[0].itemIds[0]
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    await putAnswer(page, seed, 0, itemId, ['dog'])
+  }
+  await page.context().clearCookies()
+  await loginInUi(page, seed.teacher, /\/teacher$/)
+  await page.goto(
+    `/teacher/courses/${seed.courseId}/lessons/${seed.lessons[0].id}?item=${itemId}`,
+  )
+  await expect(hintField(page)).toBeVisible()
+
+  // when the teacher chooses "2" and presses the button
+  await limitField(page).selectOption('2')
+  const answered = answerTo(page, 'attempts')
+  await press(page)
+  const response = await answered
+
+  // then it is accepted, the note says "Saved" and no dialog or warning is shown
+  expect(response.status()).toBe(200)
+  expect(await response.json()).toMatchObject({ maxAttempts: 2 })
+  await expect(note(page)).toHaveText(en.items.editor.note.saved)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(limitField(page)).toHaveValue('2')
+  await expect(limitField(page)).toHaveAccessibleDescription(copy.attemptsHelp)
+})
