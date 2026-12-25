@@ -62,7 +62,7 @@ export function ItemSettingsForm({
       }}
       // Chromium on macOS submits the form on the keypress of Enter in a closed select; only
       // the button sends (R29-S3). The price: where Chromium opens the list on that keypress
-      // (Linux), it does not open here; Space and the arrow keys still open it. The keydown
+      // (Linux), it does not open here; Space still opens it. The keydown
       // stays untouched.
       onKeyPress={(event) => {
         if (
