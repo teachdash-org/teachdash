@@ -56,6 +56,15 @@ All entries: decided by the main agent on the engineer's delegation (unattended 
   column and emails break mid-word in every row (static mock, 1024 and 1100). Alternatives:
   (b) accept the squeeze; (c) actions under the name at every width in both languages. Undo:
   remove one CSS rule. `design-code.md` is updated with it.
+- **D15 [L] `web-client` R40** (found by the spec writer; decided by the main agent on the
+  engineer's delegation). R40 on main says English actions stay beside the name at every width
+  and Russian ones above 72rem; D4 and D14 contradict it for the Students table with an invited
+  row. So the change also MODIFIES `web-client` R40, in addition to the three requirements of D1:
+  the default stays, a table may opt in to D4/D14 (`web-teacher-students` R1). R40-S1 to S3 stay
+  verbatim (tables without the opt-in); new R40-S4 covers the opt-in at the 72rem limit in both
+  languages. Alternative: state the exception only in `web-teacher-students`, which leaves two
+  specs in contradiction. No open PR has a `web-client` delta (checked: 1131, 1129, 1114, 1098).
+  Undo: drop the delta with the prop.
 
 ## Research
 
@@ -83,12 +92,17 @@ None.
 ### Modified Capabilities
 
 - `web-teacher-students`: R1 (the badge), R3 (the invite actions), R8 (the dialog also opens
-  from a row). No requirement is added.
+  from a row).
+- `web-client`: R40 (a data table may opt in to the actions line of D4 and D14; the default is
+  unchanged).
+
+Four requirements are MODIFIED, none ADDED.
 
 ## Impact
 
 - Frontend only: `api/teacherStudents.ts`, `pages/StudentsPage.tsx`, `ui/DataTable.tsx` and its
-  CSS module, `i18n/en.json` and `ru.json`, tests and `e2e/students.spec.ts`.
+  CSS module, `i18n/en.json` and `ru.json`, tests, `e2e/students.spec.ts`,
+  `e2e/dataTable.spec.ts` and its fixture.
 - `.agents/design/design-code.md` (the actions-under-the-name rule of the Students table).
 - No backend, API, migration, dependency or token change.
 

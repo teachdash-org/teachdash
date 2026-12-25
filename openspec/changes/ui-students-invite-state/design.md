@@ -50,7 +50,7 @@ radius or shadow is deleted or changed.
 
 ## Tests
 
-Vitest covers every scenario except R1-S14 with mocked `hasPassword` values `true`, `false`,
+Vitest covers every scenario except `web-teacher-students` R1-S14 and `web-client` R40-S4 with mocked `hasPassword` values `true`, `false`,
 missing and non-boolean. R1-S14 is one Playwright test in `e2e/students.spec.ts` against the
 real stack: log in with `createTeacherAndLoginInUi`, one student with a password
 (`createStudent`), a check that the actions are beside the name (1280 in `ru`, 1024 in `en`),
@@ -59,12 +59,20 @@ then one student without through `post(page, 'teacher/students', …)` of
 mode. E2e specs are written and not run by this change; lint and types cover them, and their
 first run is on `main` after the merge.
 
+`web-client` R40-S4 is a Playwright test in `e2e/dataTable.spec.ts`, in the "Data table, Russian
+actions line" block beside R40-S1 and S2, with its `noClipping` check. The fixture
+(`e2e/fixtures/dataTable.tsx`, `mountDataTable.ts`) gets an opt-in Students table with the
+actions column and the four actions; its Students table without actions (R38-S5, S6) stays as it
+is. R40-S1 to S3 mount tables without the opt-in and are not edited.
+
 Existing test files that will be edited:
 
 - `frontend/src/api/teacherStudents.test.ts`: new `hasPassword` cases.
 - `frontend/src/pages/StudentsPage.test.tsx`: new tests; the R3-S1 test gives Anna
   `hasPassword: true` and also asserts that no row has "Change email". No assertion is removed.
 - `frontend/e2e/students.spec.ts`: the R1-S14 test is added.
+- `frontend/e2e/dataTable.spec.ts`: the R40-S4 test is added.
+- `frontend/e2e/fixtures/dataTable.tsx` and `mountDataTable.ts`: the opt-in Students table.
 
 Other tests that name "Password reset link" use mocked lists without `hasPassword`
 (`StudentsDictionaryLink.test.tsx`, `StudentsHomework.test.tsx`, `StudentsJoinLink.test.tsx`,
@@ -205,7 +213,7 @@ Valid for this change only; on a conflict `design-code.md` wins.
 
 ## Risks / Trade-offs
 
-- [The D4 and D14 layout is proven only by a Playwright test that first runs on `main`, and the
+- [The D4 and D14 layout is proven only by Playwright tests that first run on `main`, and the
   widths were measured in a static mock] → shot 5 and the live check (1024 included) before the
   merge.
 - [The ref-cleanup focus move is reasoned from React 19 behaviour, not tried] → R3-S14 and
