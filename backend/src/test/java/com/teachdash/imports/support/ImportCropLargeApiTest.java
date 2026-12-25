@@ -11,9 +11,7 @@ import com.teachdash.imports.support.BlockingImportStorageConfig.BlockingImportS
  * The one extra context of the crop tests: the production media limits, and an import storage whose page streams
  * can be held.
  */
-@TestPropertySource(properties = {
-		"teachdash.media.image-max-bytes=10485760",
-		"teachdash.media.quota-bytes=1073741824" })
+@TestPropertySource(properties = "teachdash.media.image-max-bytes=10485760")
 @Import(BlockingImportStorageConfig.class)
 public abstract class ImportCropLargeApiTest extends ImportCropApiTest {
 
