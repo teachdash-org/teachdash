@@ -22,6 +22,7 @@ const BUSY_KEYS = [
   'homeworkPage.sending',
   'header.loggingOut',
   'mailedLink.sending',
+  'emailCorrect.saving',
   'vocabulary.import.submitting',
 ]
 

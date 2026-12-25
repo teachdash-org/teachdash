@@ -208,6 +208,19 @@
     "sentAgain": "The link was sent again.",
     "announce": "A link is on its way to {{email}}."
   },
+  "emailCorrect": {
+    "open": "Wrong address?",
+    "title": "Change email address",
+    "current": "Current address: {{email}}",
+    "field": "New email address",
+    "save": "Save",
+    "saving": "Saving…",
+    "cancel": "Cancel",
+    "errors": {
+      "locked": "This account already has a password; the address cannot be changed here.",
+      "deactivated": "This account is deactivated, so its address cannot be changed."
+    }
+  },
   "adminTeacher": {
     "titleFallback": "Teacher",
     "count_one": "{{count, number}}\u00a0student",
