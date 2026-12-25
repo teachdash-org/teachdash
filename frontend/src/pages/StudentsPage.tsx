@@ -327,7 +327,8 @@ export function StudentsPage() {
   }>()
   const rowOpenings = useRef(0)
   const correctButton = useRef<HTMLButtonElement>(null)
-  const [pinnedId, setPinnedId] = useState<string>()
+  // The students of the latest add, in the order they were added: first in the list.
+  const [pinnedIds, setPinnedIds] = useState<string[]>([])
   const [busyId, setBusyId] = useState<string>()
   // What the running request is: a row's link press, or the "Send again" of a notice (which
   // shows no busy label on the row's button).
@@ -667,9 +668,22 @@ export function StudentsPage() {
     } else {
       place(undefined)
     }
-    setPinnedId(added.id)
+    setPinnedIds([added.id])
     setAdding(undefined)
     clearMessages()
+    void load()
+  }
+
+  // The answer of a bulk add, its dialog still open. The box of an earlier link stays, as a
+  // link is shown once (R10); with nobody added, so do the badges and the messages.
+  function onAddedSeveral(created: string[]) {
+    if (!mounted.current) {
+      return
+    }
+    if (created.length > 0) {
+      setPinnedIds(created)
+      clearMessages()
+    }
     void load()
   }
 
@@ -706,7 +720,7 @@ export function StudentsPage() {
     if (shownRef.current?.id === student.id) {
       place(undefined)
     }
-    setPinnedId((id) => (id === student.id ? undefined : id))
+    setPinnedIds((ids) => ids.filter((id) => id !== student.id))
     setRemoval(
       alreadyGone ? { kind: 'gone' } : { kind: 'removed', name: student.name },
     )
@@ -723,11 +737,11 @@ export function StudentsPage() {
     }
   }
 
-  // The new student's row goes first until the page is reloaded.
+  // The new students' rows go first until the page is reloaded.
   const shown = students
     ? [
-        ...students.filter((item) => item.id === pinnedId),
-        ...students.filter((item) => item.id !== pinnedId),
+        ...pinnedIds.flatMap((id) => students.filter((item) => item.id === id)),
+        ...students.filter((item) => !pinnedIds.includes(item.id)),
       ]
     : undefined
   // The stored name wins over the entered one for an account that already existed.
@@ -904,7 +918,7 @@ export function StudentsPage() {
                 (item) => item.studentId === student.id,
               )}
               userId={userId}
-              justAdded={student.id === pinnedId}
+              justAdded={pinnedIds.includes(student.id)}
               busy={busyId !== undefined}
               pressed={busyId === student.id && busyAction === 'link'}
               refocus={student.id === refocusId}
@@ -983,9 +997,7 @@ export function StudentsPage() {
         <AddStudentsDialog
           opener={addingSeveral.opener}
           onCancel={() => setAddingSeveral(undefined)}
-          onSent={() => {
-            if (mounted.current) void load()
-          }}
+          onSent={onAddedSeveral}
         />
       ) : null}
       {correcting ? (

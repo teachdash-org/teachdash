@@ -728,10 +728,14 @@ function dropFocus(button: HTMLButtonElement) {
 
 // Opens the dialog over a loaded list, types the lines, chooses German and submits; the
 // bulk answer is held until `release`.
-async function submitHeld(lines: string, { copy = en } = {}) {
+async function submitHeld(
+  lines: string,
+  { copy = en, routes = {} as Record<string, Handler> } = {},
+) {
   let release: (response: Response | Promise<Response>) => void = () =>
     undefined
   backend({
+    ...routes,
     'POST teacher/students/bulk': () =>
       new Promise<Response>((resolve) => {
         release = resolve
@@ -979,13 +983,18 @@ test.each<[string, () => Response | Promise<Response>, string]>([
 ])(
   '[web-teacher-students/R10-S16] A lost or broken answer reloads the list: %s',
   async (_, response, text) => {
-    // given
-    const form = await submitHeld(TWO_LINES)
+    // given: the answer is lost, but both students were added
+    let list = [anna]
+    const form = await submitHeld(TWO_LINES, {
+      routes: { 'GET teacher/students': () => page(list) },
+    })
+    list = [anna, student('21', 'Zed One'), student('22', 'Zed Two')]
 
     // when
     await form.release(response())
 
     // then
+    await screen.findByText('Zed Two')
     await waitFor(() =>
       expect(within(form.dialog).getByRole('alert').textContent).toBe(text),
     )
@@ -1400,4 +1409,327 @@ test('[web-teacher-students/R9-S17] The texts exist in both languages', async ()
       .map((header) => header.textContent),
   ).toEqual([shown.line, shown.student])
   expect(buttonNames(form.dialog).slice(1)).toEqual([shown.close, shown.retry])
+})
+
+const page = (items: unknown[]) => json({ items, total: items.length })
+
+const student = (id: string, name: string) => ({
+  ...anna,
+  id,
+  name,
+  email: `${id}@example.com`,
+})
+
+const carl = student('11', 'Carl')
+const zoe = student('21', 'Zoe')
+const bob = student('23', 'Bob')
+
+// A list the test can change, answered again at every load, and the bulk answers in turn.
+function listWorld(
+  items: (typeof anna)[],
+  routes: Record<string, Handler> = {},
+) {
+  const world = {
+    list: items,
+    answers: [] as Response[],
+    added: [] as (typeof anna)[],
+  }
+  const removal = (id: string) => () => {
+    world.list = world.list.filter((item) => item.id !== id)
+    return new Response(null, { status: 204 })
+  }
+  backend({
+    'GET teacher/students': () => page(world.list),
+    'POST teacher/students/bulk': () => world.answers.shift()!,
+    'POST teacher/students': () => {
+      const next = world.added.shift()!
+      world.list = [...world.list, next]
+      return json({ id: next.id, mailedTo: next.email }, 201)
+    },
+    'DELETE teacher/students/11': removal('11'),
+    'DELETE teacher/students/21': removal('21'),
+    ...routes,
+  })
+  return world
+}
+
+const pageRows = () =>
+  within(screen.getByRole('table', { name: en.students.table }))
+    .getAllByRole('row')
+    .slice(1)
+
+const nameIn = (row: HTMLElement) =>
+  row.querySelector('td > div > span')?.textContent
+
+// The listed students in order, "*" after a name badged "Just added".
+const listedNames = () =>
+  pageRows()
+    .filter((row) =>
+      within(row).queryByRole('button', {
+        name: new RegExp(`^${en.students.remove.action}:`),
+      }),
+    )
+    .map((row) =>
+      within(row).queryByText(en.students.justAdded)
+        ? `${nameIn(row)}*`
+        : nameIn(row),
+    )
+
+const expectListed = (names: string[]) =>
+  waitFor(() => expect(listedNames()).toEqual(names))
+
+const rowAction = (template: string, name: string) =>
+  screen.getByRole<HTMLButtonElement>('button', {
+    name: template.replace('{{name}}', name),
+  })
+
+const removedMessage = (name: string) =>
+  en.students.remove.done.replace('{{name}}', name)
+
+async function remove(name: string) {
+  fireEvent.click(rowAction(en.students.remove.actionFor, name))
+  fireEvent.click(
+    screen.getByRole('button', { name: en.students.remove.confirm }),
+  )
+  await screen.findByText(removedMessage(name))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+}
+
+// A whole bulk add: the dialog, two lines, the answer and "Close".
+async function addSeveral() {
+  const form = await openDialog()
+  fireEvent.change(form.field, { target: { value: TWO_LINES } })
+  await choose(form.language)
+  fireEvent.click(form.submit)
+  fireEvent.click(
+    await within(form.dialog).findByRole('button', {
+      name: en.students.bulk.result.close,
+    }),
+  )
+}
+
+// A whole single add.
+async function addOne() {
+  fireEvent.click(screen.getByRole('button', { name: en.students.add }))
+  const dialog = screen.getByRole('dialog')
+  const fields = en.students.create
+  fireEvent.change(within(dialog).getByRole('textbox', { name: fields.name }), {
+    target: { value: 'New Student' },
+  })
+  fireEvent.change(
+    within(dialog).getByRole('textbox', { name: fields.email }),
+    { target: { value: 'new@example.com' } },
+  )
+  await choose(
+    within(dialog).getByRole<HTMLSelectElement>('combobox', {
+      name: fields.nativeLanguage,
+    }),
+  )
+  fireEvent.click(within(dialog).getByRole('button', { name: fields.submit }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+}
+
+test('[web-teacher-students/R10-S6] Nothing added keeps the badges and the removal message', async () => {
+  // given two just added students and a removal message
+  const world = listWorld([anna, carl])
+  open()
+  await screen.findByText(anna.name)
+  world.answers.push(answered(mailed('21'), mailed('23')))
+  await addSeveral()
+  world.list = [anna, bob, carl, zoe]
+  await remove('Carl')
+  await expectListed(['Zoe*', 'Bob*', anna.name])
+  world.answers.push(
+    answered(refused('EMAIL_TAKEN'), refused('STUDENT_EXISTS')),
+  )
+  const lists = listRequests()
+
+  // when
+  await addSeveral()
+
+  // then
+  expect(listRequests()).toBe(lists + 1)
+  await expectListed(['Zoe*', 'Bob*', anna.name])
+  expect(screen.getByText(removedMessage('Carl'))).toBeTruthy()
+})
+
+test('[web-teacher-students/R10-S9] The added students are first in paste order', async () => {
+  // given a list sorted by name
+  let list = [anna, carl]
+  const form = await submitHeld(
+    'Zoe zoe@example.com\nMia mia@example.com\nBob bob@example.com',
+    { routes: { 'GET teacher/students': () => page(list) } },
+  )
+  list = [anna, bob, carl, zoe]
+
+  // when
+  await form.release(
+    answered(mailed('21'), refused('EMAIL_TAKEN'), mailed('23')),
+  )
+
+  // then
+  expect(listRequests()).toBe(form.lists + 1)
+  await expectListed(['Zoe*', 'Bob*', anna.name, 'Carl'])
+  expect(screen.getByText('4')).toBeTruthy()
+  expect(pageRows()).toHaveLength(4)
+
+  // when the page is loaded again
+  cleanup()
+  open()
+
+  // then
+  await screen.findByText(anna.name)
+  expect(listedNames()).toEqual([anna.name, 'Bob', 'Carl', 'Zoe'])
+})
+
+test('[web-teacher-students/R10-S10] The latest add keeps the badge', async () => {
+  // given a student added with "Add student"
+  const world = listWorld([anna])
+  open()
+  await screen.findByText(anna.name)
+  world.added.push(student('30', 'Yuri'))
+  await addOne()
+  await expectListed(['Yuri*', anna.name])
+
+  // when a bulk add creates two others
+  world.answers.push(answered(mailed('21'), mailed('23')))
+  world.list = [...world.list, zoe, bob]
+  await addSeveral()
+
+  // then
+  await expectListed(['Zoe*', 'Bob*', anna.name, 'Yuri'])
+
+  // when a bulk answer has nobody
+  world.answers.push(answered(refused('EMAIL_TAKEN'), refused('EMAIL_TAKEN')))
+  const lists = listRequests()
+  await addSeveral()
+
+  // then
+  await waitFor(() => expect(listRequests()).toBe(lists + 1))
+  await expectListed(['Zoe*', 'Bob*', anna.name, 'Yuri'])
+
+  // when "Add student" adds one more
+  world.added.push(student('31', 'Nina'))
+  await addOne()
+
+  // then
+  await expectListed(['Nina*', anna.name, 'Yuri', 'Zoe', 'Bob'])
+})
+
+test('[web-teacher-students/R10-S10] Removing one bulk-added student leaves the other', async () => {
+  // given
+  const world = listWorld([anna])
+  open()
+  await screen.findByText(anna.name)
+  world.answers.push(answered(mailed('21'), mailed('23')))
+  world.list = [anna, bob, zoe]
+  await addSeveral()
+  await expectListed(['Zoe*', 'Bob*', anna.name])
+
+  // when
+  await remove('Zoe')
+
+  // then
+  await expectListed(['Bob*', anna.name])
+})
+
+const ANNA_LINK = 'https://x.test/set#token=anna'
+
+test.each(
+  (['link box', 'notice'] as const).flatMap((box) =>
+    (['removal message', 'link alert'] as const).map(
+      (message) => [box, message] as const,
+    ),
+  ),
+)(
+  '[web-teacher-students/R10-S11] Earlier boxes stay and messages go: %s, %s',
+  async (box, message) => {
+    // given the box of Anna and a message
+    const world = listWorld([anna, carl], {
+      'POST teacher/students/10/reset-link': () =>
+        box === 'link box'
+          ? json({ link: ANNA_LINK }, 201)
+          : json({ mailedTo: anna.email }, 202),
+      'POST teacher/students/11/reset-link': () => problem(404, 'NOT_FOUND'),
+    })
+    open()
+    await screen.findByText(anna.name)
+    const shownBox = (row: HTMLElement) =>
+      box === 'link box'
+        ? within(row).queryByDisplayValue(ANNA_LINK)
+        : within(row).queryByText(
+            en.mailedLink.text.replace('{{email}}', anna.email),
+          )
+    const afterAnna = () => {
+      const rows = pageRows()
+      return rows[rows.findIndex((row) => nameIn(row) === anna.name) + 1]
+    }
+    fireEvent.click(rowAction(en.students.resetLink.aria, anna.name))
+    await waitFor(() => expect(shownBox(afterAnna())).toBeTruthy())
+    await waitFor(() =>
+      expect(rowAction(en.students.remove.actionFor, 'Carl').disabled).toBe(
+        false,
+      ),
+    )
+    let text: string
+    if (message === 'removal message') {
+      text = removedMessage('Carl')
+      await remove('Carl')
+    } else {
+      text = en.errors.NOT_FOUND
+      fireEvent.click(rowAction(en.students.resetLink.aria, 'Carl'))
+      await screen.findByText(text)
+    }
+    world.answers.push(answered(mailed('21'), refused('EMAIL_TAKEN')))
+    world.list = [...world.list, zoe]
+
+    // when
+    await addSeveral()
+
+    // then
+    await waitFor(() => expect(listedNames()[0]).toBe('Zoe*'))
+    expect(shownBox(afterAnna())).toBeTruthy()
+    expect(screen.queryByText(text)).toBeNull()
+  },
+)
+
+test('[web-teacher-students/R10-S12] The list fails to load after the answer', async () => {
+  // given
+  let list = [anna]
+  let failing = false
+  const form = await submitHeld(TWO_LINES, {
+    routes: {
+      'GET teacher/students': () =>
+        failing ? problem(500, 'INTERNAL_ERROR') : page(list),
+    },
+  })
+  failing = true
+
+  // when
+  await form.release(answered(mailed('21'), mailed('23')))
+
+  // then: the result shows all the same
+  expect(
+    screen.getByRole('dialog', { name: '2 added, 0 not added' }),
+  ).toBeTruthy()
+
+  // when
+  fireEvent.click(
+    within(form.dialog).getByRole('button', {
+      name: en.students.bulk.result.close,
+    }),
+  )
+
+  // then
+  await screen.findByText(en.students.loadFailed)
+  expect(listedNames()).toEqual([anna.name])
+
+  // when
+  failing = false
+  list = [anna, bob, zoe]
+  fireEvent.click(screen.getByRole('button', { name: en.ui.tryAgain }))
+
+  // then
+  await expectListed(['Zoe*', 'Bob*', anna.name])
+  expect(screen.queryByText(en.students.loadFailed)).toBeNull()
 })
