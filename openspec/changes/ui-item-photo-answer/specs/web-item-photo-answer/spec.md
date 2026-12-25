@@ -138,10 +138,10 @@ The View SHALL show the prompt, "Take a photo" (`capture="environment"`) and "Ch
 
 #### Scenario: web-item-photo-answer/R2-S11 Focus goes to a named control after each action, never to `<body>`
 - **GIVEN** the View with two free slots, in a Playwright run on `desktop-chromium` with the keyboard (and a component test for the rest)
-- **WHEN** the student picks one photo through "Choose from device", picks a photo that fills the last slot, removes a tile, cancels a busy tile and presses "Try again" on a failed tile
+- **WHEN** the student picks one photo through "Choose from device", picks a photo that fills the last slot, removes a tile, cancels a busy tile, presses "Try again" on a failed tile, and an upload or a preparation ends by itself while focus is on that tile's "Cancel"
 - **THEN** after a pick that leaves a slot free focus stays on the picker button that was used, and nothing moves when the native dialog is cancelled; after the pick that fills the last slot (the pickers become disabled) focus goes to the counter line "Photos: n of max" (`tabindex="-1"`)
 - **AND** after "Remove photo" and after "Cancel" (the tile disappears) focus goes to the counter line, not to the next tile's button, so a double Enter cannot remove two photos
-- **AND** "Try again" puts the focus on that tile's "Cancel" (the button is replaced); when the retry ends while focus is still on it or on `<body>`, focus goes to that tile's "Remove photo" after a success and to its "Try again" (to "Remove photo" for a final failure) after a failure, and focus elsewhere is left alone; an upload that ends by itself moves nothing
+- **AND** "Try again" puts the focus on that tile's "Cancel" (the button is replaced); when the retry ends while focus is still on it or on `<body>`, focus goes to that tile's "Remove photo" after a success and to its "Try again" (to "Remove photo" for a final failure) after a failure, and focus elsewhere is left alone; an upload or a preparation that ends by itself moves nothing, except when focus is on that tile's "Cancel" (or on `<body>`), which disappears: then focus goes to that tile's "Remove photo" after a success, to its "Try again" after a retryable failure and to its "Remove photo" after a final failure, and focus elsewhere is left alone
 - **AND** `document.activeElement` is never `<body>` after any of these actions
 
 #### Scenario: web-item-photo-answer/R2-S12 Every state fits 360 CSS px in both languages, the tiles are two per row and everything works by keyboard

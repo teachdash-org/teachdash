@@ -43,6 +43,15 @@ Each point below is "decided by the main agent on the engineer's delegation (una
 - **D22** A removed or cancelled upload stays as an orphan file in the quota until the backend's cleanup (there is no student delete endpoint); accepted.
 - **D23** `web-item-photo-answer` is added to `FRONTEND_CAPABILITIES` in `scripts/check-scenario-coverage.sh` and `items.placeholder.photo-answer` to `en` and `ru`, both as tasks of the code phase.
 
+### Code phase (run decisions, decided by the orchestrator on the engineer's delegation, unattended run)
+
+- **C1** R2-S11 and the design.md focus table: focus on the end of a busy tile (an upload or a preparation that ends while focus is on its "Cancel") goes to that tile's "Remove photo" or "Try again" (`.agents/reports/ui-item-photo-answer/code-gate-reviewer-1.md` F1).
+- **C2** design.md L7 text ("Send" shows no `FieldError`) and the shot list (`send-over-limit.png`, `send-failed-final.png`, L9 not shot) corrected (`.agents/reports/ui-item-photo-answer/visual-reviewer-1.md` F6, F7).
+- **C3** The existing tests changed under D5-D7 (29 files), checked by `.agents/reports/ui-item-photo-answer/reviewer-1.md` (F1 medium, the R2-S3 viewport, fixed in 653061368) and `reviewer-2.md` (closes F1); no assertion dropped, the picker viewport heights raised by an estimate of 100 px.
+- **C4** The Russian copy adds U+00A0 after one-letter words beyond the Copy table (web-client R15-S5).
+- **C5** `items/image/project.ts` exports `CANONICAL_UUID`, and the files `mark.ts`, `tile.ts`, `testKit.ts` are added beyond decision 1 (no behaviour change).
+- **C6** Under a held `PUT` no busy or failed tile can exist (the check blocks a pending send), so the busy tile's enabled "Cancel" under D is proven by Vitest on the View only (R2-S9).
+
 ### Lessons of #479 applied to this spec
 
 Each is a finding of the voice recording's reviews that this spec answers up front (no decision is taken here): one state table per photo and per list in design.md, and every scenario of a state checked against it (code-gate F8: a control that one scenario used and another disabled); a closed list of inputs with a stated result for each (spec critic F5); the value a View reports is a pure function of the list, so a stale stored value is never sent (F4, F12); an async result after the unmount is stated (F3); live regions through one cleared-and-rewritten `LiveStatus` (F7); no roleless copy of `StatusMessage` (code-gate F7); every existing test that changes is listed by file (F8, F17); the shot of a keyboard-pressed "Send" shows the focus ring (visual F5); every state has a shot (visual F4).

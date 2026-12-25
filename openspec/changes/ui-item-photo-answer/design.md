@@ -143,7 +143,7 @@ Never `<body>` (design-code "Accessibility": "When the pressed control disappear
 | "Remove photo n" | the counter line (not the next tile's button, so a double Enter cannot remove two photos) |
 | "Cancel" on a busy tile (the tile disappears) | the counter line |
 | "Try again" on tile n | that tile's "Cancel" (the retry button is replaced); when the retry ends and focus is still on it or on `<body>`: success to that tile's "Remove photo", failure to that tile's "Try again" (a final failure, its "Remove photo"); focus elsewhere is left alone (as `MediaUpload` does) |
-| an upload ends by itself | nothing moves |
+| an upload or a preparation ends by itself | nothing moves, except when focus is on that tile's "Cancel" (or on `<body>`), which disappears: then focus goes to that tile's "Remove photo" after a success, to its "Try again" after a retryable failure and to its "Remove photo" after a final failure (as `ui/MediaUpload.tsx` does); focus elsewhere is left alone |
 | "Send" with `REQUIRED`, `NOT_ATTACHED` or `TOO_MANY` | the frame focuses the first `[aria-invalid="true"]`, the control named in the list table (a keyboard press shows the focus ring) |
 | "Send" succeeds | the frame's rule (to "Send", or the control that had focus) |
 
@@ -220,7 +220,7 @@ Hierarchy everywhere: primary is the frame's "Send" once every photo is uploaded
 - **Student, full (L4).** Both pickers disabled (`--opacity-disabled`), the limit line (muted base) under the counter; "Remove photo" stays enabled on every uploaded tile. The limit line replaces nothing, so nothing jumps.
 - **Tile errors.** Under the status line the `FieldError`, then "Try again" (secondary) and "Remove photo" (secondary) in a wrapping row at their own width. The tile grows downward; row heights are independent (`align-items: start`).
 - **Student, sending, sent and locked (L5, L6).** Under D the pickers and tile buttons dim natively and the thumbnails stay at full opacity. After a send the frame adds the `ResultLine` "Waiting for the teacher" (neutral, `clock`) and `AnswerResult` "Sent photos", then "Answer again" (muted), beside the View's own list.
-- **Student, over the limit (L7).** The frame's neutral "The teacher changed this item after your answer." (no `AnswerResult`), the View's neutral note, disabled pickers, "Remove photo" enabled; a "Send" press shows the `FieldError` under the grid and marks and focuses the first "Remove photo".
+- **Student, over the limit (L7).** The frame's neutral "The teacher changed this item after your answer." (no `AnswerResult`), the View's neutral note, disabled pickers, "Remove photo" enabled; a "Send" press shows no `FieldError`: it marks and focuses the first "Remove photo", and the over-limit note stays the message (R3-S6 run (g)).
 - **`AnswerResult` (student reload, teacher results page).** The label "Sent photos" (600 base) over the same grid of thumbnails, each a link with its caption "Photo n" (`--text-small` muted) under the frame; link text colour is the caption's, the focus ring the global one; no box around the group and no status words. Widths follow the container (`auto-fill`). A failed image keeps the placeholder; the link still opens.
 
 ### Live-check items
@@ -281,8 +281,9 @@ Element crops (a state of a changed component each, with the reason the full scr
 16. `send-empty.png`: "Send" pressed with an empty list by keyboard, the `FieldError` under the grid and "Take a photo" marked with its focus ring visible (visual F5 of #479); 17. `send-busy.png`: "Send" pressed while a tile uploads, the busy tile's "Cancel" marked; 18. `send-failed.png`: "Send" pressed with a failed tile, its "Try again" marked.
 19. `extra-files.png`: four files with two free slots, the neutral note (real backend); 20. `over-limit.png`: after the teacher lowered `maxPhotos` below the stored count: the frame's changed note, the over-limit note, the pickers disabled (real backend: send 3, `PATCH` the item to 2); 21. `stored-load-failed.png`: a stored tile whose image fails (a stubbed `GET`), the placeholder and the muted note.
 22. `picker-open.png`: the picker with "Photo answer" as the last entry (19 entries); 23. `send-held.png`: a crop with a held `PUT` (L5): both pickers and the "Remove photo" and "Try again" buttons dimmed natively, the "Cancel" of a busy tile enabled and the thumbnails at full opacity (a route that holds the `PUT`, as `e2e/hold.ts`).
+24. `send-over-limit.png`: L7 with "Send" pressed by keyboard, the first "Remove photo" marked and focused, the over-limit note as the message; 25. `send-failed-final.png`: only final failures, the FAILED_FINAL text and the first failed tile's "Remove photo" marked.
 
-Not shot, with the reason: the viewer's failed image (R4-S2): `Thumb` is shared by the View and the viewer, so shot 21 shows it; the preparing tile in the queue (one tile waits as shot 9 shows); `ru` and 360 px (the phone assertions, LC6); the editor's saving state (as every editor); the lesson preview page (the same View as shot 7); the real camera, HEIC and permission prompts (live check).
+Not shot, with the reason: the viewer's failed image (R4-S2): `Thumb` is shared by the View and the viewer, so shot 21 shows it; the preparing tile in the queue (one tile waits as shot 9 shows); `ru` and 360 px (the phone assertions, LC6); the editor's saving state (as every editor); the lesson preview page (the same View as shot 7); L9, a View with no usable `maxPhotos` (only a stale or corrupt payload reaches it, because the Editor's select allows only 1 to 5, and Vitest proves it); the real camera, HEIC and permission prompts (live check).
 
 ## Risks / Trade-offs
 
