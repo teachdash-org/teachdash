@@ -45,15 +45,9 @@ type Answered = {
   acceptedAnswers: unknown
 }
 
-// An item with no answer: no result line and no answer body.
-type Unanswered = {
-  unanswered: true
-  payload?: undefined
-  result?: undefined
-  answer?: undefined
-  marks?: undefined
-  acceptedAnswers?: undefined
-}
+// An item with no answer: no result line and no answer body, so what an answer gives is
+// ignored.
+type Unanswered = { unanswered: true } & Partial<Omit<Answered, 'unanswered'>>
 
 type Props = Common & (Answered | Unanswered)
 
