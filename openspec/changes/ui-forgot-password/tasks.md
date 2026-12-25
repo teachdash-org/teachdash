@@ -15,7 +15,7 @@ Slice run: Vitest for the new page and the CSS, copy and language tests, then ta
 - [x] 2.1 `LoginPage`: the "Forgot password?" `TextLink` after the form, before the help text; i18n `login.forgotPassword` and the new `login.linkHint` (en, ru)
 - [x] 2.2 Tests [web-auth/R10-S1], [web-auth/R10-S2] and the runs of [web-auth/R9-S11] that come by the link (arrival, Back and Forward, reload); [web-auth/R10-S3] in Playwright at 360
 - [x] 2.3 Existing tests (D13): in `languageSwitch.test.tsx` `[web-client/R43-S1]` the Tab list gets `'A'` last; in `e2e/publicFrame.spec.ts` `[web-client/R43-S7]` the English words become the new ones and the "unchanged" comments are reworded; in `App.test.tsx` `[web-auth/R1-S5]` gains an assertion on "Forgot password?"; the tests listed in `design.md` "Tests" as passing unchanged stay unchanged and green
-- [ ] 2.4 A fresh `reviewer` checks the diff of the five existing test files of D13 (from 1.4 and 2.3) against their scenarios
+- [x] 2.4 A fresh `reviewer` checks the diff of the five existing test files of D13 (from 1.4 and 2.3) against their scenarios
 
 Slice run: Vitest for `App`, `languageSwitch` and the copy tests, then targeted Playwright (desktop-chromium, `--grep-invert zshots`, `--workers=2`, no lock) for the public frame, auth, focus ring and forgot-password specs, and `scripts/check-scenario-coverage.sh`.
 
@@ -25,7 +25,7 @@ Slice run: Vitest for `App`, `languageSwitch` and the copy tests, then targeted 
 - [x] 3.2 Full Vitest through `lockf -k /tmp/teachdash-unit.lock` (`VITEST_MAX_WORKERS=4`); the test-runner runs the full suite on desktop-chromium, phone-chrome and phone-safari through `lockf -k /tmp/teachdash-e2e.lock` in the background
 - [x] 3.3 Final shots of the shot list (`design.md`), by `.agents/zshots.md`
 - [x] 3.4 PR "Live check" block from the live-check items, with the dev reset-link note, with `scripts/flow/pr-block live-check`
-- [ ] 3.5 PR-level reviews, in parallel: the `code-gate-reviewer` (the whole diff) and the `visual-reviewer` (the shots and live-check items)
+- [x] 3.5 PR-level reviews, in parallel: the `code-gate-reviewer` (the whole diff) and the `visual-reviewer` (the shots and live-check items)
 
 ## Workflow follow-up
 
