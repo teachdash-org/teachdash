@@ -10,13 +10,13 @@ No test fails in this change (design.md, "Tests gate").
 
 ## 2. Test review
 
-- [ ] 2.1 Engineer approves tests in the PR. Request with `scripts/flow/gate-request tests`, then HARD STOP until the engineer's own comment `tests approved` and ticked box (not delegated, design.md "Tests gate")
+- [x] 2.1 Engineer approves tests in the PR. Request with `scripts/flow/gate-request tests`, then HARD STOP until the engineer's own comment `tests approved` and ticked box (not delegated, design.md "Tests gate")
 
 ## 3. Backend verification
 
 No production change is expected.
 
-- [ ] 3.1 Confirm no file under `backend/src/main` changed; full backend suite and `ci-ok` green
+- [x] 3.1 Confirm no file under `backend/src/main` changed; full backend suite and `ci-ok` green
 
 ## Workflow follow-up
 
