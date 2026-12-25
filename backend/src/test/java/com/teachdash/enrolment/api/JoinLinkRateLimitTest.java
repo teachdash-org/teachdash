@@ -65,6 +65,8 @@ class JoinLinkRateLimitTest extends ApiTest {
 		org.hamcrest.MatcherAssert.assertThat(retryAfter, lessThanOrEqualTo(600L));
 		// and no account is created
 		assertEquals(usersBefore, jdbc.sql("select count(*) from users").query(Long.class).single());
+		// and no pending registration is stored
+		assertEquals(0, countRows("pending_registrations"));
 	}
 
 	@Test
@@ -82,8 +84,8 @@ class JoinLinkRateLimitTest extends ApiTest {
 		var previewFromIpOne = ipOne.post(PREVIEW, Map.of("token", token));
 		var loginFromIpOne = ipOne.login("a@example.com", "teacher-pass-1");
 
-		// then the join from IP 2 is 201, the preview from IP 1 is 200, and the login from IP 1 is 200
-		joinFromIpTwo.then().statusCode(201);
+		// then the join from IP 2 is 202, the preview from IP 1 is 200, and the login from IP 1 is 200
+		joinFromIpTwo.then().statusCode(202);
 		previewFromIpOne.then().statusCode(200);
 		loginFromIpOne.then().statusCode(200);
 	}
@@ -124,6 +126,8 @@ class JoinLinkRateLimitTest extends ApiTest {
 		// and no account is created
 		assertEquals(0L, jdbc.sql("select count(*) from users where email = :email")
 				.param("email", "nina@example.com").query(Long.class).single());
+		// and no pending registration is stored
+		assertEquals(0, countRows("pending_registrations"));
 	}
 
 	@Test
