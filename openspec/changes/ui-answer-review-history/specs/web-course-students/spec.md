@@ -42,7 +42,7 @@ Each answered row of the results page and each answered item of the homework rev
 #### Scenario: web-course-students/R14-S7 A re-read brings the earlier check, and a new review keeps it
 - **GIVEN** (Vitest) an `unchecked` entry with `previous` null, a verdict `PUT` answered 409 `ANSWER_CHANGED` with a re-read giving a new answer with `previous` `{result: "wrong", checkedAt: "2026-12-21T09:30:00Z", comment: "Say it slowly", commentedAt: "2026-12-22T18:00:00Z", answerSubmittedAt: "2026-12-20T08:00:00Z"}`, and then a `PUT` answered 204 with a re-read giving `result` `correct` and the same `previous`
 - **WHEN** the teacher presses "Mark correct" twice
-- **THEN** after the first re-read the group "Earlier check" appears under the row's new-answer alert, with focus still on "Mark correct"
+- **THEN** after the first re-read the group "Earlier check" appears above "Mark correct" and the row's new-answer alert stays below the buttons, with focus still on "Mark correct"
 - **AND** after the second the row reads "Correct" and the group is unchanged
 
 ## MODIFIED Requirements

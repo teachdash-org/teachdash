@@ -60,9 +60,14 @@ Options and reasons: the frontend research (`frontend-researcher-1.md`).
 
 The copy table of the research is accepted as it is, with the verdict words of D4.
 
-Overlap check: this change MODIFIES `web-course-students` R6, R9 and `web-student-content` R6,
-R8, R9. No open PR (#1138, #1135, #1114, #1098) modifies one of them: no overlap. `web-homework`
+Overlap check: this change MODIFIES `web-course-students` R6, R9 and `web-student-content` R5,
+R6, R8, R9. No open PR (#1138, #1135, #1114, #1098) modifies one of them: no overlap. `web-homework`
 R13 and R16 are modified by open PRs and are not touched here.
+
+### After the first spec critique
+
+- D13. F1-F4 of `frontend-spec-critic-1.md` are fixed as recommended (decided by the main agent
+  on the engineer's delegation).
 
 ### Research angles and conclusions
 
@@ -101,7 +106,8 @@ None.
 - `web-course-students`: ADDED R14 (the earlier check on the teacher's pages); MODIFIED R6
   (scenario S6), R9 (the focus exception, new scenario S11).
 - `web-student-content`: ADDED R14 (the student sees the earlier check), R15 (Russian, phones,
-  keyboard, all four pages); MODIFIED R6, R8, R9.
+  keyboard, all four pages); MODIFIED R5 (the once-only result
+  is the current one), R6, R8, R9.
 
 ## Out of scope
 

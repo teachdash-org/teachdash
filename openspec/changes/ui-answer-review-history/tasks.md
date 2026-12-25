@@ -24,11 +24,12 @@ on its changed files. e2e specs are written or updated, never run by an agent.
   `TeacherHomeworkReviewPage`. Tests (Vitest): CS R14-S1 to S7, the teacher runs of SC R15-S1
   and R15-S4.
 
-## 3. The student's pages (SC R14, R6, R15)
+## 3. The student's pages (SC R14, R5, R6, R15)
 
 - [ ] 3.1 The block in the result of `AnswerFrame`. Tests (Vitest): SC R14-S1 to S7, the
   modified R6-S8 (both runs and the failed re-read), the student runs of R15-S1 and R15-S4, the
-  student side of R15-S3.
+  student side of R15-S3. The modified SC R5 changes no code and keeps its existing tests; the
+  earlier check's verdict beside the current one is proven by R14-S3.
 
 ## 4. Restart dialogs (SC R8, R9)
 
@@ -53,7 +54,8 @@ on its changed files. e2e specs are written or updated, never run by an agent.
 ## 7. After the last slice
 
 - [ ] 7.1 Capture the final shots of design.md "Shot list" by `.agents/zshots.md`, the "before"
-  shot from `main`; fix what the look shows.
+  shot from `main`; seed for the states of shots 4, 9 and 10 (verdict only, reviewed again, the
+  lesson dialog); fix what the look shows.
 - [ ] 7.2 Write the live-check block for the PR from design.md "Live-check items" and "Engineer
   must look".
 - [ ] 7.3 `scripts/full-build`, with the scenario coverage check, once before the code gate
@@ -62,6 +64,6 @@ on its changed files. e2e specs are written or updated, never run by an agent.
 ## Workflow follow-up
 
 - PR-level reviews: `code-gate-reviewer` and `visual-reviewer`; code review gate.
-- Archive the change in the same PR (ADDED CS R14, SC R14, R15; MODIFIED CS R6, R9, SC R6, R8,
-  R9) and verify scenario coverage.
+- Archive the change in the same PR (ADDED CS R14, SC R14, R15; MODIFIED CS R6, R9, SC R5, R6,
+  R8, R9) and verify scenario coverage.
 - Mark the PR ready for the final code owner review.

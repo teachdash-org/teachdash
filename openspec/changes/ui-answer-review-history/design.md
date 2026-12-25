@@ -5,7 +5,7 @@
 Since `answers` R21 and R22 every answer read (R8, R9 and the homework reads) carries
 `previous`: `null` or `{result, checkedAt, comment, commentedAt, answerSubmittedAt}`, all
 nullable except `answerSubmittedAt`. No frontend type has it. Decisions: proposal.md
-"Clarifications" (E1-E3, D1-D12). Scenario IDs below are `web-course-students` (CS) and
+"Clarifications" (E1-E3, D1-D13). Scenario IDs below are `web-course-students` (CS) and
 `web-student-content` (SC). No new dependency, no Flyway migration, no backend change.
 
 ## Data and reuse
@@ -24,6 +24,8 @@ nullable except `answerSubmittedAt`. No frontend type has it. Decisions: proposa
 - Student: `AnswerFrame` renders it as the last child of the `.result` block, after
   `TeacherComment`, from `shown.previous`; the partial block (failed re-read) has none (D7). The
   send's re-read and the restart's 204 already replace or clear `shown`.
+- SC R5 is MODIFIED in its requirement sentence only: the once-only result is the current one,
+  and the earlier check of SC R14 is not counted. No code follows from it.
 - A verdict or comment write never changes `previous` (`answers` R21); nothing new is read.
 - Restart dialogs (D8): `RestartDialog`'s `body` list gets one more key per kind.
 - Focus fix (D10), `StudentResultsPage.tsx`: `beforeApply` also stores
@@ -171,12 +173,17 @@ zshots.md). Method: `.agents/zshots.md`.
 1. `teacher-results-earlier.png`: full; waiting after resubmit (the main teacher state).
 2. `teacher-homework-earlier.png`: full; the same on the homework review page.
 3. `student-lesson-earlier.png`: full; after resubmit, verdict and comment kept.
-4. `student-homework-earlier.png`: full; returned item saved again.
+4. `student-homework-earlier.png`: full; returned item saved again, `previous` with a verdict
+   and no comment (the verdict-only state).
 5. `teacher-row-both.png`: crop; current verdict and comment together with the earlier check (the
    confusable case).
 6. `student-result-comment-only.png`: crop; `previous.result` null.
 7. `student-restart-dialog.png`: crop; the item dialog with the new paragraph.
 8. `before/student-restart-dialog.png`: crop; the only "before" of an existing look.
+9. `student-result-both.png`: crop; a new verdict and comment box followed by the earlier check
+   (the confusable case on the student side, SC R14-S3).
+10. `student-lesson-restart-dialog.png`: crop; the lesson dialog with its new paragraph, whose
+    wording differs from the item dialog's.
 
 ### Design rules in play
 
