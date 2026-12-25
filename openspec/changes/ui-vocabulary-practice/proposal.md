@@ -36,9 +36,10 @@ Decisions taken during implementation, by the orchestrator under the same delega
 
 - 23. [orchestrator] `ui/Select` got an optional `wrapValue`: a closed native select cuts a long pair label at 360 px, which R6-S14 forbids. The label is drawn over the select's transparent text, `aria-hidden`; the select keeps its accessible value; other selects do not change.
 - 24. [orchestrator] `useVocabularyList` returns the URL's `q` as `query`: while no list is shown, it decides whether a search is active (number 9 needs it); once a list is shown, the search of the shown `total` decides (number 21).
-- 25. [orchestrator] "Check" and "Next" are full width on phones (R7-S21) through a layout wrapper in `ui/PracticeTask`, not through `Button fullWidth`: `web-client` R27-S9 keeps that variant for the lone submits of login, set-password and join, and its test is unchanged. Engineer must look: whether R27-S9 should name the practice page instead.
+- 25. [orchestrator] "Check" and "Next" are full width on phones (R7-S20) through a layout wrapper in `ui/PracticeTask`, not through `Button fullWidth`: `web-client` R27-S9 keeps that variant for the lone submits of login, set-password and join, and its test is unchanged. Engineer must look: whether R27-S9 should name the practice page instead.
 - 26. [orchestrator] After a batch in which every task answered 404, the start view is as on arrival: the default pair, "Choose the translation" selected, and the block of choosing cleared.
 - 27. [orchestrator] No e2e test walks the Tab order of the dictionary page, so only the Vitest test of R3-S1 changed (tasks.md 1.2).
+- 28. [orchestrator] Two wordings change after the spec approval. The skip line reads "The previous word was deleted, so it was skipped." («Предыдущее слово удалено, поэтому пропущено.»), because "This word" read as the word being asked (visual review F4). The hint "Add at least 4 words with different translations." ends with a full stop in both languages, as the sibling hint does (F5); the hint in the issue has none. Only the text changes; no behaviour or check gets weaker.
 
 Research decisions (accepted by number 1):
 

@@ -144,7 +144,8 @@ The file does not name Dictionary yet (the text proposed by #498 was not applied
 - The same section, the student's links: after the Teachers item add "Dictionary (`book`
   icon, `rail.dictionary`, opens `/student/vocabulary`, added by #498)".
 - "Buttons, icons and tooltips", "Meanings are fixed": add "`book` is also the student's
-  \"Dictionary\" link; `play` also means \"Practise\" on the dictionary page."
+  \"Dictionary\" link; `play` also means \"Practise\" on the dictionary page; `check` also marks a learned word (the
+  \"Learned\" marker and \"Learned!\")."
 
 ## Run load rules
 
@@ -188,7 +189,7 @@ valid for this change only; on a conflict `design-code.md` wins
 
 Tokens (all existing, none new): `--content-width`, `--text-title/-large/-base/-small`,
 `--weight-strong`, `--space-adjacent/-inline/-group/-block/-section`, `--space-button-gap`,
-`--color-surface/-text/-text-muted/-control-border/-success-*/-danger-*/-neutral-*`,
+`--color-surface/-surface-sunken/-text/-text-muted/-control-border/-success-*/-danger-*/-neutral-*`,
 `--control-height`, `--radius`, `--icon-size/-small`.
 
 Frame (all practice views): `Page` reading column; wide: `BackLink` "Back: Dictionary",
@@ -199,7 +200,7 @@ h1 "Practice"; 360: title bar with back button and parent "Dictionary". `FrameBa
 3. Start, no entries: muted sentence + link "Open the dictionary". All learned: the pair `Select` stays, sentence "All words learned." replaces radios and "Start".
 4. Question CHOOSE. Primary: the word (`--text-large` 600, `lang`). Secondary: four full-width secondary options, one column, `--space-button-gap`, text start-aligned, wraps. Tertiary: "3 of 10" (small muted, above), digits, quiet "End session" (`--space-section` below).
 5. Question TYPE: the translation in the same place; labelled input, "Check" primary (full width at 360); "End session" below.
-6. Feedback: same layout and position; options static (chosen: icon + border) or the typed input read-only; `ResultLine`; "Expected:" line; "Learned!" success badge; primary "Next" (full width at 360). Controls above do not move.
+6. Feedback: same layout and position; options static (chosen: icon + border) or the typed input read-only; `ResultLine`; "Expected:" line; "Learned!" success badge; primary "Next" (full width at 360). Controls above do not move. A pending answer keeps the normal input look; the judged read-only input has the sunken read-only look.
 7. Busy: chosen option, "Check" or the retry shows "Checking…" with width kept, natively disabled; other options `aria-disabled`. Retry: banner + "Try again" below the answer. Skipped: neutral banner above the task.
 8. Summary. Primary: h2 "4 of 6 correct" (focused). Secondary: h2 "Learned in this session" and "Missed words", plain lists (word, then translation muted; `lang`); an empty list is left out. Then "Practise again" primary, "Back to the dictionary" quiet, stacked at 360.
 9. Dictionary page: header action row "Practise" (quiet, `play`) + "Add word" (primary); disabled hint line in `PageContent`. Row name line: word, "From your teacher", then "Learned" badge or "2 of 3".
@@ -234,7 +235,7 @@ Keys under `vocabulary.practice.*` and `vocabulary.learned*`. Reused: `ui.loadin
 | No words to practise yet. | Пока нет слов для тренировки. |
 | Open the dictionary | Открыть словарь |
 | All words learned. | Все слова выучены. |
-| Add at least 4 words with different translations | Добавьте не меньше 4 слов с разными переводами |
+| Add at least 4 words with different translations. | Добавьте не меньше 4 слов с разными переводами. |
 | Your practice could not be loaded. | Не удалось загрузить тренировку. |
 | {{n}} of {{total}} | {{n}} из {{total}} |
 | Your answer | Ваш ответ |
@@ -244,7 +245,7 @@ Keys under `vocabulary.practice.*` and `vocabulary.learned*`. Reused: `ui.loadin
 | Learned! | Выучено! |
 | Next | Дальше |
 | End session | Закончить |
-| This word was deleted, so it was skipped. | Это слово удалено, поэтому пропущено. |
+| The previous word was deleted, so it was skipped. | Предыдущее слово удалено, поэтому пропущено. |
 | {{right}} of {{total}} correct | Верно {{right}} из {{total}} |
 | Learned in this session | Выучено сейчас |
 | Missed words | Слова с ошибками |
@@ -310,6 +311,7 @@ Crops, one per distinct state of the new components:
 - (k) `TYPE` wrong feedback: (a) shows only `CHOOSE`.
 - (l) "Start" failure under the form: a new place for an error and retry.
 - (m) Skip line above a task.
+- (n) "Start" pending (batch response held): the wrapped pair select and the chosen radio disabled.
 
 Not shot: the load error and the "Practise again" failure, which look like (g), (l) and the
 load errors of existing screens.

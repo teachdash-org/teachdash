@@ -173,7 +173,7 @@ Each entry, also a teacher-added one, SHALL have "Edit" and "Delete". Edit is a 
 #### Scenario: web-vocabulary/R6-S10 Too few different translations for a choice
 - **GIVEN** the start view with "Choose the translation" selected, and a batch request that answers 409 `NOT_ENOUGH_ENTRIES`
 - **WHEN** the student presses "Start"
-- **THEN** "Choose the translation" is disabled and described by the visible hint "Add at least 4 words with different translations" (Russian «Добавьте не меньше 4 слов с разными переводами»)
+- **THEN** "Choose the translation" is disabled and described by the visible hint "Add at least 4 words with different translations." (Russian «Добавьте не меньше 4 слов с разными переводами.»)
 - **AND** "Type the word" is selected and has focus, and "Start" then loads a `TYPE` batch
 - **AND** choosing another pair enables "Choose the translation" again and removes the hint
 
@@ -284,7 +284,7 @@ A session SHALL be one batch, shown one numbered task at a time: the word with f
 #### Scenario: web-vocabulary/R7-S13 A deleted word is skipped with a line
 - **GIVEN** task 2 of 10, whose entry was deleted elsewhere
 - **WHEN** the answer gets 404
-- **THEN** task 3 is shown as "3 of 10" with the neutral line "This word was deleted, so it was skipped." (Russian «Это слово удалено, поэтому пропущено.») above it, and focus as for a new task
+- **THEN** task 3 is shown as "3 of 10" with the neutral line "The previous word was deleted, so it was skipped." (Russian «Предыдущее слово удалено, поэтому пропущено.») above it, and focus as for a new task
 - **AND** the line appears inside a `role="status"` region that was on the page before the answer
 - **AND** the line is gone at the task after it, and the skipped task is not counted in the summary
 
