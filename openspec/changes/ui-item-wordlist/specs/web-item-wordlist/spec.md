@@ -133,7 +133,7 @@ On the student's lesson page "Add" SHALL post `{words: [the row's word]}` and "A
 - **WHEN** the student presses "Add" of a row and then presses it again, another "Add" and "Add all" of that list, and then "Add" in the second list
 - **THEN** the pressed button reads "Adding…" («Добавление…») with `aria-busy="true"`, is natively disabled and keeps its width, and the other add buttons of that list are disabled
 - **AND** one request is sent for the first list, and the second list sends its own request
-- **AND** each answer puts focus on the target its case names (R3-S1, R3-S2, R3-S4 to R3-S7), unless the student has focused another control before it, where focus then stays
+- **AND** each answer puts focus on the target its case names (R3-S1, R3-S2, R3-S4 to R3-S7), unless the student has focused another control or pressed an add button of another list before it; then it moves no focus, so here only the answer of the second list does
 
 #### Scenario: web-item-wordlist/R3-S4 A full dictionary says so and marks nothing
 - **GIVEN** a list where "Add" of one row has been answered, so its line "Added: 1." stands, and the next add answering 409 `VOCABULARY_LIMIT_REACHED` to every later request

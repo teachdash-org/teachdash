@@ -94,6 +94,7 @@ Fix round 1 (the spec critic's findings), each decided by the orchestrator under
 - F8. Scenarios of word box, sort and reorder whose GIVEN named no course? They are MODIFIED: "a course with no target language" is added to the GIVEN, nothing else.
 - F9. Tab order? Checked below 50 rows.
 - F10. Between two adds? The start of an add clears the earlier result line and every alert of that list; "Try again" keeps its alert, with the button busy, until the answer. After "not applicable" and "dictionary full" focus goes back to the pressed button.
+- F12 (round 2). Two lists, both busy? A later press of an add button in another list counts as a move of focus: only the answer of the list pressed last moves it.
 - F11. References in the design rules? The `file#Heading` form.
 
 ## Research
