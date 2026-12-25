@@ -1,12 +1,19 @@
 import {
   expect,
   test,
+  type Locator,
   type Page,
   type PlaywrightWorkerArgs,
 } from '@playwright/test'
 import en from '../src/i18n/en.json' with { type: 'json' }
 import ru from '../src/i18n/ru.json' with { type: 'json' }
-import { chooseLanguage, fillChecked } from './accounts'
+import {
+  chooseLanguage,
+  csrfHeaders,
+  fillChecked,
+  loginContext,
+  loginInUi,
+} from './accounts'
 import { settle } from './layout'
 import {
   expectNoSideScroll,
@@ -391,7 +398,8 @@ test('[web-student-content/R6-S9] The student sees the teacher verdict and comme
     'See the second sentence',
   )
 
-  // after a new send the block reads "Waiting for the teacher", with no verdict and no box
+  // after a new send the block reads "Waiting for the teacher", with no verdict and no box:
+  // the old comment is in the earlier check alone
   await fillChecked(
     form(page).getByRole('textbox'),
     'A second try of the answer.',
@@ -402,5 +410,257 @@ test('[web-student-content/R6-S9] The student sees the teacher verdict and comme
   )
   await expect(verdictOf(page, 'en')).toHaveCount(0)
   await expect(labelOf(page, 'en')).toHaveCount(0)
-  await expect(page.getByText('See the second sentence')).toHaveCount(0)
+  const earlier = form(page).getByRole('group', {
+    name: en.earlierCheck.titleStudent,
+    exact: true,
+  })
+  await expect(page.getByText('See the second sentence')).toHaveCount(1)
+  await expect(
+    earlier.getByText('See the second sentence', { exact: true }),
+  ).toBeVisible()
+  await expect(
+    earlier.getByText(en.studentLesson.result.wrong, { exact: true }),
+  ).toBeVisible()
+  await expect(
+    earlier.getByText(`Checked on ${dates[0]}`, { exact: true }),
+  ).toBeVisible()
 })
+
+// The earlier check after an answer is sent again (web-student-content R14, R15), with the
+// teacher's two pages (web-course-students R14).
+
+// A `new` homework of the item, made by the teacher as a request context of its own.
+async function createHomework(
+  playwright: PlaywrightWorkerArgs['playwright'],
+  baseURL: string | undefined,
+  seeded: Seeded,
+) {
+  const context = await loginContext(
+    playwright,
+    baseURL,
+    seeded.teacher.email,
+    seeded.teacher.password,
+  )
+  const created = await context.post(
+    `/api/teacher/courses/${seeded.courseId}/students/${seeded.studentId}/homework`,
+    {
+      headers: await csrfHeaders(context),
+      data: { title: 'Week 1', itemIds: seeded.lessons[0].itemIds },
+    },
+  )
+  expect(created.status(), 'creating the homework').toBe(201)
+  const { id } = (await created.json()) as { id: string }
+  await context.dispose()
+  return id
+}
+
+// The student answers, the item is put in a homework and the teacher reviews the answer.
+async function seedHomework(
+  page: Page,
+  playwright: PlaywrightWorkerArgs['playwright'],
+  baseURL: string | undefined,
+  review: Review,
+) {
+  const seeded = await seedStudent(page, playwright, baseURL, [
+    {
+      title: 'Greetings',
+      open: true,
+      parts: [{ title: 'Warm-up', items: [day] }],
+    },
+  ])
+  const itemId = seeded.lessons[0].itemIds[0]
+  await putTextAnswer(page, seeded, itemId, 'My day.')
+  const homeworkId = await createHomework(playwright, baseURL, seeded)
+  await teacherReview(playwright, baseURL, seeded, itemId, review)
+  return { seeded, itemId, homeworkId }
+}
+
+async function signInAsTeacher(page: Page, seeded: Seeded) {
+  await page.context().clearCookies()
+  await loginInUi(page, seeded.teacher, /\/teacher$/)
+  // A `goto` while the course list loads cancels the request, and WebKit reports an error.
+  await expect(
+    page.getByRole('link', { name: seeded.courseTitle, exact: true }),
+  ).toBeVisible()
+}
+
+const teacherStudentUrl = (seeded: Seeded) =>
+  `/teacher/courses/${seeded.courseId}/students/${seeded.studentId}`
+
+const earlierGroup = (page: Page, title: string) =>
+  page.getByRole('group', { name: title, exact: true })
+
+test('[web-student-content/R14-S8] The whole flow against the real backend', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const comment = 'See the second sentence'
+  const { seeded, homeworkId } = await seedHomework(page, playwright, baseURL, {
+    result: 'wrong',
+    comment,
+  })
+  const expectEarlier = async (title: string) => {
+    const group = earlierGroup(page, title)
+    await expect(
+      group.getByText(en.studentLesson.result.wrong, { exact: true }),
+    ).toBeVisible()
+    await expect(group.getByText(comment, { exact: true })).toBeVisible()
+  }
+  const expectStudentSees = async () => {
+    // the result line: the live region may announce the same word
+    await expect(resultBlock(form(page)).locator('p').first()).toHaveText(
+      en.studentLesson.result.unchecked,
+    )
+    await expectEarlier(en.earlierCheck.titleStudent)
+  }
+
+  await openLesson(page, seeded, 'en')
+  await fillChecked(
+    form(page).getByRole('textbox'),
+    'A second try of the answer.',
+  )
+  await form(page).getByRole('button', { name: en.studentLesson.send }).click()
+
+  // without a reload, after one, and on the homework page
+  await expectStudentSees()
+  await page.reload()
+  await expectStudentSees()
+  await page.goto(`/student/homework/${homeworkId}`)
+  await expectStudentSees()
+
+  // both teacher pages
+  await signInAsTeacher(page, seeded)
+  await page.goto(
+    `${teacherStudentUrl(seeded)}/lessons/${seeded.lessons[0].id}`,
+  )
+  await expectEarlier(en.earlierCheck.title)
+  await page.goto(`${teacherStudentUrl(seeded)}/homework/${homeworkId}`)
+  await expectEarlier(en.earlierCheck.title)
+})
+
+// The comment of the earlier check: it wraps, is complete and is at most 50ch wide.
+async function expectWholeComment(comment: Locator, where: string) {
+  expect(await comment.evaluate((node) => node.textContent), where).toBe(
+    longComment,
+  )
+  await expect(comment).toHaveCSS('white-space', /pre-wrap/)
+  const fit = await comment.evaluate((node) => {
+    const probe = document.createElement('div')
+    probe.style.font = getComputedStyle(node).font
+    probe.style.position = 'absolute'
+    probe.style.visibility = 'hidden'
+    probe.style.inlineSize = '50ch'
+    node.after(probe)
+    const cap = probe.getBoundingClientRect().width
+    probe.remove()
+    const top = (needle: string) => {
+      const range = document.createRange()
+      const data = node.firstChild!
+      const index = (data.textContent ?? '').indexOf(needle)
+      range.setStart(data, index)
+      range.setEnd(data, index + needle.length)
+      return range.getBoundingClientRect().top
+    }
+    const range = document.createRange()
+    range.selectNodeContents(node)
+    return {
+      cap,
+      width: node.getBoundingClientRect().width,
+      textRight: Math.max(
+        ...[...range.getClientRects()].map((rect) => rect.right),
+      ),
+      window: document.documentElement.clientWidth,
+      scrollWidth: node.scrollWidth,
+      clientWidth: node.clientWidth,
+      first: top('First line'),
+      second: top('Second line'),
+    }
+  })
+  expect(fit.cap, where).toBeGreaterThan(0)
+  expect(fit.width, `${where}: 50ch`).toBeLessThanOrEqual(fit.cap + 0.5)
+  expect(fit.textRight, where).toBeLessThanOrEqual(fit.window + 0.5)
+  expect(fit.scrollWidth, where).toBeLessThanOrEqual(fit.clientWidth)
+  expect(fit.second, `${where}: line breaks`).toBeGreaterThan(fit.first)
+}
+
+for (const lang of ['en', 'ru'] as const) {
+  test(`[web-student-content/R15-S5] Phones and zoom in ${lang}`, async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    test.slow()
+    const { seeded, itemId, homeworkId } = await seedHomework(
+      page,
+      playwright,
+      baseURL,
+      { result: 'wrong', comment: longComment },
+    )
+    await putTextAnswer(page, seeded, itemId, 'A second try of the answer.')
+    await teacherReview(playwright, baseURL, seeded, itemId, {
+      result: 'correct',
+      comment: 'Much better.',
+    })
+    const text = copy(lang)
+    const setLanguage = (code: Lang) =>
+      page.evaluate(
+        (value) => localStorage.setItem('teachdash.lang', value),
+        code,
+      )
+
+    // the earlier check beside the current review, at every size
+    const expectFits = async (url: string, title: string) => {
+      await page.goto(url)
+      const group = earlierGroup(page, title)
+      for (const size of sizes) {
+        await page.setViewportSize({ width: size.width, height: size.height })
+        const where = `${lang}, ${size.name}, ${url}`
+        await expect(group, where).toBeVisible()
+        await expect(
+          page.getByText('Much better.', { exact: true }),
+          where,
+        ).toBeVisible()
+        await settle(page)
+        await expectWholeComment(group.locator('p').last(), where)
+        await expectNoSideScroll(page, where)
+
+        // the last control is not hidden by the fixed tab bar
+        const last = page.locator('main').getByRole('button').last()
+        await page.evaluate(() =>
+          window.scrollTo(0, document.body.scrollHeight),
+        )
+        await settle(page)
+        await expect.poll(() => notHidden(last), { message: where }).toBe(true)
+        const bar = (await page
+          .getByRole('navigation', { name: text.rail.label })
+          .boundingBox())!
+        const box = (await last.boundingBox())!
+        expect(box.y + box.height, `${where}: tab bar`).toBeLessThanOrEqual(
+          bar.y + 0.5,
+        )
+      }
+    }
+
+    await setLanguage(lang)
+    await expectFits(lessonUrl(seeded), text.earlierCheck.titleStudent)
+    await expectFits(
+      `/student/homework/${homeworkId}`,
+      text.earlierCheck.titleStudent,
+    )
+
+    // the login helper uses the English labels and a wide window
+    await setLanguage('en')
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await signInAsTeacher(page, seeded)
+    await setLanguage(lang)
+    await expectFits(
+      `${teacherStudentUrl(seeded)}/lessons/${seeded.lessons[0].id}`,
+      text.earlierCheck.title,
+    )
+    await expectFits(
+      `${teacherStudentUrl(seeded)}/homework/${homeworkId}`,
+      text.earlierCheck.title,
+    )
+  })
+}

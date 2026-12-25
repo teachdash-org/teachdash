@@ -1841,7 +1841,15 @@ test.describe('R6 the data cases and the content language', () => {
             commentedAt: '2026-12-01T10:00:00Z',
             checkedAt: '2026-12-02T11:30:00Z',
             itemChanged: true,
-            previous: { answer: ['oldanswerzz', 'prevgapzz'] },
+            previous: {
+              result: 'correct',
+              checkedAt: '2026-11-20T10:00:00Z',
+              comment: 'Earlier note',
+              commentedAt: '2026-11-21T10:00:00Z',
+              answerSubmittedAt: '2026-11-19T10:00:00Z',
+              // no part of `previous`: nothing else of it is drawn
+              answer: ['oldanswerzz', 'prevgapzz'],
+            },
           }),
         ),
       ),
@@ -1852,9 +1860,24 @@ test.describe('R6 the data cases and the content language', () => {
     const cats = itemOf(page, 'Cats')
     await expect(cats.getByText('Check the spelling')).toBeVisible()
     await expect(cats.getByText('Comment from December 1, 2026')).toBeVisible()
+    // of `previous`, the earlier check (R14) and nothing else
+    const earlier = cats.getByRole('group', {
+      name: en.earlierCheck.title,
+      exact: true,
+    })
+    await expect(earlier.locator('p')).toHaveText([
+      'Earlier check',
+      'For the answer sent November 19, 2026',
+      'CorrectChecked on November 20, 2026',
+      'Comment from November 21, 2026',
+      'Earlier note',
+    ])
     const text = await main(page).innerText()
-    // no date but the comment's: the result line has no date line, in any form
-    expect(text.match(/2026|Dec/g)).toEqual(['Dec', '2026'])
+    // outside the earlier check, no date but the comment's: the result line has no date
+    // line, in any form
+    const outside = text.replace(await earlier.innerText(), '')
+    expect(outside).not.toContain('Earlier note')
+    expect(outside.match(/2026|Dec/g)).toEqual(['Dec', '2026'])
     for (const hidden of [
       'oldanswerzz',
       'prevgapzz',

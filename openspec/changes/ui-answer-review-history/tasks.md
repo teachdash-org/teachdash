@@ -46,10 +46,10 @@ on its changed files. e2e specs are written or updated, never run by an agent.
 
 ## 6. e2e specs (written, not run)
 
-- [ ] 6.1 Update `e2e/studentVerdict.spec.ts` R6-S9 (no assertion dropped: the current comment
+- [x] 6.1 Update `e2e/studentVerdict.spec.ts` R6-S9 (no assertion dropped: the current comment
   box is gone and the earlier check shows the old comment) and `e2e/studentResults.spec.ts`
   R6-S6 (the real shape of `previous`, D12).
-- [ ] 6.2 Write SC R14-S8 and R15-S5 (Playwright); check with `scripts/frontend-files check`
+- [x] 6.2 Write SC R14-S8 and R15-S5 (Playwright); check with `scripts/frontend-files check`
   only.
 
 ## 7. After the last slice
