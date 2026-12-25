@@ -162,6 +162,7 @@ valid for this change only; on a conflict `design-code.md` wins
 5. Crop, before and after: two consecutive lines of controls, one focused: clearance and ring.
 6. Crop: an input at maximum width, and a numeric input grown beside its unit: the grown states.
 7. Crop: the invalid and disabled states of input and select on the student lesson page, one crop of two captures (route-stubbed): after a refused send the marked empty input and the marked select with their messages, and during a held send the disabled grown input and select: the baseline and margins of the changed components in these states.
+8. Crop: a dropdown text that starts with a gap and wraps to two lines with a select on both, the first select focused: line start, clearance between lines and the ring.
 
 ## Risks / Trade-offs
 

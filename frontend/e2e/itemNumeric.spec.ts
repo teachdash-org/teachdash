@@ -2267,10 +2267,14 @@ for (const run of [
         })
       expect(Math.abs((await layout()).width - least)).toBeLessThanOrEqual(0.5)
 
-      // when 20 digits are typed, then they show whole beside or above the unit
+      // when 20 digits are typed, then they show whole, the unit beside them where the two fit
+      // the row and under them where not; within 0.5 px of that the browser's rounding decides
       await input.fill('1'.repeat(20))
       expect((await expectWhole(input)).width).toBeGreaterThan(least + 1)
       let read = await layout()
+      const { unitNatural } = await readQuestion(input)
+      const spare = read.row - (read.width + inline + unitNatural!)
+      if (Math.abs(spare) > 0.5) expect(read.beside).toBe(spare > 0)
       if (read.beside) {
         expect(Math.abs(read.besideGap - inline)).toBeLessThanOrEqual(1)
       } else {
