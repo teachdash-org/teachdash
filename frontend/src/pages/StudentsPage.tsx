@@ -9,7 +9,7 @@ import {
 } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import { useTranslation } from 'react-i18next'
-import { isForbidden, errorMessage } from '../api/client'
+import { ApiError, isForbidden, errorMessage } from '../api/client'
 import {
   getWaitingHomework,
   type WaitingHomework,
@@ -35,7 +35,7 @@ import {
   type IssuedLinkFocus,
 } from '../ui/IssuedLink'
 import { LiveStatus } from '../ui/LiveStatus'
-import { MailedLinkNotice } from '../ui/MailedLinkNotice'
+import { MailedLinkNotice, type SendAgainResult } from '../ui/MailedLinkNotice'
 import { NoticeSlot } from '../ui/NoticeSlot'
 import { Page, PageContent } from '../ui/Page'
 import { PageHeader } from '../ui/PageHeader'
@@ -57,6 +57,8 @@ type ShownLink = {
   name: string
   // The row action that issued it; a box from adding a student has none.
   issuer?: HTMLButtonElement
+  // The link field takes focus on appearing: the notice it replaces held the focus.
+  focusLink?: boolean
 } & ({ kind: 'link'; link: string } | { kind: 'mailed'; mailedTo: string })
 
 // A box as placed: `box` counts the boxes, so a new one remounts its notice.
@@ -237,6 +239,9 @@ export function StudentsPage() {
   const [adding, setAdding] = useState<{ opener: HTMLButtonElement }>()
   const [pinnedId, setPinnedId] = useState<string>()
   const [busyId, setBusyId] = useState<string>()
+  // What the running request is: a row's link press, or the "Send again" of a notice (which
+  // shows no busy label on the row's button).
+  const [busyAction, setBusyAction] = useState<'link' | 'resend'>()
   const [actionError, setActionError] = useState<string>()
   const [refocusId, setRefocusId] = useState<string>()
   const [removing, setRemoving] = useState<{
@@ -358,6 +363,7 @@ export function StudentsPage() {
     }
     busyRef.current = true
     setBusyId(student.id)
+    setBusyAction('link')
     clearMessages()
     setRefocusId(undefined)
     // A refused request changed nothing: the list stays as it is.
@@ -384,12 +390,102 @@ export function StudentsPage() {
       busyRef.current = false
       if (mounted.current) {
         setBusyId(undefined)
+        setBusyAction(undefined)
         setRefocusId(student.id)
         if (!refused) {
           void load()
         }
       }
     }
+  }
+
+  // "Send again" of the shown notice: the reset-link request of R3, under the page's guard but
+  // with its own path: no busy label on the row's button, no `refocusId`, and its failures go
+  // to the notice, not to `actionError`. An answer that finds another box shown (Close, or a
+  // new box) is dropped with no message (R6-S16).
+  async function resend(
+    notice: PlacedLink,
+  ): Promise<SendAgainResult | undefined> {
+    if (busyRef.current) {
+      return undefined
+    }
+    busyRef.current = true
+    setBusyId(notice.id)
+    setBusyAction('resend')
+    clearMessages()
+    const seq = shownSeq.current
+    let result: SendAgainResult | undefined
+    let refused = false
+    try {
+      const answer = await issueResetLink(notice.id)
+      if (mounted.current && seq === shownSeq.current) {
+        if ('link' in answer) {
+          // A link wins: the notice gives way to the link box. Decided now: focus the teacher
+          // moved elsewhere meanwhile stays; focus lost with the busy button goes to the field.
+          const active = document.activeElement
+          const focusLink =
+            active === document.body || noticeHost.contains(active)
+              ? true
+              : undefined
+          setLinkCopy('idle')
+          linkFocus.current = null
+          place({
+            id: notice.id,
+            name: notice.name,
+            issuer: notice.issuer,
+            focusLink,
+            kind: 'link',
+            link: answer.link,
+          })
+        } else {
+          result = { ok: true }
+        }
+      }
+    } catch (failure) {
+      refused = isForbidden(failure)
+      if (mounted.current && seq === shownSeq.current) {
+        result = resendFailure(failure)
+      }
+    } finally {
+      busyRef.current = false
+      if (mounted.current) {
+        setBusyId(undefined)
+        setBusyAction(undefined)
+        if (!refused) {
+          void load()
+        }
+      }
+    }
+    return result
+  }
+
+  function resendFailure(failure: unknown): SendAgainResult {
+    const message = errorMessage(failure, t)
+    if (failure instanceof ApiError) {
+      if (failure.code === 'RATE_LIMITED' || failure.status === 429) {
+        return { ok: false, message, retryable: false }
+      }
+      if (
+        failure.code === 'NOT_FOUND' ||
+        failure.code === 'TARGET_ACCOUNT_DEACTIVATED' ||
+        failure.status === 404 ||
+        failure.status === 409
+      ) {
+        return { ok: false, message, retryable: false, final: true }
+      }
+    }
+    return { ok: false, message, retryable: true }
+  }
+
+  // The focus of a link answer is taken once, on the first mount of its box: a later remount
+  // (the box moves when the list reloads) must not take focus again.
+  function spendLinkFocus(box: number) {
+    const spent = (current: PlacedLink | undefined) =>
+      current && current.box === box
+        ? { ...current, focusLink: undefined }
+        : current
+    shownRef.current = spent(shownRef.current)
+    setShownLink(spent)
   }
 
   function onAdded(added: AddedStudent) {
@@ -480,6 +576,8 @@ export function StudentsPage() {
         copy={linkCopy}
         onCopyChange={setLinkCopy}
         focusMemoryRef={linkFocus}
+        focusOnMount={shownLink.focusLink}
+        onFocusedOnMount={() => spendLinkFocus(shownLink.box)}
         onClose={() => closeLink(shownLink.issuer)}
       />
     )
@@ -597,7 +695,7 @@ export function StudentsPage() {
               userId={userId}
               justAdded={student.id === pinnedId}
               busy={busyId !== undefined}
-              pressed={busyId === student.id}
+              pressed={busyId === student.id && busyAction === 'link'}
               refocus={student.id === refocusId}
               linkBox={shownLink?.id === student.id ? linkBox : undefined}
               onRefocused={clearRefocus}
@@ -621,9 +719,7 @@ export function StudentsPage() {
               key={shownLink.box}
               email={shownLink.mailedTo}
               onClose={() => closeLink(shownLink.issuer)}
-              // The request path of "Send again" is the next slice's: until then a press
-              // comes to nothing (the notice ends it as a press that was not run).
-              onSendAgain={() => Promise.resolve(undefined)}
+              onSendAgain={() => resend(shownLink)}
               sendDisabled={busyId !== undefined}
             />,
             noticeHost,

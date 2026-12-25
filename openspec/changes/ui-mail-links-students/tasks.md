@@ -15,17 +15,17 @@ Frontend only: no "Failing tests" section and no test review. Tests and code are
 ## 2. Page state, the slot and the notice (R2, R3, R6)
 
 - [x] 2.1 Copy `NoticeSlot` from `AdminTeachersPage.tsx` to `frontend/src/ui/NoticeSlot.tsx` (admin page untouched). In `StudentsPage.tsx` make `ShownLink` a union, branch `linkBox` on `kind`, pass `mailedTo` from `AddStudentDialog` through `onAdded`, render the notice by portal into one host so it keeps its state when it moves (R6-S2, R6-S3, R6-S6 to R6-S8, R6-S17, R6-S18, R6-S19), and add the always-rendered `LiveStatus` announcement (R6-S20).
-- [ ] 2.2 Send again: the resend path with `busyAction`, no `refocusId`, its own `catch`, the page guard, the sequence check for late answers, 429 without retry, other errors with Try again, 404 and 409 final, a link answer replacing the notice, a malformed answer inside the notice (R6-S9 to R6-S16); `sendDisabled={busyId !== undefined}` so Send again is natively disabled while any row action runs (R6-S3), and check the focus restore after the button is enabled again; check in code that `NoticeSlot` keeps focus on Close across the host move to above the list after the reload drops the row (R6-S13).
+- [x] 2.2 Send again: the resend path with `busyAction`, no `refocusId`, its own `catch`, the page guard, the sequence check for late answers, 429 without retry, other errors with Try again, 404 and 409 final, a link answer replacing the notice, a malformed answer inside the notice (R6-S9 to R6-S16); `sendDisabled={busyId !== undefined}` so Send again is natively disabled while any row action runs (R6-S3), and check the focus restore after the button is enabled again; check in code that `NoticeSlot` keeps focus on Close across the host move to above the list after the reload drops the row (R6-S13).
 - [x] 2.3 Add `errors.EMAIL_NOT_DELIVERABLE` to `frontend/src/i18n/en.json` and `ru.json` (design.md "Copy"); check 429 and 422 on the first actions in the dialog and the page alert (R6-S23, R6-S24).
-- [ ] 2.4 Unit and page tests in `StudentsPage.test.tsx` for R6-S1 to R6-S20, R6-S22 to R6-S24 (including Send again disabled during another row action, "Add student" and "Join link" enabled during a resend, the notice staying above the list after a 404 reload, and focus on "Add student" after Close during a resend); change the two "smtp mode" tests (proposal decision 9).
+- [x] 2.4 Unit and page tests in `StudentsPage.test.tsx` for R6-S1 to R6-S20, R6-S22 to R6-S24 (including Send again disabled during another row action, "Add student" and "Join link" enabled during a resend, the notice staying above the list after a 404 reload, and focus on "Add student" after Close during a resend); change the two "smtp mode" tests (proposal decision 9).
 
 ## 3. End to end
 
-- [ ] 3.1 Playwright in `frontend/e2e/students.spec.ts` with `page.route` mail mocks for R6-S1 to R6-S24 (focus, busy, 429, error with Try again, final error, 360 px in `en` and `ru` for R6-S21). Targeted run `students` with `--workers=2` on `desktop-chromium`, and on the phone projects for R6-S21.
+- [x] 3.1 Playwright in `frontend/e2e/students.spec.ts` with `page.route` mail mocks for R6-S1 to R6-S24 (focus, busy, 429, error with Try again, final error, 360 px in `en` and `ru` for R6-S21). Targeted run `students` with `--workers=2` on `desktop-chromium`, and on the phone projects for R6-S21.
 
 ## 4. Checks
 
-- [ ] 4.1 Run lint, format check, the design-token check, `VITEST_MAX_WORKERS=4` unit tests of the changed files and `scripts/check-scenario-coverage.sh`.
+- [x] 4.1 Run lint, format check, the design-token check, `VITEST_MAX_WORKERS=4` unit tests of the changed files and `scripts/check-scenario-coverage.sh`.
 - [ ] 4.2 Merge `origin/main` (merge rule), then the full Vitest run through `lockf -k /tmp/teachdash-unit.lock` and the full 3-project Playwright run through the test-runner with `lockf -k /tmp/teachdash-e2e.lock`.
 
 ## 5. Shots and live check

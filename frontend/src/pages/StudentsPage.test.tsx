@@ -3322,3 +3322,793 @@ test.each([
     await i18next.changeLanguage('en')
   },
 )
+
+// ---- Send again (R6-S9 to R6-S16, and its parts of R6-S3, R6-S18, R6-S20, R6-S24) ----
+
+const RESET_ZOE = 'POST teacher/students/30/reset-link'
+const ANNA_LINK = 'https://x.test/set#token=anna'
+const sentAgain = () => screen.queryByText(en.mailedLink.sentAgain)
+const noticeAlerts = () => screen.queryAllByRole('alert')
+const networkFailure = () => Promise.reject(new TypeError('Failed to fetch'))
+// A browser takes focus from a button that becomes disabled; jsdom does not, so the tests
+// do it, and a missing restore then fails them.
+const loseFocus = (button: HTMLElement) => {
+  if (document.activeElement === button) button.blur()
+}
+const rowButtons = () =>
+  tableRows().flatMap((row) => Array.from(row.querySelectorAll('button')))
+
+// The notice of Anna's row action is shown and the list has reloaded; later answers of her
+// reset-link request come from `world.next`, the list from `world.list`.
+async function noticeWorld(extra: Record<string, Handler> = {}) {
+  const world = {
+    next: (() => mailed('anna@example.com')) as Handler,
+    list: () => [anna(), boris(), carol()] as unknown[],
+  }
+  backend({
+    [LIST]: () => jsonPage(world.list()),
+    [RESET]: () => world.next(),
+    [RESET_BORIS]: () => mailed('boris@example.com'),
+    ...extra,
+  })
+  open()
+  const issuer = resetButton(await rowOf('Anna Smith'))
+  fireEvent.click(issuer)
+  await screen.findByText(noticeSentence('anna@example.com'))
+  await waitFor(() => expect(issuer.disabled).toBe(false))
+  await waitFor(() => expect(calls(LIST)).toHaveLength(2))
+  return { world, issuer }
+}
+
+// Presses Send again with its answer held; returns the release.
+async function pressHeld(world: { next: Handler }) {
+  const answer = held()
+  world.next = answer.handler
+  const send = sendAgainButton()
+  send.focus()
+  fireEvent.click(send)
+  await waitFor(() => expect(send.disabled).toBe(true))
+  loseFocus(send)
+  return { send, release: answer.release }
+}
+
+test('[web-teacher-students/R6-S9] Send again repeats the reset-link request once, busy, with every row action disabled', async () => {
+  // given Anna's notice and the next request held
+  const { world, issuer } = await noticeWorld()
+  const lists = calls(LIST).length
+  const posts = () =>
+    fetchMock.mock.calls.filter(
+      (call: unknown[]) =>
+        (call[1] as RequestInit | undefined)?.method === 'POST',
+    ).length
+  const before = posts()
+
+  // when Send again is pressed, then pressed again
+  const { send, release } = await pressHeld(world)
+  fireEvent.click(send)
+
+  // then one request goes to her reset-link endpoint and no other POST
+  expect(calls(RESET)).toHaveLength(2)
+  expect(posts()).toBe(before + 1)
+  // and the button is busy and disabled, Close works, every row action is disabled
+  expect(send.getAttribute('aria-busy')).toBe('true')
+  expect(send.textContent).toContain(en.mailedLink.sending)
+  expect(send.querySelector('svg')).toBeNull()
+  expect(closeButton().disabled).toBe(false)
+  expect(rowButtons().length).toBeGreaterThan(0)
+  expect(rowButtons().every((button) => button.disabled)).toBe(true)
+  // and her own button keeps its label, with no busy state
+  expect(issuer.textContent).toContain(en.students.resetLink.label)
+  expect(issuer.textContent).not.toContain(en.students.resetLink.busy)
+  expect(issuer.getAttribute('aria-busy')).toBeNull()
+
+  // when it answers
+  release(mailed('anna@example.com'))
+
+  // then the list loads again and the buttons work again
+  await waitFor(() => expect(calls(LIST)).toHaveLength(lists + 1))
+  await waitFor(() => expect(sendAgainButton().disabled).toBe(false))
+  expect(rowButtons().every((button) => !button.disabled)).toBe(true)
+})
+
+test('[web-teacher-students/R6-S3] During a resend Add student and Join link stay enabled and Send again is disabled', async () => {
+  // given a resend that runs
+  const { world } = await noticeWorld()
+  const { send, release } = await pressHeld(world)
+
+  // then
+  expect(send.disabled).toBe(true)
+  expect(
+    screen.getByRole<HTMLButtonElement>('button', { name: en.students.add })
+      .disabled,
+  ).toBe(false)
+  expect(
+    screen.getByRole<HTMLButtonElement>('button', {
+      name: en.students.joinLink.open,
+    }).disabled,
+  ).toBe(false)
+
+  // when it ends, Send again is enabled again
+  release(mailed('anna@example.com'))
+  await waitFor(() => expect(sendAgainButton().disabled).toBe(false))
+})
+
+test('[web-teacher-students/R6-S10] A successful resend keeps one notice, says so, and focus is back on Send again', async () => {
+  // given
+  const { world } = await noticeWorld()
+  const sentence = noticeText('anna@example.com')
+
+  // when Send again is pressed
+  const first = await pressHeld(world)
+  first.release(mailed('anna@example.com'))
+
+  // then the same notice says so, once, and focus is on Send again
+  await screen.findByText(en.mailedLink.sentAgain)
+  expect(noticeText('anna@example.com')).toBe(sentence)
+  expect(screen.getAllByText(en.mailedLink.sentAgain)).toHaveLength(1)
+  expect(statusTexts().sort()).toEqual(
+    [announcement('anna@example.com'), en.mailedLink.sentAgain].sort(),
+  )
+  await waitFor(() => expect(sendAgainButton().disabled).toBe(false))
+  await waitForFocus(sendAgainButton)
+
+  // when it is pressed again, the text is cleared while it runs and set again
+  const second = await pressHeld(world)
+  expect(sentAgain()).toBeNull()
+  expect(statusTexts()).toEqual([announcement('anna@example.com')])
+  second.release(mailed('anna@example.com'))
+  await screen.findByText(en.mailedLink.sentAgain)
+  expect(noticeText('anna@example.com')).toBe(sentence)
+  await waitForFocus(sendAgainButton)
+})
+
+test('[web-teacher-students/R6-S10] An error banner of an earlier failure is gone after a successful resend', async () => {
+  // given a failed resend
+  const { world } = await noticeWorld()
+  world.next = () => problem(500, 'INTERNAL_ERROR')
+  fireEvent.click(sendAgainButton())
+  await screen.findByRole('button', { name: en.ui.tryAgain })
+
+  // when Send again is pressed and answered
+  world.next = () => mailed('anna@example.com')
+  fireEvent.click(sendAgainButton())
+
+  // then
+  await screen.findByText(en.mailedLink.sentAgain)
+  expect(noticeAlerts()).toHaveLength(0)
+  expect(screen.queryByRole('button', { name: en.ui.tryAgain })).toBeNull()
+})
+
+test('[web-teacher-students/R6-S10] Focus the teacher moved to another control during the resend stays there', async () => {
+  // given a resend that runs
+  const { world } = await noticeWorld()
+  const { release } = await pressHeld(world)
+  const add = screen.getByRole<HTMLButtonElement>('button', {
+    name: en.students.add,
+  })
+  add.focus()
+
+  // when it answers
+  release(mailed('anna@example.com'))
+
+  // then
+  await screen.findByText(en.mailedLink.sentAgain)
+  await waitFor(() => expect(sendAgainButton().disabled).toBe(false))
+  expect(document.activeElement).toBe(add)
+})
+
+test('[web-teacher-students/R6-S11] A rate-limited resend is an alert inside the notice with no Try again', async () => {
+  // given
+  const { world } = await noticeWorld()
+
+  // when
+  const { release } = await pressHeld(world)
+  release(problem(429, 'RATE_LIMITED'))
+
+  // then the alert is in the notice, below the buttons, and nowhere else
+  const alert = await screen.findByRole('alert')
+  expect(alert.textContent).toBe(en.errors.RATE_LIMITED)
+  expect(followAfter(studentRow('Anna Smith')).getByRole('alert')).toBe(alert)
+  expect(noticeAlerts()).toHaveLength(1)
+  expect(screen.queryByRole('button', { name: en.ui.tryAgain })).toBeNull()
+  // and both buttons work, with focus on Send again, and the notice stays
+  await waitFor(() => expect(sendAgainButton().disabled).toBe(false))
+  expect(closeButton().disabled).toBe(false)
+  await waitForFocus(sendAgainButton)
+  expect(noticeText('anna@example.com')).toBeTruthy()
+
+  // when it is pressed again, a new request is sent and the alert goes
+  world.next = () => mailed('anna@example.com')
+  fireEvent.click(sendAgainButton())
+  await screen.findByText(en.mailedLink.sentAgain)
+  expect(calls(RESET)).toHaveLength(3)
+  expect(noticeAlerts()).toHaveLength(0)
+})
+
+test.each([
+  ['a 500', () => problem(500, 'INTERNAL_ERROR'), en.errors.INTERNAL_ERROR],
+  ['a network failure', networkFailure, en.errors.generic],
+] as const)(
+  '[web-teacher-students/R6-S12] Another resend error (%s): a banner with Try again, the retry is aria-disabled, keeps focus and ignores presses',
+  async (_name, failure, text) => {
+    // given
+    const { world } = await noticeWorld()
+    world.next = failure as Handler
+
+    // when Send again fails: the first press is natively disabled while it runs, never aria-disabled
+    const first = sendAgainButton()
+    fireEvent.click(first)
+    await waitFor(() => expect(first.disabled).toBe(true))
+    expect(first.getAttribute('aria-disabled')).toBeNull()
+
+    // then a banner and Try again are inside the notice, the page's alert place is empty
+    const retry = await screen.findByRole<HTMLButtonElement>('button', {
+      name: en.ui.tryAgain,
+    })
+    expect(noticeAlerts()).toHaveLength(1)
+    expect(noticeAlerts()[0].textContent).toBe(text)
+    expect(followAfter(studentRow('Anna Smith')).getByRole('alert')).toBe(
+      noticeAlerts()[0],
+    )
+    expect(noticeText('anna@example.com')).toBeTruthy()
+    expect(retry.getAttribute('aria-disabled')).toBeNull()
+    expect(retry.disabled).toBe(false)
+
+    // when Try again is pressed and held
+    const answer = held()
+    world.next = answer.handler
+    retry.focus()
+    fireEvent.click(retry)
+    await waitFor(() => expect(calls(RESET)).toHaveLength(3))
+
+    // then it is aria-disabled, not natively disabled, keeps focus and ignores presses
+    await waitFor(() =>
+      expect(retry.getAttribute('aria-disabled')).toBe('true'),
+    )
+    expect(retry.disabled).toBe(false)
+    expect(document.activeElement).toBe(retry)
+    fireEvent.click(retry)
+    expect(calls(RESET)).toHaveLength(3)
+
+    // when the retry succeeds
+    answer.release(mailed('anna@example.com'))
+
+    // then the banner and Try again are gone, the success line shows, focus is on Send again
+    await screen.findByText(en.mailedLink.sentAgain)
+    expect(noticeAlerts()).toHaveLength(0)
+    expect(screen.queryByRole('button', { name: en.ui.tryAgain })).toBeNull()
+    await waitFor(() => expect(sendAgainButton().disabled).toBe(false))
+    await waitForFocus(sendAgainButton)
+    expect(sendAgainButton().getAttribute('aria-disabled')).toBeNull()
+  },
+)
+
+test.each([
+  ['404', () => problem(404, 'NOT_FOUND'), en.errors.NOT_FOUND],
+  [
+    '409',
+    () => problem(409, 'TARGET_ACCOUNT_DEACTIVATED'),
+    en.errors.TARGET_ACCOUNT_DEACTIVATED,
+  ],
+] as const)(
+  '[web-teacher-students/R6-S13] A resend answered %s is a final error: no Try again, Send again removed, focus on Close, the list loads again',
+  async (_name, answer, text) => {
+    // given
+    const { world } = await noticeWorld()
+    const lists = calls(LIST).length
+
+    // when
+    const { release } = await pressHeld(world)
+    release(answer())
+
+    // then
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toBe(text)
+    expect(followAfter(studentRow('Anna Smith')).getByRole('alert')).toBe(alert)
+    expect(screen.queryByRole('button', { name: en.ui.tryAgain })).toBeNull()
+    expect(
+      screen.queryByRole('button', { name: en.mailedLink.sendAgain }),
+    ).toBeNull()
+    expect(
+      screen.queryByRole('button', { name: en.mailedLink.sending }),
+    ).toBeNull()
+    await waitForFocus(closeButton)
+    await waitFor(() => expect(calls(LIST)).toHaveLength(lists + 1))
+    expect(noticeAlerts()).toHaveLength(1)
+  },
+)
+
+test.each([
+  ['404', () => problem(404, 'NOT_FOUND'), en.errors.NOT_FOUND],
+  [
+    '409',
+    () => problem(409, 'TARGET_ACCOUNT_DEACTIVATED'),
+    en.errors.TARGET_ACCOUNT_DEACTIVATED,
+  ],
+] as const)(
+  '[web-teacher-students/R6-S13] After a %s the reload drops her row: the notice stays above the list with Close only, and focus stays on Close',
+  async (_name, answer, text) => {
+    // given the reload no longer lists Anna
+    const { world } = await noticeWorld()
+    const sentence = noticeText('anna@example.com')
+    world.list = () => [boris(), carol()]
+
+    // when
+    const { release } = await pressHeld(world)
+    release(answer())
+
+    // then the row is gone and the same notice is above the list with its error
+    await waitFor(() => expect(screen.queryByText('Anna Smith')).toBeNull())
+    expect(screen.getByRole('alert').textContent).toBe(text)
+    expect(screen.getByRole('table').contains(sentence)).toBe(false)
+    expect(noticeText('anna@example.com')).toBe(sentence)
+    expect(
+      screen.getAllByRole('button', { name: en.mailedLink.close }),
+    ).toHaveLength(1)
+    expect(
+      screen.queryByRole('button', { name: en.mailedLink.sendAgain }),
+    ).toBeNull()
+    expect(screen.queryByRole('button', { name: en.ui.tryAgain })).toBeNull()
+    await waitForFocus(closeButton)
+    // and it stays through a later reload
+    await act(async () => {})
+    expect(document.activeElement).toBe(closeButton())
+  },
+)
+
+test('[web-teacher-students/R6-S14] A resend answered with a link replaces the notice and the link field takes focus once', async () => {
+  // given
+  const { world } = await noticeWorld()
+
+  // when
+  const { release } = await pressHeld(world)
+  release(json({ link: ANNA_LINK }, 201))
+
+  // then the link box is in her row, the notice and its lines are gone
+  const field = await screen.findByDisplayValue(ANNA_LINK)
+  noNotice()
+  expect(sentAgain()).toBeNull()
+  expect(
+    followAfter(studentRow('Anna Smith')).getByText(en.issuedLink.note),
+  ).toBeTruthy()
+  // and the field has focus, and the announcement is cleared
+  await waitForFocus(field)
+  expect(statusTexts()).toEqual([])
+})
+
+test('[web-teacher-students/R6-S14] A resend link answer does not take focus the teacher moved to another control', async () => {
+  // given a resend that runs, with focus moved to Add student
+  const { world } = await noticeWorld()
+  const { release } = await pressHeld(world)
+  const add = screen.getByRole<HTMLButtonElement>('button', {
+    name: en.students.add,
+  })
+  add.focus()
+
+  // when the link arrives
+  release(json({ link: ANNA_LINK }, 201))
+
+  // then that control keeps focus
+  const field = await screen.findByDisplayValue(ANNA_LINK)
+  await act(async () => {})
+  expect(document.activeElement).toBe(add)
+  expect(document.activeElement).not.toBe(field)
+})
+
+test('[web-teacher-students/R6-S14] The link field takes focus once: a later move of the box does not take it again', async () => {
+  // given the add succeeded and the reload fails, so Zoe's notice is above the list
+  let added = false
+  let reloadWorks = false
+  backend({
+    [LIST]: () =>
+      !added
+        ? jsonPage([student()])
+        : reloadWorks
+          ? jsonPage([student(), student({ id: '30', name: 'Zoe Young' })])
+          : problem(500, 'INTERNAL_ERROR'),
+    [LANGUAGES]: () => languages(),
+    [ADD]: () => {
+      added = true
+      return json({ id: '30', mailedTo: 'zoe@example.com' }, 201)
+    },
+    [RESET_ZOE]: () => json({ link: ZOE_LINK }, 201),
+  })
+  open()
+  await rowOf('Anna Smith')
+  await fillForm()
+  fireEvent.click(submitButton())
+  await dialogGone()
+  await screen.findByText(noticeSentence('zoe@example.com'))
+  await screen.findByText(en.students.loadFailed)
+
+  // when Send again is answered with a link and the field takes focus
+  const send = sendAgainButton()
+  send.focus()
+  fireEvent.click(send)
+  await waitFor(() => expect(send.disabled).toBe(true))
+  loseFocus(send)
+  const field = await screen.findByDisplayValue(ZOE_LINK)
+  await waitForFocus(field)
+
+  // and the teacher moves on, and the list then loads, which moves the box into the row
+  const add = screen.getByRole<HTMLButtonElement>('button', {
+    name: en.students.add,
+  })
+  add.focus()
+  reloadWorks = true
+  fireEvent.click(screen.getByRole('button', { name: en.ui.tryAgain }))
+  await rowOf('Zoe Young')
+  await waitFor(() =>
+    expect(
+      followAfter(studentRow('Zoe Young')).getByDisplayValue(ZOE_LINK),
+    ).toBeTruthy(),
+  )
+  await act(async () => {})
+
+  // then the field did not take focus again
+  expect(document.activeElement).not.toBe(
+    screen.getByDisplayValue<HTMLInputElement>(ZOE_LINK),
+  )
+  expect(document.activeElement).not.toBe(document.body)
+})
+
+test.each([
+  ['with neither a link nor mailedTo', () => json({}, 202)],
+  ['that is not JSON', () => new Response('<html>', { status: 202 })],
+] as const)(
+  '[web-teacher-students/R6-S15] A resend answer %s is the generic error with Try again inside the notice',
+  async (_name, answer) => {
+    // given
+    const { world } = await noticeWorld()
+    world.next = answer
+
+    // when
+    fireEvent.click(sendAgainButton())
+
+    // then
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toBe(en.errors.generic)
+    expect(followAfter(studentRow('Anna Smith')).getByRole('alert')).toBe(alert)
+    expect(noticeAlerts()).toHaveLength(1)
+    expect(screen.getByRole('button', { name: en.ui.tryAgain })).toBeTruthy()
+    await waitFor(() => expect(sendAgainButton().disabled).toBe(false))
+    expect(closeButton().disabled).toBe(false)
+    expect(sentAgain()).toBeNull()
+  },
+)
+
+const LATE_ANSWERS = [
+  ['202', () => mailed('anna@example.com')],
+  ['429', () => problem(429, 'RATE_LIMITED')],
+  ['a failure', () => problem(500, 'INTERNAL_ERROR')],
+  ['a link', () => json({ link: ANNA_LINK }, 201)],
+] as const
+
+test.each(LATE_ANSWERS)(
+  '[web-teacher-students/R6-S16] A resend answered (%s) after Close is ignored, and focus stays on Add student',
+  async (_name, answer) => {
+    // given a resend that runs and Close pressed meanwhile
+    const { world } = await noticeWorld()
+    const { release } = await pressHeld(world)
+    const lists = calls(LIST).length
+    fireEvent.click(closeButton())
+    noNotice()
+    const add = screen.getByRole<HTMLButtonElement>('button', {
+      name: en.students.add,
+    })
+    // the issuer is disabled while the resend runs
+    expect(document.activeElement).toBe(add)
+
+    // when the held request answers
+    release(answer())
+
+    // then nothing comes back, nothing is shown, focus is where it was, the list loads
+    await waitFor(() => expect(calls(LIST)).toHaveLength(lists + 1))
+    await act(async () => {})
+    noNotice()
+    expect(screen.queryByText(noticeSentence('anna@example.com'))).toBeNull()
+    expect(screen.queryByDisplayValue(ANNA_LINK)).toBeNull()
+    expect(noticeAlerts()).toHaveLength(0)
+    expect(statusTexts()).toEqual([])
+    expect(document.activeElement).toBe(add)
+  },
+)
+
+test.each(
+  (['notice', 'link'] as const).flatMap((added) =>
+    LATE_ANSWERS.map(([name, answer]) => [added, name, answer] as const),
+  ),
+)(
+  '[web-teacher-students/R6-S16] A resend answered after Add student brought a %s is ignored: it does not land in the new box',
+  async (added, _name, answer) => {
+    // given a resend that runs, and a student added meanwhile
+    let created = false
+    const { world } = await noticeWorld({
+      [LANGUAGES]: () => languages(),
+      [ADD]: () => {
+        created = true
+        return added === 'notice'
+          ? json({ id: '30', mailedTo: 'zoe@example.com' }, 201)
+          : json({ id: '30', setPasswordLink: ZOE_LINK }, 201)
+      },
+    })
+    world.list = () =>
+      created
+        ? [anna(), student({ id: '30', name: 'Zoe Young' }), boris(), carol()]
+        : [anna(), boris(), carol()]
+    const { release } = await pressHeld(world)
+    await fillForm()
+    fireEvent.click(submitButton())
+    await dialogGone()
+    await rowOf('Zoe Young')
+    if (added === 'notice') {
+      await screen.findByText(noticeSentence('zoe@example.com'))
+    } else {
+      await screen.findByDisplayValue(ZOE_LINK)
+    }
+    const add = screen.getByRole<HTMLButtonElement>('button', {
+      name: en.students.add,
+    })
+    await waitFor(() => expect(document.activeElement).toBe(add))
+    const box = document.querySelector(
+      added === 'notice' ? 'section p' : 'section input',
+    )
+
+    // when the held request answers
+    release(answer())
+    await waitFor(() =>
+      expect(rowButtons().every((b) => !b.disabled)).toBe(true),
+    )
+    await act(async () => {})
+
+    // then Zoe's box is as it was: no alert, no "sent again", no link of Anna, the same element
+    expect(screen.queryByDisplayValue(ANNA_LINK)).toBeNull()
+    expect(noticeAlerts()).toHaveLength(0)
+    expect(sentAgain()).toBeNull()
+    if (added === 'notice') {
+      expect(noticeText('zoe@example.com')).toBe(box)
+      expect(screen.queryByText(noticeSentence('anna@example.com'))).toBeNull()
+      expect(statusTexts()).toEqual([announcement('zoe@example.com')])
+    } else {
+      expect(screen.getByDisplayValue(ZOE_LINK)).toBe(box)
+    }
+    expect(document.activeElement).toBe(add)
+  },
+)
+
+test('[web-teacher-students/R6-S18] A resend held while the list fails to reload keeps its busy state and lands in the moved notice', async () => {
+  // given Zoe's notice above the list (the reload after the add failed) and Send again held
+  let added = false
+  let reloadWorks = false
+  const answer = held()
+  backend({
+    [LIST]: () =>
+      !added
+        ? jsonPage([student()])
+        : reloadWorks
+          ? jsonPage([student(), student({ id: '30', name: 'Zoe Young' })])
+          : problem(500, 'INTERNAL_ERROR'),
+    [LANGUAGES]: () => languages(),
+    [ADD]: () => {
+      added = true
+      return json({ id: '30', mailedTo: 'zoe@example.com' }, 201)
+    },
+    [RESET_ZOE]: answer.handler,
+  })
+  open()
+  await rowOf('Anna Smith')
+  await fillForm()
+  fireEvent.click(submitButton())
+  await dialogGone()
+  const sentence = await screen.findByText(noticeSentence('zoe@example.com'))
+  await screen.findByText(en.students.loadFailed)
+  const send = sendAgainButton()
+  fireEvent.click(send)
+  await waitFor(() => expect(send.disabled).toBe(true))
+
+  // when the list loads and the notice moves into the row
+  reloadWorks = true
+  fireEvent.click(screen.getByRole('button', { name: en.ui.tryAgain }))
+  await rowOf('Zoe Young')
+  await waitFor(() =>
+    expect(screen.getByRole('table').contains(sentence)).toBe(true),
+  )
+
+  // then it is the same notice and still busy
+  expect(noticeText('zoe@example.com')).toBe(sentence)
+  const busy = screen.getByRole<HTMLButtonElement>('button', {
+    name: en.mailedLink.sending,
+  })
+  expect(busy.disabled).toBe(true)
+  expect(busy.getAttribute('aria-busy')).toBe('true')
+
+  // when the held request answers, it lands in that notice
+  answer.release(mailed('zoe@example.com'))
+  await screen.findByText(en.mailedLink.sentAgain)
+  expect(
+    followAfter(studentRow('Zoe Young')).getByText(en.mailedLink.sentAgain),
+  ).toBeTruthy()
+  expect(noticeText('zoe@example.com')).toBe(sentence)
+})
+
+test('[web-teacher-students/R6-S18] Focus on Send again, the "sent again" line and the notice are kept when the resend\'s own reload moves the notice into the row', async () => {
+  // given Zoe's notice above the list because the reload after the add failed
+  let added = false
+  let reloadWorks = false
+  backend({
+    [LIST]: () =>
+      !added
+        ? jsonPage([student()])
+        : reloadWorks
+          ? jsonPage([student(), student({ id: '30', name: 'Zoe Young' })])
+          : problem(500, 'INTERNAL_ERROR'),
+    [LANGUAGES]: () => languages(),
+    [ADD]: () => {
+      added = true
+      return json({ id: '30', mailedTo: 'zoe@example.com' }, 201)
+    },
+    [RESET_ZOE]: () => {
+      reloadWorks = true
+      return mailed('zoe@example.com')
+    },
+  })
+  open()
+  await rowOf('Anna Smith')
+  await fillForm()
+  fireEvent.click(submitButton())
+  await dialogGone()
+  const sentence = await screen.findByText(noticeSentence('zoe@example.com'))
+  await screen.findByText(en.students.loadFailed)
+  const send = sendAgainButton()
+  send.focus()
+
+  // when Send again answers and the reload that follows lists Zoe
+  fireEvent.click(send)
+  await waitFor(() => expect(send.disabled).toBe(true))
+  loseFocus(send)
+
+  // then the notice moved into her row, as the same element, with the line and focus
+  await rowOf('Zoe Young')
+  await screen.findByText(en.mailedLink.sentAgain)
+  await waitFor(() =>
+    expect(screen.getByRole('table').contains(sentence)).toBe(true),
+  )
+  expect(noticeText('zoe@example.com')).toBe(sentence)
+  await waitFor(() => expect(sendAgainButton().disabled).toBe(false))
+  await waitForFocus(sendAgainButton)
+})
+
+test('[web-teacher-students/R6-S18] The error with Try again moves with the notice and keeps its place', async () => {
+  // given Zoe's notice above the list, and a resend that failed
+  let added = false
+  let reloadWorks = false
+  backend({
+    [LIST]: () =>
+      !added
+        ? jsonPage([student()])
+        : reloadWorks
+          ? jsonPage([student(), student({ id: '30', name: 'Zoe Young' })])
+          : problem(500, 'INTERNAL_ERROR'),
+    [LANGUAGES]: () => languages(),
+    [ADD]: () => {
+      added = true
+      return json({ id: '30', mailedTo: 'zoe@example.com' }, 201)
+    },
+    [RESET_ZOE]: () => problem(500, 'INTERNAL_ERROR'),
+  })
+  open()
+  await rowOf('Anna Smith')
+  await fillForm()
+  fireEvent.click(submitButton())
+  await dialogGone()
+  const sentence = await screen.findByText(noticeSentence('zoe@example.com'))
+  fireEvent.click(sendAgainButton())
+  await waitFor(() => expect(calls(RESET_ZOE)).toHaveLength(1))
+  await waitFor(() => expect(noticeAlerts().length).toBeGreaterThan(0))
+  const errorText = en.errors.INTERNAL_ERROR
+  expect(
+    noticeAlerts().filter((alert) => alert.textContent === errorText),
+  ).toHaveLength(1)
+
+  // when the list loads and the notice moves into the row
+  reloadWorks = true
+  const listRetry = screen.getAllByRole('button', { name: en.ui.tryAgain })
+  fireEvent.click(listRetry[0])
+  await rowOf('Zoe Young')
+  await waitFor(() =>
+    expect(screen.getByRole('table').contains(sentence)).toBe(true),
+  )
+
+  // then the notice is the same element and still shows its error with Try again
+  expect(noticeText('zoe@example.com')).toBe(sentence)
+  const inRow = followAfter(studentRow('Zoe Young'))
+  expect(inRow.getByRole('alert').textContent).toBe(errorText)
+  expect(inRow.getByRole('button', { name: en.ui.tryAgain })).toBeTruthy()
+})
+
+test('[web-teacher-students/R6-S20] A resend does not clear or repeat the announcement, whatever its answer', async () => {
+  // given Anna's notice and its announcement
+  const { world } = await noticeWorld()
+  const region = screen
+    .getAllByRole('status')
+    .find((item) => item.textContent === announcement('anna@example.com'))!
+  const records: MutationRecord[] = []
+  const observer = new MutationObserver((list) => records.push(...list))
+  observer.observe(region, {
+    childList: true,
+    characterData: true,
+    subtree: true,
+  })
+
+  // when Send again succeeds, is rate limited, and fails
+  for (const answer of [
+    () => mailed('anna@example.com'),
+    () => problem(429, 'RATE_LIMITED'),
+    () => problem(500, 'INTERNAL_ERROR'),
+  ]) {
+    world.next = answer
+    const lists = calls(LIST).length
+    fireEvent.click(sendAgainButton())
+    await waitFor(() => expect(calls(LIST)).toHaveLength(lists + 1))
+    await waitFor(() => expect(sendAgainButton().disabled).toBe(false))
+  }
+
+  // then the region was never written
+  records.push(...observer.takeRecords())
+  observer.disconnect()
+  expect(records).toHaveLength(0)
+  expect(region.textContent).toBe(announcement('anna@example.com'))
+
+  // and a link answer clears it
+  world.next = () => json({ link: ANNA_LINK }, 201)
+  fireEvent.click(sendAgainButton())
+  await screen.findByDisplayValue(ANNA_LINK)
+  expect(region.textContent).toBe('')
+})
+
+test.each([
+  ['en', en],
+  ['ru', ru],
+] as const)(
+  '[web-teacher-students/R6-S24] A resend answered 422 shows the alert inside the notice with Try again (%s)',
+  async (code, copy) => {
+    // given the notice in this language
+    await i18next.changeLanguage(code)
+    let denied = false
+    backend({
+      [LIST]: () => jsonPage([anna()]),
+      [RESET]: () =>
+        denied
+          ? problem(422, 'EMAIL_NOT_DELIVERABLE')
+          : mailed('anna@example.com'),
+    })
+    open()
+    await screen.findByText('Anna Smith')
+    fireEvent.click(
+      within(studentRow('Anna Smith')).getByRole('button', {
+        name: copy.students.resetLink.aria.replace('{{name}}', 'Anna Smith'),
+      }),
+    )
+    await waitFor(() => noticeText('anna@example.com', copy))
+    await waitFor(() =>
+      expect(
+        screen.getByRole<HTMLButtonElement>('button', {
+          name: copy.mailedLink.sendAgain,
+        }).disabled,
+      ).toBe(false),
+    )
+    denied = true
+
+    // when Send again is pressed
+    fireEvent.click(
+      screen.getByRole('button', { name: copy.mailedLink.sendAgain }),
+    )
+
+    // then the alert is inside the notice, with Try again, and the page's alert place is empty
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toBe(copy.errors.EMAIL_NOT_DELIVERABLE)
+    expect(followAfter(studentRow('Anna Smith')).getByRole('alert')).toBe(alert)
+    expect(noticeAlerts()).toHaveLength(1)
+    expect(screen.getByRole('button', { name: copy.ui.tryAgain })).toBeTruthy()
+  },
+)
