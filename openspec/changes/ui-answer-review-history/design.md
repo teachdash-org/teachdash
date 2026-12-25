@@ -221,6 +221,7 @@ Paths under `frontend/`.
 |---|---|
 | `src/api/studentResults.test.ts`, `src/api/studentLessons.test.ts` | the full expected objects get `previous: null` |
 | `src/ui/AnswerFrame.test.tsx` (`storedAnswer` fixture) | the typed fixture gets `previous: null` |
+| `src/items/photo-answer/Upload.test.tsx` (`stored` fixture) | the typed fixture gets `previous: null` (D14) |
 | `src/pages/StudentLessonPage.test.tsx`, R8-S2, R9-S2, R9-S5 | the dialogs have a second paragraph; checks are added |
 | `e2e/studentVerdict.spec.ts`, R6-S9 | after the resubmit the earlier check shows the old comment (D9) |
 | `e2e/studentResults.spec.ts`, R6-S6 | the fixture gets the real shape of `previous`, the checks follow D12 |

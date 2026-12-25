@@ -69,6 +69,12 @@ R13 and R16 are modified by open PRs and are not touched here.
 - D13. F1-F4 of `frontend-spec-critic-1.md` are fixed as recommended (decided by the main agent
   on the engineer's delegation).
 
+### During the code phase
+
+- D14. The typed fixture of `src/items/photo-answer/Upload.test.tsx`, not named at the spec
+  stage, gets `previous: null` too: the type check fails without it. No assertion changes
+  (decided by the main agent on the engineer's delegation). ENGINEER MUST LOOK.
+
 ### Research angles and conclusions
 
 The brief agreed one angle; one `frontend-researcher` ran.
