@@ -2,7 +2,7 @@
 
 ## Clarifications
 
-Unattended run. The engineer delegated the gates and the questions of this issue to the main agent. Decision 1 is the engineer's own. Decisions 2-31 are **decided by the main agent on the engineer's delegation** (20-29 answer the spec critic's findings F1-F11), and so are O1-O27 (taken by the orchestrator in the same run). On a conflict O wins over the research reports, and the numbered decisions win over O. D15 is widened by R33 (still at most 4 ADDED).
+Unattended run. The engineer delegated the gates and the questions of this issue to the main agent. Decision 1 is the engineer's own. Decisions 2-33 are **decided by the main agent on the engineer's delegation** (20-29 answer the spec critic's findings F1-F11), and so are O1-O27 (taken by the orchestrator in the same run). On a conflict O wins over the research reports, and the numbered decisions win over O. D15 is widened by R33 (still at most 4 ADDED).
 
 ### Engineer must look
 
@@ -47,6 +47,8 @@ Unattended run. The engineer delegated the gates and the questions of this issue
 29. (F10, F11, round 2) `ui/ItemRows.test.tsx` also passes the required settings prop. A saved value replaces the typed one only when the typed one is exactly what it was at the press, so blanks typed while a removal is being saved stay (O4). Both gaps came from the fixes of F1 and F4, so they were fixed here and no issue was filed.
 30. (Code phase, e2e of group 3) A control focused by keyboard in a sticky preview taller than the pane is scrolled into view (design decision 12): the longer left column made web-item-true-false/R4-S5 red. No spec and no test of main changes. Accepted by the main agent with conditions: nothing on a pointer press, on phones or when the control is in view, and the item form's own focus handling stays as it is.
 31. (Code phase, group 4) When a list read removes the open item, focus goes to "Close item" of the gone state also after "Try again", where it stayed on `<body>` (on main too, with a changed title). It is needed for R33-S14.
+32. (Code phase, reviews of groups 4 and 5) After the part of the open item is deleted, by this page or already before (404), focus goes to the neighbour part's head also when the item has unsaved settings or an unsaved draft. On main an unsaved draft left it on `<body>`. Needed for R33-S5.
+33. (Code phase, group 6) Enter on the closed "Number of attempts" select never sends the form (R29-S3); where the browser opens the list on Enter, it no longer does so here (design decision 9). The same as `InlineSelect`.
 
 - **O1.** One press sends the changed fields one after the other, the limit first, then the hint, under the page's one item guard (`items.hold()`), held until the last answer (and list read) is done. Not in parallel: each answer carries the whole item.
 - **O2.** After a failure of the first field the second is still sent, except after 401 (session flow) and 404 (item gone), and except when the item was left or the page is over (O6).
