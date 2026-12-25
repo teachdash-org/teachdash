@@ -69,7 +69,6 @@ export function ClosingBlock({
   const button = (closing: Closing, met: boolean, label: string) => (
     <Button
       variant={closing === 'return' ? 'secondary' : 'primary'}
-      fullWidth
       disabled={!met}
       ariaDisabled={met && held}
       ariaDescribedBy={met ? undefined : reasonId}
@@ -100,10 +99,12 @@ export function ClosingBlock({
           <p className={styles.progress}>
             {t('homeworkReview.progress', { done, total })}
           </p>
-          <ButtonRow flush>
-            {button('return', !allDone, t('homeworkReview.returnOpen'))}
-            {button('complete', allDone, t('homeworkReview.complete'))}
-          </ButtonRow>
+          <div className={styles.actions}>
+            <ButtonRow flush>
+              {button('return', !allDone, t('homeworkReview.returnOpen'))}
+              {button('complete', allDone, t('homeworkReview.complete'))}
+            </ButtonRow>
+          </div>
           <p id={reasonId} className={styles.reason}>
             {t(allDone ? 'homeworkReview.needOpen' : 'homeworkReview.needDone')}
           </p>

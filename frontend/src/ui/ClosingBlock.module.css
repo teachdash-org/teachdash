@@ -21,3 +21,10 @@
   font-size: var(--text-small);
   line-height: var(--line-height-small);
 }
+
+/* Below 64rem: each button on its own line, at full width. */
+@media (max-width: 63.999rem) {
+  .actions button {
+    flex-basis: 100%;
+  }
+}
