@@ -1,0 +1,202 @@
+# Design
+
+## Context
+
+See proposal.md "Why". `ui/AnswerFrame.tsx` renders the entry's controlled `View`, the button, the result line and the entry's `AnswerResult` (rows) over the stored `answer`, `marks` and `acceptedAnswers`. The View knows nothing of the result. After #943 the frame keeps the checked answer (`partial`, else the stored entry that is not `itemChanged`) and compares it with the typed one by `ui/sameAnswer.ts` (JSON of the whole body, no trimming). The backend gives one mark and one accepted list per unit, and sends both as `null` to a student while attempts are left and the result is not correct (`AnswerReadService`). `ui/AnswerResultItem` (teacher) is the only other caller of `AnswerResult`.
+
+## Goals / Non-Goals
+
+**Goals:** each unit of six types shows its own result; one rule for when it does; small edits in the shared files (`registry.ts`, `AnswerFrame.tsx`; open PRs #1114, #1103).
+
+**Non-Goals:** no change of `ui/ResultRows` or of any `AnswerResult`; no API, token, i18n key, dependency or Flyway migration; matching, reorder and sort.
+
+## Decisions
+
+Numbers are those of proposal.md "Clarifications" (1 to 15 decided, 16 to 19 assumed).
+
+| # | Decision | Rejected | Undo |
+|---|---|---|---|
+| 1 | `ViewProps.checked` and `marksInView?: true` | a `marks` prop per index computed by the frame (pushes per-type equality into the registry); a React context (hides the input, breaks component tests) | remove one prop and the flag |
+| 2 | Derived on every render from value and checked answer | a "touched" flag that a restore does not clear | add the flag to the helper's caller |
+| 3 | No marks on partial, `itemChanged`, null or misaligned data; old marks stay during a send | keeping older marks on a partial result (they belong to an older send) | pass `checked` in those states |
+| 4 | No rows for the flagged types | rows and marks together (the page stays long) | drop the flag |
+| 5 | Right answer in the text flow after an inline unit, under a block control | a list under the paragraph (brings the rows back) | move one element |
+| 6 | Single choice marks the option, several answers mark the legend | a per-option result, see "Alternatives" | derive per-option marks in the test View |
+| 7 | Existing tokens and copy | new tokens or keys | not needed |
+| 8 | Description only, no `aria-invalid`, no live region | `aria-invalid` on a wrong unit (the frame's focus effect would jump to it and it would be read "invalid") | attributes only |
+| 9 | Fixed DOM shape around a field | a wrapper added when marked (remounts the input, loses focus) | not needed |
+| 16 | The shown error wins | hiding the mark as long as the frame holds any error for the unit | pass the raw `errors` to the condition |
+| 17 | Exact per-element equality | a set comparison of test picks (research), trimming: both can show a mark while the previous-answer line says the answer changed | change one comparison in the helper |
+| 18 | Marked rows of a disabled question dim their input and text, not the row | the icon outside the label (narrows the row only when marked) | CSS only |
+| 19 | No right-answer text for an empty list | "Right answer: " with nothing after it | one condition |
+
+### Implementation notes
+
+- `items/registry.ts`: `ViewProps<C, A>` gets `checked?: { answer: A; marks: unknown; acceptedAnswers: unknown }`; `EntryCommon` gets `marksInView?: true`. Set the flag in the six `entry.tsx` files only.
+- `ui/AnswerFrame.tsx`: pass `checked={entry.marksInView && !partial ? checked : undefined}` as that shape (the frame already has `checked`; give the View `undefined`, not `null`), and draw `AnswerResult` only when `!entry.marksInView`. Nothing else changes: the button, the previous-answer line, the live region and focus stay as they are.
+- `items/resultUnits.ts`: `unitMarks(checked, value, count)` returns `count` entries, each `{mark, accepted: string[]}` or `undefined`. All are `undefined` unless `checked` is given, `isMarkList(marks, count)`, `isAcceptedList(acceptedAnswers, count)`, `checked.answer` and `value` are arrays and `checked.answer.length === count`. Entry `i` also needs `same(value[i], checked.answer[i])`, where `same` is `JSON.stringify(x ?? null) === JSON.stringify(y ?? null)`. It never throws: it runs inside the form's one `ItemBoundary`, so a throw would drop the whole item.
+- Each View passes the **raw** `answer` prop, never its fitted array, so the helper agrees with `sameAnswer` at every render: a stored element the View cannot show (an index or code that does not exist, a blank word not in the box) is unequal after the View reports the fitted array, and the previous-answer line shows too.
+- Each View then drops the mark of a unit that shows an error: `const own = messages.length > 0 ? undefined : units[i]`.
+
+Unit and equality per type (`value[i]` against `checked.answer[i]`):
+
+| Type | Unit, `count` | Element | Equal means | Empty unit |
+|---|---|---|---|---|
+| gap fill | gap, gap count | string | the same text: case, spaces and a trailing space count | `""` can be checked and marked |
+| dropdown | gap, gap count | index or `null` | the same index | `null` (API client only, the check refuses it) marked at "Choose" |
+| word box | gap, gap count | word or `null` | the same **word**, whatever box slot gave it, so duplicates are alike | `null` marked on the empty gap (API client only) |
+| test | question, question count | array of option indexes | the same indexes in the same order; the View reports them ascending, so pressing order never matters | `[]` can be checked and marked, at the legend |
+| true / false | statement, statement count | code or `null` | the same code | `null` marked at the legend (API client only) |
+| numeric | stored slot `at`, stored `count` | string or `null` | the same text: "58", "58 " and "58.0" differ | `""` or `null` marked on the empty field (API client only) |
+
+`sameAnswer` compares the JSON of `{answer: value}` for these types (none has `answerBody`), so for arrays of the same length the whole is equal exactly when every element is.
+
+### Existing tests that change
+
+Read in the tree at `e85514690`. Each test keeps its ID and checks the same facts in place; a "no rows" assertion that would now pass without testing anything gets the matching "no mark" assertion.
+
+| File | Tests | Why |
+|---|---|---|
+| `e2e/itemDropdownAnswer.spec.ts` | both R5-S2 (`:313`, `:376`), R6-S1, S2, S3, S5, S6, S7 | they read the list "Result per gap"; S6 asserts it is absent |
+| `e2e/itemNumericAnswer.spec.ts` | R5-S5, R6-S1, S2, S3, S4, S6, S7, S8 | they read "Result per question"; S7 asserts it is absent |
+| `e2e/itemTestAnswer.spec.ts` | R5-S3, R5-S10, R6-S1, S2, S3, S4, S6, S7, S8 | the same |
+| `e2e/itemTrueFalseAnswer.spec.ts` | R5-S3, R6-S1, S2, S3, S4, S6, S7, S8 | "Result per statement" |
+| `e2e/itemWordBoxAnswer.spec.ts` | R5-S4, R5-S7, R6-S5, S6, S7 | "Result per gap"; R5-S7 asserts it is absent |
+| `e2e/studentLesson.spec.ts` | R4-S7, R4-S8, R4-S9, R5-S2, R5-S5, R5-S10 | they use the gap-fill list |
+| `e2e/answerResultLayout.spec.ts` | R4-S19, R5-S9, R6-S2 | R4-S19 finds the result block and its presence by the `ol`; R5-S9 expects lists of three types on the student page, now matching only there; R6-S2 expects `DIV, OL, DIV` |
+| `e2e/russianFit.spec.ts` | R5-S7 | it measures the 25 rows |
+| `items/dropdown/Answer.test.tsx` | R6-S1, S3, S5, S6 | list "Result per gap" |
+| `items/numeric/Answer.test.tsx` | R6-S1, S4, S6, S7 | list and row texts |
+| `items/test/Answer.test.tsx` | R6-S6 (the first), R6-S7 | row texts; S7 asserts the list is absent |
+| `items/true-false/Answer.test.tsx` | R6-S4, R6-S6 (the first), R6-S7 | the same |
+| `items/wordBox/Answer.test.tsx` | R6-S1, S3, S5, both S6 | the same |
+| `pages/StudentLessonPage.test.tsx` | R4-S7, R4-S8, R4-S9 (the first), R5-S1 (the second), R5-S5, R5-S6, R5-S8, R6-S2, R6-S4, R7-S3 | they use gap-fill rows or `closest('ol')` / `querySelector('ol')`; R7-S3 keeps its order check on an item of a type with rows |
+
+Unchanged: every `AnswerResult.test.tsx`, `AnswerResultItem*.test.tsx`, `StudentResultsPage*.test.tsx`, `e2e/studentResults*.spec.ts`, the R6-S8 / S9 tests of the teacher's page, `e2e/answerButton.spec.ts` (it reads no list) and the stub-type tests of `StudentLessonPage.test.tsx`.
+
+### Open pull requests
+
+- #1114: `items/registry.ts` and the six `entry.tsx`: add the prop, the flag and the marks only, move nothing.
+- #1112: word-box R4 and `web-content-items`; no shared requirement.
+- #1103 (homework): `ui/AnswerFrame.tsx`, a textual overlap of a few lines. Its page gets the marks with no work.
+- #1098: `ui/ResultRows` is not touched here. Picture labels keeps rows; a follow-up issue after it (decision 12).
+
+## UI design
+
+### Screens touched
+
+The student lesson page, one answer frame, for the six types. The teacher's results page, lesson preview and editor preview are unchanged.
+
+### Layout (desktop and 360 px)
+
+No new column or container. The rows block under the result line is gone, so the page is shorter by one row per unit.
+
+- Gap fill and dropdown: `field icon Right answer: X` in the text flow. The icon stays on the field's line (the field's largest width leaves room for it); the right answer wraps anywhere.
+- Word box: the same after the gap button.
+- Numeric: `input unit icon` on the field's line; the right-answer line below, inset like a unit message.
+- Test and true / false: the picked row or box holds the icon at its end; with several answers, or no pick, the icon follows the legend text; the right-answer line stands below the options, before "Clear choice".
+- At 360 and 320 px the same order; long answers and Russian lines wrap; no horizontal scroll.
+
+### States per screen
+
+| State | Look |
+|---|---|
+| Empty (not answered) | as today |
+| Success, all right | every unit marked correct, no right answer, no button (#943), result line "Correct" |
+| Mixed or wrong | each unit marked; wrong ones with the right answer |
+| Unit edited | that unit as before a check, no reserved space; "Result of your previous answer" |
+| Unit error | the error look and message only |
+| Loading (send in flight) | the View disabled, marks of unchanged units stay |
+| Error (banner) | as today plus the marks of unchanged units |
+| Disabled (held, locked) | controls dimmed; mark icons and right answers not dimmed |
+| Partial, `itemChanged`, marks held back | no marks |
+
+### Copy
+
+No new key. Hidden words `studentLesson.result.correct` / `wrong` ("Correct" / «Верно», "Not correct" / «Неверно»). Right answers: `items.gapFill.result.rightAnswer` (`{{answers}}`), `items.dropdown.result.rightAnswer`, `items.wordBox.result.rightAnswer`, `items.test.result.rightAnswer` and `rightAnswerNone`, `items.trueFalse.result.rightAnswer`, `items.numeric.result.rightAnswer`.
+
+### a11y
+
+Focus order and keyboard are unchanged: a mark adds no tab stop and no key handler. Icons are `aria-hidden`. The control keeps its name. `aria-describedby` names the hidden word and, when wrong, the right-answer text: on the input, select or word-box gap button; on the checked radio; on the `fieldset` for several answers or no pick (after the hint id of a test question). A radio's hidden word stays outside its `<label>`. No `aria-invalid`, no `role="alert"`, no live region. After Enter in a field a screen reader may say the result word twice (live region, then the field's description): accepted.
+
+### Components and tokens
+
+- New `ui/UnitMark.tsx` with its CSS: the `aria-hidden` mark icon and the description span (hidden word, optional right answer); spans only, as it stands inside a `<p>`.
+- `ui/InlineAnswerInput`, `ui/InlineSelect`: an optional `mark` prop for the look; without it they render as today (previews).
+- Reused: `RightIcon`, `WrongIcon`, `UnitMessages`, `ChoiceInput` (`describedBy`), `PlainText`.
+- Tokens, all existing: `--color-success-text`, `--color-success-background`, `--color-danger-text`, `--color-danger-background`, `--color-text-muted`, `--text-base`, `--border-width`, `--border-width-strong`, `--space-adjacent`, `--icon-size-small`, `--opacity-disabled`. New: none.
+
+### Visual plan
+
+Hierarchy: content and fields first; marks second (colour and icon); right answer third (`--color-text-muted`, `--text-base`); then "Check", the result line, "Answer again".
+
+- Marked control: border `--border-width-strong` `--color-success-text` / `--color-danger-text`; fill `--color-success-background` / `--color-danger-background`; padding reduced by one border width so the text does not move. Icon `--icon-size-small` in the same text colour, `--space-adjacent` after.
+- A hover keeps the status border. A marked test row or true / false box replaces the accent checked look.
+- Density: the rows block goes; a correct unit adds only its icon.
+- Selected and pending looks (`accent`) are unchanged; an unmarked unit looks as today.
+
+### Live-check items
+
+Student, `/student/courses/:c/lessons/:l`:
+
+- every marked type wrong and right at 360 and 320 px, `en` and `ru`, with a long right answer, a long Russian line and a select as wide as the line; 200% zoom;
+- VoiceOver (macOS, iOS): gap, select, radio, checkbox group, number field, word-box gap: name, description, no invalid state, how often the result word is read;
+- Safari: type in a marked gap, focus and caret stay while the mark goes; forced-colors mode: the mark is readable by icon and border;
+- a locked item (sent homework) with marks: dimmed but readable; an item with attempts left: no marks.
+
+Teacher, `/teacher/courses/:c/students/:s/lessons/:l`: rows as before.
+
+### Design rules in play
+
+valid for this change only; on a conflict `design-code.md` wins
+
+- `design-code.md#Direction`: "Status is never colour alone: success, neutral and danger always carry an icon and a word."
+- `design-code.md#Colour`: "The accent is for actions and place, never for status. Success is green and danger is red".
+- `design-code.md#Tokens/Colour`: `--color-success-background` / `-text` "success"; `--color-danger-background` / `-text` "danger badge, banner, error text and error border".
+- `design-code.md#States`: "Error: an input gets a `--border-width-strong` `--color-danger-text` border (padding reduced by one border width so the text does not move)".
+- `design-code.md#States`: "Focus: `:focus-visible` shows a `--border-width-strong` outline ... `outline: none` is never used."
+- `design-code.md#Buttons, icons and tooltips/Icons`: "Meanings are fixed: ... `right`, `wrong`, `clock` are answer results"; "Decorative icons carry `aria-hidden="true"`".
+- `design-code.md#Components/Lesson and homework (student)`: "Result lines are icon + word: right (success), not quite (danger), waiting for the teacher (neutral)." and "inline answers are an inline select or a short input (`--answer-width`)".
+- `design-code.md#Space and shape`: "Parents lay children out with `gap`; components do not carry outer margins."; "`--space-adjacent` inside a thing".
+- `design-code.md#Accessibility`: "When the pressed control disappears, focus moves to a named target, never to `<body>`"; content carries the course's `lang`.
+- `design-code.md#Layout and screens`: "At 360 every page fits without horizontal scroll"; "Russian runs 20 to 40 percent longer: layouts absorb it with wrapping ... not by truncating."
+- `accessibility.md#Color contrast (1.4.3, 1.4.11)`: "Don't rely on color alone"; "UI components and graphics ... 3:1".
+- `accessibility.md#Live regions (4.1.3)`: "Use live regions to announce dynamic content changes without moving focus."
+- `project-rules.md#Base rules`: tokens only; "Buttons never touch fields, cards or each other."; C3, C7 (no key handlers on a `<button>`), C16 (icons from `src/ui/`).
+- `checklist.md#Animation`: never `transition: all`; reduced motion keeps state visible.
+- `visual-criteria.md#4. Colour roles`: "does colour never carry meaning alone?"; "#6. Density": "nothing that could be removed".
+
+### Shot list (1280x800)
+
+| # | Shot | Reason |
+|---|---|---|
+| 1 | full: gap fill and dropdown, mixed right and wrong | the inline marks and right answers in running text |
+| 2 | full: test (single and several answers) and true / false, wrong | option, box and legend marks, the right line under them |
+| 3 | full: numeric and word box, mixed | the field with a unit and the gap buttons |
+| 4 | crop: all right, no button | the quiet success state |
+| 5 | crop: one unit edited | the mark gone, the others and the previous-answer line stay |
+| 6 | crop: a wrong mark beside a unit error | the two danger looks must be told apart |
+| 7 | crop "before": today's gap fill with rows (from `main`) | what the change removes |
+
+## Proposed design-code.md text (not applied)
+
+Under "Lesson and homework (student)":
+
+> Checked answers are marked in place: the unit's control gets a `--border-width-strong` success or danger text-colour border, the matching background fill and the `right` or `wrong` icon after it, with the word hidden in its description. The right answer of a wrong unit follows it, muted `--text-base`. A mark is not an error: no `aria-invalid`. The mark goes while the unit differs from the checked answer.
+
+## Risks / Trade-offs
+
+- [The mark and right answer go on the first keystroke, so inline text reflows while typing, and the answer cannot be copied while editing the same gap] → restoring the value brings it back; decided (2, 5).
+- [`unitMarks` or a View throws] → the whole item is dropped, not only rows as before; the helper is total and tested with malformed data for every type.
+- [A wrong mark and a validation error both use a strong danger border] → fill, icon (`wrong` against `alert`), message and `aria-invalid` differ; shot 6.
+- [CSS specificity: `.row:has(input:checked)` (test, true / false) and `.gap[aria-invalid]` outrank a single class] → the marked selectors name the row and the mark; a computed-style assertion checks the border colour.
+- [`.row > span` in the test CSS gives every span child `flex: 1`] → the icon's wrapper needs its own rule.
+- [Multiple choice does not say which option is wrong] → the right answers are listed under the question (6).
+- [A stored value only an API client can write shows the previous-answer line on load] → as today.
+- [Merge overlap with #1114 and #1103] → minimal edits; merge `main` only on a `git merge-tree` conflict.
+
+## Alternatives
+
+- **Per-option result for several answers.** It can be derived without guessing: a picked option is right exactly when its text is in `acceptedAnswers[q]`, the content and the snapshot lining up whenever marks are shown. It rests on option texts being unique within a question, which the student's content has but the spec of the accepted list does not promise. Not taken (6); undo of the decision is inside the test View.
+- **Keeping the rows too**, folded behind a disclosure: keeps the page length problem and doubles the reading for a screen reader. Undo of the decision: remove the flag.
+- **A naming sentence in R5 instead of restating the item R6** (as #943 did): their scenarios assert rows and would be false (11).

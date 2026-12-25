@@ -1,0 +1,47 @@
+# Tasks
+
+Frontend-only change: no "Failing tests" section and no test review task. Each group lands its own Vitest or Playwright tests, at least one per new scenario, with "[<scenario ID>]" at the start of the title; tests and code are reviewed together at the code gate. A changed test keeps or raises what it checks (design.md "Existing tests that change"). All the capabilities are in `FRONTEND_CAPABILITIES` already. One `frontend-implementer` per group, in order; a type's flag is set in its own group, so every group ends green.
+
+Run rules for every task that runs tests: every Vitest run sets `VITEST_MAX_WORKERS=4`; a full Vitest run goes through `lockf -k /tmp/teachdash-unit.lock`; targeted Playwright runs use `--project=desktop-chromium --workers=2` and add `--grep-invert zshots` while the temporary zshots spec exists. Never rebase and never force-push. In `items/registry.ts`, `ui/AnswerFrame.tsx` and the entries, add only; move and reorder nothing. No change to `ui/ResultRows`, `en.json` or `ru.json`.
+
+## 1. The shared mark and gap fill (design.md decisions 1 to 5, 8, 9, 16, 17)
+
+- [ ] 1.1 `items/resultUnits.ts`: `unitMarks(checked, value, count)` as in design.md "Implementation notes", with unit tests: equal and different elements, `null`/`undefined`, a trailing space, array elements in another order, null, misaligned and malformed marks, lists and answers; it never throws.
+- [ ] 1.2 `items/registry.ts`: `ViewProps.checked`, `marksInView?: true`. `ui/AnswerFrame.tsx`: pass `checked` to a flagged entry (not partial, not `itemChanged`) and draw no `AnswerResult` for it.
+- [ ] 1.3 New `ui/UnitMark.tsx` and CSS; `ui/InlineAnswerInput` takes `mark`; the gap-fill View marks its gaps with a fixed DOM shape and the right answer after a wrong one; set `marksInView` on gap fill.
+- [ ] 1.4 Component and page tests for web-student-content/R5-S1 to S6, S8, S11 to S16, S19, R6-S2 and R6-S4; adapt `pages/StudentLessonPage.test.tsx` (design.md table).
+- [ ] 1.5 Playwright: web-student-content/R5-S7, S9, S10, S17, S18, the computed colours of R5-S2, and the existing tests of `studentLesson.spec.ts`, `answerResultLayout.spec.ts` and `russianFit.spec.ts`.
+- [ ] 1.6 Lint, format check, full unit tests under the unit lock, build, targeted Playwright of the three specs and `studentVerdict.spec.ts`, `answerButton.spec.ts`; `scripts/check-scenario-coverage.sh` may report only the scenarios of groups 2 to 4.
+
+## 2. Dropdown and word box (decisions 5, 9, 19)
+
+- [ ] 2.1 `ui/InlineSelect` takes `mark`; the dropdown View marks its gaps; set the flag. Tests for web-item-dropdown/R6-S1 to S9 (component, page, `itemDropdownAnswer.spec.ts`).
+- [ ] 2.2 The word-box View marks its gap buttons, the description outside the button; set the flag. Tests for web-item-word-box/R6-S1 to S9 (component, page, `itemWordBoxAnswer.spec.ts`).
+- [ ] 2.3 Lint, format check, full unit tests under the unit lock, build, targeted Playwright of the two specs.
+
+## 3. Numeric (decisions 5, 9)
+
+- [ ] 3.1 The numeric View marks its fields by stored index, the right answer with its unit under a wrong one; set the flag. Tests for web-item-numeric/R6-S1 to S10 (component, page, `itemNumericAnswer.spec.ts`).
+- [ ] 3.2 Lint, format check, full unit tests under the unit lock, build, targeted Playwright of the spec.
+
+## 4. Test and true / false (decisions 6, 8, 18)
+
+- [ ] 4.1 The test View: single choice marks the picked row (legend with no pick), several answers the legend only; the right answer under the options; the disabled rule; set the flag. Tests for web-item-test/R6-S1 to S10 (component, page, `itemTestAnswer.spec.ts`).
+- [ ] 4.2 The true-false View the same way for its boxes; set the flag. Tests for web-item-true-false/R6-S1 to S10 (component, page, `itemTrueFalseAnswer.spec.ts`).
+- [ ] 4.3 Lint, format check, full unit tests under the unit lock, build, targeted Playwright of the two specs and `answerResultLayout.spec.ts`; `scripts/check-scenario-coverage.sh` passes.
+
+## 5. After the last slice
+
+- [ ] 5.1 Merge `origin/main` into the branch only if `git merge-tree` shows a conflict, with a plain merge commit, before the full run and the final shots.
+- [ ] 5.2 The `test-runner` role runs the full Playwright suite on all 3 projects (desktop-chromium, phone-chrome, phone-safari) and the full Vitest suite. All green, or each failure explained as not from this change.
+- [ ] 5.3 Final shots of design.md "Shot list" from a temporary zshots spec (the "before" crop from `main`); verify the files exist and the spec is not committed.
+- [ ] 5.4 Put the "Live check" block in the PR from design.md "Live-check items" (`scripts/flow/pr-block live-check <file>`); verify the PR description holds it.
+- [ ] 5.5 Put the "Decisions to check" block in the PR (`scripts/flow/pr-block decisions <file>`): several-answers questions are marked on the question, not the option (**engineer must look**); the assumed decisions 16 to 19; the homework page of #1103 gets the marks. Verify the PR description holds it.
+- [ ] 5.6 Report to the main agent that a follow-up issue for picture labels is due after #1098 merges, with its text (the agent does not create it).
+
+## Workflow follow-up
+
+- Run the PR-level reviews.
+- Run the code review gate (`code-gate-reviewer` and `visual-reviewer` together).
+- Archive the change in the same PR after code approval (MODIFIED web-student-content R5, R6 and the five item R6) and verify that every scenario ID has a test.
+- Mark the PR ready for the final code owner review.
