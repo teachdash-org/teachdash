@@ -82,6 +82,10 @@ async function answerGreetings(page: Page, seed: Seeded, lessonIndex = 0) {
 async function asTeacher(page: Page, seed: Seeded) {
   await page.context().clearCookies()
   await loginInUi(page, seed.teacher, /\/teacher$/)
+  // A `goto` while the course list loads cancels the request, and WebKit reports that as an error.
+  await expect(
+    page.getByRole('link', { name: seed.courseTitle, exact: true }),
+  ).toBeVisible()
 }
 
 const studentUrl = (seed: Seeded) =>

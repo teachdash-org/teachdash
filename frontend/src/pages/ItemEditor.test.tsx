@@ -2107,7 +2107,7 @@ async function retryList() {
 async function closeAndExpectFocus(target: () => HTMLElement) {
   fireEvent.click(closeItemButton())
   await waitFor(() => expect(document.activeElement).toBe(target()))
-  expect(listed.search).toBe('')
+  await waitFor(() => expect(listed.search).toBe(''))
   expect(
     screen.queryByRole('button', { name: en.items.editor.gone.close }),
   ).toBeNull()
@@ -2321,7 +2321,7 @@ test.each([
     expect(screen.queryByRole('alert')).toBeNull()
     expect(statusLines()).toEqual(statuses)
     expect(reads()).toBe(sent)
-    expect(listed.search).toBe('')
+    await waitFor(() => expect(listed.search).toBe(''))
   },
 )
 
@@ -2557,7 +2557,9 @@ test('[web-content-items/R1-S44] A create in the part takes the alert "This item
   await waitFor(() => expect(goneNotice()).toBeNull())
   const listedRows = await rows()
   expect(listedRows).toHaveLength(3)
-  expect(listedRows[2].getAttribute('aria-current')).toBe('true')
+  await waitFor(() =>
+    expect(listedRows[2].getAttribute('aria-current')).toBe('true'),
+  )
   await waitForFocus(titleField)
   expect(screen.queryByRole('alert')).toBeNull()
   expect(statusLines().filter(Boolean)).toEqual([en.items.created])

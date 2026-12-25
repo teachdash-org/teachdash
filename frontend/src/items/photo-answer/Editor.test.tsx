@@ -586,6 +586,7 @@ test('[web-item-photo-answer/R1-S6] The path payload adds the banner with focus 
   touch()
   await press()
   await waitFor(() => expect(marked()).toEqual(['prompt']))
+  await waitFor(() => expect(banner()).not.toBeNull())
   expect(banner()!.textContent).toBe(en.errors.VALIDATION_FAILED)
 })
 
@@ -619,6 +620,7 @@ test('[web-content-items/R7-S20] The Photo answer Editor receives the errors at 
   await press()
   await waitFor(() => expect(marked()).toEqual(['prompt']))
   expect(messageOf(task())).toBe('Enter the task.')
+  await waitFor(() => expect(banner()).not.toBeNull())
   expect(banner()!.textContent).toBe(en.errors.VALIDATION_FAILED)
   await waitFor(() => expect(document.activeElement).toBe(task()))
 })
