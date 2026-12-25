@@ -2,7 +2,7 @@
 
 ## Clarifications
 
-Unattended run. The owner asked for the change on 2026-12-25: the local stack uses Claude through the Claude Code login of his machine; text and images only; few and short test calls; the bridge never listens on the network; no paid provider and no key. D1-D11 were decided by the main agent on the engineer's delegation. O1-O14 were taken by the orchestrator in the unattended run under them, O15-O25 after the first spec critic round, O26-O33 after the implementation and the first code review. No question is open.
+Unattended run. The owner asked for the change on 2026-12-25: the local stack uses Claude through the Claude Code login of his machine; text and images only; few and short test calls; the bridge never listens on the network; no paid provider and no key. D1-D11 were decided by the main agent on the engineer's delegation. O1-O14 were taken by the orchestrator in the unattended run under them, O15-O25 after the first spec critic round, O26-O33 after the implementation and the first code review, O34 after the second. No question is open.
 
 ### The issue's "To decide in the proposal"
 
@@ -66,6 +66,7 @@ Unattended run. The owner asked for the change on 2026-12-25: the local stack us
 - O31. A request line or headers that do not arrive get no answer and no console line: there is no request to answer.
 - O32. A call that ends after the shutdown began answers 503: one rule for every call open at shutdown.
 - O33. The model name is printed only when the whole body passed its rules, and `100 Continue` is sent only after the key and header checks: nothing unchecked is printed, and a refused body is not asked for.
+- O34. The `--installed-claude` check does not know the per-user macOS file of managed settings; this goes to #1158 and is not fixed here. Why: the hand-written list was incomplete a second time, so the issue looks for a way without a list (the workflow's rule for a repeated class of finding). The bridge itself is not affected.
 
 ### Research
 
