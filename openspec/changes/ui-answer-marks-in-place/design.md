@@ -16,7 +16,7 @@ Numbers are those of proposal.md "Clarifications" (1 to 15, 18 and 21 to 23 deci
 
 | # | Decision | Rejected | Undo |
 |---|---|---|---|
-| 1 | A `checked` View prop in a type of its own and `marksInView?: true`; `ViewProps` stays as web-content-items/R7-S8 lists it | a `marks` prop per index computed by the frame (pushes per-type equality into the registry); a React context (hides the input, breaks component tests) | remove one prop, its type and the flag |
+| 1 | A `checked` View prop in a type of its own, `MarkedViewProps`, and `marksInView?: true`; `ViewProps` stays as web-content-items/R7-S8 lists it | a `marks` prop per index computed by the frame (pushes per-type equality into the registry); a React context (hides the input, breaks component tests) | remove one prop, its type and the flag |
 | 2 | Derived on every render from value and checked answer | a "touched" flag that a restore does not clear | add the flag to the helper's caller |
 | 3 | No marks on partial, `itemChanged`, null or misaligned data; old marks stay during a send | keeping older marks on a partial result (they belong to an older send) | pass `checked` in those states |
 | 4 | No rows for the flagged types | rows and marks together (the page stays long) | drop the flag |
@@ -34,7 +34,7 @@ Numbers are those of proposal.md "Clarifications" (1 to 15, 18 and 21 to 23 deci
 
 ### Implementation notes
 
-- `items/registry.ts`: `ViewProps<C, A>` stays exactly as web-content-items/R7-S8 lists it, and the R7-S8 type test stays as on `main`. A separate type is `ViewProps<C, A>` plus `checked?: { answer: A; marks: unknown; acceptedAnswers: unknown }`, and the entry type ties it to `marksInView`: the View of an entry with `marksInView: true` may take `checked`, the View of an entry without it may not. A type test of its own, not under R7-S8, proves both. Set the flag in the six `entry.tsx` files only.
+- `items/registry.ts`: `ViewProps<C, A>` stays exactly as web-content-items/R7-S8 lists it, and the R7-S8 type test stays as on `main`. A separate type, `MarkedViewProps<C, A>`, is `ViewProps<C, A>` plus `checked?: { answer: A; marks: unknown; acceptedAnswers: unknown }`, and the entry type ties it to `marksInView`: the View of an entry with `marksInView: true` may take `checked`, the View of an entry without it may not. A type test of its own, not under R7-S8, proves both. Set the flag in the six `entry.tsx` files only.
 - The View of a type that marks in place therefore takes one prop that web-content-items/R7-S8 does not list. web-student-content R5 defines it (the checked result). R7-S8 gets it in part 2 of #944 if #1112 is merged by then, else through a follow-up issue (Clarification 23).
 - `ui/AnswerFrame.tsx`: pass `checked={entry.marksInView && !partial ? checked : undefined}` as that shape (the frame already has `checked`; give the View `undefined`, not `null`), and draw `AnswerResult` only when `!entry.marksInView`. Nothing else changes: the button, the previous-answer line, the live region and focus stay as they are.
 - `items/resultUnits.ts`: `unitMarks(checked, value, count)` returns `count` entries, each `{mark, accepted: string[]}` or `undefined`. All are `undefined` unless `checked` is given, `isMarkList(marks, count)`, `isAcceptedList(acceptedAnswers, count)`, `checked.answer` and `value` are arrays and `checked.answer.length === count`. Entry `i` also needs `same(value[i], checked.answer[i])`, where `same` is `JSON.stringify(x ?? null) === JSON.stringify(y ?? null)`. It never throws: it runs inside the form's one `ItemBoundary`, so a throw would drop the whole item.
@@ -77,11 +77,27 @@ Read in the tree at `e85514690`. Each test keeps its ID and checks the same fact
 | `pages/StudentLessonPage.test.tsx` | R3-S14 | its "shown once" filter excluded rows by `closest('ol')`; it now excludes the mark's hidden word by its `lang`; the same fact |
 | `pages/StudentLessonPage.test.tsx` | R5-S1 (the second) | its data had one accepted list for two gaps, so it never drew rows; now two lists, so the marks show and the one visible word is checked beside them |
 
-The busy and held tests, web-item-test/R5-S4 and web-item-true-false/R5-S6, keep their assertions (decision 18). In web-item-test/R5-S10 the spacing above "Clear choice" is measured from the right-answer line when it is shown.
+Also changed, found during the implementation:
+
+| File | Tests or helper | Why | Checks no less because |
+|---|---|---|---|
+| `e2e/itemDropdownAnswer.spec.ts` | R5-S5 | a mark stays while a send is in flight, so the second run's selects no longer have the unmarked border | a hover still must not change a disabled select's border; it is read before each send |
+| `e2e/itemWordBoxAnswer.spec.ts` | R5-S6 | the same, for the gap buttons and words | the same |
+| `e2e/itemNumericAnswer.spec.ts` | R5-S7 | the busy block was found by its `ol`; a mark stays during a send | the block is `div[aria-busy="true"]`, still one and undimmed; each field's hover border is compared with its own border before the send, not with field 1's |
+| `e2e/itemTestAnswer.spec.ts`, `e2e/itemTrueFalseAnswer.spec.ts` | test R5-S4, true / false R5-S6 | the marked row or box stays marked while busy (decision 18) | assertions added only |
+| `items/test/Answer.test.tsx`, `items/true-false/Answer.test.tsx` | the second R6-S6 | a stored pick the View cannot show gets no mark | an assertion added only |
+| `e2e/itemWordBoxAnswer.spec.ts` | R6-S7 data (the test is in the table above) | the old data had 13 and 12 of two words, so gap 25 could not be filled with a wrong one | three words moved on by one gap: all 25 gaps are wrong, as the GIVEN says |
+| `items/wordBox/Answer.test.tsx`, `items/wordBox/ControlledView.test.tsx`, `e2e/itemWordBox.spec.ts`, `e2e/itemWordBoxAnswer.spec.ts` | the gap locators and the layout helpers, also under R5-S1 (component) and R5-S5, R5-S8 (browser) | the mark's wrapper stands between the paragraph and the gap button: `p > button` became `p button` | the same buttons in the same order, and the assertions on them are as before |
+| `items/test/Answer.test.tsx`, `items/true-false/Answer.test.tsx` | the item result line helper | it left out rows by `closest('ol')`; it now leaves out the mark's hidden word by its `lang` | the same fact: the visible result word |
+| `e2e/itemNumericAnswer.spec.ts`, `e2e/itemTestAnswer.spec.ts`, `e2e/itemTrueFalseAnswer.spec.ts` | the `openLesson` helper for a right answer | it waited for `form ol`, now for a described field or a mark icon | it is the wait for the loaded result, not a checked fact |
+
+The teacher's row facts that the student page no longer shows (row texts, weight, spacing, colours, wrapping) are asserted on the teacher's results page in the same tests: numeric R6-S1, S2, S3 and S8, test and true / false R6-S1, S2 and S3. In test and true / false R6-S8 the rows are measured there at 360 px, the width the scenario gives for the teacher; the student page at 360 and 320 px is checked for the marks and fit.
+
+The busy and held tests, web-item-test/R5-S4 and web-item-true-false/R5-S6, keep their earlier assertions and gain the mark's (decision 18). In web-item-test/R5-S10 the spacing above "Clear choice" is measured from the right-answer line when it is shown.
 
 New runs: the teacher-page clause of word-box and dropdown R6-S7 and of numeric, test and true / false R6-S8 is added to the same browser test as the student run.
 
-Unchanged: every `AnswerResult.test.tsx`, `AnswerResultItem*.test.tsx`, `StudentResultsPage*.test.tsx`, `e2e/studentResults*.spec.ts`, the R6-S8 / S9 tests of the teacher's page, `e2e/answerButton.spec.ts` (it reads no list) and the stub-type tests of `StudentLessonPage.test.tsx`.
+Unchanged: the existing tests of every `AnswerResult.test.tsx` (the dropdown and word-box files gain R6-S4 View tests), `AnswerResultItem*.test.tsx`, `StudentResultsPage*.test.tsx`, `e2e/studentResults*.spec.ts`, the R6-S8 / S9 tests of the teacher's page, `e2e/answerButton.spec.ts` (it reads no list) and the stub-type tests of `StudentLessonPage.test.tsx`.
 
 ### Open pull requests
 
