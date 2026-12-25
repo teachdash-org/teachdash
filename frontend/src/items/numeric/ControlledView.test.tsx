@@ -308,3 +308,81 @@ test('[web-item-numeric/R5-S7] While disabled every input is natively disabled a
   )
   expect(inputs().map((input) => input.disabled)).toEqual([false, false, false])
 })
+
+test('[web-item-numeric/R6-S5] The View marks by stored index and marks nothing for a result that does not line up', () => {
+  const described = () =>
+    inputs().map((input) =>
+      (
+        document.getElementById(input.getAttribute('aria-describedby') ?? '')
+          ?.textContent ?? ''
+      ).trim(),
+    )
+  const good = {
+    answer: ['58', '-0,5', '4'],
+    marks: ['wrong', 'correct', 'correct'],
+    acceptedAnswers: [['60'], ['-0.5'], ['4']],
+  }
+  const show = (content: NumericContent, checked: typeof good | object) =>
+    render(
+      <View
+        content={content}
+        lang="en"
+        answer={good.answer}
+        onAnswer={() => {}}
+        checked={checked as typeof good}
+      />,
+    )
+  const bad = [
+    { marks: ['correct', 'correct'] },
+    { acceptedAnswers: [['1'], ['2']] },
+    { answer: ['1', '2'] },
+    { answer: 'not an array' },
+    { marks: ['correct', 'maybe', 'correct'] },
+    { acceptedAnswers: [['1'], [2], ['3']] },
+  ]
+  for (const part of bad) {
+    const view = show(three, { ...good, ...part })
+    expect(described()).toEqual(['', '', ''])
+    expect(document.querySelector('svg')).toBeNull()
+    view.unmount()
+  }
+
+  const full = show(three, good)
+  expect(described()).toEqual([
+    'Not correct Right answer: 60\u00a0km/h',
+    'Correct',
+    'Correct',
+  ])
+  full.unmount()
+
+  // a left-out question: stored indexes 0 and 2 of three
+  const kept = numericEntry.project({
+    questions: [
+      { text: 'Speed?', answer: '60', tolerance: '0.5', unit: 'km/h' },
+      { text: '  ', answer: '1', tolerance: '0' },
+      { text: 'Wheels?', answer: '4', tolerance: '0' },
+    ],
+  })
+  render(
+    <View
+      content={kept}
+      lang="en"
+      answer={['58', null, '4']}
+      onAnswer={() => {}}
+      checked={{
+        answer: ['58', null, '4'],
+        marks: ['wrong', 'wrong', 'correct'],
+        acceptedAnswers: [['60 ± 0.5'], ['1'], ['4']],
+      }}
+    />,
+  )
+  expect(described()).toEqual([
+    'Not correct Right answer: 60 ± 0.5\u00a0km/h',
+    'Correct',
+  ])
+  cleanup()
+
+  // no question at all
+  show({ questions: [], count: 0 }, { answer: [], marks: [] })
+  expect(document.querySelector('svg')).toBeNull()
+})

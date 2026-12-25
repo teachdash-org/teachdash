@@ -27,15 +27,25 @@ export function MarkDescription({
   id,
   mark,
   rightAnswer,
+  below = false,
 }: {
   id: string
   mark: Mark
   rightAnswer?: ReactNode
+  // The right answer is a line of its own under a block control, not part of the text flow.
+  below?: boolean
 }) {
   const { t, i18n } = useTranslation()
   const ui = i18n.resolvedLanguage ?? i18n.language
   return (
-    <span id={id} className={styles.description}>
+    <span
+      id={id}
+      className={
+        below && rightAnswer !== undefined
+          ? `${styles.description} ${styles.below}`
+          : styles.description
+      }
+    >
       <span className={styles.visuallyHidden} lang={ui}>
         {/* the space parts the word from the right answer in the description */}
         {`${t(`studentLesson.result.${mark}`)} `}

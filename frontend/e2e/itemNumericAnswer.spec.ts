@@ -174,7 +174,7 @@ async function openLesson(
   )
   if (right) {
     await expect(page.locator('form button[type="submit"]')).toHaveCount(0)
-    await expect(page.locator('form ol').first()).toBeVisible()
+    await expect(field(page, 1)).toHaveAttribute('aria-describedby', /.+/)
   } else {
     await expect(sendButton(page, lang)).toBeVisible()
   }
@@ -339,6 +339,54 @@ async function expectUnmarked(input: Locator) {
   await expect(input).not.toHaveAttribute('aria-describedby', /.*/)
 }
 
+// The mark icons of the form; the result line has its own icon.
+const markIcons = (page: Page) =>
+  form(page).locator('[aria-hidden="true"] > svg')
+const rightLine = (lang: Lang, answer: string) =>
+  `${copy(lang).studentLesson.result.wrong} ${sentence(copy(lang).items.numeric.result.rightAnswer, answer)}`
+
+// A field carries the mark of its checked text: the look and the description. A wrong one
+// names its right answer when `right` is given.
+async function expectResult(
+  page: Page,
+  input: Locator,
+  mark: 'correct' | 'wrong',
+  lang: Lang = 'en',
+  right?: string,
+) {
+  const tone = mark === 'correct' ? 'success' : 'danger'
+  await withoutTransitions(page, input)
+  await expect(input).not.toHaveAttribute('aria-invalid', /.*/)
+  await expect(input).toHaveCSS(
+    'border-top-color',
+    await tokenOf(page, 'color', `--color-${tone}-text`),
+  )
+  await expect(input).toHaveCSS(
+    'background-color',
+    await tokenOf(page, 'color', `--color-${tone}-background`),
+  )
+  await expect(input).toHaveAccessibleDescription(
+    right === undefined
+      ? copy(lang).studentLesson.result[mark]
+      : rightLine(lang, right),
+  )
+}
+
+async function openTeacherResults(page: Page, seeded: Seeded, lang: Lang) {
+  await page.context().clearCookies()
+  await page.evaluate(() => localStorage.clear())
+  await loginInUi(page, seeded.teacher, /\/teacher$/)
+  if (lang === 'ru') await chooseLanguage(page, 'ru')
+  await page.goto(
+    `/teacher/courses/${seeded.courseId}/students/${seeded.studentId}/lessons/${seeded.lessons[0].id}`,
+  )
+  const rows = page
+    .getByRole('list', { name: copy(lang).items.numeric.result.perQuestion })
+    .getByRole('listitem')
+  await expect(rows.first()).toBeVisible()
+  return rows
+}
+
 // --- R5: the send ---------------------------------------------------------------------------
 
 test('[web-item-numeric/R5-S5] Send sends the typed texts in the stored order, as typed, and the item shows the result', async ({
@@ -363,7 +411,8 @@ test('[web-item-numeric/R5-S5] Send sends the typed texts in the stored order, a
   expect(bodies).toEqual([{ answer: ['58', ' -0,5 ', '4'] }])
   expect(calls).toEqual(['PUT answer', 'GET answers'])
   await expect(resultWord(page, en.studentLesson.result.wrong)).toBeVisible()
-  await expect(rowsOf(page).getByRole('listitem')).toHaveCount(3)
+  await expect(markIcons(page)).toHaveCount(3)
+  await expect(rowsOf(page)).toHaveCount(0)
 
   // and the fields keep what was typed, and the backend stored the texts as sent
   await expect(field(page, 2)).toHaveValue(' -0,5 ')
@@ -462,9 +511,12 @@ test('[web-item-numeric/R5-S7] While busy every field is disabled, Send reads "S
   await fillChecked(field(page, 3), '40')
   const idle = (await sendButton(page).boundingBox())!
   const opacity = await tokenOf(page, 'opacity', '--opacity-disabled')
-  const border = await field(page, 1).evaluate(
-    (el) => getComputedStyle(el).borderTopColor,
-  )
+  const bordersOf = () =>
+    inputs(page).evaluateAll((nodes) =>
+      nodes.map((node) => getComputedStyle(node).borderTopColor),
+    )
+  await withoutTransitions(page, field(page, 1))
+  let borders = await bordersOf()
   const unit = form(page).locator('[id*="-unit-"]').first()
   const unitColor = await unit.evaluate((el) => getComputedStyle(el).color)
 
@@ -476,7 +528,7 @@ test('[web-item-numeric/R5-S7] While busy every field is disabled, Send reads "S
       await expect(input).toHaveCSS('cursor', 'not-allowed')
       await withoutTransitions(page, input)
       await input.hover({ force: true })
-      await expect(input).toHaveCSS('border-top-color', border)
+      await expect(input).toHaveCSS('border-top-color', borders[number - 1])
     }
     // the unit text keeps its full colour
     await expect(unit).toHaveCSS('opacity', '1')
@@ -490,7 +542,7 @@ test('[web-item-numeric/R5-S7] While busy every field is disabled, Send reads "S
       Math.round(idle.width),
     )
     // the old block waits under aria-busy and is not dimmed
-    const block = form(page).locator('[aria-busy="true"]:has(ol)')
+    const block = form(page).locator('div[aria-busy="true"]')
     await expect(block).toHaveCount(1)
     await expect(block).toHaveCSS('opacity', '1')
   }
@@ -512,6 +564,7 @@ test('[web-item-numeric/R5-S7] While busy every field is disabled, Send reads "S
 
   // when a submit comes from a field with the focus in it
   const second = await hold(page, ANSWER_PUT, 'PUT')
+  borders = await bordersOf()
   await field(page, 2).focus()
   await form(page).evaluate((node) => (node as HTMLFormElement).requestSubmit())
   await expect(field(page, 2)).toBeDisabled()
@@ -675,7 +728,7 @@ test('[web-item-numeric/R5-S11] Enter in a field sends natively; with a blank fi
 // --- R6: the result and the stored answer ---------------------------------------------------
 
 for (const lang of ['en', 'ru'] as const) {
-  test(`[web-item-numeric/R6-S1] A correct result has a row for every question (${lang})`, async ({
+  test(`[web-item-numeric/R6-S1] A correct result marks each field, with no rows (${lang})`, async ({
     page,
     playwright,
     baseURL,
@@ -692,9 +745,31 @@ for (const lang of ['en', 'ru'] as const) {
     // when the result is read back
     await expect(resultWord(page, t.studentLesson.result.correct)).toBeVisible()
 
-    // then a list named "Result per question" has a correct row for each, with the number
-    // and the unit of the answer
-    const rows = rowsOf(page, lang).getByRole('listitem')
+    // then each field is marked correct with an icon, and there is no list or right answer
+    await expect(rowsOf(page, lang)).toHaveCount(0)
+    for (const number of [1, 2, 3])
+      await expectResult(page, field(page, number), 'correct', lang)
+    await expect(markIcons(page)).toHaveCount(3)
+    await expect(
+      form(page).getByText(sentence(t.items.numeric.result.rightAnswer, '')),
+    ).toHaveCount(0)
+
+    // and the icon follows the unit on the field's line
+    const unit = form(page).locator('[id*="-unit-"]')
+    const icon = (await markIcons(page).first().boundingBox())!
+    const unitBox = (await unit.boundingBox())!
+    const inputBox = (await field(page, 1).boundingBox())!
+    expect(icon.x).toBeGreaterThan(unitBox.x)
+    expect(icon.x + icon.width).toBeLessThanOrEqual(
+      unitBox.x + unitBox.width + 1,
+    )
+    expect(icon.y).toBeGreaterThanOrEqual(inputBox.y)
+    expect(icon.y + icon.height).toBeLessThanOrEqual(
+      inputBox.y + inputBox.height,
+    )
+
+    // and the teacher's results page has a correct row for each, with the number and the unit
+    const rows = await openTeacherResults(page, seeded, lang)
     await expect(rows).toHaveCount(3)
     const ok = t.studentLesson.result.correct
     const texts = speedQuestions(lang).map((one) => one.text)
@@ -715,21 +790,16 @@ for (const lang of ['en', 'ru'] as const) {
       )
       await expect(rows.nth(at).locator('svg')).toHaveCount(1)
     }
-
-    // and the number and the unit are one span with the content language, no row has a
-    // "Right answer" line
-    // (the question text is a span with the language too, so a row has two)
+    // the number and the unit are one span with the content language (the question text is
+    // a span with the language too, so a row has two)
     const spans = rows.nth(0).locator(`span[lang="${lang}"]`)
     await expect(spans).toHaveCount(2)
     expect(await spans.last().evaluate((el) => el.textContent)).toBe(
       `59,5${NBSP}${UNIT[lang]}`,
     )
-    await expect(
-      form(page).getByText(sentence(t.items.numeric.result.rightAnswer, '')),
-    ).toHaveCount(0)
   })
 
-  test(`[web-item-numeric/R6-S2] A wrong result marks each question and gives the right number with its unit under a wrong one (${lang})`, async ({
+  test(`[web-item-numeric/R6-S2] A wrong result marks each field and gives the right number with its unit under a wrong one (${lang})`, async ({
     page,
     playwright,
     baseURL,
@@ -746,8 +816,43 @@ for (const lang of ['en', 'ru'] as const) {
     // when the result is read back
     await expect(resultWord(page, t.studentLesson.result.wrong)).toBeVisible()
 
-    // then the rows are as the scenario gives them
-    const rows = rowsOf(page, lang).getByRole('listitem')
+    // then fields 1 and 3 are wrong with their right answers, field 2 correct, with no list
+    await expect(rowsOf(page, lang)).toHaveCount(0)
+    await expectResult(
+      page,
+      field(page, 1),
+      'wrong',
+      lang,
+      `60 ± 0.5 ${UNIT[lang]}`,
+    )
+    await expectResult(page, field(page, 2), 'correct', lang)
+    await expectResult(page, field(page, 3), 'wrong', lang, '4')
+    await expect(markIcons(page)).toHaveCount(3)
+
+    // and the right answer is the backend's text with a dot, the unit after U+00A0, in the
+    // content language, on a muted line of its own under the field
+    const answers = form(page).locator(`[id] > span:last-child > [lang]`)
+    await expect(answers).toHaveCount(2)
+    expect(await answers.first().evaluate((el) => el.textContent)).toBe(
+      `60 ± 0.5${NBSP}${UNIT[lang]}`,
+    )
+    await expect(answers.first()).toHaveAttribute('lang', lang)
+    const line = answers.first().locator('..')
+    await expect(line).toHaveCSS(
+      'color',
+      await tokenOf(page, 'color', '--color-text-muted'),
+    )
+    const inputBox = (await field(page, 1).boundingBox())!
+    expect((await line.boundingBox())!.y).toBeGreaterThanOrEqual(
+      inputBox.y + inputBox.height,
+    )
+    await expect(markIcons(page).first().locator('..')).toHaveCSS(
+      'color',
+      await tokenOf(page, 'color', '--color-danger-text'),
+    )
+
+    // and the teacher's results page shows the same facts as rows
+    const rows = await openTeacherResults(page, seeded, lang)
     await expect(rows).toHaveCount(3)
     const ok = t.studentLesson.result.correct
     const bad = t.studentLesson.result.wrong
@@ -768,15 +873,6 @@ for (const lang of ['en', 'ru'] as const) {
     await expect(rows.nth(2)).toHaveText(
       rowText(bad, texts[2], sentence(yours, '5'), sentence(right, '4')),
     )
-
-    // and the right answer is the backend's text with a dot, the unit after U+00A0
-    expect(
-      await rows
-        .nth(0)
-        .locator(`span[lang="${lang}"]`)
-        .last()
-        .evaluate((el) => el.textContent),
-    ).toBe(`60 ± 0.5${NBSP}${UNIT[lang]}`)
 
     // and the computed styles: the rows are `--space-group` apart, the lines of a row at most
     // `--space-adjacent` apart, nothing clamped, the right answer muted
@@ -802,17 +898,16 @@ for (const lang of ['en', 'ru'] as const) {
         ).toBeLessThanOrEqual(adjacent + 0.5)
       }
     }
-    for (const line of await rows.locator('p').all()) {
-      await expect(line).toHaveCSS('text-overflow', 'clip')
+    for (const rowLine of await rows.locator('p').all()) {
+      await expect(rowLine).toHaveCSS('text-overflow', 'clip')
       expect(
-        await line.evaluate((el) => el.scrollWidth <= el.clientWidth),
+        await rowLine.evaluate((el) => el.scrollWidth <= el.clientWidth),
       ).toBe(true)
     }
     await expect(rows.nth(0).locator('div > p').last()).toHaveCSS(
       'color',
       await tokenOf(page, 'color', '--color-text-muted'),
     )
-    // a mark has a hidden word and an icon in the danger colour
     await expect(rows.nth(0).locator('svg')).toHaveCSS(
       'color',
       await tokenOf(page, 'color', '--color-danger-text'),
@@ -821,7 +916,7 @@ for (const lang of ['en', 'ru'] as const) {
   })
 }
 
-test('[web-item-numeric/R6-S3] An unanswered question reads "No answer" with its right answer', async ({
+test('[web-item-numeric/R6-S3] An unanswered question is marked wrong on its empty field with its right answer', async ({
   page,
   playwright,
   baseURL,
@@ -834,8 +929,12 @@ test('[web-item-numeric/R6-S3] An unanswered question reads "No answer" with its
   await openLesson(page, seeded)
   await expect(resultWord(page, en.studentLesson.result.wrong)).toBeVisible()
 
-  // then the second question reads "No answer" with a wrong icon and its right answer
-  const rows = rowsOf(page).getByRole('listitem')
+  // then field 2 is empty and marked wrong with its right answer
+  await expect(field(page, 2)).toHaveValue('')
+  await expectResult(page, field(page, 2), 'wrong', 'en', '-0.5 ± 0.1')
+
+  // and the teacher's row reads "No answer"
+  const rows = await openTeacherResults(page, seeded, 'en')
   await expect(rows).toHaveCount(3)
   await expect(rows.nth(1)).toHaveText(
     rowText(
@@ -845,11 +944,10 @@ test('[web-item-numeric/R6-S3] An unanswered question reads "No answer" with its
       sentence(en.items.numeric.result.rightAnswer, '-0.5 ± 0.1'),
     ),
   )
-  await expect(form(page).getByText(/Your answer: $/)).toHaveCount(0)
-  await expect(field(page, 2)).toHaveValue('')
+  await expect(page.getByText(/Your answer: $/)).toHaveCount(0)
 })
 
-test('[web-item-numeric/R6-S4] After a result the fields stay editable and unmarked, and a new send replaces the rows', async ({
+test('[web-item-numeric/R6-S4] Only the checked text shows the mark, and a new send replaces the marks', async ({
   page,
   playwright,
   baseURL,
@@ -860,13 +958,35 @@ test('[web-item-numeric/R6-S4] After a result the fields stay editable and unmar
   await openLesson(page, seeded)
   await expect(resultWord(page, en.studentLesson.result.wrong)).toBeVisible()
   const bodies = sentBodies(page)
-  const before = await rowsOf(page).innerText()
+  const input = field(page, 1)
+  await input.focus()
+  await page.keyboard.press('End')
 
-  // when the student changes question 1 without sending
-  await fillChecked(field(page, 1), '60')
-
-  // then the rows and the line are unchanged and the fields carry no mark or message
-  expect(await rowsOf(page).innerText()).toBe(before)
+  // when the student types in field 1 without sending: "589", back to "58", "58 " and "58.0"
+  for (const [key, value] of [
+    ['9', '589'],
+    ['Backspace', '58'],
+    ['Space', '58 '],
+    ['Backspace', '58'],
+    ['.', '58.'],
+    ['0', '58.0'],
+  ]) {
+    await page.keyboard.press(key)
+    await expect(input).toHaveValue(value)
+    await expect(input).toBeFocused()
+    expect(
+      await input.evaluate((el) => (el as HTMLInputElement).selectionStart),
+    ).toBe(value.length)
+    // only "58" shows the mark of field 1; the other fields keep theirs
+    await expect(markIcons(page)).toHaveCount(value === '58' ? 3 : 2)
+    if (value === '58') {
+      await expectResult(page, input, 'wrong', 'en', '60 ± 0.5 km/h')
+    } else {
+      await expect(input).not.toHaveAttribute('aria-describedby', /.*/)
+    }
+  }
+  await fillChecked(input, '60')
+  await expect(input).not.toHaveAttribute('aria-describedby', /.*/)
   await expect(resultWord(page, en.studentLesson.result.wrong)).toBeVisible()
   await expect(form(page).locator('[aria-invalid]')).toHaveCount(0)
   await expect(form(page).getByText(ENTER_NUMBER('en'))).toHaveCount(0)
@@ -879,20 +999,14 @@ test('[web-item-numeric/R6-S4] After a result the fields stay editable and unmar
   // then the PUT carries the new texts and the old block waits under aria-busy
   await expect.poll(() => bodies.length).toBe(1)
   expect(bodies).toEqual([{ answer: ['60', '-0,5', '5'] }])
-  await expect(form(page).locator('[aria-busy="true"]:has(ol)')).toHaveCount(1)
-  expect(await rowsOf(page).innerText()).toBe(before)
+  await expect(form(page).locator('div[aria-busy="true"]')).toHaveCount(1)
+  await expect(markIcons(page)).toHaveCount(2)
 
-  // and the re-read replaces the rows together
+  // and the re-read marks the new answer
   held.release()
   await held.stop()
-  await expect(form(page).locator('[aria-busy="true"]:has(ol)')).toHaveCount(0)
-  await expect(rowsOf(page).getByRole('listitem').nth(0)).toHaveText(
-    rowText(
-      en.studentLesson.result.correct,
-      'A train covers 120 km in 2 hours. How fast is it?',
-      sentence(en.items.numeric.result.yourAnswer, '60 km/h'),
-    ),
-  )
+  await expect(form(page).locator('div[aria-busy="true"]')).toHaveCount(0)
+  await expectResult(page, input, 'correct')
 })
 
 test('[web-item-numeric/R6-S6] A reload shows the stored texts and the result', async ({
@@ -916,11 +1030,12 @@ test('[web-item-numeric/R6-S6] A reload shows the stored texts and the result', 
   await expect(form(page).locator('[aria-invalid]')).toHaveCount(0)
   await expect(page.getByText(en.studentLesson.sendFailed)).toHaveCount(0)
 
-  // and the result block is as stored, the third row reading "No answer"
+  // and each field, the empty one too, is marked as stored, with no list
   await expect(resultWord(page, en.studentLesson.result.wrong)).toBeVisible()
-  const rows = rowsOf(page).getByRole('listitem')
-  await expect(rows).toHaveCount(3)
-  await expect(rows.nth(2)).toContainText(en.items.numeric.result.noAnswer)
+  await expectResult(page, field(page, 1), 'correct')
+  await expectResult(page, field(page, 2), 'correct')
+  await expectResult(page, field(page, 3), 'wrong', 'en', '4')
+  await expect(rowsOf(page)).toHaveCount(0)
   await expect(field(page, 3)).toBeEnabled()
 })
 
@@ -959,6 +1074,7 @@ for (const lang of ['en', 'ru'] as const) {
     await expect(field(page, 3)).toHaveValue('5')
     await expect(field(page, 4)).toHaveValue('')
     await expect(form(page).locator('[aria-invalid]')).toHaveCount(0)
+    await expect(markIcons(page)).toHaveCount(0)
 
     // when the teacher then removes the last two questions
     await teacherEdit(
@@ -975,6 +1091,7 @@ for (const lang of ['en', 'ru'] as const) {
     await expect(field(page, 1)).toHaveValue('58')
     await expect(field(page, 2)).toHaveValue('-0,5')
     await expect(rowsOf(page, lang)).toHaveCount(0)
+    await expect(markIcons(page)).toHaveCount(0)
     await expect(note).toBeVisible()
   })
 }
@@ -1186,8 +1303,46 @@ for (const width of [360, 320]) {
       const t = copy(lang)
       await expect(resultWord(page, t.studentLesson.result.wrong)).toBeVisible()
 
-      // then the rows are one column, wrap and are not clamped
-      const rows = rowsOf(page, lang).getByRole('listitem')
+      // then every field is marked with its icon inside the column
+      await expect(rowsOf(page, lang)).toHaveCount(0)
+      await expect(markIcons(page)).toHaveCount(25)
+      const icons = await markIcons(page).evaluateAll((nodes) =>
+        nodes.map((node) => node.getBoundingClientRect().right),
+      )
+      for (const right of icons) expect(right).toBeLessThanOrEqual(width)
+      // and the question texts, units and right-answer lines wrap and are not clamped
+      const texts = await form(page)
+        .locator('label, [id*="-unit-"], [id*="-mark-"] > span:last-child')
+        .evaluateAll((nodes) =>
+          nodes.map((node) => ({
+            right: Math.max(
+              ...[...node.getClientRects()].map((rect) => rect.right),
+            ),
+            overflow: getComputedStyle(node).textOverflow,
+          })),
+        )
+      expect(texts).toHaveLength(25 + 13 + 25)
+      for (const text of texts) {
+        expect(text.right).toBeLessThanOrEqual(width)
+        expect(text.overflow).toBe('clip')
+      }
+      await expect(field(page, 1)).toHaveAccessibleDescription(
+        rightLine(
+          lang,
+          `123456789012.1234567890 ± 99999.9999999999 ${longUnit}`,
+        ),
+      )
+      await expectNoSideScroll(page, `${width} ${lang}`)
+
+      // and Check is full width
+      expect((await sendButton(page, lang).boundingBox())!.width).toBeCloseTo(
+        (await form(page).boundingBox())!.width,
+        0,
+      )
+
+      // and the rows of the teacher's results page wrap at 360, with no side scroll
+      if (width !== 360) return
+      const rows = await openTeacherResults(page, seeded, lang)
       await expect(rows).toHaveCount(25)
       const fit = await rows.evaluateAll((nodes) =>
         nodes.map((node) => ({
@@ -1218,19 +1373,14 @@ for (const width of [360, 320]) {
       )
 
       // and the text of a row starts under the result word
-      const wordBox = (await resultWord(
-        page,
-        t.studentLesson.result.wrong,
-      ).boundingBox())!
+      const wordBox = (await page
+        .locator('p > span')
+        .filter({ hasText: new RegExp(`^${t.studentLesson.result.wrong}$`) })
+        .first()
+        .boundingBox())!
       const labelBox = (await rows.first().locator('p').first().boundingBox())!
       expect(Math.abs(labelBox.x - wordBox.x)).toBeLessThanOrEqual(1)
-      await expectNoSideScroll(page, `${width} ${lang}`)
-
-      // and Check is full width
-      expect((await sendButton(page, lang).boundingBox())!.width).toBeCloseTo(
-        (await form(page).boundingBox())!.width,
-        0,
-      )
+      await expectNoSideScroll(page, `teacher ${width} ${lang}`)
     })
   }
 }

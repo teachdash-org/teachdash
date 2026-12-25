@@ -37,6 +37,20 @@
   color: var(--color-text-muted);
 }
 
+/* The line under a block control, inset as a unit message is (ui/UnitMessages). */
+.below {
+  display: block;
+  margin-block-start: var(--space-inline);
+  padding-inline: calc(var(--border-width) + var(--space-group))
+    var(--space-group);
+  font-size: var(--text-base);
+  overflow-wrap: anywhere;
+}
+
+.below .rightAnswer {
+  margin-inline-start: 0;
+}
+
 .visuallyHidden {
   position: absolute;
   width: var(--size-visually-hidden);

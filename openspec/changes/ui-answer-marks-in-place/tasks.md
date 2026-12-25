@@ -21,8 +21,8 @@ Run rules for every task that runs tests: every Vitest run sets `VITEST_MAX_WORK
 
 ## 3. Numeric (decisions 5, 9)
 
-- [ ] 3.1 The numeric View marks its fields by stored index, the right answer with its unit under a wrong one; set the flag. Tests for web-item-numeric/R6-S1 to S10 (component, page, `itemNumericAnswer.spec.ts`, the teacher-page run of S8 in it).
-- [ ] 3.2 Lint, format check, full unit tests under the unit lock, build, targeted Playwright of the spec.
+- [x] 3.1 The numeric View marks its fields by stored index, the right answer with its unit under a wrong one; set the flag. Tests for web-item-numeric/R6-S1 to S10 (component, page, `itemNumericAnswer.spec.ts`, the teacher-page run of S8 in it).
+- [x] 3.2 Lint, format check, full unit tests under the unit lock, build, targeted Playwright of the spec.
 
 ## 4. Test and true / false (decisions 6, 8, 18)
 
