@@ -23,6 +23,7 @@ import { Text } from '../ui/Text'
 import { TextArea } from '../ui/TextArea'
 import { TextInput } from '../ui/TextInput'
 import { useFieldErrors } from '../ui/useFieldErrors'
+import { useCourseRecovery, type RefreshCourses } from './useCourseRecovery'
 import { useSubmit } from './useSubmit'
 
 // "Add word": a course, the word, its translation and an optional sentence, sent as typed
@@ -49,9 +50,7 @@ export function AddWordDialog({
   opener: HTMLElement
   // Takes the focus when "Add word" is disabled at the close.
   fallbackFocus: RefObject<HTMLElement | null>
-  onRefreshCourses: () => Promise<
-    { offered: StudentCourse[]; student?: { active: boolean } } | undefined
-  >
+  onRefreshCourses: RefreshCourses
   send: (entry: NewVocabularyEntry) => Promise<void>
   onCancel: () => void
   onAdded: (word: string) => void
@@ -63,14 +62,21 @@ export function AddWordDialog({
   const [text, setText] = useState('')
   const [translation, setTranslation] = useState('')
   const [context, setContext] = useState('')
-  const courseRef = useRef<HTMLSelectElement>(null)
   const textRef = useRef<HTMLInputElement>(null)
   const translationRef = useRef<HTMLInputElement>(null)
   const contextRef = useRef<HTMLTextAreaElement>(null)
-  const submitRef = useRef<HTMLButtonElement>(null)
-  const cancelRef = useRef<HTMLButtonElement>(null)
-  // The last refusal cleared the course choice: the select takes the focus.
-  const choiceCleared = useRef(false)
+  const { error, submitting, inFlight, run, clearError } = useSubmit()
+  const { courseRef, submitRef, cancelRef, recover, reset } = useCourseRecovery(
+    {
+      courses,
+      courseId,
+      setCourseId,
+      deactivatedHint,
+      onRefreshCourses,
+      error,
+      submitting,
+    },
+  )
   const fieldErrors = useFieldErrors(
     [
       { key: 'course', backend: 'courseId', ref: courseRef },
@@ -81,55 +87,8 @@ export function AddWordDialog({
     { 'courseId:REQUIRED': t('vocabulary.errors.courseRequired') },
   )
   const { errors } = fieldErrors
-  const { error, submitting, inFlight, run, clearError } = useSubmit()
   const course = courses.find((item) => item.id === courseId)
   const sourceLanguage = course?.targetLanguage ?? undefined
-
-  // After a refusal shown as a message: on "Cancel" when "Add" is gone, on the select when
-  // the choice was cleared, else on "Add".
-  useEffect(() => {
-    if (!error || submitting) {
-      return
-    }
-    if (courses.length === 0) {
-      cancelRef.current?.focus()
-    } else if (choiceCleared.current) {
-      courseRef.current?.focus()
-    } else {
-      submitRef.current?.focus()
-    }
-  }, [error, submitting, courses.length])
-
-  // The course is gone (404) or gives no translation (409): read the courses again while
-  // the dialog is still busy, so the message and the new choices come together. A read that
-  // shows the student deactivated replaces the message.
-  async function recover(failure: unknown): Promise<never> {
-    if (!(failure instanceof ApiError)) {
-      throw failure
-    }
-    const gone = failure.status === 404
-    if (!gone && failure.code !== 'TRANSLATION_NOT_APPLICABLE') {
-      throw failure
-    }
-    if (gone) {
-      choiceCleared.current = true
-      setCourseId('')
-    }
-    const read = await onRefreshCourses()
-    if (read && !read.offered.some((item) => item.id === courseId)) {
-      choiceCleared.current = true
-      setCourseId('')
-    }
-    const deactivated =
-      read?.student?.active === false ? deactivatedHint : undefined
-    if (!deactivated && !gone) {
-      throw failure
-    }
-    throw new ApiError({
-      message: deactivated ?? t('vocabulary.errors.courseGone'),
-      status: failure.status,
-    })
-  }
 
   function onSubmit(event: FormEvent) {
     event.preventDefault()
@@ -138,7 +97,7 @@ export function AddWordDialog({
     }
     clearError()
     fieldErrors.clearAll()
-    choiceCleared.current = false
+    reset()
     void run(
       async () => {
         try {

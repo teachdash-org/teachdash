@@ -20,6 +20,7 @@ export function TextArea({
   invalid,
   describedBy,
   textareaRef,
+  spellCheck,
   flush,
   hideLabel,
   disabled,
@@ -34,13 +35,16 @@ export function TextArea({
   error?: string
   // The error is a counter: tabular figures, as in the muted `limits` line.
   errorIsCounter?: boolean
-  hint?: string
+  // A node, for a hint with parts in other languages.
+  hint?: ReactNode
   // The limits of the text, a muted line under the hint; always part of the description.
   limits?: string
   // Marks the field invalid with messages shown elsewhere, and the id of those messages.
   invalid?: boolean
   describedBy?: string
   textareaRef?: Ref<HTMLTextAreaElement>
+  // False for a text the browser's spelling check cannot read (two languages a line).
+  spellCheck?: boolean
   // Drops the bottom margin, for a field whose parent spaces it with a gap.
   flush?: boolean
   // Keeps the label for assistive technology but hides it visually.
@@ -78,6 +82,7 @@ export function TextArea({
         value={value}
         lang={lang}
         disabled={disabled}
+        spellCheck={spellCheck}
         aria-invalid={marked ? true : undefined}
         aria-describedby={described || undefined}
         onChange={(event) => onChange(event.target.value)}
