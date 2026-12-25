@@ -2,7 +2,7 @@
 
 ## Clarifications
 
-Unattended run: the questions were not asked. Items 1-36 were each decided by the main agent on the engineer's delegation.
+Unattended run: the questions were not asked. Items 1-37 were each decided by the main agent on the engineer's delegation.
 
 1. An opt-in full-screen variant of `Dialog` below 64rem, used only by the import dialog. No token change. `design-code.md` is not edited; the text it needs goes to the PR block. Decided by the main agent on the engineer's delegation.
 2. After a partial result the textarea holds only the rejected lines, and under it stands "Line N: <reason>" with the quoted line. Decided by the main agent on the engineer's delegation.
@@ -39,7 +39,8 @@ Unattended run: the questions were not asked. Items 1-36 were each decided by th
 33. The existing copy test of [web-client/R15-S5] changes too: its list of keys with a number and its unit gains `vocabulary.import.reasons.longWord` and `longTranslation`, which is stricter. Decided by the main agent on the engineer's delegation.
 34. The description order of the textarea in the design is the one of `TextArea`: the error when there is one, the hint, the counter, then the banner and the list. Decided by the main agent on the engineer's delegation.
 35. Before a course is chosen the pair line and the example line are held blank, so the dialog does not grow. Decided by the main agent on the engineer's delegation.
-36. The live check gains a scroll in the full-screen dialog on a real phone: `Dialog` sets no `overscroll-behavior`, so the scroll may chain to the page behind it. Decided by the main agent on the engineer's delegation.
+36. The full-screen variant of `Dialog` sets `overscroll-behavior: contain`, so a scroll does not chain to the page behind it (code review F4); the other dialogs are unchanged, and the live check tries it on a real phone. Decided by the main agent on the engineer's delegation.
+37. The change to page 1 after an import works on the current URL and drops a waiting "Page N of M" announcement (code review F2). Decided by the main agent on the engineer's delegation.
 
 ## Research
 

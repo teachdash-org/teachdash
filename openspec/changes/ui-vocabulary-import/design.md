@@ -32,7 +32,7 @@ A textarea's `value` has LF breaks only, so it is sent as it is and its line num
 ### Result, errors and focus
 
 - On every 200 with a valid report the list is read again. A 200 that is not a report and a lost answer are failures: no list read; pressing the primary again is safe (duplicates are skipped) and its report reads the list. With `rejected` empty the dialog closes and the page sets the message from the sums of `added` and `skipped` of all the dialog's answers.
-- The page-1 change is a new method of `useVocabularyList` (as the past-the-end replace: `ownChange` and `pastEnd`, `replace`, no announcement, `onViewChange` not called, `OWN_QUERY_CHANGE` state). On page 1 it is a plain `reload()`. Either way one list request is sent.
+- The page-1 change is a new method of `useVocabularyList` (as the past-the-end replace: `ownChange` and `pastEnd`, `replace`, no announcement, `onViewChange` not called, `OWN_QUERY_CHANGE` state). On page 1 it is a plain `reload()`. It works on the current URL, not on that of the submit, so a browser Back during the request keeps its view's `q`; a page announcement still waiting is dropped. Either way one list request is sent.
 - The refusal recovery of `AddWordDialog` (404 and 409 `TRANSLATION_NOT_APPLICABLE`) is shared by both dialogs; the import prefixes "Nothing was added." to the 409 text.
 - "Try again" is set by an `ApiError` with no status or a status of 500 or more, and cleared at the next submit.
 - The pressed button is disabled while busy and focus falls to the body, so it is moved after the answer: to the textarea on a partial result or its field error, to "Course" or "Cancel" after a recovery, else to the primary.
@@ -42,7 +42,7 @@ A textarea's `value` has LF breaks only, so it is sent as it is and its line num
 
 ### Changes in `ui/`
 
-- `Dialog`: an opt-in prop for full screen below 64rem (full width and height, no radius), used only here. Other dialogs are unchanged.
+- `Dialog`: an opt-in prop for full screen below 64rem (full width and height, no radius, `overscroll-behavior: contain`), used only here. Other dialogs are unchanged.
 - `TextArea`: `hint` takes a node (the example has `lang` parts) and `spellCheck` can be turned off.
 - A map of one sample word per content language of `languages.*`, the word for "apple" (`de` "Apfel", `en` "apple", `es` "manzana", `fr` "pomme", `it` "mela", `pl` "jabłko", `pt` "maçã", `ru` "яблоко", `sr` "јабука", `uk` "яблуко"; Serbian in Cyrillic, the default script of `lang="sr"`). The example is "<target word> — <native word>"; a language missing from the map gives no example.
 
@@ -179,14 +179,14 @@ Reused: `Dialog`, `DialogActions`, `Form`, `Select`, `TextArea`, `FieldErrors`, 
 
 - `/student/vocabulary` (student, ru and en) 360: three header buttons wrap, no horizontal scroll (phone width and locale).
 - Same route, dialog 360, en/ru: full screen, on-screen keyboard open, buttons reachable (real device behaviour).
-- Same route, dialog on a phone: a scroll in the full-screen dialog may chain to the page behind it (`Dialog` sets no `overscroll-behavior`) (real device behaviour).
+- Same route, dialog on a phone: a scroll past the end of the full-screen dialog does not move the page behind it (real device behaviour).
 - Same route 360 and ru 1280: partial result with a long line without spaces and 30+ rejected lines (overflow, locale).
 - Same route, student, the dialog with long lines at 768 and 1000 px: full screen, line length of the textarea and the stacked buttons (widths between the two checked).
 - Same route, student: the "Try again" primary after a network failure, and the 409 pair alert (states no shot covers).
 - Same route: paste from a spreadsheet (tabs) and CRLF text; counter equals backend at 300 and 301 lines (real clipboard).
 - Same route: 20+ lesson words, then import: message points to "Other words" on a later page (state).
 - `/teacher/students/<id>/vocabulary` (teacher, ru) 360 and 1280: name in messages, pair with the student's language (locale, phone).
-- Same route, deactivated student: disabled "Import" with hint; removed student while the dialog is open: not-found page (seeded state).
+- Same route: remove the student while the dialog is open, press "Import": not-found page (seeded state). A deactivated student cannot be made on a live stand; the tests and shot (j) cover it.
 
 ### Design rules in play
 
