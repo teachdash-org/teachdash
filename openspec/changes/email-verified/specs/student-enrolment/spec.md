@@ -60,12 +60,12 @@ these endpoints, each for their own link.
 - **THEN** the generate response carries an expiry 7 days after it was generated, the first preview is 200, the second preview and both joins are 410 with code `LINK_INVALID`, no account is created, the student still has no teacher, the view is 200 with no link, and the preview of L2 is 200 with an expiry 7 days after L2 was generated in the generate response
 
 ### Requirement: R9 Visitor joins through a join link
-A client without a session SHALL be able to preview an active join link (the teacher's name) and register through it with name, email, time zone, native language (R13) and password. The join creates no account, assignment or session: it answers 202 `{mailedTo}` (accounts R21). Checks run in this order: a teacher or admin session gets 403, invalid input 400, an invalid link 410 `LINK_INVALID`, an email with an account 409 `EMAIL_TAKEN`, then 422, then 429. Rejections change nothing.
+Without a session a client SHALL preview an active join link (the teacher's name) and register with name, email, time zone, native language (R13) and password. The join creates no account or session: 202 `{mailedTo}` (accounts R21). It mails fixed text in `en` or `ru` (native `ru`) with `APP_BASE_URL/verify-email#token=`; `response` mode returns `verifyLink`. Refusals, in order: teacher or admin 403, input 400, link 410, taken email 409, then (`smtp` only) 422, mail 429. All change nothing.
 
 #### Scenario: student-enrolment/R9-S1 Visitor registers and is assigned
 - **GIVEN** teacher A with a join link, and a client with a CSRF cookie and no session
 - **WHEN** the client joins through the link with a new email and the password "new-password-1"
-- **THEN** the response is 202 with `mailedTo` equal to the email, no session is started, no account with that email exists, teacher A's list is empty, logging in with that email and password returns 401, and one pending registration exists for the email
+- **THEN** the response is 202 with `mailedTo` equal to the email, no session is started, no account with that email exists, teacher A's list is empty, logging in with that email and password returns 401, and one pending registration exists for the email, expiring 7 days after the join
 
 #### Scenario: student-enrolment/R9-S2 Preview shows the teacher's name
 - **GIVEN** teacher A with the name "Мария" and a join link, and a client with no session
@@ -123,9 +123,9 @@ A client without a session SHALL be able to preview an active join link (the tea
 - **THEN** the teacher's response is 403, the second response is 400 with code `VALIDATION_FAILED`, and the third is 410 with code `LINK_INVALID`
 
 #### Scenario: student-enrolment/R9-S13 A throttled address keeps its older registration
-- **GIVEN** `smtp` mode, teachers A and B with join links, and an email that has joined through teacher A's link 5 times, so it has used its 5 mails of the hour (mail R3)
-- **WHEN** the email joins through teacher B's link with another name, the worker runs due jobs, and the newest mailed token is then used
-- **THEN** the sixth join is 429 with code `RATE_LIMITED` and a `Retry-After` header and queues no mail, the verification is 201, and the student has the older name and is in teacher A's list, not teacher B's
+- **GIVEN** `smtp` mode and teachers A and B with join links
+- **WHEN** an email joins through teacher A's link 5 times, so it uses its 5 mails of the hour (mail R3), then joins through teacher B's link with another name, the worker runs due jobs, and the newest mailed token is used
+- **THEN** the first five joins are 202, the sixth is 429 with code `RATE_LIMITED` and a `Retry-After` header and queues no mail, the verification is 201, and the student has the name of the first five joins and is in teacher A's list, not teacher B's
 
 #### Scenario: student-enrolment/R9-S14 An address the mail queue cannot take stores nothing
 - **GIVEN** `smtp` mode, teacher A with a join link, and a student account with the email `"c,d"@example.com`
@@ -134,13 +134,20 @@ A client without a session SHALL be able to preview an active join link (the tea
 
 #### Scenario: student-enrolment/R9-S15 In smtp mode the verification link is mailed, in the chosen language
 - **GIVEN** `smtp` mode and teacher A with a join link
-- **WHEN** a client with no session joins with the native language "en" and a new email, another joins with "ru" and another new email, the worker runs due jobs, and the first mailed link's token is used
+- **WHEN** a client with no session joins with the native language "en", a new email and the name "Visit http://evil.example", another joins with "ru", another new email and the same name, the worker runs due jobs, and the first mailed link's token is used
 - **THEN** both join responses are 202 with exactly the property `mailedTo`, the first mail's subject and body are in English and the second's in Russian, each carries a link that starts with `APP_BASE_URL` followed by `/verify-email#token=`, and the verification response is 201
+- **AND** each mail says that opening the link creates the account and to ignore the mail if the reader did not ask for it, and neither its subject nor its body contains the submitted name or "evil.example"
 
 #### Scenario: student-enrolment/R9-S16 In response mode the answer carries the link and nothing is mailed
 - **GIVEN** `response` mode and teacher A with a join link
 - **WHEN** a client with no session joins 6 times with the same new email, and the worker runs due jobs
 - **THEN** every response is 202 with exactly `mailedTo` and `verifyLink`, each `verifyLink` starts with `APP_BASE_URL` followed by `/verify-email#token=`, no `mail.send` job exists and no mail is sent
+- **AND** no log line written by the requests contains a returned token or link, the password or the email address
+
+#### Scenario: student-enrolment/R9-S17 In smtp mode a refused join stores and queues nothing
+- **GIVEN** `smtp` mode, teacher A with a join link, a logged-in teacher B, a student account with email "anna@example.com", and a client with no session
+- **WHEN** teacher B joins through the link with a new email, and the client joins without a CSRF token, then with an invalid email, then through an unknown link token, and then with "anna@example.com"
+- **THEN** the responses are 403, 403 with code `CSRF_INVALID`, 400 with code `VALIDATION_FAILED`, 410 with code `LINK_INVALID` and 409 with code `EMAIL_TAKEN`, and no pending registration and no `mail.send` job exists
 
 ### Requirement: R11 Join endpoints are rate limited
 The join-link preview and join endpoints SHALL be limited per client IP key (accounts R14), each with its own limit per window; over it: 429 `RATE_LIMITED` with `Retry-After`, changing nothing. Rejected requests count. A new key that finds the key store full drops expired windows first, then below-limit ones (lowest count, then oldest start), never one at or over its limit; if none can be dropped, it gets 429 with `Retry-After`.
@@ -148,7 +155,7 @@ The join-link preview and join endpoints SHALL be limited per client IP key (acc
 #### Scenario: student-enrolment/R11-S1 Request over the limit is rejected
 - **GIVEN** a join limit of 2 requests per 10 minutes, and teacher A with a join link
 - **WHEN** a client from one IP joins through the link with an unknown token twice, and then with a new email
-- **THEN** the first two responses are 410, the third is 429 with code `RATE_LIMITED` and a `Retry-After` header between 1 and 600, and no account is created
+- **THEN** the first two responses are 410, the third is 429 with code `RATE_LIMITED` and a `Retry-After` header between 1 and 600, and no account is created and no pending registration is stored
 
 #### Scenario: student-enrolment/R11-S2 Limit is per IP and per endpoint
 - **GIVEN** a join limit of 2 and a preview limit of 2 requests per 10 minutes, teacher A with a join link, and a client from IP 1 that has used up the join limit
@@ -163,7 +170,7 @@ The join-link preview and join endpoints SHALL be limited per client IP key (acc
 #### Scenario: student-enrolment/R11-S4 Encoded path is limited too
 - **GIVEN** a join limit of 2 requests per 10 minutes, teacher A with a join link, and a client from one IP that has used up the join limit
 - **WHEN** the client joins through the link with a new email, sending the request to the join path with one letter percent-encoded (`/api/join-links/joi%6E`)
-- **THEN** the response is 429 with code `RATE_LIMITED`, and no account is created
+- **THEN** the response is 429 with code `RATE_LIMITED`, and no account is created and no pending registration is stored
 
 #### Scenario: student-enrolment/R11-S5 An IPv6 client is limited by its /64 prefix
 - **GIVEN** a join limit of 2 requests per 10 minutes, and teacher A with a join link
@@ -188,7 +195,7 @@ The join-link preview and join endpoints SHALL be limited per client IP key (acc
 #### Scenario: student-enrolment/R11-S9 A join from a new key is rejected when the key store is full and every window is at its limit
 - **GIVEN** `max-keys` set to 2, a join limit of 2 requests per 10 minutes, teacher A with a join link, and clients from IP 1 and IP 2 that have each joined twice with an unknown token
 - **WHEN** a client from IP 3 joins through the link with a new email, and the clients from IP 1 and IP 2 join again
-- **THEN** the join from IP 3 is 429 with code `RATE_LIMITED` and a `Retry-After` header between 1 and 600, no account is created, and the joins from IP 1 and IP 2 are 429
+- **THEN** the join from IP 3 is 429 with code `RATE_LIMITED` and a `Retry-After` header between 1 and 600, no account is created, no pending registration is stored, and the joins from IP 1 and IP 2 are 429
 
 ### Requirement: R13 A new student has a native language
 Registering a new student (R1) and joining through a join link without a session (R9)

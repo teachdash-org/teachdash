@@ -8,6 +8,8 @@ The run is unattended. The decisions below were decided by the main agent on the
 
 ### Engineer must look
 
+**(D20) Accepted risk, read first.** Whoever fills in the join form chooses the password of the account that the mailbox owner then confirms. No design change. Reason: this is the issue's written design (the bcrypt hash is stored in the pending row and the account is created with it), and it is not weaker than today, where the same person gets that account with no mail at all. Asking for the password again at verification, or setting it afterwards, changes `frontend/src` and the written decision. What limits it: fixed mail text telling the reader to ignore an unrequested mail (D21), 5 mails per address per hour, per-IP limits, and the owner's own password reset (accounts R18), which replaces the password. The issue's sentence "a squatter cannot block the real owner" holds for the row, not for the mail throttle: 5 joins in an hour make the owner wait with 429. Undo: ask for the password at verification (a backend field plus the page of #524).
+
 1. (D1) MODIFIED beyond the issue: accounts R4 (one sentence: email verification, R21, replaces "a visitor's join" as what replaces the CSRF token; the issue's "no R4 edit" is about the public list, which stays), student-enrolment R8 (S4), R11 (S2), R13 (S5). Reason: these sentences become false. No open PR overlaps.
 2. (D2) `response` mode returns `verifyLink` under the same mode check and the accounts R17 start-up guard (http and loopback only); no mail is queued in that mode. Reason: the issue says so. The `password-forgot` decision 5 removed such a link for another endpoint and is not applied here. In `smtp` mode the body never has `verifyLink`.
 3. (D3) `email_verified_at` is cleared when an address is corrected (accounts R22, R23; only accounts with no password), and the next link use sets it. Reason: the mark is about the old address. Beyond the issue. Undo: remove the line; the alternative is a stale mark.
@@ -30,6 +32,9 @@ The run is unattended. The decisions below were decided by the main agent on the
 17. (D17) #460 is open and main has no seat check, so none is added; `design.md` says where it goes. No comment on #460: it already names #418.
 18. (D18) The 409 `EMAIL_TAKEN` at the join keeps today's enumeration surface. Reason: the issue decides it; #1045 limits the teacher add paths and is only a neighbour.
 19. (D19) The purge is one delete of expired rows, daily, with its own `enabled` and `cron` properties, UTC, off in tests. Reason: the pattern of `MediaCleanupJob`.
+20. (D21) The verify mail is fixed text plus the link: opening it creates the account; ignore the mail if you did not ask for it. No submitted value (name, teacher) is in it.
+21. (D22) The purge has a scenario that it is scheduled and enabled by default, by the pattern media-cleanup uses.
+22. (D23) A join that races a verification may answer 202 for an email that has just got an account; its token then gets 409. Accepted, no re-check.
 
 ### Research
 
@@ -51,7 +56,7 @@ Anyone can register an account with somebody else's address through a join link,
 
 A signed-in student who joins through a link is unaffected, and so is everyone who already has an account.
 
-The change adds 2 requirements and 21 scenarios, about the issue's target of 20.
+The change adds 2 requirements and 23 scenarios, about the issue's target of 20.
 
 ## Capabilities
 
@@ -62,13 +67,13 @@ None.
 ### Modified Capabilities
 
 - `accounts`: adds R20 (when an address was proven) and R21 (pending registration and verification); modifies R4 (which actions replace the CSRF token).
-- `student-enrolment`: modifies R9 (the visitor's join answers 202) and the scenarios R8-S4, R11-S2, R13-S5.
+- `student-enrolment`: modifies R9 (the visitor's join answers 202) and the scenarios R8-S4, R11-S1, S2, S4, S9, R13-S5.
 
 ## Impact
 
 - Backend: `enrolment` (join, verification, pending table, purge), `accounts` (the new column in link use, admin bootstrap and email correction), `common` (`SecurityConfig`, `RateLimitFilter`), mail templates, properties.
 - API: the join answer and one new endpoint. The frontend of #524 already handles both.
-- Changed existing tests (D6): `JoinLinkTest` R9-S1, S7, S8, S10; `JoinLinkFailureTest` R9-S9; `TeacherJoinLinkTest` R8-S4; `StudentLanguageTest` R13-S5; `JoinLinkRateLimitTest` R11-S2. Also the e2e `[web-auth/R7-S1]` in `frontend/e2e/join.spec.ts` and a stale comment in `frontend/e2e/verifyEmail.spec.ts`.
+- Changed existing tests (D6): `JoinLinkTest` R9-S1, S7, S8, S10; `JoinLinkFailureTest` R9-S9; `TeacherJoinLinkTest` R8-S4; `StudentLanguageTest` R13-S5; `JoinLinkRateLimitTest` R11-S2. Three more gain an assertion that no pending registration is stored, with nothing removed: `JoinLinkRateLimitTest` R11-S1 and S4, `JoinLinkFullStoreAtLimitTest` R11-S9. Also the e2e `[web-auth/R7-S1]` in `frontend/e2e/join.spec.ts` and a stale comment in `frontend/e2e/verifyEmail.spec.ts`.
 - Docs: `docs/deployment.md` (Mail), `.env.example` comment.
 - No new dependency or environment variable.
 
