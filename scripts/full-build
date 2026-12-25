@@ -68,7 +68,7 @@ checks() {
     cd frontend
     npx --no-install eslint . --cache --cache-strategy content --cache-location node_modules/.cache/eslint/
     node scripts/check-design-tokens.mjs
-    npx --no-install prettier --check . --cache --cache-strategy content --cache-location node_modules/.cache/prettier
+    npx --no-install prettier --check . --cache --cache-strategy content --cache-location node_modules/.cache/full-build-prettier
     npm run build
   )
 }
