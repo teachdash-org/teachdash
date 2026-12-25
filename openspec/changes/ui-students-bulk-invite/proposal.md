@@ -85,7 +85,8 @@ delegation:
 - **M24 [R]** One surrounding pair of double quotes is stripped from the name: a mail client
   writes a name with a comma as `"Smith, Anna"`.
 - **M25 [R]** `web-teacher-students` R3 is modified (a bulk add shows no link) and `web-client`
-  R2 is modified (R2-S6 counts the new dialog).
+  R2 is modified (R2-S6, R2-S11 and R2-S12 count the new
+  dialog).
 - **M26 [R]** The sentences of `.agents/design/design-code.md` that this change makes false are
   updated in the code phase.
 
@@ -109,7 +110,8 @@ None.
   and the list after it); R3 modified (the link of an add is that of "Add student"); R4
   modified (R4-S1 lists the header buttons; the panel-height rule moves from the text to R4-S18,
   with no behaviour change).
-- `web-client`: R2 modified (R2-S6 names five forms with a time zone).
+- `web-client`: R2 modified (R2-S6, R2-S11 and R2-S12 count five forms with a
+  time zone).
 
 ## Out of scope
 

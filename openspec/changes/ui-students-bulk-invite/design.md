@@ -67,8 +67,10 @@ Flyway migration.
 - Edited: `pages/StudentsPage.tsx`, `api/teacherStudents.ts`, `ui/Dialog.tsx`, `i18n/en.json`,
   `i18n/ru.json`, `.agents/design/design-code.md` (only the sentences this change makes false:
   "Page header", one quiet button beside the primary; "Data table", one pinned "Just added" row).
-- `pages/timeZoneField.test.tsx` (web-client R2-S6): add the "Add several students" dialog to
-  its forms.
+- `pages/timeZoneField.test.tsx` (web-client R2-S6, R2-S12): add the "Add several students"
+  dialog to its `FORMS`.
+- `e2e/timeZone.spec.ts` (web-client R2-S11): add a case for the "Add several students" dialog
+  (written, linted and type-checked in the code phase, not run).
 - `pages/StudentsJoinLink.test.tsx` (R4-S1): still passes; extend it for the order of the three
   buttons and "Add several" being quiet.
 - `e2e/studentsJoinLink.spec.ts`: the Tab order "Join link" then "Add student" (in the R4-S8

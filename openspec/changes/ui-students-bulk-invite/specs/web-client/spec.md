@@ -81,12 +81,12 @@ languages. Zones SHALL show and match name, offset and IANA id.
 - **AND** the status region of R2-S9 announces the same text
 
 #### Scenario: web-client/R2-S11 Enter in the search does not submit
-- **GIVEN** each of the four time zone forms with every required field filled and "tokyo" typed in the search input
+- **GIVEN** each of the five time zone forms with every required field filled and "tokyo" typed in the search input
 - **WHEN** the user presses Enter in the search input
 - **THEN** no request is sent, the form stays open with its values, and the chosen zone does not change
 
 #### Scenario: web-client/R2-S12 The IANA id is what is sent and stored
-- **GIVEN** each of the four time zone forms
+- **GIVEN** each of the five time zone forms
 - **WHEN** the user finds "Asia/Tokyo" with the search, picks it and submits
 - **THEN** the request's `timeZone` is "Asia/Tokyo", with no name or offset
 - **AND** `/profile`, opened again against the backend after a save, has "Asia/Tokyo" chosen
