@@ -44,7 +44,7 @@ The share copy pre-check still never fails the request: `limitsOf` is not transa
 
 ### A copy without library files (D5)
 
-`fitsQuota` answers true for no sources, before it looks at usage or tier. Without this, a teacher above the quota, a state that only a downgrade or a direct write can reach, would be refused a text-only lesson. `preCopy` already skips empty sources.
+`requireFitsQuota`, the check under the locks, returns at once for no sources, before it looks at usage or tier. Without this, a teacher above the quota, a state that only a downgrade or a direct write can reach, would be refused a text-only lesson. `preCopy` already skips empty sources.
 
 ### Errors, logs, input (D15, D16)
 
