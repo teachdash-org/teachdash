@@ -74,6 +74,9 @@ Decided by the main agent on the engineer's delegation. `[L]` = the engineer mus
   shown or logged.
 - **M20 [R]** Mail or response mode is read from the created entries (`mailedTo` or
   `setPasswordLink`); with no created entry there is no mode sentence.
+- **M21 [R]** One message per line, checked in the order email count, name, duplicate.
+- **M22 [R]** The over-30 message is not counted among the 10.
+- **M23 [R]** With 0 created only the list loads again; earlier messages stay.
 
 ## Research
 
