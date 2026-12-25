@@ -42,8 +42,9 @@ D numbers are those of the proposal's Clarifications, where each is stated in fu
 | D27 | D26 only for the focused element; an exception to D22 | any other list change must not pull focus |
 | D28 | A removed pressed button keeps the D3/D7 target | the new-answer alert must not leave focus on `<body>` |
 | D29 | A removed row without focus or draft goes without a message | nothing of the teacher's is lost |
+| D30 | Any focused row control a re-read removes passes focus on in its row | R10: never `<body>` |
 
-D19 to D29 are decided by the main agent on the engineer's delegation.
+D19 to D30 are decided by the main agent on the engineer's delegation.
 
 ### Loader and writes
 
@@ -101,7 +102,7 @@ These follow from the decisions and the design code's "focus moves to a named ta
 not numbered decisions. Confirmed by D18.
 
 - Every focus move named here or in D3, D5, D7, D10 and D19 after a request happens only when the
-  teacher has not moved focus meanwhile (D22). The exceptions are D27, D28 and D19's move to the
+  teacher has not moved focus meanwhile (D22). The exceptions are D27, D28, D30 and D19's move to the
   `h1`.
 - After a 404 on a write whose re-read failed, the successful "Try again" is read as D10's
   re-read: row gone, the page alert; row there, the generic error.
@@ -112,6 +113,9 @@ not numbered decisions. Confirmed by D18.
   list answer applied by a re-read also clears the pending flag of the section's "Try again".
 - The new-answer alert moves no focus of its own; when a take back or a comment DELETE removes the
   focused pressed button, focus goes to "Mark correct" or "Add comment" (D28).
+- Any other focused control of a row that stays and that a re-read removes passes focus to that
+  row's "Mark correct" (a verdict control), "Add comment" or "Edit comment" (a comment control or a
+  closed editor), else to its `h2` (D30).
 - A successful "Try again" in a row focuses what the action would have focused (D3, D5, D7); after
   `ANSWER_CHANGED`, the row's `h2`.
 - A row stays pending while any re-read it started runs, also the one after `ANSWER_CHANGED` or

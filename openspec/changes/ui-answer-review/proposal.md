@@ -150,6 +150,14 @@ Findings F13 to F16 are fixed as the critique recommends.
 - D29 (F16). A removed row is announced by the page alert only when it had focus or a draft; any
   other removed row disappears without a message.
 
+### Decided by the main agent on the engineer's delegation, after spec critique round 3
+
+- D30 (F17; widens D28). Fixed in the code phase, no follow-up issue; the approved text of R7, R8
+  and R10 already covers it. When a re-read removes any other focused control of a row that stays
+  ("Take back verdict", "Remove comment", an editor that a later read closes), focus goes to that
+  row's remaining control ("Mark correct" for a verdict control; "Add comment" or "Edit comment"
+  for a comment control), else to its `h2`. Proven by runs added to the R7-S13 and R8-S13 tests.
+
 ### Overlap check (2026-12-25)
 
 Open pull requests 1095, 1094, 1093, 1091, 1062 and 1045 touch `web-homework`,
