@@ -23,12 +23,18 @@ import com.teachdash.imports.support.ImportFixtures;
 import com.teachdash.media.domain.MediaFile;
 import com.teachdash.media.domain.MediaService;
 import com.teachdash.support.MediaFixtures;
+import com.teachdash.support.TestPlans;
 
-/** content-import R18-S7 and S8: MediaService.storeBytes, with the media limits of the test profile. */
+/** content-import R18-S7 and S8: MediaService.storeBytes, with the image limit of the test profile and the quota of the test tier. */
 class ImportStoreBytesTest extends ImportCropApiTest {
 
 	@Autowired
 	private MediaService media;
+
+	@Override
+	protected String newTeacherTier() {
+		return TestPlans.QUOTA_5000;
+	}
 
 	@Test
 	@DisplayName("[content-import/R18-S7] Bytes that an upload would refuse are not stored")

@@ -146,6 +146,8 @@ public abstract class ApiTest {
 			jdbc.sql("truncate table " + String.join(", ", tables) + " restart identity cascade")
 					.update();
 		}
+		// plans is not truncated: the test tiers go once no stored plan names them
+		jdbc.sql("delete from plans where code like 'test-%'").update();
 	}
 
 	protected TestClient newClient() {
@@ -209,9 +211,14 @@ public abstract class ApiTest {
 				.update();
 		// a teacher has a stored plan, as one created by the application has
 		if ("TEACHER".equals(role)) {
-			testPlans().set(id, "pro");
+			testPlans().set(id, newTeacherTier());
 		}
 		return id;
+	}
+
+	/** The tier that {@code createUser} puts a new teacher on. */
+	protected String newTeacherTier() {
+		return "pro";
 	}
 
 	protected TestPlans testPlans() {

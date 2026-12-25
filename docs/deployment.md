@@ -23,6 +23,10 @@ prod environments only.
 
 - Nightly `pg_dump` to off-server storage; restore is tested before real users join.
 
+## Media
+
+A teacher's library quota is not a variable: the teacher's plan tier decides it (`free` 1 GB, `standard` 5 GB, `pro` 20 GB). Existing and new teachers are on `pro`, so size the media volume for it, and the admin changes a tier with `PUT /api/admin/teachers/{id}/plan`. No file is deleted because of the quota. `teachdash.media.quota-bytes` (`TEACHDASH_MEDIA_QUOTA_BYTES`) no longer does anything. The student and teacher answer file quotas stay settings.
+
 ## Mail
 
 The backend sends mail as `mail.send` jobs through SMTP. The variables are optional and read from the environment:

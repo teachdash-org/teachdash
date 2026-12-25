@@ -406,7 +406,7 @@ class AnswerFileUploadTest extends MediaApiTest {
 	@Test
 	@DisplayName("[media-files/R4-S5] An answer file at the limit is accepted, one byte over is rejected with the limit, also over the multipart limit, where the path decides the limit reported")
 	void anAnswerFileAtTheLimitIsAcceptedAndOneByteOverIsRejected() {
-		// given the test profile limits (answer file 1000 bytes, student quota 3000, multipart 2500, library audio limit 2000, teacher quota 5000), a logged-in student Anna of teacher A, a logged-in teacher A
+		// given the test profile limits (answer file 1000 bytes, student quota 3000, multipart 2500, library audio limit 2000) and the test tier's teacher quota of 5000, a logged-in student Anna of teacher A, a logged-in teacher A
 		UUID teacherA = teacher("a@example.com");
 		studentOf(teacherA, "Anna", "anna@example.com");
 		TestClient anna = loggedInAs("anna@example.com");

@@ -19,10 +19,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Value;
 
 import com.teachdash.support.ApiTest;
+import com.teachdash.support.TestPlans;
 
 /**
  * Base of the media tests: a temp storage root, the test-profile limits (application-test.properties: image 1000, audio 2000,
- * multipart 2500, quota 5000 bytes) and direct creation of stored files, because the upload endpoint is not available to setup.
+ * multipart 2500 bytes), teachers on a tier with a library quota of 5000 bytes ({@link #newTeacherTier()}) and direct
+ * creation of stored files, because the upload endpoint is not available to setup.
  */
 public abstract class MediaApiTest extends ApiTest {
 
@@ -32,6 +34,11 @@ public abstract class MediaApiTest extends ApiTest {
 
 	@Value("${teachdash.media.dir}")
 	private String mediaDir;
+
+	@Override
+	protected String newTeacherTier() {
+		return TestPlans.QUOTA_5000;
+	}
 
 	@BeforeEach
 	void emptyStorageRoot() throws IOException {

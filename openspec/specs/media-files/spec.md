@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Lets a teacher upload image and audio files to their own library, within per-kind size limits and a quota. The teacher reads them back as the owner, with Range and ETag support. A student entitled through a lesson open to them also reads a file used in that lesson. A student uploads recordings (WebM, MP4) and photos (JPEG, PNG, WebP) as answer files with a size limit and a quota of their own; only the student and their teacher read them.
+Lets a teacher upload image and audio files to their own library, within per-kind size limits and the library quota of the teacher's plan tier. The teacher reads them back as the owner, with Range and ETag support. A student entitled through a lesson open to them also reads a file used in that lesson. A student uploads recordings (WebM, MP4) and photos (JPEG, PNG, WebP) as answer files with a size limit and a quota of their own; only the student and their teacher read them.
 
 ## Requirements
 
@@ -90,10 +90,10 @@ Lets a teacher upload image and audio files to their own library, within per-kin
 - **THEN** the four first responses are 201 with kind "image" and content type "image/webp" and the bytes are stored as uploaded, and the two refused files are 415 `UNSUPPORTED_FILE_TYPE` with the same body as for an unknown type, nothing stored and `usedBytes` unchanged (the sizes of VP8L and VP8X cannot be zero, only the 14-bit fields of VP8 can, and the RIFF size is intentionally not compared with the file size)
 
 ### Requirement: R2 Uploads are limited by size per kind and by a library quota, and the teacher can read the limits
-Limits: image 10 MB, audio 30 MB, quota 1 GB per teacher. Order: type, size, quota. Over a kind's limit or the multipart limit (largest) gives 413 `FILE_TOO_LARGE`; over the quota gives 409 `MEDIA_QUOTA_EXCEEDED`, both with `limitBytes`: a pre-check with no write, then the check under the user row lock after the write, whose bytes are deleted before the 409. Exactly at a limit is accepted. `GET /api/teacher/media/limits` SHALL return limits, types and usage.
+Limits: image 10 MB, audio 30 MB, quota of the teacher's tier (`plans` R8). Order: type, size, quota. Over a kind's or the multipart (largest) limit gives 413 `FILE_TOO_LARGE`; over the quota 409 `MEDIA_QUOTA_EXCEEDED`; both with `limitBytes`. A pre-check makes no write; after the write, a check under the user row lock reads the quota again and deletes the bytes before a 409. Exactly at a limit is accepted. `GET /api/teacher/media/limits` SHALL return limits, types and usage.
 
 #### Scenario: media-files/R2-S1 A file exactly at the limit of its kind is accepted
-- **GIVEN** the test profile limits of design D7 (image 1000 bytes, audio 2000, multipart 2500, quota 5000), a logged-in teacher A, a valid PNG of exactly 1000 bytes and a valid MP3 of exactly 2000 bytes
+- **GIVEN** the test profile limits (image 1000 bytes, audio 2000, multipart 2500) and a test tier with a library quota of 5000 bytes, which every teacher of the R2 scenarios is on (in every spec, a scenario naming a 5000-byte library quota means such a tier), a logged-in teacher A, a valid PNG of exactly 1000 bytes and a valid MP3 of exactly 2000 bytes
 - **WHEN** teacher A uploads each of them
 - **THEN** both responses are 201 with `sizeBytes` 1000 and 2000, and both files are stored
 
@@ -125,7 +125,7 @@ Limits: image 10 MB, audio 30 MB, quota 1 GB per teacher. Order: type, size, quo
 #### Scenario: media-files/R2-S7 A teacher reads the limits and the usage
 - **GIVEN** a logged-in teacher A with one PNG of 1000 bytes and one MP3 of 2000 bytes, and teacher B with one PNG of 500 bytes
 - **WHEN** teacher A requests `GET /api/teacher/media/limits`
-- **THEN** the response is 200 with exactly `{"image": {"maxBytes": 1000, "types": ["image/jpeg", "image/png", "image/webp", "image/gif"]}, "audio": {"maxBytes": 2000, "types": ["audio/mpeg", "audio/mp4"]}, "usedBytes": 3000, "quotaBytes": 5000}` (teacher B's file is not counted); the values of the production properties are 10485760, 31457280 and 1073741824
+- **THEN** the response is 200 with exactly `{"image": {"maxBytes": 1000, "types": ["image/jpeg", "image/png", "image/webp", "image/gif"]}, "audio": {"maxBytes": 2000, "types": ["audio/mpeg", "audio/mp4"]}, "usedBytes": 3000, "quotaBytes": 5000}` (teacher B's file is not counted); the values of the production properties are 10485760 and 31457280, and the seeded `free` tier's quota is 1073741824
 
 #### Scenario: media-files/R2-S8 Only a teacher can read the limits
 - **GIVEN** a client with no session, a logged-in admin and a logged-in student

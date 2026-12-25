@@ -28,6 +28,7 @@ import com.teachdash.accounts.persistence.UserRepository;
 import com.teachdash.common.ApiException;
 import com.teachdash.common.UploadLimit;
 import com.teachdash.media.persistence.MediaFileRepository;
+import com.teachdash.plans.domain.PlanService;
 
 @Service
 public class MediaService implements UploadLimit {
@@ -45,12 +46,12 @@ public class MediaService implements UploadLimit {
 	private final MediaSniffer sniffer;
 	private final AnswerFileSniffer answerSniffer;
 	private final AnswerMediaService answerMedia;
+	private final PlanService plans;
 	private final FileStorage storage;
 	private final Clock clock;
 	private final TransactionTemplate transaction;
 	private final long imageMaxBytes;
 	private final long audioMaxBytes;
-	private final long quotaBytes;
 	private final long answerMaxBytes;
 	private final long studentQuotaBytes;
 	private final long teacherAnswerQuotaBytes;
@@ -63,12 +64,12 @@ public class MediaService implements UploadLimit {
 			MediaSniffer sniffer,
 			AnswerFileSniffer answerSniffer,
 			AnswerMediaService answerMedia,
+			PlanService plans,
 			FileStorage storage,
 			Clock clock,
 			PlatformTransactionManager transactionManager,
 			@Value("${teachdash.media.image-max-bytes}") long imageMaxBytes,
 			@Value("${teachdash.media.audio-max-bytes}") long audioMaxBytes,
-			@Value("${teachdash.media.quota-bytes}") long quotaBytes,
 			@Value("${teachdash.media.answer-max-bytes}") long answerMaxBytes,
 			@Value("${teachdash.media.student-quota-bytes}") long studentQuotaBytes,
 			@Value("${teachdash.media.teacher-answer-quota-bytes}") long teacherAnswerQuotaBytes,
@@ -79,12 +80,12 @@ public class MediaService implements UploadLimit {
 		this.sniffer = sniffer;
 		this.answerSniffer = answerSniffer;
 		this.answerMedia = answerMedia;
+		this.plans = plans;
 		this.storage = storage;
 		this.clock = clock;
 		this.transaction = new TransactionTemplate(transactionManager);
 		this.imageMaxBytes = imageMaxBytes;
 		this.audioMaxBytes = audioMaxBytes;
-		this.quotaBytes = quotaBytes;
 		this.answerMaxBytes = answerMaxBytes;
 		this.studentQuotaBytes = studentQuotaBytes;
 		this.teacherAnswerQuotaBytes = teacherAnswerQuotaBytes;
@@ -142,6 +143,7 @@ public class MediaService implements UploadLimit {
 			throw ApiException.fileTooLarge(maxBytes);
 		}
 		// Not locked: only rejects early, with no write; the locked check below is the authority.
+		long quotaBytes = plans.limitsOf(teacherId).mediaQuotaBytes();
 		if (files.usedBytes(teacherId) + size > quotaBytes) {
 			throw ApiException.mediaQuotaExceeded(quotaBytes);
 		}
@@ -283,7 +285,7 @@ public class MediaService implements UploadLimit {
 				new KindLimit(imageMaxBytes, List.of("image/jpeg", "image/png", "image/webp", "image/gif")),
 				new KindLimit(audioMaxBytes, List.of("audio/mpeg", "audio/mp4")),
 				files.usedBytes(teacherId),
-				quotaBytes);
+				plans.limitsOf(teacherId).mediaQuotaBytes());
 	}
 
 	/** The file for its owner teacher, an entitled student or a teacher holding a live share link grant that covers it, or an admin for a library file that an item of its own teacher's lesson uses; any other user gets the same 404 as for an unknown id. */
@@ -336,6 +338,8 @@ public class MediaService implements UploadLimit {
 		// The row lock serialises the quota check and the insert of one teacher's parallel uploads.
 		users.findActiveByIdForUpdate(media.teacherId())
 				.orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED"));
+		// Read after the lock: a tier changed while this waited for it, or since the pre-check, counts.
+		long quotaBytes = plans.limitsOf(media.teacherId()).mediaQuotaBytes();
 		if (files.usedBytes(media.teacherId()) + media.sizeBytes() > quotaBytes) {
 			throw ApiException.mediaQuotaExceeded(quotaBytes);
 		}

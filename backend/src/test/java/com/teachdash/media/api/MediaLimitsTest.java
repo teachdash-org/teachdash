@@ -26,7 +26,7 @@ import com.teachdash.support.TestClient;
 
 import io.restassured.response.Response;
 
-/** media-files R2: size per kind, quota, limits endpoint (R2-S1 to R2-S9). Limits are those of application-test.properties. */
+/** media-files R2: size per kind, quota, limits endpoint (R2-S1 to R2-S9). The size limits are those of application-test.properties, the quota that of the test tier. */
 class MediaLimitsTest extends MediaApiTest {
 
 	private static final String UPLOAD = "/api/teacher/media";
@@ -212,7 +212,9 @@ class MediaLimitsTest extends MediaApiTest {
 		Properties production = productionProperties();
 		assertEquals("10485760", production.getProperty("teachdash.media.image-max-bytes"));
 		assertEquals("31457280", production.getProperty("teachdash.media.audio-max-bytes"));
-		assertEquals("1073741824", production.getProperty("teachdash.media.quota-bytes"));
+		assertEquals(1073741824L, jdbc.sql("select media_quota_bytes from plans where code = 'free'")
+				.query(Long.class)
+				.single());
 	}
 
 	/** The main application.properties, not the test profile's. */

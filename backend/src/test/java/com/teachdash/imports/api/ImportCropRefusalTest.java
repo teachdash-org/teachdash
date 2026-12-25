@@ -16,6 +16,7 @@ import com.teachdash.imports.support.CropFixtures;
 import com.teachdash.imports.support.ImportCropApiTest;
 import com.teachdash.imports.support.ImportFixtures;
 import com.teachdash.support.TestClient;
+import com.teachdash.support.TestPlans;
 
 import io.restassured.response.Response;
 
@@ -23,6 +24,11 @@ import io.restassured.response.Response;
 class ImportCropRefusalTest extends ImportCropApiTest {
 
 	private static final String VALID = rect("0", "0", "0.5", "0.5");
+
+	@Override
+	protected String newTeacherTier() {
+		return TestPlans.QUOTA_5000;
+	}
 
 	@Test
 	@DisplayName("[content-import/R17-S5] A body that is missing, mistyped or out of range is refused and names the field")
