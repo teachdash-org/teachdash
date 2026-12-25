@@ -150,6 +150,9 @@ function Results({
               marks={entry.marks}
               acceptedAnswers={entry.acceptedAnswers}
               lang={lang}
+              attempts={entry.attempts}
+              maxAttempts={entry.maxAttempts}
+              teacherOnly={entry.teacherOnly}
             />
           ))
         : null}

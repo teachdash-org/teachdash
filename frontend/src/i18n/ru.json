@@ -2059,6 +2059,7 @@
     "actionFor": "Результаты: {{title}}",
     "title": "Результаты: {{lesson}}",
     "titleFallback": "Результаты",
+    "attempts": "Попытки: {{used, number}} из {{max, number}}",
     "back": "Назад: {{name}}",
     "backFallback": "Назад: Уроки",
     "empty": "Ответов пока нет.",
