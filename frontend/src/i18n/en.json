@@ -343,7 +343,7 @@
     "deleteBody": "The word is removed from the student's dictionary. This cannot be undone.",
     "added": "“{{word}}” added to {{name}}'s dictionary. You can find it under “Other words”.",
     "errors": {
-      "duplicate": "This student already has this word. It may belong to a course you don't teach, so it is not listed here.",
+      "duplicate": "This student already has this word. If you don't see it in the list, it may belong to a course you don't teach.",
       "full": "The student's dictionary is full. Words need to be deleted before new ones can be added."
     }
   },

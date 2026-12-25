@@ -173,6 +173,14 @@ test('[web-vocabulary/R4-S19] The page fits a phone screen', async ({
     ]) {
       await expectWhole(page.getByText(label, { exact: true }), label)
     }
+    // the longest badge, on both of its rows, and the progress marker
+    for (const badge of await page
+      .getByText(copy.teacherVocabulary.addedByStudent, { exact: true })
+      .all()) {
+      await expectWhole(badge, copy.teacherVocabulary.addedByStudent)
+    }
+    const progress = copy.vocabulary.learnedProgress.replace('{{n}}', '2')
+    await expectWhole(page.getByText(progress), progress)
     for (const { texts } of rows) {
       const item = page.getByRole('row').filter({ hasText: texts[0] })
       for (const text of texts) {

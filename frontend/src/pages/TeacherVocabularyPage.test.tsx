@@ -270,6 +270,11 @@ const alerts = () =>
   screen.queryAllByRole('alert').map((alert) => alert.textContent)
 const tryAgain = () => screen.getByRole('button', { name: en.ui.tryAgain })
 const languageLine = () => main().textContent!.match(/Translations are in \w+/)
+// The blank lines, hidden from assistive technology, that hold a line's place.
+const heldLines = () =>
+  [...main().querySelectorAll('[aria-hidden="true"] > p')].filter(
+    (line) => line.textContent === '\u00a0',
+  )
 
 test('[web-vocabulary/R4-S1] Only a teacher reaches the page', async () => {
   for (const [role, landing] of [
@@ -492,6 +497,18 @@ test("[web-vocabulary/R4-S5] The student's name in the title", async () => {
     await title('Dictionary for Anna Smith')
     run.unmount()
   }
+
+  // and with only the courses read held
+  fetchMock.mockReset()
+  const read = held()
+  backend({ '7': { courses: () => read.then(() => courses()) } })
+  open()
+  await title('Dictionary')
+  await act(async () => {})
+  expect(reads('7')).toHaveLength(1)
+  expect(h1().textContent).toBe('Dictionary')
+  await read.release()
+  await title('Dictionary for Anna Smith')
 })
 
 test('[web-vocabulary/R4-S6] The way back to Students', async () => {
@@ -520,15 +537,21 @@ test('[web-vocabulary/R4-S6] The way back to Students', async () => {
 })
 
 test('[web-vocabulary/R4-S7] The translation language is named', async () => {
-  for (const [code, name] of [
-    ['ru', 'Russian'],
-    ['en', 'English'],
+  for (const [code, name, slow] of [
+    ['ru', 'Russian', 'courses'],
+    ['en', 'English', 'courses'],
+    ['ru', 'Russian', 'student'],
   ]) {
     // given
     const read = held()
     backend({
       '7': {
-        courses: () => read.then(() => courses(code)),
+        courses: () =>
+          slow === 'courses' ? read.then(() => courses(code)) : courses(code),
+        read: () =>
+          slow === 'student'
+            ? read.then(() => Response.json(student('7')))
+            : Response.json(student('7')),
         list: searchable(entries(1)),
       },
     })
@@ -539,15 +562,29 @@ test('[web-vocabulary/R4-S7] The translation language is named', async () => {
 
     // then
     expect(languageLine()).toBeNull()
+    expect(heldLines(), slow).toHaveLength(1)
     await read.release()
     const line = await screen.findByText(
       `Translations are in ${name}, the student's native language.`,
     )
     expect(line.tagName).toBe('P')
     expect(line.className).not.toMatch(/strong|body/)
+    expect(heldLines()).toHaveLength(0)
     view.unmount()
     fetchMock.mockReset()
   }
+
+  // and a read that brings no language holds nothing after it
+  backend({
+    '7': {
+      courses: () => Response.json({ courses: [] }),
+      list: searchable(entries(1)),
+    },
+  })
+  open()
+  await screen.findByText(NO_COURSE.en)
+  expect(languageLine()).toBeNull()
+  expect(heldLines()).toHaveLength(0)
 })
 
 test('[web-vocabulary/R4-S8] Search is kept in the URL and announced', async () => {
@@ -714,18 +751,32 @@ test('[web-vocabulary/R4-S11] Loading', async () => {
   expect(addButton().disabled).toBe(true)
   expect(addButton().getAttribute('aria-describedby')).toBeNull()
   expect(languageLine()).toBeNull()
+  expect(heldLines()).toHaveLength(1)
   expect(tables()).toHaveLength(0)
   expect(pagers()).toHaveLength(0)
   expect(main().textContent).not.toContain('No words')
+
+  // and the student's own page holds no such line
+  cleanup()
+  fetchMock.mockReset()
+  backend({}, 'STUDENT')
+  const role = fetchMock.getMockImplementation()!
+  fetchMock.mockImplementation((url: string, init?: RequestInit) =>
+    url.startsWith('/api/student/') ? never() : role(url, init),
+  )
+  open('/student/vocabulary')
+  await screen.findByText(en.ui.loading)
+  expect(heldLines()).toHaveLength(0)
 })
 
 test('[web-vocabulary/R4-S12] An empty dictionary', async () => {
-  for (const [read, name] of [
-    [undefined, 'Anna Smith'],
-    [serverError, 'the student'],
+  for (const [read, coursesRead, name] of [
+    [undefined, undefined, 'Anna Smith'],
+    [serverError, undefined, 'the student'],
+    [undefined, serverError, 'the student'],
   ] as const) {
     // given
-    backend({ '7': { read } })
+    backend({ '7': { read, courses: coursesRead } })
 
     // when
     const view = open()
@@ -740,6 +791,7 @@ test('[web-vocabulary/R4-S12] An empty dictionary', async () => {
     expect(addButton()).toBeTruthy()
     expect(tables()).toHaveLength(0)
     expect(pagers()).toHaveLength(0)
+    expect(heldLines()).toHaveLength(0)
     view.unmount()
     fetchMock.mockReset()
   }
@@ -1344,6 +1396,12 @@ test('[web-vocabulary/R5-S3] The courses or the student fail to load', async () 
       expect(alerts()).toEqual([COURSES_FAILED])
       expect(tryAgain()).toBe(button)
       expect(addButton().disabled).toBe(true)
+      // and the button takes the next press
+      await waitFor(() =>
+        expect(button.getAttribute('aria-disabled')).toBeNull(),
+      )
+      press(button)
+      await waitFor(() => expect(courseReads()).toBe(3))
     } else {
       await waitFor(() => expect(alerts(), run).toEqual([]))
       expect(addButton().disabled, run).toBe(run === 'none')
@@ -1656,11 +1714,11 @@ test('[web-vocabulary/R5-S9] A duplicate says what the teacher cannot see', asyn
   for (const [language, message] of [
     [
       'en',
-      "This student already has this word. It may belong to a course you don't teach, so it is not listed here.",
+      "This student already has this word. If you don't see it in the list, it may belong to a course you don't teach.",
     ],
     [
       'ru',
-      'У ученика уже есть это слово. Возможно, оно относится к курсу, который ведёте не вы, поэтому здесь его нет.',
+      'У ученика уже есть это слово. Если его нет в списке, возможно, оно относится к курсу, который ведёте не вы.',
     ],
   ] as const) {
     for (const dialogKind of ['add', 'edit'] as const) {

@@ -117,6 +117,7 @@ function StudentDictionary({ studentId }: { studentId: string }) {
         parent: t('rail.students'),
       }}
       notFound={<StudentNotFound />}
+      holdLead
     />
   )
 }

@@ -55,11 +55,6 @@ function toStudent(raw: unknown): Student {
   }
 }
 
-// The teacher's own students, in the backend's order.
-export async function listStudents(signal?: AbortSignal): Promise<Student[]> {
-  return fetchAllPages('teacher/students', toStudent, signal)
-}
-
 // One own student; 404 means the id is not in the teacher's list.
 export async function getStudent(
   id: string,
@@ -74,6 +69,11 @@ export async function getStudent(
     throw new Error('Response is not a student')
   }
   return { ...student, active }
+}
+
+// The teacher's own students, in the backend's order.
+export async function listStudents(signal?: AbortSignal): Promise<Student[]> {
+  return fetchAllPages('teacher/students', toStudent, signal)
 }
 
 function optionalString(body: unknown, key: string): string | undefined {

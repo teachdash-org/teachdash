@@ -80,6 +80,7 @@ export function VocabularyScreen({
   back,
   extra,
   notFound,
+  holdLead,
 }: {
   // `api` and `loadCourses` must keep their identity across renders.
   api: VocabularyApi
@@ -100,6 +101,9 @@ export function VocabularyScreen({
   }) => { action: ReactNode; hint: ReactNode }
   // Replaces the page when a read answers 404; without it a 404 is a failed read.
   notFound?: ReactNode
+  // Keeps one blank line for the lead until the courses read ends, so the page under it
+  // does not move when the line comes.
+  holdLead?: boolean
 }) {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
@@ -296,7 +300,13 @@ export function VocabularyScreen({
       />
       <PageContent ref={content}>
         <FrameBanner />
-        {texts.lead ? <Text>{texts.lead}</Text> : null}
+        {texts.lead ? (
+          <Text>{texts.lead}</Text>
+        ) : holdLead && courses.offered === undefined && !courses.failed ? (
+          <div aria-hidden="true">
+            <Text>{'\u00a0'}</Text>
+          </div>
+        ) : null}
         <StatusMessage tone="success">
           {message && !message.gone ? message.text : undefined}
         </StatusMessage>
