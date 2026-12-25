@@ -30,7 +30,7 @@ Frontend only: no "Failing tests" section and no test review. Tests and code are
 
 ## 5. Shots and live check
 
-- [ ] 5.1 Take the final shots of design.md "Shot list" (desktop, 360 px and `ru` crops) into `frontend/screenshots/ui-mail-links-students/`.
+- [x] 5.1 Take the final shots of design.md "Shot list" (desktop, 360 px and `ru` crops) into `frontend/screenshots/ui-mail-links-students/`.
 - [ ] 5.2 The engineer does the live-check items of design.md "UI design".
 
 ## Workflow follow-up
