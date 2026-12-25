@@ -181,6 +181,10 @@ Findings F13 to F16 are fixed as the critique recommends.
   line and attempts line of R15 stand above the answer, the review controls below it. R5 and R6
   are unchanged on `main`; no open pull request modifies them.
 
+- D37. After the merge, main's `e2e/studentResultsAttempts.spec.ts` R15-S1 expects "Add comment" at
+  the end of the "Cats" entry, because R15-S1 says the rows are those of R6-S1 and this change's
+  R6-S1 adds that button. No assertion is removed; R15 and R16 are not modified.
+
 ### Overlap check (2026-12-25)
 
 Open pull requests 1095, 1094, 1093, 1091, 1062 and 1045 touch `web-homework`,
