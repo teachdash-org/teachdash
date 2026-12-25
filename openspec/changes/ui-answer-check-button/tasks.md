@@ -18,7 +18,7 @@ Run rules for every task that runs tests: every Vitest run sets `VITEST_MAX_WORK
 - [ ] 2.1 `ui/AnswerFrame.tsx`: the checked pair (stored entry, or the sent value with the partial result, not `itemChanged`), the derived right state, no button and no actions wrapper when right and idle with no banner or unit errors, and the early return in `submit()`. Keep the edits small (#1103).
 - [ ] 2.2 `ui/AnswerFrame.tsx` and its CSS: the `previousResult` line first in the result block when the current answer differs from the checked one and `itemChanged` is not true; the focusable wrapper of the result line; one focus function for the send and retry effects.
 - [ ] 2.3 Playwright, new `e2e/answerButton.spec.ts`: web-student-content/R4-S21, R4-S22, R4-S23, R4-S24, R4-S25, R4-S26, R4-S27, R4-S28 and R5-S11; answer and upload responses may be stubbed.
-- [ ] 2.4 Extend the existing tests of the changed scenarios: R4-S9 (its three runs), R4-S15 and R4-S19 (the right-answer run), R5-S1, R5-S6, R8-S1 and R8-S4 (an item answered right).
+- [ ] 2.4 Extend the existing tests of the changed scenarios: R4-S9 (its three runs, and focus moved to an input during the retry), R4-S15 and R4-S19 (the right-answer run), R5-S1, R5-S6, R8-S1 and R8-S4 (an item answered right).
 - [ ] 2.5 Run lint, format check, the full unit tests under the unit lock, build, targeted Playwright of `answerButton.spec.ts`, `studentLesson.spec.ts`, `answerResultLayout.spec.ts`, `studentVerdict.spec.ts`, the `*Answer.spec.ts` files, `itemPhotoAnswer.spec.ts` and `itemVoiceRecording.spec.ts`, and `scripts/check-scenario-coverage.sh`.
 
 ## 3. After the last slice
