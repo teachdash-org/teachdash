@@ -21,6 +21,7 @@ const BUSY_KEYS = [
   'homeworkPage.sending',
   'header.loggingOut',
   'mailedLink.sending',
+  'vocabulary.import.submitting',
 ]
 
 const enLeaves = new Map(leaves(en))

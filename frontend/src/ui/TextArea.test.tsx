@@ -196,3 +196,28 @@ test('[web-item-free-text/R5-S6] An error that is a counter has tabular figures,
     /\.limits\s*\{[^}]*font-variant-numeric:\s*tabular-nums;[^}]*\}/,
   )
 })
+
+test('spellCheck turns the spelling check off, and a hint may hold parts in other languages', () => {
+  const { rerender } = render(
+    <TextArea label="Text" value="" onChange={() => {}} />,
+  )
+  const field = screen.getByRole('textbox', { name: 'Text' })
+  expect(field.hasAttribute('spellcheck')).toBe(false)
+  rerender(
+    <TextArea
+      label="Text"
+      value=""
+      spellCheck={false}
+      hint={
+        <>
+          For example <span lang="fr">pomme</span>
+        </>
+      }
+      onChange={() => {}}
+    />,
+  )
+  expect(field.getAttribute('spellcheck')).toBe('false')
+  const part = screen.getByText('pomme')
+  expect(part.getAttribute('lang')).toBe('fr')
+  expect(field.getAttribute('aria-describedby')).toBe(part.parentElement!.id)
+})

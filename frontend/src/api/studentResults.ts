@@ -9,11 +9,21 @@ export type StudentResult = {
   answer: unknown
   marks: unknown
   acceptedAnswers: unknown
+  attempts: number | null
+  maxAttempts: number | null
+  teacherOnly: boolean
   item: { type: string; title: string | null; payload: unknown }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
+}
+
+// A count the server sends: a positive integer, else nothing is shown.
+function toCount(value: unknown): number | null {
+  return typeof value === 'number' && Number.isInteger(value) && value > 0
+    ? value
+    : null
 }
 
 function toResult(raw: unknown): StudentResult {
@@ -25,6 +35,9 @@ function toResult(raw: unknown): StudentResult {
     answer: entry.answer,
     marks: entry.marks,
     acceptedAnswers: entry.acceptedAnswers,
+    attempts: toCount(entry.attempts),
+    maxAttempts: toCount(entry.maxAttempts),
+    teacherOnly: entry.teacherOnly === true,
     item: {
       type: typeof item.type === 'string' ? item.type : '',
       title: typeof item.title === 'string' ? item.title : null,

@@ -102,6 +102,13 @@ function StudentDictionary({ studentId }: { studentId: string }) {
             DUPLICATE_ENTRY: t('teacherVocabulary.errors.duplicate'),
             VOCABULARY_LIMIT_REACHED: t('teacherVocabulary.errors.full'),
           },
+          importTexts: {
+            added: (count) =>
+              t('teacherVocabulary.import.added', { count, name }),
+            skipped: (count) =>
+              t('teacherVocabulary.import.skipped', { count }),
+            full: t('teacherVocabulary.import.full'),
+          },
         }
       }}
       addedByLabel={(addedBy) =>
