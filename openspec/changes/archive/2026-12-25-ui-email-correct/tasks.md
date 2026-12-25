@@ -44,5 +44,5 @@ Frontend only: no "Failing tests" section and no test review. Tests and code are
 
 ## Workflow follow-up
 
-- [ ] 7.1 Code review gate (slice review and whole-PR review), then archive in the same PR and sync the specs.
-- [ ] 7.2 Mark the PR ready for the final code owner review.
+- [x] 7.1 Code review gate (slice review and whole-PR review), then archive in the same PR and sync the specs.
+- [x] 7.2 Mark the PR ready for the final code owner review.
