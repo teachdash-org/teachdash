@@ -41,7 +41,7 @@ Frontend only: no "Failing tests" section and no test review. Each group lands i
 
 ## 5. After the last slice
 
-- [ ] 5.1 Apply the merge rule of "Run rules". If a MODIFIED requirement of this change (R1 or R3 of `web-item-label-pictures`) changed on `main` meanwhile, return it with the requirement named (the spec writer copies it again).
+- [x] 5.1 Apply the merge rule of "Run rules". If a MODIFIED requirement of this change (R1 or R3 of `web-item-label-pictures`) changed on `main` meanwhile, return it with the requirement named (the spec writer copies it again).
 - [ ] 5.2 The `test-runner` role runs the full suite on all 3 projects (`desktop-chromium`, `phone-chrome`, `phone-safari`) under the lock of "Run rules"; fix what fails. A fresh `reviewer` checks the diff of the two edited existing tests against their scenarios (D1).
 - [ ] 5.3 Capture the final shots of design.md "Shot list" (1280x800) by `.agents/zshots.md`, every state of the tables once (including L5, `drag-held.png`, and `type-pick-held.png`), "Send" by keyboard where the shot shows a focus ring.
 - [ ] 5.4 Write the live-check content of design.md "Live-check items" (LC1 to LC8) for the PR block.
