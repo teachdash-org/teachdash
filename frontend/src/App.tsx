@@ -1,6 +1,6 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Route, Routes } from 'react-router'
+import { Route, Routes, useLocation } from 'react-router'
 import { AuthProvider } from './auth/AuthProvider'
 import {
   AnonymousOnly,
@@ -15,6 +15,7 @@ import { AdminTeachersPage } from './pages/AdminTeachersPage'
 import { CabinetPage } from './pages/CabinetPage'
 import { CoursePage } from './pages/CoursePage'
 import { CoursesPage } from './pages/CoursesPage'
+import { ForgotPasswordPage } from './pages/ForgotPasswordPage'
 import { JoinPage } from './pages/JoinPage'
 import { LessonPage } from './pages/LessonPage'
 import { LessonPreviewPage } from './pages/LessonPreviewPage'
@@ -41,6 +42,16 @@ export function App() {
     document.title = t('app.name')
   }, [t])
 
+  // Whether the app has navigated since it loaded, so that a page can tell an in-app
+  // entry, Back included, from a first load or a reload. Set while rendering: a page's
+  // effects run before the App's.
+  const { key } = useLocation()
+  const [firstKey] = useState(key)
+  const [navigated, setNavigated] = useState(false)
+  if (!navigated && key !== firstKey) {
+    setNavigated(true)
+  }
+
   return (
     <AuthProvider>
       <Routes>
@@ -51,6 +62,14 @@ export function App() {
             element={
               <AnonymousOnly>
                 <LoginPage />
+              </AnonymousOnly>
+            }
+          />
+          <Route
+            path="/forgot-password"
+            element={
+              <AnonymousOnly>
+                <ForgotPasswordPage focusOnArrival={navigated} />
               </AnonymousOnly>
             }
           />

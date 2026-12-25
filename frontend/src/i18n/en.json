@@ -112,7 +112,8 @@
     "password": "Password",
     "submit": "Sign in",
     "submitting": "Signing in…",
-    "linkHint": "No password, or forgot it? Ask your teacher or administrator for a new link.",
+    "forgotPassword": "Forgot password?",
+    "linkHint": "Use “Forgot password?” to get a link by email. If the email does not arrive, ask your teacher or administrator for a new link.",
     "sessionEnded": "Your session has ended. Please sign in again.",
     "unreachable": "The server cannot be reached."
   },
@@ -137,6 +138,14 @@
     "mismatch": "The passwords do not match.",
     "tooShort": "The password must be at least 8 characters.",
     "tooLong": "The password is too long (at most 72 bytes)."
+  },
+  "forgotPassword": {
+    "title": "Reset your password",
+    "intro": "Enter your account email to get a link for a new password.",
+    "submit": "Send link",
+    "submitting": "Sending…",
+    "sent": "If this address has an account, a link is on its way.",
+    "sentTo": "Address: {{email}}"
   },
   "setPassword": {
     "title": "Set your password",

@@ -401,13 +401,15 @@ test('[web-client/R27-S9] The full-width variant is for the lone submit on phone
     /@media \(max-width: 63\.999rem\) \{ \.fullWidth \{ width: 100%; \} \}/,
   )
 
-  // and only the submit buttons of the login, set-password and join pages use it
+  // and only the submit buttons of the login, set-password, join and forgot-password pages
+  // use it
   const users = nonTestSources
     .filter((file) => file.endsWith('.tsx'))
     .filter((file) => /<Button[^>]*\bfullWidth\b/s.test(read(file)))
     .map((file) => file.slice(srcDir.length + 1))
     .sort()
   expect(users).toEqual([
+    'pages/ForgotPasswordPage.tsx',
     'pages/JoinPage.tsx',
     'pages/LoginPage.tsx',
     'pages/SetPasswordPage.tsx',
@@ -423,6 +425,7 @@ test('[web-client/R27-S9] The full-width variant is for the lone submit on phone
     ]),
   )
   expect(uses).toEqual({
+    'pages/ForgotPasswordPage.tsx': 1,
     'pages/JoinPage.tsx': 3,
     'pages/LoginPage.tsx': 1,
     'pages/SetPasswordPage.tsx': 1,

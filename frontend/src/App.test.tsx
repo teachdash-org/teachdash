@@ -689,6 +689,10 @@ test('[web-auth/R1-S5] Page explains how to get a link', async () => {
   const hint = await screen.findByText(en.login.linkHint)
   expect(hint.textContent).toMatch(/ask your teacher or administrator/i)
   expect(hint.textContent).toMatch(/link/i)
+  expect(hint.textContent).toContain('Forgot password?')
+  expect(hint.textContent).toMatch(
+    /if the email does not arrive, ask your teacher or administrator/i,
+  )
 })
 
 test('[web-auth/R1-S6] Network error or rejected CSRF check', async () => {
