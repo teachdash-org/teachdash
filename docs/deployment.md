@@ -78,9 +78,10 @@ Features call the model only through the metered client, which limits the tokens
 
 | Variable | Meaning |
 | --- | --- |
-| `LLM_DAILY_TOKENS_TEACHER` | Tokens a teacher may use per day. Unset or empty means 200000. |
 | `LLM_DAILY_TOKENS_STUDENT` | Tokens a student may use per day. Unset or empty means 100000. |
 | `LLM_GLOBAL_DAILY_TOKENS` | Cap for all users together per day. Unset or empty means 10000000. |
+
+A teacher's daily token limit is not a variable: the teacher's plan tier decides it (`free` 200000, `standard` 500000, `pro` 2000000). Existing and new teachers are on `pro`, and the admin changes a tier with `PUT /api/admin/teachers/{id}/plan`. No tier blocks a teacher completely; deactivate the teacher for that. `LLM_DAILY_TOKENS_TEACHER` no longer does anything.
 
 A value of 0 refuses every call under that limit; a negative value stops the backend at start. A user at or over their limit gets 429 `LLM_LIMIT_REACHED` with `Retry-After` (seconds to UTC midnight). When all users together are at or over the cap, a call gets 503 `LLM_BUDGET_EXHAUSTED`. The admin has no user limit, but their tokens count towards the cap and the cap applies to them. Calls already running are not stopped, so a day can end slightly above a limit.
 

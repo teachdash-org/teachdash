@@ -39,7 +39,6 @@ services:
       LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_MAX_TOKENS_FIELD: ${LLM_MAX_TOKENS_FIELD:-max_tokens}
       # Optional daily token limits; empty means the backend's defaults (docs/deployment.md, LLM)
-      LLM_DAILY_TOKENS_TEACHER: ${LLM_DAILY_TOKENS_TEACHER:-}
       LLM_DAILY_TOKENS_STUDENT: ${LLM_DAILY_TOKENS_STUDENT:-}
       LLM_GLOBAL_DAILY_TOKENS: ${LLM_GLOBAL_DAILY_TOKENS:-}
     volumes:

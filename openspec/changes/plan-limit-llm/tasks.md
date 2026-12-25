@@ -25,7 +25,7 @@ Test paths are under `backend/src/test/java/com/teachdash/`.
 
 ## 4. Config and docs
 
-- [ ] 4.1 Remove `LLM_DAILY_TOKENS_TEACHER` from `.env.example` (comment included) and `infra/docker-compose.yml`, and in `docs/deployment.md` replace its row with the text of design.md "Configuration and docs" (tier values, `pro` for all teachers, the `PUT` that changes a tier, no tier blocks, the variable does nothing); verify that a search for the name finds only the docs sentence and the R5-S9 test
+- [x] 4.1 Remove `LLM_DAILY_TOKENS_TEACHER` from `.env.example` (comment included) and `infra/docker-compose.yml`, and in `docs/deployment.md` replace its row with the text of design.md "Configuration and docs" (tier values, `pro` for all teachers, the `PUT` that changes a tier, no tier blocks, the variable does nothing); verify that a search for the name finds only the docs sentence and the R5-S9 test
 
 ## 5. Final checks
 
