@@ -13,6 +13,7 @@ import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.core.env.PropertySource;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.teachdash.accounts.api.dto.ChangePasswordRequest;
 import com.teachdash.accounts.api.dto.CreateTeacherRequest;
@@ -92,6 +93,7 @@ public class AdminBootstrap implements ApplicationRunner {
 	}
 
 	@Override
+	@Transactional
 	public void run(ApplicationArguments args) {
 		if (users.existsByRole(Role.ADMIN)) {
 			return;
@@ -106,7 +108,7 @@ public class AdminBootstrap implements ApplicationRunner {
 			log.warn("No admin exists but ADMIN_EMAIL belongs to another account; admin not created");
 			return;
 		}
-		users.save(User.create(
+		User admin = users.save(User.create(
 				email.strip(),
 				name.strip(),
 				Role.ADMIN,
@@ -114,6 +116,7 @@ public class AdminBootstrap implements ApplicationRunner {
 				"UTC",
 				null,
 				clock.instant()));
+		users.markEmailVerified(admin.getId(), admin.getCreatedAt());
 		log.info("Admin created");
 	}
 

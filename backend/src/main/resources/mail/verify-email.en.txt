@@ -1,0 +1,8 @@
+Confirm your TeachDash registration
+Hello,
+
+This address was used to register on TeachDash. Open this link to create your account:
+
+{link}
+
+The link can be used once and is valid for 7 days. If you did not ask for this, ignore this mail: no account will be created.

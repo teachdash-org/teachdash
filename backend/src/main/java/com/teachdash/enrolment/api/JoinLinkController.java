@@ -12,8 +12,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.teachdash.accounts.api.SessionStarter;
-import com.teachdash.accounts.domain.User;
 import com.teachdash.common.ApiException;
 import com.teachdash.enrolment.api.dto.JoinLinkJoinRequest;
 import com.teachdash.enrolment.api.dto.JoinLinkTokenRequest;
@@ -23,22 +21,18 @@ import com.teachdash.enrolment.api.dto.JoinedStudentResponse;
 import com.teachdash.enrolment.api.dto.JoinedVisitorResponse;
 import com.teachdash.enrolment.domain.JoinLinkService;
 
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
 
-/** Check order: role 403, validation 400, link 410, email 409. */
+/** Check order: role 403, validation 400, link 410, email 409, then in smtp mode 422 and 429. */
 @RestController
 class JoinLinkController {
 
 	private final JoinLinkService service;
-	private final SessionStarter sessionStarter;
 	private final Validator validator;
 
-	JoinLinkController(JoinLinkService service, SessionStarter sessionStarter, Validator validator) {
+	JoinLinkController(JoinLinkService service, Validator validator) {
 		this.service = service;
-		this.sessionStarter = sessionStarter;
 		this.validator = validator;
 	}
 
@@ -52,9 +46,7 @@ class JoinLinkController {
 	@PostMapping("/api/join-links/join")
 	ResponseEntity<Object> join(
 			@RequestBody JoinLinkJoinRequest request,
-			Authentication authentication,
-			HttpServletRequest httpRequest,
-			HttpServletResponse httpResponse) {
+			Authentication authentication) {
 		rejectTeacherAndAdmin(authentication);
 		if (hasRole(authentication, "ROLE_STUDENT")) {
 			validate(request);
@@ -63,15 +55,15 @@ class JoinLinkController {
 		}
 		JoinVisitor visitor = JoinVisitor.of(request);
 		validate(request, visitor);
-		User student = service.joinAsVisitor(
+		String verifyLink = service.joinAsVisitor(
 				request.token(),
 				visitor.name(),
 				visitor.email(),
 				visitor.timeZone(),
 				visitor.nativeLanguage(),
-				visitor.password());
-		sessionStarter.start(student, httpRequest, httpResponse);
-		return ResponseEntity.status(HttpStatus.CREATED).body(new JoinedVisitorResponse(student.getId()));
+				visitor.password())
+				.orElse(null);
+		return ResponseEntity.accepted().body(new JoinedVisitorResponse(visitor.email(), verifyLink));
 	}
 
 	private void validate(Object... requests) {

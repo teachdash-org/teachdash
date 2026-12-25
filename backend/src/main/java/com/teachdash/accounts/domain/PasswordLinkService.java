@@ -229,6 +229,7 @@ public class PasswordLinkService {
 			}
 			tokens.markUnusedAsUsed(user.getId(), now);
 			users.updatePasswordHashAndRevokeSessions(user.getId(), passwordHash);
+			users.markEmailVerified(user.getId(), now);
 			return users.findById(user.getId()).orElseThrow(PasswordLinkService::invalid);
 		});
 	}

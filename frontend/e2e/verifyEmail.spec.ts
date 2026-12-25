@@ -3,7 +3,8 @@ import en from '../src/i18n/en.json' with { type: 'json' }
 import ru from '../src/i18n/ru.json' with { type: 'json' }
 import { settle } from './layout'
 
-// The verification endpoint does not exist yet, so the API is mocked.
+// The API is mocked to reach each state on demand; [web-auth/R7-S1] in join.spec.ts uses the
+// real verification endpoint.
 type Answer = 'held' | 410 | 409 | 500
 
 // WebKit on macOS stops at a link only with Option held.

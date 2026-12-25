@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test;
 
 import io.restassured.response.Response;
 
+import com.teachdash.enrolment.support.PendingRegistrations;
 import com.teachdash.support.ApiTest;
 import com.teachdash.support.TestClient;
 
@@ -179,17 +180,19 @@ class StudentLanguageTest extends ApiTest {
 		TestClient teacher = loggedInAs("a@example.com");
 		TestClient visitor = newClient();
 
-		// when the client joins through the link with the native language "pl"
+		// when the client joins through the link with the native language "pl", and uses the verification link
 		Map<String, Object> body = joinBody(token, "kasia@example.com");
 		body.put("name", "Kasia");
 		body.put("timeZone", "Europe/Warsaw");
 		body.put("nativeLanguage", "pl");
-		var response = visitor.post(JOIN, body);
+		var join = visitor.post(JOIN, body);
+		var verification = visitor.post(PendingRegistrations.VERIFY,
+				Map.of("token", PendingRegistrations.verifyToken(join)));
 
-		// then the response is 201
-		response.then().statusCode(201);
+		// then the join response is 202
+		join.then().statusCode(202);
 		// and the student details show the native language "pl"
-		teacher.get(studentPath(UUID.fromString(response.path("studentId")))).then().statusCode(200)
+		teacher.get(STUDENTS + "/" + verification.path("id")).then().statusCode(200)
 				.body("nativeLanguage", equalTo("pl"));
 	}
 

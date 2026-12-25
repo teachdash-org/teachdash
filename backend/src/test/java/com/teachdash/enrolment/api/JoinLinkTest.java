@@ -1,14 +1,14 @@
 package com.teachdash.enrolment.api;
 
-import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.equalTo;
-import static org.hamcrest.Matchers.notNullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test;
 
 import io.restassured.response.Response;
 
+import com.teachdash.enrolment.support.PendingRegistrations;
 import com.teachdash.support.ApiTest;
 import com.teachdash.support.Parallel;
 import com.teachdash.support.TestClient;
@@ -57,6 +58,14 @@ class JoinLinkTest extends ApiTest {
 				.single();
 	}
 
+	private PendingRegistrations pending() {
+		return new PendingRegistrations(jdbc, clock);
+	}
+
+	private static Response verify(TestClient client, String token) {
+		return client.post(PendingRegistrations.VERIFY, Map.of("token", token));
+	}
+
 	private long assignmentCount() {
 		return jdbc.sql("select count(*) from teacher_students").query(Long.class).single();
 	}
@@ -69,34 +78,28 @@ class JoinLinkTest extends ApiTest {
 		String token = createJoinLink(teacherA);
 		TestClient teacher = loggedInAs("a@example.com");
 		TestClient visitor = newClient();
-		String oldCsrf = visitor.cookie("XSRF-TOKEN");
+		long sessionsBefore = countRows("spring_session");
+		Instant joinedAt = clock.instant();
 
-		// when the client joins through the link with a new email and the password "new-password-1", and then sends a state-changing request with the CSRF token from the join response
+		// when the client joins through the link with a new email and the password "new-password-1"
 		var join = visitor.post(JOIN, joinBody(token, "nina@example.com"));
-		var nextRequest = visitor.patch("/api/me", Map.of("name", "Changed Name", "timeZone", "UTC"));
 
-		// then the join response is 201 with the student's id
-		join.then().statusCode(201).body("studentId", notNullValue());
-		String studentId = join.path("studentId");
-		// and a session is started for the student
-		assertNotNull(join.cookie("SESSION"));
-		// and the response sets a new XSRF-TOKEN cookie different from the old one
-		assertNotNull(join.cookie("XSRF-TOKEN"));
-		assertNotEquals(oldCsrf, join.cookie("XSRF-TOKEN"));
-		// and the next request is not rejected for CSRF
-		nextRequest.then().statusCode(200);
-		// and the student is in teacher A's list, and teacher A is the student's only teacher
-		teacher.get(STUDENTS).then().statusCode(200).body("items.id", contains(studentId));
-		visitor.get("/api/student/teachers").then().statusCode(200).body("id", contains(teacherA.toString()));
-		// and the student logs in with "new-password-1" and has the role student
-		TestClient loggedIn = newClient();
-		loggedIn.login("nina@example.com", "new-password-1").then().statusCode(200);
-		loggedIn.get("/api/me").then().statusCode(200).body("role", equalTo("STUDENT"));
-		// and the student has no unused set-password link
-		assertEquals(0, jdbc.sql("select count(*) from one_time_tokens where user_id = :id and used_at is null")
-				.param("id", UUID.fromString(studentId))
-				.query(Long.class)
-				.single());
+		// then the response is 202 with mailedTo equal to the email
+		join.then().statusCode(202).body("mailedTo", equalTo("nina@example.com"));
+		// and no session is started
+		assertNull(join.cookie("SESSION"));
+		assertNull(visitor.cookie("SESSION"));
+		assertEquals(sessionsBefore, countRows("spring_session"));
+		// and no account with that email exists
+		assertEquals(0, countByEmail("nina@example.com"));
+		// and teacher A's list is empty
+		teacher.get(STUDENTS).then().statusCode(200).body("items", empty()).body("total", equalTo(0));
+		// and logging in with that email and password returns 401
+		newClient().login("nina@example.com", "new-password-1").then().statusCode(401);
+		// and one pending registration exists for the email, expiring 7 days after the join
+		List<PendingRegistrations.Row> rows = pending().forEmail("nina@example.com");
+		assertEquals(1, rows.size());
+		assertEquals(joinedAt.plus(Duration.ofDays(7)), rows.get(0).expiresAt());
 	}
 
 	@Test
@@ -262,15 +265,16 @@ class JoinLinkTest extends ApiTest {
 		String token = createJoinLink(teacherA);
 		TestClient teacher = loggedInAs("a@example.com");
 
-		// when a client with no session joins through the link with name " Анна ", email " Anna@Example.com " and time zone "Europe/Moscow"
+		// when a client with no session joins through the link with name " Анна ", email " Anna@Example.com " and time zone "Europe/Moscow", and uses the verification link
 		Map<String, Object> body = joinBody(token, " Anna@Example.com ");
 		body.put("name", " Анна ");
 		body.put("timeZone", "Europe/Moscow");
 		var join = newClient().post(JOIN, body);
-		var details = teacher.get(STUDENTS + "/" + join.path("studentId"));
+		var verification = verify(newClient(), PendingRegistrations.verifyToken(join));
+		var details = teacher.get(STUDENTS + "/" + verification.path("id"));
 
-		// then the response is 201
-		join.then().statusCode(201);
+		// then the join response is 202 with mailedTo "Anna@Example.com"
+		join.then().statusCode(202).body("mailedTo", equalTo("Anna@Example.com"));
 		// and teacher A's request for the student's details returns the trimmed name, the email and the time zone
 		details.then().statusCode(200)
 				.body("name", equalTo("Анна"))
@@ -294,10 +298,12 @@ class JoinLinkTest extends ApiTest {
 		// then the first two responses are 403 with code CSRF_INVALID
 		previewResponse.then().statusCode(403).body("code", equalTo("CSRF_INVALID"));
 		joinResponse.then().statusCode(403).body("code", equalTo("CSRF_INVALID"));
-		// and the join with the token is 201
-		joinWithToken.then().statusCode(201);
-		// and there is exactly one account with that email
-		assertEquals(1, countByEmail("nina@example.com"));
+		// and the join with the token is 202
+		joinWithToken.then().statusCode(202);
+		// and no account exists
+		assertEquals(0, countByEmail("nina@example.com"));
+		// and exactly one pending registration exists for the email
+		assertEquals(1, pending().forEmail("nina@example.com").size());
 	}
 
 	@Test
@@ -316,16 +322,24 @@ class JoinLinkTest extends ApiTest {
 			calls.add(() -> client.post(JOIN, joinBody(token, "nina@example.com")));
 		}
 
-		// when clients send several parallel join requests with the same new email through both links
-		List<Response> results = Parallel.run(calls);
+		// when clients send several parallel join requests with the same new email through both links, and then every returned verification link is used
+		List<Response> joins = Parallel.run(calls);
+		int pendingAfterJoins = pending().readAll().size();
+		List<Response> verifications = joins.stream()
+				.map(join -> verify(newClient(), PendingRegistrations.verifyToken(join)))
+				.toList();
 
-		// then exactly one response is 201, all others are 409 with code EMAIL_TAKEN
-		List<Integer> codes = results.stream().map(Response::statusCode).toList();
+		// then every join response is 202
+		List<Integer> joinCodes = joins.stream().map(Response::statusCode).toList();
+		assertEquals(Collections.nCopies(requests, 202), joinCodes);
+		// and after them exactly one pending registration exists
+		assertEquals(1, pendingAfterJoins);
+		// and then exactly one verification response is 201 and the others are 410 with code LINK_INVALID
+		List<Integer> codes = verifications.stream().map(Response::statusCode).toList();
 		assertEquals(1, codes.stream().filter(code -> code == 201).count(), codes.toString());
-		for (Response response : results) {
+		for (Response response : verifications) {
 			if (response.statusCode() != 201) {
-				assertEquals(409, response.statusCode(), codes.toString());
-				assertEquals("EMAIL_TAKEN", response.path("code"), codes.toString());
+				response.then().statusCode(410).body("code", equalTo("LINK_INVALID"));
 			}
 		}
 		// and there is exactly one account with that email and one assignment

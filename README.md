@@ -32,7 +32,8 @@ Needs Node 26 (`frontend/.nvmrc`). With the stack running (`docker compose up --
 container serves the built app on http://localhost:8081 by default and proxies `/api/*` to the backend.
 Use it for E2E and to check the real setup. For development, `cd frontend && npm ci && npm run dev`
 starts Vite on http://localhost:5173, which proxies `/api` to the backend on 8080 by default. Set
-`APP_BASE_URL=http://localhost:5173` in a root `.env` so set-password links point at Vite.
+`APP_BASE_URL=http://localhost:5173` in a root `.env` so links sent to users (set-password, reset,
+email verification) point at Vite.
 
 Health endpoints (default ports): the backend at http://localhost:8080/actuator/health (on 8081 that path returns
 the app), the web container at http://localhost:8081/healthz. The `/api/*` target defaults to
