@@ -750,6 +750,7 @@
         "actionFor": "Answer again: {{title}}",
         "title": "Answer this item again?",
         "body": "Your answer, the teacher's check and the comment will be removed. This cannot be undone. Then you can answer the item again.",
+        "earlier": "Any earlier check by your teacher will be removed too.",
         "failed": "The answer could not be removed. Try again.",
         "done": "Answer removed. You can answer again."
       },
@@ -757,6 +758,7 @@
         "action": "Start the lesson again",
         "title": "Start the lesson again?",
         "body": "All your answers in this lesson, the teacher's checks and comments will be removed. Answers of items in homework you sent are kept. This cannot be undone.",
+        "earlier": "Any earlier check of a removed answer will be removed too.",
         "failed": "The answers could not be removed. Try again.",
         "done": "Your answers are removed."
       },

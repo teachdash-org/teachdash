@@ -3136,6 +3136,12 @@ const startAgain = (form: HTMLElement, name = 'Answer again') =>
   within(form).getByRole('button', { name })
 const itemDialog = (copy = en) =>
   screen.getByRole('dialog', { name: copy.studentLesson.restart.item.title })
+// The paragraphs that describe a confirmation.
+const described = (dialog: HTMLElement) =>
+  [
+    ...document.getElementById(dialog.getAttribute('aria-describedby')!)!
+      .children,
+  ].map((paragraph) => paragraph.textContent)
 
 // Items a (titled, answered), b (titled, answered, typed change), c (untitled, answered), d
 // (no entry), e (locked) and a theory item.
@@ -3412,6 +3418,10 @@ test('[web-student-content/R8-S2] The dialog names what is removed, and Cancel, 
     // then the modal dialog with its text, buttons in order and first focus on Cancel
     const dialog = itemDialog()
     expect(dialog.textContent).toContain(en.studentLesson.restart.item.body)
+    expect(described(dialog)).toEqual([
+      "Your answer, the teacher's check and the comment will be removed. This cannot be undone. Then you can answer the item again.",
+      'Any earlier check by your teacher will be removed too.',
+    ])
     const names = within(dialog)
       .getAllByRole('button')
       .map((button) => button.textContent)
@@ -3447,6 +3457,10 @@ test('[web-student-content/R8-S2] The dialog reads in Russian', async () => {
   fireEvent.click(startAgain(a, 'Ответить заново: Item a'))
   const dialog = itemDialog(ru)
   expect(dialog.textContent).toContain(ru.studentLesson.restart.item.body)
+  expect(described(dialog)).toEqual([
+    ru.studentLesson.restart.item.body,
+    'Прежняя проверка учителя, если она есть, тоже будет удалена.',
+  ])
   expect(
     within(dialog).getByRole('button', {
       name: ru.studentLesson.restart.cancel,
@@ -4203,6 +4217,10 @@ test('[web-student-content/R9-S2] The dialog says what is kept, and Cancel, Esca
     // then the modal dialog with its text, close button, Cancel first and the danger button
     const dialog = lessonDialog()
     expect(dialog.textContent).toContain(en.studentLesson.restart.lesson.body)
+    expect(described(dialog)).toEqual([
+      "All your answers in this lesson, the teacher's checks and comments will be removed. Answers of items in homework you sent are kept. This cannot be undone.",
+      'Any earlier check of a removed answer will be removed too.',
+    ])
     expect(
       within(dialog)
         .getAllByRole('button')
@@ -4463,6 +4481,10 @@ test('[web-student-content/R9-S5] Both restarts read in Russian', async () => {
 
   // then every text of it is Russian (copyRules.test.ts holds the U+00A0)
   expect(itemDlg.textContent).toContain(item.body)
+  expect(described(itemDlg)).toEqual([
+    item.body,
+    'Прежняя проверка учителя, если она есть, тоже будет удалена.',
+  ])
   expect(
     within(itemDlg)
       .getAllByRole('button')
@@ -4487,6 +4509,10 @@ test('[web-student-content/R9-S5] Both restarts read in Russian', async () => {
   fireEvent.click(screen.getByRole('button', { name: lessonText.action }))
   const lessonDlg = screen.getByRole('dialog', { name: lessonText.title })
   expect(lessonDlg.textContent).toContain(lessonText.body)
+  expect(described(lessonDlg)).toEqual([
+    lessonText.body,
+    'Прежняя проверка удаляемого ответа, если она есть, тоже будет удалена.',
+  ])
   expect(
     within(lessonDlg)
       .getAllByRole('button')
@@ -4519,7 +4545,9 @@ test('[web-student-content/R9-S5] Both restarts read in Russian', async () => {
   // and no text of the restarts is English
   for (const text of [
     en.studentLesson.restart.item.body,
+    en.studentLesson.restart.item.earlier,
     en.studentLesson.restart.lesson.body,
+    en.studentLesson.restart.lesson.earlier,
     en.studentLesson.restart.lesson.done,
   ]) {
     expect(document.body.textContent).not.toContain(text)
@@ -4536,6 +4564,12 @@ test('[web-student-content/R9-S5] The Russian copy has its exact text', () => {
   )
   expect(plain(r.lesson.body)).toBe(
     'Все ваши ответы в этом уроке, проверки и комментарии учителя будут удалены. Ответы на элементы из отправленного домашнего задания сохранятся. Это нельзя отменить.',
+  )
+  expect(plain(r.item.earlier)).toBe(
+    'Прежняя проверка учителя, если она есть, тоже будет удалена.',
+  )
+  expect(plain(r.lesson.earlier)).toBe(
+    'Прежняя проверка удаляемого ответа, если она есть, тоже будет удалена.',
   )
   expect(plain(r.item.done)).toBe('Ответ удалён. Вы можете ответить снова.')
   expect(plain(r.lesson.done)).toBe('Ваши ответы удалены.')

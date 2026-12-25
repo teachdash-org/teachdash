@@ -5,19 +5,25 @@ import { Button } from './Button'
 import { Dialog, DialogActions } from './Dialog'
 import { useRefocusAfterError, useSubmit } from './useSubmit'
 
-// The texts of each kind. The body is a list of paragraphs, so a later change adds one by
-// adding a key here.
+// The texts of each kind. The body is a list of paragraphs: the second says that the earlier
+// check goes too.
 const texts = {
   item: {
     action: 'studentLesson.restart.item.action',
     title: 'studentLesson.restart.item.title',
-    body: ['studentLesson.restart.item.body'],
+    body: [
+      'studentLesson.restart.item.body',
+      'studentLesson.restart.item.earlier',
+    ],
     failed: 'studentLesson.restart.item.failed',
   },
   lesson: {
     action: 'studentLesson.restart.lesson.action',
     title: 'studentLesson.restart.lesson.title',
-    body: ['studentLesson.restart.lesson.body'],
+    body: [
+      'studentLesson.restart.lesson.body',
+      'studentLesson.restart.lesson.earlier',
+    ],
     failed: 'studentLesson.restart.lesson.failed',
   },
 } as const

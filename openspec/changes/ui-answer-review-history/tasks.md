@@ -33,9 +33,10 @@ on its changed files. e2e specs are written or updated, never run by an agent.
 
 ## 4. Restart dialogs (SC R8, R9)
 
-- [ ] 4.1 The two keys and the second paragraph in `RestartDialog`; extend the tests R8-S2,
-  R9-S2 and R9-S5 in `StudentLessonPage.test.tsx`, the exact ru texts included; update a whole
-  dialog text in `e2e/studentLesson.spec.ts` where one is asserted.
+- [x] 4.1 The two keys and the second paragraph in `RestartDialog`; extend the tests R8-S2,
+  R9-S2 and R9-S5 in `StudentLessonPage.test.tsx`, the exact ru texts included. The update of
+  `e2e/studentLesson.spec.ts` is not needed: it asserts no whole dialog text, only the first
+  paragraph as an element of its own.
 
 ## 5. Focus after a re-read (CS R9)
 
