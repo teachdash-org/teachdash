@@ -1689,7 +1689,7 @@ Below 64rem each row SHALL be one block layout at every width: the name then the
 
 ### Requirement: R40 Russian actions line
 
-In Russian, when the main container is 72rem wide or narrower, the actions of a row at 64rem and wider SHALL take their own line under the name (the title in the Courses table), spanning from the name column to the end, still with icon and word. Above 72rem, and in English at every container width, the actions SHALL stay beside the name. The width is fixed per language, with no measuring script.
+In Russian, with a main container of at most 72rem, row actions from 64rem SHALL by default take their own line under the name, from its column to the end, with icon and word. Above 72rem, and in English at every width, they SHALL stay beside it. A table MAY opt in (Students SHALL, exactly while a shown student has `hasPassword` `false`); its actions SHALL then take that line from 64rem: at every width in Russian, at 72rem or less in English. Widths are fixed per language, no measuring script.
 
 #### Scenario: web-client/R40-S1 Russian actions drop under the name at 72rem and go back above it
 - **GIVEN** the table in a browser fixture with Russian copy and long Russian action labels, with the main column exactly 72rem wide and then 1 CSS px wider, at 64rem and wider
@@ -1709,6 +1709,13 @@ In Russian, when the main container is 72rem wide or narrower, the actions of a 
 - **WHEN** it is rendered
 - **THEN** at 72rem the actions of a row sit on a second line directly under the title, starting at the title column's left edge, and the Language column keeps its place beside the title
 - **AND** at 1 CSS px wider, and in English at every width, the actions sit beside the title on the same line
+- **AND** in no run is any label truncated or clipped, and the table's `scrollWidth` equals its `clientWidth`
+
+#### Scenario: web-client/R40-S4 A table that opted in puts its actions under the name
+- **GIVEN** the Students table that opted in, in a browser fixture with the actions "Dictionary", "Send invite again", "Change email" and "Remove" of an invited row, in English copy and in Russian copy, with the main column exactly 72rem wide and then 1 CSS px wider, at 64rem and wider
+- **WHEN** it is rendered
+- **THEN** in Russian at both widths, and in English at 72rem, the actions of a row sit on a second line directly under the name, starting at the name column's left edge, the actions track takes no width beside the name, and the language and time zone cells keep their columns
+- **AND** in English at 1 CSS px wider the actions sit beside the name on the same line
 - **AND** in no run is any label truncated or clipped, and the table's `scrollWidth` equals its `clientWidth`
 
 ### Requirement: R41 Follow row and badge slot

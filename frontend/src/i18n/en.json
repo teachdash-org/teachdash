@@ -486,6 +486,7 @@
     "empty": "No students yet. Use the button above to add the first one.",
     "loadFailed": "The students could not be loaded.",
     "justAdded": "Just added",
+    "inviteNotUsed": "Invite not used",
     "dictionary": {
       "label": "Dictionary",
       "aria": "Dictionary: {{name}}"
@@ -505,6 +506,14 @@
       "label": "Password reset link",
       "aria": "Password reset link: {{name}}",
       "busy": "Creating link…"
+    },
+    "resendInvite": {
+      "label": "Send invite again",
+      "aria": "Send invite again: {{name}}"
+    },
+    "changeEmail": {
+      "label": "Change email",
+      "aria": "Change email: {{name}}"
     },
     "remove": {
       "action": "Remove",

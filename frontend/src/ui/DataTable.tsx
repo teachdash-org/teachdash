@@ -67,6 +67,7 @@ export function DataTable<const Columns extends readonly DataTableColumn[]>({
   equalNarrowTracks,
   regularNames,
   hideHead,
+  actionsBelow,
   children,
 }: {
   label: string
@@ -75,6 +76,10 @@ export function DataTable<const Columns extends readonly DataTableColumn[]>({
   regularNames?: boolean
   // The header row is not seen at any width; assistive technology still reads it.
   hideHead?: boolean
+  // At 64rem and wider, row actions take their own line under the name: in Russian always, in
+  // English while the main container is 72rem or less. For the table with an actions column
+  // after two secondary ones (the Students table with an invited row).
+  actionsBelow?: boolean
   children: ReactNode
 }) {
   const shape = columns.map((column) => column.size).join('-') as Shape
@@ -89,6 +94,7 @@ export function DataTable<const Columns extends readonly DataTableColumn[]>({
           equalNarrowTracks && styles.equalNarrowTracks,
           regularNames && styles.regularNames,
           hideHead && styles.hideHead,
+          actionsBelow && styles.actionsBelow,
         )}
       >
         <thead role="rowgroup" className={styles.head}>
