@@ -909,6 +909,22 @@ test('[web-homework/R5-S15] The homework no longer exists', async () => {
     await waitFor(() => expect(count(LIST)).toBe(2))
     cleanup()
   }
+
+  // a homework that lost an item the teacher keeps: the save stops and shows it as read
+  fetchMock.mockReset()
+  backend({ [PATCH]: gone, [GET]: afterOpen(holding(fill)) })
+  await openDialog()
+  type(titleField(), 'Changed')
+  mark(0)
+  press()
+  await dialogAlert(d.itemGone)
+  await focused(save)
+  expect(writes()).toEqual([PATCH])
+  expect(titleField().value).toBe('Changed')
+  expect(rows()).toHaveLength(1)
+  expect(rows()[0].textContent).toContain('Fill the gaps')
+  expect(rowButton(0).textContent).toBe(d.remove)
+  expect(inDialog().queryByText(d.willRemove)).toBeNull()
 })
 
 test('[web-homework/R5-S16] A retry after a removal with no answer', async () => {
@@ -1060,6 +1076,39 @@ test('[web-homework/R5-S16] A retry after a removal with no answer', async () =>
   await noDialog()
   expect(writes()).toEqual([DELETE('i1')])
   expect(pageStatus()).not.toBeNull()
+  cleanup()
+
+  // a DELETE answered 404, the item still there but a kept one gone: the save stops
+  fetchMock.mockReset()
+  backend({
+    [GET]: inTurn(three, () => json(detail())),
+    [DELETE('i1')]: () => problem(404),
+  })
+  await openDialog()
+  mark(0)
+  press()
+  await dialogAlert(d.itemGone)
+  await focused(save)
+  expect(writes()).toEqual([DELETE('i1')])
+  expect(rows()).toHaveLength(2)
+  expect(rows()[0].textContent).toContain('Fill the gaps')
+  expect(rows()[1].textContent).toContain('Voice recording')
+  expect(rowButton(0).textContent).toBe(d.remove)
+  expect(rowButton(1).textContent).toBe(d.remove)
+  expect(inDialog().queryByText(d.willRemove)).toBeNull()
+  cleanup()
+
+  // with every kept item there, the usual message and the mark stays
+  fetchMock.mockReset()
+  backend({ [GET]: three, [DELETE('i1')]: () => problem(404) })
+  await openDialog()
+  mark(0)
+  press()
+  await dialogAlert(en.errors.NOT_FOUND)
+  await focused(save)
+  expect(writes()).toEqual([DELETE('i1')])
+  expect(rows()).toHaveLength(3)
+  expect(rowButton(0).textContent).toBe(d.undo)
 })
 
 test('[web-homework/R5-S17] A partial failure during the removals', async () => {

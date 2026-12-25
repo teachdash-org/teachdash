@@ -314,7 +314,10 @@ export function EditHomeworkDialog({
       } catch (failure) {
         if (!mounted.current) return
         if (statusOf(failure) !== 404) refused(failure, done, total)
-        else if (await readAfterGone()) stop(errorMessage(failure, t))
+        else {
+          const homework = await readAfterGone()
+          if (homework && take(homework.items)) stop(errorMessage(failure, t))
+        }
         return
       }
       if (!mounted.current) return
@@ -350,13 +353,12 @@ export function EditHomeworkDialog({
           return
         }
         const homework = await readAfterGone()
-        if (!homework) return
+        if (!homework || !take(homework.items)) return
         // The item is still there: the 404 was about something else.
         if (homework.items.some((item) => item.id === id)) {
           stop(errorMessage(failure, t))
           return
         }
-        if (!take(homework.items)) return
       }
     }
     onClose('saved')

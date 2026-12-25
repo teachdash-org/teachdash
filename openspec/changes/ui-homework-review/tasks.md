@@ -55,7 +55,7 @@ or updated, never run by an agent.
   `TeacherHomeworkPage.test.tsx` and `rowStops` of R6-S4 in `e2e/teacherHomeworkFit.spec.ts`;
   R6-S4 also gets its new step, Enter on a title link opening the homework's page; add the link
   step of R7-S1.
-- [ ] 5.2 F6 in `EditHomeworkDialog.tsx` (design.md "Data and reuse"); extend the tests R5-S15
+- [x] 5.2 F6 in `EditHomeworkDialog.tsx` (design.md "Data and reuse"); extend the tests R5-S15
   (`PATCH` 404 branch) and R5-S16 (`DELETE` 404 branch) in `EditHomeworkDialog.test.tsx`.
 
 ## 6. Russian, phones, keyboard (R10)
