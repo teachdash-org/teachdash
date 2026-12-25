@@ -12,7 +12,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  /* Clear of the highlight, which is taller than the letters, and of the touch handles. */
+  /* Clear of the letters and of the touch handles; in a line with an input the highlight may
+     reach the button. */
   row-gap: var(--space-group);
   column-gap: var(--space-inline);
   width: max-content;
