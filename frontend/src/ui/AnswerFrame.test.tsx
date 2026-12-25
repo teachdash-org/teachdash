@@ -415,13 +415,18 @@ test('a read with the saved answer ends "the details could not be loaded"', asyn
   expect(screen.queryByRole('button', { name: 'Answer again' })).toBeNull()
 
   // a read older than the save keeps the state
+  retry()!.focus()
   frame.update({ stored: storedAnswer(['bus']), read: 2 })
-  expect(retry()).toBeTruthy()
+  expect(document.activeElement).toBe(retry())
 
   frame.update({
     stored: { ...storedAnswer(['car']), submittedAt: sent.submittedAt },
     read: 3,
   })
   expect(retry()).toBeNull()
+  // focus was on the button that went: the result line takes it
+  const line = document.activeElement!
+  expect(line.getAttribute('tabindex')).toBe('-1')
+  expect(line.textContent).not.toBe('')
   expect(screen.getByRole('button', { name: 'Answer again' })).toBeTruthy()
 })

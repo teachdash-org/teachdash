@@ -151,6 +151,9 @@ export function AnswerFrame({
     (SentAnswer & { answer: unknown }) | null
   >(null)
   const [retrying, setRetrying] = useState(false)
+  // Bumped when a read, not "Try again", ends the "details could not be loaded" state.
+  const [detailsRead, setDetailsRead] = useState(0)
+  const focusInDetails = useRef(false)
   const [reloading, setReloading] = useState(false)
   const [sendFocus, setSendFocus] = useState(0)
   // The button that opened the restart dialog, while the dialog is open.
@@ -172,6 +175,7 @@ export function AnswerFrame({
       Date.parse(stored.submittedAt) >= Date.parse(partial.submittedAt)
     ) {
       setPartial(null)
+      setDetailsRead((count) => count + 1)
     }
   }
 
@@ -291,6 +295,18 @@ export function AnswerFrame({
   useLayoutEffect(() => {
     if (sendFocus > 0 && !focusMovedAway()) focusAfterRequest(null)
   }, [sendFocus])
+
+  // The cleanup of a ref runs while the node is still in the page.
+  const details = useCallback(
+    (node: HTMLDivElement) => () => {
+      focusInDetails.current = node.contains(document.activeElement)
+    },
+    [],
+  )
+  // "Try again" went with focus on it: the result line takes it.
+  useLayoutEffect(() => {
+    if (detailsRead > 0 && focusInDetails.current) resultLine.current?.focus()
+  }, [detailsRead])
 
   const locked = readOnly || conflict || shown?.locked === true
 
@@ -517,7 +533,12 @@ export function AnswerFrame({
       )}
       <LiveStatus message={status} />
       {partial ? (
-        <div className={styles.result} aria-busy={busy ? true : undefined}>
+        <div
+          key="details"
+          ref={details}
+          className={styles.result}
+          aria-busy={busy ? true : undefined}
+        >
           {previousResult}
           {resultOf(partial.result)}
           <ErrorWithRetry

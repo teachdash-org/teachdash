@@ -1762,8 +1762,9 @@ test('[web-homework/R14-S4] Items of closed lessons are not counted', async () =
 })
 
 // A save of item 1 in flight, then a confirmed send answered `response`: its read, and then the
-// save's, are held, to be finished in either order.
-async function sendBesideSave(response: () => Response) {
+// save's, are held, to be finished in either order. With `saveFirst` the save has answered
+// before the send, so its read is the first one held.
+async function sendBesideSave(response: () => Response, saveFirst = false) {
   const data = server({ items: [item({ id: 'a' })] })
   const save = pending()
   const reading: ReturnType<typeof pending>[] = []
@@ -1787,8 +1788,14 @@ async function sendBesideSave(response: () => Response) {
   await h1('Week 1')
   type(1, 'cat')
   press(saveButton(1))
+  const answerSave = () => act(async () => save.finish(saved('a')()))
+  if (saveFirst) {
+    hold = true
+    await answerSave()
+    await waitFor(() => expect(reading).toHaveLength(1))
+  }
   await confirmSend()
-  await waitFor(() => expect(reading).toHaveLength(1))
+  await waitFor(() => expect(reading).toHaveLength(saveFirst ? 2 : 1))
   const finish = async (index: number, next: () => Response) => {
     await act(async () => reading[index].finish(next()))
   }
@@ -1797,7 +1804,7 @@ async function sendBesideSave(response: () => Response) {
     reading,
     finish,
     saveAnswers: async () => {
-      await act(async () => save.finish(saved('a')()))
+      await answerSave()
       await waitFor(() => expect(reading.length).toBeGreaterThan(1))
     },
   }
@@ -1851,6 +1858,36 @@ test('a newer applied read wins over an older one that answers later', async () 
   expect(screen.queryByRole('heading', { level: 1, name: 'Old' })).toBeNull()
   expect(within(main()).getByText(en.homeworkPage.onReview)).toBeTruthy()
   expectReadOnly()
+})
+
+test('a read held from before the send does not replace the load error', async () => {
+  const run = await sendBesideSave(noContent, true)
+  await run.finish(1, failing)
+  await run.finish(0, run.data.read)
+
+  expect(screen.getByText(en.homeworkPage.loadFailed)).toBeTruthy()
+  expect(within(main()).queryByRole('textbox')).toBeNull()
+})
+
+test('a newer read that succeeds after the load error shows the read-only page', async () => {
+  const run = await sendBesideSave(noContent)
+  await run.saveAnswers()
+  await run.finish(0, failing)
+  await run.finish(1, run.data.read)
+
+  await waitForFocus(statusLine)
+  expectReadOnly()
+  expect(screen.queryByText(en.homeworkPage.loadFailed)).toBeNull()
+})
+
+test('a send read that fails after a newer applied read keeps the page', async () => {
+  const run = await sendBesideSave(noContent)
+  await run.saveAnswers()
+  await run.finish(1, run.data.read)
+  await run.finish(0, failing)
+
+  expectReadOnly()
+  expect(screen.queryByText(en.homeworkPage.loadFailed)).toBeNull()
 })
 
 test('a retry overtaken by a read that fails does not stay busy', async () => {
