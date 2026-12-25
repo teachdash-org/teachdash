@@ -150,10 +150,10 @@ On the student lesson and homework pages and the teacher preview, a selection in
 - **AND** in the last line at 1280 it is above the selection
 - **AND** in the last line at the phone width it is not flipped: it starts below the selection's end where the room above the tab bar holds it, and otherwise its bottom edge is the top of the tab bar; it may cover lesson text below the selection's line and never the tab bar
 
-#### Scenario: web-translate/R1-S23 A double click on a word in an option ticks it
-- **GIVEN** an unanswered test item, one with radios and another option picked, and in a second run one with checkboxes
+#### Scenario: web-translate/R1-S23 A double click on a word in an option acts as one click on it
+- **GIVEN** an unanswered test item, one with radios and another option picked, in a second run one with checkboxes and that option not ticked, and in a third run ticked
 - **WHEN** the reader double-clicks a word of an option with the mouse
-- **THEN** the first click ticks that option, for a radio in place of the earlier pick, the second click is suppressed so the option stays ticked, and "Translate" is shown
+- **THEN** the first click picks the radio in place of the earlier pick, ticks the checkbox in the second run and unticks it in the third; the second click is suppressed and changes nothing, and "Translate" is shown
 - **AND** no answer is sent until the answer button is pressed
 
 #### Scenario: web-translate/R1-S24 The button leaves a fieldset that is disabled later

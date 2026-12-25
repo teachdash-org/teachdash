@@ -28,7 +28,7 @@ Unattended run: no question was asked of the engineer. O = the engineer (owner),
 - D15. Add to dictionary: students only, on success only, with course, lesson, item, the selection trimmed in NFC, the translation and the context. 409 `DUPLICATE_ENTRY` is shown as added; 409 `VOCABULARY_LIMIT_REACHED` its text, no retry; other failures with retry. Closing the panel does not cancel a sent add.
 - D16. The spec promises that the button is reachable by Tab once a selection exists, not a keyboard way to select text on a read-only page.
 - D17. Known gap: words split by markup or HTML entities (`**Anna**'s`) get the 400 text; matching on rendered text would be a backend issue.
-- D18 (critic Q1, F1). Accepted for v1: a double click on a word in a test option ticks the option with its first click, for a radio it replaces the pick; the second click is suppressed. The pick is visible and nothing is sent until the student presses the answer button. Radios and checkboxes alike; goes to "Decisions to check". Undo: stop offering options.
+- D18 (critic Q1, F1). Accepted for v1: a double click on a word in a test option acts as one click on the option: its first click replaces a radio pick and toggles a checkbox; the second click is suppressed. The pick is visible and nothing is sent until the student presses the answer button. Radios and checkboxes alike; goes to "Decisions to check". Undo: stop offering options.
 - D19 (F3). Only a completed press outside (down and up without a scroll or `pointercancel`) closes the panel. "Translate" itself does not count as outside.
 - D20 (F4). The button stays while its panel is open and, after closing, while it has focus.
 - D21 (F6). On the press of "Add to dictionary" focus moves to the dialog.

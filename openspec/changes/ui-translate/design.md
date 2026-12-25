@@ -209,7 +209,7 @@ A new "Components" subsection, plus "selection translation" added to the `--shad
 ## Risks / Trade-offs
 
 - [A word split by markup or an entity gets the `refused` text] -> D17; the text asks for other words first, since a reload loses unsent answers.
-- [A double-click to select a word in a radio or checkbox label ticks it with its first click, and for a radio replaces the pick] -> accepted for v1 (D18): the pick is visible and nothing is sent until the answer button; for the PR block "Decisions to check".
+- [A double-click to select a word in a radio or checkbox label acts as one click: its first click replaces a radio pick and toggles a checkbox] -> accepted for v1 (D18): the pick is visible and nothing is sent until the answer button; for the PR block "Decisions to check".
 - [Safari may tick an option after a drag-select] -> the guard; live-check item.
 - [iOS collapses the selection on tap; its menu position is unverified] -> captured data and delayed hiding; live-check on a device.
 - [New `span`s in gap sentences could break tests that read child nodes] -> the spans keep the same text; run those item tests in the slice.
