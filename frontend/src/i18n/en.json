@@ -260,6 +260,15 @@
       "submit": "Add",
       "submitting": "Adding…"
     },
+    "import": {
+      "action": "Import",
+      "title": "Import words",
+      "text": "Words",
+      "submitting": "Importing…",
+      "hint": "One word per line: word — translation, with a dash that has a space on each side, or a tab.",
+      "counter": "Lines: {{lines}} of 300. Characters: {{chars}} of 60,000.",
+      "overLimit": "Import fewer lines at once."
+    },
     "coursesFailed": "Your courses could not be loaded.",
     "form": {
       "course": "Course",

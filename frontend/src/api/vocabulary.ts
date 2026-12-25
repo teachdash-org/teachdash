@@ -146,6 +146,70 @@ async function deleteEntry(base: string, id: string): Promise<void> {
   await apiRequest(`${base}/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }
 
+// The limits of one import, as the backend counts them (`vocabulary` R10, R11).
+export const IMPORT_MAX_LINES = 300
+export const IMPORT_MAX_CHARS = 60000
+
+// The size of a pasted text as the backend counts it: the lines with a character that is not
+// Unicode White_Space, and all UTF-16 units. Not `trim()`, which differs on U+0085 and U+FEFF.
+// A lone CR is not a line break.
+export function countImportText(text: string): {
+  lines: number
+  chars: number
+} {
+  const lines = text
+    .split(/\r?\n/)
+    .filter((line) => !/^\p{White_Space}*$/u.test(line)).length
+  return { lines, chars: text.length }
+}
+
+export type ImportRequest = {
+  // Left out when no course is chosen, as for one new entry.
+  courseId?: string
+  text: string
+}
+
+// A line the import did not take: `line` counts from 1, blank lines included.
+export type RejectedLine = { line: number; field: string; code: string }
+
+export type ImportReport = {
+  added: number
+  skipped: number
+  rejected: RejectedLine[]
+}
+
+function isRejectedLine(value: unknown): value is RejectedLine {
+  const item = value as Record<string, unknown> | null
+  return (
+    typeof item?.line === 'number' &&
+    typeof item.field === 'string' &&
+    typeof item.code === 'string'
+  )
+}
+
+// Sends the pasted text unchanged; only the backend reads its lines. Of `added` and `skipped`
+// only the number is used. A 200 that is not a report throws, like a failed request.
+async function importWords(
+  base: string,
+  request: ImportRequest,
+): Promise<ImportReport> {
+  const response = await apiRequest(`${base}/import`, {
+    method: 'POST',
+    body: request,
+  })
+  const body = (await response.json()) as Record<string, unknown> | null
+  const { added, skipped, rejected } = body ?? {}
+  if (
+    !Array.isArray(added) ||
+    !Array.isArray(skipped) ||
+    !Array.isArray(rejected) ||
+    !rejected.every(isRejectedLine)
+  ) {
+    throw new Error('Response is not an import report')
+  }
+  return { added: added.length, skipped: skipped.length, rejected }
+}
+
 // The list and the writes of one dictionary under `base`: the student's own, or a teacher's
 // view of a student's.
 export function vocabularyApi(base: string) {
@@ -156,6 +220,7 @@ export function vocabularyApi(base: string) {
     update: (id: string, change: VocabularyChange) =>
       updateEntry(base, id, change),
     remove: (id: string) => deleteEntry(base, id),
+    importWords: (request: ImportRequest) => importWords(base, request),
   }
 }
 

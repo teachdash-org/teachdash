@@ -36,6 +36,7 @@ import {
 } from './useVocabularyCourses'
 import { useVocabularyList } from './useVocabularyList'
 import { AddWordDialog, EditWordDialog } from './VocabularyDialogs'
+import { VocabularyImportDialog } from './VocabularyImportDialog'
 
 // The entries in the order received, cut into runs of one lesson. The client never sorts or
 // merges: a lesson's entries are contiguous, and a page border can cut a run.
@@ -61,7 +62,7 @@ export type VocabularyTexts = {
   loadFailed: string
   coursesFailed: string
   noCourseHint: string
-  // Why "Add word" is disabled for a deactivated student.
+  // Why "Import" and "Add word" are disabled for a deactivated student.
   deactivatedHint?: string
   translationLabel?: string
   deleteBody: string
@@ -92,7 +93,7 @@ export function VocabularyScreen({
   addedByLabel: (addedBy: VocabularyEntry['addedBy']) => string | undefined
   // The way back: the link on the wide layout, the title bar's parent line on the narrow one.
   back?: { to: string; label: string; parent: string }
-  // A second header action and its hint, before "Add word".
+  // A second header action and its hint, before "Import" and "Add word".
   extra?: (view: {
     total: number | undefined
     query: string
@@ -166,6 +167,7 @@ export function VocabularyScreen({
   const { nativeLanguage, student } = courses
   const texts = textsFor({ nativeLanguage, student })
   const [adding, setAdding] = useState<{ opener: HTMLButtonElement }>()
+  const [importing, setImporting] = useState<{ opener: HTMLButtonElement }>()
   type Row = { entry: VocabularyEntry; opener: HTMLButtonElement }
   const [editing, setEditing] = useState<Row>()
   const [deleting, setDeleting] = useState<Row>()
@@ -176,7 +178,7 @@ export function VocabularyScreen({
   const afterRemoval = useRef<{ id?: string }>(undefined)
   const hintId = useId()
   const canAdd = !courses.failed && !!courses.offered?.length
-  // Why "Add word" is disabled, where there is something to say: deactivated wins.
+  // Why "Import" and "Add word" are disabled, where there is something to say: deactivated wins.
   const addHint = courses.failed
     ? undefined
     : student?.active === false
@@ -283,6 +285,18 @@ export function VocabularyScreen({
         action={
           <ButtonRow flush>
             {second?.action}
+            <Button
+              variant="quiet"
+              icon="plus"
+              disabled={!canAdd}
+              ariaDescribedBy={addHint ? hintId : undefined}
+              onClick={(event) => {
+                setMessage(undefined)
+                setImporting({ opener: event.currentTarget })
+              }}
+            >
+              {t('vocabulary.import.action')}
+            </Button>
             <Button
               ref={addButton}
               icon="plus"
@@ -480,6 +494,16 @@ export function VocabularyScreen({
             setMessage({ text: texts.added(word) })
             reload()
           }}
+        />
+      ) : null}
+      {importing ? (
+        <VocabularyImportDialog
+          courses={courses.offered ?? []}
+          translationLanguage={nativeLanguage}
+          opener={importing.opener}
+          fallbackFocus={searchField}
+          send={api.importWords}
+          onCancel={() => setImporting(undefined)}
         />
       ) : null}
       {editing ? (

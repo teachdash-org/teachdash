@@ -318,7 +318,9 @@ test('[web-vocabulary/R4-S2] The entries are listed in the order received', asyn
   expect(listRequests().map(String)).toEqual(['page=0&size=20'])
   expect(reads('7')).toHaveLength(1)
   expect(reads('7/vocabulary/courses')).toHaveLength(1)
-  expect(main().textContent).toContain('Dictionary for Anna Smith3Add word')
+  expect(main().textContent).toContain(
+    'Dictionary for Anna Smith3ImportAdd word',
+  )
   expect(h2s()).toEqual(['Food', 'Travel'])
   expect(courseLines()).toEqual(['English B1', 'English B1'])
   expect(screen.getByRole('table', { name: 'Food' })).toBe(tables()[0])
@@ -1283,6 +1285,7 @@ test('[web-vocabulary/R5-S1] The controls by keyboard', async () => {
   const next = en.adminTeachers.pager.next
   expect(controls).toEqual([
     'Back: Students',
+    'Import',
     'Add word',
     'search',
     next,
