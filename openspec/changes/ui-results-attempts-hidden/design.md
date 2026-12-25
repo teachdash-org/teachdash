@@ -62,8 +62,8 @@ The new e2e file seeds with `seedStudent`, sends answers with `putAnswer` and `p
 
 - [#493 forgets the optional props and shows neither text] -> logged in proposal "Decisions to check".
 - [A teacher reads "Attempts: 2 of 1" as a fault] -> it is a lowered limit or a homework redo; shown as sent (R15-S4).
-- [The wider fonts of Linux break a layout check] -> R16-S2 compares boxes with no fixed width and no line count, also with widened letter spacing.
-- [A stale page] -> the values are those of the load; a reload shows the current ones.
+- [The wider fonts of Linux break a layout check] -> R16-S2 compares boxes with no fixed width and no line count. It proves wrapping by containment with 1em letter spacing at 320 (without `wrapLabelOnNarrow` the badge leaves the column), and measures the badge's width only at 1280 px, against its own words plus its paddings.
+- [A stale page] -> the values are those of the load; a reload shows the current ones, and so does #1097's re-read after a review write.
 
 ## UI design
 
@@ -140,4 +140,4 @@ The badge departs from the two "icon and word" rules below and wraps below 64rem
 2. Crop: one entry both hidden and limited, wrong (badge, result, attempts, rows). Reason: the full order and alignment.
 3. Before crop: the same entry on `main`. Reason: the look changes.
 
-More full screens are not needed: the other states of the page do not change.
+More full screens are not needed: the other states of the page do not change. Not shot: an entry with an unknown result and one whose type draws nothing or throws, as the backend cannot produce an unknown result and these states need stubs; R15-S6 covers them.

@@ -28,6 +28,7 @@ Decisions 12-19 are **decided in the unattended run** (orchestrator, easiest to 
 17. The props of `AnswerResultItem` are optional, so the six test files of item types, some of them in other people's PRs, do not change.
 18. `widenText` of `e2e/itemTeacherOnly.spec.ts` moves to `e2e/studentSetup.ts` beside `expectNoSideScroll`, and both specs import it. New e2e tests go to a new file, `e2e/studentResultsAttempts.spec.ts`; new Vitest cases to new files.
 19. With widened text only the badge and the line are checked against the column; the check for side scroll of the whole page runs with normal text, because the frame of the page is not part of this change.
+20. (decided in the unattended run) The claim that the texts wrap when they do not fit stays, and R16-S2 proves it: with 1em letter spacing at 320 the words cannot fit on one line with any font, so the containment check fails without `wrapLabelOnNarrow`. That the badge is not stretched is measured only at a 1280 px window, where the words fit on one line with any font. Reason: at the normal and the 0.2em spacing neither text wraps, so those checks alone would pass without the wrapping.
 
 Research angles (agreed by the main agent on the delegation):
 
