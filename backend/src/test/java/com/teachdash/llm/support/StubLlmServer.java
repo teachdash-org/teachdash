@@ -1,6 +1,7 @@
 package com.teachdash.llm.support;
 
 import java.io.IOException;
+import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -51,10 +52,25 @@ public final class StubLlmServer implements AutoCloseable {
 			int status,
 			String contentType,
 			String body,
-			Duration delay) {
+			Duration delay,
+			Cut cut) {
+
+		public Reply(int status, String contentType, String body, Duration delay) {
+			this(status, contentType, body, delay, null);
+		}
 
 		public Reply delayedBy(Duration delay) {
-			return new Reply(status, contentType, body, delay);
+			return new Reply(status, contentType, body, delay, cut);
+		}
+
+		/** The headers and the first bytes of the body go out at once, the rest after the hold. */
+		public Reply holdingBodyAfter(int sentBytes, Duration hold) {
+			return new Reply(status, contentType, body, delay, new Cut(sentBytes, hold));
+		}
+
+		/** The headers and the first bytes of the body go out, then the connection ends. */
+		public Reply breakingBodyAfter(int sentBytes) {
+			return new Reply(status, contentType, body, delay, new Cut(sentBytes, null));
 		}
 
 		public static Reply json(int status, String body) {
@@ -91,6 +107,12 @@ public final class StubLlmServer implements AutoCloseable {
 		public static Reply status(int status, String body) {
 			return json(status, body);
 		}
+	}
+
+	/** Where the body of a reply stops; a null hold means that the rest is never sent. */
+	public record Cut(
+			int sentBytes,
+			Duration hold) {
 	}
 
 	/** A request as the stub saw it; header names are lower case. */
@@ -142,7 +164,12 @@ public final class StubLlmServer implements AutoCloseable {
 			byte[] out = reply.body().getBytes(StandardCharsets.UTF_8);
 			exchange.getResponseHeaders().add("Content-Type", reply.contentType());
 			exchange.sendResponseHeaders(reply.status(), out.length);
-			exchange.getResponseBody().write(out);
+			if (reply.cut() == null) {
+				exchange.getResponseBody().write(out);
+			}
+			else {
+				writeCut(exchange.getResponseBody(), out, reply.cut());
+			}
 		}
 		catch (InterruptedException e) {
 			Thread.currentThread().interrupt();
@@ -152,6 +179,17 @@ public final class StubLlmServer implements AutoCloseable {
 		}
 		finally {
 			exchange.close();
+		}
+	}
+
+	private static void writeCut(OutputStream response, byte[] body, Cut cut)
+			throws IOException, InterruptedException {
+		response.write(body, 0, cut.sentBytes());
+		// without the flush the server keeps the headers back
+		response.flush();
+		if (cut.hold() != null) {
+			Thread.sleep(cut.hold().toMillis());
+			response.write(body, cut.sentBytes(), body.length - cut.sentBytes());
 		}
 	}
 

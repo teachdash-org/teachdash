@@ -2,9 +2,12 @@ package com.teachdash.llm;
 
 import static com.teachdash.llm.support.LlmTestData.FEATURE;
 import static com.teachdash.llm.support.LlmTestData.LONGER_THAN_READ_TIMEOUT;
+import static com.teachdash.llm.support.LlmTestData.REQUEST_ARRIVES_READ_TIMEOUT;
+import static com.teachdash.llm.support.LlmTestData.SHORT_READ_TIMEOUT;
 import static com.teachdash.llm.support.LlmTestData.count;
 import static com.teachdash.llm.support.LlmTestData.properties;
 import static com.teachdash.llm.support.LlmTestData.request;
+import static com.teachdash.llm.support.LlmTestData.withReadTimeout;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -34,6 +37,10 @@ class HttpLlmClientErrorTest {
 		return new HttpLlmClient(properties(stub.baseUrl() + "/v1"), registry);
 	}
 
+	private static HttpLlmClient client(StubLlmServer stub, SimpleMeterRegistry registry, Duration readTimeout) {
+		return new HttpLlmClient(withReadTimeout(properties(stub.baseUrl() + "/v1"), readTimeout), registry);
+	}
+
 	private static double tokens(SimpleMeterRegistry registry, String kind) {
 		return count(registry, "llm.tokens", "feature", FEATURE, "kind", kind);
 	}
@@ -48,7 +55,7 @@ class HttpLlmClientErrorTest {
 		try (StubLlmServer stub = new StubLlmServer()) {
 			// given
 			stub.reply(Reply.completion("Hello", 1, 1).delayedBy(LONGER_THAN_READ_TIMEOUT));
-			HttpLlmClient client = client(stub, new SimpleMeterRegistry());
+			HttpLlmClient client = client(stub, new SimpleMeterRegistry(), SHORT_READ_TIMEOUT);
 
 			// when
 			Attempt attempt = Attempt.of(client, request());
@@ -204,7 +211,7 @@ class HttpLlmClientErrorTest {
 			// given
 			stub.reply(Reply.completion("Hello", 1, 1).delayedBy(LONGER_THAN_READ_TIMEOUT),
 					Reply.status(503, "{}"));
-			HttpLlmClient client = client(stub, new SimpleMeterRegistry());
+			HttpLlmClient client = client(stub, new SimpleMeterRegistry(), REQUEST_ARRIVES_READ_TIMEOUT);
 
 			// when
 			Attempt timeout = Attempt.of(client, request(answer -> true));
@@ -232,7 +239,7 @@ class HttpLlmClientErrorTest {
 					Reply.completion("late", 1, 1).delayedBy(LONGER_THAN_READ_TIMEOUT),
 					Reply.status(503, "{}"),
 					Reply.completion("bad", 100, 10), Reply.completion("bad", 100, 10));
-			HttpLlmClient client = client(stub, registry);
+			HttpLlmClient client = client(stub, registry, REQUEST_ARRIVES_READ_TIMEOUT);
 
 			// when
 			Attempt ok = Attempt.of(client, request());
@@ -299,7 +306,7 @@ class HttpLlmClientErrorTest {
 			SimpleMeterRegistry registry = new SimpleMeterRegistry();
 			stub.reply(Reply.completion("bad", 100, 10),
 					Reply.completion("late", 1, 1).delayedBy(LONGER_THAN_READ_TIMEOUT));
-			HttpLlmClient client = client(stub, registry);
+			HttpLlmClient client = client(stub, registry, REQUEST_ARRIVES_READ_TIMEOUT);
 
 			// when
 			Attempt attempt = Attempt.of(client, request(answer -> !answer.equals("bad")));
@@ -310,6 +317,36 @@ class HttpLlmClientErrorTest {
 			assertEquals(1, calls(registry, "timeout"));
 			assertEquals(100, tokens(registry, "input"));
 			assertEquals(10, tokens(registry, "output"));
+		}
+	}
+
+	@Test
+	@DisplayName("[llm/R2-S12] A body that is too slow is a timeout, a broken one a provider error")
+	void slowOrBrokenBody() {
+		try (StubLlmServer slow = new StubLlmServer();
+				StubLlmServer broken = new StubLlmServer();
+				StubLlmServer failing = new StubLlmServer()) {
+			// given
+			SimpleMeterRegistry registry = new SimpleMeterRegistry();
+			slow.reply(Reply.completion("Hello", 1, 1).holdingBodyAfter(10, LONGER_THAN_READ_TIMEOUT));
+			broken.reply(Reply.completion("Hello", 1, 1).breakingBodyAfter(10));
+			failing.reply(Reply.status(503, "{}").holdingBodyAfter(0, LONGER_THAN_READ_TIMEOUT));
+			HttpLlmClient slowClient = client(slow, registry, REQUEST_ARRIVES_READ_TIMEOUT);
+			HttpLlmClient brokenClient = client(broken, registry);
+			HttpLlmClient failingClient = client(failing, registry, REQUEST_ARRIVES_READ_TIMEOUT);
+
+			// when
+			Attempt slowBody = Attempt.of(slowClient, request());
+			double timeouts = calls(registry, "timeout");
+			Attempt brokenBody = Attempt.of(brokenClient, request());
+			Attempt slowErrorBody = Attempt.of(failingClient, request());
+
+			// then
+			slowBody.expectError(HttpStatus.GATEWAY_TIMEOUT, "LLM_TIMEOUT");
+			assertEquals(1, slow.requests().size());
+			assertEquals(1, timeouts);
+			brokenBody.expectError(HttpStatus.BAD_GATEWAY, "LLM_PROVIDER_ERROR");
+			slowErrorBody.expectError(HttpStatus.BAD_GATEWAY, "LLM_PROVIDER_ERROR");
 		}
 	}
 }

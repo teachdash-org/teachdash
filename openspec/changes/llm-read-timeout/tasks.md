@@ -4,10 +4,10 @@ Changed existing tests change only their timeouts, no assertion. That is a run d
 
 ## 1. Failing tests
 
-- [ ] 1.1 Before changing anything, run the proof probe of design.md "Cost and proof" on the unchanged code (the three `HttpLlmClient*Test` classes, a fresh JVM per repetition, at least 20 JVMs; no other container touched); verify it shows at least one unexpected 504 or 502, raising the load until it does, and keep the result for the PR block "Proofs"
-- [ ] 1.2 `StubLlmServer`: the two reply options of design.md "Stub" (hold the rest of the body, break the connection; each after a flushed part of the body or after the headers only; the 4-argument uses of `Reply` keep compiling); verified by 1.4
-- [ ] 1.3 `LlmTestData` and the tests of design.md "Test timeouts": default 10 s, 2 s and 200 ms where the table says, held delay 30 s; verify that no assertion changed (diff) and that these tests pass
-- [ ] 1.4 Test `llm/R2-S12` in `HttpLlmClientErrorTest`; verify it fails today on the status of the first part (502 instead of 504)
+- [x] 1.1 Before changing anything, run the proof probe of design.md "Cost and proof" on the unchanged code (the three `HttpLlmClient*Test` classes, a fresh JVM per repetition, at least 20 JVMs; no other container touched); verify it shows at least one unexpected 504 or 502, raising the load until it does, and keep the result for the PR block "Proofs"
+- [x] 1.2 `StubLlmServer`: the two reply options of design.md "Stub" (hold the rest of the body, break the connection; each after a flushed part of the body or after the headers only; the 4-argument uses of `Reply` keep compiling); verified by 1.4
+- [x] 1.3 `LlmTestData` and the tests of design.md "Test timeouts": default 10 s, 2 s and 200 ms where the table says, held delay 30 s; verify that no assertion changed (diff) and that these tests pass
+- [x] 1.4 Test `llm/R2-S12` in `HttpLlmClientErrorTest`; verify it fails today on the status of the first part (502 instead of 504)
 
 ## 2. Test review
 

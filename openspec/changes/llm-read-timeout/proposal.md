@@ -16,6 +16,7 @@ All decided by the main agent on the engineer's delegation (unattended run).
 6. Proof in the PR block "Proofs": a probe of the three `HttpLlmClient*Test` classes only, before and after, in a Linux JDK 25 container with the CI JVM flags, a fresh JVM per repetition, several side by side on 2 CPUs, at least 20 JVMs per run, about a minute or a little more. The run before must show at least one failure with an unexpected 504 or 502 (the load is raised until it does), the run after with the same load none.
 7. The PR has `Closes #1089`.
 8. R2 is shortened to stay under the 500-character limit; the exception type (`LlmBadAnswerException`) stays in `llm/R2-S7` and the malformed-URL example in `llm/R2-S10`. No behaviour change.
+9. Existing tests change only their timeouts and delays, no assertion. A run decision (unattended), checked by a fresh `reviewer` on the test diff.
 
 Details:
 

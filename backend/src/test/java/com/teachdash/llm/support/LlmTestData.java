@@ -22,8 +22,14 @@ import io.micrometer.core.instrument.MeterRegistry;
 public final class LlmTestData {
 
 	public static final String FEATURE = "import";
-	public static final Duration READ_TIMEOUT = Duration.ofMillis(200);
-	public static final Duration LONGER_THAN_READ_TIMEOUT = Duration.ofMillis(1500);
+	/** For a call that expects no timeout: far above a cold first call on a loaded machine. */
+	public static final Duration READ_TIMEOUT = Duration.ofSeconds(10);
+	/** For a timeout that must happen after the request reached the stub. */
+	public static final Duration REQUEST_ARRIVES_READ_TIMEOUT = Duration.ofSeconds(2);
+	/** For a timeout that may happen even before the request reached the stub. */
+	public static final Duration SHORT_READ_TIMEOUT = Duration.ofMillis(200);
+	/** Costs no time: closing the stub ends the wait. */
+	public static final Duration LONGER_THAN_READ_TIMEOUT = Duration.ofSeconds(30);
 
 	private LlmTestData() {
 	}
@@ -40,6 +46,12 @@ public final class LlmTestData {
 			String modelTranslation, String modelImport) {
 		return new LlmProperties(baseUrl, model, apiKey, Duration.ofSeconds(2), READ_TIMEOUT, maxTokensField,
 				modelTranslation, modelImport);
+	}
+
+	public static LlmProperties withReadTimeout(LlmProperties properties, Duration readTimeout) {
+		return new LlmProperties(properties.baseUrl(), properties.model(), properties.apiKey(),
+				properties.connectTimeout(), readTimeout, properties.maxTokensField(), properties.modelTranslation(),
+				properties.modelImport());
 	}
 
 	public static LlmRequest request() {

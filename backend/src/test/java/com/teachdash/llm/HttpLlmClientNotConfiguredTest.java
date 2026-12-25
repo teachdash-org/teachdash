@@ -2,10 +2,12 @@ package com.teachdash.llm;
 
 import static com.teachdash.llm.support.LlmTestData.FEATURE;
 import static com.teachdash.llm.support.LlmTestData.LONGER_THAN_READ_TIMEOUT;
+import static com.teachdash.llm.support.LlmTestData.REQUEST_ARRIVES_READ_TIMEOUT;
 import static com.teachdash.llm.support.LlmTestData.count;
 import static com.teachdash.llm.support.LlmTestData.properties;
 import static com.teachdash.llm.support.LlmTestData.request;
 import static com.teachdash.llm.support.LlmTestData.requestWithTexts;
+import static com.teachdash.llm.support.LlmTestData.withReadTimeout;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -72,8 +74,9 @@ class HttpLlmClientNotConfiguredTest {
 			byte[] image = "IMAGE-BYTES-RECOGNISABLE".getBytes(StandardCharsets.UTF_8);
 			String imageBase64 = Base64.getEncoder().encodeToString(image);
 			SimpleMeterRegistry registry = new SimpleMeterRegistry();
-			HttpLlmClient client = new HttpLlmClient(
-					properties(stub.baseUrl() + "/v1", "test-model", "key-secret-3", "max_tokens"), registry);
+			HttpLlmClient client = new HttpLlmClient(withReadTimeout(
+					properties(stub.baseUrl() + "/v1", "test-model", "key-secret-3", "max_tokens"),
+					REQUEST_ARRIVES_READ_TIMEOUT), registry);
 			HttpLlmClient notConfigured = new HttpLlmClient(
 					properties("", "test-model", "key-secret-3", "max_tokens"), registry);
 			stub.reply(
