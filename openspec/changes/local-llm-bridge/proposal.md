@@ -44,7 +44,7 @@ Unattended run. The owner asked for the change on 2026-12-25: the local stack us
 
 ### Taken after the first spec critic round (all findings accepted)
 
-- O15. No file read through the text: `claude -p` reads `@path` in the last text part itself and sends the file to the model, without a tool. Two barriers: `CLAUDE_CODE_DISABLE_ATTACHMENTS=1`, and a fixed last text part "Answer as the system message says." added by the bridge, which also stops a leading `/` from running as a local command. Why two: each alone holds in the trial, and either may stop working in a later version.
+- O15. No file read through the text: `claude -p` reads `@path` in the last part, when that is a text, itself and sends the file to the model, without a tool. Two barriers: `CLAUDE_CODE_DISABLE_ATTACHMENTS=1`, and a fixed last text part "Answer as the system message says." added by the bridge, which also stops a leading `/` from running as a local command. Why two: each alone holds in the trial, and either may stop working in a later version.
 - O16. `scripts/test-llm-bridge.py --installed-claude` checks this with the installed `claude` against a local fake API (no login, no plan use), never in CI or the full build; the docs say to run it again after a Claude Code update. Why: a fake `claude` cannot show what the real one does with its input, and a canary missing from an answer proves nothing.
 - O17. `PermissionError` from `killpg` counts as "group gone": macOS raises it for a group with only a zombie, and good calls would fail.
 - O18. Writing stdin and the system message never blocks the deadline, and stdout is drained while stopping: a child that does not read would hold a place for good.

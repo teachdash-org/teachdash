@@ -62,10 +62,10 @@ claude -p --input-format stream-json --output-format stream-json --verbose --inc
 
 ## Reading files through the text
 
-`claude -p` itself expands `@path` (also `@"..."` and `@~/...`) in the last text part and puts the file into the model request: no tool, no event, so the `init` check cannot see it (tried against a fake API). A phrase or page could so send a private key or the `.env` with the bridge key to the model, and into an answer and the shared translation cache. Two independent barriers, each tried alone with a canary file:
+`claude -p` itself expands `@path` (also `@"..."` and `@~/...`) in the last part, when that is a text, and puts the file into the model request: no tool, no event, so the `init` check cannot see it (tried against a fake API). A phrase or page could so send a private key or the `.env` with the bridge key to the model, and into an answer and the shared translation cache. Two independent barriers, each tried alone with a canary file:
 
 1. `CLAUDE_CODE_DISABLE_ATTACHMENTS=1` in the child environment.
-2. The fixed last text part after the backend's parts: only the last text part is scanned. It also stops a leading `/` from being run as a local command, which would answer 200 without asking a model (tried). A leading `!` is sent as text (tried).
+2. The fixed last text part after the backend's parts: only a last part that is text is scanned. It also stops a leading `/` from being run as a local command, which would answer 200 without asking a model (tried). A leading `!` is sent as text (tried).
 
 The system message is not expanded (tried), so it needs no barrier.
 
