@@ -4,9 +4,10 @@ First of the three PRs of #1119.
 
 ## Clarifications
 
-Unattended run. The engineer answered the first question; D1-D9 were decided by the main agent on the engineer's delegation.
+Unattended run. The engineer answered the first two questions; D1-D9 were decided by the main agent on the engineer's delegation.
 
 - Asked: what "do it yourself" covers, and what to do while a finished PR is not merged. Answer: all gates are delegated, the final review and the merge stay with the engineer; the next PR is stacked on the finished one.
+- Asked (2026-12-25, after the code review): may this tooling change edit test files under `frontend/src`, although `openspec/workflow.md` says a tooling change touches nothing there? Answer of the engineer: "Yes, and fix the rule". Allowed for this PR; the third PR of #1119 changes the rule and the reviewer snippet, so that a tooling change may edit test files under `frontend/src` but no product code.
 - D1. `skip_specs: true` (answers Q1 of the critic). Under `frontend/src` only Vitest files change, no product code: the rule for tooling changes is about product behaviour, #1119 asks for these fixes in a PR of their own, and 2026-12-24-flaky-unit-tests is the precedent. No requirement or scenario text changes.
 - D2. `phone-safari` gets 4 shards, the other projects keep 2. Its test step sums to 28-31 minutes on `main`, so 3 shards would leave about 10 minutes each with an uneven split, and the suite grows. The second PR splits all projects by measured time.
 - D3. A test is fixed only if its race is shown: it fails under a forced order (design.md) with the recorded kind of error and passes after the fix. Exceptions, each named as such in the PR: three address reads that #969 names from reading, which get the wait of the proven one, `studentResults.spec.ts` R6-S7, whose race is shown by the request that closes early and not by the recorded error, and `itemAudio.spec.ts` `openDraft`, the only draft helper without the wait that #884 proved for the others.
