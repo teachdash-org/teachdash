@@ -1,4 +1,4 @@
-import { use } from 'react'
+import { use, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   entryFor,
@@ -23,6 +23,9 @@ type Props = {
   lang: Lang
   // The answered item: its heading is what a link to it scrolls to.
   itemId?: string
+  // The teacher's review controls, after the answer and outside its boundary, so they stay
+  // when the type draws nothing or fails.
+  children?: ReactNode
 }
 
 // The projection runs here, inside the boundary, so a throwing `project` or `AnswerResult`
@@ -34,7 +37,7 @@ function Body({
   marks,
   acceptedAnswers,
   lang,
-}: Omit<Props, 'type' | 'title' | 'result' | 'itemId'> & {
+}: Omit<Props, 'type' | 'title' | 'result' | 'itemId' | 'children'> & {
   entry: AnyItemTypeEntry
 }) {
   const AnswerResult = entry.AnswerResult
@@ -64,6 +67,7 @@ export function AnswerResultItem({
   acceptedAnswers,
   lang,
   itemId,
+  children,
 }: Props) {
   const { t } = useTranslation()
   const types = use(ItemTypesContext)
@@ -90,6 +94,7 @@ export function AnswerResultItem({
             />
           </ItemBoundary>
         ) : null}
+        {children}
       </div>
     </Section>
   )

@@ -1,0 +1,4 @@
+/* The review controls of one answered item. An empty status line takes no space. */
+.review > :not(:first-child):not(:empty) {
+  margin-block-start: var(--space-group);
+}

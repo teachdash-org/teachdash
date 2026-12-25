@@ -151,7 +151,10 @@ const itemOf = (page: Page, title: string) =>
 // An item of the first gap-fill kind of R6-S1: "Cats" answered ["kitty", "dog"].
 async function expectCats(section: Locator, copy: typeof en = en) {
   await expect(section.getByRole('heading', { level: 2 })).toHaveText('Cats')
-  await expect(section.getByText(copy.studentLesson.result.wrong)).toHaveCount(
+  // exact: the button "Mark not correct" of a checked item holds the word too
+  await expect(
+    section.getByText(copy.studentLesson.result.wrong, { exact: true }),
+  ).toHaveCount(
     // the result line and the hidden word of the wrong row
     2,
   )
@@ -636,11 +639,16 @@ test.describe('R5 the page opens', () => {
       const firstMain = regions.indexOf('main')
       const lastMain = regions.lastIndexOf('main')
       // the page's own controls: the back link, or the back button, then the link of the
-      // list to check, and nothing more
+      // list to check, then the verdict buttons of the unchecked item, and nothing more
       expect(
         stops.filter((stop) => stop.region === 'main').map((s) => s.name),
         where,
-      ).toEqual(['Back: Anna Smith', 'Describe your room: Greetings'])
+      ).toEqual([
+        'Back: Anna Smith',
+        'Describe your room: Greetings',
+        'Mark correct: Describe your room',
+        'Mark not correct: Describe your room',
+      ])
       expect(firstMain, where).toBeGreaterThan(0)
       // the frame's controls first; the rail (wide) too; the tab bar (narrow) last
       expect(
@@ -812,12 +820,17 @@ test.describe('R6 the result of each item', () => {
       'Describe your room',
     )
     await expect(free.locator('p')).toHaveText(['Waiting for the teacher'])
-    // nothing else: no answer text, no "cannot be shown" line, no control, no list
+    // nothing else but the verdict buttons (R7): no answer text, no "cannot be shown" line,
+    // no other control, no list
+    await expect(free.getByRole('button')).toHaveText([
+      'Mark correct',
+      'Mark not correct',
+    ])
     await expect(free).toHaveText(
-      /^Describe your room\s*Waiting for the teacher$/,
+      /^Describe your room\s*Waiting for the teacher\s*Mark correct\s*Mark not correct$/,
     )
     await expect(
-      free.locator('button, input, textarea, a, ul, ol, li, form'),
+      free.locator('input, textarea, a, ul, ol, li, form'),
     ).toHaveCount(0)
     await expect(page.locator('main')).not.toContainText('green door')
     // the neighbouring gap-fill item is as in R6-S1
@@ -1820,9 +1833,13 @@ test.describe('R6 the data cases and the content language', () => {
       expect(text, hidden).not.toContain(hidden)
     }
     expect(text.toLowerCase()).not.toContain('changed')
-    // no control to comment or to set a verdict in the list of items
+    // `checkedAt` is set: the three verdict buttons (R7), and no other control
     const items = page.locator('main section')
-    await expect(items.getByRole('button')).toHaveCount(0)
+    await expect(items.getByRole('button')).toHaveText([
+      'Mark correct',
+      'Mark not correct',
+      'Take back verdict',
+    ])
     await expect(items.getByRole('textbox')).toHaveCount(0)
     await expect(items.getByRole('radio')).toHaveCount(0)
     await expect(items.locator('input, textarea, select')).toHaveCount(0)

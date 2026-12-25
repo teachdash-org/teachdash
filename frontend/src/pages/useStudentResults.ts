@@ -58,6 +58,9 @@ export function useStudentResults(
   courseId: string,
   studentId: string,
   lessonId: string,
+  // Called just before a re-read changes what is shown, while the page still holds the old:
+  // with the new answers, or without them when only the list changes.
+  beforeApply?: (answers?: StudentResult[]) => void,
 ) {
   const key = `${courseId}/${studentId}/${lessonId}`
   const [state, setState] = useState<State>({
@@ -176,6 +179,11 @@ export function useStudentResults(
         gone()
         return
       }
+      if (listCurrent || current) {
+        beforeApply?.(
+          current && answers.status === 'fulfilled' ? answers.value : undefined,
+        )
+      }
       if (listCurrent) {
         // It also ends a pending retry of the list, whose answer is now too old.
         listRetrying.current = false
@@ -189,7 +197,7 @@ export function useStudentResults(
       settle(answers.status === 'fulfilled' ? 'ok' : 'failed')
     })
     return done
-  }, [courseId, studentId, lessonId, gone, settle])
+  }, [courseId, studentId, lessonId, gone, settle, beforeApply])
 
   // "Try again" of the list alone.
   const retryList = useCallback(async () => {

@@ -105,3 +105,37 @@ export async function listUncheckedAnswers(
   const path = `${studentPath(courseId, studentId)}/answers/unchecked`
   return (await getList(path, signal)).map(toUnchecked)
 }
+
+const verdictPath = (
+  courseId: string,
+  studentId: string,
+  lessonId: string,
+  itemId: string,
+) =>
+  `${studentPath(courseId, studentId)}/lessons/${encodeURIComponent(lessonId)}/items/${encodeURIComponent(itemId)}/answer/verdict`
+
+// Sets the teacher's verdict on an answer (`answers` R10). `submittedAt` is the value as it
+// was read: an answer sent since is refused with 409 `ANSWER_CHANGED`.
+export async function setVerdict(
+  courseId: string,
+  studentId: string,
+  lessonId: string,
+  itemId: string,
+  verdict: { result: 'correct' | 'wrong'; submittedAt: string },
+): Promise<void> {
+  await apiRequest(verdictPath(courseId, studentId, lessonId, itemId), {
+    method: 'PUT',
+    body: { result: verdict.result, submittedAt: verdict.submittedAt },
+  })
+}
+
+export async function takeBackVerdict(
+  courseId: string,
+  studentId: string,
+  lessonId: string,
+  itemId: string,
+): Promise<void> {
+  await apiRequest(verdictPath(courseId, studentId, lessonId, itemId), {
+    method: 'DELETE',
+  })
+}

@@ -12,6 +12,7 @@ import {
   notHidden,
   putTextAnswer,
   seedStudent,
+  teacherReview,
   type Seeded,
   type SeedItem,
   type SeedLesson,
@@ -344,4 +345,93 @@ test('[web-course-students/R9-S8] A new tab and a pasted address show the item a
       .getByRole('link', { name: en.lessonResults.backFallback })
       .or(page.getByRole('button', { name: en.lessonResults.backFallback })),
   ).toBeVisible()
+})
+
+test('[web-course-students/R9-S9] The list follows the verdicts and the acted row keeps its place', async ({
+  page,
+  playwright,
+  baseURL,
+}: Fixtures) => {
+  // two unchecked answers between long ones, so each row's buttons can stand mid-window
+  // with the whole list above; the third answer is checked already
+  const seed = await seedStudent(
+    page,
+    playwright,
+    baseURL,
+    [
+      lessonOf('Greetings', [
+        freeText('First'),
+        freeText('Second'),
+        freeText('Third'),
+      ]),
+    ],
+    { studentName: 'Anna Smith' },
+  )
+  const ids = seed.lessons[0].itemIds
+  for (const id of ids) await putTextAnswer(page, seed, id, LONG_ANSWER)
+  await teacherReview(playwright, baseURL, seed, ids[2], { result: 'correct' })
+  await asTeacher(page, seed)
+  await openResults(page, seed, 0)
+
+  const section = page.locator('main section', {
+    has: itemHeading(page, 'To check'),
+  })
+  const entries = section.getByRole('listitem')
+  const count = (n: number) =>
+    section.getByText(`Answers to check in this course: ${n}`)
+  await expect(count(2)).toBeVisible()
+  const rowOf = (title: string) =>
+    page.locator('main section', { has: itemHeading(page, title) })
+  const action = (title: string, name: string) =>
+    page.getByRole('button', { name: `${name}: ${title}`, exact: true })
+
+  // Presses a verdict button that stands mid-window and, once "Saved." shows, checks that
+  // `stays` is where it was and that the window moved in one step at most.
+  const pressKeepingPlace = async (
+    title: string,
+    name: string,
+    stays = name,
+  ) => {
+    await settle(page)
+    await action(title, name).evaluate((el) =>
+      el.scrollIntoView({ block: 'center', behavior: 'instant' }),
+    )
+    await settle(page)
+    const top = async () => (await action(title, stays).boundingBox())!.y
+    const before = await top()
+    await page.evaluate(() => {
+      const seen = [window.scrollY]
+      Object.assign(window, { seenScroll: seen })
+      const sample = () => {
+        if (seen.at(-1) !== window.scrollY) seen.push(window.scrollY)
+        requestAnimationFrame(sample)
+      }
+      requestAnimationFrame(sample)
+    })
+    await action(title, name).click()
+    await expect(rowOf(title).getByRole('status')).toHaveText('Saved.')
+    await settle(page)
+    expect(
+      Math.abs((await top()) - before),
+      `${name}: ${title}`,
+    ).toBeLessThanOrEqual(2)
+    const positions = await page.evaluate(
+      () => (window as unknown as { seenScroll: number[] }).seenScroll,
+    )
+    expect(positions.length, 'no animated scroll').toBeLessThanOrEqual(2)
+  }
+
+  await pressKeepingPlace('First', 'Mark correct')
+  await expect(entries).toHaveCount(1)
+  await expect(count(1)).toBeVisible()
+
+  await pressKeepingPlace('First', 'Take back verdict', 'Mark correct')
+  await expect(entries).toHaveCount(2)
+  await expect(count(2)).toBeVisible()
+
+  await pressKeepingPlace('Second', 'Mark not correct')
+  await expect(count(1)).toBeVisible()
+  await pressKeepingPlace('First', 'Mark correct')
+  await expect(section.getByText('Nothing to check.')).toBeVisible()
+  await expect(entries).toHaveCount(0)
 })

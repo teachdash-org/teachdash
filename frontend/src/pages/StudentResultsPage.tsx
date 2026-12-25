@@ -1,4 +1,10 @@
-import { useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
+import {
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   useLocation,
@@ -6,9 +12,16 @@ import {
   useOutletContext,
   useParams,
 } from 'react-router'
-import { UNCHECKED_CAP, type UncheckedAnswer } from '../api/studentResults'
+import {
+  setVerdict,
+  takeBackVerdict,
+  UNCHECKED_CAP,
+  type StudentResult,
+  type UncheckedAnswer,
+} from '../api/studentResults'
 import { useAuth } from '../auth/AuthProvider'
 import { AnswerResultItem } from '../ui/AnswerResultItem'
+import { AnswerReview } from '../ui/AnswerReview'
 import { FrameBanner } from '../ui/AppFrame'
 import { BackLink } from '../ui/BackLink'
 import { ErrorWithRetry } from '../ui/ErrorWithRetry'
@@ -80,9 +93,54 @@ function Results({
       studentName: stateText(own, 'studentName'),
     }
   })
-  const results = useStudentResults(courseId, studentId, lessonId)
+  // The control of the row last acted on, and where it stood just before a re-read's change.
+  const acted = useRef<HTMLElement>(null)
+  const held = useRef<{ element: HTMLElement; top: number }>(null)
+  // The rows on the page, and those whose write found no answer.
+  const shown = useRef<string[]>([])
+  const awaited = useRef(new Set<string>())
+  // An answer was removed under the teacher's hands; a count moves focus to the `h1`.
+  const [answerGone, setAnswerGone] = useState(false)
+  const [goneFocus, setGoneFocus] = useState(0)
+
+  const beforeApply = useCallback((answers?: StudentResult[]) => {
+    const element = acted.current
+    if (element?.isConnected) {
+      held.current = { element, top: element.getBoundingClientRect().top }
+    }
+    if (!answers) return
+    for (const itemId of shown.current) {
+      if (answers.some((entry) => entry.itemId === itemId)) continue
+      const row = document
+        .getElementById(answerAnchor(itemId))
+        ?.closest('section')
+      const inRow = row?.contains(document.activeElement) ?? false
+      const expected = awaited.current.delete(itemId)
+      // Nothing of the teacher's is lost with any other row: it goes without a message.
+      if (!inRow && !expected) continue
+      setAnswerGone(true)
+      if (inRow || focusUnmoved(null)) setGoneFocus((count) => count + 1)
+    }
+  }, [])
+  const results = useStudentResults(courseId, studentId, lessonId, beforeApply)
   const title = useRef<HTMLHeadingElement>(null)
   const intro = useRef<HTMLDivElement>(null)
+
+  useLayoutEffect(() => {
+    if (goneFocus > 0) title.current?.focus()
+  }, [goneFocus])
+
+  // The acted row keeps its place in the window when the list above it changes: the window
+  // scrolls by the difference, at once. This runs after the rows' own focus moves.
+  useLayoutEffect(() => {
+    shown.current = results.results.map((entry) => entry.itemId)
+    const before = held.current
+    if (!before) return
+    held.current = null
+    if (!before.element.isConnected) return
+    const moved = before.element.getBoundingClientRect().top - before.top
+    if (moved !== 0) window.scrollBy({ top: moved, behavior: 'instant' })
+  })
 
   // A successful retry has removed the pressed button: focus goes to the `h1`, never <body>.
   const { focus } = results
@@ -166,6 +224,11 @@ function Results({
       />
       <PageIntro ref={intro}>
         <FrameBanner />
+        {answerGone && results.page === 'ready' ? (
+          <StatusMessage tone="danger">
+            {t('lessonResults.review.answerGone')}
+          </StatusMessage>
+        ) : null}
         {notFound ? (
           <>
             <StatusMessage tone="danger">
@@ -209,7 +272,34 @@ function Results({
                 marks={entry.marks}
                 acceptedAnswers={entry.acceptedAnswers}
                 lang={lang}
-              />
+              >
+                <AnswerReview
+                  itemId={entry.itemId}
+                  title={itemHeading(entry.item.type, entry.item.title, t)}
+                  verdictable={
+                    entry.result === 'unchecked' || entry.checkedAt !== null
+                  }
+                  checked={entry.checkedAt !== null}
+                  submittedAt={entry.submittedAt}
+                  onMark={(result) =>
+                    setVerdict(courseId, studentId, lessonId, entry.itemId, {
+                      result,
+                      submittedAt: entry.submittedAt,
+                    })
+                  }
+                  onTakeBack={() =>
+                    takeBackVerdict(courseId, studentId, lessonId, entry.itemId)
+                  }
+                  reread={results.reread}
+                  onAct={(anchor) => {
+                    acted.current = anchor
+                  }}
+                  expectGone={(expected) => {
+                    if (expected) awaited.current.add(entry.itemId)
+                    else awaited.current.delete(entry.itemId)
+                  }}
+                />
+              </AnswerResultItem>
             ))
           )}
         </>

@@ -41,19 +41,21 @@ before the first group. Each slice aims at an agent context under about 150k.
 
 ## 2. Verdicts (R7, R6)
 
-- [ ] 2.1 The API writes of the verdict; `Button` `ariaDisabled` for `primary` and `quiet`; the
+- [x] 2.1 The API writes of the verdict; `Button` `ariaDisabled` for `primary` and `quiet`; the
   slot of `AnswerResultItem`; the row's verdict block with pending, status, alerts, retry and
   focus; the page alert of a gone or changed answer (D19); the list's error on a re-read; keeping
   the acted row in place (D21); `ErrorWithRetry` retry name; the verdict keys in both languages.
-- [ ] 2.2 Tests (Vitest): R7-S1 to R7-S11 and R7-S13 (R7-S5 in both answer orders), R9-S10. Left
+- [x] 2.2 Tests (Vitest): R7-S1 to R7-S11 and R7-S13 (R7-S5 in both answer orders), R9-S10. Left
   for 3.3: the comment block assertions of R7-S1 and R7-S2, B's editor in R7-S9, the comment half
   of R7-S11.
-- [ ] 2.3 Edit the existing "no control" assertions the tests of R6-S1 to S4 and S6 and the Tab
+- [x] 2.3 Edit the existing "no control" assertions the tests of R6-S1 to S4 and S6 and the Tab
   order of R5-S14 to the modified text without their comment parts (3.3), and the voice-recording
   R4-S3 locator. Playwright: R9-S9's verdict steps and button positions, on all three projects. Run
   lint, format check, unit tests, build, `scripts/check-scenario-coverage.sh` and
   `studentResults`, `itemVoiceRecordingDevice`, `answerReview` on `desktop-chromium`, and R9-S9 also
   on `phone-chrome` and `phone-safari`.
+  (R6-S1, S3 and S4 needed no assertion edit: not needed: their items have no verdict button or
+  their assertions do not count buttons; `expectCats` now matches "Not correct" exactly.)
 
 ## 3. Comments (R8)
 
