@@ -24,10 +24,10 @@ One pass: tests and code together (`openspec/config.yaml`). Every test carries "
 ## 5. Checks of the whole change
 
 - [x] 5.1 Targeted Playwright on the 3 projects: `students`, `studentsHomework`, `studentsJoinLink`, `teacherVocabulary`, `vocabulary`, `practice`; lint, build and coverage
-- [ ] 5.2 Shots of the shot list, the PR "Live check" block, and the `design-code.md` text of `design.md` in the PR block "Decisions to check"
+- [x] 5.2 Shots of the shot list, the PR "Live check" block, and the `design-code.md` text of `design.md` in the PR block "Decisions to check"
 
 ## Workflow follow-up
 
-- [ ] 6.1 Code review gate (the main agent runs the full suite with it)
-- [ ] 6.2 Archive in the same PR; update the Purpose of `web-vocabulary` (also the teacher's page of a student's dictionary) and of `web-teacher-students` (also the link to a student's dictionary) in `openspec/specs/`
+- [x] 6.1 Code review gate (the main agent runs the full suite with it)
+- [x] 6.2 Archive in the same PR; update the Purpose of `web-vocabulary` (also the teacher's page of a student's dictionary) and of `web-teacher-students` (also the link to a student's dictionary) in `openspec/specs/`
 - [ ] 6.3 Mark the PR ready for the final code owner review
