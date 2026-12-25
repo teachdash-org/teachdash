@@ -8,7 +8,7 @@ import {
   within,
 } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest'
 import { App } from '../App'
 import { setUiLanguage } from '../i18n'
 import en from '../i18n/en.json'
@@ -1637,6 +1637,9 @@ test('[web-homework/R13-S34] A label-pictures item is answered on the page', asy
   // jsdom has no scrollIntoView: the refused "Save" focuses a field
   const scroll = Element.prototype.scrollIntoView
   Element.prototype.scrollIntoView = vi.fn()
+  onTestFinished(() => {
+    Element.prototype.scrollIntoView = scroll
+  })
   const label = item({
     id: 'l',
     type: 'label-pictures',
@@ -1711,7 +1714,6 @@ test('[web-homework/R13-S34] A label-pictures item is answered on the page', asy
   ])
   expect(rows()).toEqual(bothRows)
   noSaveButton(1)
-  Element.prototype.scrollIntoView = scroll
 })
 
 const SEND = 'student/homework/5/send'

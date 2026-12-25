@@ -113,7 +113,7 @@ const course = (target: string | null, instruction: string) => () =>
 
 test("[web-item-label-pictures/R7-S7] The teacher's page shows the heading, the result line and the rows, with no View and no lang when the content language is unknown", async () => {
   backend(() => new Response(null, { status: 500 }))
-  open()
+  const { container } = open()
   const list = await screen.findByRole('list', { name: 'Result per picture' })
   expect(
     screen.getByRole('heading', { level: 2, name: 'Picture labels' }),
@@ -137,12 +137,15 @@ test("[web-item-label-pictures/R7-S7] The teacher's page shows the heading, the 
     ['/api/media/m2', 'A small dog'],
     ['/api/media/m3', 'Picture 3'],
   ])
-  // no View: no field, no select and no form in the item's block (the teacher's comment
-  // button stands there), no button in the result rows and no list of labels
+  // no View: no field, no select and no form on the page, no button in the result rows, no
+  // button in the item's block but the teacher's comment button, and no list of labels
   const block = list.closest('section')!
-  expect(block.querySelectorAll('input, select, textarea, form')).toHaveLength(
-    0,
-  )
+  expect(
+    container.querySelectorAll('input, select, textarea, form'),
+  ).toHaveLength(0)
+  expect(
+    Array.from(block.querySelectorAll('button'), (one) => one.textContent),
+  ).toEqual(['Add comment'])
   expect(list.querySelectorAll('button')).toHaveLength(0)
   expect(screen.queryByText('Choose')).toBeNull()
   // no answer key in the item's block: no data attribute and no attribute value that holds
