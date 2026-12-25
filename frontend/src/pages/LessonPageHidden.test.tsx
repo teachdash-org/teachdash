@@ -7,7 +7,8 @@ import {
   waitFor,
   within,
 } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { useLayoutEffect } from 'react'
+import { MemoryRouter, useLocation, useNavigate } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import '../i18n'
 import { App } from '../App'
@@ -205,11 +206,26 @@ const writes = () =>
 const hideCalls = () =>
   calls().filter(([url]) => String(url).endsWith('/teacher-only'))
 
+// The address as last rendered.
+let address = { pathname: '', search: '' }
+let go: (to: string) => unknown = () => undefined
+
+function Probe() {
+  const location = useLocation()
+  const navigate = useNavigate()
+  useLayoutEffect(() => {
+    address = location
+    go = navigate
+  })
+  return null
+}
+
 function open(itemId: string | null = null) {
   const query = itemId === null ? '' : `?item=${itemId}`
   return render(
     <MemoryRouter initialEntries={[`/teacher/courses/c1/lessons/l1${query}`]}>
       <App />
+      <Probe />
     </MemoryRouter>,
   )
 }
@@ -655,17 +671,17 @@ function moveRoute(itemId: string): Route {
   }
 }
 
-test('[web-content-items/R23-S10] A press while another request runs sends nothing', async () => {
-  const runs = [
-    'save',
-    'move',
-    'delete',
-    'moveTo',
-    'create',
-    'partMove',
-    'retry',
-  ] as const
-  for (const run of runs) {
+test.each([
+  'save',
+  'move',
+  'delete',
+  'moveTo',
+  'create',
+  'partMove',
+  'retry',
+] as const)(
+  '[web-content-items/R23-S10] A press while another request runs sends nothing: %s',
+  async (run) => {
     // given an item selected and one other request held
     reset()
     fetchMock.mockClear()
@@ -754,9 +770,8 @@ test('[web-content-items/R23-S10] A press while another request runs sends nothi
     await findBox()
     fireEvent.click(box())
     await waitFor(() => expect(hideCalls(), run).toHaveLength(1))
-    cleanup()
-  }
-})
+  },
+)
 
 test('[web-content-items/R23-S11] Success keeps unsaved title and text and does not send them', async () => {
   for (const run of ['plain', 'failed', 'conflict'] as const) {
@@ -868,3 +883,664 @@ test('[web-content-items/R23-S29] A hidden item keeps its badge when it is moved
     cleanup()
   }
 })
+
+// The checkbox's failures (design.md decisions 5 to 8).
+
+const reads = (partId = 'p1') =>
+  calls().filter(
+    ([url, init]) =>
+      String(url).endsWith(`/parts/${partId}/items`) &&
+      (init?.method ?? 'GET') === 'GET',
+  ).length
+const patches = () => calls().filter(([, init]) => init?.method === 'PATCH')
+const headAlert = () => within(pane()).queryByRole('alert')
+const main = () => screen.getByRole('main')
+const partHead = (name: string) =>
+  within(main()).getByRole('heading', { level: 2, name })
+const done = [en.items.hidden.done, en.items.hidden.undone]
+const expectNothingAnnounced = () => {
+  for (const sentence of done) expect(statusTexts()).not.toContain(sentence)
+}
+
+// The alert of the checkbox: directly under it, and what describes it.
+function expectAlert(text: string) {
+  const alert = headAlert()!
+  expect(alert.textContent).toBe(text)
+  expect(box().closest('label')!.parentElement!.nextElementSibling).toBe(alert)
+  expect(alert.id).not.toBe('')
+  expect(box().getAttribute('aria-describedby')).toBe(alert.id)
+}
+
+function expectNoAlert() {
+  expect(headAlert()).toBeNull()
+  expect(box().hasAttribute('aria-describedby')).toBe(false)
+}
+
+// The alert of the gone item, above the rows of its part.
+function expectGoneAboveRows(rowId: string) {
+  const alert = within(partSection('p1')).getByRole('alert')
+  expect(alert.textContent).toBe(en.items.errors.gone)
+  expect(
+    alert.compareDocumentPosition(itemRow(rowId)) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
+}
+
+const three = () => [
+  theory('a', 'Alpha'),
+  theory('b', 'Beta'),
+  theory('c', 'Gamma'),
+]
+const drop = (itemId: string) => {
+  stored.p1 = stored.p1.filter((item) => item.id !== itemId)
+}
+const refused: Route = () => problem(409, 'ITEM_IN_HOMEWORK')
+const serverError: Route = () => problem(500, 'INTERNAL_ERROR')
+const noAnswer: Route = () => Promise.reject(new TypeError('Failed to fetch'))
+
+test('[web-content-items/R23-S12] A failure keeps unsaved title and text', async () => {
+  // given a theory item with a title and a text typed and not saved
+  stored.p1 = [theory('a', 'Saved text')]
+  const put = held(serverError)
+  routes[hideKey('PUT', 'a')] = put.route
+  routes[`PATCH ${itemPath('p1', 'a')}`] = (init) => {
+    const body = JSON.parse(String(init.body)) as Partial<Stored>
+    return json({ ...find('a'), ...body, version: 2 })
+  }
+  await openItem('a')
+  type(titleField(), 'My title')
+  type(textField(), 'My text')
+  const before = reads()
+
+  // when the checkbox is ticked, the PUT answers 500 and the list holds the item unchanged
+  fireEvent.click(box())
+  await put.release()
+  await waitFor(() => expect(headAlert()).not.toBeNull())
+
+  // then the list was read, the typed title and text stay and nothing of them was sent
+  expect(reads()).toBe(before + 1)
+  expect(titleField().value).toBe('My title')
+  expect(textField().value).toBe('My text')
+  expect(within(pane()).getByText(en.items.editor.note.unsaved)).toBeTruthy()
+  expect(writes()).toHaveLength(1)
+
+  // and the next "Save" sends the version the draft was based on
+  fireEvent.click(button(en.items.editor.save))
+  await waitFor(() => expect(statusTexts()).toContain(en.items.editor.saved))
+  expect(JSON.parse(String(patches()[0][1]!.body))).toEqual({
+    version: 1,
+    title: 'My title',
+    payload: { text: 'My text' },
+  })
+})
+
+test.each(['alert', 'second press', 'another item'] as const)(
+  '[web-content-items/R23-S13] An item in a homework cannot be hidden: %s',
+  async (run) => {
+    // given a selected item in a homework
+    stored.p1 = [theory('a', 'Alpha'), theory('b', 'Beta')]
+    routes[hideKey('PUT', 'a')] = refused
+    await openItem('a')
+    const before = reads()
+
+    // when the teacher ticks the checkbox by keyboard
+    box().focus()
+    fireEvent.click(box())
+    await waitFor(() => expect(headAlert()).not.toBeNull())
+
+    // then the refusal stands under the box, which it describes
+    expectAlert(
+      'This item is in a homework that is not completed, so it cannot be hidden. You can hide it once the homework is completed.',
+    )
+    expect(box().checked).toBe(false)
+    await waitForFocus(box())
+    expect(saving()).toBeNull()
+    expectMarked('a', false)
+    expectNothingAnnounced()
+    expect(reads()).toBe(before)
+
+    if (run === 'second press') {
+      // and a second press removes the alert as it sends its PUT
+      const again = held(refused)
+      routes[hideKey('PUT', 'a')] = again.route
+      fireEvent.click(box())
+      expect(hideCalls()).toHaveLength(2)
+      expectNoAlert()
+      await again.release()
+    } else if (run === 'another item') {
+      // and after another item and back there is no alert
+      fireEvent.click(itemRow('b'))
+      await waitFor(() => expect(itemRow('b').ariaCurrent).toBe('true'))
+      expectNoAlert()
+      fireEvent.click(itemRow('a'))
+      await waitFor(() => expect(itemRow('a').ariaCurrent).toBe('true'))
+      expectNoAlert()
+    }
+  },
+)
+
+test.each(['Down', 'checkbox'] as const)(
+  '[web-content-items/R23-S14] The head shows one alert, of the latest press: %s',
+  async (run) => {
+    // given the middle item with the alert of the checkbox, or of a failed move
+    stored.p1 = three()
+    const next = held(serverError)
+    if (run === 'Down') {
+      routes[hideKey('PUT', 'b')] = refused
+      routes[`PATCH ${itemPath('p1', 'b')}/position`] = next.route
+    } else {
+      routes[`PATCH ${itemPath('p1', 'b')}/position`] = serverError
+      routes[hideKey('PUT', 'b')] = next.route
+    }
+    await openItem('b')
+    fireEvent.click(run === 'Down' ? box() : button(/^Down:/))
+    await waitFor(() => expect(headAlert()).not.toBeNull())
+    await act(async () => {})
+
+    // when "Down", or the checkbox, is pressed
+    fireEvent.click(run === 'Down' ? button(/^Down:/) : box())
+
+    // then the earlier alert is gone before the new request answers
+    expect(writes()).toHaveLength(2)
+    expectNoAlert()
+    await next.release()
+  },
+)
+
+test.each([
+  { run: 'PUT 500', was: false, answer: serverError },
+  { run: 'PUT with no answer', was: false, answer: noAnswer },
+  { run: 'DELETE 500', was: true, answer: serverError },
+])(
+  '[web-content-items/R23-S15] A server error or a lost connection, and the item is unchanged: $run',
+  async ({ was, answer }) => {
+    // given a selected item whose call fails and whose list is held
+    stored.p1 = [theory('a', 'Alpha', was)]
+    const call = held(answer)
+    routes[hideKey(was ? 'DELETE' : 'PUT', 'a')] = call.route
+    await openItem('a')
+    const list = held(() => json(listOf('p1')))
+    routes[itemsKey('p1')] = list.route
+    const before = reads()
+
+    // when the teacher presses the checkbox by keyboard and the call fails
+    box().focus()
+    fireEvent.click(box())
+    await call.release()
+
+    // then the items are requested once and "Saving…" stays with the requested state
+    await waitFor(() => expect(reads()).toBe(before + 1))
+    expect(saving()).not.toBeNull()
+    expect(box().checked).toBe(!was)
+    expectNoAlert()
+
+    // and after the list the box shows the listed state, with the alert under it
+    await list.release()
+    expect(saving()).toBeNull()
+    expect(box().checked).toBe(was)
+    expectAlert(en.errors.generic)
+    expectMarked('a', was)
+    expectNothingAnnounced()
+    await waitForFocus(box())
+    expect(reads()).toBe(before + 1)
+  },
+)
+
+test.each([
+  { run: 'PUT with no answer', was: false, answer: noAnswer },
+  { run: 'DELETE 500', was: true, answer: serverError },
+])(
+  '[web-content-items/R23-S16] A failed answer whose change did happen counts as a success: $run',
+  async ({ was, answer }) => {
+    // given a selected item whose call fails although the change happens
+    stored.p1 = [theory('a', 'Alpha', was)]
+    routes[hideKey(was ? 'DELETE' : 'PUT', 'a')] = (init) => {
+      find('a').teacherOnly = !was
+      return answer(init)
+    }
+    await openItem('a')
+
+    // when the teacher presses the checkbox and the list answers
+    fireEvent.click(box())
+    await waitFor(() => expect(saving()).not.toBeNull())
+    await waitFor(() => expect(saving()).toBeNull())
+
+    // then everything shows the requested state, said as a success, with no alert
+    expect(box().checked).toBe(!was)
+    expectMarked('a', !was)
+    expect(rowName('a')!.endsWith(en.items.hidden.label)).toBe(!was)
+    expect(statusTexts()).toContain(
+      was
+        ? 'The item is no longer hidden.'
+        : 'The item is hidden from students.',
+    )
+    expectNoAlert()
+  },
+)
+
+test.each([false, true])(
+  '[web-content-items/R23-S17] The list after a failure fails too: hidden %s',
+  async (was) => {
+    // given a selected item whose call and the list after it answer 500
+    stored.p1 = [theory('a', 'Alpha', was)]
+    routes[hideKey(was ? 'DELETE' : 'PUT', 'a')] = serverError
+    await openItem('a')
+    routes[itemsKey('p1')] = serverError
+
+    // when the teacher presses the checkbox
+    fireEvent.click(box())
+    await within(partSection('p1')).findByText(en.items.loadFailed)
+
+    // then the box returns, with the alert under it, and the rows stay under their alert
+    await waitFor(() => expect(saving()).toBeNull())
+    expect(box().checked).toBe(was)
+    expectAlert(en.errors.generic)
+    expectMarked('a', was)
+    expectNothingAnnounced()
+    const alert = within(partSection('p1')).getByRole('alert')
+    expect(alert.textContent).toContain(en.items.loadFailed)
+    expect(
+      within(partSection('p1')).getByRole('button', { name: en.ui.tryAgain }),
+    ).toBeTruthy()
+    expect(
+      alert.compareDocumentPosition(itemRow('a')) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+  },
+)
+
+test.each(['unsaved', 'saved', 'last rows', 'part gone'] as const)(
+  '[web-content-items/R23-S18] The list after a failure no longer holds the item: %s',
+  async (run) => {
+    // given the items A, B and C, B selected and deleted elsewhere ("last rows": C too)
+    stored.p1 = three()
+    const put = held(serverError)
+    routes[hideKey('PUT', 'b')] = put.route
+    await openItem('b')
+    if (run === 'unsaved') type(textField(), 'My text')
+    fireEvent.click(box())
+    drop('b')
+    if (run === 'last rows') drop('c')
+    if (run === 'part gone') {
+      routes[itemsKey('p1')] = () => problem(404, 'NOT_FOUND')
+      routes[`GET ${PARTS}`] = () => json([row('p2', 'Dialogues', 1)])
+    }
+    const before = reads()
+
+    // when the answers arrive
+    await put.release()
+
+    if (run === 'part gone') {
+      // then the part leaves, and the next part's head takes the focus
+      await within(main()).findByText(en.parts.errors.gone)
+      expect(partSection('p1')).toBeNull()
+      await waitForFocus(partHead('Dialogues'))
+      expect(address.search).toBe('')
+      expect(within(main()).queryByText(en.errors.generic)).toBeNull()
+      return
+    }
+    // then one items request, the row gone with its alert and none of the checkbox
+    await waitFor(() => expect(itemRow('b')).toBeNull())
+    await act(async () => {})
+    expect(reads()).toBe(before + 1)
+    expectGoneAboveRows('a')
+    expect(within(main()).queryByText(en.errors.generic)).toBeNull()
+    if (run === 'unsaved') {
+      await within(pane()).findByText(en.items.editor.gone.message)
+      expect(textField().value).toBe('My text')
+      expect(noBox()).toBeNull()
+      await waitForFocus(button(en.items.editor.gone.close))
+      expect(address.search).toBe('?item=b')
+    } else {
+      await waitFor(() => expect(address.search).toBe(''))
+      expect(pane().textContent).toBe(en.items.editor.empty)
+      await waitForFocus(itemRow(run === 'saved' ? 'c' : 'a'))
+    }
+  },
+)
+
+test.each(['PUT', 'DELETE'] as const)(
+  '[web-content-items/R23-S19] The session ends during the call: %s',
+  async (method) => {
+    // given a logged-in teacher with an item selected
+    stored.p1 = [theory('a', 'Alpha', method === 'DELETE')]
+    const call = held(() => problem(401, 'UNAUTHENTICATED'))
+    routes[hideKey(method, 'a')] = call.route
+    await openItem('a')
+    const before = reads()
+
+    // when the call answers 401
+    fireEvent.click(box())
+    await call.release()
+
+    // then the login page is shown, with no error text and no items request
+    expect(await screen.findByText(en.login.sessionEnded)).toBeTruthy()
+    expect(address.pathname).toBe('/login')
+    expect(screen.queryByText(en.errors.generic)).toBeNull()
+    expect(reads()).toBe(before)
+  },
+)
+
+test('[web-content-items/R23-S20] A refused call returns the box', async () => {
+  // given a selected item, the PUT refused and the check of who is logged in held
+  stored.p1 = [theory('a', 'Alpha')]
+  routes[hideKey('PUT', 'a')] = () => problem(403, 'FORBIDDEN')
+  await openItem('a')
+  const me = held(routes['GET me'])
+  routes['GET me'] = me.route
+  const before = reads()
+
+  // when the teacher ticks the checkbox
+  fireEvent.click(box())
+  await act(async () => {})
+  expect(box().checked).toBe(true)
+  expect(saving()).not.toBeNull()
+  expectNoAlert()
+
+  // then once the check has answered the box is back, with the alert and no list request
+  await me.release()
+  await waitFor(() => expect(headAlert()).not.toBeNull())
+  expect(box().checked).toBe(false)
+  expect(saving()).toBeNull()
+  expectAlert(en.errors.generic)
+  expectNothingAnnounced()
+  expect(reads()).toBe(before)
+})
+
+test.each([false, true])(
+  '[web-content-items/R23-S21] The item no longer exists: hidden %s',
+  async (hidden) => {
+    // given B of A, B and C selected, with no unsaved changes, and deleted elsewhere
+    stored.p1 = three()
+    stored.p1[1].teacherOnly = hidden
+    const call = held(() => problem(404, 'NOT_FOUND'))
+    routes[hideKey(hidden ? 'DELETE' : 'PUT', 'b')] = call.route
+    await openItem('b')
+    drop('b')
+    const before = reads()
+
+    // when the teacher presses the checkbox and the call answers 404
+    box().focus()
+    fireEvent.click(box())
+    await call.release()
+
+    // then the row leaves with its alert, the selection goes and the items are read again
+    await waitFor(() => expect(itemRow('b')).toBeNull())
+    await waitFor(() => expect(address.search).toBe(''))
+    expectGoneAboveRows('a')
+    expect(pane().textContent).toBe(en.items.editor.empty)
+    expect(reads()).toBe(before + 1)
+    await waitForFocus(itemRow('c'))
+  },
+)
+
+test('[web-content-items/R23-S22] The item with unsaved changes no longer exists', async () => {
+  // given B with unsaved changes, deleted elsewhere
+  stored.p1 = three()
+  const call = held(() => problem(404, 'NOT_FOUND'))
+  routes[hideKey('PUT', 'b')] = call.route
+  await openItem('b')
+  type(titleField(), 'My title')
+  type(textField(), 'My text')
+  drop('b')
+  const before = reads()
+
+  // when the teacher ticks the checkbox and the PUT answers 404
+  fireEvent.click(box())
+  await call.release()
+
+  // then the gone state keeps the typed text, with no checkbox
+  await within(pane()).findByText(en.items.editor.gone.message)
+  expect(titleField().value).toBe('My title')
+  expect(textField().value).toBe('My text')
+  await waitForFocus(button(en.items.editor.gone.close))
+  expect(address.search).toBe('?item=b')
+  expect(noBox()).toBeNull()
+  // and the row is gone with the alert above the rows
+  await waitFor(() => expect(itemRow('b')).toBeNull())
+  expectGoneAboveRows('a')
+  expect(reads()).toBe(before + 1)
+})
+
+test.each(['part', 'lesson'] as const)(
+  '[web-content-items/R23-S23] The part of the item no longer exists: the %s is gone',
+  async (run) => {
+    // given an item selected, its part, or the whole lesson, deleted elsewhere
+    stored.p1 = [theory('a', 'Alpha')]
+    const call = held(() => problem(404, 'NOT_FOUND'))
+    routes[hideKey('PUT', 'a')] = call.route
+    await openItem('a')
+    routes[itemsKey('p1')] = () => problem(404, 'NOT_FOUND')
+    routes[`GET ${PARTS}`] = () =>
+      run === 'part'
+        ? json([row('p2', 'Dialogues', 1)])
+        : problem(404, 'NOT_FOUND')
+
+    // when the teacher ticks the checkbox
+    fireEvent.click(box())
+    await call.release()
+
+    if (run === 'part') {
+      // then the part leaves and the next part's head takes the focus
+      await within(main()).findByText(en.parts.errors.gone)
+      expect(partSection('p1')).toBeNull()
+      await waitForFocus(partHead('Dialogues'))
+    } else {
+      // and the lesson not-found state is shown with focus on its h1
+      await screen.findByText(en.parts.lessonNotFound)
+      await waitForFocus(screen.getByRole('heading', { level: 1 }))
+    }
+  },
+)
+
+// A phone width: the editor view takes the place of the outline.
+function phone() {
+  window.matchMedia = (query: string) =>
+    ({
+      media: query,
+      onchange: null,
+      matches: false,
+      addEventListener() {},
+      removeEventListener() {},
+      addListener() {},
+      removeListener() {},
+      dispatchEvent: () => false,
+    }) as unknown as MediaQueryList
+}
+
+test.each(['another item', 'phone outline'] as const)(
+  '[web-content-items/R23-S24] A success for an item that was left only updates its row: %s',
+  async (run) => {
+    // given A selected with its PUT held, at 360 px in the second run
+    if (run === 'phone outline') phone()
+    stored.p1 = [theory('a', 'Alpha'), theory('b', 'Beta')]
+    const call = held(hide('a', true))
+    routes[hideKey('PUT', 'a')] = call.route
+    routes[hideKey('PUT', 'b')] = hide('b', true)
+    await openItem('a').catch(async (error) => {
+      // The phone editor view shows no rows.
+      if (run !== 'phone outline') throw error
+    })
+    fireEvent.click(box())
+
+    // when the teacher leaves it and the PUT then answers 200
+    if (run === 'another item') {
+      fireEvent.click(itemRow('b'))
+      await waitFor(() => expect(itemRow('b').ariaCurrent).toBe('true'))
+      expect(box().checked).toBe(false)
+      expect(saving()).toBeNull()
+      fireEvent.click(box())
+      expect(hideCalls()).toHaveLength(1)
+      expect(box().checked).toBe(false)
+    } else {
+      fireEvent.click(screen.getByRole('button', { name: 'Back: Greetings' }))
+      await waitFor(() => expect(itemRow('a')).toBeTruthy())
+    }
+    await act(async () => {})
+    const focused = document.activeElement
+    await call.release()
+
+    // then only the row of A changes: nothing is announced and focus does not move
+    expect(rowBadge('a')).not.toBeNull()
+    expectNothingAnnounced()
+    expect(document.activeElement).toBe(focused)
+    if (run === 'another item') {
+      expect(address.search).toBe('?item=b')
+      expect(box().checked).toBe(false)
+    }
+  },
+)
+
+test.each([
+  { run: '409', answer: refused },
+  { run: '403', answer: (() => problem(403, 'FORBIDDEN')) as Route },
+  { run: '500', answer: serverError },
+])(
+  '[web-content-items/R23-S25] A failure for an item that was left shows nothing: $run',
+  async ({ run, answer }) => {
+    // given A selected with its PUT held, B chosen meanwhile, A still listed
+    stored.p1 = [theory('a', 'Alpha'), theory('b', 'Beta')]
+    const call = held(answer)
+    routes[hideKey('PUT', 'a')] = call.route
+    await openItem('a')
+    fireEvent.click(box())
+    fireEvent.click(itemRow('b'))
+    await waitFor(() => expect(itemRow('b').ariaCurrent).toBe('true'))
+    find('a').payload = { text: 'Listed now' }
+    const before = reads()
+
+    // when the PUT fails
+    await call.release()
+    await act(async () => {})
+
+    // then B stays selected with no alert, and only after a 500 are the items read again
+    expect(address.search).toBe('?item=b')
+    expectNoAlert()
+    expect(reads()).toBe(before + (run === '500' ? 1 : 0))
+    expect(itemRow('a').textContent).toContain(
+      run === '500' ? 'Listed now' : 'Alpha',
+    )
+    // and A, chosen again, has none either
+    fireEvent.click(itemRow('a'))
+    await waitFor(() => expect(itemRow('a').ariaCurrent).toBe('true'))
+    expectNoAlert()
+    expect(box().checked).toBe(false)
+    expect(saving()).toBeNull()
+  },
+)
+
+// A selected with its PUT held, deleted elsewhere and left for B, when the call answers
+// with this status.
+async function leftItemGone(status: number) {
+  // given A selected with its PUT held, A deleted elsewhere, B chosen meanwhile
+  stored.p1 = three()
+  const call = held(() => problem(status, 'ERROR'))
+  routes[hideKey('PUT', 'a')] = call.route
+  await openItem('a')
+  fireEvent.click(box())
+  drop('a')
+  fireEvent.click(itemRow('b'))
+  await waitFor(() => expect(document.activeElement).toBe(itemRow('b')))
+  const before = reads()
+
+  // when the PUT answers
+  await call.release()
+
+  // then the row of A leaves with its alert, after one items request
+  await waitFor(() => expect(itemRow('a')).toBeNull())
+  await act(async () => {})
+  expect(reads()).toBe(before + 1)
+  expectGoneAboveRows('b')
+  expect(within(main()).queryByText(en.errors.generic)).toBeNull()
+  // and B stays selected, with the focus on its row
+  expect(address.search).toBe('?item=b')
+  expect(document.activeElement).toBe(itemRow('b'))
+}
+
+test('[web-content-items/R23-S26] A 404 for an item that was left removes its row and keeps the selection', () =>
+  leftItemGone(404))
+
+test('[web-content-items/R23-S32] A failure for a left item whose list no longer holds it removes its row', () =>
+  leftItemGone(500))
+
+test.each([200, 409])(
+  '[web-content-items/R23-S27] Back on the item before the answer it is shown as if never left: %s',
+  async (status) => {
+    // given the PUT of A held, B chosen and then A again
+    stored.p1 = [theory('a', 'Alpha'), theory('b', 'Beta')]
+    const call = held(status === 200 ? hide('a', true) : refused)
+    routes[hideKey('PUT', 'a')] = call.route
+    await openItem('a')
+    fireEvent.click(box())
+    fireEvent.click(itemRow('b'))
+    await waitFor(() => expect(itemRow('b').ariaCurrent).toBe('true'))
+    fireEvent.click(itemRow('a'))
+    await waitFor(() => expect(itemRow('a').ariaCurrent).toBe('true'))
+    // before the answer the box is ticked with "Saving…"
+    expect(box().checked).toBe(true)
+    expect(saving()).not.toBeNull()
+
+    // when the call answers
+    await call.release()
+
+    // then it is as if the item had never been left
+    if (status === 200) {
+      expectMarked('a', true)
+      expect(statusTexts()).toContain('The item is hidden from students.')
+    } else {
+      expect(box().checked).toBe(false)
+      expectAlert(en.items.hidden.inHomework)
+    }
+  },
+)
+
+test.each(['left the page', 'lesson not found'] as const)(
+  '[web-content-items/R23-S28] After the page is left or the lesson is gone the answer changes nothing: %s',
+  async (run) => {
+    // given the PUT of an item held, in the second run after "Try again" of the parts list
+    stored.p1 = [theory('a', 'Alpha')]
+    const call = held(serverError)
+    routes[hideKey('PUT', 'a')] = call.route
+    await openItem('a')
+    const retried = held(() => problem(404, 'NOT_FOUND'))
+    if (run === 'lesson not found') {
+      routes[`PATCH ${PARTS}/p1/position`] = () =>
+        json(row('p1', 'Vocabulary', 2))
+      routes[`GET ${PARTS}`] = serverError
+      fireEvent.click(
+        within(main()).getByRole('button', { name: 'Down: Vocabulary' }),
+      )
+      const again = await within(main()).findByRole('button', {
+        name: en.ui.tryAgain,
+      })
+      routes[`GET ${PARTS}`] = retried.route
+      fireEvent.click(again)
+    }
+    fireEvent.click(box())
+    expect(hideCalls()).toHaveLength(1)
+
+    // when the teacher leaves for the course page, or the lesson is shown as not found
+    if (run === 'left the page') {
+      await act(async () => go('/teacher/courses/c1'))
+      await waitFor(() => expect(address.pathname).toBe('/teacher/courses/c1'))
+    } else {
+      await retried.release()
+      await screen.findByText(en.parts.lessonNotFound)
+      await waitForFocus(screen.getByRole('heading', { level: 1 }))
+    }
+    const before = reads()
+    const focused = document.activeElement
+
+    // and the PUT then answers 500
+    await call.release()
+    await act(async () => {})
+
+    // then no items list is requested and nothing is announced
+    expect(reads()).toBe(before)
+    expectNothingAnnounced()
+    if (run === 'lesson not found') {
+      expect(screen.getByText(en.parts.lessonNotFound)).toBeTruthy()
+      expect(document.activeElement).toBe(focused)
+    }
+  },
+)

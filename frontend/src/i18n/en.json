@@ -923,6 +923,7 @@
     },
     "hidden": {
       "label": "Hidden from students",
+      "inHomework": "This item is in a homework that is not completed, so it cannot be hidden. You can hide it once the homework is completed.",
       "preview": "Students do not see this item while it is hidden.",
       "done": "The item is hidden from students.",
       "undone": "The item is no longer hidden."

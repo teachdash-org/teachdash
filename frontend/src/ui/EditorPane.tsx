@@ -84,6 +84,8 @@ export type EditorView =
       // The call of the checkbox "Hidden from students" is in flight: the state it asked for,
       // which the box shows with "Saving…" (the badge shows `item.teacherOnly` meanwhile).
       hiding?: boolean
+      // The id of the checkbox's alert under it, which describes the control.
+      hidingAlertId?: string
       // The errors of this item's last Save; cleared when the next one starts.
       errors?: SaveErrors
       // The version conflict of this item's last Save; cleared when the next one starts.
@@ -769,6 +771,7 @@ export function EditorPane({
                   type="checkbox"
                   checked={view.hiding ?? view.item.teacherOnly}
                   onChange={(next) => actions.onHiddenChange?.(next)}
+                  describedBy={view.hidingAlertId}
                 >
                   {t('items.hidden.label')}
                 </Choice>

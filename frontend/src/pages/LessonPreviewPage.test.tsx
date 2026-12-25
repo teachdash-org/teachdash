@@ -1369,10 +1369,20 @@ test('[web-content-items/R22-S14] Items hidden from students are left out of the
   expect(
     within(notes.closest('section')!).getByText(en.studentLesson.partEmpty),
   ).toBeTruthy()
-  // the requests are those of R22-S1: one items request per part
-  for (const id of ['p1', 'p2', 'p3']) {
-    expect(calls(paths.items(id))).toHaveLength(1)
-  }
+  // the requests are those of R22-S1: each once, nothing else
+  expect(
+    fetchMock.mock.calls
+      .map((call) => String(call[0]).split('?')[0].replace('/api/', ''))
+      .sort(),
+  ).toEqual(
+    [
+      'me',
+      paths.course,
+      paths.lessons,
+      paths.parts,
+      ...['p1', 'p2', 'p3'].map(paths.items),
+    ].sort(),
+  )
   view.unmount()
   fetchMock.mockReset()
 
