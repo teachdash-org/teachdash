@@ -1,0 +1,170 @@
+#!/usr/bin/env bash
+# The local full build: all backend tests, all Vitest tests, lint, format, build and the
+# scenario coverage check. No e2e: it runs on main after the merge.
+# Usage: scripts/full-build [--all]
+# Backend, Vitest and the checks run side by side. A half that did not change since its last
+# green run is skipped: Gradle does that for the backend, a stamp file for the frontend.
+# --all runs everything anew. Prints one line per group and the failures; full logs are in
+# frontend/node_modules/.cache/full-build/. Exit 0 only when every group passed, 1 otherwise.
+# Two builds on one machine never run at the same time: the second waits for the first.
+# Needs Docker, node_modules (`npm ci` in frontend/) and python3.
+# shellcheck disable=SC2329 # the groups and the trap are called by name
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+root=$PWD
+
+all=0
+case "$#:${1:-}" in
+  0:) ;;
+  1:--all) all=1 ;;
+  *) echo "usage: scripts/full-build [--all]" >&2; exit 2 ;;
+esac
+[ -d frontend/node_modules ] || { echo "full-build: frontend/node_modules is missing, run 'npm ci' in frontend/" >&2; exit 1; }
+
+# The lock belongs to file descriptor 9 of this script, so the kernel drops it when the script
+# ends in any way. The groups close the descriptor: the Gradle daemon would keep it.
+lock=${FULL_BUILD_LOCK:-/tmp/teachdash-full-build-$(id -u).lock}
+exec 9>>"$lock"
+if ! python3 -c 'import fcntl; fcntl.flock(9, fcntl.LOCK_EX | fcntl.LOCK_NB)' 2>/dev/null; then
+  echo "waiting for the full build of $(cat "$lock")"
+  python3 -c 'import fcntl; fcntl.flock(9, fcntl.LOCK_EX)'
+fi
+printf '%s\n' "$root" >"$lock"
+
+# Not in test-results/: Playwright empties that folder when it starts.
+logs=$root/frontend/node_modules/.cache/full-build
+stamp=$root/frontend/node_modules/.cache/full-build-stamp
+mkdir -p "$logs" "$(dirname "$stamp")"
+rm -f "${logs:?}"/*
+
+# The content of every file under frontend/ that git tracks or would track, the installed
+# packages and the Node version.
+frontend_hash() {
+  {
+    node --version
+    cat frontend/node_modules/.package-lock.json
+    git ls-files -z -co --exclude-standard frontend | sort -z | while IFS= read -r -d '' file; do
+      if [ -f "$file" ]; then printf '%s\0' "$file"; fi
+    done | xargs -0 shasum
+  } | shasum | cut -d' ' -f1
+}
+
+processors=$(getconf _NPROCESSORS_ONLN)
+vitest_workers=$((processors * 4 / 10))
+[ "$vitest_workers" -ge 1 ] || vitest_workers=1
+
+backend() {
+  cd backend
+  if [ "$all" = 1 ]; then ./gradlew cleanTest test spotlessCheck; else ./gradlew test spotlessCheck; fi
+}
+vitest() {
+  cd frontend
+  npx --no-install vitest run --maxWorkers="$vitest_workers"
+}
+# Both caches are keyed by file content; no ESLint rule in use looks at another file.
+checks() {
+  (
+    cd frontend
+    npx --no-install eslint . --cache --cache-strategy content --cache-location node_modules/.cache/eslint/
+    node scripts/check-design-tokens.mjs
+    npx --no-install prettier --check . --cache --cache-strategy content --cache-location node_modules/.cache/prettier
+    npm run build
+  )
+}
+coverage() {
+  scripts/check-scenario-coverage.sh
+}
+
+started=()
+names=()
+kill_tree() {
+  local child
+  for child in $(pgrep -P "$1" 2>/dev/null); do kill_tree "$child"; done
+  kill -TERM "$1" 2>/dev/null || true
+}
+stop_all() {
+  trap - INT TERM HUP
+  local pid
+  for pid in ${started[@]+"${started[@]}"}; do kill_tree "$pid"; done
+  echo "full-build: stopped" >&2
+  exit 130
+}
+trap stop_all INT TERM HUP
+
+# start <name>: runs the function of that name in the background and records result and time.
+start() {
+  local name=$1
+  (
+    exec 9>&-
+    begin=$SECONDS
+    # Not `|| rc=$?`: inside such a list `set -e` does not stop the function at a failed command.
+    set +e
+    (set -e; "$name") >"$logs/$name.log" 2>&1
+    rc=$?
+    printf '%s %s\n' "$rc" "$((SECONDS - begin))" >"$logs/$name.result"
+  ) &
+  started+=("$!")
+  names+=("$name")
+}
+
+total=$SECONDS
+hash=$(frontend_hash)
+frontend_runs=1
+if [ "$all" = 0 ] && [ -f "$stamp" ] && [ "$(cat "$stamp")" = "$hash" ]; then
+  frontend_runs=0
+  echo "frontend: unchanged since the last green run"
+fi
+
+start backend
+if [ "$frontend_runs" = 1 ]; then
+  rm -f "$stamp"
+  start vitest
+  start checks
+fi
+start coverage
+
+for pid in "${started[@]}"; do wait "$pid" || true; done
+
+# The failures of a group: the names of failed tests, else the end of the log.
+failures() {
+  local log=$logs/$1.log found=""
+  case $1 in
+    backend) found=$(grep -E '^[A-Za-z0-9_.$]+ > .+ FAILED$' "$log" || true) ;;
+    vitest) found=$(sed $'s/\033\\[[0-9;]*m//g' "$log" | grep -E '^ FAIL ' | sort -u || true) ;;
+  esac
+  if [ -n "$found" ]; then
+    printf '%s\n' "$found" | awk 'NR <= 40 { print "  " $0 } END { if (NR > 40) print "  ... and " NR - 40 " more" }'
+  else
+    grep -v '^{"@timestamp"' "$log" | tail -n 40 | sed 's/^/  /'
+  fi
+}
+
+failed=0
+frontend_green=$frontend_runs
+for name in "${names[@]}"; do
+  rc=1
+  seconds=0
+  if [ -f "$logs/$name.result" ]; then read -r rc seconds <"$logs/$name.result"; fi
+  took=$(printf '%d:%02d' $((seconds / 60)) $((seconds % 60)))
+  if [ "$rc" = 0 ]; then
+    echo "$name: ok ($took)"
+  else
+    failed=1
+    case $name in vitest | checks) frontend_green=0 ;; esac
+    echo "$name: FAILED ($took), log: $logs/$name.log"
+    failures "$name"
+  fi
+done
+
+if [ "$frontend_green" = 1 ]; then
+  if [ "$(frontend_hash)" = "$hash" ]; then
+    printf '%s\n' "$hash" >"$stamp"
+  else
+    echo "frontend: files changed during the run, the next build runs it again"
+  fi
+fi
+
+total=$((SECONDS - total))
+printf 'full build: %s in %d:%02d\n' "$([ "$failed" = 0 ] && echo ok || echo FAILED)" $((total / 60)) $((total % 60))
+exit "$failed"
