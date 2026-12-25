@@ -2597,6 +2597,7 @@ function LessonView({
     if (shown === undefined) return
     setGoneItem({ itemId, partId, shown, close })
     setSaveErrors(undefined)
+    setHideAlert(undefined)
     endConflict()
     // From an effect (a part found gone by a rename or a move) the banner is not rendered
     // yet: it takes the focus as it appears. A row gone (an own delete) waits for nothing.

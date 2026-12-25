@@ -101,6 +101,11 @@ const saving = (page: Page, copy = en) =>
 const said = (page: Page, sentence: string) =>
   page.getByRole('status').filter({ hasText: sentence })
 
+const rectOf = (locator: Locator) =>
+  locator.evaluate((element) =>
+    element.getBoundingClientRect().toJSON(),
+  ) as Promise<DOMRect>
+
 // The requests of the checkbox as "METHOD body".
 function hideRequests(page: Page) {
   const log: string[] = []
@@ -169,6 +174,17 @@ test('[web-content-items/R23-S4] Ticking the checkbox hides the item, and untick
   await expect(checkbox(page)).toBeChecked()
   await expect(checkbox(page)).toBeFocused()
   await expect(rowBadge(page, first)).toBeVisible()
+  // the head's badge under the position line, the row's on its own line under the text
+  const position = page
+    .getByRole('heading', { level: 2 })
+    .locator('xpath=following-sibling::p[1]')
+  expect((await rectOf(headBadge(page))).top).toBeGreaterThanOrEqual(
+    (await rectOf(position)).bottom - 0.5,
+  )
+  const [, , text] = await row(page, first).locator(':scope > span').all()
+  expect(
+    (await rectOf(rowBadge(page, first).locator('xpath=..'))).top,
+  ).toBeGreaterThanOrEqual((await rectOf(text)).bottom - 0.5)
   await expect(row(page, first)).toHaveAccessibleName(
     `Theory, Hello, Anna, ${en.items.hidden.label}`,
   )
@@ -384,7 +400,8 @@ test('[web-content-items/R24-S1] Every string is in Russian', async ({
 
   // and in select mode with the item hidden
   await box.click()
-  await expect(box).toBeChecked()
+  // The sentence comes with the answer, and until then a press on "Select" is ignored.
+  await expect(said(page, 'Элемент скрыт от учеников.')).toHaveCount(1)
   await page
     .getByRole('button', { name: ru.homeworkSelect.start, exact: true })
     .click()
@@ -476,11 +493,6 @@ async function expectNoOverlap(page: Page, where: string) {
   })
   expect(overlapping, `${where}: overlap`).toEqual([])
 }
-
-const rectOf = (locator: Locator) =>
-  locator.evaluate((element) =>
-    element.getBoundingClientRect().toJSON(),
-  ) as Promise<DOMRect>
 
 // The element wraps inside its box: more than one line and nothing cut off.
 async function expectWrapped(locator: Locator, where: string) {

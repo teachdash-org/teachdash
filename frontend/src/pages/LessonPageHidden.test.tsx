@@ -415,6 +415,25 @@ test('[web-content-items/R23-S3] An item that is gone has no checkbox and no bad
   }
 })
 
+test('[web-content-items/R23-S3] An item that "Save" finds gone keeps no alert of the checkbox', async () => {
+  // given a selected item whose hiding was refused, then changed and deleted elsewhere
+  stored.p1 = [theory('b', 'Goodbye')]
+  routes[hideKey('PUT', 'b')] = () => problem(409, 'ITEM_IN_HOMEWORK')
+  routes[`PATCH ${itemPath('p1', 'b')}`] = () => problem(404, 'NOT_FOUND')
+  await openItem('b')
+  fireEvent.click(box())
+  await within(pane()).findByText(en.items.hidden.inHomework)
+  type(textField(), 'Changed')
+  stored.p1 = []
+
+  // when the teacher presses "Save" and the PATCH answers 404
+  fireEvent.click(button(en.items.editor.save))
+  await within(pane()).findByText(en.items.editor.gone.message)
+
+  // then the head of the gone item shows no alert of the checkbox
+  expect(within(pane()).queryByText(en.items.hidden.inHomework)).toBeNull()
+})
+
 test('[web-content-items/R23-S4] Ticking the checkbox hides the item', async () => {
   // given "Hello, Anna" and "Goodbye" in "Vocabulary", neither hidden, the first selected
   stored.p1 = [theory('a', 'Hello, Anna'), theory('b', 'Goodbye')]
@@ -1573,3 +1592,39 @@ test.each(['left the page', 'lesson not found'] as const)(
     }
   },
 )
+
+test('[web-content-items/R23-S28] A list that arrives on the lesson not-found page changes nothing', async () => {
+  // given the PUT of an item answered 500 and the items list after it held, with a "Try
+  // again" of the parts list that will answer 404
+  stored.p1 = [theory('a', 'Alpha')]
+  routes[hideKey('PUT', 'a')] = serverError
+  await openItem('a')
+  const retried = held(() => problem(404, 'NOT_FOUND'))
+  routes[`PATCH ${PARTS}/p1/position`] = () => json(row('p1', 'Vocabulary', 2))
+  routes[`GET ${PARTS}`] = serverError
+  fireEvent.click(
+    within(main()).getByRole('button', { name: 'Down: Vocabulary' }),
+  )
+  const again = await within(main()).findByRole('button', {
+    name: en.ui.tryAgain,
+  })
+  routes[`GET ${PARTS}`] = retried.route
+  fireEvent.click(again)
+  const list = held(() => json([]))
+  routes[itemsKey('p1')] = list.route
+  const before = reads()
+  fireEvent.click(box())
+  await waitFor(() => expect(reads()).toBe(before + 1))
+
+  // when the lesson is shown as not found and then a list without the item arrives
+  await retried.release()
+  await screen.findByText(en.parts.lessonNotFound)
+  await waitForFocus(screen.getByRole('heading', { level: 1 }))
+  await list.release()
+  await act(async () => {})
+
+  // then the address keeps the item and nothing is announced
+  expect(address.search).toBe('?item=a')
+  expect(screen.getByText(en.parts.lessonNotFound)).toBeTruthy()
+  expectNothingAnnounced()
+})
