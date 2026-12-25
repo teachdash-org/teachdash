@@ -3,7 +3,7 @@ package com.teachdash.llm.domain;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
-/** The configured daily token limits, a teacher's being the tier's; 0 means nobody may call, a negative value stops the start. */
+/** Configured daily token limits, student and global (teacher's: the tier); 0 means nobody may call, negative stops start. */
 @ConfigurationProperties("teachdash.llm")
 public record LlmLimitProperties(
 		@DefaultValue DailyTokens dailyTokens,
