@@ -83,6 +83,17 @@ export function PhotoTile({
             <span className={styles.percent} aria-hidden="true">
               {tile.progress}%
             </span>
+            <span className={styles.cancel}>
+              <Button
+                ref={bind('cancel')}
+                variant="quiet"
+                {...markOf('cancel')}
+                ariaLabel={t('items.photoAnswer.tile.cancelNamed', { n })}
+                onClick={onCancel}
+              >
+                {t('media.upload.cancel')}
+              </Button>
+            </span>
           </div>
         </div>
       ) : null}
@@ -104,19 +115,7 @@ export function PhotoTile({
           {failureText(failure, t, i18n.language)}
         </FieldError>
       ) : null}
-      {busy ? (
-        <ButtonRow flush>
-          <Button
-            ref={bind('cancel')}
-            variant="quiet"
-            {...markOf('cancel')}
-            ariaLabel={t('items.photoAnswer.tile.cancelNamed', { n })}
-            onClick={onCancel}
-          >
-            {t('media.upload.cancel')}
-          </Button>
-        </ButtonRow>
-      ) : (
+      {busy ? null : (
         <ButtonRow flush>
           {failure && retryable(failure) ? (
             <Button

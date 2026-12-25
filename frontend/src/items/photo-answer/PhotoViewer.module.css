@@ -26,8 +26,10 @@
   text-decoration: none;
 }
 
-.link:hover .caption {
-  text-decoration: underline;
+@media (hover: hover) {
+  .link:hover .caption {
+    text-decoration: underline;
+  }
 }
 
 .caption {

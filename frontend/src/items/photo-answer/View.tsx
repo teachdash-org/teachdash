@@ -201,37 +201,37 @@ function Form({
             ? t('items.photoAnswer.view.extra', { count: list.extra })
             : undefined}
         </StatusMessage>
-      </div>
-      {tiles.length === 0 ? null : (
-        <ul className={styles.grid} aria-labelledby={countId}>
-          {tiles.map((tile, index) => (
-            <PhotoTile
-              key={tile.key}
-              tile={tile}
-              n={index + 1}
-              total={tiles.length}
-              disabled={disabled}
-              bind={(name) => list.bind(tile.key, name)}
-              marked={
-                typeof mark?.control === 'object' &&
-                mark.control.key === tile.key
-                  ? mark.control.name
-                  : undefined
-              }
-              noteId={
-                mark?.message
-                  ? messageId
-                  : mark?.note === 'over'
-                    ? overId
+        {tiles.length === 0 ? null : (
+          <ul className={styles.grid} aria-labelledby={countId}>
+            {tiles.map((tile, index) => (
+              <PhotoTile
+                key={tile.key}
+                tile={tile}
+                n={index + 1}
+                total={tiles.length}
+                disabled={disabled}
+                bind={(name) => list.bind(tile.key, name)}
+                marked={
+                  typeof mark?.control === 'object' &&
+                  mark.control.key === tile.key
+                    ? mark.control.name
                     : undefined
-              }
-              onCancel={() => list.cancel(tile.key)}
-              onRemove={() => list.remove(tile.key)}
-              onRetry={() => list.retry(tile.key)}
-            />
-          ))}
-        </ul>
-      )}
+                }
+                noteId={
+                  mark?.message
+                    ? messageId
+                    : mark?.note === 'over'
+                      ? overId
+                      : undefined
+                }
+                onCancel={() => list.cancel(tile.key)}
+                onRemove={() => list.remove(tile.key)}
+                onRetry={() => list.retry(tile.key)}
+              />
+            ))}
+          </ul>
+        )}
+      </div>
       {mark?.message ? (
         <FieldError id={messageId}>
           {t(`items.photoAnswer.answerErrors.${mark.message}`)}

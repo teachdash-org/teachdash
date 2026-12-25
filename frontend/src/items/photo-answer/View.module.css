@@ -22,7 +22,7 @@
   text-wrap: pretty;
 }
 
-/* The counter and the notes under the pickers, `--space-inline` apart. The extra-files note is
+/* The counter, the notes and the grid of tiles under the pickers, `--space-inline` apart. The extra-files note is
    always in the page (its status region announces it), so an empty region takes no gap. */
 .notes {
   align-self: stretch;

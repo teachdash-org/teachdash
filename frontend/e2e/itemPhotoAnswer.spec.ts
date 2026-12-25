@@ -7,6 +7,7 @@ import { settle } from './layout'
 import {
   button,
   form,
+  lowerMaxPhotos,
   openStudentLesson,
   openTeacherResults,
   photoItem,
@@ -645,6 +646,11 @@ test('[web-item-photo-answer/R2-S11] By keyboard focus goes to a named control a
   await page.keyboard.press('Enter')
   await expect(counterOf(page)).toHaveText('Photos: 1 of 2')
   expect(await activeName(page)).not.toBe('<body>')
+  // an upload that ends while focus is on that tile's "Cancel" hands it on, never to <body>: the
+  // held retry now fails by the network and focus goes to that tile's "Try again"
+  await button(page, 'Cancel: photo 1').focus()
+  posts.release()
+  await expect(button(page, 'Try again: photo 1')).toBeFocused()
 })
 
 for (const lang of ['en', 'ru'] as const) {
@@ -706,14 +712,19 @@ for (const lang of ['en', 'ru'] as const) {
             return r.left < li.left - 1 || r.right > li.right + 1
           },
         ).length,
-        short: [...document.querySelectorAll('form li button')].filter(
-          (b) => b.getBoundingClientRect().height < 39.5,
-        ).length,
+        heights: [...document.querySelectorAll('form li button')].map(
+          (b) => b.getBoundingClientRect().height,
+        ),
       }))
       expect(layout.scroll).toBeLessThanOrEqual(layout.client)
       expect(new Set(layout.lefts).size).toBe(2)
       expect(layout.outside).toBe(0)
-      expect(layout.short).toBe(0)
+      // the touch height of every button is at least `--control-height` (44 px on a phone)
+      const control = parseFloat(
+        await resolved(page, 'height', 'var(--control-height)'),
+      )
+      expect(layout.heights.length).toBeGreaterThan(0)
+      expect(Math.min(...layout.heights)).toBeGreaterThanOrEqual(control - 0.5)
 
       // Tab order: the pickers, each tile's buttons in order, "Send"
       await button(page, t.view.take).focus()
@@ -760,7 +771,12 @@ for (const lang of ['en', 'ru'] as const) {
             return r.left < li.left - 1 || r.right > li.right + 1
           },
         ).length,
+        heights: [...document.querySelectorAll('form li button')].map(
+          (b) => b.getBoundingClientRect().height,
+        ),
       }))
+      expect(full.heights.length).toBeGreaterThan(0)
+      expect(Math.min(...full.heights)).toBeGreaterThanOrEqual(control - 0.5)
       expect(full.scroll).toBeLessThanOrEqual(full.client)
       expect(new Set(full.lefts).size).toBe(2)
       expect(full.outside).toBe(0)
@@ -1352,6 +1368,129 @@ for (const lang of ['en', 'ru'] as const) {
     expect(rings).not.toContain('none')
   })
 }
+
+for (const lang of ['en', 'ru'] as const) {
+  test(`[web-item-photo-answer/R3-S11] The over-limit note and the stopped Send fit 360 px, with the first "Remove photo" marked by keyboard (${lang})`, async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    const t = copy(lang).items.photoAnswer
+    const seeded = await seedPhoto(
+      page,
+      playwright,
+      baseURL,
+      [photoItem('Notebook', 3)],
+      { lang, width: 360 },
+    )
+    await openStudentLesson(page, seeded, lang)
+    await chooseInput(page).setInputFiles([
+      png('a.png'),
+      png('b.png'),
+      png('c.png'),
+    ])
+    await expect(
+      form(page).getByText(t.tile.uploaded, { exact: true }),
+    ).toHaveCount(3)
+    await sendOf(page, lang).click()
+    await expect(
+      form(page)
+        .getByRole('status')
+        .filter({ hasText: copy(lang).studentLesson.result.unchecked }),
+    ).toBeVisible()
+
+    // the teacher lowers the limit to 2, the student reloads
+    await lowerMaxPhotos(playwright, baseURL, seeded, 2)
+    await page.reload()
+    await expect(tilesOf(page)).toHaveCount(3)
+    const note = form(page).getByText(
+      lang === 'ru' ? /Учитель уменьшил количество/ : /The teacher lowered/,
+    )
+    await expect(note.first()).toBeVisible()
+    await expect(button(page, t.view.take)).toBeDisabled()
+    await expect(button(page, t.view.choose)).toBeDisabled()
+
+    // "Send" is stopped: the first "Remove photo" is marked and focused, no request is sent
+    const put = { count: 0 }
+    page.on('request', (request) => {
+      if (request.method() === 'PUT') put.count += 1
+    })
+    await sendOf(page, lang).focus()
+    await page.keyboard.press('Enter')
+    const first = button(
+      page,
+      t.tile.removeNamed.replace('{{n}}', '1').replace('{{total}}', '3'),
+    )
+    await expect(first).toBeFocused()
+    await expect(first).toHaveAttribute('aria-invalid', 'true')
+    expect(put.count).toBe(0)
+
+    await settle(page)
+    const layout = await page.evaluate(() => ({
+      scroll: document.documentElement.scrollWidth,
+      client: document.documentElement.clientWidth,
+      columns: new Set(
+        [...document.querySelectorAll('form li')].map((li) =>
+          Math.round(li.getBoundingClientRect().left),
+        ),
+      ).size,
+      clipped: [...document.querySelectorAll('form *')].filter(
+        (el) =>
+          el.getBoundingClientRect().right >
+          document.documentElement.clientWidth + 1,
+      ).length,
+    }))
+    expect(layout.scroll).toBeLessThanOrEqual(layout.client)
+    expect(layout.columns).toBe(2)
+    expect(layout.clipped).toBe(0)
+  })
+}
+
+test('[web-item-photo-answer/R2-S9] While the frame\'s PUT is held the pickers and "Remove photo" are dimmed, the thumbnails are not', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const seeded = await seedPhoto(page, playwright, baseURL, [
+    photoItem('Notebook'),
+  ])
+  await openStudentLesson(page, seeded)
+  await chooseInput(page).setInputFiles([png('a.png'), png('b.png')])
+  await expect(form(page).getByText('Uploaded', { exact: true })).toHaveCount(2)
+  let release: () => void = () => undefined
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route(
+    '**/api/student/courses/*/lessons/*/items/*/answer',
+    async (route) => {
+      if (route.request().method() !== 'PUT') return route.fallback()
+      await gate
+      return route.fallback()
+    },
+  )
+
+  await sendOf(page).focus()
+  await page.keyboard.press('Enter')
+  const dimmed = await resolved(page, 'opacity', 'var(--opacity-disabled)')
+  for (const name of [
+    'Take a photo',
+    'Choose from device',
+    'Remove photo 1 of 2',
+    'Remove photo 2 of 2',
+  ]) {
+    const one = button(page, name)
+    await expect(one).toBeDisabled()
+    // the opacity is transitioned: wait for its end
+    await expect.poll(() => style(one, 'opacity')).toBe(dimmed)
+  }
+  expect(Number(dimmed)).toBeLessThan(1)
+  for (const image of await tilesOf(page).locator('img').all()) {
+    expect(await style(image, 'opacity')).toBe('1')
+  }
+  release()
+  await expect(waiting(page)).toBeVisible()
+})
 
 // ---- The result view and its viewer (R4) ----
 

@@ -4,7 +4,12 @@ import {
   type PlaywrightWorkerArgs,
   test,
 } from '@playwright/test'
-import { chooseLanguage, fillLoginForm } from './accounts'
+import {
+  chooseLanguage,
+  csrfHeaders,
+  fillLoginForm,
+  loginContext,
+} from './accounts'
 import { settle } from './layout'
 import { lessonUrl, seedStudent, type Seeded } from './studentSetup'
 import en from '../src/i18n/en.json' with { type: 'json' }
@@ -96,4 +101,43 @@ export async function openTeacherResults(
   )
   await expect(page.getByRole('heading', { level: 2 }).first()).toBeVisible()
   await settle(page)
+}
+
+// The teacher of the seeded course lowers `maxPhotos` of the seeded lesson's one Photo answer
+// item (a request of its own: the page stays logged in as the student).
+export async function lowerMaxPhotos(
+  playwright: PlaywrightWorkerArgs['playwright'],
+  baseURL: string | undefined,
+  seeded: Seeded,
+  maxPhotos: number,
+) {
+  const context = await loginContext(
+    playwright,
+    baseURL,
+    seeded.teacher.email,
+    seeded.teacher.password,
+  )
+  const accept = { Accept: 'application/json' }
+  const lesson = seeded.lessons[0]
+  const base = `/api/teacher/courses/${seeded.courseId}/lessons/${lesson.id}/parts`
+  const parts = (await (
+    await context.get(base, { headers: accept })
+  ).json()) as {
+    id: string
+  }[]
+  const path = `${base}/${parts[0].id}/items/${lesson.itemIds[0]}`
+  const items = (await (
+    await context.get(`${base}/${parts[0].id}/items`, { headers: accept })
+  ).json()) as { id: string; version: number; payload: object }[]
+  const item = items.find((one) => String(one.id) === lesson.itemIds[0])!
+  const patched = await context.patch(path, {
+    headers: { ...accept, ...(await csrfHeaders(context)) },
+    data: {
+      version: item.version,
+      title: null,
+      payload: { ...item.payload, maxPhotos },
+    },
+  })
+  expect(patched.status(), 'lowering maxPhotos').toBe(200)
+  await context.dispose()
 }

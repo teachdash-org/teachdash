@@ -20,6 +20,8 @@ export type Tile = {
   // from the server) or before the photo is prepared.
   thumb?: string
   stored?: boolean
+  // The place of a stored photo in the stored array (see `storedTiles`).
+  at?: number
   failure?: Failure
 }
 

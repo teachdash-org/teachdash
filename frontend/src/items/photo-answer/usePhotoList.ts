@@ -15,7 +15,6 @@ import {
   sniffImageType,
   UnsupportedImageError,
 } from '../../media/prepareImage'
-import { focusUnmoved } from '../../ui/focusUnmoved'
 import { CANONICAL_UUID } from '../image/project'
 import type { PhotoAnswer } from './check'
 import { readErrors, type ErrorsInput } from './mark'
@@ -122,17 +121,21 @@ function storedTiles(answer: unknown, usable: boolean): Tile[] {
   if (!usable || typeof answer !== 'object' || answer === null) return []
   const ids = (answer as { mediaIds?: unknown }).mediaIds
   if (!Array.isArray(ids)) return []
-  return ids
-    .filter(
-      (id): id is string => typeof id === 'string' && CANONICAL_UUID.test(id),
-    )
-    .map((mediaId, key) => ({
-      key,
-      state: 'uploaded' as const,
+  // `at` is the place in the stored array, which an untouched View sends as it is (a 400 index
+  // names that place, hidden entries included).
+  const made: Tile[] = []
+  ids.forEach((mediaId, at) => {
+    if (typeof mediaId !== 'string' || !CANONICAL_UUID.test(mediaId)) return
+    made.push({
+      key: made.length,
+      at,
+      state: 'uploaded',
       progress: 100,
       mediaId,
       stored: true,
-    }))
+    })
+  })
+  return made
 }
 
 // The value is a pure function of the list.
@@ -192,8 +195,16 @@ export function usePhotoList({
     const named = readErrors(errors)
     marked = named.zero !== undefined || named.invalid.length > 0
     setSeen({ errors, marked })
+    // While the list is untouched the frame sent the stored array as it is, so an index names
+    // its stored place; afterwards the value is the shown list.
     const keys = named.invalid
-      .map((index) => state.tiles[index]?.key)
+      .map(
+        (index) =>
+          (state.rev === 0
+            ? state.tiles.find((tile) => tile.at === index)
+            : state.tiles[index]
+          )?.key,
+      )
       .filter((key): key is number => key !== undefined)
     if (keys.length > 0) dispatch({ type: 'reject', keys })
   }
@@ -212,7 +223,6 @@ export function usePhotoList({
   const controllers = useRef(new Map<number, AbortController>())
   // Tiles removed or cancelled: a late settlement of theirs is ignored.
   const gone = useRef(new Set<number>())
-  const retrying = useRef(new Set<number>())
   const preparing = useRef<number | null>(null)
   const sayTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const queue = useRef<string[]>([])
@@ -222,6 +232,8 @@ export function usePhotoList({
   const shown = useRef<readonly Tile[]>(state.tiles)
   const elements = useRef(new Map<string, HTMLElement>())
   const pendingFocus = useRef<FocusTarget | null>(null)
+  // The tile whose end took the focus from <body> in this turn (the first in shown order wins).
+  const endFocus = useRef<number | null>(null)
 
   useEffect(() => {
     latest.current = { onAnswer }
@@ -286,6 +298,7 @@ export function usePhotoList({
     const target = pendingFocus.current
     if (target === null) return
     pendingFocus.current = null
+    endFocus.current = null
     const element =
       target === 'counter'
         ? counter.current
@@ -343,6 +356,7 @@ export function usePhotoList({
     }
     files.current.delete(key)
     if (failure || !blob) {
+      ended(key, 'remove')
       dispatch({
         type: 'failed',
         key,
@@ -383,7 +397,7 @@ export function usePhotoList({
       (media) => {
         if (!current()) return
         controllers.current.delete(key)
-        afterRetry(key, 'remove')
+        ended(key, 'remove')
         finished.current = true
         dispatch({ type: 'uploaded', key, mediaId: media.id })
       },
@@ -392,7 +406,7 @@ export function usePhotoList({
         if (!current()) return
         controllers.current.delete(key)
         const failure = failureOf(error)
-        afterRetry(key, retryable(failure) ? 'retry' : 'remove')
+        ended(key, retryable(failure) ? 'retry' : 'remove')
         dispatch({ type: 'failed', key, failure })
         announceFailure(key)
       },
@@ -406,13 +420,26 @@ export function usePhotoList({
     }
   }
 
-  // The end of a retry: focus goes to the tile's next control only while the person has not
-  // moved it elsewhere (it is on the replaced "Cancel", nowhere or on <body>).
-  function afterRetry(key: number, name: ButtonName) {
-    if (!retrying.current.delete(key)) return
-    if (focusUnmoved(elements.current.get(`${key}:cancel`) ?? null)) {
-      pendingFocus.current = { key, name }
+  // A tile ends by itself (the preparation or the upload settles, a retry included): focus goes
+  // to the tile's next control only while it is on that tile's "Cancel" or on <body> (design.md
+  // focus table). With <body>, several tiles may end in one turn: the first in shown order
+  // takes it. Focus anywhere else moves nothing. P1 to P2 is not an end: the same "Cancel"
+  // stays, so it keeps its focus and nothing is done here.
+  function ended(key: number, name: ButtonName) {
+    const active = document.activeElement
+    const onCancel =
+      active !== null && active === elements.current.get(`${key}:cancel`)
+    const onBody = !active || active === document.body
+    if (!onCancel && !onBody) return
+    if (onBody) {
+      const rival = endFocus.current
+      const order = (one: number) =>
+        shown.current.findIndex((tile) => tile.key === one)
+      if (pendingFocus.current !== null && rival === null) return
+      if (rival !== null && order(rival) <= order(key)) return
+      endFocus.current = key
     }
+    pendingFocus.current = { key, name }
   }
 
   // Adds the first free-slot files as tiles; the rest are not added and produce a note.
@@ -441,7 +468,6 @@ export function usePhotoList({
     gone.current.add(key)
     controllers.current.get(key)?.abort()
     controllers.current.delete(key)
-    retrying.current.delete(key)
     files.current.delete(key)
     blobs.current.delete(key)
     const url = urls.current.get(key)
@@ -464,7 +490,6 @@ export function usePhotoList({
   function retry(key: number) {
     const blob = blobs.current.get(key)
     if (!blob) return
-    retrying.current.add(key)
     acted()
     pendingFocus.current = { key, name: 'cancel' }
     dispatch({ type: 'retry', key })

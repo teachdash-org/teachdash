@@ -632,10 +632,9 @@ test('[web-item-photo-answer/R2-S8] A photo cancelled while it waits for its tur
 })
 
 test('[web-item-photo-answer/R2-S9] While the frame is busy the pickers and the tile buttons are disabled, "Cancel" stays enabled, and no press submits a form', async () => {
-  const submitted = vi.fn((event: Event) => event.preventDefault())
   const { setDisabled } = await everyState()
-  document.addEventListener('submit', submitted)
   setDisabled(true)
+  const requests = FakeXhr.instances.length
 
   for (const one of screen.getAllByRole('button')) {
     expect(one.getAttribute('type')).toBe('button')
@@ -652,10 +651,9 @@ test('[web-item-photo-answer/R2-S9] While the frame is busy the pickers and the 
     fireEvent.keyDown(button(name), { key: 'Enter' })
   }
   fireEvent.click(button('Cancel: photo 2'))
-  document.removeEventListener('submit', submitted)
-  expect(submitted).not.toHaveBeenCalled()
-  // the thumbnails stay at full opacity: the tiles carry no dimming class of their own
-  expect(tiles().length).toBeGreaterThan(0)
+  // no press starts a request, and "Cancel" (enabled) hands its focus to the counter, not <body>
+  expect(FakeXhr.instances).toHaveLength(requests)
+  expect(document.activeElement).toBe(counter())
 })
 
 test('[web-item-photo-answer/R2-S10] The unmount aborts the uploads, ignores late answers and revokes every object URL once', async () => {
@@ -784,6 +782,157 @@ test('[web-item-photo-answer/R2-S11] Focus the person moved elsewhere during a r
   await act(async () => lastXhr().created(B))
 
   expect(document.activeElement).toBe(elsewhere)
+})
+
+// The focus table of R2-S11, one test per transition, with focus on the tile's "Cancel" and, for
+// the ends, on <body> and elsewhere.
+const toBody = () => (document.activeElement as HTMLElement).blur()
+async function oneUploading(max = 3) {
+  const view = renderView({ max })
+  await pick(choose(), file('a.jpg'))
+  return view
+}
+const ends = {
+  'P2 to P3 (uploaded)': async () => lastXhr().created(A),
+  'P2 to P4 (retryable failure)': async () => lastXhr().fail(),
+  'P2 to P5 (final failure)': async () =>
+    lastXhr().problem(413, 'FILE_TOO_LARGE'),
+}
+const goesTo = {
+  'P2 to P3 (uploaded)': 'Remove photo 1 of 1',
+  'P2 to P4 (retryable failure)': 'Try again: photo 1',
+  'P2 to P5 (final failure)': 'Remove photo 1 of 1',
+} as const
+
+test('[web-item-photo-answer/R2-S11] P1 to P2 keeps focus on that tile\'s "Cancel", the same button', async () => {
+  await oneUploading()
+  const cancel = button('Cancel: photo 1')
+  cancel.focus()
+
+  await prepared(0)
+
+  expect(FakeXhr.instances).toHaveLength(1)
+  expect(button('Cancel: photo 1')).toBe(cancel)
+  expect(document.activeElement).toBe(cancel)
+})
+
+test('[web-item-photo-answer/R2-S11] P1 to P2 with focus on <body> or elsewhere moves nothing', async () => {
+  await oneUploading()
+  toBody()
+  await prepared(0)
+  expect(document.activeElement).toBe(document.body)
+
+  await pick(choose(), file('b.jpg'))
+  const elsewhere = button('Take a photo')
+  elsewhere.focus()
+  await prepared(1)
+  expect(document.activeElement).toBe(elsewhere)
+})
+
+test('[web-item-photo-answer/R2-S11] P1 to P5 (preparation failed) with focus on "Cancel" goes to that tile\'s "Remove photo"', async () => {
+  await oneUploading()
+  button('Cancel: photo 1').focus()
+
+  await act(async () => calls[0].reject(new UnsupportedImageError()))
+
+  expect(FakeXhr.instances).toHaveLength(0)
+  expect(document.activeElement).toBe(button('Remove photo 1 of 1'))
+})
+
+test('[web-item-photo-answer/R2-S11] P1 to P5 with focus on <body> goes to that tile\'s "Remove photo", and elsewhere moves nothing', async () => {
+  await oneUploading()
+  toBody()
+  await act(async () => calls[0].reject(new UnsupportedImageError()))
+  expect(document.activeElement).toBe(button('Remove photo 1 of 1'))
+
+  await pick(choose(), file('b.jpg'))
+  const elsewhere = button('Take a photo')
+  elsewhere.focus()
+  await act(async () => calls[1].reject(new UnsupportedImageError()))
+  expect(document.activeElement).toBe(elsewhere)
+})
+
+for (const name of Object.keys(ends) as (keyof typeof ends)[]) {
+  test(`[web-item-photo-answer/R2-S11] ${name} with focus on "Cancel" goes to "${goesTo[name]}"`, async () => {
+    await oneUploading()
+    await prepared(0)
+    button('Cancel: photo 1').focus()
+
+    await act(ends[name])
+
+    expect(document.activeElement).toBe(button(goesTo[name]))
+  })
+
+  test(`[web-item-photo-answer/R2-S11] ${name} with focus on <body> goes to "${goesTo[name]}"`, async () => {
+    await oneUploading()
+    await prepared(0)
+    toBody()
+
+    await act(ends[name])
+
+    expect(document.activeElement).toBe(button(goesTo[name]))
+  })
+
+  test(`[web-item-photo-answer/R2-S11] ${name} with focus elsewhere moves nothing`, async () => {
+    await oneUploading()
+    await prepared(0)
+    const elsewhere = button('Take a photo')
+    elsewhere.focus()
+
+    await act(ends[name])
+
+    expect(document.activeElement).toBe(elsewhere)
+  })
+}
+
+test('[web-item-photo-answer/R2-S11] With focus on <body> and two tiles ending in one turn, the first in shown order takes focus', async () => {
+  renderView({ max: 3 })
+  await pick(choose(), file('a.jpg'), file('b.jpg'))
+  await prepared(0)
+  await prepared(1)
+  toBody()
+
+  // the second tile settles first within the turn
+  await act(async () => {
+    FakeXhr.instances[1].created(B)
+    FakeXhr.instances[0].created(A)
+  })
+
+  expect(document.activeElement).toBe(button('Remove photo 1 of 2'))
+})
+
+test('[web-item-photo-answer/R2-S11] With focus on the second tile\'s "Cancel", only that tile takes focus when both end in one turn', async () => {
+  renderView({ max: 3 })
+  await pick(choose(), file('a.jpg'), file('b.jpg'))
+  await prepared(0)
+  await prepared(1)
+  button('Cancel: photo 2').focus()
+
+  await act(async () => {
+    FakeXhr.instances[0].created(A)
+    FakeXhr.instances[1].created(B)
+  })
+
+  expect(document.activeElement).toBe(button('Remove photo 2 of 2'))
+})
+
+test('[web-item-photo-answer/R2-S11] A P1 to P2 move in the same turn as an end does not count for the first tile that ended', async () => {
+  renderView({ max: 3 })
+  await pick(choose(), file('a.jpg'), file('b.jpg'))
+  await prepared(0)
+  await prepared(1)
+  await pick(choose(), file('c.jpg'))
+  toBody()
+
+  // photo 3 (P1 to P2, the last in shown order) and photo 2 (P2 to P3) in one turn; photo 1 is
+  // still uploading
+  await act(async () => {
+    calls[2].resolve()
+    FakeXhr.instances[1].created(B)
+  })
+  await settle()
+
+  expect(document.activeElement).toBe(button('Remove photo 2 of 3'))
 })
 
 test('[web-item-photo-answer/R2-S13] A thumbnail is a placeholder until its image loads; a fresh photo uses an object URL and a stored one the file', async () => {

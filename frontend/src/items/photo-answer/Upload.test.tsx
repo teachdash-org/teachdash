@@ -835,6 +835,33 @@ test('[web-item-photo-answer/R3-S9] An index past the tiles and codes the View d
   }
 })
 
+test('[web-item-photo-answer/R3-S9] On an untouched View the index names the stored array: a hidden entry marks no shown photo, and the frame shows its banner', async () => {
+  const send = vi
+    .fn()
+    .mockRejectedValueOnce(
+      invalidAt({ field: 'mediaIds[0]', code: 'INVALID_FORMAT' }),
+    )
+    .mockRejectedValueOnce(
+      invalidAt({ field: 'mediaIds[1]', code: 'INVALID_FORMAT' }),
+    )
+  frame({ send, stored: { mediaIds: ['not-a-uuid', A] } })
+
+  // the stored array is sent as it is; the hidden entry 0 is named, and no shown photo is
+  await sendPress()
+  expect(send).toHaveBeenLastCalledWith('i2', { mediaIds: ['not-a-uuid', A] })
+  expect(screen.getByText(en.studentLesson.sendFailed)).toBeTruthy()
+  expect(invalidMarks()).toHaveLength(0)
+  expect(screen.queryByText(/no longer valid/)).toBeNull()
+
+  // entry 1 is the shown photo A
+  await sendPress()
+  expect(
+    within(tiles()[0]).getByText(
+      'This photo is no longer valid. Remove it and add it again.',
+    ),
+  ).toBeTruthy()
+})
+
 test('[web-item-photo-answer/R3-S9] The mark of a rejected photo is read in Russian', async () => {
   await setUiLanguage('ru')
   const send = vi
