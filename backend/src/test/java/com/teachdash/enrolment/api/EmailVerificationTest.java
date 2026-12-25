@@ -13,6 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -57,6 +58,14 @@ class EmailVerificationTest extends ApiTest {
 				"timeZone", "UTC",
 				"nativeLanguage", "en",
 				"password", password);
+	}
+
+	private static Map<String, Object> joinBody(String token, String name, String email, String password,
+			String timeZone, String nativeLanguage) {
+		Map<String, Object> body = new HashMap<>(joinBody(token, name, email, password));
+		body.put("timeZone", timeZone);
+		body.put("nativeLanguage", nativeLanguage);
+		return body;
 	}
 
 	private static Response verify(TestClient client, String token) {
@@ -314,16 +323,30 @@ class EmailVerificationTest extends ApiTest {
 		TestClient client = newClient();
 
 		// when the client joins through teacher A's link with the email " Anna@Example.com " and one name and password,
-		// then through teacher B's link with "anna@example.com" and another name and password, and then sends the token
-		// of the first join, and then the token of the second
-		var joinA = client.post(JOIN, joinBody(linkA, "Anna One", " Anna@Example.com ", "first-password-1"));
-		var joinB = client.post(JOIN, joinBody(linkB, "Anna Two", "anna@example.com", "second-password-2"));
+		// then a day later through teacher B's link with "anna@example.com" and another name, password, time zone and
+		// language, and then sends the token of the first join, and then the token of the second
+		var joinA = client.post(JOIN, joinBody(linkA, "Anna One", " Anna@Example.com ", "first-password-1",
+				"Europe/Berlin", "en"));
+		testClock().advance(Duration.ofDays(1));
+		Instant secondJoin = clock.instant();
+		var joinB = client.post(JOIN, joinBody(linkB, "Anna Two", "anna@example.com", "second-password-2",
+				"Asia/Tokyo", "ru"));
+		List<PendingRegistrations.Row> stored = pending.forEmail("anna@example.com");
 		var verifyFirst = verify(client, PendingRegistrations.verifyToken(joinA));
 		var verifySecond = verify(client, PendingRegistrations.verifyToken(joinB));
 
 		// then both joins are 202
 		joinA.then().statusCode(202);
 		joinB.then().statusCode(202);
+		// and one registration is stored, with the values of the second join and valid for 7 days from it
+		assertEquals(1, stored.size());
+		PendingRegistrations.Row row = stored.get(0);
+		assertEquals("anna@example.com", row.email());
+		assertEquals("Anna Two", row.name());
+		assertEquals("Asia/Tokyo", row.timeZone());
+		assertEquals("ru", row.nativeLanguage());
+		assertEquals(teacherB, row.teacherId());
+		assertEquals(secondJoin.plus(PendingRegistrations.VALIDITY), row.expiresAt());
 		// and the first verification is 410 with code LINK_INVALID, and the second is 201
 		verifyFirst.then().statusCode(410).body("code", equalTo("LINK_INVALID"));
 		verifySecond.then().statusCode(201);

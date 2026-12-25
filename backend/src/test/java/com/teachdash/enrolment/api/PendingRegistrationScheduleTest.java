@@ -3,11 +3,13 @@ package com.teachdash.enrolment.api;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -22,6 +24,7 @@ import org.springframework.scheduling.config.ScheduledTaskHolder;
 import org.springframework.scheduling.support.SimpleTriggerContext;
 
 import com.teachdash.TeachdashApplication;
+import com.teachdash.enrolment.support.PendingRegistrations;
 import com.teachdash.support.ApiTest;
 
 /** accounts R21-S13: the application is started again with other properties. */
@@ -59,15 +62,20 @@ class PendingRegistrationScheduleTest extends ApiTest {
 	}
 
 	/** The purge is the only scheduled cron task of the enrolment feature. */
+	private static List<CronTask> purgeCronTasks(ConfigurableApplicationContext app) {
+		return app.getBeansOfType(ScheduledTaskHolder.class).values().stream()
+				.flatMap(holder -> holder.getScheduledTasks().stream())
+				.map(ScheduledTask::getTask)
+				.filter(task -> task instanceof CronTask)
+				.map(task -> (CronTask) task)
+				.filter(task -> task.getRunnable().toString().startsWith("com.teachdash.enrolment."))
+				.toList();
+	}
+
 	private List<Registered> purgeTasks(Map<String, String> properties) {
 		try (ConfigurableApplicationContext app = startApplication(properties)) {
 			Clock midnightUtcInTokyo = Clock.fixed(Instant.parse("2030-01-01T00:00:00Z"), ZoneId.of("Asia/Tokyo"));
-			return app.getBeansOfType(ScheduledTaskHolder.class).values().stream()
-					.flatMap(holder -> holder.getScheduledTasks().stream())
-					.map(ScheduledTask::getTask)
-					.filter(task -> task instanceof CronTask)
-					.map(task -> (CronTask) task)
-					.filter(task -> task.getRunnable().toString().startsWith("com.teachdash.enrolment."))
+			return purgeCronTasks(app).stream()
 					.map(task -> new Registered(
 							task.getExpression(),
 							task.getTrigger().nextExecution(new SimpleTriggerContext(midnightUtcInTokyo))))
@@ -95,5 +103,14 @@ class PendingRegistrationScheduleTest extends ApiTest {
 		assertEquals(1, custom.size());
 		assertEquals("0 45 5 * * *", custom.get(0).expression());
 		assertEquals(Instant.parse("2030-01-01T05:45:00Z"), custom.get(0).next());
+		// and the registered task, run with no purge properties, deletes an expired registration (the application
+		// started again uses the real clock)
+		PendingRegistrations pending = new PendingRegistrations(jdbc, clock);
+		UUID teacher = createTeacher("a@example.com", "teacher-pass-1");
+		try (ConfigurableApplicationContext app = startApplication(Map.of())) {
+			pending.insert(teacher, "old@example.com", clock.instant().minus(Duration.ofDays(8)));
+			purgeCronTasks(app).forEach(task -> task.getRunnable().run());
+			assertEquals(List.of(), pending.readAll());
+		}
 	}
 }
