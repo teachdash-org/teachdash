@@ -34,7 +34,7 @@ Frontend only: no "Failing tests" section and no test review task. Each task gro
 - [x] 6.1 Verify: Vitest R29-S1, S4, S5.
 - [x] 6.2 e2e R29-S2 (360 px, `widenText`), R29-S3 (desktop-chromium and phone-chrome; Mobile WebKit moves no focus with Tab), R29-S6 (positions by bounding boxes) and R29-S7. Verify: they pass.
 - [x] 6.3 Vitest, lint, format check, type check, the design token check and `scripts/check-scenario-coverage.sh` pass.
-- [ ] 6.4 The shots of design.md "Shot list" with the "before" crop from main.
+- [x] 6.4 The shots of design.md "Shot list" with the "before" crop from main.
 
 ## Workflow follow-up
 
