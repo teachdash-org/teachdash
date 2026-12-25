@@ -6,7 +6,7 @@ Two defects of the teacher's "Move" dialog, left over from `ui-item-move` (issue
 
 ## What Changes
 
-- The dialog's 404 handling is one rule: an answer the dialog still waits for that shows the current course or lesson gone closes the dialog and shows the lesson not-found state; any other 404 it waits for is a gone target or a gone item. So a 404 of the current course's lessons request, on a return to the current course or after a move answered 404, shows the not-found state.
+- The dialog's 404 handling is one rule: an answer the dialog still waits for that shows the current course or lesson gone closes the dialog and shows the lesson not-found state; any other 404 it waits for is a gone target or a gone item. So a 404 of the current course's lessons request, on opening, after "Try again", on a return to the current course or after a move answered 404, shows the not-found state.
 - A course list read of a move the teacher has dropped by a new choice changes nothing, whether it fails or succeeds. A list without the current course still ends in the not-found state.
 - New runs in web-content-structure R17-S19 and R17-S20: the two runs of #1037 in the held-retry test (the late failed course read, a new part during the held parts read), and a move that answers 200, 200 to another lesson or 404 after the not-found state. The code already behaves so for the new part and the late move answers; only the tests and scenario lines are missing.
 - Tests only: the flaky tests R17-S11, S13 and S23 of `frontend/src/pages/MoveItem.test.tsx` (issue #969).
