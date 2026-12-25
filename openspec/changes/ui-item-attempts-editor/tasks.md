@@ -27,7 +27,7 @@ Frontend only: no "Failing tests" section and no test review task. Each task gro
 
 ## 5. Preview box (frontend)
 
-- [ ] 5.1 `ui/HintPreview.tsx` in the preview box (design decision 10). Verify: Vitest R32-S1 to S7, and R32-S9 in `pages/LessonPreviewPage.test.tsx`; e2e R32-S4 and S8.
+- [x] 5.1 `ui/HintPreview.tsx` in the preview box (design decision 10). Verify: Vitest R32-S1 to S7, and R32-S9 in `pages/LessonPreviewPage.test.tsx`; e2e R32-S4 and S8.
 
 ## 6. Russian, phones, keyboard and shots (frontend)
 

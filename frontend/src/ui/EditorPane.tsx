@@ -26,6 +26,7 @@ import { Choice } from './Choice'
 import { EditorFooter } from './EditorFooter'
 import { icons } from './icons'
 import { ItemSettingsForm, type EditorSettings } from './ItemSettingsForm'
+import { HintPreview } from './HintPreview'
 import { revealInPreview } from './revealInPreview'
 import { StatusBadge } from './StatusBadge'
 import { StatusMessage } from './StatusMessage'
@@ -588,9 +589,11 @@ function ItemPreview({
   lang,
   phone,
   hidden,
+  settings,
 }: {
   entry: AnyItemTypeEntry
   payload: unknown
+  settings: EditorSettings
   lang: string
   phone: boolean
   // A line says students do not see the item.
@@ -619,6 +622,10 @@ function ItemPreview({
       </div>
       <div className={styles.box} lang={lang} data-surface="sunken">
         <View content={content} lang={lang} />
+        <HintPreview
+          hint={settings.hint}
+          maxAttempts={entry.autoChecked ? settings.maxAttempts : null}
+        />
       </div>
     </div>
   )
@@ -849,9 +856,7 @@ export function EditorPane({
               ) : null}
             </div>
           ) : null}
-          {entry && view.draftNumber !== undefined ? (
-            <DraftPreview entry={entry} phone={phone} />
-          ) : entry ? (
+          {entry && view.draftNumber === undefined ? (
             <ItemPreview
               key={`${view.item.id}:${view.resets ?? 0}`}
               entry={entry}
@@ -859,7 +864,10 @@ export function EditorPane({
               lang={view.lang}
               phone={phone}
               hidden={hidden}
+              settings={view.settings}
             />
+          ) : entry ? (
+            <DraftPreview entry={entry} phone={phone} />
           ) : null}
         </div>
       )}

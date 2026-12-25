@@ -963,7 +963,9 @@
       "hintHelp": "Up to 500 characters. Leave empty to remove the hint.",
       "tooLong": "The hint is longer than 500 characters. Shorten it.",
       "save": "Save hint and attempts",
-      "saveHint": "Save hint"
+      "saveHint": "Save hint",
+      "attempt": "Attempt {{n}} of {{max}}",
+      "showHint": "Show hint"
     },
     "editor": {
       "label": "Item",

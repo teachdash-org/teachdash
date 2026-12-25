@@ -1,5 +1,8 @@
 import { useState } from 'react'
 import type { Item } from '../api/items'
+import { hintToSend } from '../items/hintToSend'
+
+export { hintToSend }
 
 // The values of the two settings of an item as their fields hold them: the chosen limit (null
 // for "No limit") and the hint's text (empty for no hint).
@@ -55,12 +58,6 @@ export type ItemSettings = {
   markUnknown: (field: SettingsField) => void
   // The typed values are thrown away: the fields show the listed item.
   drop: () => void
-}
-
-// The hint a typed text asks for: none for a text of Unicode White_Space alone (items R13),
-// else the text exactly as typed.
-export function hintToSend(text: string): string | null {
-  return /^\p{White_Space}*$/u.test(text) ? null : text
 }
 
 // The hint as it is compared: a textarea gives every line break as LF.

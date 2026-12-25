@@ -10,7 +10,14 @@ import en from '../src/i18n/en.json' with { type: 'json' }
 import { loginInUi, tabKey } from './accounts'
 import { settingsStops } from './itemSettingsStops'
 import { csrf, post, realLesson } from './itemSetup'
-import { gapSegment, putAnswer, seedStudent, textSegment } from './studentSetup'
+import {
+  expectNoSideScroll,
+  gapSegment,
+  putAnswer,
+  seedStudent,
+  textSegment,
+  widenText,
+} from './studentSetup'
 
 // The number of attempts and the hint of a saved item (web-content-items R25), on the real
 // backend.
@@ -597,6 +604,143 @@ test('Tab and Shift+Tab keep every control of a preview taller than the pane in 
   const at = await focusInPane(page)
   expect(at.below).toBeGreaterThan(0.5)
   expect(at.scroll).toBe(before)
+})
+
+// ---- The preview box (web-content-items R32) ----
+
+// The sunken box of "How students see it".
+const previewBox = (page: Page) =>
+  pane(page)
+    .getByRole('heading', { name: en.items.editor.preview.heading })
+    .locator('xpath=../following-sibling::*[1]')
+const showHint = (page: Page) =>
+  previewBox(page).getByRole('button', { name: copy.showHint, exact: true })
+
+test('[web-content-items/R32-S4] Pressing "Show hint" shows the typed hint and moves focus to it, sending nothing', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  // given an item with the typed, unsaved hint
+  await openItem({ page, playwright, baseURL }, gapFill)
+  await expect(showHint(page)).toHaveCount(0)
+  const sent = writes(page)
+  await hintField(page).fill('Look at the verb')
+
+  // when the teacher presses "Show hint" in the box
+  await showHint(page).click()
+
+  // then the button is gone, the text stands in its place with the focus, and nothing is sent
+  await expect(showHint(page)).toHaveCount(0)
+  const text = previewBox(page).getByText('Look at the verb', { exact: true })
+  await expect(text).toBeFocused()
+  expect(await text.evaluate((el) => el.tagName)).toBe('P')
+  expect(sent).toEqual([])
+})
+
+// design.md decision 12: the hint button ends the preview box.
+test('Pressing "Show hint" at the end of a preview taller than the pane scrolls nothing, by keyboard or pointer', async ({
+  page,
+  playwright,
+  baseURL,
+  browserName,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop-chromium', 'a desktop run')
+  await page.setViewportSize({ width: 1600, height: 800 })
+  await openItem({ page, playwright, baseURL }, tallGapFill, {
+    hint: 'Look at the verb',
+  })
+  const text = previewBox(page).getByText('Look at the verb', { exact: true })
+  const scroll = () => pane(page).evaluate((el) => el.scrollTop)
+  // what of the focused text is outside the window part of the pane
+  const inView = async () => {
+    const at = await focusInPane(page)
+    expect(at.above).toBeLessThanOrEqual(0.5)
+    expect(at.below).toBeLessThanOrEqual(0.5)
+  }
+  // a form column far taller than the preview, so the preview stays stuck for long
+  const tall = () =>
+    hintField(page).evaluate((el: HTMLTextAreaElement) => (el.rows = 120))
+
+  // when Tab goes from the settings button to "Show hint", and Enter presses it
+  await tall()
+  await button(page).evaluate((el) => el.focus({ preventScroll: true }))
+  await pane(page).evaluate((el) => (el.scrollTop = 0))
+  for (let step = 0; step < 40; step += 1) {
+    await page.keyboard.press(tabKey(browserName))
+    if (await showHint(page).evaluate((el) => el === document.activeElement))
+      break
+  }
+  await expect(showHint(page)).toBeFocused()
+  await inView()
+  const byKey = await scroll()
+  await page.keyboard.press('Enter')
+
+  // then the text has the focus and the pane has not moved
+  await expect(text).toBeFocused()
+  await inView()
+  expect(await scroll()).toBe(byKey)
+
+  // and the same with the pointer, the pane at its end
+  await page.reload()
+  await expect(showHint(page)).toBeAttached()
+  await tall()
+  await pane(page).evaluate((el) => (el.scrollTop = el.scrollHeight))
+  await expect(showHint(page)).toBeInViewport({ ratio: 1 })
+  const byPointer = await scroll()
+  const place = (await showHint(page).boundingBox())!
+  await page.mouse.click(place.x + place.width / 2, place.y + place.height / 2)
+  await expect(text).toBeFocused()
+  await inView()
+  expect(await scroll()).toBe(byPointer)
+})
+
+test('[web-content-items/R32-S8] At 360 CSS px the shown hint keeps its line break, wraps a long word and shows the asterisks', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  // given at 360 CSS px a hint of two lines, the second a 300-letter word, holding "**x**"
+  await page.setViewportSize({ width: 360, height: 800 })
+  await openItem({ page, playwright, baseURL }, gapFill)
+  const hint = `Look at **x**\n${'a'.repeat(300)}`
+  await hintField(page).fill(hint)
+  await widenText(page, '0.05em')
+
+  // when the teacher presses "Show hint"
+  await showHint(page).click()
+
+  // then the text is as typed
+  const text = previewBox(page).getByText('Look at **x**')
+  await expect(text).toBeFocused()
+  expect(await text.evaluate((el) => el.textContent)).toBe(hint)
+  expect(await text.locator('*').count()).toBe(0)
+  // and the two lines stand apart, and the word wraps inside the box
+  const lines = await text.evaluate((el) => {
+    const node = el.firstChild!
+    const all = node.textContent!
+    const rectsOf = (from: number, to: number) => {
+      const range = document.createRange()
+      range.setStart(node, from)
+      range.setEnd(node, to)
+      return [...range.getClientRects()].filter((rect) => rect.width > 0)
+    }
+    const at = all.indexOf('\n')
+    const first = rectsOf(0, at)
+    const second = rectsOf(at + 1, all.length)
+    return {
+      firstBottom: Math.max(...first.map((rect) => rect.bottom)),
+      secondTop: Math.min(...second.map((rect) => rect.top)),
+      wordLines: second.length,
+      right: Math.max(...second.map((rect) => rect.right)),
+    }
+  })
+  expect(lines.secondTop).toBeGreaterThanOrEqual(lines.firstBottom - 1)
+  expect(lines.wordLines).toBeGreaterThan(1)
+  const box = (await previewBox(page).boundingBox())!
+  expect(lines.right).toBeLessThanOrEqual(box.x + box.width + 0.5)
+  // and the page has no horizontal scroll
+  await expectNoSideScroll(page, 'the hint shown')
 })
 
 // ---- Leaving with typed settings (web-content-items R33) ----

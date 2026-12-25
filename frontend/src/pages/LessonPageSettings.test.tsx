@@ -2385,3 +2385,156 @@ test('[web-content-items/R33-S19] "Down" and "Up" keep the typed values', async 
   }
   expect(bodyOf(POSITION)).toHaveLength(2)
 })
+
+// ---- The preview box (web-content-items R32) ----
+
+const previewBox = () =>
+  screen.getByRole('heading', {
+    name: new RegExp(
+      `^(${en.items.editor.preview.heading}|${ru.items.editor.preview.heading})$`,
+    ),
+  }).parentElement!.nextElementSibling as HTMLElement
+const showHint = () =>
+  within(previewBox()).queryByRole('button', { name: copy.showHint })
+const attemptLine = () =>
+  within(previewBox()).queryByText(/^Attempt \d+ of \d+$/)?.textContent ?? null
+const shownHint = (text: string) =>
+  within(previewBox()).queryByText(text, {
+    selector: 'p',
+    normalizer: (value) => value,
+  })
+
+test('[web-content-items/R32-S1] The attempt line follows the chosen limit', async () => {
+  await open()
+  expect(attemptLine()).toBeNull()
+
+  choose('3')
+  expect(attemptLine()).toBe('Attempt 1 of 3')
+  // under the type's view
+  expect(previewBox().lastElementChild!.textContent).toBe('Attempt 1 of 3')
+  choose('5')
+  expect(attemptLine()).toBe('Attempt 1 of 5')
+  choose('')
+  expect(attemptLine()).toBeNull()
+  expect(writes()).toEqual([])
+
+  // and an item with a stored limit shows it when opened
+  cleanup()
+  items = [stored('gap-fill', { maxAttempts: 2 })]
+  await open()
+  expect(attemptLine()).toBe('Attempt 1 of 2')
+})
+
+test('[web-content-items/R32-S2] A type not checked automatically has no attempt line', async () => {
+  items = [stored('theory', { maxAttempts: 3, hint: 'Look' })]
+  await open()
+
+  expect(showHint()).not.toBeNull()
+  expect(attemptLine()).toBeNull()
+})
+
+test('[web-content-items/R32-S3] A blank hint gives no button', async () => {
+  await open()
+  expect(showHint()).toBeNull()
+
+  type(' \n\n\u00a0\u3000')
+  expect(showHint()).toBeNull()
+  type(' \n\n\u00a0\u3000a')
+  expect(showHint()).not.toBeNull()
+  expect(writes()).toEqual([])
+})
+
+test('[web-content-items/R32-S4] Pressing "Show hint" shows the text and moves focus to it', async () => {
+  await open()
+  type('Look at the verb')
+  const button = showHint()!
+  button.focus()
+  const requests = fetchMock.mock.calls.length
+
+  await click(button)
+
+  expect(showHint()).toBeNull()
+  const text = shownHint('Look at the verb')!
+  expect(document.activeElement).toBe(text)
+  // plain text, with no control in it
+  expect(text.children).toHaveLength(0)
+  expect(fetchMock.mock.calls.length).toBe(requests)
+  expect(writes()).toEqual([])
+})
+
+test('[web-content-items/R32-S5] The shown hint follows the field', async () => {
+  await open()
+  type('Look at the verb')
+  await click(showHint()!)
+
+  type('Look at the verb!')
+  expect(shownHint('Look at the verb!')).not.toBeNull()
+  expect(showHint()).toBeNull()
+  type('')
+  expect(previewBox().textContent).not.toContain('Look at the verb')
+  expect(showHint()).toBeNull()
+  type('New')
+  expect(showHint()).not.toBeNull()
+  expect(shownHint('New')).toBeNull()
+})
+
+test('[web-content-items/R32-S6] Another item starts with the button', async () => {
+  items = [
+    stored('gap-fill', { hint: 'Hint of B' }),
+    stored('gap-fill', { hint: 'Hint of C' }, 'i2'),
+  ]
+  await open()
+  await click(showHint()!)
+  expect(shownHint('Hint of B')).not.toBeNull()
+
+  for (const [id, text] of [
+    ['i2', 'Hint of C'],
+    ['i1', 'Hint of B'],
+  ]) {
+    await click(rowOf(id))
+    await waitFor(() => expect(hint().value).toBe(text))
+    expect(showHint()).not.toBeNull()
+    expect(shownHint(text)).toBeNull()
+  }
+})
+
+test.each([
+  ['ru', 'en', ru],
+  ['en', 'ru', en],
+])(
+  '[web-content-items/R32-S7] The line and button are UI text (%s) and the hint is content (%s)',
+  async (ui, content, texts) => {
+    items = [stored('gap-fill', { maxAttempts: 3, hint: 'Hint text' })]
+    routes['GET teacher/courses/c1'] = () =>
+      json({
+        id: 'c1',
+        title: 'English B1',
+        instructionLanguage: content,
+        targetLanguage: null,
+      })
+    await i18next.changeLanguage(ui)
+    render(
+      <MemoryRouter initialEntries={['/teacher/courses/c1/lessons/l1?item=i1']}>
+        <App />
+      </MemoryRouter>,
+    )
+    await screen.findByRole('textbox', { name: texts.items.answering.hint })
+    const box = previewBox()
+    const langOf = (element: Element) =>
+      element.closest('[lang]')!.getAttribute('lang')
+
+    const line = within(box).getByText(
+      ui === 'ru' ? 'Попытка 1 из\u00a03' : 'Attempt 1 of 3',
+      { normalizer: (value) => value },
+    )
+    const button = within(box).getByRole('button', {
+      name: texts.items.answering.showHint,
+    })
+    await waitFor(() => expect(box.getAttribute('lang')).toBe(content))
+    expect(langOf(line)).toBe(ui)
+    expect(langOf(button)).toBe(ui)
+
+    await click(button)
+    expect(langOf(within(box).getByText('Hint text'))).toBe(content)
+  },
+)
