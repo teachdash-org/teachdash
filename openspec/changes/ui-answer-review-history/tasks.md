@@ -40,7 +40,7 @@ on its changed files. e2e specs are written or updated, never run by an agent.
 
 ## 5. Focus after a re-read (CS R9)
 
-- [ ] 5.1 The fix in `StudentResultsPage.tsx` (design.md "Data and reuse"); Vitest CS R9-S11,
+- [x] 5.1 The fix in `StudentResultsPage.tsx` (design.md "Data and reuse"); Vitest CS R9-S11,
   seen failing without the fix. Run the existing `StudentResultsPage` and
   `StudentResultsReview` test files.
 

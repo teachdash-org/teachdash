@@ -96,9 +96,14 @@ function Results({
       studentName: stateText(own, 'studentName'),
     }
   })
-  // The control of the row last acted on, and where it stood just before a re-read's change.
+  // The control of the row last acted on, where it stood just before a re-read's change, and
+  // where focus was then.
   const acted = useRef<HTMLElement>(null)
-  const held = useRef<{ element: HTMLElement; top: number }>(null)
+  const held = useRef<{
+    element: HTMLElement
+    top: number
+    focused: Element | null
+  }>(null)
   // The rows with typed text that leaving would lose.
   const { drafts, unsaved, onUnsaved } = useUnsavedDrafts()
   // The rows on the page, and those whose write found no answer.
@@ -113,7 +118,11 @@ function Results({
     (answers?: StudentResult[]) => {
       const element = acted.current
       if (element?.isConnected) {
-        held.current = { element, top: element.getBoundingClientRect().top }
+        held.current = {
+          element,
+          top: element.getBoundingClientRect().top,
+          focused: document.activeElement,
+        }
       }
       if (!answers) return
       for (const itemId of shown.current) {
@@ -159,6 +168,11 @@ function Results({
     if (!before.element.isConnected) return
     const moved = before.element.getBoundingClientRect().top - before.top
     if (moved !== 0) window.scrollBy({ top: moved, behavior: 'instant' })
+    // Focus that this read moved may now be off screen (R9-S11).
+    const active = document.activeElement
+    if (active !== before.focused && active !== document.body) {
+      active?.scrollIntoView?.({ block: 'nearest', behavior: 'instant' })
+    }
   })
 
   // A successful retry has removed the pressed button: focus goes to the `h1`, never <body>.
