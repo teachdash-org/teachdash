@@ -41,11 +41,11 @@ read_gh() {
   out=$(retry gh "$@") || retry_exit "$what"
 }
 
-# Failed or cancelled jobs (GitHub cancels a job past its timeout-minutes) other than ci-ok and
-# main-red itself: `<id>\t<job>\t<failure|cancelled>\t<those steps joined by |>` per line; a
+# Failed or cancelled jobs (GitHub cancels a job past its timeout-minutes) other than ci-ok,
+# main-red itself and e2e-flaky (it only records): `<id>\t<job>\t<failure|cancelled>\t<those steps joined by |>` per line; a
 # cancelled job with no cancelled step gets the step name `cancelled`.
 read_gh "the jobs of the run" api "repos/$repo/actions/runs/$run/jobs?per_page=100"
-failed=$(jq -r '.jobs[] | select((.conclusion == "failure" or .conclusion == "cancelled") and .name != "ci-ok" and .name != "main-red")
+failed=$(jq -r '.jobs[] | select((.conclusion == "failure" or .conclusion == "cancelled") and .name != "ci-ok" and .name != "main-red" and .name != "e2e-flaky")
   | .conclusion as $c
   | ([.steps[]? | select(.conclusion == $c) | .name]) as $s
   | [(.id // 0), .name, $c, (if $c == "cancelled" and ($s | length) == 0 then "cancelled" else ($s | join("|")) end)] | @tsv' <<<"$out")
@@ -57,41 +57,6 @@ mkdir "$reports"
 if [[ $failed == *"Run Vitest"* || $failed == *"Run Playwright"* ]]; then
   retry gh run download "$run" --pattern "test-report-$attempt-*" --dir "$reports" >/dev/null 2>&1 || true
 fi
-
-# The title of an issue for a test: reduced; a name that lost a letter or was cut gets a hash of
-# the full name. Only tests whose names differ in nothing but ASCII signs share an issue.
-test_name() {
-  local full=$1 short
-  short=$(printf '%s\n' "$full" | reduce_name)
-  if [ "${#full}" -gt 140 ] || LC_ALL=C grep -q '[^ -~]' <<<"$full"; then
-    short="$(printf '%s' "$short" | cut -c1-140 | sed 's/ *$//') $(printf '%s' "$full" | sha256sum | cut -c1-8)"
-  fi
-  printf '%s\n' "$short"
-}
-
-# Prints the failures of a report, one JSON object per line: {name, project, error}, and
-# {"outside": true} for an error that belongs to no file. Fails when the report is unreadable.
-report_failures() {
-  local kind=$1 file=$2
-  # shellcheck disable=SC2016
-  local clean='def clean: (. // "") | tostring | gsub("\u001b\\[[0-9;?]*[A-Za-z]"; "") | gsub("[\u0000-\u0009\u000b-\u001f\u007f]"; "")
-    | split("\n") | map(select(test("\\S"))) | .[0:5] | join("\n") | .[0:500];'
-  if [ "$kind" = vitest ]; then
-    jq -c "$clean"'
-      .testResults[] | (.name | sub("^.*?/frontend/(?=src/)"; "")) as $file
-      | [.assertionResults[]? | select(.status == "failed")] as $tests
-      | ($tests[] | {name: ([$file] + .ancestorTitles + [.title] | join(" ")), project: "", error: (.failureMessages[0] | clean)}),
-        (select(.status == "failed" and (($tests | length) == 0 or (.message // "") != ""))
-          | {name: $file, project: "", error: (.message | clean)})' "$file"
-  else
-    jq -c "$clean"'
-      def walk_suites($titles): (.specs[]? as $spec | $spec.tests[] | select(.status == "unexpected")
-          | {name: (["e2e/" + $spec.file] + $titles + [$spec.title] | join(" ")), project: .projectName,
-             error: ([.results[]? | .error.message // empty] | first | clean)}),
-        (.suites[]? | walk_suites($titles + [.title]));
-      (.suites[] | walk_suites([])), (.errors[]? | {outside: true})' "$file"
-  fi
-}
 
 # One line per failure: `<kind>\t<name>\t<job and step>\t<project>\t<error, base64>`.
 found=$work/found
@@ -127,7 +92,7 @@ while IFS=$'\t' read -r job_id job kind steps; do
       [ "$step" = "Run Playwright" ] || suite=vitest
       # `e2e (phone-safari, 4)` has the artifact `test-report-<attempt>-e2e-phone-safari-4`.
       report=$reports/test-report-$attempt-$(printf '%s' "$job" | tr -d '()' | sed 's/, */-/g; s/ /-/g')/test-report.json
-      if [ -f "$report" ] && report_failures "$suite" "$report" >"$work/failures" 2>/dev/null; then
+      if [ -f "$report" ] && report_tests "$suite" "$report" >"$work/failures" 2>/dev/null; then
         while IFS= read -r failure; do
           if jq -e '.outside' >/dev/null <<<"$failure"; then
             outside=1
@@ -169,7 +134,9 @@ merged_since_green() {
   compared=$(retry gh api "repos/$repo/compare/$base...$sha" 2>/dev/null) || return 1
   jq -e '.status == "ahead" and .total_commits == (.commits | length)' >/dev/null 2>&1 <<<"$compared" || return 1
   prs=$(retry gh pr list --state merged --base main --limit 300 --json url,mergeCommit 2>/dev/null) || return 1
-  jq -er --argjson compared "$compared" '($compared.commits | map(.sha)) as $shas
+  # The comparison holds every patch, about 1 MB: Linux refuses an argument above 128 KB.
+  printf '%s\n' "$compared" >"$work/compared.json"
+  jq -er --slurpfile compared "$work/compared.json" '($compared[0].commits | map(.sha)) as $shas
     | [.[] | select(.mergeCommit.oid as $oid | $shas | index($oid)) | .url] | select(length > 0) | join(", ")' <<<"$prs" 2>/dev/null
 }
 if range=$(merged_since_green); then

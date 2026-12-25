@@ -1,0 +1,206 @@
+{
+  "suites": [
+    {
+      "title": "flaky.spec.ts",
+      "file": "flaky.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "[web-client/R43-S6] The banners <b>keep</b> their gap",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "expectedStatus": "passed",
+              "projectId": "desktop-chromium",
+              "projectName": "desktop-chromium",
+              "results": [
+                {
+                  "status": "failed",
+                  "duration": 6,
+                  "error": {
+                    "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m\"ready\"\u001b[39m\nReceived: \u001b[31m\"first run\"\u001b[39m"
+                  },
+                  "errors": [
+                    {
+                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m\"ready\"\u001b[39m\nReceived: \u001b[31m\"first run\"\u001b[39m\n\n   5 |   if (!existsSync(mark)) {\n   6 |     writeFileSync(mark, '')\n>  7 |     expect('first run').toBe('ready')\n     |                         ^\n   8 |   }\n   9 | })\n  10 | test.describe('group', () => {\n    at /repo/frontend/e2e/flaky.spec.ts:7:25"
+                    }
+                  ],
+                  "retry": 0,
+                  "startTime": "2026-12-25T19:46:41.454Z"
+                },
+                {
+                  "status": "passed",
+                  "duration": 1,
+                  "errors": [],
+                  "retry": 1,
+                  "startTime": "2026-12-25T19:46:41.816Z"
+                }
+              ],
+              "status": "flaky"
+            }
+          ],
+          "id": "b862a406253815a75d4a-36a8a6853b37a8b2b349",
+          "file": "flaky.spec.ts",
+          "line": 3,
+          "column": 1
+        },
+        {
+          "title": "[web-client/R43-S6] The banners <b>keep</b> their gap",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "expectedStatus": "passed",
+              "projectId": "phone-chrome",
+              "projectName": "phone-chrome",
+              "results": [
+                {
+                  "status": "failed",
+                  "duration": 5,
+                  "error": {
+                    "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m\"ready\"\u001b[39m\nReceived: \u001b[31m\"first run\"\u001b[39m"
+                  },
+                  "errors": [
+                    {
+                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m\"ready\"\u001b[39m\nReceived: \u001b[31m\"first run\"\u001b[39m\n\n   5 |   if (!existsSync(mark)) {\n   6 |     writeFileSync(mark, '')\n>  7 |     expect('first run').toBe('ready')\n     |                         ^\n   8 |   }\n   9 | })\n  10 | test.describe('group', () => {\n    at /repo/frontend/e2e/flaky.spec.ts:7:25"
+                    }
+                  ],
+                  "retry": 0,
+                  "startTime": "2026-12-25T19:46:41.454Z"
+                },
+                {
+                  "status": "passed",
+                  "duration": 1,
+                  "errors": [],
+                  "retry": 1,
+                  "startTime": "2026-12-25T19:46:41.821Z"
+                }
+              ],
+              "status": "flaky"
+            }
+          ],
+          "id": "b862a406253815a75d4a-ad98c02d8a31c7b6671f",
+          "file": "flaky.spec.ts",
+          "line": 3,
+          "column": 1
+        }
+      ],
+      "suites": [
+        {
+          "title": "group",
+          "file": "flaky.spec.ts",
+          "line": 10,
+          "column": 6,
+          "specs": [
+            {
+              "title": "always fails",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "expectedStatus": "passed",
+                  "projectId": "desktop-chromium",
+                  "projectName": "desktop-chromium",
+                  "results": [
+                    {
+                      "status": "failed",
+                      "duration": 5,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m"
+                      },
+                      "errors": [
+                        {
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m\n\n   9 | })\n  10 | test.describe('group', () => {\n> 11 |   test('always fails', () => { expect(1).toBe(2) })\n     |                                          ^\n  12 | })\n  13 |\n    at /repo/frontend/e2e/flaky.spec.ts:11:42"
+                        }
+                      ],
+                      "retry": 0,
+                      "startTime": "2026-12-25T19:46:41.840Z"
+                    },
+                    {
+                      "status": "failed",
+                      "duration": 7,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m"
+                      },
+                      "errors": [
+                        {
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m\n\n   9 | })\n  10 | test.describe('group', () => {\n> 11 |   test('always fails', () => { expect(1).toBe(2) })\n     |                                          ^\n  12 | })\n  13 |\n    at /repo/frontend/e2e/flaky.spec.ts:11:42"
+                        }
+                      ],
+                      "retry": 1,
+                      "startTime": "2026-12-25T19:46:42.268Z"
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "b862a406253815a75d4a-c3162a18db7d12ba45ff",
+              "file": "flaky.spec.ts",
+              "line": 11,
+              "column": 3
+            },
+            {
+              "title": "always fails",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "expectedStatus": "passed",
+                  "projectId": "phone-chrome",
+                  "projectName": "phone-chrome",
+                  "results": [
+                    {
+                      "status": "failed",
+                      "duration": 5,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m"
+                      },
+                      "errors": [
+                        {
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m\n\n   9 | })\n  10 | test.describe('group', () => {\n> 11 |   test('always fails', () => { expect(1).toBe(2) })\n     |                                          ^\n  12 | })\n  13 |\n    at /repo/frontend/e2e/flaky.spec.ts:11:42"
+                        }
+                      ],
+                      "retry": 0,
+                      "startTime": "2026-12-25T19:46:41.844Z"
+                    },
+                    {
+                      "status": "failed",
+                      "duration": 7,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m"
+                      },
+                      "errors": [
+                        {
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m\n\n   9 | })\n  10 | test.describe('group', () => {\n> 11 |   test('always fails', () => { expect(1).toBe(2) })\n     |                                          ^\n  12 | })\n  13 |\n    at /repo/frontend/e2e/flaky.spec.ts:11:42"
+                        }
+                      ],
+                      "retry": 1,
+                      "startTime": "2026-12-25T19:46:42.265Z"
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "b862a406253815a75d4a-de544c8727f0ae5e97ca",
+              "file": "flaky.spec.ts",
+              "line": 11,
+              "column": 3
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "expected": 0,
+    "unexpected": 2,
+    "flaky": 2
+  }
+}

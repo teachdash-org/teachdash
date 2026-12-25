@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Posts a gate review request and sets that gate's line under "## Review ranges"
-# in the PR description. Never touches the gate boxes.
+# in the PR description. Never touches the gate boxes. Refuses, with nothing written, while the
+# branch conflicts with the base branch of the PR: GitHub starts no CI for such a PR.
 # Usage: scripts/flow/gate-request <spec|tests|code> <from..to>
 set -euo pipefail
 # shellcheck source=lib.sh
@@ -25,6 +26,23 @@ info=$(gh pr view --json number,body --jq '.number, .body')
 pr=${info%%$'\n'*}
 body=
 case $info in *$'\n'*) body=${info#*$'\n'} ;; esac
+
+pr_base=$(retry gh pr view "$pr" --json baseRefName --jq .baseRefName) || retry_exit "the PR base branch"
+rc=0
+conflict=$(base_conflict "$pr_base") || rc=$?
+case $rc in
+  0) ;;
+  1)
+    state_file=${FLOW_STATE_FILE:-$(git rev-parse --show-toplevel)/.agents/reports/orchestrator-state.md}
+    state_base=""
+    rx_issue='Closes #([0-9]+)'
+    if [[ $body =~ $rx_issue ]]; then state_base=$(state_get "$state_file" "${BASH_REMATCH[1]}" base 2>/dev/null || true); fi
+    die "the branch conflicts with $pr_base in: $(printf '%s' "$conflict" | tr '\n' ' '); nothing requested. $(conflict_help "$pr_base" "$state_base")"
+    ;;
+  2) retry_exit "origin/$pr_base" ;;
+  *) die "$conflict; nothing requested" ;;
+esac
+
 new=$(printf '%s\n' "$body" | set_range_line "$label" "$range")
 again=$(gh pr view "$pr" --json body --jq .body)
 [ "$again" = "$body" ] || die "the PR description changed while editing, nothing written; run again"

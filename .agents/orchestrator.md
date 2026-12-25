@@ -58,8 +58,8 @@ agents' commits after reading the report (the flow scripts push too).
 - **Spec critique**: the `spec-critic` agent (medium class), after the spec is
   drafted and before asking for the spec gate, on every change; which critic runs is in
   `openspec/workflow.md` step 5 (medium class). The main agent asks the engineer its unanswered design questions, and the
-  spec-writer records the answers in the fix round. Whether the critic runs again after a fix follows
-  the re-review rule in `openspec/workflow.md`.
+  spec-writer records the answers in the fix round. When the critic runs again is in
+  `openspec/workflow.md` step 5.
 - **Implementation** (tests in pass 1, code in pass 2): the `implementer` agent
   (medium class). Give it one coherent slice of `tasks.md` at a time, not the whole
   change. Implementation slices that touch `frontend/` go to the
@@ -117,6 +117,15 @@ agents' commits after reading the report (the flow scripts push too).
   Full build: after the last slice, and after a fix round that changed code, whoever runs the
   flow runs `scripts/full-build` in the background, before it requests the code gate.
   A red build goes back to the writing role with the names it printed.
+
+  Conflicts: before every gate request `gate-request` checks for a conflict with the PR's base
+  and refuses on one. What to do then is in `openspec/workflow.md`, "Conflicts with `main`".
+
+  Waiting: Nobody waits with a `sleep` or polling loop for an agent, a build or a CI run: start it in the background and end the turn; the notification wakes you up.
+  The short waits inside the scripts of `scripts/flow/` stay.
+
+  Proof that a test can fail: the review brief carries the lines of the implementer's report that
+  name the break and the failure per test (`openspec/constitution.md` §2). A report without them goes back.
 
   Test results for reviews: the backend slice `reviewer` reads the test command and
   counts from the `implementer`'s report. The `code-gate-reviewer` reads the CI result

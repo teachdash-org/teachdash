@@ -60,7 +60,10 @@ Steps:
    install them.
 4. Self-critique against `visual-criteria.md` and `critique-rubric.md` before
    reporting; fix what fails, and say in the report what you checked. Also check that every
-   THEN of your scenarios has an assertion that can fail. Look only at your
+   THEN of your scenarios has an assertion that can fail, and prove it for every Vitest test you wrote or
+   changed (`openspec/constitution.md` §2): break the production line it covers, run the test, see it fail
+   for the right reason, restore the line and check with `git diff` that the break is gone. Name each break
+   and its failure in the report, one line per test or per group of tests that share a break. Look only at your
    own shots, and at crops where a crop is enough.
 
 Screenshots: you take none per slice, except a before set (below) and, in the slice the brief
