@@ -46,7 +46,7 @@ It lifts no rate limit. The dev file already lifts the login and password-link l
 |---|---|---|
 | password reset per IP | 10 per 10 min | 2 (one per attempt of spec 2) |
 | password reset per address | 3 per hour | 1 (each attempt has a new address) |
-| mails per address | 5 per hour | 2 (set-password and reset) |
+| mails per address | 5 per hour | 1 (set-password; the self-service reset does not use this throttle) |
 | join preview / join / verification per IP | 120 / 30 / 30 per 10 min | 2 / 2 / 2 (spec 3) |
 
 Every run starts a fresh stack, so counters do not carry over.
@@ -75,24 +75,26 @@ The braces come first, so a broken placeholder fails with that reason.
 
 It returns `{name, email, password}` and leaves the page signed in. Labels come from `src/i18n/en.json`, fields are filled with `fillChecked`. From `e2e/accounts.ts` the helpers and specs use `csrfHeaders`, `loginAsAdmin`, `fillChecked`, `loginInUi` and `logOut`; not `createTeacher*` or `createStudent`, which read `setPasswordLink`.
 
+`logOut` only clicks the menu item, so a navigation right after it can abort the logout request and leave the teacher signed in. Every `logOut` in the specs and the shared helper is followed by `await expect(page).toHaveURL(/\/login$/)` before the next navigation.
+
 ## Specs
 
 `teacher-invite.spec.ts`:
 
 1. `inviteTeacher`.
-2. `logOut`, then `loginInUi` with the password; `/teacher`.
+2. `logOut`, wait for `/login`, then `loginInUi` with the password; `/teacher`.
 
 `forgot-password.spec.ts`:
 
-1. `inviteTeacher`, `logOut` (`/forgot-password` is for a signed-out visitor).
+1. `inviteTeacher`, `logOut`, wait for `/login` (`/forgot-password` is for a signed-out visitor).
 2. Open `/forgot-password`, fill `login.email`, press `forgotPassword.submit`; expect `forgotPassword.sent`. The answer is 202 with an empty body in both modes, so no link assertion.
 3. Mail to the same address, subject `Reset your TeachDash password`; `linkIn(..., '/set-password')`.
 4. Open it, set a second password, expect `/teacher`.
-5. `logOut`, `loginInUi` with the new password; `/teacher`.
+5. `logOut`, wait for `/login`, `loginInUi` with the new password; `/teacher`.
 
 `join-verify.spec.ts`:
 
-1. `inviteTeacher`; `POST /api/teacher/join-link` through `page.request` with `csrfHeaders`; 200, take `link`. Then `logOut`.
+1. `inviteTeacher`; `POST /api/teacher/join-link` through `page.request` with `csrfHeaders`; 200, take `link`. Then `logOut` and wait for `/login`.
 2. Open `link`, fill `join.name`, `join.email` (a new `smoke-<UUID>` address), `join.nativeLanguage` = `ru`, `join.password`, `join.confirm` (time zone stays at the browser's), press `join.submit`.
 3. The answer of `POST /api/join-links/join` is 202 and its body equals `{mailedTo: email}`, so no `verifyLink`. The page shows `join.mailSent` with the address and the teacher's name.
 4. Mail to that address, subject `Подтверждение регистрации в TeachDash`, text holds `Здравствуйте!`; `linkIn(..., '/verify-email')`.
@@ -124,7 +126,7 @@ code, then full build, then the two proof commits and runs, then code review, th
 
 - The full build runs before the proofs, so a manual run is not spent on a lint or type error. The break and the revert have no net diff, so the tree it checked is the tree of the revert head, and it is not repeated.
 - The code review and the code gate come after the revert, so the head they review is the head that is merged. A proof commit after a review would make that review stale.
-- A later fix that changes the job, the override, the smoke config, a helper or a spec makes run 2 out of date: stop and ask the main agent for another manual run.
+- Run 2 is out of date after a later change to the job, the compose override, the Playwright smoke config, a spec or a helper, `frontend/Dockerfile.dockerignore` or `frontend/tsconfig.node.json` (the web image build in the job runs `npm run build`, which type-checks what that file includes): stop and ask the main agent for another manual run. A merge of `main` made without a hand edit does not make it out of date, as in `openspec/workflow.md` "Conflicts with `main`"; a hand-edited merge that touches one of these files does.
 
 ## Assumptions to verify
 
@@ -139,4 +141,4 @@ Run 1 is the first run of the job. If it is red for another reason than the brac
 
 ## Risks
 
-- A manual run puts a `ci-ok` result on the head commit, `e2e` included. A failed or flaky `e2e` shard on the revert head could keep `ci-ok` red for the code gate: stop and ask the main agent.
+- A manual run puts its own `ci-ok` result on the head commit, `e2e` included. `gate-check` and `pr-ready` do not count it: `ci_read` in `scripts/flow/lib.sh` reads only `pull_request` runs, so a failed `e2e` shard of the manual run does not turn the code gate red. Whether GitHub's merge box counts it is not verified.
