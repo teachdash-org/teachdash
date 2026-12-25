@@ -25,6 +25,8 @@ import {
   ITEM_LIMIT,
   moveItem,
   moveItemToPart,
+  setItemAttempts,
+  setItemHint,
   setItemTeacherOnly,
   updateItem,
   type Item,
@@ -53,6 +55,7 @@ import {
   type EditorView,
   type SaveErrors,
 } from '../ui/EditorPane'
+import type { EditorSettings } from '../ui/ItemSettingsForm'
 import type { HeldFocus } from '../ui/useHeldFocus'
 import { BuilderBody, Page } from '../ui/Page'
 import { ItemPicker, useItemPicker } from '../ui/ItemPicker'
@@ -86,6 +89,11 @@ import { ownLinkState } from './linkState'
 import { saveErrorsFor, withUnshownBanner } from './saveErrors'
 import { normaliseTitle, useItemDraft } from './useItemDraft'
 import { useItems, type PartItems } from './useItems'
+import {
+  hintToSend,
+  useItemSettings,
+  type SettingsField,
+} from './useItemSettings'
 import { useLessonTree } from './useLessonTree'
 
 // What the link that opened the page passes: the titles, so the h1 and the course name exist
@@ -1103,6 +1111,36 @@ function LessonView({
         ? selection.item
         : openGone?.shown.item,
   )
+  // The number of attempts and the hint typed for the same item, apart from its draft.
+  const itemSettings = useItemSettings(
+    selectedItemId,
+    draftSelected
+      ? draftItem
+      : selection?.kind === 'found'
+        ? selection.item
+        : openGone?.shown.item,
+  )
+  // The item whose settings are being saved, and the run of that save, `left` as `saveRun`'s.
+  const [savingSettings, setSavingSettings] = useState<string>()
+  const settingsRun = useRef<{ itemId: string; left: boolean }>(undefined)
+  const limitField = useRef<HTMLSelectElement>(null)
+  const hintField = useRef<HTMLTextAreaElement>(null)
+  // The messages under the settings fields (i18n keys) and the focus of their form, the item
+  // whose messages they are, and the item whose note reads "Saved". Both go with the selection.
+  const settingsFields = useFieldErrors<SettingsField>([
+    { key: 'maxAttempts', backend: 'maxAttempts', ref: limitField },
+    { key: 'hint', backend: 'text', ref: hintField },
+  ])
+  const [settingsErrorsOf, setSettingsErrorsOf] = useState<string>()
+  if (settingsErrorsOf && settingsErrorsOf !== selectedItemId) {
+    setSettingsErrorsOf(undefined)
+  }
+  const [settingsSaved, setSettingsSaved] = useState<string>()
+  if (settingsSaved && settingsSaved !== selectedItemId) {
+    setSettingsSaved(undefined)
+  }
+  // What follows a save once its answers have rendered: whether a field is unsaved then.
+  const afterSettings = usePendingFocus()
   // The times the draft was set back to the saved version: the preview then shows it at once
   // (design.md decision 7).
   const [draftResets, setDraftResets] = useState(0)
@@ -1114,10 +1152,12 @@ function LessonView({
   })
   // The draft, the gone state and the parts as last rendered, for answers that arrive later.
   const latestDraft = useRef(itemDraft)
+  const latestSettings = useRef(itemSettings)
   const latestGone = useRef(openGone)
   const latestParts = useRef(parts)
   useLayoutEffect(() => {
     latestDraft.current = itemDraft
+    latestSettings.current = itemSettings
     latestGone.current = openGone
     latestParts.current = parts
   })
@@ -1153,6 +1193,8 @@ function LessonView({
   useEffect(() => {
     const run = saveRun.current
     if (run && run.itemId !== selectedItemId) run.left = true
+    const settings = settingsRun.current
+    if (settings && settings.itemId !== selectedItemId) settings.left = true
   })
   const saveFocus = useFieldErrors<never>([])
   // The errors of the open item's last Save (design.md decision 4): cleared when the next Save
@@ -1207,6 +1249,29 @@ function LessonView({
     ? parts?.find((part) => part.id === pageDraft.partId)
     : undefined
   const draftRows = draftPart ? items.of(draftPart.id) : undefined
+  const settingsView: EditorSettings | undefined = itemSettings && {
+    maxAttempts: itemSettings.maxAttempts,
+    hint: itemSettings.hint,
+    storedMaxAttempts: itemSettings.base.maxAttempts,
+    onMaxAttempts: (maxAttempts) => {
+      setSettingsSaved(undefined)
+      itemSettings.setMaxAttempts(maxAttempts)
+    },
+    onHint: (hint) => {
+      setSettingsSaved(undefined)
+      itemSettings.setHint(hint)
+    },
+    saving: savingSettings === itemSettings.itemId,
+    note: itemSettings.unsaved
+      ? 'unsaved'
+      : settingsSaved === itemSettings.itemId
+        ? 'saved'
+        : undefined,
+    errors:
+      settingsErrorsOf === itemSettings.itemId ? settingsFields.errors : {},
+    limitRef: limitField,
+    hintRef: hintField,
+  }
   const editorView: EditorView =
     draftSelected && draftPart && draftItem && itemDraft
       ? {
@@ -1224,9 +1289,10 @@ function LessonView({
           saving: savingItem === 'new',
           errors: saveErrors?.itemId === 'new' ? saveErrors.errors : undefined,
         }
-      : selection?.kind === 'found' && foundPart && itemDraft
+      : selection?.kind === 'found' && foundPart && itemDraft && settingsView
         ? {
             kind: 'item',
+            settings: settingsView,
             item: selection.item,
             partTitle: foundPart.title,
             position: selection.index + 1,
@@ -1255,10 +1321,13 @@ function LessonView({
             gone: openGone !== undefined,
             resets: draftResets,
           }
-        : openGone && itemDraft
+        : openGone && itemDraft && settingsView
           ? {
               kind: 'item',
               ...openGone.shown,
+              ...(openGone.shown.draftNumber === undefined
+                ? { draftNumber: undefined, settings: settingsView }
+                : { draftNumber: openGone.shown.draftNumber }),
               lang: course?.language ?? i18n.resolvedLanguage ?? i18n.language,
               draft: itemDraft,
               gone: true,
@@ -2603,6 +2672,7 @@ function LessonView({
     setGoneItem({ itemId, partId, shown, close })
     setSaveErrors(undefined)
     setHideAlert(undefined)
+    clearSettingsMarks()
     endConflict()
     // From an effect (a part found gone by a rename or a move) the banner is not rendered
     // yet: it takes the focus as it appears. A row gone (an own delete) waits for nothing.
@@ -2936,7 +3006,115 @@ function LessonView({
     else setAnnouncement(message)
   }
 
+  // The errors and the note "Saved" of the settings are the page's, not the hook's: they go at
+  // each save press, with the gone state and wherever the typed settings are dropped.
+  function clearSettingsMarks() {
+    setSettingsErrorsOf(undefined)
+    setSettingsSaved(undefined)
+  }
+
+  // The save of the number of attempts and the hint (web-content-items R25), under the one item
+  // guard: with no guard nothing is sent or changed. Only changed fields are sent, the values
+  // those of the press, the limit first. Each answer updates the row and, while its item is
+  // open, its field. A call with no known outcome leaves its field unsaved until a later list
+  // or answer says what is stored.
+  async function onSettingsSave(form: HTMLFormElement) {
+    if (selection?.kind !== 'found' || itemSettings === undefined) return
+    const settings = itemSettings
+    const { partId, item } = selection
+    if (settings.itemId !== item.id) return
+    const release = items.hold()
+    if (!release) return
+    setSettingsErrorsOf(undefined)
+    settingsFields.clearAll()
+    const fields = (['maxAttempts', 'hint'] as const).filter(
+      (field) => settings.changed[field],
+    )
+    if (fields.length === 0) {
+      release()
+      return
+    }
+    setSettingsSaved(undefined)
+    setAnnouncement('')
+    setDrawerAnnouncement('')
+    const announce = (message: string) => {
+      if (drawerLive.current) setDrawerAnnouncement(message)
+      else setAnnouncement(message)
+    }
+    const pressed = {
+      maxAttempts: settings.maxAttempts,
+      hint: settings.hint,
+    }
+    const text = hintToSend(pressed.hint)
+    if (fields.includes('hint') && text !== null && text.length > 500) {
+      release()
+      setSettingsErrorsOf(item.id)
+      settingsFields.show({ hint: 'items.answering.tooLong' })
+      announce(t('items.answering.tooLong'))
+      return
+    }
+    const run = { itemId: item.id, left: false }
+    settingsRun.current = run
+    settings.markSent(fields)
+    settingsFields.rememberFocus(form)
+    setSavingSettings(item.id)
+    // The fields whose call had no known outcome: they stay sent until every call has ended.
+    const unknown: SettingsField[] = []
+    let saved = 0
+    for (const field of fields) {
+      if (run.left || latestGone.current?.itemId === run.itemId) break
+      let answer: Item | undefined
+      let failure: unknown
+      try {
+        answer =
+          field === 'maxAttempts'
+            ? await setItemAttempts(
+                courseId,
+                lessonId,
+                partId,
+                item.id,
+                pressed.maxAttempts,
+              )
+            : await setItemHint(courseId, lessonId, partId, item.id, text)
+      } catch (caught) {
+        failure = caught
+      }
+      if (!mounted.current || notFoundShown.current) break
+      if (answer) {
+        saved += 1
+        items.replaceItem(partId, answer)
+        // In the same update as the row. An item left meanwhile takes the answer in its row.
+        if (!run.left) settings.settle(field, answer, pressed[field])
+        continue
+      }
+      const status = failure instanceof ApiError ? failure.status : undefined
+      if (status === undefined || status >= 500) unknown.push(field)
+      // The session has ended, or the item is gone: nothing more is sent.
+      if (status === 401 || status === 404) break
+    }
+    release()
+    if (settingsRun.current === run) settingsRun.current = undefined
+    if (!mounted.current) return
+    if (!run.left) unknown.forEach(settings.markUnknown)
+    // Refused or never sent; a field settled or unknown above is not marked as sent any more.
+    fields.forEach(settings.release)
+    setSavingSettings(undefined)
+    if (notFoundShown.current || run.left || !isOpen(run.itemId)) return
+    settingsFields.endRequest()
+    if (saved !== fields.length) return
+    // "Saved" only if no field is unsaved once the answers have rendered.
+    afterSettings.set(() => {
+      const now = latestSettings.current
+      if (run.left || latestGone.current) return
+      if (now?.itemId !== run.itemId || now.unsaved) return
+      setSettingsSaved(run.itemId)
+      announce(t('items.editor.saved'))
+    })
+    setSettled((count) => count + 1)
+  }
+
   const editorActions = {
+    onSettingsSave: (form: HTMLFormElement) => void onSettingsSave(form),
     onMove: (direction: 'up' | 'down') => void onMoveItem(direction),
     onHiddenChange: (hidden: boolean) => void onHiddenChange(hidden),
     onSave: (
@@ -3038,6 +3216,7 @@ function LessonView({
 
   // Focus that waits for the render of the state it follows.
   useEffect(() => pendingFocus.run())
+  useEffect(() => afterSettings.run())
 
   // Focus after an item delete: on a phone it waits for the outline, which the replaced
   // address brings back. The row is the next, else the previous, else "Add item".

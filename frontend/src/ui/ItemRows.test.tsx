@@ -105,6 +105,17 @@ function Harness() {
                   setTitle: () => undefined,
                   setPayload: () => undefined,
                 },
+                settings: {
+                  maxAttempts: null,
+                  hint: '',
+                  storedMaxAttempts: null,
+                  onMaxAttempts: () => undefined,
+                  onHint: () => undefined,
+                  saving: false,
+                  errors: {},
+                  limitRef: { current: null },
+                  hintRef: { current: null },
+                },
               }
             : { kind: 'prompt' }
         }

@@ -38,6 +38,14 @@
   display: contents;
 }
 
+/* The item form and, under it, the form of attempts and hint: one cell of the two-column
+   layout, so the preview keeps its place. The item form's footer sticks inside its own form. */
+.formColumn {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
 .muted {
   margin: 0;
   color: var(--color-text-muted);

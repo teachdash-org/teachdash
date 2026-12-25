@@ -25,6 +25,7 @@ import { Button } from './Button'
 import { Choice } from './Choice'
 import { EditorFooter } from './EditorFooter'
 import { icons } from './icons'
+import { ItemSettingsForm, type EditorSettings } from './ItemSettingsForm'
 import { StatusBadge } from './StatusBadge'
 import { StatusMessage } from './StatusMessage'
 import { TextInput } from './TextInput'
@@ -69,7 +70,7 @@ export type ConflictState = 'listing' | 'ready' | 'failed' | 'retrying'
 export type EditorView =
   | { kind: 'prompt' }
   | { kind: 'loading' }
-  | {
+  | ({
       kind: 'item'
       item: Item
       partTitle: string
@@ -99,12 +100,17 @@ export type EditorView =
       // A local draft that no request has created yet (web-content-items R15): `item` is its
       // synthetic stand-in. Its head shows the type's name and no "Up", "Down" or "Delete", its
       // footer the note "Not saved yet", and its preview area a line instead of the box. The
-      // number tells one draft from the next (a replaced draft remounts the form).
-      draftNumber?: number
+      // number (`draftNumber`, below) tells one draft from the next (a replaced draft remounts
+      // the form).
       // The key of the form when it must stay mounted though the item changed from a draft to
       // the item its first Save created (focus and the Editor's own state stay, R16-S12).
       formKey?: string
-    }
+    } &
+      // A saved item has the form of its attempts and hint; a draft has none.
+      (
+        | { draftNumber?: undefined; settings: EditorSettings }
+        | { draftNumber: number; settings?: undefined }
+      ))
 
 // The actions of the head: "Up" and "Down" move the item, "Delete" and "Move" (`onMoveTo`, to
 // another part, lesson or course) open the page's dialogs.
@@ -130,6 +136,8 @@ export type EditorActions = {
     check?: EditorCheck,
   ) => void
   onDiscard?: (opener: HTMLButtonElement) => void
+  // The submit of the form of attempts and hint, given the form.
+  onSettingsSave?: (form: HTMLFormElement) => void
   onErrorsUnshown?: () => void
   onLoadSaved?: (opener: HTMLButtonElement) => void
   onRetryConflict?: () => void
@@ -665,8 +673,9 @@ function keepFieldClear(event: FocusEvent<HTMLElement>) {
 
 // The third pane of the lesson page, from 64rem, and the phone editor view. One column at most
 // `--reading-width` wide, start-aligned: the head, then for a registered type the form (the
-// Title field, the type's Editor and the footer) and, after the form, "How students see it".
-// From a pane of 50rem inner width the head spans two columns, the form on the left and the
+// Title field, the type's Editor and the footer), for a saved item the form of attempts and
+// hint under it, and, after them, "How students see it".
+// From a pane of 50rem inner width the head spans two columns, the forms on the left and the
 // preview, sticky, on the right (R3-S31). A type with no registry entry ("Other") shows the
 // head alone (M8).
 export function EditorPane({
@@ -805,26 +814,39 @@ export function EditorPane({
             {notice}
           </div>
           {entry ? (
-            <ItemForm
-              key={
-                view.formKey ??
-                (view.draftNumber === undefined
-                  ? view.item.id
-                  : `${view.item.id}:${view.draftNumber}`)
-              }
-              isDraft={view.draftNumber !== undefined}
-              entry={entry}
-              draft={view.draft}
-              lang={view.lang}
-              saving={view.saving ?? false}
-              errors={view.errors}
-              conflict={view.conflict}
-              gone={view.gone ?? false}
-              resets={view.resets ?? 0}
-              phone={phone}
-              actions={actions}
-              titleRef={titleRef}
-            />
+            <div className={styles.formColumn}>
+              <ItemForm
+                key={
+                  view.formKey ??
+                  (view.draftNumber === undefined
+                    ? view.item.id
+                    : `${view.item.id}:${view.draftNumber}`)
+                }
+                isDraft={view.draftNumber !== undefined}
+                entry={entry}
+                draft={view.draft}
+                lang={view.lang}
+                saving={view.saving ?? false}
+                errors={view.errors}
+                conflict={view.conflict}
+                gone={view.gone ?? false}
+                resets={view.resets ?? 0}
+                phone={phone}
+                actions={actions}
+                titleRef={titleRef}
+              />
+              {view.settings ? (
+                <ItemSettingsForm
+                  // The item form is keyed by the item's id too.
+                  key={`settings:${view.item.id}`}
+                  settings={view.settings}
+                  autoChecked={entry.autoChecked === true}
+                  lang={view.lang}
+                  gone={view.gone ?? false}
+                  onSave={actions.onSettingsSave}
+                />
+              ) : null}
+            </div>
           ) : null}
           {entry && view.draftNumber !== undefined ? (
             <DraftPreview entry={entry} phone={phone} />

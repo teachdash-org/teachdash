@@ -13,6 +13,7 @@ import type { Item } from '../api/items'
 import en from '../i18n/en.json'
 import ru from '../i18n/ru.json'
 import { EditorPane, type EditorDraft, type EditorView } from './EditorPane'
+import type { EditorSettings } from './ItemSettingsForm'
 
 beforeEach(async () => {
   await i18next.changeLanguage('en')
@@ -64,7 +65,23 @@ function shown(
     total: 3,
     lang: 'en',
     draft: draftOf(shownItem),
+    settings: settingsOf(shownItem),
     ...overrides,
+  } as EditorView
+}
+
+// The settings of an item with nothing typed, as the page gives them.
+function settingsOf(shownItem: Item): EditorSettings {
+  return {
+    maxAttempts: shownItem.maxAttempts,
+    hint: shownItem.hint ?? '',
+    storedMaxAttempts: shownItem.maxAttempts,
+    onMaxAttempts: () => undefined,
+    onHint: () => undefined,
+    saving: false,
+    errors: {},
+    limitRef: { current: null },
+    hintRef: { current: null },
   }
 }
 
