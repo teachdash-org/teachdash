@@ -1,5 +1,6 @@
 import { cleanup, render, screen, within } from '@testing-library/react'
 import i18next from 'i18next'
+import { useState } from 'react'
 import { afterEach, expect, test } from 'vitest'
 import '../../i18n'
 import { dropdownEntry, type DropdownContent } from './entry'
@@ -144,6 +145,86 @@ const lined = [
     acceptedAnswers: null,
   },
 ]
+
+const View = dropdownEntry.View
+
+// The View given the same data as its checked result, its reports passed back as `answer`.
+function CheckedView({ checked }: { checked: Props }) {
+  const [value, setValue] = useState<unknown>(checked.answer)
+  return (
+    <View
+      content={two}
+      lang="en"
+      answer={value as (number | null)[]}
+      onAnswer={setValue}
+      checked={{
+        answer: checked.answer as (number | null)[],
+        marks: checked.marks,
+        acceptedAnswers: checked.acceptedAnswers,
+      }}
+    />
+  )
+}
+
+const described = () =>
+  Array.from(
+    document.querySelectorAll('select'),
+    (control) =>
+      document
+        .getElementById(control.getAttribute('aria-describedby') ?? '')
+        ?.textContent?.trim() ?? '',
+  )
+
+test.each(lined)(
+  '[web-item-dropdown/R6-S4] The View marks no gap for data that do not line up: $name',
+  (props) => {
+    render(
+      <CheckedView
+        checked={{
+          answer: [0, 1],
+          marks: ['correct', 'wrong'],
+          acceptedAnswers: [['is'], ['dog']],
+          ...props,
+        }}
+      />,
+    )
+    expect(described()).toEqual(['', ''])
+    expect(document.querySelector('p [id]')).toBeNull()
+  },
+)
+
+test('[web-item-dropdown/R6-S4] The View marks the gaps that line up and none that shows "Choose" for a missing option', () => {
+  render(
+    <CheckedView
+      checked={{
+        answer: [0, 1],
+        marks: ['correct', 'wrong'],
+        acceptedAnswers: [['is'], ['dog']],
+      }}
+    />,
+  )
+  expect(described()).toEqual(['Correct', 'Not correct Right answer: dog'])
+  cleanup()
+
+  for (const answer of [
+    [0, 7],
+    [0, 1.5],
+    [0, '1'],
+  ]) {
+    render(
+      <CheckedView
+        checked={{
+          answer,
+          marks: ['correct', 'wrong'],
+          acceptedAnswers: [['is'], ['dog']],
+        }}
+      />,
+    )
+    expect(screen.getAllByRole<HTMLSelectElement>('combobox')[1].value).toBe('')
+    expect(described()).toEqual(['Correct', ''])
+    cleanup()
+  }
+})
 
 test.each(lined)(
   '[web-item-dropdown/R6-S4] Rows that do not line up render nothing: $name',

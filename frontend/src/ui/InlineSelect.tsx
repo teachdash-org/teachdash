@@ -15,6 +15,7 @@ export function InlineSelect({
   placeholderLang,
   disabled,
   invalid,
+  mark,
   describedBy,
   lineStart,
 }: {
@@ -34,7 +35,9 @@ export function InlineSelect({
   disabled?: boolean
   // The strong danger border and `aria-invalid`; the padding gives the width back so nothing moves.
   invalid?: boolean
-  // The id of the message that explains the mark.
+  // The look of a checked gap.
+  mark?: 'correct' | 'wrong'
+  // The id of the message or of the mark's description.
   describedBy?: string
   // The select starts the text or a line: no start margin.
   lineStart?: boolean
@@ -45,12 +48,19 @@ export function InlineSelect({
         styles.wrap,
         disabled ? styles.disabled : '',
         lineStart ? styles.lineStart : '',
+        mark ? styles.marked : '',
       ]
         .filter(Boolean)
         .join(' ')}
     >
       <select
-        className={`${styles.select} ${invalid ? styles.invalid : ''}`}
+        className={[
+          styles.select,
+          invalid ? styles.invalid : '',
+          mark ? styles[mark] : '',
+        ]
+          .filter(Boolean)
+          .join(' ')}
         disabled={disabled}
         aria-invalid={invalid ? true : undefined}
         aria-describedby={describedBy}

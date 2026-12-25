@@ -647,36 +647,113 @@ const stored = (extra: Record<string, unknown> = {}) => ({
   ...extra,
 })
 const rows = () => screen.queryAllByRole('listitem')
-const rowTexts = () => rows().map((row) => row.textContent)
+// What a control is described by: '' for a unit with no mark and no message.
+const describedOf = (control: Element) =>
+  (control.getAttribute('aria-describedby') ?? '')
+    .split(' ')
+    .map((id) => document.getElementById(id)?.textContent ?? '')
+    .join('')
+    .trim()
+const marks = () => selects().map(describedOf)
+const right = 'Correct'
+const wrong = (answer: string) => `Not correct Right answer: ${answer}`
+const shownPicks = () => selects().map((s) => s.selectedOptions[0].textContent)
+// Three gaps: "is" is right in the first, "dog" in the second and "was" in the third.
+const three = {
+  segments: [
+    ...content.segments.slice(0, 4),
+    { type: 'text', text: ' and ' },
+    { type: 'gap', options: ['was', 'were'] },
+  ],
+}
+const wrongThree = () =>
+  stored({
+    answer: [0, null, 1],
+    marks: ['correct', 'wrong', 'wrong'],
+    acceptedAnswers: [['is'], ['dog'], ['was']],
+  })
 
-test('[web-item-dropdown/R6-S1] The page shows the item result once and the rows under it', async () => {
-  backend(
-    {
-      [`${LESSON}/answers`]: () =>
-        Response.json([
-          stored({
-            result: 'correct',
-            answer: [1, 0],
-            marks: ['correct', 'correct'],
-            acceptedAnswers: [['was'], ['dog']],
-          }),
-        ]),
-    },
-    two,
-  )
-  const { container } = open()
-  await ready()
-  const form = container.querySelector('form')!
-  const list = within(form).getByRole('list', { name: 'Result per gap' })
-  expect(rowTexts()).toEqual(['CorrectGap 1 was', 'CorrectGap 2 dog'])
-  const visible = within(form)
-    .getAllByText('Correct')
-    .filter((node) => !node.closest('ol'))
-  expect(visible).toHaveLength(1)
-  expect(list.querySelectorAll('button, [tabindex]')).toHaveLength(0)
-})
+test.each([
+  { ui: 'en', bundle: en, gap: 'Gap' },
+  { ui: 'ru', bundle: ru, gap: 'Пропуск' },
+])(
+  '[web-item-dropdown/R6-S1] A correct result marks each gap, with no rows, UI language $ui',
+  async ({ ui, bundle, gap }) => {
+    await setUiLanguage(ui)
+    backend(
+      {
+        [`${LESSON}/answers`]: () =>
+          Response.json([
+            stored({
+              result: 'correct',
+              answer: [1, 0],
+              marks: ['correct', 'correct'],
+              acceptedAnswers: [['was'], ['dog']],
+            }),
+          ]),
+      },
+      two,
+    )
+    const { container } = open()
+    await ready()
+    const form = container.querySelector('form')!
+    const word = bundle.studentLesson.result.correct
 
-test('[web-item-dropdown/R6-S3] A pick changes no row, a new send replaces the result block', async () => {
+    expect(form.querySelector('ol')).toBeNull()
+    expect(marks()).toEqual([word, word])
+    expect(selects().map((s) => s.getAttribute('aria-label'))).toEqual([
+      `${gap} 1`,
+      `${gap} 2`,
+    ])
+    expect(form.textContent).not.toContain(
+      bundle.items.dropdown.result.rightAnswer.replace('{{answer}}', ''),
+    )
+    // the item result word is the only visible one (the hidden words carry a `lang`)
+    expect(
+      within(form)
+        .getAllByText(word)
+        .filter((node) => !node.hasAttribute('lang')),
+    ).toHaveLength(1)
+    expect(form.querySelectorAll('p [tabindex]')).toHaveLength(0)
+  },
+)
+
+test.each([
+  { ui: 'en', bundle: en },
+  { ui: 'ru', bundle: ru },
+])(
+  '[web-item-dropdown/R6-S2] A wrong result marks each gap and gives the right answer after a wrong one, UI language $ui',
+  async ({ ui, bundle }) => {
+    await setUiLanguage(ui)
+    backend(
+      { [`${LESSON}/answers`]: () => Response.json([wrongThree()]) },
+      three,
+    )
+    const { container } = open()
+    await ready()
+    const bad = bundle.studentLesson.result.wrong
+    const line = (answer: string) =>
+      `${bad} ${bundle.items.dropdown.result.rightAnswer.replace('{{answer}}', answer)}`
+
+    expect(container.querySelector('form ol')).toBeNull()
+    expect(shownPicks()).toEqual(['is', bundle.items.dropdown.choose, 'were'])
+    expect(marks()).toEqual([
+      bundle.studentLesson.result.correct,
+      line('dog'),
+      line('was'),
+    ])
+    expect(
+      Array.from(
+        container.querySelectorAll(
+          'form p [id] > span:last-child > [lang="en"]',
+        ),
+        (node) => node.textContent,
+      ),
+    ).toEqual(['dog', 'was'])
+  },
+)
+
+test('[web-item-dropdown/R6-S3] A pick takes the mark of its gap, restoring it brings it back, a new send replaces them', async () => {
   const held = pending()
   let count = 0
   backend(
@@ -685,35 +762,32 @@ test('[web-item-dropdown/R6-S3] A pick changes no row, a new send replaces the r
         count += 1
         return Response.json([
           count === 1
-            ? stored({
-                answer: [0, null],
-                marks: ['correct', 'wrong'],
-                acceptedAnswers: [['is'], ['dog']],
-              })
+            ? wrongThree()
             : stored({
                 result: 'correct',
-                answer: [0, 1],
-                marks: ['correct', 'correct'],
-                acceptedAnswers: [['is'], ['cat']],
+                answer: [0, 1, 1],
+                marks: ['correct', 'correct', 'correct'],
+                acceptedAnswers: [['is'], ['cat'], ['were']],
               }),
         ])
       },
       [PUT]: () => held.promise as unknown as Response,
     },
-    two,
+    three,
   )
   const { container } = open()
   await ready()
-  const before = rowTexts()
-  expect(before).toEqual([
-    'CorrectGap 1 is',
-    'Not correctGap 2Right answer: dog',
-  ])
+  const before = [right, wrong('dog'), wrong('was')]
+  expect(marks()).toEqual(before)
 
   pick(1, '1')
+  expect(marks()).toEqual([right, '', wrong('was')])
+  pick(1, '')
+  expect(marks()).toEqual(before)
+  pick(1, '1')
 
-  expect(rowTexts()).toEqual(before)
-  expect(selects()[1].value).toBe('1')
+  expect(screen.getByText('Not correct', { selector: 'p > span' })).toBeTruthy()
+  expect(shownPicks()).toEqual(['is', 'cat', 'were'])
   expect(send().textContent).toBe('Check')
   expect((send() as HTMLButtonElement).disabled).toBe(false)
   expect(puts()).toHaveLength(0)
@@ -721,18 +795,68 @@ test('[web-item-dropdown/R6-S3] A pick changes no row, a new send replaces the r
   fireEvent.click(send())
   await waitFor(() => expect(puts()).toHaveLength(1))
   expect(JSON.parse((puts()[0][1] as RequestInit).body as string)).toEqual({
-    answer: [0, 1],
+    answer: [0, 1, 1],
   })
-  const block = container.querySelector('ol')!.parentElement!.parentElement
-  expect(container.querySelector('[aria-busy="true"] ol')).not.toBeNull()
-  expect(block).not.toBeNull()
-  expect(rowTexts()).toEqual(before)
+  expect(container.querySelector('[aria-busy="true"]')).not.toBeNull()
+  expect(marks()).toEqual([right, '', wrong('was')])
 
   held.finish(Response.json({ itemId: 'i2', result: 'correct' }))
-  await waitFor(() =>
-    expect(rowTexts()).toEqual(['CorrectGap 1 is', 'CorrectGap 2 cat']),
-  )
+  await waitFor(() => expect(marks()).toEqual([right, right, right]))
   expect(container.querySelector('[aria-busy="true"]')).toBeNull()
+  expect(
+    screen.getByText('Correct', { selector: 'p > span:not([lang])' }),
+  ).toBeTruthy()
+})
+
+test('[web-item-dropdown/R6-S9] A gap with an error of the client check shows no mark until a pick removes it', async () => {
+  backend(
+    {
+      [`${LESSON}/answers`]: () =>
+        Response.json([stored({ answer: [0, null] })]),
+    },
+    two,
+  )
+  open()
+  await ready()
+
+  pressSend()
+
+  await screen.findByText('Gap 2: choose an option.')
+  expect(marks()).toEqual([right, 'Gap 2: choose an option.'])
+  expect(puts()).toHaveLength(0)
+
+  pick(1, '1')
+  pick(1, '')
+  expect(marks()).toEqual([right, wrong('dog')])
+})
+
+test('[web-item-dropdown/R6-S9] A gap with a server error shows no mark, the checked option brings it back', async () => {
+  backend(
+    {
+      [`${LESSON}/answers`]: () => Response.json([stored({ answer: [0, 1] })]),
+      [PUT]: () =>
+        problem(400, 'VALIDATION_FAILED', [
+          { field: 'answer[0]', code: 'INVALID_FORMAT' },
+        ]),
+    },
+    two,
+  )
+  open()
+  await ready()
+
+  pressSend()
+
+  const message = en.items.dropdown.unitErrors.invalid.replace(
+    '{{number}}',
+    '1',
+  )
+  await screen.findByText(message)
+  expect(marks()).toEqual([message, wrong('dog')])
+
+  pick(0, '1')
+  expect(marks()).toEqual(['', wrong('dog')])
+  pick(0, '0')
+  expect(marks()).toEqual([right, wrong('dog')])
 })
 
 test('[web-item-dropdown/R6-S5] A reload shows the stored choices and the result, the other item shows none', async () => {
@@ -768,9 +892,7 @@ test('[web-item-dropdown/R6-S5] A reload shows the stored choices and the result
     'Choose',
     'Choose',
   ])
-  expect(screen.getAllByRole('list', { name: 'Result per gap' })).toHaveLength(
-    1,
-  )
+  expect(marks()).toEqual([right, wrong('dog'), '', ''])
   expect(screen.queryByText(/unsaved/i)).toBeNull()
   cleanup()
 
@@ -780,7 +902,7 @@ test('[web-item-dropdown/R6-S5] A reload shows the stored choices and the result
   expect(
     selects().every((s) => s.selectedOptions[0].textContent === 'Choose'),
   ).toBe(true)
-  expect(screen.queryByRole('list', { name: 'Result per gap' })).toBeNull()
+  expect(marks()).toEqual(['', '', '', ''])
   cleanup()
 
   backend(
@@ -834,6 +956,7 @@ test('[web-item-dropdown/R6-S6] A changed item shows the note and the missing ch
   // the item result line is shown, with no rows although the units line up
   expect(screen.getByText('Not correct')).toBeTruthy()
   expect(rows()).toHaveLength(0)
+  expect(marks().every((mark) => mark === '')).toBe(true)
   cleanup()
 
   // three gaps now: the answer fitted
@@ -853,6 +976,7 @@ test('[web-item-dropdown/R6-S6] A changed item shows the note and the missing ch
     'Choose',
   ])
   expect(rows()).toHaveLength(0)
+  expect(marks().every((mark) => mark === '')).toBe(true)
   cleanup()
 
   // one gap now: the answer fitted
@@ -871,4 +995,5 @@ test('[web-item-dropdown/R6-S6] A changed item shows the note and the missing ch
     'are',
   ])
   expect(rows()).toHaveLength(0)
+  expect(marks().every((mark) => mark === '')).toBe(true)
 })

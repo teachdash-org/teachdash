@@ -227,9 +227,9 @@ for (const width of [1280, 360]) {
     await page.unrouteAll()
     await answerAll(page, seeded, rightAnswers)
     await page.goto(lessonUrl(seeded))
-    // gap fill marks its gaps in place and draws no list
+    // gap fill and dropdown mark their gaps in place and draw no list
     await expect(page.locator('form > div > [tabindex="-1"] p')).toHaveCount(3)
-    await expect(page.locator('form ol[aria-label]')).toHaveCount(2)
+    await expect(page.locator('form ol[aria-label]')).toHaveCount(1)
     await expect(page.locator('form button[type="submit"]')).toHaveCount(0)
     await settle(page)
     for (const index of [0, 1, 2]) {
@@ -333,8 +333,8 @@ for (const width of [1280, 360]) {
     const seeded = await seed(page, playwright, baseURL)
     await answerAll(page, seeded)
     await openLesson(page, seeded)
-    // gap fill shows no rows to the student
-    await expectRowsOnTheWordEdge(page, 'lesson page', [4, 8])
+    // gap fill and dropdown show no rows to the student
+    await expectRowsOnTheWordEdge(page, 'lesson page', [8])
 
     await page.context().clearCookies()
     await loginInUi(page, seeded.teacher, /\/teacher$/)

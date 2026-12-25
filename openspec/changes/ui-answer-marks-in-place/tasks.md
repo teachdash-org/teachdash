@@ -15,9 +15,9 @@ Run rules for every task that runs tests: every Vitest run sets `VITEST_MAX_WORK
 
 ## 2. Dropdown and word box (decisions 5, 9, 19)
 
-- [ ] 2.1 `ui/InlineSelect` takes `mark`; the dropdown View marks its gaps, `lang` as in 1.3; set the flag. Adapt `e2e/answerResultLayout.spec.ts` R4-S19 and R5-S9: the dropdown item draws no list any more. Tests for web-item-dropdown/R6-S1 to S9 (component, page, `itemDropdownAnswer.spec.ts`, the teacher-page run of S7 in it).
-- [ ] 2.2 The word-box View marks its gap buttons, the description outside the button, `lang` as in 1.3; set the flag. Tests for web-item-word-box/R6-S1 to S9 (component, page, `itemWordBoxAnswer.spec.ts`, the teacher-page run of S7 in it).
-- [ ] 2.3 Lint, format check, full unit tests under the unit lock, build, targeted Playwright of the two specs and `answerResultLayout.spec.ts`.
+- [x] 2.1 `ui/InlineSelect` takes `mark`; the dropdown View marks its gaps, `lang` as in 1.3; set the flag. Adapt `e2e/answerResultLayout.spec.ts` R4-S19 and R5-S9: the dropdown item draws no list any more. Tests for web-item-dropdown/R6-S1 to S9 (component, page, `itemDropdownAnswer.spec.ts`, the teacher-page run of S7 in it).
+- [x] 2.2 The word-box View marks its gap buttons, the description outside the button, `lang` as in 1.3; set the flag. Tests for web-item-word-box/R6-S1 to S9 (component, page, `itemWordBoxAnswer.spec.ts`, the teacher-page run of S7 in it).
+- [x] 2.3 Lint, format check, full unit tests under the unit lock, build, targeted Playwright of the two specs and `answerResultLayout.spec.ts`.
 
 ## 3. Numeric (decisions 5, 9)
 

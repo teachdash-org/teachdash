@@ -9,7 +9,13 @@ import {
 import en from '../src/i18n/en.json' with { type: 'json' }
 import ru from '../src/i18n/ru.json' with { type: 'json' }
 import { ACCEPT } from '../src/api/headers'
-import { chooseLanguage, csrfHeaders, loginContext, tabKey } from './accounts'
+import {
+  chooseLanguage,
+  csrfHeaders,
+  loginContext,
+  loginInUi,
+  tabKey,
+} from './accounts'
 import { settle } from './layout'
 import {
   expectNoSideScroll,
@@ -137,6 +143,44 @@ const rowsOf = (page: Page, lang: Lang = 'en', item = 0) =>
   form(page, item).getByRole('list', {
     name: copy(lang).items.dropdown.result.perGap,
   })
+
+// The mark icon after a select, and what a checked gap is described by.
+const iconOf = (field: Locator) =>
+  field.locator('xpath=../following-sibling::span[@aria-hidden="true"]')
+const rightLine = (lang: Lang, answer: string) =>
+  `${copy(lang).studentLesson.result.wrong} ${copy(lang).items.dropdown.result.rightAnswer.replace('{{answer}}', answer)}`
+
+// The success or danger border and fill and the icon of a marked select; '' for no mark.
+async function expectMarked(
+  page: Page,
+  field: Locator,
+  description: string,
+  mark: 'success' | 'danger' | '',
+) {
+  await expect(field).toHaveAccessibleDescription(description)
+  await expect(field).not.toHaveAttribute('aria-invalid', /.*/)
+  await expect(iconOf(field)).toHaveCount(mark ? 1 : 0)
+  const border = mark ? `--color-${mark}-text` : '--color-control-border'
+  await expect(field).toHaveCSS(
+    'border-top-color',
+    await tokenOf(page, 'color', border),
+  )
+  await expect(field).toHaveCSS(
+    'background-color',
+    await tokenOf(
+      page,
+      'background-color',
+      mark ? `--color-${mark}-background` : '--color-surface',
+    ),
+  )
+}
+
+async function expectNoMarks(page: Page) {
+  for (const field of await selects(page).all()) {
+    await expect(field).toHaveAccessibleDescription('')
+    await expect(iconOf(field)).toHaveCount(0)
+  }
+}
 
 async function openLesson(page: Page, seeded: Seeded, lang: Lang = 'en') {
   await page.goto(lessonUrl(seeded))
@@ -363,7 +407,7 @@ test('[web-item-dropdown/R5-S2] Enter in a select sends nothing and the select w
   await page.keyboard.press('Space')
   await expect.poll(() => bodies.length).toBe(1)
   expect(bodies[0]).toEqual({ answer: [1, 0] })
-  await expect(rowsOf(page)).toBeVisible()
+  await expect(select(page, 1)).toHaveAccessibleDescription('Correct')
   // the answer is right, so the button is gone until a choice changes
   await expect(form(page).locator('button[type="submit"]')).toHaveCount(0)
   await select(page, 1).selectOption('2')
@@ -404,7 +448,7 @@ test('[web-item-dropdown/R5-S2] Send sends the option index of each gap, in the 
   await expect.poll(() => calls.length).toBe(2)
   expect(bodies).toEqual([{ answer: [2, 0] }])
   expect(calls).toEqual(['PUT answer', 'GET answers'])
-  await expect(rowsOf(page)).toBeVisible()
+  await expect(iconOf(select(page, 1))).toHaveCount(1)
 
   // and the backend stored and returns [2, 0]
   const stored = await page.request.get(
@@ -515,9 +559,16 @@ test('[web-item-dropdown/R5-S5] While busy or held the selects are disabled and 
   await pick(page, 2, 'dog')
   const idle = (await sendButton(page).boundingBox())!
   const opacity = await tokenOf(page, 'opacity', '--opacity-disabled')
-  const border = await select(page, 1).evaluate(
-    (el) => getComputedStyle(el).borderTopColor,
-  )
+  // the borders as they stand before a send: a mark stays while the send is in flight
+  const borders: string[] = []
+  const readBorders = async () => {
+    for (const number of [1, 2]) {
+      borders[number] = await select(page, number).evaluate(
+        (el) => getComputedStyle(el).borderTopColor,
+      )
+    }
+  }
+  await readBorders()
 
   const busy = async () => {
     for (const number of [1, 2]) {
@@ -532,7 +583,7 @@ test('[web-item-dropdown/R5-S5] While busy or held the selects are disabled and 
       ).toBe(opacity)
       await withoutTransitions(page, field)
       await field.hover({ force: true })
-      await expect(field).toHaveCSS('border-top-color', border)
+      await expect(field).toHaveCSS('border-top-color', borders[number])
     }
     const sending = page.getByRole('button', {
       name: en.studentLesson.checking,
@@ -558,6 +609,7 @@ test('[web-item-dropdown/R5-S5] While busy or held the selects are disabled and 
   await expect(sendButton(page)).toBeFocused()
 
   // and the second run: the PUT answered, the re-read held
+  await readBorders()
   const second = await hold(page, ANSWERS, 'GET')
   await send(page)
   await busy()
@@ -678,7 +730,7 @@ test('[web-item-dropdown/R5-S6] A 400 at a gap is shown at that gap, a 400 at th
 
 // --- R6: the result and the stored answer ----------------------------------------------------
 
-test('[web-item-dropdown/R6-S1] A correct result has a row for every gap', async ({
+test('[web-item-dropdown/R6-S1] A correct result marks each gap, with no rows', async ({
   page,
   playwright,
   baseURL,
@@ -693,33 +745,29 @@ test('[web-item-dropdown/R6-S1] A correct result has a row for every gap', async
   await send(page)
   await expect(resultWord(page, en.studentLesson.result.correct)).toBeVisible()
 
-  // then a list named "Result per gap" has two rows with the icon, the word, the label, the
-  // option sent in the content language
-  const rows = rowsOf(page).getByRole('listitem')
-  await expect(rows).toHaveCount(2)
-  const small = await tokenOf(page, 'width', '--icon-size-small')
-  for (const [at, sent] of ['was', 'dog'].entries()) {
-    const row = rows.nth(at)
-    await expect(row.locator('svg')).toHaveCount(1)
-    await expect(row.locator('svg')).toHaveCSS('width', small)
-    await expect(row).toHaveText(
-      new RegExp(`^Correct\\s*Gap ${at + 1}\\s+${sent}$`),
+  // then there is no list and each select is marked correct, under its own name
+  await expect(rowsOf(page)).toHaveCount(0)
+  await settle(page)
+  await withoutTransitions(page, form(page))
+  for (const number of [1, 2]) {
+    await expectMarked(page, select(page, number), 'Correct', 'success')
+    await expect(select(page, number)).toHaveAccessibleName(
+      gapName('en', number),
     )
-    await expect(row.getByText(`Gap ${at + 1}`, { exact: true })).toHaveCSS(
-      'font-weight',
-      '600',
-    )
-    await expect(row.locator('span[lang="en"]')).toHaveText(sent)
-    expect(await row.locator('a, button, [tabindex]').count()).toBe(0)
   }
+  await expect(iconOf(select(page, 1)).locator('svg')).toHaveCSS(
+    'width',
+    await tokenOf(page, 'width', '--icon-size-small'),
+  )
 
-  // and a correct row has no "Right answer" line, the result word is the only one visible
+  // and no right answer, the result word is the only one visible, no mark is a tab stop
   await expect(form(page).getByText('Right answer')).toHaveCount(0)
   await expect(
     form(page)
-      .locator('p > span')
+      .locator('p > span:not([lang])')
       .filter({ hasText: /^Correct$/ }),
   ).toHaveCount(1)
+  await expect(form(page).locator('p [tabindex]')).toHaveCount(0)
 })
 
 for (const lang of ['en', 'ru'] as const) {
@@ -738,43 +786,32 @@ for (const lang of ['en', 'ru'] as const) {
     // when the result is shown
     await expect(resultWord(page, t.studentLesson.result.wrong)).toBeVisible()
 
-    // then the rows are as the scenario gives them
-    const rows = rowsOf(page, lang).getByRole('listitem')
-    await expect(rows).toHaveCount(3)
-    const label = (n: number) => gapName(lang, n)
-    const right = (answer: string) =>
-      t.items.dropdown.result.rightAnswer.replace('{{answer}}', answer)
-    const ok = t.studentLesson.result.correct
-    const bad = t.studentLesson.result.wrong
-    await expect(rows.nth(0)).toHaveText(
-      new RegExp(`^${ok}\\s*${label(1)}\\s+is$`),
+    // then there is no list, the first gap is right, the others wrong with their answers
+    await expect(rowsOf(page, lang)).toHaveCount(0)
+    await withoutTransitions(page, form(page))
+    const field = (n: number) => select(page, n, 0, lang)
+    await expectMarked(
+      page,
+      field(1),
+      t.studentLesson.result.correct,
+      'success',
     )
-    await expect(rows.nth(1)).toHaveText(
-      new RegExp(`^${bad}\\s*${label(2)}\\s*${right('dog')}$`),
-    )
-    await expect(rows.nth(2)).toHaveText(
-      new RegExp(`^${bad}\\s*${label(3)}\\s+were\\s*${right('was')}$`),
-    )
+    await expectMarked(page, field(2), rightLine(lang, 'dog'), 'danger')
+    await expectMarked(page, field(3), rightLine(lang, 'was'), 'danger')
+    await expect(field(2)).toHaveValue('')
+    await expect(field(3)).toHaveValue('1')
 
-    // and the right answer is in a span with the content language, never clipped
-    for (const [at, word] of [
-      [1, 'dog'],
-      [2, 'was'],
-    ] as const) {
-      await expect(rows.nth(at).locator('span[lang="en"]').last()).toHaveText(
-        word,
-      )
-      const line = rows.nth(at).locator('p')
-      await expect(line).toHaveCSS('text-overflow', 'clip')
-      expect(
-        await line.evaluate((el) => el.scrollWidth <= el.clientWidth),
-      ).toBe(true)
+    // and the right answers are in the content language, whole, and only for wrong gaps
+    const answers = form(page).locator('p [id] > span:last-child > [lang="en"]')
+    await expect(answers).toHaveText(['dog', 'was'])
+    for (const answer of await answers.all()) {
+      await expect(answer).toBeVisible()
+      await expect(answer).toHaveCSS('text-overflow', 'clip')
     }
-    await expect(rows.nth(0).locator('p')).toHaveCount(0)
   })
 }
 
-test('[web-item-dropdown/R6-S3] After a result the selects stay editable, the rows belong to the stored answer and a new send replaces them', async ({
+test('[web-item-dropdown/R6-S3] A pick takes the mark of its gap, restoring it brings it back, a new send replaces them', async ({
   page,
   playwright,
   baseURL,
@@ -785,15 +822,22 @@ test('[web-item-dropdown/R6-S3] After a result the selects stay editable, the ro
   await openLesson(page, seeded)
   await expect(resultWord(page, en.studentLesson.result.wrong)).toBeVisible()
   const bodies = sentBodies(page)
-  const before = await rowsOf(page).innerText()
   const status = () => form(page).locator('[role="status"]').allInnerTexts()
   const announced = await status()
+  const described = (n: number) => expect(select(page, n))
+  const wrong = (answer: string) => rightLine('en', answer)
 
-  // when the student picks "cat" in "Gap 2" without sending
+  // when the student picks "cat", "Choose" again and "cat" without sending
+  await pick(page, 2, 'cat')
+  await described(2).toHaveAccessibleDescription('')
+  await expect(iconOf(select(page, 2))).toHaveCount(0)
+  await described(1).toHaveAccessibleDescription('Correct')
+  await described(3).toHaveAccessibleDescription(wrong('was'))
+  await select(page, 2).selectOption('')
+  await described(2).toHaveAccessibleDescription(wrong('dog'))
   await pick(page, 2, 'cat')
 
-  // then the rows, the result and the button do not change
-  expect(await rowsOf(page).innerText()).toBe(before)
+  // then the result, the live region and the button do not change
   await expect(resultWord(page, en.studentLesson.result.wrong)).toBeVisible()
   await expect(select(page, 2)).toHaveValue('1')
   await expect(sendButton(page)).toBeEnabled()
@@ -804,19 +848,18 @@ test('[web-item-dropdown/R6-S3] After a result the selects stay editable, the ro
   const held = await hold(page, ANSWER_PUT, 'PUT')
   await send(page)
 
-  // then the second PUT carries the new choices and the old block waits under aria-busy
+  // then the second PUT carries the new choices, the old result waits under aria-busy
   await expect.poll(() => bodies.length).toBe(1)
   expect(bodies).toEqual([{ answer: [0, 1, 1] }])
-  await expect(form(page).locator('[aria-busy="true"]:has(ol)')).toHaveCount(1)
-  expect(await rowsOf(page).innerText()).toBe(before)
+  await expect(form(page).locator('[aria-busy="true"]')).not.toHaveCount(0)
+  await described(1).toHaveAccessibleDescription('Correct')
+  await described(3).toHaveAccessibleDescription(wrong('was'))
 
-  // and the re-read replaces the rows together
+  // and the re-read replaces the marks
   held.release()
   await held.stop()
-  await expect(form(page).locator('[aria-busy="true"]:has(ol)')).toHaveCount(0)
-  await expect(rowsOf(page).getByRole('listitem').nth(1)).toHaveText(
-    /^Not correct\s*Gap 2\s+cat\s*Right answer: dog$/,
-  )
+  await expect(form(page).locator('[aria-busy="true"]')).toHaveCount(0)
+  await described(2).toHaveAccessibleDescription(wrong('dog'))
 })
 
 test('[web-item-dropdown/R6-S5] A reload shows the stored choices and the result', async ({
@@ -833,18 +876,25 @@ test('[web-item-dropdown/R6-S5] A reload shows the stored choices and the result
   await page.reload()
   await expect(sendButton(page).first()).toBeVisible()
 
-  // then the first item shows its stored choices and its result with the rows
+  // then the first item shows its stored choices and its result, marked in place
   await expect(select(page, 1, 0)).toHaveValue('2')
   await expect(select(page, 1, 0)).toContainText('are')
   await expect(select(page, 2, 0)).toHaveValue('')
   await expect(select(page, 2, 0)).toContainText('Choose')
   await expect(resultWord(page, en.studentLesson.result.wrong, 0)).toBeVisible()
-  await expect(rowsOf(page, 'en', 0).getByRole('listitem')).toHaveCount(2)
+  await expect(rowsOf(page, 'en', 0)).toHaveCount(0)
+  await expect(select(page, 1, 0)).toHaveAccessibleDescription(
+    rightLine('en', 'was'),
+  )
+  await expect(select(page, 2, 0)).toHaveAccessibleDescription(
+    rightLine('en', 'dog'),
+  )
 
   // and the second item shows "Choose" everywhere, no result and no "unsaved" marker
   for (const number of [1, 2, 3]) {
     await expect(select(page, number, 1)).toHaveValue('')
     await expect(select(page, number, 1)).toContainText('Choose')
+    await expect(select(page, number, 1)).toHaveAccessibleDescription('')
   }
   await expect(rowsOf(page, 'en', 1)).toHaveCount(0)
   await expect(resultWord(page, en.studentLesson.result.wrong, 1)).toHaveCount(
@@ -904,6 +954,7 @@ test('[web-item-dropdown/R6-S6] A changed item shows the note and the choices th
   // and the item result line is shown with no rows, although the units line up
   await expect(resultWord(page, en.studentLesson.result.wrong)).toBeVisible()
   await expect(rowsOf(page)).toHaveCount(0)
+  await expectNoMarks(page)
 
   // when the item now has three gaps
   await teacherEdit(playwright, baseURL, seeded, 0, [
@@ -917,6 +968,7 @@ test('[web-item-dropdown/R6-S6] A changed item shows the note and the choices th
   // then "Gap 3" is "Choose" and no rows are drawn, the note and the result word stay
   await expect(select(page, 3)).toHaveValue('')
   await expect(rowsOf(page)).toHaveCount(0)
+  await expectNoMarks(page)
   await expect(note).toBeVisible()
   await expect(resultWord(page, en.studentLesson.result.wrong)).toBeVisible()
 
@@ -932,6 +984,7 @@ test('[web-item-dropdown/R6-S6] A changed item shows the note and the choices th
   await expect(selects(page)).toHaveCount(1)
   await expect(select(page, 1)).toHaveValue('')
   await expect(rowsOf(page)).toHaveCount(0)
+  await expectNoMarks(page)
   await expect(note).toBeVisible()
 })
 
@@ -1059,29 +1112,30 @@ for (const width of [360, 320]) {
       const t = copy(lang)
       await expect(resultWord(page, t.studentLesson.result.wrong)).toBeVisible()
 
-      // then the rows wrap and are not clipped, the result word wraps whole
-      const rows = rowsOf(page, lang).getByRole('listitem')
-      await expect(rows).toHaveCount(25)
-      const fit = await rows.evaluateAll((nodes) =>
-        nodes.map((node) => ({
-          right: node.getBoundingClientRect().right,
-          clipped: node.scrollWidth > node.clientWidth,
-          focusable: node.querySelectorAll('a, button, [tabindex]').length,
-          right100: [...node.querySelectorAll('span')].some(
-            (span) => span.textContent === 'q'.repeat(100),
-          ),
-        })),
-      )
-      for (const row of fit) {
-        expect(row.right).toBeLessThanOrEqual(width)
-        expect(row.clipped).toBe(false)
-        expect(row.focusable).toBe(0)
-        expect(row.right100).toBe(true)
+      // then every select is marked wrong with its icon inside the column
+      await expect(rowsOf(page, lang)).toHaveCount(0)
+      await expect(selects(page)).toHaveCount(25)
+      const icons = form(page).locator('p > span > [aria-hidden="true"]')
+      await expect(icons).toHaveCount(25)
+      for (const box of await icons.evaluateAll((nodes) =>
+        nodes.map((node) => node.getBoundingClientRect()),
+      )) {
+        expect(box.right).toBeLessThanOrEqual(width)
       }
-      await expect(rows.first()).toContainText(other)
-      await expect(rows.nth(1)).toContainText(
-        t.items.dropdown.result.rightAnswer.replace('{{answer}}', LONG),
+      // and the right answer lines wrap and are not clipped
+      const answers = form(page).locator(
+        'p [id] > span:last-child > [lang="en"]',
       )
+      await expect(answers).toHaveCount(25)
+      for (const box of await answers.evaluateAll((nodes) =>
+        nodes.flatMap((node) => [...node.getClientRects()]),
+      )) {
+        expect(box.right).toBeLessThanOrEqual(width)
+      }
+      await expect(selects(page).first()).toHaveAccessibleDescription(
+        rightLine(lang, LONG),
+      )
+      await expect(form(page).locator('p [tabindex]')).toHaveCount(0)
       const word = resultWord(page, t.studentLesson.result.wrong)
       const wordBox = (await word.boundingBox())!
       const lineHeight = parseFloat(
@@ -1096,6 +1150,36 @@ for (const width of [360, 320]) {
       )) {
         expect(box.right).toBeLessThanOrEqual(width)
       }
+
+      // and the rows of the teacher's results page wrap at 360, with no side scroll
+      if (width !== 360) return
+      await page.context().clearCookies()
+      await page.evaluate(() => localStorage.clear())
+      await loginInUi(page, seeded.teacher, /\/teacher$/)
+      if (lang === 'ru') await chooseLanguage(page, 'ru')
+      await page.goto(
+        `/teacher/courses/${seeded.courseId}/students/${seeded.studentId}/lessons/${seeded.lessons[0].id}`,
+      )
+      const rows = page
+        .getByRole('list', { name: t.items.dropdown.result.perGap })
+        .getByRole('listitem')
+      await expect(rows).toHaveCount(25)
+      const fit = await rows.evaluateAll((nodes) =>
+        nodes.map((node) => ({
+          right: node.getBoundingClientRect().right,
+          clipped: node.scrollWidth > node.clientWidth,
+          focusable: node.querySelectorAll('a, button, [tabindex]').length,
+        })),
+      )
+      for (const row of fit) {
+        expect(row.right).toBeLessThanOrEqual(width)
+        expect(row.clipped).toBe(false)
+        expect(row.focusable).toBe(0)
+      }
+      await expect(rows.nth(1)).toContainText(
+        t.items.dropdown.result.rightAnswer.replace('{{answer}}', LONG),
+      )
+      await expectNoSideScroll(page, `teacher ${width} ${lang}`)
     })
   }
 }
