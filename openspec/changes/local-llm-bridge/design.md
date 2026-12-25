@@ -37,7 +37,7 @@ Every answer sends `Connection: close` and `Content-Type: application/json` (UTF
 2. Key: `Authorization: Bearer <key>`, compared with `hmac.compare_digest` on bytes; otherwise 401. The body is not read before this.
 3. `Content-Type` `application/json` (parameters allowed), else 415. So a browser page needs a preflight, which is never answered with CORS headers.
 4. Length: a `Transfer-Encoding` header or no `Content-Length` 411; a value that is not digits only 400; above 8 MB 413.
-5. Body, which as a whole must arrive within 10 s (the socket timeout alone is per read): JSON of exactly the shape above, else 400. One system message with a string, one user message with a string or a non-empty list of `text` and `image_url` parts; exactly one token field, an integer (not `true` or `false`) from 1 to 32000; images only as `data:` URIs of `image/png`, `image/jpeg`, `image/gif` or `image/webp` with valid base64; no other field, so `stream: true` is 400; an http(s) address is 400 and nothing is fetched. `model` matches `[A-Za-z0-9][A-Za-z0-9._-]{0,99}`, so it cannot look like an option.
+5. Body, which as a whole must arrive within 10 s (the socket timeout, also 10 s and in force from the first request line, is only per read): JSON of exactly the shape above, else 400. One system message with a string, one user message with a string or a non-empty list of `text` and `image_url` parts; exactly one token field, an integer (not `true` or `false`) from 1 to 32000; images only as `data:` URIs of `image/png`, `image/jpeg`, `image/gif` or `image/webp` with valid base64; no other field, so `stream: true` is 400; an http(s) address is 400 and nothing is fetched. `model` matches `[A-Za-z0-9][A-Za-z0-9._-]{0,99}`, so it cannot look like an option.
 6. Slot: one of `--parallel` places (default 3, 1 to 10), waiting at most 15 s, else 503 with `Retry-After`.
 7. Child: a fresh empty temp folder, the command below, one stdin line, stdin closed.
 8. Answer, one console line, temp folder removed, place freed.
@@ -66,6 +66,8 @@ claude -p --input-format stream-json --output-format stream-json --verbose --inc
 
 1. `CLAUDE_CODE_DISABLE_ATTACHMENTS=1` in the child environment.
 2. The fixed last text part after the backend's parts: only the last text part is scanned. It also stops a leading `/` from being run as a local command, which would answer 200 without asking a model (tried). A leading `!` is sent as text (tried).
+
+The system message is not expanded (tried), so it needs no barrier.
 
 Both depend on how Claude Code behaves, so `scripts/test-llm-bridge.py --installed-claude` checks the installed one (tasks.md 2.3).
 

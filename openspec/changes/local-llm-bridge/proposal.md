@@ -2,7 +2,7 @@
 
 ## Clarifications
 
-Unattended run. The owner asked for the change on 2026-12-25: the local stack uses Claude through the Claude Code login of his machine; text and images only; few and short test calls; the bridge never listens on the network; no paid provider and no key. D1-D11 were decided by the main agent on the engineer's delegation. O1-O14 were taken by the orchestrator in the unattended run under them, O15-O24 after the first spec critic round. No question is open.
+Unattended run. The owner asked for the change on 2026-12-25: the local stack uses Claude through the Claude Code login of his machine; text and images only; few and short test calls; the bridge never listens on the network; no paid provider and no key. D1-D11 were decided by the main agent on the engineer's delegation. O1-O14 were taken by the orchestrator in the unattended run under them, O15-O25 after the first spec critic round. No question is open.
 
 ### The issue's "To decide in the proposal"
 
@@ -54,6 +54,7 @@ Unattended run. The owner asked for the change on 2026-12-25: the local stack us
 - O22. Spawn, registry and reap under one lock, no spawn after shutdown began, exit after the handlers (at most 5 s): no orphan child or left folder.
 - O23. The child also gets `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY` (and lower case) and `NODE_EXTRA_CA_CERTS` when set: without them the bridge fails behind a proxy where `claude` works by hand.
 - O24. The live proof uses phrases not translated before: a cached answer does not reach the bridge.
+- O25. An `@path` in the system message is not expanded (tried against the fake API), so the barriers cover the user parts only. The 10 s socket timeout also covers the request line and headers.
 
 ### Research
 
