@@ -847,6 +847,13 @@ test('[web-teacher-students/R6-S2] After adding in mail mode the notice is in th
   )
   const isMacWebKit = browserName === 'webkit' && process.platform === 'darwin'
   const tab = isMacWebKit ? 'Alt+Tab' : 'Tab'
+  // The Dictionary link of the new row comes before its reset button.
+  await page.keyboard.press(tab)
+  await expect(
+    page.getByRole('link', {
+      name: en.students.dictionary.aria.replace('{{name}}', 'Zoe Young'),
+    }),
+  ).toBeFocused()
   for (const name of [
     en.students.resetLink.aria.replace('{{name}}', 'Zoe Young'),
     en.students.remove.actionFor.replace('{{name}}', 'Zoe Young'),
@@ -871,7 +878,7 @@ test('[web-teacher-students/R6-S2] After adding in mail mode the notice is in th
   )
 })
 
-test('[web-teacher-students/R6-S3] After Password reset link in mail mode the row button is busy, then focus stays on it and Tab reaches Send again and Close', async ({
+test('[web-teacher-students/R6-S3] After Password reset link in mail mode the row button is busy, then focus stays on it and Tab reaches Send again, Wrong address? and Close', async ({
   page,
   playwright,
   baseURL,
@@ -910,6 +917,7 @@ test('[web-teacher-students/R6-S3] After Password reset link in mail mode the ro
   for (const name of [
     en.students.remove.actionFor.replace('{{name}}', 'Anna Smith'),
     en.mailedLink.sendAgain,
+    en.emailCorrect.open,
     en.mailedLink.close,
   ]) {
     await page.keyboard.press(tab)
