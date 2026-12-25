@@ -491,3 +491,106 @@ test('[web-content-items/R25-S33] A limit below the attempts a student has used 
   await expect(limitField(page)).toHaveValue('2')
   await expect(limitField(page)).toHaveAccessibleDescription(copy.attemptsHelp)
 })
+
+// ---- A preview taller than the pane (design.md decision 12) ----
+
+const tallGapFill = {
+  type: 'gap-fill',
+  payload: {
+    segments: Array.from({ length: 12 }, (_, at) => [
+      textSegment(`Line ${at + 1}\n\nsecond line\n\nthird line `),
+      gapSegment('cat'),
+    ]).flat(),
+  },
+}
+
+// Where the focused control stands against the window part of the pane, and the pane's scroll.
+const focusInPane = (page: Page) =>
+  pane(page).evaluate((el) => {
+    const control = document.activeElement!.getBoundingClientRect()
+    const top = el.getBoundingClientRect().top
+    return {
+      preview:
+        el.contains(document.activeElement) &&
+        document.activeElement!.closest('form, button') === null,
+      above: top - control.top,
+      below:
+        control.bottom - Math.min(top + el.clientHeight, window.innerHeight),
+      scroll: el.scrollTop,
+    }
+  })
+
+test('[web-item-true-false/R4-S5] Tab and Shift+Tab keep every control of a preview taller than the pane in view, and a pointer press scrolls nothing', async ({
+  page,
+  playwright,
+  baseURL,
+  browserName,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop-chromium', 'a desktop run')
+  // given at 1600x800 a saved item whose preview is taller than the pane
+  await page.setViewportSize({ width: 1600, height: 800 })
+  await openItem({ page, playwright, baseURL }, tallGapFill)
+  const boxes = settingsForm(page)
+    .locator('xpath=../following-sibling::*[1]')
+    .getByRole('textbox')
+  await expect(boxes.last()).toBeAttached()
+  const previewHeight = await boxes.evaluateAll(
+    (all) =>
+      all.at(-1)!.getBoundingClientRect().bottom -
+      all[0].getBoundingClientRect().top,
+  )
+  expect(previewHeight).toBeGreaterThan(800)
+  // and a form column far taller than the preview, so the preview stays stuck for long
+  await hintField(page).evaluate((el: HTMLTextAreaElement) => (el.rows = 120))
+
+  // when the pane is at its top, the preview stuck there, and focus goes from the settings
+  // button into the preview with Tab, and on to its end
+  await button(page).evaluate((el) => el.focus({ preventScroll: true }))
+  await pane(page).evaluate((el) => (el.scrollTop = 0))
+  const steps: Awaited<ReturnType<typeof focusInPane>>[] = []
+  for (let step = 0; step < 40; step += 1) {
+    await page.keyboard.press(tabKey(browserName))
+    const at = await focusInPane(page)
+    if (!at.preview) break
+    steps.push(at)
+  }
+  // then each focused box is wholly in view
+  expect(steps.length).toBeGreaterThanOrEqual(10)
+  for (const [step, at] of steps.entries()) {
+    expect(at.above, `Tab ${step}`).toBeLessThanOrEqual(0.5)
+    expect(at.below, `Tab ${step}`).toBeLessThanOrEqual(0.5)
+  }
+
+  // and a jump to the last box, the preview stuck at the top, brings it into view
+  await button(page).evaluate((el) => el.focus({ preventScroll: true }))
+  await pane(page).evaluate((el) => (el.scrollTop = 250))
+  await boxes.last().focus()
+  const jumped = await focusInPane(page)
+  expect(jumped.above).toBeLessThanOrEqual(0.5)
+  expect(jumped.below).toBeLessThanOrEqual(0.5)
+
+  // and the same on the way back with Shift+Tab from the last box, ending on the button
+  for (let step = 0; step < 40; step += 1) {
+    await page.keyboard.press(`Shift+${tabKey(browserName)}`)
+    const at = await focusInPane(page)
+    if (!at.preview) break
+    expect(at.above, `Shift+Tab ${step}`).toBeLessThanOrEqual(0.5)
+    expect(at.below, `Shift+Tab ${step}`).toBeLessThanOrEqual(0.5)
+  }
+  await expect(button(page)).toBeFocused()
+
+  // and when a box that the bottom edge cuts is pressed with the pointer, nothing scrolls:
+  // the preview is stuck, and the window is made to end in the middle of a box
+  await pane(page).evaluate((el) => (el.scrollTop = 400))
+  const box = boxes.nth(7)
+  const top = (await box.boundingBox())!.y
+  await page.setViewportSize({ width: 1600, height: Math.round(top) + 8 })
+  const cut = (await box.boundingBox())!
+  expect(cut.y + cut.height).toBeGreaterThan(Math.round(top) + 9)
+  const before = await pane(page).evaluate((el) => el.scrollTop)
+  await page.mouse.click(cut.x + cut.width / 2, cut.y + 3)
+  await expect(box).toBeFocused()
+  const at = await focusInPane(page)
+  expect(at.below).toBeGreaterThan(0.5)
+  expect(at.scroll).toBe(before)
+})

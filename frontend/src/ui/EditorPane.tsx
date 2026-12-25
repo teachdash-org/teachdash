@@ -26,6 +26,7 @@ import { Choice } from './Choice'
 import { EditorFooter } from './EditorFooter'
 import { icons } from './icons'
 import { ItemSettingsForm, type EditorSettings } from './ItemSettingsForm'
+import { revealInPreview } from './revealInPreview'
 import { StatusBadge } from './StatusBadge'
 import { StatusMessage } from './StatusMessage'
 import { TextInput } from './TextInput'
@@ -604,7 +605,7 @@ function ItemPreview({
   const content = useMemo(() => entry.project(shown), [entry, shown])
   const View = entry.View
   return (
-    <div className={styles.preview}>
+    <div className={styles.preview} {...revealInPreview}>
       <div className={styles.previewHead}>
         {phone ? (
           <p className={styles.typeName}>{t(entry.names.full)}</p>
