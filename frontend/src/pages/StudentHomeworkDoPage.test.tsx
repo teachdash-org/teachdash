@@ -729,10 +729,10 @@ test('[web-homework/R13-S5] Each item is saved to its own lesson', async () => {
     `/api/${answerPath('12', 'b')}`,
   ])
 
-  data.setItem('b', { answer: answer('b') })
+  data.setItem('b', { answer: answer('b', { result: 'wrong' }) })
   held.finish(saved('b')())
   expect(
-    await question(2).findByText(en.studentLesson.result.correct, {
+    await question(2).findByText(en.studentLesson.result.wrong, {
       selector: 'p *, p',
     }),
   ).toBeTruthy()
@@ -2076,7 +2076,7 @@ test('[web-homework/R15-S4] A done item is read-only', async () => {
           item({
             state: 'done',
             locked: isLocked,
-            answer: before('i1', { locked: isLocked }),
+            answer: before('i1', { locked: isLocked, result: 'wrong' }),
           }),
         ]),
       ),
@@ -2101,7 +2101,7 @@ test('[web-homework/R15-S5] A locked redo item is read-only', async () => {
         item({
           state: 'redo',
           locked: true,
-          answer: before('i1', { locked: true }),
+          answer: before('i1', { locked: true, result: 'wrong' }),
         }),
       ]),
     ),
@@ -2135,7 +2135,10 @@ test('[web-homework/R15-S7] A returned homework is sent again', async () => {
         item({
           id: 'a',
           state: 'redo',
-          answer: answer('a', { submittedAt: '2026-03-20T10:00:00Z' }),
+          answer: answer('a', {
+            submittedAt: '2026-03-20T10:00:00Z',
+            result: 'wrong',
+          }),
         }),
       ],
       { reviewComment: 'Check the verbs' },
@@ -2172,9 +2175,13 @@ test('[web-homework/R15-S8] A completed homework is read-only', async () => {
           id: 'a',
           state: 'done',
           locked: true,
-          answer: before('a', { locked: true }),
+          answer: before('a', { locked: true, result: 'wrong' }),
         }),
-        item({ id: 'b', state: 'done', answer: before('b') }),
+        item({
+          id: 'b',
+          state: 'done',
+          answer: before('b', { result: 'wrong' }),
+        }),
       ],
     }),
   )
@@ -2243,6 +2250,7 @@ test('[web-homework/R16-S1] The page reads in Russian', async () => {
       answer: answer('a', {
         submittedAt: '2026-03-14T10:00:00Z',
         checkedAt: '2026-03-15T12:00:00Z',
+        result: 'wrong',
         comment: 'Look again.',
       }),
     }),

@@ -156,11 +156,11 @@ test.each([
         .map((input) => input.getAttribute('aria-labelledby')),
     ).toHaveLength(names.length)
 
-    // and the inputs stand in one form with exactly one Send button; the typed value is shown
+    // and the inputs stand in one form with exactly one Check button; the typed value is shown
     // and no request is made
     expect(first.value).toBe('42')
     const sends = screen.getAllByRole('button', {
-      name: bundle.studentLesson.send,
+      name: bundle.studentLesson.check,
     })
     expect(sends).toHaveLength(1)
     const form = first.closest('form')!

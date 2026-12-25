@@ -168,7 +168,7 @@ test.each([
     ).toEqual(options)
 
     // and the pick is shown as a checked input, no request is sent for it, and the fieldsets
-    // stand in one form with exactly one "Send" button
+    // stand in one form with exactly one "Check" button
     expect(start.checked).toBe(true)
     expect(fetchMock.mock.calls).toHaveLength(requests)
     expect(
@@ -180,11 +180,11 @@ test.each([
     expect(forms[0]).not.toBeNull()
     expect(new Set(forms).size).toBe(1)
     expect(
-      screen.getAllByRole('button', { name: bundle.studentLesson.send }),
+      screen.getAllByRole('button', { name: bundle.studentLesson.check }),
     ).toHaveLength(1)
     expect(
       forms[0]!.contains(
-        screen.getByRole('button', { name: bundle.studentLesson.send }),
+        screen.getByRole('button', { name: bundle.studentLesson.check }),
       ),
     ).toBe(true)
 

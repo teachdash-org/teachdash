@@ -301,7 +301,7 @@ test('[web-item-sort/R6-S4] After a result the View stays editable and a new sen
   expect(rowTexts()).toEqual(before)
   expect(resultWords('Not correct')).toHaveLength(1)
   expect(announced()).toBe('')
-  expect(send().textContent).toBe('Send')
+  expect(send().textContent).toBe('Check')
   expect(send().disabled).toBe(false)
 
   press(send())

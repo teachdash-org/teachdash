@@ -230,7 +230,7 @@ const boxOf = (page: Page, number: number, code: Code, lang: Lang = 'en') =>
     .filter({ hasText: new RegExp(`^${escape(word(code, lang))}$`) })
 const sendButton = (page: Page, lang: Lang = 'en') =>
   form(page).getByRole('button', {
-    name: copy(lang).studentLesson.send,
+    name: copy(lang).studentLesson.check,
     exact: true,
   })
 // The result line of the item ("Not correct"), not the hidden words of the rows.
@@ -268,16 +268,27 @@ const right = (lang: Lang, code: Code) =>
 const allStatuses = (page: Page) =>
   form(page).locator('[role="status"]').allInnerTexts()
 
-async function openLesson(page: Page, seeded: Seeded, lang: Lang = 'en') {
+// `right`: the stored answer is right, so there is no "Check".
+async function openLesson(
+  page: Page,
+  seeded: Seeded,
+  lang: Lang = 'en',
+  right = false,
+) {
   await page.goto(lessonUrl(seeded))
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
     seeded.lessons[0].title,
   )
-  await expect(sendButton(page, lang)).toBeVisible()
+  if (right) {
+    await expect(page.locator('form button[type="submit"]')).toHaveCount(0)
+    await expect(page.locator('form ol').first()).toBeVisible()
+  } else {
+    await expect(sendButton(page, lang)).toBeVisible()
+  }
   await settle(page)
 }
 
-// Presses Send the way a keyboard user does (Safari does not focus a button on a click).
+// Presses Check the way a keyboard user does (Safari does not focus a button on a click).
 async function send(page: Page, lang: Lang = 'en') {
   await sendButton(page, lang).focus()
   await page.keyboard.press('Enter')
@@ -370,7 +381,7 @@ async function withoutTransitions(page: Page, box: Locator) {
   await expect(box).toHaveCSS('transition-duration', '0s')
 }
 
-// ---- R5-S3: Send ----
+// ---- R5-S3: Check ----
 
 test('[web-item-true-false/R5-S3] Send sends one code per statement, and the stored array comes back', async ({
   page,
@@ -388,7 +399,7 @@ test('[web-item-true-false/R5-S3] Send sends one code per statement, and the sto
   // then a pick alone sends nothing
   expect(bodies).toEqual([])
 
-  // and presses "Send"
+  // and presses "Check"
   await send(page)
 
   // then one PUT is sent with the codes of the stored order, never `{answer: undefined}`
@@ -487,7 +498,7 @@ for (const lang of ['en', 'ru'] as const) {
     const bodies = sentBodies(page)
     await radio(page, 2, 'false', lang).check()
 
-    // when the student presses "Send" with the mouse
+    // when the student presses "Check" with the mouse
     await sendButton(page, lang).click()
 
     // then nothing is sent, statements 1 and 3 are marked and the first has focus
@@ -543,7 +554,7 @@ test('[web-item-true-false/R5-S4] A stored "not-stated" that is no longer offere
   ).toHaveCount(0)
   await expect(form(page).getByText(en.studentLesson.itemChanged)).toBeVisible()
 
-  // when the student presses "Send"
+  // when the student presses "Check"
   await sendButton(page).click()
 
   // then nothing is sent, only statement 3 is marked and no banner shows
@@ -647,7 +658,7 @@ test('[web-item-true-false/R5-S6] While busy every statement is disabled, Send r
       await expect(boxOf(page, 1, 'false')).toHaveCSS('border-top-color', edge)
     }
     const sending = page.getByRole('button', {
-      name: en.studentLesson.sending,
+      name: en.studentLesson.checking,
     })
     await expect(sending).toBeDisabled()
     expect(Math.round((await sending.boundingBox())!.width)).toBe(
@@ -665,7 +676,7 @@ test('[web-item-true-false/R5-S6] While busy every statement is disabled, Send r
   await radio(page, 2, 'false').focus()
   await page.keyboard.press('Enter')
 
-  // then every statement is a natively disabled fieldset, dimmed, and Send reads "Sending…"
+  // then every statement is a natively disabled fieldset, dimmed, and Check reads "Checking…"
   await busy()
 
   // and after the request focus returns to the radio that had it
@@ -676,7 +687,7 @@ test('[web-item-true-false/R5-S6] While busy every statement is disabled, Send r
   await expect(radio(page, 2, 'false')).toBeEnabled()
   await expect(radio(page, 2, 'false')).toBeFocused()
 
-  // and a send with the mouse leaves focus on Send where the browser focuses it (Chromium)
+  // and a send with the mouse leaves focus on Check where the browser focuses it (Chromium)
   const second = await hold(page, ANSWER_PUT, 'PUT')
   await sendButton(page).click()
   await busy()
@@ -707,7 +718,7 @@ test('[web-item-true-false/R5-S6] The stored answers fail to load, so the statem
   }
   await expect(sendButton(page)).toBeDisabled()
   await expect(
-    page.getByRole('button', { name: en.studentLesson.sending }),
+    page.getByRole('button', { name: en.studentLesson.checking }),
   ).toHaveCount(0)
 })
 
@@ -736,7 +747,7 @@ for (const lang of ['en', 'ru'] as const) {
     )
     const t = copy(lang)
 
-    // when the student presses "Send" with the mouse and the 400 arrives at `answer[1]`
+    // when the student presses "Check" with the mouse and the 400 arrives at `answer[1]`
     const response = page.waitForResponse(
       (one) =>
         one.request().method() === 'PUT' && one.url().endsWith('/answer'),
@@ -789,7 +800,7 @@ test('[web-item-true-false/R5-S8] A 400 at the answer is the frame banner with R
   grown.statements.push({ text: 'Cats are mammals.', answer: 'true' })
   await teacherEdit(playwright, baseURL, seeded, 0, grown)
 
-  // when the student picks every statement and presses Send
+  // when the student picks every statement and presses Check
   await pickAll(page, ['true', 'false', 'false'])
   await sendButton(page).click()
 
@@ -893,7 +904,7 @@ test('[web-item-true-false/R5-S2] Tab is one stop per group, then Send; ArrowDow
   await radio(page, 1, 'true').focus()
   await page.keyboard.press('Tab')
 
-  // then each group is one stop and the last stop is Send
+  // then each group is one stop and the last stop is Check
   await expect(radio(page, 2, 'true')).toBeFocused()
   await page.keyboard.press('Tab')
   await expect(radio(page, 3, 'true')).toBeFocused()
@@ -990,7 +1001,7 @@ for (const width of sizes) {
       await openLesson(page, seeded, lang)
       const t = copy(lang)
 
-      // when Send is pressed with nothing picked
+      // when Check is pressed with nothing picked
       await send(page, lang)
 
       // then all 25 are marked and the first has focus, clear of the tab bar
@@ -1070,7 +1081,7 @@ for (const width of sizes) {
       }
       await expectNoSideScroll(page, `${width} ${lang}`)
 
-      // and Send is full width and not hidden when focused
+      // and Check is full width and not hidden when focused
       const button = sendButton(page, lang)
       await button.focus()
       await expect.poll(() => notHidden(button)).toBe(true)
@@ -1171,7 +1182,7 @@ for (const width of sizes) {
       )
       await expectNoSideScroll(page, `${width} ${lang}`)
 
-      // and Send is full width
+      // and Check is full width
       const formBox = (await form(page).boundingBox())!
       const sendBox = (await sendButton(page, lang).boundingBox())!
       expect(Math.abs(sendBox.width - formBox.width)).toBeLessThanOrEqual(1)
@@ -1201,7 +1212,7 @@ for (const lang of ['en', 'ru'] as const) {
     if (lang === 'ru') await chooseLanguage(page, 'ru')
 
     // when the result is read back
-    await openLesson(page, seeded, lang)
+    await openLesson(page, seeded, lang, true)
     await expect(resultWord(page, t.studentLesson.result.correct)).toBeVisible()
 
     // then an ordered list named "Result per statement" has three rows in the stored order
@@ -1391,7 +1402,7 @@ test('[web-item-true-false/R6-S4] After a result the picks stay editable, the bo
   await expect(form(page).locator('[aria-invalid]')).toHaveCount(0)
   await expect(form(page).getByText(REQUIRED('en'))).toHaveCount(0)
 
-  // and when Send is pressed with the PUT held, the old block is aria-busy
+  // and when Check is pressed with the PUT held, the old block is aria-busy
   await radio(page, 3, 'false').check()
   await radio(page, 2, 'true').check()
   const held = await hold(page, ANSWER_PUT, 'PUT')
@@ -1497,7 +1508,7 @@ for (const lang of ['en', 'ru'] as const) {
     await expect(
       statement(page, 3).getByRole('radio', { checked: true }),
     ).toHaveCount(0)
-    // and no message shows until Send
+    // and no message shows until Check
     await expect(form(page).locator('[aria-invalid]')).toHaveCount(0)
     await expect(form(page).getByRole('alert')).toHaveCount(0)
   })

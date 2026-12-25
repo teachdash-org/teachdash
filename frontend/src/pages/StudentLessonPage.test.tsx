@@ -340,7 +340,7 @@ test('[web-student-content/R3-S3] An item of an unregistered type is a muted lin
   // then the unregistered item has its title and the line, no button
   await screen.findByRole('heading', { level: 3, name: 'Odd' })
   expect(screen.getByText(en.studentLesson.unsupported)).toBeTruthy()
-  expect(screen.queryByRole('button', { name: /send/i })).toBeNull()
+  expect(screen.queryByRole('button', { name: /check|send/i })).toBeNull()
 
   // and the item after it is shown as usual, through its View with no send button
   expect(screen.getByText('Hi')).toBeTruthy()
@@ -428,13 +428,13 @@ test('[web-student-content/R3-S5] The content language is the course target lang
     expect(
       screen.getByText('hello').closest('[lang]')!.getAttribute('lang'),
     ).toBe(expected)
-    // and so does the gap-fill text, while its Send button stays in the UI language
+    // and so does the gap-fill text, while its Check button stays in the UI language
     for (const text of screen.getAllByText(/I have a/)) {
       expect(text.closest('[lang]')!.getAttribute('lang')).toBe(expected)
     }
     expect(
       screen
-        .getAllByRole('button', { name: en.studentLesson.send })[0]
+        .getAllByRole('button', { name: en.studentLesson.check })[0]
         .closest('[lang]')
         ?.getAttribute('lang') ?? 'en',
     ).toBe('en')
@@ -898,7 +898,7 @@ function puts() {
 }
 
 const sendButtons = () =>
-  screen.getAllByRole('button', { name: en.studentLesson.send })
+  screen.getAllByRole('button', { name: en.studentLesson.check })
 
 // The gap-fill View reports its fitted answer in an effect after it mounts: let it settle.
 async function ready() {
@@ -933,8 +933,12 @@ test('[web-student-content/R4-S1] An answerable item has a form with one Send bu
   expect(forms).toHaveLength(2)
   for (const form of forms) {
     const buttons = within(form).getAllByRole('button')
-    expect(buttons.map((button) => button.textContent)).toEqual(['Send'])
+    expect(buttons.map((button) => button.textContent)).toEqual(['Check'])
     expect((buttons[0] as HTMLButtonElement).type).toBe('submit')
+    expect(buttons[0].querySelector('[data-label]')).toHaveProperty(
+      'dataset.label',
+      'Checking…',
+    )
     expect(within(form).getAllByRole('status')).toHaveLength(1)
     expect(within(form).getAllByRole('textbox').length).toBeGreaterThan(0)
   }
@@ -948,7 +952,7 @@ test('[web-student-content/R4-S1] An answerable item has a form with one Send bu
   expect(odd.parentElement?.querySelector('form, button')).toBeNull()
 })
 
-test('[web-student-content/R4-S1] The send button reads «Отправить» in Russian', async () => {
+test('[web-student-content/R4-S1] The send button reads «Проверить» in Russian', async () => {
   // given
   await setUiLanguage('ru')
   backend()
@@ -959,9 +963,56 @@ test('[web-student-content/R4-S1] The send button reads «Отправить» i
 
   // then
   expect(
-    screen.getAllByRole('button', { name: ru.studentLesson.send }),
+    screen.getAllByRole('button', { name: ru.studentLesson.check }),
   ).toHaveLength(2)
 })
+
+test.each([
+  { ui: 'en', label: 'Send', busy: 'Sending…' },
+  { ui: 'ru', label: 'Отправить', busy: 'Отправка…' },
+] as const)(
+  '[web-student-content/R4-S1] The button of a teacher-checked item reads "$label" with the busy label "$busy"',
+  async ({ ui, label, busy }) => {
+    // given unanswered items of the three types the teacher checks
+    await setUiLanguage(ui)
+    const types = ['free-text', 'voice-recording', 'photo-answer']
+    backend(() =>
+      Response.json({
+        ...lessonBody,
+        parts: [
+          {
+            id: 'p1',
+            title: 'Practice',
+            items: types.map((type) => ({
+              id: type,
+              type,
+              title: null,
+              content: { prompt: 'Tell me.' },
+            })),
+          },
+        ],
+      }),
+    )
+
+    // when
+    const { container } = open()
+    await ready()
+
+    // then the submit button of each says "Send" and holds the width of "Sending…"
+    const buttons = [...container.querySelectorAll('form [type="submit"]')]
+    expect(buttons.map((button) => button.textContent)).toEqual([
+      label,
+      label,
+      label,
+    ])
+    expect(
+      buttons.map(
+        (button) =>
+          button.querySelector<HTMLElement>('[data-label]')?.dataset.label,
+      ),
+    ).toEqual([busy, busy, busy])
+  },
+)
 
 test('[web-student-content/R4-S3] Stored answers fill the inputs after a reload', async () => {
   // given a stored wrong answer of the two-gap item and none for the other
@@ -1054,12 +1105,12 @@ test('[web-student-content/R4-S5] The frame is busy until the answers are read a
   // when the student sends and a second submit is dispatched in code
   fireEvent.click(sendButtons()[1])
   const form = container.querySelectorAll('form')[1]
-  await waitFor(() => expect(screen.getByText('Sending…')).toBeTruthy())
+  await waitFor(() => expect(screen.getByText('Checking…')).toBeTruthy())
   fireEvent.submit(form)
 
   // then the button is busy, natively disabled and the View is disabled
   const busy = screen.getByRole('button', {
-    name: en.studentLesson.sending,
+    name: en.studentLesson.checking,
   }) as HTMLButtonElement
   expect(busy.disabled).toBe(true)
   expect(busy.getAttribute('aria-busy')).toBe('true')
@@ -1067,14 +1118,12 @@ test('[web-student-content/R4-S5] The frame is busy until the answers are read a
   expect(inputs.every((input) => input.disabled)).toBe(true)
 
   // and the old result block stays under aria-busy
-  const block = within(form).getByText(en.studentLesson.result.wrong)
-    .parentElement?.parentElement
-  expect(block?.getAttribute('aria-busy')).toBe('true')
+  expect(resultBlock(form).getAttribute('aria-busy')).toBe('true')
 
   // and only one PUT was sent
   expect(puts()).toHaveLength(1)
   held.finish(Response.json({ itemId: 'i3', result: 'wrong' }))
-  await waitFor(() => expect(screen.queryByText('Sending…')).toBeNull())
+  await waitFor(() => expect(screen.queryByText('Checking…')).toBeNull())
 })
 
 test('[web-student-content/R4-S5] The frame stays busy through the re-read', async () => {
@@ -1095,10 +1144,10 @@ test('[web-student-content/R4-S5] The frame stays busy through the re-read', asy
   fireEvent.click(sendButtons()[1])
   await waitFor(() => expect(reads).toBe(2))
 
-  // then the button still reads "Sending…" until the re-read has answered
-  expect(screen.getByText('Sending…')).toBeTruthy()
+  // then the button still reads "Checking…" until the re-read has answered
+  expect(screen.getByText('Checking…')).toBeTruthy()
   held.finish(Response.json([entryOf('i3', { answer: ['', ''] })]))
-  await waitFor(() => expect(screen.queryByText('Sending…')).toBeNull())
+  await waitFor(() => expect(screen.queryByText('Checking…')).toBeNull())
   expect(puts()).toHaveLength(1)
 })
 
@@ -1123,7 +1172,7 @@ test('[web-student-content/R4-S6] Enter in a gap sends the form once, with no ke
   )
   expect(source).not.toMatch(/onKey(Down|Up|Press)/)
   held.finish(Response.json({ itemId: 'i3', result: 'wrong' }))
-  await waitFor(() => expect(screen.queryByText('Sending…')).toBeNull())
+  await waitFor(() => expect(screen.queryByText('Checking…')).toBeNull())
 })
 
 test('[web-student-content/R4-S7] After a 200 the answers are read again, focus returns and the result is announced', async () => {
@@ -1152,13 +1201,13 @@ test('[web-student-content/R4-S7] After a 200 the answers are read again, focus 
     { childList: true, characterData: true, subtree: true },
   )
 
-  // when the student sends with focus on "Send"
-  const button = within(form).getByRole('button', { name: 'Send' })
+  // when the student sends with focus on "Check"
+  const button = within(form).getByRole('button', { name: 'Check' })
   button.focus()
   fireEvent.click(button)
   await waitFor(() => expect(status.textContent).toBe('Not correct'))
 
-  // then the result comes from the re-read, focus is back on "Send" and the region was
+  // then the result comes from the re-read, focus is back on "Check" and the region was
   // written with the word
   expect(calls(ANSWERS)).toHaveLength(2)
   await waitFor(() => expect(document.activeElement).toBe(button))
@@ -1207,7 +1256,7 @@ test('[web-student-content/R4-S7] Nothing is restored when the student moved foc
   // when focus moves to the other item's input before the request ends
   other.focus()
   held.finish(Response.json({ itemId: 'i3', result: 'wrong' }))
-  await waitFor(() => expect(screen.queryByText('Sending…')).toBeNull())
+  await waitFor(() => expect(screen.queryByText('Checking…')).toBeNull())
 
   // then it stays there
   expect(document.activeElement).toBe(other)
@@ -1220,7 +1269,7 @@ test('[web-student-content/R4-S7] Focus on a tabindex -1 ancestor of the form at
   const { container } = open()
   await ready()
   const form = container.querySelectorAll('form')[1]
-  const button = within(form).getByRole('button', { name: 'Send' })
+  const button = within(form).getByRole('button', { name: 'Check' })
   const region = container
   region.tabIndex = -1
   region.focus()
@@ -1231,7 +1280,7 @@ test('[web-student-content/R4-S7] Focus on a tabindex -1 ancestor of the form at
   // when it ends
   held.finish(Response.json({ itemId: 'i3', result: 'wrong' }))
 
-  // then focus is on "Send"
+  // then focus is on "Check"
   await waitFor(() => expect(document.activeElement).toBe(button))
 })
 
@@ -1261,9 +1310,9 @@ test('[web-student-content/R4-S8] After a result the View stays editable and a n
   }) as HTMLInputElement
   expect(gap2.disabled).toBe(false)
 
-  // when "Gap 2" is changed and "Send" pressed again, with the re-read held
+  // when "Gap 2" is changed and "Check" pressed again, with the re-read held
   fireEvent.change(gap2, { target: { value: 'c' } })
-  fireEvent.click(within(form).getByRole('button', { name: 'Send' }))
+  fireEvent.click(within(form).getByRole('button', { name: 'Check' }))
   await waitFor(() => expect(puts()).toHaveLength(1))
   expect(JSON.parse((puts()[0][1] as RequestInit).body as string)).toEqual({
     answer: ['a', 'c'],
@@ -1449,18 +1498,22 @@ test('[web-student-content/R5-S5] With itemChanged false no note is shown', asyn
 
 test('[web-student-content/R5-S6] The result belongs to the stored answer, not to what is typed', async () => {
   // given the item of two gaps shown with its result
+  const held = pending()
+  let sent = false
+  const stored = (answer: string[]) =>
+    Response.json([
+      entryOf('i3', {
+        answer,
+        marks: ['correct', 'wrong'],
+        acceptedAnswers: [
+          ['cat', 'kitty'],
+          ['mat', 'rug'],
+        ],
+      }),
+    ])
   backend(lesson, {
-    [ANSWERS]: () =>
-      Response.json([
-        entryOf('i3', {
-          answer: ['cat', 'dog'],
-          marks: ['correct', 'wrong'],
-          acceptedAnswers: [
-            ['cat', 'kitty'],
-            ['mat', 'rug'],
-          ],
-        }),
-      ]),
+    [ANSWERS]: () => stored(['cat', sent ? 'dogs' : 'dog']),
+    [PUT_I3]: () => held.promise as unknown as Response,
   })
   const { container } = open()
   await ready()
@@ -1478,9 +1531,34 @@ test('[web-student-content/R5-S6] The result belongs to the stored answer, not t
   expect(rows[1].textContent).not.toContain('dogs')
   expect(rows[1].textContent).toContain('mat or rug')
   expect(status.textContent).toBe('')
-  expect(form.innerHTML.replace(/value="[^"]*"/g, '')).toBe(
-    before.replace(/value="[^"]*"/g, ''),
-  )
+
+  // and the first line of the result block is the previous-answer line, with no role; the
+  // rest of the form is as it was
+  const line = within(form).getByText(en.studentLesson.previousResult)
+  expect(resultBlock(form).firstElementChild).toBe(line)
+  expect(line.getAttribute('role')).toBeNull()
+  expect(line.closest('[role], [aria-live]')).toBeNull()
+  const shape = (html: string) => html.replace(/value="[^"]*"/g, '')
+  const without = form.cloneNode(true) as HTMLElement
+  without.querySelector('[class*="previous"]')!.remove()
+  expect(shape(without.innerHTML)).toBe(shape(before))
+
+  // and restoring "dog" removes the line with no request
+  fireEvent.change(gap2, { target: { value: 'dog' } })
+  expect(within(form).queryByText(en.studentLesson.previousResult)).toBeNull()
+  expect(puts()).toHaveLength(0)
+
+  // and after a press of "Check" it stays with the old block while the request is in flight
+  fireEvent.change(gap2, { target: { value: 'dogs' } })
+  fireEvent.click(within(form).getByRole('button', { name: 'Check' }))
+  await screen.findByText(en.studentLesson.checking)
+  expect(within(form).getByText(en.studentLesson.previousResult)).toBeTruthy()
+
+  // and is gone when the new result is shown
+  sent = true
+  held.finish(Response.json({ itemId: 'i3', result: 'wrong' }))
+  await waitFor(() => expect(screen.queryByText('Checking…')).toBeNull())
+  expect(within(form).queryByText(en.studentLesson.previousResult)).toBeNull()
 })
 
 test('[web-student-content/R3-S4] An AnswerResult that throws drops only the per-unit result', async () => {
@@ -1554,7 +1632,7 @@ test('[web-student-content/R4-S9] The re-read fails after a 200: the result alon
       if (reads === 2) return failing()
       return held.promise as unknown as Response
     },
-    [PUT_I3]: () => Response.json({ itemId: 'i3', result: 'correct' }),
+    [PUT_I3]: () => Response.json({ itemId: 'i3', result: 'wrong' }),
   })
   open()
   await ready()
@@ -1565,12 +1643,12 @@ test('[web-student-content/R4-S9] The re-read fails after a 200: the result alon
   // then the item result of the PUT stands alone with the text and a secondary Try again
   const text = await screen.findByText(en.studentLesson.resultLoadFailed)
   expect(text.closest('[role="alert"]')).toBeTruthy()
-  expect(screen.getByText(en.studentLesson.result.correct)).toBeTruthy()
+  expect(screen.getByText(en.studentLesson.result.wrong)).toBeTruthy()
   expect(
     screen.queryByRole('list', { name: en.items.gapFill.result.perGap }),
   ).toBeNull()
   expect(sendOfSecond().disabled).toBe(false)
-  expect(screen.queryByText(en.studentLesson.sending)).toBeNull()
+  expect(screen.queryByText(en.studentLesson.checking)).toBeNull()
 
   // and a pending retry keeps label and focus, is aria-disabled and sends nothing twice
   const retry = tryAgain()
@@ -1583,7 +1661,7 @@ test('[web-student-content/R4-S9] The re-read fails after a 200: the result alon
   expect(document.activeElement).toBe(retry)
   expect(calls(ANSWERS)).toHaveLength(3)
 
-  // and a successful retry shows the stored result and rows, with focus on "Send"
+  // and a successful retry shows the stored result and rows, with focus on "Check"
   held.finish(
     Response.json([
       entryOf('i3', {
@@ -1596,6 +1674,40 @@ test('[web-student-content/R4-S9] The re-read fails after a 200: the result alon
   await screen.findByRole('list', { name: en.items.gapFill.result.perGap })
   expect(screen.queryByText(en.studentLesson.resultLoadFailed)).toBeNull()
   expect(document.activeElement).toBe(sendOfSecond())
+  expect(sendOfSecond().disabled).toBe(false)
+})
+
+test('[web-student-content/R4-S9] A right answer to a changed item loses Check though the re-read fails', async () => {
+  // given a changed item, a `correct` PUT and a failing re-read
+  let reads = 0
+  backend(lesson, {
+    [ANSWERS]: () => {
+      reads += 1
+      return reads === 1
+        ? Response.json([
+            entryOf('i3', { itemChanged: true, answer: ['a', 'b'] }),
+          ])
+        : failing()
+    },
+    [PUT_I3]: () => Response.json({ itemId: 'i3', result: 'correct' }),
+  })
+  open()
+  await ready()
+  const form = sendOfSecond().closest('form')!
+
+  // when
+  fireEvent.click(sendOfSecond())
+  await screen.findByText(en.studentLesson.resultLoadFailed)
+
+  // then the partial result counts as not changed: no button
+  expect(within(form).queryByRole('button', { name: 'Check' })).toBeNull()
+
+  // and an edit brings the button and the previous-answer line
+  fireEvent.change(within(form).getAllByRole('textbox')[0], {
+    target: { value: 'c' },
+  })
+  expect(within(form).getByRole('button', { name: 'Check' })).toBeTruthy()
+  expect(within(form).getByText(en.studentLesson.previousResult)).toBeTruthy()
 })
 
 test('[web-student-content/R4-S9] A failed retry keeps the text and focus; a 404 retry is not available', async () => {
@@ -1812,7 +1924,7 @@ test('[web-student-content/R4-S11] A 400 at the answer is the changed item with 
     // when
     fireEvent.click(send)
 
-    // then the danger banner and Reload, focus on "Send", the typed answer kept
+    // then the danger banner and Reload, focus on "Check", the typed answer kept
     const alert = await banner(en.studentLesson.answerInvalid)
     expect(alert).toBeTruthy()
     const reload = screen.getByRole('button', { name: en.studentLesson.reload })
@@ -1935,7 +2047,7 @@ test('[web-student-content/R4-S11] Send is held while Reload runs', async () => 
   fireEvent.click(screen.getByRole('button', { name: en.studentLesson.reload }))
   await waitFor(() => expect(loads).toBe(2))
 
-  // then Send is disabled and a submit sends nothing
+  // then Check is disabled and a submit sends nothing
   expect(sendOfSecond().disabled).toBe(true)
   const form = sendOfSecond().closest('form') as HTMLFormElement
   fireEvent.submit(form)
@@ -1976,7 +2088,7 @@ test('[web-student-content/R4-S12] A 404 on send reads the lesson again', async 
       )
       expect(screen.queryAllByRole('textbox')).toHaveLength(0)
     } else {
-      // then the banner, the typed answer kept, focus on "Send"
+      // then the banner, the typed answer kept, focus on "Check"
       expect((await banner(en.studentLesson.sendFailed))?.textContent).toBe(
         en.studentLesson.sendFailed,
       )
@@ -2052,7 +2164,7 @@ test('[web-student-content/R4-S13] A locked answer, a too large body and other f
       nodes.indexOf(form.querySelectorAll('input')[1]),
     )
     expect(nodes.indexOf(alert!)).toBeLessThan(
-      nodes.indexOf(within(form).getByRole('button', { name: 'Send' })),
+      nodes.indexOf(within(form).getByRole('button', { name: 'Check' })),
     )
     expect((screen.getAllByRole('textbox')[1] as HTMLInputElement).value).toBe(
       'typed',
@@ -2066,7 +2178,7 @@ test('[web-student-content/R4-S13] A locked answer, a too large body and other f
     fireEvent.click(sendOfSecond())
     await waitFor(() => expect(screen.queryByText(text)).toBeNull())
     held.finish(Response.json({ itemId: 'i3', result: 'wrong' }))
-    await waitFor(() => expect(screen.queryByText('Sending…')).toBeNull())
+    await waitFor(() => expect(screen.queryByText('Checking…')).toBeNull())
     view.unmount()
     fetchMock.mockReset()
   }
@@ -2100,7 +2212,7 @@ test('[web-student-content/R4-S14] A failed answers read holds the frames', asyn
   for (const button of sendButtons() as HTMLButtonElement[]) {
     expect(button.disabled).toBe(true)
     expect(button.getAttribute('aria-busy')).toBeNull()
-    expect(button.textContent).toBe('Send')
+    expect(button.textContent).toBe('Check')
   }
   fireEvent.click(sendButtons()[0])
   fireEvent.submit(document.querySelector('form')!)
@@ -2205,7 +2317,7 @@ test('[web-student-content/R4-S16] An answer code with unit codes is the changed
   // when
   fireEvent.click(sendButtons()[0])
 
-  // then the banner with Reload, no mark, no unit message, focus on "Send", answers kept
+  // then the banner with Reload, no mark, no unit message, focus on "Check", answers kept
   await banner(en.studentLesson.answerInvalid)
   expect(
     screen.getByRole('button', { name: en.studentLesson.reload }),
@@ -2239,7 +2351,7 @@ test('[web-student-content/R4-S17] A 400 that maps to nothing is the generic ban
     // when
     fireEvent.click(sendOfSecond())
 
-    // then the generic banner, nothing marked, focus on "Send", answer kept, button idle
+    // then the generic banner, nothing marked, focus on "Check", answer kept, button idle
     expect((await banner(en.studentLesson.sendFailed))?.textContent).toBe(
       en.studentLesson.sendFailed,
     )
@@ -2437,9 +2549,14 @@ test('[web-student-content/R4-S5] The result of a PUT alone stays with aria-busy
   const block = text.closest('[aria-busy], div')!.parentElement!
   expect(block.hasAttribute('aria-busy')).toBe(false)
 
-  // when the student sends again and the PUT is held
+  // when the student edits the answer, which brings the button back, sends again and the
+  // PUT is held
+  const form = text.closest('form')!
+  fireEvent.change(within(form).getAllByRole('textbox')[0], {
+    target: { value: 'x' },
+  })
   fireEvent.click(sendOfSecond())
-  await screen.findByText(en.studentLesson.sending)
+  await screen.findByText(en.studentLesson.checking)
 
   // then the block has aria-busy and "Try again" ignores presses
   const retry = tryAgain()
@@ -2470,7 +2587,7 @@ test('[web-student-content/R5-S8] An unknown result shows no item result line an
   open()
   await ready()
 
-  // then no item result line, the inputs, "Send" and the per-gap rows are shown, nothing throws
+  // then no item result line, the inputs, "Check" and the per-gap rows are shown, nothing throws
   for (const word of Object.values(en.studentLesson.result)) {
     // (the visually hidden words of the rows are not the item line)
     expect(
@@ -2570,14 +2687,14 @@ test.each([
     expect(
       within(a).getAllByText(copy.studentLesson.result.wrong).length,
     ).toBeGreaterThan(0)
-    // and the others are the normal frame, with Send
+    // and the others are the normal frame, with Check
     for (const form of [b, c, d]) {
       expect(within(form).queryByText(copy.studentLesson.locked)).toBeNull()
       expect(
         (within(form).getByRole('textbox') as HTMLInputElement).disabled,
       ).toBe(false)
       expect(
-        within(form).getByRole('button', { name: copy.studentLesson.send }),
+        within(form).getByRole('button', { name: copy.studentLesson.check }),
       ).toBeTruthy()
     }
     // and the locked item has no tab stop
@@ -2615,7 +2732,7 @@ test.each([
     const lessonReads = calls(LESSON).length
 
     // when
-    fireEvent.click(within(form).getByRole('button', { name: 'Send' }))
+    fireEvent.click(within(form).getByRole('button', { name: 'Check' }))
 
     // then the locked state at once, the typed text kept, no banner, no read
     const line = await within(form).findByText(en.studentLesson.locked)
@@ -2657,10 +2774,10 @@ test.each([
     const form = container.querySelectorAll('form')[0]
     const input = within(form).getByRole('textbox') as HTMLInputElement
     fireEvent.change(input, { target: { value: 'typed' } })
-    within(form).getByRole('button', { name: 'Send' }).focus()
+    within(form).getByRole('button', { name: 'Check' }).focus()
 
     // when
-    fireEvent.click(within(form).getByRole('button', { name: 'Send' }))
+    fireEvent.click(within(form).getByRole('button', { name: 'Check' }))
     if (failFirst) {
       fireEvent.click(
         await within(form).findByRole('button', { name: en.ui.tryAgain }),
@@ -2761,10 +2878,10 @@ test.each([
       result.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
     expect(within(c).getByRole('button', { name: word })).toBeTruthy()
-    // and "Send" stays the only primary button of the item
+    // and "Check" stays the only primary button of the item
     expect(within(a).getAllByRole('button')).toHaveLength(2)
     expect(
-      within(a).getByRole('button', { name: copy.studentLesson.send })
+      within(a).getByRole('button', { name: copy.studentLesson.check })
         .className,
     ).toContain('primary')
     // and the item with no entry, the locked item and the theory item have none
@@ -2774,6 +2891,43 @@ test.each([
     expect(screen.getAllByText(word)).toHaveLength(3)
   },
 )
+
+test('[web-student-content/R8-S1] An item answered right has "Answer again" after its result and no primary button', async () => {
+  // given an item whose stored answer is right
+  const [a] = await openRestart({
+    [ANSWERS]: () =>
+      Response.json([entryOf('a', { result: 'correct', answer: ['go'] })]),
+  })
+
+  // then "Answer again" follows the result block and is the only button
+  const button = startAgain(a, 'Answer again: Item a')
+  const result = within(a).getByText(en.studentLesson.result.correct)
+  expect(
+    result.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
+  expect(within(a).getAllByRole('button')).toEqual([button])
+  expect(a.querySelector('button[type="submit"]')).toBeNull()
+})
+
+test('[web-student-content/R8-S4] After a 204 an item that was answered right has "Check" again, with focus', async () => {
+  // given an item answered right, so with no button
+  const [a] = await openRestart({
+    [ANSWERS]: () =>
+      Response.json([entryOf('a', { result: 'correct', answer: ['go'] })]),
+  })
+  expect(a.querySelector('button[type="submit"]')).toBeNull()
+  deleting(noContent)
+
+  // when the restart is confirmed
+  fireEvent.click(startAgain(a, 'Answer again: Item a'))
+  fireEvent.click(
+    within(itemDialog()).getByRole('button', { name: 'Answer again' }),
+  )
+
+  // then "Check" is shown again and has focus
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  await waitForFocus(within(a).getByRole('button', { name: 'Check' }))
+})
 
 test('[web-student-content/R8-S1] No "Answer again" while a send is in flight', async () => {
   // given an answered item
@@ -2785,8 +2939,8 @@ test('[web-student-content/R8-S1] No "Answer again" while a send is in flight', 
     init?.method === 'PUT' ? held.promise : base(url, init),
   )
 
-  // when "Send" is pressed and the PUT is pending
-  fireEvent.click(within(a).getByRole('button', { name: 'Send' }))
+  // when "Check" is pressed and the PUT is pending
+  fireEvent.click(within(a).getByRole('button', { name: 'Check' }))
 
   // then the button is not rendered, and it is back once the send is over
   await waitFor(() =>
@@ -2829,7 +2983,7 @@ test('[web-student-content/R8-S1] No "Answer again" while Reload runs', async ()
   await screen.findByText('Item d')
   await act(async () => {})
   const a = container.querySelectorAll('form')[0]
-  fireEvent.click(within(a).getByRole('button', { name: 'Send' }))
+  fireEvent.click(within(a).getByRole('button', { name: 'Check' }))
   await banner(en.studentLesson.answerInvalid)
   expect(startAgain(a, 'Answer again: Item a')).toBeTruthy()
 
@@ -2873,7 +3027,7 @@ async function restartConfirmedDuringReload(answer: () => Response) {
   await screen.findByText('Item d')
   await act(async () => {})
   const a = container.querySelectorAll('form')[0]
-  fireEvent.click(within(a).getByRole('button', { name: 'Send' }))
+  fireEvent.click(within(a).getByRole('button', { name: 'Check' }))
   await banner(en.studentLesson.answerInvalid)
   deleting(() => held.promise as never)
   fireEvent.click(startAgain(a, 'Answer again: Item a'))
@@ -3041,14 +3195,14 @@ test('[web-student-content/R8-S4] A 204 gives the item back unanswered and leave
     within(itemDialog()).getByRole('button', { name: 'Answer again' }),
   )
 
-  // then the dialog closes, the item is empty and answerable, focus on its Send
+  // then the dialog closes, the item is empty and answerable, focus on its Check
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   const input = within(a).getByRole('textbox') as HTMLInputElement
   expect(input.value).toBe('')
   expect(input.disabled).toBe(false)
   expect(within(a).queryByText(en.studentLesson.result.wrong)).toBeNull()
   expect(within(a).queryByText('Answer again')).toBeNull()
-  const send = within(a).getByRole('button', { name: 'Send' })
+  const send = within(a).getByRole('button', { name: 'Check' })
   expect((send as HTMLButtonElement).disabled).toBe(false)
   await waitForFocus(send)
   // and the live region announces it
@@ -3281,7 +3435,7 @@ test('[web-student-content/R4-S18] An entry check stops the send, marks its unit
     )
   fireEvent.change(units()[0], { target: { value: 'x' } })
 
-  // when "Send" is pressed in A
+  // when "Check" is pressed in A
   fireEvent.click(sendButtons()[0])
 
   // then no request, units 2 and 3 marked, focus on the first marked one, no banner, idle
@@ -3293,12 +3447,12 @@ test('[web-student-content/R4-S18] An entry check stops the send, marks its unit
   expect(puts()).toHaveLength(0)
   expect(document.activeElement).toBe(units()[1])
   expect(screen.queryByRole('alert')).toBeNull()
-  expect(sendButtons()[0].textContent).toBe(en.studentLesson.send)
+  expect(sendButtons()[0].textContent).toBe(en.studentLesson.check)
   expect((sendButtons()[0] as HTMLButtonElement).disabled).toBe(false)
   expect(units()[0].value).toBe('x')
   expect(checkedCheck).toHaveBeenLastCalledWith(['x', '', ''], {})
 
-  // when the blanks are filled and "Send" is pressed again
+  // when the blanks are filled and "Check" is pressed again
   fireEvent.change(units()[1], { target: { value: 'y' } })
   fireEvent.change(units()[2], { target: { value: 'z' } })
   fireEvent.click(sendButtons()[0])
@@ -3313,7 +3467,7 @@ test('[web-student-content/R4-S18] An entry check stops the send, marks its unit
     expect(document.querySelector('[aria-invalid="true"]')).toBeNull(),
   )
 
-  // when "Send" is pressed in B with its inputs empty
+  // when "Check" is pressed in B with its inputs empty
   fireEvent.click(sendButtons()[1])
 
   // then B sends blanks at once
@@ -3660,7 +3814,7 @@ test('[web-student-content/R9-S1] (g) An empty lesson shows the button once an a
   fireEvent.change(within(forms[3]).getByRole('textbox'), {
     target: { value: 'go' },
   })
-  fireEvent.click(within(forms[3]).getByRole('button', { name: 'Send' }))
+  fireEvent.click(within(forms[3]).getByRole('button', { name: 'Check' }))
 
   // then the button is there with no reload of the lesson
   await screen.findByRole('button', { name: lessonAction() })
@@ -3690,7 +3844,7 @@ test.each([
 
     // when the 409 comes
     if (how === 'send') {
-      fireEvent.click(within(forms[0]).getByRole('button', { name: 'Send' }))
+      fireEvent.click(within(forms[0]).getByRole('button', { name: 'Check' }))
     } else {
       deleting(() => problem(409, 'HOMEWORK_LOCKED'))
       fireEvent.click(startAgain(forms[0], 'Answer again: Item a'))
@@ -4116,7 +4270,7 @@ test('[web-student-content/R6-S2] A comment follows the rows in a box', async ()
   // then the block reads: result word, rows, comment box
   const block = resultBlock(forms(container)[1])
   const children = [...block.children]
-  expect(children.map((child) => child.tagName)).toEqual(['P', 'OL', 'DIV'])
+  expect(children.map((child) => child.tagName)).toEqual(['DIV', 'OL', 'DIV'])
   expect(children[0].textContent).toBe(en.studentLesson.result.wrong)
   expect(children[1].getAttribute('aria-label')).toBe(
     en.items.gapFill.result.perGap,
@@ -4189,7 +4343,7 @@ test('[web-student-content/R6-S4] The comment shows for every result and when th
   expect(within(d).queryByRole('list')).toBeNull()
 
   // and the unknown result: no result line and no verdict line, the box last
-  expect(e.querySelector(':scope > p')).toBeNull()
+  expect(e.querySelector(':scope > [tabindex="-1"]')?.innerHTML).toBe('')
   expect(e.textContent).not.toContain('Checked by your teacher')
   expect(e.lastElementChild?.textContent).toBe(
     'Comment from your teacherWell done',
@@ -4213,7 +4367,7 @@ test('[web-student-content/R6-S8] A new send removes the verdict and the comment
             })
           : entryOf('i3', {
               result: 'unchecked',
-              answer: ['x', ''],
+              answer: ['a', 'b'],
               marks: [null, null],
               checkedAt: null,
               comment: null,
@@ -4230,7 +4384,7 @@ test('[web-student-content/R6-S8] A new send removes the verdict and the comment
 
   // when the student sends
   fireEvent.click(sendButtons()[1])
-  await waitFor(() => expect(screen.getByText('Sending…')).toBeTruthy())
+  await waitFor(() => expect(screen.getByText('Checking…')).toBeTruthy())
 
   // then during the request the old block stays with aria-busy
   expect(resultBlock(form).getAttribute('aria-busy')).toBe('true')
@@ -4238,7 +4392,7 @@ test('[web-student-content/R6-S8] A new send removes the verdict and the comment
 
   // and after the re-read: the waiting line alone
   held.finish(Response.json({ itemId: 'i3', result: 'unchecked' }))
-  await waitFor(() => expect(screen.queryByText('Sending…')).toBeNull())
+  await waitFor(() => expect(screen.queryByText('Checking…')).toBeNull())
   expect(resultBlock(form).textContent).toBe(en.studentLesson.result.unchecked)
   expect(within(form).queryByText(/Checked by your teacher/)).toBeNull()
   expect(within(form).queryByText('Look again')).toBeNull()
@@ -4363,7 +4517,9 @@ test('[web-student-content/R7-S3] No new tab stop, heading or role, in the order
   // then the same tab stops, none inside the block
   expect(stops(container)).toEqual(without)
   const block = resultBlock(form)
-  expect(block.querySelector('a,button,input,[tabindex]')).toBeNull()
+  expect(
+    block.querySelector('a,button,input,[tabindex]:not([tabindex="-1"])'),
+  ).toBeNull()
 
   // and no heading and no role of its own besides the existing ones
   expect(within(block).queryByRole('heading')).toBeNull()
@@ -4384,10 +4540,10 @@ test('[web-student-content/R7-S3] No new tab stop, heading or role, in the order
 
   // when a re-send runs and the re-read brings the verdict and the comment again
   fireEvent.click(sendButtons()[1])
-  await waitFor(() => expect(screen.getByText('Sending…')).toBeTruthy())
+  await waitFor(() => expect(screen.getByText('Checking…')).toBeTruthy())
   held.finish(Response.json({ itemId: 'i3', result: 'wrong' }))
   await waitFor(() => expect(calls(ANSWERS)).toHaveLength(2))
-  await waitFor(() => expect(screen.queryByText('Sending…')).toBeNull())
+  await waitFor(() => expect(screen.queryByText('Checking…')).toBeNull())
   expect(within(resultBlock(form)).getByText('Hi')).toBeTruthy()
 
   // then the live region holds only the result word, no verdict and no comment

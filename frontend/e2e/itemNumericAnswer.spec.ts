@@ -141,7 +141,7 @@ const inputs = (page: Page) => form(page).getByRole('textbox')
 const field = (page: Page, number: number) => inputs(page).nth(number - 1)
 const sendButton = (page: Page, lang: Lang = 'en') =>
   form(page).getByRole('button', {
-    name: copy(lang).studentLesson.send,
+    name: copy(lang).studentLesson.check,
     exact: true,
   })
 // The result line of the item ("Not correct"), not the hidden words of the rows.
@@ -161,16 +161,27 @@ const messageOf = async (page: Page, input: Locator) => {
   return page.locator(`[id="${id}"]`)
 }
 
-async function openLesson(page: Page, seeded: Seeded, lang: Lang = 'en') {
+// `right`: the stored answer is right, so there is no "Check".
+async function openLesson(
+  page: Page,
+  seeded: Seeded,
+  lang: Lang = 'en',
+  right = false,
+) {
   await page.goto(lessonUrl(seeded))
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
     seeded.lessons[0].title,
   )
-  await expect(sendButton(page, lang)).toBeVisible()
+  if (right) {
+    await expect(page.locator('form button[type="submit"]')).toHaveCount(0)
+    await expect(page.locator('form ol').first()).toBeVisible()
+  } else {
+    await expect(sendButton(page, lang)).toBeVisible()
+  }
   await settle(page)
 }
 
-// Presses Send the way a keyboard user does (Safari does not focus a button on a click).
+// Presses Check the way a keyboard user does (Safari does not focus a button on a click).
 async function send(page: Page, lang: Lang = 'en') {
   const button = sendButton(page, lang)
   await button.focus()
@@ -344,7 +355,7 @@ test('[web-item-numeric/R5-S5] Send sends the typed texts in the stored order, a
   await fillChecked(field(page, 2), ' -0,5 ')
   await fillChecked(field(page, 3), '4')
 
-  // when the student presses "Send"
+  // when the student presses "Check"
   await send(page)
 
   // then one PUT is sent with the texts exactly as typed, followed by one read of the answers
@@ -380,7 +391,7 @@ for (const lang of ['en', 'ru'] as const) {
     await fillChecked(field(page, 1), '58')
     await fillChecked(field(page, 3), 'abc')
 
-    // when the student presses "Send" with the keyboard
+    // when the student presses "Check" with the keyboard
     await sendButton(page, lang).focus()
     await page.keyboard.press('Space')
 
@@ -420,7 +431,7 @@ for (const lang of ['en', 'ru'] as const) {
       page.getByText(copy(lang).studentLesson.sendFailed),
     ).toHaveCount(0)
 
-    // when a number is typed into question 3 and "Send" is pressed again with question 2 empty
+    // when a number is typed into question 3 and "Check" is pressed again with question 2 empty
     await fillChecked(field(page, 3), '5')
     await expectUnmarked(field(page, 3))
     await send(page, lang)
@@ -447,7 +458,8 @@ test('[web-item-numeric/R5-S7] While busy every field is disabled, Send reads "S
   const bodies = sentBodies(page)
   await fillChecked(field(page, 1), '60')
   await fillChecked(field(page, 2), '-0,5')
-  await fillChecked(field(page, 3), '4')
+  // outside the tolerance, so the result is wrong and "Check" stays
+  await fillChecked(field(page, 3), '40')
   const idle = (await sendButton(page).boundingBox())!
   const opacity = await tokenOf(page, 'opacity', '--opacity-disabled')
   const border = await field(page, 1).evaluate(
@@ -469,8 +481,10 @@ test('[web-item-numeric/R5-S7] While busy every field is disabled, Send reads "S
     // the unit text keeps its full colour
     await expect(unit).toHaveCSS('opacity', '1')
     await expect(unit).toHaveCSS('color', unitColor)
-    // Send reads "Sending…" at its kept width
-    const sending = page.getByRole('button', { name: en.studentLesson.sending })
+    // Check reads "Checking…" at its kept width
+    const sending = page.getByRole('button', {
+      name: en.studentLesson.checking,
+    })
     await expect(sending).toBeDisabled()
     expect(Math.round((await sending.boundingBox())!.width)).toBe(
       Math.round(idle.width),
@@ -481,7 +495,7 @@ test('[web-item-numeric/R5-S7] While busy every field is disabled, Send reads "S
     await expect(block).toHaveCSS('opacity', '1')
   }
 
-  // when Send is pressed and a second submit is dispatched in code
+  // when Check is pressed and a second submit is dispatched in code
   const first = await hold(page, ANSWER_PUT, 'PUT')
   await send(page)
   await busy()
@@ -489,9 +503,9 @@ test('[web-item-numeric/R5-S7] While busy every field is disabled, Send reads "S
   first.release()
   await first.stop()
 
-  // then one PUT only was sent, the fields are enabled, focus is on Send, the texts stay
-  await expect(resultWord(page, en.studentLesson.result.correct)).toBeVisible()
-  expect(bodies).toEqual([{ answer: ['60', '-0,5', '4'] }])
+  // then one PUT only was sent, the fields are enabled, focus is on Check, the texts stay
+  await expect(resultWord(page, en.studentLesson.result.wrong)).toBeVisible()
+  expect(bodies).toEqual([{ answer: ['60', '-0,5', '40'] }])
   await expect(field(page, 1)).toBeEnabled()
   await expect(sendButton(page)).toBeFocused()
   await expect(field(page, 1)).toHaveValue('60')
@@ -529,7 +543,7 @@ test('[web-item-numeric/R5-S7] The stored answers fail to load, so the fields an
     await expect(field(page, number)).toBeDisabled()
   await expect(sendButton(page)).toBeDisabled()
   await expect(
-    page.getByRole('button', { name: en.studentLesson.sending }),
+    page.getByRole('button', { name: en.studentLesson.checking }),
   ).toHaveCount(0)
   await sendButton(page).click({ force: true })
   await settle(page)
@@ -556,7 +570,7 @@ for (const lang of ['en', 'ru'] as const) {
     await fillChecked(field(page, 2), '-0,5')
     await fillChecked(field(page, 3), wrapped)
 
-    // when the student presses "Send" and the 400 arrives
+    // when the student presses "Check" and the 400 arrives
     await send(page, lang)
 
     // then the request carried the U+FEFF text and only question 3 is marked with its message
@@ -672,7 +686,7 @@ for (const lang of ['en', 'ru'] as const) {
     })
     await putAnswer(page, seeded, ['59,5', '-0,5', '4'])
     if (lang === 'ru') await chooseLanguage(page, 'ru')
-    await openLesson(page, seeded, lang)
+    await openLesson(page, seeded, lang, true)
     const t = copy(lang)
 
     // when the result is read back
@@ -858,7 +872,7 @@ test('[web-item-numeric/R6-S4] After a result the fields stay editable and unmar
   await expect(form(page).getByText(ENTER_NUMBER('en'))).toHaveCount(0)
   expect(bodies).toEqual([])
 
-  // when "Send" is pressed with the PUT held
+  // when "Check" is pressed with the PUT held
   const held = await hold(page, ANSWER_PUT, 'PUT')
   await send(page)
 
@@ -1022,7 +1036,7 @@ for (const width of [360, 320]) {
         }
       }
 
-      // when "Send" is pressed
+      // when "Check" is pressed
       await sendButton(page, lang).focus()
       await page.keyboard.press('Space')
 
@@ -1129,7 +1143,7 @@ for (const width of [360, 320]) {
       const firstBox = (await first.boundingBox())!
       expect(firstBox.y + firstBox.height / 2).toBeLessThanOrEqual(bar.y)
 
-      // and Send is full width
+      // and Check is full width
       const button = sendButton(page, lang)
       await button.focus()
       await expect.poll(() => notHidden(button)).toBe(true)
@@ -1212,7 +1226,7 @@ for (const width of [360, 320]) {
       expect(Math.abs(labelBox.x - wordBox.x)).toBeLessThanOrEqual(1)
       await expectNoSideScroll(page, `${width} ${lang}`)
 
-      // and Send is full width
+      // and Check is full width
       expect((await sendButton(page, lang).boundingBox())!.width).toBeCloseTo(
         (await form(page).boundingBox())!.width,
         0,

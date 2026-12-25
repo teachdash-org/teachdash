@@ -180,7 +180,7 @@ test('a save stays unsaved until the 200, then the sent value is the saved one',
   const request = deferred<SentAnswer>()
   const frame = setup({ send: () => request.promise })
   type('car')
-  await press('Send')
+  await press('Check')
   expect(frame.unsaved()).toBe(true)
   expect(frame.onSaved).not.toHaveBeenCalled()
   await act(async () => request.resolve(sent))
@@ -195,7 +195,7 @@ test('a save stays unsaved until the 200, then the sent value is the saved one',
 test('a 200 counts as saved when the re-read after it fails', async () => {
   const frame = setup({ reread: () => Promise.reject(new Error('offline')) })
   type('car')
-  await press('Send')
+  await press('Check')
   expect(frame.unsaved()).toBe(false)
   expect(frame.onSaved).toHaveBeenCalledWith('i1', sent)
 })
@@ -206,7 +206,7 @@ test('a failed save stays unsaved', async () => {
       Promise.reject(new ApiError({ message: 'failed', status: 500 })),
   })
   type('car')
-  await press('Send')
+  await press('Check')
   expect(frame.unsaved()).toBe(true)
   expect(frame.onSaved).not.toHaveBeenCalled()
 })
@@ -313,11 +313,11 @@ test('`readOnly` locks the item, and `hideLockLine` drops the locked line', () =
   const line = 'This item is in homework you sent'
   const frame = setup({ readOnly: true })
   expect(gap().disabled).toBe(true)
-  expect(screen.queryByRole('button', { name: 'Send' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Check' })).toBeNull()
   expect(screen.getByText(line, { exact: false })).toBeTruthy()
   frame.update({ hideLockLine: true })
   expect(screen.queryByText(line, { exact: false })).toBeNull()
-  expect(screen.queryByRole('button', { name: 'Send' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Check' })).toBeNull()
 })
 
 test('the submit button takes the label, busy label and variant of the page', async () => {
@@ -355,12 +355,12 @@ test.each([
   ],
 ] as const)('the page words its own %s message', async (key, failure) => {
   setup({ messages, send: () => Promise.reject(failure) })
-  await press('Send')
+  await press('Check')
   expect(screen.getByText(messages[key])).toBeTruthy()
 })
 
 test('the page words its own message for a result that did not load', async () => {
   setup({ messages, reread: () => Promise.reject(new Error('offline')) })
-  await press('Send')
+  await press('Check')
   expect(screen.getByText(messages.resultLoadFailed)).toBeTruthy()
 })
