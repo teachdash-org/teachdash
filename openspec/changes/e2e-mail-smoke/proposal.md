@@ -44,6 +44,10 @@ Decided by the change-orchestrator in the unattended run.
 9. Run 2 is out of date after a later change to the job, the override, the Playwright config, the specs or helpers, or `frontend/Dockerfile.dockerignore`, and also `frontend/tsconfig.node.json`, because the web image build reads it too. A merge of `main` without a hand edit does not make it out of date; a hand-edited merge that touches these files does.
 10. `ci-ok` is not part of the proofs of the two manual runs; they need only the finished `e2e-mail` job.
 
+### In the code phase
+
+11. Decided by the main agent on the engineer's delegation (2026-12-26): the host has no JDK, so `scripts/full-build` could not run its backend step. Vitest, checks and coverage of task 3.1 passed locally on 16d80711a; the backend half is the PR CI run 51854881771 on the same head (`backend (1)`-`(4)`, `format` and `ci-ok` pass). The branch has no diff under `backend/` at that head. Deviation from `openspec/workflow.md` "Test runs", under "Engineer must look". Undo: rerun `scripts/full-build` once a JDK is installed.
+
 ## Research
 
 - A, CI gating. Conclusion: a small job `e2e-mail` in the `needs` of `ci-ok` and `main-red`, with a test step not named `Run Playwright` and no `test-report-*` artifact, needs no change in `scripts/flow/`. Running it on pull requests was recommended by the research; the engineer chose `main` only (answer 1).

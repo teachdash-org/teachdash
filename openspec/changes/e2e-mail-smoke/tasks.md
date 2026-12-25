@@ -16,7 +16,7 @@
 
 ## 3. Full build
 
-- [ ] 3.1 `scripts/full-build`, once, on the complete code, committed. Proof: it passes; its result is in the PR block "Proofs".
+- [x] 3.1 `scripts/full-build`, once, on the complete code, committed. Proof: it passes; its result is in the PR block "Proofs". The backend half is the PR CI run on the same head (Clarifications 11).
 
 ## 4. Red and green proof
 
