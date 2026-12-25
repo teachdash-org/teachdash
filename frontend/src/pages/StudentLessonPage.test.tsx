@@ -1632,7 +1632,7 @@ test('[web-student-content/R4-S9] The re-read fails after a 200: the result alon
       if (reads === 2) return failing()
       return held.promise as unknown as Response
     },
-    [PUT_I3]: () => Response.json({ itemId: 'i3', result: 'correct' }),
+    [PUT_I3]: () => Response.json({ itemId: 'i3', result: 'wrong' }),
   })
   open()
   await ready()
@@ -1643,12 +1643,11 @@ test('[web-student-content/R4-S9] The re-read fails after a 200: the result alon
   // then the item result of the PUT stands alone with the text and a secondary Try again
   const text = await screen.findByText(en.studentLesson.resultLoadFailed)
   expect(text.closest('[role="alert"]')).toBeTruthy()
-  expect(screen.getByText(en.studentLesson.result.correct)).toBeTruthy()
+  expect(screen.getByText(en.studentLesson.result.wrong)).toBeTruthy()
   expect(
     screen.queryByRole('list', { name: en.items.gapFill.result.perGap }),
   ).toBeNull()
-  const form = text.closest('form')!
-  expect(within(form).queryByRole('button', { name: 'Check' })).toBeNull()
+  expect(sendOfSecond().disabled).toBe(false)
   expect(screen.queryByText(en.studentLesson.checking)).toBeNull()
 
   // and a pending retry keeps label and focus, is aria-disabled and sends nothing twice
@@ -1676,6 +1675,39 @@ test('[web-student-content/R4-S9] The re-read fails after a 200: the result alon
   expect(screen.queryByText(en.studentLesson.resultLoadFailed)).toBeNull()
   expect(document.activeElement).toBe(sendOfSecond())
   expect(sendOfSecond().disabled).toBe(false)
+})
+
+test('[web-student-content/R4-S9] A right answer to a changed item loses Check though the re-read fails', async () => {
+  // given a changed item, a `correct` PUT and a failing re-read
+  let reads = 0
+  backend(lesson, {
+    [ANSWERS]: () => {
+      reads += 1
+      return reads === 1
+        ? Response.json([
+            entryOf('i3', { itemChanged: true, answer: ['a', 'b'] }),
+          ])
+        : failing()
+    },
+    [PUT_I3]: () => Response.json({ itemId: 'i3', result: 'correct' }),
+  })
+  open()
+  await ready()
+  const form = sendOfSecond().closest('form')!
+
+  // when
+  fireEvent.click(sendOfSecond())
+  await screen.findByText(en.studentLesson.resultLoadFailed)
+
+  // then the partial result counts as not changed: no button
+  expect(within(form).queryByRole('button', { name: 'Check' })).toBeNull()
+
+  // and an edit brings the button and the previous-answer line
+  fireEvent.change(within(form).getAllByRole('textbox')[0], {
+    target: { value: 'c' },
+  })
+  expect(within(form).getByRole('button', { name: 'Check' })).toBeTruthy()
+  expect(within(form).getByText(en.studentLesson.previousResult)).toBeTruthy()
 })
 
 test('[web-student-content/R4-S9] A failed retry keeps the text and focus; a 404 retry is not available', async () => {
@@ -4311,7 +4343,7 @@ test('[web-student-content/R6-S4] The comment shows for every result and when th
   expect(within(d).queryByRole('list')).toBeNull()
 
   // and the unknown result: no result line and no verdict line, the box last
-  expect(e.querySelector(':scope > p')).toBeNull()
+  expect(e.querySelector(':scope > [tabindex="-1"]')?.innerHTML).toBe('')
   expect(e.textContent).not.toContain('Checked by your teacher')
   expect(e.lastElementChild?.textContent).toBe(
     'Comment from your teacherWell done',

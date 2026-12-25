@@ -943,13 +943,20 @@ test('[web-student-content/R4-S7] A mouse click on Send returns focus to Send af
 }) => {
   const { seed, itemId } = await stubbed(page, playwright, baseURL)
   await openLesson(page, seed)
-  await page.route(ANSWER_PUT, (route) => route.fulfill(okPut(itemId)))
+  await page.route(ANSWER_PUT, (route) => route.fulfill(okPut(itemId, 'wrong')))
   await page.route(ANSWERS, (route) =>
-    route.fulfill({ json: [entry(itemId, { result: 'correct' })] }),
+    route.fulfill({
+      json: [
+        entry(itemId, {
+          answer: ['kitty', 'dog', 'mat'],
+          acceptedAnswers: [['kitty'], ['cow'], ['mat']],
+        }),
+      ],
+    }),
   )
   await typeAnswer(page)
   await clickSendLikeSafari(page)
-  await expect(resultWord(page, en.studentLesson.result.correct)).toBeVisible()
+  await expect(resultWord(page, en.studentLesson.result.wrong)).toBeVisible()
   await expect(sendButton(page)).toBeFocused()
 })
 

@@ -154,6 +154,7 @@ valid for this change only; on a conflict `design-code.md` wins
 5. Crop: the focus ring on the result line after a keyboard check.
 6. Crop "before": today's right result with "Send", and today's edited answer over "Not correct": the look changes.
 7. Crop: a partial `correct` (stubbed `PUT` 200 and a failed re-read): the result word, the "could not be loaded" text, "Try again", no submit button.
+8. Crop: busy "Checking…" above the old result block with its previous-answer line.
 
 ## Risks / Trade-offs
 
