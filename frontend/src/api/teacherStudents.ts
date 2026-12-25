@@ -76,44 +76,49 @@ export async function listStudents(signal?: AbortSignal): Promise<Student[]> {
   return fetchAllPages('teacher/students', toStudent, signal)
 }
 
-function optionalString(body: unknown, key: string): string | undefined {
+// A usable value is a non-empty string; a number, `null` or an object counts as absent.
+function usableString(body: unknown, key: string): string | undefined {
   const value =
     typeof body === 'object' && body !== null
       ? (body as Record<string, unknown>)[key]
       : undefined
-  return typeof value === 'string' ? value : undefined
+  return typeof value === 'string' && value !== '' ? value : undefined
 }
 
-// The link is in the body in `response` mail mode; in `smtp` mode the backend
-// mails it and answers `mailedTo` instead. Neither is a real error.
-function readLink(body: unknown, linkKey: string): string | undefined {
-  const link = optionalString(body, linkKey)
+// What a link request answers: a link to show, or (smtp mail mode) the address the backend
+// mailed it to. A usable link wins over `mailedTo`; with neither the answer is an error.
+export type LinkAnswer = { link: string } | { mailedTo: string }
+
+function readLink(body: unknown, linkKey: string): LinkAnswer {
+  const link = usableString(body, linkKey)
   if (link !== undefined) {
-    return link
+    return { link }
   }
-  if (optionalString(body, 'mailedTo') === undefined) {
+  const mailedTo = usableString(body, 'mailedTo')
+  if (mailedTo === undefined) {
     throw new Error(`Response has no ${linkKey}`)
   }
-  return undefined
+  return { mailedTo }
 }
 
-// Returns the student's id and the set-password link, if the backend sent one.
+// Returns the student's id and the set-password link or the address it was mailed to.
 export async function addStudent(
   student: NewStudent,
-): Promise<{ id: string; link?: string }> {
+): Promise<{ id: string; link?: string; mailedTo?: string }> {
   const response = await apiRequest('teacher/students', {
     method: 'POST',
     body: student,
   })
   const body = await readJson(response)
-  return {
-    id: requireString(body, 'id'),
-    link: readLink(body, 'setPasswordLink'),
-  }
+  const id = requireString(body, 'id')
+  const answer = readLink(body, 'setPasswordLink')
+  return 'link' in answer
+    ? { id, link: answer.link }
+    : { id, mailedTo: answer.mailedTo }
 }
 
-// The link, or undefined when the backend mailed it.
-export async function issueResetLink(id: string): Promise<string | undefined> {
+// The link, or the address the backend mailed it to.
+export async function issueResetLink(id: string): Promise<LinkAnswer> {
   const response = await apiRequest(
     `teacher/students/${encodeURIComponent(id)}/reset-link`,
     { method: 'POST' },

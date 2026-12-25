@@ -74,7 +74,7 @@ student's dictionary, in English and Russian, on desktop and phones, and by keyb
 
 ### Requirement: R2 Add a student
 
-"Add student" SHALL open a modal dialog with name, email, time zone (the browser's zone preselected) and a required native language select, empty at first, with a hint under it. Nothing SHALL be sent until a language is chosen. On success the dialog SHALL close, the new student SHALL be first with a "Just added" badge and the link SHALL be shown (R3). On failure it SHALL stay open with the values; 409 `EMAIL_TAKEN`, `ALREADY_ENROLLED` and `STUDENT_EXISTS` each show their own banner.
+"Add student" SHALL open a modal dialog with name, email, time zone (the browser's zone preselected) and a required native language select, empty at first, with a hint. Nothing SHALL be sent until a language is chosen. On success the dialog SHALL close, the new student SHALL be first with a "Just added" badge and the link (R3) or notice (R6) SHALL be shown. On failure it SHALL stay open with the values; 409 `EMAIL_TAKEN`, `ALREADY_ENROLLED` and `STUDENT_EXISTS` each show their own banner.
 
 #### Scenario: web-teacher-students/R2-S1 The teacher adds a student
 - **GIVEN** a logged-in teacher on `/teacher/students`
@@ -140,7 +140,7 @@ student's dictionary, in English and Russian, on desktop and phones, and by keyb
 
 ### Requirement: R3 Password link
 
-Each student row SHALL have a quiet "Password reset link" action, for students with or without a password, whose accessible name includes the student's name and which requests a link once. A link, from this action or from adding a student, SHALL be shown once as plain text in a full-span row after its student, with Copy, Close and a role-neutral note. Only one link SHALL be shown; Close SHALL restore focus to the issuing action or "Add student".
+Each student row SHALL have a quiet "Password reset link" action, for students with or without a password, whose accessible name includes the student's name and which requests a link once. A link, from this action or from adding a student, SHALL be shown once as plain text in a full-span row after its student, with Copy, Close and a role-neutral note. Only one link or notice (R6) SHALL be shown; Close SHALL restore focus to the issuing action or "Add student".
 
 #### Scenario: web-teacher-students/R3-S1 The row action names the student
 - **GIVEN** students "Anna Smith" and "Boris Ivanov" in the list
@@ -424,3 +424,169 @@ Each student row SHALL have a "Dictionary" link to `/teacher/students/{studentId
 - **GIVEN** a student with a long name, homework count links and a 40-character email
 - **WHEN** `/teacher/students` is shown 360 CSS px wide in `en` and `ru`
 - **THEN** all three actions are visible with icon and word, wrapping when needed, and the page has no horizontal scroll
+
+### Requirement: R6 Mailed-link notice
+
+An answer with `mailedTo` and no usable link, to "Add student" or "Password reset link", SHALL show a notice in the place of the R3 link box: the link is on its way to the address and works once within 7 days, with "Send again" and "Close". Send again SHALL repeat the reset-link request and keep one notice; its failures SHALL show inside it. Close SHALL restore focus as R3. A usable link SHALL win over `mailedTo`. 429 and 422 `EMAIL_NOT_DELIVERABLE` SHALL show their translated message.
+
+#### Scenario: web-teacher-students/R6-S1 The notice says where the link went
+- **GIVEN** a mail-mode answer `{mailedTo: "anna@example.com"}` to "Add student" and to a row's "Password reset link" (R6-S2, R6-S3), in `en` and in a second run in `ru`
+- **WHEN** the notice is shown
+- **THEN** it reads "A link is on its way to anna@example.com. It works once within 7 days and replaces any earlier link."; in `ru` «Ссылка отправляется на anna@example.com. Она действует один раз в течение 7 дней и заменяет любую предыдущую ссылку.», with a non-breaking space in «в течение 7 дней»
+- **AND** it has the buttons "Send again" («Отправить ещё раз») and "Close" («Закрыть»), both secondary and neither primary, and no link text, no link field, no "Copy" and no note of R3-S3
+- **AND** it is a box of the same look and width as the R3 link box, and its text comes from the translation resources
+
+#### Scenario: web-teacher-students/R6-S2 The notice after Add student
+- **GIVEN** `POST /api/teacher/students` is answered 201 `{id, mailedTo: "anna@example.com"}` and the list that follows holds the new student
+- **WHEN** the teacher submits the "Add student" dialog
+- **THEN** the dialog closes, the new student is the first row with the "Just added" badge and the notice is shown in a full-span row immediately after that row, with the "Just added" badge kept (R2-S10)
+- **AND** focus is on the "Add student" button and the notice takes no focus
+- **AND** Tab from "Add student" reaches the new student's "Password reset link", then its "Remove", then "Send again", then "Close"
+- **AND** while the list reload is still running the notice is shown above the list and moves into the row when the list answers (R6-S18)
+
+#### Scenario: web-teacher-students/R6-S3 The notice after Password reset link
+- **GIVEN** the list holds "Anna Smith", "Boris Ivanov" and "Carol White", and `POST /api/teacher/students/{id}/reset-link` is answered 202 `{mailedTo: "boris@example.com"}`
+- **WHEN** the teacher presses the row action of "Boris Ivanov"
+- **THEN** exactly one request is sent and the notice is shown in a full-span row immediately after his row, without a "Just added" badge
+- **AND** while the request runs his button shows its busy label (`students.resetLink.busy`) with `aria-busy="true"` and every row action is disabled, as in R3-S2
+- **AND** after the notice appears focus is still on his "Password reset link" button, and Tab reaches his "Remove", then "Send again", then "Close"
+- **AND** while any row action runs, the "Send again" of a notice shown for another student (Anna) is natively disabled and becomes enabled when the request ends, and "Add student" and "Join link" stay enabled
+
+#### Scenario: web-teacher-students/R6-S4 Closing the notice of a row action
+- **GIVEN** the notice of a "Password reset link" press is shown and its row action is still available
+- **WHEN** the teacher presses "Close"
+- **THEN** the notice is gone and focus returns to the issuing "Password reset link" button
+- **AND** when the issuing action is absent or disabled, focus goes to "Add student"
+- **AND** the address and the text of the notice are on the page nowhere else and in neither `localStorage` nor `sessionStorage`, and the announcement of R6-S20 is cleared
+
+#### Scenario: web-teacher-students/R6-S5 Closing the notice of Add student
+- **GIVEN** the notice of an added student is shown
+- **WHEN** the teacher presses "Close"
+- **THEN** the notice is gone, the new student's row stays with its "Just added" badge and focus goes to "Add student"
+- **AND** the address and the text of the notice are on the page nowhere else and in neither `localStorage` nor `sessionStorage`
+
+#### Scenario: web-teacher-students/R6-S6 A new notice or link replaces the old one
+- **GIVEN** the notice for "Anna Smith" is shown after her row
+- **WHEN** the teacher presses the row action of "Boris Ivanov" and gets a notice, and in a second run gets a link
+- **THEN** the notice or link for "Boris Ivanov" is shown after his row and nothing is left after "Anna Smith"
+- **AND** only one box (notice or link) is on the page at any time
+- **AND** a notice for the same student answered by her own row action is shown once, in the same place
+
+#### Scenario: web-teacher-students/R6-S7 A notice replaces a link box
+- **GIVEN** the link box of "Anna Smith" is shown after her row, and the row action of "Boris Ivanov" is answered 202 `{mailedTo}`
+- **WHEN** the teacher presses it
+- **THEN** the link box is gone, the notice for "Boris Ivanov" is shown after his row, and focus stays on the pressed "Password reset link" button
+- **AND** the copy status of the old link box is not carried over
+
+#### Scenario: web-teacher-students/R6-S8 A link box replaces a notice
+- **GIVEN** the notice for "Anna Smith" is shown after her row, and the row action of "Boris Ivanov" is answered with a link, and in a second run her own row action is answered with a link
+- **WHEN** the teacher presses that row action
+- **THEN** the notice is gone and the R3 link box is shown after the pressed student's row, with its note, Copy and Close
+- **AND** focus stays on the pressed "Password reset link" button, and the announcement of R6-S20 is cleared
+
+#### Scenario: web-teacher-students/R6-S9 Send again repeats the reset-link request
+- **GIVEN** the notice for "Anna Smith" is shown and the reset-link request is held
+- **WHEN** the teacher presses "Send again", then presses it again
+- **THEN** exactly one reset-link request for her is sent, the same call as her row action (R3), and no other endpoint
+- **AND** while it runs "Send again" is natively disabled, has `aria-busy="true"` and reads "Sending…" («Отправка…»), its width does not change, it shows no spinner, "Close" stays enabled, and every row action, her "Password reset link" and every "Remove" included, is disabled and keeps its own label
+- **AND** her "Password reset link" does not show its busy label, and the list's own `aria-busy` while it reloads is not affected
+- **AND** after the answer the list loads again, as after any link press
+
+#### Scenario: web-teacher-students/R6-S10 A successful resend keeps one notice and says so
+- **GIVEN** the notice for "Anna Smith" is shown with focus on "Send again"
+- **WHEN** the request is answered 202 `{mailedTo}`, and then, in a second press, again
+- **THEN** one notice is shown, the same element, with the status "The link was sent again." («Ссылка отправлена ещё раз.») below the buttons, shown and announced again after the second press (the text is cleared and set again)
+- **AND** "Send again" is enabled again and has focus, unless the teacher moved focus to another control while the request ran, which then keeps it
+- **AND** an error banner from an earlier failure is gone
+
+#### Scenario: web-teacher-students/R6-S11 A rate-limited resend
+- **GIVEN** the notice is shown and the backend answers the resend request 429 `RATE_LIMITED`
+- **WHEN** the teacher presses "Send again"
+- **THEN** the translated rate-limit message ("Too many requests. Try again in a few minutes.") is shown as an alert inside the notice, below the buttons, with no "Try again" button, and the page's alert place above the list stays empty
+- **AND** "Send again" and "Close" are enabled and focus is on "Send again"
+- **AND** the notice is still shown, and pressing "Send again" again sends a new request and clears the alert
+
+#### Scenario: web-teacher-students/R6-S12 Another resend error has Try again
+- **GIVEN** the notice is shown and the resend request fails with 500 `INTERNAL_ERROR`, and in a second run with a network failure
+- **WHEN** the teacher presses "Send again"
+- **THEN** a translated error banner (an alert) with a "Try again" button is shown inside the notice, below the buttons, the notice stays and the page's alert place above the list stays empty
+- **AND** pressing "Try again" repeats the resend; while it runs the button is `aria-disabled="true"`, not natively disabled, keeps focus and ignores presses
+- **AND** after a successful retry the banner and "Try again" are gone, the success status of R6-S10 is shown and focus is on "Send again"
+
+#### Scenario: web-teacher-students/R6-S13 A resend to a removed or deactivated student offers no retry
+- **GIVEN** the notice for "Anna Smith" is shown and the resend request is answered 404 `NOT_FOUND`, and in a second run 409 `TARGET_ACCOUNT_DEACTIVATED`
+- **WHEN** the teacher presses "Send again"
+- **THEN** the translated error of that code is shown as an alert inside the notice, below the buttons, with no "Try again" button, and "Send again" is removed, so only "Close" remains
+- **AND** the list loads again, and focus is on "Close"
+- **AND** when the reload no longer lists the student (and likewise when another session removed her and the reload of R6-S9 drops her row), the notice with its final error stays, above the list, with "Close" only, and focus stays on "Close"
+
+#### Scenario: web-teacher-students/R6-S14 A resend answered with a link
+- **GIVEN** the notice for "Anna Smith" is shown and the resend request is answered 201 `{link}` with a usable link
+- **WHEN** the teacher presses "Send again"
+- **THEN** the notice is replaced by the R3 link box for her (the link wins, R6-S22), with no "sent again" line
+- **AND** the link field takes focus once, when the box first appears, if focus was in the notice or on `<body>` when the answer arrived, and when the teacher had moved focus to another control meanwhile, that control keeps it
+- **AND** the announcement of R6-S20 is cleared
+
+#### Scenario: web-teacher-students/R6-S15 A resend answer of another shape
+- **GIVEN** the notice for "Anna Smith" is shown and the resend request is answered 202 with neither a usable link nor a usable `mailedTo`, and in a second run with a body that is not JSON
+- **WHEN** the teacher presses "Send again"
+- **THEN** the translated generic error is shown as an alert inside the notice with "Try again", and "Send again" and "Close" stay
+- **AND** the page's alert place above the list stays empty
+
+#### Scenario: web-teacher-students/R6-S16 A resend answered after the notice is gone is ignored
+- **GIVEN** the teacher pressed "Send again" for Anna and the request is held, then in separate runs pressed "Close" (still enabled), or added a student whose answer brought a link or a notice of its own that replaced hers (the row actions are disabled meanwhile, R6-S9)
+- **WHEN** the held request answers 202, in further runs 429, a failure, or 201 with a link
+- **THEN** Anna's notice does not come back, no message and no alert is shown, nothing replaces what is shown now, and focus stays where it was
+- **AND** after "Close" focus is on "Add student" (the issuer is disabled while the resend runs), and after the late answer it still is
+- **AND** the list still loads again
+
+#### Scenario: web-teacher-students/R6-S17 Removing the student closes the notice
+- **GIVEN** the notice for "Anna Smith" is shown after her row, in a second run it is the notice of a student just added, and in a third run the notice is for "Boris Ivanov"
+- **WHEN** the teacher removes "Anna Smith" (in the second run, the added student) and confirms
+- **THEN** in the first two runs the notice is gone and its announcement is cleared, and in the third run the notice of "Boris Ivanov" stays after his row
+- **AND** focus follows R5-S5 and never rests on `<body>`
+
+#### Scenario: web-teacher-students/R6-S18 The notice stays when the list fails to reload
+- **GIVEN** the add request succeeds with `{id, mailedTo}`, loading the list again fails, "Send again" is pressed and its request is held, and in further runs the notice shows an error with "Try again" or the "sent again" line, with focus on "Send again"
+- **WHEN** loading the list again fails, and then the teacher presses the list's "Try again" and the list loads
+- **THEN** the notice is shown above the list with the student's name still known, together with the list's error and its "Try again" (as R3-S8), and after the successful retry it moves into the new student's row
+- **AND** the busy state, the error, the "sent again" line and focus on "Send again" are kept, the notice is not remounted, and the answer of the held request lands in the notice
+
+#### Scenario: web-teacher-students/R6-S19 The join-link panel and the notice do not disturb each other
+- **GIVEN** the join-link panel shows a link (R4) and the notice of a "Password reset link" press is shown
+- **WHEN** the teacher uses either of them, then closes the panel, and in another run presses "Close" of the notice
+- **THEN** each keeps its own content, "Close" of the notice returns focus to its issuing action (R6-S4) and not to "Join link", and the one-time note of R3-S3 is shown nowhere in the notice or the panel
+- **AND** closing the panel does not close the notice
+
+#### Scenario: web-teacher-students/R6-S20 The notice is announced once
+- **GIVEN** the page has loaded, and a status region for the notice exists at page level, rendered with the page and outside the notice, before any notice is shown
+- **WHEN** a mail-mode answer shows the notice
+- **THEN** that region gains "A link is on its way to anna@example.com." («Ссылка отправляется на anna@example.com.»), once, and the visible sentence of the notice is not a live region
+- **AND** the removal message of R5, a failed list load and the page's alert place do not clear or repeat it
+- **AND** pressing "Close" clears the region's text, and a second notice with the same text (the same row action pressed again) is announced again, because the text is cleared and set again
+
+#### Scenario: web-teacher-students/R6-S21 The notice fits a phone
+- **GIVEN** the 360 CSS px phone project, in `en` and in `ru`, the notice shown with an email of 200 characters, then in the states of Send again busy, sent again, 429, a generic error with "Try again" and the final error of R6-S13
+- **WHEN** the page is measured
+- **THEN** there is no horizontal scroll, the box fits the row's width, the email wraps and no text is cut
+- **AND** the buttons and the banners do not touch the box edge or each other, and wrap onto a second line when the label is long
+
+#### Scenario: web-teacher-students/R6-S22 A link wins over mailedTo, and neither is still an error
+- **GIVEN** an answer to "Add student" or a row action with both a usable link and `mailedTo`, and in a second run an answer with neither
+- **WHEN** the teacher acts
+- **THEN** with both, the link is shown as R3 and no notice appears
+- **AND** with neither, the generic error is shown as before: in the dialog for "Add student" (R2-S8) and as the page alert for a row action (R3-S7), and no notice appears
+- **AND** a usable link and a usable `mailedTo` are non-empty strings; in further runs the link or `mailedTo` is an empty string, a number, `null` or an object, and counts as absent, so with `mailedTo` usable and no usable link the notice is shown and with neither the generic error is shown
+
+#### Scenario: web-teacher-students/R6-S23 Rate limit on the first action
+- **GIVEN** `POST /api/teacher/students` is answered 429 `RATE_LIMITED`, and in a second run the reset-link request of a row action is
+- **WHEN** the teacher submits the dialog, and presses the row action
+- **THEN** the dialog stays open with the entered values and an alert banner "Too many requests. Try again in a few minutes." above its buttons, and in the second run the same message is shown as an alert above the list (R3-S7 place), the list is not hidden and no notice is shown
+- **AND** the message is the translated `errors.RATE_LIMITED` in `en` and in `ru`
+
+#### Scenario: web-teacher-students/R6-S24 An address that cannot receive mail
+- **GIVEN** `POST /api/teacher/students`, the reset-link request of a row action and the resend request of a notice are answered, in separate runs, 422 `EMAIL_NOT_DELIVERABLE`
+- **WHEN** the teacher submits the dialog, presses the row action, and presses "Send again"
+- **THEN** the dialog stays open with the entered values and an alert banner above its buttons, the row action shows the alert above the list, and the resend shows the alert inside the notice with "Try again"
+- **AND** the text in each is "A link cannot be sent to this email address. Check that the address is correct." and in `ru` «На этот адрес электронной почты нельзя отправить ссылку. Проверьте, что адрес указан верно.»
+- **AND** the key `errors.EMAIL_NOT_DELIVERABLE` exists in `en.json` and `ru.json`

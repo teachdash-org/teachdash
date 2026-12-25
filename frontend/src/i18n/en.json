@@ -22,6 +22,7 @@
     "LINK_CONFLICT": "This link cannot be used right now. Please try again or ask for a new link.",
     "LINK_INVALID": "This link is not valid or has expired. Please ask for a new one.",
     "RATE_LIMITED": "Too many requests. Try again in a few minutes.",
+    "EMAIL_NOT_DELIVERABLE": "A link cannot be sent to this email address. Check that the address is correct.",
     "ACCOUNT_DEACTIVATED": "This account is deactivated.",
     "WRONG_PASSWORD": "The password is incorrect.",
     "INVALID_CREDENTIALS": "The email and password do not match.",
