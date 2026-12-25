@@ -24,17 +24,17 @@ Frontend only: no "Failing tests" section and no test review. Tests and code are
 
 ## 3. Students page wiring (R8, R6)
 
-- [ ] 3.1 In `frontend/src/pages/StudentsPage.tsx` pass "Wrong address?" in the notice's `actions`, disabled with `busyId !== undefined` (R6-S25, R6-S26); open the dialog with the opener and the "Add student" fallback; `send` runs under `busyRef` with a new `busyAction: 'correct'`.
-- [ ] 3.2 On success clear the dialog state first, then place the new box through `place()` with the old issuer and a one-shot focus flag, update the row's email locally, reload (R8-S4, R8-S5); 404 through the `onRemoved(student, true)` path (R8-S11).
-- [ ] 3.3 Page tests in `StudentsPage.test.tsx` for R6-S1 to S3, R6-S13, R6-S25, R6-S26 and R8-S1 to R8-S12; change the two Tab-order tests (about lines 2525, 2612; proposal decision 15).
+- [x] 3.1 In `frontend/src/pages/StudentsPage.tsx` pass "Wrong address?" in the notice's `actions`, disabled with `busyId !== undefined` (R6-S25, R6-S26); open the dialog with the opener and the "Add student" fallback; `send` runs under `busyRef` with a new `busyAction: 'correct'`.
+- [x] 3.2 On success clear the dialog state first, then place the new box through `place()` with the old issuer and a one-shot focus flag, update the row's email locally, reload (R8-S4, R8-S5); 404 through the `onRemoved(student, true)` path (R8-S11).
+- [x] 3.3 Page tests in `StudentsPage.test.tsx` for R6-S1 to S3, R6-S13, R6-S25, R6-S26 and R8-S1 to R8-S12; change the two Tab-order tests (about lines 2525, 2612; proposal decision 15).
 
 ## 4. End to end
 
-- [ ] 4.1 Playwright in `frontend/e2e/adminTeachers.spec.ts` and `frontend/e2e/students.spec.ts` with `page.route` mocks for R12-S1 to R12-S15, R8-S17 to R8-S19, R8-S1 to R8-S14 of the students page and R6-S25 to S27 (focus, busy, each error, 404, 360 px in `en` and `ru` for R8-S19, R12-S14, R6-S27 and R8-S13); change the Tab list in `students.spec.ts` (about line 853). Targeted runs of the two specs with `--workers=2` on `desktop-chromium`, and on the phone projects for the 360 px scenarios.
+- [x] 4.1 Playwright in `frontend/e2e/adminTeachers.spec.ts` and `frontend/e2e/students.spec.ts` with `page.route` mocks for R12-S1 to R12-S15, R8-S17 to R8-S19, R8-S1 to R8-S14 of the students page and R6-S25 to S27 (focus, busy, each error, 404, 360 px in `en` and `ru` for R8-S19, R12-S14, R6-S27 and R8-S13); change the Tab list in `students.spec.ts` (about line 853). Targeted runs of the two specs with `--workers=2` on `desktop-chromium`, and on the phone projects for the 360 px scenarios.
 
 ## 5. Checks
 
-- [ ] 5.1 Run lint, format check, the design-token check, `VITEST_MAX_WORKERS=4` unit tests of the changed files and `scripts/check-scenario-coverage.sh`.
+- [x] 5.1 Run lint, format check, the design-token check, `VITEST_MAX_WORKERS=4` unit tests of the changed files and `scripts/check-scenario-coverage.sh`.
 - [ ] 5.2 Merge `origin/main` (merge rule), then the full Vitest run through `lockf -k /tmp/teachdash-unit.lock` and the full 3-project Playwright run on `desktop-chromium`, `phone-chrome` and `phone-safari` through the test-runner with `lockf -k /tmp/teachdash-e2e.lock`.
 
 ## 6. Shots and live check
