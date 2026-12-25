@@ -107,7 +107,7 @@ Reused: `Choice` (as it is), `StatusBadge` (tone neutral, no icon, `wrapLabelOnN
 
 Lesson page, saved visible item (1280 and the phone editor view)
 - Primary: item title and form; secondary: preview; tertiary: the checkbox, one quiet line under the head.
-- `Choice` (reused), `--text-base`; gap above `--space-inline` (the head block's). Unticked: no badge, rows as today.
+- `Choice` (reused), `--text-base`; gap above `--space-inline` (the head block's). Unticked: no badge, but its line under the position line stays free, so the checkbox does not move when the badge comes or goes (D42); the item rows as today.
 
 Saved hidden item
 - Head: neutral text-only `StatusBadge` under the position line; checkbox ticked; muted note under "How students see it".
