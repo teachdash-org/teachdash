@@ -33,14 +33,16 @@ Every answer sends `Connection: close` and `Content-Type: application/json` (UTF
 
 ## Request path, in order
 
+The request line and headers must arrive within 10 s as a whole, counted from the accepted connection; otherwise the connection is closed with no answer and no console line.
+
 1. Method and path: any method on another path is 404, any method but POST on the path 405, unknown methods included.
 2. Key: `Authorization: Bearer <key>`, compared with `hmac.compare_digest` on bytes; otherwise 401. The body is not read before this.
 3. `Content-Type` `application/json` (parameters allowed), else 415. So a browser page needs a preflight, which is never answered with CORS headers.
 4. Length: a `Transfer-Encoding` header or no `Content-Length` 411; a value that is not digits only 400; above 8 MB 413.
-5. Body, which as a whole must arrive within 10 s (the socket timeout, also 10 s and in force from the first request line, is only per read): JSON of exactly the shape above, else 400. One system message with a string, one user message with a string or a non-empty list of `text` and `image_url` parts; exactly one token field, an integer (not `true` or `false`) from 1 to 32000; images only as `data:` URIs of `image/png`, `image/jpeg`, `image/gif` or `image/webp` with valid base64; no other field, so `stream: true` is 400; an http(s) address is 400 and nothing is fetched. `model` matches `[A-Za-z0-9][A-Za-z0-9._-]{0,99}`, so it cannot look like an option.
+5. Body, which as a whole must arrive within 10 s (the socket timeout, also 10 s, is only per read). `Expect: 100-continue` is answered only after steps 1 to 4. After a refusal that left the body unread the bridge reads and discards for up to 1 s, else a connection reset can lose the answer. The body: JSON of exactly the shape above, else 400. One system message with a string, one user message with a string or a non-empty list of `text` and `image_url` parts; exactly one token field, an integer (not `true` or `false`) from 1 to 32000; images only as `data:` URIs of `image/png`, `image/jpeg`, `image/gif` or `image/webp` with valid base64; no other field, so `stream: true` is 400; an http(s) address is 400 and nothing is fetched. `model` matches `[A-Za-z0-9][A-Za-z0-9._-]{0,99}`, so it cannot look like an option.
 6. Slot: one of `--parallel` places (default 3, 1 to 10), waiting at most 15 s, else 503 with `Retry-After`.
 7. Child: a fresh empty temp folder, the command below, one stdin line, stdin closed.
-8. Answer, one console line, temp folder removed, place freed.
+8. Temp folder removed and place freed, then the answer and one console line.
 
 ## Command and environment
 
@@ -74,11 +76,12 @@ Both depend on how Claude Code behaves, so `scripts/test-llm-bridge.py --install
 ## State of a call
 
 - Stream: one JSON object per line. Events may come before `init` (the real `claude` sends `system/ui_invalidate` first). The `init` event must have `tools` and `mcp_servers` present and empty, else stop the child (502, isolation); a result without a preceding good `init` is the same failure. A `tool_use` stop is the same failure.
+- A line or result that fails the call: before a good `init` the child is stopped at once. After one it gets 1 s to exit by itself, so that the exit code on the console is its own; its lines are still checked for isolation meanwhile, and no later line makes an answer.
 - `--include-partial-messages`: the first `message_delta` with `stop_reason` `max_tokens` (it carries the usage) stops the child; the answer is the cut answer.
 - `result`: test `is_error` (`subtype` stays `success` on errors). The answer is its text, the counts its `usage`. A success with no model message before it, or with a stop reason other than `end_turn` and `max_tokens` (and no other row of "Failures"), is 502 "unexpected end", not a full answer.
 - Deadline: 55 s from the end of the request body; the slot wait is part of it. Past it, stop the child, 504.
-- Disconnect: while waiting and while the child runs, the bridge watches the client socket; a closed client stops the child and frees the place, nothing is sent; the console line has status `-`.
-- Shutdown (INT, TERM, HUP): spawn, the registry of running children and reaping share one lock; once shutdown began nothing is spawned; every running child group is stopped; a caller still connected (running or waiting for a place) gets 503. The process exits after the handlers finished and removed their folders, waiting at most 5 s. The child is in its own group, so Ctrl-C reaches it only through this.
+- Disconnect: while waiting and while the child runs, the bridge watches the client socket; a closed client stops the child and frees the place, nothing is sent; the console line has status `-`. A client that only shuts its write side counts as closed; bytes after the body are read and discarded.
+- Shutdown (INT, TERM, HUP): spawn, the registry of running children and reaping share one lock; once shutdown began nothing is spawned; every running child group is stopped; a caller still connected (running or waiting for a place) gets 503, also when its call ends after the shutdown began. The process exits after the handlers finished and removed their folders, waiting at most 5 s. The child is in its own group, so Ctrl-C reaches it only through this.
 - Stopping, in every path, also after a normal result: signal the group before the leader is reaped, so the group id cannot belong to another process. SIGTERM to the group; read and discard stdout until it closes, at most 2 s; SIGKILL to the group; only then `wait()`. A group that is already gone is not an error: `ProcessLookupError`, and on macOS `PermissionError`, which `killpg` raises there when only an unreaped zombie is left (tried).
 
 ### Cut answer (O5)
@@ -91,6 +94,8 @@ The bridge reason is the text of the console line. "502" in the last column is `
 
 | Condition | Status | Console reason | Backend's caller sees |
 |---|---|---|---|
+| What `http.server` refuses itself: bad request line or version, request line or headers too long or too many | 400, 414, 431, 505 | bad request | 502 |
+| Request line and headers not there in 10 s | no answer | no line | nothing |
 | Path, method | 404, 405 | no such endpoint | 502 |
 | Key missing or wrong | 401 | bad key | 502 |
 | Content type, length | 415, 411, 400, 413 | the rule | 502 |
@@ -110,7 +115,7 @@ The bridge reason is the text of the console line. "502" in the last column is `
 | Client closed the connection | no answer, `-` | client closed the connection | nothing |
 | Unexpected exception | 500 | the exception class | 502 |
 
-One console line per call, also a successful one: time, model (`-` before it is checked), status, seconds, token counts, reason. No traceback.
+One console line per call, also a successful one: time, model (`-` until the whole body passed its rules), status, seconds, token counts, reason. No traceback.
 
 ## Start and configuration
 
@@ -136,6 +141,7 @@ One console line per call, also a successful one: time, model (`-` before it is 
 
 ## Known limits
 
+- The number of connections is not capped. A local process or container can hold many, each for up to 10 s before the key check, and use up the bridge's file descriptors; only this machine and its containers can connect.
 - The model sees the email address of the developer's own account (tried against a fake API). An instruction on a page can make it write it into an answer, which stays in the developer's own local database. Read a draft or screenshot before publishing it.
 - A bridge killed with `kill -9` cannot stop its child; the child has its one message and ends by itself.
 - The output of a really used-up plan limit is unconfirmed; it may show as the general 502 line.

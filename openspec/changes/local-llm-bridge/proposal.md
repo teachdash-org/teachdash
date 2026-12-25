@@ -2,7 +2,7 @@
 
 ## Clarifications
 
-Unattended run. The owner asked for the change on 2026-12-25: the local stack uses Claude through the Claude Code login of his machine; text and images only; few and short test calls; the bridge never listens on the network; no paid provider and no key. D1-D11 were decided by the main agent on the engineer's delegation. O1-O14 were taken by the orchestrator in the unattended run under them, O15-O25 after the first spec critic round. No question is open.
+Unattended run. The owner asked for the change on 2026-12-25: the local stack uses Claude through the Claude Code login of his machine; text and images only; few and short test calls; the bridge never listens on the network; no paid provider and no key. D1-D11 were decided by the main agent on the engineer's delegation. O1-O14 were taken by the orchestrator in the unattended run under them, O15-O25 after the first spec critic round, O26-O33 after the implementation and the first code review. No question is open.
 
 ### The issue's "To decide in the proposal"
 
@@ -55,6 +55,17 @@ Unattended run. The owner asked for the change on 2026-12-25: the local stack us
 - O23. The child also gets `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY` (and lower case) and `NODE_EXTRA_CA_CERTS` when set: without them the bridge fails behind a proxy where `claude` works by hand.
 - O24. The live proof uses phrases not translated before: a cached answer does not reach the bridge.
 - O25. An `@path` in the system message is not expanded (tried against the fake API), so the barriers cover the user parts only. The 10 s socket timeout also covers the request line and headers.
+
+### Taken after the implementation and the first code review
+
+- O26. The request line and headers have one deadline of 10 s as a whole (the 10 s per read of O25 let a trickling client stay for good). The number of connections is not capped: only this machine and its containers can connect, so it is a known limit.
+- O27. A client that shuts its write side counts as closed: a forwarder may turn a container's close into that, and the backend's calls of the live proof were answered.
+- O28. The temp folder is removed and the place freed before the answer is sent: a caller that has its answer finds nothing of the call left.
+- O29. A failed `claude` gets 1 s to exit by itself, so that the exit code on the console is its own; only after a good `init`, and its lines are still checked: before that, or with a tool, nothing may go on running.
+- O30. After a refusal with an unread body the bridge drains the socket for up to 1 s: closing with unread data resets the connection and the answer is lost.
+- O31. A request line or headers that do not arrive get no answer and no console line: there is no request to answer.
+- O32. A call that ends after the shutdown began answers 503: one rule for every call open at shutdown.
+- O33. The model name is printed only when the whole body passed its rules, and `100 Continue` is sent only after the key and header checks: nothing unchecked is printed, and a refused body is not asked for.
 
 ### Research
 

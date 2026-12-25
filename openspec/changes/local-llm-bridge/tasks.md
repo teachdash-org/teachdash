@@ -17,7 +17,7 @@
 
 ## 3. CI and full build
 
-- [ ] 3.1 `.github/workflows/ci.yml`: a step `python3 -I scripts/test-llm-bridge.py` in the job `coverage`. Proof: the log of the PR run shows the tests passing on the runner's python.
+- [x] 3.1 `.github/workflows/ci.yml`: a step `python3 -I scripts/test-llm-bridge.py` in the job `coverage`. Proof: the log of the PR run shows the tests passing on the runner's python.
 - [x] 3.2 `scripts/full-build`: a group `bridge` with the same command, always run; header comment updated. Proof: a green build prints `bridge: ok`; with a broken test it prints `bridge: FAILED` and exits 1; shellcheck passes.
 
 ## 4. Docs

@@ -100,7 +100,7 @@ To undo: stop the bridge (Ctrl-C), remove these lines from `.env` and recreate t
 
 Options: `--port` (default 11500; change `LLM_BASE_URL` with it), `--parallel` (calls at a time, default 3, 1 to 10), `--env-file` (default: the `.env` in the root of the checkout that holds the script). Several clones can share one bridge when their `.env` files have the same key. Behind a proxy, start the bridge from a shell that has the proxy variables: the proxy in the Claude Code settings is not used.
 
-After an update of Claude Code run `python3 scripts/test-llm-bridge.py --installed-claude` again. It checks that the installed `claude` offers no tools and reads no file named in a text, against a fake API on 127.0.0.1: no login and no plan use. A change there can otherwise go unnoticed.
+After an update of Claude Code run `python3 scripts/test-llm-bridge.py --installed-claude` again. It checks that the installed `claude` offers no tools and reads no file named in a text, against a fake API on 127.0.0.1: no login and no plan use. A change there can otherwise go unnoticed. On a machine with managed settings of Claude Code the check refuses to run.
 
 When something fails:
 
