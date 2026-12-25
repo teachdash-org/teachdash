@@ -68,6 +68,7 @@ After the first spec critique (all of its findings F1-F15 are fixed as it recomm
 - D32 (F11). Shared parts extended without behaviour change for their present users: AnswerResultItem (slot between heading and result, unanswered mode, optional number), Section and TitleBar/Title (a title whose teacher-written part carries `lang`), HomeworkHead. Number, fallback names and accessible names carry no `lang`.
 - D33 (F14). "Try again" names: item state "Try again: mark of {numbered heading}" / «Повторить попытку: отметка, {…}»; closing block "Try again: homework" / «Повторить попытку: задание».
 - D34 (F15). R10-S1 lists the ru texts in the scenario, as R6-S1 does.
+- D35 (reading of D26, D28, D33). A return/complete 404 whose re-read fails closes the dialog as a refusal does: "The homework could not be reloaded." with "Try again" at the top of the page and the page locked. The page-top "Try again" keeps its plain name. After a state-write refusal with a failed re-read only the closing buttons lock; the item buttons stay usable, the server refusing a stale press.
 
 ### Research angles and conclusions
 
