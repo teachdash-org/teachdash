@@ -1585,6 +1585,17 @@
         "willRemove": "The typing mode removes the extra labels.",
         "cleared": "Extra labels were removed: typing mode has none. Switch back to restore them."
       },
+      "unitErrors": {
+        "REQUIRED": "Label this picture.",
+        "TOO_LONG": "The label is longer than {{max, number}} characters. Shorten it.",
+        "invalid": "This label is not valid. Reload the lesson and label this picture again."
+      },
+      "result": {
+        "perPicture": "Result per picture",
+        "yourLabel": "Your label: {{label}}",
+        "noLabel": "No label",
+        "rightAnswer": "Right answer: {{answer}}"
+      },
       "errors": {
         "mode": {
           "REQUIRED": "Choose a mode.",

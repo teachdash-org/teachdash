@@ -15,6 +15,7 @@ import { PlainText } from '../PlainText'
 import type { ViewProps } from '../registry'
 import { nextStatus } from '../reorder/status'
 import { PictureFrame } from './PictureFrame'
+import type { Answer } from './answer'
 import type { LabelPicturesContent } from './project'
 import styles from './View.module.css'
 
@@ -32,7 +33,7 @@ type Target = { part: 'bank' | 'picture'; at: number; pointer: boolean }
 export function LabelPicturesView({
   content,
   lang,
-}: ViewProps<LabelPicturesContent, unknown>) {
+}: ViewProps<LabelPicturesContent, Answer>) {
   const { t, i18n } = useTranslation()
   const ui = i18n.resolvedLanguage ?? i18n.language
   const format = new Intl.NumberFormat(i18n.language)

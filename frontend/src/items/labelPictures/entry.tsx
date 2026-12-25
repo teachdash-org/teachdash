@@ -2,6 +2,8 @@ import i18n from '../../i18n'
 import { catalogueRowOf } from '../catalogue'
 import { isBlank } from '../isBlank'
 import type { ItemTypeEntry } from '../registry'
+import { LabelPicturesAnswerResult } from './AnswerResult'
+import { check, type Answer } from './answer'
 import { LabelPicturesEditor } from './Editor'
 import {
   objectOf,
@@ -28,7 +30,8 @@ const LABEL_PICTURES = catalogueRowOf('label-pictures')
 
 export const labelPicturesEntry: ItemTypeEntry<
   LabelPicturesPayload,
-  LabelPicturesContent
+  LabelPicturesContent,
+  Answer
 > = {
   code: LABEL_PICTURES.code,
   names: LABEL_PICTURES.names,
@@ -40,4 +43,6 @@ export const labelPicturesEntry: ItemTypeEntry<
   Editor: LabelPicturesEditor,
   project,
   View: LabelPicturesView,
+  check,
+  AnswerResult: LabelPicturesAnswerResult,
 }

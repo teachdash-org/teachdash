@@ -58,6 +58,14 @@
   margin: 0;
 }
 
+/* A thumbnail line: a fixed width, so the shrink-to-fit body takes its size from it, capped by
+   the column. No containment on the list. */
+.media {
+  width: var(--thumbnail-width);
+  max-width: 100%;
+  margin-block: var(--space-adjacent);
+}
+
 .rightAnswer {
   color: var(--color-text-muted);
   text-wrap: pretty;
