@@ -76,6 +76,41 @@ Candidate providers that accept OpenAI-style chat completions with `image_url` d
 2. Reasoning tokens count as output and can exhaust a small limit, giving an empty answer; that is a 502 `LLM_PROVIDER_ERROR`, and its tokens are still counted.
 3. Azure OpenAI uses the deployment name as the value of `LLM_MODEL`, `LLM_MODEL_TRANSLATION` and `LLM_MODEL_IMPORT`, and whether a static key works as a Bearer token is unverified.
 
+### Local stack with Claude
+
+For one developer, on their own local stack, under their own Claude Code login: `scripts/llm-bridge` answers the backend's LLM calls by running `claude -p` once per call, with no tools. It is not for production: it is not part of the deployed stack, and it is never deployed or shared with other people.
+
+Needs: macOS or Linux, python3 3.9 or newer, `claude` on `PATH` and logged in (check with `claude -p hi`), Colima or Docker Desktop.
+
+1. Make a key: `openssl rand -hex 32`.
+2. In the root `.env` set these lines. The key has at least 32 characters of `A-Z a-z 0-9 . _ ~ + / = -`, without quotes. A variable set in the shell wins over the file for compose but not for the bridge.
+
+   ```
+   LLM_BASE_URL=http://host.docker.internal:11500/v1
+   LLM_API_KEY=<the key>
+   LLM_MODEL=sonnet
+   LLM_MODEL_TRANSLATION=haiku
+   LLM_MODEL_IMPORT=sonnet
+   ```
+
+3. Start `scripts/llm-bridge` and leave it running. It listens on 127.0.0.1 only and prints one line per call; no prompt, image or answer.
+4. Recreate the backend: `docker compose up -d backend`.
+
+To undo: stop the bridge (Ctrl-C), remove these lines from `.env` and recreate the backend.
+
+Options: `--port` (default 11500; change `LLM_BASE_URL` with it), `--parallel` (calls at a time, default 3, 1 to 10), `--env-file` (default: the `.env` in the root of the checkout that holds the script). Several clones can share one bridge when their `.env` files have the same key. Behind a proxy, start the bridge from a shell that has the proxy variables: the proxy in the Claude Code settings is not used.
+
+After an update of Claude Code run `python3 scripts/test-llm-bridge.py --installed-claude` again. It checks that the installed `claude` offers no tools and reads no file named in a text, against a fake API on 127.0.0.1: no login and no plan use. A change there can otherwise go unnoticed.
+
+When something fails:
+
+- Read the console line of the bridge: it gives the status and the reason. Then run `claude -p hi` by hand.
+- In the app every error answer of the bridge is 502 `LLM_PROVIDER_ERROR`. If there is no console line, the call did not reach the bridge: check that it runs and that `LLM_BASE_URL` has its port.
+- An answer cut at the output limit is empty, so it is also 502, not 422 `EXTRACTION_INVALID`; its tokens are counted.
+- The limits of your Claude plan are shared with your own work; an import or many translations can use them up.
+
+Claude Code puts the email address of your account into what the model sees, and this cannot be switched off with this login. An instruction on an imported page can make the model write it into an answer. Do not publish a draft or a screenshot made with the bridge without reading it first.
+
 ### Daily limits and usage records
 
 Features call the model only through the metered client, which limits the tokens (input plus output) of one UTC day. The variables are optional:

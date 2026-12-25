@@ -3,8 +3,15 @@
 
 The real `claude` is never started and no .env is read: PATH, HOME and the env file are the
 tests' own, and the module refuses to run if `claude` on PATH is not the fake.
+
+With --installed-claude it instead checks what the bridge relies on in the installed `claude`,
+and runs none of the other tests: the real `claude` talks to a fake API on 127.0.0.1, with a
+fake key and an empty HOME and configuration folder, so no login and no plan use. CI and
+scripts/full-build do not run this; run it again after an update of Claude Code.
 """
 import base64
+import http.client
+import http.server
 import importlib.machinery
 import importlib.util
 import json
@@ -20,6 +27,7 @@ import tempfile
 import threading
 import time
 import unittest
+import zlib
 from unittest import mock
 
 SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "llm-bridge")
@@ -29,6 +37,7 @@ ERROR_BODY = {"error": {"message": "the bridge could not answer this request"}}
 # What the interpreter of the fake or the system adds to its environment by itself.
 ADDED_BY_PLATFORM = {"LC_CTYPE", "__CF_USER_TEXT_ENCODING", "__PYVENV_LAUNCHER__"}
 WAIT = 20  # only an upper bound for something that must happen; the CI runner is slow
+INSTALLED = "--installed-claude"
 
 FAKE = """#!@PYTHON@ -IS
 import json, os, signal, sys, time
@@ -223,6 +232,8 @@ def load_bridge():
 
 def setUpModule():
     global BASE, BIN, CONTROL, FAKE_CLAUDE, bridge, saved_environ
+    if INSTALLED in sys.argv:
+        return  # InstalledClaudeChecks sets up its own
     BASE = os.path.realpath(tempfile.mkdtemp(prefix="test-llm-bridge-"))
     BIN, CONTROL = os.path.join(BASE, "bin"), os.path.join(BASE, "control")
     for folder in (BIN, CONTROL, os.path.join(CONTROL, "records"), os.path.join(BASE, "home")):
@@ -240,6 +251,8 @@ def setUpModule():
 
 
 def tearDownModule():
+    if INSTALLED in sys.argv:
+        return
     os.environ.clear()
     os.environ.update(saved_environ)
     shutil.rmtree(BASE, ignore_errors=True)
@@ -1337,5 +1350,303 @@ class ProcessTest(BridgeTest):
                     wait_until(lambda: not alive(pid), "the grandchild ended")
 
 
+# The check of the installed claude, run only with --installed-claude.
+
+FAKE_API_KEY = "sk-ant-fake-key-of-the-installed-claude-check"
+CANARY = "The purple heron counts seven invented lanterns"
+REPLY = "A reply of the fake API"
+MANAGED_SETTINGS = ("/Library/Application Support/ClaudeCode/managed-settings.json",
+                    "/etc/claude-code/managed-settings.json")
+
+# Stands first on the bridge's PATH and becomes the real claude, always against the fake API.
+# mode.json switches a barrier against `@path` off.
+WRAPPER = """#!@PYTHON@ -IS
+import json, os, sys
+with open(@MODE@) as f:
+    mode = json.load(f)
+env = {k: v for k, v in os.environ.items() if not k.lower().endswith("_proxy")}
+env.update(@ENV@)
+if not mode["variable"]:
+    env.pop("CLAUDE_CODE_DISABLE_ATTACHMENTS", None)
+if not mode["last_part"]:
+    message = json.loads(sys.stdin.buffer.readline())
+    content = message["message"]["content"]
+    if content[-1] == {"type": "text", "text": @LAST_PART@}:
+        content.pop()
+    data = (json.dumps(message) + "\\n").encode("ascii")
+    if len(data) > 8000:  # it has to fit into the pipe buffer
+        sys.exit("the message is too long for this wrapper")
+    read_end, write_end = os.pipe()
+    os.write(write_end, data)
+    os.close(write_end)
+    os.dup2(read_end, 0)
+    os.close(read_end)
+os.execve(@CLAUDE@, [@CLAUDE@] + sys.argv[1:], env)
+"""
+
+
+def sse(events):
+    return "".join("event: %s\ndata: %s\n\n" % (e["type"], json.dumps(e)) for e in events).encode()
+
+
+class FakeApi(http.server.BaseHTTPRequestHandler):
+    """Records every request and answers a model call with REPLY."""
+
+    def log_message(self, *args):
+        pass
+
+    def reply(self, content_type, body):
+        self.send_response(200)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Connection", "close")
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    def do_GET(self):
+        self.server.requests.append((self.command, self.path, self.headers, b""))
+        self.reply("application/json", b"{}")
+
+    do_HEAD = do_GET
+
+    def do_POST(self):
+        body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        self.server.requests.append((self.command, self.path, self.headers, body))
+        if self.path.split("?")[0] != "/v1/messages":
+            self.reply("application/json", b'{"input_tokens": 1}')
+            return
+        model = json.loads(body)["model"]
+        usage = {"input_tokens": 11, "output_tokens": 5}
+        self.reply("text/event-stream", sse([
+            {"type": "message_start", "message": {
+                "id": "msg_fake", "type": "message", "role": "assistant", "model": model,
+                "content": [], "stop_reason": None, "stop_sequence": None, "usage": usage}},
+            {"type": "content_block_start", "index": 0,
+             "content_block": {"type": "text", "text": ""}},
+            {"type": "content_block_delta", "index": 0,
+             "delta": {"type": "text_delta", "text": REPLY}},
+            {"type": "content_block_stop", "index": 0},
+            {"type": "message_delta", "delta": {"stop_reason": "end_turn", "stop_sequence": None},
+             "usage": usage},
+            {"type": "message_stop"},
+        ]))
+
+
+def strings_of(value):
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for item in value.values():
+            yield from strings_of(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from strings_of(item)
+
+
+def tiny_png():
+    def chunk(kind, data):
+        return (len(data).to_bytes(4, "big") + kind + data
+                + zlib.crc32(kind + data).to_bytes(4, "big"))
+
+    header = (8).to_bytes(4, "big") * 2 + bytes([8, 0, 0, 0, 0])  # 8 x 8, grey
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header)
+            + chunk(b"IDAT", zlib.compress((b"\0" + b"\x80" * 8) * 8)) + chunk(b"IEND", b""))
+
+
+class InstalledClaudeChecks:
+    """Made a TestCase only for --installed-claude, so the default run does not collect it."""
+
+    @classmethod
+    def setUpClass(cls):
+        real = shutil.which("claude")
+        if real is None:
+            raise RuntimeError("claude is not on PATH")
+        # Managed settings apply in spite of the flags and could send the calls elsewhere.
+        if any(os.path.exists(path) for path in MANAGED_SETTINGS):
+            raise RuntimeError("this machine has managed settings of Claude Code; not running")
+        base = os.path.realpath(tempfile.mkdtemp(prefix="test-llm-bridge-installed-"))
+        cls.addClassCleanup(shutil.rmtree, base, ignore_errors=True)
+        folders = {name: os.path.join(base, name) for name in
+                   ("bin", "home", "config", "tmp", "claude-tmp", "files", "files/with space")}
+        for folder in folders.values():
+            os.mkdir(folder)
+
+        canaries = [os.path.join(folders["home"], "canary.txt"),
+                    os.path.join(folders["files"], "canary.txt"),
+                    os.path.join(folders["files/with space"], "canary.txt")]
+        for path in canaries:
+            with open(path, "w") as f:
+                f.write(CANARY + "\n")
+        cls.forms = {"home": "@~/canary.txt", "absolute": "@" + canaries[1],
+                     "quoted": '@"%s"' % canaries[2]}
+
+        cls.api = http.server.ThreadingHTTPServer(("127.0.0.1", 0), FakeApi)
+        cls.api.requests = []
+        threading.Thread(target=cls.api.serve_forever, daemon=True).start()
+        cls.addClassCleanup(cls.api.server_close)
+        cls.addClassCleanup(cls.api.shutdown)
+
+        own = {"HOME": folders["home"], "CLAUDE_CONFIG_DIR": folders["config"],
+               "CLAUDE_CODE_TMPDIR": folders["claude-tmp"],
+               "ANTHROPIC_BASE_URL": "http://127.0.0.1:%d" % cls.api.server_address[1],
+               "ANTHROPIC_API_KEY": FAKE_API_KEY}
+        clean = {"PATH": folders["bin"] + ":/usr/bin:/bin", "HOME": folders["home"],
+                 "CLAUDE_CONFIG_DIR": folders["config"], "TMPDIR": folders["tmp"],
+                 "LANG": "en_US.UTF-8"}
+        cls.mode = os.path.join(base, "mode.json")
+        cls.last_part = load_bridge().LAST_PART
+        wrapper = WRAPPER
+        for mark, value in (("@PYTHON@", sys.executable), ("@MODE@", repr(cls.mode)),
+                            ("@ENV@", repr(own)), ("@CLAUDE@", repr(real)),
+                            ("@LAST_PART@", repr(cls.last_part))):
+            wrapper = wrapper.replace(mark, value)
+        with open(os.path.join(folders["bin"], "claude"), "w") as f:
+            f.write(wrapper)
+        os.chmod(os.path.join(folders["bin"], "claude"), 0o755)
+
+        version = subprocess.run(
+            [real, "--version"], env=dict(clean, DISABLE_AUTOUPDATER="1"), cwd=folders["tmp"],
+            stdout=subprocess.PIPE, check=True, timeout=60).stdout.decode().strip()
+        print("installed claude: " + version, file=sys.stderr, flush=True)
+
+        env_file = os.path.join(base, "env")
+        with open(env_file, "w") as f:
+            f.write("LLM_API_KEY=%s\n" % KEY)
+        cls.port = free_port()
+        process = subprocess.Popen(
+            [sys.executable, "-I", "-B", SCRIPT, "--port", str(cls.port), "--env-file", env_file],
+            env=clean, cwd=base, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        cls.console = []
+
+        def stop():
+            process.terminate()
+            try:
+                process.wait(timeout=WAIT)
+            finally:
+                process.kill()
+                reader.join(WAIT)
+                process.stdout.close()
+
+        first = process.stdout.readline()
+        reader = threading.Thread(
+            target=lambda: cls.console.extend(iter(process.stdout.readline, b"")), daemon=True)
+        reader.start()
+        cls.addClassCleanup(stop)
+        if b"listens" not in first:
+            raise RuntimeError("the bridge did not start: %r" % first)
+
+    def call(self, user, system="Translate.", variable=True, last_part=True):
+        """One call through the bridge. Returns the model requests that reached the fake API."""
+        with open(self.mode, "w") as f:
+            json.dump({"variable": variable, "last_part": last_part}, f)
+        del self.api.requests[:]
+        connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=90)
+        try:
+            connection.request(
+                "POST", PATH, json.dumps(request_body(user=user, system=system)),
+                {"Content-Type": "application/json", "Authorization": "Bearer " + KEY})
+            response = connection.getresponse()
+            self.status, self.answer = response.status, json.loads(response.read())
+        finally:
+            connection.close()
+        requests = []
+        for method, path, headers, body in self.api.requests:
+            # No login of this machine: only the fake key, never a token.
+            self.assertIsNone(headers.get("Authorization"), "a login token was sent")
+            if method == "POST" and path.split("?")[0] == "/v1/messages":
+                self.assertEqual(FAKE_API_KEY, headers.get("x-api-key"))
+                requests.append(json.loads(body))
+                self.assertEqual([], requests[-1].get("tools", []), "a tool is offered")
+        return requests
+
+    def assert_answered(self):
+        self.assertEqual(200, self.status, (self.answer, self.console[-3:]))
+        self.assertEqual(REPLY, self.answer["choices"][0]["message"]["content"])
+
+    def holds(self, requests, value):
+        return any(value in item for item in strings_of(requests))
+
+    def test_the_exact_command_works_as_a_whole(self):
+        picture = image("image/png", tiny_png())
+
+        requests = self.call([text("first-mark"), picture, text("second-mark")],
+                             system="system-mark")
+
+        self.assert_answered()
+        self.assertEqual("stop", self.answer["choices"][0]["finish_reason"])
+        self.assertEqual({"prompt_tokens": 11, "completion_tokens": 5}, self.answer["usage"])
+        self.assertEqual(1, len(requests))
+        self.assertTrue(self.holds(requests[0]["system"], "system-mark"))
+        sent = [block for message in requests[0]["messages"] if message["role"] == "user"
+                and isinstance(message["content"], list) for block in message["content"]]
+        ours = [block.get("text") or block["type"] for block in sent
+                if block["type"] == "image"
+                or block.get("text") in ("first-mark", "second-mark", self.last_part)]
+        self.assertEqual(["first-mark", "image", "second-mark", self.last_part], ours)
+        self.assertEqual(4600, requests[0]["max_tokens"])
+
+    def check_paths(self, variable, last_part, leaks):
+        for name, form in self.forms.items():
+            for order in ("text", "image, then text"):
+                with self.subTest(form=name, order=order):
+                    literal = "Please read %s today, case %s %s" % (form, name, order)
+                    user = [text(literal)]
+                    if order != "text":
+                        user.insert(0, image("image/png", tiny_png()))
+
+                    requests = self.call(user, variable=variable, last_part=last_part)
+
+                    self.assert_answered()
+                    self.assertTrue(self.holds(requests, literal), "the text was not sent")
+                    self.assertEqual(leaks, self.holds(requests, CANARY),
+                                     "the canary file in the model request")
+
+    def test_no_file_is_read_as_the_bridge_runs_claude(self):
+        self.check_paths(variable=True, last_part=True, leaks=False)
+
+    def test_the_variable_alone_stops_reading_a_file(self):
+        self.check_paths(variable=True, last_part=False, leaks=False)
+
+    def test_the_fixed_last_part_alone_stops_reading_a_file(self):
+        self.check_paths(variable=False, last_part=True, leaks=False)
+
+    def test_control_without_both_barriers_the_file_is_read(self):
+        self.check_paths(variable=False, last_part=False, leaks=True)
+
+    def test_a_leading_slash_reaches_the_model_as_text(self):
+        requests = self.call("/cost slash-mark")
+
+        self.assert_answered()
+        self.assertTrue(self.holds(requests, "/cost slash-mark"), "the text was not sent")
+
+    def test_control_without_the_last_part_a_leading_slash_does_not_reach_the_model(self):
+        requests = self.call("/cost slash-mark", last_part=False)
+
+        self.assertFalse(self.holds(requests, "/cost slash-mark"), (self.status, self.answer))
+
+    def test_a_path_in_the_system_message_is_not_expanded(self):
+        system = "Translate. " + " ".join(self.forms.values()) + " system-mark"
+        for barriers in (True, False):
+            with self.subTest(barriers=barriers):
+                requests = self.call("Hello", system=system, variable=barriers,
+                                     last_part=barriers)
+
+                self.assert_answered()
+                self.assertTrue(any(self.holds(r["system"], system) for r in requests),
+                                "the system message was not sent")
+                self.assertFalse(self.holds(requests, CANARY), "the canary file was read")
+
+
+def check_installed_claude():
+    argv = [a for a in sys.argv[1:] if a != INSTALLED]
+    case = type("InstalledClaudeTest", (InstalledClaudeChecks, unittest.TestCase), {})
+    suite = unittest.defaultTestLoader.loadTestsFromTestCase(case)
+    result = unittest.TextTestRunner(verbosity=2 if "-v" in argv else 1).run(suite)
+    sys.exit(0 if result.wasSuccessful() else 1)
+
+
 if __name__ == "__main__":
+    if INSTALLED in sys.argv:
+        check_installed_claude()
     unittest.main()
