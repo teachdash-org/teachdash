@@ -38,6 +38,31 @@ export async function stableBox(locator: Locator): Promise<Box> {
   return stable!
 }
 
+// For each matched element, the boxes of its runs of visible characters. An element's own box
+// also counts a trailing space that hangs past the column where `pre-wrap` text wraps, and
+// whether it does depends on the font.
+export async function visibleTextRects(locator: Locator) {
+  const all = await locator.evaluateAll((nodes) =>
+    nodes.map((node) => {
+      const rects: { left: number; right: number }[] = []
+      const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT)
+      for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+        for (const run of (text.textContent ?? '').matchAll(/\S+/g)) {
+          const range = document.createRange()
+          range.setStart(text, run.index)
+          range.setEnd(text, run.index + run[0].length)
+          for (const { left, right } of range.getClientRects()) {
+            rects.push({ left, right })
+          }
+        }
+      }
+      return rects
+    }),
+  )
+  for (const rects of all) expect(rects.length).toBeGreaterThan(0)
+  return all
+}
+
 // The page header is the first block of `main`; what follows it starts at its bottom edge.
 export function headerBox(page: Page) {
   return stableBox(page.locator('main > div').first())

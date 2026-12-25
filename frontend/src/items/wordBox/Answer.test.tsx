@@ -137,7 +137,7 @@ function open() {
 const boxButtons = () =>
   Array.from(document.querySelectorAll<HTMLButtonElement>('form ul button'))
 const gaps = () =>
-  Array.from(document.querySelectorAll<HTMLButtonElement>('form p > button'))
+  Array.from(document.querySelectorAll<HTMLButtonElement>('form p button'))
 const startAgain = () =>
   screen.getByRole('button', {
     name: /^(Start again|Начать заново)$/,
@@ -531,55 +531,115 @@ const box = (gapCount: number, wordBox: string[]) => ({
   ]).flat(),
   wordBox,
 })
-const rowTexts = () =>
-  Array.from(document.querySelectorAll('ol > li'), (row) => row.textContent)
 const gapWords = () =>
   gaps().map((gap) => gap.textContent!.split(': ')[1] ?? '')
 const usedWords = () => boxButtons().map((button) => button.disabled)
+// What a control is described by: '' for a unit with no mark and no message.
+const describedOf = (control: Element) =>
+  (control.getAttribute('aria-describedby') ?? '')
+    .split(' ')
+    .map((id) => document.getElementById(id)?.textContent ?? '')
+    .join('')
+    .trim()
+const marks = () => gaps().map(describedOf)
+const right = 'Correct'
+const wrong = (answer: string) => `Not correct Right answer: ${answer}`
 async function shownGaps(count: number) {
   await waitFor(() => expect(gaps()).toHaveLength(count))
   await act(async () => {})
 }
 
-test('[web-item-word-box/R6-S1] The page shows the item result once and the rows under it', async () => {
-  backend({
-    [`${LESSON}/answers`]: () =>
-      Response.json([
-        stored({ result: 'correct', marks: Array(3).fill('correct') }),
-      ]),
-  })
-  const { container } = open()
-  await ready()
+test.each([
+  { ui: 'en', bundle: en },
+  { ui: 'ru', bundle: ru },
+])(
+  '[web-item-word-box/R6-S1] A correct result marks each gap, with no rows, UI language $ui',
+  async ({ ui, bundle }) => {
+    await setUiLanguage(ui)
+    backend({
+      [`${LESSON}/answers`]: () =>
+        Response.json([
+          stored({ result: 'correct', marks: Array(3).fill('correct') }),
+        ]),
+    })
+    const { container } = open()
+    await ready()
 
-  const form = container.querySelector('form')!
-  const list = within(form).getByRole('list', { name: 'Result per gap' })
-  expect(rowTexts()).toEqual([
-    'CorrectGap 1 go',
-    'CorrectGap 2 ran',
-    'CorrectGap 3 go',
-  ])
-  const visible = within(form)
-    .getAllByText('Correct')
-    .filter((node) => !node.closest('ol'))
-  expect(visible).toHaveLength(1)
-  expect(list.querySelectorAll('button, [tabindex]')).toHaveLength(0)
-})
+    const form = container.querySelector('form')!
+    const word = bundle.studentLesson.result.correct
+    expect(form.querySelector('ol')).toBeNull()
+    expect(marks()).toEqual([word, word, word])
+    expect(gapWords()).toEqual(['go', 'ran', 'go'])
+    expect(gaps().map((gap) => gap.getAttribute('aria-label'))).toEqual([
+      null,
+      null,
+      null,
+    ])
+    expect(
+      within(form)
+        .getAllByText(word)
+        .filter((node) => !node.hasAttribute('lang')),
+    ).toHaveLength(1)
+    expect(form.querySelectorAll('p [tabindex]')).toHaveLength(0)
+  },
+)
 
-test('[web-item-word-box/R6-S3] After a result the View stays editable and a new send replaces the rows', async () => {
-  let held = pending()
-  let count = 0
-  const answered = {
+const markedFour = () =>
+  stored({
     answer: ['go', 'go', null, '  '],
     marks: ['correct', 'wrong', 'wrong', 'wrong'],
     acceptedAnswers: [['go'], ['ran'], ['go'], ['**swim**']],
-  }
+  })
+const four = () => lesson(['i2', box(4, ['go', 'go', 'go', 'ran', '**swim**'])])
+
+test.each([
+  { ui: 'en', bundle: en },
+  { ui: 'ru', bundle: ru },
+])(
+  '[web-item-word-box/R6-S2] A wrong result marks each gap and gives the right answer after a wrong one, UI language $ui',
+  async ({ ui, bundle }) => {
+    await setUiLanguage(ui)
+    backend({
+      [LESSON]: four(),
+      [`${LESSON}/answers`]: () => Response.json([markedFour()]),
+    })
+    const { container } = open()
+    await shownGaps(4)
+    const bad = bundle.studentLesson.result.wrong
+    const line = (answer: string) =>
+      `${bad} ${bundle.items.wordBox.result.rightAnswer.replace('{{answer}}', answer)}`
+
+    expect(container.querySelector('ol')).toBeNull()
+    expect(marks()).toEqual([
+      bundle.studentLesson.result.correct,
+      line('ran'),
+      line('go'),
+      '',
+    ])
+    expect(gapWords()).toEqual(['go', 'go', '', ''])
+    expect(screen.getByText(bundle.studentLesson.previousResult)).toBeTruthy()
+    // the right answer is plain text in the content language
+    expect(container.querySelector('p strong, p b')).toBeNull()
+    // the description of gap 2 follows its button directly
+    const second = gaps()[1].parentElement!.nextElementSibling!
+    expect(second.id).toBe(gaps()[1].getAttribute('aria-describedby'))
+    expect(
+      second.querySelector(':scope > span:last-child > [lang="en"]')
+        ?.textContent,
+    ).toBe('ran')
+  },
+)
+
+test('[web-item-word-box/R6-S3] After a result the View stays editable, the marks of changed gaps go and a new send replaces them', async () => {
+  let held = pending()
+  let count = 0
   backend({
-    [LESSON]: lesson(['i2', box(4, ['go', 'go', 'go', 'ran', '**swim**'])]),
+    [LESSON]: four(),
     [`${LESSON}/answers`]: () => {
       count += 1
       return Response.json([
         count === 1
-          ? stored(answered)
+          ? markedFour()
           : stored({
               answer: ['go', 'ran', 'go', '**swim**'],
               marks: Array(4).fill('correct'),
@@ -591,8 +651,8 @@ test('[web-item-word-box/R6-S3] After a result the View stays editable and a new
   })
   const { container } = open()
   await shownGaps(4)
-  const before = rowTexts()
-  expect(before).toHaveLength(4)
+  const before = [right, wrong('ran'), wrong('go'), '']
+  expect(marks()).toEqual(before)
   const live = () =>
     Array.from(
       container.querySelectorAll('[role="status"]'),
@@ -602,11 +662,14 @@ test('[web-item-word-box/R6-S3] After a result the View stays editable and a new
 
   // gap 2 emptied, then "ran" in it, "go" in gap 3 and "**swim**" in gap 4
   press(gaps()[1])
+  expect(marks()).toEqual([right, '', wrong('go'), ''])
   place(3, 1)
   place(1, 2)
+  expect(marks()).toEqual([right, '', '', ''])
   place(4, 3)
 
-  expect(rowTexts()).toEqual(before)
+  expect(marks()).toEqual([right, '', '', ''])
+  expect(screen.getByText('Not correct', { selector: 'p > span' })).toBeTruthy()
   expect(live()).toEqual([])
   expect(send().textContent).toBe(en.studentLesson.check)
   expect(send().disabled).toBe(false)
@@ -615,19 +678,12 @@ test('[web-item-word-box/R6-S3] After a result the View stays editable and a new
   press(send())
   await waitFor(() => expect(calls('PUT')).toHaveLength(1))
   expect(body()).toEqual({ answer: ['go', 'ran', 'go', '**swim**'] })
-  expect(container.querySelector('[aria-busy="true"] ol')).not.toBeNull()
-  expect(rowTexts()).toEqual(before)
+  expect(container.querySelector('div[aria-busy="true"]')).not.toBeNull()
+  expect(marks()).toEqual([right, '', '', ''])
 
   held.finish(Response.json({ itemId: 'i2', result: 'wrong' }))
 
-  await waitFor(() =>
-    expect(rowTexts()).toEqual([
-      'CorrectGap 1 go',
-      'CorrectGap 2 ran',
-      'CorrectGap 3 go',
-      'CorrectGap 4 **swim**',
-    ]),
-  )
+  await waitFor(() => expect(marks()).toEqual(Array(4).fill(right)))
   const word = en.studentLesson.result.wrong
   await waitFor(() => expect(live()).toEqual([word]))
 
@@ -637,6 +693,68 @@ test('[web-item-word-box/R6-S3] After a result the View stays editable and a new
   await waitFor(() => expect(live()).toEqual([]))
   held.finish(Response.json({ itemId: 'i2', result: 'wrong' }))
   await waitFor(() => expect(live()).toEqual([word]))
+})
+
+test('[web-item-word-box/R6-S9] A gap keeps its mark only while it holds the checked word', async () => {
+  backend({
+    [LESSON]: lesson(['i2', box(2, ['go', 'go', 'ran'])]),
+    [`${LESSON}/answers`]: () =>
+      Response.json([
+        stored({
+          answer: ['go', 'ran'],
+          marks: ['correct', 'wrong'],
+          acceptedAnswers: [['go'], ['go']],
+        }),
+      ]),
+  })
+  open()
+  await shownGaps(2)
+  expect(marks()).toEqual([right, wrong('go')])
+
+  press(gaps()[0])
+  expect(marks()).toEqual(['', wrong('go')])
+  expect(document.activeElement).toBe(gaps()[0])
+  // the other "go" of the box
+  place(1, 0)
+  expect(marks()).toEqual([right, wrong('go')])
+  expect(document.activeElement).toBe(boxButtons()[0])
+
+  press(gaps()[1])
+  expect(marks()).toEqual([right, ''])
+  expect(document.activeElement).toBe(gaps()[1])
+  place(0, 1)
+  expect(marks()).toEqual([right, ''])
+  expect(document.activeElement).toBe(boxButtons()[2])
+  press(gaps()[1])
+  place(2, 1)
+  expect(marks()).toEqual([right, wrong('go')])
+  expect(document.activeElement).toBe(boxButtons()[0])
+})
+
+test('[web-item-word-box/R6-S9] A gap with a server error shows no mark, the other keeps its own', async () => {
+  backend({
+    [LESSON]: lesson(['i2', box(2, ['go', 'go', 'ran'])]),
+    [`${LESSON}/answers`]: () =>
+      Response.json([
+        stored({
+          answer: ['go', 'ran'],
+          marks: ['correct', 'wrong'],
+          acceptedAnswers: [['go'], ['go']],
+        }),
+      ]),
+    [PUT]: () =>
+      problem(400, 'VALIDATION_FAILED', [
+        { field: 'answer[0]', code: 'INVALID_FORMAT' },
+      ]),
+  })
+  open()
+  await shownGaps(2)
+
+  press(send())
+
+  await screen.findByText(invalidText(1))
+  expect(marks()).toEqual([invalidText(1), wrong('go')])
+  await waitForFocus(gaps()[0])
 })
 
 test('[web-item-word-box/R6-S5] A reload shows the stored words and the result, the other item shows none', async () => {
@@ -658,14 +776,7 @@ test('[web-item-word-box/R6-S5] A reload shows the stored words and the result, 
 
   expect(gapWords()).toEqual(['go', '', 'go', '', '', ''])
   expect(usedWords()).toEqual([true, false, true, false, false, false])
-  expect(screen.getAllByRole('list', { name: 'Result per gap' })).toHaveLength(
-    1,
-  )
-  expect(rowTexts()).toEqual([
-    'CorrectGap 1 go',
-    'Not correctGap 2Right answer: went',
-    'CorrectGap 3 go',
-  ])
+  expect(marks()).toEqual([right, wrong('went'), right, '', '', ''])
   expect(calls('PUT')).toHaveLength(0)
   cleanup()
 
@@ -673,7 +784,7 @@ test('[web-item-word-box/R6-S5] A reload shows the stored words and the result, 
   open()
   await shownGaps(6)
   expect(gapWords()).toEqual(['', '', '', '', '', ''])
-  expect(rowTexts()).toEqual([])
+  expect(marks()).toEqual(Array(6).fill(''))
   cleanup()
 
   backend({
@@ -702,7 +813,7 @@ test.each([
   { ui: 'en', bundle: en },
   { ui: 'ru', bundle: ru },
 ])(
-  '[web-item-word-box/R6-S6] A changed item shows the note and no rows, and a new send shows them again, UI language $ui',
+  '[web-item-word-box/R6-S6] A changed item shows the note, no rows and no marks, and a new send marks the gaps, UI language $ui',
   async ({ ui, bundle }) => {
     await setUiLanguage(ui)
     let read = 0
@@ -729,11 +840,13 @@ test.each([
     ).toBeTruthy()
     expect(container.querySelector('ol')).toBeNull()
     expect(gapWords()).toEqual(['go', ''])
+    expect(marks()).toEqual(['', ''])
 
     place(1, 1)
     press(send())
 
-    await waitFor(() => expect(rowTexts()).toHaveLength(2))
+    const word = bundle.studentLesson.result.correct
+    await waitFor(() => expect(marks()).toEqual([word, word]))
     expect(body()).toEqual({ answer: ['go', 'run'] })
     expect(screen.queryByText(bundle.studentLesson.itemChanged)).toBeNull()
   },
@@ -750,4 +863,5 @@ test('[web-item-word-box/R6-S6] With another number of gaps the words still in t
   expect(screen.getByText(en.studentLesson.itemChanged)).toBeTruthy()
   expect(container.querySelector('ol')).toBeNull()
   expect(gapWords()).toEqual(['go', '', ''])
+  expect(marks()).toEqual(['', '', ''])
 })

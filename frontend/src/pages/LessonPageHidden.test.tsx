@@ -1248,7 +1248,7 @@ test.each(['unsaved', 'saved', 'last rows', 'part gone'] as const)(
       await within(main()).findByText(en.parts.errors.gone)
       expect(partSection('p1')).toBeNull()
       await waitForFocus(partHead('Dialogues'))
-      expect(address.search).toBe('')
+      await waitFor(() => expect(address.search).toBe(''))
       expect(within(main()).queryByText(en.errors.generic)).toBeNull()
       return
     }

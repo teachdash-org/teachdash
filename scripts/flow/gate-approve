@@ -89,7 +89,7 @@ if [ "$rc" -eq 2 ]; then
       printf '%s\n' "$out"
       die "a CHECK diff is left: read ${a:0:7}..${b:0:7}, then run again with --diff-checked ${a:0:7}..${b:0:7}; nothing approved"
     fi
-    changed=$(git diff --numstat --no-renames "$a" "$b" | awk '$1 == "-" { s += 1000000; next } { s += $1 + $2 } END { print s + 0 }')
+    changed=$(own_lines "$a" "$b")
     # The cap does not apply to a whitespace-only range (gate-check proved it file by file).
     case $line in *"(whitespace only)"*) changed=0 ;; esac
     [ "${changed:-0}" -le 150 ] || die "the diff ${a:0:7}..${b:0:7} has $changed changed lines (over 150); it needs a re-review, nothing approved"

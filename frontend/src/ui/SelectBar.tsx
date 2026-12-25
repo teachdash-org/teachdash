@@ -1,8 +1,8 @@
-import { useEffect, useRef, type MouseEvent, type Ref } from 'react'
+import { useRef, type MouseEvent, type Ref } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from './Button'
 import { StatusMessage } from './StatusMessage'
-import { useIsWide } from './useIsWide'
+import { useReservedBottomBar } from './useReservedBottomBar'
 import styles from './SelectBar.module.css'
 
 export type SelectBarMessage = 'none' | 'tooMany'
@@ -28,30 +28,8 @@ export function SelectBar({
   cancelRef: Ref<HTMLButtonElement>
 }) {
   const { t } = useTranslation()
-  const wide = useIsWide()
   const bar = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    const element = bar.current
-    if (!element) return
-    const root = document.documentElement
-    const reserve = () => {
-      const height = `${element.offsetHeight}px`
-      root.style.scrollPaddingBottom = wide
-        ? height
-        : `calc(${height} + var(--tabbar-occupied-height))`
-    }
-    reserve()
-    const observer =
-      typeof ResizeObserver === 'function'
-        ? new ResizeObserver(reserve)
-        : undefined
-    observer?.observe(element)
-    return () => {
-      observer?.disconnect()
-      root.style.scrollPaddingBottom = ''
-    }
-  }, [wide])
+  useReservedBottomBar(bar)
 
   return (
     <div ref={bar} className={styles.bar}>

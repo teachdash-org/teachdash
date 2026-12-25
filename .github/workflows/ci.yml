@@ -19,11 +19,11 @@ jobs:
   backend:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    # The suite runs on three runners, split by a hash of the class name (testShard in backend/build.gradle.kts).
+    # The suite runs on four runners, split by a hash of the class name (testShard in backend/build.gradle.kts).
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     env:
       TESTCONTAINERS_RYUK_DISABLED: "true"
     steps:
@@ -61,7 +61,7 @@ jobs:
         run: |
           # Pull the Postgres image of ApiTest while Gradle starts; Testcontainers pulls it anyway if this fails.
           docker pull postgres:17-alpine >/dev/null 2>&1 &
-          ./gradlew cleanTest test -PtestShard="$SHARD/3"
+          ./gradlew cleanTest test -PtestShard="$SHARD/4"
       - name: Count tests
         run: |
           total=0
@@ -145,6 +145,40 @@ jobs:
             ~/.gradle/wrapper
           key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
 
+  vitest:
+    name: vitest (${{ matrix.shard }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    env:
+      SHARD: ${{ matrix.shard }}
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - name: Run Vitest
+        run: npm test -- --shard="$SHARD/3" --reporter=default --reporter=json --outputFile.json=test-results/test-report.json
+      # main-red names the failed tests from this file; its name has the attempt, so a rerun does not collide.
+      - name: Upload the test report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-report-${{ github.run_attempt }}-vitest-${{ matrix.shard }}
+          path: frontend/test-results/test-report.json
+          retention-days: 7
+
   frontend:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -163,7 +197,6 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run format:check
-      - run: npm test
       - run: npm run build
 
   coverage:
@@ -194,22 +227,6 @@ jobs:
           git rev-parse origin/main
           scripts/check-migration-order.sh
           scripts/test-check-migration-order.sh
-      - name: Workflow scripts
-        run: |
-          find scripts/flow -maxdepth 1 -type f -print0 | sort -z \
-            | xargs -0 shellcheck -x -P SCRIPTDIR scripts/setup-agents \
-            scripts/check-scenario-coverage.sh scripts/test-scenario-coverage.sh \
-            scripts/check-migration-order.sh scripts/test-check-migration-order.sh \
-            scripts/ci-retry-download scripts/test-ci-retry-download.sh \
-            .claude/hooks/gate-approve-guard
-          scripts/setup-agents
-          roles=$(find .agents/roles -maxdepth 1 -name '*.md' | wc -l)
-          for dir in .claude/agents .opencode/agents .codex/agents; do
-            count=$(find "$dir" -type f 2>/dev/null | wc -l)
-            echo "$dir: $count agents"
-            [ "$count" -eq "$roles" ] || { echo "Expected $roles agents in $dir."; exit 1; }
-          done
-          scripts/flow/test
       - name: Design index
         run: |
           python3 -I scripts/check-design-index
@@ -232,28 +249,60 @@ jobs:
           cat "$tmp/out"
           grep -q 'design-code.md#Brand new section' "$tmp/out"
 
+  scripts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Workflow scripts
+        run: |
+          find scripts/flow -maxdepth 1 -type f -print0 | sort -z \
+            | xargs -0 shellcheck -x -P SCRIPTDIR scripts/setup-agents \
+            scripts/check-scenario-coverage.sh scripts/test-scenario-coverage.sh \
+            scripts/check-migration-order.sh scripts/test-check-migration-order.sh \
+            scripts/ci-retry-download scripts/test-ci-retry-download.sh \
+            scripts/full-build scripts/frontend-files \
+            .claude/hooks/gate-approve-guard
+          scripts/setup-agents
+          roles=$(find .agents/roles -maxdepth 1 -name '*.md' | wc -l)
+          for dir in .claude/agents .opencode/agents .codex/agents; do
+            count=$(find "$dir" -type f 2>/dev/null | wc -l)
+            echo "$dir: $count agents"
+            [ "$count" -eq "$roles" ] || { echo "Expected $roles agents in $dir."; exit 1; }
+          done
+          scripts/flow/test
+
   e2e:
-    if: github.event_name != 'pull_request'
+    name: e2e (${{ matrix.project }}, ${{ matrix.shard }})
+    # After the other jobs, also when one of them failed: a run of main then takes at most 10 of the
+    # 20 jobs that GitHub runs at once, and a broken unit test does not hide a broken e2e test.
+    needs: [backend, format, vitest, frontend, coverage, scripts]
+    if: ${{ !cancelled() && github.event_name != 'pull_request' }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
-        project: [desktop-chromium, phone-chrome, phone-safari]
-        # Each project runs on two runners; Playwright splits the suite by file.
-        shard: [1, 2]
+        # Playwright splits the suite by file over the `shards` of the project.
         include:
           # The desktop project also launches WebKit for the native dialog check.
-          - project: desktop-chromium
-            browsers: chromium webkit
-          - project: phone-chrome
-            browsers: chromium
-          - project: phone-safari
-            browsers: webkit
+          - { project: desktop-chromium, browsers: chromium webkit, shard: 1, shards: 3 }
+          - { project: desktop-chromium, browsers: chromium webkit, shard: 2, shards: 3 }
+          - { project: desktop-chromium, browsers: chromium webkit, shard: 3, shards: 3 }
+          - { project: phone-chrome, browsers: chromium, shard: 1, shards: 2 }
+          - { project: phone-chrome, browsers: chromium, shard: 2, shards: 2 }
+          - { project: phone-safari, browsers: webkit, shard: 1, shards: 5 }
+          - { project: phone-safari, browsers: webkit, shard: 2, shards: 5 }
+          - { project: phone-safari, browsers: webkit, shard: 3, shards: 5 }
+          - { project: phone-safari, browsers: webkit, shard: 4, shards: 5 }
+          - { project: phone-safari, browsers: webkit, shard: 5, shards: 5 }
     env:
       PROJECT: ${{ matrix.project }}
       BROWSERS: ${{ matrix.browsers }}
       SHARD: ${{ matrix.shard }}
+      SHARDS: ${{ matrix.shards }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -323,7 +372,15 @@ jobs:
       - name: Run Playwright
         timeout-minutes: 20
         working-directory: frontend
-        run: npm run test:e2e -- --project="$PROJECT" --shard="$SHARD/2"
+        run: npm run test:e2e -- --project="$PROJECT" --shard="$SHARD/$SHARDS"
+      - name: Upload the test report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-report-${{ github.run_attempt }}-e2e-${{ matrix.project }}-${{ matrix.shard }}
+          path: frontend/test-results/test-report.json
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Upload Playwright output
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -339,7 +396,7 @@ jobs:
 
   ci-ok:
     runs-on: ubuntu-latest
-    needs: [backend, format, frontend, coverage, e2e]
+    needs: [backend, format, vitest, frontend, coverage, scripts, e2e]
     if: always()
     timeout-minutes: 2
     steps:
@@ -347,13 +404,15 @@ jobs:
         env:
           BACKEND: ${{ needs.backend.result }}
           FORMAT: ${{ needs.format.result }}
+          VITEST: ${{ needs.vitest.result }}
           FRONTEND: ${{ needs.frontend.result }}
           COVERAGE: ${{ needs.coverage.result }}
+          SCRIPTS: ${{ needs.scripts.result }}
           E2E: ${{ needs.e2e.result }}
           EVENT: ${{ github.event_name }}
         run: |
-          echo "event=$EVENT backend=$BACKEND format=$FORMAT frontend=$FRONTEND coverage=$COVERAGE e2e=$E2E"
-          for result in "$BACKEND" "$FORMAT" "$FRONTEND" "$COVERAGE"; do
+          echo "event=$EVENT backend=$BACKEND format=$FORMAT vitest=$VITEST frontend=$FRONTEND coverage=$COVERAGE scripts=$SCRIPTS e2e=$E2E"
+          for result in "$BACKEND" "$FORMAT" "$VITEST" "$FRONTEND" "$COVERAGE" "$SCRIPTS"; do
             if [ "$result" != "success" ]; then
               echo "A required job did not succeed."
               exit 1
@@ -368,7 +427,7 @@ jobs:
 
   main-red:
     runs-on: ubuntu-latest
-    needs: [backend, format, frontend, coverage, e2e, ci-ok]
+    needs: [backend, format, vitest, frontend, coverage, scripts, e2e, ci-ok]
     if: always() && github.event_name == 'push' && contains(needs.*.result, 'failure')
     timeout-minutes: 5
     permissions:
@@ -384,3 +443,23 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: scripts/flow/main-red
+
+  # Not in `ci-ok`: neither a flaky test nor a failed record turns `main` red.
+  e2e-flaky:
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    needs: e2e
+    if: ${{ !cancelled() && github.event_name == 'push' && needs.e2e.result != 'skipped' }}
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Record the flaky e2e tests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/flow/main-flaky

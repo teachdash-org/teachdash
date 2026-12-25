@@ -123,8 +123,12 @@ const prepared = async (index: number) => {
   await settle()
 }
 const xhr = (index: number) => FakeXhr.instances[index]
-const flush = () =>
-  act(async () => new Promise((done) => setTimeout(done, 100)))
+// Outside `act`, which holds the renders until it ends: the clear and the next text of the
+// live region would then come in one render, and the region would never be seen empty.
+const flush = async () => {
+  const end = Date.now() + 100
+  await waitFor(() => expect(Date.now()).toBeGreaterThanOrEqual(end))
+}
 const invalidMarks = () =>
   Array.from(document.querySelectorAll('[aria-invalid="true"]'))
 const describedText = (element: Element) =>

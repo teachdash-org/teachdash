@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -36,6 +37,9 @@ const bannerKey = {
   answerInvalid: 'studentLesson.answerInvalid',
 } as const
 
+// Save wording of a page that does not speak of the lesson; the default is `studentLesson.*`.
+export type AnswerMessages = Record<Banner | 'resultLoadFailed', string>
+
 // The form of an answerable item: the entry's controlled `View`, one submit button (none while
 // the answer is right) and the result block of the stored answer (web-student-content R4, R5;
 // design.md decisions 4 to 6). The page wraps it in the item boundary, so a throwing `View`
@@ -56,6 +60,15 @@ export function AnswerFrame({
   onNotFound,
   onReload,
   onStoredChange,
+  readOnly = false,
+  hideLockLine = false,
+  submitLabel,
+  submitBusyLabel,
+  submitVariant,
+  onUnsavedChange,
+  read,
+  onSaved,
+  messages,
 }: {
   entry: AnyItemTypeEntry
   itemId: string
@@ -81,10 +94,26 @@ export function AnswerFrame({
   probe: () => Promise<'gone' | 'there' | 'failed'>
   // The retry of the answers read answered 404: the page shows the not-available state.
   onNotFound: () => void
-  // "Reload": the page reads the lesson and the answers again (R4-S11).
-  onReload: () => Promise<void>
+  // "Reload": the page reads the lesson and the answers again (R4-S11). `false` says the read
+  // failed with the page left as it was: a restart that asked then shows its error.
+  onReload: () => Promise<void | boolean>
   // The stored state of this item changed (a send, a 409 lock, a restart).
   onStoredChange?: (itemId: string, change: StoredChange) => void
+  // Locked by the page, whatever the stored entry says.
+  readOnly?: boolean
+  // The page says why the item is locked: no locked line.
+  hideLockLine?: boolean
+  submitLabel?: string
+  submitBusyLabel?: string
+  submitVariant?: 'primary' | 'secondary'
+  // `true` while the value differs from the saved one; `false` again when it does not, or the
+  // frame goes.
+  onUnsavedChange?: (itemId: string, unsaved: boolean) => void
+  // A number that grows with each read the page applies: new page data.
+  read?: number
+  // The `PUT` answered 200, whether or not the re-read after it succeeds.
+  onSaved?: (itemId: string, sent: SentAnswer) => void
+  messages?: AnswerMessages
 }) {
   const { t } = useTranslation()
   const form = useRef<HTMLFormElement>(null)
@@ -100,6 +129,11 @@ export function AnswerFrame({
   // The control that had focus when the send started, if it is inside the form.
   const focusAtSend = useRef<Element | null>(null)
   const [value, setValue] = useState<unknown>(stored?.answer)
+  // The value that counts as saved.
+  const [baseline, setBaseline] = useState<unknown>(stored?.answer)
+  // True while the `View` takes in a mount or new page data: what it reports then is its own
+  // fit, not the student's change, so it is the baseline too.
+  const takingIn = useRef(false)
   const [shown, setShown] = useState(stored)
   const [seenStored, setSeenStored] = useState(stored)
   const [busy, setBusy] = useState(false)
@@ -117,6 +151,9 @@ export function AnswerFrame({
     (SentAnswer & { answer: unknown }) | null
   >(null)
   const [retrying, setRetrying] = useState(false)
+  // Bumped when a read, not "Try again", ends the "details could not be loaded" state.
+  const [detailsRead, setDetailsRead] = useState(0)
+  const focusInDetails = useRef(false)
   const [reloading, setReloading] = useState(false)
   const [sendFocus, setSendFocus] = useState(0)
   // The button that opened the restart dialog, while the dialog is open.
@@ -127,11 +164,59 @@ export function AnswerFrame({
   // A 400 with unit errors is waiting for its first invalid input to be drawn.
   const unitFocus = useRef(false)
 
-  // A new read of the page replaces what the frame shows; the typed value stays.
+  // A new read of the page replaces what the frame shows; the typed value stays. One that
+  // has the saved answer's full result ends the "details could not be loaded" state.
   if (stored !== seenStored) {
     setSeenStored(stored)
     setShown(stored)
+    if (
+      partial?.submittedAt &&
+      stored?.submittedAt &&
+      Date.parse(stored.submittedAt) >= Date.parse(partial.submittedAt)
+    ) {
+      setPartial(null)
+      setDetailsRead((count) => count + 1)
+    }
   }
+
+  const report = useCallback((next: unknown) => {
+    setValue(next)
+    if (takingIn.current) setBaseline(next)
+  }, [])
+
+  // The answer the shown result was checked for, unless the item changed since (R4-S21).
+  const checked =
+    partial ?? (shown && shown.itemChanged !== true ? shown : null)
+  const edited = checked !== null && !sameAnswer(entry, value, checked.answer)
+  // `sameAnswer` equals nothing to a pending take, so it is always unsaved: its body is the
+  // empty one, and it would be dropped without a word. A value that equals the shown stored
+  // answer is saved too: the response of its save may have been lost.
+  const unsaved =
+    !sameAnswer(entry, value, baseline) && (checked === null || edited)
+
+  // The window opens at a mount, a restart and a new read, unless the student has a change
+  // to keep. The `View`'s effects run before the frame's own effect, which closes it in the
+  // same commit whether or not the `View` reported.
+  useLayoutEffect(() => {
+    takingIn.current = !unsaved
+    // Only new data opens it, never a change of `unsaved`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [read, viewKey])
+  useEffect(() => {
+    takingIn.current = false
+  }, [read, viewKey])
+
+  // Layout effects: the page is current in the commit that shows the frame's new state, so
+  // nothing painted says "Not saved" beside a saved result.
+  const unsavedListener = useRef(onUnsavedChange)
+  useLayoutEffect(() => {
+    unsavedListener.current = onUnsavedChange
+  })
+  useLayoutEffect(() => {
+    if (!unsaved) return
+    unsavedListener.current?.(itemId, true)
+    return () => unsavedListener.current?.(itemId, false)
+  }, [unsaved, itemId])
 
   useLayoutEffect(() => {
     mounted.current = true
@@ -211,12 +296,20 @@ export function AnswerFrame({
     if (sendFocus > 0 && !focusMovedAway()) focusAfterRequest(null)
   }, [sendFocus])
 
-  const locked = conflict || shown?.locked === true
+  // The cleanup of a ref runs while the node is still in the page.
+  const details = useCallback(
+    (node: HTMLDivElement) => () => {
+      focusInDetails.current = node.contains(document.activeElement)
+    },
+    [],
+  )
+  // "Try again" went with focus on it: the result line takes it.
+  useLayoutEffect(() => {
+    if (detailsRead > 0 && focusInDetails.current) resultLine.current?.focus()
+  }, [detailsRead])
 
-  // The answer the shown result was checked for, unless the item changed since (R4-S21).
-  const checked =
-    partial ?? (shown && shown.itemChanged !== true ? shown : null)
-  const edited = checked !== null && !sameAnswer(entry, value, checked.answer)
+  const locked = readOnly || conflict || shown?.locked === true
+
   // Nothing is left to check: no button, and Enter sends nothing.
   const answeredRight =
     checked?.result === 'correct' && !edited && !busy && !banner && !unitErrors
@@ -297,6 +390,8 @@ export function AnswerFrame({
         if (mounted.current) await handleFailure(failure)
         return
       }
+      if (mounted.current) setBaseline(value)
+      onSaved?.(itemId, sent)
       try {
         const answers = await reread()
         if (mounted.current && apply(answers)) lockedByConflict.current = true
@@ -354,6 +449,7 @@ export function AnswerFrame({
     setBanner(null)
     setUnitErrors(undefined)
     setValue(undefined)
+    setBaseline(undefined)
     setViewKey((count) => count + 1)
     setStatus(t('studentLesson.restart.item.done'))
     onStoredChange?.(itemId, 'none')
@@ -363,8 +459,7 @@ export function AnswerFrame({
   async function missing() {
     const state = await probe()
     if (state === 'failed') return false
-    if (state === 'there') await onReload()
-    return true
+    return state !== 'there' || (await onReload()) !== false
   }
 
   const AnswerResult = entry.AnswerResult
@@ -383,57 +478,78 @@ export function AnswerFrame({
         content={content}
         lang={lang}
         answer={value}
-        onAnswer={setValue}
+        onAnswer={report}
         disabled={busy || held || locked}
         errors={unitErrors}
+        checked={
+          entry.marksInView && !partial && shown?.itemChanged !== true
+            ? shown
+            : undefined
+        }
       />
       {locked ? (
-        <div ref={lockLine} tabIndex={-1} className={styles.lockLine}>
-          <StatusMessage tone="neutral">
-            {t('studentLesson.locked')}
-          </StatusMessage>
-        </div>
+        hideLockLine ? null : (
+          <div ref={lockLine} tabIndex={-1} className={styles.lockLine}>
+            <StatusMessage tone="neutral">
+              {t('studentLesson.locked')}
+            </StatusMessage>
+          </div>
+        )
       ) : answeredRight ? null : (
         <div className={styles.actions}>
           {banner === 'answerInvalid' ? (
             <ErrorWithRetry
-              message={t(bannerKey.answerInvalid)}
+              message={messages?.answerInvalid ?? t(bannerKey.answerInvalid)}
               retryLabel={t('studentLesson.reload')}
               retryVariant="secondary"
               busy={reloading}
               onRetry={() => void reload()}
             />
           ) : banner ? (
-            <StatusMessage tone="danger">{t(bannerKey[banner])}</StatusMessage>
+            <StatusMessage tone="danger">
+              {messages?.[banner] ?? t(bannerKey[banner])}
+            </StatusMessage>
           ) : null}
           <div className={styles.send}>
             <Button
               type="submit"
               ref={sendButton}
+              variant={submitVariant}
               busy={busy}
               disabled={held || reloading}
-              busyLabel={t(
-                entry.teacherChecked
-                  ? 'studentLesson.sending'
-                  : 'studentLesson.checking',
-              )}
+              busyLabel={
+                submitBusyLabel ??
+                t(
+                  entry.teacherChecked
+                    ? 'studentLesson.sending'
+                    : 'studentLesson.checking',
+                )
+              }
             >
-              {t(
-                entry.teacherChecked
-                  ? 'studentLesson.send'
-                  : 'studentLesson.check',
-              )}
+              {submitLabel ??
+                t(
+                  entry.teacherChecked
+                    ? 'studentLesson.send'
+                    : 'studentLesson.check',
+                )}
             </Button>
           </div>
         </div>
       )}
       <LiveStatus message={status} />
       {partial ? (
-        <div className={styles.result} aria-busy={busy ? true : undefined}>
+        <div
+          key="details"
+          ref={details}
+          className={styles.result}
+          aria-busy={busy ? true : undefined}
+        >
           {previousResult}
           {resultOf(partial.result)}
           <ErrorWithRetry
-            message={t('studentLesson.resultLoadFailed')}
+            message={
+              messages?.resultLoadFailed ?? t('studentLesson.resultLoadFailed')
+            }
             retryVariant="secondary"
             busy={retrying || busy}
             onRetry={() => void retryDetails()}
@@ -448,7 +564,7 @@ export function AnswerFrame({
           ) : null}
           {previousResult}
           {resultOf(shown.result, shown.checkedAt)}
-          {AnswerResult && !shown.itemChanged ? (
+          {AnswerResult && !entry.marksInView && !shown.itemChanged ? (
             <ItemBoundary resetKeys={[itemId, content, shown]} fallback={null}>
               <AnswerResult
                 content={content}

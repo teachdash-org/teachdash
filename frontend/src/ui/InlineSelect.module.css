@@ -18,6 +18,15 @@
   max-inline-size: calc(100% - var(--space-inline));
 }
 
+/* Leaves room for the mark icon on the gap's line. */
+.marked {
+  margin-inline-end: var(--space-adjacent);
+  max-inline-size: calc(
+    100% - var(--icon-size-small) - 2 * var(--space-adjacent) - 2 *
+      var(--space-inline)
+  );
+}
+
 .select {
   box-sizing: border-box;
   flex: 1 1 auto;
@@ -53,6 +62,28 @@
   border: var(--border-width-strong) solid var(--color-danger-text);
 }
 
+/* A checked gap, with the strong border of the invalid one. */
+.select.correct,
+.select.wrong {
+  padding-inline: calc(
+      var(--space-group) - (var(--border-width-strong) - var(--border-width))
+    )
+    calc(
+      var(--space-group) + var(--icon-size) + var(--space-inline) -
+        (var(--border-width-strong) - var(--border-width))
+    );
+}
+
+.select.correct {
+  border: var(--border-width-strong) solid var(--color-success-text);
+  background: var(--color-success-background);
+}
+
+.select.wrong {
+  border: var(--border-width-strong) solid var(--color-danger-text);
+  background: var(--color-danger-background);
+}
+
 .select:disabled {
   opacity: var(--opacity-disabled);
   cursor: not-allowed;
@@ -69,7 +100,7 @@
 }
 
 @media (hover: hover) {
-  .select:hover:enabled:not(.invalid) {
+  .select:hover:enabled:not(.invalid, .correct, .wrong) {
     border-color: var(--color-text-muted);
   }
 }

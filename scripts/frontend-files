@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Checks, formats or tests single files under frontend/ while working on a slice.
+# Usage: scripts/frontend-files <check|format|test> <file>...   (paths from the repo root)
+# check: ESLint and prettier --check; format: prettier --write; test: Vitest (*.test.ts, *.test.tsx).
+# It takes existing files only and passes no option on, so allowing this script allows nothing
+# else that ESLint, Prettier or Vitest can do. Exit 2 for a refused argument.
+set -euo pipefail
+
+usage="usage: scripts/frontend-files <check|format|test> <file>..."
+cd "$(dirname "$0")/.."
+[ $# -ge 2 ] || { echo "$usage" >&2; exit 2; }
+mode=$1
+shift
+case $mode in check | format | test) ;; *) echo "$usage" >&2; exit 2 ;; esac
+
+base=$(cd frontend && pwd -P)
+files=()
+for file in "$@"; do
+  refuse() { echo "frontend-files: $1: $file" >&2; exit 2; }
+  case $file in -*) refuse "not a file path" ;; esac
+  [ -f "$file" ] || refuse "no such file"
+  [ ! -L "$file" ] || refuse "a link"
+  real=$(cd "$(dirname "$file")" && pwd -P)/$(basename "$file")
+  case $real in
+    "$base"/node_modules/*) refuse "not a file of the project" ;;
+    "$base"/*) ;;
+    *) refuse "not under frontend/" ;;
+  esac
+  if [ "$mode" = test ]; then
+    case $real in *.test.ts | *.test.tsx) ;; *) refuse "not a Vitest file" ;; esac
+  fi
+  relative=${real#"$base"/}
+  # Vitest would read such a path as an option.
+  case $relative in -*) refuse "a name that starts with a dash" ;; esac
+  files+=("$relative")
+done
+
+cd frontend
+case $mode in
+  check)
+    rc=0
+    npx --no-install eslint --no-warn-ignored -- "${files[@]}" || rc=1
+    npx --no-install prettier --check -- "${files[@]}" || rc=1
+    exit "$rc"
+    ;;
+  format) npx --no-install prettier --write -- "${files[@]}" ;;
+  test) npx --no-install vitest run "${files[@]}" ;;
+esac

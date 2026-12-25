@@ -1,5 +1,6 @@
 import { cleanup, render, screen, within } from '@testing-library/react'
 import i18next from 'i18next'
+import { useState } from 'react'
 import { afterEach, expect, test } from 'vitest'
 import '../../i18n'
 import { AnswerResultItem } from '../../ui/AnswerResultItem'
@@ -146,6 +147,56 @@ const unlined = [
   { name: 'answer null', answer: null },
   { name: 'all null', answer: null, marks: null, acceptedAnswers: null },
 ]
+
+const View = wordBoxEntry.View
+
+// The View given the same data as its checked result, its reports passed back as `answer`.
+function CheckedView({ checked }: { checked: Props }) {
+  const [value, setValue] = useState<unknown>(checked.answer)
+  return (
+    <View
+      content={contentOf(2, ['ran', 'go'])}
+      lang="en"
+      answer={value as (string | null)[]}
+      onAnswer={setValue}
+      checked={{
+        answer: checked.answer as (string | null)[],
+        marks: checked.marks,
+        acceptedAnswers: checked.acceptedAnswers,
+      }}
+    />
+  )
+}
+
+const described = () =>
+  Array.from(
+    document.querySelectorAll('p button'),
+    (control) =>
+      document
+        .getElementById(control.getAttribute('aria-describedby') ?? '')
+        ?.textContent?.trim() ?? '',
+  )
+
+const lined = {
+  answer: ['go', 'ran'],
+  marks: ['correct', 'wrong'],
+  acceptedAnswers: [['go'], ['go']],
+}
+
+test.each(unlined)(
+  '[web-item-word-box/R6-S4] The View marks no gap for data that do not line up: $name',
+  (props) => {
+    render(<CheckedView checked={{ ...lined, ...props }} />)
+    expect(document.querySelectorAll('p button')).toHaveLength(2)
+    expect(described()).toEqual(['', ''])
+    expect(document.querySelector('p [id]')).toBeNull()
+  },
+)
+
+test('[web-item-word-box/R6-S4] The View marks the gaps that line up', () => {
+  render(<CheckedView checked={lined} />)
+  expect(described()).toEqual(['Correct', 'Not correct Right answer: go'])
+})
 
 test.each(unlined)(
   '[web-item-word-box/R6-S4] Rows that do not line up are not drawn: $name',

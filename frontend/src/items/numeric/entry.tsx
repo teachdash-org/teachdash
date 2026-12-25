@@ -2,12 +2,23 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { InlineAnswerInput } from '../../ui/InlineAnswerInput'
 import { ResultRow, ResultRows } from '../../ui/ResultRows'
+import { MarkDescription, MarkIcon } from '../../ui/UnitMark'
 import { UnitMessages } from '../../ui/UnitMessages'
 import { catalogueRowOf } from '../catalogue'
 import { isBlank } from '../isBlank'
 import { PlainText } from '../PlainText'
-import { isAcceptedList, isMarkList, SLOT, withSlot } from '../resultUnits'
-import type { AnswerResultProps, ItemTypeEntry, ViewProps } from '../registry'
+import {
+  isAcceptedList,
+  isMarkList,
+  SLOT,
+  unitMarks,
+  withSlot,
+} from '../resultUnits'
+import type {
+  AnswerResultProps,
+  ItemTypeEntry,
+  MarkedViewProps,
+} from '../registry'
 import { firstLine } from '../text'
 import { NumericEditor, type NumericPayload } from './Editor'
 import styles from './entry.module.css'
@@ -138,6 +149,10 @@ function check(
   return Object.keys(found).length > 0 ? found : undefined
 }
 
+// A number and its unit are one text, joined by a no-break space.
+const joinUnit = (text: string, unit: string | undefined) =>
+  unit ? `${text}\u00a0${unit}` : text
+
 // The View of a numeric item (web-item-numeric R3 and R5): per question its text as the label
 // of a text input, with the unit as a suffix after the input. Without `onAnswer` it is the
 // preview: the typed text is local, by question index and kept as typed, and nothing is sent;
@@ -157,7 +172,8 @@ function NumericView({
   onAnswer,
   disabled,
   errors,
-}: ViewProps<NumericContent, (string | null)[]>) {
+  checked,
+}: MarkedViewProps<NumericContent, (string | null)[]>) {
   const { t, i18n } = useTranslation()
   const base = useId()
   // The fields (by stored index) edited since `errors` last changed. Reset in the render that
@@ -209,6 +225,7 @@ function NumericView({
   }
 
   const shown = controlled ? fitted(answer, count, questions) : null
+  const units = unitMarks(checked, answer, count)
 
   const type = (index: number, at: number, value: string) => {
     if (onAnswer) {
@@ -243,13 +260,17 @@ function NumericView({
               (key) => i18n.exists(key),
             )
           : []
+        const own = messages.length > 0 ? undefined : units[question.at]
+        const markId = `${base}-mark-${q}`
         return (
           <div key={q} className={styles.question}>
             <label id={textId} htmlFor={inputId} className={styles.text}>
               <PlainText text={question.text} lang={lang || undefined} />
             </label>
             <div>
-              <div className={styles.row}>
+              <div
+                className={own ? `${styles.row} ${styles.marked}` : styles.row}
+              >
                 <InlineAnswerInput
                   id={inputId}
                   labelledBy={question.unit ? `${textId} ${unitId}` : textId}
@@ -263,8 +284,9 @@ function NumericView({
                   describedBy={
                     messages.length > 0
                       ? messages.map((message) => message.id).join(' ')
-                      : undefined
+                      : own && markId
                   }
+                  mark={own?.mark}
                 />
                 {question.unit && (
                   <span
@@ -273,9 +295,31 @@ function NumericView({
                     lang={lang || undefined}
                   >
                     {question.unit}
+                    {own && <MarkIcon mark={own.mark} />}
                   </span>
                 )}
+                {!question.unit && own && <MarkIcon mark={own.mark} />}
               </div>
+              {own && (
+                <MarkDescription
+                  id={markId}
+                  mark={own.mark}
+                  below
+                  rightAnswer={
+                    own.mark === 'wrong' && own.accepted[0] !== undefined
+                      ? withSlot(
+                          t('items.numeric.result.rightAnswer', {
+                            answer: SLOT,
+                          }),
+                          <PlainText
+                            text={joinUnit(own.accepted[0], question.unit)}
+                            lang={lang || undefined}
+                          />,
+                        )
+                      : undefined
+                  }
+                />
+              )}
               <UnitMessages messages={messages} inset />
             </div>
           </div>
@@ -345,9 +389,8 @@ function NumericAnswerResult({
   // An empty `lang` means "no content language" (the results page when the course read
   // failed): no `lang` attribute.
   const own = lang === '' ? undefined : lang
-  // The number and its unit are one text, joined by a no-break space.
   const withUnit = (text: string, unit: string | undefined) => (
-    <PlainText text={unit ? `${text}\u00a0${unit}` : text} lang={own} />
+    <PlainText text={joinUnit(text, unit)} lang={own} />
   )
   return (
     <ResultRows label={t('items.numeric.result.perQuestion')} layout="stacked">
@@ -405,6 +448,7 @@ export const numericEntry: ItemTypeEntry<
   Editor: NumericEditor,
   project,
   View: NumericView,
+  marksInView: true,
   AnswerResult: NumericAnswerResult,
   check,
 }

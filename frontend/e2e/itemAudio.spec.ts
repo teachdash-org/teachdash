@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import en from '../src/i18n/en.json' with { type: 'json' }
 import ru from '../src/i18n/ru.json' with { type: 'json' }
 import { chooseLanguage, createTeacherAndLoginInUi, tabKey } from './accounts'
-import { csrf, post } from './itemSetup'
+import { csrf, expectTitleFocused, post } from './itemSetup'
 import { settle } from './layout'
 import {
   expectNoSideScroll,
@@ -147,7 +147,7 @@ async function openDraft(page: Page, url: string, lang: Lang = 'en') {
       ),
     })
     .click()
-  await expect(choose(page, lang)).toBeVisible()
+  await expectTitleFocused(page, lang)
 }
 
 // A fake upload endpoint that holds every `POST` until `release()`, then answers 201; it

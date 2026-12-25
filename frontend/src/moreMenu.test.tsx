@@ -36,7 +36,7 @@ vi.mock('./ui/Rail', async (importActual) => {
 // dialog, and leaves once that has closed, as the lesson page does.
 vi.mock('./pages/StudentCoursePage', async () => {
   const { useEffect, useRef, useState } = await import('react')
-  const { DiscardChangesDialog } = await import('./pages/ItemDialogs')
+  const { DiscardChangesDialog } = await import('./ui/DiscardChangesDialog')
   const { useLeaveGuardRegistration } = await import('./ui/LeaveGuard')
   return {
     StudentCoursePage: function StandInCoursePage() {

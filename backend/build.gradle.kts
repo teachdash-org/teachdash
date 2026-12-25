@@ -56,8 +56,11 @@ dependencies {
 
 tasks.withType<Test>().configureEach {
 	useJUnitPlatform()
-	maxParallelForks = 2
-	jvmArgs("-javaagent:${mockitoAgent.asPath}")
+	maxParallelForks = (Runtime.getRuntime().availableProcessors() * 6 / 10).coerceAtLeast(2)
+	// Up to 32 cached Spring contexts live in one JVM; with the default of 512m it mostly collects garbage.
+	maxHeapSize = "1g"
+	// The JVMs live for minutes: the optimising compiler costs more processor time than it saves.
+	jvmArgs("-XX:TieredStopAtLevel=1", "-XX:+UseSerialGC", "-javaagent:${mockitoAgent.asPath}")
 	// Colima: Ryuk cannot mount the host socket path; harmless elsewhere
 	if (System.getenv("TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE") == null) {
 		environment("TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE", "/var/run/docker.sock")

@@ -27,6 +27,15 @@ export function atLineStart(segments: unknown[], index: number): boolean {
   return typeof text === 'string' && text.endsWith('\n')
 }
 
+// Whether the text after the segment at `index` starts with whitespace; false before
+// punctuation, another gap or the end.
+export function spaceFollows(segments: unknown[], index: number): boolean {
+  const after = segments[index + 1]
+  if (typeOf(after) !== 'text') return false
+  const { text } = after as { text?: unknown }
+  return typeof text === 'string' && /^\s/.test(text)
+}
+
 // The row's text: the segments joined with each gap as `___`, then the first non-blank line;
 // a corrupt payload or segment never throws (web-content-items R11-S6).
 export function outlineText(payload: unknown): string {

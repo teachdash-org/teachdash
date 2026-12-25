@@ -20,7 +20,8 @@ import {
   ConfirmCloseDialog,
 } from './pages/CloseAllLessonsDialog'
 import { DeleteCourseDialog } from './pages/CourseDialogs'
-import { DeleteItemDialog, DiscardChangesDialog } from './pages/ItemDialogs'
+import { DeleteItemDialog } from './pages/ItemDialogs'
+import { DiscardChangesDialog } from './ui/DiscardChangesDialog'
 import { DeleteLessonDialog } from './pages/LessonDialogs'
 import { DeletePartDialog } from './pages/PartDialogs'
 import { RemoveStudentDialog } from './pages/RemoveStudentDialog'

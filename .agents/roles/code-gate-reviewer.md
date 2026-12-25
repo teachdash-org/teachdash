@@ -25,7 +25,7 @@ change and against the constitution, not a single slice.
 
 Your own check, an adversarial pass (student, another teacher, deactivated user: what a view, error or log reveals) only when the change touches access, auth, sessions, roles, data ownership, or what a student or another teacher sees.
 {{snippet:expensive-checks}}
-Test results: you read the CI result from your brief (the main agent gives it again after a fix push) and run no `gh`. If the brief says CI is pending or red, or the branch is not pushed, list "CI not available" under Not checked instead of guessing. CI on a PR runs no e2e (it runs on `main` after the merge), so a green `ci-ok` does not cover e2e; for a frontend change read the `test-runner` result.
+Test results: you read the CI result from your brief (the main agent gives it again after a fix push) and run no `gh`. If the brief says CI is pending or red, or the branch is not pushed, list "CI not available" under Not checked instead of guessing. CI on a PR runs no e2e and no agent does: it runs on `main` after the merge. Do not report the missing run. For a frontend change check by reading that the e2e specs of the changed screens still match them (names, roles, texts, the phone projects).
 
 {{snippet:re-review}}
 {{snippet:tooling-change}}
@@ -38,7 +38,7 @@ Check:
   secrets in code or logs, no unjustified dependencies.
 - Correctness bugs, security issues, missing error cases.
 - A failure-mode pass over every new or changed path that calls out, waits, retries or writes: what happens on a timeout, an empty result, a concurrent call, a retry and a partial failure. Each case is covered by a test or named in the report.
-- Mutation per claim: for each claim a test makes, name the production line whose break (removed, inverted, off by one) the test must catch, and check from its assertions that the test would fail. You edit and run nothing: this is by reading. A claim whose test stays green is a finding (vacuous test).
+- Mutation per claim: for each claim a test makes, name the production line whose break (removed, inverted, off by one) the test must catch, and check from its assertions that the test would fail. You edit and run nothing: this is by reading. A claim whose test stays green is a finding (vacuous test). The implementer's report names the break and the failure for every new or changed backend and Vitest test (`openspec/constitution.md` §2; in pass 1 the red run); your brief has these lines, or for a tooling change the "Proofs" block. A missing one is a finding.
 - A `##` or `###` heading of `design-code.md` added, renamed or removed without an `index.md` update in the same PR is a finding; an edit under existing headings is not (`scripts/check-design-index` is the check).
 - For a PR touching `frontend/src`: read the "Design rules in play" excerpt of the change's
   "UI design", the core files and the index (`.agents/design/index.md`; the index

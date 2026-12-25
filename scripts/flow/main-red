@@ -1,14 +1,17 @@
 #!/usr/bin/env bash
-# Files or updates the issues for a red CI run of `main`: for each failed backend test (from the
-# log) and for each other failed step (job and step name) it looks for an OPEN issue titled
-# exactly `main red: <name>`, comments on it if found, else creates it (no milestone; label
-# `area:devops` only if it exists). Prints one line per name.
+# Files or updates the issues for a red CI run of `main`. A name is a failed test (backend: from
+# the log; Vitest and Playwright: from the JSON report of the job, an artifact of the run) or,
+# when no test can be named, the failed job and step. For each name it looks for an OPEN issue
+# titled exactly `main red: <name>`, comments on it if found, else creates it (no milestone;
+# label `area:devops` only if it exists). The body has the run, the projects, the error and the
+# PRs merged since the last green run. More than 10 failed tests of one kind (backend, vitest,
+# e2e) are one cause: then its failed jobs are named, not the tests. Prints one line per name.
 # Env (set by the ci.yml job): GITHUB_RUN_ID, GITHUB_SHA, GITHUB_REPOSITORY, GH_TOKEN
-# (GITHUB_SERVER_URL is optional). No arguments.
+# (GITHUB_RUN_ATTEMPT, default 1, and GITHUB_SERVER_URL are optional). No arguments.
 # Exit 0 when every name was written; 1 with a reason (a write failed, no failed job found);
 # 3 with `RETRY could not read <x>` when a gh read keeps failing; 2 for a usage error.
-# CI text is untrusted: names are reduced to [A-Za-z0-9_.$ -], go to gh only as arguments, and
-# the body goes in a file; nothing is evaluated.
+# CI text is untrusted: names are reduced to [A-Za-z0-9_.$ -], go to gh only as arguments, the
+# error is printed as an indented code block, the body goes in a file; nothing is evaluated.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -21,6 +24,8 @@ sha=${GITHUB_SHA:-}
 repo=${GITHUB_REPOSITORY:-}
 [[ $run =~ ^[0-9]+$ ]] || { echo "main-red: GITHUB_RUN_ID must be a number" >&2; exit 2; }
 [[ $sha =~ ^[0-9a-f]{7,40}$ ]] || { echo "main-red: GITHUB_SHA must be a commit hash" >&2; exit 2; }
+attempt=${GITHUB_RUN_ATTEMPT:-1}
+[[ $attempt =~ ^[0-9]+$ ]] || { echo "main-red: GITHUB_RUN_ATTEMPT must be a number" >&2; exit 2; }
 [[ $repo =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || { echo "main-red: GITHUB_REPOSITORY must be <owner>/<repo>" >&2; exit 2; }
 command -v jq >/dev/null || die "jq is required"
 export GH_REPO=$repo
@@ -36,55 +41,108 @@ read_gh() {
   out=$(retry gh "$@") || retry_exit "$what"
 }
 
-# Failed or cancelled jobs (GitHub cancels a job past its timeout-minutes) other than ci-ok and
-# main-red itself: `<id>\t<job>\t<failure|cancelled>\t<those steps joined by |>` per line; a
+# Failed or cancelled jobs (GitHub cancels a job past its timeout-minutes) other than ci-ok,
+# main-red itself and e2e-flaky (it only records): `<id>\t<job>\t<failure|cancelled>\t<those steps joined by |>` per line; a
 # cancelled job with no cancelled step gets the step name `cancelled`.
 read_gh "the jobs of the run" api "repos/$repo/actions/runs/$run/jobs?per_page=100"
-failed=$(jq -r '.jobs[] | select((.conclusion == "failure" or .conclusion == "cancelled") and .name != "ci-ok" and .name != "main-red")
+failed=$(jq -r '.jobs[] | select((.conclusion == "failure" or .conclusion == "cancelled") and .name != "ci-ok" and .name != "main-red" and .name != "e2e-flaky")
   | .conclusion as $c
   | ([.steps[]? | select(.conclusion == $c) | .name]) as $s
   | [(.id // 0), .name, $c, (if $c == "cancelled" and ($s | length) == 0 then "cancelled" else ($s | join("|")) end)] | @tsv' <<<"$out")
 [ -n "$failed" ] || die "no failed or cancelled job in run $run"
 
-names=$work/names
-: >"$names"
-while IFS=$'\t' read -r job_id job kind steps; do
-  log_read=0
-  log=""
+# The reports of this attempt; a job without one is named by job and step.
+reports=$work/reports
+mkdir "$reports"
+if [[ $failed == *"Run Vitest"* || $failed == *"Run Playwright"* ]]; then
+  retry gh run download "$run" --pattern "test-report-$attempt-*" --dir "$reports" >/dev/null 2>&1 || true
+fi
 
+# One line per failure: `<kind>\t<name>\t<job and step>\t<project>\t<error, base64>`.
+found=$work/found
+: >"$found"
+add() { printf '%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "${4:-}" "${5:-}" >>"$found"; }
+
+while IFS=$'\t' read -r job_id job kind steps; do
   IFS='|' read -r -a step_list <<<"$steps"
   [ "${#step_list[@]}" -gt 0 ] || step_list=("")
   for step in "${step_list[@]}"; do
+    job_step=$(printf '%s %s\n' "$job" "$step" | reduce_name)
+    named=0
+    outside=0
     if [ "$step" = Test ] && [ "$kind" = failure ]; then
-      if [ "$log_read" = 0 ]; then
-        # The log of the failed job itself: a completed job's log is readable while the run
-        # (this one, with main-red inside it) is still in progress. Lines get the two dummy
-        # columns that failed_tests strips.
-        # The log holds terminal escapes: gh refuses to print it without the flag, and the escapes
-        # are stripped so they cannot hide a "Class > test FAILED" line.
-        # A log that cannot be read is not fatal: the step name is used, so the other jobs still get their issues.
-        if out=$(retry gh api --allow-escape-sequences "repos/$repo/actions/jobs/$job_id/logs"); then
-          # shellcheck disable=SC2001
-          log=$(sed $'s/\033\\[[0-9;?]*[A-Za-z]//g' <<<"$out" | awk '{ print "j\tj\t" $0 }')
-        fi
-        log_read=1
+      # The log of the failed job itself: a completed job's log is readable while the run
+      # (this one, with main-red inside it) is still in progress. Lines get the two dummy
+      # columns that failed_tests strips.
+      # The log holds terminal escapes: gh refuses to print it without the flag, and the escapes
+      # are stripped so they cannot hide a "Class > test FAILED" line.
+      # A log that cannot be read is not fatal: the step name is used, so the other jobs still get their issues.
+      log=""
+      if out=$(retry gh api --allow-escape-sequences "repos/$repo/actions/jobs/$job_id/logs"); then
+        # shellcheck disable=SC2001
+        log=$(sed $'s/\033\\[[0-9;?]*[A-Za-z]//g' <<<"$out" | awk '{ print "j\tj\t" $0 }')
       fi
-      tests=$(failed_tests <<<"$log")
-      if [ -n "$tests" ]; then
-        printf '%s\n' "$tests" >>"$names"
-        continue
+      while IFS= read -r name; do
+        [ -n "$name" ] || continue
+        add backend "$name" "$job_step"
+        named=1
+      done < <(failed_tests <<<"$log")
+    elif [ "$kind" = failure ] && [[ $step == "Run Vitest" || $step == "Run Playwright" ]]; then
+      suite=e2e
+      [ "$step" = "Run Playwright" ] || suite=vitest
+      # `e2e (phone-safari, 4)` has the artifact `test-report-<attempt>-e2e-phone-safari-4`.
+      report=$reports/test-report-$attempt-$(printf '%s' "$job" | tr -d '()' | sed 's/, */-/g; s/ /-/g')/test-report.json
+      if [ -f "$report" ] && report_tests "$suite" "$report" >"$work/failures" 2>/dev/null; then
+        while IFS= read -r failure; do
+          if jq -e '.outside' >/dev/null <<<"$failure"; then
+            outside=1
+            continue
+          fi
+          name=$(test_name "$(jq -r '.name | gsub("[\n\t]"; " ")' <<<"$failure")")
+          project=$(jq -r '.project' <<<"$failure" | reduce_name)
+          add "$suite" "$name" "$job_step" "$project" "$(jq -r '.error | @base64' <<<"$failure")"
+          named=1
+        done <"$work/failures"
       fi
     fi
-    printf '%s %s\n' "$job" "$step" | reduce_name >>"$names"
+    if [ "$named" = 0 ] || [ "$outside" = 1 ]; then add job "$job_step" "$job_step"; fi
   done
 done <<<"$failed"
-LC_ALL=C sort -u "$names" -o "$names"
+
+# Over the limit the tests of a kind are replaced by their jobs.
+limit=10
+names=$work/names
+awk -F'\t' '{ print $1 "\t" $2 }' "$found" | LC_ALL=C sort -u >"$work/distinct"
+over=$(cut -f1 "$work/distinct" | uniq -c | awk -v limit="$limit" '$2 != "job" && $1 > limit { print $2 }')
+awk -F'\t' -v over="$over" 'BEGIN { n = split(over, o, "\n"); for (i = 1; i <= n; i++) many[o[i]] = 1 }
+  { print (($1 in many) ? $3 : $2) }' "$found" | LC_ALL=C sort -u >"$names"
 
 # The merged PR of the commit: its URL, or "no PR found".
 pr_text="no PR found"
 if pr_out=$(retry gh api "repos/$repo/commits/$sha/pulls" 2>/dev/null); then
   pr_url=$(jq -r '[.[]? | select(.merged_at != null)] | .[0].html_url // empty' <<<"$pr_out" 2>/dev/null || true)
   [ -z "$pr_url" ] || pr_text=$pr_url
+fi
+
+# A newer push replaces a pending run of main, so one run can cover several merges: the merged
+# PRs whose merge commit came after the last green run before this one.
+merged_since_green() {
+  local runs base compared prs
+  runs=$(retry gh api "repos/$repo/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=50" 2>/dev/null) || return 1
+  base=$(jq -r --argjson run "$run" '[.workflow_runs[] | select(.id < $run)] | max_by(.id) | .head_sha // empty' <<<"$runs" 2>/dev/null) || return 1
+  [[ $base =~ ^[0-9a-f]{40}$ ]] || return 1
+  compared=$(retry gh api "repos/$repo/compare/$base...$sha" 2>/dev/null) || return 1
+  jq -e '.status == "ahead" and .total_commits == (.commits | length)' >/dev/null 2>&1 <<<"$compared" || return 1
+  prs=$(retry gh pr list --state merged --base main --limit 300 --json url,mergeCommit 2>/dev/null) || return 1
+  # The comparison holds every patch, about 1 MB: Linux refuses an argument above 128 KB.
+  printf '%s\n' "$compared" >"$work/compared.json"
+  jq -er --slurpfile compared "$work/compared.json" '($compared[0].commits | map(.sha)) as $shas
+    | [.[] | select(.mergeCommit.oid as $oid | $shas | index($oid)) | .url] | select(length > 0) | join(", ")' <<<"$prs" 2>/dev/null
+}
+if range=$(merged_since_green); then
+  pr_line="Merged PRs since the last green run: $range"
+else
+  pr_line="Merged PR: $pr_text (range unknown or partial)"
 fi
 
 label_args=()
@@ -100,7 +158,19 @@ while IFS= read -r name; do
   body=$work/body.md
   {
     printf 'CI of main is red.\n\n'
-    printf -- '- Run: %s\n- SHA: %s\n- Merged PR: %s\n- Failed: %s\n' "$run_url" "$sha" "$pr_text" "$name"
+    printf -- '- Run: %s\n- SHA: %s\n- %s\n- Failed: %s\n' "$run_url" "$sha" "$pr_line" "$name"
+    projects=$(awk -F'\t' -v name="$name" '$2 == name && $4 != "" { print $4 }' "$found" | LC_ALL=C sort -u | paste -sd ',' - | sed 's/,/, /g')
+    [ -z "$projects" ] || printf -- '- Projects: %s\n' "$projects"
+    # The names of a job that stands for too many tests; a job named for another reason has none.
+    tests=$(awk -F'\t' -v name="$name" -v over="$over" 'BEGIN { n = split(over, o, "\n"); for (i = 1; i <= n; i++) many[o[i]] = 1 }
+      $3 == name && ($1 in many) { print $2 }' "$found" | LC_ALL=C sort -u)
+    if [ -n "$tests" ]; then
+      printf -- '- Failed tests: %s, the first %s:\n' "$(wc -l <<<"$tests" | tr -d ' ')" "$limit"
+      head -n "$limit" <<<"$tests" | sed 's/^/  - /'
+    fi
+    error=$(awk -F'\t' -v name="$name" '$2 == name && $5 != "" { print $5; exit }' "$found" | base64 -d)
+    # The paragraph ends the list: only then are the indented lines a code block.
+    [ -z "$error" ] || printf '\nError:\n\n%s\n' "$(printf '%s\n' "$error" | sed 's/^/    /')"
   } >"$body"
   # The title is searched as one quoted phrase, so a `-`, `:` or quote in the name is no search syntax; jq matches the exact title.
   phrase=${title//[\"\\]/ }

@@ -1,0 +1,129 @@
+{
+  "errors": [],
+  "suites": [
+    {
+      "title": "skeleton.spec.ts",
+      "file": "skeleton.spec.ts",
+      "specs": [
+        {
+          "title": "[web-client/R12-S3] Status check does not send the session cookie",
+          "file": "skeleton.spec.ts",
+          "ok": false,
+          "tests": [
+            {
+              "projectName": "desktop-chromium",
+              "status": "unexpected",
+              "results": [
+                {
+                  "status": "failed",
+                  "error": {
+                    "message": "Error: @someone see #1\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "title": "[web-client/R12-S3] Status check does not send the session cookie",
+          "file": "skeleton.spec.ts",
+          "ok": false,
+          "tests": [
+            {
+              "projectName": "phone-safari",
+              "status": "unexpected",
+              "results": [
+                {
+                  "status": "failed",
+                  "error": {
+                    "message": "Error: @someone see #1\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m1\u001b[39m"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "suites": [
+        {
+          "title": "group",
+          "file": "skeleton.spec.ts",
+          "specs": [
+            {
+              "title": "passes",
+              "file": "skeleton.spec.ts",
+              "ok": true,
+              "tests": [
+                {
+                  "projectName": "desktop-chromium",
+                  "status": "expected",
+                  "results": [
+                    {
+                      "status": "passed",
+                      "error": null
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "title": "Русский заголовок",
+              "file": "skeleton.spec.ts",
+              "ok": false,
+              "tests": [
+                {
+                  "projectName": "desktop-chromium",
+                  "status": "unexpected",
+                  "results": [
+                    {
+                      "status": "failed",
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m\"b\"\u001b[39m\nReceived: \u001b[31m\"a\"\u001b[39m"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "title": "passes",
+              "file": "skeleton.spec.ts",
+              "ok": true,
+              "tests": [
+                {
+                  "projectName": "phone-safari",
+                  "status": "expected",
+                  "results": [
+                    {
+                      "status": "passed",
+                      "error": null
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "title": "Русский заголовок",
+              "file": "skeleton.spec.ts",
+              "ok": false,
+              "tests": [
+                {
+                  "projectName": "phone-safari",
+                  "status": "unexpected",
+                  "results": [
+                    {
+                      "status": "failed",
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m\"b\"\u001b[39m\nReceived: \u001b[31m\"a\"\u001b[39m"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -4575,6 +4575,365 @@ SH
   check "tests: A2's chain is read as a union" 1 "$(gc_has 'ok   tests union' "$out")"
 fi
 
+# Merges of main in a change's branch (own_steps) and the conflict with the PR's base, on a
+# repository of their own with the fake gh of the gate-check tests.
+if [ "$have_jq" = 1 ]; then
+  mm_keep=("$gc" "$gc_fix" "$gc_state" "$gc_base" "$rep")
+  gc=$work/mm
+  gc_fix=$work/mmfix
+  gc_state=$work/mm-state.md
+  rep=$gc/.agents/reports/chg
+  mkdir -p "$gc_fix"
+  printf '%s\n' '[]' | tee "$gc_fix/commits.json" >"$gc_fix/reviews.json"
+  mm_git() { gitc -C "$gc" "$@"; }
+  mm_h() { git -C "$gc" rev-parse HEAD; }
+  # mm_file <path> <line>...: writes and stages a file.
+  mm_file() {
+    local path=$1
+    shift
+    mkdir -p "$gc/$(dirname "$path")"
+    printf '%s\n' "$@" >"$gc/$path"
+    git -C "$gc" add -f "$path"
+  }
+  mm_commit() { mm_git commit -q -m "$1" && git -C "$gc" push -q origin HEAD 2>/dev/null; }
+  # mm_main <path> <line>...: the same file in a new commit on main.
+  mm_main() {
+    git -C "$gc" checkout -q main
+    if [ $# -eq 1 ]; then git -C "$gc" rm -q "$1"; else mm_file "$@"; fi
+    mm_commit "main work"
+    git -C "$gc" checkout -q chg
+  }
+  mm_push() { git -C "$gc" push -q origin chg 2>/dev/null; }
+  mm_same() { (cd "$gc" && "$1" "$2" "$3" >/dev/null 2>&1 && echo yes || echo no); }
+  mm_lines=(l1 l2 l3 l4 l5 l6 l7 l8 l9)
+  # mm_reset: main with shared.txt, own.txt and a spec; the branch chg edits line 2 of shared.txt.
+  mm_reset() {
+    rm -rf "$gc" "$work/mm-remote.git"
+    git init -q --bare -b main "$work/mm-remote.git"
+    git clone -q "$work/mm-remote.git" "$gc" 2>/dev/null
+    mm_file shared.txt "${mm_lines[@]}"
+    mm_file gone.txt a b c
+    mm_file openspec/specs/x/spec.md r1 r2 r3
+    mm_file openspec/changes/chg/tasks.md t1 t2 t3
+    mm_file backend/src/test/OldTest.java 'class OldTest {}'
+    mm_commit base
+    gc_base=$(mm_h)
+    git -C "$gc" checkout -q -b chg
+    mm_file shared.txt l1 OWN l3 l4 l5 l6 l7 l8 l9
+    mm_git commit -q -m own
+    git -C "$gc" push -q -u origin chg 2>/dev/null
+    mkdir -p "$rep"
+    printf '{"number":7,"author":{"login":"alice"},"headRefName":"chg","body":"Closes #7\\nDelegation: %s\\n\\n## Review ranges\\n\\n## Gates\\n\\n- [ ] Code approved by @"}\n' "$gc_deleg" >"$gc_fix/pr.json"
+    printf '%s\n' 'change: chg' 'issue: 7' 'gates: spec tests code' "delegation: $gc_deleg" >"$gc_state"
+    echo "$gc_ci_ok" >"$gc_fix/checks.json"
+    : >"$gc_fix/posted.log"
+  }
+  mm_code() { gc_requests; gc_run code "$rep/code-gate-reviewer-1.md"; }
+
+  # A clean merge that also touches the change's file at another place.
+  mm_reset
+  mm_from=$(mm_h)
+  gc_report code-gate-reviewer 1 "$mm_from" "$gc_src"
+  mm_main shared.txt l1 l2 l3 l4 l5 l6 l7 l8 MAIN
+  mm_git merge -q --no-edit origin/main >/dev/null
+  mm_push
+  check "merge: a clean merge of main has no step" "" "$(cd "$gc" && own_steps "$mm_from" HEAD)"
+  out=$(mm_code)
+  check "merge: a clean merge after the review keeps the code gate" 1 "$(gc_has 'gate-check code: PASSED' "$out")"
+  check "merge: the pass line names the merge" 1 "$(gc_has 'ok   code-gate-reviewer-1.md: no open finding; .* or merge main' "$out")"
+  git -C "$gc" update-ref -d refs/remotes/origin/main
+  check "merge: without origin/main the merge is an ordinary edit" no "$(mm_same only_bookkeeping "$mm_from" HEAD)"
+  git -C "$gc" fetch -q origin main:refs/remotes/origin/main
+  printf 'extra\n' >>"$gc/shared.txt"
+  mm_git commit -q -a -m "later edit"
+  check "merge: an edit after a clean merge needs a review" no "$(mm_same only_bookkeeping "$mm_from" HEAD)"
+
+  # gate-status: the commits after the code approval.
+  mm_status() {
+    # shellcheck disable=SC2016 # backticks are literal text in the comment body
+    jq -n --arg r "${gc_base:0:7}..${mm_from:0:7}" '[{user: {login: "alice"}, created_at: "2026-12-01T10:00:00Z", body: ("<!-- flow --> Code gate: please review `" + $r + "`")}, {user: {login: "alice"}, created_at: "2026-12-02T10:00:00Z", body: "Code approved"}]' | sed "\$ s|]\$|${1:-}]|" >"$gc_fix/comments.json"
+    echo '[{"commit":{"committer":{"date":"2026-12-03T10:00:00Z"}}}]' >"$gc_fix/commits.json"
+    (cd "$gc" && GH_FIX=$gc_fix PATH="$work/fakegc:$PATH" "$here/gate-status" 7 2>&1) | grep '^code:'
+    echo '[]' >"$gc_fix/commits.json"
+  }
+  check "gate-status: an edit after the approval has no note" 0 "$(gc_has 'no review needed' "$(mm_status)")"
+  mm_git reset -q --hard HEAD~1
+  check "gate-status: a merge of main after the approval needs no review" 1 "$(gc_has '1 commit after the approval \(bookkeeping or merges of main, no review needed\)' "$(mm_status)")"
+
+  mm_status_err=$( (cd "$gc" && GH_FIX=$gc_fix PATH="$work/fakegc:$PATH" "$here/gate-status" 7 2>&1 >/dev/null) )
+  check "gate-status: prints no error" "" "$mm_status_err"
+  # A fix and a new request after the approval: the fix has no review.
+  mm_file own.txt fix
+  mm_commit fix
+  mm_again=",{\"user\":{\"login\":\"alice\"},\"created_at\":\"2026-12-04T10:00:00Z\",\"body\":\"<!-- flow --> Code gate: please review \`${mm_from:0:7}..$(mm_h | cut -c1-7)\`\"}"
+  mm_line=$(mm_status "$mm_again")
+  check "gate-status: a new request after the approval is STALE without the note" "1 0" "$(gc_has 'STALE' "$mm_line") $(gc_has 'no review needed' "$mm_line")"
+
+  # An edit hidden in a merge without a conflict; the second one only moves a line of main.
+  mm_reset
+  mm_from=$(mm_h)
+  gc_report code-gate-reviewer 1 "$mm_from" "$gc_src"
+  mm_main other.txt check a b
+  mm_git merge -q --no-commit --no-ff origin/main >/dev/null 2>&1
+  mm_file other.txt a b check
+  mm_git commit -q -m "merge main"
+  mm_push
+  out=$(mm_code)
+  check "merge: a hidden edit that moves a line needs a review" 1 "$(gc_has 'FAIL code-gate-reviewer-1.md: the merge [0-9a-f]{7} of main was edited by hand .*git show --remerge-diff' "$out")"
+  check "merge: a hidden edit does not pass" 0 "$(gc_has 'PASSED' "$out")"
+  gc_report code-gate-reviewer 2 "$(mm_h)" "$gc_src"
+  gc_requests
+  out=$(gc_run code "$rep/code-gate-reviewer-2.md")
+  check "merge: a review of the merge commit passes" 1 "$(gc_has 'gate-check code: PASSED' "$out")"
+
+  # A resolved conflict, both sides kept; a low finding cannot be diff-checked over it.
+  mm_reset
+  mm_from=$(mm_h)
+  gc_report code-gate-reviewer 1 "$mm_from" 'F1 (low, fix-in-pr) wording' "$gc_src"
+  mm_main shared.txt l1 MAIN l3 l4 l5 l6 l7 l8 l9
+  mm_git merge -q --no-edit origin/main >/dev/null 2>&1
+  mm_file shared.txt l1 OWN MAIN l3 l4 l5 l6 l7 l8 l9
+  mm_git commit -q -m "merge main"
+  mm_push
+  out=$(mm_code)
+  check "merge: a resolved conflict needs a review" 1 "$(gc_has 'FAIL .*was edited by hand and has no review' "$out")"
+  check "merge: a resolved conflict also lists the open findings" 1 "$(gc_has 'FAIL code-gate-reviewer-1.md: open: F1$' "$out")"
+  check "merge: a resolved conflict is no CHECK diff" 0 "$(gc_has 'CHECK diff' "$out")"
+
+  # A conflict with a deleted file, resolved to exactly what git left in the tree.
+  mm_reset
+  mm_file gone.txt a OWN c
+  mm_commit "edit gone"
+  mm_from=$(mm_h)
+  mm_main gone.txt
+  mm_git merge -q --no-edit origin/main >/dev/null 2>&1
+  git -C "$gc" add gone.txt
+  mm_git commit -q -m "merge main"
+  check "merge: a kept file that main deleted needs a review" "$(mm_h)" "$(cd "$gc" && hand_merges "$mm_from" HEAD)"
+
+  # Only our side is kept, and a resolution in a spec: main's text can be lost.
+  mm_reset
+  mm_from=$(mm_h)
+  mm_main openspec/specs/x/spec.md r1 r2 r3 r4
+  mm_git merge -q -s ours --no-edit origin/main
+  check "merge: a merge that keeps only our side needs a review" no "$(mm_same only_bookkeeping "$mm_from" HEAD)"
+  mm_reset
+  mm_file openspec/specs/x/spec.md r1 OWN r3
+  mm_commit "spec sync"
+  mm_from=$(mm_h)
+  mm_main openspec/specs/x/spec.md r1 MAIN r3
+  mm_git merge -q --no-edit origin/main >/dev/null 2>&1
+  mm_file openspec/specs/x/spec.md r1 OWN r3
+  mm_git commit -q -m "merge main"
+  check "merge: a resolution in a spec needs a review" no "$(mm_same only_bookkeeping "$mm_from" HEAD)"
+  mm_push
+  gc_requests "$mm_from"
+  check "archived: a resolution in a spec names the merge and the command" 1 "$(gc_has "FAIL the merge $(mm_h | cut -c1-7) of main after the last code request .*git show --remerge-diff" "$(gc_run archived)")"
+
+  # A resolution in tasks.md only.
+  mm_reset
+  mm_file openspec/changes/chg/tasks.md t1 OWN t3
+  mm_commit ticks
+  mm_from=$(mm_h)
+  mm_main openspec/changes/chg/tasks.md t1 MAIN t3
+  mm_git merge -q --no-edit origin/main >/dev/null 2>&1
+  mm_file openspec/changes/chg/tasks.md t1 OWN t3
+  mm_git commit -q -m "merge main"
+  check "merge: a resolution in tasks.md needs no review" yes "$(mm_same only_bookkeeping "$mm_from" HEAD)"
+
+  check "merge: a resolution in tasks.md is the same work for the tests gate" yes "$(mm_same same_work "$mm_from" HEAD)"
+
+  # The same in the tasks of another change, and in a folder that only looks like the reports.
+  for mm_path in openspec/changes/other/tasks.md sub/.agents/reports/x.sh; do
+    mm_reset
+    git -C "$gc" checkout -q main
+    mm_file "$mm_path" t1 t2 t3
+    mm_commit "file on main"
+    git -C "$gc" checkout -q chg
+    mm_git merge -q --no-edit origin/main >/dev/null
+    mm_file "$mm_path" t1 OWN t3
+    mm_commit own
+    mm_from=$(mm_h)
+    mm_main "$mm_path" t1 MAIN t3
+    mm_git merge -q --no-edit origin/main >/dev/null 2>&1
+    mm_file "$mm_path" t1 OWN t3
+    mm_git commit -q -m "merge main"
+    check "merge: a resolution in $mm_path needs a review" "$(mm_h) no" "$(cd "$gc" && hand_merges "$mm_from" HEAD) $(mm_same same_work "$mm_from" HEAD)"
+  done
+
+  # A merge of another branch is an ordinary edit.
+  mm_reset
+  mm_from=$(mm_h)
+  git -C "$gc" checkout -q -b side main
+  mm_file side.txt s
+  mm_git commit -q -m side
+  git -C "$gc" checkout -q chg
+  mm_git merge -q --no-ff --no-edit side
+  check "merge: a merge of another branch is one ordinary step" "$mm_from $(mm_h) -" "$(cd "$gc" && own_steps "$mm_from" HEAD)"
+
+  mm_side=$(git -C "$gc" rev-parse side)
+  mm_main other.txt more
+  mm_git merge -q --no-edit origin/main >/dev/null
+  check "merge: a start on a side branch gives one ordinary step" "$mm_side $(mm_h) -" "$(cd "$gc" && own_steps "$mm_side" HEAD)"
+
+  # Two merges with a fix between them, a large main, low findings: only the fix is counted and shown.
+  mm_reset
+  mm_from=$(mm_h)
+  gc_report code-gate-reviewer 1 "$mm_from" 'F1 (low, fix-in-pr) wording' "$gc_src"
+  # shellcheck disable=SC2046 # one line per word
+  mm_main big.txt $(seq 1 400)
+  mm_git merge -q --no-edit origin/main >/dev/null
+  mm_a=$(mm_h)
+  mm_file own.txt fixed
+  mm_git commit -q -m fix
+  mm_b=$(mm_h)
+  mm_main other.txt more
+  mm_git merge -q --no-edit origin/main >/dev/null
+  mm_push
+  check "merge: a fix between two merges is the only step" "$mm_a $mm_b -" "$(cd "$gc" && own_steps "$mm_from" HEAD)"
+  out=$(mm_code)
+  check "merge: the lines of main do not count for the diff check" 1 "$(gc_has 'CHECK diff .*\(1 changed lines\): F1 low' "$out")"
+  check "merge: the diff check prints the step to read" 1 "$(gc_has "^  read: git diff ${mm_a:0:9} ${mm_b:0:9}\$" "$out")"
+  out=$(cd "$gc" && GH_FIX=$gc_fix FLOW_CI_WAIT=0 FLOW_STATE_FILE=$gc_state PATH="$work/fakegc:$PATH" "$here/gate-approve" code --diff-checked "$mm_from..$(mm_h)" "$rep/code-gate-reviewer-1.md" 2>&1)
+  check "merge: gate-approve accepts the diff check over a large merge" 1 "$(gc_has 'code approved' "$out")"
+
+  gc_requests
+  check "merge: a recorded diff check still counts over a large merge" 1 "$(gc_has 'gate-check code: PASSED' "$(gc_run code "$rep/code-gate-reviewer-1.md")")"
+
+  # The tests gate after a clean merge: a red proof, then a re-approval, then a chain.
+  mm_reset
+  mm_file backend/src/test/NewTest.java 'class NewTest {}'
+  mm_commit "red tests"
+  mm_red=$(mm_h)
+  gc_report reviewer 1 "$mm_red" 'Red: 1 failing, all new' "$gc_src"
+  mm_main backend/src/test/OldTest.java 'class OldTest { int main; }'
+  mm_git merge -q --no-edit origin/main >/dev/null
+  mm_push
+  gc_requests
+  out=$(gc_run tests "$rep/reviewer-1.md")
+  check "merge: the tests gate passes with the red proof of before the merge" 1 "$(gc_has 'gate-check tests: PASSED' "$out")"
+  mm_approved=$(mm_h)
+  printf '%s\n' "approved: tests: approved ${gc_base:0:7}..${mm_approved:0:7} 2026-12-01" >>"$gc_state"
+  mm_file backend/src/test/NewTest.java 'class NewTest { int changed; }'
+  mm_commit "changed test"
+  mm_changed=$(mm_h)
+  gc_report reviewer 2 "${mm_approved:0:9}..${mm_changed:0:9}" 'Reapproval: tests changed after pass 2' "$gc_src"
+  mm_main backend/src/test/OldTest.java 'class OldTest { int mainAgain; }'
+  mm_git merge -q --no-edit origin/main >/dev/null
+  mm_push
+  mm_tests_request() { jq -n --arg r "$1" '[{user: {login: "alice"}, created_at: "2026-12-03T10:00:00Z", body: ("<!-- flow --> Tests gate: please review `" + $r + "`")}]' >"$gc_fix/comments.json"; }
+  mm_tests_request "${mm_approved:0:9}..$(git -C "$gc" rev-parse --short=9 HEAD)"
+  out=$(gc_run tests "$rep/reviewer-2.md")
+  check "merge: a re-approval passes when only main came after its report" 1 "$(gc_has 'gate-check tests: PASSED' "$out")"
+  # The merge lies between the approval and the start of the new request: no gap.
+  mm_start=$(mm_h)
+  mm_file backend/src/test/NewTest.java 'class NewTest { int again; }'
+  mm_commit "changed test again"
+  sed -i.bak "s/^approved:.*/approved: tests: approved ${gc_base:0:7}..${mm_changed:0:7} 2026-12-01/" "$gc_state"
+  gc_report reviewer 3 "${mm_start:0:9}..$(git -C "$gc" rev-parse --short=9 HEAD)" 'Reapproval: tests changed after pass 2' "$gc_src"
+  mm_tests_request "${mm_start:0:9}..$(git -C "$gc" rev-parse --short=9 HEAD)"
+  out=$(gc_run tests "$rep/reviewer-3.md")
+  check "merge: test files of main are no gap in the chain" 0 "$(gc_has 'gap in the chain' "$out")"
+  check "merge: a request that starts after the merge passes" 1 "$(gc_has 'gate-check tests: PASSED' "$out")"
+
+  # A chain of two requests, each ending at a merge that came after its report.
+  mm_reset
+  mm_approved=$(mm_h)
+  mm_file backend/src/test/OldTest.java 'class OldTest { int one; }'
+  mm_commit "round 1"
+  mm_a=$(mm_h)
+  mm_main other.txt one
+  mm_git merge -q --no-edit origin/main >/dev/null
+  mm_b=$(mm_h)
+  mm_file backend/src/test/OldTest.java 'class OldTest { int two; }'
+  mm_commit "round 2"
+  mm_c=$(mm_h)
+  mm_main other.txt two
+  mm_git merge -q --no-edit origin/main >/dev/null
+  mm_push
+  jq -n --arg r "$mm_approved..$mm_b" --arg s "$mm_b..$(mm_h)" '[$r, $s] | to_entries | map({user: {login: "alice"}, created_at: "2026-12-0\(.key + 3)T10:00:00Z", body: "<!-- flow --> Tests gate: please review `\(.value)`"})' >"$gc_fix/comments.json"
+  cp "$gc_state" "$work/mm-state-plain"
+  printf '%s\n' "approved: tests: approved ${gc_base:0:7}..${mm_approved:0:7} 2026-12-01" >>"$gc_state"
+  gc_report reviewer 1 "$mm_approved..$mm_a" 'Reapproval: tests changed after pass 2' "$gc_src"
+  gc_report reviewer 2 "$mm_b..$mm_c" 'Reapproval: tests changed after pass 2' "$gc_src"
+  out=$(gc_run tests "$rep/reviewer-2.md")
+  check "merge: a chain of requests passes with ranges that end before the merges" "1 1" "$(gc_has 'ok   tests union .*2 requests' "$out") $(gc_has 'gate-check tests: PASSED' "$out")"
+  cp "$work/mm-state-plain" "$gc_state"
+  gc_report reviewer 1 "$mm_a" 'Red: 1 failing, all new' "$gc_src"
+  gc_report reviewer 2 "$mm_c" 'Red: 1 failing, all new' "$gc_src"
+  check "merge: a chain of requests passes with heads before the merges" 1 "$(gc_has 'ok   tests union .*2 requests' "$(gc_run tests "$rep/reviewer-2.md")")"
+
+  # The archived gate: a tooling change may edit Vitest files, nothing else under frontend/src.
+  mm_reset
+  mm_file openspec/changes/archive/2026-12-01-chg/.openspec.yaml 'skip_specs: true'
+  mm_file backend/src/test/OldTest.java 'class OldTest { int own; }'
+  mm_file frontend/src/ui/Row.test.tsx test
+  mm_commit "tooling change"
+  gc_requests
+  mm_tooling='ok   skip_specs tooling change'
+  check "archived: a tooling change with Vitest files needs no tests gate" 1 "$(gc_has "$mm_tooling" "$(gc_run archived)")"
+  mm_file frontend/src/ui/Row.tsx code
+  mm_commit "product code"
+  gc_requests
+  check "archived: product code under frontend/src takes the exception away" 0 "$(gc_has "$mm_tooling" "$(gc_run archived)")"
+
+  # The conflict check.
+  mm_request() {
+    out=$(cd "$gc" && GH_FIX=$gc_fix FLOW_STATE_FILE=$gc_state PATH="$work/fakegc:$PATH" "$here/gate-request" code "$gc_base..$(mm_h)" 2>&1)
+    printf '%s\nrc=%s' "$out" "$?"
+  }
+  mm_reset
+  echo '[]' >"$gc_fix/comments.json"
+  mm_main other.txt more
+  out=$(mm_request)
+  check "conflict: a branch behind main without a conflict is requested" 1 "$(gc_has 'Code gate requested' "$out")"
+  : >"$gc_fix/posted.log"
+  mm_main shared.txt l1 MAIN l3 l4 l5 l6 l7 l8 l9
+  out=$(mm_request)
+  check "conflict: gate-request refuses and names the file and the merge" 1 "$(gc_has 'conflicts with main in: shared.txt.*git merge origin/main' "$out")"
+  check "conflict: gate-request posts and edits nothing" "" "$(cat "$gc_fix/posted.log")"
+  check "conflict: the working tree is untouched" "" "$(git -C "$gc" status --porcelain --untracked-files=no)"
+  gc_report code-gate-reviewer 1 "$(mm_h)" "$gc_src"
+  echo '[{"name":"ci-ok","bucket":"pending"}]' >"$gc_fix/checks.json"
+  out=$(mm_code)
+  check "conflict: gate-check fails instead of waiting for CI" "1 1" "$(gc_has 'FAIL the branch conflicts with main in: shared.txt' "$out") $(gc_has 'rc=1$' "$out")"
+  printf 'base: parent\n' >>"$gc_state"
+  out=$(mm_request)
+  check "conflict: a change with a parent in its state block is told to restack, not to merge" "1 0" "$(gc_has 'the PR is stacked: merge nothing' "$out") $(gc_has 'git merge origin/main' "$out")"
+  jq '.baseRefName = "parent"' "$gc_fix/pr.json" >"$gc_fix/t" && mv "$gc_fix/t" "$gc_fix/pr.json"
+  out=$(mm_request)
+  check "conflict: a base branch that is gone is a refusal, not a retry" "1 1" "$(gc_has 'the PR base branch parent is gone from origin; nothing requested' "$out") $(gc_has 'rc=1$' "$out")"
+  git -C "$gc" push -q origin main:refs/heads/parent 2>/dev/null
+  out=$(mm_request)
+  check "conflict: a stacked PR is checked against its parent" 1 "$(gc_has 'conflicts with parent in: shared.txt.*the PR is stacked' "$out")"
+  mm_main shared.txt "${mm_lines[@]}"
+  gc_report code-gate-reviewer 1 "$(mm_h)" "$gc_src"
+  check "conflict: gate-check looks at the parent too, when main has no conflict" 1 "$(gc_has 'FAIL the branch conflicts with parent in: shared.txt' "$(mm_code)")"
+  git -C "$gc" config remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*'
+  jq '.baseRefName = "main"' "$gc_fix/pr.json" >"$gc_fix/t" && mv "$gc_fix/t" "$gc_fix/pr.json"
+  : >"$gc_fix/posted.log"
+  mkdir -p "$work/nofetch"
+  # shellcheck disable=SC2016 # expands in the fake git
+  printf '#!/bin/bash\ncase "$*" in fetch*origin/main) exit 1 ;; esac\nexec %s "$@"\n' "$(command -v git)" >"$work/nofetch/git"
+  chmod +x "$work/nofetch/git"
+  out=$(PATH="$work/nofetch:$PATH" mm_request)
+  check "conflict: gate-request with an unreadable origin asks for a retry and posts nothing" "1 1 " "$(gc_has 'RETRY could not read origin/main' "$out") $(gc_has 'rc=3$' "$out") $(cat "$gc_fix/posted.log")"
+  (cd "$gc" && git remote set-url origin "$work/no-such.git" && base_conflict main >/dev/null; echo "$?") >"$work/mm-rc"
+  check "conflict: an unreadable origin is for a retry" 2 "$(cat "$work/mm-rc")"
+  mkdir -p "$work/oldgit"
+  # shellcheck disable=SC2016 # expands in the fake git
+  printf '#!/bin/bash\nfor a in "$@"; do [ "$a" != merge-tree ] || exit 129; done\nexec %s "$@"\n' "$(command -v git)" >"$work/oldgit/git"
+  chmod +x "$work/oldgit/git"
+  mm_reset
+  mm_from=$(mm_h)
+  mm_main other.txt more
+  check "conflict: an old git is named" "git cannot compute the merge (git 2.38 or newer is needed)|3" "$( (cd "$gc" && PATH="$work/oldgit:$PATH" base_conflict main; echo "$?") | paste -sd "|" -)"
+  mm_git merge -q --no-edit origin/main >/dev/null
+  check "merge: with an old git a merge is an ordinary edit" "$mm_from $(mm_h) -" "$(cd "$gc" && PATH="$work/oldgit:$PATH" own_steps "$mm_from" HEAD)"
+
+  gc=${mm_keep[0]} gc_fix=${mm_keep[1]} gc_state=${mm_keep[2]} gc_base=${mm_keep[3]} rep=${mm_keep[4]}
+fi
+
 # main-red: fake gh over a fixture directory ($MR); every call is logged to $MR/calls.
 mr=$work/mr
 mkdir -p "$mr/bin"
@@ -4585,6 +4944,12 @@ case "$1 $2" in
   "api repos/o/r/actions/runs/123/jobs?per_page=100") [ ! -f "$MR/jobs-fail" ] || exit 1; cat "$MR/jobs.json" ;;
   "api --allow-escape-sequences"*) [ ! -f "$MR/log-fail" ] || exit 1; [[ "$3" == repos/o/r/actions/jobs/*/logs ]] && cat "$MR/log.txt" ;;
   "api repos/o/r/commits/"*"/pulls") [ ! -f "$MR/pulls-fail" ] || exit 1; cat "$MR/pulls.json" ;;
+  "api repos/o/r/actions/workflows/ci.yml/runs?"*) cat "$MR/green.json" 2>/dev/null ;;
+  "api repos/o/r/compare/"*) cat "$MR/compare.json" 2>/dev/null ;;
+  "pr list") cat "$MR/prs.json" 2>/dev/null ;;
+  "run download")
+    pattern=$5
+    for d in "$MR/reports"/*/; do [[ $(basename "$d") != $pattern ]] || cp -R "${d%/}" "$7/"; done ;;
   "label list") cat "$MR/labels.json" ;;
   "issue list") cat "$MR/issues.json" ;;
   "issue create")
@@ -4609,7 +4974,7 @@ SH
 chmod +x "$mr/bin/gh"
 mr_sha=0123456789abcdef0123456789abcdef01234567
 mr_reset() {
-  rm -rf "$mr"/calls "$mr"/n "$mr"/body-* "$mr"/title-* "$mr"/comment-* "$mr"/pulls-fail "$mr"/PWNED "$mr"/log-fail "$mr"/jobs-fail "$mr"/create-fail "$mr"/comment-fail
+  rm -rf "$mr"/reports "$mr"/green.json "$mr"/compare.json "$mr"/prs.json "$mr"/calls "$mr"/n "$mr"/body-* "$mr"/title-* "$mr"/comment-* "$mr"/pulls-fail "$mr"/PWNED "$mr"/log-fail "$mr"/jobs-fail "$mr"/create-fail "$mr"/comment-fail
   printf '[]\n' >"$mr/pulls.json"
   printf '[]\n' >"$mr/labels.json"
   printf '[]\n' >"$mr/issues.json"
@@ -4785,6 +5150,206 @@ if [ "$have_jq" = 1 ]; then
   printf '[{"number":77,"title":"main red: LessonServiceTest.startsLesson"}]\n' >"$mr/issues.json"
   mr_run
   check "main-red: the output has one line per name" 2 "$(printf '%s\n' "$mr_out" | wc -l | tr -d ' ')"
+
+  # Vitest and Playwright: the names come from the JSON reports. Both fixtures are shortened real reports.
+  mr_job() { printf '{"name":"%s","id":%s,"conclusion":"failure","steps":[{"name":"%s","conclusion":"failure"}]}' "$1" "$2" "$3"; }
+  mr_jobs() { local IFS=,; printf '{"jobs":[%s]}\n' "$*" >"$mr/jobs.json"; }
+  mr_report() { mkdir -p "$mr/reports/test-report-$1"; cat >"$mr/reports/test-report-$1/test-report.json"; }
+  mr_titles() { local f; for f in "$mr"/title-*; do [ ! -f "$f" ] || printf '%s\n' "$(cat "$f")"; done | LC_ALL=C sort; }
+  mr_body() { cat "$mr/body-$(basename "$(grep -lF -- "$1" "$mr"/title-* | head -n 1)" | sed 's/title-//')"; }
+  mr_vt=$(mr_job 'vitest (2)' 601 'Run Vitest')
+  mr_e2e4=$(mr_job 'e2e (phone-safari, 4)' 604 'Run Playwright')
+  mr_e2e1=$(mr_job 'e2e (desktop-chromium, 1)' 605 'Run Playwright')
+
+  mr_reset
+  mr_jobs "$mr_vt"
+  mr_report 1-vitest-2 <"$here/fixtures/main-red/vitest.json"
+  mr_run
+  check "main-red: a failed Vitest test and two files that fail as a whole give three issues" \
+    $'0\nmain red: src pages a.test.ts group web-x R1-S1 fails\nmain red: src pages b.test.ts\nmain red: src pages c.test.ts' "$mr_rc"$'\n'"$(mr_titles)"
+  check "main-red: the error is a code block after a paragraph" "Error:||    AssertionError: expected 1 to be 2 // Object.is equality" \
+    "$(mr_body 'a.test.ts' | grep -A2 '^Error:' | paste -sd '|' -)"
+  check "main-red: no line of an error is outside the code block" 0 "$(mr_body 'a.test.ts' | sed '1,/^Error:/d' | grep -cE '^ {0,3}[^ ]' || true)"
+
+  mr_reset
+  mr_jobs "$mr_e2e4" "$mr_e2e1"
+  mr_report 1-e2e-phone-safari-4 <"$here/fixtures/main-red/playwright.json"
+  mr_report 1-e2e-desktop-chromium-1 <"$here/fixtures/main-red/playwright.json"
+  mr_run
+  check "main-red: one e2e test that failed in two jobs is one issue" 1 "$(mr_titles | grep -c 'R12-S3')"
+  check "main-red: the e2e title has the file and the test" "main red: e2e skeleton.spec.ts web-client R12-S3 Status check does not send the session cookie" "$(mr_titles | grep 'R12-S3')"
+  check "main-red: the body lists the projects" "- Projects: desktop-chromium, phone-safari" "$(mr_body 'R12-S3' | grep Projects)"
+  check "main-red: the error has no escapes and holds expected and received" "0 1 1" \
+    "$(mr_body 'R12-S3' | grep -c $'\033' || true) $(mr_body 'R12-S3' | grep -c '^    Expected: 2$') $(mr_body 'R12-S3' | grep -c '^    Received: 1$')"
+  check "main-red: a mention in an error stays in the code block" "    Error: @someone see #1" "$(mr_body 'R12-S3' | grep '@someone')"
+  check "main-red: a Cyrillic title keeps a hash" 1 "$(mr_titles | grep -cE '^main red: e2e skeleton.spec.ts group [0-9a-f]{8}$')"
+
+  # Two titles that differ only past the cut or only in Cyrillic letters are two issues.
+  mr_reset
+  mr_jobs "$mr_e2e4"
+  mr_long=$(printf 'a%.0s' $(seq 200))
+  jq -n --arg l "$mr_long" '{errors: [], suites: [{title: "x", file: "x.spec.ts", specs: [($l + "1"), ($l + "2"), "Да", "Не"] | map({title: ., file: "x.spec.ts", tests: [{projectName: "phone-safari", status: "unexpected", results: [{error: {message: "m"}}]}]})}]}' | mr_report 1-e2e-phone-safari-4
+  mr_run
+  check "main-red: long and Cyrillic titles that differ give one issue each" "4 4" "$(mr_creates) $(mr_titles | sort -u | wc -l | tr -d ' ')"
+  check "main-red: no title is longer than 160 characters" 0 "$(mr_titles | awk 'length($0) > 160' | wc -l | tr -d ' ')"
+
+  # The same file name in two folders.
+  mr_reset
+  mr_jobs "$mr_vt"
+  jq -n '{testResults: [("numeric", "test") | {name: ("/w/teachdash/frontend/src/items/" + . + "/Editor.test.tsx"), status: "failed", message: "", assertionResults: [{ancestorTitles: [], title: "saves", status: "failed", failureMessages: ["x"]}]}]}' | mr_report 1-vitest-2
+  mr_run
+  check "main-red: equal file names in two folders are two issues" $'main red: src items numeric Editor.test.tsx saves\nmain red: src items test Editor.test.tsx saves' "$(mr_titles)"
+
+  # A failed test and a failed hook of the same file; hostile text.
+  mr_reset
+  mr_jobs "$mr_vt"
+  # shellcheck disable=SC2016
+  jq -n '{testResults: [{name: "/w/frontend/src/a.test.ts", status: "failed", message: "afterAll broke", assertionResults: [{ancestorTitles: [], title: "$(touch PWNED) `touch PWNED`; \"q\"\n\t@x", status: "failed", failureMessages: ["l1\n```\n$(touch PWNED)\n@y\nl5\nl6"]}]}]}' | mr_report 1-vitest-2
+  mr_run
+  check "main-red: a failed test beside a failed hook gives the test and the file" "0 2 1" "$mr_rc $(mr_creates) $(mr_titles | grep -cx 'main red: src a.test.ts')"
+  check "main-red: hostile text in a title and an error runs nothing" "no" "$([ -e "$mr/PWNED" ] && echo yes || echo no)"
+  check "main-red: the error is cut to five lines, each in the code block" 5 "$(mr_body 'PWNED' | sed '1,/^Error:/d' | grep -cE '^    .')"
+
+  # No usable report: the job and the step. Errors outside tests: the job beside the tests.
+  mr_reset
+  mr_jobs "$mr_vt" "$mr_e2e4" "$mr_e2e1"
+  printf 'not json' | mr_report 1-vitest-2
+  jq '.errors = [{message: "a worker died"}]' "$here/fixtures/main-red/playwright.json" | mr_report 1-e2e-phone-safari-4
+  mr_run
+  check "main-red: a broken and a missing report fall back to the job and step" "0 2" "$mr_rc $(mr_titles | grep -cE '^main red: (vitest 2 Run Vitest|e2e desktop-chromium 1 Run Playwright)$')"
+  check "main-red: an error outside the tests names the job beside its tests" "1 1" "$(mr_titles | grep -cx 'main red: e2e phone-safari 4 Run Playwright') $(mr_titles | grep -c 'R12-S3')"
+
+  mr_reset
+  mr_jobs "$mr_vt"
+  jq -n '{testResults: [{name: "/w/frontend/src/a.test.ts", status: "passed", message: "", assertionResults: []}]}' | mr_report 1-vitest-2
+  mr_run
+  check "main-red: a report that names no failure falls back to the job and step" "main red: vitest 2 Run Vitest" "$(mr_titles)"
+
+  # The report of an earlier attempt is not read.
+  mr_reset
+  mr_jobs "$mr_vt"
+  mr_report 1-vitest-2 <"$here/fixtures/main-red/vitest.json"
+  export GITHUB_RUN_ATTEMPT=2
+  mr_run
+  unset GITHUB_RUN_ATTEMPT
+  check "main-red: a rerun does not name the tests of the attempt before" "main red: vitest 2 Run Vitest" "$(mr_titles)"
+
+  # Over the limit: the job, with the first ten names. Ten tests are still ten issues.
+  mr_many() { jq -n --argjson n "$1" '{testResults: [{name: "/w/frontend/src/a.test.ts", status: "failed", message: "", assertionResults: [range($n) | {ancestorTitles: [], title: "t\(. + 10)", status: "failed", failureMessages: ["x"]}]}]}' | mr_report 1-vitest-2; }
+  mr_reset
+  mr_jobs "$mr_vt" "$mr_e2e4"
+  mr_many 11
+  mr_report 1-e2e-phone-safari-4 <"$here/fixtures/main-red/playwright.json"
+  mr_run
+  check "main-red: eleven failed tests of one kind are one issue for the job" "1 0" "$(mr_titles | grep -cx 'main red: vitest 2 Run Vitest') $(mr_titles | grep -c 'a.test.ts' || true)"
+  check "main-red: that issue lists the first ten names" "1 10" "$(mr_body 'vitest 2' | grep -c 'Failed tests: 11, the first 10:') $(mr_body 'vitest 2' | grep -c '^  - src a.test.ts t')"
+  check "main-red: the limit of one kind leaves the other kind alone" 2 "$(mr_titles | grep -c 'skeleton.spec.ts')"
+  mr_reset
+  mr_jobs "$mr_vt"
+  mr_many 10
+  mr_run
+  check "main-red: ten failed tests are ten issues" 10 "$(mr_creates)"
+
+  # The PRs merged since the last green run.
+  mr_green=1111111111111111111111111111111111111111
+  mr_reset
+  printf '{"workflow_runs":[{"id":200,"head_sha":"%s"},{"id":100,"head_sha":"%s"},{"id":90,"head_sha":"%s"}]}\n' "$mr_sha" "$mr_green" "$mr_sha" >"$mr/green.json"
+  printf '{"status":"ahead","total_commits":2,"commits":[{"sha":"aa"},{"sha":"bb"}]}\n' >"$mr/compare.json"
+  printf '[{"url":"https://github.com/o/r/pull/7","mergeCommit":{"oid":"aa"}},{"url":"https://github.com/o/r/pull/8","mergeCommit":{"oid":"bb"}},{"url":"https://github.com/o/r/pull/3","mergeCommit":{"oid":"cc"}}]\n' >"$mr/prs.json"
+  mr_run
+  check "main-red: the body lists the PRs merged since the last green run before this one" \
+    "- Merged PRs since the last green run: https://github.com/o/r/pull/7, https://github.com/o/r/pull/8" "$(grep 'Merged PR' "$mr/body-901")"
+  check "main-red: the range starts at the newest green run before this one" 1 "$(grep -c "compare/$mr_green...$mr_sha" "$mr/calls")"
+  # The real answer holds the patches of all files.
+  jq '.files = [range(12) | {filename: "f\(.)", patch: ("x" * 100000)}]' "$mr/compare.json" >"$mr/t" && mv "$mr/t" "$mr/compare.json"
+  mr_run
+  check "main-red: a comparison of more than 1 MB still gives the PRs" \
+    "- Merged PRs since the last green run: https://github.com/o/r/pull/7, https://github.com/o/r/pull/8" "$(grep 'Merged PR' "$mr/body-902")"
+  printf '{"status":"ahead","total_commits":300,"commits":[{"sha":"aa"}]}\n' >"$mr/compare.json"
+  : >"$mr/calls"
+  mr_run
+  check "main-red: a cut list of commits says that the range is unknown" 1 "$(grep -c 'Merged PR: no PR found (range unknown or partial)' "$mr/body-903")"
+
+  # main-flaky: the tests that passed on the retry, with the fixture of a real Playwright report.
+  mf_fix=$here/fixtures/main-red/playwright-flaky.json
+  mf_name='Flaky test: e2e flaky.spec.ts web-client R43-S6 The banners b keep b their gap'
+  mf_run() { PATH="$mr/bin:$PATH" MR=$mr FLOW_RETRY_SLEEP=0 GITHUB_RUN_ID=123 GITHUB_SHA=$mr_sha GITHUB_REPOSITORY=o/r "$here/main-flaky" >"$mr/out" 2>&1; }
+  mf_issue() { jq -n --arg t "$2" --arg b "$3" --arg c "$4" --argjson n "$1" '{number: $n, title: $t, body: $b, comments: [{body: $c}]}'; }
+  mr_reset
+  mr_report 1-e2e-phone-chrome-1 <"$mf_fix"
+  mf_run
+  check "main-flaky: a flaky test without an issue exits 0" 0 "$?"
+  check "main-flaky: one issue for a test that was flaky in two projects, none for the test that failed twice" "1 $mf_name" "$(mr_creates) $(cat "$mr/title-901")"
+  check "main-flaky: the body names the projects" 1 "$(grep -c '^- Projects: desktop-chromium, phone-chrome$' "$mr/body-901")"
+  check "main-flaky: the body has the first error as an indented block" 1 "$(grep -c '^    Received: "first run"$' "$mr/body-901")"
+
+  mr_reset
+  mr_report 1-e2e-phone-chrome-1 <"$mf_fix"
+  { mf_issue 5 "$mf_name" "" ""; mf_issue 3 "Other flaky" "x" "y"; } | jq -s . >"$mr/issues.json"
+  mf_run
+  check "main-flaky: the issue with the exact title gets the comment" "0 1" "$(mr_creates) $(grep -c '^issue comment 5 ' "$mr/calls")"
+
+  # An older issue names the file and the ID on one line, in a comment.
+  # shellcheck disable=SC2016 # backticks are literal text in the issue
+  mf_line='- `e2e/flaky.spec.ts:61` `[web-client/R43-S6] The banners` failed once'
+  mr_reset
+  mr_report 1-e2e-phone-chrome-1 <"$mf_fix"
+  { mf_issue 9 "flaky e2e" "$mf_line" ""; mf_issue 8 "[FE] Flaky e2e on phone-safari" "" "$mf_line"; mf_issue 2 "Not about it" "$mf_line" ""; } | jq -s . >"$mr/issues.json"
+  mf_run
+  check "main-flaky: the oldest flaky issue that names file and scenario gets the comment" "0 1" "$(mr_creates) $(grep -c '^issue comment 8 ' "$mr/calls")"
+
+  # No match: a longer ID, another capability, another file, the two on different lines.
+  for mf_text in 'e2e/flaky.spec.ts [web-client/R43-S60] x' 'e2e/flaky.spec.ts [my-web-client/R43-S6] x' \
+    'e2e/veryflaky.spec.ts [web-client/R43-S6] x' $'e2e/flaky.spec.ts [web-client/R1-S1]\ne2e/other.spec.ts [web-client/R43-S6]'; do
+    mr_reset
+    mr_report 1-e2e-phone-chrome-1 <"$mf_fix"
+    mf_issue 8 "flaky e2e" "$mf_text" "" | jq -s . >"$mr/issues.json"
+    mf_run
+    check "main-flaky: no match for ${mf_text//$'\n'/ | }" "1 0" "$(mr_creates) $(mr_comments)"
+  done
+
+  # A test without an ID is matched by the exact title only.
+  mr_reset
+  jq 'walk(if type == "object" and (.title? // "" | startswith("[web")) then .title = "no id $(touch pwned) `x`" else . end)' "$mf_fix" | mr_report 1-e2e-phone-chrome-1
+  mf_issue 8 "flaky e2e" "e2e/flaky.spec.ts no id" "" | jq -s . >"$mr/issues.json"
+  mf_run
+  check "main-flaky: a test without an ID gets its own issue with a reduced title" "1 Flaky test: e2e flaky.spec.ts no id \$ touch pwned x" "$(mr_creates) $(cat "$mr/title-901")"
+
+  mr_reset
+  jq '.suites[0] as $s | .suites = [range(12) | . as $i | $s | walk(if type == "object" and (.title? // "" | startswith("[web")) then .title = "test \($i + 10)" else . end)]' "$mf_fix" | mr_report 1-e2e-phone-chrome-1
+  mf_run
+  check "main-flaky: ten of twelve tests are recorded, the others printed" "10 2" "$(mr_creates) $(grep -c 'not recorded, more than 10' "$mr/out")"
+
+  mr_reset
+  jq 'walk(if type == "object" and .status? == "flaky" then .status = "expected" else . end)' "$mf_fix" | mr_report 1-e2e-phone-chrome-1
+  mf_run
+  check "main-flaky: no flaky test writes nothing and exits 0" "0 0 1" "$? $(mr_creates) $(grep -c 'no flaky e2e test' "$mr/out")"
+  mr_reset
+  mf_run
+  check "main-flaky: no report exits 1 and says so" "1 1" "$? $(grep -c 'no e2e report of run 123 could be read' "$mr/out")"
+  mr_reset
+  mr_report 1-e2e-phone-chrome-1 <"$mf_fix"
+  touch "$mr/create-fail"
+  mf_run
+  check "main-flaky: a failed write exits 1" 1 "$?"
+  rm -f "$mr/create-fail"
+  mr_reset
+  mr_report 1-e2e-phone-chrome-1 <"$mf_fix"
+  mf_issue 5 "$mf_name" "" "" | jq -s . >"$mr/issues.json"
+  touch "$mr/comment-fail"
+  mf_run
+  check "main-flaky: a failed comment exits 1" 1 "$?"
+  mr_reset
+  mr_report 1-e2e-phone-chrome-1 <"$mf_fix"
+  rm -f "$mr/issues.json"
+  mf_run
+  check "main-flaky: unreadable issues are for a retry, nothing is created" "3 0 1" "$? $(mr_creates) $(grep -c '^RETRY could not read the issues' "$mr/out")"
+  # A flaky test is no failure for main-red, nor is the job that records it.
+  mr_reset
+  mr_jobs "$mr_e2e4" "$(mr_job e2e-flaky 700 'Record the flaky e2e tests')"
+  mr_run
+  check "main-red: a failed e2e-flaky job gets no issue" "1 0" "$(mr_creates) $(mr_titles | grep -c flaky)"
+  check "main-red: a flaky test is not reported as failed" "group always fails" "$(report_tests e2e "$mf_fix" | jq -r .title | sort -u)"
 fi
 
 echo "flow tests: $passed passed, $failed failed"

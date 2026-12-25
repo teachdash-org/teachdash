@@ -201,6 +201,19 @@ export async function issueResetLink(id: string): Promise<LinkAnswer> {
   return readLink(response, 'link')
 }
 
+// Corrects the address of a teacher who has no password and mails a new link there. Answers a
+// link to show or the address the link went to, as the other link requests do; neither throws.
+export async function correctTeacherEmail(
+  id: string,
+  email: string,
+): Promise<LinkAnswer> {
+  const response = await apiRequest(
+    `admin/teachers/${encodeURIComponent(id)}/email`,
+    { method: 'POST', body: { email } },
+  )
+  return readLink(response, 'setPasswordLink')
+}
+
 // The teacher's students in the backend's order: a plain list, not paged. A body that is not a
 // list throws, so it is never read as "no students". A 404 is an ApiError.
 export async function listTeacherStudents(

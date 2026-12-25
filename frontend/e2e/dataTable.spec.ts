@@ -1060,6 +1060,74 @@ test.describe('Data table, Russian actions line', () => {
       expect(await tracks(page)).toBe(6)
     })
   }
+
+  test('[web-client/R40-S4] A table that opted in puts its actions under the name', async ({
+    page,
+  }) => {
+    const invitedStudents = [
+      {
+        name: 'Anastasia Konstantinopolskaya',
+        email: 'anastasiya.konstantinopolskaya@example.com',
+        language: 'Portuguese',
+        timeZone: 'America/Argentina/ComodRivadavia',
+      },
+    ]
+    await page.setViewportSize({ width: 1600, height: 800 })
+    await mountDataTable(page)
+    const cap = await px(page, '--list-width')
+    for (const [lang, copy] of [
+      ['en', en],
+      ['ru', ru],
+    ] as const) {
+      for (const width of [cap, cap + 1]) {
+        const under = lang === 'ru' || width === cap
+        await mountDataTable(page, {
+          lang,
+          invitedStudents,
+          columnWidth: width,
+        })
+        const row = bodyRows(page).first()
+        const cells = row.getByRole('cell')
+        await expect(cells).toHaveCount(4)
+        const buttons = row.getByRole('button')
+        await expect(buttons).toHaveText([
+          copy.students.dictionary.label,
+          copy.students.resendInvite.label,
+          copy.students.changeEmail.label,
+          copy.students.remove.action,
+        ])
+        const primary = await box(cells.nth(0))
+        const language = await box(cells.nth(1))
+        const zone = await box(cells.nth(2))
+        const actions = await box(cells.nth(3))
+        // The language and the time zone keep their columns on the name's line.
+        expect(sameLine(primary, language)).toBe(true)
+        expect(sameLine(primary, zone)).toBe(true)
+        expect(language.x).toBeGreaterThanOrEqual(primary.x + primary.width - 1)
+        expect(zone.x).toBeGreaterThanOrEqual(language.x + language.width - 1)
+        expect(await tracks(page)).toBe(under ? 5 : 6)
+        const bottom = primary.y + primary.height
+        if (under) {
+          expect(actions.x).toBeCloseTo(primary.x, 0)
+          expect(actions.y).toBeGreaterThanOrEqual(bottom - 1)
+          expect(actions.y).toBeLessThanOrEqual(bottom + 2)
+          const first = await box(buttons.first())
+          expect(Math.abs(first.x - primary.x)).toBeLessThanOrEqual(1.5)
+        }
+        for (const button of await buttons.all()) {
+          const rect = await box(button)
+          if (under) {
+            expect(rect.y).toBeGreaterThanOrEqual(bottom - 1)
+          } else {
+            expect(rect.y).toBeGreaterThanOrEqual(primary.y - 1)
+            expect(rect.y + rect.height).toBeLessThanOrEqual(bottom + 1)
+            expect(rect.x).toBeGreaterThan(zone.x + zone.width - 1)
+          }
+        }
+        await noClipping(page)
+      }
+    }
+  })
 })
 
 test.describe('Courses table', () => {

@@ -45,6 +45,9 @@ export type FixtureConfig = {
   courses?: CourseFixtureRow[]
   // Renders the students table (Name, Language, Time zone; no actions) in place of the teachers table.
   students?: StudentFixtureRow[]
+  // Renders the students table that opted in (`actionsBelow`): the actions column, and each row
+  // an invited one with its badge and four actions.
+  invitedStudents?: StudentFixtureRow[]
   count: string
   // The page action's label; empty for a header with no action.
   action: string
@@ -109,6 +112,19 @@ const studentColumns = [
   { header: copy.timeZone, size: 'secondary', narrow: 'end-bottom' },
 ] as const
 
+const invitedColumns = [
+  ...studentColumns,
+  { header: copy.actions, size: 'fit', narrow: 'full', kind: 'actions' },
+] as const
+
+const studentsCopy = (lang === 'ru' ? ru : en).students
+const invitedActions = [
+  { icon: 'book', label: studentsCopy.dictionary.label },
+  { icon: 'link', label: studentsCopy.resendInvite.label },
+  { icon: 'pencil', label: studentsCopy.changeEmail.label },
+  { icon: 'trash', label: studentsCopy.remove.action },
+] as const
+
 const rename =
   lang === 'ru' ? ru.courses.rename.action : en.courses.rename.action
 
@@ -116,6 +132,7 @@ function Fixture({
   rows,
   courses,
   students,
+  invitedStudents,
   count,
   action,
   plainTitle,
@@ -134,7 +151,43 @@ function Fixture({
             count={count || undefined}
             action={action ? <Button icon="plus">{action}</Button> : undefined}
           />
-          {students ? (
+          {invitedStudents ? (
+            <DataTable
+              label={copy.label}
+              columns={invitedColumns}
+              equalNarrowTracks
+              actionsBelow
+            >
+              {invitedStudents.map((student) => (
+                <DataTableRow
+                  key={student.email}
+                  name={student.name}
+                  badge={
+                    <StatusBadge tone="neutral" icon="clock" wrapLabelOnNarrow>
+                      {studentsCopy.inviteNotUsed}
+                    </StatusBadge>
+                  }
+                  detail={student.email}
+                  cells={[
+                    student.language,
+                    student.timeZone,
+                    <ButtonRow key="actions" flush>
+                      {invitedActions.map(({ icon, label }) => (
+                        <Button
+                          key={label}
+                          variant="quiet"
+                          icon={icon}
+                          rowAction
+                        >
+                          {label}
+                        </Button>
+                      ))}
+                    </ButtonRow>,
+                  ]}
+                />
+              ))}
+            </DataTable>
+          ) : students ? (
             <DataTable label={copy.label} columns={studentColumns}>
               {students.map((student) => (
                 <DataTableRow

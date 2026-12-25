@@ -10,14 +10,25 @@ import {
 import { useTranslation } from 'react-i18next'
 import { Button } from '../../ui/Button'
 import { ResultRow, ResultRows } from '../../ui/ResultRows'
+import { UnitMark } from '../../ui/UnitMark'
 import { UnitMessages } from '../../ui/UnitMessages'
 import { catalogueRowOf } from '../catalogue'
 import { isBlank } from '../isBlank'
 import { shuffledRights } from '../matching/shuffle'
 import { PlainText } from '../PlainText'
-import type { AnswerResultProps, ItemTypeEntry, ViewProps } from '../registry'
-import { isAcceptedList, isMarkList, SLOT, withSlot } from '../resultUnits'
-import { outlineText, segmentsOf, typeOf } from '../segments'
+import type {
+  AnswerResultProps,
+  ItemTypeEntry,
+  MarkedViewProps,
+} from '../registry'
+import {
+  isAcceptedList,
+  isMarkList,
+  SLOT,
+  unitMarks,
+  withSlot,
+} from '../resultUnits'
+import { outlineText, segmentsOf, typeOf, spaceFollows } from '../segments'
 import { check, slotsFor, usable } from './answer'
 import { WordBoxEditor, type WordBoxPayload } from './Editor'
 import { nextStatus } from './status'
@@ -109,7 +120,8 @@ function WordBoxView({
   onAnswer,
   disabled,
   errors,
-}: ViewProps<WordBoxContent, (string | null)[]>) {
+  checked,
+}: MarkedViewProps<WordBoxContent, (string | null)[]>) {
   const { t, i18n } = useTranslation()
   const ui = i18n.resolvedLanguage ?? i18n.language
   const shown = usable(content)
@@ -349,6 +361,7 @@ function WordBoxView({
     announce('reset', { total: gapCount })
   }
 
+  const units = unitMarks(checked, answer, gapCount)
   let gap = 0
   return (
     <div ref={setRoot} className={styles.view}>
@@ -387,17 +400,22 @@ function WordBoxView({
           const at = gap++
           const slot = slotOf(at)
           const number = at + 1
-          const marks = messages[at] ?? []
-          return (
+          const errorsShown = messages[at] ?? []
+          // An error shown at the gap wins over its mark.
+          const unit = errorsShown.length > 0 ? undefined : units[at]
+          const markId = `${messageId}-${at}-mark`
+          const described = unit ? [markId] : errorsShown.map((m) => m.id)
+          const control = (
             <button
-              key={index}
               ref={register('gap', at)}
               type="button"
-              className={styles.gap}
+              className={
+                unit ? `${styles.gap} ${styles[unit.mark]}` : styles.gap
+              }
               disabled={locked}
-              aria-invalid={marks.length > 0 ? 'true' : undefined}
+              aria-invalid={errorsShown.length > 0 ? 'true' : undefined}
               aria-describedby={
-                marks.length > 0 ? marks.map((m) => m.id).join(' ') : undefined
+                described.length ? described.join(' ') : undefined
               }
               onClick={(event) => press(at, event)}
             >
@@ -414,6 +432,29 @@ function WordBoxView({
                 </>
               )}
             </button>
+          )
+          // A preview has no result: its gaps stand in the text as they are.
+          if (!controlled) return <Fragment key={index}>{control}</Fragment>
+          return (
+            <UnitMark
+              key={index}
+              id={markId}
+              mark={unit?.mark}
+              spaceAfter={spaceFollows(shown.segments, index)}
+              rightAnswer={
+                unit?.mark === 'wrong' && unit.accepted.length > 0
+                  ? withSlot(
+                      t('items.wordBox.result.rightAnswer', { answer: SLOT }),
+                      <PlainText
+                        text={unit.accepted[0]}
+                        lang={lang || undefined}
+                      />,
+                    )
+                  : undefined
+              }
+            >
+              {control}
+            </UnitMark>
           )
         })}
       </p>
@@ -511,6 +552,7 @@ export const wordBoxEntry: ItemTypeEntry<
   Editor: WordBoxEditor,
   project,
   View: WordBoxView,
+  marksInView: true,
   check,
   AnswerResult: WordBoxAnswerResult,
 }

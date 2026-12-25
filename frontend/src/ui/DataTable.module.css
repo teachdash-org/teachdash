@@ -221,7 +221,8 @@
 }
 
 /* Russian: the actions take their own line under the name when the main container is 72rem
-   or less, and their track goes from the template. English is untouched. */
+   or less, and their track goes from the template. English is untouched, unless the table
+   opted in (`actionsBelow`). */
 @media (min-width: 64rem) {
   @container main (max-width: 72rem) {
     :root:lang(ru) .shapePrimarySecondarySecondaryFit {
@@ -247,6 +248,32 @@
       grid-row: 2;
       padding-block-start: 0;
     }
+
+    /* A table that opted in: the same line in every language. */
+    .actionsBelow.shapePrimarySecondarySecondaryFit {
+      grid-template-columns:
+        var(--space-page) minmax(0, 2fr) minmax(min-content, 1fr) minmax(0, 1fr)
+        var(--list-gutter);
+    }
+
+    .actionsBelow .actions {
+      grid-column: 2 / -2;
+      grid-row: 2;
+      padding-block-start: 0;
+    }
+  }
+
+  /* And in Russian at every wide width. */
+  :root:lang(ru) .actionsBelow.shapePrimarySecondarySecondaryFit {
+    grid-template-columns:
+      var(--space-page) minmax(0, 2fr) minmax(min-content, 1fr) minmax(0, 1fr)
+      var(--list-gutter);
+  }
+
+  :root:lang(ru) .actionsBelow .actions {
+    grid-column: 2 / -2;
+    grid-row: 2;
+    padding-block-start: 0;
   }
 }
 

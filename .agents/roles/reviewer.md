@@ -34,7 +34,7 @@ Check:
 - Constitution rules: per-teacher data scoping, Flyway-only schema changes, no
   secrets in code or logs, no unjustified dependencies.
 - Correctness bugs, security issues, missing error cases.
-- Mutation per claim, as the `code-gate-reviewer` does it: for each claim a test makes, name the production line whose break the test must catch and check that the test would fail.
+- Mutation per claim, as the `code-gate-reviewer` does it: for each claim a test makes, name the production line whose break the test must catch and check that the test would fail. The implementer's report names the break and the failure for every new or changed backend and Vitest test (`openspec/constitution.md` §2; in pass 1 the red run); your brief has these lines. A missing one is a finding.
 - A leftover `frontend/e2e/zshots.spec.ts` in the diff is a finding.
 - No unrequested changes to the paths the "Rules for every agent" block of `AGENTS.md` protects.
 

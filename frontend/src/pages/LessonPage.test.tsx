@@ -6155,7 +6155,7 @@ const treeName = () =>
 async function showsOwnTitles(entry: { path: string; state: object }) {
   backend(holdLesson().routes)
   const view = open(entry.path, entry.state)
-  await screen.findByRole('main')
+  await screen.findByRole('heading', { level: 1 })
   expect(h1().textContent).toBe('Greetings')
   expect(treeName()).toBe('English B1')
   view.unmount()
@@ -6205,7 +6205,7 @@ test('[web-content-structure/R9-S42] Titles written for another account are not 
     const gate = holdLesson(() => problem(404))
     backend({ me: () => json(otherTeacher), ...gate.routes })
     const view = open(written.path, state)
-    await screen.findByRole('main')
+    await screen.findByRole('heading', { level: 1 })
 
     // then no title of the entry is on the page
     expect(h1().textContent).toBe(en.parts.pageTitleFallback)
@@ -6274,7 +6274,7 @@ test('[web-content-structure/R9-S42] The page rewrites its own entry with its wr
   view.unmount()
   backend(holdLesson().routes)
   open(renamed.path, renamed.state)
-  await screen.findByRole('main')
+  await screen.findByRole('heading', { level: 1 })
   expect(h1().textContent).toBe('Hello')
   expect(treeName()).toBe('English B1')
 })
@@ -6298,7 +6298,7 @@ test('[web-content-structure/R9-S42] An entry written by an item push below 64re
   // then that entry gives the lesson title and the course name while held
   backend({ ...items, ...holdLesson().routes })
   open(pushed.path, pushed.state)
-  await screen.findByRole('main')
+  await screen.findByRole('heading', { level: 1 })
   expect(h1().textContent).toBe('Greetings')
   expect(screen.getByText('English B1')).toBeTruthy()
 })
@@ -6363,7 +6363,7 @@ test('[web-client/R49-S4] "Preview" writes the user id, and the preview is named
   for (let run = 0; run < 2; run++) {
     const view = open(`${lessonPath}/preview`, written)
     await screen.findByText(en.ui.loading)
-    expect(h1().textContent).toBe('Greetings')
+    await waitFor(() => expect(h1().textContent).toBe('Greetings'))
     view.unmount()
   }
 })

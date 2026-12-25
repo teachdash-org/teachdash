@@ -58,8 +58,8 @@ agents' commits after reading the report (the flow scripts push too).
 - **Spec critique**: the `spec-critic` agent (medium class), after the spec is
   drafted and before asking for the spec gate, on every change; which critic runs is in
   `openspec/workflow.md` step 5 (medium class). The main agent asks the engineer its unanswered design questions, and the
-  spec-writer records the answers in the fix round. Whether the critic runs again after a fix follows
-  the re-review rule in `openspec/workflow.md`.
+  spec-writer records the answers in the fix round. When the critic runs again is in
+  `openspec/workflow.md` step 5.
 - **Implementation** (tests in pass 1, code in pass 2): the `implementer` agent
   (medium class). Give it one coherent slice of `tasks.md` at a time, not the whole
   change. Implementation slices that touch `frontend/` go to the
@@ -93,7 +93,7 @@ agents' commits after reading the report (the flow scripts push too).
   the PR-level reviews from the live-check items in `design.md` and the
   `frontend-implementer`'s final-run report); the engineer
   looks and decides whether to attach anything. Fix findings as `openspec/workflow.md` step 10 says and re-review as the rule
-  in `openspec/workflow.md` says. The frontend batch: one `frontend-implementer` fix round for the findings of the `code-gate-reviewer` and the `visual-reviewer` together, one `test-runner` run, one retake set and one re-review per role. The fix retakes by what it touched, by the retake rule in `.agents/zshots.md`. The
+  in `openspec/workflow.md` says. The frontend batch: one `frontend-implementer` fix round for the findings of the `code-gate-reviewer` and the `visual-reviewer` together, one full build, one retake set and one re-review per role. The fix retakes by what it touched, by the retake rule in `.agents/zshots.md`. The
   `visual-reviewer` re-review gets only the retaken shots, the earlier report path(s) with the finding IDs and the fix diff.
 
   Fresh agents: no agent is resumed, except that the main agent resumes a `change-orchestrator` by message for the same phase when a gate is not approved or the engineer comments (`.agents/delegated-mode.md`); after an approved gate a fresh orchestrator starts the next phase (clarify, tests, code, archive). A re-review (only when the re-review rule calls for one), a fix round of the `implementer`,
@@ -113,6 +113,19 @@ agents' commits after reading the report (the flow scripts push too).
   count, one line per finding, one `Sources skipped:` line); the role files give the exact
   form. Before each review brief run `scripts/flow/next-ids <role>` and copy its line (the round, the file and the first `F` and `Q` number) into the brief; the numbers continue from the files, never from memory. If the line ends with a note (`<file> has no valid findings block`), fix that report first, or move it to `.agents/reports/<change-name>/old/` if it is an old-format report of a role you re-run in the block format (the role's numbering then restarts); `gate-check` fails UNPARSEABLE on it for good, and `gate-check` and `next-ids` ignore `old/`. The fix-round agent reads the report file in full; the main agent opens it only for
   a disputed finding. At a delegated gate `scripts/flow/gate-check` reads the `findings` block of the report files (open findings, severities, `sources_skipped`) and the main agent reads only its output. A block by the guard hook (it only stops a subagent from running `gate-approve`) or a refusal by a flow script is a stop: never retry with another spelling of the command or look for another way; an orchestrator returns `BLOCKED`.
+
+  Full build: after the last slice, and after a fix round that changed code, whoever runs the
+  flow runs `scripts/full-build` in the background, before it requests the code gate.
+  A red build goes back to the writing role with the names it printed.
+
+  Conflicts: before every gate request `gate-request` checks for a conflict with the PR's base
+  and refuses on one. What to do then is in `openspec/workflow.md`, "Conflicts with `main`".
+
+  Waiting: Nobody waits with a `sleep` or polling loop for an agent, a build or a CI run: start it in the background and end the turn; the notification wakes you up.
+  The short waits inside the scripts of `scripts/flow/` stay.
+
+  Proof that a test can fail: the review brief carries the lines of the implementer's report that
+  name the break and the failure per test (`openspec/constitution.md` §2). A report without them goes back.
 
   Test results for reviews: the backend slice `reviewer` reads the test command and
   counts from the `implementer`'s report. The `code-gate-reviewer` reads the CI result
@@ -139,10 +152,9 @@ agents' commits after reading the report (the flow scripts push too).
     The brief gives `<change-name>` (the planned change and branch name at Clarify, before the
     change folder exists) and the researcher's `<n>`. With several `frontend-researcher`s at Clarify the first runs alone and
     writes the excerpt; the others run after it.
-  - Slices aim for an agent context under about 150k. Per slice the
-    `frontend-implementer` runs targeted Playwright. After the last slice, before the
-    final shots, the `test-runner` runs the full suite on all 3 projects locally (CI runs no
-    e2e on a PR; it runs after the merge); the main agent reads its summary.
+  - Slices aim for an agent context under about 150k. A slice runs only
+    its own tests (`openspec/workflow.md` "Test runs"). E2e runs on `main` after the merge; no
+    step of a change runs it, and the `test-runner` starts only when the engineer asks.
   - After the main UI slice, the main agent gives the engineer the folder path of the
     working shots (`frontend/screenshots/<change-name>/working/`, from the
     `frontend-implementer`'s report).

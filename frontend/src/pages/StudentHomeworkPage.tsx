@@ -11,6 +11,7 @@ import { formatCalendarDate, isBeforeToday } from '../calendarDate'
 import { FrameBanner } from '../ui/AppFrame'
 import { ErrorWithRetry } from '../ui/ErrorWithRetry'
 import { focusUnmoved } from '../ui/focusUnmoved'
+import { formatLongDate } from '../ui/formatLongDate'
 import { Page } from '../ui/Page'
 import { ShortLinkHomeworkRow, ShortLinkList } from '../ui/ShortLinkList'
 import { StatusBadge } from '../ui/StatusBadge'
@@ -75,7 +76,13 @@ export function StudentHomeworkPage() {
     return (
       <ShortLinkHomeworkRow
         key={entry.id}
-        title={entry.title ?? t('studentHomework.untitled')}
+        to={`/student/homework/${encodeURIComponent(entry.id)}`}
+        title={
+          entry.title ??
+          t('homeworkDialog.untitled', {
+            date: formatLongDate(entry.createdAt, i18n.language),
+          })
+        }
         course={entry.courseTitle}
         due={
           entry.dueDate === null

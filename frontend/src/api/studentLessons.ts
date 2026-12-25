@@ -99,20 +99,8 @@ export async function getLesson(
   }
 }
 
-// A body that is not a list throws, so it is never read as "no answers".
-export async function listAnswers(
-  courseId: string,
-  lessonId: string,
-  signal?: AbortSignal,
-): Promise<StoredAnswer[]> {
-  const response = await apiRequest(`${base(courseId, lessonId)}/answers`, {
-    signal,
-  })
-  const body = (await response.json()) as unknown
-  if (!Array.isArray(body)) {
-    throw new Error('Response is not a list')
-  }
-  return body.filter(isRecord).map((entry) => ({
+export function readStoredAnswer(entry: Record<string, unknown>): StoredAnswer {
+  return {
     itemId: text(entry.itemId),
     result: typeof entry.result === 'string' ? entry.result : '',
     answer: entry.answer,
@@ -126,7 +114,23 @@ export async function listAnswers(
     comment: typeof entry.comment === 'string' ? entry.comment : null,
     commentedAt:
       typeof entry.commentedAt === 'string' ? entry.commentedAt : null,
-  }))
+  }
+}
+
+// A body that is not a list throws, so it is never read as "no answers".
+export async function listAnswers(
+  courseId: string,
+  lessonId: string,
+  signal?: AbortSignal,
+): Promise<StoredAnswer[]> {
+  const response = await apiRequest(`${base(courseId, lessonId)}/answers`, {
+    signal,
+  })
+  const body = (await response.json()) as unknown
+  if (!Array.isArray(body)) {
+    throw new Error('Response is not a list')
+  }
+  return body.filter(isRecord).map(readStoredAnswer)
 }
 
 // A failure is an `ApiError` whose status is read first: a 413 from the proxy cap may carry

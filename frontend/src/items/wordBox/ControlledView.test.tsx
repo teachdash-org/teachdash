@@ -28,7 +28,7 @@ const three = content(['go', 'went', 'go'], 3)
 const boxButtons = () =>
   Array.from(document.querySelectorAll<HTMLButtonElement>('ul button'))
 const gapButtons = () =>
-  Array.from(document.querySelectorAll<HTMLButtonElement>('p > button'))
+  Array.from(document.querySelectorAll<HTMLButtonElement>('p button'))
 const startAgain = () =>
   screen.getByRole('button', {
     name: /^(Start again|Начать заново)$/,
@@ -196,7 +196,7 @@ test('[web-item-word-box/R5-S1] A press made before the mount report has run is 
   function Frame() {
     const box = useRef<HTMLDivElement>(null)
     useLayoutEffect(() => {
-      box.current!.querySelector<HTMLButtonElement>('p > button')!.click()
+      box.current!.querySelector<HTMLButtonElement>('p button')!.click()
     }, [])
     return (
       <div ref={box}>

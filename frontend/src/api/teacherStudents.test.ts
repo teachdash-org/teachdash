@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { addStudent, issueResetLink, listStudents } from './teacherStudents'
+import {
+  addStudent,
+  correctStudentEmail,
+  issueResetLink,
+  listStudents,
+} from './teacherStudents'
 
 const fetchMock = vi.fn()
 
@@ -170,3 +175,83 @@ test('listStudents accepts a numeric id and no native language', async () => {
     { ...ANNA, id: '10', nativeLanguage: undefined },
   ])
 })
+
+test('[web-teacher-students/R8-S4] correctStudentEmail posts the address to her id and returns mailedTo', async () => {
+  answer({ mailedTo: 'anna@example.com' }, 200)
+
+  expect(await correctStudentEmail('10', 'anna@example.com')).toEqual({
+    mailedTo: 'anna@example.com',
+  })
+
+  expect(fetchMock.mock.calls[0][0]).toBe('/api/teacher/students/10/email')
+  const init = fetchMock.mock.calls[0][1] as RequestInit
+  expect(init.method).toBe('POST')
+  expect(JSON.parse(init.body as string)).toEqual({
+    email: 'anna@example.com',
+  })
+})
+
+test('[web-teacher-students/R8-S5] correctStudentEmail returns the link, and a usable link wins over mailedTo', async () => {
+  answer({ setPasswordLink: 'https://x.test/set/abc' }, 200)
+  answer(
+    { setPasswordLink: 'https://x.test/set/abc', mailedTo: 'a@x.test' },
+    200,
+  )
+
+  expect(await correctStudentEmail('10', 'a@x.test')).toEqual({
+    link: 'https://x.test/set/abc',
+  })
+  expect(await correctStudentEmail('10', 'a@x.test')).toEqual({
+    link: 'https://x.test/set/abc',
+  })
+})
+
+test.each<[string, unknown]>([
+  ['an empty string', ''],
+  ['a number', 5],
+  ['null', null],
+  ['an object', { a: 1 }],
+])(
+  '[web-teacher-students/R8-S10] %s as the link and as mailedTo is an error',
+  async (_name, value) => {
+    answer({ setPasswordLink: value, mailedTo: value }, 200)
+
+    await expect(correctStudentEmail('10', 'a@x.test')).rejects.toThrow(
+      'Response has no setPasswordLink',
+    )
+  },
+)
+
+test('[web-teacher-students/R8-S10] correctStudentEmail fails on an answer with neither key', async () => {
+  answer({}, 200)
+
+  await expect(correctStudentEmail('10', 'a@x.test')).rejects.toThrow(
+    'Response has no setPasswordLink',
+  )
+})
+
+test('[web-teacher-students/R8-S10] correctStudentEmail fails on an answer that is not JSON', async () => {
+  fetchMock.mockResolvedValueOnce(new Response('not json', { status: 200 }))
+
+  await expect(correctStudentEmail('10', 'a@x.test')).rejects.toBeInstanceOf(
+    SyntaxError,
+  )
+})
+
+test.each<[string, unknown, boolean | undefined]>([
+  ['true', true, true],
+  ['false', false, false],
+  ['a missing value', undefined, undefined],
+  ['a string', 'false', undefined],
+  ['a number', 0, undefined],
+  ['null', null, undefined],
+])(
+  '[web-teacher-students/R1-S11] listStudents reads hasPassword from %s',
+  async (_name, value, expected) => {
+    answerPage({ ...ANNA, hasPassword: value })
+
+    const [listed] = await listStudents()
+
+    expect(listed.hasPassword).toBe(expected)
+  },
+)

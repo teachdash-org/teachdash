@@ -202,7 +202,7 @@ test.describe('R15 attempts and the marker', () => {
     const first = itemOf(page, 'Cats')
     await expect(first).toHaveText(
       new RegExp(
-        `^Cats\\s*Not correct\\s*${attemptsText(2, 3)}\\s*Correct\\s*Gap 1.*kitty.*Gap 2.*dog.*Right answer: mat or rug$`,
+        `^Cats\\s*Not correct\\s*${attemptsText(2, 3)}\\s*Correct\\s*Gap 1.*kitty.*Gap 2.*dog.*Right answer: mat or rug\\s*${en.lessonResults.review.addComment}$`,
       ),
     )
     await expect(badgeOf(first)).toHaveCount(0)

@@ -376,6 +376,13 @@ test("[web-item-voice-recording/R4-S3] The teacher's results page plays the stud
     headers: { Range: 'bytes=0-99' },
   })
   expect([200, 206]).toContain(ranged.status())
-  // nothing else is added by the type: no control of its own on the page besides the player
-  await expect(section.locator('button, input, textarea')).toHaveCount(0)
+  // nothing else is added by the type: no control of its own besides the player (the
+  // teacher's review controls stand outside it)
+  await expect(group.locator('button, input, textarea')).toHaveCount(0)
+  await expect(section.getByRole('button')).toHaveText([
+    en.lessonResults.review.markCorrect,
+    en.lessonResults.review.markWrong,
+    en.lessonResults.review.addComment,
+  ])
+  await expect(section.locator('input, textarea')).toHaveCount(0)
 })

@@ -18,7 +18,8 @@ Rules:
 - Pass 1 (tests): follow "Red (pass 1)" in §2 and run the tests. No production code beyond what that section allows. Run `./gradlew spotlessApply` before the pass-1 commit (and before every commit that touches Java), so the later CI format step has nothing to fail on.
 - Pass 2 (code): make the tests pass. Approved tests: §2 Testing.
 - Stubs and migrations you add in pass 1: list each (path, STUB or migration, one line) in `.agents/reports/<change-name>/stubs.md`, do not commit it (reports are gitignored); the main agent or orchestrator publishes it with `scripts/flow/pr-block stubs`.
-- Run the relevant test suite before finishing and tick completed tasks in `tasks.md`.
+- Run the tests you wrote or changed (`./gradlew test --tests '<class>'`), not the whole suite: `scripts/full-build` runs once before the code gate, by you only when your brief asks for it. Tick completed tasks in `tasks.md`.
+- Prove that every test you wrote or changed can fail (§2 Testing): in pass 1 the red run shows it; in pass 2 or a fix round break the production line it covers, run the test, see it fail at its THEN, restore the line and check with `git diff` that the break is gone. Name each break and its failure in the report, one line per test or per group of tests that share a break.
 - Self-critique before you report: every THEN of your scenarios has an assertion that can fail (it would go red if the production line were wrong), and the formatter was run. Say in the report what you checked.
 - When part of a task turns out unnecessary, reword the task line to say so with the
   reason ("not needed: <reason>") before ticking it, and say so in the report; never
@@ -33,6 +34,6 @@ Rules:
 - Commit messages are a single line with no `Co-Authored-By` or other trailer; this
   overrides any attribution reminder from the tool.
 
-Report back in at most 15 lines: what you did, files touched, test result
+Report back in at most 15 lines, plus the lines of the breaks: what you did, files touched, test result
 (command + pass/fail counts), other uncommitted changes you left alone, and anything
 you were unsure about. Do not paste code.

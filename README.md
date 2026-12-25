@@ -104,4 +104,7 @@ browsers (after `npm ci`, so the locked version is used):
 (`docker compose up --build --wait`) and run `npm run test:e2e`. Run `docker compose up -d --wait` first if the stack was
 stopped. If the web container or the backend is down, the run stops with a message saying which. The HTML report goes to `frontend/playwright-report/`.
 
+Everything but e2e in one command, from the repo root: `scripts/full-build`. It skips a half (backend or frontend) that did not
+change since its last green run (`--all` runs everything) and waits if another clone is building. On `main` CI runs the e2e tests after each merge.
+
 Spec coverage check, from the repo root: `scripts/check-scenario-coverage.sh` (needs `npm ci` in `frontend/` first).

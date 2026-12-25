@@ -1599,7 +1599,7 @@ test('[web-content-structure/R20-S31] A choice from 64rem keeps the titles of th
     // and a reload with the lessons request held shows the new title
     backend({ [`GET ${LESSONS}`]: held(() => json(lessonList)).route })
     open(entry.path, draftTypes, entry.state)
-    await screen.findByRole('main')
+    await screen.findByRole('heading', { level: 1 })
     expect(heading().textContent, run).toBe('Hello and goodbye')
     cleanup()
   }

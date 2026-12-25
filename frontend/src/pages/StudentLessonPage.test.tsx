@@ -1211,7 +1211,7 @@ test('[web-student-content/R4-S7] After a 200 the answers are read again, focus 
   // written with the word
   expect(calls(ANSWERS)).toHaveLength(2)
   await waitFor(() => expect(document.activeElement).toBe(button))
-  expect(within(form).getAllByRole('listitem')).toHaveLength(2)
+  expect(marksOf(form)).toEqual([wrong('a'), wrong('b')])
 
   // and the same result again clears the region first, then writes it
   writes.length = 0
@@ -1322,7 +1322,7 @@ test('[web-student-content/R4-S8] After a result the View stays editable and a n
   expect(
     within(form).getAllByText(en.studentLesson.result.wrong).length,
   ).toBeGreaterThan(0)
-  expect(within(form).getAllByRole('listitem')).toHaveLength(2)
+  expect(marksOf(form)).toEqual([wrong('a'), ''])
 
   // and the re-read replaces result, marks and right answers together
   stored = [
@@ -1338,7 +1338,10 @@ test('[web-student-content/R4-S8] After a result the View stays editable and a n
     expect(
       within(form)
         .queryAllByText(en.studentLesson.result.correct)
-        .filter((node) => !node.closest('ol, [role="status"]')),
+        .filter(
+          (node) =>
+            !node.hasAttribute('lang') && !node.closest('[role="status"]'),
+        ),
     ).toHaveLength(1),
   )
   expect(within(form).queryByText(en.studentLesson.result.wrong)).toBeNull()
@@ -1346,7 +1349,22 @@ test('[web-student-content/R4-S8] After a result the View stays editable and a n
     (within(form).getByRole('textbox', { name: 'Gap 2' }) as HTMLInputElement)
       .value,
   ).toBe('c')
+  expect(marksOf(form)).toEqual([right, right])
 })
+
+// What each gap of a form is described by: '' for a gap with no mark.
+const marksOf = (form: Element) =>
+  within(form as HTMLElement)
+    .getAllByRole('textbox')
+    .map((input) =>
+      (input.getAttribute('aria-describedby') ?? '')
+        .split(' ')
+        .map((id) => document.getElementById(id)?.textContent ?? '')
+        .join('')
+        .trim(),
+    )
+const right = 'Correct'
+const wrong = (answer: string) => `Not correct Right answer: ${answer}`
 
 // A stand-in answerable type: the theory view with an `AnswerResult` of its own.
 function answerable(AnswerResult: AnyItemTypeEntry['AnswerResult']) {
@@ -1356,6 +1374,14 @@ function answerable(AnswerResult: AnyItemTypeEntry['AnswerResult']) {
     View: () => <p>Quiz view</p>,
     AnswerResult,
   } as AnyItemTypeEntry
+}
+
+function Rows() {
+  return (
+    <ol aria-label="Rows">
+      <li>one</li>
+    </ol>
+  )
 }
 
 function quizLesson(count = 3) {
@@ -1415,8 +1441,8 @@ test('[web-student-content/R5-S1] The three results are an icon and a word', asy
   }
 })
 
-test('[web-student-content/R5-S1] A result block follows the send row, with no second word of a unit row', async () => {
-  // given a gap-fill answer, correct, with its rows
+test('[web-student-content/R5-S1] A result block follows the send row, with no second word of a unit mark', async () => {
+  // given a gap-fill answer, correct, with its marks
   backend(lesson, {
     [ANSWERS]: () =>
       Response.json([
@@ -1424,6 +1450,7 @@ test('[web-student-content/R5-S1] A result block follows the send row, with no s
           result: 'correct',
           answer: ['a', 'b'],
           marks: ['correct', 'correct'],
+          acceptedAnswers: [['a'], ['b']],
         }),
       ]),
   })
@@ -1432,7 +1459,7 @@ test('[web-student-content/R5-S1] A result block follows the send row, with no s
   const { container } = open()
   await ready()
 
-  // then the item result word is visible once and the rows carry hidden words only
+  // then the item result word is visible once and the marks carry hidden words only
   const form = container.querySelectorAll('form')[1]
   const children = [...form.children].map((child) => child.tagName)
   expect(children.indexOf('DIV')).toBeGreaterThan(-1)
@@ -1443,8 +1470,9 @@ test('[web-student-content/R5-S1] A result block follows the send row, with no s
   ).toBeGreaterThanOrEqual(1)
   const visible = within(form)
     .getAllByText(en.studentLesson.result.correct)
-    .filter((node) => !node.closest('ol'))
+    .filter((node) => !node.hasAttribute('lang'))
   expect(visible).toHaveLength(1)
+  expect(marksOf(form)).toEqual([right, right])
 })
 
 test('[web-student-content/R5-S5] A changed item shows a note', async () => {
@@ -1476,9 +1504,12 @@ test('[web-student-content/R5-S5] A changed item shows a note', async () => {
     ),
   ).toEqual(['old', ''])
 
-  // and the one-gap item, whose units still line up, shows the item result and no rows
+  // and the one-gap item, whose units still line up, shows the item result, no rows and no mark
   expect(within(oneGap).getByText(en.studentLesson.result.wrong)).toBeTruthy()
   expect(within(oneGap).queryByRole('list')).toBeNull()
+  expect(marksOf(oneGap)).toEqual([''])
+  expect(marksOf(twoGaps)).toEqual(['', ''])
+  expect(screen.queryByText(/Right answer/)).toBeNull()
   expect((within(oneGap).getByRole('textbox') as HTMLInputElement).value).toBe(
     'old',
   )
@@ -1512,44 +1543,66 @@ test('[web-student-content/R5-S6] The result belongs to the stored answer, not t
       }),
     ])
   backend(lesson, {
-    [ANSWERS]: () => stored(['cat', sent ? 'dogs' : 'dog']),
+    [ANSWERS]: () => stored(sent ? ['cats', 'dogs'] : ['cat', 'dog']),
     [PUT_I3]: () => held.promise as unknown as Response,
   })
   const { container } = open()
   await ready()
   const form = container.querySelectorAll('form')[1]
-  const before = form.innerHTML
+  // A copy without the typed values; `isEqualNode` ignores the order of the attributes.
+  const shape = (node: Element) => {
+    const copy = node.cloneNode(true) as Element
+    for (const input of copy.querySelectorAll('input')) {
+      input.removeAttribute('value')
+    }
+    return copy
+  }
+  const before = shape(form)
+  const blockBefore = shape(resultBlock(form))
   const status = within(form).getByRole('status')
+  const gap1 = within(form).getByRole('textbox', { name: 'Gap 1' })
+  const gap2 = within(form).getByRole('textbox', { name: 'Gap 2' })
+  const marked = [right, wrong('mat or rug')]
+  expect(marksOf(form)).toEqual(marked)
 
   // when "dogs" is typed into "Gap 2" without sending
-  const gap2 = within(form).getByRole('textbox', { name: 'Gap 2' })
   fireEvent.change(gap2, { target: { value: 'dogs' } })
 
-  // then the rows keep the answers sent and the right answers, and the status stays empty
-  const rows = within(form).getAllByRole('listitem')
-  expect(rows[1].textContent).toContain('dog')
-  expect(rows[1].textContent).not.toContain('dogs')
-  expect(rows[1].textContent).toContain('mat or rug')
+  // then that gap alone loses its mark and right answer, and the status stays empty
+  expect(marksOf(form)).toEqual([right, ''])
+  expect(within(form).queryByText(/Right answer/)).toBeNull()
   expect(status.textContent).toBe('')
 
   // and the first line of the result block is the previous-answer line, with no role; the
-  // rest of the form is as it was
+  // rest of the block is as it was
   const line = within(form).getByText(en.studentLesson.previousResult)
   expect(resultBlock(form).firstElementChild).toBe(line)
   expect(line.getAttribute('role')).toBeNull()
   expect(line.closest('[role], [aria-live]')).toBeNull()
-  const shape = (html: string) => html.replace(/value="[^"]*"/g, '')
-  const without = form.cloneNode(true) as HTMLElement
+  const without = resultBlock(form).cloneNode(true) as HTMLElement
   without.querySelector('[class*="previous"]')!.remove()
-  expect(shape(without.innerHTML)).toBe(shape(before))
+  expect(shape(without).isEqualNode(blockBefore)).toBe(true)
 
-  // and restoring "dog" removes the line with no request
+  // and restoring "dog" brings the mark back and removes the line, with no request
   fireEvent.change(gap2, { target: { value: 'dog' } })
   expect(within(form).queryByText(en.studentLesson.previousResult)).toBeNull()
+  expect(marksOf(form)).toEqual(marked)
+  expect(shape(form).isEqualNode(before)).toBe(true)
   expect(puts()).toHaveLength(0)
 
-  // and after a press of "Check" it stays with the old block while the request is in flight
+  // and a trailing space is a different text
+  fireEvent.change(gap2, { target: { value: 'dog ' } })
+  expect(marksOf(form)).toEqual([right, ''])
+  expect(within(form).getByText(en.studentLesson.previousResult)).toBeTruthy()
+
+  // and each gap keeps or loses its own mark
+  fireEvent.change(gap2, { target: { value: 'dog' } })
+  fireEvent.change(gap1, { target: { value: 'cats' } })
+  expect(marksOf(form)).toEqual(['', wrong('mat or rug')])
   fireEvent.change(gap2, { target: { value: 'dogs' } })
+  expect(marksOf(form)).toEqual(['', ''])
+
+  // and after a press of "Check" the line stays with the old block while in flight
   fireEvent.click(within(form).getByRole('button', { name: 'Check' }))
   await screen.findByText(en.studentLesson.checking)
   expect(within(form).getByText(en.studentLesson.previousResult)).toBeTruthy()
@@ -1599,7 +1652,7 @@ test('[web-student-content/R3-S14] A stored answer of an item of the lesson is s
 
   // then the item's result is shown once and the stray entry shows nothing
   const shown = (word: string) =>
-    screen.queryAllByText(word).filter((node) => !node.closest('ol'))
+    screen.queryAllByText(word).filter((node) => !node.hasAttribute('lang'))
   expect(shown(en.studentLesson.result.wrong)).toHaveLength(1)
   expect(shown(en.studentLesson.result.correct)).toHaveLength(0)
 })
@@ -1647,6 +1700,8 @@ test('[web-student-content/R4-S9] The re-read fails after a 200: the result alon
   expect(
     screen.queryByRole('list', { name: en.items.gapFill.result.perGap }),
   ).toBeNull()
+  const form = sendOfSecond().closest('form')!
+  expect(marksOf(form)).toEqual(['', ''])
   expect(sendOfSecond().disabled).toBe(false)
   expect(screen.queryByText(en.studentLesson.checking)).toBeNull()
 
@@ -1661,7 +1716,7 @@ test('[web-student-content/R4-S9] The re-read fails after a 200: the result alon
   expect(document.activeElement).toBe(retry)
   expect(calls(ANSWERS)).toHaveLength(3)
 
-  // and a successful retry shows the stored result and rows, with focus on "Check"
+  // and a successful retry shows the stored result and marks, with focus on "Check"
   held.finish(
     Response.json([
       entryOf('i3', {
@@ -1671,7 +1726,7 @@ test('[web-student-content/R4-S9] The re-read fails after a 200: the result alon
       }),
     ]),
   )
-  await screen.findByRole('list', { name: en.items.gapFill.result.perGap })
+  await waitFor(() => expect(marksOf(form)).toEqual([wrong('a'), wrong('b')]))
   expect(screen.queryByText(en.studentLesson.resultLoadFailed)).toBeNull()
   expect(document.activeElement).toBe(sendOfSecond())
   expect(sendOfSecond().disabled).toBe(false)
@@ -2587,9 +2642,9 @@ test('[web-student-content/R5-S8] An unknown result shows no item result line an
   open()
   await ready()
 
-  // then no item result line, the inputs, "Check" and the per-gap rows are shown, nothing throws
+  // then no item result line, the inputs, "Check" and the marks are shown, nothing throws
   for (const word of Object.values(en.studentLesson.result)) {
-    // (the visually hidden words of the rows are not the item line)
+    // (the visually hidden words of the marks are not the item line)
     expect(
       screen
         .queryAllByText(word)
@@ -2600,12 +2655,280 @@ test('[web-student-content/R5-S8] An unknown result shows no item result line an
     'b',
   )
   expect(sendOfSecond().disabled).toBe(false)
-  expect(
-    screen.getByRole('list', { name: en.items.gapFill.result.perGap }),
-  ).toBeTruthy()
+  expect(marksOf(sendOfSecond().closest('form')!)).toEqual([right, wrong('c')])
   expect(screen.queryByText(en.studentLesson.unsupported)).toBeNull()
   expect(logged).not.toHaveBeenCalled()
   logged.mockRestore()
+})
+
+// The item of R5-S2: "cat" is right, "dog" is not.
+const catDog = (over: Record<string, unknown> = {}) =>
+  entryOf('i3', {
+    answer: ['cat', 'dog'],
+    marks: ['correct', 'wrong'],
+    acceptedAnswers: [
+      ['cat', 'kitty'],
+      ['mat', 'rug'],
+    ],
+    ...over,
+  })
+const catDogMarks = [right, wrong('mat or rug')]
+
+const gapsOf = (form: Element) =>
+  within(form as HTMLElement).getAllByRole('textbox') as HTMLInputElement[]
+
+async function openSecond(routes: Record<string, Handler>) {
+  backend(lesson, routes)
+  const view = open()
+  await ready()
+  return view.container.querySelectorAll('form')[1]
+}
+
+test('[web-student-content/R5-S11] Only the edited gap loses its mark after a right answer', async () => {
+  // given a gap fill of two right gaps
+  const form = await openSecond({
+    [ANSWERS]: () =>
+      Response.json([
+        catDog({
+          result: 'correct',
+          marks: ['correct', 'correct'],
+          acceptedAnswers: [['cat'], ['dog']],
+        }),
+      ]),
+  })
+  expect(marksOf(form)).toEqual([right, right])
+
+  // when one gap is edited
+  fireEvent.change(gapsOf(form)[1], { target: { value: 'do' } })
+
+  // then it alone loses the mark, under the previous-answer line and "Check"
+  expect(marksOf(form)).toEqual([right, ''])
+  expect(resultBlock(form).firstElementChild?.textContent).toBe(
+    en.studentLesson.previousResult,
+  )
+  expect(within(form).getByRole('button', { name: 'Check' })).toBeTruthy()
+})
+
+test('[web-student-content/R5-S12] A unit error wins over the mark until the next send', async () => {
+  // given the item with its marks and a PUT answering 400 at the second gap, then held
+  const held = pending()
+  let sends = 0
+  const form = await openSecond({
+    [ANSWERS]: () => Response.json([catDog()]),
+    [PUT_I3]: () => {
+      sends += 1
+      return sends === 1
+        ? withErrors(400, 'VALIDATION_FAILED', [
+            { field: 'answer[1]', code: 'TOO_LONG' },
+          ])
+        : (held.promise as never)
+    },
+  })
+  const gap2 = gapsOf(form)[1]
+  const check = () => within(form).getByRole('button', { name: 'Check' })
+
+  // when
+  fireEvent.click(check())
+  await waitFor(() => expect(gap2.getAttribute('aria-invalid')).toBe('true'))
+
+  // then the second gap shows the error and no mark, the first keeps its own
+  await waitFor(() => expect(document.activeElement).toBe(gap2))
+  const marks = marksOf(form)
+  expect(marks[0]).toBe(right)
+  expect(marks[1]).toContain('Gap 2')
+  expect(marks[1]).not.toContain('Not correct')
+  expect(within(form).queryByText(/Right answer/)).toBeNull()
+  expect(gap2.parentElement!.querySelector('svg')).toBeNull()
+
+  // and the same text again leaves the error and no mark
+  fireEvent.change(gap2, { target: { value: 'dogs' } })
+  fireEvent.change(gap2, { target: { value: 'dog' } })
+  expect(gap2.getAttribute('aria-invalid')).toBe('true')
+  expect(within(form).queryByText(/Right answer/)).toBeNull()
+
+  // and the next send drops the error: the mark is back
+  fireEvent.click(check())
+  await waitFor(() => expect(gap2.getAttribute('aria-invalid')).toBeNull())
+  expect(marksOf(form)).toEqual(catDogMarks)
+})
+
+test('[web-student-content/R5-S13] Marks held back by the backend show nothing', async () => {
+  // given an answered item whose marks and right answers are null
+  const form = await openSecond({
+    [ANSWERS]: () =>
+      Response.json([catDog({ marks: null, acceptedAnswers: null })]),
+  })
+
+  // then no gap has a mark, an icon or a right answer, and the result line stands alone
+  expect(marksOf(form)).toEqual(['', ''])
+  expect(gapsOf(form)[0].closest('p')!.querySelector('svg')).toBeNull()
+  expect(within(form).queryByText(/Right answer/)).toBeNull()
+  expect(resultBlock(form).textContent).toBe(en.studentLesson.result.wrong)
+  expect(within(form).queryByRole('list')).toBeNull()
+})
+
+test('[web-student-content/R5-S13] A partial result shows no mark until the answers are read', async () => {
+  // given marks on the page, a new send answering 200 and a re-read failing once
+  let reads = 0
+  const form = await openSecond({
+    [ANSWERS]: () => {
+      reads += 1
+      return reads === 2 ? failing() : Response.json([catDog()])
+    },
+    [PUT_I3]: () => Response.json({ itemId: 'i3', result: 'wrong' }),
+  })
+  expect(marksOf(form)).toEqual(catDogMarks)
+
+  // when
+  fireEvent.click(within(form).getByRole('button', { name: 'Check' }))
+  await screen.findByText(en.studentLesson.resultLoadFailed)
+
+  // then no gap is marked, the older marks belonging to an older send
+  expect(marksOf(form)).toEqual(['', ''])
+  expect(within(form).queryByText(/Right answer/)).toBeNull()
+
+  // and a successful retry shows the marks of the new read
+  fireEvent.click(tryAgain())
+  await waitFor(() => expect(marksOf(form)).toEqual(catDogMarks))
+})
+
+test.each(['held', 'failed'] as const)(
+  '[web-student-content/R5-S14] A send that is %s keeps the marks of the unchanged gaps',
+  async (outcome) => {
+    // given the second gap changed
+    const held = pending()
+    const form = await openSecond({
+      [ANSWERS]: () => Response.json([catDog()]),
+      [PUT_I3]: () =>
+        outcome === 'held' ? (held.promise as never) : failing(),
+    })
+    fireEvent.change(gapsOf(form)[1], { target: { value: 'dogs' } })
+
+    // when
+    fireEvent.click(within(form).getByRole('button', { name: 'Check' }))
+
+    // then the first gap keeps its mark and the second has none
+    if (outcome === 'held') {
+      await screen.findByText(en.studentLesson.checking)
+    } else {
+      await screen.findByText(en.studentLesson.sendFailed)
+    }
+    expect(marksOf(form)).toEqual([right, ''])
+  },
+)
+
+test('[web-student-content/R5-S14] After a 200 and the re-read both gaps are marked from the new read', async () => {
+  let sent = false
+  const form = await openSecond({
+    [ANSWERS]: () =>
+      Response.json([
+        sent
+          ? catDog({
+              result: 'correct',
+              answer: ['cat', 'dogs'],
+              marks: ['correct', 'correct'],
+              acceptedAnswers: [['cat'], ['dogs']],
+            })
+          : catDog(),
+      ]),
+    [PUT_I3]: () => {
+      sent = true
+      return Response.json({ itemId: 'i3', result: 'correct' })
+    },
+  })
+  fireEvent.change(gapsOf(form)[1], { target: { value: 'dogs' } })
+  fireEvent.click(within(form).getByRole('button', { name: 'Check' }))
+  await waitFor(() => expect(marksOf(form)).toEqual([right, right]))
+})
+
+test('[web-student-content/R5-S15] "Answer again" clears the marks', async () => {
+  // given the item with its marks
+  const form = await openSecond({
+    [ANSWERS]: () => Response.json([catDog()]),
+    [PUT_I3]: () => new Response(null, { status: 204 }),
+  })
+  expect(marksOf(form)).toEqual(catDogMarks)
+
+  // when the restart is confirmed
+  fireEvent.click(within(form).getByRole('button', { name: /^Answer again/ }))
+  fireEvent.click(
+    within(screen.getByRole('dialog')).getByRole('button', {
+      name: 'Answer again',
+    }),
+  )
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+
+  // then the empty gaps have no mark, icon, right answer or description
+  const again = document.querySelectorAll('form')[1]
+  expect(gapsOf(again).map((input) => input.value)).toEqual(['', ''])
+  expect(
+    gapsOf(again).map((input) => input.getAttribute('aria-describedby')),
+  ).toEqual([null, null])
+  expect(gapsOf(again)[0].closest('p')!.querySelector('svg')).toBeNull()
+  expect(within(again).queryByText(/Right answer/)).toBeNull()
+})
+
+test('[web-student-content/R5-S15] A locked item keeps its marks', async () => {
+  const form = await openSecond({
+    [ANSWERS]: () => Response.json([catDog({ locked: true })]),
+  })
+  expect(gapsOf(form).map((input) => input.disabled)).toEqual([true, true])
+  expect(marksOf(form)).toEqual(catDogMarks)
+  expect(gapsOf(form)[0].closest('p')!.querySelectorAll('svg')).toHaveLength(2)
+})
+
+test('[web-student-content/R5-S19] A type that does not mark in place keeps its list and gets no checked result', async () => {
+  // given a stub type with a list and no `marksInView`, and gap fill, on one page
+  const seen: unknown[] = []
+  const stub = {
+    ...theoryEntry,
+    code: 'quiz',
+    View: (props: { checked?: unknown }) => {
+      seen.push(props.checked)
+      return <p>Quiz view</p>
+    },
+    AnswerResult: Rows,
+  } as AnyItemTypeEntry
+  const gapFill = ITEM_TYPES.find((type) => type.code === 'gap-fill')!
+  backend(
+    () =>
+      Response.json({
+        id: '5',
+        title: 'Greetings',
+        parts: [
+          {
+            id: 'p1',
+            title: 'Practice',
+            items: [
+              { id: 'q1', type: 'quiz', title: 'Quiz', content: {} },
+              {
+                id: 'i3',
+                type: 'gap-fill',
+                title: 'Gaps',
+                content: gapContent(2),
+              },
+            ],
+          },
+        ],
+      }),
+    { [ANSWERS]: () => Response.json([entryOf('q1'), catDog()]) },
+  )
+
+  // when
+  const { container } = open(fromLink, { types: [stub, gapFill] })
+  await screen.findByText('Practice')
+  await act(async () => {})
+
+  // then the stub shows its list under the word and its View is given no checked result
+  const [quiz, gaps] = forms(container)
+  expect([...resultBlock(quiz).children].map((child) => child.tagName)).toEqual(
+    ['DIV', 'OL'],
+  )
+  expect(seen.length).toBeGreaterThan(0)
+  expect(seen.every((checked) => checked === undefined)).toBe(true)
+  // and gap fill shows marks and no list
+  expect(marksOf(gaps)).toEqual(catDogMarks)
+  expect(within(gaps).queryByRole('list')).toBeNull()
 })
 
 test('[web-student-content/R4-S13] The error copy exists in both languages', () => {
@@ -4267,19 +4590,38 @@ test('[web-student-content/R6-S2] A comment follows the rows in a box', async ()
   const { container } = open()
   await ready()
 
-  // then the block reads: result word, rows, comment box
+  // then the block reads: result word, comment box; the gaps carry the marks
+  expect(marksOf(forms(container)[1])).toEqual([right, wrong('mat')])
   const block = resultBlock(forms(container)[1])
   const children = [...block.children]
-  expect(children.map((child) => child.tagName)).toEqual(['DIV', 'OL', 'DIV'])
+  expect(children.map((child) => child.tagName)).toEqual(['DIV', 'DIV'])
   expect(children[0].textContent).toBe(en.studentLesson.result.wrong)
-  expect(children[1].getAttribute('aria-label')).toBe(
-    en.items.gapFill.result.perGap,
-  )
-  expect(children[2].textContent).toBe(
+  expect(within(block).queryByRole('list')).toBeNull()
+  expect(children[1].textContent).toBe(
     `Comment from your teacher on ${COMMENTED_EN}Check the second gap`,
   )
   // and no verdict line
   expect(screen.queryByText(/Checked by your teacher/)).toBeNull()
+  cleanup()
+
+  // and on a type that shows rows they stand between the result and the box
+  backend(quizLesson(1), {
+    [ANSWERS]: () =>
+      Response.json([
+        entryOf('q1', {
+          checkedAt: null,
+          comment: 'Check the second gap',
+          commentedAt: COMMENTED,
+        }),
+      ]),
+  })
+  const rows = open(fromLink, { types: [answerable(Rows)] })
+  await screen.findByText('Quiz part')
+  expect(
+    [...resultBlock(forms(rows.container)[0]).children].map(
+      (child) => child.tagName,
+    ),
+  ).toEqual(['DIV', 'OL', 'DIV'])
 })
 
 test('[web-student-content/R6-S4] The comment shows for every result and when the item changed', async () => {
@@ -4334,13 +4676,14 @@ test('[web-student-content/R6-S4] The comment shows for every result and when th
   expect(within(a).getByText(en.studentLesson.result.unchecked)).toBeTruthy()
   expect(screen.queryAllByText(/Checked by your teacher/)).toHaveLength(1)
 
-  // and the changed item: note, result, verdict, no rows, comment
+  // and the changed item: note, result, verdict, no rows, no marks, comment
   expect([...d.children].map((child) => child.textContent)).toEqual([
     en.studentLesson.itemChanged,
     `${en.studentLesson.result.wrong}Checked by your teacher on ${CHECKED_EN}`,
     'Comment from your teacher' + 'Changed',
   ])
   expect(within(d).queryByRole('list')).toBeNull()
+  expect(marksOf(forms(container)[3])).toEqual([''])
 
   // and the unknown result: no result line and no verdict line, the box last
   expect(e.querySelector(':scope > [tabindex="-1"]')?.innerHTML).toBe('')
@@ -4526,17 +4869,14 @@ test('[web-student-content/R7-S3] No new tab stop, heading or role, in the order
   expect(
     [...block.querySelectorAll('[role]')].map((n) => n.getAttribute('role')),
   ).toEqual([])
-  // and the DOM order is word, verdict, rows, comment
+  // and the DOM order is word, verdict, comment
   const position = (a: Element, b: Element) =>
     a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING
-  const list = block.querySelector('ol')!
-  expect(list).toBeTruthy()
   const verdict = within(block).getByText(
     `Checked by your teacher on ${CHECKED_EN}`,
   )
   expect(position(block.querySelector('p')!, verdict)).toBeTruthy()
-  expect(position(verdict, list)).toBeTruthy()
-  expect(position(list, within(block).getByText('Hi'))).toBeTruthy()
+  expect(position(verdict, within(block).getByText('Hi'))).toBeTruthy()
 
   // when a re-send runs and the re-read brings the verdict and the comment again
   fireEvent.click(sendButtons()[1])
@@ -4552,4 +4892,20 @@ test('[web-student-content/R7-S3] No new tab stop, heading or role, in the order
   await waitFor(() => expect(status.textContent).toBe('Not correct'))
   expect(status.textContent).toBe(en.studentLesson.result.wrong)
   expect(container.querySelectorAll('[aria-live]')).toHaveLength(liveWithout)
+  cleanup()
+
+  // and on a type that shows rows the order is word, verdict, rows, comment
+  backend(quizLesson(1), {
+    [ANSWERS]: () => Response.json([entryOf('q1', fields)]),
+  })
+  const rows = open(fromLink, { types: [answerable(Rows)] })
+  await screen.findByText('Quiz part')
+  const quiz = resultBlock(forms(rows.container)[0])
+  const list = quiz.querySelector('ol')!
+  const word = within(quiz).getByText(
+    `Checked by your teacher on ${CHECKED_EN}`,
+  )
+  expect(position(quiz.querySelector('p')!, word)).toBeTruthy()
+  expect(position(word, list)).toBeTruthy()
+  expect(position(list, within(quiz).getByText('Hi'))).toBeTruthy()
 })

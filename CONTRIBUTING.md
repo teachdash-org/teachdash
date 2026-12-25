@@ -75,9 +75,9 @@ button is used only for the final review. Request changes the usual way.
 THEN step, never in setup. Setup creates data and sessions directly, not through
 endpoints that do not exist yet. Production code in pass 1 is limited to stubs
 returning 501 (marked `STUB`) and schema migrations; the PR description lists
-both (the "Pass 1 production code" block, written with `scripts/flow/pr-block stubs`). Migrations are permanent — review them as production code. Before asking
-for the tests review, check that `scripts/check-scenario-coverage.sh` passes. CI runs it; for a hand
-run, do `npm ci` in `frontend/` first.
+both (the "Pass 1 production code" block, written with `scripts/flow/pr-block stubs`). Migrations are permanent — review them as production code. The
+`coverage` job of CI must pass before the tests review; for a hand run of
+`scripts/check-scenario-coverage.sh`, do `npm ci` in `frontend/` first.
 
 **CI.** CI runs on every pull request, and `ci-ok` must be green to merge. On a
 draft PR, red is expected until the code phase, and only as follows: `coverage` in
@@ -85,12 +85,13 @@ the spec phase (scenarios with no tests yet); `backend` (the `Test` step) in the
 tests phase of a backend change (tests fail by design); in a frontend change
 `coverage` stays red from the first ticked task until the last task group lands its
 tests (a frontend change has no tests phase). A format failure (the `format` job)
-is not expected red. A PR runs the whole backend suite, in three shards (`backend (1)`, `backend (2)`, `backend (3)`): each runs the classes whose hashed name falls in its shard (`-PtestShard=<i>/<n>`; leave it out locally to run everything), plus frontend, coverage and format. Pull requests run no Playwright tests, so `ci-ok` on a PR does
+is not expected red. A PR runs the whole backend suite, in four shards (`backend (1)` to `backend (4)`): each runs the classes whose hashed name falls in its shard (`-PtestShard=<i>/<n>`; leave it out locally to run everything), plus Vitest in three shards (`vitest (1)` to `vitest (3)`), `frontend` (lint, format, build), `scripts` (checks of the workflow scripts), `coverage` and `format`. Pull requests run no Playwright tests, so `ci-ok` on a PR does
 not include e2e. After a merge, `main` runs the e2e suite on all 3 projects (desktop
-Chromium, phone Chrome, phone Safari), and `ci-ok` on `main` needs it. Each project
-runs there in two shards, split by file (`e2e (phone-safari, 1)`, `e2e (phone-safari, 2)`). A red `main`
+Chromium, phone Chrome, phone Safari), and `ci-ok` on `main` needs it. The projects
+run there in 3, 2 and 5 shards, split by file (`e2e (phone-safari, 1)` and so on), after the other jobs. A red `main`
 opens an issue titled `main red: <name>`, one per failed test or step; fix it
-at once. Run the Playwright tests of a frontend change locally.
+at once. Before the code review run `scripts/full-build` (all tests but
+e2e, lint, format, build, coverage); no step of a change runs e2e.
 
 **Specs reach `main` only at the end.** A change's spec is not on `main` until
 its whole PR merges. A change that depends on another unmerged change branches

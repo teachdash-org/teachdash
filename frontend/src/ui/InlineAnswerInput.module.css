@@ -65,3 +65,31 @@
     border-color: var(--color-danger-text);
   }
 }
+
+/* A checked answer. The strong border takes one border width from the inline padding, as the
+   invalid one does. */
+.input.correct,
+.input.wrong {
+  border-width: var(--border-width-strong);
+  padding-inline: calc(var(--space-group) - var(--border-width));
+}
+
+.input.correct {
+  border-color: var(--color-success-text);
+  background: var(--color-success-background);
+}
+
+.input.wrong {
+  border-color: var(--color-danger-text);
+  background: var(--color-danger-background);
+}
+
+@media (hover: hover) {
+  .input.correct:hover:not(:disabled) {
+    border-color: var(--color-success-text);
+  }
+
+  .input.wrong:hover:not(:disabled) {
+    border-color: var(--color-danger-text);
+  }
+}

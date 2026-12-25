@@ -477,6 +477,8 @@ test.each([
             },
           },
         ]),
+      'teacher/courses/c1/students/s1/answers/unchecked': () =>
+        Response.json([]),
     })
     setWide(true)
     render(

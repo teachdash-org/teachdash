@@ -3,12 +3,23 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '../../ui/Button'
 import { ChoiceInput } from '../../ui/Choice'
 import { ResultRow, ResultRows } from '../../ui/ResultRows'
+import { MarkDescription, MarkIcon } from '../../ui/UnitMark'
 import { UnitMessages } from '../../ui/UnitMessages'
 import { catalogueRowOf } from '../catalogue'
 import { isBlank } from '../isBlank'
-import { isAcceptedList, isMarkList, SLOT, withSlot } from '../resultUnits'
+import {
+  isAcceptedList,
+  isMarkList,
+  SLOT,
+  unitMarks,
+  withSlot,
+} from '../resultUnits'
 import { PlainText } from '../PlainText'
-import type { AnswerResultProps, ItemTypeEntry, ViewProps } from '../registry'
+import type {
+  AnswerResultProps,
+  ItemTypeEntry,
+  MarkedViewProps,
+} from '../registry'
 import { firstLine } from '../text'
 import { TestEditor, type TestPayload } from './Editor'
 import styles from './entry.module.css'
@@ -161,7 +172,8 @@ function TestView({
   onAnswer,
   disabled,
   errors,
-}: ViewProps<TestContent, TestAnswer>) {
+  checked,
+}: MarkedViewProps<TestContent, TestAnswer>) {
   const { t, i18n } = useTranslation()
   const base = useId()
   const questions = questionsOf(content)
@@ -239,6 +251,19 @@ function TestView({
     )
   }
 
+  const units = unitMarks(checked, answer, questions.length)
+
+  const rightAnswer = (accepted: string[]) =>
+    accepted.length === 0
+      ? t('items.test.result.rightAnswerNone')
+      : withSlot(
+          t('items.test.result.rightAnswer', { answer: SLOT }),
+          <PlainText
+            text={joinList(accepted, lang, i18n.language)}
+            lang={lang || undefined}
+          />,
+        )
+
   const report = (question: number, next: number[]) => {
     const reported = fitted(answer, questions)
     reported[question] = next
@@ -283,17 +308,33 @@ function TestView({
           Array.isArray(errors?.[q]) &&
           errors[q].length > 0
         const messageId = `${base}-m${q}`
+        const unit = marked ? undefined : units[q]
+        const markId = `${base}-mark-${q}`
+        // The mark stands on the picked option of a single-choice question, else on the legend.
+        const markedOption = unit && !question.multiple ? own[0] : undefined
+        const legendMark = markedOption === undefined ? unit?.mark : undefined
         return (
           <fieldset
             key={question.key}
             className={styles.question}
-            aria-describedby={marked ? `${hintId} ${messageId}` : hintId}
+            aria-describedby={
+              marked
+                ? `${hintId} ${messageId}`
+                : legendMark
+                  ? `${hintId} ${markId}`
+                  : hintId
+            }
             aria-invalid={marked ? 'true' : undefined}
             tabIndex={marked ? -1 : undefined}
             disabled={controlled ? disabled : undefined}
           >
             <legend className={styles.legend}>
               <PlainText text={question.text} lang={lang || undefined} />
+              {legendMark && (
+                <span className={styles.legendMark}>
+                  <MarkIcon mark={legendMark} />
+                </span>
+              )}
             </legend>
             <p
               id={hintId}
@@ -309,9 +350,14 @@ function TestView({
             <ul className={styles.options}>
               {question.options.map((text, o) => {
                 const option = shown ? o : question.optionKeys[o]
+                const mark = markedOption === o ? unit?.mark : undefined
                 return (
                   <li key={question.optionKeys[o]}>
-                    <label className={styles.row}>
+                    <label
+                      className={
+                        mark ? `${styles.row} ${styles[mark]}` : styles.row
+                      }
+                    >
                       <ChoiceInput
                         type={question.multiple ? 'checkbox' : 'radio'}
                         name={
@@ -332,13 +378,25 @@ function TestView({
                             : own[own.length - 1] === option
                         }
                         onChange={() => choose(q, o, question.multiple)}
+                        describedBy={mark && markId}
                       />
                       <PlainText text={text} lang={lang || undefined} />
+                      {mark && <MarkIcon mark={mark} />}
                     </label>
                   </li>
                 )
               })}
             </ul>
+            {unit && (
+              <MarkDescription
+                id={markId}
+                mark={unit.mark}
+                below
+                rightAnswer={
+                  unit.mark === 'wrong' ? rightAnswer(unit.accepted) : undefined
+                }
+              />
+            )}
             {marked ? (
               <UnitMessages
                 inset
@@ -479,5 +537,6 @@ export const testEntry: ItemTypeEntry<TestPayload, TestContent, TestAnswer> = {
   Editor: TestEditor,
   project,
   View: TestView,
+  marksInView: true,
   AnswerResult: TestAnswerResult,
 }

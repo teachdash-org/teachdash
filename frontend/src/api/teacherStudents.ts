@@ -9,6 +9,9 @@ export type Student = {
   timeZone: string
   // Missing when the backend has none stored.
   nativeLanguage?: string
+  // `false`: the student has set no password yet. Only the list and the one-student answers
+  // carry it; missing when the answer had no boolean.
+  hasPassword?: boolean
 }
 
 export type NewStudent = {
@@ -52,6 +55,8 @@ function toStudent(raw: unknown): Student {
     timeZone: item.timeZone,
     nativeLanguage:
       typeof language === 'string' && language !== '' ? language : undefined,
+    hasPassword:
+      typeof item.hasPassword === 'boolean' ? item.hasPassword : undefined,
   }
 }
 
@@ -124,6 +129,19 @@ export async function issueResetLink(id: string): Promise<LinkAnswer> {
     { method: 'POST' },
   )
   return readLink(await readJson(response), 'link')
+}
+
+// Corrects the address of a student who has no password and mails a new link there: the link,
+// or the address it was mailed to; with neither the answer is an error.
+export async function correctStudentEmail(
+  id: string,
+  email: string,
+): Promise<LinkAnswer> {
+  const response = await apiRequest(
+    `teacher/students/${encodeURIComponent(id)}/email`,
+    { method: 'POST', body: { email } },
+  )
+  return readLink(await readJson(response), 'setPasswordLink')
 }
 
 // Takes the student off the teacher's list; 404 means they are not in it.
