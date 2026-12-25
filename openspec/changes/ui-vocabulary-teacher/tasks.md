@@ -13,7 +13,7 @@ One pass: tests and code together (`openspec/config.yaml`). Every test carries "
 
 ## 3. The page and its list (frontend/)
 
-- [x] 3.1 `getStudent` with `active`, the teacher courses read, the route, the page with title, way back, language line, badges, marker, states and not-found, strings in `en` and `ru`. Vitest: [web-vocabulary/R4-S1], [web-vocabulary/R4-S2], [web-vocabulary/R4-S3], [web-vocabulary/R4-S4], [web-vocabulary/R4-S5], [web-vocabulary/R4-S6], [web-vocabulary/R4-S7], [web-vocabulary/R4-S8], [web-vocabulary/R4-S9], [web-vocabulary/R4-S10], [web-vocabulary/R4-S11], [web-vocabulary/R4-S12], [web-vocabulary/R4-S13], [web-vocabulary/R4-S14], [web-vocabulary/R4-S15], [web-vocabulary/R4-S16], [web-vocabulary/R4-S17], [web-vocabulary/R4-S18]. [web-teacher-students/R7-S2] is not done here: it needs the row link of 2.1 and is left for a later slice, in Playwright (`e2e/teacherVocabulary.spec.ts`)
+- [x] 3.1 `getStudent` with `active`, the teacher courses read, the route, the page with title, way back, language line, badges, marker, states and not-found, strings in `en` and `ru`. Vitest: [web-vocabulary/R4-S1], [web-vocabulary/R4-S2], [web-vocabulary/R4-S3], [web-vocabulary/R4-S4], [web-vocabulary/R4-S5], [web-vocabulary/R4-S6], [web-vocabulary/R4-S7], [web-vocabulary/R4-S8], [web-vocabulary/R4-S9], [web-vocabulary/R4-S10], [web-vocabulary/R4-S11], [web-vocabulary/R4-S12], [web-vocabulary/R4-S13], [web-vocabulary/R4-S14], [web-vocabulary/R4-S15], [web-vocabulary/R4-S16], [web-vocabulary/R4-S17], [web-vocabulary/R4-S18]. [web-teacher-students/R7-S2] needs the row link of 2.1 and is proven in Playwright (`e2e/teacherVocabulary.spec.ts`)
 
 ## 4. Add, edit and delete (frontend/)
 

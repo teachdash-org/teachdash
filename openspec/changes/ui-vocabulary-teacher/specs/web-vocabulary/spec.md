@@ -34,7 +34,7 @@
 - **GIVEN** the teacher presses "Dictionary" for "Anna Smith" on the students page, and in a second run opens the URL directly or with router state of another user, with the read of the student held
 - **WHEN** the page is shown
 - **THEN** in the first run the h1 is "Dictionary for Anna Smith" at once
-- **AND** in the second it is "Dictionary" until the student read answers and then "Dictionary for Anna Smith"
+- **AND** in the second it is "Dictionary" until the student read and the courses read have both answered, and then "Dictionary for Anna Smith"
 
 #### Scenario: web-vocabulary/R4-S6 The way back to Students
 - **GIVEN** the dictionary of a student at 64rem and wider, and in a second run below 64rem
@@ -44,7 +44,7 @@
 #### Scenario: web-vocabulary/R4-S7 The translation language is named
 - **GIVEN** a student with native language `ru`, and a second with `en`, with the courses read held
 - **WHEN** the page is shown and the read then answers
-- **THEN** no language line is shown while it is held, and then the muted line "Translations are in Russian, the student's native language." or "Translations are in English, the student's native language."
+- **THEN** no language line is shown while it is held, and once it and the student read have both answered, the muted line "Translations are in Russian, the student's native language." or "Translations are in English, the student's native language."
 
 #### Scenario: web-vocabulary/R4-S8 Search is kept in the URL and announced
 - **GIVEN** the list is shown on `?page=3` with an empty status region
@@ -70,7 +70,7 @@
 - **THEN** the h1, the search field and "Loading…" are shown, "Add word" is disabled with no hint and there is no language line, table, pager or empty text
 
 #### Scenario: web-vocabulary/R4-S12 An empty dictionary
-- **GIVEN** a list with no items, `total` 0 and no search, for "Anna Smith", and in a second run with the name unknown because the student read failed
+- **GIVEN** a list with no items, `total` 0 and no search, for "Anna Smith", and in a second run with the name unknown because no name was passed and the student read or the courses read failed
 - **WHEN** the page is shown
 - **THEN** it reads "No words for your courses yet. Words you add, and words Anna Smith adds in your courses, appear here.", and in the second run "the student" stands in place of the name
 - **AND** the search field and "Add word" stay, with no table and no pager
@@ -106,7 +106,7 @@
 - **GIVEN** the UI language is `ru`, the student «Анна Иванова» with native language `ru`, entries added by the teacher and by the student, and in a second run no entries
 - **WHEN** the teacher opens the page
 - **THEN** the h1 is «Словарь ученика: Анна Иванова», the way back «Назад: Ученики», the badges «Добавлено вами» and «Добавлено учеником», the line «Перевод — на родной язык ученика: Русский.», the button «Добавить слово» and the search field «Поиск по словарю»
-- **AND** the empty text is «Слов для ваших курсов пока нет. Здесь появятся слова, которые добавите вы или ученик на ваших курсах.», and titles and entry texts are unchanged
+- **AND** the empty text is «Слов для ваших курсов пока нет. Здесь появятся слова, которые добавите вы, и слова, которые на ваших курсах добавит ученик: Анна Иванова.», and titles and entry texts are unchanged
 
 #### Scenario: web-vocabulary/R4-S19 The page fits a phone screen
 - **GIVEN** a student with a long name, entries with 200, 500 and 1000 character texts with and without spaces, both badges and each marker
@@ -212,7 +212,9 @@ The page of R4 SHALL offer "Add word" with the dialog and checks of R2, over the
 #### Scenario: web-vocabulary/R5-S16 The list is slow or fails after an add
 - **GIVEN** a list with rows, and in a second run an empty one, with the list request after the add held and then failing
 - **WHEN** 201 arrives and the held request then fails
-- **THEN** the success message stays, the rows stay, with no row "Loading…" and after the failure only the alert "The dictionary could not be loaded." with "Try again", never the empty text
+- **THEN** the success message stays and the empty text is never shown
+- **AND** while the request is held, with rows they stay and no "Loading…" is shown, and with none "Loading…" is shown
+- **AND** after the failure the alert "The dictionary could not be loaded." with "Try again" is shown, with the rows where there were some, and no "Loading…"
 
 #### Scenario: web-vocabulary/R5-S17 Editing a word
 - **GIVEN** the edit dialog of an entry added by the student, with course and lesson, its translation changed, the sentence cleared or nothing changed, in separate runs

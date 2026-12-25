@@ -27,15 +27,15 @@ The body of `VocabularyPage` (grouping, columns, search, pager, rows, marker, di
 | copy | `vocabulary.*` | `teacherVocabulary.*` |
 | translation label of the add dialog | "Translation" | "Translation (<language>)" |
 | add disabled with its hint | no | deactivated (wins over no course) |
-| add dialog alert when a re-read offers no course | "This course is no longer available", as today | the deactivated hint when `student.active` is false |
+| add dialog alert after a re-read | as today: "This course is no longer available" after a 404, the translation refusal after a 409 `TRANSLATION_NOT_APPLICABLE` | the same, but the deactivated hint when `student.active` is false |
 | not found | ignored | swaps to `NotFoundPage` |
 
-- `useVocabularyCourses` takes the loader in place of its three `listMyCourses` calls and reports `notFound`. A failure of either teacher read is one failed courses read; a 404 of either is `notFound`, also on a retry and on the dialog's re-read. The load, the retry and the re-read (the refresh result) all carry `nativeLanguage` and `student`: the title takes `student.name`, the hint and the dialog `student.active`, the language line and the dialog's label and `lang` `nativeLanguage`.
+- `useVocabularyCourses` takes the loader in place of its three `listMyCourses` calls and reports `notFound`. A failure of either teacher read is one failed courses read; a 404 of either is `notFound`, also on a retry and on the dialog's re-read. The load, the retry and the re-read all keep `nativeLanguage` and `student` (the re-read also returns the offered courses and `student` to the dialog): the title takes `student.name`, the hint and the dialog `student.active`, the language line and the dialog's label and `lang` `nativeLanguage`.
 - `useVocabularyList` adds `notFound` for a 404 of the newest load; `loadError` stays as it is, so the student page does not change.
 - A list or loader built inline on each render would reload in a loop: both are stable per `studentId`, and the teacher page is keyed by `studentId`.
 - The `NotFoundPage` swap focuses its h1 itself (`AppFrame` moves focus on view changes only).
 - The name comes from `ownLinkState(location.state, userId).studentName`, then the student read, as on the homework page.
-- `api/vocabulary.ts`: a base path for the four CRUD functions; the practice functions stay student-only. `api/teacherStudents.ts` gets `getStudent` with `active` and `nativeLanguage`.
+- `api/vocabulary.ts`: a base path for the four CRUD functions; the practice functions stay student-only; it also gets the teacher's courses read (`.../vocabulary/courses`). `api/teacherStudents.ts` gets `getStudent` with `active` and `nativeLanguage`.
 - `ButtonLink` gets `rowAction`: the `rowAction` class of `Button` and the label wrapped as `Button` wraps it, else the label loses the row alignment.
 
 No new dependency. No Flyway migration.
@@ -64,7 +64,7 @@ In `#Buttons, icons and tooltips/Icons`, the "Meanings are fixed" paragraph does
 
 - [PR #1093 (`ui-mail-links-students`, #526) also changes `pages/StudentsPage.tsx`, `api/teacherStudents.ts` and `e2e/students.spec.ts`] → keep the edits there small; the change that lands second resolves the conflicts. Its new R2 and R3 text and its R6 do not name the link; R7 is read with them. Its R6-S2, R6-S3 and R6-S9 Tab tests walk the row's stops and fail by one stop once both land: the change that lands second adds the "Dictionary" stop.
 - [`book` also means "Courses" on the teacher rail] → accepted: it is the student's Dictionary icon, and no new icon is drawn.
-- [Three row actions in Russian may crowd the name column at about 1232-1300 px; not measured] → live check.
+- [Three row actions may crowd the name column: in English at 1280 a long email (44 characters in the test) already wraps to two lines; Russian at about 1232-1300 px is not measured] → live check.
 - [A duplicate 409 reveals that a word the teacher cannot see exists] → backend behaviour (`vocabulary` R5); the copy explains it.
 - [Leaving by "Dictionary" while a reset link is being created loses that link] → as rail links already do.
 - [Count links now share the row with another link] → R18 tests narrowed, spacing of count links still measured against every target.
@@ -99,7 +99,7 @@ rail | < Back: Students                             [<] Students
 - Disabled: "Add word" with the no-course hint or the deactivated hint under the header.
 - Success / gone: one status banner under the header.
 - Not found: the standard page, frame kept.
-- Dialogs: as `web-vocabulary` R2 and R3; busy "Adding…", "Saving…", "Deleting…". A deactivation found while the add dialog is open: the hint as the dialog's alert, only "Cancel".
+- Dialogs: as `web-vocabulary` R2 and R3; busy "Adding…", "Saving…", "Deleting…". A deactivation found while the add dialog is open: the hint as the dialog's alert, only "Cancel". Whenever a re-read offers no course, the dialog keeps the "Course" select, empty but for its placeholder, as on the student page.
 
 ### Copy
 
@@ -114,8 +114,8 @@ rail | < Back: Students                             [<] Students
 | `teacherVocabulary.addedByStudent` | Added by the student | Добавлено учеником |
 | `teacherVocabulary.language` | Translations are in {{language}}, the student's native language. | Перевод — на родной язык ученика: {{language}}. |
 | `teacherVocabulary.translationLabel` | Translation ({{language}}) | Перевод ({{language}}) |
-| `teacherVocabulary.empty` | No words for your courses yet. Words you add, and words {{name}} adds in your courses, appear here. | Слов для ваших курсов пока нет. Здесь появятся слова, которые добавите вы или ученик на ваших курсах. |
-| `teacherVocabulary.emptyUnnamed` | No words for your courses yet. Words you add, and words the student adds in your courses, appear here. | the same as `empty` |
+| `teacherVocabulary.empty` | No words for your courses yet. Words you add, and words {{name}} adds in your courses, appear here. | Слов для ваших курсов пока нет. Здесь появятся слова, которые добавите вы, и слова, которые на ваших курсах добавит ученик: {{name}}. |
+| `teacherVocabulary.emptyUnnamed` | No words for your courses yet. Words you add, and words the student adds in your courses, appear here. | Слов для ваших курсов пока нет. Здесь появятся слова, которые добавите вы или ученик на ваших курсах. |
 | `teacherVocabulary.loadFailed` | The dictionary could not be loaded. | Не удалось загрузить словарь. |
 | `teacherVocabulary.coursesFailed` | The student's courses could not be loaded. | Не удалось загрузить курсы ученика. |
 | `teacherVocabulary.hint.noCourse` | To add a word, this student needs one of your courses with a target language other than their native language. | Чтобы добавить слово, ученику нужен ваш курс, изучаемый язык которого отличается от родного языка ученика. |
@@ -146,6 +146,7 @@ Reused: `Page`, `PageHeader` (`phoneTitleBar`, `back`, `reserveCount`), `BackLin
 ### Live-check items
 
 - `/teacher/students` (teacher, en and ru) at 1024, 1240 and 1280: three row actions beside a long name with a homework marker; wrap and crowding (width and locale, not measured).
+- `/teacher/students` (teacher, en) at 1280: the third row action narrows the name column, so a long email (44 characters in the test) wraps to two lines; check it reads well (width).
 - `/teacher/students` 360, ru: actions stacked, join-link panel and link box still fit (phone).
 - `/teacher/students/<id>/vocabulary` (teacher, en/ru) 360: long student name in the title bar, both badges plus learned marker, dialogs (phone, locale).
 - Same route, ru 1280: title, badges, hints, messages (locale).
