@@ -6,8 +6,8 @@ Tests use `ImportExtractApiTest` (fake provider, `llm.requests()` counts the cal
 items as R7-S3 does. In the red run each fails at its THEN (today the extract answers 400
 `UNKNOWN_TYPE`); assert the outcomes before reading a request.
 
-- [ ] 1.1 Gap drafts in `ImportExtractGapTypesTest`: content-import/R9-S1, R9-S2, R9-S3, R9-S8; verify they compile and fail at THEN
-- [ ] 1.2 Gap rules, same class: R9-S4, R9-S5, R9-S6, R9-S7, R9-S9; verify they fail at THEN
+- [x] 1.1 Gap drafts in `ImportExtractGapTypesTest`: content-import/R9-S1, R9-S2, R9-S3, R9-S8; verify they compile and fail at THEN
+- [x] 1.2 Gap rules, same class: R9-S4, R9-S5, R9-S6, R9-S7, R9-S9; verify they fail at THEN
 - [ ] 1.3 List drafts in `ImportExtractListTypesTest`: content-import/R10-S1, R10-S2, R10-S3, R10-S8; verify they fail at THEN
 - [ ] 1.4 List rules, same class: R10-S4, R10-S5, R10-S6, R10-S7, R10-S9; verify they fail at THEN
 
