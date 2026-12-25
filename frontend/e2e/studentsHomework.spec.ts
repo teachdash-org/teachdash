@@ -433,12 +433,13 @@ test("[web-homework/R18-S3] The count links come before the row's buttons by key
     fill(en.students.resetLink.aria, name),
     fill(en.students.remove.actionFor, name),
   ]
+  const opened = 'English B1: 2, homework waiting, Anna Smith'
   const stops = [
     en.students.joinLink.open,
     en.students.bulk.open,
     en.students.add,
     'Speaking club: 1, homework waiting, Anna Smith',
-    'English B1: 2, homework waiting, Anna Smith',
+    opened,
     ...buttons('Anna Smith'),
     'Homework waiting: 1, Boris Ivanov',
     ...buttons('Boris Ivanov'),
@@ -465,7 +466,7 @@ test("[web-homework/R18-S3] The count links come before the row's buttons by key
   }
 
   // and Enter opens the homework page of the focused link's course and student
-  const link = page.getByRole('link', { name: stops[3], exact: true })
+  const link = page.getByRole('link', { name: opened, exact: true })
   await link.focus()
   const homework = page.waitForRequest((request) =>
     request.url().includes('/api/teacher/courses/c2/students/1/homework'),
