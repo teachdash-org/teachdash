@@ -783,3 +783,221 @@ test('[web-teacher-students/R5-S10] A second Escape keeps the dialog while the r
   release()
   await expect(dialog).toHaveCount(0)
 })
+
+// ---- Mailed-link notice (R6): the first actions; Send again is covered with its own tests ----
+
+const mailedSentence = (copy: typeof en, email: string) =>
+  copy.mailedLink.text.replace('{{email}}', email)
+
+async function mockMailedReset(page: Page, email: string) {
+  await page.route('**/api/teacher/students/1/reset-link', (route) =>
+    route.fulfill({ status: 202, json: { mailedTo: email } }),
+  )
+}
+
+test('[web-teacher-students/R6-S2] After adding in mail mode the notice is in the new row, focus is on Add student and Tab reaches Send again and Close', async ({
+  page,
+  playwright,
+  baseURL,
+  browserName,
+}) => {
+  await createTeacherAndLoginInUi(page, playwright, baseURL, 'Tina')
+  await mockAdd(page, {
+    status: 201,
+    json: { id: '3', mailedTo: 'zoe@example.com' },
+  })
+  await page.goto('/teacher/students')
+  await expect(page.getByText('Anna Smith')).toBeVisible()
+  const dialog = await fillAddDialog(page, en)
+
+  await dialog.getByRole('button', { name: en.students.create.submit }).click()
+
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  const table = page.getByRole('table', { name: en.students.table })
+  await expect(table.getByRole('row').nth(1)).toContainText(
+    en.students.justAdded,
+  )
+  await expect(
+    table.getByText(mailedSentence(en, 'zoe@example.com')),
+  ).toBeVisible()
+  await expect(
+    page.getByRole('button', { name: en.students.add }),
+  ).toBeFocused()
+  // The announcement is the one live region with text, outside the notice.
+  await expect(page.getByRole('status').filter({ hasText: /\S/ })).toHaveText(
+    en.mailedLink.announce.replace('{{email}}', 'zoe@example.com'),
+  )
+  const isMacWebKit = browserName === 'webkit' && process.platform === 'darwin'
+  const tab = isMacWebKit ? 'Alt+Tab' : 'Tab'
+  for (const name of [
+    en.students.resetLink.aria.replace('{{name}}', 'Zoe Young'),
+    en.students.remove.actionFor.replace('{{name}}', 'Zoe Young'),
+    en.mailedLink.sendAgain,
+    en.mailedLink.close,
+  ]) {
+    await page.keyboard.press(tab)
+    await expect(page.getByRole('button', { name })).toBeFocused()
+  }
+
+  // Close returns focus to Add student and clears the announcement.
+  await page.keyboard.press('Enter')
+  await expect(
+    page.getByText(mailedSentence(en, 'zoe@example.com')),
+  ).toHaveCount(0)
+  await expect(
+    page.getByRole('button', { name: en.students.add }),
+  ).toBeFocused()
+  await expect(page.getByRole('status').filter({ hasText: /\S/ })).toHaveCount(
+    0,
+  )
+})
+
+test('[web-teacher-students/R6-S3] After Password reset link in mail mode the row button is busy, then focus stays on it and Tab reaches Send again and Close', async ({
+  page,
+  playwright,
+  baseURL,
+  browserName,
+}) => {
+  await createTeacherAndLoginInUi(page, playwright, baseURL, 'Tina')
+  await mockStudents(page)
+  let release: () => void = () => undefined
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route('**/api/teacher/students/1/reset-link', async (route) => {
+    await gate
+    await route.fulfill({ status: 202, json: { mailedTo: 'anna@example.com' } })
+  })
+  await page.goto('/teacher/students')
+  const table = page.getByRole('table', { name: en.students.table })
+  const button = table.getByRole('button', {
+    name: en.students.resetLink.aria.replace('{{name}}', 'Anna Smith'),
+  })
+  await button.focus()
+
+  await page.keyboard.press('Enter')
+
+  const busy = table.getByRole('button', { name: en.students.resetLink.busy })
+  await expect(busy).toBeDisabled()
+  await expect(busy).toHaveAttribute('aria-busy', 'true')
+  release()
+  await expect(
+    table.getByText(mailedSentence(en, 'anna@example.com')),
+  ).toBeVisible()
+  await expect(button).toBeEnabled()
+  await expect(button).toBeFocused()
+  const isMacWebKit = browserName === 'webkit' && process.platform === 'darwin'
+  const tab = isMacWebKit ? 'Alt+Tab' : 'Tab'
+  for (const name of [
+    en.students.remove.actionFor.replace('{{name}}', 'Anna Smith'),
+    en.mailedLink.sendAgain,
+    en.mailedLink.close,
+  ]) {
+    await page.keyboard.press(tab)
+    await expect(page.getByRole('button', { name })).toBeFocused()
+  }
+
+  // Close returns focus to the issuing button.
+  await page.keyboard.press('Enter')
+  await expect(
+    page.getByText(mailedSentence(en, 'anna@example.com')),
+  ).toHaveCount(0)
+  await expect(button).toBeFocused()
+})
+
+for (const code of ['en', 'ru'] as const) {
+  test(`[web-teacher-students/R6-S21] The notice fits a 360 px screen with a 200-character email (${code})`, async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    const copy = code === 'ru' ? ru : en
+    const email = `${'a'.repeat(188)}@example.com`
+      .slice(-200)
+      .padStart(200, 'a')
+    await createTeacherAndLoginInUi(page, playwright, baseURL, 'Tina')
+    await mockStudents(page)
+    await mockMailedReset(page, email)
+    if (code === 'ru') await chooseLanguage(page, 'ru')
+    await page.setViewportSize({ width: 360, height: 800 })
+    await page.goto('/teacher/students')
+    const table = page.getByRole('table', { name: copy.students.table })
+    await table
+      .getByRole('button', {
+        name: copy.students.resetLink.aria.replace('{{name}}', 'Anna Smith'),
+      })
+      .click()
+
+    const sentence = table.getByText(mailedSentence(copy as typeof en, email))
+    await expect(sentence).toBeVisible()
+    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0)
+    const cell = { x: 0, width: 360 }
+    const text = await stableBox(sentence)
+    expect(text.x).toBeGreaterThanOrEqual(cell.x)
+    expect(text.x + text.width).toBeLessThanOrEqual(cell.x + cell.width)
+    const send = await stableBox(
+      table.getByRole('button', { name: copy.mailedLink.sendAgain }),
+    )
+    const close = await stableBox(
+      table.getByRole('button', { name: copy.mailedLink.close }),
+    )
+    for (const box of [send, close]) {
+      expect(box.x).toBeGreaterThanOrEqual(cell.x)
+      expect(box.x + box.width).toBeLessThanOrEqual(360)
+    }
+    // Side by side or wrapped, the two buttons never touch.
+    const apart =
+      send.x + send.width < close.x ||
+      close.x + close.width < send.x ||
+      send.y + send.height < close.y ||
+      close.y + close.height < send.y
+    expect(apart).toBe(true)
+  })
+}
+
+for (const [status, code, key] of [
+  [429, 'RATE_LIMITED', 'RATE_LIMITED'],
+  [422, 'EMAIL_NOT_DELIVERABLE', 'EMAIL_NOT_DELIVERABLE'],
+] as const) {
+  test(`[web-teacher-students/R6-S${status === 429 ? 23 : 24}] ${status} on Add student and on Password reset link is shown with its own text`, async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    await createTeacherAndLoginInUi(page, playwright, baseURL, 'Tina')
+    await mockAdd(page, { status, json: { status, code } })
+    await page.route('**/api/teacher/students/1/reset-link', (route) =>
+      route.fulfill({
+        status,
+        contentType: 'application/problem+json',
+        body: JSON.stringify({ status, code }),
+      }),
+    )
+    await page.goto('/teacher/students')
+    await expect(page.getByText('Anna Smith')).toBeVisible()
+    const dialog = await fillAddDialog(page, en)
+
+    await dialog
+      .getByRole('button', { name: en.students.create.submit })
+      .click()
+
+    await expect(dialog.getByRole('alert')).toHaveText(en.errors[key])
+    await expect(dialog.getByLabel(en.students.create.name)).toHaveValue(
+      'Zoe Young',
+    )
+    await dialog
+      .getByRole('button', { name: en.students.create.cancel })
+      .click()
+    const table = page.getByRole('table', { name: en.students.table })
+    await table
+      .getByRole('button', {
+        name: en.students.resetLink.aria.replace('{{name}}', 'Anna Smith'),
+      })
+      .click()
+    await expect(page.getByRole('alert')).toHaveText(en.errors[key])
+    await expect(table).toBeVisible()
+    await expect(
+      page.getByRole('button', { name: en.mailedLink.close }),
+    ).toHaveCount(0)
+  })
+}

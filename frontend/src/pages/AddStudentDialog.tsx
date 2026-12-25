@@ -14,7 +14,12 @@ import { useFieldErrors } from '../ui/useFieldErrors'
 import { missingFields, USER_FIELDS } from '../userRules'
 import { useSubmit } from './useSubmit'
 
-export type AddedStudent = { id: string; name: string; link?: string }
+export type AddedStudent = {
+  id: string
+  name: string
+  link?: string
+  mailedTo?: string
+}
 
 export function AddStudentDialog({
   opener,
@@ -65,13 +70,13 @@ export function AddStudentDialog({
     }
     void run(
       async () => {
-        const { id, link } = await addStudent({
+        const { id, link, mailedTo } = await addStudent({
           name,
           email,
           timeZone,
           nativeLanguage,
         })
-        onAdded({ id, name, link })
+        onAdded({ id, name, link, mailedTo })
       },
       (failure) => failure instanceof ApiError && fieldErrors.place(failure),
     )

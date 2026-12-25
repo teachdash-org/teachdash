@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
+import { createPortal, flushSync } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { isForbidden, errorMessage } from '../api/client'
 import {
@@ -33,6 +34,9 @@ import {
   type CopyStatus,
   type IssuedLinkFocus,
 } from '../ui/IssuedLink'
+import { LiveStatus } from '../ui/LiveStatus'
+import { MailedLinkNotice } from '../ui/MailedLinkNotice'
+import { NoticeSlot } from '../ui/NoticeSlot'
 import { Page, PageContent } from '../ui/Page'
 import { PageHeader } from '../ui/PageHeader'
 import { StatusBadge } from '../ui/StatusBadge'
@@ -47,13 +51,16 @@ import { usePendingFocus } from './usePendingFocus'
 // The outcome of a removal, shown under the header until the next action.
 type Removal = { kind: 'removed'; name: string } | { kind: 'gone' }
 
+// The one box the page shows: the link of R3, or (mail mode) the notice that a link was sent.
 type ShownLink = {
   id: string
   name: string
-  link: string
-  // The row action that issued it; a link from adding a student has none.
+  // The row action that issued it; a box from adding a student has none.
   issuer?: HTMLButtonElement
-}
+} & ({ kind: 'link'; link: string } | { kind: 'mailed'; mailedTo: string })
+
+// A box as placed: `box` counts the boxes, so a new one remounts its notice.
+type PlacedLink = ShownLink & { box: number }
 
 const CONTROL =
   'a[href], button, input, select, textarea, summary, [contenteditable], [role="button"]'
@@ -220,7 +227,13 @@ export function StudentsPage() {
   const auth = useAuth().state
   const userId = auth.status === 'user' ? auth.user.id : undefined
   const retryButton = useRef<HTMLButtonElement>(null)
-  const [shownLink, setShownLink] = useState<ShownLink>()
+  const [shownLink, setShownLink] = useState<PlacedLink>()
+  // The page-level announcement of the notice: always rendered, written when a notice appears.
+  const [announcement, setAnnouncement] = useState('')
+  const [noticeHost] = useState(() => document.createElement('div'))
+  const noticeFocus = useRef<HTMLElement | null>(null)
+  const shownRef = useRef<PlacedLink>(undefined)
+  const shownSeq = useRef(0)
   const [adding, setAdding] = useState<{ opener: HTMLButtonElement }>()
   const [pinnedId, setPinnedId] = useState<string>()
   const [busyId, setBusyId] = useState<string>()
@@ -317,6 +330,21 @@ export function StudentsPage() {
     pendingFocus.run()
   })
 
+  // Sets the one box shown and its announcement. The text is cleared and set again, so the
+  // same words are announced again for a second notice.
+  function place(next: ShownLink | undefined) {
+    const placed = next && { ...next, box: ++shownSeq.current }
+    if (!placed) shownSeq.current++
+    shownRef.current = placed
+    setShownLink(placed)
+    if (next?.kind === 'mailed') {
+      flushSync(() => setAnnouncement(''))
+      setAnnouncement(t('mailedLink.announce', { email: next.mailedTo }))
+    } else {
+      setAnnouncement('')
+    }
+  }
+
   function clearMessages() {
     setActionError(undefined)
     setRemoval(undefined)
@@ -336,13 +364,16 @@ export function StudentsPage() {
     let refused = false
     try {
       const answer = await issueResetLink(student.id)
-      // The mailed notice is page work (slice 2); until then a mailed answer shows nothing.
-      if (mounted.current && 'link' in answer) {
-        const { link } = answer
-        // A new link starts with a fresh copy status and no remembered focus.
-        setLinkCopy('idle')
-        linkFocus.current = null
-        setShownLink({ id: student.id, name: student.name, link, issuer })
+      if (mounted.current) {
+        const base = { id: student.id, name: student.name, issuer }
+        if ('link' in answer) {
+          // A new link starts with a fresh copy status and no remembered focus.
+          setLinkCopy('idle')
+          linkFocus.current = null
+          place({ ...base, kind: 'link', link: answer.link })
+        } else {
+          place({ ...base, kind: 'mailed', mailedTo: answer.mailedTo })
+        }
       }
     } catch (failure) {
       refused = isForbidden(failure)
@@ -369,12 +400,14 @@ export function StudentsPage() {
     setLinkCopy('idle')
     linkFocus.current = null
     // No issuing action: Close returns focus to "Add student".
-    // A mailed link (no link in the answer) leaves nothing to show.
-    setShownLink(
-      added.link === undefined
-        ? undefined
-        : { id: added.id, name: added.name, link: added.link },
-    )
+    const base = { id: added.id, name: added.name }
+    if (added.link !== undefined) {
+      place({ ...base, kind: 'link', link: added.link })
+    } else if (added.mailedTo !== undefined) {
+      place({ ...base, kind: 'mailed', mailedTo: added.mailedTo })
+    } else {
+      place(undefined)
+    }
     setPinnedId(added.id)
     setAdding(undefined)
     clearMessages()
@@ -406,7 +439,9 @@ export function StudentsPage() {
         students: counts.students.filter((item) => item !== entry),
       }
     })
-    setShownLink((link) => (link?.id === student.id ? undefined : link))
+    if (shownRef.current?.id === student.id) {
+      place(undefined)
+    }
     setPinnedId((id) => (id === student.id ? undefined : id))
     setRemoval(
       alreadyGone ? { kind: 'gone' } : { kind: 'removed', name: student.name },
@@ -416,7 +451,7 @@ export function StudentsPage() {
   }
 
   function closeLink(issuer?: HTMLButtonElement) {
-    setShownLink(undefined)
+    place(undefined)
     if (issuer?.isConnected && !issuer.disabled) {
       issuer.focus()
     } else {
@@ -435,15 +470,19 @@ export function StudentsPage() {
   const linkStudent = shown?.find((item) => item.id === shownLink?.id)
   const linkRowShown = linkStudent !== undefined
   const linkBox = shownLink ? (
-    <IssuedLink
-      key={`${shownLink.id}:${shownLink.link}`}
-      name={linkStudent?.name ?? shownLink.name}
-      link={shownLink.link}
-      copy={linkCopy}
-      onCopyChange={setLinkCopy}
-      focusMemoryRef={linkFocus}
-      onClose={() => closeLink(shownLink.issuer)}
-    />
+    shownLink.kind === 'mailed' ? (
+      <NoticeSlot host={noticeHost} focusMemoryRef={noticeFocus} />
+    ) : (
+      <IssuedLink
+        key={`${shownLink.id}:${shownLink.link}`}
+        name={linkStudent?.name ?? shownLink.name}
+        link={shownLink.link}
+        copy={linkCopy}
+        onCopyChange={setLinkCopy}
+        focusMemoryRef={linkFocus}
+        onClose={() => closeLink(shownLink.issuer)}
+      />
+    )
   ) : null
 
   const count = students
@@ -575,6 +614,21 @@ export function StudentsPage() {
           ))}
         </DataTable>
       ) : null}
+      <LiveStatus message={announcement} />
+      {shownLink?.kind === 'mailed'
+        ? createPortal(
+            <MailedLinkNotice
+              key={shownLink.box}
+              email={shownLink.mailedTo}
+              onClose={() => closeLink(shownLink.issuer)}
+              // The request path of "Send again" is the next slice's: until then a press
+              // comes to nothing (the notice ends it as a press that was not run).
+              onSendAgain={() => Promise.resolve(undefined)}
+              sendDisabled={busyId !== undefined}
+            />,
+            noticeHost,
+          )
+        : null}
       {adding ? (
         <AddStudentDialog
           opener={adding.opener}

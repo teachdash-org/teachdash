@@ -26,7 +26,9 @@ beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock)
 })
 
-afterEach(() => {
+afterEach(async () => {
+  // A test that failed in `ru` must not leave the next ones in it.
+  await i18next.changeLanguage('en')
   cleanup()
   fetchMock.mockReset()
   vi.unstubAllGlobals()
@@ -1494,7 +1496,7 @@ test('A bare-array student list answer shows the load-error state, not the empty
   expect(screen.getByRole('button', { name: en.ui.tryAgain })).toBeTruthy()
 })
 
-test('smtp mode: adding a student shows no link and no error, and reloads the list', async () => {
+test('[web-teacher-students/R6-S2] smtp mode: adding a student shows the notice and no link, and reloads the list', async () => {
   // given the backend mails the link and answers mailedTo
   let added = false
   backend({
@@ -1523,11 +1525,15 @@ test('smtp mode: adding a student shows no link and no error, and reloads the li
   expect(screen.queryByRole('alert')).toBeNull()
   expect(screen.queryByDisplayValue(/https?:\/\//)).toBeNull()
   expect(screen.queryByRole('button', { name: en.issuedLink.copy })).toBeNull()
-  expect(screen.queryByRole('button', { name: en.issuedLink.close })).toBeNull()
+  const notice = followAfter(studentRow('Zoe Young'))
+  expect(notice.getByRole('button', { name: en.mailedLink.close })).toBeTruthy()
+  expect(statusTexts()).toEqual([
+    en.mailedLink.announce.replace('{{email}}', 'zoe@example.com'),
+  ])
   expect(calls(LIST).length).toBeGreaterThan(1)
 })
 
-test('smtp mode: a reset link request shows no link and no error', async () => {
+test('[web-teacher-students/R6-S3] smtp mode: a reset link request shows the notice and no link', async () => {
   // given
   backend({
     [LIST]: () => jsonPage([student()]),
@@ -1545,7 +1551,11 @@ test('smtp mode: a reset link request shows no link and no error', async () => {
   expect(screen.queryByRole('alert')).toBeNull()
   expect(screen.queryByDisplayValue(/https?:\/\//)).toBeNull()
   expect(screen.queryByRole('button', { name: en.issuedLink.copy })).toBeNull()
-  expect(screen.queryByRole('button', { name: en.issuedLink.close })).toBeNull()
+  const notice = followAfter(studentRow('Anna Smith'))
+  expect(notice.getByRole('button', { name: en.mailedLink.close })).toBeTruthy()
+  expect(statusTexts()).toEqual([
+    en.mailedLink.announce.replace('{{email}}', 'anna@example.com'),
+  ])
   await waitFor(() => expect(resetButton(anna).disabled).toBe(false))
 })
 
@@ -2348,5 +2358,967 @@ test.each([false, true])(
       select: languageField,
       other: moved ? nameField : undefined,
     })
+  },
+)
+
+// ---- Mailed-link notice (R6): the first actions; "Send again" has its own tests ----
+
+const RESET_BORIS = 'POST teacher/students/11/reset-link'
+const THREE = () => [
+  student({ id: '10' }),
+  student({ id: '11', name: 'Boris Ivanov', email: 'boris@example.com' }),
+  student({ id: '12', name: 'Carol White', email: 'carol@example.com' }),
+]
+
+const mailed = (email: string) => json({ mailedTo: email }, 202)
+const noticeSentence = (email: string, copy: typeof en | typeof ru = en) =>
+  copy.mailedLink.text.replace('{{email}}', email)
+// The element of the notice's sentence; its identity shows whether the notice was remounted.
+const noticeText = (email: string, copy: typeof en | typeof ru = en) => {
+  const text = noticeSentence(email, copy)
+  return screen.getByText(
+    (_, element) =>
+      element?.textContent === text && element.children.length === 0,
+  )
+}
+const noNotice = () =>
+  expect(
+    screen.queryByRole('button', { name: en.mailedLink.sendAgain }),
+  ).toBeNull()
+const announcement = (email: string) =>
+  en.mailedLink.announce.replace('{{email}}', email)
+const sendAgainButton = () =>
+  screen.getByRole<HTMLButtonElement>('button', {
+    name: en.mailedLink.sendAgain,
+  })
+const closeButton = () =>
+  screen.getByRole<HTMLButtonElement>('button', { name: en.mailedLink.close })
+const accessibleName = (button: HTMLElement) =>
+  button.getAttribute('aria-label') ?? button.textContent
+// The names of the enabled buttons after `from`, in page (tab) order.
+const tabsAfter = (from: HTMLElement, count: number) => {
+  const buttons = Array.from(document.querySelectorAll('button')).filter(
+    (button) => !button.disabled,
+  )
+  const start = buttons.indexOf(from as HTMLButtonElement)
+  return buttons.slice(start + 1, start + 1 + count).map(accessibleName)
+}
+
+function mailedAddWorld(extra: Record<string, Handler> = {}) {
+  let added = false
+  backend({
+    [LIST]: () =>
+      jsonPage(
+        added
+          ? [student(), student({ id: '30', name: 'Zoe Young' })]
+          : [student()],
+      ),
+    [LANGUAGES]: () => languages(),
+    [ADD]: () => {
+      added = true
+      return json({ id: '30', mailedTo: 'zoe@example.com' }, 201)
+    },
+    ...extra,
+  })
+}
+
+async function addZoe() {
+  await rowOf('Anna Smith')
+  await fillForm()
+  fireEvent.click(submitButton())
+  await dialogGone()
+  await rowOf('Zoe Young')
+}
+
+test.each([
+  ['en', en],
+  ['ru', ru],
+] as const)(
+  '[web-teacher-students/R6-S1] The notice says where the link went (%s)',
+  async (code, copy) => {
+    // given
+    await i18next.changeLanguage(code)
+    backend({
+      [LIST]: () => jsonPage([student()]),
+      [RESET]: () => mailed('anna@example.com'),
+    })
+    open()
+    await screen.findByText('Anna Smith')
+
+    // when
+    fireEvent.click(
+      within(studentRow('Anna Smith')).getByRole('button', {
+        name: copy.students.resetLink.aria.replace('{{name}}', 'Anna Smith'),
+      }),
+    )
+
+    // then
+    const sentence = await screen.findByText(
+      (_, element) =>
+        element?.textContent === noticeSentence('anna@example.com', copy) &&
+        element.children.length === 0,
+    )
+    expect(sentence.textContent).toBe(noticeSentence('anna@example.com', copy))
+    if (code === 'ru') {
+      expect(sentence.textContent).toContain('в течение 7\u00a0дней')
+    }
+    const box = followAfter(studentRow('Anna Smith'))
+    const send = box.getByRole('button', { name: copy.mailedLink.sendAgain })
+    const close = box.getByRole('button', { name: copy.mailedLink.close })
+    expect(send.classList.contains(buttonStyles.secondary)).toBe(true)
+    expect(close.classList.contains(buttonStyles.secondary)).toBe(true)
+    expect(send.classList.contains(buttonStyles.primary)).toBe(false)
+    expect(screen.queryByDisplayValue(/https?:\/\//)).toBeNull()
+    expect(screen.queryByRole('textbox')).toBeNull()
+    expect(screen.queryByText(copy.issuedLink.note)).toBeNull()
+    expect(
+      screen.queryByRole('button', { name: copy.issuedLink.copy }),
+    ).toBeNull()
+    expect(
+      sentence.closest('[aria-live], [role="status"], [role="alert"]'),
+    ).toBe(null)
+    await i18next.changeLanguage('en')
+  },
+)
+
+test('[web-teacher-students/R6-S2] The notice after Add student sits in the new row, focus on Add student', async () => {
+  // given
+  mailedAddWorld()
+  open()
+
+  // when
+  await addZoe()
+
+  // then
+  const rows = tableRows()
+  expect(rows[0].textContent).toContain('Zoe Young')
+  expect(within(rows[0]).getByText(en.students.justAdded)).toBeTruthy()
+  const box = followAfter(rows[0])
+  expect(box.getByText(noticeSentence('zoe@example.com'))).toBeTruthy()
+  expect(box.queryByRole('textbox')).toBeNull()
+  const add = await addButton()
+  await waitForFocus(add)
+  expect(document.activeElement).toBe(add)
+  expect(tabsAfter(add, 4)).toEqual([
+    en.students.resetLink.aria.replace('{{name}}', 'Zoe Young'),
+    removeCopy.name('Zoe Young'),
+    en.mailedLink.sendAgain,
+    en.mailedLink.close,
+  ])
+  expect(statusTexts()).toEqual([announcement('zoe@example.com')])
+})
+
+test('[web-teacher-students/R6-S2] While the list reloads the notice is above it and moves into the row as the same element', async () => {
+  // given the reload after the add is held
+  const reload = held()
+  let added = false
+  mailedAddWorld({
+    [LIST]: () => {
+      if (!added) return jsonPage([student()])
+      return reload.handler()
+    },
+    [ADD]: () => {
+      added = true
+      return json({ id: '30', mailedTo: 'zoe@example.com' }, 201)
+    },
+  })
+  open()
+  await rowOf('Anna Smith')
+  await fillForm()
+
+  // when
+  fireEvent.click(submitButton())
+
+  // then it is above the list
+  const sentence = await waitFor(() => noticeText('zoe@example.com'))
+  expect(screen.getByRole('table').contains(sentence)).toBe(false)
+
+  // when the list answers
+  reload.release(
+    jsonPage([student(), student({ id: '30', name: 'Zoe Young' })]),
+  )
+
+  // then it is in the new row, not remounted
+  await rowOf('Zoe Young')
+  await waitFor(() =>
+    expect(screen.getByRole('table').contains(sentence)).toBe(true),
+  )
+  expect(noticeText('zoe@example.com')).toBe(sentence)
+  expect(
+    followAfter(tableRows()[0]).getByText(sentence.textContent!),
+  ).toBeTruthy()
+})
+
+test('[web-teacher-students/R6-S3] The notice after Password reset link: busy row, notice after the row, focus kept', async () => {
+  // given
+  const answer = held()
+  backend({
+    [LIST]: () => jsonPage(THREE()),
+    [RESET_BORIS]: answer.handler,
+  })
+  open()
+  await screen.findByText('Boris Ivanov')
+  const button = resetButton(within(studentRow('Boris Ivanov')), 'Boris Ivanov')
+  button.focus()
+
+  // when
+  fireEvent.click(button)
+
+  // then while it runs
+  await waitFor(() => expect(button.disabled).toBe(true))
+  expect(button.getAttribute('aria-busy')).toBe('true')
+  expect(button.textContent).toContain(en.students.resetLink.busy)
+  for (const name of ['Anna Smith', 'Carol White']) {
+    expect(resetButton(within(studentRow(name)), name).disabled).toBe(true)
+  }
+  expect(calls(RESET_BORIS)).toHaveLength(1)
+
+  // when it answers
+  answer.release(mailed('boris@example.com'))
+
+  // then
+  await screen.findByText(noticeSentence('boris@example.com'))
+  const box = followAfter(studentRow('Boris Ivanov'))
+  expect(box.getByText(noticeSentence('boris@example.com'))).toBeTruthy()
+  expect(
+    within(studentRow('Boris Ivanov')).queryByText(en.students.justAdded),
+  ).toBeNull()
+  await waitFor(() => expect(button.disabled).toBe(false))
+  expect(document.activeElement).toBe(button)
+  expect(button.getAttribute('aria-busy')).toBeNull()
+  expect(tabsAfter(button, 3)).toEqual([
+    removeCopy.name('Boris Ivanov'),
+    en.mailedLink.sendAgain,
+    en.mailedLink.close,
+  ])
+})
+
+test('[web-teacher-students/R6-S3] Send again of another student is disabled while a row action runs', async () => {
+  // given Anna's notice, then Boris's request held and refused
+  const answer = held()
+  backend({
+    [LIST]: () => jsonPage(THREE()),
+    [RESET]: () => mailed('anna@example.com'),
+    [RESET_BORIS]: answer.handler,
+  })
+  open()
+  fireEvent.click(resetButton(await rowOf('Anna Smith')))
+  await screen.findByText(noticeSentence('anna@example.com'))
+  await waitFor(() => expect(sendAgainButton().disabled).toBe(false))
+  expect(sendAgainButton().disabled).toBe(false)
+
+  // when Boris's action runs
+  fireEvent.click(
+    resetButton(within(studentRow('Boris Ivanov')), 'Boris Ivanov'),
+  )
+
+  // then
+  await waitFor(() => expect(sendAgainButton().disabled).toBe(true))
+  expect(
+    screen.getByRole<HTMLButtonElement>('button', { name: en.students.add })
+      .disabled,
+  ).toBe(false)
+  expect(
+    screen.getByRole<HTMLButtonElement>('button', {
+      name: en.students.joinLink.open,
+    }).disabled,
+  ).toBe(false)
+
+  // when it ends without a notice
+  answer.release(problem(429, 'RATE_LIMITED'))
+
+  // then Anna's Send again works again
+  await screen.findByText(en.errors.RATE_LIMITED)
+  await waitFor(() => expect(sendAgainButton().disabled).toBe(false))
+  expect(noticeText('anna@example.com')).toBeTruthy()
+})
+
+test('[web-teacher-students/R6-S4] Closing the notice of a row action returns focus to the issuing button', async () => {
+  // given
+  backend({
+    [LIST]: () => jsonPage([student()]),
+    [RESET]: () => mailed('anna@example.com'),
+  })
+  open()
+  const button = resetButton(await rowOf('Anna Smith'))
+  fireEvent.click(button)
+  await screen.findByText(noticeSentence('anna@example.com'))
+  await waitFor(() => expect(button.disabled).toBe(false))
+  expect(statusTexts()).toEqual([announcement('anna@example.com')])
+
+  // when
+  fireEvent.click(closeButton())
+
+  // then
+  noNotice()
+  expect(document.activeElement).toBe(button)
+  expect(statusTexts()).toEqual([])
+  expect(document.body.textContent).not.toContain('anna@example.com on')
+  expect(document.body.textContent).not.toContain(
+    noticeSentence('anna@example.com'),
+  )
+  expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toContain(
+    'anna@example.com',
+  )
+})
+
+test('[web-teacher-students/R6-S4] Closing the notice focuses Add student when the issuing button is gone', async () => {
+  // given the reload after the press no longer lists her
+  let pressed = false
+  backend({
+    [LIST]: () => jsonPage(pressed ? [] : [student()]),
+    [RESET]: () => {
+      pressed = true
+      return mailed('anna@example.com')
+    },
+  })
+  open()
+  fireEvent.click(resetButton(await rowOf('Anna Smith')))
+  await screen.findByText(noticeSentence('anna@example.com'))
+  await waitFor(() => expect(screen.queryByRole('table')).toBeNull())
+
+  // when
+  fireEvent.click(closeButton())
+
+  // then
+  noNotice()
+  expect(document.activeElement).toBe(await addButton())
+})
+
+test('[web-teacher-students/R6-S5] Closing the notice of Add student keeps the row and focuses Add student', async () => {
+  // given
+  mailedAddWorld()
+  open()
+  await addZoe()
+
+  // when
+  fireEvent.click(closeButton())
+
+  // then
+  noNotice()
+  const rows = tableRows()
+  expect(rows[0].textContent).toContain('Zoe Young')
+  expect(within(rows[0]).getByText(en.students.justAdded)).toBeTruthy()
+  expect(document.activeElement).toBe(await addButton())
+  expect(document.body.textContent).not.toContain('zoe@example.com')
+  expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toContain(
+    'zoe@example.com',
+  )
+})
+
+test('[web-teacher-students/R6-S6] A new notice replaces the old one, and is a new box', async () => {
+  // given Anna's notice
+  backend({
+    [LIST]: () => jsonPage(THREE()),
+    [RESET]: () => mailed('anna@example.com'),
+    [RESET_BORIS]: () => mailed('boris@example.com'),
+  })
+  open()
+  fireEvent.click(resetButton(await rowOf('Anna Smith')))
+  const annaNotice = await waitFor(() => noticeText('anna@example.com'))
+  await waitFor(() => expect(calls(LIST).length).toBeGreaterThan(1))
+
+  // when Boris's action gets a notice
+  fireEvent.click(
+    resetButton(within(studentRow('Boris Ivanov')), 'Boris Ivanov'),
+  )
+  await screen.findByText(noticeSentence('boris@example.com'))
+
+  // then
+  expect(screen.queryByText(noticeSentence('anna@example.com'))).toBeNull()
+  expect(
+    screen.getAllByRole('button', { name: en.mailedLink.close }),
+  ).toHaveLength(1)
+  expect(
+    followAfter(studentRow('Boris Ivanov')).getByText(
+      noticeSentence('boris@example.com'),
+    ),
+  ).toBeTruthy()
+  expect(studentRow('Anna Smith').nextElementSibling).toBe(
+    studentRow('Boris Ivanov'),
+  )
+  expect(annaNotice.isConnected).toBe(false)
+
+  // when Boris's own action is pressed again: shown once, in the same place, as a new box
+  const first = noticeText('boris@example.com')
+  await waitFor(() =>
+    expect(
+      resetButton(within(studentRow('Boris Ivanov')), 'Boris Ivanov').disabled,
+    ).toBe(false),
+  )
+  fireEvent.click(
+    resetButton(within(studentRow('Boris Ivanov')), 'Boris Ivanov'),
+  )
+  await waitFor(() => expect(calls(RESET_BORIS)).toHaveLength(2))
+  await waitFor(() => expect(noticeText('boris@example.com')).not.toBe(first))
+  expect(
+    screen.getAllByRole('button', { name: en.mailedLink.close }),
+  ).toHaveLength(1)
+  expect(
+    followAfter(studentRow('Boris Ivanov')).getByText(
+      noticeSentence('boris@example.com'),
+    ),
+  ).toBeTruthy()
+})
+
+test('[web-teacher-students/R6-S6] A link box replaces the notice of another student', async () => {
+  // given
+  backend({
+    [LIST]: () => jsonPage(THREE()),
+    [RESET]: () => mailed('anna@example.com'),
+    [RESET_BORIS]: () => json({ link: 'https://x.test/set#token=boris' }, 201),
+  })
+  open()
+  fireEvent.click(resetButton(await rowOf('Anna Smith')))
+  await screen.findByText(noticeSentence('anna@example.com'))
+  await waitFor(() => expect(calls(LIST).length).toBeGreaterThan(1))
+
+  // when
+  fireEvent.click(
+    resetButton(within(studentRow('Boris Ivanov')), 'Boris Ivanov'),
+  )
+
+  // then
+  await screen.findByDisplayValue('https://x.test/set#token=boris')
+  expect(screen.queryByText(noticeSentence('anna@example.com'))).toBeNull()
+  noNotice()
+  expect(screen.getAllByText(en.issuedLink.note)).toHaveLength(1)
+})
+
+test('[web-teacher-students/R6-S7] A notice replaces a link box and does not carry its copy status', async () => {
+  // given Anna's link box with "Copied."
+  backend({
+    [LIST]: () => jsonPage(THREE()),
+    [RESET]: () => json({ link: 'https://x.test/set#token=anna' }, 201),
+    [RESET_BORIS]: () => mailed('boris@example.com'),
+  })
+  vi.stubGlobal('navigator', {
+    clipboard: { writeText: vi.fn().mockResolvedValue(undefined) },
+  })
+  open()
+  fireEvent.click(resetButton(await rowOf('Anna Smith')))
+  await screen.findByDisplayValue('https://x.test/set#token=anna')
+  fireEvent.click(screen.getByRole('button', { name: en.issuedLink.copy }))
+  await screen.findByText(en.issuedLink.copied)
+  const pressed = resetButton(
+    within(studentRow('Boris Ivanov')),
+    'Boris Ivanov',
+  )
+  pressed.focus()
+
+  // when
+  fireEvent.click(pressed)
+
+  // then
+  await screen.findByText(noticeSentence('boris@example.com'))
+  expect(screen.queryByDisplayValue(/https?:\/\//)).toBeNull()
+  expect(screen.queryByText(en.issuedLink.copied)).toBeNull()
+  expect(
+    followAfter(studentRow('Boris Ivanov')).getByText(
+      noticeSentence('boris@example.com'),
+    ),
+  ).toBeTruthy()
+  await waitFor(() => expect(pressed.disabled).toBe(false))
+  expect(document.activeElement).toBe(pressed)
+})
+
+test.each(['other', 'own'] as const)(
+  '[web-teacher-students/R6-S8] A link box replaces a notice (%s row action)',
+  async (which) => {
+    // given Anna's notice, then a link answer
+    let link = false
+    backend({
+      [LIST]: () => jsonPage(THREE()),
+      [RESET]: () =>
+        link
+          ? json({ link: 'https://x.test/set#token=anna' }, 201)
+          : mailed('anna@example.com'),
+      [RESET_BORIS]: () =>
+        json({ link: 'https://x.test/set#token=boris' }, 201),
+    })
+    open()
+    fireEvent.click(resetButton(await rowOf('Anna Smith')))
+    await screen.findByText(noticeSentence('anna@example.com'))
+    await waitFor(() => expect(calls(LIST).length).toBeGreaterThan(1))
+    expect(statusTexts()).toEqual([announcement('anna@example.com')])
+    link = true
+    const [name, token] =
+      which === 'own'
+        ? (['Anna Smith', 'anna'] as const)
+        : (['Boris Ivanov', 'boris'] as const)
+    const pressed = resetButton(within(studentRow(name)), name)
+    await waitFor(() => expect(pressed.disabled).toBe(false))
+    pressed.focus()
+
+    // when
+    fireEvent.click(pressed)
+
+    // then
+    await screen.findByDisplayValue(`https://x.test/set#token=${token}`)
+    expect(screen.queryByText(noticeSentence('anna@example.com'))).toBeNull()
+    noNotice()
+    expect(
+      followAfter(studentRow(name)).getByText(en.issuedLink.note),
+    ).toBeTruthy()
+    expect(statusTexts()).toEqual([])
+    await waitFor(() => expect(pressed.disabled).toBe(false))
+    expect(document.activeElement).toBe(pressed)
+  },
+)
+
+test.each(['anna', 'added', 'other'] as const)(
+  '[web-teacher-students/R6-S17] Removing the student closes the notice (%s)',
+  async (run) => {
+    // given
+    const students =
+      run === 'added'
+        ? [anna(), student({ id: '30', name: 'Zoe Young' })]
+        : [anna(), boris()]
+    let list = students
+    backend({
+      [LIST]: () => jsonPage(list),
+      [RESET]: () => mailed('anna@example.com'),
+      [RESET_BORIS]: () => mailed('boris@example.com'),
+      [ADD]: () => json({ id: '30', mailedTo: 'zoe@example.com' }, 201),
+      [LANGUAGES]: () => languages(),
+      'DELETE teacher/students/10': () => {
+        list = list.filter((item) => item.id !== '10')
+        return new Response(null, { status: 204 })
+      },
+      'DELETE teacher/students/30': () => {
+        list = list.filter((item) => item.id !== '30')
+        return new Response(null, { status: 204 })
+      },
+    })
+    open()
+    let removed = 'Anna Smith'
+    if (run === 'added') {
+      list = [anna()]
+      await rowOf('Anna Smith')
+      await fillForm()
+      list = students
+      fireEvent.click(submitButton())
+      await dialogGone()
+      await rowOf('Zoe Young')
+      removed = 'Zoe Young'
+    } else if (run === 'anna') {
+      fireEvent.click(resetButton(await rowOf('Anna Smith')))
+    } else {
+      fireEvent.click(resetButton(await rowOf('Boris Ivanov'), 'Boris Ivanov'))
+    }
+    const email =
+      run === 'added'
+        ? 'zoe@example.com'
+        : run === 'anna'
+          ? 'anna@example.com'
+          : 'boris@example.com'
+    await screen.findByText(noticeSentence(email))
+    await waitFor(() => expect(calls(LIST).length).toBeGreaterThan(1))
+    expect(statusTexts()).toEqual([announcement(email)])
+
+    // when
+    await confirmRemove(removed)
+    await dialogGone()
+
+    // then
+    await waitFor(() =>
+      expect(screen.queryByText(removed, { exact: true })).toBeNull(),
+    )
+    if (run === 'other') {
+      expect(screen.getByText(noticeSentence(email))).toBeTruthy()
+      expect(statusTexts()).toContain(announcement(email))
+    } else {
+      noNotice()
+      expect(screen.queryByText(noticeSentence(email))).toBeNull()
+      expect(statusTexts().some((text) => text?.includes(email))).toBe(false)
+    }
+    expect(document.activeElement).not.toBe(document.body)
+  },
+)
+
+test('[web-teacher-students/R6-S18] The notice stays above the list when the reload fails, and moves into the row as the same element', async () => {
+  // given the reload after the add fails
+  let added = false
+  let reloadWorks = false
+  backend({
+    [LIST]: () =>
+      !added
+        ? jsonPage([student()])
+        : reloadWorks
+          ? jsonPage([student(), student({ id: '30', name: 'Zoe Young' })])
+          : problem(500, 'INTERNAL_ERROR'),
+    [LANGUAGES]: () => languages(),
+    [ADD]: () => {
+      added = true
+      return json({ id: '30', mailedTo: 'zoe@example.com' }, 201)
+    },
+  })
+  open()
+  await rowOf('Anna Smith')
+  await fillForm()
+
+  // when
+  fireEvent.click(submitButton())
+
+  // then the notice is above the list with the student's name still known, with the list's error
+  const sentence = await waitFor(() => noticeText('zoe@example.com'))
+  expect((await screen.findByRole('alert')).textContent).toBe(
+    en.students.loadFailed,
+  )
+  expect(screen.getByRole('table').contains(sentence)).toBe(false)
+
+  // when the retry works
+  reloadWorks = true
+  fireEvent.click(screen.getByRole('button', { name: en.ui.tryAgain }))
+
+  // then it moves into the new row, not remounted
+  await rowOf('Zoe Young')
+  await waitFor(() =>
+    expect(screen.getByRole('table').contains(sentence)).toBe(true),
+  )
+  expect(noticeText('zoe@example.com')).toBe(sentence)
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
+test('[web-teacher-students/R6-S20] The notice is announced once, outside the notice, and cleared on Close', async () => {
+  // given a page with a status region before any notice
+  backend({
+    [LIST]: () => jsonPage([anna(), boris()]),
+    [RESET]: () => mailed('anna@example.com'),
+    'DELETE teacher/students/11': () => new Response(null, { status: 204 }),
+  })
+  open()
+  const button = resetButton(await rowOf('Anna Smith'))
+  const regions = screen.getAllByRole('status')
+  expect(statusTexts()).toEqual([])
+
+  // when the notice appears
+  fireEvent.click(button)
+  const sentence = await screen.findByText(noticeSentence('anna@example.com'))
+
+  // then
+  expect(statusTexts()).toEqual([announcement('anna@example.com')])
+  expect(
+    screen.getAllByRole('status').filter((r) => regions.includes(r)),
+  ).toHaveLength(regions.length)
+  expect(sentence.closest('[role="status"]')).toBeNull()
+  expect(sentence.closest('[aria-live]')).toBeNull()
+
+  // when the removal message appears for another student
+  await waitFor(() => expect(button.disabled).toBe(false))
+  await confirmRemove('Boris Ivanov')
+  await dialogGone()
+
+  // then the announcement stays
+  await screen.findByText(
+    en.students.remove.done.replace('{{name}}', 'Boris Ivanov'),
+  )
+  expect(statusTexts()).toContain(announcement('anna@example.com'))
+
+  // when the same action is pressed again, the text is cleared and set again
+  const region = screen
+    .getAllByRole('status')
+    .find((item) => item.textContent === announcement('anna@example.com'))!
+  const records: MutationRecord[] = []
+  const observer = new MutationObserver((list) => records.push(...list))
+  observer.observe(region, {
+    childList: true,
+    characterData: true,
+    subtree: true,
+  })
+  fireEvent.click(button)
+  await waitFor(() => expect(calls(RESET)).toHaveLength(2))
+  await waitFor(() => expect(button.disabled).toBe(false))
+  records.push(...observer.takeRecords())
+  observer.disconnect()
+  expect(records.length).toBeGreaterThanOrEqual(2)
+  expect(region.textContent).toBe(announcement('anna@example.com'))
+
+  // when closed
+  fireEvent.click(closeButton())
+
+  // then
+  expect(region.textContent).toBe('')
+})
+
+test('[web-teacher-students/R6-S20] A failed list reload does not clear the announcement', async () => {
+  // given
+  let added = false
+  backend({
+    [LIST]: () =>
+      added ? problem(500, 'INTERNAL_ERROR') : jsonPage([student()]),
+    [LANGUAGES]: () => languages(),
+    [ADD]: () => {
+      added = true
+      return json({ id: '30', mailedTo: 'zoe@example.com' }, 201)
+    },
+  })
+  open()
+  await rowOf('Anna Smith')
+  await fillForm()
+
+  // when
+  fireEvent.click(submitButton())
+
+  // then
+  await screen.findByText(en.students.loadFailed)
+  expect(statusTexts()).toEqual([announcement('zoe@example.com')])
+})
+
+test.each([
+  [
+    'a link and mailedTo',
+    { link: 'https://x.test/set#token=anna', mailedTo: 'anna@example.com' },
+    'link',
+  ],
+  [
+    'an empty link and mailedTo',
+    { link: '', mailedTo: 'anna@example.com' },
+    'notice',
+  ],
+  [
+    'a numeric link and mailedTo',
+    { link: 5, mailedTo: 'anna@example.com' },
+    'notice',
+  ],
+  ['neither', {}, 'error'],
+  ['an empty mailedTo', { mailedTo: '' }, 'error'],
+  ['a null mailedTo', { mailedTo: null }, 'error'],
+  ['an object mailedTo', { mailedTo: { a: 1 } }, 'error'],
+] as const)(
+  '[web-teacher-students/R6-S22] A row action answered with %s',
+  async (_name, body, shown) => {
+    // given
+    backend({
+      [LIST]: () => jsonPage([student()]),
+      [RESET]: () => json(body, 201),
+    })
+    open()
+
+    // when
+    fireEvent.click(resetButton(await rowOf('Anna Smith')))
+
+    // then
+    if (shown === 'link') {
+      await screen.findByDisplayValue('https://x.test/set#token=anna')
+      noNotice()
+    } else if (shown === 'notice') {
+      await screen.findByText(noticeSentence('anna@example.com'))
+      expect(screen.queryByRole('textbox')).toBeNull()
+    } else {
+      expect((await screen.findByRole('alert')).textContent).toBe(
+        en.errors.generic,
+      )
+      noNotice()
+      expect(screen.queryByRole('textbox')).toBeNull()
+    }
+  },
+)
+
+test.each([
+  [
+    'a link and mailedTo',
+    { id: '30', setPasswordLink: ZOE_LINK, mailedTo: 'zoe@example.com' },
+    'link',
+  ],
+  [
+    'an empty link and mailedTo',
+    { id: '30', setPasswordLink: '', mailedTo: 'zoe@example.com' },
+    'notice',
+  ],
+  ['neither', { id: '30' }, 'error'],
+  ['a null mailedTo', { id: '30', mailedTo: null }, 'error'],
+] as const)(
+  '[web-teacher-students/R6-S22] Add student answered with %s',
+  async (_name, body, shown) => {
+    // given
+    let added = false
+    addWorld({
+      [LIST]: () =>
+        jsonPage(
+          added
+            ? [student(), student({ id: '30', name: 'Zoe Young' })]
+            : [student()],
+        ),
+      [ADD]: () => {
+        added = true
+        return json(body, 201)
+      },
+    })
+    open()
+    await rowOf('Anna Smith')
+    await fillForm()
+
+    // when
+    fireEvent.click(submitButton())
+
+    // then
+    if (shown === 'error') {
+      const form = screen.getByRole('dialog').querySelector('form')!
+      expect((await within(form).findByRole('alert')).textContent).toBe(
+        en.errors.generic,
+      )
+      return
+    }
+    await dialogGone()
+    await rowOf('Zoe Young')
+    if (shown === 'link') {
+      expect(screen.getByDisplayValue(ZOE_LINK)).toBeTruthy()
+      noNotice()
+    } else {
+      expect(screen.getByText(noticeSentence('zoe@example.com'))).toBeTruthy()
+      expect(screen.queryByDisplayValue(ZOE_LINK)).toBeNull()
+    }
+  },
+)
+
+test.each([
+  ['en', en],
+  ['ru', ru],
+] as const)(
+  '[web-teacher-students/R6-S23] Rate limit on the first action (%s)',
+  async (code, copy) => {
+    // given
+    await i18next.changeLanguage(code)
+    addWorld({
+      [ADD]: () => problem(429, 'RATE_LIMITED'),
+      [RESET]: () => problem(429, 'RATE_LIMITED'),
+    })
+    open()
+    await screen.findByText('Anna Smith')
+
+    // when the dialog is submitted
+    fireEvent.click(
+      await screen.findByRole('button', { name: copy.students.add }),
+    )
+    await screen.findByRole('dialog')
+    const name = screen.getByLabelText<HTMLInputElement>(
+      copy.students.create.name,
+    )
+    fireEvent.change(name, { target: { value: 'Zoe Young' } })
+    fireEvent.change(
+      screen.getByLabelText<HTMLInputElement>(copy.students.create.email),
+      { target: { value: 'zoe@example.com' } },
+    )
+    await screen.findByRole('option', {
+      name: code === 'en' ? 'German' : 'Немецкий',
+    })
+    fireEvent.change(
+      screen.getByLabelText<HTMLSelectElement>(
+        copy.students.create.nativeLanguage,
+      ),
+      { target: { value: 'de' } },
+    )
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: copy.students.create.submit,
+      }),
+    )
+
+    // then the dialog keeps its values with the banner
+    const form = screen.getByRole('dialog').querySelector('form')!
+    expect((await within(form).findByRole('alert')).textContent).toBe(
+      copy.errors.RATE_LIMITED,
+    )
+    expect(name.value).toBe('Zoe Young')
+    expect(screen.queryByText(copy.mailedLink.close)).toBeNull()
+
+    // when the dialog is cancelled and the row action is pressed
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: copy.students.create.cancel,
+      }),
+    )
+    await dialogGone()
+    fireEvent.click(
+      within(studentRow('Anna Smith')).getByRole('button', {
+        name: copy.students.resetLink.aria.replace('{{name}}', 'Anna Smith'),
+      }),
+    )
+
+    // then the page alert, the list stays, no notice
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      copy.errors.RATE_LIMITED,
+    )
+    expect(screen.getByRole('table')).toBeTruthy()
+    expect(screen.queryByText(copy.mailedLink.close)).toBeNull()
+    await i18next.changeLanguage('en')
+  },
+)
+
+test.each([
+  ['en', en],
+  ['ru', ru],
+] as const)(
+  '[web-teacher-students/R6-S24] An address that cannot receive mail, on the first actions (%s)',
+  async (code, copy) => {
+    // given
+    await i18next.changeLanguage(code)
+    expect(copy.errors.EMAIL_NOT_DELIVERABLE).toBe(
+      code === 'en'
+        ? 'A link cannot be sent to this email address. Check that the address is correct.'
+        : 'На этот адрес электронной почты нельзя отправить ссылку. Проверьте, что адрес указан верно.',
+    )
+    addWorld({
+      [ADD]: () => problem(422, 'EMAIL_NOT_DELIVERABLE'),
+      [RESET]: () => problem(422, 'EMAIL_NOT_DELIVERABLE'),
+    })
+    open()
+    await screen.findByText('Anna Smith')
+
+    // when the dialog is submitted
+    fireEvent.click(
+      await screen.findByRole('button', { name: copy.students.add }),
+    )
+    await screen.findByRole('dialog')
+    const name = screen.getByLabelText<HTMLInputElement>(
+      copy.students.create.name,
+    )
+    fireEvent.change(name, { target: { value: 'Zoe Young' } })
+    fireEvent.change(
+      screen.getByLabelText<HTMLInputElement>(copy.students.create.email),
+      { target: { value: 'zoe@example.com' } },
+    )
+    await screen.findByRole('option', {
+      name: code === 'en' ? 'German' : 'Немецкий',
+    })
+    fireEvent.change(
+      screen.getByLabelText<HTMLSelectElement>(
+        copy.students.create.nativeLanguage,
+      ),
+      { target: { value: 'de' } },
+    )
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: copy.students.create.submit,
+      }),
+    )
+
+    // then
+    const form = screen.getByRole('dialog').querySelector('form')!
+    expect((await within(form).findByRole('alert')).textContent).toBe(
+      copy.errors.EMAIL_NOT_DELIVERABLE,
+    )
+    expect(name.value).toBe('Zoe Young')
+
+    // when the row action is pressed
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: copy.students.create.cancel,
+      }),
+    )
+    await dialogGone()
+    fireEvent.click(
+      within(studentRow('Anna Smith')).getByRole('button', {
+        name: copy.students.resetLink.aria.replace('{{name}}', 'Anna Smith'),
+      }),
+    )
+
+    // then
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      copy.errors.EMAIL_NOT_DELIVERABLE,
+    )
+    expect(screen.queryByText(copy.mailedLink.close)).toBeNull()
+    await i18next.changeLanguage('en')
   },
 )
