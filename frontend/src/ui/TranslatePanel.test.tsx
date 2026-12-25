@@ -566,6 +566,68 @@ test('[web-translate/R4-S7] The popover keeps its last position and is not hidde
   }
 })
 
+test.each([
+  {
+    name: 'below the button under the words',
+    line: 220,
+    buttonAt: 244,
+    top: '284px',
+  },
+  {
+    name: 'above the button that was flipped above the words',
+    line: 760,
+    buttonAt: 716,
+    top: '616px',
+  },
+])(
+  '[web-translate/R4-S1] The popover does not cover its button: $name',
+  ({ line, buttonAt, top }) => {
+    vi.stubGlobal(
+      'matchMedia',
+      () =>
+        ({
+          matches: true,
+          addEventListener() {},
+          removeEventListener() {},
+        }) as unknown as MediaQueryList,
+    )
+    const root = document.documentElement
+    Object.defineProperty(root, 'clientWidth', {
+      configurable: true,
+      value: 1280,
+    })
+    Object.defineProperty(root, 'clientHeight', {
+      configurable: true,
+      value: 800,
+    })
+    root.style.setProperty('--space-inline', '0.5rem')
+    root.style.fontSize = '16px'
+    const words = new DOMRect(100, line, 80, 20)
+    Range.prototype.getBoundingClientRect = () => words
+    Range.prototype.getClientRects = () => [words] as unknown as DOMRectList
+    const rects = vi
+      .spyOn(Element.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: Element) {
+        if (this.getAttribute('role') === 'dialog') {
+          return new DOMRect(0, 0, 0, 100)
+        }
+        return this.textContent === 'Translate' && this.tagName === 'BUTTON'
+          ? new DOMRect(90, buttonAt, 90, 40)
+          : new DOMRect()
+      })
+    try {
+      const { container } = show()
+      open(container)
+      expect(dialog()!.style.top).toBe(top)
+    } finally {
+      rects.mockRestore()
+      Reflect.deleteProperty(root, 'clientWidth')
+      Reflect.deleteProperty(root, 'clientHeight')
+      root.removeAttribute('style')
+    }
+  },
+)
+
 test('[web-translate/R4-S8] One panel at a time', () => {
   const { container } = show()
 

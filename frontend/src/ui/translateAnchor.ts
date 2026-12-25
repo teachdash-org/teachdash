@@ -3,12 +3,14 @@ import { placeTranslation } from './translatePlacement'
 import type { TranslateCapture } from './useTranslateSelection'
 
 /** Keeps `float` by the captured selection: the button, and the popover from 64rem. With
- * `stays` it is not given up while the words are out of sight. */
+ * `stays` it is not given up while the words are out of sight. The popover gives its button as
+ * `clearOf` and stands beyond it, so the two never overlap. */
 export function watchSelectionPosition(
   { mark, range }: TranslateCapture,
   float: HTMLElement,
   wide: boolean,
   stays?: boolean,
+  clearOf?: HTMLElement,
 ) {
   // The words may be gone (the item was read again): the last rectangles stay.
   let last: DOMRect | undefined
@@ -34,9 +36,29 @@ export function watchSelectionPosition(
       const tabBar = parseFloat(
         getComputedStyle(root).getPropertyValue('--tabbar-occupied-height'),
       )
+      const end = lastLine ?? anchor
+      // A button that is gone, or not shown where it stands, takes no room.
+      const other = clearOf?.closest('[data-side]')
+        ? clearOf.getBoundingClientRect()
+        : undefined
+      const taken = other?.height ? other : undefined
       const placement = placeTranslation({
-        end: lastLine ?? anchor,
-        bounds: anchor,
+        end: taken
+          ? {
+              left: end.left,
+              right: end.right,
+              top: end.top,
+              bottom: Math.max(end.bottom, taken.bottom),
+            }
+          : end,
+        bounds: taken
+          ? {
+              left: anchor.left,
+              right: anchor.right,
+              top: Math.min(anchor.top, taken.top),
+              bottom: anchor.bottom,
+            }
+          : anchor,
         size: box,
         viewport,
         tabBarTop: tabBar ? root.clientHeight - tabBar : undefined,

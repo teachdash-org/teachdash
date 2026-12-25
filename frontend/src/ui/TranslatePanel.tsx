@@ -98,7 +98,7 @@ export function TranslatePanel({
   const [add, setAdd] = useState<Add | null>(null)
   const addRetry = useRef<HTMLButtonElement>(null)
   const added = useRef<HTMLParagraphElement>(null)
-  const { capture, request } = open
+  const { capture, request, trigger } = open
 
   useEffect(() => {
     if (!add?.cleared) return
@@ -187,13 +187,13 @@ export function TranslatePanel({
   // Never hidden on scroll; below 64rem the sheet is placed by its stylesheet alone.
   useLayoutEffect(() => {
     if (!dialog || !wide) return
-    const stop = watchSelectionPosition(capture, dialog, wide, true)
+    const stop = watchSelectionPosition(capture, dialog, wide, true, trigger)
     return () => {
       stop()
       dialog.style.removeProperty('left')
       dialog.style.removeProperty('top')
     }
-  }, [dialog, capture, wide])
+  }, [dialog, capture, wide, trigger])
 
   useEffect(() => {
     if (!dialog) return
