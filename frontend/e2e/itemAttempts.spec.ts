@@ -336,6 +336,8 @@ test('[web-content-items/R25-S13] An emptied and a blank hint remove the stored 
       const restored = answerTo(page, 'hint')
       await press(page)
       await restored
+      // (the page has taken the answer: the next press is not made while it is busy)
+      await expect(note(page)).toHaveText(en.items.editor.note.saved)
     }
     await expect(hintField(page)).toHaveValue('Look')
     sent.length = 0
