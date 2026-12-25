@@ -27,7 +27,7 @@ Existing tests that change (D13), each checked by a fresh `reviewer`:
 | `frontend/e2e/publicFrame.spec.ts:492-497` (`[web-client/R43-S7]`) | the literal English help words become the D20 words, and the comments that say the words are "unchanged" are reworded | still an exact literal of the shipped text |
 | `frontend/src/styles/cssRules.test.ts:395-433` (`[web-client/R27-S9]`) | `pages/ForgotPasswordPage.tsx` joins the file list with count 1; the comment names it | still exact equality of files and counts |
 | `frontend/src/i18n/busyLabels.test.ts:6-21` (`[web-client/R29-S5]`) | `BUSY_KEYS` gets `forgotPassword.submitting` | one more key is checked |
-| `frontend/src/App.test.tsx:681-693` (`[web-auth/R1-S5]`) | gains an assertion that the text holds "Forgot password?" (D21) | one assertion more, none removed |
+| `frontend/src/App.test.tsx:681-693` (`[web-auth/R1-S5]`) | gains assertions that the text holds "Forgot password?" (D21) and the condition "if the email does not arrive" (`reviewer` F1) | two assertions more, none removed |
 
 Tests that pass unchanged only if the wording and the placement keep their conditions, which D6 and D20 do:
 
