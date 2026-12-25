@@ -267,7 +267,24 @@
       "submitting": "Importing…",
       "hint": "One word per line: word — translation, with a dash that has a space on each side, or a tab.",
       "counter": "Lines: {{lines}} of 300. Characters: {{chars}} of 60,000.",
-      "overLimit": "Import fewer lines at once."
+      "overLimit": "Import fewer lines at once.",
+      "added_one": "{{count, number}}\u00a0word added",
+      "added_other": "{{count, number}}\u00a0words added",
+      "skipped": "{{count, number}}\u00a0already in your dictionary",
+      "rejected_one": "{{count, number}}\u00a0line not imported",
+      "rejected_other": "{{count, number}}\u00a0lines not imported",
+      "otherWords": "You can find the new words under “Other words”.",
+      "rejectedLine": "Line {{number, number}}: {{reason}} “{{line}}”",
+      "nothingAdded": "Nothing was added.",
+      "full": "Nothing was added: these words would take the dictionary over its limit. Import fewer lines or delete words.",
+      "reasons": {
+        "format": "No tab and no dash with spaces around it.",
+        "noWord": "The word is missing.",
+        "noTranslation": "The translation is missing.",
+        "longWord": "The word is longer than 200 characters.",
+        "longTranslation": "The translation is longer than 500 characters.",
+        "unknown": "This line could not be imported."
+      }
     },
     "coursesFailed": "Your courses could not be loaded.",
     "form": {

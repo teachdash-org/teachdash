@@ -143,6 +143,7 @@ export function VocabularyScreen({
     retry,
     reloading,
     reload,
+    reloadFirstPage,
     update,
     drop,
     draft,
@@ -500,10 +501,18 @@ export function VocabularyScreen({
         <VocabularyImportDialog
           courses={courses.offered ?? []}
           translationLanguage={nativeLanguage}
+          deactivatedHint={texts.deactivatedHint}
           opener={importing.opener}
           fallbackFocus={searchField}
+          onRefreshCourses={courses.refresh}
           send={api.importWords}
           onCancel={() => setImporting(undefined)}
+          onPartial={reload}
+          onImported={(message) => {
+            setImporting(undefined)
+            setMessage({ text: message })
+            reloadFirstPage()
+          }}
         />
       ) : null}
       {editing ? (

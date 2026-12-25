@@ -399,6 +399,29 @@ export function useVocabularyList<Item extends { id: string }>(
       setReloading(true)
       void load()
     },
+    // After an import with nothing rejected: page 1 of the same search. A change of page is
+    // this page's own, as the past-the-end replace: not announced, and no view change that
+    // would clear the message of the write. Either way one request is sent.
+    reloadFirstPage() {
+      if (!mounted.current) {
+        return
+      }
+      setReloading(true)
+      if (viewRef.current.page === 1) {
+        void load()
+        return
+      }
+      ownChange.current = true
+      pastEnd.current = true
+      setSearchParams(
+        (previous) => {
+          const params = new URLSearchParams(previous)
+          params.delete('page')
+          return params
+        },
+        { replace: true, state: OWN_QUERY_CHANGE },
+      )
+    },
     // After an edit: the row takes the new values where it is. A load still on its way may
     // have been answered before the write, so it is sent again.
     update(id: string, change: Partial<Item>) {
