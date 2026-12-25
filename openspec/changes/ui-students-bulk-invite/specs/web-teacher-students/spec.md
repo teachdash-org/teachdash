@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: R9 Add several students from a pasted list
-`/teacher/students` SHALL have a quiet "Add several" button before "Add student", never disabled. It SHALL open a modal dialog "Add several students" with a field for one student (name and email) per line, one time zone and one required native language for all, "Cancel" and "Add students". Nothing SHALL be sent until a language is chosen and every non-blank line passes the checks: one token with `@`, a name, no repeated email, at most 30 lines.
+`/teacher/students` SHALL have a quiet "Add several" button before "Add student", never disabled, opening a modal dialog "Add several students": a field for one student (name and email) per line, one time zone and required native language for all, "Cancel" and "Add students". Whitespace and `, ; < >` separate a line's parts. Nothing SHALL be sent before a language is chosen and there are 1 to 30 non-blank lines, each with one part with `@`, a name and an email not repeated.
 
 #### Scenario: web-teacher-students/R9-S1 The header button
 - **GIVEN** `/teacher/students` in `en` and in `ru`, in separate runs with the list loaded, loading, failed, with a row's link request held and with a request of the join-link panel held
@@ -18,14 +18,16 @@
 - **AND** focus is on the field, Tab goes from it through the time zone search, the time zone select, the language select, "Cancel" and "Add students", and Enter in the field adds a new line and sends nothing
 
 #### Scenario: web-teacher-students/R9-S3 Every separator form is read
-- **GIVEN** the field holds the lines "Anna Smith, anna@example.com", "boris@example.com;Boris Ivanov", "Carol White <carol@example.com>", "Dina Roe", a tab and "dina@example.com" on one line, and "eve@example.com Eve Black", and a language is chosen
+- **GIVEN** the field holds the lines "Anna Smith, anna@example.com", "boris@example.com;Boris Ivanov", "Carol White <carol@example.com>", "Dina Roe", a tab and "dina@example.com" on one line, "eve@example.com Eve Black" and "Fred Fox<fred@example.com>", and a language is chosen
 - **WHEN** the teacher presses "Add students"
-- **THEN** the request's `students` are, in this order, "Anna Smith", "Boris Ivanov", "Carol White", "Dina Roe" and "Eve Black", each with its own email, and no name holds a separator or a bracket of its line's ends
+- **THEN** the request's `students` are, in this order, "Anna Smith", "Boris Ivanov", "Carol White", "Dina Roe", "Eve Black" and "Fred Fox", each with its own email, and no name holds a separator or a bracket of its line's ends
+- **AND** the same text with its lines ending in CR LF gives the same students
 
 #### Scenario: web-teacher-students/R9-S4 The name is the rest of the line, cleaned
-- **GIVEN** the field holds, as separate lines, a spreadsheet row "Anna", tab, "Smith", tab, "anna@example.com"; "Boris", a no-break space, two spaces, "Ivanov boris@example.com"; "Smith, Carol, carol@example.com"; "<dina@example.com>; Dina Roe;"; and "Eve, eve@example.com, Berlin"
+- **GIVEN** the field holds, as separate lines, a spreadsheet row "Anna", tab, "Smith", tab, "anna@example.com"; "Boris", a no-break space, two spaces, "Ivanov boris@example.com"; "Smith, Carol, carol@example.com"; "<dina@example.com>; Dina Roe;"; "Eve, eve@example.com, Berlin"; and `"Fox, Gina" <gina@example.com>`
 - **WHEN** the teacher submits with a language chosen
-- **THEN** the names sent are "Anna Smith", "Boris Ivanov", "Smith, Carol", "Dina Roe" and "Eve, , Berlin"
+- **THEN** the names sent are "Anna Smith", "Boris Ivanov", "Smith, Carol", "Dina Roe", "Eve, , Berlin" and "Fox, Gina"
+- **AND** one surrounding pair of double quotes is not part of a name
 
 #### Scenario: web-teacher-students/R9-S5 Blank lines are ignored and still numbered
 - **GIVEN** the field holds an empty line, "Anna Smith, anna@example.com", a line of spaces and a tab, and "Boris Ivanov"
@@ -77,6 +79,8 @@
 - **WHEN** the teacher submits
 - **THEN** the translated `languages.required` message is shown at the language select and no request is sent
 - **AND** focus is on the select in the first run, and on the field, with both errors shown, in the second
+- **AND** in a third run, while the language list is loading or after it failed, the select offers no language, so "Add students" shows `languages.required` and sends nothing to the students endpoints
+- **AND** after the failure the message `languages.loadFailed` with "Try again" is in the dialog, and a successful retry offers the languages, with focus on the select and the typed lines kept
 
 #### Scenario: web-teacher-students/R9-S14 Editing takes the messages away
 - **GIVEN** the messages of R9-S7 and the language error are shown
@@ -91,8 +95,8 @@
 
 #### Scenario: web-teacher-students/R9-S16 The header and the form fit a phone screen
 - **GIVEN** `/teacher/students` 360 CSS px wide, in `en` and in `ru`
-- **WHEN** the dialog is opened from the header, and 12 lines, one of 320 characters without a space, are submitted
-- **THEN** the three header buttons wrap without touching or overlapping
+- **WHEN** the dialog is opened from the header, a language is chosen and 12 lines without an email address, the first of 320 characters without a space, are submitted
+- **THEN** the three header buttons wrap without touching or overlapping, and ten line messages and "More lines to fix: 2." are under the field
 - **AND** neither the page nor the dialog has horizontal scroll, the messages wrap inside the dialog, and the field and both buttons can be reached by scrolling the dialog
 
 #### Scenario: web-teacher-students/R9-S17 The texts exist in both languages
@@ -135,6 +139,8 @@ A submit that passes R9 SHALL send one `POST /api/teacher/students/bulk`. A 200 
 - **GIVEN** two lines, both answered `failed`
 - **WHEN** the answer arrives
 - **THEN** the title is "0 added, 2 not added", there is no mode sentence, both lines are in the table, and "Close" and "Add the failed lines again" are shown
+- **AND** the list is loaded again, while the "Just added" students and an earlier removal message stay as they were
+- **AND** in a second run, two entries are created with neither `setPasswordLink` nor `mailedTo`: the title is "2 added, 0 not added", with no mode sentence and no table
 
 #### Scenario: web-teacher-students/R10-S7 Each code has its reason
 - **GIVEN** failed entries with, in turn, `EMAIL_TAKEN`, `ALREADY_ENROLLED`, `STUDENT_EXISTS`, `EMAIL_NOT_DELIVERABLE`, `VALIDATION_FAILED` at `name`, at `email`, at both and with no usable `errors`, `RATE_LIMITED`, `STUDENT_LIMIT_REACHED`, `INTERNAL_ERROR` and an unknown code, in `en` and in `ru`
@@ -186,7 +192,7 @@ A submit that passes R9 SHALL send one `POST /api/teacher/students/bulk`. A 200 
 - **THEN** an alert banner in the form has the translated message of the code, the values stay, focus returns to "Add students" and no list request is sent
 
 #### Scenario: web-teacher-students/R10-S16 A lost or broken answer reloads the list
-- **GIVEN** the request fails, in separate runs, without reaching the backend, with 500 `INTERNAL_ERROR`, and with a 200 that is not JSON, has no `results`, or has an entry without a usable `index`, `status` or, when created, `id`
+- **GIVEN** the request fails, in separate runs, without reaching the backend, with 500 `INTERNAL_ERROR`, and with a 200 that is not JSON, has no `results`, has fewer entries than lines sent, or has an entry without a usable `index`, `status` or, when created, `id`, or with a repeated or out-of-range `index`
 - **WHEN** the failure arrives
 - **THEN** an alert banner in the form has the translated message of the failure (the generic error for the network failure and the broken 200), the values stay, focus returns to "Add students" and no result is shown
 - **AND** the list is loaded again behind the dialog, with no new "Just added" badge
@@ -214,9 +220,93 @@ A submit that passes R9 SHALL send one `POST /api/teacher/students/bulk`. A 200 
 
 ## MODIFIED Requirements
 
+### Requirement: R3 Password link
+
+Each row SHALL have a quiet "Password reset link" action, named for the student, requesting a link once. With `hasPassword` `false` it reads "Send invite again", then "Change email" (R8); a scenario's "Password reset link" then means it, and Tab counts add "Change email". A link from it or "Add student" SHALL show once as plain text in a full-span row after its student, with Copy, Close, a role-neutral note. Only one link or notice (R6) SHALL show; Close SHALL focus its issuer or "Add student".
+
+#### Scenario: web-teacher-students/R3-S1 The row action names the student
+- **GIVEN** students "Anna Smith" (`hasPassword` `true`) and "Boris Ivanov" (no `hasPassword`) in the list
+- **WHEN** `/teacher/students` is rendered in English and in Russian
+- **THEN** each row has a button with the `link` icon and the visible text "Password reset link" (Russian «Ссылка для сброса пароля»), with the accessible names "Password reset link: Anna Smith" and "Password reset link: Boris Ivanov", and the same label for a student with a password and one for whom it is unknown, neither row having "Change email"
+
+#### Scenario: web-teacher-students/R3-S2 Issuing a link for an existing student
+- **GIVEN** the backend answers `POST /api/teacher/students/{id}/reset-link` with 201 and a link
+- **WHEN** the teacher presses the row action of "Anna Smith", whose `hasPassword` is not `false`
+- **THEN** exactly one request is sent and the link is shown in a full-span row immediately after her row, without a "Just added" badge
+- **AND** after the link appears focus is still on that row's "Password reset link" button, and the next Tabs reach that row's "Remove" button, then the link box's field and then its Copy
+- **AND** while the request runs the button shows its busy label (`students.resetLink.busy`, web-client R29) with `aria-busy="true"` and every row action is disabled
+
+#### Scenario: web-teacher-students/R3-S3 The link is text with a role-neutral note
+- **GIVEN** a link for "Anna Smith" is shown, on this page and for a teacher on the admin page
+- **WHEN** the link box is rendered
+- **THEN** the link text is in a labelled, selectable read-only field, no element with role `link` holds it, Copy is the primary action and Close is secondary
+- **AND** the note says that the link is shown only now, works once within 7 days, replaces any earlier unused link and that opening it in this browser ends "your session", with no mention of an admin session on either page
+
+#### Scenario: web-teacher-students/R3-S4 Copy puts the link on the clipboard
+- **GIVEN** a link is shown
+- **WHEN** the teacher presses "Copy"
+- **THEN** the clipboard holds the full link and a translated "Copied." success status is shown below the actions
+- **AND** if the browser refuses clipboard access, a neutral status asks the teacher to copy by hand and the field has focus with the whole text selected
+
+#### Scenario: web-teacher-students/R3-S5 Closing the link box
+- **GIVEN** a link was issued from a row action that is still available
+- **WHEN** the teacher presses "Close"
+- **THEN** the link is gone and focus returns to the issuing action
+- **AND** for a link issued by adding a student, or when the issuing action is absent or disabled, focus goes to "Add student"
+
+#### Scenario: web-teacher-students/R3-S6 A new link replaces the old one
+- **GIVEN** a link for "Anna Smith" is shown after her row
+- **WHEN** the teacher presses the row action of "Boris Ivanov" and gets a link
+- **THEN** the link for "Boris Ivanov" is shown after his row and nothing is left after "Anna Smith"
+
+#### Scenario: web-teacher-students/R3-S7 A refused link request is reported
+- **GIVEN** the backend answers the request with 404 `NOT_FOUND`, in a separate run with 409 `TARGET_ACCOUNT_DEACTIVATED`
+- **WHEN** the teacher presses the row action
+- **THEN** the translated message of that code is shown as an alert, no link is shown, the list loads again and the row's actions work again
+
+#### Scenario: web-teacher-students/R3-S8 A just-added link stays when the list fails to reload
+- **GIVEN** the add request succeeds with a link
+- **WHEN** loading the list again fails
+- **THEN** the link is still shown with the student's name above the list, together with the list's error and "Try again", and after a successful retry it moves to the new student's row
+
+#### Scenario: web-teacher-students/R3-S9 A student without a password has the invite actions
+- **GIVEN** "Anna Smith" with `hasPassword` `false` and "Boris Ivanov" with `true`
+- **WHEN** `/teacher/students` is shown in `en` and in `ru`
+- **THEN** Anna's row has, between "Dictionary" and "Remove", a button with the `link` icon, the text "Send invite again" («Отправить приглашение снова») and the name "Send invite again: Anna Smith", then a button with the `pencil` icon, the text "Change email" («Изменить email») and the name "Change email: Anna Smith", both in the quiet look of the row actions, and no "Password reset link"
+- **AND** Boris's row has "Password reset link" and no "Change email", and the new strings come from keys present in `en.json` and `ru.json`
+
+#### Scenario: web-teacher-students/R3-S10 Send invite again sends the same request and shows the link
+- **GIVEN** "Anna Smith" without a password and the answer to `POST /api/teacher/students/{id}/reset-link` held, then 201 with a link
+- **WHEN** the teacher presses "Send invite again" twice, and after the link is shown presses "Close"
+- **THEN** exactly one request is sent, and while it runs the button has the busy label `students.resetLink.busy` ("Creating link…") and `aria-busy="true"` and every row button, "Change email" included, is disabled
+- **AND** the link is shown in a full-span row after her row with focus still on "Send invite again", the list loads again, the row keeps its badge and both actions, and "Close" returns focus to "Send invite again"
+
+#### Scenario: web-teacher-students/R3-S11 In mail mode Send invite again shows the notice
+- **GIVEN** "Anna Smith" without a password and the reset-link request answered 202 `{mailedTo}`
+- **WHEN** the teacher presses "Send invite again", and then "Close" of the notice
+- **THEN** the notice of R6-S1 is shown after her row and no link box, focus stays on "Send invite again" until "Close", which returns focus to it
+
+#### Scenario: web-teacher-students/R3-S12 Tab order of an invited row
+- **GIVEN** "Anna Smith" without a password with her link box shown, and in a second run "Zoe Young", just added without a password, with focus on "Add student"
+- **WHEN** the teacher presses Tab through her row
+- **THEN** the stops are any homework count links, "Dictionary", "Send invite again", "Change email", "Remove", then the link box's field and its Copy
+- **AND** in the second run the first stop from "Add student" is Zoe's "Dictionary"
+
+#### Scenario: web-teacher-students/R3-S13 Change email is disabled while a request runs
+- **GIVEN** two students without a password, the notice of the first shown, and in separate runs a row's link request and the notice's "Send again" held
+- **WHEN** the teacher tries to press any "Change email"
+- **THEN** every "Change email" is natively disabled with its own label and no busy label, and no dialog opens
+- **AND** after the answer every "Change email" is enabled again
+
+#### Scenario: web-teacher-students/R3-S14 A reload that finds a password relabels the row
+- **GIVEN** "Anna Smith" without a password, her reset-link request answered with a link, and the list that follows held, answering with her `hasPassword` `true`
+- **WHEN** the teacher presses "Send invite again", in a second run then moves focus to her "Change email", and the list then answers
+- **THEN** her badge and "Change email" are gone and the same link button reads "Password reset link"
+- **AND** focus is on that link button in both runs, never on `<body>`
+
 ### Requirement: R4 Join link
 
-`/teacher/students` SHALL have a quiet "Join link" button in the page header that opens and closes an inline panel, closed on arrival, which loads the teacher's link (student-enrolment R8) at each opening. The panel SHALL show the link with its expiry, "Copy", "Replace link" and "Turn off", or "Create link" when there is no link (an expired link counts as none). "Replace link" SHALL need no confirmation, "Turn off" SHALL be confirmed in a dialog. Until a create, replace or turn off, the panel SHALL have the same height while it loads, on a load error, during a retry and with no link.
+`/teacher/students` SHALL have a quiet "Join link" button in the page header that opens and closes an inline panel, closed on arrival, which loads the teacher's link (student-enrolment R8) at each opening. The panel SHALL show the link with its expiry, "Copy", "Replace link" and "Turn off", or "Create link" when there is no link (an expired link counts as none). "Replace link" SHALL need no confirmation, "Turn off" SHALL be confirmed in a dialog.
 
 #### Scenario: web-teacher-students/R4-S1 The header button opens and closes the panel
 - **GIVEN** a teacher opens `/teacher/students`, in `en` and in `ru`
@@ -329,6 +419,7 @@ A submit that passes R9 SHALL send one `POST /api/teacher/students/bulk`. A 200 
 - **GIVEN** `/teacher/students` with a student in the list, at 1280 and at 360 CSS pixels, in `en` and in `ru`, and the answer to the load of the link held
 - **WHEN** the teacher presses "Join link", the load fails, the teacher presses "Try again" with the answer held, and the retry then answers with no link
 - **THEN** the panel has the same height while loading, on the load error, during the retry and with no link
+- **AND** this holds at every opening until a create, replace or turn off
 - **AND** the students table below the panel is at the same place in all four states
 - **AND** on the load error "Try again" can be pressed
 

@@ -23,7 +23,8 @@ Flyway migration.
   whitespace only; line numbers are the raw lines, blank ones counted. Tokens are split by
   `[\s,;<>]+` (`\s` includes tab and U+00A0); the email is the one token with `@`. The name is the
   line without that token, trimmed of whitespace and `, ; < >` at both ends, with every run of
-  whitespace collapsed to one space. It returns the students (line number, original line, name,
+  whitespace collapsed to one space; then one surrounding pair of ASCII double quotes is
+  removed (M24). It returns the students (line number, original line, name,
   email) or the problems.
 - **One problem per line**, in this order: more than one `@` token or none, then no name, then a
   duplicate (emails compared lower-cased, only among lines with exactly one `@` token; it names the
@@ -64,7 +65,10 @@ Flyway migration.
 - New: `bulkStudents.ts` and `bulkStudents.test.ts`, `pages/AddStudentsDialog.tsx`,
   `pages/StudentsBulk.test.tsx`, the result table in `ui/`, `e2e/studentsBulk.spec.ts`.
 - Edited: `pages/StudentsPage.tsx`, `api/teacherStudents.ts`, `ui/Dialog.tsx`, `i18n/en.json`,
-  `i18n/ru.json`.
+  `i18n/ru.json`, `.agents/design/design-code.md` (only the sentences this change makes false:
+  "Page header", one quiet button beside the primary; "Data table", one pinned "Just added" row).
+- `pages/timeZoneField.test.tsx` (web-client R2-S6): add the "Add several students" dialog to
+  its forms.
 - `pages/StudentsJoinLink.test.tsx` (R4-S1): still passes; extend it for the order of the three
   buttons and "Add several" being quiet.
 - `e2e/studentsJoinLink.spec.ts`: the Tab order "Join link" then "Add student" (in the R4-S8
@@ -163,8 +167,8 @@ New keys under `students.bulk`:
 |---|---|---|
 | open | Add several | Добавить несколько |
 | title | Add several students | Добавление нескольких учеников |
-| lines | Students, one per line | Ученики, по одному в строке |
-| hint | Name and email on each line, for example: Anna Smith, anna@example.com. You can paste from a spreadsheet. | В\u00a0каждой строке имя и электронная почта, например: Анна Смирнова, anna@example.com. Можно вставить строки из таблицы. |
+| lines | Students, one per line | Ученики, по одному в\u00a0строке |
+| hint | Name and email on each line, for example: Anna Smith, anna@example.com. You can paste from a spreadsheet. | В\u00a0каждой строке имя и\u00a0электронная почта, например: Анна Смирнова, anna@example.com. Можно вставить строки из таблицы. |
 | submit | Add students | Добавить учеников |
 | check.noEmail | Line {{number}}: no email address. “{{text}}” | Строка {{number}}: нет адреса электронной почты. «{{text}}» |
 | check.noName | Line {{number}}: no name. “{{text}}” | Строка {{number}}: нет имени. «{{text}}» |
@@ -231,18 +235,20 @@ Route `/teacher/students`, a teacher account; each in `en` and `ru`.
 Full screens:
 
 1. Dialog, form empty: the new dialog.
-2. Dialog, check errors (several lines): the message list and dialog height.
+2. Dialog, check errors with more than 10 failing lines, so "More lines to fix" shows: the
+   longest message list and the dialog height.
 3. Dialog, partial result (mail mode): the main new view.
 4. Page after a bulk add: order, two badges, header with three buttons.
 
 Crops:
 
 5. Header buttons, before and after: the look changes.
-6. Footer busy.
-7. Field error under the language select.
-8. Result, all added.
-9. Result, all failed.
-10. Result, response mode sentence (from the real-stack `response` run).
+6. Whole dialog, busy: the field, the selects and the footer are disabled (M12).
+7. Field error under the language select: a 400 keeps the form, a state of its own.
+8. Result, all added: no table, one primary "Close".
+9. Result, all failed: no mode sentence, table and both buttons.
+10. Result, response mode sentence (from the real-stack `response` run): the other sentence.
+11. Form, request-failed banner above the actions: the error state with no field to mark.
 
 ### Design rules in play
 

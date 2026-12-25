@@ -16,8 +16,9 @@ page has no way to use it (issue #585).
 - The answer of `POST /api/teacher/students/bulk` shown in the same dialog: both counts, the
   lines that were not added with a reason, "Add the failed lines again".
 - The added students are first in the list, each badged "Just added".
-- `web-teacher-students` R9 and R10 are new; R4-S1 is modified (header buttons). The issue
-  reserves R8 and R9, but main already has R8, so the numbers are R9 and R10.
+- `web-teacher-students` R9 and R10 are new; R3 (a bulk add shows no link), R4 (header
+  buttons) and `web-client` R2 (a fifth form with a time zone) are modified. The issue reserves
+  R8 and R9, but main already has R8, so the numbers are R9 and R10.
 
 ## Clarifications
 
@@ -78,13 +79,23 @@ Decided by the main agent on the engineer's delegation. `[L]` = the engineer mus
 - **M22 [R]** The over-30 message is not counted among the 10.
 - **M23 [R]** With 0 created only the list loads again; earlier messages stay.
 
+Added after spec critique round 1 (F1-F10 accepted), decided by the main agent on the engineer's
+delegation:
+
+- **M24 [R]** One surrounding pair of double quotes is stripped from the name: a mail client
+  writes a name with a comma as `"Smith, Anna"`.
+- **M25 [R]** `web-teacher-students` R3 is modified (a bulk add shows no link) and `web-client`
+  R2 is modified (R2-S6 counts the new dialog).
+- **M26 [R]** The sentences of `.agents/design/design-code.md` that this change makes false are
+  updated in the code phase.
+
 ## Research
 
 One angle, agreed for a change touching `frontend/`: a `frontend-researcher` on the dialog, the
 paste format and the list after it. Conclusion: the dialog is built from existing parts
 (`Dialog`, `TextArea`, `FieldErrors`, `TimeZoneSelect`, `LanguageSelect`, `useSubmit`); new are
-a line parser, a result view with its own small table, and more than one "Just added" row. R1
-and R2 of `web-teacher-students` stay true; no new token.
+a line parser, a result view with its own small table, and more than one "Just added" row. R1,
+R2, R6 and R8 of `web-teacher-students` stay true, R3 is modified (M25); no new token.
 
 ## Capabilities
 
@@ -95,19 +106,21 @@ None.
 ### Modified Capabilities
 
 - `web-teacher-students`: R9 and R10 added (the dialog with its checks; the request, the result
-  and the list after it); R4 modified (R4-S1 lists the header buttons).
+  and the list after it); R3 modified (the link of an add is that of "Add student"); R4
+  modified (R4-S1 lists the header buttons; the panel-height rule moves from the text to R4-S18,
+  with no behaviour change).
+- `web-client`: R2 modified (R2-S6 names five forms with a time zone).
 
 ## Out of scope
 
 - Reading CSV files, header rows and column mapping.
 - Any backend change; the backend stays the authority on names and email addresses.
 - An own text for the plan limit of #460.
-- `web-client` R2-S6 still counts "four forms with a time zone"; this dialog is a fifth that
-  uses the same component. Stale wording only, not changed here.
 
 ## Impact
 
 `frontend/src`: `pages/StudentsPage.tsx`, new `pages/AddStudentsDialog.tsx`, a new line parser,
 `api/teacherStudents.ts`, `ui/Dialog.tsx`, a new table in `ui/`, `i18n/en.json` and `ru.json`;
-Vitest files, a new Playwright spec and two edited ones. No backend, database or dependency
-change.
+Vitest files, a new Playwright spec and two edited ones; `.agents/design/design-code.md` (Page
+header, Data table). No backend, database or dependency change. Size: 2 ADDED requirements and
+3 MODIFIED.
