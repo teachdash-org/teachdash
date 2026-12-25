@@ -90,7 +90,7 @@ The Editor's check (web-content-items R7-S15) SHALL stop Save, before any reques
 - **WHEN** the teacher presses "Save"
 - **THEN** no request is sent, and the text area is marked `aria-invalid="true"` and takes focus, with no banner, and the check returns the key `payload.segments` with the code `UNCLOSED` in the first run, `STRAY` in the second and `NESTED` in the third
 - **AND** the list holds in the first run "Gap 1 “[is*/was here.” is not closed. Add ] after it." (Russian «Пропуск 1 «[is*/was here.» не закрыт. Добавьте ] после него.»), in the second "A ] after “A” has no [ before it. Write \] to use it as text." (Russian «После «A» стоит ] без парной [. Напишите \], чтобы использовать её как текст.») and in the third "Gap 1 “[a*/b [c]” has a second [. Write \[ to use it as text." (Russian «В пропуске 1 «[a*/b [c]» есть вторая [. Напишите \[, чтобы использовать её как текст.»), the messages of the gap-fill editor (`items.gapFill.errors.unclosed`, `.nested` and `.stray`)
-- **AND** the quoted snippet of a syntax error is the markup from the opening `[` to the end of its line (for a stray `]` the text before it on its line), as in web-content-items R10-S2; several errors are listed in the order of their offsets
+- **AND** the quoted snippet of a syntax error is the markup from the opening `[` to the end of its line (for a stray `]` the text before it on its line, and with nothing but spaces there the message of R2-S12, which quotes nothing), as in web-content-items R10-S2; several errors are listed in the order of their offsets
 
 #### Scenario: web-item-dropdown/R2-S4 The first Save of an untouched draft shows the "add a gap" message, against the real backend
 - **GIVEN** the real backend, the draft of R1-S7 open and untouched in a part with no item, the UI language `en`, at 1280 CSS px and in a run at 360 CSS px, and in a third run a Russian course and the UI language `ru`
@@ -104,7 +104,7 @@ The Editor's check (web-content-items R7-S15) SHALL stop Save, before any reques
 - **THEN** `payload.segments[1].options` `TOO_SHORT` shows "Gap 1 “[a*/b]” has fewer than 2 options. Add another option after a slash."; `payload.segments[3].options` `TOO_LONG` shows "Gap 2 “[c*/d]” has more than 5 options. Remove the extra ones."; `payload.segments[5].options[1]` `REQUIRED` shows "Gap 3 “[e*/f]” has an empty option. Write the option or remove the extra slash."; `payload.segments[7].options[1]` `INVALID_FORMAT` shows "Gap 4 “[g*/h]” lists an option twice. List each option once."; `payload.segments[9].options[0]` `TOO_LONG` shows "An option in gap 5 “[i*/j]” is longer than 100 characters. Shorten it."
 - **AND** `payload.segments[1].correct` `REQUIRED` and `INVALID_FORMAT` show "Gap 1 “[a*/b]” has no correct option. Put a star after the correct one, for example was*."; `payload.segments` `REQUIRED` shows "Add at least one gap, for example [is/was*/are]."; `payload.segments` `TOO_LONG` shows "Use at most 25 gaps." (too many gaps); `payload.segments[0].text` `TOO_LONG` shows "The text before gap 1 is longer than 500 characters. Add a gap or shorten it."; `payload.segments[10].text` `TOO_LONG` (the last text) shows "The text after the last gap is longer than 500 characters. Add a gap or shorten it."
 - **AND** when the snapshot holds no gap and the `PATCH` is answered 400 with `payload.segments[0].text` `TOO_LONG`, the message is "The text is longer than 500 characters. Add a gap or shorten it." and names no gap
-- **AND** in `ru` the messages are those of the key list of design.md "Copy" (the seven keys `items.gapFill.errors.*` for the syntax, too-many-gaps and text-too-long messages, the others `items.dropdown.errors.*`), with the number and the unit of a limit separated by U+00A0 and the quotes «»
+- **AND** in `ru` the messages are those of the key list of design.md "Copy" (the eight keys `items.gapFill.errors.*` for the syntax, too-many-gaps and text-too-long messages, the others `items.dropdown.errors.*`), with the number and the unit of a limit separated by U+00A0 and the quotes «»
 - **AND** in every run the gap number is the 1-based count of gaps up to the segment of the path in the payload the Editor snapshotted when the check ran at the Save press, the quote is the gap's normalized markup of that snapshot, except that the no-correct and two-correct messages, also under `.correct`, quote the typed slice (D7; in this text the two are the same), the text area is marked and focused, the typed text stays, and the limit numbers (25, 500, 100, 5, 2) come from one constants module used for message text and the limits line; how a long quote wraps is proved in R2-S6 (a jsdom run measures no layout)
 
 #### Scenario: web-item-dropdown/R2-S6 A limit the client does not check comes back from the real backend
@@ -144,9 +144,14 @@ The Editor's check (web-content-items R7-S15) SHALL stop Save, before any reques
 - **THEN** in the first runs the check finds nothing, since it validates the payload Save would send and an untouched item's payload is its stored one: one `PATCH` is sent with the stored `payload` unchanged, `" go"` and U+00A0 included, the answer is 200 and the note reads "Saved"
 - **AND** in the further runs the first change made the payload what the text parses to, with the options trimmed at the edges, so the check applies: the first item gives `payload.segments[1].options[1]` `["INVALID_FORMAT"]` and the message "Gap 1 “[go*/go]” lists an option twice. List each option once.", the second gives `payload.segments[1].options[0]` `["REQUIRED"]` and the message "Gap 1 “[/go*]” has an empty option. Write the option or remove the extra slash.", no request is sent, and the teacher fixes the text to save
 
+#### Scenario: web-item-dropdown/R2-S12 A `]` at the start of a line gets the message with no quote
+- **GIVEN** a dropdown item with unsaved changes and one run for each of the texts `] b` and `a` + line break + `] b`, UI language `en`, and each again in `ru` (a component test)
+- **WHEN** the teacher presses "Save"
+- **THEN** no request is sent, the text area is marked `aria-invalid="true"` and takes focus, and the list holds the one message "A ] at the start of a line has no [ before it. Write \] to use it as text." (Russian «В начале строки стоит ] без парной [. Напишите \], чтобы использовать её как текст.»), the key of web-content-items R10-S11
+
 ### Requirement: R3 The interactive view: one select for each gap
 
-The `View` of `dropdown` SHALL show the projected text with a native `<select>` for each gap, named "Gap n": the first option is the selectable empty "Choose", the others are in the stored order. Without `onAnswer` it keeps its own state, with no request and no result. `project` drops `correct`, and no `correct` reaches the DOM. A select is at least `--answer-width` wide and, with its side margins, at most the line wide, so a long option never scrolls the page.
+The `View` of `dropdown` SHALL show the projected text with a native `<select>` "Gap n" per gap: the empty "Choose" first, then the options in stored order. Without `onAnswer` it keeps its own state, with no request or result. `project` drops `correct`; none reaches the DOM. A select SHALL stand on the text's baseline and take block margins, with no start margin at a line start. It is at least `--answer-width` wide and, with side margins, at most the line.
 
 #### Scenario: web-item-dropdown/R3-S1 The view shows the text with a select for each gap
 - **GIVEN** a dropdown content (a component test of the `View`) with the segments text "The cat ", gap "is", "was", "are", text " here and the ", gap "dog", "cat", text " there.", UI language `en`, in a second run the UI language `ru` with a Russian content and the content language `ru`, and in a third run (`en`) the text segment "Use <b>x</b>, **a**, $$a$$ and [l](u): " followed by a gap with the options `<i>a</i>`, `**b**`, `$$c$$` and `[d](u)`
@@ -171,14 +176,14 @@ The `View` of `dropdown` SHALL show the projected text with a native `<select>` 
 #### Scenario: web-item-dropdown/R3-S4 A long option does not widen the page, in English and Russian, at 360 px
 - **GIVEN** a dropdown item in the preview whose gap holds the options "no" and one of 100 letters "a" picked, in a second run a Russian option of 100 letters «я» picked, at 360 CSS px and at 1100 CSS px, and in a third run 25 gaps and a text segment of 500 letters with no space at 360 CSS px (a browser test)
 - **WHEN** the preview is shown, the long option is picked, and the teacher focuses the last select
-- **THEN** the select is at least `--answer-width` wide, with its two `--space-inline` side margins at most as wide as its line (the box's width at 360 CSS px), at least `--control-height` high, and shows the long option on one line cut with an ellipsis (`text-overflow: ellipsis`), and the page has no horizontal scroll
+- **THEN** the select is at least `--answer-width` wide, with its side margins (`--space-inline` on each side, none at the start of a line, R3-S8) at most as wide as its line (the box's width at 360 CSS px), at least `--control-height` high, and shows the long option on one line cut with an ellipsis (`text-overflow: ellipsis`), and the page has no horizontal scroll
 - **AND** the select keeps its width when another option is picked (its width is that of its widest option), the long word of the third run wraps (`overflow-wrap: anywhere`), the selects wrap with the text, and the focused select is not hidden by the sticky footer or the tab bar (WCAG 2.4.11)
 - **AND** "Choose" and the other short options are shown whole in a select with short options (a select with only short options is as wide as its widest option, and no wider than the line)
 
 #### Scenario: web-item-dropdown/R3-S5 The select has the look of the other fields
 - **GIVEN** the preview of R3-S1 at 1280 CSS px (a browser test with computed styles)
 - **WHEN** a select is measured, and then hovered with a pointer and focused with the keyboard
-- **THEN** it has `--control-height` as its minimum height, a `--border-width` border in `--color-control-border`, the corner radius `--radius`, an explicit `--color-surface` background and `--color-text` text colour in the `--text-reading` size, the native arrow hidden (`appearance: none`) and the app's own chevron icon inset from the right edge by `--border-width` plus `--space-group`, and a margin of `--space-inline` beside the words
+- **THEN** it has `--control-height` as its minimum height, a `--border-width` border in `--color-control-border`, the corner radius `--radius`, an explicit `--color-surface` background and `--color-text` text colour in the `--text-reading` size, the native arrow hidden (`appearance: none`) and the app's own chevron icon inset from the right edge by `--border-width` plus `--space-group`, and a margin of `--space-inline` beside the words (none on the start side of a select at a line start, R3-S8)
 - **AND** under a pointer the border is `--color-text-muted` (only under `@media (hover: hover)`), and the keyboard focus shows the global focus ring
 
 #### Scenario: web-item-dropdown/R3-S6 Keyboard order and the accessible name
@@ -186,6 +191,20 @@ The `View` of `dropdown` SHALL show the projected text with a native `<select>` 
 - **WHEN** the teacher tabs from the Title field
 - **THEN** the order is the Title field, the text area, "Save", "Discard" when enabled, then "Gap 1" and "Gap 2" of the preview in the order of the text
 - **AND** arrows, Home, End and typing a letter change the native select as the browser does it, with no key handler of the page, and Escape and Enter in a select do nothing of the page's: no dialog, no request, no submit of the editor form, since the preview is outside it (the browser may open or close its own list on Enter, Space or Escape)
+
+#### Scenario: web-item-dropdown/R3-S7 A select's text stands on the baseline, and consecutive lines keep the selects apart
+- **GIVEN** the preview of the text "The cat " + gap + " here." with "Choose" shown and then an option picked, in a second run a Russian course, and in a third run 25 gaps between short words, at 1280 CSS px and at 360 CSS px (a browser test)
+- **WHEN** the baseline of the words on the select's line is read with a zero-size inline box, the baseline of the select's text is computed from the select's box and the ascent and descent of its font, and the selects of consecutive lines are measured
+- **THEN** the two baselines differ by at most 1 CSS px
+- **AND** the tops of selects on two consecutive lines are `--control-height` plus twice `--space-adjacent` apart within 1 CSS px, so their boxes are at least twice `--space-adjacent` apart, less 1 CSS px
+
+#### Scenario: web-item-dropdown/R3-S8 A select at a line start has no start margin
+- **GIVEN** the preview of a text with select A at the start of the text, then " then ", select B, ". Next" + line break, select C, select D directly after C, " and ", and select E with an option of 100 letters, and in a second run a text that starts with E, at 360 CSS px and at 1100 CSS px (a browser test)
+- **WHEN** the selects with their side margins are measured, and the long option is picked in E
+- **THEN** the left edges of A and C equal the left edge of the paragraph within 0.5 CSS px, B and D have `--space-inline` on both sides, and A and C have no start margin and `--space-inline` at the end
+- **AND** E, which wraps onto a new visual line by itself, keeps its start margin, and is as wide as the paragraph less `--space-inline` on each side at most
+- **AND** in the second run E, at a line start, is at most as wide as the paragraph less its one end margin of `--space-inline`
+- **AND** the page has no horizontal scroll
 
 ### Requirement: R4 The preview, the lesson preview, the student page and the outline row
 

@@ -121,10 +121,10 @@ function syntaxMessage(text: string, error: MarkupError): Message {
   if (error.code === 'STRAY') {
     const before = text.slice(0, error.index)
     const start = Math.max(before.lastIndexOf('\n'), before.lastIndexOf('\r'))
-    return {
-      key: `${SHARED}stray`,
-      values: { snippet: before.slice(start + 1).trim() },
-    }
+    const snippet = before.slice(start + 1).trim()
+    return snippet === ''
+      ? { key: `${SHARED}strayAtLineStart`, values: {} }
+      : { key: `${SHARED}stray`, values: { snippet } }
   }
   const open = openingBracket(text, error)
   return {

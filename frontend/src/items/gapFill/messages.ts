@@ -4,6 +4,7 @@ import {
   MAX_GAPS,
   MAX_TEXT_LENGTH,
 } from './limits'
+import { isBlank } from '../isBlank'
 import { parseGapMarkup, toMarkup, type MarkupError } from './markup'
 
 // The messages of the gap-fill text area (web-content-items R10): a list built once, when the
@@ -47,6 +48,16 @@ function isText(segment: unknown): boolean {
   )
 }
 
+// `[]` and `[ ]`: the gap's only answer is blank, so there is no slash to remove.
+function hasNoAnswer(segment: unknown): boolean {
+  const { answers } = segment as { answers?: unknown }
+  return (
+    Array.isArray(answers) &&
+    answers.length === 1 &&
+    isBlank(String(answers[0]))
+  )
+}
+
 // The 1-based number of the gap at or before `index`.
 function gapNumber(segments: unknown[], index: number): number {
   return segments.slice(0, index + 1).filter(isGap).length
@@ -77,10 +88,10 @@ function syntaxMessage(text: string, error: MarkupError): Message {
   if (error.code === 'STRAY') {
     const before = text.slice(0, error.index)
     const start = Math.max(before.lastIndexOf('\n'), before.lastIndexOf('\r'))
-    return {
-      key: `${KEY}stray`,
-      values: { snippet: before.slice(start + 1).trim() },
-    }
+    const snippet = before.slice(start + 1).trim()
+    return snippet === ''
+      ? { key: `${KEY}strayAtLineStart`, values: {} }
+      : { key: `${KEY}stray`, values: { snippet } }
   }
   const open = openingBracket(text, error)
   return {
@@ -119,7 +130,8 @@ function segmentMessage(
       INVALID_FORMAT: 'duplicate',
       TOO_LONG: 'answerTooLong',
     }
-    const key = keyOf[code]
+    const key =
+      code === 'REQUIRED' && hasNoAnswer(segment) ? 'noAnswer' : keyOf[code]
     return key === undefined
       ? { key: `fieldErrors.${code}`, values: {} }
       : {

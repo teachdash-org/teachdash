@@ -16,6 +16,7 @@ export function InlineSelect({
   disabled,
   invalid,
   describedBy,
+  lineStart,
 }: {
   // The accessible name, for example "Gap 1".
   label: string
@@ -35,9 +36,19 @@ export function InlineSelect({
   invalid?: boolean
   // The id of the message that explains the mark.
   describedBy?: string
+  // The select starts the text or a line: no start margin.
+  lineStart?: boolean
 }) {
   return (
-    <span className={`${styles.wrap} ${disabled ? styles.disabled : ''}`}>
+    <span
+      className={[
+        styles.wrap,
+        disabled ? styles.disabled : '',
+        lineStart ? styles.lineStart : '',
+      ]
+        .filter(Boolean)
+        .join(' ')}
+    >
       <select
         className={`${styles.select} ${invalid ? styles.invalid : ''}`}
         disabled={disabled}
