@@ -174,6 +174,13 @@ Findings F13 to F16 are fixed as the critique recommends.
 - D35. "Cleared by the row's next action" does not cover the "could not be reloaded" alert: it
   stays on Add, Edit, Remove and Cancel, because its "Try again" is still needed.
 
+- D36. `main` was merged twice after the last slice, before the full run, the shots and the reviews
+  (`cdb45e618`, no conflict; then with PR #1107, `web-course-students` R15 and R16). The conflicts
+  of the second merge (`studentResults.ts` and its test, `StudentResultsPage.tsx`,
+  `AnswerResultItem.tsx`) were independent additions and both sides are kept: the badge, result
+  line and attempts line of R15 stand above the answer, the review controls below it. R5 and R6
+  are unchanged on `main`; no open pull request modifies them.
+
 ### Overlap check (2026-12-25)
 
 Open pull requests 1095, 1094, 1093, 1091, 1062 and 1045 touch `web-homework`,

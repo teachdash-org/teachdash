@@ -44,7 +44,7 @@ D numbers are those of the proposal's Clarifications, where each is stated in fu
 | D29 | A removed row without focus or draft goes without a message | nothing of the teacher's is lost |
 | D30 | Any focused row control a re-read removes passes focus on in its row | R10: never `<body>` |
 
-D19 to D35 are decided by the main agent on the engineer's delegation.
+D19 to D36 are decided by the main agent on the engineer's delegation.
 
 ### Loader and writes
 

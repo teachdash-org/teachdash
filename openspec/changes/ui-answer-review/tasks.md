@@ -83,7 +83,7 @@ before the first group. Each slice aims at an agent context under about 150k.
 
 ## 5. After the last slice
 
-- [ ] 5.1 Apply the merge rule of "Run rules". If `web-course-students` R5 or R6 changed on `main`
+- [x] 5.1 Apply the merge rule of "Run rules". If `web-course-students` R5 or R6 changed on `main`
   meanwhile, return it with the requirement named (the spec writer copies it again).
 - [ ] 5.2 The `test-runner` role runs the full suite on all 3 projects under the lock; fix what
   fails.
