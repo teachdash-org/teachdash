@@ -39,8 +39,9 @@ D numbers are those of `proposal.md`.
 - **A batch with no tasks** shows the start view built from that response. When the chosen
   pair is not among its `pairs` and others remain, the first pair of the response is
   selected, with no error and focus on the h1.
-- **Every task answered 404.** No "0 of 0" summary: the arrival `GET` is sent again and the
-  start view shows as on arrival, with the skip line and focus on the h1. "End session"
+- **Every task answered 404.** No "0 of 0" summary: focus moves to the h1 before the question
+  goes, then the arrival `GET` is sent again. The page shows "Loading…", then the start view
+  as on arrival with the skip line, or the arrival load error (R6-S11). "End session"
   with no answer, also after skips, returns to the start view without a request.
 - **Failed batch request.** On arrival the error replaces the form; after "Start" or
   "Practise again" the view stays and the error stands under it, so the choice is kept.

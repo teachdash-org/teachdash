@@ -292,7 +292,7 @@ A session SHALL be one batch, shown one numbered task at a time: the word with f
 - **GIVEN** the last task of a batch after other answers, and in a second run a batch whose every task, one or several, answers 404
 - **WHEN** the last answer gets 404
 - **THEN** in the first run the summary is shown with the line of R7-S13 above its heading, its counts leave the task out, and the heading has focus
-- **AND** in the second no summary is shown: the arrival request of R6-S6 is sent again, and its start view is shown with the line and the h1 focused
+- **AND** in the second no summary is shown: the h1 gets focus before the question goes, the arrival request of R6-S6 is sent again with "Loading…" meanwhile, and then its start view is shown with the line and the h1 still focused, or, when the request fails, the load error of R6-S11
 - **AND** in both the line appears in the `role="status"` region of R7-S13
 
 #### Scenario: web-vocabulary/R7-S15 A choice is no longer possible during a session
