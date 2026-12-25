@@ -69,6 +69,7 @@ Desktop 1280x800, taken with a keyboard press (Enter on Reactivate) so `:focus-v
 2. Full screen `/admin`, 200 with a link: ring on "New invite link", link box row below, no ring in the box.
 3. Full screen `/admin`, held deactivation then Back: ring on "Add teacher".
 4. Crop, row of case d: alert above, ring on "New invite link".
+5. Crop, held deactivation that fails after Back (R4-S18): the header, the alert above the list and the ring on "Add teacher" (added in the code phase, visual-reviewer-1 F1).
 
 The mailed-notice state (c) has no own shot: it differs from shot 2 only by the notice; covered by unit and e2e assertions.
 
