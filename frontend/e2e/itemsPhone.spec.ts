@@ -8,6 +8,7 @@ import {
 import en from '../src/i18n/en.json' with { type: 'json' }
 import ru from '../src/i18n/ru.json' with { type: 'json' }
 import { chooseLanguage, createTeacherAndLoginInUi } from './accounts'
+import { settingsStops } from './itemSettingsStops'
 
 // The item rows and the editor view on a phone: two views chosen by `?item`. The answers are
 // mocked.
@@ -1651,7 +1652,7 @@ test('[web-content-items/R8-S35] On a phone the back button during a Save asks f
     await page.route(`${itemsUrl('p1')}/*`, answer)
     await openSecond(page)
     await textOf(page).fill('Goodbye, typed')
-    const save = pane(page).locator('form button[type="submit"]')
+    const save = pane(page).locator('form:has(footer) button[type="submit"]')
     await save.click()
     await expect(save).toHaveAttribute('aria-busy', 'true')
 
@@ -1724,7 +1725,7 @@ test('[web-content-items/R8-S38] On a phone a late 404 that removes the focused 
   })
   await openSecond(page)
   await textOf(page).fill('Goodbye, typed')
-  const save = pane(page).locator('form button[type="submit"]')
+  const save = pane(page).locator('form:has(footer) button[type="submit"]')
   await save.click()
   await expect(save).toHaveAttribute('aria-busy', 'true')
   await backButton(page).click()
@@ -1787,14 +1788,31 @@ test('[web-content-items/R8-S33] On a phone the type name stands on a small mute
     })
     const box = previewOf(page)
     await expect(box).toHaveText('Goodbye!')
+    const hintHeading = editor.getByRole('heading', {
+      level: 3,
+      name: bundle.items.answering.headingHint,
+      exact: true,
+    })
+    const [hintField, hintSave] = settingsStops(editor, {
+      autoChecked: false,
+      lang: ui,
+    })
     // (at the end of the page, where the sticky footer is in its place in the flow)
     await page.evaluate(() =>
       window.scrollTo(0, document.documentElement.scrollHeight),
     )
     const order = await Promise.all(
-      [title, text, footer, line, heading, box].map(
-        async (locator) => (await locator.boundingBox())!,
-      ),
+      [
+        title,
+        text,
+        footer,
+        hintHeading,
+        hintField,
+        hintSave,
+        line,
+        heading,
+        box,
+      ].map(async (locator) => (await locator.boundingBox())!),
     )
     // the footer's band runs across the page gutters (task 6.2): its note keeps the column
     order[2].x = (await footer.locator('p').boundingBox())!.x
@@ -2021,7 +2039,7 @@ test('[web-content-items/R8-S32] At 360x800 the footer stays directly above the 
     await page.evaluate((top) => window.scrollTo(0, top), at)
     const where = `at ${at}`
     const [f, t, s, b] = await Promise.all(
-      [pane(page).locator('form'), text, footer, bar].map(
+      [pane(page).locator('form:has(footer)'), text, footer, bar].map(
         async (locator) => (await locator.boundingBox())!,
       ),
     )
@@ -2073,6 +2091,7 @@ test('[web-content-items/R8-S32] At 360x800 the footer stays directly above the 
     text,
     save,
     discard,
+    ...settingsStops(pane(page), { autoChecked: false }),
     previewOf(page).getByRole('link'),
   ]
   for (const [index, control] of controls.entries()) {
@@ -2349,7 +2368,9 @@ test('[web-content-items/R8-S18] A click on "Try again" after a conflict whose l
     exact: true,
   })
   await text.fill('Hello!')
-  await editor.getByRole('button', { name: en.items.editor.save }).click()
+  await editor
+    .getByRole('button', { name: en.items.editor.save, exact: true })
+    .click()
   const banner = editor.getByRole('alert')
   await expect(banner).toContainText(en.items.editor.conflict.reloadFailed)
 

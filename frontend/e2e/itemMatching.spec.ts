@@ -8,6 +8,7 @@ import {
 import en from '../src/i18n/en.json' with { type: 'json' }
 import ru from '../src/i18n/ru.json' with { type: 'json' }
 import { chooseLanguage, createTeacherAndLoginInUi, tabKey } from './accounts'
+import { settingsStops } from './itemSettingsStops'
 import { expectTitleFocused, post } from './itemSetup'
 import { settle } from './layout'
 import { lessonUrl, seedStudent } from './studentSetup'
@@ -1648,6 +1649,7 @@ for (const run of keyRuns) {
       addButton(page, lang),
       saveButton(page, lang),
       button(text.items.editor.discard),
+      ...settingsStops(pane(page, lang), { autoChecked: true, lang }),
     )
     for (const index of [0, 1, 2, 3, 4, 5]) order.push(items.nth(index))
 

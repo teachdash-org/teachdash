@@ -8,6 +8,7 @@ import {
 import en from '../src/i18n/en.json' with { type: 'json' }
 import ru from '../src/i18n/ru.json' with { type: 'json' }
 import { chooseLanguage, createTeacherAndLoginInUi, tabKey } from './accounts'
+import { settingsStops } from './itemSettingsStops'
 import { expectTitleFocused, post } from './itemSetup'
 import { settle } from './layout'
 import {
@@ -164,6 +165,7 @@ test('[web-item-video/R1-S8] The keyboard goes through the fields, the footer an
     videoTitle(page),
     saveButton(page),
     discard,
+    ...settingsStops(pane(page), { autoChecked: false }),
   ]) {
     await page.keyboard.press(key)
     await expect(next).toBeFocused()
@@ -244,7 +246,7 @@ test('[web-item-video/R1-S9] A new video item is created by the first Save, agai
 // field is not behind the sticky footer or the tab bar.
 async function expectEditorFits(page: Page, lang: Lang, texts: Locator[]) {
   await expectNoSideScroll(page, lang)
-  const form = pane(page, lang).locator('form')
+  const form = pane(page, lang).locator('form:has(footer)')
   const column = await rect(address(page, lang).locator('xpath=..'))
   const formBox = await rect(form)
   expect(column.x + column.width).toBeLessThanOrEqual(

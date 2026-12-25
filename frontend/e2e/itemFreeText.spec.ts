@@ -8,6 +8,7 @@ import {
 import en from '../src/i18n/en.json' with { type: 'json' }
 import ru from '../src/i18n/ru.json' with { type: 'json' }
 import { chooseLanguage, createTeacherAndLoginInUi, tabKey } from './accounts'
+import { settingsStops } from './itemSettingsStops'
 import { expectTitleFocused, post } from './itemSetup'
 import { settle } from './layout'
 import { lessonUrl, seedStudent } from './studentSetup'
@@ -1272,6 +1273,11 @@ test('[web-item-free-text/R3-S6] A 20,000-character prompt scrolls the page and 
   // when the last control of the editor is focused and Tab is pressed
   await saveButton(page).focus()
   await expect(saveButton(page)).toBeFocused()
+  // past the settings (web-content-items R25)
+  for (const stop of settingsStops(pane(page), { autoChecked: false })) {
+    await page.keyboard.press(tabKey(browserName))
+    await expect(stop).toBeFocused()
+  }
   await page.keyboard.press(tabKey(browserName))
 
   // then the text area is focused and not hidden by the sticky footer or the tab bar
@@ -1333,6 +1339,14 @@ for (const run of [
 
     // when the teacher tabs from the editor's last control to the View
     await saveButton(page, lang).focus()
+    // past the settings (web-content-items R25)
+    for (const stop of settingsStops(pane(page, lang), {
+      autoChecked: false,
+      lang,
+    })) {
+      await page.keyboard.press(tab)
+      await expect(stop).toBeFocused()
+    }
     await page.keyboard.press(tab)
 
     // then the View's single stop is the text area

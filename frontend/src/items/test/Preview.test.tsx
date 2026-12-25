@@ -504,6 +504,13 @@ test.each([
       button(tr('addQuestion'), groupEl()),
       button(bundle().items.editor.save),
       button(bundle().items.editor.discard),
+      within(pane()).getByRole('combobox', {
+        name: bundle().items.answering.attempts,
+      }),
+      within(pane()).getByRole('textbox', {
+        name: bundle().items.answering.hint,
+      }),
+      button(bundle().items.answering.save),
       radios[0],
       ...Array.from(set[1].querySelectorAll('input')),
     ])

@@ -1301,7 +1301,7 @@ test('[web-item-audio/R4-S2] The preview box follows the editor and sends no req
   const box = previewBox(page)
   await expect(players(box)).toHaveAttribute('src', `/api/media/${mediaId}`)
   // at 80rem and wider the preview stands beside the form
-  const form = (await pane(page).locator('form').boundingBox())!
+  const form = (await pane(page).locator('form:has(footer)').boundingBox())!
   expect((await box.boundingBox())!.x).toBeGreaterThanOrEqual(
     form.x + form.width - 1,
   )

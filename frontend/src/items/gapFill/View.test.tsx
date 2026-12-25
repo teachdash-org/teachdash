@@ -418,8 +418,16 @@ test('[web-content-items/R11-S5] The order is the Title field, the text area, Sa
       'input, textarea, button, select, [tabindex]',
     ),
   ).filter((el) => !(el as HTMLButtonElement).disabled && el.tabIndex >= 0)
+  const attempts = within(pane()).getByRole('combobox', {
+    name: en.items.answering.attempts,
+  })
+  const hint = within(pane()).getByRole('textbox', {
+    name: en.items.answering.hint,
+  })
   const order = tabbable.map((el) => {
     if (el === textArea()) return 'text'
+    if (el === attempts) return 'attempts'
+    if (el === hint) return 'hint'
     if (el.getAttribute('aria-label')?.startsWith('Gap')) {
       return el.getAttribute('aria-label')
     }
@@ -428,13 +436,17 @@ test('[web-content-items/R11-S5] The order is the Title field, the text area, Sa
     if (el.getAttribute('type') === 'checkbox') return 'checkbox'
     return el.tagName === 'INPUT' ? 'title' : el.tagName
   })
-  // then it is: Title, the text area, Save, Discard, then Gap 1, Gap 2 (no positive tabindex)
+  // then it is: Title, the text area, Save, Discard, the number of attempts, the hint and its
+  // button, then Gap 1, Gap 2 (no positive tabindex)
   const start = order.indexOf('title')
   expect(order.slice(start)).toEqual([
     'title',
     'text',
     en.items.editor.save,
     en.items.editor.discard,
+    'attempts',
+    'hint',
+    en.items.answering.save,
     'Gap 1',
     'Gap 2',
   ])

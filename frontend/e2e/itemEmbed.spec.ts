@@ -8,6 +8,7 @@ import {
 import en from '../src/i18n/en.json' with { type: 'json' }
 import ru from '../src/i18n/ru.json' with { type: 'json' }
 import { chooseLanguage, createTeacherAndLoginInUi, tabKey } from './accounts'
+import { settingsStops } from './itemSettingsStops'
 import { LEARNING_APPS, STUB_BUTTON, stubEmbeds, WORDWALL } from './embedStub'
 import { expectTitleFocused, post } from './itemSetup'
 import { settle } from './layout'
@@ -165,6 +166,7 @@ test('[web-item-embed/R1-S8] The keyboard goes through the fields, the footer an
     activityTitle(page),
     saveButton(page),
     discard,
+    ...settingsStops(pane(page), { autoChecked: false }),
   ]) {
     await page.keyboard.press(key)
     await expect(next).toBeFocused()
@@ -267,7 +269,7 @@ for (const run of [
 // field is not behind the sticky footer or the tab bar.
 async function expectEditorFits(page: Page, lang: Lang, texts: Locator[]) {
   await expectNoSideScroll(page, lang)
-  const form = pane(page, lang).locator('form')
+  const form = pane(page, lang).locator('form:has(footer)')
   const column = await rect(address(page, lang).locator('xpath=..'))
   const formBox = await rect(form)
   expect(column.x + column.width).toBeLessThanOrEqual(

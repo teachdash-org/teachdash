@@ -6,6 +6,7 @@ import {
   type Route,
 } from '@playwright/test'
 import { createTeacherAndLoginInUi } from './accounts'
+import { settingsStops } from './itemSettingsStops'
 import { holdAnswers } from './hold'
 import { postItems, realLesson } from './itemSetup'
 import { settle } from './layout'
@@ -1754,7 +1755,7 @@ test('[web-content-items/R1-S19] A selected item shows its head, then the empty 
   // the head and the form share one column of at most 640px from the pane's start
   const pane0 = (await editor.boundingBox())!
   const head = (await heading.boundingBox())!
-  const form = (await editor.locator('form').boundingBox())!
+  const form = (await editor.locator('form').first().boundingBox())!
   expect(form.width).toBeLessThanOrEqual(640)
   expect(form.x - pane0.x).toBeLessThanOrEqual(24)
   expect(t.x).toBeCloseTo(form.x, 0)
@@ -1805,7 +1806,9 @@ test('[web-content-items/R1-S19] A selected item shows its head, then the empty 
   await page.setViewportSize({ width: 1920, height: 1080 })
   await page.getByRole('button', { name: en.tree.hide }).click()
   await expect
-    .poll(async () => (await editor.locator('form').boundingBox())!.width)
+    .poll(
+      async () => (await editor.locator('form').first().boundingBox())!.width,
+    )
     .toBeGreaterThan(640)
   const wide = await headGeometry(page)
   expect(wide.inner.w).toBeGreaterThanOrEqual(800)
@@ -1934,7 +1937,10 @@ test('[web-content-items/R1-S22] The Title field, the textarea and the preview b
       await editor.evaluate((el) =>
         [...el.querySelectorAll('[lang]')].map((node) => node.tagName),
       ),
-    ).toEqual(['INPUT', 'TEXTAREA', 'DIV', 'DIV'])
+    ).toEqual(['INPUT', 'TEXTAREA', 'TEXTAREA', 'DIV', 'DIV'])
+    await expect(
+      editor.getByRole('textbox', { name: /^(Hint for students|Подсказка)/ }),
+    ).toHaveAttribute('lang', run.lang)
     expect(
       await editor
         .locator('label, footer, h3')
@@ -1943,7 +1949,7 @@ test('[web-content-items/R1-S22] The Title field, the textarea and the preview b
             (node) => node.closest('[lang]') === document.documentElement,
           ),
         ),
-    ).toEqual([true, true, true, true, true])
+    ).toEqual([true, true, true, true, true, true, true])
     await page.unrouteAll({ behavior: 'ignoreErrors' })
   }
 })
@@ -2125,6 +2131,14 @@ test('[web-content-items/R8-S1] With no unsaved changes the footer after the edi
         Boolean(el.querySelector('form')?.contains(document.activeElement)),
       ),
     ).toBe(false)
+    // then the hint field and its button (web-content-items R25)
+    for (const stop of settingsStops(editor, {
+      autoChecked: false,
+      lang: bundle === ru ? 'ru' : 'en',
+    })) {
+      await expect(stop).toBeFocused()
+      await page.keyboard.press('Tab')
+    }
     // then the links and scroll regions inside the "How students see it" box
     const box = previewOf(page)
     await expect(box.getByRole('link')).toBeFocused()
@@ -3010,6 +3024,7 @@ test('[web-content-items/R3-S31] At 1920 with the tree hidden the head spans the
   await scrollThrough('text')
   await editor
     .locator('textarea')
+    .first()
     .evaluate((el: HTMLTextAreaElement) => (el.rows = 200))
   await scrollThrough('resized')
   // the form is the taller column now, so the section sticks at the top of the pane
@@ -8865,11 +8880,13 @@ test("[web-content-items/R8-S32] At 1280 the footer stays at the bottom of the p
     previewOf(page).getByRole('link'),
     previewOf(page).getByRole('group'),
   ]
+  const settings = settingsStops(editor, { autoChecked: false })
   await walk('1280', [
     form.title,
     form.text,
     form.save,
     form.discard,
+    ...settings,
     ...boxControls,
   ])
   await page.setViewportSize({ width: 1024, height: 768 })
@@ -8878,6 +8895,7 @@ test("[web-content-items/R8-S32] At 1280 the footer stays at the bottom of the p
     form.text,
     form.save,
     form.discard,
+    ...settings,
     ...boxControls,
   ])
 
@@ -8905,6 +8923,7 @@ test("[web-content-items/R8-S32] At 1280 the footer stays at the bottom of the p
     conflict.load,
     form.save,
     form.discard,
+    ...settings,
     ...boxControls,
   ])
 })
