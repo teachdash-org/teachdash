@@ -477,6 +477,20 @@ test('[web-content-structure/R9-S47] An ignored press keeps the head of a focuse
   }
 })
 
+test('[web-content-structure/R9-S47] The window losing focus keeps the head of a focused action button', () => {
+  // given the head of the third part shown only by keyboard focus, on "Rename"
+  render(<Harness kinds={items3} />)
+  focusKey('Row p3')
+  focusKey('Rename p3')
+
+  // when the window loses focus: a blur with no new target, the button stays active
+  fireEvent.focusOut(button('Rename p3'))
+
+  // then the head stays
+  expect(document.activeElement).toBe(button('Rename p3'))
+  expect(visibleHeads()).toBe('p3')
+})
+
 // A mouse press on a row of the third part while the second part's head is shown only by
 // keyboard focus; `moves` says whether the browser takes focus off the second part's row.
 function pressBelowFocus(moves: boolean, init: PointerEventInit = {}) {

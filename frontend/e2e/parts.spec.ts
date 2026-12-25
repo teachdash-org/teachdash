@@ -1074,8 +1074,13 @@ test('[web-content-structure/R9-S47] A press the page ignores keeps the head of 
   expect(writes).toHaveLength(1)
   await expectStill(page, still, 'after the ignored press')
   const addPart = page.getByRole('button', { name: en.parts.add })
-  // Safari gives a clicked button no focus
-  if (browserName === 'webkit') {
+  // WebKit on macOS gives a clicked button no focus; on Linux it does, as Chromium does
+  // read from the focused element: without focus the head hides and takes "Rename" with it
+  const focused = await page.evaluate(
+    () => document.activeElement?.getAttribute('aria-label') === 'Rename: Quiz',
+  )
+  if (browserName === 'chromium') expect(focused).toBe(true)
+  if (!focused) {
     await expect.poll(() => shownDeletes(page)).toEqual(['Delete: Vocabulary'])
     // on no control: WebKit leaves it on the page's main area or body
     expect(
@@ -1085,7 +1090,6 @@ test('[web-content-structure/R9-S47] A press the page ignores keeps the head of 
     ).toBe(false)
   } else {
     // the head stays with focus on the pressed button, which shows no ring
-    await expect(rename).toBeFocused()
     expect(await rename.evaluate((el) => el.matches(':focus-visible'))).toBe(
       false,
     )

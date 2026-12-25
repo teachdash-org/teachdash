@@ -1491,10 +1491,15 @@ for (const lang of ['en', 'ru'] as const) {
 
       for (const key of ['Enter', 'Space']) {
         await openParts(page, parts, width, '', lang)
-        await page.setViewportSize({ width, height: 1600 })
+        // room to spare: the fonts of another system make the outline taller
+        await page.setViewportSize({ width, height: 2400 })
         await settle(page)
+        const overflow = () =>
+          page.evaluate(
+            () => document.documentElement.scrollHeight - window.innerHeight,
+          )
+        expect(await overflow(), 'nothing to scroll').toBe(0)
         const still = await outlineState(page)
-
         // when a row of the second part is clicked, then one of the third
         await rows(wrapped).first().click()
         await expect(page).toHaveURL(/item=p2-i1$/)
@@ -1534,6 +1539,7 @@ for (const lang of ['en', 'ru'] as const) {
           )
         }
         expect(left).toBe(true)
+        expect(await overflow(), 'still nothing to scroll').toBe(0)
       }
     })
   }
@@ -1609,8 +1615,10 @@ test('[web-content-structure/R9-S49] At the ends of the document a row below a d
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
 
-  for (const end of ['top', 'bottom']) {
-    // given the draft open and the window at one end of the document
+  // 'near the bottom' is half the removed height short of the end: the browser's own clamp
+  // moves the row there, so only the scroll compensation keeps it.
+  for (const end of ['top', 'bottom', 'near the bottom']) {
+    // given the draft open and the window at or near an end of the document
     await openParts(page, tall)
     // tall enough for a row of the second part to be wholly in view at scroll 0
     await page.setViewportSize({ width: 1280, height: 1100 })
@@ -1630,9 +1638,11 @@ test('[web-content-structure/R9-S49] At the ends of the document a row below a d
     const row =
       end === 'top' ? rowOf(page, 'Dialogues', 0) : rowOf(page, 'Quiz', 13)
     await page.evaluate(
-      (where) =>
-        window.scrollTo(0, where === 'top' ? 0 : document.body.scrollHeight),
-      end,
+      ([where, short]) => {
+        window.scrollTo(0, where === 'top' ? 0 : document.body.scrollHeight)
+        if (where === 'near the bottom') window.scrollBy(0, -short)
+      },
+      [end, gone / 2] as const,
     )
     await expect(row).toBeInViewport({ ratio: 1 })
     const before = await top(row)
@@ -1645,8 +1655,9 @@ test('[web-content-structure/R9-S49] At the ends of the document a row below a d
     await expect(rowOf(page, 'Vocabulary', tall[0].items)).toHaveCount(0)
     await expect(row).toBeFocused()
     await expect(row).toBeInViewport()
+    // at the top the document cannot scroll back, so the whole removed height is short
     expect(Math.abs((await top(row)) - before), end).toBeLessThanOrEqual(
-      gone + 1,
+      end === 'top' ? gone + 1 : 1,
     )
     if (end === 'top') {
       expect(await page.evaluate(() => window.scrollY)).toBe(0)

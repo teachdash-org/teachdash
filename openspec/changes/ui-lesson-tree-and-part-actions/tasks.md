@@ -33,9 +33,9 @@ Run rules for every task that runs tests: every Vitest run sets `VITEST_MAX_WORK
 
 - [ ] 4.1 Merge `origin/main` into the branch only if `git merge-tree` shows a conflict (on 2026-12-25 against 5e696286e there is none): then with a plain merge commit, before the full test run, the final shots and the PR-level reviews, and verify lint and build pass. After the reviews start, main is merged only when the engineer asks.
 - [ ] 4.2 The full 3-project Playwright suite runs on Linux by `gh workflow run ci.yml --ref ui-lesson-tree-and-part-actions` on the pushed head, together with the PR-level reviews (the owner's rule for this run). The full Vitest suite ran locally after section 3 (5890 passed) and runs in CI. All green, or each failure explained as not from this change.
-- [ ] 4.3 Final shots of design.md "Shot list" from a temporary zshots spec; verify the files exist and the spec is not committed.
-- [ ] 4.4 Put the "Live check" block in the PR from design.md "Live-check items" (`scripts/flow/pr-block live-check <file>`); verify the PR description holds it.
-- [ ] 4.5 Put the "Decisions to check" block in the PR (`scripts/flow/pr-block decisions <file>`): D1 with option A as the alternative the engineer may choose (design.md "Rejected options"); D5 to D9 and D12 in one line each; D11 with the text of design.md "Text for design-code.md". Verify the PR description holds it.
+- [x] 4.3 Final shots of design.md "Shot list" from a temporary zshots spec; verify the files exist and the spec is not committed.
+- [x] 4.4 Put the "Live check" block in the PR from design.md "Live-check items" (`scripts/flow/pr-block live-check <file>`); verify the PR description holds it.
+- [x] 4.5 Put the "Decisions to check" block in the PR (`scripts/flow/pr-block decisions <file>`): D1 with option A as the alternative the engineer may choose (design.md "Rejected options"); D5 to D9 and D12 in one line each; D11 with the text of design.md "Text for design-code.md". Verify the PR description holds it.
 
 ## Workflow follow-up
 

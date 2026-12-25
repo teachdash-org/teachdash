@@ -160,6 +160,8 @@ export function useRevealedParts({
   // settled by its own focus event, so the buttons about to take focus stay shown.
   function onBlur(event: FocusEvent) {
     if (stopPress.current || partOf(event.relatedTarget) !== undefined) return
+    // The window losing focus: the element keeps it, so its head must not hide.
+    if (!event.relatedTarget && document.activeElement === event.target) return
     change({ focus: undefined })
   }
 

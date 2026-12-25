@@ -207,6 +207,10 @@ valid for this change only; on a conflict `design-code.md` wins
 8. Crop before and after: a tree row without a count line, with a wrapped name (R27-S6).
 9. Crop before and after: the current lesson collapsed (R27-S5).
 10. Crops: inside the current lesson's block, the failed alert and the empty note (R27-S4). The loading crop is unreachable: the current lesson's parts are never shown as loading (D14).
+11. Crops: the current lesson's row, with a wrapped name, hovered; and keyboard-focused (R27-S1, S2, S8). The tree had no such box before (the link alone), so there is no "before" crop.
+12. Crop: a part head and rows in Select mode: no action line and no space for one (D6).
+13. Crop: an empty part, its head revealed with nothing selected or focused (R9-S18).
+14. Crop: the last part's head revealed, "Down" disabled. No "before" crops for 12 to 14: they would need the old build.
 
 ## Text for design-code.md
 
