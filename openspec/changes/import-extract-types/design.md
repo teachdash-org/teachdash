@@ -80,7 +80,7 @@ No R6-R8 sentence or scenario pins the old line, and `theory` ignores `answerSou
 - Word box also: `Leave the word box out of the text. "extraWords" are the words of the box that fill no gap, [] when there are none. Answer "other_type" when the words of the box must change their form.`
 - Dropdown also: `"correct" is one of the gap's "options", copied exactly. A choice printed in the line, such as go/goes or (go / goes), is not a hint: make it a gap with those options and remove it from the text.`
 - List family: `Leave out item numbers, option letters and a reading passage. Keep the order of the page.`
-- `test` also: `Mark every correct option with "correct": true. Only when the questions are just options under one shared instruction, the "text" of each question is that instruction line.`
+- `test` also: `Mark every correct option with "correct": true. One exception to the rule above: when the questions are just options under one shared instruction, the "text" of each question is that instruction line.`
 - `true-false` also: `"answer" is "true", "false" or "not-stated", in these English words whatever the language of the page. Set "allowNotStated" to true when the page offers a third choice such as not stated.`
 - `matching` also: `Answer "other_type" when the pairs are not one to one: an entry has no partner or is used twice.`
 

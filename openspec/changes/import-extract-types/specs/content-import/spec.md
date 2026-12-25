@@ -23,7 +23,7 @@ The types `gap-fill`, `gap-fill-word-box` and `dropdown` SHALL have an extractor
 #### Scenario: content-import/R9-S4 The gap types are offered and their prompts state the rules
 - **GIVEN** teacher A with an import and a course
 - **WHEN** teacher A reads `GET /api/teacher/imports/extractors` and extracts `gap-fill`, `gap-fill-word-box` and `dropdown`, each with a valid answer
-- **THEN** the list holds those three and `theory`; each request's user text names its type and holds `"pieces"`, `one gap for every blank mark`, `underscores` `brackets`, `mark that shows the answer` and `filled-in blank is a gap`, with `"answers"` and `printed word box as text` for `gap-fill`, `"answer"`, `"extraWords"`, `word box out of the text` and `must change their form` for the word box, and `"options"`, `"correct"`, `copied exactly` and `choice printed in the line` for `dropdown`; each system text holds `prints the solution of every part` and `are not a solution`
+- **THEN** the list holds those three and `theory`; each request's user text names its type and holds `"pieces"`, `one gap for every blank mark`, `underscores`, `brackets`, `mark that shows the answer` and `filled-in blank is a gap`, with `"answers"` and `printed word box as text` for `gap-fill`, `"answer"`, `"extraWords"`, `word box out of the text` and `must change their form` for the word box, and `"options"`, `"correct"`, `copied exactly` and `choice printed in the line` for `dropdown`; each system text holds `prints the solution of every part` and `are not a solution`
 
 #### Scenario: content-import/R9-S5 A gap answer of a wrong shape is asked for twice
 - **GIVEN** teacher A with an import and a course
