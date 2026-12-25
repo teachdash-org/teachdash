@@ -310,6 +310,8 @@ test.each(codes(autoChecked))(
     expect(hint().getAttribute('lang')).toBe('es')
     expect(hint().rows).toBe(3)
     expect(button().textContent).toContain(copy.save)
+    expect(button().className).toContain('secondary')
+    expect(button().className).not.toContain('primary')
     expect(noteText()).toBe('')
     expect(writes()).toEqual([])
   },
@@ -541,11 +543,14 @@ test('[web-content-items/R25-S13] Blanks typed where there is no hint stay and s
   expect(hint().value).toBe(' \n\u00a0')
   expect(writes()).toEqual([])
   expect(noteText()).toBe('')
-  type(' \n\u00a0a')
-  await press()
-  expect(writes()).toEqual([{ call: HINT, body: { text: ' \n\u00a0a' } }])
   await act(async () => fireEvent.click(rowOf('i2')))
   expect(screen.queryByRole('dialog')).toBeNull()
+  await act(async () => fireEvent.click(rowOf('i1')))
+  type(' \n\u00a0')
+  type(' \n\u00a0a')
+  await press()
+  expect(hint().value).toBe(' \n\u00a0a')
+  expect(writes()).toEqual([{ call: HINT, body: { text: ' \n\u00a0a' } }])
 })
 
 test('[web-content-items/R25-S14] "No limit" removes the limit', async () => {
