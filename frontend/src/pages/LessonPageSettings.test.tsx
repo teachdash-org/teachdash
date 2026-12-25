@@ -1015,6 +1015,31 @@ test.each(['FORBIDDEN', 'CSRF_INVALID'])(
   },
 )
 
+test('[web-content-items/R25-S26] A refused limit follows later list reads again', async () => {
+  withSecondItem({ maxAttempts: 3 })
+  routes[LIMIT] = () => problem(403, 'FORBIDDEN')
+  routes[`PATCH ${ITEMS}/i1/position`] = () => {
+    items.reverse()
+    return json({ ...find('i1'), position: 2 })
+  }
+  await open()
+  choose('5')
+  await press()
+  // Set back to the stored value, the field is clean and takes what a list read holds.
+  choose('3')
+  expect(noteText()).toBe('')
+  find('i1').maxAttempts = 7
+  await act(async () =>
+    fireEvent.click(
+      within(pane()).getByRole('button', {
+        name: en.items.move.downFor.replace('{{title}}', 'i1'),
+      }),
+    ),
+  )
+  await waitFor(() => expect(limit().value).toBe('7'))
+  expect(noteText()).toBe('')
+})
+
 const lost: [string, Route][] = [
   ['a network error', offline],
   ['a 500', broken],
@@ -1211,8 +1236,9 @@ test('[web-content-items/R25-S31] A request that never answers', async () => {
   routes[HINT] = held(store()).route
   await open()
   type('Look')
-  await press()
+  // Before the press, so a time limit set at the press would be a fake one and would run.
   vi.useFakeTimers()
+  await press()
   await act(async () => vi.advanceTimersByTime(60 * 60 * 1000))
   vi.useRealTimers()
   expect(button().textContent).toContain(en.items.editor.saving)
@@ -1268,6 +1294,24 @@ test('[web-content-items/R25-S34] A 500, then the part found deleted by the list
   expect(hint().value).toBe('Look')
   expect(errorOf(limit())).toBeNull()
   expect(button()).toBeNull()
+})
+
+test('[web-content-items/R25-S34] A 500, then a list read answering 404 for a part still listed', async () => {
+  routes[LIMIT] = broken
+  await open()
+  const list = held(() => problem(404, 'NOT_FOUND'))
+  routes[LIST] = list.route
+  choose('3')
+  type('Look')
+  await press()
+  await list.release()
+  // A failed read: the field says so and the item stays open.
+  await waitFor(() => expect(errorOf(limit())).toBe(generic))
+  expect(within(pane()).queryByText(goneMessage)).toBeNull()
+  expect(limit().value).toBe('3')
+  expect(noteText()).toBe(note.unsaved)
+  expect(statusTexts()).toEqual([generic])
+  expect(button().disabled).toBe(false)
 })
 
 test('[web-content-items/R25-S34] A 500, then a 404 of the hint', async () => {
