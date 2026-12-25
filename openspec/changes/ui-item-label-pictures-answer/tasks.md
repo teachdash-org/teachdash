@@ -61,8 +61,8 @@ Frontend only: no "Failing tests" section and no test review. Each group lands i
 - [x] 8.1 Rewrite the test of `web-homework/R13-S34` in `pages/StudentHomeworkDoPage.test.tsx` to the new scenario text; the title starts with "[web-homework/R13-S34]", followed by words that say the item is answered on the page. For the result rows, the stubbed save reply and the `on review` item carry `result`, one mark per picture (`marks`) and `acceptedAnswers`. No production change is expected.
 - [x] 8.2 Fix the two `web-item-label-pictures/R7-S7` tests in `items/labelPictures/TeacherResults.test.tsx` as D17 says.
 - [x] 8.3 Run only those two files with `scripts/frontend-files` (`check`, `format`, `test`).
-- [ ] 8.4 The extra shot `homework-label-pictures.png` (D18); retake other final shots only where the result changed.
-- [ ] 8.5 The "Live-check items" block for the PR, LC1 to LC11.
+- [x] 8.4 The extra shot `homework-label-pictures.png` (D18); retake other final shots only where the result changed.
+- [x] 8.5 The "Live-check items" block for the PR, LC1 to LC11.
 - [ ] 8.6 `scripts/full-build` once before the code gate request.
 - [ ] 8.7 Before the gate request, a trial merge with `origin/main`, with the unit tests of the homework page, the results page and `items/labelPictures`.
 - [ ] 8.8 A fresh `reviewer` checks the diffs of the existing tests edited (8.1, 8.2).
