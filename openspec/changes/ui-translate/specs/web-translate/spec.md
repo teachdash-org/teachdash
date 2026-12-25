@@ -8,7 +8,7 @@ Lets a student or a teacher select words in the text of a lesson item, read thei
 
 ### Requirement: R1 A selection in item text offers a Translate button and a press sends one request
 
-On the student lesson and homework pages and the teacher preview, a selection in item text that is one stored string SHALL offer "Translate", only when the course has a target language other than the reader's native one. Selected words are completed to whole words. Only a press SHALL post `{selection, context}` to the translate endpoint; over 10 words or 100 UTF-16 units the button is `aria-disabled` with a hint. A selection over two blocks or items offers nothing.
+On the student lesson and homework pages and the teacher preview, a selection in item text that is one stored string SHALL offer "Translate", only when the course has a target language other than the reader's native one. Selected words are completed to whole words. Only a press SHALL post `{selection, context}` to the translate endpoint; over 10 words or 100 UTF-16 units the button is `aria-disabled` with a hint. A selection over two blocks or items, or partly in unmarked text, offers nothing.
 
 #### Scenario: web-translate/R1-S1 A selection sends nothing and one press sends one request
 - **GIVEN** a student with native language `ru` on an open lesson of an `en` target course with a theory item "I like green apples."
@@ -73,7 +73,7 @@ On the student lesson and homework pages and the teacher preview, a selection in
 
 #### Scenario: web-translate/R1-S9 Other text offers nothing
 - **GIVEN** the student lesson page, the homework page and the preview with items of all types, one of them answered and commented, and a closed homework item
-- **WHEN** a word is selected, one at a time, in each of: a lesson or part title; the text of a button (reorder, sort, matching and word-box chips) or of a select; an input or a textarea; the item-level hint; a typed answer, an accepted answer or a joined value; a teacher's comment, a verdict or the attempts line; a UI label; the translation column of a word list; the alt text shown for an image; the title of a closed homework item
+- **WHEN** a word is selected, one at a time, in each of: a lesson or part title; the text of a button (reorder, sort, matching and word-box chips) or of a select; an input or a textarea; the item-level hint; a typed answer, an accepted answer that is not one stored string (shown inside a view or joined; the right answers of R1-S8 are offered) or a joined value; a teacher's comment, a verdict or the attempts line; a UI label; the translation column of a word list; the alt text shown for an image; the title of a closed homework item
 - **THEN** no "Translate" button is shown and no request is sent
 - **AND** the preview shows no hidden audio script to select
 
@@ -99,9 +99,9 @@ On the student lesson and homework pages and the teacher preview, a selection in
 - **WHEN** the selection starts at the start of the first and ends at offset 0 of the second, as a triple click leaves it
 - **THEN** "Translate" is shown and the `selection` and `context` are the first paragraph
 
-#### Scenario: web-translate/R1-S14 Two blocks or two items offer nothing
+#### Scenario: web-translate/R1-S14 Two blocks, two items or unmarked text offer nothing
 - **GIVEN** a lesson with two items, the first with two paragraphs and a gap-fill sentence
-- **WHEN** the reader selects across the two paragraphs, across two items, and across a gap over two text segments, one at a time
+- **WHEN** the reader selects across the two paragraphs, across two items, across a gap over two text segments, from a statement into its "True" label and from a text into the item's hint, one at a time
 - **THEN** no button is shown and no request is sent
 
 #### Scenario: web-translate/R1-S15 A long block is cut to a window of whole words
@@ -124,13 +124,13 @@ On the student lesson and homework pages and the teacher preview, a selection in
 
 #### Scenario: web-translate/R1-S18 A mouse drag over an option does not pick it
 - **GIVEN** an unanswered test item with options, and a numeric item whose question is the label of its input
-- **WHEN** a mouse click ends with a non-empty selection inside an option's label, and one inside the question label
-- **THEN** the option is not checked or unchecked, focus does not move into the input, and "Translate" is shown
+- **WHEN** a press whose `pointerdown` on the label is a mouse ends in a `click` with a non-empty selection inside an option's label, and one inside the question label
+- **THEN** each `click` has its default action prevented, so the option is not checked or unchecked and the label does not focus the input, and "Translate" is shown
 - **AND** a mouse click with no selection checks the option as before
 
 #### Scenario: web-translate/R1-S19 Touch and keyboard picks are not suppressed
 - **GIVEN** a non-empty selection inside an option's label
-- **WHEN** the reader taps the option by touch, and in a second run presses Space on its focused control
+- **WHEN** the reader taps the option by touch (a touch `pointerdown`, then the `click`), and in a second run presses Space on its focused control
 - **THEN** the option is checked
 
 #### Scenario: web-translate/R1-S20 The press uses what was selected when the button appeared
@@ -139,7 +139,7 @@ On the student lesson and homework pages and the teacher preview, a selection in
 - **THEN** the button is still there, and the press sends `selection` "green apples" with the context captured with it
 
 #### Scenario: web-translate/R1-S21 A locked item still offers a working button
-- **GIVEN** a test item and a true or false item whose controls are disabled (answered right, or a sent homework)
+- **GIVEN** a test item and a true or false item whose controls are disabled (a sent homework, or a Check in flight or held)
 - **WHEN** the reader selects a word of an option or a statement
 - **THEN** "Translate" is enabled and a press sends the request
 
@@ -147,11 +147,28 @@ On the student lesson and homework pages and the teacher preview, a selection in
 - **GIVEN** the lesson page at 1280x800 and at a phone width
 - **WHEN** words are selected in the middle of the window, and then in the last visible line
 - **THEN** in the middle the button is below the end of the selection and does not cover it, and no other element moved
-- **AND** in the last line at 1280 it is above the selection; at the phone width it is never above it, and it lies wholly above the tab bar
+- **AND** in the last line at 1280 it is above the selection
+- **AND** in the last line at the phone width it is not flipped: it starts below the selection's end where the room above the tab bar holds it, and otherwise its bottom edge is the top of the tab bar; it may cover lesson text below the selection's line and never the tab bar
+
+#### Scenario: web-translate/R1-S23 A double click on a word in an option ticks it
+- **GIVEN** an unanswered test item, one with radios and another option picked, and in a second run one with checkboxes
+- **WHEN** the reader double-clicks a word of an option with the mouse
+- **THEN** the first click ticks that option, for a radio in place of the earlier pick, the second click is suppressed so the option stays ticked, and "Translate" is shown
+- **AND** no answer is sent until the answer button is pressed
+
+#### Scenario: web-translate/R1-S24 The button leaves a fieldset that is disabled later
+- **GIVEN** "Translate" shown after the label of an option of an enabled test item
+- **WHEN** the item's fieldset becomes disabled, by a Check in flight or a lock
+- **THEN** the button follows the `fieldset`, is enabled, keeps focus if it had it, and a press sends the request
+
+#### Scenario: web-translate/R1-S25 A touch selection that ends in pointercancel offers the button
+- **GIVEN** a touch `pointerdown` on an item's text and a selection made while it is down
+- **WHEN** the pointer ends with `pointercancel` and no `pointerup`, as a long press or a handle drag may
+- **THEN** "Translate" is shown
 
 ### Requirement: R2 The panel shows the translation or a readable error and keeps the page as it was
 
-A press SHALL open one non-modal dialog quoting the selected words, with a busy state, then the translation with the language pair, or a text for the failure without the error code, with "Try again" where a repeat can help. A 401 ends the session as elsewhere. A late answer of a closed or replaced panel is dropped. Selection, context and translation SHALL NOT reach the URL, browser storage or the console.
+A press SHALL open one non-modal dialog quoting the selected words, with a busy state, then the translation with the language pair, or a text for the failure without the error code, with "Try again" where a repeat can help. A 401 ends the session as elsewhere. A late answer of a closed or replaced panel is dropped. Words and translation are plain text. Selection, context and translation SHALL NOT reach the URL, browser storage or the console.
 
 #### Scenario: web-translate/R2-S1 While the request runs the panel is busy
 - **GIVEN** a held translate request
@@ -163,6 +180,7 @@ A press SHALL open one non-modal dialog quoting the selected words, with a busy 
 - **WHEN** the answer arrives
 - **THEN** the busy button is gone, the dialog shows "green apples" with `lang="en"`, "зелёные яблоки" with `lang="ru"` and "English – Russian"
 - **AND** in a second run, a student with native `en` on a `ru` target course sees the words with `lang="ru"`, the translation with `lang="en"` and "Russian – English"
+- **AND** in a third run the translation `**x** $x$ <img src="x"> https://example.com` is shown as exactly those characters, with no bold, formula, image or link
 
 #### Scenario: web-translate/R2-S3 The daily limit
 - **GIVEN** in separate runs the answers 429 `TRANSLATION_LIMIT_REACHED` and 429 `LLM_LIMIT_REACHED`
@@ -180,6 +198,7 @@ A press SHALL open one non-modal dialog quoting the selected words, with a busy 
 - **THEN** the alert "No connection to the server. Check your internet and try again." is shown first
 - **AND** the retry sends the same body, "Try again" keeps its label and focus, is `aria-disabled="true"` and ignores a second press
 - **AND** the 200 shows the translation and focus is on the dialog, not on `<body>`
+- **AND** in a second run the retry fails the same way: the alert is inserted anew, so it is announced again, and the same "Try again" keeps focus
 
 #### Scenario: web-translate/R2-S6 The course has no translation any more
 - **WHEN** the answer is 409 `TRANSLATION_NOT_APPLICABLE`
@@ -229,7 +248,7 @@ After a translation a student, and no teacher, SHALL get "Add to dictionary", wh
 #### Scenario: web-translate/R3-S3 Adding and added
 - **GIVEN** a held add request
 - **WHEN** the student presses "Add to dictionary" and it then answers 201
-- **THEN** while it runs the button is natively disabled, reads "Adding…" with `aria-busy="true"` and keeps its width, a second press sends nothing, and focus stays in the dialog
+- **THEN** while it runs the button is natively disabled, reads "Adding…" with `aria-busy="true"` and keeps its width, a second press sends nothing, and the press has put focus on the dialog, not on `<body>`
 - **AND** then the button is replaced by "In your dictionary" with a check icon, which is announced and takes focus if the student did not move it, and is not a tab stop
 
 #### Scenario: web-translate/R3-S4 A word that is already there
@@ -245,6 +264,7 @@ After a translation a student, and no teacher, SHALL get "Add to dictionary", wh
 - **WHEN** the student presses "Add to dictionary" and then "Try again"
 - **THEN** each shows the alert "Could not add to your dictionary. Try again." under the translation with "Try again", focused if the student did not move focus
 - **AND** "Try again" sends the same body and a 201 then shows "In your dictionary"
+- **AND** in a further run "Try again" fails too: the alert is inserted anew, so it is announced again
 
 #### Scenario: web-translate/R3-S7 Closing does not cancel the add
 - **GIVEN** a held add request
@@ -253,7 +273,7 @@ After a translation a student, and no teacher, SHALL get "Add to dictionary", wh
 
 ### Requirement: R4 The panel works on a phone, by keyboard, with assistive technology and in Russian
 
-Below 64rem the panel SHALL be a sheet above the tab bar, at most half the window high, with its own scroll; from 64rem a popover. The button is reachable by Tab after its text. Focus moves into the panel on open; Escape, close and Tab out return it to the button or the item, never to `<body>`; an outside press closes it where pressed. One panel at a time. Results and errors are announced; every UI string is in `en` and `ru`.
+Below 64rem the panel SHALL be a sheet above the tab bar, at most half the window high, with its own scroll; from 64rem a popover. The button is reachable by Tab after its text and stays while its panel is open or it has focus. Focus moves into the panel on open; Escape, close and Tab out return it to the button or the item, never to `<body>`; a completed outside press closes it, leaving focus there. One panel at a time. Results and errors are announced; every UI string is in `en` and `ru`.
 
 #### Scenario: web-translate/R4-S1 A sheet on a phone and a popover on a desktop
 - **GIVEN** the lesson page with a long translation and the UI language `ru`, at 360 CSS px and at 1280
@@ -265,6 +285,7 @@ Below 64rem the panel SHALL be a sheet above the tab bar, at most half the windo
 - **GIVEN** a homework page at 360 CSS px with a selection in the lowest visible line above the sticky bar
 - **WHEN** the button is shown and then pressed
 - **THEN** the button and the whole sheet are on top: neither the tab bar nor the homework bar covers any part of them
+- **AND** where the room under the selection does not hold the button, it may cover the selection or the homework bar, never the tab bar
 
 #### Scenario: web-translate/R4-S3 The button follows its text in the tab order
 - **GIVEN** a selection in an item's paragraph, and in a second run in a test option
@@ -277,6 +298,7 @@ Below 64rem the panel SHALL be a sheet above the tab bar, at most half the windo
 - **WHEN** the reader presses it, and then presses Escape, and in a second run the close button
 - **THEN** on open focus is on the dialog, whose controls follow in the order close, then "Try again" or "Add to dictionary"
 - **AND** Escape and close remove the dialog and put focus on "Translate"
+- **AND** in a third run the browser selection collapses at the press: "Translate" stays while the panel is open, gets focus on Escape and stays while it has it
 
 #### Scenario: web-translate/R4-S5 Tab out closes the panel
 - **WHEN** Tab is pressed on the last control of the dialog, and in a second run Shift+Tab on the dialog or its first control
@@ -291,6 +313,7 @@ Below 64rem the panel SHALL be a sheet above the tab bar, at most half the windo
 - **GIVEN** an open panel whose "Translate" button is gone because the item was read again
 - **WHEN** the reader presses Escape
 - **THEN** focus is on the item, not on `<body>`
+- **AND** before that, the captured words being gone, the open panel keeps its last position
 - **AND** with only the button shown, Escape hides it, and if it had focus, focus is on the item
 
 #### Scenario: web-translate/R4-S8 One panel at a time
@@ -308,3 +331,8 @@ Below 64rem the panel SHALL be a sheet above the tab bar, at most half the windo
 - **GIVEN** the UI language `ru`
 - **WHEN** the button, the hints, the loading state, the result, each error and the add states are shown
 - **THEN** they read «Перевести», «Выделите не больше 10 слов.», «Выделите фрагмент короче.», «Перевод», «Перевод…», «Закрыть перевод», «Английский – Русский», «Переводы на сегодня закончились. Лимит обновится в полночь по UTC.», «Перевод сейчас недоступен.», «Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.», «Для этого курса перевод недоступен.», «Не удалось перевести эти слова. Выделите другие слова. Если урок изменился, обновите страницу.», «Этот элемент больше недоступен.», «Добавить в словарь», «Добавление…», «В вашем словаре», «Словарь заполнен. Удалите ненужные слова и повторите попытку.», «Не удалось добавить в словарь. Попробуйте ещё раз.» and «Повторить попытку», with no English string
+
+#### Scenario: web-translate/R4-S11 A scroll that starts outside does not close the panel
+- **GIVEN** an open panel with a held request
+- **WHEN** a touch `pointerdown` outside it ends with `pointercancel`, or the page scrolls before the `pointerup`, and in a second run a press outside is completed on "Translate"
+- **THEN** the panel stays open and the request is not aborted
