@@ -32,6 +32,7 @@ function item(overrides: Partial<Item> = {}): Item {
     payload: { text: 'Hello, my name is Anna.' },
     position: 2,
     version: 1,
+    teacherOnly: false,
     createdAt: '2026-01-01T00:00:00Z',
     updatedAt: '2026-01-01T00:00:00Z',
     ...overrides,
@@ -740,4 +741,24 @@ test('A held focus is not restored over a focused control outside the pane', () 
   // then
   expect(document.activeElement).toBe(outside)
   outside.remove()
+})
+
+test('A hidden item has a text-only badge under the position line and a line under "How students see it"', () => {
+  const hidden = item({ teacherOnly: true })
+  const { rerender } = render(<EditorPane view={shown({ item: hidden })} />)
+  const badge = within(pane()).getByText(en.items.hidden.label)
+  const position = within(pane()).getByText('Item 2 of 3 in “Vocabulary”')
+  expect(position.nextElementSibling!.contains(badge)).toBe(true)
+  expect(position.nextElementSibling!.querySelector('svg')).toBeNull()
+  expect(within(pane()).getByText(en.items.hidden.preview)).toBeTruthy()
+
+  // none for an item that is not hidden
+  rerender(<EditorPane view={shown()} />)
+  expect(within(pane()).queryByText(en.items.hidden.label)).toBeNull()
+  expect(within(pane()).queryByText(en.items.hidden.preview)).toBeNull()
+
+  // and none in the gone state
+  rerender(<EditorPane view={shown({ item: hidden, gone: true })} />)
+  expect(within(pane()).queryByText(en.items.hidden.label)).toBeNull()
+  expect(within(pane()).queryByText(en.items.hidden.preview)).toBeNull()
 })

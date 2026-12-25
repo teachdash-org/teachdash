@@ -921,6 +921,10 @@
       "impact_one": "{{count, number}}\u00a0student loses access to this item, and the answers to it are deleted.",
       "impact_other": "{{count, number}}\u00a0students lose access to this item, and the answers to it are deleted."
     },
+    "hidden": {
+      "label": "Hidden from students",
+      "preview": "Students do not see this item while it is hidden."
+    },
     "draft": {
       "notSaved": "Not saved yet",
       "preview": "Appears here after you save the item."
@@ -1888,6 +1892,7 @@
     "none": "Choose at least one item.",
     "tooMany": "Choose no more than 50 items.",
     "notAnswerable": "Cannot be added: there is nothing to answer.",
+    "hidden": "Cannot be added: it is hidden from students.",
     "nothing": "Nothing here can be added to homework.",
     "noItems": "No items yet.",
     "noParts": "No parts yet."

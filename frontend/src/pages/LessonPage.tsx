@@ -1003,6 +1003,7 @@ function LessonView({
             .filter(
               (item) =>
                 ticked.has(item.id) &&
+                !item.teacherOnly &&
                 catalogueRow(item.type)?.group !== 'material',
             )
             .map((item) => item.id)
@@ -1014,7 +1015,8 @@ function LessonView({
       return (
         entry?.status === 'ready' &&
         entry.items.every(
-          (item) => catalogueRow(item.type)?.group === 'material',
+          (item) =>
+            item.teacherOnly || catalogueRow(item.type)?.group === 'material',
         )
       )
     }) ?? false
@@ -1057,6 +1059,7 @@ function LessonView({
       payload,
       position: 0,
       version: 0,
+      teacherOnly: false,
       createdAt: '',
       updatedAt: '',
     }

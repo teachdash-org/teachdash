@@ -11,6 +11,8 @@ export type Item = {
   version: number
   createdAt: string
   updatedAt: string
+  // Hidden from students (items R8).
+  teacherOnly: boolean
 }
 
 function toItem(raw: unknown): Item {
@@ -32,6 +34,7 @@ function toItem(raw: unknown): Item {
     version: typeof item.version === 'number' ? item.version : 0,
     createdAt: typeof item.createdAt === 'string' ? item.createdAt : '',
     updatedAt: typeof item.updatedAt === 'string' ? item.updatedAt : '',
+    teacherOnly: item.teacherOnly === true,
   }
 }
 

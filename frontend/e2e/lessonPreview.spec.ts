@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import en from '../src/i18n/en.json' with { type: 'json' }
 import ru from '../src/i18n/ru.json' with { type: 'json' }
 import { chooseLanguage, createTeacherAndLoginInUi, tabKey } from './accounts'
-import { post } from './itemSetup'
+import { csrf, post } from './itemSetup'
 import { settle, stableBox } from './layout'
 import {
   expectNoSideScroll,
@@ -920,4 +920,76 @@ test('[web-content-items/R21-S2] The row of "Rename" and "Preview" is kept while
   expect(await top(page.getByRole('list', { name: en.parts.listLabel }))).toBe(
     loadingTop,
   )
+})
+
+test('[web-content-items/R22-S14] Items hidden from students are left out of the preview and stay listed on the lesson page', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await createTeacherAndLoginInUi(page, playwright, baseURL, 'Anna')
+  const course = await post(page, 'teacher/courses', {
+    title: 'English B1',
+    instructionLanguage: 'en',
+    targetLanguage: null,
+  })
+  const base = `teacher/courses/${course.id}/lessons`
+  const lesson = await post(page, base, { title: 'Present Simple' })
+  const parts = `${base}/${lesson.id}/parts`
+  const addPart = async (
+    title: string,
+    items: [title: string, text: string, hidden: boolean][],
+  ) => {
+    const part = await post(page, parts, { title })
+    const path = `${parts}/${part.id}/items`
+    for (const [itemTitle, text, hidden] of items) {
+      const item = await post(page, path, {
+        type: 'theory',
+        title: itemTitle,
+        payload: { text },
+      })
+      if (!hidden) continue
+      const response = await page.request.put(
+        `/api/${path}/${item.id}/teacher-only`,
+        { headers: await csrf(page) },
+      )
+      expect(response.status()).toBe(200)
+    }
+  }
+  await addPart('Warm-up', [
+    ['Hello', 'Say hello.', false],
+    ['Teacher note', 'Do not read aloud.', true],
+  ])
+  await addPart('Notes', [['Answers', 'Key: cat.', true]])
+  await addPart('Practice', [['Drill', 'Repeat after me.', false]])
+  const lessonPage = `/teacher/courses/${course.id}/lessons/${lesson.id}`
+
+  await page.goto(`${lessonPage}/preview`)
+
+  await expect(
+    page
+      .getByRole('heading', { level: 2 })
+      .or(page.getByRole('heading', { level: 3 })),
+  ).toHaveText(['Warm-up', 'Hello', 'Notes', 'Practice', 'Drill'])
+  await expect(page.getByText(en.studentLesson.partEmpty)).toHaveCount(1)
+  const html = await page.content()
+  for (const text of [
+    'Teacher note',
+    'Do not read aloud.',
+    'Answers',
+    'Key: cat.',
+  ]) {
+    expect(html).not.toContain(text)
+  }
+
+  // the lesson page of the same lesson still lists the hidden items, with their badge
+  await page.goto(lessonPage)
+  for (const text of ['Do not read aloud.', 'Key: cat.']) {
+    const row = page.getByRole('button', {
+      name: `Theory, ${text}, ${en.items.hidden.label}`,
+    })
+    await expect(row).toBeVisible()
+    await expect(row.getByText(en.items.hidden.label)).toBeVisible()
+  }
 })

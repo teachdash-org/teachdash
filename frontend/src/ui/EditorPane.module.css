@@ -161,6 +161,12 @@
   overflow-wrap: anywhere;
 }
 
+/* A flex row, so the badge is as wide as its words. */
+.hiddenBadge {
+  display: flex;
+  min-inline-size: 0;
+}
+
 /* "How students see it": the heading (on phones the type's name above it), then the box. */
 .preview {
   display: flex;
@@ -175,8 +181,10 @@
   gap: var(--space-adjacent);
 }
 
-/* The phone's type-name line: small and muted, every language (R8-S33). */
-.typeName {
+/* The phone's type-name line (small and muted, every language, R8-S33) and the line under the
+   heading that says students do not see a hidden item. */
+.typeName,
+.hiddenNote {
   margin: 0;
   color: var(--color-text-muted);
   font-size: var(--text-small);

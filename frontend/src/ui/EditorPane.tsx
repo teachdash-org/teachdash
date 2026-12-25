@@ -24,6 +24,7 @@ import {
 import { Button } from './Button'
 import { EditorFooter } from './EditorFooter'
 import { icons } from './icons'
+import { StatusBadge } from './StatusBadge'
 import { StatusMessage } from './StatusMessage'
 import { TextInput } from './TextInput'
 import {
@@ -147,8 +148,11 @@ function EditorHead({
   phone,
   headingRef,
   draft,
+  hidden,
 }: {
   item: Item
+  // The badge "Hidden from students" under the position line.
+  hidden: boolean
   partTitle: string
   position: number
   total: number
@@ -228,6 +232,13 @@ function EditorHead({
                   part: partTitle,
                 })}
           </p>
+          {hidden ? (
+            <div className={styles.hiddenBadge}>
+              <StatusBadge tone="neutral" wrapLabelOnNarrow>
+                {t('items.hidden.label')}
+              </StatusBadge>
+            </div>
+          ) : null}
         </div>
       </div>
       {draft ? null : phone ? (
@@ -543,11 +554,14 @@ function ItemPreview({
   payload,
   lang,
   phone,
+  hidden,
 }: {
   entry: AnyItemTypeEntry
   payload: unknown
   lang: string
   phone: boolean
+  // A line says students do not see the item.
+  hidden: boolean
 }) {
   const { t } = useTranslation()
   const [shown, setShown] = useState(payload)
@@ -566,6 +580,9 @@ function ItemPreview({
         <h3 className={styles.previewHeading}>
           {t('items.editor.preview.heading')}
         </h3>
+        {hidden ? (
+          <p className={styles.hiddenNote}>{t('items.hidden.preview')}</p>
+        ) : null}
       </div>
       <div className={styles.box} lang={lang} data-surface="sunken">
         <View content={content} lang={lang} />
@@ -653,6 +670,8 @@ export function EditorPane({
   const types = use(ItemTypesContext)
   const entry =
     view.kind === 'item' ? entryFor(view.item.type, types) : undefined
+  // The marker of an item hidden from students; an item that is gone has none.
+  const hidden = view.kind === 'item' && view.item.teacherOnly && !view.gone
   // The field that lost the focus because the window or the tab did: when it gets the focus
   // back the page stays where the teacher left it. It is recorded when the window blurs, while
   // the field still holds the focus: `document.hasFocus()` inside the field's own blur differs
@@ -734,6 +753,7 @@ export function EditorPane({
               phone={phone}
               headingRef={headingRef}
               draft={view.draftNumber !== undefined}
+              hidden={hidden}
             />
             {notice}
           </div>
@@ -768,6 +788,7 @@ export function EditorPane({
               payload={view.draft.payload}
               lang={view.lang}
               phone={phone}
+              hidden={hidden}
             />
           ) : null}
         </div>
