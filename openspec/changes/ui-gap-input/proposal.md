@@ -18,7 +18,7 @@ Decided by the main agent on the engineer's delegation (unattended run). The rej
 - **D8 Test strength.** The web-content-items/R10-S4 test for a long text with no gap gets the focus and value asserts.
 - **D9 Already done on `main`, no task.** The mount-effect race of the gap-fill View (#892, 6d4d6c8c1, with a test) and the fix clause of `textTooLongNoGap` (decision D28 of PR #690).
 - **D10 Spec shape.** MODIFIED requirements only, no ADDED one.
-- **D11 After critique round 1.** Scenarios measure the text instead of `scrollWidth` (false in WebKit), R11 and both R3 state the new behaviour, the test strings are literal, one shot of the invalid and disabled states is added, and the live-check items name route and state.
+- **D11 After critique rounds 1 and 2.** Scenarios measure the text instead of `scrollWidth` (false in WebKit), R11 and both R3 state the new behaviour, the test strings are literal, one shot of the invalid and disabled states is added, and the live-check items name route and state; after round 2 `scrollLeft` may be 2 CSS px and growth is required only with `field-sizing`.
 
 ## Research
 

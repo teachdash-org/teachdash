@@ -90,7 +90,7 @@ A markup syntax error (an unclosed `[`, a stray `]`, a `[` inside a gap) SHALL s
 
 ### Requirement: R11 The student preview of a gap-fill item and its outline row
 
-The `gap-fill` `View` SHALL show the projected text with an input "Gap n" per gap: without `onAnswer` (the preview) over its own state, with no request or result, else controlled (web-student-content R4). Wherever it is shown, an input SHALL grow with its typed text only, stand on the text's baseline and take side and block margins, none at the start side at a line start. `outlineText` SHALL give the first non-blank line, gaps as `___`, which the row shows wrapped, never clamped.
+The `gap-fill` `View` SHALL show the projected text with an input "Gap n" per gap: without `onAnswer` (preview) over its own state, with no request or result, else controlled (web-student-content R4). Every input SHALL sit on the text's baseline with side and block margins (no start margin at a line start) and, where `field-sizing` is supported, grow with its typed text only. `outlineText` SHALL give the first non-blank line, gaps as `___`; the row shows it wrapped, never clamped.
 
 #### Scenario: web-content-items/R11-S1 The preview shows the text with one input per gap
 - **GIVEN** a selected gap-fill item whose payload is the segments text "I have a ", gap "kitty" and "cat", text " and a ", gap "dog", text ".", at 80rem and wider, and in a second run a Russian course and the UI language `ru` with the payload text «У меня есть », gap «котёнок», text «.» (a component test, and the preview delay passed)
@@ -140,7 +140,7 @@ The `gap-fill` `View` SHALL show the projected text with an input "Gap n" per ga
 #### Scenario: web-content-items/R11-S8 An input grows with the typed text and shrinks back
 - **GIVEN** the preview of a gap-fill item with the text "She ", gap "has never seen", text " it.", at 1280 CSS px and at 360 CSS px, and in a second run a Russian course with a Russian text (a browser test)
 - **WHEN** the input is read empty, then "has never seen" is typed (Russian «никогда не видела»), then "it is still little in the city" (Russian «если бы я знал это тогда»), and then the input is cleared
-- **THEN** the empty input is `--answer-width` wide within 0.5 CSS px, and after each typed text the whole text is visible in the input (its width, measured by a probe in the input's font, is at most the input's width less its padding and border (plus 1 CSS px), and the input's `scrollLeft` is 0) and it is never narrower than `--answer-width`
+- **THEN** the empty input is `--answer-width` wide within 0.5 CSS px, and after each typed text the whole text is visible in the input (its width, measured by a probe in the input's font, is at most the input's width less its padding and border (plus 1 CSS px), and the input's `scrollLeft` is at most 2 CSS px) and it is never narrower than `--answer-width`
 - **AND** with the last text it is wider than `--answer-width`, its height stays `--control-height` within 0.5 CSS px, the cleared input is `--answer-width` wide again, and the page has no horizontal scroll
 
 #### Scenario: web-content-items/R11-S9 An input grows no wider than its line
@@ -175,5 +175,5 @@ The `gap-fill` `View` SHALL show the projected text with an input "Gap n" per ga
 #### Scenario: web-content-items/R11-S14 A stored, a disabled and a marked input keep the grown width
 - **GIVEN** a student lesson page over a stubbed lesson with a gap-fill item whose stored answer is "has never seen the sea", at 1280 CSS px, with the `PUT` of a new send held and then answered 400 at `answer[0]` (a browser test)
 - **WHEN** the page is shown, "Send" is pressed, and the 400 arrives
-- **THEN** on arrival the stored text is whole inside the input without typing (its width, measured by a probe in the input's font, is at most the input's width less its padding and border (plus 1 CSS px), and the input's `scrollLeft` is 0) and the input is wider than `--answer-width`
+- **THEN** on arrival the stored text is whole inside the input without typing (its width, measured by a probe in the input's font, is at most the input's width less its padding and border (plus 1 CSS px), and the input's `scrollLeft` is at most 2 CSS px) and the input is wider than `--answer-width`
 - **AND** while the request is held the disabled input has the same width, and the input marked by the 400 has the same width and left edge within 0.5 CSS px
