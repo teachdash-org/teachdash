@@ -2413,17 +2413,20 @@ test('[web-admin-teachers/R8-S17] Tab reaches Send again, Wrong address?, Close,
   page,
   playwright,
   baseURL,
+  browserName,
 }) => {
   // given the notice with focus on Send again
   const world = await correctionWorld(page, playwright, baseURL)
   await world.sendAgain.focus()
 
-  // when Tab is pressed
-  await page.keyboard.press('Tab')
+  // when Tab is pressed (macOS WebKit uses Option+Tab to visit all controls)
+  const isMacWebKit = browserName === 'webkit' && process.platform === 'darwin'
+  const tab = isMacWebKit ? 'Alt+Tab' : 'Tab'
+  await page.keyboard.press(tab)
 
   // then focus is on Wrong address?, then on Close
   await expect(world.wrong).toBeFocused()
-  await page.keyboard.press('Tab')
+  await page.keyboard.press(tab)
   await expect(world.close).toBeFocused()
 
   // and Enter on Wrong address? opens the dialog with no request
