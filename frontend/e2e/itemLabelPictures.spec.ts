@@ -497,10 +497,15 @@ test('[web-item-label-pictures/R3-S9] The student page and the lesson preview sh
     page.on('request', (request) => sent.push(request.url()))
     await selects.nth(0).selectOption({ label: 'a ferry' })
     await expect(selects.nth(0).locator('option:checked')).toHaveText('a ferry')
-    // the student's view stands in the answer frame with its own "Send" (R5); the lesson
+    // the student's view stands in the answer frame with its own button (R5); the lesson
     // preview has none
     await expect(
-      page.getByRole('button', { name: en.studentLesson.send, exact: true }),
+      page.getByRole('button', {
+        name: new RegExp(
+          `${en.studentLesson.check}|${en.studentLesson.send}`,
+          'i',
+        ),
+      }),
     ).toHaveCount(student ? 1 : 0)
     if (student) await expect(page.locator('main form select')).toHaveCount(3)
     await expect(page.locator('main [class*=result]')).toHaveCount(0)

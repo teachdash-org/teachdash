@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import {
   answerPractice,
+  countImportText,
   createVocabularyEntry,
   deleteVocabularyEntry,
   getPracticeBatch,
   listVocabulary,
+  studentVocabulary,
   updateVocabularyEntry,
 } from './vocabulary'
 
@@ -230,4 +232,61 @@ test.each<[string, unknown]>([
   await expect(
     answerPractice('1', { mode: 'TYPE', answer: 'a' }),
   ).rejects.toThrow()
+})
+
+test.each<[string, string, number]>([
+  ['an empty text', '', 0],
+  ['white space only', ' \t\u00a0\u2003\n\n', 0],
+  ['CRLF breaks', 'a\r\n\r\nb\r\n', 2],
+  ['a lone CR, which is no break', 'a\rb', 1],
+  ['U+0085, which is white space', '\u0085', 0],
+  ['U+FEFF, which is not', '\ufeff', 1],
+])('[web-vocabulary/R10-S3] countImportText counts %s', (_n, text, lines) => {
+  expect(countImportText(text)).toEqual({ lines, chars: text.length })
+})
+
+test('[web-vocabulary/R10-S5] importWords posts the text unchanged and reads the report', async () => {
+  const rejected = [{ line: 3, field: 'line', code: 'INVALID_FORMAT' }]
+  fetchMock.mockResolvedValueOnce(
+    Response.json({ added: [{}, {}], skipped: [{}], rejected }),
+  )
+
+  const result = await studentVocabulary.importWords({
+    courseId: 'c1',
+    text: ' a - б \n\n',
+  })
+
+  expect(fetchMock.mock.calls[0][0]).toBe('/api/student/vocabulary/import')
+  expect(fetchMock.mock.calls[0][1].method).toBe('POST')
+  expect(JSON.parse(fetchMock.mock.calls[0][1].body as string)).toEqual({
+    courseId: 'c1',
+    text: ' a - б \n\n',
+  })
+  expect(result).toEqual({ added: 2, skipped: 1, rejected })
+})
+
+test.each<[string, unknown]>([
+  ['null', null],
+  ['no added', { skipped: [], rejected: [] }],
+  ['no skipped', { added: [], rejected: [] }],
+  ['no rejected', { added: [], skipped: [] }],
+  ['a null rejected line', { added: [], skipped: [], rejected: [null] }],
+  [
+    'a rejected line without a number',
+    { added: [], skipped: [], rejected: [{ field: 'line', code: 'X' }] },
+  ],
+  [
+    'a rejected line whose field is not a string',
+    { added: [], skipped: [], rejected: [{ line: 1, code: 'X' }] },
+  ],
+  [
+    'a rejected line whose code is not a string',
+    { added: [], skipped: [], rejected: [{ line: 1, field: 'line', code: 2 }] },
+  ],
+])('importWords rejects a body with %s', async (_name, body) => {
+  fetchMock.mockResolvedValueOnce(Response.json(body))
+
+  await expect(studentVocabulary.importWords({ text: 'a' })).rejects.toThrow(
+    'Response is not an import report',
+  )
 })

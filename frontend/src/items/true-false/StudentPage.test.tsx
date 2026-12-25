@@ -182,7 +182,7 @@ test.each([
     fireEvent.click(start.querySelector('span')!)
 
     // then each item shows its statements in exactly the order received, "Not stated" only
-    // where `allowNotStated` is true, each item in one form with exactly one "Send" button
+    // where `allowNotStated` is true, each item in one form with exactly one "Check" button
     expect(sets.map((s) => s.querySelector('legend')!.textContent)).toEqual(
       legends,
     )
@@ -199,12 +199,12 @@ test.each([
     expect(forms.slice(0, -1).every((form) => form === forms[0])).toBe(true)
     expect(own).not.toBe(forms[0])
     expect(
-      screen.getAllByRole('button', { name: bundle.studentLesson.send }),
+      screen.getAllByRole('button', { name: bundle.studentLesson.check }),
     ).toHaveLength(2)
     for (const form of new Set(forms)) {
       expect(
         within(form!).getAllByRole('button', {
-          name: bundle.studentLesson.send,
+          name: bundle.studentLesson.check,
         }),
       ).toHaveLength(1)
     }

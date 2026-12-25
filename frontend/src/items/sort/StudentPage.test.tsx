@@ -186,7 +186,7 @@ test.each([
     ).toEqual(content.titles)
 
     // and the placement is shown in its column, and the View is one form with the instruction
-    // line, the columns with their count, "Start again" and one "Send" button
+    // line, the columns with their count, "Start again" and one "Check" button
     expect(
       within(groups[0])
         .getAllByRole('listitem')
@@ -201,7 +201,7 @@ test.each([
     expect(within(form).getByRole('button', { name: start })).toBeTruthy()
     expect(document.querySelectorAll('form')).toHaveLength(1)
     expect(
-      within(form).getAllByRole('button', { name: bundle.studentLesson.send }),
+      within(form).getAllByRole('button', { name: bundle.studentLesson.check }),
     ).toHaveLength(1)
 
     // and no request is sent for the placements

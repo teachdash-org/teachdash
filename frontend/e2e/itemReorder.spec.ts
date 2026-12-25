@@ -2952,10 +2952,10 @@ for (const lang of ['en', 'ru'] as const) {
         ),
       ).toBeVisible()
 
-      // and each of the three reorder items has one "Send" button
+      // and each of the three reorder items has one "Check" button
       await expect(
         page.getByRole('button', {
-          name: copy(lang).studentLesson.send,
+          name: copy(lang).studentLesson.check,
           exact: true,
         }),
       ).toHaveCount(3)
@@ -2965,7 +2965,7 @@ for (const lang of ['en', 'ru'] as const) {
             .locator('form')
             .filter({ has: viewOf(page, lang, mode) })
             .getByRole('button', {
-              name: copy(lang).studentLesson.send,
+              name: copy(lang).studentLesson.check,
               exact: true,
             }),
         ).toHaveCount(1)

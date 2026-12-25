@@ -258,9 +258,9 @@ test('[web-item-sort/R4-S2] The preview follows the typed columns and keeps the 
   expect(groups()).toHaveLength(0)
   expect(bank()).toBeNull()
 
-  // and the preview holds no result, no mark and no Send, and nothing was saved
+  // and the preview holds no result, no mark and no Check, and nothing was saved
   expect(
-    within(previewBox()).queryByRole('button', { name: /send/i }),
+    within(previewBox()).queryByRole('button', { name: /check|send/i }),
   ).toBeNull()
   expect(previewBox().querySelector('[aria-invalid]')).toBeNull()
   expect(writes()).toEqual([])

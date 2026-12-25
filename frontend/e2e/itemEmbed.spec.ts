@@ -657,7 +657,12 @@ test('[web-item-embed/R4-S2] The lesson preview page shows the game and sends no
     expect(new Set(tops).size).toBe(4)
 
     await expect(
-      main.getByRole('button', { name: en.studentLesson.send }),
+      main.getByRole('button', {
+        name: new RegExp(
+          `${en.studentLesson.check}|${en.studentLesson.send}`,
+          'i',
+        ),
+      }),
     ).toHaveCount(0)
     await expect(main.locator('form')).toHaveCount(0)
     await expectNoSideScroll(page, `preview page at ${width}`)
@@ -727,7 +732,12 @@ for (const lang of ['en', 'ru'] as const) {
       await expect(links.nth(1)).toHaveAttribute('href', APP_SRC)
 
       await expect(
-        main.getByRole('button', { name: copy(lang).studentLesson.send }),
+        main.getByRole('button', {
+          name: new RegExp(
+            `${copy(lang).studentLesson.check}|${copy(lang).studentLesson.send}`,
+            'i',
+          ),
+        }),
       ).toHaveCount(0)
       await expect(main.locator('form')).toHaveCount(0)
       for (const result of Object.values(copy(lang).studentLesson.result)) {
