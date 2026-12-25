@@ -594,3 +594,115 @@ test('[web-item-true-false/R4-S5] Tab and Shift+Tab keep every control of a prev
   expect(at.below).toBeGreaterThan(0.5)
   expect(at.scroll).toBe(before)
 })
+
+// ---- Leaving with typed settings (web-content-items R33) ----
+
+test('[web-content-items/R33-S1] A typed hint asks "Discard changes?" on the way out, and the answer covers it', async ({
+  page,
+  playwright,
+  baseURL,
+}, testInfo) => {
+  // given B open with only a typed hint unsaved, beside another item
+  const item = await openItem({ page, playwright, baseURL }, theory, {
+    hint: 'Stored',
+  })
+  await post(page, item.itemsPath, theory)
+  await page.reload()
+  await expect(hintField(page)).toHaveValue('Stored')
+  await hintField(page).fill('Typed')
+  const phone = testInfo.project.name !== 'desktop-chromium'
+  // the way out: another row, on a phone the title bar's back button
+  const leave = () =>
+    phone
+      ? page.getByRole('button', { name: /^Back: / }).click()
+      : page
+          .locator('[data-item-id]')
+          .filter({ hasNot: page.locator(`[data-item-id="${item.id}"]`) })
+          .nth(1)
+          .click()
+  const dialog = page.getByRole('dialog', { name: en.items.discard.title })
+  const sent = writes(page)
+
+  // when the teacher leaves and keeps editing
+  await leave()
+  await expect(dialog).toHaveCount(1)
+  await dialog.getByRole('button', { name: en.items.discard.cancel }).click()
+
+  // then the hint is kept
+  await expect(dialog).toHaveCount(0)
+  await expect(hintField(page)).toHaveValue('Typed')
+  await expect(note(page)).toHaveText(en.items.editor.note.unsaved)
+
+  // and after "Discard changes" the page is left, and B shows the stored hint again
+  await leave()
+  await dialog.getByRole('button', { name: en.items.discard.confirm }).click()
+  if (phone) await expect(hintField(page)).toHaveCount(0)
+  await page.locator(`[data-item-id="${item.id}"]`).click()
+  await expect(hintField(page)).toHaveValue('Stored')
+  await expect(note(page)).toHaveText('')
+  expect(sent).toEqual([])
+})
+
+test('[web-content-items/R33-S4] Closing or reloading the tab asks while the limit is unsaved alone', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  await openItem({ page, playwright, baseURL }, gapFill)
+  const cancelled = () =>
+    page.evaluate(
+      () =>
+        !window.dispatchEvent(new Event('beforeunload', { cancelable: true })),
+    )
+  expect(await cancelled()).toBe(false)
+
+  // when only the limit is chosen, the page cancels the event and shows no dialog of its own
+  await limitField(page).selectOption('3')
+  expect(await cancelled()).toBe(true)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+
+  // and after a save nothing is asked
+  const answered = answerTo(page, 'attempts')
+  await press(page)
+  await answered
+  await expect(note(page)).toHaveText(en.items.editor.note.saved)
+  expect(await cancelled()).toBe(false)
+})
+
+test('[web-content-items/R33-S18] The width switch keeps the typed values, the focus and the selection', async ({
+  page,
+  playwright,
+  baseURL,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop-chromium', 'a desktop run')
+  // given a chosen limit and a typed hint unsaved, three letters selected, at 1100
+  await page.setViewportSize({ width: 1100, height: 800 })
+  await openItem({ page, playwright, baseURL }, gapFill)
+  await limitField(page).selectOption('3')
+  await hintField(page).fill('Typed')
+  await hintField(page).evaluate((el: HTMLTextAreaElement) => {
+    el.focus()
+    el.setSelectionRange(1, 4)
+  })
+  const sent = writes(page)
+
+  // when the window is narrowed to 1000 and widened again
+  for (const width of [1000, 1100]) {
+    await page.setViewportSize({ width, height: 800 })
+    await expect(page.getByRole('button', { name: /^Back: / })).toHaveCount(
+      width < 1024 ? 1 : 0,
+    )
+    // then the values, the focus and the selection are kept
+    await expect(hintField(page)).toBeFocused()
+    expect(
+      await hintField(page).evaluate((el: HTMLTextAreaElement) => [
+        el.value,
+        el.selectionStart,
+        el.selectionEnd,
+      ]),
+    ).toEqual(['Typed', 1, 4])
+    await expect(limitField(page)).toHaveValue('3')
+    await expect(note(page)).toHaveText(en.items.editor.note.unsaved)
+  }
+  expect(sent).toEqual([])
+})

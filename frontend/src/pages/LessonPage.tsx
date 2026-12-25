@@ -1380,7 +1380,7 @@ function LessonView({
     if (itemDraft) {
       lastDraft.current = {
         itemId: itemDraft.itemId,
-        unsaved: itemDraft.unsaved,
+        unsaved: itemDraft.unsaved || itemSettings?.unsaved === true,
         partId:
           selection?.kind === 'found'
             ? selection.partId
@@ -1563,7 +1563,7 @@ function LessonView({
       const loaded = items.of(partId)
       const atLimit =
         loaded?.status === 'ready' && loaded.items.length >= ITEM_LIMIT
-      if (itemDraft?.unsaved && !atLimit) {
+      if (openItemChanged && !atLimit) {
         pickers.finish()
         ask(
           () => latestActions.current?.openDraftDiscarding(partId, type, entry),
@@ -1984,6 +1984,7 @@ function LessonView({
   function openMove() {
     if (selection?.kind !== 'found' || moveLocked() || openGone) return
     if (itemDraft?.unsaved) dropDraft(itemDraft)
+    dropSettings()
     const { item, partId } = selection
     // The status of the move before this one goes. The hidden region is in the page before
     // a move under the load error fills it.
@@ -2325,15 +2326,16 @@ function LessonView({
     setDiscarding(next)
   }
 
+  // Whether what the open item's two forms hold differs from what is saved.
+  const openItemChanged =
+    itemDraft?.unsaved === true || itemSettings?.unsaved === true
+
   // A guarded way out of the open item (a row press, "Add item", the phone back button): asks
   // while it has unsaved changes, also in the gone state (R8-S19), else leaves at once. Until a
   // Save answers 200 the changes stay unsaved, so a leave during a Save asks too (M25).
   // A draft counts as unsaved until its first Save answers 201 (R16-S11). Typed settings of
-  // the item count as its changes do (R25-S31).
-  const leaveGuarded =
-    itemDraft?.unsaved === true ||
-    itemSettings?.unsaved === true ||
-    savingItem === 'new'
+  // the item count as its changes do (R33-S1).
+  const leaveGuarded = openItemChanged || savingItem === 'new'
   function leaveItem(proceed: () => void, opener: HTMLElement | null) {
     if (leaveGuarded) ask(proceed, opener)
     else proceed()
@@ -2364,8 +2366,23 @@ function LessonView({
     const selected = new URLSearchParams(latestLocation.current.search).get(
       'item',
     )
+    return selected !== null && hasUnsaved(selected)
+  }
+
+  // As `openItemChanged`, for an answer that arrives later.
+  function hasUnsaved(itemId: string) {
     const draft = latestDraft.current
-    return selected !== null && draft?.itemId === selected && draft.unsaved
+    const settings = latestSettings.current
+    return (
+      (draft?.itemId === itemId && draft.unsaved) ||
+      (settings?.itemId === itemId && settings.unsaved)
+    )
+  }
+
+  // The typed settings are thrown away with their errors and the note "Saved".
+  function dropSettings() {
+    itemSettings?.drop()
+    clearSettingsMarks()
   }
 
   // The open item's draft goes back to the saved version, with its errors and conflict banner;
@@ -2383,7 +2400,10 @@ function LessonView({
   function openPickerDiscarding(partId: string) {
     if (moveLocked()) return
     if (draftSelected) removeItemFromAddress()
-    else if (itemDraft) dropDraft(itemDraft)
+    else {
+      if (itemDraft) dropDraft(itemDraft)
+      dropSettings()
+    }
     pickers.propsFor(partId).onOpenChange(true)
   }
 
@@ -2644,12 +2664,9 @@ function LessonView({
   // Whether the open item `itemId` takes the gone state when it is found gone: it has unsaved
   // changes, typed settings included, or already shows that state (M27, M33).
   function keepsGone(itemId: string) {
-    const draft = latestDraft.current
     return (
       latestGone.current?.itemId === itemId ||
-      (draft?.itemId === itemId && draft.unsaved) ||
-      (latestSettings.current?.itemId === itemId &&
-        latestSettings.current.unsaved) ||
+      hasUnsaved(itemId) ||
       (itemId === 'new' &&
         (firstSave.current !== undefined ||
           (lastDraft.current?.itemId === 'new' && lastDraft.current.unsaved)))
@@ -2702,7 +2719,11 @@ function LessonView({
     const focus = () => {
       if (document.activeElement?.closest('dialog[open]')) return
       if (closeItem.current) closeItem.current.focus()
-      else if (close === 'part') closeWaiting.current = true
+      // An effect's call comes before the render that shows the banner. A row an own delete
+      // or move took waits for nothing: that flow places the focus (`deleteFocus`).
+      else if (close === 'part' || (fromEffect && !deleteFocus.current)) {
+        closeWaiting.current = true
+      }
     }
     // An effect's call runs in its own pass, while the dialog of an own delete is still open.
     if (fromEffect) pendingFocus.setOnScreen(focus)
@@ -3960,7 +3981,7 @@ function LessonView({
                                   if (open && moveLocked()) return
                                   // With unsaved changes it asks before the picker opens, and
                                   // "Keep editing" returns to this "Add item" (M24, R8-S23).
-                                  if (open && itemDraft?.unsaved) {
+                                  if (open && openItemChanged) {
                                     ask(
                                       () =>
                                         latestActions.current?.openPickerDiscarding(

@@ -15,14 +15,14 @@ Frontend only: no "Failing tests" section and no test review task. Each task gro
 - [x] 2.3 Errors, partial failure, the list read and the unknown outcome. Verify: Vitest R25-S17, S21 to S31, S32 (the failure runs, which need the field errors), S34.
 ## 3. Existing tests and the first e2e (frontend)
 
-- [ ] 3.1 The existing Vitest and e2e tests of design.md "Existing tests that change" (Tab and element lists, locators), `items.spec.ts` R8-S1 and `itemsPhone.spec.ts` R8-S33 extended. Verify: all of Vitest and the changed e2e files pass; R8-S1 in `en` and `ru`, R8-S33 on phone-chrome.
+- [x] 3.1 The existing Vitest and e2e tests of design.md "Existing tests that change" (Tab and element lists, locators), `items.spec.ts` R8-S1 and `itemsPhone.spec.ts` R8-S33 extended. Verify: all of Vitest and the changed e2e files pass; R8-S1 in `en` and `ru`, R8-S33 on phone-chrome.
 - [x] 3.2 The new `e2e/itemAttempts.spec.ts` with R25-S8 and S9 to S11. Verify: they pass.
 
 ## 4. Leaving, gone items and concurrency (frontend)
 
-- [ ] 4.1 Unsaved settings in every way out and their drop (design decision 8). Verify: Vitest R33-S1 to S6; R33-S4 also in e2e.
-- [ ] 4.2 The guard in both directions, the item Save and conflict beside the settings. Verify: Vitest R33-S7 to S11; S9 and S10 fail with the guard removed.
-- [ ] 4.3 Gone item, late answers, list reloads, layout and language. Verify: Vitest R33-S12 to S19; R33-S1 main path and the width switch of S18 in `itemAttempts.spec.ts`; the R3, R8 and R23 tests stay green, unchanged.
+- [x] 4.1 Unsaved settings in every way out and their drop (design decision 8). Verify: Vitest R33-S1 to S6; R33-S4 also in e2e.
+- [x] 4.2 The guard in both directions, the item Save and conflict beside the settings. Verify: Vitest R33-S7 to S11; S9 and S10 fail with the guard removed.
+- [x] 4.3 Gone item, late answers, list reloads, layout and language. Verify: Vitest R33-S12 to S19; R33-S1 main path and the width switch of S18 in `itemAttempts.spec.ts`; the R3, R8 and R23 tests stay green, unchanged.
 
 ## 5. Preview box (frontend)
 

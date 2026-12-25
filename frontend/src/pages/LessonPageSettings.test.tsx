@@ -8,11 +8,13 @@ import {
   within,
 } from '@testing-library/react'
 import i18next from 'i18next'
-import { MemoryRouter } from 'react-router'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { useLayoutEffect } from 'react'
+import { MemoryRouter, useLocation } from 'react-router'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import '../i18n'
 import { App } from '../App'
 import en from '../i18n/en.json'
+import ru from '../i18n/ru.json'
 import { ITEM_TYPES, type AnyItemTypeEntry } from '../items/registry'
 import { statusTexts } from '../test-status'
 
@@ -258,12 +260,23 @@ const noteText = () => button().nextElementSibling!.textContent
 const titleField = () =>
   within(pane()).getByRole('textbox', { name: en.items.editor.titleLabel })
 
+const seen = { pathname: '', search: '' }
+function Probe() {
+  const location = useLocation()
+  useLayoutEffect(() => {
+    seen.pathname = location.pathname
+    seen.search = location.search
+  })
+  return null
+}
+
 async function open(id = 'i1') {
   const view = render(
     <MemoryRouter
       initialEntries={[`/teacher/courses/c1/lessons/l1?item=${id}`]}
     >
       <App />
+      <Probe />
     </MemoryRouter>,
   )
   await screen.findByRole('textbox', { name: copy.hint })
@@ -793,27 +806,48 @@ test('[web-content-items/R25-S33] A low limit is accepted with no warning', asyn
   expect(within(pane()).queryByRole('alert')).toBeNull()
 })
 
-test('[web-content-items/R33-S10] The settings button changes nothing while another request holds the page', async () => {
-  const hiding = held(() => json(find('i1')))
-  routes[`PUT ${ITEMS}/i1/teacher-only`] = hiding.route
-  await open()
-  type('a'.repeat(501))
-  await press()
-  await act(async () => {
-    fireEvent.click(
-      within(pane()).getByRole('checkbox', { name: en.items.hidden.label }),
-    )
-  })
-  await press()
-  expect(within(form()).getByText(copy.tooLong)).toBeTruthy()
-  type('Look')
-  await press()
-  expect(writes()).toHaveLength(1)
-  expect(noteText()).toBe(note.unsaved)
-  await hiding.release()
-  await press()
-  expect(writes().slice(1)).toEqual([{ call: HINT, body: { text: 'Look' } }])
-})
+test.each([
+  [
+    'the item Save',
+    `PATCH ${ITEMS}/i1`,
+    () => fireEvent.click(buttonOf(en.items.editor.save)),
+  ],
+  [
+    'the checkbox',
+    `PUT ${ITEMS}/i1/teacher-only`,
+    () => fireEvent.click(hiddenBox()),
+  ],
+  [
+    'a move',
+    `PATCH ${ITEMS}/i1/position`,
+    () => fireEvent.click(buttonOf('Down: i1')),
+  ],
+])(
+  '[web-content-items/R33-S10] The settings button changes nothing while %s holds the page',
+  async (_name, key, start) => {
+    items = [stored(), stored('theory', {}, 'i2')]
+    const other = held(() => json(find('i1')))
+    routes[key] = other.route
+    await open()
+    // An error of an earlier press stays as it is under an ignored press.
+    type('a'.repeat(501))
+    await press()
+    fireEvent.change(titleField(), { target: { value: 'New' } })
+    await act(async () => start())
+    await press()
+    expect(within(form()).getByText(copy.tooLong)).toBeTruthy()
+    type('Look')
+    await press()
+    expect(writes().map(({ call }) => call)).toEqual([key])
+    expect(hint().value).toBe('Look')
+    expect(noteText()).toBe(note.unsaved)
+    expect(button().disabled).toBe(false)
+    expect(button().getAttribute('aria-busy')).not.toBe('true')
+    await other.release()
+    await press()
+    expect(writes().slice(1)).toEqual([{ call: HINT, body: { text: 'Look' } }])
+  },
+)
 
 test('[web-content-items/R8-S19] A gone item keeps the settings fields with no button, note or error', async () => {
   routes[`PATCH ${ITEMS}/i1`] = () => problem(404, 'NOT_FOUND')
@@ -1413,4 +1447,908 @@ test('[web-content-items/R33-S15] An answer after the page was left changes noth
   await call.release()
   expect(writes()).toHaveLength(1)
   expect(listRequests()).toBe(1)
+})
+
+// ---- Leaving with typed settings (web-content-items R33) ----
+
+const PATCH = `PATCH ${ITEMS}/i1`
+const HIDE = `PUT ${ITEMS}/i1/teacher-only`
+const POSITION = `PATCH ${ITEMS}/i1/position`
+
+const buttonOf = (name: string) => within(pane()).getByRole('button', { name })
+const hiddenBox = () =>
+  within(pane()).getByRole<HTMLInputElement>('checkbox', {
+    name: en.items.hidden.label,
+  })
+const editor = () =>
+  screen.queryByRole('region', { name: en.items.editor.label })
+const question = () =>
+  screen.queryByRole('dialog', { name: en.items.discard.title })
+const click = (element: Element) => act(async () => fireEvent.click(element))
+const answer = (name: string) => click(screen.getByRole('button', { name }))
+const keep = () => answer(en.items.discard.cancel)
+const discard = () => answer(en.items.discard.confirm)
+const rename = (value: string) =>
+  fireEvent.change(titleField(), { target: { value } })
+const itemNote = () =>
+  titleField().closest('form')!.querySelector('footer')!.textContent
+
+// The backend's answer to the item's Save.
+const saves =
+  (version?: number): Route =>
+  (init) => {
+    const item = find('i1')
+    const body = JSON.parse(String(init.body)) as {
+      title: string
+      payload: unknown
+    }
+    item.title = body.title
+    item.payload = body.payload
+    item.version = version ?? item.version + 1
+    return json(item)
+  }
+
+function openProfileMenu() {
+  const trigger = screen.getByRole('button', { name: en.header.profile })
+  if (trigger.getAttribute('aria-expanded') !== 'true') {
+    fireEvent.click(trigger)
+  }
+}
+
+const rail = () => screen.getByRole('navigation', { name: en.rail.label })
+const tree = () => screen.getByRole('navigation', { name: en.tree.label })
+const partSection = (id: string) =>
+  document.querySelector<HTMLElement>(`[data-part-id="${id}"]`)!
+const addItem = (part = 'p1') =>
+  within(partSection(part)).getByRole('button', { name: en.items.add })
+const pick = (name: string) =>
+  click(screen.getByRole('button', { name: new RegExp(`^${name}`) }))
+
+// The dialog of "Move": a second lesson, its parts, and the move there.
+function withSecondLesson() {
+  routes['GET teacher/courses/c1/lessons'] = () =>
+    json([
+      { ...row('l1', 'Greetings'), partCount: 2, itemCount: 2 },
+      {
+        ...row('l2', 'At the market'),
+        position: 2,
+        partCount: 1,
+        itemCount: 0,
+      },
+    ])
+  routes[`GET ${PARTS}`] = () =>
+    json([row('p1', 'Vocabulary'), { ...row('p2', 'Dialogues'), position: 2 }])
+  routes[`GET ${PARTS}/p2/items`] = () => json([])
+  routes['GET teacher/courses/c1/lessons/l2/parts'] = () =>
+    json([row('p9', 'Prices')])
+  routes['GET teacher/courses/c1/lessons/l2/parts/p9/items'] = () => json([])
+  routes[`GET ${PARTS}/p1/items/i3/impact`] = () => json({ students: 0 })
+}
+
+const moveDialog = () => screen.getByRole('dialog', { name: /^Move “/ })
+const movePick = (name: string, value: string) =>
+  act(async () =>
+    fireEvent.change(within(moveDialog()).getByRole('combobox', { name }), {
+      target: { value },
+    }),
+  )
+const moveButtonIn = (name: string) =>
+  within(moveDialog()).getByRole<HTMLButtonElement>('button', { name })
+
+type Way = {
+  name: string
+  phone?: boolean
+  // Before anything is typed.
+  before?: () => Promise<void>
+  press: () => unknown
+  after: () => Promise<void>
+}
+
+const ways: Way[] = [
+  {
+    name: 'another row',
+    press: () => fireEvent.click(rowOf('i2')),
+    after: async () => {
+      expect(seen.search).toBe('?item=i2')
+      await click(rowOf('i1'))
+      expectStored()
+    },
+  },
+  {
+    name: 'the back button at 360',
+    phone: true,
+    press: () =>
+      fireEvent.click(screen.getByRole('button', { name: 'Back: Greetings' })),
+    after: async () => {
+      expect(editor()).toBeNull()
+      await click(rowOf('i1'))
+      expectStored()
+    },
+  },
+  {
+    name: '"Preview"',
+    press: () =>
+      fireEvent.click(screen.getByRole('link', { name: 'Preview: Greetings' })),
+    after: async () => {
+      await waitFor(() =>
+        expect(seen.pathname).toBe('/teacher/courses/c1/lessons/l1/preview'),
+      )
+    },
+  },
+  {
+    name: '"Open lesson" of an earlier move',
+    before: async () => {
+      // i3 is moved away, and i1 opened again.
+      await click(rowOf('i3'))
+      await click(buttonOf('Move: i3'))
+      await waitFor(() =>
+        expect(
+          within(moveDialog()).getByRole<HTMLSelectElement>('combobox', {
+            name: en.items.moveTo.lesson,
+          }).disabled,
+        ).toBe(false),
+      )
+      await movePick(en.items.moveTo.lesson, 'l2')
+      await waitFor(() =>
+        expect(
+          within(moveDialog()).getByRole<HTMLSelectElement>('combobox', {
+            name: en.items.moveTo.part,
+          }).value,
+        ).toBe('p9'),
+      )
+      await click(moveButtonIn(en.items.moveTo.continue))
+      await waitFor(() =>
+        expect(moveButtonIn(en.items.moveTo.submit).disabled).toBe(false),
+      )
+      await click(moveButtonIn(en.items.moveTo.submit))
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog', { name: /^Move “/ })).toBeNull(),
+      )
+      await click(rowOf('i1'))
+    },
+    press: () =>
+      fireEvent.click(
+        screen.getByRole('link', { name: 'Open “At the market”' }),
+      ),
+    after: async () => {
+      await waitFor(() =>
+        expect(seen.pathname).toBe('/teacher/courses/c1/lessons/l2'),
+      )
+    },
+  },
+  {
+    name: '"Select"',
+    press: () =>
+      fireEvent.click(
+        screen.getByRole('button', { name: en.homeworkSelect.start }),
+      ),
+    after: async () => {
+      expect(seen.search).toBe('')
+      expect(
+        screen.getByRole('button', { name: en.homeworkSelect.cancel }),
+      ).toBeTruthy()
+      await click(
+        screen.getByRole('button', { name: en.homeworkSelect.cancel }),
+      )
+      await click(rowOf('i1'))
+      expectStored()
+    },
+  },
+  {
+    name: 'a rail link',
+    press: () =>
+      fireEvent.click(
+        within(rail()).getByRole('link', { name: en.rail.courses }),
+      ),
+    after: async () => {
+      await waitFor(() => expect(seen.pathname).toBe('/teacher'))
+    },
+  },
+  {
+    name: '"Profile"',
+    press: () => {
+      openProfileMenu()
+      fireEvent.click(screen.getByRole('menuitem', { name: en.header.profile }))
+    },
+    after: async () => {
+      await waitFor(() => expect(seen.pathname).toBe('/profile'))
+    },
+  },
+  {
+    name: '"Log out"',
+    press: () => {
+      openProfileMenu()
+      fireEvent.click(screen.getByRole('menuitem', { name: en.header.logout }))
+    },
+    after: async () => {
+      await waitFor(() =>
+        expect(writes().map(({ call }) => call)).toContain('POST auth/logout'),
+      )
+    },
+  },
+  {
+    name: 'a tree link of another lesson',
+    press: () =>
+      fireEvent.click(
+        within(tree()).getByRole('link', { name: 'At the market' }),
+      ),
+    after: async () => {
+      await waitFor(() =>
+        expect(seen.pathname).toBe('/teacher/courses/c1/lessons/l2'),
+      )
+      await click(within(tree()).getByRole('link', { name: 'Greetings' }))
+      await waitFor(() => expect(rowOf('i1')).not.toBeNull())
+      await click(rowOf('i1'))
+      expectStored()
+    },
+  },
+]
+
+// B shows what is stored, with no note.
+function expectStored() {
+  expect(titleField()).toHaveProperty('value', 'i1')
+  expect(limit().value).toBe('7')
+  expect(hint().value).toBe('Stored')
+  expect(noteText()).toBe('')
+}
+
+function narrow() {
+  window.matchMedia = (query: string) =>
+    ({
+      media: query,
+      matches: false,
+      addEventListener() {},
+      removeEventListener() {},
+      addListener() {},
+      removeListener() {},
+    }) as unknown as MediaQueryList
+}
+
+describe.each([
+  ['a typed hint', false],
+  ['a typed hint and a changed title', true],
+])('with %s', (_run, titled) => {
+  test.each(ways)(
+    '[web-content-items/R33-S1] $name asks, and the answer covers both forms',
+    async (way) => {
+      items = [
+        stored('gap-fill', { maxAttempts: 7, hint: 'Stored' }),
+        stored('theory', {}, 'i2'),
+        stored('theory', {}, 'i3'),
+      ]
+      withSecondLesson()
+      routes[`POST ${ITEMS}/i3/move`] = () => {
+        const moved = find('i3')
+        items = items.filter((item) => item !== moved)
+        return json(moved)
+      }
+      routes['POST auth/logout'] = () => new Response(null, { status: 204 })
+      if (way.phone) narrow()
+      await open()
+      await way.before?.()
+      const sent = writes().length
+      type('Typed')
+      if (titled) rename('New title')
+      const at = { pathname: seen.pathname, search: seen.search }
+
+      // the press asks first, and "Keep editing" keeps everything
+      await way.press()
+      expect(screen.getAllByRole('dialog')).toHaveLength(1)
+      expect(question()).not.toBeNull()
+      await keep()
+      expect(question()).toBeNull()
+      expect(seen).toEqual(at)
+      expect(hint().value).toBe('Typed')
+      expect(limit().value).toBe('7')
+      expect(titleField()).toHaveProperty('value', titled ? 'New title' : 'i1')
+      expect(noteText()).toBe(note.unsaved)
+
+      // and "Discard changes" lets the press do what it does
+      await way.press()
+      await discard()
+      await way.after()
+      expect(
+        writes()
+          .slice(sent)
+          .map(({ call }) => call)
+          .filter((call) => call !== 'POST auth/logout'),
+      ).toEqual([])
+    },
+  )
+})
+
+// B with the limit 7 and the hint "Stored", saved once, and then both changed and refused.
+async function refusedSettings() {
+  items = [
+    stored('gap-fill', { maxAttempts: 7, hint: 'Old' }),
+    stored('theory', {}, 'i2'),
+  ]
+  await open()
+  type('Stored')
+  await press()
+  expect(noteText()).toBe(note.saved)
+  routes[LIMIT] = refused('maxAttempts')
+  routes[HINT] = refused('text')
+  choose('3')
+  type('Typed')
+  await press()
+  expect(errorOf(limit())).toBe(invalid)
+  expect(errorOf(hint())).toBe(invalid)
+}
+
+function expectDropped() {
+  expect(limit().value).toBe('7')
+  expect(hint().value).toBe('Stored')
+  expect(errorOf(limit())).toBeNull()
+  expect(errorOf(hint())).toBeNull()
+  expect(noteText()).toBe('')
+}
+
+test.each(['closed', 'moved'])(
+  '[web-content-items/R33-S2] "Move" drops the typed settings on confirm, the dialog then %s',
+  async (end) => {
+    withSecondLesson()
+    await refusedSettings()
+    routes[`POST ${ITEMS}/i1/move`] = () => {
+      const moved = find('i1')
+      items = items.filter((item) => item !== moved)
+      routes[`GET ${PARTS}/p2/items`] = () => json([moved])
+      return json(moved)
+    }
+
+    await click(buttonOf('Move: i1'))
+    expect(screen.queryByRole('dialog', { name: /^Move “/ })).toBeNull()
+    expect(question()).not.toBeNull()
+    await discard()
+    await waitFor(() => expect(moveDialog()).toBeTruthy())
+    expect(seen.search).toBe('?item=i1')
+    expectDropped()
+
+    if (end === 'closed') {
+      await click(moveButtonIn(en.items.moveTo.cancel))
+    } else {
+      await waitFor(() =>
+        expect(
+          within(moveDialog()).getByRole<HTMLSelectElement>('combobox', {
+            name: en.items.moveTo.part,
+          }).disabled,
+        ).toBe(false),
+      )
+      await movePick(en.items.moveTo.part, 'p2')
+      await click(moveButtonIn(en.items.moveTo.submit))
+      await waitFor(() =>
+        expect(
+          partSection('p2').querySelector('[data-item-id="i1"]'),
+        ).not.toBeNull(),
+      )
+    }
+    expect(screen.queryByRole('dialog', { name: /^Move “/ })).toBeNull()
+    expectDropped()
+  },
+)
+
+test('[web-content-items/R33-S2] "Add item" drops the typed settings on confirm', async () => {
+  await refusedSettings()
+
+  await click(addItem())
+  expect(addItem().getAttribute('aria-expanded')).toBe('false')
+  expect(question()).not.toBeNull()
+  await discard()
+
+  expect(addItem().getAttribute('aria-expanded')).toBe('true')
+  expect(seen.search).toBe('?item=i1')
+  expectDropped()
+})
+
+test('[web-content-items/R33-S2] A draft pick in a picker opened before the values were typed asks first', async () => {
+  items = [stored('gap-fill', { maxAttempts: 7, hint: 'Stored' })]
+  await open()
+  await click(addItem())
+  choose('3')
+  type('Typed')
+
+  await pick(en.items.types.dropdown.full)
+  expect(question()).not.toBeNull()
+  expect(seen.search).toBe('?item=i1')
+  await discard()
+
+  await waitFor(() => expect(seen.search).toBe('?item=new'))
+  await click(rowOf('i1'))
+  await discardIfAsked()
+  expectStored()
+})
+
+async function discardIfAsked() {
+  if (question()) await discard()
+}
+
+test('[web-content-items/R33-S3] A create that answers while the teacher types leaves the item open', async () => {
+  const create = held(() => {
+    const created = stored('theory', {}, 'i9')
+    items = [...items, created]
+    return json(created, 201)
+  })
+  routes[`POST ${ITEMS}`] = create.route
+  await open()
+  await click(addItem())
+  await pick(en.items.types.theory.full)
+  type('Typed')
+
+  await create.release()
+
+  expect(seen.search).toBe('?item=i1')
+  expect(hint().value).toBe('Typed')
+  expect(noteText()).toBe(note.unsaved)
+  expect(partSection('p1').querySelector('[data-item-id="i9"]')).not.toBeNull()
+})
+
+const unload = () => {
+  const event = new Event('beforeunload', { cancelable: true })
+  act(() => void window.dispatchEvent(event))
+  return event.defaultPrevented
+}
+
+test('[web-content-items/R33-S4] Closing or reloading the tab asks while the limit is unsaved alone', async () => {
+  await open()
+  expect(unload()).toBe(false)
+  choose('3')
+  expect(unload()).toBe(true)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  await press()
+  expect(noteText()).toBe(note.saved)
+  expect(unload()).toBe(false)
+})
+
+test.each(['item', 'part'])(
+  '[web-content-items/R33-S5] Deleting the %s asks nothing about the settings',
+  async (what) => {
+    items = [stored(), stored('theory', {}, 'i2')]
+    routes[`DELETE ${ITEMS}/i1`] = () => {
+      items = items.filter((item) => item.id !== 'i1')
+      return new Response(null, { status: 204 })
+    }
+    routes[`DELETE ${PARTS}/p1`] = () => {
+      routes[`GET ${PARTS}`] = () => json([])
+      return new Response(null, { status: 204 })
+    }
+    await open()
+    type('Typed')
+    await click(
+      what === 'item'
+        ? buttonOf('Delete: i1')
+        : within(partSection('p1')).getByRole('button', {
+            name: 'Delete: Vocabulary',
+          }),
+    )
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+    expect(question()).toBeNull()
+
+    await click(
+      screen.getByRole('button', {
+        name:
+          what === 'item' ? en.items.delete.confirm : en.parts.delete.confirm,
+      }),
+    )
+
+    await waitFor(() => expect(seen.search).toBe(''))
+    expect(rowOf('i1')).toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByDisplayValue('Typed')).toBeNull()
+  },
+)
+
+const itemDiscard = () => buttonOf(en.items.editor.discard) as HTMLButtonElement
+
+test('[web-content-items/R33-S6] "Discard" leaves the typed settings alone', async () => {
+  await open()
+  type('Typed')
+  expect(itemDiscard().disabled).toBe(true)
+  rename('New title')
+  await click(itemDiscard())
+  await discard()
+  expect(titleField()).toHaveProperty('value', 'i1')
+  expect(hint().value).toBe('Typed')
+  expect(noteText()).toBe(note.unsaved)
+  expect(itemDiscard().disabled).toBe(true)
+})
+
+// B's Save answers 409 and the list holds another teacher's title at the version 2.
+async function conflicted() {
+  routes[PATCH] = () => {
+    Object.assign(find('i1'), { title: 'Theirs', version: 2 })
+    return problem(409, 'VERSION_CONFLICT')
+  }
+  await open()
+  rename('Mine')
+  await click(buttonOf(en.items.editor.save))
+  expect(buttonOf(en.items.editor.conflict.load)).toBeTruthy()
+}
+
+test('[web-content-items/R33-S6] "Load saved version" leaves the typed settings alone', async () => {
+  await conflicted()
+  type('Typed')
+  await click(buttonOf(en.items.editor.conflict.load))
+  await discard()
+  expect(titleField()).toHaveProperty('value', 'Theirs')
+  expect(hint().value).toBe('Typed')
+  expect(noteText()).toBe(note.unsaved)
+})
+
+const bodyOf = (call: string) =>
+  writes()
+    .filter((write) => write.call === call)
+    .map((write) => write.body as Record<string, unknown>)
+
+test('[web-content-items/R33-S7] The item Save keeps the typed settings', async () => {
+  items = [stored('gap-fill', { version: 3 })]
+  routes[PATCH] = saves(4)
+  await open()
+  rename('New title')
+  choose('3')
+  type('Typed')
+
+  await click(buttonOf(en.items.editor.save))
+
+  const [first] = bodyOf(PATCH)
+  expect(Object.keys(first).sort()).toEqual(['payload', 'title', 'version'])
+  expect(first.version).toBe(3)
+  expect(limit().value).toBe('3')
+  expect(hint().value).toBe('Typed')
+  expect(noteText()).toBe(note.unsaved)
+  await press()
+  expect(writes().slice(1)).toEqual([
+    { call: LIMIT, body: { maxAttempts: 3 } },
+    { call: HINT, body: { text: 'Typed' } },
+  ])
+  rename('Newer')
+  await click(buttonOf(en.items.editor.save))
+  expect(bodyOf(PATCH)[1].version).toBe(4)
+})
+
+test.each([
+  ['the same', 3, 'i1'],
+  ['one saved in another tab', 4, 'Welcome'],
+])(
+  '[web-content-items/R33-S8] A settings save answering with %s item keeps the unsaved form and its version',
+  async (_run, version, title) => {
+    items = [stored('gap-fill', { version: 3 })]
+    routes[HINT] = (init) => {
+      Object.assign(find('i1'), { version, title })
+      return store()(init)
+    }
+    routes[PATCH] = () =>
+      version === 3 ? json(find('i1')) : problem(409, 'VERSION_CONFLICT')
+    await open()
+    rename('Typed title')
+    type('Typed')
+
+    await press()
+
+    expect(titleField()).toHaveProperty('value', 'Typed title')
+    expect(itemNote()).toContain(note.unsaved)
+    expect(within(pane()).getByRole('heading', { level: 2 }).textContent).toBe(
+      title,
+    )
+    await click(buttonOf(en.items.editor.save))
+    expect(bodyOf(PATCH)[0].version).toBe(3)
+    expect(
+      within(pane()).queryByText(en.items.editor.conflict.message) !== null,
+    ).toBe(version !== 3)
+  },
+)
+
+const partRename = () =>
+  within(partSection('p1')).getByRole('button', { name: 'Rename: Vocabulary' })
+const select = () =>
+  screen.getByRole<HTMLButtonElement>('button', {
+    name: en.homeworkSelect.start,
+  })
+
+// The other requests and dialogs of the page: what is pressed, and what shows it acted.
+const others: [string, () => HTMLElement, () => boolean][] = [
+  [
+    'Save',
+    () => buttonOf(en.items.editor.save),
+    () => bodyOf(PATCH).length === 1,
+  ],
+  ['the checkbox', () => hiddenBox(), () => bodyOf(HIDE).length === 1],
+  ['"Up"', () => buttonOf('Up: i1'), () => bodyOf(POSITION).length === 1],
+  ['"Down"', () => buttonOf('Down: i1'), () => bodyOf(POSITION).length === 1],
+  [
+    '"Delete"',
+    () => buttonOf('Delete: i1'),
+    () => screen.queryByRole('dialog') !== null,
+  ],
+  [
+    '"Move"',
+    () => buttonOf('Move: i1'),
+    () => screen.queryByRole('dialog') !== null,
+  ],
+  [
+    '"Add item"',
+    () => addItem(),
+    () => addItem().getAttribute('aria-expanded') === 'true',
+  ],
+  [
+    '"Select"',
+    () => select(),
+    () =>
+      screen.queryByRole('button', { name: en.homeworkSelect.cancel }) !== null,
+  ],
+  [
+    '"Rename" of the part',
+    () => partRename(),
+    () => screen.queryByRole('dialog') !== null,
+  ],
+]
+
+test.each(others)(
+  '[web-content-items/R33-S9] %s is ignored while the settings are saved',
+  async (_name, control, acted) => {
+    items = [stored('theory', {}, 'i0'), stored(), stored('theory', {}, 'i2')]
+    const call = held(store())
+    routes[HINT] = call.route
+    routes[PATCH] = saves()
+    routes[HIDE] = () => json(find('i1'))
+    routes[POSITION] = () => json(find('i1'))
+    await open()
+    rename('New title')
+    type('Typed')
+    await press()
+
+    await click(control())
+
+    expect(writes()).toHaveLength(1)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(acted()).toBe(false)
+    expect(hiddenBox().checked).toBe(false)
+    expect((control() as HTMLButtonElement).disabled).toBe(false)
+    expect(titleField()).toHaveProperty('value', 'New title')
+    expect(hint().value).toBe('Typed')
+    expect(noteText()).toBe(note.unsaved)
+
+    // and after the answer the same press acts (the title is still unsaved, so a way out
+    // asks first)
+    await call.release()
+    await click(control())
+    await discardIfAsked()
+    await waitFor(() => expect(acted()).toBe(true))
+  },
+)
+
+test('[web-content-items/R33-S11] A version conflict stays through a settings save', async () => {
+  await conflicted()
+  // The answer of the settings save holds a newer version than the banner does.
+  routes[HINT] = (init) => {
+    find('i1').version = 5
+    return store()(init)
+  }
+  type('Typed')
+  await press()
+  expect(noteText()).toBe(note.saved)
+  expect(buttonOf(en.items.editor.conflict.saveAgain)).toBeTruthy()
+  expect(titleField()).toHaveProperty('value', 'Mine')
+  routes[PATCH] = saves(6)
+  await click(buttonOf(en.items.editor.conflict.saveAgain))
+  expect(bodyOf(PATCH)[1].version).toBe(2)
+})
+
+test('[web-content-items/R33-S12] The settings save finds the open item deleted', async () => {
+  withSecondItem()
+  routes[LIMIT] = () => problem(404, 'NOT_FOUND')
+  await open()
+  choose('3')
+  type('Typed')
+
+  await press()
+
+  expect(writes()).toEqual([{ call: LIMIT, body: { maxAttempts: 3 } }])
+  expect(within(pane()).getByText(goneMessage)).toBeTruthy()
+  await waitFor(() => expect(document.activeElement).toBe(closeItem()))
+  expect(rowOf('i1')).not.toBeNull()
+  expect(limit().value).toBe('3')
+  expect(hint().value).toBe('Typed')
+  expect(button()).toBeNull()
+  expect(form().textContent).not.toContain(note.unsaved)
+  await click(rowOf('i2'))
+  expect(question()).not.toBeNull()
+  await keep()
+  await click(closeItem())
+  expect(question()).toBeNull()
+  await waitFor(() => expect(seen.search).toBe(''))
+})
+
+test.each([
+  'a list reload',
+  'the checkbox',
+  '"Up"',
+  'the part being found gone',
+])(
+  '[web-content-items/R33-S14] B deleted elsewhere keeps a typed hint: found by %s',
+  async (by) => {
+    items = [stored('theory', {}, 'i0'), stored()]
+    await open()
+    type('Typed')
+    const remove = () => {
+      items = items.filter((item) => item.id !== 'i1')
+    }
+    if (by === 'a list reload') {
+      // The reload after "Up" fails, and "Try again" reads a list without B.
+      routes[POSITION] = () => json(find('i1'))
+      const list = routes[LIST]
+      routes[LIST] = () => {
+        routes[LIST] = list
+        return problem(500, 'INTERNAL_ERROR')
+      }
+      await click(buttonOf('Up: i1'))
+      remove()
+      await click(screen.getByRole('button', { name: en.ui.tryAgain }))
+    } else if (by === 'the checkbox') {
+      remove()
+      routes[HIDE] = () => problem(404, 'NOT_FOUND')
+      await click(hiddenBox())
+    } else if (by === '"Up"') {
+      remove()
+      routes[POSITION] = () => problem(404, 'NOT_FOUND')
+      await click(buttonOf('Up: i1'))
+    } else {
+      routes[POSITION] = () => problem(404, 'NOT_FOUND')
+      routes[LIST] = () => problem(404, 'NOT_FOUND')
+      routes[`GET ${PARTS}`] = () => json([])
+      await click(buttonOf('Up: i1'))
+    }
+
+    await waitFor(() =>
+      expect(within(pane()).getByText(goneMessage)).toBeTruthy(),
+    )
+    await waitFor(() => expect(document.activeElement).toBe(closeItem()))
+    expect(seen.search).toBe('?item=i1')
+    expect(hint().value).toBe('Typed')
+    expect(button()).toBeNull()
+  },
+)
+
+test.each(['before', 'after'])(
+  '[web-content-items/R33-S16] B opened again before the answer, a value typed %s it',
+  async (when) => {
+    items = [stored('gap-fill', { maxAttempts: 7 }), stored('theory', {}, 'i2')]
+    const call = held(store())
+    routes[LIMIT] = call.route
+    await open()
+    choose('3')
+    type('Look')
+    await press()
+    await click(rowOf('i2'))
+    await discard()
+    await click(rowOf('i1'))
+    expect(limit().value).toBe('7')
+    expect(hint().value).toBe('')
+    expect(button().textContent).toContain(en.items.editor.saving)
+    if (when === 'before') {
+      choose('5')
+      type('Typed')
+    }
+
+    await call.release()
+
+    expect(writes()).toEqual([{ call: LIMIT, body: { maxAttempts: 3 } }])
+    expect(limit().value).toBe(when === 'before' ? '5' : '3')
+    expect(hint().value).toBe(when === 'before' ? 'Typed' : '')
+    expect(noteText()).toBe(when === 'before' ? note.unsaved : '')
+    expect(statusTexts()).toEqual([])
+    expect(button().textContent).not.toContain(en.items.editor.saving)
+  },
+)
+
+test.each(['"Down"', '"Try again"'])(
+  '[web-content-items/R33-S17] A list read after %s updates clean fields and leaves typed ones',
+  async (by) => {
+    for (const typed of [false, true]) {
+      cleanup()
+      reset()
+      items = [stored(), stored('theory', {}, 'i2')]
+      routes[POSITION] = () => json(find('i1'))
+      await open()
+      if (by === '"Try again"') {
+        // The reload after "Down" fails once, leaving "Try again".
+        const list = routes[LIST]
+        routes[LIST] = () => {
+          routes[LIST] = list
+          return problem(500, 'INTERNAL_ERROR')
+        }
+        await click(buttonOf('Down: i1'))
+      }
+      // Another tab.
+      Object.assign(find('i1'), { maxAttempts: 4, hint: 'Theirs' })
+      if (typed) type('Mine')
+
+      await click(
+        by === '"Down"'
+          ? buttonOf('Down: i1')
+          : screen.getByRole('button', { name: en.ui.tryAgain }),
+      )
+
+      await waitFor(() => expect(limit().value).toBe('4'))
+      expect(hint().value).toBe(typed ? 'Mine' : 'Theirs')
+      expect(noteText()).toBe(typed ? note.unsaved : '')
+    }
+  },
+)
+
+// A window whose 64rem query follows `resize`.
+function resizable() {
+  let wide = true
+  const listeners = new Set<() => void>()
+  window.matchMedia = (query: string) =>
+    ({
+      media: query,
+      get matches() {
+        const min = /min-width: (\d+)rem/.exec(query)
+        return min ? (Number(min[1]) >= 64 ? wide : true) : false
+      },
+      addEventListener: (_type: string, listener: () => void) =>
+        listeners.add(listener),
+      removeEventListener: (_type: string, listener: () => void) =>
+        listeners.delete(listener),
+      addListener() {},
+      removeListener() {},
+    }) as unknown as MediaQueryList
+  return (next: boolean) =>
+    act(async () => {
+      wide = next
+      for (const listener of [...listeners]) listener()
+    })
+}
+
+test('[web-content-items/R33-S18] The layout switch and the UI language keep the typed values', async () => {
+  const resize = resizable()
+  await open()
+  choose('3')
+  type('Typed')
+  act(() => hint().focus())
+  hint().setSelectionRange(1, 4)
+  const before = hint()
+
+  for (const next of [false, true]) {
+    await resize(next)
+    expect(document.activeElement).toBe(hint())
+    expect([hint().selectionStart, hint().selectionEnd]).toEqual([1, 4])
+    expect(limit().value).toBe('3')
+    expect(hint().value).toBe('Typed')
+    expect(noteText()).toBe(note.unsaved)
+  }
+  // the pane was mounted anew, so this is not the same textarea
+  expect(hint()).not.toBe(before)
+
+  await act(async () => void (await i18next.changeLanguage('ru')))
+  const field =
+    document.querySelector<HTMLTextAreaElement>('textarea[rows="3"]')!
+  expect(field.value).toBe('Typed')
+  expect(field.closest('form')!.querySelector('select')!.value).toBe('3')
+  expect(field.closest('form')!.textContent).toContain(
+    ru.items.editor.note.unsaved,
+  )
+  expect(writes()).toEqual([])
+})
+
+test('[web-content-items/R33-S19] "Down" and "Up" keep the typed values', async () => {
+  items = [stored(), stored('theory', {}, 'i2')]
+  routes[POSITION] = (init) => {
+    const { position } = JSON.parse(String(init.body)) as { position: number }
+    const moved = find('i1')
+    items = items.filter((item) => item !== moved)
+    items.splice(position - 1, 0, moved)
+    return json({ ...moved, position })
+  }
+  await open()
+  choose('3')
+  type('Typed')
+  for (const name of ['Down: i1', 'Up: i1']) {
+    await click(buttonOf(name))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(limit().value).toBe('3')
+    expect(hint().value).toBe('Typed')
+    expect(noteText()).toBe(note.unsaved)
+  }
+  expect(bodyOf(POSITION)).toHaveLength(2)
 })
