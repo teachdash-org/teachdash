@@ -29,7 +29,10 @@ for file in "$@"; do
   if [ "$mode" = test ]; then
     case $real in *.test.ts | *.test.tsx) ;; *) refuse "not a Vitest file" ;; esac
   fi
-  files+=("${real#"$base"/}")
+  relative=${real#"$base"/}
+  # Vitest would read such a path as an option.
+  case $relative in -*) refuse "a name that starts with a dash" ;; esac
+  files+=("$relative")
 done
 
 cd frontend

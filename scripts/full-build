@@ -39,11 +39,11 @@ mkdir -p "$logs" "$(dirname "$stamp")"
 rm -f "${logs:?}"/*
 
 # The content of every file under frontend/ that git tracks or would track, the installed
-# packages and the Node version.
+# packages, the Node version and this script, which holds the list of checks.
 frontend_hash() {
   {
     node --version
-    cat frontend/node_modules/.package-lock.json
+    cat frontend/node_modules/.package-lock.json scripts/full-build
     git ls-files -z -co --exclude-standard frontend | sort -z | while IFS= read -r -d '' file; do
       if [ -f "$file" ]; then printf '%s\0' "$file"; fi
     done | xargs -0 shasum
@@ -136,7 +136,7 @@ failures() {
   if [ -n "$found" ]; then
     printf '%s\n' "$found" | awk 'NR <= 40 { print "  " $0 } END { if (NR > 40) print "  ... and " NR - 40 " more" }'
   else
-    grep -v '^{"@timestamp"' "$log" | tail -n 40 | sed 's/^/  /'
+    { grep -v '^{"@timestamp"' "$log" || echo "no output in the log"; } | tail -n 40 | sed 's/^/  /'
   fi
 }
 

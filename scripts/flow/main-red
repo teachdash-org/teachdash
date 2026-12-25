@@ -59,7 +59,7 @@ if [[ $failed == *"Run Vitest"* || $failed == *"Run Playwright"* ]]; then
 fi
 
 # The title of an issue for a test: reduced; a name that lost a letter or was cut gets a hash of
-# the full name, so two tests never share an issue.
+# the full name. Only tests whose names differ in nothing but ASCII signs share an issue.
 test_name() {
   local full=$1 short
   short=$(printf '%s\n' "$full" | reduce_name)
@@ -168,7 +168,7 @@ merged_since_green() {
   [[ $base =~ ^[0-9a-f]{40}$ ]] || return 1
   compared=$(retry gh api "repos/$repo/compare/$base...$sha" 2>/dev/null) || return 1
   jq -e '.status == "ahead" and .total_commits == (.commits | length)' >/dev/null 2>&1 <<<"$compared" || return 1
-  prs=$(retry gh pr list --state merged --base main --limit 100 --json url,mergeCommit 2>/dev/null) || return 1
+  prs=$(retry gh pr list --state merged --base main --limit 300 --json url,mergeCommit 2>/dev/null) || return 1
   jq -er --argjson compared "$compared" '($compared.commits | map(.sha)) as $shas
     | [.[] | select(.mergeCommit.oid as $oid | $shas | index($oid)) | .url] | select(length > 0) | join(", ")' <<<"$prs" 2>/dev/null
 }

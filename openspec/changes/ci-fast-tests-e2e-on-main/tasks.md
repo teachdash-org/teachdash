@@ -21,7 +21,7 @@
 
 ## 4. Rules
 
-- [x] 4.1 `openspec/workflow.md`, `openspec/config.yaml`, `.agents/orchestrator.md`, `.agents/delegated-mode.md`, `README.md`. Proof: a search for local e2e runs, locks, per-slice coverage, full lint and full Vitest finds only `test-runner.md` and the engineer's instructions.
+- [x] 4.1 `openspec/workflow.md`, `openspec/config.yaml`, `.agents/orchestrator.md`, `.agents/delegated-mode.md`, `README.md`, `CONTRIBUTING.md`. Proof: a search for local e2e runs, locks, per-slice coverage, full lint and full Vitest finds only `test-runner.md` and the engineer's instructions.
 - [x] 4.2 `.agents/roles/`, `.agents/zshots.md`. Proof: the same search; `scripts/setup-agents` generates every role.
 - [x] 4.3 `scripts/frontend-files` and the three permission files. Proof: each mode fails on a file with an error and passes on a clean one; an option, a missing file and a path outside `frontend/` are refused; the JSON files parse; shellcheck passes, in CI too.
 - [x] 4.4 `scripts/flow/test` passes.
