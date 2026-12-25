@@ -35,7 +35,7 @@ The email is stored stripped, as typed; `mailedTo` is that value. V49 is the las
 
 ### Ownership
 
-`enrolment` holds the repository, the service, the purge job and the controller of `/api/email-verifications`, and calls `accounts` (create the user, mark it verified, check the address). `accounts` owns the column: one repository update sets `email_verified_at` when it is null, used by `PasswordLinkService.use`, `AdminBootstrap` and verification; `updateEmail` sets it to null in the same statement. The column is not mapped into any API answer.
+`enrolment` holds the repository, the service, the purge job and the controller of `/api/email-verifications`, and calls `accounts` (create the user, mark it verified, check the address). `accounts` owns the column: one repository update sets `email_verified_at` when it is null, used by `PasswordLinkService.use`, `AdminBootstrap` and verification; `updateEmail` sets it to null in the same statement. `AdminBootstrap.run` is one transaction, so the first admin and its mark commit together. The column is not mapped into any API answer.
 
 ### Join transaction
 
