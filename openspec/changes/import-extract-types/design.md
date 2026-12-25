@@ -37,7 +37,8 @@ the item validator, so no number is repeated in the mappers.
 
 The gap family shares one helper: it walks `pieces`, checks that a piece has exactly one of
 `text` and the gap key of the type, joins and drops texts, and asks the type to map a gap
-piece. Keys other than these are ignored. The list family shares one helper that maps an
+piece. A key of another piece kind (`text`, `answers`, `answer`, `options`, `correct`) is a
+wrong shape; all other unknown keys are ignored, as R7-S8 does. The list family shares one helper that maps an
 array of objects and fails the whole answer on the first bad entry. Alternative: one generic
 schema-driven mapper; rejected, six short classes are easier to read.
 
@@ -46,8 +47,8 @@ schema-driven mapper; rejected, six short classes are easier to read.
 | Failure | Provider calls | Code |
 | --- | --- | --- |
 | not parseable (also cut), wrong shape, `answerSource` missing, forbidden character | 2 | `EXTRACTION_INVALID` |
-| `test` question without a correct option, `correct` naming no option, unknown true-false answer | 2 | `EXTRACTION_INVALID` |
-| anything the item validator refuses (limits, repeats, blanks, no gap, empty list) | 1 | `EXTRACTION_INVALID` |
+| `test` question without a correct option, `correct` naming no option (also empty `options` in `test` and `dropdown`), unknown true-false answer | 2 | `EXTRACTION_INVALID` |
+| anything the item validator refuses (limits, repeats, blanks, no gap, empty `pieces`, `questions`, `statements`, `pairs`) | 1 | `EXTRACTION_INVALID` |
 | `status` `empty` | 1 | `NOTHING_RECOGNISED` |
 | `status` `other_type` | 1 | `NOT_THIS_TYPE` |
 
@@ -67,17 +68,19 @@ Provider and limit errors pass through as in R8.
 One line of the shared system text changes from `Use "page" when the page prints the answers
 and "suggested" when you propose them.` to:
 
-> Use "page" only when the page prints every answer of the exercise, and "suggested" when you propose any of them.
+> Use "page" only when the page prints the solution of every part (which word fills which gap, which option is correct, which entries pair), and "suggested" when you propose any of it; words merely printed to choose from are not a solution.
 
 No R6-R8 sentence or scenario pins the old line, and `theory` ignores `answerSource`.
 
 `promptText` of each type holds these sentences (R9-S4, R10-S4 read parts of them):
 
-- Gap family: `Make one gap for every blank mark, such as ____ or ..., and leave no underscores or dots of the blank in the text. Keep a hint printed in brackets in the text. Keep sentence numbers and line breaks. Give each answer in the form that fits the sentence.`
-- Word box also: `"extraWords" are the words of the box that fill no gap, [] when there are none.`
-- Dropdown also: `"correct" is one of the gap's "options", copied exactly.`
-- List family: `Leave out the exercise number, the instruction line, item numbers, option letters and a reading passage. Keep the order of the page.`
-- `test` also: `Mark every correct option with "correct": true.`
+- Both families: `Never write the exercise number, the instruction line, a printed answer key or a mark that shows the answer (a tick, bold print, a filled-in blank) into any text, option, statement or pair.`
+- Gap family: `Make one gap for every blank mark, such as ____ or ..., and leave no underscores or dots of the blank in the text. Keep a hint printed in brackets in the text. Keep sentence numbers and line breaks. Give each answer in the form that fits the sentence. A filled-in blank is a gap with that answer.`
+- `gap-fill` also: `Keep a printed word box as text.`
+- Word box also: `Leave the word box out of the text. "extraWords" are the words of the box that fill no gap, [] when there are none. Answer "other_type" when the words of the box must change their form.`
+- Dropdown also: `"correct" is one of the gap's "options", copied exactly. A choice printed in the line, such as go/goes or (go / goes), is not a hint: make it a gap with those options and remove it from the text.`
+- List family: `Leave out item numbers, option letters and a reading passage. Keep the order of the page.`
+- `test` also: `Mark every correct option with "correct": true. Only when the questions are just options under one shared instruction, the "text" of each question is that instruction line.`
 - `true-false` also: `"answer" is "true", "false" or "not-stated", in these English words whatever the language of the page. Set "allowNotStated" to true when the page offers a third choice such as not stated.`
 - `matching` also: `Answer "other_type" when the pairs are not one to one: an entry has no partner or is used twice.`
 

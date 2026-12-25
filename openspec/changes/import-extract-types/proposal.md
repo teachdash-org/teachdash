@@ -24,7 +24,8 @@ Decided by the main agent on the engineer's delegation (unattended run) unless m
 
    The mapper joins neighbouring text pieces without a separator and drops empty ones (o:
    the validator refuses both, and neither loses content). A piece has exactly one of its
-   kinds of key, else it is a wrong shape (o). Other unknown keys are ignored, as R7-S8 does
+   kinds of key: a key of another piece kind (`text`, `answers`, `answer`, `options`,
+   `correct`) beside it is a wrong shape (o). All other unknown keys are ignored, as R7-S8 does
    for theory; a missing or mistyped required key is a wrong shape (o). `multiple` is true
    when more than one option is correct, else omitted (issue). `allowNotStated` is true when
    the flag is true or any answer is `not-stated`, else omitted (o).
@@ -36,15 +37,17 @@ Decided by the main agent on the engineer's delegation (unattended run) unless m
 4. No silent change: nothing is cut, dropped, invented, trimmed or re-cased. A text over 500
    characters is not split, because the item types refuse two text segments in a row.
    Over any limit is `EXTRACTION_INVALID`. Strings are compared exactly, as the validator does.
-5. `answerSource` is `page` only when the region prints every answer of the exercise, else
-   `suggested`: there is one value per exercise, and the teacher must be warned about a partly
+5. `answerSource` is `page` only when the page prints the solution of every part (which word
+   fills which gap, which option is correct, which entries pair), else `suggested`; words
+   merely printed to choose from are not a solution (o): there is one value per exercise, and the teacher must be warned about a partly
    printed key. This changes one line of the shared system prompt.
 6. No per-language hints: they are optional in the issue and no such setting exists.
 7. Two provider calls where a second sample can help: an answer that cannot be parsed, a
    wrong shape, a missing `answerSource`, forbidden control characters, and what the mapper
-   refuses (a `test` question without a correct option, a `correct` equal to no option, an
-   unknown true-false answer). One call where it cannot: all the item validator refuses
-   (limits, repeats, blanks, no gap), `empty`, `other_type`. The mechanism does not change.
+   refuses (a `test` question without a correct option, a `correct` equal to no option, also
+   empty `options` in `test` and `dropdown`, an unknown true-false answer). One call where it cannot: all the item validator refuses
+   (limits, repeats, blanks, no gap, empty `pieces`,
+   `questions`, `statements` or `pairs`), `empty`, `other_type`. The mechanism does not change.
 8. An answer cut at `extract-max-output-tokens` (4000) is broken JSON: two calls, then
    `EXTRACTION_INVALID`, and the teacher marks a smaller region. The limit is not raised;
    this is logged for the owner.
@@ -53,14 +56,20 @@ Decided by the main agent on the engineer's delegation (unattended run) unless m
 10. Every example is invented, English and Russian (the books are copyrighted, the
     repository is public).
 11. (o) An exercise the type cannot hold without loss is answered `other_type`, as the prompt
-    asks: a matching where an entry has no partner or is used twice. So one call and
+    asks: a matching where an entry has no partner or is used twice, and a word box whose words
+    must change their form (o). So one call and
     `NOT_THIS_TYPE`. If the model pairs anyway, the validator refuses the repeats.
-12. (o) The exercise number, its instruction line, item numbers and option letters of the
-    list family and a reading passage are not transcribed: the payloads have no field for
-    them. In the gap family sentence numbers and line breaks stay in the text.
+12. (o) In both families the exercise number, its instruction line, a printed answer key and
+    marks that show the answer (tick, bold, a filled-in blank) are never written into a text,
+    option, statement or pair; a filled-in blank is a gap with that answer. Item numbers,
+    option letters and a reading passage of the list family are not transcribed. In the gap
+    family sentence numbers and line breaks stay in the text. The word box is left out of the
+    text only for `gap-fill-word-box`; in `gap-fill` it stays. One exception: when `test`
+    questions are only options under one shared instruction, the question text is that line.
 13. (o) More than 10 spare word-box words is `EXTRACTION_INVALID`, never truncated.
 14. (o) The prompt asks for the answer form that fits the sentence, no underscores beside a
-    gap, a hint in brackets kept in the text, and one gap per blank mark.
+    gap, a hint in brackets kept in the text, and one gap per blank mark. In `dropdown` only, a
+    choice printed in the line ("go/goes") is a gap with those options, removed from the text.
 
 ## Research
 
