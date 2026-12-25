@@ -881,6 +881,7 @@ export function StudentsPage() {
           label={t('students.table')}
           columns={columns}
           equalNarrowTracks
+          actionsBelow={shown.some((student) => student.hasPassword === false)}
         >
           {shown.map((student) => (
             <StudentRow

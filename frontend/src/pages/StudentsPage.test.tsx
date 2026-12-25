@@ -17,6 +17,7 @@ import ru from '../i18n/ru.json'
 import buttonStyles from '../ui/Button.module.css'
 import panelStyles from '../ui/Panel.module.css'
 import badgeStyles from '../ui/StatusBadge.module.css'
+import tableStyles from '../ui/DataTable.module.css'
 import { waitForFocus } from '../test-focus'
 import { emptyStatuses, statusTexts } from '../test-status'
 import { expectLanguageRetry, languageRequests } from '../test-language-retry'
@@ -5591,6 +5592,12 @@ const noChange = (name = 'Anna Smith', copy: Copy = en) =>
 const badge = (name: string, copy: Copy = en) =>
   within(studentRow(name).cells[0]).queryByText(copy.students.inviteNotUsed)
 
+// The layout of an invited list (D4, D14): jsdom measures nothing, so only the class.
+const actionsBelow = () =>
+  screen
+    .getByRole('table', { name: i18next.t('students.table') })
+    .classList.contains(tableStyles.actionsBelow)
+
 async function listed(name = 'Anna Smith') {
   await screen.findByText(name, { exact: true })
 }
@@ -5650,6 +5657,7 @@ test.each(BOTH_COPIES)(
         .compareDocumentPosition(mark) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
     expect(screen.getAllByText(copy.students.inviteNotUsed)).toHaveLength(1)
+    expect(actionsBelow()).toBe(true)
     // and the columns are those of R1-S1
     expect(
       screen.getAllByRole('columnheader').map((header) => header.textContent),
@@ -5680,6 +5688,7 @@ test('[web-teacher-students/R1-S11] With no student without a password no row ha
   // then
   expect(screen.queryByText(en.students.inviteNotUsed)).toBeNull()
   noChange()
+  expect(actionsBelow()).toBe(false)
 })
 
 test('[web-teacher-students/R1-S12] A just-added student gets the badge when the list reload lands', async () => {
@@ -5998,6 +6007,7 @@ test.each([
     await screen.findByDisplayValue(ANNA_LINK)
     await waitFor(() => expect(button.disabled).toBe(false))
     if (moved) change().focus()
+    expect(actionsBelow()).toBe(true)
 
     // when the list answers that she has a password
     world.list = [student({ hasPassword: true })]
@@ -6006,6 +6016,7 @@ test.each([
     // then the badge and "Change email" go, and the same button is the reset link with focus
     await waitFor(() => expect(badge('Anna Smith')).toBeNull())
     noChange()
+    expect(actionsBelow()).toBe(false)
     expect(resetLink()).toBe(button)
     expect(button.textContent).toContain(en.students.resetLink.label)
     await waitForFocus(button)
