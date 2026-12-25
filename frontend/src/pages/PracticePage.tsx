@@ -70,8 +70,9 @@ export function PracticePage() {
   const [pending, setPending] = useState<'start' | 'retry'>()
   const [failure, setFailure] = useState<StartFailure>()
   const [session, setSession] = useState<Session>()
-  // The line that the task before this view was skipped.
-  const [skipLine, setSkipLine] = useState(false)
+  // The line that the task before this view was skipped: 0 for no line, else it counts the
+  // skips in a row, so that each one puts a new text into the status region.
+  const [skips, setSkips] = useState(0)
   // Where focus goes in the render that follows an answered request.
   const [focusAfter, setFocusAfter] = useState<{
     to: 'title' | 'type' | 'start' | 'retry' | 'loadRetry'
@@ -163,7 +164,7 @@ export function PracticePage() {
   // A choice is no longer possible: back to the start view, with no request.
   const blockChoice = () => {
     setSession(undefined)
-    setSkipLine(false)
+    setSkips(0)
     setFailure(undefined)
     setChooseBlocked(true)
     setMode('TYPE')
@@ -185,7 +186,7 @@ export function PracticePage() {
       if (!mounted.current) return
       setPending(undefined)
       setFailure(undefined)
-      setSkipLine(false)
+      setSkips(0)
       showPairs(batch, sent.languages)
       if (batch.languages && batch.tasks.length > 0) {
         setSession({
@@ -214,16 +215,17 @@ export function PracticePage() {
     }
   }
 
-  // The one end of a session, after the last task and on "End session".
-  const endSession = (ended: Session) => {
+  // The one end of a session, after the last task and on "End session". `takeFocus` is false
+  // when the person has moved the focus out of the question during a request.
+  const endSession = (ended: Session, takeFocus = true) => {
     // The question goes: its focus must not drop to <body>.
-    title.current?.focus()
+    if (takeFocus) title.current?.focus()
     setSession({ ...ended, ended: true })
   }
 
   // Every task of the batch was deleted: the page starts over, as on arrival.
-  const startOver = () => {
-    title.current?.focus()
+  const startOver = (takeFocus: boolean) => {
+    if (takeFocus) title.current?.focus()
     setSession(undefined)
     setPairs(undefined)
     setMode('CHOOSE')
@@ -232,14 +234,14 @@ export function PracticePage() {
   }
 
   // To the task after the shown one; `gone` when the shown one was deleted.
-  const advance = (from: Session, gone: boolean) => {
-    setSkipLine(gone)
+  const advance = (from: Session, gone: boolean, takeFocus = true) => {
+    setSkips((count) => (gone ? count + 1 : 0))
     if (from.position + 1 < from.tasks.length) {
       setSession({ ...from, position: from.position + 1 })
     } else if (from.answers.length > 0) {
-      endSession(from)
+      endSession(from, takeFocus)
     } else {
-      startOver()
+      startOver(takeFocus)
     }
   }
 
@@ -268,7 +270,9 @@ export function PracticePage() {
         <FrameBanner />
         {/* Above every view and always there, so the line is announced when it comes. */}
         <StatusMessage tone="neutral">
-          {skipLine ? t('vocabulary.practice.skipped') : null}
+          {skips ? (
+            <span key={skips}>{t('vocabulary.practice.skipped')}</span>
+          ) : null}
         </StatusMessage>
       </PageIntro>
       {running ? (
@@ -290,10 +294,10 @@ export function PracticePage() {
             })
           }
           onNext={() => advance(running, false)}
-          onGone={() => advance(running, true)}
+          onGone={(held) => advance(running, true, held)}
           onChoiceImpossible={blockChoice}
           onEnd={() => {
-            setSkipLine(false)
+            setSkips(0)
             endSession(running)
           }}
         />

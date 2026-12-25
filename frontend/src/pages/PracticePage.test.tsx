@@ -111,10 +111,11 @@ function Probe() {
   )
 }
 
-function open(path: string, wide = true) {
+// `from` is an earlier entry of the history, for a test that presses Back.
+function open(path: string, wide = true, from?: string) {
   setWide(wide)
   return render(
-    <MemoryRouter initialEntries={[path]}>
+    <MemoryRouter initialEntries={from ? [from, path] : [path]}>
       <App />
       <Probe />
     </MemoryRouter>,
@@ -558,6 +559,11 @@ test('[web-vocabulary/R6-S10] Too few different translations for a choice', asyn
     expect(choose().disabled).toBe(true)
     const described = choose().getAttribute('aria-describedby')!
     expect(document.getElementById(described)!.textContent).toBe(
+      language === 'en'
+        ? 'Add at least 4 words with different translations.'
+        : 'Добавьте не меньше 4\u00a0слов с разными переводами.',
+    )
+    expect(document.getElementById(described)!.textContent).toBe(
       copy.vocabulary.practice.chooseHint,
     )
     expect(radio(copy.vocabulary.practice.type).checked).toBe(true)
@@ -845,6 +851,7 @@ async function startSession(
   answer: Answering,
   pairs = [EN_RU],
   chosenPair?: string,
+  from?: string,
 ) {
   practice(
     () => batch(pairs),
@@ -856,7 +863,7 @@ async function startSession(
       ? Promise.resolve(answer())
       : (others(url, init) as Promise<Response>),
   )
-  open('/student/vocabulary/practice')
+  open('/student/vocabulary/practice', true, from)
   await screen.findByRole('radio', { name: en.vocabulary.practice.type })
   if (chosenPair) {
     fireEvent.change(languages(), { target: { value: chosenPair } })
@@ -1417,7 +1424,13 @@ test('[web-vocabulary/R7-S13] A deleted word is skipped with a line', async () =
             .replace('{{total}}', '10'),
         ),
       ).toBeTruthy()
-      expect(before).toContain(line()!.closest('[role="status"]'))
+      const region = line()!.closest('[role="status"]')
+      expect(before).toContain(region)
+      expect(region!.textContent).toBe(
+        language === 'en'
+          ? 'The previous word was deleted, so it was skipped.'
+          : 'Предыдущее слово удалено, поэтому пропущено.',
+      )
       expect(
         line()!.compareDocumentPosition(
           screen.getByText(mode === 'CHOOSE' ? 'word 3' : 'перевод 3'),
@@ -1427,6 +1440,12 @@ test('[web-vocabulary/R7-S13] A deleted word is skipped with a line', async () =
       expect(document.activeElement).toBe(
         mode === 'CHOOSE' ? optionGroup() : screen.getByRole('textbox'),
       )
+
+      // and a second skip puts a new text into the same region, to be announced again
+      const first = line()
+      await answerNow()
+      expect(line()).not.toBe(first)
+      expect(line()!.closest('[role="status"]')).toBe(region)
 
       // and the line is gone at the task after it
       next = () => result()
@@ -1705,7 +1724,7 @@ test('[web-vocabulary/R8-S3] Practise again loads a new batch', async () => {
     // and its summary counts its own answers only
     await answerTask(mode)
     await pressEnd()
-    expect(querySummary()).not.toBeNull()
+    expect(summaryHeading(1, 1)).toBeTruthy()
     reset()
   }
 })
@@ -1904,6 +1923,46 @@ test('[web-vocabulary/R7-S14] The last word was deleted', async () => {
   }
 })
 
+test('[web-vocabulary/R7-S14] A late 404 leaves focus that was moved away', async () => {
+  for (const [count, answeredBefore] of [
+    [2, 1],
+    [1, 0],
+  ] as const) {
+    for (const where of ['outside', 'end'] as const) {
+      // given the answer to the last task held
+      const gate = held()
+      let next: Answering = () => result()
+      await startSession('CHOOSE', tasksOf('CHOOSE', count), () => next())
+      if (answeredBefore) {
+        await answerTask('CHOOSE')
+        await pressNext()
+      }
+      next = () => gate.response
+      await answerTask('CHOOSE')
+      const target =
+        where === 'outside'
+          ? screen.getByRole('link', { name: en.vocabulary.practice.back })
+          : button(en.vocabulary.practice.end)
+      target.focus()
+
+      // when
+      await act(async () => {
+        gate.answer(notFound())
+      })
+
+      // then focus outside stays; "End session" is part of the question
+      const expected =
+        where === 'outside'
+          ? target
+          : answeredBefore
+            ? summaryHeading(1, 1)
+            : title()
+      expect(document.activeElement).toBe(expected)
+      reset()
+    }
+  }
+})
+
 test('[web-vocabulary/R7-S16] End session', async () => {
   const requests = () => practiceRequests().length + answerRequests().length
   for (const answer of [() => result(), notFound]) {
@@ -2022,7 +2081,14 @@ test('[web-vocabulary/R7-S18] Leaving in the middle', async () => {
       // given a session with an answer, and one more on its way
       const gate = held()
       let next: Answering = () => result()
-      await startSession('CHOOSE', tasksOf('CHOOSE', 3), () => next())
+      await startSession(
+        'CHOOSE',
+        tasksOf('CHOOSE', 3),
+        () => next(),
+        [EN_RU],
+        undefined,
+        leave === 'back' ? '/student/vocabulary' : undefined,
+      )
       await answerTask('CHOOSE')
       await pressNext()
       if (heldAnswer) {
@@ -2043,24 +2109,17 @@ test('[web-vocabulary/R7-S18] Leaving in the middle', async () => {
           )
         } else {
           await act(async () => {
-            await navigate('/student/vocabulary')
-          })
-          await act(async () => {
             await navigate(-1)
           })
-          await act(async () => {
-            await navigate(-1)
-          })
+          expect(here()).toBe('/student/vocabulary|POP')
         }
         // then nothing asks, and the page is left
         expect(screen.queryByRole('dialog')).toBeNull()
-        if (leave === 'link') {
-          fireEvent.click(
-            await screen.findByRole('link', {
-              name: en.vocabulary.practice.action,
-            }),
-          )
-        }
+        fireEvent.click(
+          await screen.findByRole('link', {
+            name: en.vocabulary.practice.action,
+          }),
+        )
       }
 
       // and it opens at the start view, with nothing aborted or repeated

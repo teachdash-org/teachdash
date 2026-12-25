@@ -44,6 +44,12 @@
   }
 }
 
+/* A judged answer: read, not operated. */
+.judged {
+  background: var(--color-surface-sunken);
+  border-color: var(--color-divider);
+}
+
 .input:disabled {
   opacity: var(--opacity-disabled);
   cursor: not-allowed;

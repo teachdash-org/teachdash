@@ -1,6 +1,6 @@
 .badge {
   display: inline-flex;
-  align-items: center;
+  align-items: baseline;
   gap: var(--space-adjacent);
   padding: var(--space-adjacent) var(--space-inline);
   font-size: var(--text-small);
@@ -12,6 +12,11 @@
 
 .label {
   align-self: baseline;
+}
+
+/* The badge sits on the baseline of its text, not of the icon, which stays centred. */
+.badge > svg {
+  align-self: center;
 }
 
 @media (max-width: 63.999rem) {

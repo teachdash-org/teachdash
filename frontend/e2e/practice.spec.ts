@@ -110,6 +110,16 @@ test('[web-vocabulary/R6-S14] The start view fits a phone', async ({
     const inner = (await chosen.boundingBox())!
     expect(inner.height).toBeLessThanOrEqual(outer.height + 0.5)
     expect(inner.width).toBeLessThanOrEqual(outer.width + 0.5)
+    // the select's own text is not painted under it, the text of the open list is
+    const clear = 'rgba(0, 0, 0, 0)'
+    await expect(select).toHaveCSS('color', clear)
+    await expect(select.locator('option').first()).not.toHaveCSS('color', clear)
+    // and while the select is disabled the drawn label is dimmed with it
+    await expect(chosen).toHaveCSS('opacity', '1')
+    await select.evaluate((element: HTMLSelectElement) => {
+      element.disabled = true
+    })
+    await expect(chosen).not.toHaveCSS('opacity', '1')
 
     // and "Start" is reachable above the tab bar
     await start.scrollIntoViewIfNeeded()
@@ -285,13 +295,32 @@ test('[web-vocabulary/R7-S5] Enter in the input sends the typed answer', async (
   baseURL,
 }) => {
   await seed(page, playwright, baseURL)
-  const sent = await mockPractice(page, () => tasks('TYPE', 2))
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  const sent = await mockPractice(
+    page,
+    () => tasks('TYPE', 2),
+    async (route) => {
+      await held
+      await route.fulfill({
+        json: { correct: true, expected: 'яблоко', streak: 1, learned: false },
+      })
+    },
+  )
   await start(page, 'TYPE')
+  const background = () =>
+    input(page).evaluate((each) => getComputedStyle(each).backgroundColor)
+  const editable = await background()
 
   await input(page).fill('  apple ')
   await input(page).press('Enter')
 
+  // the held answer is read-only and looks as before, the judged one is sunken
+  await expect(input(page)).toHaveAttribute('readonly', '')
+  expect(await background()).toBe(editable)
+  release()
   await expect(next(page)).toBeFocused()
+  await expect.poll(background).not.toBe(editable)
   await expect(input(page)).toHaveValue('  apple ')
   expect(sent).toEqual([{ mode: 'TYPE', answer: '  apple ' }])
 })

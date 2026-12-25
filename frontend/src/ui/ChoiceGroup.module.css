@@ -21,7 +21,8 @@
 
 /* On the text column of the choice it explains. */
 .hint {
-  margin: 0;
+  /* Room below, so that it reads with the choice above it and not the next one. */
+  margin: 0 0 var(--space-inline);
   padding-inline-start: calc(
     (var(--row-action-size) - var(--icon-size)) / 2 + var(--icon-size) +
       var(--space-inline)

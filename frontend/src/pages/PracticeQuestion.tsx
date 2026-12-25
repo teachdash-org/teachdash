@@ -59,8 +59,8 @@ export function PracticeQuestion({
   titleRef: RefObject<HTMLHeadingElement | null>
   onAnswered: (result: PracticeResult) => void
   onNext: () => void
-  // The entry was deleted.
-  onGone: () => void
+  // The entry was deleted. `held`: the focus is still in the question, or nowhere.
+  onGone: (held: boolean) => void
   // Too few different translations are left for a choice.
   onChoiceImpossible: () => void
   onEnd: () => void
@@ -81,6 +81,7 @@ export function PracticeQuestion({
   const input = useRef<HTMLInputElement>(null)
   const next = useRef<HTMLButtonElement>(null)
   const retry = useRef<HTMLButtonElement>(null)
+  const end = useRef<HTMLButtonElement>(null)
   const shown = useRef(true)
   const choosing = mode === 'CHOOSE'
   const control = choosing ? group : input
@@ -132,7 +133,10 @@ export function PracticeQuestion({
         (each) => each.field === 'answer' && FIELD_CODES.includes(each.code),
       )
       if (failure?.status === 404) {
-        onGone()
+        onGone(
+          focusUnmoved(end.current) ||
+            area.current?.contains(document.activeElement) === true,
+        )
       } else if (choosing && failure?.code === 'NOT_ENOUGH_ENTRIES') {
         onChoiceImpossible()
       } else if (!choosing && failure?.status === 400 && refused) {
@@ -206,6 +210,7 @@ export function PracticeQuestion({
               inputRef={input}
               lang={languages.sourceLanguage}
               readOnly={answer.status !== 'idle'}
+              judged={result !== undefined}
               autoComplete="off"
               autoCapitalize="off"
               autoCorrect="off"
@@ -271,7 +276,7 @@ export function PracticeQuestion({
       </div>
       <PracticeEnd>
         <ButtonRow flush startEdge>
-          <Button variant="quiet" onClick={onEnd}>
+          <Button ref={end} variant="quiet" onClick={onEnd}>
             {t('vocabulary.practice.end')}
           </Button>
         </ButtonRow>
