@@ -8,6 +8,22 @@ const DESKTOP = { width: 1280, height: 800 }
 const row = (page: Page, word: string) =>
   page.getByRole('row').filter({ hasText: word })
 
+// The y of the text baseline of an element's own text, read with a zero-size box in the line.
+const baseline = (text: Locator) =>
+  text.evaluate((element) => {
+    const node = [...element.childNodes].find(
+      (each) => each.nodeType === Node.TEXT_NODE && each.textContent!.trim(),
+    )!
+    const line = document.createElement('span')
+    const probe = document.createElement('span')
+    probe.style.display = 'inline-block'
+    node.replaceWith(line)
+    line.append(node, probe)
+    const y = probe.getBoundingClientRect().bottom
+    line.replaceWith(node)
+    return y
+  })
+
 // Nothing of the text is cut: no ellipsis or clamp, no hidden overflow, inside the window.
 async function expectWhole(text: Locator, where: string) {
   const cut = await text.evaluate((element) => {
@@ -252,4 +268,37 @@ test('[web-vocabulary/R9-S2] The markers in Russian on a phone', async ({
     }
   }
   await expectNoSideScroll(page, ru.rail.dictionary)
+
+  // and on a wide screen both badges stand on the baseline of their short word
+  await page.route('**/api/student/vocabulary?*', (route) =>
+    route.fulfill({
+      json: {
+        items: [
+          {
+            id: '1',
+            text: 'кот',
+            translation: 'cat',
+            context: null,
+            sourceLanguage: 'ru',
+            translationLanguage: 'en',
+            course: null,
+            lesson: null,
+            addedBy: 'TEACHER',
+            practice: { streak: 3, learned: true },
+          },
+        ],
+        total: 1,
+      },
+    }),
+  )
+  await page.setViewportSize(DESKTOP)
+  await page.reload()
+  const word = page.getByText('кот', { exact: true })
+  await expect(word).toBeVisible()
+  const wordBaseline = await baseline(word)
+  for (const label of [ru.vocabulary.fromTeacher, ru.vocabulary.learned]) {
+    const badge = row(page, 'кот').getByText(label, { exact: true })
+    const offset = (await baseline(badge)) - wordBaseline
+    expect(Math.abs(offset), label).toBeLessThanOrEqual(1)
+  }
 })

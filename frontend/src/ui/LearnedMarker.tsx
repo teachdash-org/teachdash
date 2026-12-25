@@ -9,7 +9,7 @@ export function LearnedMarker({ practice }: { practice: Practice | null }) {
   const { t } = useTranslation()
   if (practice?.learned) {
     return (
-      <StatusBadge tone="success" icon="check">
+      <StatusBadge tone="success" icon="check" alignBaseline>
         {t('vocabulary.learned')}
       </StatusBadge>
     )

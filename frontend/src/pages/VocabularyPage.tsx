@@ -293,7 +293,11 @@ export function VocabularyPage() {
                     badge={
                       <>
                         {entry.addedBy === 'TEACHER' ? (
-                          <StatusBadge tone="neutral" icon="people">
+                          <StatusBadge
+                            tone="neutral"
+                            icon="people"
+                            alignBaseline
+                          >
                             {t('vocabulary.fromTeacher')}
                           </StatusBadge>
                         ) : null}
