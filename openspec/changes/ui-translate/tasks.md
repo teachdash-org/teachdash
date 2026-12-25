@@ -4,8 +4,8 @@ Frontend only: no "Failing tests" section and no test review. Each group lands i
 
 ## 1. Text functions (Vitest)
 
-- [ ] 1.1 Add `web-translate` to `FRONTEND_CAPABILITIES` in `scripts/check-scenario-coverage.sh`; proven by the script listing no unknown capability.
-- [ ] 1.2 `frontend/src/ui/translateText.ts`: the word rule port (checked against the fixture of `translation/R1-S5` and the backend's cases: U+0301, apostrophes, hyphen, soft hyphen), completion to words, block text with offsets, window and limits (design decision 1). Vitest: R1-S10, R1-S11, R1-S12, R1-S13, R1-S15, and the counting half of R1-S16, each on DOM fragments built in the test.
+- [x] 1.1 Add `web-translate` to `FRONTEND_CAPABILITIES` in `scripts/check-scenario-coverage.sh`; proven by the script listing no unknown capability (the script runs in 6.2).
+- [x] 1.2 `frontend/src/ui/translateText.ts`: the word rule port (checked against the fixture of `translation/R1-S5` and the backend's cases: U+0301, apostrophes, hyphen, soft hyphen), completion to words, block text with offsets, window and limits (design decision 1). Vitest: R1-S10, R1-S11, R1-S12, R1-S13, R1-S15, and the counting half of R1-S16, each on DOM fragments built in the test.
 
 ## 2. Marks in the item types (Vitest)
 
