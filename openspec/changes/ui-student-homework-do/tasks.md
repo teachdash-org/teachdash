@@ -45,7 +45,7 @@ Frontend only: no "Failing tests" section and no test review. Each group lands i
 - [ ] 6.3 Final shots of design.md "Shot list" (1280x800), every crop of its list.
 - [ ] 6.4 The Live check block of design.md "Live-check items" and the proposed `design-code.md` line for the PR.
 - [ ] 6.5 PR-level reviews: `code-gate-reviewer` and `visual-reviewer`.
-- [ ] 6.6 The follow-up issue of D28 (a comment on an existing issue of the same area first; a new issue only if there is none).
+- [x] 6.6 The follow-up of D28 is a comment on #596, that of D5 a comment on #666; no new issue.
 
 ## Workflow follow-up
 

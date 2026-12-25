@@ -32,7 +32,7 @@ Frontend only: one route, two API functions (read, send) and `createdAt` in the 
 - A warning before leaving with unsaved answers (D5).
 - Showing `hint` and `maxAttempts`, and telling `NO_ATTEMPTS_LEFT` apart from a lock (#596).
 - Saving label-pictures answers (#1098).
-- Rewording the "send" and "lesson" strings inside the shared item views (D28, follow-up issue).
+- Rewording the "send" and "lesson" strings inside the shared item views (D28, comment on #596).
 - The teacher's earlier comment on an answer after it is redone (D24).
 - Any backend change; editing `.agents/design/design-code.md` (D22, proposed text in design.md).
 
@@ -56,7 +56,7 @@ Unattended run. Each was decided by the main agent on the engineer's delegation;
 - **D2** [routine] The item button is "Save"/"Saving…", secondary, on this page only; "Send to <teacher>" is the only primary. The lesson page keeps its "Send".
 - **D3** [routine] Unsaved answers: the confirmation adds a "not saved and will not be sent" line; the send stays allowed. An answer whose save is in flight counts as unsaved until the save succeeds.
 - **D4** [routine] Bar: "Answered: n of m", plus "Not saved: k" only when k > 0. Available items only.
-- **D5** [look] No leave guard, as on the student lesson page; departs from checklist "Forms". Follow-up via an existing issue if one fits.
+- **D5** [look] No leave guard, as on the student lesson page; departs from checklist "Forms". Follow-up: comment on #666.
 - **D6** [routine] The "This item is in homework you sent" line is hidden where the page status says it; it still shows after a 409 `HOMEWORK_LOCKED` until the page has re-read.
 - **D7** [routine] "Answer again" stays as on the lesson page wherever the item is editable, never on a read-only one.
 - **D8** [routine] Panel states, no correct/wrong. While `on review` the raw `state` is not shown (it holds the teacher's unfinished marks): only Answered / Not answered / Not available now. In `returned`: "To redo" until the stored answer's `submittedAt` is later than the homework's `sentAt`, then "Redone"; "Done" for `done`. In `completed`: "Done" for `done`, otherwise Answered / Not answered. "Not saved" wins over the others on an editable item.
@@ -84,7 +84,7 @@ Each was decided by the main agent on the engineer's delegation; [look] means th
 
 - **D26** [routine] When the re-read after a save or restart 404/409 fails, the page and all typed values stay, no page banner; the item keeps its own line (404: the save error, "Save" stays usable; 409: the locked line, focus as today), and the next save, restart or send reads again.
 - **D27** [look] The homework page passes its own frame messages (save wording, no "lesson") through optional props, `en` and `ru`; the lesson page's strings stay.
-- **D28** [look] The strings inside the shared item views ("then send", "You already sent a recording", "Reload the lesson") stay: a known limit recorded in design Risks, plus a follow-up issue. Reason: a wording context changes `ViewProps` and nine views that #1094 and #1098 edit now. Undo: pass the context later.
+- **D28** [look] The strings inside the shared item views ("then send", "You already sent a recording", "Reload the lesson") stay: a known limit recorded in design Risks, plus a comment on #596. Reason: a wording context changes `ViewProps` and nine views that #1094 and #1098 edit now. Undo: pass the context later.
 - **D29** [routine] When no item is available the bar hides "Answered: 0 of 0"; the send stays allowed.
 
 Findings fixed as the critic proposed (`fix-in-spec`), refining the decisions above:
