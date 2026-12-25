@@ -1,4 +1,5 @@
 import { ApiError, apiRequest } from './client'
+import { readPreviousReview, type PreviousReview } from './previousReview'
 
 // The student's lesson, its stored answers and the send of an answer (web-student-content
 // R3, R4; design.md decisions 1 and 2).
@@ -37,6 +38,8 @@ export type StoredAnswer = {
   checkedAt: string | null
   comment: string | null
   commentedAt: string | null
+  // The teacher's earlier check of the item's answer, or null.
+  previous: PreviousReview | null
 }
 
 export type SentAnswer = {
@@ -114,6 +117,7 @@ export function readStoredAnswer(entry: Record<string, unknown>): StoredAnswer {
     comment: typeof entry.comment === 'string' ? entry.comment : null,
     commentedAt:
       typeof entry.commentedAt === 'string' ? entry.commentedAt : null,
+    previous: readPreviousReview(entry.previous),
   }
 }
 

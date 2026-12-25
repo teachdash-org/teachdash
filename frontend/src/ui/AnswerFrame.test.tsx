@@ -69,6 +69,7 @@ const storedAnswer = (answer: unknown, locked = false): StoredAnswer => ({
   checkedAt: null,
   comment: null,
   commentedAt: null,
+  previous: null,
 })
 
 const sent: SentAnswer = {

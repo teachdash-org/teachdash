@@ -119,6 +119,7 @@ test('the answers are read from the answers path and a body that is not a list t
       checkedAt: null,
       comment: null,
       commentedAt: null,
+      previous: null,
     },
     expect.objectContaining({ itemId: '10', locked: false }),
     expect.objectContaining({ itemId: '11', locked: false }),
@@ -272,3 +273,75 @@ test('a 413 whose body is not problem+json is an ApiError with the status and no
   })
   expect(answerProblem(error as ApiError)).toEqual({ answer: [], units: {} })
 })
+
+// What `previous` may arrive as, and what is read of it.
+const earlier = {
+  result: 'wrong',
+  checkedAt: '2026-12-21T09:30:00Z',
+  comment: 'Say it slowly',
+  commentedAt: '2026-12-22T18:00:00Z',
+  answerSubmittedAt: '2026-12-20T08:00:00Z',
+}
+const nothing = {
+  result: null,
+  checkedAt: null,
+  comment: null,
+  commentedAt: null,
+  answerSubmittedAt: null,
+}
+const readings: [string, unknown, unknown][] = [
+  ['a full review', earlier, earlier],
+  ['null', null, null],
+  ['absent', undefined, null],
+  ['a string', 'wrong', null],
+  ['a number', 7, null],
+  ['a list', [earlier], null],
+  ['an empty object', {}, nothing],
+  [
+    'an unchecked result and a blank comment',
+    { result: 'unchecked', comment: '  ' },
+    { ...nothing, result: 'unchecked', comment: '  ' },
+  ],
+  [
+    'an unknown result and a numeric comment',
+    { result: 'other', comment: 7 },
+    { ...nothing, result: 'other' },
+  ],
+  [
+    'parts of the wrong type',
+    {
+      result: 1,
+      checkedAt: 2,
+      comment: {},
+      commentedAt: false,
+      answerSubmittedAt: [],
+    },
+    nothing,
+  ],
+  [
+    'dates that are not dates',
+    {
+      result: 'wrong',
+      checkedAt: 'soon',
+      comment: 'Kept',
+      commentedAt: 'later',
+      answerSubmittedAt: 'then',
+    },
+    {
+      result: 'wrong',
+      checkedAt: 'soon',
+      comment: 'Kept',
+      commentedAt: 'later',
+      answerSubmittedAt: 'then',
+    },
+  ],
+]
+
+test.each(readings)(
+  '[web-course-students/R14-S3] a stored answer reads `previous` given %s',
+  async (_name, previous, read) => {
+    reply([{ itemId: 'i1', previous }])
+    const [answer] = await listAnswers('c', 'l')
+    expect(answer.previous).toEqual(read)
+  },
+)

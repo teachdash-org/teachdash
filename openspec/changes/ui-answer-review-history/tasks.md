@@ -9,7 +9,7 @@ on its changed files. e2e specs are written or updated, never run by an agent.
 
 ## 1. Reading `previous`
 
-- [ ] 1.1 The `PreviousReview` type and tolerant reader in `frontend/src/api/`, used by
+- [x] 1.1 The `PreviousReview` type and tolerant reader in `frontend/src/api/`, used by
   `toResult` and `readStoredAnswer` (design.md "Data and reuse"); Vitest for both, with real
   data and the malformed values of CS R14-S3 (its reader part). Add `previous: null` to the
   expected objects of `api/studentResults.test.ts` and `api/studentLessons.test.ts` and to

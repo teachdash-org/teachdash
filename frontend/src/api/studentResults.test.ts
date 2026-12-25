@@ -68,6 +68,7 @@ test('an entry that is not an object, an item that is null and a numeric title m
       checkedAt: null,
       comment: null,
       commentedAt: null,
+      previous: null,
       attempts: null,
       maxAttempts: null,
       teacherOnly: false,
@@ -83,6 +84,7 @@ test('an entry that is not an object, an item that is null and a numeric title m
       checkedAt: null,
       comment: null,
       commentedAt: null,
+      previous: null,
       attempts: null,
       maxAttempts: null,
       teacherOnly: false,
@@ -98,6 +100,7 @@ test('an entry that is not an object, an item that is null and a numeric title m
       checkedAt: null,
       comment: null,
       commentedAt: null,
+      previous: null,
       attempts: null,
       maxAttempts: null,
       teacherOnly: false,
@@ -113,6 +116,7 @@ test('an entry that is not an object, an item that is null and a numeric title m
       checkedAt: null,
       comment: null,
       commentedAt: null,
+      previous: null,
       attempts: null,
       maxAttempts: null,
       teacherOnly: false,
@@ -128,6 +132,7 @@ test('an entry that is not an object, an item that is null and a numeric title m
       checkedAt: null,
       comment: null,
       commentedAt: null,
+      previous: null,
       attempts: null,
       maxAttempts: null,
       teacherOnly: false,
@@ -201,3 +206,75 @@ test('a list to check that is not a list throws, never "nothing to check"', asyn
   reply({})
   await expect(listUncheckedAnswers('c', 's')).rejects.toThrow()
 })
+
+// What `previous` may arrive as, and what is read of it.
+const earlier = {
+  result: 'wrong',
+  checkedAt: '2026-12-21T09:30:00Z',
+  comment: 'Say it slowly',
+  commentedAt: '2026-12-22T18:00:00Z',
+  answerSubmittedAt: '2026-12-20T08:00:00Z',
+}
+const nothing = {
+  result: null,
+  checkedAt: null,
+  comment: null,
+  commentedAt: null,
+  answerSubmittedAt: null,
+}
+const readings: [string, unknown, unknown][] = [
+  ['a full review', earlier, earlier],
+  ['null', null, null],
+  ['absent', undefined, null],
+  ['a string', 'wrong', null],
+  ['a number', 7, null],
+  ['a list', [earlier], null],
+  ['an empty object', {}, nothing],
+  [
+    'an unchecked result and a blank comment',
+    { result: 'unchecked', comment: '  ' },
+    { ...nothing, result: 'unchecked', comment: '  ' },
+  ],
+  [
+    'an unknown result and a numeric comment',
+    { result: 'other', comment: 7 },
+    { ...nothing, result: 'other' },
+  ],
+  [
+    'parts of the wrong type',
+    {
+      result: 1,
+      checkedAt: 2,
+      comment: {},
+      commentedAt: false,
+      answerSubmittedAt: [],
+    },
+    nothing,
+  ],
+  [
+    'dates that are not dates',
+    {
+      result: 'wrong',
+      checkedAt: 'soon',
+      comment: 'Kept',
+      commentedAt: 'later',
+      answerSubmittedAt: 'then',
+    },
+    {
+      result: 'wrong',
+      checkedAt: 'soon',
+      comment: 'Kept',
+      commentedAt: 'later',
+      answerSubmittedAt: 'then',
+    },
+  ],
+]
+
+test.each(readings)(
+  '[web-course-students/R14-S3] a result reads `previous` given %s',
+  async (_name, previous, read) => {
+    reply([{ itemId: 'i1', previous }])
+    const [result] = await listStudentResults('c', 's', 'l')
+    expect(result.previous).toEqual(read)
+  },
+)
