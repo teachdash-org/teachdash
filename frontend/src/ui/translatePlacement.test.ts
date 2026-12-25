@@ -1,0 +1,73 @@
+import { expect, test } from 'vitest'
+import { placeTranslation } from './translatePlacement'
+
+const size = { width: 100, height: 40 }
+const gap = 4
+const wide = {
+  size,
+  gap,
+  wide: true,
+  viewport: { left: 8, top: 8, right: 1272, bottom: 792 },
+}
+const phone = {
+  size,
+  gap,
+  wide: false,
+  viewport: { left: 8, top: 8, right: 352, bottom: 632 },
+  tabBarTop: 576,
+}
+const line = (top: number, left = 100, right = 300) => ({
+  left,
+  right,
+  top,
+  bottom: top + 20,
+})
+
+test('[web-translate/R1-S22] In the middle of the window it is below the end of the selection', () => {
+  const bounds = { left: 40, right: 340, top: 300, bottom: 344 }
+  const end = line(324, 40, 250)
+
+  for (const window of [wide, phone]) {
+    expect(placeTranslation({ ...window, end, bounds })).toEqual({
+      left: 150,
+      top: 348,
+      side: 'below',
+    })
+  }
+})
+
+test('[web-translate/R1-S22] In the last line at 1280 it goes above the whole selection', () => {
+  const bounds = { left: 40, right: 340, top: 746, bottom: 790 }
+
+  expect(
+    placeTranslation({ ...wide, end: line(770, 40, 250), bounds }),
+  ).toEqual({ left: 150, top: 702, side: 'above' })
+})
+
+test.each([
+  // The room above the tab bar holds it: it starts below the selection's end.
+  { top: 510, expected: 534 },
+  // It does not: its bottom edge is the top of the tab bar.
+  { top: 550, expected: 536 },
+])(
+  '[web-translate/R1-S22] At the phone width it is not flipped and never covers the tab bar ($top)',
+  ({ top, expected }) => {
+    const end = line(top)
+
+    expect(placeTranslation({ ...phone, end, bounds: end })).toEqual({
+      left: 200,
+      top: expected,
+      side: 'below',
+    })
+  },
+)
+
+test('[web-translate/R1-S22] It stays inside the window at both sides', () => {
+  const left = line(300, 10, 30)
+  const right = line(300, 1200, 1279)
+
+  expect(placeTranslation({ ...wide, end: left, bounds: left }).left).toBe(8)
+  expect(placeTranslation({ ...wide, end: right, bounds: right }).left).toBe(
+    1172,
+  )
+})

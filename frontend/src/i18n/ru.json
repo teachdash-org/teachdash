@@ -2378,6 +2378,11 @@
     },
     "opensInNewTab": "(откроется в\u00a0новой вкладке)"
   },
+  "selectionTranslate": {
+    "action": "Перевести",
+    "tooManyWords": "Выделите не больше 10 слов.",
+    "tooLong": "Выделите фрагмент короче."
+  },
   "homeworkReview": {
     "titleFallback": "Задание",
     "student": "Ученик: {{name}}",

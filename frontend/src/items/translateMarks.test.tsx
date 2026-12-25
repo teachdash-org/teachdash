@@ -1,9 +1,16 @@
-import { cleanup, render } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { ComponentType, ReactNode } from 'react'
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, beforeEach, expect, test } from 'vitest'
 import '../i18n'
 import { LessonItemView } from '../ui/LessonItemView'
-import { TranslateMarkContext } from '../ui/translateContext'
+import { ITEM_ATTRIBUTE, TranslateMarkContext } from '../ui/translateContext'
+import { TranslateProvider } from '../ui/TranslateProvider'
+import {
+  fakeTranslation,
+  restoreLayout,
+  select,
+  stubLayout,
+} from '../ui/translateTestSupport'
 import { audioEntry } from './audio/entry'
 import { dropdownEntry } from './dropdown/entry'
 import { embedEntry } from './embed/entry'
@@ -27,14 +34,18 @@ import { wordBoxEntry } from './wordBox/entry'
 import { wordlistEntry } from './wordlist/entry'
 
 // Which elements of each item type are marked as holding one stored string, so that a selection
-// in them can be offered for translation (web-translate R1, the marking half; the button and
-// the request are the provider's).
+// in them is offered for translation, and what is sent as its context (web-translate R1).
 
-afterEach(cleanup)
+beforeEach(stubLayout)
+
+afterEach(() => {
+  cleanup()
+  restoreLayout()
+})
 
 // What a translate provider does for the marks, without a button.
 const offered = (node: ReactNode) => (
-  <TranslateMarkContext value={() => null}>{node}</TranslateMarkContext>
+  <TranslateMarkContext value={true}>{node}</TranslateMarkContext>
 )
 
 const marksOf = (container: HTMLElement) =>
@@ -75,7 +86,38 @@ const result = (
   )
 }
 
-const marked = (node: ReactNode) => marksOf(render(offered(node)).container)
+// The node as one item of a page with a translate provider.
+function onPage(node: ReactNode) {
+  const translation = fakeTranslation()
+  const { container } = render(
+    <TranslateProvider translation={translation}>
+      <div {...{ [ITEM_ATTRIBUTE]: 'i1' }}>{offered(node)}</div>
+    </TranslateProvider>,
+  )
+  return { container, translation }
+}
+
+const button = () => screen.queryByRole('button', { name: 'Translate' })
+
+const firstWord = (text: string) => /[\p{L}\p{M}]+/u.exec(text)![0]
+
+// The marked texts, and the context "Translate" sends for the first word of each.
+function marked(node: ReactNode) {
+  const { container, translation } = onPage(node)
+  const contexts = Array.from(
+    container.querySelectorAll('[data-translate]'),
+    (element) => {
+      select(element, firstWord(element.textContent!))
+      fireEvent.click(button()!)
+      return translation.translate.mock.lastCall![2]
+    },
+  )
+  return { texts: marksOf(container), contexts }
+}
+
+// What is sent for a marked element: its first block, trimmed.
+const contextsOf = (texts: string[]) =>
+  texts.map((text) => text.split('\n')[0].trim())
 
 const IMAGE = '/api/media/00000000-0000-0000-0000-000000000001'
 
@@ -197,24 +239,32 @@ test.each([
 ])(
   '[web-translate/R1-S5] Titles and prose of an item are marked: $name',
   ({ node, texts }) => {
-    expect(marked(node)).toEqual(texts)
+    expect(marked(node)).toEqual({ texts, contexts: contextsOf(texts) })
   },
 )
 
 test('[web-translate/R1-S5] The title of an item is marked', () => {
+  const translation = fakeTranslation()
   const { container } = render(
-    offered(
+    <TranslateProvider translation={translation}>
       <LessonItemView
         itemId="i1"
         type="theory"
         title="Fruit words"
         lang="en"
         source={{ content: { text: '' } }}
-      />,
-    ),
+      />
+    </TranslateProvider>,
   )
 
   expect(marksOf(container)).toEqual(['Fruit words'])
+  select(container, 'Fruit')
+  fireEvent.click(button()!)
+  expect(translation.translate.mock.lastCall!.slice(0, 3)).toEqual([
+    'i1',
+    'Fruit',
+    'Fruit words',
+  ])
   expect(container.querySelector('h3')!.hasAttribute('data-translate')).toBe(
     true,
   )
@@ -242,10 +292,10 @@ test.each([
 ])(
   '[web-translate/R1-S6] Each text segment is marked on its own: $name',
   ({ entry, props }) => {
-    expect(marked(view(entry, gaps, props))).toEqual([
-      'I like ',
-      ' apples every day.',
-    ])
+    expect(marked(view(entry, gaps, props))).toEqual({
+      texts: ['I like ', ' apples every day.'],
+      contexts: ['I like', 'apples every day.'],
+    })
   },
 )
 
@@ -278,7 +328,7 @@ test.each([
 ])(
   '[web-translate/R1-S7] Questions, statements, options, hints and column titles are marked: $name',
   ({ node, texts }) => {
-    expect(marked(node)).toEqual(texts)
+    expect(marked(node)).toEqual({ texts, contexts: contextsOf(texts) })
   },
 )
 
@@ -379,7 +429,7 @@ test.each([
 ])(
   '[web-translate/R1-S8] Result rows mark the stored strings only: $name',
   ({ node, texts }) => {
-    expect(marked(node)).toEqual(texts)
+    expect(marked(node)).toEqual({ texts, contexts: contextsOf(texts) })
   },
 )
 
@@ -439,10 +489,12 @@ test.each([
 ])(
   '[web-translate/R1-S9] Other text is not marked: $name',
   ({ node, shows }) => {
-    const { container } = render(offered(node))
+    const { container } = onPage(node)
 
     expect(container.textContent).toContain(shows)
     expect(marksOf(container)).toEqual([])
+    select(container, shows)
+    expect(button()).toBeNull()
   },
 )
 

@@ -13,7 +13,7 @@ Frontend only: no "Failing tests" section and no test review. Each group lands i
 
 ## 3. The control: selection and button (Vitest)
 
-- [ ] 3.1 `ui/TranslateProvider.tsx` and the button: selection tracking, capture, DOM position, the positioning helper widened for a range, the label guard, the pure `ui/translatePlacement.ts`, limits and hints, `selectionTranslate` keys `action`, `tooManyWords`, `tooLong` in `en.json` and `ru.json` (design decisions 3 to 7). Vitest over a test provider with fixture items: R1-S1, R1-S5, R1-S6, R1-S7, R1-S8, R1-S9 (the button shown or not, and the context given to `translate`), R1-S14, R1-S16, R1-S18, R1-S19, R1-S20, R1-S21, R1-S23, R1-S24, R1-S25; and placement cases of `ui/translatePlacement.ts` (flip from 64rem, never above below it, clamp to the tab bar) titled [web-translate/R1-S22].
+- [x] 3.1 `ui/TranslateProvider.tsx` and the button: selection tracking, capture, DOM position, the positioning helper widened for a range, the label guard, the pure `ui/translatePlacement.ts`, limits and hints, `selectionTranslate` keys `action`, `tooManyWords`, `tooLong` in `en.json` and `ru.json` (design decisions 3 to 7). Vitest over a test provider with fixture items: R1-S1, R1-S5, R1-S6, R1-S7, R1-S8, R1-S9 (the button shown or not, and the context given to `translate`), R1-S14, R1-S16, R1-S18, R1-S19, R1-S20, R1-S21, R1-S23, R1-S24, R1-S25; and placement cases of `ui/translatePlacement.ts` (flip from 64rem, never above below it, clamp to the tab bar) titled [web-translate/R1-S22].
 
 ## 4. The panel and the dictionary button (Vitest)
 

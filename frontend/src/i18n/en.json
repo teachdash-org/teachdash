@@ -2304,6 +2304,11 @@
     },
     "opensInNewTab": "(opens in a new tab)"
   },
+  "selectionTranslate": {
+    "action": "Translate",
+    "tooManyWords": "Select 10 words or fewer.",
+    "tooLong": "Select a shorter passage."
+  },
   "homeworkReview": {
     "titleFallback": "Homework",
     "student": "Student: {{name}}",

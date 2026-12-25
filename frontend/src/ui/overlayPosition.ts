@@ -36,8 +36,17 @@ export function clampOverlayStart(
   return Math.max(min, Math.min(start, max - size))
 }
 
+/** What an overlay stands by: an element, or a rectangle (such as a selection's) with the
+ * element that holds it. */
+export type OverlayAnchor =
+  | HTMLElement
+  | {
+      getBoundingClientRect(): DOMRectReadOnly
+      parentElement: HTMLElement | null
+    }
+
 function anchorIsVisible(
-  anchor: HTMLElement,
+  anchor: OverlayAnchor,
   box: DOMRectReadOnly,
   viewport: OverlayBounds,
 ) {
@@ -71,7 +80,7 @@ function anchorIsVisible(
 }
 
 export function watchOverlayPosition(
-  anchor: HTMLElement,
+  anchor: OverlayAnchor,
   overlay: HTMLElement,
   choosePlacement: (input: PlacementInput) => OverlayPlacement | undefined,
   alsoObserve?: HTMLElement | null,
@@ -113,7 +122,8 @@ export function watchOverlayPosition(
   }
 
   const observer = new ResizeObserver(update)
-  observer.observe(anchor)
+  const observed = anchor instanceof Element ? anchor : anchor.parentElement
+  if (observed) observer.observe(observed)
   observer.observe(overlay)
   if (alsoObserve) observer.observe(alsoObserve)
   window.addEventListener('scroll', update, true)

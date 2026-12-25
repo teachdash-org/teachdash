@@ -11,18 +11,9 @@ const nextMark = () => `mark-${(marks += 1)}`
 // element is never remounted when the provider appears.
 export function Translatable({ children }: { children: ReactElement }) {
   const [id] = useState(nextMark)
-  const after = use(TranslateMarkContext)
-  return (
-    <>
-      {after === null
-        ? children
-        : cloneElement(
-            children as ReactElement<{ 'data-translate'?: string }>,
-            {
-              'data-translate': id,
-            },
-          )}
-      {after?.(id)}
-    </>
-  )
+  return use(TranslateMarkContext)
+    ? cloneElement(children as ReactElement<{ 'data-translate'?: string }>, {
+        'data-translate': id,
+      })
+    : children
 }

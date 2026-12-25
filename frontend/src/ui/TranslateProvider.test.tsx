@@ -1,0 +1,490 @@
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { useState } from 'react'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import '../i18n'
+import type { AnyItemTypeEntry } from '../items/registry'
+import { gapFillEntry } from '../items/gapFill/entry'
+import { matchingEntry } from '../items/matching/entry'
+import { numericEntry } from '../items/numeric/entry'
+import { testEntry } from '../items/test/entry'
+import { theoryEntry } from '../items/theory/entry'
+import { trueFalseEntry } from '../items/true-false/entry'
+import { wordlistEntry } from '../items/wordlist/entry'
+import { LessonItem } from './LessonItem'
+import { LessonItemView } from './LessonItemView'
+import { TranslateProvider, type Translation } from './TranslateProvider'
+import {
+  collapse,
+  fakeTranslation,
+  find,
+  restoreLayout,
+  select,
+  settle,
+  stubLayout,
+} from './translateTestSupport'
+
+beforeEach(stubLayout)
+
+afterEach(() => {
+  cleanup()
+  restoreLayout()
+})
+
+const THEORY = 'I like green apples.'
+
+// An item as the student page shows it; `props` are those of the answered view.
+function Item({
+  id,
+  entry,
+  content,
+  props,
+  title = null,
+}: {
+  id: string
+  entry: unknown
+  content: unknown
+  props?: Record<string, unknown>
+  title?: string | null
+}) {
+  const type = entry as AnyItemTypeEntry
+  const View = type.View as unknown as React.ComponentType<
+    Record<string, unknown>
+  >
+  return (
+    <LessonItemView
+      itemId={id}
+      type={type.code}
+      title={title}
+      lang="en"
+      source={{ content }}
+      frame={() => (
+        <>
+          <View content={content} lang="en" {...props} />
+          <p>Item hint</p>
+        </>
+      )}
+    />
+  )
+}
+
+const theory = (text: string, id = 'i1') => (
+  <Item id={id} entry={theoryEntry} content={{ text }} />
+)
+
+const testContent = (multiple = false) => ({
+  questions: [
+    {
+      text: 'Which is a fruit?',
+      multiple,
+      options: [{ text: 'A red apple' }, { text: 'A dog' }],
+    },
+  ],
+})
+
+// The answer is held here, as the answer frame holds it.
+function TestItem({
+  multiple = false,
+  disabled = false,
+  initial = [],
+}: {
+  multiple?: boolean
+  disabled?: boolean
+  initial?: number[]
+}) {
+  const [answer, setAnswer] = useState<number[][]>([initial])
+  return (
+    <Item
+      id="t1"
+      entry={testEntry}
+      content={testContent(multiple)}
+      props={{ answer, onAnswer: setAnswer, disabled }}
+    />
+  )
+}
+
+function page(
+  children: React.ReactNode,
+  translation: Translation = fakeTranslation(),
+) {
+  return (
+    <TranslateProvider translation={translation}>{children}</TranslateProvider>
+  )
+}
+
+function show(children: React.ReactNode) {
+  const translation = fakeTranslation()
+  const view = render(page(children, translation), { reactStrictMode: true })
+  return { ...view, translation }
+}
+
+const button = () => screen.queryByRole('button', { name: 'Translate' })
+
+// The element that the button stands right after.
+const buttonFollows = () =>
+  button()!.closest('[data-translate-ui]')!.parentElement!.previousSibling
+
+test('[web-translate/R1-S1] A selection sends nothing and one press sends one request', () => {
+  const { container, translation } = show(
+    <form onSubmit={(event) => event.preventDefault()}>{theory(THEORY)}</form>,
+  )
+  const submit = vi.fn()
+  container.querySelector('form')!.addEventListener('submit', submit)
+
+  select(container, 'green apples')
+  select(container, 'like')
+
+  expect(translation.translate).not.toHaveBeenCalled()
+  expect(button()).not.toBeNull()
+
+  fireEvent.click(button()!)
+  fireEvent.click(button()!)
+
+  expect(translation.translate).toHaveBeenCalledTimes(1)
+  expect(translation.translate).toHaveBeenCalledWith(
+    'i1',
+    'like',
+    THEORY,
+    expect.any(AbortSignal),
+  )
+  expect(translation.addToDictionary).not.toHaveBeenCalled()
+  expect(submit).not.toHaveBeenCalled()
+})
+
+test('[web-translate/R1-S9] Titles of the page, chips, the hint, a translation column and a closed item offer nothing', () => {
+  const { container, translation } = show(
+    <>
+      <h2>Lesson title</h2>
+      <Item
+        id="m1"
+        entry={matchingEntry}
+        content={{ left: ['cat'], right: ['meows'] }}
+      />
+      <Item
+        id="w1"
+        entry={wordlistEntry}
+        content={{
+          translationLanguage: 'ru',
+          words: [{ word: 'apple', translation: 'яблоко' }],
+        }}
+      />
+      <LessonItem title="Closed item">
+        <span>Closed text</span>
+      </LessonItem>
+    </>,
+  )
+
+  for (const text of [
+    'Lesson',
+    'meows',
+    'Item hint',
+    'яблоко',
+    'Closed item',
+  ]) {
+    select(container, text)
+    expect(button(), text).toBeNull()
+  }
+  // The same page offers the word of the word column.
+  select(container, 'apple')
+  expect(button()).not.toBeNull()
+  expect(translation.translate).not.toHaveBeenCalled()
+})
+
+test('[web-translate/R1-S14] Two blocks, two items or unmarked text offer nothing', () => {
+  const { container, translation } = show(
+    <>
+      {theory('First paragraph.\n\nSecond one.')}
+      <Item
+        id="g1"
+        entry={gapFillEntry}
+        content={{
+          segments: [
+            { type: 'text', text: 'I like ' },
+            { type: 'gap' },
+            { type: 'text', text: ' every day.' },
+          ],
+        }}
+      />
+      <Item
+        id="f1"
+        entry={trueFalseEntry}
+        content={{
+          allowNotStated: false,
+          statements: [{ text: 'Apples grow on trees.' }],
+        }}
+      />
+      {theory('Another item.', 'i2')}
+    </>,
+  )
+  const across = [
+    ['paragraph', 'Second'],
+    ['Second', 'Another'],
+    ['like', 'every'],
+    ['trees', 'True'],
+    ['Another', 'Item hint'],
+  ]
+
+  for (const [from, to] of across) {
+    select(container, 'First')
+    expect(button()).not.toBeNull()
+    select(container, from, container, to)
+    expect(button(), `${from} to ${to}`).toBeNull()
+  }
+  expect(translation.translate).not.toHaveBeenCalled()
+})
+
+const letters = (count: number) => 'a'.repeat(count)
+const tenWords = 'one two three four five six seven eight nine ten'
+
+test.each([
+  { name: '10 words', text: tenWords, hint: null },
+  { name: '100 units', text: letters(100), hint: null },
+  {
+    name: '11 words',
+    text: `${tenWords} eleven`,
+    hint: 'Select 10 words or fewer.',
+  },
+  {
+    name: '101 units',
+    text: letters(101),
+    hint: 'Select a shorter passage.',
+  },
+])(
+  '[web-translate/R1-S16] The limits of a selection: $name',
+  ({ text, hint }) => {
+    const { container, translation } = show(theory(text))
+
+    select(container, text)
+    const press = button()!
+    press.focus()
+    fireEvent.click(press)
+
+    expect(document.activeElement).toBe(press)
+    expect((press as HTMLButtonElement).disabled).toBe(false)
+    if (hint === null) {
+      expect(press.getAttribute('aria-disabled')).toBeNull()
+      expect(translation.translate).toHaveBeenCalledTimes(1)
+    } else {
+      expect(press.getAttribute('aria-disabled')).toBe('true')
+      expect(
+        document.getElementById(press.getAttribute('aria-describedby')!)!
+          .textContent,
+      ).toBe(hint)
+      expect(translation.translate).not.toHaveBeenCalled()
+    }
+  },
+)
+
+const mouse = { pointerType: 'mouse' }
+
+function clickBy(element: Element, pointer: object, detail = 1) {
+  fireEvent.pointerDown(element, pointer)
+  fireEvent.pointerUp(element, pointer)
+  fireEvent.click(element, { detail })
+}
+
+const optionText = () => screen.getByText('A red apple')
+const radio = () => screen.getByRole('radio', { name: 'A red apple' })
+const checked = (input: HTMLElement) => (input as HTMLInputElement).checked
+
+test('[web-translate/R1-S18] A mouse drag over an option does not pick it', () => {
+  show(<TestItem />)
+
+  select(optionText(), 'red')
+  clickBy(optionText(), mouse)
+
+  expect(checked(radio())).toBe(false)
+  expect(button()).not.toBeNull()
+  expect(buttonFollows()).toBe(optionText().closest('label'))
+
+  collapse()
+  clickBy(optionText(), mouse)
+  expect(checked(radio())).toBe(true)
+})
+
+test('[web-translate/R1-S18] A mouse drag over the question of a numeric item does not focus its input', () => {
+  show(
+    <Item
+      id="n1"
+      entry={numericEntry}
+      content={{ questions: [{ text: 'How fast is the train?' }] }}
+    />,
+  )
+  const label = screen.getByText('How fast is the train?')
+
+  select(label, 'fast')
+  fireEvent.pointerDown(label, mouse)
+  const allowed = fireEvent.click(label, { detail: 1 })
+
+  expect(allowed).toBe(false)
+  expect(document.activeElement).not.toBe(screen.getByRole('textbox'))
+  expect(buttonFollows()).toBe(label.closest('label'))
+})
+
+test.each([
+  { name: 'a tap', pointer: { pointerType: 'touch' }, detail: 1 },
+  { name: 'a click from no pointer', pointer: mouse, detail: 0 },
+])(
+  '[web-translate/R1-S19] Touch and keyboard picks are not suppressed: $name',
+  ({ pointer, detail }) => {
+    show(<TestItem />)
+
+    select(optionText(), 'red')
+    clickBy(optionText(), pointer, detail)
+
+    expect(checked(radio())).toBe(true)
+  },
+)
+
+test('[web-translate/R1-S19] Space on the focused control checks the option', () => {
+  show(<TestItem />)
+
+  select(optionText(), 'red')
+  radio().focus()
+  // What a browser dispatches for Space on a radio.
+  fireEvent.click(radio(), { detail: 0 })
+
+  expect(checked(radio())).toBe(true)
+})
+
+test('[web-translate/R1-S20] The press uses what was selected although the selection collapsed', () => {
+  const { container, translation } = show(theory(THEORY))
+
+  select(container, 'green apples')
+  const press = button()!
+  fireEvent.pointerDown(press, { pointerType: 'touch' })
+  collapse()
+  expect(button()).toBe(press)
+  fireEvent.pointerUp(press, { pointerType: 'touch' })
+  fireEvent.click(press)
+  settle()
+
+  expect(translation.translate).toHaveBeenCalledWith(
+    'i1',
+    'green apples',
+    THEORY,
+    expect.any(AbortSignal),
+  )
+  expect(button()).toBe(press)
+})
+
+test('[web-translate/R1-S20] A re-render of the item keeps the button and what it captured', () => {
+  const translation = fakeTranslation()
+  const view = render(page(theory(THEORY), translation))
+
+  select(view.container, 'green apples')
+  const press = button()!
+  view.rerender(page(theory(THEORY), translation))
+  settle()
+
+  expect(button()).toBe(press)
+  fireEvent.click(press)
+  expect(translation.translate).toHaveBeenCalledWith(
+    'i1',
+    'green apples',
+    THEORY,
+    expect.any(AbortSignal),
+  )
+})
+
+test.each([
+  {
+    name: 'test',
+    item: <TestItem disabled />,
+    word: 'red',
+  },
+  {
+    name: 'true or false',
+    item: (
+      <Item
+        id="f1"
+        entry={trueFalseEntry}
+        content={{
+          allowNotStated: false,
+          statements: [{ text: 'A red apple grows.' }],
+        }}
+        props={{ answer: [null], onAnswer: () => {}, disabled: true }}
+      />
+    ),
+    word: 'red',
+  },
+])(
+  '[web-translate/R1-S21] A locked item still offers a working button: $name',
+  ({ item, word }) => {
+    const { container, translation } = show(item)
+
+    select(container, word)
+    const press = button()!
+
+    expect(press.closest('fieldset')).toBeNull()
+    expect(buttonFollows()).toBe(container.querySelector('fieldset'))
+    expect((press as HTMLButtonElement).matches(':disabled')).toBe(false)
+    fireEvent.click(press)
+    expect(translation.translate).toHaveBeenCalledTimes(1)
+  },
+)
+
+test('[web-translate/R1-S23] A double click on a word in an option acts as one click: radios', () => {
+  show(<TestItem initial={[1]} />)
+
+  clickBy(optionText(), mouse)
+  expect(checked(radio())).toBe(true)
+
+  select(optionText(), 'red')
+  clickBy(optionText(), mouse, 2)
+
+  expect(checked(radio())).toBe(true)
+  expect(button()).not.toBeNull()
+})
+
+test.each([
+  { name: 'ticks', initial: [], after: true },
+  { name: 'unticks', initial: [0], after: false },
+])(
+  '[web-translate/R1-S23] A double click on a word in an option acts as one click: a checkbox it $name',
+  ({ initial, after }) => {
+    show(<TestItem multiple initial={initial} />)
+    const box = () => screen.getByRole('checkbox', { name: 'A red apple' })
+
+    clickBy(optionText(), mouse)
+    expect(checked(box())).toBe(after)
+
+    select(optionText(), 'red')
+    clickBy(optionText(), mouse, 2)
+
+    expect(checked(box())).toBe(after)
+    expect(button()).not.toBeNull()
+  },
+)
+
+test('[web-translate/R1-S24] The button leaves a fieldset that is disabled later', async () => {
+  const translation = fakeTranslation()
+  const view = render(page(<TestItem />, translation))
+
+  select(optionText(), 'red')
+  const press = button()!
+  press.focus()
+  expect(buttonFollows()).toBe(optionText().closest('label'))
+
+  view.rerender(page(<TestItem disabled />, translation))
+  await act(async () => {})
+
+  expect(buttonFollows()).toBe(view.container.querySelector('fieldset'))
+  expect(press.matches(':disabled')).toBe(false)
+  expect(document.activeElement).toBe(press)
+  fireEvent.click(press)
+  expect(translation.translate).toHaveBeenCalledTimes(1)
+})
+
+test('[web-translate/R1-S25] A touch selection that ends in pointercancel offers the button', () => {
+  const { container } = show(theory(THEORY))
+  const [text] = find(container, THEORY)
+
+  fireEvent.pointerDown(text.parentElement!, { pointerType: 'touch' })
+  select(container, 'green')
+  expect(button()).toBeNull()
+
+  fireEvent.pointerCancel(text.parentElement!, { pointerType: 'touch' })
+  settle()
+
+  expect(button()).not.toBeNull()
+})

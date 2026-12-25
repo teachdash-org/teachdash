@@ -1,0 +1,151 @@
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
+import { ITEM_ATTRIBUTE, OWN_UI_ATTRIBUTE } from './translateContext'
+import {
+  MARK_ATTRIBUTE,
+  readSelection,
+  type TranslatableSelection,
+} from './translateText'
+
+// Everything the press uses, taken when the button appears (web-translate R1-S20).
+export type TranslateCapture = TranslatableSelection & { itemId: string }
+
+// How long a selection has to rest before the button follows it; hiding waits as long, so a
+// tap on the button that collapses the selection still presses it.
+export const SETTLE_DELAY = 250
+
+function readCapture(selection: Selection): TranslateCapture | null {
+  if (selection.rangeCount === 0 || selection.isCollapsed) return null
+  const read = readSelection(selection.getRangeAt(0))
+  const item = read?.mark.closest(`[${ITEM_ATTRIBUTE}]`)
+  return read && item
+    ? { ...read, itemId: item.getAttribute(ITEM_ATTRIBUTE)! }
+    : null
+}
+
+function sameCapture(a: TranslateCapture, b: TranslateCapture) {
+  return (
+    a.mark === b.mark &&
+    a.selection === b.selection &&
+    a.context === b.context &&
+    a.range.compareBoundaryPoints(Range.START_TO_START, b.range) === 0 &&
+    a.range.compareBoundaryPoints(Range.END_TO_END, b.range) === 0
+  )
+}
+
+const elementOf = (node: Node | null) =>
+  node instanceof Element ? node : (node?.parentElement ?? null)
+
+/** Follows the document selection: what "Translate" is shown for. */
+export function useTranslateSelection({
+  button,
+  panel,
+  close,
+}: {
+  button: RefObject<HTMLButtonElement | null>
+  panel: RefObject<{ capture: TranslateCapture } | null>
+  close: () => void
+}) {
+  const [shown, setShown] = useState<TranslateCapture | null>(null)
+  const current = useRef<TranslateCapture | null>(null)
+  const timer = useRef<number | undefined>(undefined)
+  const pointerDown = useRef(false)
+
+  const show = useCallback((capture: TranslateCapture | null) => {
+    current.current = capture
+    setShown(capture)
+  }, [])
+
+  const apply = useCallback(() => {
+    if (pointerDown.current) return
+    const selection = document.getSelection()
+    if (!selection) return
+    if (
+      elementOf(selection.anchorNode)?.closest(`[${OWN_UI_ATTRIBUTE}]`) != null
+    ) {
+      return
+    }
+    const next = readCapture(selection)
+    if (next) {
+      // A new selection closes the panel of the one before.
+      if (panel.current && !sameCapture(panel.current.capture, next)) close()
+      if (!current.current || !sameCapture(current.current, next)) show(next)
+    } else if (
+      !panel.current &&
+      !(button.current && document.activeElement === button.current)
+    ) {
+      show(null)
+    }
+  }, [button, panel, close, show])
+
+  // Drops a pending change.
+  const drop = useCallback(() => window.clearTimeout(timer.current), [])
+
+  const settle = useCallback(() => {
+    drop()
+    timer.current = window.setTimeout(apply, SETTLE_DELAY)
+  }, [apply, drop])
+
+  useEffect(() => {
+    // The last pointer press: on which label, and by what.
+    let press: { label: Element | null; type: string } | undefined
+
+    function onPointerDown(event: PointerEvent) {
+      pointerDown.current = true
+      const label = elementOf(event.target as Node)?.closest('label') ?? null
+      press = { label, type: event.pointerType }
+    }
+
+    // A long press or a handle drag may end with `pointercancel` and no `pointerup`.
+    function onPointerEnd() {
+      pointerDown.current = false
+      settle()
+    }
+
+    // A mouse drag that selects words of an option must not also pick it (R1-S18). Touch and
+    // keyboard clicks pass, as does a click on the control itself.
+    function onClick(event: MouseEvent) {
+      const last = press
+      press = undefined
+      const target = elementOf(event.target as Node)
+      const label = target?.closest('label')
+      if (
+        !label ||
+        last?.label !== label ||
+        last.type !== 'mouse' ||
+        event.detail === 0 ||
+        target!.closest('input, select, textarea') ||
+        !(
+          label.matches(`[${MARK_ATTRIBUTE}]`) ||
+          label.querySelector(`[${MARK_ATTRIBUTE}]`)
+        )
+      ) {
+        return
+      }
+      const selection = document.getSelection()
+      if (
+        selection &&
+        !selection.isCollapsed &&
+        (label.contains(selection.anchorNode) ||
+          label.contains(selection.focusNode))
+      ) {
+        event.preventDefault()
+      }
+    }
+
+    document.addEventListener('selectionchange', settle)
+    document.addEventListener('pointerdown', onPointerDown, true)
+    document.addEventListener('pointerup', onPointerEnd, true)
+    document.addEventListener('pointercancel', onPointerEnd, true)
+    document.addEventListener('click', onClick, true)
+    return () => {
+      drop()
+      document.removeEventListener('selectionchange', settle)
+      document.removeEventListener('pointerdown', onPointerDown, true)
+      document.removeEventListener('pointerup', onPointerEnd, true)
+      document.removeEventListener('pointercancel', onPointerEnd, true)
+      document.removeEventListener('click', onClick, true)
+    }
+  }, [settle, drop])
+
+  return { shown, settle }
+}

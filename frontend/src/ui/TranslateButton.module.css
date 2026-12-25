@@ -1,0 +1,53 @@
+/* The host only keeps the button's place in the document: it takes no layout space. */
+.host {
+  display: contents;
+}
+
+/* The row gap is also the distance from the selection, read by the positioning. */
+.float {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  row-gap: var(--space-adjacent);
+  column-gap: var(--space-inline);
+  width: max-content;
+  max-width: calc(100vw - 2 * var(--space-inline));
+  text-align: start;
+  white-space: normal;
+  user-select: none;
+}
+
+/* Clear of the selection handles. */
+@media (pointer: coarse) {
+  .float {
+    row-gap: var(--space-group);
+  }
+}
+
+/* Not placed yet, or its words are scrolled out of the window. Still focusable. */
+.float:not([data-side]):not(:focus-within) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.button {
+  display: inline-flex;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-overlay);
+}
+
+.hint {
+  padding: var(--space-adjacent) var(--space-inline);
+  font-family: var(--font-body);
+  font-size: var(--text-small);
+  font-weight: var(--weight-regular);
+  line-height: var(--line-height-small);
+  color: var(--color-text-muted);
+  background: var(--color-surface);
+  border: var(--border-width) solid var(--color-control-border);
+  border-radius: var(--radius);
+}
