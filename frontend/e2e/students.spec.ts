@@ -847,6 +847,13 @@ test('[web-teacher-students/R6-S2] After adding in mail mode the notice is in th
   )
   const isMacWebKit = browserName === 'webkit' && process.platform === 'darwin'
   const tab = isMacWebKit ? 'Alt+Tab' : 'Tab'
+  // The "Dictionary" link is the row's first stop (R7).
+  await page.keyboard.press(tab)
+  await expect(
+    page.getByRole('link', {
+      name: en.students.dictionary.aria.replace('{{name}}', 'Zoe Young'),
+    }),
+  ).toBeFocused()
   for (const name of [
     en.students.resetLink.aria.replace('{{name}}', 'Zoe Young'),
     en.students.remove.actionFor.replace('{{name}}', 'Zoe Young'),
