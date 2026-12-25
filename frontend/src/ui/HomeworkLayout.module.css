@@ -1,0 +1,125 @@
+/* The student's reading area of a homework: white, filling the main container, the text
+   column `--reading-width` wide and centred. */
+.main {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto 1fr;
+  min-block-size: calc(100dvh - var(--tabbar-occupied-height));
+  background: var(--color-surface);
+}
+
+/* The skip link focuses the whole area: a target, not a control to outline. */
+.main:focus-visible {
+  outline-color: transparent;
+}
+
+.head,
+.text {
+  grid-column: 1 / -1;
+  min-inline-size: 0;
+  /* `100%` is the width of the column the block stands in */
+  padding-inline: max(var(--space-group), (100% - var(--reading-width)) / 2);
+}
+
+.head {
+  padding-block-start: var(--space-block);
+}
+
+.text {
+  padding-block-end: var(--space-block);
+}
+
+/* Under the text while there is no room beside it. */
+.panel {
+  grid-column: 1 / -1;
+  min-inline-size: 0;
+  padding: var(--space-block)
+    max(var(--space-group), (100% - var(--reading-width)) / 2);
+  border-block-start: var(--border-width) solid var(--color-divider);
+}
+
+@media (min-width: 40rem) {
+  .head {
+    padding-block-start: var(--space-page);
+  }
+
+  .head,
+  .text {
+    padding-inline: max(var(--space-page), (100% - var(--reading-width)) / 2);
+  }
+
+  .panel {
+    padding-inline: max(var(--space-page), (100% - var(--reading-width)) / 2);
+  }
+}
+
+@media (min-width: 64rem) {
+  .main {
+    min-block-size: 100dvh;
+  }
+}
+
+@container main (min-width: 59rem) {
+  .head,
+  .text {
+    grid-column: 1;
+  }
+
+  /* With no panel (loading, a load error, no items) its width stays free at the end, so
+     nothing moves when it arrives. The padding's `100%` is the column, margin included. */
+  .noPanel > .head,
+  .noPanel > .text {
+    margin-inline-end: var(--side-panel-now);
+    padding-inline: max(
+      var(--space-page),
+      (100% - var(--side-panel-now) - var(--reading-width)) / 2
+    );
+  }
+
+  /* Below 64rem the head spans both columns, with a panel or without. */
+  @media (max-width: 63.999rem) {
+    .noPanel > .head {
+      margin-inline-end: 0;
+      padding-inline: max(var(--space-page), (100% - var(--reading-width)) / 2);
+    }
+  }
+
+  /* The band and the divider run the whole height; what it holds stays in view. */
+  .panel {
+    box-sizing: border-box;
+    grid-column: 2;
+    grid-row: 1 / -1;
+    inline-size: var(--side-panel-now);
+    padding: 0;
+    background: var(--color-background);
+    border-block-start: 0;
+    border-inline-start: var(--border-width) solid var(--color-divider);
+  }
+
+  .panel > * {
+    position: sticky;
+    inset-block-start: 0;
+    box-sizing: border-box;
+    max-block-size: 100dvh;
+    overflow-y: auto;
+    padding: var(--space-page) var(--space-block);
+  }
+
+  /* Below 64rem the title bar spans both columns, and the tab bar covers the bottom. */
+  @media (max-width: 63.999rem) {
+    .head {
+      grid-column: 1 / -1;
+    }
+
+    /* The title bar keeps a gap under it, which the panel's band closes. */
+    .panel {
+      grid-row: 2 / -1;
+      margin-block-start: calc(-1 * var(--space-block));
+    }
+
+    .panel > * {
+      max-block-size: calc(100dvh - var(--tabbar-occupied-height));
+    }
+  }
+}

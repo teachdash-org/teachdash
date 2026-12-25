@@ -1,0 +1,432 @@
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react'
+import { StrictMode, type ComponentProps } from 'react'
+import { MemoryRouter } from 'react-router'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { ApiError } from '../api/client'
+import type { SentAnswer, StoredAnswer } from '../api/studentLessons'
+import { setUiLanguage } from '../i18n'
+import { gapFillEntry } from '../items/gapFill/entry'
+import { photoAnswerEntry } from '../items/photo-answer/entry'
+import type { AnyItemTypeEntry } from '../items/registry'
+import { voiceRecordingEntry } from '../items/voice-recording/entry'
+import { AnswerFrame } from './AnswerFrame'
+
+// The optional props of the answer frame the homework page passes (change
+// ui-student-homework-do, design.md "The answer frame"). Rendered under StrictMode.
+
+vi.mock('../media/prepareImage', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../media/prepareImage')>()),
+  // A picked photo stays in "preparing": the take is pending.
+  prepareImage: vi.fn(() => new Promise<Blob>(() => {})),
+}))
+
+beforeEach(async () => {
+  await setUiLanguage('en')
+  Element.prototype.scrollIntoView = vi.fn()
+})
+
+// A browser fires "close" in a later task, so StrictMode's second run of the dialog's effect
+// finds it open again; the stub of `test-setup` fires it at once.
+const close = HTMLDialogElement.prototype.close
+beforeEach(() => {
+  HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
+    if (!this.hasAttribute('open')) return
+    this.removeAttribute('open')
+    setTimeout(() => this.dispatchEvent(new Event('close')))
+  }
+})
+
+afterEach(() => {
+  cleanup()
+  HTMLDialogElement.prototype.close = close
+})
+
+type Props = ComponentProps<typeof AnswerFrame>
+
+const gaps = (count: number) => ({
+  segments: [
+    { type: 'text', text: 'I have a ' },
+    ...Array.from({ length: count }, () => ({ type: 'gap' })),
+  ],
+})
+
+const storedAnswer = (answer: unknown, locked = false): StoredAnswer => ({
+  itemId: 'i1',
+  result: 'unchecked',
+  answer,
+  submittedAt: '2026-03-01T10:00:00Z',
+  itemChanged: false,
+  locked,
+  acceptedAnswers: null,
+  marks: null,
+  checkedAt: null,
+  comment: null,
+  commentedAt: null,
+})
+
+const sent: SentAnswer = {
+  itemId: 'i1',
+  result: 'unchecked',
+  submittedAt: '2026-03-02T10:00:00Z',
+}
+
+function setup(overrides: Partial<Props> = {}) {
+  const onUnsavedChange = vi.fn<(itemId: string, unsaved: boolean) => void>()
+  const onSaved = vi.fn<(itemId: string, answer: SentAnswer) => void>()
+  let props: Props = {
+    entry: gapFillEntry as unknown as AnyItemTypeEntry,
+    itemId: 'i1',
+    content: gaps(1),
+    lang: 'en',
+    stored: undefined,
+    send: vi.fn(() => Promise.resolve(sent)),
+    remove: vi.fn(() => Promise.resolve()),
+    reread: vi.fn(() => Promise.resolve([])),
+    held: false,
+    recheck: () => Promise.resolve('there' as const),
+    probe: () => Promise.resolve('there' as const),
+    onNotFound: vi.fn(),
+    onReload: () => Promise.resolve(),
+    read: 1,
+    onUnsavedChange,
+    onSaved,
+    ...overrides,
+  }
+  const element = () => (
+    <StrictMode>
+      <MemoryRouter>
+        <AnswerFrame {...props} />
+      </MemoryRouter>
+    </StrictMode>
+  )
+  const view = render(element())
+  return {
+    onSaved,
+    onUnsavedChange,
+    unmount: view.unmount,
+    update: (next: Partial<Props>) => {
+      props = { ...props, ...next }
+      view.rerender(element())
+    },
+    // What the page holds: the last report, saved until the first.
+    unsaved: () => onUnsavedChange.mock.lastCall?.[1] ?? false,
+  }
+}
+
+const gap = (number = 1) =>
+  screen.getByRole('textbox', { name: `Gap ${number}` }) as HTMLInputElement
+const type = (text: string, number = 1) =>
+  fireEvent.change(gap(number), { target: { value: text } })
+const press = async (name: string) => {
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name }))
+  })
+}
+const answerAgain = async () => {
+  await press('Answer again')
+  await act(async () => {
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Answer again',
+      }),
+    )
+  })
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>((done) => {
+    resolve = done
+  })
+  return { promise, resolve }
+}
+
+test('the value reported while mounting is the saved one', () => {
+  const frame = setup()
+  expect(frame.onUnsavedChange).not.toHaveBeenCalled()
+  cleanup()
+  // A stored answer that no longer fits the content is refitted at mount.
+  const refitted = setup({
+    content: gaps(2),
+    stored: storedAnswer(['car']),
+  })
+  expect(gap(2).value).toBe('')
+  expect(refitted.onUnsavedChange).not.toHaveBeenCalled()
+})
+
+test('a change is unsaved and its undo is not', () => {
+  const frame = setup()
+  type('car')
+  expect(frame.onUnsavedChange).toHaveBeenLastCalledWith('i1', true)
+  type('')
+  expect(frame.onUnsavedChange).toHaveBeenLastCalledWith('i1', false)
+})
+
+test('a frame that goes reports that it holds nothing unsaved', () => {
+  const frame = setup()
+  type('car')
+  frame.unmount()
+  expect(frame.onUnsavedChange).toHaveBeenLastCalledWith('i1', false)
+})
+
+test('a save stays unsaved until the 200, then the sent value is the saved one', async () => {
+  const request = deferred<SentAnswer>()
+  const frame = setup({ send: () => request.promise })
+  type('car')
+  await press('Check')
+  expect(frame.unsaved()).toBe(true)
+  expect(frame.onSaved).not.toHaveBeenCalled()
+  await act(async () => request.resolve(sent))
+  expect(frame.unsaved()).toBe(false)
+  expect(frame.onSaved).toHaveBeenCalledWith('i1', sent)
+  type('bus')
+  expect(frame.unsaved()).toBe(true)
+  type('car')
+  expect(frame.unsaved()).toBe(false)
+})
+
+test('a 200 counts as saved when the re-read after it fails', async () => {
+  const frame = setup({ reread: () => Promise.reject(new Error('offline')) })
+  type('car')
+  await press('Check')
+  expect(frame.unsaved()).toBe(false)
+  expect(frame.onSaved).toHaveBeenCalledWith('i1', sent)
+})
+
+test('a failed save stays unsaved', async () => {
+  const frame = setup({
+    send: () =>
+      Promise.reject(new ApiError({ message: 'failed', status: 500 })),
+  })
+  type('car')
+  await press('Check')
+  expect(frame.unsaved()).toBe(true)
+  expect(frame.onSaved).not.toHaveBeenCalled()
+})
+
+test('after "Answer again" the fitted value of the new view is the saved one', async () => {
+  const frame = setup({ stored: storedAnswer(['car']) })
+  await answerAgain()
+  expect(gap().value).toBe('')
+  expect(frame.unsaved()).toBe(false)
+  // The removed answer is not the saved one, though `stored` still holds it.
+  type('car')
+  expect(frame.unsaved()).toBe(true)
+  type('')
+  expect(frame.unsaved()).toBe(false)
+})
+
+test.each([
+  [
+    'voice',
+    voiceRecordingEntry,
+    { prompt: 'Say it.', timeLimitSeconds: 60 },
+    { mediaId: '0b8c0f43-6a56-4a39-9d0e-2a3c4d5e6f70' },
+  ],
+  [
+    'photo',
+    photoAnswerEntry,
+    { prompt: 'Photograph it.', maxPhotos: 3 },
+    { mediaIds: ['0b8c0f43-6a56-4a39-9d0e-2a3c4d5e6f70'] },
+  ],
+])(
+  'after "Answer again" an empty %s answer is not unsaved',
+  async (_, entry, content, answer) => {
+    const frame = setup({
+      entry: entry as unknown as AnyItemTypeEntry,
+      content,
+      stored: storedAnswer(answer),
+    })
+    await answerAgain()
+    expect(screen.queryByRole('button', { name: 'Answer again' })).toBeNull()
+    expect(frame.unsaved()).toBe(false)
+  },
+)
+
+test('a pending take is unsaved although its body is the empty one', async () => {
+  const frame = setup({
+    entry: photoAnswerEntry as unknown as AnyItemTypeEntry,
+    content: { prompt: 'Photograph it.', maxPhotos: 3 },
+  })
+  expect(frame.unsaved()).toBe(false)
+  const file = new File(['x'], 'a.jpg', { type: 'image/jpeg' })
+  await act(async () => {
+    fireEvent.change(
+      document.querySelectorAll<HTMLInputElement>('input[type="file"]')[1],
+      { target: { files: [file] } },
+    )
+  })
+  expect(frame.unsaved()).toBe(true)
+  // New page data does not take the take for the saved value.
+  frame.update({ read: 2 })
+  expect(frame.unsaved()).toBe(true)
+})
+
+test.each([
+  ['answered', storedAnswer(['car'])],
+  ['unanswered', undefined],
+])(
+  'a refit of an untouched %s item on new content is not unsaved',
+  (_, stored) => {
+    const frame = setup({ stored })
+    frame.update({
+      content: gaps(2),
+      stored: stored && { ...stored },
+      read: 2,
+    })
+    expect(gap(2).value).toBe('')
+    expect(frame.unsaved()).toBe(false)
+    type('bus', 2)
+    expect(frame.unsaved()).toBe(true)
+  },
+)
+
+test.each([
+  ['answered', storedAnswer(['car'])],
+  ['unanswered', undefined],
+])(
+  'a change on an %s item after a new read with no refit is unsaved',
+  (_, stored) => {
+    const frame = setup({ stored })
+    frame.update({ stored: stored && { ...stored }, read: 2 })
+    type('bus')
+    expect(frame.unsaved()).toBe(true)
+  },
+)
+
+test('a refit does not make a typed change the saved one', () => {
+  const frame = setup()
+  type('car')
+  frame.update({ content: gaps(2), read: 2 })
+  expect(gap(1).value).toBe('car')
+  expect(frame.unsaved()).toBe(true)
+})
+
+test('`readOnly` locks the item, and `hideLockLine` drops the locked line', () => {
+  const line = 'This item is in homework you sent'
+  const frame = setup({ readOnly: true })
+  expect(gap().disabled).toBe(true)
+  expect(screen.queryByRole('button', { name: 'Check' })).toBeNull()
+  expect(screen.getByText(line, { exact: false })).toBeTruthy()
+  frame.update({ hideLockLine: true })
+  expect(screen.queryByText(line, { exact: false })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Check' })).toBeNull()
+})
+
+test('the submit button takes the label, busy label and variant of the page', async () => {
+  setup({
+    submitLabel: 'Save',
+    submitBusyLabel: 'Saving…',
+    submitVariant: 'secondary',
+    send: () => new Promise<SentAnswer>(() => {}),
+  })
+  const button = screen.getByRole('button', { name: 'Save' })
+  expect(button.className).toContain('secondary')
+  await press('Save')
+  expect(
+    screen.getByRole('button', { name: 'Saving…' }).getAttribute('aria-busy'),
+  ).toBe('true')
+})
+
+const messages = {
+  sendFailed: 'Not saved, try again.',
+  tooLarge: 'Too large to save.',
+  answerInvalid: 'The item changed.',
+  resultLoadFailed: 'Saved, no details.',
+}
+
+test.each([
+  ['sendFailed', new ApiError({ message: 'failed', status: 500 })],
+  ['tooLarge', new ApiError({ message: 'too large', status: 413 })],
+  [
+    'answerInvalid',
+    new ApiError({
+      message: 'invalid',
+      status: 400,
+      fieldErrors: [{ field: 'answer', code: 'INVALID_FORMAT' }],
+    }),
+  ],
+] as const)('the page words its own %s message', async (key, failure) => {
+  setup({ messages, send: () => Promise.reject(failure) })
+  await press('Check')
+  expect(screen.getByText(messages[key])).toBeTruthy()
+})
+
+test('the page words its own message for a result that did not load', async () => {
+  setup({ messages, reread: () => Promise.reject(new Error('offline')) })
+  await press('Check')
+  expect(screen.getByText(messages.resultLoadFailed)).toBeTruthy()
+})
+
+test('a value that equals the stored answer is not unsaved: the response of its save was lost', async () => {
+  const frame = setup({ send: () => Promise.reject(new TypeError('lost')) })
+  type('car')
+  await press('Check')
+  expect(frame.unsaved()).toBe(true)
+  // another read brings what the server did store
+  frame.update({ stored: storedAnswer(['car']), read: 2 })
+  expect(frame.unsaved()).toBe(false)
+  type('bus')
+  expect(frame.unsaved()).toBe(true)
+})
+
+test('the stored answer of a changed item does not count as saved', () => {
+  const frame = setup()
+  type('car')
+  frame.update({
+    stored: { ...storedAnswer(['car']), itemChanged: true },
+    read: 2,
+  })
+  expect(frame.unsaved()).toBe(true)
+})
+
+test('a pending take is unsaved beside a stored answer', async () => {
+  const frame = setup({
+    entry: photoAnswerEntry as unknown as AnyItemTypeEntry,
+    content: { prompt: 'Photograph it.', maxPhotos: 3 },
+    stored: storedAnswer({
+      mediaIds: ['0b8c0f43-6a56-4a39-9d0e-2a3c4d5e6f70'],
+    }),
+  })
+  expect(frame.unsaved()).toBe(false)
+  const file = new File(['x'], 'a.jpg', { type: 'image/jpeg' })
+  await act(async () => {
+    fireEvent.change(
+      document.querySelectorAll<HTMLInputElement>('input[type="file"]')[1],
+      { target: { files: [file] } },
+    )
+  })
+  expect(frame.unsaved()).toBe(true)
+})
+
+test('a read with the saved answer ends "the details could not be loaded"', async () => {
+  const frame = setup({ reread: () => Promise.reject(new Error('offline')) })
+  type('car')
+  await press('Check')
+  const retry = () => screen.queryByRole('button', { name: 'Try again' })
+  expect(retry()).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Answer again' })).toBeNull()
+
+  // a read older than the save keeps the state
+  retry()!.focus()
+  frame.update({ stored: storedAnswer(['bus']), read: 2 })
+  expect(document.activeElement).toBe(retry())
+
+  frame.update({
+    stored: { ...storedAnswer(['car']), submittedAt: sent.submittedAt },
+    read: 3,
+  })
+  expect(retry()).toBeNull()
+  // focus was on the button that went: the result line takes it
+  const line = document.activeElement!
+  expect(line.getAttribute('tabindex')).toBe('-1')
+  expect(line.textContent).not.toBe('')
+  expect(screen.getByRole('button', { name: 'Answer again' })).toBeTruthy()
+})

@@ -231,9 +231,57 @@
     "listLabel": "Your homework",
     "empty": "You have no homework yet. Your teacher gives it.",
     "loadFailed": "Your homework could not be loaded.",
-    "untitled": "Untitled homework",
     "due": "Due {{date}}",
     "overdue": "Overdue: was due {{date}}"
+  },
+  "homeworkPage": {
+    "back": "Back: Homework",
+    "question": "Question {{number}}",
+    "lesson": "Lesson: {{title}}",
+    "state": {
+      "answered": "Answered",
+      "notAnswered": "Not answered",
+      "notSaved": "Not saved",
+      "toRedo": "To redo",
+      "redone": "Redone",
+      "done": "Done",
+      "closed": "Not available now"
+    },
+    "notFound": "This homework is not available. It may have been deleted.",
+    "toList": "Go to homework",
+    "loadFailed": "The homework could not be loaded.",
+    "empty": "This homework has no questions to show.",
+    "answers": "Your answers",
+    "progress": "Answered: {{done}} of {{total}}",
+    "unsavedCount": "Not saved: {{count, number}}",
+    "save": "Save",
+    "saving": "Saving…",
+    "saveFailed": "The answer could not be saved. Try again.",
+    "tooLarge": "The answer is too large to save. Shorten it and save again.",
+    "answerInvalid": "This item changed. Reload it and answer again.",
+    "resultLoadFailed": "Your answer was saved, but the details of the result could not be loaded.",
+    "send": "Send to {{name}}",
+    "sending": "Sending…",
+    "confirm": {
+      "title": "Send the homework?",
+      "body": "After you send it, you cannot change your answers until the homework is returned.",
+      "unanswered_one": "{{count, number}} question has no answer.",
+      "unanswered_other": "{{count, number}} questions have no answer.",
+      "unsaved_one": "{{count, number}} answer is not saved and will not be sent.",
+      "unsaved_other": "{{count, number}} answers are not saved and will not be sent.",
+      "keep": "Keep editing",
+      "send": "Send"
+    },
+    "sendFailed": "The homework could not be sent. Try again.",
+    "sent": "Homework sent.",
+    "alreadySent": "This homework was already sent.",
+    "returned": "Returned to you. Redo the marked questions and send the homework again.",
+    "onReview": "Sent for review. You cannot change your answers now.",
+    "completed": "Completed. Your answers can no longer be changed.",
+    "whenSend": {
+      "title": "When you send",
+      "body": "{{name}} receives your saved answers. You cannot change them until the homework is returned."
+    }
   },
   "vocabulary": {
     "empty": "No words yet. Words you add, and words your teacher adds for you, appear here.",
