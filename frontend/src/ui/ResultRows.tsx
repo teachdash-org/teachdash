@@ -27,17 +27,21 @@ export function ResultRows({
 }
 
 // The mark is an icon and a hidden word, never colour alone. `rightAnswer` is for a wrong
-// unit; without `sent` the label stands alone.
+// unit; without `sent` the label stands alone. `media` (a thumbnail) is drawn as its own line
+// between the label and the sent value, `--thumbnail-width` wide and never wider than the
+// column; a row without it is drawn as it always was.
 export function ResultRow({
   mark,
   label,
   sent,
   rightAnswer,
+  media,
 }: {
   mark: 'correct' | 'wrong'
   label: ReactNode
   sent?: ReactNode
   rightAnswer?: ReactNode
+  media?: ReactNode
 }) {
   const { t } = useTranslation()
   const layout = use(Layout)
@@ -56,11 +60,13 @@ export function ResultRow({
         {layout === 'line' ? (
           <>
             <span className={styles.label}>{label}</span>
+            {media !== undefined && <div className={styles.media}>{media}</div>}
             {sent !== undefined && <> {sent}</>}
           </>
         ) : (
           <>
             <p className={styles.label}>{label}</p>
+            {media !== undefined && <div className={styles.media}>{media}</div>}
             {sent !== undefined && <p className={styles.sent}>{sent}</p>}
           </>
         )}

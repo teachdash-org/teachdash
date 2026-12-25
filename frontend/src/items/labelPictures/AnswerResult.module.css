@@ -1,0 +1,4 @@
+/* "No label" reads as the absence of a sent text: muted, still a word. */
+.none {
+  color: var(--color-text-muted);
+}

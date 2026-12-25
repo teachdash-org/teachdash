@@ -137,9 +137,9 @@
 }
 
 @media (hover: hover) {
-  .label:not([aria-pressed='true']):hover,
+  .label:not([aria-pressed='true']):not(:disabled):hover,
   .target:not(:disabled):hover,
-  .placed:hover {
+  .placed:not(:disabled):hover {
     background: var(--color-surface-sunken);
   }
 }
@@ -155,9 +155,36 @@
   border-color: var(--color-accent);
 }
 
-.target:disabled {
+.label:disabled,
+.target:disabled,
+.placed:disabled {
   opacity: var(--opacity-disabled);
   cursor: not-allowed;
+}
+
+/* A drag picture's control, its cell group and its message: one thing. The group is the target of
+   a mark (it can be focused by script when its button is disabled), so its ring follows the
+   button's corners and nothing clips it. */
+.control {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-adjacent);
+  min-inline-size: 0;
+}
+
+.group {
+  min-inline-size: 0;
+  border-radius: var(--radius);
+}
+
+/* A marked cell: the strong danger edge takes its width from the padding, so the text does not
+   move. The message under it stays at full opacity. */
+.group[aria-invalid='true'] :is(.target, .placed) {
+  padding: calc(
+    var(--space-group) - var(--border-width-strong) + var(--border-width)
+  );
+  border-width: var(--border-width-strong);
+  border-color: var(--color-danger-text);
 }
 
 @media (prefers-reduced-motion: reduce) {

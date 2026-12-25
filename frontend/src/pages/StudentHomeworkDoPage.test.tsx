@@ -8,7 +8,7 @@ import {
   within,
 } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest'
 import { App } from '../App'
 import { setUiLanguage } from '../i18n'
 import en from '../i18n/en.json'
@@ -1633,31 +1633,87 @@ test('[web-homework/R13-S33] A change made during a read is not undone', async (
   expect(question(2).queryByText(en.studentLesson.result.correct)).toBeNull()
 })
 
-test('[web-homework/R13-S34] A label-pictures item has no answer form', async () => {
+test('[web-homework/R13-S34] A label-pictures item is answered on the page', async () => {
+  // jsdom has no scrollIntoView: the refused "Save" focuses a field
+  const scroll = Element.prototype.scrollIntoView
+  Element.prototype.scrollIntoView = vi.fn()
+  onTestFinished(() => {
+    Element.prototype.scrollIntoView = scroll
+  })
   const label = item({
     id: 'l',
     type: 'label-pictures',
     content: {
       mode: 'type',
-      pictures: [{ url: '/api/media/1', alt: 'A cat' }],
+      pictures: [
+        { url: '/api/media/1', alt: 'A cat' },
+        { url: '/api/media/2', alt: 'A dog' },
+      ],
     },
   })
-  for (const status of ['new', 'on review']) {
-    backend(serves({ status, items: [label] }))
-    const view = open()
-    await h1('Week 1')
-    expect(
-      question(1).queryByRole('button', { name: 'Save' }),
-      status,
-    ).toBeNull()
-    expect(
-      (question(1).getByRole('textbox') as HTMLInputElement).disabled,
-      status,
-    ).toBe(false)
-    expect(panelStates()).toEqual(['Not answered'])
-    view.unmount()
-    fetchMock.mockReset()
-  }
+  const stored = answer('l', {
+    answer: ['cat', 'dog'],
+    marks: ['correct', 'correct'],
+    acceptedAnswers: [['cat'], ['dog']],
+  })
+  const rows = () =>
+    Array.from(
+      question(1).getByRole('list', { name: 'Result per picture' }).children,
+      (row) => row.textContent,
+    )
+  const bothRows = [
+    'CorrectPicture 1Your label: cat',
+    'CorrectPicture 2Your label: dog',
+  ]
+  const inputs = () => question(1).getAllByRole('textbox') as HTMLInputElement[]
+  const fill = (at: number, value: string) =>
+    fireEvent.change(inputs()[at], { target: { value } })
+
+  const data = server({ items: [label] })
+  backend(data.read, {
+    [answerPath('11', 'l')]: () => {
+      data.setItem('l', { answer: stored })
+      return saved('l')()
+    },
+  })
+  const view = open()
+  await h1('Week 1')
+  expect(panelStates()).toEqual(['Not answered'])
+
+  fill(0, 'cat')
+  press(saveButton(1))
+  await waitForFocus(inputs()[1])
+  expect(inputs()[1].getAttribute('aria-invalid')).toBe('true')
+  expect(inputs()[0].getAttribute('aria-invalid')).toBeNull()
+  expect(question(1).getAllByText('Label this picture.')).toHaveLength(1)
+  expect(calls('PUT')).toHaveLength(0)
+
+  fill(1, 'dog')
+  expect(panelStates()).toEqual(['Not saved'])
+  press(saveButton(1))
+  await waitFor(() => expect(panelStates()).toEqual(['Answered']))
+  await question(1).findByRole('list', { name: 'Result per picture' })
+  expect(rows()).toEqual(bothRows)
+  expect(
+    calls('PUT').map((call) => [
+      call[0],
+      JSON.parse((call[1] as RequestInit).body as string),
+    ]),
+  ).toEqual([[`/api/${answerPath('11', 'l')}`, { answer: ['cat', 'dog'] }]])
+  view.unmount()
+  fetchMock.mockReset()
+
+  backend(
+    serves({ status: 'on review', items: [{ ...label, answer: stored }] }),
+  )
+  open()
+  await h1('Week 1')
+  expect(inputs().map((input) => [input.value, input.disabled])).toEqual([
+    ['cat', true],
+    ['dog', true],
+  ])
+  expect(rows()).toEqual(bothRows)
+  noSaveButton(1)
 })
 
 const SEND = 'student/homework/5/send'
