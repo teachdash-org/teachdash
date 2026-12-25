@@ -40,18 +40,21 @@ radius or shadow is deleted or changed.
   target of a removal or a 404, where focus is in the dialog. Alternative: an inline ref
   (its cleanup runs on every render) or an effect per row (misses a removed row); rejected.
 - **After success.** No new path: the existing `focusCorrect` and `focusLink` flags (D6).
-- **Russian wide layout (D4).** A boolean `DataTable` prop (for example `russianActionsBelow`),
-  set while any shown student is invited. CSS under `@media (min-width: 64rem)` for
-  `:root:lang(ru)` with that class repeats the existing Russian rule (drop the `auto` track,
-  actions on row 2) with no container query. English and the other tables are unchanged.
-  Alternatives in proposal.md.
+- **Wide layout of an invited list (D4, D14).** A boolean `DataTable` prop (for example
+  `actionsBelow`), set while any shown student is invited. CSS under `@media (min-width: 64rem)`
+  for that class repeats the existing Russian rule (drop the `auto` track, actions on row 2):
+  for `:root:lang(ru)` with no container query (D4), and for every language under
+  `@container main (max-width: 72rem)` (D14). `main` is the container and is the viewport minus
+  the 5rem rail, so `en` changes for viewports from 64rem up to 77rem (1232px) and is as today
+  at 1280. Tables without the class are unchanged. Alternatives in proposal.md.
 
 ## Tests
 
 Vitest covers every scenario except R1-S14 with mocked `hasPassword` values `true`, `false`,
 missing and non-boolean. R1-S14 is one Playwright test in `e2e/students.spec.ts` against the
 real stack: log in with `createTeacherAndLoginInUi`, one student with a password
-(`createStudent`), then one without through `post(page, 'teacher/students', …)` of
+(`createStudent`), a check that the actions are beside the name (1280 in `ru`, 1024 in `en`),
+then one student without through `post(page, 'teacher/students', …)` of
 `e2e/itemSetup.ts` (`createStudent` always sets a password). The compose stack is in response
 mode. E2e specs are written and not run by this change; lint and types cover them, and their
 first run is on `main` after the merge.
@@ -77,13 +80,15 @@ Other tests that name "Password reset link" use mocked lists without `hasPasswor
 
 - Name line: name, "Just added" (if pinned), "Invite not used", wrapping with `--space-inline`.
 - Actions: Dictionary, Send invite again, Change email, Remove, gaps `--space-button-gap`.
-- Wide `en`: actions beside the name, one line. Wide `ru` with an invited row shown: actions on
-  their own line under the name (D4); language and time zone keep their columns.
+- Wide with no invited row shown: as today. With an invited row shown, actions on their own
+  line under the name in `ru` at every wide width (D4) and in `en` while the main container is
+  72rem or less (D14); language and time zone keep their columns. `en` with a wider main
+  container (1280): actions beside the name, one line.
 - 360 px: line 1 name and badges with the language beside, line 2 email and time zone, then the
   actions (about 2 lines in `en`, up to 4 in `ru`), each with icon and word, never touching.
 
 ```
-wide ru, invited row
+invited row: wide ru, and wide en with main 72rem or less
 | Name [clock Приглашение не использовано] | Язык | Часовой пояс |
 | email                                                        |
 | Словарь  Отправить приглашение снова  Изменить email  Удалить |
@@ -131,9 +136,11 @@ Tokens: `--color-neutral-background`, `--color-neutral-text`, `--color-text`,
 
 ### Visual plan
 
-- **Invited row, wide, `en`.** Hierarchy: name (strong), then badges and email, then actions
-  (`--text-small`, quiet, muted icons). Density: one row; other rows share the wider actions
-  column and keep their three actions.
+- **Invited row, wide, `en`, main wider than 72rem.** Hierarchy: name (strong), then badges and
+  email, then actions (`--text-small`, quiet, muted icons). Density: one row; other rows share
+  the wider actions column and keep their three actions.
+- **Invited row, wide, `en`, main 72rem or less.** As wide `ru`: actions of every row under the
+  name; emails do not break mid-word because of the actions (D14).
 - **Invited row, wide, `ru`.** Same hierarchy; actions under the name; the badge stays on one
   line beside or under the name; nothing breaks mid-word.
 - **Invited row, 360 px.** Badges wrap inside the name column; actions wrap; `Add student`
@@ -152,7 +159,7 @@ All on `/teacher/students`, teacher account (a local seeded teacher), with one i
 |---|---|---|
 | en and ru, 360 | invited row: badges, four actions wrap, no horizontal scroll, no touching | phone width is not shot |
 | ru, 1280 and 1440 | invited row layout (D4) | other locales are covered by one shot only at 1280 |
-| ru and en, 1024 | name column, badge wrapping, time zone | intermediate width |
+| ru and en, 1024 | actions of every row under the name, no email broken mid-word, badge wrapping, time zone (D14) | intermediate width |
 | en and ru, 360 | dialog from the row, with the `EMAIL_LOCKED` banner | phone width |
 | en, 1280, keyboard | Tab order; Cancel/Escape return to "Change email"; focus after `EMAIL_LOCKED` and Cancel | focus behaviour |
 | en, 1280 | set the password in a private window, then Save: banner, list reloads, badge gone | needs two sessions |
@@ -167,7 +174,7 @@ Valid for this change only; on a conflict `design-code.md` wins.
 - "'Just added' is a neutral badge with the `check` icon ... on the name line after the name (it wraps under the name when narrow)". (`design-code.md#Components/Data table`)
 - "A second shape serves the Students table: name with the email under it, native language, time zone, row actions, no status column." (same)
 - Narrow: "each row is a block with the name and status ... on the first line, the email and the time zone on the second ..., the actions below". (same)
-- "In Russian the row buttons ... sit under the title or the name when the main container is 72rem or less". (same; see D4)
+- "In Russian the row buttons ... sit under the title or the name when the main container is 72rem or less". (same; see D4, D14)
 - "Admin row actions are icon + word at every width, in `--text-small`, icon muted"; "in Russian, when the main container is `72rem` or less, the actions take their own line under the name, still icon + word." (`design-code.md#Buttons, icons and tooltips/Button roles`)
 - "Quiet: transparent, text colour, hover fill"; "one primary per group". (same)
 - "Meanings are fixed: ... `user-off`, `user-check`, `link` are admin row actions ...". (`design-code.md#Buttons, icons and tooltips/Icons`)
@@ -198,8 +205,9 @@ Valid for this change only; on a conflict `design-code.md` wins.
 
 ## Risks / Trade-offs
 
-- [The D4 layout is proven only by a Playwright test that first runs on `main`, and the widths
-  were measured in a static mock] → shot 5 and the live check before the merge.
+- [The D4 and D14 layout is proven only by a Playwright test that first runs on `main`, and the
+  widths were measured in a static mock] → shot 5 and the live check (1024 included) before the
+  merge.
 - [The ref-cleanup focus move is reasoned from React 19 behaviour, not tried] → R3-S14 and
   R8-S21 tests.
 - [The page shows a stale badge after a student sets a password] → the next load relabels;

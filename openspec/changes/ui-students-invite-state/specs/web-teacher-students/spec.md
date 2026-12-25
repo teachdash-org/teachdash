@@ -4,7 +4,7 @@
 
 ### Requirement: R1 Student list
 
-`/teacher/students`, opened from the Students item (web-client R36), is for teachers only and SHALL show a Students heading with the count, "Add student" and a named table of students in the backend's order: name (with an "Invite not used" badge when `hasPassword` is `false`), email, native language and time zone, row actions (R3, R5), a "Dictionary" link (R7), no status column. It SHALL cover loading, empty and load-error states, fit a phone and send a 401 to session-ended (web-auth R6).
+`/teacher/students`, opened from the Students item (web-client R36) by teachers only, SHALL show a Students heading with count, "Add student" and a named table of the teacher's students in the backend's order: name (badge "Invite not used" if `hasPassword` is `false`), email, native language, time zone, row actions (R3, R5), a "Dictionary" link (R7), no status column. It SHALL cover loading, empty and load-error states, fit a phone screen and send a 401 to the session-ended flow (web-auth R6).
 
 #### Scenario: web-teacher-students/R1-S1 Each student is shown
 - **GIVEN** the backend returns the students "Anna Smith" (language "en", zone "Europe/Berlin") and "Boris Ivanov" (language "ru", zone "Europe/Moscow")
@@ -84,14 +84,17 @@
 - **THEN** her row keeps the badge, "Send invite again" and "Change email", next to the "The students could not be loaded." alert and "Try again"
 
 #### Scenario: web-teacher-students/R1-S14 The invited row against the real backend fits every width
-- **GIVEN** a teacher with one student who has set a password, on the real stack, shown 1280 CSS px wide in `ru`, where the row actions sit beside the name
-- **WHEN** a second student is added who has not set a password, the page is loaded again at 360, 1280 and 1440 px in `en` and `ru`, and "Send invite again" is pressed
+- **GIVEN** a teacher with one student who has set a password, on the real stack
+- **WHEN** `/teacher/students` is shown 1280 CSS px wide in `ru` and 1024 px wide in `en`
+- **THEN** the row actions sit beside the name in both
+- **WHEN** a second student is added who has not set a password, the page is loaded again at 360, 1024, 1280 and 1440 px in `en` and `ru`, and "Send invite again" is pressed
 - **THEN** only the second student has the badge, "Send invite again" and "Change email", each action with icon and word, and pressing shows the link box of R3
-- **AND** in `ru` at 1280 and 1440 the actions of both rows are on their own line under the name, in `en` at those widths they stay beside the name, the badge overlaps no other column, no button touches another and no width has horizontal scroll
+- **AND** the actions of both rows are on their own line under the name in `ru` at 1024, 1280 and 1440 and in `en` at 1024, and beside the name in `en` at 1280 and 1440
+- **AND** the badge overlaps no other column, no button touches another and no width has horizontal scroll
 
 ### Requirement: R3 Password link
 
-Each row SHALL have a quiet "Password reset link" action, named for the student, requesting a link once. With `hasPassword` `false` it reads "Send invite again", followed by "Change email" (R8), also where scenarios name "Password reset link". A link, from it or an add, SHALL be shown once as plain text in a full-span row after its student, with Copy, Close and a role-neutral note. Only one link or notice (R6) SHALL show; Close SHALL restore focus to the issuing action or "Add student".
+Each row SHALL have a quiet "Password reset link" action, named for the student, requesting a link once. With `hasPassword` `false` it reads "Send invite again", then "Change email" (R8); a scenario's "Password reset link" then means it, and Tab counts include "Change email" next. A link, from it or an add, SHALL show once as plain text in a row after its student, with Copy, Close and a role-neutral note. Only one link or notice (R6) SHALL show; Close SHALL refocus its issuer or "Add student".
 
 #### Scenario: web-teacher-students/R3-S1 The row action names the student
 - **GIVEN** students "Anna Smith" (`hasPassword` `true`) and "Boris Ivanov" (no `hasPassword`) in the list
@@ -175,7 +178,7 @@ Each row SHALL have a quiet "Password reset link" action, named for the student,
 
 ### Requirement: R8 Correct the address of the mailed link
 
-"Wrong address?" (R6) and a row's "Change email" (R3) SHALL open a dialog "Change email address" with the current address, one email field holding it, "Cancel" and "Save"; R8-S1 to S14 use the former. Save SHALL send `POST /api/teacher/students/{id}/email` with the trimmed address, disabled while it is empty, unchanged or sending (R8-S2). Success SHALL show the notice or link (R8-S4, S5); errors SHALL show in the dialog, value kept (R8-S6 to S10); 404 SHALL close it (R8-S11).
+"Wrong address?" (R6) and a row's "Change email" (R3) SHALL open a dialog "Change email address" with the current address, one email field holding it, "Cancel" and "Save"; R8-S1 to S14 use the former. Save SHALL send `POST /api/teacher/students/{id}/email` with the trimmed address, disabled while empty, unchanged or sending (R8-S2). Success SHALL show the notice or link for the new address (R8-S4, S5); errors SHALL show in the dialog, value kept (R8-S6 to S10); 404 SHALL close it (R8-S11).
 
 #### Scenario: web-teacher-students/R8-S1 The dialog opens with the current address
 - **GIVEN** the notice for "Anna Smith" with the address "anna@exmple.com" is shown, in `en` and in a second run in `ru`

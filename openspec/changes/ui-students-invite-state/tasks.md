@@ -16,10 +16,10 @@ its changed files (`openspec/workflow.md` "Test runs"); no slice runs e2e.
 - [ ] 2.1 Generalise `correcting` to the dialog target of design.md, wire the row's "Change email" (clearing old messages) and the row's fallback focus; tests for R8-S15 to R8-S19, R8-S22, R8-S23
 - [ ] 2.2 The focus move when a focused "Change email" is removed; tests for R3-S14, R8-S20, R8-S21; verify by the existing R8 and R5 tests of `StudentsPage.test.tsx` staying green
 
-## 3. Russian wide layout and end to end
+## 3. Wide layout of an invited list and end to end
 
-- [ ] 3.1 `DataTable` prop and CSS of D4, set while any shown student is invited; verify with `scripts/frontend-files check` and `test` on the changed files, a `StudentsPage.test.tsx` assertion that the table has the class only while an invited row is shown, and a look at 1280 and 1440 in `ru`
-- [ ] 3.2 Update `.agents/design/design-code.md` (required by this change): in "Button roles", "Data table" and "Layout and screens", the Russian actions line of the Students table applies at every wide width while any shown row is invited; verify by reading the three places against the CSS
+- [ ] 3.1 `DataTable` prop and CSS of D4 and D14, set while any shown student is invited; verify with `scripts/frontend-files check` and `test` on the changed files, a `StudentsPage.test.tsx` assertion that the table has the class only while an invited row is shown, and a look at 1024, 1280 and 1440 in `ru` and `en`
+- [ ] 3.2 Update `.agents/design/design-code.md` (required by this change): in "Button roles", "Data table" and "Layout and screens", while any shown row is invited the actions line of the Students table applies in Russian at every wide width and in English when the main container is 72rem or less; verify by reading the three places against the CSS
 - [ ] 3.3 One Playwright test for R1-S14 in `e2e/students.spec.ts` (design.md "Tests"); written, not run; verify with `scripts/frontend-files check` on the file
 
 ## 4. Checks and shots

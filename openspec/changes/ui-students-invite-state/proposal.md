@@ -15,7 +15,9 @@ All entries: decided by the main agent on the engineer's delegation (unattended 
   student without a password the action reads "Send invite again" and is followed by "Change
   email", also where other scenarios name "Password reset link". R2-S1, R5-S1, R6-S2, R6-S3 and
   R7-S3 are read through it. Alternative: also MODIFY R2, R5, R6 and R7 (7 requirements, large
-  deltas). The issue's R7 is R8 on main.
+  deltas). The issue's R7 is R8 on main. The sentence's wording after critique round 1: for such
+  a row a scenario's "Password reset link" means the invite action, and Tab counts include
+  "Change email" next.
 - **D2 [R]** "Change email" sits between "Send invite again" and "Remove". Tab order:
   Dictionary, Send invite again, Change email, Remove, then the follow box.
 - **D3 [R]** Icons: `link` stays for "Send invite again" (same request), `pencil` for "Change
@@ -46,6 +48,14 @@ All entries: decided by the main agent on the engineer's delegation (unattended 
   scope.
 - **D13 [R]** `hasPassword` is kept only when it is a boolean; `true`, missing or another type
   shows today's row.
+- **D14 [L] English between 64rem and a main container of 72rem** (critique round 1, F1/Q1;
+  decided by the main agent on the engineer's delegation). Option (a): the D4 layout applies in
+  `en` too while any shown row is invited and the main container is 72rem or less (with the 5rem
+  rail, viewports from 64rem up to 77rem); above it the English actions stay beside the name, so
+  1280 is as before; `ru` stays as D4 (every wide width). Reason: four actions squeeze the name
+  column and emails break mid-word in every row (static mock, 1024 and 1100). Alternatives:
+  (b) accept the squeeze; (c) actions under the name at every width in both languages. Undo:
+  remove one CSS rule. `design-code.md` is updated with it.
 
 ## Research
 
@@ -60,8 +70,9 @@ focus when `EMAIL_LOCKED` removes the opener, the Russian wide layout with four 
 - A student with `hasPassword` `false` gets a neutral "Invite not used" badge in the name cell.
 - For that student the row action reads "Send invite again" (same request) and a new row action
   "Change email" opens the address dialog of R8 with the current address.
-- In Russian, while such a row is shown, the Students table puts row actions under the name at
-  every wide width; `.agents/design/design-code.md` says so.
+- While such a row is shown, the Students table puts row actions under the name: in Russian at
+  every wide width, in English while the main container is 72rem or less;
+  `.agents/design/design-code.md` says so.
 
 ## Capabilities
 
@@ -78,7 +89,7 @@ None.
 
 - Frontend only: `api/teacherStudents.ts`, `pages/StudentsPage.tsx`, `ui/DataTable.tsx` and its
   CSS module, `i18n/en.json` and `ru.json`, tests and `e2e/students.spec.ts`.
-- `.agents/design/design-code.md` (the Russian rule at wide widths).
+- `.agents/design/design-code.md` (the actions-under-the-name rule of the Students table).
 - No backend, API, migration, dependency or token change.
 
 ## Out of scope
