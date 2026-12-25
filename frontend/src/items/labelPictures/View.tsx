@@ -474,8 +474,11 @@ export function LabelPicturesView({
             ) : (
               <ul className={styles.labels} aria-labelledby={bankId}>
                 {bank.map((at) => (
-                  // keyed by the text too: a label that leaves the pool is gone, not another one
-                  <li key={`${at}-${labels[at]}`}>
+                  // keyed by text and occurrence, not by position: a reordered pool keeps its
+                  // nodes (and focus), and a label that leaves the pool is gone
+                  <li
+                    key={`${labels[at]}-${labels.slice(0, at).filter((text) => text === labels[at]).length}`}
+                  >
                     <button
                       ref={register('bank', at)}
                       type="button"

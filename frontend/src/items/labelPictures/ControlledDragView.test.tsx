@@ -562,6 +562,16 @@ test('[web-item-label-pictures/R6-S6] A focused label whose text left the pool m
   expect(document.activeElement).toBe(label('dog'))
 })
 
+test('[web-item-label-pictures/R6-S6] A focused label keeps focus when a re-read only reorders the pool', () => {
+  const view = setup()
+  label('bird').focus()
+  const node = label('bird')
+  view.again({ content: drag(['cat', 'Fox', 'bird', 'dog']) })
+  expect(bank()).toEqual(['cat', 'Fox', 'bird', 'dog'])
+  expect(label('bird')).toBe(node)
+  expect(document.activeElement).toBe(node)
+})
+
 test('[web-item-label-pictures/R6-S6] A "Start again" disabled by a re-read moves focus to the first label', () => {
   const view = setup([null, 'dog', null])
   again().focus()

@@ -312,8 +312,8 @@ test('[web-item-label-pictures/R5-S7] While the PUT is held the controls are dis
   for (const control of await selects(page, 1).all()) {
     await expect(control).toBeDisabled()
     await expect(control).toHaveCSS('cursor', 'not-allowed')
+    await expect(control).toHaveCSS('opacity', disabledOpacity)
   }
-  await expect(selects(page, 1).nth(0)).toHaveCSS('opacity', disabledOpacity)
   await expect(selects(page, 1).nth(1).locator('option:checked')).toHaveText(
     'dog',
   )
@@ -342,6 +342,8 @@ test('[web-item-label-pictures/R5-S7] While the PUT is held the controls are dis
   await page.keyboard.press('Enter')
   for (const control of await inputs(page, 0).all()) {
     await expect(control).toBeDisabled()
+    await expect(control).toHaveCSS('cursor', 'not-allowed')
+    await expect(control).toHaveCSS('opacity', disabledOpacity)
   }
   await expect(inputs(page, 0).nth(1)).toHaveValue('dog')
   release2()

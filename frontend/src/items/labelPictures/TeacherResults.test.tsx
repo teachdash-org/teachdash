@@ -141,6 +141,17 @@ test("[web-item-label-pictures/R7-S7] The teacher's page shows the heading, the 
     container.querySelectorAll('input, select, textarea, form, main button'),
   ).toHaveLength(0)
   expect(screen.queryByText('Choose')).toBeNull()
+  // no answer key in the item's block: no data attribute and no attribute value that holds
+  // "correct" (the page chrome around it is not the item)
+  const block = list.closest('section') ?? list.parentElement!
+  for (const element of [block, ...block.querySelectorAll('*')]) {
+    expect(
+      element.getAttributeNames().filter((name) => name.startsWith('data-')),
+    ).toEqual([])
+    for (const name of element.getAttributeNames()) {
+      expect(element.getAttribute(name)!.toLowerCase()).not.toContain('correct')
+    }
+  }
   // an unknown content language leaves every label span without `lang`
   const spans = Array.from(list.querySelectorAll('span')).filter((span) =>
     ['cat', 'bird', 'dog', 'Fox'].includes(span.textContent ?? ''),
