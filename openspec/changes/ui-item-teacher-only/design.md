@@ -57,7 +57,7 @@ Frontend only, no data change; rollback is a revert.
 
 ### Layout (desktop and 360 px)
 
-Desktop: the head block is head (title, position line, badge; buttons as now), then the checkbox row, then the notice; in the two-column editor it spans both columns. The checkbox label starts at the head's left edge and the box sits inset by the label's own padding, with no negative margin (D35). 360 px: the checkbox is below the "Up Down Move" line, the label wraps beside the box, "Saving…" wraps below it, the badge's words wrap when they do not fit.
+Desktop: the head block is head (title, position line, badge; buttons as now), then the checkbox row, then the notice; in the two-column editor it spans both columns. The checkbox label starts at the head's left edge and the box sits inset by the label's own padding, with no negative margin (D35). 360 px: the badge's line stands under the title block and "Delete" over the full width of the head (D44), the checkbox is below the "Up Down Move" line, the label wraps beside the box, "Saving…" wraps below it, the badge's words wrap when they do not fit.
 
 ```
 [icon] Title                       Up Down Delete Move
@@ -107,7 +107,7 @@ Reused: `Choice` (as it is), `StatusBadge` (tone neutral, no icon, `wrapLabelOnN
 
 Lesson page, saved visible item (1280 and the phone editor view)
 - Primary: item title and form; secondary: preview; tertiary: the checkbox, one quiet line under the head.
-- `Choice` (reused), `--text-base`; gap above `--space-inline` (the head block's). Unticked: no badge, but its line under the position line stays free, so the checkbox does not move when the badge comes or goes (D42); the item rows as today.
+- `Choice` (reused), `--text-base`; gap above `--space-inline` (the head block's). Unticked: no badge, but its line under the position line stays free, so the checkbox does not move when the badge comes or goes (D42); the item rows as today. In the phone layout that line has the full width of the head, not of the title column (D44).
 
 Saved hidden item
 - Head: neutral text-only `StatusBadge` under the position line; checkbox ticked; muted note under "How students see it".
