@@ -26,7 +26,7 @@ its changed files (`openspec/workflow.md` "Test runs"); no slice runs e2e.
 ## 4. Checks and shots
 
 - [x] 4.1 Run `scripts/full-build` once, before the code gate request: Vitest, checks and scenario coverage green at f8417884a; the backend group could not run on this machine (no JDK), its proof is the green backend CI jobs of the same head (this change touches no backend file)
-- [ ] 4.2 Take the shots of design.md "Shot list" for the visual review (`.agents/zshots.md`)
+- [x] 4.2 Take the shots of design.md "Shot list" for the visual review (`.agents/zshots.md`)
 - [ ] 4.3 The engineer does the live-check items of design.md "UI design"
 
 ## Workflow follow-up
