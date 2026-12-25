@@ -8,6 +8,7 @@ import {
 import en from '../src/i18n/en.json' with { type: 'json' }
 import ru from '../src/i18n/ru.json' with { type: 'json' }
 import { chooseLanguage, createTeacherAndLoginInUi, tabKey } from './accounts'
+import { expectWhole, textRoom, tokenPx } from './inline'
 import { expectTitleFocused, post } from './itemSetup'
 import { settle } from './layout'
 
@@ -2205,3 +2206,93 @@ test('[web-item-numeric/R4-S5] The lesson preview page shows the questions and s
   for (const secret of ['60.125', '0.375', '0.25', 'answer', 'tolerance'])
     expect(dom.html).not.toContain(secret)
 })
+
+for (const run of [
+  {
+    lang: 'en' as const,
+    unit: 'km/h',
+    questions: ['How fast is the train?', 'How fast is the car?'],
+  },
+  {
+    lang: 'ru' as const,
+    unit: 'км/ч',
+    questions: ['Как быстро идёт поезд?', 'Как быстро едет машина?'],
+  },
+]) {
+  test(`[web-item-numeric/R3-S8] The input grows with the typed text up to the row, and no margin is added (${run.lang})`, async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    // given two questions with a unit on the lesson preview page
+    const lesson = await setup(page, playwright, baseURL, run.lang)
+    await post(page, lesson.itemsPath, {
+      type: 'numeric',
+      payload: {
+        questions: run.questions.map((text) => ({
+          text,
+          answer: '1',
+          tolerance: '0',
+          unit: run.unit,
+        })),
+      },
+    })
+    for (const width of [1280, 360]) {
+      await page.setViewportSize({ width, height: 800 })
+      await page.goto(lessonPreview(lesson))
+      const input = page.getByRole('textbox').first()
+      await expect(input).toBeVisible()
+      await settle(page)
+      const least = await tokenPx(input, '--answer-width')
+      const inline = await tokenPx(input, '--space-inline')
+      const section = await tokenPx(input, '--space-section')
+      const layout = () =>
+        input.evaluate((el) => {
+          const row = el.parentElement!
+          const unit = el.nextElementSibling!.getBoundingClientRect()
+          const box = el.getBoundingClientRect()
+          const question = row.parentElement!.parentElement!
+          return {
+            beside: unit.top < box.bottom - 1,
+            besideGap: unit.left - box.right,
+            underGap: unit.top - box.bottom,
+            underOffset: unit.left - box.left,
+            width: box.width,
+            row: row.getBoundingClientRect().width,
+            margins: getComputedStyle(el).margin,
+            apart:
+              question.nextElementSibling!.getBoundingClientRect().top -
+              question.getBoundingClientRect().bottom,
+          }
+        })
+      expect(Math.abs((await layout()).width - least)).toBeLessThanOrEqual(0.5)
+
+      // when 20 digits are typed, then they show whole beside or above the unit
+      await input.fill('1'.repeat(20))
+      expect((await expectWhole(input)).width).toBeGreaterThan(least + 1)
+      let read = await layout()
+      if (read.beside) {
+        expect(Math.abs(read.besideGap - inline)).toBeLessThanOrEqual(1)
+      } else {
+        expect(Math.abs(read.underGap - inline)).toBeLessThanOrEqual(1)
+        expect(Math.abs(read.underOffset)).toBeLessThanOrEqual(1)
+      }
+
+      // and 100 digits fill the row and scroll inside, the unit under it
+      await input.fill('1'.repeat(100))
+      read = await layout()
+      expect(Math.abs(read.width - read.row)).toBeLessThanOrEqual(1)
+      const room = await textRoom(input)
+      expect(room.text).toBeGreaterThan(room.room)
+      expect(read.beside).toBe(false)
+      await noSideScroll(page)
+
+      // and the cleared input is the minimum, with no margin and the questions apart
+      await input.fill('')
+      read = await layout()
+      expect(Math.abs(read.width - least)).toBeLessThanOrEqual(0.5)
+      expect(read.margins).toBe('0px')
+      expect(Math.abs(read.apart - section)).toBeLessThanOrEqual(1)
+    }
+  })
+}

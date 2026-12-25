@@ -8,7 +8,14 @@
   min-inline-size: var(--answer-width);
   max-inline-size: calc(100% - 2 * var(--space-inline));
   margin-inline: var(--space-inline);
-  vertical-align: middle;
+  margin-block: var(--space-adjacent);
+  vertical-align: baseline;
+}
+
+/* A gap at a line start stands on the column edge. */
+.lineStart {
+  margin-inline-start: 0;
+  max-inline-size: calc(100% - var(--space-inline));
 }
 
 .select {

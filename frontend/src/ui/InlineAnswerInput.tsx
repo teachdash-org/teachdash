@@ -17,6 +17,7 @@ export function InlineAnswerInput({
   disabled,
   invalid,
   describedBy,
+  lineStart,
 }: {
   // The accessible name, for example "Gap 1". Not given when `labelledBy` names the input.
   label?: string
@@ -37,6 +38,8 @@ export function InlineAnswerInput({
   invalid?: boolean
   // The id of the message that describes the input (`aria-describedby`).
   describedBy?: string
+  // The input starts the text or a line: no start margin.
+  lineStart?: boolean
 }) {
   return (
     <input
@@ -46,6 +49,7 @@ export function InlineAnswerInput({
         styles.input,
         invalid ? styles.invalid : '',
         tabularNumbers ? styles.tabular : '',
+        lineStart ? styles.lineStart : '',
       ]
         .filter(Boolean)
         .join(' ')}

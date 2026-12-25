@@ -8,6 +8,7 @@ import {
 import en from '../src/i18n/en.json' with { type: 'json' }
 import ru from '../src/i18n/ru.json' with { type: 'json' }
 import { chooseLanguage, createTeacherAndLoginInUi, tabKey } from './accounts'
+import { baselineOffset, expectLinesApart, tokenPx } from './inline'
 import { expectTitleFocused, post } from './itemSetup'
 import { settle } from './layout'
 
@@ -1299,4 +1300,146 @@ test('[web-item-dropdown/R4-S5] The lesson preview page shows the selects and se
   expect(item.html).not.toContain('correct')
   expect(await page.locator('[aria-live]:not(:empty)').count()).toBe(0)
   await noSideScroll(page)
+})
+
+// ---- the selects in the line (web-item-dropdown R3-S7 and S8) ----
+
+const textPart = (value: string) => ({ type: 'text', text: value })
+
+// A dropdown item per payload on the lesson preview page, which shows the same `View` as the
+// preview box in a wider column; `show` reloads it at a width.
+async function dropdownPreview(
+  page: Page,
+  playwright: Parameters<typeof createTeacherAndLoginInUi>[1],
+  baseURL: string | undefined,
+  lang: Lang,
+  payloads: unknown[][],
+) {
+  const lesson = await setup(page, playwright, baseURL, lang)
+  for (const segments of payloads) {
+    await post(page, lesson.itemsPath, {
+      type: 'dropdown',
+      payload: { segments },
+    })
+  }
+  const lines = page.locator('p', { has: page.locator('select') })
+  return async (width: number) => {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto(`${lesson.url}/preview`)
+    await expect(lines).toHaveCount(payloads.length)
+    await settle(page)
+    return lines
+  }
+}
+
+for (const run of [
+  {
+    lang: 'en' as const,
+    words: ['The cat ', ' here.'],
+    options: ['is', 'was'],
+  },
+  { lang: 'ru' as const, words: ['Кот ', ' тут.'], options: ['был', 'есть'] },
+]) {
+  test(`[web-item-dropdown/R3-S7] A select's text stands on the baseline, and consecutive lines keep the selects apart (${run.lang})`, async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    // given one gap between words, and 25 gaps between short words
+    const many: unknown[] = []
+    for (let at = 1; at <= 25; at++) {
+      many.push(textPart(` w${at} `), gapSegmentOf(...run.options))
+    }
+    const show = await dropdownPreview(page, playwright, baseURL, run.lang, [
+      [
+        textPart(run.words[0]),
+        gapSegmentOf(...run.options),
+        textPart(run.words[1]),
+      ],
+      many,
+    ])
+    for (const width of [1280, 360]) {
+      const lines = await show(width)
+      const select = lines.first().locator('select')
+      // then the baselines agree, with the empty option and with a pick
+      expect(await baselineOffset(select)).toBeLessThanOrEqual(1)
+      await select.selectOption({ index: 1 })
+      expect(await baselineOffset(select)).toBeLessThanOrEqual(1)
+      // and the lines of selects stand apart
+      await expectLinesApart(lines.nth(1).locator('select'))
+    }
+  })
+}
+
+test('[web-item-dropdown/R3-S8] A select at a line start has no start margin', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  // given selects at the text start, between words, after a line break and after a select, and
+  // one with a long option, and a second text that starts with that one
+  const long = () => gapSegmentOf('a', 'W'.repeat(100))
+  const short = () => gapSegmentOf('is', 'was')
+  const show = await dropdownPreview(page, playwright, baseURL, 'en', [
+    [
+      short(),
+      textPart(' then '),
+      short(),
+      textPart('. Next\n'),
+      short(),
+      short(),
+      textPart(' and '),
+      long(),
+    ],
+    [long()],
+  ])
+  for (const width of [360, 1100]) {
+    const lines = await show(width)
+    const selects = lines.first().locator('select')
+    const alone = lines.nth(1).locator('select')
+    const inline = await tokenPx(selects.first(), '--space-inline')
+
+    // when the long option is picked
+    await selects.nth(4).selectOption({ index: 2 })
+    await alone.selectOption({ index: 2 })
+    await settle(page)
+    const read = (select: Locator) =>
+      select.evaluate((el) => {
+        const wrap = el.parentElement!
+        const line = wrap.parentElement!.getBoundingClientRect()
+        const box = wrap.getBoundingClientRect()
+        const style = getComputedStyle(wrap)
+        return {
+          left: box.left - line.left,
+          top: box.top,
+          width: box.width,
+          line: line.width,
+          start: parseFloat(style.marginLeft),
+          end: parseFloat(style.marginRight),
+        }
+      })
+    const [a, b, c, d, e] = await Promise.all(
+      [0, 1, 2, 3, 4].map((at) => read(selects.nth(at))),
+    )
+
+    // then A and C stand on the column edge with an end margin only, B and D keep both
+    for (const atStart of [a, c]) {
+      expect(Math.abs(atStart.left)).toBeLessThanOrEqual(0.5)
+      expect(atStart.start).toBe(0)
+      expect(atStart.end).toBeCloseTo(inline, 1)
+    }
+    for (const inside of [b, d]) {
+      expect(inside.start).toBeCloseTo(inline, 1)
+      expect(inside.end).toBeCloseTo(inline, 1)
+    }
+    // and E, wrapped by itself, keeps its margin and fits its line
+    expect(e.top).toBeGreaterThan(d.top + 1)
+    expect(Math.abs(e.left - inline)).toBeLessThanOrEqual(1)
+    expect(e.width).toBeLessThanOrEqual(e.line - 2 * inline + 0.5)
+    // and at a line start it may take the start margin's room
+    const first = await read(alone)
+    expect(first.start).toBe(0)
+    expect(Math.abs(first.width - (first.line - inline))).toBeLessThanOrEqual(1)
+    await noSideScroll(page)
+  }
 })
