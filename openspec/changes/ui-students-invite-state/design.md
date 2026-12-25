@@ -50,7 +50,7 @@ radius or shadow is deleted or changed.
 
 ## Tests
 
-Vitest covers every scenario except `web-teacher-students` R1-S14 and `web-client` R40-S4 with mocked `hasPassword` values `true`, `false`,
+Vitest covers every `web-teacher-students` scenario except R1-S14 with mocked `hasPassword` values `true`, `false`,
 missing and non-boolean. R1-S14 is one Playwright test in `e2e/students.spec.ts` against the
 real stack: log in with `createTeacherAndLoginInUi`, one student with a password
 (`createStudent`), a check that the actions are beside the name (1280 in `ru`, 1024 in `en`),

@@ -4,7 +4,7 @@
 
 ### Requirement: R40 Russian actions line
 
-By default, in Russian, with a main container of 72rem or less, row actions at 64rem and wider SHALL take their own line under the name (the title in the Courses table), from the name column to the end, still with icon and word. Above 72rem, and in English at every width, they SHALL stay beside the name. A table MAY opt in; its actions SHALL then take that line from 64rem at every width in Russian, at 72rem or less in English. The width is fixed per language, with no measuring script.
+In Russian, with a main container of at most 72rem, row actions from 64rem SHALL by default take their own line under the name, from its column to the end, with icon and word. Above 72rem, and in English at every width, they SHALL stay beside it. A table MAY opt in (Students SHALL, exactly while a shown student has `hasPassword` `false`); its actions SHALL then take that line from 64rem: at every width in Russian, at 72rem or less in English. Widths are fixed per language, no measuring script.
 
 #### Scenario: web-client/R40-S1 Russian actions drop under the name at 72rem and go back above it
 - **GIVEN** the table in a browser fixture with Russian copy and long Russian action labels, with the main column exactly 72rem wide and then 1 CSS px wider, at 64rem and wider

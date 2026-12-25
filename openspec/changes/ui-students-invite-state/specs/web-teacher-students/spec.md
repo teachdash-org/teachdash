@@ -94,7 +94,7 @@
 
 ### Requirement: R3 Password link
 
-Each row SHALL have a quiet "Password reset link" action, named for the student, requesting a link once. With `hasPassword` `false` it reads "Send invite again", then "Change email" (R8); a scenario's "Password reset link" then means it, and Tab counts include "Change email" next. A link, from it or an add, SHALL show once as plain text in a row after its student, with Copy, Close and a role-neutral note. Only one link or notice (R6) SHALL show; Close SHALL refocus its issuer or "Add student".
+Each row SHALL have a quiet "Password reset link" action, named for the student, requesting a link once. With `hasPassword` `false` it reads "Send invite again", then "Change email" (R8); a scenario's "Password reset link" then means it, and Tab counts add "Change email". A link, from it or an add, SHALL show once as plain text in a full-span row after its student, with Copy, Close and a role-neutral note. Only one link or notice (R6) SHALL show; Close SHALL refocus its issuer or "Add student".
 
 #### Scenario: web-teacher-students/R3-S1 The row action names the student
 - **GIVEN** students "Anna Smith" (`hasPassword` `true`) and "Boris Ivanov" (no `hasPassword`) in the list
