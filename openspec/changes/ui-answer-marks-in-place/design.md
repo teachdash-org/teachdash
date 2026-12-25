@@ -12,11 +12,11 @@ See proposal.md "Why". `ui/AnswerFrame.tsx` renders the entry's controlled `View
 
 ## Decisions
 
-Numbers are those of proposal.md "Clarifications" (1 to 15, 18, 21 and 22 decided; 16, 17, 19 and 20 assumed).
+Numbers are those of proposal.md "Clarifications" (1 to 15, 18 and 21 to 23 decided; 16, 17, 19 and 20 assumed).
 
 | # | Decision | Rejected | Undo |
 |---|---|---|---|
-| 1 | `ViewProps.checked` and `marksInView?: true` | a `marks` prop per index computed by the frame (pushes per-type equality into the registry); a React context (hides the input, breaks component tests) | remove one prop and the flag |
+| 1 | A `checked` View prop in a type of its own and `marksInView?: true`; `ViewProps` stays as web-content-items/R7-S8 lists it | a `marks` prop per index computed by the frame (pushes per-type equality into the registry); a React context (hides the input, breaks component tests) | remove one prop, its type and the flag |
 | 2 | Derived on every render from value and checked answer | a "touched" flag that a restore does not clear | add the flag to the helper's caller |
 | 3 | No marks on partial, `itemChanged`, null or misaligned data; old marks stay during a send | keeping older marks on a partial result (they belong to an older send) | pass `checked` in those states |
 | 4 | No rows for the flagged types | rows and marks together (the page stays long) | drop the flag |
@@ -34,7 +34,8 @@ Numbers are those of proposal.md "Clarifications" (1 to 15, 18, 21 and 22 decide
 
 ### Implementation notes
 
-- `items/registry.ts`: `ViewProps<C, A>` gets `checked?: { answer: A; marks: unknown; acceptedAnswers: unknown }`; `EntryCommon` gets `marksInView?: true`. Set the flag in the six `entry.tsx` files only.
+- `items/registry.ts`: `ViewProps<C, A>` stays exactly as web-content-items/R7-S8 lists it, and the R7-S8 type test stays as on `main`. A separate type is `ViewProps<C, A>` plus `checked?: { answer: A; marks: unknown; acceptedAnswers: unknown }`, and the entry type ties it to `marksInView`: the View of an entry with `marksInView: true` may take `checked`, the View of an entry without it may not. A type test of its own, not under R7-S8, proves both. Set the flag in the six `entry.tsx` files only.
+- The View of a type that marks in place therefore takes one prop that web-content-items/R7-S8 does not list. web-student-content R5 defines it (the checked result). R7-S8 gets it in part 2 of #944 if #1112 is merged by then, else through a follow-up issue (Clarification 23).
 - `ui/AnswerFrame.tsx`: pass `checked={entry.marksInView && !partial ? checked : undefined}` as that shape (the frame already has `checked`; give the View `undefined`, not `null`), and draw `AnswerResult` only when `!entry.marksInView`. Nothing else changes: the button, the previous-answer line, the live region and focus stay as they are.
 - `items/resultUnits.ts`: `unitMarks(checked, value, count)` returns `count` entries, each `{mark, accepted: string[]}` or `undefined`. All are `undefined` unless `checked` is given, `isMarkList(marks, count)`, `isAcceptedList(acceptedAnswers, count)`, `checked.answer` and `value` are arrays and `checked.answer.length === count`. Entry `i` also needs `same(value[i], checked.answer[i])`, where `same` is `JSON.stringify(x ?? null) === JSON.stringify(y ?? null)`. It never throws: it runs inside the form's one `ItemBoundary`, so a throw would drop the whole item.
 - Each View passes the **raw** `answer` prop, never its fitted array, so the helper agrees with `sameAnswer` at every render: a stored element the View cannot show (an index or code that does not exist, a blank word not in the box) is unequal after the View reports the fitted array, and the previous-answer line shows too.
@@ -72,7 +73,9 @@ Read in the tree at `e85514690`. Each test keeps its ID and checks the same fact
 | `items/test/Answer.test.tsx` | R6-S6 (the first), R6-S7 | row texts; S7 asserts the list is absent |
 | `items/true-false/Answer.test.tsx` | R6-S4, R6-S6 (the first), R6-S7 | the same |
 | `items/wordBox/Answer.test.tsx` | R6-S1, S3, S5, both S6 | the same |
-| `pages/StudentLessonPage.test.tsx` | R4-S7, R4-S8, R4-S9 (the first), R5-S1 (the second), R5-S5, R5-S6, R5-S8, R6-S2, R6-S4, R7-S3 | they use gap-fill rows or `closest('ol')` / `querySelector('ol')`; R7-S3 keeps its order check on an item of a type with rows |
+| `pages/StudentLessonPage.test.tsx` | R4-S7, R4-S8, R4-S9 (the first), R5-S5, R5-S6, R5-S8, R6-S2, R6-S4, R7-S3 | they use gap-fill rows or `closest('ol')` / `querySelector('ol')`; R7-S3 keeps its order check on an item of a type with rows |
+| `pages/StudentLessonPage.test.tsx` | R3-S14 | its "shown once" filter excluded rows by `closest('ol')`; it now excludes the mark's hidden word by its `lang`; the same fact |
+| `pages/StudentLessonPage.test.tsx` | R5-S1 (the second) | its data had one accepted list for two gaps, so it never drew rows; now two lists, so the marks show and the one visible word is checked beside them |
 
 The busy and held tests, web-item-test/R5-S4 and web-item-true-false/R5-S6, keep their assertions (decision 18). In web-item-test/R5-S10 the spacing above "Clear choice" is measured from the right-answer line when it is shown.
 
@@ -83,7 +86,7 @@ Unchanged: every `AnswerResult.test.tsx`, `AnswerResultItem*.test.tsx`, `Student
 ### Open pull requests
 
 - #1114: `items/registry.ts` and the six `entry.tsx`: add the prop, the flag and the marks only, move nothing.
-- #1112: word-box R4 and `web-content-items`; no shared requirement.
+- #1112: word-box R4 and `web-content-items`, with the whole of web-content-items R7 as MODIFIED. R7-S8 lists the View props, so this change leaves R7 and `ViewProps` as they are (Clarification 23).
 - #1103 (homework): `ui/AnswerFrame.tsx`, a textual overlap of a few lines. Its page gets the marks with no work.
 - #1098: `ui/ResultRows` is not touched here. Picture labels keeps rows; a follow-up issue after it (decision 12).
 

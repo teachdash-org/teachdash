@@ -12,7 +12,7 @@ The engineer was not asked: the run is unattended. The options rejected for each
 
 Decided by the main agent on the engineer's delegation:
 
-1. **Mechanism.** `ViewProps.checked?: { answer, marks, acceptedAnswers }` and a registry entry flag `marksInView?: true` on the six types. The frame passes `checked` to a flagged entry only for a stored result that is not partial and not `itemChanged`. A helper `unitMarks` in `items/resultUnits.ts` is total: it never throws.
+1. **Mechanism.** A View prop `checked?: { answer, marks, acceptedAnswers }`, in a type of its own beside `ViewProps` (Clarification 23), and a registry entry flag `marksInView?: true` on the six types. The frame passes `checked` to a flagged entry only for a stored result that is not partial and not `itemChanged`. A helper `unitMarks` in `items/resultUnits.ts` is total: it never throws.
 2. **When a unit is marked.** Only while its current value equals the checked value and it has no unit error (the error wins). Restoring the checked value brings the mark back. "Equal" for a unit agrees with the frame's `sameAnswer`, so the previous-answer line and the marks never contradict each other.
 3. **No marks** on a partial result, on `itemChanged`, when `marks` or `acceptedAnswers` are null (held back while attempts are left) or do not line up with the content. While a send is in flight the old marks stay.
 4. **Rows.** The student sees no rows for the flagged types. The one result line, the previous-answer line, the teacher's comment and "Answer again" stay. The teacher's results page keeps its rows unchanged.
@@ -38,6 +38,7 @@ Details left open by the brief, each the option easiest to undo (**assumed**):
 21. **Decided by the main agent** (spec critic round 1). The right-answer line of a test question stands where its message stands, between the options and "Clear choice"; `web-item-test` R5 is restated for it, with "Check" and "Checking…" where its text still said "Send" and "Sending…".
 
 22. **Scenario titles** (critic F11). Restated scenarios keep the titles of main, also where they still say "Send" or "row": `openspec validate --strict` matches a MODIFIED scenario by its whole title and refuses a new one as an omission, so archive would refuse it too. The steps under the titles use the current names.
+23. **Decided by the main agent** on the engineer's delegation. web-content-items R7 stays as it is, because open PR #1112 has the whole of R7 as MODIFIED. So `ViewProps` stays exactly as R7-S8 lists it, with its type test unchanged; `checked` lives in a separate type, which the types tie to `marksInView`, with a type test of its own. The View of a type that marks in place thus takes one prop R7-S8 does not list: web-student-content R5 defines it, and R7-S8 gets it in part 2 of #944 if #1112 is merged by then, else through a follow-up issue.
 
 ## Research
 
