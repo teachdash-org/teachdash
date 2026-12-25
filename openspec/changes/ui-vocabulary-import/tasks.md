@@ -13,13 +13,13 @@ One pass: tests and code together (`openspec/config.yaml`); no test review gate.
 
 ## 2. The teacher's page, phone and keyboard (frontend/)
 
-- [ ] 2.1 The teacher's texts and states in the dialog. Vitest: [web-vocabulary/R11-S1], [web-vocabulary/R11-S2], [web-vocabulary/R11-S3], [web-vocabulary/R11-S4], [web-vocabulary/R11-S5]
-- [ ] 2.2 Phone layout, accessibility and keyboard. Playwright (`e2e/teacherVocabulary.spec.ts`): [web-vocabulary/R11-S6], [web-vocabulary/R11-S7]
-- [ ] 2.3 Correct the `holdLead` comment in `VocabularyScreen.tsx` as in `design.md`; verified by reading the diff
+- [x] 2.1 The teacher's texts and states in the dialog. Vitest: [web-vocabulary/R11-S1], [web-vocabulary/R11-S2], [web-vocabulary/R11-S3], [web-vocabulary/R11-S4], [web-vocabulary/R11-S5]
+- [x] 2.2 Phone layout, accessibility and keyboard. Playwright (`e2e/teacherVocabulary.spec.ts`): [web-vocabulary/R11-S6], [web-vocabulary/R11-S7]
+- [x] 2.3 Correct the `holdLead` comment in `VocabularyScreen.tsx` as in `design.md`; verified by reading the diff
 
 ## 3. Checks of the whole change
 
-- [ ] 3.1 Targeted Playwright on desktop-chromium, phone-chrome and phone-safari: `vocabulary`, `teacherVocabulary`, `practice`; lint, build, Vitest and `scripts/check-scenario-coverage.sh` pass
+- [x] 3.1 Targeted Playwright on desktop-chromium, phone-chrome and phone-safari: `vocabulary`, `teacherVocabulary`, `practice`; lint, build, Vitest and `scripts/check-scenario-coverage.sh` pass
 - [ ] 3.2 Final shots of the shot list in `design.md`, the "before" header from `main`
 - [ ] 3.3 PR blocks: "Live check" with the live-check items of `design.md`; "Decisions to check" with the exact `design-code.md` text of `design.md` (the file is not edited), the departures from the issue under "Engineer must look" (the 404 text, "English – Russian", the hint's spaces, no `lang` on the textarea and the quoted lines) and the changed existing tests
 
