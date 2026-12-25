@@ -127,6 +127,7 @@ On the student lesson and homework pages and the teacher preview, a selection in
 - **WHEN** a press whose `pointerdown` on the label is a mouse ends in a `click` with a non-empty selection inside an option's label, and one inside the question label
 - **THEN** each `click` has its default action prevented, so the option is not checked or unchecked and the label does not focus the input, and "Translate" is shown
 - **AND** a mouse click with no selection checks the option as before
+- **AND** a mouse click on the control itself is never prevented, whatever is selected in its label
 
 #### Scenario: web-translate/R1-S19 Touch and keyboard picks are not suppressed
 - **GIVEN** a non-empty selection inside an option's label
@@ -280,6 +281,7 @@ Below 64rem the panel SHALL be a sheet above the tab bar, at most half the windo
 - **WHEN** the panel is open
 - **THEN** at 360 it spans the width, its bottom edge is the top of the tab bar, it is at most half the window high and scrolls inside, and the page has no horizontal scroll and no clipped button
 - **AND** at 1280 it is a box of at most `--picker-width` near the selection, wholly inside the window
+- **AND** where the window has room for it below or above the button, it stands beyond "Translate" and does not cover it
 
 #### Scenario: web-translate/R4-S2 The homework bar and the tab bar do not hide the button or the sheet
 - **GIVEN** a homework page at 360 CSS px with a selection in the lowest visible line above the sticky bar
@@ -320,11 +322,13 @@ Below 64rem the panel SHALL be a sheet above the tab bar, at most half the windo
 - **GIVEN** an open panel
 - **WHEN** other words are selected with the keyboard and "Translate" is pressed
 - **THEN** at every moment at most one dialog exists, and the new one quotes the new words
+- **AND** if focus was in the panel when the new words were selected, that panel closes and focus is on "Translate", not on `<body>`
 
 #### Scenario: web-translate/R4-S9 The result is announced in its language
 - **GIVEN** an open panel with a held request
 - **WHEN** the answer arrives, and in other runs an error or "In your dictionary" appears
-- **THEN** a status region that was in the dialog before the answer then holds the translation in an element with `lang` of the native language, and "In your dictionary" likewise in the UI language; an error is a `role="alert"`
+- **THEN** a status region that was in the dialog before the answer then holds the translation in an element with `lang` of the native language; an error is a `role="alert"`
+- **AND** a student's "In your dictionary" appears, in the UI language, in a status region of its own that was in the dialog since it opened
 - **AND** the lesson page with no selection has no live region that it did not have before
 
 #### Scenario: web-translate/R4-S10 Russian interface
