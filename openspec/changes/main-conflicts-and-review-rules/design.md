@@ -19,7 +19,7 @@ A step of the second kind also lists the files that git reported as conflicting.
 
 Users of the steps:
 
-- `only_bookkeeping`: true when every file of every step is a bookkeeping file. For a merge edited by hand only task ticks and reports count as bookkeeping: a resolution in `openspec/specs/` or `openspec/changes/` can lose text of `main`. So `gate-check`, the archived gate and the carried approvals in `gate-status` need no change of their own.
+- `only_bookkeeping`: true when every file of every step is a bookkeeping file. For a merge edited by hand only the task ticks of the branch's own change and reports count as bookkeeping: a resolution in `openspec/specs/` or `openspec/changes/` can lose text of `main`. So `gate-check`, the archived gate and the carried approvals in `gate-status` need no change of their own.
 - The changed-line counts against the limit of 150 in `gate-check` and `gate-approve`: the sum over the steps. When a merge lies in the range, `gate-check` prints under its `CHECK diff` line one `git diff <a> <b>` per step: these are what the main agent reads. The range that `--diff-checked` and the `approved` entry name stays `<reviewed>..<head>`.
 - The tests gate: the file lists (a changed earlier test, a file outside the tests, a gap between two requests) are the files of the steps. A report whose range or head ends at `b` counts for a request that ends at a later commit when there is no step between them. After a merge the gate is requested again with the same start and the new head.
 

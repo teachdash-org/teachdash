@@ -41,11 +41,11 @@ read_gh() {
   out=$(retry gh "$@") || retry_exit "$what"
 }
 
-# Failed or cancelled jobs (GitHub cancels a job past its timeout-minutes) other than ci-ok and
-# main-red itself: `<id>\t<job>\t<failure|cancelled>\t<those steps joined by |>` per line; a
+# Failed or cancelled jobs (GitHub cancels a job past its timeout-minutes) other than ci-ok,
+# main-red itself and e2e-flaky (it only records): `<id>\t<job>\t<failure|cancelled>\t<those steps joined by |>` per line; a
 # cancelled job with no cancelled step gets the step name `cancelled`.
 read_gh "the jobs of the run" api "repos/$repo/actions/runs/$run/jobs?per_page=100"
-failed=$(jq -r '.jobs[] | select((.conclusion == "failure" or .conclusion == "cancelled") and .name != "ci-ok" and .name != "main-red")
+failed=$(jq -r '.jobs[] | select((.conclusion == "failure" or .conclusion == "cancelled") and .name != "ci-ok" and .name != "main-red" and .name != "e2e-flaky")
   | .conclusion as $c
   | ([.steps[]? | select(.conclusion == $c) | .name]) as $s
   | [(.id // 0), .name, $c, (if $c == "cancelled" and ($s | length) == 0 then "cancelled" else ($s | join("|")) end)] | @tsv' <<<"$out")

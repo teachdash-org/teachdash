@@ -387,23 +387,30 @@ own_lines() {
   done <<<"$steps" | awk '$1 == "-" { s += 1000000; next } { s += $1 + $2 } END { print s + 0 }'
 }
 
-# same_work <from> <to>: succeeds when <to> is <from>, or a later commit with no own edit between.
+# same_work <from> <to>: succeeds when <to> is <from>, or a later commit with no own edit between
+# other than merges of main that need no review.
 same_work() {
-  local names
+  local steps a b merge
   [ -n "$1" ] && [ -n "$2" ] || return 1
   [ "$1" != "$2" ] || return 0
   git merge-base --is-ancestor "$1" "$2" 2>/dev/null || return 1
-  names=$(own_names "$1" "$2") || return 1
-  [ -z "$names" ]
+  [ -z "$(hand_merges "$1" "$2")" ] || return 1
+  steps=$(own_steps "$1" "$2") || return 1
+  while read -r a b merge; do
+    [ "$merge" != - ] || git diff --quiet "$a" "$b" || return 1
+  done <<<"$steps"
 }
 
 # hand_merges <from> <to>: the merges of main that were edited by hand and need a review.
 hand_merges() {
-  local steps a b merge
+  local steps a b merge own skip
+  # In such a merge only reports and the ticks of the branch's own change need no review.
+  own=$(git symbolic-ref -q --short HEAD || true)
+  skip="^(\.agents/reports/${own:+|openspec/changes/${own//./\\.}/tasks\.md\$})"
   steps=$(own_steps "$1" "$2") || return 1
   while read -r a b merge; do
     [ -n "$a" ] && [ "$merge" != - ] || continue
-    if step_names "$a" "$b" "$merge" | grep -vE "^$TICKS_AND_REPORTS" >/dev/null; then printf '%s\n' "$merge"; fi
+    if step_names "$a" "$b" "$merge" | grep -vE "$skip" >/dev/null; then printf '%s\n' "$merge"; fi
   done <<<"$steps"
 }
 
@@ -604,6 +611,11 @@ report_max_ids() {
 # gate-check and gate-status read it with restack_load and map old hashes with rs_resolve.
 # Globals: RS_MAP (lines "<old> <new>", full hashes), RS_ITEMS (lines "<Gate> a b c d <time>"),
 # RS_ERR (set when two comments map one hash differently).
+
+# Empty until restack_load runs: commit_of also works without it.
+RS_MAP=""
+RS_ITEMS=""
+RS_ERR=""
 
 # restack_load <comments-file> <requests-file> [<head> [<Gate>]]: <comments-file> has the Restack comments
 # of the PR author, one `<time><TAB><first line>` per line; <requests-file> has every gate request,

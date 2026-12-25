@@ -4651,7 +4651,7 @@ if [ "$have_jq" = 1 ]; then
   # gate-status: the commits after the code approval.
   mm_status() {
     # shellcheck disable=SC2016 # backticks are literal text in the comment body
-    jq -n --arg r "${gc_base:0:7}..${mm_from:0:7}" '[{user: {login: "alice"}, created_at: "2026-12-01T10:00:00Z", body: ("<!-- flow --> Code gate: please review `" + $r + "`")}, {user: {login: "alice"}, created_at: "2026-12-02T10:00:00Z", body: "Code approved"}]' >"$gc_fix/comments.json"
+    jq -n --arg r "${gc_base:0:7}..${mm_from:0:7}" '[{user: {login: "alice"}, created_at: "2026-12-01T10:00:00Z", body: ("<!-- flow --> Code gate: please review `" + $r + "`")}, {user: {login: "alice"}, created_at: "2026-12-02T10:00:00Z", body: "Code approved"}]' | sed "\$ s|]\$|${1:-}]|" >"$gc_fix/comments.json"
     echo '[{"commit":{"committer":{"date":"2026-12-03T10:00:00Z"}}}]' >"$gc_fix/commits.json"
     (cd "$gc" && GH_FIX=$gc_fix PATH="$work/fakegc:$PATH" "$here/gate-status" 7 2>&1) | grep '^code:'
     echo '[]' >"$gc_fix/commits.json"
@@ -4659,6 +4659,15 @@ if [ "$have_jq" = 1 ]; then
   check "gate-status: an edit after the approval has no note" 0 "$(gc_has 'no review needed' "$(mm_status)")"
   mm_git reset -q --hard HEAD~1
   check "gate-status: a merge of main after the approval needs no review" 1 "$(gc_has '1 commit after the approval \(bookkeeping or merges of main, no review needed\)' "$(mm_status)")"
+
+  mm_status_err=$( (cd "$gc" && GH_FIX=$gc_fix PATH="$work/fakegc:$PATH" "$here/gate-status" 7 2>&1 >/dev/null) )
+  check "gate-status: prints no error" "" "$mm_status_err"
+  # A fix and a new request after the approval: the fix has no review.
+  mm_file own.txt fix
+  mm_commit fix
+  mm_again=",{\"user\":{\"login\":\"alice\"},\"created_at\":\"2026-12-04T10:00:00Z\",\"body\":\"<!-- flow --> Code gate: please review \`${mm_from:0:7}..$(mm_h | cut -c1-7)\`\"}"
+  mm_line=$(mm_status "$mm_again")
+  check "gate-status: a new request after the approval is STALE without the note" "1 0" "$(gc_has 'STALE' "$mm_line") $(gc_has 'no review needed' "$mm_line")"
 
   # An edit hidden in a merge without a conflict; the second one only moves a line of main.
   mm_reset
@@ -4688,6 +4697,7 @@ if [ "$have_jq" = 1 ]; then
   mm_push
   out=$(mm_code)
   check "merge: a resolved conflict needs a review" 1 "$(gc_has 'FAIL .*was edited by hand and has no review' "$out")"
+  check "merge: a resolved conflict also lists the open findings" 1 "$(gc_has 'FAIL code-gate-reviewer-1.md: open: F1$' "$out")"
   check "merge: a resolved conflict is no CHECK diff" 0 "$(gc_has 'CHECK diff' "$out")"
 
   # A conflict with a deleted file, resolved to exactly what git left in the tree.
@@ -4716,6 +4726,9 @@ if [ "$have_jq" = 1 ]; then
   mm_file openspec/specs/x/spec.md r1 OWN r3
   mm_git commit -q -m "merge main"
   check "merge: a resolution in a spec needs a review" no "$(mm_same only_bookkeeping "$mm_from" HEAD)"
+  mm_push
+  gc_requests "$mm_from"
+  check "archived: a resolution in a spec names the merge and the command" 1 "$(gc_has "FAIL the merge $(mm_h | cut -c1-7) of main after the last code request .*git show --remerge-diff" "$(gc_run archived)")"
 
   # A resolution in tasks.md only.
   mm_reset
@@ -4728,6 +4741,26 @@ if [ "$have_jq" = 1 ]; then
   mm_git commit -q -m "merge main"
   check "merge: a resolution in tasks.md needs no review" yes "$(mm_same only_bookkeeping "$mm_from" HEAD)"
 
+  check "merge: a resolution in tasks.md is the same work for the tests gate" yes "$(mm_same same_work "$mm_from" HEAD)"
+
+  # The same in the tasks of another change, and in a folder that only looks like the reports.
+  for mm_path in openspec/changes/other/tasks.md sub/.agents/reports/x.sh; do
+    mm_reset
+    git -C "$gc" checkout -q main
+    mm_file "$mm_path" t1 t2 t3
+    mm_commit "file on main"
+    git -C "$gc" checkout -q chg
+    mm_git merge -q --no-edit origin/main >/dev/null
+    mm_file "$mm_path" t1 OWN t3
+    mm_commit own
+    mm_from=$(mm_h)
+    mm_main "$mm_path" t1 MAIN t3
+    mm_git merge -q --no-edit origin/main >/dev/null 2>&1
+    mm_file "$mm_path" t1 OWN t3
+    mm_git commit -q -m "merge main"
+    check "merge: a resolution in $mm_path needs a review" "$(mm_h) no" "$(cd "$gc" && hand_merges "$mm_from" HEAD) $(mm_same same_work "$mm_from" HEAD)"
+  done
+
   # A merge of another branch is an ordinary edit.
   mm_reset
   mm_from=$(mm_h)
@@ -4737,6 +4770,11 @@ if [ "$have_jq" = 1 ]; then
   git -C "$gc" checkout -q chg
   mm_git merge -q --no-ff --no-edit side
   check "merge: a merge of another branch is one ordinary step" "$mm_from $(mm_h) -" "$(cd "$gc" && own_steps "$mm_from" HEAD)"
+
+  mm_side=$(git -C "$gc" rev-parse side)
+  mm_main other.txt more
+  mm_git merge -q --no-edit origin/main >/dev/null
+  check "merge: a start on a side branch gives one ordinary step" "$mm_side $(mm_h) -" "$(cd "$gc" && own_steps "$mm_side" HEAD)"
 
   # Two merges with a fix between them, a large main, low findings: only the fix is counted and shown.
   mm_reset
@@ -4758,6 +4796,9 @@ if [ "$have_jq" = 1 ]; then
   check "merge: the diff check prints the step to read" 1 "$(gc_has "^  read: git diff ${mm_a:0:9} ${mm_b:0:9}\$" "$out")"
   out=$(cd "$gc" && GH_FIX=$gc_fix FLOW_CI_WAIT=0 FLOW_STATE_FILE=$gc_state PATH="$work/fakegc:$PATH" "$here/gate-approve" code --diff-checked "$mm_from..$(mm_h)" "$rep/code-gate-reviewer-1.md" 2>&1)
   check "merge: gate-approve accepts the diff check over a large merge" 1 "$(gc_has 'code approved' "$out")"
+
+  gc_requests
+  check "merge: a recorded diff check still counts over a large merge" 1 "$(gc_has 'gate-check code: PASSED' "$(gc_run code "$rep/code-gate-reviewer-1.md")")"
 
   # The tests gate after a clean merge: a red proof, then a re-approval, then a chain.
   mm_reset
@@ -4794,6 +4835,33 @@ if [ "$have_jq" = 1 ]; then
   out=$(gc_run tests "$rep/reviewer-3.md")
   check "merge: test files of main are no gap in the chain" 0 "$(gc_has 'gap in the chain' "$out")"
   check "merge: a request that starts after the merge passes" 1 "$(gc_has 'gate-check tests: PASSED' "$out")"
+
+  # A chain of two requests, each ending at a merge that came after its report.
+  mm_reset
+  mm_approved=$(mm_h)
+  mm_file backend/src/test/OldTest.java 'class OldTest { int one; }'
+  mm_commit "round 1"
+  mm_a=$(mm_h)
+  mm_main other.txt one
+  mm_git merge -q --no-edit origin/main >/dev/null
+  mm_b=$(mm_h)
+  mm_file backend/src/test/OldTest.java 'class OldTest { int two; }'
+  mm_commit "round 2"
+  mm_c=$(mm_h)
+  mm_main other.txt two
+  mm_git merge -q --no-edit origin/main >/dev/null
+  mm_push
+  jq -n --arg r "$mm_approved..$mm_b" --arg s "$mm_b..$(mm_h)" '[$r, $s] | to_entries | map({user: {login: "alice"}, created_at: "2026-12-0\(.key + 3)T10:00:00Z", body: "<!-- flow --> Tests gate: please review `\(.value)`"})' >"$gc_fix/comments.json"
+  cp "$gc_state" "$work/mm-state-plain"
+  printf '%s\n' "approved: tests: approved ${gc_base:0:7}..${mm_approved:0:7} 2026-12-01" >>"$gc_state"
+  gc_report reviewer 1 "$mm_approved..$mm_a" 'Reapproval: tests changed after pass 2' "$gc_src"
+  gc_report reviewer 2 "$mm_b..$mm_c" 'Reapproval: tests changed after pass 2' "$gc_src"
+  out=$(gc_run tests "$rep/reviewer-2.md")
+  check "merge: a chain of requests passes with ranges that end before the merges" "1 1" "$(gc_has 'ok   tests union .*2 requests' "$out") $(gc_has 'gate-check tests: PASSED' "$out")"
+  cp "$work/mm-state-plain" "$gc_state"
+  gc_report reviewer 1 "$mm_a" 'Red: 1 failing, all new' "$gc_src"
+  gc_report reviewer 2 "$mm_c" 'Red: 1 failing, all new' "$gc_src"
+  check "merge: a chain of requests passes with heads before the merges" 1 "$(gc_has 'ok   tests union .*2 requests' "$(gc_run tests "$rep/reviewer-2.md")")"
 
   # The archived gate: a tooling change may edit Vitest files, nothing else under frontend/src.
   mm_reset
@@ -4843,6 +4911,13 @@ if [ "$have_jq" = 1 ]; then
   check "conflict: gate-check looks at the parent too, when main has no conflict" 1 "$(gc_has 'FAIL the branch conflicts with parent in: shared.txt' "$(mm_code)")"
   git -C "$gc" config remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*'
   jq '.baseRefName = "main"' "$gc_fix/pr.json" >"$gc_fix/t" && mv "$gc_fix/t" "$gc_fix/pr.json"
+  : >"$gc_fix/posted.log"
+  mkdir -p "$work/nofetch"
+  # shellcheck disable=SC2016 # expands in the fake git
+  printf '#!/bin/bash\ncase "$*" in fetch*origin/main) exit 1 ;; esac\nexec %s "$@"\n' "$(command -v git)" >"$work/nofetch/git"
+  chmod +x "$work/nofetch/git"
+  out=$(PATH="$work/nofetch:$PATH" mm_request)
+  check "conflict: gate-request with an unreadable origin asks for a retry and posts nothing" "1 1 " "$(gc_has 'RETRY could not read origin/main' "$out") $(gc_has 'rc=3$' "$out") $(cat "$gc_fix/posted.log")"
   (cd "$gc" && git remote set-url origin "$work/no-such.git" && base_conflict main >/dev/null; echo "$?") >"$work/mm-rc"
   check "conflict: an unreadable origin is for a retry" 2 "$(cat "$work/mm-rc")"
   mkdir -p "$work/oldgit"
@@ -5253,7 +5328,22 @@ if [ "$have_jq" = 1 ]; then
   mf_run
   check "main-flaky: a failed write exits 1" 1 "$?"
   rm -f "$mr/create-fail"
-  # A flaky test is no failure for main-red.
+  mr_reset
+  mr_report 1-e2e-phone-chrome-1 <"$mf_fix"
+  mf_issue 5 "$mf_name" "" "" | jq -s . >"$mr/issues.json"
+  touch "$mr/comment-fail"
+  mf_run
+  check "main-flaky: a failed comment exits 1" 1 "$?"
+  mr_reset
+  mr_report 1-e2e-phone-chrome-1 <"$mf_fix"
+  rm -f "$mr/issues.json"
+  mf_run
+  check "main-flaky: unreadable issues are for a retry, nothing is created" "3 0 1" "$? $(mr_creates) $(grep -c '^RETRY could not read the issues' "$mr/out")"
+  # A flaky test is no failure for main-red, nor is the job that records it.
+  mr_reset
+  mr_jobs "$mr_e2e4" "$(mr_job e2e-flaky 700 'Record the flaky e2e tests')"
+  mr_run
+  check "main-red: a failed e2e-flaky job gets no issue" "1 0" "$(mr_creates) $(mr_titles | grep -c flaky)"
   check "main-red: a flaky test is not reported as failed" "group always fails" "$(report_tests e2e "$mf_fix" | jq -r .title | sort -u)"
 fi
 

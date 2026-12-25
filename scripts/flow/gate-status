@@ -220,7 +220,7 @@ printf '%s\n' "$data" | awk -F'\t' -v marker="$MARKER" -v carry="$carry" -v quie
       if (g == "code" && who[g] != "" && !carried) {
         after = 0
         for (k = 1; k <= ncommits; k++) if (commits[k] > when[g]) after++
-        if (after > 0) line = line "; " after " commit" (after > 1 ? "s" : "") " after the approval" (quiet ? " (bookkeeping or merges of main, no review needed)" : "")
+        if (after > 0) line = line "; " after " commit" (after > 1 ? "s" : "") " after the approval" (quiet && requested[g] < when[g] ? " (bookkeeping or merges of main, no review needed)" : "")
       }
       print line
     }
