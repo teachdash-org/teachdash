@@ -220,6 +220,23 @@ function EditorHead({
       {t('items.move.action')}
     </Button>
   )
+  // Under the position line. On a phone it is a line of the head, not of the title column
+  // beside "Delete", so that the words fit on one line with wider fonts too.
+  const badge = badgeLine ? (
+    <div
+      className={
+        phone
+          ? `${styles.hiddenBadge} ${styles.hiddenBadgeLine}`
+          : styles.hiddenBadge
+      }
+    >
+      {hidden ? (
+        <StatusBadge tone="neutral" wrapLabelOnNarrow>
+          {t('items.hidden.label')}
+        </StatusBadge>
+      ) : null}
+    </div>
+  ) : null
   return (
     <div className={styles.head}>
       <div className={styles.identity}>
@@ -244,17 +261,10 @@ function EditorHead({
                   part: partTitle,
                 })}
           </p>
-          {badgeLine ? (
-            <div className={styles.hiddenBadge}>
-              {hidden ? (
-                <StatusBadge tone="neutral" wrapLabelOnNarrow>
-                  {t('items.hidden.label')}
-                </StatusBadge>
-              ) : null}
-            </div>
-          ) : null}
+          {phone ? null : badge}
         </div>
       </div>
+      {phone ? badge : null}
       {draft ? null : phone ? (
         <>
           {deleteButton}

@@ -442,58 +442,111 @@ async function expectSamePlace(
   }
 }
 
+// Widens every glyph of the page, as the wider fonts of another machine do. A constructed
+// stylesheet, as the page's content security policy lets no style element in.
+const widenText = (page: Page, spacing: string) =>
+  page.evaluate((value) => {
+    const sheet = new CSSStyleSheet()
+    sheet.replaceSync(`* { letter-spacing: ${value} !important; }`)
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet]
+  }, spacing)
+
+// The head's badge covers none of the word buttons.
+async function expectBadgeClearOfButtons(
+  page: Page,
+  copy: typeof en,
+  where: string,
+) {
+  const badge = await rectOf(headBadge(page, copy).locator('xpath=..'))
+  // The item has no title of its own: the buttons are named after the head's heading.
+  const title = (await editorHeading(page).textContent())!
+  for (const label of [
+    copy.items.delete.actionFor,
+    copy.items.move.upFor,
+    copy.items.move.downFor,
+    copy.items.move.actionFor,
+  ]) {
+    const name = label.replace('{{title}}', title)
+    const button = await rectOf(page.getByRole('button', { name, exact: true }))
+    const x =
+      Math.min(badge.right, button.right) - Math.max(badge.left, button.left)
+    const y =
+      Math.min(badge.bottom, button.bottom) - Math.max(badge.top, button.top)
+    expect(x > 0.5 && y > 0.5, `${where}: badge over "${name}"`).toBe(false)
+  }
+}
+
+// The fonts of one machine are only so wide, so the position is checked with wider text too:
+// about as wide as Linux sets it, and clearly beyond. Only a phone's head has so little room.
 for (const [code, copy] of [
   ['en', en],
   ['ru', ru],
 ] as const) {
-  test(`[web-content-items/R23-S4] The checkbox stays where it is when the badge comes and goes (${code})`, async ({
-    page,
-    playwright,
-    baseURL,
-  }) => {
-    // given a saved item that is not hidden
-    await page.setViewportSize({ width: 1280, height: 800 })
-    const [lesson] = await seed(page, playwright, baseURL, [
-      [[{ item: theory('Hello, Anna') }]],
-    ])
-    const [id] = lesson.ids
-    if (code === 'ru') await chooseLanguage(page, 'ru')
+  for (const [text, spacing, widths] of [
+    ['', null, [1280, 1024, 360, 320]],
+    [', wide text', '0.12em', [320, 360]],
+    [', wider text', '0.2em', [320, 360]],
+  ] as const) {
+    test(`[web-content-items/R23-S4] The checkbox stays where it is when the badge comes and goes (${code}${text})`, async ({
+      page,
+      playwright,
+      baseURL,
+    }) => {
+      // given a saved item that is not hidden
+      await page.setViewportSize({ width: 1280, height: 800 })
+      const [lesson] = await seed(page, playwright, baseURL, [
+        [[{ item: theory('Hello, Anna') }]],
+      ])
+      const [id] = lesson.ids
+      if (code === 'ru') await chooseLanguage(page, 'ru')
 
-    for (const width of [1280, 1024, 360, 320]) {
-      await page.setViewportSize({ width, height: 800 })
-      await page.goto(`${lesson.url}?item=${id}`)
-      await expect(checkbox(page, copy)).not.toBeChecked()
-      await expect(headBadge(page, copy)).toHaveCount(0)
-      const before = await checkboxPlace(page, copy)
+      for (const width of widths) {
+        await page.setViewportSize({ width, height: 800 })
+        await page.goto(`${lesson.url}?item=${id}`)
+        await expect(checkbox(page, copy)).not.toBeChecked()
+        await expect(headBadge(page, copy)).toHaveCount(0)
+        if (spacing) await widenText(page, spacing)
+        const before = await checkboxPlace(page, copy)
 
-      // when the box is ticked and then unticked, each answer held
-      for (const [hidden, sentence] of [
-        [true, copy.items.hidden.done],
-        [false, copy.items.hidden.undone],
-      ] as const) {
-        const where = `${hidden ? 'tick' : 'untick'} at ${width}`
-        const held = await holdHide(page)
-        await checkbox(page, copy).click()
-        await expect(saving(page, copy)).toBeVisible()
-        // then the box has not moved, while saving and after the answer
-        await expectSamePlace(page, copy, before, `${where}, saving`)
-        held.release()
-        await held.stop()
-        await expect(said(page, sentence)).toHaveCount(1)
-        await expect(saving(page, copy)).toHaveCount(0)
-        await expect(headBadge(page, copy)).toHaveCount(hidden ? 1 : 0)
-        await expectSamePlace(page, copy, before, `${where}, answered`)
-        if (!hidden) continue
-        // and the badge is on one line: a second one would move the box
-        const lines = await headBadge(page, copy).evaluate(
-          (leaf) =>
-            leaf.getBoundingClientRect().height /
-            parseFloat(getComputedStyle(leaf).lineHeight),
-        )
-        expect(Math.round(lines), `badge lines at ${width}`).toBe(1)
+        // when the box is ticked and then unticked, each answer held
+        for (const [hidden, sentence] of [
+          [true, copy.items.hidden.done],
+          [false, copy.items.hidden.undone],
+        ] as const) {
+          const where = `${hidden ? 'tick' : 'untick'} at ${width}`
+          const held = await holdHide(page)
+          await checkbox(page, copy).click()
+          await expect(saving(page, copy)).toBeVisible()
+          // then the box has not moved, while saving and after the answer
+          await expectSamePlace(page, copy, before, `${where}, saving`)
+          held.release()
+          await held.stop()
+          await expect(said(page, sentence)).toHaveCount(1)
+          await expect(saving(page, copy)).toHaveCount(0)
+          await expect(headBadge(page, copy)).toHaveCount(hidden ? 1 : 0)
+          await expectSamePlace(page, copy, before, `${where}, answered`)
+          if (!hidden) continue
+          // and the badge is on one line (a second one would move the box) and covers no
+          // button
+          const lines = await headBadge(page, copy).evaluate(
+            (leaf) =>
+              leaf.getBoundingClientRect().height /
+              parseFloat(getComputedStyle(leaf).lineHeight),
+          )
+          expect(Math.round(lines), `badge lines at ${width}`).toBe(1)
+          await expectBadgeClearOfButtons(page, copy, where)
+          // and starts under the title, where its words fit beside that indent
+          const badgeLeft = (
+            await rectOf(headBadge(page, copy).locator('xpath=..'))
+          ).left
+          expect(badgeLeft, where).toBeCloseTo(
+            (await rectOf(editorHeading(page))).left,
+            0,
+          )
+        }
       }
-    }
-  })
+    })
+  }
 }
 
 test('[web-content-items/R23-S2] The head of a draft keeps no line for the badge', async ({
@@ -763,6 +816,17 @@ for (const [code, copy, letter] of [
       })
     const [badge] = await expectBadgesInFull(page, words, 'large badge')
     expect(badge.wraps).toBe(true)
+
+    // and so does the head's badge, on its own line of the head at the narrower width
+    await page.goto(`${lesson.url}?item=${hidden}`)
+    await headBadge(page, copy)
+      .locator('xpath=..')
+      .evaluate((element) => {
+        element.style.fontSize = '2.25rem'
+      })
+    const [large] = await expectBadgesInFull(page, words, 'large head badge')
+    expect(large.wraps).toBe(true)
+    await expectNoOverlap(page, 'large head badge')
   })
 }
 

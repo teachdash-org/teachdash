@@ -124,6 +124,7 @@
 /* Phones: "Up", "Down" and "Move" on the line below "Delete", `--space-adjacent` apart. */
 .moves {
   display: flex;
+  order: 2;
   flex: 1 0 100%;
   flex-wrap: wrap;
   align-items: baseline;
@@ -190,6 +191,23 @@
   min-block-size: calc(
     var(--text-small) * var(--line-height-small) + 2 * var(--space-adjacent)
   );
+}
+
+/* Phones: the badge's line has the full width of the head, between the title block with
+   "Delete" and the line of "Up", "Down" and "Move". The space before the badge puts it under
+   the title; it gives way first when the words do not fit beside it. */
+.hiddenBadgeLine {
+  order: 1;
+  flex: 1 0 100%;
+}
+
+.hiddenBadgeLine::before {
+  content: '';
+  flex: 0 1 calc(var(--icon-size) + var(--space-inline));
+}
+
+.hiddenBadgeLine > * {
+  flex: none;
 }
 
 /* "How students see it": the heading (on phones the type's name above it), then the box. */
