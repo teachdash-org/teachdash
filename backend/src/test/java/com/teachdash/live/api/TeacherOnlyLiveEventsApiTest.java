@@ -3,19 +3,18 @@ package com.teachdash.live.api;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doAnswer;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
-import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.test.context.bean.override.convention.TestBean;
 
 import com.teachdash.live.domain.LiveDraftStore;
 import com.teachdash.live.support.LiveDraftApiTest;
@@ -29,9 +28,36 @@ import tools.jackson.databind.JsonNode;
 /** live-lesson R12, R13 and R14 for teacher-only items. */
 class TeacherOnlyLiveEventsApiTest extends LiveDraftApiTest {
 
-	/** The real store; spied only to run a write between the first check and the keeping of a draft. */
-	@MockitoSpyBean
+	private interface PutHook {
+		void before(UUID sessionId, UUID studentId, UUID itemId);
+	}
+
+	private static final PutHook NO_HOOK = (sessionId, studentId, itemId) -> {
+	};
+
+	private static final AtomicReference<PutHook> BEFORE_PUT = new AtomicReference<>(NO_HOOK);
+
+	/**
+	 * The real store with a hook, to run a write between the first check and the keeping of a draft. Not a Mockito spy:
+	 * stubbing one races with the live schedulers, which call the store all the time.
+	 */
+	@TestBean(methodName = "hookedStore")
 	private LiveDraftStore store;
+
+	static LiveDraftStore hookedStore() {
+		return new LiveDraftStore() {
+			@Override
+			public Put put(UUID sessionId, UUID studentId, UUID itemId, String answer, Instant now) {
+				BEFORE_PUT.get().before(sessionId, studentId, itemId);
+				return super.put(sessionId, studentId, itemId, answer, now);
+			}
+		};
+	}
+
+	@AfterEach
+	void removeTheHook() {
+		BEFORE_PUT.set(NO_HOOK);
+	}
 
 	private static List<String> draftItems(Response response) {
 		response.then().statusCode(200);
@@ -119,10 +145,11 @@ class TeacherOnlyLiveEventsApiTest extends LiveDraftApiTest {
 		// and one with a wrong body, which the lookup refuses before the body is read
 		Response wrongBody = student.put(STUDENT_SESSION + "/drafts/" + hidden, "[]");
 		// and one for the visible item that is hidden between the first check and the keeping of the draft
-		doAnswer(call -> {
-			hideItem(visible);
-			return call.callRealMethod();
-		}).when(store).put(eq(session), eq(anna), eq(visible), anyString(), any());
+		BEFORE_PUT.set((sessionId, studentId, itemId) -> {
+			if (List.of(sessionId, studentId, itemId).equals(List.of(session, anna, visible))) {
+				hideItem(visible);
+			}
+		});
 		Response hiddenMeanwhile = send(student, visible, "text");
 
 		// then all are the identical 404 NOT_FOUND
