@@ -12,12 +12,7 @@ import { installFakeMic } from './fakeRecorder'
 import { mockItem, openReview } from './homeworkReviewMock'
 import { post } from './itemSetup'
 import { visibleTextRects } from './layout'
-import {
-  expectNoSideScroll,
-  notHidden,
-  seedStudent,
-  type Seeded,
-} from './studentSetup'
+import { expectNoSideScroll, seedStudent, type Seeded } from './studentSetup'
 import { voiceItem } from './voiceRecordingSetup'
 
 // The teacher's page of one homework. R9-S16 runs on the real backend: the student answers and
@@ -309,6 +304,7 @@ for (const lang of ['en', 'ru'] as const) {
       page,
       playwright,
       baseURL,
+      browserName,
     }) => {
       const words = lang === 'ru' ? ru : en
       const w = words.homeworkReview
@@ -355,8 +351,30 @@ for (const lang of ['en', 'ru'] as const) {
         reasonBox.y + reasonBox.height,
         `${where}: the last block above the tab bar`,
       ).toBeLessThanOrEqual(bar.y)
-      await back.focus()
-      expect(await notHidden(back), `${where}: focused control`).toBe(true)
+      // Tab to a control that lies behind the tab bar brings it clear of the bar
+      await page.evaluate(() => window.scrollTo(0, 0))
+      const below = (await back.boundingBox())!.y - bar.y
+      await page.evaluate((by) => window.scrollBy(0, by), below)
+      await page
+        .getByRole('button', { name: w.sendBackFor.replace('{{title}}', '') })
+        .last()
+        .evaluate((node: HTMLElement) => node.focus({ preventScroll: true }))
+      expect(
+        (await back.boundingBox())!.y,
+        `${where}: behind the tab bar before the focus`,
+      ).toBeGreaterThanOrEqual(bar.y - 1)
+      await page.keyboard.press(tabKey(browserName))
+      await expect(back).toBeFocused()
+      await expect
+        .poll(
+          async () => {
+            const box = (await back.boundingBox())!
+            // WebKit may leave a few pixels under the bar: more than half stays clear
+            return box.y + box.height / 2
+          },
+          { message: `${where}: focused control under the tab bar` },
+        )
+        .toBeLessThanOrEqual(bar.y)
 
       const dialog = page.getByRole('dialog')
       const openDialog = async (opener: Locator, name: string) => {
@@ -528,19 +546,22 @@ test('[web-homework/R10-S4] Marking and returning by keyboard', async ({
   const back = `Shift+${tab}`
 
   // Enter and Space mark items; focus stays on the pressed button
-  for (const [name, key] of [
-    [numbered(review.doneFor, '1. Your day'), 'Enter'],
-    [numbered(review.sendBackFor, '3. Your town'), ' '],
+  for (const [title, action, key] of [
+    ['1. Your day', review.doneFor, 'Enter'],
+    ['3. Your town', review.sendBackFor, ' '],
   ]) {
+    const name = numbered(action, title)
     await tabTo(button(name))
     const saved = page.waitForResponse((response) =>
       response.url().endsWith('/state'),
     )
     await page.keyboard.press(key)
     await saved
-    await expect(
-      page.getByText(rows.saved, { exact: true }).last(),
-    ).toBeVisible()
+    // of this item: another one's "Saved." may still be shown
+    const item = page.locator('main section', {
+      has: page.getByRole('heading', { level: 2, name: title }),
+    })
+    await expect(item.getByRole('status').last()).toHaveText(rows.saved)
     await expect(button(name)).toBeFocused()
   }
 

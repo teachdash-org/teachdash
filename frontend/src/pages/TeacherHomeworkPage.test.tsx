@@ -473,6 +473,7 @@ test('[web-homework/R4-S7] A row is not a link', async () => {
   expect(location!.pathname).toBe(PATH)
   expect(h1().textContent).toBe('Homework for Anna Smith')
   expect(screen.getByRole('table', { name: h.tableLabel })).toBe(element)
+  expect(screen.queryByRole('dialog')).toBeNull()
 
   // then each row has one link, its title, named by its label, then its buttons; the rows
   // are no stops
