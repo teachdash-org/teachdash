@@ -158,6 +158,12 @@ Findings F13 to F16 are fixed as the critique recommends.
   row's remaining control ("Mark correct" for a verdict control; "Add comment" or "Edit comment"
   for a comment control), else to its `h2`. Proven by runs added to the R7-S13 and R8-S13 tests.
 
+### Decided by the main agent on the engineer's delegation, in the code phase
+
+- D31. The link name in "To check" is composed in the component from the item and lesson titles, as
+  R9-S1 says, with no i18n key: `web-client` R15-S5 refuses a Russian value without a Cyrillic
+  letter, and there are no words to translate.
+
 ### Overlap check (2026-12-25)
 
 Open pull requests 1095, 1094, 1093, 1091, 1062 and 1045 touch `web-homework`,

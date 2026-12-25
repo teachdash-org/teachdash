@@ -44,7 +44,7 @@ D numbers are those of the proposal's Clarifications, where each is stated in fu
 | D29 | A removed row without focus or draft goes without a message | nothing of the teacher's is lost |
 | D30 | Any focused row control a re-read removes passes focus on in its row | R10: never `<body>` |
 
-D19 to D30 are decided by the main agent on the engineer's delegation.
+D19 to D31 are decided by the main agent on the engineer's delegation.
 
 ### Loader and writes
 
@@ -210,14 +210,13 @@ Russian one-letter words take a non-breaking space after them.
 | toCheck.title | To check | На проверку |
 | toCheck.count | Answers to check in this course: {{count, number}} | Ответов на проверку в этом курсе: {{count, number}} |
 | toCheck.capped | Answers to check in this course: 200 or more. The oldest 200 are shown. | Ответов на проверку в этом курсе: 200 или больше. Показаны 200 самых старых. |
-| toCheck.entry (aria-label) | {{item}}: {{lesson}} | {{item}}: {{lesson}} |
 | toCheck.sent | Sent {{date}} | Отправлено: {{date}} |
 | toCheck.empty / toCheck.loadFailed | Nothing to check. / The list to check could not be loaded. | Проверять нечего. / Не удалось загрузить список на проверку. |
 
 Reused: `ui.tryAgain`, `ui.loading`, `errors.*`, `fieldErrors.REQUIRED` and `INVALID_FORMAT`,
 `items.discard.title`/`cancel`/`confirm`, `studentLesson.result.*`, catalogue type names. The
 table has no "Removing…": the dialog closes at once (D7). If an existing key already holds a
-string, it is reused.
+string, it is reused. The aria-label of a "To check" link, "{item}: {lesson}", has no key (D31).
 
 ### a11y
 
