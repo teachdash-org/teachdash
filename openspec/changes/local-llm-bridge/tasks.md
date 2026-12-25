@@ -1,0 +1,59 @@
+# Tasks: local-llm-bridge
+
+`skip_specs: true`: no "Failing tests" section and no test review. Each task says how it is proven; the results go into the PR block "Proofs". Design: design.md.
+
+## 1. The bridge
+
+- [ ] 1.1 `scripts/llm-bridge` (python3 standard library, executable): options, key from the env file, bind on 127.0.0.1, the request path, conversion both ways, the console line. Proof: the conversion, refusal and key tests of 2.1; `scripts/llm-bridge` with no key exits with the rule and no value.
+- [ ] 1.2 The child: command, environment, pipes, stream reading, isolation check, cut answer, failure table, deadline, disconnect, shutdown, group kill before reaping. Proof: the process and failure tests of 2.2.
+
+## 2. Tests with a fake `claude`
+
+`scripts/test-llm-bridge.py` (unittest). The fake is an executable first on `PATH` that records its arguments, environment, folder, stdin and system message and plays a chosen stream; it takes its mode from a file, not from the environment. The test never calls the real `claude`, writes no bytecode into `scripts/`, and the whole file runs in under about 20 s (times shortened in the loaded module). Each test is proven able to fail: break the covered code, see it fail for the right reason, restore, name the break in the report.
+
+- [ ] 2.1 Cases: text and images of all four types, in order, to stdin; a string user content; the system message through the pipe; answer and usage (sum of the three input counts); every refusal (path, method, content type, no length, too large, short body, bad JSON, wrong roles or message count, both or neither token field, limit out of range, extra field, `stream: true`, http image address, other media type, bad base64); key missing, short or with a bad character in the file (no start, value not printed); missing or wrong key in a request (401, fake not run); only 127.0.0.1 listening; a port in use. Proof: green run, and each proven able to fail.
+- [ ] 2.2 Cases: the argument list and environment exactly as designed, with no `ANTHROPIC_API_KEY` or `CLAUDE_CODE_*` from the parent; neither key nor system message in argv; model names that look like options are refused; isolation check (a tool, an MCP server, a missing field, a `tool_use` stop); cut answer (child stopped, empty content, `length`, usage); each failure row of design.md; deadline; disconnect; shutdown leaves no child and no grandchild; parallel limit and bounded wait; no prompt, image, answer, key or stderr text in the console in success and failure; temp folder removed. Proof: as 2.1, with the running time of the file.
+
+## 3. CI and full build
+
+- [ ] 3.1 `.github/workflows/ci.yml`: a step `python3 -I scripts/test-llm-bridge.py` in the job `coverage`. Proof: the log of the PR run shows the tests passing on the runner's python.
+- [ ] 3.2 `scripts/full-build`: a group `bridge` with the same command, always run; header comment updated. Proof: a green build prints `bridge: ok`; with a broken test it prints `bridge: FAILED` and exits 1; shellcheck passes.
+
+## 4. Docs
+
+- [ ] 4.1 `docs/deployment.md`: subsection "Local stack with Claude" under "LLM", as design.md lists. Proof: the steps are the ones followed in 5.1; the model names are those of 5.2.
+- [ ] 4.2 `.env.example`: the comment of design.md, no value set. Proof: diff shows comment lines only.
+
+## 5. Live proof on this clone's stack (web 28081, backend 28080)
+
+At most 5 real model calls in all, counted by the bridge's console lines (a repeat by the backend counts). Invented texts and images only. Uploaded test data is removed or stays only in this local stack. No key or `.env` content in any report.
+
+- [ ] 5.1 Save the git-ignored root `.env` outside the repository (or note that it did not exist); add the `LLM_*` lines and a new key; start the bridge; recreate the backend. Proof: the start line, and the backend starts.
+- [ ] 5.2 One translation through the API with a fast model, and one region of an invented page extracted to a draft item with a stronger model, its time measured against the 55 s and 60 s limits. If it does not fit, one more with a faster model, and the docs name the model that fits. Proof: status, model, seconds and token counts of the console lines.
+- [ ] 5.3 One phrase or page with instructions to run a tool or read a file (naming a marker file to make and a canary file). Proof: the bridge answers without the isolation failure (it would give 502 if `init` had a tool), the marker file does not exist, the canary text is not in the answer.
+- [ ] 5.4 The machine's LAN address on the bridge port (a read-only connect). Proof: refused.
+- [ ] 5.5 Stop the bridge with the variables still set and recreate the backend. Proof: it starts, and a call answers 502 `LLM_PROVIDER_ERROR`.
+- [ ] 5.6 Restore `.env` (or remove it), stop every process started here, recreate the backend. Proof: a call answers 503 `LLM_UNAVAILABLE` as before the proof; `git status` shows nothing new.
+
+## Proof of each "Done when" and security point
+
+| Point of #1126 | Proof |
+|---|---|
+| A phrase is translated through the API, a region becomes a draft item | 5.2 |
+| With the bridge stopped the backend starts and answers as today | 5.5, 5.6 |
+| A page or phrase with instructions starts no tool | 5.3, isolation tests of 2.2 |
+| No tools, empty folder, no shell | argument and isolation tests of 2.2, 5.3 |
+| Reachable only from this machine and its containers | listening test of 2.1, 5.4; containers reach it: 5.2 |
+| It checks the Bearer key | key tests of 2.1 |
+| Prompts, images and answers not logged or kept | console and temp folder tests of 2.2 |
+| Key not in a process list; no `ANTHROPIC_API_KEY` | argument and environment tests of 2.2 |
+| Local development only; not in the deployed stack | the diff touches nothing under `backend/`, `frontend/` or `infra/`; 4.1 |
+| Several clones, parallel limit | parallel test of 2.2; 4.1 (one key, one bridge) |
+| Errors map to an HTTP error with a clear reason | failure tests of 2.2 |
+
+## Workflow follow-up
+
+- `scripts/full-build` before the code gate request, and once more after a fix round that changed code (proof: its last line).
+- Code review gate.
+- Archive the change in the same PR.
+- Mark the PR ready for the final code owner review.
