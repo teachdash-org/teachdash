@@ -2175,6 +2175,14 @@
       "notAssigned": "Этот ученик уже не прикреплён. Список обновлён."
     }
   },
+  "earlierCheck": {
+    "title": "Прежняя проверка",
+    "titleStudent": "Прежняя проверка учителя",
+    "sent": "К\u00a0ответу, отправленному {{date}}",
+    "checkedOn": "Проверено: {{date}}",
+    "commentOn": "Комментарий от {{date}}",
+    "comment": "Комментарий"
+  },
   "lessonResults": {
     "action": "Результаты",
     "actionFor": "Результаты: {{title}}",

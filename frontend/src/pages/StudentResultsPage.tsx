@@ -320,6 +320,7 @@ function Results({
                   submittedAt={entry.submittedAt}
                   comment={entry.comment}
                   commentedAt={entry.commentedAt}
+                  previous={entry.previous}
                   onSaveComment={(text) =>
                     saveComment(courseId, studentId, lessonId, entry.itemId, {
                       text,

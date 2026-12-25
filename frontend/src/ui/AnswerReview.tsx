@@ -6,10 +6,12 @@ import {
   type RefObject,
 } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { PreviousReview } from '../api/previousReview'
 import styles from './AnswerReview.module.css'
 import { Button } from './Button'
 import { ButtonRow } from './ButtonRow'
 import { CommentReview } from './CommentReview'
+import { EarlierCheck } from './EarlierCheck'
 import { ErrorWithRetry } from './ErrorWithRetry'
 import { focusUnmoved } from './focusUnmoved'
 import { answerAnchor } from './itemHeading'
@@ -34,6 +36,7 @@ export function AnswerReview({
   submittedAt,
   comment,
   commentedAt,
+  previous,
   onMark,
   onTakeBack,
   onSaveComment,
@@ -54,6 +57,8 @@ export function AnswerReview({
   submittedAt: string
   comment: string | null
   commentedAt: string | null
+  // The check of the answer sent before, shown ahead of the controls.
+  previous: PreviousReview | null
   onMark: (result: Verdict) => Promise<void>
   onTakeBack: () => Promise<void>
   onSaveComment: (text: string) => Promise<void>
@@ -239,6 +244,7 @@ export function AnswerReview({
         belowComment ? `${styles.review} ${styles.after}` : styles.review
       }
     >
+      <EarlierCheck previous={previous} audience="teacher" />
       {verdictable ? (
         <div ref={verdictArea}>
           <ButtonRow flush>

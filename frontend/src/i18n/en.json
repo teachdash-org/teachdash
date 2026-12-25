@@ -2101,6 +2101,14 @@
       "notAssigned": "This student is no longer assigned. The list has been updated."
     }
   },
+  "earlierCheck": {
+    "title": "Earlier check",
+    "titleStudent": "Earlier check by your teacher",
+    "sent": "For the answer sent {{date}}",
+    "checkedOn": "Checked on {{date}}",
+    "commentOn": "Comment from {{date}}",
+    "comment": "Comment"
+  },
   "lessonResults": {
     "action": "Results",
     "actionFor": "Results: {{title}}",

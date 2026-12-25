@@ -17,10 +17,10 @@ on its changed files. e2e specs are written or updated, never run by an agent.
 
 ## 2. `EarlierCheck` and the teacher's pages (CS R14, SC R15)
 
-- [ ] 2.1 `ui/EarlierCheck.tsx` with its CSS module and the `earlierCheck.*` keys in `en.json`
+- [x] 2.1 `ui/EarlierCheck.tsx` with its CSS module and the `earlierCheck.*` keys in `en.json`
   and `ru.json`; Vitest: SC R15-S2, R15-S3, the block part of R15-S4; run
   `i18n/copyRules.test.ts` and `i18n/parity.test.ts`.
-- [ ] 2.2 The `previous` prop of `AnswerReview`, passed by `StudentResultsPage` and
+- [x] 2.2 The `previous` prop of `AnswerReview`, passed by `StudentResultsPage` and
   `TeacherHomeworkReviewPage`. Tests (Vitest): CS R14-S1 to S7, the teacher runs of SC R15-S1
   and R15-S4.
 
