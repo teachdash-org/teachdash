@@ -13,6 +13,7 @@ import type { Item } from '../api/items'
 import en from '../i18n/en.json'
 import ru from '../i18n/ru.json'
 import { EditorPane, type EditorDraft, type EditorView } from './EditorPane'
+import type { EditorSettings } from './ItemSettingsForm'
 
 beforeEach(async () => {
   await i18next.changeLanguage('en')
@@ -33,6 +34,8 @@ function item(overrides: Partial<Item> = {}): Item {
     position: 2,
     version: 1,
     teacherOnly: false,
+    hint: null,
+    maxAttempts: null,
     createdAt: '2026-01-01T00:00:00Z',
     updatedAt: '2026-01-01T00:00:00Z',
     ...overrides,
@@ -62,7 +65,23 @@ function shown(
     total: 3,
     lang: 'en',
     draft: draftOf(shownItem),
+    settings: settingsOf(shownItem),
     ...overrides,
+  } as EditorView
+}
+
+// The settings of an item with nothing typed, as the page gives them.
+function settingsOf(shownItem: Item): EditorSettings {
+  return {
+    maxAttempts: shownItem.maxAttempts,
+    hint: shownItem.hint ?? '',
+    storedMaxAttempts: shownItem.maxAttempts,
+    onMaxAttempts: () => undefined,
+    onHint: () => undefined,
+    saving: false,
+    errors: {},
+    limitRef: { current: null },
+    hintRef: { current: null },
   }
 }
 
@@ -152,7 +171,7 @@ test('[web-content-items/R1-S19] A selected item shows the icon, the h2 and the 
     within(pane())
       .getAllByRole('heading')
       .map((h) => h.tagName),
-  ).toEqual(['H2', 'H3'])
+  ).toEqual(['H2', 'H3', 'H3'])
 })
 
 test('[web-content-items/R1-S19] The Russian position line reads as in the spec', async () => {
@@ -237,9 +256,13 @@ test('[web-content-items/R1-S22] The Title field, the textarea and the preview b
   expect(box.querySelector('input, textarea, select')).toBeNull()
   // nothing else in the pane carries a language of its own: the labels, the footer and the
   // preview heading carry the UI language of the page
+  const hint = within(pane()).getByRole('textbox', {
+    name: en.items.answering.hint,
+  })
   expect([...pane().querySelectorAll('[lang]')]).toEqual([
     title,
     text,
+    hint,
     box,
     rendered,
   ])
@@ -260,6 +283,7 @@ test('[web-content-items/R1-S19] A Markdown heading of the text stays raw in the
     screen.getAllByRole('heading').map((h) => [h.tagName, h.textContent]),
   ).toEqual([
     ['H2', 'Theory'],
+    ['H3', en.items.answering.headingHint],
     ['H3', en.items.editor.preview.heading],
     ['H4', 'Top'],
   ])

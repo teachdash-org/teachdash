@@ -1506,7 +1506,10 @@ for (const run of keyRuns) {
             return {
               inView: false,
               name:
-                el.getAttribute('aria-label') ?? el.textContent?.trim() ?? '',
+                el.getAttribute('aria-label') ??
+                (el as HTMLInputElement).labels?.[0]?.textContent ??
+                el.textContent?.trim() ??
+                '',
             }
           }
           const all = [...box.querySelectorAll('input, button, a, [tabindex]')]
@@ -1522,10 +1525,13 @@ for (const run of keyRuns) {
     // then after the editor's controls the Tab goes through the View's inputs in order, one stop
     // each
     const first = stops.findIndex((stop) => stop.inView)
-    expect(stops.slice(first - 3, first).map((stop) => stop.name)).toEqual([
+    expect(stops.slice(first - 6, first).map((stop) => stop.name)).toEqual([
       text.numeric.addQuestion,
       text.editor.save,
       text.editor.discard,
+      text.answering.attempts,
+      text.answering.hint,
+      text.answering.save,
     ])
     expect(stops.slice(first).map((stop) => stop.name)).toEqual([
       'INPUT:0',

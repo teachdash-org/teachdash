@@ -9,6 +9,7 @@ import {
 import en from '../src/i18n/en.json' with { type: 'json' }
 import ru from '../src/i18n/ru.json' with { type: 'json' }
 import { chooseLanguage, createTeacherAndLoginInUi, tabKey } from './accounts'
+import { settingsStops } from './itemSettingsStops'
 import { expectTitleFocused, post } from './itemSetup'
 import { settle } from './layout'
 import { lessonUrl, seedStudent } from './studentSetup'
@@ -2670,9 +2671,14 @@ test("[web-item-reorder/R3-S13] The keys are the browser's: Enter and Space on a
   const footer = pane(page).locator('footer button:enabled')
   const before = (await footer.count()) > 0 ? footer.last() : addEntry(page)
   await before.focus()
+  // the settings stand between (web-content-items R25)
+  for (const stop of settingsStops(pane(page), { autoChecked: true })) {
+    await page.keyboard.press(tab)
+    await expect(stop).toBeFocused()
+  }
   await page.keyboard.press(tab)
 
-  // then the first Tab reaches the first unit of the bank
+  // then the next Tab reaches the first unit of the bank
   await expect(unitsIn(bank).first()).toBeFocused()
   await expect(unitsIn(bank).first()).toHaveText(received[0])
   expect(received.slice().sort()).toEqual(['I', 'apples', 'green', 'like'])

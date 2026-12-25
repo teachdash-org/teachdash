@@ -5,6 +5,8 @@ import {
   deleteItem,
   listItems,
   moveItem,
+  setItemAttempts,
+  setItemHint,
   updateItem,
 } from './items'
 
@@ -38,6 +40,8 @@ const valid = {
   createdAt: '2026-01-01T10:00:00Z',
   updatedAt: '2026-01-02T10:00:00Z',
   teacherOnly: false,
+  hint: null,
+  maxAttempts: null,
 }
 
 const base = '/api/teacher/courses/c%201/lessons/l1/parts/p2/items'
@@ -198,4 +202,75 @@ test('a save answer that is not an item is rejected', async () => {
 test('an item with an empty id is rejected', async () => {
   answer([{ ...valid, id: '' }])
   await expect(listItems('c 1', 'l1', 'p2')).rejects.toThrow('not an item')
+})
+
+test('[web-content-items/R25-S5] the hint and the limit of an item are read', async () => {
+  answer([{ ...valid, hint: 'Look', maxAttempts: 12 }])
+  const [item] = await listItems('1', '2', '3')
+  expect(item).toMatchObject({ hint: 'Look', maxAttempts: 12 })
+})
+
+test.each([
+  ['absent', undefined, undefined],
+  ['a number and a string', 5, '3'],
+  ['an object and a fraction', {}, 2.5],
+])(
+  '[web-content-items/R25-S7] a hint and a limit that are %s read as none',
+  async (_name, hint, maxAttempts) => {
+    answer([{ ...valid, hint, maxAttempts }])
+    const [item] = await listItems('1', '2', '3')
+    expect(item).toMatchObject({ hint: null, maxAttempts: null })
+  },
+)
+
+const itemUrl = `${base}/i%207`
+
+test('[web-content-items/R25-S15] a hint is set with a PUT of the text as typed', async () => {
+  answer({ ...valid, hint: '  Look\n ' })
+  const item = await setItemHint('c 1', 'l1', 'p2', 'i 7', '  Look\n ')
+  expect(item.hint).toBe('  Look\n ')
+  expect(lastCall()).toEqual({
+    url: `${itemUrl}/hint`,
+    method: 'PUT',
+    body: JSON.stringify({ text: '  Look\n ' }),
+  })
+})
+
+test('[web-content-items/R25-S13] a hint is removed with a DELETE with no body', async () => {
+  answer(valid)
+  const item = await setItemHint('c 1', 'l1', 'p2', 'i 7', null)
+  expect(item.id).toBe('7')
+  expect(lastCall()).toEqual({
+    url: `${itemUrl}/hint`,
+    method: 'DELETE',
+    body: undefined,
+  })
+})
+
+test('[web-content-items/R25-S10] a limit is set with a PUT of the number', async () => {
+  answer({ ...valid, maxAttempts: 3 })
+  const item = await setItemAttempts('c 1', 'l1', 'p2', 'i 7', 3)
+  expect(item.maxAttempts).toBe(3)
+  expect(lastCall()).toEqual({
+    url: `${itemUrl}/attempts`,
+    method: 'PUT',
+    body: '{"maxAttempts":3}',
+  })
+})
+
+test('[web-content-items/R25-S14] a limit is removed with a DELETE with no body', async () => {
+  answer(valid)
+  await setItemAttempts('c 1', 'l1', 'p2', 'i 7', null)
+  expect(lastCall()).toEqual({
+    url: `${itemUrl}/attempts`,
+    method: 'DELETE',
+    body: undefined,
+  })
+})
+
+test('[web-content-items/R25-S27] an answer to a hint that is no item is rejected', async () => {
+  answer({})
+  await expect(setItemHint('1', '2', '3', '4', 'a')).rejects.toThrow(
+    'not an item',
+  )
 })

@@ -1026,6 +1026,20 @@
       "voice-recording": "Describe what students should record.",
       "photo-answer": "Describe what students should photograph."
     },
+    "answering": {
+      "heading": "Hint and attempts",
+      "headingHint": "Hint",
+      "attempts": "Number of attempts",
+      "noLimit": "No limit",
+      "attemptsHelp": "After the last attempt students see the correct answer. Students who have already used that many attempts cannot send another answer.",
+      "hint": "Hint for students (optional)",
+      "hintHelp": "Up to 500 characters. Leave empty to remove the hint.",
+      "tooLong": "The hint is longer than 500 characters. Shorten it.",
+      "save": "Save hint and attempts",
+      "saveHint": "Save hint",
+      "attempt": "Attempt {{n}} of {{max}}",
+      "showHint": "Show hint"
+    },
     "editor": {
       "label": "Item",
       "skip": "Go to the item editor",

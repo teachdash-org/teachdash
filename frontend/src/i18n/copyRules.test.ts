@@ -63,6 +63,8 @@ test('[web-client/R15-S5] The Russian copy follows the typographic rules', () =>
   const withUnit = ruLeaves.filter(([, text]) => unit.test(text))
   expect(withUnit.map(([key]) => key).sort()).toEqual([
     'issuedLink.note',
+    'items.answering.hintHelp',
+    'items.answering.tooLong',
     'items.editor.titleErrors.TOO_LONG',
     'items.numeric.unitErrors.tooLong',
     'items.theory.errors.TOO_LONG',

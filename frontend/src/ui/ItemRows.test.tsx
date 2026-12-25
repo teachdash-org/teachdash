@@ -66,6 +66,8 @@ function item(id: string, type: string, payload: unknown): Item {
     position: 1,
     version: 1,
     teacherOnly: false,
+    hint: null,
+    maxAttempts: null,
     createdAt: '',
     updatedAt: '',
   }
@@ -102,6 +104,17 @@ function Harness() {
                   unsaved: false,
                   setTitle: () => undefined,
                   setPayload: () => undefined,
+                },
+                settings: {
+                  maxAttempts: null,
+                  hint: '',
+                  storedMaxAttempts: null,
+                  onMaxAttempts: () => undefined,
+                  onHint: () => undefined,
+                  saving: false,
+                  errors: {},
+                  limitRef: { current: null },
+                  hintRef: { current: null },
                 },
               }
             : { kind: 'prompt' }

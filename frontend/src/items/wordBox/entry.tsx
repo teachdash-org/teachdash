@@ -542,6 +542,7 @@ export const wordBoxEntry: ItemTypeEntry<
   (string | null)[]
 > = {
   code: WORD_BOX.code,
+  autoChecked: true,
   names: WORD_BOX.names,
   icon: WORD_BOX.icon,
   // No valid payload exists before a gap is written: the Editor starts from the draft.

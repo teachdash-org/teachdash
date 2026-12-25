@@ -1,0 +1,26 @@
+/* Under the type's view in the preview box: the attempt line, then "Show hint" or the hint. */
+.extras {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-inline);
+  padding-block-start: var(--space-block);
+}
+
+.attempt {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  line-height: var(--line-height-small);
+}
+
+/* The teacher's text as typed: its line breaks, and a long word wraps. */
+.hint {
+  align-self: stretch;
+  min-inline-size: 0;
+  margin: 0;
+  font-size: var(--text-reading);
+  line-height: var(--line-height-reading);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

@@ -486,6 +486,24 @@ test('[web-content-items/R22-S4] A typed answer stays local: no form, no Send, n
   ).toBe('')
 })
 
+test('[web-content-items/R32-S9] The lesson preview page shows no attempt line, no "Show hint" and no hint', async () => {
+  const settings = { maxAttempts: 3, hint: 'Look at the verb' }
+  backend({
+    [paths.items('p1')]: () => Response.json([{ ...theory, ...settings }]),
+    [paths.items('p2')]: () => Response.json([{ ...gap('i2'), ...settings }]),
+  })
+  open()
+
+  // both items are shown, so what is absent below is not only late
+  await screen.findByRole('textbox', { name: 'Gap 1' })
+  expect(screen.getByText('hello')).toBeTruthy()
+  expect(main().textContent).not.toContain('Attempt 1 of')
+  expect(main().textContent).not.toContain('Look at the verb')
+  expect(
+    screen.queryByRole('button', { name: en.items.answering.showHint }),
+  ).toBeNull()
+})
+
 test('[web-content-items/R22-S5] An empty lesson, an empty part and an untitled item', async () => {
   for (const language of ['en', 'ru'] as const) {
     const copy = language === 'en' ? en : ru

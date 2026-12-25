@@ -15,6 +15,7 @@ import {
   loginInUi,
   tabKey,
 } from './accounts'
+import { settingsStops } from './itemSettingsStops'
 import { expectTitleFocused, post } from './itemSetup'
 import { settle } from './layout'
 import {
@@ -606,23 +607,35 @@ test('[web-item-link/R3-S9] The item is filled, saved and opened by keyboard alo
   await expect(page).toHaveURL(/\?item=(?!new)/)
   await expect(footerNote(page, en.items.editor.note.saved)).toBeVisible()
 
-  // when the teacher tabs on, then the preview's link is reached after the footer
+  // when the teacher tabs on, then the preview's link is reached after the footer and the
+  // hint field and its button (web-content-items R25)
+  const [hintField, hintSave] = settingsStops(pane(page), {
+    autoChecked: false,
+  })
+  const focused = (stop: Locator) =>
+    stop.evaluate((el) => el === document.activeElement)
   const link = previewBox(page).getByRole('link', {
     name: opens('Dictionary'),
   })
   await expect(link).toBeVisible()
-  const visited: boolean[] = []
+  const visited: string[] = []
   for (let step = 0; step < 20; step++) {
     await page.keyboard.press(tab)
-    if (await link.evaluate((el) => el === document.activeElement)) break
-    visited.push(
-      await page.evaluate(
-        () => document.activeElement?.closest('footer') !== null,
-      ),
+    if (await focused(link)) break
+    const inFooter = await page.evaluate(
+      () => document.activeElement?.closest('footer') !== null,
     )
+    if (inFooter) visited.push('footer')
+    else if (await focused(hintField)) visited.push('hint')
+    else if (await focused(hintSave)) visited.push('save hint')
+    else visited.push('other')
   }
   await expect(link).toBeFocused()
-  expect(visited.at(-1), 'the stop before the link is in the footer').toBe(true)
+  expect(visited.slice(-3), 'the stops before the link').toEqual([
+    'footer',
+    'hint',
+    'save hint',
+  ])
 
   // with a visible focus ring
   await expect(link).toHaveCSS('outline-style', 'solid')

@@ -675,6 +675,7 @@ export const reorderEntry: ItemTypeEntry<
   Answer
 > = {
   code: REORDER.code,
+  autoChecked: true,
   names: REORDER.names,
   icon: REORDER.icon,
   // No valid payload exists before two units are written: the Editor starts from the draft.

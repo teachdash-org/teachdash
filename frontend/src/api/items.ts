@@ -13,6 +13,9 @@ export type Item = {
   updatedAt: string
   // Hidden from students (items R8).
   teacherOnly: boolean
+  // The teacher's hint and limit of attempts (items R12, R13); null is none.
+  hint: string | null
+  maxAttempts: number | null
 }
 
 function toItem(raw: unknown): Item {
@@ -35,6 +38,11 @@ function toItem(raw: unknown): Item {
     createdAt: typeof item.createdAt === 'string' ? item.createdAt : '',
     updatedAt: typeof item.updatedAt === 'string' ? item.updatedAt : '',
     teacherOnly: item.teacherOnly === true,
+    hint: typeof item.hint === 'string' ? item.hint : null,
+    maxAttempts:
+      typeof item.maxAttempts === 'number' && Number.isInteger(item.maxAttempts)
+        ? item.maxAttempts
+        : null,
   }
 }
 
@@ -179,6 +187,40 @@ export async function setItemTeacherOnly(
   const response = await apiRequest(
     `${itemPath(courseId, lessonId, partId, itemId)}/teacher-only`,
     { method: teacherOnly ? 'PUT' : 'DELETE' },
+  )
+  return toItem(await response.json())
+}
+
+// Sets the hint of an item, or removes it with `null` (items R13). The answer is the whole
+// item at its unchanged `version`.
+export async function setItemHint(
+  courseId: string,
+  lessonId: string,
+  partId: string,
+  itemId: string,
+  text: string | null,
+): Promise<Item> {
+  const response = await apiRequest(
+    `${itemPath(courseId, lessonId, partId, itemId)}/hint`,
+    text === null ? { method: 'DELETE' } : { method: 'PUT', body: { text } },
+  )
+  return toItem(await response.json())
+}
+
+// Sets the number of attempts of an item, or removes the limit with `null` (items R12). The
+// answer is the whole item at its unchanged `version`.
+export async function setItemAttempts(
+  courseId: string,
+  lessonId: string,
+  partId: string,
+  itemId: string,
+  maxAttempts: number | null,
+): Promise<Item> {
+  const response = await apiRequest(
+    `${itemPath(courseId, lessonId, partId, itemId)}/attempts`,
+    maxAttempts === null
+      ? { method: 'DELETE' }
+      : { method: 'PUT', body: { maxAttempts } },
   )
   return toItem(await response.json())
 }

@@ -516,6 +516,7 @@ const TEST = catalogueRowOf('test')
 
 export const testEntry: ItemTypeEntry<TestPayload, TestContent, TestAnswer> = {
   code: TEST.code,
+  autoChecked: true,
   names: TEST.names,
   icon: TEST.icon,
   // No valid payload exists before a question is written: the Editor starts from the draft.

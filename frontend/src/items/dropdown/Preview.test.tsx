@@ -12,6 +12,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import '../../i18n'
 import { App } from '../../App'
 import en from '../../i18n/en.json'
+import ru from '../../i18n/ru.json'
 import { setWide } from '../../test-viewport'
 import { ITEM_TYPES, ItemTypesContext } from '../registry'
 
@@ -113,8 +114,15 @@ const textArea = () =>
   }) as HTMLTextAreaElement
 const type = (value: string) =>
   fireEvent.change(textArea(), { target: { value } })
+// The box of "How students see it": the pane also holds the select of the attempts.
+const previewBox = () =>
+  within(pane()).getByRole('heading', {
+    name: new RegExp(
+      `^(${en.items.editor.preview.heading}|${ru.items.editor.preview.heading})$`,
+    ),
+  }).parentElement!.nextElementSibling as HTMLElement
 const selects = () =>
-  within(pane()).queryAllByRole('combobox') as HTMLSelectElement[]
+  within(previewBox()).queryAllByRole('combobox') as HTMLSelectElement[]
 const select = (n: number) =>
   within(pane()).getByRole('combobox', {
     name: `Gap ${n}`,

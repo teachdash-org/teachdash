@@ -574,6 +574,7 @@ export const matchingEntry: ItemTypeEntry<
   Answer
 > = {
   code: MATCHING.code,
+  autoChecked: true,
   names: MATCHING.names,
   icon: MATCHING.icon,
   // No valid payload exists before two pairs are written: the Editor starts from the draft.

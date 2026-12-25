@@ -506,3 +506,21 @@ test.each([
     })
   },
 )
+
+test('[web-content-items/R25-S1] exactly the types checked automatically are flagged', () => {
+  const flagged = ITEM_TYPES.filter((entry) => entry.autoChecked).map(
+    (entry) => entry.code,
+  )
+  expect(flagged.sort()).toEqual([
+    'dropdown',
+    'gap-fill',
+    'gap-fill-word-box',
+    'label-pictures',
+    'matching',
+    'numeric',
+    'reorder',
+    'sort',
+    'test',
+    'true-false',
+  ])
+})

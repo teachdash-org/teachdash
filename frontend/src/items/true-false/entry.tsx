@@ -429,6 +429,7 @@ export const trueFalseEntry: ItemTypeEntry<
   (string | null)[]
 > = {
   code: TRUE_FALSE.code,
+  autoChecked: true,
   names: TRUE_FALSE.names,
   icon: TRUE_FALSE.icon,
   // No valid payload exists before a statement is written: the Editor starts from the draft.

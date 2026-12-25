@@ -492,6 +492,11 @@ test.each([
       button(t.matching.add),
       button(t.editor.save),
       button(t.editor.discard),
+      within(pane()).getByRole('combobox', {
+        name: t.answering.attempts,
+      }),
+      within(pane()).getByRole('textbox', { name: t.answering.hint }),
+      button(t.answering.save),
       ...within(view(t.matching.view.itemsHeading)).getAllByRole('button'),
       ...within(view(t.matching.view.matchesHeading)).getAllByRole('button'),
     ]

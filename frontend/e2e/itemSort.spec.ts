@@ -8,6 +8,7 @@ import {
 import en from '../src/i18n/en.json' with { type: 'json' }
 import ru from '../src/i18n/ru.json' with { type: 'json' }
 import { chooseLanguage, createTeacherAndLoginInUi, tabKey } from './accounts'
+import { settingsStops } from './itemSettingsStops'
 import { expectTitleFocused, post } from './itemSetup'
 import { settle } from './layout'
 import { lessonUrl, seedStudent } from './studentSetup'
@@ -2269,7 +2270,12 @@ test("[web-item-sort/R3-S13] The keys are the browser's: Enter and Space on a bu
     .last()
     .focus()
 
-  // when Tab is pressed, then Enter on the first word, then Tab to "Put here: Animals" and Enter
+  // when Tab is pressed past the settings (web-content-items R25), then Enter on the first
+  // word, then Tab to "Put here: Animals" and Enter
+  for (const stop of settingsStops(pane(page), { autoChecked: true })) {
+    await key('Tab')
+    await expect(stop).toBeFocused()
+  }
   await key('Tab')
   await expect(word(bank[0])).toBeFocused()
   await key('Enter')

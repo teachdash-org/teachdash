@@ -8,6 +8,7 @@ import {
 import en from '../src/i18n/en.json' with { type: 'json' }
 import ru from '../src/i18n/ru.json' with { type: 'json' }
 import { chooseLanguage, createTeacherAndLoginInUi, tabKey } from './accounts'
+import { settingsStops } from './itemSettingsStops'
 import { baselineOffset, expectLinesApart, tokenPx } from './inline'
 import { expectTitleFocused, post } from './itemSetup'
 import { settle } from './layout'
@@ -1063,8 +1064,15 @@ test('[web-item-dropdown/R3-S6] The Tab order and the native keys of the selects
   const gap1 = pane(page).getByRole('combobox', { name: 'Gap 1', exact: true })
   const gap2 = pane(page).getByRole('combobox', { name: 'Gap 2', exact: true })
 
-  // then the order is the text area, Save, Discard, Gap 1, Gap 2
-  for (const next of [textArea(page), saveButton(page), discard, gap1, gap2]) {
+  // then the order is the text area, Save, Discard, the settings, Gap 1, Gap 2
+  for (const next of [
+    textArea(page),
+    saveButton(page),
+    discard,
+    ...settingsStops(pane(page), { autoChecked: true }),
+    gap1,
+    gap2,
+  ]) {
     await page.keyboard.press(tab)
     await expect(next).toBeFocused()
   }

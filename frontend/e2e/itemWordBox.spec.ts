@@ -8,6 +8,7 @@ import {
 import en from '../src/i18n/en.json' with { type: 'json' }
 import ru from '../src/i18n/ru.json' with { type: 'json' }
 import { chooseLanguage, createTeacherAndLoginInUi, tabKey } from './accounts'
+import { settingsStops } from './itemSettingsStops'
 import { expectTitleFocused, post } from './itemSetup'
 import { settle } from './layout'
 import { lessonUrl, seedStudent } from './studentSetup'
@@ -1943,7 +1944,15 @@ for (const lang of ['en', 'ru'] as const) {
     ).toBe(true)
     await expect(statusOf(view)).toHaveCount(1)
 
-    // when Tab is pressed until "Gap 1, empty", the gaps are enabled Tab stops after the words
+    // when Tab is pressed until "Gap 1, empty", past the settings (web-content-items R25),
+    // the gaps are enabled Tab stops after the words
+    for (const stop of settingsStops(pane(page, lang), {
+      autoChecked: true,
+      lang,
+    })) {
+      await key('Tab')
+      await expect(stop).toBeFocused()
+    }
     await key('Tab')
     for (const [index, each] of words.entries()) {
       await expect(wordsOf(view).nth(index), each).toBeFocused()
@@ -2017,8 +2026,13 @@ test("[web-item-word-box/R3-S12] The keys are the browser's: Enter and Space on 
     for (let each = 0; each < times; each++) await page.keyboard.press(press)
   }
 
-  // when Tab is pressed, then Enter on the first word, the first Tab from the last footer
-  // control reaches the first word and Enter picks it
+  // when Tab is pressed, then Enter on the first word: from the last footer control the Tab
+  // goes through the settings (web-content-items R25) to the first word and Enter picks it
+  const settings = settingsStops(pane(page, 'en'), { autoChecked: true })
+  for (const stop of settings) {
+    await key('Tab')
+    await expect(stop).toBeFocused()
+  }
   await key('Tab')
   await expect(word(0)).toBeFocused()
   await key('Enter')
@@ -2049,11 +2063,20 @@ test("[web-item-word-box/R3-S12] The keys are the browser's: Enter and Space on 
   await key('Space')
   await expect(gap(1)).toHaveAccessibleName(gapName('en', 2, words[1]))
   await expect(word(2)).toBeFocused()
-  // then Shift+Tab skips the used words and reaches the last footer control
+  // then Shift+Tab skips the used words, goes back through the settings and reaches the last
+  // footer control
+  for (const stop of [...settings].reverse()) {
+    await key('Shift+Tab')
+    await expect(stop).toBeFocused()
+  }
   await key('Shift+Tab')
   await expect(footer).toBeFocused()
-  // and Tab twice reaches the third word and the filled "Gap 1", and Space on it empties it
-  // with focus staying on the gap
+  // and Tab, after the settings, twice reaches the third word and the filled "Gap 1", and
+  // Space on it empties it with focus staying on the gap
+  for (const stop of settings) {
+    await key('Tab')
+    await expect(stop).toBeFocused()
+  }
   await key('Tab')
   await expect(word(2)).toBeFocused()
   await key('Tab')
