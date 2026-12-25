@@ -1414,15 +1414,29 @@ export function AdminTeachersPage() {
 
   // The new notice's "Wrong address?" takes the focus of the dialog that made it, once, when it
   // is enabled (the corrected row's request is still ending when the notice first appears).
+  // Where focus rested when the box appeared (the dialog's cleanup has moved it) is remembered;
+  // focus the admin moved elsewhere before the button is enabled is not taken.
   const focusCorrect = shownLink?.focusCorrect
   const focusBox = shownLink?.box
   const rowBusy = Object.keys(busyActions).length > 0
+  const correctRest = useRef<{ box: number; at: Element | null }>(undefined)
   useEffect(() => {
-    const button = correctButton.current
-    if (!focusCorrect || focusBox === undefined || !button || button.disabled) {
+    if (!focusCorrect || focusBox === undefined) {
       return
     }
-    button.focus()
+    if (correctRest.current?.box !== focusBox) {
+      correctRest.current = { box: focusBox, at: document.activeElement }
+    }
+    const button = correctButton.current
+    if (!button || button.disabled) {
+      return
+    }
+    if (
+      document.activeElement === correctRest.current.at ||
+      focusUnmoved(button)
+    ) {
+      button.focus()
+    }
     const spent = (current: PlacedLink | undefined) =>
       current && current.box === focusBox
         ? { ...current, focusCorrect: undefined }

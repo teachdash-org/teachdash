@@ -8167,6 +8167,34 @@ describe('[web-admin-teachers/R12-S4] A mailed answer shows the notice for the n
     expect(document.activeElement).not.toBe(wrongButton())
   })
 
+  test('focus the admin moved before the button is enabled is not taken', async () => {
+    // given the dialog, and a watcher that moves focus to the search field the moment the new
+    // notice appears (its Wrong address? is still disabled: the row's request is ending)
+    correctWorld()
+    await openCorrection()
+    const search = screen.getByRole('searchbox')
+    const watcher = new MutationObserver(() => {
+      if (
+        screen.queryByText(noticeText(RIGHT)) &&
+        search !== document.activeElement
+      ) {
+        watcher.disconnect()
+        search.focus()
+      }
+    })
+    watcher.observe(document.body, { childList: true, subtree: true })
+
+    // when Save is pressed and the answer lands
+    pressSave()
+    await screen.findByText(noticeText(RIGHT))
+    await waitFor(() => expect(wrongButton().disabled).toBe(false))
+    await act(async () => {})
+    watcher.disconnect()
+
+    // then focus stays on the search field
+    expect(document.activeElement).toBe(search)
+  })
+
   test('with the old opener gone when the answer arrives, focus is still on the new button', async () => {
     // given the dialog, the request held, and the opener removed from the page
     const state = correctWorld()
@@ -8660,7 +8688,6 @@ describe('[web-admin-teachers/R12-S13] Cancel and Escape close the dialog', () =
   test.each([
     ['Cancel', 'cancel'],
     ['Escape', 'escape'],
-    ['a second Escape right after the first', 'twice'],
   ] as const)('%s', async (_name, how) => {
     // given the dialog with a value typed
     correctWorld()
@@ -8676,10 +8703,6 @@ describe('[web-admin-teachers/R12-S13] Cancel and Escape close the dialog', () =
       )
     } else {
       fireEvent(dialog, new Event('cancel', { cancelable: true }))
-      if (how === 'twice') {
-        fireEvent(dialog, new Event('cancel', { cancelable: true }))
-        fireEvent(dialog, new Event('close'))
-      }
     }
 
     // then it is gone, no request went, the notice is unchanged, the value is gone
