@@ -107,6 +107,14 @@ async function tabTo(page: Page, key: string, control: Locator) {
   await expect(control).toBeFocused()
 }
 
+// Not "End": on macOS it scrolls a scrollable page and leaves the caret where it is.
+async function caretToEnd(field: Locator) {
+  await field.focus()
+  await field.evaluate((el: HTMLInputElement | HTMLTextAreaElement) =>
+    el.setSelectionRange(el.value.length, el.value.length),
+  )
+}
+
 test.beforeEach(async ({ page, playwright, baseURL }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-chromium')
   await createTeacherAndLoginInUi(page, playwright, baseURL, 'Anna')
@@ -5490,7 +5498,7 @@ test('[web-content-items/R7-S12] Enter in the Title field submits the editor for
     },
   })
   const form = formOf(page)
-  await form.title.press('End')
+  await caretToEnd(form.title)
   await page.keyboard.type('!')
   await expect(form.note).toHaveText(en.items.editor.note.unsaved)
   const writes = trackWrites(page)
@@ -5739,7 +5747,7 @@ test('[web-content-items/R8-S6] Text typed while a Save runs stays unsaved after
   await expect(form.save).toHaveAttribute('aria-busy', 'true')
   await expect(form.discard).toBeDisabled()
   // and the teacher types "?" at the end of the text while it is held
-  await form.text.press('End')
+  await caretToEnd(form.text)
   await page.keyboard.type('?')
   await expect(form.text).toHaveValue('Hello!?')
   await expect(form.discard).toBeDisabled()
@@ -6712,7 +6720,7 @@ test('[web-content-items/R8-S17] "Load saved version" asks "Discard changes?" fi
 
   // when the teacher types more, presses "Load saved version" again and activates "Discard
   // changes"
-  await form.text.press('End')
+  await caretToEnd(form.text)
   await page.keyboard.type('?')
   await expect(form.text).toHaveValue('Hello!?')
   await conflict.load.click()
@@ -6936,7 +6944,7 @@ test('[web-content-items/R8-S19] A Save answered 404 shows the gone banner with 
     // and the fields stay editable and the note reads "Unsaved changes"
     await expect(form.title, run).toBeEditable()
     await expect(form.text, run).toBeEditable()
-    await form.text.press('End')
+    await caretToEnd(form.text)
     await page.keyboard.type('?')
     await expect(form.text, run).toHaveValue('Hello!?')
     await expect(footerNote(page), run).toHaveText(
@@ -8094,8 +8102,7 @@ test('[web-content-items/R8-S30] The preview follows the typing about 300 ms aft
       exact: true,
     })
     await expect(previewOf(page)).toHaveText('Hello')
-    await text.focus()
-    await text.press('End')
+    await caretToEnd(text)
     return { text, bundle, editor }
   }
   const { text } = await open()
