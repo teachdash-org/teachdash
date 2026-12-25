@@ -25,7 +25,11 @@ Unattended run (orchestrator mode).
 - **D10** Delta shape: MODIFIED `web-content-structure` R9 (reveal scenarios, ids kept; new ids from R9-S45); one ADDED requirement for the tree's spacing and rows (R27 is free on main, 31a7b67d0). R11, R19 and R21 are changed only if a sentence there becomes false. No delta to `web-content-items` (open PR #1047 changes it).
 - **D11** `.agents/design/` is not edited in this run (it asks for permission). The new text for `design-code.md` goes to the PR block "Decisions to check".
 
-- **D12** Scroll compensation also stays for a press on a head button ("Rename", "Delete", "Up", "Down") that changes the part of the last action, because the status banner above the list may go in the same commit: today's behaviour, the smallest change. Only the measurement on a focus change goes (and it stays too where a phone picker closing on Tab-out is held by it today).
+- **D12** Scroll compensation also stays for a press on a head button ("Rename", "Delete", "Up", "Down") that changes the part of the last action, because the status banner above the list may go in the same commit: today's behaviour, the smallest change. Only the measurement on a focus change goes (a phone picker closing on Tab-out is not held by it today, so it goes at every width: D15).
+- **D13** The tree's name-and-count row is done in CSS alone: the lesson `li` is a grid, `.row` is `display: contents`, the link spans the name and count rows by `subgrid`, and the count lies over it with `pointer-events: none`. The `div.lesson` wrapper of design.md decision 5 broke 19 unit tests (R9-S8, R17, R21) that the spec keeps unchanged; look and behaviour are the same, `LessonTree.tsx` is unchanged, and it is the easiest to undo. It needs `subgrid` (Chrome 117, Safari 16, Firefox 71) and `:has` (Chrome 105, Safari 15.4, Firefox 121).
+- **D14** The clause of R27-S4 "while the parts are loading" has no test: the current lesson's parts are never shown as loading, because the lessons and the parts arrive together. The loading note is the same element and CSS as the "no parts" note, which is tested. The spec text stays (approved). The loading crop of shot 10 is unreachable.
+- **D15** Task 1.2 result: in phone Chromium and WebKit the focus measurement did not hold the next control when the picker closes on Tab-out, so it is removed at every width.
+- **D16** An existing test helper outside the names in tasks.md changed: `headButton` in `PartDialogs.test.tsx` returns null for a button of a hidden head, because hidden buttons now exist. The R9-S34 to S36 assertions check the same as before.
 
 ## Research
 
@@ -52,7 +56,7 @@ R11, R19 and R21 were checked and stay true. `web-content-items` and `web-homewo
 
 ## Impact
 
-- `frontend/src/ui/useRevealedParts.ts`, `PartOutline.tsx` and `.module.css`, `LessonTree.tsx` and `.module.css`, `pages/LessonPage.tsx`, and their tests. No backend, API, migration, dependency, token or copy change.
+- `frontend/src/ui/useRevealedParts.ts`, `PartOutline.tsx` and `.module.css`, `LessonTree.module.css` (`LessonTree.tsx` is unchanged, D13), `pages/LessonPage.tsx`, and their tests (also the `headButton` helper of `PartDialogs.test.tsx`, D16). No backend, API, migration, dependency, token or copy change.
 
 ## Out of Scope
 

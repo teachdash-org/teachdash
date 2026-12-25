@@ -49,7 +49,7 @@ Event order the rule has to survive:
 
 - **Goes:** the measurement on a focus change (`onFocus` and `onBlur` holding a position through `change`, and `change`'s `held` argument), and focus and width in the effect's key. No action line changes height, so a reveal has nothing to compensate.
 - **Stays, for a head button (D12):** `markAction` still measures the focused element. "Rename", "Delete", "Up" and "Down" also clear the status banner above the list in the same commit, so the pressed button is held in place, as today. The effect is keyed on the selected item id (a new parameter of the hook) and on the action part A, so it runs when A changes; a press on the part that is already A is not held, as today. Where a mouse press gives the button no focus (Safari), no element in the parts is focused and nothing is held, as today.
-- **The phone picker.** Below 64rem the picker panel is inline, so closing it on Tab-out moves what follows up. By the code the focus measurement does not hold it: the picker closes in its blur handler, and React commits that update before the focus event of the next control, so the measurement already sees the new position. This is not proven in a browser: task 1.2 checks it on the current code first, and if the next control is held today, the focus measurement stays below 64rem, and there F stays in the effect's key too, or nothing would scroll.
+- **The phone picker.** Below 64rem the picker panel is inline, so closing it on Tab-out moves what follows up. The focus measurement did not hold it (D15): task 1.2 checked the code before this change in phone Chromium and WebKit, Tab from the last picker entry to the next part's "Delete", with `window.scrollBy` real and stubbed; it was never called and the positions were the same. By the code, the picker closes in its blur handler and React commits that update before the focus event of the next control, so the measurement already saw the new position. The measurement is removed at every width and F is not in the effect's key.
 - **Stays, for choosing a row:** `holdPosition(row)`, called by `selectItem`. Choosing a row removes an untouched draft of an earlier part in the same commit, which would move the chosen row up by one row (R9-S49). The effect runs once for that change, keeps the 500 ms staleness check, scrolls by the measured shift and drops the anchor.
 - Replacing a draft through the picker was not compensated (its entry leaves the page in the same commit) and stays as it is.
 
@@ -59,28 +59,34 @@ Event order the rule has to survive:
 
 - Testing Library's role queries leave out `aria-hidden` subtrees, so the existing "no button" assertions keep their meaning.
 - A unit test also asserts that the hidden buttons exist (`queryByRole(..., { hidden: true })`) and that the same attribute, which the stylesheet keys on, is set.
+- A query with `hidden: true` now finds them: the `headButton` helper of `PartDialogs.test.tsx` returns null for a button of a hidden head, so R9-S34 to S36 check the same as before (D16).
 - Tab order, pressability, kept height and position need real CSS and are asserted in Playwright. A jsdom Tab walk (`userEvent.tab`, `querySelectorAll('button')`) does not see hidden-ness and must not be used to assert it.
 
 Rejected: `test.css.include` for the module (a config change whose jsdom effect is unproven); asserting a class name (proves no behaviour); `inert` (ignored by jsdom queries).
 
-### 5. The tree's DOM and CSS (D3)
+### 5. The tree's DOM and CSS (D3, D13)
+
+The markup is unchanged (`LessonTree.tsx` is not edited); `LessonTree.module.css` lays it out:
 
 ```
-div.row
-  button.chevron
-  div.lesson            position: relative; flex: 1; min-inline-size: 0; column
-    a.lessonLink        ::after { position: absolute; inset: 0 }
-    p.counts            only with both counts
-div.parts
+li.item              grid: var(--row-action-size) minmax(0, 1fr)
+  div.row            display: contents
+    button.chevron   column 1, rows 1-2, at the start
+    a.lessonLink     column 2, grid-template-rows: subgrid; rows 1-2 with a count, else row 1
+  p.counts           column 2, row 2, over the link; only with both counts
+  div.parts          all columns, row 3
 ```
 
-- `.lessonLink` gets `padding-block: max(var(--space-adjacent), calc((var(--row-action-size) - 1lh) / 2))` and keeps its minimum height. A one-line link stays `--row-action-size` high, the name's first line is centred on the chevron, and the gap to the count is the same for any number of lines.
-- The link's `::after` covers name and count, so a press on either follows the link. `position: relative` goes on the wrapper only: on the `li` it would cover the chevron and the part links.
-- `.counts` padding becomes `--space-adjacent` on both inline sides (it no longer adds the chevron's width) and keeps its bottom padding.
+- The link spans the name's and the count's rows (`.row:has(+ .counts) > .lessonLink`). `.counts` lies over it with `pointer-events: none`, so a press on name or count follows the link, and hover, focus and press take one box. The chevron and the part links are outside that box.
+- `.lessonLink` gets `padding-block: max(var(--space-adjacent), calc((var(--row-action-size) - var(--text-base) * var(--line-height)) / 2))` and keeps its minimum height. A one-line link without a count stays `--row-action-size` high, and the name's first line is centred on the chevron.
+- `.counts` takes the same value as its `padding-block-start`, so the gap from name to count is the same for any number of lines. Its `padding-inline` is `--space-adjacent` on both sides and it keeps its bottom padding.
 - `.current` gets `padding-block: var(--space-adjacent)`. The guide line is the border of `.parts`, so it ends with the last part, above that padding.
-- `.counts + .parts` stops matching once the count moves into the wrapper. It is replaced by a class that the component puts on `.parts` when the row has a count line, with the same `margin-block-start: var(--space-inline)`.
-- Hover: `.lesson:hover` takes the `--color-surface-sunken` fill and `--radius`, under `@media (hover: hover)`; `.lessonLink:hover` leaves the shared rule. (A fill on `::after` would paint over the text.)
-- Focus: `.lessonLink:focus-visible::after` draws the outline (`--border-width-strong`, `--color-focus-ring`, offset `calc(-1 * var(--border-width-strong))`, `--radius`), and the link's own `outline-color` is `transparent`. Forced colours draws a transparent outline, so a ring stays there. No `outline: none`.
+- `.counts + .parts` keeps matching and keeps its `margin-block-start: var(--space-inline)`.
+- Hover: `.lessonLink:hover` stays in the shared rule (`--color-surface-sunken`, under `@media (hover: hover)`); the link is the whole box.
+- Focus: the link's own `:focus-visible` outline, inset by `calc(-1 * var(--border-width-strong))`, goes round name and count. No `outline: none`.
+- Browser needs: `subgrid` (Chrome 117, Safari 16, Firefox 71) and `:has` (Chrome 105, Safari 15.4, Firefox 121).
+
+Rejected: a `div.lesson` wrapper around link and count, with the link's `::after` covering both, a class on `.parts` in place of `.counts + .parts` and the ring drawn on `::after`. It changes the lesson's markup and broke 19 unit tests (R9-S8, R17, R21) that stay unchanged; look and behaviour are the same, and the CSS-only layout is easier to undo.
 
 ## Rejected options for the part head
 
@@ -93,7 +99,7 @@ div.parts
 - A mouse user sees a blank gap under each unrevealed part name: accepted with D1.
 - Safari drops focus to the page on an ignored press (D8). This is the browser's click behaviour and is unchanged by this change; R9-S47 records it.
 - A press whose `pointerup` never reaches the window stays held until the next primary press.
-- Forced colours shows the link's own outline as well as the row's.
+- The tree row needs `subgrid` and `:has` (decision 5, D13); a browser below those versions lays the row out wrongly. Playwright runs the tree in Chromium only, so Safari and Firefox are a live check.
 - A long MODIFIED R9 can lose a scenario at archive: all 44 ids are restated and six are new.
 - With a mouse in Safari, a press on a head button that removes the status banner moves the rows up by the banner's height: nothing is focused, so nothing is held (D12), as today.
 - The titles of R9-S30, S31 and S38 still speak of lines that go or appear and of a clamped compensation, while their Then clauses say nothing moves. OpenSpec refuses a new title inside MODIFIED: `validate --strict` and `archive` fail with `MODIFIED "R9 The lesson page and the lesson tree" omits scenario(s) the current spec still has`, and `archive` with `current spec contains scenario(s) not present in the modified block`. An earlier change (`2026-12-23-ui-item-free-text-answer`) retitled scenarios in `openspec/specs/` after the sync; that is not part of this change.
@@ -144,7 +150,7 @@ Lesson page, lesson tree (pane from 80rem, drawer 64-80rem; absent below)
 
 - Hierarchy: current lesson (white tab, 600) first; lesson names; counts and parts muted `--text-small`.
 - Layout: row = chevron (`--row-action-size`) + column {link, count}; count starts where the name starts.
-- Link padding-block `max(var(--space-adjacent), calc((var(--row-action-size) - 1lh) / 2))`; count keeps `padding-block-end: var(--space-adjacent)`; current block `padding-block: var(--space-adjacent)`.
+- Link padding-block `max(var(--space-adjacent), calc((var(--row-action-size) - var(--text-base) * var(--line-height)) / 2))`, the same above the count; count keeps `padding-block-end: var(--space-adjacent)`; current block `padding-block: var(--space-adjacent)`.
 - Guide line ends at the last part; the block's padding sits below it. Gap `--space-inline` between count and part list stays.
 - States: hover `--color-surface-sunken` over name and count (hover devices only), radius `--radius`; focus ring inset over the same box; chevron keeps its own hover and ring. No count: the row is the name alone. Loading, error, empty unchanged.
 - Tokens: none new. Density: rows unchanged for one line; wrapped names gain about 9px (mouse).
@@ -165,6 +171,7 @@ Lesson page, part head (builder outline)
 - Same route, teacher, `ru` and `en`, 360px: part head actions wrap without horizontal scroll; phone width, not shot (unchanged behaviour).
 - Same route, 1280px with a touch pointer or emulation: 44px chevron against the first line, name-to-count gap; not the shot pointer.
 - Same route, forced colours, focus on a lesson row: ring visible around name and count.
+- Same route, teacher, `en`, 1280px, macOS Safari and Firefox, a lesson row with a count: hover fills name and count as one box, the keyboard focus ring goes round both, and a click on the count opens the lesson; Playwright runs the tree in Chromium only.
 - Same route, teacher, `en`, 1280px, macOS Safari and Firefox, a part head shown only by keyboard focus (Tab into its first row; Safari needs Option+Tab unless Tab highlights every item): press "Rename" (the dialog opens, the head stays while the button is down), then from the same state press a row below (it is selected and nothing moves): Playwright runs neither desktop browser.
 
 ### Design rules in play
@@ -199,7 +206,7 @@ valid for this change only; on a conflict `design-code.md` wins
 6. Crop pair: the same part head and rows before and after one of its rows is selected (the rows keep their place).
 8. Crop before and after: a tree row without a count line, with a wrapped name (R27-S6).
 9. Crop before and after: the current lesson collapsed (R27-S5).
-10. Crops: inside the current lesson's block, the loading note, the failed alert and the empty note (R27-S4).
+10. Crops: inside the current lesson's block, the failed alert and the empty note (R27-S4). The loading crop is unreachable: the current lesson's parts are never shown as loading (D14).
 
 ## Text for design-code.md
 
