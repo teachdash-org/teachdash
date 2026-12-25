@@ -12,7 +12,7 @@ See proposal.md "Why". `ui/AnswerFrame.tsx` renders the entry's controlled `View
 
 ## Decisions
 
-Numbers are those of proposal.md "Clarifications" (1 to 15, 18 and 21 decided; 16, 17, 19 and 20 assumed).
+Numbers are those of proposal.md "Clarifications" (1 to 15, 18, 21 and 22 decided; 16, 17, 19 and 20 assumed).
 
 | # | Decision | Rejected | Undo |
 |---|---|---|---|

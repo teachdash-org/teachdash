@@ -37,6 +37,8 @@ Details left open by the brief, each the option easiest to undo (**assumed**):
 20. **assumed.** The mark icon at a legend (no pick, several answers) stands outside the rows, so like the legend text it is not dimmed.
 21. **Decided by the main agent** (spec critic round 1). The right-answer line of a test question stands where its message stands, between the options and "Clear choice"; `web-item-test` R5 is restated for it, with "Check" and "Checking…" where its text still said "Send" and "Sending…".
 
+22. **Scenario titles** (critic F11). Restated scenarios keep the titles of main, also where they still say "Send" or "row": `openspec validate --strict` matches a MODIFIED scenario by its whole title and refuses a new one as an omission, so archive would refuse it too. The steps under the titles use the current names.
+
 ## Research
 
 One angle, a frontend research (frontend-researcher-1, before #943 merged; numbers and claims re-checked against main): frontend only, no API, token or new copy. The View gets the checked answer, marks and right answers as one prop and marks a unit only while it holds the checked value; the frame stops drawing rows for flagged entries; `AnswerResult` stays for the teacher's page. Restating the six result requirements is needed, as their scenarios assert the rows.
