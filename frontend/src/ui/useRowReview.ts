@@ -1,6 +1,9 @@
 import { useRef, useState } from 'react'
 import { ApiError } from '../api/client'
-import type { ReRead } from '../pages/useStudentResults'
+
+// How a quiet re-read of the results ended. `failed`: the answers were not read and the old
+// ones stay; a failed list alone is the list section's own error, not this.
+export type ReRead = 'ok' | 'failed' | 'notFound'
 
 // What a row shows under its buttons when an action did not end well: a refusal or failure,
 // or answers that could not be read again (with "Try again", which only reads). `after` says
@@ -18,14 +21,18 @@ export type Outcome = 'saved' | 'unread' | 'other'
 // the row resolves to an element when focus is to go there.
 export function useRowReview({
   submittedAt,
+  answers,
   reread,
   expectGone,
 }: {
   // Of the answer shown: a change means the student sent a new one.
   submittedAt: string
+  // The answers as last read: a new value each time a read, of any row, is applied.
+  answers: unknown
   reread: () => Promise<ReRead>
-  // While set, a removal of this row is announced also without focus or a draft.
-  expectGone: (expected: boolean) => void
+  // A write found no answer: a removal of this row is announced also without focus or a
+  // draft, until a read that still holds it is applied.
+  expectGone: () => void
 }) {
   const running = useRef(false)
   const [busy, setBusy] = useState<'write' | 'retry' | null>(null)
@@ -47,6 +54,21 @@ export function useRowReview({
 
   // Every refusal and failure reads as the generic error (R7-S8, R7-S10).
   const failed: RowProblem = { kind: 'error' }
+
+  // What a "could not be reloaded" alert turns into once the answers are read.
+  const endReload = ({ after }: Extract<RowProblem, { kind: 'reload' }>) => {
+    // The row is still there after a 404: the answer of the write was an error after all.
+    setProblem(after === 'gone' ? failed : null)
+    if (after === 'saved') setSaved(true)
+  }
+
+  // A newer read ends the alert also when another row started it. The row's own "Try again"
+  // ends it below, with its focus move.
+  const [read, setRead] = useState(answers)
+  if (read !== answers) {
+    setRead(answers)
+    if (busy !== 'retry' && problem?.kind === 'reload') endReload(problem)
+  }
 
   const write = async (
     control: string,
@@ -71,12 +93,11 @@ export function useRowReview({
           setProblem({ kind: 'reload', after: 'changed', control })
         }
       } else if (status === 404) {
-        expectGone(true)
+        expectGone()
         const outcome = await reread()
         if (outcome === 'failed') {
           setProblem({ kind: 'reload', after: 'gone', control })
         } else if (outcome === 'ok') {
-          expectGone(false)
           setProblem(failed)
         }
       } else {
@@ -122,19 +143,13 @@ export function useRowReview({
     if (running.current || problem?.kind !== 'reload') return
     running.current = true
     setBusy('retry')
-    const { after, control } = problem
+    const reload = problem
+    const { after, control } = reload
     const outcome = await reread()
     running.current = false
     setBusy(null)
     if (outcome !== 'ok') return
-    if (after === 'gone') {
-      // The row is still there: the answer of the write was an error after all.
-      expectGone(false)
-      setProblem(failed)
-    } else {
-      setProblem(null)
-      setSaved(after === 'saved')
-    }
+    endReload(reload)
     setFocusRequest({ control: after === 'changed' ? 'heading' : control })
   }
 

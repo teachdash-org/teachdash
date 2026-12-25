@@ -27,6 +27,7 @@ import { AnswerResultItem } from '../ui/AnswerResultItem'
 import { AnswerReview } from '../ui/AnswerReview'
 import { FrameBanner } from '../ui/AppFrame'
 import { BackLink } from '../ui/BackLink'
+import { DiscardChangesDialog } from '../ui/DiscardChangesDialog'
 import { ErrorWithRetry } from '../ui/ErrorWithRetry'
 import { focusUnmoved } from '../ui/focusUnmoved'
 import { answerAnchor, itemHeading } from '../ui/itemHeading'
@@ -41,7 +42,6 @@ import { Text } from '../ui/Text'
 import { TextLink } from '../ui/TextLink'
 import { TitleBar } from '../ui/TitleBar'
 import { ToCheckList } from '../ui/ToCheckList'
-import { DiscardChangesDialog } from './ItemDialogs'
 import { ownLinkState } from './linkState'
 import { useStudentResults } from './useStudentResults'
 
@@ -115,8 +115,9 @@ function Results({
   // The rows on the page, and those whose write found no answer.
   const shown = useRef<string[]>([])
   const awaited = useRef(new Set<string>())
-  // An answer was removed under the teacher's hands; a count moves focus to the `h1`.
-  const [answerGone, setAnswerGone] = useState(false)
+  // Answers removed under the teacher's hands: the alert is inserted again for each, so that
+  // it is announced again. A second count moves focus to the `h1`.
+  const [answersGone, setAnswersGone] = useState(0)
   const [goneFocus, setGoneFocus] = useState(0)
 
   const beforeApply = useCallback((answers?: StudentResult[]) => {
@@ -126,7 +127,10 @@ function Results({
     }
     if (!answers) return
     for (const itemId of shown.current) {
-      if (answers.some((entry) => entry.itemId === itemId)) continue
+      if (answers.some((entry) => entry.itemId === itemId)) {
+        awaited.current.delete(itemId)
+        continue
+      }
       const row = document
         .getElementById(answerAnchor(itemId))
         ?.closest('section')
@@ -134,9 +138,11 @@ function Results({
       const expected = awaited.current.delete(itemId)
       // Nothing of the teacher's is lost with any other row: it goes without a message.
       if (!inRow && !expected && !drafts.current.has(itemId)) continue
-      setAnswerGone(true)
+      setAnswersGone((count) => count + 1)
       if (inRow || (expected && focusUnmoved(null))) {
         setGoneFocus((count) => count + 1)
+        // The `h1` and the alert are to be in view: the acted row is not kept in place.
+        held.current = null
       }
     }
   }, [])
@@ -145,7 +151,10 @@ function Results({
   const intro = useRef<HTMLDivElement>(null)
 
   useLayoutEffect(() => {
-    if (goneFocus > 0) title.current?.focus()
+    if (goneFocus === 0) return
+    title.current?.focus()
+    // WebKit may leave the window where it was after that focus: bring the heading into view.
+    title.current?.scrollIntoView?.({ block: 'nearest', behavior: 'instant' })
   }, [goneFocus])
 
   // The acted row keeps its place in the window when the list above it changes: the window
@@ -272,8 +281,8 @@ function Results({
       />
       <PageIntro ref={intro}>
         <FrameBanner />
-        {answerGone && results.page === 'ready' ? (
-          <StatusMessage tone="danger">
+        {answersGone > 0 && results.page === 'ready' ? (
+          <StatusMessage key={answersGone} tone="danger">
             {t('lessonResults.review.answerGone')}
           </StatusMessage>
         ) : null}
@@ -353,14 +362,12 @@ function Results({
                   onTakeBack={() =>
                     takeBackVerdict(courseId, studentId, lessonId, entry.itemId)
                   }
+                  answers={results.results}
                   reread={results.reread}
                   onAct={(anchor) => {
                     acted.current = anchor
                   }}
-                  expectGone={(expected) => {
-                    if (expected) awaited.current.add(entry.itemId)
-                    else awaited.current.delete(entry.itemId)
-                  }}
+                  expectGone={() => awaited.current.add(entry.itemId)}
                 />
               </AnswerResultItem>
             ))

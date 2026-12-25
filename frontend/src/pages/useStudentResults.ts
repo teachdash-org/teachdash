@@ -7,12 +7,9 @@ import {
   type StudentResult,
   type UncheckedAnswer,
 } from '../api/studentResults'
+import type { ReRead } from '../ui/useRowReview'
 
 type Page = 'loading' | 'failed' | 'notFound' | 'ready'
-
-// How a quiet re-read ended. `failed`: the answers were not read and the old ones stay; a
-// failed list alone is the section's own error, not this.
-export type ReRead = 'ok' | 'failed' | 'notFound'
 
 type State = {
   // The lesson this state belongs to; another key reads as loading again.

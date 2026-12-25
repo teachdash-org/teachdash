@@ -15,7 +15,8 @@ import ru from '../i18n/ru.json'
 import { ApiError, setUnauthorizedHandler } from '../api/client'
 import { itemDeleteImpact } from '../api/deleteImpact'
 import { deleteItem } from '../api/items'
-import { DeleteItemDialog, DiscardChangesDialog } from './ItemDialogs'
+import { DiscardChangesDialog } from '../ui/DiscardChangesDialog'
+import { DeleteItemDialog } from './ItemDialogs'
 
 // The delete dialog of an item on its own (jsdom has no real modal, so Escape is the
 // dialog's native "cancel" event, sent by hand). The page flow (removal, reload, focus) is

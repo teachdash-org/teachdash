@@ -492,6 +492,148 @@ test('[web-course-students/R9-S9] The list follows the verdicts and the acted ro
   await expect(entries).toHaveCount(0)
 })
 
+// Long answers, so that the page scrolls and each row can stand mid-window.
+async function threeLongAnswers({ page, playwright, baseURL }: Fixtures) {
+  // three long answers to seed: slow on a loaded machine
+  test.slow()
+  const seed = await seedStudent(
+    page,
+    playwright,
+    baseURL,
+    [
+      lessonOf('Greetings', [
+        freeText('First'),
+        freeText('Second'),
+        freeText('Third'),
+      ]),
+    ],
+    { studentName: 'Anna Smith' },
+  )
+  for (const id of seed.lessons[0].itemIds)
+    await putTextAnswer(page, seed, id, LONG_ANSWER)
+  await asTeacher(page, seed)
+  await openResults(page, seed, 0)
+  // the first load is over, so a route added now meets the re-reads only
+  await expect(itemHeading(page, 'Third')).toBeVisible()
+  return seed
+}
+
+const answersApi = (seed: Seeded) =>
+  `**/api/teacher/courses/${seed.courseId}/students/${seed.studentId}/lessons/${seed.lessons[0].id}/answers`
+
+test('[web-course-students/R7-S13] A row dropped with focus leaves the heading and the page alert in view', async ({
+  page,
+  playwright,
+  baseURL,
+}: Fixtures) => {
+  const seed = await threeLongAnswers({ page, playwright, baseURL })
+  const dropped = seed.lessons[0].itemIds[1]
+  let release!: () => void
+  const held = new Promise<void>((resolve) => (release = resolve))
+  let asked = false
+  // the re-read is held, and then answers without the second item
+  await page.route(answersApi(seed), async (route) => {
+    asked = true
+    await held
+    const response = await route.fetch()
+    const entries = (await response.json()) as { itemId: string }[]
+    await route.fulfill({
+      response,
+      json: entries.filter((entry) => entry.itemId !== dropped),
+    })
+  })
+
+  const action = (title: string) =>
+    page.getByRole('button', { name: `Mark correct: ${title}`, exact: true })
+  await action('Third').evaluate((el) =>
+    el.scrollIntoView({ block: 'center', behavior: 'instant' }),
+  )
+  await action('Third').click()
+  await expect.poll(() => asked).toBe(true)
+  await action('Second').evaluate((el: HTMLElement) =>
+    el.focus({ preventScroll: true }),
+  )
+  await expect(h1(page)).not.toBeInViewport()
+  release()
+
+  const alert = page.getByRole('alert')
+  await expect(alert).toHaveText(en.lessonResults.review.answerGone)
+  await expect(h1(page)).toBeFocused()
+  await settle(page)
+  await expect(h1(page)).toBeInViewport({ ratio: 1 })
+  await expect(alert).toBeInViewport({ ratio: 1 })
+})
+
+test('[web-course-students/R8-S3] The status line stands below the comment block and the pressed button does not move', async ({
+  page,
+  playwright,
+  baseURL,
+}: Fixtures) => {
+  await threeLongAnswers({ page, playwright, baseURL })
+  const row = page.locator('main section', { has: itemHeading(page, 'Second') })
+  const button = (name: string) =>
+    page.getByRole('button', { name: `${name}: Second`, exact: true })
+  const status = row.getByRole('status')
+  let release!: () => void
+  const held = new Promise<void>((resolve) => (release = resolve))
+  await page.route('**/answer/comment', async (route) => {
+    await held
+    await route.continue()
+  })
+
+  await button('Add comment').click()
+  await page
+    .getByRole('textbox', { name: 'Comment: Second', exact: true })
+    .fill('Nearly.')
+  await button('Save').evaluate((el) =>
+    el.scrollIntoView({ block: 'center', behavior: 'instant' }),
+  )
+  await settle(page)
+  const box = async (of: Locator) => (await of.boundingBox())!
+  const before = await box(button('Save'))
+  await button('Save').click()
+  await expect(status).toHaveText(en.lessonResults.review.saving)
+  await settle(page)
+  const during = await box(button('Save'))
+  expect(during.y, 'the pressed button').toBe(before.y)
+  expect((await box(status)).y).toBeGreaterThanOrEqual(during.y + during.height)
+
+  release()
+  await expect(status).toHaveText(en.lessonResults.review.saved)
+  const edit = await box(button('Edit comment'))
+  expect((await box(status)).y).toBeGreaterThanOrEqual(edit.y + edit.height)
+
+  // after a verdict it stands under the verdict buttons, above the comment block
+  await button('Mark correct').click()
+  await expect(status).toHaveText(en.lessonResults.review.saved)
+  await expect(button('Take back verdict')).toBeVisible()
+  expect((await box(status)).y).toBeLessThan(
+    (await box(button('Edit comment'))).y,
+  )
+})
+
+test('[web-course-students/R7-S9] "Try again" stands closer to its banner than to the comment block', async ({
+  page,
+  playwright,
+  baseURL,
+}: Fixtures) => {
+  const seed = await threeLongAnswers({ page, playwright, baseURL })
+  await page.route(answersApi(seed), (route) => route.fulfill({ status: 500 }))
+  const row = page.locator('main section', { has: itemHeading(page, 'First') })
+  await row.getByRole('button', { name: 'Mark correct: First' }).click()
+  const banner = row.getByRole('alert')
+  await expect(banner).toHaveText(en.lessonResults.review.reloadFailed)
+  const box = async (of: Locator) => (await of.boundingBox())!
+  const message = await box(banner)
+  const retry = await box(row.getByRole('button', { name: 'Try again: First' }))
+  const next = await box(
+    row.getByRole('button', { name: 'Add comment: First' }),
+  )
+  const inside = retry.y - (message.y + message.height)
+  const after = next.y - (retry.y + retry.height)
+  expect(after).toBeGreaterThanOrEqual(inside - 0.5)
+})
+
 test('[web-course-students/R8-S12] A comment goes from the teacher to the student', async ({
   page,
   playwright,

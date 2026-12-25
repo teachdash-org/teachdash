@@ -6,7 +6,6 @@ import {
   type RefObject,
 } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { ReRead } from '../pages/useStudentResults'
 import styles from './AnswerReview.module.css'
 import { Button } from './Button'
 import { ButtonRow } from './ButtonRow'
@@ -16,7 +15,7 @@ import { focusUnmoved } from './focusUnmoved'
 import { answerAnchor } from './itemHeading'
 import { StatusMessage } from './StatusMessage'
 import { Text } from './Text'
-import { useRowReview } from './useRowReview'
+import { useRowReview, type ReRead } from './useRowReview'
 
 export type Verdict = 'correct' | 'wrong'
 
@@ -40,6 +39,7 @@ export function AnswerReview({
   onSaveComment,
   onRemoveComment,
   onUnsaved,
+  answers,
   reread,
   onAct,
   expectGone,
@@ -60,13 +60,20 @@ export function AnswerReview({
   onRemoveComment: () => Promise<void>
   // Whether the row holds typed text that leaving would lose.
   onUnsaved: (itemId: string, unsaved: boolean) => void
+  // The answers as last read, a new value after every applied read.
+  answers: unknown
   reread: () => Promise<ReRead>
   // The element the page keeps in its place in the window while the list above changes.
   onAct: (anchor: HTMLElement) => void
-  expectGone: (expected: boolean) => void
+  expectGone: () => void
 }) {
   const { t } = useTranslation()
-  const review = useRowReview({ submittedAt, reread, expectGone })
+  const review = useRowReview({
+    submittedAt,
+    answers,
+    reread,
+    expectGone,
+  })
   const box = useRef<HTMLDivElement>(null)
   const markCorrect = useRef<HTMLButtonElement>(null)
   const markWrong = useRef<HTMLButtonElement>(null)
@@ -200,30 +207,38 @@ export function AnswerReview({
         <StatusMessage tone="danger">{t('errors.generic')}</StatusMessage>
       ) : null}
       {problem?.kind === 'reload' ? (
-        <ErrorWithRetry
-          message={t(
-            problem.after === 'saved'
-              ? 'lessonResults.review.reloadFailed'
-              : 'lessonResults.review.answersReloadFailed',
-          )}
-          retryVariant="secondary"
-          retryName={t('lessonResults.review.tryAgainFor', { title })}
-          busy={review.pending}
-          onRetry={() => {
-            const stays =
-              markCorrect.current ??
-              document.getElementById(answerAnchor(itemId))
-            if (stays) onAct(stays)
-            void review.retry()
-          }}
-        />
+        <div className={styles.retry}>
+          <ErrorWithRetry
+            message={t(
+              problem.after === 'saved'
+                ? 'lessonResults.review.reloadFailed'
+                : 'lessonResults.review.answersReloadFailed',
+            )}
+            retryVariant="secondary"
+            retryName={t('lessonResults.review.tryAgainFor', { title })}
+            busy={review.pending}
+            onRetry={() => {
+              const stays =
+                markCorrect.current ??
+                document.getElementById(answerAnchor(itemId))
+              if (stays) onAct(stays)
+              void review.retry()
+            }}
+          />
+        </div>
       ) : null}
     </>
   )
-  // A failure shows below the control that failed.
+  // A failure and the status line show below the block whose control acted. The status
+  // region stays where it is in the DOM, so that it is announced: CSS moves it.
   const belowComment = review.last === 'save' || review.last === 'remove'
   return (
-    <div ref={box} className={styles.review}>
+    <div
+      ref={box}
+      className={
+        belowComment ? `${styles.review} ${styles.after}` : styles.review
+      }
+    >
       {verdictable ? (
         <div ref={verdictArea}>
           <ButtonRow flush>
@@ -272,7 +287,7 @@ export function AnswerReview({
             : null}
       </Text>
       {belowComment ? null : alerts}
-      <div ref={commentArea}>
+      <div ref={commentArea} className={styles.commentArea}>
         <CommentReview
           itemId={itemId}
           title={title}

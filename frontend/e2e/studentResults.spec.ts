@@ -1194,13 +1194,25 @@ test.describe('R5 the page.route and mixed scenarios', () => {
         await answersRoute(page, seed, holdRequest)
       }
       const fromLink = how !== 'pasted'
+      if (fromLink) await page.goto(studentUrl(seed))
+      // with the list alone held, the other two have answered before the page is checked
+      const answered =
+        how === 'list held'
+          ? [answersPath(seed), coursePath(seed)].map((path) =>
+              page.waitForResponse(
+                (response) => new URL(response.url()).pathname === path,
+              ),
+            )
+          : []
       if (fromLink) {
-        await page.goto(studentUrl(seed))
         await page.getByRole('link', { name: 'Results: Greetings' }).click()
       } else {
         await page.goto(resultsUrl(seed))
       }
       await expect(page).toHaveURL(resultsUrl(seed))
+      for (const response of await Promise.all(answered))
+        await response.finished()
+      await settle(page)
       await expect(h1(page)).toHaveText(
         fromLink ? 'Results: Greetings' : 'Results',
         { useInnerText: true },
@@ -1374,6 +1386,8 @@ test.describe('R5 the page.route and mixed scenarios', () => {
     await expect(main(page).getByRole('alert')).toHaveText(
       en.lessonResults.notFound,
     )
+    await expect(page.getByRole('heading', { level: 2 })).toHaveCount(0)
+    await expect(main(page).getByText(en.lessonResults.empty)).toHaveCount(0)
     await expect(h1(page)).toHaveText(/^Results$/)
     await expect(h1(page)).toBeFocused()
     await expect(h1(page).locator('xpath=preceding-sibling::p')).toHaveText(
@@ -1835,7 +1849,8 @@ test.describe('R6 the data cases and the content language', () => {
     await expect(cats.getByText('Check the spelling')).toBeVisible()
     await expect(cats.getByText('Comment from December 1, 2026')).toBeVisible()
     const text = await main(page).innerText()
-    // no date but the comment's: the result line has no date line
+    // no date but the comment's: the result line has no date line, in any form
+    expect(text.match(/2026|Dec/g)).toEqual(['Dec', '2026'])
     for (const hidden of [
       'oldanswerzz',
       'prevgapzz',

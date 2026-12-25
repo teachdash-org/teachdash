@@ -590,20 +590,36 @@ test.each([['once'], ['twice']])(
   },
 )
 
-test('[web-course-students/R7-S7] A 404 whose re-read fails never says "saved"', async () => {
-  backend({ [put('i1')]: () => problem(404, 'NOT_FOUND') })
-  await open()
-  change({ [paths.answers]: inTurn(failing, json([room, day])) })
-  press(correct('Your room'))
-  await waitFor(() =>
-    expect(alerts('Your room')).toEqual([review.answersReloadFailed]),
-  )
-  expect(document.body.textContent).not.toMatch(/saved/i)
-  press(retry('Your room'))
-  await waitFor(() => expect(alerts('Your room')).toEqual([en.errors.generic]))
-  expect(document.body.textContent).not.toMatch(/saved/i)
-  expect(writes()).toBe(1)
-})
+test.each([['holds'], ['lacks']])(
+  '[web-course-students/R7-S7] A 404 whose re-read fails never says "saved", the retry read %s the item',
+  async (run) => {
+    const second = held()
+    backend({ [put('i1')]: () => problem(404, 'NOT_FOUND') })
+    await open()
+    change({ [paths.answers]: inTurn(failing, second.route) })
+    press(correct('Your room'))
+    await waitFor(() =>
+      expect(alerts('Your room')).toEqual([review.answersReloadFailed]),
+    )
+    expect(document.body.textContent).not.toMatch(/saved/i)
+    press(retry('Your room'))
+    // the alert is for the missing answer also when the teacher has left the row
+    backLink().focus()
+    if (run === 'holds') {
+      await second.answer(json([room, day]))
+      await waitFor(() =>
+        expect(alerts('Your room')).toEqual([en.errors.generic]),
+      )
+    } else {
+      await second.answer(json([day]))
+      await waitFor(() => expect(pageAlerts()).toEqual([review.answerGone]))
+      expect(screen.queryByRole('heading', { name: 'Your room' })).toBeNull()
+    }
+    expect(document.activeElement).toBe(backLink())
+    expect(document.body.textContent).not.toMatch(/saved/i)
+    expect(writes()).toBe(1)
+  },
+)
 
 test.each([
   ['is gone with the page'],
@@ -643,33 +659,94 @@ test.each([
   },
 )
 
-test('[web-course-students/R7-S9] Saved, but the answers cannot be reloaded', async () => {
-  backend({ [put('i1')]: noContent })
-  await open()
-  press(addComment('Your day'))
-  type('Your day', 'Half a thought')
-  change({ [paths.answers]: inTurn(failing, json([roomRight, day])) })
-  press(correct('Your room'))
-  await waitFor(() =>
-    expect(alerts('Your room')).toEqual([review.reloadFailed]),
-  )
-  expect(disabledByAria(correct('Your room'))).toBeNull()
-  expect(status('Your room')).toBe('')
-  expect(retry('Your room')).toBeTruthy()
-  expect(h2('Your day')).toBeTruthy()
-  expect(field('Your day').value).toBe('Half a thought')
-  expect(loading()).toBeNull()
+test.each([['stays'], ['moves']])(
+  '[web-course-students/R7-S9] Saved, but the answers cannot be reloaded, focus %s during the retry',
+  async (focus) => {
+    const second = held()
+    backend({ [put('i1')]: noContent })
+    await open()
+    press(addComment('Your day'))
+    type('Your day', 'Half a thought')
+    change({ [paths.answers]: inTurn(failing, second.route) })
+    press(correct('Your room'))
+    await waitFor(() =>
+      expect(alerts('Your room')).toEqual([review.reloadFailed]),
+    )
+    expect(disabledByAria(correct('Your room'))).toBeNull()
+    expect(status('Your room')).toBe('')
+    expect(retry('Your room')).toBeTruthy()
+    expect(h2('Your day')).toBeTruthy()
+    expect(field('Your day').value).toBe('Half a thought')
+    expect(loading()).toBeNull()
 
-  press(retry('Your room'))
-  await waitFor(() =>
-    expect(row('Your room').getByText('Correct')).toBeTruthy(),
-  )
-  await waitFor(() => expect(alerts('Your room')).toEqual([]))
-  await waitForFocus(correct('Your room'))
-  expect(writes()).toBe(1)
-  expect(field('Your day').value).toBe('Half a thought')
-  expect(loading()).toBeNull()
-})
+    press(retry('Your room'))
+    if (focus === 'moves') backLink().focus()
+    await second.answer(json([roomRight, day]))
+    await saved('Your room')
+    expect(row('Your room').getByText('Correct')).toBeTruthy()
+    expect(alerts('Your room')).toEqual([])
+    if (focus === 'moves') expect(document.activeElement).toBe(backLink())
+    else await waitForFocus(correct('Your room'))
+    expect(writes()).toBe(1)
+    expect(field('Your day').value).toBe('Half a thought')
+    expect(loading()).toBeNull()
+  },
+)
+
+test.each([
+  ['saved', noContent, 'elsewhere'],
+  ['saved', noContent, 'on "Try again"'],
+  ['changed', () => problem(409, 'ANSWER_CHANGED'), 'elsewhere'],
+  ['gone', () => problem(404, 'NOT_FOUND'), 'elsewhere'],
+] as [string, Route, string][])(
+  '[web-course-students/R7-S9] A later read ends the reload alert: %s, focus %#, %s',
+  async (after, answer, focus) => {
+    const later = held()
+    backend({ [put('i1')]: answer, [put('i2')]: noContent })
+    await open()
+    change({ [paths.answers]: failing })
+    press(correct('Your room'))
+    await waitFor(() => expect(retry('Your room')).toBeTruthy())
+    change({ [paths.answers]: later.route })
+    press(correct('Your day'))
+    await waitFor(() => expect(later.calls()).toBe(1))
+    if (focus !== 'elsewhere') retry('Your room').focus()
+    const dayRight = entry('i2', 'Your day', checked('correct'))
+    await later.answer(
+      json([
+        after === 'saved'
+          ? roomRight
+          : after === 'changed'
+            ? entry('i1', 'Your room', { submittedAt: LATER })
+            : room,
+        dayRight,
+      ]),
+    )
+    await saved('Your day')
+    expect(
+      row('Your room').queryByRole('button', { name: /^Try again/ }),
+    ).toBeNull()
+    expect(alerts('Your room')).toEqual(
+      after === 'saved'
+        ? []
+        : [after === 'changed' ? review.answerChanged : en.errors.generic],
+    )
+    expect(status('Your room')).toBe(after === 'saved' ? 'Saved.' : '')
+    if (focus === 'elsewhere') {
+      expect(document.activeElement).toBe(correct('Your day'))
+    } else await waitForFocus(h2('Your room'))
+    if (after !== 'gone') return
+
+    // the answer was there after all: removed later, the row goes without a message
+    correct('Your day').focus()
+    change({ [paths.answers]: json([dayRight]) })
+    press(correct('Your day'))
+    await waitFor(() =>
+      expect(screen.queryByRole('heading', { name: 'Your room' })).toBeNull(),
+    )
+    expect(pageAlerts()).toEqual([])
+  },
+)
 
 test.each([
   ['PUT', () => problem(409, 'ANSWER_AUTO_CHECKED')],
@@ -859,6 +936,107 @@ test('[web-course-students/R7-S13] A focused control that a re-read removes pass
   await waitForFocus(correct('Your town'))
 })
 
+const PHOTO_A = '0b8c0f43-6a56-4a39-9d0e-2a3c4d5e6f70'
+const PHOTO_B = '1c9d1054-7b67-4b4a-8e1f-3b4d5e6f7081'
+const photo = (mediaId: string, submittedAt: string) =>
+  entry('i2', 'Your day', {
+    answer: { mediaIds: [mediaId] },
+    submittedAt,
+    item: {
+      type: 'photo-answer',
+      title: 'Your day',
+      payload: { prompt: 'Send a photo.' },
+    },
+  })
+
+test('[web-course-students/R7-S13] A focused photo link that a new answer removes passes focus to the heading', async () => {
+  const reread = held()
+  backend({
+    [paths.answers]: json([room, photo(PHOTO_A, SENT)]),
+    [put('i1')]: noContent,
+  })
+  await open()
+  change({ [paths.answers]: reread.route })
+  press(correct('Your room'))
+  await waitFor(() => expect(reread.calls()).toBe(1))
+  const link = row('Your day').getByRole('link')
+  link.focus()
+  await reread.answer(json([roomRight, photo(PHOTO_B, LATER)]))
+  await saved('Your room')
+  expect(link.isConnected).toBe(false)
+  await waitForFocus(h2('Your day'))
+})
+
+test('[web-course-students/R7-S13] A second removed answer is announced again', async () => {
+  backend({
+    [paths.answers]: json([room, day, third]),
+    [put('i1')]: noContent,
+  })
+  await open()
+  for (const title of ['Your day', 'Your town']) {
+    press(addComment(title))
+    type(title, 'My draft')
+  }
+  change({ [paths.answers]: json([roomRight, third]) })
+  press(correct('Your room'))
+  await waitFor(() => expect(pageAlerts()).toEqual([review.answerGone]))
+  await saved('Your room')
+  const first = screen.getByRole('alert')
+  change({ [paths.answers]: json([roomRight]) })
+  press(correct('Your room'))
+  await waitFor(() =>
+    expect(screen.queryByRole('heading', { name: 'Your town' })).toBeNull(),
+  )
+  // an alert is announced when it is inserted, so this is another element
+  expect(pageAlerts()).toEqual([review.answerGone])
+  expect(screen.getByRole('alert')).not.toBe(first)
+  expect(document.activeElement).toBe(correct('Your room'))
+})
+
+// reviewer F4: the whole of an entry that draws no answer
+test('[web-course-students/R6-S2] A stub entry with no AnswerResult and a type with no entry show the heading, the result line and the controls only', async () => {
+  const bare: ItemTypeEntry = {
+    code: 'bare',
+    names: { short: 'x', full: 'x', description: 'x' },
+    icon: 'tTheory',
+    initialPayload: () => ({}),
+    outlineText: () => '',
+    Editor: () => null,
+    View: () => null,
+    project: (payload) => payload,
+  }
+  const of = (itemId: string, title: string, kind: string) =>
+    entry(itemId, title, {
+      item: { type: kind, title, payload: { prompt: 'Write.' } },
+    })
+  backend({
+    [paths.answers]: json([
+      of('a', 'Stub', 'bare'),
+      of('b', 'Photo', 'photo-answer'),
+    ]),
+  })
+  await open('Stub', { types: [bare] })
+
+  for (const title of ['Stub', 'Photo']) {
+    const section = h2(title).closest('section') as HTMLElement
+    expect(section.textContent).toBe(
+      `${title}${en.studentLesson.result.unchecked}Mark correctMark not correctAdd comment`,
+    )
+    expect(
+      row(title)
+        .getAllByRole('button')
+        .map((node) => node.getAttribute('aria-label')),
+    ).toEqual([
+      `Mark correct: ${title}`,
+      `Mark not correct: ${title}`,
+      `Add comment: ${title}`,
+    ])
+    expect(
+      section.querySelectorAll('a, input, textarea, img, audio'),
+    ).toHaveLength(0)
+  }
+})
+
 const list = [inList('i1', 'Your room'), inList('i2', 'Your day')]
 const toCheck = () => row('To check')
 const listFailed = () =>
@@ -1026,6 +1204,7 @@ test.each([['as typed'], ['then typed on'], ['focus moved']])(
     press(editComment('Your room'))
     expect(field('Your room').value).toBe('Old comment.')
     type('Your room', text)
+    const region = row('Your room').getByRole('status')
     const save = saveButton('Your room')
     press(save)
     fireEvent.click(save)
@@ -1058,6 +1237,8 @@ test.each([['as typed'], ['then typed on'], ['focus moved']])(
     })
     await saving.answer(noContent)
     await saved('Your room')
+    // the live region is not remounted with its text, or it would not be announced (D38)
+    expect(row('Your room').getByRole('status')).toBe(region)
     if (run === 'then typed on') {
       expect(field('Your room').value).toBe('Later text')
       expect(document.activeElement).toBe(save)
@@ -1448,6 +1629,7 @@ test('[web-course-students/R8-S11] A saved comment that cannot be reloaded', asy
   press(retry('Your room'))
   await waitFor(() => noField('Your room'))
   await waitForFocus(editComment('Your room'))
+  await saved('Your room')
   noField('Your room')
   expect(alerts('Your room')).toEqual([])
   expect(row('Your room').getByText('My draft')).toBeTruthy()
@@ -1593,5 +1775,6 @@ test('[web-course-students/R8-S13] A focused editor that a later read closes pas
   await later.answer(json([roomRight, withComment]))
   await saved('Your room')
   noField('Your day')
+  expect(alerts('Your day')).toEqual([])
   await waitForFocus(editComment('Your day'))
 })
