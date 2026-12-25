@@ -424,9 +424,7 @@ export function StudentsPage() {
           // moved elsewhere meanwhile stays; focus lost with the busy button goes to the field.
           const active = document.activeElement
           const focusLink =
-            active === document.body || noticeHost.contains(active)
-              ? true
-              : undefined
+            focusUnmoved(null) || noticeHost.contains(active) ? true : undefined
           setLinkCopy('idle')
           linkFocus.current = null
           place({

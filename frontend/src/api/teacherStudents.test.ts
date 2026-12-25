@@ -80,7 +80,7 @@ test('issueResetLink fails when the answer has neither a link nor mailedTo', asy
   await expect(issueResetLink('10')).rejects.toThrow('Response has no link')
 })
 
-test('[R6-S22] a usable link wins over mailedTo in both answers', async () => {
+test('[web-teacher-students/R6-S22] a usable link wins over mailedTo in both answers', async () => {
   answer({ id: 30, setPasswordLink: 'https://x.test/a', mailedTo: 'z@x.test' })
   answer({ link: 'https://x.test/b', mailedTo: 'a@x.test' }, 202)
 
@@ -97,7 +97,7 @@ test.each<[string, unknown]>([
   ['null', null],
   ['an object', { a: 1 }],
 ])(
-  '[R6-S22] %s counts as an absent link and an absent mailedTo',
+  '[web-teacher-students/R6-S22] %s counts as an absent link and an absent mailedTo',
   async (_name, value) => {
     answer({ id: 30, setPasswordLink: value, mailedTo: value })
     await expect(addStudent(NEW_STUDENT)).rejects.toThrow(
@@ -114,7 +114,7 @@ test.each<[string, unknown]>([
   ['null', null],
   ['an object', { a: 1 }],
 ])(
-  '[R6-S22] %s as the link leaves a usable mailedTo to win',
+  '[web-teacher-students/R6-S22] %s as the link leaves a usable mailedTo to win',
   async (_name, value) => {
     answer({ id: 30, setPasswordLink: value, mailedTo: 'z@x.test' })
     expect(await addStudent(NEW_STUDENT)).toEqual({

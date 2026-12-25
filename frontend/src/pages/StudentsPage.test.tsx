@@ -15,6 +15,7 @@ import i18next from 'i18next'
 import en from '../i18n/en.json'
 import ru from '../i18n/ru.json'
 import buttonStyles from '../ui/Button.module.css'
+import panelStyles from '../ui/Panel.module.css'
 import badgeStyles from '../ui/StatusBadge.module.css'
 import { waitForFocus } from '../test-focus'
 import { emptyStatuses, statusTexts } from '../test-status'
@@ -2431,38 +2432,60 @@ async function addZoe() {
 }
 
 test.each([
-  ['en', en],
-  ['ru', ru],
+  ['en', 'row', en],
+  ['ru', 'row', ru],
+  ['en', 'add', en],
+  ['ru', 'add', ru],
 ] as const)(
-  '[web-teacher-students/R6-S1] The notice says where the link went (%s)',
-  async (code, copy) => {
+  '[web-teacher-students/R6-S1] The notice says where the link went (%s, %s action)',
+  async (code, action, copy) => {
     // given
-    await i18next.changeLanguage(code)
-    backend({
-      [LIST]: () => jsonPage([student()]),
-      [RESET]: () => mailed('anna@example.com'),
-    })
-    open()
-    await screen.findByText('Anna Smith')
+    // (the dialog helpers use the English labels, so an Add student run adds in English and
+    // then switches the language under the shown notice)
+    await i18next.changeLanguage(action === 'row' ? code : 'en')
+    const email = action === 'row' ? 'anna@example.com' : 'zoe@example.com'
+    const name = action === 'row' ? 'Anna Smith' : 'Zoe Young'
+    if (action === 'row') {
+      backend({
+        [LIST]: () => jsonPage([student()]),
+        [RESET]: () => mailed(email),
+      })
+      open()
+      await screen.findByText(name)
+    } else {
+      mailedAddWorld()
+      open()
+    }
 
     // when
-    fireEvent.click(
-      within(studentRow('Anna Smith')).getByRole('button', {
-        name: copy.students.resetLink.aria.replace('{{name}}', 'Anna Smith'),
-      }),
-    )
+    if (action === 'row') {
+      fireEvent.click(
+        within(studentRow(name)).getByRole('button', {
+          name: copy.students.resetLink.aria.replace('{{name}}', name),
+        }),
+      )
+    } else {
+      await addZoe()
+      await act(async () => {
+        await i18next.changeLanguage(code)
+      })
+    }
 
     // then
     const sentence = await screen.findByText(
       (_, element) =>
-        element?.textContent === noticeSentence('anna@example.com', copy) &&
+        element?.textContent === noticeSentence(email, copy) &&
         element.children.length === 0,
     )
-    expect(sentence.textContent).toBe(noticeSentence('anna@example.com', copy))
+    expect(sentence.textContent).toBe(noticeSentence(email, copy))
     if (code === 'ru') {
       expect(sentence.textContent).toContain('в течение 7\u00a0дней')
     }
-    const box = followAfter(studentRow('Anna Smith'))
+    const box = followAfter(studentRow(name))
+    // the same box as the R3 link box: the shared Panel, with no box of its own inside it
+    const panel = sentence.closest('section')
+    expect(panel?.classList.contains(panelStyles.box)).toBe(true)
+    expect(panel?.parentElement?.closest('section')).toBeNull()
     const send = box.getByRole('button', { name: copy.mailedLink.sendAgain })
     const close = box.getByRole('button', { name: copy.mailedLink.close })
     expect(send.classList.contains(buttonStyles.secondary)).toBe(true)
@@ -3716,6 +3739,24 @@ test('[web-teacher-students/R6-S14] A resend link answer does not take focus the
   await act(async () => {})
   expect(document.activeElement).toBe(add)
   expect(document.activeElement).not.toBe(field)
+})
+
+test('[web-teacher-students/R6-S14] A resend link answer takes focus left on the main region (a click in Safari)', async () => {
+  // given a resend that runs, with focus on <main>, where WebKit leaves it after a click
+  const { world } = await noticeWorld()
+  const { release } = await pressHeld(world)
+  const main = document.querySelector('main')
+  expect(main).not.toBeNull()
+  main?.focus()
+  expect(document.activeElement).toBe(main)
+
+  // when the link arrives
+  release(json({ link: ANNA_LINK }, 201))
+
+  // then the link field takes focus
+  const field = await screen.findByDisplayValue(ANNA_LINK)
+  await waitForFocus(field)
+  expect(document.activeElement).toBe(field)
 })
 
 test('[web-teacher-students/R6-S14] The link field takes focus once: a later move of the box does not take it again', async () => {
