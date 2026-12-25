@@ -43,7 +43,7 @@ A textarea's `value` has LF breaks only, so it is sent as it is and its line num
 - `Dialog`: an opt-in prop for full screen below 64rem (full width and height, no radius), used only here. Other dialogs are unchanged.
 - `TextArea`: `hint` takes a node (the example has `lang` parts) and `spellCheck` can be turned off.
 - `FieldErrors`: a message may be a node (reason and quoted line).
-- A map of one sample word per content language of `languages.*`, the word for "apple" (`en` "apple", `ru` "яблоко"). The example is "<target word> — <native word>"; a language missing from the map gives no example.
+- A map of one sample word per content language of `languages.*`, the word for "apple" (`de` "Apfel", `en` "apple", `es` "manzana", `fr` "pomme", `it` "mela", `pl` "jabłko", `pt` "maçã", `ru` "яблоко", `sr` "јабука", `uk` "яблуко"; Serbian in Cyrillic, the default script of `lang="sr"`). The example is "<target word> — <native word>"; a language missing from the map gives no example.
 
 The textarea and the quoted lines have no `lang`: each line mixes two languages and the browser does not split it.
 
