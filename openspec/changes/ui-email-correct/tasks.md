@@ -39,7 +39,7 @@ Frontend only: no "Failing tests" section and no test review. Tests and code are
 
 ## 6. Shots and live check
 
-- [ ] 6.1 Take the final shots of design.md "Shot list", including the admin crop of the notice after the final resend error (the "before" crops from `main` first) into `frontend/screenshots/ui-email-correct/`.
+- [x] 6.1 Take the final shots of design.md "Shot list", including the admin crop of the notice after the final resend error (the "before" crops from `main` first) into `frontend/screenshots/ui-email-correct/`.
 - [ ] 6.2 The engineer does the live-check items of design.md "UI design".
 
 ## Workflow follow-up
