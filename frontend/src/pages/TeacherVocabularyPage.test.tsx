@@ -589,54 +589,58 @@ test('[web-vocabulary/R4-S7] The translation language is named', async () => {
   expect(heldLines()).toHaveLength(0)
 })
 
-test('[web-vocabulary/R4-S8] Search is kept in the URL and announced', async () => {
-  for (const submit of [false, true]) {
-    for (const found of [3, 1, 0]) {
-      // given
-      const list = searchable([
-        ...entries(45),
-        ...Array.from({ length: found }, (_, index) =>
-          entry(`a${index}`, { text: `app-${index}` }),
-        ),
-      ])
-      backend({ '7': { list } })
-      const view = open(`${PAGE}?page=3`)
-      await screen.findByText('word-41')
-      expect(statusTexts(within(main()))).toEqual([])
-      expect(searchBox().maxLength).toBe(200)
-      expect(searchBox().closest('[role="search"]')).toBeTruthy()
-      searchBox().focus()
+test.each([
+  [false, 3],
+  [false, 1],
+  [false, 0],
+  [true, 3],
+  [true, 1],
+  [true, 0],
+])(
+  '[web-vocabulary/R4-S8] Search is kept in the URL and announced (Enter %s, %i found)',
+  async (submit, found) => {
+    // given
+    const list = searchable([
+      ...entries(45),
+      ...Array.from({ length: found }, (_, index) =>
+        entry(`a${index}`, { text: `app-${index}` }),
+      ),
+    ])
+    backend({ '7': { list } })
+    open(`${PAGE}?page=3`)
+    await screen.findByText('word-41')
+    expect(statusTexts(within(main()))).toEqual([])
+    expect(searchBox().maxLength).toBe(200)
+    expect(searchBox().closest('[role="search"]')).toBeTruthy()
+    searchBox().focus()
 
-      // when
-      type('  app ')
-      if (submit) {
-        enter()
-        expect(listRequests()).toHaveLength(2)
-      } else {
-        await pause(150)
-        expect(listRequests()).toHaveLength(1)
-      }
-      await waitFor(() => expect(listRequests()).toHaveLength(2))
-      await pause()
-
-      // then
+    // when
+    type('  app ')
+    if (submit) {
+      enter()
       expect(listRequests()).toHaveLength(2)
-      expect(listRequests()[1].get('q')).toBe('app')
-      expect(listRequests()[1].get('page')).toBe('0')
-      expect(here()).toBe(`${PAGE}?q=app|REPLACE`)
-      expect(document.activeElement).toBe(searchBox())
-      expect(statusTexts(within(main()))).toEqual([
-        found === 3
-          ? '3\u00a0words found'
-          : found === 1
-            ? '1\u00a0word found'
-            : 'No words match the search',
-      ])
-      view.unmount()
-      fetchMock.mockReset()
+    } else {
+      await pause(150)
+      expect(listRequests()).toHaveLength(1)
     }
-  }
-})
+    await waitFor(() => expect(listRequests()).toHaveLength(2))
+    await pause()
+
+    // then
+    expect(listRequests()).toHaveLength(2)
+    expect(listRequests()[1].get('q')).toBe('app')
+    expect(listRequests()[1].get('page')).toBe('0')
+    expect(here()).toBe(`${PAGE}?q=app|REPLACE`)
+    expect(document.activeElement).toBe(searchBox())
+    expect(statusTexts(within(main()))).toEqual([
+      found === 3
+        ? '3\u00a0words found'
+        : found === 1
+          ? '1\u00a0word found'
+          : 'No words match the search',
+    ])
+  },
+)
 
 test('[web-vocabulary/R4-S9] The view is read from the URL', async () => {
   const long = 'a'.repeat(199)
@@ -2370,8 +2374,9 @@ test('[web-vocabulary/R5-S23] An edit or delete that finds the student gone', as
   }
 })
 
-test('[web-vocabulary/R5-S24] One message at a time', async () => {
-  for (const kind of ['saved', 'gone'] as const) {
+test.each(['saved', 'gone'] as const)(
+  '[web-vocabulary/R5-S24] One message at a time (%s)',
+  async (kind) => {
     // given more than 20 entries; the second row is gone for the banner runs
     const data = dictionary(entries(45), {
       writes: {
@@ -2380,7 +2385,7 @@ test('[web-vocabulary/R5-S24] One message at a time', async () => {
       },
     })
     backend({ '7': data.one })
-    const view = open()
+    open()
     await screen.findByText('word-01')
     const message = () =>
       screen.queryByText(
@@ -2437,10 +2442,10 @@ test('[web-vocabulary/R5-S24] One message at a time', async () => {
         inDialog().getByRole('button', { name: en.ui.closeDialog }),
       )
     }
-    view.unmount()
-    fetchMock.mockReset()
-  }
+  },
+)
 
+test('[web-vocabulary/R5-S24] One message at a time (a later write)', async () => {
   // and after a later write only that write's message is shown
   backend({
     '7': dictionary(entries(3), { writes: { 'DELETE /vocabulary/02': gone } })

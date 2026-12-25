@@ -756,9 +756,10 @@ test('[web-vocabulary/R1-S18] A load error and Try again', async () => {
   expect(document.activeElement).toBe(elsewhere)
 })
 
-test('[web-vocabulary/R1-S19] Searches and pages are announced', async () => {
+// A list whose total follows the search text, answering after a moment.
+function countedList(): ListHandler {
   const counts: Record<string, number> = { three: 3, one: 1, none: 0, five: 5 }
-  const list: ListHandler = async (params) => {
+  return async (params) => {
     await new Promise((resolve) => setTimeout(resolve, 20))
     const q = params.get('q')
     const all = entries(q ? counts[q] : 45)
@@ -768,12 +769,16 @@ test('[web-vocabulary/R1-S19] Searches and pages are announced', async () => {
       total: all.length,
     })
   }
-  for (const language of ['en', 'ru'] as const) {
+}
+
+test.each(['en', 'ru'] as const)(
+  '[web-vocabulary/R1-S19] Searches and pages are announced (%s)',
+  async (language) => {
     // given a loaded page with an empty region
     await setUiLanguage(language)
     const copy = language === 'en' ? en : ru
-    backend(list)
-    const view = open()
+    backend(countedList())
+    open()
     await screen.findByText('word-01')
     const status = region()
     expect(status.textContent).toBe('')
@@ -808,13 +813,13 @@ test('[web-vocabulary/R1-S19] Searches and pages are announced', async () => {
     for (const [, message] of messages) {
       expect(seen.filter((text) => text === message)).toHaveLength(1)
     }
-    view.unmount()
-    fetchMock.mockReset()
-  }
+  },
+)
 
+test('[web-vocabulary/R1-S19] Searches and pages are announced (a page change)', async () => {
   // and a page change
   await setUiLanguage('en')
-  backend(list)
+  backend(countedList())
   open()
   await screen.findByText('word-01')
   const status = region()
@@ -2391,8 +2396,9 @@ test('[web-vocabulary/R3-S16] The list fails to load after a removal', async () 
   expect(screen.queryByText(en.ui.loading)).toBeNull()
 })
 
-test('[web-vocabulary/R3-S17] One message, until the view changes or a dialog opens', async () => {
-  for (const kind of ['saved', 'gone'] as const) {
+test.each(['saved', 'gone'] as const)(
+  '[web-vocabulary/R3-S17] One message, until the view changes or a dialog opens (%s)',
+  async (kind) => {
     // given more than 20 entries; the second row is gone for the banner runs
     const data = dictionary(entries(45))
     backend(data.list, {
@@ -2400,7 +2406,7 @@ test('[web-vocabulary/R3-S17] One message, until the view changes or a dialog op
       'DELETE student/vocabulary/02': gone,
       'DELETE student/vocabulary/22': gone,
     })
-    const view = open()
+    open()
     await screen.findByText('word-01')
     const message = () =>
       screen.queryByText(
@@ -2462,10 +2468,10 @@ test('[web-vocabulary/R3-S17] One message, until the view changes or a dialog op
         inDialog().getByRole('button', { name: en.ui.closeDialog }),
       )
     }
-    view.unmount()
-    fetchMock.mockReset()
-  }
+  },
+)
 
+test('[web-vocabulary/R3-S17] One message, until the view changes or a dialog opens (a later write)', async () => {
   // and after a later write only that write's message is shown
   const data = dictionary(entries(3))
   backend(data.list, { ...data.routes, 'DELETE student/vocabulary/02': gone })
