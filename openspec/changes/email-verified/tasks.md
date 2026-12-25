@@ -10,7 +10,7 @@ Environment: the host has no JDK, so Gradle runs through Docker; run the full ba
 - [x] 1.4 Tests for student-enrolment R9-S13 to S17; R9-S13 makes its joins in WHEN; R9-S17 uses up the 5 mails through the mail queue, not the join. Verify each fails at its THEN step, except R9-S17 (today's refusals already store and queue nothing).
 - [x] 1.5 Adapt the changed existing tests to the delta: `JoinLinkTest` R9-S1, S7, S8, S10; `JoinLinkFailureTest` R9-S9; `TeacherJoinLinkTest` R8-S4; `StudentLanguageTest` R13-S5; `JoinLinkRateLimitTest` R11-S2; R9-S1 also reads `expires_at` (7 days after the join, by the test clock). Add only an assertion that no pending registration is stored to `JoinLinkRateLimitTest` R11-S1 and S4 and `JoinLinkFullStoreAtLimitTest` R11-S9. Verify each of the first group fails at its THEN step, and R11-S1, S4 and S9 still pass.
 - [x] 1.6 Rewrite the existing e2e `[web-auth/R7-S1]` in `frontend/e2e/join.spec.ts` (an adapted test, not a new scenario): after submit the page shows the dev `verifyLink`; the test opens its path and fragment against the base URL and lands in `/student` with the joined status. It may add the web-auth IDs of the 202 and verification scenarios it really runs. In `frontend/e2e/verifyEmail.spec.ts` replace the comment saying the endpoint does not exist yet. Verify `[web-auth/R7-S1]` fails against the real stack at the `verifyLink` step.
-- [ ] 1.7 Run `scripts/check-scenario-coverage.sh`, record the stubs and the migration for the PR, and push.
+- [x] 1.7 Run `scripts/check-scenario-coverage.sh`, record the stubs and the migration for the PR, and push.
 
 ## 2. Test review
 
