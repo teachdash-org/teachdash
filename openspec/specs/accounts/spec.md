@@ -1232,10 +1232,10 @@ The link check SHALL be limited per client IP key as in R14, before CSRF and val
 - **WHEN** the worker has run due jobs and a visitor requests a password reset for the teacher's address again
 - **THEN** the response is 429 with code `RATE_LIMITED`, only one link is stored, and only one mail was sent
 
-#### Scenario: accounts/R19-S10 A request rejected by CSRF or validation does not count for the address
+#### Scenario: accounts/R19-S10 A request rejected by CSRF does not count for the address
 - **GIVEN** a password reset address limit of 2 requests per hour, a high IP limit, and an active teacher
-- **WHEN** a client requests a password reset for the teacher's address twice without a CSRF token, then with the malformed email "a@", and then twice with the teacher's address
-- **THEN** the responses are 403, 403 and 400, and then 202 and 202
+- **WHEN** a client requests a password reset for the teacher's address twice without a CSRF token and then twice with one
+- **THEN** the responses are 403 and 403, and then 202 and 202
 
 #### Scenario: accounts/R19-S11 A full address store evicts an address below its limit first
 - **GIVEN** a password reset address limit of 2 requests per hour, a high IP limit, `teachdash.rate-limit.max-keys` of 2, and an address that has used up the limit

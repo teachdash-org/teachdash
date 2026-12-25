@@ -20,6 +20,6 @@ No production change is expected.
 
 ## Workflow follow-up
 
-- [ ] Code-gate review and code gate
-- [ ] Archive in the same PR: sync the delta, then in the same commit rename the main-spec scenario `accounts/R19-S10` to "A request rejected by CSRF does not count for the address"
-- [ ] Mark the PR ready for the final code owner review
+- [x] Code-gate review and code gate
+- [x] Archive in the same PR: sync the delta, then in the same commit rename the main-spec scenario `accounts/R19-S10` to "A request rejected by CSRF does not count for the address"
+- [x] Mark the PR ready for the final code owner review
