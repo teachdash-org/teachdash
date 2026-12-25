@@ -23,8 +23,8 @@ type Running = 'send' | 'retry'
 // link went, "Send again" and "Close". The owner supplies `onSendAgain`; without it there is no
 // "Send again" (nothing to repeat it for); it answers `undefined` when the press came to nothing,
 // and must not reject (a rejection ends like `undefined`). `sendDisabled`: the owner has another
-// request running, so "Send again" waits. `actions` are extra buttons between the two; a final failure removes them too (the account
-// takes no other action).
+// request running, so "Send again" waits. `actions` are extra buttons between the two; a final
+// failure removes them too (the account takes no other action).
 // The notice owns the state of "Send again": busy, the error and the "sent again" line. The
 // region that announces the notice itself is the owner's (a region must exist before its text).
 export function MailedLinkNotice({

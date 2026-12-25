@@ -5418,6 +5418,32 @@ describe('[web-teacher-students/R8-S11] The student is gone', () => {
     await screen.findByText(en.students.remove.alreadyRemoved)
     await waitForFocus(await addButton())
   })
+
+  test('with her row not listed, focus goes to Add student and the message shows', async () => {
+    // given the dialog, and a reload after a failed Save that dropped her row
+    const state = correctWorld()
+    await openCorrection()
+    state.correct = () => problem(500, 'INTERNAL_ERROR')
+    state.gone.add('10')
+    const loads = calls(LIST).length
+    pressSave()
+    await waitFor(() => expect(calls(LIST)).toHaveLength(loads + 1))
+    await waitFor(() =>
+      expect(screen.queryByText('Anna Smith', { exact: true })).toBeNull(),
+    )
+    state.correct = () => problem(404, 'NOT_FOUND')
+
+    // when Save is pressed and the answer is 404
+    pressSave()
+
+    // then the message is shown, the dialog and the notice are gone
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toBe(en.students.remove.alreadyRemoved)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByText(noticeSentence(WRONG))).toBeNull()
+    // and focus is on Add student, not on the first row's Remove
+    await waitForFocus(await addButton())
+  })
 })
 
 describe('[web-teacher-students/R8-S12] Cancel and Escape close the dialog', () => {
@@ -5456,14 +5482,6 @@ describe('[web-teacher-students/R8-S12] Cancel and Escape close the dialog', () 
     // then focus is on Add student
     await waitForFocus(await addButton())
   })
-})
-
-test('[web-teacher-students/R8-S13] The dialog fits a phone (measured in the phone Playwright project)', () => {
-  // jsdom has no layout: the 360 px measurements are in e2e/students.spec.ts. Here the
-  // dialog's content for the scenario: the long address is in the line and the field, and the
-  // buttons are two native buttons in the foot.
-  expect(en.emailCorrect.current).toContain('{{email}}')
-  expect(ru.emailCorrect.current).toContain('{{email}}')
 })
 
 test.each([

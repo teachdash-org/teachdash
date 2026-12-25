@@ -2268,7 +2268,6 @@ test('[web-admin-teachers/R12-S13] Cancel, Escape and a second Escape close the 
   page,
   playwright,
   baseURL,
-  browserName,
 }) => {
   // given the dialog with a value typed
   const world = await correctionWorld(page, playwright, baseURL)
@@ -2297,7 +2296,6 @@ test('[web-admin-teachers/R12-S13] Cancel, Escape and a second Escape close the 
   // and the typed value is gone: a new dialog holds the current address
   await openCorrection(world)
   await expect(world.field).toHaveValue(world.address)
-  void browserName
 })
 
 test('[web-admin-teachers/R12-S13] Escape during the request does not close the dialog (Chrome closes on a second one)', async ({

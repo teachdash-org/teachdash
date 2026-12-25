@@ -602,12 +602,14 @@ export function StudentsPage() {
     student: Pick<Student, 'id' | 'name'>,
     alreadyGone: boolean,
   ) {
-    if (!mounted.current || shown === undefined) {
+    if (!mounted.current) {
       return
     }
     // The next row as displayed, else the previous one, else "Add student".
-    const index = shown.findIndex((item) => item.id === student.id)
-    const neighbour = shown[index + 1] ?? shown[index - 1]
+    // A student who is not listed has no neighbour.
+    const index = shown?.findIndex((item) => item.id === student.id) ?? -1
+    const neighbour =
+      shown && index >= 0 ? (shown[index + 1] ?? shown[index - 1]) : undefined
     pendingFocus.set(() => {
       const button = neighbour && removeButtons.get(neighbour.id)
       ;(button ?? addStudent.current)?.focus()
