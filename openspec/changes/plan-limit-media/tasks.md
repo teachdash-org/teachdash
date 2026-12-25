@@ -25,11 +25,11 @@ Test paths are under `backend/src/test/java/com/teachdash/`. Pass 1 changes test
 
 - [x] 4.1 Remove `teachdash.media.quota-bytes` from `application.properties`; add to `docs/deployment.md` the text of design.md "Configuration and docs"; commit with the production code
 - [x] 4.2 In a separate test-only commit after 3.2 and 4.1 (D20), remove the property line from `application-test.properties` and the override from `imports/support/ImportCropLargeApiTest`, with no production file in the commit; the changed tests pass, and a search for the name finds only the sentence in `docs/deployment.md` outside `openspec/`
-- [ ] 4.3 A `reviewer` checks the range of 4.2 and the tests gate is requested again with `reapproval` "tests changed after pass 2". HARD STOP until it is approved
+- [x] 4.3 A `reviewer` checks the range of 4.2 and the tests gate is requested again with `reapproval` "tests changed after pass 2". HARD STOP until it is approved
 
 ## 5. Final checks
 
-- [ ] 5.1 Full backend suite (`spotlessCheck test`), `scripts/check-scenario-coverage.sh` and `openspec validate plan-limit-media --strict` pass
+- [x] 5.1 Full backend suite (`spotlessCheck test`), `scripts/check-scenario-coverage.sh` and `openspec validate plan-limit-media --strict` pass
 
 ## Workflow follow-up
 

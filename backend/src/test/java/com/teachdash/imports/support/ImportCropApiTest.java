@@ -28,8 +28,9 @@ import io.restassured.response.Response;
 
 /**
  * Base of the crop tests: the import base plus an emptied media root, the media_files rows and stored media files,
- * and the crop request. The limits are those of the test profile (media image 1000, quota 5000 bytes);
- * {@link ImportCropLargeApiTest} raises them. Pages are written directly, so they may be of any size.
+ * and the crop request. The media image limit is that of the test profile (1000 bytes); {@link ImportCropLargeApiTest}
+ * raises it. The library quota is that of the teacher's tier, {@code pro} unless a subclass overrides it. Pages are
+ * written directly, so they may be of any size.
  */
 public abstract class ImportCropApiTest extends ImportApiTest {
 

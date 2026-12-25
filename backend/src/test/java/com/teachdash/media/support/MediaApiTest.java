@@ -23,7 +23,8 @@ import com.teachdash.support.TestPlans;
 
 /**
  * Base of the media tests: a temp storage root, the test-profile limits (application-test.properties: image 1000, audio 2000,
- * multipart 2500, quota 5000 bytes) and direct creation of stored files, because the upload endpoint is not available to setup.
+ * multipart 2500 bytes), teachers on a tier with a library quota of 5000 bytes ({@link #newTeacherTier()}) and direct
+ * creation of stored files, because the upload endpoint is not available to setup.
  */
 public abstract class MediaApiTest extends ApiTest {
 

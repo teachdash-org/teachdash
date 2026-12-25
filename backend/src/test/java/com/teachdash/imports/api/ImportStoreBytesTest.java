@@ -25,7 +25,7 @@ import com.teachdash.media.domain.MediaService;
 import com.teachdash.support.MediaFixtures;
 import com.teachdash.support.TestPlans;
 
-/** content-import R18-S7 and S8: MediaService.storeBytes, with the media limits of the test profile. */
+/** content-import R18-S7 and S8: MediaService.storeBytes, with the image limit of the test profile and the quota of the test tier. */
 class ImportStoreBytesTest extends ImportCropApiTest {
 
 	@Autowired

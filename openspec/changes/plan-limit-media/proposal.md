@@ -28,6 +28,7 @@ Every decision below is **decided by the main agent on the engineer's delegation
 - D18 `docs/deployment.md` gets a short text: the tier decides the library quota (`free` 1 GB, `standard` 5 GB, `pro` 20 GB), all teachers are on `pro`, so size the media volume for it; `teachdash.media.quota-bytes` no longer does anything; answer quotas stay settings.
 - D19 **Engineer must look:** every existing teacher is on `pro`, so the library quota rises from 1 GB to 20 GB per teacher, which the server disk has to hold. The lever is a lower tier per teacher.
 - D20 The test profile and `ImportCropLargeApiTest` keep `teachdash.media.quota-bytes` in pass 1. After the production commit a separate test-only commit removes the two lines, a `reviewer` checks it and the tests gate is requested again with `reapproval`.
+- D21 Comments in five approved test files still named the test profile as the source of the 5000-byte library quota. They now name the tier. Only comments change; the tests gate is requested once more.
 
 ### Research
 

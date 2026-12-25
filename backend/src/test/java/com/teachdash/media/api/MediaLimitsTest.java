@@ -26,7 +26,7 @@ import com.teachdash.support.TestClient;
 
 import io.restassured.response.Response;
 
-/** media-files R2: size per kind, quota, limits endpoint (R2-S1 to R2-S9). Limits are those of application-test.properties. */
+/** media-files R2: size per kind, quota, limits endpoint (R2-S1 to R2-S9). The size limits are those of application-test.properties, the quota that of the test tier. */
 class MediaLimitsTest extends MediaApiTest {
 
 	private static final String UPLOAD = "/api/teacher/media";

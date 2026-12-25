@@ -2,7 +2,7 @@
 
 ## Context
 
-`MediaService` and `ShareCopyService` inject `teachdash.media.quota-bytes`. `PlanService.limitsOf(teacherId)` gives the stored tier, else the default tier, and reads the database at each call. Decisions D1-D20 are in proposal.md.
+`MediaService` and `ShareCopyService` inject `teachdash.media.quota-bytes`. `PlanService.limitsOf(teacherId)` gives the stored tier, else the default tier, and reads the database at each call. Decisions D1-D21 are in proposal.md.
 
 ## Goals / Non-Goals
 
