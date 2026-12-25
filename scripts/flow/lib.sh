@@ -314,18 +314,154 @@ retry_exit() {
   exit 3
 }
 
-# only_bookkeeping <from> <to>: succeeds if the commits between the two touch only
+# auto_merge <parent 1> <parent 2>: what git makes of a merge, without touching the working tree.
+# Prints the tree and then the conflicting files, one per line. Returns 0 without a conflict, 1
+# with one, 2 when git cannot do it (`merge-tree --write-tree` needs git 2.38).
+auto_merge() {
+  local out rc=0
+  out=$(git -c core.quotePath=false merge-tree --write-tree --name-only --no-messages "$1" "$2" 2>/dev/null) || rc=$?
+  [ "$rc" -le 1 ] && [[ $out =~ ^[0-9a-f]{40} ]] || return 2
+  printf '%s\n' "$out"
+  return "$rc"
+}
+
+# own_steps <from> <to>: the change's own edits between two commits, without what merges of main
+# brought in. One line `<a> <b> <merge>` per step, newest first; the step is the diff a..b.
+# Commits between merges of main are one step (<merge> is `-`). A merge of main has a second parent
+# that is in origin/main. When git makes exactly the same tree without a conflict it is no step;
+# else it is a step of its own, from the tree git made (with conflict markers) to the merge.
+# When <from> is not on the first-parent line of <to>, or git cannot redo the merge, the merge is
+# part of an ordinary step.
+own_steps() {
+  local from to cur commit p1 p2 p3 last="" out="" auto rc
+  from=$(git rev-parse --verify -q "$1^{commit}") && to=$(git rev-parse --verify -q "$2^{commit}") || return 1
+  [ "$from" != "$to" ] || return 0
+  cur=$to
+  while read -r commit p1 p2 p3; do
+    [ -n "$commit" ] || continue
+    last=$p1
+    [ -n "$p2" ] && [ -z "$p3" ] || continue
+    git merge-base --is-ancestor "$p2" refs/remotes/origin/main 2>/dev/null || continue
+    rc=0
+    auto=$(auto_merge "$p1" "$p2") || rc=$?
+    [ "$rc" -le 1 ] || continue
+    [ "$commit" = "$cur" ] || out+="$commit $cur -"$'\n'
+    auto=${auto%%$'\n'*}
+    if [ "$rc" = 1 ] || [ "$auto" != "$(git rev-parse "$commit^{tree}")" ]; then out+="$auto $commit $commit"$'\n'; fi
+    cur=$p1
+  done < <(git rev-list --first-parent --parents "$from..$to")
+  if [ "$last" != "$from" ]; then
+    printf '%s %s -\n' "$from" "$to"
+    return 0
+  fi
+  [ "$from" = "$cur" ] || out+="$from $cur -"$'\n'
+  printf '%s' "$out"
+}
+
+# step_names <a> <b> <merge> [<git diff option>...]: the files of one step. A merge edited by hand
+# also lists its conflicting files: a conflict can be resolved to exactly the tree git left.
+step_names() {
+  local a=$1 b=$2 merge=$3
+  shift 3
+  git -c core.quotePath=false diff --name-only --no-renames "$@" "$a" "$b"
+  # auto_merge returns 1 for a conflict; under pipefail that would fail the caller's pipe.
+  [ "$merge" = - ] || { auto_merge "$merge^1" "$merge^2" || true; } | tail -n +2
+}
+
+# own_names <from> <to> [<git diff option>...]: the files of all steps.
+own_names() {
+  local from=$1 to=$2 steps a b merge
+  shift 2
+  steps=$(own_steps "$from" "$to") || return 1
+  while read -r a b merge; do
+    [ -z "$a" ] || step_names "$a" "$b" "$merge" "$@"
+  done <<<"$steps" | LC_ALL=C sort -u
+}
+
+# own_lines <from> <to>: the changed lines of all steps; a binary file counts as 1000000.
+own_lines() {
+  local steps a b merge
+  steps=$(own_steps "$1" "$2") || return 1
+  while read -r a b merge; do
+    [ -z "$a" ] || git diff --numstat --no-renames "$a" "$b"
+  done <<<"$steps" | awk '$1 == "-" { s += 1000000; next } { s += $1 + $2 } END { print s + 0 }'
+}
+
+# same_work <from> <to>: succeeds when <to> is <from>, or a later commit with no own edit between.
+same_work() {
+  local names
+  [ -n "$1" ] && [ -n "$2" ] || return 1
+  [ "$1" != "$2" ] || return 0
+  git merge-base --is-ancestor "$1" "$2" 2>/dev/null || return 1
+  names=$(own_names "$1" "$2") || return 1
+  [ -z "$names" ]
+}
+
+# hand_merges <from> <to>: the merges of main that were edited by hand and need a review.
+hand_merges() {
+  local steps a b merge
+  steps=$(own_steps "$1" "$2") || return 1
+  while read -r a b merge; do
+    [ -n "$a" ] && [ "$merge" != - ] || continue
+    if step_names "$a" "$b" "$merge" | grep -vE "^$TICKS_AND_REPORTS" >/dev/null; then printf '%s\n' "$merge"; fi
+  done <<<"$steps"
+}
+
+# only_bookkeeping <from> <to>: succeeds if the own edits between the two touch only
 # files that need no review: task ticks (openspec/changes/<name>/tasks.md), the
 # archive move (openspec/changes/archive/**, and deletions under openspec/changes/),
-# the spec sync (openspec/specs/**) and review reports (.agents/reports/**).
+# the spec sync (openspec/specs/**) and review reports (.agents/reports/**). In a merge of
+# main that was edited by hand only task ticks and reports count: the others can lose text of main.
 only_bookkeeping() {
-  local bad
-  bad=$({
-    git diff --name-only --no-renames --diff-filter=d "$1" "$2" |
-      grep -vE "^(openspec/specs/|openspec/changes/archive/|$TICKS_AND_REPORTS)" || true
-    git diff --name-only --no-renames --diff-filter=D "$1" "$2" | grep -vE '^openspec/changes/' || true
-  })
-  [ -z "$bad" ]
+  local steps a b merge bad
+  steps=$(own_steps "$1" "$2") || return 1
+  bad=$(hand_merges "$1" "$2") || return 1
+  [ -z "$bad" ] || return 1
+  while read -r a b merge; do
+    [ -n "$a" ] && [ "$merge" = - ] || continue
+    bad=$({
+      git diff --name-only --no-renames --diff-filter=d "$a" "$b" |
+        grep -vE "^(openspec/specs/|openspec/changes/archive/|$TICKS_AND_REPORTS)" || true
+      git diff --name-only --no-renames --diff-filter=D "$a" "$b" | grep -vE '^openspec/changes/' || true
+    })
+    [ -z "$bad" ] || return 1
+  done <<<"$steps"
+}
+
+# base_conflict <base>: whether HEAD conflicts with origin/<base>, fetched first. Changes nothing in
+# the working tree. Returns 0 without a conflict; 1 with one (prints the files); 2 when origin
+# cannot be read now; 3 when it can never work (prints why).
+base_conflict() {
+  local base=$1 out rc=0
+  if ! git check-ref-format --branch "$base" >/dev/null 2>&1 || [[ $base == -* ]]; then
+    printf "the PR base '%s' is not a valid branch name\n" "$base"
+    return 3
+  fi
+  if ! git fetch -q origin "+refs/heads/$base:refs/remotes/origin/$base" >/dev/null 2>&1; then
+    git ls-remote --exit-code --heads origin "refs/heads/$base" >/dev/null 2>&1 || rc=$?
+    [ "$rc" = 2 ] || return 2
+    printf 'the PR base branch %s is gone from origin\n' "$base"
+    return 3
+  fi
+  out=$(auto_merge "refs/remotes/origin/$base" HEAD) || rc=$?
+  case $rc in
+    0) ;;
+    1) printf '%s\n' "$out" | tail -n +2 ;;
+    *)
+      echo "git cannot compute the merge (git 2.38 or newer is needed)"
+      return 3
+      ;;
+  esac
+  return "$rc"
+}
+
+# conflict_help <pr base> <base in the state block, or "">: what to do about a conflict.
+conflict_help() {
+  if [ "$1" != main ] || { [ -n "$2" ] && [ "$2" != main ]; }; then
+    echo "the PR is stacked: merge nothing into it; when the parent has landed the main agent runs scripts/flow/restack; if it has not landed, or restack refuses, the issue is parked"
+  else
+    echo "merge main once: git fetch origin main && git merge origin/main; resolve, run the tests of these files, commit, push, request again"
+  fi
 }
 
 # ci_read <pr> <sha>: prints one line `<bucket>\t<job>` per CI job of the head, in the
@@ -646,4 +782,42 @@ failed_tests() {
   sed -E "s/^[^${tab}]*${tab}[^${tab}]*${tab}[^ ]* //" |
     sed -nE "s/^([A-Za-z0-9_.\$]+) > (.+) FAILED\$/\\1${tab}\\2/p" |
     awk -F'\t' '{ n = split($1, p, "."); print p[n] "." $2 }' | reduce_name | sed -E 's/^([^. ]+)\. /\1./' | LC_ALL=C sort -u
+}
+
+# The title of an issue for a test: reduced; a name that lost a letter or was cut gets a hash of
+# the full name. Only tests whose names differ in nothing but ASCII signs share an issue.
+test_name() {
+  local full=$1 short
+  short=$(printf '%s\n' "$full" | reduce_name)
+  if [ "${#full}" -gt 140 ] || LC_ALL=C grep -q '[^ -~]' <<<"$full"; then
+    short="$(printf '%s' "$short" | cut -c1-140 | sed 's/ *$//') $(printf '%s' "$full" | sha256sum | cut -c1-8)"
+  fi
+  printf '%s\n' "$short"
+}
+
+# report_tests <vitest|e2e> <report> [<status>]: the failed tests of a JSON report, one object per
+# line: {name, project, error, file, title}; {"outside": true} is an error that belongs to no
+# file. For e2e <status> is `unexpected` (default) or `flaky` (failed, then passed on the retry).
+# Fails when the report is unreadable.
+report_tests() {
+  local kind=$1 file=$2 status=${3:-unexpected}
+  # shellcheck disable=SC2016
+  local clean='def clean: (. // "") | tostring | gsub("\u001b\\[[0-9;?]*[A-Za-z]"; "") | gsub("[\u0000-\u0009\u000b-\u001f\u007f]"; "")
+    | split("\n") | map(select(test("\\S"))) | .[0:5] | join("\n") | .[0:500];'
+  if [ "$kind" = vitest ]; then
+    jq -c "$clean"'
+      .testResults[] | (.name | sub("^.*?/frontend/(?=src/)"; "")) as $file
+      | [.assertionResults[]? | select(.status == "failed")] as $tests
+      | ($tests[] | {name: ([$file] + .ancestorTitles + [.title] | join(" ")), project: "", error: (.failureMessages[0] | clean)}),
+        (select(.status == "failed" and (($tests | length) == 0 or (.message // "") != ""))
+          | {name: $file, project: "", error: (.message | clean)})' "$file"
+  else
+    jq -c --arg status "$status" "$clean"'
+      def walk_suites($titles): (.specs[]? as $spec | $spec.tests[] | select(.status == $status)
+          | {name: (["e2e/" + $spec.file] + $titles + [$spec.title] | join(" ")), project: .projectName,
+             error: ([.results[]? | .error.message // empty] | first | clean),
+             file: $spec.file, title: ($titles + [$spec.title] | join(" "))}),
+        (.suites[]? | walk_suites($titles + [.title]));
+      (.suites[] | walk_suites([])), (.errors[]? | select($status == "unexpected") | {outside: true})' "$file"
+  fi
 }

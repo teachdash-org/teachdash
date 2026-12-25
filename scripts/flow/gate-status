@@ -147,7 +147,18 @@ if [ -z "${FLOW_GH_JSON:-}" ] && git rev-parse --is-inside-work-tree >/dev/null 
   fi
 fi
 
-printf '%s\n' "$data" | awk -F'\t' -v marker="$MARKER" -v carry="$carry" '
+# Whether the commits after the last code request need no review (bookkeeping, merges of main).
+quiet=0
+if [ -z "${FLOW_GH_JSON:-}" ] && git rev-parse --is-inside-work-tree >/dev/null 2>&1 &&
+  [ "$(git symbolic-ref --short HEAD 2>/dev/null || true)" = "$(printf '%s\n' "$data" | awk -F'\t' '$1 == "H" { print $2; exit }')" ]; then
+  code_request=$(printf '%s\n' "$data" | awk -F'\t' -v a="$rs_author" -v m="$MARKER Code gate: please review" '$1 == "C" && $2 == a && index($4, m) == 1 { print $3 "\t" $4 }' | sort | tail -n 1)
+  if [[ $code_request =~ \.\.([0-9a-f]{7,40}) ]]; then
+    code_end=$(commit_of "${BASH_REMATCH[1]}")
+    if [ -n "$code_end" ] && git merge-base --is-ancestor "$code_end" HEAD 2>/dev/null && only_bookkeeping "$code_end" HEAD; then quiet=1; fi
+  fi
+fi
+
+printf '%s\n' "$data" | awk -F'\t' -v marker="$MARKER" -v carry="$carry" -v quiet="$quiet" '
   BEGIN {
     n = split("spec tests code archived", gates, " ")
     nc = split(carry, citems, ",")
@@ -209,7 +220,7 @@ printf '%s\n' "$data" | awk -F'\t' -v marker="$MARKER" -v carry="$carry" '
       if (g == "code" && who[g] != "" && !carried) {
         after = 0
         for (k = 1; k <= ncommits; k++) if (commits[k] > when[g]) after++
-        if (after > 0) line = line "; " after " commit" (after > 1 ? "s" : "") " after the approval"
+        if (after > 0) line = line "; " after " commit" (after > 1 ? "s" : "") " after the approval" (quiet ? " (bookkeeping or merges of main, no review needed)" : "")
       }
       print line
     }
