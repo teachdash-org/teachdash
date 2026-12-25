@@ -92,7 +92,7 @@ rail | < Back: Students                             [<] Students
 ### States per screen
 
 - Students row: the link is always enabled.
-- Loading: h1 ("Dictionary" or the passed name), search, "Loading…"; "Add word" disabled, no hint, no language line. While the student or courses read is pending, one blank line, hidden from assistive technology, holds the place of the language line, so the list does not move when it arrives; it goes if the read fails or no line comes. The student page holds nothing.
+- Loading: h1 ("Dictionary" or the passed name), search, "Loading…"; "Add word" disabled, no hint, no language line. While the student or courses read is pending, one blank line, hidden from assistive technology, holds the place of the language line, so at widths where that line fits on one line the list does not move when it arrives (where it wraps, as at 360, the list moves by one line); it goes if the read fails or no line comes. The student page holds nothing.
 - Empty: the teacher's empty sentence; "Add word" stays; no table or pager.
 - Empty search: "No words match “x”." and "Clear search".
 - Error: `ErrorWithRetry` "The dictionary could not be loaded."; separately "The student's courses could not be loaded." (also for a failed student read).
