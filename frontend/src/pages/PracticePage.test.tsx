@@ -6,7 +6,14 @@ import {
   screen,
   within,
 } from '@testing-library/react'
-import { MemoryRouter, useLocation, useNavigationType } from 'react-router'
+import { useEffect } from 'react'
+import {
+  MemoryRouter,
+  useLocation,
+  useNavigate,
+  useNavigationType,
+  type NavigateFunction,
+} from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { App } from '../App'
 import { setUiLanguage } from '../i18n'
@@ -89,7 +96,14 @@ function backend(role: string | null, practice?: Handler) {
   })
 }
 
+// The router's `navigate`, for the browser's Back button.
+let navigate: NavigateFunction
+
 function Probe() {
+  const router = useNavigate()
+  useEffect(() => {
+    navigate = router
+  }, [router])
   const location = useLocation()
   const type = useNavigationType()
   return (
@@ -830,6 +844,7 @@ async function startSession(
   tasks: unknown[],
   answer: Answering,
   pairs = [EN_RU],
+  chosenPair?: string,
 ) {
   practice(
     () => batch(pairs),
@@ -843,6 +858,9 @@ async function startSession(
   )
   open('/student/vocabulary/practice')
   await screen.findByRole('radio', { name: en.vocabulary.practice.type })
+  if (chosenPair) {
+    fireEvent.change(languages(), { target: { value: chosenPair } })
+  }
   fireEvent.click(
     radio(
       mode === 'CHOOSE'
@@ -1512,4 +1530,585 @@ test('[web-vocabulary/R7-S19] A language switch keeps the session', async () => 
   })
   expect(screen.getByText(ru.vocabulary.practice.typeWord)).toBeTruthy()
   expect(screen.queryByText(en.vocabulary.practice.typeWord)).toBeNull()
+})
+
+const score = (right: number, total: number, copy = en) =>
+  copy.vocabulary.practice.score
+    .replace('{{right, number}}', String(right))
+    .replace('{{total, number}}', String(total))
+const summaryHeading = (right: number, total: number) =>
+  screen.getByRole('heading', { level: 2, name: score(right, total) })
+const querySummary = () =>
+  screen.queryByRole('heading', { level: 2, name: /correct$/ })
+const title = () => screen.getByRole('heading', { level: 1 })
+const notFound = () => problem(404, 'NOT_FOUND')
+
+async function answerTask(mode: Mode) {
+  if (mode === 'CHOOSE') await press(button('яблоко'))
+  else await typeAndCheck('x')
+}
+const pressNext = () => press(button(en.vocabulary.practice.next))
+const pressEnd = () => press(button(en.vocabulary.practice.end))
+const again = () => button(en.vocabulary.practice.again)
+
+// A session of `outcomes.length` tasks, each answered and followed by "Next".
+async function finish(
+  mode: Mode,
+  outcomes: object[],
+  tasks: unknown[] = tasksOf(mode, outcomes.length),
+  pairs = [EN_RU],
+) {
+  let answered = 0
+  await startSession(mode, tasks, () => result(outcomes[answered++]), pairs)
+  for (let done = 0; done < outcomes.length; done++) {
+    await answerTask(mode)
+    await pressNext()
+  }
+}
+
+// Every practice batch request from now on is answered by `next`.
+function laterBatches(next: () => Response | Promise<Response>) {
+  const others = fetchMock.getMockImplementation()!
+  fetchMock.mockImplementation((url: string, init?: RequestInit) =>
+    url.includes('vocabulary/practice?')
+      ? Promise.resolve(next())
+      : (others(url, init) as Promise<Response>),
+  )
+}
+
+const WORDS = [
+  ['apple', 'яблоко', { learned: true }],
+  ['pear', 'груша', { correct: false }],
+  ['plum', 'слива', {}],
+  ['fig', 'инжир', { correct: false }],
+  ['map', 'карта', {}],
+  ['cup', 'чашка', {}],
+] as const
+
+// The session of R8-S1: the word is asked for in `CHOOSE` and expected in `TYPE`.
+const finishWords = (mode: Mode) =>
+  finish(
+    mode,
+    WORDS.map(([word, translation, outcome]) => ({
+      ...outcome,
+      expected: mode === 'CHOOSE' ? translation : word,
+    })),
+    WORDS.map(([word, translation], index) => ({
+      entryId: String(index + 1),
+      prompt: mode === 'CHOOSE' ? word : translation,
+      ...(mode === 'CHOOSE' ? { options: OPTIONS } : {}),
+    })),
+  )
+
+// The rows of the list under a level 2 heading, as [word, its lang, translation, its lang].
+const rowsUnder = (name: string) =>
+  Array.from(
+    screen
+      .getByRole('heading', { level: 2, name })
+      .parentElement!.querySelectorAll('li'),
+    (item) =>
+      Array.from(item.querySelectorAll('span'), (span) => [
+        span.textContent,
+        span.lang,
+      ]).flat(),
+  )
+
+test('[web-vocabulary/R8-S1] The summary lists the learned and the missed words', async () => {
+  for (const mode of ['CHOOSE', 'TYPE'] as const) {
+    // given, when "Next" is pressed on the last task
+    await finishWords(mode)
+
+    // then
+    expect(document.activeElement).toBe(summaryHeading(4, 6))
+    expect(rowsUnder(en.vocabulary.practice.learnedList)).toEqual([
+      ['apple', 'en', 'яблоко', 'ru'],
+    ])
+    expect(rowsUnder(en.vocabulary.practice.missed)).toEqual([
+      ['pear', 'en', 'груша', 'ru'],
+      ['fig', 'en', 'инжир', 'ru'],
+    ])
+    for (const word of ['plum', 'map', 'cup']) {
+      expect(screen.queryByText(word)).toBeNull()
+    }
+    const link = within(screen.getByRole('main')).getByRole('link', {
+      name: en.vocabulary.practice.toDictionary,
+    })
+    expect(again().className).toContain('primary')
+    expect(link.className).toContain('quiet')
+    expect(
+      again().compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(queryButton(en.vocabulary.practice.end)).toBeNull()
+    reset()
+  }
+})
+
+test('[web-vocabulary/R8-S2] A list with nothing in it is left out', async () => {
+  // given every answer right and none learned
+  await finish('CHOOSE', [{}, {}])
+
+  // then
+  expect(summaryHeading(2, 2)).toBeTruthy()
+  expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(1)
+  expect(within(screen.getByRole('main')).queryByRole('list')).toBeNull()
+  reset()
+
+  // and every answer wrong
+  await finish('CHOOSE', [{ correct: false }, { correct: false }])
+  expect(
+    screen
+      .getAllByRole('heading', { level: 2 })
+      .map((each) => each.textContent),
+  ).toEqual([score(0, 2), en.vocabulary.practice.missed])
+  expect(
+    within(within(screen.getByRole('main')).getByRole('list')).getAllByRole(
+      'listitem',
+    ),
+  ).toHaveLength(2)
+})
+
+test('[web-vocabulary/R8-S3] Practise again loads a new batch', async () => {
+  for (const mode of ['CHOOSE', 'TYPE'] as const) {
+    // given the summary and the next batch held
+    await finish(mode, [{}], tasksOf(mode, 1), [RU_EN, EN_RU])
+    const gate = held()
+    laterBatches(() => gate.response)
+    const pressed = again()
+    pressed.focus()
+
+    // when
+    fireEvent.click(pressed)
+    fireEvent.click(pressed)
+
+    // then
+    expect(practiceRequests()).toHaveLength(3)
+    expect(query(2)).toBe(query(1))
+    expect(query(2)).toBe(
+      `mode=${mode}&sourceLanguage=ru&translationLanguage=en`,
+    )
+    expect(document.activeElement).toBe(summaryHeading(1, 1))
+    expect(pressed.disabled).toBe(true)
+    expect(pressed.getAttribute('aria-busy')).toBe('true')
+    expect(within(pressed).getByText(en.ui.loading)).toBeTruthy()
+
+    // and task 1 of the new batch is shown with nothing of the old session
+    await act(async () => {
+      gate.answer(batch([EN_RU, RU_EN], tasksOf(mode, 2), RU_EN))
+    })
+    expect(screen.getByText('1 of 2')).toBeTruthy()
+    expect(querySummary()).toBeNull()
+    expect(screen.queryByText(en.studentLesson.result.correct)).toBeNull()
+    expect(document.activeElement).toBe(
+      mode === 'CHOOSE' ? optionGroup() : answerInput(),
+    )
+
+    // and its summary counts its own answers only
+    await answerTask(mode)
+    await pressEnd()
+    expect(querySummary()).not.toBeNull()
+    reset()
+  }
+})
+
+test('[web-vocabulary/R8-S4] Practise again fails', async () => {
+  for (const [failure, message] of [
+    [FAILURES[0][1], en.errors.generic],
+    [FAILURES[1][1], en.errors.INTERNAL_ERROR],
+  ] as const) {
+    // given
+    await finish('CHOOSE', [{}])
+    let next: () => Response | Promise<Response> = failure
+    laterBatches(() => next())
+
+    // when
+    await press(again())
+
+    // then the summary stays with the alert and "Try again" under its buttons
+    expect(summaryHeading(1, 1)).toBeTruthy()
+    expect(screen.getByRole('alert').textContent).toBe(message)
+    const retry = button(en.ui.tryAgain)
+    expect(
+      again().compareDocumentPosition(retry) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(document.activeElement).toBe(again())
+
+    // and "Try again" sends the same, held
+    let gate = held()
+    next = () => gate.response
+    fireEvent.click(retry)
+    fireEvent.click(retry)
+    expect(practiceRequests()).toHaveLength(4)
+    expect(query(3)).toBe(query(2))
+    expect(document.activeElement).toBe(summaryHeading(1, 1))
+    expect(retry.disabled).toBe(true)
+    expect(retry.getAttribute('aria-busy')).toBe('true')
+    expect(within(retry).getByText(en.ui.loading)).toBeTruthy()
+    expect(again().disabled).toBe(true)
+
+    // and another failure keeps the alert, with focus on "Try again"
+    await act(async () => {
+      gate.answer(problem(500, 'INTERNAL_ERROR'))
+    })
+    expect(screen.getByRole('alert')).toBeTruthy()
+    expect(document.activeElement).toBe(retry)
+
+    // and success shows the new batch
+    gate = held()
+    fireEvent.click(retry)
+    await act(async () => {
+      gate.answer(batch([EN_RU], tasksOf('CHOOSE', 3)))
+    })
+    expect(screen.getByText('1 of 3')).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
+    reset()
+  }
+})
+
+test('[web-vocabulary/R8-S5] Practise again has nothing to give', async () => {
+  const session = () =>
+    finish('CHOOSE', [{}], tasksOf('CHOOSE', 1), [EN_RU, RU_EN])
+
+  // given the pair fully learned
+  await session()
+  laterBatches(() => batch([pairOf('en', 'ru', 12, 12), RU_EN]))
+
+  // when
+  await press(again())
+
+  // then
+  expect(screen.getByText(en.vocabulary.practice.allLearned)).toBeTruthy()
+  expect(querySummary()).toBeNull()
+  expect(document.activeElement).toBe(title())
+  reset()
+
+  // and too few translations for a choice
+  await session()
+  laterBatches(() => problem(409, 'NOT_ENOUGH_ENTRIES'))
+  await press(again())
+  expect(querySummary()).toBeNull()
+  expect(languages().value).toBe('en-ru')
+  const choose = radio(en.vocabulary.practice.choose)
+  expect(choose.disabled).toBe(true)
+  expect(textsOf(choose, 'aria-describedby')).toEqual([
+    en.vocabulary.practice.chooseHint,
+  ])
+  expect(radio(en.vocabulary.practice.type).checked).toBe(true)
+  expect(document.activeElement).toBe(radio(en.vocabulary.practice.type))
+  expect(screen.queryByRole('alert')).toBeNull()
+  reset()
+
+  // and the pair gone while others remain
+  await session()
+  laterBatches(() => batch([RU_EN, pairOf('de', 'ru', 2, 0)], [], EN_RU))
+  await press(again())
+  expect(languages().value).toBe('ru-en')
+  expect(languages().options[0].textContent).toBe(
+    'Russian – English (1 word, 0 learned)',
+  )
+  expect(startButton().disabled).toBe(false)
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(document.activeElement).toBe(title())
+})
+
+test('[web-vocabulary/R8-S6] Back to the dictionary', async () => {
+  // given
+  await finish('CHOOSE', [{}])
+
+  // when
+  fireEvent.click(
+    screen.getByRole('link', { name: en.vocabulary.practice.toDictionary }),
+  )
+
+  // then
+  const dictionary = await heading(en.rail.dictionary)
+  await waitForFocus(dictionary)
+  expect(here()).toBe('/student/vocabulary|PUSH')
+})
+
+test('[web-vocabulary/R7-S14] The last word was deleted', async () => {
+  // given the last task after other answers
+  let next: Answering = () => result()
+  await startSession('CHOOSE', tasksOf('CHOOSE', 3), () => next())
+  for (let done = 0; done < 2; done++) {
+    await answerTask('CHOOSE')
+    await pressNext()
+  }
+  const before = statuses()
+
+  // when
+  next = notFound
+  await answerTask('CHOOSE')
+
+  // then the summary leaves the task out, with the line above its heading
+  expect(document.activeElement).toBe(summaryHeading(2, 2))
+  const line = screen.getByText(en.vocabulary.practice.skipped)
+  expect(before).toContain(line.closest('[role="status"]'))
+  expect(
+    line.compareDocumentPosition(summaryHeading(2, 2)) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
+  reset()
+
+  // and a batch whose every task is gone starts over, or fails to
+  for (const [mode, count, fails] of [
+    ['CHOOSE', 3, false],
+    ['TYPE', 1, false],
+    ['CHOOSE', 1, true],
+  ] as const) {
+    // given
+    await startSession(mode, tasksOf(mode, count), notFound, [EN_RU, RU_EN])
+    for (let done = 1; done < count; done++) await answerTask(mode)
+    const region = statuses()
+    const gate = held()
+    laterBatches(() => gate.response)
+    let questionThere: boolean | undefined
+    const asked = () =>
+      screen.queryByText(
+        mode === 'CHOOSE' ? /^word|^apple/ : /^перевод|^яблоко/,
+      )
+    title().addEventListener('focus', () => {
+      questionThere ??= asked() !== null
+    })
+
+    // when the last answer gets 404
+    await answerTask(mode)
+
+    // then no summary: the h1 is focused before the question goes, and the page loads
+    expect(questionThere).toBe(true)
+    expect(asked()).toBeNull()
+    expect(querySummary()).toBeNull()
+    expect(screen.getByText(en.ui.loading)).toBeTruthy()
+    expect(document.activeElement).toBe(title())
+    expect(query(2)).toBe('mode=TYPE')
+    const skipped = screen.getByText(en.vocabulary.practice.skipped)
+    expect(region).toContain(skipped.closest('[role="status"]'))
+
+    await act(async () => {
+      gate.answer(
+        fails ? problem(500, 'INTERNAL_ERROR') : batch([EN_RU, RU_EN]),
+      )
+    })
+    if (fails) {
+      expect(screen.getByRole('alert').textContent).toBe(
+        en.vocabulary.practice.loadFailed,
+      )
+      expect(button(en.ui.tryAgain)).toBeTruthy()
+    } else {
+      expect(radio(en.vocabulary.practice.choose).checked).toBe(true)
+      expect(languages().value).toBe('en-ru')
+    }
+    expect(screen.getByText(en.vocabulary.practice.skipped)).toBeTruthy()
+    expect(document.activeElement).toBe(title())
+    expect(practiceRequests()).toHaveLength(3)
+    reset()
+  }
+})
+
+test('[web-vocabulary/R7-S16] End session', async () => {
+  const requests = () => practiceRequests().length + answerRequests().length
+  for (const answer of [() => result(), notFound]) {
+    // given no answer, or only a skipped task
+    await startSession(
+      'TYPE',
+      tasksOf('TYPE', 3),
+      answer,
+      [EN_RU, RU_EN],
+      'ru-en',
+    )
+    if (answer === notFound) await answerTask('TYPE')
+    const sent = requests()
+
+    // when
+    await pressEnd()
+
+    // then the start view with the same pair and mode
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(requests()).toBe(sent)
+    expect(querySummary()).toBeNull()
+    expect(languages().value).toBe('ru-en')
+    expect(radio(en.vocabulary.practice.type).checked).toBe(true)
+    expect(screen.queryByText(en.vocabulary.practice.skipped)).toBeNull()
+    expect(document.activeElement).toBe(title())
+    reset()
+  }
+
+  // and with two answers, on a question and on the second feedback
+  for (const onQuestion of [true, false]) {
+    await startSession('CHOOSE', tasksOf('CHOOSE', 5), () => result())
+    await answerTask('CHOOSE')
+    await pressNext()
+    await answerTask('CHOOSE')
+    if (onQuestion) await pressNext()
+    const sent = requests()
+    await pressEnd()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(requests()).toBe(sent)
+    expect(document.activeElement).toBe(summaryHeading(2, 2))
+    reset()
+  }
+})
+
+test('[web-vocabulary/R7-S17] End session while an answer is on its way', async () => {
+  for (const answeredBefore of [0, 1]) {
+    // given a held answer
+    const gate = held()
+    let next: Answering = () => result()
+    await startSession('CHOOSE', tasksOf('CHOOSE', 3), () => next())
+    if (answeredBefore) {
+      await answerTask('CHOOSE')
+      await pressNext()
+    }
+    next = () => gate.response
+    await answerTask('CHOOSE')
+
+    // when
+    await pressEnd()
+
+    // then
+    if (answeredBefore) {
+      expect(document.activeElement).toBe(summaryHeading(1, 1))
+    } else {
+      expect(startButton()).toBeTruthy()
+      expect(document.activeElement).toBe(title())
+    }
+    const signal = (answerRequests().at(-1)![1] as RequestInit).signal
+    expect(signal?.aborted ?? false).toBe(false)
+
+    // and the late response changes nothing
+    const page = screen.getByRole('main').innerHTML
+    const focused = document.activeElement
+    await act(async () => {
+      gate.answer(result())
+    })
+    expect(screen.getByRole('main').innerHTML).toBe(page)
+    expect(document.activeElement).toBe(focused)
+    reset()
+  }
+
+  // and nothing of it in a new session that serves the same entry
+  const gate = held()
+  await startSession('CHOOSE', tasksOf('CHOOSE', 3), () => gate.response)
+  await answerTask('CHOOSE')
+  await pressEnd()
+  expect(document.activeElement).toBe(title())
+  await press(startButton())
+  const page = screen.getByRole('main').innerHTML
+  const focused = document.activeElement
+  expect(focused).toBe(optionGroup())
+  await act(async () => {
+    gate.answer(result())
+  })
+  expect(screen.getByRole('main').innerHTML).toBe(page)
+  expect(document.activeElement).toBe(focused)
+  await pressEnd()
+  expect(querySummary()).toBeNull()
+})
+
+test('[web-vocabulary/R7-S18] Leaving in the middle', async () => {
+  const atStart = async () => {
+    expect(
+      await screen.findByRole('radio', { name: en.vocabulary.practice.type }),
+    ).toBeTruthy()
+    expect(querySummary()).toBeNull()
+    expect(screen.queryByText('2 of 3')).toBeNull()
+  }
+  const unloadAsks = () => {
+    const event = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(event)
+    return event.defaultPrevented
+  }
+  for (const heldAnswer of [false, true]) {
+    for (const leave of ['link', 'back', 'reload'] as const) {
+      // given a session with an answer, and one more on its way
+      const gate = held()
+      let next: Answering = () => result()
+      await startSession('CHOOSE', tasksOf('CHOOSE', 3), () => next())
+      await answerTask('CHOOSE')
+      await pressNext()
+      if (heldAnswer) {
+        next = () => gate.response
+        await answerTask('CHOOSE')
+      }
+      const sent = answerRequests().length
+
+      // when the student leaves
+      expect(unloadAsks()).toBe(false)
+      if (leave === 'reload') {
+        cleanup()
+        open('/student/vocabulary/practice')
+      } else {
+        if (leave === 'link') {
+          fireEvent.click(
+            screen.getByRole('link', { name: en.vocabulary.practice.back }),
+          )
+        } else {
+          await act(async () => {
+            await navigate('/student/vocabulary')
+          })
+          await act(async () => {
+            await navigate(-1)
+          })
+          await act(async () => {
+            await navigate(-1)
+          })
+        }
+        // then nothing asks, and the page is left
+        expect(screen.queryByRole('dialog')).toBeNull()
+        if (leave === 'link') {
+          fireEvent.click(
+            await screen.findByRole('link', {
+              name: en.vocabulary.practice.action,
+            }),
+          )
+        }
+      }
+
+      // and it opens at the start view, with nothing aborted or repeated
+      await atStart()
+      expect(answerRequests()).toHaveLength(sent)
+      const signal = (answerRequests().at(-1)![1] as RequestInit).signal
+      expect(signal?.aborted ?? false).toBe(false)
+      await act(async () => {
+        gate.answer(result())
+      })
+      await atStart()
+      reset()
+    }
+  }
+
+  // and after a session that ended with 401: the client records the page it sent from
+  window.history.pushState({}, '', '/student/vocabulary/practice')
+  let next: Answering = () => result()
+  await startSession('CHOOSE', tasksOf('CHOOSE', 3), () => next())
+  const others = fetchMock.getMockImplementation()!
+  fetchMock.mockImplementation((url: string, init?: RequestInit) =>
+    url === '/api/auth/login'
+      ? Promise.resolve(
+          Response.json({
+            id: '1',
+            name: 'Sam Student',
+            email: 's@example.com',
+            role: 'STUDENT',
+            timeZone: 'UTC',
+            nativeLanguage: 'ru',
+          }),
+        )
+      : (others(url, init) as Promise<Response>),
+  )
+  await answerTask('CHOOSE')
+  await pressNext()
+  next = () => problem(401, 'UNAUTHENTICATED')
+  await answerTask('CHOOSE')
+  fireEvent.change(await screen.findByLabelText(en.login.email), {
+    target: { value: 's@example.com' },
+  })
+  fireEvent.change(screen.getByLabelText(en.login.password), {
+    target: { value: 'secret-password' },
+  })
+  await press(screen.getByRole('button', { name: en.login.submit }))
+
+  await atStart()
+  expect(here()).toContain('/student/vocabulary/practice|')
+  expect(answerRequests()).toHaveLength(2)
+  window.history.pushState({}, '', '/')
 })

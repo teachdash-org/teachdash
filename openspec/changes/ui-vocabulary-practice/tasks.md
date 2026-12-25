@@ -29,14 +29,14 @@ slice: the main agent starts it on GitHub Actions.
 
 ## 4. Summary and the end of a session (frontend/)
 
-- [ ] 4.1 The summary and "Practise again". Vitest: [R8-S1], [R8-S2], [R8-S3], [R8-S4], [R8-S5], [R8-S6]
-- [ ] 4.2 "End session", the deleted last word and leaving. Vitest: [R7-S14] (also the failed reload), [R7-S16], [R7-S17], [R7-S18]
-- [ ] 4.3 Playwright (`practice.spec.ts`): [R8-S7]; real backend: [R9-S4], which also proves the reload part of [R9-S3]
-- [ ] 4.4 Correct the comments in `src/moreMenu.test.tsx`, `src/ui/Rail.test.tsx` and `e2e/fixtures/rail.tsx` that say the real role lists are too short for "More"; no assertion changes, and those tests stay green
+- [x] 4.1 The summary and "Practise again". Vitest: [R8-S1], [R8-S2], [R8-S3], [R8-S4], [R8-S5], [R8-S6]
+- [x] 4.2 "End session", the deleted last word and leaving. Vitest: [R7-S14] (also the failed reload), [R7-S16], [R7-S17], [R7-S18]
+- [x] 4.3 Playwright (`practice.spec.ts`): [R8-S7]; real backend: [R9-S4], which also proves the reload part of [R9-S3]
+- [x] 4.4 Correct the comments in `src/moreMenu.test.tsx`, `src/ui/Rail.test.tsx` and `e2e/fixtures/rail.tsx` that say the real role lists are too short for "More"; no assertion changes, and those tests stay green
 
 ## 5. Checks of the whole change
 
-- [ ] 5.1 `npm run lint`, `npm run build`, Vitest and `scripts/check-scenario-coverage.sh` pass with no pending `web-vocabulary` ID
+- [x] 5.1 `npm run lint`, `npm run build`, Vitest and `scripts/check-scenario-coverage.sh` pass with no pending `web-vocabulary` ID
 - [ ] 5.2 Final shots of the shot list (`design.md`), by `.agents/zshots.md`
 - [ ] 5.3 PR "Live check" block from the live-check items, with `scripts/flow/pr-block live-check`; the text of `design.md` "Decisions to check" goes into the PR block
 

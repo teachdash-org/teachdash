@@ -27,6 +27,7 @@ import { Text } from '../ui/Text'
 import { TitleBar } from '../ui/TitleBar'
 import { PracticeQuestion } from './PracticeQuestion'
 import { pairKey, PracticeStart, type StartFailure } from './PracticeStart'
+import { PracticeSummary } from './PracticeSummary'
 
 const DICTIONARY = '/student/vocabulary'
 
@@ -41,8 +42,6 @@ type Session = {
   position: number
   // The judged answers, in order, with what was asked.
   answers: (PracticeResult & { task: PracticeTask })[]
-  // Tasks whose entry was deleted: they have no answer.
-  skipped: number
   ended: boolean
 }
 
@@ -56,6 +55,7 @@ export function PracticePage() {
   const startButton = useRef<HTMLButtonElement>(null)
   const startRetryButton = useRef<HTMLButtonElement>(null)
   const loadRetryButton = useRef<HTMLButtonElement>(null)
+  const summaryHeading = useRef<HTMLHeadingElement>(null)
   const mounted = useRef(false)
   const sessions = useRef(0)
 
@@ -66,6 +66,7 @@ export function PracticePage() {
   const [chosenKey, setChosenKey] = useState<string>()
   const [mode, setMode] = useState<PracticeMode>('CHOOSE')
   const [chooseBlocked, setChooseBlocked] = useState(false)
+  // The batch request of "Start" or "Practise again", or of its "Try again".
   const [pending, setPending] = useState<'start' | 'retry'>()
   const [failure, setFailure] = useState<StartFailure>()
   const [session, setSession] = useState<Session>()
@@ -147,67 +148,17 @@ export function PracticePage() {
       focusAfter.to === 'title' || focusAfter.to === 'loadRetry'
         ? loadRetryButton.current
         : title.current
-    if (focusUnmoved(from)) target?.focus()
+    if (
+      focusUnmoved(from) ||
+      document.activeElement === summaryHeading.current
+    ) {
+      target?.focus()
+    }
   }, [focusAfter])
 
-  const start = async (pressed: 'start' | 'retry') => {
-    if (!pair) return
-    const sent = { mode, languages: pair }
-    // The pressed button is disabled below, which would drop its focus to <body>.
-    title.current?.focus()
-    setPending(pressed)
-    try {
-      const batch = await getPracticeBatch(sent)
-      if (!mounted.current) return
-      setPending(undefined)
-      setFailure(undefined)
-      showPairs(batch, sent.languages)
-      if (batch.languages && batch.tasks.length > 0) {
-        setSkipLine(false)
-        setSession({
-          id: ++sessions.current,
-          mode: sent.mode,
-          languages: batch.languages,
-          tasks: batch.tasks,
-          position: 0,
-          answers: [],
-          skipped: 0,
-          ended: false,
-        })
-      }
-    } catch (error) {
-      if (!mounted.current) return
-      setPending(undefined)
-      const code = error instanceof ApiError ? error.code : undefined
-      if (code === 'NOT_ENOUGH_ENTRIES' && sent.mode === 'CHOOSE') {
-        setFailure(undefined)
-        setChooseBlocked(true)
-        setMode('TYPE')
-        setFocusAfter({ to: 'type' })
-      } else {
-        setFailure({ code })
-        setFocusAfter({ to: pressed })
-      }
-    }
-  }
-
-  // The one end of a session, after the last task and on "End session". For now it leads back
-  // to the start view whatever was answered.
-  const endSession = (ended: Session) => {
-    title.current?.focus()
-    setSession({ ...ended, ended: true })
-  }
-
-  // To the task after the shown one; `gone` when the shown one was deleted.
-  const advance = (from: Session, gone: boolean) => {
-    const skipped = from.skipped + (gone ? 1 : 0)
-    setSkipLine(gone)
-    if (from.position + 1 < from.tasks.length) {
-      setSession({ ...from, position: from.position + 1, skipped })
-    } else {
-      endSession({ ...from, skipped })
-    }
-  }
+  // A session that ended with an answer shows its summary, one with none the start view.
+  const summary =
+    session?.ended && session.answers.length > 0 ? session : undefined
 
   // A choice is no longer possible: back to the start view, with no request.
   const blockChoice = () => {
@@ -217,6 +168,79 @@ export function PracticePage() {
     setChooseBlocked(true)
     setMode('TYPE')
     setFocusAfter({ to: 'type' })
+  }
+
+  // "Start", or "Practise again" for the mode and pair of the summary.
+  const start = async (pressed: 'start' | 'retry') => {
+    const sent = summary ?? (pair ? { mode, languages: pair } : undefined)
+    if (!sent) return
+    // The pressed button is disabled below, which would drop its focus to <body>.
+    ;(summary ? summaryHeading : title).current?.focus()
+    setPending(pressed)
+    try {
+      const batch = await getPracticeBatch({
+        mode: sent.mode,
+        languages: sent.languages,
+      })
+      if (!mounted.current) return
+      setPending(undefined)
+      setFailure(undefined)
+      setSkipLine(false)
+      showPairs(batch, sent.languages)
+      if (batch.languages && batch.tasks.length > 0) {
+        setSession({
+          id: ++sessions.current,
+          mode: sent.mode,
+          languages: batch.languages,
+          tasks: batch.tasks,
+          position: 0,
+          answers: [],
+          ended: false,
+        })
+      } else {
+        setSession(undefined)
+        setFocusAfter({ to: 'title' })
+      }
+    } catch (error) {
+      if (!mounted.current) return
+      setPending(undefined)
+      const code = error instanceof ApiError ? error.code : undefined
+      if (code === 'NOT_ENOUGH_ENTRIES' && sent.mode === 'CHOOSE') {
+        blockChoice()
+      } else {
+        setFailure({ code })
+        setFocusAfter({ to: pressed })
+      }
+    }
+  }
+
+  // The one end of a session, after the last task and on "End session".
+  const endSession = (ended: Session) => {
+    // The question goes: its focus must not drop to <body>.
+    title.current?.focus()
+    setSession({ ...ended, ended: true })
+  }
+
+  // Every task of the batch was deleted: the page starts over, as on arrival.
+  const startOver = () => {
+    title.current?.focus()
+    setSession(undefined)
+    setPairs(undefined)
+    setMode('CHOOSE')
+    setChooseBlocked(false)
+    void load(false)
+  }
+
+  // To the task after the shown one; `gone` when the shown one was deleted.
+  const advance = (from: Session, gone: boolean) => {
+    setSkipLine(gone)
+    if (from.position + 1 < from.tasks.length) {
+      setSession({ ...from, position: from.position + 1 })
+    } else if (from.answers.length > 0) {
+      endSession(from)
+    } else {
+      startOver()
+    }
   }
 
   const running = session && !session.ended ? session : undefined
@@ -283,6 +307,20 @@ export function PracticePage() {
         />
       ) : pairs === undefined ? (
         <Text>{t('ui.loading')}</Text>
+      ) : summary ? (
+        <PracticeSummary
+          mode={summary.mode}
+          languages={summary.languages}
+          answers={summary.answers}
+          titleRef={title}
+          headingRef={summaryHeading}
+          pending={pending}
+          failure={failure}
+          onAgain={() => void start('start')}
+          onRetry={() => void start('retry')}
+          againRef={startButton}
+          retryRef={startRetryButton}
+        />
       ) : (
         <PracticeStart
           pairs={pairs}

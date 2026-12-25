@@ -9,6 +9,7 @@ import {
 import en from '../src/i18n/en.json' with { type: 'json' }
 import ru from '../src/i18n/ru.json' with { type: 'json' }
 import { tabKey } from './accounts'
+import { post } from './itemSetup'
 import { expectNoSideScroll, seedStudent } from './studentSetup'
 
 const PAIRS = [
@@ -513,4 +514,111 @@ test('[web-vocabulary/R7-S20] A task with long texts fits a phone', async ({
       await expectNoSideScroll(page, `${where} feedback`)
     }
   }
+})
+
+test('[web-vocabulary/R8-S7] The summary in Russian on a phone', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  // given a summary of six answers, four of them right, with long words
+  await seed(page, playwright, baseURL)
+  const words = [LONG_WORD, SPACED_WORD, 'word 3', 'word 4', 'word 5', 'word 6']
+  const outcomes = [
+    { correct: false, learned: false },
+    { correct: false, learned: false },
+    { correct: true, learned: true, expected: LONG_OPTION },
+    { correct: true, learned: true, expected: SPACED_OPTION },
+    { correct: true, learned: false },
+    { correct: true, learned: false },
+  ]
+  let answered = 0
+  await mockPractice(
+    page,
+    () => words.map((prompt, i) => ({ entryId: String(i + 1), prompt })),
+    (route) => {
+      const i = answered++
+      return route.fulfill({
+        json: { expected: words[i], streak: 1, ...outcomes[i] },
+      })
+    },
+  )
+  await page.setViewportSize({ width: 360, height: 640 })
+  await page.evaluate(() => localStorage.setItem('teachdash.lang', 'ru'))
+  await start(page, 'TYPE', ru)
+  for (let i = 0; i < words.length; i++) {
+    await input(page, ru).fill('x')
+    await input(page, ru).press('Enter')
+    await next(page, ru).click()
+  }
+
+  // then it reads in Russian
+  const heading = page.getByRole('heading', { level: 2, name: 'Верно 4 из 6' })
+  await expect(heading).toBeFocused()
+  for (const name of ['Выучено сейчас', ru.vocabulary.practice.missed]) {
+    await expect(page.getByRole('heading', { level: 2, name })).toBeVisible()
+  }
+  const again = named(page, 'Тренироваться ещё')
+  const back = page
+    .getByRole('main')
+    .getByRole('link', { name: 'Вернуться в\u00a0словарь' })
+
+  // and every word is whole, the buttons are stacked and nothing scrolls sideways
+  const rows = page.getByRole('listitem')
+  await expect(rows).toHaveCount(4)
+  const texts = rows.locator('span')
+  await expect(texts).toHaveCount(8)
+  for (const [index, text] of (await texts.all()).entries()) {
+    await expectWhole(text, `word ${index}`)
+  }
+  await expectWhole(again, 'again')
+  await expectWhole(back, 'back')
+  const first = (await again.boundingBox())!
+  const second = (await back.boundingBox())!
+  expect(second.y).toBeGreaterThanOrEqual(first.y + first.height)
+  await expectNoSideScroll(page, ru.vocabulary.practice.title)
+})
+
+test('[web-vocabulary/R9-S4] Practice against the real backend', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  // given a student of their own with one word that was never practised
+  const seeded = await seedStudent(page, playwright, baseURL, [], {
+    targetLanguage: 'ru',
+  })
+  await post(page, 'student/vocabulary', {
+    courseId: seeded.courseId,
+    text: 'Ёлка',
+    translation: 'fir tree',
+    context: '',
+  })
+  await page.goto('/student/vocabulary')
+  const row = page.getByRole('row').filter({ hasText: 'Ёлка' })
+  await expect(row).toContainText('fir tree')
+  await expect(row).not.toContainText('of 3')
+
+  // when the word is typed in a session
+  await page
+    .getByRole('link', { name: en.vocabulary.practice.action, exact: true })
+    .click()
+  await page.getByRole('radio', { name: en.vocabulary.practice.type }).check()
+  await named(page, en.vocabulary.practice.start).click()
+  await expect(page.getByText('fir tree', { exact: true })).toBeVisible()
+  await input(page).fill('Ёлка')
+  await named(page, en.vocabulary.practice.check).click()
+  await expect(
+    page.getByRole('status').getByText(en.studentLesson.result.correct),
+  ).toBeVisible()
+  await next(page).click()
+  await expect(
+    page.getByRole('heading', { level: 2, name: '1 of 1 correct' }),
+  ).toBeFocused()
+  await page
+    .getByRole('link', { name: en.vocabulary.practice.toDictionary })
+    .click()
+
+  // then the list is read again with the streak
+  await expect(row).toContainText('1 of 3')
 })

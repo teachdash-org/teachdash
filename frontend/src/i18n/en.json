@@ -313,7 +313,12 @@
       "learnedNow": "Learned!",
       "next": "Next",
       "end": "End session",
-      "skipped": "This word was deleted, so it was skipped."
+      "skipped": "This word was deleted, so it was skipped.",
+      "score": "{{right, number}} of {{total, number}} correct",
+      "learnedList": "Learned in this session",
+      "missed": "Missed words",
+      "again": "Practise again",
+      "toDictionary": "Back to the dictionary"
     },
     "learned": "Learned",
     "learnedProgress": "{{n}} of 3",

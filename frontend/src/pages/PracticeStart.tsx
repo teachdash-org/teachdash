@@ -23,6 +23,41 @@ export const pairKey = (pair: LanguagePair) =>
 // A failed "Start": the code, not the translated text, so a language switch re-renders it.
 export type StartFailure = { code: string | undefined }
 
+// The failure of a batch request, under the button that sent it.
+export function BatchFailure({
+  failure,
+  pending,
+  onRetry,
+  retryRef,
+}: {
+  failure: StartFailure | undefined
+  pending: 'start' | 'retry' | undefined
+  onRetry: () => void
+  retryRef: Ref<HTMLButtonElement>
+}) {
+  const { t } = useTranslation()
+  if (!failure) return null
+  return (
+    <>
+      <StatusMessage tone="danger">
+        {messageForCode(failure.code)}
+      </StatusMessage>
+      <ButtonRow>
+        <Button
+          ref={retryRef}
+          variant="secondary"
+          busy={pending === 'retry'}
+          busyLabel={t('ui.loading')}
+          disabled={pending === 'start'}
+          onClick={onRetry}
+        >
+          {t('ui.tryAgain')}
+        </Button>
+      </ButtonRow>
+    </>
+  )
+}
+
 // The start view of the loaded practice: the pair, the mode and "Start". The choices are the
 // page's, so they stay for the length of a session.
 export function PracticeStart({
@@ -154,25 +189,12 @@ export function PracticeStart({
           {t('vocabulary.practice.start')}
         </Button>
       </Form>
-      {failure ? (
-        <>
-          <StatusMessage tone="danger">
-            {messageForCode(failure.code)}
-          </StatusMessage>
-          <ButtonRow>
-            <Button
-              ref={retryRef}
-              variant="secondary"
-              busy={pending === 'retry'}
-              busyLabel={t('ui.loading')}
-              disabled={pending === 'start'}
-              onClick={onRetry}
-            >
-              {t('ui.tryAgain')}
-            </Button>
-          </ButtonRow>
-        </>
-      ) : null}
+      <BatchFailure
+        failure={failure}
+        pending={pending}
+        onRetry={onRetry}
+        retryRef={retryRef}
+      />
     </>
   )
 }
