@@ -24,7 +24,7 @@ Run rules for every task that runs tests: every Vitest run sets `VITEST_MAX_WORK
 ## 3. After the last slice
 
 - [x] 3.1 Merge `origin/main` into the branch only if `git merge-tree` shows a conflict, with a plain merge commit, before the full run and the final shots. If #1103 merged first, use `sameAnswer` for its `isUnsaved`; if #1098 merged first, rename its "Send" to "Check".
-- [ ] 3.2 The `test-runner` role runs the full Playwright suite on all 3 projects (desktop-chromium, phone-chrome, phone-safari) and the full Vitest suite. All green, or each failure explained as not from this change.
+- [x] 3.2 The `test-runner` role runs the full Playwright suite on all 3 projects (desktop-chromium, phone-chrome, phone-safari) and the full Vitest suite. All green, or each failure explained as not from this change. Done as full Linux runs of `ci.yml` on the branch.
 - [x] 3.3 Final shots of design.md "Shot list" from a temporary zshots spec (the "before" crop from `main`); verify the files exist and the spec is not committed.
 - [x] 3.4 Put the "Live check" block in the PR from design.md "Live-check items" (`scripts/flow/pr-block live-check <file>`); verify the PR description holds it.
 - [x] 3.5 Put the "Decisions to check" block in the PR (`scripts/flow/pr-block decisions <file>`): hiding after a right answer also applies to the homework page of #1103; the tests and spec of #1098 need "Check". Verify the PR description holds it.
