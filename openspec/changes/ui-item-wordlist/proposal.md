@@ -22,11 +22,12 @@ The backend has the item type `wordlist` (`item-wordlist` R1-R3): a lesson can h
 - `web-content-items`: R2 (the exact picker lists are those of a course with no target language), R7 (the registry holds `wordlist`), R12 and R13 (20 types).
 - `web-item-photo-answer`: R1 (its entry is no longer the last).
 - `web-homework`: R1 (`wordlist` is a display-only type).
+- `web-item-word-box`, `web-item-sort`, `web-item-reorder`: R4 (the GIVEN of R4-S1 names a course with no target language).
 
 ## Impact
 
-- `frontend/src`: new `items/wordlist/`; `items/catalogue.ts`, `items/registry.ts`, `ui/ItemPicker.tsx`, `pages/LessonPage.tsx`, `pages/StudentLessonPage.tsx`, `api/studentLessons.ts`, `i18n/en.json`, `i18n/ru.json`; existing tests that count the types.
-- `frontend/e2e`: a new spec for the type, the type catalogue fixture, one test of `itemWordBox.spec.ts`.
+- `frontend/src`: new `items/wordlist/`; `items/catalogue.ts`, `items/registry.ts`, `ui/ItemPicker.tsx`, `pages/LessonPage.tsx`, `pages/StudentLessonPage.tsx`, `api/studentLessons.ts`, `i18n/en.json`, `i18n/ru.json`; existing tests that count the types. No change to `ui/Button.tsx`.
+- `frontend/e2e`: a new spec for the type, the type catalogue fixture, the `R4-S1` test of `itemWordBox.spec.ts`, `itemSort.spec.ts` and `itemReorder.spec.ts`.
 - `scripts/check-scenario-coverage.sh`.
 - No backend, API, database, dependency or design token change.
 
@@ -52,7 +53,7 @@ Design questions of the research (the recommended answer for each):
 6. Errors? Under each input and the select; list errors under "Add word"; unplaced paths in the footer banner.
 7. Student layout? A list, not a table: "Translation: {language}" with a secondary "Add all" above it; each row word, translation and a quiet "Add". No primary button.
 8. A row after the add? "Add" is replaced by the success badge "In your dictionary", for added and skipped words.
-9. Focus? After a row's "Add" the badge; after "Add all" the button stays and keeps focus, `aria-disabled` once every row is marked; after a failure "Try again". No move if the student moved focus.
+9. Focus? After a row's "Add" the badge; after "Add all" the button stays and keeps focus, `aria-disabled` once every row is marked; after a failure "Try again". No move if the student moved focus. (Item F3 below: the busy button is natively disabled, so focus is put back after the answer.)
 10. Busy and concurrency? The pressed button reads "Adding…", the other add buttons of the item are disabled; one request per item.
 11. Result message? One line under the header, announced: "Added: {n}. Already in your dictionary: {m}.", zero parts left out; own texts for full, not applicable, failure and a changed list, as `design.md` lists them.
 12. Hide the buttons when the add is known to fail? No: students always see them and get the 409 message.
@@ -76,10 +77,24 @@ Scope:
 Taken by the spec writer, not answered by the decisions (each easy to undo):
 
 - W1. `web-content-items` R2 is MODIFIED too, outside item 18's list: R2-S2 and R2-S20 list the picker entries exactly and their GIVEN named no course, so they are false for a course with a target language. Only their GIVEN (and that of R2-S19) now says "a course with no target language"; no THEN changes and their tests, which already use such a course, stay. R7-S1 gets the same GIVEN for the same reason.
-- W2. The browser test of `web-item-word-box/R4-S1`, which counts 19 entries, uses a course with no target language; its assertions and scenario stay.
+- W2. The browser test of `web-item-word-box/R4-S1`, which counts 19 entries, uses a course with no target language; its assertions stay (the scenario now says it, item F8 below).
 - W3. Texts the research did not give: the errors of the list itself and the counter "Characters: n of max" (`design.md`, "Copy").
 - W4. The title of `web-content-items/R12-S1` still says "19 codes": `openspec validate` refuses a renamed scenario in a modified requirement. Its THEN lists the 20 codes.
-- W5. After an add, the rows marked are those whose word is exactly one of the words sent; the result line also follows a single "Add".
+- W5. After an add, the rows marked are those the answer names (item F4 below); the result line also follows a single "Add".
+
+Fix round 1 (the spec critic's findings), each decided by the orchestrator under the unattended delegation; the easiest to undo:
+
+- F1. The preview with no complete row? Checked on a saved item whose rows are cleared; a draft keeps the line of `web-content-items/R15-S2`. "No language chosen" is checked in a View test.
+- F2. How is teacher input shown? A closed list: word and translation are plain text in the student row, both teacher views, the outline text and the accessible names of the buttons; a scenario and a shot.
+- F3. The busy button? No new mode of the shared `Button`: native `busy` (disabled, as `design-code.md` "States" says), and focus goes back to its target after the answer unless the student moved it.
+- F4. Which rows are marked? Those the answer names (`added[].text`, `skipped[].word`), not what was sent; a shown word the answer does not name keeps its "Add", and "Add all" stays enabled while a row is unmarked.
+- F5. Russian copy of reused keys? The real strings of `ru.json`; the language name keeps its capital.
+- F6. The affected tests? The list is corrected; the icon check is: the `t-*` rows equal the catalogue's icon names without `book`, and `book` is checked on its own row; no assertion is lost.
+- F7. Shots? Two crops added.
+- F8. Scenarios of word box, sort and reorder whose GIVEN named no course? They are MODIFIED: "a course with no target language" is added to the GIVEN, nothing else.
+- F9. Tab order? Checked below 50 rows.
+- F10. Between two adds? The start of an add clears the earlier result line and every alert of that list; "Try again" keeps its alert, with the button busy, until the answer. After "not applicable" and "dictionary full" focus goes back to the pressed button.
+- F11. References in the design rules? The `file#Heading` form.
 
 ## Research
 

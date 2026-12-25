@@ -70,18 +70,18 @@ The client SHALL register the type `wordlist` (last entry; group "Material"), of
 
 #### Scenario: web-item-wordlist/R1-S10 Keyboard, Russian and a 360 px screen, against the real backend
 - **GIVEN** the real backend, a teacher with a course with the target language `en` and the UI language `ru`, on `desktop-chromium`, `phone-chrome` and `phone-safari` (a Playwright test)
-- **WHEN** the teacher adds a list by keyboard, adds words up to 50 rows, saves and reloads
-- **THEN** Tab goes from the Title field to the select, then word, translation and "Remove word" of each row, then "Add word", then the footer; Enter in a row input saves the form and adds no row
+- **WHEN** the teacher adds a list of three words by keyboard, tabs through it, then adds words up to 50 rows, saves and reloads
+- **THEN** below 50 rows Tab goes from the Title field to the select, then word, translation and "Remove word" of each row, then "Add word", then the footer; Enter in a row input saves the form and adds no row
 - **AND** the saved rows and language are there after the reload, the inputs carry the word's content language and the chosen language as `lang`, and at 360 CSS px there is no horizontal scroll and "Save" is not covered when reached
 
 ### Requirement: R2 The student sees the words and the preview shows the same without add actions
 
-The client SHALL show a `wordlist` item as a list of its words in stored order, each with its translation, under a line naming the translation language. The student's lesson page SHALL give each row an "Add" button and the list one "Add all". The teacher's views, the preview page and "How students see it", SHALL show the list with no add action.
+The client SHALL show a `wordlist` item as a list of its words in stored order, each with its translation, under a line naming the translation language. The student's lesson page SHALL give each row an "Add" button and the list one "Add all". The teacher's views, the preview page and "How students see it", SHALL show the list with no add action. Word and translation SHALL be plain text in the student row, both teacher views, the outline text and the buttons' accessible names.
 
 #### Scenario: web-item-wordlist/R2-S1 Words in stored order with the translation language named
 - **GIVEN** a student's lesson of a course with the target language `en` holding a list with the translation language `ru` and the words "apple" / "яблоко" and "dog" / "собака", UI language `en`, and in a second run `ru`
 - **WHEN** the lesson page is shown
-- **THEN** the item shows "Translation: Russian" («Перевод: русский», the name of the UI's `languages.ru`), then "apple", "яблоко" and "dog", "собака" as one list in that order, each word with `lang="en"` and each translation with `lang="ru"`
+- **THEN** the item shows "Translation: Russian" («Перевод: Русский», the name as the UI's `languages.ru` holds it, with its capital), then "apple", "яблоко" and "dog", "собака" as one list in that order, each word with `lang="en"` and each translation with `lang="ru"`
 - **AND** each row has a button "Add" («Добавить») with the accessible name "Add: apple" («Добавить: apple»), the list has one button "Add all" («Добавить все»), no add button is a primary button, and no request is sent until one is pressed
 
 #### Scenario: web-item-wordlist/R2-S2 The preview page and "How students see it" have no add actions
@@ -90,11 +90,13 @@ The client SHALL show a `wordlist` item as a list of its words in stored order, 
 - **THEN** both show the translation language line and the words with their translations as R2-S1 says
 - **AND** neither has an "Add", "Add all" or other button of the item, and no add request is sent
 
-#### Scenario: web-item-wordlist/R2-S3 A draft preview with no complete row shows the empty line
-- **GIVEN** a draft word list in the editor at 80rem and wider
-- **WHEN** no row has both a word and a translation, and then one row gets both
-- **THEN** first "How students see it" shows the muted line `items.editor.preview.empty` alone
-- **AND** then, after the preview delay, it shows that row only, leaving out rows with a blank side, and with no language chosen it shows no "Translation:" line
+#### Scenario: web-item-wordlist/R2-S3 The preview of a saved item with no complete row shows the empty line
+- **GIVEN** a saved word list open in the editor at 80rem and wider (a component test), and in a second run the `View` given the projected content of a payload with no language chosen and one complete row (a component test)
+- **WHEN** the teacher clears every input of the rows, and then fills both inputs of one row
+- **THEN** after the preview delay "How students see it" first shows the muted line `items.editor.preview.empty` («Здесь появится текст так, как его увидят ученики.») alone
+- **AND** then it shows that row only, under the "Translation:" line of the chosen language, rows with a blank side left out
+- **AND** the second run shows the row and no "Translation:" line
+- **AND** a draft keeps the muted line "Appears here after you save the item." and no box (web-content-items R15-S2)
 
 #### Scenario: web-item-wordlist/R2-S4 The longest list fits narrow and wide screens in both languages
 - **GIVEN** a list of 50 rows with words of 100 characters and translations of 200, one of each without a space, in `en` and `ru`
@@ -102,9 +104,15 @@ The client SHALL show a `wordlist` item as a list of its words in stored order, 
 - **THEN** every word and translation is shown whole, long words breaking inside their box, with no truncation and no horizontal scroll
 - **AND** no button overlaps a text or another button
 
+#### Scenario: web-item-wordlist/R2-S5 Words and translations are shown as plain text
+- **GIVEN** a saved list with the row word `**bold** <b>x</b>` and translation `$x^2$ [link](https://example.com)` (component tests)
+- **WHEN** the student's lesson page, the lesson preview page, "How students see it" and the outline row are shown
+- **THEN** each view shows both values character for character as typed, with no bold text, no `b` element, no formula and no link made from them
+- **AND** the row's button is named "Add: **bold** <b>x</b>", and the outline row reads "Vocab, **bold** <b>x</b> - $x^2$ [link](https://example.com)"
+
 ### Requirement: R3 A student adds one word or all words to the dictionary
 
-On the student's lesson page "Add" SHALL post `{words: [the row's word]}` and "Add all" `{all: true}` to the item's vocabulary endpoint, one request per item at a time. A 200 SHALL mark the rows "In your dictionary" and report the added and skipped counts. A refusal or failure SHALL show its own message and mark nothing. Marks and messages live only while the lesson stays loaded.
+On the student's lesson page "Add" SHALL post `{words: [the row's word]}` and "Add all" `{all: true}`, one request per item at a time. Its start SHALL clear the item's result line and alerts; "Try again" keeps its alert until the answer. A 200 SHALL mark "In your dictionary" exactly the rows whose word is in `added[].text` or `skipped[].word`, and report both counts. A refusal or failure SHALL show its own message and mark nothing. Marks and messages last while the lesson stays loaded.
 
 #### Scenario: web-item-wordlist/R3-S1 "Add" sends the word and the row reads "In your dictionary"
 - **GIVEN** a student's lesson with a list holding "apple" and "dog", and the add answering 200 with one added entry, in `en` and `ru`
@@ -117,33 +125,36 @@ On the student's lesson page "Add" SHALL post `{words: [the row's word]}` and "A
 - **GIVEN** a list of "pear" / "груша", "apple" / "яблоко" and "pear" / "бергамот", the add answering 200 with two added entries and one skipped word of the reason `DUPLICATE`, in a second run only skipped words, and in a third run the student first presses "Add" on the second "pear" row
 - **WHEN** the student presses "Add all", in the third run that row's "Add"
 - **THEN** the body is `{"all": true}`, every row reads "In your dictionary" and the line reads "Added: 2. Already in your dictionary: 1." («Добавлено: 2. Уже в словаре: 1.»), a zero part being left out
-- **AND** "Add all" stays, keeps the focus and is `aria-disabled="true"`, so a further press sends nothing
-- **AND** in the third run the body is `{"words": ["pear"]}` and both "pear" rows are marked, rows with exactly the same word being marked together; the dictionary takes the translation of the first stored row with that word
+- **AND** "Add all" stays, has the focus again and is `aria-disabled="true"`, so a further press sends nothing
+- **AND** in the third run the body is `{"words": ["pear"]}`, the answer adds "pear", and both "pear" rows are marked, since each holds the word the answer names, with focus on the pressed row's badge; the dictionary takes the translation of the first stored row with that word
 
 #### Scenario: web-item-wordlist/R3-S3 While a request runs the button is busy and nothing else is sent
 - **GIVEN** two word lists in a lesson and the add of the first held
 - **WHEN** the student presses "Add" of a row and then presses it again, another "Add" and "Add all" of that list, and then "Add" in the second list
-- **THEN** the pressed button reads "Adding…" («Добавление…») with `aria-busy="true"`, keeps its width and the focus, and the other add buttons of that list are disabled
+- **THEN** the pressed button reads "Adding…" («Добавление…») with `aria-busy="true"`, is natively disabled and keeps its width, and the other add buttons of that list are disabled
 - **AND** one request is sent for the first list, and the second list sends its own request
-- **AND** if the student moves focus before the answer, the answer does not move it
+- **AND** each answer puts focus on the target its case names (R3-S1, R3-S2, R3-S4 to R3-S7), unless the student has focused another control before it, where focus then stays
 
 #### Scenario: web-item-wordlist/R3-S4 A full dictionary says so and marks nothing
-- **GIVEN** the add answering 409 `VOCABULARY_LIMIT_REACHED`
-- **WHEN** the student presses "Add all"
-- **THEN** a danger banner with `role="alert"` under the language line reads "The dictionary is full. Delete words you no longer need, then try again." («Словарь переполнен. Удалите ненужные слова и повторите.»)
-- **AND** no row is marked, the buttons are enabled again, focus stays on "Add all", and the banner goes when the next add of this list starts
+- **GIVEN** a list where "Add" of one row has been answered, so its line "Added: 1." stands, and the next add answering 409 `VOCABULARY_LIMIT_REACHED` to every later request
+- **WHEN** the student presses "Add all", and then presses it again
+- **THEN** the line "Added: 1." is gone when the request starts, and a danger banner with `role="alert"` under the language line reads "The dictionary is full. Delete words you no longer need, then try again." («Словарь заполнен. Удалите ненужные слова и повторите попытку.»)
+- **AND** no further row is marked, the earlier mark stays, the other buttons are enabled again and focus goes back to "Add all"
+- **AND** the banner goes when the second request starts and comes back with its answer
 
 #### Scenario: web-item-wordlist/R3-S5 A course where the words cannot be added says so
 - **GIVEN** the add answering 409 `TRANSLATION_NOT_APPLICABLE`, for example when the student's native language is the course's target language
 - **WHEN** the student presses "Add" of a row
 - **THEN** a danger banner with `role="alert"` reads "These words cannot be added to your dictionary for this course." («Для этого курса эти слова нельзя добавить в словарь.»)
-- **AND** no row is marked and the add buttons are shown and enabled as before
+- **AND** no row is marked, the add buttons are shown and enabled as before, and focus goes back to the pressed "Add"
 
 #### Scenario: web-item-wordlist/R3-S6 A network or server failure offers "Try again"
-- **GIVEN** the add failing with a network error, in a second run answering 500, and then answering 200
+- **GIVEN** the add failing with a network error, in a second run answering 500, and then a held request that answers 200
 - **WHEN** the student presses "Add" of a row and then "Try again"
-- **THEN** the alert "The words could not be added. Try again." («Не удалось добавить слова. Попробуйте ещё раз.») is shown with the secondary button "Try again", which takes focus, and no row is marked
-- **AND** "Try again" sends the same body again, and after the 200 the alert goes, the row is marked as R3-S1 says and focus is on its badge
+- **THEN** the alert "The words could not be added. Try again." («Не удалось добавить слова. Попробуйте ещё раз.») is shown with the secondary button "Try again", which takes focus, no row is marked and the add buttons are enabled
+- **AND** "Try again" sends the same body again; while it runs the alert stays, "Try again" keeps its label and focus and is `aria-disabled="true"`, a further press of it sends nothing, and the add buttons of the list are disabled, none reading "Adding…"
+- **AND** after the 200 the alert goes, the row is marked as R3-S1 says and focus is on its badge, and in a run that started with "Add all" focus is on "Add all"
+- **AND** a retry that fails again keeps the alert with focus on "Try again", and a retry answered 409 replaces it with that refusal's banner, with focus on the add button whose request was repeated
 
 #### Scenario: web-item-wordlist/R3-S7 A list that changed or is gone offers "Reload"
 - **GIVEN** the add answering 400 `VALIDATION_FAILED` because the teacher removed the word, and in a second run 404 `NOT_FOUND`
@@ -161,4 +172,10 @@ On the student's lesson page "Add" SHALL post `{words: [the row's word]}` and "A
 - **GIVEN** the real backend, a student with the native language `ru` and an open lesson of a course with the target language `en` holding a list in `ru`, the UI language `ru`, on `desktop-chromium`, `phone-chrome` and `phone-safari` (a Playwright test)
 - **WHEN** the student adds one word with Enter and then "Add all" with Space
 - **THEN** the words are in the student's dictionary, the first row's mark takes focus, and the status region, present before the answer, announces "Добавлено: 1." and then the line with the word already there
-- **AND** focus is never on `<body>`, and at 360 CSS px there is no horizontal scroll and every add button is at least `--control-height` high for a touch pointer
+- **AND** after each answer focus is not on `<body>`, and at 360 CSS px there is no horizontal scroll and every add button is at least `--control-height` high for a touch pointer
+
+#### Scenario: web-item-wordlist/R3-S10 Only the words the answer names are marked
+- **GIVEN** a student's open page showing the words "aple" and "dog", after which the teacher saved the list as "apple" and "dog"; in a second run a list with the rows "House" and "house"; and in a third a list with the rows "Ёлка" and "елка" (component tests)
+- **WHEN** the student presses "Add all" and the answer adds "apple" and "dog"; in the second run "Add" of "House", answered with "House" added; in the third "Add all", answered with "Ёлка" added and "елка" skipped
+- **THEN** "dog" reads "In your dictionary", "aple" is not marked and keeps its "Add", "Add all" is not `aria-disabled` and has the focus again, and the line reads "Added: 2."
+- **AND** the second run marks "House" only, and the third marks both rows: a word is matched exactly as stored, with no trimming and no folding of case or of ё and е

@@ -19,29 +19,47 @@ The backend contract is `item-wordlist` R1-R3, on `main`. See the proposal for t
 1. **Folder.** `items/wordlist/`: `entry.tsx`, `Editor.tsx`, `View.tsx`, `limits.ts`, `messages.ts`, CSS modules, following `items/matching/`. The catalogue row goes after `embed` with the icon `book`; the registry entry is appended last, so no other "nth entry" changes.
 2. **Picker filter in the picker, not in the registry.** The entry carries `needsTargetLanguage`; `ItemPicker` gets a prop `hasTargetLanguage`, default `false`, and drops such entries without it. `LessonPage` keeps, beside the content language, whether the course has a target language (false while loading or after a failed load). Filtering `ItemTypesContext` instead would turn a stored word list in a course with no target language into "Other".
 3. **The add capability comes through a React context**, provided by `StudentLessonPage` around the item: the add call with `courseId`, `lessonId` and `itemId` bound, and the page's `reload`. The View shows add actions only inside it, so the preview page and the editor box get none by doing nothing. A new `View` prop was rejected: `web-content-items/R7-S8` lists the props of the contract.
-4. **The call lives in `api/studentLessons.ts`**, next to the other calls of a lesson item. It reads only what the screen needs from the answer: the two lengths.
+4. **The call lives in `api/studentLessons.ts`**, next to the other calls of a lesson item. It reads `added[].text` and `skipped[].word` from the answer.
 5. **No client check.** The backend alone checks a word list; the client uses its limits only for the counters, the hint and the disabled "Add word" and "Remove word".
-6. **Marks are View state**, a set of word strings plus the result of the last add. The page already remounts a part's items on a new load of the lesson, so nothing needs clearing; an answer after unmount is ignored.
+6. **Marks are View state**, a set of the words the answers named plus the result of the last add; a row is marked when its word is in the set, by exact string equality (`===`), with no trimming, case or ё/е folding. The backend returns each word as stored: a requested word must equal a stored one (`WordlistAddService.chooseRows`, `String.equals`), `{all: true}` takes the stored rows, `skipped[].word` is `rows.get(position).word()`, and `added[].text` is that same string, inserted and read back unchanged (`WordlistRepository.insertAll`, `readBack`). `translate(lower(..), 'ё', 'е')` there only decides what is a duplicate: each row of the request still ends in `added` or `skipped` with its own word. So every row the answer covers is marked and no other (`R3-S10`). The page already remounts a part's items on a new load of the lesson, so nothing needs clearing; an answer after unmount is ignored.
 7. **Select mode and homework need no code:** they disable the catalogue group "material" (`ui/ItemRows.tsx`, `pages/LessonPage.tsx`).
+8. **The shared `Button` does not change.** The pressed add button uses `busy` (natively disabled, `aria-busy`, "Adding…"), so focus is lost while the request runs; after the answer the View moves it to the target of the case only when `ui/focusUnmoved` allows it. "Add all" with every row marked uses the existing `ariaDisabled` of the secondary variant. A retry keeps `ErrorWithRetry` mounted with its own `busy` (`aria-disabled`, label and focus kept).
+9. **Plain text.** Word and translation are shown with `items/PlainText.tsx` in the student row and both teacher views; the outline text and the buttons' `aria-label` are plain strings (`R2-S5`).
+10. **`project`** keeps the rows with both sides filled, so a saved item with its rows cleared previews the empty line; a draft's pane stays as `web-content-items/R15-S2` (`R2-S3`).
 
 Reused from the dictionary: `errors.VOCABULARY_LIMIT_REACHED` (it arrives as the `ApiError` message) and `languages.*`. Not reused: `LearnedMarker` (needs practice data), `ui/languagePair.ts` (the student view has no reliable source language), `errors.TRANSLATION_NOT_APPLICABLE` (it speaks only of the native language, not of the list's translation language) and the plural result texts of the import dialog.
 
 ## Existing tests that change
 
-They count the types or name the last one; each keeps its assertions.
+No assertion is removed and no count of assertions falls.
 
-- Counts and code lists (19 to 20, `wordlist` last): `src/items/` `audio/entry.test.tsx`, `embed/entry.test.tsx`, `image/entry.test.tsx`, `labelPictures/entry.test.tsx`, `link/entry.test.tsx`, `video/entry.test.tsx`, `voice-recording/entry.test.tsx`, `photo-answer/entry.test.tsx` (also `at(-1)`), `free-text/registered.test.tsx`, `reorder/registered.test.tsx`, `sort/registered.test.tsx`, `true-false/registered.test.tsx`, `wordBox/registered.test.tsx`, `registry.test.tsx`, `testOnlySetup.test.ts`, `catalogue.test.ts`, and `src/ui/icons.test.tsx` (the catalogue's icon count only; the `t-*` rows stay 19).
-- `wordlist` used as a tickable type: `src/ui/ItemRows.test.tsx` and `src/pages/LessonPage.test.tsx` (`web-homework/R1-S5`).
-- `e2e/itemWordBox.spec.ts` (`web-item-word-box/R4-S1`): the course of this test has no target language.
+`ITEM_TYPES` gains `wordlist` as its last entry. `toHaveLength(19)` on `ITEM_TYPES` becomes 20 (positions unchanged) in the `R1-S1` test of `src/items/` `audio/entry.test.tsx`, `video/entry.test.tsx`, `embed/entry.test.tsx`, `image/entry.test.tsx`, `link/entry.test.tsx`, `labelPictures/entry.test.tsx`, `voice-recording/entry.test.tsx`, `photo-answer/entry.test.tsx`, `sort/registered.test.tsx`, `true-false/registered.test.tsx` and `wordBox/registered.test.tsx`. In `photo-answer/entry.test.tsx` `ITEM_TYPES.at(-1)` becomes `ITEM_TYPES.at(-2)`.
+
+The exact code list gains `'wordlist'` after `'photo-answer'` in:
+
+- `web-item-true-false/R1-S1` (`true-false/registered.test.tsx`), `web-item-word-box/R1-S1` (`wordBox/registered.test.tsx`), `web-item-free-text/R1-S1` (`free-text/registered.test.tsx`);
+- `web-content-items/R7-S9` (`registry.test.tsx`), `web-content-items/R13-S4` (`testOnlySetup.test.ts`);
+- `web-content-items/R7-S17` and `R12-S9` (`src/ui/ItemPicker.test.tsx`).
+
+Catalogue (`src/items/catalogue.test.ts`): `CODES` gains `'wordlist'` after `'embed'` and the `en` and `ru` text tables a `wordlist` row (`R12-S1` to `R12-S4`); `R12-S1` adds it to the `material` list; `R12-S2` expects 20 different icons, not 19.
+
+Icons, `web-content-items/R12-S5` (`src/ui/icons.test.tsx`): the `t-*` rows stay 19 and equal the catalogue's icon names without `book` (the set comparison); the two "different icons" counts become 20; `book` is added to the loop's expectations by looking each catalogue row up in the whole table, and its own row is asserted to exist. The `book` row then gets every attribute assertion of the loop.
+
+`wordlist` used as a tickable type: in `src/ui/ItemRows.test.tsx` and `web-homework/R1-S5` (`src/pages/LessonPage.test.tsx`) `wordlist` moves to the display-only list and `photo-answer` takes its place among the others.
+
+Browser tests and fixtures:
+
+- `e2e/itemWordBox.spec.ts`, `e2e/itemSort.spec.ts`, `e2e/itemReorder.spec.ts` (`R4-S1` of each): the course of this test has no target language, as the GIVEN says; no assertion changes.
 - `e2e/fixtures/typeCatalogue/mountTypeCatalogue.ts`: the mocked course gets `targetLanguage: lang`, so the picker holds all 20 types.
-- `src/pages/ItemEditor.test.tsx` (`web-content-items/R7-S1`): the registry list gains "Word list" if it names it; its course has no target language, so the picker list stays.
-- Unchanged: `src/ui/ItemPicker.test.tsx` (the prop's default), `e2e/items.spec.ts` and `e2e/russianFit.spec.ts` (mocked courses with no target language).
+
+Unchanged: every count of picker buttons (19) in the tests that render the picker without the new prop, or for a course with no target language; `reorder/registered.test.tsx`; `src/pages/ItemEditor.test.tsx` (the application registry run of `web-content-items/R7-S1` already uses a course with no target language); `e2e/items.spec.ts` and `e2e/russianFit.spec.ts` (mocked courses with no target language).
 
 ## Risks / Trade-offs
 
 - [Two rows with the same word: "Add" on the second takes the first's translation, and both are marked] -> accepted (backend rule); the scenario says it.
 - [A translation language equal to the course's target can be saved; every add then answers 409] -> the student reads the "cannot be added" message.
-- [The teacher edits the list while the lesson is open: a row's "Add" answers 400, "Add all" adds words the student has not seen] -> the "changed" message with "Reload"; the counts report what was added.
+- [The teacher edits the list while the lesson is open: a row's "Add" answers 400, "Add all" adds words the student has not seen] -> the "changed" message with "Reload"; the counts report what was added, and a shown word the answer does not name stays unmarked.
+- [A natively disabled busy button drops focus to `<body>` while the request runs] -> accepted (`design-code.md` "States"); focus is restored after the answer.
 - [Buttons are shown although the add is known to fail] -> one rule in the backend; decided (proposal, 12).
 
 ## Migration Plan
@@ -96,9 +114,9 @@ At 360 px: the header wraps; each row is word, translation, then button or badge
 | Screen | Empty | Loading | Error | Disabled | Success |
 |---|---|---|---|---|---|
 | Picker | no entry without a target language | "Adding…" does not apply (a draft) | as today | as today | draft opens |
-| Editor | draft with one empty row; preview `items.editor.preview.empty` | language list loading, as `LanguageSelect` does | field errors; language list alert with "Try again"; footer banner; conflict banner | "Remove word" at 1 row, "Add word" at 50 | "Saved" |
-| Student view | not reachable (1 word at least) | "Adding…", other add buttons disabled | full, not applicable, failure with "Try again", changed with "Reload" | "Add all" once all rows are marked | result line, badges |
-| Preview | the empty line for a draft | none | none | none | list only |
+| Editor | draft with one empty row; preview `items.draft.preview` | language list loading, as `LanguageSelect` does | field errors; language list alert with "Try again"; footer banner; conflict banner | "Remove word" at 1 row, "Add word" at 50 | "Saved" |
+| Student view | not reachable (1 word at least) | "Adding…", other add buttons disabled; on a retry the alert stays and "Try again" is `aria-disabled` | full, not applicable (focus back to the pressed button), failure with "Try again", changed with "Reload"; each cleared when the next add starts | "Add all" once all rows are marked | result line, badges |
+| Preview | a saved item with no complete row: `items.editor.preview.empty`; a draft: `items.draft.preview` | none | none | none | list only |
 
 ### Copy
 
@@ -130,7 +148,7 @@ At 360 px: the header wraps; each row is word, translation, then button or badge
 | `items.wordlist.view.failed` | The words could not be added. Try again. | Не удалось добавить слова. Попробуйте ещё раз. |
 | `items.wordlist.view.changed` | This list changed or is no longer available. Reload the lesson. | Список изменён или больше недоступен. Загрузите урок заново. |
 
-Existing keys: `errors.VOCABULARY_LIMIT_REACHED`, `languages.*`, `ui.tryAgain`, the "Reload" of the answer frame, `items.editor.preview.empty`.
+Existing keys: `errors.VOCABULARY_LIMIT_REACHED`, `languages.*`, `ui.tryAgain`, the "Reload" of the answer frame, `items.editor.preview.empty`, `items.draft.preview`.
 
 ### a11y
 
@@ -138,12 +156,13 @@ Existing keys: `errors.VOCABULARY_LIMIT_REACHED`, `languages.*`, `ui.tryAgain`, 
 - Column headings are visual; every input has its own label ("Word n", "Translation n"). "Words" is a `fieldset` with a legend.
 - A counter and an error describe their input; errors use `aria-invalid`.
 - Student: a row's button is named "Add: {word}" (it starts with the visible text). Word and translation carry `lang`. The badge takes `tabindex="-1"` and focus. The status region is in the page before its text.
-- A busy button is `aria-disabled` with `aria-busy`, not natively disabled, so it keeps focus.
+- A busy add button is natively disabled with `aria-busy` (the shared `Button`); after the answer focus goes to: the row's badge, "Add all", "Try again", "Reload", or back to the pressed button (full, not applicable). Never moved when the student focused another control.
+- Word and translation are plain text everywhere, the buttons' accessible names included.
 - Enter and Space activate native buttons; no key handler is added.
 
 ### Components and tokens
 
-Reused: `LanguageSelect`, `TextInput`, `IconButton` (`close`), `Button` (quiet with `plus`, secondary, busy), `FieldErrors`, `StatusBadge` (success, `check`), `StatusMessage`, `ErrorWithRetry` (secondary), `LiveStatus`, `PlainText`. New components: the Editor and the View of the type only. No new token and no new icon.
+Reused: `LanguageSelect`, `TextInput`, `IconButton` (`close`), `Button` (quiet with `plus`, secondary, `busy`; `ariaDisabled` on the secondary "Add all"; unchanged), `focusUnmoved`, `FieldErrors`, `StatusBadge` (success, `check`), `StatusMessage`, `ErrorWithRetry` (secondary), `LiveStatus`, `PlainText`. New components: the Editor and the View of the type only. No new token and no new icon.
 
 ### Visual plan
 
@@ -203,7 +222,7 @@ valid for this change only; on a conflict `design-code.md` wins
 - project-rules.md#Base rules: tokens only, no raw lengths or colours; copy through i18n. C7 native elements; C10 "A message says what happened and how to fix it"; C14 empty = text plus action; C16 no icon library.
 - checklist.md#Forms: "Submit button stays enabled until request starts"; "Never block paste". #Content Handling: anticipate very long inputs; `overflow-wrap`. #Performance: over 50 rows needs paging (50 is the cap here).
 - accessibility.md#Live regions (4.1.3): announce dynamic results without moving focus; the region exists before its text changes.
-- visual-criteria.md#1, #5, #6: one primary element; shared left edges; loading and error states "keep the layout steady, with no jumps".
+- visual-criteria.md#1. Hierarchy, visual-criteria.md#5. Alignment, visual-criteria.md#6. Density: one primary element; shared left edges; loading and error states "keep the layout steady, with no jumps".
 
 ### Shot list
 
@@ -218,5 +237,8 @@ Desktop 1280x800, `en`. No "before" shots: the type is new.
 7. Crop: the full-dictionary banner.
 8. Crop: the failure with "Try again".
 9. Crop: the changed list with "Reload".
+10. Crop: the student row and "How students see it" with Markdown, HTML and `$` values shown literally.
+11. Crop: the not-applicable banner.
+12. Crop: the draft editor: one empty row, "Remove word" disabled, the select's placeholder and the draft preview line.
 
 More than five crops: each is a distinct state of the one new component.
