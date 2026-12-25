@@ -202,8 +202,8 @@
 
 #### Scenario: web-homework/R13-S34 A label-pictures item has no answer form
 - **GIVEN** a `new` homework with an unanswered "type" label-pictures item of two pictures, and an `on review` one with that item answered
-- **WHEN** on the first the student labels both pictures and presses "Save", and then the second is opened
-- **THEN** the panel goes "Not answered", "Not saved", "Answered"
+- **WHEN** on the first the student presses "Save" with one picture without a label, then labels both and presses "Save", and then the second is opened
+- **THEN** the first "Save" sends nothing and marks that picture "Label this picture." with focus on it
+- **AND** after the second the panel goes "Not answered", "Not saved", "Answered", and two result rows are shown, one per picture
 - **AND** exactly one `PUT` of the two labels goes to the homework's course and the item's lesson
-- **AND** on the `on review` page the inputs hold the stored labels and are disabled, and there is no "Save"
-- **AND** on the first, "Save" with a picture without a label sends nothing and marks it "Label this picture." with focus on it
+- **AND** on the `on review` page the inputs hold the stored labels and are disabled, the two result rows are shown, and there is no "Save"
