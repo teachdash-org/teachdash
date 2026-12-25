@@ -2,14 +2,14 @@
 
 ## Purpose
 The teacher's Students page in the web client: listing the teacher's students, adding a student,
-and handing out a one-time set-password link for a student, in English and Russian, on desktop
-and phones, and by keyboard.
+handing out a one-time set-password link for a student, removing a student, and the link to a
+student's dictionary, in English and Russian, on desktop and phones, and by keyboard.
 
 ## Requirements
 
 ### Requirement: R1 Student list
 
-`/teacher/students`, opened from the Students item (web-client R36) by teachers only, SHALL show a Students heading with the count, "Add student" and a named table of the teacher's students in the backend's order: name, email, native language and time zone, with row actions (R3, R5) and no status column. It SHALL cover loading, empty and load-error states, fit a phone screen and send a 401 to the session-ended flow (web-auth R6).
+`/teacher/students`, opened from the Students item (web-client R36) by teachers only, SHALL show a Students heading with the count, "Add student" and a named table of the teacher's students in the backend's order: name, email, native language and time zone, with row actions (R3, R5), a "Dictionary" link (R7) and no status column. It SHALL cover loading, empty and load-error states, fit a phone screen and send a 401 to the session-ended flow (web-auth R6).
 
 #### Scenario: web-teacher-students/R1-S1 Each student is shown
 - **GIVEN** the backend returns the students "Anna Smith" (language "en", zone "Europe/Berlin") and "Boris Ivanov" (language "ru", zone "Europe/Moscow")
@@ -392,4 +392,35 @@ Each student row SHALL also have a quiet "Remove" action, after "Password reset 
 #### Scenario: web-teacher-students/R5-S13 Removal fits a phone screen
 - **GIVEN** a student with a name of more than 100 characters including one unbroken word of 40, a 40-character email and the time zone "America/Argentina/ComodRivadavia"
 - **WHEN** `/teacher/students` is shown 360 CSS px wide in English and Russian, and that student's "Remove" is pressed
-- **THEN** neither the page nor the dialog has horizontal scroll, both row actions are visible with icon and word, and the dialog's title and both buttons can be reached, scrolling inside the dialog if needed
+- **THEN** neither the page nor the dialog has horizontal scroll, both row actions and the "Dictionary" link are visible with icon and word, and the dialog's title and both buttons can be reached, scrolling inside the dialog if needed
+
+### Requirement: R7 Dictionary link
+
+Each student row SHALL have a "Dictionary" link to `/teacher/students/{studentId}/vocabulary`, first among its actions, with the `book` icon and a name that includes the student's name. It is navigation and SHALL stay enabled while the row's buttons are disabled. A scenario of this capability that counts a row's Tab stops SHALL include it before "Password reset link"; one that says "row actions" are disabled means the row's buttons.
+
+#### Scenario: web-teacher-students/R7-S1 The link names the student
+- **GIVEN** students "Anna Smith" and "Boris Ivanov"
+- **WHEN** `/teacher/students` is shown in `en` and in `ru`
+- **THEN** each row has, before "Password reset link", an element with role `link` with the decorative `book` icon and the visible text "Dictionary" (Russian «Словарь»), named "Dictionary: Anna Smith" and "Dictionary: Boris Ivanov" (Russian «Словарь: Anna Smith»), with the address `/teacher/students/{studentId}/vocabulary` of that student, in the look of the other row actions
+
+#### Scenario: web-teacher-students/R7-S2 It opens the dictionary
+- **GIVEN** the students page
+- **WHEN** the teacher activates "Dictionary: Anna Smith", and in a second run clicks it with Ctrl or Meta
+- **THEN** her dictionary opens without a reload, its h1 "Dictionary for Anna Smith" focused, and Back returns to the list
+- **AND** in the second run the browser opens it in a new tab and the list stays
+
+#### Scenario: web-teacher-students/R7-S3 Its place in the Tab order
+- **GIVEN** the teacher has just added "Zoe Young", with focus on "Add student", and a student with homework on review
+- **WHEN** the teacher presses Tab
+- **THEN** the stops are Zoe's "Dictionary", her "Password reset link", her "Remove", the link box's field and then its Copy
+- **AND** in the other student's row the count links come first, then "Dictionary", "Password reset link" and "Remove"
+
+#### Scenario: web-teacher-students/R7-S4 It stays enabled during a link request
+- **GIVEN** the answer to "Anna Smith"'s "Password reset link" request is held
+- **WHEN** the teacher looks at the rows
+- **THEN** every "Password reset link" and "Remove" is disabled and every "Dictionary" link keeps its address, has no `aria-disabled` and can be reached by Tab
+
+#### Scenario: web-teacher-students/R7-S5 The rows fit a phone screen
+- **GIVEN** a student with a long name, homework count links and a 40-character email
+- **WHEN** `/teacher/students` is shown 360 CSS px wide in `en` and `ru`
+- **THEN** all three actions are visible with icon and word, wrapping when needed, and the page has no horizontal scroll

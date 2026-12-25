@@ -93,3 +93,16 @@ test('disabled, invalid, describedBy and the off attributes still work with the 
   expect(input.getAttribute('autocapitalize')).toBe('off')
   expect(input.getAttribute('autocomplete')).toBe('off')
 })
+
+test('[web-content-items/R11-S13] Without field-sizing the input keeps the width --answer-width', () => {
+  const rules = css.replace(/\/\*[\s\S]*?\*\//g, '')
+  const base = rules.match(/^\.input\s*\{([^}]*)\}/m)![1]
+  expect(base).toMatch(/\binline-size:\s*var\(--answer-width\);/)
+  const supported = rules.match(
+    /@supports \(field-sizing: content\) \{\s*\.input\s*\{([^}]*)\}\s*\}/,
+  )!
+  expect(supported[1]).toMatch(/field-sizing:\s*content;/)
+  expect(supported[1]).toMatch(/\binline-size:\s*auto;/)
+  const outside = rules.replace(supported[0], '')
+  expect(outside).not.toMatch(/field-sizing|inline-size:\s*auto/)
+})

@@ -146,6 +146,15 @@ const headerTotal = () =>
 const row = (name: string) =>
   screen.getByText(name, { exact: true }).closest('tr') as HTMLElement
 
+// The count links stand in the name cell; the actions hold the "Dictionary" link.
+const nameCell = (name: string) =>
+  within(row(name).querySelector('td') as HTMLElement)
+
+const dictionaryLink = (name: string) =>
+  within(row(name)).getByRole('link', {
+    name: en.students.dictionary.aria.replace('{{name}}', name),
+  })
+
 const markers = () =>
   Array.from(document.querySelectorAll('tbody > tr')).filter((tr) =>
     tr.textContent?.includes('Homework waiting'),
@@ -216,7 +225,11 @@ test('[web-homework/R17-S2] Several courses: one link per course', async () => {
   ).toBeTruthy()
 
   // and the course links in the order received
-  const links = cell.getAllByRole('link')
+  const links = nameCell('Anna Smith').getAllByRole('link')
+  expect(cell.getAllByRole('link')).toEqual([
+    ...links,
+    dictionaryLink('Anna Smith'),
+  ])
   expect(links.map((link) => link.textContent)).toEqual([
     'Speaking club: 1',
     'English B1: 2',
@@ -273,7 +286,11 @@ test('[web-homework/R17-S3] Nothing is shown for a count of 0', async () => {
   )
   expectClockIcon(link)
   expect(markers()).toEqual([row('Anna Smith')])
-  expect(within(row('Anna Smith')).getAllByRole('link')).toEqual([link])
+  expect(nameCell('Anna Smith').getAllByRole('link')).toEqual([link])
+  expect(within(row('Anna Smith')).getAllByRole('link')).toEqual([
+    link,
+    dictionaryLink('Anna Smith'),
+  ])
 
   // and with nothing waiting there is nothing to show
   cleanup()
@@ -940,7 +957,11 @@ test('[web-homework/R18-S1] The counts read in Russian', async () => {
   // and Борис has a line and one link per course, the titles unchanged
   const cell = within(row('Борис Орлов'))
   expect(cell.getByText('Задания на проверке: 3').closest('a')).toBeNull()
-  const links = cell.getAllByRole('link')
+  const links = nameCell('Борис Орлов').getAllByRole('link')
+  expect(cell.getAllByRole('link')).toEqual([
+    ...links,
+    cell.getByRole('link', { name: 'Словарь: Борис Орлов' }),
+  ])
   expect(links.map((link) => link.textContent)).toEqual([
     'Литература 9 класс: 1',
     'English B1: 2',

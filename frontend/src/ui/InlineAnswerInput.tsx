@@ -1,7 +1,8 @@
 import styles from './InlineAnswerInput.module.css'
 
 // A short input standing inside a line of text: a gap of the student preview and, later, of
-// the homework (design-code.md, Homework). `--answer-width` wide and `--control-height` high.
+// the homework (design-code.md, Homework). At least `--answer-width` wide, growing with the
+// typed text to the line, and `--control-height` high.
 // It holds what is typed in its own state of the caller; nothing is sent. Spell checking and
 // autocorrect are off, since a red squiggle or a corrected word would reveal or change an
 // answer; a gap answer is not personal data, so it takes no autocomplete token.
@@ -17,6 +18,7 @@ export function InlineAnswerInput({
   disabled,
   invalid,
   describedBy,
+  lineStart,
 }: {
   // The accessible name, for example "Gap 1". Not given when `labelledBy` names the input.
   label?: string
@@ -37,6 +39,8 @@ export function InlineAnswerInput({
   invalid?: boolean
   // The id of the message that describes the input (`aria-describedby`).
   describedBy?: string
+  // The input starts the text or a line: no start margin.
+  lineStart?: boolean
 }) {
   return (
     <input
@@ -46,6 +50,7 @@ export function InlineAnswerInput({
         styles.input,
         invalid ? styles.invalid : '',
         tabularNumbers ? styles.tabular : '',
+        lineStart ? styles.lineStart : '',
       ]
         .filter(Boolean)
         .join(' ')}

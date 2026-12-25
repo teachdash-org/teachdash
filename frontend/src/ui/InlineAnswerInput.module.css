@@ -10,8 +10,25 @@
   background: var(--color-surface);
   border: var(--border-width) solid var(--color-control-border);
   border-radius: var(--radius);
-  vertical-align: middle;
+  vertical-align: baseline;
   transition: border-color var(--duration-fast);
+}
+
+/* Grows with the typed text, from `--answer-width` up to the line. A browser without
+   `field-sizing` keeps the fixed width: `auto` alone would give its 20-character default. */
+@supports (field-sizing: content) {
+  .input {
+    field-sizing: content;
+    inline-size: auto;
+    min-inline-size: min(var(--answer-width), 100%);
+  }
+}
+
+/* A gap at a line start stands on the column edge. Two classes, to outrank the side margins
+   the caller sets on its inputs. */
+.input.lineStart {
+  margin-inline-start: 0;
+  max-inline-size: calc(100% - var(--space-inline));
 }
 
 .tabular {

@@ -18,7 +18,10 @@
   text-wrap: pretty;
 }
 
-/* A little air round an input, so the focus ring does not touch the words beside it. */
+/* Air round an input, so the focus ring touches neither the punctuation beside it nor the
+   controls of the next line. */
 .text input {
-  margin-inline: var(--space-adjacent);
+  max-inline-size: calc(100% - 2 * var(--space-inline));
+  margin-block: var(--space-adjacent);
+  margin-inline: var(--space-inline);
 }

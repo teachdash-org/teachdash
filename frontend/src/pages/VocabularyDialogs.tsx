@@ -30,6 +30,8 @@ import { useSubmit } from './useSubmit'
 export function AddWordDialog({
   courses,
   translationLanguage,
+  translationLabel,
+  deactivatedHint,
   opener,
   fallbackFocus,
   onRefreshCourses,
@@ -40,10 +42,16 @@ export function AddWordDialog({
   // The courses offered now; at least one when the dialog opens.
   courses: StudentCourse[]
   translationLanguage: string | undefined
+  // "Translation", or the label that names the language.
+  translationLabel?: string
+  // The alert when a re-read shows that the student is deactivated.
+  deactivatedHint?: string
   opener: HTMLElement
   // Takes the focus when "Add word" is disabled at the close.
   fallbackFocus: RefObject<HTMLElement | null>
-  onRefreshCourses: () => Promise<StudentCourse[] | undefined>
+  onRefreshCourses: () => Promise<
+    { offered: StudentCourse[]; student?: { active: boolean } } | undefined
+  >
   send: (entry: NewVocabularyEntry) => Promise<void>
   onCancel: () => void
   onAdded: (word: string) => void
@@ -93,28 +101,34 @@ export function AddWordDialog({
   }, [error, submitting, courses.length])
 
   // The course is gone (404) or gives no translation (409): read the courses again while
-  // the dialog is still busy, so the message and the new choices come together.
+  // the dialog is still busy, so the message and the new choices come together. A read that
+  // shows the student deactivated replaces the message.
   async function recover(failure: unknown): Promise<never> {
-    if (failure instanceof ApiError && failure.status === 404) {
+    if (!(failure instanceof ApiError)) {
+      throw failure
+    }
+    const gone = failure.status === 404
+    if (!gone && failure.code !== 'TRANSLATION_NOT_APPLICABLE') {
+      throw failure
+    }
+    if (gone) {
       choiceCleared.current = true
       setCourseId('')
-      await onRefreshCourses()
-      throw new ApiError({
-        message: t('vocabulary.errors.courseGone'),
-        status: 404,
-      })
     }
-    if (
-      failure instanceof ApiError &&
-      failure.code === 'TRANSLATION_NOT_APPLICABLE'
-    ) {
-      const offered = await onRefreshCourses()
-      if (offered && !offered.some((item) => item.id === courseId)) {
-        choiceCleared.current = true
-        setCourseId('')
-      }
+    const read = await onRefreshCourses()
+    if (read && !read.offered.some((item) => item.id === courseId)) {
+      choiceCleared.current = true
+      setCourseId('')
     }
-    throw failure
+    const deactivated =
+      read?.student?.active === false ? deactivatedHint : undefined
+    if (!deactivated && !gone) {
+      throw failure
+    }
+    throw new ApiError({
+      message: deactivated ?? t('vocabulary.errors.courseGone'),
+      status: failure.status,
+    })
   }
 
   function onSubmit(event: FormEvent) {
@@ -186,7 +200,7 @@ export function AddWordDialog({
           inputRef={textRef}
         />
         <TextInput
-          label={t('vocabulary.form.translation')}
+          label={translationLabel ?? t('vocabulary.form.translation')}
           autoComplete="off"
           lang={translationLanguage}
           value={translation}
