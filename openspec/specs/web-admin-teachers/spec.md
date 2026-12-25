@@ -451,6 +451,52 @@ Deactivating SHALL first open a modal dialog naming the teacher and warning of w
 - **THEN** the notice of R8-S1 for that teacher's address is shown in the full-span row after her row, her status reads "Waiting for password", no link box and no error alert is shown, and the list loads again
 - **AND** pressing "Close" removes the notice and moves focus to "Add teacher" (R3-S7)
 
+#### Scenario: web-admin-teachers/R4-S12 Focus after a reactivation answered 204
+- **GIVEN** a deactivated teacher who has set a password, and the reactivate request was started with the press of "Reactivate" (the row's buttons are disabled while it runs)
+- **WHEN** the backend answers 204 and the reloaded row replaces "Reactivate" with "Password reset link"
+- **THEN** focus is on that row's "Password reset link" when it was lost: in separate runs it was on `<body>`, on `<main>`, or still on the pressed "Reactivate" when that button disappeared
+- **AND** in a further run the admin moved focus to another available control before the reload, such as the search field, and that control keeps focus
+- **AND** focus never ends on `<body>` in the runs where it was lost
+
+#### Scenario: web-admin-teachers/R4-S13 Focus after a reactivation answered with a link
+- **GIVEN** a deactivated teacher who never set a password, and the backend answers the reactivate request 200 with a link
+- **WHEN** the link box is shown (R3, R4-S5) and the reloaded row replaces "Reactivate" with "New invite link"
+- **THEN** focus is on that row's "New invite link" when it was lost, as in R4-S12, and the link box takes no focus
+- **AND** pressing the box's "Close" still moves focus to "Add teacher" (R3-S7)
+- **AND** in a further run the admin moved focus to another available control before the reload, and that control keeps focus
+
+#### Scenario: web-admin-teachers/R4-S14 Focus after a reactivation answered in mail mode
+- **GIVEN** a deactivated teacher who never set a password, and the backend answers the reactivate request 200 `{mailedTo: "anna@example.com"}` (R4-S11)
+- **WHEN** the notice of R8-S1 is shown and the reloaded row replaces "Reactivate" with "New invite link"
+- **THEN** focus is on that row's "New invite link" when it was lost, as in R4-S12, and the notice takes no focus
+- **AND** pressing the notice's "Close" still moves focus to "Add teacher" (R3-S7)
+- **AND** in a further run the admin moved focus to another available control before the reload, and that control keeps focus
+
+#### Scenario: web-admin-teachers/R4-S15 Focus after a reactivation whose link cannot be shown
+- **GIVEN** a deactivated teacher who never set a password, and the backend answers the reactivate request 200 with a link that cannot be shown (R5-S8)
+- **WHEN** the "could not be shown" alert appears and the reloaded row shows "New invite link"
+- **THEN** focus is on that row's "New invite link" when it was lost, as in R4-S12, and the alert takes no focus
+- **AND** in a further run the admin moved focus to another available control before the reload, and that control keeps focus
+
+#### Scenario: web-admin-teachers/R4-S16 The reactivated row is no longer in the view
+- **GIVEN** the reactivate request of a teacher is held, and while it runs the admin changes the view so that the reloaded list does not hold her row: in separate runs a search commit, the pager's Next, and the browser's Back
+- **WHEN** the request is answered successfully, in separate runs with 204 and with 200 and a link, and the list loads again
+- **THEN** focus goes to "Add teacher" when it was lost, as in R4-S12; in a run where the admin's own search or pager press holds focus, that control keeps it (R6-S12, R6-S16); a link box shown above the list takes no focus
+- **AND** the intention to focus her row is dropped: when her row later enters the view (the pager, a search, Back) and focus is on `<body>`, focus stays there and does not move to her link button
+
+#### Scenario: web-admin-teachers/R4-S17 Back from a held deactivation focuses Add teacher
+- **GIVEN** the admin confirmed the deactivate dialog and the request is held, then went Back to a view without that teacher's row (R3-S15, third run); in separate runs no link box is shown, and a link box is shown above the list
+- **WHEN** the request succeeds and the dialog closes
+- **THEN** focus goes to "Add teacher", not to `<body>`, and no row's "Reactivate" takes focus
+- **AND** the dialog's own focus rule is unchanged: with her row in the view, focus goes to her "Reactivate" (web-client R32-S4)
+- **AND** the intention to focus her row is dropped: when her row later enters the view (Forward, the pager, a search) and focus is on `<body>`, focus stays there and does not move to her "Reactivate"
+
+#### Scenario: web-admin-teachers/R4-S18 Back from a held deactivation that fails
+- **GIVEN** the admin confirmed the deactivate dialog and the request is held, then went Back to a view without that teacher's row; in separate runs no link box is shown, and a link box is shown above the list
+- **WHEN** the request fails and the dialog closes (R4-S6)
+- **THEN** focus goes to "Add teacher", not to `<body>`
+- **AND** when her row is still in the view, focus returns to her "Deactivate" (R4-S8, web-client R32-S6)
+
 ### Requirement: R5 New link for an active teacher
 
 Each active teacher's row SHALL offer a new link: "New invite link" when the teacher has
