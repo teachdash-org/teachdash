@@ -7,14 +7,19 @@ import {
 } from '@playwright/test'
 import en from '../src/i18n/en.json' with { type: 'json' }
 import ru from '../src/i18n/ru.json' with { type: 'json' }
-import { chooseLanguage, tabKey } from './accounts'
+import { ACCEPT } from '../src/api/headers'
+import { chooseLanguage, csrfHeaders, loginContext, tabKey } from './accounts'
 import { csrf } from './itemSetup'
 import { settle } from './layout'
 import { pngFile } from './pictureFiles'
+import { openTeacherResults } from './photoAnswerSetup'
 import {
   expectNoSideScroll,
   lessonUrl,
+  colours,
   notHidden,
+  putAnswer,
+  resultBlock,
   seedStudent,
   type SeedItem,
   type Seeded,
@@ -734,6 +739,535 @@ for (const width of [360, 320]) {
         0,
       )
       expect(sendBox.y + sendBox.height).toBeLessThanOrEqual(bar.y + 1)
+    })
+  }
+}
+
+// R7: the stored answer and its result.
+
+const perPicture = (lang: Lang = 'en') =>
+  copy(lang).items.labelPictures.result.perPicture
+const rowsList = (page: Page, lang: Lang = 'en', at = 0) =>
+  form(page, at).getByRole('list', { name: perPicture(lang) })
+const rowTexts = (page: Page, lang: Lang = 'en', at = 0) =>
+  rowsList(page, lang, at)
+    .getByRole('listitem')
+    .evaluateAll((rows) => rows.map((row) => row.textContent))
+
+// A stored answer that holds a `null`, as only another API client can leave.
+async function putRaw(
+  page: Page,
+  seeded: Seeded,
+  itemIndex: number,
+  answer: (string | null)[],
+) {
+  const response = await page.request.put(
+    `/api/student/courses/${seeded.courseId}/lessons/${seeded.lessons[0].id}/items/${seeded.lessons[0].itemIds[itemIndex]}/answer`,
+    { headers: await csrf(page), data: { answer } },
+  )
+  expect(response.status(), 'sending an answer').toBe(200)
+}
+
+// The teacher changes the payload of an item of the lesson through the API (the page stays
+// logged in as the student).
+async function teacherEdit(
+  playwright: PlaywrightWorkerArgs['playwright'],
+  baseURL: string | undefined,
+  seeded: Seeded,
+  itemIndex: number,
+  change: (payload: Record<string, unknown>) => void,
+) {
+  const context = await loginContext(
+    playwright,
+    baseURL,
+    seeded.teacher.email,
+    seeded.teacher.password,
+  )
+  const base = `/api/teacher/courses/${seeded.courseId}/lessons/${seeded.lessons[0].id}/parts`
+  const parts = (await (
+    await context.get(base, { headers: { Accept: ACCEPT } })
+  ).json()) as { id: string }[]
+  const items = (await (
+    await context.get(`${base}/${parts[0].id}/items`, {
+      headers: { Accept: ACCEPT },
+    })
+  ).json()) as {
+    id: string
+    title: string | null
+    version: number
+    payload: Record<string, unknown>
+  }[]
+  const one = items.find(
+    (found) => found.id === seeded.lessons[0].itemIds[itemIndex],
+  )!
+  change(one.payload)
+  const edited = await context.patch(`${base}/${parts[0].id}/items/${one.id}`, {
+    headers: await csrfHeaders(context),
+    data: { version: one.version, title: one.title, payload: one.payload },
+  })
+  expect(edited.status(), 'the teacher edits the item').toBe(200)
+  await context.dispose()
+}
+
+const ROWS_WRONG = [
+  'CorrectPicture 1Your label: cat',
+  'CorrectPicture 2Your label: dog',
+  'Not correctPicture 3Your label: birdRight answer: Fox',
+]
+
+test('[web-item-label-pictures/R7-S5] A reload shows the stored labels in every mode and the result, twice, and a Send without a change sends the stored answer', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const seeded = await seed(page, playwright, baseURL, [
+    item('type', cat3),
+    item('pick', cat3, ['bird']),
+    item('drag', cat3, ['bird']),
+    item('type', cat3),
+  ])
+  const ids = seeded.lessons[0].itemIds
+  for (const at of [0, 1, 2]) {
+    await putAnswer(page, seeded, 0, ids[at], ['cat', 'dog', 'bird'])
+  }
+  await openLesson(page, seeded)
+  const bodies = sentBodies(page)
+
+  for (const visit of [1, 2]) {
+    if (visit > 1) {
+      await page.reload()
+      await expect(sendButton(page).first()).toBeVisible()
+      await settle(page)
+    }
+    for (const [at, text] of ['cat', 'dog', 'bird'].entries()) {
+      await expect(inputs(page, 0).nth(at)).toHaveValue(text)
+      await expect(
+        selects(page, 1).nth(at).locator('option:checked'),
+      ).toHaveText(text)
+      await expect(placedOn(page, text, at + 1, 'en', 2)).toBeVisible()
+    }
+    // the drag pool holds the rest, whatever order the backend gave it
+    await expect(bank(page, 'en', 2).getByRole('button')).toHaveText(['Fox'])
+    await expect(startAgain(page, 'en', 2)).toBeEnabled()
+    for (const at of [0, 1, 2]) {
+      expect(
+        await rowTexts(page, 'en', at),
+        `visit ${visit}, item ${at}`,
+      ).toEqual(ROWS_WRONG)
+      await expect(
+        rowsList(page, 'en', at).locator('button, a, [tabindex]'),
+      ).toHaveCount(0)
+      await expect(
+        resultWord(page, en.studentLesson.result.wrong, at),
+      ).toBeVisible()
+    }
+    // the unanswered item is empty and shows no result
+    for (const box of await inputs(page, 3).all())
+      await expect(box).toHaveValue('')
+    await expect(rowsList(page, 'en', 3)).toHaveCount(0)
+    await expect(resultBlock(form(page, 3))).toHaveCount(0)
+  }
+  expect(bodies).toEqual([])
+
+  // "Send" without a change sends the stored answer again, once
+  await send(page, 'en', 0)
+  await expect.poll(() => bodies.length).toBe(1)
+  expect(bodies[0]).toEqual({ answer: ['cat', 'dog', 'bird'] })
+  await expect(resultWord(page, en.studentLesson.result.wrong, 0)).toBeVisible()
+  expect(bodies).toHaveLength(1)
+})
+
+test('[web-item-label-pictures/R7-S6] After the teacher edits the item the note and no rows stand, a gone label shows as unlabelled and a changed picture count is fitted', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const seeded = await seed(page, playwright, baseURL, [
+    item('pick', cat3, ['bird']),
+    item('drag', cat3, ['bird']),
+    item('type', cat3),
+  ])
+  const ids = seeded.lessons[0].itemIds
+  for (const at of [0, 1, 2]) {
+    await putAnswer(page, seeded, 0, ids[at], cat3)
+  }
+  const rename = (payload: Record<string, unknown>) => {
+    const pictures = payload.pictures as { label: string }[]
+    pictures[1].label = 'pup'
+  }
+  await teacherEdit(playwright, baseURL, seeded, 0, rename)
+  await teacherEdit(playwright, baseURL, seeded, 1, rename)
+  await teacherEdit(playwright, baseURL, seeded, 2, (payload) => {
+    ;(payload.pictures as unknown[]).pop()
+  })
+  await openLesson(page, seeded)
+  const bodies = sentBodies(page)
+  const note = (at: number) =>
+    form(page, at).getByText(en.studentLesson.itemChanged)
+  for (const at of [0, 1, 2]) {
+    await expect(note(at)).toBeVisible()
+    await expect(rowsList(page, 'en', at)).toHaveCount(0)
+    await expect(
+      resultWord(page, en.studentLesson.result.correct, at),
+    ).toBeVisible()
+  }
+
+  // pick: picture 2 shows "Choose", the others keep their labels, and Send marks picture 2
+  await expect(selects(page, 0).nth(1).locator('option:checked')).toHaveText(
+    en.items.labelPictures.view.choose,
+  )
+  await expect(selects(page, 0).nth(0).locator('option:checked')).toHaveText(
+    'cat',
+  )
+  await expect(selects(page, 0).nth(2).locator('option:checked')).toHaveText(
+    'Fox',
+  )
+  await expect(form(page, 0).locator('[aria-invalid="true"]')).toHaveCount(0)
+  await send(page, 'en', 0)
+  await expect(selects(page, 0).nth(1)).toBeFocused()
+  await expect(selects(page, 0).nth(1)).toHaveAttribute('aria-invalid', 'true')
+  await expect(
+    form(page, 0).getByText(en.items.labelPictures.unitErrors.REQUIRED),
+  ).toHaveCount(1)
+
+  // drag: "dog" is gone from the pool, so picture 2 is empty and its group is marked
+  await expect(placedOn(page, 'cat', 1, 'en', 1)).toBeVisible()
+  await expect(placedOn(page, 'Fox', 3, 'en', 1)).toBeVisible()
+  await expect(placedOn(page, 'dog', 2, 'en', 1)).toHaveCount(0)
+  await send(page, 'en', 1)
+  await expect(cellGroup(page, 2, 'en', 1)).toBeFocused()
+  await expect(cellGroup(page, 2, 'en', 1)).toHaveAttribute(
+    'aria-invalid',
+    'true',
+  )
+  expect(bodies).toEqual([])
+
+  // type: the picture was removed, the answer is cut to two, and the next Send is accepted
+  await expect(inputs(page, 2)).toHaveCount(2)
+  await send(page, 'en', 2)
+  await expect.poll(() => bodies.length).toBe(1)
+  expect(bodies[0]).toEqual({ answer: ['cat', 'dog'] })
+  await expect(
+    form(page, 2).getByText(en.studentLesson.itemChanged),
+  ).toHaveCount(0)
+  await expect(rowsList(page, 'en', 2).getByRole('listitem')).toHaveCount(2)
+})
+
+test("[web-item-label-pictures/R7-S7] The teacher's results page shows the same rows with no View, in Russian, against the real backend", async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  test.skip(phone, 'desktop-chromium only')
+  const seeded = await seed(page, playwright, baseURL, [
+    item('pick', cat3, ['bird']),
+  ])
+  await chooseLanguage(page, 'ru')
+  await putRaw(page, seeded, 0, ['cat', null, 'bird'])
+  await openTeacherResults(page, seeded, 'ru')
+
+  const t = ru.items.labelPictures.result
+  await expect(
+    page.getByRole('heading', {
+      level: 2,
+      name: ru.items.types.labelPictures.full,
+    }),
+  ).toBeVisible()
+  const list = page.getByRole('list', { name: t.perPicture })
+  await expect(list.getByRole('listitem')).toHaveCount(3)
+  expect(
+    await list
+      .getByRole('listitem')
+      .evaluateAll((rows) => rows.map((row) => row.textContent)),
+  ).toEqual([
+    `${ru.studentLesson.result.correct}Картинка 1${t.yourLabel.replace('{{label}}', 'cat')}`,
+    `${ru.studentLesson.result.wrong}Картинка 2${t.noLabel}${t.rightAnswer.replace('{{answer}}', 'dog')}`,
+    `${ru.studentLesson.result.wrong}Картинка 3${t.yourLabel.replace('{{label}}', 'bird')}${t.rightAnswer.replace('{{answer}}', 'Fox')}`,
+  ])
+  await expect(
+    page.locator('main > *').getByText(ru.studentLesson.result.wrong).first(),
+  ).toBeVisible()
+  // the content language of the course is English: the label spans say so
+  await expect(list.locator('span[lang="en"]')).toHaveText([
+    'cat',
+    'dog',
+    'bird',
+    'Fox',
+  ])
+  // no View: no field, no select, no label list
+  await expect(page.locator('main input, main select, main form')).toHaveCount(
+    0,
+  )
+  // the thumbnails come from the teacher's session
+  await expect
+    .poll(() =>
+      list
+        .locator('img')
+        .evaluateAll((all) =>
+          all.every(
+            (img) =>
+              (img as HTMLImageElement).complete &&
+              (img as HTMLImageElement).naturalWidth > 0,
+          ),
+        ),
+    )
+    .toBe(true)
+  await expectNoSideScroll(page, 'teacher results')
+})
+
+// The width a token gives (a probe element on the page).
+const tokenWidth = (page: Page, token: string) =>
+  page.evaluate((name) => {
+    const probe = document.createElement('div')
+    probe.style.width = `var(${name})`
+    document.body.append(probe)
+    const width = probe.getBoundingClientRect().width
+    probe.remove()
+    return width
+  }, token)
+
+test('[web-item-label-pictures/R7-S4] A held picture keeps its frame, a failed one still reads, every line starts at the result word, and the rows of another type have no containment', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const seeded = await seed(page, playwright, baseURL, [
+    item('type', [
+      'cat',
+      'a long label that wraps inside the column ok',
+      'dog',
+    ]),
+    colours,
+  ])
+  const ids = seeded.lessons[0].itemIds
+  await putRaw(page, seeded, 0, ['cat', 'nope', null])
+  await putAnswer(page, seeded, 0, ids[1], ['cat', 'dog', 'mat'])
+  // the files of the three pictures
+  const lesson = (await (
+    await page.request.get(
+      `/api/student/courses/${seeded.courseId}/lessons/${seeded.lessons[0].id}`,
+      { headers: { Accept: ACCEPT } },
+    )
+  ).json()) as {
+    parts: { items: { content: { pictures: { url: string }[] } }[] }[]
+  }
+  const urls = lesson.parts[0].items[0].content.pictures.map(
+    (picture) => picture.url,
+  )
+  expect(urls).toHaveLength(3)
+  // picture 1 is held, picture 2 fails, picture 3 loads
+  let release: () => void = () => undefined
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route(`**${urls[0]}`, async (route) => {
+    await gate
+    return route.continue()
+  })
+  await page.route(`**${urls[1]}`, (route) => route.fulfill({ status: 404 }))
+  await page.goto(lessonUrl(seeded))
+  await expect(rowsList(page).getByRole('listitem')).toHaveCount(3)
+  await settle(page)
+
+  const rows = rowsList(page).getByRole('listitem')
+  const frameOf = (at: number) => rows.nth(at).locator('[class*="_frame_"]')
+  const measure = () =>
+    rows.evaluateAll((all) =>
+      all.map((row) => {
+        const box = row
+          .querySelector('[class*="_frame_"]')!
+          .getBoundingClientRect()
+        return { width: box.width, height: box.height }
+      }),
+    )
+  const token = await tokenWidth(page, '--thumbnail-width')
+  const held = await measure()
+  // the held and the failed frames stand in the 4:3 frame, the token wide, with an icon
+  for (const at of [0, 1]) {
+    expect(held[at].width).toBeCloseTo(token, 0)
+    expect(held[at].height).toBeCloseTo((token * 3) / 4, 0)
+    await expect(frameOf(at).locator('svg').first()).toBeVisible()
+  }
+  await expect(rows.nth(1)).toContainText(
+    en.items.labelPictures.view.loadFailed,
+  )
+  // the failed row still reads
+  await expect(rows.nth(1)).toContainText('Picture 2')
+  await expect(rows.nth(1)).toContainText('Your label: nope')
+  await expect(rows.nth(1)).toContainText('Right answer: a long label')
+  await expect(rows.nth(0)).not.toContainText(
+    en.items.labelPictures.view.loadFailed,
+  )
+
+  // every line of every row starts at the x of the word of the item result line
+  const word = (await resultBlock(form(page, 0))
+    .locator('p > span')
+    .first()
+    .boundingBox())!
+  const starts = await rows.evaluateAll((all) =>
+    all.map((row) =>
+      [...row.children[1].children]
+        .filter((line) => line.getBoundingClientRect().height > 1)
+        .map((line) => line.getBoundingClientRect().x),
+    ),
+  )
+  for (const xs of starts) {
+    for (const x of xs) expect(Math.abs(x - word.x)).toBeLessThan(1)
+  }
+
+  // the held request succeeds: the image shows and the frame keeps its size
+  release()
+  await expect(rows.nth(0).locator('img').first()).toBeVisible()
+  await expect
+    .poll(async () =>
+      rows
+        .nth(0)
+        .locator('img')
+        .first()
+        .evaluate(
+          (img) =>
+            (img as HTMLImageElement).complete &&
+            (img as HTMLImageElement).naturalWidth > 0,
+        ),
+    )
+    .toBe(true)
+  const after = await measure()
+  expect(after[0].width).toBeCloseTo(held[0].width, 1)
+  expect(after[0].height).toBeCloseTo(held[0].height, 1)
+  await expect(rows.nth(0).locator('img').first()).toHaveAttribute(
+    'loading',
+    'lazy',
+  )
+
+  // the rows of another type have no containment, anywhere in the result block
+  const other = resultBlock(form(page, 1))
+  await expect(other.getByRole('list')).toBeVisible()
+  const containers = await other.evaluate((block) =>
+    [block, ...block.querySelectorAll('*')]
+      .map((node) => getComputedStyle(node).containerType)
+      .filter((type) => type !== 'normal'),
+  )
+  expect(containers).toEqual([])
+  // nor on the rows of this item
+  expect(
+    await rowsList(page).evaluate((list) =>
+      [list, ...list.querySelectorAll('*')]
+        .map((node) => getComputedStyle(node).containerType)
+        .filter((type) => type !== 'normal'),
+    ),
+  ).toEqual([])
+})
+
+const lines = (lang: Lang) =>
+  [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((at) =>
+    at === 7
+      ? 'z'.repeat(100)
+      : `${at} ${lang === 'ru' ? 'ipsum ' : 'dolor '}`.repeat(20).slice(0, 100),
+  )
+
+for (const width of [360, 320]) {
+  for (const lang of ['en', 'ru'] as const) {
+    test(`[web-item-label-pictures/R7-S10] The rows fit a phone at ${width} px in ${lang}`, async ({
+      page,
+      playwright,
+      baseURL,
+    }) => {
+      const seeded = await seed(
+        page,
+        playwright,
+        baseURL,
+        [item('type', longLabels)],
+        width,
+      )
+      await putAnswer(
+        page,
+        seeded,
+        0,
+        seeded.lessons[0].itemIds[0],
+        lines(lang),
+      )
+      if (lang === 'ru') await chooseLanguage(page, 'ru')
+      await page.goto(lessonUrl(seeded))
+      const list = rowsList(page, lang)
+      await expect(list.getByRole('listitem')).toHaveCount(12)
+      await settle(page)
+      const t = copy(lang)
+      await expectNoSideScroll(page, `${width} ${lang} rows`)
+      await expect(resultWord(page, t.studentLesson.result.wrong)).toBeVisible()
+
+      const group = await tokenWidth(page, '--space-group')
+      const adjacent = await tokenWidth(page, '--space-adjacent')
+      const found = await list.evaluate((ol) => {
+        const own = ol.getBoundingClientRect()
+        const gap = parseFloat(getComputedStyle(ol).rowGap)
+        const items = [...ol.children]
+        return {
+          gap,
+          right: own.right,
+          rows: items.map((row, at) => {
+            const box = row.getBoundingClientRect()
+            const body = row.children[1]
+            const blocks = [...body.children]
+              .filter((line) => line.getBoundingClientRect().height > 1)
+              .map((line) => {
+                const lineBox = line.getBoundingClientRect()
+                return {
+                  top: lineBox.top,
+                  bottom: lineBox.bottom,
+                  right: lineBox.right,
+                  hasImage: line.querySelector('img') !== null,
+                  clipped: line.scrollWidth > line.clientWidth + 1,
+                  wrap: getComputedStyle(line.querySelector('span') ?? line)
+                    .overflowWrap,
+                  text: line.textContent,
+                }
+              })
+            const next = items[at + 1]?.getBoundingClientRect()
+            return {
+              blocks,
+              below: next ? next.top - box.bottom : null,
+            }
+          }),
+        }
+      })
+      expect(found.gap).toBeCloseTo(group, 1)
+      for (const row of found.rows) {
+        if (row.below !== null) expect(row.below).toBeCloseTo(group, 0)
+        // "Picture n", the thumbnail, "Your label" and "Right answer", in that order
+        expect(row.blocks).toHaveLength(4)
+        expect(row.blocks.map((block) => block.hasImage)).toEqual([
+          false,
+          true,
+          false,
+          false,
+        ])
+        for (let at = 1; at < row.blocks.length; at += 1) {
+          const gap = row.blocks[at].top - row.blocks[at - 1].bottom
+          expect(gap).toBeLessThanOrEqual(adjacent + 0.5)
+        }
+        for (const block of row.blocks) {
+          expect(block.right).toBeLessThanOrEqual(width)
+          expect(block.clipped).toBe(false)
+        }
+        for (const block of row.blocks.slice(2)) {
+          expect(block.wrap).toBe('anywhere')
+        }
+        expect(row.blocks[2].text).toContain(
+          lang === 'ru' ? 'Ваша подпись' : 'Your label',
+        )
+        expect(row.blocks[3].text).toContain(
+          lang === 'ru' ? 'Правильный ответ' : 'Right answer',
+        )
+      }
+      // the item result wraps whole and stays inside the column
+      const result = resultWord(page, t.studentLesson.result.wrong)
+      const resultBox = (await result.boundingBox())!
+      expect(resultBox.x + resultBox.width).toBeLessThanOrEqual(width)
+      expect(
+        await result.evaluate((node) => node.getClientRects().length),
+      ).toBe(1)
+      // the unbroken 100-letter text is inside the screen
+      await expect(list.getByText('z'.repeat(100)).first()).toBeVisible()
     })
   }
 }

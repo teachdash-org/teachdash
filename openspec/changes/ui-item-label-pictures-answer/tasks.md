@@ -34,10 +34,10 @@ Frontend only: no "Failing tests" section and no test review. Each group lands i
 
 ## 4. The stored answer and the result on the pages (R7)
 
-- [ ] 4.1 The remaining component behaviour of R7: the changed item (R7-S6: the mount report of a longer or shorter answer, the gone label), "Answer again" (R7-S9), the stored answer fit in the three modes. Tests (Vitest over the frame with stubbed requests): web-item-label-pictures/R7-S5 (component half), R7-S6, R7-S8, R7-S9.
-- [ ] 4.2 Playwright: web-item-label-pictures/R7-S5 (real backend, three modes, two reloads), R7-S6 (the teacher edits through the API), R7-S7 (the teacher's results page, `ru`), R7-S4 (held and failed pictures; the x of every line; no containment on another type's rows), R7-S10 (360 px, 320 px, `ru`).
-- [ ] 4.3 Run lint, format check, unit tests, build, `scripts/check-scenario-coverage.sh --strict` and `itemLabelPictures` on `desktop-chromium`.
-- [ ] 4.4 Working shots: 5 and 10 of the shot list.
+- [x] 4.1 The remaining component behaviour of R7: the changed item (R7-S6: the mount report of a longer or shorter answer, the gone label), "Answer again" (R7-S9), the stored answer fit in the three modes. Tests (Vitest over the frame with stubbed requests): web-item-label-pictures/R7-S5 (component half), R7-S6, R7-S8, R7-S9.
+- [x] 4.2 Playwright: web-item-label-pictures/R7-S5 (real backend, three modes, two reloads), R7-S6 (the teacher edits through the API), R7-S7 (the teacher's results page, `ru`), R7-S4 (held and failed pictures; the x of every line; no containment on another type's rows), R7-S10 (360 px, 320 px, `ru`).
+- [x] 4.3 Run lint, format check, unit tests, build, `scripts/check-scenario-coverage.sh --strict` and `itemLabelPictures` on `desktop-chromium`.
+- [x] 4.4 Working shots: 5 and 10 of the shot list.
 
 ## 5. After the last slice
 
