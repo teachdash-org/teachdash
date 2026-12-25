@@ -86,7 +86,7 @@ A small hook used by both pages: while its caller says "follow", it calls the re
 - Left and Right are handled by a key handler on the viewer's own element (thumbnails, pager, image), ignored with a modifier.
 - `Pager` does not move focus itself: the page hands focus from a pager button that became disabled to the other one, after a press and after an arrow key.
 - The toolbar row above the image exists also for a one-page import and renders nothing while it has no control.
-- From 64rem the thumbnail column is `position: sticky`, at most as high as the visible area, and scrolls on its own; the document still scrolls for the image. In both layouts a change of the current page (and the first render) scrolls the current thumbnail into view inside its strip by setting the strip's own scroll offset, so the document does not move.
+- From 64rem the thumbnail column is `position: sticky`, at most as high as the visible area, and scrolls on its own; the document still scrolls for the image. In both layouts a change of the current page (and the first render) scrolls the current thumbnail into view inside its strip by setting the strip's own scroll offset, so the document does not move. The column always ends inside the window, also while the page header is in view (Clarification 38).
 - `ui/PageImage`: a wrapper exactly the size of the drawn image around one `<img>`, with a loading and a failed state and a `children` slot. Its "Try again" calls the page, which reads the import again first: 404 gives "not available", a lost session goes to login, otherwise the `<img>` is remounted. `ui/PageThumbnails`: the list of thumbnail buttons; a thumbnail that fails to load shows its page number. `ui/PageViewer`: the layout (pages import no CSS). Not `ImageFrame`, whose 4:3 frame has no place for an overlay.
 
 ### The query parameters
@@ -287,7 +287,7 @@ Reused: `ui.tryAgain`, `ui.loading`, `adminTeachers.pager.*`, the lesson page's 
 - Tab order, list: back, "Choose file" ("Cancel"), top pager, rows (date link, "Delete"), bottom pager. Viewer: back, thumbnails, pager, image area (`tabindex="0"`, `role="group"`, named "Page n of m"). The order follows the visual order at both widths.
 - Announcements: upload start and end by `LiveStatus` and `StatusMessage`, no per-percent speech; a page change "Page n of m"; processing only start, ready and failure; errors `role="alert"`.
 - `<progress>` named "Upload progress: {name}"; "Delete" has `aria-label` "Delete: file of {date, time}"; the page image's `alt` is "Page n of m"; thumbnails are buttons named "Page n" with `alt=""`.
-- Focus: "Cancel" while uploading when the upload started from the control, "Choose file" after cancel, and after success only if focus is in the upload part or on `<body>`; the alert's wrapper after an error; after a delete the next row's link, else the previous, else "Choose file"; a focused row that a read drops from the list gives "Choose file"; in the viewer, "Try again" that had focus gives it to the image area group (page image) or the h1 (failed import read); a page change keeps focus, a pager button disabled by a press or an arrow key hands it to the other one. The h1 replaces "Choose file" wherever it is absent or disabled.
+- Focus: "Cancel" while uploading when the upload started from the control, "Choose file" after cancel, and after success only if focus is in the upload part or on `<body>`; the alert's wrapper after an error; after a delete the next row's link, else the previous, else "Choose file"; a focused row that a read drops from the list gives "Choose file"; in the viewer, "Try again" that had focus gives it to the image area group (page image) or the h1 (failed import read), and to the h1 when the answer is 404; a page change keeps focus, a pager button disabled by a press or an arrow key hands it to the other one. The h1 replaces "Choose file" wherever it is absent or disabled.
 - Keys: Left and Right in the viewer only.
 
 ### Components and tokens
@@ -369,3 +369,4 @@ Crops:
 - `viewer-processing`, `viewer-failed` (mocked, need #548): the two banners.
 - `viewer-not-available`: a new state of the page.
 - `viewer-image-failed` (mocked): the alert in the image's place.
+- `viewer-thumbnail-failed` (mocked): a thumbnail whose image failed, with its page number (Clarification 38).

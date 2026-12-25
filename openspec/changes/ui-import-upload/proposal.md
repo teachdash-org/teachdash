@@ -41,6 +41,7 @@ Unattended run: the questions were not put to the engineer. Items 1-37, O1 and O
 35. The re-read after a cancel or a failed upload shows page 1, as after a success, so "Check the list" is true. Decided by the main agent on the engineer's delegation.
 36. After "Try again" on the page image, focus goes to the image area group (the viewer region of the arrow keys) when focus was on the button; the "Try again" of a failed import read gives focus to the h1 in the same way. Decided by the main agent on the engineer's delegation.
 37. F19 (shot list) and F20 (sticky column) of the second spec critic round repeat the classes of F3 and F2, so by the re-review rule they get no further fix round: a follow-up issue holds them. Decided by the main agent on the engineer's delegation.
+38. Code phase, instead of the follow-up of 37: the three points of #1160 are done in this PR. The sticky thumbnail column always ends inside the window, also with the document at its top; the shots show a failed thumbnail; a "Try again" in the viewer that is answered with 404 gives focus to the h1. The approved scenarios stay as they are. Decided by the main agent on the engineer's delegation.
 
 - O1. The `processing` and `failed` states are built to the field names of #548 as written there; #548 is told the names only if they differ from its issue. Decided by the main agent on the engineer's delegation.
 - O2. The capability is `web-import` with R1-R3; the entry button is a scenario of R1. Decided by the main agent on the engineer's delegation.
