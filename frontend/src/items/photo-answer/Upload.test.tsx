@@ -494,6 +494,7 @@ function frame(
           checkedAt: null,
           comment: null,
           commentedAt: null,
+          previous: null,
         }
   render(
     <MemoryRouter>
