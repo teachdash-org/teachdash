@@ -171,7 +171,7 @@ The page of R4 SHALL offer "Add word" with the dialog and checks of R2, over the
 #### Scenario: web-vocabulary/R5-S9 A duplicate says what the teacher cannot see
 - **GIVEN** the filled add dialog, and in a second run the edit dialog, in `en` and `ru`
 - **WHEN** the backend answers 409 `DUPLICATE_ENTRY`
-- **THEN** an alert above the buttons reads "This student already has this word. It may belong to a course you don't teach, so it is not listed here." (Russian «У ученика уже есть это слово. Возможно, оно относится к курсу, который ведёте не вы, поэтому здесь его нет.»)
+- **THEN** an alert above the buttons reads "This student already has this word. If you don't see it in the list, it may belong to a course you don't teach." (Russian «У ученика уже есть это слово. Если его нет в списке, возможно, оно относится к курсу, который ведёте не вы.»)
 - **AND** the dialog and texts stay, the row is unchanged and focus is on "Add" or "Save"
 
 #### Scenario: web-vocabulary/R5-S10 A full dictionary

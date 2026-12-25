@@ -92,7 +92,7 @@ rail | < Back: Students                             [<] Students
 ### States per screen
 
 - Students row: the link is always enabled.
-- Loading: h1 ("Dictionary" or the passed name), search, "Loading…"; "Add word" disabled, no hint, no language line.
+- Loading: h1 ("Dictionary" or the passed name), search, "Loading…"; "Add word" disabled, no hint, no language line. While the student or courses read is pending, one blank line, hidden from assistive technology, holds the place of the language line, so the list does not move when it arrives; it goes if the read fails or no line comes. The student page holds nothing.
 - Empty: the teacher's empty sentence; "Add word" stays; no table or pager.
 - Empty search: "No words match “x”." and "Clear search".
 - Error: `ErrorWithRetry` "The dictionary could not be loaded."; separately "The student's courses could not be loaded." (also for a failed student read).
@@ -122,7 +122,7 @@ rail | < Back: Students                             [<] Students
 | `teacherVocabulary.hint.deactivated` | This student's account is deactivated, so words cannot be added. | Учётная запись ученика деактивирована, поэтому добавлять слова нельзя. |
 | `teacherVocabulary.deleteBody` | The word is removed from the student's dictionary. This cannot be undone. | Слово будет удалено из словаря ученика. Отменить это нельзя. |
 | `teacherVocabulary.added` | “{{word}}” added to {{name}}'s dictionary. You can find it under “Other words”. | Слово «{{word}}» добавлено в словарь ученика: {{name}}. Ищите в разделе «Другие слова». |
-| `teacherVocabulary.errors.duplicate` | This student already has this word. It may belong to a course you don't teach, so it is not listed here. | У ученика уже есть это слово. Возможно, оно относится к курсу, который ведёте не вы, поэтому здесь его нет. |
+| `teacherVocabulary.errors.duplicate` | This student already has this word. If you don't see it in the list, it may belong to a course you don't teach. | У ученика уже есть это слово. Если его нет в списке, возможно, оно относится к курсу, который ведёте не вы. |
 | `teacherVocabulary.errors.full` | The student's dictionary is full. Words need to be deleted before new ones can be added. | Словарь ученика заполнен. Чтобы добавить новые слова, нужно сначала удалить часть старых. |
 
 The other texts reuse `vocabulary.*`; the title bar's parent line reuses `rail.students`. Language names come from `languages.*`. Keys go next to their own sections.
@@ -180,4 +180,4 @@ valid for this change only; on a conflict `design-code.md` wins
 ### Shot list (desktop 1280x800)
 
 Full: (1) `/teacher/students` with the "Dictionary" action and a homework marker; (2) teacher dictionary with groups, both "Added by" badges and a learned marker; (3) add dialog with "Translation (Russian)".
-Crops: (a) one students row "before" and after (the look changes); (b) empty dictionary; (c) disabled "Add word" with the hint; (d) duplicate alert in the dialog; (e) delete dialog; (f) not-found page; (g) add dialog after a found deactivation (alert, only "Cancel"); (h) success message with the student's name. Reason: one per new or changed state; loading, search and load error look as on the student page and are not shot.
+Crops: (a) one students row "before" and after (the look changes); (b) empty dictionary; (c) disabled "Add word" with the hint; (d) duplicate alert in the dialog; (e) delete dialog; (f) not-found page; (g) add dialog after a found deactivation (alert, only "Cancel"); (h) success message with the student's name; (i) disabled "Add word" with the deactivated hint under the header (`dictionary-deactivated.png`, route-mocked). Reason: one per new or changed state; loading, search and load error look as on the student page and are not shot.
