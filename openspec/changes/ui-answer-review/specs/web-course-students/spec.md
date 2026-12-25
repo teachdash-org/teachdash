@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: R7 The teacher sets and takes back a verdict
-The results page SHALL give an answered item whose `result` is `unchecked` or whose `checkedAt` is not null the actions "Mark correct" and "Mark not correct", and, only with a `checkedAt`, "Take back verdict". They SHALL write the verdict of `answers` R10, with the entry's `submittedAt` unchanged, and then show what the server reads back. Pending and failure show in that row. A re-read that changes or removes an answer SHALL say so. Focus moves only if the teacher has not moved it.
+The results page SHALL give an answered item whose `result` is `unchecked` or whose `checkedAt` is not null the actions "Mark correct" and "Mark not correct", and, only with a `checkedAt`, "Take back verdict". They SHALL write the verdict of `answers` R10 and then show what the server reads back. A re-read that changes an answer, or removes one whose row had focus or a draft, SHALL say so. Focus moves only if the teacher has not moved it or a re-read removes the focused element.
 
 #### Scenario: web-course-students/R7-S1 Which rows have the verdict buttons
 - **GIVEN** (Vitest) entries: a `free-text` and a `video` item with `result` `unchecked`; a `photo-answer` item with `result` `correct` and a `checkedAt`; a gap-fill item `correct` and another `wrong`, both with `checkedAt` null; and, with a stub registry, an `unchecked` item whose `AnswerResult` throws
@@ -82,13 +82,13 @@ The results page SHALL give an answered item whose `result` is `unchecked` or wh
 
 #### Scenario: web-course-students/R7-S13 A re-read brings another answer or drops one
 - **GIVEN** (Vitest) `unchecked` items A and B and a checked item C, with no editor open
-- **WHEN** in turn: the re-read after a mark of A gives B a new `submittedAt`; the take back of C answers 204 and its re-read gives C a new `submittedAt`; the re-read after a mark of A lacks B while focus is in B's row, and in a last run while focus is elsewhere
+- **WHEN** in turn: the re-read after a mark of A gives B a new `submittedAt`; the take back of C answers 204 and its re-read gives C a new `submittedAt` and `checkedAt` null; the re-read after a mark of A lacks B while focus is in B's row, and in a last run while focus is elsewhere
 - **THEN** B shows its new answer under an alert "The student sent a new answer", focus does not move, and B's next press sends the new `submittedAt` and removes the alert
-- **AND** C's row shows that alert instead of "Saved."
+- **AND** C's row shows that alert instead of "Saved.", and focus is on "Mark correct" of C
 - **AND** with focus in B's row the page alert of R7-S8 is shown and focus is on the `h1`; in the last run B goes with no alert and no focus move
 
 ### Requirement: R8 The teacher comments on an answer
-Every answered item of the results page SHALL show its saved comment and let the teacher add, edit and remove it in the row as plain text (`answers` R12), sending the text as typed and the entry's `submittedAt` unchanged. Unsaved text SHALL survive a re-read, and leaving inside the app or closing the tab SHALL ask first. Saving and failure show in the row. After a request, focus moves only if the teacher has not moved it.
+Every answered item of the results page SHALL show its saved comment and let the teacher add, edit and remove it in the row as plain text (`answers` R12), sending the text as typed and the entry's `submittedAt` unchanged. Unsaved text SHALL survive a re-read, and leaving inside the app or closing the tab SHALL ask first. Saving and failure show in the row. After a request, focus moves only if the teacher has not moved it or a re-read removes the focused element.
 
 #### Scenario: web-course-students/R8-S1 Adding a comment opens an editor in the row
 - **GIVEN** (Vitest) an auto-checked gap-fill item and an `unchecked` item, neither with a comment
@@ -170,9 +170,9 @@ Every answered item of the results page SHALL show its saved comment and let the
 
 #### Scenario: web-course-students/R8-S13 A re-read under an open editor or a removed comment
 - **GIVEN** (Vitest) an open editor with changed text on item B, focus on a verdict button of item A, and a saved comment on item C
-- **WHEN** in turn: the re-read after a mark of A gives B a new `submittedAt` and `comment` null, and B is then saved; the `DELETE` of C's comment answers 204 and its re-read gives C a new `submittedAt`; the re-read after a mark of A lacks B, and in a last run lacks B while focus is in B's field
+- **WHEN** in turn: the re-read after a mark of A gives B a new `submittedAt` and `comment` null, and B is then saved; the `DELETE` of C's comment answers 204 and its re-read gives C a new `submittedAt` and `comment` null; the re-read after a mark of A lacks B, and in a last run lacks B while focus is in B's field
 - **THEN** B shows "The student sent a new answer" with the editor and text kept and focus not moved, and its `PUT` carries the new `submittedAt`
-- **AND** C's row shows that alert instead of "Saved."
+- **AND** C's row shows that alert instead of "Saved.", and focus is on "Add comment" of C
 - **AND** when B is removed the page alert of R7-S8 is shown, its draft is forgotten and leaving asks nothing; focus stays on A's button, and in the last run goes to the `h1`
 
 ### Requirement: R9 The list of answers to check
@@ -236,10 +236,11 @@ The results page, once shown, SHALL hold above the items a section "To check" li
 #### Scenario: web-course-students/R9-S10 The list fails or is late on a re-read
 - **GIVEN** (Vitest) two `unchecked` items, and after a verdict the answers re-read answering 200 with the list: in one run 500, in a second 404, in a third an older list request (a "Try again" of the section or an earlier re-read) answering after a newer one
 - **WHEN** the teacher marks an item
-- **THEN** the first run shows the row with its verdict and "Saved.", and in the section, in place of the old list, "The list to check could not be loaded." with "Try again"
+- **THEN** the first run shows the row with its verdict and "Saved.", and in the section, in place of the old list, "The list to check could not be loaded." with "Try again"; focus stays on the pressed button
 - **AND** the second shows the not-found state of R5-S7, as does a 404 to the section's "Try again"
 - **AND** in the third the older answer changes nothing
 - **AND** with focus moved to the marked item's "To check" link while the re-read is held, focus ends on the `h2` "To check", both in the first run and in a further run whose re-read drops that entry
+- **AND** in a run where the section already shows that error and focus is moved to its "Try again" while a verdict's re-read is held, the list then answering 200, focus ends on the `h2` "To check"
 
 ### Requirement: R10 Answer review in Russian, on phones and by keyboard
 With the UI language `ru` the controls, comment, dialogs and list of R7 to R9 SHALL show Russian text that follows `design-code.md` "Copy and languages". They SHALL fit 360 CSS px in both languages, work at 200% zoom and be reachable by keyboard, and no action SHALL leave focus on `<body>`.

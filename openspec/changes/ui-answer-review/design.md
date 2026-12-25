@@ -31,15 +31,19 @@ D numbers are those of the proposal's Clarifications, where each is stated in fu
 | D13 | List fetched with the answers | a later list would push items down after an anchor scroll |
 | D14-D17 | See the proposal | |
 | D18 | "Derived details" below are confirmed | main agent, on the engineer's delegation |
-| D19 | A changed `submittedAt` or a removed row is announced | a draft or a press must not go to another answer unseen |
+| D19 | A changed `submittedAt`, or a removed row with focus or a draft, is announced | a draft or a press must not go to another answer unseen |
 | D20 | A list failure on a re-read replaces the list by its error | a stale count and stale links would mislead |
 | D21 | The acted row keeps its place in the window | a second tap must not hit another button |
-| D22 | No focus move when the teacher moved focus | several editors may be open |
+| D22 | No focus move when the teacher moved focus, save D19, D27 and D28 | several editors may be open |
 | D23 | Failed re-reads after 404, repeated retries, no guard on not-found | "saved" would be false |
 | D24 | Item heading in the names of field and row buttons | several editors give several equal names |
 | D25 | D3 is listed under "Engineer must look" | it departs from the design code |
+| D26 | Focus to the `h2` "To check" when its focused element is removed | never `<body>` |
+| D27 | D26 only for the focused element; an exception to D22 | any other list change must not pull focus |
+| D28 | A removed pressed button keeps the D3/D7 target | the new-answer alert must not leave focus on `<body>` |
+| D29 | A removed row without focus or draft goes without a message | nothing of the teacher's is lost |
 
-D19 to D25 are decided by the main agent on the engineer's delegation.
+D19 to D29 are decided by the main agent on the engineer's delegation.
 
 ### Loader and writes
 
@@ -97,13 +101,17 @@ These follow from the decisions and the design code's "focus moves to a named ta
 not numbered decisions. Confirmed by D18.
 
 - Every focus move named here or in D3, D5, D7, D10 and D19 after a request happens only when the
-  teacher has not moved focus meanwhile (D22).
+  teacher has not moved focus meanwhile (D22). The exceptions are D27, D28 and D19's move to the
+  `h1`.
 - After a 404 on a write whose re-read failed, the successful "Try again" is read as D10's
   re-read: row gone, the page alert; row there, the generic error.
 - A row's "Try again" is `aria-disabled` while it runs; a failure keeps the message and focus.
 - A successful "Try again" in the list section focuses the `h2` "To check".
-- When a re-read removes the "To check" link that has focus, or replaces the list with its error or
-  with "Nothing to check.", focus goes to the `h2` "To check", never `<body>` (D26).
+- When a re-read removes the element of the "To check" section that has focus (a link or "Try
+  again"), focus goes to the `h2` "To check"; otherwise a list change moves no focus (D26, D27). A
+  list answer applied by a re-read also clears the pending flag of the section's "Try again".
+- The new-answer alert moves no focus of its own; when a take back or a comment DELETE removes the
+  focused pressed button, focus goes to "Mark correct" or "Add comment" (D28).
 - A successful "Try again" in a row focuses what the action would have focused (D3, D5, D7); after
   `ANSWER_CHANGED`, the row's `h2`.
 - A row stays pending while any re-read it started runs, also the one after `ANSWER_CHANGED` or
@@ -219,8 +227,8 @@ string, it is reused.
 - Pending: `aria-disabled="true"`, no `disabled`, no `aria-busy`, presses ignored.
 - One `role="status"` per row, always rendered; errors are `role="alert"`.
 - Field: `aria-invalid` and `aria-describedby`; focus to it after a refusal.
-- Focus targets: D3, D5, D7, D10, D12, D19 and "Derived details"; never `<body>`, and not moved
-  when the teacher moved it.
+- Focus targets: D3, D5, D7, D10, D12, D19 and "Derived details"; never `<body>`, and, save the
+  exceptions named there, not moved when the teacher moved it.
 
 ### Components and tokens
 

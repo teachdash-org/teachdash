@@ -111,8 +111,8 @@ All findings F1 to F12 are fixed as the critique recommends.
 
 - D19 (F1). Any re-read, whoever started it, that brings a changed `submittedAt` for a row shows
   "The student sent a new answer" in that row (instead of "Saved."), keeps its open draft and
-  moves no focus. This also covers a take back or comment DELETE answered 204 after a resend. A
-  row removed by a re-read: if it had a draft or focus, the page alert of D10; focus to the `h1`
+  moves no focus of its own (D28). This also covers a take back or comment DELETE answered 204
+  after a resend. A row removed by a re-read: if it had a draft or focus, the page alert of D10 (D29); focus to the `h1`
   only if focus was in the row; its draft is forgotten and asks nothing any more. The alert stays
   until the next action in that row.
 - D20 (F2). A re-read whose list request fails (answers 200): the row still reads "Saved.", the
@@ -122,7 +122,8 @@ All findings F1 to F12 are fixed as the critique recommends.
 - D21 (F3). When the list above changes after an action, the acted row keeps its viewport position
   (tolerance stated in the scenario), on all three Playwright projects; instant, no animation.
 - D22 (F4). Every focus move after a request happens only when the teacher has not moved focus
-  meanwhile; proven in R7-S8, R8-S3 and R8-S7.
+  meanwhile, save the exceptions of D27 and D28 and D19's move to the `h1`; proven in R7-S8, R8-S3
+  and R8-S7.
 - D23 (F7). A 404 on a write whose re-read fails: "The answers could not be reloaded." and "Try
   again" (never "saved"). A row's "Try again" that fails again keeps the message and focus; a press
   while it runs is ignored. The leave guard is off on the not-found state.
@@ -131,10 +132,23 @@ All findings F1 to F12 are fixed as the critique recommends.
   link name in "To check": the sent date beside the link tells them apart (accepted).
 - D25 (F12). D3 is added to "Engineer must look" next to D7, and both quotes are marked as
   departed from in design.md's excerpt.
-- D26. When a re-read removes the "To check" link that has focus, or replaces the list with its
-  error or with "Nothing to check.", focus goes to the `h2` "To check" (never `<body>`). D21 holds
+- D26. When a re-read removes the element of the "To check" section that has focus, focus goes to
+  the `h2` "To check" (never `<body>`; narrowed by D27). D21 holds
   "as far as the page can scroll", nothing is padded; tolerance 2 CSS px. The row's own status line
   may push "Add comment" down inside the row (accepted; the pressed button does not move).
+
+### Decided by the main agent on the engineer's delegation, after spec critique round 2
+
+Findings F13 to F16 are fixed as the critique recommends.
+
+- D27 (F13, F15; narrows D26). Focus moves to the `h2` "To check" only when the element of that
+  section that has focus is removed by the re-read (a link, or the section's "Try again"). It is a
+  named exception to D22 together with D28. In every other case a list change moves no focus.
+- D28 (F14; narrows D19). When a take back or a comment DELETE after a resend removes the pressed
+  button that has focus, focus goes to the target of D3 / D7 ("Mark correct", "Add comment").
+  Otherwise the new-answer alert moves no focus.
+- D29 (F16). A removed row is announced by the page alert only when it had focus or a draft; any
+  other removed row disappears without a message.
 
 ### Overlap check (2026-12-25)
 
