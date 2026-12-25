@@ -22,7 +22,7 @@ Frontend only: no "Failing tests" section and no test review. Each group lands i
 
 ## 5. Pages, API and e2e specs
 
-- [ ] 5.1 API functions for the two translate endpoints (`apiRequest`, signal) and `lessonId`, `itemId` on the vocabulary entry; the provider on the three pages with D14, the raw `targetLanguage` in `useLessonPreview`. Vitest with stubbed `fetch`: R1-S2, R1-S3, R1-S4, R1-S17, R2-S9, R2-S11, R2-S12, R3-S1 (teacher preview), R3-S2.
+- [x] 5.1 API functions for the two translate endpoints (`apiRequest`, signal) and `lessonId`, `itemId` on the vocabulary entry; the provider on the three pages with D14, the raw `targetLanguage` in `useLessonPreview`. Vitest with stubbed `fetch`: R1-S2, R1-S3, R1-S4, R1-S17, R2-S9, R2-S11, R2-S12, R3-S1 (teacher preview), R3-S2.
 - [ ] 5.2 `frontend/e2e/translate.spec.ts` with `page.route` mocks, for all 3 projects: R1-S22 (one test), R4-S1, R4-S2, R4-S3 (a click on the text before the range; `SKIP_WEBKIT_PHONE`), and the real-selection run of R4-S4 (Vitest covers its states in 4.1). Proven by `scripts/frontend-files check` and `format`, and by reading each test once more: it waits for the state it reads and depends on no font or macOS focus. Not run.
 
 ## 6. After the last slice

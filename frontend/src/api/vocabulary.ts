@@ -114,6 +114,9 @@ export type NewVocabularyEntry = {
   text: string
   translation: string
   context: string
+  // Where in a lesson the word was met.
+  lessonId?: string
+  itemId?: string
 }
 
 // Adds one entry by hand, the texts as typed. The list is read again after it, so the body

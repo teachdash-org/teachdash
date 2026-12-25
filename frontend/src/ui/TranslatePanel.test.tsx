@@ -48,12 +48,23 @@ const theory = (text: string, id = 'i1', read = 0) => (
   />
 )
 
+// `Promise.withResolvers` is newer than the libraries the project compiles against.
+function deferred() {
+  let resolve!: (value?: unknown) => void
+  let reject!: (error: unknown) => void
+  const promise = new Promise<unknown>((done, failed) => {
+    resolve = done
+    reject = failed
+  })
+  return { promise, resolve, reject }
+}
+
 // A translation whose requests the test answers one by one.
 function held(languages: Partial<Translation> = {}) {
-  const requests: PromiseWithResolvers<unknown>[] = []
-  const translation = { ...fakeTranslation(), ...languages }
+  const requests: ReturnType<typeof deferred>[] = []
+  const translation = Object.assign(fakeTranslation(), languages)
   translation.translate.mockImplementation(() => {
-    requests.push(Promise.withResolvers())
+    requests.push(deferred())
     return requests[requests.length - 1].promise
   })
   return { translation, requests }
@@ -708,9 +719,9 @@ test.each([
 // The panel with a translation, and add requests that the test answers one by one.
 async function translated(languages: Partial<Translation> = {}) {
   const shown = show(theory(THEORY), languages)
-  const adds: PromiseWithResolvers<unknown>[] = []
+  const adds: ReturnType<typeof deferred>[] = []
   shown.translation.addToDictionary.mockImplementation(() => {
-    adds.push(Promise.withResolvers())
+    adds.push(deferred())
     return adds[adds.length - 1].promise
   })
   open(shown.container)
@@ -913,9 +924,9 @@ test('[web-translate/R3-S7] Closing does not cancel the add', async () => {
 test('[web-translate/R4-S10] The add states in Russian', async () => {
   await i18n.changeLanguage('ru')
   const shown = show()
-  const adds: PromiseWithResolvers<unknown>[] = []
+  const adds: ReturnType<typeof deferred>[] = []
   shown.translation.addToDictionary.mockImplementation(() => {
-    adds.push(Promise.withResolvers())
+    adds.push(deferred())
     return adds[adds.length - 1].promise
   })
   const translate = async () => {
