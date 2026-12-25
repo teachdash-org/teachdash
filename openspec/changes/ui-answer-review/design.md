@@ -44,7 +44,7 @@ D numbers are those of the proposal's Clarifications, where each is stated in fu
 | D29 | A removed row without focus or draft goes without a message | nothing of the teacher's is lost |
 | D30 | Any focused row control a re-read removes passes focus on in its row | R10: never `<body>` |
 
-D19 to D41 are decided by the main agent on the engineer's delegation.
+D19 to D42 are decided by the main agent on the engineer's delegation.
 
 ### Loader and writes
 
@@ -86,7 +86,7 @@ Profile menu already ask the guard. Verified in the code:
 - A "To check" link of another lesson calls `guardClick` with a `proceed` that navigates with the
   same state. A same-lesson link calls `preventDefault` on a plain click (`isPlainClick`) and
   does not ask.
-- `DiscardChangesDialog` (`pages/ItemDialogs.tsx`) has a fixed body "this item": it gains an
+- `DiscardChangesDialog` (`ui/DiscardChangesDialog.tsx`, moved from `pages/ItemDialogs.tsx`, D42) has a fixed body "this item": it gains an
   optional `body`, default unchanged.
 
 ### Anchor and focus
@@ -359,6 +359,7 @@ of an unmodified scenario is weakened; a fresh reviewer checks this diff (D17). 
 | `src/frame.test.tsx` | R36-S11's `teacherPages` needs the list route, or a second alert appears |
 | `src/items/reorder/Result.test.tsx` | R6-S8 renders the teacher page and `serve` answers 401 on an unknown route |
 | `e2e/studentResults.spec.ts` | `h2` lists and counts, the R6-S1, S2, S6 "no control" assertions, the R5-S4 request list, the R5-S14 Tab order |
+| `src/confirmationDialogs.test.tsx`, `src/moreMenu.test.tsx`, `src/pages/ItemDialogs.test.tsx` | import path of `DiscardChangesDialog` only (D42) |
 | `e2e/studentResultsAttempts.spec.ts` | from `main` (PR #1107): the R15-S1 entry text ends with "Add comment" (D37) |
 | `e2e/errorBanner.spec.ts` | the results site must also route the list request (else a real 404 shows not-found) |
 | `e2e/itemVoiceRecordingDevice.spec.ts` | R4-S3 asserts no `button, input, textarea` in the section: narrow to the "Sent recording" group (D15) |

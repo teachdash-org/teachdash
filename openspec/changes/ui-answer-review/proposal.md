@@ -203,6 +203,9 @@ spec delta.
 - D41 (visual F4). "The student sent a new answer" stays without a full stop, as issue #481 and
   R7-S6 word it; the engineer decides whether to change it.
 
+- D42 (code F6). `DiscardChangesDialog` moves unchanged from `src/pages` to `src/ui`; three existing
+  tests change their import path only.
+
 ### Overlap check (2026-12-25)
 
 Open pull requests 1095, 1094, 1093, 1091, 1062 and 1045 touch `web-homework`,
