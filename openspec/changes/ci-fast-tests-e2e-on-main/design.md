@@ -51,7 +51,7 @@ In a VM context the errors that Node creates itself (an aborted request, a cut J
 | and 1 GB heap, cheap password hashing, lint and format cache | 5:48 |
 | and the Vitest pool `vmForks` | 5:01, all green |
 | the same with Vitest at a lower priority (dropped) | 5:20 |
-| two clones at once, without a queue | 14:53 and 15:01, about 100 failed Vitest tests in each, the machine swaps |
+| two clones at once, without a queue | 14:53 and 15:01, about 100 failed Vitest tests in each and 57 and 14 failed backend tests, the machine swaps |
 
 With every test run anew the build is at the limit of 5 minutes, not safely below it: the processors are the limit. What brings it below is that a change has one layer (`openspec/config.yaml`), so one half is usually unchanged since its last green run:
 
@@ -112,7 +112,7 @@ Expected: a frontend change about 2:00, a backend change about 3:30. A build aft
 | A slice runs only the tests it wrote or changed, and `npm --prefix frontend run lint:files -- <files>` and `format:files -- <files>` on its changed files. | `implementer.md`, `frontend-implementer.md`, `config.yaml` |
 | `scripts/full-build` runs before the code gate request and once after a fix round that changed code. Not for the spec gate, the tests gate, the archive or a clean merge of `main`. The coverage check is part of it. | `workflow.md`, `orchestrator.md`, `config.yaml`, `implementer.md`, `frontend-implementer.md` |
 | A change's `tasks.md` has no "Run rules" with machine-wide locks. The only queue is inside `scripts/full-build`. | `workflow.md` |
-| The permission files allow `scripts/full-build`, `scripts/full-build --all`, `lint:files` and `format:files`. Single Vitest files run through `npm --prefix frontend run test -- <files>`. | `.claude/settings.json`, `opencode.json`, `.codex/rules/flow.rules` |
+| The permission files allow `scripts/full-build`, `scripts/full-build --all`, `lint:files` and `format:files`. They also allow `npm --prefix frontend run test -- <files>` for single Vitest files. | `.claude/settings.json`, `opencode.json`, `.codex/rules/flow.rules` |
 | `test-runner` runs only when the engineer asks. | `test-runner.md`, `orchestrator.md` |
 | Screenshots for the visual review stay local, `desktop-chromium` only. | `frontend-implementer.md`, `.agents/zshots.md`, `visual-reviewer.md` |
 | Phone width is covered by the live check and by e2e on `main` after the merge. The reviewer checks that the phone assertions exist, not that they ran. | `frontend-implementer.md`, `visual-reviewer.md`, `frontend-researcher.md`, `code-gate-reviewer.md` |
