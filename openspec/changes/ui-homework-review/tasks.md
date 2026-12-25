@@ -9,9 +9,9 @@ or updated, never run by an agent.
 
 ## 1. The homework page, read only (R7)
 
-- [ ] 1.1 The strict reader in `api/homework.ts` and `useHomeworkReview` (design.md "Data and
+- [x] 1.1 The strict reader in `api/homework.ts` and `useHomeworkReview` (design.md "Data and
   reuse"), with their Vitest tests. The shared item reader still accepts a body with no `answer`.
-- [ ] 1.2 The route, the page with head, notes, instruction, items and answers, load, failed and
+- [x] 1.2 The route, the page with head, notes, instruction, items and answers, load, failed and
   not-found states, the way back; `HomeworkHead` and `AnswerResultItem` extensions; the keys of
   design.md "Copy" that these show, in `en.json` and `ru.json`; the `Section` and
   `TitleBar`/`Title` extensions. Tests (Vitest): R7-S1 (opened at the address with the link

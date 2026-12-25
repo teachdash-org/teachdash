@@ -33,6 +33,7 @@ import { StudentResultsPage } from './pages/StudentResultsPage'
 import { StudentsPage } from './pages/StudentsPage'
 import { StudentTeachersPage } from './pages/StudentTeachersPage'
 import { TeacherHomeworkPage } from './pages/TeacherHomeworkPage'
+import { TeacherHomeworkReviewPage } from './pages/TeacherHomeworkReviewPage'
 import { TeacherVocabularyPage } from './pages/TeacherVocabularyPage'
 import { VerifyEmailPage } from './pages/VerifyEmailPage'
 import { VocabularyPage } from './pages/VocabularyPage'
@@ -149,6 +150,14 @@ export function App() {
             element={
               <RequireRole role="TEACHER">
                 <TeacherHomeworkPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/teacher/courses/:courseId/students/:studentId/homework/:homeworkId"
+            element={
+              <RequireRole role="TEACHER">
+                <TeacherHomeworkReviewPage />
               </RequireRole>
             }
           />

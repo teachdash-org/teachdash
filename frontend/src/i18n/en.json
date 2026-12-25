@@ -2267,6 +2267,20 @@
     },
     "opensInNewTab": "(opens in a new tab)"
   },
+  "homeworkReview": {
+    "back": "Back: Homework",
+    "titleFallback": "Homework",
+    "student": "Student: {{name}}",
+    "note": {
+      "new": "The student has not sent this homework yet.",
+      "returned": "Sent back to the student. You can mark items again after they send it.",
+      "completed": "Completed. These are the student's current answers; they can differ from the ones you reviewed."
+    },
+    "overall": "Overall comment",
+    "overallOn": "Overall comment from {{date}}",
+    "notFound": "This homework is not available. It may have been deleted, or the student unassigned.",
+    "toList": "Go to homework"
+  },
   "teacherHomework": {
     "link": "Homework",
     "title": "Homework for {{name}}",

@@ -8,7 +8,8 @@ export function Section({
   id,
   children,
 }: {
-  title: string
+  // A title whose teacher-written part carries `lang` is a node.
+  title: ReactNode
   // For a link or an address that points at the heading, which is then a focus target too.
   id?: string
   // For a page that moves focus to the heading (`tabIndex={-1}`: a focus target, not a tab stop).

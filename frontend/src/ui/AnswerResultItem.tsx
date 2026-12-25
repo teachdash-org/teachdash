@@ -12,18 +12,20 @@ import { ItemBoundary } from './ItemBoundary'
 import { ResultLine } from './ResultLine'
 import { Section } from './Section'
 import { StatusBadge } from './StatusBadge'
+import { Text } from './Text'
 
-type Props = {
+type Common = {
   type: string
   title: string | null
-  payload: unknown
-  result: string
-  answer: unknown
-  marks: unknown
-  acceptedAnswers: unknown
   lang: Lang
   // The answered item: its heading is what a link to it scrolls to.
   itemId?: string
+  // The item's place in a numbered list, before the heading.
+  number?: number
+  // The language of a teacher-written title; the number and a catalogue name carry none.
+  titleLang?: string
+  // Lines about the item, under the heading and before the answer.
+  lead?: ReactNode
   // The teacher's review controls, after the answer and outside its boundary, so they stay
   // when the type draws nothing or fails.
   children?: ReactNode
@@ -31,6 +33,27 @@ type Props = {
   maxAttempts?: number | null
   teacherOnly?: boolean
 }
+
+type Answered = {
+  unanswered?: false
+  payload: unknown
+  result: string
+  answer: unknown
+  marks: unknown
+  acceptedAnswers: unknown
+}
+
+// An item with no answer: no result line and no answer body.
+type Unanswered = {
+  unanswered: true
+  payload?: undefined
+  result?: undefined
+  answer?: undefined
+  marks?: undefined
+  acceptedAnswers?: undefined
+}
+
+type Props = Common & (Answered | Unanswered)
 
 // The projection runs here, inside the boundary, so a throwing `project` or `AnswerResult`
 // leaves the heading and the result line (web-course-students R6-S7).
@@ -41,8 +64,9 @@ function Body({
   marks,
   acceptedAnswers,
   lang,
-}: Omit<Props, 'type' | 'title' | 'result' | 'itemId' | 'children'> & {
+}: Pick<Answered, 'payload' | 'answer' | 'marks' | 'acceptedAnswers'> & {
   entry: AnyItemTypeEntry
+  lang: Lang
 }) {
   const AnswerResult = entry.AnswerResult
   if (!AnswerResult) return null
@@ -57,10 +81,10 @@ function Body({
   )
 }
 
-// One answered item of the teacher's results page: a heading (`itemHeading`), the result line
-// and, for a type whose registry entry has an `AnswerResult`, its per-unit result. An unknown
-// type, an entry with none or a failing one shows the heading and the result line only (R6, D6,
-// D7).
+// One item of the teacher's results and homework pages: a heading (`itemHeading`), the result
+// line and, for a type whose registry entry has an `AnswerResult`, its per-unit result. An
+// unknown type, an entry with none or a failing one shows the heading and the result line only
+// (R6, D6, D7).
 export function AnswerResultItem({
   type,
   title,
@@ -75,16 +99,27 @@ export function AnswerResultItem({
   attempts,
   maxAttempts,
   teacherOnly,
+  unanswered,
+  number,
+  titleLang,
+  lead,
 }: Props) {
   const { t } = useTranslation()
   const types = use(ItemTypesContext)
   const entry = entryFor(type, types)
+  const heading = itemHeading(type, title, t)
   return (
     <Section
-      title={itemHeading(type, title, t)}
+      title={
+        <>
+          {number === undefined ? null : `${number}. `}
+          {titleLang && title ? <span lang={titleLang}>{title}</span> : heading}
+        </>
+      }
       id={itemId ? answerAnchor(itemId) : undefined}
     >
       <div className={styles.body}>
+        {lead}
         {/* The badge and the attempts line stand outside `ItemBoundary` and `ResultLine`: both
             stay when the type draws nothing or fails (R15-S6). */}
         {teacherOnly ? (
@@ -94,34 +129,47 @@ export function AnswerResultItem({
             </StatusBadge>
           </div>
         ) : null}
-        {attempts != null && maxAttempts != null ? (
-          <div className={styles.result}>
-            <ResultLine result={result} />
-            <p className={styles.attempts}>
-              {t('lessonResults.attempts', {
-                used: attempts,
-                max: maxAttempts,
-              })}
-            </p>
-          </div>
+        {unanswered ? (
+          <Text noMargin>{t('homeworkPage.state.notAnswered')}</Text>
         ) : (
-          <ResultLine result={result} />
+          <>
+            {attempts != null && maxAttempts != null ? (
+              <div className={styles.result}>
+                <ResultLine result={result} />
+                <p className={styles.attempts}>
+                  {t('lessonResults.attempts', {
+                    used: attempts,
+                    max: maxAttempts,
+                  })}
+                </p>
+              </div>
+            ) : (
+              <ResultLine result={result} />
+            )}
+            {entry?.AnswerResult ? (
+              <ItemBoundary
+                resetKeys={[
+                  type,
+                  payload,
+                  result,
+                  answer,
+                  marks,
+                  acceptedAnswers,
+                ]}
+                fallback={null}
+              >
+                <Body
+                  entry={entry}
+                  payload={payload}
+                  answer={answer}
+                  marks={marks}
+                  acceptedAnswers={acceptedAnswers}
+                  lang={lang}
+                />
+              </ItemBoundary>
+            ) : null}
+          </>
         )}
-        {entry?.AnswerResult ? (
-          <ItemBoundary
-            resetKeys={[type, payload, result, answer, marks, acceptedAnswers]}
-            fallback={null}
-          >
-            <Body
-              entry={entry}
-              payload={payload}
-              answer={answer}
-              marks={marks}
-              acceptedAnswers={acceptedAnswers}
-              lang={lang}
-            />
-          </ItemBoundary>
-        ) : null}
         {children}
       </div>
     </Section>
