@@ -25,6 +25,7 @@ import {
   ITEM_LIMIT,
   moveItem,
   moveItemToPart,
+  setItemTeacherOnly,
   updateItem,
   type Item,
 } from '../api/items'
@@ -1168,6 +1169,16 @@ function LessonView({
     setConflict(undefined)
   }
   const conflictRun = useRef<object>(undefined)
+  // The call of the checkbox "Hidden from students" in flight, and the item whose last one
+  // failed (its alert goes when the selection changes), both by item id.
+  const [hiding, setHiding] = useState<{
+    itemId: string
+    requested: boolean
+  }>()
+  const [hideFailedFor, setHideFailedFor] = useState<string>()
+  if (hideFailedFor !== undefined && hideFailedFor !== selectedItemId) {
+    setHideFailedFor(undefined)
+  }
   // The conflict banner's "Save again", the focus target after a "Try again" that loaded the
   // list (R8-S18).
   const saveAgain = useRef<HTMLButtonElement | null>(null)
@@ -1216,6 +1227,10 @@ function LessonView({
             lang: course?.language ?? i18n.resolvedLanguage ?? i18n.language,
             draft: itemDraft,
             saving: savingItem === selection.item.id,
+            hiding:
+              hiding?.itemId === selection.item.id
+                ? hiding.requested
+                : undefined,
             formKey:
               adopted?.id === selection.item.id ? adopted.key : undefined,
             errors:
@@ -1540,6 +1555,7 @@ function LessonView({
     if (!release) return
     reveal.markAction(partId)
     setMoveFailedFor(undefined)
+    setHideFailedFor(undefined)
     setAnnouncement('')
     const shown = items.of(partId)
     const rows = shown?.status === 'ready' ? shown.items : []
@@ -1632,6 +1648,46 @@ function LessonView({
       ;(target ?? editorHeading.current)?.focus()
     })
     setSettled((count) => count + 1)
+  }
+
+  // The checkbox of the editor head, under the one item guard: with no guard nothing is sent
+  // and the box keeps its state. The badges and the rows follow the answer, not the press,
+  // and the page moves no focus.
+  async function onHiddenChange(requested: boolean) {
+    if (selection?.kind !== 'found') return
+    const { partId, item } = selection
+    const release = items.hold()
+    if (!release) return
+    setHiding({ itemId: item.id, requested })
+    setHideFailedFor(undefined)
+    setMoveFailedFor(undefined)
+    // Emptied at the press, so the same sentence for another item is announced again.
+    setAnnouncement('')
+    setDrawerAnnouncement('')
+    let answer: Item | undefined
+    try {
+      answer = await setItemTeacherOnly(
+        courseId,
+        lessonId,
+        partId,
+        item.id,
+        requested,
+      )
+    } catch {
+      answer = undefined
+    }
+    release()
+    if (!mounted.current || notFoundShown.current) return
+    setHiding(undefined)
+    if (answer) items.replaceItem(partId, answer)
+    if (!isOpen(item.id)) return
+    if (!answer) {
+      setHideFailedFor(item.id)
+      return
+    }
+    const message = t(requested ? 'items.hidden.done' : 'items.hidden.undone')
+    if (drawerLive.current) setDrawerAnnouncement(message)
+    else setAnnouncement(message)
   }
 
   // The editor head's "Delete": the dialog's opener, and its focus fallback when the head was
@@ -2793,6 +2849,7 @@ function LessonView({
 
   const editorActions = {
     onMove: (direction: 'up' | 'down') => void onMoveItem(direction),
+    onHiddenChange: (hidden: boolean) => void onHiddenChange(hidden),
     onSave: (
       form: HTMLFormElement,
       fromBanner?: boolean,
@@ -2836,8 +2893,11 @@ function LessonView({
       moveHead.current = element
     },
   }
-  const moveNotice =
-    selection?.kind === 'found' && moveFailedFor === selection.item.id ? (
+  // One alert under the head: of a failed move or of the checkbox, whichever was pressed last.
+  const headNotice =
+    selection?.kind === 'found' &&
+    (moveFailedFor === selection.item.id ||
+      hideFailedFor === selection.item.id) ? (
       <StatusMessage tone="danger">{t('errors.generic')}</StatusMessage>
     ) : undefined
 
@@ -3170,7 +3230,7 @@ function LessonView({
             headingRef={editorHeading}
             titleRef={titleInput}
             actions={editorActions}
-            notice={moveNotice}
+            notice={headNotice}
             heldFocusRef={heldFocus}
           />
         ) : undefined
@@ -3313,7 +3373,7 @@ function LessonView({
             headingRef={editorHeading}
             titleRef={titleInput}
             actions={editorActions}
-            notice={moveNotice}
+            notice={headNotice}
             heldFocusRef={heldFocus}
           />
         ) : notFound ? (

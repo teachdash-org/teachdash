@@ -923,7 +923,9 @@
     },
     "hidden": {
       "label": "Hidden from students",
-      "preview": "Students do not see this item while it is hidden."
+      "preview": "Students do not see this item while it is hidden.",
+      "done": "The item is hidden from students.",
+      "undone": "The item is no longer hidden."
     },
     "draft": {
       "notSaved": "Not saved yet",

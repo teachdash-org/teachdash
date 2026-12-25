@@ -84,6 +84,11 @@
   gap: var(--space-inline);
 }
 
+/* A banner fills its column, though the rows above are as wide as their words. */
+.headBlock > [role='alert'] {
+  align-self: stretch;
+}
+
 .head {
   align-self: stretch;
   display: flex;
@@ -159,6 +164,22 @@
   font-size: var(--text-small);
   line-height: var(--line-height-small);
   overflow-wrap: anywhere;
+}
+
+/* The checkbox "Hidden from students" and its "Saving…", which wraps below when it does not
+   fit beside the label. */
+.hiddenSwitch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-inline);
+  max-inline-size: 100%;
+}
+
+.hiddenSaving {
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  line-height: var(--line-height-small);
 }
 
 /* A flex row, so the badge is as wide as its words. */

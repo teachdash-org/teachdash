@@ -1422,7 +1422,8 @@ test('[web-content-items/R1-S22] The Title field, the textarea and the preview b
     await expect(box).toContainText('<script>window.__x = 1</script>')
     await expect(box.locator('script, input, textarea, select')).toHaveCount(0)
     expect(await page.evaluate(() => '__x' in window)).toBe(false)
-    // the labels, the footer and the other UI text carry the UI language
+    // the labels (the head's checkbox too, R23), the footer and the other UI text carry the UI
+    // language
     expect(
       await editor.evaluate((el) =>
         [...el.querySelectorAll('[lang]')].map((node) => node.tagName),
@@ -1436,7 +1437,7 @@ test('[web-content-items/R1-S22] The Title field, the textarea and the preview b
             (node) => node.closest('[lang]') === document.documentElement,
           ),
         ),
-    ).toEqual([true, true, true, true])
+    ).toEqual([true, true, true, true, true])
     await page.unrouteAll({ behavior: 'ignoreErrors' })
   }
 })
@@ -1595,6 +1596,13 @@ test('[web-content-items/R8-S1] With no unsaved changes the footer after the edi
     await page.keyboard.press('Tab')
     await expect(
       editor.getByRole('button', { name: /^(Move|Переместить):/ }),
+    ).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(
+      editor.getByRole('checkbox', {
+        name: bundle.items.hidden.label,
+        exact: true,
+      }),
     ).toBeFocused()
     await page.keyboard.press('Tab')
     await expect(

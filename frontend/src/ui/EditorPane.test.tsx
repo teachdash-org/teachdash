@@ -745,8 +745,10 @@ test('A held focus is not restored over a focused control outside the pane', () 
 
 test('A hidden item has a text-only badge under the position line and a line under "How students see it"', () => {
   const hidden = item({ teacherOnly: true })
+  // the badge's words, not those of the checkbox's label
+  const badgeOnly = { ignore: 'label span' }
   const { rerender } = render(<EditorPane view={shown({ item: hidden })} />)
-  const badge = within(pane()).getByText(en.items.hidden.label)
+  const badge = within(pane()).getByText(en.items.hidden.label, badgeOnly)
   const position = within(pane()).getByText('Item 2 of 3 in “Vocabulary”')
   expect(position.nextElementSibling!.contains(badge)).toBe(true)
   expect(position.nextElementSibling!.querySelector('svg')).toBeNull()
@@ -754,11 +756,15 @@ test('A hidden item has a text-only badge under the position line and a line und
 
   // none for an item that is not hidden
   rerender(<EditorPane view={shown()} />)
-  expect(within(pane()).queryByText(en.items.hidden.label)).toBeNull()
+  expect(
+    within(pane()).queryByText(en.items.hidden.label, badgeOnly),
+  ).toBeNull()
   expect(within(pane()).queryByText(en.items.hidden.preview)).toBeNull()
 
   // and none in the gone state
   rerender(<EditorPane view={shown({ item: hidden, gone: true })} />)
-  expect(within(pane()).queryByText(en.items.hidden.label)).toBeNull()
+  expect(
+    within(pane()).queryByText(en.items.hidden.label, badgeOnly),
+  ).toBeNull()
   expect(within(pane()).queryByText(en.items.hidden.preview)).toBeNull()
 })

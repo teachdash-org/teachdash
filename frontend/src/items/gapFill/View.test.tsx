@@ -424,6 +424,8 @@ test('[web-content-items/R11-S5] The order is the Title field, the text area, Sa
       return el.getAttribute('aria-label')
     }
     if (el.tagName === 'BUTTON') return el.textContent
+    // the head's checkbox (web-content-items R23) stands before the Title field
+    if (el.getAttribute('type') === 'checkbox') return 'checkbox'
     return el.tagName === 'INPUT' ? 'title' : el.tagName
   })
   // then it is: Title, the text area, Save, Discard, then Gap 1, Gap 2 (no positive tabindex)

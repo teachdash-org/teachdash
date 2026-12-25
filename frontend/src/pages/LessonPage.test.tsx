@@ -6986,7 +6986,10 @@ test('[web-homework/R1-S3] Unsaved work asks "Discard changes?" first', async ()
     await noQuestion()
 
     // then the mode is not entered, the typed text is kept, focus is on "Select"
-    expect(boxes(), run).toHaveLength(0)
+    expect(
+      document.querySelectorAll('[data-item-id] input[type="checkbox"]'),
+      run,
+    ).toHaveLength(0)
     if (run === 'draft') expect(valueField().value).toBe('x')
     else
       expect(

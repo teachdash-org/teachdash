@@ -22,6 +22,7 @@ import {
   type PayloadErrors,
 } from '../items/registry'
 import { Button } from './Button'
+import { Choice } from './Choice'
 import { EditorFooter } from './EditorFooter'
 import { icons } from './icons'
 import { StatusBadge } from './StatusBadge'
@@ -80,6 +81,9 @@ export type EditorView =
       draft: EditorDraft
       // A Save of this item is in flight: "Save" shows "Saving…" and "Discard" is disabled.
       saving?: boolean
+      // The call of the checkbox "Hidden from students" is in flight: the state it asked for,
+      // which the box shows with "Saving…" (the badge shows `item.teacherOnly` meanwhile).
+      hiding?: boolean
       // The errors of this item's last Save; cleared when the next one starts.
       errors?: SaveErrors
       // The version conflict of this item's last Save; cleared when the next one starts.
@@ -114,6 +118,8 @@ export type EditorView =
 // "Close item", which the page focuses through `registerCloseItem`.
 export type EditorActions = {
   onMove?: (direction: 'up' | 'down') => void
+  // The checkbox "Hidden from students", given the state it asks for.
+  onHiddenChange?: (hidden: boolean) => void
   onDelete?: () => void
   onMoveTo?: () => void
   onSave?: (
@@ -755,6 +761,24 @@ export function EditorPane({
               draft={view.draftNumber !== undefined}
               hidden={hidden}
             />
+            {/* The last row of the head, outside the item form: in no Save and no unsaved
+                comparison. A draft and an item that is gone have none. */}
+            {view.draftNumber === undefined && !view.gone ? (
+              <div className={styles.hiddenSwitch}>
+                <Choice
+                  type="checkbox"
+                  checked={view.hiding ?? view.item.teacherOnly}
+                  onChange={(next) => actions.onHiddenChange?.(next)}
+                >
+                  {t('items.hidden.label')}
+                </Choice>
+                {view.hiding === undefined ? null : (
+                  <span className={styles.hiddenSaving}>
+                    {t('items.editor.saving')}
+                  </span>
+                )}
+              </div>
+            ) : null}
             {notice}
           </div>
           {entry ? (

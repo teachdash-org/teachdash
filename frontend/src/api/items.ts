@@ -166,3 +166,19 @@ export async function deleteItem(
     method: 'DELETE',
   })
 }
+
+// Hides an item from students, or shows it again (items R8). No body; a repeat answers 200.
+// The answer is the whole item at its unchanged `version`.
+export async function setItemTeacherOnly(
+  courseId: string,
+  lessonId: string,
+  partId: string,
+  itemId: string,
+  teacherOnly: boolean,
+): Promise<Item> {
+  const response = await apiRequest(
+    `${itemPath(courseId, lessonId, partId, itemId)}/teacher-only`,
+    { method: teacherOnly ? 'PUT' : 'DELETE' },
+  )
+  return toItem(await response.json())
+}
