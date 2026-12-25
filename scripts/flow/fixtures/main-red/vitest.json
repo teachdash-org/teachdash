@@ -1,0 +1,49 @@
+{
+  "success": false,
+  "testResults": [
+    {
+      "name": "/home/runner/work/teachdash/teachdash/frontend/src/pages/a.test.ts",
+      "status": "failed",
+      "message": "",
+      "assertionResults": [
+        {
+          "ancestorTitles": [
+            "group"
+          ],
+          "title": "[web-x/R1-S1] fails",
+          "status": "failed",
+          "failureMessages": [
+            "AssertionError: expected 1 to be 2 // Object.is equality\n    at /home/runner/work/teachdash/teachdash/frontend/src/pages/a.test.ts:2:73\n    at file:///home/runner/work/teachdash/teachdash/frontend/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:1632:35\n    at file:///home/runner/work/teachdash/teachdash/frontend/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:2801:26\n    at file:///home/runner/work/teachdash/teachdash/frontend/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:3338:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///home/runner/work/teachdash/teachdash/frontend/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:3333:10)\n    at file:///home/runner/work/teachdash/teachdash/frontend/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:3318:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///home/runner/work/teachdash/teachdash/frontend/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:3276:10)\n    at file:///home/runner/work/teachdash/teachdash/frontend/node_modules/vitest/dist/chunks/run.BPv-BBRv.js:3904:64"
+          ]
+        },
+        {
+          "ancestorTitles": [
+            "group"
+          ],
+          "title": "ok",
+          "status": "passed",
+          "failureMessages": []
+        }
+      ]
+    },
+    {
+      "name": "/home/runner/work/teachdash/teachdash/frontend/src/pages/b.test.ts",
+      "status": "failed",
+      "message": "Failed to resolve import \"./missing\" from \"src/pages/b.test.ts\". Does the file exist?",
+      "assertionResults": []
+    },
+    {
+      "name": "/home/runner/work/teachdash/teachdash/frontend/src/pages/c.test.ts",
+      "status": "failed",
+      "message": "setup broke",
+      "assertionResults": [
+        {
+          "ancestorTitles": [],
+          "title": "never runs",
+          "status": "skipped",
+          "failureMessages": []
+        }
+      ]
+    }
+  ]
+}

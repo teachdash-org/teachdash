@@ -4585,6 +4585,12 @@ case "$1 $2" in
   "api repos/o/r/actions/runs/123/jobs?per_page=100") [ ! -f "$MR/jobs-fail" ] || exit 1; cat "$MR/jobs.json" ;;
   "api --allow-escape-sequences"*) [ ! -f "$MR/log-fail" ] || exit 1; [[ "$3" == repos/o/r/actions/jobs/*/logs ]] && cat "$MR/log.txt" ;;
   "api repos/o/r/commits/"*"/pulls") [ ! -f "$MR/pulls-fail" ] || exit 1; cat "$MR/pulls.json" ;;
+  "api repos/o/r/actions/workflows/ci.yml/runs?"*) cat "$MR/green.json" 2>/dev/null ;;
+  "api repos/o/r/compare/"*) cat "$MR/compare.json" 2>/dev/null ;;
+  "pr list") cat "$MR/prs.json" 2>/dev/null ;;
+  "run download")
+    pattern=$5
+    for d in "$MR/reports"/*/; do [[ $(basename "$d") != $pattern ]] || cp -R "${d%/}" "$7/"; done ;;
   "label list") cat "$MR/labels.json" ;;
   "issue list") cat "$MR/issues.json" ;;
   "issue create")
@@ -4609,7 +4615,7 @@ SH
 chmod +x "$mr/bin/gh"
 mr_sha=0123456789abcdef0123456789abcdef01234567
 mr_reset() {
-  rm -rf "$mr"/calls "$mr"/n "$mr"/body-* "$mr"/title-* "$mr"/comment-* "$mr"/pulls-fail "$mr"/PWNED "$mr"/log-fail "$mr"/jobs-fail "$mr"/create-fail "$mr"/comment-fail
+  rm -rf "$mr"/reports "$mr"/green.json "$mr"/compare.json "$mr"/prs.json "$mr"/calls "$mr"/n "$mr"/body-* "$mr"/title-* "$mr"/comment-* "$mr"/pulls-fail "$mr"/PWNED "$mr"/log-fail "$mr"/jobs-fail "$mr"/create-fail "$mr"/comment-fail
   printf '[]\n' >"$mr/pulls.json"
   printf '[]\n' >"$mr/labels.json"
   printf '[]\n' >"$mr/issues.json"
@@ -4785,6 +4791,120 @@ if [ "$have_jq" = 1 ]; then
   printf '[{"number":77,"title":"main red: LessonServiceTest.startsLesson"}]\n' >"$mr/issues.json"
   mr_run
   check "main-red: the output has one line per name" 2 "$(printf '%s\n' "$mr_out" | wc -l | tr -d ' ')"
+
+  # Vitest and Playwright: the names come from the JSON reports. Both fixtures are shortened real reports.
+  mr_job() { printf '{"name":"%s","id":%s,"conclusion":"failure","steps":[{"name":"%s","conclusion":"failure"}]}' "$1" "$2" "$3"; }
+  mr_jobs() { local IFS=,; printf '{"jobs":[%s]}\n' "$*" >"$mr/jobs.json"; }
+  mr_report() { mkdir -p "$mr/reports/test-report-$1"; cat >"$mr/reports/test-report-$1/test-report.json"; }
+  mr_titles() { local f; for f in "$mr"/title-*; do [ ! -f "$f" ] || printf '%s\n' "$(cat "$f")"; done | LC_ALL=C sort; }
+  mr_body() { cat "$mr/body-$(basename "$(grep -lF -- "$1" "$mr"/title-* | head -n 1)" | sed 's/title-//')"; }
+  mr_vt=$(mr_job 'vitest (2)' 601 'Run Vitest')
+  mr_e2e4=$(mr_job 'e2e (phone-safari, 4)' 604 'Run Playwright')
+  mr_e2e1=$(mr_job 'e2e (desktop-chromium, 1)' 605 'Run Playwright')
+
+  mr_reset
+  mr_jobs "$mr_vt"
+  mr_report 1-vitest-2 <"$here/fixtures/main-red/vitest.json"
+  mr_run
+  check "main-red: a failed Vitest test and two files that fail as a whole give three issues" \
+    $'0\nmain red: src pages a.test.ts group web-x R1-S1 fails\nmain red: src pages b.test.ts\nmain red: src pages c.test.ts' "$mr_rc"$'\n'"$(mr_titles)"
+  check "main-red: the error is a code block after a paragraph" "Error:||    AssertionError: expected 1 to be 2 // Object.is equality" \
+    "$(mr_body 'a.test.ts' | grep -A2 '^Error:' | paste -sd '|' -)"
+  check "main-red: no line of an error is outside the code block" 0 "$(mr_body 'a.test.ts' | sed '1,/^Error:/d' | grep -cE '^ {0,3}[^ ]' || true)"
+
+  mr_reset
+  mr_jobs "$mr_e2e4" "$mr_e2e1"
+  mr_report 1-e2e-phone-safari-4 <"$here/fixtures/main-red/playwright.json"
+  mr_report 1-e2e-desktop-chromium-1 <"$here/fixtures/main-red/playwright.json"
+  mr_run
+  check "main-red: one e2e test that failed in two jobs is one issue" 1 "$(mr_titles | grep -c 'R12-S3')"
+  check "main-red: the e2e title has the file and the test" "main red: e2e skeleton.spec.ts web-client R12-S3 Status check does not send the session cookie" "$(mr_titles | grep 'R12-S3')"
+  check "main-red: the body lists the projects" "- Projects: desktop-chromium, phone-safari" "$(mr_body 'R12-S3' | grep Projects)"
+  check "main-red: the error has no escapes and holds expected and received" "0 1 1" \
+    "$(mr_body 'R12-S3' | grep -c $'\033' || true) $(mr_body 'R12-S3' | grep -c '^    Expected: 2$') $(mr_body 'R12-S3' | grep -c '^    Received: 1$')"
+  check "main-red: a mention in an error stays in the code block" "    Error: @someone see #1" "$(mr_body 'R12-S3' | grep '@someone')"
+  check "main-red: a Cyrillic title keeps a hash" 1 "$(mr_titles | grep -cE '^main red: e2e skeleton.spec.ts group [0-9a-f]{8}$')"
+
+  # Two titles that differ only past the cut or only in Cyrillic letters are two issues.
+  mr_reset
+  mr_jobs "$mr_e2e4"
+  mr_long=$(printf 'a%.0s' $(seq 200))
+  jq -n --arg l "$mr_long" '{errors: [], suites: [{title: "x", file: "x.spec.ts", specs: [($l + "1"), ($l + "2"), "Да", "Не"] | map({title: ., file: "x.spec.ts", tests: [{projectName: "phone-safari", status: "unexpected", results: [{error: {message: "m"}}]}]})}]}' | mr_report 1-e2e-phone-safari-4
+  mr_run
+  check "main-red: long and Cyrillic titles that differ give one issue each" "4 4" "$(mr_creates) $(mr_titles | sort -u | wc -l | tr -d ' ')"
+  check "main-red: no title is longer than 160 characters" 0 "$(mr_titles | awk 'length($0) > 160' | wc -l | tr -d ' ')"
+
+  # The same file name in two folders.
+  mr_reset
+  mr_jobs "$mr_vt"
+  jq -n '{testResults: [("numeric", "test") | {name: ("/w/teachdash/frontend/src/items/" + . + "/Editor.test.tsx"), status: "failed", message: "", assertionResults: [{ancestorTitles: [], title: "saves", status: "failed", failureMessages: ["x"]}]}]}' | mr_report 1-vitest-2
+  mr_run
+  check "main-red: equal file names in two folders are two issues" $'main red: src items numeric Editor.test.tsx saves\nmain red: src items test Editor.test.tsx saves' "$(mr_titles)"
+
+  # A failed test and a failed hook of the same file; hostile text.
+  mr_reset
+  mr_jobs "$mr_vt"
+  # shellcheck disable=SC2016
+  jq -n '{testResults: [{name: "/w/frontend/src/a.test.ts", status: "failed", message: "afterAll broke", assertionResults: [{ancestorTitles: [], title: "$(touch PWNED) `touch PWNED`; \"q\"\n\t@x", status: "failed", failureMessages: ["l1\n```\n$(touch PWNED)\n@y\nl5\nl6"]}]}]}' | mr_report 1-vitest-2
+  mr_run
+  check "main-red: a failed test beside a failed hook gives the test and the file" "0 2 1" "$mr_rc $(mr_creates) $(mr_titles | grep -cx 'main red: src a.test.ts')"
+  check "main-red: hostile text in a title and an error runs nothing" "no" "$([ -e "$mr/PWNED" ] && echo yes || echo no)"
+  check "main-red: the error is cut to five lines, each in the code block" 5 "$(mr_body 'PWNED' | sed '1,/^Error:/d' | grep -cE '^    .')"
+
+  # No usable report: the job and the step. Errors outside tests: the job beside the tests.
+  mr_reset
+  mr_jobs "$mr_vt" "$mr_e2e4" "$mr_e2e1"
+  printf 'not json' | mr_report 1-vitest-2
+  jq '.errors = [{message: "a worker died"}]' "$here/fixtures/main-red/playwright.json" | mr_report 1-e2e-phone-safari-4
+  mr_run
+  check "main-red: a broken and a missing report fall back to the job and step" "0 2" "$mr_rc $(mr_titles | grep -cE '^main red: (vitest 2 Run Vitest|e2e desktop-chromium 1 Run Playwright)$')"
+  check "main-red: an error outside the tests names the job beside its tests" "1 1" "$(mr_titles | grep -cx 'main red: e2e phone-safari 4 Run Playwright') $(mr_titles | grep -c 'R12-S3')"
+
+  mr_reset
+  mr_jobs "$mr_vt"
+  jq -n '{testResults: [{name: "/w/frontend/src/a.test.ts", status: "passed", message: "", assertionResults: []}]}' | mr_report 1-vitest-2
+  mr_run
+  check "main-red: a report that names no failure falls back to the job and step" "main red: vitest 2 Run Vitest" "$(mr_titles)"
+
+  # The report of an earlier attempt is not read.
+  mr_reset
+  mr_jobs "$mr_vt"
+  mr_report 1-vitest-2 <"$here/fixtures/main-red/vitest.json"
+  export GITHUB_RUN_ATTEMPT=2
+  mr_run
+  unset GITHUB_RUN_ATTEMPT
+  check "main-red: a rerun does not name the tests of the attempt before" "main red: vitest 2 Run Vitest" "$(mr_titles)"
+
+  # Over the limit: the job, with the first ten names. Ten tests are still ten issues.
+  mr_many() { jq -n --argjson n "$1" '{testResults: [{name: "/w/frontend/src/a.test.ts", status: "failed", message: "", assertionResults: [range($n) | {ancestorTitles: [], title: "t\(. + 10)", status: "failed", failureMessages: ["x"]}]}]}' | mr_report 1-vitest-2; }
+  mr_reset
+  mr_jobs "$mr_vt" "$mr_e2e4"
+  mr_many 11
+  mr_report 1-e2e-phone-safari-4 <"$here/fixtures/main-red/playwright.json"
+  mr_run
+  check "main-red: eleven failed tests of one kind are one issue for the job" "1 0" "$(mr_titles | grep -cx 'main red: vitest 2 Run Vitest') $(mr_titles | grep -c 'a.test.ts' || true)"
+  check "main-red: that issue lists the first ten names" "1 10" "$(mr_body 'vitest 2' | grep -c 'Failed tests: 11, the first 10:') $(mr_body 'vitest 2' | grep -c '^  - src a.test.ts t')"
+  check "main-red: the limit of one kind leaves the other kind alone" 2 "$(mr_titles | grep -c 'skeleton.spec.ts')"
+  mr_reset
+  mr_jobs "$mr_vt"
+  mr_many 10
+  mr_run
+  check "main-red: ten failed tests are ten issues" 10 "$(mr_creates)"
+
+  # The PRs merged since the last green run.
+  mr_green=1111111111111111111111111111111111111111
+  mr_reset
+  printf '{"workflow_runs":[{"id":200,"head_sha":"%s"},{"id":100,"head_sha":"%s"},{"id":90,"head_sha":"%s"}]}\n' "$mr_sha" "$mr_green" "$mr_sha" >"$mr/green.json"
+  printf '{"status":"ahead","total_commits":2,"commits":[{"sha":"aa"},{"sha":"bb"}]}\n' >"$mr/compare.json"
+  printf '[{"url":"https://github.com/o/r/pull/7","mergeCommit":{"oid":"aa"}},{"url":"https://github.com/o/r/pull/8","mergeCommit":{"oid":"bb"}},{"url":"https://github.com/o/r/pull/3","mergeCommit":{"oid":"cc"}}]\n' >"$mr/prs.json"
+  mr_run
+  check "main-red: the body lists the PRs merged since the last green run before this one" \
+    "- Merged PRs since the last green run: https://github.com/o/r/pull/7, https://github.com/o/r/pull/8" "$(grep 'Merged PR' "$mr/body-901")"
+  check "main-red: the range starts at the newest green run before this one" 1 "$(grep -c "compare/$mr_green...$mr_sha" "$mr/calls")"
+  printf '{"status":"ahead","total_commits":300,"commits":[{"sha":"aa"}]}\n' >"$mr/compare.json"
+  : >"$mr/calls"
+  mr_run
+  check "main-red: a cut list of commits says that the range is unknown" 1 "$(grep -c 'Merged PR: no PR found (range unknown or partial)' "$mr/body-902")"
 fi
 
 echo "flow tests: $passed passed, $failed failed"
