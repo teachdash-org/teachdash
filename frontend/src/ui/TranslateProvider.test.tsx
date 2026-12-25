@@ -301,6 +301,15 @@ test('[web-translate/R1-S18] A mouse drag over an option does not pick it', () =
   expect(checked(radio())).toBe(true)
 })
 
+test('[web-translate/R1-S18] A click on the control itself is not a drag over the text', () => {
+  show(<TestItem />)
+
+  select(optionText(), 'red')
+  clickBy(radio(), mouse)
+
+  expect(checked(radio())).toBe(true)
+})
+
 test('[web-translate/R1-S18] A mouse drag over the question of a numeric item does not focus its input', () => {
   show(
     <Item
