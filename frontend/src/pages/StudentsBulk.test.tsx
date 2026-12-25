@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -7,10 +8,12 @@ import {
   within,
 } from '@testing-library/react'
 import i18next from 'i18next'
+import { readFileSync } from 'node:fs'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import '../i18n'
 import { App } from '../App'
+import { leaves } from '../i18n/bundleTools'
 import en from '../i18n/en.json'
 import ru from '../i18n/ru.json'
 import { expectLanguageRetry, languageRequests } from '../test-language-retry'
@@ -684,3 +687,717 @@ test.each(['Cancel', 'Escape', 'the close button'])(
     ).toBe('Europe/Moscow')
   },
 )
+
+function problem(status: number, code: string, errors?: unknown[]) {
+  return new Response(JSON.stringify({ status, code, errors }), {
+    status,
+    headers: { 'Content-Type': 'application/problem+json' },
+  })
+}
+
+// A bulk answer with these entries, one per sent line, in order.
+const answered = (...entries: object[]) =>
+  json({ results: entries.map((entry, index) => ({ index, ...entry })) })
+const mailed = (id: string) => ({
+  status: 'created',
+  id,
+  mailedTo: `${id}@example.com`,
+})
+const linked = (id: string) => ({
+  status: 'created',
+  id,
+  setPasswordLink: `https://x.test/set#token=secret-${id}`,
+})
+const refused = (code: string, ...fields: string[]) => ({
+  status: 'failed',
+  code,
+  ...(fields.length > 0
+    ? { errors: fields.map((field) => ({ field, code: 'INVALID' })) }
+    : {}),
+})
+
+const listRequests = () =>
+  requests().filter(({ key }) => key === 'GET teacher/students').length
+
+// A browser takes the focus off a button that becomes disabled; jsdom leaves it there.
+function dropFocus(button: HTMLButtonElement) {
+  button.disabled = false
+  button.blur()
+  button.disabled = true
+}
+
+// Opens the dialog over a loaded list, types the lines, chooses German and submits; the
+// bulk answer is held until `release`.
+async function submitHeld(lines: string, { copy = en } = {}) {
+  let release: (response: Response | Promise<Response>) => void = () =>
+    undefined
+  backend({
+    'POST teacher/students/bulk': () =>
+      new Promise<Response>((resolve) => {
+        release = resolve
+      }),
+  })
+  await i18next.changeLanguage(copy === ru ? 'ru' : 'en')
+  open()
+  await screen.findByText(anna.name)
+  const form = await openDialog(copy)
+  fireEvent.change(form.field, { target: { value: lines } })
+  await choose(form.language)
+  form.submit.focus()
+  fireEvent.click(form.submit)
+  const zone = within(form.dialog).getByRole<HTMLSelectElement>('combobox', {
+    name: copy.students.create.timeZone,
+  })
+  return {
+    ...form,
+    zone,
+    lists: listRequests(),
+    release: async (response: Response | Promise<Response>) => {
+      dropFocus(form.submit)
+      await act(async () => release(response))
+    },
+  }
+}
+
+const TWO_LINES = 'Anna a@example.com\nBoris b@example.com'
+
+// Submits two lines, or `lines`, and waits for the result that `response` gives.
+async function result(
+  response: Response,
+  { lines = TWO_LINES, copy = en } = {},
+) {
+  const form = await submitHeld(lines, { copy })
+  await form.release(response)
+  const heading = within(form.dialog).getByRole('heading', { level: 2 })
+  return { ...form, heading }
+}
+
+const buttonNames = (scope: HTMLElement) =>
+  within(scope)
+    .getAllByRole('button')
+    .map((item) => item.getAttribute('aria-label') ?? item.textContent)
+
+const rowsOf = (scope: HTMLElement) =>
+  within(scope)
+    .getAllByRole('row')
+    .slice(1)
+    .map((row) =>
+      Array.from(row.querySelectorAll('td')).flatMap((cell) =>
+        cell.children.length > 0
+          ? Array.from(cell.children, (part) => part.textContent)
+          : [cell.textContent],
+      ),
+    )
+
+test('[web-teacher-students/R10-S1] One request with one zone and language', async () => {
+  // given
+  backend()
+  open()
+  const form = await openDialog()
+  fireEvent.change(form.field, { target: { value: TWO_LINES } })
+  fireEvent.change(
+    within(form.dialog).getByRole('combobox', {
+      name: en.students.create.timeZone,
+    }),
+    { target: { value: 'Europe/Berlin' } },
+  )
+  await choose(form.language)
+
+  // when
+  fireEvent.click(form.submit)
+
+  // then
+  await screen.findByRole('dialog', { name: '2 added, 0 not added' })
+  expect(sent()).toEqual([
+    {
+      timeZone: 'Europe/Berlin',
+      nativeLanguage: 'de',
+      students: [
+        { name: 'Anna', email: 'a@example.com' },
+        { name: 'Boris', email: 'b@example.com' },
+      ],
+    },
+  ])
+  expect(requests().filter(({ key }) => key.startsWith('POST'))).toHaveLength(1)
+})
+
+test('[web-teacher-students/R10-S2] Busy and not sent twice', async () => {
+  // given, when
+  const form = await submitHeld(TWO_LINES)
+  fireEvent.click(form.submit)
+  fireEvent.submit(form.field.closest('form')!)
+  for (let press = 0; press < 2; press += 1) {
+    expect(fireEvent.keyDown(document.body, { key: 'Escape' })).toBe(false)
+    // Chrome closes the dialog on a second Escape all the same.
+    form.dialog.removeAttribute('open')
+    fireEvent(form.dialog, new Event('close'))
+  }
+
+  // then
+  expect(form.submit.textContent).toContain(en.students.create.submitting)
+  expect(form.submit.getAttribute('aria-busy')).toBe('true')
+  const search = within(form.dialog).getByLabelText(en.timeZone.search)
+  const controls = [
+    form.submit,
+    form.field,
+    search,
+    form.zone,
+    form.language,
+    within(form.dialog).getByRole('button', {
+      name: en.students.create.cancel,
+    }),
+    within(form.dialog).getByRole('button', { name: en.ui.closeDialog }),
+  ]
+  for (const control of controls) {
+    expect((control as HTMLButtonElement).disabled).toBe(true)
+  }
+  expect(form.dialog.hasAttribute('open')).toBe(true)
+  expect(form.dialog.isConnected).toBe(true)
+  expect(sent()).toHaveLength(1)
+})
+
+test.each([
+  ['timeZone', ['timeZone']],
+  ['nativeLanguage', ['nativeLanguage']],
+  ['both', ['nativeLanguage', 'timeZone']],
+])(
+  '[web-teacher-students/R10-S13] A rejected time zone or language: %s',
+  async (_, fields) => {
+    // given
+    const form = await submitHeld(TWO_LINES)
+
+    // when
+    await form.release(
+      problem(
+        400,
+        'VALIDATION_FAILED',
+        fields.map((field) => ({ field, code: 'INVALID_FORMAT' })),
+      ),
+    )
+
+    // then
+    for (const [field, select] of [
+      ['timeZone', form.zone],
+      ['nativeLanguage', form.language],
+    ] as const) {
+      const named = fields.includes(field)
+      expect(
+        described(select)
+          .map((node) => node.textContent)
+          .includes(en.fieldErrors.INVALID_FORMAT),
+      ).toBe(named)
+    }
+    expect(document.activeElement).toBe(
+      fields.includes('timeZone') ? form.zone : form.language,
+    )
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(form.field.value).toBe(TWO_LINES)
+    expect(form.language.value).toBe('de')
+    expect(listRequests()).toBe(form.lists)
+  },
+)
+
+test('[web-teacher-students/R10-S14] The backend says there are too many lines', async () => {
+  // given
+  const form = await submitHeld(TWO_LINES)
+
+  // when
+  await form.release(
+    problem(400, 'VALIDATION_FAILED', [
+      { field: 'students', code: 'TOO_LONG' },
+    ]),
+  )
+
+  // then
+  expect(messages(form.field)).toEqual(['Add up to 30 students at once.'])
+  expect(form.field.getAttribute('aria-invalid')).toBe('true')
+  expect(document.activeElement).toBe(form.field)
+  expect(form.field.value).toBe(TWO_LINES)
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(listRequests()).toBe(form.lists)
+})
+
+test.each([
+  [
+    'students[1].name',
+    () =>
+      problem(400, 'VALIDATION_FAILED', [
+        { field: 'students[1].name', code: 'REQUIRED' },
+      ]),
+    en.errors.VALIDATION_FAILED,
+  ],
+  ['CSRF_INVALID', () => problem(403, 'CSRF_INVALID'), en.errors.CSRF_INVALID],
+  ['404', () => problem(404, 'NOT_FOUND'), en.errors.NOT_FOUND],
+])(
+  '[web-teacher-students/R10-S15] Another refusal is a banner: %s',
+  async (_, response, text) => {
+    // given
+    const form = await submitHeld(TWO_LINES)
+
+    // when
+    await form.release(response())
+
+    // then
+    const alert = within(form.dialog).getByRole('alert')
+    expect(alert.textContent).toBe(text)
+    expect(document.activeElement).toBe(form.submit)
+    expect(form.submit.disabled).toBe(false)
+    expect(form.field.value).toBe(TWO_LINES)
+    expect(form.field.disabled).toBe(false)
+    expect(form.language.value).toBe('de')
+    expect(listRequests()).toBe(form.lists)
+  },
+)
+
+const one = { index: 0, status: 'created', id: '21' }
+const other = { index: 1, status: 'created', id: '22' }
+const broken = (results: unknown[]) => () => json({ results })
+
+test.each<[string, () => Response | Promise<Response>, string]>([
+  [
+    'no answer',
+    () => Promise.reject(new TypeError('offline')),
+    en.errors.generic,
+  ],
+  ['500', () => problem(500, 'INTERNAL_ERROR'), en.errors.INTERNAL_ERROR],
+  [
+    'not JSON',
+    () => new Response('<html>', { status: 200 }),
+    en.errors.generic,
+  ],
+  ['no results', () => json({}), en.errors.generic],
+  ['too few entries', broken([one]), en.errors.generic],
+  ['no index', broken([one, { status: 'failed' }]), en.errors.generic],
+  ['no status', broken([one, { index: 1, id: '22' }]), en.errors.generic],
+  ['no id', broken([one, { index: 1, status: 'created' }]), en.errors.generic],
+  ['a repeated index', broken([one, one]), en.errors.generic],
+  [
+    'an index out of range',
+    broken([one, { ...other, index: 2 }]),
+    en.errors.generic,
+  ],
+])(
+  '[web-teacher-students/R10-S16] A lost or broken answer reloads the list: %s',
+  async (_, response, text) => {
+    // given
+    const form = await submitHeld(TWO_LINES)
+
+    // when
+    await form.release(response())
+
+    // then
+    await waitFor(() =>
+      expect(within(form.dialog).getByRole('alert').textContent).toBe(text),
+    )
+    expect(document.activeElement).toBe(form.submit)
+    expect(form.field.value).toBe(TWO_LINES)
+    expect(form.language.value).toBe('de')
+    expect(screen.getByRole('dialog', { name: en.students.bulk.title })).toBe(
+      form.dialog,
+    )
+    expect(listRequests()).toBe(form.lists + 1)
+    expect(screen.queryByText(en.students.justAdded)).toBeNull()
+  },
+)
+
+test('[web-teacher-students/R10-S17] The session has ended', async () => {
+  // given
+  const form = await submitHeld(TWO_LINES)
+
+  // when
+  await form.release(problem(401, 'UNAUTHENTICATED'))
+
+  // then
+  await screen.findByText(en.login.sessionEnded)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(listRequests()).toBe(form.lists)
+
+  // when
+  backend({
+    'POST auth/login': () =>
+      json({
+        id: '1',
+        name: 'Tina Teacher',
+        email: 'tina@example.com',
+        role: 'TEACHER',
+        timeZone: 'UTC',
+      }),
+  })
+  fireEvent.change(screen.getByLabelText(en.login.email), {
+    target: { value: 'tina@example.com' },
+  })
+  fireEvent.change(
+    screen.getByLabelText(en.login.password, { selector: 'input' }),
+    { target: { value: 'a long password' } },
+  )
+  fireEvent.click(screen.getByRole('button', { name: en.login.submit }))
+
+  // then
+  await screen.findByText(anna.name)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.queryByText(en.students.bulk.result.table)).toBeNull()
+})
+
+test.each([
+  [
+    en,
+    '3 added, 0 not added',
+    'A link is on its way to each address that was added.',
+  ],
+  [
+    ru,
+    'Добавлено: 3, не добавлено: 0',
+    'Ссылка отправляется на каждый добавленный адрес.',
+  ],
+])(
+  '[web-teacher-students/R10-S3] All added in mail mode',
+  async (copy, title, sentence) => {
+    // given, when
+    const { dialog, heading } = await result(
+      answered(mailed('21'), mailed('22'), mailed('23')),
+      { lines: `${TWO_LINES}\nCarol c@example.com`, copy },
+    )
+
+    // then
+    expect(screen.getByRole('dialog', { name: title })).toBe(dialog)
+    expect(heading.textContent).toBe(title)
+    expect(document.activeElement).toBe(heading)
+    expect(described(heading).map((node) => node.textContent)).toEqual([
+      sentence,
+    ])
+    expect(within(dialog).queryByRole('table')).toBeNull()
+    expect(within(dialog).queryByRole('textbox')).toBeNull()
+    expect(buttonNames(dialog)).toEqual([
+      copy.ui.closeDialog,
+      copy.students.bulk.result.close,
+    ])
+    expect(
+      within(dialog).getByRole('button', {
+        name: copy.students.bulk.result.close,
+      }).className,
+    ).toMatch(/primary/)
+  },
+)
+
+test('[web-teacher-students/R10-S4] Response mode shows and keeps no link', async () => {
+  // given
+  const logs = (['log', 'info', 'warn', 'error', 'debug'] as const).map(
+    (method) => vi.spyOn(console, method),
+  )
+  const kept = () =>
+    [
+      document.body.innerHTML,
+      ...Array.from(document.querySelectorAll('input, textarea'), (field) =>
+        String((field as HTMLInputElement).value),
+      ),
+      JSON.stringify({ ...localStorage, ...sessionStorage }),
+      JSON.stringify(logs.flatMap((log) => log.mock.calls)),
+    ].join('\n')
+
+  // when
+  const { dialog, heading } = await result(answered(linked('21'), linked('22')))
+
+  // then
+  expect(described(heading).map((node) => node.textContent)).toEqual([
+    'Use “Send invite again” on a row to get the link.',
+  ])
+  expect(kept()).not.toContain('secret-')
+
+  // when
+  fireEvent.click(
+    within(dialog).getByRole('button', {
+      name: en.students.bulk.result.close,
+    }),
+  )
+  await screen.findByText(anna.name)
+
+  // then
+  expect(kept()).not.toContain('secret-')
+  expect(screen.queryByDisplayValue(/token=/)).toBeNull()
+  // The header row and Anna's: no link row.
+  expect(screen.getAllByRole('row')).toHaveLength(2)
+})
+
+const THREE_LINES =
+  'Anna anna@example.com\n\nBoris boris@example.com\nCarol carol@example.com'
+
+test('[web-teacher-students/R10-S5] Some lines were not added', async () => {
+  // given, when
+  const { dialog, heading } = await result(
+    answered(mailed('21'), refused('EMAIL_TAKEN'), mailed('23')),
+    { lines: THREE_LINES },
+  )
+
+  // then
+  expect(heading.textContent).toBe('2 added, 1 not added')
+  expect(document.activeElement).toBe(heading)
+  const table = within(dialog).getByRole('table', { name: 'Not added' })
+  expect(
+    within(table)
+      .getAllByRole('columnheader')
+      .map((header) => header.textContent),
+  ).toEqual(['Line', 'Student'])
+  expect(rowsOf(table)).toEqual([
+    [
+      '3',
+      'Boris',
+      'boris@example.com',
+      'An account with this email already exists.',
+    ],
+  ])
+  expect(buttonNames(dialog).slice(1)).toEqual([
+    'Close',
+    'Add the failed lines again',
+  ])
+  const [, close, again] = within(dialog).getAllByRole('button')
+  expect(close.className).toMatch(/secondary/)
+  expect(again.className).toMatch(/primary/)
+})
+
+test('[web-teacher-students/R10-S6] Nothing was added', async () => {
+  const { dialog, heading, lists } = await result(
+    answered(refused('EMAIL_TAKEN'), refused('STUDENT_EXISTS')),
+  )
+
+  expect(heading.textContent).toBe('0 added, 2 not added')
+  expect(heading.getAttribute('aria-describedby')).toBeNull()
+  expect(within(dialog).queryByText(en.students.bulk.result.mailed)).toBeNull()
+  expect(
+    within(dialog).queryByText(en.students.bulk.result.response),
+  ).toBeNull()
+  expect(rowsOf(dialog).map((row) => row[0])).toEqual(['1', '2'])
+  expect(buttonNames(dialog).slice(1)).toEqual([
+    'Close',
+    'Add the failed lines again',
+  ])
+  expect(listRequests()).toBe(lists + 1)
+})
+
+test('[web-teacher-students/R10-S6] Created entries that say neither mode', async () => {
+  const { dialog, heading } = await result(
+    answered({ status: 'created', id: '21' }, { status: 'created', id: '22' }),
+  )
+
+  expect(heading.textContent).toBe('2 added, 0 not added')
+  expect(heading.getAttribute('aria-describedby')).toBeNull()
+  expect(within(dialog).queryByText(en.students.bulk.result.mailed)).toBeNull()
+  expect(
+    within(dialog).queryByText(en.students.bulk.result.response),
+  ).toBeNull()
+  expect(within(dialog).queryByRole('table')).toBeNull()
+})
+
+const CODES = [
+  refused('EMAIL_TAKEN'),
+  refused('ALREADY_ENROLLED'),
+  refused('STUDENT_EXISTS'),
+  refused('EMAIL_NOT_DELIVERABLE'),
+  refused('VALIDATION_FAILED', 'name'),
+  refused('VALIDATION_FAILED', 'email'),
+  refused('VALIDATION_FAILED', 'name', 'email'),
+  refused('VALIDATION_FAILED'),
+  refused('RATE_LIMITED'),
+  refused('STUDENT_LIMIT_REACHED'),
+  refused('INTERNAL_ERROR'),
+  refused('SOMETHING_NEW'),
+]
+
+test.each([
+  [
+    en,
+    [
+      'The name is not valid.',
+      'The email address is not valid.',
+      'The name is not valid. The email address is not valid.',
+      'Could not be added.',
+      'The mail limit is reached. Try again in an hour.',
+      'Could not be added.',
+    ],
+  ],
+  [
+    ru,
+    [
+      'Имя недопустимо.',
+      'Адрес электронной почты недопустим.',
+      'Имя недопустимо. Адрес электронной почты недопустим.',
+      'Не удалось добавить.',
+      'Достигнут лимит писем. Попробуйте через час.',
+      'Не удалось добавить.',
+    ],
+  ],
+])(
+  '[web-teacher-students/R10-S7] Each code has its reason',
+  async (copy, [name, email, both, other, limited, last]) => {
+    const { dialog } = await result(answered(...CODES), {
+      lines: valid(CODES.length).join('\n'),
+      copy,
+    })
+
+    expect(rowsOf(dialog).map((row) => row.at(-1))).toEqual([
+      copy.errors.EMAIL_TAKEN,
+      copy.errors.ALREADY_ENROLLED,
+      copy.errors.STUDENT_EXISTS,
+      copy.errors.EMAIL_NOT_DELIVERABLE,
+      name,
+      email,
+      both,
+      other,
+      limited,
+      last,
+      last,
+      last,
+    ])
+  },
+)
+
+test('[web-teacher-students/R10-S8] Add the failed lines again', async () => {
+  // given
+  const form = await submitHeld('')
+  const lines = [
+    'Anna anna@example.com',
+    'Boris <boris@example.com>',
+    'Carol carol@example.com',
+    'dina@example.com;  Dina Roe ',
+  ]
+  fireEvent.change(form.field, { target: { value: lines.join('\n') } })
+  fireEvent.change(form.zone, { target: { value: 'Europe/Berlin' } })
+  fireEvent.click(form.submit)
+  await form.release(
+    answered(
+      mailed('21'),
+      refused('EMAIL_TAKEN'),
+      mailed('23'),
+      refused('RATE_LIMITED'),
+    ),
+  )
+
+  // when
+  fireEvent.click(
+    within(form.dialog).getByRole('button', {
+      name: en.students.bulk.result.retry,
+    }),
+  )
+
+  // then
+  expect(screen.getByRole('dialog', { name: en.students.bulk.title })).toBe(
+    form.dialog,
+  )
+  const field = within(form.dialog).getByRole<HTMLTextAreaElement>('textbox', {
+    name: en.students.bulk.lines,
+  })
+  expect(field.value).toBe(`${lines[1]}\n${lines[3]}`)
+  expect(document.activeElement).toBe(field)
+  expect(
+    within(form.dialog).getByRole<HTMLSelectElement>('combobox', {
+      name: en.students.create.timeZone,
+    }).value,
+  ).toBe('Europe/Berlin')
+  const language = within(form.dialog).getByRole<HTMLSelectElement>(
+    'combobox',
+    { name: en.students.create.nativeLanguage },
+  )
+  expect(language.value).toBe('de')
+  expect(
+    form.dialog.querySelector('h2')!.getAttribute('aria-describedby'),
+  ).toBeNull()
+  expect(sent()).toHaveLength(1)
+
+  // when
+  fireEvent.click(
+    within(form.dialog).getByRole('button', { name: en.students.bulk.submit }),
+  )
+  await form.release(answered(mailed('22'), refused('EMAIL_TAKEN')))
+
+  // then
+  expect(sent()).toHaveLength(2)
+  expect(sent()[1]).toEqual({
+    timeZone: 'Europe/Berlin',
+    nativeLanguage: 'de',
+    students: [
+      { name: 'Boris', email: 'boris@example.com' },
+      { name: 'Dina Roe', email: 'dina@example.com' },
+    ],
+  })
+  expect(rowsOf(form.dialog).map((row) => row.slice(0, 2))).toEqual([
+    ['2', 'Dina Roe'],
+  ])
+})
+
+test.each(['Close', 'Escape', 'the close button'])(
+  '[web-teacher-students/R10-S18] Closing the result with %s',
+  async (way) => {
+    // given
+    const form = await result(answered(mailed('21'), refused('EMAIL_TAKEN')))
+    const before = fetchMock.mock.calls.length
+
+    // when
+    if (way === 'Escape') {
+      fireEvent(form.dialog, new Event('cancel', { cancelable: true }))
+    } else {
+      fireEvent.click(
+        within(form.dialog).getByRole('button', {
+          name:
+            way === 'Close' ? en.students.bulk.result.close : en.ui.closeDialog,
+        }),
+      )
+    }
+
+    // then
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(fetchMock.mock.calls.length).toBe(before)
+    expect(document.activeElement).toBe(form.button)
+
+    // when
+    const again = await openDialog()
+
+    // then
+    expect(again.field.value).toBe('')
+    expect(again.language.value).toBe('')
+    expect(within(again.dialog).queryByRole('table')).toBeNull()
+  },
+)
+
+test('[web-teacher-students/R9-S17] The texts exist in both languages', async () => {
+  // given the resources as shipped
+  const read = (name: string) =>
+    leaves(
+      JSON.parse(
+        readFileSync(`${import.meta.dirname}/../i18n/${name}.json`, 'utf8'),
+      ),
+    ).filter(([key]) => key.startsWith('students.bulk.'))
+  const rawRu = read('ru')
+  expect(rawRu.map(([key]) => key)).toEqual(read('en').map(([key]) => key))
+  expect(
+    rawRu.filter(([key, text]) =>
+      // The hint's example holds text as the teacher types it.
+      /(?<![\p{L}\p{N}_-])\p{Script=Cyrillic} /u.test(
+        key === 'students.bulk.hint' ? text.split(':')[0] : text,
+      ),
+    ),
+  ).toEqual([])
+
+  // when the dialog, a message and the result are shown in Russian
+  const lines = 'Anna'
+  const form = await submitHeld(lines, { copy: ru })
+
+  // then
+  expect(messages(form.field)).toEqual([
+    'Строка 1: нет адреса электронной почты. «Anna»',
+  ])
+  expect(within(form.dialog).getByText(ru.students.bulk.hint)).toBeTruthy()
+  fireEvent.change(form.field, { target: { value: TWO_LINES } })
+  fireEvent.click(form.submit)
+  await form.release(answered(linked('21'), refused('EMAIL_TAKEN')))
+  const shown = ru.students.bulk.result
+  expect(
+    screen.getByRole('dialog', { name: 'Добавлено: 1, не добавлено: 1' }),
+  ).toBe(form.dialog)
+  expect(within(form.dialog).getByText(shown.response)).toBeTruthy()
+  const table = within(form.dialog).getByRole('table', { name: shown.table })
+  expect(
+    within(table)
+      .getAllByRole('columnheader')
+      .map((header) => header.textContent),
+  ).toEqual([shown.line, shown.student])
+  expect(buttonNames(form.dialog).slice(1)).toEqual([shown.close, shown.retry])
+})

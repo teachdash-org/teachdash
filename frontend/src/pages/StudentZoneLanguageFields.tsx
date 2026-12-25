@@ -15,6 +15,7 @@ export function StudentZoneLanguageFields({
   onNativeLanguage,
   nativeLanguageError,
   nativeLanguageRef,
+  disabled,
 }: {
   zones: string[]
   timeZone: string
@@ -25,6 +26,7 @@ export function StudentZoneLanguageFields({
   onNativeLanguage: (value: string) => void
   nativeLanguageError?: string
   nativeLanguageRef: RefObject<HTMLSelectElement | null>
+  disabled?: boolean
 }) {
   const { t } = useTranslation()
   return (
@@ -37,6 +39,7 @@ export function StudentZoneLanguageFields({
         error={timeZoneError}
         inputRef={timeZoneRef}
         zones={zones}
+        disabled={disabled}
       />
       <LanguageSelect
         label={t('students.create.nativeLanguage')}
@@ -46,6 +49,7 @@ export function StudentZoneLanguageFields({
         onChange={onNativeLanguage}
         error={nativeLanguageError}
         inputRef={nativeLanguageRef}
+        disabled={disabled}
       />
     </>
   )

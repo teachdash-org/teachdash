@@ -1,0 +1,44 @@
+.table {
+  inline-size: 100%;
+  border-collapse: collapse;
+}
+
+.caption {
+  padding-block-end: var(--space-inline);
+  text-align: start;
+  font-weight: var(--weight-strong);
+}
+
+.head {
+  padding-block-end: var(--space-adjacent);
+  text-align: start;
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  font-weight: var(--weight-strong);
+  line-height: var(--line-height-small);
+}
+
+/* Lets a long name or email break, so that the table is never wider than the dialog. */
+.cell {
+  padding-block: var(--space-inline);
+  border-block-start: var(--border-width) solid var(--color-divider);
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+/* As narrow as its header and numbers. */
+.line {
+  inline-size: 1%;
+  padding-inline-end: var(--space-group);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
+
+.name {
+  font-weight: var(--weight-strong);
+}
+
+.email {
+  color: var(--color-text-muted);
+}

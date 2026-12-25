@@ -1,9 +1,11 @@
-import { useId, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { addStudentsBulk } from '../api/teacherStudents'
+import { ApiError } from '../api/client'
+import { addStudentsBulk, type BulkResult } from '../api/teacherStudents'
 import {
   parseStudentLines,
   type BulkProblem,
+  type BulkStudent,
   type ParsedStudents,
 } from '../bulkStudents'
 import { defaultTimeZone, timeZoneOptions } from '../timeZones'
@@ -15,8 +17,9 @@ import { StatusMessage } from '../ui/StatusMessage'
 import { TextArea } from '../ui/TextArea'
 import { useFieldErrors } from '../ui/useFieldErrors'
 import { missingFields, USER_FIELDS } from '../userRules'
+import { AddStudentsResult, type FailedLine } from './AddStudentsResult'
 import { StudentZoneLanguageFields } from './StudentZoneLanguageFields'
-import { useSubmit } from './useSubmit'
+import { useRefocusAfterError, useSubmit } from './useSubmit'
 
 // The line messages shown at once; the rest are counted.
 const SHOWN_PROBLEMS = 10
@@ -28,8 +31,9 @@ export function AddStudentsDialog({
 }: {
   opener: HTMLElement
   onCancel: () => void
-  // The backend answered: some students may have been added.
-  onSent: () => void
+  // The list may have changed: a 200 answer, with the ids of the added students in the order
+  // of their lines, or a lost or broken one, with none. The dialog stays open.
+  onSent: (created: string[]) => void
 }) {
   const { t } = useTranslation()
   const [text, setText] = useState('')
@@ -39,16 +43,61 @@ export function AddStudentsDialog({
   const textRef = useRef<HTMLTextAreaElement>(null)
   const timeZoneRef = useRef<HTMLSelectElement>(null)
   const languageRef = useRef<HTMLSelectElement>(null)
+  const titleRef = useRef<HTMLHeadingElement>(null)
+  const submitRef = useRef<HTMLButtonElement>(null)
   const messagesId = useId()
-  const fieldErrors = useFieldErrors([
-    { key: 'students', backend: 'students', ref: textRef },
-    { ...USER_FIELDS.timeZone, ref: timeZoneRef },
-    { ...USER_FIELDS.nativeLanguage, ref: languageRef },
-  ])
+  const modeId = useId()
+  // The sent lines and what the backend did with each; set, the result replaces the form.
+  const [answer, setAnswer] = useState<{
+    sent: BulkStudent[]
+    results: BulkResult[]
+  }>()
+  const retried = useRef(false)
+  const fieldErrors = useFieldErrors(
+    [
+      { key: 'students', backend: 'students', ref: textRef },
+      { ...USER_FIELDS.timeZone, ref: timeZoneRef },
+      { ...USER_FIELDS.nativeLanguage, ref: languageRef },
+    ],
+    { 'students:TOO_LONG': t('students.bulk.check.tooMany') },
+  )
   const { errors } = fieldErrors
   // The field has several messages, one a line; a quoted line holds no line break.
   const messages = errors.students?.split('\n') ?? []
   const { error, submitting, inFlight, run, clearError } = useSubmit()
+  useRefocusAfterError(submitRef, error, submitting)
+
+  useEffect(() => {
+    if (answer) {
+      titleRef.current?.focus()
+    } else if (retried.current) {
+      retried.current = false
+      textRef.current?.focus()
+    }
+  }, [answer])
+
+  const failed: FailedLine[] = []
+  answer?.results.forEach((result, index) => {
+    if (result.status === 'failed') {
+      failed.push({ student: answer.sent[index], result })
+    }
+  })
+  const createdCount = answer ? answer.results.length - failed.length : 0
+  const modes = answer?.results.map((result) =>
+    result.status === 'created' ? result.mode : undefined,
+  )
+  const mode = modes?.includes('response')
+    ? 'response'
+    : modes?.includes('mail')
+      ? 'mail'
+      : undefined
+
+  // The form again, with only the lines that were not added, as typed.
+  function retryFailed() {
+    setText(failed.map(({ student }) => student.line).join('\n'))
+    retried.current = true
+    setAnswer(undefined)
+  }
 
   function problemMessage(problem: BulkProblem) {
     const { number, text: line } = problem
@@ -91,20 +140,47 @@ export function AddStudentsDialog({
     }
     void run(
       async () => {
-        await addStudentsBulk({
+        const results = await addStudentsBulk({
           timeZone,
           nativeLanguage,
           students: parsed.students.map(({ name, email }) => ({ name, email })),
         })
-        onSent()
+        setAnswer({ sent: parsed.students, results })
+        onSent(
+          results.flatMap((result) =>
+            result.status === 'created' ? [result.id] : [],
+          ),
+        )
       },
-      () => false,
+      (failure) => {
+        if (failure instanceof ApiError && fieldErrors.place(failure)) {
+          return true
+        }
+        // No answer, a server error or a broken 200: some students may exist.
+        if (
+          !(failure instanceof ApiError) ||
+          failure.status === undefined ||
+          failure.status >= 500
+        ) {
+          onSent([])
+        }
+        return false
+      },
     )
   }
 
   return (
     <Dialog
-      title={t('students.bulk.title')}
+      title={
+        answer
+          ? t('students.bulk.result.title', {
+              created: createdCount,
+              failed: failed.length,
+            })
+          : t('students.bulk.title')
+      }
+      titleRef={titleRef}
+      titleDescribedBy={mode ? modeId : undefined}
       returnFocusTo={opener}
       initialFocus={textRef}
       onCancel={() => {
@@ -117,54 +193,71 @@ export function AddStudentsDialog({
       busy={submitting}
       fullScreenNarrow
     >
-      <Form onSubmit={onSubmit}>
-        <TextArea
-          label={t('students.bulk.lines')}
-          rows={8}
-          spellCheck={false}
-          hint={t('students.bulk.hint')}
-          value={text}
-          onChange={(value) => {
-            setText(value)
-            fieldErrors.clear('students')
-          }}
-          invalid={messages.length > 0}
-          describedBy={messages.length > 0 ? messagesId : undefined}
-          textareaRef={textRef}
-        >
-          <FieldErrors id={messagesId} messages={messages} />
-        </TextArea>
-        <StudentZoneLanguageFields
-          zones={zones}
-          timeZone={timeZone}
-          onTimeZone={(value) => {
-            setTimeZone(value)
-            fieldErrors.clear('timeZone')
-          }}
-          timeZoneError={errors.timeZone}
-          timeZoneRef={timeZoneRef}
-          nativeLanguage={nativeLanguage}
-          onNativeLanguage={(value) => {
-            setNativeLanguage(value)
-            fieldErrors.clear('nativeLanguage')
-          }}
-          nativeLanguageError={errors.nativeLanguage}
-          nativeLanguageRef={languageRef}
+      {answer ? (
+        <AddStudentsResult
+          mode={mode}
+          modeId={modeId}
+          failed={failed}
+          onClose={onCancel}
+          onRetry={retryFailed}
         />
-        {error ? <StatusMessage tone="danger">{error}</StatusMessage> : null}
-        <DialogActions>
-          <Button variant="secondary" disabled={submitting} onClick={onCancel}>
-            {t('students.create.cancel')}
-          </Button>
-          <Button
-            type="submit"
-            busy={submitting}
-            busyLabel={t('students.create.submitting')}
+      ) : (
+        <Form onSubmit={onSubmit}>
+          <TextArea
+            label={t('students.bulk.lines')}
+            rows={8}
+            spellCheck={false}
+            hint={t('students.bulk.hint')}
+            value={text}
+            onChange={(value) => {
+              setText(value)
+              fieldErrors.clear('students')
+            }}
+            invalid={messages.length > 0}
+            describedBy={messages.length > 0 ? messagesId : undefined}
+            textareaRef={textRef}
+            disabled={submitting}
           >
-            {t('students.bulk.submit')}
-          </Button>
-        </DialogActions>
-      </Form>
+            <FieldErrors id={messagesId} messages={messages} />
+          </TextArea>
+          <StudentZoneLanguageFields
+            zones={zones}
+            timeZone={timeZone}
+            onTimeZone={(value) => {
+              setTimeZone(value)
+              fieldErrors.clear('timeZone')
+            }}
+            timeZoneError={errors.timeZone}
+            timeZoneRef={timeZoneRef}
+            nativeLanguage={nativeLanguage}
+            onNativeLanguage={(value) => {
+              setNativeLanguage(value)
+              fieldErrors.clear('nativeLanguage')
+            }}
+            nativeLanguageError={errors.nativeLanguage}
+            nativeLanguageRef={languageRef}
+            disabled={submitting}
+          />
+          {error ? <StatusMessage tone="danger">{error}</StatusMessage> : null}
+          <DialogActions>
+            <Button
+              variant="secondary"
+              disabled={submitting}
+              onClick={onCancel}
+            >
+              {t('students.create.cancel')}
+            </Button>
+            <Button
+              ref={submitRef}
+              type="submit"
+              busy={submitting}
+              busyLabel={t('students.create.submitting')}
+            >
+              {t('students.bulk.submit')}
+            </Button>
+          </DialogActions>
+        </Form>
+      )}
     </Dialog>
   )
 }

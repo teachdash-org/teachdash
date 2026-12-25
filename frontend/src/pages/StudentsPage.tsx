@@ -984,8 +984,7 @@ export function StudentsPage() {
           opener={addingSeveral.opener}
           onCancel={() => setAddingSeveral(undefined)}
           onSent={() => {
-            setAddingSeveral(undefined)
-            void load()
+            if (mounted.current) void load()
           }}
         />
       ) : null}

@@ -27,6 +27,8 @@ function openModal(dialog: HTMLDialogElement, target?: HTMLElement | null) {
 // A confirmation passes `body`: its text is in the body colour, it describes the dialog and the
 // dialog's top is anchored, so the buttons stay put when `error` appears below them.
 // `fullScreenNarrow` fills the window below the wide layout, for a form that needs the room.
+// `titleRef` makes the heading focusable from code, for a view that replaces the content
+// under a new title; `titleDescribedBy` names the text that describes that heading.
 export function Dialog({
   title,
   body,
@@ -40,6 +42,8 @@ export function Dialog({
   fallbackFocus,
   initialFocus,
   fullScreenNarrow,
+  titleRef,
+  titleDescribedBy,
 }: {
   title: string
   // A confirmation's paragraphs, shown before `children`.
@@ -60,6 +64,8 @@ export function Dialog({
   fallbackFocus?: RefObject<HTMLElement | null>
   initialFocus: RefObject<HTMLElement | null>
   fullScreenNarrow?: boolean
+  titleRef?: RefObject<HTMLHeadingElement | null>
+  titleDescribedBy?: string
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
@@ -145,7 +151,13 @@ export function Dialog({
       }}
     >
       <div className={styles.header}>
-        <h2 id={titleId} className={styles.title}>
+        <h2
+          ref={titleRef}
+          id={titleId}
+          className={styles.title}
+          tabIndex={titleRef ? -1 : undefined}
+          aria-describedby={titleDescribedBy}
+        >
           {title}
         </h2>
         <IconButton
