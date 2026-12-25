@@ -304,7 +304,7 @@ export function VocabularyScreen({
           <Text>{texts.lead}</Text>
         ) : holdLead && courses.offered === undefined && !courses.failed ? (
           <div aria-hidden="true">
-            <Text>{'\u00a0'}</Text>
+            <Text noMargin>{'\u00a0'}</Text>
           </div>
         ) : null}
         <StatusMessage tone="success">

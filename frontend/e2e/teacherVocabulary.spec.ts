@@ -211,6 +211,48 @@ test('[web-vocabulary/R4-S19] The page fits a phone screen', async ({
   }
 })
 
+test('[web-vocabulary/R4-S7] The language line does not move the search field', async ({
+  page,
+  playwright,
+  baseURL,
+  isMobile,
+}) => {
+  // given the page with the courses read held, the rest of it settled
+  const seed = await asTeacher(page, playwright, baseURL)
+  let answer = () => {}
+  const held = new Promise<void>((resolve) => {
+    answer = resolve
+  })
+  await page.route(
+    '**/api/teacher/students/*/vocabulary/courses',
+    async (route) => {
+      await held
+      await route.continue()
+    },
+  )
+  await page.goto(`/teacher/students/${seed.studentId}/vocabulary`)
+  await expect(page.getByText(en.teacherVocabulary.emptyUnnamed)).toBeVisible()
+  const search = page.getByRole('searchbox', {
+    name: en.vocabulary.search.label,
+  })
+  const line = page.getByText(
+    fill(en.teacherVocabulary.language, { language: en.languages.en }),
+  )
+  await expect(line).toHaveCount(0)
+  const before = (await search.boundingBox())!
+
+  // when the read answers
+  answer()
+  await expect(line).toBeVisible()
+
+  // then the search field stays where it was. Not on the phone projects: there the line
+  // may wrap to two lines, and one line is held.
+  if (!isMobile) {
+    const after = (await search.boundingBox())!
+    expect(Math.abs(after.y - before.y)).toBeLessThanOrEqual(1)
+  }
+})
+
 test('[web-vocabulary/R5-S26] The dialogs fit a phone screen', async ({
   page,
   playwright,
