@@ -26,12 +26,13 @@ Decided by the main agent on the engineer's delegation:
 Details, decided the same way:
 
 13. **Precedence.** Where a scenario of any capability expects the button after a result, R4-S21 wins: it is read with a result that is not right. This covers R3-S15, R6-S8, R7-S3, R9-S7 and the item type specs.
-14. **`PUT` 200 with a failed re-read** (R4-S9): the checked pair is the body sent and the result of the `PUT`. With `correct` no button, only "Try again"; a successful retry puts focus on the result line when the result is right, else on the button. Editing brings the button back and adds the `previousResult` line.
+14. **`PUT` 200 with a failed re-read** (R4-S9): the checked pair is the value sent and the result of the `PUT`, which counts as not `itemChanged`. With `correct` no button, only "Try again"; a successful retry puts focus on the result line when the result is right, else on the button. Editing brings the button back and adds the `previousResult` line.
 15. **A pending take** (`pending: true`, voice or photo) never equals the checked answer.
 16. **No trimming** or other normalisation in the comparison: "go " differs from "go".
 17. **One helper** `sameAnswer(entry, a, b)` in its own file under `frontend/src/ui/`, comparing the JSON of `answerBody(value)` (default `{answer: value}`), `undefined` read as `null`. Edits in `AnswerFrame.tsx` stay minimal.
 18. **During a send** the old result block stays; the `previousResult` line stays with it.
 19. **After "Answer again"** (204) the button is there and takes focus, also after a right answer.
+20. **A send in flight** keeps the button shown (R4-S5), also when the answer equals the checked one.
 
 ## Research
 

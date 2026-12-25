@@ -12,7 +12,7 @@ See proposal.md "Why". `ui/AnswerFrame.tsx` renders the entry's `View`, one "Sen
 
 ## Decisions
 
-Numbers are those of proposal.md "Clarifications". 1-12 were decided by the main agent on the engineer's delegation; 13-19 the same, as details, each the option easiest to undo.
+Numbers are those of proposal.md "Clarifications". 1-12 were decided by the main agent on the engineer's delegation; 13-20 the same, as details, each the option easiest to undo.
 
 | # | Decision | Rejected | Undo |
 |---|---|---|---|
@@ -29,18 +29,19 @@ Numbers are those of proposal.md "Clarifications". 1-12 were decided by the main
 | 11 | MODIFY `web-student-content` R4, R5, R8 only, with a naming sentence in R4 | restating every type's scenarios (about 1,800 delta lines) | a later wording-only change |
 | 12 | Rename tests of auto-checked types, negative asserts too | renaming only the failing ones: absence checks for "Send" would pass and test nothing | revert with the copy |
 | 13 | R4-S21 wins over any scenario that expects the button after a result | restating R3-S15, R6-S8, R7-S3, R9-S7 and the type specs | restate them |
-| 14 | With a failed re-read, the sent body and the `PUT` result are the checked pair | keeping the button until the re-read succeeds | ignore the partial result in the derivation |
+| 14 | With a failed re-read, the sent value and the `PUT` result are the checked pair, not `itemChanged` | keeping the button until the re-read succeeds | ignore the partial result in the derivation |
 | 15 | A `pending: true` take never equals the checked answer | comparing bodies only: a second photo uploading beside an attached one could look unchanged | drop the condition in `sameAnswer` |
 | 16 | No trimming or normalisation | copying the backend's normalisation, which the client cannot do; it errs towards showing the button | normalise inside `sameAnswer` |
 | 17 | One pure helper `ui/sameAnswer.ts` | an inline comparison in the frame, or a second copy beside #1103's `isUnsaved` | inline it |
 | 18 | During a send the old block and its `previousResult` line stay | removing the line at the press | hide the line while busy |
 | 19 | After a 204 the button is there and takes focus | focus on the first input | change the dialog's `fallbackFocus` |
+| 20 | A send in flight keeps the button | hiding it at the press: a send from the banner state would lose its busy button | drop the idle condition |
 
 ### Implementation notes
 
-- The checked pair is `partial` with the body kept at its send, else the stored entry (`shown`). Keep the checked answer itself in the frame, not only a boolean.
+- The checked pair is `partial` with the value kept at its send (not the body: `sameAnswer` applies `answerBody` to both sides), else the stored entry (`shown`). A partial pair counts as not `itemChanged`, whatever the older `shown.itemChanged` says. Keep the checked answer itself in the frame, not only a boolean.
 - The button is hidden only when idle: a send in flight keeps it (R4-S5), so a send from the banner state does not lose its busy button when the answer equals the checked one.
-- The restore effect (after a send) and the retry effect call one focus function: the control of the `View` that had focus if it is still there and enabled, else the button if rendered, else the result line wrapper. Nothing moves when the student focused something else. `sendButton` also serves the restart dialog's `fallbackFocus`; after a 204 the button is mounted again before the dialog's passive cleanup reads the ref.
+- The restore effect (after a send) and the retry effect call one focus function: the control of the `View` that had focus if it is still there and enabled, else the button if rendered, else the result line wrapper. The retry of the result passes no previous control (the one kept at the send is stale by then), so it goes to the button, else to the result line. Nothing moves when the student focused something else, also an input they went to while the retry was pending. `sendButton` also serves the restart dialog's `fallbackFocus`; after a 204 the button is mounted again before the dialog's passive cleanup reads the ref.
 - The result line wrapper (`tabIndex={-1}`) holds `ResultLine` only, follows the pattern of the lock line, and leaves the live region as it is.
 - `sameAnswer` has this signature and is the only comparison: `sameAnswer(entry, a, b)`.
 
@@ -49,13 +50,14 @@ Numbers are those of proposal.md "Clarifications". 1-12 were decided by the main
 The label changes; no assertion is weakened. A negative assert for "Send" names "Check" for an auto-checked type, and both names for a type with no button.
 
 - Unit (`frontend/src`): `pages/StudentLessonPage.test.tsx`; `items/dropdown`, `items/numeric`, `items/reorder`, `items/sort`, `items/test`, `items/true-false`, `items/wordBox` (their `Answer`, `StudentPage`, `Result` and `numeric/Send` tests that name the button); `items/matching` (`Marks`, `Result`, `StudentPage`); `i18n/busyLabels.test.ts` (adds `studentLesson.checking`).
+- Absence checks written as `queryByRole('button', {name: /send/i})`, which would stay green and test nothing: `items/reorder/Preview.test.tsx`, `items/sort/Preview.test.tsx`, `items/wordBox/Preview.test.tsx`, `pages/LessonPreviewPage.test.tsx`. Each names both labels.
 - E2E (`frontend/e2e`): `studentLesson`, `answerResultLayout`, `itemDropdownAnswer`, `itemMatchingAnswer`, `itemNumericAnswer`, `itemReorderAnswer`, `itemSortAnswer`, `itemTestAnswer`, `itemTrueFalseAnswer`, `itemWordBoxAnswer`, `itemReorder`, `itemSort`, `itemTrueFalse`, `itemWordBox`, `itemGapFill`, `itemLabelPictures`, `itemAudio`, `itemImage`, `itemLink`, `itemEmbed`, `itemVideo`, `studentResults` (where the line concerns an auto-checked type or a preview).
 - Unchanged: the tests of free text, voice recording and photo answer, and `studentVerdict` where it names a teacher-checked item.
 - A test that presses the button again after `correct`, or expects focus on it, changes to the new behaviour (R4-S22, R4-S26) with the same checks.
 
 ### Open pull requests
 
-- #1103 (homework): changes `ui/AnswerFrame.tsx` and adds `AnswerFrame.test.tsx`, and has a private `isUnsaved` with the same comparison. Whoever merges second drops the duplicate and uses `sameAnswer`. It labels its button "Save"; hiding after a right answer applies to its homework page too (PR block "Decisions to check").
+- #1103 (homework): changes `ui/AnswerFrame.tsx` and adds `AnswerFrame.test.tsx`, and has a private `isUnsaved` with the same comparison. Whoever merges second drops the duplicate and uses `sameAnswer`. It labels its button "Save"; hiding after a right answer applies to its homework page too (PR block "Decisions to check"). A homework item given back for a redo with a `correct` answer would have no "Save", so whichever PR merges second must decide it there.
 - #1098 (picture labels): an auto-checked type, so its tests and spec need "Check"; whoever merges second renames.
 - #1091, #1095, #1097: textual conflicts in `en.json` and `ru.json` at most.
 
@@ -151,6 +153,7 @@ valid for this change only; on a conflict `design-code.md` wins
 4. Crop: busy "Checking…".
 5. Crop: the focus ring on the result line after a keyboard check.
 6. Crop "before": today's right result with "Send", and today's edited answer over "Not correct": the look changes.
+7. Crop: a partial `correct` (stubbed `PUT` 200 and a failed re-read): the result word, the "could not be loaded" text, "Try again", no submit button.
 
 ## Risks / Trade-offs
 

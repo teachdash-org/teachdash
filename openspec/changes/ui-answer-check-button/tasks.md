@@ -9,16 +9,16 @@ Run rules for every task that runs tests: every Vitest run sets `VITEST_MAX_WORK
 - [ ] 1.1 New `ui/sameAnswer.ts`: `sameAnswer(entry, a, b)` compares the JSON of `answerBody(value)`, default `{answer: value}`, `undefined` read as `null`, no trimming; a value with `pending: true` equals nothing (decisions 15, 16). Unit test `ui/sameAnswer.test.ts`: equal and different values, a trailing space, `answerBody`, `undefined` against `null`, a pending take.
 - [ ] 1.2 `items/registry.ts`: `teacherChecked?: true` on `EntryCommon`; set it in the free-text, voice-recording and photo-answer entries only.
 - [ ] 1.3 `en.json`, `ru.json`: `studentLesson.check`, `checking`, `previousResult` (design.md "Copy"); `ui/AnswerFrame.tsx` takes the label and busy label by the flag; `i18n/busyLabels.test.ts` lists `studentLesson.checking`. A test for web-student-content/R4-S1 covers both labels.
-- [ ] 1.4 Rename in the unit tests named in design.md "Existing tests that change", the negative asserts (`queryByRole('button', {name: 'Send'})` `toBeNull`) included.
+- [ ] 1.4 Rename in the unit tests named in design.md "Existing tests that change", the negative asserts (`queryByRole('button', {name: 'Send'})` and `{name: /send/i}` `toBeNull`) included.
 - [ ] 1.5 Rename in the e2e tests named there, the preview absence checks included. Each absence check names the label that could appear; for a type with no button, both.
 - [ ] 1.6 Run lint, format check, the full unit tests under the unit lock, build and targeted Playwright of the changed e2e specs.
 
 ## 2. The right answer (design.md decisions 3 to 8, 10, 13, 14, 18, 19)
 
-- [ ] 2.1 `ui/AnswerFrame.tsx`: the checked pair (stored entry, or the sent body with the partial result), the derived right state, no button and no actions wrapper when right and idle with no banner or unit errors, and the early return in `submit()`. Keep the edits small (#1103).
+- [ ] 2.1 `ui/AnswerFrame.tsx`: the checked pair (stored entry, or the sent value with the partial result, not `itemChanged`), the derived right state, no button and no actions wrapper when right and idle with no banner or unit errors, and the early return in `submit()`. Keep the edits small (#1103).
 - [ ] 2.2 `ui/AnswerFrame.tsx` and its CSS: the `previousResult` line first in the result block when the current answer differs from the checked one and `itemChanged` is not true; the focusable wrapper of the result line; one focus function for the send and retry effects.
 - [ ] 2.3 Playwright, new `e2e/answerButton.spec.ts`: web-student-content/R4-S21, R4-S22, R4-S23, R4-S24, R4-S25, R4-S26, R4-S27, R4-S28 and R5-S11; answer and upload responses may be stubbed.
-- [ ] 2.4 Extend the existing tests of the changed scenarios: R4-S9 (both runs), R4-S15 and R4-S19 (the right-answer run), R5-S1, R5-S6, R8-S1 and R8-S4 (an item answered right).
+- [ ] 2.4 Extend the existing tests of the changed scenarios: R4-S9 (its three runs), R4-S15 and R4-S19 (the right-answer run), R5-S1, R5-S6, R8-S1 and R8-S4 (an item answered right).
 - [ ] 2.5 Run lint, format check, the full unit tests under the unit lock, build, targeted Playwright of `answerButton.spec.ts`, `studentLesson.spec.ts`, `answerResultLayout.spec.ts`, `studentVerdict.spec.ts`, the `*Answer.spec.ts` files, `itemPhotoAnswer.spec.ts` and `itemVoiceRecording.spec.ts`, and `scripts/check-scenario-coverage.sh`.
 
 ## 3. After the last slice

@@ -2,7 +2,7 @@
 
 ### Requirement: R4 The answer frame sends an answer and keeps it
 
-An item with an `AnswerResult` SHALL be a form of its controlled `View` and a submit button: "Check", or "Send" for a teacher-checked type; none after a right answer (R4-S21). In any capability, "Send" and "Sending…" of an auto-checked type mean "Check" and "Checking…", and R4-S21 wins over a button expected after a result. Stored answers fill it. It `PUT`s `answerBody(value)`, by default `{answer: value}`, then re-reads. Errors show at units or banners; `check(value, content)` may stop it.
+An item with an `AnswerResult` SHALL be a form of its controlled `View` and a submit button: "Check", or "Send" for a teacher-checked type; none after a right answer (R4-S21). In any capability, "Send"/"Sending…" of an auto-checked type mean "Check"/"Checking…", and R4-S21 wins over a button expected after a result. Stored answers fill it. It `PUT`s `answerBody(value)`, re-reading after a 200. Errors show at units (`answer[i]`, `mediaIds[i]`) or banners; `check(value, content)` may stop it.
 
 #### Scenario: web-student-content/R4-S1 An answerable item has a form with one Send button
 - **GIVEN** a lesson holding a gap-fill item (an entry with `AnswerResult`), a theory item and an unregistered item
@@ -59,11 +59,11 @@ An item with an `AnswerResult` SHALL be a form of its controlled `View` and a su
 - **AND** while it is held the result block of the last stored answer stays under the `View`; when the re-read returns, the result, marks and right answers are replaced together
 
 #### Scenario: web-student-content/R4-S9 The re-read fails after a 200
-- **GIVEN** a `PUT` answering 200 `{result: "correct"}`, in a second run `wrong`, and the re-read `GET .../answers` failing with a server error
-- **WHEN** the student presses "Check"
+- **GIVEN** a `PUT` answering 200 `{result: "correct"}`, in a second run `wrong`, in a third `correct` to an answer sent by Enter in "Gap 2", and the re-read `GET .../answers` failing with a server error
+- **WHEN** the student sends, with "Check" in the first two runs
 - **THEN** the item result of the `PUT` ("Correct", or "Not correct") is shown alone, and under it the text "Your answer was sent, but the details of the result could not be loaded." (Russian «Ответ отправлен, но подробности результата не удалось загрузить.») with a secondary "Try again"
-- **AND** the body that was sent and the result of the `PUT` are the checked answer of R4-S21: in the first run no submit button is shown and focus goes as R4-S26 says; in the second "Check" is shown, idle
-- **AND** while the retry is pending "Try again" keeps its label, is `aria-disabled="true"`, a press sends no second request and focus stays on it; a successful retry replaces the block with the stored result, marks and right answers and moves focus to the result line in the first run and to "Check" in the second, never to `<body>`; a failed retry keeps the text and focus on "Try again"; a retry answering 404 shows the not-available state of R3-S9, with focus on the h1
+- **AND** the value that was sent and the result of the `PUT` are the checked answer of R4-S21, and such a partial result counts as not `itemChanged`: in the first and third runs no submit button is shown and focus goes as R4-S26 says; in the second "Check" is shown, idle
+- **AND** while the retry is pending "Try again" keeps its label, is `aria-disabled="true"`, a press sends no second request and focus stays on it; a successful retry replaces the block with the stored result, marks and right answers and moves focus to the result line in the first and third runs (in the third not back to "Gap 2") and to "Check" in the second, never to `<body>`; a failed retry keeps the text and focus on "Try again"; a retry answering 404 shows the not-available state of R3-S9, with focus on the h1
 
 #### Scenario: web-student-content/R4-S10 A 400 at a gap is shown at that gap
 - **GIVEN** a gap-fill item of three gaps and a `PUT` answering 400 `VALIDATION_FAILED` with `errors` `[{"field": "answer[1]", "code": "TOO_LONG"}, {"field": "answer[2]", "code": "INVALID_FORMAT"}]`, and in a second run at 360 CSS px with a text long enough that "Gap 2" is above the window when the student sends
@@ -146,7 +146,7 @@ An item with an `AnswerResult` SHALL be a form of its controlled `View` and a su
 - **GIVEN** a gap-fill item, in one run sent and re-read with the result `correct`, in a second run loaded with a stored `correct` answer, both with `itemChanged` false
 - **WHEN** the result is shown with the inputs holding the checked answer
 - **THEN** no submit button is rendered: not a disabled one, no reserved space and no empty wrapper, so the result line starts `--space-block` below the end of the `View`; "Answer again" is shown as R8 says
-- **AND** an answer is right while the stored result is `correct`, the item is not `itemChanged`, no banner and no unit errors are shown, no take is pending (R4-S28) and the body of the current answer equals the body of the checked one; a send in flight keeps the button (R4-S5)
+- **AND** an answer is right while the stored result is `correct`, the item is not `itemChanged`, the frame holds no banner and no unit errors, no take is pending (R4-S28) and the body of the current answer equals the body of the checked one; a send in flight keeps the button (R4-S5)
 
 #### Scenario: web-student-content/R4-S22 Editing brings the button back and restoring the answer hides it
 - **GIVEN** the item of R4-S21 with the checked answer "go"
@@ -184,7 +184,7 @@ An item with an `AnswerResult` SHALL be a form of its controlled `View` and a su
 
 #### Scenario: web-student-content/R4-S28 A pending take brings "Send" back
 - **GIVEN** a photo answer item and a voice recording item, each with a stored answer the teacher marked `correct`, so with no "Send"
-- **WHEN** the student adds a second photo that is still uploading beside the attached one, and in a second run presses "Record again", confirms and records a take that is not attached yet
+- **WHEN** the student adds a second photo that is still uploading beside the attached one, and in a second run presses "Record" (a stored answer offers "Record") and records a take that is not attached yet
 - **THEN** "Send" of that item is shown: a take that is not attached never equals the checked answer
 - **AND** when the pending photo is removed, so the photos are the checked ones again, "Send" is not rendered
 
@@ -256,9 +256,9 @@ An answered item SHALL show its result once as an icon and a word (correct, wron
 - **AND** the two inputs still hold "cat" and "dog"
 
 #### Scenario: web-student-content/R5-S11 The previous-answer line for every kind of result
-- **GIVEN** in turn: a right answer (R4-S21); a partial result with a failed re-read (R4-S9); a free-text answer waiting for the teacher with a comment; and an entry with `itemChanged` true
+- **GIVEN** in turn: a right answer (R4-S21); a partial `correct` result with a failed re-read (R4-S9); a free-text answer waiting for the teacher with a comment; and an entry with `itemChanged` true
 - **WHEN** the student edits the answer
-- **THEN** in the first three the line of R5-S6 is first in the result block, above the result line, and the rest of the block is unchanged; in the first the button is back (R4-S22)
+- **THEN** in the first three the line of R5-S6 is first in the result block, above the result line, and the rest of the block is unchanged; in the first two "Check" is back (R4-S22), and restoring the answer removes the line and hides it again
 - **AND** with `itemChanged` true only the note of R5-S5 is shown, with no previous-answer line
 
 ### Requirement: R8 A student starts one item again, and an item in sent homework is read-only
