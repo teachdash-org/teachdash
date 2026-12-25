@@ -1,7 +1,7 @@
 # web-vocabulary Specification
 
 ## Purpose
-The student's dictionary in the web client: the words grouped by lesson with search and paging, adding, editing and deleting them, practising them by choosing the translation or typing the word, and what is learned; and the teacher's page of a student's dictionary: reading it, and adding, editing and deleting the student's words. In English and Russian, on desktop and phones, and by keyboard.
+The student's dictionary in the web client: the words grouped by lesson with search and paging, adding, importing a pasted list, editing and deleting them, practising them by choosing the translation or typing the word, and what is learned; and the teacher's page of a student's dictionary: reading it, and adding, importing, editing and deleting the student's words. In English and Russian, on desktop and phones, and by keyboard.
 
 ## Requirements
 
@@ -228,7 +228,7 @@ Each entry, also a teacher-added one, SHALL have "Edit" and "Delete". Edit is a 
 #### Scenario: web-vocabulary/R3-S1 The row buttons name their word and work by keyboard
 - **GIVEN** a suitable course and 21 entries with "apple" and "Ёлка" on page 1, with the UI in `en`, and in a second run in `ru`
 - **WHEN** the student moves through the page with Tab
-- **THEN** the order is "Practise", "Add word", the search field, the top pager, then "Edit" and "Delete" of each row in list order, then the bottom pager
+- **THEN** the order is "Practise", "Import", "Add word", the search field, the top pager, then "Edit" and "Delete" of each row in list order, then the bottom pager
 - **AND** the row buttons have the visible words "Edit" and "Delete" and the names "Edit: apple" and "Delete: apple" (Russian «Изменить: apple», «Удалить: apple»), with the `pencil` and `trash` icons, and no danger colour
 
 #### Scenario: web-vocabulary/R3-S2 The edit dialog shows what can and cannot change
@@ -752,7 +752,7 @@ The page of R4 SHALL offer "Add word" with the dialog and checks of R2, over the
 #### Scenario: web-vocabulary/R5-S1 The controls by keyboard
 - **GIVEN** a suitable course and 21 entries with "apple" on page 1, at 64rem and wider
 - **WHEN** the teacher moves through the page with Tab
-- **THEN** the order is "Back: Students", "Add word", the search field, the top pager, "Edit" and "Delete" of each row in list order, then the bottom pager
+- **THEN** the order is "Back: Students", "Import", "Add word", the search field, the top pager, "Edit" and "Delete" of each row in list order, then the bottom pager
 - **AND** the row buttons are named "Edit: apple" and "Delete: apple", with the `pencil` and `trash` icons and no danger colour
 
 #### Scenario: web-vocabulary/R5-S2 Without a suitable course the button is disabled with a hint
@@ -905,3 +905,189 @@ The page of R4 SHALL offer "Add word" with the dialog and checks of R2, over the
 - **GIVEN** (Playwright against the real backend) a teacher and their student with native language `en` with an assigned course with target language `ru` and an empty dictionary
 - **WHEN** the teacher opens "Dictionary" from the students page, adds "Ёлка" / "fir tree", edits the translation to "spruce", reloads, and deletes the word
 - **THEN** after each step the list shows what was done, with the badge "Added by you", then "spruce" also after the reload, then the empty text
+
+### Requirement: R10 A student imports words from a pasted list
+
+The student's dictionary page SHALL offer "Import", a dialog that sends a course and the pasted text unchanged to `POST /api/student/vocabulary/import`. The browser SHALL NOT parse a line: it only counts non-blank lines and UTF-16 units, and blocks a blank text, more than 300 such lines or 60,000 units. The answer SHALL be shown as counts, the rejected lines staying in the dialog with their numbers and reasons. A failed request SHALL keep the text.
+
+#### Scenario: web-vocabulary/R10-S1 The Import button follows Add word
+- **GIVEN** a student with native language `ru` whose courses are, in separate runs: one suitable; none; one with no target language; one with target `ru`; a held read; a failed read
+- **WHEN** the dictionary page is shown
+- **THEN** a quiet button "Import" with the `plus` icon stands after "Practise" and before "Add word", enabled only with a suitable course
+- **AND** in the three runs with no suitable course "Import" and "Add word" are natively disabled and both described by the one hint of R2-S1, which is shown once
+- **AND** while the read is held or after it failed both are disabled with no hint
+
+#### Scenario: web-vocabulary/R10-S2 The dialog's content, order and first focus
+- **GIVEN** a student with native language `ru` with, in separate runs: one suitable course with target `en`; two suitable courses; a course whose target language the client has no example word for; and a success message shown on the page
+- **WHEN** the student presses "Import", and in the second run chooses a course
+- **THEN** the dialog "Import words" has, in this order, "Course", the pair line, a 10-row text area "Words" with `spellcheck="false"`, the hint, the counter "Lines: 0 of 300. Characters: 0 of 60,000.", "Cancel" and "Import", with focus on "Course", and the page's success message is gone
+- **AND** the only course is preselected, and with two "Choose a course…" is chosen, with no pair line and no example until one is chosen
+- **AND** the pair line reads "English – Russian" and the hint "One word per line: word — translation, with a dash that has a space on each side, or a tab.", followed by the example "apple — яблоко" with `lang="en"` on "apple" and `lang="ru"` on "яблоко"
+- **AND** with the unknown target language there is the hint and no example
+
+#### Scenario: web-vocabulary/R10-S3 The counter counts as the backend does
+- **GIVEN** the open dialog
+- **WHEN** the student enters, in separate runs: a text of spaces, tabs and blank lines only; "apple - яблоко", a blank line and a line of U+00A0; a text pasted with CRLF breaks; a line holding only U+0085 and a line holding only U+FEFF; a line with one emoji
+- **THEN** the counter counts only lines with a character that is not Unicode White_Space (U+0085 is white space, U+FEFF is not) and all UTF-16 units of the field, breaks included, an emoji as 2
+- **AND** a CRLF text counts as the same text with LF breaks, and "Import" is disabled for the blank text only
+
+#### Scenario: web-vocabulary/R10-S4 Over a limit the counter is an error and Import is disabled
+- **GIVEN** the open dialog
+- **WHEN** the student enters 300 non-blank lines and then 301, and in a second run 60,000 characters and then 60,001, and then more, then removes the excess and then goes over again
+- **THEN** at 300 lines and at 60,000 characters "Import" is enabled and the counter is a muted line
+- **AND** at 301 or 60,001 the counter is the field's error, with the same figures and "Import fewer lines at once.", the text area has `aria-invalid="true"` and is described by it, and "Import" is disabled
+- **AND** the dialog's over-limit status region, separate from the banner's, gets that text once, when the limit is crossed, and not again while the text stays over it
+- **AND** back within the limits the error is gone, "Import" is enabled and that region is emptied, so the second crossing gets the text again
+
+#### Scenario: web-vocabulary/R10-S5 The text is sent as pasted and once
+- **GIVEN** the dialog with a text that has leading and trailing spaces, tabs, blank lines and lines with and without a dash, and the response held
+- **WHEN** the student presses "Import" twice and Escape
+- **THEN** exactly one `POST /api/student/vocabulary/import` is sent with exactly `courseId` and `text`, `text` equal to the field's value, unchanged
+- **AND** "Import" reads "Importing…", disabled with `aria-busy="true"`, "Course", the text area, "Cancel" and the close button are disabled, and the dialog stays open
+
+#### Scenario: web-vocabulary/R10-S6 Nothing rejected closes the dialog and shows page 1
+- **GIVEN** the page on `?q=a&page=2`, and the dialog with two good lines
+- **WHEN** the answer is 200 with 2 added, nothing skipped and nothing rejected
+- **THEN** the dialog closes, focus is on "Import" and a status message reads "2 words added. You can find the new words under “Other words”."
+- **AND** the URL is replaced with `?q=a`, one list request is sent with `q=a` and `page=0`, no "Page 1 of" text is announced, and the message is still shown after it answers
+
+#### Scenario: web-vocabulary/R10-S7 Zero counts and plural forms
+- **GIVEN** the UI in `en` and in `ru`, and answers with (added, skipped, rejected) counts (0, 3, 0), (1, 0, 1), (0, 2, 2), (5, 1, 5) and (21, 0, 21), one per run
+- **WHEN** the answer arrives
+- **THEN** (0, 3, 0) closes the dialog with the page message "0 words added, 3 already in your dictionary." (Russian «Добавлено 0 слов, 3 уже в словаре.») and no "Other words" sentence
+- **AND** the other runs show in the dialog, in `en`: "1 word added, 1 line not imported.", "0 words added, 2 already in your dictionary, 2 lines not imported.", "5 words added, 1 already in your dictionary, 5 lines not imported." and "21 words added, 21 lines not imported."
+- **AND** in `ru`: «Добавлено 1 слово, 1 строка не импортирована.», «Добавлено 0 слов, 2 уже в словаре, 2 строки не импортированы.», «Добавлено 5 слов, 1 уже в словаре, 5 строк не импортировано.» and «Добавлено 21 слово, 21 строка не импортирована.»
+
+#### Scenario: web-vocabulary/R10-S8 A partial result keeps only the rejected lines
+- **GIVEN** the text "apple - яблоко", a blank line, "pear -груша", a blank line, "plum - слива", "  fig - "
+- **WHEN** the answer is 200 with 2 added and lines 3 and 6 rejected
+- **THEN** the dialog stays, a neutral status banner above the text area reads "2 words added, 2 lines not imported.", and the text area holds exactly "pear -груша" and "  fig - " with `aria-invalid="true"`
+- **AND** under the counter a list has one item per rejected line, in order, each one string of number, reason and quoted line: "Line 3: … “pear -груша”" and "Line 6: … “  fig - ”"
+- **AND** focus is on the text area, which is described by the banner and the list, the list of words is read again for the same view, and the page shows no message
+
+#### Scenario: web-vocabulary/R10-S9 Each reason is said in plain words
+- **GIVEN** answers that reject lines as (`field`, `code`): (`line`, `INVALID_FORMAT`), (`text`, `REQUIRED`), (`translation`, `REQUIRED`), (`text`, `TOO_LONG`), (`translation`, `TOO_LONG`) and (`translation`, `SOMETHING_NEW`), in `en` and in `ru`
+- **WHEN** the result is shown
+- **THEN** the reasons read, in order: "No tab and no dash with spaces around it.", "The word is missing.", "The translation is missing.", "The word is longer than 200 characters.", "The translation is longer than 500 characters." and "This line could not be imported."
+- **AND** in `ru`: «Нет табуляции или тире с пробелами вокруг.», «Нет слова.», «Нет перевода.», «Слово длиннее 200 символов.», «Перевод длиннее 500 символов.» and «Эту строку не удалось импортировать.»
+
+#### Scenario: web-vocabulary/R10-S10 Fixing the lines and importing again
+- **GIVEN** a first import that added 2, skipped 1 and rejected 2 lines
+- **WHEN** the student edits the lines and presses "Import", the answer adds 1 and rejects the second of the two lines, and after one more fix the answer adds 1, skips 1 and rejects nothing
+- **THEN** while the text is edited the banner and the list stay, and each submit removes them
+- **AND** each request sends the text of the field, and the second result numbers its rejected line "Line 2", as in the text just sent
+- **AND** then the dialog closes and the page message reads "4 words added, 2 already in your dictionary. You can find the new words under “Other words”."
+
+#### Scenario: web-vocabulary/R10-S11 Closing after a partial result
+- **GIVEN** a partial result
+- **WHEN** the student presses Escape, "Cancel" or the close button, in separate runs
+- **THEN** the dialog closes with no question and no request, focus is on "Import" and the page shows the words as read after the import and no message
+- **AND** a reopened dialog has an empty text area, a zero counter, no banner and no list
+
+#### Scenario: web-vocabulary/R10-S12 The course gives no translation
+- **GIVEN** the filled dialog, and courses read again with, in separate runs: the chosen course still suitable, only another suitable course, no suitable course, and a failure
+- **WHEN** the backend answers 409 `TRANSLATION_NOT_APPLICABLE`
+- **THEN** the courses are read again, the dialog and the text stay and an alert above the buttons reads "Nothing was added. Words cannot be added for this course. It needs a target language other than the native language."
+- **AND** a course still offered stays chosen with focus on "Import", and one no longer offered is cleared with focus on "Course"
+- **AND** with no suitable course "Import" is removed, focus is on "Cancel", and "Cancel" closes the dialog with focus on the search field
+- **AND** when the read fails the courses and the choice are as before, no second alert is shown and focus is on "Import"
+
+#### Scenario: web-vocabulary/R10-S13 The words would take the dictionary over its limit
+- **GIVEN** the filled dialog
+- **WHEN** the backend answers 409 `VOCABULARY_LIMIT_REACHED`
+- **THEN** an alert above the buttons reads "Nothing was added: these words would take the dictionary over its limit. Import fewer lines or delete words.", the text and the choice stay, focus is on "Import" and no course read is sent
+
+#### Scenario: web-vocabulary/R10-S14 A refused field is marked by its code
+- **GIVEN** the filled dialog, in separate runs: a 400 on `text` with `TOO_LONG`, with `INVALID_FORMAT` and with `REQUIRED`; and two suitable courses with none chosen and a 400 on `courseId` with `REQUIRED`
+- **WHEN** the student presses "Import"
+- **THEN** in the last run the request has no `courseId`, and "Course" shows "Choose a course." and has focus
+- **AND** `TOO_LONG` shows the counter with "Import fewer lines at once." as the field's error, and the other two codes show under the text area "This value is not valid. Check it." and "Fill this in.", each with focus on the text area
+- **AND** after `TOO_LONG` "Import" stays enabled, and editing the text brings back the muted counter unless the browser's own count is over a limit, as in R10-S4
+- **AND** the field has `aria-invalid="true"` with the message as its description, there is no form-level alert, the text stays, and editing the field removes its error
+
+#### Scenario: web-vocabulary/R10-S15 The course is no longer available
+- **GIVEN** the filled dialog, and courses read again with, in separate runs: another suitable course, no suitable course, and a failure
+- **WHEN** the backend answers 404
+- **THEN** the courses are read again, the text stays, the course choice is cleared and an alert reads "This course is no longer available."
+- **AND** with another course the select offers it and "Course" has focus
+- **AND** with no suitable course "Import" is removed, focus is on "Cancel", and "Cancel" closes the dialog with focus on the search field
+- **AND** when the read fails the select offers the courses as before and focus is on "Course"
+
+#### Scenario: web-vocabulary/R10-S16 A failed request offers Try again
+- **GIVEN** the filled dialog, in separate runs: a network error, a 500, a 403 `CSRF_INVALID` and a 200 that is not a report
+- **WHEN** the student presses "Import"
+- **THEN** the translated error alert of the failure (generic for the network error and the bad 200, the server error text for the others) stands above the buttons, the text and the choice stay and focus is on the primary button
+- **AND** after the network error and the 500 that button reads "Try again", also after the text is edited, and pressing it sends the request again, reading "Importing…" meanwhile
+- **AND** after the 403 and the bad 200 it reads "Import"
+- **AND** no list read follows any of these failures
+- **AND** after the bad 200, pressing "Import" again sends the request again, and its valid report reads the list
+
+#### Scenario: web-vocabulary/R10-S17 The list is slow or fails to load after an import
+- **GIVEN** an import with nothing rejected, over a list with rows on page 1, over page 2 and over an empty dictionary, and a partial one over a list with rows, with the list request that follows held
+- **WHEN** the 200 arrives, and the held request then fails
+- **THEN** while it is held the success message or the dialog's result is shown, rows already there stay, and with no row "Loading…" is shown and no empty text
+- **AND** after the failure the alert "Your dictionary could not be loaded." with "Try again" is shown, with the rows where the view did not change, no empty text and no "Loading…"
+- **AND** the message and the dialog's result stay
+
+#### Scenario: web-vocabulary/R10-S18 An idle dialog is dismissed without a question
+- **GIVEN** the dialog with typed text, with no request sent, and in a second run after a failed request
+- **WHEN** the student presses Escape, "Cancel" or the close button, in separate runs
+- **THEN** the dialog closes with no "Discard changes?" question and no further request, focus is on "Import", and a reopened dialog is empty and its primary reads "Import"
+
+#### Scenario: web-vocabulary/R10-S19 The import reads in Russian
+- **GIVEN** the UI language is `ru`, a suitable course with target `en` and a student with native language `ru`
+- **WHEN** the student opens the dialog, enters "apple - яблоко", then goes over the limit, comes back, gets a network error, then 409 `TRANSLATION_NOT_APPLICABLE` with the course still suitable, then 409 `VOCABULARY_LIMIT_REACHED`, and then a success
+- **THEN** the page button reads «Импортировать», the dialog «Импорт слов», «Курс», «Английский – Русский», «Слова», «По одному слову в строке: слово — перевод. Тире с пробелами вокруг или табуляция.», «Отмена» and «Импортировать», and the counter «Строк: 1 из 300. Символов: 14 из 60 000.»
+- **AND** over the limit the error ends «Импортируйте меньше строк за раз.», the busy button reads «Импорт…», and after the network error «Повторить попытку»
+- **AND** the 409 pair alert reads «Ничего не добавлено. Для этого курса нельзя добавлять слова: изучаемый язык должен отличаться от родного.»
+- **AND** the limit alert reads «Ничего не добавлено: с этими словами словарь превысил бы лимит. Импортируйте меньше строк или удалите слова.» and the success message «Добавлено 1 слово. Ищите в разделе «Другие слова».»
+
+### Requirement: R11 A teacher imports words, on any screen and by keyboard
+
+The teacher's page of a student's dictionary SHALL offer the import of R10 over the student's teacher endpoint and courses, with texts that name the student. "Import" SHALL be disabled when "Add word" is, and a student that is not the teacher's SHALL get the not-found page. Below 64rem the import dialog SHALL fill the screen. The dialog SHALL be labelled and described, announce its results and work by keyboard.
+
+#### Scenario: web-vocabulary/R11-S1 The teacher's Import button follows Add word
+- **GIVEN** a teacher's page of a student, in separate runs: with a suitable course; with no course; of a deactivated student with courses; with the courses read held; with it failed
+- **WHEN** the page is shown
+- **THEN** "Import" stands before "Add word", enabled only in the first run
+- **AND** with no course both are described by the one teacher hint of R5-S2, and for the deactivated student by the one hint of R5-S5, each shown once
+
+#### Scenario: web-vocabulary/R11-S2 A teacher imports words for a student
+- **GIVEN** "Anna Smith" with native language `ru` and a course with target `en`, in the UI `en` and in a second run `ru`
+- **WHEN** the teacher opens "Import", pastes two good lines and presses "Import", and 2 words are added, none skipped
+- **THEN** the courses offered are those of the student's courses read, the pair line reads "English – Russian" and the example is as in R10-S2
+- **AND** one `POST /api/teacher/students/{studentId}/vocabulary/import` is sent with exactly `courseId` and `text`, the dialog closes, focus is on "Import" and the list is read again
+- **AND** the message reads "2 words added to Anna Smith's dictionary. You can find the new words under “Other words”." (Russian «Словарь ученика: Анна Иванова. Добавлено 2 слова. Ищите в разделе «Другие слова».» for that student)
+
+#### Scenario: web-vocabulary/R11-S3 The teacher's partial result and limit
+- **GIVEN** the teacher's filled dialog for "Anna Smith", in `en` and `ru`
+- **WHEN** the answer adds 1, skips 1 and rejects 1 line, and the next one is 409 `VOCABULARY_LIMIT_REACHED`
+- **THEN** the banner reads "1 word added to Anna Smith's dictionary, 1 already there, 1 line not imported." (Russian «Словарь ученика: Анна Иванова. Добавлено 1 слово, 1 уже в словаре, 1 строка не импортирована.» for that student)
+- **AND** then the alert reads "Nothing was added: these words would take the student's dictionary over its limit. Import fewer lines or delete words." (Russian «Ничего не добавлено: с этими словами словарь ученика превысил бы лимит. Импортируйте меньше строк или удалите слова.»)
+
+#### Scenario: web-vocabulary/R11-S4 A refusal reads the student and the courses again
+- **GIVEN** the teacher's filled dialog, in separate runs: a 404 and a re-read with an active student and another course; a 404 and a re-read with a deactivated student; a 409 `TRANSLATION_NOT_APPLICABLE` and a re-read with a deactivated student
+- **WHEN** the refusal arrives
+- **THEN** the student and the courses are read again and the text stays
+- **AND** in the first run the choice is cleared with "This course is no longer available." and focus on "Course"
+- **AND** in the others the dialog's alert reads "This student's account is deactivated, so words cannot be added.", "Import" is removed, focus is on "Cancel", closing focuses the search field, and the page shows the disabled "Import" with that hint
+
+#### Scenario: web-vocabulary/R11-S5 An import that finds the student gone
+- **GIVEN** the teacher's filled dialog, and the student removed elsewhere
+- **WHEN** the import answers 404 and the re-read answers 404
+- **THEN** the dialog is gone and the standard not-found page is shown with focus on its h1
+
+#### Scenario: web-vocabulary/R11-S6 The dialog fills a phone screen
+- **GIVEN** both dictionary pages in `en` and `ru`, an answer that rejects 30 lines, one of them 500 characters with no space
+- **WHEN** the page, the filled dialog and then its partial result are shown 360 CSS px wide, and the dialog again at 1280 CSS px
+- **THEN** the header buttons wrap where they do not fit one row, none leaving the screen, and at 360 the dialog fills the width and height of the screen, scrolls inside itself, and "Cancel" and "Import" are stacked, full width and reachable
+- **AND** the long line wraps in the text area and in the list, nothing is truncated and there is no horizontal scroll
+- **AND** at 1280 the dialog is centred at the width of the other dialogs, and at 360 the add dialog is not full screen
+
+#### Scenario: web-vocabulary/R11-S7 The dialog is named, announced and used by keyboard
+- **GIVEN** a dictionary page at 1280, and two answers in turn with the same counts and one rejected line
+- **WHEN** the person opens "Import" with Enter, moves with Tab and Shift+Tab while the text area is empty, types a line, moves with Tab again, presses Enter in the text area, and imports twice by keyboard
+- **THEN** the dialog is named "Import words", and the text area is named "Words" and described by the hint and the counter
+- **AND** Shift+Tab from "Course" reaches the close button; with the text area empty Tab goes from "Course" to the text area and ends on "Cancel", and with a line in it Tab goes from "Course" to the text area, "Cancel" and "Import"
+- **AND** Enter in the text area adds a line and sends nothing
+- **AND** the banner's status region is in the dialog before the first answer, is empty while each request runs and gets the counts of each answer, also when they repeat
