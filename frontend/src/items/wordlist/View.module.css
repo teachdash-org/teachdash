@@ -66,9 +66,22 @@
   grid-area: 1 / 1;
 }
 
-/* The quiet button's label starts on the text's edge. */
+/* The quiet button starts near its column's edge, as a badge does. Its baseline is the label's,
+   not the icon's, so "Add" stands on the line of the word. */
 .action button {
+  flex-wrap: wrap;
+  align-content: center;
+  align-items: baseline;
   margin-inline-start: calc(-1 * var(--space-inline));
+}
+
+.action button > svg {
+  align-self: center;
+}
+
+/* The label stays by the icon; the width kept for "Adding…" follows it. */
+.action button > span {
+  justify-items: start;
 }
 
 .reserve {
@@ -103,10 +116,5 @@
 
   .action {
     align-self: baseline;
-    justify-items: end;
-  }
-
-  .action button {
-    margin-inline-start: 0;
   }
 }

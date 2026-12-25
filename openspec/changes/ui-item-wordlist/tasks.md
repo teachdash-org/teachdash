@@ -24,7 +24,7 @@ Frontend only: one pass, no test review stop. Each scenario gets one Vitest or P
 
 ## 4. Checks of the whole change
 
-- [ ] 4.1 Targeted Playwright on the 3 projects for `itemWordlist`, `itemWordBox`, `itemSort`, `itemReorder`, `typeCatalogueFit`, `items`; lint, build and `scripts/check-scenario-coverage.sh`
+- [x] 4.1 Targeted Playwright on the 3 projects for `itemWordlist`, `itemWordBox`, `itemSort`, `itemReorder`, `typeCatalogueFit`, `items`; lint, build and `scripts/check-scenario-coverage.sh`
 - [ ] 4.2 Shots of the shot list, the PR "Live check" block, and the `design-code.md` text of `design.md` in the PR block "Decisions to check"
 
 ## Workflow follow-up
