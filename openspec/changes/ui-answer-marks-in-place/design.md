@@ -91,7 +91,7 @@ Also changed, found during the implementation:
 | `items/test/Answer.test.tsx`, `items/true-false/Answer.test.tsx` | the item result line helper | it left out rows by `closest('ol')`; it now leaves out the mark's hidden word by its `lang` | the same fact: the visible result word |
 | `e2e/itemNumericAnswer.spec.ts`, `e2e/itemTestAnswer.spec.ts`, `e2e/itemTrueFalseAnswer.spec.ts` | the `openLesson` helper for a right answer | it waited for `form ol`, now for a described field or a mark icon | it is the wait for the loaded result, not a checked fact |
 
-The teacher's row facts that the student page no longer shows (row texts, weight, spacing, colours, wrapping) are asserted on the teacher's results page in the same tests: numeric R6-S1, S2, S3 and S8, test and true / false R6-S1, S2 and S3. In test and true / false R6-S8 the rows are measured there at 360 px, the width the scenario gives for the teacher; the student page at 360 and 320 px is checked for the marks and fit.
+The teacher's row facts that the student page no longer shows (row texts, weight, spacing, colours, wrapping) are asserted on the teacher's results page in the same tests: numeric R6-S1, S2, S3 and S8, test and true / false R6-S1, S2 and S3. The same holds for the other three types: "Gap n" in weight 600 and the muted right-answer line of a row (gap fill), the long sent option (dropdown), and the label and the sent word of a row (word box) are asserted on the teacher's results page too. In test and true / false R6-S8 the rows are measured there at 360 px, the width the scenario gives for the teacher; the student page at 360 and 320 px is checked for the marks and fit.
 
 The busy and held tests, web-item-test/R5-S4 and web-item-true-false/R5-S6, keep their earlier assertions and gain the mark's (decision 18). In web-item-test/R5-S10 the spacing above "Clear choice" is measured from the right-answer line when it is shown.
 
@@ -118,6 +118,7 @@ No new column or container. The rows block under the result line is gone, so the
 
 - Gap fill and dropdown: `field icon Right answer: X` in the text flow. The icon stays on the field's line (the field's largest width leaves room for it); the right answer wraps anywhere.
 - Word box: the same after the gap button.
+- An inline right answer is followed by an extra `--space-inline` when the text after its unit starts with whitespace, so its end is visible; before punctuation or at the end of the paragraph there is none. The right-answer line under a block control has none.
 - Numeric: `input unit icon` on the field's line; the right-answer line below, inset like a unit message.
 - Test and true / false: the picked row or box holds the icon at its end; with several answers, or no pick, the icon follows the legend text; the right-answer line stands below the options, where a unit message stands (never both), before "Clear choice".
 - At 360 and 320 px the same order; long answers and Russian lines wrap; no horizontal scroll.
@@ -149,7 +150,7 @@ Focus order and keyboard are unchanged: a mark adds no tab stop and no key handl
 - New `ui/UnitMark.tsx` with its CSS: the `aria-hidden` mark icon and the description span (hidden word, optional right answer); spans only, as it stands inside a `<p>`. The hidden word and the right-answer line carry `lang={ui}`, the content answers inside it `lang={content}`.
 - `ui/InlineAnswerInput`, `ui/InlineSelect`: an optional `mark` prop for the look; without it they render as today (previews).
 - Reused: `RightIcon`, `WrongIcon`, `UnitMessages`, `ChoiceInput` (`describedBy`), `PlainText`.
-- Tokens, all existing: `--color-success-text`, `--color-success-background`, `--color-danger-text`, `--color-danger-background`, `--color-text-muted`, `--text-base`, `--border-width`, `--border-width-strong`, `--space-adjacent`, `--icon-size-small`, `--opacity-disabled`. New: none.
+- Tokens, all existing: `--color-success-text`, `--color-success-background`, `--color-danger-text`, `--color-danger-background`, `--color-text-muted`, `--text-base`, `--border-width`, `--border-width-strong`, `--space-adjacent`, `--space-inline`, `--icon-size-small`, `--opacity-disabled`. New: none.
 
 ### Visual plan
 
@@ -157,6 +158,7 @@ Hierarchy: content and fields first; marks second (colour and icon); right answe
 
 - Marked control: border `--border-width-strong` `--color-success-text` / `--color-danger-text`; fill `--color-success-background` / `--color-danger-background`; padding reduced by one border width so the text does not move. Icon `--icon-size-small` in the same text colour, `--space-adjacent` after.
 - A hover keeps the status border (the marked selector must outrank `.input:hover:not(:disabled)` of `InlineAnswerInput.module.css`). A marked test row or true / false box replaces the accent checked look.
+- End of an inline right answer: an extra `--space-inline` after it when the text after the unit starts with whitespace; none before punctuation or at the end of the paragraph, and none on the line under a block control.
 - Density: the rows block goes; a correct unit adds only its icon.
 - Selected and pending looks (`accent`) are unchanged; an unmarked unit looks as today.
 
@@ -196,14 +198,16 @@ valid for this change only; on a conflict `design-code.md` wins
 | # | Shot | Reason |
 |---|---|---|
 | 1 | full: gap fill and dropdown, mixed right and wrong | the inline marks and right answers in running text |
-| 2 | full: test (single and several answers) and true / false, wrong | option, box and legend marks, the right line under them |
-| 3 | full: numeric and word box, mixed | the field with a unit and the gap buttons |
+| 2 | full, two viewport shots (the pages are taller than 800 px): test (single and several answers) and true / false, wrong | option, box and legend marks, the right line under them |
+| 3 | full, two viewport shots (the pages are taller than 800 px): numeric and word box, mixed | the field with a unit and the gap buttons |
 | 4 | crop: all right, no button | the quiet success state |
 | 5 | crop: one unit edited | the mark gone, the others and the previous-answer line stay |
 | 6 | crop: a wrong mark beside a unit error | the two danger looks must be told apart |
 | 7 | crop "before": today's gap fill with rows (from `main`) | what the change removes |
-| 8 | crop: a locked item with marks (a test question and a gap fill) | what is dimmed and what is not |
+| 8 | two crops: a locked item with marks (a test question and a gap fill) | what is dimmed and what is not |
 | 9 | crop: a test question answered with no pick | the icon at the legend |
+| 10 | crop: a picked test row or true / false box marked correct | the success fill beside the accent radio dot |
+| 11 | crop: a marked field with the focus ring | the usual state after Enter in a gap; the ring must stay clear of the icon |
 
 ## Proposed design-code.md text (not applied)
 
