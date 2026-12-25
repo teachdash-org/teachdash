@@ -240,20 +240,29 @@ jobs:
       fail-fast: false
       matrix:
         project: [desktop-chromium, phone-chrome, phone-safari]
-        # Each project runs on two runners; Playwright splits the suite by file.
-        shard: [1, 2]
+        # Playwright splits the suite by file over the `shards` of the project; phone-safari is the slowest.
+        shard: [1, 2, 3, 4]
+        exclude:
+          - { project: desktop-chromium, shard: 3 }
+          - { project: desktop-chromium, shard: 4 }
+          - { project: phone-chrome, shard: 3 }
+          - { project: phone-chrome, shard: 4 }
         include:
           # The desktop project also launches WebKit for the native dialog check.
           - project: desktop-chromium
             browsers: chromium webkit
+            shards: 2
           - project: phone-chrome
             browsers: chromium
+            shards: 2
           - project: phone-safari
             browsers: webkit
+            shards: 4
     env:
       PROJECT: ${{ matrix.project }}
       BROWSERS: ${{ matrix.browsers }}
       SHARD: ${{ matrix.shard }}
+      SHARDS: ${{ matrix.shards }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -323,7 +332,7 @@ jobs:
       - name: Run Playwright
         timeout-minutes: 20
         working-directory: frontend
-        run: npm run test:e2e -- --project="$PROJECT" --shard="$SHARD/2"
+        run: npm run test:e2e -- --project="$PROJECT" --shard="$SHARD/$SHARDS"
       - name: Upload Playwright output
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
