@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import type { ReactElement } from 'react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { HomeworkLayout } from './HomeworkLayout'
 
@@ -67,3 +68,95 @@ test.each([
     expect(scroll).toHaveBeenCalledTimes(1)
   },
 )
+
+function renderWithMockScroll(ui: ReactElement) {
+  const scroll = vi.fn()
+  Element.prototype.scrollIntoView = scroll
+  render(ui)
+  return scroll
+}
+
+test.each([
+  ['a button', 'Button'],
+  ['a link', 'Link'],
+  ['a summary', 'Summary'],
+  ['a button of the panel', 'Panel button'],
+])('%s focused by key is scrolled into the clear', (_, text) => {
+  const scroll = renderWithMockScroll(
+    <HomeworkLayout
+      head={null}
+      panel={<button type="button">Panel button</button>}
+    >
+      <button type="button">Button</button>
+      <a href="#target">Link</a>
+      <details>
+        <summary>Summary</summary>
+      </details>
+    </HomeworkLayout>,
+  )
+
+  fireEvent.focus(screen.getByText(text))
+  expect(scroll).toHaveBeenCalledWith({ block: 'nearest' })
+})
+
+test('a field of the panel focused by a press is not scrolled to', () => {
+  const scroll = renderWithMockScroll(
+    <HomeworkLayout head={null} panel={<input aria-label="Field" />}>
+      {null}
+    </HomeworkLayout>,
+  )
+  const field = screen.getByRole('textbox')
+
+  fireEvent.pointerDown(field)
+  fireEvent.focus(field)
+  expect(scroll).not.toHaveBeenCalled()
+})
+
+test.each([
+  ['inside the page', () => screen.getByRole('button')],
+  ['outside the page', () => document.body],
+])(
+  'after a press %s a button focused by script is not scrolled to',
+  (_, pressed) => {
+    const scroll = renderWithMockScroll(
+      <HomeworkLayout head={null}>
+        <button type="button">Button</button>
+      </HomeworkLayout>,
+    )
+    const button = screen.getByRole('button')
+
+    fireEvent.pointerDown(pressed())
+    fireEvent.click(pressed())
+    act(() => button.focus())
+    expect(scroll).not.toHaveBeenCalled()
+
+    fireEvent.keyDown(document.body, { key: 'Enter' })
+    act(() => button.blur())
+    act(() => button.focus())
+    expect(scroll).toHaveBeenCalledTimes(1)
+  },
+)
+
+test('an element with tabindex -1 is not scrolled to', () => {
+  const scroll = renderWithMockScroll(
+    <HomeworkLayout head={null}>
+      <p tabIndex={-1}>Status</p>
+    </HomeworkLayout>,
+  )
+
+  fireEvent.focus(screen.getByText('Status'))
+  expect(scroll).not.toHaveBeenCalled()
+})
+
+test('a button inside a sticky box is not scrolled to', () => {
+  const scroll = renderWithMockScroll(
+    <HomeworkLayout head={null}>
+      <div style={{ position: 'sticky' }}>
+        <button type="button">Button</button>
+      </div>
+    </HomeworkLayout>,
+  )
+
+  fireEvent.focus(screen.getByRole('button'))
+  expect(scroll).not.toHaveBeenCalled()
+})
