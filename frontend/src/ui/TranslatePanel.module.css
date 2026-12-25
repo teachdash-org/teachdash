@@ -33,6 +33,8 @@
 
 .words {
   flex: 1;
+  /* One line stands level with the close button; more lines start at its top. */
+  align-self: center;
   min-width: 0;
   margin: 0;
   color: var(--color-text-muted);
