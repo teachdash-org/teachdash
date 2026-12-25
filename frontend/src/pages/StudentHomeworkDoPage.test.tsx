@@ -745,6 +745,47 @@ test('[web-homework/R13-S5] Each item is saved to its own lesson', async () => {
   ).toContain('primary')
 })
 
+const previousLine = () =>
+  within(main()).queryByText(en.studentLesson.previousResult)
+const noSaveButton = (number: number) =>
+  expect(question(number).queryByRole('button', { name: 'Save' })).toBeNull()
+
+test('a saved right answer has no "Save" until an edit, and focus goes to its result line', async () => {
+  const data = server({ items: [item({ id: 'a' })] })
+  backend(data.read, {
+    [answerPath('11', 'a')]: () => {
+      data.setItem('a', { answer: answer('a') })
+      return saved('a')()
+    },
+  })
+  open()
+  await h1('Week 1')
+  type(1, 'cat')
+  press(saveButton(1))
+
+  const result = await question(1).findByText(en.studentLesson.result.correct, {
+    selector: 'p *, p',
+  })
+  await waitForFocus(result.closest('[tabindex="-1"]')!)
+  noSaveButton(1)
+  expect(previousLine()).toBeNull()
+  expect(panelStates()).toEqual(['Answered'])
+  expect(counts()).toEqual(['Answered: 1 of 1'])
+
+  type(1, 'dog')
+  expect(saveButton(1).disabled).toBe(false)
+  expect(previousLine()).not.toBeNull()
+  expect(panelStates()).toEqual(['Not saved'])
+  expect(counts()).toEqual(['Answered: 1 of 1', 'Not saved: 1'])
+
+  type(1, 'cat')
+  noSaveButton(1)
+  expect(previousLine()).toBeNull()
+  expect(panelStates()).toEqual(['Answered'])
+  expect(counts()).toEqual(['Answered: 1 of 1'])
+  expect(calls('PUT')).toHaveLength(1)
+})
+
 test('the panel and the bar are current in the commit that shows the result', async () => {
   const held = pending()
   const data = server({ items: [item({ id: 'a' })] })
@@ -2048,6 +2089,48 @@ test('[web-homework/R15-S3] A redo item is marked until it is saved again', asyn
   await h1('Week 1')
   expect(panelStates()).toEqual(['Redone', 'To redo'])
   expect(badges()).toEqual(['Redone', 'To redo'])
+})
+
+test('a "To redo" item with a right answer has no "Save" until an edit or "Answer again"', async () => {
+  const data = server(
+    returned([item({ id: 'a', state: 'redo', answer: before('a') })]),
+  )
+  let restarted = false
+  backend(data.read, {
+    [answerPath('11', 'a')]: () => {
+      // the first call is the restart, the second the save of the same answer
+      if (!restarted) {
+        restarted = true
+        data.setItem('a', { answer: null })
+        return noContent()
+      }
+      data.setItem('a', {
+        answer: answer('a', { submittedAt: '2026-03-21T12:00:00Z' }),
+      })
+      return saved('a')()
+    },
+  })
+  open()
+  await h1('Week 1')
+  noSaveButton(1)
+  expect(badges()).toEqual(['To redo'])
+  expect(panelStates()).toEqual(['To redo'])
+
+  type(1, 'dog')
+  expect(saveButton(1).disabled).toBe(false)
+  type(1, 'cat')
+  noSaveButton(1)
+
+  await answerAgain(1)
+  await waitFor(() => expect(box(1).value).toBe(''))
+  type(1, 'cat')
+  press(saveButton(1))
+  await waitFor(() => expect(panelStates()).toEqual(['Redone']))
+  expect(badges()).toEqual(['Redone'])
+  await question(1).findByText(en.studentLesson.result.correct, {
+    selector: 'p *, p',
+  })
+  noSaveButton(1)
 })
 
 test('a save counts as redone even when the read after it fails', async () => {
