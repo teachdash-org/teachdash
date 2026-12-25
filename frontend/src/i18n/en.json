@@ -239,12 +239,31 @@
     "question": "Question {{number}}",
     "lesson": "Lesson: {{title}}",
     "state": {
+      "answered": "Answered",
+      "notAnswered": "Not answered",
+      "notSaved": "Not saved",
       "closed": "Not available now"
     },
     "notFound": "This homework is not available. It may have been deleted.",
     "toList": "Go to homework",
     "loadFailed": "The homework could not be loaded.",
-    "empty": "This homework has no questions to show."
+    "empty": "This homework has no questions to show.",
+    "answers": "Your answers",
+    "progress": "Answered: {{done}} of {{total}}",
+    "unsavedCount": "Not saved: {{count, number}}",
+    "save": "Save",
+    "saving": "Saving…",
+    "saveFailed": "The answer could not be saved. Try again.",
+    "tooLarge": "The answer is too large to save. Shorten it and save again.",
+    "answerInvalid": "This item changed. Reload it and answer again.",
+    "resultLoadFailed": "Your answer was saved, but the details of the result could not be loaded.",
+    "send": "Send to {{name}}",
+    "onReview": "Sent for review. You cannot change your answers now.",
+    "completed": "Completed. Your answers can no longer be changed.",
+    "whenSend": {
+      "title": "When you send",
+      "body": "{{name}} receives your saved answers. You cannot change them until the homework is returned."
+    }
   },
   "vocabulary": {
     "empty": "No words yet. Words you add, and words your teacher adds for you, appear here.",

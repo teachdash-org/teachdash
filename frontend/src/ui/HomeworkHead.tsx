@@ -8,6 +8,7 @@ export function HomeworkHead({
   due,
   overdue,
   status,
+  line,
   comment,
   instruction,
 }: {
@@ -15,6 +16,8 @@ export function HomeworkHead({
   due?: string
   overdue?: boolean
   status: ReactNode
+  // Why the page takes no answers.
+  line?: ReactNode
   comment?: ReactNode
   instruction: string | null
 }) {
@@ -32,6 +35,7 @@ export function HomeworkHead({
         )}
         {status}
       </p>
+      {line}
       {comment}
       {instruction === null || instruction === '' ? null : (
         <p className={styles.instruction}>{instruction}</p>

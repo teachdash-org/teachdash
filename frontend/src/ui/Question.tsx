@@ -5,16 +5,19 @@ import styles from './Question.module.css'
 // One numbered question of a homework. The h2 shows the number alone and reads as
 // "Question 3"; it takes focus when the question is gone to.
 export function Question({
+  itemId,
   number,
   label,
   children,
 }: {
+  // Found again after a read by what holds the focus.
+  itemId: string
   number: number
   label: string
   children: ReactNode
 }) {
   return (
-    <div className={styles.question}>
+    <div className={styles.question} data-question={itemId}>
       <h2 id={`question-${number}`} tabIndex={-1} className={styles.number}>
         <span aria-hidden="true">{number}</span>
         <span className={styles.hidden}>{label}</span>

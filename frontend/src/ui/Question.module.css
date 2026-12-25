@@ -18,6 +18,8 @@
   font-variant-numeric: tabular-nums;
   /* holds the visually hidden name inside the heading */
   position: relative;
+  /* room above it when a panel link scrolls here */
+  scroll-margin-block-start: var(--space-block);
 }
 
 .hidden {

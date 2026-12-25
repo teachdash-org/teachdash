@@ -30,6 +30,10 @@
   font-weight: var(--weight-strong);
 }
 
+.head [role='status'] > p {
+  margin: 0;
+}
+
 .instruction {
   margin: 0;
   font-size: var(--text-reading);

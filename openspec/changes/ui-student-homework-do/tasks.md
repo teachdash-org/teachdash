@@ -22,9 +22,9 @@ Frontend only: no "Failing tests" section and no test review. Each group lands i
 
 ## 3. Answering, the panel and the bar (R13)
 
-- [ ] 3.1 Per-item "Save" through the frame with the page's `messages`, "Answer again", `reread`, `recheck`, `probe` and `onNotFound` of design.md "The answer frame", "Reload", the re-reads without remounting and their failure with `read` passed to each frame, overrides kept over an older read (a unit test: "Answer again" while a read is held, then that read answers), the focus moves. Tests: web-homework/R13-S5 to S11, S27 to S34.
-- [ ] 3.2 Panel with states (icons and tones of design.md "Visual plan") and links, disclosure, two-column layout, bar with counts. Tests: web-homework/R13-S26, S12 to S14 (Vitest; S13's scrolling and S25 in Playwright, a new `e2e/studentHomeworkDo.spec.ts`).
-- [ ] 3.3 Targeted Playwright run of the new spec and `studentLesson` with `--workers=2`.
+- [x] 3.1 Per-item "Save" through the frame with the page's `messages`, "Answer again", `reread`, `recheck`, `probe` and `onNotFound` of design.md "The answer frame", "Reload", the re-reads without remounting and their failure with `read` passed to each frame, overrides kept over an older read (a unit test: "Answer again" while a read is held, then that read answers), the focus moves. Tests: web-homework/R13-S5 to S11, S27 to S34.
+- [x] 3.2 Panel with states (icons and tones of design.md "Visual plan") and links, disclosure, two-column layout, bar with counts. Tests: web-homework/R13-S26, S12 to S14 (Vitest; S13's scrolling and S25 in Playwright, a new `e2e/studentHomeworkDo.spec.ts`).
+- [x] 3.3 Targeted Playwright run of the new spec and `studentLesson` with `--workers=2`.
 
 ## 4. Sending and after a return (R14, R15)
 
