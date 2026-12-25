@@ -307,6 +307,55 @@ test('[web-admin-teachers/R8-S16] A final error removes Send again and Try again
   expect(document.activeElement).toBe(close())
 })
 
+const WRONG = 'Wrong address?'
+
+for (const id of ['web-admin-teachers/R8-S16', 'web-teacher-students/R6-S13']) {
+  test(`[${id}] A final error removes the extra actions too, so only Close remains`, async () => {
+    const request = held()
+    render(
+      <MailedLinkNotice
+        email={EMAIL}
+        onClose={() => undefined}
+        onSendAgain={request.onSendAgain}
+        actions={<button type="button">{WRONG}</button>}
+      />,
+    )
+    expect(screen.getByRole('button', { name: WRONG })).toBeTruthy()
+    fireEvent.click(sendAgain())
+    await request.answer({
+      ok: false,
+      message: 'The account is deactivated.',
+      retryable: false,
+      final: true,
+    })
+
+    expect(screen.queryByRole('button', { name: WRONG })).toBeNull()
+    expect(screen.getAllByRole('button')).toEqual([close()])
+  })
+}
+
+test('[web-admin-teachers/R8-S17] A failure that is not final keeps the extra actions between Send again and Close', async () => {
+  const request = held()
+  render(
+    <MailedLinkNotice
+      email={EMAIL}
+      onClose={() => undefined}
+      onSendAgain={request.onSendAgain}
+      actions={<button type="button">{WRONG}</button>}
+    />,
+  )
+  fireEvent.click(sendAgain())
+  await request.answer({
+    ok: false,
+    message: 'Too many requests.',
+    retryable: false,
+  })
+
+  expect(
+    screen.getAllByRole('button').map((button) => button.textContent),
+  ).toEqual(['Send again', WRONG, 'Close'])
+})
+
 test('[web-admin-teachers/R8-S9] An answer after the notice is gone changes nothing and raises no error', async () => {
   const request = held()
   const view = render(
