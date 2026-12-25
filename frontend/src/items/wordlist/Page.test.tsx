@@ -385,6 +385,8 @@ test.each([
     expect(
       screen.getByRole('group', { name: texts().items.wordlist.words }),
     ).toContain(shown)
+    // no input is marked, so the footer banner is there too
+    await waitFor(() => expect(banner()).not.toBeNull())
   },
 )
 

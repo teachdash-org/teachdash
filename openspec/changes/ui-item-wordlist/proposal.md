@@ -97,6 +97,13 @@ Fix round 1 (the spec critic's findings), each decided by the orchestrator under
 - F12 (round 2). Two lists, both busy? A later press of an add button in another list counts as a move of focus: only the answer of the list pressed last moves it.
 - F11. References in the design rules? The `file#Heading` form.
 
+Code phase, decided by the orchestrator under the unattended delegation:
+
+- C1. The accessible name "Remove word {n}"? `ui/IconButton.tsx` gets an optional prop `accessibleName`; its default name ("label: context") does not change for any other use.
+- C2. An error of the list itself (`payload.words`)? The message stands under "Add word" and the shared footer banner is shown too, as for matching (`web-content-items/R7-S13`: no control is marked); R1-S7 now says it.
+- C3. No jump when the badge replaces "Add"? A marked row keeps its button in the page, hidden from sight and from assistive technology, to hold the width and height of the action column.
+- C4. Which failures offer "Try again"? Every failure other than the two 409 refusals, 400 and 404. A press of "Try again" counts as an add press for the focus rule of F12.
+
 ## Research
 
 One angle, agreed by the main agent on the engineer's delegation (`frontend-researcher`): the backend contract, the files a new type touches, the approved scenarios and tests it makes false, and the UI design. Conclusion: the backend is ready and no API work is needed; the change is frontend only; `web-item-wordlist` R1-R3 plus modified requirements; reuse the `book` icon; nothing at load says a word is already in the dictionary. Re-checked against `main` 29d1aebcf.
