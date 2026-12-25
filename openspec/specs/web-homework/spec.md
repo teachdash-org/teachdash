@@ -37,9 +37,9 @@ The loaded lesson page SHALL offer a quiet "Select", without an icon, after "Pre
 - **AND** a ticked row has the `--color-accent-subtle` fill and no 3px bar, and an unticked one does not
 
 #### Scenario: web-homework/R1-S5 Only items of the display-only types are disabled
-- **GIVEN** a lesson holding items of the types theory, image, audio, video, link and embed, and a wordlist item, a voice-recording item, a gap-fill item and an item of a type the client does not know
+- **GIVEN** a lesson holding items of the types theory, image, audio, video, link, embed and wordlist, and a voice-recording item, a photo-answer item, a gap-fill item and an item of a type the client does not know
 - **WHEN** the teacher enters select mode
-- **THEN** the checkboxes of the first six are natively disabled and not tab stops, each row shows "Cannot be added: there is nothing to answer." linked to its checkbox by `aria-describedby`, only the box is dimmed, and pressing the row ticks nothing
+- **THEN** the checkboxes of the first seven are natively disabled and not tab stops, each row shows "Cannot be added: there is nothing to answer." linked to its checkbox by `aria-describedby`, only the box is dimmed, and pressing the row ticks nothing
 - **AND** the checkboxes of the other four are enabled and show no reason
 
 #### Scenario: web-homework/R1-S6 A lesson with nothing to select, empty, or not loaded

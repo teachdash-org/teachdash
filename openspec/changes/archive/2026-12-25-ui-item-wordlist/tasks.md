@@ -29,6 +29,6 @@ Frontend only: one pass, no test review stop. Each scenario gets one Vitest or P
 
 ## Workflow follow-up
 
-- [ ] 5.1 Code review gate (the main agent runs the full suite with it)
-- [ ] 5.2 Archive in the same PR; update the Purpose of `web-content-items` only if its scope grew
+- [x] 5.1 Code review gate (the main agent runs the full suite with it)
+- [x] 5.2 Archive in the same PR; update the Purpose of `web-content-items` only if its scope grew
 - [ ] 5.3 Mark the PR ready for the final code owner review
