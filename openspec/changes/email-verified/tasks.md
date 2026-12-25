@@ -36,7 +36,7 @@ Environment: the host has no JDK, so Gradle runs through Docker; run the full ba
 
 - [ ] 7.1 Full backend suite in shards, green.
 - [ ] 7.2 Run `frontend/e2e/join.spec.ts` and `frontend/e2e/verifyEmail.spec.ts` locally against the real stack with `--workers=2`; record the result in the PR.
-- [ ] 7.3 `scripts/check-scenario-coverage.sh` and `npx openspec validate email-verified --strict` pass.
+- [x] 7.3 `scripts/check-scenario-coverage.sh` and `npx openspec validate email-verified --strict` pass.
 
 ## Workflow follow-up
 
