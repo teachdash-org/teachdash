@@ -885,35 +885,49 @@ for (const name of Object.keys(ends) as (keyof typeof ends)[]) {
   })
 }
 
-test('[web-item-photo-answer/R2-S11] With focus on <body> and two tiles ending in one turn, the first in shown order takes focus', async () => {
+const twoUploading = async () => {
   renderView({ max: 3 })
   await pick(choose(), file('a.jpg'), file('b.jpg'))
   await prepared(0)
   await prepared(1)
-  toBody()
-
-  // the second tile settles first within the turn
-  await act(async () => {
-    FakeXhr.instances[1].created(B)
-    FakeXhr.instances[0].created(A)
+}
+const order = {
+  'photo 1 settles first': [0, 1],
+  'photo 2 settles first': [1, 0],
+}
+const settleIn = async (turn: number[]) =>
+  act(async () => {
+    for (const index of turn) FakeXhr.instances[index].created(index ? B : A)
   })
 
-  expect(document.activeElement).toBe(button('Remove photo 1 of 2'))
-})
+for (const [when, turn] of Object.entries(order)) {
+  test(`[web-item-photo-answer/R2-S11] With focus on <body> and two tiles ending in one turn (${when}), the first in shown order takes focus`, async () => {
+    await twoUploading()
+    toBody()
 
-test('[web-item-photo-answer/R2-S11] With focus on the second tile\'s "Cancel", only that tile takes focus when both end in one turn', async () => {
-  renderView({ max: 3 })
-  await pick(choose(), file('a.jpg'), file('b.jpg'))
-  await prepared(0)
-  await prepared(1)
-  button('Cancel: photo 2').focus()
+    await settleIn(turn)
 
-  await act(async () => {
-    FakeXhr.instances[0].created(A)
-    FakeXhr.instances[1].created(B)
+    expect(document.activeElement).toBe(button('Remove photo 1 of 2'))
   })
 
-  expect(document.activeElement).toBe(button('Remove photo 2 of 2'))
+  test(`[web-item-photo-answer/R2-S11] With focus on the second tile's "Cancel", only that tile takes focus when both end in one turn (${when})`, async () => {
+    await twoUploading()
+    button('Cancel: photo 2').focus()
+
+    await settleIn(turn)
+
+    expect(document.activeElement).toBe(button('Remove photo 2 of 2'))
+  })
+}
+
+test('[web-item-photo-answer/R2-S11] With focus on the second tile\'s "Cancel", the first tile ending alone moves nothing', async () => {
+  await twoUploading()
+  const cancel = button('Cancel: photo 2')
+  cancel.focus()
+
+  await settleIn([0])
+
+  expect(document.activeElement).toBe(cancel)
 })
 
 test('[web-item-photo-answer/R2-S11] A P1 to P2 move in the same turn as an end does not count for the first tile that ended', async () => {

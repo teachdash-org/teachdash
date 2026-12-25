@@ -1148,6 +1148,8 @@ test('[web-item-photo-answer/R3-S5] "Try again" retries one photo: focus on its 
     png('c.png'),
   ])
   await expect(button(page, 'Try again: photo 2')).toBeVisible()
+  // photo 3 must have sent its request (the held one) before the retry takes a plan slot
+  await expect.poll(() => plan.requests()).toBe(3)
   const before = plan.requests()
 
   await button(page, 'Try again: photo 2').focus()
@@ -1485,8 +1487,20 @@ test('[web-item-photo-answer/R2-S9] While the frame\'s PUT is held the pickers a
     await expect.poll(() => style(one, 'opacity')).toBe(dimmed)
   }
   expect(Number(dimmed)).toBeLessThan(1)
+  // opacity multiplies down the tree: the product from each image up to the form must be 1
   for (const image of await tilesOf(page).locator('img').all()) {
-    expect(await style(image, 'opacity')).toBe('1')
+    const product = await image.evaluate((el) => {
+      let result = 1
+      for (
+        let node: Element | null = el;
+        node !== null;
+        node = node.tagName === 'FORM' ? null : node.parentElement
+      ) {
+        result *= Number(getComputedStyle(node).opacity)
+      }
+      return result
+    })
+    expect(product).toBe(1)
   }
   release()
   await expect(waiting(page)).toBeVisible()
