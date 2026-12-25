@@ -15,19 +15,21 @@ Each point is "decided by the main agent on the engineer's delegation (unattende
 ### Engineer must look
 
 - **D1 R1 and R3 of `web-item-label-pictures` are MODIFIED (existing approved tests change).** Question: R1-S1 says the entry has no `check` and no `AnswerResult`, R3's text says "State is local and nothing is sent" and R3-S9 says that on the student page there is "no Send button and no result"; the issue's written scope makes the type answerable on that page. Options: (a) MODIFY R1 and R3, each copied whole from `main`, changing only R1-S1's last clause, R3's last sentence and R3-S9's THEN; (b) leave them and let R5 to R7 contradict them. Choice: (a). Reason: the replaced THENs describe the very behaviour the issue replaces; keeping them would contradict the engineer's written decision; R5 to R7 assert the new behaviour with more checks, so no scenario is weakened. R3-S7 (reset) stays for the preview. Changed approved tests: `items/labelPictures/entry.test.tsx` R1-S1 and `e2e/itemLabelPictures.spec.ts` R3-S9 (see "Existing tests this change edits"); the code phase has a fresh `reviewer` check the test diff. Undo: revert the two deltas and the entry fields.
-- **D2 Drag mode: the mark stands on the picture's cell group.** Question: the frame focuses the first `[aria-invalid="true"]` after a refused Send, but the empty "Put here" is natively disabled while nothing is selected (R4-S1), so a mark on it cannot take focus. Options: (a) `aria-invalid`, `tabIndex=-1`, `role="group"` named "Label for picture n" and `aria-describedby` on the cell, as `items/sort/entry.tsx` does; (b) make the empty button `aria-disabled` and focusable (changes R4-S1/S2 and the "native `disabled`" rule); (c) mark the first label of the list (the message would not be at the picture). Choice: (a). Reason: it keeps R4 as written and the message beside its picture. Cost: Tab from the group goes on to the next enabled control, so a keyboard student presses Shift+Tab to the list (R6-S3, live check LC6); `aria-invalid` on a group is not a supported state for that role (as Sort and Matching). Undo: one attribute set (option b is a new change to R4).
+- **D2 Drag mode: the mark stands on the picture's cell group.** Question: the frame focuses the first `[aria-invalid="true"]` after a refused Send, but the empty "Put here" is natively disabled while nothing is selected (R4-S1), so a mark on it cannot take focus. Options: (a) a cell group, a `div` with `role="group"` named "Label for picture n", around the "Put here" or placed button inside the cell's `li` (the `li` keeps its listitem role), always `tabIndex=-1`, with `aria-invalid` and `aria-describedby` only while marked, as `items/sort/entry.tsx` does for its group (D12); (b) make the empty button `aria-disabled` and focusable (changes R4-S1/S2 and the "native `disabled`" rule); (c) mark the first label of the list (the message would not be at the picture). Choice: (a). Reason: it keeps R4 as written and the message beside its picture. Cost: Tab from the group goes on to the next enabled control, so a keyboard student presses Shift+Tab to the list (R6-S3, live check LC6); `aria-invalid` on a group is not a supported state for that role (as Sort and Matching). Undo: one wrapper element and its attributes (option b is a new change to R4).
 - **D6 A `media` slot in the shared `ResultRow`, a capped thumbnail.** Question: the result rows need a thumbnail of the picture, and `ui/ResultRows.tsx` has no slot for it; design-code says an image keeps its own ratio and the token `--thumbnail-width` is "the picture thumbnail in the builder editor". Options: (a) one optional `media` prop on `ResultRow` (undefined by default, so no other type changes), the thumbnail the type's 4:3 `PictureFrame` at `min(--thumbnail-width, 100%)`; (b) local rows in the type (a local copy of a shared component, the voice-recording F7 finding); (c) no thumbnails (useless on the teacher's page, which shows no View). Choice: (a). Reason: a mixed grid of ratios does not jump, as photo-answer D15; no token changes. The departure from "an image keeps its own aspect ratio" and from the token's stated use is listed here. Undo: drop the prop (the rows then read without pictures).
 
 ### Routine
 
 - **D3 The check marks every unlabelled picture** and focus goes to the first (Matching R5-S3, Sort): the work left stays visible; cost up to 12 identical messages. Undo: mark only the first.
 - **D4 One `fit` for the stored answer.** The View shows, `check` tests and the View reports one `fit(answer, content)`: pad or cut to the picture count; type keeps the text as stored; pick keeps a text only if it is exactly a pool label; drag keeps a text only if an unused pool entry with exactly that text exists, consumed in picture order. A text not in the pool shows unlabelled and `check` returns `REQUIRED` for it (display and send agree). The View reports `fit` when it differs from `answer`, at mount and when the picture count or the pool's set of texts changes (the Matching precedent). Index-based placement is rejected (the backend reshuffles `labels` on every read); showing a stored text that is not in the pool as a placed button is rejected (Send would post a text the student cannot see is wrong). Undo: none short of a new rule.
-- **D5 Reset in controlled mode.** R3-S7 stays for the preview. With `onAnswer` the View never resets the frame's answer; only the selected (picked) drag label is cleared when the received `labels` list changes, and then the focus rule of the focus table applies (focus on a "Put here" that the clear disables goes to the first label of the list, else to the group of that picture). Rejected: resetting the whole View on a changed key, which would wipe a typed answer on "Reload".
+- **D5 Reset in controlled mode.** R3-S7 stays for the preview. With `onAnswer` the View never resets the frame's answer; only the selected (picked) drag label is cleared when the received `labels` list changes, and then the focus rule of the focus table applies (focus on a "Put here" that the clear disables goes to the first label of the list, else to the cell group of that picture, which is always script-focusable, D12). Rejected: resetting the whole View on a changed key, which would wipe a typed answer on "Reload".
 - **D7 A mark leaves when its picture's value changes, once for each `errors` object** (the View records the values in the render that receives a new `errors` identity; the mark shows only while the picture's value equals the recorded one). Reason: photo-answer F1 (a stale mark on a repaired picture). A value changed and changed back does not bring the mark back before the next send.
 - **D8 A typed text over 100 UTF-16 units** (raw `length`, as the backend counts) gets `check` `TOO_LONG` with a fix-it message; no `maxLength` (it needs a new `TextInput` prop and cuts a paste silently). A text the backend refuses by its characters (NUL, a lone surrogate) is shown by the 400 at `answer[i]`.
 - **D9 "Right answer" only for wrong pictures** (the issue), though the backend sends `acceptedAnswers` for all; a blank stored picture reads "No label". The item result line is the frame's (the type draws the rows only).
 - **D10 R2 and R4 are not modified.** The frame's `disabled` and the reporting of "Start again" are new R6 scenarios (R6-S2, R6-S5). No R5 to R7 scenario contradicts an R4 scenario (checked in "Scenario check" below); if a later one would, R4 is MODIFIED then.
 - **D11 No change** to `web-content-items`, `web-student-content`, `web-course-students`, `ui/AnswerFrame.tsx` and `api/studentLessons.ts`: no requirement or test lists the answerable types, `answerProblem` maps `answer[i]` already, and `web-item-label-pictures` is in `FRONTEND_CAPABILITIES` already.
+
+- **D12 Critic round 1 fixes (`frontend-spec-critic-1.md`).** F1: the drag cell group is a `div` (`role="group"`, accessible name "Label for picture n") around the button inside the `li`; it exists always, only `aria-invalid` and `aria-describedby` depend on a mark. F2: that group is always `tabIndex=-1`, so the focus fallback "else the cell group of that picture" is reachable and focus never lands on `<body>` (Sort sets it only when marked; this differs because the fallback needs it). F3: R5-S1 reports `fit` also when the pool's set of texts changes, as D4 and R6-S1 say. F4: the answer-error mapper is a new file `items/labelPictures/answerMessages.ts`; the Editor's `messages.ts` is not touched. F5: the `ResultRows` containment is set only for a row with `media`; a check proves other rows are unchanged. F6: the result thumbnail is its own line under "Picture n", starting at the result word's x, `min(--thumbnail-width, 100%)` wide. F7 to F11: unit cases for `check` on NUL and lone surrogates, GIVENs naming the modes and the pool, R6-S3's Tab rule aligned with the focus table, a crop shot of the disabled type and pick controls, and the disabled input and select in LC8. F12 (`issue`, info only: the issue's own scope includes the teacher's results page) is not filed: no follow-up work exists. Decided by the main agent on the engineer's delegation (unattended run). Undo: none short of a new rule.
 
 ### Readings where the issue and the log are silent (not decisions; each is one line to change)
 
@@ -39,13 +41,13 @@ Each point is "decided by the main agent on the engineer's delegation (unattende
 
 ## Decisions
 
-1. **Files** (all under `frontend/src/items/labelPictures/`): `answer.ts` (`fit`, `check`, the value helpers), `View.tsx` and `View.module.css` (controlled mode), `AnswerResult.tsx` and `AnswerResult.module.css`, `messages.ts` (the unit-error text mapping), `entry.tsx` (the new fields), tests, `frontend/e2e/itemLabelPictures.spec.ts` (the new tests and the R3-S9 edit); `ui/ResultRows.tsx` and `ResultRows.module.css` (the `media` prop) and `ui/ResultRows.test.tsx`; `i18n/en.json` and `ru.json`.
+1. **Files** (all under `frontend/src/items/labelPictures/`): `answer.ts` (`fit`, `check`, the value helpers), `View.tsx` and `View.module.css` (controlled mode), `AnswerResult.tsx` and `AnswerResult.module.css`, `answerMessages.ts` (new: the unit-error text mapping of the answer mode; the Editor's existing `messages.ts` and its exports stay untouched), `entry.tsx` (the new fields), tests, `frontend/e2e/itemLabelPictures.spec.ts` (the new tests and the R3-S9 edit); `ui/ResultRows.tsx` and `ResultRows.module.css` (the `media` prop) and `ui/ResultRows.test.tsx`; `i18n/en.json` and `ru.json`.
 2. **The entry** gains `check` and `AnswerResult`; no `answerBody` (the default `{answer: value}` is right; `check` blocks every blank, so a blank never reaches the backend).
 3. **The value** is `Answer = (string | null)[]`, one entry per picture in the stored order in all three modes (type: the typed text; pick and drag: the label text). `check(value, content)` returns `{i: ['REQUIRED']}` for every unlabelled picture (missing, `null`, blank, in pick and drag not exactly a pool label after `fit`) and `{i: ['TOO_LONG']}` for a type text over 100 units; `undefined` is `REQUIRED` for every picture; it never throws.
 4. **The View, controlled** (when `onAnswer` is given): it shows `fit(answer)` and calls `onAnswer` with the new fitted array on every change; it keeps no answer of its own; `picked` (drag) is its own state. Without `onAnswer` it is the uncontrolled View of R3 and R4, whatever else is passed. `disabled` is native on every input, select, label, placed button, "Put here" and "Start again" (selection kept, no key handler). `errors` marks pictures (`FieldError`; in drag the cell group, D2) under D7.
-5. **Unit-error texts** (`messages.ts`): `REQUIRED` and `TOO_LONG` have own texts; `INVALID_FORMAT`, `INVALID_TYPE` and any code with no `fieldErrors.<code>` text read the not-valid text; any other code reads `fieldErrors.<code>`.
+5. **Unit-error texts** (`answerMessages.ts`, a new file; not the Editor's `messages.ts`, which has another contract keyed by its Save snapshot): `REQUIRED` and `TOO_LONG` have own texts; `INVALID_FORMAT`, `INVALID_TYPE` and any code with no `fieldErrors.<code>` text read the not-valid text; any other code reads `fieldErrors.<code>`.
 6. **`AnswerResult`** returns `null` unless `marks`, `acceptedAnswers` and `answer` are arrays of the picture count (each mark `correct` or `wrong`, each accepted entry an array of strings); otherwise a `ResultRows layout="stacked"` named "Result per picture" with one `ResultRow` per picture: `media` the thumbnail (the type's `PictureFrame`, `loading="lazy"`), label "Picture n", sent "Your label: X" or "No label", and for a wrong picture "Right answer: Y". It reads its props only and is exported from the module (`items/labelPictures`) for the teacher's results page and #481, #495.
-7. **`ResultRow` `media`**: one optional node, drawn in the body between the label and the sent line; undefined by default, so every other type renders as before.
+7. **`ResultRow` `media`**: one optional node, drawn in the body between the label and the sent line as its own line; undefined by default. The thumbnail's cap is a width on the `media` line itself, so the shared `.stacked` list gets no containment (no `container-type`, no query) and a row without `media` has the same DOM and classes as before; `ResultRows.test.tsx` asserts that, and the computed style of an existing type's rows is checked in R7-S4. If a containment were ever needed, it would be set only on a row that has `media` (a modifier class).
 8. **Tests**: Vitest per scenario (components with a parent that passes `onAnswer` back, units for `fit`, `check`, `AnswerResult` and `messages`), Playwright against the real backend for R5-S2, R6-S7, R7-S5 and R7-S7 and the fits (R5-S9, R6-S8, R7-S10); stubbed 400s by `page.route`. The camera-free, AT and real-touch points are live-check items, never test claims.
 9. **Merge and sharing**: this change touches no shared list; `i18n/en.json` and `ru.json` and `ui/ResultRows` are shared with other open changes, and the merge rule of tasks.md covers it.
 
@@ -73,7 +75,7 @@ Rule: only the tests below change, and no assertion is dropped except the THENs 
 
 - **Student item** (column `--reading-width`, `--space-group` apart): the item title, the View (type or pick: the pictures in one column below 28rem of the View's own width, two from it, each a 4:3 frame over its input or select; drag: hint, the list "Labels", the pictures with their "Put here" or placed button, "Start again"), then the frame's "Send" row and result block (`--space-block`). No card wraps the View or the rows.
 - **Marked picture**: the message stands `--space-adjacent` under its control (in drag under the cell's button); the next cell starts `--space-block` after the message.
-- **Result rows**: `ResultRows stacked`, rows `--space-group` apart; a row is the mark column (`--icon-size` wide) and the body: "Picture n", the thumbnail, "Your label: X", the muted "Right answer: Y". From 28rem of the list's own width the thumbnail stands beside the text, below it above the text, left-aligned with the text start; text wraps (`overflow-wrap: anywhere`), never truncated.
+- **Result rows**: `ResultRows stacked`, rows `--space-group` apart; a row is the mark column (`--icon-size` wide) and the body, one line under another: "Picture n", the thumbnail as its own line, "Your label: X", the muted "Right answer: Y". Every line, the thumbnail too, starts at the x of the result word (the body's start) at every width; the thumbnail is `min(--thumbnail-width, 100%)` of the body column wide. No container query and no media query is used: the thumbnail line is a block capped by its column, so the order and the start x are the same at every width; text wraps (`overflow-wrap: anywhere`), never truncated.
 
 ```
  Item title
@@ -82,9 +84,13 @@ Rule: only the tests below change, and no assertion is dropped except the THENs 
                           ! Label this picture.
  [ Send ]
  x Not correct
-   v  Picture 1   [thumb]  Your label: cat
-   x  Picture 2   [thumb]  No label
-                           Right answer: dog
+   v  Picture 1
+      [thumb]
+      Your label: cat
+   x  Picture 2
+      [thumb]
+      No label
+      Right answer: dog
 ```
 
 ### State tables
@@ -95,10 +101,10 @@ Rule (the one of photo-answer F8): a control is absent in a state or enabled; it
 
 | # | Picture state | Type (input) | Pick (select) | Drag (cell) | In the value | In `check` |
 |---|---|---|---|---|---|---|
-| U1 | empty (never labelled, blank text, or a stored label not in the pool, or a stored text over the changed pool) | empty input | "Choose" | button "Put here: picture n", disabled unless a label is selected | `null` (type: or a blank text) | `REQUIRED` |
+| U1 | empty (never labelled, blank text, or a stored label not in the pool, or a stored text over the changed pool) | empty input | "Choose" | cell group around the button "Put here: picture n", disabled unless a label is selected | `null` (type: or a blank text) | `REQUIRED` |
 | U2 | labelled | the text | the chosen label | placed button "<label>, picture n", enabled (a press takes it back) | the text | none |
 | U3 | typed over 100 units | the text, kept | not reachable | not reachable | the text | `TOO_LONG` |
-| U4 | marked by `check` (U1 or U3) | `aria-invalid`, message under the input | the same on the select | `aria-invalid`, `tabIndex=-1`, `role="group"` and `aria-describedby` on the cell; message under its button | unchanged | n/a |
+| U4 | marked by `check` (U1 or U3) | `aria-invalid`, message under the input | the same on the select | the cell group (a `div`, `role="group"`, always `tabIndex=-1`) gets `aria-invalid` and `aria-describedby`; message under its button | unchanged | n/a |
 | U5 | marked by a 400 at `answer[n-1]` | as U4, with the not-valid, TOO_LONG or `fieldErrors` text | the same | the same | unchanged | n/a |
 | U6 | frame `disabled` | natively disabled, text kept | natively disabled, choice kept | every button natively disabled, selection kept | unchanged | n/a |
 | U7 | after a result | unchanged and editable | unchanged and editable | unchanged and editable | unchanged | n/a |
@@ -144,15 +150,15 @@ Never `<body>` (design-code "Accessibility": "When the pressed control disappear
 | drag | select a label | stays on the pressed label |
 | drag | press the selected label again (the selection dropped) | stays on that label; no label is selected |
 | drag | press another label | stays on the pressed label (the selection moves) |
-| drag | put on picture n (R4-S3) | the label that took its place in the list, else the one before, else the filled button of picture n |
+| drag | put on picture n (R4-S3) | the label that took its place in the list, else the one before, else the filled button of picture n (it exists: the button is filled by this very press) |
 | drag | take back with nothing selected (R4-S4) | the returned label |
 | drag | take back with another label selected | stays on picture n's button, now "Put here" |
 | drag | "Start again" (R4-S5) | the first label of the list; the button is disabled afterwards |
-| drag | Send with unplaced pictures or a 400 | the cell group of the first marked picture (`tabIndex=-1`); Tab goes to the next enabled control after it in the document order, Shift+Tab to the previous enabled one (a placed button of an earlier picture, else the last label of the list) |
-| drag | a new `labels` list arrives (page re-read) while a "Put here" has focus | the selection is cleared and focus goes to the first label of the list, else to the cell group of that picture; with another control focused nothing moves |
+| drag | Send with unplaced pictures or a 400 | the cell group of the first marked picture (`tabIndex=-1`); Tab goes to the next enabled control after it in the document order (the general rule: "Put here" of a later picture when enabled, a later placed button, else "Start again" when enabled, else "Send"), Shift+Tab to the previous enabled one (a placed button of an earlier picture, else the last label of the list) |
+| drag | a new `labels` list arrives (page re-read) while a "Put here" has focus | the selection is cleared and focus goes to the first label of the list, else to the cell group of that picture (always `tabIndex=-1`, so `focus()` works marked or not); with another control focused nothing moves |
 | drag | a placed label is not in the new pool | the picture shows U8; no focus move |
 
-Tab order, drag: the labels of the list, then per picture its "Put here" or placed button (the marked group is not a tab stop), "Start again", "Send". Type and pick: the controls in the picture order, then "Send".
+Tab order, drag: the labels of the list, then per picture its "Put here" or placed button (the group is never a tab stop, marked or not), "Start again", "Send". Type and pick: the controls in the picture order, then "Send".
 
 ### Copy (i18n keys and text)
 
@@ -172,7 +178,7 @@ Neutral tone, sentence case, full stops on messages (as the sibling types). New 
 ### A11y (focus order, keyboard, aria-*)
 
 - Type: a native `<input>` with the `aria-label` "Label for picture n"; pick: a native `<select>`; drag: native `<button type="button">`s with no key handler (Enter and Space act as a press); the View never submits the form, only "Send" and Enter in a type input do.
-- A marked control has `aria-invalid="true"` and `aria-describedby` naming its message (`FieldError`, alert icon and text, no `role="alert"`); in drag the cell group has `role="group"`, the name of the picture's `answer` label, `tabIndex=-1`, `aria-invalid` and `aria-describedby`.
+- A marked control has `aria-invalid="true"` and `aria-describedby` naming its message (`FieldError`, alert icon and text, no `role="alert"`); in drag the cell group, a `div` around the button inside the cell's `li` (the `li` keeps its listitem role, so the list has one listitem per picture), has `role="group"` and the name of the picture's `answer` label always, `tabIndex=-1` always, and `aria-invalid` and `aria-describedby` only while marked.
 - The status of the drag mode is one polite `LiveStatus`, present before its first text, written only by the student's own actions (R4-S7); the frame's live regions are not written by marks or by a refused Send.
 - Result rows: an ordered list named "Result per picture"; each mark is an icon (`aria-hidden`) and a visually hidden word; no row is a tab stop; the thumbnail is named by the picture's alt text or "Picture n".
 - Disabled controls use the native `disabled` attribute, `--opacity-disabled` and `cursor: not-allowed`; hover rules apply under `@media (hover: hover)` and only to enabled controls.
@@ -189,9 +195,9 @@ Hierarchy everywhere: primary is the frame's "Send" (one primary per item); seco
 - **Pick.** The select under the frame; no change.
 - **Drag, stored placement after a reload (L7).** The list holds the unplaced labels, each placed label stands in its picture's button (`.placed`, centred, `--text-reading`), "Start again" enabled; hint, caption and list as today.
 - **Marked picture (U4, U5), type and pick.** The existing field error: strong danger edge on the control, alert icon at `--icon-size-small`, message in `--color-danger-text` at `--text-small` under the control; `--space-adjacent` between. No new CSS beyond passing `error`.
-- **Marked picture, drag.** The cell group wraps the button; the button's edge becomes `--color-danger-text` at `--border-width-strong` with padding reduced by the difference (the `.label[aria-pressed]` technique), the message below it. The button keeps `--opacity-disabled` when nothing is selected; the message is at full opacity and carries the error. The global `:focus-visible` outline on the group (offset `--focus-offset`) is visible after a keyboard Send and not clipped by the cell (`overflow` visible).
+- **Marked picture, drag.** The cell group (the `div` of U4, inside the `li`) wraps the button; the button's edge becomes `--color-danger-text` at `--border-width-strong` with padding reduced by the difference (the `.label[aria-pressed]` technique), the message below it. The button keeps `--opacity-disabled` when nothing is selected; the message is at full opacity and carries the error. The global `:focus-visible` outline on the group (offset `--focus-offset`) is visible after a keyboard Send and not clipped by the cell (`overflow` visible).
 - **Disabled (U6, L5).** `.label:disabled, .placed:disabled` get `--opacity-disabled` and `cursor: not-allowed`, the hover rules gain `:not(:disabled)`; a pressed label keeps its accent fill dimmed. No layout shift (the control heights are fixed by `min-block-size`).
-- **Result block under "Send" (`AnswerResult`).** Under the frame's result line, `ResultRows stacked`. Row: mark icon (`--icon-size-small` in the `--icon-size` column; success or danger colour; hidden word) | body: "Picture n" (600, base), the thumbnail (4:3, `min(var(--thumbnail-width), 100%)`, `--color-surface-sunken`, `--color-divider`, `--radius`), "Your label: X" (base) and, for wrong, "Right answer: Y" (muted, `text-wrap: pretty`).
+- **Result block under "Send" (`AnswerResult`).** Under the frame's result line, `ResultRows stacked`. Row: mark icon (`--icon-size-small` in the `--icon-size` column; success or danger colour; hidden word) | body, every line starting at the x of the result word: "Picture n" (600, base), the thumbnail as its own line (4:3, `min(var(--thumbnail-width), 100%)` of the column, `--color-surface-sunken`, `--color-divider`, `--radius`), "Your label: X" (base) and, for wrong, "Right answer: Y" (muted, `text-wrap: pretty`).
 - **Result, blank picture.** Mark `wrong`, "No label" (muted), then "Right answer: Y". **Correct picture:** mark `right`, "Your label: X", no right-answer line. **Picture fails to load:** the frame's placeholder icon and `loadFailed`; the row still reads.
 - **Changed item or units that do not line up.** `AnswerResult` returns `null`; the page shows the item result alone (and the note).
 - **Teacher's results page.** The same rows under the heading and the result line; no View above, so the thumbnails are the only pictures.
@@ -205,7 +211,7 @@ Hierarchy everywhere: primary is the frame's "Send" (one primary per item); seco
 5. **LC5** two sessions: the teacher adds or removes a picture, or removes a label, after the student's answer; the student sends: the 400 at `answer` (the changed-item banner) or `answer[i]` (the message at picture i). Reason: the backend codes of #544 as built.
 6. **LC6** keyboard only, drag, `en`: Send with nothing placed; the focus lands on the first cell group, Shift+Tab to the list, place, Tab to the next marked picture, Send. Reason: Tab continues past the disabled buttons (D2).
 7. **LC7** the teacher's results page, `ru`, a 12-picture item answered wrong: page length, lazy thumbnails, 200 percent zoom and 320 px reflow of the rows.
-8. **LC8** Windows high contrast or `forced-colors`: the pressed label, the danger edge on a marked cell, the mark icons beside their hidden words. Reason: no shot.
+8. **LC8** Windows high contrast or `forced-colors`: the pressed label, the danger edge on a marked cell, the mark icons beside their hidden words, and the disabled input and select (text still readable) at 200 percent zoom and in forced colours. Reason: no shot.
 
 ### Design rules in play
 
@@ -241,7 +247,7 @@ Full screens (5):
 4. `student-drag-marked.png`: a drag item after a keyboard Send with two pictures unlabelled: the first cell group focused (ring visible), messages under both, the list above.
 5. `teacher-results.png`: the teacher's results page with the same answer, the rows under the heading.
 
-Crops, each a state of a changed component the full screens do not show:
+Crops (shots 6 to 13), each a state of a changed component the full screens do not show:
 
 6. `type-marked.png`: an input with `aria-invalid`, the message, the ring.
 7. `pick-marked.png`: a select marked and focused.
@@ -250,12 +256,13 @@ Crops, each a state of a changed component the full screens do not show:
 10. `result-rows.png`: one row of each kind: right, wrong with the right answer, blank "No label", a long Cyrillic label wrapping.
 11. `type-too-long.png`: a 101-unit text marked with the `TOO_LONG` message.
 12. `drag-400-marked.png`: a stubbed 400 at `answer[1]` `INVALID_FORMAT` marking picture 2.
+13. `type-pick-held.png`: a type input and a pick select natively disabled during a held `PUT`, text and choice kept, `--opacity-disabled`.
 
-Not shot, with the reason: the preview and the lesson preview View (unchanged); a failed picture in a result row (`PictureFrame` is shared and shot in #473); the changed-item note (the frame's, shot in #135); the restart dialog; `ru` and 360 px; the held-answers state (the frame's, the look of shot 8).
+Not shot, with the reason: the preview and the lesson preview View (unchanged); a failed picture in a result row (`PictureFrame` is shared and shot in #473); the changed-item note (the frame's, shot in #135); the restart dialog; `ru` and 360 px; the held-answers state of the frame's own parts (its look is the frame's; the View's disabled controls are shots 8 and 13).
 
 ## Risks / Trade-offs
 
-- **Drag mode, a check mark and Tab.** The group sits below the list and every "Put here" is disabled until a label is selected, so Tab goes on to "Start again" or "Send" and the student presses Shift+Tab to the list. Same as Sort; live check LC6; the cost of keeping R4 (D2).
+- **Drag mode, a check mark and Tab.** The group (always script-focusable) sits below the list and every "Put here" is disabled until a label is selected, so Tab goes on to "Start again" or "Send" and the student presses Shift+Tab to the list. Same as Sort; live check LC6; the cost of keeping R4 (D2).
 - **A stored answer with extra entries** (a picture removed by the teacher): without the mount report the frame would send the longer array and the backend would answer a 400 at `answer` (the changed-item banner). The mount report removes it (R7-S6); if it were dropped, `check` alone would not be enough.
 - **A mark that survives an edit** (photo-answer F1): D7 and R5-S4, R6-S4 prove it for each mode.
 - **Page height.** On the student page the View and the result both show the pictures (12 pictures, about 100 rem twice). Accepted as photo-answer D14; the frame cannot pass a "View is above" flag.

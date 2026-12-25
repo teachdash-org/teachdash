@@ -22,8 +22,8 @@ Each point below is "decided by the main agent on the engineer's delegation (una
 **Engineer must look: D1, D2 and D6.**
 
 - **D1 R1 and R3 of `web-item-label-pictures` are MODIFIED (Engineer must look).** R1-S1 (the entry now has `check` and `AnswerResult`, still no `answerBody`); R3's text (local state only without `onAnswer`) and R3-S9 (the lesson-preview half stays; the student-page half's "no Send button and no result" becomes "the view is in the answer frame (R5)"). Each is copied whole from `main`; every scenario ID is kept and R3-S7 (reset) stays for the preview. Changed approved tests: `items/labelPictures/entry.test.tsx` R1-S1 and `e2e/itemLabelPictures.spec.ts` R3-S9; not a weakening: the replaced THENs describe the behaviour the issue's written scope replaces, and R5 to R7 assert the new behaviour with more checks. A fresh `reviewer` checks the test diff in the code phase.
-- **D2 Drag mode: the mark stands on the picture's cell group (Engineer must look).** `aria-invalid`, `tabIndex=-1`, `role="group"`, as Sort, because the empty "Put here" is natively disabled and cannot take the frame's focus.
-- **D6 A `media` slot in the shared `ResultRow`, a capped thumbnail (Engineer must look).** One optional prop (undefined by default, no change for other types); the thumbnail is the type's 4:3 `PictureFrame` at `min(--thumbnail-width, 100%)`. It departs from design-code "an image keeps its own aspect ratio" and from the token's stated use, as photo-answer D15.
+- **D2 Drag mode: the mark stands on the picture's cell group (Engineer must look).** The group is a `div` (`role="group"`, always `tabIndex=-1`) around the button inside the `li`; `aria-invalid` only while marked, as Sort, because the empty "Put here" is natively disabled and cannot take the frame's focus.
+- **D6 A `media` slot in the shared `ResultRow`, a capped thumbnail (Engineer must look).** One optional prop (undefined by default, no change for other types); the thumbnail is the type's 4:3 `PictureFrame` at `min(--thumbnail-width, 100%)`, its own line under "Picture n". It departs from design-code "an image keeps its own aspect ratio" and from the token's stated use, as photo-answer D15.
 - **D3** The check marks every unlabelled picture and focus goes to the first.
 - **D4** One `fit` for the stored answer (pad or cut to the picture count; type keeps the text; pick keeps a text equal to a pool label; drag keeps a text only if an unused pool entry with exactly that text exists, in picture order); a text not in the pool shows unlabelled and `check` refuses it; the View reports `fit` when it differs from `answer`; the pool order never matters, so the reshuffle on a reload is harmless.
 - **D5** R3-S7 stays for the preview; in controlled mode the View never resets the frame's answer; only the selected drag label is cleared when the `labels` list changes (with a named focus target, design.md).
@@ -31,6 +31,7 @@ Each point below is "decided by the main agent on the engineer's delegation (una
 - **D8** A typed text over 100 UTF-16 units (raw length, as the backend) gets `check` `TOO_LONG` with a fix-it message; no `maxLength`.
 - **D9** "Right answer" only for wrong pictures; a blank stored picture reads "No label"; the item result line is the frame's.
 - **D10** R2 and R4 are not modified.
+- **D12 Critic round 1 fixes (`frontend-spec-critic-1.md`, F1 to F11).** The cell group element and its always-focusable group (F1, F2), the pool-set report in R5-S1 (F3), the new file `answerMessages.ts` (F4), no containment on rows without `media` with a check (F5), the thumbnail as its own line starting at the result word's x (F6), and the scenario, shot-list and live-check fixes (F7 to F11); the full text is D12 of design.md. F12 (`issue`, info only) is not filed: the issue's own scope includes the teacher's results page, so no follow-up work exists. Decided by the main agent on the engineer's delegation (unattended run).
 - **D11** No change to `web-content-items`, `web-student-content`, `web-course-students`, `ui/AnswerFrame.tsx` or `api/studentLessons.ts`; `web-item-label-pictures` is in `FRONTEND_CAPABILITIES` already.
 
 ### Research angles agreed
@@ -50,7 +51,7 @@ The `label-pictures` item (registered by #473, interactive in the type, pick and
 - The type's `View` becomes controlled when the frame passes `onAnswer`: the answer is one `string | null` per picture in every mode, shown by a text-based `fit` against the (reshuffled) pool, reported on every change; without `onAnswer` it stays the uncontrolled preview View of R3 and R4.
 - A `check` before the send: every unlabelled picture is marked "Label this picture." and the first takes focus (the input, the select, or the picture's cell group in the drag mode); a typed text over 100 units is marked too; a 400 at `answer[i]` is shown at picture i; 404 and 413 are the frame's.
 - The frame's `disabled` disables every control natively (selection kept); placing, taking back and "Start again" report the new array.
-- The type's `AnswerResult`: a row per picture with the mark (icon and hidden word), "Picture n", a thumbnail, "Your label"/"No label" and, for a wrong picture, "Right answer"; exported for the teacher's pages (#481, #495). The shared `ResultRow` gets one optional `media` slot.
+- The type's `AnswerResult`: a row per picture with the mark (icon and hidden word), "Picture n", the thumbnail on its own line, "Your label"/"No label" and, for a wrong picture, "Right answer"; exported for the teacher's pages (#481, #495). The shared `ResultRow` gets one optional `media` slot.
 - New strings under `items.labelPictures` in `en` and `ru`.
 
 ## Capabilities
@@ -66,7 +67,7 @@ None. `web-item-label-pictures` exists (#473) and is in `FRONTEND_CAPABILITIES`.
 
 ## Impact
 
-- Frontend only: `frontend/src/items/labelPictures/` (`View`, `entry`, new `answer.ts`, `AnswerResult`, `messages.ts`), `frontend/src/ui/ResultRows.tsx` and its stylesheet (one optional prop), `i18n/en.json` and `ru.json`, tests and `frontend/e2e/itemLabelPictures.spec.ts`.
+- Frontend only: `frontend/src/items/labelPictures/` (`View`, `entry`, new `answer.ts`, new `answerMessages.ts`, `AnswerResult`; the Editor's existing `messages.ts` is not touched), `frontend/src/ui/ResultRows.tsx` and its stylesheet (one optional `media` prop, no containment on rows without it), `i18n/en.json` and `ru.json`, tests and `frontend/e2e/itemLabelPictures.spec.ts`.
 - No backend change, no Flyway migration, no new token, icon or dependency, no `.agents/design/` edit, no change of `scripts/check-scenario-coverage.sh`.
 - Existing tests that change: `items/labelPictures/entry.test.tsx` (R1-S1) and `e2e/itemLabelPictures.spec.ts` (R3-S9), listed in design.md.
 
