@@ -109,8 +109,9 @@ export function AnswerFrame({
   probe: () => Promise<'gone' | 'there' | 'failed'>
   // The retry of the answers read answered 404: the page shows the not-available state.
   onNotFound: () => void
-  // "Reload": the page reads the lesson and the answers again (R4-S11).
-  onReload: () => Promise<void>
+  // "Reload": the page reads the lesson and the answers again (R4-S11). `false` says the read
+  // failed with the page left as it was: a restart that asked then shows its error.
+  onReload: () => Promise<void | boolean>
   // The stored state of this item changed (a send, a 409 lock, a restart).
   onStoredChange?: (itemId: string, change: StoredChange) => void
   // Locked by the page, whatever the stored entry says.
@@ -423,8 +424,7 @@ export function AnswerFrame({
   async function missing() {
     const state = await probe()
     if (state === 'failed') return false
-    if (state === 'there') await onReload()
-    return true
+    return state !== 'there' || (await onReload()) !== false
   }
 
   const AnswerResult = entry.AnswerResult

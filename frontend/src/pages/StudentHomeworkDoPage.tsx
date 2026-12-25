@@ -11,6 +11,7 @@ import { ApiError } from '../api/client'
 import { listMyCourses, type StudentCourse } from '../api/studentCourses'
 import {
   getHomework,
+  sendHomework,
   type StudentHomeworkDetails,
   type StudentHomeworkItem,
 } from '../api/studentHomework'
@@ -31,10 +32,13 @@ import { HomeworkBar } from '../ui/HomeworkBar'
 import { HomeworkHead } from '../ui/HomeworkHead'
 import { HomeworkLayout } from '../ui/HomeworkLayout'
 import { HomeworkPanel, type PanelEntry } from '../ui/HomeworkPanel'
+import type { IconName } from '../ui/icons'
 import { LessonItem } from '../ui/LessonItem'
 import { LessonItemView } from '../ui/LessonItemView'
+import { LiveStatus } from '../ui/LiveStatus'
 import { PageIntro } from '../ui/Page'
 import { ClosedQuestion, Question } from '../ui/Question'
+import { SendHomeworkDialog } from '../ui/SendHomeworkDialog'
 import { StatusBadge } from '../ui/StatusBadge'
 import { StatusMessage } from '../ui/StatusMessage'
 import { TeacherComment } from '../ui/TeacherComment'
@@ -44,6 +48,13 @@ import { TitleBar } from '../ui/TitleBar'
 import { STATUS } from './homeworkStatus'
 
 const LIST = '/student/homework'
+
+// What the page says about a homework that is no longer new.
+const STATUS_LINE = {
+  'on review': 'homeworkPage.onReview',
+  returned: 'homeworkPage.returned',
+  completed: 'homeworkPage.completed',
+} as const
 
 export function StudentHomeworkDoPage() {
   const { homeworkId = '' } = useParams()
@@ -60,8 +71,8 @@ type Loaded =
       read: number
       // The number of the read that gave `homework`.
       seq: number
-      // Grows when a read turns the page read-only: every frame is remounted, so nothing
-      // typed looks sent.
+      // Grows after a successful send and when a read turns the page read-only: every frame
+      // is remounted, so nothing typed looks sent.
       generation: number
     }
   | { status: 'notFound' }
@@ -71,7 +82,19 @@ type Loaded =
 type Override = {
   saved?: { value: boolean; at: number }
   lockedAt?: number
+  // When a save of this page answered 200. It only moves forward, so it needs no `at`.
+  submittedAt?: string
 }
+
+// How an item of a returned or completed homework stands with the teacher.
+type Mark = 'toRedo' | 'redone' | 'done'
+
+// The icon and tone of each mark, the same in the panel and in the badge at the item.
+const MARK = {
+  toRedo: { icon: 'todo', tone: 'neutral' },
+  redone: { icon: 'check', tone: 'neutral' },
+  done: { icon: 'right', tone: 'success' },
+} as const
 
 // Where focus was when new page data arrived, and the item that asked for it.
 type FocusPlan = { was: Element | null; itemId?: string; readOnly: boolean }
@@ -141,8 +164,13 @@ function Homework({ homeworkId }: { homeworkId: string }) {
   const [reloads, setReloads] = useState<ReadonlyMap<string, number>>(
     () => new Map(),
   )
+  // The open confirmation, by the button that opened it.
+  const [confirming, setConfirming] = useState<HTMLElement>()
+  const [announced, setAnnounced] = useState('')
   const title = useRef<HTMLHeadingElement>(null)
   const statusLine = useRef<HTMLDivElement>(null)
+  // A send succeeded: the next applied read starts every frame again.
+  const justSent = useRef(false)
   const latest = useRef<StudentHomeworkDetails>(undefined)
   const focusPlan = useRef<FocusPlan>(undefined)
   const reloadFocus = useRef<{ was: Element | null; itemId: string }>(undefined)
@@ -150,6 +178,12 @@ function Homework({ homeworkId }: { homeworkId: string }) {
   const intro = useRef<HTMLDivElement>(null)
   const mounted = useRef(false)
   const loadSeq = useRef(0)
+  // Where the closed confirmation puts focus when "Send to" is gone with its page.
+  const [afterDialog] = useState(() => ({
+    get current(): HTMLElement | null {
+      return statusLine.current ?? retryButton.current ?? title.current
+    },
+  }))
 
   const apply = useCallback(
     (homework: StudentHomeworkDetails, seq: number, actor?: string) => {
@@ -166,13 +200,17 @@ function Homework({ homeworkId }: { homeworkId: string }) {
         }
       }
       latest.current = homework
+      const restarts = turned || justSent.current
+      justSent.current = false
       setLoaded((before) => ({
         status: 'ready',
         homework,
         seq,
         read: before.status === 'ready' ? before.read + 1 : 0,
         generation:
-          before.status === 'ready' ? before.generation + (turned ? 1 : 0) : 0,
+          before.status === 'ready'
+            ? before.generation + (restarts ? 1 : 0)
+            : 0,
       }))
     },
     [],
@@ -290,6 +328,17 @@ function Homework({ homeworkId }: { homeworkId: string }) {
       }))
     : t('rail.homework')
 
+  function badge(item: StudentHomeworkItem) {
+    // A completed homework says it once, in its status line.
+    const mark =
+      ready?.homework.status === 'returned' ? markOf(item) : undefined
+    return mark ? (
+      <StatusBadge tone={MARK[mark].tone} icon={MARK[mark].icon}>
+        {t(`homeworkPage.state.${mark}`)}
+      </StatusBadge>
+    ) : undefined
+  }
+
   function head(entry: StudentHomeworkDetails) {
     const status = STATUS[entry.status]
     const overdue =
@@ -314,14 +363,10 @@ function Homework({ homeworkId }: { homeworkId: string }) {
           </StatusBadge>
         }
         line={
-          takesAnswers(entry) ? null : (
+          entry.status === 'new' ? null : (
             <div ref={statusLine} tabIndex={-1}>
               <StatusMessage tone="neutral">
-                {t(
-                  entry.status === 'on review'
-                    ? 'homeworkPage.onReview'
-                    : 'homeworkPage.completed',
-                )}
+                {t(STATUS_LINE[entry.status])}
               </StatusMessage>
             </div>
           )
@@ -367,6 +412,90 @@ function Homework({ homeworkId }: { homeworkId: string }) {
     )
   }
 
+  function saved(itemId: string, submittedAt: string | null) {
+    override(itemId, true)
+    if (submittedAt === null) return
+    setOverrides((before) =>
+      new Map(before).set(itemId, { ...before.get(itemId), submittedAt }),
+    )
+  }
+
+  // "Done" or not after a return, and whether the answer is newer than the send it returned.
+  function markOf(item: StudentHomeworkItem): Mark | undefined {
+    const entry = ready?.homework
+    if (!entry || !item.available) return undefined
+    if (entry.status === 'completed') {
+      return item.state === 'done' ? 'done' : undefined
+    }
+    if (entry.status !== 'returned') return undefined
+    if (item.state === 'done') return 'done'
+    const sentAt = Date.parse(entry.sentAt ?? '')
+    const redone =
+      isSaved(item) &&
+      [item.answer?.submittedAt, overrides.get(item.id)?.submittedAt].some(
+        (at) => typeof at === 'string' && Date.parse(at) > sentAt,
+      )
+    return redone ? 'redone' : 'toRedo'
+  }
+
+  // The confirmed send. It resolves when the page has taken over and the dialog is closed,
+  // and rejects when the dialog must say that the send failed.
+  async function send() {
+    setAnnounced('')
+    let failure: { cause: unknown } | undefined
+    try {
+      await sendHomework(homeworkId)
+    } catch (cause) {
+      failure = { cause }
+    }
+    if (!mounted.current) return
+    const status =
+      failure?.cause instanceof ApiError ? failure.cause.status : undefined
+    // Neither refused nor done for certain: the answer of a send that worked may be lost.
+    const unsure = failure !== undefined && status !== 409 && status !== 404
+    const announce = () => {
+      if (status === 404) return
+      setAnnounced(
+        t(status === 409 ? 'homeworkPage.alreadySent' : 'homeworkPage.sent'),
+      )
+    }
+    // Set before the read, so a newer read that overtakes it starts the frames again too.
+    if (!failure) justSent.current = true
+
+    const seq = ++loadSeq.current
+    let read: StudentHomeworkDetails
+    try {
+      read = await getHomework(homeworkId)
+    } catch (readFailure) {
+      if (unsure) throw failure!.cause
+      if (!mounted.current) return
+      setConfirming(undefined)
+      announce()
+      if (seq !== loadSeq.current) return
+      if (isNotFound(readFailure)) {
+        gone()
+        focusPlan.current = { was: null, readOnly: false }
+        return
+      }
+      // The page is known to be stale: the load error replaces it.
+      latest.current = undefined
+      setLoaded({ status: 'failed' })
+      setSettled('retry')
+      return
+    }
+    if (!mounted.current) return
+    if (unsure && read.status !== 'on review') {
+      if (seq === loadSeq.current) apply(read, seq)
+      throw failure!.cause
+    }
+    if (unsure) justSent.current = true
+    setConfirming(undefined)
+    announce()
+    if (seq !== loadSeq.current) return
+    apply(read, seq)
+    if (status !== 404) focusPlan.current = { was: null, readOnly: true }
+  }
+
   function storedChanged(itemId: string, change: StoredChange) {
     if (change !== 'locked') {
       override(itemId, change === 'answered')
@@ -409,13 +538,15 @@ function Homework({ homeworkId }: { homeworkId: string }) {
     }
   }
 
-  // "Reload": the homework is read again and this one item starts again from it.
+  // "Reload": the homework is read again and this one item starts again from it. `false`
+  // when the read failed and the page stayed as it was.
   async function reload(itemId: string) {
     let read: StudentHomeworkDetails
     try {
       read = await readAgain(itemId)
     } catch (failure) {
-      if (isNotFound(failure)) gone()
+      if (!isNotFound(failure)) return false
+      gone()
       return
     }
     // A page that turned read-only remounts every frame and takes the focus itself.
@@ -489,7 +620,7 @@ function Homework({ homeworkId }: { homeworkId: string }) {
             onNotFound={gone}
             onReload={() => reload(item.id)}
             onStoredChange={storedChanged}
-            onSaved={(itemId) => override(itemId, true)}
+            onSaved={(itemId, sent) => saved(itemId, sent.submittedAt)}
             onUnsavedChange={unsavedChanged}
           />
         )}
@@ -497,19 +628,23 @@ function Homework({ homeworkId }: { homeworkId: string }) {
     )
   }
 
+  function panelState(item: StudentHomeworkItem): [IconName, string] {
+    if (!item.available) return ['lock', t('homeworkPage.state.closed')]
+    if (notSaved(item)) return ['info', t('homeworkPage.state.notSaved')]
+    const mark = markOf(item)
+    if (mark) return [MARK[mark].icon, t(`homeworkPage.state.${mark}`)]
+    return isSaved(item)
+      ? ['check', t('homeworkPage.state.answered')]
+      : ['todo', t('homeworkPage.state.notAnswered')]
+  }
+
   function panelEntry(item: StudentHomeworkItem, index: number): PanelEntry {
-    const [icon, label] = !item.available
-      ? (['lock', 'homeworkPage.state.closed'] as const)
-      : notSaved(item)
-        ? (['info', 'homeworkPage.state.notSaved'] as const)
-        : isSaved(item)
-          ? (['check', 'homeworkPage.state.answered'] as const)
-          : (['todo', 'homeworkPage.state.notAnswered'] as const)
+    const [icon, state] = panelState(item)
     return {
       number: index + 1,
       label: t('homeworkPage.question', { number: index + 1 }),
       icon,
-      state: t(label),
+      state,
     }
   }
 
@@ -559,6 +694,7 @@ function Homework({ homeworkId }: { homeworkId: string }) {
         ) : undefined
       }
     >
+      <LiveStatus message={announced} />
       <PageIntro ref={intro}>
         <FrameBanner />
         {loaded.status === 'loading' ? (
@@ -596,6 +732,7 @@ function Homework({ homeworkId }: { homeworkId: string }) {
             itemId={item.id}
             number={index + 1}
             label={t('homeworkPage.question', { number: index + 1 })}
+            badge={badge(item)}
           >
             {body(item, ready)}
           </Question>
@@ -617,6 +754,20 @@ function Homework({ homeworkId }: { homeworkId: string }) {
               : t('homeworkPage.unsavedCount', { count: changed })
           }
           send={t('homeworkPage.send', { name: ready.homework.teacherName })}
+          onSend={(button) => {
+            setAnnounced('')
+            setConfirming(button)
+          }}
+        />
+      ) : null}
+      {confirming ? (
+        <SendHomeworkDialog
+          unanswered={open.filter((item) => !isSaved(item)).length}
+          unsaved={changed}
+          opener={confirming}
+          fallbackFocus={afterDialog}
+          send={send}
+          onCancel={() => setConfirming(undefined)}
         />
       ) : null}
     </HomeworkLayout>

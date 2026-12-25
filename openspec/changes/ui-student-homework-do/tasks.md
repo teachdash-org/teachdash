@@ -28,9 +28,9 @@ Frontend only: no "Failing tests" section and no test review. Each group lands i
 
 ## 4. Sending and after a return (R14, R15)
 
-- [ ] 4.1 `sendHomework`, the confirmation and every outcome of design.md "The send"; the read-only page. Add the busy keys to `busyLabels.test.ts`. Tests: web-homework/R14-S1 to S14 (S5 in Playwright).
-- [ ] 4.2 The returned and completed states, badges, comment box, item states. Tests: web-homework/R15-S1 to S8.
-- [ ] 4.3 Targeted Playwright run of `studentHomeworkDo` against the real backend (save, send, return, send again).
+- [x] 4.1 `sendHomework`, the confirmation and every outcome of design.md "The send"; the read-only page. Add the busy keys to `busyLabels.test.ts`. Tests: web-homework/R14-S1 to S14 (S5 in Playwright).
+- [x] 4.2 The returned and completed states, badges, comment box, item states. Tests: web-homework/R15-S1 to S8.
+- [x] 4.3 Targeted Playwright run of `studentHomeworkDo` against the real backend (save, send, return, send again).
 
 ## 5. The list link, Russian, phones and keyboard (R11, R12, R16)
 

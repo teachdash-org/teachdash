@@ -143,6 +143,13 @@ export async function getHomework(
   }
 }
 
+// Sends the homework for review; a 204 resolves.
+export async function sendHomework(homeworkId: string): Promise<void> {
+  await apiRequest(`student/homework/${encodeURIComponent(homeworkId)}/send`, {
+    method: 'POST',
+  })
+}
+
 // The student's homework in the backend's order (newest first). A body that is not a list, or
 // one malformed entry, throws: neither "no homework" nor a partial list is ever shown.
 export async function listMyHomework(

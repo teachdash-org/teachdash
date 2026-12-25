@@ -36,6 +36,10 @@
   min-inline-size: 0;
 }
 
+.badge {
+  margin-block-end: var(--space-inline);
+}
+
 /* The item's last line must not add its own margin to the gap between questions. */
 .content > :last-child > :last-child {
   margin-block-end: 0;

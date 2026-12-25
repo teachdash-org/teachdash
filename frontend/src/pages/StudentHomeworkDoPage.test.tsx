@@ -214,6 +214,38 @@ const lockFrame = () => lockedLine()?.closest('[tabindex]') ?? null
 const heading = (number: number) =>
   screen.getByRole('heading', { level: 2, name: `Question ${number}` })
 
+const sendTo = () =>
+  screen.getByRole('button', { name: 'Send to Anna' }) as HTMLButtonElement
+const confirmation = () =>
+  screen.getByRole('dialog', { name: en.homeworkPage.confirm.title })
+const dialogButton = (name: string) =>
+  within(confirmation()).getByRole('button', { name }) as HTMLButtonElement
+// The lines of the open dialog's description after what a send means.
+const dialogLines = () => {
+  const description = document.getElementById(
+    confirmation().getAttribute('aria-describedby')!,
+  )!
+  const [body, ...lines] = [...description.children].map(
+    (line) => line.textContent,
+  )
+  expect(body).toBe(en.homeworkPage.confirm.body)
+  return lines
+}
+// Opens the confirmation, reads its lines and goes back.
+function confirmationLines() {
+  press(sendTo())
+  const lines = dialogLines()
+  fireEvent.click(dialogButton(en.homeworkPage.confirm.keep))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  return lines
+}
+async function confirmSend() {
+  press(sendTo())
+  await act(async () => {
+    press(dialogButton(en.homeworkPage.confirm.send))
+  })
+}
+
 function noPanelNoBar() {
   expect(screen.queryByRole('complementary')).toBeNull()
   expect(screen.queryByRole('button', { name: /^Send to/ })).toBeNull()
@@ -1151,6 +1183,12 @@ test('[web-homework/R13-S26] A recording or photo not yet saved is unsaved', asy
   await h1('Week 1')
   const states = () => panelStates()
   expect(states()).toEqual(['Not answered', 'Not answered'])
+  // the pending item is named as not saved, and it still has no answer
+  const oneUnsaved = () =>
+    expect(confirmationLines()).toEqual([
+      '2 questions have no answer.',
+      '1 answer is not saved and will not be sent.',
+    ])
 
   // recording not yet made, cancelled
   permissionHeld = true
@@ -1158,6 +1196,7 @@ test('[web-homework/R13-S26] A recording or photo not yet saved is unsaved', asy
   await settle()
   expect(states()[0]).toBe('Not saved')
   expect(counts()).toEqual(['Answered: 0 of 2', 'Not saved: 1'])
+  oneUnsaved()
   await pressIn(1, 'Cancel')
   expect(states()[0]).toBe('Not answered')
   expect(counts()).toEqual(['Answered: 0 of 2'])
@@ -1167,14 +1206,18 @@ test('[web-homework/R13-S26] A recording or photo not yet saved is unsaved', asy
   await pressIn(1, 'Record')
   await settle()
   expect(states()[0]).toBe('Not saved')
+  oneUnsaved()
   await pressIn(1, 'Stop')
   expect(states()[0]).toBe('Not saved')
+  oneUnsaved()
 
   // upload running, then failed
   await pressIn(1, 'Use this recording')
   expect(states()[0]).toBe('Not saved')
+  oneUnsaved()
   await act(async () => FakeXhr.instances.at(-1)!.fail())
   expect(states()[0]).toBe('Not saved')
+  oneUnsaved()
 
   // attached and not saved
   await pressIn(1, 'Use this recording')
@@ -1182,11 +1225,18 @@ test('[web-homework/R13-S26] A recording or photo not yet saved is unsaved', asy
   expect(states()[0]).toBe('Not saved')
 
   // a photo: upload running, failed, then attached
+  const twoUnsaved = () =>
+    expect(confirmationLines()).toEqual([
+      '2 questions have no answer.',
+      '2 answers are not saved and will not be sent.',
+    ])
   await pickPhoto(2)
   expect(states()[1]).toBe('Not saved')
+  twoUnsaved()
   await act(async () => FakeXhr.instances.at(-1)!.fail())
   expect(states()[1]).toBe('Not saved')
   expect(counts()).toEqual(['Answered: 0 of 2', 'Not saved: 2'])
+  twoUnsaved()
 
   await pressIn(2, 'Try again: photo 1')
   await uploaded('image')
@@ -1228,6 +1278,7 @@ test('[web-homework/R13-S27] An item the student did not touch is never "Not sav
   expect(question(1).getAllByRole('textbox')).toHaveLength(2)
   await waitFor(() => expect(panelStates()[2]).toBe('Answered'))
   expect(panelStates().slice(0, 2)).toEqual(['Answered', 'Not answered'])
+  expect(confirmationLines()).toEqual(['1 question has no answer.'])
 
   for (const number of [1, 2]) {
     fireEvent.change(question(number).getAllByRole('textbox')[1], {
@@ -1513,4 +1564,616 @@ test('[web-homework/R13-S34] A label-pictures item has no answer form', async ()
     view.unmount()
     fetchMock.mockReset()
   }
+})
+
+const SEND = 'student/homework/5/send'
+const posts = () => calls('POST').map((call) => call[0])
+const networkError = () => Promise.reject(new TypeError('Failed to fetch'))
+const announced = (text: string) =>
+  expect(statusTexts().filter((status) => status === text)).toEqual([text])
+const badges = () =>
+  [...main().querySelectorAll('[data-question]')].map(
+    (one) => one.querySelector('[class*="badge"] > span')?.textContent ?? '',
+  )
+const lineOf = (text: string) => () =>
+  screen.getByText(text).closest('[tabindex]')
+
+// The page as a sent homework leaves it: nothing to type, press or send.
+function expectReadOnly() {
+  for (const input of within(main()).queryAllByRole('textbox')) {
+    expect((input as HTMLInputElement).disabled).toBe(true)
+  }
+  expect(within(main()).queryByRole('button', { name: 'Save' })).toBeNull()
+  expect(restartButtons()).toHaveLength(0)
+  expect(screen.queryByRole('button', { name: /^Send to/ })).toBeNull()
+  expect(counts()).toEqual([])
+  expect(screen.queryByText(en.homeworkPage.whenSend.title)).toBeNull()
+  expect(lockedLine()).toBeNull()
+}
+
+test('[web-homework/R14-S1] The confirmation counts unanswered questions', async () => {
+  backend(
+    serves({
+      items: [
+        item({ id: 'a', answer: answer('a') }),
+        item({ id: 'b' }),
+        item({ id: 'c' }),
+      ],
+    }),
+  )
+  open()
+  await h1('Week 1')
+  press(sendTo())
+
+  expect(
+    within(confirmation()).getByText(en.homeworkPage.confirm.body),
+  ).toBeTruthy()
+  expect(dialogLines()).toEqual(['2 questions have no answer.'])
+  const keep = dialogButton('Keep editing')
+  expect(document.activeElement).toBe(keep)
+  expect(dialogButton('Send').className).toContain('primary')
+  expect(keep.className).toContain('secondary')
+  expect(posts()).toEqual([])
+})
+
+test('[web-homework/R14-S2] A complete homework is confirmed without warnings', async () => {
+  backend(serves({ items: [item({ id: 'a', answer: answer('a') })] }))
+  open()
+  await h1('Week 1')
+  press(sendTo())
+  expect(dialogLines()).toEqual([])
+})
+
+test('[web-homework/R14-S3] Unsaved answers are named, a save in flight included', async () => {
+  const data = server({
+    items: [item({ id: 'a', answer: answer('a') }), item({ id: 'b' })],
+  })
+  const held = pending()
+  backend(data.read, { [answerPath('11', 'b')]: () => held.promise })
+  open()
+  await h1('Week 1')
+  type(1, 'changed')
+  type(2, 'new')
+  press(saveButton(2))
+  press(sendTo())
+  expect(dialogLines()).toEqual([
+    '1 question has no answer.',
+    '2 answers are not saved and will not be sent.',
+  ])
+
+  data.setItem('b', { answer: answer('b', { answer: ['new'] }) })
+  await act(async () => held.finish(saved('b')()))
+  await waitFor(() =>
+    expect(dialogLines()).toEqual([
+      '1 answer is not saved and will not be sent.',
+    ]),
+  )
+  expect(dialogButton('Send').disabled).toBe(false)
+})
+
+test('[web-homework/R14-S4] Items of closed lessons are not counted', async () => {
+  backend(
+    serves({
+      items: [
+        item({ id: 'a', answer: answer('a') }),
+        item({ id: 'b', available: false, content: null }),
+      ],
+    }),
+  )
+  open()
+  await h1('Week 1')
+  press(sendTo())
+  expect(dialogLines()).toEqual([])
+  expect(dialogButton('Send').disabled).toBe(false)
+})
+
+// A `new` homework with a saved, an unanswered and a changed item; the send turns it.
+function sendable(response: () => Response | Promise<Response> = noContent) {
+  const data = server({
+    items: [
+      item({ id: 'a', answer: answer('a') }),
+      item({ id: 'b' }),
+      item({ id: 'c', answer: answer('c') }),
+    ],
+  })
+  backend(data.read, {
+    [SEND]: () => {
+      data.set({ status: 'on review', sentAt: '2026-03-21T12:00:00Z' })
+      return response()
+    },
+  })
+  return data
+}
+
+async function expectSent() {
+  await waitForFocus(statusLine)
+  expect(posts()).toEqual([`/api/${SEND}`])
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(within(main()).getByText('On review')).toBeTruthy()
+  announced('Homework sent.')
+  expectReadOnly()
+  expect([box(1).value, box(2).value, box(3).value]).toEqual(['cat', '', 'cat'])
+  expect(panelStates()).toEqual(['Answered', 'Not answered', 'Answered'])
+}
+
+test('[web-homework/R14-S6] A sent homework becomes read-only', async () => {
+  sendable()
+  open()
+  await h1('Week 1')
+  type(3, 'unsaved')
+  fetchMock.mockClear()
+  await confirmSend()
+
+  await expectSent()
+  expect(reads().filter((call) => call[1]?.method !== 'POST')).toHaveLength(1)
+})
+
+test('[web-homework/R14-S7] The send is pending', async () => {
+  const held = pending()
+  backend(serves(), { [SEND]: () => held.promise })
+  open()
+  await h1('Week 1')
+  await confirmSend()
+
+  const dialog = confirmation()
+  // the hidden "Send" holds the width beside "Sending…"
+  const send = within(dialog).getByText('Sending…').closest('button')!
+  expect(send.textContent).toBe('SendSending…')
+  expect(send.disabled).toBe(true)
+  expect(send.getAttribute('aria-busy')).toBe('true')
+  fireEvent.click(send)
+  fireEvent.keyDown(dialog, { key: 'Escape' })
+  fireEvent(dialog, new Event('cancel', { cancelable: true }))
+  expect(dialogButton('Keep editing').disabled).toBe(true)
+  expect(dialogButton(en.ui.closeDialog).disabled).toBe(true)
+  expect(confirmation()).toBe(dialog)
+  expect(posts()).toEqual([`/api/${SEND}`])
+})
+
+test('[web-homework/R14-S8] A failed send can be retried', async () => {
+  for (const run of ['still new', 'read fails too']) {
+    const data = server({ items: [item({ id: 'a' })] })
+    let broken = false
+    backend(() => (broken ? failing() : data.read()), {
+      [SEND]: () => {
+        broken = run === 'read fails too'
+        return failing()
+      },
+    })
+    const view = open()
+    await h1('Week 1')
+    type(1, 'kept')
+    await confirmSend()
+
+    const alert = await within(confirmation()).findByRole('alert')
+    expect(alert.textContent, run).toBe(
+      'The homework could not be sent. Try again.',
+    )
+    const send = dialogButton('Send')
+    await waitForFocus(send)
+    // the alert stands under the buttons
+    expect(
+      send.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(box(1).value).toBe('kept')
+    expect(screen.queryByText(en.homeworkPage.loadFailed)).toBeNull()
+
+    // and the retry sends again
+    await act(async () => {
+      press(send)
+    })
+    expect(posts(), run).toHaveLength(2)
+    view.unmount()
+    fetchMock.mockReset()
+  }
+})
+
+test('[web-homework/R14-S9] A homework already sent from elsewhere', async () => {
+  for (const [status, badge, line] of [
+    ['on review', 'On review', en.homeworkPage.onReview],
+    ['completed', 'Completed', en.homeworkPage.completed],
+  ]) {
+    const data = server({ items: [item({ id: 'a' })] })
+    backend(data.read, {
+      [SEND]: () => {
+        data.set({ status })
+        return problem(409, 'HOMEWORK_NOT_SENDABLE')
+      },
+    })
+    const view = open()
+    await h1('Week 1')
+    fetchMock.mockClear()
+    await confirmSend()
+
+    await waitForFocus(lineOf(line))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(within(main()).getByText(badge)).toBeTruthy()
+    announced('This homework was already sent.')
+    expectReadOnly()
+    expect(reads().filter((call) => call[1]?.method !== 'POST')).toHaveLength(1)
+    view.unmount()
+    fetchMock.mockReset()
+  }
+})
+
+test('[web-homework/R14-S10] A homework deleted before the send', async () => {
+  let deleted = false
+  backend(() => (deleted ? notFound() : serves()()), {
+    [SEND]: () => {
+      deleted = true
+      return notFound()
+    },
+  })
+  open()
+  await h1('Week 1')
+  fetchMock.mockClear()
+  await confirmSend()
+
+  expect(await screen.findByText(en.homeworkPage.notFound)).toBeTruthy()
+  expect(screen.queryByRole('dialog')).toBeNull()
+  await waitForFocus(await h1('Homework'))
+  expect(reads().filter((call) => call[1]?.method !== 'POST')).toHaveLength(1)
+})
+
+test('[web-homework/R14-S11] A lost response of a send that worked', async () => {
+  sendable(networkError)
+  open()
+  await h1('Week 1')
+  type(3, 'unsaved')
+  await confirmSend()
+
+  await expectSent()
+})
+
+test('[web-homework/R14-S12] The read after a send fails', async () => {
+  for (const [response, message] of [
+    [noContent, 'Homework sent.'],
+    [
+      () => problem(409, 'HOMEWORK_NOT_SENDABLE'),
+      'This homework was already sent.',
+    ],
+  ] as const) {
+    const data = server({ items: [item({ id: 'a' })] })
+    let broken = false
+    backend(() => (broken ? failing() : data.read()), {
+      [SEND]: () => {
+        broken = true
+        data.set({ status: 'on review' })
+        return response()
+      },
+    })
+    const view = open()
+    await h1('Week 1')
+    type(1, 'typed')
+    await confirmSend()
+
+    expect(await screen.findByText(en.homeworkPage.loadFailed)).toBeTruthy()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await waitForFocus(tryAgain)
+    announced(message)
+    expect(within(main()).queryByRole('textbox')).toBeNull()
+
+    broken = false
+    await act(async () => {
+      press(tryAgain())
+    })
+    await waitForFocus(await h1('Week 1'))
+    expect(within(main()).getByText(en.homeworkPage.onReview)).toBeTruthy()
+    expectReadOnly()
+    expect(box(1).value).toBe('')
+    view.unmount()
+    fetchMock.mockReset()
+  }
+})
+
+test('[web-homework/R14-S13] A homework on review is read-only without the teacher marks', async () => {
+  backend(
+    serves({
+      status: 'on review',
+      sentAt: '2026-03-20T11:00:00Z',
+      reviewComment: 'Not yet for you.',
+      items: [
+        item({ id: 'a' }),
+        item({ id: 'b', state: 'done', answer: answer('b') }),
+        item({
+          id: 'c',
+          state: 'redo',
+          answer: answer('c', {
+            result: 'wrong',
+            checkedAt: '2026-03-20T12:00:00Z',
+            comment: 'Look again.',
+          }),
+        }),
+      ],
+    }),
+  )
+  open()
+  await h1('Week 1')
+
+  expect(within(main()).getByText(en.homeworkPage.onReview)).toBeTruthy()
+  expectReadOnly()
+  expect(panelStates()).toEqual(['Not answered', 'Answered', 'Answered'])
+  expect(within(document.body).queryByText(/Done|To redo|Redone/)).toBeNull()
+  expect(question(3).getByText('Look again.')).toBeTruthy()
+  expect(screen.queryByText('Not yet for you.')).toBeNull()
+})
+
+test('[web-homework/R14-S14] A homework with no available item', async () => {
+  backend(
+    serves({
+      items: [
+        item({ id: 'a', available: false, content: null }),
+        item({ id: 'b', available: false, content: null }),
+      ],
+    }),
+  )
+  open()
+  await h1('Week 1')
+  expect(sendTo()).toBeTruthy()
+  expect(counts()).toEqual([])
+  press(sendTo())
+  expect(dialogLines()).toEqual([])
+  expect(dialogButton('Send').disabled).toBe(false)
+})
+
+const SENT_AT = '2026-03-15T10:00:00Z'
+const returned = (items: unknown[], fields: Record<string, unknown> = {}) => ({
+  status: 'returned',
+  sentAt: SENT_AT,
+  items,
+  ...fields,
+})
+const before = (itemId: string, fields: Record<string, unknown> = {}) =>
+  answer(itemId, { submittedAt: '2026-03-14T10:00:00Z', ...fields })
+
+test('[web-homework/R15-S1] A returned homework says what to do', async () => {
+  backend(
+    serves(
+      returned([item({ state: 'redo' })], {
+        reviewComment: 'Check the verbs',
+        reviewCommentAt: '2026-03-12T12:00:00Z',
+        instruction: 'Do both.',
+      }),
+    ),
+  )
+  open()
+  await h1('Week 1')
+
+  expect(within(main()).getByText('Returned')).toBeTruthy()
+  expect(
+    within(main()).getByText(
+      'Returned to you. Redo the marked questions and send the homework again.',
+    ),
+  ).toBeTruthy()
+  const label = within(main()).getByText(
+    'Comment from your teacher on March 12, 2026',
+  )
+  const text = within(main()).getByText('Check the verbs')
+  const instruction = within(main()).getByText('Do both.')
+  for (const above of [label, text]) {
+    expect(
+      above.compareDocumentPosition(instruction) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+  }
+})
+
+test('[web-homework/R15-S2] A return without a comment', async () => {
+  backend(serves(returned([item({ state: 'redo' })])))
+  open()
+  await h1('Week 1')
+  expect(within(main()).getByText(en.homeworkPage.returned)).toBeTruthy()
+  expect(within(main()).queryByText(/Comment from your teacher/)).toBeNull()
+})
+
+test('[web-homework/R15-S3] A redo item is marked until it is saved again', async () => {
+  const data = server(
+    returned([
+      item({ id: 'a', state: 'redo', answer: before('a') }),
+      item({ id: 'b', state: 'redo' }),
+    ]),
+  )
+  backend(data.read, {
+    [answerPath('11', 'a')]: () => {
+      data.setItem('a', {
+        answer: answer('a', { submittedAt: '2026-03-21T12:00:00Z' }),
+      })
+      return saved('a')()
+    },
+  })
+  const view = open()
+  await h1('Week 1')
+  expect(panelStates()).toEqual(['To redo', 'To redo'])
+  expect(badges()).toEqual(['To redo', 'To redo'])
+  expect(box(1).disabled || box(2).disabled).toBe(false)
+
+  type(1, 'dog')
+  press(saveButton(1))
+  await waitFor(() => expect(panelStates()).toEqual(['Redone', 'To redo']))
+  expect(badges()).toEqual(['Redone', 'To redo'])
+  view.unmount()
+
+  open()
+  await h1('Week 1')
+  expect(panelStates()).toEqual(['Redone', 'To redo'])
+  expect(badges()).toEqual(['Redone', 'To redo'])
+})
+
+test('a save counts as redone even when the read after it fails', async () => {
+  const data = server(
+    returned([item({ id: 'a', state: 'redo', answer: before('a') })]),
+  )
+  let broken = false
+  backend(() => (broken ? failing() : data.read()), {
+    [answerPath('11', 'a')]: () => {
+      broken = true
+      return saved('a')()
+    },
+  })
+  open()
+  await h1('Week 1')
+  type(1, 'dog')
+  press(saveButton(1))
+  await waitFor(() => expect(panelStates()).toEqual(['Redone']))
+})
+
+test('[web-homework/R15-S4] A done item is read-only', async () => {
+  for (const isLocked of [true, false]) {
+    backend(
+      serves(
+        returned([
+          item({
+            state: 'done',
+            locked: isLocked,
+            answer: before('i1', { locked: isLocked }),
+          }),
+        ]),
+      ),
+    )
+    const view = open()
+    await h1('Week 1')
+    expect(box(1).disabled).toBe(true)
+    expect(question(1).queryByRole('button', { name: 'Save' })).toBeNull()
+    expect(restartButtons()).toHaveLength(0)
+    expect(lockedLine()).toBeNull()
+    expect(badges()).toEqual(['Done'])
+    expect(panelStates()).toEqual(['Done'])
+    view.unmount()
+    fetchMock.mockReset()
+  }
+})
+
+test('[web-homework/R15-S5] A locked redo item is read-only', async () => {
+  backend(
+    serves(
+      returned([
+        item({
+          state: 'redo',
+          locked: true,
+          answer: before('i1', { locked: true }),
+        }),
+      ]),
+    ),
+  )
+  open()
+  await h1('Week 1')
+  expect(box(1).disabled).toBe(true)
+  expect(question(1).queryByRole('button', { name: 'Save' })).toBeNull()
+  expect(lockedLine()).toBeTruthy()
+  expect(badges()).toEqual(['To redo'])
+  expect(panelStates()).toEqual(['To redo'])
+})
+
+test('[web-homework/R15-S6] A closed item in a returned homework', async () => {
+  backend(
+    serves(
+      returned([item({ state: 'redo', available: false, content: null })]),
+    ),
+  )
+  open()
+  await h1('Week 1')
+  expect(question(1).getByText('Not available now')).toBeTruthy()
+  expect(question(1).queryByText('To redo')).toBeNull()
+  expect(panelStates()).toEqual(['Not available now'])
+})
+
+test('[web-homework/R15-S7] A returned homework is sent again', async () => {
+  const data = server(
+    returned(
+      [
+        item({
+          id: 'a',
+          state: 'redo',
+          answer: answer('a', { submittedAt: '2026-03-20T10:00:00Z' }),
+        }),
+      ],
+      { reviewComment: 'Check the verbs' },
+    ),
+  )
+  backend(data.read, {
+    [SEND]: () => {
+      data.set({ status: 'on review', sentAt: '2026-03-21T12:00:00Z' })
+      return noContent()
+    },
+  })
+  open()
+  await h1('Week 1')
+  expect(within(main()).getByText('Check the verbs')).toBeTruthy()
+  await confirmSend()
+
+  await waitForFocus(statusLine)
+  expect(posts()).toEqual([`/api/${SEND}`])
+  expect(within(main()).getByText('On review')).toBeTruthy()
+  announced('Homework sent.')
+  expectReadOnly()
+  expect(panelStates()).toEqual(['Answered'])
+  expect(screen.queryByText('Check the verbs')).toBeNull()
+})
+
+test('[web-homework/R15-S8] A completed homework is read-only', async () => {
+  backend(
+    serves({
+      status: 'completed',
+      sentAt: SENT_AT,
+      reviewComment: 'Well done.',
+      items: [
+        item({
+          id: 'a',
+          state: 'done',
+          locked: true,
+          answer: before('a', { locked: true }),
+        }),
+        item({ id: 'b', state: 'done', answer: before('b') }),
+      ],
+    }),
+  )
+  open()
+  await h1('Week 1')
+  expect(within(main()).getByText('Completed')).toBeTruthy()
+  expect(within(main()).getByText(en.homeworkPage.completed)).toBeTruthy()
+  expect(within(main()).getByText('Well done.')).toBeTruthy()
+  expectReadOnly()
+  expect(panelStates()).toEqual(['Done', 'Done'])
+  expect(badges()).toEqual(['', ''])
+})
+
+test('a restart whose reload fails shows the dialog error and keeps the page', async () => {
+  const data = server({
+    items: [item({ id: 'a' }), item({ id: 'b', answer: answer('b') })],
+  })
+  // the probe finds the item, the reload of it fails
+  let left: number | undefined
+  let breaks = true
+  backend(() => (left === undefined || left-- > 0 ? data.read() : failing()), {
+    [answerPath('11', 'b')]: () => {
+      left = breaks ? 1 : undefined
+      return notFound()
+    },
+  })
+  open()
+  await h1('Week 1')
+  type(1, 'kept')
+  await answerAgain(2)
+
+  expect(
+    await restartDialog().findByText(en.studentLesson.restart.item.failed),
+  ).toBeTruthy()
+  const confirm = restartDialog().getByRole('button', {
+    name: en.studentLesson.restart.item.action,
+  }) as HTMLButtonElement
+  expect(confirm.disabled).toBe(false)
+  expect(box(1).value).toBe('kept')
+  expect(box(2).value).toBe('cat')
+  expect(screen.queryByText(en.homeworkPage.loadFailed)).toBeNull()
+
+  // usable again: the retry reads and starts the item from the stored answer
+  left = undefined
+  breaks = false
+  data.setItem('b', { answer: answer('b', { answer: ['new'] }) })
+  await act(async () => {
+    press(confirm)
+  })
+  await waitFor(() => expect(box(2).value).toBe('new'))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(box(1).value).toBe('kept')
 })

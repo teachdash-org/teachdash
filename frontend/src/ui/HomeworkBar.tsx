@@ -9,11 +9,14 @@ export function HomeworkBar({
   progress,
   unsaved,
   send,
+  onSend,
 }: {
   // Absent with no question to count.
   progress?: string
   unsaved?: string
   send: string
+  // Gets the pressed button: the dialog returns focus to it (Safari focuses no clicked one).
+  onSend: (button: HTMLButtonElement) => void
 }) {
   const bar = useRef<HTMLDivElement>(null)
   useReservedBottomBar(bar)
@@ -25,7 +28,7 @@ export function HomeworkBar({
         {unsaved === undefined ? null : <span>{unsaved}</span>}
       </p>
       <div className={styles.send}>
-        <Button>{send}</Button>
+        <Button onClick={(event) => onSend(event.currentTarget)}>{send}</Button>
       </div>
     </div>
   )

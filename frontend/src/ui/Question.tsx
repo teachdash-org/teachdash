@@ -8,12 +8,15 @@ export function Question({
   itemId,
   number,
   label,
+  badge,
   children,
 }: {
   // Found again after a read by what holds the focus.
   itemId: string
   number: number
   label: string
+  // How the question stands after a return, above what the item shows.
+  badge?: ReactNode
   children: ReactNode
 }) {
   return (
@@ -22,7 +25,10 @@ export function Question({
         <span aria-hidden="true">{number}</span>
         <span className={styles.hidden}>{label}</span>
       </h2>
-      <div className={styles.content}>{children}</div>
+      <div className={styles.content}>
+        {badge ? <div className={styles.badge}>{badge}</div> : null}
+        {children}
+      </div>
     </div>
   )
 }
