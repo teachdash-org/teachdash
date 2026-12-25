@@ -931,6 +931,7 @@ test('[web-content-items/R7-S17] An entry whose code is in no catalogue group is
     'audio',
     'voice-recording',
     'photo-answer',
+    'wordlist',
   ])
 })
 
@@ -1039,6 +1040,7 @@ test('[web-content-items/R12-S9] A later type issue only adds its registry entry
     'audio',
     'voice-recording',
     'photo-answer',
+    'wordlist',
   ])
 })
 

@@ -37,13 +37,15 @@ async function setup(
   playwright: Parameters<typeof createTeacherAndLoginInUi>[1],
   baseURL: string | undefined,
   lang: Lang = 'en',
+  // `null`: a course with no target language, for any UI language.
+  targetLanguage: string | null = lang === 'ru' ? null : 'en',
 ) {
   await createTeacherAndLoginInUi(page, playwright, baseURL, 'Anna')
   if (lang === 'ru') await chooseLanguage(page, 'ru')
   const course = await post(page, 'teacher/courses', {
     title: 'English B1',
     instructionLanguage: lang === 'ru' ? 'ru' : 'en',
-    targetLanguage: lang === 'ru' ? null : 'en',
+    targetLanguage,
   })
   const lessons = `teacher/courses/${course.id}/lessons`
   const fresh = async (width = phone ? 360 : 1280, height = 860) => {
@@ -2083,7 +2085,7 @@ for (const lang of ['en', 'ru'] as const) {
   }) => {
     // given the lesson page at 1280 x 1580 and at 360, an empty part
     const lesson = await (
-      await setup(page, playwright, baseURL, lang)
+      await setup(page, playwright, baseURL, lang, null)
     ).fresh(phone ? 360 : 1280, 1580)
     const kinds = copy(lang).items
     const names = kinds.types

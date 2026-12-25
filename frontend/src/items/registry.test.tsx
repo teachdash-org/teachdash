@@ -179,6 +179,7 @@ test.each([
       'audio',
       'voice-recording',
       'photo-answer',
+      'wordlist',
     ])
     expect(theory).toBe(theoryEntry)
     expect(theory?.code).toBe('theory')

@@ -16,6 +16,8 @@ type Props = Omit<
   icon: IconName
   labelKey: string
   labelContext?: string
+  // The whole accessible name, where it is not "label: context"; the tooltip stays `labelKey`.
+  accessibleName?: string
   compact?: boolean
   tooltipDisabled?: boolean
   avoidBelow?: RefObject<HTMLElement | null>
@@ -25,6 +27,7 @@ export function IconButton({
   icon,
   labelKey,
   labelContext,
+  accessibleName: givenName,
   compact,
   tooltipDisabled,
   avoidBelow,
@@ -39,7 +42,8 @@ export function IconButton({
   useImperativeHandle(ref, () => trigger.current!, [])
   const Icon = icons[icon]
   const label = t(labelKey)
-  const accessibleName = labelContext ? `${label}: ${labelContext}` : label
+  const accessibleName =
+    givenName ?? (labelContext ? `${label}: ${labelContext}` : label)
   const classes = [styles.button, compact && styles.compact, className]
     .filter(Boolean)
     .join(' ')

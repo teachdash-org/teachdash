@@ -934,6 +934,11 @@
         "full": "Photo answer",
         "description": "The student sends photos of written work."
       },
+      "wordlist": {
+        "short": "Vocab",
+        "full": "Word list",
+        "description": "Words with translations the student can add to the dictionary."
+      },
       "other": {
         "short": "Other",
         "full": "Other item"
@@ -1899,6 +1904,42 @@
       "result": {
         "label": "Sent photos",
         "open": "Photo {{n}} of {{total}}: open full size (opens in a new tab)"
+      }
+    },
+    "wordlist": {
+      "language": "Translation language",
+      "words": "Words",
+      "hint": "Up to {{words}} words. A word is up to {{word}} characters, a translation up to {{translation}}.",
+      "word": "Word",
+      "translation": "Translation",
+      "wordN": "Word {{n}}",
+      "translationN": "Translation {{n}}",
+      "remove": "Remove word",
+      "removeN": "Remove word {{n}}",
+      "add": "Add word",
+      "count": "Words: {{n}} of {{max}}",
+      "characters": "Characters: {{n}} of {{max}}",
+      "errors": {
+        "wordRequired": "Enter the word.",
+        "wordTooLong": "The word is longer than {{max}} characters. Shorten it.",
+        "translationRequired": "Enter the translation.",
+        "translationTooLong": "The translation is longer than {{max}} characters. Shorten it.",
+        "language": "Choose the translation language.",
+        "wordsRequired": "Add at least one word.",
+        "wordsTooLong": "A list holds at most {{max}} words. Remove some."
+      },
+      "view": {
+        "translation": "Translation: {{language}}",
+        "add": "Add",
+        "addName": "Add: {{word}}",
+        "addAll": "Add all",
+        "adding": "Adding…",
+        "added": "In your dictionary",
+        "resultAdded": "Added: {{n}}.",
+        "resultSkipped": "Already in your dictionary: {{n}}.",
+        "notApplicable": "These words cannot be added to your dictionary for this course.",
+        "failed": "The words could not be added. Try again.",
+        "changed": "This list changed or is no longer available. Reload the lesson."
       }
     },
     "link": {

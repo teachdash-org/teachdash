@@ -38,6 +38,7 @@ test('[web-content-items/R13-S4] The test-only setup does not reach production',
     'audio',
     'voice-recording',
     'photo-answer',
+    'wordlist',
   ])
 
   // no file under src imports from the e2e folder

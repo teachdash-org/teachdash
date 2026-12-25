@@ -49,7 +49,7 @@ test.each([
 
     // then it is the seventeenth entry, appended last, with the catalogue's names and icon
     expect(entry).toBe(audioEntry)
-    expect(ITEM_TYPES).toHaveLength(19)
+    expect(ITEM_TYPES).toHaveLength(20)
     expect(ITEM_TYPES[16]).toBe(audioEntry)
     expect(entry?.names).toEqual({
       short: 'items.types.audio.short',

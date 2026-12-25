@@ -59,8 +59,9 @@ test.each(['en', 'ru'])(
       'audio',
       'voice-recording',
       'photo-answer',
+      'wordlist',
     ])
-    expect(ITEM_TYPES).toHaveLength(19)
+    expect(ITEM_TYPES).toHaveLength(20)
     expect(ITEM_TYPES[7]).toBe(trueFalseEntry)
     expect(ITEM_TYPES[6].code).toBe('free-text')
     expect(entryFor('true-false')).toBe(trueFalseEntry)

@@ -15,6 +15,7 @@ const CODES = [
   'video',
   'link',
   'embed',
+  'wordlist',
   'gap-fill',
   'dropdown',
   'gap-fill-word-box',
@@ -46,6 +47,11 @@ const TEXTS = {
       'Embed',
       'Embed',
       'A Wordwall game or a LearningApps app inside the lesson.',
+    ],
+    wordlist: [
+      'Word list',
+      'Vocab',
+      'Words with translations the student can add to the dictionary.',
     ],
     'gap-fill': ['Gap fill', 'Gaps', 'The student types the missing words.'],
     dropdown: [
@@ -124,6 +130,11 @@ const TEXTS = {
       'Вставка',
       'Игра Wordwall или приложение LearningApps внутри урока.',
     ],
+    wordlist: [
+      'Список слов',
+      'Лексика',
+      'Слова с переводом, которые ученик может добавить в словарь.',
+    ],
     'gap-fill': ['Пропуски', 'Пропуски', 'Ученик вписывает пропущенные слова.'],
     dropdown: [
       'Выбор из списка',
@@ -192,7 +203,7 @@ test('[web-content-items/R12-S1] The catalogue lists the 19 codes in order with 
   // then they are the 19 codes of the picker's order, each in its group
   expect(CATALOGUE.map((row) => row.code)).toEqual(CODES)
   expect(CATALOGUE.map((row) => `${row.group}:${row.code}`)).toEqual([
-    ...['theory', 'image', 'audio', 'video', 'link', 'embed'].map(
+    ...['theory', 'image', 'audio', 'video', 'link', 'embed', 'wordlist'].map(
       (code) => `material:${code}`,
     ),
     ...['gap-fill', 'dropdown', 'gap-fill-word-box'].map(
@@ -259,8 +270,8 @@ test('[web-content-items/R12-S2] Every code has all its parts in both languages 
       description: `items.types.${camel(row.code)}.description`,
     })
   }
-  // and the 19 icons are 19 different icons
-  expect(new Set(CATALOGUE.map((row) => row.icon)).size).toBe(19)
+  // and the 20 icons are 20 different icons
+  expect(new Set(CATALOGUE.map((row) => row.icon)).size).toBe(20)
   // and the group keys are the five of the spec
   expect(Object.keys(en.items.groups)).toEqual([
     'material',

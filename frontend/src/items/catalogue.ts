@@ -1,6 +1,6 @@
 import type { IconName } from '../ui/icons'
 
-// The catalogue of the 19 item types (web-content-items R12): the picker's order, each type's
+// The catalogue of the 20 item types (web-content-items R12): the picker's order, each type's
 // group, icon and the i18n keys of its names and description. It holds data only, no editor
 // part: a type's registry entry takes its parts from the row of its code.
 
@@ -40,6 +40,7 @@ export const CATALOGUE: readonly CatalogueRow[] = [
   row('video', 'video', 'material', 'tVideo'),
   row('link', 'link', 'material', 'tLink'),
   row('embed', 'embed', 'material', 'tEmbed'),
+  row('wordlist', 'wordlist', 'material', 'book'),
   row('gap-fill', 'gapFill', 'gaps', 'tType'),
   row('dropdown', 'dropdown', 'gaps', 'tPick'),
   row('gap-fill-word-box', 'gapFillWordBox', 'gaps', 'tWordBox'),

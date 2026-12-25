@@ -89,7 +89,7 @@ export type CatalogueOptions = {
 /**
  * Serves the fixture with the security headers of the running stack (read from a real
  * `GET /`) and mocks `/api` with a lesson whose part "Vocabulary" holds one title-less item of
- * each of the 19 types. `open()` goes to the lesson page, `openItem(code)` to that item's
+ * each of the 20 types. `open()` goes to the lesson page, `openItem(code)` to that item's
  * editor, `openSheet()` to the icon sheet.
  */
 export async function mountTypeCatalogue(
@@ -184,7 +184,7 @@ export async function mountTypeCatalogue(
               id: 'c1',
               title: lang === 'ru' ? 'Русский B1' : 'English B1',
               instructionLanguage: lang,
-              targetLanguage: null,
+              targetLanguage: lang,
             },
           })
         }
