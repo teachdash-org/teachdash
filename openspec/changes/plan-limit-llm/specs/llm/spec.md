@@ -52,9 +52,9 @@ A teacher (limit: `plans` R10) or student (configured) at or over their UTC day'
 - **AND** with `LLM_DAILY_TOKENS_TEACHER` -1 the start succeeds with 100000 and 10000000
 
 #### Scenario: llm/R5-S10 Sums above the 32-bit range are compared exactly
-- **GIVEN** the student limit 5000000000, the global cap 6000000000 and student S with 4294967294 tokens today
-- **WHEN** S calls, and calls again after rows bring S's sum to exactly 5000000000
-- **THEN** the first call reaches the provider and the second throws 429 `LLM_LIMIT_REACHED`
+- **GIVEN** the student limit 5000000000, the global cap 10000000000, student S with 4294967294 tokens today and teacher T on `pro` with 4294967296
+- **WHEN** S calls, calls again after rows bring S's sum to exactly 5000000000, and T calls
+- **THEN** S's first call reaches the provider, and S's second call and T's call throw 429 `LLM_LIMIT_REACHED`
 
 ### Requirement: R6 A signed-in user reads their own usage for today
 `GET /api/llm/usage` SHALL answer any signed-in role with `{day, usedTokens, limitTokens}`: the current UTC day, the caller's own input plus output tokens recorded on it, and their daily limit, `null` for the admin. No other user's rows are counted or returned. The numbers are JSON integers. It answers also when a limit is reached, and without a session it answers 401.

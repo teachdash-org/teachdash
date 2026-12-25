@@ -65,7 +65,7 @@ A teacher's daily LLM limit at each call SHALL be the `llmDailyTokens` of the te
 - **AND** the `PUT` answers 200 with the `free` limits and B's `llmTokensToday` 600000
 
 #### Scenario: plans/R11-S4 The day is the UTC day
-- **GIVEN** a teacher with one usage row of 50 tokens created at exactly 00:00:00.000 UTC of day D
+- **GIVEN** a teacher whose time zone is `Pacific/Kiritimati` (UTC+14), with one usage row of 50 tokens created at exactly 00:00:00.000 UTC of day D
 - **WHEN** the teacher reads the own plan at 23:59:59 UTC of D-1, at 23:59:59 UTC of D and at 00:00:00 UTC of D+1
 - **THEN** `llmTokensToday` is 0, 50 and 0 in that order
 

@@ -9,7 +9,7 @@ Every teacher has a plan with a daily LLM limit (`plans` R1, R4), but the limit 
 Every decision below is **decided by the main agent on the engineer's delegation**.
 
 - D1 `LLM_DAILY_TOKENS_TEACHER` and `teachdash.llm.daily-tokens.teacher` are removed (issue). An environment that still sets it, even to -1, starts and the value changes nothing. `docs/deployment.md` says so. **Engineer must look:** a deployment that set it (for example 0) loses that limit.
-- D2 `llm` R5-S8 and S10 keep what they check, with the student and the global limits (a tier is never 0 and never 5e9). No assertion is weakened.
+- D2 **Engineer must look:** approved tests of `llm` R5 change. A teacher's limit can no longer be 0, because the issue removes the property, so R5-S8's THEN for the teacher changes from 429 to reaching the provider; its 0 limits are the student and the global ones. A tier is never 5000000000, so R5-S10 checks that exact boundary with a student, and the 32-bit wrap with a teacher (4294967296 tokens, which a 32-bit sum reads as 0).
 - D3 **Engineer must look:** all existing teachers are on `pro` (V46), so their limit goes from 200000 to 2000000 tokens a day, while the global cap stays 10000000: five teachers can use it up for everyone.
 - D4 Requirements modified beyond the issue's list: `plans` R1, R3, R4 and `llm` R5, R6. They do not count for the size limit. Reason: exact bodies, the removed property, and "200000" for a teacher is now true only on `free`.
 - D5 `plans` R1-S1: the comparison with the configured teacher default is impossible once the property is gone. It becomes "its daily LLM tokens are 200000" (a literal, so the assertion stays); the media comparison stays (#461 owns it).

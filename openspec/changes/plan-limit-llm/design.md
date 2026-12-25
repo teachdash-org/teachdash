@@ -38,7 +38,7 @@ The status codes, their order and the log statements are unchanged; no tier, lim
 
 ## Configuration and docs
 
-`teachdash.llm.daily-tokens.teacher` leaves `application.properties`. `LLM_DAILY_TOKENS_TEACHER` leaves `.env.example` (and its comment) and `infra/docker-compose.yml`. In `docs/deployment.md` its table row is replaced by a sentence: the tier decides a teacher's limit, and the variable no longer does anything. None of these files is permission-guarded.
+`teachdash.llm.daily-tokens.teacher` leaves `application.properties`. `LLM_DAILY_TOKENS_TEACHER` leaves `.env.example` (and its comment) and `infra/docker-compose.yml`. In `docs/deployment.md` its table row is replaced by text that says: the teacher's tier decides the daily token limit (`free` 200000, `standard` 500000, `pro` 2000000); existing and new teachers are on `pro`; the admin changes a tier with `PUT /api/admin/teachers/{id}/plan`; no tier blocks a teacher completely (deactivate the teacher for that); and `LLM_DAILY_TOKENS_TEACHER` no longer does anything. None of these files is permission-guarded.
 
 ## Risks / Trade-offs
 
