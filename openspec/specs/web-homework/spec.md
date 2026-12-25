@@ -255,7 +255,7 @@ A refused or failed request SHALL keep the dialog open with its message and focu
 - **AND** in the third run nothing is sent the second time and the dialog shows "Choose at least one item."
 
 ### Requirement: R4 The teacher's list of a student's homework
-The lessons page (web-course-students R3), while its table shows, SHALL hold the link "Homework" to `/teacher/courses/{courseId}/students/{studentId}/homework`. That page, for teachers, SHALL list `GET /api/teacher/courses/{courseId}/students/{studentId}/homework` in the order received: title, due date, status and item count; a `new` row has "Edit" and "Delete" (R5), another says why not. A row is not a link. A name in the link state SHALL be used only when written for the signed-in user.
+The lessons page (web-course-students R3), while its table shows, SHALL hold the link "Homework" to `/teacher/courses/{courseId}/students/{studentId}/homework`. That page, for teachers, SHALL list the `GET` of that path under `/api` in the order received: title, due date, status and item count; a `new` row has "Edit" and "Delete" (R5), another says why not. Each title links to that homework's page (R7). A name in the link state SHALL be used only when written for the signed-in user.
 
 #### Scenario: web-homework/R4-S1 The lessons page links to the homework list
 - **GIVEN** the teacher's lessons page of "Anna Smith" (course `c1`, student `s1`) with its table shown, UI language `en`; in other runs the lessons request is held, fails with status 500, returns `[]` or answers 404 `NOT_FOUND`
@@ -300,9 +300,10 @@ The lessons page (web-course-students R3), while its table shows, SHALL hold the
 - **AND** the text "Homework of December 3, 2026" carries no `lang`
 
 #### Scenario: web-homework/R4-S7 A row is not a link
-- **GIVEN** the list with homework of every status
-- **WHEN** the teacher clicks a row and its title, and tabs through the page
-- **THEN** the address does not change, no title is a link, no row is a tab stop, and the only stops inside the table are "Edit" and "Delete"
+- **GIVEN** the list of "Anna Smith" in a course with target language "en", with homework of every status, among them an untitled one and two titled "Week 1"
+- **WHEN** the teacher clicks a row outside its title, tabs through the table, and follows a title link
+- **THEN** the click changes nothing, no row is a tab stop, and each row has one link, its title, named by the label of R4-S6, then "Edit" and "Delete" where the row has them; `lang="en"` is on the teacher's own title only
+- **AND** the link leads to `/teacher/courses/c1/students/s1/homework/{homeworkId}` in the same tab, with the router state `{studentName: "Anna Smith", userId}`, `userId` being the signed-in teacher's id
 
 #### Scenario: web-homework/R4-S8 The way back to the lessons page
 - **GIVEN** the homework page reached from the link of R4-S1, at 64rem and wider and in a second run below 64rem
@@ -436,7 +437,8 @@ The lessons page (web-course-students R3), while its table shows, SHALL hold the
 - **WHEN** the teacher presses "Save"
 - **THEN** in the first two runs the dialog closes, the list is read again, the alert "This homework no longer exists." is shown and focus is on the `h1`
 - **AND** in the third the page shows the not-assigned state of R4-S13 with focus on the `h1`
-- **AND** in a fourth run, where after the `PATCH` 404 the `GET` answers 200, the dialog stays with the typed text, shows the client's usual message and focus is on "Save"
+- **AND** in a fourth run, where after the `PATCH` 404 the `GET` answers 200 with every item the teacher keeps, the dialog stays with the typed text, shows the client's usual message and focus is on "Save"
+- **AND** in a further run where that `GET` answers 200 without an item the teacher keeps, nothing more is sent and the dialog stays with the typed text, showing the items as read with none marked, the alert "An item is no longer in this homework. The items have been updated." and focus on "Save"
 - **AND** when the `GET` gets no response or answers 502 the dialog stays with the typed text and marks and the no-answer alert of R5-S16, and when it answers 403 with the client's usual message; focus is on "Save"
 
 #### Scenario: web-homework/R5-S16 A retry after a removal with no answer
@@ -448,6 +450,8 @@ The lessons page (web-course-students R3), while its table shows, SHALL hold the
 - **AND** in a further such run on a homework of two items, where only the first was marked at the first press, and before the second press the teacher presses "Undo" on it and "Remove" on the other: no `DELETE` is sent, the other item stays, unmarked, with "Remove" disabled as in R5-S7, and the dialog stays open with that alert and focus on "Save"
 - **AND** in a third run, with no save left unanswered, a `DELETE` answers 404 and the `GET` answers 200 without that item: it leaves the dialog as removed and the save goes on
 - **AND** in a fourth such run, with A, B and C, where A and B are marked and A and C were removed elsewhere, the `DELETE` of A answers 404 and the `GET` returns only B: no further `DELETE` is sent, the dialog stays open showing B unmarked, with the alert "An item is no longer in this homework. The items have been updated." and focus on "Save"
+- **AND** in a fifth such run, with A, B and C and A marked, the `DELETE` of A answers 404 and the `GET` returns A and B without C: nothing more is sent, the dialog shows A and B with none marked, the alert "An item is no longer in this homework. The items have been updated." and focus on "Save"
+- **AND** when that `GET` holds A and every item the teacher keeps, the dialog shows the client's usual message instead, with focus on "Save"
 
 #### Scenario: web-homework/R5-S17 A partial failure during the removals
 - **GIVEN** a homework of four items with three marked; the first `DELETE` answers 200 and the second 403 `CSRF_INVALID`, in a second run the second answers 500, and in a third the first answers 403
@@ -540,15 +544,333 @@ With the UI language `ru` the link, the list, both dialogs and their messages SH
 
 #### Scenario: web-homework/R6-S4 The list works by keyboard
 - **GIVEN** the list with two `new` rows and a locked one, at 64rem and wider and in a second run below 64rem
-- **WHEN** the teacher tabs from the top and presses Enter or Space on "Edit" and "Delete"
-- **THEN** the order is the rail, the back link and then "Edit" and "Delete" of each `new` row; below 64rem the back button, the rows, then the tab bar; the locked row has no stop
-- **AND** each stop shows the `:focus-visible` outline and both keys open the dialog
+- **WHEN** the teacher tabs from the top, presses Enter or Space on "Edit" and "Delete", and presses Enter on a title link
+- **THEN** the order is the rail, the back link and then, per row, the title link and, on a `new` row, "Edit" and "Delete"; below 64rem the back button, the rows, then the tab bar; the locked row's only stop is its title link
+- **AND** each stop shows the `:focus-visible` outline, both keys open the dialog, and Enter on a title link opens that homework's page (R7)
 
 #### Scenario: web-homework/R6-S5 The dialogs work by keyboard
 - **GIVEN** the edit dialog of a homework with two items, and in a second run the delete dialog
 - **WHEN** the teacher uses only the keyboard: tabs through, marks an item, saves; and in the second run confirms the delete
 - **THEN** the edit order is the close button, title, instruction, due date (with the browser's own stops inside it), each item's "Remove" or "Undo", "Cancel", "Save"; the delete order is the close button, "Keep homework", "Delete homework"
 - **AND** focus does not leave the open dialog by Tab and ends on the targets of R5-S5 and R5-S21, never on `<body>`
+
+### Requirement: R7 The teacher reads a homework with the student's answers
+The page `/teacher/courses/{courseId}/students/{studentId}/homework/{homeworkId}`, for teachers, SHALL show that homework as its `GET` returns it: a head, the instruction and the items in order, each with the student's answer or "Not answered". Answered items SHALL have the verdict and comment controls of web-course-students R7 and R8, writing to the item's `lessonId` with the answer's `submittedAt` in any status. A name in the link state SHALL be used only when written for the signed-in user.
+
+#### Scenario: web-homework/R7-S1 The page opens from the list with its head and items
+- **GIVEN** the course "English B1" (target "en"), the student "Anna Smith", today 2026-03-21, and her `returned` homework "Week 1" with the due date "2026-03-20", the instruction "Do both", the overall comment "Fix two" dated 2026-03-18 and two items, "Fill the gaps" then "Say hi", of the lesson "Greetings", UI language `en`, 64rem and wider
+- **WHEN** the teacher follows the link "Week 1" on the homework list
+- **THEN** the address is `/teacher/courses/c1/students/s1/homework/{homeworkId}`, the one `h1` reads "Week 1" and has focus, the rail item "Courses" is current, and one homework `GET` and one course `GET` are sent, with no course students and no lesson answers request
+- **AND** above the `h1` the link "Back: Homework" stands; under it the head shows "Student: Anna Smith", "English B1", "Overdue: was due March 20, 2026", the badge "Returned", the note of R8-S1, "Overall comment from March 18, 2026" with "Fix two", and "Do both"
+- **AND** the items follow as `h2` "1. Fill the gaps" and "2. Say hi", each with the muted line "Lesson: Greetings"
+
+#### Scenario: web-homework/R7-S2 Each answered item shows the answer as it was answered
+- **GIVEN** a homework of answered voice-recording, photo-answer, free-text and gap-fill items, the gap-fill item edited after it was answered, one entry with `attempts` 2 of `maxAttempts` 3
+- **WHEN** the page is shown
+- **THEN** each item shows its result line, the attempts line where the entry has both numbers, and the answer as on the results page (web-course-students R6, R15): the player, the thumbnails, the text and the result per gap
+- **AND** the heading of the edited item is the answered snapshot's title, else its type's catalogue name, with the item's number
+- **AND** every address of the student's audio and photos on the page starts with `/api/media/`
+
+#### Scenario: web-homework/R7-S3 Unanswered, hidden, unknown, failing and untitled items
+- **GIVEN** an `on review` homework with an unanswered item, an unanswered hidden item, an answered item whose entry has `teacherOnly` true, two answered items of one type with no title, an answered item of a type the client does not know, and (with a stub registry) an answered item whose `AnswerResult` throws
+- **WHEN** the page is shown
+- **THEN** each unanswered item shows "Not answered" in place of a result and an answer, with no verdict or comment control, and keeps "Done" and "Send back"; the unanswered hidden one shows no hidden marker
+- **AND** the `teacherOnly` item shows the badge "Hidden from students" and keeps its controls
+- **AND** the untitled items take the type's catalogue name after their own numbers, and the unknown type "Other item"
+- **AND** the unknown and the throwing items show the heading, the result line and the controls with no answer content and no alert, and the other items are unchanged
+
+#### Scenario: web-homework/R7-S4 Homework with no title, date, instruction or comment
+- **GIVEN** a homework with `title`, `dueDate`, `instruction` and `reviewComment` null, created on 2026-12-03, and in further runs homework of each status due yesterday
+- **WHEN** the page is shown
+- **THEN** the `h1` reads "Homework of December 3, 2026" and the head has no due line, no overall comment and no instruction
+- **AND** "Overdue: was due …" shows only for `new` and `returned`; `on review` and `completed` show "Due …"
+- **AND** an overall comment that is not null shows in every status
+
+#### Scenario: web-homework/R7-S5 The content language comes from the course
+- **GIVEN** a homework of the course "Литература 9 класс" (instruction "ru", no target) with an instruction and answered items, the UI language `en`; in a second run the course "English B1" (target "en") with the UI language `ru`; in a third the course read fails with 500
+- **WHEN** the page is shown
+- **THEN** the instruction and the sent and right answers carry `lang="ru"` in the first run and `lang="en"` in the second
+- **AND** the `h1` title, the item titles and the lesson titles the teacher wrote carry that `lang` too; fallback names, item numbers, labels and accessible names carry none
+- **AND** in the third run the page is shown with no course name, no `lang` of its own and no error
+
+#### Scenario: web-homework/R7-S6 Loading, a pasted address and another user's link state
+- **GIVEN** the homework request held: in one run the page is opened by a pasted address, in a second with a history state written for another user that holds `studentName` "Boris"
+- **WHEN** the page loads and the answer then arrives
+- **THEN** while held the `h1` reads "Homework" with the back link and "Loading…", and no item and no closing block
+- **AND** once shown, the head names no student in either run, "Boris" is nowhere, no course students request is sent and no focus moves
+
+#### Scenario: web-homework/R7-S7 A failed or unusable response is a load error
+- **GIVEN** the homework request fails with status 500; in other runs it answers 200 with a body that is not a homework: no usable id, an unknown `status`, `items` not a list, or one item with no usable `itemId` or `lessonId`, a `lessonTitle` or `type` that is not a string, a `title` neither a string nor null, an unknown `state`, an `answer` neither null nor an object, an `instruction` or `reviewComment` neither a string nor null, a `dueDate` neither a real `YYYY-MM-DD` date nor null, or a `createdAt` that is not a string
+- **WHEN** the teacher opens the page and presses "Try again"
+- **THEN** before the press an alert "The homework could not be loaded." and "Try again" are shown, with no partial homework
+- **AND** while the retry is pending the button is `aria-disabled`, keeps focus and sends no second request; after a success focus is on the `h1` and after a failure on "Try again", only when the teacher has not moved focus meanwhile
+
+#### Scenario: web-homework/R7-S8 The homework is not found
+- **GIVEN** the homework request answers 404 `NOT_FOUND`, in one run on the first load from the list and in a second on a re-read after a write
+- **WHEN** the answer arrives
+- **THEN** the `h1` reads "Homework", one alert reads "This homework is not available. It may have been deleted, or the student unassigned." and the link "Go to homework" leads to `/teacher/courses/c1/students/s1/homework`
+- **AND** no item, no closing block, no dialog and no student's name in the body is shown, and focus is on the `h1`
+- **AND** leaving it asks nothing and no `beforeunload` is prevented, also when a comment was unsaved before the answer
+
+#### Scenario: web-homework/R7-S9 Only a teacher gets the page
+- **GIVEN** a signed-in admin, a signed-in student and a signed-out visitor, one at a time, and a teacher whose homework request answers 401
+- **WHEN** each opens the page's address
+- **THEN** the admin is sent to `/admin`, the student to `/student` and the visitor to the login page, with no homework request
+- **AND** the teacher's 401 runs the session-ended flow of web-auth R6
+
+#### Scenario: web-homework/R7-S10 The way back to the list
+- **GIVEN** the page reached from the list, at 64rem and wider and in a second run below 64rem
+- **WHEN** the teacher activates the way back
+- **THEN** in the first run it is the link "Back: Homework", and in the second the title bar's back button with the parent line "Homework" and no back link in the body
+- **AND** both lead to the student's homework list, pass `{studentName, userId}`, so that its `h1` reads "Homework for Anna Smith", and focus that `h1`
+
+#### Scenario: web-homework/R7-S11 Verdict and comment write to the item's lesson in every status
+- **GIVEN** homework of each of the four statuses whose items come from the lessons `l1` and `l2`, with an `unchecked` answer, a checked one and an auto-checked one
+- **WHEN** the teacher marks, takes back a verdict, and saves and removes a comment on an item of `l2`
+- **THEN** the controls are those of web-course-students R7 and R8, named with the item's numbered heading, in every status
+- **AND** each write goes to `.../lessons/l2/items/{itemId}/answer/verdict` or `/comment`, the two `PUT` with the entry's `submittedAt` unchanged
+- **AND** after its 204 the homework is read again, no "Loading…" is shown and "Saved." appears, with pending, failure and focus as in web-course-students R7 and R8
+
+#### Scenario: web-homework/R7-S12 The student sent a new answer
+- **GIVEN** an open comment editor with typed text, a `PUT` answered 409 `ANSWER_CHANGED`, and a homework read giving a new answer and `submittedAt`
+- **WHEN** the teacher presses "Save", and after the read presses it again
+- **THEN** the homework is read again, the item shows the new answer under the alert "The student sent a new answer", the editor keeps its text and focus stays on "Save"
+- **AND** the second `PUT` carries the new `submittedAt` and the same text; nothing was sent without a press
+
+#### Scenario: web-homework/R7-S13 A draft survives a re-read and a restarted answer is announced
+- **GIVEN** typed comments on items B and C, and a re-read after a write on item A that in one run changes nothing else, in a second brings `answer` null for B while focus is in B's comment editor, in a third does so while focus is on B's "Done", and also brings it for an item D with no draft and no focus
+- **WHEN** the re-read is applied
+- **THEN** in the first run both editors keep their text under their own headings
+- **AND** in the second B shows "Not answered", the page alert reads "This answer no longer exists. The list has been updated.", focus is on the `h1`, and C keeps its text
+- **AND** the third shows the same alert and B "Not answered", and focus stays on B's "Done"
+- **AND** D shows "Not answered", and on its own would give no alert and no focus move
+
+#### Scenario: web-homework/R7-S14 A verdict or comment that finds nothing or cannot be read back
+- **GIVEN** a verdict `PUT` answered 404 and a re-read that in one run answers 404, in a second lacks the item or brings `answer` null, and in a third still holds the answer; and in a fourth run a comment `PUT` answered 204 and a re-read that fails with 500, then succeeds
+- **WHEN** the teacher makes the write, and in the fourth run presses "Try again"
+- **THEN** the first run shows the state of R7-S8, the second the page alert "This answer no longer exists. The list has been updated." with focus on the `h1`, and the third "Something went wrong. Please try again." in the item
+- **AND** the fourth shows "Your change is saved, but the answers could not be reloaded." with "Try again", which only reads, and then the saved comment
+
+#### Scenario: web-homework/R7-S15 Leaving with an unsaved item comment asks first
+- **GIVEN** an open comment editor with changed text
+- **WHEN** the teacher presses the back link, the title bar's back button or a rail link, choosing "Keep editing" first and "Discard changes" then, and in a second run reloads the page
+- **THEN** each asks "Discard changes?" with "The unsaved comment will be lost.": the first choice keeps the page and the text, the second leaves
+- **AND** the reload gets the browser's prompt
+
+### Requirement: R8 The teacher marks the items
+While `on review`, each item SHALL have "Done" and "Send back", which set its state to `done` or `redo` with `PUT .../items/{itemId}/state` and then show what the homework read returns. The state SHALL show as icon and word in `on review`, `returned` and `completed`, not in `new`. Items SHALL be independent, one state request each; a refused or failed request SHALL say so. Both buttons SHALL ignore presses while a sent or refused return or completion is not read back.
+
+#### Scenario: web-homework/R8-S1 States, buttons and the note follow the status
+- **GIVEN** homework of each of the four statuses with items in the states `todo`, `done` and `redo`
+- **WHEN** the page is shown
+- **THEN** in `on review`, `returned` and `completed` the badges read "Not marked" (neutral, `todo` icon), "Done" (success, `right` icon) and "Sent back" (neutral, `todo` icon), and `new` shows none
+- **AND** only `on review` has "Done" and "Send back" (secondary, after the answer and its controls, named "Done: 1. {title}" and "Send back: 1. {title}", with no `aria-pressed`) and the closing block of R9
+- **AND** `new` shows the note "The student has not sent this homework yet.", `returned` "Sent back to the student. You can mark items again after they send it.", `completed` "Completed. These are the student's current answers; they can differ from the ones you reviewed.", and `on review` none
+
+#### Scenario: web-homework/R8-S2 Marking an item, while pending and after
+- **GIVEN** an `on review` homework, the state `PUT` and the re-read held, and in a second run a page alert of R9-S8 at the top
+- **WHEN** the teacher presses "Done" of item 1, presses it and "Send back" of item 1 again, and the `PUT` then answers 204
+- **THEN** one `PUT .../homework/{homeworkId}/items/{itemId}/state` with `{"state": "done"}` is sent; while pending both state buttons of item 1 keep their words, are `aria-disabled` and not natively disabled, the pressed one keeps focus and a `role="status"` line reads "Saving…"
+- **AND** the item stays pending until the re-read ends; then its badge reads "Done", the status "Saved.", focus is still on "Done", and no "Loading…" was shown
+- **AND** in the second run the press removes the page alert
+
+#### Scenario: web-homework/R8-S3 A state is changed and sent again
+- **GIVEN** an item with the state `done`
+- **WHEN** the teacher presses "Done", waits, and presses "Send back"
+- **THEN** a `PUT` with `done` and then one with `redo` are sent, with no dialog, and the badge then reads "Sent back"
+- **AND** no control sends `todo`
+
+#### Scenario: web-homework/R8-S4 Items are independent and the newest read wins
+- **GIVEN** two items A and B with typed text in B's comment editor, and the re-reads held
+- **WHEN** the teacher marks A, its `PUT` answers 204, marks B, its `PUT` answers 204, and the two reads answer in one run newest first and in a second oldest first
+- **THEN** both items stay pending until the newer read answers, then both show their new states, and the older answer never replaces the newer one
+- **AND** B's typed text is kept
+
+#### Scenario: web-homework/R8-S5 The homework is no longer on review
+- **GIVEN** a `PUT` answered 409 `HOMEWORK_NOT_ON_REVIEW` and a re-read giving the status `returned`
+- **WHEN** the teacher presses "Done"
+- **THEN** the homework is read again and that item shows the alert "This homework is no longer on review."
+- **AND** the state buttons and the closing block are gone, and focus is on that item's `h2`, unless the teacher moved it meanwhile
+
+#### Scenario: web-homework/R8-S6 A state write that finds nothing
+- **GIVEN** a `PUT` answered 404, and a re-read that in one run answers 404, in a second lacks that item and in a third still holds it
+- **WHEN** the teacher presses "Send back"
+- **THEN** the first run shows the state of R7-S8
+- **AND** the second shows the page alert "This item is no longer in this homework. The page has been updated.", no such item, and focus on the `h1`, unless the teacher moved it meanwhile
+- **AND** the third shows "Something went wrong. Please try again." as an alert under that item's buttons, and no page alert
+
+#### Scenario: web-homework/R8-S7 The homework cannot be read back
+- **GIVEN** a re-read that fails with 500 and then succeeds, after a `PUT` answered 204 in one run, 409 `HOMEWORK_NOT_ON_REVIEW` in a second and 404 in a third; and in a fourth run a later verdict write on another item whose re-read succeeds
+- **WHEN** the teacher presses "Done" and then "Try again", and in the fourth run makes the verdict write instead
+- **THEN** the first run shows "Your change is saved, but the homework could not be reloaded." with "Try again", the second the alert of R8-S5 with "The homework could not be reloaded." and "Try again", the third "The homework could not be reloaded." with "Try again" and nowhere the word "saved"
+- **AND** "Try again" is named "Try again: mark of " plus the item's numbered heading, and while the alert stands the closing button whose condition is met is `aria-disabled` and ignores presses, and the other stays natively disabled with its reason (R9-S1)
+- **AND** every item stays shown, "Try again" sends no write, is `aria-disabled` and keeps focus while pending, and after its success the read homework is shown and focus never falls on `<body>`
+- **AND** in the fourth run the newer read ends the alert and shows the read homework with no press of "Try again"
+
+#### Scenario: web-homework/R8-S8 A refused or failed state write
+- **GIVEN** runs in which the `PUT` answers 403, 500 or gets no response
+- **WHEN** the teacher presses "Done"
+- **THEN** an alert under that item's buttons reads "Something went wrong. Please try again.", the badge is unchanged, no re-read is sent and focus stays on "Done"
+- **AND** the next press removes the alert
+
+#### Scenario: web-homework/R8-S9 The session ends or the teacher leaves during a state write
+- **GIVEN** in separate runs the state `PUT` and the re-read after it answering 401, and in a further run the `PUT` held and the teacher leaving with the browser's Back
+- **WHEN** the answer arrives
+- **THEN** the 401 runs the session-ended flow of web-auth R6 with no item alert
+- **AND** in the further run no status, alert or focus move happens on the page the teacher is on
+
+#### Scenario: web-homework/R8-S10 A re-read takes away the focused control
+- **GIVEN** an `on review` homework with one item not `done`, an unanswered item B and an `unchecked` answer, and the re-reads held
+- **WHEN** in one run the teacher presses "Done" of that last open item and tabs to "Send back to the student" during "Saving…", and in further runs a verdict re-read brings the status `returned` while focus is on B's "Done", on "Send back to the student", or on the back link; each re-read is then applied
+- **THEN** where the read removes or natively disables the focused control, focus goes to B's `h2` from B's "Done" and to the `h1` from the closing block
+- **AND** focus on the back link stays, and in no run does focus fall on `<body>`
+
+### Requirement: R9 The teacher returns or completes a homework
+An `on review` homework SHALL have after its items "Send back to the student", for an item not `done`, and "Complete", for all `done`. Each SHALL ask in a dialog with an optional comment, then `POST .../return` or `.../complete`, with `comment` only when not blank. Both SHALL ignore presses while an item-state change is pending or not read back. The dialog SHALL stay locked until request and re-read end. A refusal SHALL show on the page and keep the comment. No answer SHALL claim no success.
+
+#### Scenario: web-homework/R9-S1 The closing block says what is missing
+- **GIVEN** an `on review` homework of three items: in one run one is `done`, in a second all are, and in a third all but a hidden one
+- **WHEN** the page is shown
+- **THEN** after the last item stand "Items done: 1 of 3" (second run "3 of 3", third "2 of 3") and the secondary "Send back to the student" before the primary "Complete"
+- **AND** in the first and third runs "Complete" is natively disabled with "To complete, mark every item done." linked by `aria-describedby`; in the second "Send back to the student" is, with "To send back, at least one item must not be done."
+
+#### Scenario: web-homework/R9-S2 The return dialog
+- **GIVEN** an `on review` homework with two items not `done`; in a second run it also has an earlier overall comment and a changed, unsaved item comment
+- **WHEN** the teacher presses "Send back to the student"
+- **THEN** a dialog "Send the homework back?" reads "Items to redo: 2. The student can change those answers and send the homework again.", has the field "Comment for the student (optional)" with no `maxlength` and the counter "0 of 2,000", and "Keep reviewing" before "Send back to the student"; focus is in the field and nothing is sent
+- **AND** only in the second run it also reads "Your earlier overall comment is removed unless you write a new one." and "Some item comments are not saved. The student will not see them."
+
+#### Scenario: web-homework/R9-S3 The complete dialog
+- **GIVEN** an `on review` homework with every item `done`, and in a second run also an earlier overall comment and an unsaved item comment
+- **WHEN** the teacher presses "Complete"
+- **THEN** a dialog "Complete the homework?" reads "The student can no longer send this homework. This cannot be undone.", with the same field and counter, "Keep reviewing" before the primary, not danger, "Complete", and focus in the field
+- **AND** only in the second run it also shows the two lines of R9-S2
+
+#### Scenario: web-homework/R9-S4 Sending, and what the page shows after
+- **GIVEN** the return dialog, and in a second run the complete dialog; further runs with the field empty, holding only spaces, and holding two lines with a leading space
+- **WHEN** the teacher presses the confirm button and the 204 and the re-read arrive
+- **THEN** one `POST .../return` (second run `.../complete`) is sent, with no `comment` for the empty and blank field and otherwise `comment` exactly as typed
+- **AND** the dialog closes, the status "Homework sent back to the student." (second "Homework completed.") stands at the top, the badge, note and overall comment are as read, no state button or closing block is left, and focus is on the `h1`
+- **AND** the sent comment is dropped: leaving asks nothing about it, and if a later read shows the homework `on review` again the dialog's field is empty
+- **AND** a changed item comment that was not saved is still in its editor
+
+#### Scenario: web-homework/R9-S5 While sending, the dialog is locked
+- **GIVEN** a confirm dialog and the `POST` held, then answering 204 (in a second run 502) with the re-read held
+- **WHEN** the teacher presses the confirm button twice, presses Escape and tries the close button, and meanwhile a verdict re-read begun earlier brings the status `returned`
+- **THEN** the button reads "Sending back…" (complete: "Completing…") with `aria-busy="true"` and keeps its width, the field, "Keep reviewing" and the close button are disabled, the dialog stays open and one request has been sent
+- **AND** it is the same while the re-read is held, with no status line yet; the dialog then closes (R9-S4) or stays (R9-S9) as that re-read says
+
+#### Scenario: web-homework/R9-S6 The backend refuses the comment
+- **GIVEN** the `POST` answered 400 `VALIDATION_FAILED` at `comment` with `TOO_LONG`, in a second run `INVALID_FORMAT`
+- **WHEN** the teacher confirms with a comment of 2001 UTF-16 units (second run: a refused character)
+- **THEN** the text is sent as typed, and under the field stands "Use at most 2,000 characters." or "This value is not valid. Check it."; the field is `aria-invalid="true"`, described by it and focused
+- **AND** the dialog stays with the text, the counter shows its length ("2,001 of 2,000"), and nothing is read again
+
+#### Scenario: web-homework/R9-S7 Closing the dialog keeps the typed comment
+- **GIVEN** a confirm dialog with typed text
+- **WHEN** the teacher presses "Keep reviewing", in other runs Escape or the close button, opens a closing dialog again, and then tries to leave the page or reload
+- **THEN** nothing is sent, no question is asked on closing, focus returns to the button that opened the dialog, and the reopened dialog, of either kind, holds the text
+- **AND** leaving inside the app asks "Discard changes?" and a reload gets the browser's prompt
+
+#### Scenario: web-homework/R9-S8 Each refusal closes the dialog and shows on the page
+- **GIVEN** a confirm dialog with typed text and the `POST` answering 409 `HOMEWORK_NOT_ON_REVIEW`, `HOMEWORK_ITEMS_ALL_DONE` (return) or `HOMEWORK_ITEMS_OPEN` (complete)
+- **WHEN** the teacher confirms
+- **THEN** the homework is read again, then the dialog closes, focus is on the `h1` and an alert at the top reads "This homework is no longer on review.", "Every item is done, so the homework cannot be sent back." or "Some items are not done, so the homework cannot be completed."
+- **AND** after the last two, the other closing dialog, opened next, holds the typed text, and the press that opens it removes the alert
+- **AND** when the teacher instead marks an item, the alert goes; a later successful return or completion shows only its status, and the same refusal met again is shown and announced again
+- **AND** after the first, leaving asks nothing about the typed text, and if a later read shows the homework `on review` again, a closing dialog holds it
+
+#### Scenario: web-homework/R9-S9 No answer to a return or completion
+- **GIVEN** the `POST` getting no response, or answering 502, and a re-read that in one run gives the target status (`returned`, or `completed`), in a second still `on review`, in a third fails and in a fourth gives any other status
+- **WHEN** the teacher confirms
+- **THEN** the first run ends as the success of R9-S4
+- **AND** the second keeps the dialog and text with "The homework could not be sent back. Try again." (complete: "The homework could not be completed. Try again."), focus on the confirm button
+- **AND** the third keeps them with "No answer came from the server. The homework may have been sent back. Trying again is safe." (complete: "… may have been completed. …"), focus on the confirm button; no success is claimed
+- **AND** the fourth ends as the `HOMEWORK_NOT_ON_REVIEW` refusal of R9-S8
+
+#### Scenario: web-homework/R9-S10 Another failure stays in the dialog
+- **GIVEN** the `POST` answering 403
+- **WHEN** the teacher confirms
+- **THEN** the dialog stays with the text and the client's usual message for that answer as an alert, focus is on the confirm button and nothing is read again
+
+#### Scenario: web-homework/R9-S11 A return or completion answered 404
+- **GIVEN** the `POST` answering 404, and the homework read answering 404 in one run, 200 with the status `on review` in a second and 500 in a third
+- **WHEN** the teacher confirms
+- **THEN** in the first run the dialog closes and the page shows the state of R7-S8 with focus on the `h1`
+- **AND** the second keeps the dialog and typed text with the client's usual message, as in R9-S10
+- **AND** the third closes the dialog and goes on as R9-S17, with "The homework could not be reloaded." and no refusal text, and never says the homework was sent back or completed
+
+#### Scenario: web-homework/R9-S12 Sent, but the homework cannot be read back
+- **GIVEN** the `POST` answering 204 and the re-read failing with 500, then succeeding; in a second run the successful read is that of a verdict write on an item
+- **WHEN** the teacher confirms, and then presses "Try again" (second run: marks an answer)
+- **THEN** the dialog closes, focus returns to the button that opened it, and the closing block shows "Your change is saved, but the homework could not be reloaded." with "Try again", named "Try again: homework"
+- **AND** until a read succeeds the item state buttons are `aria-disabled`, not natively disabled, and ignore presses; the closing button whose condition is met is `aria-disabled` and ignores presses, and the other stays natively disabled with its reason (R9-S1); verdict and comment controls work
+- **AND** "Try again" sends no `POST`; after it the alert is gone, the status line of R9-S4 and the new status are shown, with focus on the `h1`
+- **AND** in the second run the newer read ends the alert and shows that status line, and focus moves to the `h1` only if the read removes the focused control
+
+#### Scenario: web-homework/R9-S13 The session ends on return or completion
+- **GIVEN** in separate runs the `POST` and the re-read after its 204 answering 401
+- **WHEN** the teacher confirms
+- **THEN** each runs the session-ended flow of web-auth R6
+
+#### Scenario: web-homework/R9-S14 A pending state write holds the closing buttons
+- **GIVEN** an `on review` homework with a state `PUT` held and then its re-read held; in a second run a verdict `PUT` and a comment `PUT` held; in a third a state `PUT` answered 204 with a re-read that fails, then succeeds on "Try again"
+- **WHEN** the teacher presses the enabled closing button
+- **THEN** in the first run, through the write and its re-read, the closing button whose condition is met is `aria-disabled` and ignores presses, and the other stays natively disabled with its reason (R9-S1); the press opens no dialog and sends nothing
+- **AND** in the second the dialog opens
+- **AND** in the third the two buttons stay so while the reload alert stands, and after the successful retry the press opens the dialog
+
+#### Scenario: web-homework/R9-S15 Leaving while a return is pending
+- **GIVEN** a confirm dialog with the `POST` held
+- **WHEN** the teacher leaves with the browser's Back and the request then answers
+- **THEN** no dialog, status, alert or focus move happens on the page the teacher is on
+
+#### Scenario: web-homework/R9-S16 A review from return to completion, end to end
+- **GIVEN** (Playwright against the real backend, `desktop-chromium`) a student who sent a homework with a written answer and a voice recording
+- **WHEN** the teacher marks one item "Done" and one "Send back" and returns it with a comment, the student sends it again, and the teacher marks both "Done" and completes it
+- **THEN** the student sees "Returned" with the comment and then "Completed"
+- **AND** the recording is played from `GET /api/media/{id}` with the teacher's session
+
+#### Scenario: web-homework/R9-S17 A refusal that cannot be read back
+- **GIVEN** a confirm dialog with typed text, the `POST` answering each 409 refusal of R9-S8, and a re-read that fails with 500, then succeeds
+- **WHEN** the teacher confirms, and then presses "Try again"
+- **THEN** the dialog closes, focus is on the `h1`, and at the top stand the refusal's alert of R9-S8 and "The homework could not be reloaded." with "Try again"
+- **AND** until a read succeeds the item state buttons are `aria-disabled` and ignore presses; the closing button whose condition is met is `aria-disabled` and ignores presses, and the other stays natively disabled with its reason (R9-S1); verdict and comment controls work
+- **AND** "Try again" sends no `POST`; after it the read homework is shown, the reload message and button are gone, the refusal alert stays and focus is on the `h1`
+
+### Requirement: R10 Homework review in Russian, on phones and by keyboard
+With the UI language `ru` the page, dialogs and messages of R7 to R9 SHALL read in Russian as `design-code.md` "Copy and languages" requires. They SHALL fit 360 and 320 CSS px with long text wrapped, never truncated, and work at 200% zoom. Every control SHALL be native and reachable by keyboard in a meaningful order, with focus visible and never left on `<body>`.
+
+#### Scenario: web-homework/R10-S1 The page reads in Russian
+- **GIVEN** the UI language `ru`, the course «Литература 9 класс», the student «Анна Иванова» and homework of each status, one with no title
+- **WHEN** the teacher reviews it: sees loading, the load error and the not-found state, marks items, opens both dialogs, and meets each refusal, each reload failure, no answer, a gone item and success
+- **THEN** the page reads «Назад: Задания», «Задание», «Ученик: Анна Иванова», «Урок: {title}», «Нет ответа», «Не отмечено», «Принято», «На доработку», the buttons «Принять» and «Вернуть на доработку» (named «Принять: 1. {title}» and «Вернуть на доработку: 1. {title}»), «Вернуть ученику», «Завершить», «Принято элементов: 1 из 3», «Чтобы вернуть, хотя бы один элемент не должен быть принят.» and «Чтобы завершить, примите все элементы.»
+- **AND** the notes read «Ученик ещё не отправил это задание.», «Задание возвращено ученику. Отмечать элементы можно после повторной отправки.» and «Задание выполнено. Здесь текущие ответы ученика, они могут отличаться от проверенных вами.», and the overall comment «Общий комментарий» or «Общий комментарий от {date}»
+- **AND** the dialogs read «Вернуть задание?», «Завершить задание?», «Элементов на доработку: 2. Ученик сможет изменить эти ответы и отправить задание снова.», «Ученик больше не сможет отправить это задание. Отменить это нельзя.», «Прежний общий комментарий будет удалён, если не написать новый.», «Часть комментариев к элементам не сохранена. Ученик их не увидит.», «Комментарий для ученика (необязательно)», «Продолжить проверку», «Вернуть ученику», «Завершить», busy «Возврат…» and «Завершение…»
+- **AND** the outcomes read «Не удалось вернуть задание. Попробуйте ещё раз.», «Не удалось завершить задание. Попробуйте ещё раз.», «Сервер не ответил. Возможно, задание уже возвращено. Повторить безопасно.», «Сервер не ответил. Возможно, задание уже выполнено. Повторить безопасно.», «Задание возвращено ученику.» and «Задание выполнено.»
+- **AND** the alerts read «Задание больше не на проверке.», «Все элементы приняты, поэтому вернуть задание нельзя.», «Не все элементы приняты, поэтому завершить задание нельзя.», «Этого элемента больше нет в задании. Страница обновлена.», «Изменение сохранено, но обновить задание не удалось.» and «Не удалось обновить задание.», with «Повторить попытку» named «Повторить попытку: отметка, 1. {title}» or «Повторить попытку: задание»
+- **AND** the not-found state reads «Это задание недоступно. Возможно, его удалили или ученика открепили.» with «К заданиям», loading and the load error «Загрузка…», «Не удалось загрузить задание.» and «Повторить попытку», a state write «Сохранение…» and «Сохранено.», and no new UI text is English
+
+#### Scenario: web-homework/R10-S2 The page fits a phone
+- **GIVEN** (Playwright) at 360 and 320 CSS px, in `en` and `ru`, a student name, homework title, item title and lesson title of 60 Cyrillic letters without spaces, a long overall comment and an open comment editor
+- **WHEN** the teacher sees the page to its end and opens both dialogs
+- **THEN** there is no horizontal scroll, nothing is truncated or clipped, buttons never touch, the closing buttons stack at full width, and the last block and a focused control are not hidden by the tab bar
+
+#### Scenario: web-homework/R10-S3 Keyboard order
+- **GIVEN** (Playwright) an `on review` homework with an answered `unchecked` item, a checked one with a comment and an unanswered one, with one item not `done`, at 64rem and wider and in a second run below 64rem
+- **WHEN** the teacher tabs from the top
+- **THEN** the order is the rail and the back link (narrow: the back button), then per item the answer's own controls, "Mark correct", "Mark not correct", "Take back verdict" when shown, the comment controls, "Done" and "Send back", then "Send back to the student" (narrow: then the tab bar); the disabled "Complete" is not a stop
+- **AND** each stop shows the `:focus-visible` outline
+
+#### Scenario: web-homework/R10-S4 Marking and returning by keyboard
+- **GIVEN** (Playwright) the page of an `on review` homework
+- **WHEN** the teacher uses only Tab, Enter, Space and Escape to mark items, open and close each dialog, and return the homework
+- **THEN** focus does not leave an open dialog by Tab, goes where R8 and R9 say and is never on `<body>`
+
+#### Scenario: web-homework/R10-S5 The page works at 200% zoom
+- **GIVEN** (Playwright) the page with long titles, an item alert and an open dialog, at 200% browser zoom
+- **WHEN** the teacher uses them
+- **THEN** there is no horizontal scroll and no control or text is clipped
 
 ### Requirement: R11 The student's homework list
 
