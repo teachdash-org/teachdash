@@ -164,6 +164,10 @@ Findings F13 to F16 are fixed as the critique recommends.
   R9-S1 says, with no i18n key: `web-client` R15-S5 refuses a Russian value without a Cyrillic
   letter, and there are no words to translate.
 
+- D32. A row's "Try again" that succeeds after a saved write also shows "Saved.".
+- D33. The page alert of D10 stays until the page is left: clearing it on the next press would move
+  the pressed button.
+
 ### Overlap check (2026-12-25)
 
 Open pull requests 1095, 1094, 1093, 1091, 1062 and 1045 touch `web-homework`,
