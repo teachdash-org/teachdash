@@ -348,6 +348,9 @@ test('[web-translate/R1-S19] Space on the focused control checks the option', ()
   show(<TestItem />)
 
   select(optionText(), 'red')
+  // A drag that was let go outside the label: no click came for it.
+  fireEvent.pointerDown(optionText(), mouse)
+  fireEvent.pointerUp(document.body, mouse)
   radio().focus()
   // What a browser dispatches for Space on a radio.
   fireEvent.click(radio(), { detail: 0 })
