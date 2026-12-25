@@ -1485,6 +1485,7 @@ test('[web-content-structure/R17-S13] The link of the status', async () => {
   expect(openLink().getAttribute('href')).toBe(
     '/teacher/courses/c1/lessons/l2?item=i1',
   )
+  await addressBecomes('')
   fireEvent.click(openLink())
   noDialog()
   await loaded()
@@ -1519,6 +1520,7 @@ test('[web-content-structure/R17-S13] The link of the status', async () => {
   reset()
   await moveToMarket(marketItems)
   await waitFor(() => expect(openLink()).toBeTruthy())
+  await addressBecomes('')
   fireEvent.click(itemRow('i3'))
   fireEvent.change(screen.getByLabelText(en.items.editor.titleLabel), {
     target: { value: 'Changed' },
@@ -1570,6 +1572,7 @@ test('[web-content-structure/R17-S13] The link of the status', async () => {
   reset()
   await moveToMarket()
   await waitFor(() => expect(openLink()).toBeTruthy())
+  await addressBecomes('')
   fireEvent.click(itemRow('i3'))
   fireEvent.click(moveButton('Rules'))
   expect(screen.queryByRole('link', { name: /^Open “/ })).toBeNull()

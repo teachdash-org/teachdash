@@ -30,6 +30,7 @@ See proposal.md "Why". The dialog's lists and its reading after a move answered 
    - a test cause: fixed here, without losing an assertion, and proven by a forced ordering that reproduces the failure before the fix and not after, or by repeated runs under load before and after it (idle runs of the one file can pass with the cause still there);
    - a small product bug inside the move dialog: back to the main agent as a question with the options;
    - any other product bug: an issue, or a comment on an existing one.
+   Result: a test cause, see proposal Clarification 9.
 
 ## Risks / Trade-offs
 
