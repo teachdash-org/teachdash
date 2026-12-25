@@ -29,6 +29,7 @@ import com.teachdash.media.domain.MediaCopier;
 import com.teachdash.media.domain.MediaCopier.PreCopied;
 import com.teachdash.media.domain.MediaFile;
 import com.teachdash.media.persistence.MediaFileRepository;
+import com.teachdash.plans.domain.PlanService;
 import com.teachdash.sharelinks.persistence.ShareLinkRepository;
 
 /** Copies a lesson or a whole course shared by link: files and rows in one transaction, all or nothing. */
@@ -47,8 +48,8 @@ public class ShareCopyService {
 	private final MediaCopier mediaCopier;
 	private final LessonCopier lessonCopier;
 	private final CourseService courseService;
+	private final PlanService plans;
 	private final int maxPerCourse;
-	private final long quotaBytes;
 
 	ShareCopyService(
 			UserRepository users,
@@ -61,8 +62,8 @@ public class ShareCopyService {
 			MediaCopier mediaCopier,
 			LessonCopier lessonCopier,
 			CourseService courseService,
-			@Value("${teachdash.lessons.max-per-course}") int maxPerCourse,
-			@Value("${teachdash.media.quota-bytes}") long quotaBytes) {
+			PlanService plans,
+			@Value("${teachdash.lessons.max-per-course}") int maxPerCourse) {
 		this.users = users;
 		this.links = links;
 		this.shareLinks = shareLinks;
@@ -73,8 +74,8 @@ public class ShareCopyService {
 		this.mediaCopier = mediaCopier;
 		this.lessonCopier = lessonCopier;
 		this.courseService = courseService;
+		this.plans = plans;
 		this.maxPerCourse = maxPerCourse;
-		this.quotaBytes = quotaBytes;
 	}
 
 	@Transactional
@@ -105,9 +106,7 @@ public class ShareCopyService {
 		});
 		Set<UUID> payloadMediaIds = payloadMediaIds(lessonId, ownerId, true).orElseThrow(ApiException::notFound);
 		List<MediaFile> sources = mediaCopier.sourceFiles(lessonId, ownerId, payloadMediaIds);
-		if (!fitsQuota(teacherId, sources)) {
-			throw ApiException.mediaQuotaExceeded(quotaBytes);
-		}
+		requireFitsQuota(teacherId, sources);
 		mediaCopier.requireBytes(sources);
 		Map<UUID, UUID> mediaIds = mediaCopier.copy(sources, teacherId, preCopied);
 		Lesson copy = lessonCopier.copy(lessonId, ownerId, targetCourseId, teacherId, mediaIds);
@@ -139,9 +138,7 @@ public class ShareCopyService {
 		Set<UUID> payloadMediaIds = payloadMediaIdsOfCourse(sourceCourseId, ownerId, true)
 				.orElseThrow(ApiException::notFound);
 		List<MediaFile> sources = mediaCopier.sourceFilesOfCourse(sourceCourseId, ownerId, payloadMediaIds);
-		if (!fitsQuota(teacherId, sources)) {
-			throw ApiException.mediaQuotaExceeded(quotaBytes);
-		}
+		requireFitsQuota(teacherId, sources);
 		mediaCopier.requireBytes(sources);
 		Map<UUID, UUID> mediaIds = mediaCopier.copy(sources, teacherId, preCopied);
 		int lessonCount = lessonCopier.copyCourse(sourceCourseId, ownerId, course.id(), teacherId, mediaIds);
@@ -157,7 +154,18 @@ public class ShareCopyService {
 		}
 	}
 
-	private boolean fitsQuota(UUID teacherId, List<MediaFile> sources) {
+	/** The check under the locks: it reads the copier's tier itself, never a value of the pre-check. */
+	private void requireFitsQuota(UUID teacherId, List<MediaFile> sources) {
+		if (sources.isEmpty()) {
+			return;
+		}
+		long quotaBytes = plans.limitsOf(teacherId).mediaQuotaBytes();
+		if (!fitsQuota(teacherId, sources, quotaBytes)) {
+			throw ApiException.mediaQuotaExceeded(quotaBytes);
+		}
+	}
+
+	private boolean fitsQuota(UUID teacherId, List<MediaFile> sources, long quotaBytes) {
 		return files.usedBytes(teacherId) + MediaCopier.totalBytes(sources) <= quotaBytes;
 	}
 
@@ -230,7 +238,9 @@ public class ShareCopyService {
 
 	/** One pre-copy of a copier at a time: without the advisory lock the copy streams its files under the locks. */
 	private PreCopied preCopy(UUID teacherId, List<MediaFile> sources) {
-		if (sources.isEmpty() || !fitsQuota(teacherId, sources) || !shareLinks.tryLockPreCopy(teacherId)) {
+		if (sources.isEmpty()
+				|| !fitsQuota(teacherId, sources, plans.limitsOf(teacherId).mediaQuotaBytes())
+				|| !shareLinks.tryLockPreCopy(teacherId)) {
 			return PreCopied.none();
 		}
 		try {
