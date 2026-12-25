@@ -151,12 +151,14 @@ test('an element with tabindex -1 is not scrolled to', () => {
 test('a button inside a sticky box is not scrolled to', () => {
   const scroll = renderWithMockScroll(
     <HomeworkLayout head={null}>
-      <div style={{ position: 'sticky' }}>
+      <div>
         <button type="button">Button</button>
       </div>
     </HomeworkLayout>,
   )
+  const button = screen.getByRole('button')
+  button.parentElement!.style.position = 'sticky'
 
-  fireEvent.focus(screen.getByRole('button'))
+  fireEvent.focus(button)
   expect(scroll).not.toHaveBeenCalled()
 })
