@@ -150,6 +150,8 @@ On the student lesson and homework pages and the teacher preview, a selection in
 - **THEN** in the middle the button is below the end of the selection and does not cover it, and no other element moved
 - **AND** in the last line at 1280 it is above the selection
 - **AND** in the last line at the phone width it is not flipped: it starts below the selection's end where the room above the tab bar holds it, and otherwise its bottom edge is the top of the tab bar; it may cover lesson text below the selection's line and never the tab bar
+- **AND** with a hint beside it, the button, not the hint, ends where the selection ends, as far as the window allows
+- **AND** on the homework page at 1280, where the button or the popover would reach the sticky homework bar and there is room above the selection, it is above the selection; with no room above, it stays inside the window
 
 #### Scenario: web-translate/R1-S23 A double click on a word in an option acts as one click on it
 - **GIVEN** an unanswered test item, one with radios and another option picked, in a second run one with checkboxes and that option not ticked, and in a third run ticked
