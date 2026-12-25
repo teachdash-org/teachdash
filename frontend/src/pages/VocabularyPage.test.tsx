@@ -1802,6 +1802,7 @@ test('[web-vocabulary/R3-S1] The row buttons name their word and work by keyboar
     const words = all.slice(0, 20).map((item) => String(item.text))
     const next = copy.adminTeachers.pager.next
     expect(controls).toEqual([
+      copy.vocabulary.practice.action,
       copy.vocabulary.add.action,
       'search',
       next,
@@ -2579,4 +2580,248 @@ test('a write answered after the student left the page sends no list request', a
     view.unmount()
     fetchMock.mockReset()
   }
+})
+
+// "Practise": a link when there is something to practise, else a disabled button.
+const practiseLink = (copy = en) =>
+  within(main()).queryByRole('link', { name: copy.vocabulary.practice.action })
+const practiseButton = (copy = en) =>
+  within(main()).queryByRole<HTMLButtonElement>('button', {
+    name: copy.vocabulary.practice.action,
+  })
+const practiceHint = (copy = en) =>
+  screen.queryByText(plain(copy.vocabulary.practice.hint), {
+    normalizer: plain,
+  })
+
+test('[web-vocabulary/R6-S3] Practise is disabled for an empty dictionary', async () => {
+  for (const language of ['en', 'ru'] as const) {
+    for (const run of ['suitable', 'none', 'loading', 'failed'] as const) {
+      // given
+      await setUiLanguage(language)
+      const copy = language === 'en' ? en : ru
+      const gate = held()
+      const courses: Handler = {
+        suitable: coursesAre(ENGLISH),
+        none: coursesAre(course('c9', 'History', null)),
+        loading: () => gate.promise.then(coursesAre(ENGLISH)),
+        failed: serverError,
+      }[run]
+      backend(searchable([]), { 'student/courses': courses })
+
+      // when
+      const view = open()
+      await screen.findByText(copy.vocabulary.empty)
+      await act(async () => {})
+
+      // then a disabled quiet button, no link, out of the Tab order
+      const button = practiseButton(copy)!
+      expect(button.disabled, run).toBe(true)
+      expect(button.className).toContain('quiet')
+      expect(practiseLink(copy)).toBeNull()
+      // and the practising hint only beside an enabled "Add word"
+      if (run === 'suitable') {
+        const hint = await waitFor(() => {
+          expect(practiceHint(copy)).not.toBeNull()
+          return practiceHint(copy)!
+        })
+        expect(description(practiseButton(copy)!)).toBe(hint.textContent)
+        expect(plain(hint.textContent!)).toBe(
+          plain(copy.vocabulary.practice.hint),
+        )
+      } else {
+        expect(practiceHint(copy), run).toBeNull()
+        expect(button.getAttribute('aria-describedby')).toBeNull()
+      }
+      if (run === 'none') {
+        expect(
+          await screen.findByText(plain(copy.vocabulary.add.hint), {
+            normalizer: plain,
+          }),
+        ).toBeTruthy()
+        expect(practiceHint(copy)).toBeNull()
+      }
+      await act(async () => gate.release())
+      view.unmount()
+      fetchMock.mockReset()
+    }
+  }
+})
+
+test('[web-vocabulary/R6-S4] Practise while the number of words is not the whole', async () => {
+  for (const run of [
+    'held',
+    'failed',
+    'search held',
+    'search failed',
+    'search empty',
+  ] as const) {
+    // given
+    const gate = held()
+    const answers: Record<typeof run, ListHandler> = {
+      held: () => gate.promise.then(() => serverError()),
+      failed: () => serverError(),
+      'search held': () => gate.promise.then(() => serverError()),
+      'search failed': () => serverError(),
+      'search empty': () => Response.json({ items: [], total: 0 }),
+    }
+    backend(answers[run], { 'student/courses': coursesAre(ENGLISH) })
+
+    // when
+    const view = open(
+      run.startsWith('search')
+        ? '/student/vocabulary?q=a'
+        : '/student/vocabulary',
+    )
+    await screen.findByRole('heading', { level: 1 })
+    await waitFor(() => expect(addButton().disabled).toBe(false))
+    await act(async () => {})
+
+    // then
+    if (run.startsWith('search')) {
+      expect(practiseLink()?.getAttribute('href'), run).toBe(
+        '/student/vocabulary/practice',
+      )
+      expect(practiseButton()).toBeNull()
+    } else {
+      expect(practiseButton()?.disabled, run).toBe(true)
+      expect(practiseLink()).toBeNull()
+    }
+    expect(practiceHint(), run).toBeNull()
+    // and no other request decides it
+    expect(listRequests(), run).toHaveLength(1)
+    await act(async () => gate.release())
+    view.unmount()
+    fetchMock.mockReset()
+  }
+
+  // given a search with no match, the unsearched request held
+  const gate = held()
+  backend(
+    (params) =>
+      params.get('q')
+        ? Response.json({ items: [], total: 0 })
+        : gate.promise.then(() => Response.json({ items: [], total: 0 })),
+    { 'student/courses': coursesAre(ENGLISH) },
+  )
+  const cleared = open('/student/vocabulary?q=zzz')
+  const clear = await screen.findByRole('button', {
+    name: en.vocabulary.search.clear,
+  })
+  await waitFor(() => expect(addButton().disabled).toBe(false))
+
+  // when the search is cleared
+  press(clear)
+  await act(async () => {})
+
+  // then it stays enabled with no hint until the unsearched answer arrives
+  expect(listRequests()).toHaveLength(2)
+  expect(practiseLink()).not.toBeNull()
+  expect(practiceHint()).toBeNull()
+  await act(async () => gate.release())
+  await waitFor(() => expect(practiseButton()?.disabled).toBe(true))
+  cleared.unmount()
+  fetchMock.mockReset()
+
+  // given one entry
+  const data = dictionary(entries(1))
+  backend(data.list, data.routes)
+  open()
+  await screen.findByText('word-01')
+  expect(practiseLink()).not.toBeNull()
+
+  // when it is deleted and the list is read again
+  openRow(deleteOf('word-01'))
+  press(confirmButton())
+  await screen.findByText(en.vocabulary.empty)
+
+  // then
+  expect(practiseButton()?.disabled).toBe(true)
+  expect(practiseLink()).toBeNull()
+})
+
+// The elements after the word on a row's name line: the badges and the progress.
+const markersOf = (word: string) => {
+  const name = screen.getByText(word).parentElement!
+  return Array.from(name.parentElement!.children).slice(1) as HTMLElement[]
+}
+
+test('[web-vocabulary/R9-S1] Each row shows its marker', async () => {
+  // given
+  const practised = (streak: number, learned = false) => ({
+    practice: { streak, learned },
+  })
+  backend(
+    searchable([
+      entry('01', practised(3, true)),
+      entry('02', practised(1)),
+      entry('03', practised(2)),
+      entry('04', practised(0)),
+      entry('05', { practice: null }),
+      entry('06', { addedBy: 'TEACHER', ...practised(3, true) }),
+    ]),
+    { 'student/courses': coursesAre(ENGLISH) },
+  )
+
+  // when
+  open()
+  await screen.findByText('word-01')
+
+  // then
+  const shown = (word: string) =>
+    markersOf(word).map((marker) => marker.textContent)
+  const hidden = `${en.vocabulary.learnedPractice} `
+  expect(shown('word-01')).toEqual([en.vocabulary.learned])
+  expect(shown('word-02')).toEqual([`${hidden}1 of 3`])
+  expect(shown('word-03')).toEqual([`${hidden}2 of 3`])
+  expect(shown('word-04')).toEqual([])
+  expect(shown('word-05')).toEqual([])
+  expect(shown('word-06')).toEqual([
+    en.vocabulary.fromTeacher,
+    en.vocabulary.learned,
+  ])
+  const badge = markersOf('word-01')[0]
+  expect(badge.className).toContain('success')
+  const sample = render(<icons.check />)
+  expect(badge.querySelector('svg')!.innerHTML).toBe(
+    sample.container.querySelector('svg')!.innerHTML,
+  )
+  sample.unmount()
+  for (const word of ['word-02', 'word-03']) {
+    const prefix = markersOf(word)[0].firstElementChild!
+    expect(prefix.textContent).toBe(hidden)
+    expect(prefix.className).toContain('hidden')
+  }
+  expect(main().querySelector('[lang] ~ [aria-label]')).toBeNull()
+  for (const word of ['word-01', 'word-02', 'word-03', 'word-06']) {
+    for (const marker of markersOf(word)) {
+      expect(marker.closest('[aria-label]:not(table)')).toBeNull()
+      expect(marker.querySelector('[aria-label]')).toBeNull()
+    }
+  }
+})
+
+test('[web-vocabulary/R9-S3] An edit keeps the marker of the row', async () => {
+  // given an entry with one right answer, and a PATCH answer with no practice
+  const old = entry('01', { practice: { streak: 1, learned: false } })
+  backend(searchable([old]), {
+    'student/courses': coursesAre(ENGLISH),
+    'PATCH student/vocabulary/01': () =>
+      Response.json(entry('01', { translation: 'ель' })),
+  })
+  open()
+  await screen.findByText('word-01')
+  const marker = `${en.vocabulary.learnedPractice} 1 of 3`
+  expect(markersOf('word-01').map((item) => item.textContent)).toEqual([marker])
+
+  // when
+  openRow(editOf('word-01'))
+  fireEvent.change(field('translation'), { target: { value: 'ель' } })
+  press(saveButton())
+
+  // then
+  await screen.findByText('ель')
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(markersOf('word-01').map((item) => item.textContent)).toEqual([marker])
 })

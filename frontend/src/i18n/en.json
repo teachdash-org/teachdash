@@ -286,7 +286,16 @@
       "gone": "This word no longer exists.",
       "courseGone": "This course is no longer available.",
       "courseRequired": "Choose a course."
-    }
+    },
+    "practice": {
+      "action": "Practise",
+      "hint": "Add a word to start practising.",
+      "title": "Practice",
+      "back": "Back: Dictionary"
+    },
+    "learned": "Learned",
+    "learnedProgress": "{{n}} of 3",
+    "learnedPractice": "Practice:"
   },
   "homework": {
     "status": {

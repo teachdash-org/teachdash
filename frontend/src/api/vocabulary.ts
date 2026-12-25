@@ -4,6 +4,9 @@ import { toId } from './toId'
 // The course or lesson an entry came from.
 export type VocabularyRef = { id: string; title: string }
 
+// The student's practice of an entry: right answers in a row, and whether it is learned.
+export type Practice = { streak: number; learned: boolean }
+
 export type VocabularyEntry = {
   id: string
   text: string
@@ -16,7 +19,8 @@ export type VocabularyEntry = {
   course: VocabularyRef | null
   lesson: VocabularyRef | null
   addedBy: 'STUDENT' | 'TEACHER'
-  practice: unknown
+  // Null when never practised.
+  practice: Practice | null
 }
 
 function toRef(value: unknown): VocabularyRef | null {
@@ -27,6 +31,19 @@ function toRef(value: unknown): VocabularyRef | null {
     throw new Error('Response is not a vocabulary entry')
   }
   return { id, title: ref.title }
+}
+
+// Absent reads as null: the answer to a `PATCH` carries no `practice`.
+function toPractice(value: unknown): Practice | null {
+  if (value === undefined || value === null) return null
+  const practice = value as Record<string, unknown>
+  if (
+    typeof practice.streak !== 'number' ||
+    typeof practice.learned !== 'boolean'
+  ) {
+    throw new Error('Response is not a vocabulary entry')
+  }
+  return value as Practice
 }
 
 function toEntry(raw: unknown): VocabularyEntry {
@@ -53,7 +70,7 @@ function toEntry(raw: unknown): VocabularyEntry {
     course: toRef(item.course),
     lesson: toRef(item.lesson),
     addedBy: item.addedBy,
-    practice: item.practice,
+    practice: toPractice(item.practice),
   }
 }
 

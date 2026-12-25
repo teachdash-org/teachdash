@@ -172,3 +172,84 @@ test('[web-vocabulary/R3-S14] Add, edit and delete against the real backend', as
   await expect(page.getByText(en.vocabulary.empty)).toBeVisible()
   await expect(row(page, 'Ёлка')).toHaveCount(0)
 })
+
+test('[web-vocabulary/R9-S2] The markers in Russian on a phone', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  // given long words with the teacher's badge and each kind of marker
+  await seedStudent(page, playwright, baseURL, [], { targetLanguage: 'ru' })
+  const rows = [
+    { letter: 'а', addedBy: 'TEACHER', practice: { streak: 3, learned: true } },
+    {
+      letter: 'б',
+      addedBy: 'STUDENT',
+      practice: { streak: 2, learned: false },
+    },
+    {
+      letter: 'в',
+      addedBy: 'TEACHER',
+      practice: { streak: 1, learned: false },
+    },
+  ]
+  await page.route('**/api/student/vocabulary?*', (route) =>
+    route.fulfill({
+      json: {
+        items: rows.map(({ letter, addedBy, practice }, index) => ({
+          id: String(index + 1),
+          text: letter.repeat(200),
+          translation: 'word',
+          context: null,
+          sourceLanguage: 'ru',
+          translationLanguage: 'en',
+          course: null,
+          lesson: null,
+          addedBy,
+          practice,
+        })),
+        total: rows.length,
+      },
+    }),
+  )
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.evaluate(() => localStorage.setItem('teachdash.lang', 'ru'))
+
+  // when
+  await page.goto('/student/vocabulary')
+  await expect(
+    page.getByRole('heading', { level: 1, name: ru.rail.dictionary }),
+  ).toBeVisible()
+
+  // then each marker is whole and under its word
+  const progress = (n: number) =>
+    ru.vocabulary.learnedProgress.replace('{{n}}', String(n))
+  const expected = [ru.vocabulary.learned, progress(2), progress(1)]
+  for (const [index, { letter, addedBy, practice }] of rows.entries()) {
+    const word = page.getByText(letter.repeat(200), { exact: true })
+    const item = row(page, letter.repeat(200))
+    const marker = practice.learned
+      ? item.getByText(expected[index], { exact: true })
+      : item.getByText(expected[index])
+    await expect(marker).toBeVisible()
+    await expectWhole(marker, expected[index])
+    const above = (await word.boundingBox())!
+    const box = (await marker.boundingBox())!
+    expect(box.y, expected[index]).toBeGreaterThanOrEqual(
+      above.y + above.height - 1,
+    )
+    if (addedBy === 'TEACHER') {
+      await expect(item.getByText(ru.vocabulary.fromTeacher)).toBeVisible()
+    }
+    if (!practice.learned) {
+      // read before the numbers, not seen
+      const hidden = item.getByText(ru.vocabulary.learnedPractice, {
+        exact: true,
+      })
+      const size = (await hidden.boundingBox())!
+      expect(size.width).toBeLessThanOrEqual(1)
+      expect(size.height).toBeLessThanOrEqual(1)
+    }
+  }
+  await expectNoSideScroll(page, ru.rail.dictionary)
+})

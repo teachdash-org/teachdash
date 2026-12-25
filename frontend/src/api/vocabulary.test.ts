@@ -27,8 +27,29 @@ const ENTRY = {
   course: { id: 'c1', title: 'English B1' },
   lesson: null,
   addedBy: 'TEACHER',
-  practice: { correct: 1 },
+  practice: { streak: 1, learned: false },
 }
+
+const entryWith = (practice: unknown) => ({
+  items: [{ ...ENTRY, practice }],
+  total: 1,
+})
+
+test.each<[string, unknown, unknown]>([
+  ['an absent practice as null', undefined, null],
+  ['a null practice as null', null, null],
+  [
+    'a value as it is',
+    { streak: 3, learned: true },
+    { streak: 3, learned: true },
+  ],
+])('[web-vocabulary/R9-S3] listVocabulary reads %s', async (_n, sent, read) => {
+  fetchMock.mockResolvedValueOnce(Response.json(entryWith(sent)))
+
+  const { items } = await listVocabulary({ page: 0, size: 20 })
+
+  expect(items[0].practice).toEqual(read)
+})
 
 test('listVocabulary sends the page, size and q, and reads the entries', async () => {
   fetchMock.mockResolvedValueOnce(Response.json({ items: [ENTRY], total: 1 }))
@@ -64,6 +85,10 @@ test.each<[string, unknown]>([
   ['a course with no title', { items: [{ ...ENTRY, course: {} }], total: 1 }],
   ['no lesson', { items: [{ ...ENTRY, lesson: undefined }], total: 1 }],
   ['an unknown author', { items: [{ ...ENTRY, addedBy: 'X' }], total: 1 }],
+  ['a practice that is no object', entryWith(1)],
+  ['a practice with no streak', entryWith({ learned: true })],
+  ['a practice with no learned', entryWith({ streak: 1 })],
+  ['a learned that is no boolean', entryWith({ streak: 1, learned: 'no' })],
 ])('listVocabulary rejects a body with %s', async (_name, body) => {
   fetchMock.mockResolvedValueOnce(Response.json(body))
 

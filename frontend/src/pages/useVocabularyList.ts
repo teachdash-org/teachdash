@@ -372,6 +372,8 @@ export function useVocabularyList<Item extends { id: string }>(
     total: loaded?.total,
     // The search text the shown rows answer.
     searched: loaded?.q ?? '',
+    // The search text in the URL.
+    query: q,
     // The rows shown belong to another view than the URL's.
     stale: loaded !== undefined && (loaded.q !== q || loaded.page !== page),
     page,
