@@ -215,18 +215,19 @@ test('[web-translate/R1-S14] Two blocks, two items or unmarked text offer nothin
       {theory('Another item.', 'i2')}
     </>,
   )
-  const across = [
+  const gapItem = container.querySelector('[data-translate-item="g1"]')!
+  const across: [string, string, Node?][] = [
     ['paragraph', 'Second'],
     ['Second', 'Another'],
     ['like', 'every'],
+    ['every', 'Item hint', gapItem],
     ['trees', 'True'],
-    ['Another', 'Item hint'],
   ]
 
-  for (const [from, to] of across) {
+  for (const [from, to, toRoot = container] of across) {
     select(container, 'First')
     expect(button()).not.toBeNull()
-    select(container, from, container, to)
+    select(container, from, toRoot, to)
     expect(button(), `${from} to ${to}`).toBeNull()
   }
   expect(translation.translate).not.toHaveBeenCalled()
@@ -393,6 +394,10 @@ test('[web-translate/R1-S20] A re-render of the item keeps the button and what i
   settle()
 
   expect(button()).toBe(press)
+  // The press collapses the selection: only what was captured is left to send.
+  fireEvent.pointerDown(press, { pointerType: 'touch' })
+  collapse()
+  fireEvent.pointerUp(press, { pointerType: 'touch' })
   fireEvent.click(press)
   expect(translation.translate).toHaveBeenCalledWith(
     'i1',

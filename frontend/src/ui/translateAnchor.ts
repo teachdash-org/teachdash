@@ -1,5 +1,6 @@
 import { watchOverlayPosition } from './overlayPosition'
 import { placeTranslation } from './translatePlacement'
+import { BOTTOM_BAR_ATTRIBUTE } from './useReservedBottomBar'
 import type { TranslateCapture } from './useTranslateSelection'
 
 /** Keeps `float` by the captured selection: the button, and the popover from 64rem. With
@@ -42,7 +43,16 @@ export function watchSelectionPosition(
         ? clearOf.getBoundingClientRect()
         : undefined
       const taken = other?.height ? other : undefined
+      const bar = document
+        .querySelector(`[${BOTTOM_BAR_ATTRIBUTE}]`)
+        ?.getBoundingClientRect()
+      // The button's hint runs on past the selection's end.
+      const lead = float
+        .querySelector('[data-translate-lead]')
+        ?.getBoundingClientRect().width
       const placement = placeTranslation({
+        barTop: bar?.height && bar.bottom > 0 ? bar.top : undefined,
+        lead: lead || undefined,
         end: taken
           ? {
               left: end.left,

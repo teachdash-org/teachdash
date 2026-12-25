@@ -104,10 +104,13 @@ describe('the word rule', () => {
 
   it('[web-translate/R1-S10] completes across the characters the rule deletes', () => {
     const root = page(
-      '<p data-translate>an exam\u00ADple of mother\u00AD-in-law and 1\uFE0F-a</p>',
+      '<p data-translate>an exam\u00ADple of mother\u00AD-in-law and 1\uFE0F-a pro\uFEFFof</p>',
     )
     expect(read(root, 'ple')?.selection).toBe('exam\u00ADple')
     expect(read(root, 'law')?.selection).toBe('mother\u00AD-in-law')
+    // U+FEFF is deleted by the rule, so it is not turned into a space.
+    expect(read(root, 'of', 'of')?.selection).toBe('of')
+    expect(read(root, 'pro')?.selection).toBe('pro\uFEFFof')
     // A digit before a hyphen joins nothing, whatever invisible mark follows it.
     const tail = document.createRange()
     const [node, at] = find(root, '-a')
@@ -213,6 +216,21 @@ const shortWords = (count: number) =>
 /** Words of 20 letters: the unit limit binds before the words. */
 const longWords = (count: number) =>
   shortWords(count).map((word) => word + 'x'.repeat(18))
+
+describe('the own UI beside the text', () => {
+  it('[web-translate/R1-S13] reads a triple click over the shown hint as one block', () => {
+    const root = page(
+      '<p data-translate>one two three</p>' +
+        '<span data-translate-ui>Select 10 words or fewer.</span>' +
+        '<p data-translate>next</p>',
+    )
+    const [first, second] = root.querySelectorAll('p')
+    const range = document.createRange()
+    range.setStart(first.firstChild!, 0)
+    range.setEnd(second.firstChild!, 0)
+    expect(readSelection(range)?.selection).toBe('one two three')
+  })
+})
 
 describe('the context window', () => {
   it('[web-translate/R1-S15] cuts a long block to the longest run of whole words', () => {

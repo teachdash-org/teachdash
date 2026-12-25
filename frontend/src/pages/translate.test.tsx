@@ -6,7 +6,7 @@ import {
   screen,
   within,
 } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { App } from '../App'
 import en from '../i18n/en.json'
@@ -216,7 +216,15 @@ const FIRST_TEXT: Record<PageName, RegExp> = {
   preview: /I like green apples/,
 }
 
+// Every address the router showed.
+const addresses: unknown[] = []
+function Address() {
+  addresses.push(useLocation())
+  return null
+}
+
 async function open(page: PageName, world: World = {}, text?: RegExp) {
+  addresses.length = 0
   backend({
     ...(page === 'preview' ? { role: 'TEACHER' as const } : {}),
     ...world,
@@ -224,6 +232,7 @@ async function open(page: PageName, world: World = {}, text?: RegExp) {
   const view = render(
     <MemoryRouter initialEntries={[PAGES[page]]}>
       <App />
+      <Address />
     </MemoryRouter>,
   )
   await screen.findByText(text ?? FIRST_TEXT[page])
@@ -434,7 +443,9 @@ test('[web-translate/R2-S12] Nothing of the text is kept or logged', async () =>
   await press('Add to dictionary')
   expect(screen.getByText('In your dictionary')).not.toBeNull()
 
+  expect(addresses.length).toBeGreaterThan(0)
   const kept = JSON.stringify([
+    addresses,
     window.location.href,
     window.history.state,
     { ...localStorage },
@@ -451,6 +462,153 @@ test('[web-translate/R2-S12] Nothing of the text is kept or logged', async () =>
     translatePath('l1', 'i1'),
     ADD,
   ])
+})
+
+async function expectNothingFor(words: string[]) {
+  for (const word of words) {
+    await choose(word)
+    expect(translateButton(), word).toBeNull()
+  }
+}
+
+test('[web-translate/R1-S9] A teacher comment, the verdict, the result and the titles offer nothing on the lesson page', async () => {
+  await open('lesson', {
+    routes: {
+      'GET student/courses/c1/lessons/l1/answers': () =>
+        Response.json([
+          {
+            itemId: 'i2',
+            result: 'wrong',
+            answer: ['dog'],
+            submittedAt: '2026-03-09T12:00:00Z',
+            checkedAt: '2026-03-10T12:00:00Z',
+            comment: 'Mind the article',
+          },
+        ]),
+    },
+  })
+  await screen.findByText('Mind the article')
+
+  await expectNothingFor([
+    'Food',
+    'Read',
+    'Mind',
+    'Checked',
+    en.studentLesson.result.wrong,
+    'Comment from',
+  ])
+  expect(posts()).toEqual([])
+  // The same item offers its own text.
+  await choose('have')
+  expect(translateButton()).not.toBeNull()
+})
+
+test('[web-translate/R1-S9] The title of a closed homework item offers nothing', async () => {
+  await open('homework', {
+    homeworkItems: [
+      theory('i2', 'Green pears.', homeworkItem('l2')),
+      theory('i3', 'Red plums.', {
+        ...homeworkItem('l3'),
+        title: 'Colours',
+        available: false,
+      }),
+    ],
+  })
+
+  await expectNothingFor(['Colours', 'Week'])
+  expect(posts()).toEqual([])
+  await choose('pears')
+  expect(translateButton()).not.toBeNull()
+})
+
+test('[web-translate/R1-S9] The preview shows no hidden audio script', async () => {
+  const at = '2026-03-09T12:00:00Z'
+  await open(
+    'preview',
+    {
+      routes: {
+        'GET teacher/courses/c1/lessons/l1/parts/p2/items': () =>
+          Response.json(
+            [
+              {
+                type: 'theory',
+                title: null,
+                payload: { text: THEORY },
+              },
+              {
+                type: 'audio',
+                title: null,
+                payload: {
+                  mediaId: '11111111-1111-4111-8111-111111111111',
+                  script: 'Hidden words',
+                  scriptHidden: true,
+                },
+              },
+            ].map((item, position) => ({
+              ...item,
+              id: `i${position + 1}`,
+              position,
+              version: 1,
+              createdAt: at,
+              updatedAt: at,
+            })),
+          ),
+      },
+    },
+    /I like green apples/,
+  )
+
+  expect(document.querySelector('audio')).not.toBeNull()
+  expect(screen.queryByText('Hidden words')).toBeNull()
+})
+
+test('[web-translate/R1-S23] A double click in an option sends no answer until the answer button', async () => {
+  const answerPath = 'student/courses/c1/lessons/l1/items/t1/answer'
+  await open(
+    'lesson',
+    {
+      lessonItems: [
+        theory('i1', THEORY),
+        {
+          id: 't1',
+          type: 'test',
+          title: null,
+          content: {
+            questions: [
+              {
+                text: 'Which is a fruit?',
+                multiple: false,
+                options: [{ text: 'A red apple' }, { text: 'A dog' }],
+              },
+            ],
+          },
+        },
+      ],
+      routes: {
+        [`PUT ${answerPath}`]: () =>
+          Response.json({ itemId: 't1', result: 'correct' }),
+      },
+    },
+    /A red apple/,
+  )
+  const option = screen.getByText('A red apple')
+  const click = async (detail: number) =>
+    act(async () => {
+      const mouse = { pointerType: 'mouse' }
+      fireEvent.pointerDown(option, mouse)
+      fireEvent.pointerUp(option, mouse)
+      fireEvent.click(option, { detail })
+    })
+  const puts = () => sent().filter((call) => call.what.startsWith('PUT '))
+
+  await click(1)
+  await choose('red')
+  await click(2)
+
+  expect(translateButton()).not.toBeNull()
+  expect(puts()).toEqual([])
+  await press(en.studentLesson.check)
+  expect(puts().map((call) => call.what)).toEqual([`PUT ${answerPath}`])
 })
 
 test('[web-translate/R3-S1] The teacher gets a translation and no add button', async () => {

@@ -92,7 +92,7 @@ export function TranslateButton({
       {...{ [OWN_UI_ATTRIBUTE]: true }}
       onBlur={onBlur}
     >
-      <span className={styles.button}>
+      <span className={styles.button} data-translate-lead>
         <Button
           ref={buttonRef}
           variant="secondary"

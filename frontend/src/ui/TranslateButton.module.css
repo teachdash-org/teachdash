@@ -12,20 +12,14 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  row-gap: var(--space-adjacent);
+  /* Clear of the highlight, which is taller than the letters, and of the touch handles. */
+  row-gap: var(--space-group);
   column-gap: var(--space-inline);
   width: max-content;
   max-width: calc(100vw - 2 * var(--space-inline));
   text-align: start;
   white-space: normal;
   user-select: none;
-}
-
-/* Clear of the selection handles. */
-@media (pointer: coarse) {
-  .float {
-    row-gap: var(--space-group);
-  }
 }
 
 /* Not placed yet, or its words are scrolled out of the window. Still focusable. */

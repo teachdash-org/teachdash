@@ -4,6 +4,7 @@
  */
 import contentStyles from './Content.module.css'
 import { FORMULA_ATTRIBUTE } from './contentMarkdown'
+import { OWN_UI_ATTRIBUTE } from './translateContext'
 
 /** The attribute of an element that renders exactly one stored string. */
 export const MARK_ATTRIBUTE = 'data-translate'
@@ -42,7 +43,8 @@ export function translationWords(value: string): string[] {
 
 /** A value as it is sent: each run of whitespace is one space and the ends are trimmed. */
 function sentText(value: string): string {
-  return value.replace(/\s+/g, ' ').trim()
+  // U+FEFF is a space to JavaScript, but a character the word rule deletes.
+  return value.replace(/[^\S\uFEFF]+/g, ' ').trim()
 }
 
 type Span = { start: number; end: number }
@@ -57,7 +59,7 @@ function wordSpans(text: string): Span[] {
 }
 
 /** Text that the reader sees but no stored string holds: it is sent as a space. */
-const SKIPPED = `button, input, select, textarea, [${FORMULA_ATTRIBUTE}], .${contentStyles.visuallyHidden}`
+const SKIPPED = `button, input, select, textarea, [${OWN_UI_ATTRIBUTE}], [${FORMULA_ATTRIBUTE}], .${contentStyles.visuallyHidden}`
 
 /** The blocks of rendered Markdown; one of them is the context of a word in it. */
 const BLOCKS = 'p, h1, h2, h3, h4, h5, h6, li, td, th, pre'

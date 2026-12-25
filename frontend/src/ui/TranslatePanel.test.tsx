@@ -12,6 +12,7 @@ import { ApiError } from '../api/client'
 import i18n from '../i18n'
 import type { AnyItemTypeEntry } from '../items/registry'
 import { theoryEntry } from '../items/theory/entry'
+import { HomeworkBar } from './HomeworkBar'
 import { LessonItemView } from './LessonItemView'
 import { TranslateProvider, type Translation } from './TranslateProvider'
 import {
@@ -744,6 +745,8 @@ test.each([
     gesture: () => {
       fireEvent.pointerDown(document.body, touch)
       fireEvent.pointerCancel(document.body, touch)
+      // A release with no press of its own, as of another finger.
+      fireEvent.pointerUp(document.body, touch)
     },
   },
   {
@@ -1019,4 +1022,112 @@ test('[web-translate/R4-S10] The add states in Russian', async () => {
   await translate()
   await act(async () => adds[adds.length - 1].resolve(undefined))
   expect(screen.getByText('В вашем словаре')).not.toBeNull()
+})
+
+// A wide window of 1280x800 with the words in one line at `line`; `rect` gives the boxes of
+// the elements. Returns the undo.
+function layOut(words: DOMRect, rect: (element: HTMLElement) => DOMRect) {
+  vi.stubGlobal(
+    'matchMedia',
+    () =>
+      ({
+        matches: true,
+        addEventListener() {},
+        removeEventListener() {},
+      }) as unknown as MediaQueryList,
+  )
+  const root = document.documentElement
+  Object.defineProperty(root, 'clientWidth', {
+    configurable: true,
+    value: 1280,
+  })
+  Object.defineProperty(root, 'clientHeight', {
+    configurable: true,
+    value: 800,
+  })
+  root.style.setProperty('--space-inline', '0.5rem')
+  root.style.fontSize = '16px'
+  Range.prototype.getBoundingClientRect = () => words
+  Range.prototype.getClientRects = () => [words] as unknown as DOMRectList
+  const rects = vi
+    .spyOn(Element.prototype, 'getBoundingClientRect')
+    .mockImplementation(function (this: Element) {
+      return rect(this as HTMLElement)
+    })
+  return () => {
+    rects.mockRestore()
+    Reflect.deleteProperty(root, 'clientWidth')
+    Reflect.deleteProperty(root, 'clientHeight')
+    root.removeAttribute('style')
+  }
+}
+
+const floatOfButton = () =>
+  button()!.closest<HTMLElement>('[data-translate-ui]')!
+const at = (element: HTMLElement) => [element.style.left, element.style.top]
+
+test('[web-translate/R4-S1] The origin of a containing block is taken off the popover', () => {
+  // The panel stands 30px right of and 20px below the place it is given.
+  const undo = layOut(new DOMRect(100, 220, 80, 20), (element) =>
+    element.getAttribute('role') === 'dialog'
+      ? new DOMRect(
+          (parseFloat(element.style.left) || 0) + 30,
+          (parseFloat(element.style.top) || 0) + 20,
+          100,
+          100,
+        )
+      : new DOMRect(),
+  )
+  try {
+    const { container } = show()
+    open(container)
+    expect(at(dialog()!)).toEqual(['50px', '220px'])
+    fireEvent.scroll(window)
+    expect(at(dialog()!)).toEqual(['50px', '220px'])
+  } finally {
+    undo()
+  }
+})
+
+test('[web-translate/R1-S22] The button, not its hint, stands by the end of the selection', () => {
+  const eleven = 'one two three four five six seven eight nine ten eleven'
+  const undo = layOut(new DOMRect(360, 200, 114, 20), (element) => {
+    if (element.hasAttribute('data-translate-lead')) {
+      return new DOMRect(0, 0, 100, 40)
+    }
+    return element.querySelector('[data-translate-lead]')
+      ? new DOMRect(0, 0, 300, 40)
+      : new DOMRect()
+  })
+  try {
+    const { container } = show(theory(eleven))
+    select(container, eleven)
+    expect(floatOfButton().style.left).toBe('374px')
+  } finally {
+    undo()
+  }
+})
+
+test('[web-translate/R1-S22] At 1280 the button flips above the words before it covers the homework bar', () => {
+  const undo = layOut(new DOMRect(100, 700, 80, 20), (element) => {
+    if (element.hasAttribute('data-bottom-bar')) {
+      return new DOMRect(0, 736, 640, 64)
+    }
+    return element.querySelector(':scope > [data-translate-lead]')
+      ? new DOMRect(0, 0, 100, 40)
+      : new DOMRect()
+  })
+  try {
+    const { container } = show(
+      <>
+        {theory(THEORY)}
+        <HomeworkBar send="Send to Anna" onSend={() => {}} />
+      </>,
+    )
+    select(container, 'green apples')
+    expect(floatOfButton().dataset.side).toBe('above')
+    expect(floatOfButton().style.top).toBe('660px')
+  } finally {
+    undo()
+  }
 })

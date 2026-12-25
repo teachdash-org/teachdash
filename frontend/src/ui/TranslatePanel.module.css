@@ -29,6 +29,8 @@
   display: flex;
   align-items: flex-start;
   gap: var(--space-inline);
+  /* The close icon, not its box, ends at the edge of the content. */
+  margin-inline-end: calc(-1 * var(--space-inline));
 }
 
 .words {

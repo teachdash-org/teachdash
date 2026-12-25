@@ -60,6 +60,8 @@ export function select(
   const range = document.createRange()
   range.setStart(startNode, start)
   range.setEnd(endNode, end + to.length)
+  // Ends given out of document order would select nothing and prove nothing.
+  if (range.collapsed) throw new Error(`Nothing between "${from}" and "${to}"`)
   const selection = document.getSelection()!
   selection.removeAllRanges()
   selection.addRange(range)
