@@ -7,6 +7,7 @@ Frontend only: no "Failing tests" section and no test review. Each group lands i
 - **Machine load.** Every Vitest run sets `VITEST_MAX_WORKERS=4`. A full Vitest run (`npm --prefix frontend run test`) goes through `lockf -k /tmp/teachdash-unit.lock`. The test-runner's full 3-project Playwright run goes through `lockf -k /tmp/teachdash-e2e.lock`, in the background (the wait for the lock counts against the command timeout). Targeted Playwright runs take no lock and use `--workers=2`.
 - **Merge rule.** After the last slice and before the test-runner's full run, the final shots and the PR-level reviews, fetch and, if `origin/main` moved, merge it into the change branch with a plain merge commit (never a rebase, never a force-push). A mechanical conflict in that merge (a shared list, i18n keys, a registry entry) is resolved by keeping both sides; a real clash of behaviour is not guessed: return it with the files named. After the reviews start, `main` is merged again only when the engineer asks.
 - The stack runs on the default ports, compose project `teachdash-claude`; `docker compose up --build --wait` is allowed. No `.env` file and no `infra/dev.env` is read.
+- From the merge e2e3c3497 on, "Test runs" of `openspec/workflow.md` applies to the open tasks (D19); it replaces the locks and full runs above.
 - `ui/AnswerFrame.tsx` and `api/studentLessons.ts` are not edited by this change; `ui/ResultRows.tsx` is edited only to add the optional `media` prop (D6).
 
 ## 1. The strings, `fit`, `check`, the `media` slot, `AnswerResult` and the entry (R5-S3, R5-S5, R6-S3, R7-S1 to R7-S4, R1-S1, R3-S9)
@@ -55,8 +56,19 @@ Frontend only: no "Failing tests" section and no test review. Each group lands i
 - [x] 7.5 The "Live-check items" block again (LC1 to LC8) for the PR.
 - [x] 7.6 A fresh `reviewer` checks the diff of the existing tests edited (the two D1 tests and any other named in 7.1).
 
+## 8. Homework page and results page (D16 to D19)
+
+- [ ] 8.1 Rewrite the test of `web-homework/R13-S34` in `pages/StudentHomeworkDoPage.test.tsx` to the new scenario text; the title starts with "[web-homework/R13-S34]", followed by words that say the item is answered on the page. No production change is expected.
+- [ ] 8.2 Fix the two `web-item-label-pictures/R7-S7` tests in `items/labelPictures/TeacherResults.test.tsx` as D17 says.
+- [ ] 8.3 Run only those two files with `scripts/frontend-files` (`check`, `format`, `test`).
+- [ ] 8.4 The extra shot `homework-label-pictures.png` (D18); retake other final shots only where the result changed.
+- [ ] 8.5 The "Live-check items" block for the PR, LC1 to LC11.
+- [ ] 8.6 `scripts/full-build` once before the code gate request.
+- [ ] 8.7 Before the gate request, a trial merge with `origin/main`, with the unit tests of the homework page, the results page and `items/labelPictures`.
+- [ ] 8.8 A fresh `reviewer` checks the diffs of the existing tests edited (8.1, 8.2).
+
 ## Workflow follow-up
 
-- [x] 6.1 Code review gate: the slice reviews and the whole-PR review (`code-gate-reviewer`), the visual review of the shots.
+- [ ] 6.1 Code review gate: the slice reviews and the whole-PR review (`code-gate-reviewer`), the visual review of the shots.
 - [ ] 6.2 Archive the change in the same PR, before the final code owner review.
 - [ ] 6.3 Mark the PR ready for the final code owner review.
