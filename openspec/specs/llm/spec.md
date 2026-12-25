@@ -59,7 +59,7 @@ read their own usage for today.
 - **THEN** the stub got `POST /v1/chat/completions` both times
 
 ### Requirement: R2 Timeout, provider failure and rejected answer map to fixed codes; a rejection is retried once
-A read or connect timeout SHALL throw 504 `LLM_TIMEOUT`. A 4xx, 429 or 5xx answer, a failed connection, any other client failure (such as a malformed URL) and a 200 answer that is not JSON, has no content or no `usage` SHALL throw 502 `LLM_PROVIDER_ERROR` without provider text. A validator rejection SHALL be retried once; a second throws `LlmBadAnswerException` (502 `LLM_BAD_ANSWER`). Token counts of all attempts are summed. A timeout or provider error is not retried and replaces a rejection.
+A connect or read timeout SHALL throw 504 `LLM_TIMEOUT`; the read timeout covers the whole call. A 4xx or 5xx (even with a slow body), a connection failed or broken before the limit, another client failure and a 200 not JSON or without content or `usage` SHALL throw 502 `LLM_PROVIDER_ERROR`, no provider text. A rejected answer SHALL be retried once; a second throws 502 `LLM_BAD_ANSWER`. Tokens of all attempts are summed. A timeout or provider error is not retried and replaces a rejection.
 
 #### Scenario: llm/R2-S1 A read timeout is 504 LLM_TIMEOUT
 - **GIVEN** a stub that delays its answer past the adapter's read timeout (set to 200 ms)
@@ -115,6 +115,11 @@ A read or connect timeout SHALL throw 504 `LLM_TIMEOUT`. A 4xx, 429 or 5xx answe
 - **GIVEN** a `SimpleMeterRegistry`, the stub answering `bad` with 100 and 10 tokens and then delaying past the read timeout, and a validator that rejects `bad`
 - **WHEN** `complete` is called
 - **THEN** it throws an `ApiException` with status 504 and code `LLM_TIMEOUT`, the stub saw two requests, `llm.calls` has `outcome=timeout` 1, and `llm.tokens` has grown by 100 input and 10 output
+
+#### Scenario: llm/R2-S12 A body that is too slow is a timeout, a broken one a provider error
+- **GIVEN** a `SimpleMeterRegistry`, a stub that sends 200, the headers and part of the body at once and then holds the rest past the adapter's read timeout, a second stub that sends 200, the headers and part of the body and then breaks the connection at once, and a third stub that sends 503 and only the headers and then holds the body past the read timeout
+- **WHEN** `complete` is called on each
+- **THEN** the first throws an `ApiException` with status 504 and code `LLM_TIMEOUT`, its stub saw one request and `llm.calls` with `outcome=timeout` is 1; the second and the third each throw an `ApiException` with status 502 and code `LLM_PROVIDER_ERROR`
 
 ### Requirement: R3 A client that is not configured answers LLM_UNAVAILABLE at once, and nothing sensitive reaches logs or metrics
 A call whose `LLM_BASE_URL`, `LLM_API_KEY` or resolved model (R7) is blank SHALL throw 503 `LLM_UNAVAILABLE` at once and send no request; other features keep working, and the application and `GET /actuator/health` SHALL be unchanged. One start-up WARN SHALL name the features (`translation`, `import`) that are not configured, none when both are. Logs and metric tags SHALL carry no prompt, image, answer, key or provider body; an error line names only outcome, HTTP status and exception class.
