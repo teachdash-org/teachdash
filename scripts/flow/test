@@ -5260,10 +5260,15 @@ if [ "$have_jq" = 1 ]; then
   check "main-red: the body lists the PRs merged since the last green run before this one" \
     "- Merged PRs since the last green run: https://github.com/o/r/pull/7, https://github.com/o/r/pull/8" "$(grep 'Merged PR' "$mr/body-901")"
   check "main-red: the range starts at the newest green run before this one" 1 "$(grep -c "compare/$mr_green...$mr_sha" "$mr/calls")"
+  # The real answer holds the patches of all files.
+  jq '.files = [range(12) | {filename: "f\(.)", patch: ("x" * 100000)}]' "$mr/compare.json" >"$mr/t" && mv "$mr/t" "$mr/compare.json"
+  mr_run
+  check "main-red: a comparison of more than 1 MB still gives the PRs" \
+    "- Merged PRs since the last green run: https://github.com/o/r/pull/7, https://github.com/o/r/pull/8" "$(grep 'Merged PR' "$mr/body-902")"
   printf '{"status":"ahead","total_commits":300,"commits":[{"sha":"aa"}]}\n' >"$mr/compare.json"
   : >"$mr/calls"
   mr_run
-  check "main-red: a cut list of commits says that the range is unknown" 1 "$(grep -c 'Merged PR: no PR found (range unknown or partial)' "$mr/body-902")"
+  check "main-red: a cut list of commits says that the range is unknown" 1 "$(grep -c 'Merged PR: no PR found (range unknown or partial)' "$mr/body-903")"
 
   # main-flaky: the tests that passed on the retry, with the fixture of a real Playwright report.
   mf_fix=$here/fixtures/main-red/playwright-flaky.json

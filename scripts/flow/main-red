@@ -134,7 +134,9 @@ merged_since_green() {
   compared=$(retry gh api "repos/$repo/compare/$base...$sha" 2>/dev/null) || return 1
   jq -e '.status == "ahead" and .total_commits == (.commits | length)' >/dev/null 2>&1 <<<"$compared" || return 1
   prs=$(retry gh pr list --state merged --base main --limit 300 --json url,mergeCommit 2>/dev/null) || return 1
-  jq -er --argjson compared "$compared" '($compared.commits | map(.sha)) as $shas
+  # The comparison holds every patch, about 1 MB: Linux refuses an argument above 128 KB.
+  printf '%s\n' "$compared" >"$work/compared.json"
+  jq -er --slurpfile compared "$work/compared.json" '($compared[0].commits | map(.sha)) as $shas
     | [.[] | select(.mergeCommit.oid as $oid | $shas | index($oid)) | .url] | select(length > 0) | join(", ")' <<<"$prs" 2>/dev/null
 }
 if range=$(merged_since_green); then
