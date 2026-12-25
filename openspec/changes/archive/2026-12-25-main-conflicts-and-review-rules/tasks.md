@@ -18,10 +18,10 @@
 - [x] 3.1 `openspec/workflow.md`, `.agents/orchestrator.md`, `.agents/delegated-mode.md`, `change-orchestrator.md`: when a branch takes `main`, what is repeated, the review of a resolution, a stacked PR in the stop list, the critic's second round, waiting. Proof: a search for `sleep`, polling and `STALE` finds no text that says otherwise.
 - [x] 3.2 `openspec/constitution.md` section 2, `implementer.md`, `frontend-implementer.md`, `reviewer.md`, `code-gate-reviewer.md`: the proof that a test can fail.
 - [x] 3.3 Test files in a tooling change: `openspec/workflow.md` and `snippets/tooling-change.md`, with the same words, and the archived gate in `gate-check`. Proof: a search for other places that state the rule; a case with a test file (no tests gate) and one with another file under `frontend/src` (tests gate).
-- [ ] 3.4 `scripts/setup-agents` generates every role; `scripts/flow/test` and the full build pass.
+- [x] 3.4 `scripts/setup-agents` generates every role; `scripts/flow/test` and the full build pass.
 
 ## Workflow follow-up
 
-- [ ] Code review gate
-- [ ] Archive the change in the same PR
+- [x] Code review gate
+- [x] Archive the change in the same PR
 - Mark the PR ready for the final code owner review
