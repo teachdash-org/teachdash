@@ -130,12 +130,23 @@ const rowsOf = (page: Page, lang: Lang = 'en', item = 0) =>
 const frameStatus = (page: Page, item = 0) =>
   form(page, item).locator(':scope > [role="status"]')
 
-async function openLesson(page: Page, seeded: Seeded, lang: Lang = 'en') {
+// `right`: the stored answer is right, so there is no "Check".
+async function openLesson(
+  page: Page,
+  seeded: Seeded,
+  lang: Lang = 'en',
+  right = false,
+) {
   await page.goto(lessonUrl(seeded))
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
     seeded.lessons[0].title,
   )
-  await expect(sendButton(page, lang).first()).toBeVisible()
+  if (right) {
+    await expect(page.locator('form button[type="submit"]')).toHaveCount(0)
+    await expect(page.locator('form ol').first()).toBeVisible()
+  } else {
+    await expect(sendButton(page, lang).first()).toBeVisible()
+  }
   await settle(page)
 }
 
@@ -639,7 +650,11 @@ test('[web-item-sort/R5-S6] While the send and the re-read are held the View is 
   const seeded = await seed(page, playwright, baseURL, [animals])
   await openLesson(page, seeded)
   const sent = sentAnswers(page)
-  await placeAll(page, twoColumns)
+  // one word of each column swapped, so the result is wrong and "Check" stays
+  await placeAll(page, [
+    { title: 'Animals', words: ['cat', 'apple'] },
+    { title: 'Fruit', words: ['dog', 'pear'] },
+  ])
   await withoutTransitions(page, placed(page, 'Animals').first())
   await page.mouse.move(0, 0)
   const border = await placed(page, 'Animals')
@@ -649,8 +664,8 @@ test('[web-item-sort/R5-S6] While the send and the re-read are held the View is 
 
   const busy = async () => {
     await expectDisabledLook(page, border)
-    await expect(placed(page, 'Animals')).toHaveText(['cat', 'dog'])
-    await expect(placed(page, 'Fruit')).toHaveText(['apple', 'pear'])
+    await expect(placed(page, 'Animals')).toHaveText(['cat', 'apple'])
+    await expect(placed(page, 'Fruit')).toHaveText(['dog', 'pear'])
     const sending = form(page).getByRole('button', {
       name: en.studentLesson.checking,
     })
@@ -670,11 +685,11 @@ test('[web-item-sort/R5-S6] While the send and the re-read are held the View is 
   await first.stop()
 
   // then one PUT only, the View is enabled with the same placements and focus is on "Check"
-  await expect(resultWord(page, en.studentLesson.result.correct)).toBeVisible()
+  await expect(resultWord(page, en.studentLesson.result.wrong)).toBeVisible()
   expect(sent).toHaveLength(1)
   await expect(placed(page, 'Animals').first()).toBeEnabled()
   await expect(again(page)).toBeEnabled()
-  await expect(placed(page, 'Fruit')).toHaveText(['apple', 'pear'])
+  await expect(placed(page, 'Fruit')).toHaveText(['dog', 'pear'])
   await expect(sendButton(page)).toBeFocused()
 
   // and the same in the second run, the PUT answered and the re-read held
@@ -782,7 +797,7 @@ test('[web-item-sort/R6-S1] At 1280 the icon, the word and its column stand on o
   )
 
   // when the result is shown
-  await openLesson(page, seeded)
+  await openLesson(page, seeded, 'en', true)
   await expect(resultWord(page, en.studentLesson.result.correct)).toBeVisible()
   const rows = rowsOf(page).getByRole('listitem')
   await expect(rows).toHaveCount(4)
@@ -1039,7 +1054,8 @@ for (const width of [360, 320]) {
         page,
         seeded,
         0,
-        columns.map((one) => one.words),
+        // each word in the column next to its own: a wrong result keeps "Check"
+        columns.map((_, at) => columns[(at + 1) % 10].words),
       )
       await page.reload()
       await expect(rowsOf(page, lang)).toBeVisible()

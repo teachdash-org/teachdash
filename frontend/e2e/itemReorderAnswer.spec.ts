@@ -530,7 +530,9 @@ test('[web-item-reorder/R5-S5] While busy or held the units are disabled and foc
   ])
   await openLesson(page, seeded)
   const puts = sentPuts(page)
-  await place(exercise(page, 1), I_LIKE)
+  // a wrong order, so the result is wrong and "Check" stays
+  const wrongOrder = ['like', 'I', 'green', 'apples']
+  await place(exercise(page, 1), wrongOrder)
   await place(exercise(page, 2), SHE_READS)
   const idle = (await sendButton(page).boundingBox())!
   const opacity = await tokenOf(page, 'opacity', '--opacity-disabled')
@@ -588,7 +590,9 @@ test('[web-item-reorder/R5-S5] While busy or held the units are disabled and foc
   await expect(rowsOf(page)).toBeVisible()
   await settle(page)
   expect(puts).toHaveLength(1)
-  await expect(line(exercise(page, 1)).getByRole('button')).toHaveText(I_LIKE)
+  await expect(line(exercise(page, 1)).getByRole('button')).toHaveText(
+    wrongOrder,
+  )
   await expect(line(exercise(page, 2)).getByRole('button')).toHaveText(
     SHE_READS,
   )

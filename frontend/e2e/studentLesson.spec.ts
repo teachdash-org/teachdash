@@ -23,6 +23,7 @@ import {
   longLesson,
   notHidden,
   putAnswer,
+  resultBlock,
   seedStudent,
   textSegment,
   traceCalls,
@@ -972,63 +973,133 @@ test('[web-student-content/R4-S10] A mouse click on Send focuses the first inval
   await expect(gap(page, 2)).toBeFocused()
 })
 
-test('[web-student-content/R4-S9] The re-read fails after a 200: the result of the PUT alone with a Try again that works', async ({
+for (const [run, result, byEnter] of [
+  ['correct', 'correct', false],
+  ['wrong', 'wrong', false],
+  ['correct by Enter in "Gap 2"', 'correct', true],
+] as const) {
+  test(`[web-student-content/R4-S9] The re-read fails after a 200: the result of the PUT alone with a Try again that works (${run})`, async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    const right = result === 'correct'
+    const { seed, itemId } = await stubbed(page, playwright, baseURL)
+    await openLesson(page, seed)
+    const calls = traceCalls(page)
+    let mode: 'fail' | 'hold' | 'ok' = 'fail'
+    let release: () => void = () => undefined
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    await page.route(ANSWER_PUT, (route) =>
+      route.fulfill(okPut(itemId, result)),
+    )
+    await page.route(ANSWERS, async (route) => {
+      if (mode === 'hold') {
+        await gate
+        return route.fulfill(problem(500, 'INTERNAL_ERROR'))
+      }
+      if (mode === 'ok') {
+        return route.fulfill({
+          json: [entry(itemId, { result, answer: ['kitty', 'dog', 'mat'] })],
+        })
+      }
+      return route.fulfill(problem(500, 'INTERNAL_ERROR'))
+    })
+    await typeAnswer(page)
+    if (byEnter) {
+      await gap(page, 2).focus()
+      await page.keyboard.press('Enter')
+    } else {
+      await send(page)
+    }
+
+    // the item result alone, the text and a secondary Try again; no button for a right
+    // answer, else the button idle again
+    await expect(
+      resultWord(page, en.studentLesson.result[result]),
+    ).toBeVisible()
+    await expect(
+      form(page).getByText(en.studentLesson.resultLoadFailed),
+    ).toBeVisible()
+    await expect(
+      form(page).getByRole('list', { name: en.items.gapFill.result.perGap }),
+    ).toHaveCount(0)
+    const resultLine = resultBlock(form(page)).locator(
+      ':scope > [tabindex="-1"]',
+    )
+    if (right) {
+      await expect(submit(page)).toHaveCount(0)
+      if (byEnter) await expect(gap(page, 2)).toBeFocused()
+      else await expect(resultLine).toBeFocused()
+    } else {
+      await expect(sendButton(page)).toBeEnabled()
+      await expect(sendButton(page)).toBeFocused()
+    }
+    const retry = form(page).getByRole('button', { name: en.ui.tryAgain })
+
+    // a retry that is pending keeps its label, is aria-disabled, sends nothing more and
+    // keeps focus
+    mode = 'hold'
+    await activate(retry)
+    await expect(retry).toHaveAttribute('aria-disabled', 'true')
+    const before = calls.length
+    await page.keyboard.press('Enter')
+    await expect(retry).toBeFocused()
+    expect(calls.length).toBe(before)
+    release()
+    await expect(retry).not.toHaveAttribute('aria-disabled', 'true')
+    await expect(retry).toBeFocused()
+    await expect(
+      form(page).getByText(en.studentLesson.resultLoadFailed),
+    ).toBeVisible()
+
+    // a successful retry shows the stored result and moves focus on
+    mode = 'ok'
+    await activate(retry)
+    await expect(
+      form(page).getByRole('list', { name: en.items.gapFill.result.perGap }),
+    ).toBeVisible()
+    await expect(form(page).getByText(SAVED)).toHaveCount(0)
+    if (right) {
+      await expect(submit(page)).toHaveCount(0)
+      await expect(resultLine).toBeFocused()
+    } else {
+      await expect(sendButton(page)).toBeFocused()
+    }
+  })
+}
+
+test('[web-student-content/R4-S9] Focus on an input the student went to while the retry was pending stays there', async ({
   page,
   playwright,
   baseURL,
 }) => {
   const { seed, itemId } = await stubbed(page, playwright, baseURL)
   await openLesson(page, seed)
-  const calls = traceCalls(page)
-  let mode: 'fail' | 'hold' | 'ok' = 'fail'
   let release: () => void = () => undefined
   const gate = new Promise<void>((resolve) => (release = resolve))
+  let reads = 0
   await page.route(ANSWER_PUT, (route) => route.fulfill(okPut(itemId)))
   await page.route(ANSWERS, async (route) => {
-    if (mode === 'hold') {
-      await gate
-      return route.fulfill(problem(500, 'INTERNAL_ERROR'))
-    }
-    if (mode === 'ok') return route.fulfill({ json: [entry(itemId)] })
-    return route.fulfill(problem(500, 'INTERNAL_ERROR'))
+    reads += 1
+    if (reads === 1) return route.fulfill(problem(500, 'INTERNAL_ERROR'))
+    await gate
+    return route.fulfill({
+      json: [
+        entry(itemId, { result: 'correct', answer: ['kitty', 'dog', 'mat'] }),
+      ],
+    })
   })
   await typeAnswer(page)
   await send(page)
-
-  // the item result alone, the text, a secondary Try again, and the button idle again
-  await expect(resultWord(page, en.studentLesson.result.correct)).toBeVisible()
-  await expect(
-    form(page).getByText(en.studentLesson.resultLoadFailed),
-  ).toBeVisible()
-  await expect(
-    form(page).getByRole('list', { name: en.items.gapFill.result.perGap }),
-  ).toHaveCount(0)
-  await expect(sendButton(page)).toBeEnabled()
   const retry = form(page).getByRole('button', { name: en.ui.tryAgain })
-
-  // a retry that is pending keeps its label, is aria-disabled, sends nothing more and keeps focus
-  mode = 'hold'
   await activate(retry)
   await expect(retry).toHaveAttribute('aria-disabled', 'true')
-  const before = calls.length
-  await page.keyboard.press('Enter')
-  await expect(retry).toBeFocused()
-  expect(calls.length).toBe(before)
+  await gap(page, 1).focus()
   release()
-  await expect(retry).not.toHaveAttribute('aria-disabled', 'true')
-  await expect(retry).toBeFocused()
-  await expect(
-    form(page).getByText(en.studentLesson.resultLoadFailed),
-  ).toBeVisible()
 
-  // a successful retry shows the stored result and moves focus to Check
-  mode = 'ok'
-  await activate(retry)
-  await expect(
-    form(page).getByRole('list', { name: en.items.gapFill.result.perGap }),
-  ).toBeVisible()
-  await expect(form(page).getByText(SAVED)).toHaveCount(0)
-  await expect(sendButton(page)).toBeFocused()
+  await expect(retry).toHaveCount(0)
+  await expect(gap(page, 1)).toBeFocused()
 })
 
 test('[web-student-content/R4-S9] A retry of the re-read answering 404 shows the not-available state with focus on the h1', async ({
@@ -1710,6 +1781,33 @@ for (const width of [1280, 360, 320]) {
   })
 }
 
+test('[web-student-content/R4-S15] After a right answer the inputs are followed by "Answer again"', async ({
+  page,
+  playwright,
+  baseURL,
+  browserName,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const seed = await seedStudent(page, playwright, baseURL, [greetings])
+  await openLesson(page, seed)
+  await fillGap(page, 1, 'kitty')
+  await fillGap(page, 2, 'dog')
+  await fillGap(page, 3, 'mat')
+  await send(page)
+  await expect(resultWord(page, en.studentLesson.result.correct)).toBeVisible()
+  await expect(submit(page)).toHaveCount(0)
+
+  await gap(page, 1).focus()
+  for (const next of [
+    gap(page, 2),
+    gap(page, 3),
+    page.getByRole('button', { name: 'Answer again: Colours', exact: true }),
+  ]) {
+    await page.keyboard.press(tabKey(browserName))
+    await expect(next).toBeFocused()
+  }
+})
+
 // --- R5-S1 and R4-S5: the look of the result lines and the width of Check --------------------
 
 for (const [code, bundle] of [
@@ -1790,6 +1888,17 @@ for (const [code, bundle] of [
       await expect(line).toHaveCSS('font-weight', '600')
       await expect(line).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
       await expect(line).toHaveCSS('border-top-width', '0px')
+      // under the send row, or under the View when the answer is right and no button shows
+      const button = form(page, at).locator('button[type="submit"]')
+      await expect(button).toHaveCount(result === 'correct' ? 0 : 1)
+      const above =
+        result === 'correct' ? form(page, at).locator(':scope > p') : button
+      const top = (await line.boundingBox())!.y
+      const end = (await above.boundingBox())!
+      expect(top - (end.y + end.height)).toBeCloseTo(
+        parseFloat(await tokenOf(page, 'width', '--space-block')),
+        0,
+      )
     }
   })
 
@@ -2042,6 +2151,31 @@ for (const width of [1280, 360]) {
   })
 }
 
+test('[web-student-content/R8-S1] An item answered right has "Answer again" after its result block and no primary button', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  await restartPage(page, playwright, baseURL, {
+    lesson: pairLesson,
+    entries: (ids) => [
+      single(ids[0], { result: 'correct', answer: ['kitty', 'dog', 'mat'] }),
+      single(ids[1]),
+    ],
+  })
+  const frame = form(page, 0)
+  const button = startAgain(page, 'Answer again: Colours')
+  await expect(button).toBeVisible()
+  await expect(frame.locator('button[type="submit"]')).toHaveCount(0)
+  await expect(frame.getByRole('button')).toHaveCount(1)
+  const result = (await resultBlock(frame).boundingBox())!
+  const box = (await button.boundingBox())!
+  expect(box.y - (result.y + result.height)).toBeCloseTo(
+    parseFloat(await tokenOf(page, 'width', '--space-group')),
+    0,
+  )
+})
+
 test('[web-student-content/R8-S3] While the delete runs the dialog stays open', async ({
   page,
   playwright,
@@ -2145,6 +2279,37 @@ test('[web-student-content/R8-S4] A 204 gives the item back unanswered and leave
   await page.keyboard.press('Enter')
   await expect.poll(() => bodies.length).toBe(1)
   expect(bodies[0]).toEqual({ answer: ['kitty', '', ''] })
+})
+
+test('[web-student-content/R8-S4] After a 204 an item that was answered right has "Check" again, with focus', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  const { store } = await restartPage(page, playwright, baseURL, {
+    lesson: pairLesson,
+    entries: (ids) => [
+      single(ids[0], { result: 'correct', answer: ['kitty', 'dog', 'mat'] }),
+      single(ids[1]),
+    ],
+  })
+  await stubDelete(page, ITEM_DELETE, () => {
+    store.entries = store.entries.slice(1)
+    return noContent()
+  })
+  const frame = form(page, 0)
+  await expect(frame.locator('button[type="submit"]')).toHaveCount(0)
+
+  await activate(startAgain(page, 'Answer again: Colours'))
+  const dialog = page.getByRole('dialog')
+  await dialog
+    .getByRole('button', { name: en.studentLesson.restart.item.action })
+    .press('Enter')
+  await expect(dialog).toHaveCount(0)
+
+  const again = frame.getByRole('button', { name: en.studentLesson.check })
+  await expect(again).toBeVisible()
+  await expect(again).toBeFocused()
 })
 
 test('[web-student-content/R8-S9] A 409 on a send switches the item to the locked state with focus on its line', async ({
@@ -2555,7 +2720,7 @@ async function sentHomework(
   ])
   const [coloursId, secondId] = seed.lessons[0].itemIds
   await putAnswer(page, seed, 0, coloursId, ['kitty', 'dog', 'mat'])
-  await putAnswer(page, seed, 0, secondId, ['cat'])
+  await putAnswer(page, seed, 0, secondId, ['dog'])
   const teacher = await loginContext(
     playwright,
     baseURL,

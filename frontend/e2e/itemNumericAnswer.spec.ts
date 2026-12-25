@@ -161,12 +161,23 @@ const messageOf = async (page: Page, input: Locator) => {
   return page.locator(`[id="${id}"]`)
 }
 
-async function openLesson(page: Page, seeded: Seeded, lang: Lang = 'en') {
+// `right`: the stored answer is right, so there is no "Check".
+async function openLesson(
+  page: Page,
+  seeded: Seeded,
+  lang: Lang = 'en',
+  right = false,
+) {
   await page.goto(lessonUrl(seeded))
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
     seeded.lessons[0].title,
   )
-  await expect(sendButton(page, lang)).toBeVisible()
+  if (right) {
+    await expect(page.locator('form button[type="submit"]')).toHaveCount(0)
+    await expect(page.locator('form ol').first()).toBeVisible()
+  } else {
+    await expect(sendButton(page, lang)).toBeVisible()
+  }
   await settle(page)
 }
 
@@ -447,7 +458,8 @@ test('[web-item-numeric/R5-S7] While busy every field is disabled, Send reads "S
   const bodies = sentBodies(page)
   await fillChecked(field(page, 1), '60')
   await fillChecked(field(page, 2), '-0,5')
-  await fillChecked(field(page, 3), '4')
+  // outside the tolerance, so the result is wrong and "Check" stays
+  await fillChecked(field(page, 3), '40')
   const idle = (await sendButton(page).boundingBox())!
   const opacity = await tokenOf(page, 'opacity', '--opacity-disabled')
   const border = await field(page, 1).evaluate(
@@ -492,8 +504,8 @@ test('[web-item-numeric/R5-S7] While busy every field is disabled, Send reads "S
   await first.stop()
 
   // then one PUT only was sent, the fields are enabled, focus is on Check, the texts stay
-  await expect(resultWord(page, en.studentLesson.result.correct)).toBeVisible()
-  expect(bodies).toEqual([{ answer: ['60', '-0,5', '4'] }])
+  await expect(resultWord(page, en.studentLesson.result.wrong)).toBeVisible()
+  expect(bodies).toEqual([{ answer: ['60', '-0,5', '40'] }])
   await expect(field(page, 1)).toBeEnabled()
   await expect(sendButton(page)).toBeFocused()
   await expect(field(page, 1)).toHaveValue('60')
@@ -674,7 +686,7 @@ for (const lang of ['en', 'ru'] as const) {
     })
     await putAnswer(page, seeded, ['59,5', '-0,5', '4'])
     if (lang === 'ru') await chooseLanguage(page, 'ru')
-    await openLesson(page, seeded, lang)
+    await openLesson(page, seeded, lang, true)
     const t = copy(lang)
 
     // when the result is read back

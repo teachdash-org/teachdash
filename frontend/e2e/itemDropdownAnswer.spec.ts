@@ -364,10 +364,13 @@ test('[web-item-dropdown/R5-S2] Enter in a select sends nothing and the select w
   await expect.poll(() => bodies.length).toBe(1)
   expect(bodies[0]).toEqual({ answer: [1, 0] })
   await expect(rowsOf(page)).toBeVisible()
+  // the answer is right, so the button is gone until a choice changes
+  await expect(form(page).locator('button[type="submit"]')).toHaveCount(0)
+  await select(page, 1).selectOption('2')
   await sendButton(page).focus()
   await page.keyboard.press('Enter')
   await expect.poll(() => bodies.length).toBe(2)
-  expect(bodies[1]).toEqual({ answer: [1, 0] })
+  expect(bodies[1]).toEqual({ answer: [2, 0] })
 })
 
 test('[web-item-dropdown/R5-S2] Send sends the option index of each gap, in the stored order', async ({

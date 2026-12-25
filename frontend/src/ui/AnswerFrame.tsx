@@ -21,6 +21,7 @@ import { ErrorWithRetry } from './ErrorWithRetry'
 import { ItemBoundary } from './ItemBoundary'
 import { LiveStatus } from './LiveStatus'
 import { ResultLine } from './ResultLine'
+import { sameAnswer } from './sameAnswer'
 import { StatusMessage } from './StatusMessage'
 import { TeacherComment } from './TeacherComment'
 
@@ -35,9 +36,10 @@ const bannerKey = {
   answerInvalid: 'studentLesson.answerInvalid',
 } as const
 
-// The form of an answerable item: the entry's controlled `View`, one submit button and the
-// result block of the stored answer (web-student-content R4, R5; design.md decisions 4 to 6). The
-// page wraps it in the item boundary, so a throwing `View` drops the whole form.
+// The form of an answerable item: the entry's controlled `View`, one submit button (none while
+// the answer is right) and the result block of the stored answer (web-student-content R4, R5;
+// design.md decisions 4 to 6). The page wraps it in the item boundary, so a throwing `View`
+// drops the whole form.
 export function AnswerFrame({
   entry,
   itemId,
@@ -87,6 +89,8 @@ export function AnswerFrame({
   const { t } = useTranslation()
   const form = useRef<HTMLFormElement>(null)
   const sendButton = useRef<HTMLButtonElement>(null)
+  // The wrapper of the result line: it takes focus when the button is gone (R4-S26).
+  const resultLine = useRef<HTMLDivElement>(null)
   // The wrapper of the locked line: it takes focus when a 409 switches the item to the
   // locked state (web-student-content R8-S9).
   const lockLine = useRef<HTMLDivElement>(null)
@@ -107,8 +111,11 @@ export function AnswerFrame({
   const [unitErrors, setUnitErrors] = useState<
     Readonly<Record<number, readonly string[]>> | undefined
   >()
-  // The `PUT` answered 200 but the re-read failed: its item result stands alone.
-  const [partial, setPartial] = useState<SentAnswer | null>(null)
+  // The `PUT` answered 200 but the re-read failed: its item result stands alone, with the
+  // answer that was sent.
+  const [partial, setPartial] = useState<
+    (SentAnswer & { answer: unknown }) | null
+  >(null)
   const [retrying, setRetrying] = useState(false)
   const [reloading, setReloading] = useState(false)
   const [sendFocus, setSendFocus] = useState(0)
@@ -133,9 +140,27 @@ export function AnswerFrame({
     }
   }, [])
 
-  // After the request: focus goes back to the control that had it, else "Send", never
-  // `<body>`; nothing moves when the student has focused something else meanwhile
-  // (design.md decision 5).
+  // Focus sits on a control the student went to: `<body>` and an ancestor of the form do
+  // not count, as Safari puts focus on `main` (tabindex -1) after a mouse click on a button.
+  function focusMovedAway() {
+    const now = document.activeElement
+    return now !== null && now !== document.body && !now.contains(form.current)
+  }
+
+  // Focus after a request: the control that had it, else the button, else (the button is
+  // gone) the result line; never `<body>`.
+  function focusAfterRequest(before: Element | null) {
+    const target =
+      before instanceof HTMLElement &&
+      before.isConnected &&
+      !(before as HTMLInputElement).disabled
+        ? before
+        : (sendButton.current ?? resultLine.current)
+    target?.focus()
+  }
+
+  // After a send: nothing moves when the student has focused something outside the form
+  // meanwhile (design.md decision 5).
   useLayoutEffect(() => {
     if (restore === 0) return
     // A 409 took "Send" away: focus goes to the line that replaced it.
@@ -150,14 +175,9 @@ export function AnswerFrame({
     // Read and disarm first: an early return must not leave it armed for a later send.
     const unitPending = unitFocus.current
     unitFocus.current = false
-    const now = document.activeElement
-    // Only a focus move to another control counts. `<body>` and an ancestor of the form
-    // do not: Safari puts focus on `main` (tabindex -1) after a mouse click on "Send".
     const elsewhere =
-      now !== null &&
-      now !== document.body &&
-      form.current?.contains(now) !== true &&
-      !now.contains(form.current)
+      focusMovedAway() &&
+      form.current?.contains(document.activeElement) !== true
     if (unitPending) {
       const invalid = form.current?.querySelector<HTMLElement>(
         '[aria-invalid="true"]',
@@ -177,14 +197,7 @@ export function AnswerFrame({
       setBanner('sendFailed')
     }
     if (elsewhere) return
-    const before = focusAtSend.current
-    const target =
-      before instanceof HTMLElement &&
-      before.isConnected &&
-      !(before as HTMLInputElement).disabled
-        ? before
-        : sendButton.current
-    target?.focus()
+    focusAfterRequest(focusAtSend.current)
   }, [restore])
 
   // A 409 on a restart: the dialog's own cleanup runs first, then focus goes to the line.
@@ -192,12 +205,21 @@ export function AnswerFrame({
     if (lockFocus > 0) lockLine.current?.focus()
   }, [lockFocus])
 
-  // A retry that succeeded took its button away: focus goes to "Send".
+  // A retry that succeeded took its button away. An input the student went to meanwhile
+  // keeps focus too, as the `View` was not disabled.
   useLayoutEffect(() => {
-    if (sendFocus > 0) sendButton.current?.focus()
+    if (sendFocus > 0 && !focusMovedAway()) focusAfterRequest(null)
   }, [sendFocus])
 
   const locked = conflict || shown?.locked === true
+
+  // The answer the shown result was checked for, unless the item changed since (R4-S21).
+  const checked =
+    partial ?? (shown && shown.itemChanged !== true ? shown : null)
+  const edited = checked !== null && !sameAnswer(entry, value, checked.answer)
+  // Nothing is left to check: no button, and Enter sends nothing.
+  const answeredRight =
+    checked?.result === 'correct' && !edited && !busy && !banner && !unitErrors
 
   // The one place a failed send is handled (design.md decision 3): the typed answer stays
   // in every case; an `answer` code wins over unit codes; a 400 that shows nothing is the
@@ -244,7 +266,7 @@ export function AnswerFrame({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (inFlight.current || held || reloading) return
+    if (inFlight.current || held || reloading || answeredRight) return
     // The entry's own check stops the send before the busy state (web-student-content R4-S18).
     const found = entry.check?.(value, content)
     if (found && Object.keys(found).length > 0) {
@@ -279,7 +301,7 @@ export function AnswerFrame({
         const answers = await reread()
         if (mounted.current && apply(answers)) lockedByConflict.current = true
       } catch {
-        if (mounted.current) setPartial(sent)
+        if (mounted.current) setPartial({ ...sent, answer: value })
       }
     } finally {
       inFlight.current = false
@@ -291,7 +313,7 @@ export function AnswerFrame({
   }
 
   // "Try again" under the item result alone (R4-S9): the pending press keeps focus on the
-  // `aria-disabled` button; a success moves it to "Send", a 404 is the page's business.
+  // `aria-disabled` button; a success moves it on, a 404 is the page's business.
   async function retryDetails() {
     if (inFlight.current) return
     inFlight.current = true
@@ -346,6 +368,14 @@ export function AnswerFrame({
   }
 
   const AnswerResult = entry.AnswerResult
+  const previousResult = edited ? (
+    <p className={styles.previous}>{t('studentLesson.previousResult')}</p>
+  ) : null
+  const resultOf = (result: string, checkedAt?: unknown) => (
+    <div ref={resultLine} tabIndex={-1} className={styles.resultLine}>
+      <ResultLine result={result} checkedAt={checkedAt} />
+    </div>
+  )
   return (
     <form ref={form} className={styles.form} onSubmit={(e) => void submit(e)}>
       <entry.View
@@ -363,7 +393,7 @@ export function AnswerFrame({
             {t('studentLesson.locked')}
           </StatusMessage>
         </div>
-      ) : (
+      ) : answeredRight ? null : (
         <div className={styles.actions}>
           {banner === 'answerInvalid' ? (
             <ErrorWithRetry
@@ -400,7 +430,8 @@ export function AnswerFrame({
       <LiveStatus message={status} />
       {partial ? (
         <div className={styles.result} aria-busy={busy ? true : undefined}>
-          <ResultLine result={partial.result} />
+          {previousResult}
+          {resultOf(partial.result)}
           <ErrorWithRetry
             message={t('studentLesson.resultLoadFailed')}
             retryVariant="secondary"
@@ -415,7 +446,8 @@ export function AnswerFrame({
               {t('studentLesson.itemChanged')}
             </StatusMessage>
           ) : null}
-          <ResultLine result={shown.result} checkedAt={shown.checkedAt} />
+          {previousResult}
+          {resultOf(shown.result, shown.checkedAt)}
           {AnswerResult && !shown.itemChanged ? (
             <ItemBoundary resetKeys={[itemId, content, shown]} fallback={null}>
               <AnswerResult

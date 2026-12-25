@@ -35,3 +35,19 @@
   gap: var(--space-group);
   margin-block-start: calc(var(--space-block) - var(--space-group));
 }
+
+.previous {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-base);
+}
+
+/* A script-only focus target (no tab stop) with the global focus look. */
+.resultLine {
+  scroll-margin-block: var(--space-inline);
+}
+
+/* An unknown result draws no line and takes no gap. */
+.resultLine:empty {
+  display: none;
+}

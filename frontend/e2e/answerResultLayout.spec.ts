@@ -70,12 +70,18 @@ async function seed(
   ])
 }
 
-async function answerAll(page: Page, seeded: Seeded) {
+const rightAnswers = [
+  ['kitty', 'dog', 'mat'],
+  [0, 0, 0],
+  ['яблоко', 'собака', 'дом'],
+]
+
+async function answerAll(page: Page, seeded: Seeded, sent = answers) {
   const lesson = seeded.lessons[0]
   const token = (await page.context().cookies()).find(
     (cookie) => cookie.name === 'XSRF-TOKEN',
   )!.value
-  for (const [index, answer] of answers.entries()) {
+  for (const [index, answer] of sent.entries()) {
     const response = await page.request.put(
       `/api/student/courses/${seeded.courseId}/lessons/${lesson.id}/items/${lesson.itemIds[index]}/answer`,
       { headers: { 'X-XSRF-TOKEN': token }, data: { answer } },
@@ -212,6 +218,35 @@ for (const width of [1280, 360]) {
       expectGap(at.banner!.top - at.viewEnd, block, `banner, item ${index}`)
       expectGap(at.sendTop - at.banner!.bottom, group, `Check, item ${index}`)
       expectGap(at.resultTop! - at.sendBottom, block, `result ${index}`)
+    }
+
+    // Right answers: no send row and no empty space for it.
+    await page.unrouteAll()
+    await answerAll(page, seeded, rightAnswers)
+    await page.goto(lessonUrl(seeded))
+    await expect(page.locator('form ol[aria-label]')).toHaveCount(3)
+    await expect(page.locator('form button[type="submit"]')).toHaveCount(0)
+    await settle(page)
+    for (const index of [0, 1, 2]) {
+      const gapUnderView = await page
+        .locator('form')
+        .nth(index)
+        .evaluate((form) => {
+          const children = [...form.children]
+          // the hidden live region stands between the View and the result block
+          const statusAt = children.findIndex(
+            (child) => getComputedStyle(child).position === 'absolute',
+          )
+          const viewEnd = Math.max(
+            ...children
+              .slice(0, statusAt)
+              .map((child) => child.getBoundingClientRect())
+              .filter((box) => box.height > 1)
+              .map((box) => box.bottom),
+          )
+          return children[statusAt + 1].getBoundingClientRect().top - viewEnd
+        })
+      expectGap(gapUnderView, block, `right result ${index}`)
     }
   })
 }
@@ -409,8 +444,11 @@ test('[web-student-content/R6-S2] A comment follows the rows in a box', async ({
   const order = await block.evaluate((node) =>
     [...node.children].map((child) => child.tagName),
   )
-  expect(order).toEqual(['P', 'OL', 'DIV'])
-  const box = block.locator('> div')
+  expect(order).toEqual(['DIV', 'OL', 'DIV'])
+  await expect(block.locator(':scope > div').first()).toHaveText(
+    en.studentLesson.result.wrong,
+  )
+  const box = block.locator('> div').last()
   const label = box.locator('p').first()
   const text = box.locator('p').nth(1)
   await expect(label).toHaveText(

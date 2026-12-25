@@ -268,12 +268,23 @@ const right = (lang: Lang, code: Code) =>
 const allStatuses = (page: Page) =>
   form(page).locator('[role="status"]').allInnerTexts()
 
-async function openLesson(page: Page, seeded: Seeded, lang: Lang = 'en') {
+// `right`: the stored answer is right, so there is no "Check".
+async function openLesson(
+  page: Page,
+  seeded: Seeded,
+  lang: Lang = 'en',
+  right = false,
+) {
   await page.goto(lessonUrl(seeded))
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
     seeded.lessons[0].title,
   )
-  await expect(sendButton(page, lang)).toBeVisible()
+  if (right) {
+    await expect(page.locator('form button[type="submit"]')).toHaveCount(0)
+    await expect(page.locator('form ol').first()).toBeVisible()
+  } else {
+    await expect(sendButton(page, lang)).toBeVisible()
+  }
   await settle(page)
 }
 
@@ -1201,7 +1212,7 @@ for (const lang of ['en', 'ru'] as const) {
     if (lang === 'ru') await chooseLanguage(page, 'ru')
 
     // when the result is read back
-    await openLesson(page, seeded, lang)
+    await openLesson(page, seeded, lang, true)
     await expect(resultWord(page, t.studentLesson.result.correct)).toBeVisible()
 
     // then an ordered list named "Result per statement" has three rows in the stored order

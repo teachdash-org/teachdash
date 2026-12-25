@@ -396,13 +396,13 @@ test('[web-item-word-box/R5-S4] Send sends one word per gap, and only "Send" sen
   expect(entries).toHaveLength(1)
   expect(entries[0].answer).toEqual(['go', 'ran', 'go'])
 
-  // and no row of the result is a tab stop
+  // and no row of the result is a tab stop; the right answer leaves no "Check"
   await expect(rows(page)).toHaveCount(3)
+  await expect(form(page).locator('button[type="submit"]')).toHaveCount(0)
   await expectTabStops([
     swim,
     ...(await all(gaps(page))),
     startAgain(page),
-    sendButton(page),
     restartItem(page, 'Go'),
   ])
 })
@@ -661,8 +661,9 @@ test('[web-item-word-box/R5-S6] While busy or held the View is disabled and focu
   await openLesson(page, seeded)
   const sent = sentAnswers(page)
   await place(page, 'go', 1)
-  await place(page, 'ran', 2)
-  await place(page, 'go', 3)
+  // the last two swapped, so the result is wrong and "Check" stays
+  await place(page, 'go', 2)
+  await place(page, 'ran', 3)
   const swim = word(page, 'swim')
   await swim.click()
   await page.mouse.move(0, 0)
@@ -677,7 +678,7 @@ test('[web-item-word-box/R5-S6] While busy or held the View is disabled and focu
     borders.push(await styleOf(button, 'border-top-color'))
   }
   const placements = async () => {
-    for (const [at, name] of ['go', 'ran', 'go'].entries()) {
+    for (const [at, name] of ['go', 'go', 'ran'].entries()) {
       await expect(gaps(page).nth(at)).toHaveAccessibleName(
         gapName('en', at + 1, name),
       )
@@ -725,7 +726,7 @@ test('[web-item-word-box/R5-S6] While busy or held the View is disabled and focu
   await put.stop()
 
   // then one PUT only was sent, the View is enabled and focus is on "Check"
-  await expect(resultLine(page, en.studentLesson.result.correct)).toBeVisible()
+  await expect(resultLine(page, en.studentLesson.result.wrong)).toBeVisible()
   await idle()
   await expect(sendButton(page)).toBeFocused()
   expect(sent).toHaveLength(1)

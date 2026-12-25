@@ -150,7 +150,8 @@ async function open() {
     </ItemTypesContext>,
     { onCaughtError },
   )
-  await screen.findAllByRole('button', { name: /^(Check|Проверить)$/ })
+  // A right answer has no "Check" (web-student-content R4-S21): wait for the part.
+  await screen.findByText('Warm-up')
   await act(async () => {})
   return view
 }

@@ -55,6 +55,12 @@ const threePairs: Pair[] = [
 ]
 const treePair: Pair = { left: 'tree', right: 'дерево' }
 const fourPairs: Pair[] = [...threePairs, treePair]
+// Two matches swapped: a wrong result, after which "Check" stays.
+const wrongPairs: Pair[] = [
+  { left: 'apple', right: 'дом' },
+  { left: 'dog', right: 'собака' },
+  { left: 'house', right: 'яблоко' },
+]
 const three = matching('Three', threePairs)
 const four = matching('Four', fourPairs)
 
@@ -400,7 +406,7 @@ test('[web-item-matching/R5-S2] Tab visits the left items, the right items and S
   expect(bodies).toEqual([])
 
   // and only "Check" sends: Space, then Enter, each send
-  await pairAll(page, threePairs)
+  await pairAll(page, wrongPairs)
   await sendButton(page).focus()
   await page.keyboard.press('Space')
   await expect.poll(() => bodies.length).toBe(1)
@@ -408,7 +414,7 @@ test('[web-item-matching/R5-S2] Tab visits the left items, the right items and S
   await sendButton(page).focus()
   await page.keyboard.press('Enter')
   await expect.poll(() => bodies.length).toBe(2)
-  expect(bodies[1]).toEqual({ answer: stored(threePairs) })
+  expect(bodies[1]).toEqual({ answer: stored(wrongPairs) })
 })
 
 test('[web-item-matching/R5-S2] Send sends the right text of each left item in the left order', async ({
@@ -595,7 +601,7 @@ test('[web-item-matching/R5-S5] While busy or held the items are disabled and fo
   const seeded = await seed(page, playwright, baseURL, [three])
   await openLesson(page, seeded)
   const bodies = sentBodies(page)
-  await pairAll(page, threePairs)
+  await pairAll(page, wrongPairs)
   const idle = (await sendButton(page).boundingBox())!
   const opacity = await tokenOf(page, 'opacity', '--opacity-disabled')
   const hovers = await canHover(page)
@@ -642,7 +648,7 @@ test('[web-item-matching/R5-S5] While busy or held the items are disabled and fo
   await first.stop()
 
   // then one PUT only was sent, the items are enabled with the same badges, focus is on Check
-  await expect(resultWord(page, en.studentLesson.result.correct)).toBeVisible()
+  await expect(resultWord(page, en.studentLesson.result.wrong)).toBeVisible()
   expect(bodies).toHaveLength(1)
   await expect(everyItem(page).first()).toBeEnabled()
   await expect(paired(leftList(page), 'house', 3)).toBeEnabled()
@@ -1096,6 +1102,15 @@ test('[web-item-matching/R6-S3] After a result the lists stay editable, the rows
   // and the frame's live region reads the new result word after the re-read
   await expect(frameStatus(page)).toHaveText(en.studentLesson.result.correct)
 
+  // and, the right answer having no button, a changed answer is sent and is wrong
+  await expect(form(page).locator('button[type="submit"]')).toHaveCount(0)
+  await left.getByRole('button', { name: /^apple/ }).click()
+  await left.getByRole('button', { name: /^house/ }).click()
+  await pair(page, 'apple', 'дом')
+  await pair(page, 'house', 'яблоко')
+  await send(page)
+  await expect(frameStatus(page)).toHaveText(en.studentLesson.result.wrong)
+
   // and a send with the same result clears the region and reads the word again
   const again = await hold(page, ANSWER_PUT, 'PUT')
   await send(page)
@@ -1105,7 +1120,7 @@ test('[web-item-matching/R6-S3] After a result the lists stay editable, the rows
   await expect(frameStatus(page)).toHaveText('')
   again.release()
   await again.stop()
-  await expect(frameStatus(page)).toHaveText(en.studentLesson.result.correct)
+  await expect(frameStatus(page)).toHaveText(en.studentLesson.result.wrong)
 })
 
 test('[web-item-matching/R6-S5] A reload shows the stored pairs with numbers in left order and the result', async ({
