@@ -32,8 +32,10 @@
 }
 
 /* The result line, on the student's page only. One line is kept while it is empty, so an
-   answer moves no row. */
+   answer moves no row. It stays in the flow, unlike the empty status regions of base.css. */
+.view > .status:empty,
 .status {
+  position: static;
   min-block-size: calc(var(--text-reading) * var(--line-height-reading));
 }
 
