@@ -8,6 +8,7 @@ import { App } from '../App'
 import { setUiLanguage } from '../i18n'
 import en from '../i18n/en.json'
 import ru from '../i18n/ru.json'
+import statusStyles from '../ui/StatusMessage.module.css'
 import { waitForFocus } from '../test-focus'
 import { emptyStatuses } from '../test-status'
 import { setWide } from '../test-viewport'
@@ -211,19 +212,27 @@ test('[web-auth/R9-S3] A running request is not repeated, and the button says Se
 })
 
 test('[web-auth/R9-S4] Spaces around the address are removed', async () => {
-  // given
-  backend()
-  const { field, button } = await openForm()
-  type(field, '  Anna@Example.com  ')
+  // The input strips plain spaces itself, not non-breaking ones.
+  for (const value of [
+    '  Anna@Example.com  ',
+    '\u00a0Anna@Example.com\u00a0',
+  ]) {
+    // given
+    backend()
+    const { view, field, button } = await openForm()
+    type(field, value)
 
-  // when
-  fireEvent.click(button)
+    // when
+    fireEvent.click(button)
 
-  // then
-  await screen.findByText('Address: Anna@Example.com')
-  expect(JSON.parse(resets()[0][1].body as string)).toEqual({
-    email: 'Anna@Example.com',
-  })
+    // then
+    await screen.findByText('Address: Anna@Example.com')
+    expect(JSON.parse(resets()[0][1].body as string)).toEqual({
+      email: 'Anna@Example.com',
+    })
+    view.unmount()
+    fetchMock.mockReset()
+  }
 })
 
 test('[web-auth/R9-S5] A 202 shows the confirmation under the same title', async () => {
@@ -248,6 +257,10 @@ test('[web-auth/R9-S5] A 202 shows the confirmation under the same title', async
       text.forgotPassword.sent +
         text.forgotPassword.sentTo.replace('{{email}}', 'anna@example.com'),
     )
+    const banner = screen
+      .getByText(text.forgotPassword.sent)
+      .closest(`.${statusStyles.status}`)
+    expect(banner?.classList.contains(statusStyles.neutral)).toBe(true)
     expect(title(text.forgotPassword.title)).toBeTruthy()
     await waitForFocus(title(text.forgotPassword.title))
     const link = screen.getByRole('link', { name: text.join.signIn })
@@ -715,7 +728,10 @@ test('[web-auth/R9-S15] The address stays out of URLs and the console', async ()
     const seen = [
       window.location.href,
       ...fetchMock.mock.calls.map(([url]) => String(url)),
-      ...spies.flatMap((spy) => spy.mock.calls.map((call) => String(call))),
+      // As text for strings and errors, as JSON for what an object holds.
+      ...spies.flatMap((spy) =>
+        spy.mock.calls.flatMap((call) => [String(call), JSON.stringify(call)]),
+      ),
     ]
     for (const text of seen) {
       expect(text).not.toMatch(/anna|example\.com/)
