@@ -113,7 +113,7 @@ export function LabelPicturesView({
     latest.current = { answer: given, onAnswer, content }
   })
   // The fitted array is reported when the View mounts and when the picture count or the pool's
-  // set of texts changes, only when `answer` does not already fit (R5-S1), so a first Send never
+  // set of texts changes, only when `answer` does not already fit (R5-S1), so a first Check never
   // posts a missing or a longer array.
   useEffect(() => {
     const { answer, onAnswer: report, content: now } = latest.current
