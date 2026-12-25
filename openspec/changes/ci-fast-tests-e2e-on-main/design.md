@@ -13,7 +13,7 @@ UI design: none, no product code changes.
 | checks | lint, format check, build, then `scripts/check-scenario-coverage.sh` |
 
 - One line per group with the result and the time. Of a failed group it prints the names of the failed tests, or else the last 40 lines, and the path of the full log. Exit 0 only when all groups passed.
-- Logs go to `frontend/test-results/full-build/` (ignored by git, one per clone).
+- Logs go to `frontend/node_modules/.cache/full-build/` (ignored by git, one per clone; Playwright empties `test-results/` when it starts).
 - ESLint and Prettier use a cache in `frontend/node_modules/.cache/`, keyed by file content. No ESLint rule in use looks at another file, so a cached result is as good as a new one. CI runs both without a cache.
 - Gradle skips the backend tests when nothing they depend on changed, so a frontend change pays only for the frontend.
 - An interrupt stops the three groups it started, and nothing else.
@@ -42,7 +42,7 @@ Measured on the developer's machine (10 processors, 32 GB, Docker in a VM with 8
 
 Each of the 330 test files gets a new worker process, which loads jsdom and the whole module graph again. The pool `vmForks` keeps the process and gives each file its own VM context, so the files stay isolated from each other. The suite then takes about 545 CPU seconds instead of about 1040.
 
-In a VM context the errors that Node creates itself (an aborted request, a cut JSON body) are not `instanceof` the error classes the page code sees. 9 tests in 4 files check such errors. They (`auth/startupTimeout`, `pages/AdminTeachersPage`, `pages/VerifyEmailPage`, `pages/pages`) stay in the pool `forks`, as a second Vitest project in `vite.config.ts`, each file named there with the reason. In the VM pool the page code takes the branch of an unknown error for them. A new test that expects the specific message fails there at once. One that expects the general message, or that nothing is shown, could pass for the wrong reason, so the comment in `vite.config.ts` states the rule: a test file whose page code tells such errors apart goes into the `forks` list. The files that test `catch` branches with `instanceof` on a Node error are searched for before the list is fixed.
+A VM context has only the globals of jsdom. 9 tests in 4 files failed there, all because they build a `ReadableStream`, which jsdom does not have. `frontend/vitest-vm-setup.ts` adds it, and all files pass in this one pool. The globals of the old and the new pool were compared: the others that are missing (`TransformStream`, `CompressionStream`, `URLPattern`, `CryptoKey` and the like) are used nowhere in `frontend/src`. A test or product line that needs one of them fails with a `ReferenceError`.
 
 ### Full build, measured
 

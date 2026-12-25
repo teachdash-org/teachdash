@@ -93,7 +93,7 @@ agents' commits after reading the report (the flow scripts push too).
   the PR-level reviews from the live-check items in `design.md` and the
   `frontend-implementer`'s final-run report); the engineer
   looks and decides whether to attach anything. Fix findings as `openspec/workflow.md` step 10 says and re-review as the rule
-  in `openspec/workflow.md` says. The frontend batch: one `frontend-implementer` fix round for the findings of the `code-gate-reviewer` and the `visual-reviewer` together, one `test-runner` run, one retake set and one re-review per role. The fix retakes by what it touched, by the retake rule in `.agents/zshots.md`. The
+  in `openspec/workflow.md` says. The frontend batch: one `frontend-implementer` fix round for the findings of the `code-gate-reviewer` and the `visual-reviewer` together, one full build, one retake set and one re-review per role. The fix retakes by what it touched, by the retake rule in `.agents/zshots.md`. The
   `visual-reviewer` re-review gets only the retaken shots, the earlier report path(s) with the finding IDs and the fix diff.
 
   Fresh agents: no agent is resumed, except that the main agent resumes a `change-orchestrator` by message for the same phase when a gate is not approved or the engineer comments (`.agents/delegated-mode.md`); after an approved gate a fresh orchestrator starts the next phase (clarify, tests, code, archive). A re-review (only when the re-review rule calls for one), a fix round of the `implementer`,
@@ -113,6 +113,10 @@ agents' commits after reading the report (the flow scripts push too).
   count, one line per finding, one `Sources skipped:` line); the role files give the exact
   form. Before each review brief run `scripts/flow/next-ids <role>` and copy its line (the round, the file and the first `F` and `Q` number) into the brief; the numbers continue from the files, never from memory. If the line ends with a note (`<file> has no valid findings block`), fix that report first, or move it to `.agents/reports/<change-name>/old/` if it is an old-format report of a role you re-run in the block format (the role's numbering then restarts); `gate-check` fails UNPARSEABLE on it for good, and `gate-check` and `next-ids` ignore `old/`. The fix-round agent reads the report file in full; the main agent opens it only for
   a disputed finding. At a delegated gate `scripts/flow/gate-check` reads the `findings` block of the report files (open findings, severities, `sources_skipped`) and the main agent reads only its output. A block by the guard hook (it only stops a subagent from running `gate-approve`) or a refusal by a flow script is a stop: never retry with another spelling of the command or look for another way; an orchestrator returns `BLOCKED`.
+
+  Full build: after the last slice, and after a fix round that changed code, whoever runs the
+  flow runs `scripts/full-build` in the background, before it requests the code gate.
+  A red build goes back to the writing role with the names it printed.
 
   Test results for reviews: the backend slice `reviewer` reads the test command and
   counts from the `implementer`'s report. The `code-gate-reviewer` reads the CI result
@@ -139,10 +143,9 @@ agents' commits after reading the report (the flow scripts push too).
     The brief gives `<change-name>` (the planned change and branch name at Clarify, before the
     change folder exists) and the researcher's `<n>`. With several `frontend-researcher`s at Clarify the first runs alone and
     writes the excerpt; the others run after it.
-  - Slices aim for an agent context under about 150k. Per slice the
-    `frontend-implementer` runs targeted Playwright. After the last slice, before the
-    final shots, the `test-runner` runs the full suite on all 3 projects locally (CI runs no
-    e2e on a PR; it runs after the merge); the main agent reads its summary.
+  - Slices aim for an agent context under about 150k. A slice runs only
+    its own tests (`openspec/workflow.md` "Test runs"). E2e runs on `main` after the merge; no
+    step of a change runs it, and the `test-runner` starts only when the engineer asks.
   - After the main UI slice, the main agent gives the engineer the folder path of the
     working shots (`frontend/screenshots/<change-name>/working/`, from the
     `frontend-implementer`'s report).

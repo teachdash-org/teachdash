@@ -5,7 +5,7 @@
 ## 1. Fast local build
 
 - [ ] 1.1 `backend/build.gradle.kts`: JVM count, compiler, collector, heap. The password encoder of the test configuration. One new test pins the strength of the production encoder. Proof: the full suite passes, with times before and after; the new test fails with another strength.
-- [ ] 1.2 `frontend/vite.config.ts`: the two Vitest projects. Proof: every test file and test of before is listed and passes; the product code of one test in each project is broken and the test fails; CPU time before and after.
+- [ ] 1.2 `frontend/vite.config.ts`: the pool, and the setup file with the missing global. Proof: every test file and test of before is listed and passes; the globals of both pools are compared; a broken test fails; CPU time before and after.
 - [ ] 1.3 `scripts/check-scenario-coverage.sh` reads the backend test names once. Proof: its test script; the same output on the repository; one test name removed is reported missing; times before and after.
 - [ ] 1.4 `scripts/full-build`. Proof: a green run, a run with a broken backend test, a broken Vitest test and a lint error, each reported by name with exit 1; an interrupt leaves no process behind; an unchanged frontend is skipped, a changed, a new and a deleted file under `frontend/` are not, nor is a frontend whose last run was red, that was edited during the run, or whose installed packages changed; times alone; two builds started together from two clones, with different `TMPDIR`, run one after the other and the second prints that it waits, and a killed first build frees the second. shellcheck passes, in CI too.
 

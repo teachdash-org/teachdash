@@ -2,7 +2,7 @@
 
 Read by the `frontend-implementer` only when it takes shots: a before set, working shots or the final set. The same method for all of them.
 
-1. Build the stack as in Steps item 3 of `frontend-implementer.md`, so the web port (`TEACHDASH_WEB_PORT`, default 8081) serves the code under review
+1. These shots are no e2e tests; no other Playwright run belongs to a change. Build the stack as in Steps item 3 of `frontend-implementer.md`, so the web port (`TEACHDASH_WEB_PORT`, default 8081) serves the code under review
    (for a before set: the branch before your first production-code change).
 2. Clear from `frontend/screenshots/<change-name>/` only what the run replaces; keep its
    `before/` folder.
