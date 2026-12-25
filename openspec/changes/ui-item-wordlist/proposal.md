@@ -106,6 +106,7 @@ Code phase, decided by the orchestrator under the unattended delegation:
 - C5. "Reload" running (code review F1)? The add buttons of that list are disabled until the lesson is read again, so no add is stored without a mark; R3-S7 says it. Another list of the lesson is not held.
 - C6. Rows moving at each add (visual review F2)? The student page keeps one line for the result while it is empty; the preview keeps none.
 - C7. The list error is not linked to its group for screen readers (code review F7)? The same in the matching and row list editors: issue #1116.
+- C8. Text typed in the moment the first Save of a new item answers can be lost? A bug of the shared `pages/useItemDraft.ts` on `main`, found by the browser test of R1-S10: issue #1117, not fixed here. The test now waits for the save itself.
 
 ## Research
 
