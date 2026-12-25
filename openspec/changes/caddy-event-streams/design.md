@@ -32,6 +32,7 @@ Placed before `handle /api/*`:
 ```caddyfile
 	# Live event streams (server-sent events): no encode and no buffering, so each event
 	# leaves at once. No timeout: a stream stays open for hours.
+	# A new event stream path must be added to this matcher.
 	@events path /api/teacher/live-sessions/*/events /api/student/live-session/events
 	handle @events {
 		request_body {
@@ -57,5 +58,5 @@ No Flyway migration. The route takes effect when the web image is rebuilt. Rollb
 
 ## Risks / Trade-offs
 
-- A new event stream path must be added to the matcher, or it is compressed like the rest of `/api/*`. No delay was seen in that case.
+- A new event stream path must be added to the matcher, or it is compressed like the rest of `/api/*`. The comment in the Caddyfile says so, but nothing enforces it. No delay was seen in that case.
 - No automated check keeps the route (O6); #504-#507 exercise it in e2e, which would not notice compression.
