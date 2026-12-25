@@ -16,25 +16,26 @@ The run is unattended. The decisions below were decided by the main agent on the
 4. (D4) An address the mail queue cannot take answers 422 `EMAIL_NOT_DELIVERABLE` at the join, after the 409 check and before the 429, and stores nothing (as accounts R16-S16). Reason: otherwise it would be a 500.
 5. (D5) A verification with an existing session (any role) replaces the session, as set-password does. Reason: the page of #524 relies on it.
 6. (D6) Eight approved visitor-join tests change, and three more, R11-S1, S4 and S9, gain an assertion (list under Impact). Reason: the issue changes the behaviour. Every assertion that leaves R9 moves to an accounts R21 scenario, so nothing checked today is lost.
+7. (D24) The tests gate `red` field is written `28 failing, all new`, where "all new" means failures `main` does not have, not 28 new tests: 20 are tests of new scenarios (accounts R20-S2, S3, S5, R21-S1 to S13; student-enrolment R9-S13 to S16) and 8 are changed tests of existing scenarios (student-enrolment R9-S1, S7, S8, S9, S10, R8-S4, R13-S5, R11-S2). Reason: the field has no form for changed tests, and `answers-comment` (Clarification 28) and `homework-created-at` read it the same way. Not taken: leave `red` out, so that the engineer approves the tests gate by hand. No rule or script is changed.
 
 ### Routine
 
-7. (D7) The mail origin is ADMIN (5 mails per address per hour). Reason: TEACHER (3) would share the teachers' count.
-8. (D8) A refused verification (410 for a deactivated teacher, 409 `EMAIL_TAKEN`) keeps the pending row until it expires. Reason: repeating gives the same answer. Undo: a delete in its own transaction.
-9. (D9) Pending rows survive a teacher's deactivation; after reactivation within the 7 days the link works. Reason: the required 410 holds while the teacher is deactivated.
-10. (D10) Two parallel joins with one email both answer 202, keep one row, and only the last link works (replaces today's "one 201, the rest 409"). Reason: one row per email, newest wins.
-11. (D11) Table, repository, service, purge job and verification controller live in `enrolment`, which calls `accounts`; the requirement stays accounts R21. Reason: the issue reserves that ID, and `accounts` imports nothing from `enrolment`.
-12. (D12) The migration is V50 (V49 is the last on main). A later merge may need a renumber in a new commit (#98 catches duplicates).
-13. (D13) Lock order is teacher, pending row, users. Verification reads the row, locks the teacher, then deletes by `token_hash` and `expires_at` returning the row; zero rows is 410. Bcrypt at the join stays outside the transaction. The session starts after commit, in the controller. Reason: no deadlock, and no connection held while hashing.
-14. (D14) The limiter scenarios of the new endpoint are in accounts R21, not student-enrolment R11. Reason: the endpoint is R21's.
-15. (D15) The 201 body is `{id, teacherName}`; the `{studentId}` body goes away. Reason: the issue; the page needs the name.
-16. (D16) The e2e keeps the ID `[web-auth/R7-S1]` and may add the web-auth IDs of the 202 and verify scenarios it really runs; it is run locally. Reason: the issue; the PR's CI skips e2e.
-17. (D17) #460 is open and main has no seat check, so none is added; `design.md` says where it goes. No comment on #460: it already names #418.
-18. (D18) The 409 `EMAIL_TAKEN` at the join keeps today's enumeration surface. Reason: the issue decides it; #1045 limits the teacher add paths and is only a neighbour.
-19. (D19) The purge is one delete of expired rows, daily, with its own `enabled` and `cron` properties, UTC, off in tests. Reason: the pattern of `MediaCleanupJob`.
-20. (D21) The verify mail is fixed text plus the link: opening it creates the account; ignore the mail if you did not ask for it. No submitted value (name, teacher) is in it.
-21. (D22) The purge has a scenario that it is scheduled and enabled by default, by the pattern media-cleanup uses.
-22. (D23) A join that races a verification may answer 202 for an email that has just got an account; its token then gets 409. Accepted, no re-check.
+8. (D7) The mail origin is ADMIN (5 mails per address per hour). Reason: TEACHER (3) would share the teachers' count.
+9. (D8) A refused verification (410 for a deactivated teacher, 409 `EMAIL_TAKEN`) keeps the pending row until it expires. Reason: repeating gives the same answer. Undo: a delete in its own transaction.
+10. (D9) Pending rows survive a teacher's deactivation; after reactivation within the 7 days the link works. Reason: the required 410 holds while the teacher is deactivated.
+11. (D10) Two parallel joins with one email both answer 202, keep one row, and only the last link works (replaces today's "one 201, the rest 409"). Reason: one row per email, newest wins.
+12. (D11) Table, repository, service, purge job and verification controller live in `enrolment`, which calls `accounts`; the requirement stays accounts R21. Reason: the issue reserves that ID, and `accounts` imports nothing from `enrolment`.
+13. (D12) The migration is V50 (V49 is the last on main). A later merge may need a renumber in a new commit (#98 catches duplicates).
+14. (D13) Lock order is teacher, pending row, users. Verification reads the row, locks the teacher, then deletes by `token_hash` and `expires_at` returning the row; zero rows is 410. Bcrypt at the join stays outside the transaction. The session starts after commit, in the controller. Reason: no deadlock, and no connection held while hashing.
+15. (D14) The limiter scenarios of the new endpoint are in accounts R21, not student-enrolment R11. Reason: the endpoint is R21's.
+16. (D15) The 201 body is `{id, teacherName}`; the `{studentId}` body goes away. Reason: the issue; the page needs the name.
+17. (D16) The e2e keeps the ID `[web-auth/R7-S1]` and may add the web-auth IDs of the 202 and verify scenarios it really runs; it is run locally. Reason: the issue; the PR's CI skips e2e.
+18. (D17) #460 is open and main has no seat check, so none is added; `design.md` says where it goes. No comment on #460: it already names #418.
+19. (D18) The 409 `EMAIL_TAKEN` at the join keeps today's enumeration surface. Reason: the issue decides it; #1045 limits the teacher add paths and is only a neighbour.
+20. (D19) The purge is one delete of expired rows, daily, with its own `enabled` and `cron` properties, UTC, off in tests. Reason: the pattern of `MediaCleanupJob`.
+21. (D21) The verify mail is fixed text plus the link: opening it creates the account; ignore the mail if you did not ask for it. No submitted value (name, teacher) is in it.
+22. (D22) The purge has a scenario that it is scheduled and enabled by default, by the pattern media-cleanup uses.
+23. (D23) A join that races a verification may answer 202 for an email that has just got an account; its token then gets 409. Accepted, no re-check.
 
 ### Research
 
