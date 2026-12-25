@@ -5210,6 +5210,7 @@ if [ "$have_jq" = 1 ]; then
   check "main-flaky: the issue with the exact title gets the comment" "0 1" "$(mr_creates) $(grep -c '^issue comment 5 ' "$mr/calls")"
 
   # An older issue names the file and the ID on one line, in a comment.
+  # shellcheck disable=SC2016 # backticks are literal text in the issue
   mf_line='- `e2e/flaky.spec.ts:61` `[web-client/R43-S6] The banners` failed once'
   mr_reset
   mr_report 1-e2e-phone-chrome-1 <"$mf_fix"
