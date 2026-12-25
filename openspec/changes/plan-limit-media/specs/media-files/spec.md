@@ -6,7 +6,7 @@
 Limits: image 10 MB, audio 30 MB, quota of the teacher's tier (`plans` R8). Order: type, size, quota. Over a kind's or the multipart (largest) limit gives 413 `FILE_TOO_LARGE`; over the quota 409 `MEDIA_QUOTA_EXCEEDED`; both with `limitBytes`. A pre-check makes no write; after the write, a check under the user row lock reads the quota again and deletes the bytes before a 409. Exactly at a limit is accepted. `GET /api/teacher/media/limits` SHALL return limits, types and usage.
 
 #### Scenario: media-files/R2-S1 A file exactly at the limit of its kind is accepted
-- **GIVEN** the test profile limits (image 1000 bytes, audio 2000, multipart 2500) and a test tier with a library quota of 5000 bytes, which every teacher of the R2 scenarios is on, a logged-in teacher A, a valid PNG of exactly 1000 bytes and a valid MP3 of exactly 2000 bytes
+- **GIVEN** the test profile limits (image 1000 bytes, audio 2000, multipart 2500) and a test tier with a library quota of 5000 bytes, which every teacher of the R2 scenarios is on (in every spec, a scenario naming a 5000-byte library quota means such a tier), a logged-in teacher A, a valid PNG of exactly 1000 bytes and a valid MP3 of exactly 2000 bytes
 - **WHEN** teacher A uploads each of them
 - **THEN** both responses are 201 with `sizeBytes` 1000 and 2000, and both files are stored
 

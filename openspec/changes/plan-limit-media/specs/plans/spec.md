@@ -12,9 +12,9 @@ A teacher's library quota SHALL be the `mediaQuotaBytes` of the teacher's stored
 - **AND** each second is 409 `MEDIA_QUOTA_EXCEEDED` with `limitBytes` of the caller's own tier, with no row and no stored file for it
 
 #### Scenario: plans/R8-S2 The limits endpoint shows only the caller's own tier and usage
-- **GIVEN** teacher A on `standard` and teacher B on `free`, with different library usage
+- **GIVEN** teacher A on `standard` with 3000 library bytes and teacher B on `free` with 500
 - **WHEN** A reads `GET /api/teacher/media/limits`, and B reads it with `?teacherId=<A's id>`
-- **THEN** A gets `quotaBytes` 5368709120 and A's `usedBytes`, and B gets `quotaBytes` 1073741824 and B's `usedBytes`, each `quotaBytes` a JSON integer
+- **THEN** A gets `quotaBytes` 5368709120 and `usedBytes` 3000, and B gets `quotaBytes` 1073741824 and `usedBytes` 500, each `quotaBytes` a JSON integer
 
 #### Scenario: plans/R8-S3 An upgrade applies to the next request
 - **GIVEN** teachers A and B on `free`, each library holding exactly 1073741824 bytes, both refused an upload with 409 `MEDIA_QUOTA_EXCEEDED`
@@ -29,9 +29,9 @@ A teacher's library quota SHALL be the `mediaQuotaBytes` of the teacher's stored
 - **AND** B's answer is 201
 
 #### Scenario: plans/R8-S5 A share copy uses the copier's tier, not the owner's
-- **GIVEN** an owner on `pro` with a lesson link and a course link to content with one 100-byte image, and copiers A on `free` and B on `standard`, each library holding 1073741824 bytes
+- **GIVEN** an owner on `pro` with a lesson link and a course link to content with one 100-byte image, and copiers A on `free` and B on `standard`, each library holding 1073741824 bytes, and a storage that records the writes of each copy
 - **WHEN** A and B each copy the lesson and the course
-- **THEN** A's answers are 409 `MEDIA_QUOTA_EXCEEDED` with `limitBytes` 1073741824 and A has no new row or stored file
+- **THEN** A's answers are 409 `MEDIA_QUOTA_EXCEEDED` with `limitBytes` 1073741824, the storage received no write for either of A's copies, and A has no new row
 - **AND** B's answers are 201
 
 #### Scenario: plans/R8-S6 A tier lowered while an upload is written refuses it
@@ -43,15 +43,15 @@ A teacher's library quota SHALL be the `mediaQuotaBytes` of the teacher's stored
 
 #### Scenario: plans/R8-S7 A tier lowered during a share copy refuses it
 - **GIVEN** copiers A and B on `standard`, each library holding 2147483648 bytes, a lesson link and a course link to content with a 100-byte image, and A's copy held while the file is pre-copied
-- **WHEN** the admin sets A to `free` while the copy is held, the copy is released, and B makes the same copy, for the lesson and, after A is set back to `standard`, for the course
+- **WHEN** in a first round, for the lesson, the admin sets A to `free` while the copy is held, the copy is released and B makes the same copy, and a second round does the same for the course, A being on `standard` again before it
 - **THEN** A's answers are 409 `MEDIA_QUOTA_EXCEEDED` with `limitBytes` 1073741824, with no lesson, part, item, course or file row of A created and the pre-copied bytes deleted
 - **AND** B's answers are 201
 
 #### Scenario: plans/R8-S8 A tier lowered while a write waits for the teacher's row lock refuses it
 - **GIVEN** teachers A and B on `standard`, each library holding 2147483648 bytes, and another database session holding A's user row lock
-- **WHEN** A's upload, and then in a second round A's lesson copy, waits for that lock, the admin sets A to `free`, and the lock is released, A being on `standard` again before the second round
+- **WHEN** A's upload, then in a second round A's lesson copy and in a third A's course copy, waits for that lock, the admin sets A to `free`, and the lock is released, A being on `standard` again before each later round
 - **THEN** each of A's answers is 409 `MEDIA_QUOTA_EXCEEDED` with `limitBytes` 1073741824, with no row and no stored bytes kept
-- **AND** B's upload and lesson copy are 201
+- **AND** B's upload, lesson copy and course copy are 201
 
 #### Scenario: plans/R8-S9 No stored plan is the default tier, and a past date changes nothing
 - **GIVEN** teacher A without a stored plan, and teacher B on `pro` with `validUntil` `2020-06-15`, each library holding 1073741824 bytes
@@ -70,7 +70,7 @@ Usage above the teacher's quota, as after a downgrade, SHALL delete no file: rea
 
 #### Scenario: plans/R9-S1 A downgrade keeps every file
 - **GIVEN** teachers A and B on `standard`, each library holding 2147483648 bytes; A's holds a file F used by an item, an unused file U younger than the cleanup grace and, in the rest, files that items use, all but U older than the grace
-- **WHEN** the admin sets A to `free`, A reads the limits, F and U, attaches U to a new item, and a cleanup run happens
+- **WHEN** the admin sets A to `free`, A reads the limits, a cleanup run happens while U is unused, and then A reads F and U and attaches U to a new item
 - **THEN** the admin's `PUT` answers 200 with `usage.mediaBytes` 2147483648 and `plan.mediaQuotaBytes` 1073741824, and A's limits show `usedBytes` 2147483648 and `quotaBytes` 1073741824
 - **AND** F and U are read with 200, the attach is 201, and every row and stored file of A remains
 - **AND** B's `quotaBytes` is 5368709120 and B's rows are unchanged

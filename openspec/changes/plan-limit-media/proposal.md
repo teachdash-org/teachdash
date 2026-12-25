@@ -17,8 +17,8 @@ Every decision below is **decided by the main agent on the engineer's delegation
 - D7 No endpoint deletes a library file. Files go when the cleanup run deletes files that no item uses and that are older than the grace (`media-cleanup` R1), and that frees usage. So "until usage plus the file fits" is proven with an item delete and a cleanup run.
 - D8 No file is deleted for a tier change; `media-cleanup` is unchanged.
 - D9 **Engineer must look** (approved tests change): `plans` R1-S1 cannot compare with the removed property; it becomes "its media quota is 1073741824 bytes and its daily LLM tokens 200000", with the three seeded tiers as GIVEN. `media-files` R2-S7: the production values are 10485760 and 31457280 (properties) and 1073741824 (the seeded `free` quota).
-- D10 **Engineer must look** (the setup of approved tests changes): the text of `content-sharing` R7-R10, `content-import` R17 and R18 and `media-cleanup` R1 is not modified (issue). "The quota is 5000 in the test profile" is now a test tier's quota; numbers and assertions stay.
-- D11 Test helper: `TestPlans` inserts the tier `test-5000` (quota 5000, high rank, not default, other limits those of `pro`); `cleanDatabase` deletes `plans where code like 'test-%'` after the truncate, so before every test. A "tier of a new teacher" hook used by `createUser` (default `pro`) is overridden in the test classes that rely on 5000.
+- D10 **Engineer must look** (the setup of approved tests changes): the text of `content-sharing` R7-R10, `content-import` R17 and R18 and `media-cleanup` R1 is not modified (issue). "The quota is 5000 in the test profile" is now a test tier's quota; numbers and assertions stay. The same holds for the teacher quota of `media-files` R4. `media-files/R2-S1` says this for every spec.
+- D11 Test helper: `TestPlans` inserts the tier `test-5000` (quota 5000, high rank, not default, other limits those of `pro`); `cleanDatabase` deletes `plans where code like 'test-%'` after the truncate, so before every test. A "tier of a new teacher" hook used by `createUser` (default `pro`) is overridden in the test classes that rely on 5000: on `MediaApiTest` for all its subclasses (so `media-files` R4-S6 can still fail), and in three `imports/api` classes.
 - D12 New scenarios use the real tiers: library rows with large `size_bytes` are inserted directly, uploads stay about 100 bytes.
 - D13 No stored plan means the default tier (`free`, 1073741824). A `validUntil` in the past changes no quota; #463 owns expiry.
 - D14 A deactivated teacher: unchanged (401 before the check, also under the lock). Removing a student: the library quota counts no student files, and answer quotas do not depend on the tier.
@@ -27,6 +27,7 @@ Every decision below is **decided by the main agent on the engineer's delegation
 - D17 No frontend change: the media control shows `quotaBytes` from the endpoint and accepts use above the quota.
 - D18 `docs/deployment.md` gets a short text: the tier decides the library quota (`free` 1 GB, `standard` 5 GB, `pro` 20 GB), all teachers are on `pro`, so size the media volume for it; `teachdash.media.quota-bytes` no longer does anything; answer quotas stay settings.
 - D19 **Engineer must look:** every existing teacher is on `pro`, so the library quota rises from 1 GB to 20 GB per teacher, which the server disk has to hold. The lever is a lower tier per teacher.
+- D20 The test profile and `ImportCropLargeApiTest` keep `teachdash.media.quota-bytes` in pass 1. After the production commit a separate test-only commit removes the two lines, a `reviewer` checks it and the tests gate is requested again with `reapproval`.
 
 ### Research
 
@@ -37,7 +38,7 @@ One angle, from the code, specs and configuration (`.agents/reports/plan-limits-
 ## What Changes
 
 - **BREAKING** (deployment): a teacher's library quota is that of the teacher's tier; `teachdash.media.quota-bytes` is removed.
-- A teacher above the quota keeps every file and can still copy shared lessons and courses that have no library files.
+- No file is deleted because of the quota, and a teacher above it can still copy shared lessons and courses that have no library files.
 
 ## Capabilities
 

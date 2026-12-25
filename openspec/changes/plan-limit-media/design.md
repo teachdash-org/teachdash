@@ -2,11 +2,11 @@
 
 ## Context
 
-`MediaService` and `ShareCopyService` inject `teachdash.media.quota-bytes`. `PlanService.limitsOf(teacherId)` gives the stored tier, else the default tier, and reads the database at each call. Decisions D1-D19 are in proposal.md.
+`MediaService` and `ShareCopyService` inject `teachdash.media.quota-bytes`. `PlanService.limitsOf(teacherId)` gives the stored tier, else the default tier, and reads the database at each call. Decisions D1-D20 are in proposal.md.
 
 ## Goals / Non-Goals
 
-Goals: every library quota check and the limits endpoint use the teacher's tier; a teacher above the quota keeps every file. Non-goals: a cache, a lock shared with the admin's plan write, any new log line, any screen.
+Goals: every library quota check and the limits endpoint use the teacher's tier; no file is deleted because of the quota. Non-goals: a cache, a lock shared with the admin's plan write, any new log line, any screen.
 
 No Flyway migration and no new dependency.
 
@@ -34,7 +34,7 @@ Each check reads the value into one local and uses it for both the comparison an
 - A tier raised after the upload pre-check refused leaves that request at 409. A tier raised during the share copy pre-check only means no pre-copy: the locked check uses the new tier and the files stream under the locks, as for any missed pre-copy (D4).
 - A deactivated teacher is refused as today. Removing a student changes no library usage.
 
-Lock tests: plans/R8-S6 and S7 change the tier while the bytes are written (upload) or pre-copied (share copy) and turn red if the pre-check's value is carried over. plans/R8-S8 changes it while the request waits for the row lock and turns red if the quota is read just before the lock.
+Lock tests: plans/R8-S6 and S7 change the tier while the bytes are written (upload) or pre-copied (share copy) and turn red if the pre-check's value is carried over. plans/R8-S8 changes it while the request waits for the row lock, for an upload, a lesson copy and a course copy, and turns red if the quota is read just before the lock.
 
 ### Both pre-checks stay
 
@@ -54,11 +54,13 @@ Status, code and `limitBytes` keep their form; `limitBytes` is now the tier's qu
 
 - `TestPlans` inserts the tier `test-5000` when a teacher is put on it: rank above every test and seeded rank, not default, 5000 media bytes, the other limits those of `pro`. `ApiTest.cleanDatabase` runs `delete from plans where code like 'test-%'` after the truncate, so the tier never reaches the catalogue tests.
 - `ApiTest` gets a `protected` hook for the tier of a new teacher (default `pro`), used by `createUser`.
-- Test classes that rely on a 5000-byte library quota override it with `test-5000`: `media/api/MediaLimitsTest`, `media/api/MediaQuotaPrecheckTest`, `media/domain/MediaCleanupTest` (R1-S6), `imports/api/ImportStoreBytesTest`, `imports/api/ImportCropRefusalTest`, `imports/api/ImportCropLimitTest`, and the base `sharelinks/support/ShareCopyApiTest`, which covers every `ShareCopy*` test. The override stays out of `ImportCropApiTest`, whose other subclasses need no small quota. The full suite shows a class that this list misses.
-- `imports/support/ImportCropLargeApiTest` drops its `teachdash.media.quota-bytes` override (pass 2; its teachers are on `pro`).
+- Test classes that rely on a 5000-byte library quota override it with `test-5000`: the base `media/support/MediaApiTest`, `imports/api/ImportStoreBytesTest`, `imports/api/ImportCropRefusalTest` and `imports/api/ImportCropLimitTest`. The override stays out of `ImportCropApiTest`, whose other subclasses need no small quota.
+- `MediaApiTest` covers every class that extends it, directly or not: its classes in `media/api` (among them `AnswerFileUploadTest`, whose `media-files` R4-S6 could not fail on `pro`), `items/api/TeacherOnlyItemLimitTest`, `MediaCleanupTestBase` and its tests in `media/domain`, `lessons/support/LessonCopyApiTest` and the `CopyLesson*` tests, and every `Share*` class built on `sharelinks/support/ShareCopyApiTest`. None of them needs more than 5000 bytes on a new teacher: they pass today, when every teacher has 5000, and none overrides the property. New tests in these classes set each teacher's tier themselves.
+- `imports/support/ImportCropLargeApiTest` drops its `teachdash.media.quota-bytes` override (its teachers are on `pro`), and `application-test.properties` drops the property (D20). Both lines stay in pass 1. A separate test-only commit after the production code removes them, a `reviewer` checks it and the tests gate is requested again with `reapproval`.
 - `MediaLimitsTest` (R2-S7) reads the seeded `free` quota instead of the production property; `plans/persistence/PlanTableTest` (R1-S1) compares with the literal 1073741824.
 - The `ImportUpload*` and `ImportDelete` tests that use 5000 bytes test the import quota, a separate property, and do not change. Answer file tests use the answer quotas and do not change.
 - New tests insert library rows with a large `size_bytes` directly (D12).
+- plans/R8-S5 uses a storage that records the writes of each copy, so A's copies are told apart from B's: a pre-check with the wrong tier would write A's files before the locked check refuses.
 
 ### Alternatives rejected
 
@@ -70,7 +72,7 @@ Status, code and `limitBytes` keep their form; `limitBytes` is now the tier's qu
 
 ## Configuration and docs (D18)
 
-`teachdash.media.quota-bytes` leaves `application.properties` and `application-test.properties`. It is in no compose file, env example or CI file. `docs/deployment.md` gets a short text: the teacher's tier decides the library quota (`free` 1 GB, `standard` 5 GB, `pro` 20 GB); existing and new teachers are on `pro`, so size the media volume for it; the admin changes a tier with `PUT /api/admin/teachers/{id}/plan`; a teacher above the quota keeps every file; `teachdash.media.quota-bytes` (`TEACHDASH_MEDIA_QUOTA_BYTES`) no longer does anything; the student and teacher answer quotas stay settings.
+`teachdash.media.quota-bytes` leaves `application.properties` with the production code and `application-test.properties` in the later test-only commit (D20). It is in no compose file, env example or CI file. `docs/deployment.md` gets a short text: the teacher's tier decides the library quota (`free` 1 GB, `standard` 5 GB, `pro` 20 GB); existing and new teachers are on `pro`, so size the media volume for it; the admin changes a tier with `PUT /api/admin/teachers/{id}/plan`; no file is deleted because of the quota; `teachdash.media.quota-bytes` (`TEACHDASH_MEDIA_QUOTA_BYTES`) no longer does anything; the student and teacher answer quotas stay settings.
 
 ## Risks / Trade-offs
 
