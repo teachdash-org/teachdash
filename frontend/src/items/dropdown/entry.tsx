@@ -6,7 +6,7 @@ import { UnitMessages } from '../../ui/UnitMessages'
 import type { AnswerResultProps, ItemTypeEntry, ViewProps } from '../registry'
 import { catalogueRowOf } from '../catalogue'
 import { isAcceptedList, isMarkList, SLOT, withSlot } from '../resultUnits'
-import { outlineText, segmentsOf, typeOf } from '../segments'
+import { atLineStart, outlineText, segmentsOf, typeOf } from '../segments'
 import { DropdownEditor, type DropdownPayload } from './Editor'
 import styles from './entry.module.css'
 
@@ -208,6 +208,7 @@ function DropdownView({
           <InlineSelect
             key={index}
             label={t('items.gapFill.gapLabel', { number: at + 1 })}
+            lineStart={atLineStart(segments, index)}
             value={value}
             options={options}
             placeholder={t('items.dropdown.choose')}

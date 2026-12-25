@@ -8,7 +8,8 @@ import { icons, type IconName } from './icons'
 // under `@media (hover: hover)`, the global focus ring). It is a real `a`, so a modified or
 // middle click opens a new tab; the caller's `onClick` must not intercept those. `muted` takes
 // the muted look of the Button instead (muted text, the text colour on hover): for a secondary
-// action beside a plain title.
+// action beside a plain title. `rowAction` takes the look of a row action of `Button`, with the
+// label wrapped as `Button` wraps it, so it lines up with the buttons beside it.
 export function ButtonLink({
   to,
   state,
@@ -16,6 +17,7 @@ export function ButtonLink({
   icon,
   ariaLabel,
   muted,
+  rowAction,
   onClick,
   ref,
 }: {
@@ -25,6 +27,7 @@ export function ButtonLink({
   icon?: IconName
   ariaLabel?: string
   muted?: boolean
+  rowAction?: boolean
   onClick?: (event: MouseEvent<HTMLAnchorElement>) => void
   ref?: Ref<HTMLAnchorElement>
 }) {
@@ -35,6 +38,7 @@ export function ButtonLink({
     styles.link,
   ]
   if (Icon) classes.push(buttonStyles.withIcon)
+  if (rowAction) classes.push(buttonStyles.rowAction)
   return (
     <Link
       ref={ref}
@@ -45,7 +49,13 @@ export function ButtonLink({
       onClick={onClick}
     >
       {Icon && <Icon />}
-      {children}
+      {rowAction ? (
+        <span className={buttonStyles.labels}>
+          <span className={buttonStyles.label}>{children}</span>
+        </span>
+      ) : (
+        children
+      )}
     </Link>
   )
 }

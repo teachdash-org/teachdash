@@ -130,7 +130,9 @@ test('[web-homework/R1-S11] Back or Forward to an item ends the mode', async ({
   await expect(page).toHaveURL(/item=/)
   const heading = page.getByRole('heading', { level: 2 })
   await expect(heading).toBeFocused()
-  await expect(boxes(page)).toHaveCount(0)
+  await expect(
+    page.locator('[data-item-id]').getByRole('checkbox'),
+  ).toHaveCount(0)
   await expect(cancel(page)).toHaveCount(0)
   await expect(page.getByRole('dialog')).toHaveCount(0)
 

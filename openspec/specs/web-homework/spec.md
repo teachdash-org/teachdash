@@ -6,7 +6,7 @@ Homework in the web client, in English and Russian, on desktop and phones, and b
 ## Requirements
 
 ### Requirement: R1 The teacher selects items of a lesson
-The loaded lesson page SHALL offer a quiet "Select", without an icon, after "Preview" in the outline head. It SHALL start select mode, after "Discard changes?" when work is unsaved: the editor closes; "Rename", "Preview", part actions, "Add item", "Add part" and "Select" are not shown. Item rows SHALL get checkboxes, disabled with a reason for display-only types. A bar SHALL show the ticked count, "Add to homework" and "Cancel selection". Back or Forward to `?item` SHALL end the mode.
+The loaded lesson page SHALL offer a quiet "Select", without an icon, after "Preview" in the outline head. It SHALL start select mode, after "Discard changes?" when work is unsaved: the editor closes and the head, part and add actions are not shown. Item rows SHALL get checkboxes, disabled with a reason for display-only types and hidden items (web-content-items R23). A bar SHALL show the ticked count, "Add to homework" and "Cancel selection". Back or Forward to `?item` SHALL end the mode.
 
 #### Scenario: web-homework/R1-S1 "Select" follows "Preview" once the page has loaded
 - **GIVEN** the lesson "Greetings" of the course "English B1", in one run with two parts, in a second with no parts, in a third with the parts request held and in a fourth with it failed
@@ -786,7 +786,7 @@ With the UI language `ru` the counts and the failure line SHALL read in Russian 
 #### Scenario: web-homework/R18-S3 The count links come before the row's buttons by keyboard
 - **GIVEN** a student with homework in two courses and another with homework in one, at 64rem and wider and below 64rem
 - **WHEN** the teacher tabs from the header through the table and presses Enter on a count link
-- **THEN** in each row the stops are its count links in the order shown, then "Password reset link", then "Remove"; the lead line and the header total are not stops
+- **THEN** in each row the stops are its count links in the order shown, then "Dictionary", then "Password reset link", then "Remove"; the lead line and the header total are not stops
 - **AND** Enter opens the homework page of that link's course and student
 
 #### Scenario: web-homework/R18-S4 A focused count link has a visible ring

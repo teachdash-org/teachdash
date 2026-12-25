@@ -127,6 +127,7 @@ function row(id: string, type: string, payload: unknown): Item {
     payload,
     position: 1,
     version: 1,
+    teacherOnly: false,
     createdAt: '',
     updatedAt: '',
   }

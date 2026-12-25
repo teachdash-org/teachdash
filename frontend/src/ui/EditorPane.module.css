@@ -84,6 +84,11 @@
   gap: var(--space-inline);
 }
 
+/* A banner fills its column, though the rows above are as wide as their words. */
+.headBlock > [role='alert'] {
+  align-self: stretch;
+}
+
 .head {
   align-self: stretch;
   display: flex;
@@ -119,6 +124,7 @@
 /* Phones: "Up", "Down" and "Move" on the line below "Delete", `--space-adjacent` apart. */
 .moves {
   display: flex;
+  order: 2;
   flex: 1 0 100%;
   flex-wrap: wrap;
   align-items: baseline;
@@ -161,6 +167,49 @@
   overflow-wrap: anywhere;
 }
 
+/* The checkbox "Hidden from students" and its "Saving…", which wraps below when it does not
+   fit beside the label. */
+.hiddenSwitch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-inline);
+  max-inline-size: 100%;
+}
+
+.hiddenSaving {
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  line-height: var(--line-height-small);
+}
+
+/* A flex row, so the badge is as wide as its words. Without a badge it is as tall as a badge
+   of one line (its text line and its block padding), so what stands below does not move. */
+.hiddenBadge {
+  display: flex;
+  min-inline-size: 0;
+  min-block-size: calc(
+    var(--text-small) * var(--line-height-small) + 2 * var(--space-adjacent)
+  );
+}
+
+/* Phones: the badge's line has the full width of the head, between the title block with
+   "Delete" and the line of "Up", "Down" and "Move". The space before the badge puts it under
+   the title; it gives way first when the words do not fit beside it. */
+.hiddenBadgeLine {
+  order: 1;
+  flex: 1 0 100%;
+}
+
+.hiddenBadgeLine::before {
+  content: '';
+  flex: 0 1 calc(var(--icon-size) + var(--space-inline));
+}
+
+.hiddenBadgeLine > * {
+  flex: none;
+}
+
 /* "How students see it": the heading (on phones the type's name above it), then the box. */
 .preview {
   display: flex;
@@ -175,8 +224,10 @@
   gap: var(--space-adjacent);
 }
 
-/* The phone's type-name line: small and muted, every language (R8-S33). */
-.typeName {
+/* The phone's type-name line (small and muted, every language, R8-S33) and the line under the
+   heading that says students do not see a hidden item. */
+.typeName,
+.hiddenNote {
   margin: 0;
   color: var(--color-text-muted);
   font-size: var(--text-small);

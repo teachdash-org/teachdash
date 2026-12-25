@@ -11,6 +11,8 @@ export type Item = {
   version: number
   createdAt: string
   updatedAt: string
+  // Hidden from students (items R8).
+  teacherOnly: boolean
 }
 
 function toItem(raw: unknown): Item {
@@ -32,6 +34,7 @@ function toItem(raw: unknown): Item {
     version: typeof item.version === 'number' ? item.version : 0,
     createdAt: typeof item.createdAt === 'string' ? item.createdAt : '',
     updatedAt: typeof item.updatedAt === 'string' ? item.updatedAt : '',
+    teacherOnly: item.teacherOnly === true,
   }
 }
 
@@ -162,4 +165,20 @@ export async function deleteItem(
   await apiRequest(itemPath(courseId, lessonId, partId, itemId), {
     method: 'DELETE',
   })
+}
+
+// Hides an item from students, or shows it again (items R8). No body; a repeat answers 200.
+// The answer is the whole item at its unchanged `version`.
+export async function setItemTeacherOnly(
+  courseId: string,
+  lessonId: string,
+  partId: string,
+  itemId: string,
+  teacherOnly: boolean,
+): Promise<Item> {
+  const response = await apiRequest(
+    `${itemPath(courseId, lessonId, partId, itemId)}/teacher-only`,
+    { method: teacherOnly ? 'PUT' : 'DELETE' },
+  )
+  return toItem(await response.json())
 }

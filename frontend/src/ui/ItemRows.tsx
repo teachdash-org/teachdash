@@ -11,6 +11,7 @@ import {
 import { ChoiceInput } from './Choice'
 import { icons } from './icons'
 import { rowName, rowParts } from './rowParts'
+import { StatusBadge } from './StatusBadge'
 import { useIsWide } from './useIsWide'
 import styles from './ItemRows.module.css'
 
@@ -117,6 +118,7 @@ export function ItemRows({
         }
         const { name, text, Icon } = rowParts(item, types, t)
         const selected = wide && selectedId === item.id
+        const hidden = item.teacherOnly ? t('items.hidden.label') : undefined
         return (
           <li key={item.id}>
             <button
@@ -124,7 +126,9 @@ export function ItemRows({
               className={styles.row}
               data-item-id={item.id}
               aria-current={selected ? 'true' : undefined}
-              aria-label={rowName(name, text)}
+              aria-label={[rowName(name, text), hidden]
+                .filter(Boolean)
+                .join(', ')}
               onClick={(event) => onChoose?.(item, event.currentTarget)}
             >
               <span className={styles.icon} aria-hidden="true">
@@ -132,6 +136,13 @@ export function ItemRows({
               </span>
               <span className={styles.type}>{name}</span>
               <span className={styles.text}>{text}</span>
+              {hidden ? (
+                <span className={styles.badge}>
+                  <StatusBadge tone="neutral" wrapLabelOnNarrow>
+                    {hidden}
+                  </StatusBadge>
+                </span>
+              ) : null}
             </button>
             {selected ? afterSelected : null}
           </li>
@@ -148,8 +159,9 @@ export function ItemRows({
   )
 }
 
-// A row of select mode: the whole row is the label of its checkbox. An item of a display-only
-// type (the catalogue group "material") cannot be ticked, and the row says why.
+// A row of select mode: the whole row is the label of its checkbox. An item hidden from
+// students, or of a display-only type (the catalogue group "material"), cannot be ticked, and
+// the row says why; hidden wins.
 function SelectItemRow({
   item,
   types,
@@ -162,7 +174,8 @@ function SelectItemRow({
   const { t } = useTranslation()
   const reasonId = useId()
   const { name, text, Icon } = rowParts(item, types, t)
-  const disabled = catalogueRow(item.type)?.group === 'material'
+  const disabled =
+    item.teacherOnly || catalogueRow(item.type)?.group === 'material'
   const checked = !disabled && select.checked.has(item.id)
   const state = disabled ? styles.disabled : checked ? styles.checked : ''
   return (
@@ -187,7 +200,11 @@ function SelectItemRow({
       <span className={styles.text}>{text}</span>
       {disabled ? (
         <span id={reasonId} className={styles.reason}>
-          {t('homeworkSelect.notAnswerable')}
+          {t(
+            item.teacherOnly
+              ? 'homeworkSelect.hidden'
+              : 'homeworkSelect.notAnswerable',
+          )}
         </span>
       ) : null}
     </label>

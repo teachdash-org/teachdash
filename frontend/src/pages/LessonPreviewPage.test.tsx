@@ -1321,3 +1321,77 @@ test.each([
     expect(headingText()).toBe(expected)
   },
 )
+
+test('[web-content-items/R22-S14] Items hidden from students are left out of the preview, also after a part\'s "Try again"', async () => {
+  const hidden = (id: string, title: string, text: string) => ({
+    ...item(id, 'theory', title, { text }),
+    teacherOnly: true,
+  })
+  const parts = () =>
+    Response.json([
+      part('p1', 'Warm-up', 1),
+      part('p2', 'Notes', 2),
+      part('p3', 'Practice', 3),
+    ])
+  const routes = {
+    [paths.parts]: parts,
+    [paths.items('p1')]: () =>
+      Response.json([
+        theory,
+        hidden('h1', 'Teacher note', 'Do not read aloud.'),
+      ]),
+    [paths.items('p2')]: () =>
+      Response.json([hidden('h2', 'Answers', 'Key: cat.')]),
+    [paths.items('p3')]: () => Response.json([gap('i3')]),
+  }
+  backend(routes)
+  const view = open()
+
+  await screen.findByRole('textbox')
+  // neither the hidden titles nor their texts are in the DOM, in text or in an attribute
+  const absent = () => {
+    for (const text of [
+      'Teacher note',
+      'Do not read aloud.',
+      'Answers',
+      'Key: cat.',
+    ]) {
+      expect(document.body.innerHTML).not.toContain(text)
+    }
+  }
+  await screen.findByText('Hello')
+  absent()
+  const sections = screen
+    .getAllByRole('heading', { level: 2 })
+    .map((heading) => heading.textContent)
+  expect(sections).toEqual(['Warm-up', 'Notes', 'Practice'])
+  const notes = screen.getByRole('heading', { level: 2, name: 'Notes' })
+  expect(
+    within(notes.closest('section')!).getByText(en.studentLesson.partEmpty),
+  ).toBeTruthy()
+  // the requests are those of R22-S1: each once, nothing else
+  expect(
+    fetchMock.mock.calls
+      .map((call) => String(call[0]).split('?')[0].replace('/api/', ''))
+      .sort(),
+  ).toEqual(
+    [
+      'me',
+      paths.course,
+      paths.lessons,
+      paths.parts,
+      ...['p1', 'p2', 'p3'].map(paths.items),
+    ].sort(),
+  )
+  view.unmount()
+  fetchMock.mockReset()
+
+  // and a retried part shows only the item that is not hidden
+  backend({ ...routes, [paths.items('p1')]: failing })
+  open()
+  await screen.findByText(en.items.loadFailed)
+  backend(routes)
+  fireEvent.click(tryAgain())
+  await screen.findByText('Hello')
+  absent()
+})
