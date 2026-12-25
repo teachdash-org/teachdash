@@ -26,7 +26,7 @@ Run rules for every task that runs tests: every Vitest run sets `VITEST_MAX_WORK
 - [x] 4.1 If `origin/main` moved, merge it with a plain merge commit before the full test run, the final shots and the PR-level reviews; after the reviews start, main is merged only when the engineer asks. Verify lint and build pass.
 - [x] 4.2 The `test-runner` runs the full Vitest suite under the unit lock and the full 3-project Playwright suite under the e2e lock, in the background; all green, or each failure explained as not from this change.
 - [x] 4.3 Final shots of design.md "Shot list" (keyboard press, desktop 1280x800) from a temporary zshots spec; verify the files exist and the spec is not committed.
-- [ ] 4.4 Put the "Live check" block in the PR from design.md "Live-check items", and D3, D9, D10 and E2 in "Engineer must look"; verify the PR description holds both.
+- [x] 4.4 Put the "Live check" block in the PR from design.md "Live-check items", and D3, D9, D10 and E2 in "Engineer must look"; verify the PR description holds both.
 
 ## Workflow follow-up
 
