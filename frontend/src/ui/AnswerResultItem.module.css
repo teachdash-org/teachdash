@@ -24,6 +24,7 @@
   font-size: var(--text-base);
   font-weight: var(--weight-regular);
   line-height: var(--line-height);
+  font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
   text-wrap: pretty;
 }

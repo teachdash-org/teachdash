@@ -77,6 +77,8 @@ export function AnswerResultItem({
   return (
     <Section title={heading}>
       <div className={styles.body}>
+        {/* The badge and the attempts line stand outside `ItemBoundary` and `ResultLine`: both
+            stay when the type draws nothing or fails (R15-S6). */}
         {teacherOnly ? (
           <div className={styles.marker}>
             <StatusBadge tone="neutral" wrapLabelOnNarrow>
