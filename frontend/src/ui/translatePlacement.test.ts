@@ -71,3 +71,13 @@ test('[web-translate/R1-S22] It stays inside the window at both sides', () => {
     1172,
   )
 })
+
+test('[web-translate/R4-S1] A popover by words scrolled below the window stays inside it', () => {
+  const end = line(1200)
+
+  expect(placeTranslation({ ...wide, end, bounds: end })).toEqual({
+    left: 200,
+    top: 752,
+    side: 'above',
+  })
+})

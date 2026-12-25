@@ -85,6 +85,8 @@ export function watchOverlayPosition(
   choosePlacement: (input: PlacementInput) => OverlayPlacement | undefined,
   alsoObserve?: HTMLElement | null,
   onHidden?: () => void,
+  // Placed also while the anchor is out of sight; `choosePlacement` keeps it in the window.
+  stays?: boolean,
 ) {
   const root = document.documentElement
 
@@ -101,13 +103,14 @@ export function watchOverlayPosition(
       bottom: root.clientHeight - inset,
     }
     const box = anchor.getBoundingClientRect()
-    const placement = anchorIsVisible(anchor, box, viewport)
-      ? choosePlacement({
-          anchor: box,
-          overlay: overlay.getBoundingClientRect(),
-          viewport,
-        })
-      : undefined
+    const placement =
+      stays || anchorIsVisible(anchor, box, viewport)
+        ? choosePlacement({
+            anchor: box,
+            overlay: overlay.getBoundingClientRect(),
+            viewport,
+          })
+        : undefined
     if (!placement) {
       onHidden?.()
       delete overlay.dataset.side

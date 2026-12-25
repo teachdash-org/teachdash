@@ -35,6 +35,19 @@ function sameCapture(a: TranslateCapture, b: TranslateCapture) {
 const elementOf = (node: Node | null) =>
   node instanceof Element ? node : (node?.parentElement ?? null)
 
+/** Where focus goes when the button it would return to is gone: the item, never `<body>`. */
+export function focusItem(itemId: string) {
+  const item = Array.from(
+    document.querySelectorAll<HTMLElement>(`[${ITEM_ATTRIBUTE}]`),
+  ).find((frame) => frame.getAttribute(ITEM_ATTRIBUTE) === itemId)
+  if (!item) return
+  item.tabIndex = -1
+  item.addEventListener('blur', () => item.removeAttribute('tabindex'), {
+    once: true,
+  })
+  item.focus({ preventScroll: true })
+}
+
 /** Follows the document selection: what "Translate" is shown for. */
 export function useTranslateSelection({
   button,
@@ -49,6 +62,8 @@ export function useTranslateSelection({
   const current = useRef<TranslateCapture | null>(null)
   const timer = useRef<number | undefined>(undefined)
   const pointerDown = useRef(false)
+  // The selection whose button Escape hid: it stays hidden until another is made.
+  const dismissed = useRef<TranslateCapture | null>(null)
 
   const show = useCallback((capture: TranslateCapture | null) => {
     current.current = capture
@@ -65,6 +80,9 @@ export function useTranslateSelection({
       return
     }
     const next = readCapture(selection)
+    if (next && dismissed.current && sameCapture(dismissed.current, next))
+      return
+    dismissed.current = null
     if (next) {
       // A new selection closes the panel of the one before.
       if (panel.current && !sameCapture(panel.current.capture, next)) close()
@@ -132,6 +150,26 @@ export function useTranslateSelection({
       }
     }
 
+    // Escape with only the button shown hides it (R4-S7). The panel takes its own.
+    function onKeyDown(event: KeyboardEvent) {
+      const capture = current.current
+      if (
+        event.key !== 'Escape' ||
+        event.defaultPrevented ||
+        panel.current ||
+        !capture
+      ) {
+        return
+      }
+      dismissed.current = capture
+      drop()
+      if (button.current && document.activeElement === button.current) {
+        focusItem(capture.itemId)
+      }
+      show(null)
+    }
+
+    document.addEventListener('keydown', onKeyDown)
     document.addEventListener('selectionchange', settle)
     document.addEventListener('pointerdown', onPointerDown, true)
     document.addEventListener('pointerup', onPointerEnd, true)
@@ -139,13 +177,14 @@ export function useTranslateSelection({
     document.addEventListener('click', onClick, true)
     return () => {
       drop()
+      document.removeEventListener('keydown', onKeyDown)
       document.removeEventListener('selectionchange', settle)
       document.removeEventListener('pointerdown', onPointerDown, true)
       document.removeEventListener('pointerup', onPointerEnd, true)
       document.removeEventListener('pointercancel', onPointerEnd, true)
       document.removeEventListener('click', onClick, true)
     }
-  }, [settle, drop])
+  }, [settle, drop, show, button, panel])
 
   return { shown, settle }
 }

@@ -1,0 +1,80 @@
+/* The popover from 64rem, placed from code. The row gap is also the distance from the
+   selection, read by the positioning. */
+.panel {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  row-gap: var(--space-group);
+  width: min(var(--picker-width), calc(100vw - 2 * var(--space-inline)));
+  max-height: calc(100dvh - 2 * var(--space-inline));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-block);
+  overflow-wrap: anywhere;
+  background: var(--color-surface);
+  border: var(--border-width) solid var(--color-control-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-overlay);
+}
+
+/* The panel is at the window's edge below 64rem: the ring stays inside it. */
+.panel:focus-visible {
+  outline-offset: calc(-1 * var(--border-width-strong));
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-inline);
+}
+
+.words {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.result {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-adjacent);
+}
+
+/* Nothing answered yet: the empty status region takes no row of its own. */
+.result:has(> [role='status']:only-child:empty) {
+  margin-block-start: calc(-1 * var(--space-group));
+}
+
+.translation {
+  margin: 0;
+  font-size: var(--text-reading);
+  line-height: var(--line-height-reading);
+  color: var(--color-text);
+}
+
+.pair {
+  margin: 0;
+  font-size: var(--text-small);
+  line-height: var(--line-height-small);
+  color: var(--color-text-muted);
+}
+
+.action {
+  display: flex;
+  justify-content: flex-start;
+}
+
+/* A sheet on top of the tab bar. */
+@media (max-width: 63.999rem) {
+  .panel {
+    inset: auto 0 var(--tabbar-occupied-height) 0;
+    width: auto;
+    max-height: 50dvh;
+    border-width: var(--border-width) 0 0;
+    border-radius: var(--radius) var(--radius) 0 0;
+  }
+}

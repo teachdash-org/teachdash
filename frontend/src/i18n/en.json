@@ -2307,7 +2307,16 @@
   "selectionTranslate": {
     "action": "Translate",
     "tooManyWords": "Select 10 words or fewer.",
-    "tooLong": "Select a shorter passage."
+    "tooLong": "Select a shorter passage.",
+    "title": "Translation",
+    "loading": "Translating…",
+    "close": "Close translation",
+    "limit": "You have used all translations for today. The limit resets at midnight UTC.",
+    "unavailable": "Translation is not available right now.",
+    "network": "No connection to the server. Check your internet and try again.",
+    "notApplicable": "Translation is not available for this course.",
+    "refused": "These words could not be translated. Select other words. If the lesson has changed, reload the page.",
+    "gone": "This item is no longer available."
   },
   "homeworkReview": {
     "titleFallback": "Homework",

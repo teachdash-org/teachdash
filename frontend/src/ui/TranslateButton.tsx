@@ -8,10 +8,9 @@ import {
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { Button } from './Button'
-import { watchOverlayPosition } from './overlayPosition'
 import styles from './TranslateButton.module.css'
 import { OWN_UI_ATTRIBUTE } from './translateContext'
-import { placeTranslation } from './translatePlacement'
+import { watchSelectionPosition } from './translateAnchor'
 import { useIsWide } from './useIsWide'
 import type { TranslateCapture } from './useTranslateSelection'
 
@@ -53,7 +52,7 @@ export function TranslateButton({
   const wide = useIsWide()
   const [host] = useState(createHost)
   const [float, setFloat] = useState<HTMLSpanElement | null>(null)
-  const { mark, range, limit } = capture
+  const { mark, limit } = capture
 
   useEffect(() => () => host.remove(), [host])
 
@@ -81,42 +80,8 @@ export function TranslateButton({
 
   useLayoutEffect(() => {
     if (!float) return
-    // The words may be gone (the item was read again): the last rectangle stays.
-    let last: DOMRect | undefined
-    const anchor = {
-      getBoundingClientRect() {
-        const rect = range.getBoundingClientRect()
-        if (rect.width || rect.height) last = rect
-        return last ?? rect
-      },
-      get parentElement() {
-        return mark.isConnected ? (mark as HTMLElement) : null
-      },
-    }
-    return watchOverlayPosition(anchor, float, ({ anchor, viewport }) => {
-      const lines = range.getClientRects()
-      const box = float.getBoundingClientRect()
-      const root = document.documentElement
-      const tabBar = parseFloat(
-        getComputedStyle(root).getPropertyValue('--tabbar-occupied-height'),
-      )
-      const placement = placeTranslation({
-        end: lines.length ? lines[lines.length - 1] : anchor,
-        bounds: anchor,
-        size: box,
-        viewport,
-        tabBarTop: tabBar ? root.clientHeight - tabBar : undefined,
-        wide,
-        gap: parseFloat(getComputedStyle(float).rowGap) || 0,
-      })
-      // An ancestor may be the containing block of a fixed box: take its origin off.
-      if (box.width) {
-        placement.left -= box.left - (parseFloat(float.style.left) || 0)
-        placement.top -= box.top - (parseFloat(float.style.top) || 0)
-      }
-      return placement
-    })
-  }, [float, range, mark, wide])
+    return watchSelectionPosition(capture, float, wide)
+  }, [float, capture, wide])
 
   return createPortal(
     <span

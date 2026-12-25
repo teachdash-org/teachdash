@@ -258,7 +258,10 @@ test.each([
     press.focus()
     fireEvent.click(press)
 
-    expect(document.activeElement).toBe(press)
+    // A sent press moves focus into its panel; a refused one leaves it on the button.
+    expect(document.activeElement).toBe(
+      hint === null ? screen.getByRole('dialog') : press,
+    )
     expect((press as HTMLButtonElement).disabled).toBe(false)
     if (hint === null) {
       expect(press.getAttribute('aria-disabled')).toBeNull()

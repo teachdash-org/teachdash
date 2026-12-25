@@ -34,7 +34,9 @@ export function placeTranslation({
   const limit = wide ? viewport.bottom : (tabBarTop ?? viewport.bottom)
   const above = bounds.top - gap - size.height
   if (wide && below + size.height > limit && above >= viewport.top) {
-    return { left, top: above, side: 'above' }
+    // An open popover may stand by words that are scrolled below the window.
+    const top = clampOverlayStart(above, size.height, viewport.top, limit)
+    return { left, top, side: 'above' }
   }
   const top = clampOverlayStart(below, size.height, viewport.top, limit)
   return { left, top, side: 'below' }
