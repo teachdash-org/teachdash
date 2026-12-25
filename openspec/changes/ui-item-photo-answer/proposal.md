@@ -45,7 +45,7 @@ Each point below is "decided by the main agent on the engineer's delegation (una
 
 ### Code phase (run decisions, decided by the orchestrator on the engineer's delegation, unattended run)
 
-- **C1** R2-S11 and the design.md focus table: focus on the end of a busy tile (an upload or a preparation that ends while focus is on its "Cancel") goes to that tile's "Remove photo" or "Try again" (`.agents/reports/ui-item-photo-answer/code-gate-reviewer-1.md` F1).
+- **C1** R2-S11 and the design.md focus table: focus on the end of a busy tile (an upload or a preparation that ends while focus is on its "Cancel") goes to that tile's "Remove photo" or "Try again" (`.agents/reports/ui-item-photo-answer/code-gate-reviewer-1.md` F1; `.agents/reports/ui-item-photo-answer/frontend-spec-critic-3.md` F14 and F15: one rule per transition, P1 to P2 keeps focus on "Cancel", and the first tile that ended takes focus).
 - **C2** design.md L7 text ("Send" shows no `FieldError`) and the shot list (`send-over-limit.png`, `send-failed-final.png`, L9 not shot) corrected (`.agents/reports/ui-item-photo-answer/visual-reviewer-1.md` F6, F7).
 - **C3** The existing tests changed under D5-D7 (29 files), checked by `.agents/reports/ui-item-photo-answer/reviewer-1.md` (F1 medium, the R2-S3 viewport, fixed in 653061368) and `reviewer-2.md` (closes F1); no assertion dropped, the picker viewport heights raised by an estimate of 100 px.
 - **C4** The Russian copy adds U+00A0 after one-letter words beyond the Copy table (web-client R15-S5).
