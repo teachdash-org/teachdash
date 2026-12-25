@@ -24,7 +24,7 @@ written, linted and type-checked, never run. Each new Vitest test is proven able
 
 ## 3. Checks and shots
 
-- [ ] 3.1 Take the final shots of design.md "Shot list" for the visual review (`.agents/zshots.md`)
+- [x] 3.1 Take the final shots of design.md "Shot list" for the visual review (`.agents/zshots.md`)
 - [ ] 3.2 Run `scripts/full-build` once, before the code gate request: green, the scenario coverage check included
 - [ ] 3.3 The engineer does the live-check items of design.md "UI design"
 
