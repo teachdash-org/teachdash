@@ -499,5 +499,10 @@ test.each([
       full: 'items.types.image.full',
       description: 'items.types.image.description',
     })
+    expect(wordlistEntry.names).toEqual({
+      short: 'items.types.wordlist.short',
+      full: 'items.types.wordlist.full',
+      description: 'items.types.wordlist.description',
+    })
   },
 )

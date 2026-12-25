@@ -167,13 +167,16 @@ export function WordlistView({
                   </Button>
                 </span>
                 {marks.has(row.word) ? (
-                  <span tabIndex={-1}>
+                  <span className={styles.mark} tabIndex={-1}>
                     <StatusBadge tone="success" icon="check">
                       {added}
                     </StatusBadge>
                   </span>
                 ) : (
-                  <span className={styles.reserve} aria-hidden="true">
+                  <span
+                    className={`${styles.mark} ${styles.reserve}`}
+                    aria-hidden="true"
+                  >
                     <StatusBadge tone="success" icon="check">
                       <span className={styles.reserveText} data-label={added} />
                     </StatusBadge>

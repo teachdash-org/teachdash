@@ -96,6 +96,12 @@
   justify-items: start;
 }
 
+/* The badge's wrapper takes the badge's own box, so its focus ring is even and rounded. */
+.mark {
+  display: flex;
+  border-radius: var(--radius);
+}
+
 .reserve {
   visibility: hidden;
 }
