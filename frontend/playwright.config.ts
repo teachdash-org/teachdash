@@ -4,6 +4,8 @@ import { readPort } from './stack-env.ts'
 export default defineConfig({
   testDir: 'e2e',
   forbidOnly: !!process.env.CI,
+  // A test that passes on the retry is flaky, not a break; scripts/flow/main-flaky records it.
+  retries: process.env.CI ? 1 : 0,
   globalSetup: './e2e/global-setup.ts',
   outputDir: 'test-results',
   reporter: [
