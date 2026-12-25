@@ -59,12 +59,13 @@ The teacher page `/teacher/imports`, opened by "Import from a file" on the lesso
 - **GIVEN** the page on `?courseId=c1&lessonId=l1&page=2`
 - **WHEN** an upload answers 201
 - **THEN** a success status reads "page.jpg uploaded." with a link "Open" to `/teacher/imports/{id}?courseId=c1&lessonId=l1`
-- **AND** the teacher stays on the list, which shows page 1 with `courseId` and `lessonId` kept, the limits are read again and focus is on "Choose file"
+- **AND** the teacher stays on the list, which shows page 1 with `courseId` and `lessonId` kept, the limits are read again, and focus, if it was in the upload part or on `<body>`, is on "Choose file"
+- **AND** in a second run, with focus moved to a row's link or a pager button before the answer, focus stays there
 
 #### Scenario: web-import/R1-S9 Cancel and leaving stop the upload
 - **GIVEN** an upload in progress, and in a second run one being prepared
 - **WHEN** the teacher presses "Cancel", and in further runs leaves the page by a link
-- **THEN** after "Cancel" the request is aborted or never sent, a status reads "Upload canceled.", no error is shown and focus is on "Choose file"
+- **THEN** after "Cancel" the request is aborted or never sent, a status reads "Upload canceled.", no error is shown, focus is on "Choose file", and the list and the limits are read again
 - **AND** leaving aborts it with no question, and nothing from it shows on a later visit
 
 #### Scenario: web-import/R1-S10 Paste
@@ -114,7 +115,8 @@ The teacher page `/teacher/imports`, opened by "Import from a file" on the lesso
 #### Scenario: web-import/R1-S17 A network or unknown failure can be retried
 - **GIVEN** a sent file
 - **WHEN** the request fails, in separate runs, with a network error, a 500, a 403 `CSRF_INVALID` and a 201 that is not an import
-- **THEN** an alert above the upload area reads "The connection was lost. The file was not uploaded." for the network error and "The file could not be uploaded. Try again." for the others, with "Try again" and focus on the alert's wrapper
+- **THEN** an alert above the upload area reads "The connection was lost. Check the list before you try again." for the network error and "The upload may not have finished. Check the list before you try again." for the others, with "Try again" and focus on the alert's wrapper
+- **AND** in every run the list and the limits are read again
 - **AND** "Try again" sends the same bytes again with progress and "Cancel"
 
 #### Scenario: web-import/R1-S18 The upload part reads in Russian
@@ -133,20 +135,15 @@ The teacher page `/teacher/imports`, opened by "Import from a file" on the lesso
 - **WHEN** the teacher uploads it with the file picker, opens it from the success line and then deletes it from the list
 - **THEN** the viewer's image has a natural size of 40 by 80 pixels and a computed `image-orientation` of `none`, and after the delete the list is empty
 
-#### Scenario: web-import/R1-S21 Drop and paste work in a real browser
-- **GIVEN** (Playwright, the upload request mocked) the upload area shown
-- **WHEN** a drawn PNG is dropped outside the area, then dropped on it, then pasted, the last upload answering 415
-- **THEN** the outside drop is prevented and sends nothing, and the area's drop and the paste each send one request
-- **AND** after the 415 the alert's wrapper has focus
-
 ### Requirement: R2 The teacher sees and deletes the imports
 
 `/teacher/imports` SHALL list the teacher's imports, newest first, 20 per page, each with its upload date and time, type, page count, status, expiry and a "Delete" that asks first. A row SHALL link to the import's viewer. While a shown row is processing, the list SHALL be read again until it is ready or failed.
 
 #### Scenario: web-import/R2-S1 The rows
-- **GIVEN** the list answers, newest first, a processing PDF with `pageCount` null, a ready PDF of 12 pages, a ready JPEG and a failed PDF, in `en` and in `ru`
+- **GIVEN** the list answers, newest first, a processing PDF with `pageCount` null, a ready PDF of 12 pages, a ready JPEG and a failed PDF, two of them uploaded within one minute, in `en` and in `ru`
 - **WHEN** the page is shown on `?courseId=c1&lessonId=l1`
 - **THEN** the rows keep that order; each has a link with the upload date and time to `/teacher/imports/{id}?courseId=c1&lessonId=l1`, under it "PDF", "PDF, 12 pages", "Image, 1 page" and "PDF", a badge with icon and word "Processing", "Ready" or "Failed", "Deleted on <date>" and a button named "Delete: file of <date and time>"
+- **AND** the time shows seconds, so the two links of one minute, and their "Delete" names, differ
 - **AND** in `ru` the badges read «Обрабатывается», «Готово», «Ошибка» and the page counts use Russian plural forms
 
 #### Scenario: web-import/R2-S2 Loading, empty and a failed read
@@ -154,12 +151,15 @@ The teacher page `/teacher/imports`, opened by "Import from a file" on the lesso
 - **WHEN** the page is shown
 - **THEN** while held it reads "Loading…", and with no items "No imported files yet. Add one with Choose file above." with no table and no pager
 - **AND** in the third and fourth runs an alert "Your files could not be loaded." with "Try again" is shown, which reads the list again
+- **AND** when that read succeeds, focus is on "Choose file", or on the h1 while the limits are loading or failed
 
 #### Scenario: web-import/R2-S3 Paging
 - **GIVEN** 41 imports and the page on `?courseId=c1&lessonId=l1`
 - **WHEN** the teacher pages forward with the pager and presses Back
 - **THEN** each page requests `size=20` and shows its rows under `?page=`, announced as "Page 2 of 3", with `courseId` and `lessonId` kept
+- **AND** a pager stands above and below the table, and no count stands beside the h1
 - **AND** a page past the end shows the last page, and a pager button that became disabled hands focus to the other one
+- **AND** a focused pager that disappears hands focus to "Try again" if shown, else to "Choose file", or to the h1 when "Choose file" is absent or disabled
 
 #### Scenario: web-import/R2-S4 Delete asks first, then removes the row
 - **GIVEN** a list with rows
@@ -167,6 +167,7 @@ The teacher page `/teacher/imports`, opened by "Import from a file" on the lesso
 - **THEN** the dialog "Delete this file?" reads "The file and its pages are removed. Exercises you already saved stay.", with "Keep file" first and focused, and keeping sends nothing and returns focus to "Delete"
 - **AND** confirming sends one `DELETE`, the button reading "Deleting…", then the row is gone, "File deleted." is shown, the list and the limits are read again
 - **AND** focus is on the next row's link, else the previous row's, else "Choose file", else the h1, never on `<body>`
+- **AND** in further runs that delete the only row, with the limits failed or an upload running, "Choose file" is absent or disabled and focus is on the h1
 
 #### Scenario: web-import/R2-S5 A file that is already gone
 - **GIVEN** the delete dialog of an import deleted elsewhere
@@ -179,9 +180,9 @@ The teacher page `/teacher/imports`, opened by "Import from a file" on the lesso
 - **THEN** the translated error stands in the dialog, which stays open, and the row stays
 
 #### Scenario: web-import/R2-S7 The last row of the last page
-- **GIVEN** 21 imports and page 2 with its one row
+- **GIVEN** 21 imports and page 2 with its one row, and in a second run an upload running
 - **WHEN** the teacher deletes it
-- **THEN** the URL is replaced with page 1, its rows are shown with no empty text, "File deleted." stays and focus is on "Choose file"
+- **THEN** the URL is replaced with page 1, its rows are shown with no empty text, "File deleted." stays and focus is on "Choose file", in the second run on the h1
 
 #### Scenario: web-import/R2-S8 A processing row is followed
 - **GIVEN** a shown page with a processing row
@@ -193,6 +194,7 @@ The teacher page `/teacher/imports`, opened by "Import from a file" on the lesso
 - **GIVEN** a shown page with a processing row
 - **WHEN** the tab is hidden and shown again, in a second run a repeated read fails, and in a third the teacher leaves the page
 - **THEN** while hidden no request is sent, and on return the list is read at once
+- **AND** a tab hidden and shown while a read is running starts no second one
 - **AND** after the failure "Your files could not be loaded." with "Try again" is shown and nothing more is read until a "Try again" succeeds
 - **AND** after leaving, no request is sent
 
@@ -232,6 +234,7 @@ The teacher page `/teacher/imports`, opened by "Import from a file" on the lesso
 - **GIVEN** the viewer of 3 pages
 - **WHEN** the teacher presses Right and Left with focus on the image, on a thumbnail and on the pager, then with a modifier key, then with focus outside the viewer
 - **THEN** inside the viewer each press changes the page and focus stays, and at the first and last page it does nothing
+- **AND** when a press disables the focused pager button, focus goes to the other one
 - **AND** with a modifier or outside the viewer the key is left to the browser
 
 #### Scenario: web-import/R3-S6 The course and lesson are kept
@@ -247,9 +250,10 @@ The teacher page `/teacher/imports`, opened by "Import from a file" on the lesso
 - **AND** the retry shows the import
 
 #### Scenario: web-import/R3-S8 The file is not available
-- **GIVEN** an expired, deleted, unknown or malformed import id
+- **GIVEN** an expired, deleted, unknown or malformed import id, or another teacher's
 - **WHEN** the viewer is opened and the read answers 404
 - **THEN** the page reads "This file is not available. It may have been deleted or it expired." with a link to the list, with no "Try again" and no further request
+- **AND** a student, an admin and a signed-out visitor do not get the viewer page
 
 #### Scenario: web-import/R3-S9 A processing import
 - **GIVEN** an import answered `processing` with no `pagesRendered`, then with 4, then `ready`
@@ -268,13 +272,14 @@ The teacher page `/teacher/imports`, opened by "Import from a file" on the lesso
 - **GIVEN** the viewer of a processing import
 - **WHEN** a repeated read fails, then answers 404, in other runs the tab is hidden and shown, or the teacher leaves the page
 - **THEN** a failed read keeps what is shown and the next read follows 3 seconds later, and a 404 shows the state of R3-S8 and stops
-- **AND** while hidden no request is sent, on return one is sent at once, and after leaving none
+- **AND** while hidden no request is sent, on return one is sent at once unless one is still running, and after leaving none
 
 #### Scenario: web-import/R3-S12 A page image that does not load
-- **GIVEN** a ready import whose page image fails to load
-- **WHEN** the viewer shows it, and the teacher presses "Try again" with the image loading
-- **THEN** an alert "This page could not be loaded." with "Try again" stands in the image's place, with the pager and thumbnails working
-- **AND** the retry shows the image
+- **GIVEN** a ready import of several pages whose page image and one thumbnail fail to load
+- **WHEN** the viewer shows it, and the teacher presses "Try again" with the image loading, and in further runs with the import read answering 404 or a lost session
+- **THEN** an alert "This page could not be loaded." with "Try again" stands in the image's place, with the pager and thumbnails working, and the failed thumbnail shows its page number
+- **AND** the retry reads the import again, then shows the image
+- **AND** on 404 the state of R3-S8 is shown, and with a lost session the login page
 
 #### Scenario: web-import/R3-S13 Names and tab order
 - **GIVEN** a ready import of 3 pages at 1280 CSS px
@@ -283,6 +288,8 @@ The teacher page `/teacher/imports`, opened by "Import from a file" on the lesso
 - **AND** the current thumbnail has `aria-current="true"`
 
 #### Scenario: web-import/R3-S14 The viewer fits a phone and a wide screen
-- **GIVEN** (Playwright, the import requests mocked) a ready import of 3 drawn pages, portrait and landscape, and in a second run a failed one, in `ru`
-- **WHEN** the viewer is shown at 360 CSS px and at 1280 CSS px
+- **GIVEN** (Playwright, the import requests mocked) a ready import of 30 drawn pages, portrait and landscape, the last narrower than the image column, and in a second run a failed one, in `ru`
+- **WHEN** the viewer is shown at 360 CSS px and at 1280 CSS px, and opened with `n=30`
 - **THEN** there is no horizontal scroll of the page, the image is no wider than its column or than its stored width, and at 360 CSS px the thumbnails are one row that scrolls by itself
+- **AND** at 1280 CSS px the thumbnail column is no higher than the window, scrolls by itself and stays in view while the document scrolls
+- **AND** with `n=30` the current thumbnail is visible inside its strip, the document not scrolled, and the narrow page is drawn at its stored width

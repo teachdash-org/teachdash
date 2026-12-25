@@ -394,9 +394,9 @@ The outline head of the lesson page SHALL show a link "Preview" (Russian «По�
 #### Scenario: web-content-items/R21-S2 The link appears and disappears exactly where "Rename" does
 - **GIVEN** the course, lessons and parts requests held, in a second run the parts request failing with a server error, in a third run the lessons request failing, in a fourth run the lesson not found (web-content-structure/R9-S6), and in a fifth and sixth run the loaded page at 360 CSS px, in the outline view and in the editor view (`?item` naming an item)
 - **WHEN** the teacher opens the lesson page
-- **THEN** while the requests are held and in the second and third runs there is no "Preview" link, and the row's space stays kept as web-content-structure/R20-S14 says; once "Try again" has loaded the page, "Rename", "Preview" and "Select" fill the kept row with nothing under the `h1` moving
+- **THEN** while the requests are held and in the second and third runs there is no "Preview" link, and the row's space stays kept as web-content-structure/R20-S14 says; once "Try again" has loaded the page, "Rename", "Preview", "Select" and "Import from a file" (web-import R1) fill the kept row with nothing under the `h1` moving
 - **AND** in the fourth run there is no "Preview" link and no kept row
-- **AND** at 360 CSS px the first row under the title bar of the outline view holds "Rename", "Preview" and "Select" with every label shown (never icon-only), and the editor view has no "Preview" link
+- **AND** at 360 CSS px the first row under the title bar of the outline view holds "Rename", "Preview", "Select" and "Import from a file" with every label shown (never icon-only), and the editor view has no "Preview" link
 
 #### Scenario: web-content-items/R21-S3 The tab order is "Rename", then "Preview", then the skip link
 - **GIVEN** the lesson page at 80rem and wider with an item selected, no unsaved changes, UI language `en`
@@ -448,7 +448,7 @@ The outline head of the lesson page SHALL show a link "Preview" (Russian «По�
 #### Scenario: web-content-items/R21-S10 The link and the way back read in Russian and the head row fits a phone
 - **GIVEN** the UI language `ru`, the lesson "Приветствия" with a 200-letter title without spaces in a second run, at 80rem and wider, at 360 CSS px and at 320 CSS px, and in a run at 360 CSS px in `en`
 - **WHEN** the lesson page and the preview page are shown
-- **THEN** the head row reads «Переименовать», «Посмотреть» and «Выбрать», the link is named «Посмотреть: Приветствия», and the back link and the phone back button read «Назад: Приветствия»
+- **THEN** the head row reads «Переименовать», «Посмотреть», «Выбрать» and «Импорт из файла» (web-import R1), the link is named «Посмотреть: Приветствия», and the back link and the phone back button read «Назад: Приветствия»
 - **AND** at 360 and 320 CSS px in both languages all labels are shown and the row wraps rather than clipping or truncating a label, the page has no horizontal scroll, and no control overlaps another
 
 #### Scenario: web-content-items/R21-S11 The loaded lesson title replaces an old title from the router state

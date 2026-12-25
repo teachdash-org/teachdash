@@ -56,27 +56,36 @@ Errors, each in a `tabIndex={-1}` wrapper above the zone that gets focus:
 | Client size, or 413 (`limitBytes`, else the loaded `maxBytes`; also a bare 413) | `errors.tooLarge` | no |
 | 409 | read `/limits` again, the control staying busy: `usedImports >= maxImports` gives `errors.quotaCount`, else `errors.quotaBytes`; a failed read gives `errors.quotaAllowed` (the 409's `limitBytes`, the loaded `maxImports`) | no |
 | No status (network) | `errors.network` | yes |
-| Anything else | `errors.generic` | yes |
+| Anything else, an unreadable 201 included | `errors.generic` | yes |
 
-`ApiError` drops `maxImports`; nothing needs it, so `client.ts` is unchanged. The limits are also read again after a success and after a delete; a failed re-read keeps the last values.
+`ApiError` drops `maxImports`; nothing needs it, so `client.ts` is unchanged. The limits are also read again after a success and after a delete; a failed re-read keeps the last values. After "Cancel", a network error or an "anything else" failure the server may have stored the file, so the list (`reload`, the same view) and the limits are read again, and no text claims that it was not stored.
+
+On success "Choose file" takes focus only if focus is in the upload part or on `<body>`, the guard `MediaUpload` has.
 
 ### The list
 
-`useVocabularyList` gets an optional third argument `{found: (total) => string, focusTarget: RefObject<HTMLElement | null>}`: the announcement of a response that is not a page of several, and the element that takes focus where the search field did. Without it nothing changes, so its existing tests stay. The page uses `reload`, `reloadFirstPage` (after an upload), `drop` and `goToPage`, which already keep other query parameters. Rejected: a second paged-list hook, which would duplicate the stale-answer and pager-focus rules.
+`useVocabularyList` gets an optional third argument `{found: (total) => string, focusTarget: () => HTMLElement | null}`: the announcement of a response that is not a page of several, and the element that takes focus where the search field did. Without it nothing changes, so its existing tests stay. `reload` returns the promise of its load, for polling; its existing callers ignore it. The page uses `reload`, `reloadFirstPage` (after an upload), `drop` and `goToPage`, which already keep other query parameters. Rejected: a second paged-list hook, which would duplicate the stale-answer and pager-focus rules.
+
+The page's `focusTarget` gives "Choose file", or the h1 when "Choose file" is absent (limits loading or failed) or disabled (an upload). Every use of "Choose file" as a focus target goes through it: after a delete, after "Try again" and when the pager vanishes. `PageHeader` gets an optional `titleRef` for its h1, which already has `tabIndex={-1}`.
+
+As the design rules for a data table say, a pager stands above and below the table (the hook has the refs for both); no count stands beside the h1.
 
 The table is the `DataTable` shape `primary-secondary-secondary-fit`, as the Students table: the date link with the contents line under it (primary), the status badge, the expiry, "Delete". No new preset. Delete is `DeleteDialog` of `LessonDialogs.tsx` as it is; a 404 (`onGone`) drops the row and shows the banner.
 
-Dates: upload date and time in the browser's zone (`Intl.DateTimeFormat`, `dateStyle: 'medium'`, `timeStyle: 'short'`), expiry with `formatLongDate`.
+Dates: upload date and time in the browser's zone (`Intl.DateTimeFormat`, `dateStyle: 'medium'`, `timeStyle: 'medium'`, so two files of one minute differ; the same in `actionFor` and `statusChanged`), expiry with `formatLongDate`.
 
 ### Polling
 
-A small hook used by both pages: while its caller says "follow", it calls the read 3 s after each answer (a `setTimeout` chain, one request at a time), stops the timer while `document.hidden`, reads at once when the tab is visible again, and clears on unmount (the viewer also aborts its request). The list follows while a shown row is processing and there is no load error; the viewer while the import is processing. Status changes are announced by a `LiveStatus`, unchanged answers are not.
+A small hook used by both pages: while its caller says "follow", it calls the read 3 s after each answer (a `setTimeout` chain on the read's promise, one request at a time: the list passes `reload`, the viewer its own `getImport`), stops the timer while `document.hidden`, reads at once when the tab is visible again unless a read is still running, and clears on unmount (the viewer also aborts its request). The list follows while a shown row is processing and there is no load error; the viewer while the import is processing. Status changes are announced by a `LiveStatus`, unchanged answers are not.
 
 ### The viewer
 
 - `n` is read with `PAGE_PATTERN` of `ui/listQuery.ts`. Once a ready import is known, a value that is not a page is removed by replace. A page change writes `n` (removed for 1) with replace.
 - Left and Right are handled by a key handler on the viewer's own element (thumbnails, pager, image), ignored with a modifier.
-- `ui/PageImage`: a wrapper exactly the size of the drawn image around one `<img>`, with a loading and a failed state (retry remounts the `<img>`) and a `children` slot. `ui/PageThumbnails`: the list of thumbnail buttons. `ui/PageViewer`: the layout (pages import no CSS). Not `ImageFrame`, whose 4:3 frame has no place for an overlay.
+- `Pager` does not move focus itself: the page hands focus from a pager button that became disabled to the other one, after a press and after an arrow key.
+- The toolbar row above the image exists also for a one-page import and renders nothing while it has no control.
+- From 64rem the thumbnail column is `position: sticky`, at most as high as the visible area, and scrolls on its own; the document still scrolls for the image. In both layouts a change of the current page (and the first render) scrolls the current thumbnail into view inside its strip by setting the strip's own scroll offset, so the document does not move.
+- `ui/PageImage`: a wrapper exactly the size of the drawn image around one `<img>`, with a loading and a failed state and a `children` slot. Its "Try again" calls the page, which reads the import again first: 404 gives "not available", a lost session goes to login, otherwise the `<img>` is remounted. `ui/PageThumbnails`: the list of thumbnail buttons; a thumbnail that fails to load shows its page number. `ui/PageViewer`: the layout (pages import no CSS). Not `ImageFrame`, whose 4:3 frame has no place for an overlay.
 
 ### The query parameters
 
@@ -99,9 +108,9 @@ For #502, #503 and #594:
 - **Page image box** (`ui/PageImage`): the wrapper is `position: relative` and exactly the size of the drawn image, with no padding or border between them (the edge is an outline); `children` is the slot for an overlay, positioned in fractions of the box.
 - **Stored pixel size**: the `{n, width, height}` of `pages[]` is passed to it; rectangle fractions and the 32 px check use these, not the displayed size.
 - **`image-orientation: none`** on every page image, so rectangles refer to the stored pixels.
-- **Toolbar row** above the image, holding the pager, with room for a mode button.
+- **Toolbar row** above the image, holding the pager, with room for a mode button; a place also for a one-page import.
 - **A column for an editor from 50rem**: `ui/PageViewer` sizes the image by its own column (`max-width: 100%`), never by the window, so #502 can add a column beside it from 50rem.
-- **`ui/PageThumbnails`** is its own component, a list with a slot per page for checkboxes and "drafted" marks (#503).
+- **`ui/PageThumbnails`** is its own component, scrolling itself and keeping the current page visible, a list with a slot per page for checkboxes and "drafted" marks (#503).
 - **Arrow keys** are bound to the viewer region, not to `document`, so a region mode can take them.
 - **The `n` query** selects the page, so a link can open a given page.
 - **`courseId` and `lessonId`** are kept on every link and URL write.
@@ -117,17 +126,17 @@ Vitest proves what jsdom can; Playwright only what needs a real browser. e2e run
 | web-import/R1-S6 | Vitest, `api/imports.test.ts` (fake image engine) |
 | web-import/R1-S19 | Vitest, `pages/ImportPage.test.tsx` |
 | web-import/R1-S20 | e2e, `e2e/imports.spec.ts`, real backend, no mock |
-| web-import/R1-S21 | e2e, the same file; `POST /api/teacher/imports` mocked |
 | web-import/R2-S1 to R2-S9 | Vitest, `pages/ImportsPage.test.tsx` (fake timers for S8, S9) |
 | web-import/R2-S10 | e2e; limits and list mocked |
-| web-import/R3-S1 to R3-S13 | Vitest, `pages/ImportPage.test.tsx` |
-| web-import/R3-S14 | e2e; import read and page images mocked (more than one page and `failed` cannot exist before #548) |
+| web-import/R3-S1 to R3-S13 | Vitest, `pages/ImportPage.test.tsx`; jsdom applies no CSS module, so R3-S1's `image-orientation: none` and no upscaling are read from the module CSS as text, as `ui/Button.test.tsx` does |
+| web-import/R3-S14 | e2e, `e2e/imports.spec.ts`; import read and page images mocked (more than one page and `failed` cannot exist before #548) |
 | web-content-items/R1-S27 | its existing tests (`ruPages.test.tsx`, `e2e/russianFit.spec.ts`), changed only where they walk past "Select" |
-| web-content-items/R14-S1, R14-S9, R21-S3 | their existing Vitest and e2e tests, extended |
+| web-content-items/R14-S1, R14-S9, R21-S2, R21-S3, R21-S10 | their existing Vitest and e2e tests, extended |
 | web-content-structure/R9-S15, R20-S24 | their existing e2e tests, extended |
+| web-homework/R1-S2 | its existing test in `pages/LessonPage.test.tsx`, extended |
 | web-homework/R1-S13 | its existing e2e test, extended |
 
-The e2e drop is a `DragEvent` with a `DataTransfer`; the paste is an `Event` with a defined `clipboardData`, since WebKit does not take it from the constructor. Real clipboard and drag gestures are live-check items. The rotated JPEG of R1-S20 is drawn on a canvas in the page and given an Exif block, as `e2e/mediaPrepare.spec.ts` does.
+Drop and paste are proven in Vitest (R1-S10, R1-S11, R1-S15); real clipboard and drag gestures are live-check items. The rotated JPEG of R1-S20 is drawn on a canvas in the page and given an Exif block, as `e2e/mediaPrepare.spec.ts` does.
 
 ## Changed existing tests
 
@@ -138,6 +147,8 @@ Each checks as much as before, plus the new link.
 | `pages/LessonPage.test.tsx` | [web-content-items/R21-S1] | the head row's list gains "Import from a file" |
 | `pages/LessonPage.test.tsx` | [web-content-items/R21-S2] | the head row's text `RenamePreviewSelect` gains the new label |
 | `pages/LessonPage.test.tsx` | [web-content-items/R21-S3] | the new link stands between "Select" and the first skip link |
+| `pages/LessonPage.test.tsx` | [web-content-items/R21-S10], [web-homework/R1-S2] | the head row's Russian labels and the labels hidden in select mode gain the new one |
+| `e2e/lessonPreview.spec.ts` | [web-content-items/R21-S2], [web-content-items/R21-S10] | the head row holds the new link too |
 | `e2e/lessonPreview.spec.ts` | [web-content-items/R21-S3] | Tab and Shift+Tab pass the new link |
 | `e2e/items.spec.ts`, `e2e/itemDraft.spec.ts` | [web-content-items/R14-S1], [web-content-items/R14-S9] | Tab passes the new link after "Select" |
 | `e2e/partsPhone.spec.ts` | [web-content-structure/R9-S15] | the new stop in the Russian order |
@@ -175,14 +186,15 @@ The change ships with no rail item current on the import screens. Should the eng
 ```
 Imports list, 1280                              360
 Back to the lesson                              [<] Lesson
-Import from a file   3                              Import from a file
-(error banner)                                  3
+Import from a file                                  Import from a file
+(error banner)
 + - - - - - - - - - - - - - - - - - +           + - - - - - - - - +
   [Choose file]                                  [Choose file]
   Drop a file here or paste a screenshot         Drop a file here or ...
 + - - - - - - - - - - - - - - - - - +           + - - - - - - - - +
 page.jpg  2 MB  [=====     ] 50%  Cancel        formats, usage, retention
-formats, usage, retention                       date (link)      [Ready]
+formats, usage, retention                       [<] Page 1 of 2 [>]
+              [<] Page 1 of 2 [>]               date (link)      [Ready]
 Uploaded            Status   Expires   Delete   Image, 1 page    Deleted on ...
 date (link)         [Ready]  Deleted.. Delete   [Delete]
 Image, 1 page                                   [<] Page 1 of 2 [>]
@@ -195,7 +207,7 @@ Imported file   Deleted on ...                      Imported file
 | thumb 1|  +------------------------+          [<] Page 1 of 3 [>]
 | thumb 2|  |        page image      |          +----------------+
 | thumb 3|  +------------------------+          |   page image   |
-+--------+                                      +----------------+
++--------+ (sticky, scrolls alone)              +----------------+
 ```
 
 ### States per screen
@@ -236,8 +248,8 @@ One new block `imports.*` in `en.json` and `ru.json`, nothing reordered. In `ru`
 | `errors.quotaBytes` | No space left: {{used}} of {{quota}} used. Delete files you no longer need. | Нет места: занято {{used}} из {{quota}}. Удалите ненужные файлы. |
 | `errors.quotaCount` (plural) | You already have {{count}} of {{max}} files. Delete files you no longer need. | У вас уже {{count}} из {{max}} файлов. Удалите ненужные файлы. |
 | `errors.quotaAllowed` (plural) | No space left. The limit is {{quota}} and {{count}} files. Delete files you no longer need. | Нет места. Лимит: {{quota}}, файлов: {{count}}. Удалите ненужные файлы. |
-| `errors.network` | The connection was lost. The file was not uploaded. | Соединение потеряно. Файл не загружен. |
-| `errors.generic` | The file could not be uploaded. Try again. | Не удалось загрузить файл. Попробуйте ещё раз. |
+| `errors.network` | The connection was lost. Check the list before you try again. | Соединение потеряно. Прежде чем повторить, проверьте список. |
+| `errors.generic` | The upload may not have finished. Check the list before you try again. | Загрузка могла не завершиться. Прежде чем повторить, проверьте список. |
 | `list.label` | Imported files | Загруженные файлы |
 | `list.uploaded` / `status` / `expiry` / `actions` | Uploaded / Status / Expires / Actions | Загружен / Статус / Срок хранения / Действия |
 | `list.empty` | No imported files yet. Add one with Choose file above. | Файлов пока нет. Добавьте файл кнопкой «Выбрать файл» выше. |
@@ -266,26 +278,26 @@ One new block `imports.*` in `en.json` and `ru.json`, nothing reordered. In `ru`
 | `failure.IMPORT_QUOTA_EXCEEDED` | There is not enough space for the pages. Delete other files and upload again. | Для страниц не хватает места. Удалите другие файлы и загрузите снова. |
 | `failure.unknown` | The file could not be processed. Upload it again. | Не удалось обработать файл. Загрузите его снова. |
 
-Reused: `ui.tryAgain`, `ui.loading`, `adminTeachers.pager.*`, the lesson page's discard dialog.
+Reused: `ui.tryAgain`, `ui.loading`, `adminTeachers.pager.*`, the lesson page's discard dialog. `list.found` is only the announcement of the list, not a count in the header.
 
 ### A11y
 
-- Tab order, list: back, "Choose file" ("Cancel"), rows (date link, "Delete"), pager. Viewer: back, thumbnails, pager, image area (`tabindex="0"`, `role="group"`, named "Page n of m"). The order follows the visual order at both widths.
+- Tab order, list: back, "Choose file" ("Cancel"), top pager, rows (date link, "Delete"), bottom pager. Viewer: back, thumbnails, pager, image area (`tabindex="0"`, `role="group"`, named "Page n of m"). The order follows the visual order at both widths.
 - Announcements: upload start and end by `LiveStatus` and `StatusMessage`, no per-percent speech; a page change "Page n of m"; processing only start, ready and failure; errors `role="alert"`.
 - `<progress>` named "Upload progress: {name}"; "Delete" has `aria-label` "Delete: file of {date, time}"; the page image's `alt` is "Page n of m"; thumbnails are buttons named "Page n" with `alt=""`.
-- Focus: "Cancel" while uploading when the upload started from the control, "Choose file" after cancel or success; the alert's wrapper after an error; after a delete the next row's link, else the previous, else "Choose file", else the h1; a page change keeps focus, a disabled pager button hands it to the other one.
+- Focus: "Cancel" while uploading when the upload started from the control, "Choose file" after cancel, and after success only if focus is in the upload part or on `<body>`; the alert's wrapper after an error; after a delete the next row's link, else the previous, else "Choose file"; a page change keeps focus, a pager button disabled by a press or an arrow key hands it to the other one. The h1 replaces "Choose file" wherever it is absent or disabled.
 - Keys: Left and Right in the viewer only.
 
 ### Components and tokens
 
-Reused: `Page layout="full"`, `PageHeader`, `BackLink`, `TitleBar` back, `Button`, `ButtonRow`, `ButtonLink`, `DataTable`, `Pager`, `StatusBadge` (ready success `right`, processing neutral `clock`, failed danger `wrong`), `StatusMessage`, `LiveStatus`, `ErrorWithRetry`, `ProgressBar`, `DeleteDialog`, `TextLink`, `Text`. New: `ui/ImportUpload`, `ui/PageImage`, `ui/PageThumbnails`, `ui/PageViewer`. New tokens: none. Used in the new CSS: `--thumbnail-width`, `--content-width`, `--list-width`, `--space-*`, `--color-*`, `--radius`, `--border-width(-strong)`, `--selection-bar-width`, `--control-height`.
+Reused: `Page layout="full"`, `PageHeader` (with the new `titleRef`), `BackLink`, `TitleBar` back, `Button`, `ButtonRow`, `ButtonLink`, `DataTable`, `Pager`, `StatusBadge` (ready success `right`, processing neutral `clock`, failed danger `wrong`), `StatusMessage`, `LiveStatus`, `ErrorWithRetry`, `ProgressBar`, `DeleteDialog`, `TextLink`, `Text`. New: `ui/ImportUpload`, `ui/PageImage`, `ui/PageThumbnails`, `ui/PageViewer`. New tokens: none. Used in the new CSS: `--thumbnail-width`, `--content-width`, `--list-width`, `--space-*`, `--color-*`, `--radius`, `--border-width(-strong)`, `--selection-bar-width`, `--control-height`.
 
 ### Visual plan
 
 **Imports list** (layout `full`, density as the Students page)
 
 - Hierarchy: 1 the h1 and the upload zone with the primary "Choose file"; 2 the list; 3 muted formats, size limit, usage and retention.
-- Order: back link, header, error banner, zone, file row with progress, status lines, notes, list, pager.
+- Order: back link, header, error banner, zone, file row with progress, status lines, notes, top pager, list, bottom pager.
 - Zone: the dashed box of `MediaUpload`, at most `--content-width`; drag over: accent border and `--color-accent-subtle`.
 - Error retry buttons are secondary, so "Choose file" stays the one primary.
 - 360: title bar; zone buttons wrap; rows are `DataTable` blocks (date and contents with the badge and expiry, then "Delete"); no horizontal scroll.
@@ -293,8 +305,9 @@ Reused: `Page layout="full"`, `PageHeader`, `BackLink`, `TitleBar` back, `Button
 **Viewer**
 
 - Hierarchy: 1 the page image on `--color-surface` with a `--color-divider` edge outside the image box; 2 the pager; 3 thumbnails and the muted expiry.
-- From 64rem: grid `--thumbnail-width` | `minmax(0,1fr)`, gap `--space-block`; thumbnails a vertical list; the toolbar row above the image; the image `max-width: 100%`, natural size at most; the document scrolls, no new scroll pane.
+- From 64rem: grid `--thumbnail-width` | `minmax(0,1fr)`, gap `--space-block`; thumbnails a vertical list; the toolbar row above the image; the image `max-width: 100%`, natural size at most; the thumbnail column is sticky, at most as high as the visible area, and scrolls on its own; the document scrolls for the image.
 - 360: thumbnails a horizontal strip that alone scrolls, then the pager, then the image at full width.
+- The current thumbnail is kept visible inside its strip at both widths.
 - Selected thumbnail: `--color-accent-subtle` with the `--selection-bar-width` bar and `aria-current="true"`.
 
 **Lesson head**: a fourth quiet `plus` control "Import from a file"; wraps at 360.
@@ -306,6 +319,7 @@ Reused: `Page layout="full"`, `PageHeader`, `BackLink`, `TitleBar` back, `Button
 - `/teacher/imports`, teacher, en, phone: a photo from the camera roll (HEIC phone); upright after upload, progress and "Cancel" (real device encoding).
 - `/teacher/imports/<id>`, teacher, en, 360 px and 200% zoom: hand-drawn portrait and landscape pages fit, no horizontal scroll, orientation upright.
 - `/teacher/imports/<id>`, teacher, en, keyboard only: Left and Right inside and outside the viewer. Several pages cannot be checked by hand before #548.
+- `/teacher/imports` and `/teacher/imports/<id>`, teacher, ru, 1280 px: zone, error, list, delete dialog and viewer texts wrap cleanly (`ru` is not shot).
 - Lesson page, teacher, ru, 360 and 1280 px: the head wraps cleanly; with unsaved item changes the link asks first.
 
 ### Design rules in play
@@ -342,4 +356,14 @@ Every picture in them is drawn by us.
 4. `imports-viewer-pages`: full screen with a mocked detail of 3 pages, named as mocked (strip and pager cannot exist before #548).
 5. `lesson-head`: crop of the lesson head, before and after (the look changes).
 
-Crops: `upload-progress`, `upload-error`, `upload-dragover` (zone states), `viewer-failed` (mocked banner). Reason: new component states.
+Crops:
+
+- `upload-progress`, `upload-error`, `upload-dragover`: new zone states.
+- `upload-preparing`, `upload-canceled`, `upload-one-file`: new status lines under the zone.
+- `upload-success`: the new success line with "Open".
+- `upload-limits-failed` (mocked): the upload part without its control.
+- `list-status` (mocked, needs #548): the `Processing` and `Failed` badges; shot 2 has `Ready` only.
+- `delete-dialog`: the dialog's new text.
+- `viewer-processing`, `viewer-failed` (mocked, need #548): the two banners.
+- `viewer-not-available`: a new state of the page.
+- `viewer-image-failed` (mocked): the alert in the image's place.

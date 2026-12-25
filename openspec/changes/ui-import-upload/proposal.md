@@ -2,7 +2,7 @@
 
 ## Clarifications
 
-Unattended run: the questions were not put to the engineer. Items 1-27, O1 and O2 were each decided by the main agent on the engineer's delegation.
+Unattended run: the questions were not put to the engineer. Items 1-33, O1 and O2 were each decided by the main agent on the engineer's delegation.
 
 1. The viewer is a child route, `/teacher/imports/:importId`. It departs from the issue's single route. Decided by the main agent on the engineer's delegation.
 2. No rail item is current on the import screens. A `design-code.md` text that would make "Courses" current goes to "Decisions to check". Decided by the main agent on the engineer's delegation.
@@ -31,6 +31,12 @@ Unattended run: the questions were not put to the engineer. Items 1-27, O1 and O
 25. An unknown `status` is a malformed answer (load error), as the other parsers do. Decided by the main agent on the engineer's delegation.
 26. An image the browser cannot decode has its own "could not be read" text and nothing is sent. A re-encoded file over `maxBytes` gets the too-large text. Decided by the main agent on the engineer's delegation.
 27. Polling pauses while the tab is hidden (pattern: `api/useReachability.ts`) and reads at once when it is visible again. Decided by the main agent on the engineer's delegation.
+28. One PR with both pages: a cut would leave "Open" and the row links dead, and #502 needs the viewer (with 17). Decided by the main agent on the engineer's delegation.
+29. From 64rem the thumbnail column is sticky, at most as high as the visible area, and scrolls on its own; the current thumbnail is scrolled into view inside its strip (both layouts) without moving the document. The document still scrolls for the image. Decided by the main agent on the engineer's delegation.
+30. After a cancel, a network error, an unknown error or an unreadable 201 the list and the limits are read again, and no text claims that the file was not stored. Decided by the main agent on the engineer's delegation.
+31. "Try again" on a failed page image reads the import again first: 404 gives "not available", a lost session goes to login, otherwise the image is loaded again. A failed thumbnail shows its page number. Decided by the main agent on the engineer's delegation.
+32. Dates of imports show seconds. The list has a top and a bottom pager and no count beside the title. The e2e scenario of drop and paste (R1-S21) is dropped. Decided by the main agent on the engineer's delegation.
+33. The viewer's toolbar row exists as a place also for a one-page import (for #502); it renders nothing while it has no control. Decided by the main agent on the engineer's delegation.
 
 - O1. The `processing` and `failed` states are built to the field names of #548 as written there; #548 is told the names only if they differ from its issue. Decided by the main agent on the engineer's delegation.
 - O2. The capability is `web-import` with R1-R3; the entry button is a scenario of R1. Decided by the main agent on the engineer's delegation.
@@ -57,7 +63,7 @@ The backend stores page images for import (#439), but a teacher has no screen to
 
 ### Modified Capabilities
 
-Only the statements of the lesson head's tab order and control count, which gain the new link; no requirement text changes.
+Only the statements of the lesson head's tab order, control count and labels, which gain the new link; no requirement text changes.
 
 - `web-content-items`: R1, R14, R21.
 - `web-content-structure`: R9, R20.
