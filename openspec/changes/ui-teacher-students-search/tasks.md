@@ -27,7 +27,7 @@ less than its scenario is a `QUESTION`, not a change.
 
 ## 3. Checks and shots
 
-- [ ] 3.1 Take the final screenshot set of design.md "Shot list" for the visual review (`.agents/zshots.md`)
+- [x] 3.1 Take the final screenshot set of design.md "Shot list" for the visual review (`.agents/zshots.md`)
 - [ ] 3.2 Run `scripts/full-build` once, before the code gate request, and record the result
 - [ ] 3.3 PR-level reviews of the whole diff: `code-gate-reviewer` and `visual-reviewer`; their findings are fixed or recorded
 
