@@ -63,6 +63,7 @@ import {
   type Messages,
 } from './rowMessages'
 import { usePendingFocus } from './usePendingFocus'
+import { usePinnedStudents } from './usePinnedStudents'
 import { useVocabularyList } from './useVocabularyList'
 
 // The outcome of a removal, shown under the header until the next action.
@@ -349,8 +350,6 @@ export function StudentsPage() {
   }>()
   const rowOpenings = useRef(0)
   const correctButton = useRef<HTMLButtonElement>(null)
-  // The students of the latest add, in the order they were added: first in the list.
-  const [pinnedIds, setPinnedIds] = useState<string[]>([])
   const [busyId, setBusyId] = useState<string>()
   // What the running request is: a row's link press, or the "Send again" of a notice (which
   // shows no busy label on the row's button).
@@ -361,6 +360,11 @@ export function StudentsPage() {
   const shownIds = useRef<ReadonlySet<string>>(new Set<string>())
   // The student of a failed link request, kept until the list load that may drop the row lands.
   const failedRow = useRef<string>(undefined)
+  // Counts the searches and page changes: an answer to an earlier view's row stays silent.
+  const views = useRef(0)
+  // The control of a row that last had the focus, and whether a view change awaits its rows.
+  const rowFocus = useRef<HTMLElement>(null)
+  const viewMoved = useRef(false)
   const [refocusId, setRefocusId] = useState<string>()
   const [removing, setRemoving] = useState<{
     student: Student
@@ -397,16 +401,54 @@ export function StudentsPage() {
     }
   }, [])
 
+  // A pinned row that goes with its failed lookup hands the focus it holds to "Add student".
+  const leaveLostRow = useCallback(
+    (id: string) => {
+      const row = removeButtons.get(id)?.closest('tr')
+      if (row?.contains(document.activeElement)) {
+        pendingFocus.set(() => addStudent.current?.focus())
+      }
+    },
+    [removeButtons, pendingFocus],
+  )
+  const {
+    pinnedIds,
+    arrange,
+    pin,
+    unpin,
+    patch,
+    listed: listedPins,
+  } = usePinnedStudents(leaveLostRow)
+
+  // The list requests sent: only the newest one's answer is looked up for pinned students.
+  const reads = useRef(0)
   // Every list request comes with a count request.
   const loadPage = useCallback(
-    (request: { page: number; size: number; q?: string }) => {
+    async (request: { page: number; size: number; q?: string }) => {
       void loadWaiting()
-      return listStudentsPage(request)
+      const read = ++reads.current
+      const result = await listStudentsPage(request)
+      // No rows past page 1, or of a total above 0, is not an answer the list shows.
+      const shownAsRows =
+        result.items.length > 0 || (request.page === 0 && result.total === 0)
+      if (mounted.current && read === reads.current && shownAsRows) {
+        listedPins(result.items)
+      }
+      return result
     },
-    [loadWaiting],
+    [loadWaiting, listedPins],
   )
-  // The hook asks for a callback that keeps its identity across renders.
-  const onViewChange = useCallback(() => {}, [])
+  // A search or a page change ends the pin and drops the row messages. The hook asks for a
+  // callback that keeps its identity across renders.
+  const onViewChange = useCallback(() => {
+    views.current += 1
+    viewMoved.current = true
+    pin([])
+    failedRow.current = undefined
+    setMessages(NO_MESSAGES)
+    setRemoval(undefined)
+    setRefocusId(undefined)
+  }, [pin])
   const {
     items,
     total: matching,
@@ -462,6 +504,29 @@ export function StudentsPage() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only a list answer counts
   }, [items, loadError])
+
+  useEffect(() => {
+    const onFocus = (event: FocusEvent) => {
+      const target = event.target as HTMLElement
+      rowFocus.current =
+        target.closest('tr') && listArea.current?.contains(target)
+          ? target
+          : null
+    }
+    document.addEventListener('focusin', onFocus)
+    return () => document.removeEventListener('focusin', onFocus)
+  }, [listArea])
+
+  // The rows of a new view took the focused row control away (browser Back): the search field
+  // gets the focus.
+  useLayoutEffect(() => {
+    if (!viewMoved.current || stale) return
+    viewMoved.current = false
+    const held = rowFocus.current
+    if (held && !held.isConnected && focusUnmoved(null)) {
+      searchField.current?.focus()
+    }
+  }, [items, loadError, stale, searchField])
 
   // The toggle was disabled while the panel loaded, which took focus away: give it back,
   // unless the panel moved focus to one of its own controls.
@@ -525,6 +590,7 @@ export function StudentsPage() {
     setBusyAction('link')
     clearForPress(student.id)
     setRefocusId(undefined)
+    const view = views.current
     // A refused request changed nothing: the list stays as it is.
     let refused = false
     let failed = false
@@ -544,7 +610,7 @@ export function StudentsPage() {
     } catch (failure) {
       failed = true
       refused = isForbidden(failure)
-      if (mounted.current) {
+      if (mounted.current && view === views.current) {
         const message = {
           text: errorMessage(failure, t),
           seq: ++messageSeq.current,
@@ -562,7 +628,12 @@ export function StudentsPage() {
       if (mounted.current) {
         setBusyId(undefined)
         setBusyAction(undefined)
-        if (failed && !shownIds.current.has(student.id)) {
+        if (view !== views.current) {
+          // Another view now: its rows take no focus. Focus that is nowhere gets the field.
+          if (focusUnmoved(null)) {
+            searchField.current?.focus()
+          }
+        } else if (failed && !shownIds.current.has(student.id)) {
           // Her row left while the request ran: nothing to return to.
           if (focusUnmoved(issuer)) {
             addStudent.current?.focus()
@@ -687,6 +758,7 @@ export function StudentsPage() {
       const answer = await correctStudentEmail(target.id, email)
       if (mounted.current) {
         update(target.id, { email })
+        patch(target.id, { email })
         setCorrecting(undefined)
         const base = { id: target.id, name: target.name, issuer: target.issuer }
         if ('link' in answer) {
@@ -746,7 +818,7 @@ export function StudentsPage() {
     } else {
       place(undefined)
     }
-    setPinnedIds([added.id])
+    pin([added.id])
     setAdding(undefined)
     clearMessages()
     void reload()
@@ -759,7 +831,7 @@ export function StudentsPage() {
       return
     }
     if (created.length > 0) {
-      setPinnedIds(created)
+      pin(created)
       clearMessages()
     }
     void reload()
@@ -798,7 +870,7 @@ export function StudentsPage() {
     if (shownRef.current?.id === student.id) {
       place(undefined)
     }
-    setPinnedIds((ids) => ids.filter((id) => id !== student.id))
+    unpin(student.id)
     setRemoval(
       alreadyGone ? { kind: 'gone' } : { kind: 'removed', name: student.name },
     )
@@ -815,13 +887,7 @@ export function StudentsPage() {
     }
   }
 
-  // The new students' rows go first until the page is reloaded.
-  const shown = items
-    ? [
-        ...pinnedIds.flatMap((id) => items.filter((item) => item.id === id)),
-        ...items.filter((item) => !pinnedIds.includes(item.id)),
-      ]
-    : undefined
+  const shown = items ? arrange(items) : undefined
   // The stored name wins over the entered one for an account that already existed.
   const linkStudent = shown?.find((item) => item.id === shownLink?.id)
   // The new notice's "Wrong address?" takes the focus of the dialog that made it, once, when it

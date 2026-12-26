@@ -195,6 +195,11 @@ test('[web-teacher-students/R2-S1] After adding, focus is on Add student and Tab
   // macOS WebKit needs Option+Tab to visit all controls (same as focusRing.spec.ts:32-34).
   const isMacWebKit = browserName === 'webkit' && process.platform === 'darwin'
   const tab = isMacWebKit ? 'Alt+Tab' : 'Tab'
+  // The search field (R11) stands before the rows.
+  await page.keyboard.press(tab)
+  await expect(
+    page.getByRole('searchbox', { name: en.students.search.label }),
+  ).toBeFocused()
   await page.keyboard.press(tab)
   await expect(
     page.getByRole('link', {
@@ -860,7 +865,11 @@ test('[web-teacher-students/R6-S2] After adding in mail mode the notice is in th
   )
   const isMacWebKit = browserName === 'webkit' && process.platform === 'darwin'
   const tab = isMacWebKit ? 'Alt+Tab' : 'Tab'
-  // The "Dictionary" link is the row's first stop (R7).
+  // The search field (R11), then the row's first stop, the "Dictionary" link (R7).
+  await page.keyboard.press(tab)
+  await expect(
+    page.getByRole('searchbox', { name: en.students.search.label }),
+  ).toBeFocused()
   await page.keyboard.press(tab)
   await expect(
     page.getByRole('link', {
@@ -1454,6 +1463,7 @@ test('[web-teacher-students/R7-S3] The Dictionary link comes first among the row
     fill(en.students.remove.actionFor, name),
   ]
   const stops = [
+    en.students.search.label,
     ...actions('Zoe Young'),
     fill(en.issuedLink.label, 'Zoe Young'),
     en.issuedLink.copy,
@@ -2737,5 +2747,95 @@ for (const [code, copy] of [
     )
     await expect(follow.locator('input[readonly]')).toBeVisible()
     await expectRowMessagesFit(page, 1)
+  })
+}
+
+for (const code of ['en', 'ru'] as const) {
+  test(`[web-teacher-students/R11-S14] Search and pager fit a 360 px screen (${code})`, async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    const copy = code === 'ru' ? ru : en
+    await createTeacherAndLoginInUi(page, playwright, baseURL, 'Tina')
+    const all = Array.from({ length: 45 }, (_, index) => ({
+      id: `p${index}`,
+      name: `Student Number ${index + 1}`,
+      email: `student${index + 1}@example.com`,
+      timeZone: 'Europe/Berlin',
+      active: true,
+      nativeLanguage: 'en',
+    }))
+    await page.route('**/api/teacher/students?*', (route) => {
+      const params = new URL(route.request().url()).searchParams
+      const items = params.has('q') ? [] : all.slice(0, 20)
+      return route.fulfill({
+        json: { items, total: params.has('q') ? 0 : all.length },
+      })
+    })
+    if (code === 'ru') {
+      await page.goto('/teacher/students')
+      await chooseLanguage(page, 'ru')
+    }
+    await page.setViewportSize({ width: 360, height: 800 })
+    await page.goto('/teacher/students')
+    await expect(
+      page.getByRole('table', { name: copy.students.table }),
+    ).toBeVisible()
+
+    // the label sits above a full-width field
+    const field = page.getByRole('searchbox', {
+      name: copy.students.search.label,
+    })
+    const fieldBox = await stableBox(field)
+    const labelBox = await stableBox(
+      page.getByText(copy.students.search.label, { exact: true }),
+    )
+    expect(labelBox.y + labelBox.height).toBeLessThanOrEqual(fieldBox.y + 0.5)
+
+    // each pager is a row as wide as the field: Previous, the text centred, Next
+    const pagers = page.getByRole('navigation', {
+      name: copy.adminTeachers.pager.label,
+    })
+    await expect(pagers).toHaveCount(2)
+    for (const pager of await pagers.all()) {
+      const row = await stableBox(pager)
+      const previous = await stableBox(
+        pager.getByRole('button', {
+          name: copy.adminTeachers.pager.previous,
+        }),
+      )
+      const next = await stableBox(
+        pager.getByRole('button', { name: copy.adminTeachers.pager.next }),
+      )
+      const text = await stableBox(
+        pager.getByText(
+          copy.adminTeachers.pager.page
+            .replace('{{page}}', '1')
+            .replace('{{pages}}', '3'),
+        ),
+      )
+      expect(Math.abs(row.width - fieldBox.width)).toBeLessThanOrEqual(1)
+      expect(Math.abs(previous.x - row.x)).toBeLessThanOrEqual(1)
+      expect(
+        Math.abs(next.x + next.width - (row.x + row.width)),
+      ).toBeLessThanOrEqual(1)
+      expect(
+        Math.abs(text.x + text.width / 2 - (row.x + row.width / 2)),
+      ).toBeLessThanOrEqual(1)
+      for (const button of [previous, next]) {
+        expect(button.height).toBeGreaterThanOrEqual(fieldBox.height - 0.5)
+      }
+    }
+    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0)
+
+    // and a 200-character search with no result
+    await field.fill('a'.repeat(200))
+    await field.press('Enter')
+    await expect(page.getByText(copy.students.search.noMatch)).toBeVisible()
+    await expect(
+      page.getByRole('button', { name: copy.students.search.clear }),
+    ).toBeVisible()
+    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0)
   })
 }

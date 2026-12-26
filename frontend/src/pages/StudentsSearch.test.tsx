@@ -1173,3 +1173,1085 @@ test('[web-teacher-students/R11-S31] Homework counts under a search', async () =
   expect(screen.queryByText(total)).toBeNull()
   expect(screen.queryByText(en.students.waiting.loadFailed)).toBeNull()
 })
+
+// ---- Tab order, the pin, removal and late row answers (R11-S15, S21 to S30, S32, S33) ----
+
+const NEW_LINK = 'https://x.test/set#token=zoe'
+
+const zoe = (over: Record<string, unknown> = {}) =>
+  student({
+    id: '999',
+    name: 'Zoe Young',
+    email: 'zoe@example.com',
+    hasPassword: false,
+    ...over,
+  })
+
+const addButton = () =>
+  screen.getByRole<HTMLButtonElement>('button', { name: en.students.add })
+
+const named = (label: string, name: string) => label.replace('{{name}}', name)
+
+// A button of a row, by its accessible name.
+const rowButton = (label: string, name: string) =>
+  screen.getByRole<HTMLButtonElement>('button', { name: named(label, name) })
+
+const invite = (name = 'Zoe Young') =>
+  rowButton(en.students.resendInvite.aria, name)
+
+const dictionary = (name: string) =>
+  screen.getByRole<HTMLAnchorElement>('link', {
+    name: named(en.students.dictionary.aria, name),
+  })
+
+// The name of the person each table row is about, follow rows left out.
+const rowNames = () =>
+  Array.from(document.querySelectorAll('tbody > tr'))
+    .filter((row) => row.querySelector('a[href$="/vocabulary"]'))
+    .map(
+      (row) =>
+        row.textContent?.match(
+          /Student \d\d|Zoe Young|Yan Young|Bulk (?:One|Two|Three)/,
+        )?.[0],
+    )
+    .filter((name) => name !== undefined)
+
+const rowOf = (name: string) =>
+  dictionary(name).closest('tr') as HTMLTableRowElement
+
+const justAdded = (name: string) =>
+  within(rowOf(name)).queryByText(en.students.justAdded)
+
+const linkField = (name = 'Zoe Young') =>
+  screen.getByLabelText<HTMLInputElement>(named(en.issuedLink.label, name))
+
+const ADD = 'POST teacher/students'
+const LANGUAGES = 'GET languages'
+const languages = () => json([{ code: 'en', content: false }])
+
+async function add(name = 'Zoe Young', email = 'zoe@example.com') {
+  fireEvent.click(addButton())
+  const dialog = within(await screen.findByRole('dialog'))
+  fireEvent.change(dialog.getByLabelText(en.students.create.name), {
+    target: { value: name },
+  })
+  fireEvent.change(dialog.getByLabelText(en.students.create.email), {
+    target: { value: email },
+  })
+  await dialog.findByRole('option', { name: 'English' })
+  fireEvent.change(dialog.getByLabelText(en.students.create.nativeLanguage), {
+    target: { value: 'en' },
+  })
+  fireEvent.click(
+    dialog.getByRole('button', { name: en.students.create.submit }),
+  )
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+}
+
+async function remove(name: string) {
+  fireEvent.click(rowButton(en.students.remove.actionFor, name))
+  fireEvent.click(
+    within(await screen.findByRole('dialog')).getByRole('button', {
+      name: en.students.remove.confirm,
+    }),
+  )
+}
+
+async function changeAddress(opener: HTMLElement, address: string) {
+  fireEvent.click(opener)
+  const dialog = within(await screen.findByRole('dialog'))
+  fireEvent.change(dialog.getByLabelText(en.emailCorrect.field), {
+    target: { value: address },
+  })
+  fireEvent.click(dialog.getByRole('button', { name: en.emailCorrect.save }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+}
+
+const notice = (email: string) =>
+  screen.getByText(
+    (_, element) =>
+      element?.textContent === en.mailedLink.text.replace('{{email}}', email) &&
+      element.children.length === 0,
+  )
+
+const noContent = () => new Response(null, { status: 204 })
+
+// The students the backend holds; the list pages and filters them.
+function world(
+  all: Student[],
+  others: Record<string, Handler> = {},
+  list?: (answer: ListHandler) => ListHandler,
+) {
+  const state = { all }
+  const answer: ListHandler = (params) => searchable(state.all)(params)
+  backend(list ? list(answer) : answer, {
+    [LANGUAGES]: languages,
+    ...others,
+  })
+  return state
+}
+
+// Adds Zoe on page 2 of 45: she sorts last, so the shown page does not list her. `lookups`
+// answers the reads of her, one per call, the last one for the rest.
+async function openWithPinnedZoe({
+  lookups = [() => json(zoe())],
+  others = {},
+  list,
+  entries = ['/teacher/students?page=2'],
+  index,
+  mode = 'link',
+}: {
+  lookups?: Handler[]
+  others?: Record<string, Handler>
+  list?: (answer: ListHandler) => ListHandler
+  entries?: string[]
+  index?: number
+  mode?: 'link' | 'mail'
+} = {}) {
+  let reads = 0
+  const state = world(
+    people(45),
+    {
+      [ADD]: () => {
+        state.all = [...state.all, zoe()]
+        return json(
+          mode === 'link'
+            ? { id: '999', setPasswordLink: NEW_LINK }
+            : { id: '999', mailedTo: 'zoe@example.com' },
+          201,
+        )
+      },
+      'GET teacher/students/999': () =>
+        lookups[Math.min(reads++, lookups.length - 1)](),
+      ...others,
+    },
+    list,
+  )
+  openAt(entries, index)
+  await screen.findByRole('table')
+  await add()
+  return state
+}
+
+const lookupsSent = () => requests('teacher/students/999').length
+
+test('[web-teacher-students/R11-S15] Tab order with the field and the pagers', async () => {
+  // given 45 students on page 2, focus on "Add student"
+  world(people(45))
+  openAt(['/teacher/students?page=2'])
+  await screen.findByText('Student 21')
+  const stops = () =>
+    Array.from(
+      document.querySelectorAll<HTMLElement>(
+        'main a[href], main input, main button:not(:disabled)',
+      ),
+    )
+  const after = () => stops().slice(stops().indexOf(addButton()) + 1)
+
+  // then the field, the top pager, the rows and the bottom pager come in this order
+  const rows = stops().filter((stop) => stop.closest('tbody'))
+  expect(rows.length).toBeGreaterThan(20)
+  expect(after()).toEqual([
+    searchBox(),
+    pagerButton(0, 'previous'),
+    pagerButton(0, 'next'),
+    ...rows,
+    pagerButton(1, 'previous'),
+    pagerButton(1, 'next'),
+  ])
+  for (const stop of after()) {
+    expect(stop.tabIndex).toBe(0)
+  }
+
+  // and a disabled pager button is no stop
+  cleanup()
+  openAt()
+  await screen.findByText('Student 01')
+  expect(pagerButton(0, 'previous').disabled).toBe(true)
+  expect(after()[1]).toBe(pagerButton(0, 'next'))
+
+  // and with one page there are no pager stops
+  cleanup()
+  world(people(3))
+  openAt()
+  await screen.findByText('Student 01')
+  expect(after()).toEqual([
+    searchBox(),
+    ...stops().filter((stop) => stop.closest('tbody')),
+  ])
+})
+
+test('[web-teacher-students/R11-S21] A new student who is not on the page is shown first', async () => {
+  // given 45 students on page 2, with the lookup held
+  const gate = held()
+  await openWithPinnedZoe({
+    lookups: [() => gate.promise.then(() => json(zoe()))],
+  })
+
+  // when the list answers
+  await waitFor(() => expect(lookupsSent()).toBe(1))
+
+  // then the page's rows are shown and the link box is above the list
+  expect(rowNames()).toHaveLength(20)
+  expect(rowNames()[0]).toBe('Student 21')
+  expect(linkField().value).toBe(NEW_LINK)
+  expect(linkField().closest('table')).toBeNull()
+
+  // and when the lookup answers, her row is first and the box follows it
+  await act(async () => gate.release())
+  await screen.findByRole('link', {
+    name: named(en.students.dictionary.aria, 'Zoe Young'),
+  })
+  expect(rowNames()[0]).toBe('Zoe Young')
+  expect(rowNames()).toHaveLength(21)
+  expect(justAdded('Zoe Young')).toBeTruthy()
+  expect(linkField().closest('tr')!.previousElementSibling).toBe(
+    rowOf('Zoe Young'),
+  )
+  expect(lookupsSent()).toBe(1)
+  expect(here()).toBe('/teacher/students?page=2|POP')
+  expect(searchBox().value).toBe('')
+  expect(count()).toBe('46')
+})
+
+test('[web-teacher-students/R11-S22] A bulk add looks up only the missing students', async () => {
+  // given a page of 20; the reload will list only the second of three new students
+  const made = (id: string, name: string) =>
+    student({ id, name, hasPassword: false })
+  const state = world(people(25), {
+    'POST teacher/students/bulk': () => {
+      state.all = [
+        ...state.all.slice(0, 19),
+        made('902', 'Bulk Two'),
+        ...state.all.slice(19),
+      ]
+      return json({
+        results: ['901', '902', '903'].map((id, index) => ({
+          index,
+          status: 'created',
+          id,
+        })),
+      })
+    },
+    'GET teacher/students/901': () => json(made('901', 'Bulk One')),
+    'GET teacher/students/903': () => json(made('903', 'Bulk Three')),
+  })
+  openAt()
+  await screen.findByText('Student 01')
+
+  // when the three are added and the list and the lookups answer
+  fireEvent.click(screen.getByRole('button', { name: en.students.bulk.open }))
+  const dialog = within(await screen.findByRole('dialog'))
+  fireEvent.change(
+    dialog.getByRole('textbox', { name: en.students.bulk.lines }),
+    {
+      target: {
+        value: 'Bulk One, o@x.test\nBulk Two, t@x.test\nBulk Three, r@x.test',
+      },
+    },
+  )
+  await dialog.findByRole('option', { name: 'English' })
+  fireEvent.change(dialog.getByLabelText(en.students.create.nativeLanguage), {
+    target: { value: 'en' },
+  })
+  fireEvent.click(dialog.getByRole('button', { name: en.students.bulk.submit }))
+  await waitFor(() => expect(rowNames()).toContain('Bulk Three'))
+
+  // then two lookups, and the three first in paste order, each "Just added"
+  expect(requests('teacher/students/901')).toHaveLength(1)
+  expect(requests('teacher/students/902')).toHaveLength(0)
+  expect(requests('teacher/students/903')).toHaveLength(1)
+  expect(rowNames().slice(0, 4)).toEqual([
+    'Bulk One',
+    'Bulk Two',
+    'Bulk Three',
+    'Student 01',
+  ])
+  for (const name of ['Bulk One', 'Bulk Two', 'Bulk Three']) {
+    expect(justAdded(name)).toBeTruthy()
+  }
+  expect(rowNames()).toHaveLength(22)
+  expect(count()).toBe('26')
+})
+
+test('[web-teacher-students/R11-S23] The lookups are repeated while the pin lasts', async () => {
+  // given a looked-up pinned row, with the next lookup held
+  const gate = held()
+  const last = held()
+  const state = await openWithPinnedZoe({
+    lookups: [
+      () => json(zoe()),
+      () => gate.promise.then(() => json(zoe({ email: 'later@example.com' }))),
+      () => last.promise.then(() => json(zoe())),
+    ],
+    others: { 'POST teacher/students/999/reset-link': LINK },
+  })
+  await waitFor(() => expect(rowNames()[0]).toBe('Zoe Young'))
+  const button = invite()
+  button.focus()
+
+  // when she is sent a new link and the list reloads without her
+  fireEvent.click(button)
+  await waitFor(() => expect(lookupsSent()).toBe(2))
+
+  // then her row stays first meanwhile, with focus on the pressed button
+  expect(rowNames()[0]).toBe('Zoe Young')
+  expect(invite()).toBe(button)
+  expect(document.activeElement).toBe(button)
+  expect(rowOf('Zoe Young').textContent).toContain('zoe@example.com')
+
+  // and the new answer replaces her data
+  await act(async () => gate.release())
+  await waitFor(() =>
+    expect(rowOf('Zoe Young').textContent).toContain('later@example.com'),
+  )
+
+  // and a reload that lists her sends no lookup
+  const listedZoe = zoe({ email: 'listed@example.com' })
+  state.all = [...people(20), listedZoe, ...people(45).slice(20)]
+  const lists = listRequests().length
+  await waitFor(() => expect(invite().disabled).toBe(false))
+  fireEvent.click(invite())
+  await waitFor(() => expect(listRequests()).toHaveLength(lists + 1))
+  await pause(50)
+  expect(lookupsSent()).toBe(2)
+  expect(rowNames()[0]).toBe('Zoe Young')
+
+  // and a row the list had stays too while its lookup runs, once the list drops her
+  state.all = [...people(45), listedZoe]
+  await waitFor(() => expect(invite().disabled).toBe(false))
+  invite().focus()
+  fireEvent.click(invite())
+  await waitFor(() => expect(lookupsSent()).toBe(3))
+  expect(rowNames()[0]).toBe('Zoe Young')
+  expect(rowOf('Zoe Young').textContent).toContain('listed@example.com')
+  expect(document.activeElement).toBe(invite())
+  await act(async () => last.release())
+})
+
+test.each([
+  ['a server error', failure],
+  ['a 404', () => problem(404, 'NOT_FOUND')],
+  ['a malformed body', () => json({ id: '999' })],
+] as const)(
+  '[web-teacher-students/R11-S24] A failed lookup only leaves out its own student (%s)',
+  async (_name, answer) => {
+    // given a single add whose lookup fails
+    await openWithPinnedZoe({ lookups: [answer] })
+    await waitFor(() => expect(lookupsSent()).toBe(1))
+    await pause(50)
+
+    // then the list is shown with no alert and no row of hers, the box above the list
+    expect(rowNames()).toHaveLength(20)
+    expect(rowNames()).not.toContain('Zoe Young')
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(linkField().closest('table')).toBeNull()
+    expect(screen.queryByText(en.students.justAdded)).toBeNull()
+  },
+)
+
+test('[web-teacher-students/R11-S24] A failed lookup only leaves out its own student (bulk, repeat, 401)', async () => {
+  // a bulk add of two missing students, one of whose lookups fails
+  const made = (id: string, name: string) => student({ id, name })
+  world(people(20), {
+    'POST teacher/students/bulk': () =>
+      json({
+        results: ['901', '902'].map((id, index) => ({
+          index,
+          status: 'created',
+          id,
+        })),
+      }),
+    'GET teacher/students/901': failure,
+    'GET teacher/students/902': () => json(made('902', 'Bulk Two')),
+  })
+  openAt()
+  await screen.findByText('Student 01')
+  fireEvent.click(screen.getByRole('button', { name: en.students.bulk.open }))
+  const dialog = within(await screen.findByRole('dialog'))
+  fireEvent.change(
+    dialog.getByRole('textbox', { name: en.students.bulk.lines }),
+    { target: { value: 'Bulk One, o@x.test\nBulk Two, t@x.test' } },
+  )
+  await dialog.findByRole('option', { name: 'English' })
+  fireEvent.change(dialog.getByLabelText(en.students.create.nativeLanguage), {
+    target: { value: 'en' },
+  })
+  fireEvent.click(dialog.getByRole('button', { name: en.students.bulk.submit }))
+  await waitFor(() => expect(rowNames()[0]).toBe('Bulk Two'))
+  expect(rowNames()).toHaveLength(21)
+  expect(justAdded('Bulk Two')).toBeTruthy()
+  cleanup()
+  fetchMock.mockClear()
+
+  // a repeated lookup fails while the row that goes holds the focus
+  await openWithPinnedZoe({
+    lookups: [() => json(zoe()), failure],
+    others: { 'POST teacher/students/999/reset-link': LINK },
+  })
+  await waitFor(() => expect(rowNames()[0]).toBe('Zoe Young'))
+  invite().focus()
+  fireEvent.click(invite())
+  await waitFor(() => expect(rowNames()).not.toContain('Zoe Young'))
+  await waitForFocus(() => addButton())
+  cleanup()
+  fetchMock.mockClear()
+
+  // a lookup that answers 401 ends the session
+  await openWithPinnedZoe({
+    lookups: [() => problem(401, 'UNAUTHENTICATED')],
+  })
+  expect(await screen.findByText(en.login.sessionEnded)).toBeTruthy()
+})
+
+test.each([
+  'a search',
+  'a pager press',
+  'Back',
+  'Forward',
+  'the rail link',
+] as const)(
+  '[web-teacher-students/R11-S25] A search or a page change ends the pin (%s)',
+  async (how) => {
+    // given a pinned student, shown, and a second run below with the lookup held
+    for (const heldLookup of [false, true]) {
+      const gate = held()
+      await openWithPinnedZoe({
+        lookups: [
+          heldLookup
+            ? () => gate.promise.then(() => json(zoe()))
+            : () => json(zoe()),
+        ],
+        entries:
+          how === 'Back'
+            ? ['/teacher/students', '/teacher/students?page=2']
+            : how === 'Forward'
+              ? ['/teacher/students?page=2', '/teacher/students']
+              : ['/teacher/students?page=2'],
+        index: how === 'Back' ? 1 : 0,
+      })
+      await waitFor(() => expect(lookupsSent()).toBe(1))
+      if (!heldLookup) {
+        await waitFor(() => expect(rowNames()[0]).toBe('Zoe Young'))
+      }
+
+      // when the view changes
+      if (how === 'a search') {
+        type('student 1')
+        enter()
+      } else if (how === 'a pager press') {
+        press(pagerButton(0, 'previous'))
+      } else if (how === 'Back') {
+        await go(-1)
+      } else if (how === 'Forward') {
+        await go(1)
+      } else {
+        fireEvent.click(screen.getByRole('link', { name: en.rail.students }))
+      }
+      await waitFor(() => expect(rowNames()[0]).not.toBe('Student 21'))
+      await waitFor(() => expect(rowNames()).not.toContain('Zoe Young'))
+      await act(async () => gate.release())
+      await pause(20)
+
+      // then nobody is pinned, also back in the earlier view
+      expect(rowNames()).not.toContain('Zoe Young')
+      expect(screen.queryByText(en.students.justAdded)).toBeNull()
+      await go('/teacher/students?page=2')
+      await screen.findByText('Student 21')
+      expect(rowNames()).not.toContain('Zoe Young')
+      expect(screen.queryByText(en.students.justAdded)).toBeNull()
+      expect(lookupsSent()).toBe(1)
+      cleanup()
+      fetchMock.mockClear()
+    }
+  },
+)
+
+test('[web-teacher-students/R11-S25] A search or a page change ends the pin (a view that lists the student)', async () => {
+  // given a pinned student
+  await openWithPinnedZoe()
+  await waitFor(() => expect(rowNames()[0]).toBe('Zoe Young'))
+
+  // when a search lists her too
+  type('zoe')
+  enter()
+  await waitFor(() => expect(lastRequest().get('q')).toBe('zoe'))
+  await waitFor(() => expect(rowNames()).toEqual(['Zoe Young']))
+
+  // then she stands in its order with no "Just added"
+  expect(justAdded('Zoe Young')).toBeNull()
+})
+
+test('[web-teacher-students/R11-S26] Removing the only row of the last page', async () => {
+  for (const run of ['plain', 'pinned', 'failed reload'] as const) {
+    // given 21 students on page 2, the reload answering no items with `total` 20
+    const gate = held()
+    const past = held()
+    let removed = false
+    const state = world(
+      people(21),
+      {
+        [ADD]: () =>
+          json({ id: '999', setPasswordLink: 'https://x.test/s#t=1' }, 201),
+        'GET teacher/students/999': () => json(zoe()),
+        'DELETE teacher/students/120': () => {
+          removed = true
+          state.all = state.all.slice(0, 20)
+          return noContent()
+        },
+      },
+      (answer) => (params) => {
+        if (!removed) return answer(params)
+        if (run === 'failed reload') return failure()
+        const wait = params.get('page') === '1' ? past : gate
+        return wait.promise.then(() => answer(params))
+      },
+    )
+    openAt(['/teacher/students?page=2'])
+    await screen.findByText('Student 21')
+    if (run === 'pinned') {
+      await add()
+      await waitFor(() => expect(rowNames()[0]).toBe('Zoe Young'))
+    }
+    let emptyShown = false
+    const observer = new MutationObserver(() => {
+      if (document.body.textContent?.includes(en.students.empty)) {
+        emptyShown = true
+      }
+    })
+    observer.observe(document.body, { childList: true, subtree: true })
+
+    // when the removal is confirmed
+    await remove('Student 21')
+
+    if (run === 'failed reload') {
+      // then the load error alone
+      await screen.findByText(en.students.loadFailed)
+      expect(retryButton()).toBeTruthy()
+      expect(screen.queryByText(en.ui.loading)).toBeNull()
+    } else {
+      // then "Loading…" while the last page is still asked for
+      await waitFor(() => expect(rowNames()).not.toContain('Student 21'))
+      if (run === 'plain') {
+        expect(screen.getByText(en.ui.loading)).toBeTruthy()
+      }
+      await act(async () => past.release())
+      // then the bare path, page 1, the message and the focus
+      await waitFor(() => expect(here()).toBe('/teacher/students|REPLACE'))
+      if (run === 'plain') {
+        expect(screen.getByText(en.ui.loading)).toBeTruthy()
+        expect(document.activeElement).toBe(addButton())
+      }
+      await act(async () => gate.release())
+      await screen.findByText('Student 01')
+      expect(lastRequest().get('page')).toBe('0')
+      expect(
+        screen.getByText(named(en.students.remove.done, 'Student 21')),
+      ).toBeTruthy()
+      if (run === 'pinned') {
+        await waitFor(() => expect(rowNames()[0]).toBe('Zoe Young'))
+        expect(justAdded('Zoe Young')).toBeTruthy()
+      } else {
+        expect(document.activeElement).toBe(addButton())
+      }
+    }
+    observer.disconnect()
+    expect(emptyShown).toBe(false)
+    cleanup()
+    fetchMock.mockClear()
+  }
+})
+
+test.each([204, 404])(
+  '[web-teacher-students/R11-S27] The count after a removal (%s)',
+  async (status) => {
+    const gone = () =>
+      status === 204 ? noContent() : problem(404, 'NOT_FOUND')
+    const message = (name: string) =>
+      status === 204
+        ? named(en.students.remove.done, name)
+        : en.students.remove.alreadyRemoved
+    for (const run of ['only match', 'pinned', 'failed reload'] as const) {
+      // given the reload after the removal held, or failing
+      const gate = held()
+      let removed = false
+      const answerDelete = (id: string) => () => {
+        removed = true
+        state.all = state.all.filter((item) => item.id !== id)
+        return gone()
+      }
+      const state = world(
+        people(45),
+        {
+          [ADD]: () => {
+            state.all = [...state.all, zoe()]
+            return json({ id: '999', setPasswordLink: NEW_LINK }, 201)
+          },
+          'GET teacher/students/999': () => json(zoe()),
+          'DELETE teacher/students/999': answerDelete('999'),
+          'DELETE teacher/students/106': answerDelete('106'),
+        },
+        (answer) => (params) => {
+          if (!removed) return answer(params)
+          if (run === 'failed reload') return failure()
+          return gate.promise.then(() => answer(params))
+        },
+      )
+      const name = run === 'pinned' ? 'Zoe Young' : 'Student 07'
+      openAt([
+        run === 'pinned'
+          ? '/teacher/students?page=2'
+          : '/teacher/students?q=student+07',
+      ])
+      await screen.findByRole('table')
+      if (run === 'pinned') {
+        await add()
+        await waitFor(() => expect(rowNames()[0]).toBe('Zoe Young'))
+        expect(count()).toBe('46')
+      } else {
+        expect(count()).toBe('1')
+      }
+
+      // when the student is removed
+      await remove(name)
+
+      if (run === 'failed reload') {
+        await screen.findByText(en.students.loadFailed)
+        expect(retryButton()).toBeTruthy()
+        expect(screen.queryByText(en.ui.loading)).toBeNull()
+        expect(screen.queryByText(en.students.search.noMatch)).toBeNull()
+        expect(screen.queryByText(en.students.empty)).toBeNull()
+      } else {
+        // then before the reload: one less only for a listed row
+        await waitFor(() => expect(rowNames()).not.toContain(name))
+        expect(count()).toBe(run === 'pinned' ? '46' : '0')
+        if (run === 'only match') {
+          expect(screen.getByText(message(name))).toBeTruthy()
+          expect(screen.getByText(en.students.search.noMatch)).toBeTruthy()
+          expect(document.activeElement).toBe(addButton())
+        }
+        await act(async () => gate.release())
+        await waitFor(() => expect(count()).toBe(run === 'pinned' ? '45' : '0'))
+      }
+      cleanup()
+      fetchMock.mockClear()
+    }
+  },
+)
+
+test.each([
+  ['a row alert', 500, 'box', 'search'],
+  ['a row alert', 500, 'notice', 'Next'],
+  ['an alert above the list', 404, 'box', 'Next'],
+  ['an alert above the list', 404, 'notice', 'search'],
+  ['a removal message', 0, 'box', 'search'],
+  ['a removal message', 0, 'notice', 'Next'],
+] as const)(
+  '[web-teacher-students/R11-S28] A search or page change drops messages, not the box (%s, %s, %s, %s)',
+  async (kind, status, shape, how) => {
+    // given the box or notice of Student 02 and the message
+    world(people(45), {
+      'POST teacher/students/101/reset-link': () =>
+        shape === 'box'
+          ? LINK()
+          : json({ mailedTo: 'student2@example.com' }, 202),
+      'POST teacher/students/100/reset-link': () =>
+        problem(status, status === 404 ? 'NOT_FOUND' : 'INTERNAL_ERROR'),
+      'DELETE teacher/students/102': noContent,
+    })
+    openAt()
+    await screen.findByText('Student 01')
+    const shown = () =>
+      shape === 'box' ? linkField('Student 02') : notice('student2@example.com')
+    fireEvent.click(resetLink('Student 02'))
+    await waitFor(() => expect(shown()).toBeTruthy())
+    await waitFor(() => expect(resetLink('Student 01').disabled).toBe(false))
+    if (kind === 'a removal message') {
+      await remove('Student 03')
+    } else {
+      fireEvent.click(resetLink('Student 01'))
+    }
+    const message = () =>
+      kind === 'a removal message'
+        ? screen.queryByText(named(en.students.remove.done, 'Student 03'))
+        : screen.queryByRole('alert')
+    await waitFor(() => expect(message()).toBeTruthy())
+    await waitFor(() => expect(resetLink('Student 01').disabled).toBe(false))
+
+    // when the view no longer lists the student
+    if (how === 'search') {
+      type('student 4')
+      enter()
+    } else {
+      press(pagerButton(0, 'next'))
+    }
+    await waitFor(() => expect(rowNames()).not.toContain('Student 02'))
+
+    // then the message is gone and the box or notice stands above the list
+    expect(message()).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+    await waitFor(() => expect(shown().closest('table')).toBeNull())
+
+    // and when the student is listed again it is back after their row
+    await go('/teacher/students')
+    await screen.findByText('Student 01')
+    await waitFor(() =>
+      expect(
+        shown().closest('tr')!.previousElementSibling!.textContent,
+      ).toContain('Student 02'),
+    )
+    expect(message()).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+  },
+)
+
+test('[web-teacher-students/R11-S29] A pinned row over a search without a match', async () => {
+  // given a search with no match
+  const gate = held()
+  let removed = false
+  const state = world(
+    people(5),
+    {
+      [ADD]: () => {
+        state.all = [...state.all, zoe()]
+        return json({ id: '999', setPasswordLink: NEW_LINK }, 201)
+      },
+      'GET teacher/students/999': () => json(zoe()),
+      'DELETE teacher/students/999': () => {
+        removed = true
+        return noContent()
+      },
+    },
+    (answer) => (params) =>
+      removed ? gate.promise.then(() => answer(params)) : answer(params),
+  )
+  openAt(['/teacher/students?q=zzz'])
+  await screen.findByText(en.students.search.noMatch)
+
+  // when a student is added and the lookup answers
+  await add()
+  await waitFor(() => expect(rowNames()).toEqual(['Zoe Young']))
+
+  // then her row, no no-match text, and the count stays 0
+  expect(justAdded('Zoe Young')).toBeTruthy()
+  expect(screen.queryByText(en.students.search.noMatch)).toBeNull()
+  expect(
+    screen.queryByRole('button', { name: en.students.search.clear }),
+  ).toBeNull()
+  expect(count()).toBe('0')
+
+  // and after removing her, with the next list answer held, the no-match state is back
+  await remove('Zoe Young')
+  await waitFor(() => expect(rowNames()).toEqual([]))
+  expect(count()).toBe('0')
+  expect(screen.getByText(en.students.search.noMatch)).toBeTruthy()
+  expect(
+    screen.getByRole('button', { name: en.students.search.clear }),
+  ).toBeTruthy()
+  expect(document.activeElement).toBe(addButton())
+  await act(async () => gate.release())
+})
+
+test('[web-teacher-students/R11-S30] A corrected address and a pinned or searched row', async () => {
+  // a pinned student outside the page, with the notice: the new address shows at once
+  const gate = held()
+  let saved = false
+  await openWithPinnedZoe({
+    mode: 'mail',
+    others: {
+      'POST teacher/students/999/email': () => {
+        saved = true
+        return json({ mailedTo: 'new@example.com' }, 202)
+      },
+    },
+    list: (answer) => (params) =>
+      saved ? gate.promise.then(() => answer(params)) : answer(params),
+  })
+  await waitFor(() => expect(rowNames()[0]).toBe('Zoe Young'))
+  await changeAddress(
+    screen.getByRole('button', { name: en.emailCorrect.open }),
+    'new@example.com',
+  )
+  await waitFor(() =>
+    expect(rowOf('Zoe Young').textContent).toContain('new@example.com'),
+  )
+  await act(async () => gate.release())
+  cleanup()
+  fetchMock.mockClear()
+
+  // a student found by the old address: the reload no longer lists her
+  const state = world([zoe({ email: 'old@example.com' })], {
+    'POST teacher/students/999/email': () => {
+      state.all = [zoe({ email: 'new@example.com' })]
+      return json({ mailedTo: 'new@example.com' }, 202)
+    },
+  })
+  openAt(['/teacher/students?q=old@'])
+  await screen.findByRole('table')
+  await changeAddress(
+    rowButton(en.students.changeEmail.aria, 'Zoe Young'),
+    'new@example.com',
+  )
+  await screen.findByText(en.students.search.noMatch)
+  expect(notice('new@example.com').closest('table')).toBeNull()
+  await waitForFocus(() =>
+    screen.getByRole('button', { name: en.emailCorrect.open }),
+  )
+})
+
+test.each([
+  'removed',
+  'a new address, before the next lookup',
+  'a new address, after the next lookup',
+  'a newer reload',
+  'a newer add',
+] as const)(
+  '[web-teacher-students/R11-S32] Only the newest lookup of a still-pinned student counts (%s)',
+  async (how) => {
+    // given a looked-up pinned row with a repeated lookup held
+    const old = held()
+    const next = held()
+    let saved = false
+    const state = await openWithPinnedZoe({
+      lookups: [
+        () => json(zoe()),
+        () => old.promise.then(() => json(zoe({ email: 'stale@example.com' }))),
+        () => json(zoe({ email: 'new@example.com' })),
+      ],
+      others: {
+        'POST teacher/students/999/reset-link': LINK,
+        'POST teacher/students/999/email': () => {
+          saved = true
+          return json({ mailedTo: 'new@example.com' }, 202)
+        },
+        'DELETE teacher/students/999': () => {
+          state.all = state.all.filter((item) => item.id !== '999')
+          return noContent()
+        },
+      },
+      list: (answer) => (params) =>
+        saved && how === 'a new address, before the next lookup'
+          ? next.promise.then(() => answer(params))
+          : answer(params),
+    })
+    await waitFor(() => expect(rowNames()[0]).toBe('Zoe Young'))
+    fireEvent.click(invite())
+    await waitFor(() => expect(lookupsSent()).toBe(2))
+    await waitFor(() => expect(invite().disabled).toBe(false))
+
+    // when something newer happens and then the old lookup answers
+    if (how === 'removed') {
+      await remove('Zoe Young')
+      await waitFor(() => expect(rowNames()).not.toContain('Zoe Young'))
+    } else if (how.startsWith('a new address')) {
+      await changeAddress(
+        rowButton(en.students.changeEmail.aria, 'Zoe Young'),
+        'new@example.com',
+      )
+      if (how === 'a new address, after the next lookup') {
+        await waitFor(() => expect(lookupsSent()).toBe(3))
+      }
+    } else if (how === 'a newer reload') {
+      fireEvent.click(invite())
+      await waitFor(() => expect(lookupsSent()).toBe(3))
+    } else {
+      state.all = people(45)
+      fetchMock.mockImplementation(
+        ((previous) => (url: string, init?: RequestInit) =>
+          url === '/api/teacher/students' && init?.method === 'POST'
+            ? Promise.resolve(
+                json(
+                  { id: '998', setPasswordLink: 'https://x.test/s#t=2' },
+                  201,
+                ),
+              )
+            : url === '/api/teacher/students/998'
+              ? Promise.resolve(json(zoe({ id: '998', name: 'Yan Young' })))
+              : previous(url, init))(fetchMock.getMockImplementation()!),
+      )
+      await add('Yan Young', 'yan@example.com')
+      await waitFor(() => expect(rowNames()[0]).toBe('Yan Young'))
+    }
+    if (how === 'a newer reload' || how.startsWith('a new address')) {
+      await waitFor(() =>
+        expect(rowOf('Zoe Young').textContent).toContain('new@example.com'),
+      )
+    }
+    await act(async () => old.release())
+    await pause(20)
+
+    // then the late answer changes nothing
+    if (how === 'removed' || how === 'a newer add') {
+      expect(rowNames()).not.toContain('Zoe Young')
+    } else {
+      expect(rowOf('Zoe Young').textContent).toContain('new@example.com')
+      expect(rowOf('Zoe Young').textContent).not.toContain('stale@')
+    }
+    await act(async () => next.release())
+  },
+)
+
+// A browser takes the focus off a button that becomes disabled; jsdom leaves it there.
+function dropFocus(button: HTMLButtonElement) {
+  button.disabled = false
+  button.blur()
+  button.disabled = true
+}
+
+type LateRun =
+  | 'a search without the student'
+  | 'a search with the student'
+  | 'a search with the student, focus on body'
+  | 'Next'
+  | 'Back, focus on body'
+  | 'Back, focus on a row control'
+
+test.each(
+  (
+    [
+      'a search without the student',
+      'a search with the student',
+      'a search with the student, focus on body',
+      'Next',
+      'Back, focus on body',
+      'Back, focus on a row control',
+    ] as const
+  ).flatMap((how) => [500, 404].map((status) => [how, status] as const)),
+)(
+  '[web-teacher-students/R11-S33] A row action that fails after the view changed is silent (%s, %s)',
+  async (how: LateRun, status) => {
+    // given the link press of Student 21 on page 2, held
+    const answer = held()
+    const rows = held()
+    let holdRows = false
+    world(
+      people(45),
+      {
+        'POST teacher/students/120/reset-link': () =>
+          answer.promise.then(() =>
+            problem(status, status === 404 ? 'NOT_FOUND' : 'INTERNAL_ERROR'),
+          ),
+      },
+      (list) => (params) =>
+        holdRows ? rows.promise.then(() => list(params)) : list(params),
+    )
+    openAt(['/teacher/students', '/teacher/students?page=2'])
+    await screen.findByText('Student 21')
+    const button = resetLink('Student 21')
+    button.focus()
+    fireEvent.click(button)
+
+    // when the view changes and then the request fails
+    if (how === 'a search without the student') {
+      searchBox().focus()
+      type('student 0')
+      enter()
+    } else if (how === 'a search with the student') {
+      searchBox().focus()
+      type('student 2')
+      enter()
+    } else if (how === 'a search with the student, focus on body') {
+      dropFocus(button)
+      type('student 2')
+      enter()
+    } else if (how === 'Next') {
+      press(pagerButton(0, 'next'))
+    } else {
+      holdRows = how === 'Back, focus on a row control'
+      if (how === 'Back, focus on body') {
+        dropFocus(button)
+      } else {
+        dictionary('Student 22').focus()
+      }
+      await go(-1)
+    }
+    const control = document.activeElement as HTMLElement
+    const lists = listRequests().length
+    await act(async () => answer.release())
+    await waitFor(() => expect(listRequests()).toHaveLength(lists + 1))
+    await pause(20)
+
+    // then no alert, the list is read again, and the focus is on a named control
+    expect(screen.queryByRole('alert')).toBeNull()
+    if (how === 'Back, focus on a row control') {
+      expect(document.activeElement).toBe(control)
+      holdRows = false
+      await act(async () => rows.release())
+      await screen.findByText('Student 01')
+      await waitForFocus(() => searchBox())
+    } else if (how.endsWith('focus on body')) {
+      expect(document.activeElement).toBe(searchBox())
+    } else {
+      expect(document.activeElement).toBe(control)
+      expect(control).not.toBe(document.body)
+    }
+
+    // and a later view that lists the student shows no alert and takes no focus
+    await go('/teacher/students?page=2')
+    await screen.findByText('Student 21')
+    await pause(20)
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(document.activeElement).not.toBe(resetLink('Student 21'))
+  },
+)
+
+test('[web-teacher-students/R11-S33] A row action that fails after the view changed is silent (a late success, Send again, 401)', async () => {
+  // a success that answers late still shows its box, above the list
+  let gate = held()
+  let reply: () => Response = LINK
+  world(people(45), {
+    'POST teacher/students/100/reset-link': () => gate.promise.then(reply),
+  })
+  openAt()
+  await screen.findByText('Student 01')
+  resetLink('Student 01').focus()
+  fireEvent.click(resetLink('Student 01'))
+  dropFocus(document.activeElement as HTMLButtonElement)
+  press(pagerButton(0, 'next'), false)
+  await screen.findByText('Student 21')
+  await act(async () => gate.release())
+  await waitFor(() => expect(linkField('Student 01')).toBeTruthy())
+  expect(linkField('Student 01').closest('table')).toBeNull()
+  expect(document.activeElement).toBe(searchBox())
+  press(pagerButton(0, 'previous'))
+  await screen.findByText('Student 01')
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(document.activeElement).not.toBe(resetLink('Student 01'))
+  cleanup()
+  fetchMock.mockClear()
+
+  // a failed "Send again" stays in its notice
+  gate = held()
+  gate.release()
+  reply = () => json({ mailedTo: 'student1@example.com' }, 202)
+  openAt()
+  await screen.findByText('Student 01')
+  fireEvent.click(resetLink('Student 01'))
+  await screen.findByRole('button', { name: en.mailedLink.sendAgain })
+  await waitFor(() => expect(resetLink('Student 01').disabled).toBe(false))
+  gate = held()
+  reply = failure
+  fireEvent.click(screen.getByRole('button', { name: en.mailedLink.sendAgain }))
+  press(pagerButton(0, 'next'))
+  await screen.findByText('Student 21')
+  await act(async () => gate.release())
+  const alert = await screen.findByRole('alert')
+  expect(alert.closest('table')).toBeNull()
+  expect(
+    alert.compareDocumentPosition(notice('student1@example.com')),
+  ).toBeTruthy()
+  expect(screen.getByRole('button', { name: en.ui.tryAgain })).toBeTruthy()
+  cleanup()
+  fetchMock.mockClear()
+
+  // and a 401 goes to the session-ended flow
+  gate = held()
+  reply = () => problem(401, 'UNAUTHENTICATED')
+  openAt()
+  await screen.findByText('Student 01')
+  fireEvent.click(resetLink('Student 01'))
+  press(pagerButton(0, 'next'))
+  await screen.findByText('Student 21')
+  await act(async () => gate.release())
+  expect(await screen.findByText(en.login.sessionEnded)).toBeTruthy()
+})
