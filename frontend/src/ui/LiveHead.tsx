@@ -1,0 +1,50 @@
+import type { ReactNode, Ref } from 'react'
+import { FrameBanner } from './AppFrame'
+import styles from './LiveHead.module.css'
+import { LiveStatus } from './LiveStatus'
+import { StatusMessage } from './StatusMessage'
+import { Text } from './Text'
+
+// The head of the teacher's live page, under the h1. It is rendered in every state, so that
+// both status regions are in the page before their text changes.
+export function LiveHead({
+  error,
+  notice,
+  announcement,
+  started,
+  connected,
+  action,
+  ref,
+}: {
+  // An error that replaces the page's content.
+  error?: string
+  // The visible neutral notice; null or '' for none.
+  notice: string | null
+  // Announced only, never seen; '' for none.
+  announcement: string
+  started?: string
+  connected?: string
+  // Shown under the lines.
+  action?: ReactNode
+  ref?: Ref<HTMLDivElement>
+}) {
+  return (
+    <div ref={ref} className={styles.head}>
+      <FrameBanner />
+      {error === undefined ? null : (
+        <StatusMessage tone="danger">{error}</StatusMessage>
+      )}
+      <StatusMessage tone="neutral">{notice}</StatusMessage>
+      <LiveStatus message={announcement} />
+      {started === undefined ? null : (
+        <div className={styles.body}>
+          <div className={styles.lines}>
+            <Text noMargin>{started}</Text>
+            {connected === undefined ? null : <Text noMargin>{connected}</Text>}
+          </div>
+          {action ? <div className={styles.action}>{action}</div> : null}
+        </div>
+      )}
+    </div>
+  )
+}

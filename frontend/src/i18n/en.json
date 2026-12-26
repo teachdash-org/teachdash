@@ -2519,5 +2519,26 @@
   "liveStream": {
     "lost": "Connection lost. Reconnecting…",
     "restored": "Connection restored."
+  },
+  "live": {
+    "title": "Live lesson",
+    "started": "Started: {{time}}",
+    "connectedCount": "Connected: {{connected}} of {{count}}",
+    "connected": "Connected",
+    "notConnected": "Not connected",
+    "noStudents": "No students in this live lesson.",
+    "localOnly": "Students do not see what you enter here.",
+    "loadFailed": "The live lesson could not be loaded.",
+    "notFound": "This live lesson could not be found.",
+    "ended": "The live lesson has ended.",
+    "toLesson": "Go to the lesson",
+    "end": {
+      "action": "End live lesson",
+      "title": "End the live lesson?",
+      "body": "Students will be disconnected. An ended live lesson cannot be resumed.",
+      "keep": "Keep it running",
+      "confirm": "End live lesson",
+      "confirming": "Ending…"
+    }
   }
 }

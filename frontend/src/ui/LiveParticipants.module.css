@@ -1,0 +1,11 @@
+/* Beside the text it reaches the window's edges: the ring stays inside. */
+.panel:focus-visible {
+  outline-offset: calc(-1 * var(--border-width-strong));
+}
+
+.heading {
+  margin: 0 0 var(--space-group);
+  font-size: var(--text-large);
+  font-weight: var(--weight-strong);
+  line-height: var(--line-height-large);
+}

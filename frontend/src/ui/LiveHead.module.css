@@ -1,0 +1,21 @@
+/* A banner keeps a block under it; an empty status region takes no space. */
+.head > [role='alert'],
+.head > [role='status'] > p {
+  margin-block: 0 var(--space-block);
+}
+
+/* Clear of the text column, so the button never touches the line below. */
+.body {
+  margin-block-end: var(--space-section);
+}
+
+.lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-adjacent);
+  overflow-wrap: anywhere;
+}
+
+.action {
+  margin-block-start: var(--space-block);
+}

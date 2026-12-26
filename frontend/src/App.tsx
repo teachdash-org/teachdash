@@ -21,6 +21,7 @@ import { ImportsPage } from './pages/ImportsPage'
 import { JoinPage } from './pages/JoinPage'
 import { LessonPage } from './pages/LessonPage'
 import { LessonPreviewPage } from './pages/LessonPreviewPage'
+import { LiveTeacherPage } from './pages/LiveTeacherPage'
 import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { PracticePage } from './pages/PracticePage'
@@ -160,6 +161,14 @@ export function App() {
             element={
               <RequireRole role="TEACHER">
                 <TeacherHomeworkReviewPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/teacher/live/:sessionId"
+            element={
+              <RequireRole role="TEACHER">
+                <LiveTeacherPage />
               </RequireRole>
             }
           />

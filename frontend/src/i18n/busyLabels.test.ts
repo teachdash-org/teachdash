@@ -27,6 +27,7 @@ const BUSY_KEYS = [
   'emailCorrect.saving',
   'vocabulary.import.submitting',
   'imports.delete.confirming',
+  'live.end.confirming',
 ]
 
 const enLeaves = new Map(leaves(en))
