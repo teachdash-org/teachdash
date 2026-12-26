@@ -23,7 +23,7 @@ Tests set up a hidden part by SQL, never through the new endpoints. Race tests h
 
 ## 3. Flag and endpoints (backend)
 
-- [ ] 3.1 `hidden` in `Part`, `PartRepository` (every select, the insert) and `PartResponse`; `PartService` hide, show, show-all with the lock order and checks of design.md "Locks", `updatedAt`, logs with ids only; the two interfaces to homework (open homework holds an item of the part) and live (clear follow and focus of the part); replace the stubs. Proof: parts R1-S15, R2-S8, R6, R7 and the changed R1-S1, R2-S2, R3-S1; `parts/api/MovePartTest.java` still passes.
+- [x] 3.1 `hidden` in `Part`, `PartRepository` (every select, the insert) and `PartResponse`; `PartService` hide, show, show-all with the lock order and checks of design.md "Locks", `updatedAt`, logs with ids only; the two interfaces to homework (open homework holds an item of the part) and live (clear follow and focus of the part); replace the stubs. Proof: parts R1-S15, R2-S8, R6, R7 and the changed R1-S1, R2-S2, R3-S1; `parts/api/MovePartTest.java` still passes. The hide-first half of R6-S8 passes only with the course item of 5.3.
 
 ## 4. Student and share reads (backend)
 
