@@ -32,6 +32,7 @@ import { StudentHomeworkPage } from './pages/StudentHomeworkPage'
 import { StudentHomeworkDoPage } from './pages/StudentHomeworkDoPage'
 import { StudentLessonPage } from './pages/StudentLessonPage'
 import { StudentLessonsPage } from './pages/StudentLessonsPage'
+import { StudentLiveBanner } from './pages/StudentLiveBanner'
 import { StudentLivePage } from './pages/StudentLivePage'
 import { StudentResultsPage } from './pages/StudentResultsPage'
 import { StudentsPage } from './pages/StudentsPage'
@@ -84,7 +85,7 @@ export function App() {
           <Route path="/join" element={<JoinPage />} />
           <Route path="/verify-email" element={<VerifyEmailPage />} />
         </Route>
-        <Route element={<AppFrame />}>
+        <Route element={<AppFrame banner={<StudentLiveBanner />} />}>
           <Route
             path="/admin"
             element={

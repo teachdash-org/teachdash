@@ -91,6 +91,9 @@ function backend(read: () => Answer, user: Record<string, unknown> = teacher) {
   fetchMock.mockImplementation((url: string) => {
     const path = url.replace('/api/', '')
     if (path === 'me') return Promise.resolve(json(user))
+    if (/^teacher\/imports\/[^/]+\/drafts$/.test(path)) {
+      return Promise.resolve(json({ drafts: [], draftedPages: [] }))
+    }
     if (/^teacher\/imports\/[^/]+$/.test(path)) return Promise.resolve(read())
     return Promise.resolve(problem(404, 'NOT_FOUND'))
   })
@@ -347,7 +350,7 @@ describe('a ready import', () => {
     expect(document.activeElement).toBe(next())
   })
 
-  test('[web-import/R3-S13] the order is the way back, the thumbnails, the pager, the mode button, the image area', async () => {
+  test('[web-import/R3-S13] the order is the way back, the thumbnails, the pager, the mode button, the pages button, the image area', async () => {
     setWide(true)
     backend(() => json(detail()))
     open('/teacher/imports/i1?n=2')
@@ -368,6 +371,7 @@ describe('a ready import', () => {
       en.adminTeachers.pager.previous,
       en.adminTeachers.pager.next,
       en.imports.region.start,
+      en.imports.pages.start,
       pageName(2),
     ])
     expect(area().tabIndex).toBe(0)
@@ -995,6 +999,9 @@ describe('across the two pages', () => {
     fetchMock.mockImplementation((url: string) => {
       const [path] = url.replace('/api/', '').split('?')
       if (path === 'me') return Promise.resolve(json(teacher))
+      if (/^teacher\/imports\/[^/]+\/drafts$/.test(path)) {
+        return Promise.resolve(json({ drafts: [], draftedPages: [] }))
+      }
       if (path === 'teacher/imports/limits') {
         return Promise.resolve(json(LIMITS))
       }
@@ -1117,6 +1124,9 @@ describe('across the two pages', () => {
     fetchMock.mockImplementation((url: string, init?: RequestInit) => {
       const [path] = url.replace('/api/', '').split('?')
       if (path === 'me') return Promise.resolve(json(teacher))
+      if (/^teacher\/imports\/[^/]+\/drafts$/.test(path)) {
+        return Promise.resolve(json({ drafts: [], draftedPages: [] }))
+      }
       if (path === 'csrf') return Promise.resolve(json({}))
       if (path === 'teacher/imports/limits') {
         return Promise.resolve(json(LIMITS))

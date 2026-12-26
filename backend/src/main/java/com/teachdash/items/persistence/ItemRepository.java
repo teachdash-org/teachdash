@@ -28,7 +28,8 @@ public class ItemRepository {
 
 	public record Locked(
 			String type,
-			long version) {
+			long version,
+			String payload) {
 	}
 
 	private final JdbcClient jdbc;
@@ -176,30 +177,35 @@ public class ItemRepository {
 
 	public Optional<Locked> lockItem(UUID itemId, UUID partId, UUID teacherId) {
 		return jdbc.sql("""
-				select type, version from items
+				select type, version, payload::text as payload from items
 				where id = :itemId and part_id = :partId and teacher_id = :teacherId
 				for update
 				""")
 				.param("itemId", itemId)
 				.param("partId", partId)
 				.param("teacherId", teacherId)
-				.query((rs, rowNum) -> new Locked(rs.getString("type"), rs.getLong("version")))
+				.query((rs, rowNum) -> new Locked(rs.getString("type"), rs.getLong("version"),
+						rs.getString("payload")))
 				.optional();
 	}
 
-	public Item updatePayload(UUID itemId, UUID partId, UUID teacherId, String title, String payloadJson, Instant now) {
+	/** The attempt limit is cleared in the same statement when asked, so no state has both it and the new payload. */
+	public Item updatePayload(UUID itemId, UUID partId, UUID teacherId, String title, String payloadJson,
+			boolean clearMaxAttempts, Instant now) {
 		return jdbc.sql("""
 				update items
 				set payload = case when payload is distinct from cast(:payload as jsonb)
 				                   then cast(:payload as jsonb) else payload end,
 				    title = case when title is distinct from cast(:title as varchar)
 				                 then cast(:title as varchar) else title end,
+				    max_attempts = case when :clearMaxAttempts then null else max_attempts end,
 				    version = version + 1, updated_at = :now
 				where id = :itemId and part_id = :partId and teacher_id = :teacherId
 				returning id, type, title, payload::text as payload, teacher_only, hint, max_attempts, position, version, created_at, updated_at
 				""")
 				.param("payload", payloadJson)
 				.param("title", title)
+				.param("clearMaxAttempts", clearMaxAttempts)
 				.param("now", Timestamp.from(now))
 				.param("itemId", itemId)
 				.param("partId", partId)

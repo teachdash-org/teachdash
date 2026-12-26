@@ -11,7 +11,7 @@ import { chooseLanguage, createTeacherAndLoginInUi, tabKey } from './accounts'
 import { settingsStops } from './itemSettingsStops'
 import { expectTitleFocused, post } from './itemSetup'
 import { settle } from './layout'
-import { lessonUrl, seedStudent } from './studentSetup'
+import { lessonUrl, seedStudent, isLivePoll } from './studentSetup'
 
 // The "Sorting into columns" item type (web-item-sort R1, R2) against the real backend: the row
 // in the outline, the picker's group, the draft flow, the layout of a column, the keys of the
@@ -2596,7 +2596,7 @@ for (const lang of ['en', 'ru'] as const) {
       )
       await settle(page)
       expect(
-        sent.map((request) => request.url()),
+        sent.map((request) => request.url()).filter((url) => !isLivePoll(url)),
         at,
       ).toEqual([])
       expect(await dataAttributes(view), at).toEqual([])

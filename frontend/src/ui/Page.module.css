@@ -33,7 +33,9 @@
   /* The student's reading area: white, filling the main container; the text column is
      `--reading-width` wide and centred in it (`cqi` is the container's width). */
   box-sizing: border-box;
-  min-block-size: calc(100dvh - var(--tabbar-occupied-height));
+  min-block-size: calc(
+    100dvh - var(--tabbar-occupied-height) - var(--live-bar-height)
+  );
   padding-block: var(--space-block);
   padding-inline: max(var(--space-group), (100cqi - var(--reading-width)) / 2);
   background: var(--color-surface);
@@ -136,7 +138,7 @@
 
 @media (min-width: 64rem) {
   .lesson {
-    min-block-size: 100dvh;
+    min-block-size: calc(100dvh - var(--live-bar-height));
   }
 
   .builderFrame {

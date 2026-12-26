@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { errorMessage } from '../api/client'
 import { listCourses, type Course } from '../api/courses'
-import { getCurrentLiveSession, type LiveSession } from '../api/liveSessions'
+import { getCurrentLiveSession } from '../api/liveSessions'
 import { useAuth } from '../auth/AuthProvider'
 import { FrameBanner } from '../ui/AppFrame'
 import { Button } from '../ui/Button'
@@ -26,11 +26,7 @@ import {
   DeleteCourseDialog,
   RenameCourseDialog,
 } from './CourseDialogs'
-import { usePolling } from './usePolling'
-
-// The read of the running live lesson (web-live-lesson R15).
-const LIVE_READ_MS = 15000
-const LIVE_READ_TIMEOUT_MS = 10000
+import { useLiveSessionPoll } from './useLiveSessionPoll'
 
 type Status =
   { kind: 'created' | 'renamed' | 'deleted'; title: string } | { kind: 'gone' }
@@ -95,7 +91,6 @@ export function CoursesPage() {
   const retryButton = useRef<HTMLButtonElement>(null)
   const mounted = useRef(false)
   const loadSeq = useRef(0)
-  const [live, setLive] = useState<LiveSession | null>(null)
   const liveBanner = useRef<HTMLDivElement>(null)
 
   // Only the newest load may change the state, and none after unmount.
@@ -138,29 +133,13 @@ export function CoursesPage() {
     }
   }, [load])
 
-  // A failure keeps what is shown; the client has already handled a 401 or a 403.
-  async function readLive() {
-    const controller = new AbortController()
-    const timer = setTimeout(() => controller.abort(), LIVE_READ_TIMEOUT_MS)
-    try {
-      const session = await getCurrentLiveSession(controller.signal)
-      if (!mounted.current) {
-        return
-      }
-      // The focused link goes with the banner: checked before the render that removes it.
-      if (!session && liveBanner.current?.contains(document.activeElement)) {
-        document.querySelector<HTMLElement>('main h1')?.focus()
-      }
-      setLive(session)
-    } catch {
-      // The next read tries again.
-    } finally {
-      clearTimeout(timer)
-    }
-  }
-
   // After the load's effect, so the list is asked for first.
-  usePolling(true, readLive, { intervalMs: LIVE_READ_MS, now: true })
+  const live = useLiveSessionPoll(getCurrentLiveSession, () => {
+    // The focused link goes with the banner.
+    if (liveBanner.current?.contains(document.activeElement)) {
+      document.querySelector<HTMLElement>('main h1')?.focus()
+    }
+  })
 
   useEffect(() => {
     latestCourses.current = courses

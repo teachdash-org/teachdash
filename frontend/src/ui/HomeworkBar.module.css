@@ -3,7 +3,8 @@
    column's bottom padding. */
 .bar {
   position: sticky;
-  inset-block-end: 0;
+  /* Above the student's live lesson bar while there is one. */
+  inset-block-end: var(--live-bar-height);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -42,11 +43,26 @@
     flex-direction: column;
     align-items: stretch;
     gap: var(--space-inline);
-    inset-block-end: var(--tabbar-occupied-height);
+    inset-block-end: calc(
+      var(--tabbar-occupied-height) + var(--live-bar-height)
+    );
   }
 
   .send > * {
     flex: 1;
     min-inline-size: 0;
+  }
+}
+
+/* A short window from 40rem: one row, so the bars leave room for the questions. */
+@media (40rem <= width < 64rem) and (max-height: 30rem) {
+  .bar {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-button-gap);
+  }
+
+  .send > * {
+    flex: 0 1 auto;
   }
 }

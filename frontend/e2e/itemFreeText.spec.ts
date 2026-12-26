@@ -11,7 +11,7 @@ import { chooseLanguage, createTeacherAndLoginInUi, tabKey } from './accounts'
 import { settingsStops } from './itemSettingsStops'
 import { expectTitleFocused, post } from './itemSetup'
 import { settle } from './layout'
-import { lessonUrl, seedStudent } from './studentSetup'
+import { lessonUrl, seedStudent, isLivePoll } from './studentSetup'
 
 // The Written answer item type (web-item-free-text) against the real backend: the pick that
 // creates the item at once, the layout of the two limit fields either side of 30rem of their
@@ -1701,7 +1701,8 @@ test('[web-item-free-text/R4-S6] A student sees the live prompt, a text area as 
   })
   await expect(areas).toHaveCount(2)
   await settle(page)
-  const loaded = sent.length
+  const ownRequests = () => sent.filter((request) => !isLivePoll(request.url()))
+  const loaded = ownRequests().length
   await areas.first().fill('My day was long.')
   await areas.nth(1).fill('Big.')
   await expect(areas.first()).toHaveValue('My day was long.')
@@ -1749,6 +1750,6 @@ test('[web-item-free-text/R4-S6] A student sees the live prompt, a text area as 
   ).toHaveCount(2)
   await expect(page.getByText(en.studentLesson.unsupported)).toHaveCount(0)
   await settle(page)
-  expect(sent.length).toBe(loaded)
+  expect(ownRequests().length).toBe(loaded)
   await noSideScroll(page)
 })

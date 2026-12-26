@@ -7,6 +7,9 @@ import {
   startLiveSession,
 } from './liveSessions'
 
+// The real read, not the default of `test-setup.ts`.
+vi.unmock('./liveSessions')
+
 const fetchMock = vi.fn()
 
 beforeEach(() => {

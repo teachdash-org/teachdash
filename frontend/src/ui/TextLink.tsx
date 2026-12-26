@@ -9,6 +9,7 @@ export function TextLink({
   ariaLabel,
   onClick,
   target,
+  replace,
   children,
   ref,
 }: {
@@ -20,6 +21,8 @@ export function TextLink({
   onClick?: (event: MouseEvent<HTMLAnchorElement>) => void
   // A link that opens a new tab says so to assistive technology.
   target?: '_blank'
+  // A plain click takes the place of the current history entry.
+  replace?: boolean
   children: ReactNode
   // For a page that scrolls the link into view.
   ref?: Ref<HTMLAnchorElement>
@@ -30,6 +33,7 @@ export function TextLink({
       ref={ref}
       to={to}
       state={state}
+      replace={replace}
       aria-label={ariaLabel}
       className={styles.link}
       onClick={onClick}

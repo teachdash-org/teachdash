@@ -7,6 +7,7 @@ import java.util.Set;
 
 import org.springframework.stereotype.Component;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import com.teachdash.common.FieldErrorCodes;
 import com.teachdash.common.FieldErrorDetail;
@@ -39,7 +40,12 @@ public class TestItemType implements ItemType<TestPayload> {
 		List<StudentQuestion> questions = payload.questions().stream()
 				.map(this::studentQuestion)
 				.toList();
-		return new StudentView(questions);
+		return new StudentView(questions, isUnchecked(payload) ? true : null);
+	}
+
+	/** Only {@code true} makes the item unchecked: no option is marked and no answer is checked. */
+	private static boolean isUnchecked(TestPayload payload) {
+		return Boolean.TRUE.equals(payload.unchecked());
 	}
 
 	private StudentQuestion studentQuestion(TestQuestion question) {
@@ -71,6 +77,11 @@ public class TestItemType implements ItemType<TestPayload> {
 	}
 
 	@Override
+	public boolean autoChecked(TestPayload payload) {
+		return !isUnchecked(payload);
+	}
+
+	@Override
 	public AnswerValidation validateAnswer(TestPayload payload, JsonNode body, AnswerContext context) {
 		List<TestQuestion> questions = storedQuestions(payload);
 		return ChoiceAnswerBody.validate(body, questions.size(),
@@ -98,12 +109,16 @@ public class TestItemType implements ItemType<TestPayload> {
 
 	@Override
 	public AnswerResult check(TestPayload payload, JsonNode answer, AnswerContext context) {
-		return ChoiceAnswerBody.overall(marks(payload, answer, context));
+		List<AnswerResult> marks = marks(payload, answer, context);
+		return marks == null ? AnswerResult.UNCHECKED : ChoiceAnswerBody.overall(marks);
 	}
 
 	@Override
 	public List<AnswerResult> marks(TestPayload payload, JsonNode answer, AnswerContext context) {
 		List<TestQuestion> questions = storedQuestions(payload);
+		if (isUnchecked(payload)) {
+			return null;
+		}
 		List<AnswerResult> marks = new ArrayList<>();
 		for (int i = 0; i < questions.size(); i++) {
 			JsonNode selection = ChoiceAnswerBody.element(answer, i);
@@ -115,7 +130,11 @@ public class TestItemType implements ItemType<TestPayload> {
 
 	@Override
 	public List<List<String>> acceptedAnswers(TestPayload payload, JsonNode answer) {
-		return storedQuestions(payload).stream()
+		List<TestQuestion> questions = storedQuestions(payload);
+		if (isUnchecked(payload)) {
+			return null;
+		}
+		return questions.stream()
 				.map(question -> question.options().stream()
 						.filter(TestOption::correct)
 						.map(TestOption::text)
@@ -162,7 +181,8 @@ public class TestItemType implements ItemType<TestPayload> {
 	}
 
 	record StudentView(
-			List<StudentQuestion> questions) {
+			List<StudentQuestion> questions,
+			@JsonInclude(JsonInclude.Include.NON_NULL) Boolean unchecked) {
 	}
 
 	@JsonPropertyOrder({ "text", "multiple", "options" })
@@ -188,7 +208,12 @@ public class TestItemType implements ItemType<TestPayload> {
 				continue;
 			}
 			checkOptions(question.options(), path + ".options", errors);
-			checkSeveralCorrect(question, path + ".options", errors);
+			if (isUnchecked(payload)) {
+				checkNoneMarked(question.options(), path + ".options", errors);
+			}
+			else {
+				checkSeveralCorrect(question, path + ".options", errors);
+			}
 		}
 		return errors;
 	}
@@ -199,6 +224,15 @@ public class TestItemType implements ItemType<TestPayload> {
 				.count();
 		if (correct > 1 && !Boolean.TRUE.equals(question.multiple())) {
 			errors.add(new FieldErrorDetail(path, FieldErrorCodes.INVALID_FORMAT));
+		}
+	}
+
+	private void checkNoneMarked(List<TestOption> options, String path, List<FieldErrorDetail> errors) {
+		for (int j = 0; j < options.size(); j++) {
+			TestOption option = options.get(j);
+			if (option != null && Boolean.TRUE.equals(option.correct())) {
+				errors.add(new FieldErrorDetail(path + "[" + j + "].correct", FieldErrorCodes.INVALID_FORMAT));
+			}
 		}
 	}
 

@@ -12,7 +12,7 @@ import { chooseLanguage, createTeacherAndLoginInUi, tabKey } from './accounts'
 import { settingsStops } from './itemSettingsStops'
 import { expectTitleFocused, post } from './itemSetup'
 import { settle } from './layout'
-import { lessonUrl, seedStudent } from './studentSetup'
+import { lessonUrl, seedStudent, isLivePoll } from './studentSetup'
 
 // The Ordering item type (web-item-reorder R1, R2, R4) against the real backend: the picker, the
 // draft flow, the layout of an entry and of the mode radios, the keys of the mode group and of
@@ -3014,7 +3014,10 @@ for (const lang of ['en', 'ru'] as const) {
       // then the picks are shown in the line, no request was sent and no data attribute
       // tells the order
       await settle(page)
-      expect(sent, at).toEqual([])
+      expect(
+        sent.filter((entry) => !isLivePoll(entry)),
+        at,
+      ).toEqual([])
       expect(await dataAttributes(words), at).toEqual([])
     }
   })

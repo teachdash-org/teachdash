@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -68,21 +69,24 @@ class ChoiceCorruptGuardTest {
 	}
 
 	@Test
-	@DisplayName("A corrupt stored test payload makes marks and acceptedAnswers throw without a stored value")
+	@DisplayName("A corrupt stored test payload, checked or unchecked, makes check, marks and acceptedAnswers throw without a stored value")
 	void aCorruptTestSnapshotThrowsWithoutAStoredValue() {
-		// given the test type, corrupt payloads that hold the secret value
+		// given the test type, corrupt payloads that hold the secret value, each without the flag and unchecked
 		TestItemType type = new TestItemType();
-		List<TestPayload> corrupt = List.of(
-				new TestPayload(null),
-				new TestPayload(List.of()),
-				new TestPayload(Arrays.asList((TestQuestion) null)),
-				new TestPayload(List.of(question(option(SECRET, null), option("b", false)))),
-				new TestPayload(List.of(new TestQuestion(SECRET, false, null))));
+		List<TestPayload> corrupt = Stream.of((Boolean) null, true)
+				.flatMap(unchecked -> Stream.of(
+						new TestPayload(null, unchecked),
+						new TestPayload(List.of(), unchecked),
+						new TestPayload(Arrays.asList((TestQuestion) null), unchecked),
+						new TestPayload(List.of(question(option(SECRET, null), option("b", false))), unchecked),
+						new TestPayload(List.of(new TestQuestion(SECRET, false, null)), unchecked)))
+				.toList();
 		JsonNode answer = json("[[0]]");
 
-		// when marks and acceptedAnswers are read from each corrupt payload
+		// when check, marks and acceptedAnswers are read from each corrupt payload
 		// then each call throws IllegalStateException and the message does not hold a stored value
 		for (TestPayload payload : corrupt) {
+			assertGuard(() -> type.check(payload, answer, CONTEXT));
 			assertGuard(() -> type.marks(payload, answer, CONTEXT));
 			assertGuard(() -> type.acceptedAnswers(payload, answer));
 		}

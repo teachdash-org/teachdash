@@ -7,6 +7,7 @@ import styles from './PageViewer.module.css'
 export function PageViewer({
   thumbnails,
   toolbar,
+  note,
   label,
   areaRef,
   onKeyDown,
@@ -18,6 +19,8 @@ export function PageViewer({
   thumbnails?: ReactNode
   // The row above the page; it takes no room while there is no control.
   toolbar?: ReactNode
+  // What stands between the toolbar and the page, such as a message about the toolbar.
+  note?: ReactNode
   // The name of the page area.
   label: string
   areaRef: Ref<HTMLDivElement>
@@ -49,7 +52,10 @@ export function PageViewer({
     >
       {thumbnails}
       <div className={styles.main}>
-        <div className={styles.toolbar}>{toolbar}</div>
+        <div className={styles.controls}>
+          <div className={styles.toolbar}>{toolbar}</div>
+          {note}
+        </div>
         <div
           ref={areaRef}
           className={styles.area}

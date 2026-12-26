@@ -196,7 +196,7 @@ A teacher adds items (lesson tasks and content) to a part of a lesson, lists the
 - **THEN** the admin's response is 403 with code `FORBIDDEN` and teacher A2's is 401 with code `UNAUTHENTICATED`, neither is a 404
 
 ### Requirement: R4 A teacher edits an item's payload and title with its version
-`PATCH .../parts/{partId}/items/{itemId}` with `{version, payload, title}` SHALL replace the payload and the title of the caller's item together and return 200 with the item as in R1. The title follows R1, binding-error rule included; a missing or null `title` clears it. A success adds 1 to `version` and sets `updatedAt` to now even if unchanged; nothing else changes (R4-S1). A stale `version` gives 409 `VERSION_CONFLICT`, no `errors`, no payload. Checks run in the order of R4-S8.
+`PATCH .../parts/{partId}/items/{itemId}` with `{version, payload, title}` SHALL replace the payload and title of the caller's item together, 200 with the item (R1). The title follows R1; a missing or null `title` clears it. A success adds 1 to `version` and sets `updatedAt` to now even if unchanged; nothing else changes (R4-S1), but an unchecked item loses its limit (R12). A stale `version` gives 409 `VERSION_CONFLICT`, no `errors`, no payload. Checks run in the order of R4-S8.
 
 #### Scenario: items/R4-S1 Edit an English item: the payload is replaced, the type and position are kept
 - **GIVEN** a logged-in teacher A with the course "English B1" (instruction "en", target "en") with a part with the items "One" and "Two" and a third item of the type `test-note` at position 3 with the payload `{"text": "Read the story aloud.", "hint": "Page 3"}`, all created at a time T with `version` 1, a teacher B, and the clock advanced by one hour
@@ -672,7 +672,7 @@ A teacher-only item SHALL NOT be sent or announced to, or acted on by, a student
 - **THEN** the responses are 200, 200 and 400 `VALIDATION_FAILED` with `TOO_LONG`, the log has a line with the teacher id and the item id for the set and for the clear, and it holds no part of the hint texts
 
 ### Requirement: R12 A teacher sets and clears the attempt limit of an item
-`PUT` with `{maxAttempts}` and `DELETE` on `.../parts/{partId}/items/{itemId}/attempts` SHALL set and clear `maxAttempts` (1 to 10, null on create) of the caller's item, in any homework or answer state, and return 200 with the item as R1, also on a repeat. `version` stays; `updatedAt` is now; no live event. On a type not checked automatically `PUT` is 400 `INVALID_FORMAT` at `maxAttempts` and `DELETE` changes nothing. Checks: 403, 401, malformed id 404, body 400, unknown id 404, type 400.
+`PUT` with `{maxAttempts}` and `DELETE` on `.../parts/{partId}/items/{itemId}/attempts` SHALL set and clear `maxAttempts` (1 to 10, null on create) of the caller's item, in any homework or answer state, and return 200 with the item as R1. `version` stays; `updatedAt` is now; no live event. On a type or item (item-test R5) not checked automatically `PUT` is 400 `INVALID_FORMAT` at `maxAttempts` and `DELETE` changes nothing; an edit making an item unchecked clears its limit. Check order: R12-S4.
 
 #### Scenario: items/R12-S1 Set, lower and clear the limit of an English and a Russian item
 - **GIVEN** teacher A with an English part holding the gap-fill items "Cats" and "Dogs" and a Russian part holding the true-false item "Верно или нет", all created at a time T with `version` 1 and no limit

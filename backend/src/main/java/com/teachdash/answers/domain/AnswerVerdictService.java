@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.teachdash.answers.persistence.AnswerVerdictRepository;
+import com.teachdash.answers.persistence.AnswerVerdictRepository.LockedAnswer;
 import com.teachdash.common.ApiException;
 import com.teachdash.common.FieldErrorCodes;
 import com.teachdash.common.FieldErrorDetail;
@@ -26,6 +27,7 @@ import com.teachdash.notifications.domain.NotificationType;
 import com.teachdash.notifications.domain.Notifications;
 
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 @Service
 public class AnswerVerdictService {
@@ -46,6 +48,8 @@ public class AnswerVerdictService {
 
 	private final Notifications notifications;
 
+	private final ObjectMapper mapper;
+
 	AnswerVerdictService(
 			AnswerLookup lookup,
 			AnswerVerdictRepository verdicts,
@@ -53,7 +57,8 @@ public class AnswerVerdictService {
 			AnswerService answerService,
 			Clock clock,
 			ApplicationEventPublisher events,
-			Notifications notifications) {
+			Notifications notifications,
+			ObjectMapper mapper) {
 		this.lookup = lookup;
 		this.verdicts = verdicts;
 		this.registry = registry;
@@ -61,13 +66,14 @@ public class AnswerVerdictService {
 		this.clock = clock;
 		this.events = events;
 		this.notifications = notifications;
+		this.mapper = mapper;
 	}
 
 	@Transactional
 	public void set(UUID teacherId, UUID courseId, UUID studentId, UUID lessonId, UUID itemId, RequestBodyText body) {
 		AnswerLookup.Found found = lookup.lockAndFind(teacherId, courseId, studentId, lessonId, itemId);
 		Input input = parseInput(body.text());
-		refuseAutoChecked(found.answer().itemType());
+		refuseAutoChecked(studentId, itemId, found.answer());
 		Instant now = Instant.now(clock).truncatedTo(ChronoUnit.MILLIS);
 		if (!verdicts.setVerdict(studentId, itemId, input.result(), now, input.submittedAt())) {
 			throw new ApiException(HttpStatus.CONFLICT, "ANSWER_CHANGED");
@@ -84,16 +90,31 @@ public class AnswerVerdictService {
 	@Transactional
 	public void clear(UUID teacherId, UUID courseId, UUID studentId, UUID lessonId, UUID itemId) {
 		AnswerLookup.Found found = lookup.lockAndFind(teacherId, courseId, studentId, lessonId, itemId);
-		refuseAutoChecked(found.answer().itemType());
+		refuseAutoChecked(studentId, itemId, found.answer());
 		verdicts.clearVerdict(studentId, itemId);
 		events.publishEvent(new AnswerUpdated(studentId, lessonId, itemId));
 	}
 
-	private void refuseAutoChecked(String itemType) {
-		ItemType<?> type = registry.find(itemType)
+	/** The snapshot of the answer decides, not the item as it is now. */
+	private void refuseAutoChecked(UUID studentId, UUID itemId, LockedAnswer answer) {
+		ItemType<?> type = registry.find(answer.itemType())
 				.orElseThrow(() -> new IllegalStateException("Unknown item type in a stored answer"));
-		if (type.autoChecked()) {
+		if (autoChecked(type, studentId, itemId, answer.itemSnapshot())) {
 			throw new ApiException(HttpStatus.CONFLICT, "ANSWER_AUTO_CHECKED");
+		}
+	}
+
+	private <P> boolean autoChecked(ItemType<P> type, UUID studentId, UUID itemId, String snapshot) {
+		try {
+			JsonNode payload = mapper.readTree(snapshot).get("payload");
+			if (payload == null || payload.isNull()) {
+				throw new IllegalStateException();
+			}
+			return type.autoChecked(mapper.convertValue(payload, type.payloadClass()));
+		}
+		catch (RuntimeException e) {
+			// No cause: a conversion message can quote the stored text.
+			throw new IllegalStateException("Corrupt answer of item " + itemId + " of student " + studentId);
 		}
 	}
 

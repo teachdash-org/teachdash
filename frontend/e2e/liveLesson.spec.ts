@@ -40,6 +40,8 @@ const copy = {
   endTitle: 'End the live lesson?',
   keep: 'Keep it running',
   ended: 'The live lesson has ended.',
+  join: 'Join',
+  invite: (title: string) => `Your teacher started a lesson: ${title}`,
 }
 
 type LiveFixtures = {
@@ -630,4 +632,99 @@ test('[web-live-lesson/R5-S15] a live lesson on the real application', async ({
   await page.setViewportSize({ width: 360, height: 740 })
   await expect(toLesson).toBeVisible()
   await expectNoSideScroll(page, "the student's live page at 360")
+})
+
+test('[web-live-lesson/R4-S28] A student joins from Home on the real application', async ({
+  page,
+  playwright,
+  baseURL,
+  startLive,
+}) => {
+  test.slow()
+  const seed = await seedStudent(page, playwright, baseURL, [greetings])
+  const teacher = await loginContext(
+    playwright,
+    baseURL,
+    seed.teacher.email,
+    seed.teacher.password,
+  )
+  // A homework of the lesson's exercise, for the page with a bar of its own.
+  const assigned = await teacher.post(
+    `/api/teacher/courses/${seed.courseId}/students/${seed.studentId}/homework`,
+    {
+      headers: await csrfHeaders(teacher),
+      data: { itemIds: [seed.lessons[0].itemIds[1]] },
+    },
+  )
+  expect(assigned.status(), 'creating the homework').toBe(201)
+  const homework = (await assigned.json()) as { id: string }
+
+  const course = page.getByRole('link', {
+    name: seed.courseTitle,
+    exact: true,
+  })
+  const join = page.getByRole('link', { name: copy.join, exact: true })
+  const bar = page.locator('[data-bottom-bar]').filter({ has: join })
+  const tabBar = page.getByRole('navigation', { name: en.rail.label })
+  // The bar's bottom is the window's, or the top of the tab bar below 64rem.
+  const expectAtBottom = () =>
+    expect(async () => {
+      const window = page.viewportSize()!
+      const floor =
+        window.width < 1024
+          ? (await tabBar.boundingBox())!.y
+          : await page.evaluate(() => document.documentElement.clientHeight)
+      const box = (await bar.boundingBox())!
+      expect(box.y + box.height).toBeCloseTo(floor, 0)
+    }).toPass()
+
+  await expect(course).toBeVisible()
+  const sessionId = await startLive(seed)
+
+  // The next read is at most 15 s away.
+  await expect(bar).toContainText(copy.invite(seed.lessons[0].title), {
+    timeout: 30_000,
+  })
+  await expectAtBottom()
+
+  await join.focus()
+  await expect(join).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/student\/live$/)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    seed.lessons[0].title,
+  )
+  // Its lesson, course and answers are in: leaving cancels no read.
+  await expectLessonShown(page, greetings.parts[0].title)
+
+  // At 360 px the homework bar, the live bar and the tab bar stand one above another. The
+  // bar is read at once when the page opens.
+  const viewport = page.viewportSize()!
+  await page.setViewportSize({ width: 360, height: 740 })
+  await page.goto(`/student/homework/${homework.id}`)
+  const send = page.getByRole('button', { name: 'Send to Anna' })
+  await expect(send).toBeVisible()
+  await expect(bar).toBeVisible()
+  await expectAtBottom()
+  await expect(async () => {
+    const homeworkBar = (await send.locator('xpath=../..').boundingBox())!
+    const live = (await bar.boundingBox())!
+    expect(homeworkBar.y + homeworkBar.height).toBeLessThanOrEqual(live.y + 0.5)
+  }).toPass()
+
+  await page.setViewportSize(viewport)
+  await page.goto('/student')
+  await expect(course).toBeVisible()
+  await expect(bar).toContainText(copy.invite(seed.lessons[0].title))
+  await expectAtBottom()
+
+  const ended = await teacher.post(
+    `/api/teacher/live-sessions/${sessionId}/end`,
+    { headers: await csrfHeaders(teacher) },
+  )
+  expect(ended.status(), 'ending the live lesson').toBe(204)
+  await teacher.dispose()
+
+  await expect(join).toHaveCount(0, { timeout: 30_000 })
+  await expect(bar).toHaveCount(0)
 })

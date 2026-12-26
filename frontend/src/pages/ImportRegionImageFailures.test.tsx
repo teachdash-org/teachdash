@@ -126,6 +126,9 @@ function server() {
     const path = url.replace('/api/', '').split('?')[0]
     const post = init?.method === 'POST'
     if (path === 'me') return Promise.resolve(json(teacher))
+    if (/^teacher\/imports\/[^/]+\/drafts$/.test(path)) {
+      return Promise.resolve(json({ drafts: [], draftedPages: [] }))
+    }
     if (path === 'csrf') return Promise.resolve(json({}))
     if (path === 'teacher/imports/extractors') {
       return Promise.resolve(json({ types: ['theory', 'gap-fill'] }))
