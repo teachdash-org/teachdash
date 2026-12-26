@@ -129,8 +129,8 @@ Size: 3 ADDED requirements (the number the limit counts) and 3 MODIFIED.
 ## Impact
 
 - `frontend/` only: `AdminTeachersPage`, a new lookup component, `api/adminTeachers.ts`, a new
-  `ui/DetailList`, a `Section` variant, `en.json`, `ru.json`, tests, one new e2e spec and a
-  one-line edit of `e2e/skeleton.spec.ts`.
+  `ui/DetailList`, a `Section` variant, `en.json`, `ru.json`, tests, one new e2e spec and
+  small edits of `e2e/skeleton.spec.ts` and `e2e/adminTeachers.spec.ts` (D18).
 - Existing endpoints only: `POST /api/admin/students/lookup` (`student-enrolment` R6),
   `GET /api/admin/students/{id}/teachers` (R3), `POST /api/admin/users/{id}/reset-link`
   (`accounts` R8). No backend, database, dependency or token change.
