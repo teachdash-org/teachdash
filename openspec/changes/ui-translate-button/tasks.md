@@ -24,7 +24,7 @@ Frontend only: no "Failing tests" section and no test review (D30). Each group l
 - [x] 4.2 Compare the scenarios with what was built; every spec correction goes in one commit before the code review. No correction needed: the scenarios match what is built.
 - [ ] 4.3 `scripts/full-build` once before the code gate request (with `scripts/check-scenario-coverage.sh`), by the main agent.
 - [x] 4.4 The "after" shots of design "Shot list" by `.agents/zshots.md`, after the stack build succeeded.
-- [ ] 4.5 The "Live check" block from design "Live-check items" (L1-L10); the "Decisions to check" block with the changed older tests (design decision 10), the points of D22, D27 and D29, what a screen reader says under "Not checked", and any `design-code.md` text as a proposal (D10).
+- [x] 4.5 The "Live check" block from design "Live-check items" (L1-L10); the "Decisions to check" block with the changed older tests (design decision 10), the points of D22, D27 and D29, what a screen reader says under "Not checked", and any `design-code.md` text as a proposal (D10).
 
 ## Workflow follow-up
 
