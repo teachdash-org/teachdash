@@ -26,7 +26,7 @@ Pure functions over integer stored pixels of the page (`pages[n].width/height`);
 | `rectFromCorners(a, b)` | the rectangle of two points in any order (dragging and two corners) | all four directions; equal points |
 | `moveRect(rect, dx, dy, page)` | move, size kept | each edge and corner of the page |
 | `resizeByHandle(rect, handle, point, page)` | 8 handles; past the opposite edge the rectangle turns over | each handle; crossing one and both edges |
-| `resizeByStep(rect, dx, dy, page)` | keys: right and bottom edge; a side is `min(max(side + d, 32), pageSide)`, shifted left or up when it would leave the page | grow, shrink to 32, at the right and bottom edge, from a side under 32 |
+| `resizeByStep(rect, dx, dy, page)` | keys: right and bottom edge only, `left` and `top` never change. Growing: `min(side + d, pageSide - start)`. Shrinking: `max(side + d, min(side, 32))`, so a side under 32 does not shrink | grow, shrink to 32, at the right and bottom edge, from a side under 32 (shrink: unchanged; grow: one step) |
 | `hitTest(rect, point, radius)` | the nearest handle within `radius`, else `inside`, else `outside`; `radius` is 24 CSS px for a mouse and 44 otherwise, halved, in page pixels | each handle; inside; outside; overlapping handles of a small rectangle |
 | `centredRect(page)` | `left = round(W/4)`, `top = round(3H/8)`, `width = round(W/2)`, `height = max(32, round(H/4))` | a tall, a wide and a 32 px page |
 | `tooSmall(rect)` | `width < 32 \|\| height < 32` | 31, 32 on each side |
@@ -38,18 +38,19 @@ Pure functions over integer stored pixels of the page (`pages[n].width/height`);
 
 ### `ui/RegionSelect` (the overlay)
 
-Rendered in the slot of `PageImage`, only when the image has loaded: an element over the whole image (`role="application"`, `tabIndex=0`, `aria-label`, `aria-describedby` the help) holding an SVG with percentage attributes (no inline style, no resize code), handle circles sized by token, a corner mark. Read-only (no handles, no listeners, not focusable) while a draft is open.
+Rendered in the slot of `PageImage`, only when the image has loaded: an element over the whole image (`role="application"`, `tabIndex=0`, `aria-label`, `aria-describedby` the help) holding an SVG with percentage attributes (no inline style, no resize code), handle circles sized by token, a corner mark. Read-only (no handles, no listeners, not focusable, no `touch-action` of its own) while a draft is open.
 
 - Pointer events for the drag: primary button, `setPointerCapture`, `preventDefault` on `pointerdown` and then `focus()`; the box is read with `getBoundingClientRect` in the handler. A move under 4 CSS px is no drag. `pointercancel`, `lostpointercapture` during a drag, window `blur` and a second pointer (a pinch) restore the rectangle of before the drag.
 - Two corners listen to `click` (mouse, finger, assistive technology; Playwright `tap()` in all projects). A `click` after a drag is ignored; the flag is reset at each `pointerdown`. A click without a drag always sets a corner, also inside the region.
 - Keys are handled on the surface; arrows, Enter and Escape call `preventDefault` and `stopPropagation`; with Ctrl, Alt or Meta they are left alone.
-- CSS: `touch-action: pinch-zoom`, `user-select: none`, `-webkit-touch-callout: none`; the image gets `draggable={false}`.
+- Enter with no region makes the centred one. A keydown of Enter on an existing region arms it, and the surface's keyup calls the page's Enter callback, which focuses "Get draft" and does nothing when that button is not shown. The button gets no key event of that press, so a held Enter cannot send a paid request.
+- CSS of the surface: `touch-action: pinch-zoom`, `user-select: none`, `-webkit-touch-callout: none`; the image gets `draggable={false}`.
 
 Rejected: positioned `div`s (need `style.setProperty` and resize handling); a canvas (no element per handle, redraw on resize).
 
 ### Where the state lives
 
-`ImportPage` holds the mode, region, type, course and draft; new page components hold the setup column and the draft block (pages import no CSS; layout goes into `ui/`). `ui/PageViewer` gets a second column beside the image and a way to drop the area's tab stop; `ui/PageImage` renders its `children` only when loaded. The draft block does not depend on the pages being shown, so a 404 of a later import read leaves the draft. In the mode the viewer's arrow handler does nothing.
+`ImportPage` holds the mode, region, type, course and draft; new page components hold the setup column and the draft block (pages import no CSS; layout goes into `ui/`). `ui/PageViewer` gets a second column beside the image and a way to drop the area's tab stop (draft column: see "Draft layout"); `ui/PageImage` renders its `children` only when loaded. The draft block does not depend on the pages being shown, so a 404 of a later import read leaves the draft. In the mode the viewer's arrow handler does nothing.
 
 `api/imports.ts` gains `listExtractors(signal)` and `extractDraft(importId, n, {courseId, rect, type}, signal)`. Parsers throw on a malformed body; `answerSource` is `page`, `suggested`, null or absent (null); the payload must be an object. `apiRequest` has no timeout, so the request lasts as long as the server takes.
 
@@ -61,14 +62,14 @@ A type is offered when the server lists it and `entryFor(code)` exists in the re
 |---|---|---|---|
 | off | viewer of #501, "Select exercise" | - | selecting |
 | selecting | surface, type, course, "Get draft" | - | off ("Done", second Escape), requesting |
-| requesting | busy "Get draft", "Cancel" | thumbnails, pager, "Done", surface, type, course | selecting (Cancel), failed, draft, off (import not ready or gone) |
+| requesting (with its follow-up reads) | busy "Get draft", "Cancel" | thumbnails and pager (presses ignored), "Done" (disabled), surface, type, course (disabled) | selecting (Cancel), failed, draft, off (import not ready or gone) |
 | failed | selecting plus the alert | - | requesting, selecting, off |
 | draft | editor, lesson, part, read-only region | page, region, type, course; thumbnails, pager, "Done" hidden | selecting (confirmed Discard, or saved) |
-| saving | draft, "Saving…" | also "Discard", lesson, part | draft (failure), selecting (201) |
+| saving (with the reads after a 404) | draft, "Saving…" | also "Discard", lesson, part; the Title field and the type's editor (`inert`) | draft (failure), selecting (201) |
 
-The alert stays until the next request, a page change or "Done". "Done" and a page change drop the region; type and course stay.
+The alert stays until the next request, a page change or "Done". "Item saved." stays until the next region is started (first corner, drag or key), the next request, a page change or "Done". "Done" and a page change drop the region; type and course stay. The chosen lesson and part are held with their course id in `ImportPage` and outlive the draft.
 
-**What drops a late answer.** Each extraction has its own `AbortController` and attempt number: Cancel and unmount abort it, and an answer whose attempt is not the current one is ignored. An in-flight ref, set before the first `await`, makes a double press one request (the same for Save). A lessons or parts read carries the course or lesson it was made for and is ignored when the choice has moved on. A save answered after unmount does nothing.
+**What drops a late answer.** Each extraction has its own `AbortController` and attempt number, which cover its follow-up reads too: Cancel and unmount abort them, and an answer whose attempt is not the current one is ignored. An in-flight ref, set before the first `await`, makes a double press one request (the same for Save). A lessons or parts read carries the course or lesson it was made for and is ignored when the choice has moved on. A save answered after unmount does nothing.
 
 ### Draft safety
 
@@ -79,6 +80,8 @@ The alert stays until the next request, a page change or "Done". "Done" and a pa
 | Browser Back or Forward | Not intercepted, the existing behaviour of `LeaveGuard` (#666). Not widened here; the draft is lost |
 | Session ends (401) | The existing session-ended flow goes to login; the draft is lost, as in the lesson editor |
 | "Discard", Escape | "Discard" asks; Escape never discards |
+| Typing while a save runs, which the 201 would drop | The fields are `inert` while saving |
+| Leaving while a save runs, then making the item again | The dialog's `body` is `imports.region.leaveSavingBody`: the item may already be in the lesson. The request is not aborted; its late answer does nothing |
 | Page change, type or course change | Hidden or locked while a draft is open |
 | Window crosses 64rem | Title and payload are the page's state; the editor may mount again |
 | The "add a part" link | Opens in a new tab |
@@ -90,16 +93,22 @@ The alert stays until the next request, a page change or "Done". "Done" and a pa
 
 ### Save
 
-As the lesson page's first save: run the check the editor registered (nothing sent if it finds errors), then `createItem(courseId, lessonId, partId, type, payload, normaliseTitle(title))`. Without a lesson or part, the field message and no request. Failures, with `saveErrorsFor` and `withUnshownBanner` of `pages/saveErrors.ts`:
+As the lesson page's first save: run the check the editor registered (nothing sent if it finds errors), then `createItem(courseId, lessonId, partId, type, payload, normaliseTitle(title))`. Without a lesson or part, the field message and no request. While it runs, `EditorPane` gets `lockWhileSaving`. After a failure focus goes to the first invalid field or select, else to "Save" (found in the form `onSave` was given), and only when it is on `<body>` or still where the press left it (the disabled "Save" and the inert fields drop it). Failures, with `saveErrorsFor` and `withUnshownBanner` of `pages/saveErrors.ts`:
 
 - 400 field errors at the fields; 409 `ITEM_LIMIT_REACHED` and other 4xx: the footer banner as for any item.
-- 404: keep the draft, read lessons and parts again, show `items.moveTo.targetGone`; when the course itself is gone, `coursePicker.gone`, and only "Discard" remains useful (the course is fixed until then).
-- No `ApiError` with a 4xx status (network, 5xx, unreadable 201): the banner key is `imports.region.maybeSaved`, and "Open the lesson" (new tab) stands by the pickers.
+- 404: keep the draft, read lessons and parts again, show `items.moveTo.targetGone`; when the course itself is gone, `coursePicker.gone`, and only "Discard" remains useful (the course is fixed until then). The save stays busy until these reads end; when one fails, `items.moveTo.loadFailed` with "Try again".
+- No `ApiError` with a 4xx status (network, 5xx, unreadable 201): the banner key is `imports.region.maybeSaved`, and "Open the lesson" (new tab) is the `bannerAction` under it, with the lesson of the request that was sent, not the one chosen later.
 - 401: the session-ended flow.
 
-Part preselection: `partId` of the URL when listed, else the only part, else the last. A full part is known only from the 409.
+Preselection: the first draft takes `lessonId` and `partId` of the URL when listed; a later draft of the same course takes the lesson and part chosen before, after Save and after Discard, when still listed; a draft of another course takes neither. Otherwise: the only lesson or none; the only part, else the last. A full part is known only from the 409.
 
-The draft given to `EditorPane`: a synthetic item (`id: 'new'`, `title: null`, the answered payload), `draftNumber` counted per draft, `partTitle` undefined until a part is chosen (then the position line shows), `phone` below 64rem, the suggestion banner as `notice`. The editor's `draftPayload` of the registry is not used.
+After "Check again" or the pickers' "Try again" focus goes to the first select that appeared, or stays on "Check again" when nothing was added; focus moved elsewhere stays.
+
+The draft given to `EditorPane`: a synthetic item (`id: 'new'`, `title: null`, the answered payload), `draftNumber` counted per draft, `partTitle` undefined until a part is chosen (then the position line shows), `phone` below 64rem. Its `notice` holds the lesson and part selects and, under them, the suggestion banner, in a `ui` component as wide as the column. The editor's `draftPayload` of the registry is not used.
+
+### Draft layout
+
+From 64rem the image and `EditorPane` are two equal columns. The pane is used as in the lesson builder (`.pane`: sticky, `100vh`, own scroll, footer at its bottom), with no change of its CSS. Its section is the direct child of a flex container that stretches to the height of the row (`PageViewer`'s second column), which is what `flex: 1` and `position: sticky` need; the image scrolls with the document. Nothing stands above the pane in its column. When the draft opens, the heading is focused without scrolling and the column's top, which is the pane's, is brought to the window's top (`scrollIntoView({block: 'start'})`, no smooth scroll), so "Save" is inside the window. Below 64rem the editor follows the image in one column and focus on the heading scrolls as usual.
 
 ### Failures of the request
 
@@ -115,17 +124,19 @@ The page keeps the code, not the text, so a language switch translates it. Texts
 | 429 `RATE_LIMITED`, 504 `LLM_TIMEOUT` | by code | Try again |
 | 502 `LLM_PROVIDER_ERROR`, 500, any other code or status, unreadable 200 | `generic` | Try again |
 | No status (network) | `network` | Try again |
-| 400 on `rect.*` | `imports.region.tooSmall` | region |
+| 400 on `rect.*` | `imports.region.tooSmall`: no alert; the field message by the image, focus on the selection, until the region changes | region |
 | 400 on `type` | `UNKNOWN_TYPE`; types read again | type |
 | 404 | the import is read again: 404 gives the viewer's "not available"; else courses are read again: course gone gives `coursePicker.gone`, else `generic` with Try again | course |
 | 409 `IMPORT_NOT_READY` (#1167) | the import is read again: the viewer's processing or failed state; still ready gives `notReady` | Try again |
 | 401 | the session-ended flow | - |
 
+The reads of rows 400 on `type`, 404 and 409 belong to the request: the busy state stays, "Cancel" aborts them and a late answer is dropped. When one fails (other than the 404 of the import), the alert shows `generic`, or `network` with no status, with "Try again". A type or course that is no longer listed is cleared.
+
 Works with and without #1167: without it the 409 never comes.
 
 ### Shared files changed
 
-`ui/EditorPane`: `partTitle` optional, no position line without it. `ui/TextLink`: optional `target` (with `rel="noopener"`), for the new-tab links. `ui/PageImage`, `ui/PageViewer`: as above. `EditorFooter` and the item editors are not changed.
+`ui/EditorPane`, three optional additions, the lesson page unchanged: `partTitle` optional, with no position line without it; `lockWhileSaving`, which sets `inert` while `view.saving` on a wrapper of the Title field and the type's editor (the wrapper is always rendered, so the editor is not mounted anew; the footer is outside it); `bannerAction`, shown as the footer's existing `bannerActions` under a save-error banner. `ui/TextLink`: optional `target` (with `rel="noopener"`), which adds the hidden text `content.opensInNewTab` to the link. `ui/PageImage`, `ui/PageViewer`: as above. `Pager`, `PageThumbnails`, `EditorFooter`, `EditorPane.module.css` and the item editors are not changed.
 
 ### Privacy
 
@@ -139,7 +150,7 @@ No new dependency, no new token, no identity, no `design-code.md` edit, no Flywa
 - [A portrait page fills a phone screen and one finger cannot scroll past it] → "Done" above the image, pinch and two-finger pan stay.
 - [The browser's native image drag or iOS callout swallows pointer events] → the CSS and attributes of the overlay; live check on real phones.
 - [The accent outline is invisible on a dark page] → a surface-colour halo under it.
-- [The editor's footer may not fit beside the page even at 64rem, or may fit at 50rem] → checked in the first working shots (D1).
+- [The editor's footer may not fit beside the page even at 64rem, or may fit at 50rem] → checked in the first working shots and reported in "Decisions to check"; 64rem stays (D1, 32).
 - [A draft has no preview before the first save, so a formula is not seen rendered] → existing behaviour of a draft, unchanged.
 - [`suggested` cannot be seen with a theory draft] → mocked in tests and shots.
 - [Another open PR adds i18n keys] → all new keys are inside `imports.region`.
@@ -194,13 +205,14 @@ selecting, >= 64rem
 |        | +----------------------+  |                            |
 
 draft, >= 64rem (thumbnails and pager hidden)
-| image with the region (read-only) | Lesson [v]  Part [v]            |
-|                                   | Theory            (EditorPane)  |
-|                                   | [suggestion banner] Title, text |
+| image with the region (read-only) | Theory            (EditorPane)  |
+| (scrolls with the document)       | Lesson [v]  Part [v]            |
+|                                   | [suggestion banner]             |
+|                                   | Title, text       (own scroll)  |
 |                                   | [Save] [Discard] Not saved yet  |
 ```
 
-360 px (all below 64rem): one column with `--space-group` gutters: back, title, [thumbnail strip, pager], "Done", image at full width, help, type, course, "Get draft"; with a draft: image, lesson, part, editor (`phone` view), footer above the tab bar. Buttons wrap; long Russian wraps; no horizontal scroll.
+360 px (all below 64rem): one column with `--space-group` gutters: back, title, [thumbnail strip, pager], "Done", image at full width, help, type, course, "Get draft"; with a draft: image, editor (`phone` view: head, lesson, part, banner, fields), footer above the tab bar. Buttons wrap; long Russian wraps; no horizontal scroll.
 
 ### States per screen
 
@@ -211,7 +223,7 @@ draft, >= 64rem (thumbnails and pager hidden)
 - Requesting: busy "Get draft", wait line, "Cancel"; the rest disabled.
 - Failure: danger banner above the selects, "Try again" under it where the table gives one.
 - Draft: editor; suggestion banner; save errors; footer banners; discard dialog.
-- Saved: success banner "Item saved." with "Open the item" above the setup column; no region.
+- Saved: success banner "Item saved." with "Open the item" above the setup column (an always-rendered `StatusMessage`, so it is announced); no region.
 
 ### Copy
 
@@ -242,6 +254,7 @@ Keys under `imports.region` in `en.json` and `ru.json`; in Russian a one-letter 
 | `saved` / `open` | Item saved. / Open the item | Элемент сохранён. / Открыть элемент |
 | `maybeSaved` / `openLesson` | The item may have been saved. Check the lesson before you save again. / Open the lesson | Элемент мог сохраниться. Проверьте урок, прежде чем сохранять снова. / Открыть урок |
 | `discardBody` | The draft is not saved and will be lost. | Черновик не сохранён и будет потерян. |
+| `leaveSavingBody` | The item is being saved and may already be in the lesson. | Элемент сохраняется и, возможно, уже есть в уроке. |
 | `errors.NOTHING_RECOGNISED` | Nothing was recognised in the region. Change the region. | В области ничего не распознано. Измените область. |
 | `errors.NOT_THIS_TYPE` | The region is not an exercise of this type. Choose another type or change the region. | В области не упражнение этого типа. Выберите другой тип или измените область. |
 | `errors.EXTRACTION_INVALID` | The draft could not be made from this region. Try again, choose another type or select a smaller region. | Не удалось составить черновик по этой области. Повторите, выберите другой тип или выделите область поменьше. |
@@ -256,14 +269,14 @@ Keys under `imports.region` in `en.json` and `ru.json`; in Russian a one-letter 
 | `errors.UNKNOWN_TYPE` | This type is no longer available. Choose another. | Этот тип больше не доступен. Выберите другой. |
 | `errors.notReady` | This file is not ready yet. Try again in a moment. | Файл ещё не готов. Повторите чуть позже. |
 
-Reused: `items.moveTo.lesson`, `.part`, `.chooseLesson`, `.choosePart`, `.lessonRequired`, `.partRequired`, `.noLessons`, `.targetGone`, `.loadFailed`; `coursePicker.placeholder`, `.required`, `.gone`; `items.draft.notSaved`; `items.discard.title`, `.cancel`, `.confirm`; `imports.backToList`; `ui.tryAgain`, `ui.loading`.
+Reused: `items.moveTo.lesson`, `.part`, `.chooseLesson`, `.choosePart`, `.lessonRequired`, `.partRequired`, `.noLessons`, `.targetGone`, `.loadFailed`; `coursePicker.placeholder`, `.required`, `.gone`; `items.draft.notSaved`; `items.discard.title`, `.cancel`, `.confirm`; `imports.backToList`; `ui.tryAgain`, `ui.loading`; `content.opensInNewTab` (hidden text of the three new-tab links).
 
 ### A11y
 
 - Focus order in the mode: way back, thumbnails, pager, "Done", the selection surface, type, course, "Get draft". The image area group is no tab stop.
 - Keyboard: R4-S4. Without dragging: two corners (WCAG 2.5.7).
-- One `LiveStatus` for position (500 ms after the last key, at pointer release, nothing during a drag), corner, cleared, canceled, ready. Success and neutral banners `role="status"`, failures `role="alert"` in a focusable wrapper.
-- Named focus targets: "Cancel" when a request starts; "Get draft" after Cancel and Discard; the editor heading when a draft opens; the alert after a failure (unless focus moved elsewhere); the surface after Save; "Select exercise" after Escape or "Done".
+- One `LiveStatus` for position (500 ms after the last key, at pointer release, nothing during a drag), corner, cleared, canceled, ready; with `suggested`, `ready` followed by the `suggested` text, since a banner mounted with its text is not announced. Success and neutral banners `role="status"`, failures `role="alert"` in a focusable wrapper.
+- Named focus targets: "Cancel" when a request starts; "Get draft" after Cancel and Discard; the editor heading when a draft opens; the alert after a failure (unless focus moved elsewhere); the surface after Save and after a refused region; "Select exercise" after Escape or "Done"; after a failed Save the first invalid field or select, else "Save"; after "Check again" or the pickers' "Try again" the select that appeared, else "Check again" keeps it. Focus the person has moved elsewhere is left alone.
 - Draft fields, option texts and course names carry the course's content language as `lang`.
 - Targets: `--control-height`; handle hit area 24 CSS px for a mouse, 44 for touch.
 
@@ -279,11 +292,11 @@ Density: that of the builder editor.
 
 **Mode on, nothing or a region drawn (>= 64rem).** Hierarchy: 1 the page with its region; 2 type, course and primary "Get draft"; 3 help line (muted, `--text-small`). Layout: thumbnails | toolbar and image | setup column. Region: SVG over the image; accent stroke over a wider surface halo; no dimming. Handles: 8 dots, surface fill, accent stroke. Image cursor: crosshair.
 
-**Request running.** "Get draft" busy "Reading the region…" (width reserved), wait line, secondary "Cancel"; selects, overlay, thumbnails, pager disabled; region stays.
+**Request running.** "Get draft" busy "Reading the region…" (width reserved), wait line, secondary "Cancel"; "Done" and selects disabled, overlay takes no input, presses on thumbnails and pager are ignored (no new disabled look); region stays.
 
 **Failure.** Danger banner above the selects (`role="alert"`, focused), "Try again" secondary under it where the table gives one.
 
-**Draft open (>= 64rem).** Hierarchy: 1 editor and its "Save"; 2 the source image with the region (read-only, no handles); 3 lesson and part selects. Layout: two equal columns, image | `EditorPane` (sticky pane, left divider). Thumbnails, pager, mode setup hidden. Lesson and part selects in the block before the pane; the neutral suggestion banner in `notice`. Footer: "Save", "Discard", "Not saved yet" (unchanged component).
+**Draft open (>= 64rem).** Hierarchy: 1 editor and its "Save"; 2 the source image with the region (read-only, no handles); 3 lesson and part selects. Layout: two equal columns, image | `EditorPane` (sticky pane, left divider; see "Draft layout"). Thumbnails, pager, mode setup hidden. Lesson and part selects and, under them, the neutral suggestion banner in `notice`, under the editor's head. Footer: "Save", "Discard", "Not saved yet" (unchanged component); "Open the lesson" under the banner of an unknown outcome.
 
 **Saved.** Success banner "Item saved." with "Open the item" above the setup column; mode on, no region.
 
@@ -299,6 +312,8 @@ Density: that of the builder editor.
 - Same, teacher, en, about 900 px: stacked editor, footer above the tab bar, no horizontal scroll. Reason: width not shot.
 - Same, teacher, en, keyboard only and VoiceOver: arrows reach the surface, announcements after a pause, Escape twice. Reason: screen reader.
 - Same, teacher, ru, 360 and 1280 px: help, failure texts, footer wrap. Reason: locale not shot.
+- `/teacher/imports/<id>`, teacher, en, 1280 px, mode on: "Loading…" in the setup column (slow network); no types (server with no extractor listed); no courses (teacher account without a course). Reason: same layout as a shot state, not shot.
+- Same, draft open: a course with no lesson (link and "Check again"); the course deleted in another tab, then "Save" (course gone). Reason: same layout as `region-no-part` and `region-part-full`.
 - One real region by hand through the #1126 bridge with a self-drawn page on the local stack: draft, save, open the item. Reason: real provider path. An extra check, not a gate; no paid provider and no key.
 
 ### Design rules in play
@@ -349,3 +364,9 @@ Desktop 1280x800, pages and texts drawn and invented by us.
 | crop `region-no-part` | link and "Check again" |
 | crop `region-discard-dialog` | the question before a loss |
 | crop `region-part-full` (mocked 409) | banner in the footer |
+| crop `region-focus` | focus ring on the selection |
+| crop `region-fields-missing` | the three field messages |
+| crop `region-page-too-small` | disabled "Select exercise" with its reason |
+| crop `region-setup-error` | setup column load error |
+| crop `region-picker-error` | lessons and parts load error in the editor |
+| crop `region-maybe-saved` (mocked 500) | message with "Open the lesson" |

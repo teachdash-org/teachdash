@@ -2,16 +2,16 @@
 
 ## Clarifications
 
-Unattended run: the questions were not put to the engineer. Each item below (D1-D17, O1-O6, 18-30) was decided by the main agent on the engineer's delegation. Items marked (o) are refinements by the orchestrator, decided on the same delegation. "Engineer must look" marks a departure from the issue or a choice the engineer should check.
+Unattended run: the questions were not put to the engineer. Each item below (D1-D17, O1-O6, 18-30) was decided by the main agent on the engineer's delegation. Items marked (o) are refinements by the orchestrator, decided on the same delegation; 31-46 settle the findings of the spec critic. "Engineer must look" marks a departure from the issue or a choice the engineer should check.
 
-- D1. The editor stands beside the page from 64rem, below it narrower. The issue says 50rem; the editor's footer does not fit beside the page below 64rem (read from CSS, checked in the first working shots; if it fits at 50rem, the issue's value is taken). **Engineer must look.**
+- D1. The editor stands beside the page from 64rem, below it narrower. The issue says 50rem; the editor's footer does not fit beside the page below 64rem (read from CSS). 64rem is final for this change; the check in the first working shots only reports to "Decisions to check" (32). **Engineer must look.**
 - D2. Thumbnails and pager are hidden while a draft is open; the page arrow keys are off in the mode.
 - D3. A page change drops the region and keeps the mode; page, region, type and course are locked while a request runs.
 - D4. A region can be made without dragging: tap or click two opposite corners. **Engineer must look.**
 - D5. Keys: arrows move by 1%, Shift and arrows resize; the first arrow or Enter makes a centred region; Enter focuses "Get draft" and does not send (the issue says "Enter confirms"); Escape clears the region, a second Escape leaves the mode. With a draft open Escape never discards it. **Engineer must look.**
 - D6. The position is announced in percent, 500 ms after the last key or at pointer release.
 - D7. A region under 32 px stays drawn, with a message; nothing is sent. The check uses the server's rounding.
-- D8. `touch-action: pinch-zoom` on the image in the mode only; "Done" is there for every pointer.
+- D8. `touch-action: pinch-zoom` on the selection surface, so in the mode only; "Done" is there for every pointer.
 - D9. Primary: "Get draft", then the editor's "Save"; all else secondary.
 - D10. The draft carries the existing label "Not saved yet" instead of the issue's "Draft, not saved": one text for one state. **Engineer must look.**
 - D11. `answerSource: suggested`: a banner until Save says that the model proposed the answers and they must be checked.
@@ -40,6 +40,22 @@ Unattended run: the questions were not put to the engineer. Each item below (D1-
 - 28. (o) `web-import/R3-S13` (tab order) is modified: the mode button stands between the pager and the image. The other R3 scenarios describe the viewer with the mode off and stay.
 - 29. (o) In the mode the selection surface is the one tab stop of the image; arrows, Enter and Escape handled there do not reach the viewer.
 - 30. (o) A region can be drawn only when the page image has loaded.
+- 31. (o) From 64rem `EditorPane` is used as in the lesson builder (sticky, window-high, own scroll) beside the image, which scrolls with the document. Lesson and part selects and the suggestion banner are in its `notice` slot. When the draft opens, the pane's top is brought to the window's top without smooth scrolling. No CSS change of the pane.
+- 32. (o) D1 is final at 64rem: `EditorFooter` and `useIsWide` are built for it, and 50rem would change shared builder files.
+- 33. (o) `touch-action` is on the selection surface and asserted there; after "Done" the surface is gone.
+- 34. (o) A failed Save puts focus on the first invalid field or select, else on "Save"; the pickers' "Check again" and "Try again" on the select that appeared (else it stays on "Check again"). Focus the person has moved is left alone.
+- 35. (o) While a Save runs the draft's fields are inert, through one optional prop of `EditorPane`; "Save" stays outside.
+- 36. (o) Leaving while a Save runs asks with "The item is being saved and may already be in the lesson."; a late 201 does nothing.
+- 37. (o) The reads that follow 404, 409 and `UNKNOWN_TYPE` belong to the request (busy, "Cancel", late answers dropped); a failed one shows the generic or network text with "Try again". The reads after a create 404 likewise keep the draft and say "Lessons and parts could not be loaded." with "Try again".
+- 38. (o) The chosen lesson and part are kept for the next draft of the same course, after Save and Discard; the address counts for the first draft only.
+- 39. (o) Shift and arrows stop at the page's edge and never move the left or top edge. On a region under 32 px a shrinking key does nothing, a growing one adds its step.
+- 40. (o) Enter moves focus on keyup when its keydown was on the selection; with no "Get draft" it does nothing.
+- 41. (o) "Open the lesson" belongs to the lesson of the sent request and stands with the message.
+- 42. (o) While a request runs, presses on thumbnails and pager are ignored; "Done" and the selects are disabled.
+- 43. (o) "Item saved." goes with the next region started, the next request, a page change or "Done".
+- 44. (o) With `suggested` the announcement is "The draft is ready." followed by the warning.
+- 45. (o) A type or course that no longer exists is cleared. A 400 for `rect.*` shows the too-small message with focus on the selection, as the client's check.
+- 46. (o) New-tab links carry the app's hidden hint `content.opensInNewTab`.
 
 ## Research
 
@@ -64,7 +80,7 @@ None.
 
 ### Modified Capabilities
 
-- `web-import`: adds R4 (select a region), R5 (type, course, request), R6 (edit and save the draft), R7 (failures); modifies R3 only for scenario R3-S13 (the tab order gains the mode button).
+- `web-import`: adds R4 (select a region), R5 (type, course, request), R6 (edit and save the draft), R7 (failures); modifies R3 for its text (the keys, thumbnails and pager in the mode and with a draft) and scenario R3-S13 (the tab order gains the mode button).
 
 ## Out of scope
 

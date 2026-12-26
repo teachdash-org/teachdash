@@ -4,7 +4,7 @@
 
 ### Requirement: R4 The teacher selects a region of the page
 
-On a shown page, "Select exercise" SHALL start a mode in which the teacher marks one rectangle by dragging, by two opposite corners or by keyboard, and moves and resizes it. The mode SHALL stop one-finger scrolling on the image only, SHALL offer "Done" to leave, and SHALL announce the region in percent. A region with a side under 32 pixels of the stored page SHALL be refused with a message.
+On a shown page, "Select exercise" SHALL start a mode in which the teacher marks one rectangle by dragging, by two opposite corners or by keyboard, and moves and resizes it. The mode SHALL stop one-finger scrolling on the selection surface only, SHALL offer "Done" to leave, and SHALL announce the region in percent. A region with a side under 32 pixels of the stored page SHALL be refused with a message.
 
 #### Scenario: web-import/R4-S1 Starting and leaving the mode
 - **GIVEN** a ready import of 3 pages whose page image has loaded, and in further runs one whose image is still loading or has failed
@@ -27,11 +27,12 @@ On a shown page, "Select exercise" SHALL start a mode in which the teacher marks
 - **AND** Escape after the first click removes the mark and leaves the mode on
 
 #### Scenario: web-import/R4-S4 The keyboard
-- **GIVEN** focus on the selection of a page of 1000 by 2000 pixels with no region, and in a second run Enter as the first key
-- **WHEN** the teacher presses an arrow key once, then arrows, Shift and arrows, Enter, Escape and Escape again
-- **THEN** the first arrow or Enter makes a centred region of half the width and a quarter of the height, and 500 ms after the last key "Left 25%, top 38%, width 50%, height 25%" is announced once
-- **AND** an arrow moves the region by 1% of the page's side, and Shift with an arrow moves its right or bottom edge by the same, never past the page and never to a side under 32 px
-- **AND** Enter on an existing region puts focus on "Get draft" and sends nothing
+- **GIVEN** focus on the selection of a page of 1000 by 2000 pixels with no region, in a second run Enter as the first key, and in a further run a region under 32 px drawn by pointer
+- **WHEN** the teacher presses an arrow key once and waits 500 ms, then presses arrows, Shift and arrows, Enter, Escape and Escape again
+- **THEN** the first arrow or Enter makes a centred region of half the width and a quarter of the height, and 500 ms after that key "Left 25%, top 38%, width 50%, height 25%" is announced once
+- **AND** an arrow moves the region by 1% of the page's side, and Shift with an arrow moves its right or bottom edge by the same, stopping at the page's edge (the left and top edge never move) and at 32 px
+- **AND** on a region under 32 px a shrinking key does nothing and a growing one adds its step
+- **AND** Enter pressed on an existing region puts focus on "Get draft" when the key is released, so a held Enter never presses it, and sends nothing; with no "Get draft" shown it does nothing
 - **AND** the first Escape removes the region and announces "Selection removed.", the second leaves the mode with focus on "Select exercise"
 - **AND** a key with Ctrl, Alt or Meta is left to the browser
 
@@ -55,7 +56,7 @@ On a shown page, "Select exercise" SHALL start a mode in which the teacher marks
 #### Scenario: web-import/R4-S8 Two corners and the scroll lock in a browser
 - **GIVEN** (Playwright in the three projects, the import requests mocked) a ready import of one drawn page at the project's width
 - **WHEN** the teacher presses "Select exercise", taps (on the desktop clicks) two points of the image, and then presses "Done"
-- **THEN** the region is shown and announced, the computed `touch-action` of the image is `pinch-zoom` in the mode and `auto` after "Done", and there is no horizontal scroll
+- **THEN** the region is shown and announced, the computed `touch-action` of "Selection on page 1" is `pinch-zoom`, after "Done" there is no selection surface, and there is no horizontal scroll
 
 ### Requirement: R5 The teacher chooses type and course and requests the draft
 
@@ -125,12 +126,14 @@ An answer SHALL open as an unsaved draft in the type's item editor, beside the p
 - **WHEN** the answer arrives with the payload text «Мой дом стоит у реки.» and `answerSource` null
 - **THEN** the editor of "Theory" shows that text with `lang="ru"`, an empty Title field, "Save", "Discard" and "Not saved yet" («Ещё не сохранено»), no position line, no suggestion banner, and "The draft is ready." is announced
 - **AND** focus is on the editor's heading, and the page image stays with the region drawn and no handles
+- **AND** the lesson and part selects stand in the editor, under its head
 - **AND** the thumbnails, pager, "Done", type and course are not shown, and Left and Right change nothing
 
 #### Scenario: web-import/R6-S2 Proposed answers are flagged
 - **GIVEN** a `gap-fill` draft answered with `answerSource` `suggested`, and in further runs `page`
 - **WHEN** the draft is shown, edited, its lesson changed, and then saved
 - **THEN** in the first run a banner above the editor reads "The model proposed the answers. Check them before you save." until the save succeeds
+- **AND** in the first run the announcement is "The draft is ready." followed by the banner's text
 - **AND** in the other runs there is no banner
 
 #### Scenario: web-import/R6-S3 Lesson and part are chosen
@@ -139,61 +142,71 @@ An answer SHALL open as an unsaved draft in the type's item editor, beside the p
 - **THEN** `l2` and `p2` are chosen; otherwise the only lesson is chosen or none ("Choose a lesson…"), and the lesson's only part, else its last one
 - **AND** options carry the course's content language as `lang`, a late answer for the lesson left behind changes nothing, and with a part chosen the editor's head reads "New item in “{part title}”"
 - **AND** a failed read shows "Lessons and parts could not be loaded." with "Try again", and the draft stays
+- **AND** after a successful "Try again" focus, if it was on it, is on the first select that appeared
 
 #### Scenario: web-import/R6-S4 No lesson or no part
 - **GIVEN** a draft whose chosen lesson has no part, and in a second run a course with no lesson
 - **WHEN** the teacher reads the message, adds the part or lesson elsewhere and presses "Check again"
-- **THEN** it reads "This lesson has no parts." with the link "Add a part in the lesson" to that lesson, or "This course has no lessons." with "Add a lesson in the course" to the course, each opening in a new tab
+- **THEN** it reads "This lesson has no parts." with the link "Add a part in the lesson" to that lesson, or "This course has no lessons." with "Add a lesson in the course" to the course, each opening in a new tab and each named with "(opens in a new tab)"
 - **AND** "Check again" reads the list again and offers what was added, the draft unchanged
+- **AND** focus goes to the select that appeared, or stays on "Check again" when nothing was added, and is not moved if the teacher has moved it elsewhere
 
 #### Scenario: web-import/R6-S5 Save creates the item
 - **GIVEN** an edited draft with lesson `l1` and part `p1`, and in a first run none chosen
 - **WHEN** the teacher presses "Save", with a part chosen twice at once while the create request is held
 - **THEN** with none chosen "Choose a lesson." or "Choose a part." stands at the select, which takes focus, and nothing is sent
-- **AND** otherwise one create request goes to that part with the type, the edited payload and the title, "Save" reads "Saving…", and "Discard" and both selects are disabled
+- **AND** otherwise one create request goes to that part with the type, the edited payload and the title, "Save" reads "Saving…", "Discard" and both selects are disabled, and the Title field and the type's editor are inert, so nothing can be typed
 - **AND** on 201 "Item saved." is shown with the link "Open the item" to `/teacher/courses/c1/lessons/l1?item={id}`, the draft and region are gone, the mode, type and course stay, and focus is on the selection
+- **AND** "Item saved." goes with the next region started, the next request, a page change or "Done"
+- **AND** the next draft of `c1` opens with `l1` and `p1` chosen, whatever the address says; a draft of another course does not take them
 
 #### Scenario: web-import/R6-S6 A refused save keeps the draft
 - **GIVEN** a draft that the editor's own check refuses, and in further runs a create answered 400 with a field error, and 409 `ITEM_LIMIT_REACHED`
 - **WHEN** the teacher presses "Save", corrects or picks another part, and presses it again
 - **THEN** the check's and the server's errors show at their fields as in the lesson editor, the check's with nothing sent
+- **AND** after each failed "Save" focus is on the first invalid field or select, else on "Save", unless the teacher has moved it elsewhere
 - **AND** the 409 shows "You have reached the item limit for this part." in the footer
 - **AND** what was typed stays and the next "Save" sends it
 
 #### Scenario: web-import/R6-S7 The lesson or part is gone
 - **GIVEN** a draft whose create request answers 404, and in a second run whose course is gone too
-- **WHEN** the lessons and parts are read again
+- **WHEN** the lessons and parts are read again, and in a third run that read is held and then fails
 - **THEN** the draft stays, "That choice no longer exists. The list has been updated." is shown, and the teacher chooses again and saves
 - **AND** in the second run it reads "“English B1” no longer exists. The list has been updated.", "Save" sends nothing and "Discard" works
+- **AND** in the third "Save" reads "Saving…" while the read is held, and then "Lessons and parts could not be loaded." with "Try again" is shown
+- **AND** focus is then on the first invalid field or select, else on "Save"
 
 #### Scenario: web-import/R6-S8 A save with an unknown outcome
 - **GIVEN** a draft
 - **WHEN** the create request ends, in separate runs, with a network error, a 500 and a 201 that is not an item
-- **THEN** the footer reads "The item may have been saved. Check the lesson before you save again.", a link "Open the lesson" opens it in a new tab, and the draft stays
-- **AND** nothing is sent again until the teacher presses "Save", which sends one request
+- **THEN** the footer reads "The item may have been saved. Check the lesson before you save again.", with a link "Open the lesson (opens in a new tab)" under it, and the draft stays
+- **AND** the link leads to the lesson the request was sent to, also after another lesson is chosen
+- **AND** nothing is sent again until the teacher presses "Save", which sends one request, and focus after the failure is on "Save"
 
 #### Scenario: web-import/R6-S9 Discard asks first
 - **GIVEN** an open draft
 - **WHEN** the teacher presses Escape, then "Discard", "Keep editing", "Discard" again and "Discard changes"
 - **THEN** Escape in the editor discards nothing, and "Discard" opens "Discard changes?" with "The draft is not saved and will be lost."; "Keep editing" keeps the draft with focus on "Discard"
 - **AND** "Discard changes" sends nothing and returns to selecting with region, type and course kept and focus on "Get draft"
+- **AND** the next draft of the same course opens with the lesson and part that were chosen
 
 #### Scenario: web-import/R6-S10 The draft is not lost by leaving or by a change around it
 - **GIVEN** an open draft with typed changes, and in a second run its save held
 - **WHEN** the teacher presses "Back to imports" or the phone back button or a rail link, presses "Keep editing"; the window crosses 64rem; the import read answers 404 after an image "Try again"; a tab close or reload is tried
 - **THEN** each in-app way out asks "Discard changes?" first, and keeping stays on the page
+- **AND** in the second run the question reads "The item is being saved and may already be in the lesson.", and a 201 answered after leaving does nothing
 - **AND** the typed values survive the width change and the 404, after which the draft can still be saved
 - **AND** `beforeunload` is cancelled while the draft is open or saving, and not while only selecting, requesting or after a save
 
 #### Scenario: web-import/R6-S11 The draft fits beside and below the page
 - **GIVEN** (Playwright, the import requests mocked) an open draft in `ru` with a long title
-- **WHEN** it is shown at 1280, 900 and 360 CSS px
-- **THEN** at 1280 the editor stands beside the image, and at 900 and 360 below it
+- **WHEN** it has opened at 1280, 900 and 360 CSS px, in windows at least 720 px high
+- **THEN** at 1280 the editor stands beside the image with its top at the window's top, and at 900 and 360 below it
 - **AND** there is no horizontal scroll, and "Save" is inside the window, above the tab bar where there is one
 
 ### Requirement: R7 A failed draft request says what happened and how to go on
 
-A failed draft request SHALL show a translated text of its own for its cause, in an alert that takes focus, with a way on: try again, change the region or type, or go to the imports. Region, type and course SHALL be kept, except where the file is gone or not ready, when the viewer SHALL show its own state.
+A failed draft request SHALL show a translated text of its own for its cause, in an alert that takes focus (for a refused region, the field message with focus on the selection), with a way on: try again, change the region or type, or go to the imports. Region, type and course SHALL be kept, except that a type or course that no longer exists is cleared, and that where the file is gone or not ready the viewer SHALL show its own state.
 
 #### Scenario: web-import/R7-S1 What the recognition could not do
 - **GIVEN** a sent request
@@ -215,14 +228,16 @@ A failed draft request SHALL show a translated text of its own for its cause, in
 #### Scenario: web-import/R7-S4 A region or type the server refuses
 - **GIVEN** a sent request
 - **WHEN** it answers 400 `VALIDATION_FAILED`, in one run for `rect.width` and in another for `type` with `UNKNOWN_TYPE`
-- **THEN** the first shows the too-small text of R4-S6
+- **THEN** the first shows the too-small message of R4-S6 by the image as the client's own check does, with focus on the selection and no alert, the region, type and course kept
 - **AND** the second reads "This type is no longer available. Choose another.", reads the types again and leaves none chosen unless only one is left
 
 #### Scenario: web-import/R7-S5 Something is gone
-- **GIVEN** a sent request answered 404
+- **GIVEN** a sent request answered 404, and in further runs the read that follows held, or failing with a 500 or a network error
 - **WHEN** the import is read again and answers, in turn: 404; the import, with the course no longer listed; the import and the course
 - **THEN** the first run shows "This file is not available. It may have been deleted or it expired." as R3-S8
 - **AND** the second reads "“English B1” no longer exists. The list has been updated." with the courses read again and none chosen, and the third "The draft could not be made. Try again." with "Try again"
+- **AND** while a follow-up read runs, here and after a refused type or `IMPORT_NOT_READY`, the busy state of R5-S7 stays; "Cancel" aborts the read and its late answer is ignored
+- **AND** a failed follow-up read shows "The draft could not be made. Try again." or, for a network error, "The connection was lost. Try again.", with "Try again"
 
 #### Scenario: web-import/R7-S6 The file is not ready
 - **GIVEN** a sent request answered 409 `IMPORT_NOT_READY`
@@ -246,7 +261,7 @@ A failed draft request SHALL show a translated text of its own for its cause, in
 
 ### Requirement: R3 The teacher views the pages of an import
 
-`/teacher/imports/{importId}` SHALL show a ready import's pages: the selected page fitted to the width, never enlarged, with its stored pixels as they are (`image-orientation: none`), and for several pages thumbnails, a pager and Left and Right keys. A processing import SHALL be followed until ready or failed. A failed one SHALL say why, and a missing one SHALL say it is not available.
+`/teacher/imports/{importId}` SHALL show a ready import's pages: the selected page fitted to the width, never enlarged, with its stored pixels as they are (`image-orientation: none`), and for several pages thumbnails, a pager and, outside the selection mode, Left and Right keys, with no thumbnails or pager while a draft is open. A processing import SHALL be followed until ready or failed. A failed one SHALL say why, and a missing one SHALL say it is not available.
 
 #### Scenario: web-import/R3-S1 A ready import of several pages
 - **GIVEN** a ready import of 3 pages, one of 1240 by 1754 pixels
