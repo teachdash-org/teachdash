@@ -188,6 +188,8 @@ Where the teacher picks items or follows, an item of a hidden part SHALL be trea
 - **AND** focus is on the part's heading, or stays where the teacher moved it meanwhile
 - **AND** the next press of a follow button removes the alert as the write is sent
 - **AND** in a second run the parts read fails: the page stays as it is and "The change could not be sent. Try again." stands under the button
+- **AND** in a third run «Практика» holds the only answerable items and a participant's panel is open: the panel stays with its answers and shows no summary, and `answer-saved` sends no read of answers
+- **AND** "Back to students" then puts focus on the "Students" heading, the row having no "Answers" button
 
 #### Scenario: web-content-structure/R31-S7 Focusing an item of a part that was hidden, or an item hidden alone
 - **GIVEN** a running live page and "Focus" pressed on an item

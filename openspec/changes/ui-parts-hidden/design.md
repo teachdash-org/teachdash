@@ -79,6 +79,14 @@ changes to `LessonItemView`, the student pages or the tree of another lesson bey
     counted there is no read of answers and no "Answers" button (D27, web-live-lesson R7). The
     panel's grouping keeps `parts`, hidden ones included, so with a visible answerable item it
     still lists a hidden item's answer under its part's heading.
+    A refused follow can leave nothing counted while a participant's panel is open (D28): the
+    panel stays with the answers it has and `LiveStudentAnswers` renders no summary.
+    `useLiveAnswers` starts no read on `answer-saved` or a reconnect once every part's items have
+    settled and none is counted (not on bare `enabled`, also false while a part's items load);
+    the next such event after something counts again reads. "Try again" and the re-read after a
+    review are the teacher's own presses and stay. The row has no "Answers" button, so "Back to
+    students" puts focus on the list's "Students" heading, as `LiveParticipants` does today for a
+    row without its opener.
 13. **"Show all" and a running draft.** It shows what is hidden on the server at that moment, also a
     page added after this page was read (`parts` R7); the message names no number. A page added
     after the answer starts hidden and is marked at the next read (D25).
@@ -268,7 +276,8 @@ valid for this change only; on a conflict `design-code.md` wins.
 
 - no shot: ru and 360 (live-check items); busy states (Vitest aria-disabled tests); select mode
   (Vitest); success banner (Vitest).
-- no shot (lines added for states the report gave none): show-all failure banner (Vitest); preview
+- no shot (lines added for states the report gave none): participant panel with nothing left to
+  count (Vitest, R31-S6 third run); show-all failure banner (Vitest); preview
   with all parts hidden (live-check item); live page hidden part and refused follow (live-check
   item); move dialog message and hint (Vitest); participant row without an answer block (Vitest).
 
@@ -288,10 +297,12 @@ valid for this change only; on a conflict `design-code.md` wins.
 | `pages/useLiveFollow.ts` | 40 |
 | `pages/useLessonPreview.ts` | 25 |
 | `pages/liveAnswerCounts.ts` | 10 |
+| `pages/LiveStudentAnswers.tsx` | 3 |
+| `pages/useLiveAnswers.ts` | 5 |
 | `pages/HomeworkDialog.tsx` | 5 |
 | `pages/MoveItemDialog.tsx` | 15 |
 | `i18n/en.json`, `i18n/ru.json` | 60 |
-| Total | about 520 |
+| Total | about 530 |
 
 Below 800: one PR (D18).
 
