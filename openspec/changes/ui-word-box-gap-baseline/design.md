@@ -172,5 +172,6 @@ valid for this change only; on a conflict `design-code.md` wins
 6. Crop, before and after: the invalid empty gap beside a filled one ("Send" with one gap empty).
 7. Crop, after: a checked gap with a wrapped word: the icon position (D5).
 8. Crop, after: the disabled state while the send is held (the answer `PUT` route-stubbed and not answered). Both gaps are filled: an empty gap stops the send before the busy state, so a held send with an empty gap is not reachable.
+9. Crop, after: an empty gap with keyboard focus beside a filled one: the focus ring.
 
 360 px is a live check only (`zshots.md` shoots desktop only).

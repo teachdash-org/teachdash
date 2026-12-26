@@ -8,7 +8,7 @@ Frontend-only change: no "Failing tests" section and no test review task. No e2e
 - [x] 1.2 `frontend/src/items/wordBox/entry.module.css`: the two rules of design.md D1 (`vertical-align: baseline` in `.gap`, and the `::before` of the empty gap). Verify with `scripts/frontend-files` on the changed files.
 - [x] 1.3 `frontend/e2e/itemWordBox.spec.ts`: in the R3-S11 test the `vertical-align` assertion expects `baseline`, and its comment says so; no other assertion changes. Verify with `scripts/frontend-files` on the file (not run here).
 - [x] 1.4 `frontend/e2e/itemWordBox.spec.ts`: add the test "[web-item-word-box/R3-S15] ..." on the student page, measuring as design.md D4 says, at 1280 and 360 CSS px (set by the test), in `en` and with Cyrillic words. It waits for the state it reads (the word in the gap, the `aria-invalid` mark, the checked mark) before it measures, and holds on all 3 projects. No assertion anywhere gets weaker. Verify with `scripts/frontend-files` on the file and by reading that every THEN of R3-S15 has its assert.
-- [x] 1.5 Take the after shots of the whole "Shot list" (1 to 8) by `.agents/zshots.md`; verify the files exist and the temporary zshots spec is deleted.
+- [x] 1.5 Take the after shots of the whole "Shot list" (1 to 9) by `.agents/zshots.md`; verify the files exist and the temporary zshots spec is deleted.
 
 ## Workflow follow-up
 
