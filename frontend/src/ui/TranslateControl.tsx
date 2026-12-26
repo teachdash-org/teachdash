@@ -38,7 +38,7 @@ export type OpenPanel = {
   request: Promise<unknown>
 }
 
-// Escape, close and Tab out, and a new selection made while focus is in the panel.
+// Tab out, and a new selection made while focus is in the panel.
 function returnFocus({ trigger, capture }: OpenPanel) {
   if (trigger.isConnected) trigger.focus({ preventScroll: true })
   else focusItem(capture.itemId)
@@ -69,13 +69,27 @@ export function TranslateControl({
     close()
   }, [close])
 
-  const { shown, settle } = useTranslateSelection({
+  const {
+    shown,
+    settle,
+    dismiss: dismissWords,
+  } = useTranslateSelection({
     button,
     panel,
     close: replace,
   })
 
+  // Escape and close: the panel and the button go, and focus goes to the item.
   const dismiss = useCallback(() => {
+    if (!panel.current) return
+    const { capture } = panel.current
+    // Before focus moves.
+    dismissWords(capture)
+    focusItem(capture.itemId)
+    close()
+  }, [close, dismissWords])
+
+  const tabOut = useCallback(() => {
     if (panel.current) returnFocus(panel.current)
     close()
     settle()
@@ -136,6 +150,7 @@ export function TranslateControl({
           addToDictionary={translation.addToDictionary}
           onRetry={retry}
           onDismiss={dismiss}
+          onTabOut={tabOut}
           onLeave={leave}
         />
       )}

@@ -59,7 +59,7 @@ export function ImportRegionImageForm({
 
   return (
     <>
-      {form.alert ? (
+      {form.alert && !form.alert.quiet ? (
         // Takes focus after the failure.
         <div ref={alertBox} tabIndex={-1}>
           <StatusMessage tone="danger">

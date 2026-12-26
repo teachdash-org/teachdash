@@ -33,7 +33,10 @@ public interface ItemType<P> {
 		return false;
 	}
 
-	/** Whether an answer of this type links answer files, so the submit takes the teacher and student row locks. */
+	/**
+	 * Whether an answer of this type links answer files, so the submit takes the student row lock besides the teacher
+	 * row lock of every submit.
+	 */
 	default boolean linksFiles() {
 		return false;
 	}

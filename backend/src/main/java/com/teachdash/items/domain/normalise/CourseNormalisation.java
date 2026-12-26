@@ -8,6 +8,9 @@ import java.util.function.UnaryOperator;
 /** The answer normalisation of one course: the rules, the decimal-comma switch and the locale. */
 public class CourseNormalisation {
 
+	/** Punctuation that does not count when it is ignored; {@code '} and {@code -} depend on their neighbours. */
+	private static final String ALWAYS_IGNORED = ".,;:!?…¿¡\"()[]{}‚‹›‒―";
+
 	private final List<NormalisationRule> rules;
 	private final boolean decimalComma;
 	private final Locale locale;
@@ -19,6 +22,15 @@ public class CourseNormalisation {
 	}
 
 	public String normalise(String text) {
+		return pipeline(text, UnaryOperator.identity());
+	}
+
+	/** {@link #normalise} with punctuation ignored as well, for a gap-fill item that asks for it. */
+	public String normaliseIgnoringPunctuation(String text) {
+		return pipeline(text, CourseNormalisation::punctuation);
+	}
+
+	private String pipeline(String text, UnaryOperator<String> afterRules) {
 		String result = nfc(text);
 		result = step(result, CourseNormalisation::spaces);
 		result = nfc(result);
@@ -28,6 +40,7 @@ public class CourseNormalisation {
 			result = nfc(step(result, rule::apply));
 		}
 		result = nfc(result);
+		result = step(result, afterRules);
 		result = step(result, CourseNormalisation::trailingPunctuation);
 		return decimals(result);
 	}
@@ -88,6 +101,63 @@ public class CourseNormalisation {
 
 	private String fold(String text) {
 		return text.toUpperCase(locale).toLowerCase(locale);
+	}
+
+	/** Each ignored character becomes a space; every one is judged by its neighbours in the input. */
+	private static String punctuation(String text) {
+		int[] input = text.codePoints().toArray();
+		StringBuilder out = new StringBuilder(text.length());
+		for (int i = 0; i < input.length; i++) {
+			out.appendCodePoint(isIgnored(input, i) ? ' ' : input[i]);
+		}
+		return spaces(out.toString());
+	}
+
+	private static boolean isIgnored(int[] text, int i) {
+		int cp = text[i];
+		if (cp == '\'') {
+			return !isInsideWord(text, i);
+		}
+		if (cp == '-') {
+			return !isInsideWord(text, i) && !isNumberSign(text, i);
+		}
+		if (ALWAYS_IGNORED.indexOf(cp) < 0) {
+			return false;
+		}
+		if ((cp == '.' || cp == ',' || cp == ':') && isDigit(at(text, i - 1)) && isDigit(at(text, i + 1))) {
+			return false;
+		}
+		return cp != '.' || !isNumberSign(text, i);
+	}
+
+	/** Between two letters, digits (of any script) or combining marks. */
+	private static boolean isInsideWord(int[] text, int i) {
+		return isWordCharacter(at(text, i - 1)) && isWordCharacter(at(text, i + 1));
+	}
+
+	private static boolean isWordCharacter(int cp) {
+		int type = Character.getType(cp);
+		return Character.isLetter(cp) || Character.isDigit(cp) || type == Character.NON_SPACING_MARK
+				|| type == Character.COMBINING_SPACING_MARK || type == Character.ENCLOSING_MARK;
+	}
+
+	/**
+	 * Whether the {@code -} or {@code .} at {@code i} belongs to the leading {@code -}, {@code .} or {@code -.} of a
+	 * number, which holds when no letter, digit {@code 0}-{@code 9} or {@code .} stands before that sign.
+	 */
+	private static boolean isNumberSign(int[] text, int i) {
+		boolean beforeDigit = isDigit(at(text, i + 1))
+				|| (text[i] == '-' && at(text, i + 1) == '.' && isDigit(at(text, i + 2)));
+		if (!beforeDigit) {
+			return false;
+		}
+		int before = at(text, text[i] == '.' && at(text, i - 1) == '-' ? i - 2 : i - 1);
+		return !Character.isLetter(before) && !isDigit(before) && before != '.';
+	}
+
+	/** The code point at {@code i}, or a space outside the text. */
+	private static int at(int[] text, int i) {
+		return i < 0 || i >= text.length ? ' ' : text[i];
 	}
 
 	private static boolean isEndPunctuation(char c) {
@@ -158,7 +228,7 @@ public class CourseNormalisation {
 		out.append(text, separator + 1, to);
 	}
 
-	private static boolean isDigit(char c) {
+	private static boolean isDigit(int c) {
 		return c >= '0' && c <= '9';
 	}
 }

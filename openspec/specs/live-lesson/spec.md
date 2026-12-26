@@ -274,7 +274,7 @@ Each tick SHALL send `ended` then close a stream whose session is deleted, ended
 - **THEN** the announcing call completes normally, so nothing reaches Spring's after-commit error handling, and nothing is logged at WARN or ERROR anywhere
 
 ### Requirement: R7 The teacher sets and clears the shared follow state
-`PUT /api/teacher/live-sessions/{id}/state` with `partId` and `itemId` (both, uuid or null) SHALL set the state, 204. Order: session 404, ended/expired 409 `LIVE_SESSION_ENDED`, body 400, `itemId` but no `partId` 400, part/item outside the lesson 404, item of another part 400, teacher-only 409 `ITEM_TEACHER_ONLY`. `updatedAt` changes only on change. A change, delete or hiding of the focus sends all streams `state-changed` after commit; quick changes may coalesce. Roles as `course-assignment` R1.
+`PUT .../{id}/state` SHALL set `partId`, `itemId` (both, uuid|null), 204. Order: session 404, ended/expired 409 `LIVE_SESSION_ENDED`, body or lone `itemId` 400, outside lesson 404, other part's item 400, teacher-only or hidden-part item 409 `ITEM_TEACHER_ONLY`, else hidden part 409 `PART_HIDDEN`. Hiding the followed part nulls both. A change (delete, hide too) sends all streams `state-changed` after commit (may coalesce); `updatedAt` moves only on change. Roles: `course-assignment` R1.
 
 #### Scenario: live-lesson/R7-S1 The teacher sets a part and an item and every stream of the session is told
 - **GIVEN** a logged-in teacher A with the course "English B1", its lesson "Past simple" with the part "Reading" and its item "Exercise 2", an active session with the student "Anna", two open teacher streams of teacher A (two tabs) and one open stream of "Anna", the clock fixed, and a teacher B with an active session and an open stream
@@ -355,6 +355,21 @@ Each tick SHALL send `ended` then close a stream whose session is deleted, ended
 - **GIVEN** an active session, and the test holding the lesson row `FOR UPDATE`
 - **WHEN** the flag `PUT` and the follow of that item wait at the lesson or an earlier row, in both orders, and the row is released
 - **THEN** with the flag first the follow is 409 `ITEM_TEACHER_ONLY`; with the follow first it is 204 and the hide then clears `itemId`; the stored `itemId` is null in both
+
+#### Scenario: live-lesson/R7-S17 A hidden part cannot be followed and its items cannot be focused
+- **GIVEN** active sessions on an English and a Russian lesson, each with a visible part with an item and a hidden part with a plain and a teacher-only item
+- **WHEN** the teacher sets the hidden part with no item, the hidden part with each of its items, the hidden part with the visible part's item, and the hidden part with an unknown item id
+- **THEN** the responses are in turn 409 `PART_HIDDEN`, 409 `ITEM_TEACHER_ONLY` twice, 400 on `itemId` and 404; the 409s have no `errors` property; the state and `updatedAt` are unchanged and no event is sent
+
+#### Scenario: live-lesson/R7-S18 Hiding the followed part clears follow and focus and tells the streams
+- **GIVEN** two active sessions of different teachers, teacher A's following a part, one time with no item and one time focused on its item, with the teacher and a student connected
+- **WHEN** teacher A hides another part, then the followed one, then shows it
+- **THEN** the first hide and the show send no `state-changed`; the hide of the followed part sends one to the teacher's and the student's streams with `partId` and `itemId` null; the student's state read and the first state of a reconnected stream give the same, with `updatedAt` unchanged; the other teacher's session is untouched
+
+#### Scenario: live-lesson/R7-S19 Hiding racing a follow never leaves a hidden part followed
+- **GIVEN** an active session, in runs for following a part and for focusing its item, and the test holding the lesson row `FOR UPDATE`
+- **WHEN** the hide `PUT` of the part and the state `PUT` wait at the lesson or an earlier row, in both orders, and the row is released
+- **THEN** with the hide first the follow is 409 `PART_HIDDEN` and the focus 409 `ITEM_TEACHER_ONLY`; with the state `PUT` first it is 204 and the hide then clears it; the stored `partId` and `itemId` are null in every run
 
 ### Requirement: R8 The state is read on join and after a reconnect
 `GET /api/teacher/live-sessions/{id}/state` (owner, active session) and `GET /api/student/live-session/state` (participant) SHALL answer 200 `{partId, itemId, updatedAt}` (nulls when never set) with `no-store`; others, ended or expired sessions and removed students get the 404 `NOT_FOUND` of an unknown session. A stream's `state` event, first and also after a reconnect, holds the current state, before any `state-changed`. Roles and 401 as `course-assignment` R1.

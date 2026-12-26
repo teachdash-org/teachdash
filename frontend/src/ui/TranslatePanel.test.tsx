@@ -12,7 +12,10 @@ import { ApiError } from '../api/client'
 import { translateStudentItem } from '../api/translate'
 import i18n from '../i18n'
 import type { AnyItemTypeEntry } from '../items/registry'
+import { dropdownEntry } from '../items/dropdown/entry'
+import { gapFillEntry } from '../items/gapFill/entry'
 import { theoryEntry } from '../items/theory/entry'
+import { wordBoxEntry } from '../items/wordBox/entry'
 import { HomeworkBar } from './HomeworkBar'
 import { LessonItemView } from './LessonItemView'
 import { TranslateProvider, type Translation } from './TranslateProvider'
@@ -24,6 +27,7 @@ import {
   settle,
   stubLayout,
 } from './translateTestSupport'
+import { BOTTOM_BAR_ATTRIBUTE, reserveBottomBars } from './useReservedBottomBar'
 import { SETTLE_DELAY } from './useTranslateSelection'
 
 beforeEach(stubLayout)
@@ -401,25 +405,95 @@ test('[web-translate/R2-S10] Leaving the page aborts the request', async () => {
   expect(document.activeElement).toBe(document.body)
 })
 
+const itemFrame = (root: Element) =>
+  root.querySelector('[data-translate-item="i1"]')
+
+// The words selected in the page, to set the same range again.
+function selectedRange(root: Node) {
+  select(root, 'green apples')
+  return document.getSelection()!.getRangeAt(0).cloneRange()
+}
+
+// The same range set again, with the settle delay still to run.
+function reselect(range: Range) {
+  const selection = document.getSelection()!
+  selection.removeAllRanges()
+  selection.addRange(range)
+  fireEvent(document, new Event('selectionchange'))
+}
+
+const dismiss = (way: string) => {
+  if (way === 'close') fireEvent.click(close())
+  else press('Escape')
+}
+
 test.each(['Escape', 'close'])(
-  '[web-translate/R4-S4] Focus on open, then %s',
+  '[web-translate/R4-S4] Focus on open, then %s removes the dialog and the button',
   async (way) => {
     const { container, fail } = show()
+    const range = selectedRange(container)
 
     open(container)
     expect(document.activeElement).toBe(dialog())
     await fail(offline())
     expect(within(dialog()!).getAllByRole('button')).toEqual([close(), retry()])
+    // jsdom moved the selection into the focused panel; a browser leaves it on the words.
+    reselect(range)
 
-    if (way === 'close') fireEvent.click(close())
-    else press('Escape')
+    dismiss(way)
 
     expect(dialog()).toBeNull()
-    expect(document.activeElement).toBe(button())
+    expect(button()).toBeNull()
+    expect(document.activeElement).toBe(itemFrame(container))
+
+    // The same range again, with no other selection settled between.
+    reselect(range)
+    settle()
+    expect(button()).toBeNull()
+    // And a later press that leaves it selected.
+    fireEvent.pointerUp(document.body, { pointerType: 'mouse' })
+    settle()
+    expect(button()).toBeNull()
   },
 )
 
-test('[web-translate/R4-S4] The button stays while its panel is open and while it has focus', () => {
+test.each(['Escape', 'close'])(
+  '[web-translate/R4-S4] With the selection collapsed at the press, %s removes the button too',
+  (way) => {
+    const { container } = show()
+
+    open(container)
+    collapse()
+    expect(button()).not.toBeNull()
+
+    dismiss(way)
+
+    expect(dialog()).toBeNull()
+    expect(button()).toBeNull()
+    expect(document.activeElement).toBe(itemFrame(container))
+  },
+)
+
+test.each(['Escape', 'close'])(
+  '[web-translate/R4-S13] The word selected again after %s offers the button',
+  (way) => {
+    const { container } = show()
+    const range = selectedRange(container)
+
+    open(container)
+    collapse()
+    dismiss(way)
+    expect(button()).toBeNull()
+
+    // Before the selection left after it has rested.
+    reselect(range)
+    settle()
+
+    expect(button()).not.toBeNull()
+  },
+)
+
+test('[web-translate/R4-S5] Tab out with a collapsed selection: the button stays while its panel is open and while it has focus', () => {
   const { container } = show()
 
   select(container, 'green apples')
@@ -433,8 +507,9 @@ test('[web-translate/R4-S4] The button stays while its panel is open and while i
   expect(dialog()).not.toBeNull()
   expect(button()).toBe(trigger)
 
-  press('Escape')
+  press('Tab', true)
   collapse()
+  expect(dialog()).toBeNull()
   expect(document.activeElement).toBe(trigger)
   expect(button()).toBe(trigger)
 
@@ -532,6 +607,21 @@ test('[web-translate/R4-S7] With the button gone Escape puts focus on the item',
   expect(frame()!.hasAttribute('tabindex')).toBe(false)
 })
 
+test('[web-translate/R4-S5] Tab out with the button gone puts focus on the item', () => {
+  const { container, reread, frame } = rereadPage()
+
+  open(container)
+  const trigger = button()!
+  reread()
+  settle()
+  expect(trigger.isConnected).toBe(false)
+
+  expect(press('Tab', true)).toBe(false)
+
+  expect(dialog()).toBeNull()
+  expect(document.activeElement).toBe(frame())
+})
+
 test.each([true, false])(
   '[web-translate/R4-S7] Escape hides a button with no panel, focused: %s',
   (focused) => {
@@ -613,10 +703,16 @@ test.each([
     top: '284px',
   },
   {
-    name: 'above the button that was flipped above the words',
+    name: 'above the button that stands above the words',
     line: 760,
     buttonAt: 716,
     top: '616px',
+  },
+  {
+    name: 'below the words with the button above them',
+    line: 220,
+    buttonAt: 180,
+    top: '240px',
   },
 ])(
   '[web-translate/R4-S1] The popover does not cover its button: $name',
@@ -681,6 +777,21 @@ test('[web-translate/R4-S8] One panel at a time', () => {
   fireEvent.click(button()!)
   expect(screen.getAllByRole('dialog')).toHaveLength(1)
   expect(within(dialog()!).getByText('like')).not.toBeNull()
+})
+
+test('[web-translate/R4-S8] With the button gone new words put focus on the item', () => {
+  const { container, reread, frame } = rereadPage()
+
+  open(container)
+  const trigger = button()!
+  reread()
+  settle()
+  expect(trigger.isConnected).toBe(false)
+
+  select(container, 'like')
+
+  expect(dialog()).toBeNull()
+  expect(document.activeElement).toBe(frame())
 })
 
 test('[web-translate/R4-S9] The result is announced in its language', async () => {
@@ -1063,13 +1174,17 @@ test('[web-translate/R4-S10] The add states in Russian', async () => {
 })
 
 // A wide window of 1280x800 with the words in one line at `line`; `rect` gives the boxes of
-// the elements. Returns the undo.
-function layOut(words: DOMRect, rect: (element: HTMLElement) => DOMRect) {
+// the elements. `phone` is a window of 360x640 with a tab bar of 64px. Returns the undo.
+function layOut(
+  words: DOMRect,
+  rect: (element: HTMLElement) => DOMRect,
+  phone = false,
+) {
   vi.stubGlobal(
     'matchMedia',
     () =>
       ({
-        matches: true,
+        matches: !phone,
         addEventListener() {},
         removeEventListener() {},
       }) as unknown as MediaQueryList,
@@ -1077,14 +1192,15 @@ function layOut(words: DOMRect, rect: (element: HTMLElement) => DOMRect) {
   const root = document.documentElement
   Object.defineProperty(root, 'clientWidth', {
     configurable: true,
-    value: 1280,
+    value: phone ? 360 : 1280,
   })
   Object.defineProperty(root, 'clientHeight', {
     configurable: true,
-    value: 800,
+    value: phone ? 640 : 800,
   })
   root.style.setProperty('--space-inline', '0.5rem')
   root.style.fontSize = '16px'
+  if (phone) root.style.setProperty('--tabbar-occupied-height', '64px')
   Range.prototype.getBoundingClientRect = () => words
   Range.prototype.getClientRects = () => [words] as unknown as DOMRectList
   const rects = vi
@@ -1146,10 +1262,12 @@ test('[web-translate/R1-S22] The button, not its hint, stands by the end of the 
   }
 })
 
-test('[web-translate/R1-S22] At 1280 the button flips above the words before it covers the homework bar', () => {
+test('[web-translate/R1-S22] At 1280 the button stays clear of the homework bar while the words are behind it', () => {
+  // The words are at 700, under the bar's top at 672: without the bar the button would stand
+  // right above them, at 660.
   const undo = layOut(new DOMRect(100, 700, 80, 20), (element) => {
     if (element.hasAttribute('data-bottom-bar')) {
-      return new DOMRect(0, 736, 640, 64)
+      return new DOMRect(0, 672, 640, 64)
     }
     return element.querySelector(':scope > [data-translate-lead]')
       ? new DOMRect(0, 0, 100, 40)
@@ -1164,7 +1282,7 @@ test('[web-translate/R1-S22] At 1280 the button flips above the words before it 
     )
     select(container, 'green apples')
     expect(floatOfButton().dataset.side).toBe('above')
-    expect(floatOfButton().style.top).toBe('660px')
+    expect(floatOfButton().style.top).toBe('632px')
   } finally {
     undo()
   }
@@ -1173,7 +1291,7 @@ test('[web-translate/R1-S22] At 1280 the button flips above the words before it 
 test('[web-live-lesson/R4-S21] The button stands above the highest of the bottom bars', () => {
   // given the live bar at the window's bottom and the homework bar above it, the lower one
   // first in the document, so that the first bar is not the highest
-  const undo = layOut(new DOMRect(100, 640, 80, 20), (element) => {
+  const undo = layOut(new DOMRect(100, 700, 80, 20), (element) => {
     if (element.hasAttribute('data-live')) {
       return new DOMRect(0, 736, 640, 64)
     }
@@ -1193,13 +1311,261 @@ test('[web-live-lesson/R4-S21] The button stands above the highest of the bottom
       </>,
     )
 
-    // when words are selected where the button would reach the homework bar
+    // when words behind the homework bar are selected
     select(container, 'green apples')
 
     // then the button stands above the selection, clear of both bars
     expect(floatOfButton().dataset.side).toBe('above')
-    expect(floatOfButton().style.top).toBe('600px')
+    expect(floatOfButton().style.top).toBe('632px')
   } finally {
     undo()
   }
 })
+
+const sideAndTop = () => [
+  floatOfButton().dataset.side,
+  floatOfButton().style.top,
+]
+// The button is 100x40 and the popover 100x100, each where its styles put it; `bar` is the box
+// of the bars.
+const boxes = (bar: () => DOMRect) => (element: HTMLElement) => {
+  if (element.hasAttribute(BOTTOM_BAR_ATTRIBUTE)) return bar()
+  const height =
+    element.getAttribute('role') === 'dialog'
+      ? 100
+      : element.querySelector(':scope > [data-translate-lead]')
+        ? 40
+        : 0
+  if (!height) return new DOMRect()
+  const [left, top] = at(element).map((value) => parseFloat(value) || 0)
+  return new DOMRect(left, top, 100, height)
+}
+
+test('[web-translate/R1-S28] The docked button is not shown while the words are out of the window', () => {
+  const words = new DOMRect(100, 220, 80, 20)
+  const undo = layOut(
+    words,
+    boxes(() => new DOMRect()),
+    true,
+  )
+  try {
+    const { container } = show()
+    select(container, 'green apples')
+    expect(sideAndTop()).toEqual(['docked', '536px'])
+    expect(floatOfButton().style.left).toBe('252px')
+
+    words.y = -500
+    fireEvent.scroll(window)
+    expect(floatOfButton().dataset.side).toBeUndefined()
+
+    words.y = 220
+    fireEvent.scroll(window)
+    expect(sideAndTop()).toEqual(['docked', '536px'])
+  } finally {
+    undo()
+  }
+})
+
+// A bar that the test adds, resizes and removes as `useReservedBottomBar` does it: the
+// attribute, then the root's `scroll-padding-bottom`.
+function liveBar(wide: boolean) {
+  const bar = document.createElement('div')
+  bar.setAttribute(BOTTOM_BAR_ATTRIBUTE, '')
+  let height = 0
+  Object.defineProperty(bar, 'offsetHeight', { get: () => height })
+  const change = async (action: () => void) =>
+    act(async () => {
+      action()
+      reserveBottomBars(wide)
+    })
+  return {
+    height: () => height,
+    show: (next: number) =>
+      change(() => {
+        height = next
+        document.body.append(bar)
+      }),
+    hide: () => change(() => bar.remove()),
+  }
+}
+
+test.each([
+  {
+    name: 'docked at a phone width',
+    phone: true,
+    words: 220,
+    // Above the tab bar, above a bar of 64px, above one of 100px.
+    tops: ['536px', '472px', '436px'],
+    side: 'docked',
+  },
+  {
+    name: 'by the selection at 1280',
+    phone: false,
+    words: 790,
+    tops: ['750px', '696px', '660px'],
+    side: 'above',
+  },
+])(
+  '[web-translate/R1-S29] A bar that appears, grows and goes places the button again: $name',
+  async ({ phone, words, tops, side }) => {
+    const bar = liveBar(!phone)
+    const floor = phone ? 576 : 800
+    const undo = layOut(
+      new DOMRect(100, words, 80, 20),
+      boxes(() => new DOMRect(0, floor - bar.height(), 1280, bar.height())),
+      phone,
+    )
+    try {
+      const { container } = show()
+      select(container, 'green apples')
+      expect(sideAndTop()).toEqual([side, tops[0]])
+
+      await bar.show(64)
+      expect(sideAndTop()).toEqual([side, tops[1]])
+      await bar.show(100)
+      expect(sideAndTop()).toEqual([side, tops[2]])
+      await bar.hide()
+      expect(sideAndTop()).toEqual([side, tops[0]])
+    } finally {
+      await bar.hide()
+      undo()
+    }
+  },
+)
+
+test('[web-translate/R1-S29] A bar that appears places the open popover again', async () => {
+  const bar = liveBar(true)
+  const undo = layOut(
+    new DOMRect(100, 220, 80, 20),
+    boxes(() => new DOMRect(0, 300, 1280, bar.height())),
+  )
+  try {
+    const { container } = show()
+    open(container)
+    expect(dialog()!.style.top).toBe('240px')
+
+    // Below would cover the bar: the popover goes above the words.
+    await bar.show(64)
+    expect(dialog()!.style.top).toBe('120px')
+    await bar.hide()
+    expect(dialog()!.style.top).toBe('240px')
+  } finally {
+    await bar.hide()
+    undo()
+  }
+})
+
+test('[web-translate/R1-S29] A bar that moves the button places the open popover beyond its new place', async () => {
+  const bar = liveBar(true)
+  const other = boxes(() => new DOMRect(0, 800 - bar.height(), 1280, 150))
+  const undo = layOut(new DOMRect(100, 700, 80, 20), (element) => {
+    if (element.hasAttribute(BOTTOM_BAR_ATTRIBUTE) && !bar.height()) {
+      return new DOMRect()
+    }
+    // The button itself stands where its box is placed.
+    if (element.tagName === 'BUTTON' && element.textContent === 'Translate') {
+      const [left, top] = at(element.closest('[data-translate-ui]')!).map(
+        (value) => parseFloat(value) || 0,
+      )
+      return new DOMRect(left, top, 100, 40)
+    }
+    return other(element)
+  })
+  try {
+    const { container } = show()
+    open(container)
+    // The button above the words, the popover above the button.
+    expect([floatOfButton().style.top, dialog()!.style.top]).toEqual([
+      '660px',
+      '560px',
+    ])
+
+    // One change of the root's style, the button placed first.
+    await bar.show(150)
+    expect([floatOfButton().style.top, dialog()!.style.top]).toEqual([
+      '610px',
+      '510px',
+    ])
+  } finally {
+    await bar.hide()
+    undo()
+  }
+})
+
+const sentence = {
+  segments: [
+    { type: 'text', text: 'I like ' },
+    { type: 'gap', options: ['green', 'red'] },
+    { type: 'text', text: ' apples.' },
+  ],
+  wordBox: ['green', 'red'],
+}
+
+test.each(
+  [
+    { name: 'gap fill', entry: gapFillEntry, answer: [''], field: 'input' },
+    { name: 'dropdown', entry: dropdownEntry, answer: [null], field: 'select' },
+    { name: 'word box', entry: wordBoxEntry, answer: [null], field: 'button' },
+  ].flatMap((item) => [
+    // The words at 220: the field from 210 to 250. The button above them ends at the field.
+    {
+      ...item,
+      words: 220,
+      at: 210,
+      button: ['above', '170px'],
+      panel: '250px',
+    },
+    // The words in the first line: the button goes below the field.
+    { ...item, words: 20, at: 10, button: ['below', '50px'], panel: '50px' },
+  ]),
+)(
+  '[web-translate/R1-S30] The gap is kept from the fields of the line: $name, words at $words',
+  ({ entry, answer, field, words, at: fieldTop, button: placed, panel }) => {
+    const type = entry as unknown as AnyItemTypeEntry
+    const Sentence = type.View as unknown as React.ComponentType<
+      Record<string, unknown>
+    >
+    const other = boxes(() => new DOMRect())
+    const undo = layOut(new DOMRect(100, words, 80, 20), (element) => {
+      // Our own button stands in the same paragraph: it is no field.
+      if (
+        element.closest('[data-translate-ui]') &&
+        element.tagName === 'BUTTON'
+      )
+        return new DOMRect(0, fieldTop - 10, 90, 45)
+      if (element.matches('p > * ' + field + ', p > ' + field))
+        return new DOMRect(200, fieldTop, 80, 40)
+      return other(element)
+    })
+    try {
+      const { container } = show(
+        <LessonItemView
+          itemId="i1"
+          type={type.code}
+          title={null}
+          lang="en"
+          source={{ content: sentence }}
+          frame={() => (
+            <Sentence
+              content={sentence}
+              lang="en"
+              answer={answer}
+              onAnswer={() => {}}
+            />
+          )}
+        />,
+      )
+      select(container, 'like')
+      expect(sideAndTop()).toEqual(placed)
+      // The field is at the right of the words: it moves nothing sideways.
+      expect(floatOfButton().style.left).toBe('80px')
+
+      act(() => button()!.focus())
+      fireEvent.click(button()!)
+      expect(dialog()!.style.top).toBe(panel)
+      expect(dialog()!.style.left).toBe('80px')
+    } finally {
+      undo()
+    }
+  },
+)

@@ -6,6 +6,7 @@ import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -105,8 +106,9 @@ class CreatePartTest extends ApiTest {
 		// and updatedAt equals createdAt
 		assertEquals(response.<String>path("createdAt"), response.<String>path("updatedAt"));
 		// and exactly these properties are returned
-		assertEquals(Set.of("id", "title", "position", "createdAt", "updatedAt"),
+		assertEquals(Set.of("id", "title", "position", "hidden", "createdAt", "updatedAt"),
 				response.<Map<String, Object>>path("$").keySet());
+		response.then().body("hidden", equalTo(false));
 		// and the part is stored owned by teacher A in that lesson at position 1
 		var stored = storedParts(lesson);
 		assertEquals(1, stored.size());
@@ -530,5 +532,22 @@ class CreatePartTest extends ApiTest {
 		}
 		// and the lesson has no part
 		assertEquals(0, countParts(lesson));
+	}
+
+	@Test
+	@DisplayName("[parts/R1-S15] A hidden flag in the body does not hide a new part")
+	void aHiddenFlagInTheBodyDoesNotHideANewPart() {
+		// given a logged-in teacher A with a lesson
+		UUID teacherA = createTeacher("a@example.com", "teacher-pass-1");
+		UUID course = createCourse(teacherA, "Литература 9 класс", "ru", null);
+		UUID lesson = createLesson(teacherA, course, "Падежи", 1);
+		TestClient teacher = loggedInAs("a@example.com");
+
+		// when teacher A creates a part with the body {"title": "Разминка", "hidden": true}
+		var response = teacher.post(parts(course, lesson), Map.of("title", "Разминка", "hidden", true));
+
+		// then the response is 201 with hidden false, and the stored part is not hidden
+		response.then().statusCode(201).body("hidden", equalTo(false));
+		assertFalse(isPartHidden(UUID.fromString(response.path("id"))));
 	}
 }

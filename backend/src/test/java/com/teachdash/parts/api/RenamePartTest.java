@@ -104,9 +104,10 @@ class RenamePartTest extends ApiTest {
 				.body("position", equalTo(2));
 		assertEquals(created, Instant.parse(first.path("createdAt")));
 		assertEquals(created.plus(Duration.ofHours(1)), Instant.parse(first.path("updatedAt")));
-		// and exactly the properties id, title, position, createdAt and updatedAt
-		assertEquals(Set.of("id", "title", "position", "createdAt", "updatedAt"),
+		// and exactly the properties id, title, position, hidden (false), createdAt and updatedAt
+		assertEquals(Set.of("id", "title", "position", "hidden", "createdAt", "updatedAt"),
 				first.<Map<String, Object>>path("$").keySet());
+		first.then().body("hidden", equalTo(false));
 		// and the second is 200 with updatedAt T plus two hours
 		second.then().statusCode(200);
 		assertEquals(created.plus(Duration.ofHours(2)), Instant.parse(second.path("updatedAt")));

@@ -975,7 +975,7 @@ A draft SHALL offer "Also save the region as an image above this exercise", unch
 
 ### Requirement: R13 A failed draft offers the image and a failed image save says why
 
-A failed draft request that another draft attempt or a crop could get past SHALL offer "Save the region as an image instead" in its alert, opening the form of R11. A failed image save SHALL show a translated text of its own for its cause, create nothing more, keep the draft or the form and what was typed, and be sent again only when the teacher asks.
+A failed draft request that another draft attempt or a crop could get past SHALL offer "Save the region as an image instead" in its alert, opening the form of R11. A failed image save SHALL show a translated text of its own for its cause, create nothing more, keep the draft or the form and what was typed, and be sent again only when the teacher asks. A failure or note not yet shown when a gone or not ready import closes the form SHALL still be shown on any page of the file, R13-S5 aside.
 
 #### Scenario: web-import/R13-S1 The alert of a failed draft offers the image
 - **GIVEN** a draft request answered, in separate runs, with `NOTHING_RECOGNISED`, `NOT_THIS_TYPE`, `EXTRACTION_INVALID`, `LLM_UNAVAILABLE`, `LLM_LIMIT_REACHED`, `LLM_BUDGET_EXHAUSTED`, `RATE_LIMITED`, `LLM_TIMEOUT`, a 500, a network error and a refused `type`
@@ -1041,3 +1041,37 @@ A failed draft request that another draft attempt or a crop could get past SHALL
 - **GIVEN** the form showing the alert of a failed save
 - **WHEN** the teacher, in separate runs, presses "Save image" again, "Cancel", "Done" and another page's thumbnail
 - **THEN** the alert is gone in each, and a form opened again after "Cancel" or "Done" shows none
+
+#### Scenario: web-import/R13-S11 A failure that lands with the import's answer
+- **GIVEN** a save from the form, held, while the import is read again, and, in separate runs, an image create answering 500, no answer, 404 and 400 on `payload.caption` with `TOO_LONG`, and a crop answering 409 `MEDIA_QUOTA_EXCEEDED` with `limitBytes` 524288000, 422 `PAGE_UNREADABLE` and a 400 on `rect.width`
+- **WHEN** the save's answer and the import's answer, 404 or `processing`, arrive before the screen updates, in separate runs the save's first and the import's first
+- **THEN** the viewer's own state is shown with the mode ended, an alert at the top of the page, and focus on the page heading
+- **AND** the alert reads "The image may have been saved. Check the lesson." for the 500 and for no answer, "The image could not be saved." for the create 404, the long caption and the refused `rect`, and for the quota and the unreadable page the text of R13-S3
+
+#### Scenario: web-import/R13-S12 A note that lands with the import's answer
+- **GIVEN** an image create sent to `p1` with no answer, and a second save, held at the read of that part's items, which holds an item with that `mediaId`, with, in separate runs, `p2` chosen, and `p1` chosen with a caption the item does not have
+- **WHEN** that read and the import's 404 arrive before the screen updates, in either order
+- **THEN** the top of the page shows, in turn, "The image is saved in the part “Warm-up”." and "The image is already saved in the part “Warm-up”. This caption was not added: open the item to change it.", each with "Open the item"
+- **AND** no image create is sent by the second save
+
+#### Scenario: web-import/R13-S13 The import goes while the lists are read again
+- **GIVEN** a save from the form whose image create answered 404, with the reading of the lessons and parts held
+- **WHEN** the import is read as 404, and the held read then answers
+- **THEN** the top of the page shows the alert "The image could not be saved."
+
+#### Scenario: web-import/R13-S14 A gone part's read while the import goes
+- **GIVEN** an image create with no answer, and a second save held at the read of that part's items, with the same part chosen
+- **WHEN** the import is read as 404, and the held read then answers 404
+- **THEN** the top of the page shows the alert "The image could not be saved."
+
+#### Scenario: web-import/R13-S15 A message already shown goes with the form
+- **GIVEN** the form after, in separate runs, a failed save shown by its alert, at the caption (400 `TOO_LONG`), by the image (a 400 on `rect.width`) and by the lists (an image create answering 404, the lists read again), and the note of R13-S12, with no save running
+- **WHEN** the import is read as 404
+- **THEN** the viewer's own state is shown, with no alert or note at the top of the page
+
+#### Scenario: web-import/R13-S16 On a later page of the file
+- **GIVEN** page 2 of the import, at `?n=2`
+- **WHEN** an image save fails or ends in a note as the import turns gone or not ready, in either order of R13-S11, or after the import is read so
+- **THEN** the alert or note of R13-S11 and R13-S12 stays at the top of the page, although the viewer no longer has a page 2
+- **AND** "Item saved." of a draft, shown before the import is read as 404, stays too
+- **AND** "Image saved." with "Open the item" stays too

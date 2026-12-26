@@ -65,10 +65,10 @@ public class PartRepository {
 				.single();
 	}
 
-	public int insertAtEnd(UUID id, UUID teacherId, UUID lessonId, String title, Instant now) {
+	public int insertAtEnd(UUID id, UUID teacherId, UUID lessonId, String title, boolean hidden, Instant now) {
 		return jdbc.sql("""
-				insert into parts (id, teacher_id, lesson_id, title, position, created_at, updated_at)
-				select :id, :teacherId, :lessonId, :title, coalesce(max(position), 0) + 1, :createdAt, :updatedAt
+				insert into parts (id, teacher_id, lesson_id, title, position, hidden, created_at, updated_at)
+				select :id, :teacherId, :lessonId, :title, coalesce(max(position), 0) + 1, :hidden, :createdAt, :updatedAt
 				from parts
 				where lesson_id = :lessonId
 				returning position
@@ -77,6 +77,7 @@ public class PartRepository {
 				.param("teacherId", teacherId)
 				.param("lessonId", lessonId)
 				.param("title", title)
+				.param("hidden", hidden)
 				.param("createdAt", Timestamp.from(now))
 				.param("updatedAt", Timestamp.from(now))
 				.query(Integer.class)
@@ -85,7 +86,7 @@ public class PartRepository {
 
 	public List<Part> findByLesson(UUID lessonId, UUID teacherId) {
 		return jdbc.sql("""
-				select id, teacher_id, title, position, created_at, updated_at
+				select id, teacher_id, title, position, hidden, created_at, updated_at
 				from parts
 				where lesson_id = :lessonId and teacher_id = :teacherId
 				order by position
@@ -98,7 +99,7 @@ public class PartRepository {
 
 	public Optional<Part> findInLesson(UUID partId, UUID lessonId, UUID teacherId) {
 		return jdbc.sql("""
-				select id, teacher_id, title, position, created_at, updated_at
+				select id, teacher_id, title, position, hidden, created_at, updated_at
 				from parts
 				where id = :partId and lesson_id = :lessonId and teacher_id = :teacherId
 				""")
@@ -117,6 +118,44 @@ public class PartRepository {
 				.param("title", title)
 				.param("now", Timestamp.from(now))
 				.param("partId", partId)
+				.param("lessonId", lessonId)
+				.param("teacherId", teacherId)
+				.update();
+	}
+
+	public boolean lockPart(UUID partId, UUID lessonId, UUID teacherId) {
+		return jdbc.sql("""
+				select id from parts
+				where id = :partId and lesson_id = :lessonId and teacher_id = :teacherId
+				for update
+				""")
+				.param("partId", partId)
+				.param("lessonId", lessonId)
+				.param("teacherId", teacherId)
+				.query(UUID.class)
+				.optional()
+				.isPresent();
+	}
+
+	public int updateHidden(UUID partId, UUID lessonId, UUID teacherId, boolean hidden, Instant now) {
+		return jdbc.sql("""
+				update parts set hidden = :hidden, updated_at = :now
+				where id = :partId and lesson_id = :lessonId and teacher_id = :teacherId
+				""")
+				.param("hidden", hidden)
+				.param("now", Timestamp.from(now))
+				.param("partId", partId)
+				.param("lessonId", lessonId)
+				.param("teacherId", teacherId)
+				.update();
+	}
+
+	public int showAllInLesson(UUID lessonId, UUID teacherId, Instant now) {
+		return jdbc.sql("""
+				update parts set hidden = false, updated_at = :now
+				where lesson_id = :lessonId and teacher_id = :teacherId and hidden
+				""")
+				.param("now", Timestamp.from(now))
 				.param("lessonId", lessonId)
 				.param("teacherId", teacherId)
 				.update();
@@ -176,6 +215,7 @@ public class PartRepository {
 				rs.getObject("teacher_id", UUID.class),
 				rs.getString("title"),
 				rs.getInt("position"),
+				rs.getBoolean("hidden"),
 				rs.getTimestamp("created_at").toInstant(),
 				rs.getTimestamp("updated_at").toInstant());
 	}
@@ -183,8 +223,8 @@ public class PartRepository {
 	public int copyForLesson(UUID sourceLessonId, UUID sourceTeacherId, UUID newLessonId, UUID targetTeacherId,
 			Instant now) {
 		return jdbc.sql("""
-				insert into parts (id, teacher_id, lesson_id, title, position, created_at, updated_at)
-				select gen_random_uuid(), :targetTeacherId, :newLessonId, title, position, :now, :now
+				insert into parts (id, teacher_id, lesson_id, title, position, hidden, created_at, updated_at)
+				select gen_random_uuid(), :targetTeacherId, :newLessonId, title, position, hidden, :now, :now
 				from parts
 				where lesson_id = :sourceLessonId and teacher_id = :sourceTeacherId
 				""")

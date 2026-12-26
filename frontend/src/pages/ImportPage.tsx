@@ -362,6 +362,9 @@ function Viewer({ id }: { id: string }) {
   const wrong = count > 0 && !valid
   const extraction = useExtraction(current)
   const { requesting } = extraction
+  // A file that is gone or not ready ends the mode: the viewer says why.
+  const unavailable =
+    gone || (detail !== undefined && detail.status !== 'ready')
 
   // A region belongs to its page, also when the address alone changes it.
   const [regionPage, setRegionPage] = useState(current)
@@ -369,8 +372,12 @@ function Viewer({ id }: { id: string }) {
     setRegionPage(current)
     setRegion(null)
     setMissing(NOTHING_MISSING)
-    clearSaved()
-    imageForm.clearMessages()
+    // A file gone or not ready has no pages: the fall back to 1 is not a change of page,
+    // and what a save said stays.
+    if (!unavailable) {
+      clearSaved()
+      imageForm.clearMessages()
+    }
   }
 
   const writePage = useCallback(
@@ -440,13 +447,10 @@ function Viewer({ id }: { id: string }) {
     setRegion(null)
     setMissing(NOTHING_MISSING)
     extraction.reset()
-    imageForm.close()
+    imageForm.close({ unavailable: keepSaved })
     if (!keepSaved) clearSaved()
   }
 
-  // A file that is gone or not ready ends the mode: the viewer says why.
-  const unavailable =
-    gone || (detail !== undefined && detail.status !== 'ready')
   // The form that says why an image save failed closes with the mode.
   const closedAlert =
     unavailable && imageForm.alert ? closedFailure(imageForm.alert) : undefined

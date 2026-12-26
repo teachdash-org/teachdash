@@ -39,7 +39,7 @@ public class AnswerReadRepository {
 	private static final String SELECT = """
 			select an.item_id, an.item_type, an.result, an.answer::text as answer, an.submitted_at,
 			       coalesce(i.version <> an.item_version, false) as item_changed,
-			       coalesce(i.teacher_only, false) as teacher_only,
+			       coalesce(i.teacher_only or p.hidden, false) as teacher_only,
 			       an.item_snapshot::text as snapshot, an.checked_at,
 			       an.comment_text, an.commented_at,
 			       an.previous_result, an.previous_checked_at, an.previous_comment,
@@ -56,9 +56,9 @@ public class AnswerReadRepository {
 			left join items i on i.part_id = p.id
 			""" + ANSWERS;
 
-	/** The student's tree leaves teacher-only items out; a lesson holding only those still gives rows. */
+	/** The student's tree leaves hidden parts and teacher-only items out; a lesson holding only those still gives rows. */
 	private static final String STUDENT_TREE = """
-			left join parts p on p.lesson_id = l.id
+			left join parts p on p.lesson_id = l.id and not p.hidden
 			left join items i on i.part_id = p.id and not i.teacher_only
 			""" + ANSWERS;
 
@@ -92,6 +92,7 @@ public class AnswerReadRepository {
 		return jdbc.sql(SELECT + """
 				from answers an
 				join items i on i.id = an.item_id
+				join parts p on p.id = i.part_id
 				where an.student_id = :studentId and an.course_id = :courseId and an.item_id in (:itemIds)
 				""")
 				.param("studentId", studentId)
@@ -175,7 +176,7 @@ public class AnswerReadRepository {
 				from lessons l
 				left join lesson_access la
 				       on la.lesson_id = l.id and la.course_id = l.course_id and la.student_id = :studentId
-				left join parts p on p.lesson_id = l.id
+				left join parts p on p.lesson_id = l.id and not p.hidden
 				left join items i on i.part_id = p.id and i.type in (:codes) and not i.teacher_only
 				left join answers an on an.item_id = i.id and an.student_id = :studentId and an.course_id = :courseId
 				where l.course_id = :courseId
