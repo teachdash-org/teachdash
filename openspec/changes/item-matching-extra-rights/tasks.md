@@ -18,11 +18,11 @@
 
 These existing tests are changed only after group 3 (D15): with its code, item-matching/R2-S2 and the refused right of content-import/R10-S6 (101) go red; R2-S1 and the accepted right of 100 stay green on the old numbers until then. The commit holds test files and task ticks only; then these tests get a `reviewer` round and the tests gate again (`openspec/workflow.md` step 8, `reapproval`).
 
-- [ ] 4.1 Change the existing tests (no assertion is dropped):
+- [x] 4.1 Change the existing tests (no assertion is dropped):
   - `items/api/MatchingPayloadTest`, item-matching/R2-S1: the right of 100 Cyrillic letters becomes 500, the right of 50 emoji becomes 250.
   - `items/api/MatchingPayloadTest`, item-matching/R2-S2: the right of 101 letters becomes 501, the right of 51 emoji becomes 251.
   - `imports/api/ImportExtractListTypesTest`, content-import/R10-S6: the case "right of 101" becomes 501 and the case "right of 100" becomes 500, with their names.
-- [ ] 4.2 Prove that each changed test can fail: with the right limit in the code put back to 100, R2-S1 and the accepted 500 of R10-S6 fail at their THEN step; with it raised to 501, R2-S2 and the refused 501 of R10-S6 fail; then restore the limit.
+- [x] 4.2 Prove that each changed test can fail: with the right limit in the code put back to 100, R2-S1 and the accepted 500 of R10-S6 fail at their THEN step; with it raised to 501, R2-S2 and the refused 501 of R10-S6 fail; then restore the limit.
 
 ## 5. Frontend e2e number
 
