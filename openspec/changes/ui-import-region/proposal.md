@@ -40,7 +40,7 @@ Unattended run: the questions were not put to the engineer. Each item below (D1-
 - 28. (o) `web-import/R3-S13` (tab order) is modified: the mode button stands between the pager and the image. The other R3 scenarios describe the viewer with the mode off and stay.
 - 29. (o) In the mode the selection surface is the one tab stop of the image; arrows, Enter and Escape handled there do not reach the viewer.
 - 30. (o) A region can be drawn only when the page image has loaded.
-- 31. (o) From 64rem `EditorPane` is used as in the lesson builder (sticky, window-high, own scroll) beside the image, which scrolls with the document. Lesson and part selects and the suggestion banner are in its `notice` slot. When the draft opens, the pane's top is brought to the window's top without smooth scrolling. No CSS change of the pane.
+- 31. (o) From 64rem `EditorPane` is used as in the lesson builder (sticky, window-high, own scroll) beside the image, which scrolls with the document. Lesson and part selects and the suggestion banner are in its `notice` slot. When the draft opens, the editor's top is brought to the window's top without smooth scrolling, at every width (critic F19). No CSS change of the pane.
 - 32. (o) D1 is final at 64rem: `EditorFooter` and `useIsWide` are built for it, and 50rem would change shared builder files.
 - 33. (o) `touch-action` is on the selection surface and asserted there; after "Done" the surface is gone.
 - 34. (o) A failed Save puts focus on the first invalid field or select, else on "Save"; the pickers' "Check again" and "Try again" on the select that appeared (else it stays on "Check again"). Focus the person has moved is left alone.

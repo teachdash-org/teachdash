@@ -108,7 +108,7 @@ The draft given to `EditorPane`: a synthetic item (`id: 'new'`, `title: null`, t
 
 ### Draft layout
 
-From 64rem the image and `EditorPane` are two equal columns. The pane is used as in the lesson builder (`.pane`: sticky, `100vh`, own scroll, footer at its bottom), with no change of its CSS. Its section is the direct child of a flex container that stretches to the height of the row (`PageViewer`'s second column), which is what `flex: 1` and `position: sticky` need; the image scrolls with the document. Nothing stands above the pane in its column. When the draft opens, the heading is focused without scrolling and the column's top, which is the pane's, is brought to the window's top (`scrollIntoView({block: 'start'})`, no smooth scroll), so "Save" is inside the window. Below 64rem the editor follows the image in one column and focus on the heading scrolls as usual.
+From 64rem the image and `EditorPane` are two equal columns. The pane is used as in the lesson builder (`.pane`: sticky, `100vh`, own scroll, footer at its bottom), with no change of its CSS. Its section is the direct child of a flex container that stretches to the height of the row (`PageViewer`'s second column), which is what `flex: 1` and `position: sticky` need; the image scrolls with the document. Nothing stands above the pane in its column. Below 64rem the editor follows the image in one column. At every width, when the draft opens, the heading is focused with `preventScroll` and the editor's top is brought to the window's top (`scrollIntoView({block: 'start'})`, no smooth scroll; the page's end may stop it earlier, and then the footer is in the window too), so "Save" is inside the window.
 
 ### Failures of the request
 

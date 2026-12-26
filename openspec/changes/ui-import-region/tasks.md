@@ -1,6 +1,6 @@
 # Tasks
 
-One pass: tests and code together (`openspec/config.yaml`); no test review gate. Every test carries "[<scenario ID>]" at the start of its title. A slice runs only its own Vitest tests and `scripts/frontend-files <check|format|test> <file>...`. Every new or changed Vitest test is proven able to fail. Fixtures use our own invented texts and drawn pages, never a page of a book. `design.md` holds the functions, states, texts and failure table named below.
+One pass: tests and code together (`openspec/config.yaml`); no test review gate. Every test carries "[<scenario ID>]" at the start of its title. A slice runs only its own Vitest tests and `scripts/frontend-files <check|format|test> <file>...`. Every new or changed Vitest test is proven able to fail. The scenarios of a group are proven at the end of the group: a task names the ones it writes, and one that needs a control of a later task of the group passes with that task. Fixtures use our own invented texts and drawn pages, never a page of a book. `design.md` holds the functions, states, texts and failure table named below.
 
 ## 1. Geometry, overlay and the mode (frontend/)
 
@@ -17,7 +17,7 @@ One pass: tests and code together (`openspec/config.yaml`); no test review gate.
 
 ## 3. The draft and Save (frontend/)
 
-- [ ] 3.1 The draft in `EditorPane` (`partTitle` optional), beside the page from 64rem as in design "Draft layout" (flex parent, pane's top to the window's top, no CSS change of the pane) and `phone` view below, the suggestion banner in `notice` and in the announcement, arrows and controls hidden. Vitest (`pages/ImportRegionDraft.test.tsx`): [web-import/R6-S1], [web-import/R6-S2]; the `EditorPane` tests pass unchanged
+- [ ] 3.1 The draft in `EditorPane` (`partTitle` optional), beside the page from 64rem as in design "Draft layout" (flex parent, no CSS change of the pane) and `phone` view below, at every width the editor's top brought to the window's top, the suggestion banner in `notice` and in the announcement, arrows and controls hidden. Vitest (`pages/ImportRegionDraft.test.tsx`): [web-import/R6-S1], [web-import/R6-S2]; the `EditorPane` tests pass unchanged
 - [ ] 3.2 Lesson and part pickers as their own component (design "What later changes may rely on"), in the `notice` slot, the choice kept for the next draft of the course, focus after "Try again" and "Check again", `TextLink` `target` with the hidden hint, no lesson and no part. Vitest: [web-import/R6-S3], [web-import/R6-S4]
 - [ ] 3.3 Save and its failures with their focus, fields inert while saving (`lockWhileSaving`), the reads after a 404, the unknown outcome with `bannerAction`, "Item saved." and when it goes. Vitest: [web-import/R6-S5], [web-import/R6-S6], [web-import/R6-S7], [web-import/R6-S8]
 - [ ] 3.4 Discard, the leave guard with its other text while saving (`leaveSavingBody`), the draft kept over a width change and a 404. Vitest: [web-import/R6-S9], [web-import/R6-S10]
@@ -30,7 +30,7 @@ One pass: tests and code together (`openspec/config.yaml`); no test review gate.
 
 ## 5. E2E specs and shots (frontend/)
 
-- [ ] 5.1 `e2e/importRegion.spec.ts` with drawn pages and mocked import requests: [web-import/R4-S7] (desktop only, `page.mouse`), [web-import/R4-S8] (all projects, `tap`/`click` at positions), [web-import/R6-S11] (window at least 720 px high, after the draft has opened); verified by `scripts/frontend-files check` and by reading that the titles start with these IDs
+- [ ] 5.1 `e2e/importRegion.spec.ts` with drawn pages and mocked import requests: [web-import/R4-S7] (desktop only, `page.mouse`), [web-import/R4-S8] (all projects, `tap`/`click` at positions), [web-import/R6-S11] (window at least 720 px high, after the draft has opened; it waits for the editor's heading to have focus before it reads positions); verified by `scripts/frontend-files check` and by reading that the titles start with these IDs
 - [ ] 5.2 Shots of the working state for every entry of the shot list of `design.md`, the "before" toolbar from `main`; verified by reading each image
 
 ## 6. Checks of the whole change
