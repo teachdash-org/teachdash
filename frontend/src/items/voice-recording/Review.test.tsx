@@ -295,7 +295,9 @@ test('[web-item-voice-recording/R3-S1] The review reads in Russian', async () =>
   expect(screen.getByText('Длительность 0:00')).toBeTruthy()
   expect(button('Использовать эту запись')).toBeTruthy()
   expect(button('Записать заново')).toBeTruthy()
-  expect(live().textContent).toBe('Запись остановлена. Записано: 0:00.')
+  await waitFor(() =>
+    expect(live().textContent).toBe('Запись остановлена. Записано: 0:00.'),
+  )
 })
 
 test('[web-item-voice-recording/R3-S2] "Use this recording" sends one request with the CSRF header and shows progress, a "Cancel" and the busy button', async () => {
@@ -322,7 +324,9 @@ test('[web-item-voice-recording/R3-S2] "Use this recording" sends one request wi
   expect(use.disabled).toBe(true)
   expect(use.getAttribute('aria-busy')).toBe('true')
   expect(button('Record again').disabled).toBe(true)
-  expect(live().textContent).toBe('Uploading the recording…')
+  await waitFor(() =>
+    expect(live().textContent).toBe('Uploading the recording…'),
+  )
   // the take stays playable and the value is still the pending marker
   expect(player()).not.toBeNull()
   expect(onAnswer).toHaveBeenLastCalledWith({ pending: true })
