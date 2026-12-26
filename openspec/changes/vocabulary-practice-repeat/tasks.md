@@ -19,7 +19,7 @@ Backend only. Read design.md first. Tests are in `backend/src/test/java/com/teac
   - Ownership: the lookup before the owner check (S9).
   - Repeat not counted: a found key still updates the state (S1, S2); the repeat answered with the current streak and learned (S2).
   - Kept result: a wrong answer not kept (S1); a refused reuse overwrites the kept fingerprint or result (S3).
-  - Reused key: no fingerprint comparison (S3); the mode left out of the fingerprint (S3); the normalised or trimmed answer in it (S3).
+  - Reused key: no fingerprint comparison (S3); the mode left out of the fingerprint (S3); the normalised or trimmed answer in it (S3); the hash taken over ASCII in place of UTF-8 bytes (S3).
   - New answer: the key looked up without the entry (S4); a null key treated as one shared key (S4).
   - Format: the `@Pattern` removed or loosened to what `UUID.fromString` takes (S5); in all groups at once `{1,n}`, `{n,}` or any letter as a digit, and every hyphen optional (S5); lower-case hex only (S1).
   - Rejected call: the key kept before the CHOOSE check and not rolled back on the 409 (S6).

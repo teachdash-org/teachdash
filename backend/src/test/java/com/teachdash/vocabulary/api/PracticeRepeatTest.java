@@ -167,6 +167,19 @@ class PracticeRepeatTest extends PracticeApiTest {
 						() -> assertResult(repeat, true, "apple", 1, false),
 						() -> assertSameBody(first, repeat),
 						() -> assertEquals(counted, states(apple))));
+
+		// when a new key gets a Cyrillic answer, and later another one of the same length, so only the bytes differ
+		later();
+		Response cyrillic = answerKeyed(client, apple, "TYPE", "груша", KEY_2);
+		cyrillic.then().statusCode(200);
+		List<State> afterCyrillic = states(apple);
+		later();
+		Response otherCyrillic = answerKeyed(client, apple, "TYPE", "слива", KEY_2);
+
+		// then it is refused, and the state stays that of the first Cyrillic answer
+		assertAll("TYPE слива with the key of груша",
+				() -> assertConflict(otherCyrillic, "REQUEST_ID_REUSED"),
+				() -> assertEquals(afterCyrillic, states(apple)));
 	}
 
 	@Test
