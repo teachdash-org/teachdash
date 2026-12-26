@@ -18,10 +18,10 @@ One slice, all under `backend/src/test`. Every new or changed test is proven abl
 
 One slice.
 
-- [ ] 3.1 Add the shared recording and no-shortening sentences and the limits of each type to the six prompts (not `theory`); verify R7-S12, R9-S4 and R10-S4 pass
-- [ ] 3.2 Join and cut in `GapFillExtractor` and `WordBoxExtractor`; verify R22-S1 to S7 and R9-S6 pass
-- [ ] 3.3 Count the values cut and log one line in `RegionExtractor.ask` after the item validator; keep the 3-argument constructor of `ExtractionAnswer` (count 0) and pass the count through a default method of `ItemExtractor` (0 unless overridden), so no test or test extractor changes; verify R22-S8 and R8-S7 pass
-- [ ] 3.4 Run the changed and new tests of this change together; verify they pass
+- [x] 3.1 Add the shared recording and no-shortening sentences and the limits of each type to the six prompts (not `theory`); verify R7-S12, R9-S4 and R10-S4 pass
+- [x] 3.2 Join and cut in `GapFillExtractor` and `WordBoxExtractor`; verify R22-S1 to S7 and R9-S6 pass
+- [x] 3.3 Count the values cut and log one line in `RegionExtractor.ask` after the item validator; keep the 3-argument constructor of `ExtractionAnswer` (count 0) and pass the count through a default method of `ItemExtractor` (0 unless overridden), so no test or test extractor changes; verify R22-S8 and R8-S7 pass
+- [x] 3.4 Run the changed and new tests of this change together; verify they pass
 
 ## 4. Checks
 

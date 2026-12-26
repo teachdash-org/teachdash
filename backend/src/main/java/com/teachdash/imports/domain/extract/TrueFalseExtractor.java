@@ -41,10 +41,11 @@ class TrueFalseExtractor implements ItemExtractor {
 
 	@Override
 	public String promptText() {
-		return String.join(" ", ExerciseAnswers.KEEP_ANSWERS_OUT, ChoiceTestExtractor.LIST_RULES,
+		return String.join(" ", ExerciseAnswers.EXERCISE_RULES, ChoiceTestExtractor.LIST_RULES,
 				"\"answer\" is \"true\", \"false\" or \"not-stated\", in these English words whatever the language of "
 						+ "the page. Set \"allowNotStated\" to true when the page offers a third choice such as not "
-						+ "stated.");
+						+ "stated.",
+				"An exercise has 1 to 25 statements.");
 	}
 
 	@Override

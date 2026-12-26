@@ -51,7 +51,8 @@ public class ExtractionAnswerParser {
 		}
 		String answerSource = source;
 		return extractor.payload(item)
-				.map(payload -> new ExtractionAnswer(ExtractionAnswer.Status.OK, answerSource, payload));
+				.map(payload -> new ExtractionAnswer(ExtractionAnswer.Status.OK, answerSource, payload,
+						extractor.valuesCut(item)));
 	}
 
 	/** Whether every string and key of the tree is free of control characters and unpaired surrogates. */
