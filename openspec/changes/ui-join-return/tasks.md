@@ -17,9 +17,9 @@ Frontend only: no "Failing tests" section and no test review. Each group lands i
 ## 3. After the last slice
 
 - [x] 3.1 Compare the scenarios with what was built; every spec correction goes in one commit before the code review.
-- [ ] 3.2 `scripts/full-build` once before the code gate request (with `scripts/check-scenario-coverage.sh`), in the background.
-- [ ] 3.3 The three full shots and the crop of design "Shot list" by `.agents/zshots.md`, after the stack build succeeded.
-- [ ] 3.4 The "Live check" block from design "Live-check items"; the "Decisions to check" block with D1, D2, D4 and D9; the D9 comment on #1077.
+- [x] 3.2 `scripts/full-build` once before the code gate request (with `scripts/check-scenario-coverage.sh`), in the background.
+- [x] 3.3 The three full shots and the crop of design "Shot list" by `.agents/zshots.md`, after the stack build succeeded.
+- [x] 3.4 The "Live check" block from design "Live-check items"; the "Decisions to check" block with D1, D2, D4 and D9; the D9 comment on #1077.
 
 ## Workflow follow-up
 
