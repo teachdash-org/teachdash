@@ -723,7 +723,7 @@ class AnswerUnitOldRowTest extends HomeworkReviewApiTest {
 				() -> {
 					JsonNode body = ok(response);
 					assertResult(body, "wrong");
-					assertUnit(body, "0", "wrong", 1, null, false, null);
+					assertUnit(body, "0", "wrong", 1, null, false, List.of("read"));
 				},
 				() -> assertStored(s, item, "wrong", "[[1]]", 1));
 	}
@@ -755,7 +755,7 @@ class AnswerUnitOldRowTest extends HomeworkReviewApiTest {
 					assertResult(body, "wrong");
 					assertComplete(body, false);
 					assertUnit(body, "0", "correct", 1, null, true, List.of("fox"));
-					assertUnit(body, "1", null, 0, null, false, null);
+					assertUnit(body, "1", null, 0, null, false, List.of("owl"));
 				},
 				() -> assertStored(s, item, "wrong", "[\"fox\", \"\"]", 1),
 				() -> assertUnitState(s, item, "{\"0\": {\"n\": 1, \"ok\": true}}", false));
