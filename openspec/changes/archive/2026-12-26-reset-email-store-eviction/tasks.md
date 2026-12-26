@@ -18,7 +18,7 @@ Tests only; no stub is needed (design.md D-5). Scenario texts are in the delta s
 - [x] 3.2 The warning of D-4; verify `R19-S23` passes
 - [x] 3.3 Class Javadoc of `PasswordResetEmailLimiter`: entries at the limit are never evicted, a new address is refused when none can go, and the floor; verify it says what D-2 and D-3 do
 - [x] 3.4 Run every break of the two tables in design.md "Proof of the tests", see the named test fail, restore the code, and record them in the PR block "Proofs"
-- [ ] 3.5 `scripts/check-scenario-coverage.sh` and `scripts/full-build` green before the code gate; the backend half is the green backend jobs of PR CI on the same head, logged in the PR (Clarification 3)
+- [x] 3.5 `scripts/check-scenario-coverage.sh` and `scripts/full-build` green before the code gate; the backend half is the green backend jobs of PR CI on the same head, logged in the PR (Clarification 3)
 
 ## Workflow follow-up
 
