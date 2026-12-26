@@ -68,6 +68,11 @@ After spec-critic round 1, all "decided by the main agent on the engineer's dele
   a lower-case word.
 - D25 (pass 1) The existing tests that task 1.1 names fail together with the new ones, because `expectedKey` hashes the
   prompt version; the `red` number of the review counts only the added tests.
+- D26 (pass 2) The one `llmCheck` run, at e42a759b6 with `sonnet`: all 25 translation cases passed 3 of 3 with no error, so
+  the bar of D16 is met. The nine marks of #1174 are removed; no accepted answer is added, no translation case is marked
+  and no follow-up issue is filed for the check. The three import cases keep their marks (#1220, #1228).
+- D27 (pass 2) Two approved tests get more to check, nothing less: R2-S12 also a tag with a U+00A0 before its name, R2-S13
+  also a selection of two tags. The general sentences of both scenarios already say it, so the spec does not change.
 
 Research angles: none were needed (the code is small and was read for the clarify phase).
 

@@ -15,7 +15,7 @@
 - [x] 3.1 Prompt version in `TranslationCacheKey` with its comment (proof: R2-S5, S6, S10, R3-S5, S6, S9 and llm/R7-S4 green)
 - [x] 3.2 System and user text of design.md, and the block tag removal, in `TranslationService`; no renames or refactoring (proof: R2-S1, S2, S11, S12, S13 green and the other translation tests still green)
 - [x] 3.3 `docs/deployment.md`, "Local stack with Claude": `LLM_MODEL_TRANSLATION=sonnet` (proof: the diff)
-- [ ] 3.4 Run `./gradlew llmCheck` once (by the main agent on a `RUN`), after 3.1-3.3, once per PR; an answer with context, system or bridge text, or that follows an instruction of the text, means the change is not done: return `QUESTION` with the table before any further step (proof: `build/llm-check/table.txt` and `wrong-answers.txt`, read answer by answer)
+- [x] 3.4 Run `./gradlew llmCheck` once (by the main agent on a `RUN`), after 3.1-3.3, once per PR; an answer with context, system or bridge text, or that follows an instruction of the text, means the change is not done: return `QUESTION` with the table before any further step (proof: `build/llm-check/table.txt` and `wrong-answers.txt`, read answer by answer)
 
 ## 4. Results of the check
 
