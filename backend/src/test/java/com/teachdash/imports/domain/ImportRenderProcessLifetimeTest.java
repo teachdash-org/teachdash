@@ -1,5 +1,6 @@
 package com.teachdash.imports.domain;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -12,6 +13,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.List;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -19,6 +21,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.locks.LockSupport;
+import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
@@ -42,6 +45,9 @@ class ImportRenderProcessLifetimeTest {
 	private static final Duration STILL_DRAWING = Duration.ofSeconds(2);
 
 	private static final Duration GONE_WITHIN = Duration.ofSeconds(5);
+
+	/** Variables every test JVM has, which a child that inherits the environment would have too. */
+	private static final List<String> INHERITABLE = List.of("HOME", "PATH");
 
 	@TempDir
 	private Path runDir;
@@ -104,14 +110,32 @@ class ImportRenderProcessLifetimeTest {
 			ProcessHandle process = RenderProcesses.awaitOne(render);
 			awaitPageCount(listener, render);
 			assertFalse(endsWithin(process, STILL_DRAWING), "the page was not endless");
+			// only names are kept: a value of the environment must not reach an assertion message or a log
+			assertTrue(System.getenv().keySet().containsAll(INHERITABLE), "the test JVM lacks one of " + INHERITABLE);
+			assertEquals(INHERITABLE, inEnvironmentOf(ProcessHandle.current()), "ps did not show the environment");
+			List<String> inherited = inEnvironmentOf(process);
 
 			// when the renderer is shut down with its context
 			context.close();
 
-			// then the process is gone within 5 seconds
-			assertTrue(endsWithin(process, GONE_WITHIN),
-					"the process is still alive " + GONE_WITHIN + " after the shutdown");
+			// then the process is gone within 5 seconds, and it had not been given the backend's environment
+			boolean gone = endsWithin(process, GONE_WITHIN);
+			assertAll(
+					() -> assertTrue(gone, "the process is still alive " + GONE_WITHIN + " after the shutdown"),
+					() -> assertEquals(List.of(), inherited, "variables of the backend in the render process"));
 		}
+	}
+
+	/** The names of {@link #INHERITABLE} that are set in the environment the process was started with. */
+	private static List<String> inEnvironmentOf(ProcessHandle process) throws IOException, InterruptedException {
+		Process ps = new ProcessBuilder("ps", "eww", "-o", "command=", "-p", String.valueOf(process.pid()))
+				.redirectError(ProcessBuilder.Redirect.DISCARD)
+				.start();
+		String shown = new String(ps.getInputStream().readAllBytes(), StandardCharsets.ISO_8859_1);
+		assertEquals(0, ps.waitFor(), "ps failed");
+		return INHERITABLE.stream()
+				.filter(name -> Pattern.compile("(^|\\s)" + name + "=").matcher(shown).find())
+				.toList();
 	}
 
 	private static void awaitPageCount(RecordingRenderListener listener, Future<?> render) {

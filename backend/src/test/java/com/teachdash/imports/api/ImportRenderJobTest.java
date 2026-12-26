@@ -8,7 +8,10 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -18,6 +21,7 @@ import java.util.UUID;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -211,33 +215,116 @@ class ImportRenderJobTest extends ImportRenderTestBase {
 	}
 
 	@Test
-	@DisplayName("[content-import/R4-S11] A run after a crash removes partial pages and gives the same result")
-	void aRunAfterACrashRemovesPartialPages() {
-		// given a two page import whose job is running with an expired lease, with a page left by the dead run
-		UUID teacher = createTeacher("a@example.com", "teacher-pass-1");
-		PdfImportRows.Row crashed = pdfRows.processing(teacher, PdfFixtures.pages(2),
-				job -> job.status("running").attempts(1).lockedUntil(clock.instant().minusSeconds(1)), 1);
-		PageRow left = pdfRows.addPage(crashed.id(), 1, ImportFixtures.jpeg(30, 30), 30, 30);
-		renderer.onEveryRun(run -> {
+	@DisplayName("[content-import/R4-S10] A render that outlasts its first lease stays the only one")
+	void aRenderThatOutlastsItsFirstLeaseStaysTheOnlyOne() {
+		// given processing imports of two teachers and a render of two pages, held before and after its first page
+		PdfImportRows.Row ofA = pdfRows.processing(createTeacher("a@example.com", "teacher-pass-1"),
+				PdfFixtures.pages(2));
+		PdfImportRows.Row ofB = pdfRows.processing(createTeacher("b@example.com", "teacher-pass-1"),
+				PdfFixtures.onePage());
+		ScriptedPdfRenderer.Hold opened = renderer.newHold();
+		ScriptedPdfRenderer.Hold saved = renderer.newHold();
+		renderer.onRun(1, run -> {
 			run.pages(2);
-			run.page(1, ImportFixtures.jpeg(20, 10), 20, 10);
-			run.page(2, ImportFixtures.jpeg(10, 20), 10, 20);
+			opened.here();
+			run.page(1);
+			saved.here();
+			run.page(2);
 		});
 
-		// when the job is claimed again and runs
-		worker.runDue();
+		// when the first page takes 4 minutes, and 4 more minutes later a second worker takes due jobs
+		Future<?> one = runDueInBackground(worker);
+		Executable heldBeforePageOne = held(opened, one);
+		advance(Duration.ofMinutes(4));
+		opened.release();
+		Executable heldAfterPageOne = held(saved, one);
+		List<Instant> leases = Stream.of(ofA, ofB)
+				.map(row -> pdfRows.jobs().read(row.renderJobId()))
+				.filter(job -> "running".equals(job.status()))
+				.map(JobRows.Row::lockedUntil)
+				.toList();
+		Instant extended = JobRows.micros(clock.instant().plus(Duration.ofMinutes(5)));
+		advance(Duration.ofMinutes(4));
+		join(runDueInBackground(newWorker()));
+		int rendersWhileHeld = renderer.calls().size();
+		List<String> jobsWhileHeld = Stream.of(ofA, ofB)
+				.map(row -> pdfRows.jobs().read(row.renderJobId()))
+				.map(job -> job.status() + " " + job.attempts())
+				.sorted()
+				.toList();
+		saved.release();
+		join(one);
 
-		// then the import is ready with the two pages of this run only
-		List<PageRow> pages = pdfRows.pagesOf(crashed.id());
-		JobRows.Row job = pdfRows.jobs().read(crashed.renderJobId());
+		// then the saved page moved the lease on, so nothing was claimed, and both imports end ready
 		assertAll(
-				() -> assertEquals("ready", pdfRows.read(crashed.id()).status()),
-				() -> assertEquals(List.of("1: 20x10", "2: 10x20"),
-						pages.stream().map(page -> page.n() + ": " + page.width() + "x" + page.height()).toList()),
-				() -> assertFalse(bytesExist(left.storageKey()), "the bytes of the dead run are still stored"),
-				() -> assertEquals(pages.stream().map(PageRow::storageKey).sorted().toList(), storedKeys()),
-				() -> assertEquals("done", job.status()),
-				() -> assertEquals(2, job.attempts()));
+				heldBeforePageOne,
+				heldAfterPageOne,
+				() -> assertEquals(List.of(extended), leases, "the lease after the first page"),
+				() -> assertEquals(1, rendersWhileHeld),
+				() -> assertEquals(List.of("queued 0", "running 1"), jobsWhileHeld),
+				() -> assertEquals("ready", pdfRows.read(ofA.id()).status()),
+				() -> assertEquals("ready", pdfRows.read(ofB.id()).status()));
+	}
+
+	@Test
+	@DisplayName("[content-import/R4-S11] A run after a crash removes partial pages and gives the same result")
+	void aRunAfterACrashRemovesPartialPages() throws IOException {
+		// given a two page import whose job is running with an expired lease, with a page larger than the PDF left by
+		// the dead run, and no work directory, as in a new container
+		UUID teacher = createTeacher("a@example.com", "teacher-pass-1");
+		TestClient a = loggedInAs("a@example.com");
+		byte[] pdf = PdfFixtures.pages(2);
+		byte[] first = ImportFixtures.jpeg(20, 10);
+		assertTrue(first.length < pdf.length, "the first page of this run is to be smaller than the PDF");
+		PdfImportRows.Row crashed = pdfRows.processing(teacher, pdf,
+				job -> job.status("running").attempts(1).lockedUntil(clock.instant().minusSeconds(1)), 1);
+		PageRow left = pdfRows.addPage(crashed.id(), 1, ImportFixtures.jpeg(30, 30, pdf.length + 500), 30, 30);
+		ScriptedPdfRenderer.Hold started = renderer.newHold();
+		ScriptedPdfRenderer.Hold saved = renderer.newHold();
+		renderer.onEveryRun(run -> {
+			run.pages(2);
+			started.here();
+			run.page(1, first, 20, 10);
+			saved.here();
+			run.page(2, ImportFixtures.jpeg(10, 20), 10, 20);
+		});
+		Files.delete(workDir());
+		try {
+			// when the job is claimed again and runs
+			Future<?> run = runDueInBackground(worker);
+			Executable heldAtStart = held(started, run);
+			long sizeAtStart = pdfRows.read(crashed.id()).sizeBytes();
+			long usedAtStart = a.get(IMPORTS + "/limits").jsonPath().getLong("usedBytes");
+			started.release();
+			Executable heldAfterPageOne = held(saved, run);
+			long sizeAfterPageOne = pdfRows.read(crashed.id()).sizeBytes();
+			long usedAfterPageOne = a.get(IMPORTS + "/limits").jsonPath().getLong("usedBytes");
+			saved.release();
+			join(run);
+
+			// then the PDF was counted while its pages were smaller, and the import is ready with the two pages of
+			// this run only
+			List<PageRow> pages = pdfRows.pagesOf(crashed.id());
+			JobRows.Row job = pdfRows.jobs().read(crashed.renderJobId());
+			assertAll(
+					heldAtStart,
+					() -> assertEquals(pdf.length, sizeAtStart, "the size after the dead run's page was removed"),
+					() -> assertEquals(pdf.length, usedAtStart, "the usage after the dead run's page was removed"),
+					heldAfterPageOne,
+					() -> assertEquals(pdf.length, sizeAfterPageOne, "the size with a page smaller than the PDF"),
+					() -> assertEquals(pdf.length, usedAfterPageOne, "the usage with a page smaller than the PDF"),
+					() -> assertEquals("ready", pdfRows.read(crashed.id()).status()),
+					() -> assertEquals(List.of("1: 20x10", "2: 10x20"),
+							pages.stream().map(page -> page.n() + ": " + page.width() + "x" + page.height())
+									.toList()),
+					() -> assertFalse(bytesExist(left.storageKey()), "the bytes of the dead run are still stored"),
+					() -> assertEquals(pages.stream().map(PageRow::storageKey).sorted().toList(), storedKeys()),
+					() -> assertEquals("done", job.status()),
+					() -> assertEquals(2, job.attempts()));
+		}
+		finally {
+			Files.createDirectories(workDir());
+		}
 	}
 
 	@Test

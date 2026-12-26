@@ -3,6 +3,7 @@ package com.teachdash.imports.api;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -10,6 +11,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
@@ -102,6 +104,29 @@ class ImportRenderCleanupTest extends ImportRenderTestBase {
 	}
 
 	@Test
+	@DisplayName("[content-import/R5-S11] Deleting a ready or a failed PDF import, which has no stored PDF, leaves nothing")
+	void deletingAReadyOrFailedImportLeavesNothing() {
+		// given teacher A with a ready two page PDF import and a failed one
+		UUID teacher = createTeacher("a@example.com", "teacher-pass-1");
+		TestClient a = loggedInAs("a@example.com");
+		PdfImportRows.Row ready = pdfRows.ready(teacher, ImportFixtures.jpeg(20, 10), ImportFixtures.jpeg(20, 10));
+		PdfImportRows.Row failed = pdfRows.failed(teacher, "PDF_UNREADABLE");
+
+		// when teacher A deletes both
+		Response deletedReady = a.delete(IMPORTS + "/" + ready.id());
+		Response deletedFailed = a.delete(IMPORTS + "/" + failed.id());
+
+		// then both are 204 and neither rows nor page bytes remain
+		assertAll(
+				() -> assertEquals(204, deletedReady.statusCode()),
+				() -> assertEquals(204, deletedFailed.statusCode()),
+				() -> assertFalse(rowExists(ready.id())),
+				() -> assertFalse(rowExists(failed.id())),
+				() -> assertFalse(pagesExist(ready.id())),
+				() -> assertEquals(List.of(), storedKeys()));
+	}
+
+	@Test
 	@DisplayName("[content-import/R5-S15] A byte delete that fails is swept later")
 	void aByteDeleteThatFailsIsSweptLater() {
 		// given a storage whose delete throws while one PDF import is rendered and another one fails after a page
@@ -176,6 +201,63 @@ class ImportRenderCleanupTest extends ImportRenderTestBase {
 		finally {
 			deleteContent(workDir());
 		}
+	}
+
+	@Test
+	@DisplayName("[content-import/R5-S16] A cleanup run with no work directory, as before any render, ends as usual")
+	void aCleanupRunWithoutAWorkDirectoryEndsAsUsual() throws IOException {
+		// given no work directory
+		Files.delete(workDir());
+		try {
+			// when a cleanup run happens
+			Throwable thrown;
+			List<String> lines;
+			try (LogCapture log = new LogCapture()) {
+				thrown = runCatching();
+				lines = log.infoMessages(CLEANUP_SERVICE);
+			}
+
+			// then the run ends with its counted line
+			assertAll(
+					() -> assertNull(thrown),
+					() -> assertEquals(1, lines.size()),
+					() -> assertEquals(List.of(0L, 0L, 0L, 0L), numbersIn(lines.get(0))));
+		}
+		finally {
+			Files.createDirectories(workDir());
+		}
+	}
+
+	@Test
+	@DisplayName("[content-import/R5-S17] The retention run deletes a ready and a failed PDF import, with no stored PDF")
+	void theRetentionRunDeletesAReadyAndAFailedImport() {
+		// given a ready two page PDF import of teacher A and a failed one of teacher B, both older than the retention
+		byte[] one = ImportFixtures.jpeg(20, 10);
+		byte[] two = ImportFixtures.jpeg(20, 10);
+		PdfImportRows.Row ready = pdfRows.ready(createTeacher("a@example.com", "teacher-pass-1"), one, two);
+		PdfImportRows.Row failed = pdfRows.failed(createTeacher("b@example.com", "teacher-pass-1"),
+				"PDF_UNREADABLE");
+		Instant expired = clock.instant().minus(RETENTION).minus(Duration.ofDays(1));
+		pdfRows.setCreatedAt(ready.id(), expired);
+		pdfRows.setCreatedAt(failed.id(), expired);
+
+		// when a cleanup run happens
+		Throwable thrown;
+		List<String> lines;
+		try (LogCapture log = new LogCapture()) {
+			thrown = runCatching();
+			lines = log.infoMessages(CLEANUP_SERVICE);
+		}
+
+		// then the run ends, both are gone with the page bytes and their sizes are counted as freed
+		assertAll(
+				() -> assertNull(thrown),
+				() -> assertFalse(rowExists(ready.id())),
+				() -> assertFalse(rowExists(failed.id())),
+				() -> assertFalse(pagesExist(ready.id())),
+				() -> assertEquals(List.of(), storedKeys()),
+				() -> assertEquals(1, lines.size()),
+				() -> assertEquals(List.of(2L, 0L, 0L, one.length + (long) two.length), numbersIn(lines.get(0))));
 	}
 
 	@Test
