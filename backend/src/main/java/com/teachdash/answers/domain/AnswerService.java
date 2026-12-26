@@ -169,7 +169,7 @@ public class AnswerService {
 			StoredRow row = submit.row(first, submit.value(), false, 1, now());
 			if (answers.insertOrLock(submit.studentId(), submit.courseId(), submit.item(), row)) {
 				announce(submit.studentId(), submit.lessonId(), submit.item().id());
-				return submitted(submit, row);
+				return response(submit, row);
 			}
 		}
 		Optional<StoredRow> stored = answers.lockRow(submit.studentId(), submit.item().id());
@@ -205,7 +205,7 @@ public class AnswerService {
 			StoredRow next = submit.row(merge, merged, same && row.complete(), row.attempts(), now());
 			answers.update(submit.studentId(), submit.courseId(), submit.item(), next);
 			announce(submit.studentId(), submit.lessonId(), submit.item().id());
-			return submitted(submit, next);
+			return response(submit, next);
 		}
 		if (!submit.redo()) {
 			return submitted(submit, row);

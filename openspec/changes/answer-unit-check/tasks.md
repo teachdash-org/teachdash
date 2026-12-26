@@ -48,7 +48,7 @@ A changed test keeps its assertions except where a decision (E, D, O in proposal
 
 ## 5. Integration
 
-- [ ] 5.1 `scripts/full-build` is green; `scripts/check-scenario-coverage.sh` passes; the five data checks of design.md are read again against the code
+- [x] 5.1 `scripts/full-build` is green; `scripts/check-scenario-coverage.sh` passes; the five data checks of design.md are read again against the code
 
 ## Workflow follow-up
 
