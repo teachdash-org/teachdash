@@ -1,0 +1,207 @@
+# Design
+
+## Context
+
+See proposal.md. `AdminTeachersPage` holds one `actionError {text, instruction}` rendered above the
+toolbar; every row action clears it, a view change, "Try again" and "Close" drop failures.
+`StudentsPage` holds one `actionError` above the table, cleared by `clearMessages()` together with
+the removal result (row link press, resend, correct, add, bulk add, "Change email", "Remove").
+`DataTableRow` already takes `follow` and draws it as a second `tr` when it is truthy.
+
+## Goals / Non-Goals
+
+**Goals:** an error appearing under the pressed row without moving it; the focus targets of D7.
+
+**Non-Goals:** the movements listed in proposal.md "Out of scope"; scrolling to a message (D6); an
+overlay, toast or reserved space.
+
+## Decisions
+
+- **Place (D1).** The follow row grows downward, so the pressed row and everything above it stay. A
+  reserved slot leaves dead space or is too small at 360; an overlay covers rows and needs dismissal
+  rules; compensating the scroll cannot work at scroll 0.
+- **State.** Each page keeps failures and instructions per row id (`{text, instruction}`), and one
+  message that has no row (`/admin`: create without a link, any 404, the correct-email 404;
+  students: a refused 404). A row message renders in its row's `follow` while the row is shown and
+  above the list while it is not; the other one always above the list. The latest one wins in the
+  no-row slot, as today. A row press (link button, Reactivate, confirmed Deactivate, and on
+  `/admin` every `runRowAction`) removes that row's message and whatever stands above the list
+  (D2, D3). A view change, "Try again" and "Close" remove every failure, a successful create every
+  message, as today. On students, "Remove", "Change email", add and bulk add still clear all.
+- **`follow`** holds the message first, then the box or notice, in a `ui/Stack`
+  (`--space-block`). Pass `undefined` when both are absent: an element with two empty children is
+  truthy and would add an empty row.
+- **Width.** A small new `src/ui` wrapper caps the message at `--content-width`, the width of the
+  link box's `Panel`; pages set no `className`.
+- **Focus (D7).** On every failure of a row button, focus returns to it when the request ends, if
+  unmoved (`focusUnmoved`; on `/admin` set `refusedIssuer` for every link failure and do the same
+  for "Reactivate", also after a 204 whose reload fails). On `/admin` a 409 deactivated link press
+  sets the `reactivate` refocus intent, and that effect tests `focusUnmoved` instead of `<body>`
+  alone. A 404 sets the intent that sends focus to "Add teacher" once the row has left; it must
+  survive until the reload lands. A failed held Deactivate after Back and Forward focuses her new
+  "Deactivate" (a `TeacherRow` effect branch and a ref), without consuming the 404 intent. On
+  students a 404 moves focus to "Add student" once the reload has dropped the row.
+- **Send again (D10):** both `/admin` resends use `focusUnmoved(null) || noticeHost.contains(active)`,
+  as `StudentsPage`.
+- **Try again (D11):** `ErrorWithRetry` in `MailedLinkNotice` gets
+  `disabled={sendDisabled && running !== 'retry'}`.
+- **NoticeSlot (D9):** delete the local copy, import `ui/NoticeSlot.tsx`, drop its comment about
+  the copy.
+
+No Flyway migration, no new dependency, no new token.
+
+## Risks / Trade-offs
+
+- [Another row's link box closes when this row's link arrives and moves the pressed row] → #1216.
+- [A message above the list, or a failed reload banner, still moves rows] → #1216. "Remove",
+  "Change email", add and "Close" of a box also still clear row messages as today.
+- ["Send again" of a notice is a row action: it clears its row's message, which stands above the
+  notice, so the notice and its button move up while the request runs] → kept as today's clearing;
+  open for the engineer (no decision covers it).
+- [A repeated press on the last row of a page scrolled to its end: removing that row's old message
+  shortens the page and the scroll clamps until the new message arrives] → accepted; the
+  no-movement scenarios start without a message in the pressed row.
+- [A message of the last visible row starts below the fold] → D6.
+- [`role="alert"` mounted with its text is not always announced; a message moving between row and
+  list remounts and may be announced twice] → same mechanism as today; live check.
+
+## Existing tests to change
+
+| Test | Change | Strength |
+|---|---|---|
+| `AdminTeachersPage.test.tsx`, R4-S10 table, `'another row action'` | for the row alert ("could not be shown") the press is on the same row, plus a run where another row's press keeps it; the 404 and no-link alerts stand above the list and keep the other-row press | stronger |
+| `AdminStudentLookup.test.tsx`, R9-S13 | the order no longer holds the row alert; assert it is in the follow row after its teacher | stronger |
+| `AdminStudentLookup.test.tsx`, R11-S2 `row error` | assert the alert's row | stronger |
+| `StudentsPage.test.tsx`, R3-S7, R6-S23, R6-S24, R6-S22 | assert the place (row, or above the list for 404) | stronger |
+| `StudentsPage.test.tsx`, R5-S12 | none: its link alert is a 404 | equal |
+| `api/client.test.ts`, R2-S4 and R2-S5 | new `en` literal; add the `ru` literal | equal, stronger |
+| `ui/SearchField.test.tsx` | new literal | equal |
+| `e2e/errorBanner.spec.ts`, R31-S12 students block | `expectSameColumn` of the first alert and the reload banner would compare the reload banner with itself. Instead find the row alert by its text, assert it is in the table in the row after the student's, the reload banner is outside and above the table, and both have "Try again" rules as before | weaker on width (no longer stacked, by the spec), stronger on place; not trivial |
+| `e2e/adminDialogs.spec.ts`, R32-S6 | assert the alert is in the teacher's row | stronger |
+
+Unit helpers `rowOf` take the first `tr`, so a row message is outside `rowOf(name)`.
+
+## UI design
+
+### Screens touched
+
+`/admin` (teacher list) and `/teacher/students`.
+
+### Layout (desktop and 360 px)
+
+The message is a danger banner in the follow row under its person's row, start edge on the name
+column, at most `--content-width` wide, above the link box or notice. On narrow screens it follows
+the person's block, inside `--space-group` padding, and wraps; no horizontal scroll.
+
+```
+| Anna Smith   status     [New link] [Deactivate] |
+|   [! message                        ]           |   <- follow row
+|   [link box / notice                ]           |
+| Bob Brown    status     [New link] [Deactivate] |
+```
+
+### States per screen
+
+- `/admin`: loading (the pressed button's busy label; its row's old message goes at the press);
+  error in the row; error above the list (no row, 404, no-link); several rows with errors; notice
+  with a resend error and a disabled "Try again"; empty and success as today.
+- `/teacher/students`: the same without search and pager; removal result and load error stay above
+  the table.
+
+### Copy (i18n keys and text)
+
+| Key | en | ru |
+|---|---|---|
+| `errors.TARGET_ACCOUNT_DEACTIVATED` | This account is deactivated, so a new link cannot be created. | Эта учётная запись деактивирована, поэтому новую ссылку создать нельзя. |
+| `adminTeachers.search.label` | Search teachers by name or email | Поиск учителей по имени или электронной почте |
+
+### A11y (focus order, keyboard, aria-*)
+
+The message stays `role="alert"`, mounted with its text. DOM order: row, message, box or notice,
+next row; the message has no focusable control, so Tab order is unchanged. Focus targets: D7 and the
+scenarios. "Try again" is natively disabled during another request and `aria-disabled` during its
+own retry.
+
+### Components and tokens
+
+Reused: `StatusMessage` (danger), `ui/Stack`, `DataTableRow` `follow`, `ui/NoticeSlot`,
+`ErrorWithRetry`. New: one small `src/ui` wrapper for the width cap. Tokens: the danger pair,
+`--space-block`, `--space-group`, `--radius`, `--content-width`, `--icon-size`. New tokens: none.
+
+### Visual plan
+
+Common: the message is a danger `StatusMessage` in the follow row, start edge on the name column,
+`max-inline-size: var(--content-width)` (new small `src/ui` wrapper; pages set no class). Tokens:
+existing danger pair, `--space-block`, `--space-group`, `--radius`, `--content-width`, `--icon-size`.
+New tokens: none.
+
+1. `/admin`, row error. Primary: the row and its buttons (unchanged). Secondary: the banner under the
+   row. Tertiary: the other rows. No divider between row and banner (the follow row carries it).
+   Desktop one to two lines; 360 wraps within `--space-group` padding, no horizontal scroll.
+2. `/admin`, error with a link box or notice in that row: banner, `--space-block`, box. Both capped
+   at the same width with the same left edge. One box, no nested card.
+3. `/admin`, several rows with errors: each under its own row; nothing above the list.
+4. `/admin`, no row in view / 404 / no-link instruction: unchanged place above the toolbar, content
+   width.
+5. `/admin`, loading: the pressed button's busy label as now; its row's old banner goes at the press
+   (below the button, so it does not move).
+6. `/admin`, toolbar: new search label; the field keeps `--search-width`; en one line, ru may wrap.
+7. `/teacher/students`, row error: as 1; also with `actionsBelow` rows (the banner follows the
+   actions line).
+8. `/teacher/students`, removal result and load error: unchanged place above the table.
+9. Mailed-link notice (both pages), error with "Try again" while another request runs: button
+   natively disabled, dimmed with `--opacity-disabled`; layout unchanged.
+10. Density: as the link box rows today; nothing reserved while there is no message.
+
+### Live-check items
+
+- `/admin` (admin, ru) 360: row error for unshowable link and for a deactivated account, alone and
+  above a link box. Phone and locale are not shot.
+- `/teacher/students` (teacher, ru) 360 and 1280: row error with an invited row (actions under the
+  name). Locale.
+- `/admin` (admin, en) 1280: press near the bottom edge of the window; the message may be below the
+  fold. Behaviour, not a state shot.
+- `/admin` (admin, en): error in row 2, then press row 5, at the top of the page and scrolled; the
+  pressed button does not move. Needs a browser.
+- `/admin` (admin, ru) 1280 and 360: the new search label. Locale and width.
+- VoiceOver (Safari) and NVDA: row alert announced once, also after a repeat press and when a row
+  leaves the view. Not visual.
+- Safari mouse: `/admin` "Send again" answered with a link focuses the field (teacher and found
+  student). Focus, not a shot.
+- Keyboard pass on both pages for the focus targets of D7. Not a shot.
+
+### Design rules in play
+
+Valid for this change only; on a conflict `design-code.md` wins.
+
+- "Error banners are `role="alert"`; success and neutral banners are `role="status"`." "A banner fills its column or container." "A block with the tone's fill and text, padding `--space-group`, `--radius`, icon at `--icon-size`" (`design-code.md#Components/Banner`)
+- "A list of unknown height reserves no space: the content grows downward. Space is reserved for what has a known height" (`design-code.md#States`)
+- "Error: ... A form-level error is a banner." (`design-code.md#States`)
+- "the focus-keeping pending retry (\"Try again\" while its retry runs): `aria-disabled=\"true\"` and no native `disabled`" (`design-code.md#States`)
+- "Parents lay children out with `gap`; components do not carry outer margins." "Shadow only on overlays" (`design-code.md#Space and shape`)
+- "Buttons never touch fields, cards or each other" (`design-code.md#Space and shape`)
+- "When the pressed control disappears, focus moves to a named target, never to `<body>`" and "nothing is restored when the person moved focus to another control during the request" (`design-code.md#Accessibility`)
+- "After a form request ends, in every form, focus returns to the control that had it when the request started ... because Safari, Firefox on macOS and touch do not focus a clicked button" (`design-code.md#Accessibility`)
+- "the issued-link box sits in its own row directly after the person's row ... one cell spanning all columns ... its content is aligned with the name column and there is no divider between the person's row and its link row" (`design-code.md#Components/Data table`)
+- "A confirmation's ... request error is a banner under the footer buttons" : dialogs are not changed (`design-code.md#Components/Dialog`)
+- Search field: "a labelled `type=\"search\"` input ... `min(100%, var(--search-width))` wide" (`design-code.md#Components/Fields`)
+- "Russian runs 20 to 40 percent longer: layouts absorb it with wrapping ..., not by truncating." (`design-code.md#Layout and screens`); "a long Russian label wraps" (`design-code.md#Copy and languages`)
+- "At 360 every page fits without horizontal scroll" (`design-code.md#Layout and screens`)
+- "Do empty, loading and error states keep the layout steady, with no jumps?" (`visual-criteria.md#6. Density`)
+- "the error shown next to its source" (`critique-rubric.md#9. Help users recognise, diagnose and recover from errors`)
+- "A message says what happened and how to fix it." neutral, second person, no apologies (`project-rules.md#Resolved conflicts`, C10); sentence case (C1); ru «» quotes (C11)
+- Tokens only; pages import no CSS and set no `className` (`project-rules.md#Base rules`)
+- "Sticky headers/footers/overlays must not cover the focused element" (`checklist.md#Focus States`)
+- "Don't truncate: body text, important information, search results, error messages." (`refactoring-ui-patterns.md#Text wrapping and truncation`)
+- "**4.1.3** Status Messages | Status messages announced to screen readers" (`accessibility-wcag22.md#Success criteria by level`)
+- "Does DOM and focus order still agree with the visual order?" (`visual-layout.md#Layout assessment`)
+
+### Shot list (desktop 1280x800)
+
+1. Before: `/admin` with the "link could not be shown" banner above the toolbar. The look changes.
+2. Full: `/admin` with that banner in the second row's follow row. Main change; also shows the new
+   search label.
+3. Full: `/teacher/students` with a generic error in one row's follow row. Second page.
+4. Crop: `/admin` row with a banner above its link box. Order and spacing.
+5. Crop: `/admin` row with the deactivated-account text and "Reactivate". New copy.
+6. Crop: mailed-link notice with the error and a disabled "Try again". New state.
