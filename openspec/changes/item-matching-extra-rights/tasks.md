@@ -2,12 +2,12 @@
 
 ## 1. Failing tests
 
-- [ ] 1.1 Add one backend test for each of item-matching R4-S1 to R4-S11: R4-S1 to S6 and S11 in `items/api` (beside `MatchingPayloadTest`), R4-S7 and S8 in `MatchingItemTypeTest`, R4-S9 and S10 in `answers/api/MatchingAnswerTest`. No production change: unit tests read a payload with `extraRights` from JSON with the mapper (not the record constructor), and tests that need a stored item with extras before the answer or read they check write it directly (constitution §2, "Red (pass 1)").
-- [ ] 1.2 Change the existing tests (no assertion is dropped):
+- [x] 1.1 Add one backend test for each of item-matching R4-S1 to R4-S11: R4-S1 to S6 and S11 in `items/api` (beside `MatchingPayloadTest`), R4-S7 and S8 in `MatchingItemTypeTest`, R4-S9 and S10 in `answers/api/MatchingAnswerTest`. No production change: unit tests read a payload with `extraRights` from JSON with the mapper (not the record constructor), and tests that need a stored item with extras before the answer or read they check write it directly (constitution §2, "Red (pass 1)").
+- [x] 1.2 Change the existing tests (no assertion is dropped):
   - `items/api/MatchingPayloadTest`, item-matching/R2-S1: the right of 100 Cyrillic letters becomes 500, the right of 50 emoji becomes 250 (fails before pass 2).
   - `items/api/MatchingPayloadTest`, item-matching/R2-S2: the right of 101 letters becomes 501, the right of 51 emoji becomes 251 (passes before and after).
   - `imports/api/ImportExtractListTypesTest`, content-import/R10-S6: the case "right of 101" becomes 501 and the case "right of 100" becomes 500, with their names (the accepted 500 fails before pass 2, the refused 501 passes before and after).
-- [ ] 1.3 Run the changed test classes: every new test, R2-S1 and R10-S6 fail at their THEN step. R2-S2 stays green; in pass 2 raise the right limit in the code to 501, see R2-S2 and R10-S6 (its case of 501) fail, then restore it.
+- [x] 1.3 Run the changed test classes: every new test, R2-S1 and R10-S6 fail at their THEN step. R2-S2 stays green; in pass 2 raise the right limit in the code to 501, see R2-S2 and R10-S6 (its case of 501) fail, then restore it.
 
 ## 2. Test review
 

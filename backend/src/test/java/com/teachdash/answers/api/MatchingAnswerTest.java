@@ -2,6 +2,7 @@ package com.teachdash.answers.api;
 
 import static com.teachdash.answers.support.AnswerJson.jsonStrings;
 import static com.teachdash.items.support.MatchingPayloads.pair;
+import static com.teachdash.items.support.MatchingPayloads.withExtraRights;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -10,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -30,6 +32,12 @@ class MatchingAnswerTest extends ChoiceAnswersApiTest {
 
 	private static final String ANIMALS = MatchingPayloads.json(MatchingPayloads.payload(
 			pair("apple", "яблоко"), pair("dog", "собака"), pair("house", "дом")));
+
+	/** The English item of item-matching R4-S9, with the given extra rights and the right of "Anna". */
+	private static String hobbies(String annasRight, String... extraRights) {
+		return MatchingPayloads.json(withExtraRights(MatchingPayloads.payload(
+				pair("Anna", annasRight), pair("Ben", "swimming"), pair("Clara", "drawing")), extraRights));
+	}
 
 	private static boolean logHolds(LogCapture capture, String ascii) {
 		return Pattern.compile("\\b" + Pattern.quote(ascii) + "\\b").matcher(capture.text()).find();
@@ -251,5 +259,83 @@ class MatchingAnswerTest extends ChoiceAnswersApiTest {
 		Response teacherBReads = teacherReads(teacherB, access.a().course(), access.a().student(), access.a().lesson());
 		teacherBReads.then().statusCode(404);
 		assertEquals(bodyOf(closedLesson), bodyOf(teacherBReads));
+	}
+
+	@Test
+	@DisplayName("[item-matching/R4-S9] An extra right is a valid choice and always wrong, in English and Russian")
+	void anExtraRightIsAValidChoiceAndAlwaysWrong() {
+		// given the student "Anna Smith" of teacher A with an open matching item with extras, stored directly
+		Open open = openItem("matching", "Hobbies", hobbies("chess", "cycling", "cooking"));
+		// and in the course "Литература 9 класс" another open matching item with an extra
+		UUID course = createCourse(open.teacher(), "Литература 9 класс", "ru", null);
+		UUID lesson = createLesson(open.teacher(), course, "Звери", 1);
+		UUID item = createItem(open.teacher(), createPart(open.teacher(), lesson, "Разминка", 1), "matching",
+				MatchingPayloads.json(withExtraRights(
+						MatchingPayloads.payload(pair("a", "ёж"), pair("b", "ель")), "еж")),
+				1);
+		assignCourse(course, open.student());
+		createAccess(course, open.student(), lesson);
+		TestClient anna = loggedInAs("anna@example.com");
+
+		// when Anna reads the lesson, submits the English answers, reads her answers and submits the Russian one
+		Response lessonRead = read(anna, open.course(), open.lesson());
+		Response first = submitRaw(anna, open.course(), open.lesson(), open.item(),
+				body(jsonStrings("cycling", "swimming", "drawing")));
+		Response answers = studentReads(anna, open.course(), open.lesson());
+		Response second = submitRaw(anna, open.course(), open.lesson(), open.item(),
+				body("[\"cooking\", \"cycling\", null]"));
+		Response repeated = submitRaw(anna, open.course(), open.lesson(), open.item(),
+				body(jsonStrings("cycling", "cycling", "drawing")));
+		Response unknown = submitRaw(anna, open.course(), open.lesson(), open.item(),
+				body(jsonStrings("tennis", "swimming", "drawing")));
+		Response russian = submitRaw(anna, course, lesson, item, body(jsonStrings("еж", "ель")));
+
+		// then the item in the lesson has exactly left and right, right holding the five values in the order of R4-S7
+		lessonRead.then().statusCode(200);
+		JsonNode content = tree(lessonRead).get("parts").get(0).get("items").get(0).get("content");
+		assertEquals(Set.of("left", "right"), names(content));
+		assertEquals(strings("Anna", "Ben", "Clara"), content.get("left"));
+		assertEquals(strings("drawing", "cooking", "chess", "cycling", "swimming"), content.get("right"));
+		// and the first submit is 200 wrong, with its marks and accepted answers
+		assertSubmitted(first, open.item(), "wrong");
+		assertStudentChoiceEntry(okEntries(answers, 1).get(0), open.item(), "wrong",
+				"[\"cycling\", \"swimming\", \"drawing\"]", false,
+				"[[\"chess\"], [\"swimming\"], [\"drawing\"]]", "[\"wrong\", \"correct\", \"correct\"]");
+		// and the second is 200 wrong
+		assertSubmitted(second, open.item(), "wrong");
+		// and a repeated extra and a text that is no option are 400 at the element, without echo
+		assertErrors(repeated, errors("answer[1]", "INVALID_FORMAT"), "tennis");
+		assertErrors(unknown, errors("answer[0]", "INVALID_FORMAT"), "tennis");
+		// and the Russian submit is 200 wrong
+		assertSubmitted(russian, item, "wrong");
+	}
+
+	@Test
+	@DisplayName("[item-matching/R4-S10] The marks of an answer with an extra right come from the item as answered")
+	void theMarksOfAnAnswerWithAnExtraRightComeFromTheItemAsAnswered() {
+		// given Anna's stored answer with an extra right to the English item of R4-S9
+		String answered = hobbies("chess", "cycling", "cooking");
+		Open open = openItem("matching", "Hobbies", answered);
+		createAnswer(open.student(), open.item(), "wrong", "[\"cycling\", \"swimming\", \"drawing\"]");
+		TestClient teacher = loggedInAs("a@example.com");
+		TestClient anna = loggedInAs("anna@example.com");
+
+		// when teacher A edits the item so that Anna's right is "cycling", and then both read Anna's answers
+		Response edited = teacher.patch(itemUrl(open.course(), open.lesson(), open.part(), open.item()),
+				editBody(1, "Hobbies", withExtraRights(MatchingPayloads.payload(
+						pair("Anna", "cycling"), pair("Ben", "swimming"), pair("Clara", "drawing")), "chess")));
+		Response teacherRead = teacherReads(teacher, open.course(), open.student(), open.lesson());
+		Response studentRead = studentReads(anna, open.course(), open.lesson());
+
+		// then the edit succeeds
+		edited.then().statusCode(200);
+		// and both entries are wrong, itemChanged, with the answer as sent and the marks of the item as answered
+		assertTeacherChoiceEntry(okEntries(teacherRead, 1).get(0), open.item(), "wrong",
+				"[\"cycling\", \"swimming\", \"drawing\"]", true,
+				"[[\"chess\"], [\"swimming\"], [\"drawing\"]]", "[\"wrong\", \"correct\", \"correct\"]", "matching",
+				"Hobbies", json(answered));
+		assertStudentChoiceEntry(okEntries(studentRead, 1).get(0), open.item(), "wrong",
+				"[\"cycling\", \"swimming\", \"drawing\"]", true,
+				"[[\"chess\"], [\"swimming\"], [\"drawing\"]]", "[\"wrong\", \"correct\", \"correct\"]");
 	}
 }

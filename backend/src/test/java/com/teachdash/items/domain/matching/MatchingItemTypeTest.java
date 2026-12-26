@@ -5,17 +5,21 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.json.JsonTest;
 
+import com.teachdash.items.support.MatchingPayloads;
+
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** item-matching R1, student view. */
+/** item-matching R1 and R4, student view. */
 @JsonTest
 class MatchingItemTypeTest {
 
@@ -147,5 +151,91 @@ class MatchingItemTypeTest {
 					.isInstanceOf(IllegalStateException.class)
 					.message().isNotNull().doesNotContain("secret-pair", "secret-right", "secret-left");
 		}
+	}
+
+	/** Reads the payload from JSON, as a stored one is read. */
+	private MatchingPayload read(Map<String, Object> payload) {
+		return mapper.readValue(mapper.writeValueAsString(payload), MatchingPayload.class);
+	}
+
+	private JsonNode viewOf(Map<String, Object> payload) {
+		return mapper.readTree(mapper.writeValueAsString(type.studentView(read(payload))));
+	}
+
+	private static Map<String, Object> pairs(String... leftsAndRights) {
+		Object[] pairs = new Object[leftsAndRights.length / 2];
+		for (int i = 0; i < pairs.length; i++) {
+			pairs[i] = MatchingPayloads.pair(leftsAndRights[2 * i], leftsAndRights[2 * i + 1]);
+		}
+		return MatchingPayloads.payload(pairs);
+	}
+
+	@Test
+	@DisplayName("[item-matching/R4-S7] The student view mixes rights and extras so that nothing tells an extra")
+	void theStudentViewMixesRightsAndExtras() {
+		// given the English and Russian pairs with two extras each, a reversed and a swapped copy, and the pairs alone
+		var english = pairs("Anna", "chess", "Ben", "swimming", "Clara", "drawing");
+		var russian = pairs("Анна", "шахматы", "Борис", "плавание", "Вера", "рисование");
+		List<Map<String, Object>> englishCopies = List.of(
+				MatchingPayloads.withExtraRights(english, "cycling", "cooking"),
+				MatchingPayloads.withExtraRights(english, "cooking", "cycling"),
+				MatchingPayloads.withExtraRights(
+						pairs("Anna", "cycling", "Ben", "swimming", "Clara", "drawing"), "chess", "cooking"));
+		List<Map<String, Object>> russianCopies = List.of(
+				MatchingPayloads.withExtraRights(russian, "бег", "пение"),
+				MatchingPayloads.withExtraRights(russian, "пение", "бег"),
+				MatchingPayloads.withExtraRights(
+						pairs("Анна", "бег", "Борис", "плавание", "Вера", "рисование"), "шахматы", "пение"));
+		var englishNull = new LinkedHashMap<>(english);
+		englishNull.put("extraRights", null);
+		var russianNull = new LinkedHashMap<>(russian);
+		russianNull.put("extraRights", null);
+
+		// when studentView is called with each payload and the views are serialised
+		List<JsonNode> englishViews = englishCopies.stream().map(this::viewOf).toList();
+		List<JsonNode> russianViews = russianCopies.stream().map(this::viewOf).toList();
+		List<JsonNode> englishAlone = List.of(english, englishNull, MatchingPayloads.withExtraRights(english))
+				.stream().map(this::viewOf).toList();
+		List<JsonNode> russianAlone = List.of(russian, russianNull, MatchingPayloads.withExtraRights(russian))
+				.stream().map(this::viewOf).toList();
+
+		// then each view has exactly left and right
+		for (List<JsonNode> views : List.of(englishViews, russianViews, englishAlone, russianAlone)) {
+			for (JsonNode view : views) {
+				assertThat(view.propertyNames()).containsExactlyInAnyOrder("left", "right");
+			}
+		}
+		// and with extras right is the listed order, also for the reversed and the swapped copies
+		for (JsonNode view : englishViews) {
+			assertThat(column(view, "left")).containsExactly("Anna", "Ben", "Clara");
+			assertThat(column(view, "right"))
+					.containsExactly("drawing", "cooking", "chess", "cycling", "swimming");
+		}
+		for (JsonNode view : russianViews) {
+			assertThat(column(view, "left")).containsExactly("Анна", "Борис", "Вера");
+			assertThat(column(view, "right"))
+					.containsExactly("шахматы", "бег", "рисование", "пение", "плавание");
+		}
+		// and without extras right is the order of R1's rule over the rights alone
+		for (JsonNode view : englishAlone) {
+			assertThat(column(view, "right")).containsExactly("drawing", "swimming", "chess");
+		}
+		for (JsonNode view : russianAlone) {
+			assertThat(column(view, "right")).containsExactly("плавание", "шахматы", "рисование");
+		}
+	}
+
+	@Test
+	@DisplayName("[item-matching/R4-S8] A null stored extra right fails the student view without echoing values")
+	void aNullStoredExtraRightFailsTheStudentView() {
+		// given a stored payload with two complete pairs and a null extra right
+		var payload = read(MatchingPayloads.withExtraRights(
+				pairs("secret-left", "secret-right", "secret-left-2", "secret-right-2"), "secret-extra", null));
+
+		// when studentView is called with it
+		// then it throws IllegalStateException and the message holds no stored value
+		assertThatThrownBy(() -> type.studentView(payload))
+				.isInstanceOf(IllegalStateException.class)
+				.message().isNotNull().doesNotContain("secret-left", "secret-right", "secret-extra");
 	}
 }
