@@ -153,9 +153,11 @@ Each checks as much as before, plus the new link.
 | `e2e/lessonPreview.spec.ts` | [web-content-items/R21-S2], [web-content-items/R21-S10] | the head row holds the new link too |
 | `e2e/lessonPreview.spec.ts` | [web-content-items/R21-S3] | Tab and Shift+Tab pass the new link |
 | `e2e/items.spec.ts`, `e2e/itemDraft.spec.ts` | [web-content-items/R14-S1], [web-content-items/R14-S9] | Tab passes the new link after "Select" |
+| `e2e/items.spec.ts` | [web-content-items/R14-S2], [web-content-items/R14-S6], [web-content-items/R14-S7] | one more Tab on the way past the head |
 | `e2e/partsPhone.spec.ts` | [web-content-structure/R9-S15] | the new stop in the Russian order |
 | `e2e/lessonMarks.spec.ts` | [web-content-structure/R20-S24] | the new stop in the three orders |
 | `e2e/homeworkSelect.spec.ts` | [web-homework/R1-S13] | the labels of the unseen placeholders gain the new one |
+| `i18n/copyRules.test.ts` | the Russian texts without Cyrillic | the list gains `imports.list.pdf` ("PDF") |
 | `i18n/busyLabels.test.ts` | [web-client/R29-S5] | the list gains `imports.delete.confirming` |
 
 The implementer greps `e2e/` and the lesson page tests for `homeworkSelect.start` and `'Select'` to find the rest, since e2e cannot be run before the merge. The `useVocabularyList` and vocabulary page tests stay unchanged, and so do `MediaUpload` and `prepareImage` tests.
