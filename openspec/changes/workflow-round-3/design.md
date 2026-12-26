@@ -100,8 +100,11 @@ with `LLM_API_KEY` in this clone, and none is needed.
   which the diff of the link (or of the later commits) adds a line with the marker `STUB` and
   removes no such line; the change's own proposal, design or tasks; `.agents/reports/`. Anything
   else (production code, a build file, properties) needs a round as today. The exception applies in the link loop, in "the later commits have no review" at the
-  tests gate, in the re-approval's report range (the newest link that changes a test file) and in
-  its file rule. A hand-edited merge still fails; one link with a test change and its report is
+  tests gate, in the re-approval's report range (the newest link that changes a test file, or the
+  newest request's own range) and in
+  its file rule. A git read that fails skips nothing: the gate refuses. The engineer reads a stub
+  or migration of a skipped link first at the code gate, as the issue says; `constitution.md` §2
+  ("Red (pass 1)") names this exception. A hand-edited merge still fails; one link with a test change and its report is
   needed. Skipped links are named, "read at the code gate". "Gates" in `workflow.md` ("Each link
   needs", "reviewed the head") says the same.
 - C4: `gate-check code|archived` prints `CI is running; waiting up to <n> s` before the first
@@ -110,7 +113,8 @@ with `LLM_API_KEY` in this clone, and none is needed.
   `conflict_help`; exit code unchanged; `pr-ready` then does not wait. An unreadable base warns.
 - C6: `scripts/flow/spec-dropped [<change>]` prints each sentence of a MODIFIED requirement in
   `openspec/specs/` that the new block lacks (white space and emphasis ignored, moved sentences not
-  listed, RENAMED followed, scenario lines count). Exit 0 with the list or "none"; exit 1 for a
+  listed, RENAMED followed, scenario lines count; a sentence that stands fewer times in the new
+  block is listed). Exit 0 with the list or "none"; exit 1 for a
   requirement not in the main spec. Read-only, no `gh`. `spec-writer` reports the output; the two
   spec critics check each line.
 - C7: the CI job `coverage` runs `npx -y @fission-ai/openspec@1.15.0 validate --specs`; a flow

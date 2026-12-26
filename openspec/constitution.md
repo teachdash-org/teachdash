@@ -31,7 +31,8 @@ The workflow (roles, steps, gates) is in `openspec/workflow.md`.
 - Pass 1 may add only:
   - **stubs** that return 501, each marked with a `STUB` comment; pass 2 rewrites them;
   - **schema migrations** — permanent production code; the engineer reviews them
-    as production code at the test review gate.
+    as production code at the test review gate. One exception: a stub or migration that needs no
+    `reviewer` round at the tests gate (`openspec/workflow.md` "Gates") is first read at the code gate.
 
 ### Approved tests
 

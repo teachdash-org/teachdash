@@ -115,8 +115,9 @@ case is noted with its reason for "Proofs" (B4). Decision ids are in `design.md`
 - [x] 9.1 `scripts/flow/test` passes. B5: the old test and fixtures of `origin/main` against the
       new scripts fail only in cases of the B4 list, each explained.
 - [x] 9.2 Mutation proof: remove each new refusal once; its case fails.
-      (Not needed: a case for the paths that fail closed only when a git or jq command itself
-      fails; named in "Proofs".)
+      (Code gate F1: a failing `git diff` did not fail closed in `own_names`/`step_names`; fixed,
+      with cases and breaks. Not needed: a case where a `jq` or `rev-parse` call itself fails;
+      named in "Proofs".)
 - [x] 9.3 Greps over `openspec/workflow.md openspec/config.yaml .agents/*.md .agents/roles
       .agents/skills AGENTS.md CLAUDE.md CONTRIBUTING.md`, with the hits in "Proofs":
       - G-main `'main red|main-red|[Rr]ed .main|on .main.'`: allowed are "scripts file, agents
