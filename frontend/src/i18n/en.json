@@ -2675,6 +2675,11 @@
       "active": "A live lesson is already running."
     },
     "toCurrent": "Go to the live lesson",
-    "banner": "A live lesson has been running since {{time}}."
+    "banner": "A live lesson has been running since {{time}}.",
+    "none": "There is no live lesson now.",
+    "teacherConnected": "Teacher connected",
+    "teacherNotConnected": "Teacher not connected",
+    "unsent": "Some answers were not sent. They stay on this page until you leave it. You may be able to send them from the lesson page.",
+    "reviewed": "Your teacher reviewed an answer."
   }
 }

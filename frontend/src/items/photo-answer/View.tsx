@@ -7,7 +7,7 @@ import { LiveStatus } from '../../ui/LiveStatus'
 import { StatusMessage } from '../../ui/StatusMessage'
 import { Translatable } from '../../ui/Translatable'
 import { isBlank } from '../isBlank'
-import type { ViewProps } from '../registry'
+import type { RemovedProps, ViewProps } from '../registry'
 import type { PhotoAnswer } from './check'
 import { MAX_PHOTOS, MIN_PHOTOS } from './limits'
 import { FieldError } from '../../ui/FieldError'
@@ -24,7 +24,7 @@ import styles from './View.module.css'
 // alone. With `onAnswer` (the student's form inside the answer frame) the two pickers, the
 // counter and the list of tiles follow (R2); the upload errors of a send follow in group 5.
 export const PhotoAnswerView: ComponentType<
-  ViewProps<PhotoAnswerContent, PhotoAnswer>
+  ViewProps<PhotoAnswerContent, PhotoAnswer> & RemovedProps
 > = function PhotoAnswerView({
   content,
   lang,
@@ -32,6 +32,7 @@ export const PhotoAnswerView: ComponentType<
   onAnswer,
   disabled,
   errors,
+  removed,
 }) {
   const { t, i18n } = useTranslation()
   const prompt = typeof content?.prompt === 'string' ? content.prompt : ''
@@ -48,6 +49,7 @@ export const PhotoAnswerView: ComponentType<
         onAnswer={onAnswer}
         disabled={disabled}
         errors={errors}
+        removed={removed}
       />
     )
   }
@@ -81,6 +83,7 @@ function Form({
   onAnswer,
   disabled,
   errors,
+  removed,
 }: {
   prompt: string | undefined
   lang: ViewProps<PhotoAnswerContent, PhotoAnswer>['lang']
@@ -89,6 +92,7 @@ function Form({
   onAnswer: (value: PhotoAnswer) => void
   disabled?: boolean
   errors: ViewProps<PhotoAnswerContent, PhotoAnswer>['errors']
+  removed: readonly unknown[] | undefined
 }) {
   const { t, i18n } = useTranslation()
   const max =
@@ -99,7 +103,14 @@ function Form({
       ? stored
       : undefined
   const counter = useRef<HTMLParagraphElement>(null)
-  const list = usePhotoList({ answer, max, onAnswer, counter, errors })
+  const list = usePhotoList({
+    answer,
+    max,
+    onAnswer,
+    counter,
+    errors,
+    removed,
+  })
   const ids = useId()
   const countId = `${ids}-count`
   const limitId = `${ids}-limit`

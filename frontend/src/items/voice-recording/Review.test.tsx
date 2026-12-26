@@ -295,7 +295,9 @@ test('[web-item-voice-recording/R3-S1] The review reads in Russian', async () =>
   expect(screen.getByText('Длительность 0:00')).toBeTruthy()
   expect(button('Использовать эту запись')).toBeTruthy()
   expect(button('Записать заново')).toBeTruthy()
-  expect(live().textContent).toBe('Запись остановлена. Записано: 0:00.')
+  await waitFor(() =>
+    expect(live().textContent).toBe('Запись остановлена. Записано: 0:00.'),
+  )
 })
 
 test('[web-item-voice-recording/R3-S2] "Use this recording" sends one request with the CSRF header and shows progress, a "Cancel" and the busy button', async () => {
@@ -322,7 +324,9 @@ test('[web-item-voice-recording/R3-S2] "Use this recording" sends one request wi
   expect(use.disabled).toBe(true)
   expect(use.getAttribute('aria-busy')).toBe('true')
   expect(button('Record again').disabled).toBe(true)
-  expect(live().textContent).toBe('Uploading the recording…')
+  await waitFor(() =>
+    expect(live().textContent).toBe('Uploading the recording…'),
+  )
   // the take stays playable and the value is still the pending marker
   expect(player()).not.toBeNull()
   expect(onAnswer).toHaveBeenLastCalledWith({ pending: true })
@@ -1017,4 +1021,64 @@ test('[web-item-voice-recording/R3-S5] An upload that ends while the student is 
   expect(document.activeElement).toBe(other)
   other.remove()
   view.unmount()
+})
+
+// A reset of the answer: the View is told which files the server deleted.
+function renderRemovable(answer?: unknown) {
+  const onAnswer = vi.fn()
+  const ui = (removed?: unknown[]) => (
+    <View
+      content={CONTENT}
+      lang="en"
+      answer={answer as never}
+      onAnswer={onAnswer}
+      {...{ removed }}
+    />
+  )
+  const view = render(ui())
+  const remove = (mediaId: string) =>
+    act(async () => view.rerender(ui([{ mediaId }])))
+  return { onAnswer, remove }
+}
+
+test('[web-live-lesson/R6-S14] a take attached and then deleted on the server leaves the recorder empty', async () => {
+  const { onAnswer, remove } = renderRemovable()
+  const xhr = await toUploading()
+  await act(async () => xhr.created(MEDIA_ID))
+  expect(onAnswer).toHaveBeenLastCalledWith({ mediaId: MEDIA_ID })
+  button('Record again').focus()
+
+  await remove(MEDIA_ID)
+
+  expect(onAnswer).toHaveBeenLastCalledWith(null)
+  expect(maybeButton('Record again')).toBeNull()
+  expect(document.activeElement).toBe(button('Record'))
+})
+
+test('[web-live-lesson/R6-S14] a newer unsent take stays when the stored file is deleted, and nothing of the old one returns', async () => {
+  const { onAnswer, remove } = renderRemovable({ mediaId: MEDIA_ID })
+  await toReview()
+  onAnswer.mockClear()
+
+  await remove(MEDIA_ID)
+
+  expect(button('Use this recording')).toBeTruthy()
+  expect(onAnswer).not.toHaveBeenCalled()
+  await press('Record again')
+  await press('Discard and record again')
+  expect(onAnswer).toHaveBeenLastCalledWith(null)
+  expect(screen.queryByText(/replaces it/)).toBeNull()
+})
+
+test('[web-live-lesson/R6-S14] the note of a stored recording goes at a reset after "Record again"', async () => {
+  const { remove } = renderRemovable({ mediaId: MEDIA_ID })
+  await toReview()
+  await press('Record again')
+  await press('Discard and record again')
+  expect(screen.queryByText(/replaces it/)).not.toBeNull()
+
+  await remove(MEDIA_ID)
+
+  expect(screen.queryByText(/replaces it/)).toBeNull()
+  expect(button('Record')).toBeTruthy()
 })

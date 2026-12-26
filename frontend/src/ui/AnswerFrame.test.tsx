@@ -14,8 +14,10 @@ import type { SentAnswer, StoredAnswer } from '../api/studentLessons'
 import { setUiLanguage } from '../i18n'
 import { gapFillEntry } from '../items/gapFill/entry'
 import { photoAnswerEntry } from '../items/photo-answer/entry'
+import { FakeXhr } from '../items/photo-answer/testKit'
 import type { AnyItemTypeEntry } from '../items/registry'
 import { voiceRecordingEntry } from '../items/voice-recording/entry'
+import { prepareImage } from '../media/prepareImage'
 import { AnswerFrame } from './AnswerFrame'
 
 // The optional props of the answer frame the homework page passes (change
@@ -430,4 +432,297 @@ test('a read with the saved answer ends "the details could not be loaded"', asyn
   expect(line.getAttribute('tabindex')).toBe('-1')
   expect(line.textContent).not.toBe('')
   expect(screen.getByRole('button', { name: 'Answer again' })).toBeTruthy()
+})
+
+const notLoaded = () => screen.queryByText(/result could not be loaded/)
+
+test('[web-live-lesson/R6-S14] a removed save takes its unloaded result away, and no other one', async () => {
+  const frame = setup({ reread: () => Promise.reject(new Error('offline')) })
+  type('car')
+  await press('Check')
+  type('bus')
+  expect(notLoaded()).not.toBeNull()
+
+  frame.update({ removedSave: '2026-02-01T10:00:00Z' })
+  expect(notLoaded()).not.toBeNull()
+
+  frame.update({ removedSave: sent.submittedAt! })
+  expect(notLoaded()).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+  expect(gap().value).toBe('bus')
+})
+
+test('[web-live-lesson/R6-S14] a save removed during its re-read shows no result when the re-read fails', async () => {
+  let fail: (failure: Error) => void = () => undefined
+  const read = new Promise<never[]>((_, reject) => {
+    fail = reject
+  })
+  const frame = setup({ reread: () => read })
+  type('car')
+  await press('Check')
+
+  frame.update({ removedSave: sent.submittedAt! })
+  await act(async () => fail(new Error('offline')))
+
+  expect(notLoaded()).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+  expect(gap().value).toBe('car')
+})
+
+const locked = () =>
+  screen.queryByText('This item is in homework you sent', { exact: false })
+const refusal = (code: string) =>
+  Promise.reject(new ApiError({ message: code, status: 409, code }))
+const refused = () => refusal('NO_ATTEMPTS_LEFT')
+
+test.each([
+  ['removes', undefined],
+  [
+    'replaces',
+    { ...storedAnswer(['bus']), submittedAt: '2026-03-03T10:00:00Z' },
+  ],
+])(
+  '[web-live-lesson/R6-S14] a read that %s the entry ends the lock of a refused send',
+  async (_, next) => {
+    const frame = setup({ stored: storedAnswer(['car']), send: refused })
+    type('bus')
+    await press('Check')
+    expect(gap().disabled).toBe(true)
+
+    frame.update({ stored: next, read: 2 })
+
+    expect(locked()).toBeNull()
+    expect(gap().disabled).toBe(false)
+    expect(screen.getByRole('button', { name: 'Check' })).toBeTruthy()
+  },
+)
+
+test.each([
+  ['NO_ATTEMPTS_LEFT', true],
+  ['HOMEWORK_LOCKED', false],
+])(
+  '[web-live-lesson/R6-S14] a read of the same save keeps the lock of a %s refusal: %s',
+  async (code, stays) => {
+    const frame = setup({
+      stored: storedAnswer(['car']),
+      send: () => refusal(code),
+    })
+    type('bus')
+    await press('Check')
+
+    frame.update({ stored: storedAnswer(['car']), read: 2 })
+
+    expect(locked() !== null).toBe(stays)
+    expect(gap().disabled).toBe(stays)
+  },
+)
+
+test('[web-live-lesson/R6-S14] a lock that the read still says stays', async () => {
+  const frame = setup({ stored: storedAnswer(['car']), send: refused })
+  type('bus')
+  await press('Check')
+
+  frame.update({ stored: storedAnswer(['car'], true), read: 2 })
+
+  expect(locked()).not.toBeNull()
+  expect(gap().disabled).toBe(true)
+})
+
+test('[web-live-lesson/R6-S14] the sent text left in the field is unsent after a reset', async () => {
+  const frame = setup()
+  type('car')
+  await press('Check')
+  frame.update({ stored: storedAnswer(['car']), read: 2 })
+  expect(frame.unsaved()).toBe(false)
+
+  frame.update({ stored: undefined, read: 3 })
+
+  expect(gap().value).toBe('car')
+  expect(frame.unsaved()).toBe(true)
+  type('')
+  expect(frame.unsaved()).toBe(false)
+})
+
+test('[web-live-lesson/R6-S14] an answer loaded with the page and left untouched is unsent after a reset', () => {
+  const frame = setup({ stored: storedAnswer(['car']) })
+  frame.update({ stored: undefined, read: 2 })
+  expect(gap().value).toBe('car')
+  expect(frame.unsaved()).toBe(true)
+})
+
+test('[web-live-lesson/R6-S14] the text of a save removed before any read had it is unsent', async () => {
+  const frame = setup({ reread: () => Promise.reject(new Error('offline')) })
+  type('car')
+  await press('Check')
+  expect(frame.unsaved()).toBe(false)
+
+  frame.update({ removedSave: sent.submittedAt! })
+
+  expect(frame.unsaved()).toBe(true)
+})
+
+const failedBanner = () =>
+  screen.queryByText('The answer could not be sent. Try again.')
+const lost = () => Promise.reject(new TypeError('lost'))
+
+test('[web-live-lesson/R6-S14] "could not be sent" goes only when a read brings the sent value', async () => {
+  const frame = setup({ send: lost })
+  type('car')
+  await press('Check')
+  frame.update({ stored: storedAnswer(['bus']), read: 2 })
+  expect(failedBanner()).not.toBeNull()
+  frame.update({
+    stored: { ...storedAnswer(['car']), itemChanged: true },
+    read: 3,
+  })
+  expect(failedBanner()).not.toBeNull()
+
+  frame.update({ stored: storedAnswer(['car']), read: 4 })
+
+  expect(failedBanner()).toBeNull()
+})
+
+test.each([
+  ['stored the sent value', ['car'], false],
+  ['stored another value', ['bus'], true],
+])(
+  '[web-live-lesson/R6-S14] a send that fails after a read %s says so only if it was lost',
+  async (_, answer, shown) => {
+    let fail: (failure: Error) => void = () => undefined
+    const request = new Promise<SentAnswer>((_, reject) => {
+      fail = reject
+    })
+    const frame = setup({ send: () => request })
+    type('car')
+    await press('Check')
+    frame.update({ stored: storedAnswer(answer), read: 2 })
+
+    await act(async () => fail(new TypeError('lost')))
+
+    expect(failedBanner() !== null).toBe(shown)
+  },
+)
+
+const MEDIA = '0b8c0f43-6a56-4a39-9d0e-2a3c4d5e6f70'
+const OTHER = '0b8c0f43-6a56-4a39-9d0e-2a3c4d5e6f71'
+
+test('[web-live-lesson/R6-S14] a reset leaves a recording field empty', async () => {
+  // A browser that records: only there the recorder says a stored answer is replaced.
+  vi.stubGlobal('MediaRecorder', { isTypeSupported: () => true })
+  Object.defineProperty(navigator, 'mediaDevices', {
+    value: { getUserMedia: vi.fn() },
+    configurable: true,
+  })
+  const send = vi.fn(() => Promise.resolve(sent))
+  const frame = setup({
+    entry: voiceRecordingEntry as unknown as AnyItemTypeEntry,
+    content: { prompt: 'Say it.', timeLimitSeconds: 60 },
+    stored: storedAnswer({ mediaId: MEDIA }),
+    send,
+  })
+  expect(screen.queryByText(/replaces it/)).not.toBeNull()
+
+  frame.update({ stored: undefined, read: 2 })
+
+  expect(screen.queryByText(/replaces it/)).toBeNull()
+  expect(frame.unsaved()).toBe(false)
+  await press('Send')
+  expect(send).not.toHaveBeenCalled()
+  Reflect.deleteProperty(navigator, 'mediaDevices')
+  vi.unstubAllGlobals()
+})
+
+test('[web-live-lesson/R6-S14] a reset drops the deleted photos and keeps a new one', async () => {
+  FakeXhr.instances = []
+  vi.stubGlobal('XMLHttpRequest', FakeXhr)
+  Object.assign(URL, {
+    createObjectURL: () => 'blob:fake',
+    revokeObjectURL: () => {},
+  })
+  vi.mocked(prepareImage).mockResolvedValueOnce(new Blob(['x']))
+  const send = vi.fn(() => Promise.resolve(sent))
+  const frame = setup({
+    entry: photoAnswerEntry as unknown as AnyItemTypeEntry,
+    content: { prompt: 'Photograph it.', maxPhotos: 3 },
+    stored: storedAnswer({ mediaIds: [MEDIA] }),
+    send,
+  })
+  const file = new File(['x'], 'a.jpg', { type: 'image/jpeg' })
+  await act(async () => {
+    fireEvent.change(
+      document.querySelectorAll<HTMLInputElement>('input[type="file"]')[1],
+      { target: { files: [file] } },
+    )
+  })
+  await act(async () => FakeXhr.instances[0].created(OTHER))
+
+  frame.update({ stored: undefined, read: 2 })
+
+  expect(screen.getAllByRole('button', { name: /^Remove photo/ })).toHaveLength(
+    1,
+  )
+  expect(frame.unsaved()).toBe(true)
+  await press('Send')
+  expect(send).toHaveBeenCalledWith('i1', { mediaIds: [OTHER] })
+  vi.unstubAllGlobals()
+})
+
+test('[web-live-lesson/R6-S14] a reset of a photo answer leaves the field empty', async () => {
+  const send = vi.fn(() => Promise.resolve(sent))
+  const frame = setup({
+    entry: photoAnswerEntry as unknown as AnyItemTypeEntry,
+    content: { prompt: 'Photograph it.', maxPhotos: 3 },
+    stored: storedAnswer({ mediaIds: [MEDIA, OTHER] }),
+    send,
+  })
+
+  frame.update({ stored: undefined, read: 2 })
+
+  expect(
+    screen.queryAllByRole('button', { name: /^Remove photo/ }),
+  ).toHaveLength(0)
+  expect(frame.unsaved()).toBe(false)
+  await press('Send')
+  expect(send).not.toHaveBeenCalled()
+})
+
+test('[web-live-lesson/R6-S14] a reset keeps a photo that is being prepared', async () => {
+  const frame = setup({
+    entry: photoAnswerEntry as unknown as AnyItemTypeEntry,
+    content: { prompt: 'Photograph it.', maxPhotos: 3 },
+    stored: storedAnswer({ mediaIds: [MEDIA] }),
+  })
+  const file = new File(['x'], 'a.jpg', { type: 'image/jpeg' })
+  await act(async () => {
+    fireEvent.change(
+      document.querySelectorAll<HTMLInputElement>('input[type="file"]')[1],
+      { target: { files: [file] } },
+    )
+  })
+
+  frame.update({ stored: undefined, read: 2 })
+
+  expect(
+    screen.queryAllByRole('button', { name: /^Remove photo/ }),
+  ).toHaveLength(0)
+  expect(screen.getByRole('button', { name: 'Cancel: photo 1' })).toBeTruthy()
+  expect(frame.unsaved()).toBe(true)
+})
+
+test('[web-live-lesson/R6-S14] a removed save ends the lock of a refused send', async () => {
+  const send = vi.fn(() => Promise.resolve(sent))
+  const frame = setup({
+    send,
+    reread: () => Promise.reject(new Error('offline')),
+  })
+  type('car')
+  await press('Check')
+  send.mockImplementation(refused)
+  type('bus')
+  await press('Check')
+  expect(gap().disabled).toBe(true)
+
+  frame.update({ removedSave: sent.submittedAt! })
+
+  expect(gap().disabled).toBe(false)
 })
