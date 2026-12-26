@@ -90,6 +90,7 @@ No Flyway migration, no new dependency, no new token.
 | `AdminTeachersPage.test.tsx`, R4-S10 table (`KINDS`, `staleBackend`), `'another row action'` | add a row-failure kind (500), which every run clears (today's `failure` kind is a 404, above the list); for a row alert the press is on the same row, plus a run where another row's press keeps it; the 404 and no-link alerts stand above the list and keep the other-row press | stronger |
 | `AdminStudentLookup.test.tsx`, R9-S13 | the order no longer holds the row alert; assert it is in the follow row after its teacher | stronger |
 | `AdminStudentLookup.test.tsx`, R11-S2 `row error` | assert the alert's row | stronger |
+| `AdminTeachersPage.test.tsx`, R8-S14 row-pressed invite link | find the alert inside the notice, as the scenario says: another row's alert now stays on the page (added in the code phase) | stronger |
 | `StudentsPage.test.tsx`, R3-S7, R6-S23, R6-S24, R6-S22 | assert the place (row, or above the list for 404) | stronger |
 | `StudentsPage.test.tsx`, R5-S12 | none: its link alert is a 404 | equal |
 | `api/client.test.ts`, R2-S4 and R2-S5 | new `en` literal; add the `ru` literal | equal, stronger |

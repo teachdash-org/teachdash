@@ -33,6 +33,10 @@ The run is unattended. PR #1217.
 - D4. `errors.TARGET_ACCOUNT_DEACTIVATED`: en "This account is deactivated, so a new link cannot be
   created."; ru «Эта учётная запись деактивирована, поэтому новую ссылку создать нельзя.»
   (web-client R2-S4 quotes it). Decided by the main agent on the engineer's delegation.
+- D21 (code phase). An existing test the spec stage did not name: `web-admin-teachers` R8-S14
+  (row-pressed invite link) finds its alert inside the notice, as the scenario says, because another
+  row's message now stays on the page. The asserted text is the same. Decided by the main agent on
+  the engineer's delegation.
 
 ### Routine
 
