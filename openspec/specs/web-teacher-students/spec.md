@@ -165,7 +165,7 @@ student's dictionary, in English and Russian, on desktop and phones, and by keyb
 
 ### Requirement: R3 Password link
 
-Each row SHALL have a quiet "Password reset link" action, named for the student, requesting a link once. With `hasPassword` `false` it reads "Send invite again", then "Change email" (R8); a scenario's "Password reset link" then means it, and Tab counts add "Change email". A link from it or "Add student" SHALL show once as plain text in a full-span row after its student, with Copy, Close, a role-neutral note. Only one link or notice (R6) SHALL show; Close SHALL focus its issuer or "Add student".
+Rows SHALL have a quiet "Password reset link" action, named for the student, requesting a link once; with `hasPassword` `false`: "Send invite again" (R3-S9). A link SHALL show once, as text in a row after its student, with Copy, Close, a note; one link or notice (R6); Close SHALL focus its issuer or "Add student". A link error SHALL show in its row, else above. Its next link press, "Remove", "Change email", saved address, an add or resend's link clears it; above, any link press (R3-S17, R3-S18).
 
 #### Scenario: web-teacher-students/R3-S1 The row action names the student
 - **GIVEN** students "Anna Smith" (`hasPassword` `true`) and "Boris Ivanov" (no `hasPassword`) in the list
@@ -217,6 +217,7 @@ Each row SHALL have a quiet "Password reset link" action, named for the student,
 - **WHEN** `/teacher/students` is shown in `en` and in `ru`
 - **THEN** Anna's row has, between "Dictionary" and "Remove", a button with the `link` icon, the text "Send invite again" («Отправить приглашение снова») and the name "Send invite again: Anna Smith", then a button with the `pencil` icon, the text "Change email" («Изменить email») and the name "Change email: Anna Smith", both in the quiet look of the row actions, and no "Password reset link"
 - **AND** Boris's row has "Password reset link" and no "Change email", and the new strings come from keys present in `en.json` and `ru.json`
+- **AND** where another scenario says "Password reset link" for a student without a password, it means "Send invite again", and Tab counts add "Change email"
 
 #### Scenario: web-teacher-students/R3-S10 Send invite again sends the same request and shows the link
 - **GIVEN** "Anna Smith" without a password and the answer to `POST /api/teacher/students/{id}/reset-link` held, then 201 with a link
@@ -246,6 +247,62 @@ Each row SHALL have a quiet "Password reset link" action, named for the student,
 - **WHEN** the teacher presses "Send invite again", in a second run then moves focus to her "Change email", and the list then answers
 - **THEN** her badge and "Change email" are gone and the same link button reads "Password reset link"
 - **AND** focus is on that link button in both runs, never on `<body>`
+
+#### Scenario: web-teacher-students/R3-S15 A refused link request's alert stands in the student's row
+- **GIVEN** "Anna Smith" and "Boris Ivanov" listed, and her link request is answered, in separate runs, 403, 409 `TARGET_ACCOUNT_DEACTIVATED`, 409 `LINK_CONFLICT`, 422 `EMAIL_NOT_DELIVERABLE`, 429, 500 and a network failure, in `en` and `ru`
+- **WHEN** the teacher presses Anna's row action
+- **THEN** exactly one alert with the translated message is shown in the full-span row directly after her row
+- **AND** no alert is shown above the list
+
+#### Scenario: web-teacher-students/R3-S16 The pressed button does not move when its alert appears
+- **GIVEN** the running app at 1280 CSS px and, in a further run, at 360 CSS px, with three students, the link request of the second failing with 500, first with no alert shown before and then while the first row already shows one
+- **WHEN** the teacher presses the second row's link button and the failure arrives
+- **THEN** the alert appears below the second row, and the pressed button is within 1 CSS px of where it was on screen before the press
+- **AND** the first row's alert stays where it was
+- **AND** the same holds for "Send invite again" of a student without a password
+
+#### Scenario: web-teacher-students/R3-S17 Another row's alert stays
+- **GIVEN** Anna's row shows the alert of a failed link request
+- **WHEN** the teacher presses Boris's link button, in separate runs answered with a link, a notice and a failure
+- **THEN** Anna's alert stays in her row, while the request runs and after it ends
+- **AND** after a failure each of the two rows shows its own alert
+- **AND** pressing Anna's link button then removes her alert and leaves Boris's
+- **AND** "Remove", "Change email", a saved address in "Wrong address?" and adding one or several students remove the alerts of all rows, as before (R5-S12, R8-S16, R10-S11)
+- **AND** "Close" of a link box or notice and the list's "Try again" keep every alert
+
+#### Scenario: web-teacher-students/R3-S18 An alert without its row stands above the list
+- **GIVEN** Anna's link request is answered, in separate runs, 404 `NOT_FOUND`, and 409 `TARGET_ACCOUNT_DEACTIVATED` with a reload that no longer lists her
+- **WHEN** the answer and the reload arrive
+- **THEN** the alert is shown above the list
+- **AND** a 404 alert is above the list at once, also while her row is still shown and when the reload fails
+- **AND** pressing another row's link button removes it
+- **AND** in a further run where a reload drops two rows that show alerts, only the latest of the two is shown above the list; the older one stands in its row if that row is listed again, and a press that removes the latest does not bring the older one above the list
+
+#### Scenario: web-teacher-students/R3-S19 The alert stands above the row's link box or notice
+- **GIVEN** Anna's link box is shown after her row, and in a second run her notice (R6)
+- **WHEN** her link button is pressed and fails with 500
+- **THEN** the follow row after her row holds the alert first and the box or notice below it, both kept in that order for reading and Tab
+- **AND** the box or notice is unchanged, and no second follow row is added
+
+#### Scenario: web-teacher-students/R3-S20 Focus after a refused link request
+- **GIVEN** a row action fails, in separate runs, with 403, 409, 422, 429, 500, a network failure and 404, and with 409 `TARGET_ACCOUNT_DEACTIVATED` and 500 whose reload no longer lists the student
+- **WHEN** the answer arrives, with focus lost while the button was disabled
+- **THEN** focus is on the pressed button while the row stays, and on "Add student" once a reload has dropped the row, after any of these failures, when focus was lost or still on the pressed button
+- **AND** focus never ends on `<body>`, and in a 404 run where the reload fails and the row stays it is on the pressed button
+- **AND** in a further run where the teacher moved focus to another control while the request ran, that control keeps it
+
+#### Scenario: web-teacher-students/R3-S21 A row alert fits a phone
+- **GIVEN** the 360 CSS px phone project, in `en` and in `ru`, a student with a long name and no password whose row shows the deactivated-account alert, and in a second run an alert above her link box
+- **WHEN** the page is measured
+- **THEN** there is no horizontal scroll, the alert wraps and no text is cut
+- **AND** the alert touches no button or box
+
+#### Scenario: web-teacher-students/R3-S22 Send again keeps the row's alert
+- **GIVEN** Anna's row shows the alert of a failed link request above her mailed-link notice (R3-S19), with no message above the list
+- **WHEN** the teacher presses the notice's "Send again", and in further runs its "Try again", answered 202, 429 and 500
+- **THEN** the alert stays in her row, while the request runs and after it ends, so the pressed button does not move
+- **AND** in a run answered 201 `{link}`, the link box replaces the notice and the alert is gone
+- **AND** in a run with a 404 alert above the list, the press removes that alert
 
 ### Requirement: R4 Join link
 
@@ -446,7 +503,7 @@ Each student row SHALL also have a quiet "Remove" action, after "Password reset 
 - **AND** after the answer every "Remove" is enabled again
 
 #### Scenario: web-teacher-students/R5-S12 Old messages are cleared
-- **GIVEN** a removal message, or an alert from a refused link request, is shown on the page
+- **GIVEN** a removal message, or the alert of a link request refused with 404 `NOT_FOUND`, is shown above the list
 - **WHEN** the teacher, in separate runs, presses a "Remove", presses a "Password reset link", or adds a student
 - **THEN** the old message is gone
 
@@ -636,19 +693,19 @@ An answer with `mailedTo` and no usable link, to "Add student" or "Password rese
 - **GIVEN** an answer to "Add student" or a row action with both a usable link and `mailedTo`, and in a second run an answer with neither
 - **WHEN** the teacher acts
 - **THEN** with both, the link is shown as R3 and no notice appears
-- **AND** with neither, the generic error is shown as before: in the dialog for "Add student" (R2-S8) and as the page alert for a row action (R3-S7), and no notice appears
+- **AND** with neither, the generic error is shown as before: in the dialog for "Add student" (R2-S8) and as the alert in the student's row for a row action (R3-S15), and no notice appears
 - **AND** a usable link and a usable `mailedTo` are non-empty strings; in further runs the link or `mailedTo` is an empty string, a number, `null` or an object, and counts as absent, so with `mailedTo` usable and no usable link the notice is shown and with neither the generic error is shown
 
 #### Scenario: web-teacher-students/R6-S23 Rate limit on the first action
 - **GIVEN** `POST /api/teacher/students` is answered 429 `RATE_LIMITED`, and in a second run the reset-link request of a row action is
 - **WHEN** the teacher submits the dialog, and presses the row action
-- **THEN** the dialog stays open with the entered values and an alert banner "Too many requests. Try again in a few minutes." above its buttons, and in the second run the same message is shown as an alert above the list (R3-S7 place), the list is not hidden and no notice is shown
+- **THEN** the dialog stays open with the entered values and an alert banner "Too many requests. Try again in a few minutes." above its buttons, and in the second run the same message is shown as an alert in the student's row (R3-S15), the list is not hidden and no notice is shown
 - **AND** the message is the translated `errors.RATE_LIMITED` in `en` and in `ru`
 
 #### Scenario: web-teacher-students/R6-S24 An address that cannot receive mail
 - **GIVEN** `POST /api/teacher/students`, the reset-link request of a row action and the resend request of a notice are answered, in separate runs, 422 `EMAIL_NOT_DELIVERABLE`
 - **WHEN** the teacher submits the dialog, presses the row action, and presses "Send again"
-- **THEN** the dialog stays open with the entered values and an alert banner above its buttons, the row action shows the alert above the list, and the resend shows the alert inside the notice with "Try again"
+- **THEN** the dialog stays open with the entered values and an alert banner above its buttons, the row action shows the alert in the student's row, and the resend shows the alert inside the notice with "Try again"
 - **AND** the text in each is "A link cannot be sent to this email address. Check that the address is correct." and in `ru` «На этот адрес электронной почты нельзя отправить ссылку. Проверьте, что адрес указан верно.»
 - **AND** the key `errors.EMAIL_NOT_DELIVERABLE` exists in `en.json` and `ru.json`
 
@@ -672,6 +729,13 @@ An answer with `mailedTo` and no usable link, to "Add student" or "Password rese
 - **WHEN** the page is measured
 - **THEN** there is no horizontal scroll, the three buttons wrap onto a second line when they do not fit, and no button touches another or the box edge
 - **AND** no label is shortened or cut
+
+#### Scenario: web-teacher-students/R6-S28 Try again waits for another request
+- **GIVEN** Anna's notice shows a resend error with "Try again"
+- **WHEN** the link request of Boris's row is held
+- **THEN** "Try again" is natively disabled, has no busy state, and pressing it sends nothing
+- **AND** when that request fails, "Try again" is enabled again
+- **AND** during its own retry it stays `aria-disabled="true"`, not natively disabled, with focus on it (R6-S12)
 
 ### Requirement: R8 Correct the address of the mailed link
 

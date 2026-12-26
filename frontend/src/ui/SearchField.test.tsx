@@ -25,7 +25,7 @@ test('[web-admin-teachers/R6-S1] The search field is labelled and has an icon', 
   render(<Harness />)
   const landmark = screen.getByRole('search')
   const field = screen.getByRole<HTMLInputElement>('searchbox', {
-    name: 'Search by name or email',
+    name: 'Search teachers by name or email',
   })
   expect(landmark.contains(field)).toBe(true)
   expect(field.type).toBe('search')
@@ -33,7 +33,7 @@ test('[web-admin-teachers/R6-S1] The search field is labelled and has an icon', 
   expect(field.hasAttribute('placeholder')).toBe(false)
   // the label is a visible <label> for the field, not an aria-label
   const label = landmark.querySelector('label')!
-  expect(label.textContent).toBe('Search by name or email')
+  expect(label.textContent).toBe('Search teachers by name or email')
   expect(label.htmlFor).toBe(field.id)
   expect(field.hasAttribute('aria-label')).toBe(false)
   // the icon sits inside the field's box and is decorative

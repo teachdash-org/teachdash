@@ -105,6 +105,7 @@ export function MailedLinkNotice({
         message={failure.message}
         retryVariant="secondary"
         busy={running === 'retry'}
+        disabled={sendDisabled && running !== 'retry'}
         onRetry={() => void send('retry')}
       />
     ) : (

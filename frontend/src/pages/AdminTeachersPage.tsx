@@ -44,10 +44,13 @@ import {
   type IssuedLinkFocus,
 } from '../ui/IssuedLink'
 import { MailedLinkNotice, type SendAgainResult } from '../ui/MailedLinkNotice'
+import { NoticeSlot } from '../ui/NoticeSlot'
 import { Page, PageContent } from '../ui/Page'
 import { PageHeader } from '../ui/PageHeader'
 import { Pager } from '../ui/Pager'
+import { RowMessage } from '../ui/RowMessage'
 import { SearchField } from '../ui/SearchField'
+import { Stack } from '../ui/Stack'
 import { TimeZoneCell } from '../ui/TimeZoneCell'
 import { TimeZoneSelect } from '../ui/TimeZoneSelect'
 import { StatusBadge } from '../ui/StatusBadge'
@@ -64,6 +67,13 @@ import { StudentLookup } from './StudentLookup'
 import { useStudentLinkRequest } from './useStudentLinkRequest'
 import { useRefocusAfterError } from './useSubmit'
 import type { IconName } from '../ui/icons'
+import {
+  aboveTheList,
+  afterPress,
+  NO_MESSAGES,
+  withoutRow,
+  type Messages,
+} from './rowMessages'
 
 const badges: Record<TeacherStatus, { tone: StatusTone; icon: IconName }> = {
   ACTIVE: { tone: 'success', icon: 'right' },
@@ -103,49 +113,23 @@ type ShownLink = {
 // keep it).
 type PlacedLink = ShownLink & { box: number }
 
-// The place of the notice in the page: the full-span row after a teacher or above the list. The
-// notice itself is rendered once, in `host`, which the slot in use adopts: so it is never
-// remounted when it moves and keeps its state (R8-S13). Focus that was inside it goes with it.
-function NoticeSlot({
-  host,
-  focusMemoryRef,
-}: {
-  host: HTMLDivElement
-  focusMemoryRef: RefObject<HTMLElement | null>
-}) {
-  const slot = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => {
-    slot.current?.appendChild(host)
-    const saved = focusMemoryRef.current
-    focusMemoryRef.current = null
-    if (saved?.isConnected && saved.matches(':enabled')) {
-      saved.focus()
-    }
-    return () => {
-      // Runs while the old controls are still attached; a plain unmount keeps nothing.
-      const active = document.activeElement
-      focusMemoryRef.current =
-        active instanceof HTMLElement && host.contains(active) ? active : null
-      queueMicrotask(() => {
-        focusMemoryRef.current = null
-      })
-    }
-  }, [host, focusMemoryRef])
-  return <div ref={slot} />
-}
-
 // The action a row's request runs, so only the pressed button shows its busy label.
 type RowAction =
   'invite' | 'reset' | 'reactivate' | 'deactivate' | 'resend' | 'correct'
 
-// 'add': no button of the row takes focus; Add teacher does when the row has left the view.
-type Refocus = 'reactivate' | 'link' | 'add'
+// Where focus goes after the reload of a row action; a row that has left the view passes it to
+// Add teacher. 'add': the row takes none (the pressed button already has it). 'deactivate': her
+// "Deactivate", which also takes it before the reload lands; 'current': the button the row now
+// shows in place of the pressed one; 'viewFailed': no row, the list of another view failed.
+type Refocus =
+  'reactivate' | 'link' | 'deactivate' | 'add' | 'current' | 'viewFailed'
 
 function TeacherRow({
   teacher,
   from,
   busyAction,
   justAdded,
+  message,
   linkBox,
   refocus,
   onRefocused,
@@ -158,13 +142,14 @@ function TeacherRow({
   from: string
   busyAction: RowAction | undefined
   justAdded: boolean
+  message?: string
   linkBox?: ReactNode
   // Put focus on the button the row shows after the reload: its Reactivate (after a
-  // deactivation) or its link button (after a reactivation).
+  // deactivation), its link button (after a reactivation) or its "Deactivate" (after a failed one).
   refocus: Refocus | undefined
   onRefocused: () => void
   onDeactivate: (opener: HTMLElement) => void
-  onReactivate: () => void
+  onReactivate: (button: HTMLButtonElement) => void
   onLink: (issuer: HTMLButtonElement) => void
 }) {
   const { t } = useTranslation()
@@ -174,11 +159,22 @@ function TeacherRow({
   const linkAction = teacher.hasPassword ? 'reset' : 'invite'
   const reactivate = useRef<HTMLButtonElement>(null)
   const linkButton = useRef<HTMLButtonElement>(null)
+  const deactivate = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
-    if (refocus === 'reactivate' && !teacher.active && reactivate.current) {
+    if (refocus === 'deactivate' && deactivate.current) {
+      // Back and Forward rebuilt the row, so the dialog found no opener. The intent stays: the
+      // reload may still drop the row.
+      if (focusUnmoved(deactivate.current)) {
+        deactivate.current.focus()
+      }
+    } else if (
+      refocus === 'reactivate' &&
+      !teacher.active &&
+      reactivate.current
+    ) {
       // Only when focus was lost with the old button, not when the admin has moved on.
-      if (document.activeElement === document.body) {
+      if (focusUnmoved(reactivate.current)) {
         reactivate.current.focus()
       }
       onRefocused()
@@ -187,6 +183,13 @@ function TeacherRow({
       // the alert take no focus.
       if (focusUnmoved(linkButton.current)) {
         linkButton.current.focus()
+      }
+      onRefocused()
+    } else if (refocus === 'current') {
+      // Focus was lost with the pressed button: the page has checked it.
+      const button = linkButton.current ?? reactivate.current
+      if (button && focusUnmoved(button)) {
+        button.focus()
       }
       onRefocused()
     }
@@ -210,6 +213,7 @@ function TeacherRow({
           : t('adminTeachers.actions.inviteLink')}
       </Button>
       <Button
+        ref={deactivate}
         variant="dangerText"
         icon="userOff"
         rowAction
@@ -230,7 +234,7 @@ function TeacherRow({
         disabled={busy}
         busy={busyAction === 'reactivate'}
         busyLabel={t('adminTeachers.busy.reactivate')}
-        onClick={onReactivate}
+        onClick={(event) => onReactivate(event.currentTarget)}
       >
         {t('adminTeachers.actions.reactivate')}
       </Button>
@@ -262,7 +266,18 @@ function TeacherRow({
         <TimeZoneCell key="zone" id={teacher.timeZone} />,
         actions,
       ]}
-      follow={linkBox}
+      follow={
+        message || linkBox ? (
+          <Stack>
+            {message ? (
+              <RowMessage>
+                <StatusMessage tone="danger">{message}</StatusMessage>
+              </RowMessage>
+            ) : null}
+            {linkBox}
+          </Stack>
+        ) : undefined
+      }
     />
   )
 }
@@ -518,18 +533,20 @@ export function AdminTeachersPage() {
     name: string
     opener: HTMLElement
   }>()
-  // The page's message above the list. An instruction says what to do next, so it outlives
-  // the view; a failure message is dropped with it.
-  const [actionError, setActionError] = useState<{
-    text: string
-    instruction?: boolean
-  }>()
+  // The row actions' messages. A failure is dropped with the view; an instruction says what
+  // to do next, so it outlives it.
+  const [messages, setMessages] = useState<Messages>(NO_MESSAGES)
+  const messageSeq = useRef(0)
+  // The ids of the rows in the view, as a press reads them.
+  const shownIds = useRef<ReadonlySet<string>>(new Set())
   // The row whose button takes focus once the reload that follows its action has landed;
-  // `since` is the number of landed loads when that reload started.
+  // `since` is the number of landed loads when that reload started, `pressed` the button the
+  // action was started from.
   const [refocus, setRefocus] = useState<{
     id: string
     to: Refocus
     since: number
+    pressed: RowAction
   }>()
   const landed = useRef(0)
   const reloadSince = useRef(0)
@@ -543,14 +560,22 @@ export function AdminTeachersPage() {
   // Reactivate, which takes focus itself (the refocus intent); Add teacher would pre-empt it.
   const deactivateFallback = useRef<HTMLElement | null>(null)
   const linkFocus = useRef<IssuedLinkFocus | null>(null)
-  // The link button whose request was refused or whose link could not be shown: it takes focus
-  // back once it is enabled.
-  const refusedIssuer = useRef<HTMLButtonElement | undefined>(undefined)
+  // The pressed link button or "Reactivate" whose request failed: it takes focus back once it is
+  // enabled.
+  const failedButton = useRef<HTMLButtonElement | undefined>(undefined)
+  // The number of row presses: with several rows running, only the latest one moves focus.
+  const presses = useRef(0)
   const busyRef = useRef(new Map<string, RowAction>())
   const mounted = useRef(false)
   const loadSeq = useRef(0)
+  // The latest load that has answered or failed: while it is behind `loadSeq`, a load runs.
+  const settledSeq = useRef(0)
+  // The view of the last landed load.
+  const landedView = useRef({ q, page })
   // The pin lookup's own sequence, never shared with `loadSeq`.
   const pinSeq = useRef(0)
+  // The latest pin lookup that has answered: while it is behind `pinSeq`, one runs.
+  const pinSettled = useRef(0)
   // The pin as `load()` reads it (state is for the render).
   const pinRef = useRef<Pin | undefined>(undefined)
   // The pin ended because its repeated lookup failed: focus lost with its row goes to Add teacher.
@@ -582,9 +607,15 @@ export function AdminTeachersPage() {
   // focus rule can move on from it.
   const pagerFocus = useRef<RefObject<HTMLButtonElement | null> | null>(null)
 
-  // Drops a failure message and keeps an instruction.
+  // Drops the failure messages and keeps the instructions.
   const dropFailure = useCallback(
-    () => setActionError((error) => (error?.instruction ? error : undefined)),
+    () =>
+      setMessages(({ rows, noRow }) => ({
+        rows: Object.fromEntries(
+          Object.entries(rows).filter(([, message]) => message.instruction),
+        ),
+        noRow: noRow?.instruction ? noRow : undefined,
+      })),
     [],
   )
 
@@ -640,6 +671,7 @@ export function AdminTeachersPage() {
       if (!mounted.current || seq !== pinSeq.current) {
         return
       }
+      pinSettled.current = seq
       const now = viewRef.current
       if (now.q !== current.q || now.page !== current.page) {
         return
@@ -661,6 +693,7 @@ export function AdminTeachersPage() {
     const seq = ++pinSeq.current
     const found = await lookUp(id, email, view, seq)
     if (found) {
+      pinSettled.current = seq
       setPinTo({ teacher: found, ...view })
     }
   }
@@ -697,6 +730,7 @@ export function AdminTeachersPage() {
         if (!mounted.current || seq !== loadSeq.current) {
           return
         }
+        settledSeq.current = seq
         // A page the total says exists, with no rows, is a malformed answer.
         if (
           result.items.length === 0 &&
@@ -733,6 +767,7 @@ export function AdminTeachersPage() {
         }
         setLoadError(undefined)
         landed.current += 1
+        landedView.current = view
         setLoaded({ teachers: result.items, total: result.total, ...view })
         if (announce.current) {
           const pages = Math.ceil(result.total / PAGE_SIZE)
@@ -758,12 +793,26 @@ export function AdminTeachersPage() {
         }
       } catch (failure) {
         if (mounted.current && seq === loadSeq.current) {
+          settledSeq.current = seq
           announce.current = false
           focusRetry.current = retryPressed.current && !retry
           setRetrying(false)
           retryPressed.current = false
           setStatus('')
-          setRefocus(undefined)
+          // The row of a reactivated teacher stays as it was: focus goes to its "Reactivate". Every
+          // other intent of this view ends here; a restored button keeps the focus it has. The
+          // failed load of another view removes the rows, and the refocus effect takes over.
+          const sameView =
+            landedView.current.q === view.q &&
+            landedView.current.page === view.page
+          setRefocus((previous) => {
+            if (!sameView) {
+              return previous && { ...previous, to: 'viewFailed' }
+            }
+            return previous?.to === 'link' && shownIds.current.has(previous.id)
+              ? { ...previous, to: 'reactivate' }
+              : undefined
+          })
           // A failed refresh of the same view keeps its rows; a failed view change removes them.
           setLoaded((previous) =>
             previous && previous.q === view.q && previous.page === view.page
@@ -1003,6 +1052,20 @@ export function AdminTeachersPage() {
     }
   }
 
+  // Shows a message in the row of `id`, or above the list when it has no row.
+  function showMessage(
+    id: string | undefined,
+    text: string,
+    instruction?: boolean,
+  ) {
+    const message = { text, instruction, seq: ++messageSeq.current }
+    setMessages((current) =>
+      id === undefined
+        ? { ...current, noRow: message }
+        : { ...current, rows: { ...current.rows, [id]: message } },
+    )
+  }
+
   // Removes this teacher's link box: the link in it no longer works.
   function dropLink(id: string) {
     if (shownRef.current?.id === id) {
@@ -1025,9 +1088,11 @@ export function AdminTeachersPage() {
   const clearRefocus = useCallback(() => setRefocus(undefined), [])
 
   useLayoutEffect(() => {
-    const button = refusedIssuer.current
-    if (button && !button.disabled) {
-      refusedIssuer.current = undefined
+    const button = failedButton.current
+    if (button && !button.isConnected) {
+      failedButton.current = undefined
+    } else if (button && !button.disabled) {
+      failedButton.current = undefined
       // Not when the admin has moved on. Safari leaves a tap's focus on <main>.
       if (focusUnmoved(button)) {
         button.focus()
@@ -1036,7 +1101,8 @@ export function AdminTeachersPage() {
   }, [busyActions])
 
   // Runs one request for a row: one busy action per row (the one pressed), reload
-  // afterwards, except after a refused link request, which changed nothing.
+  // afterwards, except after a refused link request, which changed nothing. `pressedButton`
+  // takes focus back after a failure.
   async function runRowAction(
     teacher: { id: string; name: string; hasPassword?: boolean },
     pressed: RowAction,
@@ -1044,16 +1110,25 @@ export function AdminTeachersPage() {
     issuer?: HTMLButtonElement,
     // False after a failure that changed nothing: the list is not loaded again.
     reloads: () => boolean = () => true,
+    pressedButton = issuer,
   ): Promise<boolean> {
     if (busyRef.current.has(teacher.id)) {
       return false
     }
+    const press = ++presses.current
+    failedButton.current = undefined
+    // A press made while another control holds focus takes none from it, so it returns none.
+    const tookFocus = !!pressedButton && focusUnmoved(pressedButton)
     setBusy(teacher.id, pressed)
-    setActionError(undefined)
+    setMessages((current) =>
+      afterPress(current, teacher.id, pressed === 'resend', shownIds.current),
+    )
     setRefocus(undefined)
     let succeeded = false
     let keepList = false
     let focusLinkButton = false
+    // Where focus goes when the reload after a failure has landed.
+    let afterFailure: Refocus | undefined
     try {
       const answer = await action()
       succeeded = true
@@ -1063,12 +1138,16 @@ export function AdminTeachersPage() {
         dropLink(teacher.id)
       }
       if (mounted.current && answer) {
+        if (pressed === 'resend') {
+          // Answered with a link: the message of an earlier press is out of date.
+          setMessages((current) => withoutRow(current, teacher.id))
+        }
         // Decided when the answer arrives: focus the admin moved elsewhere meanwhile stays.
         const active = document.activeElement
         const corrected = pressed === 'correct'
         const focusLink =
           (pressed === 'resend' &&
-            (active === document.body || noticeHost.contains(active))) ||
+            (focusUnmoved(null) || noticeHost.contains(active))) ||
           // A corrected address: the dialog held the focus, so the link field takes it once.
           (corrected && 'link' in answer) ||
           undefined
@@ -1101,15 +1180,21 @@ export function AdminTeachersPage() {
       keepList = issuer !== undefined && isForbidden(failure)
       const notShown = failure instanceof LinkNotShownError
       focusLinkButton = pressed === 'reactivate' && notShown
-      if (issuer && (keepList || notShown)) {
-        refusedIssuer.current = issuer
-      }
+      afterFailure =
+        issuer &&
+        failure instanceof ApiError &&
+        failure.code === 'TARGET_ACCOUNT_DEACTIVATED'
+          ? 'reactivate'
+          : focusLinkButton
+            ? 'link'
+            : 'add'
       if (mounted.current) {
         if (notShown) {
           // The new link replaced the earlier ones, also the one still shown.
           dropLink(teacher.id)
-          setActionError({
-            text: t('adminTeachers.linkNotShown', {
+          showMessage(
+            teacher.id,
+            t('adminTeachers.linkNotShown', {
               name: teacher.name,
               action: t(
                 pressed === 'reset'
@@ -1117,23 +1202,50 @@ export function AdminTeachersPage() {
                   : 'adminTeachers.actions.inviteLink',
               ),
             }),
-            instruction: true,
-          })
+            true,
+          )
         } else {
-          setActionError({ text: errorMessage(failure, t) })
+          // A teacher who is gone loses her row with the reload.
+          const gone = failure instanceof ApiError && failure.status === 404
+          showMessage(gone ? undefined : teacher.id, errorMessage(failure, t))
         }
       }
     } finally {
       setBusy(teacher.id, undefined)
-      if (mounted.current && !keepList && reloads()) {
+      const reloading = mounted.current && !keepList && reloads()
+      const latest = press === presses.current
+      if (reloading) {
         reloadSince.current = landed.current
-        if (focusLinkButton) {
-          setRefocus({
-            id: teacher.id,
-            to: 'link',
-            since: reloadSince.current,
-          })
+      }
+      if (mounted.current && latest && pressedButton && afterFailure) {
+        if (!shownIds.current.has(teacher.id)) {
+          // Her row has left the view: nothing to return to.
+          if (focusUnmoved(pressedButton)) {
+            addTeacher.current?.focus()
+          }
+        } else {
+          if (tookFocus) {
+            failedButton.current = pressedButton
+          }
+          // A load that runs or starts now may drop her row. Without one nothing is waited for.
+          if (reloading || loadSeq.current !== settledSeq.current) {
+            setRefocus({
+              id: teacher.id,
+              to: afterFailure,
+              since: landed.current,
+              pressed,
+            })
+          }
         }
+      } else if (reloading && latest && focusLinkButton) {
+        setRefocus({
+          id: teacher.id,
+          to: 'link',
+          since: reloadSince.current,
+          pressed,
+        })
+      }
+      if (reloading) {
         void load()
       }
     }
@@ -1193,7 +1305,7 @@ export function AdminTeachersPage() {
             issuer: notice.issuer,
             student: notice.student,
             focusLink:
-              active === document.body || noticeHost.contains(active)
+              focusUnmoved(null) || noticeHost.contains(active)
                 ? true
                 : undefined,
             kind: 'link',
@@ -1254,7 +1366,7 @@ export function AdminTeachersPage() {
       if (failure.code === 'TARGET_ACCOUNT_DEACTIVATED') {
         return {
           ok: false,
-          // The teacher's text says to reload the list, which holds no student.
+          // The teacher's text speaks of a "new link", a student's of a "password link".
           message: notice.student ? t('studentLookup.deactivated') : message,
           retryable: false,
           final: true,
@@ -1314,7 +1426,7 @@ export function AdminTeachersPage() {
   function onCorrectNotFound(id: string) {
     setCorrecting(undefined)
     dropLink(id)
-    setActionError({ text: t('errors.NOT_FOUND') })
+    showMessage(undefined, t('errors.NOT_FOUND'))
   }
 
   async function onConfirmDeactivate() {
@@ -1336,8 +1448,9 @@ export function AdminTeachersPage() {
       // opener's focus is lost with its row.
       setRefocus({
         id: target.id,
-        to: done ? 'reactivate' : 'add',
+        to: done ? 'reactivate' : 'deactivate',
         since: reloadSince.current,
+        pressed: 'deactivate',
       })
     }
   }
@@ -1365,7 +1478,7 @@ export function AdminTeachersPage() {
         link: created.link,
         issuer,
       })
-      setActionError(undefined)
+      setMessages(NO_MESSAGES)
     } else if (created.mailedTo) {
       showLink({
         kind: 'mailed',
@@ -1375,12 +1488,10 @@ export function AdminTeachersPage() {
         hasPassword: false,
         issuer,
       })
-      setActionError(undefined)
+      setMessages(NO_MESSAGES)
     } else {
-      setActionError({
-        text: t('adminTeachers.create.noLink', { email }),
-        instruction: true,
-      })
+      setMessages(NO_MESSAGES)
+      showMessage(undefined, t('adminTeachers.create.noLink', { email }), true)
     }
     setCreating(undefined)
     // An earlier pin ends with the new create; the lookup below may pin the new teacher.
@@ -1436,6 +1547,19 @@ export function AdminTeachersPage() {
       ]
     : undefined
 
+  useLayoutEffect(() => {
+    shownIds.current = new Set(shown?.map((item) => item.id))
+  })
+
+  const aboveId = aboveTheList(
+    messages.rows,
+    new Set(shown?.map((item) => item.id)),
+  )
+  const aboveMessages = [
+    messages.noRow,
+    aboveId === undefined ? undefined : messages.rows[aboveId],
+  ].filter((message) => message !== undefined)
+
   // The pin ended because its lookup failed: focus that fell to the body with its row goes
   // to Add teacher, unless a Try again press is about to place it on the search field.
   useLayoutEffect(() => {
@@ -1450,26 +1574,57 @@ export function AdminTeachersPage() {
   // The reload after the action has landed: the intent of a row that is not in the view is
   // dropped, so a later reload cannot pull focus, and focus that was lost goes to Add teacher
   // (the opener or the pressed button left with the row). A row that is in the view takes its
-  // own focus; the intent after a failed deactivation ends there.
+  // own focus; the intent after a failure ends there, unless the row now shows another button
+  // than the pressed one and focus was lost with it. The failed load of another view removes
+  // the rows, so lost focus goes to Add teacher too.
   useEffect(() => {
-    if (!refocus || !teachers || landed.current <= refocus.since) {
+    if (!refocus) {
       return
     }
-    if (
-      pinnedId === refocus.id ||
-      teachers.some((item) => item.id === refocus.id)
-    ) {
-      if (refocus.to === 'add') {
-        // eslint-disable-next-line react-hooks/set-state-in-effect -- follows the landed reload
-        setRefocus(undefined)
+    if (refocus.to !== 'viewFailed') {
+      if (!teachers || landed.current <= refocus.since) {
+        return
       }
-      return
+      const row =
+        pinned?.id === refocus.id
+          ? pinned
+          : teachers.find((item) => item.id === refocus.id)
+      if (row) {
+        // TeacherRow takes these.
+        if (
+          refocus.to === 'link' ||
+          refocus.to === 'current' ||
+          (refocus.to === 'reactivate' && !row.active)
+        ) {
+          return
+        }
+        // The pinned row shows the lookup's data, which may land after the list.
+        if (row === pinned && pinSettled.current !== pinSeq.current) {
+          return
+        }
+        const shows = !row.active
+          ? 'reactivate'
+          : row.hasPassword
+            ? 'reset'
+            : 'invite'
+        const swapped =
+          refocus.pressed === 'deactivate'
+            ? !row.active
+            : shows !== refocus.pressed
+        setRefocus(
+          swapped && focusUnmoved(null)
+            ? { ...refocus, to: 'current' }
+            : undefined,
+        )
+        return
+      }
     }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- follows the landed reload
     setRefocus(undefined)
     if (focusUnmoved(null)) {
       addTeacher.current?.focus()
     }
-  }, [refocus, teachers, pinnedId])
+  }, [refocus, teachers, pinned])
 
   useEffect(() => {
     const id = confirming?.id
@@ -1581,9 +1736,11 @@ export function AdminTeachersPage() {
           }}
         />
         {!linkRowShown && !shownLink?.student ? linkBox : null}
-        {actionError ? (
-          <StatusMessage tone="danger">{actionError.text}</StatusMessage>
-        ) : null}
+        {aboveMessages.map((message) => (
+          <StatusMessage key={message.seq} tone="danger">
+            {message.text}
+          </StatusMessage>
+        ))}
       </PageContent>
       <Toolbar>
         <SearchField
@@ -1657,6 +1814,7 @@ export function AdminTeachersPage() {
                 from={location.search}
                 busyAction={busyActions[teacher.id]}
                 justAdded={teacher.id === pinnedId}
+                message={messages.rows[teacher.id]?.text}
                 linkBox={shownLink?.id === teacher.id ? linkBox : undefined}
                 refocus={
                   teacher.id === refocus?.id && !confirming
@@ -1667,9 +1825,14 @@ export function AdminTeachersPage() {
                 onDeactivate={(opener) =>
                   setConfirming({ id: teacher.id, name: teacher.name, opener })
                 }
-                onReactivate={() =>
-                  void runRowAction(teacher, 'reactivate', () =>
-                    reactivateTeacher(teacher.id),
+                onReactivate={(button) =>
+                  void runRowAction(
+                    teacher,
+                    'reactivate',
+                    () => reactivateTeacher(teacher.id),
+                    undefined,
+                    undefined,
+                    button,
                   )
                 }
                 onLink={(issuer) =>

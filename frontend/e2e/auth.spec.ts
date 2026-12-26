@@ -14,6 +14,26 @@ import { settle } from './layout'
 
 const TEACHER_PASSWORD = 'teacher-pass-1'
 
+// Only a real browser keeps the history across a reload.
+test('[web-auth/R17-S4] Back after a reload elsewhere focuses the title', async ({
+  page,
+}) => {
+  const title = page.getByRole('heading', { name: en.login.title })
+  const forgotTitle = page.getByRole('heading', {
+    name: en.forgotPassword.title,
+  })
+  await page.goto('/login')
+  await page.getByRole('link', { name: en.login.forgotPassword }).click()
+  await expect(forgotTitle).toBeVisible()
+  await page.reload()
+  await expect(forgotTitle).toBeVisible()
+
+  await page.goBack()
+
+  await expect(page).toHaveURL(/\/login$/)
+  await expect(title).toBeFocused()
+})
+
 async function setPasswordOnLinkPage(page: Page, link: string) {
   await page.goto(linkPath(link))
   await fillChecked(

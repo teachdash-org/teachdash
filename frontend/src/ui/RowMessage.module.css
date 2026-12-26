@@ -1,0 +1,3 @@
+.message {
+  max-inline-size: var(--content-width);
+}

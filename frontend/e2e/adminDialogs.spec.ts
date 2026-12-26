@@ -450,9 +450,10 @@ test('[web-client/R32-S6] Failed deactivation closes the modal, announces the er
   hold.release()
   await hold.stop()
   await expect(dialog).toBeHidden()
-  await expect(page.getByRole('main').getByRole('alert')).toHaveText(
-    en.errors.INTERNAL_ERROR,
-  )
+  await expect(
+    row.locator('xpath=following-sibling::tr[1]').getByRole('alert'),
+  ).toHaveText(en.errors.INTERNAL_ERROR)
+  await expect(page.getByRole('main').getByRole('alert')).toHaveCount(1)
   await expect(opener).toBeFocused()
 })
 

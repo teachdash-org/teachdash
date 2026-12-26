@@ -179,11 +179,21 @@ async function teacherSites(page: Page) {
     .getByRole('alert')
     .filter({ hasText: en.students.loadFailed })
   await expectFillsColumn(page, 'students', en.students.loadFailed)
-  await expectSameColumn(
-    'students with two errors',
-    page.getByRole('alert').first(),
-    reload,
-  )
+  // the row action's alert is in the full-span row after its student, inside the table, and
+  // the reload banner is above the table
+  const table = page.getByRole('table', { name: en.students.table })
+  const follow = table
+    .getByRole('row')
+    .filter({ hasText: student.email })
+    .locator('xpath=following-sibling::tr[1]')
+  await expect(follow.getByRole('cell')).toHaveAttribute('colspan', '4')
+  await expect(follow.getByRole('alert')).toHaveText(en.errors.INTERNAL_ERROR)
+  await expect(table.getByRole('alert')).toHaveCount(1)
+  const above = await stableBox(reload)
+  expect
+    .soft(above.y + above.height, 'reload banner above the list')
+    .toBeLessThanOrEqual((await stableBox(table)).y)
+  await noSideScroll(page, 'students with two errors')
   await page.unrouteAll()
 
   await page.route(coursePage, answer(course))
