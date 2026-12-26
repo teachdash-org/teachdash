@@ -11,6 +11,7 @@ The questions left open by the issue, and their answers. The run is unattended.
 - D5: the spec delta modifies `web-homework` R3 only (0 added requirements, no new scenario). The new text goes in R3-S3; R3-S10 gets one AND for the `ru` alert. No separate `PUT` run with this code. (decided by the main agent on the engineer's delegation)
 - D6: R3-S3 gets a `POST` run with an unknown 409 code (`UNKNOWN_CODE`), so "This item cannot be added (UNKNOWN_CODE)." after the same lead stays asserted. It is an added assertion; the existing one changes only from the raw code to the new text. (decided by the main agent on the engineer's delegation)
 - D7: scope is text only. The proposal and the PR state the hidden-part gap. No comment on #1230 and no new issue, since open issues cover it. (decided by the main agent on the engineer's delegation)
+- D8 (code phase): the R3-S10 test expects a plain space after «в», because the unit-test build (`frontend/vite.config.ts`) reads U+00A0 after a one-letter Russian word as a space. `ru.json` keeps U+00A0, checked on the raw file by `web-client/R15-S5`. (decided by the main agent on the engineer's delegation)
 
 Research: one `frontend-researcher` angle (the text and its key, its callers, the fallback, tests, shots, spec effects). Conclusion: one entry in `frontend/src/pages/homeworkRefusal.ts` and one string in `en` and `ru`; only `HomeworkDialog` can show it; the backend sends the same code for an item of a hidden part, so the text covers both.
 

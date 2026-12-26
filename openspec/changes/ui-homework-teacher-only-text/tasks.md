@@ -9,7 +9,7 @@
 ## 2. Final checks
 
 - [x] 2.1 Take the crop of design.md "Shot list". Proven by the shot file.
-- [ ] 2.2 Run `scripts/full-build` once, before the first code gate request. Proven by its result.
+- [x] 2.2 Run `scripts/full-build` once, before the first code gate request. Proven by its result.
 
 ## Workflow follow-up
 
