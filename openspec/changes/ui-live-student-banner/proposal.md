@@ -48,7 +48,7 @@ Unattended run.
 Findings: `.agents/reports/ui-live-student-banner/code-gate-reviewer-1.md` and `visual-reviewer-1.md`.
 
 - **O17** (code F1). Only a press that was already under way when the bar appeared is blocked. A click whose `pointerdown` was never seen (assistive technology) opens the live page.
-- **O18** (visual F1). From 40rem to below 64rem wide and at most 30rem high the live bar is one row; so is the homework bar there.
+- **O18** (visual F1). From 40rem to below 64rem wide and at most 30rem high the live bar is one row; so is the homework bar there, also with no live lesson. Below 64rem the homework panel beside the text is shorter by the title bar's height, also with no live lesson (visual F4, code F6).
 - **O19** (visual F2). Below 40rem wide and at most 30rem high the bar stands at the end of the page, sets no height, reserves nothing and counts as no bottom bar. Cost: the student sees it only at the end of the page; the status region still says it.
 - **O20** (visual F5). The `scroll-margin` for the focus ring applies only while the bar is shown; a page without it does not change.
 
@@ -87,8 +87,8 @@ None.
 
 ## Impact
 
-- `frontend/src`: new `pages/StudentLiveBanner.tsx`, `pages/useLiveSessionPoll.ts`; changed `App.tsx`, `ui/AppFrame.tsx` and its CSS, `ui/LiveSessionBanner.tsx` and its CSS, `ui/useReservedBottomBar.ts`, `ui/translateAnchor.ts`, `ui/HomeworkBar.module.css`, `ui/HomeworkLayout.module.css`, `pages/CoursesPage.tsx`, `styles/tokens.css`, `i18n/en.json`, `i18n/ru.json`, `ui/AppFrame.module.css`, `ui/Page.module.css`, `ui/useMediaQuery.ts`, `test-setup.ts`, `test-viewport.ts`.
+- `frontend/src`: new `pages/StudentLiveBanner.tsx`, `pages/useLiveSessionPoll.ts`; changed `App.tsx`, `ui/AppFrame.tsx` and its CSS, `ui/LiveSessionBanner.tsx` and its CSS, `ui/useReservedBottomBar.ts`, `ui/keepFieldClear.ts` (shared release events, `revealCoveredFocus`), new `ui/liveBarShown.ts`, `ui/translateAnchor.ts`, `ui/HomeworkBar.module.css`, `ui/HomeworkLayout.module.css`, `pages/CoursesPage.tsx`, `styles/tokens.css`, `i18n/en.json`, `i18n/ru.json`, `ui/AppFrame.module.css`, `ui/Page.module.css`, `ui/useMediaQuery.ts`, `test-setup.ts`, `test-viewport.ts`.
 - `frontend/e2e`: one added test in `liveLesson.spec.ts`, the poll left out of the requests of six item specs (`itemFreeText`, `itemLabelPictures`, `itemReorder`, `itemSort`, `itemTrueFalse`, `itemWordBox`), a helper in `studentSetup.ts`.
 - One more request every 15 s from each open student tab; it keeps an idle login alive.
 - No backend change, no migration, no new dependency. `web-live-lesson`, `web-client` and `web-homework` are already in `FRONTEND_CAPABILITIES`.
-- Open PRs: #1209 will edit `App.tsx` and `frame.test.tsx`; #1198 and #1203 edit `en.json` and `ru.json`. #1210 changes `ui/keepFieldClear.ts` (drops its `enabled` argument) and `ui/HomeworkLayout.tsx`; this change only calls the hook. None modifies `web-client` R24 or `web-homework` R16.
+- Open PRs: #1209 will edit `App.tsx` and `frame.test.tsx`; #1198 and #1203 edit `en.json` and `ru.json`. #1210 changes `ui/keepFieldClear.ts` (drops its `enabled` argument) and `ui/HomeworkLayout.tsx` and is merged into this branch. None modifies `web-client` R24 or `web-homework` R16.
