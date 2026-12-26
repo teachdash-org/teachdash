@@ -21,7 +21,7 @@ One pass: tests and code together (`openspec/config.yaml`); no test review gate.
 - [x] 3.2 Lesson and part pickers as their own component (design "What later changes may rely on"), in the `notice` slot, the choice kept for the next draft of the course, focus after "Try again" and "Check again", `TextLink` `target` with the hidden hint, no lesson and no part. Vitest: [web-import/R6-S3], [web-import/R6-S4]
 - [x] 3.3 Save and its failures with their focus, fields inert while saving (`lockWhileSaving`), the reads after a 404, the unknown outcome with `bannerAction`, "Item saved." and when it goes. Vitest: [web-import/R6-S5], [web-import/R6-S6], [web-import/R6-S7], [web-import/R6-S8]
 - [x] 3.4 Discard, the leave guard with its other text while saving (`leaveSavingBody`), the draft kept over a width change and a 404. Vitest: [web-import/R6-S9], [web-import/R6-S10]
-- [ ] 3.5 Check the layout in the running app with a draft open, from 64rem in a window 720 px high and at 50rem: record what the footer does and report it for the PR block "Decisions to check"; 64rem stays and no spec changes
+- [x] 3.5 Check the layout in the running app with a draft open, from 64rem in a window 720 px high and at 50rem: record what the footer does and report it for the PR block "Decisions to check"; 64rem stays and no spec changes
 
 ## 4. Failures and copy (frontend/)
 
@@ -30,8 +30,8 @@ One pass: tests and code together (`openspec/config.yaml`); no test review gate.
 
 ## 5. E2E specs and shots (frontend/)
 
-- [ ] 5.1 `e2e/importRegion.spec.ts` with drawn pages and mocked import requests: [web-import/R4-S7] (desktop only, `page.mouse`), [web-import/R4-S8] (all projects, `tap`/`click` at positions), [web-import/R6-S11] (window at least 720 px high, after the draft has opened; it waits for the editor's heading to have focus before it reads positions); verified by `scripts/frontend-files check` and by reading that the titles start with these IDs
-- [ ] 5.2 Shots of the working state for every entry of the shot list of `design.md`, the "before" toolbar from `main`; verified by reading each image
+- [x] 5.1 `e2e/importRegion.spec.ts` with drawn pages and mocked import requests: [web-import/R4-S7] (desktop only, `page.mouse`), [web-import/R4-S8] (all projects, `tap`/`click` at positions), [web-import/R6-S11] (window at least 720 px high, after the draft has opened; it waits for the editor's heading to have focus before it reads positions); verified by `scripts/frontend-files check` and by reading that the titles start with these IDs
+- [x] 5.2 Shots of the working state for every entry of the shot list of `design.md`, the "before" toolbar from `main`; verified by reading each image
 
 ## 6. Checks of the whole change
 

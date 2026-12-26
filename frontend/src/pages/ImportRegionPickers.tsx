@@ -83,13 +83,16 @@ export function ImportRegionPickers({
     link: string,
     retrying?: boolean,
   ) => (
-    <div>
-      <Text noMargin>{message}</Text>
-      <Text noMargin>
-        <TextLink to={to} target="_blank">
-          {link}
-        </TextLink>
-      </Text>
+    // The button stands apart from the link, by the gap of the notice.
+    <>
+      <div>
+        <Text noMargin>{message}</Text>
+        <Text noMargin>
+          <TextLink to={to} target="_blank">
+            {link}
+          </TextLink>
+        </Text>
+      </div>
       <ButtonRow flush>
         <Button
           ref={checkButton}
@@ -106,7 +109,7 @@ export function ImportRegionPickers({
           {t('imports.region.checkAgain')}
         </Button>
       </ButtonRow>
-    </div>
+    </>
   )
   const course = `/teacher/courses/${encodeURIComponent(place.courseId)}`
 

@@ -73,9 +73,10 @@
   }
 
   /* A draft beside its page: two equal columns, the second a row, so a sticky pane in it keeps
-     its own height. */
+     its own height. The pane ends at the window's edge, as in the lesson builder. */
   .viewer.split {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    padding-inline-end: 0;
   }
 
   .split .aside {
