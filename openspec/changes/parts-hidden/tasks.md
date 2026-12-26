@@ -38,13 +38,13 @@ Tests set up a hidden part by SQL, never through the new endpoints. Race tests h
 
 ## 6. Live and move (backend)
 
-- [ ] 6.1 `lockPartInLesson` returns `hidden`, `lockItemPartInLesson` the combined flag, `PART_HIDDEN`, clear follow and focus, `findItemIdsOfLesson` leaves hidden parts out. Proof: live-lesson R7-S17 to S19, parts R8-S15.
-- [ ] 6.2 `ItemService.moveToPart`: the 409 for a hidden target after `ITEM_LIMIT_REACHED` and before the answer cleanup. Proof: items R10-S13 to S16; breaks: drop the check, then limit it to moves inside the lesson, and see S14 fail each time; put it before `ITEM_LIMIT_REACHED` and see S15 fail. (The check after the cleanup is no break: the 409 rolls the whole move back.)
+- [x] 6.1 A part's `hidden` is read after its lock (`isPartHidden`; `lockPartInLesson` keeps its signature, which an existing unit test mocks), `lockItemPartInLesson` the combined flag, `PART_HIDDEN`, clear follow and focus, `findItemIdsOfLesson` leaves hidden parts out. Proof: live-lesson R7-S17 to S19, parts R8-S15.
+- [x] 6.2 `ItemService.moveToPart`: the 409 for a hidden target after `ITEM_LIMIT_REACHED` and before the answer cleanup. Proof: items R10-S13 to S16; breaks: drop the check, then limit it to moves inside the lesson, and see S14 fail each time; put it before `ITEM_LIMIT_REACHED` and see S15 fail. (The check after the cleanup is no break: the 409 rolls the whole move back.)
 
 ## 7. Copy and page draft (backend)
 
-- [ ] 7.1 `PartRepository.copyForLesson` keeps `hidden`. Proof: content-copy R1-S10, content-sharing R7-S13.
-- [ ] 7.2 `PageSaver` creates its part hidden. Proof: content-import R15-S1, S3, S14.
+- [x] 7.1 `PartRepository.copyForLesson` keeps `hidden`. Proof: content-copy R1-S10, content-sharing R7-S13.
+- [x] 7.2 `PageSaver` creates its part hidden. Proof: content-import R15-S1, S3, S14.
 
 ## 8. Verification
 
