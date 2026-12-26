@@ -3,20 +3,20 @@
 Each new or changed test is proven able to fail; the red run of pass 1 is that proof except where a task names a
 break. No test only proves that V55 ran.
 
-- [ ] 1.1 Stubs and migration: `V55__import_file_name.sql`; `ImportFileName.clean` returning null, marked `STUB`;
+- [x] 1.1 Stubs and migration: `V55__import_file_name.sql`; `ImportFileName.clean` returning null, marked `STUB`;
       the component `fileName` of `ImportFile`, passed null at its two call sites, marked `STUB`. Verify:
       `./gradlew compileTestJava` passes; list the stubs and the migration in `stubs.md`.
-- [ ] 1.2 `support/TestClient`: an own helper for a UTF-8 multipart upload and one for a hand-built body; the
+- [x] 1.2 `support/TestClient`: an own helper for a UTF-8 multipart upload and one for a hand-built body; the
       existing `postMultipart` does not change (D14). Verify: a sent Cyrillic name arrives exactly (1.3).
-- [ ] 1.3 New `imports/api/ImportFileNameTest`, one method per scenario: R33-S1 to S10, S13 to S15 and S18, with raised
+- [x] 1.3 New `imports/api/ImportFileNameTest`, one method per scenario: R33-S1 to S10, S13 to S15 and S18, with raised
       `max-imports` and quota. S13 is green in pass 1: break by answering `MultipartException` otherwise (or by
       expecting it after removing the part check), see it fail, restore.
-- [ ] 1.4 New `imports/api/ImportLongFileNameTest` with raised multipart limits: R33-S11 and S12. S12 is green in
+- [x] 1.4 New `imports/api/ImportLongFileNameTest` with raised multipart limits: R33-S11 and S12. S12 is green in
       pass 1: break with `server.tomcat.max-part-header-size=16KB` on the class, see it fail, restore.
-- [ ] 1.5 R33-S16 in `ImportFileNameTest` or `ImportIsolationAndLogTest` (captured log, error bodies, storage key,
+- [x] 1.5 R33-S16 in `ImportFileNameTest` or `ImportIsolationAndLogTest` (captured log, error bodies, storage key,
       `toString` of an `ImportFile` that carries the name); R33-S17 in new `imports/domain/ImportFileNameTest` on
       `ImportFileName.clean`.
-- [ ] 1.6 Changed tests: `ImportUploadTest.teacherUploadsJpeg` (R1-S1) and `nameAndTeacherAreNotInKeyRowsOrResponse`
+- [x] 1.6 Changed tests: `ImportUploadTest.teacherUploadsJpeg` (R1-S1) and `nameAndTeacherAreNotInKeyRowsOrResponse`
       (R1-S6: UTF-8 helper, new THEN, `@DisplayName` "[content-import/R1-S6] The key holds no upload name or teacher
       id, and the name is only in fileName and file_name", checking that neither "Страница" nor "42.png" is in another
       text column or the storage key); `ImportReadTest.anotherTeachersImportIsNotFound` (R2-S7: I gets "secret.png" in
@@ -27,7 +27,7 @@ break. No test only proves that V55 ran.
       `ImportPdfAccessTest` `DETAIL` and the property list of `assertHidden`, both with `fileName` (R5-S18; its spec
       text does not change). R2-S7 and `assertHidden` are green in pass 1: break by adding a `fileName` property to
       the 404 body, see both fail, restore.
-- [ ] 1.7 Run the new and changed classes in one Gradle run: each test fails at its THEN step, except R33-S12, S13
+- [x] 1.7 Run the new and changed classes in one Gradle run: each test fails at its THEN step, except R33-S12, S13
       and R2-S7 (1.3, 1.4, 1.6). Push.
 
 ## 2. Test review
@@ -46,7 +46,8 @@ break. No test only proves that V55 ran.
       S16 and S18, R1-S1, R1-S6, R2-S1, R2-S3, R2-S7, R4-S1, R4-S8 and R5-S18 pass.
 - [ ] 3.5 Break each cleaning step (escapes, last separator, removal, NFC, trim, cut with extension, invisible to
       null), the column write and the header property, one break per failure where possible; see the matching test
-      fail, restore. The report names every break and failure.
+      fail, restore. Then every row of `.agents/reports/import-file-name/pass2-breaks.md` not yet seen red, first the
+      "nothing stored", temp-file and no-`errors` claims of S12 and S13. The report names every break and failure.
 
 ## 4. Verification
 
