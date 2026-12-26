@@ -14,6 +14,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import '../i18n'
 import { App } from '../App'
 import en from '../i18n/en.json'
+import { FakeEventSource } from '../test-eventsource'
 import { setWide } from '../test-viewport'
 
 // Starting a live lesson from the lesson page (web-live-lesson R1).
@@ -28,6 +29,7 @@ const fetchMock = vi.fn()
 beforeEach(async () => {
   await i18next.changeLanguage('en')
   vi.stubGlobal('fetch', fetchMock)
+  vi.stubGlobal('EventSource', FakeEventSource)
   setWide(true)
   Element.prototype.scrollIntoView = vi.fn()
   window.scrollTo = vi.fn()
@@ -1023,7 +1025,10 @@ test('[web-live-lesson/R1-S14] A failed opening shows the error and keeps the li
   // given access requests that fail
   const first = held(broken)
   const again = held(broken)
-  await openDialog({ [access('u2')]: inTurn(first.route, again.route) })
+  await openDialog({
+    [access('u2')]: inTurn(first.route, again.route),
+    'POST teacher/live-sessions': held(broken).route,
+  })
   await listed()
   await click(box(vera.name))
 
@@ -1057,6 +1062,24 @@ test('[web-live-lesson/R1-S14] A failed opening shows the error and keeps the li
   // and a press of the submit removes it too
   await pressOn(submit())
   expect(alerts()).toEqual([])
+})
+
+test('[web-live-lesson/R1-S14] A submit with nothing ticked removes the error too', async () => {
+  // given a failed opening, with no student ticked
+  await openDialog({ [access('u2')]: broken })
+  await listed()
+  await click(box(anna.name))
+  await click(box(vera.name))
+  await pressOn(openButton(boris.name))
+  await settle()
+  expect(alerts()).toEqual([en.errors.INTERNAL_ERROR])
+
+  // when the teacher presses the submit
+  await pressOn(submit())
+
+  // then only the field error is left and nothing was started
+  expect(alerts()).toEqual([en.live.start.choose])
+  expect(starts()).toEqual([])
 })
 
 test('[web-live-lesson/R1-S14] A failed opening leaves focus where the person moved it', async () => {
@@ -1194,4 +1217,689 @@ test('[web-live-lesson/R1-S33] After a 404 on opening the retry shows no banner 
   expect(box(boris.name).checked).toBe(false)
   expect(alerts()).toEqual([])
   expect(document.activeElement).toBe(cancelButton())
+})
+
+// The start and its outcomes.
+
+const START = 'POST teacher/live-sessions'
+const CURRENT = 'GET teacher/live-sessions/current'
+
+const liveSession = (id: string) => ({
+  id,
+  courseId: 'c1',
+  lessonId: 'l1',
+  startedAt: '2026-03-02T09:00:00Z',
+  endedAt: null,
+  participants: [{ studentId: 'u1', name: anna.name }],
+})
+const created: Route = () => json(liveSession('s1'), 201)
+const running: Route = () => json(liveSession('s2'))
+const active: Route = () => problem(409, 'LIVE_SESSION_ACTIVE')
+const notOpen: Route = () => problem(409, 'LESSON_NOT_OPEN')
+
+const starts = () =>
+  (fetchMock.mock.calls as [string, RequestInit | undefined][])
+    .filter(([, init]) => init?.method === 'POST')
+    .map(([, init]) => String(init!.body))
+const currentReads = () => requests().filter((call) => call === CURRENT)
+const changedText = en.live.start.changed
+const linkName = en.live.toCurrent
+const runningLink = () =>
+  inDialog().queryByRole<HTMLAnchorElement>('link', { name: linkName })
+
+// Start requests that wait for `start` to let them through.
+const waiting: (() => void)[] = []
+afterEach(() => {
+  waiting.length = 0
+})
+const gated = (routes: Record<string, Route>): Record<string, Route> => {
+  const answerStart = routes[START]
+  if (!answerStart) return routes
+  return {
+    ...routes,
+    [START]: async (init) => {
+      await new Promise<void>((resolve) => waiting.push(resolve))
+      return answerStart(init)
+    },
+  }
+}
+// The dialog with its list, "Вера Щукина" unticked.
+async function ready(routes: Record<string, Route> = {}) {
+  await openDialog(gated(routes))
+  await listed()
+  await click(box(vera.name))
+}
+// Presses the submit as a keyboard does, takes its focus as a browser does once it is disabled,
+// and only then lets the request be answered.
+async function start() {
+  await pressOn(submit())
+  loseFocus()
+  await act(async () => waiting.shift()?.())
+}
+// The person's focus on the only thing left to focus: a browser lets the scrolled list take it.
+function moveToList() {
+  const element = inDialog().getByRole('list')
+  element.tabIndex = -1
+  element.focus()
+  return element
+}
+// A request that gets no answer, and the signal it was sent with.
+function unanswered() {
+  const signals: AbortSignal[] = []
+  const route: Route = (init) => {
+    signals.push(init.signal!)
+    return silent(init)
+  }
+  return { signals, route }
+}
+
+test('[web-live-lesson/R1-S16] A successful start opens the live page', async () => {
+  // given a start request that is pending, on a lesson closed for one student
+  const post = held(created)
+  await openDialog({
+    [START]: post.route,
+    'GET teacher/live-sessions/s1': () => json(liveSession('s1')),
+  })
+  await listed()
+
+  // when the teacher presses the submit
+  const pressed = submit()
+  await pressOn(pressed)
+
+  // then one request names the lesson and the ticked students
+  expect(writes()).toEqual([START])
+  expect(starts()).toEqual([
+    '{"courseId":"c1","lessonId":"l1","studentIds":["u1","u3"]}',
+  ])
+  // and everything waits for it
+  expect(button(en.live.start.starting)).toBe(pressed)
+  expect(pressed.disabled).toBe(true)
+  for (const input of inDialog().getAllByRole<HTMLInputElement>('checkbox')) {
+    expect(input.disabled).toBe(true)
+  }
+  expect(openButton(boris.name).disabled).toBe(true)
+  expect(cancelButton().disabled).toBe(true)
+  expect(button(en.ui.closeDialog).disabled).toBe(true)
+
+  // when it answers 201
+  await post.release()
+
+  // then the live page of the new session is open, with focus on its h1
+  await waitFor(() => expect(seen.path).toBe('/teacher/live/s1'))
+  await settle()
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(document.activeElement).toBe(h1())
+})
+
+test('[web-live-lesson/R1-S17] A double press sends one request', async () => {
+  const post = held(broken)
+  await openDialog({ [START]: post.route })
+  await listed()
+
+  // when the submit is pressed twice before the screen has changed
+  const pressed = submit()
+  await act(async () => {
+    fireEvent.click(pressed)
+    fireEvent.click(pressed)
+  })
+  await post.release()
+  await settle()
+
+  // then one request was sent and its answer arrived
+  expect(starts()).toHaveLength(1)
+  expect(alerts()).toHaveLength(1)
+})
+
+test.each([
+  ['a start', START],
+  ['an opening', access('u2')],
+])(
+  '[web-live-lesson/R1-S18] While %s is pending the dialog stays open',
+  async (run, key) => {
+    // given the request pending
+    const pending = held(broken)
+    await openDialog({ [key]: pending.route })
+    await listed()
+    await pressOn(run === 'a start' ? submit() : openButton(boris.name))
+    const sent = requests().length
+
+    // when the teacher presses Escape, the close button and "Cancel"
+    const escape = new KeyboardEvent('keydown', {
+      key: 'Escape',
+      bubbles: true,
+      cancelable: true,
+    })
+    await act(async () => {
+      document.body.dispatchEvent(escape)
+      fireEvent(startDialog()!, new Event('cancel', { cancelable: true }))
+    })
+    await click(button(en.ui.closeDialog))
+    await click(cancelButton())
+
+    // then Escape is stopped, the dialog stays and nothing more is sent
+    expect(escape.defaultPrevented).toBe(true)
+    expect(startDialog()).not.toBeNull()
+    expect(requests()).toHaveLength(sent)
+
+    // and once it is over "Cancel" closes it
+    await pending.release()
+    await settle()
+    await cancel()
+    expect(startDialog()).toBeNull()
+  },
+)
+
+// The lesson page reached from the course page, so Back leaves it.
+async function readyWithHistory(routes: Record<string, Route>) {
+  backend(routes)
+  render(
+    <MemoryRouter
+      initialEntries={['/teacher/courses/c1', lessonPath]}
+      initialIndex={1}
+    >
+      <App />
+      <Probe />
+    </MemoryRouter>,
+  )
+  await rowsShown()
+  await press()
+  await listed()
+}
+async function goBack() {
+  await act(async () => seen.go(-1))
+  expect(seen.path).toBe('/teacher/courses/c1')
+}
+
+test.each([
+  ['201', created],
+  ['404', notFound],
+  ['409 LIVE_SESSION_ACTIVE', active],
+])(
+  '[web-live-lesson/R1-S19] A start answered %s after the page was left moves nobody',
+  async (_, answerStart) => {
+    // given the start request pending
+    const response = answerStart({}) as Response
+    const post = held(() => response)
+    await readyWithHistory({ [START]: post.route, [CURRENT]: running })
+    await start()
+
+    // when the teacher goes back and the request then answers
+    await goBack()
+    await post.release()
+    await settle()
+
+    // then the answer arrived, nothing more is read, and the address and screen stay
+    expect(starts()).toHaveLength(1)
+    expect(response.bodyUsed).toBe(true)
+    expect(reads()).toHaveLength(1)
+    expect(currentReads()).toEqual([])
+    expect(seen.path).toBe('/teacher/courses/c1')
+    expect(screen.queryByRole('dialog')).toBeNull()
+  },
+)
+
+test.each([
+  ['the list read', notFound, `GET ${STUDENTS}`, notFound],
+  ['the current session read', active, CURRENT, running],
+])(
+  '[web-live-lesson/R1-S19] A late answer of %s after the page was left changes nothing',
+  async (_, answerStart, key, late) => {
+    // given the read that follows the refused start pending
+    const response = late({}) as Response
+    const read = held(() => response)
+    await readyWithHistory({
+      [START]: answerStart,
+      [CURRENT]: read.route,
+      ...(key === CURRENT
+        ? {}
+        : { [key]: inTurn(list(anna, boris, vera), read.route) }),
+    })
+    await start()
+    await settle()
+
+    // when the teacher goes back and the read then answers
+    await goBack()
+    await read.release()
+    await settle()
+
+    // then it was read, and the address and screen stay
+    expect(response.bodyUsed).toBe(true)
+    expect(seen.path).toBe('/teacher/courses/c1')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByText(en.parts.lessonNotFound)).toBeNull()
+    expect(screen.queryByText(en.live.start.active)).toBeNull()
+  },
+)
+
+test('[web-live-lesson/R1-S21] A student removed while the dialog is open', async () => {
+  // given "Вера Щукина" unticked and a start that answers 404
+  const gleb = student('u4', 'Глеб Жуков')
+  const second = held(list(boris, vera, gleb))
+  await ready({
+    [`GET ${STUDENTS}`]: inTurn(list(anna, boris, vera), second.route),
+    [START]: notFound,
+  })
+
+  // when the teacher presses the submit
+  const row = box(vera.name)
+  await start()
+  await settle()
+
+  // then the list is read once more, with no "Loading…" and the rows staying
+  expect(reads()).toHaveLength(2)
+  expect(inDialog().queryByText(en.ui.loading)).toBeNull()
+  expect(box(vera.name)).toBe(row)
+  await second.release()
+  await settle()
+  expect(boxNames()).toEqual([boris.name, vera.name, gleb.name])
+  expect(box(vera.name)).toBe(row)
+  expect(box(vera.name).checked).toBe(false)
+  expect(box(gleb.name).checked).toBe(false)
+  // and the banner shows, with focus on the submit
+  expect(alerts()).toEqual([changedText])
+  expect(document.activeElement).toBe(submit())
+})
+
+test('[web-live-lesson/R1-S21] The banner shows also when the list is the same', async () => {
+  await ready({ [START]: notFound })
+
+  await start()
+  await screen.findByText(changedText)
+  await settle()
+
+  expect(reads()).toHaveLength(2)
+  expect(alerts()).toEqual([changedText])
+  expect(box(anna.name).checked).toBe(true)
+  expect(box(vera.name).checked).toBe(false)
+  expect(document.activeElement).toBe(submit())
+})
+
+test('[web-live-lesson/R1-S21] After the re-read focus stays where the person moved it', async () => {
+  const post = held(notFound)
+  await ready({ [START]: post.route })
+  await start()
+  const moved = moveToList()
+
+  await post.release()
+  await screen.findByText(changedText)
+  await settle()
+
+  expect(document.activeElement).toBe(moved)
+})
+
+test('[web-live-lesson/R1-S22] A lesson gone at the start shows the not-found state', async () => {
+  await ready({
+    [`GET ${STUDENTS}`]: inTurn(list(anna, boris, vera), notFound),
+    [START]: notFound,
+  })
+
+  await start()
+  await screen.findByText(en.parts.lessonNotFound)
+
+  expect(reads()).toHaveLength(2)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(document.activeElement).toBe(h1())
+})
+
+test('[web-live-lesson/R1-S23] A lesson closed for a ticked student', async () => {
+  // given a start refused with LESSON_NOT_OPEN
+  await openDialog(
+    gated({
+      [`GET ${STUDENTS}`]: inTurn(
+        list(anna, boris, vera),
+        list({ ...anna, open: false }, boris, vera),
+      ),
+      [START]: inTurn(notOpen, broken),
+    }),
+  )
+  await listed()
+
+  // when the teacher presses the submit with both open students ticked
+  await start()
+  await screen.findByText(changedText)
+  await settle()
+
+  // then the closed one is unticked and says so, the other stays ticked
+  expect(reads()).toHaveLength(2)
+  expect(box(anna.name).checked).toBe(false)
+  expect(box(anna.name).disabled).toBe(true)
+  expect(
+    document.getElementById(box(anna.name).getAttribute('aria-describedby')!)!
+      .textContent,
+  ).toBe(en.lessonAccess.state.closed)
+  expect(box(vera.name).checked).toBe(true)
+  expect(alerts()).toEqual([changedText])
+  expect(document.activeElement).toBe(submit())
+
+  // and pressing again sends the rest
+  await start()
+  await settle()
+  expect(starts()[1]).toBe(
+    '{"courseId":"c1","lessonId":"l1","studentIds":["u3"]}',
+  )
+})
+
+test.each([
+  ['404', notFound, 'answers 500'],
+  ['404', notFound, 'gets no answer for 10 s'],
+  ['LESSON_NOT_OPEN', notOpen, 'answers 500'],
+  ['LESSON_NOT_OPEN', notOpen, 'gets no answer for 10 s'],
+])(
+  '[web-live-lesson/R1-S24] After a start answered %s the list read %s',
+  async (_, answerStart, failure) => {
+    // given "Вера Щукина" unticked among four open students
+    const timesOut = failure !== 'answers 500'
+    const gleb = student('u4', 'Глеб Жуков')
+    const dina = student('u5', 'Дина Орлова')
+    const second = unanswered()
+    await ready({
+      [`GET ${STUDENTS}`]: inTurn(
+        list(anna, boris, vera, gleb, dina),
+        timesOut ? second.route : broken,
+        list(anna, { ...boris, open: true }, vera, { ...gleb, open: false }),
+      ),
+      [START]: answerStart,
+    })
+
+    // when the start is refused and the list read after it fails
+    vi.useFakeTimers()
+    await start()
+    if (timesOut) {
+      await tick(9_999)
+      expect(second.signals[0].aborted).toBe(false)
+      expect(button(en.live.start.starting).disabled).toBe(true)
+      expect(alerts()).toEqual([])
+      await tick(1)
+      expect(second.signals[0].aborted).toBe(true)
+    } else await tick(0)
+
+    // then the load error shows, "Try again" stands for the submit and has focus
+    expect(alerts()).toEqual([en.live.start.loadFailed])
+    expect(cancelButton().nextElementSibling).toBe(retryButton())
+    expect(document.activeElement).toBe(retryButton())
+
+    // and a successful retry keeps only the ticks still open, with the banner again
+    await pressOn(retryButton())
+    await tick(0)
+    expect(box(anna.name).checked).toBe(true)
+    expect(box(boris.name).checked).toBe(false)
+    expect(box(vera.name).checked).toBe(false)
+    expect(box(gleb.name).checked).toBe(false)
+    expect(boxNames()).not.toContain(dina.name)
+    expect(alerts()).toEqual([changedText])
+    expect(document.activeElement).toBe(cancelButton())
+  },
+)
+
+test('[web-live-lesson/R1-S25] A live lesson that is already running is linked', async () => {
+  // given a start refused because a session runs
+  await ready({ [START]: active, [CURRENT]: running })
+
+  // when the teacher presses the submit
+  await start()
+  await screen.findByText(en.live.start.active)
+  await settle()
+
+  // then the current session was read once and the banner above the foot links to it
+  expect(currentReads()).toHaveLength(1)
+  expect(alerts()).toEqual([en.live.start.active])
+  const link = runningLink()!
+  expect(link.getAttribute('href')).toBe('/teacher/live/s2')
+  const banner = inDialog().getByRole('alert')
+  expect(banner.nextElementSibling).toBe(link.parentElement)
+  expect(link.parentElement!.nextElementSibling).toBe(
+    cancelButton().parentElement,
+  )
+  // and the ticks, the focus and the address are kept
+  expect(box(anna.name).checked).toBe(true)
+  expect(box(vera.name).checked).toBe(false)
+  expect(document.activeElement).toBe(submit())
+  expect(seen.path).toBe(lessonPath)
+})
+
+test('[web-live-lesson/R1-S25] Focus stays where the person moved it while the session is read', async () => {
+  const read = held(running)
+  await ready({ [START]: active, [CURRENT]: read.route })
+  await start()
+  await settle()
+  const moved = moveToList()
+
+  await read.release()
+  await screen.findByText(en.live.start.active)
+  await settle()
+
+  expect(document.activeElement).toBe(moved)
+})
+
+test.each([
+  ['answers 204', noContent],
+  ['fails', broken],
+  ['answers a body that is no session', () => json({ id: 's2' })],
+  ['gets no answer for 10 s', null],
+])(
+  '[web-live-lesson/R1-S26] When the current session read %s there is no link',
+  async (_, answerRead) => {
+    const never = unanswered()
+    await ready({ [START]: active, [CURRENT]: answerRead ?? never.route })
+    vi.useFakeTimers()
+
+    // when the start is refused and the read gives no session
+    await start()
+    if (!answerRead) {
+      await tick(9_999)
+      expect(never.signals[0].aborted).toBe(false)
+      expect(button(en.live.start.starting).disabled).toBe(true)
+      expect(alerts()).toEqual([])
+      await tick(1)
+      expect(never.signals[0].aborted).toBe(true)
+    } else await tick(0)
+
+    // then the banner stands alone and the dialog can be closed
+    expect(alerts()).toEqual([en.live.start.active])
+    expect(runningLink()).toBeNull()
+    expect(cancelButton().disabled).toBe(false)
+    expect(button(en.ui.closeDialog).disabled).toBe(false)
+    expect(document.activeElement).toBe(submit())
+
+    // and pressing again starts again and reads again
+    await start()
+    await tick(10_000)
+    expect(starts()).toHaveLength(2)
+    expect(currentReads()).toHaveLength(2)
+    await cancel()
+    expect(startDialog()).toBeNull()
+  },
+)
+
+test('[web-live-lesson/R1-S27] A lost answer, then the running lesson', async () => {
+  // given a start whose answer is lost
+  const lost: Route = () => Promise.reject(new TypeError('Failed to fetch'))
+  await ready({ [START]: inTurn(lost, active), [CURRENT]: running })
+
+  // when the teacher presses the submit
+  await start()
+  await screen.findByText(en.errors.generic)
+
+  // then the ticks are kept
+  expect(alerts()).toEqual([en.errors.generic])
+  expect(runningLink()).toBeNull()
+  expect(box(anna.name).checked).toBe(true)
+  expect(box(vera.name).checked).toBe(false)
+
+  // and pressing again reports the running lesson with its link
+  await start()
+  await screen.findByText(en.live.start.active)
+  expect(alerts()).toEqual([en.live.start.active])
+  expect(runningLink()!.getAttribute('href')).toBe('/teacher/live/s2')
+})
+
+test('[web-live-lesson/R1-S27] The banner and its link go at the next press', async () => {
+  const again = held(broken)
+  await ready({ [START]: inTurn(active, again.route), [CURRENT]: running })
+  await start()
+  await screen.findByText(en.live.start.active)
+
+  await pressOn(submit())
+
+  expect(alerts()).toEqual([])
+  expect(runningLink()).toBeNull()
+})
+
+test.each([
+  ['answers 500', broken, en.errors.INTERNAL_ERROR],
+  [
+    'answers 201 with a body that is no session',
+    () => json({ id: 's1' }, 201),
+    en.errors.generic,
+  ],
+])(
+  '[web-live-lesson/R1-S28] A start that %s shows the error',
+  async (_, answerStart, message) => {
+    await ready({ [START]: answerStart })
+
+    // when the teacher presses the submit
+    await start()
+    await settle()
+
+    // then the error is above the foot, the ticks are kept and focus is on the submit
+    expect(alerts()).toEqual([message])
+    expect(inDialog().getByRole('alert').nextElementSibling).toBe(
+      cancelButton().parentElement,
+    )
+    expect(box(anna.name).checked).toBe(true)
+    expect(box(vera.name).checked).toBe(false)
+    expect(document.activeElement).toBe(submit())
+    expect(seen.path).toBe(lessonPath)
+
+    // and pressing again sends one more request
+    await start()
+    await settle()
+    expect(starts()).toHaveLength(2)
+  },
+)
+
+test('[web-live-lesson/R1-S28] After a failed start focus stays where the person moved it', async () => {
+  const post = held(broken)
+  await ready({ [START]: post.route })
+  await start()
+  const moved = moveToList()
+
+  await post.release()
+  await settle()
+
+  expect(alerts()).toEqual([en.errors.INTERNAL_ERROR])
+  expect(document.activeElement).toBe(moved)
+})
+
+test.each([
+  ['404', notFound, 'at once'],
+  ['404', notFound, 'on the retry'],
+  ['LESSON_NOT_OPEN', notOpen, 'at once'],
+  ['LESSON_NOT_OPEN', notOpen, 'on the retry'],
+])(
+  '[web-live-lesson/R1-S32] After a start answered %s the list is empty %s',
+  async (_, answerStart, when) => {
+    await ready({
+      [`GET ${STUDENTS}`]:
+        when === 'at once'
+          ? inTurn(list(anna, boris, vera), list())
+          : inTurn(list(anna, boris, vera), broken, list()),
+      [START]: answerStart,
+    })
+
+    await start()
+    if (when === 'on the retry') {
+      await screen.findByText(en.live.start.loadFailed)
+      await pressOn(retryButton())
+    }
+    await screen.findByText(en.live.start.noStudents)
+    await settle()
+
+    expect(
+      inDialog().getByRole('link', { name: en.parts.toCourse }),
+    ).toBeTruthy()
+    expect(alerts()).toEqual([])
+    expect(document.activeElement).toBe(cancelButton())
+  },
+)
+
+test('[web-live-lesson/R1-S29] The dialog in Russian', async () => {
+  await i18next.changeLanguage('ru')
+  const action = 'Начать онлайн-урок'
+  const inRu = () => within(screen.getByRole('dialog', { name: action }))
+  const ruButton = (name: string) =>
+    inRu().getByRole<HTMLButtonElement>('button', { name })
+  const openRu = async (routes: Record<string, Route>) => {
+    backend(routes)
+    openPage()
+    await rowsShown()
+    const head = screen.getByRole('button', { name: action })
+    head.focus()
+    await click(head)
+    await settle()
+  }
+  const closeAll = () => {
+    cleanup()
+    fetchMock.mockReset()
+  }
+  const texts = () =>
+    inRu()
+      .queryAllByRole('alert')
+      .map((alert) => alert.textContent)
+
+  // the list, an opening and a start that is pending
+  const put = held(noContent)
+  const post = held(active)
+  await openRu({
+    [access('u2')]: put.route,
+    [`GET ${STUDENTS}`]: inTurn(list(anna, boris, vera), allOpen),
+    [START]: post.route,
+    [CURRENT]: running,
+  })
+  ruButton('Отмена')
+  ruButton(action)
+  inRu().getByRole('group', { name: 'Ученики' })
+  inRu().getByText('Закрыт')
+  const openBoris = ruButton('Открыть урок: Борис Ёлкин')
+  expect(openBoris.textContent).toContain('Открыть урок')
+  await click(openBoris)
+  ruButton('Открытие…')
+  await put.release()
+  await settle()
+  await click(ruButton(action))
+  ruButton('Запуск…')
+  await post.release()
+  await settle()
+  expect(texts()).toEqual(['Онлайн-урок уже идёт.'])
+  // Unit tests read a one-letter word with a plain space; `copyRules` holds the raw file.
+  expect(inRu().getByRole('link').textContent).toBe('Перейти к онлайн-уроку')
+  closeAll()
+
+  // no students
+  await openRu({ [`GET ${STUDENTS}`]: list() })
+  inRu().getByText('На этот курс пока не назначены ученики.')
+  inRu().getByRole('link', { name: 'К курсу' })
+  closeAll()
+
+  // the list cannot be loaded
+  await openRu({ [`GET ${STUDENTS}`]: broken })
+  expect(texts()).toEqual(['Не удалось загрузить учеников.'])
+  closeAll()
+
+  // the limit, nothing ticked and a changed list
+  await openRu({
+    [`GET ${STUDENTS}`]: list(...manyOpen(31)),
+    [START]: notFound,
+  })
+  expect(
+    inRu().getByText('Можно выбрать не больше', { exact: false }).textContent,
+  ).toBe('Можно выбрать не больше 30\u00a0учеников.')
+  await click(ruButton(action))
+  expect(texts()).toEqual(['Выберите хотя бы одного ученика.'])
+  await click(inRu().getAllByRole('checkbox')[0])
+  await click(ruButton(action))
+  await settle()
+  expect(texts()).toEqual([
+    'Список учеников изменился. Проверьте выбор и начните снова.',
+  ])
 })

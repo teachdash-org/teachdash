@@ -45,7 +45,7 @@ Frontend only: no "Failing tests" section and no tests gate. A Vitest or Playwri
 
 ## 4. Starting (R1)
 
-- [ ] 4.1 Add the start and its outcomes (201, double press, pending, page left, 404, `LESSON_NOT_OPEN`, a failed re-read, `LIVE_SESSION_ACTIVE`, lost answer, other failure, the 10 s abort of the re-read and of `current`, an empty re-read) and the Russian texts; verify in `StartLiveDialog.test.tsx`: R1-S16, S17, S18, S19, S21, S22, S23, S24, S25, S26, S27, S28, S29, S32. Verify `src/confirmationDialogs.test.tsx` passes with no edit (the start dialog is a form dialog).
+- [x] 4.1 Add the start and its outcomes (201, double press, pending, page left, 404, `LESSON_NOT_OPEN`, a failed re-read, `LIVE_SESSION_ACTIVE`, lost answer, other failure, the 10 s abort of the re-read and of `current`, an empty re-read) and the Russian texts; verify in `StartLiveDialog.test.tsx`: R1-S16, S17, S18, S19, S21, S22, S23, S24, S25, S26, S27, S28, S29, S32. Verify `src/confirmationDialogs.test.tsx` passes with no edit (the start dialog is a form dialog).
 
 ## 5. E2e and heights
 
