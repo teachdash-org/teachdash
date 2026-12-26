@@ -10,6 +10,8 @@ export type Message = {
   limitBytes?: number
   // Said by `closedFailure` alone.
   mayBeSaved?: boolean
+  // The form says it elsewhere than in its alert; only `closedFailure` words it.
+  quiet?: boolean
 }
 
 export const messageValues = (

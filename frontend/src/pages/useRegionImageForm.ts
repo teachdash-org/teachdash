@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Course } from '../api/courses'
 import type { ImportStatus } from '../api/imports'
 import { MAX_CAPTION_LENGTH } from '../items/image/limits'
@@ -67,6 +67,12 @@ export function useRegionImageForm({
   const captionField = useRef<HTMLTextAreaElement>(null)
   const saveButton = useRef<HTMLButtonElement>(null)
   const alertBox = useRef<HTMLDivElement>(null)
+  // The messages of the last commit: what the teacher has been shown.
+  const shown = useRef<{ alert?: typeof alert; note?: typeof note }>({})
+
+  useLayoutEffect(() => {
+    shown.current = { alert, note }
+  })
 
   useEffect(() => {
     openNow.current = open
@@ -121,6 +127,10 @@ export function useRegionImageForm({
     focusIfUnmoved('alert')
   }
 
+  // For a failure the form says elsewhere: the import may go before it is rendered.
+  const sayQuietly = (outcome: ImageOutcome) =>
+    setAlert({ ...imageFailure(outcome, 'form'), quiet: true })
+
   async function explain(
     outcome: ImageOutcome,
     { readImport, onRegionRefused }: PageActions,
@@ -129,7 +139,10 @@ export function useRegionImageForm({
       const found = await place.reread()
       // With the form gone, its lists can no longer say it.
       if (!openNow.current) say(imageFailure(outcome, 'form'))
-      else focusIfUnmoved(found?.courseGone ? 'course' : 'save')
+      else {
+        sayQuietly(outcome)
+        focusIfUnmoved(found?.courseGone ? 'course' : 'save')
+      }
       return
     }
     const error = apiErrorOf(outcome)
@@ -139,6 +152,7 @@ export function useRegionImageForm({
       error.fieldErrors.some((entry) => entry.field.startsWith(field))
     if (openNow.current && step === 'crop' && refused('rect.')) {
       setRegionRefused(true)
+      sayQuietly(outcome)
       onRegionRefused(focusUnmoved(saveButton.current))
       return
     }
@@ -172,6 +186,7 @@ export function useRegionImageForm({
       )
     if (openNow.current && captionTooLong) {
       setCaptionRefused(true)
+      sayQuietly(outcome)
       focusIfUnmoved('caption')
       return
     }
@@ -269,9 +284,17 @@ export function useRegionImageForm({
       chooseCourse(next)
     },
     chooseCourse,
-    close() {
+    // `unavailable`: the import is gone or not ready. Only the messages already shown go;
+    // one that lands with the import's answer is still to be said.
+    close({ unavailable = false } = {}) {
       setOpen(false)
-      reset()
+      if (!unavailable) return reset()
+      setCaption('')
+      setMissing(NOTHING_MISSING)
+      setCaptionRefused(false)
+      setRegionRefused(false)
+      setAlert((now) => (now === shown.current.alert ? undefined : now))
+      setNote((now) => (now === shown.current.note ? undefined : now))
     },
     save,
     clearMessages,
