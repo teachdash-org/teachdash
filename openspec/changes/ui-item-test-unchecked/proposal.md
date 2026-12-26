@@ -34,10 +34,17 @@ The gates and questions of this unattended run are delegated to the main agent.
 - D11. A student may send with nothing chosen, as today (`item-test` R5-S7).
 - D12. The visible texts are those of the copy table in `design.md` "UI design", `en` and `ru`.
 
+After the spec critic (`frontend-spec-critic-1`), also decided by the main agent on the engineer's delegation:
+
+- D13 (F11). One change, as the issue scopes it, although it touches the editor, the student frame and the teacher's rows. Not chosen: split the student and teacher views into a follow-up (an editor-only merge gives items whose picks the teacher cannot see).
+- D14 (F6). The import region draft and `useRegionDraft.ts` are not touched: the importer is out of scope (#1233). The shared Editor shows the checkbox there, and a create without the key is read as false by the backend.
+- D15 (F1). While the attempts controls are hidden, the limit neither counts as unsaved nor is sent, on every path (the dialog, a held `PUT` that settles later, an item saved as unchecked by another tab). The reset of D8 on confirm stays. Once the saved item is unchecked the hidden limit follows the stored one, so nothing old returns when the checkbox goes off.
+- Under D9 and D15, **engineer must look: beyond the issue's MODIFIED list.** `web-content-items` R8 (R8-S1 said "for a type checked automatically") and R33 (its "unsaved attempts count" and "no answer overwrites a typed value" are false for a hidden limit) are modified too. The Purpose line of `web-student-content` ("a type the teacher checks") is edited at archive.
+
 ### Readings where the issue and the log are silent (each is one line to change)
 
 - `web-item-test` R5 is in the issue's MODIFIED list and none of its text becomes false; it gets one sentence pointing to R7 for the button's label.
-- The draft that the import page builds from a marked region is part of the importer (#1233): it is not changed, so its create may omit `unchecked` when the questions are not edited (the backend reads an absent flag as false).
+- The draft that the import page builds from a marked region (D14) may be created without `unchecked` when the questions are not edited.
 
 ## Research
 
@@ -51,7 +58,7 @@ The backend accepts `unchecked: true` on a `test` payload, but the teacher canno
 
 - The test editor gets the checkbox "No right answers" with a confirmation when marks or a limit would be removed.
 - A save of a test item always sends `unchecked`.
-- The attempts select and the preview attempt line are hidden for an unchecked item.
+- The attempts select and the preview attempt line are hidden for an unchecked item, and the hidden limit is neither unsaved nor sent.
 - The student's button reads "Send" for an unchecked item; the result reads "Waiting for the teacher".
 - The teacher's results, homework review and live answers show the chosen options per question with no mark.
 
@@ -64,12 +71,12 @@ None.
 ### Modified Capabilities
 
 - `web-item-test`: ADDED R7 (editor, student view, result, teacher rows) and R8 (Russian, phones, keyboard); MODIFIED R1, R2, R5, R6.
-- `web-content-items`: MODIFIED R25, R32.
+- `web-content-items`: MODIFIED R8, R25, R32, R33.
 - `web-student-content`: MODIFIED R4, R5.
 
 ## Impact
 
-Frontend only (`frontend/src/items/test`, `items/registry.ts`, `ui/EditorPane.tsx`, `ui/AnswerFrame.tsx`, `ui/ResultRows.tsx`, `pages/useItemDraft.ts`, `pages/LessonPage.tsx`, `i18n/en.json`, `i18n/ru.json`) and its tests. No API, database or dependency change. Access to another teacher's data is unchanged (no new request; the backend scopes it, `item-test` R5-S17).
+Frontend only (`frontend/src/items/test`, `items/registry.ts`, `ui/EditorPane.tsx`, `ui/AnswerFrame.tsx`, `ui/ResultRows.tsx`, `pages/useItemDraft.ts`, `pages/useItemSettings.ts`, `pages/LessonPage.tsx`, `i18n/en.json`, `i18n/ru.json`), one bullet of `.agents/design/design-code.md`, and its tests. No API, database or dependency change. Access to another teacher's data is unchanged (no new request; the backend scopes it, `item-test` R5-S17).
 
 ## Out of scope
 

@@ -351,13 +351,13 @@ A test item SHALL give the student no result rows. After a result each question 
 
 ### Requirement: R7 A test item with no right answers in the editor, for the student and for the teacher
 
-The test editor SHALL have the checkbox "No right answers" for the whole item. While it is on, no option is or shows as correct, and a save sends `unchecked` true (false when off; on every save). Attempts controls show only when neither the draft nor the saved item is unchecked. The student sends with "Send" and sees "Waiting for the teacher" with no marks; the teacher sees the chosen options per question, unmarked.
+The test editor SHALL have the checkbox "No right answers" for the whole item. While it is on, no option is or shows as correct, and every save sends `unchecked` true, or false when off (import region draft excepted). Attempts controls show only when neither draft nor saved item is unchecked; a hidden limit is neither unsaved nor sent. The student sends with "Send" and sees "Waiting for the teacher" with no marks; the teacher sees the chosen options per question, unmarked.
 
 #### Scenario: web-item-test/R7-S1 The checkbox "No right answers" stands between Title and the questions
 - **GIVEN** a saved test item with no `unchecked` property holding the question "What do you like to do on a free day?" (options "read", "cook", "walk", none marked), UI language `en`, and in a second run a Russian course and the UI language `ru` with «Как вы проводите свободный день?» («читаю», «готовлю», «гуляю») (a component test)
 - **WHEN** the editor is shown
 - **THEN** between the Title field and the group "Questions" stands one native checkbox "No right answers" («Без правильных ответов»), unchecked, described (`aria-describedby`) by a muted `--text-small` line "Students choose options and you check their answers. No option is marked as correct." («Ученики выбирают варианты, а вы проверяете ответы. Ни один вариант не отмечается как правильный.»)
-- **AND** the questions look and behave as R1 says, and for a stored item with `unchecked` true the checkbox is checked
+- **AND** the questions of this item, which has no `unchecked`, look and behave as R1 says
 
 #### Scenario: web-item-test/R7-S2 Every save of a test item sends `unchecked` as a boolean
 - **GIVEN** a component test over the lesson page with stubbed requests and, one per run: (a) a stored item with no `unchecked`, only its title changed; (b) a stored item with `unchecked` null, only its title changed; (c) a stored unchecked item, only its title changed; (d) a stored item with no marks and no limit, the checkbox turned on; (e) a stored unchecked item, the checkbox turned off; (f) a new draft filled and saved; (g) a new draft with the checkbox turned on and saved
@@ -370,6 +370,7 @@ The test editor SHALL have the checkbox "No right answers" for the whole item. W
 - **WHEN** it is opened, then a letter is typed into an option and deleted again, then the checkbox "No right answers" is turned on and off again
 - **THEN** on opening the note reads "Saved" and "Discard" is disabled
 - **AND** after the deletion, and after the checkbox is off again, the note reads "Saved", "Discard" is disabled and leaving the item asks nothing
+- **AND** the test entry's `normalisePayload` returns the same object each time it is given the same payload object, with or without the flag (a unit test), so the preview is not updated by a render alone
 
 #### Scenario: web-item-test/R7-S4 With nothing to remove the checkbox goes on at once
 - **GIVEN** a saved item with no option marked, no stored limit and nothing typed in "Number of attempts", and in a second run a new draft with no option marked (a component test)
@@ -397,10 +398,11 @@ The test editor SHALL have the checkbox "No right answers" for the whole item. W
 
 #### Scenario: web-item-test/R7-S8 What the editor hides while it is on, and what turning it off brings back
 - **GIVEN** a saved item with a radio question and a question with "Several answers are correct" checked, each with a marked option, UI language `en` and in a second run `ru` (a component test)
-- **WHEN** the checkbox is turned on through the dialog, then turned off
+- **WHEN** the checkbox is turned on through the dialog, then turned off; and in a further run "Several answers are correct" of a question with two marked options is switched off first (the "kept" line of R1-S8 shows), then the checkbox is turned on and off
 - **THEN** while on, no question has a mark radio or checkbox, the headings "Correct" and "Option", "Clear correct option", the no-correct line or the "kept" line of R1-S8; each option row is its text input and "Remove option", and no question group is described by a missing line
 - **AND** while on, the group's hint reads "Add 1 to 25 questions. Each has 2 to 10 options. A question is up to 500 characters, an option up to 100." («Добавьте от 1 до 25 вопросов. В каждом от 2 до 10 вариантов. Длина вопроса до 500 символов, варианта до 100.») and each question's multiple checkbox reads "Several options can be chosen" («Можно выбрать несколько вариантов»), still checked for the second question only and usable
 - **AND** turning it off asks nothing; the marks come back as controls with no option marked, the no-correct line shows, the labels and hint of R1-S2 return and `multiple` of both questions is what it was, also after it was changed while on
+- **AND** in the further run neither the "kept" line nor its hidden status comes back after the checkbox is off, since turning it on removed the marks the line spoke of
 
 #### Scenario: web-item-test/R7-S9 The check before Save still refuses what it refused
 - **GIVEN** an unchecked item, one run with a blank option and one with a repeated option text, and one valid run with no marks (a component test)
@@ -425,10 +427,10 @@ The test editor SHALL have the checkbox "No right answers" for the whole item. W
 - **GIVEN** a student's lesson page with an unchecked test item and a checked one (a component test over stubbed requests, `PUT` held), UI language `en` and `ru`, and in a further run the unchecked item on the homework page
 - **WHEN** the student presses the button of the unchecked item with nothing chosen
 - **THEN** before the press it reads "Send" («Отправить») and the checked item's "Check"; while held it reads "Sending…" («Отправка…»), is disabled with `aria-busy="true"`, and one `PUT` with `{"answer": [[]]}` for its one question was sent
-- **AND** in live lessons the same frame shows the same labels, and on the homework page the button keeps the label "Save" it has today
+- **AND** in a further run on the live lesson page (a component test over stubbed requests) the button of the unchecked item reads "Send" and, while held, "Sending…", and on the homework page it keeps the label "Save" it has today
 
 #### Scenario: web-item-test/R7-S13 After sending, the student waits for the teacher and sees no marks
-- **GIVEN** the real backend, a student's lesson with an unchecked test item of a radio and a several-options question, English content and in a second run Russian content
+- **GIVEN** a student's lesson with an unchecked test item of a radio and a several-options question, English content and in a second run Russian content (a component test over the lesson page with stubbed requests, and a browser test over the real backend)
 - **WHEN** the student picks "read" and, in the second question, two options, presses "Send", reloads, changes a pick and presses "Send" again
 - **THEN** after each send the item line reads "Waiting for the teacher" («Ждёт проверки учителем») and is announced once, the picks stay checked, no option or legend is marked, no "Right answer" line and no result list is shown, and "Send" stays
 - **AND** after the reload the stored picks are checked with the same line, and "Answer again" is offered as for any waiting answer
@@ -445,10 +447,31 @@ The test editor SHALL have the checkbox "No right answers" for the whole item. W
 - **THEN** the item line reads "Correct", or "Not correct", and the rows of R7-S14 are unchanged, with no mark and no right answer
 
 #### Scenario: web-item-test/R7-S16 A snapshot from before the switch, a changed item and rows that do not line up
-- **GIVEN** component tests of the `AnswerResult` with: (a) a checked answer sent before the item became unchecked, with its marks, accepted answers and snapshot; (b) an unchecked answer with null `marks` whose snapshot has an option the present item no longer has; (c) null `marks` with an accepted list; (d) marks with null `acceptedAnswers`; (e) null both with an `answer` of another length than the questions
+- **GIVEN** component tests of the `AnswerResult` with: (a) a checked answer sent before the item became unchecked, with its marks, accepted answers and snapshot; (b) through `AnswerResultItem`, given as `payload` the snapshot of an unchecked answer with null `marks`, which picked an option the present item no longer has; (c) null `marks` with an accepted list; (d) marks with null `acceptedAnswers`; (e) null both with an `answer` of another length than the questions
 - **WHEN** each is rendered
-- **THEN** (a) draws the marked rows of R6-S2 with "Result per question", and (b) draws unmarked rows with the texts of the snapshot it is given
+- **THEN** (a) draws the marked rows of R6-S2 with "Result per question", and (b) draws unmarked rows with the texts of the snapshot, that of the dropped option among them
 - **AND** (c), (d) and (e) render nothing, and on the student page a changed item keeps the note of R6-S7
+
+#### Scenario: web-item-test/R7-S17 An item stored as unchecked opens with nothing about correct answers
+- **GIVEN** a stored test item with `unchecked` true, a radio question and a question with "Several answers are correct" checked, no option marked, a hint "Look" and, as a stubbed state the backend never stores, `maxAttempts` 2, UI language `en` and in a second run `ru` (a component test over the lesson page)
+- **WHEN** the item is opened and nothing is pressed
+- **THEN** the checkbox "No right answers" is checked, no question has a mark radio or checkbox, the headings "Correct" and "Option", "Clear correct option" or the no-correct line, the group's hint is the one of R7-S8, each multiple checkbox reads "Several options can be chosen" («Можно выбрать несколько вариантов»), and the note reads "Saved"
+- **AND** the settings form is headed "Hint" with "Save hint" and no select "Number of attempts", and the preview has "Show hint" and no line "Attempt 1 of 2"
+
+#### Scenario: web-item-test/R7-S18 A limit save that answers after the checkbox is on leaves nothing hidden unsaved
+- **GIVEN** a saved checked item with no option marked and the stored limit 2, "3" chosen, "Save hint and attempts" pressed and its `PUT` held (a component test over the lesson page)
+- **WHEN** the teacher turns "No right answers" on, presses "Turn on", the `PUT` is answered with `maxAttempts` 3, "Save hint" is pressed with the hint untouched, then "Save", answered with `unchecked` true and `maxAttempts` null, and then the teacher turns the checkbox off and presses "Save" again
+- **THEN** after the `PUT` answer the settings form reads no unsaved value and "Save hint" sends no request
+- **AND** after the first "Save" the note reads "Saved" and choosing another item would ask nothing; after the second "Save" the select reads "No limit"
+- **AND** no `PUT` or `DELETE` of attempts is sent after the first one
+- **AND** in a further run the checkbox is turned off right after the `PUT` answer, before any "Save": the select shows "2" and the form reads an unsaved value, so what is unsaved is visible
+- **AND** in another run the held `PUT` and then the list read fail: while the checkbox is on the form reads no unsaved value and "Save hint" sends no attempts request
+
+#### Scenario: web-item-test/R7-S19 An item saved as unchecked elsewhere drops the typed limit
+- **GIVEN** a saved checked item with no option marked and the stored limit 2, "3" chosen and not saved (a component test over the lesson page)
+- **WHEN** the listed item becomes one saved as unchecked by another tab (`unchecked` true, `maxAttempts` null, as the stubbed answer of the "Hidden from students" call), then "Save hint" is pressed, then a hint is typed and "Save hint" pressed again
+- **THEN** the select is gone, the settings form reads no unsaved value and leaving the item asks nothing, and the first press sends no request
+- **AND** the second press sends only the hint, and after the checkbox is turned off and "Save" pressed the select reads "No limit", never "3"
 
 ### Requirement: R8 The unchecked test item in Russian, on phones and by keyboard
 

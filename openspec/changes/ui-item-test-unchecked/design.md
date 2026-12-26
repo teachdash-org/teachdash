@@ -12,10 +12,10 @@ Goals: `web-item-test` R7 and R8. Non-goals: the importer (#1233), check-on-leav
 
 No Flyway migration and no new dependency. No change for other item types: each new registry member is optional.
 
-1. **The flag in the editor.** `items/test/Editor.tsx` reads `payload.unchecked === true` directly (no state of its own) and emits `{questions, unchecked}` on every change. Turning on emits every `correct` false. While on it draws no marks, headings, "Clear correct option", `noCorrect` or `kept` lines, and `describedBy` of the question group returns nothing. `multiple` is never touched. `testErrors` asks for no correct option today, so the check does not change.
-2. **Send on every save, compare absent as false (D7).** One optional registry member `normalisePayload?: (payload) => P`; the test entry returns an object payload with `unchecked: payload.unchecked === true`. `pages/useItemDraft.ts` takes a reader of an item's payload (built in `pages/LessonPage.tsx` from the item's entry) and applies it wherever an item enters the draft state: `fromItem`, `resolve`, `saved`, `rebase`, `adopt`. So base and draft both hold the boolean, the dirty check needs no change and `onSave` sends it, a title-only save too. `draftPayload` includes `unchecked: false`.
-3. **Attempts controls (D2).** One optional registry member `attemptsApply?: (payload) => boolean`; the test entry returns `payload?.unchecked !== true`. `ui/EditorPane.tsx` computes `autoChecked && attemptsApply(draft payload) && attemptsApply(listed item payload)` once and gives it to `ItemSettingsForm` (as its `autoChecked`, which also picks the "Hint" heading and "Save hint") and to the preview's `HintPreview`.
-4. **The confirm and the typed limit (D5, D8).** `EditorProps` gets `attemptLimit?: { set: boolean; clear: () => void }`, built in `ui/EditorPane.tsx` from `view.settings` (`set`: the stored or the typed limit is not null; `clear`: `onMaxAttempts(storedMaxAttempts)`) and passed through the item form. A draft has none. The dialog is `items/rowList/RemoveRowDialog.tsx`, with the checkbox node as `opener` and `fallbackFocus` (Safari does not focus a clicked checkbox).
+1. **The flag in the editor.** `items/test/Editor.tsx` reads `payload.unchecked === true` directly (no state of its own) and emits `{questions, unchecked}` on every change. Turning on emits every `correct` false. While on it draws no marks, headings, "Clear correct option" or `noCorrect` line, and `describedBy` of the question group returns nothing. Turning on also empties `kept` and `status`, so no "kept" line or status returns after off. `multiple` is never touched. `testErrors` asks for no correct option today, so the check does not change.
+2. **Send on every save, compare absent as false (D7).** One optional registry member `normalisePayload?: (payload) => P`; the test entry returns an object payload with `unchecked: payload.unchecked === true`. `pages/useItemDraft.ts` takes a reader of an item's payload (built in `pages/LessonPage.tsx` from the item's entry) and applies it wherever an item enters the draft state: `fromItem`, `resolve`, `saved`, `rebase`, `adopt`. So base and draft both hold the boolean, the dirty check needs no change and `onSave` sends it, a title-only save too. `draftPayload` includes `unchecked: false`. It returns the same output object for the same input object (the input itself when `unchecked` is already a boolean, else one cached in a `WeakMap`): `resolve` calls `fromItem` on each render with no stored edit, and a new object would reschedule `ItemPreview` every time. The import region draft (`pages/useRegionDraft.ts`) is not normalised (D14): the shared Editor shows the checkbox there, and an unedited create has no key, which the backend reads as false.
+3. **Attempts controls (D2, D15).** One optional registry member `attemptsApply?: (payload) => boolean`; the test entry returns `payload?.unchecked !== true`. `pages/LessonPage.tsx` asks it for the draft payload and for the listed item's payload and gives `pages/useItemSettings.ts` two booleans: `hidden` (either says no) and `stored` (the listed item says no). While `hidden`, `changed.maxAttempts` is false, whatever the field holds or an unknown outcome left, so the field is not unsaved and `onSettingsSave` does not send it (both read `changed`; nothing else changes there). While `stored`, the field follows the listed `maxAttempts` (base and typed, no `sent` or `unknown` mark), returning the same state object when it already does. `hidden` reaches `ui/EditorPane.tsx` in the settings view: the settings form gets `autoChecked && !hidden` (which also picks the "Hint" heading and "Save hint"), and so does the preview's `HintPreview`.
+4. **The confirm and the typed limit (D5, D8).** `EditorProps` gets `attemptLimit?: { set: boolean; clear: () => void }`, built in `ui/EditorPane.tsx` from `view.settings` (`set`: the stored or the typed limit is not null; `clear`: `onMaxAttempts(storedMaxAttempts)`) and passed through the item form. A draft has none. The dialog is `items/rowList/RemoveRowDialog.tsx`, with the checkbox node as `opener` and `fallbackFocus` (Safari does not focus a clicked checkbox). The Editor is not locked while a settings save runs; decision 3 covers a `PUT` that answers after the reset.
 5. **The button label (D10).** `teacherChecked?: true | ((content) => boolean)`; `ui/AnswerFrame.tsx` resolves it once and uses it for both labels; the test entry returns `content?.unchecked === true`.
 6. **Teacher rows (D6).** `TestAnswerResult`: `marks === null` and `acceptedAnswers === null` with an `answer` array of the content's length draws unmarked rows labelled "Answer per question"; every other input keeps today's rule. `ui/ResultRows.tsx`: `mark` becomes optional; without it the mark slot is empty (text stays aligned) and there is no hidden word.
 
@@ -33,7 +33,7 @@ Only expected values change; no assertion is dropped.
 
 ## Risks / Trade-offs
 
-- A lost answer of an earlier limit save keeps the limit field "unknown", so it can stay unsaved while hidden. Rare; "Discard changes" on leaving clears it.
+- A limit hidden by the draft only keeps its field state: if the stored limit moved meanwhile (a held `PUT`), turning the checkbox off before a Save shows the reset value as unsaved. It is visible then (R7-S18).
 - A student page opened before the switch reads "Check" until reload. Harmless (live check).
 - #596 and #1261 touch `ui/AnswerFrame.tsx`: merge conflicts are likely.
 
@@ -116,7 +116,7 @@ Reused: `ui/Choice`, `ChoiceHint` (`ui/ChoiceGroup.tsx`), `items/rowList/RemoveR
 
 **Teacher rows** (results, homework review, live panel)
 - Heading, result line, then per question: question (600), "Your answer: …" or "No answer"; empty mark slot; `--space-group` between rows; then verdict and comment controls (the primary action).
-- Verdict set: same rows, result line "Correct"/"Not correct" with "Checked by your teacher". Unanswered item, loading and errors: as today.
+- Verdict set: same rows, result line "Correct"/"Not correct". Unanswered item, loading and errors: as today.
 
 ### Live-check items
 
@@ -164,9 +164,9 @@ Full:
 4. Teacher results page: unchecked item with two answered and one unanswered question.
 
 Crops:
-- Editor top with the switch off (changed look), and the same crop "before" from main.
-- Student answer button "Send" before sending; "before": no (same component, label only).
-- Teacher rows after a verdict "Correct".
-- Teacher rows "before": the same item on main shows the result line only.
+- Editor top with the switch off, and the same crop "before" from main (the one changed look of a checked item).
+- Student answer button "Send" before sending (the changed label; no "before": same component).
+- Teacher rows after a verdict "Correct" (the rows stay unmarked beside a verdict).
+- Teacher rows "before": the same item on main shows the result line only (shows what the rows add).
 
-No shot: "Sending…" (component test of the frame); homework review and live panel rows (same component as shot 4; live check); preview without attempt line (in shot 1); dialog cancel focus (component test).
+No shot: student homework (no shot: unchanged, R7-S12); "Sending…" (component test of the frame); homework review and live panel rows (same component as shot 4; live check); preview without attempt line (in shot 1); dialog cancel focus (component test).
