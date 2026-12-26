@@ -46,6 +46,7 @@ import { ImportRegionFailure } from './ImportRegionFailure'
 import { ImportRegionImageForm } from './ImportRegionImageForm'
 import { ImportRegionSetup } from './ImportRegionSetup'
 import { keptSearch } from './importShared'
+import { alreadySaved } from './regionMessages'
 import { useExtraction } from './useExtraction'
 import { usePolling } from './usePolling'
 import { useRegionDraft } from './useRegionDraft'
@@ -110,7 +111,9 @@ function Viewer({ id }: { id: string }) {
   const [courseLost, setCourseLost] = useState(false)
   const [missing, setMissing] = useState(NOTHING_MISSING)
   const reads = useRegionLists(selecting)
+  const image = useRegionImage(id)
   const regionDraft = useRegionDraft({
+    image,
     address: {
       lessonId: searchParams.get('lessonId'),
       partId: searchParams.get('partId'),
@@ -119,13 +122,16 @@ function Viewer({ id }: { id: string }) {
       reads.dropCourse(courseId)
       forgetCourse()
     },
+    onImageLine: (line) => {
+      const message = line && alreadySaved(line)
+      setAnnouncement(message ? t(message.key, message.values) : '')
+    },
     onSaved: () => {
       setRegion(null)
       setFocusAfter({ to: 'surface' })
     },
   })
   const { draft, saving } = regionDraft
-  const image = useRegionImage(id)
   const imageForm = useRegionImageForm({
     image,
     place: regionDraft.place,
@@ -141,6 +147,8 @@ function Viewer({ id }: { id: string }) {
     imageCaption: imageForm.open && imageForm.caption.trim() !== '',
     imageSaving,
     imageSaved: Object.keys(image.saved).length > 0,
+    draftImageSaved: regionDraft.imageLine !== undefined,
+    savingBoth: regionDraft.savingImage,
     onDiscard: () => {
       regionDraft.discard()
       setAnnouncement('')
@@ -380,14 +388,12 @@ function Viewer({ id }: { id: string }) {
   }
 
   const list = `/teacher/imports${keptSearch(searchParams)}`
-  const savedItem =
-    imageForm.saved ??
-    (regionDraft.saved
-      ? { key: 'imports.region.saved', values: {}, to: regionDraft.saved }
-      : undefined)
+  const savedDraft = regionDraft.saved
+  const savedItem = imageForm.saved ?? savedDraft
   const savedMessage = savedItem ? (
     <>
       {t(savedItem.key, savedItem.values)}{' '}
+      {!imageForm.saved && savedDraft?.then ? `${t(savedDraft.then)} ` : null}
       <TextLink to={savedItem.to}>{t('imports.region.open')}</TextLink>
     </>
   ) : undefined
@@ -451,21 +457,33 @@ function Viewer({ id }: { id: string }) {
       setAnnouncement('')
       clearSaved()
       const course = courses.find((entry) => entry.id === courseId)!
+      const crop = { page: current, rect: toFractions(region, shown) }
       void extraction.start(
         id,
-        { courseId, rect: toFractions(region, shown), type },
+        { courseId, rect: crop.rect, type },
         {
           onDraft: (extracted) => {
-            regionDraft.open(extracted, {
-              id: course.id,
-              title: course.title,
-              lang: course.targetLanguage ?? course.instructionLanguage,
-            })
-            const ready = t('imports.region.ready')
+            regionDraft.open(
+              extracted,
+              {
+                id: course.id,
+                title: course.title,
+                lang: course.targetLanguage ?? course.instructionLanguage,
+              },
+              crop,
+            )
+            const line = image.saved[course.id]
+            const already = line && alreadySaved(line)
             setAnnouncement(
-              extracted.answerSource === 'suggested'
-                ? `${ready} ${t('imports.region.suggested')}`
-                : ready,
+              [
+                t('imports.region.ready'),
+                extracted.answerSource === 'suggested'
+                  ? t('imports.region.suggested')
+                  : undefined,
+                already ? t(already.key, already.values) : undefined,
+              ]
+                .filter(Boolean)
+                .join(' '),
             )
           },
           explain: (error, signal) =>

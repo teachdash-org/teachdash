@@ -11,8 +11,8 @@ Frontend only, one pass. Each new Vitest test is proven able to fail; the report
 
 ## 2. The image with the exercise (frontend/)
 
-- [ ] 2.1 The checkbox with its printed-answers hint, `crop` and `answersPrinted` in `RegionDraft`, `bannerValues` in `ui/EditorPane`, the chain before the exercise create, the two-places check. Vitest (`pages/ImportRegionImageBoth.test.tsx`): [web-import/R12-S1], [web-import/R12-S2], [web-import/R12-S3], [web-import/R12-S16], [web-import/R12-S20]
-- [ ] 2.2 The status line (per course, dropped with a gone lesson or part; `reread()` reports its lists to a callback, also from `retry()`), unknown and refused steps, the caption-not-added message, the held picture across both flows, the dialog bodies. Vitest: [web-import/R12-S4], [web-import/R12-S5], [web-import/R12-S6], [web-import/R12-S7], [web-import/R12-S8], [web-import/R12-S9], [web-import/R12-S10], [web-import/R12-S11], [web-import/R12-S12], [web-import/R12-S13], [web-import/R12-S14], [web-import/R12-S15], [web-import/R12-S17], [web-import/R12-S18], [web-import/R12-S19], [web-import/R12-S21], [web-import/R12-S22]
+- [x] 2.1 The checkbox with its printed-answers hint, `crop` and `answersPrinted` in `RegionDraft`, `bannerValues` in `ui/EditorPane`, the chain before the exercise create, the two-places check. Vitest (`pages/ImportRegionImageBoth.test.tsx`): [web-import/R12-S1], [web-import/R12-S2], [web-import/R12-S3], [web-import/R12-S16], [web-import/R12-S20]
+- [x] 2.2 The status line (per course, dropped with a gone lesson or part; `reread()` reports its lists to a callback, also from `retry()`), unknown and refused steps, the caption-not-added message, the held picture across both flows, the dialog bodies. Vitest: [web-import/R12-S4], [web-import/R12-S5], [web-import/R12-S6], [web-import/R12-S7], [web-import/R12-S8], [web-import/R12-S9], [web-import/R12-S10], [web-import/R12-S11], [web-import/R12-S12], [web-import/R12-S13], [web-import/R12-S14], [web-import/R12-S15], [web-import/R12-S17], [web-import/R12-S18], [web-import/R12-S19], [web-import/R12-S21], [web-import/R12-S22]
 
 ## 3. Fallback and failures (frontend/)
 

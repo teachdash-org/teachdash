@@ -26,7 +26,13 @@ export type ImageOutcome =
   | (SavedImage & { kind: 'elsewhere' })
   | (SavedImage & { kind: 'captionNotAdded' })
   | { kind: 'full' | 'needsTwo'; place: Place }
-  | { kind: 'failed'; step: 'read' | 'crop' | 'create'; error: unknown }
+  | {
+      kind: 'failed'
+      step: 'read' | 'crop' | 'create'
+      error: unknown
+      // The chosen part.
+      place: Place
+    }
   // The image item may or may not exist.
   | { kind: 'unknown' }
   // Nothing to say: the page was left, or a save is already running.
@@ -119,7 +125,7 @@ export function useRegionImage(importId: string) {
         // A part that is gone does not hold the image.
         if (statusOf(error) !== 404 || sentTo.partId === target.partId) {
           if (statusOf(error) === 404) picture.sentTo = undefined
-          return { kind: 'failed', step: 'read', error }
+          return { kind: 'failed', step: 'read', error, place: target }
         }
         picture.sentTo = undefined
       }
@@ -133,7 +139,7 @@ export function useRegionImage(importId: string) {
       try {
         targetItems = await read(target)
       } catch (error) {
-        return { kind: 'failed', step: 'read', error }
+        return { kind: 'failed', step: 'read', error, place: target }
       }
     }
     // The held file is looked for before the places are counted.
@@ -183,7 +189,7 @@ export function useRegionImage(importId: string) {
           picture.crop.rect,
         )
       } catch (error) {
-        return { kind: 'failed', step: 'crop', error }
+        return { kind: 'failed', step: 'crop', error, place: target }
       }
       picture.mediaId = mediaId
     }
@@ -218,7 +224,7 @@ export function useRegionImage(importId: string) {
         picture.saved = {}
         publish()
       }
-      return { kind: 'failed', step: 'create', error }
+      return { kind: 'failed', step: 'create', error, place: target }
     }
     picture.sentTo = undefined
     picture.saved[target.courseId] = { itemId, place: target }
@@ -230,6 +236,16 @@ export function useRegionImage(importId: string) {
       itemId,
       place: target,
     }
+  }
+
+  // The image is no longer counted as saved where its lesson or part is gone; the cropped
+  // file stays. Says whether that took away the one of `courseId`.
+  function dropGone(courseId: string, isGone: (place: Place) => boolean) {
+    const entry = held.current?.saved[courseId]
+    if (!held.current || !entry || !isGone(entry.place)) return false
+    delete held.current.saved[courseId]
+    publish()
+    return true
   }
 
   async function run(
@@ -256,6 +272,9 @@ export function useRegionImage(importId: string) {
     busy: () => inFlight.current,
     // Where the image of the held region is saved, by course id.
     saved,
+    // The same as of now, for a chain that has just ended.
+    savedIn: (courseId: string) => held.current?.saved[courseId],
+    dropGone,
     keepOnly,
     run,
   }

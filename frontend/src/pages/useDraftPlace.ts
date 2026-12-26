@@ -35,6 +35,11 @@ export function useDraftPlace(
   address: Wanted,
   // The course of the draft turned out to be gone.
   onCourseGone: (courseId: string) => void,
+  // What a read found gone in the course, as a test of a lesson and part.
+  onGone?: (
+    courseId: string,
+    isGone: (place: { lessonId: string; partId: string }) => boolean,
+  ) => void,
 ) {
   const [choice, setChoice] = useState<Choice>()
   const [lessons, setLessons] = useState<PlaceList<ListedLesson>>(LOADING)
@@ -85,6 +90,7 @@ export function useDraftPlace(
     setLessons({ status: 'ready', items: [] })
     setGone('course')
     onCourseGone(courseId)
+    onGone?.(courseId, () => true)
   }
 
   async function loadLessons(
@@ -149,6 +155,10 @@ export function useDraftPlace(
     }
     if (stale()) return
     setLessons({ status: 'ready', items: lessonList })
+    onGone?.(
+      courseId,
+      (place) => !lessonList.some((lesson) => lesson.id === place.lessonId),
+    )
     if (!lessonList.some((lesson) => lesson.id === lessonId)) {
       keep({ courseId, lessonId: '', partId: '' })
       setParts(LOADING)
@@ -170,6 +180,12 @@ export function useDraftPlace(
     }
     if (stale()) return
     setParts({ status: 'ready', items: partList })
+    onGone?.(
+      courseId,
+      (place) =>
+        place.lessonId === lessonId &&
+        !partList.some((part) => part.id === place.partId),
+    )
     if (!partList.some((part) => part.id === partId)) {
       keep({ courseId, lessonId, partId: '' })
     }

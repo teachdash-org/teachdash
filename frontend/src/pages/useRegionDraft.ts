@@ -5,6 +5,19 @@ import { createItem } from '../api/items'
 import type { EditorCheck } from '../items/registry'
 import type { SaveErrors } from '../ui/EditorPane'
 import { useDraftPlace } from './useDraftPlace'
+import {
+  alreadySaved,
+  imageFailure,
+  itemPath,
+  lessonPath,
+  type Message,
+} from './regionMessages'
+import type {
+  Crop,
+  ImageOutcome,
+  RegionImage,
+  SavedImage,
+} from './useRegionImage'
 import { normaliseTitle } from './useItemDraft'
 import { saveErrorsFor, withUnshownBanner } from './saveErrors'
 
@@ -25,36 +38,54 @@ export type RegionDraft = {
   payload: unknown
   // The model proposed the answers.
   suggested: boolean
+  // The answers are printed in the region, so an image of it shows them.
+  answersPrinted: boolean
+  // The region the draft was asked for.
+  crop: Crop
+  // The checkbox that saves the region as an image before the exercise.
+  alsoImage: boolean
 }
 
 export type Missing = { lesson?: boolean; part?: boolean }
 
-export const lessonPath = (courseId: string, lessonId: string) =>
-  `/teacher/courses/${encodeURIComponent(courseId)}/lessons/${encodeURIComponent(lessonId)}`
+// What a Save said: `then` is a second sentence.
+type Saved = Message & { then?: string; to: string }
 
 // The unsaved draft of a region, its lesson and part, and the Save that creates the item.
 export function useRegionDraft({
+  image,
   address,
   onCourseGone,
+  onImageLine,
   onSaved,
 }: {
+  image: RegionImage
   address: { lessonId: string | null; partId: string | null }
   onCourseGone: (courseId: string) => void
+  // The status line of the saved image has appeared, or gone.
+  onImageLine: (image: SavedImage | undefined) => void
   onSaved: () => void
 }) {
   const [draft, setDraft] = useState<RegionDraft>()
   const [saving, setSaving] = useState(false)
   const [errors, setErrors] = useState<SaveErrors>()
   const [missing, setMissing] = useState<Missing>({})
-  // The lesson of a request whose outcome is unknown, and of the item just saved.
+  const [bannerValues, setBannerValues] = useState<Message['values']>()
+  // The saved image as it was when "Save" was pressed: a running save changes no line.
+  const [imageAtPress, setImageAtPress] = useState<SavedImage>()
+  // The lesson of a request whose outcome is unknown, and what the last save said.
   const [maybeAt, setMaybeAt] = useState<string>()
-  const [saved, setSaved] = useState<string>()
+  const [saved, setSaved] = useState<Saved>()
   // Counts the failed saves that have to put focus back.
   const [failure, setFailure] = useState<{
     form: HTMLFormElement
     pressedFrom: Element | null
   }>()
-  const place = useDraftPlace(address, onCourseGone)
+  const place = useDraftPlace(address, onCourseGone, (courseId, isGone) => {
+    if (!image.dropGone(courseId, isGone)) return
+    setDraft((current) => current && { ...current, alsoImage: true })
+    onImageLine(undefined)
+  })
   const lessonSelect = useRef<HTMLSelectElement>(null)
   const partSelect = useRef<HTMLSelectElement>(null)
   const drafts = useRef(0)
@@ -81,7 +112,7 @@ export function useRegionDraft({
     target?.focus()
   }, [failure])
 
-  function open(extracted: ExtractedDraft, course: DraftCourse) {
+  function open(extracted: ExtractedDraft, course: DraftCourse, crop: Crop) {
     drafts.current += 1
     setDraft({
       number: drafts.current,
@@ -90,6 +121,9 @@ export function useRegionDraft({
       title: '',
       payload: extracted.payload,
       suggested: extracted.answerSource === 'suggested',
+      answersPrinted: extracted.answerSource === 'page',
+      crop,
+      alsoImage: false,
     })
     setErrors(undefined)
     setMissing({})
@@ -100,7 +134,7 @@ export function useRegionDraft({
   }
 
   async function save(form: HTMLFormElement, check?: EditorCheck) {
-    if (!draft || inFlight.current) return
+    if (!draft || inFlight.current || image.busy()) return
     const found = check?.()
     if (found && Object.keys(found).length > 0) {
       setErrors({ payload: found })
@@ -113,12 +147,46 @@ export function useRegionDraft({
       return
     }
     const courseId = draft.course.id
+    const partTitle =
+      place.parts.items.find((part) => part.id === partId)?.title ?? ''
+    const before = image.saved[courseId]
     const pressedFrom = document.activeElement
     inFlight.current = true
     setSaving(true)
+    setImageAtPress(before)
     setErrors(undefined)
+    setBannerValues(undefined)
     setMaybeAt(undefined)
     setFailure(undefined)
+
+    // Ends a save that did not create the exercise.
+    function fail() {
+      inFlight.current = false
+      setSaving(false)
+      const now = image.savedIn(courseId)
+      if (now && !before) onImageLine(now)
+      setFailure({ form, pressedFrom })
+    }
+
+    // Stays undefined for a save of the exercise alone.
+    let savedImage: Extract<ImageOutcome, { kind: 'saved' }> | undefined
+    if (draft.alsoImage || before) {
+      const outcome = await image.run(
+        draft.crop,
+        { courseId, lessonId, partId, partTitle },
+        { kind: 'draft' },
+      )
+      if (!mounted.current) return
+      if (outcome.kind !== 'saved') {
+        const { key, values } = imageFailure(outcome)
+        setErrors({ payload: {}, banner: key })
+        setBannerValues(values)
+        fail()
+        return
+      }
+      savedImage = outcome
+    }
+
     let id: string | undefined
     let caught: unknown
     try {
@@ -139,13 +207,21 @@ export function useRegionDraft({
     // The save stays busy until the lists are read again.
     if (status === 404) await place.reread()
     if (!mounted.current) return
-    inFlight.current = false
-    setSaving(false)
     if (id !== undefined) {
+      inFlight.current = false
+      setSaving(false)
       setDraft(undefined)
-      setSaved(
-        `${lessonPath(courseId, lessonId)}?item=${encodeURIComponent(id)}`,
-      )
+      setSaved({
+        ...(!savedImage
+          ? { key: 'imports.region.saved' }
+          : savedImage.inChosenPart
+            ? { key: 'imports.region.image.bothSaved' }
+            : { ...alreadySaved(savedImage), then: 'imports.region.saved' }),
+        to: itemPath({
+          place: { courseId, lessonId, partId, partTitle },
+          itemId: id,
+        }),
+      })
       onSaved()
       return
     }
@@ -158,21 +234,31 @@ export function useRegionDraft({
         setMaybeAt(lessonPath(courseId, lessonId))
       }
     }
-    setFailure({ form, pressedFrom })
+    fail()
   }
+
+  // The status line that stands in place of the checkbox.
+  const imageLine = saving
+    ? imageAtPress
+    : draft && image.saved[draft.course.id]
 
   return {
     draft,
     saving,
     errors,
+    bannerValues,
     missing,
     maybeAt,
+    imageLine,
+    savingImage: saving && !imageLine && draft?.alsoImage === true,
     saved,
     place,
     lessonSelect,
     partSelect,
     open,
     save,
+    setAlsoImage: (alsoImage: boolean) =>
+      setDraft((current) => current && { ...current, alsoImage }),
     setTitle: (title: string) =>
       setDraft((current) => current && { ...current, title }),
     setPayload: (payload: unknown) =>

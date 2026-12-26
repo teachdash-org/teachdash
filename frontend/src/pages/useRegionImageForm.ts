@@ -1,19 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
-import { ApiError } from '../api/client'
 import type { Course } from '../api/courses'
 import { MAX_CAPTION_LENGTH } from '../items/image/limits'
 import { focusUnmoved } from '../ui/focusUnmoved'
 import type { DraftPlace } from './useDraftPlace'
-import { lessonPath } from './useRegionDraft'
-import type {
-  Crop,
-  ImageOutcome,
-  RegionImage,
-  SavedImage,
-} from './useRegionImage'
-
-// A text kept as its key, so that a change of language translates it.
-export type Message = { key: string; values?: Record<string, string> }
+import {
+  alreadySaved,
+  imageFailure,
+  itemPath,
+  type Message,
+} from './regionMessages'
+import type { Crop, RegionImage } from './useRegionImage'
 
 // The course chosen in the form, kept to name it once it is gone.
 type FormCourse = { id: string; title: string; lang: string }
@@ -23,29 +19,6 @@ const NOTHING_MISSING = {
   lesson: false,
   part: false,
   caption: false,
-}
-
-const itemPath = ({ place, itemId }: SavedImage) =>
-  `${lessonPath(place.courseId, place.lessonId)}?item=${encodeURIComponent(itemId)}`
-
-function failureOf(outcome: ImageOutcome): Message {
-  switch (outcome.kind) {
-    case 'unknown':
-      return { key: 'imports.region.image.maybeSaved' }
-    case 'full':
-      return {
-        key: 'items.moveTo.limit',
-        values: { part: outcome.place.partTitle },
-      }
-    case 'failed':
-      if (
-        outcome.error instanceof ApiError &&
-        outcome.error.status === undefined
-      ) {
-        return { key: 'imports.region.errors.network' }
-      }
-  }
-  return { key: 'imports.region.image.errors.generic' }
 }
 
 // The form of "Save as image". It is held by the page: a save runs on when the form closes.
@@ -134,10 +107,9 @@ export function useRegionImageForm({
     if (outcome.kind === 'left') return
     if (outcome.kind === 'saved') {
       setSaved({
-        key: outcome.already
-          ? 'imports.region.image.already'
-          : 'imports.region.image.saved',
-        values: { part: outcome.place.partTitle },
+        ...(outcome.already
+          ? alreadySaved(outcome)
+          : { key: 'imports.region.image.saved' }),
         to: itemPath(outcome),
       })
       setOpen(false)
@@ -148,16 +120,17 @@ export function useRegionImageForm({
     const unmoved = focusUnmoved(saveButton.current)
     if (outcome.kind === 'elsewhere' || outcome.kind === 'captionNotAdded') {
       setNote({
-        key:
-          outcome.kind === 'elsewhere'
-            ? 'imports.region.image.already'
-            : 'imports.region.image.captionNotAdded',
-        values: { part: outcome.place.partTitle },
+        ...(outcome.kind === 'elsewhere'
+          ? alreadySaved(outcome)
+          : {
+              key: 'imports.region.image.captionNotAdded',
+              values: { part: outcome.place.partTitle },
+            }),
         to: itemPath(outcome),
       })
       if (unmoved) setFocus({ to: 'save' })
     } else {
-      setAlert(failureOf(outcome))
+      setAlert(imageFailure(outcome))
       if (unmoved) setFocus({ to: 'alert' })
     }
   }

@@ -346,6 +346,7 @@ function ItemForm({
   isDraft,
   lockWhileSaving,
   bannerAction,
+  bannerValues,
 }: {
   entry: AnyItemTypeEntry
   draft: EditorDraft
@@ -363,6 +364,7 @@ function ItemForm({
   titleRef?: Ref<HTMLInputElement>
   lockWhileSaving?: boolean
   bannerAction?: ReactNode
+  bannerValues?: Record<string, string>
 }) {
   const { t } = useTranslation()
   const [busy, setBusy] = useState(false)
@@ -483,7 +485,9 @@ function ItemForm({
       {t('items.editor.gone.message')}
     </StatusMessage>
   ) : errors?.banner !== undefined ? (
-    <StatusMessage tone="danger">{t(errors.banner)}</StatusMessage>
+    <StatusMessage tone="danger">
+      {t(errors.banner, bannerValues)}
+    </StatusMessage>
   ) : showConflict ? (
     <StatusMessage tone="danger">
       {t('items.editor.conflict.message')}
@@ -691,6 +695,7 @@ export function EditorPane({
   heldFocusRef,
   lockWhileSaving,
   bannerAction,
+  bannerValues,
 }: {
   view: EditorView
   actions?: EditorActions
@@ -707,6 +712,8 @@ export function EditorPane({
   lockWhileSaving?: boolean
   // A way on under the banner of a failed Save.
   bannerAction?: ReactNode
+  // The values in the text of that banner.
+  bannerValues?: Record<string, string>
 }) {
   const { t } = useTranslation()
   const types = use(ItemTypesContext)
@@ -796,6 +803,7 @@ export function EditorPane({
                 titleRef={titleRef}
                 lockWhileSaving={lockWhileSaving}
                 bannerAction={bannerAction}
+                bannerValues={bannerValues}
               />
               {view.settings ? (
                 <ItemSettingsForm

@@ -12,6 +12,8 @@ export function useRegionLeave({
   imageCaption,
   imageSaving,
   imageSaved,
+  draftImageSaved,
+  savingBoth,
   onDiscard,
 }: {
   open: boolean
@@ -22,6 +24,10 @@ export function useRegionLeave({
   imageSaving: boolean
   // The image of the region is saved.
   imageSaved: boolean
+  // The draft says that the image of its region is saved.
+  draftImageSaved: boolean
+  // The draft's save makes the image and the exercise.
+  savingBoth: boolean
   onDiscard: () => void
 }) {
   const { t } = useTranslation()
@@ -36,15 +42,18 @@ export function useRegionLeave({
   const confirmed = useRef<() => void>(undefined)
 
   function ask(opener: HTMLElement | null, proceed?: () => void) {
-    const body =
-      saving || imageSaving
-        ? t('imports.region.leaveSavingBody')
+    const key = savingBoth
+      ? 'imports.region.image.savingBothBody'
+      : saving || imageSaving
+        ? 'imports.region.leaveSavingBody'
         : open
-          ? t('imports.region.discardBody')
+          ? draftImageSaved
+            ? 'imports.region.image.discardAfter'
+            : 'imports.region.discardBody'
           : imageSaved
-            ? t('imports.region.image.discardCaptionBody')
-            : t('imports.region.image.discardImageBody')
-    setAsking({ opener, proceed, body })
+            ? 'imports.region.image.discardCaptionBody'
+            : 'imports.region.image.discardImageBody'
+    setAsking({ opener, proceed, body: t(key) })
   }
 
   useLeaveGuardRegistration(
