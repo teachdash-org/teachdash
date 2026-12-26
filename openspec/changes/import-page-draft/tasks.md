@@ -11,7 +11,7 @@ where the WHEN is not the POST itself). Fixtures are invented, in English and Ru
   rows and job states written directly, the failing enqueue and the analysis test double; check
   that V52 is the next free number; verify existing import and table-listing tests pass (the whole suite runs in
   6.3, not per slice)
-- [ ] 1.2 Saving (slice 3): `content-import/R15-S1` to `S15`, and saver-level tests against the
+- [x] 1.2 Saving (slice 3): `content-import/R15-S1` to `S15`, and saver-level tests against the
   `STUB` saver with a built analysis: order and titles, `en` and `ru` (R15-S1, S2), image items
   (R15-S3, S4), part limit (R15-S8), library full (R15-S10, S11), refused payload (R15-S13);
   verify each fails at its THEN

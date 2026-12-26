@@ -1,0 +1,287 @@
+package com.teachdash.imports.api;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.awt.Color;
+import java.awt.image.BufferedImage;
+import java.nio.file.Files;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.Future;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import com.teachdash.imports.support.CropFixtures;
+import com.teachdash.imports.support.ImportDraftSaveTestBase;
+import com.teachdash.support.TestClient;
+
+import io.restassured.response.Response;
+
+/** content-import R15: a drafted page is saved as a new part of the lesson. */
+class ImportDraftSaveTest extends ImportDraftSaveTestBase {
+
+	@Test
+	@DisplayName("[content-import/R15-S1] Pages become parts after the existing ones, with items in reading order")
+	void pagesBecomePartsAfterTheExistingOnesWithItemsInReadingOrder() {
+		// given a lesson with the part "Warm-up" and a two-page import about an invented bakery
+		Desk a = desk("a@example.com", 2);
+		UUID warmUp = createPart(a.teacher(), a.lesson(), "Warm-up", 1);
+		createItem(a.teacher(), warmUp, "theory", "{\"text\":\"Say hello to the baker.\"}", 1);
+		List<PartRow> partsBefore = partsOf(a.lesson());
+		List<ItemRow> warmUpBefore = itemsOf(warmUp);
+		// the gap fill comes first in the answer and stands lower on the page
+		willLayOut(block("gap-fill", "0,0.5,1,0.5"), block("theory", "0,0,1,0.5"));
+		willExtract(BAKERY_THEORY, "page");
+		willExtract(BAKERY_GAPS, "page");
+		willLayOut(block("true-false", "0,0,1,1"));
+		willExtract(BAKERY_STATEMENTS, "page");
+
+		// when
+		String draft = draftAndRun(a, a.lesson(), 2, 1);
+
+		// then
+		assertEquals(List.of("Warm-up", "Page 1", "Page 2"), partTitles(a.lesson()));
+		assertEquals(List.of(1, 2, 3), partPositions(a.lesson()));
+		UUID first = partTitled(a.lesson(), "Page 1");
+		UUID second = partTitled(a.lesson(), "Page 2");
+		assertEquals(List.of(visible("theory", BAKERY_THEORY), visible("gap-fill", BAKERY_GAPS_STORED)), seen(first));
+		assertEquals(List.of(visible("true-false", BAKERY_STATEMENTS)), seen(second));
+		assertEquals(partsBefore.get(0), partsOf(a.lesson()).get(0));
+		assertEquals(warmUpBefore, itemsOf(warmUp));
+		assertEquals(draftView("done", donePage(1, first, 2), donePage(2, second, 1)), read(a, draft));
+		assertEquals(5, provider.requests().size(), "provider requests");
+	}
+
+	@Test
+	@DisplayName("[content-import/R15-S2] Russian content is saved unchanged")
+	void russianContentIsSavedUnchanged() {
+		// given a course of instruction ru, a lesson and a page scripted to a theory and a matching block
+		Desk en = desk("a@example.com", 1);
+		UUID course = createCourse(en.teacher(), "Пекарня", "ru", null);
+		Desk a = new Desk(en.teacher(), en.client(), course, newLesson(en.teacher(), course), en.importId());
+		willLayOut(block("theory", "0,0,1,0.5"), block("matching", "0,0.5,1,0.5"));
+		willExtract(RUSSIAN_THEORY, "page");
+		willExtract(RUSSIAN_PAIRS, "page");
+
+		// when
+		String draft = draftAndRun(a, a.lesson(), 1);
+
+		// then
+		assertEquals(List.of("Page 1"), partTitles(a.lesson()));
+		UUID part = partTitled(a.lesson(), "Page 1");
+		assertEquals(List.of(visible("theory", RUSSIAN_THEORY), visible("matching", RUSSIAN_PAIRS)), seen(part));
+		assertEquals(draftView("done", donePage(1, part, 2)), read(a, draft));
+	}
+
+	@Test
+	@DisplayName("[content-import/R15-S3] Every failed block becomes an image item of its rectangle")
+	void everyFailedBlockBecomesAnImageItemOfItsRectangle() {
+		// given 7 calls a page and a page of eight bands: one extracted block and one for each way to fail
+		maxCallsPerPage(7);
+		Desk a = deskWithPages("a@example.com", bandedPage(400, 100, 8));
+		List<String> types = List.of("theory", "theory", "theory", "theory", "theory", "theory", "unknown", "theory");
+		String[] entries = new String[types.size()];
+		for (int i = 0; i < entries.length; i++) {
+			entries[i] = block(types.get(i), "0," + i * 0.125 + ",1,0.125");
+		}
+		willLayOut(entries);
+		willExtract(BAKERY_THEORY, "page");
+		willAnswer(EMPTY_ANSWER);
+		willAnswer(OTHER_TYPE_ANSWER);
+		willAnswer("not an answer");
+		willAnswer("not an answer");
+		willFail("LLM_TIMEOUT");
+		willFail("LLM_PROVIDER_ERROR");
+
+		// when
+		String draft = draftAndRun(a, a.lesson(), 1);
+
+		// then
+		assertEquals(List.of("Page 1"), partTitles(a.lesson()));
+		UUID part = partTitled(a.lesson(), "Page 1");
+		List<ItemRow> items = itemsOf(part);
+		assertEquals(List.of("theory", "image", "image", "image", "image", "image", "image", "image"), typesOf(part));
+		assertEquals(visible("theory", BAKERY_THEORY), seen(part).get(0));
+		List<UUID> images = new ArrayList<>();
+		for (int band = 1; band < 8; band++) {
+			assertImage(items.get(band), a.teacher(), 400, 100, BAND_COLOURS.get(band));
+			images.add(items.get(band).id());
+		}
+		assertEquals(7, mediaRows().size(), "library files");
+		assertEquals(draftView("done", pageView(1, "done", part, 1, 7, 0, images, null)), read(a, draft));
+		assertEquals(7, provider.requests().size(), "provider requests");
+	}
+
+	@Test
+	@DisplayName("[content-import/R15-S4] A page without usable blocks is one image, a tiny one fails")
+	void aPageWithoutUsableBlocksIsOneImageATinyOneFails() {
+		// given a 400 by 600 page 1 with an empty layout and a 400 by 31 page 2
+		Desk a = deskWithPages("a@example.com", stripes(400, 300, Color.RED, Color.BLUE),
+				stripes(400, 31, Color.GREEN));
+		willLayOut();
+
+		// when
+		String draft = draftAndRun(a, a.lesson(), 1, 2);
+
+		// then
+		assertEquals(List.of("Page 1"), partTitles(a.lesson()));
+		UUID part = partTitled(a.lesson(), "Page 1");
+		List<ItemRow> items = itemsOf(part);
+		assertEquals(List.of("image"), typesOf(part));
+		UUID media = UUID.fromString((String) payloadOf(items.get(0)).get("mediaId"));
+		assertEquals(List.of(media), mediaRows().stream().map(MediaRow::id).toList());
+		byte[] bytes = mediaBytes(mediaRows().get(0).storageKey());
+		BufferedImage image = CropFixtures.decode(bytes);
+		assertEquals("400x600", image.getWidth() + "x" + image.getHeight());
+		Color top = new Color(image.getRGB(200, 100));
+		Color bottom = new Color(image.getRGB(200, 500));
+		assertTrue(top.getRed() > 200 && top.getBlue() < 60, "top " + top);
+		assertTrue(bottom.getBlue() > 200 && bottom.getRed() < 60, "bottom " + bottom);
+		assertEquals(draftView("done", pageView(1, "done", part, 0, 1, 0, List.of(items.get(0).id()), null),
+				failedPage(2, "LAYOUT_INVALID")), read(a, draft));
+		assertEquals(1, provider.requests().size(), "provider requests: none for page 2");
+		assertEquals("202", status(postDraft(a, a.lesson(), 2)), "page 2 again");
+	}
+
+	@Test
+	@DisplayName("[content-import/R15-S12] A page that cannot be read fails alone")
+	void aPageThatCannotBeReadFailsAlone() throws Exception {
+		// given page 1 with a valid header and cut pixels, page 2 without its stored bytes, page 3 good
+		Desk a = desk("a@example.com", 3);
+		List<PageRow> pages = pageRows().stream().filter(row -> row.importId().equals(a.importId())).toList();
+		Files.write(importRoot().resolve(pages.get(0).storageKey()),
+				CropFixtures.cutPng(com.teachdash.imports.support.CropFixtures
+						.pngOf(CropFixtures.noise(400, 400))));
+		Files.delete(importRoot().resolve(pages.get(1).storageKey()));
+		willDraftTheoryPage("The bakery closes at six.");
+
+		// when
+		String draft = draftAndRun(a, a.lesson(), 1, 2, 3);
+
+		// then
+		assertEquals(List.of("Page 3"), partTitles(a.lesson()));
+		UUID part = partTitled(a.lesson(), "Page 3");
+		assertEquals(draftView("done", failedPage(1, "PAGE_UNREADABLE"), failedPage(2, "PAGE_UNREADABLE"),
+				donePage(3, part, 1)), read(a, draft));
+		assertEquals(1, countRows("items"), "items");
+		assertEquals(List.of(), mediaRows());
+		assertEquals(List.of(), mediaFiles());
+		assertEquals(2, provider.requests().size(), "provider requests: of page 3 only");
+	}
+
+	@Test
+	@DisplayName("[content-import/R15-S13] A payload the item rules refuse becomes an image")
+	void aPayloadTheItemRulesRefuseBecomesAnImage() {
+		// given an analysis with an extracted block of a refused payload (blank text) and a valid one
+		Desk a = deskWithPages("a@example.com", stripes(400, 200, Color.RED, Color.BLUE));
+		willAnalyse(analysisOf(
+				extractedBlock(0, cropRect(0, 0.5), "theory", Map.of("text", "")),
+				extractedBlock(1, cropRect(0.5, 0.5), "theory", BAKERY_THEORY)));
+
+		// when
+		String draft = draftAndRun(a, a.lesson(), 1);
+
+		// then
+		UUID part = partTitled(a.lesson(), "Page 1");
+		List<ItemRow> items = itemsOf(part);
+		assertEquals(List.of("image", "theory"), typesOf(part));
+		assertImage(items.get(0), a.teacher(), 400, 200, Color.RED);
+		assertEquals(visible("theory", BAKERY_THEORY), seen(part).get(1));
+		assertEquals(draftView("done", pageView(1, "done", part, 1, 1, 0, List.of(items.get(0).id()), null)),
+				read(a, draft));
+	}
+
+	@Test
+	@DisplayName("[content-import/R15-S14] A student sees the part once it is saved, also during a live session")
+	void aStudentSeesThePartOnceItIsSavedAlsoDuringALiveSession() {
+		// given a lesson open for a student, a live session of it with a stored state, and a held provider
+		Desk a = desk("a@example.com", 1);
+		UUID warmUp = createPart(a.teacher(), a.lesson(), "Warm-up", 1);
+		UUID hello = createItem(a.teacher(), warmUp, "theory", "{\"text\":\"Say hello to the baker.\"}", 1);
+		UUID student = createStudent("s@example.com", "student-pass-1");
+		assignStudent(a.teacher(), student);
+		assignCourse(a.course(), student);
+		openLesson(a, student);
+		liveSession(a, student, warmUp, hello);
+		TestClient reader = loggedInAs("s@example.com");
+		String lesson = "/api/student/courses/" + a.course() + "/lessons/" + a.lesson();
+		String sessionBefore = sessions();
+		willDraftTheoryPage("The bakery closes at six.");
+
+		// when
+		String draft = draftPages(a, a.lesson(), 1);
+		provider.hold(1);
+		Future<?> run = runInBackground(worker);
+		assertTrue(provider.awaitHeld(1), "the job reaches the provider");
+		Response during = reader.get(lesson);
+		provider.release();
+		join(run);
+		Response after = reader.get(lesson);
+
+		// then
+		assertEquals("200", status(during), during.asString());
+		assertEquals(List.of("Warm-up"), during.jsonPath().getList("parts.title"));
+		assertEquals("200", status(after), after.asString());
+		assertEquals(List.of("Warm-up", "Page 1"), after.jsonPath().getList("parts.title"));
+		assertEquals(List.of("theory"), after.jsonPath().getList("parts[1].items.type"));
+		assertEquals("The bakery closes at six.", after.jsonPath().getString("parts[1].items[0].content.text"));
+		assertEquals(sessionBefore, sessions());
+		assertEquals("done",
+				a.client().get(draftPath(a.importId(), draft)).jsonPath().getString("status"));
+	}
+
+	private void openLesson(Desk desk, UUID student) {
+		jdbc.sql("""
+				insert into lesson_access (course_id, student_id, lesson_id, opened_at)
+				values (:course, :student, :lesson, :now)
+				""")
+				.param("course", desk.course())
+				.param("student", student)
+				.param("lesson", desk.lesson())
+				.param("now", Timestamp.from(Instant.now(clock)))
+				.update();
+	}
+
+	private void liveSession(Desk desk, UUID student, UUID part, UUID item) {
+		UUID id = UUID.randomUUID();
+		jdbc.sql("""
+				insert into live_sessions (id, teacher_id, course_id, lesson_id, started_at, follow_part_id,
+				                           focus_item_id, state_updated_at)
+				values (:id, :teacher, :course, :lesson, :now, :part, :item, :now)
+				""")
+				.param("id", id)
+				.param("teacher", desk.teacher())
+				.param("course", desk.course())
+				.param("lesson", desk.lesson())
+				.param("now", Timestamp.from(Instant.now(clock)))
+				.param("part", part)
+				.param("item", item)
+				.update();
+		jdbc.sql("""
+				insert into live_session_participants (session_id, course_id, student_id, lesson_id)
+				values (:session, :course, :student, :lesson)
+				""")
+				.param("session", id)
+				.param("course", desk.course())
+				.param("student", student)
+				.param("lesson", desk.lesson())
+				.update();
+	}
+
+	/** Every live session with its stored state. */
+	private String sessions() {
+		return jdbc.sql("""
+				select concat_ws('|', id, ended_at is null, follow_part_id, focus_item_id, state_updated_at)
+				from live_sessions order by id
+				""")
+				.query(String.class)
+				.list()
+				.toString();
+	}
+}

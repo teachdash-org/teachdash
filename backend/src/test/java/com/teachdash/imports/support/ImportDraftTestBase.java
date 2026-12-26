@@ -251,10 +251,17 @@ public abstract class ImportDraftTestBase extends ImportRenderTestBase {
 
 	/** The next enqueue of a draft job throws; later ones work (R16-S1). */
 	protected void failNextDraftEnqueue() {
+		failNextDraftEnqueue("enqueue refused by the test");
+	}
+
+	/** As {@link #failNextDraftEnqueue()} with this message; true once the exception was thrown (R15-S15). */
+	protected AtomicBoolean failNextDraftEnqueue(String message) {
 		AtomicBoolean fail = new AtomicBoolean(true);
+		AtomicBoolean thrown = new AtomicBoolean();
 		Answer<Object> answer = invocation -> {
 			if (fail.getAndSet(false)) {
-				throw new IllegalStateException("enqueue refused by the test");
+				thrown.set(true);
+				throw new IllegalStateException(message);
 			}
 			return invocation.callRealMethod();
 		};
@@ -264,6 +271,7 @@ public abstract class ImportDraftTestBase extends ImportRenderTestBase {
 		doAnswer(answer).when(spy).enqueue(eq(DRAFT_JOB), any(JsonNode.class), any(), any());
 		doAnswer(answer).when(spy).enqueue(eq(DRAFT_JOB), any(Object.class), any());
 		doAnswer(answer).when(spy).enqueue(eq(DRAFT_JOB), any(Object.class), any(), any());
+		return thrown;
 	}
 
 	// ----- running jobs
