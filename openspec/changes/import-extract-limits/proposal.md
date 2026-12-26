@@ -28,6 +28,7 @@ Decided by the main agent on the engineer's delegation (unattended run):
 15. `answerSource` is not changed by a cut or a join.
 16. The layout prompt (R11) is not changed.
 17. Refines the engineer's wording "the page prints no solution" (6): the recording rule applies when the page does not print the solution of every part; a solved example alone is not a printed solution. Sentence: `Answer "other_type" when the answers depend on a recording and the page does not print the solution of every part; a solved example is not such a solution.` Reason: a guessed answer must never look printed.
+18. The one `scripts/full-build` ended red: 1 of 9708 Vitest tests, `src/pages/ProfilePage.test.tsx` "A blank name and a missing language are shown together"; every other part passed. The change has no file under `frontend/`, and the file run alone passed (67 tests). The cause is not known. No second full build: a green `ci-ok` on the head is the proof.
 
 ## Research
 

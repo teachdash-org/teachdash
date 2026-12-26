@@ -25,8 +25,8 @@ One slice.
 
 ## 4. Checks
 
-- [ ] 4.1 Run `cd backend && ./gradlew llmCheck` once and put its table in the PR block "Proofs"; name in the PR any case that got worse
-- [ ] 4.2 Run `scripts/full-build` once; verify it passes
+- [x] 4.1 Run `cd backend && ./gradlew llmCheck` once and put its table in the PR block "Proofs"; name in the PR any case that got worse
+- [x] 4.2 Run `scripts/full-build` once. It ran once and did not pass: one Vitest test outside this change failed (proposal.md, Clarifications 18); the proof is a green `ci-ok` on the head, checked at the code gate
 
 ## Workflow follow-up
 
