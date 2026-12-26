@@ -25,6 +25,7 @@ import { BackLink } from '../ui/BackLink'
 import { Button } from '../ui/Button'
 import { ErrorWithRetry } from '../ui/ErrorWithRetry'
 import { FieldError } from '../ui/FieldError'
+import { focusUnmoved } from '../ui/focusUnmoved'
 import { formatLongDate } from '../ui/formatLongDate'
 import { PAGE_PATTERN } from '../ui/listQuery'
 import { LiveStatus } from '../ui/LiveStatus'
@@ -39,7 +40,9 @@ import { RegionHelp, RegionSelect } from '../ui/RegionSelect'
 import { StatusMessage } from '../ui/StatusMessage'
 import { Text } from '../ui/Text'
 import { TextLink } from '../ui/TextLink'
+import { explainFailure } from './extractionFailure'
 import { ImportRegionDraft } from './ImportRegionDraft'
+import { ImportRegionFailure } from './ImportRegionFailure'
 import { ImportRegionSetup } from './ImportRegionSetup'
 import { keptSearch } from './importShared'
 import { useExtraction } from './useExtraction'
@@ -89,8 +92,8 @@ function Viewer({ id }: { id: string }) {
   const [focusAfter, setFocusAfter] = useState<{
     to: 'heading' | 'area' | 'surface'
   }>()
-  // A button of the request that takes focus once it can.
-  const [focusOn, setFocusOn] = useState<{ to: 'get' | 'cancel' }>()
+  // What the request gives focus to once it is there.
+  const [focusOn, setFocusOn] = useState<{ to: 'get' | 'cancel' | 'alert' }>()
   const [announcement, setAnnouncement] = useState('')
   // The mode that selects a region, and the region on the shown page, in its stored pixels.
   const [selecting, setSelecting] = useState(false)
@@ -129,6 +132,7 @@ function Viewer({ id }: { id: string }) {
   const courseSelect = useRef<HTMLSelectElement>(null)
   const getButton = useRef<HTMLButtonElement>(null)
   const cancelButton = useRef<HTMLButtonElement>(null)
+  const alert = useRef<HTMLDivElement>(null)
 
   const content = useRef<HTMLDivElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
@@ -214,8 +218,8 @@ function Viewer({ id }: { id: string }) {
 
   useEffect(() => {
     if (!focusOn) return
-    const button = focusOn.to === 'get' ? getButton : cancelButton
-    button.current?.focus()
+    const target = { get: getButton, cancel: cancelButton, alert }[focusOn.to]
+    target.current?.focus()
   }, [focusOn])
 
   const pages = !gone && detail?.status === 'ready' ? detail.pages : []
@@ -290,6 +294,29 @@ function Viewer({ id }: { id: string }) {
     regionDraft.clearSaved()
   }
 
+  // A file that is gone or not ready ends the mode: the viewer says why.
+  if (
+    selecting &&
+    !draft &&
+    (gone || (detail !== undefined && detail.status !== 'ready'))
+  ) {
+    stopSelecting()
+    setFocusAfter({ to: 'heading' })
+  }
+
+  // The import as it is now, shown by the viewer.
+  async function readImportAgain(signal: AbortSignal) {
+    try {
+      const answer = await getImport(id, signal)
+      if (!signal.aborted) setDetail(answer)
+      return answer.status
+    } catch (error) {
+      if (!(error instanceof ApiError && error.status === 404)) throw error
+      if (!signal.aborted) setGone(true)
+      return 'gone' as const
+    }
+  }
+
   function onKeyDown(event: KeyboardEvent) {
     if (
       selecting ||
@@ -311,7 +338,7 @@ function Viewer({ id }: { id: string }) {
     void guard.guardClick(event, () => void navigate(list))
   const shown = pages[current - 1]
   const label = t('imports.viewer.pageOf', { page: current, pages: count })
-  const failure = FAILURES.find((code) => code === detail?.failureCode)
+  const importFailure = FAILURES.find((code) => code === detail?.failureCode)
   const src = (n: number) => pageImageUrl(id, n)
   const pageTooSmall = shown !== undefined && tooSmall(shown)
   const regionTooSmall = region !== null && tooSmall(region)
@@ -329,14 +356,17 @@ function Viewer({ id }: { id: string }) {
     listed(pickedCourse) ??
     listed(searchParams.get('courseId')) ??
     (courses.length === 1 ? courses[0].id : '')
+  const failure = extraction.failure
+  const refused = failure?.code === 'region'
   const describedBy = [
     helpId,
-    regionTooSmall || missing.region ? regionErrorId : undefined,
+    regionTooSmall || missing.region || refused ? regionErrorId : undefined,
   ]
     .filter(Boolean)
     .join(' ')
 
   function changeRegion(rect: Rect | null) {
+    if (refused) extraction.reset()
     setRegion(rect)
     if (rect) setMissing((before) => ({ ...before, region: false }))
     regionDraft.clearSaved()
@@ -357,18 +387,40 @@ function Viewer({ id }: { id: string }) {
       void extraction.start(
         id,
         { courseId, rect: toFractions(region, shown), type },
-        (extracted) => {
-          regionDraft.open(extracted, {
-            id: course.id,
-            title: course.title,
-            lang: course.targetLanguage ?? course.instructionLanguage,
-          })
-          const ready = t('imports.region.ready')
-          setAnnouncement(
-            extracted.answerSource === 'suggested'
-              ? `${ready} ${t('imports.region.suggested')}`
-              : ready,
-          )
+        {
+          onDraft: (extracted) => {
+            regionDraft.open(extracted, {
+              id: course.id,
+              title: course.title,
+              lang: course.targetLanguage ?? course.instructionLanguage,
+            })
+            const ready = t('imports.region.ready')
+            setAnnouncement(
+              extracted.answerSource === 'suggested'
+                ? `${ready} ${t('imports.region.suggested')}`
+                : ready,
+            )
+          },
+          explain: (error, signal) =>
+            explainFailure(
+              error,
+              course,
+              {
+                readImport: readImportAgain,
+                readTypes: reads.readTypes,
+                readCourses: reads.readCourses,
+              },
+              signal,
+            ),
+          onFailed: ({ code }) => {
+            // What no longer exists is not chosen.
+            if (code === 'UNKNOWN_TYPE') setPickedType('')
+            if (code === 'courseGone') setPickedCourse('')
+            // Focus moved elsewhere during the request stays.
+            if (!focusUnmoved(cancelButton.current)) return
+            if (code === 'region') setFocusAfter({ to: 'surface' })
+            else setFocusOn({ to: 'alert' })
+          },
         },
       )
       setFocusOn({ to: 'cancel' })
@@ -462,7 +514,7 @@ function Viewer({ id }: { id: string }) {
         ) : null}
         {!gone && detail?.status === 'failed' ? (
           <StatusMessage tone="danger">
-            {t(`imports.failure.${failure ?? 'unknown'}`)}
+            {t(`imports.failure.${importFailure ?? 'unknown'}`)}
           </StatusMessage>
         ) : null}
       </PageContent>
@@ -560,7 +612,17 @@ function Viewer({ id }: { id: string }) {
                       courseMissing={missing.course}
                       courseRef={courseSelect}
                       requesting={requesting}
-                      failed={extraction.failed}
+                      alert={
+                        failure && failure.code !== 'region' ? (
+                          <ImportRegionFailure
+                            failure={failure}
+                            onRetry={getDraft}
+                            list={list}
+                            onList={toList}
+                            ref={alert}
+                          />
+                        ) : null
+                      }
                       onGet={getDraft}
                       getRef={getButton}
                       onCancel={cancelDraft}
@@ -568,7 +630,7 @@ function Viewer({ id }: { id: string }) {
                     />
                   </Fragment>,
                   <Fragment key="help">
-                    {missing.region || regionTooSmall ? (
+                    {missing.region || regionTooSmall || refused ? (
                       <FieldError id={regionErrorId}>
                         {t(
                           missing.region

@@ -53,6 +53,21 @@ export function useRegionLists(open: boolean) {
     return loaded
   }
 
+  // Read again after a request refused what they list; an aborted request changes nothing.
+  const readTypes = useCallback(async (signal: AbortSignal) => {
+    const types = await listExtractors(signal)
+    if (signal.aborted) return
+    setLists((current) => current && { ...current, types })
+  }, [])
+
+  const readCourses = useCallback(async (signal: AbortSignal) => {
+    const courses = await listCourses(signal)
+    if (!signal.aborted) {
+      setLists((current) => current && { ...current, courses })
+    }
+    return courses
+  }, [])
+
   // A course that a later request found gone.
   const dropCourse = useCallback((courseId: string) => {
     setLists(
@@ -64,5 +79,13 @@ export function useRegionLists(open: boolean) {
     )
   }, [])
 
-  return { lists, failed, retrying, retry, dropCourse }
+  return {
+    lists,
+    failed,
+    retrying,
+    retry,
+    readTypes,
+    readCourses,
+    dropCourse,
+  }
 }

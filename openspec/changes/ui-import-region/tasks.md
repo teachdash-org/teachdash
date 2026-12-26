@@ -25,8 +25,8 @@ One pass: tests and code together (`openspec/config.yaml`); no test review gate.
 
 ## 4. Failures and copy (frontend/)
 
-- [ ] 4.1 The alert, its texts in `en` and `ru`, ways on and focus. Vitest (`pages/ImportRegionFailures.test.tsx`): [web-import/R7-S1], [web-import/R7-S2], [web-import/R7-S3], [web-import/R7-S7], [web-import/R7-S8]
-- [ ] 4.2 400, 404 and 409 `IMPORT_NOT_READY` with the import, courses and types read again, as part of the request (busy, "Cancel", late answers, a failed read). Vitest: [web-import/R7-S4], [web-import/R7-S5], [web-import/R7-S6]
+- [x] 4.1 The alert, its texts in `en` and `ru`, ways on and focus. Vitest (`pages/ImportRegionFailures.test.tsx`): [web-import/R7-S1], [web-import/R7-S2], [web-import/R7-S3], [web-import/R7-S7], [web-import/R7-S8]
+- [x] 4.2 400, 404 and 409 `IMPORT_NOT_READY` with the import, courses and types read again, as part of the request (busy, "Cancel", late answers, a failed read). Vitest: [web-import/R7-S4], [web-import/R7-S5], [web-import/R7-S6]
 
 ## 5. E2E specs and shots (frontend/)
 

@@ -626,6 +626,21 @@ describe('the request', () => {
     expect(cancel()).toBeTruthy()
   })
 
+  test('[web-import/R5-S7] a click at the centre of the overlay, as a screen reader sends it, sets no corner', async () => {
+    const answer = held()
+    backend({ extract: () => answer.promise })
+    await open()
+    await send()
+    const overlay = outline()!.closest('svg')!.parentElement!
+    const announced = statusTexts()
+
+    fireEvent.click(overlay, { clientX: 500, clientY: 1000 })
+
+    expect(document.querySelector('[data-corner]')).toBeNull()
+    expect(outline()!.getAttribute('width')).toBe('40%')
+    expect(statusTexts()).toEqual(announced)
+  })
+
   test('[web-import/R5-S8] "Cancel" aborts it, keeps the choices, and a late answer opens nothing', async () => {
     const first = held()
     backend({ extract: () => first.promise })

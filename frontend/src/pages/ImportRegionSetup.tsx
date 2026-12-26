@@ -1,4 +1,4 @@
-import type { Ref } from 'react'
+import type { ReactNode, Ref } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Course } from '../api/courses'
 import type { CatalogueRow } from '../items/catalogue'
@@ -6,7 +6,6 @@ import { Button } from '../ui/Button'
 import { ButtonRow } from '../ui/ButtonRow'
 import { ErrorWithRetry } from '../ui/ErrorWithRetry'
 import { Select } from '../ui/Select'
-import { StatusMessage } from '../ui/StatusMessage'
 import { Text } from '../ui/Text'
 import { TextLink } from '../ui/TextLink'
 import type { useRegionLists } from './useRegionLists'
@@ -26,7 +25,7 @@ export function ImportRegionSetup({
   courseMissing,
   courseRef,
   requesting,
-  failed,
+  alert,
   onGet,
   getRef,
   onCancel,
@@ -46,7 +45,8 @@ export function ImportRegionSetup({
   courseMissing: boolean
   courseRef: Ref<HTMLSelectElement>
   requesting: boolean
-  failed: boolean
+  // The alert of a failed request, above the selects.
+  alert: ReactNode
   onGet: () => void
   getRef: Ref<HTMLButtonElement>
   onCancel: () => void
@@ -71,11 +71,7 @@ export function ImportRegionSetup({
   const hasCourses = courses.length > 0
   return (
     <>
-      {failed ? (
-        <StatusMessage tone="danger">
-          {t('imports.region.errors.generic')}
-        </StatusMessage>
-      ) : null}
+      {alert}
       {hasTypes ? (
         <Select
           label={t('imports.region.type')}
