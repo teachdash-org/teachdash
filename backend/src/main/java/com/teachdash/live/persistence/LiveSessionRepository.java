@@ -172,7 +172,10 @@ public class LiveSessionRepository {
 				.optional();
 	}
 
-	/** True when the teacher's lesson exists; the row is locked FOR KEY SHARE, which a part or item delete (FOR UPDATE) waits for. */
+	/**
+	 * True when the teacher's lesson exists; the row is locked FOR KEY SHARE, which a part or item delete or a part
+	 * hide (FOR UPDATE) waits for.
+	 */
 	public boolean lockLesson(UUID lessonId, UUID teacherId) {
 		return jdbc.sql("select 1 from lessons where id = :lessonId and teacher_id = :teacherId for key share")
 				.param("lessonId", lessonId)

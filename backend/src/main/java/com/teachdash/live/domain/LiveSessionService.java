@@ -124,8 +124,8 @@ public class LiveSessionService {
 
 	/**
 	 * Sets the shared follow state; the checks run in the order of the spec. Lock order (D24, D26): the lesson row
-	 * FOR KEY SHARE, then the named part and item rows, then the session row. A part or item delete locks the lesson FOR
-	 * UPDATE first, so it runs before or after this call, never between its locks.
+	 * FOR KEY SHARE, then the named part and item rows, then the session row. A part or item delete or a part hide locks the
+	 * lesson FOR UPDATE first, so it runs before or after this call, never between its locks.
 	 */
 	@Transactional
 	public void setState(UUID teacherId, String id, JsonNode body) {
