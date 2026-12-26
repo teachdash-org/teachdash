@@ -20,6 +20,7 @@ Asked of the engineer: nothing directly (unattended run; gates and questions are
 - D14 (decided by the main agent on the engineer's delegation). Accepted risk: the draft sweep can drop an added student's first draft sent within milliseconds around the sweep, and the listener's drop can take a draft sent between the commit of the add and that drop; in both cases the next keystroke restores it. Routine.
 - D15 (decided by the main agent on the engineer's delegation). No migration. An add never extends the session's time limit (`teachdash.live.max-duration`).
 - D16 (decided by the main agent on the engineer's delegation). One add may queue up to 30 `participant-added` plus the `draft-changed` of dropped drafts; if that passes the stream's queue limit, the stream closes and reconnects as today, and the page reads the current state. Accepted, no code. Routine.
+- D17 (decided by the main agent on the engineer's delegation). After the code review: the read order of the tick (participants first, then the access checks) gets two hub tests in `InProcessLiveEventHubParticipantTest`, because no test failed when the order was swapped. They are added after the tests gate, so that gate is requested again; no assertion of an approved test changes, and no production code. Routine.
 
 ### Research
 

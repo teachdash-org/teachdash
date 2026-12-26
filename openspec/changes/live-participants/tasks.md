@@ -22,11 +22,12 @@ Backend only. Scenario IDs below are short for `live-lesson/R<n>-S<n>`; see desi
 ## 4. participant-removed (backend)
 
 - [x] 4.1 Known set per teacher stream (first `state`, `participant-added`), the participant read at the top of `check` when the set is not empty, `participant-removed` in the `Keep` branch. Verify: R17-S1 to R17-S6 and R6-S5 pass, and the existing hub tests (`InProcessLiveEventHub*Test`), `LiveEventClosing*ApiTest`, `LivePresence*ApiTest` and `LiveDraft*ApiTest` still pass.
-- [ ] 4.2 Slice review.
+- [x] 4.2 Slice review.
+- [ ] 4.3 Hub tests of the read order on the tick (D17), added after the code review. Verify: both pass; each fails when the participant read moves below the session read, and the deactivation one also when it moves below the user read; the tests gate is requested again.
 
 ## 5. Verification
 
-- [ ] 5.1 `scripts/full-build` is green, once, before the first code gate request. No e2e run. Verify: its output, with the scenario coverage check.
+- [x] 5.1 `scripts/full-build` is green, once, before the first code gate request. No e2e run. Verify: its output, with the scenario coverage check.
 
 ## Workflow follow-up
 
