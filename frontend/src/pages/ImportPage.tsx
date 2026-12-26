@@ -85,8 +85,11 @@ function Viewer({ id }: { id: string }) {
       if (signal.aborted) return 'left'
       if (error instanceof ApiError && error.status === 404) {
         setGone(true)
-        // "Back to imports" above the title goes too, maybe with focus on it.
-        setFocusAfter({ to: 'heading' })
+        // "Back to imports" above the title goes too. With focus on <body>, as on a first
+        // load, nothing loses it.
+        if (document.activeElement !== document.body) {
+          setFocusAfter({ to: 'heading' })
+        }
         return 'gone'
       }
       // What is shown stays; only a first read shows the failure.
@@ -122,12 +125,16 @@ function Viewer({ id }: { id: string }) {
     if (result === 'read') {
       setAttempt((count) => count + 1)
       setFocusAfter({ to: focus })
+    } else if (result === 'gone') {
+      // Safari does not focus a clicked button, so the read may have seen <body>.
+      setFocusAfter({ to: 'heading' })
     }
   }
 
   useEffect(() => {
     if (!focusAfter) return
-    // That control is gone, so focus is on <body>; focus moved elsewhere stays.
+    // Asked for a pressed or focused control, so <body> means it is gone with its focus;
+    // focus moved elsewhere stays.
     if (document.activeElement === document.body) {
       const target = focusAfter.to === 'area' ? area.current : heading.current
       target?.focus()

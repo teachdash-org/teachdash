@@ -564,6 +564,23 @@ describe('the states of the viewer', () => {
     await waitForFocus(heading())
   })
 
+  test('[web-import/R3-S7] a 404 on a retry gives the h1 focus also when the press left it on <body>', async () => {
+    let answer: () => Answer = () => problem(500)
+    backend(() => answer())
+    open()
+    await screen.findByRole('alert')
+
+    const again = held()
+    answer = () => again.promise
+    fireEvent.click(retryButton())
+    // As in Safari, which does not focus a clicked button.
+    retryButton().blur()
+    expect(document.activeElement).toBe(document.body)
+    await act(async () => again.resolve(problem(404, 'NOT_FOUND')))
+    expect(screen.getByText(en.imports.viewer.notAvailable)).toBeTruthy()
+    expect(document.activeElement).toBe(heading())
+  })
+
   test.each([false, true])(
     '[web-import/R3-S8] a 404 says the file is not available and links to the list (wide %s)',
     async (wide) => {
@@ -580,6 +597,7 @@ describe('the states of the viewer', () => {
       )
       expect(screen.queryByRole('button', { name: en.ui.tryAgain })).toBeNull()
       expect(screen.queryByRole('img', { name: /Page/ })).toBeNull()
+      expect(document.activeElement).toBe(document.body)
       await act(() => vi.advanceTimersByTimeAsync(30_000))
       expect(reads()).toHaveLength(1)
     },
@@ -756,6 +774,36 @@ describe('a processing import', () => {
     expect(document.activeElement).toBe(heading())
   })
 
+  test('[web-import/R3-S11] a 404 of a poll leaves focus on <body> when no control had it', async () => {
+    setWide(true)
+    let answer: () => Answer = () => json(processing())
+    await follow(() => answer())
+    expect(document.activeElement).toBe(document.body)
+
+    answer = () => problem(404, 'NOT_FOUND')
+    await pass(3000)
+    expect(screen.getByText(en.imports.viewer.notAvailable)).toBeTruthy()
+    expect(document.activeElement).toBe(document.body)
+  })
+
+  test('[web-client/R36-S9] a view change to a gone import leaves focus on its h1', async () => {
+    let answer: () => Answer = () => json(processing())
+    await follow(() => answer())
+
+    const other = held()
+    answer = () => other.promise
+    act(() => {
+      // A key of its own, as the router's navigations have: a view change.
+      window.history.pushState({ key: 'i2' }, '', '/teacher/imports/i2')
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    })
+    await pass(0)
+    expect(document.activeElement).toBe(heading())
+    await act(async () => other.resolve(problem(404, 'NOT_FOUND')))
+    expect(screen.getByText(en.imports.viewer.notAvailable)).toBeTruthy()
+    expect(document.activeElement).toBe(heading())
+  })
+
   test('[web-import/R3-S11] nothing is read while the tab is hidden, one at once on return', async () => {
     let answer: () => Answer = () => json(processing())
     await follow(() => answer())
@@ -893,6 +941,21 @@ describe('an image that does not load', () => {
     await screen.findByText(en.imports.viewer.notAvailable)
     await waitForFocus(heading())
     expect(screen.queryByRole('button', { name: en.ui.tryAgain })).toBeNull()
+  })
+
+  test('[web-import/R3-S12] a 404 on the retry gives the h1 focus also when the press left it on <body>', async () => {
+    let answer: () => Answer = () => json(detail())
+    await failImage(() => answer())
+
+    const again = held()
+    answer = () => again.promise
+    fireEvent.click(retryButton())
+    // As in Safari, which does not focus a clicked button.
+    retryButton().blur()
+    expect(document.activeElement).toBe(document.body)
+    await act(async () => again.resolve(problem(404, 'NOT_FOUND')))
+    expect(screen.getByText(en.imports.viewer.notAvailable)).toBeTruthy()
+    expect(document.activeElement).toBe(heading())
   })
 
   test('[web-import/R3-S12] a lost session on the retry leads to the login page', async () => {
