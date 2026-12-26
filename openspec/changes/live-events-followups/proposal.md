@@ -59,6 +59,16 @@ Research angles, decided by the main agent on the engineer's delegation:
 - Content writers and coalescing: all writers are service methods with the lesson id at hand; a
   per-stream pending flag coalesces without a timer.
 
+Tests phase, decided by the main agent on the engineer's delegation:
+
+- The existing tests of design D8 change as the approved scenarios say; none loses an assertion. R6-S4
+  shares the helper of R6-S3, so it now expects `ping` too.
+- R19-S5 is in its own class, `LiveContentChangedImportApiTest`: it needs the import test base.
+- R7-S12 reads the streams after each of its two deletes, so each delete gives exactly one
+  `content-changed`.
+- R18-S1 and S2: "no other event" is read from the moment both streams are open; the first stream's
+  `presence-changed` for the second connect comes before that.
+
 ## Why
 
 A dead stream looks connected, because the page cannot see the comment heartbeat. An open live page
