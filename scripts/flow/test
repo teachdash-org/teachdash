@@ -2410,6 +2410,13 @@ rc=0" "$out"
   check "skip_specs tooling change with backend test edit needs no tests gate" 0 "$(gc_has 'FAIL tests gate' "$out")"
   check "archived folder read: skip_specs in the archived .openspec.yaml waives it" 1 "$(gc_has '^ok   skip_specs tooling change' "$out")"
   check "skip_specs tooling change with backend test edit passes the archived gate" 1 "$(gc_has 'gate-check archived: PASSED' "$out")"
+  # The branch's file list cannot be read: a failing git diff is no "no backend change".
+  mkdir -p "$work/ardiff"
+  # shellcheck disable=SC2016 # expanded by the fake git
+  printf '%s\n' '#!/usr/bin/env bash' 'case " $* " in *" diff --name-only --no-renames $AR_BASE HEAD "*) exit 128 ;; esac' "exec $(command -v git) \"\$@\"" >"$work/ardiff/git"
+  chmod +x "$work/ardiff/git"
+  out=$(AR_BASE=$(git -C "$gc" merge-base HEAD refs/remotes/origin/main) PATH="$work/ardiff:$PATH" gc_run archived)
+  check "gate-check archived: an unreadable branch diff is refused" "1 0" "$(gc_has 'FAIL the files of the branch cannot be read' "$out") $(gc_has 'gate-check archived: PASSED' "$out")"
   # H3: an archive folder of another change that ends with this change's name is not this change's archive.
   git -C "$gc" mv openspec/changes/archive/2026-12-07-chg openspec/changes/archive/2026-12-07-x-chg
   gitc -C "$gc" commit -q -m "archive of another change"

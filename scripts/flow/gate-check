@@ -789,8 +789,12 @@ if [ "$gate" = archived ]; then
     if grep -qE '^skip_specs:[[:space:]]*true[[:space:]]*$' "$yaml"; then skip_specs=1; fi
     break
   done
-  if [ -n "$merge_base" ] && git diff --name-only --no-renames "$merge_base" HEAD | grep '^backend/' >/dev/null; then
-    if [ "$skip_specs" = 1 ] && ! git diff --name-only --no-renames "$merge_base" HEAD | grep -E '^(backend/src/main/|frontend/src/)' | grep -vE '^frontend/src/.*\.test\.tsx?$' >/dev/null; then
+  if [ -z "$merge_base" ]; then
+    : # reported above
+  elif ! branch_files=$(git diff --name-only --no-renames "$merge_base" HEAD); then
+    fail "the files of the branch cannot be read, so whether it needs a tests gate is unknown"
+  elif grep '^backend/' >/dev/null <<<"$branch_files"; then
+    if [ "$skip_specs" = 1 ] && ! grep -E '^(backend/src/main/|frontend/src/)' <<<"$branch_files" | grep -vE '^frontend/src/.*\.test\.tsx?$' >/dev/null; then
       pass "skip_specs tooling change: a backend diff outside backend/src/main needs no tests gate"
     else
       tests_needed=1
