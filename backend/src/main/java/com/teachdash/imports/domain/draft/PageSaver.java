@@ -196,8 +196,10 @@ public class PageSaver {
 					? Map.of("mediaId", media.storeBytes(teacherId, crops.get(block.index())).id().toString())
 					: block.payload();
 			ItemPayloadValidator.Validated item = validated(type, payload);
+			boolean suggested = !image && "suggested".equals(block.answerSource());
 			UUID id = items
-					.create(teacherId, courseId, lessonId, part, itemType(type), null, item.json(), item.mediaRefs())
+					.createDrafted(teacherId, courseId, lessonId, part, itemType(type), null, item.json(),
+							item.mediaRefs(), suggested)
 					.id();
 			if (image) {
 				images.add(id);

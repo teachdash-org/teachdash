@@ -108,6 +108,34 @@ public class ItemService {
 			String title,
 			String payloadJson,
 			List<MediaRef> mediaRefs) {
+		return add(teacherId, courseId, lessonId, partId, type, title, payloadJson, mediaRefs, false);
+	}
+
+	/** An item of a page draft, which nobody has read yet: it says whether the model proposed its answers. */
+	@Transactional
+	public Item createDrafted(
+			UUID teacherId,
+			UUID courseId,
+			UUID lessonId,
+			UUID partId,
+			ItemType<?> type,
+			String title,
+			String payloadJson,
+			List<MediaRef> mediaRefs,
+			boolean answersSuggested) {
+		return add(teacherId, courseId, lessonId, partId, type, title, payloadJson, mediaRefs, answersSuggested);
+	}
+
+	private Item add(
+			UUID teacherId,
+			UUID courseId,
+			UUID lessonId,
+			UUID partId,
+			ItemType<?> type,
+			String title,
+			String payloadJson,
+			List<MediaRef> mediaRefs,
+			boolean answersSuggested) {
 		lockForWrite(teacherId, courseId, lessonId, partId);
 		if (items.countInPart(partId, teacherId) >= maxPerPart) {
 			throw new ApiException(HttpStatus.CONFLICT, "ITEM_LIMIT_REACHED");
@@ -117,11 +145,11 @@ public class ItemService {
 		UUID id = UUID.randomUUID();
 		Integer maxAttempts = autoChecked(type, id, payloadJson) ? DEFAULT_MAX_ATTEMPTS : null;
 		ItemRepository.Stored stored = items.insertAtEnd(id, teacherId, partId, type.code(), title, payloadJson,
-				maxAttempts, now);
+				maxAttempts, answersSuggested, now);
 		items.replaceMedia(id, mediaIds(mediaRefs));
 		events.publishEvent(new LessonContentChanged(lessonId));
-		return new Item(id, type.code(), stored.title(), stored.payload(), false, null, maxAttempts, stored.position(),
-				1, now, now);
+		return new Item(id, type.code(), stored.title(), stored.payload(), false, null, maxAttempts, answersSuggested,
+				stored.position(), 1, now, now);
 	}
 
 	@Transactional
@@ -281,6 +309,22 @@ public class ItemService {
 		Item updated = items.setHint(itemId, partId, teacherId, hint, now).orElseThrow(ApiException::notFound);
 		events.publishEvent(new LessonContentChanged(lessonId));
 		log.info("Item hint {}: teacher={} item={}", hint == null ? "cleared" : "set", teacherId, itemId);
+		return updated;
+	}
+
+	/** The teacher confirms the proposed answers. Nothing a student sees changes, so no live event is sent. */
+	@Transactional
+	public Item clearAnswersSuggested(
+			UUID teacherId,
+			UUID courseId,
+			UUID lessonId,
+			UUID partId,
+			UUID itemId) {
+		lockForWrite(teacherId, courseId, lessonId, partId);
+		Instant now = clock.instant().truncatedTo(ChronoUnit.MILLIS);
+		Item updated = items.clearAnswersSuggested(itemId, partId, teacherId, now)
+				.orElseThrow(ApiException::notFound);
+		log.info("Item suggested answers confirmed: teacher={} item={}", teacherId, itemId);
 		return updated;
 	}
 
