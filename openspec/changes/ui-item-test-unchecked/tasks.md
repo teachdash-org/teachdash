@@ -21,9 +21,9 @@ Frontend only: no "Failing tests" section and no test review. Each group lands i
 
 ## 3. e2e specs, final shots, live check
 
-- [ ] 3.1 Write `frontend/e2e/itemTestUnchecked.spec.ts` (not run here), against the real backend: web-item-test/R7-S11, R7-S13 (its browser run), R7-S14 (the results page), R8-S2, R8-S3, R8-S4; R8-S3 on `phone-chrome` and `phone-safari`. Run `scripts/frontend-files` on it and `scripts/check-scenario-coverage.sh`.
-- [ ] 3.2 Take the final shots of design.md "Shot list" (1280x800).
-- [ ] 3.3 Write the live-check content of design.md "Live-check items" for the PR; check again whether #1261 is merged and, if it is, report it to the main agent.
+- [x] 3.1 Write `frontend/e2e/itemTestUnchecked.spec.ts` (not run here), against the real backend: web-item-test/R7-S11, R7-S13 (its browser run), R7-S14 (the results page), R8-S2, R8-S3, R8-S4; R8-S3 on `phone-chrome` and `phone-safari`. Run `scripts/frontend-files` on it and `scripts/check-scenario-coverage.sh`.
+- [x] 3.2 Take the final shots of design.md "Shot list" (1280x800).
+- [x] 3.3 Write the live-check content of design.md "Live-check items" for the PR; check again whether #1261 is merged and, if it is, report it to the main agent.
 
 ## Workflow follow-up
 
