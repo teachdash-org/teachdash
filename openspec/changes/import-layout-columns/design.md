@@ -6,7 +6,7 @@
 
 ## Goals / Non-Goals
 
-**Goals:** the order of R20 computed from the rectangles; one image for a block with a continuation, for the call and for the fallback; no text dropped unless it is on a kept block.
+**Goals:** the order of R20 computed from the rectangles; one image for a block with a continuation, for the call and for the fallback; no block dropped unless its text is on a kept block. Text that only an ignored too big continuation holds can still be lost (Risks).
 
 **Non-Goals:** reading the page layout from the image in code; more than one continuation per block; any change of a response, a table or a job.
 
@@ -28,9 +28,9 @@ Blocks are taken largest first by the summed pixel area of their listed rectangl
 
 It is read by the same code as `rect` (numbers, side over 2, clamping, 32 px), before the page-size step. In this order:
 
-1. When `rect` is unusable or missing and `continues` is usable, the continuation serves as `rect` and the block has no continuation; nothing is counted.
+1. When `rect` is unusable or missing and `continues` is usable, the continuation serves as `rect` and the block has no continuation; nothing is counted, unless step 3 refuses it.
 2. It is set to none when it lies wholly inside the own `rect`, or when it is over 90% of the page while at least two usable blocks have a `rect` that is not.
-3. It is set to none when it covers two or more other blocks: each of a block's rectangles has more than half of its own area inside it. This is counted on the rectangles as they stand after step 2, for all continuations at once and before any block is removed, so one continuation ignored here does not change the count for another.
+3. It is set to none when it covers two or more other blocks: each of a block's rectangles has more than half of its own area inside it. This is counted on the rectangles as they stand after step 2, for all continuations at once and before any block is removed, so one continuation ignored here does not change the count for another. A continuation that serves as `rect` (step 1) is tested too: when it covers two or more other blocks it is unusable, so the block has no usable rectangle, is left out as today and is counted as an ignored continuation. It still counts as a block in the test of the others, as all are tested at once.
 
 A missing or null value is none and is not counted; an unusable one, a page-sized one and one of step 3 are counted as ignored. One inside its own `rect` is not counted. The parser returns the blocks, the count of ignored continuations and the count of blocks dropped because of a continuation; `PageAnalyser` adds both counts of the accepted answer to its "Page analysis" INFO line (numbers, no rectangle). The parser runs twice per call (the answer check and the result), so the counts come from the second run.
 
@@ -80,6 +80,7 @@ None.
 - [The text of a very long pair is smaller than in two crops] -> only above `maxSide` squared pixels or twice `maxSide` on a side; both limits follow one property.
 - [A model or provider may shrink a tall image itself, which the backend cannot see] -> stays a risk; `llmCheck` sends the continued exercise with tall parts.
 - [An ignored continuation is not shown to the teacher: its text may be in no item] -> only counted in the log, as no new field or code is allowed; listed under "Engineer must look".
+- [Text inside a too big continuation (page-sized, or over two or more other blocks) that no other block holds is in no item (R21-S13 (a): 140 of its 340 rows)] -> accepted, counted in the log. Not taken: keep it in the stacked image and let it drop nothing. That keeps the text, but contradicts the engineer's decision that a block mostly inside a continuation is dropped and the issue's "ignored and the block stays", and the extractor would get a whole column with other exercises and could mix them into this one. The engineer may choose it.
 - [A separate exercise that lies alone inside a too big continuation is dropped, and with it blocks that lie on it] -> only counted in the log; a continuation over two or more other blocks is ignored.
 - [A wide box on the left is a separator, and a taller box right of it whose centre is above its top edge is read first, though today's rows rule may read the wide one first] -> accepted: the rule "beside" covers the left side only.
 - [Overlap keeps a block that is partly inside a continuation, so text can be in two items] -> the teacher sees and deletes it; lost text cannot be seen.

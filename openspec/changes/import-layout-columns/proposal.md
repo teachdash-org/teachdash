@@ -54,13 +54,20 @@ Requirements: ADDED `content-import` R20 (column order), R21 (continued block); 
 
 It adds to D6 and D7 (F1, F7) and overrides D3, D9 and D11 where they differ; the text of D3, D9 and D11 above is already corrected.
 
-- F1: D19. A continuation that covers two or more OTHER blocks of the answer (each of their rectangles more than half of its own area inside this continuation; counted on the rectangles as listed, before any removal) is too big to be one exercise's continuation: it is unusable, ignored and counted in the log like the others (D6, D7), and all blocks stay. The issue says "an unusable one is ignored and the block stays"; this only says what is unusable. Nothing is lost by it: the blocks it covers stay. So a continuation drops at most ONE block (the case the engineer's decision is about: the model listed the continuation also as a block). That one drop is kept as the issue says, and the INFO line of the analysis also gets the number of blocks dropped because of a continuation (a number only). "Engineer must look": a separate exercise that lies alone inside a too big continuation is dropped, and only the log says so; and D19 itself.
+- F1: D19. A continuation that covers two or more OTHER blocks of the answer (each of their rectangles more than half of its own area inside this continuation; counted on the rectangles as listed, before any removal) is too big to be one exercise's continuation: it is unusable, ignored and counted in the log like the others (D6, D7), and all blocks stay. The issue says "an unusable one is ignored and the block stays"; this only says what is unusable. The blocks it covers stay, but text of the continuation that no other block holds is in no item (fix round 2, F8). So at most one block lies directly on a listed continuation (the case the engineer's decision is about: the model listed the continuation also as a block); a block that lies on the dropped one is dropped too (confirmed below). That one drop is kept as the issue says, and the INFO line of the analysis also gets the number of blocks dropped because of a continuation (a number only). "Engineer must look": a separate exercise that lies alone inside a too big continuation is dropped, and only the log says so; and D19 itself.
 - F2: comparisons use only the listed rectangles (of the kept block and of the block it absorbed); the bounding rectangle is for the image only. A case with different x is added.
 - F3: D3 includes the bottom edge (closed interval). R11-S4 (c) keeps its order P, S, so that existing test does not change; R20-S5 (c) becomes N, W; a case 1 px below the bottom is added (W, N).
 - F4: the texts of R11, R20 and R21 state the rules as decided (R11: over 50% of its own area); the archived Purpose names both parts of an image.
 - F5: R20-S2 and the new `llmCheck` page have two blocks per column in at least one band, so that a rows order differs.
 - F6: the cap of the stacked image changes (D11). The `llmCheck` page of the continued exercise gets tall parts.
-- F7: when `rect` is unusable and `continues` is usable, the continuation serves as `rect` and the block has no continuation.
+- F7: when `rect` is unusable and `continues` is usable, the continuation serves as `rect` and the block has no continuation (but see fix round 2, F9).
+- Confirmed after fix round 1: a block that lies on a rectangle absorbed by a continuation is dropped too (its text is in the stacked image) and counts in "blocks dropped because of a continuation", so R21-S7 (a) counts 2. "At most one" in D19 means: at most one block lies directly on the listed continuation. The wide left box with a taller right box stays an accepted risk.
+
+#### Fix round 2 after spec-critic-2 (main agent, on the engineer's delegation)
+
+- F4: the R21 text names both limits of the stacked image and counts absorbed rectangles. F10: cases that pin D19's threshold. F11: the confirmation above is recorded.
+- F9: D19 applies also to a `continues` that would serve as `rect`: when it covers two or more other blocks it is unusable, so the block has no usable rectangle and is left out as today, counted among the ignored continuations.
+- F8: not taken; D19 stays "ignored". Reasons: keeping a too big continuation while it drops nothing contradicts the engineer's written decision "a block mostly inside another block's continuation is dropped"; the issue's own rule for an unusable one is "ignored and the block stays"; and the extractor would get a whole column with several other exercises in one image and could mix them into this one. What remains: text inside a too big continuation that no other block holds is in no item (the same loss as D7). It is counted in the log and goes under "Engineer must look" with the option of F8 named.
 
 ### Research angles
 
@@ -74,8 +81,8 @@ A two-column textbook page comes out with its exercises mixed (5, 6, 11, 7, 8, 1
 
 - A page is read column by column; a block over the middle of the page separates what is above and below it (R20).
 - The layout answer may give a block a second rectangle, `continues`. Such a block is one call and one item; its image is the two crops stacked, also when it falls back to an image item (R21). Its pixel count is at most that of the largest single crop, its longer side at most twice it.
-- A continuation over two or more other blocks is ignored; one serves as the rectangle when `rect` is unusable.
-- Overlap removal compares both rectangles, so that no text is dropped unless it is on a kept block.
+- A continuation over two or more other blocks is ignored; else it serves as the rectangle when `rect` is unusable. Text that only an ignored too big continuation holds is in no item.
+- Overlap removal compares both rectangles, so that no block is dropped unless its text is on a kept block.
 - The layout prompt asks for `continues`; the INFO line of an analysis counts the ignored ones and the blocks dropped because of a continuation.
 - `llmCheck`: both marks of #1220 are removed, the continued page gets tall parts and a case with Russian column bands is added.
 
@@ -98,7 +105,7 @@ Engineer must look:
 
 - Existing tests change: R11-S3 (rectangles moved into the left half, same expected orders) and R11-S9 (the same 29 blocks in column order).
 - An ignored continuation is only counted in the log: its text may be in no item and the teacher does not see that.
-- D19: a continuation over two or more other blocks is ignored.
+- D19: a continuation over two or more other blocks is ignored. So is a page-sized one beside other blocks. Text inside either that no other block holds is then in no item (R21-S13 (a): 140 of its 340 rows) and only the log counts the continuation. The option not taken, for you to choose (F8): keep such a continuation in the stacked image and let it cover, drop and absorb nothing; no text is lost, but duplicates appear and the extractor gets a whole column and could mix other exercises into this one.
 - A separate exercise that lies alone inside a too big continuation is dropped, and only the log says so. Blocks that lie on the dropped one, and not on the continuation itself, are dropped with it (R21-S7 (a)), so such a continuation can drop more than one block.
 - A wide box on the left with a taller box beside it on the right, centred above its top edge, is read after that box, which today's rows rule may not do.
 
