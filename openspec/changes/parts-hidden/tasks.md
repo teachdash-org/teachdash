@@ -19,7 +19,7 @@ Tests set up a hidden part by SQL, never through the new endpoints. Race tests h
 
 ## 2. Engineer approves tests in the PR
 
-- [ ] 2.1 Engineer approves tests in the PR. HARD STOP
+- [x] 2.1 Engineer approves tests in the PR. HARD STOP
 
 ## 3. Flag and endpoints (backend)
 
