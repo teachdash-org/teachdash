@@ -28,6 +28,11 @@ public abstract class PracticeApiTest extends TeacherVocabularyApiTest {
 		return client.post(practicePath(id), fields("mode", mode, "answer", answer));
 	}
 
+	/** An answer with a {@code requestId} of any JSON type; a null one is sent as JSON null. */
+	protected static Response answerKeyed(TestClient client, Object id, String mode, String answer, Object requestId) {
+		return client.post(practicePath(id), fields("mode", mode, "answer", answer, "requestId", requestId));
+	}
+
 	/** Posts the text as it is; a null body sends none. */
 	protected static Response answerRaw(TestClient client, Object id, String json) {
 		return json == null
@@ -111,6 +116,14 @@ public abstract class PracticeApiTest extends TeacherVocabularyApiTest {
 			boolean learned,
 			boolean lastAnswerCorrect,
 			Instant lastPractisedAt) {
+	}
+
+	/** The request ids of the kept results of the entry. */
+	protected Set<UUID> keptKeys(UUID entryId) {
+		return jdbc.sql("select request_id from vocabulary_practice_results where entry_id = :id")
+				.param("id", entryId)
+				.query(UUID.class)
+				.set();
 	}
 
 	/** The stored state of the entry as a list of none or one. */
