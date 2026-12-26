@@ -21,3 +21,4 @@ Frontend only: no "Failing tests" section and no test review. One slice (the hoo
 - A comment on #1056 (`scripts/flow/issue-comment`) proposing a named server heartbeat event (design "Known limit").
 - Archive the change in the same PR; check that the new `web-live-lesson` main spec has the delta's Purpose, not a `TBD` placeholder.
 - Mark the PR ready for the final code owner review.
+- CI of the archived head: `pr-ready` started two runs at the same second and the one with the higher id was cancelled, so `gate-check archived` read the cancelled one (#1168). A rerun of it cannot pass, because the tests of `scripts/flow/test` inherit `GITHUB_RUN_ATTEMPT` 2. This note starts a first-attempt run.
