@@ -141,7 +141,8 @@ Only `items/wordBox/entry.module.css`; `ui/UnitMark` unchanged. Tokens, all exis
 - Same route, 320 px, a gap with a word of 100 letters, checked: wraps, icon by the last line, no sideways scroll.
 - Same route, real iPhone Safari: the empty gap level before and after filling.
 - Same route, student, Firefox desktop, 1280: empty, filled and marked gaps level.
-- `/teacher/courses/<c>/lessons/<l>` ("How students see it") and `.../preview`, teacher, `ru`, 1280: Cyrillic words level.
+- `/teacher/courses/<c>/lessons/<l>` ("How students see it") and `.../preview`, teacher, `ru`, 1280 and 360 px: one gap empty and one filled with a Cyrillic word, both level with the words; no sideways scroll.
+- `/student/homework/<h>`, student, `en` and `ru`, 1280 and 360 px: empty, filled and checked gaps level with the words.
 
 ### Design rules in play
 
@@ -158,14 +159,18 @@ valid for this change only; on a conflict `design-code.md` wins
 - visual-criteria.md#5. Alignment: "Is any element off by a few pixels, or is text not optically aligned with icons and controls?"
 - visual-criteria.md#6. Density: "Do empty, loading and error states keep the layout steady, with no jumps?"
 - checklist.md#Safe Areas & Layout: "Flex/grid over JS measurement for layout".
-- accessibility-wcag22.md: "**1.4.10** Reflow | Content reflows at 320 CSS pixels wide without horizontal scroll"; "**2.5.3** Label in Name".
+- accessibility-wcag22.md#Level AA (standard): "**1.4.10** Reflow | Content reflows at 320 CSS pixels wide without horizontal scroll".
+- accessibility-wcag22.md#Level A (minimum): "**2.5.3** Label in Name".
 
 ### Shot list (1280x800)
 
 1. Full, after: the student lesson page with a word-box item, one gap filled and one empty, punctuation after a gap: the changed screen.
-2. Crop, before and after: a line "word [empty] word [filled] word": the baseline and the empty gap.
-3. Crop, before and after: a checked line with a correct and a wrong gap and their icons: the marked states.
-4. Crop, before and after: the invalid empty gap beside a filled one ("Send" with one gap empty).
-5. Crop, after: a checked gap with a wrapped word: the icon position (D5).
+2. Full, after: the builder with a word-box item open and "How students see it" with one gap filled and one empty.
+3. Full, after: the lesson preview page with a word-box item, one gap filled and one empty.
+4. Crop, before and after: a line "word [empty] word [filled] word": the baseline and the empty gap.
+5. Crop, before and after: a checked line with a correct and a wrong gap and their icons: the marked states.
+6. Crop, before and after: the invalid empty gap beside a filled one ("Send" with one gap empty).
+7. Crop, after: a checked gap with a wrapped word: the icon position (D5).
+8. Crop, after: the disabled state while the send is held (the answer `PUT` route-stubbed and not answered). Both gaps are filled: an empty gap stops the send before the busy state, so a held send with an empty gap is not reachable.
 
 360 px is a live check only (`zshots.md` shoots desktop only).
