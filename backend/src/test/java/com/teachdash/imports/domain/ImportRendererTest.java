@@ -3,15 +3,32 @@ package com.teachdash.imports.domain;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBoolean;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.common.PDStream;
+import org.apache.pdfbox.pdmodel.common.function.PDFunctionType2;
+import org.apache.pdfbox.pdmodel.graphics.color.PDDeviceRGB;
+import org.apache.pdfbox.pdmodel.graphics.shading.PDShading;
+import org.apache.pdfbox.pdmodel.graphics.shading.PDShadingType2;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -20,6 +37,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import com.teachdash.imports.domain.render.ChildProcessPdfRenderer;
 import com.teachdash.imports.domain.render.RenderLimits;
+import com.teachdash.imports.domain.render.RenderRefusedException;
 import com.teachdash.imports.support.PdfFixtures;
 import com.teachdash.imports.support.Pixels;
 import com.teachdash.imports.support.RecordingRenderListener;
@@ -136,6 +154,83 @@ class ImportRendererTest {
 		assertTrue(Pixels.share(rendered.pages().get(0).image(), Pixels.WHITE) > 0.999, "page 1 is not white");
 		// and the text of page 2, which follows the stray restore, is drawn
 		assertTrue(Pixels.share(rendered.pages().get(1).image(), Pixels.DARK) > 0.002, "page 2 is blank");
+	}
+
+	@Test
+	@DisplayName("[content-import/R5-S3] A shading that the resources do not hold fails its page")
+	void aMissingShadingFailsThePage() throws IOException {
+		// given page 1 with a red shading that is there and page 2 that names a shading that is not
+		byte[] pdf = shadingAndMissingShading();
+		Path runDir = Files.createTempDirectory(temp, "run");
+		Path source = Files.write(runDir.resolve("source.pdf"), pdf);
+		RecordingRenderListener rendered = new RecordingRenderListener();
+
+		// when it is rendered
+		RenderRefusedException refused = assertThrows(RenderRefusedException.class,
+				() -> renderer.render(source, runDir, TestRenderLimits.defaults(), rendered));
+
+		// then page 1 was drawn with its shading and page 2 refused the file
+		assertEquals("PDF_UNREADABLE", refused.code());
+		assertEquals(List.of("1: 208x208"), sizes(rendered));
+		assertTrue(Pixels.share(rendered.pages().get(0).image(), Pixels.RED) > 0.95, "page 1 is not red");
+	}
+
+	@Test
+	@DisplayName("[content-import/R5-S22] A run directory with a Cyrillic name is rendered")
+	void aRunDirectoryWithACyrillicNameIsRendered() throws IOException {
+		// given a run directory whose path is not ASCII
+		Path runDir = Files.createDirectory(temp.resolve("папка-запуска"));
+		Path source = Files.write(runDir.resolve("source.pdf"), PdfFixtures.blankAndStrayRestore());
+		RecordingRenderListener rendered = new RecordingRenderListener();
+
+		// when it is rendered by the child, which gets no locale of the backend
+		renderer.render(source, runDir, TestRenderLimits.defaults(), rendered);
+
+		// then both pages are there
+		assertEquals(List.of("1: 208x208", "2: 208x208"), sizes(rendered));
+	}
+
+	private static byte[] shadingAndMissingShading() throws IOException {
+		try (PDDocument document = new PDDocument()) {
+			PDPage first = new PDPage(new PDRectangle(100, 100));
+			PDPage second = new PDPage(new PDRectangle(100, 100));
+			document.addPage(first);
+			document.addPage(second);
+			try (PDPageContentStream content = new PDPageContentStream(document, first)) {
+				content.shadingFill(redShading());
+			}
+			second.setContents(new PDStream(document,
+					new ByteArrayInputStream("/Nope sh\n".getBytes(StandardCharsets.US_ASCII))));
+			ByteArrayOutputStream out = new ByteArrayOutputStream();
+			document.save(out);
+			return out.toByteArray();
+		}
+	}
+
+	/** An axial shading over the whole page whose two ends are red. */
+	private static PDShading redShading() {
+		PDFunctionType2 red = new PDFunctionType2(new COSDictionary());
+		red.getCOSObject().setInt(COSName.FUNCTION_TYPE, 2);
+		red.getCOSObject().setInt(COSName.N, 1);
+		red.getCOSObject().setItem(COSName.DOMAIN, floats(0, 1));
+		red.getCOSObject().setItem(COSName.C0, floats(1, 0, 0));
+		red.getCOSObject().setItem(COSName.C1, floats(1, 0, 0));
+		PDShadingType2 shading = new PDShadingType2(new COSDictionary());
+		shading.setShadingType(PDShading.SHADING_TYPE2);
+		shading.setColorSpace(PDDeviceRGB.INSTANCE);
+		shading.setCoords(floats(0, 0, 100, 0));
+		shading.setFunction(red);
+		COSArray extend = new COSArray();
+		extend.add(COSBoolean.TRUE);
+		extend.add(COSBoolean.TRUE);
+		shading.setExtend(extend);
+		return shading;
+	}
+
+	private static COSArray floats(float... values) {
+		COSArray array = new COSArray();
+		array.setFloatArray(values);
+		return array;
 	}
 
 	private RecordingRenderListener render(ChildProcessPdfRenderer with, byte[] pdf, RenderLimits limits)

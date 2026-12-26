@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -14,19 +15,23 @@ import java.util.TreeMap;
 import java.util.UUID;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.function.Executable;
+import org.springframework.beans.factory.annotation.Autowired;
 
 import com.teachdash.answers.support.HeldLock;
+import com.teachdash.imports.domain.render.ImportRepairService;
 import com.teachdash.imports.support.ImportFixtures;
 import com.teachdash.imports.support.ImportRenderTestBase;
 import com.teachdash.imports.support.PdfFixtures;
 import com.teachdash.imports.support.PdfImportRows;
 import com.teachdash.imports.support.ScriptedPdfRenderer;
 import com.teachdash.imports.support.StreamGate;
+import com.teachdash.media.support.LogCapture;
 import com.teachdash.support.TestClient;
 
 import io.restassured.response.Response;
@@ -41,6 +46,9 @@ class ImportRenderRaceTest extends ImportRenderTestBase {
 	private static final long QUOTA = 10_000_000;
 
 	private static final String LOCK_IMPORT = "select id from import_files where id = ? for update";
+
+	@Autowired
+	private ImportRepairService repair;
 
 	/** What a run taken over does when it wakes. */
 	private enum Late {
@@ -360,6 +368,181 @@ class ImportRenderRaceTest extends ImportRenderTestBase {
 		}
 		claims.add(() -> assertEquals(List.of(), workDirEntries()));
 		assertAll(claims);
+	}
+
+	@Test
+	@DisplayName("[content-import/R5-S20] The start of a run waits for the row and sees a newer run")
+	void theStartOfARunWaitsForTheRow() throws Exception {
+		// given a run held while it reads the stored PDF, and a session that holds the import row as a newer run does,
+		// with its attempt and its first page
+		UUID teacher = createTeacher("a@example.com", "teacher-pass-1");
+		PdfImportRows.Row uploaded = pdfRows.processing(teacher, PdfFixtures.pages(2));
+		byte[] page = ImportFixtures.jpeg(20, 10);
+		String pageKey = pdfRows.store(page);
+		StreamGate gate = storage.holdNextOpen();
+		Future<?> job = runDueInBackground(worker);
+		boolean reading = gate.awaitReaderOf(job);
+		boolean waited;
+		try (HeldLock lock = new HeldLock(dataSource, LOCK_IMPORT, uploaded.id())) {
+			lock.execute("update import_files set render_attempt = 2 where id = ?", uploaded.id());
+			lock.execute("""
+					insert into import_pages (import_id, n, width, height, storage_key, size_bytes)
+					values (?, 1, 20, 10, ?, ?)
+					""", uploaded.id(), pageKey, (long) page.length);
+
+			// when the run goes on to take the import and the session then commits
+			gate.release();
+			waited = waitsOrEnds(lock, job);
+			lock.commit();
+		}
+		join(job);
+
+		// then it waited, rendered nothing and left the newer run's attempt and page
+		PdfImportRows.Row row = pdfRows.read(uploaded.id());
+		assertAll(
+				() -> assertTrue(reading, "the run did not read the stored PDF"),
+				() -> assertTrue(waited, "the start did not wait for the import row"),
+				() -> assertEquals(List.of(), renderer.calls()),
+				() -> assertEquals("processing", row.status()),
+				() -> assertEquals(Integer.valueOf(2), row.renderAttempt()),
+				() -> assertEquals(List.of(pageKey),
+						pdfRows.pagesOf(uploaded.id()).stream().map(PageRow::storageKey).toList()),
+				() -> assertEquals("done 1", job(uploaded)));
+	}
+
+	@Test
+	@DisplayName("[content-import/R5-S23] The finish of a run waits for the row and sees a newer run")
+	void theFinishOfARunWaitsForTheRow() throws SQLException {
+		aLateEndWaitsForTheRow(run -> {
+		});
+	}
+
+	@Test
+	@DisplayName("[content-import/R5-S23] The failure of a run waits for the row and sees a newer run")
+	void theFailureOfARunWaitsForTheRow() throws SQLException {
+		aLateEndWaitsForTheRow(run -> run.refuse("PDF_UNREADABLE"));
+	}
+
+	/**
+	 * A run that stored all its pages ends, by returning or by the given refusal, while a session holds the import row
+	 * and gives it the attempt of a newer run.
+	 */
+	private void aLateEndWaitsForTheRow(Consumer<ScriptedPdfRenderer.Run> end) throws SQLException {
+		// given a run held after its last page
+		UUID teacher = createTeacher("a@example.com", "teacher-pass-1");
+		PdfImportRows.Row uploaded = pdfRows.processing(teacher, PdfFixtures.onePage());
+		ScriptedPdfRenderer.Hold hold = renderer.newHold();
+		renderer.onEveryRun(run -> {
+			run.pages(1);
+			run.page(1);
+			hold.here();
+			end.accept(run);
+		});
+		Future<?> job = runDueInBackground(worker);
+		Executable heldRun = held(hold, job);
+		State before = state(uploaded);
+		boolean waited;
+		try (HeldLock lock = new HeldLock(dataSource, LOCK_IMPORT, uploaded.id())) {
+			lock.execute("update import_files set render_attempt = 2 where id = ?", uploaded.id());
+
+			// when the run ends and the session then commits
+			hold.release();
+			waited = waitsOrEnds(lock, job);
+			lock.commit();
+		}
+		join(job);
+
+		// then it waited and changed nothing: the newer run's import, its pages and every file are still there
+		State after = state(uploaded);
+		assertAll(
+				heldRun,
+				() -> assertTrue(waited, "the end of the run did not wait for the import row"),
+				() -> assertEquals("processing", after.row().status()),
+				() -> assertEquals(Integer.valueOf(2), after.row().renderAttempt()),
+				() -> assertEquals(before.pages(), after.pages()),
+				() -> assertEquals(before.files(), after.files()),
+				() -> assertEquals("done 1", job(uploaded)));
+	}
+
+	@Test
+	@DisplayName("[content-import/R5-S9] The repair run waits for the row and leaves an import that became ready")
+	void theRepairRunLeavesAnImportThatBecameReady() throws SQLException {
+		// given a processing import whose job failed, and a session that holds the import row as its last run does and
+		// finishes it
+		UUID teacher = createTeacher("a@example.com", "teacher-pass-1");
+		PdfImportRows.Row uploaded = pdfRows.processing(teacher, PdfFixtures.onePage(),
+				job -> job.status("failed").attempts(5), 5);
+		byte[] page = ImportFixtures.jpeg(20, 10);
+		String pageKey = pdfRows.store(page);
+		boolean waited;
+		Future<?> repairRun;
+		try (HeldLock lock = new HeldLock(dataSource, LOCK_IMPORT, uploaded.id())) {
+			finishInTheHeldSession(lock, uploaded, page, pageKey);
+
+			// when the repair run happens and the session then commits
+			repairRun = inBackground(repair::run);
+			waited = waitsOrEnds(lock, repairRun);
+			lock.commit();
+		}
+		join(repairRun);
+
+		// then it waited and the import is ready with its page and the page's bytes
+		PdfImportRows.Row row = pdfRows.read(uploaded.id());
+		assertAll(
+				() -> assertTrue(waited, "the repair run did not wait for the import row"),
+				() -> assertEquals("ready", row.status()),
+				() -> assertEquals(1, pdfRows.pagesOf(uploaded.id()).size()),
+				() -> assertTrue(storedKeys().contains(pageKey), "the page bytes are gone"));
+	}
+
+	@Test
+	@DisplayName("[content-import/R5-S17] The retention run waits for the row and counts what a finish left")
+	void theRetentionRunWaitsForTheRow() throws SQLException {
+		// given an expired processing import, and a session that holds the import row as its run does and finishes it
+		UUID teacher = createTeacher("a@example.com", "teacher-pass-1");
+		byte[] pdf = PdfFixtures.onePage();
+		PdfImportRows.Row uploaded = pdfRows.processing(teacher, pdf);
+		pdfRows.setCreatedAt(uploaded.id(), clock.instant().minus(RETENTION).minus(Duration.ofDays(1)));
+		byte[] page = ImportFixtures.jpeg(20, 10, pdf.length + 100);
+		String pageKey = pdfRows.store(page);
+		List<String> lines;
+		boolean waited;
+		try (LogCapture log = new LogCapture()) {
+			Future<?> retention;
+			try (HeldLock lock = new HeldLock(dataSource, LOCK_IMPORT, uploaded.id())) {
+				finishInTheHeldSession(lock, uploaded, page, pageKey);
+
+				// when the cleanup run happens and the session then commits
+				retention = inBackground(cleanup::run);
+				waited = waitsOrEnds(lock, retention);
+				lock.commit();
+			}
+			join(retention);
+			lines = log.infoMessages(CLEANUP_SERVICE);
+		}
+
+		// then it waited, counted the page as freed and deleted its bytes
+		assertAll(
+				() -> assertTrue(waited, "the cleanup did not wait for the import row"),
+				() -> assertFalse(rowExists(uploaded.id())),
+				() -> assertEquals(1, lines.size()),
+				() -> assertEquals(List.of(1L, 0L, 0L, (long) page.length), numbersIn(lines.get(0))),
+				// the session removed the key of the PDF and not its bytes, which the sweep takes later
+				() -> assertEquals(List.of(uploaded.storageKey()), storedKeys()));
+	}
+
+	/** The writes of a finish after one page, uncommitted in the held session. */
+	private static void finishInTheHeldSession(HeldLock lock, PdfImportRows.Row uploaded, byte[] page, String pageKey)
+			throws SQLException {
+		lock.execute("""
+				insert into import_pages (import_id, n, width, height, storage_key, size_bytes)
+				values (?, 1, 20, 10, ?, ?)
+				""", uploaded.id(), pageKey, (long) page.length);
+		lock.execute("""
+				update import_files
+				set status = 'ready', size_bytes = ?, storage_key = null, render_job_id = null, render_attempt = null
+				where id = ?
+				""", (long) page.length, uploaded.id());
 	}
 
 	private State state(PdfImportRows.Row uploaded) {

@@ -7,7 +7,9 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -19,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
 import com.teachdash.imports.support.ImportApiTest;
+import com.teachdash.imports.support.ImportFixtures;
 import com.teachdash.imports.support.PdfFixtures;
 import com.teachdash.imports.support.PdfImportRows;
 import com.teachdash.jobs.support.JobRows;
@@ -63,6 +66,36 @@ class ImportPdfUploadTest extends ImportApiTest {
 		expected.put("PNG with the marker", "201 image/png ready");
 		assertEquals(expected, answers);
 		assertEquals(List.of(204, 204, 204, 204), deletes);
+	}
+
+	@Test
+	@DisplayName("[content-import/R1-S23] An image signature with an unreadable header is never a PDF")
+	void anImageSignatureWithAnUnreadableHeaderIsNeverAPdf() {
+		// given a damaged JPEG and a cut PNG, each with %PDF- within its first bytes
+		TestClient teacher = loggedInTeacher("a@example.com");
+		byte[] marker = "%PDF-1.7\n".getBytes(StandardCharsets.US_ASCII);
+		byte[] jpeg = join(new byte[] { (byte) 0xFF, (byte) 0xD8, (byte) 0xFF }, marker);
+		byte[] png = join(ImportFixtures.pngWithoutCompleteHeader(), marker);
+		JobRows jobs = new JobRows(jdbc, clock);
+		Left before = left(jobs);
+
+		// when teacher A uploads each as a PDF
+		Response damagedJpeg = upload(teacher, "a.pdf", "application/pdf", jpeg);
+		Response cutPng = upload(teacher, "b.pdf", "application/pdf", png);
+
+		// then both are refused as an unsupported type and nothing is stored or queued
+		assertAll(
+				() -> assertEquals(415, damagedJpeg.statusCode(), damagedJpeg.asString()),
+				() -> assertEquals("UNSUPPORTED_FILE_TYPE", damagedJpeg.jsonPath().getString("code")),
+				() -> assertEquals(415, cutPng.statusCode(), cutPng.asString()),
+				() -> assertEquals("UNSUPPORTED_FILE_TYPE", cutPng.jsonPath().getString("code")),
+				() -> assertEquals(before, left(jobs)));
+	}
+
+	private static byte[] join(byte[] head, byte[] tail) {
+		byte[] joined = Arrays.copyOf(head, head.length + tail.length);
+		System.arraycopy(tail, 0, joined, head.length, tail.length);
+		return joined;
 	}
 
 	@Test

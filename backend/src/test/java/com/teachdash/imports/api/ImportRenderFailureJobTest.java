@@ -334,6 +334,90 @@ class ImportRenderFailureJobTest extends ImportRenderTestBase {
 								.toList()));
 	}
 
+	@Test
+	@DisplayName("[content-import/R5-S8] A page that cannot be saved leaves no bytes of its own")
+	void aPageThatCannotBeSavedLeavesNoBytes() {
+		// given a render that gives page 1 twice, so that the second save fails on the page's key
+		UUID teacher = createTeacher("a@example.com", "teacher-pass-1");
+		PdfImportRows.Row row = pdfRows.processing(teacher, PdfFixtures.pages(2));
+		renderer.onEveryRun(run -> {
+			run.pages(2);
+			run.page(1);
+			run.page(1);
+		});
+
+		// when the job runs once
+		worker.runDue();
+
+		// then the import waits for the next run and only the PDF and the stored page have bytes
+		List<String> expected = Stream
+				.concat(Stream.of(row.storageKey()), pdfRows.pagesOf(row.id()).stream().map(PageRow::storageKey))
+				.sorted()
+				.toList();
+		assertAll(
+				() -> assertEquals("processing queued", state(row)),
+				() -> assertEquals(1, pdfRows.pagesOf(row.id()).size()),
+				() -> assertEquals(expected, storedKeys()));
+	}
+
+	@Test
+	@DisplayName("[content-import/R5-S8] A render that ends without all its pages is not ready")
+	void aRenderThatEndsWithoutAllItsPagesIsNotReady() {
+		// given a render that reports two pages and ends after one
+		UUID teacher = createTeacher("a@example.com", "teacher-pass-1");
+		PdfImportRows.Row row = pdfRows.processing(teacher, PdfFixtures.pages(2));
+		renderer.onEveryRun(run -> {
+			run.pages(2);
+			run.page(1);
+		});
+
+		// when the job runs once
+		worker.runDue();
+
+		// then the import is still processing with its PDF, and the job will run again
+		assertAll(
+				() -> assertEquals("processing queued", state(row)),
+				() -> assertEquals(row.storageKey(), pdfRows.read(row.id()).storageKey()));
+	}
+
+	@Test
+	@DisplayName("[content-import/R5-S9] An import that the repair run cannot fail does not stop the others")
+	void oneImportThatCannotBeFailedDoesNotStopTheRepair() {
+		// given two imports whose jobs failed, and a database that refuses the first failure it is asked to write
+		UUID teacher = createTeacher("a@example.com", "teacher-pass-1");
+		List<PdfImportRows.Row> over = List.of(
+				pdfRows.processing(teacher, PdfFixtures.onePage(), job -> job.status("failed").attempts(5), 5),
+				pdfRows.processing(teacher, PdfFixtures.onePage(), job -> job.status("failed").attempts(5), 5));
+		jdbc.sql("create sequence repair_test_calls").update();
+		try {
+			jdbc.sql("""
+					create function repair_test_refuse() returns trigger language plpgsql as $$
+					begin
+					    if nextval('repair_test_calls') = 1 then
+					        raise exception 'Simulated failure of one import';
+					    end if;
+					    return new;
+					end $$
+					""").update();
+			jdbc.sql("""
+					create trigger repair_test_refuse before update on import_files
+					for each row when (new.status = 'failed') execute function repair_test_refuse()
+					""").update();
+
+			// when the repair run happens
+			repair.run();
+		}
+		finally {
+			jdbc.sql("drop trigger if exists repair_test_refuse on import_files").update();
+			jdbc.sql("drop function if exists repair_test_refuse").update();
+			jdbc.sql("drop sequence repair_test_calls").update();
+		}
+
+		// then one import is failed and the other is as it was
+		assertEquals(List.of("failed", "processing"),
+				over.stream().map(row -> pdfRows.read(row.id()).status()).sorted().toList());
+	}
+
 	/** A failed import as the API and the rows show it, with its job failed after one attempt. */
 	private void assertFailed(TestClient teacher, PdfImportRows.Row uploaded, String code, String label) {
 		JobRows.Row job = pdfRows.jobs().read(uploaded.renderJobId());

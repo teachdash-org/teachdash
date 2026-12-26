@@ -12,6 +12,7 @@ import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
@@ -294,6 +295,29 @@ class ImportRenderCleanupTest extends ImportRenderTestBase {
 				() -> assertFalse(rowExists(uploaded.id())),
 				() -> assertFalse(pagesExist(uploaded.id())),
 				() -> assertEquals(List.of(), storedKeys()));
+	}
+
+	@Test
+	@DisplayName("[content-import/R5-S16] A stored page leaves no file in the run directory")
+	void aStoredPageLeavesNoFileInTheRunDirectory() {
+		// given a two page render that looks for the file of page 1 once the page is taken
+		UUID teacher = createTeacher("a@example.com", "teacher-pass-1");
+		PdfImportRows.Row uploaded = pdfRows.processing(teacher, PdfFixtures.pages(2));
+		List<Boolean> fileLeft = new ArrayList<>();
+		renderer.onEveryRun(run -> {
+			run.pages(2);
+			run.page(1);
+			fileLeft.add(Files.exists(run.call().runDir().resolve("page-1.jpg")));
+			run.page(2);
+		});
+
+		// when the job runs
+		worker.runDue();
+
+		// then the file was gone while the run directory was still in use, and the import is ready
+		assertAll(
+				() -> assertEquals(List.of(false), fileLeft),
+				() -> assertEquals("ready", pdfRows.read(uploaded.id()).status()));
 	}
 
 	/** The real renderer, counting down the latch once the child has opened the file. */
