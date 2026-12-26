@@ -1274,3 +1274,103 @@ for (const width of [360, 320]) {
     }
   }
 }
+
+// The readable measure --------------------------------------------------------------------------
+
+// An answer of about 900 characters in several lines.
+const LONG_ANSWER = Array(5)
+  .fill(
+    'Yesterday I walked along the river with my sister and our dog, and after breakfast I studied English for an hour.\nIn the evening I watched a film and went to bed early.',
+  )
+  .join('\n')
+
+// The box's width, its computed paddings and 50ch in its own font.
+const measureOf = (box: Locator) =>
+  box.evaluate((node) => {
+    const style = getComputedStyle(node)
+    const probe = document.createElement('div')
+    probe.style.cssText = 'position:absolute;visibility:hidden'
+    probe.style.font = style.font
+    probe.style.inlineSize = '50ch'
+    document.body.append(probe)
+    const cap = probe.getBoundingClientRect().width
+    probe.remove()
+    return {
+      cap,
+      width: node.getBoundingClientRect().width,
+      start: parseFloat(style.paddingLeft),
+      end: parseFloat(style.paddingRight),
+      top: parseFloat(style.paddingTop),
+      bottom: parseFloat(style.paddingBottom),
+    }
+  })
+
+// The box is as wide as `column`, its text is 50ch wide, and on a 360 px window, where the
+// column is narrower than the cap, the end padding is the group space again.
+async function expectReadableBox(page: Page, box: Locator, column: Locator) {
+  await settle(page)
+  const space = await pxOf(page, '--space-group')
+  const wide = await measureOf(box)
+  expect((await column.boundingBox())!.width).toBeGreaterThan(
+    wide.cap + 2 * space,
+  )
+  expect(
+    Math.abs(wide.width - wide.start - wide.end - wide.cap),
+  ).toBeLessThanOrEqual(0.5)
+  expect(
+    Math.abs(wide.width - (await column.boundingBox())!.width),
+  ).toBeLessThanOrEqual(1)
+  expect([wide.start, wide.top, wide.bottom]).toEqual([space, space, space])
+
+  await page.setViewportSize({ width: 360, height: 800 })
+  await expect.poll(async () => (await measureOf(box)).end).toBe(space)
+  const narrow = await measureOf(box)
+  expect(narrow.width).toBeLessThan(narrow.cap + 2 * space)
+  await page.setViewportSize({ width: 1280, height: 800 })
+}
+
+for (const lang of ['en', 'ru'] as const) {
+  test(`[web-item-free-text/R6-S8] A long sent text keeps a readable line length in a box as wide as the column (${lang})`, async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    // given a stored answer of about 900 characters
+    const seeded = await seed(
+      page,
+      playwright,
+      baseURL,
+      [day({ maxLength: 5000 })],
+      { width: 1280 },
+    )
+    await putAnswer(page, seeded, LONG_ANSWER)
+
+    // when the student's lesson page shows the box
+    if (lang === 'ru') await chooseLanguage(page, 'ru')
+    await openLesson(page, seeded, lang)
+
+    // then the text is at most 50ch wide in a box as wide as the text area
+    await expectReadableBox(page, boxOf(sent(page, lang)), area(page, lang))
+
+    // when the teacher's results page of the lesson shows it (the login page is read in
+    // English, so the stored language is dropped first)
+    await page.context().clearCookies()
+    await page.evaluate(() => localStorage.clear())
+    await loginInUi(page, seeded.teacher, /\/teacher$/)
+    if (lang === 'ru') await chooseLanguage(page, 'ru')
+    await page.goto(
+      `/teacher/courses/${seeded.courseId}/students/${seeded.studentId}/lessons/${seeded.lessons[0].id}`,
+    )
+    const group = page.getByRole('group', {
+      name: copy(lang).items.freeText.result.sent,
+      exact: true,
+    })
+    await expect(group).toBeVisible()
+
+    // then the same holds in a box as wide as the item's section
+    const section = page.locator('main section', {
+      has: page.getByRole('heading', { level: 2, name: 'Your day' }),
+    })
+    await expectReadableBox(page, boxOf(group), section)
+  })
+}
