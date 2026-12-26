@@ -205,10 +205,11 @@ A draft SHALL offer "Also save the region as an image above this exercise", unch
 
 #### Scenario: web-import/R12-S19 A caption typed for an image that is already there
 - **GIVEN** an image item of the region in "Warm-up", in one run saved by a draft with no caption, in another by an unanswered create with the caption "A", and the form with "Warm-up" chosen
-- **WHEN** the teacher types a caption other than the stored one, presses "Save image", and then tries to leave the page
+- **WHEN** the teacher types a non-blank caption other than the stored one, presses "Save image", and then tries to leave the page
 - **THEN** only items are read, and the form, region and caption stay with focus on "Save image" and "The image is already saved in the part “Warm-up”. This caption was not added: open the item to change it." («Изображение уже сохранено в части «Warm-up». Эта подпись не добавлена: откройте элемент, чтобы изменить её.» in `ru`) and "Open the item" (new tab)
 - **AND** leaving asks with "The caption is not saved and will be lost." («Подпись не сохранена и будет потеряна.»)
-- **AND** with the stored caption typed, "A" in the second run, the save ends as in R12-S12 or, for the unanswered create, with "Image saved."
+- **AND** with the stored caption typed, "A" in the second run, or a blank one in either run, the save ends as in R12-S12 or, for the unanswered create, with "Image saved."
+- **AND** that message, and the one of R12-S7 in the form, goes with a changed region, another page's thumbnail, "Cancel", "Done" and the next "Save image"
 
 #### Scenario: web-import/R12-S20 A hint when the region has printed answers
 - **GIVEN** drafts answered, in separate runs, with `answerSource` `page`, in `en` and `ru`, with `suggested` and with null
@@ -218,7 +219,7 @@ A draft SHALL offer "Also save the region as an image above this exercise", unch
 
 #### Scenario: web-import/R12-S21 The part that held the image is gone
 - **GIVEN** a draft with the box checked whose image is created in "Warm-up", and an exercise create that answers 404 because, in separate runs, that part or its lesson was deleted
-- **WHEN** the lessons and parts are read again, and the teacher chooses another part and presses "Save"
+- **WHEN** the lessons and parts are read again, in further runs only by "Try again" after that read failed, and the teacher chooses another part and presses "Save"
 - **THEN** the status line is gone and the checkbox is back, checked
 - **AND** the save sends the read of the chosen part's items, one image create there with the same `mediaId`, no crop, and then the exercise create
 

@@ -28,7 +28,7 @@ A new `pages/useRegionImage.ts`, held by the page:
 - `crop` is `{page, rect}` with the fractions already computed: a draft takes it when it opens (kept in `RegionDraft`, from the request for the draft), the form when its save starts. `run` never needs the shown page, so a draft whose import is gone still sends the crop.
 - A read of the chosen part looks for the held `mediaId` before it counts places. Form: no create when that part holds it. Draft: no image create once `saved` has the draft's course; a found image is stored there with the part where it is.
 - The status line and "places needed 1" follow `saved[draft course]` only. A draft of another course has the unchecked checkbox and reuses `mediaId`.
-- A lesson or part found gone by the read after a 404 drops every `saved` entry in it and keeps `mediaId`; `useDraftPlace.reread()` returns the lists it read for this. The checkbox then returns checked.
+- A lesson or part found gone by the read after a 404 drops every `saved` entry in it and keeps `mediaId`. For this `useDraftPlace` takes a callback that `reread()` calls with the lists it read, also when `retry()` ("Try again" after a failed read) runs it, so every re-read after a 404 reports. The checkbox then returns checked.
 - One in-flight ref for both flows. `mounted` is checked before every call. No `AbortController`: a running call is left to end.
 - `useRegionDraft.save` calls `run` with 2 places before its create when the box is checked and the image is not saved in the course, with 1 when it is, and not at all when unchecked with nothing saved.
 
@@ -38,9 +38,9 @@ A step is never repeated because its result is stored before the next one starts
 
 ### How a save ends
 
-- Image form, created in the chosen part, or an unanswered create found there with the same caption: success as Clarification 29 with "Image saved.": region, form and caption cleared, focus on the selection.
-- Image form, an image known saved and held by the chosen part, with the same caption: the same success with the `already` text.
-- Image form, the chosen part holds the image (found or known) and the typed caption differs from the stored one (blank equals none): nothing created; form, region and caption stay; the neutral `captionNotAdded` message with "Open the item" (new tab) above the fields; focus back on "Save image" unless moved.
+- Image form, created in the chosen part, or an unanswered create found there with the same or a blank typed caption: success as Clarification 29 with "Image saved.": region, form and caption cleared, focus on the selection.
+- Image form, an image known saved and held by the chosen part, with the same or a blank typed caption: the same success with the `already` text.
+- Image form, the chosen part holds the image (found or known) and a non-blank typed caption differs from the stored one: nothing created; form, region and caption stay; the neutral `captionNotAdded` message with "Open the item" (new tab) above the fields; focus back on "Save image" unless moved.
 - Image form, an unanswered create found in another part: nothing more is sent; the `already` text with "Open the item" in the same neutral place, region and caption kept; the next press creates in the chosen part with the typed caption (Clarifications 25 and 28).
 - Draft, the image in the chosen part: "The image and the exercise are saved.". In another part: the `already` text followed by "Item saved." (both existing keys, one banner). In both, "Open the item" leads to the exercise.
 
@@ -59,7 +59,7 @@ A crop 404, and in the form a crop 409 `IMPORT_NOT_READY`, call the page's `read
 - `ui/EditorPane`: an optional prop `bannerValues?: Record<string, string>` passed to `t(errors.banner, bannerValues)`; `SaveErrors` is unchanged.
 - `useRegionLeave` also takes the caption-not-blank, image-saving and image-saved states and picks the dialog body. The caption state is true only while the form is open, so closing the mode leaves no guard for it; a running save stays guarded until it ends.
 - `api/imports.ts`: `cropRegion(importId, page, rect)`, reading `id` with `toId`.
-- `changeRegion` and the page change also clear the form's missing-region message as they do "Get draft"'s; the form's alert and neutral message go with a page change, "Done", "Cancel" and the next "Save image".
+- `changeRegion` and the page change also clear the form's missing-region message as they do "Get draft"'s; the form's alert and neutral message go with a page change, "Done", "Cancel" and the next "Save image", the neutral message also with a changed region.
 
 No new dependency, no Flyway migration. No text of `design-code.md` needs a change.
 
@@ -210,6 +210,8 @@ Desktop 1280x800, drawn pages and invented texts.
 | `image-fallback`: failure banner with both buttons (`EXTRACTION_INVALID`) | R13 layout |
 | crop `setup-buttons`, before (from #502) and after | the look of the row changes |
 | crop `image-no-types` | the only-button case |
+| crop `image-form-no-course` | lesson and part empty and disabled |
+| crop `image-fallback-alone` | the fallback button alone under the banner (`NOTHING_RECOGNISED`) |
 | crop `image-busy` | busy and disabled set |
 | crop `image-quota` | alert with the limit, focused |
 | crop `draft-needs-two` | footer banner |
