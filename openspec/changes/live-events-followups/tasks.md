@@ -20,9 +20,9 @@ file changes.
 
 ## 3. Backend: ping and 4 hours
 
-- [ ] 3.1 The hub's tick sends `ping` (D1). Verify R18, R4-S3, R6-S3 and the presence tick tests pass.
-- [ ] 3.2 `teachdash.live.max-duration=4h` in `application.properties`. Verify R2-S4, R2-S6 and R6-S6 pass.
-- [ ] 3.3 `docs/deployment.md`: `ping` in place of `:keepalive`, streams of up to 4 h 20 s. Verify by reading the section.
+- [x] 3.1 The hub's tick sends `ping` (D1). Verify R18, R4-S3, R6-S3 and the presence tick tests pass.
+- [x] 3.2 `teachdash.live.max-duration=4h` in `application.properties`. Verify R2-S4, R2-S6 and R6-S6 pass.
+- [x] 3.3 `docs/deployment.md`: `ping` in place of `:keepalive`, streams of up to 4 h 20 s. Verify by reading the section.
 
 ## 4. Backend: content-changed
 

@@ -687,7 +687,7 @@ class InProcessLiveEventHub implements LiveEventHub, SmartLifecycle {
 		}
 	}
 
-	/** Queues one presence check unless one runs; a database that hangs stalls that check only, not the keepalives. */
+	/** Queues one presence check unless one runs; a database that hangs stalls that check only, not the pings. */
 	private void startPresenceCheck() {
 		Generation current = generation;
 		AtomicBoolean guard = current.presenceChecking;
@@ -784,7 +784,7 @@ class InProcessLiveEventHub implements LiveEventHub, SmartLifecycle {
 
 	/** Checks the stream under the permit, then writes the outcome outside it, so a stalled client holds no permit. */
 	private void tick(Stream stream) {
-		if (!write(stream, SseEmitter.event().comment("keepalive"))) {
+		if (!write(stream, SseEmitter.event().name("ping").data(Map.of(), MediaType.APPLICATION_JSON))) {
 			return;
 		}
 		Decision decision;
