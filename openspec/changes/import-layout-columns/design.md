@@ -76,6 +76,11 @@ Decided for the tests by the main agent on the engineer's delegation:
 - R12-S7 also asserts that the image of the second request is the stacked one (200 by 200 pixels). With "exactly one image" alone it passes on today's code and says nothing about a continuation.
 - A scenario whose THEN holds on today's code (among R20-S5, R21-S10 and single cases of others) keeps its test as a guard. The implementer's report names it with the break that shows it can fail.
 
+Not seen by a test, so the slice review and the code gate check it by reading the code:
+
+- One permit for the whole stacked call, not one per part, and only one decoded part in memory at a time (R21-S8 cannot see either).
+- The rounding of the sides at a factor that gives no whole numbers passes neither limit, and the subsampling of a very large stacked page (R21-S3 has exact factors only).
+
 ## Migrations and dependencies
 
 None.
