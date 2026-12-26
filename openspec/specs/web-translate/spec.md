@@ -64,15 +64,12 @@ On the student lesson, live and homework pages and the teacher preview, a select
 - **GIVEN** checked items on the student page that show result rows
 - **WHEN** a word is selected in each listed value, one at a time
 - **THEN** "Translate" is shown, with that one value as `context`, for:
-  - matching: the left item, the sent match and the right match
-  - sort: the word, and a column title that the teacher gave
-  - reorder in sentence mode: each sentence of the sent and of the right order
   - picture labels in "drag" and "pick" mode: the sent label and the right label
-- **AND** no button is shown for a joined order of words or letters, an untitled column name, or a sent or right label of picture labels in "type" mode
+- **AND** no button is shown for a sent or right label of picture labels in "type" mode
 
 #### Scenario: web-translate/R1-S9 Other text offers nothing
 - **GIVEN** the student lesson page, the homework page and the preview with items of all types, one of them answered and commented, and a closed homework item
-- **WHEN** a word is selected, one at a time, in each of: a lesson or part title; the text of a button (reorder, sort, matching and word-box chips) or of a select; an input or a textarea; the item-level hint; a typed answer, an accepted answer that is not one stored string (shown inside a view or joined; the right answers of R1-S8 are offered) or a joined value; a teacher's comment, a verdict or the attempts line; a UI label; the translation column of a word list; the alt text shown for an image; the title of a closed homework item
+- **WHEN** a word is selected, one at a time, in each of: a lesson or part title; the text of a button (reorder, sort, matching and word-box chips) or of a select; an input or a textarea; the item-level hint; a typed answer, an accepted answer that is not one stored string (shown inside a view or joined; the right answers of R1-S8 and R1-S27 are offered) or a joined value; a teacher's comment, a verdict or the attempts line; a UI label; the translation column of a word list; the alt text shown for an image; the title of a closed homework item
 - **THEN** no "Translate" button is shown and no request is sent
 - **AND** the preview shows no hidden audio script to select
 
@@ -173,6 +170,15 @@ On the student lesson, live and homework pages and the teacher preview, a select
 - **WHEN** the student selects "green apples", presses "Translate", and after the translation "зелёные яблоки" presses "Add to dictionary"
 - **THEN** one `POST /api/student/courses/c1/lessons/l1/items/i1/translate` is sent with exactly `{"selection": "green apples", "context": "I like green apples."}`
 - **AND** one `POST /api/student/vocabulary` is sent with `courseId` `c1`, `lessonId` `l1`, `itemId` `i1`, `text` "green apples", `translation` "зелёные яблоки" and `context` "I like green apples."
+
+#### Scenario: web-translate/R1-S27 Right answers marked in place offer the stored strings only
+- **GIVEN** checked items on the student page that mark in place, with wrong units
+- **WHEN** a word is selected in each listed value, one at a time
+- **THEN** "Translate" is shown, with that one value as `context`, for:
+  - matching: the right match under a wrong left item
+  - sort: the right column title under a wrong word, when the teacher gave it
+  - reorder in sentence mode: each sentence of the right order
+- **AND** no button is shown for a sent value inside a button (a left item, a match, a sorted word), a joined right order of words or letters, or an untitled column name
 
 ### Requirement: R2 The panel shows the translation or a readable error and keeps the page as it was
 
