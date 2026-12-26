@@ -944,6 +944,8 @@ test('[web-content-structure/R9-S28] A mouse down on a row, on a name heading or
   browserName,
 }) => {
   await openParts(page, three)
+  // 852 px tall: the third part's name, pressed below, is under the outline head's three rows
+  await page.setViewportSize({ width: 1280, height: 852 })
   const titles = ['Vocabulary', 'Dialogues', 'Quiz']
 
   // when the mouse is pressed on a row of the second part and held
@@ -981,6 +983,7 @@ test('[web-content-structure/R9-S28] A mouse down on a row, on a name heading or
 
   // in a further run the first head is shown only by keyboard focus on its row
   await openParts(page, three)
+  await page.setViewportSize({ width: 1280, height: 852 })
   await tabTo(page, tabKey(browserName), firstRowOf(page, 'Vocabulary'))
   await expect.poll(() => shownHeads(page, titles)).toEqual(['Vocabulary'])
   const other = (await firstRowOf(page, 'Dialogues').boundingBox())!
@@ -1368,7 +1371,7 @@ test('[web-content-structure/R9-S38] At the ends of the document no row or head 
   // given the window scrolled to 0, the first part's head shown by the selection and the
   // second part's by its last action
   await openParts(page, tall, 1280, '?item=p1-i1')
-  // 1000 px tall, so that the clicked row (below the outline head's two rows of actions) is
+  // 1000 px tall, so that the clicked row (below the outline head's three rows of actions) is
   // wholly in view at scroll 0 and Playwright does not scroll the window before the click
   await page.setViewportSize({ width: 1280, height: 1000 })
   await actInPart(page, 'Dialogues')
@@ -8995,6 +8998,10 @@ test('[web-content-items/R14-S1] The first link is the first stop of the part li
   await page.keyboard.press('Tab')
   await expect(
     page.getByRole('link', { name: en.imports.entry, exact: true }),
+  ).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(
+    page.getByRole('button', { name: en.live.start.action, exact: true }),
   ).toBeFocused()
   await page.keyboard.press('Tab')
 

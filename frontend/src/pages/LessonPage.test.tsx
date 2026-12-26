@@ -5855,6 +5855,7 @@ test('[web-content-items/R21-S1] The link sits right of "Rename", is one real li
       'Preview',
       'Select',
       'Import from a file',
+      'Start live lesson',
     ])
     expect(link.parentElement).toBe(renameButton()!.parentElement)
     // and the page holds exactly one such link and no button stands in for it
@@ -5936,7 +5937,9 @@ test('[web-content-items/R21-S2] The link appears and disappears exactly where "
   await rowsOfPart('Vocabulary')
 
   // then the first row holds both labels
-  expect(headRow().textContent).toBe('RenamePreviewSelectImport from a file')
+  expect(headRow().textContent).toBe(
+    'RenamePreviewSelectImport from a fileStart live lesson',
+  )
   expect(previewLink()).toBeTruthy()
 
   // and in a sixth run the editor view (an item selected) has no link
@@ -5967,7 +5970,9 @@ test('[web-content-items/R21-S3] "Rename", then "Preview", then the skip link: o
   expect(index(select)).toBe(index(link) + 1)
   const importLink = screen.getByRole('link', { name: en.imports.entry })
   expect(index(importLink)).toBe(index(select) + 1)
-  expect(index(skipLinks()[0])).toBe(index(importLink) + 1)
+  const start = screen.getByRole('button', { name: 'Start live lesson' })
+  expect(index(start)).toBe(index(importLink) + 1)
+  expect(index(skipLinks()[0])).toBe(index(start) + 1)
   expect(
     index(within(tree()).getByRole('link', { name: 'At the market' })),
   ).toBeLessThan(index(renameButton()!))
@@ -6122,6 +6127,9 @@ test('[web-content-items/R21-S10] In Russian the head row reads «Переиме
   const select = screen.getByRole('button', { name: 'Выбрать' })
   expect(select.previousElementSibling).toBe(link)
   expect(select.nextElementSibling?.textContent).toBe('Импорт из файла')
+  expect(select.nextElementSibling?.nextElementSibling?.textContent).toBe(
+    'Начать онлайн-урок',
+  )
   expect(link.getAttribute('href')).toBe(`${lessonPath}/preview`)
 
   // and the preview page's way back reads «Назад: Приветствия»

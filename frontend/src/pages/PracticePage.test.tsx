@@ -83,6 +83,7 @@ function backend(role: string | null, practice?: Handler) {
     'student/vocabulary': () => Response.json({ items: [ENTRY], total: 1 }),
     'admin/teachers': () => Response.json({ items: [], total: 0 }),
     'teacher/courses': () => Response.json({ items: [], total: 0 }),
+    'teacher/live-sessions/current': () => new Response(null, { status: 204 }),
     [BATCH]: practice ?? (() => batch([])),
   }
   fetchMock.mockImplementation((url: string) => {

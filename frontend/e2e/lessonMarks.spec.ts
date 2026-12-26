@@ -1381,15 +1381,15 @@ test('[web-content-structure/R20-S14] The "Rename" row is kept while loading and
   await page.goto(lessonUrl)
   await expect(loading).toBeVisible()
 
-  // then there is no "Rename", and the head's two rows of actions under the h1 are kept:
+  // then there is no "Rename", and the head's three rows of actions under the h1 are kept:
   // "Loading…" starts below them
   await expect(page.getByRole('button', { name: /^Rename: / })).toHaveCount(0)
   const h1 = await boxOf(headingOf(page))
   const loadingTop = await docTop(loading)
   const rows =
     (await tokenPx(page, '--space-inline')) +
-    2 * (await tokenPx(page, '--control-height')) +
-    (await tokenPx(page, '--space-button-gap'))
+    3 * (await tokenPx(page, '--control-height')) +
+    2 * (await tokenPx(page, '--space-button-gap'))
   const block = await tokenPx(page, '--space-block')
   expect(loadingTop - (h1.y + h1.height)).toBeCloseTo(rows + block, 0)
 
@@ -1579,6 +1579,7 @@ test('[web-content-structure/R20-S24] Keyboard order with "Add lesson" and "Rena
     'Preview: Greetings',
     'Select',
     'Import from a file',
+    'Start live lesson',
     ...outline,
   ])
 
@@ -1594,6 +1595,7 @@ test('[web-content-structure/R20-S24] Keyboard order with "Add lesson" and "Rena
     'Preview: Greetings',
     'Select',
     'Import from a file',
+    'Start live lesson',
     ...outline,
   ])
 
@@ -1635,6 +1637,7 @@ test('[web-content-structure/R20-S24] Keyboard order with "Add lesson" and "Rena
     'Preview: Greetings',
     'Select',
     'Import from a file',
+    'Start live lesson',
     ...outline,
   ])
   expect(phone).not.toContain(en.lessons.add)
@@ -1683,16 +1686,18 @@ test('[web-content-structure/R20-S25] In Russian the buttons and dialogs read in
     const title = await boxOf(h1)
     const button = await boxOf(rename)
     expect(button.y, `${width}`).toBeGreaterThan(title.y + title.height)
-    // touching no other button: the head row holds two buttons, «Переименовать» and «Выбрать»,
-    // and "Preview" and "Select" stand --space-button-gap clear of it
+    // touching no other button: the head row holds three buttons, «Переименовать», «Выбрать»
+    // and «Начать онлайн-урок», and "Preview", "Select" and the start button stand
+    // --space-button-gap clear of it
     const headButtons = await rename.evaluate(
       (element) => element.parentElement!.querySelectorAll('button').length,
     )
-    expect(headButtons).toBe(2)
+    expect(headButtons).toBe(3)
     const gap = await tokenPx(page, '--space-button-gap')
     for (const other of [
       page.getByRole('link', { name: `${ru.lessonPreview.action}: ${long}` }),
       page.getByRole('button', { name: ru.homeworkSelect.start, exact: true }),
+      page.getByRole('button', { name: ru.live.start.action, exact: true }),
     ]) {
       const box = await boxOf(other)
       const clear = Math.max(

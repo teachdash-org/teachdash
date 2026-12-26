@@ -174,6 +174,7 @@ for (const [code, copy] of [
         copy.lessonPreview.action,
         copy.homeworkSelect.start,
         copy.imports.entry,
+        copy.live.start.action,
       ]
       // While the buttons cannot be shown: unseen, not focusable, no role of their own.
       const expectUnseen = async () => {

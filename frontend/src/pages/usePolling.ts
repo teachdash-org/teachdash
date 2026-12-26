@@ -2,10 +2,15 @@ import { useEffect, useRef } from 'react'
 
 const POLL_MS = 3000
 
-// While `follow` is true, calls `read` 3 s after each answer: one request at a time, none
-// while the tab is hidden, one at once when it is visible again. `read` must not reject for
-// a failure it handles itself.
-export function usePolling(follow: boolean, read: () => Promise<unknown>) {
+// While `follow` is true, calls `read` `intervalMs` after each answer: one request at a
+// time, none while the tab is hidden, one at once when it is visible again. With `now` it
+// also reads at once when it starts following and when the window gets focus. `read` must
+// not reject for a failure it handles itself.
+export function usePolling(
+  follow: boolean,
+  read: () => Promise<unknown>,
+  { intervalMs = POLL_MS, now = false } = {},
+) {
   const readRef = useRef(read)
   // A read sent by this hook that has not answered, also one of an earlier `follow`.
   const running = useRef(false)
@@ -24,7 +29,7 @@ export function usePolling(follow: boolean, read: () => Promise<unknown>) {
     function schedule() {
       clearTimeout(timer)
       if (!stopped && !document.hidden) {
-        timer = setTimeout(run, POLL_MS)
+        timer = setTimeout(run, intervalMs)
       }
     }
 
@@ -43,19 +48,26 @@ export function usePolling(follow: boolean, read: () => Promise<unknown>) {
         })
     }
 
-    function onVisibilityChange() {
+    // At once, unless the tab is hidden.
+    function readIfVisible() {
       clearTimeout(timer)
       if (!document.hidden) {
         run()
       }
     }
 
-    schedule()
-    document.addEventListener('visibilitychange', onVisibilityChange)
+    if (now) {
+      readIfVisible()
+      window.addEventListener('focus', readIfVisible)
+    } else {
+      schedule()
+    }
+    document.addEventListener('visibilitychange', readIfVisible)
     return () => {
       stopped = true
       clearTimeout(timer)
-      document.removeEventListener('visibilitychange', onVisibilityChange)
+      window.removeEventListener('focus', readIfVisible)
+      document.removeEventListener('visibilitychange', readIfVisible)
     }
-  }, [follow])
+  }, [follow, intervalMs, now])
 }

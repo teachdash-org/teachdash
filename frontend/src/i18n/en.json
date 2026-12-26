@@ -2591,6 +2591,22 @@
       "keep": "Keep it running",
       "confirm": "End live lesson",
       "confirming": "Ending…"
-    }
+    },
+    "start": {
+      "action": "Start live lesson",
+      "starting": "Starting…",
+      "cancel": "Cancel",
+      "openLesson": "Open the lesson",
+      "openLessonFor": "Open the lesson: {{name}}",
+      "opening": "Opening…",
+      "noStudents": "No students are assigned to this course yet.",
+      "loadFailed": "The students could not be loaded.",
+      "choose": "Choose at least one student.",
+      "limit": "You can choose up to 30 students.",
+      "changed": "The list of students has changed. Check your choice and start again.",
+      "active": "A live lesson is already running."
+    },
+    "toCurrent": "Go to the live lesson",
+    "banner": "A live lesson has been running since {{time}}."
   }
 }

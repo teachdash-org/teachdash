@@ -60,6 +60,8 @@ function backend(startAs: string, loginAs: string) {
       return Promise.resolve(Response.json([]))
     if (url === '/api/teacher/courses?page=0&size=100')
       return Promise.resolve(Response.json({ items: [], total: 0 }))
+    if (url === '/api/teacher/live-sessions/current')
+      return Promise.resolve(new Response(null, { status: 204 }))
     sessionEnded = true
     return Promise.resolve(problem(401, 'UNAUTHENTICATED'))
   })

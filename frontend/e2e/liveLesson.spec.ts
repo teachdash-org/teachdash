@@ -3,8 +3,10 @@ import {
   test as base,
   type APIRequestContext,
   type BrowserContext,
+  type Locator,
   type Page,
 } from '@playwright/test'
+import { ACCEPT } from '../src/api/headers'
 import en from '../src/i18n/en.json' with { type: 'json' }
 import {
   createTeacherAndLoginInUi,
@@ -20,8 +22,9 @@ import {
   type Seeded,
 } from './studentSetup'
 
-// The teacher's live page (web-live-lesson R2, R3) where the real application or a real
-// layout is needed. The rest is in LiveTeacherPage.test.tsx.
+// The teacher's live page (web-live-lesson R2, R3) and the start from the lesson page (R1)
+// where the real application or a real layout is needed. The rest is in
+// LiveTeacherPage.test.tsx and StartLiveDialog.test.tsx.
 
 const copy = {
   students: 'Students',
@@ -41,6 +44,8 @@ type LiveFixtures = {
   startLive: (seed: Seeded) => Promise<string>
   // The page of the seeded teacher, in a context of its own.
   openTeacher: (seed: Seeded) => Promise<Page>
+  // Ends the teacher's running session after the test, for a session the UI starts.
+  endCurrentAfter: (seed: Seeded) => void
 }
 
 // Fixtures, so that a session is ended and a context closed also after a failure or a
@@ -93,6 +98,30 @@ const test = base.extend<LiveFixtures>({
     })
     for (const context of contexts) await context.close()
   },
+  endCurrentAfter: async ({ playwright, baseURL }, provide) => {
+    const teachers: Seeded['teacher'][] = []
+    await provide((seed) => {
+      teachers.push(seed.teacher)
+    })
+    for (const { email, password } of teachers) {
+      // A context of its own: the test's pages may be closed or broken by now.
+      const api = await loginContext(playwright, baseURL, email, password)
+      const current = await api.get('/api/teacher/live-sessions/current', {
+        headers: { Accept: ACCEPT },
+      })
+      // 204 when the test started nothing or failed before the start.
+      if (current.status() !== 204) {
+        expect.soft(current.status(), 'reading the live lesson').toBe(200)
+        const { id } = (await current.json()) as { id: string }
+        const response = await api.post(
+          `/api/teacher/live-sessions/${id}/end`,
+          { headers: await csrfHeaders(api) },
+        )
+        expect.soft(response.status(), 'ending the live lesson').toBe(204)
+      }
+      await api.dispose()
+    }
+  },
 })
 
 // The student's browser opens its event stream, waits for the `state` and keeps the stream
@@ -112,6 +141,30 @@ async function holdStudentStream(page: Page) {
         })
       }),
   )
+}
+
+// The teacher's lesson page of the seeded lesson, from the start page the login ends on.
+async function openLessonPage(page: Page, seed: Seeded, partTitle: string) {
+  // A `goto` while the course list loads cancels the request, and WebKit reports that.
+  await expect(
+    page.getByRole('link', { name: seed.courseTitle, exact: true }),
+  ).toBeVisible()
+  await page.goto(
+    `/teacher/courses/${seed.courseId}/lessons/${seed.lessons[0].id}`,
+  )
+  await expectLessonShown(page, partTitle)
+}
+
+// The box is inside the window, after its scroll containers have brought it into view.
+async function expectInWindow(locator: Locator) {
+  await locator.scrollIntoViewIfNeeded()
+  await expect(locator).toBeVisible()
+  const window = locator.page().viewportSize()!
+  const box = (await locator.boundingBox())!
+  expect(box.x).toBeGreaterThanOrEqual(0)
+  expect(box.x + box.width).toBeLessThanOrEqual(window.width)
+  expect(box.y).toBeGreaterThanOrEqual(0)
+  expect(box.y + box.height).toBeLessThanOrEqual(window.height)
 }
 
 const panelOf = (page: Page) =>
@@ -349,4 +402,143 @@ test('[web-live-lesson/R3-S14] ending by keyboard', async ({
   await expect(dialog).toHaveCount(0)
   await expect(end).toHaveCount(0)
   await expect(heading).toBeFocused()
+})
+
+test('[web-live-lesson/R1-S30] a long name on a phone', async ({
+  page,
+  playwright,
+  baseURL,
+  openTeacher,
+}) => {
+  test.slow()
+  const studentName = 'Константинопольская'.repeat(4)
+  const seed = await seedStudent(
+    page,
+    playwright,
+    baseURL,
+    [{ ...greetings, open: false }],
+    { studentName },
+  )
+  const teacher = await openTeacher(seed)
+  await teacher.setViewportSize({ width: 360, height: 740 })
+  await openLessonPage(teacher, seed, greetings.parts[0].title)
+
+  await teacher
+    .getByRole('button', { name: en.live.start.action, exact: true })
+    .click()
+  const dialog = teacher.getByRole('dialog', { name: en.live.start.action })
+  const list = dialog
+    .getByRole('group', { name: en.courseStudents.title, exact: true })
+    .getByRole('list')
+  const row = list.getByRole('listitem').filter({ hasText: studentName })
+  const open = row.getByRole('button', {
+    name: en.live.start.openLessonFor.replace('{{name}}', studentName),
+    exact: true,
+  })
+  // The list has arrived.
+  await expect(open).toBeVisible()
+
+  await expectNoSideScroll(teacher, 'the start dialog at 360')
+  for (const [locator, what] of [
+    [dialog, 'the dialog'],
+    [list, 'the list of students'],
+  ] as const) {
+    const widths = await locator.evaluate((el) => ({
+      scroll: el.scrollWidth,
+      client: el.clientWidth,
+    }))
+    expect(widths.scroll, `${what}: scrollWidth`).toBeLessThanOrEqual(
+      widths.client,
+    )
+  }
+
+  const name = row.getByText(studentName, { exact: true })
+  await expectInWindow(name)
+  // One rectangle for each line of the text.
+  const lines = await name.evaluate((el) => {
+    const range = document.createRange()
+    range.selectNodeContents(el)
+    return new Set(
+      [...range.getClientRects()].map((rect) => Math.round(rect.top)),
+    ).size
+  })
+  expect(lines, 'the lines of the name').toBeGreaterThan(1)
+
+  await expectInWindow(
+    row.getByText(en.lessonAccess.state.closed, { exact: true }),
+  )
+  await expectInWindow(open)
+  for (const label of [en.live.start.cancel, en.live.start.action]) {
+    await expectInWindow(
+      dialog.getByRole('button', { name: label, exact: true }),
+    )
+  }
+})
+
+test('[web-live-lesson/R1-S31] starting by keyboard on the real application', async ({
+  page,
+  playwright,
+  baseURL,
+  openTeacher,
+  endCurrentAfter,
+}) => {
+  test.slow()
+  const seed = await seedStudent(page, playwright, baseURL, [greetings])
+  endCurrentAfter(seed)
+  const teacher = await openTeacher(seed)
+  await openLessonPage(teacher, seed, greetings.parts[0].title)
+
+  const start = teacher.getByRole('button', {
+    name: en.live.start.action,
+    exact: true,
+  })
+  const dialog = teacher.getByRole('dialog', { name: en.live.start.action })
+  const cancel = dialog.getByRole('button', {
+    name: en.live.start.cancel,
+    exact: true,
+  })
+  await start.focus()
+  await expect(start).toBeFocused()
+  await teacher.keyboard.press('Enter')
+  await expect(dialog).toBeVisible()
+  await expect(cancel).toBeFocused()
+  await teacher.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(start).toBeFocused()
+
+  await teacher.keyboard.press('Enter')
+  await expect(cancel).toBeFocused()
+  // The list has arrived, with the student ticked.
+  await expect(
+    dialog.getByRole('checkbox', { name: seed.studentName, exact: true }),
+  ).toBeChecked()
+  const submit = dialog.getByRole('button', {
+    name: en.live.start.action,
+    exact: true,
+  })
+  await submit.focus()
+  await expect(submit).toBeFocused()
+  await teacher.keyboard.press('Enter')
+
+  // The lesson page has the same `h1`: the address and the count line tell the live page.
+  await expect(teacher).toHaveURL(/\/teacher\/live\/[^/]+$/)
+  const liveUrl = teacher.url()
+  const heading = teacher.getByRole('heading', { level: 1 })
+  const count = teacher.getByText(copy.count(0, 1), {
+    exact: true,
+  })
+  await expect(count).toBeVisible()
+  await expect(heading).toHaveText(greetings.title)
+
+  await teacher.goto('/teacher')
+  const banner = teacher
+    .getByRole('main')
+    .getByRole('status')
+    .filter({ hasText: en.live.banner.split('{{time}}')[0] })
+  await banner
+    .getByRole('link', { name: en.live.toCurrent, exact: true })
+    .click()
+  await expect(teacher).toHaveURL(liveUrl)
+  await expect(count).toBeVisible()
+  await expect(heading).toHaveText(greetings.title)
 })

@@ -121,6 +121,7 @@ function backend(
     'student/courses': () => Response.json([]),
     'admin/teachers': () => Response.json({ items: [], total: 0 }),
     'teacher/courses': () => Response.json({ items: [], total: 0 }),
+    'teacher/live-sessions/current': () => new Response(null, { status: 204 }),
     ...routes,
   }
   fetchMock.mockImplementation((url: string, init?: RequestInit) => {

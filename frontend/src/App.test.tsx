@@ -238,6 +238,7 @@ test('[web-client/R31-S4] A startup retry stays outside its alert and repeats th
     .mockResolvedValueOnce(problem(500, 'INTERNAL_ERROR'))
     .mockResolvedValueOnce(userResponse('TEACHER'))
     .mockResolvedValueOnce(Response.json({ items: [], total: 0 }))
+    .mockResolvedValueOnce(new Response(null, { status: 204 }))
 
   // when
   open('/teacher')
@@ -251,10 +252,10 @@ test('[web-client/R31-S4] A startup retry stays outside its alert and repeats th
   expect(
     await screen.findByRole('heading', { name: en.rail.courses }),
   ).toBeTruthy()
-  // the check, then the Courses page's list
+  // the check, then the Courses page's list and its live-session read
   expect(await screen.findByText(en.courses.empty)).toBeTruthy()
   expect(screen.queryByRole('alert')).toBeNull()
-  expect(fetchMock).toHaveBeenCalledTimes(3)
+  expect(fetchMock).toHaveBeenCalledTimes(4)
 })
 
 test('[web-auth/R2-S7] Failure to load the user is not a logout', async () => {

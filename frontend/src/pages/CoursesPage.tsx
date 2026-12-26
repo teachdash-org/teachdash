@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { errorMessage } from '../api/client'
 import { listCourses, type Course } from '../api/courses'
+import { getCurrentLiveSession, type LiveSession } from '../api/liveSessions'
 import { useAuth } from '../auth/AuthProvider'
 import { FrameBanner } from '../ui/AppFrame'
 import { Button } from '../ui/Button'
@@ -14,6 +15,7 @@ import {
 } from '../ui/DataTable'
 import { ErrorWithRetry } from '../ui/ErrorWithRetry'
 import { focusUnmoved } from '../ui/focusUnmoved'
+import { LiveSessionBanner } from '../ui/LiveSessionBanner'
 import { Page, PageContent } from '../ui/Page'
 import { PageHeader } from '../ui/PageHeader'
 import { StatusMessage } from '../ui/StatusMessage'
@@ -24,6 +26,11 @@ import {
   DeleteCourseDialog,
   RenameCourseDialog,
 } from './CourseDialogs'
+import { usePolling } from './usePolling'
+
+// The read of the running live lesson (web-live-lesson R15).
+const LIVE_READ_MS = 15000
+const LIVE_READ_TIMEOUT_MS = 10000
 
 type Status =
   { kind: 'created' | 'renamed' | 'deleted'; title: string } | { kind: 'gone' }
@@ -43,7 +50,7 @@ function courseNextTo(id: string, current: Course[], previous: Course[]) {
 }
 
 export function CoursesPage() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const title = t('rail.courses')
   const auth = useAuth().state
   const userId = auth.status === 'user' ? auth.user.id : undefined
@@ -88,6 +95,8 @@ export function CoursesPage() {
   const retryButton = useRef<HTMLButtonElement>(null)
   const mounted = useRef(false)
   const loadSeq = useRef(0)
+  const [live, setLive] = useState<LiveSession | null>(null)
+  const liveBanner = useRef<HTMLDivElement>(null)
 
   // Only the newest load may change the state, and none after unmount.
   // A retry keeps the error until the answer; every other load clears it at the start.
@@ -128,6 +137,30 @@ export function CoursesPage() {
       mounted.current = false
     }
   }, [load])
+
+  // A failure keeps what is shown; the client has already handled a 401 or a 403.
+  async function readLive() {
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), LIVE_READ_TIMEOUT_MS)
+    try {
+      const session = await getCurrentLiveSession(controller.signal)
+      if (!mounted.current) {
+        return
+      }
+      // The focused link goes with the banner: checked before the render that removes it.
+      if (!session && liveBanner.current?.contains(document.activeElement)) {
+        document.querySelector<HTMLElement>('main h1')?.focus()
+      }
+      setLive(session)
+    } catch {
+      // The next read tries again.
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+
+  // After the load's effect, so the list is asked for first.
+  usePolling(true, readLive, { intervalMs: LIVE_READ_MS, now: true })
 
   useEffect(() => {
     latestCourses.current = courses
@@ -212,6 +245,26 @@ export function CoursesPage() {
           </Button>
         }
       />
+      <LiveSessionBanner
+        ref={liveBanner}
+        link={
+          live
+            ? {
+                to: `/teacher/live/${encodeURIComponent(live.id)}`,
+                label: t('live.toCurrent'),
+              }
+            : undefined
+        }
+      >
+        {live
+          ? t('live.banner', {
+              time: new Intl.DateTimeFormat(i18n.language, {
+                dateStyle: 'long',
+                timeStyle: 'short',
+              }).format(new Date(live.startedAt)),
+            })
+          : undefined}
+      </LiveSessionBanner>
       <PageContent>
         <FrameBanner />
         <StatusMessage tone="success">

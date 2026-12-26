@@ -890,7 +890,8 @@ test("[web-content-structure/R9-S41] A pointer press on a keyboard-revealed head
   // "Down" last: it reorders the mocked list for good
   for (const word of ['Rename', 'Delete', 'Down']) {
     // given three parts with items at 1280 that fit the viewport, none selected
-    await page.setViewportSize({ width: 1280, height: 1200 })
+    // (on the phone projects the outline head's three rows of actions need more than 1200)
+    await page.setViewportSize({ width: 1280, height: 1256 })
     await page.goto('/teacher/courses/c1/lessons/l1')
     await expect(firstRow('Dialogues')).toBeVisible()
     await expect(anyDelete).toHaveCount(0)
