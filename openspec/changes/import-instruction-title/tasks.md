@@ -30,7 +30,7 @@ Backend scenarios only, one test per scenario, the scenario ID in the title. Con
 ## 6. Checks
 
 - [x] 6.1 Run `cd backend && ./gradlew llmCheck` once, after the last slice; put `backend/build/llm-check/table.txt` in the PR block "Proofs", name a case that got worse and say whether the passage was lost. Result on dab843404: 34 cases, all 3/3; the passage was kept
-- [x] 6.2 Run `scripts/full-build` once, before the first code gate request. Result on dab843404: green
+- [x] 6.2 Run `scripts/full-build` once, before the first code gate request. Result on dab843404: green. After the merge of `main` (c86c54c89, conflict in `PageSaver`): the tests of `com.teachdash.imports` and `*AnswersSuggested*` with `spotlessCheck`, 421 tests, green; no second full build
 
 ## Workflow follow-up
 
