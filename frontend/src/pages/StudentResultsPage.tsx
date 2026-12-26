@@ -1,10 +1,4 @@
-import {
-  useCallback,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type MouseEvent,
-} from 'react'
+import { useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   useLocation,
@@ -12,18 +6,8 @@ import {
   useOutletContext,
   useParams,
 } from 'react-router'
-import {
-  removeComment,
-  saveComment,
-  setVerdict,
-  takeBackVerdict,
-  UNCHECKED_CAP,
-  type StudentResult,
-  type UncheckedAnswer,
-} from '../api/studentResults'
+import { UNCHECKED_CAP, type UncheckedAnswer } from '../api/studentResults'
 import { useAuth } from '../auth/AuthProvider'
-import { AnswerResultItem } from '../ui/AnswerResultItem'
-import { AnswerReview } from '../ui/AnswerReview'
 import { FrameBanner } from '../ui/AppFrame'
 import { BackLink } from '../ui/BackLink'
 import { ErrorWithRetry } from '../ui/ErrorWithRetry'
@@ -36,6 +20,7 @@ import { Text } from '../ui/Text'
 import { TextLink } from '../ui/TextLink'
 import { TitleBar } from '../ui/TitleBar'
 import { ToCheckList } from '../ui/ToCheckList'
+import { AnswerList, useAnswerList } from './AnswerList'
 import { ownLinkState } from './linkState'
 import { useDraftLeaveGuard, useUnsavedDrafts } from './useDraftGuard'
 import { useStudentResults } from './useStudentResults'
@@ -96,84 +81,17 @@ function Results({
       studentName: stateText(own, 'studentName'),
     }
   })
-  // The control of the row last acted on, where it stood just before a re-read's change, and
-  // where focus was then.
-  const acted = useRef<HTMLElement>(null)
-  const held = useRef<{
-    element: HTMLElement
-    top: number
-    focused: Element | null
-  }>(null)
   // The rows with typed text that leaving would lose.
   const { drafts, unsaved, onUnsaved } = useUnsavedDrafts()
-  // The rows on the page, and those whose write found no answer.
-  const shown = useRef<string[]>([])
-  const awaited = useRef(new Set<string>())
-  // Answers removed under the teacher's hands: the alert is inserted again for each, so that
-  // it is announced again. A second count moves focus to the `h1`.
-  const [answersGone, setAnswersGone] = useState(0)
-  const [goneFocus, setGoneFocus] = useState(0)
-
-  const beforeApply = useCallback(
-    (answers?: StudentResult[]) => {
-      const element = acted.current
-      if (element?.isConnected) {
-        held.current = {
-          element,
-          top: element.getBoundingClientRect().top,
-          focused: document.activeElement,
-        }
-      }
-      if (!answers) return
-      for (const itemId of shown.current) {
-        if (answers.some((entry) => entry.itemId === itemId)) {
-          awaited.current.delete(itemId)
-          continue
-        }
-        const row = document
-          .getElementById(answerAnchor(itemId))
-          ?.closest('section')
-        const inRow = row?.contains(document.activeElement) ?? false
-        const expected = awaited.current.delete(itemId)
-        // Nothing of the teacher's is lost with any other row: it goes without a message.
-        if (!inRow && !expected && !drafts.current.has(itemId)) continue
-        setAnswersGone((count) => count + 1)
-        if (inRow || (expected && focusUnmoved(null))) {
-          setGoneFocus((count) => count + 1)
-          // The `h1` and the alert are to be in view: the acted row is not kept in place.
-          held.current = null
-        }
-      }
-    },
-    [drafts],
-  )
-  const results = useStudentResults(courseId, studentId, lessonId, beforeApply)
   const title = useRef<HTMLHeadingElement>(null)
+  const list = useAnswerList({ heading: title, drafts })
+  const results = useStudentResults(
+    courseId,
+    studentId,
+    lessonId,
+    list.beforeApply,
+  )
   const intro = useRef<HTMLDivElement>(null)
-
-  useLayoutEffect(() => {
-    if (goneFocus === 0) return
-    title.current?.focus()
-    // WebKit may leave the window where it was after that focus: bring the heading into view.
-    title.current?.scrollIntoView?.({ block: 'nearest', behavior: 'instant' })
-  }, [goneFocus])
-
-  // The acted row keeps its place in the window when the list above it changes: the window
-  // scrolls by the difference, at once. This runs after the rows' own focus moves.
-  useLayoutEffect(() => {
-    shown.current = results.results.map((entry) => entry.itemId)
-    const before = held.current
-    if (!before) return
-    held.current = null
-    if (!before.element.isConnected) return
-    const moved = before.element.getBoundingClientRect().top - before.top
-    if (moved !== 0) window.scrollBy({ top: moved, behavior: 'instant' })
-    // Focus that this read moved may now be off screen (R9-S11).
-    const active = document.activeElement
-    if (active !== before.focused && active !== document.body) {
-      active?.scrollIntoView?.({ block: 'nearest', behavior: 'instant' })
-    }
-  })
 
   // A successful retry has removed the pressed button: focus goes to the `h1`, never <body>.
   const { focus } = results
@@ -272,8 +190,8 @@ function Results({
       />
       <PageIntro ref={intro}>
         <FrameBanner />
-        {answersGone > 0 && results.page === 'ready' ? (
-          <StatusMessage key={answersGone} tone="danger">
+        {list.answersGone > 0 && results.page === 'ready' ? (
+          <StatusMessage key={list.answersGone} tone="danger">
             {t('lessonResults.review.answerGone')}
           </StatusMessage>
         ) : null}
@@ -305,65 +223,17 @@ function Results({
             retrying={results.listRetrying}
             onRetry={() => void results.retryList()}
           />
-          {results.results.length === 0 ? (
-            <Text>{t('lessonResults.empty')}</Text>
-          ) : (
-            results.results.map((entry) => (
-              <AnswerResultItem
-                key={entry.itemId}
-                itemId={entry.itemId}
-                type={entry.item.type}
-                title={entry.item.title}
-                payload={entry.item.payload}
-                result={entry.result}
-                answer={entry.answer}
-                marks={entry.marks}
-                acceptedAnswers={entry.acceptedAnswers}
-                lang={lang}
-                attempts={entry.attempts}
-                maxAttempts={entry.maxAttempts}
-                teacherOnly={entry.teacherOnly}
-              >
-                <AnswerReview
-                  itemId={entry.itemId}
-                  title={itemHeading(entry.item.type, entry.item.title, t)}
-                  verdictable={
-                    entry.result === 'unchecked' || entry.checkedAt !== null
-                  }
-                  checked={entry.checkedAt !== null}
-                  submittedAt={entry.submittedAt}
-                  comment={entry.comment}
-                  commentedAt={entry.commentedAt}
-                  previous={entry.previous}
-                  onSaveComment={(text) =>
-                    saveComment(courseId, studentId, lessonId, entry.itemId, {
-                      text,
-                      submittedAt: entry.submittedAt,
-                    })
-                  }
-                  onRemoveComment={() =>
-                    removeComment(courseId, studentId, lessonId, entry.itemId)
-                  }
-                  onUnsaved={onUnsaved}
-                  onMark={(result) =>
-                    setVerdict(courseId, studentId, lessonId, entry.itemId, {
-                      result,
-                      submittedAt: entry.submittedAt,
-                    })
-                  }
-                  onTakeBack={() =>
-                    takeBackVerdict(courseId, studentId, lessonId, entry.itemId)
-                  }
-                  answers={results.results}
-                  reread={results.reread}
-                  onAct={(anchor) => {
-                    acted.current = anchor
-                  }}
-                  expectGone={() => awaited.current.add(entry.itemId)}
-                />
-              </AnswerResultItem>
-            ))
-          )}
+          <AnswerList
+            list={list}
+            answers={results.results}
+            reread={results.reread}
+            courseId={courseId}
+            studentId={studentId}
+            lessonId={lessonId}
+            lang={lang}
+            empty={<Text>{t('lessonResults.empty')}</Text>}
+            onUnsaved={onUnsaved}
+          />
         </>
       ) : null}
       {dialog}

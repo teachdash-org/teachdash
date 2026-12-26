@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next'
 import { ApiError } from '../api/client'
 import { getLiveState, putLiveState, type LiveState } from '../api/liveSessions'
 import { focusUnmoved } from '../ui/focusUnmoved'
+import { itemPlaces } from './itemPlaces'
 import type { PreviewPart } from './useLessonPreview'
 
 // A write or a re-read that is not answered is given up, as the page reads are.
@@ -192,15 +193,11 @@ export function useLiveFollow({
   function itemRow(parts: PreviewPart[], partId: string, itemId: string) {
     const key: Key = `focus:${itemId}`
     const entry = parts.find((each) => each.part.id === partId)
-    // Numbered among the items the students see.
-    const items =
-      entry?.items.status === 'ready'
-        ? entry.items.items.filter((each) => !each.teacherOnly)
-        : []
-    const index = items.findIndex((each) => each.id === itemId)
+    const items = entry?.items.status === 'ready' ? entry.items.items : []
+    const number = itemPlaces(items).get(itemId)
     const item =
-      items[index]?.title ||
-      `${entry?.part.title}, ${t('live.follow.itemNumber', { number: index + 1 })}`
+      items.find((each) => each.id === itemId)?.title ||
+      `${entry?.part.title}, ${t('live.follow.itemNumber', { number })}`
     const focused = shown?.itemId === itemId
     return {
       kind: 'item' as const,

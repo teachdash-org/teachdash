@@ -2778,6 +2778,22 @@
       "sent": "Students were brought to: {{place}}",
       "changed": "That part or item has changed. Reload the page.",
       "failed": "The change could not be sent. Try again."
+    },
+    "answers": {
+      "item": "Item {{n, number}}",
+      "answeredBy": "Answered: {{answered, number}} of {{count, number}}",
+      "notLoaded": "Not loaded: {{count, number}}",
+      "answered": "Answered: {{answered, number}} of {{count, number}}",
+      "correct": "Correct",
+      "wrong": "Not correct",
+      "toCheck": "To check",
+      "open": "Answers",
+      "openFor": "Answers: {{name}}",
+      "back": "Back to students",
+      "loadFailed": "The answers could not be loaded.",
+      "announce": "{{name}} answered item {{n, number}} in “{{part}}”.",
+      "announceMany": "{{name}}: new answers: {{count, number}}.",
+      "left": "{{name}} is no longer in this live lesson."
     }
   }
 }

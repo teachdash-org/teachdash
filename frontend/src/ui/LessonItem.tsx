@@ -10,6 +10,7 @@ export function LessonItem({
   anchorId,
   current,
   groupName,
+  badge,
   extra,
   children,
 }: {
@@ -23,6 +24,8 @@ export function LessonItem({
   // Makes the block a group of this name.
   groupName?: string
   // Before the title and not part of the item's translated text.
+  badge?: ReactNode
+  // A block of the page's own about the item, after the title and not part of the item's text.
   extra?: ReactNode
   children: ReactNode
 }) {
@@ -36,12 +39,13 @@ export function LessonItem({
       className={anchorId ? `${styles.item} ${styles.anchor}` : styles.item}
       {...{ [ITEM_ATTRIBUTE]: translateItem }}
     >
-      {extra}
+      {badge}
       {title === null ? null : (
         <Translatable>
           <h3 className={styles.title}>{title}</h3>
         </Translatable>
       )}
+      {extra}
       {children}
     </div>
   )

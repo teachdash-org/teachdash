@@ -33,6 +33,8 @@ type Props = {
   anchorId?: string
   current?: boolean
   groupName?: string
+  badge?: ReactNode
+  // As `LessonItem` takes it: outside the item's boundary and its translation.
   extra?: ReactNode
 }
 
@@ -66,6 +68,7 @@ export function LessonItemView({
   anchorId,
   current,
   groupName,
+  badge,
   extra,
 }: Props) {
   const { t } = useTranslation()
@@ -81,6 +84,7 @@ export function LessonItemView({
         anchorId={anchorId}
         current={current}
         groupName={groupName}
+        badge={badge}
         extra={extra}
       >
         {entry ? (

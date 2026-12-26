@@ -55,6 +55,8 @@ Decided by the main agent's orchestrator in an unattended run.
 - **D23. When "Go to the teacher's place" makes the bar taller, a focused control that the bar left clear and now covers is scrolled clear**; not a control already partly under it, nor an item block or a heading. Reason: the taller bar must hide no focused control, and with following off the page must not otherwise move. Rejected: revealing on every appearance of the button.
 - **D24. The ring of a highlighted part heading is kept whole by moving the edge between the two fills.** Reason: it uses tokens only and leaves the stacking as it is. Rejected: `z-index`, which put the heading over the bar or an open menu.
 
+- **D25. After `ui-live-answers` (#506) was merged in (not rebased).** One function numbers items for the counters and for following (place among the part's shown items); the follow row is a slot of its own (`itemBefore`) before the item block, and #506's number and counter stay under the title (`itemExtra`); the lists of status regions in R2-S2 and R2-S3 have a fourth empty entry. Decided by the main agent on the engineer's delegation. Reason: both changes' scenarios hold with no MODIFIED requirement. Rejected: a rebase; the counter in the follow row.
+
 Rule of the coordinator: keep the edits in files that #506 also changes as small as possible (own hooks and components, generic slots).
 
 ### Research angles
@@ -89,6 +91,6 @@ None.
 
 - `frontend/src`: the two live pages, the two lesson-part renders (optional slots), the item block, new hooks and `ui` components, the live API file, `en.json`, `ru.json`.
 - The `Page` component gets optional handlers, so the student's page can keep a focused control clear of the bar.
-- Existing tests that change, THEN unchanged (D4, D19): the press loop of `[web-live-lesson/R2-S10]`, and the status-region lists of `[web-live-lesson/R2-S2]` and `[web-live-lesson/R2-S3]` (`['', '']` becomes `['', '', '']`).
+- Existing tests that change, THEN unchanged (D4, D19): the press loop of `[web-live-lesson/R2-S10]`, and the status-region lists of `[web-live-lesson/R2-S2]` and `[web-live-lesson/R2-S3]` (`['', '']` becomes `['', '', '']`, and `['', '', '', '']` with #506's answer region, D25).
 - #506 changes the same teacher page in parallel; whoever merges second rebases.
 - Uses the existing `PUT` and `GET /api/teacher/live-sessions/{id}/state` and the `state` and `state-changed` events. No dependency, no migration.

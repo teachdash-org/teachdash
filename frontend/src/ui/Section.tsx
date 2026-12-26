@@ -8,6 +8,7 @@ export function Section({
   id,
   first,
   current,
+  level = 2,
   children,
 }: {
   // A title whose teacher-written part carries `lang` is a node.
@@ -21,11 +22,20 @@ export function Section({
   first?: boolean
   // Marks the heading as the current place.
   current?: boolean
+  // The heading's level. 2 and 3 look the same; 4 is a block under a level 3 heading.
+  level?: 2 | 3 | 4
   children?: ReactNode
 }) {
+  const Heading = `h${level}` as const
+  const block =
+    level === 3
+      ? `${styles.section} ${styles.level3}`
+      : level === 4
+        ? `${styles.section} ${styles.level4}`
+        : styles.section
   return (
-    <section className={first ? styles.first : styles.section}>
-      <h2
+    <section className={first ? styles.first : block}>
+      <Heading
         ref={headingRef}
         id={id}
         tabIndex={headingRef || id ? -1 : undefined}
@@ -33,7 +43,7 @@ export function Section({
         className={id ? `${styles.heading} ${styles.anchor}` : styles.heading}
       >
         {title}
-      </h2>
+      </Heading>
       {children}
     </section>
   )

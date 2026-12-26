@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { StudentLessonView } from '../api/studentLessons'
+import { itemPlaces } from './itemPlaces'
 
 // The pause between clearing the region and saying the same text again.
 const REPEAT_MS = 100
@@ -70,12 +71,13 @@ export function useFollowTeacher({
   function targetOf(place: Place | null): Target | null {
     if (!parts || !place) return null
     for (const part of parts) {
-      const index = part.items.findIndex((item) => item.id === place.itemId)
-      if (index < 0) continue
+      const item = part.items.find((each) => each.id === place.itemId)
+      if (!item) continue
+      const number = itemPlaces(part.items).get(item.id)
       const name =
-        part.items[index].title ||
-        `${part.title}, ${t('live.follow.itemNumber', { number: index + 1 })}`
-      return { kind: 'item', id: part.items[index].id, name }
+        item.title ||
+        `${part.title}, ${t('live.follow.itemNumber', { number })}`
+      return { kind: 'item', id: item.id, name }
     }
     const part = parts.find((each) => each.id === place.partId)
     return part ? { kind: 'part', id: part.id, name: part.title } : null

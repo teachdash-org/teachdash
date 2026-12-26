@@ -14,6 +14,7 @@ export function LessonParts({
   headingRef,
   onRetryPart,
   partExtra,
+  itemBefore,
   itemExtra,
   currentPartId,
   currentItemId,
@@ -26,6 +27,8 @@ export function LessonParts({
   onRetryPart: (partId: string) => void
   // Under a part's heading, and as a sibling directly before an item's block.
   partExtra?: (partId: string) => ReactNode
+  itemBefore?: (item: Item, partId: string) => ReactNode
+  // A block of the page's own under an item's title.
   itemExtra?: (item: Item, partId: string) => ReactNode
   // The part and item to mark as current.
   currentPartId?: string | null
@@ -61,7 +64,7 @@ export function LessonParts({
         ) : (
           shown.map((item) => (
             <Fragment key={item.id}>
-              {itemExtra?.(item, part.id)}
+              {itemBefore?.(item, part.id)}
               <LessonItemView
                 itemId={item.id}
                 type={item.type}
@@ -69,6 +72,7 @@ export function LessonParts({
                 lang={lang}
                 source={{ payload: item.payload }}
                 current={item.id === currentItemId}
+                extra={itemExtra?.(item, part.id)}
               />
             </Fragment>
           ))

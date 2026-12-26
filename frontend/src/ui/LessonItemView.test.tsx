@@ -183,3 +183,39 @@ test('[web-content-items/R22-S7] A throwing item is tried again when its payload
   )
   expect(screen.getByText('Now works')).toBeTruthy()
 })
+
+test('An extra block of the page stands after the title, first when untitled, outside the item boundary', () => {
+  // given a working item and one whose View throws, each with an extra block, and one without
+  render(
+    <ItemTypesContext value={registry}>
+      {[
+        { id: 'a', type: 'theory', title: 'Hello', extra: <p>Extra a</p> },
+        { id: 'b', type: 'viewThrows', title: null, extra: <p>Extra b</p> },
+        { id: 'c', type: 'theory', title: 'Plain', extra: undefined },
+      ].map((item) => (
+        <LessonItemView
+          key={item.id}
+          itemId={item.id}
+          type={item.type}
+          title={item.title}
+          lang="en"
+          source={{ payload: { text: `Text of ${item.id}` } }}
+          extra={item.extra}
+        />
+      ))}
+    </ItemTypesContext>,
+    { onCaughtError },
+  )
+
+  // then it follows the title, comes first without one and outlives a failing View
+  const heading = screen.getByRole('heading', { name: 'Hello' })
+  expect(heading.nextElementSibling?.textContent).toBe('Extra a')
+  const failed = screen.getByText('Extra b')
+  expect(failed.previousElementSibling).toBeNull()
+  expect(failed.nextElementSibling?.textContent).toBe(
+    en.studentLesson.unsupported,
+  )
+  const plain = screen.getByRole('heading', { name: 'Plain' })
+    .parentElement as HTMLElement
+  expect(plain.textContent).toBe('PlainText of c')
+})

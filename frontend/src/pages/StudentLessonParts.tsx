@@ -105,7 +105,7 @@ export function StudentLessonParts({
           anchorId={anchorOf?.('item', item.id)}
           current={marked}
           groupName={marked ? current.name : undefined}
-          extra={itemExtra?.(item.id)}
+          badge={itemExtra?.(item.id)}
           // An entry with an `AnswerResult` is answerable: its form is the answer frame.
           frame={(entry) => (
             <AnswerFrame

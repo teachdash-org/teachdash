@@ -132,3 +132,24 @@ test('A count of a thousand or more is grouped by the Russian rules in Russian',
     await i18n.changeLanguage('en')
   }
 })
+
+test('A list of counts to show keeps the fixed order and needs only their words', () => {
+  render(
+    <ProgressCounts
+      counts={{ correct: 2, wrong: 0, unchecked: 1, unanswered: 5 }}
+      words={{
+        correct: 'Correct',
+        wrong: 'Not correct',
+        unchecked: 'To check',
+      }}
+      show={['unchecked', 'correct', 'wrong']}
+    />,
+  )
+
+  const items = screen.getAllByRole('listitem')
+  expect(items.map((item) => item.textContent)).toEqual([
+    'Correct 2',
+    'Not correct 0',
+    'To check 1',
+  ])
+})

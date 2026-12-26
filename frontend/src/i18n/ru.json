@@ -2868,6 +2868,22 @@
       "sent": "Ученики направлены: {{place}}",
       "changed": "Эта часть или задание изменились. Обновите страницу.",
       "failed": "Не удалось отправить изменение. Повторите попытку."
+    },
+    "answers": {
+      "item": "Элемент {{n, number}}",
+      "answeredBy": "Ответили: {{answered, number}} из {{count, number}}",
+      "notLoaded": "Не загружено: {{count, number}}",
+      "answered": "Отвечено: {{answered, number}} из {{count, number}}",
+      "correct": "Верно",
+      "wrong": "Неверно",
+      "toCheck": "На проверку",
+      "open": "Ответы",
+      "openFor": "Ответы: {{name}}",
+      "back": "К\u00a0списку учеников",
+      "loadFailed": "Не удалось загрузить ответы.",
+      "announce": "{{name}}: получен ответ на элемент {{n, number}} в\u00a0части «{{part}}».",
+      "announceMany": "{{name}}: новые ответы: {{count, number}}.",
+      "left": "{{name}}: ученика больше нет в\u00a0этом онлайн-уроке."
     }
   }
 }
