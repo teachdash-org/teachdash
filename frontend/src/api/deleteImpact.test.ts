@@ -28,35 +28,55 @@ function answer(body: unknown, status = 200) {
 
 function lastCall() {
   const [url, init] = fetchMock.mock.calls.at(-1) as [string, RequestInit]
-  return { url, method: init.method ?? 'GET', signal: init.signal }
+  return { url, method: init.method ?? 'GET' }
+}
+
+// Answers the next request after its caller cancels it in flight, and keeps what the signal
+// given to `fetch` says then.
+function cancelInFlight(body: unknown) {
+  const controller = new AbortController()
+  const reason = new Error('route changed')
+  const seen: { aborted?: boolean; reason?: unknown } = {}
+  fetchMock.mockImplementationOnce(async (_url: string, init: RequestInit) => {
+    controller.abort(reason)
+    seen.aborted = init.signal?.aborted
+    seen.reason = init.signal?.reason
+    return Response.json(body)
+  })
+  return {
+    signal: controller.signal,
+    expectForwarded() {
+      expect(seen.aborted).toBe(true)
+      expect(seen.reason).toBe(reason)
+    },
+  }
 }
 
 test('the lesson, part and item counts are read from their delete-impact paths with the signal', async () => {
-  const signal = new AbortController().signal
-  answer({ affectedStudents: 3 })
+  const lesson = cancelInFlight({ affectedStudents: 3 })
 
-  expect(await lessonDeleteImpact('c 1', 'l1', signal)).toBe(3)
+  expect(await lessonDeleteImpact('c 1', 'l1', lesson.signal)).toBe(3)
   expect(lastCall()).toEqual({
     url: '/api/teacher/courses/c%201/lessons/l1/delete-impact',
     method: 'GET',
-    signal,
   })
+  lesson.expectForwarded()
 
-  answer({ affectedStudents: 0 })
-  expect(await partDeleteImpact('c1', 'l1', 'p/1', signal)).toBe(0)
+  const part = cancelInFlight({ affectedStudents: 0 })
+  expect(await partDeleteImpact('c1', 'l1', 'p/1', part.signal)).toBe(0)
   expect(lastCall()).toEqual({
     url: '/api/teacher/courses/c1/lessons/l1/parts/p%2F1/delete-impact',
     method: 'GET',
-    signal,
   })
+  part.expectForwarded()
 
-  answer({ affectedStudents: 21 })
-  expect(await itemDeleteImpact('c1', 'l1', 'p1', 'i1', signal)).toBe(21)
+  const item = cancelInFlight({ affectedStudents: 21 })
+  expect(await itemDeleteImpact('c1', 'l1', 'p1', 'i1', item.signal)).toBe(21)
   expect(lastCall()).toEqual({
     url: '/api/teacher/courses/c1/lessons/l1/parts/p1/items/i1/delete-impact',
     method: 'GET',
-    signal,
   })
+  item.expectForwarded()
 })
 
 test.each([
@@ -101,14 +121,14 @@ test('an aborted read rejects with the abort, not as a failed count', async () =
 
 test('the course count is read from its delete-impact path with the signal', async () => {
   const signal = new AbortController().signal
-  answer({ affectedStudents: 5 })
+  const course = cancelInFlight({ affectedStudents: 5 })
 
-  expect(await courseDeleteImpact('c 1', signal)).toBe(5)
+  expect(await courseDeleteImpact('c 1', course.signal)).toBe(5)
   expect(lastCall()).toEqual({
     url: '/api/teacher/courses/c%201/delete-impact',
     method: 'GET',
-    signal,
   })
+  course.expectForwarded()
 
   answer({ affectedStudents: -1 })
   await expect(courseDeleteImpact('c1', signal)).rejects.toThrow(

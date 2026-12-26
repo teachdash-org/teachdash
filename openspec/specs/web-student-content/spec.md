@@ -3,7 +3,7 @@
 ## Purpose
 The student's courses and lessons in the web client: the course list on the student's Home
 page, the lesson list of one course with its result counts, and the lesson page. On the lesson
-page the student answers items (the button is "Check", or "Send" for a type the teacher checks,
+page the student answers items (the button is "Check", or "Send" for an item the teacher checks,
 and an item answered right has no button), sees the result, with the marks and the right answers
 in place in the item for the types that support it, a line when it belongs to the previous answer,
 and the teacher's verdict and comment, and starts an item or the lesson again.
@@ -271,7 +271,7 @@ All of it works in English and Russian, on desktop and phones, and by keyboard.
 
 ### Requirement: R4 The answer frame sends an answer and keeps it
 
-An item with an `AnswerResult` SHALL be a form of its controlled `View` and a submit button: "Check", or "Send" for a teacher-checked type; none after a right answer (R4-S21). In any capability, "Send"/"Sending…" of an auto-checked type mean "Check"/"Checking…", and R4-S21 wins over a button expected after a result. Stored answers fill it. It `PUT`s `answerBody(value)`, re-reading after a 200. Errors show at units (`answer[i]`, `mediaIds[i]`) or banners; `check(value, content)` may stop it.
+An item with an `AnswerResult` SHALL be a form of its controlled `View` and a submit button: "Check", or "Send" for a teacher-checked item; none after a right answer (R4-S21). In any capability, "Send"/"Sending…" of an auto-checked item mean "Check"/"Checking…", and R4-S21 wins over a button expected after a result. Stored answers fill it. It `PUT`s `answerBody(value)`, re-reading after a 200. Errors show at units (`answer[i]`, `mediaIds[i]`) or banners; `check(value, content)` may stop it.
 
 #### Scenario: web-student-content/R4-S1 An answerable item has a form with one Send button
 - **GIVEN** a lesson holding a gap-fill item (an entry with `AnswerResult`), a theory item and an unregistered item
@@ -364,7 +364,7 @@ An item with an `AnswerResult` SHALL be a form of its controlled `View` and a su
 #### Scenario: web-student-content/R4-S14 The stored answers fail to load, so the frames are held
 - **GIVEN** the lesson response succeeds and `GET .../answers` fails with a server error
 - **WHEN** the page is shown
-- **THEN** the lesson text is shown, and above the parts an alert "Your earlier answers could not be loaded." (Russian «Не удалось загрузить ваши прежние ответы.») with a secondary "Try again", and every answer frame is held: its `View` is disabled and its submit button ("Check", or "Send" for a teacher-checked type) is natively `disabled` with no `busy` label, so a press sends nothing (no pending retry keeps focus there, so design-code "States / Disabled" holds without its exception)
+- **THEN** the lesson text is shown, and above the parts an alert "Your earlier answers could not be loaded." (Russian «Не удалось загрузить ваши прежние ответы.») with a secondary "Try again", and every answer frame is held: its `View` is disabled and its submit button ("Check", or "Send" for a teacher-checked item) is natively `disabled` with no `busy` label, so a press sends nothing (no pending retry keeps focus there, so design-code "States / Disabled" holds without its exception)
 - **AND** a successful retry fills the inputs, releases the frames and, when the student has not moved focus meanwhile, moves focus to the h1; a failed retry keeps the alert, and focus is on "Try again" while the retry is pending and, on the same condition, after it
 - **AND** a retry answering 404 shows the not-available state of R3-S9, as a 404 of the answers read does on a first open, with focus on the h1 when the student has not moved focus meanwhile
 
@@ -459,7 +459,7 @@ An item with an `AnswerResult` SHALL be a form of its controlled `View` and a su
 
 ### Requirement: R5 The result view shows the marks and the right answers
 
-An answered item SHALL show its current result once as an icon and a word, the R14 earlier check aside. Gap fill, and types whose result requirement says so, mark each unit in place; other types and the teacher's page draw `AnswerResult` rows. Null or misaligned `marks`, or `itemChanged` (with a note), give neither. A result mark, unlike the error mark of R4, shows only while its unit holds the checked value with no error, and never on a partial result. An edit adds a "previous answer" line.
+An answered item SHALL show its current result once as an icon and a word, the R14 earlier check aside. Gap fill, and types that say so, mark each unit in place; other types and the teacher's page draw `AnswerResult` rows. Null or misaligned `marks`, or `itemChanged` (with a note), give neither, save unmarked rows (web-item-test R7). A result mark shows only while its unit holds the checked value with no error, and never on a partial result. An edit adds a "previous answer" line.
 
 #### Scenario: web-student-content/R5-S1 The three results are an icon and a word
 - **GIVEN** answers entries with the result `correct`, `wrong` and `unchecked` for three items of a test registry whose entries have an `AnswerResult` (a component test; gap fill never has `unchecked`)

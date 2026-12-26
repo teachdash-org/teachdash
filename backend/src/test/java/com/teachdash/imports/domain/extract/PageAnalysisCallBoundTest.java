@@ -8,7 +8,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.context.TestPropertySource;
 
+import com.teachdash.imports.support.CropFixtures;
 import com.teachdash.imports.support.PageAnalysisTestBase;
+import com.teachdash.llm.LlmImage;
 
 /** content-import R12: the bound on the calls of one page, set to 2. */
 @TestPropertySource(properties = "teachdash.import.max-calls-per-page=2")
@@ -40,5 +42,29 @@ class PageAnalysisCallBoundTest extends PageAnalysisTestBase {
 				"3 theory FAILED CALL_LIMIT"), states(result));
 		assertFailedBlocksAreEmpty(result);
 		assertEquals(3, llm.requests().size());
+	}
+
+	@Test
+	@DisplayName("[content-import/R12-S7] A continued block is one call")
+	void aContinuedBlockIsOneCall() {
+		// given two theory blocks in the left half, each continued in the right half beside it
+		Desk a = desk("a@example.com");
+		willAnswer(layout(
+				continuedBlock("0,0,0.5,0.25", "0.5,0,0.5,0.25"),
+				continuedBlock("0,0.5,0.5,0.25", "0.5,0.5,0.5,0.25")));
+		willAnswer(theory("Done."));
+		Calls calls = new Calls();
+
+		// when
+		Outcome outcome = analyse(a.teacher(), a.page(), a.course(), calls);
+
+		// then
+		PageAnalysis result = outcome.result();
+		assertEquals(List.of("0 theory EXTRACTED null", "1 theory FAILED CALL_LIMIT"), states(result));
+		assertEquals(2, llm.requests().size());
+		List<LlmImage> images = llm.requests().get(1).images();
+		assertEquals(1, images.size());
+		assertEquals("200x200", CropFixtures.picture(images.get(0).bytes()));
+		assertEquals(2, calls.count(), "callback runs");
 	}
 }

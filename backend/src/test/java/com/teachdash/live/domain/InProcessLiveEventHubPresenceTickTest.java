@@ -384,7 +384,7 @@ class InProcessLiveEventHubPresenceTickTest {
 					+ UUID.randomUUID() + "/false")).andExpect(request().asyncStarted()).andReturn();
 
 			// then its keepalives keep coming, several ticks pass, and the hung check was started once
-			awaitCount(watcher, ":keepalive", 4);
+			awaitCount(watcher, "event:ping", 4);
 			assertEquals(1, checks.get());
 
 			// and once the database answers, the guard is clear and a later tick checks again
@@ -456,8 +456,8 @@ class InProcessLiveEventHubPresenceTickTest {
 			awaitChecksCompleted(own, 1);
 
 			// and ticks go on after that (each tick starts a presence check before it writes its keepalives)
-			int keepalives = count(watcher, ":keepalive");
-			awaitCount(watcher, ":keepalive", keepalives + 3);
+			int keepalives = count(watcher, "event:ping");
+			awaitCount(watcher, "event:ping", keepalives + 3);
 
 			// then no further check starts, since the new generation's guard is still held
 			assertEquals(2, checks.get());

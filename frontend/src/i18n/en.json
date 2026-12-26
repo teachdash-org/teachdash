@@ -9,6 +9,7 @@
   },
   "errors": {
     "generic": "Something went wrong. Please try again.",
+    "timeout": "The server did not answer in time. Your change may or may not have been saved. Reload the page to check.",
     "UNAUTHENTICATED": "You are not signed in. Please sign in and try again.",
     "FORBIDDEN": "You do not have permission to do this.",
     "CSRF_INVALID": "Your session check failed. Please reload the page and try again.",
@@ -1546,9 +1547,19 @@
     "test": {
       "label": "Questions",
       "hint": "Add {{minQuestions}} to {{maxQuestions}} questions. Each has {{minOptions}} to {{maxOptions}} options: mark the correct ones. A question is up to {{textLength}} characters, an option up to {{optionLength}}.",
+      "hintUnchecked": "Add {{minQuestions}} to {{maxQuestions}} questions. Each has {{minOptions}} to {{maxOptions}} options. A question is up to {{textLength}} characters, an option up to {{optionLength}}.",
+      "unchecked": "No right answers",
+      "uncheckedDescription": "Students choose options and you check their answers. No option is marked as correct.",
+      "uncheckedDialog": {
+        "title": "Turn on “No right answers”?",
+        "body": "The correct marks and the limit of attempts are removed. Students who already answered may then see the results of their checked answers.",
+        "cancel": "Cancel",
+        "confirm": "Turn on"
+      },
       "questionHeading": "Question {{number}}",
       "questionName": "Question {{number}}, text",
       "multiple": "Several answers are correct",
+      "multipleUnchecked": "Several options can be chosen",
       "correctHeading": "Correct",
       "optionHeading": "Option",
       "optionName": "Question {{question}}, option {{number}}",
@@ -1593,6 +1604,7 @@
       },
       "result": {
         "perQuestion": "Result per question",
+        "perQuestionAnswers": "Answer per question",
         "yourAnswer": "Your answer: {{answer}}",
         "noAnswer": "No answer",
         "rightAnswer": "Right answer: {{answer}}",
@@ -2073,6 +2085,8 @@
     "gapFill": {
       "label": "Text with gaps",
       "hint": "Write each gap in square brackets and separate its accepted answers with a slash, for example: I have a [kitty/cat]. To use [ ] / or \\ as plain text, put a backslash before it.",
+      "ignorePunctuation": "Ignore punctuation",
+      "ignorePunctuationHint": "Commas, quotes, dashes and other punctuation marks in answers do not count. Hyphens and apostrophes inside a word, and signs and separators in numbers such as -5 or 0.5, still count.",
       "gapLabel": "Gap {{number}}",
       "unitErrors": {
         "TOO_LONG": "Gap {{number}}: the answer is too long: at most {{max}} characters.",
@@ -2573,6 +2587,7 @@
       "homeworkLimit": "This student already has 100 homework assignments that are not completed.",
       "itemLimit": "A homework can hold no more than 50 items.",
       "locked": "This homework can no longer be changed. Choose another one.",
+      "hidden": "The item is hidden from students. Show it, or the part it is in, to students first.",
       "other": "This item cannot be added ({{code}}).",
       "gone": "The student, the homework or an item is no longer available. Check your choice."
     },

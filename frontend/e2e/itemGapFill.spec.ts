@@ -1177,3 +1177,200 @@ test('[web-content-items/R11-S14] A stored, a disabled and a marked input keep t
   expect(Math.abs(marked.width - shown.width)).toBeLessThanOrEqual(0.5)
   expect(Math.abs(marked.left - shown.left)).toBeLessThanOrEqual(0.5)
 })
+
+// ---- "Ignore punctuation" (web-content-items R30 and R31) ----
+
+const punctuation = (page: Page, lang: Lang = 'en') =>
+  pane(page, lang).getByRole('checkbox', {
+    name: copy(lang).items.gapFill.ignorePunctuation,
+    exact: true,
+  })
+
+// Whether `locator` lies wholly clear of the sticky footer and of the phone tab bar.
+async function clearOfBars(page: Page, locator: Locator, lang: Lang) {
+  const box = (await locator.boundingBox())!
+  const bars = [(await pane(page, lang).locator('footer').boundingBox())!]
+  if (phone) {
+    bars.push(
+      (await page
+        .getByRole('navigation', { name: copy(lang).rail.label })
+        .boundingBox())!,
+    )
+  }
+  return bars.every(
+    (bar) => box.y + box.height <= bar.y + 1 || box.y >= bar.y + bar.height - 1,
+  )
+}
+
+test('[web-content-items/R30-S3] The saved flag is there after a reload', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  test.skip(phone, 'the saved flag does not depend on the width')
+  // given a saved gap-fill item without the flag
+  const lesson = await setup(page, playwright, baseURL)
+  const item = await post(page, lesson.itemsPath, {
+    type: 'gap-fill',
+    payload: { segments: gapSegments },
+  })
+  await lesson.open(`?item=${item.id}`)
+  await expect(punctuation(page)).not.toBeChecked()
+
+  const save = async () => {
+    const [response] = await Promise.all([
+      page.waitForResponse(
+        (answer) => answer.request().method() === 'PATCH' && answer.ok(),
+      ),
+      saveButton(page).click(),
+    ])
+    return response.request().postDataJSON() as {
+      payload: { segments: unknown[]; ignorePunctuation?: boolean }
+    }
+  }
+
+  // when the teacher ticks, saves and reloads
+  await punctuation(page).check()
+  const first = await save()
+  await page.reload()
+
+  // then the PATCH held the flag and the box is ticked after the reload
+  expect(first.payload.ignorePunctuation).toBe(true)
+  await expect(punctuation(page)).toBeChecked()
+
+  // and a text edit keeps it
+  await textArea(page).fill('I have a [kitty/cat/pet].')
+  const second = await save()
+  await page.reload()
+  expect(second.payload).toEqual({
+    segments: [
+      { type: 'text', text: 'I have a ' },
+      { type: 'gap', answers: ['kitty', 'cat', 'pet'] },
+      { type: 'text', text: '.' },
+    ],
+    ignorePunctuation: true,
+  })
+  await expect(punctuation(page)).toBeChecked()
+  await expect(textArea(page)).toHaveValue('I have a [kitty/cat/pet].')
+})
+
+for (const lang of ['en', 'ru'] as const) {
+  test(`[web-content-items/R31-S2] Label and hint fit at 360 CSS px (${lang})`, async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    test.skip(!phone, 'a 360 CSS px case')
+    // given a saved gap-fill item
+    const lesson = await setup(page, playwright, baseURL, lang)
+    const item = await post(page, lesson.itemsPath, {
+      type: 'gap-fill',
+      payload: { segments: gapSegments },
+    })
+    await lesson.open(`?item=${item.id}`)
+    const box = punctuation(page, lang)
+
+    // when the teacher scrolls the editor to the checkbox
+    await box.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    await settle(page)
+
+    // then the label stands beside the box and the hint wraps under it, neither clipped
+    const words = pane(page, lang).getByText(
+      copy(lang).items.gapFill.ignorePunctuation,
+      { exact: true },
+    )
+    const hintId = await box.getAttribute('aria-describedby')
+    const hint = page.locator(`[id="${hintId}"]`)
+    const boxRect = (await box.boundingBox())!
+    const wordsRect = (await words.boundingBox())!
+    const hintRect = (await hint.boundingBox())!
+    expect(wordsRect.x).toBeGreaterThan(boxRect.x + boxRect.width)
+    expect(wordsRect.y).toBeLessThan(boxRect.y + boxRect.height)
+    expect(hintRect.y).toBeGreaterThanOrEqual(
+      wordsRect.y + wordsRect.height - 1,
+    )
+    expect(
+      await hint.evaluate(
+        (el) =>
+          el.getBoundingClientRect().height /
+          parseFloat(getComputedStyle(el).lineHeight),
+      ),
+    ).toBeGreaterThan(1.5)
+    for (const element of [words, hint]) {
+      expect(
+        await element.evaluate((el) => el.scrollWidth - el.clientWidth),
+      ).toBeLessThanOrEqual(0)
+      expect(await clearOfBars(page, element, lang)).toBe(true)
+    }
+    await noSideScroll(page)
+  })
+}
+
+test('[web-content-items/R31-S3] Keyboard use of the checkbox', async ({
+  page,
+  playwright,
+  baseURL,
+}, testInfo) => {
+  // (Mobile WebKit moves no focus with Tab)
+  test.skip(testInfo.project.name === 'phone-safari', 'no Tab focus')
+  // given a saved gap-fill item with focus in the text area
+  const lesson = await setup(page, playwright, baseURL)
+  const item = await post(page, lesson.itemsPath, {
+    type: 'gap-fill',
+    payload: { segments: gapSegments },
+  })
+  await lesson.open(`?item=${item.id}`)
+  await textArea(page).focus()
+  const sent = recordRequests(page)
+
+  // when the teacher presses Tab
+  await page.keyboard.press('Tab')
+
+  // then focus is on the checkbox, named and described, its ring visible and not covered
+  const box = punctuation(page)
+  await expect(box).toBeFocused()
+  await expect(box).toHaveAccessibleDescription(
+    en.items.gapFill.ignorePunctuationHint,
+  )
+  await expect(box).toHaveCSS('outline-style', 'solid')
+  await settle(page)
+  expect(await clearOfBars(page, box, 'en')).toBe(true)
+
+  // and Space ticks it, a second Space unticks it, and no request was sent
+  await page.keyboard.press('Space')
+  await expect(box).toBeChecked()
+  await page.keyboard.press('Space')
+  await expect(box).not.toBeChecked()
+  expect(writes(sent)).toEqual([])
+})
+
+test('[web-content-items/R31-S4] The label and the box are one hit target', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  // given a saved gap-fill item
+  const lesson = await setup(page, playwright, baseURL)
+  const item = await post(page, lesson.itemsPath, {
+    type: 'gap-fill',
+    payload: { segments: gapSegments },
+  })
+  await lesson.open(`?item=${item.id}`)
+  const box = punctuation(page)
+  const words = pane(page).getByText(en.items.gapFill.ignorePunctuation, {
+    exact: true,
+  })
+  const press = () => (phone ? words.tap() : words.click())
+
+  // when the words of the label are pressed, then the checkbox toggles
+  await press()
+  await expect(box).toBeChecked()
+  await press()
+  await expect(box).not.toBeChecked()
+
+  // and the label with its box is high enough for the pointer of the run
+  const height = await box.evaluate(
+    (el) => el.closest('label')!.getBoundingClientRect().height,
+  )
+  expect(height).toBeGreaterThanOrEqual((phone ? 44 : 32) - 0.5)
+})

@@ -37,9 +37,30 @@ function answer(body: unknown) {
   fetchMock.mockResolvedValueOnce(Response.json(body))
 }
 
+// Answers the next request after its caller cancels it in flight, and keeps what the signal
+// given to `fetch` says then.
+function cancelInFlight(response: Response) {
+  const controller = new AbortController()
+  const reason = new Error('route changed')
+  const seen: { aborted?: boolean; reason?: unknown } = {}
+  fetchMock.mockImplementationOnce(async (_url: string, init: RequestInit) => {
+    controller.abort(reason)
+    seen.aborted = init.signal?.aborted
+    seen.reason = init.signal?.reason
+    return response
+  })
+  return {
+    signal: controller.signal,
+    expectForwarded() {
+      expect(seen.aborted).toBe(true)
+      expect(seen.reason).toBe(reason)
+    },
+  }
+}
+
 test('getLiveSession reads the session by its encoded id and passes the signal', async () => {
-  answer(SESSION)
-  const { signal } = new AbortController()
+  const caller = cancelInFlight(Response.json(SESSION))
+  const { signal } = caller
 
   expect(await getLiveSession('s 1', signal)).toEqual(SESSION)
 
@@ -47,7 +68,7 @@ test('getLiveSession reads the session by its encoded id and passes the signal',
   const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
   expect(url).toBe('/api/teacher/live-sessions/s%201')
   expect(init.method).toBe('GET')
-  expect(init.signal).toBe(signal)
+  caller.expectForwarded()
 })
 
 test('getLiveSession keeps the end time of an ended session', async () => {
@@ -126,8 +147,8 @@ test('startLiveSession rejects a body of another shape', async () => {
 })
 
 test('getCurrentLiveSession reads the running session and passes the signal', async () => {
-  answer(SESSION)
-  const { signal } = new AbortController()
+  const caller = cancelInFlight(Response.json(SESSION))
+  const { signal } = caller
 
   expect(await getCurrentLiveSession(signal)).toEqual(SESSION)
 
@@ -135,7 +156,7 @@ test('getCurrentLiveSession reads the running session and passes the signal', as
   const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
   expect(url).toBe('/api/teacher/live-sessions/current')
   expect(init.method).toBe('GET')
-  expect(init.signal).toBe(signal)
+  caller.expectForwarded()
 })
 
 test('getCurrentLiveSession gives null for a 204 without reading a body', async () => {
@@ -166,8 +187,8 @@ const STUDENT_SESSION = {
 }
 
 test('[web-live-lesson/R5-S4] getStudentLiveSession reads the student path and passes the signal', async () => {
-  answer(STUDENT_SESSION)
-  const { signal } = new AbortController()
+  const caller = cancelInFlight(Response.json(STUDENT_SESSION))
+  const { signal } = caller
 
   expect(await getStudentLiveSession(signal)).toStrictEqual(STUDENT_SESSION)
 
@@ -175,7 +196,7 @@ test('[web-live-lesson/R5-S4] getStudentLiveSession reads the student path and p
   const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
   expect(url).toBe('/api/student/live-session')
   expect(init.method).toBe('GET')
-  expect(init.signal).toBe(signal)
+  caller.expectForwarded()
 })
 
 test('[web-live-lesson/R5-S4] getStudentLiveSession keeps nothing about other participants', async () => {
@@ -221,8 +242,8 @@ test.each<[string, unknown]>([
 )
 
 test('[web-live-lesson/R10-S2] putLiveState sends both keys and takes the 204', async () => {
-  fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }))
-  const { signal } = new AbortController()
+  const caller = cancelInFlight(new Response(null, { status: 204 }))
+  const { signal } = caller
 
   await putLiveState('s 1', { partId: 'p1', itemId: null }, signal)
 
@@ -230,12 +251,18 @@ test('[web-live-lesson/R10-S2] putLiveState sends both keys and takes the 204', 
   expect(url).toBe('/api/teacher/live-sessions/s%201/state')
   expect(init.method).toBe('PUT')
   expect(init.body).toBe('{"partId":"p1","itemId":null}')
-  expect(init.signal).toBe(signal)
+  caller.expectForwarded()
 })
 
 test('[web-live-lesson/R10-S22] getLiveState reads both ids and passes the signal', async () => {
-  answer({ partId: 'p1', itemId: null, updatedAt: '2026-03-02T09:00:00Z' })
-  const { signal } = new AbortController()
+  const caller = cancelInFlight(
+    Response.json({
+      partId: 'p1',
+      itemId: null,
+      updatedAt: '2026-03-02T09:00:00Z',
+    }),
+  )
+  const { signal } = caller
 
   expect(await getLiveState('s1', signal)).toEqual({
     partId: 'p1',
@@ -245,7 +272,7 @@ test('[web-live-lesson/R10-S22] getLiveState reads both ids and passes the signa
   const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
   expect(url).toBe('/api/teacher/live-sessions/s1/state')
   expect(init.method).toBe('GET')
-  expect(init.signal).toBe(signal)
+  caller.expectForwarded()
 })
 
 test.each<[string, unknown]>([

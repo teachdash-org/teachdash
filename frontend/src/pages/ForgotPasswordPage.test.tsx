@@ -9,7 +9,8 @@ import { setUiLanguage } from '../i18n'
 import en from '../i18n/en.json'
 import ru from '../i18n/ru.json'
 import statusStyles from '../ui/StatusMessage.module.css'
-import { waitForFocus } from '../test-focus'
+import { dropFocus, waitForFocus } from '../test-focus'
+import { unanswered } from '../test-unanswered'
 import { emptyStatuses } from '../test-status'
 import { setWide } from '../test-viewport'
 
@@ -460,20 +461,41 @@ test('[web-auth/R9-S9] A retry after an error sends one request and shows the co
 
 test('[web-auth/R9-S10] A request that does not answer stays busy', async () => {
   // given
-  backend(() => new Promise<Response>(() => undefined))
+  backend(() => unanswered(resets()[0][1].signal))
   const { field, button } = await openForm()
   type(field, 'anna@example.com')
 
-  // when
+  // when more than 10 seconds pass, up to just before the limit
   vi.useFakeTimers()
+  button.focus()
   fireEvent.click(button)
-  await act(() => vi.advanceTimersByTimeAsync(60_000))
+  dropFocus()
+  expect(document.activeElement).not.toBe(button)
+  await act(() => vi.advanceTimersByTimeAsync(29_999))
 
   // then
   expect(button.getAttribute('aria-busy')).toBe('true')
   expect(screen.queryByRole('alert')).toBeNull()
   expect(resets()).toHaveLength(1)
   expect(resets()[0][1].signal?.aborted ?? false).toBe(false)
+
+  // when 30 seconds pass
+  await act(() => vi.advanceTimersByTimeAsync(1))
+
+  // then
+  expect(resets()[0][1].signal?.aborted).toBe(true)
+  expect(resets()).toHaveLength(1)
+  const alert = screen.getByRole('alert')
+  expect(alert.textContent).toBe(en.errors.timeout)
+  expect(
+    alert.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
+  expect(field.value).toBe('anna@example.com')
+  expect(field.disabled).toBe(false)
+  expect((button as HTMLButtonElement).disabled).toBe(false)
+  expect(document.activeElement).toBe(button)
+  await act(() => vi.advanceTimersByTimeAsync(60_000))
+  expect(resets()).toHaveLength(1)
 })
 
 test('[web-auth/R9-S11] A first load by URL moves focus nowhere; Back to it focuses the title', async () => {

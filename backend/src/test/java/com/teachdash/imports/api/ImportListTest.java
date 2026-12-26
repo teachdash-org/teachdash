@@ -85,9 +85,10 @@ class ImportListTest extends ImportApiTest {
 		// and the default response has 20 items and total 25
 		assertEquals(20, ids(defaults).size());
 		assertEquals(25, defaults.jsonPath().getInt("total"));
-		// and each item has exactly the properties id, contentType, sizeBytes, status, pageCount, createdAt, expiresAt
+		// and each item has exactly the properties id, contentType, sizeBytes, status, pageCount, createdAt, expiresAt,
+		// fileName
 		Set<String> properties = Set.of("id", "contentType", "sizeBytes", "status", "pageCount", "createdAt",
-				"expiresAt");
+				"expiresAt", "fileName");
 		List<Map<String, Object>> items = page0.jsonPath().getList("items");
 		for (Map<String, Object> item : items) {
 			assertEquals(properties, item.keySet());

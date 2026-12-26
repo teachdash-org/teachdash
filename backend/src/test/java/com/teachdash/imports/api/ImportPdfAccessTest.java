@@ -30,7 +30,8 @@ class ImportPdfAccessTest extends ImportExtractApiTest {
 
 	private static final String NOT_READY = "409 IMPORT_NOT_READY";
 
-	private static final Set<String> DETAIL = Set.of("id", "status", "pageCount", "pages", "createdAt", "expiresAt");
+	private static final Set<String> DETAIL = Set.of("id", "status", "pageCount", "pages", "createdAt", "expiresAt",
+			"fileName");
 
 	@Test
 	@DisplayName("[content-import/R5-S18] Only the owner reaches a PDF import in any state")
@@ -157,7 +158,7 @@ class ImportPdfAccessTest extends ImportExtractApiTest {
 		Map<String, Object> body = new HashMap<>(response.jsonPath().getMap("$"));
 		body.remove("instance");
 		for (String property : List.of("id", "contentType", "sizeBytes", "pageCount", "pages", "failureCode",
-				"createdAt")) {
+				"createdAt", "fileName")) {
 			assertFalse(body.containsKey(property), label + ": " + property);
 		}
 		ids.forEach(id -> assertFalse(body.toString().contains(id.toString()), label));

@@ -32,13 +32,16 @@ class LiveEventClosingApiTest extends LiveEventApiTest {
 	@Autowired
 	private JdbcIndexedSessionRepository httpSessions;
 
-	/** After the state event the stream holds only keepalive comments until the server closes it. */
-	private void assertClosedWithOnlyKeepalives(SseStream stream) {
+	/** After the state event the stream holds only ping events until the server closes it. */
+	private void assertClosedWithOnlyPings(SseStream stream) {
 		stream.awaitEvent("state");
 		List<Item> after = stream.awaitClosed(heartbeats(2));
 		for (Item item : after) {
-			Comment comment = assertInstanceOf(Comment.class, item, item.toString());
-			assertEquals(":keepalive", comment.text());
+			assertInstanceOf(Comment.class, item, item.toString());
+		}
+		List<String> lines = stream.rawLines();
+		for (String line : lines.subList(lines.indexOf("") + 1, lines.size())) {
+			assertTrue(List.of("event:ping", "data:{}", "").contains(line), lines.toString());
 		}
 		String text = String.join("\n", stream.rawLines());
 		assertFalse(text.contains("UNAUTHENTICATED"), text);
@@ -105,8 +108,8 @@ class LiveEventClosingApiTest extends LiveEventApiTest {
 		// when teacher A logs out
 		teacher.logout().then().statusCode(200);
 
-		// then within one heartbeat the stream is closed by the server, the bytes read after the first state hold only keepalive comments and no JSON, no UNAUTHENTICATED and no error body
-		assertClosedWithOnlyKeepalives(stream);
+		// then within one heartbeat the stream is closed by the server, the bytes read after the first state hold only ping events, no UNAUTHENTICATED and no error body
+		assertClosedWithOnlyPings(stream);
 	}
 
 	@Test
@@ -125,7 +128,7 @@ class LiveEventClosingApiTest extends LiveEventApiTest {
 
 		// when one heartbeat passes
 		// then the stream is closed with no further event and no error body
-		assertClosedWithOnlyKeepalives(stream);
+		assertClosedWithOnlyPings(stream);
 	}
 
 	@Test
@@ -149,9 +152,12 @@ class LiveEventClosingApiTest extends LiveEventApiTest {
 		// then within one heartbeat the stream of "Борис" is closed with no further event
 		borisStream.awaitEvent("state");
 		assertClosedWithNoEvent(borisStream, heartbeats(2));
-		// and the streams of "Anna" and teacher A stay open and still receive keepalives
+		// and teacher A's stream receives exactly one participant-removed, for "Борис"
+		teacherStream.awaitEvent("state");
+		assertEquals(boris, studentOf(teacherStream.awaitEvent(heartbeats(2)), "participant-removed"));
+		// and the streams of "Anna" and teacher A stay open and still receive ping, with no other event
+		annaStream.awaitEvent("state");
 		for (SseStream open : List.of(annaStream, teacherStream)) {
-			open.awaitEvent("state");
 			List<Item> items = open.awaitComments(2, heartbeats(3));
 			assertTrue(items.stream().noneMatch(Event.class::isInstance), items.toString());
 			assertTrue(items.stream().noneMatch(SseStream.Closed.class::isInstance), items.toString());

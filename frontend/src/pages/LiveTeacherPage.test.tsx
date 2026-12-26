@@ -20,7 +20,9 @@ import { onCaughtError } from '../caughtError'
 import { setUiLanguage } from '../i18n'
 import en from '../i18n/en.json'
 import { FakeEventSource } from '../test-eventsource'
-import { waitForFocus } from '../test-focus'
+import { watchCallerReads } from '../test-caller-read'
+import { dropFocus, waitForFocus } from '../test-focus'
+import { unanswered } from '../test-unanswered'
 import { setWide } from '../test-viewport'
 import lessonItemStyles from '../ui/LessonItem.module.css'
 import liveHeadStyles from '../ui/LiveHead.module.css'
@@ -181,19 +183,12 @@ function backend(routes: Record<string, Route> = {}, role = 'TEACHER') {
   }
   const mine: string[] = []
   answered = mine
+  const mark = watchCallerReads((url) => mine.push(url))
   fetchMock.mockImplementation((url: string) => {
     const handler = all[String(url).replace('/api/', '').split('?')[0]]
-    return Promise.resolve(handler ? handler() : missing()).then((response) => {
-      for (const kind of ['json', 'text'] as const) {
-        const read = response[kind].bind(response)
-        response[kind] = async () => {
-          const body = await read()
-          mine.push(String(url))
-          return body
-        }
-      }
-      return response
-    })
+    return Promise.resolve(handler ? handler() : missing()).then((response) =>
+      mark(response, String(url)),
+    )
   })
 }
 
@@ -1035,6 +1030,40 @@ test('[web-live-lesson/R3-S5] A failed end and its retry', async () => {
   await waitFor(() => expect(dialog()).toBeNull())
   expect(calls(END)).toHaveLength(2)
   expectEnded()
+})
+
+test('[web-client/R51-S7] End live lesson unlocks', async () => {
+  // given the confirmed end is never answered
+  backend({ [END]: () => unanswered(calls(END)[0][1].signal) })
+  await running(CONNECTED)
+  openConfirmation()
+  const confirm = confirmButton()
+  confirm.focus()
+  vi.useFakeTimers()
+  fireEvent.click(confirm)
+  dropFocus()
+  expect(document.activeElement).not.toBe(confirm)
+  await pass(29_999)
+  expect(confirm.disabled).toBe(true)
+  expect(keepButton().disabled).toBe(true)
+  expect(within(dialog()!).queryByRole('alert')).toBeNull()
+
+  // when 30 seconds pass
+  await pass(1)
+
+  // then both buttons are enabled, one alert stands below them and focus is on the confirm
+  expect(confirm.disabled).toBe(false)
+  expect(keepButton().disabled).toBe(false)
+  const alerts = screen.getAllByRole('alert')
+  expect(alerts.map((alert) => alert.textContent)).toEqual([en.errors.timeout])
+  expect(
+    confirm.compareDocumentPosition(alerts[0]) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
+  expect(document.activeElement).toBe(confirm)
+  // and Escape (the dialog's `cancel` event) closes it
+  fireEvent(dialog()!, new Event('cancel', { cancelable: true }))
+  expect(dialog()).toBeNull()
 })
 
 test('[web-live-lesson/R3-S6] Ended from another tab', async () => {

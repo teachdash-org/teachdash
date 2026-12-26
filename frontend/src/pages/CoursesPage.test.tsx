@@ -16,8 +16,9 @@ import ru from '../i18n/ru.json'
 import buttonStyles from '../ui/Button.module.css'
 import { expectLanguageRetry, languageRequests } from '../test-language-retry'
 import { setWide } from '../test-viewport'
-import { waitForFocus } from '../test-focus'
+import { dropFocus, waitForFocus } from '../test-focus'
 import { emptyStatuses, statusTexts } from '../test-status'
+import { unanswered } from '../test-unanswered'
 
 const fetchMock = vi.fn()
 
@@ -27,6 +28,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
   fetchMock.mockReset()
   vi.unstubAllGlobals()
 })
@@ -953,6 +955,58 @@ test('[web-content-structure/R3-S5] Rename failures and the busy state', async (
   )
   expect(titleField().value).toBe('English B2')
   expect(dialog.querySelector('[aria-invalid="true"]')).toBeNull()
+})
+
+test('[web-client/R51-S8] A form dialog keeps what was typed', async () => {
+  for (const by of ['Enter', 'Save'] as const) {
+    // given the rename dialog with a new title, and a save that is never answered
+    backend({
+      'PATCH teacher/courses/100': (init) => unanswered(init.signal),
+    })
+    const view = open()
+    const { dialog } = await openRename()
+    type(en.courses.create.titleLabel, 'English B2')
+    const save = within(dialog).getByRole<HTMLButtonElement>('button', {
+      name: en.courses.rename.submit,
+    })
+    const control = by === 'Enter' ? titleField() : save
+    control.focus()
+    vi.useFakeTimers()
+    // jsdom sends no submit for the Enter key: the form's submit is what Enter does.
+    if (by === 'Enter') fireEvent.submit(titleField().closest('form')!)
+    else fireEvent.click(save)
+    dropFocus()
+    expect(document.activeElement, by).not.toBe(control)
+    await act(() => vi.advanceTimersByTimeAsync(29_999))
+    expect(within(dialog).queryByRole('alert'), by).toBeNull()
+    expect(save.disabled, by).toBe(true)
+
+    // when 30 seconds pass
+    await act(() => vi.advanceTimersByTimeAsync(1))
+
+    // then the dialog stays, with the typed title, enabled controls and the alert
+    expect(screen.getByRole('dialog'), by).toBe(dialog)
+    expect(titleField().value, by).toBe('English B2')
+    expect(titleField().disabled, by).toBe(false)
+    expect(save.disabled, by).toBe(false)
+    for (const name of [en.courses.create.cancel, en.ui.closeDialog]) {
+      expect(
+        within(dialog).getByRole<HTMLButtonElement>('button', { name })
+          .disabled,
+        by,
+      ).toBe(false)
+    }
+    const alert = within(dialog).getByRole('alert')
+    expect(alert.textContent, by).toBe(en.errors.timeout)
+    expect(
+      alert.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING,
+      by,
+    ).toBeTruthy()
+    expect(document.activeElement, by).toBe(control)
+    vi.useRealTimers()
+    view.unmount()
+    fetchMock.mockReset()
+  }
 })
 
 test('[web-content-structure/R3-S6] The status is replaced by the next action', async () => {

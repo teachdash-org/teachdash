@@ -18,25 +18,29 @@ import styles from './Editor.module.css'
 
 type Fields = { mediaId: string; script: string; hidden: boolean }
 
-// The three values of a payload: "" and false for what is missing or of another type.
+// The three values of a payload: "" for a missing or wrongly typed id and script. The box
+// reads the flag, and with no stored flag it is ticked only for a blank script.
 function fieldsOf(payload: unknown): Fields {
   const { mediaId, script, scriptHidden } = (
     typeof payload === 'object' && payload !== null ? payload : {}
   ) as Record<string, unknown>
+  const text = typeof script === 'string' ? script : ''
   return {
     mediaId: typeof mediaId === 'string' ? mediaId : '',
-    script: typeof script === 'string' ? script : '',
-    hidden: scriptHidden === true,
+    script: text,
+    hidden:
+      scriptHidden === true || (scriptHidden === undefined && isBlank(text)),
   }
 }
 
 // What the Editor emits (design.md decision 3): `mediaId` once a file exists, the script as
-// typed and never trimmed, and none that is blank, `scriptHidden` only as `true`.
+// typed and never trimmed, and none that is blank, `scriptHidden` only as `true` and only with
+// a script that is not blank.
 function payloadOf({ mediaId, script, hidden }: Fields): AudioPayload {
   return {
     ...(mediaId === '' ? {} : { mediaId }),
     ...(isBlank(script) ? {} : { script }),
-    ...(hidden ? { scriptHidden: true } : {}),
+    ...(hidden && !isBlank(script) ? { scriptHidden: true } : {}),
   }
 }
 
@@ -44,11 +48,12 @@ function payloadOf({ mediaId, script, hidden }: Fields): AudioPayload {
 type Pending = 'choose' | 'replace' | null
 
 // The Audio Editor (web-item-audio R1): the upload area first (the control, or "Replace audio"
-// with the player under it), then the script and the checkbox. It holds the three values and
-// emits on a change only, never on mount; `onBusy` is called from the upload control's handlers
-// and from "Keep the current audio" only, never from an effect. The values are derived from the
-// payload again only when it differs from what they would send (Discard, "Load saved version");
-// the pane mounts the Editor anew for each of those, which aborts a running upload.
+// with the player under it), then the script and the checkbox. It holds the three values (the
+// box starts ticked with a blank script and no stored flag) and emits on a change only, never
+// on mount; `onBusy` is called from the upload control's handlers and from "Keep the current
+// audio" only, never from an effect. The values are derived from the payload again only when it
+// differs from what they would send (Discard, "Load saved version"); the pane mounts the Editor
+// anew for each of those, which aborts a running upload.
 export function AudioEditor({
   payload,
   onChange,

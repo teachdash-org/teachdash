@@ -23,6 +23,7 @@ import com.teachdash.accounts.persistence.UserRepository;
 import com.teachdash.common.ApiException;
 import com.teachdash.common.FieldErrorCodes;
 import com.teachdash.common.FieldErrorDetail;
+import com.teachdash.common.LessonContentChanged;
 import com.teachdash.common.LessonContentDeleted;
 import com.teachdash.items.persistence.ItemRepository;
 import com.teachdash.lessons.persistence.LessonRepository;
@@ -107,6 +108,34 @@ public class ItemService {
 			String title,
 			String payloadJson,
 			List<MediaRef> mediaRefs) {
+		return add(teacherId, courseId, lessonId, partId, type, title, payloadJson, mediaRefs, false);
+	}
+
+	/** An item of a page draft, which nobody has read yet: it says whether the model proposed its answers. */
+	@Transactional
+	public Item createDrafted(
+			UUID teacherId,
+			UUID courseId,
+			UUID lessonId,
+			UUID partId,
+			ItemType<?> type,
+			String title,
+			String payloadJson,
+			List<MediaRef> mediaRefs,
+			boolean answersSuggested) {
+		return add(teacherId, courseId, lessonId, partId, type, title, payloadJson, mediaRefs, answersSuggested);
+	}
+
+	private Item add(
+			UUID teacherId,
+			UUID courseId,
+			UUID lessonId,
+			UUID partId,
+			ItemType<?> type,
+			String title,
+			String payloadJson,
+			List<MediaRef> mediaRefs,
+			boolean answersSuggested) {
 		lockForWrite(teacherId, courseId, lessonId, partId);
 		if (items.countInPart(partId, teacherId) >= maxPerPart) {
 			throw new ApiException(HttpStatus.CONFLICT, "ITEM_LIMIT_REACHED");
@@ -116,10 +145,11 @@ public class ItemService {
 		UUID id = UUID.randomUUID();
 		Integer maxAttempts = autoChecked(type, id, payloadJson) ? DEFAULT_MAX_ATTEMPTS : null;
 		ItemRepository.Stored stored = items.insertAtEnd(id, teacherId, partId, type.code(), title, payloadJson,
-				maxAttempts, now);
+				maxAttempts, answersSuggested, now);
 		items.replaceMedia(id, mediaIds(mediaRefs));
-		return new Item(id, type.code(), stored.title(), stored.payload(), false, null, maxAttempts, stored.position(),
-				1, now, now);
+		events.publishEvent(new LessonContentChanged(lessonId));
+		return new Item(id, type.code(), stored.title(), stored.payload(), false, null, maxAttempts, answersSuggested,
+				stored.position(), 1, now, now);
 	}
 
 	@Transactional
@@ -143,7 +173,9 @@ public class ItemService {
 			items.shiftRange(partId, teacherId, target, old - 1, 1);
 		}
 		Instant now = clock.instant().truncatedTo(ChronoUnit.MILLIS);
-		return items.setPosition(itemId, partId, teacherId, target, now);
+		Item moved = items.setPosition(itemId, partId, teacherId, target, now);
+		events.publishEvent(new LessonContentChanged(lessonId));
+		return moved;
 	}
 
 	public record Place(
@@ -188,6 +220,9 @@ public class ItemService {
 		Instant now = clock.instant().truncatedTo(ChronoUnit.MILLIS);
 		Item moved = items.setPart(itemId, target.partId(), teacherId, position, now);
 		events.publishEvent(new LessonContentDeleted(source.lessonId()));
+		if (!source.lessonId().equals(target.lessonId())) {
+			events.publishEvent(new LessonContentChanged(target.lessonId()));
+		}
 		log.info("Item moved: teacher={} item={} from part={} to part={} answers removed={} homework rows removed={}",
 				teacherId, itemId, source.partId(), target.partId(), removed.answers(), removed.homeworkItems());
 		return moved;
@@ -253,6 +288,9 @@ public class ItemService {
 			liveFocus.clear(itemId);
 			events.publishEvent(new LessonContentDeleted(lessonId));
 		}
+		else {
+			events.publishEvent(new LessonContentChanged(lessonId));
+		}
 		log.info("Item teacher-only set: teacher={} item={} value={}", teacherId, itemId, teacherOnly);
 		return updated;
 	}
@@ -269,7 +307,24 @@ public class ItemService {
 		lockForWrite(teacherId, courseId, lessonId, partId);
 		Instant now = clock.instant().truncatedTo(ChronoUnit.MILLIS);
 		Item updated = items.setHint(itemId, partId, teacherId, hint, now).orElseThrow(ApiException::notFound);
+		events.publishEvent(new LessonContentChanged(lessonId));
 		log.info("Item hint {}: teacher={} item={}", hint == null ? "cleared" : "set", teacherId, itemId);
+		return updated;
+	}
+
+	/** The teacher confirms the proposed answers. Nothing a student sees changes, so no live event is sent. */
+	@Transactional
+	public Item clearAnswersSuggested(
+			UUID teacherId,
+			UUID courseId,
+			UUID lessonId,
+			UUID partId,
+			UUID itemId) {
+		lockForWrite(teacherId, courseId, lessonId, partId);
+		Instant now = clock.instant().truncatedTo(ChronoUnit.MILLIS);
+		Item updated = items.clearAnswersSuggested(itemId, partId, teacherId, now)
+				.orElseThrow(ApiException::notFound);
+		log.info("Item suggested answers confirmed: teacher={} item={}", teacherId, itemId);
 		return updated;
 	}
 
@@ -363,6 +418,7 @@ public class ItemService {
 		Item updated = items.updatePayload(itemId, partId, teacherId, title, validated.json(),
 				!validated.autoChecked(), now);
 		items.replaceMedia(itemId, mediaIds(validated.mediaRefs()));
+		events.publishEvent(new LessonContentChanged(lessonId));
 		return updated;
 	}
 

@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.teachdash.accounts.persistence.UserRepository;
 import com.teachdash.common.ApiException;
+import com.teachdash.common.LessonContentChanged;
 import com.teachdash.common.LessonContentDeleted;
 import com.teachdash.parts.persistence.PartRepository;
 
@@ -75,6 +76,7 @@ public class PartService {
 		Instant now = clock.instant().truncatedTo(ChronoUnit.MILLIS);
 		UUID id = UUID.randomUUID();
 		int position = parts.insertAtEnd(id, teacherId, lessonId, title, hidden, now);
+		events.publishEvent(new LessonContentChanged(lessonId));
 		return new Part(id, teacherId, title, position, hidden, now, now);
 	}
 
@@ -90,6 +92,7 @@ public class PartService {
 		if (parts.updateTitle(partId, lessonId, teacherId, title, now) == 0) {
 			throw ApiException.notFound();
 		}
+		events.publishEvent(new LessonContentChanged(lessonId));
 		return parts.findInLesson(partId, lessonId, teacherId).orElseThrow(ApiException::notFound);
 	}
 
@@ -109,6 +112,7 @@ public class PartService {
 		}
 		Instant now = clock.instant().truncatedTo(ChronoUnit.MILLIS);
 		parts.setPosition(partId, lessonId, teacherId, target, now);
+		events.publishEvent(new LessonContentChanged(lessonId));
 		return parts.findInLesson(partId, lessonId, teacherId).orElseThrow(ApiException::notFound);
 	}
 

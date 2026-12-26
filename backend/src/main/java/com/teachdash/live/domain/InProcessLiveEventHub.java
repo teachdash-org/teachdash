@@ -348,36 +348,39 @@ class InProcessLiveEventHub implements LiveEventHub, SmartLifecycle {
 
 	@Override
 	public void stateChanged(UUID sessionId) {
-		dispatch(() -> {
-			try {
-				LastSent last = lastSentOfOpen(sessionId);
-				boolean retry = false;
-				while (last != null) {
-					synchronized (last) {
-						LiveFollowState state = readState(sessionId);
-						if (retry || !state.equals(last.state)) {
-							last.state = state;
-							publishStateChanged(sessionId, state);
-						}
+		dispatch(() -> sendStateIfChanged(sessionId));
+	}
+
+	/** The state step of {@link #stateChanged}, on the calling thread; a failure is logged, not thrown. */
+	private void sendStateIfChanged(UUID sessionId) {
+		try {
+			LastSent last = lastSentOfOpen(sessionId);
+			boolean retry = false;
+			while (last != null) {
+				synchronized (last) {
+					LiveFollowState state = readState(sessionId);
+					if (retry || !state.equals(last.state)) {
+						last.state = state;
+						publishStateChanged(sessionId, state);
 					}
-					LastSent current = lastSent.get(sessionId);
-					if (current == last) {
-						return;
-					}
-					last = current;
-					retry = true;
 				}
+				LastSent current = lastSent.get(sessionId);
+				if (current == last) {
+					return;
+				}
+				last = current;
+				retry = true;
 			}
-			catch (Exception e) {
-				log.warn("Live state event failed for session {}: {}", sessionId, e.getClass().getSimpleName());
-			}
-		});
+		}
+		catch (Exception e) {
+			log.warn("Live state event failed for session {}: {}", sessionId, e.getClass().getSimpleName());
+		}
 	}
 
 	/**
 	 * Skips a stream whose first state is not read yet: that read follows this one under the same monitor, so it
 	 * returns this value or a newer one, and a state-changed with the older value would only follow it. This holds
-	 * because {@link #stateChanged} goes round again when the {@link LastSent} was replaced during a pass.
+	 * because {@link #sendStateIfChanged} goes round again when the {@link LastSent} was replaced during a pass.
 	 */
 	private void publishStateChanged(UUID sessionId, LiveFollowState state) {
 		for (Stream stream : streams.getOrDefault(sessionId, List.of())) {
@@ -399,19 +402,56 @@ class InProcessLiveEventHub implements LiveEventHub, SmartLifecycle {
 		return result[0];
 	}
 
+	/** One task for all of it: two dispatches have no order, and the state must go before the content change. */
 	@Override
 	public void lessonContentDeleted(UUID lessonId) {
 		dispatch(() -> {
 			try {
-				Instant cutoff = clock.instant().minus(properties.maxDuration());
-				List<UUID> sessionIds = liveSessions.findActiveSessionIdsForLesson(lessonId, cutoff);
-				sessionIds.forEach(this::stateChanged);
+				List<UUID> sessionIds = activeSessionsOfLesson(lessonId);
+				for (UUID sessionId : sessionIds) {
+					sendStateIfChanged(sessionId);
+					contentChanged(sessionId);
+				}
 				dropDraftsOfDeletedItems(lessonId, sessionIds);
 			}
 			catch (Exception e) {
 				log.warn("Live content-deleted event failed for lesson {}: {}", lessonId, e.getClass().getSimpleName());
 			}
 		});
+	}
+
+	@Override
+	public void lessonContentChanged(UUID lessonId) {
+		dispatch(() -> {
+			try {
+				activeSessionsOfLesson(lessonId).forEach(this::contentChanged);
+			}
+			catch (Exception e) {
+				log.warn("Live content-changed event failed for lesson {}: {}", lessonId, e.getClass().getSimpleName());
+			}
+		});
+	}
+
+	/**
+	 * Queues content-changed on every stream of the session, one at most per stream. The flag is cleared before the
+	 * write, so a change that finds it set is covered by a write that is still to come.
+	 */
+	void contentChanged(UUID sessionId) {
+		for (Stream stream : streams.getOrDefault(sessionId, List.of())) {
+			if (stream.contentPending.compareAndSet(false, true)) {
+				submit(stream, () -> {
+					stream.contentPending.set(false);
+					write(stream, SseEmitter.event()
+							.name("content-changed")
+							.data(Map.of(), MediaType.APPLICATION_JSON));
+				});
+			}
+		}
+	}
+
+	private List<UUID> activeSessionsOfLesson(UUID lessonId) {
+		Instant cutoff = clock.instant().minus(properties.maxDuration());
+		return liveSessions.findActiveSessionIdsForLesson(lessonId, cutoff);
 	}
 
 	/** Drops the drafts of the items the students of the lesson no longer see, with draft-changed; one select, none without drafts. */
@@ -469,6 +509,9 @@ class InProcessLiveEventHub implements LiveEventHub, SmartLifecycle {
 			close(stream, CloseReason.FIRST_STATE_FAILED);
 			return;
 		}
+		if (statePresence.participants() != null) {
+			statePresence.participants().forEach(participant -> stream.known.add(participant.studentId()));
+		}
 		write(stream, SseEmitter.event()
 				.name("state")
 				.data(new LiveState(request.sessionId(), request.lessonId(), null, state.partId(), state.itemId(),
@@ -488,6 +531,23 @@ class InProcessLiveEventHub implements LiveEventHub, SmartLifecycle {
 						connected.contains(participant.studentId())))
 				.toList();
 		return new LiveStatePresence(teacherConnected, participants);
+	}
+
+	@Override
+	public void participantsAdded(UUID sessionId, List<UUID> studentIds) {
+		for (Stream stream : streams.getOrDefault(sessionId, List.of())) {
+			if (stream.request.student()) {
+				continue;
+			}
+			for (UUID studentId : studentIds) {
+				submit(stream, () -> {
+					stream.known.add(studentId);
+					write(stream, SseEmitter.event()
+							.name("participant-added")
+							.data(new LiveParticipantAdded(studentId), MediaType.APPLICATION_JSON));
+				});
+			}
+		}
 	}
 
 	@Override
@@ -678,7 +738,7 @@ class InProcessLiveEventHub implements LiveEventHub, SmartLifecycle {
 		}
 	}
 
-	/** Queues one presence check unless one runs; a database that hangs stalls that check only, not the keepalives. */
+	/** Queues one presence check unless one runs; a database that hangs stalls that check only, not the pings. */
 	private void startPresenceCheck() {
 		Generation current = generation;
 		AtomicBoolean guard = current.presenceChecking;
@@ -775,7 +835,7 @@ class InProcessLiveEventHub implements LiveEventHub, SmartLifecycle {
 
 	/** Checks the stream under the permit, then writes the outcome outside it, so a stalled client holds no permit. */
 	private void tick(Stream stream) {
-		if (!write(stream, SseEmitter.event().comment("keepalive"))) {
+		if (!write(stream, SseEmitter.event().name("ping").data(Map.of(), MediaType.APPLICATION_JSON))) {
 			return;
 		}
 		Decision decision;
@@ -789,13 +849,27 @@ class InProcessLiveEventHub implements LiveEventHub, SmartLifecycle {
 		switch (decision) {
 			case Ended ended -> sendEnded(stream, ended.endedAt());
 			case Close close -> close(stream, CloseReason.TICK_REVOKED);
-			case Keep keep -> {
+			case Keep keep -> sendRemoved(stream, keep.participantIds());
+		}
+	}
+
+	/** Tells a teacher stream of each known student who is no longer a participant, once per removal. */
+	private void sendRemoved(Stream stream, Set<UUID> participantIds) {
+		for (UUID studentId : List.copyOf(stream.known)) {
+			if (!participantIds.contains(studentId)) {
+				stream.known.remove(studentId);
+				write(stream, SseEmitter.event()
+						.name("participant-removed")
+						.data(new LiveParticipantRemoved(studentId), MediaType.APPLICATION_JSON));
 			}
 		}
 	}
 
 	private Decision check(Stream stream) {
 		StreamRequest request = stream.request;
+		// Read before the checks below: a deactivation, delete or end that lands in between is then seen by them.
+		Set<UUID> participantIds = stream.known.isEmpty() ? Set.of()
+				: liveSessions.findParticipantIds(request.sessionId());
 		User user = users.findById(request.userId()).orElse(null);
 		if (user == null || !user.isActive() || user.getSessionVersion() != request.sessionVersion()
 				|| httpSessions.findById(request.httpSessionId()) == null) {
@@ -810,7 +884,7 @@ class InProcessLiveEventHub implements LiveEventHub, SmartLifecycle {
 		if (request.student() && !liveSessions.isParticipant(request.sessionId(), request.userId())) {
 			return new Close();
 		}
-		return new Keep();
+		return new Keep(participantIds);
 	}
 
 	/** The end time of an ended or expired session, or null while it is running. */
@@ -825,7 +899,8 @@ class InProcessLiveEventHub implements LiveEventHub, SmartLifecycle {
 	private sealed interface Decision permits Keep, Ended, Close {
 	}
 
-	private record Keep() implements Decision {
+	private record Keep(
+			Set<UUID> participantIds) implements Decision {
 	}
 
 	private record Ended(
@@ -1081,8 +1156,17 @@ class InProcessLiveEventHub implements LiveEventHub, SmartLifecycle {
 		/** The hub generation the presence was counted in; set under the presence lock. */
 		Generation generation;
 
+		/** Set while a content-changed is queued and its write has not started. */
+		final AtomicBoolean contentPending = new AtomicBoolean();
+
 		/** Set while a check of this stream runs, so a stalled client is not checked twice at once. */
 		final AtomicBoolean ticking = new AtomicBoolean();
+
+		/**
+		 * The participants a teacher stream has been told of, always empty on a student stream. Read and written only
+		 * by tasks on this stream's queue.
+		 */
+		final Set<UUID> known = new HashSet<>();
 
 		Stream(StreamRequest request, SseEmitter emitter) {
 			this.request = request;

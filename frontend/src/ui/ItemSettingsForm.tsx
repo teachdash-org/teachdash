@@ -14,6 +14,8 @@ export type EditorSettings = {
   hint: string
   // The stored limit: one outside 1 to 10 stays among the options.
   storedMaxAttempts: number | null
+  // The item takes no limit now (web-item-test R7): no select and no attempt line.
+  hidden?: boolean
   onMaxAttempts: (maxAttempts: number | null) => void
   onHint: (hint: string) => void
   // The save of these settings is in flight.
@@ -29,7 +31,7 @@ const LIMITS = Array.from({ length: 10 }, (_, index) => index + 1)
 
 // The form of the number of attempts and the hint of a saved item (web-content-items R25),
 // after the item's form: its own submit button and note, and no `<footer>`. The select is for
-// a type checked automatically. An item that no longer exists (`gone`) keeps the fields, so the
+// a type checked automatically, while the item takes a limit (`hidden`). An item that no longer exists (`gone`) keeps the fields, so the
 // text can be copied, with no button and no note, and the form sends nothing. The note is plain
 // text on a line that is there without it, so nothing moves when it comes or goes (R29-S6).
 export function ItemSettingsForm({

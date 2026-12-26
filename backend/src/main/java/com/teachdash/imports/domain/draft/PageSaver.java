@@ -104,12 +104,12 @@ public class PageSaver {
 		}
 		// a layout with no usable block: the whole page is one image
 		List<PageAnalysis.Block> blocks = analysis.failureCode() != null
-				? List.of(failed(0, new CropRect(0, 0, 1, 1), null, analysis.failureCode()))
+				? List.of(failed(0, new CropRect(0, 0, 1, 1), null, null, analysis.failureCode()))
 				: analysis.blocks().stream().map(this::accepted).toList();
 		Map<Integer, byte[]> crops = new HashMap<>();
 		for (PageAnalysis.Block block : blocks) {
 			if (block.status() == PageAnalysis.Status.FAILED) {
-				crops.put(block.index(), cropper.cut(teacherId, importId, n, block.rect()));
+				crops.put(block.index(), image(teacherId, importId, n, block));
 				afterCrop.run();
 			}
 		}
@@ -138,12 +138,20 @@ public class PageSaver {
 		}
 		catch (ApiException e) {
 			// neither it nor its field errors go on: they may quote the content
-			return failed(block.index(), block.rect(), block.type(), "EXTRACTION_INVALID");
+			return failed(block.index(), block.rect(), block.continues(), block.type(), "EXTRACTION_INVALID");
 		}
 	}
 
-	private static PageAnalysis.Block failed(int index, CropRect rect, String type, String code) {
-		return new PageAnalysis.Block(index, rect, type, PageAnalysis.Status.FAILED, null, null, code);
+	/** The pixels of the block: its rectangle, with where it goes on below. */
+	private byte[] image(UUID teacherId, UUID importId, int n, PageAnalysis.Block block) {
+		return block.continues() == null
+				? cropper.cut(teacherId, importId, n, block.rect())
+				: cropper.cut(teacherId, importId, n, block.rect(), block.continues());
+	}
+
+	private static PageAnalysis.Block failed(
+			int index, CropRect rect, CropRect continues, String type, String code) {
+		return new PageAnalysis.Block(index, rect, continues, type, PageAnalysis.Status.FAILED, null, null, code);
 	}
 
 	private ItemPayloadValidator.Validated validated(String type, Map<String, Object> payload) {
@@ -196,8 +204,10 @@ public class PageSaver {
 					? Map.of("mediaId", media.storeBytes(teacherId, crops.get(block.index())).id().toString())
 					: block.payload();
 			ItemPayloadValidator.Validated item = validated(type, payload);
+			boolean suggested = !image && "suggested".equals(block.answerSource());
 			UUID id = items
-					.create(teacherId, courseId, lessonId, part, itemType(type), null, item.json(), item.mediaRefs())
+					.createDrafted(teacherId, courseId, lessonId, part, itemType(type), null, item.json(),
+							item.mediaRefs(), suggested)
 					.id();
 			if (image) {
 				images.add(id);

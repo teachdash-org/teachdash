@@ -61,8 +61,9 @@ class ImportUploadTest extends ImportApiTest {
 		// then the response is 201 with exactly the documented properties
 		assertEquals(201, response.statusCode());
 		Map<String, Object> body = response.jsonPath().getMap("$");
-		assertEquals(Set.of("id", "contentType", "sizeBytes", "status", "pageCount", "createdAt", "expiresAt"),
-				body.keySet());
+		assertEquals(Set.of("id", "contentType", "sizeBytes", "status", "pageCount", "createdAt", "expiresAt",
+				"fileName"), body.keySet());
+		assertEquals("page.jpg", body.get("fileName"));
 		assertEquals("image/jpeg", body.get("contentType"));
 		assertEquals(800, response.jsonPath().getLong("sizeBytes"));
 		assertEquals("ready", body.get("status"));
@@ -178,18 +179,22 @@ class ImportUploadTest extends ImportApiTest {
 	}
 
 	@Test
-	@DisplayName("[content-import/R1-S6] The key and the rows hold no upload name or teacher id, and the name is not returned")
+	@DisplayName("[content-import/R1-S6] The key holds no upload name or teacher id, and the name is only in fileName and file_name")
 	void nameAndTeacherAreNotInKeyRowsOrResponse() {
 		// given a logged-in teacher A and a valid PNG
 		UUID teacherA = createTeacher("a@example.com", "teacher-pass-1");
 		TestClient teacher = loggedInAs("a@example.com");
 
 		// when teacher A uploads it with a name that has text
-		Response response = upload(teacher, NAME_WITH_TEXT, "image/png", ImportFixtures.png(10, 10));
+		Response response = teacher.postMultipartUtf8(IMPORTS, "file", NAME_WITH_TEXT, "image/png",
+				ImportFixtures.png(10, 10));
 
-		// then the response is 201 and does not contain the name
+		// then the response is 201 with the name, and the column file_name holds it
 		assertEquals(201, response.statusCode());
-		assertFalse(response.asString().contains("Страница"));
+		assertEquals(NAME_WITH_TEXT, response.jsonPath().getString("fileName"));
+		assertEquals(NAME_WITH_TEXT, jdbc.sql("select file_name from import_files")
+				.query(String.class)
+				.single());
 		// and the key is of the form ab/cd/uuid, its directories are the first four characters of the uuid
 		ImportRow row = importRows().get(0);
 		assertTrue(row.storageKey().matches("^[0-9a-f]{2}/[0-9a-f]{2}/[0-9a-f-]{36}$"), row.storageKey());
@@ -200,9 +205,14 @@ class ImportUploadTest extends ImportApiTest {
 		// and the key holds neither the id of teacher A nor the returned id
 		assertFalse(row.storageKey().contains(teacherA.toString()));
 		assertFalse(row.storageKey().contains(response.jsonPath().getString("id")));
-		// and no text column of the rows holds the upload name
+		// and no other text column of the rows holds the upload name
 		List<String> texts = new ArrayList<>(List.of(row.contentType(), row.sha256(), row.storageKey(), row.status()));
 		texts.add(pageRows().get(0).storageKey());
+		// every other column of both rows, whatever its type
+		texts.add(jdbc.sql("select (to_jsonb(f) - 'file_name')::text from import_files f")
+				.query(String.class)
+				.single());
+		texts.add(jdbc.sql("select to_jsonb(p)::text from import_pages p").query(String.class).single());
 		for (String text : texts) {
 			assertFalse(text.contains("Страница"));
 			assertFalse(text.contains("42.png"));

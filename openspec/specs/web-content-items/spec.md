@@ -1350,7 +1350,7 @@ A registered type's editor SHALL save title and content only on Save (hint, atte
 - **WHEN** the editor is shown
 - **THEN** after the type's editor a footer holds the primary button "Save" («Сохранить»), the secondary button "Discard" («Сбросить»), natively disabled, and the muted note "Saved" («Сохранено») with the `check` icon
 - **AND** the note is not a live region and has no `role`
-- **AND** the tab order in the pane after the head's buttons is the checkbox "Hidden from students" («Скрыт от учеников», web-content-items/R23), the Title field, the textarea, "Save" (the disabled "Discard" is skipped), the field "Hint for students (optional)" («Подсказка для учеников (необязательно)»), the button "Save hint" («Сохранить подсказку»), then the links and scroll regions inside the "How students see it" box (for a type checked automatically the select "Number of attempts" comes before the hint field, web-content-items/R25)
+- **AND** the tab order in the pane after the head's buttons is the checkbox "Hidden from students" («Скрыт от учеников», web-content-items/R23), the Title field, the textarea, "Save" (the disabled "Discard" is skipped), the field "Hint for students (optional)" («Подсказка для учеников (необязательно)»), the button "Save hint" («Сохранить подсказку»), then the links and scroll regions inside the "How students see it" box (for an item checked automatically the select "Number of attempts" comes before the hint field, web-content-items/R25)
 - **AND** this is the footer of a saved item: the footer of a draft keeps "Discard" enabled and the note "Not saved yet" (web-content-items/R15-S2, R17-S1)
 
 #### Scenario: web-content-items/R8-S2 Typing makes the changes unsaved and the head keeps the saved state
@@ -2115,7 +2115,7 @@ The `gap-fill` `View` SHALL show the projected text with an input "Gap n" per ga
 #### Scenario: web-content-items/R11-S5 Keyboard order in the preview
 - **GIVEN** the item of R11-S1 in the editor at 80rem and wider, and in a second run at 360 CSS px
 - **WHEN** the teacher tabs from the Title field
-- **THEN** the order is the Title field, the text area, "Save", "Discard" when enabled, then the inputs "Gap 1" and "Gap 2" of the preview in the order of the text
+- **THEN** the order is the Title field, the text area, the checkbox "Ignore punctuation" (web-content-items/R30), "Save", "Discard" when enabled, the select "Number of attempts", the textarea "Hint for students (optional)", the button "Save hint and attempts" (R25), then the inputs "Gap 1" and "Gap 2" of the preview in the order of the text
 - **AND** Escape and Enter in a preview input do nothing: no dialog, no request, no submit of the editor form, since the preview is outside it
 
 #### Scenario: web-content-items/R11-S6 `outlineText` writes each gap as ___ and gives the first non-blank line
@@ -2678,10 +2678,10 @@ The checkbox, the badge and their messages SHALL be in English and Russian, fit 
 - **AND** focus stays on the checkbox through the call, and the item's row in the outline has the badge and the accessible name ending with "Hidden from students"
 
 ### Requirement: R25 The teacher sets the number of attempts and a hint of an item
-The editor of a saved item of a registered type SHALL have the field "Hint for students (optional)", for a type checked automatically also the select "Number of attempts", and one own button that saves the changed fields with `PUT` or `DELETE` on `.../items/{itemId}/attempts` and `/hint`; a failure keeps the typed value and shows at its field. In every saved item's editor these controls SHALL stand between the footer and the preview, whatever Tab list another capability gives.
+The editor of a saved item of a registered type SHALL have the field "Hint for students (optional)", for an item checked automatically (web-item-test R7) also the select "Number of attempts", and one own button that saves the changed fields with `PUT` or `DELETE` on `.../items/{itemId}/attempts` and `/hint`; a failure keeps the typed value and shows at its field. These controls SHALL stand between the footer and the preview, whatever Tab list another capability gives.
 
 #### Scenario: web-content-items/R25-S1 A type checked automatically has both fields
-- **GIVEN** at 80rem and wider, UI language `en`, a saved item of each of the types gap-fill, dropdown, gap-fill-word-box, test, true-false, numeric, matching, reorder, sort and label-pictures, one per run
+- **GIVEN** at 80rem and wider, UI language `en`, a saved item of each of the types gap-fill, dropdown, gap-fill-word-box, test (not unchecked), true-false, numeric, matching, reorder, sort and label-pictures, one per run
 - **WHEN** the item is opened
 - **THEN** in every run a separate form after the item form's footer and before "How students see it" holds the heading "Hint and attempts", the select "Number of attempts" with the options "No limit", "1" to "10" in this order and the help text "After the last attempt students see the correct answer. Students who have already used that many attempts cannot send another answer.", the textarea "Hint for students (optional)" (in the course's `lang`) with the help text "Up to 500 characters. Leave empty to remove the hint.", and the secondary button "Save hint and attempts"
 - **AND** no request is sent and no note stands beside the button
@@ -2878,7 +2878,7 @@ The editor of a saved item of a registered type SHALL have the field "Hint for s
 - **AND** in the third run no list is requested and the session-ended flow of web-auth R6 runs
 
 ### Requirement: R33 Unsaved attempts and hint are not lost
-Unsaved attempts or hint SHALL count as unsaved changes of the item: each way out that asks about the item form SHALL ask about them too, an item found gone SHALL keep them, and "Discard" and "Load saved version" SHALL leave them alone. Their save and the other item requests SHALL exclude each other. An answer for an item left meanwhile SHALL update only its row, and no answer SHALL overwrite a typed value.
+Unsaved attempts or hint SHALL count as unsaved changes of the item: each way out that asks about the item form SHALL ask about them too, an item found gone SHALL keep them, and "Discard" and "Load saved version" SHALL leave them alone. Their save and the other item requests SHALL exclude each other. An answer for an item left meanwhile SHALL update only its row, and no answer SHALL overwrite a typed value. A limit hidden by web-item-test R7 is exempt.
 
 #### Scenario: web-content-items/R33-S1 Each way out asks, and the answer covers both forms
 - **GIVEN** an item B open with only a typed hint unsaved, and in a second run with its title changed too
@@ -2987,7 +2987,7 @@ Unsaved attempts or hint SHALL count as unsaved changes of the item: each way ou
 - **THEN** no dialog opens and both values stay, unsaved
 
 ### Requirement: R32 The preview box shows the attempt line and the hint button
-Under the type's view the "How students see it" box of a saved item SHALL show "Attempt 1 of N" when the type is checked automatically and a limit is chosen, and the button "Show hint" when the typed hint is not blank; pressing it SHALL show the hint in its place. Both SHALL follow the typed values, saved or not, and the box SHALL send nothing.
+Under the type's view the "How students see it" box of a saved item SHALL show "Attempt 1 of N" when the item is checked automatically (web-item-test R7) and a limit is chosen, and the button "Show hint" when the typed hint is not blank; pressing it SHALL show the hint in its place. Both SHALL follow the typed values, saved or not, and the box SHALL send nothing.
 
 #### Scenario: web-content-items/R32-S1 The attempt line follows the chosen limit
 - **GIVEN** a saved gap-fill item with no limit, UI language `en`
@@ -3075,3 +3075,114 @@ The attempts and hint texts SHALL exist in English and Russian. The fields SHALL
 - **GIVEN** an item with a textarea taller than the window, at 1280x800 and at 360x640
 - **WHEN** the select, the textarea and the button of the settings are focused in turn
 - **THEN** none of them is hidden behind the item form's footer or the tab bar
+
+### Requirement: R30 The teacher sets a gap-fill item to ignore punctuation
+
+Besides R9's text area, the gap-fill `Editor` SHALL show a checkbox "Ignore punctuation" with a hint, in a saved item, a new draft and an import region draft, ticked when `ignorePunctuation` is `true`. As exceptions to R9 and R9-S4, it stands between the text field and the footer, and a toggle emits the payload's own segments. A text edit SHALL keep the property as the payload has it. A tick emits `true`; an untick the last other value seen, else no property. The preview does not change.
+
+#### Scenario: web-content-items/R30-S1 The checkbox stands between the text area and the footer
+- **GIVEN** a saved gap-fill item whose payload is the segments text "I have a ", gap "kitty", text "." and no `ignorePunctuation`, UI language `en`, from 64rem and in a second run below 64rem, in a third run with `ignorePunctuation` `false`, in a fourth `null`, in a fifth `true` (a component test)
+- **WHEN** the editor is shown
+- **THEN** after the text area and its hint, and before the footer with "Save", a native checkbox named "Ignore punctuation" is shown (no `role="switch"`), unticked in the first four runs and ticked in the fifth, enabled
+- **AND** directly under it the hint reads "Commas, quotes, dashes and other punctuation marks in answers do not count. Hyphens and apostrophes inside a word, and signs and separators in numbers such as -5 or 0.5, still count.", the checkbox is described by it (`aria-describedby`), and neither carries a content `lang`
+- **AND** the next control after the text area in the tab order is the checkbox, and after it "Save"
+- **AND** in a further run with markup errors listed after a Save (R10-S1), the list stays directly under the text area's hint, the checkbox stands below the list and is not marked invalid
+
+#### Scenario: web-content-items/R30-S2 Ticking makes an unsaved change and Save sends the flag
+- **GIVEN** the item of the first run of R30-S1 with the version 3, no title and the `PATCH` held (a component test)
+- **WHEN** the teacher ticks the checkbox, then presses "Save", and the `PATCH` is answered 200 with the item holding `ignorePunctuation` `true` and the version 4
+- **THEN** the tick sends no request, the note reads "Unsaved changes" and "Discard" is enabled
+- **AND** exactly one `PATCH` is sent with `{"version": 3, "title": null, "payload": {"segments": [...], "ignorePunctuation": true}}`, the segments as stored
+- **AND** while the request is held the checkbox stays enabled, and after the answer it stays ticked and the note reads "Saved" with "Discard" disabled
+- **AND** in a further run, after the tick, choosing another row asks "Discard changes?" first (R8)
+- **AND** in a further run where the item is found gone (R8), the checkbox stays enabled, as the text area does
+
+#### Scenario: web-content-items/R30-S3 The saved flag is there after a reload, against the real backend
+- **GIVEN** the real backend and a saved gap-fill item `I have a [kitty/cat].` without the flag, at 1280 CSS px
+- **WHEN** the teacher ticks "Ignore punctuation", presses "Save" and reloads the page, then changes the text to `I have a [kitty/cat/pet].`, presses "Save" and reloads again
+- **THEN** the first `PATCH` body's payload holds `"ignorePunctuation": true`, and after the first reload the checkbox is ticked
+- **AND** the second `PATCH` body's payload holds `"ignorePunctuation": true` with the new segments, and after the second reload the checkbox is ticked and the text area holds the new text
+
+#### Scenario: web-content-items/R30-S4 A text edit keeps the property as the payload has it
+- **GIVEN** gap-fill items stored with no `ignorePunctuation`, with `null`, with `false` and with `true`, one per run, and a fifth run with a Russian course, the UI language `ru`, the text «Я иду в [школу].» and `true` (a component test)
+- **WHEN** the teacher changes the text of the text area and presses "Save"
+- **THEN** the `PATCH` payload holds the new segments and the property exactly as stored: no `ignorePunctuation` key in the first run, `null`, `false` and `true` in the next runs, and `true` in the fifth
+- **AND** the checkbox keeps its state through the typing: ticked only for `true`
+
+#### Scenario: web-content-items/R30-S5 Toggling back returns to the saved state
+- **GIVEN** gap-fill items with no `ignorePunctuation`, with `null`, with `false` and with `true`, one per run, a gap of one holding the answers " go " and "GO" (a component test)
+- **WHEN** the teacher toggles the checkbox twice (tick then untick, or for `true` untick then tick)
+- **THEN** after the first toggle the note reads "Unsaved changes", after the second "Saved" with "Discard" disabled, and no request was sent
+- **AND** "Save" after the two toggles sends the stored payload exactly, the edge spaces of " go " included
+- **AND** in a further run the stored `false` item is ticked, its text edited and the box unticked: "Save" sends `"ignorePunctuation": false`
+- **AND** in a further run the stored `true` item is unticked and saved: the `PATCH` payload has no `ignorePunctuation` key
+
+#### Scenario: web-content-items/R30-S6 Discard, "Load saved version" and another item reset the checkbox
+- **GIVEN** a part with a gap-fill item stored with `ignorePunctuation` `true` and one stored without it (a component test)
+- **WHEN** in a first run the teacher unticks the first item's box and confirms "Discard changes"; in a second run ticks the second item's box, saves, gets 409 and confirms "Load saved version" for a saved version without the flag; and in a third run unticks the first item's box, chooses the second row, confirms "Discard changes" and then chooses the first row again
+- **THEN** in the first run the box is ticked again, and in the second it is unticked, both with the note "Saved"
+- **AND** in the third run the second item's box is unticked and then the first item's box is ticked
+
+#### Scenario: web-content-items/R30-S7 A draft creates the item with the flag only when ticked
+- **GIVEN** a new gap-fill draft with the text `I have a [kitty/cat].`, one run each: never ticked, ticked, and ticked then unticked (a component test)
+- **WHEN** the draft is shown and then the teacher presses "Save"
+- **THEN** the draft shows the checkbox unticked, with the note "Not saved yet", and ticking it sends no request
+- **AND** in the ticked run the `POST` payload holds `"ignorePunctuation": true`, and after the 201 answer the box is ticked
+- **AND** in the other two runs the `POST` payload has no `ignorePunctuation` key, the body being that of R9-S7
+
+#### Scenario: web-content-items/R30-S8 The import region draft has the checkbox
+- **GIVEN** an import region draft of the type gap fill (a component test)
+- **WHEN** the teacher ticks "Ignore punctuation" and saves the draft, and in a second run saves it without ticking
+- **THEN** the checkbox with its hint stands under the text area, unticked at the start
+- **AND** the create request's payload holds `"ignorePunctuation": true` in the first run and has no `ignorePunctuation` key in the second
+- **AND** while the create request is held the editor is `inert`, the checkbox with its other fields
+
+#### Scenario: web-content-items/R30-S9 Toggling does not change the preview
+- **GIVEN** a saved gap-fill item with two gaps, its preview shown with "puppy" typed into "Gap 1" (a component test)
+- **WHEN** the teacher ticks the checkbox and then unticks it, and the preview delay passes
+- **THEN** "puppy" stays in "Gap 1", the preview box shows the same text and inputs with no note or marker about punctuation, and no request is sent
+- **AND** `project` of the flagged payload, which is the `View`'s `content`, holds no `ignorePunctuation`
+
+#### Scenario: web-content-items/R30-S10 Toggling keeps the typed text and the shown messages
+- **GIVEN** an item with unsaved changes and the typed text `I have a [kitty / cat].`, and in a second run the text of R10-S1 after a failed Save with its list shown (a component test)
+- **WHEN** the teacher toggles the checkbox
+- **THEN** the text area holds the typed text with its spacing
+- **AND** in the second run the list, its messages and the text area's mark stay as they were (R10-S7)
+
+#### Scenario: web-content-items/R30-S11 A 400 at the flag shows the footer banner only
+- **GIVEN** a gap-fill item with the box ticked and the `PATCH` answered 400 `VALIDATION_FAILED` with `[{"field": "payload.ignorePunctuation", "code": "INVALID_TYPE"}]` (a component test)
+- **WHEN** the teacher presses "Save"
+- **THEN** the footer banner "Some of the entered values are not valid." is shown (R7-S13), and neither the text area nor the checkbox is marked or gets a message of its own
+- **AND** the box stays ticked
+
+#### Scenario: web-content-items/R30-S12 A toggle around a Save
+- **GIVEN** the item of the first run of R30-S1 with the version 3, no title and the `PATCH` held, and in a second run the same item with its `PATCH` requests answered at once (a component test)
+- **WHEN** in the first run the teacher ticks the box, presses "Save", unticks it while the request is held, the request is answered 200 with `ignorePunctuation` `true` and the version 4, and the teacher presses "Save" again; in the second run the teacher ticks the box, saves (200 with `true`, version 4), unticks it and saves again (200 without the property, version 5)
+- **THEN** in the first run, after the answer the box is unticked, the note reads "Unsaved changes" and "Discard" is enabled, and the second `PATCH` sends the version 4 and a payload with no `ignorePunctuation` key
+- **AND** in the second run the untick after the saved tick reads "Unsaved changes", the second `PATCH` payload has no `ignorePunctuation` key, and after its answer the note reads "Saved"
+
+### Requirement: R31 The punctuation checkbox in Russian, on phones and by keyboard
+
+The checkbox of R30 SHALL have its label and hint in `ru`, wrap them at 360 CSS px without a horizontal scroll, be one hit target of label and box, and be usable by keyboard with a visible focus that the sticky footer does not cover.
+
+#### Scenario: web-content-items/R31-S1 The Russian label and hint
+- **GIVEN** a Russian course, the UI language `ru` and a saved gap-fill item with the text «У меня есть [котёнок/кот].» (a component test)
+- **WHEN** the editor is shown
+- **THEN** the checkbox is named «Не учитывать знаки препинания» and described by «Запятые, кавычки, тире и другие знаки препинания в ответах не учитываются. Дефис и апостроф внутри слова и знаки в числах, например -5 или 0,5, учитываются.», the rendered text compared with plain spaces
+
+#### Scenario: web-content-items/R31-S2 Label and hint fit at 360 CSS px
+- **GIVEN** a saved gap-fill item at 360 CSS px, UI language `en`, and in a second run `ru` (a browser test)
+- **WHEN** the teacher scrolls the editor to the checkbox
+- **THEN** the label stands beside the box, wrapping only if it must, and the hint wraps under it, neither clipped, the page has no horizontal scroll, and neither is covered by the sticky footer or the tab bar
+
+#### Scenario: web-content-items/R31-S3 Keyboard use of the checkbox
+- **GIVEN** a saved gap-fill item at 1280 CSS px and at 360 CSS px, with focus in the text area (a browser test)
+- **WHEN** the teacher presses Tab and then Space, and then Space again
+- **THEN** focus is on the checkbox, whose accessible name is "Ignore punctuation" and whose accessible description is the hint, with a visible focus ring not covered by the sticky footer or the tab bar
+- **AND** the first Space ticks it and the second unticks it, and neither sends a request
+
+#### Scenario: web-content-items/R31-S4 The label and the box are one hit target
+- **GIVEN** a saved gap-fill item at 1280 CSS px with a mouse, and at 360 CSS px on a touch screen (a browser test)
+- **WHEN** the teacher presses the words of the label
+- **THEN** the checkbox toggles
+- **AND** the label with its box is at least 2rem high with a mouse and at least 2.75rem high on touch, within 0.5 CSS px

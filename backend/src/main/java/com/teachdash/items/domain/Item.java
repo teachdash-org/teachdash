@@ -13,6 +13,7 @@ public record Item(
 		boolean teacherOnly,
 		String hint,
 		Integer maxAttempts,
+		boolean answersSuggested,
 		int position,
 		long version,
 		Instant createdAt,

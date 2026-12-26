@@ -11,7 +11,7 @@ in the outline row.
 
 ### Requirement: R1 The teacher adds an Audio item, uploads its file and edits the script
 
-The client SHALL register the type `audio` (seventeenth entry, group "Material" after Image; no `draftFocus`). The Editor SHALL show the upload control first (pick or drop, no paste), then the uploaded file in a native player, "Script (optional)" and the checkbox "Hide the script from students", and send `{mediaId, script?, scriptHidden?}` with a blank script and an unticked box left out. "Replace audio" uploads a new file and swaps the id; a running upload disables Save.
+The client SHALL register the type `audio`. The Editor SHALL show the upload control first (pick or drop, no paste), then the file in a native player, "Script (optional)" and the checkbox "Hide the script from students", and send `{mediaId, script?, scriptHidden?}` with a blank script and an unticked box left out, and no flag without a script. With no stored flag, the box opens ticked only for a blank script. "Replace audio" uploads a new file and swaps the id; a running upload disables Save.
 
 #### Scenario: web-item-audio/R1-S1 The registry entry of the type
 - **GIVEN** the application's registry (a unit test), the UI language `en` and in a second run `ru`
@@ -23,7 +23,7 @@ The client SHALL register the type `audio` (seventeenth entry, group "Material" 
 #### Scenario: web-item-audio/R1-S2 A pick opens a draft with the upload control first and focus on the Title
 - **GIVEN** the lesson page of a course with the content language `en`, a part with no item and the picker open, UI language `en`, and in a second run `ru`
 - **WHEN** the teacher activates "Audio" («Аудио»)
-- **THEN** no create request is sent (the only request is the limits request of the upload control), and below "Title (optional)" the pane shows, in this order, the upload control for audio in a group named "Audio file" («Аудиофайл») with "Choose file", its hint "or drop an audio file here" and its formats line "MP3 or M4A, up to 30 MB." (web-media R1), the empty textarea "Script (optional)" («Текст записи (необязательно)»), the unticked checkbox "Hide the script from students" («Скрыть текст от учеников»), and then "Save", "Discard" and the note "Not saved yet"
+- **THEN** no create request is sent (the only request is the limits request of the upload control), and below "Title (optional)" the pane shows, in this order, the upload control for audio in a group named "Audio file" («Аудиофайл») with "Choose file", its hint "or drop an audio file here" and its formats line "MP3 or M4A, up to 30 MB." (web-media R1), the empty textarea "Script (optional)" («Текст записи (необязательно)»), the ticked checkbox "Hide the script from students" («Скрыть текст от учеников»), and then "Save", "Discard" and the note "Not saved yet"
 - **AND** no player is shown before a file exists, and under "How students see it" stands the muted line of a draft (web-content-items R15-S2)
 - **AND** focus is on the Title field as for every draft whose entry has no `draftFocus` (web-content-items R15-S1), and the tab order is Title, "Choose file", "Script (optional)", the checkbox, "Save", "Discard"
 - **AND** the upload control takes no paste: a paste of an audio file starts nothing (web-media R1-S7)
@@ -45,7 +45,7 @@ The client SHALL register the type `audio` (seventeenth entry, group "Material" 
 
 #### Scenario: web-item-audio/R1-S5 The first Save creates the item, against the real backend
 - **GIVEN** the draft of R1-S2 over the real backend, with a generated MP3 (ID3-prefixed bytes) uploaded through the control
-- **WHEN** the teacher types the script "**Clerk:** Good morning.\n**Tom:** Two tickets, please.", leaves the item title empty and presses "Save"; in a second run, in a Russian course, a generated M4A (`ftyp M4A ` bytes) with the script «Ворона на ёлке» and the checkbox ticked; in a third run no script and the box unticked
+- **WHEN** the teacher types the script "**Clerk:** Good morning.\n**Tom:** Two tickets, please.", unticks the box, leaves the item title empty and presses "Save"; in a second run, in a Russian course, a generated M4A (`ftyp M4A ` bytes) with the script «Ворона на ёлке» and the checkbox left ticked; in a third run no script and the box left ticked
 - **THEN** one `POST` is sent with exactly `{"type": "audio", "payload": {"mediaId": "<F1>", "script": "**Clerk:** Good morning.\n**Tom:** Two tickets, please."}}` and no `title` key (web-content-items R16), the answer is 201, the footer reads "Saved", `?item=` holds the new id, the player stays shown and the row reads "Audio" with "**Clerk:** Good morning."
 - **AND** the second run's payload has exactly `mediaId`, `script` (character by character) and `"scriptHidden": true`, and the row reads «Аудио» with «Ворона на ёлке»
 - **AND** the third run's payload has exactly `mediaId` and the row reads "Audio" alone
@@ -53,10 +53,10 @@ The client SHALL register the type `audio` (seventeenth entry, group "Material" 
 #### Scenario: web-item-audio/R1-S6 A blank script and an unticked box are left out and the typed text stays
 - **GIVEN** an audio draft with an uploaded file (a component test over a stubbed save), in separate runs with the script "", "   ", "\n\t" and a single no-break space U+00A0
 - **WHEN** the teacher presses "Save"
-- **THEN** the first three payloads have exactly `mediaId`, with no `script` and no `scriptHidden` key, no message is shown and the field keeps the typed text
-- **AND** the no-break space is not blank: that payload holds `"script": "\u00a0"`
-- **AND** a script " Spaced   line <b>Hi</b> $x^2$ \n\nSecond " is sent character by character, never trimmed or normalised
-- **AND** a ticked box sends `"scriptHidden": true` (also with no script), and unticking it again drops the key: `false` is never sent, and a stored `"scriptHidden": false` opens unticked
+- **THEN** the first three payloads have exactly `mediaId`, with no `script` and no `scriptHidden` key, although the box is ticked, no message is shown and the field keeps the typed text
+- **AND** the no-break space is not blank: that payload holds `"script": "\u00a0"` and `"scriptHidden": true`
+- **AND** a script " Spaced   line <b>Hi</b> $x^2$ \n\nSecond " is sent character by character, never trimmed or normalised, with `"scriptHidden": true`
+- **AND** a ticked box sends `"scriptHidden": true` only with a script that is not blank, and unticking it drops the key: `false` is never sent, and a stored `"scriptHidden": false` opens unticked, also with a blank script
 
 #### Scenario: web-item-audio/R1-S7 A stored item opens with its player and no upload control
 - **GIVEN** a stored audio item with `{"mediaId": "<F1>", "script": "Old script", "scriptHidden": true}` and `version` 1
@@ -115,6 +115,27 @@ The client SHALL register the type `audio` (seventeenth entry, group "Material" 
   - `errors.mediaId.INVALID_FORMAT`: "Upload the audio again." / «Загрузите аудио ещё раз.»
   - `errors.script.TOO_LONG`: "The script is longer than {{max}} characters. Shorten it." / «Текст записи длиннее {{max}}␣символов. Сократите его.»
 - **AND** the `ru` texts follow the Russian rules of the design code (formal «вы», imperatives for messages, ё written as ё, U+00A0 between a number and its unit), no other `items.audio` key exists, and the group name and the player name reuse `media.upload.labelAudio` and `items.types.audio.full` ("Audio file" / «Аудиофайл», "Audio" / «Аудио»)
+
+#### Scenario: web-item-audio/R1-S15 A stored item opens unchanged, ticked with no script and unticked with a script and no flag
+- **GIVEN** a stored audio item (a component test over a stubbed API) with `{"mediaId": "<F1>"}`, in a second run with `{"mediaId": "<F1>", "scriptHidden": true}`, and in a third run with `{"mediaId": "<F1>", "script": "Old script"}`
+- **WHEN** the teacher opens it
+- **THEN** the checkbox is ticked in the first two runs and unticked in the third, and in every run the footer reads "Saved" and no write request is sent
+- **AND** in the first run a script "Hello" typed and saved sends a `PATCH` whose payload has exactly `mediaId`, `script` and `"scriptHidden": true`
+- **AND** in the second run a letter typed into the script and deleted leaves the note "Unsaved changes", and "Save" sends a `PATCH` whose payload has exactly `mediaId`
+- **AND** in the third run an edited script, saved, sends a `PATCH` whose payload has `mediaId` and `script` and no `scriptHidden` key
+
+#### Scenario: web-item-audio/R1-S16 Unticking with a blank script is not saved
+- **GIVEN** an audio draft with an uploaded file and a blank script, in a second run a stored item `{"mediaId": "<F1>"}`, and in a third run a draft with no file yet (a component test over a stubbed API)
+- **WHEN** the teacher unticks the box
+- **THEN** the box stays unticked, no write request is sent, and the footer note stays "Not saved yet" (in the second run "Saved")
+- **AND** a file then uploaded with the id F9 (in the first two runs through "Replace audio", in the third as the first file) leaves the box unticked, and a script "Hello" typed next and saved sends a payload with `mediaId` F9 and `script` and no `scriptHidden` key
+- **AND** in a fourth run the draft of the first run is saved with the box unticked and the script still blank: the payload has exactly `mediaId`, the box stays unticked, and when the teacher opens another item and then this one again, the box is ticked
+
+#### Scenario: web-item-audio/R1-S17 The box reads ticked after the window crosses 64rem
+- **GIVEN** the lesson page at 64rem and wider with an audio draft with an uploaded file and a blank script, the box untouched, and in a second run unticked (a component test)
+- **WHEN** the window crosses to below 64rem and back
+- **THEN** the box is ticked in both runs
+- **AND** in the first run a script "Hello" typed and saved sends a payload with `"scriptHidden": true`
 
 ### Requirement: R2 Missing files and server errors stand at their fields
 

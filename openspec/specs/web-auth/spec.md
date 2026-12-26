@@ -830,6 +830,7 @@ A visitor's join on `/join` answered 202 `{mailedTo}` SHALL replace the form wit
 - **GIVEN** the verification request is held
 - **WHEN** `/verify-email#token=abc` is opened and more than 10 seconds pass
 - **THEN** only the title and "Loading…" are shown under the band, focus was not moved by the app and the request is not cancelled
+- **AND** at 30 seconds (web-client R51) the request is cancelled and not repeated, focus is on the title, and a danger alert with the `errors.timeout` text and a secondary "Try again" are shown
 
 #### Scenario: web-auth/R12-S5 A link without a token
 - **GIVEN** a visitor, and in a second run a signed-in teacher
@@ -984,6 +985,8 @@ A visitor's join on `/join` answered 202 `{mailedTo}` SHALL replace the form wit
 - **GIVEN** the request is held
 - **WHEN** the form is submitted and more than 10 seconds pass
 - **THEN** the button is still busy, no error is shown and the request is not cancelled or repeated
+- **AND** at 30 seconds (web-client R51) the request is cancelled and not repeated, and an alert above the button shows the `errors.timeout` text
+- **AND** the field keeps its value, both controls are enabled and focus is on the button
 
 #### Scenario: web-auth/R9-S11 Focus on arrival
 - **GIVEN** a visitor, in separate runs

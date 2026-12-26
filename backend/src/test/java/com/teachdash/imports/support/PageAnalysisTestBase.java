@@ -71,6 +71,21 @@ public abstract class PageAnalysisTestBase extends ImportExtractApiTest {
 				+ r[1] + ",\"width\":" + r[2] + ",\"height\":" + r[3] + "}}";
 	}
 
+	/** A theory entry with a {@code continues}; both rectangles are "x,y,width,height". */
+	protected static String continuedBlock(String rect, String continues) {
+		return withContinues(theoryBlock(rect), rectJson(continues));
+	}
+
+	/** The entry with this JSON as its {@code continues}, written exactly as given. */
+	protected static String withContinues(String entry, String continuesJson) {
+		return entry.substring(0, entry.length() - 1) + ",\"continues\":" + continuesJson + "}";
+	}
+
+	protected static String rectJson(String rect) {
+		String[] r = rect.split(",");
+		return "{\"x\":" + r[0] + ",\"y\":" + r[1] + ",\"width\":" + r[2] + ",\"height\":" + r[3] + "}";
+	}
+
 	protected static String layout(String... entries) {
 		return "{\"blocks\":[" + String.join(",", entries) + "]}";
 	}

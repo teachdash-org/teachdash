@@ -15,6 +15,7 @@ import ru from '../i18n/ru.json'
 import { ApiError, setUnauthorizedHandler } from '../api/client'
 import { itemDeleteImpact } from '../api/deleteImpact'
 import { deleteItem } from '../api/items'
+import { watchCallerReads } from '../test-caller-read'
 import { DiscardChangesDialog } from '../ui/DiscardChangesDialog'
 import { DeleteItemDialog } from './ItemDialogs'
 
@@ -648,13 +649,20 @@ test('[web-content-structure/R14-S1] Delete pressed in the item dialog while the
 
     await confirmAndWaitBusy()
     if (run === '404 while held') {
-      await counts.answer(0, problem(404, 'NOT_FOUND'))
+      const read: string[] = []
+      const mark = watchCallerReads((url) => read.push(url))
+      const refused = problem(404, 'NOT_FOUND')
+      await counts.answer(0, mark(refused, counts.requests[0].url))
+      await waitFor(() => expect(read).toEqual([counts.requests[0].url]))
     }
     // the line keeps "Counting students…" while the delete runs
     expect(lineOf(), run).toBe(en.deleteImpact.loading)
     await deletes.end(0, 'deleted')
     expect(screen.queryByRole('dialog'), run).toBeNull()
-    expect(counts.requests[0].signal?.aborted, run).toBe(true)
+    // a request that has ended is no longer aborted (R51-S6)
+    expect(counts.requests[0].signal?.aborted, run).toBe(
+      run !== '404 while held',
+    )
     if (run === 'count after') {
       await counts.answer(0, json({ affectedStudents: 3 }))
     } else if (run === '404 after') {
