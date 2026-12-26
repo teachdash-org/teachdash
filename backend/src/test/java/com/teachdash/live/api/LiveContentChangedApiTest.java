@@ -371,7 +371,11 @@ class LiveContentChangedApiTest extends LiveAnswerChangeApiTest {
 
 		// then each stream receives exactly one content-changed, that of the last rename, and no other event
 		assertContentChanged(1, owner, annaStream);
-		assertEquals(1, countParts(lesson));
+		// and the rolled-back create left no item
+		assertEquals(1, jdbc.sql("select count(*) from items where part_id = :part")
+				.param("part", part)
+				.query(Long.class)
+				.single());
 	}
 
 	@Test
@@ -395,11 +399,15 @@ class LiveContentChangedApiTest extends LiveAnswerChangeApiTest {
 		// when teacher A renames the second lesson, teacher B renames theirs, and at T plus 3 h 59 min teacher A renames "Past simple"
 		status(teacher.patch(lessonPath(english, second), title("Perfect")), 200);
 		status(otherTeacher.patch(lessonPath(german, german.lesson()), title("Dativ")), 200);
+		// then teacher A's streams receive nothing for them, and teacher B's one, for their own rename
+		assertContentChanged(0, owner, annaStream);
+		assertContentChanged(1, other);
 		testClock().advance(Duration.ofHours(3).plusMinutes(59));
 		status(teacher.patch(lessonPath(english, english.lesson()), title("Past")), 200);
 
-		// then teacher A's streams receive exactly one content-changed, and teacher B's one
-		assertContentChanged(1, owner, annaStream, other);
+		// then teacher A's streams receive exactly one content-changed, and teacher B's no further one
+		assertContentChanged(1, owner, annaStream);
+		assertContentChanged(0, other);
 	}
 
 	@Test
