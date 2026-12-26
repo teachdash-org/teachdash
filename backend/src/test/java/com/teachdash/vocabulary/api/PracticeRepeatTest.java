@@ -5,6 +5,7 @@ import static com.teachdash.support.EchoCheck.assertLogAbsent;
 import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.charset.StandardCharsets;
@@ -19,6 +20,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 
 import javax.sql.DataSource;
@@ -35,6 +37,7 @@ import com.teachdash.answers.support.HeldRace;
 import com.teachdash.answers.support.HeldRace.Held;
 import com.teachdash.media.support.LogCapture;
 import com.teachdash.support.TestClient;
+import com.teachdash.vocabulary.persistence.VocabularyPracticeRepository.KeptResult;
 import com.teachdash.vocabulary.support.PracticeApiTest;
 
 /** vocabulary R14: a repeated practice answer is counted once. */
@@ -204,6 +207,29 @@ class PracticeRepeatTest extends PracticeApiTest {
 			String code) {
 	}
 
+	private static String withGroup(int group, UnaryOperator<String> change) {
+		String[] groups = KEY.split("-");
+		groups[group] = change.apply(groups[group]);
+		return String.join("-", groups);
+	}
+
+	/** {@code KEY} with one defect of its 8-4-4-4-12 form each. */
+	private static List<BadKey> oneDefectKeys() {
+		List<String> keys = new ArrayList<>();
+		for (int group = 0; group < 5; group++) {
+			keys.add(withGroup(group, hex -> hex.substring(1)));
+			keys.add(withGroup(group, hex -> hex + "0"));
+		}
+		// the last group with a "g" is among the values written out in the test
+		for (int group = 0; group < 4; group++) {
+			keys.add(withGroup(group, hex -> "g" + hex.substring(1)));
+		}
+		for (int hyphen : List.of(8, 13, 18, 23)) {
+			keys.add(new StringBuilder(KEY).deleteCharAt(hyphen).toString());
+		}
+		return keys.stream().map(key -> new BadKey(key, "INVALID_FORMAT")).toList();
+	}
+
 	@Test
 	@DisplayName("[vocabulary/R14-S5] Only the hyphenated hex form is a key")
 	void onlyTheHyphenatedHexFormIsAKey() {
@@ -213,7 +239,7 @@ class PracticeRepeatTest extends PracticeApiTest {
 		UUID apple = enRu(student, teacher, "apple", "яблоко");
 		List<UUID> ids = List.of(apple, UUID.randomUUID());
 		TestClient client = loggedInAs("anna@example.com");
-		List<BadKey> bad = List.of(
+		List<BadKey> bad = new ArrayList<>(List.of(
 				new BadKey("", "INVALID_FORMAT"),
 				new BadKey("xyz-secret", "INVALID_FORMAT"),
 				new BadKey("1-1-1-1-1", "INVALID_FORMAT"),
@@ -224,7 +250,8 @@ class PracticeRepeatTest extends PracticeApiTest {
 				new BadKey(5, "INVALID_TYPE"),
 				new BadKey(true, "INVALID_TYPE"),
 				new BadKey(List.of("x"), "INVALID_TYPE"),
-				new BadKey(Map.of(), "INVALID_TYPE"));
+				new BadKey(Map.of(), "INVALID_TYPE")));
+		bad.addAll(oneDefectKeys());
 
 		// when the student posts each value to both ids, then a right answer with the nil key twice
 		List<Executable> checks = new ArrayList<>();
@@ -430,6 +457,28 @@ class PracticeRepeatTest extends PracticeApiTest {
 						() -> assertEquals(bCounted, states(b))),
 				() -> assertEquals(Set.copyOf(newest), keptKeys(a), "kept of A at the end"),
 				() -> assertEquals(Set.of(kb), keptKeys(b), "kept of B at the end"));
+
+		// and when C is answered with KC, D with 10 keys, C with a second key, and then the call with KC again
+		UUID c = enRu(student, teacher, "plum", "слива");
+		UUID d = enRu(student, teacher, "fig", "инжир");
+		String kc = UUID.randomUUID().toString();
+		String kcNext = UUID.randomUUID().toString();
+		Response cFirst = answerKeyed(client, c, "TYPE", "plum", kc);
+		assertResult(cFirst, true, "plum", 1, false);
+		for (int i = 0; i < 10; i++) {
+			answerKeyed(client, d, "TYPE", "fig", UUID.randomUUID().toString()).then().statusCode(200);
+		}
+		answerKeyed(client, c, "TYPE", "plum", kcNext).then().statusCode(200);
+		List<State> cCounted = states(c);
+		later();
+		Response cRepeat = answerKeyed(client, c, "TYPE", "plum", kc);
+
+		// then the keys of D have pushed none of C's out: the repeat is the first result and nothing is counted
+		assertAll("the call to C again",
+				() -> assertResult(cRepeat, true, "plum", 1, false),
+				() -> assertSameBody(cFirst, cRepeat),
+				() -> assertEquals(cCounted, states(c)),
+				() -> assertEquals(Set.of(UUID.fromString(kc), UUID.fromString(kcNext)), keptKeys(c)));
 	}
 
 	private Held twoBehindTheEntry(String run, UUID entry, String text, TestClient client, String firstKey,
@@ -538,6 +587,8 @@ class PracticeRepeatTest extends PracticeApiTest {
 			assertAll(
 					() -> assertEquals(1, rows, "kept results"),
 					() -> assertStoredNowhere(columns, wrong),
+					() -> assertFalse(new KeptResult(new byte[32], false, text, 0, false).toString().contains(text),
+							"the toString of a kept result holds the expected word"),
 					// and the log and the 409 body hold no word
 					() -> assertTrue(log.contains("capture-marker-R14-S13"), "the log output is not captured"),
 					() -> assertLogAbsent(log.toLowerCase(Locale.ROOT),

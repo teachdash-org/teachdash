@@ -21,11 +21,11 @@ Backend only. Read design.md first. Tests are in `backend/src/test/java/com/teac
   - Kept result: a wrong answer not kept (S1); a refused reuse overwrites the kept fingerprint or result (S3).
   - Reused key: no fingerprint comparison (S3); the mode left out of the fingerprint (S3); the normalised or trimmed answer in it (S3).
   - New answer: the key looked up without the entry (S4); a null key treated as one shared key (S4).
-  - Format: the `@Pattern` removed or loosened to what `UUID.fromString` takes (S5); lower-case hex only (S1).
+  - Format: the `@Pattern` removed or loosened to what `UUID.fromString` takes (S5); in all groups at once `{1,n}`, `{n,}` or any letter as a digit, and every hyphen optional (S5); lower-case hex only (S1).
   - Rejected call: the key kept before the CHOOSE check and not rolled back on the 409 (S6).
-  - Retention: no pruning, pruning across all entries, 9 or 11 kept in place of 10, and the newest chosen by `request_id` in place of `seq` (S10).
+  - Retention: no pruning, pruning across all entries, 9 or 11 kept in place of 10, the newest chosen by `request_id` in place of `seq`, and the inner `entry_id` of the pruning removed, so that keys of other entries push an entry's out (S10).
   - Lifetime: the kept `expected` replaced by the entry's current one (S8).
-  - Privacy: the raw answer stored as the fingerprint (S13); the answer logged in the service (S13).
+  - Privacy: the raw answer stored as the fingerprint (S13); the answer logged in the service (S13); the `toString` override of the kept result removed (S13).
   - S12: the second of two keyed calls answered with the first one's result (lookup by entry only).
 - [x] 3.3 Run `scripts/check-scenario-coverage.sh`. Verify: no scenario of this change is missing.
 
