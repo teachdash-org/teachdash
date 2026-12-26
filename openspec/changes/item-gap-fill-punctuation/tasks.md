@@ -20,7 +20,8 @@ No stub and no production code in this pass: the tests use HTTP, direct database
 
 ## 4. Checks
 
-- [ ] 4.1 Run `scripts/full-build` in the background. Verify: green, scenario coverage included.
+- [x] 4.1 Run `scripts/full-build` in the background. Verify: green, scenario coverage included. Result on 66eabae65: backend, checks, coverage and bridge ok; Vitest failed in two tests (`AdminTeachersPage.test.tsx` R3-S10, `ItemEditor.test.tsx` R8-S38). This change touches no file under `frontend/`, both files passed when run alone, and `ci-ok` is green on the same head; the cause of the two failures is not verified.
+- [ ] 4.2 Code-gate review F1 (D19): new unit test file `items/domain/normalise/IgnoringPunctuationTest` for `.` and `,` between two digits. Verify: green, and red when `CourseNormalisation.isIgnored` keeps only `:` between digits.
 
 ## Workflow follow-up
 
