@@ -12,7 +12,7 @@ Frontend only: no "Failing tests" section and no tests gate. Tests and code are 
 
 - [x] 2.1 Take the final shots of design.md "Shot list" (items 2, 4, 5 and 6) for the visual review (`.agents/zshots.md`); verify that the six files of the list exist
 - [ ] 2.2 Run `scripts/full-build` once, before the code gate request; it is green, the scenario coverage check included
-- [ ] 2.3 Write the PR block "Live check" from design.md "Live-check items", saying which were not done; verify in the PR description
+- [x] 2.3 Write the PR block "Live check" from design.md "Live-check items", saying which were not done; verify in the PR description
 
 ## Workflow follow-up
 
