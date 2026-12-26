@@ -1,17 +1,24 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { LiveStatus } from '../../ui/LiveStatus'
 import { ResultRow, ResultRows } from '../../ui/ResultRows'
 import { Translatable } from '../../ui/Translatable'
 import { UnitMessages } from '../../ui/UnitMessages'
+import { MarkDescription, MarkIcon } from '../../ui/UnitMark'
 import { catalogueRowOf } from '../catalogue'
 import { PlainText } from '../PlainText'
-import { isAcceptedList, isMarkList, SLOT, withSlot } from '../resultUnits'
+import {
+  isAcceptedList,
+  isMarkList,
+  SLOT,
+  unitMarks,
+  withSlot,
+} from '../resultUnits'
 import type {
   AnswerResultProps,
   ItemTypeEntry,
   Lang,
-  ViewProps,
+  MarkedViewProps,
 } from '../registry'
 import { isBlank } from '../isBlank'
 import { firstLine } from '../text'
@@ -190,6 +197,9 @@ function Item({
   pressed,
   disabled,
   messages = [],
+  mark,
+  markId,
+  rightAnswer,
   onPress,
 }: {
   text: string
@@ -197,6 +207,11 @@ function Item({
   disabled?: boolean
   // The messages of a marked left item, drawn under its button inside its list entry.
   messages?: { id: string; text: string }[]
+  // The result of a checked left item, with the id of its description and, under a wrong one,
+  // the right answer.
+  mark?: 'correct' | 'wrong'
+  markId?: string
+  rightAnswer?: ReactNode
   // The formatted pair number of a paired item.
   number?: string
   pressed: boolean
@@ -205,14 +220,22 @@ function Item({
   const { t } = useTranslation()
   const marked = messages.length > 0
   return (
-    <li className={marked ? styles.marked : undefined}>
+    <li
+      className={
+        marked || rightAnswer !== undefined ? styles.marked : undefined
+      }
+    >
       <button
         type="button"
-        className={styles.item}
+        className={mark ? `${styles.item} ${styles[mark]}` : styles.item}
         aria-pressed={number === undefined ? pressed : undefined}
         aria-invalid={marked ? 'true' : undefined}
         aria-describedby={
-          marked ? messages.map((message) => message.id).join(' ') : undefined
+          marked
+            ? messages.map((message) => message.id).join(' ')
+            : mark
+              ? markId
+              : undefined
         }
         aria-label={
           number === undefined
@@ -230,13 +253,26 @@ function Item({
         <span className={styles.label}>
           <PlainText text={text} lang={lang || undefined} />
         </span>
+        {mark && (
+          <span className={styles.markSlot}>
+            <MarkIcon mark={mark} />
+          </span>
+        )}
       </button>
       <UnitMessages inset messages={messages} />
+      {mark && markId && (
+        <MarkDescription
+          id={markId}
+          mark={mark}
+          rightAnswer={rightAnswer}
+          below
+        />
+      )}
     </li>
   )
 }
 
-// The View of a matching item (web-item-matching R3, R5): two lists of native buttons, select
+// The View of a matching item (web-item-matching R3, R5, R6): two lists of native buttons, select
 // an item and then its match, a press on a paired item undoes its pair. Without `onAnswer` the
 // state is local, by the left item's index and the right item's value, and nothing is sent. With
 // `onAnswer` it is controlled by the answer frame (R5-S1): the pairs are derived from `answer`
@@ -247,7 +283,8 @@ function Item({
 // number; the View tells the echo of its own report from a change from outside by the pairs.
 // A pick or a pair whose item is no longer in the content is dropped (the preview follows the
 // typing). One hidden polite status announces the pick, the pair and the undo of presses only;
-// the instruction line is static, so the lists never move.
+// the instruction line is static, so the lists never move. A checked left item shows its result
+// while it holds the checked match and has no message.
 function MatchingView({
   content,
   lang,
@@ -255,7 +292,8 @@ function MatchingView({
   onAnswer,
   disabled,
   errors,
-}: ViewProps<MatchingContent, Answer>) {
+  checked,
+}: MarkedViewProps<MatchingContent, Answer>) {
   const { t, i18n } = useTranslation()
   const headingId = useId()
   const left = textsOf(content?.left)
@@ -393,6 +431,18 @@ function MatchingView({
     })
   }
 
+  // The raw `answer`, so a mark is compared as the frame compares the answers.
+  const units = unitMarks(checked, answer, left.length)
+  const rightAnswer = (accepted: string | undefined) =>
+    accepted === undefined
+      ? undefined
+      : withSlot(
+          t('items.matching.result.rightAnswer', { answer: SLOT }),
+          <Translatable>
+            <PlainText text={accepted} lang={lang || undefined} />
+          </Translatable>,
+        )
+
   const format = new Intl.NumberFormat(i18n.language)
   const select = (pick: Pending, text: string) => {
     setPending(pick)
@@ -465,6 +515,7 @@ function MatchingView({
           <ul className={styles.items} aria-labelledby={`${headingId}-left`}>
             {left.map((text, index) => {
               const own = live.find((pair) => pair.left === index)
+              const unit = messages[index].length > 0 ? undefined : units[index]
               return (
                 <Item
                   key={index}
@@ -474,6 +525,13 @@ function MatchingView({
                   pressed={waiting?.side === 'left' && waiting.index === index}
                   disabled={controlled ? disabled : undefined}
                   messages={messages[index]}
+                  mark={unit?.mark}
+                  markId={`${headingId}-mark-${index}`}
+                  rightAnswer={
+                    unit?.mark === 'wrong'
+                      ? rightAnswer(unit.accepted[0])
+                      : undefined
+                  }
                   onPress={() => pressLeft(index)}
                 />
               )
@@ -598,6 +656,7 @@ export const matchingEntry: ItemTypeEntry<
   Editor: MatchingEditor,
   project,
   View: MatchingView,
+  marksInView: true,
   AnswerResult: MatchingAnswerResult,
   check,
 }

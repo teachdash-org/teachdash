@@ -94,6 +94,24 @@ async function answerAll(page: Page, seeded: Seeded, sent = answers) {
 const sendButtons = (page: Page) =>
   page.getByRole('button', { name: en.studentLesson.check, exact: true })
 
+const { correct, wrong } = en.studentLesson.result
+const wrongPair = (answer: string) =>
+  `${wrong} ${en.items.matching.result.rightAnswer.replace('{{answer}}', () => answer)}`
+// What the left items of the matching say after `answers`, in the left order.
+const storedMarks = [correct, wrongPair('собака'), wrongPair('дом')]
+
+// The marked left items of the matching, the third form, by their descriptions.
+async function expectMarkedMatching(page: Page, says: string[]) {
+  const marked = page
+    .locator('main form')
+    .nth(2)
+    .locator('button[aria-describedby]')
+  await expect(marked).toHaveCount(says.length)
+  for (const [index, text] of says.entries()) {
+    await expect(marked.nth(index)).toHaveAccessibleDescription(text)
+  }
+}
+
 async function openLesson(page: Page, seeded: Seeded) {
   await page.goto(lessonUrl(seeded))
   await expect(sendButtons(page)).toHaveCount(3)
@@ -227,9 +245,10 @@ for (const width of [1280, 360]) {
     await page.unrouteAll()
     await answerAll(page, seeded, rightAnswers)
     await page.goto(lessonUrl(seeded))
-    // gap fill and dropdown mark their gaps in place and draw no list
+    // gap fill, dropdown and matching mark their units in place and draw no list
     await expect(page.locator('form > div > [tabindex="-1"] p')).toHaveCount(3)
-    await expect(page.locator('form ol[aria-label]')).toHaveCount(1)
+    await expectMarkedMatching(page, Array(3).fill(correct))
+    await expect(page.locator('form ol[aria-label]')).toHaveCount(0)
     await expect(page.locator('form button[type="submit"]')).toHaveCount(0)
     await settle(page)
     for (const index of [0, 1, 2]) {
@@ -333,8 +352,9 @@ for (const width of [1280, 360]) {
     const seeded = await seed(page, playwright, baseURL)
     await answerAll(page, seeded)
     await openLesson(page, seeded)
-    // gap fill and dropdown show no rows to the student
-    await expectRowsOnTheWordEdge(page, 'lesson page', [8])
+    // no type here shows rows to the student: the matching items are marked
+    await expectMarkedMatching(page, storedMarks)
+    await expectRowsOnTheWordEdge(page, 'lesson page', [])
 
     await page.context().clearCookies()
     await loginInUi(page, seeded.teacher, /\/teacher$/)
@@ -454,8 +474,9 @@ test('[web-student-content/R6-S2] A comment follows the rows in a box', async ({
 
   const block = resultBlock(page.locator('main form').first())
   await expect(block.getByText(/^Checked by your teacher/)).toHaveCount(0)
-  // the order: the item result and the box, the gaps carrying the marks; a type that shows
-  // rows has them between the two
+  // the order: the item result and the box, the gaps and the matching items carrying the
+  // marks
+  await expectMarkedMatching(page, storedMarks)
   const order = (node: Locator) =>
     node.evaluate((element) =>
       [...element.children].map((child) => child.tagName),
@@ -463,7 +484,6 @@ test('[web-student-content/R6-S2] A comment follows the rows in a box', async ({
   expect(await order(block)).toEqual(['DIV', 'DIV'])
   expect(await order(resultBlock(page.locator('main form').nth(2)))).toEqual([
     'DIV',
-    'OL',
     'DIV',
   ])
   await expect(block.locator(':scope > div').first()).toHaveText(

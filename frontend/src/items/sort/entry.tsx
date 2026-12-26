@@ -13,6 +13,7 @@ import { LiveStatus } from '../../ui/LiveStatus'
 import { ResultRow, ResultRows } from '../../ui/ResultRows'
 import { Translatable } from '../../ui/Translatable'
 import { UnitMessages } from '../../ui/UnitMessages'
+import { MarkDescription, MarkIcon } from '../../ui/UnitMark'
 import { catalogueRowOf } from '../catalogue'
 import { isBlank } from '../isBlank'
 import { shuffledRights } from '../matching/shuffle'
@@ -22,10 +23,17 @@ import type {
   AnswerResultProps,
   ItemTypeEntry,
   Lang,
-  ViewProps,
+  MarkedViewProps,
 } from '../registry'
 import { isAcceptedList, isMarkList, SLOT, withSlot } from '../resultUnits'
-import { check, fit, placedWords, usable } from './answer'
+import {
+  check,
+  fit,
+  placedWords,
+  usable,
+  wordMarks,
+  type WordMark,
+} from './answer'
 import { SortEditor, type SortPayload } from './Editor'
 import styles from './entry.module.css'
 
@@ -110,6 +118,7 @@ function Word({
   pressed,
   disabled,
   describedBy,
+  mark,
   onPress,
   buttonRef,
 }: {
@@ -118,25 +127,53 @@ function Word({
   // The `aria-pressed` of a bank word; a placed word has none.
   pressed?: boolean
   disabled: boolean
-  // The id of the message of a marked word; without it the word is not marked.
+  // The id of the message of a word with an error; without it the word has none.
   describedBy?: string
+  // The result of a placed word that still stands where it was checked (web-item-sort R6).
+  mark?: WordMark
   onPress: (event: MouseEvent<HTMLButtonElement>) => void
   buttonRef: Ref<HTMLButtonElement>
 }) {
+  const { t } = useTranslation()
+  const markId = useId()
+  const right = mark?.right
   return (
-    <li>
+    // a word with a right answer is a column: its button and, under it, the line
+    <li className={right === undefined ? undefined : styles.withLine}>
       <button
         ref={buttonRef}
         type="button"
-        className={styles.word}
+        className={mark ? `${styles.word} ${styles[mark.mark]}` : styles.word}
         aria-pressed={pressed}
         aria-invalid={describedBy ? 'true' : undefined}
-        aria-describedby={describedBy}
+        aria-describedby={mark ? markId : describedBy}
         disabled={disabled}
         onClick={onPress}
       >
         <PlainText text={text} lang={lang || undefined} />
+        {mark && (
+          <span className={styles.markSlot}>
+            <MarkIcon mark={mark.mark} />
+          </span>
+        )}
       </button>
+      {mark && (
+        <MarkDescription
+          id={markId}
+          mark={mark.mark}
+          rightAnswer={
+            right === undefined
+              ? undefined
+              : withSlot(
+                  t('items.sort.result.rightAnswer', { answer: SLOT }),
+                  <Translatable>
+                    <PlainText text={right} lang={lang || undefined} />
+                  </Translatable>,
+                )
+          }
+          below
+        />
+      )}
     </li>
   )
 }
@@ -150,6 +187,7 @@ function Column({
   picked,
   disabled,
   codes,
+  markOf,
   onPut,
   onTake,
   register,
@@ -163,6 +201,7 @@ function Column({
   disabled: boolean
   // The backend's error codes at this column; any marks it.
   codes: readonly string[]
+  markOf: (slot: number) => WordMark | undefined
   onPut: (event: MouseEvent<HTMLButtonElement>) => void
   onTake: (slot: number, event: MouseEvent<HTMLButtonElement>) => void
   register: (
@@ -223,13 +262,15 @@ function Column({
         </Button>
         <div className={styles.body}>
           {slots.length === 0 ? null : (
-            <ul className={styles.words}>
+            <ul className={`${styles.words} ${styles.columnWords}`}>
               {slots.map((slot) => (
                 <Word
                   key={slot}
                   text={words[slot]}
                   lang={lang}
                   disabled={disabled}
+                  // none under the column's message
+                  mark={marked ? undefined : markOf(slot)}
                   onPress={(event) => onTake(slot, event)}
                   buttonRef={register('placed', slot)}
                 />
@@ -252,6 +293,8 @@ function Column({
 // the words of `answer`, found by their text, and a change reports one list of words per column.
 // One hidden polite status says each action; the instruction line is static. Focus goes to a
 // named control after every action, by a layout effect from a target computed at the press.
+// A placed word of a checked answer shows its result itself while it stands in the column it was
+// checked in (R6).
 function SortView({
   content,
   lang,
@@ -259,7 +302,8 @@ function SortView({
   onAnswer,
   disabled,
   errors,
-}: ViewProps<SortContent, string[][]>) {
+  checked,
+}: MarkedViewProps<SortContent, string[][]>) {
   const { t, i18n } = useTranslation()
   const shown = usable(content)
   const titles = shown?.titles ?? []
@@ -533,6 +577,11 @@ function SortView({
   }
 
   const bankMarked = bank.some(wordMarked)
+  const results = wordMarks(checked, titles.length)
+  const markOf = (column: number) => (slot: number) => {
+    const found = results.get(words[slot])
+    return found?.column === column ? found : undefined
+  }
 
   return (
     <div className={styles.view}>
@@ -588,6 +637,7 @@ function SortView({
             picked={pick !== null}
             disabled={locked}
             codes={columnCodes(column)}
+            markOf={markOf(column)}
             onPut={(event) => put(column, event)}
             onTake={(slot, event) => take(column, slot, event)}
             register={register}
@@ -699,6 +749,7 @@ export const sortEntry: ItemTypeEntry<SortPayload, SortContent, string[][]> = {
   Editor: SortEditor,
   project,
   View: SortView,
+  marksInView: true,
   check,
   AnswerResult: SortAnswerResult,
 }

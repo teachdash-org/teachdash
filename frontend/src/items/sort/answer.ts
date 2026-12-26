@@ -1,4 +1,5 @@
 import { isBlank } from '../isBlank'
+import { isAcceptedList, isMarkList } from '../resultUnits'
 import type { SortContent } from './entry'
 
 const objectOf = (value: unknown): Record<string, unknown> | null =>
@@ -60,6 +61,52 @@ export function placedWords(
     }
   }
   return placed
+}
+
+export type WordMark = {
+  mark: 'correct' | 'wrong'
+  // The column the word was checked in.
+  column: number
+  // The title of the right column, for a wrong word that has one to show.
+  right?: string
+}
+
+// The mark of each word of a checked answer, known by the word and never by its place, as a
+// placed word moves. A word the data repeats gets none; lists that do not line up give none.
+// It never throws: the View calls it.
+export function wordMarks(
+  checked:
+    { answer: unknown; marks: unknown; acceptedAnswers: unknown } | undefined,
+  columns: number,
+): Map<string, WordMark> {
+  const found = new Map<string, WordMark>()
+  if (!checked) return found
+  const { answer, marks, acceptedAnswers } = checked
+  const placed = placedWords(answer, columns)
+  if (
+    placed === null ||
+    !isMarkList(marks, placed.length) ||
+    !isAcceptedList(acceptedAnswers, placed.length)
+  ) {
+    return found
+  }
+  const seen = new Set<string>()
+  for (const [at, { word, column }] of placed.entries()) {
+    if (seen.has(word)) {
+      found.delete(word)
+      continue
+    }
+    seen.add(word)
+    const title = acceptedAnswers[at][0]
+    const shown =
+      marks[at] === 'wrong' && title !== undefined && !isBlank(title)
+    found.set(word, {
+      mark: marks[at],
+      column,
+      right: shown ? title : undefined,
+    })
+  }
+  return found
 }
 
 // The client check before a send (web-item-sort R5-S4): `REQUIRED` under the index of each

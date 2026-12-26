@@ -15,6 +15,7 @@ import { LiveStatus } from '../../ui/LiveStatus'
 import { ResultRow, ResultRows } from '../../ui/ResultRows'
 import { Translatable } from '../../ui/Translatable'
 import { UnitMessages } from '../../ui/UnitMessages'
+import { MarkDescription, MarkIcon } from '../../ui/UnitMark'
 import { catalogueRowOf } from '../catalogue'
 import { isBlank } from '../isBlank'
 import { shuffledRights } from '../matching/shuffle'
@@ -23,9 +24,16 @@ import type {
   AnswerResultProps,
   ItemTypeEntry,
   Lang,
-  ViewProps,
+  MarkedViewProps,
 } from '../registry'
-import { isAcceptedList, isMarkList, SLOT, withSlot } from '../resultUnits'
+import {
+  isAcceptedList,
+  isMarkList,
+  SLOT,
+  unitMarks,
+  withSlot,
+  type UnitResult,
+} from '../resultUnits'
 import { ReorderEditor, type ReorderPayload } from './Editor'
 import { isMode, type Mode } from './limits'
 import { joinUnits } from './split'
@@ -177,6 +185,37 @@ function check(
   return Object.keys(found).length > 0 ? found : undefined
 }
 
+// The units of one order as a right answer and the rows show them: words joined by a space and
+// letters with no separator, as the View's line reads; each sentence in a span of its own line,
+// with a real space between, so the text never runs two sentences together. Phrasing content
+// only: it sits in a paragraph or a span.
+function orderOf(
+  units: readonly string[],
+  mode: Mode,
+  lang: string | undefined,
+): ReactNode {
+  if (mode !== 'sentences') {
+    return (
+      <PlainText text={units.join(mode === 'letters' ? '' : ' ')} lang={lang} />
+    )
+  }
+  return units.map((unit, at) => (
+    <Fragment key={at}>
+      {at > 0 ? ' ' : null}
+      <span className={styles.sentence}>
+        <Translatable>
+          <PlainText text={unit} lang={lang} />
+        </Translatable>
+      </span>
+    </Fragment>
+  ))
+}
+
+const isOrder = (value: unknown): value is string[] =>
+  Array.isArray(value) &&
+  value.length > 0 &&
+  value.every((text) => typeof text === 'string')
+
 // A unit button: the text as written, wrapping anywhere in its own button.
 function Unit({
   text,
@@ -238,6 +277,7 @@ function Exercise({
   onPlaced,
   disabled,
   messages = [],
+  result,
 }: {
   number: number
   count: number
@@ -252,6 +292,8 @@ function Exercise({
   disabled?: boolean
   // The messages of a marked entry, drawn under its box and hint.
   messages?: { id: string; text: string }[]
+  // The result of a checked entry: its box shows the mark, a wrong one the right order under it.
+  result?: UnitResult
 }) {
   const { t, i18n } = useTranslation()
   const captionId = useId()
@@ -353,13 +395,22 @@ function Exercise({
   // Controlled, the answer box is the entry's one control for the mark and the focus of a
   // failed send (the frame focuses the first `aria-invalid`), whatever the bank holds.
   const marked = messages.length > 0
+  const mark = result?.mark
+  const markId = `${captionId}-mark`
+  const rightAnswer =
+    result?.mark === 'wrong' && result.accepted.length > 0
+      ? withSlot(
+          t('items.reorder.result.rightAnswer', { answer: SLOT }),
+          orderOf(result.accepted, mode, lang || undefined),
+        )
+      : undefined
   const body = (
     <>
-      {/* The message stands `--space-adjacent` below the box and the hint, by its own margin. */}
+      {/* The message or the right order stands below the box and the hint, by its own margin. */}
       <div>
         <div className={styles.answer}>
           <div
-            className={styles.box}
+            className={mark ? `${styles.box} ${styles[mark]}` : styles.box}
             role={onPlaced ? 'group' : undefined}
             tabIndex={onPlaced ? -1 : undefined}
             aria-label={
@@ -369,7 +420,9 @@ function Exercise({
             aria-describedby={
               marked
                 ? messages.map((message) => message.id).join(' ')
-                : undefined
+                : mark
+                  ? markId
+                  : undefined
             }
           >
             <ol
@@ -397,6 +450,11 @@ function Exercise({
                 {t('items.reorder.view.answerEmpty')}
               </p>
             ) : null}
+            {mark ? (
+              <span className={styles.markSlot}>
+                <MarkIcon mark={mark} />
+              </span>
+            ) : null}
           </div>
           {hint === undefined ? null : (
             <Translatable>
@@ -407,6 +465,14 @@ function Exercise({
           )}
         </div>
         <UnitMessages messages={messages} />
+        {mark ? (
+          <MarkDescription
+            id={markId}
+            mark={mark}
+            rightAnswer={rightAnswer}
+            below
+          />
+        ) : null}
       </div>
       <ul
         className={styles.bank}
@@ -456,7 +522,8 @@ function Exercise({
 // View mounts, when the entry count changes and when an entry's units change, only when `answer`
 // does not already fit. One hidden polite status says each press; the instruction line is static.
 // Controlled, `errors` marks entries (the box and a message) until their line changes, and
-// `disabled` disables every button.
+// `disabled` disables every button. A checked entry shows its result on its box while its line
+// holds the checked order and it has no message (R6).
 function ReorderView({
   content,
   lang,
@@ -464,7 +531,8 @@ function ReorderView({
   onAnswer,
   disabled,
   errors,
-}: ViewProps<ReorderContent, Answer>) {
+  checked,
+}: MarkedViewProps<ReorderContent, Answer>) {
   const { t, i18n } = useTranslation()
   const id = useId()
   const [status, setStatus] = useState('')
@@ -546,6 +614,15 @@ function ReorderView({
     })
   }
 
+  const results = unitMarks(checked, answer, entries.length)
+  // A stored `null` entry (another API client) has no order to mark.
+  const resultOf = (at: number) =>
+    messagesOf(at).length === 0 &&
+    results[at] &&
+    isOrder(listOf(checked?.answer)[at])
+      ? results[at]
+      : undefined
+
   return (
     <div className={styles.view}>
       <p className={styles.hint}>{t(`items.reorder.view.hint.${mode}`)}</p>
@@ -563,6 +640,7 @@ function ReorderView({
             answer={listOf(answer)[at]}
             disabled={controlled ? disabled : undefined}
             messages={messagesOf(at)}
+            result={resultOf(at)}
             onPlaced={
               onAnswer &&
               ((texts) => {
@@ -579,37 +657,6 @@ function ReorderView({
     </div>
   )
 }
-
-// The units of one order as the rows show them: words joined by a space and letters with no
-// separator, as the View's line reads; each sentence in a span of its own line, with a real
-// space between, so the text never runs two sentences together. Phrasing content only: it
-// sits in a paragraph.
-function orderOf(
-  units: readonly string[],
-  mode: Mode,
-  lang: string | undefined,
-): ReactNode {
-  if (mode !== 'sentences') {
-    return (
-      <PlainText text={units.join(mode === 'letters' ? '' : ' ')} lang={lang} />
-    )
-  }
-  return units.map((unit, at) => (
-    <Fragment key={at}>
-      {at > 0 ? ' ' : null}
-      <span className={styles.sentence}>
-        <Translatable>
-          <PlainText text={unit} lang={lang} />
-        </Translatable>
-      </span>
-    </Fragment>
-  ))
-}
-
-const isOrder = (value: unknown): value is string[] =>
-  Array.isArray(value) &&
-  value.length > 0 &&
-  value.every((text) => typeof text === 'string')
 
 // The rows of a reorder result (web-item-reorder R6): one per entry, its mark, "Exercise n",
 // the sent order and, for a wrong entry, the right one. Nothing when the parts of the result
@@ -690,6 +737,7 @@ export const reorderEntry: ItemTypeEntry<
   Editor: ReorderEditor,
   project,
   View: ReorderView,
+  marksInView: true,
   AnswerResult: ReorderAnswerResult,
   check,
 }

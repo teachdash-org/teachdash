@@ -1199,7 +1199,7 @@ The editor head SHALL hold the word buttons "Up", "Down", "Delete" and "Move". "
 
 ### Requirement: R7 Item type registry, editor contract and the Theory editor
 
-The client SHALL keep a registry of item types, each with `code`, names, icon, `initialPayload(lang)` (or `null` and `draftPayload(lang)`, sent only by the first Save), `draftFocus` (optional, R15), `outlineText`, `Editor`, `project`, `View`, an optional `answerBody` and, for answerable types, `AnswerResult`. An `Editor` may register a check that stops Save with payload errors. A payload error shown by fewer controls than keys also shows the footer banner. The entries are the registered types.
+The client SHALL keep a registry of item types, each with `code`, names, icon, `initialPayload(lang)` (or `null` and `draftPayload(lang)`, sent only by the first Save), `draftFocus` (optional, R15), `outlineText`, `Editor`, `project`, `View` (with an optional `marksInView`), an optional `answerBody` and, for answerable types, `AnswerResult`. An `Editor` may register a check that stops Save with payload errors. A payload error shown by fewer controls than keys also shows the footer banner. The entries are the registered types.
 
 #### Scenario: web-content-items/R7-S1 The picker lists the registered types
 - **GIVEN** the picker rendered with a test registry of two entries, "Stub A" and "Stub B" in that order, whose codes are in no catalogue group, each with an icon, a full name and a description (a component test), and in a second run the application's registry in a course with no target language (web-item-wordlist R1-S2 covers one with a target language)
@@ -1256,6 +1256,7 @@ The client SHALL keep a registry of item types, each with `code`, names, icon, `
 - **THEN** an entry whose `initialPayload` returns a payload, an entry whose `initialPayload` may return `null` and that has a `draftPayload`, with or without `draftFocus: 'editor'`, an entry with an `answerBody` and an `AnswerResult`, and the Theory entry are accepted
 - **AND** an entry whose `initialPayload` may return `null` and that has no `draftPayload` is rejected
 - **AND** the `View` props take `content` and `lang` and the optional `answer`, `onAnswer`, `disabled` and `errors` (the error codes of each unit, by the unit's index: `Readonly<Record<number, readonly string[]>>`); the `Editor` props are `payload`, `onChange`, `errors`, `lang`, `onBusy` and `registerCheck`; the `AnswerResult` props are `content`, `answer`, `marks`, `acceptedAnswers` and `lang`
+- **AND** an entry may set `marksInView: true`, and only then may its `View` also read the optional `checked` (`{answer, marks, acceptedAnswers}`: the answer the shown result was checked for, web-student-content R5); an entry whose `View` reads `checked` without `marksInView` is rejected
 
 #### Scenario: web-content-items/R7-S9 The Theory entry
 - **GIVEN** the application's registry, the UI language `en` and in a second run `ru` (unit tests of the entry)
