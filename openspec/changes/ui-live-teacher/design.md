@@ -43,7 +43,7 @@ See proposal.md. Paths are relative to `frontend/src/`.
 
 ### Ending
 
-- The dialog is rendered only while open and the session is running, so an end from elsewhere (or a second read answered 404) removes it, and a late answer of its request is dropped by `useSubmit`.
+- The dialog is rendered only while open and the session is running, so an end from elsewhere (or a second read answered 404) removes it. After an end, a late answer of its request changes nothing. After a second read's 404 it would still add the ended notice and move focus to the `h1`: accepted, because the backend always sends the session of the url, so there is no such second read.
 - `onConfirm` sends the `POST`; 204 and `ApiError` 404 set `endedByPage`; anything else rejects, which is the dialog's error banner.
 - Focus: a layout effect on the change to `ended`. After an own end, or when the focused element was removed (focus is then on `<body>`), it focuses the `h1`; else it does nothing. The dialog gets the `h1` as `fallbackFocus`.
 - A session retry that answers 404 (or with `endedAt`) removes "Try again": focus goes to the `h1`, unless the person moved it. The same for a second read (foreign `sessionId`) that answers 404 and removes the focused element.
