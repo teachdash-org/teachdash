@@ -7,7 +7,7 @@
 The draft of an answer SHALL open with that answer's `title` in the Title field, as it is, for the teacher to edit or clear. A `title` that is null, missing or not a string SHALL leave the field empty, and the draft SHALL still open. "Save" SHALL send what the field holds, and no `title` when the field is empty.
 
 #### Scenario: web-import/R14-S1 The returned title is in the field and is saved
-- **GIVEN** a course with target language `ru` and an answer whose `title` is a Russian line with Markdown marks, and in a second run a course in `en` with no target language and an English title
+- **GIVEN** a course with target language `ru` and an answer whose `title` is a Russian line with Markdown marks and whose `answerSource` is `suggested`, and in a second run a course in `en` with no target language, an English title and `answerSource` null
 - **WHEN** the draft is shown and "Save" is pressed, in one run unedited and in another after the title is edited
 - **THEN** the Title field holds the returned string exactly, with the course's content language as `lang`, and the create request's `title` is what the field holds
 - **AND** focus, the announcement and the banner are as in R6-S1 and R6-S2, with no mark on the title

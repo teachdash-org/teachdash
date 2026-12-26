@@ -5,7 +5,7 @@ Frontend only: no "Failing tests" section and no test review, and one slice, so 
 ## 1. The title of a region's draft
 
 - [ ] 1.1 `frontend/src/api/imports.ts`: `ExtractedDraft.title` and its reading in `toDraft`; `frontend/src/pages/useRegionDraft.ts`: `open` fills the field (design.md "Decisions"). Verify: the tests of 1.2 and 1.3 pass.
-- [ ] 1.2 `frontend/src/pages/ImportRegionDraft.test.tsx`: web-import/R14-S1, R14-S2, R14-S3 and R14-S4 (the `draft` mock takes a `title`). Verify: the file passes.
+- [ ] 1.2 `frontend/src/pages/ImportRegionDraft.test.tsx`: web-import/R14-S1, R14-S2, R14-S3 and R14-S4 (the `draft` mock takes a `title`; the answer of the existing R6-S1 test gets `title: null`). Verify: the file passes.
 - [ ] 1.3 `frontend/src/api/imports.test.ts`: add `title` to the expected value of both draft assertions of web-import/R5-S6, dropping none (D9). Verify: the file passes.
 - [ ] 1.4 Search `frontend/e2e` and `frontend/src` for older tests and texts that expect an empty title or a draft without one (web-import/R6-S1 stays true) and update those the change makes false. Verify: the search and its result are reported.
 - [ ] 1.5 Verify the slice: its Vitest files and `scripts/frontend-files check` on its changed files pass, and `scripts/check-scenario-coverage.sh` reports no missing scenario of this change.

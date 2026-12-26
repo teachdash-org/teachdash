@@ -63,8 +63,8 @@ Existing `TextInput` and `Field.module.css`, reused. No new component or token.
 
 ### Live-check items
 
-- `/teacher/imports/{importId}`, teacher, UI `ru`, 360 px: a draft whose returned title is 200 units, once with spaces and once one long word; no sideways page scroll, the start of the title visible, the caret reaches its end. Not a shot: phone width.
-- Same route, teacher, UI `en`, 360 px, course with target `ru`: a gap-fill draft of a real page with a printed task line; the field holds it; "Save" creates the item with that title. Not a shot: needs the real model and phone width.
+- `/teacher/imports/{importId}`, teacher, UI `ru`, 360 px: an open draft with a 200-unit value pasted into the Title field (same layout as a returned one), once with spaces and once one long word, then the field left; no sideways page scroll, the start of the title visible, the caret reaches its end. Not a shot: phone width.
+- Same route, teacher, UI `en`, 360 px, course with target `ru`: a gap-fill draft of an invented page with a printed task line; the field holds it; "Save" creates the item with that title. Not a shot: needs the real model and phone width.
 
 ### Design rules in play
 
