@@ -1,9 +1,13 @@
 package com.teachdash.answers.api;
 
+import static com.teachdash.items.support.MatchingPayloads.pair;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.not;
+import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -15,6 +19,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import com.teachdash.answers.support.AnswersReadApiTest;
+import com.teachdash.items.support.MatchingPayloads;
 import com.teachdash.media.support.LogCapture;
 import com.teachdash.support.TestClient;
 
@@ -165,5 +170,54 @@ class AnswersLogTest extends AnswersReadApiTest {
 			// and the log holds no stored value
 			assertLogHasNoStoredValue(capture.text());
 		}
+	}
+
+	@Test
+	@DisplayName("A submit on a stored row that cannot be read is a 500 that names ids only")
+	void noStoredValueReachesTheLogOnASubmit() {
+		// given a stored answer whose snapshot payload, one whose answer and one whose unit state cannot be read
+		Open open = openGapFill("Anna", "anna@example.com", gap(KEY));
+		UUID snapshot = open.item();
+		UUID answer = createItem(open.teacher(), open.part(), "matching", "Pairs", MatchingPayloads.json(
+				MatchingPayloads.payload(pair("Cat", KEY), pair("Dog", "hund"))), 2, 1);
+		UUID units = createGapFillItem(open.teacher(), open.part(), "Second", 3, 1, gap("kitty"));
+		UUID student = open.student();
+		createUnitAnswer(student, snapshot, "wrong", "[\"" + ANSWER + "\"]", "{\"0\": {\"n\": 1, \"ok\": false}}",
+				true, 1);
+		ObjectNode corrupt = snapshotCopy(student, snapshot);
+		corrupt.put("payload", FAULT);
+		storeSnapshot(student, snapshot, corrupt);
+		createUnitAnswer(student, answer, "wrong", "\"" + ANSWER + "\"", "{}", true, 1);
+		createUnitAnswer(student, units, "wrong", "[\"" + ANSWER + "\"]",
+				"{\"0\": {\"n\": \"" + FAULT + "\", \"ok\": false}}", true, 1);
+		TestClient anna = loggedInAs("anna@example.com");
+		List<String> rows = wholeAnswerRows();
+
+		try (LogCapture capture = new LogCapture()) {
+			// when the student submits an empty answer to the first and a value to the others
+			Response onSnapshot = submit(anna, open.course(), open.lesson(), snapshot, "");
+			Response onAnswer = submitRaw(anna, open.course(), open.lesson(), answer,
+					"{\"answer\": [\"" + KEY + "\", null]}");
+			Response onUnits = submit(anna, open.course(), open.lesson(), units, "kitty");
+
+			// then each is a generic 500 that changes nothing
+			assertAll(
+					() -> assertGenericFailure(onSnapshot),
+					() -> assertGenericFailure(onAnswer),
+					() -> assertGenericFailure(onUnits),
+					() -> assertEquals(rows, wholeAnswerRows()));
+			// and the log names the item and the student, and holds no stored value
+			String log = capture.text();
+			assertAll(
+					() -> assertLogNamesRow(log, "snapshot", snapshot, student),
+					() -> assertLogNamesRow(log, "answer", answer, student),
+					() -> assertLogNamesRow(log, "unit state", units, student),
+					() -> assertLogHasNoStoredValue(log));
+		}
+	}
+
+	private static void assertLogNamesRow(String log, String part, UUID item, UUID student) {
+		assertTrue(log.contains("Corrupt answer of item " + item + " of student " + student),
+				"The log does not name the row with the corrupt " + part);
 	}
 }

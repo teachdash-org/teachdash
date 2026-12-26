@@ -1,21 +1,29 @@
 package com.teachdash.answers.api;
 
 import static com.teachdash.items.support.MatchingPayloads.pair;
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 
 import com.teachdash.answers.support.AnswerUnitApiTest;
+import com.teachdash.items.support.ChoicePayloads;
 import com.teachdash.items.support.DropdownPayloads;
 import com.teachdash.items.support.GapFillPayloads;
+import com.teachdash.items.support.LabelPicturesPayloads;
 import com.teachdash.items.support.MatchingPayloads;
+import com.teachdash.items.support.TrueFalsePayloads;
+import com.teachdash.items.support.WordBoxPayloads;
 import com.teachdash.support.TestClient;
 
 import io.restassured.response.Response;
@@ -399,6 +407,171 @@ class AnswerUnitSubmitTest extends AnswerUnitApiTest {
 		assertEquals(1, total.get("unanswered").asInt(), total.toString());
 		assertEquals(0, total.get("wrong").asInt(), total.toString());
 		assertEquals(0, total.get("correct").asInt(), total.toString());
+	}
+
+	@Test
+	@DisplayName("[answers/R31-S43] A save that only writes out a default keeps values and counts")
+	void aSaveThatOnlyWritesOutADefaultKeepsValuesAndCounts() {
+		// given items with a limit of 1 stored without an optional field, one with it stored false, and their answers
+		Open open = openItem("gap-fill", "Cats", GapFillPayloads.json(gapFillPayload(gap("cat"), gap("dog"))));
+		TestClient teacher = loggedInAs("a@example.com");
+		TestClient anna = loggedInAs("anna@example.com");
+		List<Executable> cases = new ArrayList<>();
+		int position = 1;
+		for (boolean unitState : List.of(true, false)) {
+			for (DefaultCase fieldCase : defaultCases(teacher)) {
+				String name = fieldCase.name() + (unitState ? " with unit state" : " as an old row");
+				UUID item = createItem(open.teacher(), open.part(), fieldCase.type(), name,
+						GapFillPayloads.json(fieldCase.stored()), ++position, 1);
+				setMaxAttempts(item, 1);
+				if (unitState) {
+					createUnitAnswer(open.student(), item, "wrong", fieldCase.answer(),
+							"{\"0\": {\"n\": 1, \"ok\": true}, \"1\": {\"n\": 1, \"ok\": false}}", true, 1);
+				}
+				else {
+					createOldAnswer(open.student(), item, "wrong", fieldCase.answer(), 1);
+				}
+				cases.add(named(name, () -> assertDefaultKept(teacher, anna, open, item, fieldCase, unitState)));
+			}
+		}
+		UUID checked = createItem(open.teacher(), open.part(), "gap-fill", "Now without punctuation",
+				GapFillPayloads.json(gapFillPayload(gap("cat"), gap("dog"))), ++position, 1);
+		setMaxAttempts(checked, 1);
+		createUnitAnswer(open.student(), checked, "wrong", "[\"cat\", \"cow\"]",
+				"{\"0\": {\"n\": 1, \"ok\": true}, \"1\": {\"n\": 1, \"ok\": false}}", true, 1);
+
+		// when teacher A saves each with a new title and the same content, and the student submits both units
+		// then every case keeps its values and counts
+		cases.add(named("ignorePunctuation set true", () -> {
+			// and a save that sets the flag true is a new payload
+			Map<String, Object> saved = with(gapFillPayload(gap("cat"), gap("dog")), "ignorePunctuation", true);
+			teacher.patch(itemUrl(open.course(), open.lesson(), open.part(), checked),
+					editBody(1, "Saved", saved)).then().statusCode(200);
+			assertEquals(json("true"), storedPayload(checked).at("/ignorePunctuation"));
+			testClock().advance(Duration.ofMinutes(1));
+			JsonNode response = ok(put(anna, open, checked, "[\"cot\", \"dog\"]"));
+			assertEquals(json("[\"cot\", \"dog\"]"), storedAnswer(open, checked));
+			assertEquals(json("{\"0\": {\"n\": 1, \"ok\": false}, \"1\": {\"n\": 1, \"ok\": true}}"),
+					readUnitState(open.student(), checked).unitAttempts());
+			assertEquals(List.of(1, 1), attemptsOf(response));
+		}));
+		assertAll(cases);
+	}
+
+	/**
+	 * A payload as stored and as saved again, differing only in how one default is written. {@code field} points at
+	 * it, and {@code written} is its JSON after the save, null when the save leaves it out.
+	 */
+	private record DefaultCase(
+			String name,
+			String type,
+			Map<String, Object> stored,
+			Map<String, Object> saved,
+			String field,
+			String written,
+			String answer,
+			String sent,
+			String merged) {
+	}
+
+	/** Each case has its own uploaded pictures, so it is built once for every item. */
+	private List<DefaultCase> defaultCases(TestClient teacher) {
+		List<Object> options = List.of(ChoicePayloads.option("A", true), ChoicePayloads.option("B", false));
+		Map<String, Object> noMultiple = ChoicePayloads.payload(ChoicePayloads.question("Q1", options),
+				ChoicePayloads.question("Q2", options));
+		Map<String, Object> multipleFalse = ChoicePayloads.payload(
+				ChoicePayloads.questionWith("Q1", false, options.toArray()),
+				ChoicePayloads.questionWith("Q2", false, options.toArray()));
+		Object one = TrueFalsePayloads.statement("One", "true");
+		Object two = TrueFalsePayloads.statement("Two", "true");
+		List<Object> words = WordBoxPayloads.segments(WordBoxPayloads.text("I have a "), WordBoxPayloads.gap("cat"),
+				WordBoxPayloads.text(" and a "), WordBoxPayloads.gap("dog"));
+		List<UUID> files = LabelPicturesPayloads.uploadImages(teacher, 2);
+		List<Object> pictures = LabelPicturesPayloads.pictures(LabelPicturesPayloads.picture(files.get(0), "a"),
+				LabelPicturesPayloads.picture(files.get(1), "b"));
+		Map<String, Object> gaps = gapFillPayload(gap("cat"), gap("dog"));
+		Map<String, Object> gapsFalse = with(gaps, "ignorePunctuation", false);
+		return List.of(
+				new DefaultCase("unchecked", "test", multipleFalse, with(multipleFalse, "unchecked", false),
+						"/unchecked", "false", "[[0], [1]]", "[[1], [0]]", "[[0], [0]]"),
+				new DefaultCase("multiple", "test", with(noMultiple, "unchecked", false),
+						with(multipleFalse, "unchecked", false), "/questions/0/multiple", "false", "[[0], [1]]",
+						"[[1], [0]]", "[[0], [0]]"),
+				new DefaultCase("allowNotStated", "true-false", TrueFalsePayloads.payload(one, two),
+						TrueFalsePayloads.payloadWith(false, one, two), "/allowNotStated", "false",
+						"[\"true\", \"false\"]", "[\"false\", \"true\"]", "[\"true\", \"true\"]"),
+				new DefaultCase("extraWords", "gap-fill-word-box", WordBoxPayloads.payload(words),
+						WordBoxPayloads.payloadWith(words), "/extraWords", "[]", "[\"cat\", \"cat\"]",
+						"[\"dog\", \"dog\"]", "[\"cat\", \"dog\"]"),
+				new DefaultCase("extraLabels", "label-pictures", LabelPicturesPayloads.payload("pick", pictures),
+						LabelPicturesPayloads.payload("pick", pictures, List.of()), "/extraLabels", "[]",
+						"[\"a\", \"a\"]", "[\"b\", \"b\"]", "[\"a\", \"b\"]"),
+				new DefaultCase("ignorePunctuation", "gap-fill", gaps, gapsFalse, "/ignorePunctuation", "false",
+						"[\"cat\", \"cow\"]", "[\"cot\", \"dog\"]", "[\"cat\", \"dog\"]"),
+				new DefaultCase("ignorePunctuation false left out", "gap-fill", gapsFalse, gaps, "/ignorePunctuation",
+						null, "[\"cat\", \"cow\"]", "[\"cot\", \"dog\"]", "[\"cat\", \"dog\"]"));
+	}
+
+	private void assertDefaultKept(
+			TestClient teacher,
+			TestClient student,
+			Open open,
+			UUID item,
+			DefaultCase fieldCase,
+			boolean unitState) {
+		teacher.patch(itemUrl(open.course(), open.lesson(), open.part(), item),
+				editBody(1, "Saved", fieldCase.saved())).then().statusCode(200);
+		JsonNode written = storedPayload(item).at(fieldCase.field());
+		if (fieldCase.written() == null) {
+			assertEquals(true, written.isMissingNode(), "the saved payload holds " + written);
+		}
+		else {
+			assertEquals(json(fieldCase.written()), written, "the saved field");
+		}
+		String row = rowOf(item);
+		testClock().advance(Duration.ofMinutes(1));
+
+		JsonNode response = ok(put(student, open, item, fieldCase.sent()));
+
+		if (unitState) {
+			assertEquals(row, rowOf(item));
+		}
+		else {
+			assertEquals(json(fieldCase.merged()), storedAnswer(open, item));
+			assertEquals(json("{\"0\": {\"n\": 0, \"ok\": true}, \"1\": {\"n\": 1, \"ok\": true}}"),
+					readUnitState(open.student(), item).unitAttempts());
+			assertEquals(List.of(0, 1), attemptsOf(response));
+		}
+	}
+
+	private static Executable named(String name, Executable check) {
+		return () -> {
+			try {
+				check.execute();
+			}
+			catch (AssertionError e) {
+				throw new AssertionError(name + ": " + e.getMessage(), e);
+			}
+		};
+	}
+
+	private static Map<String, Object> with(Map<String, Object> payload, String field, Object value) {
+		Map<String, Object> copy = new LinkedHashMap<>(payload);
+		copy.put(field, value);
+		return copy;
+	}
+
+	private static List<Integer> attemptsOf(JsonNode response) {
+		List<Integer> attempts = new ArrayList<>();
+		response.get("units").forEach(unit -> attempts.add(unit.get("attempts").asInt()));
+		return attempts;
+	}
+
+	private String rowOf(UUID item) {
+		return jdbc.sql("select row_to_json(a)::text from answers a where item_id = :item")
+				.param("item", item)
+				.query(String.class)
+				.single();
 	}
 
 	private static Open itemOf(Open open, UUID item) {
