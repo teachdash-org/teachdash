@@ -410,3 +410,10 @@ test.each([
     expect(view.container.textContent).not.toContain('not-stated')
   },
 )
+
+test('The heading of an answered item takes the level given', () => {
+  show([{ title: 'Cats' }, { title: 'Dogs', level: 4 }])
+
+  expect(screen.getByRole('heading', { name: 'Cats' }).tagName).toBe('H2')
+  expect(screen.getByRole('heading', { name: 'Dogs' }).tagName).toBe('H4')
+})

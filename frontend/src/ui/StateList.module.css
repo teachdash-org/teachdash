@@ -30,6 +30,16 @@
   contain-intrinsic-size: auto var(--control-height);
 }
 
+.detailed {
+  flex-wrap: wrap;
+  row-gap: var(--space-adjacent);
+}
+
+.detail {
+  flex-basis: 100%;
+  min-width: 0;
+}
+
 .item + .item {
   border-block-start: var(--border-width) solid var(--color-divider);
 }

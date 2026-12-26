@@ -174,6 +174,8 @@ function backend(routes: Record<string, Route> = {}, role = 'TEACHER') {
           { teacherOnly: true },
         ),
       ]),
+    'teacher/courses/c1/students/a/lessons/l1/answers': () => Response.json([]),
+    'teacher/courses/c1/students/b/lessons/l1/answers': () => Response.json([]),
     ...routes,
   }
   const mine: string[] = []
@@ -354,7 +356,7 @@ test('[web-live-lesson/R2-S2] Before the first state there are names and no mark
     ['Борис Ёлкин', ''],
   ])
   expect(connectedLine()).toBeUndefined()
-  expect(statuses()).toEqual(['', ''])
+  expect(statuses()).toEqual(['', '', ''])
   expect(screen.queryByRole('alert')).toBeNull()
 
   // The count and the marks have their room already, with no text in it.
@@ -383,12 +385,12 @@ test('[web-live-lesson/R2-S3] A presence change updates the mark and the count o
   change({ studentId: 'a', connected: true })
   expect(connectedLine()).toBe('Connected: 1 of 2')
   expect(rows()[0]).toEqual(['Анна Петрова', 'Connected'])
-  expect(statuses()).toEqual(['', ''])
+  expect(statuses()).toEqual(['', '', ''])
 
   change({ studentId: 'a', connected: false })
   expect(connectedLine()).toBe('Connected: 0 of 2')
   expect(rows()[0]).toEqual(['Анна Петрова', 'Not connected'])
-  expect(statuses()).toEqual(['', ''])
+  expect(statuses()).toEqual(['', '', ''])
 
   const before = fetchMock.mock.calls.length
   const shown = rows()

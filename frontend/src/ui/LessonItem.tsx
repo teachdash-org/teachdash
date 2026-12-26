@@ -7,11 +7,14 @@ import { ITEM_ATTRIBUTE } from './translateContext'
 export function LessonItem({
   title,
   translateItem,
+  extra,
   children,
 }: {
   title: string | null
   // The item id, where the item's text is offered for translation.
   translateItem?: string
+  // A block of the page's own about the item, after the title and not part of the item's text.
+  extra?: ReactNode
   children: ReactNode
 }) {
   return (
@@ -21,6 +24,7 @@ export function LessonItem({
           <h3 className={styles.title}>{title}</h3>
         </Translatable>
       )}
+      {extra}
       {children}
     </div>
   )

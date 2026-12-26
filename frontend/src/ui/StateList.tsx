@@ -10,7 +10,8 @@ export function StateList({
   ownScroll = true,
 }: {
   label: string
-  items: { key: string; name: string; state: ReactNode }[]
+  // `detail` is a block of its own under the name and the state, over the whole row.
+  items: { key: string; name: string; state: ReactNode; detail?: ReactNode }[]
   // False where what holds the list scrolls and is the tab stop itself.
   ownScroll?: boolean
 }) {
@@ -23,9 +24,17 @@ export function StateList({
       tabIndex={ownScroll ? 0 : undefined}
     >
       {items.map((item) => (
-        <li key={item.key} className={styles.item}>
+        <li
+          key={item.key}
+          className={
+            item.detail ? `${styles.item} ${styles.detailed}` : styles.item
+          }
+        >
           <span className={styles.name}>{item.name}</span>
           <span className={styles.state}>{item.state}</span>
+          {item.detail ? (
+            <div className={styles.detail}>{item.detail}</div>
+          ) : null}
         </li>
       ))}
     </ul>

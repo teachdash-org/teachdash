@@ -1,9 +1,11 @@
 import {
+  use,
   useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
   useState,
+  type MouseEvent,
 } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useOutletContext, useParams } from 'react-router'
@@ -14,12 +16,14 @@ import {
   type LiveSession,
 } from '../api/liveSessions'
 import { useLiveStream } from '../api/useLiveStream'
+import { ItemTypesContext } from '../items/registry'
 import { BackLink } from '../ui/BackLink'
 import { Button } from '../ui/Button'
 import { ErrorWithRetry } from '../ui/ErrorWithRetry'
 import { focusUnmoved } from '../ui/focusUnmoved'
 import { HomeworkLayout } from '../ui/HomeworkLayout'
 import { LiveHead } from '../ui/LiveHead'
+import { LiveItemTools } from '../ui/LiveItemTools'
 import { LiveParticipants } from '../ui/LiveParticipants'
 import { StatusMessage } from '../ui/StatusMessage'
 import { Text } from '../ui/Text'
@@ -27,7 +31,11 @@ import { TextLink } from '../ui/TextLink'
 import { TitleBar } from '../ui/TitleBar'
 import { ConfirmCloseDialog } from './CloseAllLessonsDialog'
 import { LessonParts } from './LessonParts'
+import { countAnswers, numberItems } from './liveAnswerCounts'
+import { LiveStudentAnswers } from './LiveStudentAnswers'
+import { useDraftLeaveGuard, useUnsavedDrafts } from './useDraftGuard'
 import { useLessonPreview } from './useLessonPreview'
+import { useLiveAnswers, type SessionCheck } from './useLiveAnswers'
 
 export function LiveTeacherPage() {
   const { sessionId = '' } = useParams()
@@ -54,14 +62,36 @@ function Live({ sessionId }: { sessionId: string }) {
   const [ended, setEnded] = useState(false)
   // Who is connected, from the stream only; null until its first `state`.
   const [marks, setMarks] = useState<Map<string, boolean> | null>(null)
+  // The newly sent answers, announced in a region of their own (R8); '' for none.
+  const [answerNews, setAnswerNews] = useState('')
   // Counts the answers that may have removed the focused element: a retry has taken the
   // "Try again" button away, a second read that says 404 the whole running page.
   const [refocus, setRefocus] = useState(0)
   // The "End live lesson" button while its confirmation is open.
   const [ending, setEnding] = useState<HTMLElement | null>(null)
+  // The participant whose answers are open; the name outlives their place in the list. `kept`
+  // is set when the session ended or they left while the panel held typed text.
+  const [selected, setSelected] = useState<{
+    studentId: string
+    name: string
+    kept?: 'ended' | 'left'
+  } | null>(null)
+  // Whose row the list is to focus as it comes back; after a leave only if the focus was in
+  // the panel.
+  const [returnTo, setReturnTo] = useState<{
+    studentId: string
+    left: boolean
+  }>()
+  const panelHadFocus = useRef(false)
+  const onPanelRemoved = useCallback((hadFocus: boolean) => {
+    panelHadFocus.current = hadFocus
+  }, [])
+  // The answers with typed text that leaving would lose.
+  const { drafts, unsaved, onUnsaved } = useUnsavedDrafts()
   const ownEnd = useRef(false)
   const title = useRef<HTMLHeadingElement>(null)
   const head = useRef<HTMLDivElement>(null)
+  const { guard, dialog } = useDraftLeaveGuard(unsaved, title)
   const headings = useRef(new Map<string, HTMLHeadingElement>())
   const mounted = useRef(false)
   const readSeq = useRef(0)
@@ -114,6 +144,80 @@ function Live({ sessionId }: { sessionId: string }) {
   const session = read.status === 'ready' ? read.session : undefined
   const running = session !== undefined && !ended
   const sessionUrl = `teacher/live-sessions/${encodeURIComponent(sessionId)}`
+  const preview = useLessonPreview(
+    lesson?.courseId ?? null,
+    lesson?.lessonId ?? '',
+  )
+  // A participant the last state did not name has left the list; a later one can bring them
+  // back.
+  const participants = (session?.participants ?? [])
+    .filter(({ studentId }) => marks === null || marks.has(studentId))
+    .map((participant) => ({
+      ...participant,
+      connected: marks?.get(participant.studentId) ?? null,
+    }))
+
+  // The session read after a 404 of an answers read: the store shares one among those that
+  // arrive together.
+  const checkSession = useCallback(
+    async (signal: AbortSignal): Promise<SessionCheck> => {
+      const seq = ++readSeq.current
+      let session: LiveSession
+      try {
+        session = await getLiveSession(sessionId, signal)
+      } catch (error) {
+        if (signal.aborted) throw error
+        if (!(error instanceof ApiError && error.status === 404)) throw error
+        setEnded(true)
+        return 'ended'
+      }
+      signal.throwIfAborted()
+      // A read that started later has the last word.
+      if (seq === readSeq.current) setRead({ status: 'ready', session })
+      if (session.endedAt !== null) {
+        setEnded(true)
+        return 'ended'
+      }
+      return session.participants.map(({ studentId }) => studentId)
+    },
+    [sessionId],
+  )
+
+  const types = use(ItemTypesContext)
+  const numbered = numberItems(preview.parts, types)
+  const studentIds = participants.map(({ studentId }) => studentId)
+  const answers = useLiveAnswers({
+    courseId: lesson?.courseId ?? '',
+    lessonId: lesson?.lessonId ?? '',
+    studentIds,
+    enabled: numbered.size > 0,
+    ended,
+    checkSession,
+    onNewAnswers: announceAnswers,
+  })
+  // Only an item the page numbers is named: a hidden one is not.
+  function announceAnswers(studentId: string, itemIds: string[]) {
+    const items = itemIds.flatMap((id) => numbered.get(id) ?? [])
+    const name = participants.find((each) => each.studentId === studentId)?.name
+    if (items.length === 0 || name === undefined) return
+    const [{ partId, number }] = items
+    setAnswerNews(
+      items.length === 1
+        ? t('live.answers.announce', {
+            name,
+            n: number,
+            part: preview.parts.find(({ part }) => part.id === partId)!.part
+              .title,
+          })
+        : t('live.answers.announceMany', { name, count: items.length }),
+    )
+  }
+  // With no participant there is nothing to count, and no number either.
+  const counts =
+    numbered.size > 0 && studentIds.length > 0
+      ? countAnswers(numbered, studentIds, answers.entries)
+      : undefined
+
   const { status, announcement } = useLiveStream(
     running ? `${sessionUrl}/events` : null,
     {
@@ -122,6 +226,7 @@ function Live({ sessionId }: { sessionId: string }) {
           void load('again')
           return
         }
+        answers.start()
         const participants = data.presence.participants ?? []
         setMarks(
           new Map(
@@ -131,6 +236,11 @@ function Live({ sessionId }: { sessionId: string }) {
             ]),
           ),
         )
+      },
+      'answer-saved': ({ studentId, itemId }) => {
+        // Emptied first, so that the same text is read again.
+        setAnswerNews('')
+        answers.saved(studentId, itemId)
       },
       'presence-changed': (data) => {
         if (!('studentId' in data)) return
@@ -142,10 +252,79 @@ function Live({ sessionId }: { sessionId: string }) {
         )
       },
     },
-    { sessionUrl },
+    { sessionUrl, onLost: answers.start, onRestored: answers.restore },
   )
   if (status === 'ended' && !ended) setEnded(true)
   const lost = status === 'lost'
+
+  // At the end of the session, or as the open participant leaves the list, the panel stays
+  // only for typed text that would be lost (R3, R9).
+  const listed = participants.some(
+    (each) => each.studentId === selected?.studentId,
+  )
+  if (selected && !selected.kept && (ended || (session && !listed))) {
+    const kept = ended ? 'ended' : 'left'
+    if (unsaved) {
+      setSelected({ ...selected, kept })
+    } else {
+      setSelected(null)
+      if (kept === 'left') {
+        setReturnTo({ studentId: selected.studentId, left: true })
+        setAnswerNews(t('live.answers.left', { name: selected.name }))
+      }
+    }
+  }
+
+  function sidePanel() {
+    if (selected && lesson && (running || selected.kept)) {
+      const { studentId, name } = selected
+      return (
+        <LiveStudentAnswers
+          key={studentId}
+          studentId={studentId}
+          name={name}
+          entry={answers.entries.get(studentId)}
+          numbered={numbered}
+          parts={preview.parts}
+          courseId={lesson.courseId}
+          lessonId={lesson.lessonId}
+          lang={preview.contentLanguage ?? ''}
+          drafts={drafts}
+          onUnsaved={onUnsaved}
+          watch={answers.watch}
+          reread={answers.reread}
+          onRetry={(id) => void answers.retry(id)}
+          left={selected.kept === 'left' && !listed}
+          onRemoved={onPanelRemoved}
+          onBack={(opener) =>
+            guard.leave(() => {
+              setReturnTo({ studentId, left: false })
+              setSelected(null)
+              // With no list to come back to, the h1 takes the focus.
+              setRefocus((count) => count + 1)
+            }, opener)
+          }
+        />
+      )
+    }
+    if (!running) return undefined
+    return (
+      <LiveParticipants
+        participants={participants.map((each) => ({
+          ...each,
+          answers: counts?.students.get(each.studentId),
+        }))}
+        returnTo={returnTo?.studentId}
+        returnOnlyIf={returnTo?.left ? panelHadFocus : undefined}
+        onOpen={(studentId, name) => {
+          // Emptied, so that the same text is read again later.
+          setAnswerNews('')
+          setSelected({ studentId, name })
+        }}
+        onRetry={(studentId) => void answers.retry(studentId)}
+      />
+    )
+  }
 
   // The end of a running page. Focus goes to the h1 after an own end, and when the end has
   // removed the focused element (it is then on <body>); else it stays. `lesson` is unset for
@@ -170,10 +349,6 @@ function Live({ sessionId }: { sessionId: string }) {
     setEnded(true)
   }
 
-  const preview = useLessonPreview(
-    lesson?.courseId ?? null,
-    lesson?.lessonId ?? '',
-  )
   // A successful retry of the lesson or of a part has removed the pressed button.
   const { focus } = preview
   useLayoutEffect(() => {
@@ -189,15 +364,7 @@ function Live({ sessionId }: { sessionId: string }) {
   const lessonHref = session
     ? `/teacher/courses/${encodeURIComponent(session.courseId)}/lessons/${encodeURIComponent(session.lessonId)}`
     : ''
-  // A participant the last state did not name has left the list; a later one can bring them
-  // back.
-  const participants = (session?.participants ?? [])
-    .filter(({ studentId }) => marks === null || marks.has(studentId))
-    .map((participant) => ({
-      ...participant,
-      connected: marks?.get(participant.studentId) ?? null,
-    }))
-
+  const toLesson = () => void navigate(lessonHref)
   function lessonArea() {
     return (
       <>
@@ -228,6 +395,12 @@ function Live({ sessionId }: { sessionId: string }) {
               else headings.current.delete(partId)
             }}
             onRetryPart={(partId) => void preview.retryPart(partId)}
+            itemExtra={(item) => {
+              const count = counts?.items.get(item.id)
+              return count ? (
+                <LiveItemTools {...count} participants={studentIds.length} />
+              ) : null
+            }}
           />
         )}
       </>
@@ -239,7 +412,10 @@ function Live({ sessionId }: { sessionId: string }) {
       head={
         <>
           {running && wide ? (
-            <BackLink to={lessonHref}>
+            <BackLink
+              to={lessonHref}
+              onClick={(event) => void guard.guardClick(event, toLesson)}
+            >
               {t('lessonPreview.back', { lesson: lessonName })}
             </BackLink>
           ) : null}
@@ -252,7 +428,8 @@ function Live({ sessionId }: { sessionId: string }) {
                 ? {
                     label: preview.courseTitle ?? t('tree.course'),
                     target: lessonName,
-                    onClick: () => void navigate(lessonHref),
+                    onClick: (event: MouseEvent<HTMLButtonElement>) =>
+                      guard.leave(toLesson, event.currentTarget),
                     avoidBelow: head,
                   }
                 : undefined
@@ -264,6 +441,7 @@ function Live({ sessionId }: { sessionId: string }) {
             notice={ended ? t('live.ended') : lost ? announcement : null}
             // Each text stands in one region only.
             announcement={ended || lost ? '' : announcement}
+            answerAnnouncement={ended ? '' : answerNews}
             started={
               session &&
               t('live.started', {
@@ -298,9 +476,7 @@ function Live({ sessionId }: { sessionId: string }) {
           />
         </>
       }
-      panel={
-        running ? <LiveParticipants participants={participants} /> : undefined
-      }
+      panel={read.status === 'ready' ? sidePanel() : undefined}
     >
       {read.status === 'loading' ? (
         <Text>{t('ui.loading')}</Text>
@@ -320,11 +496,17 @@ function Live({ sessionId }: { sessionId: string }) {
         </Text>
       ) : ended ? (
         <Text>
-          <TextLink to={lessonHref}>{t('live.toLesson')}</TextLink>
+          <TextLink
+            to={lessonHref}
+            onClick={(event) => void guard.guardClick(event, toLesson)}
+          >
+            {t('live.toLesson')}
+          </TextLink>
         </Text>
       ) : (
         lessonArea()
       )}
+      {dialog}
       {/* An end from elsewhere removes the dialog, and its request's late answer with it. */}
       {ending && running ? (
         <ConfirmCloseDialog
