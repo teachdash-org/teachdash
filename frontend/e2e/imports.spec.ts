@@ -297,6 +297,9 @@ test('[web-import/R3-S14] The viewer fits a phone and a wide screen', async ({
       },
     }),
   )
+  await page.route(/\/api\/teacher\/imports\/i1\/drafts$/, (route) =>
+    route.fulfill({ json: { drafts: [], draftedPages: [] } }),
+  )
   await page.route(/\/api\/teacher\/imports\/i2$/, (route) =>
     route.fulfill({
       json: {

@@ -973,7 +973,7 @@ function Viewer({ id }: { id: string }) {
       added.reduce((sum, page) => sum + page.items[of], 0)
     return (
       <PageDraftPanel
-        lesson={lessonGone || place === 'gone' ? undefined : place}
+        lesson={lessonGone ? undefined : place}
         gone={lessonGone}
         ended={!active}
         queued={status === 'queued'}
