@@ -694,6 +694,8 @@ test('[web-live-lesson/R4-S28] A student joins from Home on the real application
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
     seed.lessons[0].title,
   )
+  // Its lesson, course and answers are in: leaving cancels no read.
+  await expectLessonShown(page, greetings.parts[0].title)
 
   // At 360 px the homework bar, the live bar and the tab bar stand one above another. The
   // bar is read at once when the page opens.

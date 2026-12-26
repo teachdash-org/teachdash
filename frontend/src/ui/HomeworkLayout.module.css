@@ -5,7 +5,9 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-rows: auto auto 1fr;
-  min-block-size: calc(100dvh - var(--tabbar-occupied-height));
+  min-block-size: calc(
+    100dvh - var(--tabbar-occupied-height) - var(--live-bar-height)
+  );
   background: var(--color-surface);
 }
 
@@ -15,7 +17,7 @@
 }
 
 /* A control scrolled to on focus stops short of the bars, with room for its focus ring. Keep
-   the list in step with `CONTROLS` of `keepFieldClear.ts`. */
+   the list in step with `CONTROLS` of `keepFieldClear.ts` and `AppFrame.module.css`. */
 .main
   :where(
     a[href],
@@ -74,7 +76,7 @@
 
 @media (min-width: 64rem) {
   .main {
-    min-block-size: 100dvh;
+    min-block-size: calc(100dvh - var(--live-bar-height));
   }
 }
 
@@ -136,9 +138,11 @@
       margin-block-start: calc(-1 * var(--space-block));
     }
 
+    /* At the top of the page the title bar stands over the panel. */
     .panel > * {
       max-block-size: calc(
-        100dvh - var(--tabbar-occupied-height) - var(--live-bar-height)
+        100dvh - var(--topbar-height) - var(--tabbar-occupied-height) -
+          var(--live-bar-height)
       );
     }
   }

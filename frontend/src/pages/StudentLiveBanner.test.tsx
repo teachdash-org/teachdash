@@ -22,7 +22,7 @@ import { setUiLanguage } from '../i18n'
 import en from '../i18n/en.json'
 import ru from '../i18n/ru.json'
 import { FakeEventSource } from '../test-eventsource'
-import { setWide } from '../test-viewport'
+import { setShortNarrow, setWide } from '../test-viewport'
 import frameStyles from '../ui/AppFrame.module.css'
 import { HomeworkBar } from '../ui/HomeworkBar'
 import { PlayIcon } from '../ui/icons'
@@ -927,8 +927,45 @@ test('[web-live-lesson/R4-S20] The bars stack, and what is reserved is their sum
     'max-block-size: calc(100dvh - var(--live-bar-height));',
   )
   expect(panel).toContain(
-    'max-block-size: calc(100dvh - var(--tabbar-occupied-height) - var(--live-bar-height));',
+    'max-block-size: calc(100dvh - var(--topbar-height) - var(--tabbar-occupied-height) - var(--live-bar-height));',
   )
+})
+
+// jsdom has no ResizeObserver: what is observed is reported when the test says so.
+function stubResizeObserver() {
+  const observers = new Set<() => void>()
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      report: () => void
+      constructor(report: () => void) {
+        this.report = report
+      }
+      observe() {
+        observers.add(this.report)
+      }
+      disconnect() {
+        observers.delete(this.report)
+      }
+    },
+  )
+  return () => act(() => observers.forEach((report) => report()))
+}
+
+test('[web-live-lesson/R4-S20] What is set and reserved follows the height of the shown bar', () => {
+  // given both bars, the live bar 60px high
+  const resize = stubResizeObserver()
+  stubHeights(60, 80)
+  render(<Bars live />)
+  expect(barHeight()).toBe('60px')
+
+  // when the live bar grows, as with a longer title
+  stubHeights(100, 80)
+  resize()
+
+  // then
+  expect(barHeight()).toBe('100px')
+  expect(reserved()).toBe('calc(180px + var(--tabbar-occupied-height))')
 })
 
 // jsdom has no layout: each bottom bar gets the box it is given (top and bottom in a window
@@ -1097,16 +1134,91 @@ test('[web-live-lesson/R4-S23] A press that began before the bar appeared does n
   expect(where()).toBe('/student/live')
 })
 
-test('[web-live-lesson/R4-S23] A click with no pointer press joins', async () => {
-  // given
-  await openLesson([running])
+test.each([0, 1])(
+  '[web-live-lesson/R4-S23] A click with no pointer press joins (detail %i)',
+  async (detail) => {
+    // given
+    await openLesson([running])
 
-  // when "Join" is activated by keyboard or assistive technology
+    // when "Join" is activated by keyboard or assistive technology
+    await press(joinLink()!, { detail })
+
+    // then
+    expect(where()).toBe('/student/live')
+  },
+)
+
+// The bar appears while a finger is down on the page.
+async function appearUnderAPress() {
+  const first = pending(running)
+  const field = await openLesson([first.route])
+  fireEvent.pointerDown(field)
+  await first.release()
+  return field
+}
+
+test('[web-live-lesson/R4-S23] A keyboard activation joins while an earlier press is held', async () => {
+  // given
+  await appearUnderAPress()
+
+  // when
   await press(joinLink()!, { detail: 0 })
 
   // then
   expect(where()).toBe('/student/live')
 })
+
+test('[web-live-lesson/R4-S23] Only the one click of the early press is stopped', async () => {
+  // given the click of the early press was stopped
+  await appearUnderAPress()
+  await press(joinLink()!, { detail: 1 })
+  expect(where()).toBe(LESSON)
+
+  // when a click follows with no press of its own
+  await press(joinLink()!, { detail: 1 })
+
+  // then
+  expect(where()).toBe('/student/live')
+})
+
+const releases: [string, (target: Element) => void][] = [
+  ['a click elsewhere', (target) => fireEvent.click(target)],
+  ['a cancelled pointer', (target) => fireEvent.pointerCancel(target)],
+  ['a key', (target) => fireEvent.keyDown(target, { key: 'a' })],
+]
+
+test.each(releases)(
+  '[web-live-lesson/R4-S23] A press that ended with %s before the bar appeared stops nothing',
+  async (_name, release) => {
+    // given
+    const first = pending(running)
+    const field = await openLesson([first.route])
+    fireEvent.pointerDown(field)
+    release(field)
+    await first.release()
+
+    // when a click arrives whose press was never seen
+    await press(joinLink()!, { detail: 1 })
+
+    // then
+    expect(where()).toBe('/student/live')
+  },
+)
+
+test.each(releases)(
+  '[web-live-lesson/R4-S23] A press under way that ends with %s stops no later click',
+  async (_name, release) => {
+    // given the bar appeared under a press that then ended away from "Join"
+    const field = await appearUnderAPress()
+    release(field)
+
+    // when
+    await press(joinLink()!, { detail: 1 })
+
+    // then
+    expect(where()).toBe('/student/live')
+  },
+)
 
 test.each([
   ['with Ctrl', { ctrlKey: true }],
@@ -1117,8 +1229,8 @@ test.each([
 ])(
   '[web-live-lesson/R4-S23] A click %s is left to the browser, whenever its press began',
   async (_name, init) => {
-    // given no press on the link
-    await openLesson([running])
+    // given a press under way since before the bar appeared
+    await appearUnderAPress()
 
     // when
     const prevented = pressAndSeeDefault(joinLink()!, { detail: 1, ...init })
@@ -1130,15 +1242,15 @@ test.each([
   },
 )
 
-test('[web-live-lesson/R4-S23] A press on an earlier bar does not count for the next one', async () => {
-  // given a press on "Join", and the bar gone and back since
+test('[web-live-lesson/R4-S23] A press still held when a later bar appears does not join', async () => {
+  // given a press on "Join" that is held while the bar goes and comes back
   await openLesson([running, none, running])
   fireEvent.pointerDown(joinLink()!)
   await pass(15_000)
   expect(joinLink()).toBeNull()
   await pass(15_000)
 
-  // when a click arrives whose press did not begin on this link
+  // when the press ends as a click on the new "Join"
   await press(joinLink()!, { detail: 1 })
 
   // then
@@ -1167,6 +1279,31 @@ test('[web-live-lesson/R4-S29] Focus that moves under a shown bar is scrolled cl
   expect(scrolled.mock.calls).toEqual([NEAREST])
   expect(scrolled.mock.contexts).toEqual([other])
   expect(document.activeElement).toBe(other)
+})
+
+test('[web-live-lesson/R4-S29] Only while the bar is shown a control stops short of it, with room for its ring', async () => {
+  // given a lesson page before the answer
+  const first = pending(running)
+  await openLesson([first.route, none])
+  const marked = () =>
+    column().nextElementSibling === bar() &&
+    bar()!.hasAttribute('data-bottom-bar')
+  expect(marked()).toBe(false)
+
+  // then the column's next sibling is marked as long as the bar is shown
+  await first.release()
+  expect(marked()).toBe(true)
+  await pass(15_000)
+  expect(marked()).toBe(false)
+
+  // and the frame's rule hangs on that mark, for the same controls as the homework page's
+  const rule =
+    /\.column:has\(\+ \[data-bottom-bar\]\) :where\(([^{]*)\) \{ scroll-margin-block: var\(--space-adjacent\); \}/
+  const framed = rule.exec(rules('AppFrame'))
+  expect(framed).not.toBeNull()
+  expect(rules('HomeworkLayout')).toContain(
+    `.main :where(${framed![1]}) { scroll-margin-block: var(--space-adjacent); }`,
+  )
 })
 
 test.each([
@@ -1370,6 +1507,92 @@ test('[web-live-lesson/R4-S30] On a short page the bar stands at the bottom of t
   expect(rules('AppFrame')).toContain(RAIL_LAYOUT)
 })
 
+test('[web-live-lesson/R4-S30] A short lesson and homework page end where the bar begins', () => {
+  // the pages that stretch to the window take the bar's height off, below and from 64rem
+  const narrow =
+    'min-block-size: calc(100dvh - var(--tabbar-occupied-height) - var(--live-bar-height));'
+  const wide = 'min-block-size: calc(100dvh - var(--live-bar-height));'
+  const lesson = rules('Page')
+  expect(lesson).toContain(`.lesson { box-sizing: border-box; ${narrow}`)
+  expect(lesson).toContain(`.lesson { ${wide} }`)
+  const homework = rules('HomeworkLayout')
+  expect(homework).toContain(`grid-template-rows: auto auto 1fr; ${narrow}`)
+  expect(homework).toContain(`.main { ${wide} }`)
+})
+
+const STATIC =
+  '@media (width < 40rem) and (max-height: 30rem) { .bottom { position: static; } }'
+
+const nothingKept = () => {
+  expect(barHeight()).toBe('')
+  expect(reserved()).toBe('')
+  expect(document.querySelector('[data-bottom-bar]')).toBeNull()
+}
+
+test('[web-live-lesson/R4-S31] In a very small window the bar is at the end of the page and nothing is kept for it', async () => {
+  // given focus in a field that the bar would cover
+  setShortNarrow(true)
+  stubHeights(60)
+  const first = pending(running)
+  const field = await openLesson([first.route])
+  focusOn(field)
+  stubBoxes(COVERED)
+
+  // when the bar appears
+  await first.release()
+
+  // then it is said, after the page's content, with nothing reserved or scrolled
+  expect(region().textContent).toBe(invite())
+  expect(bar()!.previousElementSibling).toBe(column())
+  nothingKept()
+  expect(scrolled).not.toHaveBeenCalled()
+
+  // and focus that moves on is not scrolled by the frame
+  focusOn(addField())
+  expect(scrolled).not.toHaveBeenCalled()
+  expect(rules('LiveSessionBanner')).toContain(STATIC)
+})
+
+test('[web-live-lesson/R4-S31] A resize or rotation switches the shown bar with no second announcement', async () => {
+  // given the fixed bar and focus in a field
+  stubHeights(60)
+  const field = await openLesson([running])
+  focusOn(field)
+  stubBoxes(COVERED)
+  const shown = bar()!
+  const records: MutationRecord[] = []
+  const changes = new MutationObserver((list) => records.push(...list))
+  changes.observe(region(), {
+    subtree: true,
+    childList: true,
+    characterData: true,
+    attributes: true,
+  })
+  expect(barHeight()).toBe('60px')
+  scrolled.mockClear()
+
+  // when the window becomes very small
+  act(() => setShortNarrow(true))
+  await settle()
+
+  // then nothing is left reserved
+  expect(bar()).toBe(shown)
+  nothingKept()
+  expect(scrolled).not.toHaveBeenCalled()
+
+  // and when it is large again the bar is fixed, and the covered field scrolled once
+  act(() => setShortNarrow(false))
+  await settle()
+  expect(bar()).toBe(shown)
+  expect(barHeight()).toBe('60px')
+  expect(reserved()).toBe('calc(60px + var(--tabbar-occupied-height))')
+  expect(shown.hasAttribute('data-bottom-bar')).toBe(true)
+  expect(scrolled.mock.contexts).toEqual([field])
+  expect([...records, ...changes.takeRecords()]).toEqual([])
+  expect(reads()).toBe(1)
+  changes.disconnect()
+})
+
 test('[web-live-lesson/R4-S27] A title of 200 characters wraps in full, with Join under it or after it', async () => {
   // given the UI in Russian and a title with a word longer than a line
   await setUiLanguage('ru')
@@ -1393,6 +1616,13 @@ test('[web-live-lesson/R4-S27] A title of 200 characters wraps in full, with Joi
   // below 64rem "Join" is under the text at full width
   expect(banner).toContain(
     '.filled { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-inline); padding: var(--space-group);',
+  )
+  // in a short window from 40rem one row, and the homework bar too
+  expect(banner).toContain(
+    "@media (40rem <= width < 64rem) and (max-height: 30rem) { .filled { flex-direction: row; align-items: center; gap: var(--space-button-gap); } .filled > [role='status'] { flex: 1; min-inline-size: 0; } .filled > a { flex: none; } }",
+  )
+  expect(rules('HomeworkBar')).toContain(
+    '@media (40rem <= width < 64rem) and (max-height: 30rem) { .bar { flex-direction: row; align-items: center; gap: var(--space-button-gap); } .send > * { flex: 0 1 auto; } }',
   )
   // from 64rem one row from the content's left edge, wrapping
   expect(banner).toContain(

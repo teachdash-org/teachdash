@@ -25,6 +25,13 @@
   box-sizing: border-box;
 }
 
+/* A very small window: at the end of the page, not over it. */
+@media (width < 40rem) and (max-height: 30rem) {
+  .bottom {
+    position: static;
+  }
+}
+
 /* Below 64rem: the text over a full-width "Join". */
 .filled {
   display: flex;
@@ -34,6 +41,24 @@
   padding: var(--space-group);
   background: var(--color-surface);
   border-block-start: var(--border-width) solid var(--color-divider);
+}
+
+/* A short window from 40rem: one row, "Join" beside the text. */
+@media (40rem <= width < 64rem) and (max-height: 30rem) {
+  .filled {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-button-gap);
+  }
+
+  .filled > [role='status'] {
+    flex: 1;
+    min-inline-size: 0;
+  }
+
+  .filled > a {
+    flex: none;
+  }
 }
 
 @media (min-width: 64rem) {

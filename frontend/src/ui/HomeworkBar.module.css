@@ -53,3 +53,16 @@
     min-inline-size: 0;
   }
 }
+
+/* A short window from 40rem: one row, so the bars leave room for the questions. */
+@media (40rem <= width < 64rem) and (max-height: 30rem) {
+  .bar {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-button-gap);
+  }
+
+  .send > * {
+    flex: 0 1 auto;
+  }
+}

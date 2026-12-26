@@ -1,4 +1,4 @@
-import type { MouseEvent, PointerEvent, ReactNode, Ref } from 'react'
+import type { MouseEvent, ReactNode, Ref } from 'react'
 import { Link } from 'react-router'
 import buttonStyles from './Button.module.css'
 import styles from './ButtonLink.module.css'
@@ -19,7 +19,6 @@ export function ButtonLink({
   muted,
   rowAction,
   onClick,
-  onPointerDown,
   ref,
 }: {
   to: string
@@ -30,7 +29,6 @@ export function ButtonLink({
   muted?: boolean
   rowAction?: boolean
   onClick?: (event: MouseEvent<HTMLAnchorElement>) => void
-  onPointerDown?: (event: PointerEvent<HTMLAnchorElement>) => void
   ref?: Ref<HTMLAnchorElement>
 }) {
   const Icon = icon ? icons[icon] : null
@@ -49,7 +47,6 @@ export function ButtonLink({
       className={classes.join(' ')}
       aria-label={ariaLabel}
       onClick={onClick}
-      onPointerDown={onPointerDown}
     >
       {Icon && <Icon />}
       {rowAction ? (

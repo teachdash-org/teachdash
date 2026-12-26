@@ -8,10 +8,12 @@ import {
   type RefObject,
 } from 'react'
 import { ButtonLink } from './ButtonLink'
+import { TOUCH_RELEASE_EVENTS } from './keepFieldClear'
 import { LiveBarShown } from './liveBarShown'
 import styles from './LiveSessionBanner.module.css'
 import { StatusMessage } from './StatusMessage'
 import { TextLink } from './TextLink'
+import { SHORT_NARROW_QUERY, useMediaQuery } from './useMediaQuery'
 import { useReservedBottomBar } from './useReservedBottomBar'
 
 // The running live lesson on the teacher's start page (web-live-lesson R15). The status region
@@ -58,11 +60,15 @@ export function LiveSessionBottomBar({
   ref: RefObject<HTMLDivElement | null>
 }) {
   const shown = text !== undefined
+  // In a very small window a fixed bar would leave no room for the page: it stands at the
+  // end of the page, and nothing is set, reserved or told for it (web-live-lesson R4-S31).
+  const flows = useMediaQuery(SHORT_NARROW_QUERY)
+  const fixed = shown && !flows
 
   // Before the reservation and before any effect that reads where the bars stand.
   useLayoutEffect(() => {
     const element = ref.current
-    if (!element || !shown) return
+    if (!element || !fixed) return
     const style = document.documentElement.style
     const measure = () =>
       style.setProperty(HEIGHT_PROPERTY, `${element.offsetHeight}px`)
@@ -76,28 +82,57 @@ export function LiveSessionBottomBar({
       observer?.disconnect()
       style.removeProperty(HEIGHT_PROPERTY)
     }
-  }, [ref, shown])
+  }, [ref, fixed])
 
-  useReservedBottomBar(ref, shown)
+  useReservedBottomBar(ref, fixed)
 
   // After the reservation: the frame then scrolls a covered control clear of all the bars.
   const tellFrame = useContext(LiveBarShown)
   useEffect(() => {
-    if (!shown) return
+    if (!fixed) return
     tellFrame(true)
     return () => tellFrame(false)
-  }, [tellFrame, shown])
+  }, [tellFrame, fixed])
 
-  // The bar appears under a finger or a pointer that may already be down: a click joins only
-  // when its press began on this link (web-live-lesson R4-S23). A click with no press
-  // (keyboard, assistive technology) and one that the browser handles itself (a modifier, the
-  // middle button) are never stopped.
-  const pressed = useRef<EventTarget>(null)
+  // The bar appears under a finger or a pointer that may already be down: the click of that
+  // one press does not join (web-live-lesson R4-S23). Every other click does, also one whose
+  // press was never seen (assistive technology).
+  const pressing = useRef(false)
+  const early = useRef(false)
+  useEffect(() => {
+    const begin = () => {
+      pressing.current = true
+      early.current = false
+    }
+    const release = (event: Event) => {
+      pressing.current = false
+      // A click on this bar is left to the handler of the link.
+      const onBar = ref.current?.contains(event.target as Node)
+      if (event.type !== 'click' || !onBar) early.current = false
+    }
+    document.addEventListener('pointerdown', begin, true)
+    TOUCH_RELEASE_EVENTS.forEach((type) =>
+      document.addEventListener(type, release, true),
+    )
+    return () => {
+      document.removeEventListener('pointerdown', begin, true)
+      TOUCH_RELEASE_EVENTS.forEach((type) =>
+        document.removeEventListener(type, release, true),
+      )
+    }
+  }, [ref])
+  useLayoutEffect(() => {
+    if (shown) early.current = pressing.current
+  }, [shown])
+  // A click that the browser handles itself (a modifier, the middle button) and one of the
+  // keyboard are never stopped.
   const onClick = (event: MouseEvent<HTMLAnchorElement>) => {
     const { detail, button, ctrlKey, metaKey, shiftKey, altKey } = event
+    const wasEarly = early.current
+    early.current = false
     if (detail === 0 || button !== 0) return
     if (ctrlKey || metaKey || shiftKey || altKey) return
-    if (pressed.current !== event.currentTarget) event.preventDefault()
+    if (wasEarly) event.preventDefault()
   }
 
   return (
@@ -109,14 +144,7 @@ export function LiveSessionBottomBar({
         {shown ? <span key={textKey}>{text}</span> : undefined}
       </StatusMessage>
       {shown ? (
-        <ButtonLink
-          to={link.to}
-          icon="play"
-          onPointerDown={(event) => {
-            pressed.current = event.currentTarget
-          }}
-          onClick={onClick}
-        >
+        <ButtonLink to={link.to} icon="play" onClick={onClick}>
           {link.label}
         </ButtonLink>
       ) : null}
