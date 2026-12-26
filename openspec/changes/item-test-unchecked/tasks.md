@@ -6,9 +6,9 @@ Scenario IDs below are `item-test/R5-S<n>`. Test paths are under `backend/src/te
 
 No stub and no production code in this pass: the tests use HTTP, direct database rows and JSON only. Without the component the strict mapper answers 400 `UNKNOWN_FIELD` to any `unchecked` key sent, and the application mapper ignores the key in a stored payload, so such an item behaves as checked (no 500 anywhere). Each test fails at a THEN or a when-then step, never in setup: an unchecked item of a GIVEN is inserted into the database, and a setup submit asserts only its status 200.
 
-- [ ] 1.1 `items/api/UncheckedTestItemTest`: R5-S1, R5-S2, R5-S3 (raw JSON bodies), R5-S4, and R5-S7's payload limits with the submits. Verify: each fails at its THEN (S1-S4 and the 25-question add get `UNKNOWN_FIELD`).
-- [ ] 1.2 `items/domain/choice/UncheckedTestViewTest`: R5-S5, payloads read from JSON with the application's mapper inside the WHEN step. Verify: fails at its THEN (the view has no `unchecked`).
-- [ ] 1.3 `answers/api/UncheckedTestAnswerTest`: R5-S6, R5-S8, R5-S9, R5-S10. Verify: each fails at a THEN or when-then step (S6 the lesson's `content`, S8 the waiting list, S9 the edit's status, S10 the edit's status).
+- [x] 1.1 `items/api/UncheckedTestItemTest`: R5-S1, R5-S2, R5-S3 (raw JSON bodies), R5-S4, and R5-S7's payload limits with the submits. Verify: each fails at its THEN (S1-S4 and the 25-question add get `UNKNOWN_FIELD`).
+- [x] 1.2 `items/domain/choice/UncheckedTestViewTest`: R5-S5, payloads read from JSON with the application's mapper inside the WHEN step. Verify: fails at its THEN (the view has no `unchecked`).
+- [x] 1.3 `answers/api/UncheckedTestAnswerTest`: R5-S6, R5-S8, R5-S9, R5-S10. Verify: each fails at a THEN or when-then step (S6 the lesson's `content`, S8 the waiting list, S9 the edit's status, S10 the edit's status).
 - [ ] 1.4 `items/api/UncheckedTestLimitTest`: R5-S11. `items/api/UncheckedTestRaceTest`: R5-S12, R5-S13 with `HeldLock`, no sleep. Verify: S11 fails at the stale save (400, not 409); S12 and S13 fail at the save's status, not in the lock setup (the edit validates after it takes its locks).
 - [ ] 1.5 `sharelinks/api/UncheckedTestCopyTest`: R5-S14. `answers/api/UncheckedTestHomeworkTest`: R5-S15. `live/api/UncheckedTestLiveTest`: R5-S16. `items/api/UncheckedTestAccessTest`: R5-S17. Verify: each fails at a THEN that needs the new behaviour (S14 the preview, as copies keep the stored JSON already; S15 and S16 the submit's `result`; S17 the foreign and own add and edit).
 
