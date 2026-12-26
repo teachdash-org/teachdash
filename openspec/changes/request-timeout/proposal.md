@@ -26,6 +26,8 @@ Questions from research, each decided by the main agent on the engineer's delega
 - D9 [L] (decided by the main agent on the engineer's delegation): existing tests that change: `api/liveSessions.test.ts` (signal identity), `api/deleteImpact.test.ts` (same), `pages/ForgotPasswordPage.test.tsx` (R9-S10), `pages/VerifyEmailPage.test.tsx` (R12-S4). A run decision with a fresh `reviewer` of the test diff. A change that would weaken what a scenario checks is BLOCKED.
 - D10 (decided by the main agent on the engineer's delegation): a problem body cut by the limit gives the timeout error without status and runs no 401/403 handler; the limit ends before the forbidden handler starts, so its own `me` read (10 s) is not counted. A shorter limit that a caller sets itself (10 s, 20 s) keeps its present effect and text.
 - D11 (decided by the change-orchestrator on the engineer's delegation): the titles of `web-auth` R9-S10 and R12-S4 stay, because `openspec validate --strict` refuses a renamed scenario in a MODIFIED block; the added lines say what happens at 30 seconds. Rejected: REMOVED plus ADDED requirements with new IDs.
+- D12 (decided by the change-orchestrator on the engineer's delegation; critic F2): `ApiError` gets a boolean `isTimeout` (default false), true only for the limit of R51. `VerifyEmailPage` keeps that flag in its outcome and builds the text at render, so it follows a language switch (`web-auth` R12-S15). Rejected: a client-made `code` (callers read "no code" as "not known whether done"), storing the translated string.
+- D13 [L] (decided by the change-orchestrator on the engineer's delegation; critic F7): four surfaces that build their text from `code` stay as they are and say `errors.generic` after a timeout: `JoinPage` preview, `PracticeStart`, `PracticeQuestion`, `LessonPage` (line 1632). `SetPasswordPage` has its own 10 s limit there. Alternative: use `isTimeout` in the four pages too.
 
 ### Research
 
@@ -37,8 +39,8 @@ One angle, `frontend-researcher` 1 (the shared client, its callers, specs and te
 
 ## What Changes
 
-- The shared client gives a request 30 s, and the two translate calls and region extraction 150 s, for headers and body; then it cancels it and fails it as a request error without a status.
-- A new text `errors.timeout` in `en` and `ru`, shown where the request error's own message is shown. Pages with their own failure text keep it.
+- The shared client gives a request 30 s, and the two translate calls and region extraction 150 s, for headers and body; then it cancels it and does not repeat it. A caller that waits for the headers or reads the body gets a request error without a status; one that does not read a 2xx body gets a success. A shorter limit of a caller and the check after a 403 are not changed.
+- A new text `errors.timeout` in `en` and `ru`, shown where the request error's own message is shown, and on verify-email. Pages with their own failure text keep it; four surfaces that build their text from the error code say `errors.generic` (D13).
 - Verify-email and forgot-password stop loading at the limit (`web-auth` R12-S4, R9-S10).
 
 ## Capabilities
@@ -61,4 +63,4 @@ None.
 
 ## Impact
 
-`frontend/src/api/client.ts`, `api/translate.ts`, `api/imports.ts` (`extractDraft`), `i18n/en.json` and `ru.json`, three stale comments, and Vitest tests. No new dependency, no backend change, no new file expected in `src`.
+`frontend/src/api/client.ts`, `api/translate.ts`, `api/imports.ts` (`extractDraft`), `pages/VerifyEmailPage.tsx`, `i18n/en.json` and `ru.json`, three stale comments, and Vitest tests. No new dependency, no backend change, no new file expected in `src`.

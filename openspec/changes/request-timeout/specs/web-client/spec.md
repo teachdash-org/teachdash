@@ -4,7 +4,7 @@
 
 ### Requirement: R51 Request time limit
 
-An API request SHALL have 30 seconds, and the two translate calls and region extraction 150, for the response headers and body. Then it SHALL be cancelled, not repeated, and fail with no status and the `errors.timeout` text, with no 401 or 403 handling. A caller's cancel stays silent. File uploads, browser-loaded media and live streams are exempt. A page's own failure text stays. "No time limit of its own" elsewhere means none beyond this one.
+An API request SHALL have 30 seconds (translate and region extraction: 150) for headers and body, then be cancelled, not repeated. A caller awaiting headers or the body SHALL get an error with no status, the `errors.timeout` text and no 401/403 handling; an unread 2xx body means success. Caller cancels, shorter limits and page failure texts stay. File uploads, browser-loaded media, live streams and the check after a 403 are exempt. Other "no time limit of its own" means none beyond this.
 
 #### Scenario: web-client/R51-S1 A request with no answer is given up after 30 seconds
 - **GIVEN** a request the server never answers, in `en` and in a second run in `ru`
@@ -28,6 +28,7 @@ An API request SHALL have 30 seconds, and the two translate calls and region ext
 - **GIVEN** a translate request of a student, in other runs a translate request of the teacher preview and a region extraction, none of them answered
 - **WHEN** 30 seconds pass
 - **THEN** the request is still waiting and is not cancelled
+- **AND** just before 150 seconds it is still waiting
 - **AND** at 150 seconds it is cancelled and fails with the error of R51-S1
 
 #### Scenario: web-client/R51-S5 A cancel by the caller stays silent
@@ -36,9 +37,9 @@ An API request SHALL have 30 seconds, and the two translate calls and region ext
 - **THEN** the caller gets its own cancel, not the error of R51-S1, then or later
 
 #### Scenario: web-client/R51-S6 An answer in time leaves nothing behind
-- **GIVEN** a request answered before the limit, in one run with a body and in a second with 204
+- **GIVEN** a request answered before the limit, in one run with a body and in a second with 204 and, as in a browser, an empty body stream
 - **WHEN** the caller has the answer
-- **THEN** there is no error, the request is not cancelled and no timer is left
+- **THEN** both runs succeed, with no error, the request is not cancelled and no timer is left
 - **AND** a later cancel of the caller's signal no longer reaches the request
 
 #### Scenario: web-client/R51-S7 End live lesson unlocks
@@ -48,9 +49,10 @@ An API request SHALL have 30 seconds, and the two translate calls and region ext
 - **AND** Escape closes the dialog
 
 #### Scenario: web-client/R51-S8 A form dialog keeps what was typed
-- **GIVEN** the rename dialog of a course with a new title typed, submitted, and the save never answered
+- **GIVEN** the rename dialog of a course with a new title typed, submitted in one run with Enter in the title field and in a second with "Save", and the save never answered
 - **WHEN** 30 seconds pass
 - **THEN** the dialog stays open with the typed title, its controls are enabled and an alert above the buttons shows the text of R51-S1
+- **AND** focus is in the title field in the first run and on "Save" in the second
 
 #### Scenario: web-client/R51-S9 A polling page goes on
 - **GIVEN** the import page of a file that is being processed, and one poll that is never answered
@@ -69,9 +71,9 @@ An API request SHALL have 30 seconds, and the two translate calls and region ext
 - **THEN** the panel shows its own "No connection to the server. Check your internet and try again." with "Try again", not the text of R51-S1
 
 #### Scenario: web-client/R51-S12 A caller's shorter limit is unchanged
-- **GIVEN** the startup session check, which has its own limit of 10 seconds, and no answer
-- **WHEN** 10 seconds pass
-- **THEN** the startup error is shown as before, without the text of R51-S1
+- **GIVEN** a request whose caller has its own limit of 10 seconds, and no answer, in `en`
+- **WHEN** 10 seconds pass and the caller aborts its own signal with a `TimeoutError`
+- **THEN** the request fails with an error without a status whose text is "Something went wrong. Please try again.", not the text of R51-S1
 
 #### Scenario: web-client/R51-S13 The check after a 403 is outside the limit
 - **GIVEN** a request answered 403 `FORBIDDEN` after 25 seconds, and the current-user read that follows answered 8 seconds later
