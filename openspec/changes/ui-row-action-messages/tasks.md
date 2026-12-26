@@ -10,10 +10,10 @@ change".
 
 ## 1. Shared parts and text (frontend)
 
-- [ ] 1.1 Take the "before" shot of design.md "Shot list" (`.agents/zshots.md`) before any UI edit; verify the file exists under `frontend/screenshots/ui-row-action-messages/before/`
-- [ ] 1.2 The `src/ui` width wrapper for a row message (`--content-width`); verify with a unit test of its rendering and `scripts/frontend-files check`
-- [ ] 1.3 The two texts of design.md "Copy" in `en.json` and `ru.json`; change the literals in `api/client.test.ts` (R2-S4, add the `ru` one to R2-S5) and `ui/SearchField.test.tsx`; verify those two files pass, and test admin R6-S1 in `pages/AdminTeachersPage.test.tsx`
-- [ ] 1.4 `ui/MailedLinkNotice.tsx`: "Try again" disabled while another request runs (D11); verify the existing `ui/MailedLinkNotice.test.tsx` passes (R8-S20 and R6-S28 are page scenarios, proven in 3.3 and 4.1)
+- [x] 1.1 Take the "before" shot of design.md "Shot list" (`.agents/zshots.md`) before any UI edit; verify the file exists under `frontend/screenshots/ui-row-action-messages/before/`
+- [x] 1.2 The `src/ui` width wrapper for a row message (`--content-width`); verify with a unit test of its rendering and `scripts/frontend-files check`
+- [x] 1.3 The two texts of design.md "Copy" in `en.json` and `ru.json`; change the literals in `api/client.test.ts` (R2-S4, add the `ru` one to R2-S5) and `ui/SearchField.test.tsx`; verify those two files pass, and test admin R6-S1 in `pages/AdminTeachersPage.test.tsx`
+- [x] 1.4 `ui/MailedLinkNotice.tsx`: "Try again" disabled while another request runs (D11); verify the existing `ui/MailedLinkNotice.test.tsx` passes (R8-S20 and R6-S28 are page scenarios, proven in 3.3 and 4.1)
 
 ## 2. `/admin` messages (frontend)
 

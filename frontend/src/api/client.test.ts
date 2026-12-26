@@ -594,7 +594,7 @@ test('[web-client/R2-S4] Deactivated target account has its own message', async 
 
   // then
   expect(error.message).toBe(
-    'This account has been deactivated, so a reset link cannot be created. Reload the list to see the current status.',
+    'This account is deactivated, so a new link cannot be created.',
   )
   expect(error.message).toBe(en.errors.TARGET_ACCOUNT_DEACTIVATED)
   expect(error.message).not.toBe(en.errors.generic)
@@ -610,6 +610,9 @@ test('[web-client/R2-S5] Deactivated target account has its Russian message', as
     const error = await failureOf(apiRequest('x', { method: 'POST' }))
 
     // then
+    expect(error.message).toBe(
+      'Эта учётная запись деактивирована, поэтому новую ссылку создать нельзя.',
+    )
     expect(error.message).toBe(ru.errors.TARGET_ACCOUNT_DEACTIVATED)
     expect(error.message).not.toBe(en.errors.TARGET_ACCOUNT_DEACTIVATED)
     expect(error.message).not.toBe(en.errors.generic)

@@ -2888,6 +2888,32 @@ test.each([
   },
 )
 
+test('[web-admin-teachers/R6-S1] The search field of the list is named for teachers', async () => {
+  // given the admin opens /admin
+  listBackend(searchable(people(3)))
+  openAt(['/admin'])
+
+  // when the page is loaded
+  const field = await screen.findByRole<HTMLInputElement>('searchbox', {
+    name: 'Search teachers by name or email',
+  })
+
+  // then it is the labelled field of the search landmark
+  expect(screen.getByRole('search').contains(field)).toBe(true)
+  expect(field.hasAttribute('placeholder')).toBe(false)
+  expect(field.maxLength).toBe(200)
+  try {
+    await act(() => i18n.changeLanguage('ru'))
+    expect(
+      screen.getByRole('searchbox', {
+        name: 'Поиск учителей по имени или электронной почте',
+      }),
+    ).toBe(field)
+  } finally {
+    await act(() => i18n.changeLanguage('en'))
+  }
+})
+
 test('[web-admin-teachers/R6-S2] Typing searches after a pause', async () => {
   // given
   listBackend(searchable(people(30)))
