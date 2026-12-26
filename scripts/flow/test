@@ -3095,6 +3095,194 @@ SH
   check "CI running exit 3 is not counted by the three-run cap: no RETRY line" 0 "$(gc_has '^RETRY' "$out")"
   echo "$gc_ci_ok" >"$gc_fix/checks.json"
 
+  # tests link: (C3) a link, or the later commits, of only stubs, migrations, change documents and
+  # reports needs no reviewer round.
+  wf_put() { mkdir -p "$(dirname "$gc/$1")"; printf '%s\n' "$2" >"$gc/$1"; }
+  wf_mig=backend/src/main/resources/db/migration/V9__x.sql
+  wf_stub=backend/src/main/java/a/Stub.java
+  wf_prodf=backend/src/main/java/a/Filled.java
+  wf_skip_files() { # commits one file of every kind that needs no round
+    wf_put $wf_mig 'create table x();'
+    wf_put $wf_stub 'class Stub {} // STUB'
+    wf_put openspec/changes/chg/design.md 'design 1'
+    wf_put .agents/reports/chg/note.txt 'note'
+    wf_commit "stubs" $wf_mig $wf_stub openspec/changes/chg/design.md .agents/reports/chg/note.txt
+  }
+  wf_link1() { # a changed approved test: link 1
+    wf_reset
+    wf_foo t1 >"$gc/backend/src/test/FooTest.java"
+    wf_commit "round 1" backend/src/test/FooTest.java
+    wf_x1=$(wf_h)
+  }
+  wf_two() { # link 2 is the commits after link 1; the only report round is link 1's
+    wf_x2=$(wf_h)
+    wf_requests "$(wf_range "$wf_s0" "$wf_x1")" "$(wf_range "$wf_x1" "$wf_x2")"
+    wf_rep "$(wf_range "$wf_s0" "$wf_x1")" "Reapproval: $ra_text"
+    out=$(gc_run tests "$rep/reviewer-1.md")
+  }
+  wf_link1
+  wf_skip_files
+  wf_two
+  check "tests link: a link of a stub, a migration, the change's design and a report needs no round" 1 "$(gc_has 'gate-check tests: PASSED' "$out")"
+  check "tests link: the skipped link is named" 1 "$(gc_has "^ok   the request ${wf_x1:0:7}\\.\\.${wf_x2:0:7} has no test file .*read at the code gate" "$out")"
+  check "tests link: the re-approval takes the range of the newest link with a test change" 1 "$(gc_has '^ok   re-approval$' "$out")"
+  out=$(ga_run tests "$rep/reviewer-1.md")
+  check "tests link: gate-approve logs the whole span" 1 "$(state_get "$gc_state" 7 approved | grep -c "tests: approved ${wf_s0:0:7}\.\.${wf_x2:0:7} ")"
+
+  # Refused without a review.
+  wf_refused() { # <label> <path> <content>
+    wf_link1
+    wf_put "$2" "$3"
+    wf_commit "$1" "$2"
+    wf_two
+    check "tests link: $1 needs a round" 1 "$(gc_has "FAIL tests union .*no report round for the request ${wf_x1:0:7}\\.\\.${wf_x2:0:7}" "$out")"
+  }
+  wf_refused "production code" $wf_prodf 'class Filled { int a; }'
+  wf_refused "a build file" backend/build.gradle.kts 'plugins {}'
+  wf_refused "a properties file" backend/src/main/resources/application.properties 'a=1'
+  wf_refused "another change's design" openspec/changes/other/design.md 'x'
+  # The base of the next two has a stub approved already.
+  wf_stubbed() { # <new content of the stub>
+    wf_link1
+    wf_put $wf_stub $'class Stub { // STUB\n}'
+    wf_commit "stub" $wf_stub
+    wf_x1b=$(wf_h)
+    wf_put $wf_stub "$1"
+    wf_commit "edit" $wf_stub
+    wf_x2=$(wf_h)
+    wf_requests "$(wf_range "$wf_s0" "$wf_x1")" "$(wf_range "$wf_x1" "$wf_x1b")" "$(wf_range "$wf_x1b" "$wf_x2")"
+    wf_rep "$(wf_range "$wf_s0" "$wf_x1")" "Reapproval: $ra_text"
+    out=$(gc_run tests "$rep/reviewer-1.md")
+    check "tests link: $2 needs a round" 1 "$(gc_has "FAIL tests union .*no report round for the request ${wf_x1b:0:7}\\.\\.${wf_x2:0:7}" "$out")"
+  }
+  wf_stubbed $'class Stub { // STUB\n  int filled;\n}' "a filled file that keeps a STUB line"
+  wf_stubbed $'class Stub { // STUB rewritten\n}' "a file whose STUB line is replaced"
+  wf_refused "a main file that only names a longer word" $wf_prodf 'class Filled { int NOSTUB; }'
+  wf_link1
+  mkdir -p "$gc/backend/src/main/java/a"
+  printf 'class Filled {} // STUB \0\n' >"$gc/$wf_prodf"
+  wf_commit "binary" $wf_prodf
+  wf_two
+  check "tests link: a main file without text lines in its diff needs a round" 1 "$(gc_has "FAIL tests union .*no report round for the request ${wf_x1:0:7}\\.\\.${wf_x2:0:7}" "$out")"
+  wf_link1
+  wf_put $wf_stub 'class Stub {} // STUB'
+  wf_commit "stub" $wf_stub
+  wf_x1=$(wf_h)
+  git -C "$gc" rm -q $wf_stub
+  gitc -C "$gc" commit -q -m "stub removed"
+  git -C "$gc" push -q origin chg 2>/dev/null
+  wf_two
+  check "tests link: a deleted stub needs a round" 1 "$(gc_has "FAIL tests union .*no report round for the request ${wf_x1:0:7}\\.\\.${wf_x2:0:7}" "$out")"
+
+  # An earlier link gets no allowance for the commits after its report range.
+  wf_link1
+  wf_put $wf_mig 'create table x();'
+  wf_commit "migration" $wf_mig
+  wf_x2=$(wf_h)
+  wf_foo n1 >"$gc/backend/src/test/NewTest.java"
+  wf_commit "new test" backend/src/test/NewTest.java
+  wf_x3=$(wf_h)
+  wf_requests "$(wf_range "$wf_s0" "$wf_x2")" "$(wf_range "$wf_x2" "$wf_x3")"
+  wf_rep "$(wf_range "$wf_s0" "$wf_x1")"
+  gc_report reviewer 2 "$(wf_range "$wf_x2" "$wf_x3")" "Reapproval: $ra_text" "$gc_src"
+  out=$(gc_run tests "$rep/reviewer-2.md")
+  check "tests link: a report that stops inside an earlier link does not cover it" 1 "$(gc_has "FAIL tests union .*no report round for the request ${wf_s0:0:7}\\.\\.${wf_x2:0:7}" "$out")"
+
+  # Nor does the re-approval's report range stop inside an earlier link: the link has its round
+  # (by head), the later link is skipped, and the re-approval report is the short one.
+  wf_link1
+  wf_put $wf_mig 'create table x();'
+  wf_commit "migration" $wf_mig
+  wf_x2=$(wf_h)
+  wf_put $wf_stub 'class Stub {} // STUB'
+  wf_commit "stub" $wf_stub
+  wf_x3=$(wf_h)
+  wf_requests "$(wf_range "$wf_s0" "$wf_x2")" "$(wf_range "$wf_x2" "$wf_x3")"
+  wf_rep "$wf_x2" 'Red: 1 failing, all new'
+  gc_report reviewer 2 "$(wf_range "$wf_s0" "$wf_x1")" "Reapproval: $ra_text" "$gc_src"
+  out=$(gc_run tests "$rep/reviewer-2.md")
+  check "tests link: a re-approval report range that stops inside an earlier link is refused" 1 "$(gc_has 'FAIL re-approval: the report range .* is not the request range' "$out")"
+
+  # A merge of main edited by hand still fails.
+  wf_main=$(git -C "$gc" rev-parse origin/main)
+  wf_link1
+  wf_main_commit=$(git -C "$gc" -c user.name=t -c user.email=t@t commit-tree -p "$wf_main" -m "main moves" "$wf_main^{tree}")
+  git -C "$gc" push -q origin "$wf_main_commit:refs/heads/main" 2>/dev/null
+  git -C "$gc" fetch -q origin
+  git -C "$gc" -c user.name=t -c user.email=t@t merge -q --no-ff --no-commit "$wf_main_commit" >/dev/null 2>&1
+  wf_put $wf_stub 'class Stub {} // STUB'
+  wf_commit "merge main, edited" $wf_stub
+  wf_two
+  check "tests link: a hand-edited merge of main needs a round" 1 "$(gc_has "FAIL tests union .*no report round for the request ${wf_x1:0:7}\\.\\.${wf_x2:0:7}" "$out")"
+  git -C "$wfr" update-ref refs/heads/main "$wf_main"
+  git -C "$gc" fetch -q origin
+
+  # No link with a test change at all.
+  wf_reset
+  wf_put $wf_mig 'create table x();'
+  wf_commit "migration" $wf_mig
+  wf_x1=$(wf_h)
+  wf_put $wf_stub 'class Stub {} // STUB'
+  wf_commit "stub" $wf_stub
+  wf_x2=$(wf_h)
+  wf_requests "$(wf_range "$wf_s0" "$wf_x1")" "$(wf_range "$wf_x1" "$wf_x2")"
+  wf_rep "$wf_x2" 'Red: 1 failing, all new'
+  out=$(gc_run tests "$rep/reviewer-1.md")
+  check "tests link: no test link at all is refused" 1 "$(gc_has 'FAIL tests union .*no request with a test change has a report round' "$out")"
+
+  # The commits after the reviewed head, one request.
+  wf_later() { # <path> <content>: a new test reviewed at its head, then one more commit
+    wf_reset
+    printf '%s\n' 'change: chg' 'issue: 7' 'gates: spec tests code' "delegation: $gc_deleg" >"$gc_state"
+    wf_foo n1 >"$gc/backend/src/test/NewTest.java"
+    wf_commit "new test" backend/src/test/NewTest.java
+    wf_x1=$(wf_h)
+    wf_put "$1" "$2"
+    wf_commit "later" "$1"
+    wf_requests "$(wf_range "$wf_s0" "$(wf_h)")"
+    wf_rep "$wf_x1" 'Red: 1 failing, all new'
+    out=$(gc_run tests "$rep/reviewer-1.md")
+  }
+  wf_later $wf_mig 'create table x();'
+  check "tests link: later commits of a migration need no round" 1 "$(gc_has "^ok   reviewer-1.md: no open finding; ${wf_x1:0:7}\\.\\..* read at the code gate" "$out")"
+  check "tests link: later commits of a migration pass the gate" 1 "$(gc_has 'gate-check tests: PASSED' "$out")"
+  wf_later $wf_prodf 'class Filled {}'
+  check "tests link: later commits with production code have no review" 1 "$(gc_has 'the later commits have no review' "$out")"
+  wf_reset
+  printf '%s\n' 'change: chg' 'issue: 7' 'gates: spec tests code' "delegation: $gc_deleg" >"$gc_state"
+  wf_put $wf_mig 'create table x();'
+  wf_commit "migration" $wf_mig
+  wf_x1=$(wf_h)
+  wf_put $wf_stub 'class Stub {} // STUB'
+  wf_commit "stub" $wf_stub
+  wf_requests "$(wf_range "$wf_s0" "$(wf_h)")"
+  wf_rep "$wf_x1" 'Red: 1 failing, all new'
+  out=$(gc_run tests "$rep/reviewer-1.md")
+  check "tests link: later commits without any test change in the request have no review" 1 "$(gc_has 'the later commits have no review' "$out")"
+
+  # Re-approval of one request whose later commits need no round.
+  wf_link1
+  wf_skip_files
+  wf_requests "$(wf_range "$wf_s0" "$(wf_h)")"
+  wf_rep "$(wf_range "$wf_s0" "$wf_x1")" "Reapproval: $ra_text"
+  out=$(gc_run tests "$rep/reviewer-1.md")
+  check "tests link: a re-approval accepts a report range before later commits that need no round" 1 "$(gc_has '^ok   re-approval$' "$out")"
+  check "tests link: that re-approval passes" 1 "$(gc_has 'gate-check tests: PASSED' "$out")"
+
+  # The same inside one link of a union.
+  wf_link1
+  wf_foo t2 >"$gc/backend/src/test/FooTest.java"
+  wf_commit "round 2" backend/src/test/FooTest.java
+  wf_x2=$(wf_h)
+  wf_skip_files
+  wf_x3=$(wf_h)
+  wf_requests "$(wf_range "$wf_s0" "$wf_x1")" "$(wf_range "$wf_x1" "$wf_x3")"
+  wf_rep "$(wf_range "$wf_s0" "$wf_x1")"
+  gc_report reviewer 2 "$(wf_range "$wf_x1" "$wf_x2")" "Reapproval: $ra_text" "$gc_src"
+  out=$(gc_run tests "$rep/reviewer-2.md")
+  check "tests link: a link reviewed up to its last test change passes, with its re-approval" 1 "$(gc_has 'gate-check tests: PASSED' "$out")"
+  wf_reset
+
   gc=$wf_saved_gc
   gc_base=$wf_saved_base
   rep=$wf_saved_rep

@@ -31,6 +31,10 @@
 # After each CHECK diff line a DIFFIDS line (role, finding ids, full range) is printed;
 # gate-approve records it in the state file and the next gate-check reads it back.
 # A conflict of the branch with the PR's base fails every gate (GitHub starts no CI for it).
+# At the tests gate a link of the union, or the commits after the reviewed head, need no reviewer
+# round when they hold only migrations, main Java files that gain a STUB line and lose none, the
+# change's own proposal, design or tasks and reports; one request with a test change is still needed.
+# Anything else, or a diff the script cannot read, needs a round.
 # What merges of main brought in is not counted as an edit of the change (own_steps in lib.sh). A
 # merge edited by hand, a resolved conflict included, needs a review of that edit only.
 # FLOW_STATE_FILE overrides the state file path (tests).
@@ -307,6 +311,44 @@ if [ "$gate" = tests ]; then
   fi
 fi
 
+# The tests gate's files that need no reviewer round (C3).
+# changes_tests <a> <b>: an own edit between the two touches a test file.
+changes_tests() { own_names "$1" "$2" 2>/dev/null | grep '^backend/src/test/' >/dev/null; }
+# only_stubs <a> <b> <file>: the change's own steps add a line with the word STUB to the file and
+# remove no line that holds STUB. A diff without text lines (binary) adds none.
+only_stubs() {
+  local steps a b merge lines
+  steps=$(own_steps "$1" "$2") || return 1
+  lines=$(while read -r a b merge; do
+    [ -z "$a" ] || git diff -U0 --no-renames --no-ext-diff --no-textconv "$a" "$b" -- ":(top,literal)$3" |
+      LC_ALL=C awk '/^diff --git /{h=1; next} /^@@/{h=0; next} !h' || exit 1
+  done <<<"$steps") || return 1
+  LC_ALL=C grep -qE '^\+(.*[^[:alnum:]_])?STUB([^[:alnum:]_]|$)' <<<"$lines" && ! LC_ALL=C grep -q '^-.*STUB' <<<"$lines"
+}
+# needs_no_review <a> <b>: a is an ancestor of b, no merge between them was edited by hand, and every
+# own file between is one that needs no reviewer round.
+needs_no_review() {
+  local files f hand
+  git merge-base --is-ancestor "$1" "$2" 2>/dev/null || return 1
+  hand=$(hand_merges "$1" "$2") || return 1
+  [ -z "$hand" ] || return 1
+  files=$(own_names "$1" "$2") || return 1
+  while IFS= read -r f; do
+    case $f in
+      "" | .agents/reports/* | backend/src/main/resources/db/migration/*.sql) ;;
+      backend/src/main/*.java) only_stubs "$1" "$2" "$f" || return 1 ;;
+      *) grep -qE "^${TESTS_RANGE_EXTRA//CHANGE/$change}" <<<"$f" || return 1 ;;
+    esac
+  done <<<"$files"
+}
+# tail_needs_no_review <a> <reviewed> <b>: the review of a..b stopped at <reviewed>, after the last
+# test change, and what follows needs no round. Only for b = the pushed head: C3 allows this for the
+# later commits, not inside an earlier link.
+tail_needs_no_review() {
+  [ -n "$2" ] && git merge-base --is-ancestor "$1" "$2" 2>/dev/null && changes_tests "$1" "$2" && needs_no_review "$2" "$3"
+}
+skipped_note='no test file (only stubs, migrations, change documents or reports): no review round needed, read at the code gate'
+
 # (2) Reports. parse_report (lib.sh) reads the findings block of a report file.
 
 # The diff-checked closures recorded by gate-approve for this gate: lines
@@ -551,6 +593,9 @@ for path in "$@"; do
       fail "$base: open: ${ids% } (reviewed ${reviewed_full:0:7}, head ${head:0:7}, $lines changed lines; a re-review is needed)"
     elif [ "$others" = 0 ]; then
       pass "$base: no open finding; later commits touch only task ticks, the archive move, the spec sync or reports, or merge main"
+    elif [ "$gate" = tests ] && [ "$role" = reviewer ] && [ "$range_ok" = 1 ] && [ -n "$span_a" ] &&
+      changes_tests "$span_a" "$head" && needs_no_review "$reviewed_full" "$head"; then
+      pass "$base: no open finding; ${reviewed_full:0:7}..${head:0:7} has $skipped_note"
     elif [ -n "$diff_b" ]; then
       pass "$base: no open finding; the fixes in ${diff_a:0:7}..${diff_b:0:7} were diff-checked, later commits touch only bookkeeping files"
     else
@@ -599,19 +644,48 @@ if [ "$gate" = tests ] && [ "$ws_only" = 0 ]; then
     done
     # Every link of the chain needs a report round of the reviewer whose range is that link, or
     # (a pass-1 report carries head and red, no range) whose head is the link end (O23).
+    skipped=0
+    tested=0
+    link_end=()
     for ((ci = 0; ci < union_n; ci++)); do
       link_found=0
+      tail_end=""
       for rr in $round_ranges; do
         [[ $rr =~ ^([0-9a-f]+)\.\.([0-9a-f]+)$ ]] || continue
-        if [ "$(commit_of "${BASH_REMATCH[1]}")" = "${chain_a[ci]}" ] && same_work "$(commit_of "${BASH_REMATCH[2]}")" "${chain_b[ci]}"; then link_found=1; fi
+        [ "$(commit_of "${BASH_REMATCH[1]}")" = "${chain_a[ci]}" ] || continue
+        rr_end=$(commit_of "${BASH_REMATCH[2]}")
+        if same_work "$rr_end" "${chain_b[ci]}"; then
+          link_found=1
+        elif [ "${chain_b[ci]}" = "$head" ] && tail_needs_no_review "${chain_a[ci]}" "$rr_end" "$head"; then
+          tail_end=$rr_end
+        fi
       done
       for rr in $round_heads; do
-        ! same_work "$rr" "${chain_b[ci]}" || link_found=1
+        if same_work "$rr" "${chain_b[ci]}"; then
+          link_found=1
+        elif [ "${chain_b[ci]}" = "$head" ] && tail_needs_no_review "${chain_a[ci]}" "$rr" "$head"; then
+          tail_end=$rr
+        fi
       done
-      if [ "$link_found" = 0 ]; then
+      # link_end: how far the link's own files are read by the re-approval's file rule ("" skipped).
+      link_end[ci]=${chain_b[ci]}
+      if [ "$link_found" = 0 ] && [ -n "$tail_end" ]; then
+        link_found=1
+        link_end[ci]=$tail_end
+      fi
+      if needs_no_review "${chain_a[ci]}" "${chain_b[ci]}"; then link_end[ci]=""; fi
+      if [ "$link_found" = 1 ]; then
+        ! changes_tests "${chain_a[ci]}" "${chain_b[ci]}" || tested=1
+      elif [ -z "${link_end[ci]}" ]; then
+        skipped=1
+        pass "the request ${chain_a[ci]:0:7}..${chain_b[ci]:0:7} has $skipped_note"
+      else
         union_bad="${union_bad:+$union_bad; }no report round for the request ${chain_a[ci]:0:7}..${chain_b[ci]:0:7}"
       fi
     done
+    if [ "$skipped" = 1 ] && [ "$tested" = 0 ]; then
+      union_bad="${union_bad:+$union_bad; }no request with a test change has a report round"
+    fi
     if [ -n "$union_bad" ]; then
       fail "tests union ${union_s:0:7}..${head:0:7}: $union_bad"
     else
@@ -648,18 +722,30 @@ if [ "$gate" = tests ] && [ "$ws_only" = 0 ]; then
       rep_a=$(commit_of "${BASH_REMATCH[1]}")
       rep_b=$(commit_of "${BASH_REMATCH[2]}")
     fi
-    if [ -z "$req_a_full" ] || [ "$rep_a" != "$req_a_full" ] || ! same_work "$rep_b" "$range_end"; then
-      reapproval_bad="${reapproval_bad:+$reapproval_bad; }the report range ${report_range:-(none)} is not the request range $req_a..$req_b"
+    # The report range is the request's; in a union it is the newest link that changes a test file.
+    # It may stop earlier when what follows, up to the pushed head, needs no review.
+    want_a=$req_a_full want_b=$range_end want_text=$req_a..$req_b
+    if [ "$union_n" -ge 2 ]; then
+      for ((ci = union_n - 1; ci >= 0; ci--)); do
+        changes_tests "${chain_a[ci]}" "${chain_b[ci]}" || continue
+        want_a=${chain_a[ci]} want_b=${chain_b[ci]} want_text=${chain_a[ci]:0:7}..${chain_b[ci]:0:7}
+        break
+      done
+    fi
+    if [ -n "$want_a" ] && [ "$want_b" = "$head" ] && tail_needs_no_review "$want_a" "$rep_b" "$head"; then want_b=$rep_b; fi
+    if [ -z "$want_a" ] || [ "$rep_a" != "$want_a" ] || ! same_work "$rep_b" "$want_b"; then
+      reapproval_bad="${reapproval_bad:+$reapproval_bad; }the report range ${report_range:-(none)} is not the request range $want_text"
     fi
     if [ -n "$span_a" ]; then
       # A union takes the files of each link's own diff: a gap between links may hold production commits (FR1).
       if [ "$union_n" -ge 2 ]; then
         test_files=""
         for ((ci = 0; ci < union_n; ci++)); do
-          test_files+=$(own_names "${chain_a[ci]}" "${chain_b[ci]}")$'\n'
+          [ -n "${link_end[ci]}" ] || continue
+          test_files+=$(own_names "${chain_a[ci]}" "${link_end[ci]}")$'\n'
         done
       else
-        test_files=$(own_names "$span_a" "$range_end")
+        test_files=$(own_names "$span_a" "$want_b")
       fi
       test_files=$(printf '%s\n' "$test_files" | grep -v '^$' || true)
       outside=$(printf '%s\n' "$test_files" | grep -vE "^(backend/src/test/|$TICKS_AND_REPORTS|${TESTS_RANGE_EXTRA//CHANGE/$change})" | grep -v '^$' | head -n 3 | tr '\n' ' ' || true)

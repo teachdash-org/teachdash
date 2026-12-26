@@ -11,7 +11,7 @@ case is noted with its reason for "Proofs" (B4). Decision ids are in `design.md`
 - [x] 1.1 C1 in `ci_read` and `ci-watch`. Proof: `ci reader tie:` (tie skipped; later cancelled run
       not green; the same through `ci-watch`).
 - [x] 1.2 C8. Proof: `GITHUB_RUN_ATTEMPT=2 scripts/flow/test` passes.
-- [ ] 1.3 C3 in `gate-check tests`, and the two sentences in `workflow.md` "Gates". Proof:
+- [x] 1.3 C3 in `gate-check tests`, and the two sentences in `workflow.md` "Gates". Proof:
       `tests link:` (skipped: stub, migration, change's own design, report; refused without a
       review: production code, a filled file that keeps a `STUB` line, build file, properties;
       hand-edited merge; no test link at all; re-approval); grep `Each link needs|reviewed the head`: both name the exception.
