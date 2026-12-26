@@ -33,7 +33,7 @@ import {
   type Item,
 } from '../api/items'
 import { listLessons, type Lesson, type ListedLesson } from '../api/lessons'
-import { listParts, movePart, type Part } from '../api/parts'
+import { listParts, movePart, setPartHidden, type Part } from '../api/parts'
 import { useAuth } from '../auth/AuthProvider'
 import {
   entryFor,
@@ -159,7 +159,7 @@ type Status =
   | { kind: 'gone' }
   | { kind: 'error' }
 
-type PartButton = 'rename' | 'up' | 'down' | 'delete'
+type PartButton = 'rename' | 'up' | 'down' | 'delete' | 'visibility'
 
 // An item of a part at its index in the rows shown.
 type ItemTarget = { itemId: string; partId: string; index: number }
@@ -316,6 +316,12 @@ function LessonView({
   const [hidden, setHidden] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [status, setStatus] = useState<Status>()
+  // The part whose show or hide request runs, and the alert of the last one that failed.
+  const [visibilityBusy, setVisibilityBusy] = useState<string>()
+  const [visibilityAlert, setVisibilityAlert] = useState<{
+    partId: string
+    message: 'errors.generic' | 'parts.visibility.inHomework'
+  }>()
   // The list reload after an action failed: the rows stay and an alert offers "Try again".
   const [listError, setListError] = useState(false)
   const [listRetrying, setListRetrying] = useState(false)
@@ -350,6 +356,7 @@ function LessonView({
   // The status of a finished move, brought into the window once it is on screen.
   const revealStatus = useRef(false)
   const movedStatusId = useId()
+  const visibilityAlertId = useId()
   const movedLink = useRef<HTMLAnchorElement>(null)
   // The "Discard changes?" dialog of the open item (design.md decision 6): the control that
   // opened it and what "Discard changes" then does. It closes when the selection changes. One
@@ -884,6 +891,7 @@ function LessonView({
     reveal.markAction(part.id)
     lock.current = 'move'
     setStatus(undefined)
+    setVisibilityAlert(undefined)
     const index = parts.findIndex((item) => item.id === part.id)
     let moved: Part | undefined
     let failure: unknown
@@ -933,6 +941,68 @@ function LessonView({
       })
     }
     setSettled((count) => count + 1)
+  }
+
+  // Show or hide one part (web-content-structure R28). It holds the page as a move does. The
+  // answer is a snapshot that may be older than what the page has read since, so only
+  // `hidden` and `updatedAt` are taken from it, by id.
+  async function onVisibility(part: Part) {
+    if (lock.current || items.busy()) return
+    reveal.markAction(part.id)
+    lock.current = 'move'
+    setStatus(undefined)
+    setVisibilityAlert(undefined)
+    // The status region is in the page before its text comes.
+    setAnnouncement('')
+    setVisibilityBusy(part.id)
+    let answer: Part | undefined
+    let failure: unknown
+    try {
+      answer = await setPartHidden(courseId, lessonId, part.id, !part.hidden)
+    } catch (caught) {
+      failure = caught
+    }
+    if (!mounted.current || notFoundShown.current) {
+      lock.current = undefined
+      return
+    }
+    setVisibilityBusy(undefined)
+    if (answer) {
+      const { id, hidden, updatedAt } = answer
+      // A list read that started earlier must not bring the old mark back.
+      partsSeq.current++
+      setParts((current) =>
+        current?.map((item) =>
+          item.id === id ? { ...item, hidden, updatedAt } : item,
+        ),
+      )
+      // The title as the page shows it now: the answer's may be an older one.
+      const title =
+        latestParts.current?.find((item) => item.id === id)?.title ?? part.title
+      setAnnouncement(
+        t(hidden ? 'parts.visibility.hiddenDone' : 'parts.visibility.shown', {
+          title,
+        }),
+      )
+      void reloadParts()
+    } else if (isNotFound(failure)) {
+      // Not `onPartGone`: that drops what was typed into a saved item of the part.
+      if (!(await reloadPartsFor(part.id))) {
+        setVisibilityAlert({ partId: part.id, message: 'errors.generic' })
+      }
+    } else if (!(failure instanceof ApiError && failure.status === 401)) {
+      // (A 401 shows nothing: the session-ended flow runs.) The server may have applied a
+      // call that was not answered, so the parts are read again.
+      setVisibilityAlert({
+        partId: part.id,
+        message:
+          failure instanceof ApiError && failure.code === 'ITEM_IN_HOMEWORK'
+            ? 'parts.visibility.inHomework'
+            : 'errors.generic',
+      })
+      void reloadParts()
+    }
+    void releaseLock('move')
   }
 
   // An item request of any part holds the part actions as a part move holds the item ones.
@@ -4127,12 +4197,20 @@ function LessonView({
                               // A dialog takes focus off the part: the head stays (R9-S35).
                               reveal.markAction(part.id)
                               setStatus(undefined)
+                              setVisibilityAlert(undefined)
                               setDeleting({ part, opener: event.currentTarget })
                             }}
                           >
                             {t('parts.delete.action')}
                           </Button>
                         )
+                      }
+                      notice={
+                        !selecting && visibilityAlert?.partId === part.id ? (
+                          <StatusMessage tone="danger" id={visibilityAlertId}>
+                            {t(visibilityAlert.message)}
+                          </StatusMessage>
+                        ) : undefined
                       }
                       actions={
                         selecting ? undefined : (
@@ -4147,6 +4225,7 @@ function LessonView({
                                 if (moveLocked()) return
                                 reveal.markAction(part.id)
                                 setStatus(undefined)
+                                setVisibilityAlert(undefined)
                                 setRenaming({
                                   part,
                                   opener: event.currentTarget,
@@ -4177,16 +4256,29 @@ function LessonView({
                             >
                               {t('parts.move.down')}
                             </Button>
-                            {part.hidden ? (
-                              <Button
-                                variant="muted"
-                                ariaLabel={t('parts.visibility.showFor', {
-                                  title: part.title,
-                                })}
-                              >
-                                {t('parts.visibility.show')}
-                              </Button>
-                            ) : null}
+                            <Button
+                              ref={button('visibility')}
+                              variant="muted"
+                              ariaDisabled={visibilityBusy === part.id}
+                              ariaDescribedBy={
+                                visibilityAlert?.partId === part.id
+                                  ? visibilityAlertId
+                                  : undefined
+                              }
+                              ariaLabel={t(
+                                part.hidden
+                                  ? 'parts.visibility.showFor'
+                                  : 'parts.visibility.hideFor',
+                                { title: part.title },
+                              )}
+                              onClick={() => void onVisibility(part)}
+                            >
+                              {t(
+                                part.hidden
+                                  ? 'parts.visibility.show'
+                                  : 'parts.visibility.hide',
+                              )}
+                            </Button>
                           </>
                         )
                       }

@@ -21,7 +21,7 @@ and updated, never run.
 - [ ] 2.2 "Show all hidden parts"; verify R29-S1 to S4 there
 - [ ] 2.3 Data rules; verify R28-S9, R28-S10 and R29-S6 there, each proven able to fail by replacing the list or part with the answer and by taking the delete's "part gone" path
 - [ ] 2.4 Russian and keyboard; verify R30-S1 and R30-S3 there
-- [ ] 2.5 Update the older Vitest tests of the lists that gain a button: search `frontend/src` for "Down: ", "Вниз: " and the four-button assertions (`PartDialogs.test.tsx`, which also takes web-content-structure R10-S2; `LessonPage.test.tsx`, `ruPages.test.tsx`, `ui/useRevealedParts.test.tsx` uses its own harness); verify those files pass
+- [x] 2.5 Update the older Vitest tests of the lists that gain a button: search `frontend/src` for "Down: ", "Вниз: " and the four-button assertions (`PartDialogs.test.tsx`, which also takes web-content-structure R10-S2; `LessonPage.test.tsx`, `ruPages.test.tsx`, `ui/useRevealedParts.test.tsx` uses its own harness); verify those files pass
 
 ## 3. Items of a hidden part
 

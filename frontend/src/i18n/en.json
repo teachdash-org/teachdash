@@ -1166,7 +1166,12 @@
     },
     "visibility": {
       "show": "Show to students",
-      "showFor": "Show to students: {{title}}"
+      "showFor": "Show to students: {{title}}",
+      "hide": "Hide from students",
+      "hideFor": "Hide from students: {{title}}",
+      "shown": "Part “{{title}}” is shown to students.",
+      "hiddenDone": "Part “{{title}}” is hidden from students.",
+      "inHomework": "An item of this part is in a homework that is not finished."
     },
     "delete": {
       "action": "Delete",

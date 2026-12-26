@@ -337,7 +337,7 @@ test('[web-content-structure/R9-S2] Each part is shown in order with its actions
 
   // then the list names the parts in order, each a heading of level 2
   expect(titles()).toEqual(['Vocabulary', 'Dialogues', 'Quiz'])
-  // and each head holds Delete, Rename, Up and Down in that order with "Word: title" names;
+  // and each head holds Delete, Rename, Up, Down and Hide from students in that order with "Word: title" names;
   // every part is empty, so every head shows them at once (R9-S18)
   const first = within(list).getAllByRole('listitem')[0]
   expect(
@@ -352,17 +352,18 @@ test('[web-content-structure/R9-S2] Each part is shown in order with its actions
     ['Rename', 'Rename: Vocabulary'],
     ['Up', 'Up: Vocabulary'],
     ['Down', 'Down: Vocabulary'],
+    ['Hide from students', 'Hide from students: Vocabulary'],
     ['Add item', null],
   ])
   for (const part of within(list).getAllByRole('listitem')) {
-    expect(within(part).getAllByRole('button')).toHaveLength(5)
+    expect(within(part).getAllByRole('button')).toHaveLength(6)
   }
   // and the name heading is a focus target only, its count is a sibling, no badge shows
   expect(head('Vocabulary').getAttribute('tabindex')).toBe('-1')
   expect(head('Vocabulary').textContent).toBe('Vocabulary')
   expect(first.textContent).toBe(
     `Vocabulary0\u00a0items` +
-      `DeleteRenameUpDown${en.items.empty}${en.items.add}`,
+      `DeleteRenameUpDown${en.parts.visibility.hide}${en.items.empty}${en.items.add}`,
   )
   // and "Add part" is the last element after the last part
   // (the list sits in the container that anchors the first skip link, web-content-items/R14)
@@ -413,7 +414,7 @@ test('[web-content-structure/R10-S2] A part is created and appears last', async 
     )[3].textContent,
   ).toBe(
     `Homework0\u00a0items` +
-      `DeleteRenameUpDown${en.items.empty}${en.items.add}`,
+      `DeleteRenameUpDown${en.parts.visibility.hide}${en.items.empty}${en.items.add}`,
   )
   expect(within(main()).getByRole('status').textContent).toBe(
     'Part “Homework” added.',

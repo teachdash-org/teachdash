@@ -63,6 +63,7 @@ export function PartHead({
   headingRef,
   deleteAction,
   actions,
+  notice,
   body,
   busy,
 }: {
@@ -76,6 +77,8 @@ export function PartHead({
   headingRef?: Ref<HTMLHeadingElement>
   deleteAction?: ReactNode
   actions?: ReactNode
+  // A message about the head's actions, under them; shown also while the actions are hidden.
+  notice?: ReactNode
   // What the part holds below its head; `busy` marks it as still loading.
   body?: ReactNode
   busy?: boolean
@@ -121,6 +124,7 @@ export function PartHead({
           {actions}
         </div>
       ) : null}
+      {notice ? <div className={styles.notice}>{notice}</div> : null}
       {body ? (
         <div className={styles.body} aria-busy={busy || undefined}>
           {body}
