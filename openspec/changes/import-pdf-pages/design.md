@@ -346,7 +346,7 @@ How the hard THENs are triggered without waiting for real timeouts or luck:
 | R5-S22 | the test starts the real child with the renderer's command and writes `next`, then closes stdin; for the shutdown case the renderer's `@PreDestroy` method is called during a render on the endless page |
 | R4-S11, R5-S9 | the crashed state is written directly (job row, page row, bytes), then `runDue` |
 | R4-S13 | the application is started again with the property |
-| R5-S4, S10 | the endless page with limits of 2 s; `ProcessHandle.current().descendants()` shows no child |
+| R5-S4, S10 | the endless page, S4 with limits of 2 s and S10 with the default limits, so that only the delete can end it; `ProcessHandle.current().descendants()` shows no child |
 | R5-S5 | `max-heap` 64MB and a large blank Flate image (a file of under 100 KB, so the job test raises the upload limits) |
 | R5-S7, S12, S13 | a second database connection of the test holds the row lock; the test waits until `pg_locks` shows the other transaction waiting (or ended), then commits. Without the lock S7 does not wait and passes the quota; S12's insert fails on the foreign key and is retried (`attempts` 2); S13's delete has read the keys too early and leaves the page bytes |
 | R5-S8 | a renderer that delegates to the real child in the first run, whose process the test destroys, and throws in the later runs; the clock moves by the backoff |
