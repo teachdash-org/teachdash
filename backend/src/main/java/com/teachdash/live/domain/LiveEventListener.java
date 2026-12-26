@@ -7,6 +7,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 import com.teachdash.answers.domain.AnswerReset;
 import com.teachdash.answers.domain.AnswerSaved;
 import com.teachdash.answers.domain.AnswerUpdated;
+import com.teachdash.common.LessonContentChanged;
 import com.teachdash.common.LessonContentDeleted;
 
 /** Receives the events after commit and hands them to the hub; no database work here. */
@@ -49,9 +50,17 @@ class LiveEventListener {
 		hub.stateChanged(event.sessionId());
 	}
 
-	/** A deleted part or item, or a hidden one, may have cleared the stored state of a session of the lesson; the hub re-reads it. */
+	/**
+	 * A deleted part or item, or a hidden or moved one, may have cleared the stored state of a session of the
+	 * lesson; the hub re-reads it and then announces the content change.
+	 */
 	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
 	void onLessonContentDeleted(LessonContentDeleted event) {
 		hub.lessonContentDeleted(event.lessonId());
+	}
+
+	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+	void onLessonContentChanged(LessonContentChanged event) {
+		hub.lessonContentChanged(event.lessonId());
 	}
 }

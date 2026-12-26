@@ -45,16 +45,16 @@ class LiveEventClosingOtherApiTest extends LiveEventApiTest {
 		SseStream bTeacher = stream(teacherBClient, teacherEvents(sessionB));
 		SseStream bBoris = stream(loggedInAs("boris@example.com"), STUDENT_EVENTS);
 
-		// when the clock reaches T plus 12 hours and a heartbeat passes, and teacher B deletes the lesson and a heartbeat passes
-		testClock().advance(Duration.ofHours(11));
+		// when the clock reaches T plus 4 hours and a heartbeat passes, and teacher B deletes the lesson and a heartbeat passes
+		testClock().advance(Duration.ofHours(3));
 		teacherBClient.delete("/api/teacher/courses/" + german.course() + "/lessons/" + german.lesson())
 				.then().statusCode(204);
 
 		// then both streams of teacher A's session receive ended with exactly sessionId and endedAt and are closed
 		for (SseStream stream : List.of(aTeacher, aAnna)) {
 			stream.awaitEvent("state");
-			// an expired session ends at started_at plus max-duration (12 hours)
-			assertEquals(startedA.plus(Duration.ofHours(12)),
+			// an expired session ends at started_at plus max-duration (4 hours)
+			assertEquals(startedA.plus(Duration.ofHours(4)),
 					assertEnded(stream.awaitEvent("ended", heartbeats(2)), sessionA));
 			stream.awaitClosed(heartbeats(2));
 		}
@@ -62,7 +62,7 @@ class LiveEventClosingOtherApiTest extends LiveEventApiTest {
 		for (SseStream stream : List.of(bTeacher, bBoris)) {
 			stream.awaitEvent("state");
 			// a deleted session ends at the clock instant of the tick, which has not moved since the deletion
-			assertEquals(startedA.plus(Duration.ofHours(12)),
+			assertEquals(startedA.plus(Duration.ofHours(4)),
 					assertEnded(stream.awaitEvent("ended", heartbeats(2)), sessionB));
 			stream.awaitClosed(heartbeats(2));
 		}
