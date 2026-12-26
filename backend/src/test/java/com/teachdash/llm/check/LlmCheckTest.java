@@ -68,9 +68,7 @@ class LlmCheckTest {
 	private static final Path OUTPUT = Path.of("build/llm-check");
 
 	/** Cases that are known to fail, by name, with the issue that fixes them and removes the mark. */
-	private static final Map<String, Integer> EXPECTED_TO_FAIL = Map.ofEntries(
-			Map.entry("import two columns", 1220),
-			Map.entry("import continued exercise", 1220));
+	private static final Map<String, Integer> EXPECTED_TO_FAIL = Map.ofEntries();
 
 	private static final String TOM = "Tom likes to cook. First he will chop an onion, then boil some rice. "
 			+ "At the end he adds a pinch of salt.";
@@ -171,7 +169,9 @@ class LlmCheckTest {
 			new Page("import over the limits", 2, "ru", "en", List.of("gap-fill", "gap-fill-word-box"), 0),
 			new Page("import continued exercise", 3, "ru", null, List.of("theory", "gap-fill", "true-false"), 6),
 			new Page("import listening", 4, "ru", "en", LlmCheckTest::listeningRefused),
-			new Page("import too many gaps", 5, "ru", "en", LlmCheckTest::notShortened));
+			new Page("import too many gaps", 5, "ru", "en", LlmCheckTest::notShortened),
+			new Page("import column bands", 6, "ru", null,
+					List.of("theory", "gap-fill", "true-false", "test", "theory", "gap-fill", "test"), 0));
 
 	/** Codes of a block that became an image instead of a draft with guessed answers. */
 	private static final Set<String> NO_DRAFT = Set.of("NOT_THIS_TYPE", "UNKNOWN_TYPE");
@@ -282,7 +282,8 @@ class LlmCheckTest {
 				LlmCheckImages.beyondTheLimits(OUTPUT.resolve("page-2.png")),
 				LlmCheckImages.continued(OUTPUT.resolve("page-3.png")),
 				LlmCheckImages.listening(OUTPUT.resolve("page-4.png")),
-				LlmCheckImages.tooManyGaps(OUTPUT.resolve("page-5.png")));
+				LlmCheckImages.tooManyGaps(OUTPUT.resolve("page-5.png")),
+				LlmCheckImages.columnBands(OUTPUT.resolve("page-6.png")));
 		String baseUrl = System.getenv("LLM_BASE_URL");
 		if (baseUrl == null || baseUrl.isBlank()) {
 			try (LlmCheckBridge bridge = new LlmCheckBridge(OUTPUT.resolve("bridge.log"))) {

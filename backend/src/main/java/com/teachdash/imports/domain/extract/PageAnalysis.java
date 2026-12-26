@@ -20,10 +20,14 @@ public record PageAnalysis(
 		EXTRACTED, FAILED
 	}
 
-	/** One block; a failed one has no payload and no answer source, one of an unknown type no type. */
+	/**
+	 * One block; {@code continues} is where it goes on elsewhere on the page, null for most. A failed one has no payload
+	 * and no answer source, one of an unknown type no type.
+	 */
 	public record Block(
 			int index,
 			CropRect rect,
+			CropRect continues,
 			String type,
 			Status status,
 			Map<String, Object> payload,
@@ -32,7 +36,8 @@ public record PageAnalysis(
 
 		@Override
 		public String toString() {
-			return "Block[index=" + index + ", rect=" + rect + ", type=" + type + ", status=" + status
+			return "Block[index=" + index + ", rect=" + rect + ", continues=" + continues + ", type=" + type
+					+ ", status=" + status
 					+ ", answerSource=" + answerSource + ", failureCode=" + failureCode + "]";
 		}
 	}

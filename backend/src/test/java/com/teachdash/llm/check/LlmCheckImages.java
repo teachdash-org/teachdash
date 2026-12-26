@@ -97,7 +97,10 @@ final class LlmCheckImages {
 		return page.saved(file);
 	}
 
-	/** An exercise that starts at the foot of the left column and goes on at the top of the right one. */
+	/**
+	 * An exercise that starts at the foot of the left column and goes on at the top of the right one. Each part is over
+	 * half of the page high, so the two stacked are taller than the page.
+	 */
 	static byte[] continued(Path file) {
 		LlmCheckImages page = new LlmCheckImages();
 		page.heading(LEFT, 150, "Правило");
@@ -106,21 +109,15 @@ final class LlmCheckImages {
 				"изменяются по лицам и числам:",
 				"я читаю, ты читаешь, он читает,",
 				"мы читаем, вы читаете, они читают.");
-		page.heading(LEFT, 1180, "1. Вставьте глагол.");
-		page.lines(LEFT, 1260,
-				"1) Мама ______ (готовить) обед.",
-				"",
-				"2) Дети ______ (играть) во дворе.",
-				"",
-				"3) Я ______ (писать) письмо.");
-		page.lines(RIGHT, 160,
-				"4) Мы ______ (гулять) в парке.",
-				"",
-				"5) Ты ______ (рисовать) дом.",
-				"",
-				"6) Птицы ______ (петь) утром.");
-		page.heading(RIGHT, 700, "2. Верно или неверно?");
-		page.lines(RIGHT, 780,
+		page.heading(LEFT, 620, "1. Вставьте глагол.");
+		page.sentence(LEFT, 710, "1) Мама ______ (готовить) обед.");
+		page.sentence(LEFT, 1055, "2) Дети ______ (играть) во дворе.");
+		page.sentence(LEFT, 1400, "3) Я ______ (писать) письмо.");
+		page.sentence(RIGHT, 160, "4) Мы ______ (гулять) в парке.");
+		page.sentence(RIGHT, 505, "5) Ты ______ (рисовать) дом.");
+		page.sentence(RIGHT, 850, "6) Птицы ______ (петь) утром.");
+		page.heading(RIGHT, 1320, "2. Верно или неверно?");
+		page.lines(RIGHT, 1400,
 				"Напишите В (верно) или Н (неверно).",
 				"",
 				"1) Зимой идёт снег.          ___",
@@ -128,6 +125,72 @@ final class LlmCheckImages {
 				"2) Рыбы живут на деревьях.   ___",
 				"",
 				"3) Солнце светит днём.       ___");
+		return page.saved(file);
+	}
+
+	/** A sentence with ruled lines under it to write on. */
+	private void sentence(int x, int y, String text) {
+		lines(x, y, text);
+		for (int i = 1; i <= 5; i++) {
+			graphics.drawLine(x, y + i * 55, x + 480, y + i * 55);
+		}
+	}
+
+	/**
+	 * Two columns with two blocks each, a block over the whole width, and one more in each column below it. The blocks of
+	 * the two columns stand side by side, so an order by rows differs from the order by columns.
+	 */
+	static byte[] columnBands(Path file) {
+		LlmCheckImages page = new LlmCheckImages();
+		page.heading(LEFT, 150, "Имя существительное");
+		page.lines(LEFT, 215,
+				"Существительное называет предмет",
+				"и отвечает на вопросы кто? что?",
+				"Примеры: кот, река, школа.");
+		page.heading(LEFT, 530, "1. Вставьте слово.");
+		page.lines(LEFT, 600,
+				"1) Утром ______ (солнце) встаёт.",
+				"",
+				"2) В саду растёт ______ (яблоня).",
+				"",
+				"3) Мы кормим ______ (белка).");
+		page.heading(RIGHT, 150, "2. Верно или неверно?");
+		page.lines(RIGHT, 215,
+				"Напишите В (верно) или Н (неверно).",
+				"",
+				"1) Лёд тяжелее камня.        ___",
+				"",
+				"2) В году четыре сезона.     ___",
+				"",
+				"3) Кошки умеют летать.       ___");
+		page.heading(RIGHT, 660, "3. Выберите правильный ответ.");
+		page.lines(RIGHT, 730,
+				"1) Кто даёт молоко?",
+				"    а) корова    б) щука    в) дятел",
+				"",
+				"2) Где живёт рыба?",
+				"    а) в реке    б) в гнезде",
+				"",
+				"3) Что светит ночью?",
+				"    а) луна      б) трава");
+		page.heading(LEFT, 1180, "Запомните: имена собственные пишутся с большой буквы");
+		page.lines(LEFT, 1245,
+				"Имена людей, клички животных, названия городов и рек всегда пишут",
+				"с заглавной буквы. Например: Маша, пёс Барсик, город Тверь, река Волга.");
+		page.heading(LEFT, 1450, "4. Вставьте глагол.");
+		page.lines(LEFT, 1520,
+				"1) Лодка ______ (плыть) по реке.",
+				"",
+				"2) Мой кот ______ (спать) весь день.",
+				"",
+				"3) Я ______ (жить) в Твери.");
+		page.heading(RIGHT, 1450, "5. Что пишется с большой буквы?");
+		page.lines(RIGHT, 1520,
+				"1) Какое слово — имя?",
+				"    а) Вера      б) стол",
+				"",
+				"2) Какое слово — город?",
+				"    а) дорога    б) Казань");
 		return page.saved(file);
 	}
 
