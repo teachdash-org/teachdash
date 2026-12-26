@@ -1,5 +1,6 @@
 import { entryFor, type AnyItemTypeEntry } from '../items/registry'
 import type { RowAnswers } from '../ui/AnswerSummary'
+import { itemPlaces } from './itemPlaces'
 import type { LiveAnswersEntry } from './useLiveAnswers'
 import type { PreviewPart } from './useLessonPreview'
 
@@ -28,12 +29,14 @@ export function numberItems(
   if (parts.some(({ items }) => items.status === 'loading')) return numbered
   for (const { part, items } of parts) {
     if (items.status !== 'ready') continue
-    // A hidden item is not rendered: it takes no number.
-    const shown = items.items.filter((item) => !item.teacherOnly)
-    shown.forEach((item, index) => {
-      if (!entryFor(item.type, types)?.AnswerResult) return
-      numbered.set(item.id, { partId: part.id, number: index + 1 })
-    })
+    const places = itemPlaces(items.items)
+    for (const item of items.items) {
+      // A hidden item is not rendered: it takes no number.
+      const number = places.get(item.id)
+      if (number === undefined) continue
+      if (!entryFor(item.type, types)?.AnswerResult) continue
+      numbered.set(item.id, { partId: part.id, number })
+    }
   }
   return numbered
 }

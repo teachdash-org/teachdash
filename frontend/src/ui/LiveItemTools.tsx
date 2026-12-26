@@ -2,8 +2,7 @@ import { useTranslation } from 'react-i18next'
 import styles from './LiveItemTools.module.css'
 
 // The teacher's block of an item of a live lesson, under its title: the item's number in its
-// part and how many participants answered it (web-live-lesson R7). The row wraps, so that a
-// control can follow the counter.
+// part and how many participants answered it (web-live-lesson R7). The row wraps.
 export function LiveItemTools({
   number,
   answered,

@@ -1,0 +1,239 @@
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from 'react'
+import { useTranslation } from 'react-i18next'
+import { ApiError } from '../api/client'
+import { getLiveState, putLiveState, type LiveState } from '../api/liveSessions'
+import { focusUnmoved } from '../ui/focusUnmoved'
+import { itemPlaces } from './itemPlaces'
+import type { PreviewPart } from './useLessonPreview'
+
+// A write or a re-read that is not answered is given up, as the page reads are.
+const TIMEOUT_MS = 10_000
+
+type Key = 'clear' | `bring:${string}` | `focus:${string}`
+
+// What a press of one button sends; `place` is what its success is announced with, none
+// for "Clear".
+type FollowWrite = { key: Key; value: LiveState; place: string | null }
+
+async function timed<T>(request: (signal: AbortSignal) => Promise<T>) {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)
+  try {
+    return await request(controller.signal)
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+// The teacher's side of following (web-live-lesson R10): what the session is at, the writes
+// that move it and what they answer.
+export function useLiveFollow({
+  sessionId,
+  ended,
+  onEnded,
+  title,
+}: {
+  sessionId: string
+  ended: boolean
+  onEnded: () => void
+  // Takes the focus of a "Clear" that disappears.
+  title: RefObject<HTMLHeadingElement | null>
+}) {
+  const { t } = useTranslation()
+  const [shown, setShown] = useState<LiveState | null>(null)
+  const [pending, setPending] = useState<Key | null>(null)
+  const [failure, setFailure] = useState<{
+    key: Key
+    message: 'changed' | 'failed'
+  } | null>(null)
+  const [announcement, setAnnouncement] = useState('')
+  // The button of the write that has just been answered.
+  const [settled, setSettled] = useState<{ button: HTMLElement } | null>(null)
+  // Counts the states of the stream: an answer older than one of them is not applied.
+  const events = useRef(0)
+  // One write at a time, known before the render that shows it.
+  const writing = useRef(false)
+  // The pending write of the last committed render.
+  const busy = useRef<Key | null>(null)
+  const over = useRef(ended)
+  const mounted = useRef(false)
+
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
+
+  useLayoutEffect(() => {
+    busy.current = pending
+    over.current = ended
+  }, [pending, ended])
+
+  // The pressed button was disabled while its write ran.
+  useLayoutEffect(() => {
+    const button = settled?.button
+    if (button?.isConnected && focusUnmoved(button)) {
+      button.focus({ preventScroll: true })
+    }
+  }, [settled])
+
+  // Runs as "Clear" leaves the page, while it can still be the focused element.
+  const clearElement = useCallback(
+    (element: HTMLButtonElement | null) => {
+      if (!element) return
+      return () => {
+        if (
+          document.activeElement === element ||
+          (busy.current === 'clear' && focusUnmoved(element))
+        ) {
+          title.current?.focus()
+        }
+      }
+    },
+    [title],
+  )
+
+  function apply({ partId, itemId }: LiveState) {
+    events.current += 1
+    setShown({ partId, itemId })
+  }
+
+  async function press(
+    { key, value, place }: FollowWrite,
+    button: HTMLElement,
+  ) {
+    if (writing.current) return
+    writing.current = true
+    const seen = events.current
+    const gone = () => !mounted.current || over.current
+    setPending(key)
+    setFailure(null)
+    setAnnouncement('')
+    try {
+      await timed((signal) => putLiveState(sessionId, value, signal))
+      if (gone()) return
+      if (events.current === seen) setShown(value)
+      if (place !== null) setAnnouncement(t('live.follow.sent', { place }))
+    } catch (error) {
+      if (gone()) return
+      const api = error instanceof ApiError ? error : undefined
+      if (api?.code === 'LIVE_SESSION_ENDED') {
+        onEnded()
+      } else if (
+        api?.status === 404 ||
+        api?.status === 400 ||
+        api?.code === 'ITEM_TEACHER_ONLY'
+      ) {
+        await reread(key, seen)
+      } else {
+        setFailure({ key, message: 'failed' })
+      }
+    } finally {
+      writing.current = false
+      if (!gone()) {
+        setPending(null)
+        setSettled({ button })
+      }
+    }
+  }
+
+  // After a refusal: the part or item is not what the page lists.
+  async function reread(key: Key, seen: number) {
+    try {
+      const state = await timed((signal) => getLiveState(sessionId, signal))
+      if (!mounted.current || over.current) return
+      if (events.current === seen) setShown(state)
+      setFailure({ key, message: 'changed' })
+    } catch (error) {
+      if (!mounted.current || over.current) return
+      if (error instanceof ApiError && error.status === 404) onEnded()
+      else setFailure({ key, message: 'failed' })
+    }
+  }
+
+  const errorOf = (key: Key) =>
+    failure?.key === key ? t(`live.follow.${failure.message}`) : null
+
+  function button(write: FollowWrite, label: string) {
+    return {
+      label,
+      busy: pending === write.key,
+      busyLabel: t('live.follow.sending'),
+      write,
+    }
+  }
+
+  function partRow(parts: PreviewPart[], partId: string) {
+    const key: Key = `bring:${partId}`
+    const part = parts.find((each) => each.part.id === partId)?.part.title ?? ''
+    const current = shown?.partId === partId
+    return {
+      kind: 'part' as const,
+      button: {
+        ...button(
+          { key, value: { partId, itemId: null }, place: part },
+          t('live.follow.bring'),
+        ),
+        name: t('live.follow.bringFor', { part }),
+        noop: current && shown?.itemId === null,
+      },
+      badge: current ? t('live.follow.currentPart') : null,
+      error: errorOf(key),
+    }
+  }
+
+  function itemRow(parts: PreviewPart[], partId: string, itemId: string) {
+    const key: Key = `focus:${itemId}`
+    const entry = parts.find((each) => each.part.id === partId)
+    const items = entry?.items.status === 'ready' ? entry.items.items : []
+    const number = itemPlaces(items).get(itemId)
+    const item =
+      items.find((each) => each.id === itemId)?.title ||
+      `${entry?.part.title}, ${t('live.follow.itemNumber', { number })}`
+    const focused = shown?.itemId === itemId
+    return {
+      kind: 'item' as const,
+      button: {
+        ...button(
+          { key, value: { partId, itemId }, place: item },
+          t('live.follow.focus'),
+        ),
+        name: t('live.follow.focusFor', { item }),
+        noop: focused,
+      },
+      badge: focused ? t('live.follow.focused') : null,
+      error: errorOf(key),
+    }
+  }
+
+  return {
+    shown,
+    apply,
+    press,
+    announcement,
+    partRow,
+    itemRow,
+    head: {
+      clear: shown?.partId
+        ? button(
+            {
+              key: 'clear',
+              value: { partId: null, itemId: null },
+              place: null,
+            },
+            t('live.follow.clear'),
+          )
+        : null,
+      error: errorOf('clear'),
+    },
+    clearElement,
+  }
+}

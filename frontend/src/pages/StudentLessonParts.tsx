@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   addWordlistWords,
@@ -40,6 +41,10 @@ export function StudentLessonParts({
   readOwn,
   onRemove,
   removedSaves,
+  partExtra,
+  itemBadge,
+  anchorOf,
+  current,
 }: {
   courseId: string
   lessonId: string
@@ -70,10 +75,18 @@ export function StudentLessonParts({
   onRemove?: (itemId: string, request: Promise<void>) => void
   // By item id, the `submittedAt` of a saved answer the page no longer finds.
   removedSaves?: ReadonlyMap<string, string>
+  // After a part's heading, and before an item's title.
+  partExtra?: (partId: string) => ReactNode
+  itemBadge?: (itemId: string) => ReactNode
+  // Gives a part's heading or an item's block an id to scroll to and focus.
+  anchorOf?: (kind: 'part' | 'item', id: string) => string
+  // The block marked as the current place; an item's block is a group of this name.
+  current?: { kind: 'part' | 'item'; id: string; name: string } | null
 }) {
   const { t } = useTranslation()
 
   function renderItem(item: LessonItemData) {
+    const marked = current?.kind === 'item' && current.id === item.id
     return (
       // a word list offers its add actions here, not in the teacher's preview
       <WordlistActions
@@ -89,6 +102,10 @@ export function StudentLessonParts({
           title={item.title}
           lang={lang}
           source={{ content: item.content }}
+          anchorId={anchorOf?.('item', item.id)}
+          current={marked}
+          groupName={marked ? current.name : undefined}
+          badge={itemBadge?.(item.id)}
           // An entry with an `AnswerResult` is answerable: its form is the answer frame.
           frame={(entry) => (
             <AnswerFrame
@@ -131,7 +148,13 @@ export function StudentLessonParts({
   return (
     <TranslateProvider translation={translation}>
       {parts.map((part) => (
-        <Section key={`${generation}/${part.id}`} title={part.title}>
+        <Section
+          key={`${generation}/${part.id}`}
+          title={part.title}
+          id={anchorOf?.('part', part.id)}
+          current={current?.kind === 'part' && current.id === part.id}
+        >
+          {partExtra?.(part.id)}
           {part.items.length === 0 ? (
             <Text>{t('studentLesson.partEmpty')}</Text>
           ) : (

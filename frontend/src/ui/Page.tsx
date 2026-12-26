@@ -1,4 +1,9 @@
-import type { ReactNode, Ref } from 'react'
+import type {
+  FocusEventHandler,
+  PointerEventHandler,
+  ReactNode,
+  Ref,
+} from 'react'
 import styles from './Page.module.css'
 
 export const MAIN_ID = 'main-content'
@@ -11,11 +16,18 @@ export function Page({
   layout = 'reading',
   aside,
   editor,
+  ref,
+  onFocus,
+  onPointerDown,
 }: {
   children: ReactNode
   layout?: 'reading' | 'full' | 'form' | 'home' | 'lesson' | 'builder'
   aside?: ReactNode
   editor?: ReactNode
+  // For the `main` of every layout but the builder.
+  ref?: Ref<HTMLElement>
+  onFocus?: FocusEventHandler<HTMLElement>
+  onPointerDown?: PointerEventHandler<HTMLElement>
 }) {
   if (layout === 'builder') {
     return (
@@ -36,6 +48,9 @@ export function Page({
   }
   return (
     <main
+      ref={ref}
+      onFocus={onFocus}
+      onPointerDown={onPointerDown}
       id={MAIN_ID}
       tabIndex={-1}
       className={styles[layout === 'reading' ? 'page' : layout]}

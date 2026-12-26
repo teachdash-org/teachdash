@@ -1,0 +1,28 @@
+.part {
+  margin-block-end: var(--space-group);
+}
+
+/* Tied to the item below it, and parting it from the item above. */
+.item {
+  margin-block: var(--space-block) var(--space-inline);
+}
+
+.part + .item {
+  margin-block-start: 0;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-inline);
+}
+
+/* The label stays on the content edge in the room kept for the longer busy label. */
+.action button > span {
+  justify-items: start;
+}
+
+.error {
+  margin-block: var(--space-button-gap) var(--space-block);
+}
