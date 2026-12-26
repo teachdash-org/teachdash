@@ -231,3 +231,4 @@ Desktop 1280x800. No "before" full shots: the look changes by added rows only.
 10. Crop: failed "Clear" alert under the head's buttons: another placement than 6.
 11. Crop: highlight and badge of an untitled item: no title under the badge.
 12. Crop: focus ring on the target after "Go": ring against the accent bar and fill.
+13. Crop: focus ring on a part heading after "Go" (`student-part-go-focus`): the other highlight shape.
