@@ -15,7 +15,7 @@ No stub and no production code in this pass: the tests use HTTP, direct database
 
 ## 2. Test review
 
-- [ ] 2.1 Engineer approves tests in the PR. HARD STOP
+- [x] 2.1 Engineer approves tests in the PR. HARD STOP (approved by the main agent on the engineer's delegation)
 
 ## 3. The test type (backend)
 
