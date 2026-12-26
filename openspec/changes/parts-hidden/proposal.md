@@ -39,6 +39,9 @@ free migration is V53; no open PR touches a requirement changed here.
 20. Frontend: nothing in this PR (one layer per change). The texts of the import dialog, the mark, the show button and the `PART_HIDDEN` message are all in #1230.
 21. Notifications keep ids of an answer in a hidden part, as for a teacher-only item today (notifications R5-S6).
 22. A media file already sent or a read begun before the hide is not called back (as items R9).
+23. Tests gate: six tests of `main` change with the approved delta and lose no assertion that the delta keeps: `parts` R1-S1, R2-S2, R3-S1 (the property `hidden`), `content-import` R15-S1, S3 (the part is hidden) and S14 (new THEN, asked by the issue). They are red too, and are counted apart from the new tests: the `red` field of the review counts only the new ones.
+24. `items` R10-S15 describes three answers that the code gives already, so its test also moves the first item into a hidden part with room and expects 409 `ITEM_IN_HOMEWORK`: without it the test could not be red and would not show that the refusal exists.
+25. `content-copy` R1-S10: the show in the test goes through the endpoint, not SQL, so that "the original part stays hidden" checks the real write.
 
 ### Research angles and conclusions
 

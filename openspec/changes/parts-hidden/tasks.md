@@ -8,14 +8,14 @@ Tests set up a hidden part by SQL, never through the new endpoints. Race tests h
 
 ## 1. Failing tests
 
-- [ ] 1.1 Add `V53__part_hidden.sql` (the next free number against `origin/main`; open PR #1297 also plans V53) and `STUB` endpoints that answer 501: `PUT`/`DELETE .../parts/{partId}/hidden`, `POST .../parts/show-all`; write `.agents/reports/parts-hidden/stubs.md`.
-- [ ] 1.2 `parts`: R1-S15, R2-S8, R6-S1 to S12, R7-S1 to S7; add `hidden` to the expectations of R1-S1 (`parts/api/CreatePartTest.java`), R2-S2 (`ListPartsTest.java`) and R3-S1 (`RenamePartTest.java`).
-- [ ] 1.3 `parts` reads: R8-S1 to S16.
-- [ ] 1.4 `parts` races: R8-S17 to S19. `answers/api/TeacherOnlyAnswersRaceTest.java` is the pattern.
-- [ ] 1.5 `items` R10-S13 to S16, `live-lesson` R7-S17 to S19.
-- [ ] 1.6 `student-content` R3-S10, `content-copy` R1-S10, `content-sharing` R7-S13.
-- [ ] 1.7 `content-import`: change the tests of R15-S1, S3 and S14 (`imports/api/ImportDraftSaveTest.java`): the part is hidden, the items not teacher-only, the student sees it only after the show (set by SQL). Set the `@DisplayName` of R15-S14 to "[content-import/R15-S14] No student sees the page after the save, also during a live session, until it is shown" and name the method to match.
-- [ ] 1.8 Run the new and changed tests: each fails at its THEN step.
+- [x] 1.1 Add `V53__part_hidden.sql` (the next free number against `origin/main`; open PR #1297 also plans V53) and `STUB` endpoints that answer 501: `PUT`/`DELETE .../parts/{partId}/hidden`, `POST .../parts/show-all`; write `.agents/reports/parts-hidden/stubs.md`.
+- [x] 1.2 `parts`: R1-S15, R2-S8, R6-S1 to S12, R7-S1 to S7; add `hidden` to the expectations of R1-S1 (`parts/api/CreatePartTest.java`), R2-S2 (`ListPartsTest.java`) and R3-S1 (`RenamePartTest.java`).
+- [x] 1.3 `parts` reads: R8-S1 to S16.
+- [x] 1.4 `parts` races: R8-S17 to S19. `answers/api/TeacherOnlyAnswersRaceTest.java` is the pattern.
+- [x] 1.5 `items` R10-S13 to S16, `live-lesson` R7-S17 to S19.
+- [x] 1.6 `student-content` R3-S10, `content-copy` R1-S10, `content-sharing` R7-S13.
+- [x] 1.7 `content-import`: change the tests of R15-S1, S3 and S14 (`imports/api/ImportDraftSaveTest.java`): the part is hidden, the items not teacher-only, the student sees it only after the show (set by SQL). Set the `@DisplayName` of R15-S14 to "[content-import/R15-S14] No student sees the page after the save, also during a live session, until it is shown" and name the method to match.
+- [x] 1.8 Run the new and changed tests: each fails at its THEN step.
 
 ## 2. Engineer approves tests in the PR
 
@@ -39,7 +39,7 @@ Tests set up a hidden part by SQL, never through the new endpoints. Race tests h
 ## 6. Live and move (backend)
 
 - [ ] 6.1 `lockPartInLesson` returns `hidden`, `lockItemPartInLesson` the combined flag, `PART_HIDDEN`, clear follow and focus, `findItemIdsOfLesson` leaves hidden parts out. Proof: live-lesson R7-S17 to S19, parts R8-S15.
-- [ ] 6.2 `ItemService.moveToPart`: the 409 for a hidden target after `ITEM_LIMIT_REACHED` and before the answer cleanup. Proof: items R10-S13 to S16; break: move the check after the cleanup and see S14 fail.
+- [ ] 6.2 `ItemService.moveToPart`: the 409 for a hidden target after `ITEM_LIMIT_REACHED` and before the answer cleanup. Proof: items R10-S13 to S16; breaks: drop the check, then limit it to moves inside the lesson, and see S14 fail each time; put it before `ITEM_LIMIT_REACHED` and see S15 fail. (The check after the cleanup is no break: the 409 rolls the whole move back.)
 
 ## 7. Copy and page draft (backend)
 
