@@ -13,7 +13,8 @@ delegation. D9 makes D4 exact, D10 replaces the first half of D8, D17 makes D6 e
 decided by the change-orchestrator after spec-critic round 1; D19 replaces the block rule of D12.
 D27-D29 answer the questions of the fix round (main agent, on the engineer's delegation). D31-D38
 are decided by the change-orchestrator on the main agent's proposal after spec-critic round 2, D39
-by the main agent on the engineer's delegation; D39 wins over D37 where they differ.
+by the main agent on the engineer's delegation; D39 wins over D37 where they differ. D40 is decided
+by the main agent on the engineer's delegation, D41-D45 by the change-orchestrator.
 
 - D1 (issue) A selection of words as the reader sees them is accepted when the rendered text of
   one stored string contains them. The check stays as strict as now for text that is not in the
@@ -129,6 +130,26 @@ by the main agent on the engineer's delegation; D39 wins over D37 where they dif
 - D37 Price, added to D25: a heading with text right under it (no blank line), a text line right above a fence (then the rest of the string too), a run with a tab, `$$` or `]:`, and any line that starts with `#` outside a heading run. All give today's refusal.
 - D38 (ends the search for single cases) In pass 2 the implementer runs one differential check, once per state of the reducer: a script in the scratchpad, nothing in the repo, fixed seed, about a minute. It builds many strings from fragments of every shape, exclusion, link form, emphasis, entity, escape and line break, and compares the Java reducer with the page's text (the repo's markdown-it with the rules of `frontend/src/ui/contentMarkdown.ts`, read by the rules of `translateText.ts`, the new-tab hint as a space). It reports every word of the second form that is neither a word of the stored form nor of the page's text. The target is none, and a found case is fixed and becomes a test case. It also reports, for information, how many strings were reduced per shape (each above zero, or the check proves nothing) and how many joined words of the page the reducer misses. Seed, counts and result go into the report and the PR block "Proofs".
 - D39 (changes one point of D37; decided by the main agent on the engineer's delegation) A heading with text right under it is common in lessons, so it is not refused as a whole: when the FIRST line of a run is an ATX heading at column 0-3, that line is its own shape and the remaining lines are judged as a run of their own (again starting with a heading, if so). A heading line anywhere else in a run still makes the run copied. The bans on `$$`, `]:`, a tab and three backticks or tildes are checked on the whole run first, so F10 stays closed.
+- D40 F15 to F19 are all fixed in one commit, F18 too (its fix is one phrase; no issue is filed).
+  That ends the spec fixes. A rare form found later belongs to the differential check of pass 2,
+  where it becomes a test case.
+- D41 (F15) S32 asks for a word that only a wrong reading of the label would join:
+  `![a\](zq) c*d*e` and `[<ab:](q)> c*d*e`, both with "cde". So that the answer does not depend on
+  the implementer, the rule of step 5 is a plain search over the block: every `](`, `][` or `<`
+  before a letter or digit counts, also after a backslash and inside a code span, a formula or an
+  autolink, unless the pass has read that `](` as part of a listed link form, or that `<` as the
+  start of an address autolink. The page shows "cde" joined here; the refusal is a price, as in D25.
+- D42 (F16) All lines of a table have the same indent.
+- D43 (F17, F18) New term *white space*: every character JavaScript's `\s` matches, so also U+00A0,
+  U+3000 and U+FEFF (Java's `Character.isWhitespace` leaves out U+00A0). A table line that, its
+  outer spaces aside, starts or ends with white space is copied with its run. A link address holds
+  no white space and no control character (`\p{Cc}`).
+- D44 The two additions of spec-writer 3 stay, both only refuse more: the sign-line rule reads a
+  quote line after its `>`; a sign line after peeled headings copies the rest and leaves the
+  headings reduced.
+- D45 The differential check (D38) also puts tables after a list item, and non-ASCII spaces and
+  control characters into its fragments, because random strings without them did not find F16 to
+  F18.
 
 ## Why
 

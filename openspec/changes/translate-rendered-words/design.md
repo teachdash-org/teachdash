@@ -21,12 +21,14 @@ it is out of scope and unchanged.
 
 - nested lists indented 4 or more or mixing bullets and numbers, empty list items, a list or
   heading inside a quote, a quote line without `>`, setext headings;
-- a table right under a paragraph line, a `#` line not at the start of a run;
+- a table right under a paragraph line, a `#` line not at the start of a run, a table with
+  unequal indents or with a line that starts or ends with white space other than spaces;
 - runs with a tab, `$$`, `]:` or a sign line (so also a table row of only dashes or empty cells);
 - a fence sign that does not open a run at column 0, inline ones included: that run and the rest
   of the string; the lines after a closing fence up to the next blank line;
 - blocks with a reference link, brackets in a link address, `<tag>`-like text, or a backtick,
-  `$`, backslash or `<` in a link label or alt text.
+  `$`, backslash or `<` in a link label or alt text, or a `](`, `][` or `<` before a letter or
+  digit that is shown as written (escaped, or in code, a formula or an autolink).
 
 ## Decisions
 
@@ -64,6 +66,7 @@ not pair. A decoded entity or an escaped character is output and is never read a
 | --- | --- |
 | line break | `\r\n`, `\n` or `\r` |
 | blank line | only spaces and tabs (not Java's `isBlank`) |
+| white space | every character JavaScript's `\s` matches, so also U+00A0, U+3000 and U+FEFF (Java's `Character.isWhitespace` leaves out U+00A0) |
 | run | the lines between blank lines |
 | marker | a bullet `-`, `*`, `+`, or 1 to 9 digits with `.` or `)`, each followed by a space or the end of the line |
 | plain line | after its leading spaces it does not start with `#`, `>` or a marker |
@@ -102,7 +105,8 @@ own and the remaining lines are judged as a run of their own.
   each part is a paragraph. One block each.
 - *Table*: line 1 is the header, line 2 the delimiter row (delimiter cells); every line is plain,
   indented at most 3 spaces, holds `|`, holds no `\|` and has as many cells as the delimiter row.
-  Each cell is a block. Only here does `|` separate.
+  All lines have the same indent, and no line, its outer spaces aside, starts or ends with white
+  space. Each cell is a block. Only here does `|` separate.
 
 **5. Inline, one left-to-right pass inside a block:**
 
@@ -117,15 +121,18 @@ own and the remaining lines are judged as a run of their own.
 - `*` and `_` runs are recorded as delimiters with CommonMark's flanking rules;
 - links and images, a closed list: `[label](address)`, `[label](address "title")` and the same
   with `!` before it. The label (or alt text) holds no bracket, backtick, `$`, backslash or `<`.
-  The address is not empty and holds no white space, bracket of any kind (`(`, `)`, `<`, `>`) or
-  backslash; an address that does not start with `http://` or `https://` (any case) holds no `&`
+  The address is not empty and holds no white space, control character (`\p{Cc}`), bracket of
+  any kind (`(`, `)`, `<`, `>`) or backslash; an address that does not start with `http://` or `https://` (any case) holds no `&`
   either (an entity could spell the scheme). The title is in double quotes, on the same line,
   without `"` or backslash. A link gives its label, plus one space when the address starts with
   `http://` or `https://`; an image gives its alt text with no space. Label and alt text are
   reduced on their own. Address and title are dropped.
 
-A block that holds any other `](`, a `][`, or a `<` before a letter or a digit that is no address
-autolink is copied WHOLE, because the page may hide part of it. Where the page adds no space
+A block is copied WHOLE when it holds a `](`, a `][`, or a `<` before a letter or a digit,
+unless the pass has read that `](` as part of a listed link form, or that `<` as the start of an
+address autolink, because the page may hide part of it. This is a plain search over the block:
+these count also after a backslash and inside a code span, a formula or an autolink. Where the
+page shows such text, the refusal is a price. Where the page adds no space
 after a web link (a label with nothing visible, an address `new URL` refuses), the reducer still
 adds it: this can only refuse.
 
@@ -158,7 +165,9 @@ work on the reducer's own lists; the table above and the review cover that.
 ### Differential check
 
 The hand-made cases do not end the search for a word the reducer makes up. In pass 2 the
-reducer is compared with the page's own text over many generated strings (tasks 3.3).
+reducer is compared with the page's own text over many generated strings (tasks 3.3). Uniform
+random strings did not find tables after a list item, non-ASCII spaces or control characters, so
+the check puts them among its fragments.
 
 ### Access order
 

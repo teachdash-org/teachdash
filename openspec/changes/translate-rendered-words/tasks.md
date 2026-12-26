@@ -9,9 +9,9 @@
   `translation/R1-S14` to `R1-S23` and `R1-S25` to `R1-S35`, each `@DisplayName` starting with its
   ID; refused words are seeded in the cache and the provider call count is checked. A test with
   several cases collects all case failures (`assertAll`), so one run shows exactly which cases a
-  break turns red. Verify: S14-S18, S23 (at "unbreakable"), S25 (at the joined word) and S26
+  break turns red. Verify: S14-S18, S23 (at "unbreakable"), S25 (at the joined word), S26 and
   S31 (at "reading") fail on an assertion in the THEN step; S19-S22, S27-S30 and S32-S35 pass (negative and "stays accepted"
-  cases, proven in 3.3).
+  cases, proven in 3.4).
 - [ ] 1.3 Add `translation/domain/RenderedTextTest` for `translation/R1-S24` with the counting
   `CharSequence` and the hostile patterns: rows of one and of two backticks, `$a `, `$$ `, `[`,
   `[](`, `[a](x "`, `![`, `<`, `*a `, `a* `, `_a `, `*a_ `, `&`, `&#`, `\`, `|`, `# ` lines,
@@ -21,7 +21,7 @@
 - [ ] 1.4 Change `TranslationSelectionTest.aContextThatIsNotInOneStringOfTheItemIsRefused` to the
   new `translation/R1-S8`: the "café" and "unbreakable" refusals and the "un break able" case
   leave it (covered by S15, S14 and S19), the new items and cases enter. Verify: it passes with
-  the stub (proven able to fail in 3.3).
+  the stub (proven able to fail in 3.4).
 
 ## 2. Test review
 
@@ -37,7 +37,8 @@
   pass, `HiddenPartTranslationTest` and `TeacherOnlyTranslationTest` pass unchanged.
 - [ ] 3.3 Differential check (D38), once per state of the reducer: a script in the scratchpad,
   nothing in the repo, fixed seed, about a minute. It builds many strings from fragments of every
-  shape, exclusion, link form, emphasis, entity, escape and line break, and compares the Java
+  shape, exclusion, link form, emphasis, entity, escape and line break, with tables after a list
+  item, non-ASCII spaces and control characters among them, and compares the Java
   reducer with the page's text (the repo's markdown-it with the rules of
   `frontend/src/ui/contentMarkdown.ts`, read by the rules of `translateText.ts`, the new-tab hint
   as a space). It reports every word of the rendered form that is neither a word of the stored
@@ -104,8 +105,14 @@
   - Indented table: drop the indent condition of the table shape. Red: S29 "abc".
   - Unlisted link form: copy only the form and reduce the rest of its block. Red: S32
     "unbreakable".
-  - Label: treat as a listed form a label with a backtick or `$` (red: S32 "bc"), with a
-    backslash (red: S32 "a b"), with `<` (red: S32 "ab cd").
+  - Label: treat as a listed form a label with a backtick or `$` (red: S32 "bc"); let `\` be an
+    ordinary label character (red: S32 "cde" on `![a\](zq)`); let a label hold `<` and leave that
+    `<` out of the search (red: S32 "cde" on `[<ab:](q)>`).
+  - Control character: let a link address hold one. Red: S32 "ab".
+  - Table indent: do not ask table lines for the same indent. Red: S28 "bcd" (after the list
+    item).
+  - Table white space: do not ask about white space at the ends of a table line. Red: S28 "bcd"
+    (the one with U+00A0).
   - Definition: drop the `]:` search. Red: S33, all four words.
   - Title: append every link title after its block's text. Red: S34; S16's words stay in order.
   - Optional field: render `script` and `text` without the null check. Red: S35 (500).

@@ -89,7 +89,7 @@ Both endpoints SHALL accept `{selection, context}` only when, cleaned and compar
 - **GIVEN** an open theory item holding "un[break](HTTP://x.example)able, [Anna](https://x.example)'s, re[mark](#top)able, under[stand](/a \"a title\")ing."
 - **WHEN** a student sends, each as selection and context: "unbreak able", "Anna 's", "remarkable" and "understanding"
 - **THEN** each answer is 200 with a translation
-- **AND** in general a link is rendered as its label, with a space after it when its address starts with `http://` or `https://` (the page shows a hidden new-tab hint there); its address and title are not part of the rendered form; the forms are `[label](address)` and `[label](address "title")`, with `!` before them for an image, the label without brackets, backtick, `$`, backslash or `<`, the address without white space, brackets or backslash (and without `&` when it is not a web address), the title in double quotes on the same line without `"` or backslash
+- **AND** in general a link is rendered as its label, with a space after it when its address starts with `http://` or `https://` (the page shows a hidden new-tab hint there); its address and title are not part of the rendered form; the forms are `[label](address)` and `[label](address "title")`, with `!` before them for an image, the label without brackets, backtick, `$`, backslash or `<`, the address without white space, control characters, brackets or backslash (and without `&` when it is not a web address), the title in double quotes on the same line without `"` or backslash
 
 #### Scenario: translation/R1-S17 A word split by an image is read with the alt text of the image
 - **GIVEN** an open theory item holding "un![break](https://x.example/p.png)able"
@@ -152,10 +152,10 @@ Both endpoints SHALL accept `{selection, context}` only when, cleaned and compar
 - **AND** in general `|` separates only in a table
 
 #### Scenario: translation/R1-S28 Emphasis is not paired where the page does not pair it
-- **GIVEN** open theory items holding, one each (`\n` is a line break, `\r` a lone carriage return): "# un*break\nable*"; "un*break\n===\nable*"; "*a\nb*c*d"; "*a\n|-\nb*c*d"; the table "| *pi | pe*d |\n| --- | --- |"; "*ho\n# us*es"; "> *qu\n> ===\n> art*z"; and "*bl\r\rank*s"
-- **WHEN** a student sends, each as selection and context: "unbreak" for each of the first two, "bcd" for each of the next two, then "ped", "uses", "artz" and "anks"
+- **GIVEN** open theory items holding, one each (`\n` is a line break, `\r` a lone carriage return, `\u00a0` the character U+00A0): "# un*break\nable*"; "un*break\n===\nable*"; "*a\nb*c*d"; "*a\n|-\nb*c*d"; the table "| *pi | pe*d |\n| --- | --- |"; "*ho\n# us*es"; "> *qu\n> ===\n> art*z"; "*bl\r\rank*s"; "- x\n\n  *a|\n-|\nb*c*d|"; and "*a|\u00a0\n-|-\nb*c*d|e"
+- **WHEN** a student sends, each as selection and context: "unbreak" for each of the first two, "bcd" for each of the next two, then "ped", "uses", "artz", "anks", and "bcd" for each of the last two
 - **THEN** each answer is 400 `VALIDATION_FAILED` with `errors` `[{field: "context", code: "NOT_IN_ITEM"}]`, and the provider got no request
-- **AND** in general lines are matched only as stored when a `#` line stands among them other than at their start, or when one of them, in a quote after its `>`, is made only of `=`, `-`, `*`, `_`, `+`, `|`, `:` and spaces and is not the second line of a table
+- **AND** in general lines are matched only as stored when a `#` line stands among them other than at their start, or when one of them, in a quote after its `>`, is made only of `=`, `-`, `*`, `_`, `+`, `|`, `:` and spaces and is not the second line of a table; the lines of a table have the same indent, and none starts or ends with white space other than spaces
 
 #### Scenario: translation/R1-S29 A code block or a display formula is not reduced
 - **GIVEN** open theory items holding, one each (`\n` is a line break, `\t` a tab): "# Words\n    un*break*able"; "Words\n\n    | a*b*c |\n    | --- |", the last two lines indented by four spaces; "$$\n# un*mend*ed\n$$"; and "Words\n\n\tun*mask*ed"
@@ -176,10 +176,10 @@ Both endpoints SHALL accept `{selection, context}` only when, cleaned and compar
 - **AND** in general a fence at column 0 of the first line after a blank line or the start of the string is literal up to its closing line and, after it, up to the next blank line; the closing line is indented at most 3 spaces; without one, or with another fence sign right after it before a blank line, the rest of the string is literal
 
 #### Scenario: translation/R1-S32 A block with a link form outside the list is not reduced
-- **GIVEN** open theory items holding, one each: "un*break*able [home](<https://zqaddress.example>)"; "un[a`b](/x)c`d"; "![a\](zq) b"; and "[<ab:](q)> cd"
-- **WHEN** a student sends, each as selection and context: "unbreakable", "bc", "a b" and "ab cd"
+- **GIVEN** open theory items holding, one each: "un*break*able [home](<https://zqaddress.example>)"; "un[a`b](/x)c`d"; "![a\](zq) c*d*e"; "[<ab:](q)> c*d*e"; and "[a](\u007f)b" (`\u007f` is the character U+007F)
+- **WHEN** a student sends, each as selection and context: "unbreakable", "bc", "cde", "cde" and "ab"
 - **THEN** each answer is 400 `VALIDATION_FAILED` with `errors` `[{field: "context", code: "NOT_IN_ITEM"}]`, and the provider got no request
-- **AND** in general a block that holds any other `](`, a `][`, or a `<` before a letter or a digit that is no address autolink is matched only as stored; a link label or alt text with a backtick, `$`, a backslash or `<` makes such a `](`
+- **AND** in general a block that holds any other `](`, a `][`, or a `<` before a letter or a digit that is no address autolink is matched only as stored, also when they stand after a backslash or inside a code span, a formula or an autolink; a link label or alt text with a backtick, `$`, a backslash or `<`, or an address with white space or a control character, makes such a `](`
 
 #### Scenario: translation/R1-S33 A reference definition adds no words
 - **GIVEN** open theory items holding, one each (`\n` is a line break): "See [this][r].\n\n[r]: https://x.example/zq*ad*dress \"un*break*able\""; "See this.\n\n[r\ns]: /zq*se*cond"; and "See this.\n\n> [q]: /zq*qu*oted"
