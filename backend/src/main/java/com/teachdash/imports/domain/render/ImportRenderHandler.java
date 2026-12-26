@@ -35,7 +35,7 @@ public class ImportRenderHandler implements JobHandler {
 
 	private static final Logger log = LoggerFactory.getLogger(ImportRenderHandler.class);
 
-	private static final String RENDER_FAILED = "IMPORT_RENDER_FAILED";
+	static final String RENDER_FAILED = "IMPORT_RENDER_FAILED";
 
 	private static final String QUOTA_EXCEEDED = "IMPORT_QUOTA_EXCEEDED";
 

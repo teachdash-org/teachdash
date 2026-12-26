@@ -146,6 +146,28 @@ public class ImportFileRepository {
 				.optional();
 	}
 
+	/**
+	 * The processing imports whose render job is over: failed or gone. One statement, so an upload that has not committed
+	 * is not seen at all.
+	 */
+	public List<UUID> processingWithoutLiveJob() {
+		return jdbc.sql("""
+				select f.id from import_files f
+				where f.status = 'processing'
+				  and not exists (select 1 from jobs j where j.id = f.render_job_id and j.status in ('queued', 'running'))
+				""")
+				.query(UUID.class)
+				.list();
+	}
+
+	/** True while the job is queued or running, also when it waits for a retry. */
+	public boolean isLiveJob(UUID jobId) {
+		return jdbc.sql("select count(*) from jobs where id = :id and status in ('queued', 'running')")
+				.param("id", jobId)
+				.query(Long.class)
+				.single() > 0;
+	}
+
 	/** Starts a run of a processing import: its number, and the size of the PDF as long as there is no page. */
 	public void startRender(UUID id, int attempt, long sizeBytes) {
 		jdbc.sql("update import_files set render_attempt = :attempt, size_bytes = :size where id = :id")
@@ -246,6 +268,15 @@ public class ImportFileRepository {
 				.list();
 	}
 
+	/** As {@link #find}, and locks the row for the rest of the transaction. */
+	public Optional<ImportFile> lock(UUID teacherId, UUID id) {
+		return jdbc.sql("select * from import_files where id = :id and teacher_id = :teacher for update")
+				.param("id", id)
+				.param("teacher", teacherId)
+				.query(IMPORT_FILE)
+				.optional();
+	}
+
 	/** Deletes the import of the teacher (its pages go by cascade); false when there is none. */
 	public boolean delete(UUID teacherId, UUID id) {
 		return jdbc.sql("delete from import_files where id = :id and teacher_id = :teacher")
@@ -262,8 +293,9 @@ public class ImportFileRepository {
 				.list();
 	}
 
-	public List<ImportFile> findExpired(UUID teacherId, Instant cutoff) {
-		return jdbc.sql("select * from import_files where teacher_id = :teacher and created_at < :cutoff")
+	/** The imports of the teacher created before the cutoff, locked for the rest of the transaction. */
+	public List<ImportFile> lockExpired(UUID teacherId, Instant cutoff) {
+		return jdbc.sql("select * from import_files where teacher_id = :teacher and created_at < :cutoff for update")
 				.param("teacher", teacherId)
 				.param("cutoff", Timestamp.from(cutoff))
 				.query(IMPORT_FILE)

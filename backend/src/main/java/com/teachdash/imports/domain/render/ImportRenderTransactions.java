@@ -161,17 +161,42 @@ class ImportRenderTransactions {
 			if (row == null || !isRunOf(row, attempt)) {
 				return null;
 			}
-			List<String> removed = Stream
-					.concat(Stream.of(row.storageKey()), imports.deletePages(importId).stream())
-					.toList();
-			imports.failRender(importId, failureCode);
-			return removed;
+			return markFailed(importId, row, failureCode);
 		});
 		if (keys == null) {
 			return false;
 		}
 		delete(importId, keys);
 		return true;
+	}
+
+	/**
+	 * As {@link #fail}, for an import that no run will end: it is still processing and its job is over, both looked at
+	 * again under the row lock, so that a last run that lost its lease cannot write between the check and this. False
+	 * when there is nothing to do, as when another instance was first.
+	 */
+	boolean failAbandoned(UUID importId, String failureCode) {
+		List<String> keys = transaction.execute(status -> {
+			RenderRow row = imports.lockRender(importId).orElse(null);
+			if (row == null || !ImportFile.PROCESSING.equals(row.status()) || imports.isLiveJob(row.renderJobId())) {
+				return null;
+			}
+			return markFailed(importId, row, failureCode);
+		});
+		if (keys == null) {
+			return false;
+		}
+		delete(importId, keys);
+		return true;
+	}
+
+	/** Removes the page rows and makes the import failed; returns the keys of the bytes to delete after the commit. */
+	private List<String> markFailed(UUID importId, RenderRow row, String failureCode) {
+		List<String> removed = Stream
+				.concat(Stream.of(row.storageKey()), imports.deletePages(importId).stream())
+				.toList();
+		imports.failRender(importId, failureCode);
+		return removed;
 	}
 
 	private static boolean isRunOf(RenderRow row, int attempt) {

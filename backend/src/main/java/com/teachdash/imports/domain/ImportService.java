@@ -304,7 +304,8 @@ public class ImportService {
 
 	public void delete(UUID teacherId, UUID id) {
 		List<String> keys = transaction.execute(status -> {
-			ImportFile file = imports.find(teacherId, id).orElseThrow(ApiException::notFound);
+			// The lock comes before the keys are read: a page being saved is committed first and its key is seen.
+			ImportFile file = imports.lock(teacherId, id).orElseThrow(ApiException::notFound);
 			List<String> stored = Stream.concat(
 					Stream.of(file.storageKey()),
 					imports.pages(id).stream().map(ImportPage::storageKey))
