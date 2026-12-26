@@ -348,12 +348,14 @@ test('[web-import/R9-S1] the progress of a running draft', async () => {
   expect(marks(3)).toEqual([status.done, status.running, status.pending])
   expect(said).toEqual(['Pages processed: 1 of 3'])
 
+  // Another message takes the live region, so a repeated one would be seen.
+  fireEvent.click(button(en.adminTeachers.pager.next))
   await wait(3000)
   expect(draftReads()).toBe(3)
   await wait(3000)
   expect(draftReads()).toBe(4)
   expect(rowTexts()[1]).toBe(`Page 2${status.running}`)
-  expect(said).toEqual(['Pages processed: 1 of 3'])
+  expect(said).toEqual(['Pages processed: 1 of 3', 'Page 2 of 3'])
 
   await wait(3000)
 
@@ -361,7 +363,11 @@ test('[web-import/R9-S1] the progress of a running draft', async () => {
     `Page 2${status.failed}${en.imports.pages.failure.LLM_TIMEOUT}`,
   )
   expect(marks(3)).toEqual([status.done, status.failed, status.running])
-  expect(said).toEqual(['Pages processed: 1 of 3', 'Pages processed: 2 of 3'])
+  expect(said).toEqual([
+    'Pages processed: 1 of 3',
+    'Page 2 of 3',
+    'Pages processed: 2 of 3',
+  ])
 })
 
 const allDone = read('done', page(1, 'done'), page(2, 'done'), page(3, 'done'))
@@ -714,13 +720,15 @@ test('[web-import/R9-S4] stopping', async () => {
 })
 
 test('[web-import/R9-S4] a draft that ended before the stop shows its result', async () => {
+  setWide(false)
   backend({
     pages: 3,
     reads: { d1: [midway, allDone] },
   })
   await openViewer()
 
-  press(stopButton())
+  // Safari gives a clicked button no focus, and below 64rem nothing else does.
+  fireEvent.click(stopButton())
   await settle()
 
   expect(document.activeElement).toBe(panelHeading())
@@ -1078,76 +1086,83 @@ test.each([
   expect(document.activeElement).toBe(button(en.adminTeachers.pager.next))
 })
 
-test('[web-import/R9-S9] in the region mode the panel is hidden and the draft still followed', async () => {
-  backend({
-    pages: 3,
-    lists: [
-      () => draftList([summary('d1')], [1, 2, 3]),
-      () => draftList([summary('d1', 'done')], [1, 2, 3]),
-    ],
-    reads: {
-      d1: [
-        read(
-          'running',
-          page(1, 'running'),
-          page(2, 'pending'),
-          page(3, 'pending'),
-        ),
-        midway,
-        allDone,
+test.each([
+  ['wide', true],
+  ['narrow', false],
+])(
+  '[web-import/R9-S9] %s, the region mode hides the panel and the draft is still followed',
+  async (_, isWide) => {
+    setWide(isWide)
+    backend({
+      pages: 3,
+      lists: [
+        () => draftList([summary('d1')], [1, 2, 3]),
+        () => draftList([summary('d1', 'done')], [1, 2, 3]),
       ],
-    },
-  })
-  await openViewer()
-  fireEvent.load(screen.getByRole('img'))
-  fireEvent.click(button(en.imports.region.start))
-  await settle()
-  const said = listen()
+      reads: {
+        d1: [
+          read(
+            'running',
+            page(1, 'running'),
+            page(2, 'pending'),
+            page(3, 'pending'),
+          ),
+          midway,
+          allDone,
+        ],
+      },
+    })
+    await openViewer()
+    fireEvent.load(screen.getByRole('img'))
+    fireEvent.click(button(en.imports.region.start))
+    await settle()
+    const said = listen()
 
-  expect(queryPanelHeading()).toBeNull()
+    expect(queryPanelHeading()).toBeNull()
 
-  // The image form.
-  const surface = screen.getByRole('application')
-  vi.spyOn(surface, 'getBoundingClientRect').mockReturnValue({
-    left: 0,
-    top: 0,
-    width: 1000,
-    height: 2000,
-  } as DOMRect)
-  fireEvent.click(surface, { clientX: 100, clientY: 200 })
-  fireEvent.click(surface, { clientX: 500, clientY: 600 })
-  fireEvent.click(button(en.imports.region.image.asImage))
-  await settle()
-  await wait(3000)
+    // The image form.
+    const surface = screen.getByRole('application')
+    vi.spyOn(surface, 'getBoundingClientRect').mockReturnValue({
+      left: 0,
+      top: 0,
+      width: 1000,
+      height: 2000,
+    } as DOMRect)
+    fireEvent.click(surface, { clientX: 100, clientY: 200 })
+    fireEvent.click(surface, { clientX: 500, clientY: 600 })
+    fireEvent.click(button(en.imports.region.image.asImage))
+    await settle()
+    await wait(3000)
 
-  expect(queryPanelHeading()).toBeNull()
-  expect(draftReads()).toBe(2)
-  expect(said).not.toContain('Pages processed: 1 of 3')
+    expect(queryPanelHeading()).toBeNull()
+    expect(draftReads()).toBe(2)
+    expect(said).not.toContain('Pages processed: 1 of 3')
 
-  // An open draft.
-  fireEvent.click(button(en.imports.region.cancel))
-  fireEvent.click(button(en.imports.region.get))
-  await settle()
-  expect(queryButton(en.imports.region.done)).toBeNull()
-  expect(screen.queryByRole('heading', { name: heading })).toBeNull()
-  expect(queryButton(en.imports.pages.stop)).toBeNull()
-  const announced = liveStatus().textContent
-  await wait(3000)
+    // An open draft.
+    fireEvent.click(button(en.imports.region.cancel))
+    fireEvent.click(button(en.imports.region.get))
+    await settle()
+    expect(queryButton(en.imports.region.done)).toBeNull()
+    expect(screen.queryByRole('heading', { name: heading })).toBeNull()
+    expect(queryButton(en.imports.pages.stop)).toBeNull()
+    const announced = liveStatus().textContent
+    await wait(3000)
 
-  expect(draftReads()).toBe(3)
-  expect(liveStatus().textContent).toBe(announced)
+    expect(draftReads()).toBe(3)
+    expect(liveStatus().textContent).toBe(announced)
 
-  press(button(en.items.editor.discard))
-  const confirm = screen.queryByRole('button', {
-    name: en.items.discard.confirm,
-  })
-  if (confirm) fireEvent.click(confirm)
-  await settle()
-  fireEvent.click(button(en.imports.region.done))
-  await settle()
+    press(button(en.items.editor.discard))
+    const confirm = screen.queryByRole('button', {
+      name: en.items.discard.confirm,
+    })
+    if (confirm) fireEvent.click(confirm)
+    await settle()
+    fireEvent.click(button(en.imports.region.done))
+    await settle()
 
-  expect(
-    screen.getByRole('heading', { name: 'Pages for “Unit 1”' }),
-  ).toBeTruthy()
-  expect(rowTexts()[2]).toContain(status.done)
-})
+    expect(
+      screen.getByRole('heading', { name: 'Pages for “Unit 1”' }),
+    ).toBeTruthy()
+    expect(rowTexts()[2]).toContain(status.done)
+  },
+)
