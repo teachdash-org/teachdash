@@ -30,7 +30,7 @@ See proposal.md. Paths are relative to `frontend/src/`. Decision numbers are tho
 - **Failure.** `failed` is set and the last `answers` are kept. A student with `failed` set counts under "Not loaded" and in no numerator, and their row shows the error: rows and counters agree. The panel keeps showing the kept entries. A later successful read, an event's included, clears it.
 - **Restore.** `onRestored` asks for a read of every listed student. When it follows the very `state` that started the reads, coalescing makes that one extra read each, which is harmless.
 - **Row writes.** `reread(studentId)` is the `reread` of `useRowReview`. It resolves at the end of the first read that starts after the call (never one already in flight), with `ok` or `failed`; no row stays pending. It reads and applies for a departed student too, one who has left the list while their panel is kept: closing the lesson removes a participant while reads and review writes still succeed. That student's entry stays in the store until the panel closes.
-- **End and unmount.** Unmount aborts everything. The end of the session aborts and drops every read that no row action waits for, and no event or restore starts one afterwards. `reread` still reads its one student, so a comment can be saved in a kept panel (decision 8).
+- **End and unmount.** Unmount aborts everything. The end of the session aborts and drops every read that no row action waits for, and no event or restore starts one afterwards. `reread` still reads its one student, so a comment can be saved in a kept panel (decision 8). The panel's "Try again" is a `reread`, also for a departed student and after the end.
 - **404.** A read answered 404 asks the page to check the session: one `GET` of the session shared by all 404s that arrive while it runs. No longer listed: the student leaves the list (the page applies the session's participants). 404 or `endedAt`: the ended state. Still listed, or the check failed: an ordinary failed read (decision 17), and a waiting `reread` resolves `failed`. When the check ends the session or finds the student gone, a waiting `reread` resolves `ok`. For a departed student, and after the end, a 404 makes no session check and resolves `ok`: a saved write then shows "Saved.", and a write that answered 404 shows the generic error (decision 9).
 
 ### New answers and the announcement
@@ -62,7 +62,7 @@ The to-check list, the course read, the back links and the `#answer-` anchor sta
 | `ui/LiveParticipants.tsx` | A third block per row (counts and "Answers", or "Loading…", or the error). Its `h2` can take focus (`tabIndex={-1}`). |
 | `ui/StateList.tsx` | An optional full-width `detail` per item. `AllStudentsDialog` passes none. |
 | `ui/ProgressCounts.tsx` | An optional list of the counts to show; default all four. |
-| `ui/Section.tsx`, `ui/AnswerResultItem.tsx` | An optional heading level (default 2); the panel uses 3 for a part title and 4 for an entry (3 for an entry with no known part). Level 4 is `--text-base`, `--weight-strong`, `--line-height`; a level 4 block follows a part heading at `--space-group`. Level 2 and 3 look as today. |
+| `ui/Section.tsx`, `ui/AnswerResultItem.tsx` | An optional heading level (default 2); the panel uses 3 for a part title and 4 for an entry (3 for an entry with no known part). Level 4 is `--text-base`, `--weight-strong`, `--line-height`; a level 4 block follows a part heading at `--space-group`. Level 2 and 3 look as today; the part title keeps the level 2 look on purpose, because the student's name is always the first heading, directly under "Back to students" and followed by the summary lines, while part titles stand `--space-section` apart below; shot 3 checks it. |
 | `pages/LessonParts.tsx`, `ui/LessonItemView.tsx`, `ui/LessonItem.tsx` | An optional `itemExtra(item, partId)` on `LessonParts`, passed through as `extra` and shown after the `h3` (first when untitled), outside `ItemBoundary` and `Translatable`. Not passed by the preview and the student pages, whose DOM does not change. The names are those of #507's design: one slot for both changes, and the PR that lands second reuses it (decision 25). This change adds no part slot. |
 
 ### Selection, the end and leaving
@@ -206,7 +206,7 @@ Reused: `HomeworkLayout`, `LiveHead`, `LiveParticipants`, `StateList` (+ detail)
 
 **Student detail, desktop**
 
-- Order: "Back to students" (quiet, `chevLeft`); `h2` name (`--text-large` 600); the two summary lines; then per part an `h3` part title (`--text-large` 600, wraps) and its `AnswerResultItem` blocks with `h4` headings "3. <title>" (`--text-base` 600), the first `--space-group` under the part title, blocks and parts `--space-section` apart, verdict buttons secondary, comment as on the results page. One scroll box, `--space-page` by `--space-block` padding (existing).
+- Order: "Back to students" (quiet, `chevLeft`); `h2` name (`--text-large` 600); the two summary lines; then per part an `h3` part title (`--text-large` 600, wraps) and its `AnswerResultItem` blocks with `h4` headings "3. <title>" (`--text-base` 600), the first `--space-group` under the part title, blocks and parts `--space-section` apart, verdict buttons secondary, comment as on the results page; the part title keeps the level 2 look on purpose, because the student's name is always the first heading, directly under "Back to students" and followed by the summary lines, while part titles stand `--space-section` apart below; shot 3 checks it. One scroll box, `--space-page` by `--space-block` padding (existing).
 - Primary inside the panel: each answer and its verdict pair. No primary-filled button except the comment's "Save".
 
 **States**
@@ -235,6 +235,7 @@ All routes `/teacher/live/<sessionId>`, teacher account, a session with 3 studen
 - Safari: the acted row keeps its place in the panel after "Mark correct"; a playing recording is not restarted by another answer. Reason: engine-specific.
 - Network off 10 s and on; end the session from another tab while typing. Reason: live behaviour.
 - 30 participants at 1280x800: panel scroll by keyboard. Reason: volume.
+- An entry of an unknown part (a part whose items request fails): it stands before the first part heading, `h3`, no number. Reason: not shot.
 
 ### Design rules in play
 
