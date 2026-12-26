@@ -156,7 +156,7 @@ function SetPasswordView({
 }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { state, retry } = useAuth()
+  const { state, retry, focusNextTitle } = useAuth()
   const titleRef = useRef<HTMLHeadingElement>(null)
   const { check, recheck } = useLinkCheck(
     token,
@@ -217,6 +217,7 @@ function SetPasswordView({
     setSubmitting(true)
     try {
       const user = await setPasswordWithLink(token, password)
+      focusNextTitle()
       void navigate(cabinetPath[user.role], { replace: true })
     } catch (failure) {
       if (failure instanceof ApiError && fieldErrors.place(failure)) {
