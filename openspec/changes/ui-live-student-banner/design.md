@@ -41,7 +41,7 @@ The status region (`StatusMessage tone="neutral"`) is rendered while there is no
 - It stands outside `.column`: `.column` is a size container, which can contain fixed descendants.
 - `ui/AppFrame.module.css` adds `--live-bar-height` as the end padding of the main area, `.column`, which serves both layouts (below 64rem the tab bar's padding of `.withTabs` stays as it is), so the page grows at its end only. It is not put on `.withRail`: the rail is `100vh` tall, so padding there would make a short page scroll.
 - While the bar is filled, its measured height is set on the root as `--live-bar-height` (as the tab bar's clearance is set); it is removed when it goes. `HomeworkBar` adds it to its offset. The homework panel's `max-block-size` subtracts it in both rules of `HomeworkLayout.module.css`: `100dvh`, and `100dvh` minus the tab bar below 64rem.
-- The pages that stretch to the window (the four `min-block-size` rules of `ui/Page.module.css` `.lesson` and `ui/HomeworkLayout.module.css` `.main`) subtract `--live-bar-height`, so a short lesson or homework page gets no scrollbar. Below 64rem the homework panel's `max-block-size` also subtracts `--topbar-height`, so at the top of the page it ends above the bar. This and the one-row homework bar of a short window also apply with no live lesson (code F6): the panel is 56px shorter there and no longer runs under the window's edge at the top of the page.
+- The pages that stretch to the window (the four `min-block-size` rules of `ui/Page.module.css` `.lesson` and `ui/HomeworkLayout.module.css` `.main`) subtract `--live-bar-height`, so a short lesson or homework page gets no scrollbar. Below 64rem the homework panel's `max-block-size` also subtracts `--topbar-height`, so at the top of the page none of its content is under the bar (at most about 5px of its empty end padding is). This and the one-row homework bar of a short window also apply with no live lesson (code F6): the panel is 56px shorter there and no longer runs under the window's edge at the top of the page.
 - While the bar is fixed and shown, `ui/AppFrame.module.css` gives the column's controls `scroll-margin-block: var(--space-adjacent)` (`.column:has(+ [data-bottom-bar])`), as the homework page has: room for the focus ring.
 - From 64rem the content starts at the inline start of a left-aligned page's `main` content (`--space-page` after the rail), on every page, also where the text is centred (lesson, homework): the bar belongs to the frame. The text is at most `--reading-width` wide and "Join" follows it after `--space-button-gap`.
 
@@ -95,6 +95,7 @@ Not testable at all: that a screen reader says the text once and stays silent be
 - A session ended elsewhere (401) now takes a typing student to login without a press, as for any request.
 - "Join" lands on a session ended since the last read → the live page says so (O8).
 - Homework page at 360 px in Russian: three bars take about a third of the window → live check.
+- In a window at most 30rem high a very long title makes the live bar cover the homework bar at the top of the page, until it is scrolled → accepted (visual F6): the title is never cut (R4-S27).
 - The title has no `lang` (O6), a gap against `design-code.md#Accessibility`.
 - Behind an open dialog the text may not be announced (O9).
 - While a lesson runs the live bar stands between the homework bar and the tab bar (R4-S20), so `web-homework` R16-S4 is MODIFIED to say that no live lesson is running (O15).
@@ -187,9 +188,9 @@ Hierarchy: the page's own content and primary action stay first; the banner text
 12. `/student`, `S`, keyboard, running: Tab reaches "Join" after the page content; the teacher ends the lesson while it has focus, focus is on the title without a jump (R4-S13).
 13. `/student`, `S`, the teacher ends and "Join" is pressed before the next read: the "no live lesson" text (R4-S25).
 14. `/student/homework/<id>`, `S`, `ru`, 1280 and 1920 px, running: one row, its left edge as on Home, no overlap with the side panel (R4-S27).
-15. `/student/homework/<id>`, `S`, `ru` and `en`, a phone held sideways (667x375, 740x360), running, a short and a 200-character title, keyboard closed and open: the live bar and the homework bar are one row each, and the focused field can be seen, also at the top of the page (R4-S27).
+15. `/student/homework/<id>`, `S`, `ru` and `en`, a phone held sideways (667x375, 740x360), running, a short and a 200-character title, keyboard closed and open: the live bar and the homework bar are one row each, and the focused field can be seen (R4-S27); with the long title the homework bar may be covered until the page is scrolled (R4-S20).
 16. `/student/homework/<id>` and a lesson, `S`, 1280x1024 at 400% zoom, running: the bar is at the end of the page, a focused field is visible; zoom back while it runs, the bar is at the bottom again and not said twice (R4-S31).
-17. `/student/homework/<id>`, `S`, 1000x700, running, page at its top: the side panel ends above the bar (R4-S20). A short lesson and homework at 1920x1080: no scrollbar (R4-S30).
+17. `/student/homework/<id>`, `S`, 1000x700, running, page at its top: no content of the side panel is under the bar (R4-S20). A short lesson and homework at 1920x1080: no scrollbar (R4-S30).
 
 ### Shot list
 

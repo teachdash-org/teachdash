@@ -108,7 +108,8 @@ While a live session runs, every signed-in student page but `/student/live` SHAL
 #### Scenario: web-live-lesson/R4-S20 Above the tab bar and under the homework bar
 - **GIVEN** a homework that can be sent, with its side panel, below 64rem and in a second run at 64rem and wider
 - **WHEN** the bar appears
-- **THEN** from the bottom of the window stand the tab bar (below 64rem), the live bar and the homework bar, none covering another, and the side panel ends above the live bar, below 64rem also with the page at its top, under the title bar
+- **THEN** from the bottom of the window stand the tab bar (below 64rem), the live bar and the homework bar, none covering another, and no content of the side panel is under the live bar, below 64rem also with the page at its top, under the title bar
+- **AND** only in a window at most 30rem high may the live bar with a very long title cover the homework bar, until the page is scrolled
 - **AND** the height reserved for scrolling is the sum of the two bars, plus the tab bar's below 64rem
 - **AND** when the shown live bar's height changes (a longer title, a narrower window), what is set, what is reserved and what stands above it follow
 - **WHEN** the bar goes
