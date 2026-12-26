@@ -499,4 +499,26 @@ class TranslationCallTest extends TranslationApiTest {
 		assertEquals(List.of("<context>\nType     here.\n</context>\n<selection>\ncontext selection\n</selection>"),
 				llm.requests().stream().map(LlmRequest::userText).toList());
 	}
+
+	@Test
+	@DisplayName("[translation/R2-S13] A selection of a tag and a punctuation mark puts the word into its block")
+	void aSelectionOfATagAndAPunctuationMarkPutsTheWordIntoItsBlock() {
+		// given
+		UUID teacherId = teacher("teacher@example.com", "ru");
+		UUID course = createCourse(teacherId, "English", "en", "en");
+		String sentence = "Type <context>.";
+		Item item = item(teacherId, course, "theory", null, theory(sentence));
+		open(item, student(teacherId, "Anna", "anna@example.com", "ru"));
+		TestClient anna = loggedInAs("anna@example.com");
+		llm.willAnswer("контекст", 1, 1);
+
+		// when
+		Response response = translate(anna, item.studentPath(), "<context>.", sentence);
+
+		// then
+		response.then().statusCode(200);
+		// the full stop is no word, so what is left of the selection gives way to its words
+		assertEquals(List.of("<context>\nType  .\n</context>\n<selection>\ncontext\n</selection>"),
+				llm.requests().stream().map(LlmRequest::userText).toList());
+	}
 }
