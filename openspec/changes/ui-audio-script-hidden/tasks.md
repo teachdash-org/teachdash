@@ -8,7 +8,7 @@
 
 ## 2. Final checks
 
-- [ ] 2.1 Take the shots of design.md "Shot list". Proven by the shot files.
+- [x] 2.1 Take the shots of design.md "Shot list". Proven by the shot files.
 - [ ] 2.2 Run `scripts/full-build` once, green, before the code gate request. Proven by its output.
 
 ## Workflow follow-up
