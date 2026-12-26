@@ -2,6 +2,11 @@ package com.teachdash.imports.domain;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -9,6 +14,7 @@ import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -27,10 +33,14 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.teachdash.accounts.persistence.UserRepository;
+import com.teachdash.imports.domain.render.ImportRenderProperties;
 import com.teachdash.imports.persistence.ImportFileRepository;
 import com.teachdash.media.domain.FileStorage;
 
-/** Deletes imports past the retention with their bytes, and bytes with no row (design D-6). */
+/**
+ * Deletes imports past the retention with their bytes, bytes with no row (design D-6), and run directories that a render
+ * left behind (import-pdf-pages D-8). The lock order is the teacher's row, then the import rows.
+ */
 @Service
 public class ImportCleanupService {
 
@@ -46,12 +56,16 @@ public class ImportCleanupService {
 
 	private static final Pattern TEMP_KEY = Pattern.compile("[0-9a-f]{2}/[0-9a-f]{2}/upload-[^/]*\\.tmp");
 
+	/** Only directories of this name in the work directory are the renderer's; it may be shared with other files. */
+	private static final Pattern RUN_DIRECTORY = Pattern.compile("render-run-" + UUID_PART);
+
 	private final DataSource dataSource;
 	private final TransactionTemplate transaction;
 	private final UserRepository users;
 	private final ImportFileRepository files;
 	private final ImportStorage storage;
 	private final ImportCleanupProperties properties;
+	private final Path workDir;
 	private final Clock clock;
 
 	public ImportCleanupService(
@@ -61,6 +75,7 @@ public class ImportCleanupService {
 			ImportFileRepository files,
 			ImportStorage storage,
 			ImportCleanupProperties properties,
+			ImportRenderProperties renderProperties,
 			Clock clock) {
 		this.dataSource = dataSource;
 		this.transaction = new TransactionTemplate(transactionManager);
@@ -68,6 +83,7 @@ public class ImportCleanupService {
 		this.files = files;
 		this.storage = storage;
 		this.properties = properties;
+		this.workDir = renderProperties.render().workDir();
 		this.clock = clock;
 	}
 
@@ -116,17 +132,25 @@ public class ImportCleanupService {
 				if (users.findByIdForUpdate(teacherId).isEmpty()) {
 					return List.<Doomed>of();
 				}
-				List<ImportFile> expired = files.findExpired(teacherId, retentionCutoff);
+				// Locked, so a render cannot change sizes or keys between this read and the delete.
+				List<ImportFile> expired = files.lockExpired(teacherId, retentionCutoff);
 				if (expired.isEmpty()) {
 					return List.<Doomed>of();
 				}
 				List<UUID> ids = expired.stream().map(ImportFile::id).toList();
 				Map<String, Long> sizes = new LinkedHashMap<>();
+				// The counted size of an import is freed once: a stored key of the row carries it, and its pages add
+				// nothing. Without one, as for a ready PDF, the page sizes are its size.
+				Set<UUID> counted = new HashSet<>();
 				for (ImportFile file : expired) {
-					sizes.put(file.storageKey(), file.sizeBytes());
+					// Null once a PDF import has ended.
+					if (file.storageKey() != null) {
+						sizes.put(file.storageKey(), file.sizeBytes());
+						counted.add(file.id());
+					}
 				}
 				for (ImportPage page : files.pagesOf(ids)) {
-					sizes.putIfAbsent(page.storageKey(), page.sizeBytes());
+					sizes.putIfAbsent(page.storageKey(), counted.contains(page.importId()) ? 0 : page.sizeBytes());
 				}
 				files.deleteByIds(ids);
 				return List.of(new Doomed(expired.size(), sizes));
@@ -141,6 +165,7 @@ public class ImportCleanupService {
 		}
 
 		sweepOrphans(graceCutoff, attempted, counts);
+		sweepRunDirectories(graceCutoff);
 
 		log.info(
 				"Import cleanup finished: {} imports deleted, {} orphan files deleted, {} byte deletes failed, {} bytes freed",
@@ -178,6 +203,42 @@ public class ImportCleanupService {
 			if (!withRow.contains(object.key())) {
 				deleteBytes(object.key(), object.sizeBytes(), counts, true);
 			}
+		}
+	}
+
+	/**
+	 * A run removes its own directory; one is left when the backend dies in a run. Nothing else in the work directory is
+	 * touched and no link is followed. The work directory does not exist before the first render.
+	 */
+	private void sweepRunDirectories(Instant cutoff) {
+		try (Stream<Path> entries = Files.list(workDir)) {
+			entries.filter(entry -> RUN_DIRECTORY.matcher(entry.getFileName().toString()).matches())
+					.forEach(entry -> deleteRunDirectory(entry, cutoff));
+		}
+		catch (NoSuchFileException e) {
+			log.debug("Import cleanup found no render work directory");
+		}
+		catch (IOException | UncheckedIOException e) {
+			log.warn("Import cleanup could not list the render work directory: {}", e.getClass().getSimpleName());
+		}
+	}
+
+	private void deleteRunDirectory(Path directory, Instant cutoff) {
+		try {
+			BasicFileAttributes attributes = Files.readAttributes(directory, BasicFileAttributes.class,
+					LinkOption.NOFOLLOW_LINKS);
+			if (!attributes.isDirectory() || !attributes.lastModifiedTime().toInstant().isBefore(cutoff)) {
+				return;
+			}
+			// walk does not follow links, so a link inside goes and its target stays
+			try (Stream<Path> paths = Files.walk(directory)) {
+				for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) {
+					Files.delete(path);
+				}
+			}
+		}
+		catch (IOException | UncheckedIOException e) {
+			log.warn("Import cleanup could not delete a run directory: {}", e.getClass().getSimpleName());
 		}
 	}
 

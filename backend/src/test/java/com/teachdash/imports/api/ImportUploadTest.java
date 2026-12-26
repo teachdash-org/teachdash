@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 
 import com.teachdash.imports.support.ImportApiTest;
 import com.teachdash.imports.support.ImportFixtures;
+import com.teachdash.imports.support.PdfFixtures;
 import com.teachdash.imports.support.RecordingImageReaders;
 import com.teachdash.support.ImageFixtures;
 import com.teachdash.support.MediaFixtures;
@@ -135,7 +136,7 @@ class ImportUploadTest extends ImportApiTest {
 		files.put("gif", MediaFixtures.gif());
 		files.put("mp3", MediaFixtures.mp3WithId3());
 		files.put("m4a", MediaFixtures.m4a());
-		files.put("pdf", MediaFixtures.pdf());
+		files.put("pdf marker after the first 1024 bytes", PdfFixtures.markerAt(1020));
 		files.put("svg", MediaFixtures.svg());
 		files.put("text named jpeg", ImportFixtures.html(100));
 		files.put("three bytes of a PNG signature", new byte[] { (byte) 0x89, 'P', 'N' });

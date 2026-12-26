@@ -32,6 +32,34 @@ prod environments only.
 
 A teacher's library quota is not a variable: the teacher's plan tier decides it (`free` 1 GB, `standard` 5 GB, `pro` 20 GB). Existing and new teachers are on `pro`, so size the media volume for it, and the admin changes a tier with `PUT /api/admin/teachers/{id}/plan`. No file is deleted because of the quota. `teachdash.media.quota-bytes` (`TEACHDASH_MEDIA_QUOTA_BYTES`) no longer does anything. The student and teacher answer file quotas stay settings.
 
+## PDF import
+
+A teacher may upload a PDF. The job `import.render` turns it into page images in a second Java process, so a hostile or huge file cannot stop the backend.
+
+Memory: the backend image starts with `-XX:MaxRAMPercentage=40`, so its heap is at most 40% of the memory the container sees (the host RAM, as the compose file sets no limit). Beside it runs at most one render process, whose heap is at most 768 MB and which takes up to about 1 GB in all. Postgres, Caddy and the log agent need the rest; the defaults are meant for a server with 4 GB.
+
+Settings, all optional. None is passed through by `infra/docker-compose.yml`: add a changed one to the `environment` of the `backend` service, written as Spring reads it (upper case, `.` as `_`, `-` dropped, so `teachdash.import.render.max-heap` is `TEACHDASH_IMPORT_RENDER_MAXHEAP`). A value out of range stops the backend at start with the property's name.
+
+| Property | Default | Meaning |
+| --- | --- | --- |
+| `teachdash.import.pdf-max-bytes` | 31457280 (30 MB) | Largest PDF accepted. At least 1. |
+| `teachdash.import.max-pdf-pages` | 40 | Most pages of a PDF. At least 1. |
+| `teachdash.import.render-dpi` | 150 | Resolution of a page image. At least 1. |
+| `teachdash.import.max-render-side` | 2500 | Longest side of a page image in pixels. At least 32. |
+| `teachdash.import.max-pixels` | 40000000 | Most pixels of a page image and of an uploaded image. |
+| `teachdash.import.render.max-heap` | 768MB | Heap of the render process. Positive. |
+| `teachdash.import.render.page-timeout` | 2m | Time for one page, the first one with the opening of the file. Positive and shorter than the lease of the job (`teachdash.jobs.lease.[import.render]`, 5m). |
+| `teachdash.import.render.run-timeout` | 30m | Time for the whole file. Positive; keep it below `teachdash.import.cleanup.grace`. |
+| `teachdash.import.render.work-dir` | `teachdash-render` in the temp directory | Where a run keeps the PDF copy and the page being drawn. Each run has a directory of its own and removes it. |
+| `teachdash.import.render.repair.enabled` | true | A task, every minute, fails the imports whose job ended without ending them. |
+| `teachdash.jobs.concurrency.[import.render]` | 1 | Renders at a time, counted in the database for all instances. |
+
+A PDF above 31522816 bytes also needs a higher `spring.servlet.multipart.max-file-size` and `max-request-size`, and above 32 MB (decimal) a higher `max_size` of the import upload in `infra/Caddyfile`.
+
+On a small server, lower `teachdash.import.render.max-heap` first, then `teachdash.import.render-dpi` or `teachdash.import.max-pdf-pages`. A page that no longer fits the heap fails its import with `PDF_UNREADABLE`; a large JPEG 2000 scan is the first to do so. Keep the render concurrency at 1.
+
+The daily import cleanup also removes run directories that a killed backend left, once older than the cleanup grace (1 day). With several instances only the one that runs the cleanup clears its own work directory.
+
 ## Mail
 
 The backend sends mail as `mail.send` jobs through SMTP. The variables are optional and read from the environment:

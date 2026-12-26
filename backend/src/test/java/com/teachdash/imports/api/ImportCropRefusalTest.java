@@ -15,6 +15,8 @@ import org.junit.jupiter.api.Test;
 import com.teachdash.imports.support.CropFixtures;
 import com.teachdash.imports.support.ImportCropApiTest;
 import com.teachdash.imports.support.ImportFixtures;
+import com.teachdash.imports.support.PdfFixtures;
+import com.teachdash.imports.support.PdfImportRows;
 import com.teachdash.support.TestClient;
 import com.teachdash.support.TestPlans;
 
@@ -58,6 +60,11 @@ class ImportCropRefusalTest extends ImportCropApiTest {
 		Response negativeMalformed = teacher.post(cropPath("not-a-uuid", 1), negativeX);
 		Response sumUnknown = crop(teacher, unknown, sumOver);
 		Response sumMalformed = teacher.post(cropPath("not-a-uuid", 1), sumOver);
+		UUID processing = new PdfImportRows(jdbc, clock, importRoot())
+				.processing(teacherA, PdfFixtures.onePage())
+				.id();
+		Response negativeProcessing = crop(teacher, processing, negativeX);
+		Response sumProcessing = crop(teacher, processing, sumOver);
 
 		// then each is 400 with exactly the named errors
 		assertInvalid(empty, "rect", "REQUIRED");
@@ -78,6 +85,9 @@ class ImportCropRefusalTest extends ImportCropApiTest {
 		// and the sum over 1 is refused for the unknown id, while the malformed one is not found
 		assertInvalid(sumUnknown, "rect.width", "INVALID_FORMAT");
 		assertProblem(sumMalformed, 404, "NOT_FOUND");
+		// and the body is checked before the state of the import (R17)
+		assertInvalid(negativeProcessing, "rect.x", "INVALID_FORMAT");
+		assertInvalid(sumProcessing, "rect.width", "INVALID_FORMAT");
 		// and nothing is stored
 		assertNothingStored();
 	}

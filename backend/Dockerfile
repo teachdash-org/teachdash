@@ -20,4 +20,5 @@ WORKDIR /app
 COPY --from=build /app/build/libs/*.jar app.jar
 USER teachdash
 EXPOSE 8080
-ENTRYPOINT ["java", "-jar", "app.jar"]
+# The backend's heap leaves room on the same host for the render process of a PDF import (docs/deployment.md)
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=40", "-Djava.awt.headless=true", "-jar", "app.jar"]

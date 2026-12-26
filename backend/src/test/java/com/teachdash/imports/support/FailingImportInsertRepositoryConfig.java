@@ -1,5 +1,7 @@
 package com.teachdash.imports.support;
 
+import java.util.UUID;
+
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
@@ -20,6 +22,11 @@ public class FailingImportInsertRepositoryConfig {
 
 			@Override
 			public void insert(ImportFile file, ImportPage page) {
+				throw new IllegalStateException("Simulated insert failure");
+			}
+
+			@Override
+			public void insertProcessing(ImportFile file, UUID renderJobId) {
 				throw new IllegalStateException("Simulated insert failure");
 			}
 		};

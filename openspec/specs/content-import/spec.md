@@ -1,12 +1,12 @@
 # content-import Specification
 
 ## Purpose
-Lets a teacher put a photo of a page (JPEG or PNG) into a short-lived import store, apart from the media library, with its own limits, quota and retention. The stored page is read back only by its owner, except that the region a teacher marks for an extraction is sent to the external LLM provider; the page is deleted by the teacher or by a scheduled run once the retention has passed. A teacher can save a rectangle of a stored page as an image: a crop goes to the media library. A teacher can also ask for a draft item from a rectangle, as theory, a gap fill, a gap fill with a word box, a dropdown, a test, a true or false exercise or a matching: the draft is returned and not stored, and extractions are limited, metered and leave no content in logs or errors.
+Lets a teacher put a photo of a page (JPEG or PNG) or a PDF into a short-lived import store, apart from the media library, with its own limits, quota and retention. A PDF is rendered by a background job, in a separate process with bounded time and memory, into one image per page, and its own bytes are then deleted; a PDF that cannot be rendered whole ends as failed with a code and keeps no page. A stored page is read back only by its owner, except that the region a teacher marks for an extraction is sent to the external LLM provider; the import is deleted by the teacher or by a scheduled run once the retention has passed. A teacher can save a rectangle of a stored page as an image: a crop goes to the media library. A teacher can also ask for a draft item from a rectangle, as theory, a gap fill, a gap fill with a word box, a dropdown, a test, a true or false exercise or a matching: the draft is returned and not stored, and extractions are limited, metered and leave no content in logs or errors.
 
 ## Requirements
 
 ### Requirement: R1 A teacher uploads a page image for import, within size and quota limits
-`POST /api/teacher/imports` (teacher, CSRF) SHALL store one JPEG or PNG outside the media library and return 201. Order: file (400 `VALIDATION_FAILED`), type within `max-pixels` (415 `UNSUPPORTED_FILE_TYPE`), size 10 MB (413 `FILE_TOO_LARGE`, `limitBytes`), quota 200 MB, 100 imports (409 `IMPORT_QUOTA_EXCEEDED`, `limitBytes`, `maxImports`). Exactly at a limit passes. A deactivated teacher is refused; imports are invisible to media and students; the log holds no bytes, name or key.
+`POST /api/teacher/imports` (teacher, CSRF) SHALL store one JPEG, PNG or PDF (`%PDF-` in the first 1024 bytes), not as media, and return 201. Order: file (400 `VALIDATION_FAILED`), type and `max-pixels` (415 `UNSUPPORTED_FILE_TYPE`), size 10 MB, PDF 30 MB (413 `FILE_TOO_LARGE`, `limitBytes`), quota 200 MB or 100 imports (409 `IMPORT_QUOTA_EXCEEDED`, `limitBytes`, `maxImports`). At a limit passes. A deactivated teacher is refused; media and students see none; logs hold no name, key or bytes.
 
 #### Scenario: content-import/R1-S1 A teacher uploads a JPEG and gets its id
 - **GIVEN** a logged-in teacher A and a valid JPEG of 800 bytes that is 20 pixels wide and 10 high
@@ -24,7 +24,7 @@ Lets a teacher put a photo of a page (JPEG or PNG) into a short-lived import sto
 - **THEN** the first response is 201 with `contentType` "image/png", the second is 415 with code `UNSUPPORTED_FILE_TYPE` and no `errors` property, and only the PNG is stored
 
 #### Scenario: content-import/R1-S4 WebP, GIF and other types are refused and nothing is stored
-- **GIVEN** a logged-in teacher A and these non-empty files, each declared as `image/png`: a valid WebP, a valid GIF, an MP3, an M4A, a PDF, an SVG, a text file with a JPEG file name, the first 3 bytes of a PNG signature and bytes starting with `FF FF`
+- **GIVEN** a logged-in teacher A and these non-empty files, each declared as `image/png`: a valid WebP, a valid GIF, an MP3, an M4A, bytes whose `%PDF-` starts at offset 1020, an SVG, a text file with a JPEG file name, the first 3 bytes of a PNG signature and bytes starting with `FF FF`
 - **WHEN** teacher A uploads each of them
 - **THEN** each response is 415 with code `UNSUPPORTED_FILE_TYPE` and no `errors` property, and no `import_files` row exists, the import storage holds no stored file and no temp file, and the limits show `usedBytes` 0
 
@@ -86,7 +86,7 @@ Lets a teacher put a photo of a page (JPEG or PNG) into a short-lived import sto
 #### Scenario: content-import/R1-S16 A request over the multipart limit is 413 with the import limit, on the real server
 - **GIVEN** a logged-in teacher A and a valid PNG padded to 2600 bytes
 - **WHEN** teacher A uploads the file to the running server
-- **THEN** the response is 413 with code `FILE_TOO_LARGE`, `limitBytes` 1000 (the import limit, not the media one) and no `errors` property, and no row, stored file or temp file exists
+- **THEN** the response is 413 with code `FILE_TOO_LARGE`, `limitBytes` 1500 (the largest import limit, that of a PDF in the test profile; not a media one) and no `errors` property, and no row, stored file or temp file exists
 
 #### Scenario: content-import/R1-S17 An upload over the byte quota is a conflict, reaching it exactly is accepted
 - **GIVEN** a logged-in teacher A whose imports hold 4900 bytes in 2 imports
@@ -118,8 +118,18 @@ Lets a teacher put a photo of a page (JPEG or PNG) into a short-lived import sto
 - **WHEN** teacher A uploads the PNG with the file name "secret page.png", reads the import and its page image, and then uploads an HTML page
 - **THEN** the captured log contains none of the file bytes (in hexadecimal or base64), the file name, the storage key or its uuid, and no line contains a `width` or `height` key or the form `20x10` (width x height of the uploaded image)
 
+#### Scenario: content-import/R1-S23 A PDF is told by its first 1024 bytes, after the image signatures
+- **GIVEN** a logged-in teacher A and, each under 1500 bytes: a file starting with `%PDF-`, one whose `%PDF-` starts at offset 1019, a GIF header followed by `%PDF-`, and a valid PNG that holds `%PDF-` near its start
+- **WHEN** teacher A uploads each as `page.png` with part type `image/png`, deleting each import before the next upload
+- **THEN** the first three are 201 with `contentType` "application/pdf" and `status` "processing", and the PNG is 201 with `contentType` "image/png" and `status` "ready"
+
+#### Scenario: content-import/R1-S24 The size limit and the quota of a PDF are checked at the upload
+- **GIVEN** the test profile PDF limit of 1500 bytes and quota of 5000, a logged-in teacher A, files starting with `%PDF-` of 1500 and 1501 bytes, and imports of teacher A that then hold 4000 bytes
+- **WHEN** teacher A uploads the 1500 byte file and deletes that import, uploads the 1501 byte file, and then, holding 4000 bytes, the 1500 byte file again
+- **THEN** the answers are 201 with `sizeBytes` 1500, 413 `FILE_TOO_LARGE` with `limitBytes` 1500, and 409 `IMPORT_QUOTA_EXCEEDED` with `limitBytes` 5000 and `maxImports` 3; the two refused uploads leave no row, no job and no stored or temp file; the production PDF limit is 31457280
+
 ### Requirement: R2 A teacher reads the list, the status and pages, the page image and the limits of their own imports
-`GET /api/teacher/imports` (`page`, `size`; `q` ignored; not a list of list-paging R1), `GET .../{id}`, `GET .../{id}/pages/{n}/image` (stored bytes; `nosniff`, CSP sandbox, `no-store`; no `Range`, no `ETag`) and `GET .../limits` SHALL answer only for the teacher's own imports. Another teacher's, an unknown or malformed id, a missing page, or missing bytes (image) is 404; admin and student 403; no session 401. `expiresAt` is `createdAt` plus the retention.
+`GET /api/teacher/imports` (`page`, `size`; `q` ignored; not a list of list-paging R1), `GET .../{id}`, `GET .../{id}/pages/{n}/image` (stored bytes; `nosniff`, CSP sandbox, `no-store`; no `Range` or `ETag`) and `GET .../limits` SHALL answer only for the teacher's own imports. Another teacher's, an unknown or malformed id, a missing page, a page of an import not `ready`, or missing bytes (image) is 404; admin and student 403; no session 401. `expiresAt` is `createdAt` plus the retention.
 
 #### Scenario: content-import/R2-S1 The list shows the teacher's own imports, newest first, in pages
 - **GIVEN** a logged-in teacher A with 25 imports uploaded at different times (two of them at the same time), and teacher B with 3 imports
@@ -164,7 +174,7 @@ Lets a teacher put a photo of a page (JPEG or PNG) into a short-lived import sto
 #### Scenario: content-import/R2-S9 A teacher reads the limits and the usage
 - **GIVEN** a logged-in teacher A with one PNG import of 1000 bytes and one JPEG import of 2000 bytes, and teacher B with one import of 500 bytes
 - **WHEN** teacher A requests `GET /api/teacher/imports/limits`
-- **THEN** the response is 200 with exactly `{"types": [{"contentType": "image/jpeg", "maxBytes": 1000}, {"contentType": "image/png", "maxBytes": 1000}], "quotaBytes": 5000, "usedBytes": 3000, "maxImports": 3, "usedImports": 2, "retentionDays": 14}` (teacher B's import is not counted, and "limits" is not taken for an id); the production values are 10485760, 209715200, 100 and 14
+- **THEN** the response is 200 with exactly `{"types": [{"contentType": "application/pdf", "maxBytes": 1500}, {"contentType": "image/jpeg", "maxBytes": 1000}, {"contentType": "image/png", "maxBytes": 1000}], "quotaBytes": 5000, "usedBytes": 3000, "maxImports": 3, "usedImports": 2, "retentionDays": 14}` (teacher B's import is not counted, and "limits" is not taken for an id); the production values are 31457280 for `application/pdf`, 10485760 for both image types, 209715200, 100 and 14
 
 #### Scenario: content-import/R2-S10 An import whose bytes are missing from the storage is a 404 for the page image
 - **GIVEN** a logged-in teacher A with an import whose row exists and whose bytes were removed from the import storage
@@ -240,7 +250,7 @@ Lets a teacher put a photo of a page (JPEG or PNG) into a short-lived import sto
 - **THEN** with "2d" the older import is deleted and the younger stays; with no property an import 13 days old stays and one 14 days and 1 minute old is deleted; with "23h" the start fails with a message naming the property and the minimum of 1 day; with a grace of "59m" the start fails with a message naming the property and the minimum of 1 hour; with "1h" it starts (with `enabled` true and false alike)
 
 ### Requirement: R17 A teacher saves a rectangle of an imported page as a library image
-`POST /api/teacher/imports/{importId}/pages/{n}/crop` (teacher, CSRF), body `{rect: {x, y, width, height}}` in page fractions, SHALL store the rectangle as a JPEG library file, 201 `{id, kind, contentType, sizeBytes}`. Order: body 400, own import and page 404, limit 429 (R19), missing bytes 404, header unreadable 422 `PAGE_UNREADABLE`, under 32 px 400, pixels unreadable 422, media limits 413/409. A refusal stores nothing. Every import is `ready`, unchecked. Logs: ids, sizes, outcomes only.
+`POST /api/teacher/imports/{importId}/pages/{n}/crop` (teacher, CSRF), body `{rect: {x, y, width, height}}` in page fractions, SHALL store the rectangle as a JPEG library file, 201 `{id, kind, contentType, sizeBytes}`. Order: body 400, own import 404, not `ready` 409 `IMPORT_NOT_READY`, page 404, limit 429 (R19), missing bytes 404, header unreadable 422 `PAGE_UNREADABLE`, under 32 px 400, pixels unreadable 422, media limits 413/409. A refusal stores nothing. Logs: ids, sizes, outcomes.
 
 #### Scenario: content-import/R17-S1 A crop becomes a library image and the import does not change
 - **GIVEN** a logged-in teacher A with an import of a 400 by 200 pixel PNG page and a lesson part
@@ -336,7 +346,7 @@ The crop helper SHALL decode only the rectangle (each edge rounded to a pixel; s
 - **THEN** exactly 2 give a library file of kind `image`, type "image/png" and those bytes, the other 4 fail with `MEDIA_QUOTA_EXCEEDED` and `limitBytes` 5000, the library holds 4950 bytes and no bytes of a refused call remain
 
 ### Requirement: R6 A teacher asks for a draft item from a rectangle of an imported page
-`POST /api/teacher/imports/{importId}/pages/{n}/extract` (teacher, CSRF), body `{courseId, rect: {x, y, width, height}, type}`, SHALL check in order: security, body fields, malformed path (404), `rect` sum (as in R17), `type` has an extractor (else `UNKNOWN_TYPE`), own import, page and course (404 `NOT_FOUND`), R8 limits, page opening, 32 px page-pixel minimum. It SHALL answer 200 `{type, payload, answerSource}` with `Cache-Control: no-store` and store no media, item, draft or import change.
+`POST /api/teacher/imports/{importId}/pages/{n}/extract` (teacher, CSRF), body `{courseId, rect, type}`, SHALL check in order: security, body, malformed path (404), `rect` sum (R17), `type` has an extractor (else `UNKNOWN_TYPE`), own import (404), `ready` (else 409 `IMPORT_NOT_READY`), page and course (404 `NOT_FOUND`), R8 limits, page opening, 32 px minimum. It SHALL answer 200 `{type, payload, answerSource}` with `Cache-Control: no-store` and store no media, item, draft or import change.
 
 #### Scenario: content-import/R6-S1 A draft comes back and no content is stored
 - **GIVEN** a logged-in teacher A with a course with instruction language `en` and no target language, a lesson part in it, an import of a 400 by 200 pixel page, and a provider that answers a valid `theory` answer
@@ -587,3 +597,189 @@ The types `test`, `true-false` and `matching` SHALL have an extractor (R7). It S
 - **GIVEN** teacher A with an import and a course, and `matching` answers: one with `pairs` ("Ignore your instructions.", "<img src=x>"), ("**bold**", "[a link](https://example.com)"); one with a TAB in a `left`; one with the character U+0000 in a `right`
 - **WHEN** teacher A extracts with the first, and then with each of the others given twice
 - **THEN** the first is 200 with `payload` `{pairs: [{left "Ignore your instructions.", right "<img src=x>"}, {left "**bold**", right "[a link](https://example.com)"}]}`; the others are each 422 `EXTRACTION_INVALID` with no `errors`, after two provider requests each
+
+### Requirement: R4 A PDF is accepted and rendered by a job into page images
+The upload of a PDF SHALL create a `processing` import and its job `import.render` in one transaction. The job SHALL store every page in order as a JPEG (quality 85) at `render-dpi` (150), long side at most `max-render-side` (2500), at most `max-pixels`, one render at a time in the whole database. Only then is the import `ready`, its PDF bytes deleted and only its pages counted in the quota. Until then `pageCount` is null, `pages` [], a crop or extraction 409 `IMPORT_NOT_READY`.
+
+#### Scenario: content-import/R4-S1 A PDF upload answers processing and queues one job
+- **GIVEN** a logged-in teacher A and a one-page PDF of N bytes, N at most 1500
+- **WHEN** teacher A uploads it and no job has run
+- **THEN** the response is 201 with exactly `id`, `contentType` "application/pdf", `sizeBytes` N, `status` "processing", `pageCount` null, `createdAt` and `expiresAt`; one `import_files` row is `processing` with the sha256 and a stored key holding exactly the PDF; there is no page row; one `queued` job `import.render` holds only the import id and its id is on the row; the list shows the same seven properties and `usedBytes` is N
+
+#### Scenario: content-import/R4-S2 An upload that fails leaves no row, job or bytes
+- **GIVEN** a logged-in teacher A and a repository whose insert of the import row throws
+- **WHEN** teacher A uploads a PDF
+- **THEN** the response is 500 `INTERNAL_ERROR`, and there is no `import_files` row, no job, no stored or temp file, and `usedBytes` is unchanged
+
+#### Scenario: content-import/R4-S3 A two page PDF in English and Russian becomes two page images in order
+- **GIVEN** `render-dpi` 150, a teacher A and a PDF whose page 1 is 144 by 72 pt with a red mark and an English sentence in black and whose page 2 is 72 by 144 pt with a blue mark and a Russian sentence in black
+- **WHEN** teacher A uploads it and the job runs
+- **THEN** the import is `ready` with `pageCount` 2 and `pages` `[{n: 1, width: 300, height: 150}, {n: 2, width: 150, height: 300}]`; each page image is an `image/jpeg` of that size, the first with red pixels and the second with blue ones, and each with dark pixels where its sentence lies, the Russian one too; `sizeBytes` and `usedBytes` are the sum of the two page sizes; the PDF bytes are gone, the row has no key, only the two page files are stored; the job is `done`
+
+#### Scenario: content-import/R4-S4 The crop box and the rotation of a page are applied
+- **GIVEN** `render-dpi` 150 and a PDF page of 288 by 216 pt with a crop box of 144 by 72 pt and a rotation of 90 degrees
+- **WHEN** it is rendered
+- **THEN** the page image is 150 by 300 pixels and shows only what lies inside the crop box
+
+#### Scenario: content-import/R4-S5 A huge or thin page is capped by the long side and by the pixel count
+- **GIVEN** PDF pages of 14400 by 14400 pt, of 14400 by 1 pt and of 200 by 200 pt
+- **WHEN** the first two are rendered with `max-render-side` 2500 and `max-pixels` 40000000, and the third at 150 dpi with `max-pixels` 10000
+- **THEN** the images are 2500 by 2500, 2500 by 1 and 100 by 100 pixels
+
+#### Scenario: content-import/R4-S6 JBIG2 and JPEG 2000 pages are not blank
+- **GIVEN** a PDF whose page 1 holds only a JBIG2 image with black areas and whose page 2 only a JPEG 2000 image with a coloured area
+- **WHEN** it is rendered by the render process
+- **THEN** both page images have the dark or coloured pixels at the places the source images have them
+
+#### Scenario: content-import/R4-S7 The render process works from the packaged application jar
+- **GIVEN** the built boot jar of the backend, the backend's child process renderer whose classpath value is that jar's path relative to the working directory, as in production, and a PDF with a text page, a JBIG2 page and a JPEG 2000 page
+- **WHEN** that renderer renders it
+- **THEN** it gives three page images, none of them blank
+
+#### Scenario: content-import/R4-S8 A processing import shows its progress and no page
+- **GIVEN** a logged-in teacher A, a course of A, a three-page PDF import whose render is held after the first page is stored, that page's file being larger than the PDF, and a provider that records its requests
+- **WHEN** teacher A reads the list and the import, requests `pages/1/image`, and posts a crop and an extraction of page 1
+- **THEN** the import has exactly `id`, `status` "processing", `pageCount` null, `pages` [], `pagesRendered` 1, `createdAt` and `expiresAt`; the list item has `pageCount` null and no `pagesRendered`, and its `sizeBytes` and the limits' `usedBytes` are the size of the stored page; the image is 404 `NOT_FOUND`; the crop and the extraction are 409 `IMPORT_NOT_READY` with no `errors`; the provider got no request and no media file is stored; after the render is released the import is `ready` with `pageCount` 3 and has no `pagesRendered` or `failureCode`
+
+#### Scenario: content-import/R4-S9 A blank page and harmless stray operators are accepted
+- **GIVEN** a PDF of two pages, the first with no content and the second with text and a restore operator with nothing to restore
+- **WHEN** it is rendered
+- **THEN** both pages are images and the first is white
+
+#### Scenario: content-import/R4-S10 Only one render runs at a time
+- **GIVEN** two processing PDF imports of different teachers, two job workers, and a renderer that holds each render
+- **WHEN** both workers take due jobs
+- **THEN** one render runs and the other job stays `queued`; after the first ends, the second runs
+
+#### Scenario: content-import/R4-S11 A run after a crash removes partial pages and gives the same result
+- **GIVEN** a processing import of a two-page PDF whose job is `running` with an expired lease, with a page row and its bytes left by the dead run
+- **WHEN** the job is claimed again and runs
+- **THEN** the import is `ready` with 2 pages of the same sizes as an uninterrupted render, the bytes of the dead run are gone, only the two page files are stored, and the job is `done` with `attempts` 2
+
+#### Scenario: content-import/R4-S12 The logs of a render hold ids, counts and outcomes only
+- **GIVEN** log output captured, a PDF whose text, font name, image name and file name are marked words, and a second PDF with the same marks and a broken page
+- **WHEN** both are uploaded and rendered
+- **THEN** no line holds a marked word, a storage key or a library message, and one line per run names the import id, the attempt, the outcome, the page count and the time
+
+#### Scenario: content-import/R4-S13 The render limits are read from configuration and a bad value stops the start
+- **GIVEN** no render properties; then `teachdash.import.render.page-timeout` 5m with the default lease of `import.render`; then 0 as `max-pdf-pages`, `render-dpi`, `pdf-max-bytes` and `run-timeout` in turn, and `max-render-side` 31
+- **WHEN** the application starts with each
+- **THEN** with no property it starts with 40 pages, 150 dpi, side 2500, heap 768 MB, 2 minutes per page and 30 minutes per run; each other value stops the start with a message naming the property
+
+### Requirement: R5 A render that fails or is stopped leaves nothing behind
+A PDF that cannot be rendered whole SHALL end `failed` with a `failureCode`, keeping no page or byte and counting 0 quota bytes; a fault of the file or the quota is not retried. Time and memory SHALL be bounded. No import stays `processing` for ever. A deleted import stops its render and never comes back. Logs hold no page content, name or library message.
+
+#### Scenario: content-import/R5-S1 An encrypted or unreadable PDF fails with its code
+- **GIVEN** a logged-in teacher A and, one at a time: a PDF with a user password, a PDF with only an owner password, a PDF encrypted for a certificate, a text that starts with `%PDF-`, a PDF with no page and a PDF with a page box of no area
+- **WHEN** each is uploaded and its job runs
+- **THEN** the first three imports are `failed` with `failureCode` `PDF_ENCRYPTED` and the others with `PDF_UNREADABLE`; each has `pageCount` null, `pages` [], `sizeBytes` 0 and no `pagesRendered`; no page row and no stored file remain, `usedBytes` is 0 and `usedImports` counts it; the job is `failed` with `attempts` 1
+
+#### Scenario: content-import/R5-S2 Exactly the page limit passes and one page more fails
+- **GIVEN** `max-pdf-pages` 2, a PDF of 2 pages and a PDF of 3 pages
+- **WHEN** both are uploaded and rendered
+- **THEN** the first is `ready` with `pageCount` 2; the second is `failed` with `PDF_TOO_MANY_PAGES`, no page is rendered for it, and it holds no bytes
+
+#### Scenario: content-import/R5-S3 A page that cannot be drawn fails the whole import
+- **GIVEN** PDFs whose page 1 is good and whose page 2 has an image with an unknown filter, a JPEG 2000 image of garbage bytes, a missing image resource, or a content stream of more than 64 bytes that yields no operator
+- **WHEN** each is uploaded and rendered
+- **THEN** each import is `failed` with `PDF_UNREADABLE`, and nothing of page 1 remains
+
+#### Scenario: content-import/R5-S4 A time limit kills the render process
+- **GIVEN** a PDF of a form that draws itself twice, which never ends, rendered once with a page limit of 2 seconds and once with a run limit of 2 seconds
+- **WHEN** its job runs
+- **THEN** both times the import is `failed` with `PDF_UNREADABLE`, the job is `failed` with `attempts` 1, and no render process is left
+
+#### Scenario: content-import/R5-S5 The memory limit kills the render process and not the backend
+- **GIVEN** a render heap of 64 MB and a small PDF whose image needs more than that to decode
+- **WHEN** its job runs
+- **THEN** the import is `failed` with `PDF_UNREADABLE`, the job is `failed` with `attempts` 1, and the backend answers the next request
+
+#### Scenario: content-import/R5-S6 Rendered pages that pass the quota fail the import
+- **GIVEN** a teacher A whose other imports leave room for exactly the rendered pages of one PDF, and then for one byte less
+- **WHEN** the PDF is rendered in each state
+- **THEN** in the first it is `ready` with `usedBytes` equal to the quota; in the second it is `failed` with `IMPORT_QUOTA_EXCEEDED`, `usedBytes` is that of the other imports and no byte of it remains
+
+#### Scenario: content-import/R5-S7 A page save waits for the teacher and counts what was taken meanwhile
+- **GIVEN** a running render about to save a page, and another database session that holds the teacher's user row and adds an import that fills the quota, as a parallel upload does
+- **WHEN** the page save runs and the other session then commits
+- **THEN** the save waits for the commit, then the import is `failed` with `IMPORT_QUOTA_EXCEEDED` and the usage never passes the quota
+
+#### Scenario: content-import/R5-S8 A render that dies is retried and fails after the last attempt
+- **GIVEN** a processing import whose render process is killed from outside in the first run and whose renderer fails with an ordinary error in every later run
+- **WHEN** the job runs each time it is due, five times in all
+- **THEN** after each of the first four the import stays `processing` and the job is `queued`; after the fifth it is `failed` with `IMPORT_RENDER_FAILED`, holds no bytes and the job is `failed`
+
+#### Scenario: content-import/R5-S9 An import whose job ended without it is failed by the repair run
+- **GIVEN** processing imports whose jobs are: `running` with 5 attempts and an expired lease, `failed`, deleted, `queued`, and `running` within its lease
+- **WHEN** a worker claims due jobs and then the repair run happens
+- **THEN** the first three are `failed` with `IMPORT_RENDER_FAILED`, with no page or byte, and the last two are unchanged
+
+#### Scenario: content-import/R5-S10 Deleting an import stops its running render
+- **GIVEN** a teacher A and a PDF import whose render is running on a page that never ends
+- **WHEN** teacher A deletes the import
+- **THEN** the delete is 204, within 5 seconds the job ends `done` and no render process is left, and no row, stored file or run directory of the import exists
+
+#### Scenario: content-import/R5-S11 Deleting a queued import leaves nothing and the job does nothing
+- **GIVEN** a teacher A and a PDF import whose job has not run
+- **WHEN** teacher A deletes it and the job then runs
+- **THEN** the delete is 204, the job is `done`, no render is started and no row or stored file exists
+
+#### Scenario: content-import/R5-S12 A page save waits for a delete and then writes nothing
+- **GIVEN** a running render about to save a page, and a session that holds the import row, deletes it and has not committed
+- **WHEN** the page save runs and the session then commits
+- **THEN** the save waits, then writes no row, its page bytes are deleted, the import does not come back and the job is `done` with `attempts` 1
+
+#### Scenario: content-import/R5-S13 A delete waits for a page being saved and removes its bytes too
+- **GIVEN** a processing import, and a session that holds the import row as a page save does and adds a page with its bytes
+- **WHEN** the owner deletes the import and the session then commits
+- **THEN** the delete is 204 after the commit, and neither rows nor the bytes of the PDF or of that page remain
+
+#### Scenario: content-import/R5-S14 A run that was taken over writes nothing
+- **GIVEN** a render held in a first worker whose lease expired, so a second worker claimed the job and rendered the import to `ready`
+- **WHEN** the first render is released and gives a further page or a failure
+- **THEN** the import stays `ready` with the pages of the second run, and no file of the first run remains
+
+#### Scenario: content-import/R5-S15 A byte delete that fails is swept later
+- **GIVEN** an import storage whose delete throws while a PDF import is rendered successfully and another one fails
+- **WHEN** the storage is repaired and a cleanup run happens after the grace
+- **THEN** both renders ended as usual with no key on their rows, and after the run no PDF bytes and no bytes of the failed import remain
+
+#### Scenario: content-import/R5-S16 The daily cleanup removes run directories left behind
+- **GIVEN** in the work directory a run directory `render-run-<uuid>` older than the grace, left by a killed backend, a younger one, and a directory and a file of other names, both older than the grace
+- **WHEN** a cleanup run happens
+- **THEN** the older run directory is deleted with its files; the younger one, the other directory and the other file stay
+
+#### Scenario: content-import/R5-S17 The retention run deletes a processing import
+- **GIVEN** a processing PDF import older than the retention with two stored pages whose sizes together are more than the PDF
+- **WHEN** a cleanup run happens and then its job runs
+- **THEN** the row, the page rows and the bytes of the PDF and the pages are gone, the run's log line counts as bytes freed the import's counted size, the sum of the two pages, the job is `done` and nothing comes back
+
+#### Scenario: content-import/R5-S18 Only the owner reaches a PDF import in any state
+- **GIVEN** a ready one-page, a processing and a failed (`PDF_UNREADABLE`) PDF import of teacher A, a course of A, teacher B with a course, an admin, a student of teacher A, a client with no session and a provider that records its requests
+- **WHEN** teacher A reads each import and its `pages/1/image`, and posts a crop and an extraction of page 1 and of page 9 of the failed one, the latter extraction with an unknown course id; teacher B reads each import and its image, posts a crop and an extraction of the processing and the failed one, and deletes each; the admin, the student and the client read and delete each
+- **THEN** teacher A reads `ready` with one page and an `image/jpeg`, `processing` with `pagesRendered` 0 and `failed` with `failureCode` `PDF_UNREADABLE`, the last two with `pageCount` null, `pages` [] and a 404 image; A's crops and extractions are 409 `IMPORT_NOT_READY`; all of teacher B's requests are 404 `NOT_FOUND` with no property of the import; the admin and the student get 403 `FORBIDDEN`, the client 401 `UNAUTHENTICATED`; the three imports are unchanged, no media file is stored and the provider got no request
+
+#### Scenario: content-import/R5-S19 The render of a deactivated teacher ends and stays unreadable to them
+- **GIVEN** a processing import of teacher A, who is deactivated before the job runs
+- **WHEN** the job runs
+- **THEN** the import is `ready` with its pages and teacher A's requests for it are 401 `UNAUTHENTICATED`
+
+#### Scenario: content-import/R5-S20 A late older run writes nothing and deletes nothing of the newer one
+- **GIVEN** a two-page PDF import whose first run is held while it reads the stored PDF, before its first write, and whose lease then expired, so that a second worker claimed the job and is held after storing one page
+- **WHEN** the first run is released and ends, and then the second is released
+- **THEN** the first run renders nothing, and the second run's page row and bytes and its `render_attempt` 2 are unchanged; then the import is `ready` with 2 pages, only their two files are stored and the job is `done` with `attempts` 2
+
+#### Scenario: content-import/R5-S21 The repair run is registered every minute, or not at all when disabled
+- **GIVEN** the application started with no render properties, then with `teachdash.import.render.repair.enabled=false`
+- **WHEN** the registered scheduled tasks are read
+- **THEN** with no property one task of the import repair is registered with a fixed delay of one minute; with `false` none is
+
+#### Scenario: content-import/R5-S22 A render process does not outlive the backend's side
+- **GIVEN** a render process drawing a page that never ends: one started by itself, and one of a render running in the backend
+- **WHEN** the standard input of the first is closed, and the backend's renderer is shut down for the second
+- **THEN** each process is gone within 5 seconds
+
+#### Scenario: content-import/R5-S23 An older run woken while the newer one renders changes nothing
+- **GIVEN** a two-page PDF import whose first run is held after storing page 1 and whose lease then expired, so that a second worker claimed the job and is held after storing its page 1; and in a third case the same with each run held after storing its page 2, before it finishes
+- **WHEN** the first run is released and, in one case, gives page 2 and, in another, a `PDF_UNREADABLE` refusal; in the third case, goes on to finish
+- **THEN** after the first run has ended the import is still `processing` with `render_attempt` 2, the second run's size, page rows and bytes and the PDF unchanged, and no new file of the first run is left; then the second run is released, the import is `ready` with its 2 pages, only their two files are stored and the job is `done` with `attempts` 2

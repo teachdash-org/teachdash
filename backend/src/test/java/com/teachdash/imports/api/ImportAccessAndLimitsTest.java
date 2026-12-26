@@ -87,7 +87,8 @@ class ImportAccessAndLimitsTest extends ImportApiTest {
 		assertEquals(Set.of("types", "quotaBytes", "usedBytes", "maxImports", "usedImports", "retentionDays"),
 				response.jsonPath().getMap("$").keySet());
 		assertEquals(
-				List.of(Map.of("contentType", "image/jpeg", "maxBytes", 1000),
+				List.of(Map.of("contentType", "application/pdf", "maxBytes", 1500),
+						Map.of("contentType", "image/jpeg", "maxBytes", 1000),
 						Map.of("contentType", "image/png", "maxBytes", 1000)),
 				response.jsonPath().getList("types"));
 		assertEquals(5000, response.jsonPath().getInt("quotaBytes"));

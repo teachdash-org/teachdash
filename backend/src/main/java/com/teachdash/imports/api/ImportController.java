@@ -3,6 +3,8 @@ package com.teachdash.imports.api;
 import java.io.IOException;
 import java.io.InputStream;
 import java.security.Principal;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import org.springframework.http.HttpHeaders;
@@ -40,8 +42,6 @@ import jakarta.validation.constraints.Min;
 @RestController
 class ImportController {
 
-	private static final String READY = "ready";
-
 	private final ImportService imports;
 	private final ImportCropService crops;
 
@@ -77,9 +77,9 @@ class ImportController {
 	ImportLimitsResponse limits(Principal principal) {
 		ImportService.Limits limits = imports.limits(UUID.fromString(principal.getName()));
 		return new ImportLimitsResponse(
-				limits.types().stream()
-						.sorted()
-						.map(type -> new ImportTypeLimitResponse(type, limits.maxBytes()))
+				limits.maxBytesByType().entrySet().stream()
+						.sorted(Map.Entry.comparingByKey())
+						.map(type -> new ImportTypeLimitResponse(type.getKey(), type.getValue()))
 						.toList(),
 				limits.quotaBytes(),
 				limits.usedBytes(),
@@ -91,13 +91,18 @@ class ImportController {
 	@GetMapping("/api/teacher/imports/{id}")
 	ImportDetailResponse read(@PathVariable UUID id, Principal principal) {
 		ImportService.Detail detail = imports.get(UUID.fromString(principal.getName()), id);
+		ImportFile file = detail.file();
 		return new ImportDetailResponse(
-				detail.file().id(),
-				READY,
-				detail.pages().size(),
-				detail.pages().stream()
-						.map(page -> new ImportPageResponse(page.n(), page.width(), page.height()))
-						.toList(),
+				file.id(),
+				file.status(),
+				file.ready() ? detail.pages().size() : null,
+				file.ready()
+						? detail.pages().stream()
+								.map(page -> new ImportPageResponse(page.n(), page.width(), page.height()))
+								.toList()
+						: List.of(),
+				ImportFile.PROCESSING.equals(file.status()) ? detail.pages().size() : null,
+				file.failureCode(),
 				detail.file().createdAt(),
 				detail.file().createdAt().plus(imports.retention()));
 	}
@@ -144,8 +149,8 @@ class ImportController {
 				file.id(),
 				file.contentType(),
 				file.sizeBytes(),
-				READY,
-				pageCount,
+				file.status(),
+				file.ready() ? pageCount : null,
 				file.createdAt(),
 				file.createdAt().plus(imports.retention()));
 	}

@@ -2,6 +2,7 @@ package com.teachdash.imports.domain;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.UUID;
 import java.util.stream.Stream;
 
 import com.teachdash.media.domain.FileStorage;
@@ -13,6 +14,12 @@ public class ImportStorage {
 
 	public ImportStorage(FileStorage delegate) {
 		this.delegate = delegate;
+	}
+
+	/** A new key of the storage layout {@code xx/yy/uuid}. */
+	public static String newKey() {
+		String text = UUID.randomUUID().toString();
+		return text.substring(0, 2) + "/" + text.substring(2, 4) + "/" + text;
 	}
 
 	public FileStorage.Stored put(String key, InputStream content) throws IOException {

@@ -19,6 +19,8 @@ import org.junit.jupiter.api.Test;
 
 import com.teachdash.imports.support.ImportExtractApiTest;
 import com.teachdash.imports.support.ImportFixtures;
+import com.teachdash.imports.support.PdfFixtures;
+import com.teachdash.imports.support.PdfImportRows;
 import com.teachdash.support.TestClient;
 
 import io.restassured.response.Response;
@@ -172,6 +174,12 @@ class ImportExtractRequestTest extends ImportExtractApiTest {
 				extractBody(a.course(), "-0.1,0,1,1", "theory"), invalid + "[rect.x:INVALID_FORMAT]"));
 		cases.add(List.of("sum over, not a uuid", extractPath("not-a-uuid", 1),
 				extractBody(a.course(), "0.5,0,0.6,1", "theory"), "404 NOT_FOUND"));
+		// the body is checked before the state of the import
+		UUID processing = processingImportOf(a.teacherId());
+		cases.add(List.of("x -0.1, processing import", extractPath(processing, 1),
+				extractBody(a.course(), "-0.1,0,1,1", "theory"), invalid + "[rect.x:INVALID_FORMAT]"));
+		cases.add(List.of("sum over, processing import", extractPath(processing, 1),
+				extractBody(a.course(), "0.5,0,0.6,1", "theory"), invalid + "[rect.width:INVALID_FORMAT]"));
 
 		// when
 		Map<String, String> expected = new LinkedHashMap<>();
@@ -205,10 +213,14 @@ class ImportExtractRequestTest extends ImportExtractApiTest {
 		actual.add(outcome(a.client().post(extractPath(UUID.randomUUID(), 1),
 				extractBody(UUID.randomUUID(), FULL, "video"))));
 		actual.add(outcome(a.client().post(extractPath("not-a-uuid", 1), extractBody(a.course(), FULL, "video"))));
+		// the type is checked before the state of the import
+		String notReady = outcome(a.client()
+				.post(extractPath(processingImportOf(a.teacherId()), 1), extractBody(a.course(), FULL, "video")));
 
 		// then
 		String unknown = "400 VALIDATION_FAILED [type:UNKNOWN_TYPE]";
 		assertEquals(List.of(unknown, unknown, unknown, unknown, "404 NOT_FOUND"), actual);
+		assertEquals(unknown, notReady);
 		assertEquals(0, llm.requests().size());
 	}
 
@@ -238,5 +250,9 @@ class ImportExtractRequestTest extends ImportExtractApiTest {
 		assertEquals("200", outcome(last), last.asString());
 		assertEquals(0, providerCallsForRefused);
 		assertEquals(1, llm.requests().size());
+	}
+
+	private UUID processingImportOf(UUID teacherId) {
+		return new PdfImportRows(jdbc, clock, importRoot()).processing(teacherId, PdfFixtures.onePage()).id();
 	}
 }

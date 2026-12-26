@@ -35,6 +35,10 @@ dependencies {
 	implementation("org.springframework.boot:spring-boot-starter-validation")
 	implementation("org.springframework.boot:spring-boot-starter-webmvc")
 	implementation("org.flywaydb:flyway-database-postgresql")
+	// PDF import (#548): the pages are drawn by PDFBox; the two codecs decode JBIG2 and JPEG 2000 images in a PDF.
+	implementation("org.apache.pdfbox:pdfbox:3.0.8")
+	runtimeOnly("org.apache.pdfbox:jbig2-imageio:3.0.5")
+	runtimeOnly("com.github.jai-imageio:jai-imageio-jpeg2000:1.4.0")
 	implementation("org.postgresql:postgresql")
 	testImplementation("org.springframework.boot:spring-boot-starter-actuator-test")
 	testImplementation("org.springframework.boot:spring-boot-starter-data-jdbc-test")
@@ -56,6 +60,12 @@ dependencies {
 
 tasks.withType<Test>().configureEach {
 	useJUnitPlatform()
+	// One test starts the render process from the packaged application jar, as production does.
+	val bootJar = tasks.named<org.springframework.boot.gradle.tasks.bundling.BootJar>("bootJar")
+	dependsOn(bootJar)
+	systemProperty("teachdash.test.boot-jar", bootJar.get().archiveFile.get().asFile.absolutePath)
+	// PDFBox caches its scan of the system fonts here, not in the home directory.
+	systemProperty("pdfbox.fontcache", layout.buildDirectory.get().asFile.absolutePath)
 	maxParallelForks = (Runtime.getRuntime().availableProcessors() * 6 / 10).coerceAtLeast(2)
 	// Up to 32 cached Spring contexts live in one JVM; with the default of 512m it mostly collects garbage.
 	maxHeapSize = "1g"
