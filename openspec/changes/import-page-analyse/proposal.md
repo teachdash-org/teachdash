@@ -100,6 +100,9 @@ Owner (2026-12-26): #438 blocks nothing; the whole-page route is built as if its
     dropped as unusable; clamping stays for smaller overshoots.
 26. #443 checks that the teacher is active before the analysis and may check it again in the
     callback; the analyser does not. It is a precondition of R13.
+27. The approved test of R12-S3 gets an added assertion on the number of callback runs after a
+    stop at a block call (2 in each of the three analyses), because no test failed when the
+    callback ran after a stop code. Nothing is weakened; the scenario text stays as it is.
 
 Where the clarifications differ from the text of #549 (they win):
 
