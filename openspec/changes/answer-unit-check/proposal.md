@@ -73,7 +73,7 @@ Issue #1289 (owner, 2026-12-26): an answer in a gap is to be checked when the fi
 
 ### Open pull requests (2026-12-26)
 
-None changes the same requirement. #1295 (parts-hidden, V54) and #1299 (`item-gap-fill` R3) were merged during the spec phase; `main` is merged into the branch, the copied text of `item-voice-recording` R2-S11 follows it and the migration is V55. #1301 changes `live-lesson` R2, R4, R6, R8, R11, R12. #1302 is web only. The migration number is compared with `main` again right before the merge. One PR.
+None of the open ones changes the same requirement. #1295 (parts-hidden, V54) and #1299 (`item-gap-fill` R3) were merged during the spec phase; `main` is merged into the branch, the copied text of `item-voice-recording` R2-S11 follows #1295, `item-gap-fill` R3 of #1299 is followed (MODIFIED here: S3 to S7) and the migration is V55. #1301 changes `live-lesson` R2, R4, R6, R8, R11, R12. #1302 is web only. The migration number is compared with `main` again right before the merge. One PR.
 
 ## Research
 
@@ -91,6 +91,7 @@ None.
 
 - `answers`: R31 and R32 added; R1, R2, R4, R5, R8, R9, R17, R18, R19, R20, R21, R24 changed (R19 and R24 also renamed).
 - `items`: R12, the limit is per unit.
+- `item-gap-fill`: R3-S3 to S7 submitted several answers to one item; each submit is now a first answer. No requirement text or result changes.
 - `homework`: R4, R7, counts of complete answers and the new entry properties.
 - `groups`: R7, counts of complete answers.
 - `live-lesson`: R5, R14, R15, events only for a submit that writes.
