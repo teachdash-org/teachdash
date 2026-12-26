@@ -65,10 +65,10 @@ public class PartRepository {
 				.single();
 	}
 
-	public int insertAtEnd(UUID id, UUID teacherId, UUID lessonId, String title, Instant now) {
+	public int insertAtEnd(UUID id, UUID teacherId, UUID lessonId, String title, boolean hidden, Instant now) {
 		return jdbc.sql("""
 				insert into parts (id, teacher_id, lesson_id, title, position, hidden, created_at, updated_at)
-				select :id, :teacherId, :lessonId, :title, coalesce(max(position), 0) + 1, false, :createdAt, :updatedAt
+				select :id, :teacherId, :lessonId, :title, coalesce(max(position), 0) + 1, :hidden, :createdAt, :updatedAt
 				from parts
 				where lesson_id = :lessonId
 				returning position
@@ -77,6 +77,7 @@ public class PartRepository {
 				.param("teacherId", teacherId)
 				.param("lessonId", lessonId)
 				.param("title", title)
+				.param("hidden", hidden)
 				.param("createdAt", Timestamp.from(now))
 				.param("updatedAt", Timestamp.from(now))
 				.query(Integer.class)
@@ -222,8 +223,8 @@ public class PartRepository {
 	public int copyForLesson(UUID sourceLessonId, UUID sourceTeacherId, UUID newLessonId, UUID targetTeacherId,
 			Instant now) {
 		return jdbc.sql("""
-				insert into parts (id, teacher_id, lesson_id, title, position, created_at, updated_at)
-				select gen_random_uuid(), :targetTeacherId, :newLessonId, title, position, :now, :now
+				insert into parts (id, teacher_id, lesson_id, title, position, hidden, created_at, updated_at)
+				select gen_random_uuid(), :targetTeacherId, :newLessonId, title, position, hidden, :now, :now
 				from parts
 				where lesson_id = :sourceLessonId and teacher_id = :sourceTeacherId
 				""")

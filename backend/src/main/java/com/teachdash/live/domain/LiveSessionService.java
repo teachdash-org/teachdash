@@ -165,6 +165,9 @@ public class LiveSessionService {
 				throw ApiException.conflict("ITEM_TEACHER_ONLY");
 			}
 		}
+		else if (partId != null && sessions.isPartHidden(partId)) {
+			throw ApiException.conflict("PART_HIDDEN");
+		}
 		Instant now = clock.instant();
 		SessionRow locked = sessions.lockByIdAndTeacher(sessionId, teacherId).orElseThrow(ApiException::notFound);
 		requireRunning(locked, now);

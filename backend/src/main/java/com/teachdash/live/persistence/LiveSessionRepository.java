@@ -197,7 +197,15 @@ public class LiveSessionRepository {
 				.isPresent();
 	}
 
-	/** The part and the teacher-only flag of an item. */
+	/** Read after {@link #lockLesson}: a hide holds the lesson FOR UPDATE, so the flag cannot change underneath. */
+	public boolean isPartHidden(UUID partId) {
+		return jdbc.sql("select exists (select 1 from parts where id = :partId and hidden)")
+				.param("partId", partId)
+				.query(Boolean.class)
+				.single();
+	}
+
+	/** The part and the teacher-only flag of an item; the flag is true also for an item of a hidden part. */
 	public record ItemPart(
 			UUID partId,
 			boolean teacherOnly) {
@@ -209,7 +217,7 @@ public class LiveSessionRepository {
 	 */
 	public Optional<ItemPart> lockItemPartInLesson(UUID itemId, UUID lessonId, UUID teacherId) {
 		return jdbc.sql("""
-				select p.id, i.teacher_only
+				select p.id, i.teacher_only or p.hidden as teacher_only
 				from items i
 				join parts p on p.id = i.part_id
 				where i.id = :itemId and p.lesson_id = :lessonId and p.teacher_id = :teacherId
@@ -332,7 +340,7 @@ public class LiveSessionRepository {
 	/** The ids of the items of the lesson that its students see now. */
 	public List<UUID> findItemIdsOfLesson(UUID lessonId) {
 		return jdbc.sql(
-				"select i.id from items i join parts p on p.id = i.part_id where p.lesson_id = :lessonId and not i.teacher_only")
+				"select i.id from items i join parts p on p.id = i.part_id where p.lesson_id = :lessonId and not i.teacher_only and not p.hidden")
 				.param("lessonId", lessonId)
 				.query(UUID.class)
 				.list();

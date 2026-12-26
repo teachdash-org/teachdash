@@ -58,14 +58,24 @@ public class PartService {
 
 	@Transactional
 	public Part create(UUID teacherId, UUID courseId, UUID lessonId, String title) {
+		return append(teacherId, courseId, lessonId, title, false);
+	}
+
+	/** A part that students do not see until the teacher shows it. */
+	@Transactional
+	public Part createHidden(UUID teacherId, UUID courseId, UUID lessonId, String title) {
+		return append(teacherId, courseId, lessonId, title, true);
+	}
+
+	private Part append(UUID teacherId, UUID courseId, UUID lessonId, String title, boolean hidden) {
 		lockForWrite(teacherId, courseId, lessonId);
 		if (parts.countInLesson(lessonId) >= maxPerLesson) {
 			throw new ApiException(HttpStatus.CONFLICT, "PART_LIMIT_REACHED");
 		}
 		Instant now = clock.instant().truncatedTo(ChronoUnit.MILLIS);
 		UUID id = UUID.randomUUID();
-		int position = parts.insertAtEnd(id, teacherId, lessonId, title, now);
-		return new Part(id, teacherId, title, position, false, now, now);
+		int position = parts.insertAtEnd(id, teacherId, lessonId, title, hidden, now);
+		return new Part(id, teacherId, title, position, hidden, now, now);
 	}
 
 	/** Whether {@link #create} takes one more part, for a caller that must not meet its refusal. */
