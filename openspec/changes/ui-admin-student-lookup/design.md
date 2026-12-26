@@ -188,9 +188,9 @@ Reused: `adminTeachers.create.email`, `students.columns.timeZone` and
 - New: `ui/DetailList` (no outer margin); `ui/Stack`, a column with `--space-block` between blocks,
   which spaces it and replaces the unused `ListArea` of `ui/List.tsx` (deleted); a `first` variant
   of `Section` (its bottom margin is in "Layout"); an opt-in compact variant of `ErrorWithRetry`
-  (`--space-group` between banner and button); in the shared `StatusMessage` the text, not the icon,
-  gives the baseline, so it stands on the baseline of the "Teacher" label,
-  used only in the Teacher row.
+  (`--space-group` between banner and button), used only in the Teacher row.
+- Changed: in the shared `StatusMessage` the text, not the icon, gives the baseline, so the error
+  stands on the baseline of the "Teacher" label; no other banner moves.
 - Reused: `Section`, `TextInput` (`adornment` for the button), `Button`, `useFieldErrors`,
   `StatusBadge`, `TimeZoneCell`, `Text`, `TextLink`, `ErrorWithRetry` (secondary),
   `StatusMessage`, `LiveStatus`, `IssuedLink`, `MailedLinkNotice`, `NoticeSlot`.
