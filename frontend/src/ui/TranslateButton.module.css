@@ -23,6 +23,11 @@
   user-select: none;
 }
 
+/* Docked below 64rem, a wrapped hint keeps the button at the inline end. */
+.float[data-side='docked'] {
+  justify-content: flex-end;
+}
+
 /* Not placed yet, or its words are scrolled out of the window. Still focusable. */
 .float:not([data-side]):not(:focus-within) {
   opacity: 0;
