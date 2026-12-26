@@ -1,0 +1,7 @@
+.notice {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  gap: var(--space-block);
+  padding-block-start: var(--space-group);
+}

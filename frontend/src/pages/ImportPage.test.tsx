@@ -347,7 +347,7 @@ describe('a ready import', () => {
     expect(document.activeElement).toBe(next())
   })
 
-  test('[web-import/R3-S13] the order is the way back, the thumbnails, the pager, the image area', async () => {
+  test('[web-import/R3-S13] the order is the way back, the thumbnails, the pager, the mode button, the image area', async () => {
     setWide(true)
     backend(() => json(detail()))
     open('/teacher/imports/i1?n=2')
@@ -367,6 +367,7 @@ describe('a ready import', () => {
       thumbnailName(3),
       en.adminTeachers.pager.previous,
       en.adminTeachers.pager.next,
+      en.imports.region.start,
       pageName(2),
     ])
     expect(area().tabIndex).toBe(0)
