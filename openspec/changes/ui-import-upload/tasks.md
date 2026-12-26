@@ -34,7 +34,7 @@ One pass: tests and code together (`openspec/config.yaml`); no test review gate.
 
 ## 6. Checks of the whole change
 
-- [ ] 6.1 `scripts/full-build` is green, with the scenario coverage check
+- [x] 6.1 `scripts/full-build` is green, with the scenario coverage check
 - [ ] 6.2 Final shots and crops of the shot list in `design.md`, the "before" lesson head from `main`, with drawn pages only
 - [ ] 6.3 PR blocks: "Live check" with the live-check items of `design.md`; "Decisions to check" with the exact `design-code.md` text of `design.md` (the file is not edited), the departures from the issue under "Engineer must look" (the separate viewer route, no used amount in the 409 itself, fit to width with no toggle, the stale CSP reason, the failure reason only in the viewer) and the changed existing tests
 
