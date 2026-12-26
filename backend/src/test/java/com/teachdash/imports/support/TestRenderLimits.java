@@ -17,6 +17,12 @@ public final class TestRenderLimits {
 				Duration.ofMinutes(30));
 	}
 
+	public static RenderLimits pages(int maxPages) {
+		RenderLimits d = defaults();
+		return new RenderLimits(maxPages, d.dpi(), d.maxSide(), d.maxPixels(), d.maxHeap(), d.pageTimeout(),
+				d.runTimeout());
+	}
+
 	public static RenderLimits sizes(int dpi, int maxSide, long maxPixels) {
 		RenderLimits d = defaults();
 		return new RenderLimits(d.maxPages(), dpi, maxSide, maxPixels, d.maxHeap(), d.pageTimeout(), d.runTimeout());

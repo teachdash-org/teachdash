@@ -20,7 +20,7 @@ compile: the three dependencies and the boot jar property (list them in the stub
   `render.repair.enabled=false` to the test profile; verify each fails at its THEN
 - [x] 1.5 Renderer with the real child: `R4-S4`, `S5`, `S6`, `S7`, `S9`, `S13`, `R5-S22`; verify
   each fails at its THEN
-- [ ] 1.6 Job runs: `R4-S3`, `S8`, `S10`, `S11`, `S12`, `R5-S1` to `S6`, `S8`, `S9`, `S19`,
+- [x] 1.6 Job runs: `R4-S3`, `S8`, `S10`, `S11`, `S12`, `R5-S1` to `S6`, `S8`, `S9`, `S19`,
   `S21`; verify each fails at its THEN
 - [ ] 1.7 Races and cleanup: `R5-S7`, `S10` to `S17`, `S20`, `S23`; verify each fails at its THEN
 

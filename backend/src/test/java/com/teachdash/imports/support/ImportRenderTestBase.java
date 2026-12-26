@@ -14,12 +14,14 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.locks.LockSupport;
+import java.util.function.BooleanSupplier;
 import java.util.stream.Stream;
 
 import javax.sql.DataSource;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.function.Executable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.config.AutowireCapableBeanFactory;
@@ -29,15 +31,22 @@ import org.springframework.test.context.TestPropertySource;
 import com.teachdash.answers.support.HeldLock;
 import com.teachdash.imports.domain.render.ChildProcessPdfRenderer;
 import com.teachdash.jobs.domain.JobWorker;
+import com.teachdash.support.FakeLlmClient;
 
 /**
  * The one context of the render job and race tests: the scripted renderer, the switchable import storage (which can
  * hold a read or fail a delete), the movable clock, and room for real pages (larger limits than the test profile).
  * Jobs run only when a test calls a worker.
  */
-@Import(ScriptedRendererConfig.class)
+@Import({ ScriptedRendererConfig.class, FakeLlmClient.class })
 @TestPropertySource(properties = {
-		"teachdash.import.max-pixels=40000000",
+		// the render limits differ from their defaults, so a test sees that the job hands on the configured ones
+		"teachdash.import.max-pixels=39000000",
+		"teachdash.import.max-pdf-pages=39",
+		"teachdash.import.max-render-side=2400",
+		"teachdash.import.render.max-heap=700MB",
+		"teachdash.import.render.page-timeout=110s",
+		"teachdash.import.render.run-timeout=29m",
 		"teachdash.import.pdf-max-bytes=200000",
 		"teachdash.import.quota-bytes=10000000",
 		"teachdash.import.max-imports=100",
@@ -137,6 +146,34 @@ public abstract class ImportRenderTestBase extends ImportCleanupTestBase {
 		}
 		catch (InterruptedException | TimeoutException e) {
 			throw new AssertionError("A background run did not end within " + RUN_LIMIT, e);
+		}
+	}
+
+	/**
+	 * Waits until the script of the run is held, or the run ended without it. The result fails in the second case, so
+	 * a test goes on to its THEN and shows there what is missing.
+	 */
+	protected static Executable held(ScriptedPdfRenderer.Hold hold, Future<?> run) {
+		try {
+			hold.awaitReached(run);
+			return () -> {
+			};
+		}
+		catch (AssertionError e) {
+			return () -> {
+				throw e;
+			};
+		}
+	}
+
+	/** Waits until the work ended or the condition holds, whichever comes first. */
+	protected static void awaitDoneOr(Future<?> work, BooleanSupplier condition) {
+		long deadline = System.nanoTime() + RUN_LIMIT.toNanos();
+		while (!work.isDone() && !condition.getAsBoolean()) {
+			if (System.nanoTime() > deadline) {
+				throw new AssertionError("The work neither ended nor reached the condition within " + RUN_LIMIT);
+			}
+			LockSupport.parkNanos(Duration.ofMillis(10).toNanos());
 		}
 	}
 
