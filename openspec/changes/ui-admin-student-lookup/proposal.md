@@ -25,6 +25,10 @@ delegation. There is no stop-list item.
   the main agent on the engineer's delegation). The assertion becomes "the list table's top is at
   the top of the viewport", which is the THEN of R6-S17; it is not weakened. Undo: revert with the
   section.
+- **D21. The full build is red on the machine of this run** (decided by the main agent on the
+  engineer's delegation). It has no JDK, so the backend half of `scripts/full-build` cannot start;
+  Vitest, the checks and the coverage are green. The change has no backend file, and the backend
+  jobs of the PR's CI stand in for it. Task 4.3 stays unticked.
 
 ### Routine
 
@@ -84,6 +88,10 @@ delegation. There is no stop-list item.
   delegation). An opt-in compact variant of `ErrorWithRetry`, used only there, puts
   `--space-group` between the banner and "Try again"; the banner text stands on the baseline of the
   "Teacher" label through one line in the shared `StatusMessage`, which moves no other banner.
+- **D22. Two code gate findings outside this change** (decided by the main agent on the engineer's
+  delegation) are comments on #931, no new issue: the list's search label does not say that it
+  searches teachers, and "Try again" in a mailed-link notice looks enabled while another link
+  request runs.
 - **Critique round 1** (`frontend-spec-critic` 1, F1-F13, no questions): all fixed in the spec
   with the critic's fixes. Among them, a 409 on the button also removes the student's own box or
   notice, and `e2e/skeleton.spec.ts` asks for the level 1 heading.
