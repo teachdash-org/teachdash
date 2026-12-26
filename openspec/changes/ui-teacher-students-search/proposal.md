@@ -95,6 +95,12 @@ agent. No tests gate (frontend change).
 - Changed existing tests are a run decision to log, unless they check less than the scenario: then
   stop and return `QUESTION`.
 
+- Focus, when a reload drops a pinned row that holds it, goes to "Add student" (R11-S24).
+- The count after a 404 removal is treated as after a 204: the row is gone either way (K6, R11-S27).
+- The rail's Students link ends the pin and the messages too, as any change of `q` or `page` does
+  (K4, R11-S25).
+- The `ru` form of D1 is «Ничего не найдено.».
+
 ### Decided by the orchestrator in the unattended run, under the same delegation
 
 - **K1** Deltas, all in `web-teacher-students`: ADDED R11; MODIFIED R1 (its text says "the

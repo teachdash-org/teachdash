@@ -147,11 +147,12 @@
 - **GIVEN** in one run a single add, its link box or notice shown, whose lookup fails with a server error, a 404 or a malformed body; in a second run a bulk add of two students missing from the page, one of whose lookups fails
 - **WHEN** the list and the lookups answer
 - **THEN** the list is shown without delay and with no alert, the failed student has no row, their box or notice stands above the list, and in the second run the other student is pinned
+- **AND** when a repeated lookup fails and the pinned row that goes held the focus, focus is on "Add student", not on `<body>`
 - **AND** in a run where a lookup answers 401 the session-ended flow follows (web-auth R6)
 
 #### Scenario: web-teacher-students/R11-S25 A search or a page change ends the pin
 - **GIVEN** a pinned student, shown, and in a second run with the lookup still held
-- **WHEN** the teacher, in separate runs, searches, presses a pager button, or goes Back or Forward to another view, and the held lookup then answers
+- **WHEN** the teacher, in separate runs, searches, presses a pager button, goes Back or Forward to another view, or follows the rail's Students link from a search or a later page, and the held lookup then answers
 - **THEN** the pinned row and its "Just added" badge are not shown in the new view, also after returning to the earlier one
 - **AND** the late answer changes nothing
 
@@ -164,9 +165,9 @@
 
 #### Scenario: web-teacher-students/R11-S27 The count after a removal
 - **GIVEN** the next list answer held, and in separate runs a search whose only match is removed, and a pinned student outside the current search who is removed
-- **WHEN** `DELETE` answers 204
+- **WHEN** `DELETE` answers 204, and in further runs 404
 - **THEN** the count is the last `total` minus 1 before the reload answers, and then the reload's `total`
-- **AND** in the first run the success message and "Nothing found." are shown with focus on "Add student"
+- **AND** in the first run with 204 the success message and "Nothing found." are shown with focus on "Add student"
 
 #### Scenario: web-teacher-students/R11-S28 A search or page change drops messages, not the box
 - **GIVEN** in separate runs a row's link alert, a 404 link alert above the list and a removal message, each with the link box of a listed student or their notice where the page can show both
