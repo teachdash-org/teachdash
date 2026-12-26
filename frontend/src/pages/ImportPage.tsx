@@ -126,7 +126,7 @@ function Viewer({ id }: { id: string }) {
       setAttempt((count) => count + 1)
       setFocusAfter({ to: focus })
     } else if (result === 'gone') {
-      // Safari does not focus a clicked button, so the read may have seen <body>.
+      // Focus may have gone to <body> while the read ran.
       setFocusAfter({ to: 'heading' })
     }
   }

@@ -564,7 +564,7 @@ describe('the states of the viewer', () => {
     await waitForFocus(heading())
   })
 
-  test('[web-import/R3-S7] a 404 on a retry gives the h1 focus also when the press left it on <body>', async () => {
+  test('[web-import/R3-S7] a 404 on a retry gives the h1 focus also when focus went to <body> while the read ran', async () => {
     let answer: () => Answer = () => problem(500)
     backend(() => answer())
     open()
@@ -573,7 +573,7 @@ describe('the states of the viewer', () => {
     const again = held()
     answer = () => again.promise
     fireEvent.click(retryButton())
-    // As in Safari, which does not focus a clicked button.
+    // Focus may have gone to <body> while the read ran.
     retryButton().blur()
     expect(document.activeElement).toBe(document.body)
     await act(async () => again.resolve(problem(404, 'NOT_FOUND')))
@@ -943,14 +943,14 @@ describe('an image that does not load', () => {
     expect(screen.queryByRole('button', { name: en.ui.tryAgain })).toBeNull()
   })
 
-  test('[web-import/R3-S12] a 404 on the retry gives the h1 focus also when the press left it on <body>', async () => {
+  test('[web-import/R3-S12] a 404 on the retry gives the h1 focus also when focus went to <body> while the read ran', async () => {
     let answer: () => Answer = () => json(detail())
     await failImage(() => answer())
 
     const again = held()
     answer = () => again.promise
     fireEvent.click(retryButton())
-    // As in Safari, which does not focus a clicked button.
+    // Focus may have gone to <body> while the read ran.
     retryButton().blur()
     expect(document.activeElement).toBe(document.body)
     await act(async () => again.resolve(problem(404, 'NOT_FOUND')))
