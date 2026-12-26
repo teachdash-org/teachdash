@@ -4,7 +4,7 @@ Frontend only: no "Failing tests" section and no test review, and one slice, so 
 
 ## 1. The checkbox in the gap-fill editor
 
-- [ ] 1.1 `items/gapFill/Editor.tsx`: the payload type, the value rule, and the checkbox with its hint after the text area (design.md "Decisions", "UI design"), the new `Editor.module.css`, and the two keys in `en.json` and `ru.json` next to the gap-fill block. Tests in `items/gapFill/Editor.test.tsx`: web-content-items/R30-S1, R30-S2, R30-S4, R30-S5, R30-S6, R30-S7, R30-S10, R30-S11 and R31-S1; in `items/gapFill/View.test.tsx`: R30-S9. Verify: these two Vitest files pass.
+- [ ] 1.1 `items/gapFill/Editor.tsx`: the payload type, the value rule, and the checkbox with its hint after the text area (design.md "Decisions", "UI design"), the new `Editor.module.css`, and the two keys in `en.json` and `ru.json` next to the gap-fill block. Tests in `items/gapFill/Editor.test.tsx`: web-content-items/R30-S1, R30-S2, R30-S4, R30-S5, R30-S6, R30-S7, R30-S10, R30-S11, R30-S12 and R31-S1; in `items/gapFill/View.test.tsx`: R30-S9. Verify: these two Vitest files pass.
 - [ ] 1.2 `pages/ImportRegionDraft.test.tsx`: web-content-items/R30-S8. Verify: the file passes.
 - [ ] 1.3 Change the existing test web-content-items/R11-S5 in `items/gapFill/View.test.tsx`: the expected order gains `'checkbox'` after `'text'`, no assertion is dropped (D9); a fresh `reviewer` checks the test diff. Verify: the file passes.
 - [ ] 1.4 `frontend/e2e/itemGapFill.spec.ts`: web-content-items/R30-S3 against the real backend and R31-S2, R31-S3, R31-S4. Written, not run. Verify: `scripts/frontend-files check` passes on the file.

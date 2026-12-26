@@ -2,7 +2,7 @@
 
 ## Clarifications
 
-Unattended run. The sources are `.agents/reports/ui-item-gap-fill-punctuation/clarify.md` (G1 to G6, D1 to D11) and `frontend-researcher-1.md`.
+Unattended run. The sources are `.agents/reports/ui-item-gap-fill-punctuation/clarify.md` (G1 to G6, D1 to D14) and `frontend-researcher-1.md`.
 
 ### Given by the issue (#1074) and the main agent
 
@@ -26,6 +26,9 @@ Unattended run. The sources are `.agents/reports/ui-item-gap-fill-punctuation/cl
 - **D9 Existing test** (decided by the main agent on the engineer's delegation). `frontend/src/items/gapFill/View.test.tsx` R11-S5 gains `'checkbox'` in the expected order; no assertion is dropped. **Engineer must look:** a changed existing test. A fresh `reviewer` checks the test diff in the code phase.
 - **D10 Import region draft** (decided by the main agent on the engineer's delegation). R30 covers the import region draft too (the same Editor).
 - **D11 The rest** (decided by the main agent on the engineer's delegation). It follows the research: no message of its own for a 400 at `payload.ignorePunctuation` (the banner of R7-S13), no marker in the preview, no new token, radius, shadow or dependency.
+- **D12 States without a shot** (decided by the main agent on the engineer's delegation). "While saving" and "Gone item" get a `no shot: <reason>` line each: the checkbox has no look of its own in those states.
+- **D13 What a toggle emits** (decided by the main agent on the engineer's delegation). Following from D6: the payload's own segments, not a new parse, so stored edge spaces stay and toggling back returns to "Saved" (R30-S5).
+- **D14 Spec-critic round 1** (decided by the main agent on the engineer's delegation). F1 to F7 accepted as written: U+00A0 after every one-letter word of the `ru` hint (F1); the component test compares with plain spaces and `copyRules.test.ts` (web-client R15) covers the raw `ru.json` (F2); R30 states both exceptions to R9, which is not modified: what a toggle emits, and the checkbox between the text field and the footer (F3); only the hint must wrap at 360 CSS px (F4); the `en` hint says "signs and separators in numbers", the `ru` hint keeps «знаки» (F5); a toggle around a Save is R30-S12 (F6); each live-check item has its route, account and state (F7).
 
 ## Research
 

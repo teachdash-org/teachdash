@@ -4,13 +4,13 @@
 
 ### Requirement: R30 The teacher sets a gap-fill item to ignore punctuation
 
-Besides R9's text area, the gap-fill `Editor` SHALL show a checkbox "Ignore punctuation" with a hint, below the text area with its hint and error list and above the footer, in a saved item, a new draft and an import region draft. It is ticked when `ignorePunctuation` is `true`. A text edit SHALL keep the property as the payload has it. A tick emits `true`; an untick emits the last value other than `true` the editor saw, else no property. The preview does not change.
+Besides R9's text area, the gap-fill `Editor` SHALL show a checkbox "Ignore punctuation" with a hint, in a saved item, a new draft and an import region draft, ticked when `ignorePunctuation` is `true`. As exceptions to R9 and R9-S4, it stands between the text field and the footer, and a toggle emits the payload's own segments. A text edit SHALL keep the property as the payload has it. A tick emits `true`; an untick the last other value seen, else no property. The preview does not change.
 
 #### Scenario: web-content-items/R30-S1 The checkbox stands between the text area and the footer
 - **GIVEN** a saved gap-fill item whose payload is the segments text "I have a ", gap "kitty", text "." and no `ignorePunctuation`, UI language `en`, from 64rem and in a second run below 64rem, in a third run with `ignorePunctuation` `false`, in a fourth `null`, in a fifth `true` (a component test)
 - **WHEN** the editor is shown
 - **THEN** after the text area and its hint, and before the footer with "Save", a native checkbox named "Ignore punctuation" is shown (no `role="switch"`), unticked in the first four runs and ticked in the fifth, enabled
-- **AND** directly under it the hint reads "Commas, quotes, dashes and other punctuation marks in answers do not count. Hyphens and apostrophes inside a word, and signs in numbers such as -5 or 0.5, still count.", the checkbox is described by it (`aria-describedby`), and neither carries a content `lang`
+- **AND** directly under it the hint reads "Commas, quotes, dashes and other punctuation marks in answers do not count. Hyphens and apostrophes inside a word, and signs and separators in numbers such as -5 or 0.5, still count.", the checkbox is described by it (`aria-describedby`), and neither carries a content `lang`
 - **AND** the next control after the text area in the tab order is the checkbox, and after it "Save"
 - **AND** in a further run with markup errors listed after a Save (R10-S1), the list stays directly under the text area's hint, the checkbox stands below the list and is not marked invalid
 
@@ -81,6 +81,12 @@ Besides R9's text area, the gap-fill `Editor` SHALL show a checkbox "Ignore punc
 - **THEN** the footer banner "Some of the entered values are not valid." is shown (R7-S13), and neither the text area nor the checkbox is marked or gets a message of its own
 - **AND** the box stays ticked
 
+#### Scenario: web-content-items/R30-S12 A toggle around a Save
+- **GIVEN** the item of the first run of R30-S1 with the version 3, no title and the `PATCH` held, and in a second run the same item with its `PATCH` requests answered at once (a component test)
+- **WHEN** in the first run the teacher ticks the box, presses "Save", unticks it while the request is held, the request is answered 200 with `ignorePunctuation` `true` and the version 4, and the teacher presses "Save" again; in the second run the teacher ticks the box, saves (200 with `true`, version 4), unticks it and saves again (200 without the property, version 5)
+- **THEN** in the first run, after the answer the box is unticked, the note reads "Unsaved changes" and "Discard" is enabled, and the second `PATCH` sends the version 4 and a payload with no `ignorePunctuation` key
+- **AND** in the second run the untick after the saved tick reads "Unsaved changes", the second `PATCH` payload has no `ignorePunctuation` key, and after its answer the note reads "Saved"
+
 ### Requirement: R31 The punctuation checkbox in Russian, on phones and by keyboard
 
 The checkbox of R30 SHALL have its label and hint in `ru`, wrap them at 360 CSS px without a horizontal scroll, be one hit target of label and box, and be usable by keyboard with a visible focus that the sticky footer does not cover.
@@ -88,12 +94,12 @@ The checkbox of R30 SHALL have its label and hint in `ru`, wrap them at 360 CSS 
 #### Scenario: web-content-items/R31-S1 The Russian label and hint
 - **GIVEN** a Russian course, the UI language `ru` and a saved gap-fill item with the text «У меня есть [котёнок/кот].» (a component test)
 - **WHEN** the editor is shown
-- **THEN** the checkbox is named «Не учитывать знаки препинания» and described by «Запятые, кавычки, тире и другие знаки препинания в ответах не учитываются. Дефис и апостроф внутри слова и знаки в числах, например -5 или 0,5, учитываются.», with U+00A0 after the first «в», after «и» in «и знаки» and after the «в» of «в числах»
+- **THEN** the checkbox is named «Не учитывать знаки препинания» and described by «Запятые, кавычки, тире и другие знаки препинания в ответах не учитываются. Дефис и апостроф внутри слова и знаки в числах, например -5 или 0,5, учитываются.», the rendered text compared with plain spaces
 
-#### Scenario: web-content-items/R31-S2 Label and hint wrap at 360 CSS px
+#### Scenario: web-content-items/R31-S2 Label and hint fit at 360 CSS px
 - **GIVEN** a saved gap-fill item at 360 CSS px, UI language `en`, and in a second run `ru` (a browser test)
 - **WHEN** the teacher scrolls the editor to the checkbox
-- **THEN** the label wraps beside the box and the hint under it, neither clipped, the page has no horizontal scroll, and neither is covered by the sticky footer or the tab bar
+- **THEN** the label stands beside the box, wrapping only if it must, and the hint wraps under it, neither clipped, the page has no horizontal scroll, and neither is covered by the sticky footer or the tab bar
 
 #### Scenario: web-content-items/R31-S3 Keyboard use of the checkbox
 - **GIVEN** a saved gap-fill item at 1280 CSS px and at 360 CSS px, with focus in the text area (a browser test)

@@ -17,7 +17,7 @@ See proposal.md "Why". `items/gapFill/Editor.tsx` holds the markup text itself a
 `GapFillPayload` gains `ignorePunctuation?: boolean | null`. The box is `checked` when `payload.ignorePunctuation === true`.
 
 - A text edit emits the parsed segments and the property exactly as the payload has it: no key when it has none, else `null`, `false` or `true`.
-- A toggle emits the payload's own segments (not a new parse of the text), so stored edge spaces stay (R9-S9) and the typed text is not rewritten.
+- A toggle emits the payload's own segments (not a new parse of the text), so stored edge spaces stay (R9-S9) and the typed text is not rewritten (D13; R30 states it as an exception to R9).
 - A tick emits `true`. An untick emits the last value other than `true` that the editor saw (`null` or `false`), and omits the key when it saw none (never `ignorePunctuation: undefined`).
 
 The last non-true form is kept in a ref: its start value comes from the mount payload, the existing effect that records `latest` updates it when the payload's value is not `true`, and only the checkbox's `onChange` reads it. A ref is not read during render, as the lint rules of the repo require.
@@ -49,10 +49,12 @@ No Flyway migration, no new dependency.
 
 | File | Scenarios |
 |---|---|
-| `items/gapFill/Editor.test.tsx` | R30-S1, S2, S4, S5, S6, S7, S10, S11; R31-S1 |
+| `items/gapFill/Editor.test.tsx` | R30-S1, S2, S4, S5, S6, S7, S10, S11, S12; R31-S1 |
 | `items/gapFill/View.test.tsx` | R30-S9; R11-S5 (the existing test gains `'checkbox'` after `'text'`, D9) |
 | `pages/ImportRegionDraft.test.tsx` | R30-S8 |
 | `frontend/e2e/itemGapFill.spec.ts` | R30-S3; R31-S2, S3, S4 |
+
+A component test reads the Russian text with plain spaces: the Vitest plugin `plainRussianSpaces` replaces U+00A0 after a one-letter word. The raw `ru.json` is checked for U+00A0 by the existing `i18n/copyRules.test.ts` (web-client R15).
 
 ## Risks / Trade-offs
 
@@ -83,7 +85,7 @@ The same at both widths: head, Title, "Text with gaps" with its hint and error l
 | Key | en | ru |
 |---|---|---|
 | `items.gapFill.ignorePunctuation` | Ignore punctuation | Не учитывать знаки препинания |
-| `items.gapFill.ignorePunctuationHint` | Commas, quotes, dashes and other punctuation marks in answers do not count. Hyphens and apostrophes inside a word, and signs in numbers such as -5 or 0.5, still count. | Запятые, кавычки, тире и другие знаки препинания в\u00a0ответах не учитываются. Дефис и апостроф внутри слова и\u00a0знаки в\u00a0числах, например -5 или 0,5, учитываются. |
+| `items.gapFill.ignorePunctuationHint` | Commas, quotes, dashes and other punctuation marks in answers do not count. Hyphens and apostrophes inside a word, and signs and separators in numbers such as -5 or 0.5, still count. | Запятые, кавычки, тире и\u00a0другие знаки препинания в\u00a0ответах не учитываются. Дефис и\u00a0апостроф внутри слова и\u00a0знаки в\u00a0числах, например -5 или 0,5, учитываются. |
 
 `\u00a0` is a non-breaking space in the bundle.
 
@@ -124,15 +126,15 @@ A11y: name "Ignore punctuation" / «Не учитывать знаки преп�
 
 ### Live-check items
 
-All as a teacher, on `/teacher/courses/<course>/lessons/<lesson>?item=<gap-fill item>` unless said.
+"Editor route" below is `/teacher/courses/<course>/lessons/<lesson>?item=<gap-fill item>`, opened by the teacher who owns the course.
 
-- 360 px, `en` and `ru` (UI language in the Profile menu): label and hint wrap beside the box, nothing under the footer or tab bar, no side scroll. Not a shot: phone and locales are not shot.
-- 1280 px, `ru`: label and hint text. Not a shot: locale.
-- Keyboard: Tab order above, Space toggles, focus visible and clear of the sticky footer, at 1280 and 360. Not a shot: interaction.
-- Tick, "Save", reload; then edit the text and "Save": the box stays ticked. Untick and tick: "Saved". Not a shot: real backend behaviour.
-- A wide window with the pane at 50rem or more (two columns): the block stays in the form column. Not a shot: other width.
-- Import region draft of the type gap fill (`/teacher/...` import page): the checkbox is there and the created item keeps it. Not a shot: needs an import job.
-- As a student on the same lesson: nothing new to see; an answer without commas is correct on the ticked item. Not a shot: no UI change.
+- Editor route, saved unticked item, 360 px, `en` and `ru` (UI language in the Profile menu): the label stands beside the box and wraps only if it must, the hint wraps, nothing is under the footer or tab bar, no side scroll. Not a shot: phone and locales are not shot.
+- Editor route, saved unticked item, 1280 px, `ru`: label and hint text. Not a shot: locale.
+- Editor route, saved unticked item, 1280 and 360 px: the Tab order above, Space toggles, focus visible and clear of the sticky footer. Not a shot: interaction.
+- Editor route, saved unticked item: tick, "Save", reload; then edit the text and "Save": the box stays ticked. Untick and tick: "Saved". Not a shot: real backend behaviour.
+- Editor route, saved item, a wide window with the pane at 50rem or more (two columns): the block stays in the form column. Not a shot: other width.
+- `/teacher/imports/<importId>`, the teacher who owns the import, a region drafted as gap fill: the checkbox is there and the created item keeps it. Not a shot: needs an import job.
+- `/student/courses/<course>/lessons/<lesson>`, a student assigned to the course with the lesson opened for them, the item saved ticked: nothing new to see; an answer without commas is correct. Not a shot: no UI change.
 
 ### Design rules in play
 
@@ -185,6 +187,8 @@ All 1280x800, `en`, teacher, the form column scrolled so the checkbox is in view
 4. Crop: a new draft, unticked, "Not saved yet".
 
 - Ticked and "Saved": no shot: same look as shot 2 apart from the note (Vitest of R30).
+- While saving: no shot: the checkbox has no look of its own, it stays enabled (R30-S2).
+- Gone item: no shot: the checkbox has no look of its own, it stays editable like the fields (R30-S2).
 - Hover: no shot: shared `Choice` style, unchanged.
 - Import region draft: no shot: same component; live-check item.
 - Preview after toggling: no shot: nothing changes; Vitest of R30.
