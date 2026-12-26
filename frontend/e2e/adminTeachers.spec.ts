@@ -470,6 +470,16 @@ for (const [code, texts] of [
 
 // ---- The pager (R6-S16 to R6-S18, R6-S24, web-client R36-S28) ----
 
+// A bottom pager press scrolls the list's top to the top of the window: the table stands there,
+// whatever is above the list on the page.
+async function expectListTopInView(page: Page) {
+  await expect
+    .poll(async () =>
+      Math.abs((await page.getByRole('table').boundingBox())?.y ?? Infinity),
+    )
+    .toBeLessThan(50)
+}
+
 // The backend has 45 teachers: the list answers by its page (20 rows a page).
 async function stub45Teachers(page: Page) {
   await page.route('**/api/admin/teachers?*', (route) => {
@@ -580,7 +590,7 @@ test('[web-admin-teachers/R6-S16] The pager keeps focus at the ends, and R6-S17 
   await page.keyboard.press('Enter')
   await expect(page.getByText('Pager Person 21')).toBeVisible()
   await expect(bottomPrevious).toBeFocused()
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeLessThan(200)
+  await expectListTopInView(page)
 })
 
 test('[web-admin-teachers/R6-S17] The bottom Previous to the first page keeps the list top in view', async ({
@@ -611,7 +621,7 @@ test('[web-admin-teachers/R6-S17] The bottom Previous to the first page keeps th
   await expect(page.getByText('Pager Person 01')).toBeVisible()
   await expect(bottomPrevious).toBeDisabled()
   await expect(bottomNext).toBeFocused()
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeLessThan(200)
+  await expectListTopInView(page)
   await expect(page.getByText('Pager Person 01')).toBeInViewport()
 })
 

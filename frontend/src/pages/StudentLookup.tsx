@@ -58,6 +58,7 @@ function TeacherValue({
       <ErrorWithRetry
         message={t('studentLookup.teacherFailed')}
         retryVariant="secondary"
+        compact
         busy={state.retrying}
         onRetry={onRetry}
       />
@@ -324,21 +325,19 @@ export function StudentLookup({
       {notFound ? <Text>{t('studentLookup.none')}</Text> : null}
       {error ? <StatusMessage tone="danger">{error}</StatusMessage> : null}
       {student ? (
-        <StudentResult
-          student={student}
-          teacher={
-            <TeacherValue
-              state={teacher}
-              onRetry={() => {
-                setTeacher({ status: 'failed', retrying: true })
-                void loadTeacher(student.id, true)
-              }}
-            />
-          }
-        />
-      ) : null}
-      {student && (student.active || linkBox || linkError) ? (
         <Stack>
+          <StudentResult
+            student={student}
+            teacher={
+              <TeacherValue
+                state={teacher}
+                onRetry={() => {
+                  setTeacher({ status: 'failed', retrying: true })
+                  void loadTeacher(student.id, true)
+                }}
+              />
+            }
+          />
           {student.active ? (
             <ButtonRow flush>
               <Button

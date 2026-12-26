@@ -15,6 +15,7 @@ import en from '../i18n/en.json'
 import ru from '../i18n/ru.json'
 import { waitForFocus } from '../test-focus'
 import buttonStyles from '../ui/Button.module.css'
+import retryStyles from '../ui/ErrorWithRetry.module.css'
 import badgeStyles from '../ui/StatusBadge.module.css'
 
 const fetchMock = vi.fn()
@@ -851,6 +852,9 @@ test('[web-admin-teachers/R10-S3] The teacher request fails', async () => {
     expect(alert.textContent).toBe(en.studentLookup.teacherFailed)
     const retry = teacherRow().getByRole('button', { name: en.ui.tryAgain })
     expect(retry.classList.contains(buttonStyles.secondary)).toBe(true)
+    expect(alert.parentElement?.classList.contains(retryStyles.compact)).toBe(
+      true,
+    )
     expect(screen.queryByText(en.studentLookup.noTeacher)).toBeNull()
     expect(details()).toHaveLength(5)
     fireEvent.click(sendButton())

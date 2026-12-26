@@ -128,10 +128,11 @@ test('[web-admin-teachers/R11-S15] An admin sends a real student a link', async 
   baseURL,
 }) => {
   // given a student of a teacher on the real stack, in response mode
+  const unique = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
   const teacher = await createTeacherWithJoinLink(
     playwright,
     baseURL,
-    'Lookup Teacher',
+    `Lookup Teacher ${unique}`,
   )
   const student = await createStudent(playwright, baseURL, teacher, {
     name: 'Lookup Student',
@@ -144,7 +145,9 @@ test('[web-admin-teachers/R11-S15] An admin sends a real student a link', async 
   await page.getByRole('button', { name: en.studentLookup.send }).click()
 
   // then
-  await expect(page.getByRole('link', { name: teacher.name })).toBeVisible()
+  await expect(
+    page.getByRole('definition').getByRole('link', { name: teacher.name }),
+  ).toBeVisible()
   await expect(
     page.getByLabel(en.issuedLink.label.replace('{{name}}', student.name)),
   ).toHaveValue(/\/set-password#token=.+/)

@@ -12,7 +12,7 @@ export function DetailList({
   details: Detail[]
 }) {
   return (
-    <div className={styles.box}>
+    <div>
       <h3 className={styles.title}>{title}</h3>
       <dl className={styles.list}>
         {details.map((detail) => (

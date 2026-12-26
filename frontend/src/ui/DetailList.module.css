@@ -1,8 +1,4 @@
 /* Below 64rem a label stands above its value; from 64rem they are two columns. */
-.box {
-  margin-block-end: var(--space-block);
-}
-
 .title {
   margin: 0 0 var(--space-inline);
   font-size: var(--text-base);
