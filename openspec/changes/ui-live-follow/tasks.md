@@ -24,7 +24,7 @@ Frontend only: no "Failing tests" section and no tests gate. Each Vitest or Play
 
 ## 4. Screenshots
 
-- [ ] 4.1 Take the final screenshots of design.md "Shot list", every one from the final code.
+- [x] 4.1 Take the final screenshots of design.md "Shot list", every one from the final code.
 
 ## 5. Verification
 
