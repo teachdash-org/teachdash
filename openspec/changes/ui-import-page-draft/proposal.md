@@ -59,6 +59,13 @@ After the first spec critic round, decided by the orchestrator on the delegation
 50. (F19) Left and Right work in the select mode as in the viewer.
 51. The open points of the first spec-writer round are accepted.
 
+After the first review round of the code, decided by the orchestrator on the delegation:
+
+52. (code F6) The GIVEN of R10-S4 says "for the shown page": an address with another `n` changes the page and so the region, as on `main`. No THEN and no test changes.
+53. (code F1) The pages of the open dialog stay as they were ticked and get fewer only for `PAGE_ALREADY_DRAFTED`; the marks behind the dialog may change earlier.
+54. (visual F1) With the lesson gone the summary of an ended draft is a neutral banner, and the texts of a stop are not shown.
+55. (visual F2) The shot list gets five crops: the busy and failed stop, and the dialog with no course, while loading and with a failed list.
+
 ### Engineer must look
 
 - One followed draft at a time in the UI, although the server allows one per lesson (item 8), and a stopped draft's running page blocks a new start (item 22).

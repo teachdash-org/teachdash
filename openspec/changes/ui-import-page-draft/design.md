@@ -79,7 +79,7 @@ An effect of the viewer consumes the parameter once the import answer is there: 
 
 A course, lesson or part of the address that is not there falls under the rules of R5-S4 and R6. Nothing restarts the mode after "Done", since the parameter is gone. The address now keeps the drafted course and lesson, so "Back to imports" and "Back to the lesson" lead there.
 
-The region mode already open with unsaved work: the panel, and so the link, is not rendered in the mode (image form included) or with an open draft, so the link cannot be pressed over unsaved work. `select=1` that arrives by Back or Forward while the mode is open is only removed; course, lesson, part, region and draft stay, and `useRegionLeave` is not touched.
+The region mode already open with unsaved work: the panel, and so the link, is not rendered in the mode (image form included) or with an open draft, so the link cannot be pressed over unsaved work. `select=1` that arrives by Back or Forward while the mode is open is only removed; course, lesson, part, region and draft stay, and `useRegionLeave` is not touched. An address with another `n` changes the page, and with it the region, as any address change did before; the link itself leaves no history entry with `select=1`.
 
 ### The held picture and the image items
 
@@ -110,7 +110,7 @@ In the select mode Left and Right change the page as in the viewer; only the reg
 
 ### A lesson that is gone
 
-The lesson is gone when its course is not in the course list, it is not in the lesson list (or that list answers 404), or a page failed `LESSON_DELETED`. The panel then has the heading "Added pages", the line of `LESSON_DELETED` and no links. Any other failed title read gives the same heading and keeps the links. When the stopped-early alert reads the `LESSON_DELETED` text, the neutral line is not shown: it is said once.
+The lesson is gone when its course is not in the course list, it is not in the lesson list (or that list answers 404), or a page failed `LESSON_DELETED`. The panel then has the heading "Added pages", the line of `LESSON_DELETED` and no links. Any other failed title read gives the same heading and keeps the links. When the stopped-early alert reads the `LESSON_DELETED` text, the neutral line is not shown: it is said once. The `summary` banner of a `done` draft is then neutral, and a draft stopped by the teacher shows neither `stopped` nor `stillReading`, since nothing stays in a deleted lesson.
 
 ### Focus
 
@@ -312,7 +312,7 @@ Density: as the region mode. No new token.
 - Panel stopped by the teacher: neutral banner `stopped`, with `stillReading` while a page runs.
 - Panel done: success banner `summary` with a second line `counts` of the totals, "Open the lesson", `checkItems`, the image block (line and link per page, then `deleteImage`), rows, "Close" (quiet). All failed: neutral banner.
 - Links, `checkItems` and the image block also show on a stopped or failed draft that added a page, once no page runs for the stopped one. "Close" shows once the draft has ended and no page runs.
-- Panel with a gone lesson: h2 "Added pages", a neutral line, rows, "Close"; no links.
+- Panel with a gone lesson: h2 "Added pages", a neutral line, for a `done` draft the summary as a neutral banner, rows, "Close"; no links.
 - Idle viewer while a stopped draft's page runs: the button disabled, the reason beside it.
 
 ### Live-check items
@@ -385,6 +385,11 @@ Desktop 1280x800, mocked requests, drawn pages, invented texts.
 | crop `pages-queued`: "Waiting to start…", bar at 0 | the panel before the first page |
 | crop `pages-lesson-gone`: "Added pages", the line, no links | a different panel head and body |
 | crop `pages-all-failed`: the neutral summary banner | the result with nothing added |
+| crop `pages-stopping`: "Stopping…" | the busy state, width kept |
+| crop `pages-stop-failed`: the stop failure banner | a new error place in the panel |
+| crop `pages-dialog-no-courses`: the text and its link | the empty state |
+| crop `pages-dialog-loading`: "Loading…" in a select | the loading state |
+| crop `pages-dialog-load-failed`: a failed lesson list with "Try again" | the load error of the dialog |
 
 ## Risks / Trade-offs
 

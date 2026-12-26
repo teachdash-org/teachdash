@@ -178,7 +178,7 @@ An ended page draft SHALL stay until "Close", a new start, or a running draft fo
 - **AND** "Back to imports" holds `courseId=c1&lessonId=l1`, and neither "Done" nor a reload starts the mode again
 
 #### Scenario: web-import/R10-S4 When select=1 starts nothing
-- **GIVEN** in separate runs: an address with `select=1` on a processing import that becomes ready; one on a page too small to select from; one with a wrong `n`; a failed and a missing import; an address without `select=1`; and `select=1` arriving while the mode is open with a region or a draft
+- **GIVEN** in separate runs: an address with `select=1` on a processing import that becomes ready; one on a page too small to select from; one with a wrong `n`; a failed and a missing import; an address without `select=1`; and `select=1` for the shown page arriving while the mode is open with a region or a draft
 - **WHEN** the viewer handles the address
 - **THEN** the processing run starts the mode once ready
 - **AND** the too-small, wrong-page, failed and missing runs only lose the parameter, each showing its usual state
