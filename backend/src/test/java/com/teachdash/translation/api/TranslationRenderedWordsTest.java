@@ -202,6 +202,7 @@ class TranslationRenderedWordsTest extends TranslationApiTest {
 		requests.add(words(items.get(1), "молоко"));
 		requests.add(words(items.get(1), "стулья"));
 
+		// when, then
 		assertStudentAccepted(requests);
 	}
 
@@ -212,6 +213,7 @@ class TranslationRenderedWordsTest extends TranslationApiTest {
 		Item item = theories("un[break](HTTP://x.example)able, [Anna](https://x.example)'s, re[mark](#top)able, "
 				+ "under[stand](/a \"a title\")ing.").getFirst();
 
+		// when, then
 		assertStudentAccepted(List.of(words(item, "unbreak able"), words(item, "Anna 's"), words(item, "remarkable"),
 				words(item, "understanding")));
 	}
@@ -222,6 +224,7 @@ class TranslationRenderedWordsTest extends TranslationApiTest {
 		// given
 		Item item = theories("un![break](https://x.example/p.png)able").getFirst();
 
+		// when, then
 		assertStudentAccepted(List.of(words(item, "unbreakable")));
 	}
 
@@ -262,6 +265,7 @@ class TranslationRenderedWordsTest extends TranslationApiTest {
 		// given
 		Item item = theories("un*break*able snake_case $p*q*r$ 2*3").getFirst();
 
+		// when, then
 		assertStudentAccepted(List.of(words(item, "un break able"), words(item, "snake case"), words(item, "p q r"),
 				words(item, "2 3")));
 	}
@@ -276,6 +280,7 @@ class TranslationRenderedWordsTest extends TranslationApiTest {
 		Item gapFill = add("gap-fill", "Fill",
 				"{\"segments\":[{\"type\":\"text\",\"text\":\"se*gme*nt \"},{\"type\":\"gap\",\"answers\":[\"here\"]}]}");
 
+		// when, then
 		assertStudentRefused(List.of(words(titled, "titles"), words(wordlist, "words"), words(gapFill, "segment")));
 	}
 
@@ -294,6 +299,7 @@ class TranslationRenderedWordsTest extends TranslationApiTest {
 				"en&#42;tit&#42;y",
 				"na\\&iuml;ve")).getFirst();
 
+		// when, then
 		assertStudentRefused(List.of(words(item, "codex"), words(item, "fenced"), words(item, "indent"),
 				words(item, "formula"), words(item, "display"), words(item, "autolink"), words(item, "escaped"),
 				words(item, "entity"), words(item, "naïve")));
@@ -313,6 +319,7 @@ class TranslationRenderedWordsTest extends TranslationApiTest {
 				"un_der_score",
 				"lo*ne");
 
+		// when, then
 		assertStudentRefused(List.of(words(items.get(0), "reference"), words(items.get(1), "koža"),
 				words(items.get(2), "rosé"), words(items.get(3), "anks"), words(items.get(4), "sted"),
 				words(items.get(5), "underscore"), words(items.get(6), "lone")));
@@ -396,6 +403,7 @@ class TranslationRenderedWordsTest extends TranslationApiTest {
 			wordsOfItems.get(i).forEach(word -> requests.add(words(item, word)));
 		}
 
+		// when, then
 		assertStudentAccepted(requests);
 	}
 
@@ -415,6 +423,7 @@ class TranslationRenderedWordsTest extends TranslationApiTest {
 		// given
 		List<Item> items = theories("`x|un*break*able`", "$|x| a*b*c$");
 
+		// when, then
 		assertStudentRefused(oneForEach(items, "unbreakable", "abc"));
 	}
 
@@ -434,6 +443,7 @@ class TranslationRenderedWordsTest extends TranslationApiTest {
 				"- x\n\n  *a|\n-|\nb*c*d|",
 				"*a|\u00a0\n-|-\nb*c*d|e");
 
+		// when, then
 		assertStudentRefused(oneForEach(items, "unbreak", "unbreak", "bcd", "bcd", "ped", "uses", "artz", "anks",
 				"bcd", "bcd"));
 	}
@@ -448,6 +458,7 @@ class TranslationRenderedWordsTest extends TranslationApiTest {
 				"$$\n# un*mend*ed\n$$",
 				"Words\n\n\tun*mask*ed");
 
+		// when, then
 		assertStudentRefused(oneForEach(items, "unbreakable", "abc", "unmended", "unmasked"));
 	}
 
@@ -459,6 +470,7 @@ class TranslationRenderedWordsTest extends TranslationApiTest {
 				"- ```\n  code\n\n```\n\nun*break*able",
 				"x ```un*break*able\n    ```");
 
+		// when, then
 		assertStudentRefused(oneForEach(items, "unbreakable", "unbreakable"));
 	}
 
@@ -503,6 +515,7 @@ class TranslationRenderedWordsTest extends TranslationApiTest {
 				"[a](\u007f)b",
 				"`](` c*d*e");
 
+		// when, then
 		assertStudentRefused(oneForEach(items, "unbreakable", "bc", "cde", "cde", "ab", "cde"));
 	}
 
@@ -515,6 +528,7 @@ class TranslationRenderedWordsTest extends TranslationApiTest {
 				"See this.\n\n[r\ns]: /zq*se*cond",
 				"See this.\n\n> [q]: /zq*qu*oted");
 
+		// when, then
 		assertStudentRefused(List.of(words(items.get(0), "zqaddress"), words(items.get(0), "unbreakable"),
 				words(items.get(1), "zqsecond"), words(items.get(2), "zqquoted")));
 	}
@@ -525,6 +539,7 @@ class TranslationRenderedWordsTest extends TranslationApiTest {
 		// given
 		Item item = theories("un*break*able [home](/a \"zqtitle\")").getFirst();
 
+		// when, then
 		assertStudentRefused(List.of(new Words("title", item, "unbreakable", "unbreakable zqtitle")));
 	}
 
@@ -535,6 +550,7 @@ class TranslationRenderedWordsTest extends TranslationApiTest {
 		Item voice = scene("voice-recording", "Speak", "{\"prompt\":\"Say it.\",\"timeLimitSeconds\":60}");
 		Item audio = add("audio", "Listen", "{\"mediaId\":\"" + AUDIO_MEDIA_ID + "\"}");
 
+		// when, then
 		assertStudentRefused(List.of(
 				new Words("voice without text", voice, "zqmissing", "zqmissing"),
 				new Words("audio without script", audio, "zqmissing", "zqmissing")));

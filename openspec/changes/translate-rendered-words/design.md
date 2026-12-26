@@ -159,8 +159,10 @@ block.
 
 Proof without a clock (`translation/R1-S24`): the reducer reads its input only through `charAt`
 and `length`, the searches and the pairing step included. The test passes a `CharSequence` that
-counts `charAt` and adds the length of any `subSequence` or `toString`. The count does not see
-work on the reducer's own lists; the table above and the review cover that.
+counts `charAt` and adds the length of any `subSequence` or `toString`, and it asserts that no
+`toString` and no `subSequence` of the whole source was taken. The count does not see work on the
+reducer's own lists, or on a copy of the source made char by char; the table above and the review
+cover both.
 
 ### Differential check
 

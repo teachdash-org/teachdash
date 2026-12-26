@@ -50,15 +50,17 @@
   tests use `assertAll`), restore, and record break and failure.
   - Another string: match the words of all strings joined into one list. Red: S8's two
     statements.
-  - Hidden text: build the second form from the stored payload of every item type instead of the
-    student view. Red: S8's hidden script and gap answer.
+  - Hidden text: build the second form from every string of the stored payload of every item type
+    instead of the student view. Red: S8's hidden script and gap answer.
+  - Any context: the match accepts any context. Red: S8 "wrong order" and "extra word", S25
+    "zqmissing".
   - Addresses: append every link and image address after its block's text. Red: S8
     "zqaddress" and "zqimage", S23's third step.
   - Underscore: drop every `_`. Red: S8 "snakecase", S22 "underscore".
   - Digits: drop an unpaired `*` between two digits. Red: S8 "23".
   - Lone asterisk: drop every unpaired `*`. Red: S8 "23", S22 "anks", "sted" and "lone", S28
     first "unbreak", "bcd" (the one without `|-`), "ped" and "anks".
-  - S19: check Markdown fields only in the rendered form.
+  - S19: check Markdown fields only in the rendered form. Red: S19 "un break able".
   - S20: render every translatable string, the title included.
   - Code span: reduce its content as text. Red: S21 "codex", S27 "unbreakable".
   - Column-0 fence: ignore a fence sign at column 0. Red: S21 "fenced", S31 "undergo",
