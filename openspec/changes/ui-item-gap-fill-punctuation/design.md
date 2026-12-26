@@ -20,6 +20,8 @@ See proposal.md "Why". `items/gapFill/Editor.tsx` holds the markup text itself a
 - A toggle emits the payload's own segments (not a new parse of the text), so stored edge spaces stay (R9-S9) and the typed text is not rewritten (D13; R30 states it as an exception to R9).
 - A tick emits `true`. An untick emits the last value other than `true` that the editor saw (`null` or `false`), and omits the key when it saw none (never `ignorePunctuation: undefined`).
 
+A `null` payload (corrupt data; the backend validates writes) opens as an empty, unticked editor, as the other editors do, and an edit or a toggle there emits an object with a `segments` array.
+
 The last non-true form is kept in a ref: its start value comes from the mount payload, the existing effect that records `latest` updates it when the payload's value is not `true`, and only the checkbox's `onChange` reads it. A ref is not read during render, as the lint rules of the repo require.
 
 Why: every one of the four stored forms (absent, `null`, `false`, `true`) round-trips through a text edit, a toggle there and back returns to "Saved" (payloads are compared, R9-S5), and the rule is local to one file.
