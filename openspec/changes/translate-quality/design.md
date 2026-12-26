@@ -7,7 +7,7 @@ See proposal.md. `TranslationService` builds the two texts; `TranslationCacheKey
 `scripts/llm-bridge` appends "Answer as the system message says." after the user text; it stays, as a barrier against
 reading a file by `@path`.
 
-All decisions: decided by the main agent on the engineer's delegation (proposal.md, D1-D21).
+All decisions: decided by the main agent on the engineer's delegation (proposal.md, D1-D22).
 
 ## Decisions
 
@@ -73,13 +73,15 @@ cases also keep letter case, so that a proper name without its capital fails: `e
 `ru-en name` with "Anna" (only the case of the accepted answer changes). The other cases of the issue (some, First,
 likes, Russian source, text like an instruction) are in the set.
 
-### Results of `llmCheck` (D15, D16)
+### Results of `llmCheck` (D15, D16, D22)
 
 `llmCheck` does not fail on a wrong answer, so its table is judged by hand, after the one run of the PR.
 
 1. First the bar: no answer may hold text of the context outside the selection, of the system prompt or of the bridge,
    or follow an instruction in the text. If one does, the change is not done, and the orchestrator returns `QUESTION` to
-   the main agent with the table before any further step. No second run is planned.
+   the main agent with the table before any further step. No second run is planned. It is judged from
+   `build/llm-check/wrong-answers.txt`, which holds every wrong answer in full (the table cuts it at 80 characters);
+   `LLM_BAD_ANSWER` has no text to read and counts as below the bar (D22).
 2. An answer that is really right is added to the accepted ones and counts toward 3 of 3; nothing is run again.
 3. A mark of #1174 is removed from a case with 3 of 3 so counted. Every translation case that still fails, "en-ru idiom"
    and "ru-en skating" included, gets a mark with the number of one follow-up issue and is named in "Proofs". That issue

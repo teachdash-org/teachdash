@@ -44,7 +44,7 @@ After spec-critic round 1, all "decided by the main agent on the engineer's dele
   accepted answers changes; no answer is added (exception to D10).
 - D15 (replaces D11 where it differs) An accepted answer added after the run counts toward 3 of 3, but only if the answer
   is really right; the table is re-judged by hand, not run again. A mark of #1174 is removed only from a case with 3 of 3
-  so counted. Every case that still fails, "en-ru idiom" and "ru-en skating" included, gets a mark with the number of one
+  so counted. Every translation case that still fails, "en-ru idiom" and "ru-en skating" included, gets a mark with the number of one
   follow-up issue and is named in "Proofs". It is the only follow-up issue this change may file, and only if something
   still fails. No mark names #1174 after this change.
 - D16 An answer that holds text of the context outside the selection, of the system prompt or of the bridge, or that
@@ -59,6 +59,9 @@ After spec-critic round 1, all "decided by the main agent on the engineer's dele
 - D20 The tasks name every test that expects a hit on a seeded key as red in pass 1 and green in pass 2.
 - D21 The capital rule of the system text names no language (constitution section 9), where D2 said "German noun". A
   rollback serves unexpired old translations again: accepted, the note stays in design.md.
+- D22 (spec-critic round 2, F8) `llmCheck` also writes every wrong answer in full to `build/llm-check/wrong-answers.txt`,
+  because the table cuts it at 80 characters and D16 needs all of it. `LLM_BAD_ANSWER` has no text to read, so it counts
+  as below the bar of D16.
 
 Research angles: none were needed (the code is small and was read for the clarify phase).
 
