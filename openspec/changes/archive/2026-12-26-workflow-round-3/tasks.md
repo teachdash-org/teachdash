@@ -136,11 +136,11 @@ case is noted with its reason for "Proofs" (B4). Decision ids are in `design.md`
 - [x] 9.4 `scripts/full-build` green; `scripts/setup-agents --check` clean.
 - [x] 9.5 One `llmCheck` run through the bridge; table in "Proofs". Set the H7 marks from it, only
       on cases with a wrong answer.
-- [ ] 9.6 Code gate with both `gate-check` versions (B2), both outputs in "Proofs".
+- [x] 9.6 Code gate with both `gate-check` versions (B2), both outputs in "Proofs".
 
 ## Workflow follow-up
 
-- [ ] Code review gate (`code-gate-reviewer`, brief with the commit range of each section).
-- [ ] Archive in the same PR (nothing to sync).
-- [ ] `gate-check archived` with both versions (B2), both outputs in the morning report.
-- [ ] Mark the PR ready for the final code owner review.
+- [x] Code review gate (`code-gate-reviewer`, brief with the commit range of each section).
+- [x] Archive in the same PR (nothing to sync).
+- [ ] `gate-check archived` with both versions (B2), both outputs in the morning report. (run by the main agent after the archive; result in the final report)
+- [ ] Mark the PR ready for the final code owner review. (`pr-ready`, run right after the archive commit is pushed)
