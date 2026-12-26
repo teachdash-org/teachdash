@@ -19,10 +19,12 @@ import {
 } from 'react-router'
 import { ApiError } from '../api/client'
 import { getImport, pageImageUrl, type ImportDetail } from '../api/imports'
+import { MAX_DRAFT_PAGES } from '../api/pageDrafts'
 import { CATALOGUE } from '../items/catalogue'
 import { entryFor } from '../items/registry'
 import { BackLink } from '../ui/BackLink'
 import { Button } from '../ui/Button'
+import { Choice } from '../ui/Choice'
 import { ErrorWithRetry } from '../ui/ErrorWithRetry'
 import { FieldError } from '../ui/FieldError'
 import { focusUnmoved } from '../ui/focusUnmoved'
@@ -37,6 +39,7 @@ import { PageThumbnails } from '../ui/PageThumbnails'
 import { PageViewer } from '../ui/PageViewer'
 import { toFractions, tooSmall, type Rect } from '../ui/regionGeometry'
 import { RegionHelp, RegionSelect } from '../ui/RegionSelect'
+import { StatusBadge } from '../ui/StatusBadge'
 import { StatusMessage } from '../ui/StatusMessage'
 import { Text } from '../ui/Text'
 import { TextLink } from '../ui/TextLink'
@@ -48,6 +51,7 @@ import { ImportRegionSetup } from './ImportRegionSetup'
 import { keptSearch } from './importShared'
 import { alreadySaved, closedFailure, messageValues } from './regionMessages'
 import { useExtraction } from './useExtraction'
+import { usePageDrafts } from './usePageDrafts'
 import { usePolling } from './usePolling'
 import { useRegionDraft } from './useRegionDraft'
 import { useRegionImage } from './useRegionImage'
@@ -94,11 +98,19 @@ function Viewer({ id }: { id: string }) {
   const [attempt, setAttempt] = useState(0)
   // Where focus goes when the control that had it is gone.
   const [focusAfter, setFocusAfter] = useState<{
-    to: 'heading' | 'area' | 'surface'
+    to: 'heading' | 'area' | 'surface' | 'pages'
   }>()
   // What the request gives focus to once it is there.
   const [focusOn, setFocusOn] = useState<{
-    to: 'get' | 'cancel' | 'alert' | 'asImage' | 'course' | 'surface'
+    to:
+      | 'get'
+      | 'cancel'
+      | 'alert'
+      | 'asImage'
+      | 'course'
+      | 'surface'
+      | 'choose'
+      | 'pages'
   }>()
   const [announcement, setAnnouncement] = useState('')
   // The mode that selects a region, and the region on the shown page, in its stored pixels.
@@ -110,6 +122,16 @@ function Viewer({ id }: { id: string }) {
   // A course was found gone: none is chosen until the teacher does.
   const [courseLost, setCourseLost] = useState(false)
   const [missing, setMissing] = useState(NOTHING_MISSING)
+  // The mode that chooses pages for a lesson, and the pages ticked in it.
+  const [choosing, setChoosing] = useState(false)
+  const [ticked, setTicked] = useState<ReadonlySet<number>>(new Set())
+  // "Choose a lesson" was pressed with nothing ticked.
+  const [noneTicked, setNoneTicked] = useState(false)
+  const pageDrafts = usePageDrafts(
+    id,
+    !gone && detail?.status === 'ready',
+    detail?.pages.length ?? 0,
+  )
   const reads = useRegionLists(selecting)
   const image = useRegionImage(id)
   const regionDraft = useRegionDraft({
@@ -157,6 +179,8 @@ function Viewer({ id }: { id: string }) {
   })
   const pageTooSmallId = useId()
   const helpId = useId()
+  const blockedId = useId()
+  const noneId = useId()
   const regionErrorId = useId()
   const surface = useRef<HTMLDivElement>(null)
   const typeSelect = useRef<HTMLSelectElement>(null)
@@ -172,6 +196,8 @@ function Viewer({ id }: { id: string }) {
   const previousButton = useRef<HTMLButtonElement>(null)
   const nextButton = useRef<HTMLButtonElement>(null)
   const modeButton = useRef<HTMLButtonElement>(null)
+  const pagesButton = useRef<HTMLButtonElement>(null)
+  const chooseButton = useRef<HTMLButtonElement>(null)
   // The pager button that may have to hand its focus on after a page change.
   const handOff = useRef<PagerButton>(undefined)
   const left = useRef(new AbortController())
@@ -243,6 +269,9 @@ function Viewer({ id }: { id: string }) {
         heading: heading.current,
         area: area.current,
         surface: surface.current ?? area.current,
+        pages: pagesButton.current?.disabled
+          ? area.current
+          : pagesButton.current,
       }[focusAfter.to]
       target?.focus()
     }
@@ -259,6 +288,8 @@ function Viewer({ id }: { id: string }) {
       course: imageCourseSelect,
       // There is no selection until the page image has loaded.
       surface: surface.current ? surface : area,
+      choose: chooseButton,
+      pages: pagesButton,
     }[focusOn.to]
     target.current?.focus()
   }, [focusOn, imageCourseSelect])
@@ -388,6 +419,78 @@ function Viewer({ id }: { id: string }) {
     }
     event.preventDefault()
     select(current + (event.key === 'ArrowLeft' ? -1 : 1))
+  }
+
+  const selectable = pages
+    .map((page) => page.n)
+    .filter((n) => !pageDrafts.draftedPages.has(n))
+  const chosenPages = selectable.filter((n) => ticked.has(n))
+  const atLimit = chosenPages.length >= MAX_DRAFT_PAGES
+  // Nothing more can be ticked: "Select all" reads "Clear".
+  const allTicked =
+    chosenPages.length > 0 &&
+    chosenPages.length >= Math.min(selectable.length, MAX_DRAFT_PAGES)
+  // Only the reasons with a text of their own.
+  const blockedReason =
+    pageDrafts.blocked === 'unknown' ? undefined : pageDrafts.blocked
+
+  function changeTicked(next: ReadonlySet<number>) {
+    setTicked(next)
+    setNoneTicked(false)
+    setAnnouncement('')
+  }
+
+  function tick(page: number, checked: boolean) {
+    const next = new Set(chosenPages)
+    if (checked) next.add(page)
+    else next.delete(page)
+    changeTicked(next)
+  }
+
+  function startChoosing() {
+    // One page has no strip to choose from.
+    if (count < 2) return
+    clearSaved()
+    changeTicked(new Set())
+    setChoosing(true)
+    setFocusOn({ to: 'choose' })
+  }
+
+  function stopChoosing() {
+    setChoosing(false)
+    changeTicked(new Set())
+    setFocusOn({ to: 'pages' })
+  }
+
+  function chooseLesson() {
+    if (chosenPages.length > 0) return
+    setNoneTicked(true)
+    setAnnouncement(t('imports.pages.none'))
+  }
+
+  async function retryDrafts() {
+    if (await pageDrafts.retry()) setFocusAfter({ to: 'pages' })
+  }
+
+  function pageMark(n: number) {
+    if (pageDrafts.draftedPages.has(n)) {
+      return (
+        <StatusBadge tone="success" icon="check">
+          {t('imports.pages.status.done')}
+        </StatusBadge>
+      )
+    }
+    if (!choosing) return null
+    const checked = chosenPages.includes(n)
+    return (
+      <Choice
+        type="checkbox"
+        ariaLabel={t('imports.pages.check', { n })}
+        checked={checked}
+        disabled={!checked && atLimit}
+        onChange={(next) => tick(n, next)}
+      />
+    )
   }
 
   const list = `/teacher/imports${keptSearch(searchParams)}`
@@ -675,6 +778,14 @@ function Viewer({ id }: { id: string }) {
         <StatusMessage tone="neutral">
           {processing ? t('imports.viewer.processing') : undefined}
         </StatusMessage>
+        {!gone && detail?.status === 'ready' && pageDrafts.loadFailed ? (
+          <ErrorWithRetry
+            message={t('imports.pages.loadFailed')}
+            retryVariant="secondary"
+            onRetry={() => void retryDrafts()}
+            busy={pageDrafts.retrying}
+          />
+        ) : null}
         {processing && detail.pagesRendered !== undefined ? (
           <Text>
             {t('imports.viewer.pagesSoFar', { count: detail.pagesRendered })}
@@ -699,6 +810,7 @@ function Viewer({ id }: { id: string }) {
                 current={current}
                 src={src}
                 onSelect={(page) => select(page)}
+                mark={pageMark}
               />
             ) : undefined
           }
@@ -715,29 +827,114 @@ function Viewer({ id }: { id: string }) {
                     onNext={() => select(current + 1, 'next')}
                   />
                 ) : null}
-                <Button
-                  ref={modeButton}
-                  variant="secondary"
-                  disabled={
-                    selecting ? requesting || imageSaving : pageTooSmall
-                  }
-                  ariaDescribedBy={pageTooSmall ? pageTooSmallId : undefined}
-                  reserveLabel={t(
-                    selecting ? 'imports.region.start' : 'imports.region.done',
-                  )}
-                  onClick={toggleSelecting}
-                >
-                  {t(
-                    selecting ? 'imports.region.done' : 'imports.region.start',
-                  )}
-                </Button>
-                {pageTooSmall ? (
-                  <div id={pageTooSmallId}>
-                    <Text noMargin>{t('imports.region.pageTooSmall')}</Text>
-                  </div>
-                ) : null}
+                {choosing ? (
+                  <>
+                    <Text noMargin>
+                      {t('imports.pages.selected', {
+                        selected: chosenPages.length,
+                      })}
+                    </Text>
+                    <Button
+                      variant="secondary"
+                      reserveLabel={t(
+                        allTicked
+                          ? 'imports.pages.selectAll'
+                          : 'imports.pages.clear',
+                      )}
+                      onClick={() =>
+                        changeTicked(
+                          new Set(
+                            allTicked
+                              ? []
+                              : selectable.slice(0, MAX_DRAFT_PAGES),
+                          ),
+                        )
+                      }
+                    >
+                      {t(
+                        allTicked
+                          ? 'imports.pages.clear'
+                          : 'imports.pages.selectAll',
+                      )}
+                    </Button>
+                    <Button
+                      ref={chooseButton}
+                      ariaDescribedBy={noneTicked ? noneId : undefined}
+                      onClick={chooseLesson}
+                    >
+                      {t('imports.pages.choose')}
+                    </Button>
+                    <Button variant="quiet" onClick={stopChoosing}>
+                      {t('imports.pages.cancel')}
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <Button
+                      ref={modeButton}
+                      variant="secondary"
+                      disabled={
+                        selecting ? requesting || imageSaving : pageTooSmall
+                      }
+                      ariaDescribedBy={
+                        pageTooSmall ? pageTooSmallId : undefined
+                      }
+                      reserveLabel={t(
+                        selecting
+                          ? 'imports.region.start'
+                          : 'imports.region.done',
+                      )}
+                      onClick={toggleSelecting}
+                    >
+                      {t(
+                        selecting
+                          ? 'imports.region.done'
+                          : 'imports.region.start',
+                      )}
+                    </Button>
+                    {pageTooSmall ? (
+                      <div id={pageTooSmallId}>
+                        <Text noMargin>{t('imports.region.pageTooSmall')}</Text>
+                      </div>
+                    ) : null}
+                    {selecting ? null : (
+                      <>
+                        <Button
+                          ref={pagesButton}
+                          variant="secondary"
+                          disabled={pageDrafts.blocked !== undefined}
+                          ariaDescribedBy={
+                            blockedReason ? blockedId : undefined
+                          }
+                          onClick={startChoosing}
+                        >
+                          {t('imports.pages.start')}
+                        </Button>
+                        {blockedReason ? (
+                          <div id={blockedId}>
+                            <Text noMargin>
+                              {t(`imports.pages.${blockedReason}`)}
+                            </Text>
+                          </div>
+                        ) : null}
+                      </>
+                    )}
+                  </>
+                )}
               </>
             )
+          }
+          note={
+            choosing ? (
+              <>
+                {noneTicked ? (
+                  <FieldError id={noneId}>{t('imports.pages.none')}</FieldError>
+                ) : null}
+                {atLimit ? (
+                  <Text noMargin>{t('imports.pages.limit')}</Text>
+                ) : null}
+              </>
+            ) : undefined
           }
           noTabStop={selecting || !shown}
           aside={

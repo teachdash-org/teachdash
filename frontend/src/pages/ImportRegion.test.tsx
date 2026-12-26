@@ -108,6 +108,9 @@ function backend({
   fetchMock.mockImplementation((url: string) => {
     const path = url.replace('/api/', '').split('?')[0]
     if (path === 'me') return Promise.resolve(json(teacher))
+    if (/^teacher\/imports\/[^/]+\/drafts$/.test(path)) {
+      return Promise.resolve(json({ drafts: [], draftedPages: [] }))
+    }
     if (path === 'teacher/imports/extractors') {
       return Promise.resolve(json({ types }))
     }

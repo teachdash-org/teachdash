@@ -836,6 +836,23 @@
         "discardCaptionBody": "The caption is not saved and will be lost."
       }
     },
+    "pages": {
+      "start": "Add pages to a lesson",
+      "running": "Pages of this file are being added.",
+      "allAdded": "All pages are already added.",
+      "check": "Add page {{n}}",
+      "selected": "Selected: {{selected}}",
+      "selectAll": "Select all",
+      "clear": "Clear",
+      "choose": "Choose a lesson",
+      "cancel": "Cancel",
+      "none": "Select at least one page.",
+      "limit": "Up to 40 pages at a time.",
+      "loadFailed": "The added pages could not be loaded.",
+      "status": {
+        "done": "Added"
+      }
+    },
     "failure": {
       "PDF_ENCRYPTED": "This PDF is protected with a password. Upload a copy without one.",
       "PDF_UNREADABLE": "This PDF could not be read. Save it again and upload it.",

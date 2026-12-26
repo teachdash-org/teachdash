@@ -14,9 +14,14 @@
   list-style: none;
 }
 
-/* The padding is the room of the button's focus ring inside the scrolling box. */
+/* The padding is the room of the button's focus ring inside the scrolling box. A mark
+   wider than the button widens the slot of a strip. */
 .item {
+  display: flex;
   flex: 0 0 auto;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-adjacent);
   padding: var(--space-adjacent);
 }
 
