@@ -4,9 +4,9 @@
 
 Tests only; no stub is needed (design.md D-5). Scenario texts are in the delta spec.
 
-- [ ] 1.1 API tests in a new class of `accounts.api` (smtp, `max=3`, `max-keys=2`, high IP limit, context dirtied before each test): `accounts/R19-S13`, `S14`, `S15`, `S17`; verify each fails at its THEN (`S17` notes the mails after the minute-20 request and asserts them only in the THEN)
-- [ ] 1.2 `accounts/R19-S16` in a class of its own in `response` mode with the same limits; verify it fails at its THEN
-- [ ] 1.3 Unit tests of `PasswordResetEmailLimiter` in `accounts.domain` (model `PasswordChangeLimiterTest`): `accounts/R19-S18` to `S24`, the log captured for `S23`; verify that `S18`, `S19`, `S21`, `S23` and `S24` fail at their THEN and that `S20` and `S22` pass (design.md "Proof of the tests")
+- [x] 1.1 API tests in a new class of `accounts.api` (smtp, `max=3`, `max-keys=2`, high IP limit, context dirtied before each test): `accounts/R19-S13`, `S14`, `S15`, `S17`; verify each fails at its THEN (`S17` notes the mails after the minute-20 request and asserts them only in the THEN)
+- [x] 1.2 `accounts/R19-S16` in a class of its own in `response` mode with the same limits; verify it fails at its THEN
+- [x] 1.3 Unit tests of `PasswordResetEmailLimiter` in `accounts.domain` (model `PasswordChangeLimiterTest`): `accounts/R19-S18` to `S24`, the log captured for `S23`; verify that `S18`, `S19`, `S21`, `S23` and `S24` fail at their THEN and that `S20` and `S22` pass (design.md "Proof of the tests")
 
 ## 2. Test review
 
