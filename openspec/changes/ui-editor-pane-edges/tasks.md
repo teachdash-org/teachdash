@@ -9,12 +9,12 @@ No e2e run, local or on GitHub. E2e specs are written and read once more before 
 
 ## 2. Head and footer edges (frontend)
 
-- [ ] 2.1 `EditorPane.module.css` and `EditorPane.tsx`: the 64rem shift of `.head` and `.identity`, `buttonStyles.startEdge` on `.moves`, and the two comments that omit the badge line (above `EditorHead` and above `.moves`). Verify: `scripts/frontend-files` format and Vitest on `EditorPane.test.tsx`; the pixels by the shots (`R3-S2`, `R3-S3`; CSS only, no class-name test).
-- [ ] 2.2 `EditorFooter.module.css`: the inset `::before` divider from 64rem. `ItemSettingsForm.module.css`: delete the 64rem block and its comment. Verify: the shots and `R8-S32` in e2e.
+- [x] 2.1 `EditorPane.module.css` and `EditorPane.tsx`: the 64rem shift of `.head` and `.identity`, `buttonStyles.startEdge` on `.moves`, and the two comments that omit the badge line (above `EditorHead` and above `.moves`). Verify: `scripts/frontend-files` format and Vitest on `EditorPane.test.tsx`; the pixels by the shots (`R3-S2`, `R3-S3`; CSS only, no class-name test).
+- [x] 2.2 `EditorFooter.module.css`: the inset `::before` divider from 64rem. `ItemSettingsForm.module.css`: delete the 64rem block and its comment. Verify: the shots and `R8-S32` in e2e.
 
 ## 3. Focused field from 64rem (frontend)
 
-- [ ] 3.1 `EditorPane.tsx`: enable `useKeepFieldClear` at every width, handlers on `.formColumn` from 64rem; update the comment above `.pane`. Vitest in `EditorPane.test.tsx`, titles starting "[web-content-items/R8-S41]", each proven able to fail and the break named in the report:
+- [x] 3.1 `EditorPane.tsx`: enable `useKeepFieldClear` at every width, handlers on `.formColumn` from 64rem; update the comment above `.pane`. Vitest in `EditorPane.test.tsx`, titles starting "[web-content-items/R8-S41]", each proven able to fail and the break named in the report:
   - from 64rem, focus on the textarea and on the hint field calls `scrollIntoView({block: 'nearest'})` (break: restore the `phone` gate);
   - with a `gap-fill` item, focus on the input "Gap 1" in "How students see it" does not call it (break: put the handlers on the `section` at all widths);
   - a pointer press followed by focus does not call it (break: leave `onPointerDown` off from 64rem).
