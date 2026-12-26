@@ -14,7 +14,12 @@ export type PlaceList<T> = {
 export type Appeared = 'lesson' | 'part' | undefined
 
 // Which lists a read after a 404 answered with something to choose from.
-type Found = { lessons: boolean; parts: boolean; lessonGone?: boolean }
+type Found = {
+  lessons: boolean
+  parts: boolean
+  lessonGone?: boolean
+  courseGone?: boolean
+}
 
 type Choice = { courseId: string; lessonId: string; partId: string }
 type Wanted = { lessonId?: string | null; partId?: string | null }
@@ -147,7 +152,7 @@ export function useDraftPlace(
       if (stale()) return
       if (isNotFound(failure)) {
         courseGone(courseId)
-        return
+        return { lessons: false, parts: false, courseGone: true }
       }
       unread.current = true
       setLessons(FAILED)

@@ -7,7 +7,7 @@ import { StatusMessage } from '../ui/StatusMessage'
 import { Text } from '../ui/Text'
 import { TextLink } from '../ui/TextLink'
 import { ImportRegionPickers } from './ImportRegionPickers'
-import { alreadySaved, itemPath } from './regionMessages'
+import { alreadySaved, itemPath, messageValues } from './regionMessages'
 import type { RegionDraft, RegionDraftState } from './useRegionDraft'
 
 // The draft of a region in the editor of its type, with its lesson and part under the head.
@@ -23,7 +23,7 @@ export function ImportRegionDraft({
   phone: boolean
   onDiscard: (opener: HTMLButtonElement) => void
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { place, saving, maybeAt, imageLine } = state
   const hintId = useId()
   const already = imageLine && alreadySaved(imageLine)
@@ -40,7 +40,10 @@ export function ImportRegionDraft({
       phone={phone}
       headingRef={heading}
       lockWhileSaving
-      bannerValues={state.bannerValues}
+      bannerValues={
+        state.imageBanner &&
+        messageValues(state.imageBanner, i18n.resolvedLanguage)
+      }
       view={{
         kind: 'item',
         // What the editor shows of an item that no request has created yet.

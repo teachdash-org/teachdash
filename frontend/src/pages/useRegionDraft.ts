@@ -8,6 +8,7 @@ import { useDraftPlace } from './useDraftPlace'
 import {
   alreadySaved,
   imageFailure,
+  isTargetGone,
   itemPath,
   lessonPath,
   type Message,
@@ -70,7 +71,7 @@ export function useRegionDraft({
   const [saving, setSaving] = useState(false)
   const [errors, setErrors] = useState<SaveErrors>()
   const [missing, setMissing] = useState<Missing>({})
-  const [bannerValues, setBannerValues] = useState<Message['values']>()
+  const [imageBanner, setImageBanner] = useState<Message>()
   // The saved image as it was when "Save" was pressed: a running save changes no line.
   const [imageAtPress, setImageAtPress] = useState<SavedImage>()
   // The lesson of a request whose outcome is unknown, and what the last save said.
@@ -155,7 +156,7 @@ export function useRegionDraft({
     setSaving(true)
     setImageAtPress(before)
     setErrors(undefined)
-    setBannerValues(undefined)
+    setImageBanner(undefined)
     setMaybeAt(undefined)
     setFailure(undefined)
 
@@ -178,9 +179,14 @@ export function useRegionDraft({
       )
       if (!mounted.current) return
       if (outcome.kind !== 'saved') {
-        const { key, values } = imageFailure(outcome)
-        setErrors({ payload: {}, banner: key })
-        setBannerValues(values)
+        if (isTargetGone(outcome)) {
+          await place.reread()
+          if (!mounted.current) return
+        } else {
+          const message = imageFailure(outcome, 'draft')
+          setErrors({ payload: {}, banner: message.key })
+          setImageBanner(message)
+        }
         fail()
         return
       }
@@ -246,7 +252,7 @@ export function useRegionDraft({
     draft,
     saving,
     errors,
-    bannerValues,
+    imageBanner,
     missing,
     maybeAt,
     imageLine,

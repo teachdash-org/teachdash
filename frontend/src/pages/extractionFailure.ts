@@ -29,6 +29,25 @@ export type ExtractionFailure =
     }
   | { code: 'courseGone'; course: string }
 
+// The failures that another attempt at a draft, or a crop, could get past: the region can
+// be saved as an image instead.
+const IMAGE_INSTEAD: readonly ExtractionFailure['code'][] = [
+  'NOTHING_RECOGNISED',
+  'NOT_THIS_TYPE',
+  'EXTRACTION_INVALID',
+  'LLM_UNAVAILABLE',
+  'LLM_LIMIT_REACHED',
+  'LLM_BUDGET_EXHAUSTED',
+  'RATE_LIMITED',
+  'LLM_TIMEOUT',
+  'generic',
+  'network',
+  'UNKNOWN_TYPE',
+]
+
+export const offersImage = (failure: ExtractionFailure) =>
+  IMAGE_INSTEAD.includes(failure.code)
+
 // What is read again to say why a request was refused. Each read shows what it found and
 // drops an answer of an aborted request.
 export type Rereads = {

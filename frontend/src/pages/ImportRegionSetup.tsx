@@ -34,6 +34,7 @@ export function ImportRegionSetup({
   onAsImage,
   asImageRef,
   asImageDisabled,
+  imageOffered,
   imageForm,
 }: {
   reads: ReturnType<typeof useRegionLists>
@@ -59,6 +60,8 @@ export function ImportRegionSetup({
   onAsImage: () => void
   asImageRef: Ref<HTMLButtonElement>
   asImageDisabled: boolean
+  // The alert offers to save the region as an image, so the row does not.
+  imageOffered: boolean
   // The open form of "Save as image", in place of all of the above.
   imageForm: ReactNode
 }) {
@@ -135,26 +138,30 @@ export function ImportRegionSetup({
       )}
       {hasCourses ? (
         <>
-          <ButtonRow flush>
-            {hasTypes ? (
-              <Button
-                ref={getRef}
-                busy={requesting}
-                busyLabel={t('imports.region.getting')}
-                onClick={onGet}
-              >
-                {t('imports.region.get')}
-              </Button>
-            ) : null}
-            <Button
-              ref={asImageRef}
-              variant={hasTypes ? 'secondary' : 'primary'}
-              disabled={asImageDisabled}
-              onClick={onAsImage}
-            >
-              {t('imports.region.image.asImage')}
-            </Button>
-          </ButtonRow>
+          {hasTypes || !imageOffered ? (
+            <ButtonRow flush>
+              {hasTypes ? (
+                <Button
+                  ref={getRef}
+                  busy={requesting}
+                  busyLabel={t('imports.region.getting')}
+                  onClick={onGet}
+                >
+                  {t('imports.region.get')}
+                </Button>
+              ) : null}
+              {imageOffered ? null : (
+                <Button
+                  ref={asImageRef}
+                  variant={hasTypes ? 'secondary' : 'primary'}
+                  disabled={asImageDisabled}
+                  onClick={onAsImage}
+                >
+                  {t('imports.region.image.asImage')}
+                </Button>
+              )}
+            </ButtonRow>
+          ) : null}
           {requesting ? (
             <>
               <Text noMargin>{t('imports.region.wait')}</Text>

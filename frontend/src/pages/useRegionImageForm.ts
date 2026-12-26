@@ -1,15 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Course } from '../api/courses'
+import type { ImportStatus } from '../api/imports'
 import { MAX_CAPTION_LENGTH } from '../items/image/limits'
 import { focusUnmoved } from '../ui/focusUnmoved'
 import type { DraftPlace } from './useDraftPlace'
 import {
   alreadySaved,
+  apiErrorOf,
   imageFailure,
+  isNotReady,
+  isTargetGone,
   itemPath,
   type Message,
 } from './regionMessages'
-import type { Crop, RegionImage } from './useRegionImage'
+import type { Crop, ImageOutcome, RegionImage } from './useRegionImage'
 
 // The course chosen in the form, kept to name it once it is gone.
 type FormCourse = { id: string; title: string; lang: string }
@@ -19,6 +23,13 @@ const NOTHING_MISSING = {
   lesson: false,
   part: false,
   caption: false,
+}
+
+// What a failed save needs of the page.
+type PageActions = {
+  readImport: () => Promise<ImportStatus | 'gone'>
+  // `unmoved`: focus is still where the save left it.
+  onRegionRefused: (unmoved: boolean) => void
 }
 
 // The form of "Save as image". It is held by the page: a save runs on when the form closes.
@@ -39,7 +50,15 @@ export function useRegionImageForm({
   const [alert, setAlert] = useState<Message>()
   const [note, setNote] = useState<Message & { to: string }>()
   const [saved, setSaved] = useState<Message & { to: string }>()
-  const [focus, setFocus] = useState<{ to: 'alert' | 'save' }>()
+  // The server refused the region, or the caption, of the last save.
+  const [regionRefused, setRegionRefused] = useState(false)
+  const [captionRefused, setCaptionRefused] = useState(false)
+  // The reads that explain a failed save are running; the form stays busy.
+  const [reading, setReading] = useState(false)
+  const readingNow = useRef(false)
+  const [focus, setFocus] = useState<{
+    to: 'alert' | 'save' | 'caption' | 'course'
+  }>()
   const courseSelect = useRef<HTMLSelectElement>(null)
   const lessonSelect = useRef<HTMLSelectElement>(null)
   const partSelect = useRef<HTMLSelectElement>(null)
@@ -49,7 +68,12 @@ export function useRegionImageForm({
 
   useEffect(() => {
     if (!focus) return
-    const target = focus.to === 'alert' ? alertBox : saveButton
+    const target = {
+      alert: alertBox,
+      save: saveButton,
+      caption: captionField,
+      course: courseSelect,
+    }[focus.to]
     target.current?.focus()
   }, [focus])
 
@@ -64,9 +88,16 @@ export function useRegionImageForm({
     if (next) place.open(next.id)
   }
 
+  // What a change of the region takes away.
+  function clearRegionMessages() {
+    setNote(undefined)
+    setRegionRefused(false)
+  }
+
   function clearMessages() {
     setAlert(undefined)
-    setNote(undefined)
+    setCaptionRefused(false)
+    clearRegionMessages()
   }
 
   function reset() {
@@ -75,7 +106,69 @@ export function useRegionImageForm({
     clearMessages()
   }
 
-  async function save(crop: Crop, courseId: string) {
+  const focusIfUnmoved = (to: NonNullable<typeof focus>['to']) => {
+    if (focusUnmoved(saveButton.current)) setFocus({ to })
+  }
+
+  function say(message: Message) {
+    setAlert(message)
+    focusIfUnmoved('alert')
+  }
+
+  async function explain(
+    outcome: ImageOutcome,
+    { readImport, onRegionRefused }: PageActions,
+  ) {
+    if (isTargetGone(outcome)) {
+      const found = await place.reread()
+      focusIfUnmoved(found?.courseGone ? 'course' : 'save')
+      return
+    }
+    const error = apiErrorOf(outcome)
+    const step = outcome.kind === 'failed' ? outcome.step : undefined
+    const refused = (field: string) =>
+      error?.status === 400 &&
+      error.fieldErrors.some((entry) => entry.field.startsWith(field))
+    if (step === 'crop' && refused('rect.')) {
+      setRegionRefused(true)
+      onRegionRefused(focusUnmoved(saveButton.current))
+      return
+    }
+    if (
+      outcome.kind === 'failed' &&
+      outcome.step === 'crop' &&
+      error &&
+      (error.status === 404 || isNotReady(error))
+    ) {
+      try {
+        await readImport()
+      } catch (readError) {
+        const failedRead: ImageOutcome = {
+          kind: 'failed',
+          step: 'read',
+          error: readError,
+          place: outcome.place,
+        }
+        say(imageFailure(failedRead, 'form'))
+        return
+      }
+      // A state other than ready ends the mode, and with it the form and what it says.
+    }
+    const captionTooLong =
+      step === 'create' &&
+      error?.status === 400 &&
+      error.fieldErrors.some(
+        ({ field, code }) => field === 'payload.caption' && code === 'TOO_LONG',
+      )
+    if (captionTooLong) {
+      setCaptionRefused(true)
+      focusIfUnmoved('caption')
+      return
+    }
+    say(imageFailure(outcome, 'form'))
+  }
+
+  async function save(crop: Crop, courseId: string, actions: PageActions) {
     const { lessonId, partId } = place
     const found = {
       course: !courseId,
@@ -117,7 +210,6 @@ export function useRegionImageForm({
       onSaved()
       return
     }
-    const unmoved = focusUnmoved(saveButton.current)
     if (outcome.kind === 'elsewhere' || outcome.kind === 'captionNotAdded') {
       setNote({
         ...(outcome.kind === 'elsewhere'
@@ -128,17 +220,28 @@ export function useRegionImageForm({
             }),
         to: itemPath(outcome),
       })
-      if (unmoved) setFocus({ to: 'save' })
-    } else {
-      setAlert(imageFailure(outcome))
-      if (unmoved) setFocus({ to: 'alert' })
+      focusIfUnmoved('save')
+      return
     }
+    readingNow.current = true
+    setReading(true)
+    await explain(outcome, actions)
+    readingNow.current = false
+    setReading(false)
   }
 
   return {
     open,
     caption,
-    setCaption,
+    setCaption(next: string) {
+      setCaption(next)
+      setCaptionRefused(false)
+    },
+    captionRefused,
+    regionRefused,
+    reading,
+    // As of now, for a press that may come before the next render.
+    busy: () => readingNow.current,
     course,
     missing,
     alert,
@@ -162,7 +265,7 @@ export function useRegionImageForm({
     },
     save,
     clearMessages,
-    clearNote: () => setNote(undefined),
+    clearRegionMessages,
     clearSaved: () => setSaved(undefined),
     clearMissing: () => setMissing(NOTHING_MISSING),
   }

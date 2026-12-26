@@ -10,6 +10,7 @@ import { StatusMessage } from '../ui/StatusMessage'
 import { TextArea } from '../ui/TextArea'
 import { TextLink } from '../ui/TextLink'
 import { ImportRegionPickers } from './ImportRegionPickers'
+import { messageValues } from './regionMessages'
 import type { DraftPlace } from './useDraftPlace'
 import type { RegionImageForm } from './useRegionImageForm'
 
@@ -33,7 +34,7 @@ export function ImportRegionImageForm({
   onSave: () => void
   onCancel: () => void
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const {
     course,
     missing,
@@ -62,7 +63,10 @@ export function ImportRegionImageForm({
         // Takes focus after the failure.
         <div ref={alertBox} tabIndex={-1}>
           <StatusMessage tone="danger">
-            {t(form.alert.key, form.alert.values)}
+            {t(
+              form.alert.key,
+              messageValues(form.alert, i18n.resolvedLanguage),
+            )}
           </StatusMessage>
         </div>
       ) : null}
@@ -142,7 +146,8 @@ export function ImportRegionImageForm({
         rows={3}
         lang={course?.lang}
         error={
-          form.caption.length > MAX_CAPTION_LENGTH && missing.caption
+          form.captionRefused ||
+          (form.caption.length > MAX_CAPTION_LENGTH && missing.caption)
             ? t('items.image.errors.caption.TOO_LONG', {
                 max: String(MAX_CAPTION_LENGTH),
               })

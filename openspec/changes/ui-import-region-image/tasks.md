@@ -16,8 +16,8 @@ Frontend only, one pass. Each new Vitest test is proven able to fail; the report
 
 ## 3. Fallback and failures (frontend/)
 
-- [ ] 3.1 "Save the region as an image instead" in `ImportRegionFailure` and `ImportRegionSetup`, through the optional `secondAction` slot of `ui/ErrorWithRetry` (other callers unchanged, their tests stay as they are). Vitest (`pages/ImportRegionImageFailures.test.tsx`): [web-import/R13-S1], [web-import/R13-S2]
-- [ ] 3.2 The texts of crop, item read and image create in both flows, the reads of the import and of lessons and parts, focus. Vitest: [web-import/R13-S3], [web-import/R13-S4], [web-import/R13-S5], [web-import/R13-S6], [web-import/R13-S7], [web-import/R13-S8], [web-import/R13-S9], [web-import/R13-S10]
+- [x] 3.1 "Save the region as an image instead" in `ImportRegionFailure` and `ImportRegionSetup`, through the optional `secondAction` slot of `ui/ErrorWithRetry` (other callers unchanged, their tests stay as they are). Vitest (`pages/ImportRegionImageFailures.test.tsx`): [web-import/R13-S1], [web-import/R13-S2]
+- [x] 3.2 The texts of crop, item read and image create in both flows, the reads of the import and of lessons and parts, focus. Vitest: [web-import/R13-S3], [web-import/R13-S4], [web-import/R13-S5], [web-import/R13-S6], [web-import/R13-S7], [web-import/R13-S8], [web-import/R13-S9], [web-import/R13-S10]
 
 ## 4. E2E spec, shots and checks (frontend/)
 

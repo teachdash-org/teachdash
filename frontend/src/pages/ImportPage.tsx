@@ -40,7 +40,7 @@ import { RegionHelp, RegionSelect } from '../ui/RegionSelect'
 import { StatusMessage } from '../ui/StatusMessage'
 import { Text } from '../ui/Text'
 import { TextLink } from '../ui/TextLink'
-import { explainFailure } from './extractionFailure'
+import { explainFailure, offersImage } from './extractionFailure'
 import { ImportRegionDraft } from './ImportRegionDraft'
 import { ImportRegionFailure } from './ImportRegionFailure'
 import { ImportRegionImageForm } from './ImportRegionImageForm'
@@ -98,7 +98,7 @@ function Viewer({ id }: { id: string }) {
   }>()
   // What the request gives focus to once it is there.
   const [focusOn, setFocusOn] = useState<{
-    to: 'get' | 'cancel' | 'alert' | 'asImage' | 'course'
+    to: 'get' | 'cancel' | 'alert' | 'asImage' | 'course' | 'surface'
   }>()
   const [announcement, setAnnouncement] = useState('')
   // The mode that selects a region, and the region on the shown page, in its stored pixels.
@@ -140,7 +140,7 @@ function Viewer({ id }: { id: string }) {
       setFocusAfter({ to: 'surface' })
     },
   })
-  const imageSaving = image.running && !draft
+  const imageSaving = (image.running || imageForm.reading) && !draft
   const { guard, dialog, askDiscard } = useRegionLeave({
     open: draft !== undefined,
     saving,
@@ -257,6 +257,7 @@ function Viewer({ id }: { id: string }) {
       alert,
       asImage: asImageButton,
       course: imageCourseSelect,
+      surface,
     }[focusOn.to]
     target.current?.focus()
   }, [focusOn, imageCourseSelect])
@@ -338,7 +339,7 @@ function Viewer({ id }: { id: string }) {
     setCourseLost(true)
   }
 
-  // `keepSaved` for an item saved under a draft whose import is gone: it is still to be said.
+  // `keepSaved` for a save that ends as the import turns gone or not ready: still to be said.
   function stopSelecting({ keepSaved = false } = {}) {
     setSelecting(false)
     setRegion(null)
@@ -349,12 +350,10 @@ function Viewer({ id }: { id: string }) {
   }
 
   // A file that is gone or not ready ends the mode: the viewer says why.
-  if (
-    selecting &&
-    !draft &&
-    (gone || (detail !== undefined && detail.status !== 'ready'))
-  ) {
-    stopSelecting({ keepSaved: gone })
+  const unavailable =
+    gone || (detail !== undefined && detail.status !== 'ready')
+  if (selecting && !draft && unavailable) {
+    stopSelecting({ keepSaved: true })
     setFocusAfter({ to: 'heading' })
   }
 
@@ -422,9 +421,14 @@ function Viewer({ id }: { id: string }) {
   const courseId = listed(pickedCourse) ?? byDefault
   const failure = extraction.failure
   const refused = failure?.code === 'region'
+  const regionRefused = refused || imageForm.regionRefused
+  const imageOffered =
+    failure !== null && offersImage(failure) && courses.length > 0
   const describedBy = [
     helpId,
-    regionTooSmall || missing.region || refused ? regionErrorId : undefined,
+    regionTooSmall || missing.region || regionRefused
+      ? regionErrorId
+      : undefined,
   ]
     .filter(Boolean)
     .join(' ')
@@ -434,7 +438,7 @@ function Viewer({ id }: { id: string }) {
     setRegion(rect)
     if (rect) setMissing((before) => ({ ...before, region: false }))
     clearSaved()
-    imageForm.clearNote()
+    imageForm.clearRegionMessages()
   }
 
   // The held picture goes with its region. A file found gone keeps it: its page number
@@ -534,11 +538,20 @@ function Viewer({ id }: { id: string }) {
   }
 
   function saveImage() {
-    if (image.busy() || !usableRegion() || !shown || !region) return
+    if (image.busy() || imageForm.busy()) return
+    if (!usableRegion() || !shown || !region) return
     regionDraft.clearSaved()
     void imageForm.save(
       { page: current, rect: toFractions(region, shown) },
       courseId,
+      {
+        readImport: () => readImportAgain(left.current.signal),
+        onRegionRefused: (unmoved) => {
+          if (unmoved) setFocusOn({ to: 'surface' })
+          // The message by the image has no live role of its own.
+          else setAnnouncement(t('imports.region.tooSmall'))
+        },
+      },
     )
   }
 
@@ -565,6 +578,7 @@ function Viewer({ id }: { id: string }) {
 
   function toggleSelecting() {
     if (!selecting) {
+      clearSaved()
       setSelecting(true)
       return
     }
@@ -606,9 +620,10 @@ function Viewer({ id }: { id: string }) {
         reserveCount={!detail && !gone && !failed}
       />
       <PageContent ref={content}>
-        {/* A save can end after the import is gone; always in the page, so it is announced. */}
+        {/* A save can end after the import is gone or not ready; always in the page, so it is
+            announced. */}
         <StatusMessage tone="success">
-          {gone ? savedMessage : undefined}
+          {unavailable ? savedMessage : undefined}
         </StatusMessage>
         {gone ? (
           <>
@@ -739,6 +754,7 @@ function Viewer({ id }: { id: string }) {
                           <ImportRegionFailure
                             failure={failure}
                             onRetry={getDraft}
+                            onImage={imageOffered ? openImageForm : undefined}
                             list={list}
                             onList={toList}
                             ref={alert}
@@ -752,6 +768,7 @@ function Viewer({ id }: { id: string }) {
                       onAsImage={openImageForm}
                       asImageRef={asImageButton}
                       asImageDisabled={requesting || imageSaving}
+                      imageOffered={imageOffered}
                       imageForm={
                         imageForm.open ? (
                           <ImportRegionImageForm
@@ -774,7 +791,7 @@ function Viewer({ id }: { id: string }) {
                     />
                   </Fragment>,
                   <Fragment key="help">
-                    {missing.region || regionTooSmall || refused ? (
+                    {missing.region || regionTooSmall || regionRefused ? (
                       <FieldError id={regionErrorId}>
                         {t(
                           missing.region
