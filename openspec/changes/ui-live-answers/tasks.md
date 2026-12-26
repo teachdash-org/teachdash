@@ -9,7 +9,7 @@ Frontend only: no "Failing tests" section and no tests gate. Each Vitest or Play
 
 ## 2. The answers store
 
-- [ ] 2.1 Add `pages/useLiveAnswers.ts` (design.md "The answers store" and "New answers and the announcement") with `pages/useLiveAnswers.test.tsx` under fake timers: start condition, coalescing, the limit of 4, the head of the queue, the 20 s timeout and a late answer, `reread` resolving on a read that started after the call, names of new answers (kept through the first load), end and unmount, the 404 check shared by several reads and what a waiting `reread` resolves on each of its results, `reread` of a departed student, the panel's "Try again" as a `reread` (also after the end). The page is not wired yet.
+- [x] 2.1 Add `pages/useLiveAnswers.ts` (design.md "The answers store" and "New answers and the announcement") with `pages/useLiveAnswers.test.tsx` under fake timers: start condition, coalescing, the limit of 4, the head of the queue, the 20 s timeout and a late answer, `reread` resolving on a read that started after the call, names of new answers (kept through the first load), end and unmount, the 404 check shared by several reads and what a waiting `reread` resolves on each of its results, `reread` of a departed student, the panel's "Try again" as a `reread` (also after the end). The page is not wired yet.
 
 ## 3. Counters and rows (R7)
 
