@@ -1,7 +1,7 @@
 ## Context
 
-A tooling change (`skip_specs: true`) with seven parts: sections 1-6 of issue #1273 and section 7
-(far fewer follow-up issues, added by the owner during the run). Ids A1-I10 are decision ids.
+A tooling change (`skip_specs: true`) with nine parts: sections 1-9 of issue #1273 (the owner
+added 7-9 during the run). Ids A1-K7 are decision ids.
 
 Hard limits (B3): nothing under `backend/src/main`; under `frontend/src` only `*.test.ts(x)`.
 No migration. No new dependency (CI runs the already pinned openspec 1.15.0).
@@ -148,7 +148,8 @@ about 160 characters.
 | 2: list and skill | the skill file; `scripts/setup-agents --check` |
 | 2: list columns; a `researcher` checks the points first | grep of the skill for each column and the researcher step |
 | 2: one approval of the list | test `light list approval:` |
-| 2: a point leaves the batch | test `light drop:` |
+| 2: unattended only for issues the engineer named, after the table and the check | grep of the `workflow.md` section (G-light) |
+| 2: a point leaves the batch | test `light drop:`; grep of the skill for the recovery |
 | 2: batches of 4-8 points | test `light also:`; the number is read in the skill |
 | 2: a red test or before/after shot per fix | snippet text, grep G-light |
 | 2: one review | test `light code gate:` |
@@ -190,14 +191,24 @@ about 160 characters.
 | 7: I6 what is not limited; I8 written once | grep G-follow |
 | 7: I9 holds in this run | "Decisions to check" lists the follow-ups filed |
 | 7: I10 proof | the two rows above |
+| 8: the lexical heuristic is replaced (dropped, K1) | test `tests formatting:`; grep G-ws |
+| 9: a crop is a page clip with a margin of 6 px or more | grep G-shots |
+| 9: pointer off, transitions ended, state buttons by keyboard | grep G-shots |
+| 9: one shot-list line per state | grep G-shots |
+| Done when: `scripts/flow/test` passes, a case per changed behaviour of 1, 2, 4 (and 8) | the test rows above; the full run |
+| Done when: no rule to look at, wait for or fix a run of `main` | grep G-main |
+| Done when: a light PR with a migration, spec or permission file is refused | test `light refusal:` |
+| Done when: `llmCheck` ran once, table in "Proofs" | the H9 run |
 
 Bridge state on this machine (H1): `claude` 2.1.358 logged in, python3 3.9.6, Java 27; no `.env`
 with `LLM_API_KEY` in this clone, and none is needed.
 
 ## 4. One reviewable PR
 
-One PR, commits per section in the order 4, 1, 7, 3, 5, 6, 2 (F1, F2). The code gate brief gives
-the range of each section, so the reviewer reads seven parts. It is split only if section 2 still
+One PR, commits per section in the order 4, 8, 1, 7, 3, 9, 5, 6, 2 (F1, F2, K7). The slices are
+S1 sections 4 and 8, S2 sections 1 and 7, S3 sections 3 and 9, S4 section 5, S5 section 6, S6
+section 2; sections 8 and 9 have their own commits. The code gate brief gives the range of each
+section, so the reviewer reads nine parts. It is split only if section 2 still
 has a non-low finding after its second re-review round while all other sections are clean:
 section 2 moves to a new branch and PR and the first PR ends as `Part of #1273` (F3). The PR may exceed
 about 800 lines without tests, by the owner's "one issue, one PR" (E6).
@@ -216,9 +227,9 @@ about 800 lines without tests, by the owner's "one issue, one PR" (E6).
   `origin/main`, in the tests log and the closures: it belongs to an earlier, merged PR of the
   issue.
 - C3: a link, or the later commits, without a file under `backend/src/test/` needs no `reviewer`
-  round only when each of its files is one of: a migration; a `backend/src/main/**/*.java` that
-  holds the marker `STUB` at the head; the change's own proposal, design or tasks;
-  `.agents/reports/`. Anything else (production code, a build file, properties) needs a round as
+  round only when each of its files is one of: a migration; a `backend/src/main/**/*.java` to
+  which the diff of the link (or of the later commits) adds a line with the marker `STUB` and
+  removes no such line; the change's own proposal, design or tasks; `.agents/reports/`. Anything else (production code, a build file, properties) needs a round as
   today. The exception applies in the link loop, in "the later commits have no review" at the
   tests gate, in the re-approval's report range (the newest link that changes a test file) and in
   its file rule. A hand-edited merge still fails; one link with a test change and its report is
@@ -236,6 +247,22 @@ about 800 lines without tests, by the owner's "one issue, one PR" (E6).
 - C7: the CI job `coverage` runs `npx -y @fission-ai/openspec@1.15.0 validate --specs`; a flow
   test compares the version with `change-start`.
 - C8: `scripts/flow/test` unsets `GITHUB_RUN_ATTEMPT`.
+
+**8 (whitespace-only path).**
+
+- K1: option 3 of #707. A formatting-only commit of approved tests takes the re-approval: a
+  `reviewer` report with `reapproval`, one short round. The union and red paths do not use the
+  removed code.
+- K2: removed are `whitespace_only`, `ws_norm`, `ws_start_ok`, `ws_only`, their comments and the
+  `(whitespace only)` line in `gate-check`; the zero-report call of `gate-check tests` and
+  `gate-approve tests` (now a usage error, as for the other gates); the cap exception in
+  `gate-approve`; the A3 text and the two "whitespace-only" half sentences in `workflow.md`
+  "Gates". `span_a`, `union_s`, `s_full` and `gap_has_tests` stay, the union path reads them.
+  In `scripts/flow/test` the whitespace cases go and `tests formatting:` comes (a formatting-only
+  range is refused without a report and passes with a `reapproval` report). Cases that test
+  something else but call without a report stay and get one: the union gap (F4, FR10) and the
+  request of another login (H11).
+- K3: the shared "test-diff anchor" helper of #707 is not built: the union path is the only user.
 
 **1 (red `main`).**
 
@@ -298,6 +325,23 @@ about 800 lines without tests, by the owner's "one issue, one PR" (E6).
 - E6, E7: the size guideline (no check), the task for older tests and texts, the layout measure
   line, and the re-read rule in step 10 and the writing roles.
 
+**9 (screenshots).**
+
+- K4: `.agents/zshots.md`. A crop is `page.screenshot({ clip })` of the element box, scrolled
+  into view, with a margin on every side of at least 6 px (the focus ring's offset plus width),
+  cut at the viewport edge; neighbours may show; never `locator.screenshot()`, also for dialogs
+  and panels. Before each shot the pointer moves off the content (`page.mouse.move(0, 0)`) and
+  every running finite animation or transition of `document.getAnimations()` ends (an endless
+  one is not waited for; the wait has a limit and the report names a shot that reached it). A
+  state button is pressed with `focus()` and Enter; a shot of the hover itself says so in its
+  list line.
+- K5: the shot list has one line per state of the visual plan: a full shot, a crop, or
+  `no shot: <reason>`. The limit of 3-5 full screens stays. The `frontend-researcher` writes the
+  lines; the `spec-writer` copies them and reports a state without a line; the
+  `frontend-spec-critic` compares states with lines; for the `visual-reviewer` a `no shot:` line
+  is not a missing shot.
+- K6: proven by grep; no screenshot run, this PR has no UI change.
+
 **5 (flaky tests).**
 
 - G1: R3-S1 and R3-S2 already await the announcement; only proven.
@@ -336,6 +380,8 @@ about 800 lines without tests, by the owner's "one issue, one PR" (E6).
   report made from the smoke config, fixtures and the `ci.yml` name test.
 - A light-path mistake that no path shows rests on one reviewer and the final review.
 - `llmCheck` answers vary; it is a rule, not a gate.
+- Without the whitespace path a formatting-only commit of approved tests costs one short review.
+- The screenshot rules run first in the next frontend change.
 - F3: the old `gate-check` reads only `Closes #`. If the PR is split, the first PR keeps
   `Closes #1273` until its `archived` approval; the main agent changes the line to
   `Part of #1273` right after it, before the merge.
@@ -350,6 +396,7 @@ about 800 lines without tests, by the owner's "one issue, one PR" (E6).
 - 4: `scripts/flow/{lib.sh,ci-watch,gate-check,gate-approve,gate-request,restack,pr-draft,pr-ready,spec-dropped,test}`,
   `scripts/flow/fixtures/`, `.github/workflows/ci.yml`,
   `.agents/roles/{spec-writer,spec-critic,frontend-spec-critic}.md`, `openspec/workflow.md`.
+- 8: `scripts/flow/{gate-check,gate-approve,test}`, `openspec/workflow.md`.
 - 1: `scripts/flow/{lib.sh,main-red,main-flaky,flake,test}`, `.github/workflows/ci.yml`,
   `frontend/playwright.smoke.config.ts`, `openspec/workflow.md`, `.agents/delegated-mode.md`,
   `.agents/orchestrator.md`, `CONTRIBUTING.md`.
@@ -358,6 +405,8 @@ about 800 lines without tests, by the owner's "one issue, one PR" (E6).
   `.agents/roles/snippets/{triage,re-review,report-format}.md`.
 - 3: `openspec/{workflow.md,config.yaml}`, `.agents/{orchestrator,delegated-mode}.md`,
   `.agents/roles/{change-orchestrator,researcher,frontend-implementer,implementer,spec-writer}.md`.
+- 9: `.agents/zshots.md`, `openspec/config.yaml`,
+  `.agents/roles/{frontend-researcher,spec-writer,frontend-implementer,visual-reviewer,frontend-spec-critic}.md`.
 - 5: `frontend/{vite.config.ts,vite.late.config.ts,vitest-late-setup.ts,tsconfig.node.json,package.json}`,
   `scripts/frontend-files`, `.agents/roles/frontend-implementer.md`.
 - 6: `backend/build.gradle.kts`, `backend/src/test/`, `openspec/workflow.md`,
