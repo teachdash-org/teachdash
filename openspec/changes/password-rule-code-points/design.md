@@ -24,19 +24,18 @@ server counts code points (`accounts` R28).
 
 R14 on `main` has 498 characters and `--strict` allows 500. No behaviour is removed:
 
-- "an empty field shows none" left the text; `web-client/R14-S5` carries it for the profile and
-  set-password forms, and R14-S18 for all three.
-- "Forms asking for a new password twice (profile, set-password, join)" is now "The profile,
+- "Forms asking for a new password twice (profile, set-password, join)" is now "Profile,
   set-password and join forms", the same three forms.
-- "a translated hint" is now "translated hints".
-- Added: "Hints and submit count length in code points."
+- "a translated hint while the user types" is now "translated hints as users type".
+- Added: "The minimum SHALL count code points." The maximum stays counted in bytes (S2).
 
 S1-S17 are unchanged.
 
 ## Risks / Trade-offs
 
-- A test with emoji only would also pass a wrong `length / 2` → the tests mix Latin letters and
-  emoji.
+- A wrong `password.length / 2` passes the emoji-only cases, and also 3 Latin letters and 4 emoji
+  (5.5, still too short) → the valid mixed case, 7 Latin letters and 1 emoji (9 UTF-16 units,
+  8 code points; `/ 2` gives 4.5), catches it.
 - An emoji joined from several code points counts as more than 1 of the "characters" of the hint →
   accepted: the server counts the same way and the texts do not change.
 

@@ -21,6 +21,15 @@ The questions were answered by the main agent on the engineer's delegation (unat
   as they are. The count is code points, not visible characters (graphemes), because the server
   counts code points (`accounts` R28).
 
+Spec critic round 1 (all four findings accepted):
+
+- F1: the valid mixed case, 7 Latin letters and 1 emoji, is added to R14-S18 and the unit tests;
+  3 Latin letters and 4 emoji stays.
+- F2: the sentence is "The minimum SHALL count code points."
+- F3: "an empty field shows none" stays in R14, and so do main's words "the first field with a
+  hint or required message".
+- F4: R14-S18 asserts the hint after typing, before the button is pressed.
+
 ### Decisions to check
 
 All of D1-D3 are Routine.
@@ -58,8 +67,8 @@ None.
 
 ### Modified Capabilities
 
-- `web-client`: R14 says how the length is counted and has the new scenario R14-S18; its text is
-  reworded to stay under 500 characters.
+- `web-client`: R14 says how the minimum length is counted and has the new scenario R14-S18; its
+  text is reworded to stay under 500 characters.
 
 ## Out of scope
 

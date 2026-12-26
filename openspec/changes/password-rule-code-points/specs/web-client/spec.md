@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: R14 New-password hints while typing
-The profile, set-password and join forms SHALL show translated hints while the user types: length under the new password, mismatch under the repeat. Hints and submit count length in code points. A hint SHALL go once its rule is met. The button SHALL stay enabled; a refused submit sends nothing and focuses the first field with a hint or required message. A standing hint SHALL be announced once, 1 second after the last edit, unless the language changed or a submit moved focus to a hint.
+Profile, set-password and join forms SHALL show translated hints as users type: length under the new password, mismatch under the repeat. The minimum SHALL count code points. A hint SHALL go once its rule is met; an empty field shows none. The button SHALL stay enabled; a refused submit sends nothing and focuses the first field with a hint or required message. A standing hint SHALL be announced once, 1 second after the last edit, unless the language changed or a submit moved focus to a hint.
 
 #### Scenario: web-client/R14-S1 Short new password
 - **GIVEN** the profile password form, and in a second run the set-password page, with empty fields
@@ -99,10 +99,12 @@ The profile, set-password and join forms SHALL show translated hints while the u
 - **WHEN** 2 seconds pass after that event
 - **THEN** in every run the hint region holds no text
 
-#### Scenario: web-client/R14-S18 Length is counted in code points
+#### Scenario: web-client/R14-S18 The minimum length is counted in code points
 - **GIVEN** the profile password form with a current password entered, and in separate runs the set-password page and the join form with its other fields filled, each with empty password fields that show no hint
-- **WHEN** the user enters 4 emoji (8 UTF-16 units, 4 code points) in both the new password and the repeat field and presses the button
-- **THEN** in every run the translated "at least 8 characters" hint is shown under the new password field and no request is sent
+- **WHEN** the user enters 4 emoji (8 UTF-16 units, 4 code points) in both the new password and the repeat field
+- **THEN** in every run the translated "at least 8 characters" hint is shown under the new password field, without the button being pressed
+- **AND** when the user then presses the button, no request is sent and the hint stays
 - **AND** the same holds for 3 Latin letters followed by 4 emoji (11 UTF-16 units, 7 code points)
 - **AND** when the user clears both fields, no hint is shown
+- **AND** when the user then enters 7 Latin letters followed by 1 emoji (9 UTF-16 units, 8 code points) in both fields, no hint is shown
 - **AND** when the user then enters 8 emoji (32 bytes) in both fields, no hint is shown, and pressing the button sends the request
