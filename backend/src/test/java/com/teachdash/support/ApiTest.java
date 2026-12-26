@@ -484,6 +484,34 @@ public abstract class ApiTest {
 		return id;
 	}
 
+	/** Sets the hidden flag of the part directly, so that setup does not depend on the endpoint. */
+	protected void hidePart(UUID partId) {
+		jdbc.sql("update parts set hidden = true where id = :id").param("id", partId).update();
+	}
+
+	/** Clears the hidden flag of the part directly, for a later "the teacher shows the part". */
+	protected void showPart(UUID partId) {
+		jdbc.sql("update parts set hidden = false where id = :id").param("id", partId).update();
+	}
+
+	/** The stored hidden flag of the part. */
+	protected boolean isPartHidden(UUID partId) {
+		return jdbc.sql("select hidden from parts where id = :id")
+				.param("id", partId)
+				.query(Boolean.class)
+				.single();
+	}
+
+	/** Every part row with everything a teacher write can change, for comparing before and after. */
+	protected List<String> partSnapshot() {
+		return jdbc.sql("""
+				select concat_ws('|', id, lesson_id, title, position, hidden, updated_at)
+				from parts order by id
+				""")
+				.query(String.class)
+				.list();
+	}
+
 	protected long countParts(UUID lessonId) {
 		return jdbc.sql("select count(*) from parts where lesson_id = :lesson")
 				.param("lesson", lessonId)

@@ -101,7 +101,7 @@ A student SHALL submit `{"mediaId": "<canonical uuid>"}` through answers submit;
 - **WHEN** in several rounds Anna uploads the WebM and submits F1 to the item in parallel (`support/Parallel`)
 - **THEN** in each round both responses are 200 or 201 (the upload 201, the submit 200 `unchecked`), none is 500, the new file has its row, `answer_media` has exactly one row for F1, and Anna's answer files hold the sizes of the files that exist
 
-#### Scenario: item-voice-recording/R2-S11 A submit to an item of another type takes no teacher or student row lock
+#### Scenario: item-voice-recording/R2-S11 A submit to an item of another type takes no student row lock
 - **GIVEN** a logged-in student Anna of teacher A with a `voice-recording` item (with a free answer file F1 of hers) and a `gap-fill` item in an open lesson, and a test transaction holding Anna's user row `FOR UPDATE`
 - **WHEN** Anna submits an answer to the gap-fill item and waits for the response, and then submits `{"mediaId": "<F1>"}` to the voice item and waits (no sleep) until a `pg_locks` or `pg_stat_activity` query shows that submit waiting, and the test transaction then commits
 - **THEN** the gap-fill submit is 200 while the lock is held, and no `pg_stat_activity` row of it waits on a lock; the voice submit was seen waiting and is then 200 `unchecked`; neither is 500

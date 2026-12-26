@@ -54,7 +54,7 @@ public class GroupResultsRepository {
 				                   p.position as part_position, i.position as item_position
 				            from l join parts p on p.lesson_id = l.id
 				            join items i on i.part_id = p.id
-				            where i.type in (:codes) and not i.teacher_only)
+				            where i.type in (:codes) and not i.teacher_only and not p.hidden)
 				select tot.total, tot.with_open, it.id, it.part_id, it.type, it.title,
 				       count(a.item_id) filter (where a.result = 'correct')   as correct,
 				       count(a.item_id) filter (where a.result = 'wrong')     as wrong,
@@ -97,7 +97,7 @@ public class GroupResultsRepository {
 				left join lesson_access la on la.course_id = l.course_id and la.lesson_id = l.id
 				     and la.student_id = m.student_id
 				left join (parts p join items i on i.part_id = p.id
-				                  and i.type in (:codes) and not i.teacher_only)
+				                  and i.type in (:codes) and not i.teacher_only and not p.hidden)
 				     on p.lesson_id = l.id and la.student_id is not null
 				left join answers a on a.student_id = m.student_id and a.item_id = i.id
 				     and a.course_id = l.course_id

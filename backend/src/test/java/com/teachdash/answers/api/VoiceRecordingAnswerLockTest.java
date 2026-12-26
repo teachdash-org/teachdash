@@ -61,8 +61,8 @@ class VoiceRecordingAnswerLockTest extends VoiceAnswersApiTest {
 	}
 
 	@Test
-	@DisplayName("[item-voice-recording/R2-S11] A submit to an item of another type takes no teacher or student row lock")
-	void aSubmitToAnItemOfAnotherTypeTakesNoTeacherOrStudentRowLock() throws Exception {
+	@DisplayName("[item-voice-recording/R2-S11] A submit to an item of another type takes no student row lock")
+	void aSubmitToAnItemOfAnotherTypeTakesNoStudentRowLock() throws Exception {
 		// given a logged-in student Anna of teacher A with a voice-recording item (with a free answer file F1 of hers) and a gap-fill item (an answerable item of another type) in an open lesson, and a test transaction holding Anna's user row FOR UPDATE
 		UUID teacher = createTeacher("a@example.com", TEACHER_PASSWORD);
 		VoiceOpen open = openVoiceLesson(teacher, "English B1", "en", "en", "Anna", "anna@example.com");
