@@ -6964,7 +6964,7 @@ test('[web-admin-teachers/R8-S14] A resend alert of a row-pressed invite link na
   fireEvent.click(sendAgainButton())
 
   // then the alert tells her to use the invite link
-  const alert = await screen.findByRole('alert')
+  const alert = await within(noticeBox()).findByRole('alert')
   expect(alert.textContent).toBe(
     notShown('Anna Smith', en.adminTeachers.actions.inviteLink),
   )
