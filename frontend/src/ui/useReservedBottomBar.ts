@@ -4,22 +4,35 @@ import { useIsWide } from './useIsWide'
 /** The attribute of a shown sticky bottom bar, for what must not stand over it. */
 export const BOTTOM_BAR_ATTRIBUTE = 'data-bottom-bar'
 
-// While a sticky bottom bar is shown the document reserves its height (and the tab bar's below
-// 64rem) at the bottom, so it covers no focused control (WCAG 2.4.11).
-export function useReservedBottomBar(bar: RefObject<HTMLElement | null>) {
+// The sum of all shown bars, plus the tab bar's below 64rem.
+function reserveBottomBars(wide: boolean) {
+  const bars = [
+    ...document.querySelectorAll<HTMLElement>(`[${BOTTOM_BAR_ATTRIBUTE}]`),
+  ]
+  const height = `${bars.reduce((sum, bar) => sum + bar.offsetHeight, 0)}px`
+  const style = document.documentElement.style
+  if (bars.length === 0) style.scrollPaddingBottom = ''
+  else {
+    style.scrollPaddingBottom = wide
+      ? height
+      : `calc(${height} + var(--tabbar-occupied-height))`
+  }
+}
+
+// While a sticky or fixed bottom bar is shown the document reserves its height (and the tab
+// bar's below 64rem) at the bottom, so it covers no focused control (WCAG 2.4.11). A bar
+// that is always rendered passes `shown` while it has nothing to show.
+export function useReservedBottomBar(
+  bar: RefObject<HTMLElement | null>,
+  shown = true,
+) {
   const wide = useIsWide()
 
   useEffect(() => {
     const element = bar.current
-    if (!element) return
+    if (!element || !shown) return
     element.setAttribute(BOTTOM_BAR_ATTRIBUTE, '')
-    const root = document.documentElement
-    const reserve = () => {
-      const height = `${element.offsetHeight}px`
-      root.style.scrollPaddingBottom = wide
-        ? height
-        : `calc(${height} + var(--tabbar-occupied-height))`
-    }
+    const reserve = () => reserveBottomBars(wide)
     reserve()
     const observer =
       typeof ResizeObserver === 'function'
@@ -28,7 +41,8 @@ export function useReservedBottomBar(bar: RefObject<HTMLElement | null>) {
     observer?.observe(element)
     return () => {
       observer?.disconnect()
-      root.style.scrollPaddingBottom = ''
+      element.removeAttribute(BOTTOM_BAR_ATTRIBUTE)
+      reserve()
     }
-  }, [bar, wide])
+  }, [bar, wide, shown])
 }

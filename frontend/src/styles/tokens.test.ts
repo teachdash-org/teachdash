@@ -96,6 +96,7 @@ const tokens: Record<string, string> = {
   '--tabbar-height': '4rem',
   '--tabbar-occupied-height':
     'calc(var(--tabbar-height) + env(safe-area-inset-bottom))',
+  '--live-bar-height': '0px',
   '--action-bar-height': 'calc(var(--control-height) + 2 * var(--space-group))',
   '--side-panel-min': '15rem',
   '--side-panel-max': '24rem',
@@ -145,8 +146,8 @@ const fine = definitions(fineMatch?.[1] ?? '')
 const russianNames = definitions(russianMatch?.[1] ?? '')
 
 test('[web-client/R24-S1] tokens.css declares exactly the token names', () => {
-  // given the literal list of 97 names, and tokens.css read as text
-  expect(Object.keys(tokens)).toHaveLength(97)
+  // given the literal list of 98 names, and tokens.css read as text
+  expect(Object.keys(tokens)).toHaveLength(98)
 
   // when its custom property definitions are listed
   const defined = Object.keys({ ...baseNames, ...fine, ...russianNames })

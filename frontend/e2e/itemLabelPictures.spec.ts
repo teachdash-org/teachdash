@@ -17,6 +17,7 @@ import {
   lessonUrl,
   resultBlock,
   seedStudent,
+  isLivePoll,
 } from './studentSetup'
 
 // The "Picture labels" item type (web-item-label-pictures R1 to R4) against the real backend: the
@@ -494,7 +495,9 @@ test('[web-item-label-pictures/R3-S9] The student page and the lesson preview sh
     expect(loaded.length).toBeGreaterThan(0)
     expect(loaded.filter((status) => status >= 400)).toEqual([])
     page.removeAllListeners('response')
-    page.on('request', (request) => sent.push(request.url()))
+    page.on('request', (request) => {
+      if (!isLivePoll(request.url())) sent.push(request.url())
+    })
     await selects.nth(0).selectOption({ label: 'a ferry' })
     await expect(selects.nth(0).locator('option:checked')).toHaveText('a ferry')
     // the student's view stands in the answer frame with its own button (R5); the lesson

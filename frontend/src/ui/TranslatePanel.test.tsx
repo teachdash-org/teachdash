@@ -1131,3 +1131,37 @@ test('[web-translate/R1-S22] At 1280 the button flips above the words before it 
     undo()
   }
 })
+
+test('[web-live-lesson/R4-S21] The button stands above the highest of the bottom bars', () => {
+  // given the live bar at the window's bottom and the homework bar above it, the lower one
+  // first in the document, so that the first bar is not the highest
+  const undo = layOut(new DOMRect(100, 640, 80, 20), (element) => {
+    if (element.hasAttribute('data-live')) {
+      return new DOMRect(0, 736, 640, 64)
+    }
+    if (element.hasAttribute('data-bottom-bar')) {
+      return new DOMRect(0, 672, 640, 64)
+    }
+    return element.querySelector(':scope > [data-translate-lead]')
+      ? new DOMRect(0, 0, 100, 40)
+      : new DOMRect()
+  })
+  try {
+    const { container } = show(
+      <>
+        <div data-bottom-bar="" data-live="" />
+        {theory(THEORY)}
+        <HomeworkBar send="Send to Anna" onSend={() => {}} />
+      </>,
+    )
+
+    // when words are selected where the button would reach the homework bar
+    select(container, 'green apples')
+
+    // then the button stands above the selection, clear of both bars
+    expect(floatOfButton().dataset.side).toBe('above')
+    expect(floatOfButton().style.top).toBe('600px')
+  } finally {
+    undo()
+  }
+})

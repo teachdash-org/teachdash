@@ -2810,6 +2810,8 @@
   },
   "live": {
     "title": "Онлайн-урок",
+    "invite": "Учитель начал онлайн-урок: {{title}}",
+    "join": "Присоединиться",
     "started": "Начало: {{time}}",
     "connectedCount": "В\u00a0сети: {{connected}} из {{count}}",
     "connected": "В\u00a0сети",

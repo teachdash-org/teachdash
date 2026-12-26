@@ -1,6 +1,13 @@
 import { configure, getConfig } from '@testing-library/react'
-import { afterEach } from 'vitest'
+import { afterEach, vi } from 'vitest'
 import { installViewportStub, resetViewport } from './test-viewport'
+
+// Every signed-in student page reads the running live lesson (web-live-lesson R4): by default
+// there is none, so a test need not answer it. A test of that read calls `vi.unmock`.
+vi.mock('./api/liveSessions', async (importActual) => ({
+  ...(await importActual<object>()),
+  getStudentLiveSession: () => Promise.resolve(null),
+}))
 
 // jsdom does not implement the modal methods of <dialog>; this stub is enough for the
 // components: showModal opens it, close closes it and fires "close" like a browser.

@@ -43,15 +43,19 @@ export function watchSelectionPosition(
         ? clearOf.getBoundingClientRect()
         : undefined
       const taken = other?.height ? other : undefined
-      const bar = document
-        .querySelector(`[${BOTTOM_BAR_ATTRIBUTE}]`)
-        ?.getBoundingClientRect()
+      // The highest of the shown bars.
+      const barTops = [
+        ...document.querySelectorAll(`[${BOTTOM_BAR_ATTRIBUTE}]`),
+      ]
+        .map((bar) => bar.getBoundingClientRect())
+        .filter((bar) => bar.height && bar.bottom > 0)
+        .map((bar) => bar.top)
       // The button's hint runs on past the selection's end.
       const lead = float
         .querySelector('[data-translate-lead]')
         ?.getBoundingClientRect().width
       const placement = placeTranslation({
-        barTop: bar?.height && bar.bottom > 0 ? bar.top : undefined,
+        barTop: barTops.length ? Math.min(...barTops) : undefined,
         lead: lead || undefined,
         end: taken
           ? {

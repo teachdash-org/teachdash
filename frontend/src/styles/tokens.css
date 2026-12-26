@@ -92,6 +92,7 @@
   --tabbar-occupied-height: calc(
     var(--tabbar-height) + env(safe-area-inset-bottom)
   );
+  --live-bar-height: 0px;
   --action-bar-height: calc(var(--control-height) + 2 * var(--space-group));
   --side-panel-min: 15rem;
   --side-panel-max: 24rem;

@@ -2720,6 +2720,8 @@
   },
   "live": {
     "title": "Live lesson",
+    "invite": "Your teacher started a lesson: {{title}}",
+    "join": "Join",
     "started": "Started: {{time}}",
     "connectedCount": "Connected: {{connected}} of {{count}}",
     "connected": "Connected",

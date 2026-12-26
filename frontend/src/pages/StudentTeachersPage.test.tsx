@@ -104,7 +104,8 @@ function open(path = '/student/teachers', wide = true) {
 }
 
 const heading = (name: string) => screen.findByRole('heading', { name })
-const status = () => screen.getByRole('status')
+// The frame's live lesson bar has a status region outside `main`.
+const status = () => within(screen.getByRole('main')).getByRole('status')
 const tryAgain = () =>
   screen.getByRole('button', { name: en.ui.tryAgain }) as HTMLButtonElement
 
@@ -302,7 +303,8 @@ test('[web-student-teachers/R1-S5] The result is announced', async () => {
     await setUiLanguage(language)
     backend(anna)
     const view = open()
-    await screen.findByRole('status')
+    // `status` asks for `main` on each try: the loading one is replaced.
+    await waitFor(status)
     await waitFor(() =>
       expect(status().textContent).toBe(
         copy.studentTeachers.announce.replace('{{name}}', 'Anna Smith'),

@@ -6,13 +6,20 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type ReactNode,
   type RefObject,
 } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Outlet, useLocation, useNavigationType } from 'react-router'
 import { useAuth, type Role } from '../auth/AuthProvider'
 import styles from './AppFrame.module.css'
+import {
+  revealCoveredFocus,
+  TOUCH_RELEASE_EVENTS,
+  useKeepFieldClear,
+} from './keepFieldClear'
 import { LeaveGuardProvider } from './LeaveGuard'
+import { LiveBarShown } from './liveBarShown'
 import { MAIN_ID } from './Page'
 import { Rail } from './Rail'
 import { StatusMessage } from './StatusMessage'
@@ -69,7 +76,8 @@ function useFocusHeadingOnNavigation(
   }, [location.key, location.pathname, navigationType, ownQuery, column, role])
 }
 
-export function AppFrame() {
+// `banner` is the student's live lesson bar: a page calls the API, the frame only places it.
+export function AppFrame({ banner }: { banner?: ReactNode }) {
   const { state, logout, loggingOut, watchLogoutFailure } = useAuth()
   const departingControlHadFocus = useRef(false)
   const captureFocus = useCallback(() => {
@@ -120,6 +128,15 @@ export function AppFrame() {
   }, [logout])
 
   const user = state.status === 'user' ? state.user : undefined
+  // A student's focused control stays clear of the live lesson bar (web-live-lesson R4-S22,
+  // S29). Presses are recorded all the time, so that one that began before the bar appeared
+  // is known; only the focus handler waits for the bar.
+  const [liveBarShown, setLiveBarShown] = useState(false)
+  const fieldClear = useKeepFieldClear(column, TOUCH_RELEASE_EVENTS, 'controls')
+  // After the bar's own effects: its height is set and reserved.
+  useEffect(() => {
+    if (liveBarShown && column.current) revealCoveredFocus(column.current)
+  }, [liveBarShown])
   const navigation = user ? (
     <Rail
       user={user}
@@ -151,9 +168,19 @@ export function AppFrame() {
         ) : null}
         <div className={user && (wide ? styles.withRail : styles.withTabs)}>
           {wide ? navigation : null}
-          <div ref={column} className={styles.column}>
+          <div
+            ref={column}
+            className={styles.column}
+            onFocus={liveBarShown ? fieldClear.onFocus : undefined}
+            onPointerDown={fieldClear.onPointerDown}
+          >
             <Outlet context={wide} />
           </div>
+          {/* Outside the column, which is a size container, and after it, so that its read
+              follows the page's own. */}
+          {user?.role === 'STUDENT' ? (
+            <LiveBarShown value={setLiveBarShown}>{banner}</LiveBarShown>
+          ) : null}
           {wide ? null : navigation}
         </div>
       </LogoutFailed>

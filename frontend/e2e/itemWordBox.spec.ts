@@ -11,7 +11,7 @@ import { chooseLanguage, createTeacherAndLoginInUi, tabKey } from './accounts'
 import { settingsStops } from './itemSettingsStops'
 import { expectTitleFocused, post } from './itemSetup'
 import { settle } from './layout'
-import { lessonUrl, seedStudent } from './studentSetup'
+import { lessonUrl, seedStudent, isLivePoll } from './studentSetup'
 
 // The "Gap fill with a word box" item type (web-item-word-box R1, R2) against the real backend:
 // the row in the outline, the picker's group, the draft flow, Discard, the layout of the three
@@ -2619,7 +2619,7 @@ for (const lang of ['en', 'ru'] as const) {
       expect(await wordsOf(view).allTextContents(), at).toEqual(received[0])
       await settle(page)
       expect(
-        sent.map((request) => request.url()),
+        sent.map((request) => request.url()).filter((url) => !isLivePoll(url)),
         at,
       ).toEqual([])
     }

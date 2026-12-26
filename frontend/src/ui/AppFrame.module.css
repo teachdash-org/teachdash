@@ -7,6 +7,26 @@
 /* The main area: a size container for the queries of later steps. Inert for now. */
 .column {
   container: main / inline-size;
+  /* The student's live lesson bar is fixed: the page grows by its height at its end. */
+  padding-block-end: var(--live-bar-height);
+}
+
+/* With the student's live lesson bar shown a control scrolled to stops short of it, with
+   room for its focus ring. Keep the list in step with `CONTROLS` of `keepFieldClear.ts`. */
+.column:has(+ [data-bottom-bar])
+  :where(
+    a[href],
+    button,
+    input,
+    select,
+    textarea,
+    summary,
+    audio[controls],
+    video,
+    iframe,
+    [tabindex]:not([tabindex='-1'])
+  ) {
+  scroll-margin-block: var(--space-adjacent);
 }
 
 /* At 64rem and wider the page sits at the left of its column, not centred. */
