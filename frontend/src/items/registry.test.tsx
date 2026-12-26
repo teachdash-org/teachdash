@@ -8,6 +8,7 @@ import {
   type AnyItemTypeEntry,
   type EditorProps,
   type ItemTypeEntry,
+  type MarkedViewProps,
   type PayloadErrors,
   type ViewProps,
 } from './registry'
@@ -48,6 +49,9 @@ function StubView() {
 function StubResult() {
   return null
 }
+function StubMarkedView({ checked }: MarkedViewProps<GapContent, GapAnswer>) {
+  return checked ? checked.answer.join(' ') : null
+}
 
 const common = {
   code: 'stub',
@@ -85,6 +89,8 @@ test('[web-content-items/R7-S8] The entry type accepts every part of the contrac
     AnswerResult: StubResult,
   }
   const noDraft = { ...common, initialPayload: (): GapPayload | null => null }
+  const unmarked = { ...plain, View: StubMarkedView }
+  const markedInPlace = { ...unmarked, marksInView: true as const }
 
   // then they are accepted
   expect(accept<GapPayload, GapContent, GapAnswer>(plain)).toBe(plain)
@@ -107,6 +113,24 @@ test('[web-content-items/R7-S8] The entry type accepts every part of the contrac
   expectTypeOf(noDraft).not.toExtend<ItemTypeEntry<GapPayload, GapContent>>()
   // @ts-expect-error a null initial payload needs a draft payload
   accept<GapPayload, GapContent, GapAnswer>(noDraft)
+
+  // and an entry with marksInView may have a View that reads `checked`, which no other may
+  expect(accept<GapPayload, GapContent, GapAnswer>(markedInPlace)).toBe(
+    markedInPlace,
+  )
+  expectTypeOf(markedInPlace).toExtend<
+    ItemTypeEntry<GapPayload, GapContent, GapAnswer>
+  >()
+  expectTypeOf(unmarked).not.toExtend<
+    ItemTypeEntry<GapPayload, GapContent, GapAnswer>
+  >()
+  // @ts-expect-error a View that reads `checked` needs marksInView
+  accept<GapPayload, GapContent, GapAnswer>(unmarked)
+  expectTypeOf<
+    MarkedViewProps<GapContent, GapAnswer>['checked']
+  >().toEqualTypeOf<
+    { answer: GapAnswer; marks: unknown; acceptedAnswers: unknown } | undefined
+  >()
 
   // and the props of the Editor, the View and the AnswerResult are the contract's
   expectTypeOf<EditorProps<GapPayload>>().toEqualTypeOf<{

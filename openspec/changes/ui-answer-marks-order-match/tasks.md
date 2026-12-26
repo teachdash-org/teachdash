@@ -23,11 +23,11 @@ Frontend-only change: no "Failing tests" section and no test review task. Each g
 
 ## 4. Cross-type tests
 
-- [ ] 4.1 `items/translateMarks.test.tsx`: cases for web-translate/R1-S27 (and its R1-S9 clause) on the three Views with `checked`, expecting the right answers of S27 plus the hint and column titles of R1-S7; web-translate/R1-S8 keeps its picture-labels cases; the matching, sort and reorder teacher-component cases are retitled as in design.md.
-- [ ] 4.2 `items/registry.test.tsx`: web-content-items/R7-S8 with the `checked` and `marksInView` type assertions; verify with `scripts/frontend-files check`, as the proof is the type check.
-- [ ] 4.3 `ui/ResultRows.test.tsx`: the containment expression `/container-type|container-name|container:|@container|@media/`; prove it fails with `container: rows / inline-size` added to `ResultRows.module.css`, then restore.
-- [ ] 4.4 E2e `answerResultLayout.spec.ts` (web-student-content/R4-S19, R5-S9, R6-S2) and `itemLabelPicturesAnswer.spec.ts` (web-item-label-pictures/R7-S4) as in the table; verify with `scripts/frontend-files check`.
-- [ ] 4.5 Search `frontend/e2e` and `frontend/src` once more for tests that read rows of the three types on a student page (`items.{matching,reorder,sort}.result`, `rowsOf`, `form ol`); verify each hit is in the design.md table and handled.
+- [x] 4.1 `items/translateMarks.test.tsx`: cases for web-translate/R1-S27 (and its R1-S9 clause) on the three Views with `checked`, expecting the right answers of S27 plus the hint and column titles of R1-S7; web-translate/R1-S8 keeps its picture-labels cases; the matching, sort and reorder teacher-component cases are retitled as in design.md.
+- [x] 4.2 `items/registry.test.tsx`: web-content-items/R7-S8 with the `checked` and `marksInView` type assertions; verify with `scripts/frontend-files check`, as the proof is the type check.
+- [x] 4.3 `ui/ResultRows.test.tsx`: the containment expression `/container-type|container-name|container:|@container|@media/`; prove it fails with `container: rows / inline-size` added to `ResultRows.module.css`, then restore.
+- [x] 4.4 E2e `answerResultLayout.spec.ts` (web-student-content/R4-S19, R5-S9, R6-S2) and `itemLabelPicturesAnswer.spec.ts` (web-item-label-pictures/R7-S4) as in the table; verify with `scripts/frontend-files check`.
+- [x] 4.5 Search `frontend/e2e` and `frontend/src` once more for tests that read rows of the three types on a student page (`items.{matching,reorder,sort}.result`, `rowsOf`, `form ol`); verify each hit is in the design.md table and handled.
 
 ## 5. After the last slice
 

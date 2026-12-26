@@ -129,7 +129,9 @@ test('[web-item-label-pictures/R7-S4] A row without media has the same DOM and c
     `${import.meta.dirname}/ResultRows.module.css`,
     'utf8',
   )
-  expect(css).not.toMatch(/container-type|@container|@media/)
+  expect(css).not.toMatch(
+    /container-type|container-name|container:|@container|@media/,
+  )
   expect(css).toMatch(
     /\.media \{[^}]*width: var\(--thumbnail-width\);[^}]*max-width: 100%;/,
   )

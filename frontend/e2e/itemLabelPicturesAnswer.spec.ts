@@ -1274,6 +1274,20 @@ test('[web-item-label-pictures/R7-S4] A held picture keeps its frame, a failed o
         .filter((type) => type !== 'normal'),
     ),
   ).toEqual([])
+
+  // and nor the rows of another type, where they are still shown: the teacher's results page
+  await openTeacherResults(page, seeded)
+  const gapRows = page.getByRole('list', {
+    name: en.items.gapFill.result.perGap,
+  })
+  await expect(gapRows.getByRole('listitem')).toHaveCount(3)
+  expect(
+    await gapRows.evaluate((list) =>
+      [list, ...list.querySelectorAll('*')]
+        .map((node) => getComputedStyle(node).containerType)
+        .filter((type) => type !== 'normal'),
+    ),
+  ).toEqual([])
 })
 
 const lines = (lang: Lang) =>

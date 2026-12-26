@@ -344,6 +344,14 @@ test.each([
     ),
     texts: ['cat', 'barks', 'meows', 'dog', 'meows', 'barks'],
   },
+])(
+  "[web-item-matching/R6-S8] The teacher's rows mark the stored strings only: $name",
+  ({ node, texts }) => {
+    expect(marked(node)).toEqual({ texts, contexts: contextsOf(texts) })
+  },
+)
+
+test.each([
   {
     name: 'sort',
     node: result(
@@ -360,6 +368,14 @@ test.each([
     node: result(sortEntry, sort, [[], ['cat']], ['wrong'], [['Animals']]),
     texts: ['cat', 'Animals'],
   },
+])(
+  "[web-item-sort/R6-S9] The teacher's rows mark the stored strings only: $name",
+  ({ node, texts }) => {
+    expect(marked(node)).toEqual({ texts, contexts: contextsOf(texts) })
+  },
+)
+
+test.each([
   {
     name: 'reorder of sentences',
     node: result(
@@ -393,6 +409,14 @@ test.each([
     ),
     texts: [],
   },
+])(
+  "[web-item-reorder/R6-S8] The teacher's rows mark the stored strings only: $name",
+  ({ node, texts }) => {
+    expect(marked(node)).toEqual({ texts, contexts: contextsOf(texts) })
+  },
+)
+
+test.each([
   {
     name: 'picture labels, drag',
     node: result(
@@ -430,6 +454,116 @@ test.each([
   '[web-translate/R1-S8] Result rows mark the stored strings only: $name',
   ({ node, texts }) => {
     expect(marked(node)).toEqual({ texts, contexts: contextsOf(texts) })
+  },
+)
+
+// A View of a checked answer that marks in place: the answer stands as it was checked.
+const checkedView = (
+  entry: unknown,
+  content: unknown,
+  answer: unknown,
+  marks: unknown,
+  acceptedAnswers: unknown,
+) =>
+  view(entry, content, {
+    answer,
+    onAnswer: () => {},
+    checked: { answer, marks, acceptedAnswers },
+  })
+
+// `texts`: what is marked. `inButtons`: the sent values, each inside a button. `plain`: the
+// shown texts outside a button that are no stored string.
+const inPlace = [
+  {
+    name: 'matching',
+    node: checkedView(
+      matchingEntry,
+      matching,
+      ['barks', 'meows'],
+      ['wrong', 'wrong'],
+      [['meows'], ['barks']],
+    ),
+    texts: ['meows', 'barks'],
+    inButtons: ['cat', 'dog', 'meows', 'barks'],
+    plain: [],
+  },
+  {
+    name: 'sort, with an untitled column',
+    node: checkedView(
+      sortEntry,
+      { titles: ['Animals', 'Fruit', ''], words: ['cat', 'pear', 'fig'] },
+      [['pear'], [], ['cat']],
+      ['wrong', 'wrong'],
+      [['Fruit'], ['Animals']],
+    ),
+    // the two column titles, each also the right answer under the other column's word
+    texts: ['Animals', 'Fruit', 'Fruit', 'Animals'],
+    inButtons: ['fig', 'pear', 'cat'],
+    plain: ['Column 3'],
+  },
+  {
+    name: 'reorder of sentences',
+    node: checkedView(
+      reorderEntry,
+      reorder('sentences', ['It rains.', 'Stay in.']),
+      [['Stay in.', 'It rains.']],
+      ['wrong'],
+      [['It rains.', 'Stay in.']],
+    ),
+    texts: ['Start with the subject.', 'It rains.', 'Stay in.'],
+    inButtons: ['Stay', 'rains'],
+    plain: [],
+  },
+  {
+    name: 'reorder of words',
+    node: checkedView(
+      reorderEntry,
+      reorder('words', ['I', 'like']),
+      [['like', 'I']],
+      ['wrong'],
+      [['I', 'like']],
+    ),
+    texts: ['Start with the subject.'],
+    inButtons: ['like', 'I'],
+    plain: ['I like'],
+  },
+  {
+    name: 'reorder of letters',
+    node: checkedView(
+      reorderEntry,
+      reorder('letters', ['c', 'a', 't']),
+      [['t', 'a', 'c']],
+      ['wrong'],
+      [['c', 'a', 't']],
+    ),
+    texts: ['Start with the subject.'],
+    inButtons: ['t', 'a', 'c'],
+    plain: ['cat'],
+  },
+]
+
+test.each(inPlace)(
+  '[web-translate/R1-S27] Right answers marked in place are marked: $name',
+  ({ node, texts }) => {
+    expect(marked(node)).toEqual({ texts, contexts: contextsOf(texts) })
+  },
+)
+
+test.each(inPlace)(
+  '[web-translate/R1-S9] A sent value in a button and a joined right order offer nothing: $name',
+  ({ node, inButtons, plain }) => {
+    const { container } = onPage(node)
+    const buttons = Array.from(container.querySelectorAll('button'))
+
+    for (const value of inButtons) {
+      const own = buttons.find((each) => each.textContent!.includes(value))!
+      select(own, value)
+      expect(button(), value).toBeNull()
+    }
+    for (const value of plain) {
+      select(container, value)
+      expect(button(), value).toBeNull()
+    }
   },
 )
 
