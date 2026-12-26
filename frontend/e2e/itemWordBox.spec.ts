@@ -1768,7 +1768,7 @@ test('[web-item-word-box/R3-S11] The look of the box words, the picked word, the
 
   // a gap button has the surface, the control border, the radius, the reading text, the minimum
   // width and height, no vertical padding, the maximum width, the margin on every side and
-  // `vertical-align: middle`, filled and empty, and the empty one is never dimmed (a word is
+  // `vertical-align: baseline`, filled and empty, and the empty one is never dimmed (a word is
   // picked now)
   for (const each of [gap1, gap2]) {
     await expect(each).toHaveCSS('background-color', surface)
@@ -1788,7 +1788,7 @@ test('[web-item-word-box/R3-S11] The look of the box words, the picked word, the
     await expect(each).toHaveCSS('max-width', '100%')
     for (const side of ['top', 'right', 'bottom', 'left'])
       await expect(each).toHaveCSS(`margin-${side}`, `${tokens.adjacent}px`)
-    await expect(each).toHaveCSS('vertical-align', 'middle')
+    await expect(each).toHaveCSS('vertical-align', 'baseline')
     await expect(each).toHaveCSS('touch-action', 'manipulation')
     await expect(each).toBeEnabled()
     await expect(each).toHaveCSS('opacity', '1')
@@ -1871,6 +1871,177 @@ test('[web-item-word-box/R3-S11] The look of the box words, the picked word, the
     true,
   )
 })
+
+// ---- The word in a gap stands on the baseline of the text (R3-S15) ----
+
+// One short line that fits 360 CSS px, so each gap stands on the line of the word before it. The
+// wrong word goes into the last gap, so its "Right answer" text moves no gap.
+const baselineLines = {
+  en: {
+    segments: [t('I '), g('go'), t(' a '), g('ran'), t('.')],
+    right: ['go', 'ran'],
+    wrong: 'swim',
+  },
+  ru: {
+    segments: [t('Я '), g('иду'), t(' и '), g('спит'), t('.')],
+    right: ['иду', 'спит'],
+    wrong: 'поёт',
+  },
+}
+
+// Where a gap stands, read through zero-size inline boxes: `rise` is from the baseline of the
+// words before the gap up to the gap's top, `label` from that baseline to the one of the word in
+// a filled gap. Nothing goes into an empty gap: it would give the button the baseline under test.
+const readBaseline = (gap: Locator) =>
+  gap.evaluate((el) => {
+    const probe = () => {
+      const mark = document.createElement('span')
+      mark.style.cssText = 'display:inline-block;width:0;height:0'
+      return mark
+    }
+    const outer = el.parentElement!.tagName === 'P' ? el : el.parentElement!
+    const before = probe()
+    outer.before(before)
+    const words = before.getBoundingClientRect().bottom
+    const box = el.getBoundingClientRect()
+    const rise = words - box.top
+    before.remove()
+    // a filled gap holds its hidden prefix and the word, an empty one its hidden name only
+    let label: number | null = null
+    if (el.childElementCount > 1) {
+      const inside = probe()
+      el.lastElementChild!.append(inside)
+      label = inside.getBoundingClientRect().bottom - words
+      inside.remove()
+    }
+    return {
+      rise,
+      label,
+      height: box.height,
+      paragraph: el.closest('p')!.getBoundingClientRect().height,
+    }
+  })
+
+for (const lang of ['en', 'ru'] as const) {
+  test(`[web-item-word-box/R3-S15] The word in a gap stands on the baseline of the text, and an empty gap stands level with a filled one (${lang})`, async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    test.setTimeout(120_000)
+    // given a lesson with one short line of two gaps (an item for each width), on the student
+    // page
+    const widths = phone ? [360] : [1280, 360]
+    const line = baselineLines[lang]
+    const seed = await seedStudent(
+      page,
+      playwright,
+      baseURL,
+      [
+        {
+          title: 'Greetings',
+          open: true,
+          parts: [
+            {
+              title: 'Warm-up',
+              items: widths.map((width) => ({
+                type: 'gap-fill-word-box',
+                title: `Line ${width}`,
+                payload: {
+                  segments: line.segments,
+                  extraWords: [line.wrong],
+                },
+              })),
+            },
+          ],
+        },
+      ],
+      { instructionLanguage: lang },
+    )
+    if (lang === 'ru') await chooseLanguage(page, 'ru')
+
+    for (const [item, width] of widths.entries()) {
+      await page.setViewportSize({ width, height: 800 })
+      await page.goto(lessonUrl(seed))
+      const view = viewAt(page.locator('main'), lang, item)
+      const gaps = gapsOf(view)
+      await expect(gaps).toHaveCount(2)
+      await settle(page)
+      const check = page
+        .locator('main form')
+        .nth(item)
+        .getByRole('button', {
+          name: copy(lang).studentLesson.check,
+          exact: true,
+        })
+      const place = async (word: string, gap: number) => {
+        await placeWord(view, word, gap)
+        await expect(gaps.nth(gap)).toContainText(word)
+      }
+      // Both gaps empty and unmarked: what every later state is compared with.
+      const empty = [
+        await readBaseline(gaps.nth(0)),
+        await readBaseline(gaps.nth(1)),
+      ]
+      const expectLevel = async (state: string, filled: number[]) => {
+        for (const gap of [0, 1]) {
+          const read = await readBaseline(gaps.nth(gap))
+          const at = `${lang} at ${width}, ${state}, gap ${gap + 1}`
+          // the gap stands on the line of the word before it
+          expect(read.rise, `${at}: on the line`).toBeGreaterThan(0)
+          expect(read.rise, `${at}: on the line`).toBeLessThan(read.height)
+          expect(
+            Math.abs(read.rise - empty[gap].rise),
+            `${at}: top of the gap`,
+          ).toBeLessThanOrEqual(0.5)
+          if (filled.includes(gap)) {
+            expect(
+              Math.abs(read.label ?? Infinity),
+              `${at}: word baseline`,
+            ).toBeLessThanOrEqual(0.5)
+          }
+        }
+      }
+      const expectSameHeight = async (state: string) => {
+        const { paragraph } = await readBaseline(gaps.nth(0))
+        expect(
+          Math.abs(paragraph - empty[0].paragraph),
+          `${lang} at ${width}, ${state}: paragraph height`,
+        ).toBeLessThanOrEqual(0.5)
+      }
+      await expectLevel('both empty', [])
+
+      // when one gap is empty and the other filled
+      await place(line.wrong, 1)
+      // then the word is on the baseline and both gaps stand where they stood
+      await expectLevel('one filled', [1])
+      await expectSameHeight('one filled')
+
+      // when the empty gap is refused at the send
+      await check.focus()
+      await page.keyboard.press('Enter')
+      await expect(gaps.nth(0)).toHaveAttribute('aria-invalid', 'true')
+      await expectLevel('empty gap invalid', [1])
+
+      // when it is filled too
+      await place(line.right[0], 0)
+      await expect(gaps.nth(0)).not.toHaveAttribute('aria-invalid', /.*/)
+      await expectLevel('both filled', [0, 1])
+      await expectSameHeight('both filled')
+
+      // when the filled gaps are checked right and wrong
+      await check.focus()
+      await page.keyboard.press('Enter')
+      const { result } = copy(lang).studentLesson
+      await expect(gaps.nth(0)).toHaveAccessibleDescription(result.correct)
+      await expect(gaps.nth(1)).toHaveAccessibleDescription(
+        `${result.wrong} ${fill(copy(lang).items.wordBox.result.rightAnswer, { answer: line.right[1] })}`,
+      )
+      await settle(page)
+      await expectLevel('checked', [0, 1])
+    }
+  })
+}
 
 // ---- The keys (R3-S8, R3-S12) ----
 
