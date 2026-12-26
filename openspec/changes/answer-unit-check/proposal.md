@@ -94,7 +94,8 @@ None.
 - `homework`: R4, R7, counts of complete answers and the new entry properties.
 - `groups`: R7, counts of complete answers.
 - `live-lesson`: R5, R14, R15, events only for a submit that writes.
-- `item-dropdown`, `item-gap-fill-word-box`, `item-label-pictures`, `item-matching`, `item-numeric`, `item-reorder`, `item-sort`, `item-test`, `item-true-false`: scenarios that submitted several variants to one answer, the matching "used once" rule and the order of a sort's marks.
+- `item-dropdown`, `item-gap-fill-word-box`, `item-label-pictures`, `item-matching`, `item-numeric`, `item-reorder`, `item-sort`, `item-test`, `item-true-false`: scenarios that submitted several variants to one answer, the matching "used once" rule and the order of a sort's marks; the submit response also has `complete` and `units` (O6), and without a limit `units` holds the accepted answers, so a "body contains none of" check covers the body outside them.
+- `item-free-text`, `item-photo-answer`, `item-voice-recording` (and `item-test` R5): the submit response also has `complete` true and `units` null (O6).
 - `web-item-label-pictures`: R5-S2 and R6-S7 only (O8).
 
 ## Impact
