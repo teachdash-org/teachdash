@@ -4,9 +4,9 @@ Frontend-only change: no "Failing tests" section and no test review task. Each g
 
 ## 1. Matching (design.md "Implementation notes", Matching)
 
-- [ ] 1.1 `items/matching/entry.tsx` and its CSS: `marksInView`, the mark and right answer on left items, hover and error precedence; verify with `scripts/frontend-files check` and `format`.
-- [ ] 1.2 Vitest for web-item-matching/R6-S1 to S6, S9 to S12 and S14: `items/matching/Result.test.tsx` as in the design.md table plus the new cases; `AnswerResult.test.tsx` stays green.
-- [ ] 1.3 E2e `itemMatchingAnswer.spec.ts`: every matching row of the design.md table, R6-S13 and the R6-S11 dimming test of design.md "New e2e tests for the dimming"; verify with `scripts/frontend-files check`.
+- [x] 1.1 `items/matching/entry.tsx` and its CSS: `marksInView`, the mark and right answer on left items, hover and error precedence; verify with `scripts/frontend-files check` and `format`.
+- [x] 1.2 Vitest for web-item-matching/R6-S1 to S6, S9 to S12 and S14: `items/matching/Result.test.tsx` as in the design.md table plus the new cases; `AnswerResult.test.tsx` stays green.
+- [x] 1.3 E2e `itemMatchingAnswer.spec.ts`: every matching row of the design.md table, R6-S13 and the R6-S11 dimming test of design.md "New e2e tests for the dimming"; verify with `scripts/frontend-files check`.
 
 ## 2. Reorder (design.md "Implementation notes", Reorder)
 

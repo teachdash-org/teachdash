@@ -97,7 +97,11 @@
 }
 
 @media (hover: hover) {
-  .item:not([aria-pressed='true']):not([aria-invalid='true']):not(
+  .item:not(
+      [aria-pressed='true'],
+      [aria-invalid='true'],
+      .correct,
+      .wrong,
       :disabled
     ):hover {
     border-color: var(--color-text-muted);
@@ -129,6 +133,33 @@
   border-color: var(--color-danger-text);
 }
 
+/* A checked left item (web-item-matching R6): the strong status border, the subtle fill and
+   the icon at its end; the padding is reduced as above, so the text does not move. A pressed
+   one keeps the accent fill and takes the status border, as the error look does. */
+.item.correct,
+.item.wrong {
+  padding: calc(
+    var(--space-group) - var(--border-width-strong) + var(--border-width)
+  );
+  border-width: var(--border-width-strong);
+}
+
+.item.correct {
+  border-color: var(--color-success-text);
+}
+
+.item.wrong {
+  border-color: var(--color-danger-text);
+}
+
+.item.correct:not([aria-pressed='true']) {
+  background: var(--color-success-background);
+}
+
+.item.wrong:not([aria-pressed='true']) {
+  background: var(--color-danger-background);
+}
+
 /* While the answer is sent or held (web-item-matching R5-S5): the badge and the pressed state
    stay, the item is dimmed and takes no hover change. */
 .item:disabled {
@@ -136,7 +167,7 @@
   cursor: not-allowed;
 }
 
-/* The next item is `--space-group` below the message of a marked one in total (the list gap
+/* The next item is `--space-group` below the message or right answer of a marked one in total (the list gap
    is `--space-inline`, so the entry adds the difference). */
 .items > li.marked:not(:last-child) {
   margin-block-end: calc(var(--space-group) - var(--space-inline));
@@ -151,6 +182,15 @@
 .label {
   flex: 1;
   min-inline-size: 0;
+}
+
+/* The result icon stands on the first line of the text, however many lines it has. */
+.markSlot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  align-self: flex-start;
+  block-size: calc(var(--line-height-reading) * 1em);
 }
 
 /* The pair number: a neutral chip, tabular figures, as wide as an icon at least. */

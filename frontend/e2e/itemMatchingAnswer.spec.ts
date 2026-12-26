@@ -9,7 +9,13 @@ import {
 import en from '../src/i18n/en.json' with { type: 'json' }
 import ru from '../src/i18n/ru.json' with { type: 'json' }
 import { ACCEPT } from '../src/api/headers'
-import { chooseLanguage, csrfHeaders, loginContext, tabKey } from './accounts'
+import {
+  chooseLanguage,
+  csrfHeaders,
+  loginContext,
+  loginInUi,
+  tabKey,
+} from './accounts'
 import { settle } from './layout'
 import {
   expectNoSideScroll,
@@ -135,9 +141,43 @@ const resultWord = (page: Page, text: string, index = 0) =>
   form(page, index)
     .locator('p > span')
     .filter({ hasText: new RegExp(`^${text}$`) })
-const rowsOf = (page: Page, lang: Lang = 'en', item = 0) =>
-  form(page, item).getByRole('list', {
-    name: copy(lang).items.matching.result.perPair,
+// The rows, which only the teacher's results page draws; a student page has none.
+const rowsOf = (page: Page, lang: Lang = 'en') =>
+  page.getByRole('list', { name: copy(lang).items.matching.result.perPair })
+// A left item of a student page, whose description says what the check found.
+const leftItem = (page: Page, text: string, lang: Lang = 'en', item = 0) =>
+  anyItem(leftList(page, lang, item), text, lang)
+// The list entry of a left item: its button and, under it, the right answer of a wrong one.
+const entryOf = (button: Locator) => button.locator('xpath=..')
+const starts = (word: string) => new RegExp(`^${escape(word)}`)
+const rightLine = (lang: Lang, answer: string) =>
+  copy(lang).items.matching.result.rightAnswer.replace('{{answer}}', answer)
+
+// The same student's lesson on the teacher's results page, where the rows stay.
+async function openTeacherResults(page: Page, seeded: Seeded, lang: Lang) {
+  await page.context().clearCookies()
+  await page.evaluate(() => localStorage.clear())
+  await loginInUi(page, seeded.teacher, /\/teacher$/)
+  if (lang === 'ru') await chooseLanguage(page, 'ru')
+  await page.goto(
+    `/teacher/courses/${seeded.courseId}/students/${seeded.studentId}/lessons/${seeded.lessons[0].id}`,
+  )
+  const rows = rowsOf(page, lang).getByRole('listitem')
+  await expect(rows.first()).toBeVisible()
+  return rows
+}
+
+// Whether the element and every ancestor up to the form is shown at full opacity.
+const notDimmed = (locator: Locator) =>
+  locator.evaluate((element) => {
+    for (
+      let node: Element | null = element;
+      node && node.tagName !== 'FORM';
+      node = node.parentElement
+    ) {
+      if (getComputedStyle(node).opacity !== '1') return false
+    }
+    return true
   })
 // The frame's own live region (a direct child of the form), apart from the View's.
 const frameStatus = (page: Page, item = 0) =>
@@ -410,7 +450,9 @@ test('[web-item-matching/R5-S2] Tab visits the left items, the right items and S
   await sendButton(page).focus()
   await page.keyboard.press('Space')
   await expect.poll(() => bodies.length).toBe(1)
-  await expect(rowsOf(page)).toBeVisible()
+  await expect(leftItem(page, 'apple')).toHaveAccessibleDescription(
+    starts(en.studentLesson.result.wrong),
+  )
   await sendButton(page).focus()
   await page.keyboard.press('Enter')
   await expect.poll(() => bodies.length).toBe(2)
@@ -443,7 +485,9 @@ test('[web-item-matching/R5-S2] Send sends the right text of each left item in t
   await expect.poll(() => calls.length).toBe(2)
   expect(bodies).toEqual([{ answer: ['яблоко', 'собака', 'дом'] }])
   expect(calls).toEqual(['PUT answer', 'GET answers'])
-  await expect(rowsOf(page)).toBeVisible()
+  await expect(leftItem(page, 'apple')).toHaveAccessibleDescription(
+    starts(en.studentLesson.result.correct),
+  )
 
   // and the backend stored and returns the same array
   const response = await page.request.get(
@@ -605,14 +649,19 @@ test('[web-item-matching/R5-S5] While busy or held the items are disabled and fo
   const idle = (await sendButton(page).boundingBox())!
   const opacity = await tokenOf(page, 'opacity', '--opacity-disabled')
   const hovers = await canHover(page)
-  if (hovers) {
-    await withoutTransitions(page, paired(leftList(page), 'apple', 1))
+  await withoutTransitions(page, paired(leftList(page), 'apple', 1))
+  // What the items look like before a send: a marked one has its status border and icon.
+  const look = async () => {
+    await page.mouse.move(0, 0)
+    return {
+      borders: await everyItem(page).evaluateAll((nodes) =>
+        nodes.map((node) => getComputedStyle(node).borderTopColor),
+      ),
+      marks: await everyItem(page).locator('svg').count(),
+    }
   }
-  const border = await paired(leftList(page), 'apple', 1).evaluate(
-    (el) => getComputedStyle(el).borderTopColor,
-  )
 
-  const busy = async () => {
+  const busy = async (before: Awaited<ReturnType<typeof look>>) => {
     await expect(everyItem(page)).toHaveCount(6)
     for (const button of await everyItem(page).all()) {
       await expect(button).toBeDisabled()
@@ -620,15 +669,17 @@ test('[web-item-matching/R5-S5] While busy or held the items are disabled and fo
       await expect(button).toHaveCSS('cursor', 'not-allowed')
       // a paired item keeps its badge and has no aria-pressed
       await expect(button).not.toHaveAttribute('aria-pressed', /.*/)
-      await expect(button.locator('span[aria-hidden="true"]')).toHaveText(
-        /^[123]$/,
-      )
+      await expect(
+        button
+          .locator('span[aria-hidden="true"]')
+          .filter({ hasText: /^[123]$/ }),
+      ).toHaveCount(1)
     }
-    if (hovers) {
-      for (const button of await everyItem(page).all()) {
-        await button.hover({ force: true })
-        await expect(button).toHaveCSS('border-top-color', border)
-      }
+    // the marks stay while disabled
+    await expect(everyItem(page).locator('svg')).toHaveCount(before.marks)
+    for (const [index, button] of (await everyItem(page).all()).entries()) {
+      if (hovers) await button.hover({ force: true })
+      await expect(button).toHaveCSS('border-top-color', before.borders[index])
     }
     const sending = page.getByRole('button', {
       name: en.studentLesson.checking,
@@ -641,8 +692,10 @@ test('[web-item-matching/R5-S5] While busy or held the items are disabled and fo
 
   // when Check is pressed and a second submit is dispatched in code
   const first = await hold(page, ANSWER_PUT, 'PUT')
+  const unchecked = await look()
+  expect(unchecked.marks).toBe(0)
   await send(page)
-  await busy()
+  await busy(unchecked)
   await form(page).evaluate((node) => (node as HTMLFormElement).requestSubmit())
   first.release()
   await first.stop()
@@ -657,8 +710,10 @@ test('[web-item-matching/R5-S5] While busy or held the items are disabled and fo
 
   // and the second run: the PUT answered, the re-read held
   const second = await hold(page, ANSWERS, 'GET')
+  await expect(everyItem(page).locator('svg')).toHaveCount(3)
+  const checked = await look()
   await send(page)
-  await busy()
+  await busy(checked)
   second.release()
   await second.stop()
   await expect(paired(leftList(page), 'apple', 1)).toBeEnabled()
@@ -677,8 +732,10 @@ test('[web-item-matching/R5-S5] While busy or held the items are disabled and fo
 
   // and Tab skips the disabled items while the PUT is held
   const fourth = await hold(page, ANSWER_PUT, 'PUT')
+  await expect(everyItem(page).locator('svg')).toHaveCount(3)
+  const again = await look()
   await send(page)
-  await busy()
+  await busy(again)
   for (let index = 0; index < 3; index++) {
     await page.keyboard.press(tabKey(browserName))
     await expect(form(page).locator('ul button:focus')).toHaveCount(0)
@@ -914,10 +971,35 @@ test('[web-item-matching/R6-S1] A correct result has a row for every left item',
   await send(page)
   await expect(resultWord(page, en.studentLesson.result.correct)).toBeVisible()
 
-  // then a list named "Result per pair" has three rows, in the left order
-  const rows = rowsOf(page).getByRole('listitem')
-  await expect(rows).toHaveCount(3)
+  // then there is no list, and every left item is marked correct, with the icon in its button
   const small = await tokenOf(page, 'width', '--icon-size-small')
+  const strong = await borderWidthOf(page, '--border-width-strong')
+  const success = await tokenOf(page, 'color', '--color-success-text')
+  for (const one of threePairs) {
+    const button = leftItem(page, one.left)
+    await expect(button).toHaveAccessibleDescription(
+      en.studentLesson.result.correct,
+    )
+    await expect(button.locator('svg')).toHaveCount(1)
+    await expect(button.locator('svg')).toHaveCSS('width', small)
+    await expect(button).toHaveCSS('border-top-width', strong)
+    await expect(button).toHaveCSS('border-top-color', success)
+  }
+  await expect(rowsOf(page)).toHaveCount(0)
+  await expect(rightList(page).locator('svg')).toHaveCount(0)
+
+  // and there is no "Right answer" line, the result word is the only one visible
+  await expect(form(page).getByText('Right answer')).toHaveCount(0)
+  await expect(
+    form(page)
+      .locator('p > span')
+      .filter({ hasText: /^Correct$/ }),
+  ).toHaveCount(1)
+
+  // and the teacher's results page has a list named "Result per pair" of three rows, in the
+  // left order
+  const rows = await openTeacherResults(page, seeded, 'en')
+  await expect(rows).toHaveCount(3)
   for (const [at, one] of threePairs.entries()) {
     const row = rows.nth(at)
     await expect(row.locator('svg')).toHaveCount(1)
@@ -935,14 +1017,7 @@ test('[web-item-matching/R6-S1] A correct result has a row for every left item',
     ])
     expect(await row.locator('a, button, [tabindex]').count()).toBe(0)
   }
-
-  // and a correct row has no "Right answer" line, the result word is the only one visible
-  await expect(form(page).getByText('Right answer')).toHaveCount(0)
-  await expect(
-    form(page)
-      .locator('p > span')
-      .filter({ hasText: /^Correct$/ }),
-  ).toHaveCount(1)
+  await expect(rowsOf(page).getByText('Right answer')).toHaveCount(0)
 })
 
 for (const lang of ['en', 'ru'] as const) {
@@ -961,15 +1036,54 @@ for (const lang of ['en', 'ru'] as const) {
     // when the result is shown
     await expect(resultWord(page, t.studentLesson.result.wrong)).toBeVisible()
 
-    // then the rows are as the scenario gives them
-    const rows = rowsOf(page, lang).getByRole('listitem')
+    // then there is no list: each left item says its result, a wrong one with the right
+    // answer under its button, muted, the answer in the content language
+    const muted = await tokenOf(page, 'color', '--color-text-muted')
+    const ok = t.studentLesson.result.correct
+    const bad = t.studentLesson.result.wrong
+    await expect(leftItem(page, 'apple', lang)).toHaveAccessibleDescription(ok)
+    await expect(entryOf(leftItem(page, 'apple', lang))).not.toContainText(
+      /Right answer|Правильный/,
+    )
+    for (const [text, answer] of [
+      ['dog', 'собака'],
+      ['house', 'дом'],
+    ]) {
+      const button = leftItem(page, text, lang)
+      await expect(button).toHaveAccessibleDescription(
+        `${bad} ${rightLine(lang, answer)}`,
+      )
+      const entry = entryOf(button)
+      for (const content of [text, answer]) {
+        await expect(entry.getByText(content, { exact: true })).toHaveAttribute(
+          'lang',
+          'en',
+        )
+      }
+      const line = entry
+        .locator(`span[lang="${lang}"]`)
+        .filter({ hasText: rightLine(lang, answer) })
+      await expect(line).toHaveCSS('color', muted)
+      const block = line.locator('xpath=..')
+      expect(
+        await block.evaluate((el) => el.scrollWidth <= el.clientWidth),
+      ).toBe(true)
+      const under = (await block.boundingBox())!
+      const own = (await button.boundingBox())!
+      expect(under.y).toBeGreaterThanOrEqual(own.y + own.height)
+    }
+    await expect(rightList(page, lang).locator('svg')).toHaveCount(0)
+    await expect(rowsOf(page, lang)).toHaveCount(0)
+    await expect(
+      form(page).getByText(t.items.matching.result.notPaired),
+    ).toHaveCount(0)
+
+    // and the teacher's results page has the rows as the scenario gives them
+    const rows = await openTeacherResults(page, seeded, lang)
     await expect(rows).toHaveCount(3)
     const match = (text: string) =>
       t.items.matching.result.yourMatch.replace('{{match}}', text)
-    const right = (text: string) =>
-      t.items.matching.result.rightAnswer.replace('{{answer}}', text)
-    const ok = t.studentLesson.result.correct
-    const bad = t.studentLesson.result.wrong
+    const right = (text: string) => rightLine(lang, text)
     await expect(rows.nth(0)).toHaveText(
       new RegExp(`^${ok}\\s*apple\\s*${match('яблоко')}$`),
     )
@@ -993,7 +1107,6 @@ for (const lang of ['en', 'ru'] as const) {
       'собака',
       'дом',
     ])
-    const muted = await tokenOf(page, 'color', '--color-text-muted')
     for (const at of [1, 2]) {
       const line = rows.nth(at).locator('p').last()
       await expect(line).toHaveCSS('color', muted)
@@ -1035,8 +1148,18 @@ test('[web-item-matching/R6-S2] Texts that look like markup show as literal text
   await openLesson(page, seeded)
   await expect(resultWord(page, en.studentLesson.result.wrong)).toBeVisible()
 
-  // then the rows hold the texts as they are, with no element made of them
-  const rows = rowsOf(page).getByRole('listitem')
+  // then the buttons and the right answers hold the texts as they are, with no element made
+  // of them
+  for (const one of pairs) {
+    await expect(leftItem(page, one.left)).toHaveAccessibleDescription(
+      `${en.studentLesson.result.wrong} ${rightLine('en', one.right)}`,
+    )
+  }
+  const markup = 'b, strong, a, i, em, .katex, math'
+  await expect(form(page).locator(markup)).toHaveCount(0)
+
+  // and so do the rows of the teacher's results page
+  const rows = await openTeacherResults(page, seeded, 'en')
   await expect(rows).toHaveCount(4)
   await expect(rows.nth(0)).toContainText(
     `<b>x</b>Your match: __b__Right answer: <i>y</i>`,
@@ -1044,9 +1167,7 @@ test('[web-item-matching/R6-S2] Texts that look like markup show as literal text
   await expect(rows.nth(1)).toContainText('**a**')
   await expect(rows.nth(2)).toContainText('$$a$$')
   await expect(rows.nth(3)).toContainText('[l](u)')
-  await expect(
-    rowsOf(page).locator('b, strong, a, i, em, .katex, math'),
-  ).toHaveCount(0)
+  await expect(rowsOf(page).locator(markup)).toHaveCount(0)
 })
 
 test('[web-item-matching/R6-S3] After a result the lists stay editable, the rows belong to the stored answer and a new send replaces them', async ({
@@ -1060,7 +1181,15 @@ test('[web-item-matching/R6-S3] After a result the lists stay editable, the rows
   await openLesson(page, seeded)
   await expect(resultWord(page, en.studentLesson.result.wrong)).toBeVisible()
   const bodies = sentBodies(page)
-  const before = await rowsOf(page).innerText()
+  const { correct, wrong } = en.studentLesson.result
+  const described = async (word: string, text: string) =>
+    expect(leftItem(page, text)).toHaveAccessibleDescription(starts(word))
+  const unmarked = async (text: string) => {
+    const button = leftItem(page, text)
+    await expect(button.locator('svg')).toHaveCount(0)
+    await expect(button).not.toHaveAttribute('aria-describedby', /.*/)
+    await expect(entryOf(button)).not.toContainText('Right answer')
+  }
   const announced = await frameStatus(page).allInnerTexts()
   const left = leftList(page)
 
@@ -1070,14 +1199,34 @@ test('[web-item-matching/R6-S3] After a result the lists stay editable, the rows
   await pair(page, 'dog', 'собака')
   await pair(page, 'house', 'дом')
 
-  // then the rows, the result and the button do not change, the buttons carry no result mark
-  expect(await rowsOf(page).innerText()).toBe(before)
+  // then the changed items have no mark, "apple" keeps its own, and the result and the button
+  // do not change
+  await unmarked('dog')
+  await unmarked('house')
+  await described(correct, 'apple')
+  await expect(rightList(page).locator('svg')).toHaveCount(0)
+  await expect(page.getByText(en.studentLesson.previousResult)).toBeVisible()
   await expect(resultWord(page, en.studentLesson.result.wrong)).toBeVisible()
   await expect(sendButton(page)).toBeEnabled()
   await expect(sendButton(page)).toHaveText(en.studentLesson.check)
-  await expect(everyItem(page).locator('svg')).toHaveCount(0)
   expect(await frameStatus(page).allInnerTexts()).toEqual(announced)
   expect(bodies).toEqual([])
+
+  // when both pairs are undone and "house" holds "собака" again, "dog" nothing
+  await paired(left, 'dog', 2).click()
+  await left.getByRole('button', { name: /^house/ }).click()
+  await pair(page, 'house', 'собака')
+
+  // then the marks are back with no request, and the "previous answer" line is gone
+  await described(wrong, 'dog')
+  await described(wrong, 'house')
+  await expect(page.getByText(en.studentLesson.previousResult)).toHaveCount(0)
+  expect(bodies).toEqual([])
+
+  // and the new pairs once more
+  await left.getByRole('button', { name: /^house/ }).click()
+  await pair(page, 'dog', 'собака')
+  await pair(page, 'house', 'дом')
 
   // when the student presses "Check" with the PUT held
   const held = await hold(page, ANSWER_PUT, 'PUT')
@@ -1086,17 +1235,18 @@ test('[web-item-matching/R6-S3] After a result the lists stay editable, the rows
   // then the second PUT carries the new pairs and the old block waits under aria-busy
   await expect.poll(() => bodies.length).toBe(1)
   expect(bodies).toEqual([{ answer: ['яблоко', 'собака', 'дом'] }])
-  await expect(form(page).locator('[aria-busy="true"]:has(ol)')).toHaveCount(1)
-  expect(await rowsOf(page).innerText()).toBe(before)
+  const busyResult = form(page).locator('div[aria-busy="true"]')
+  await expect(busyResult).toHaveCount(1)
+  await described(correct, 'apple')
+  await unmarked('dog')
 
-  // and the re-read replaces the item result and the rows together
+  // and the re-read replaces the item result and the marks together
   held.release()
   await held.stop()
-  await expect(form(page).locator('[aria-busy="true"]:has(ol)')).toHaveCount(0)
+  await expect(busyResult).toHaveCount(0)
   await expect(resultWord(page, en.studentLesson.result.correct)).toBeVisible()
-  await expect(rowsOf(page).getByRole('listitem').nth(1)).toHaveText(
-    /^Correct\s*dog\s*Your match: собака$/,
-  )
+  await described(correct, 'dog')
+  await described(correct, 'house')
   await expect(form(page).getByText('Right answer')).toHaveCount(0)
 
   // and the frame's live region reads the new result word after the re-read
@@ -1158,16 +1308,24 @@ test('[web-item-matching/R6-S5] A reload shows the stored pairs with numbers in 
   await expect(form(page, 0).locator('[aria-pressed="true"]')).toHaveCount(0)
   expect((await allStatuses(page, 0)).join('')).not.toMatch(/Pair \d|Selected/)
 
-  // and the result block shows the rows of the stored answer
+  // and the result block is shown, the items marked as the stored answer was checked
   await expect(resultWord(page, en.studentLesson.result.wrong, 0)).toBeVisible()
-  await expect(rowsOf(page, 'en', 0).getByRole('listitem')).toHaveCount(4)
+  for (const text of ['apple', 'house', 'tree']) {
+    await expect(leftItem(page, text)).toHaveAccessibleDescription(
+      en.studentLesson.result.correct,
+    )
+  }
+  await expect(leftItem(page, 'dog')).toHaveAccessibleDescription(
+    `${en.studentLesson.result.wrong} ${rightLine('en', 'собака')}`,
+  )
+  await expect(rowsOf(page)).toHaveCount(0)
 
   // and the second item shows every item unpaired, no result and no "unsaved" marker
   await expect(everyItem(page, 1)).toHaveCount(8)
   await expect(everyItem(page, 1).locator('[aria-hidden="true"]')).toHaveCount(
     0,
   )
-  await expect(rowsOf(page, 'en', 1)).toHaveCount(0)
+  await expect(everyItem(page, 1).locator('svg')).toHaveCount(0)
   await expect(resultWord(page, en.studentLesson.result.wrong, 1)).toHaveCount(
     0,
   )
@@ -1233,9 +1391,10 @@ test('[web-item-matching/R6-S6] A changed item shows the note and drops the pair
   await expect(paired(rightList(page), 'яблоко', 1)).toBeVisible()
   await expect(paired(rightList(page), 'дом', 2)).toBeVisible()
 
-  // and no rows are drawn, although the units line up
+  // and no rows are drawn and no item is marked, although the units line up
   await expect(resultWord(page, en.studentLesson.result.correct)).toBeVisible()
   await expect(rowsOf(page)).toHaveCount(0)
+  await expect(everyItem(page).locator('svg')).toHaveCount(0)
 
   // when the student presses "Check", "dog" is unpaired: nothing is sent and it is marked
   const before = calls.length
@@ -1271,6 +1430,7 @@ test('[web-item-matching/R6-S6] An item with a pair added shows the note, the re
   await expect(resultWord(page, en.studentLesson.result.correct)).toBeVisible()
   await expect(rowsOf(page)).toHaveCount(0)
   await expect(everyItem(page)).toHaveCount(8)
+  await expect(everyItem(page).locator('svg')).toHaveCount(0)
   await expect(paired(leftList(page), 'apple', 1)).toBeVisible()
   await expect(paired(leftList(page), 'dog', 2)).toBeVisible()
   await expect(paired(leftList(page), 'house', 3)).toBeVisible()
@@ -1303,6 +1463,128 @@ test('[web-item-matching/R6-S6] An item with a pair removed shows the two pairs 
   ).toBeVisible()
   await expect(resultWord(page, en.studentLesson.result.correct)).toBeVisible()
   await expect(rowsOf(page)).toHaveCount(0)
+  await expect(everyItem(page).locator('svg')).toHaveCount(0)
+})
+
+// --- R6-S11, R6-S13: the marked look ----------------------------------------------------
+
+test('[web-item-matching/R6-S13] The marked look holds under a hover and a focus, and no text jumps', async ({
+  page,
+  playwright,
+  baseURL,
+  browserName,
+}) => {
+  // given an item paired wrong, at 1280 CSS px
+  const seeded = await seed(page, playwright, baseURL, [three], 1280)
+  await openLesson(page, seeded)
+  await pairAll(page, wrongPairs)
+  const names = ['apple', 'dog', 'house']
+  // Where the badge and the text start in their button, and the button's height.
+  const startsOf = (text: string) =>
+    leftItem(page, text).evaluate((el) => {
+      const own = el.getBoundingClientRect()
+      const badge = el.querySelector('span[aria-hidden]')!
+      const label = el.querySelector('span:not([aria-hidden])')!
+      return [badge, label]
+        .map((node) => node.getBoundingClientRect())
+        .flatMap((box) => [box.x - own.x, box.y - own.y])
+        .concat(own.height)
+    })
+  const before = new Map<string, number[]>()
+  for (const text of names) before.set(text, await startsOf(text))
+
+  // when the result is shown
+  await send(page)
+  await expect(resultWord(page, en.studentLesson.result.wrong)).toBeVisible()
+  await withoutTransitions(page, leftItem(page, 'apple'))
+
+  // then each left item has the border colour and fill of its mark
+  const strong = await borderWidthOf(page, '--border-width-strong')
+  const hovers = await canHover(page)
+  for (const [text, tone] of [
+    ['apple', 'danger'],
+    ['dog', 'success'],
+    ['house', 'danger'],
+  ]) {
+    const button = leftItem(page, text)
+    const edge = await tokenOf(page, 'color', `--color-${tone}-text`)
+    await expect(button).toHaveCSS('border-top-width', strong)
+    await expect(button).toHaveCSS('border-top-color', edge)
+    await expect(button).toHaveCSS(
+      'background-color',
+      await tokenOf(page, 'background-color', `--color-${tone}-background`),
+    )
+    // and under a hover keeps its status border
+    if (hovers) {
+      await button.hover()
+      await expect(button).toHaveCSS('border-top-color', edge)
+    }
+  }
+
+  // and the badge and the text start where they started before the check
+  for (const text of names) {
+    const after = await startsOf(text)
+    for (const [index, value] of before.get(text)!.entries()) {
+      expect(Math.abs(after[index] - value), `${text} ${index}`).toBeLessThan(
+        0.5,
+      )
+    }
+  }
+
+  // and the focus ring of a focused marked item is whole around it
+  const apple = leftItem(page, 'apple')
+  await apple.focus()
+  await page.keyboard.press(tabKey(browserName))
+  await page.keyboard.press(`Shift+${tabKey(browserName)}`)
+  await expect(apple).toBeFocused()
+  await expect(apple).toHaveCSS('outline-style', 'solid')
+  await expect(apple).toHaveCSS('outline-width', strong)
+  expect(
+    await apple.evaluate((el) => {
+      for (
+        let node = el.parentElement;
+        node && node.tagName !== 'FORM';
+        node = node.parentElement
+      ) {
+        if (getComputedStyle(node).overflow !== 'visible') return false
+      }
+      return true
+    }),
+  ).toBe(true)
+})
+
+test('[web-item-matching/R6-S11] A held send dims the marked buttons and not the right answers', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  // given a stored wrong answer
+  const seeded = await seed(page, playwright, baseURL, [three])
+  await putAnswer(page, seeded, 0, stored(wrongPairs))
+  await openLesson(page, seeded)
+  await expect(everyItem(page).locator('svg')).toHaveCount(3)
+
+  // when the PUT is held after "Check"
+  const held = await hold(page, ANSWER_PUT, 'PUT')
+  await send(page)
+
+  // then each marked left button is dimmed, its icon with it
+  const opacity = await tokenOf(page, 'opacity', '--opacity-disabled')
+  for (const text of ['apple', 'dog', 'house']) {
+    const button = leftItem(page, text)
+    await expect(button).toBeDisabled()
+    await expect(button).toHaveCSS('opacity', opacity)
+    await expect(button.locator('svg')).toHaveCount(1)
+  }
+
+  // and each right-answer line is not dimmed
+  const lines = form(page).getByText(/^Right answer:/)
+  await expect(lines).toHaveCount(2)
+  for (const line of await lines.all()) {
+    expect(await notDimmed(line)).toBe(true)
+  }
+  held.release()
+  await held.stop()
 })
 
 // --- R5-S8, R6-S7: the phone ----------------------------------------------------------------
@@ -1432,8 +1714,79 @@ for (const width of [360, 320]) {
       const t = copy(lang)
       await expect(resultWord(page, t.studentLesson.result.wrong)).toBeVisible()
 
-      // then the rows wrap and are not clipped, none is a tab stop
-      const rows = rowsOf(page, lang).getByRole('listitem')
+      // then every left item is marked, its icon inside its button on the text's first line
+      const buttons = leftList(page, lang).getByRole('button')
+      await expect(buttons.locator('svg')).toHaveCount(25)
+      await expect(rowsOf(page, lang)).toHaveCount(0)
+      const icons = await buttons.evaluateAll((nodes) =>
+        nodes.map((node) => {
+          const own = node.getBoundingClientRect()
+          const icon = node.querySelector('svg')!.getBoundingClientRect()
+          const label = node.querySelector('span:not([aria-hidden])')!
+          const style = getComputedStyle(label)
+          return {
+            inside: icon.left >= own.left && icon.right <= own.right,
+            middle:
+              icon.top + icon.height / 2 - label.getBoundingClientRect().top,
+            line: parseFloat(style.lineHeight),
+          }
+        }),
+      )
+      for (const icon of icons) {
+        expect(icon.inside).toBe(true)
+        expect(icon.middle).toBeGreaterThan(0)
+        expect(icon.middle).toBeLessThan(icon.line)
+      }
+
+      // and the texts and the right answers wrap anywhere and are not clipped, each line
+      // directly under its button, the next item --space-group below it
+      await expect(
+        form(page).getByText(rightLine(lang, LONG_RIGHT)),
+      ).toBeVisible()
+      const inline = await px(page, '--space-inline')
+      const group = await px(page, '--space-group')
+      const lines = await buttons.evaluateAll((nodes) =>
+        nodes.map((node) => {
+          const entry = node.parentElement!
+          const line = entry.querySelector(':scope > span')!
+          const box = line.getBoundingClientRect()
+          const next = entry.nextElementSibling?.querySelector('button')
+          return {
+            right: box.right,
+            clipped:
+              line.scrollWidth > line.clientWidth ||
+              node.scrollWidth > node.clientWidth,
+            wrap: getComputedStyle(line).overflowWrap,
+            focusable: line.querySelectorAll('a, button, [tabindex]').length,
+            below: box.top - node.getBoundingClientRect().bottom,
+            toNext: next ? next.getBoundingClientRect().top - box.bottom : null,
+          }
+        }),
+      )
+      expect(lines).toHaveLength(25)
+      for (const line of lines) {
+        expect(line.right).toBeLessThanOrEqual(width)
+        expect(line.clipped).toBe(false)
+        expect(line.wrap).toBe('anywhere')
+        expect(line.focusable).toBe(0)
+        expect(Math.abs(line.below - inline)).toBeLessThanOrEqual(1)
+        if (line.toNext !== null) {
+          expect(Math.abs(line.toNext - group)).toBeLessThanOrEqual(1)
+        }
+      }
+
+      // and the item result word wraps whole, the page has no side scroll
+      const word = resultWord(page, t.studentLesson.result.wrong)
+      const wordBox = (await word.boundingBox())!
+      const lineHeight = parseFloat(
+        await word.evaluate((el) => getComputedStyle(el).lineHeight),
+      )
+      expect(wordBox.height).toBeLessThanOrEqual(lineHeight * 1.5)
+      await expectNoSideScroll(page, `${width} ${lang}`)
+
+      // and on the teacher's results page the rows wrap and are not clipped, none is a tab
+      // stop
+      const rows = await openTeacherResults(page, seeded, lang)
       await expect(rows).toHaveCount(25)
       const fit = await rows.evaluateAll((nodes) =>
         nodes.map((node) => ({
@@ -1455,18 +1808,10 @@ for (const width of [360, 320]) {
         t.items.matching.result.rightAnswer.replace('{{answer}}', LONG_RIGHT),
       )
 
-      // and the item result word wraps whole, the page has no side scroll
-      const word = resultWord(page, t.studentLesson.result.wrong)
-      const wordBox = (await word.boundingBox())!
-      const lineHeight = parseFloat(
-        await word.evaluate((el) => getComputedStyle(el).lineHeight),
-      )
-      expect(wordBox.height).toBeLessThanOrEqual(lineHeight * 1.5)
-      await expectNoSideScroll(page, `${width} ${lang}`)
+      await expectNoSideScroll(page, `results ${width} ${lang}`)
 
       // and the rows stand --space-group apart and the lines of a row at most
       // --space-adjacent apart
-      const group = await px(page, '--space-group')
       const adjacent = await px(page, '--space-adjacent')
       const spacing = await rows.evaluateAll((nodes) =>
         nodes.map((node, at) => {
