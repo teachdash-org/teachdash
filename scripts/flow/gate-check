@@ -22,6 +22,8 @@
 # Exit: 0 all checks pass; 1 a check failed; 2 only a `CHECK diff` is left (low
 # findings fixed without a re-review: read the printed diff range, then decide);
 # 3 CI is still running after FLOW_CI_WAIT seconds (default 60, polled every 30 s, never sleeping past it).
+# Before the first wait it prints `CI is running; waiting up to <n> s` on the descriptor
+# FLOW_NOTICE_FD (default 1; gate-approve passes its stderr).
 # Report format: one fenced `findings` JSON block (parse_report in lib.sh); prose is not read;
 # finding and Q numbers continue across rounds of one role.
 # A WARN line (a reuse of a finding number that cannot change which findings are open)
@@ -29,6 +31,10 @@
 # After each CHECK diff line a DIFFIDS line (role, finding ids, full range) is printed;
 # gate-approve records it in the state file and the next gate-check reads it back.
 # A conflict of the branch with the PR's base fails every gate (GitHub starts no CI for it).
+# At the tests gate a link of the union, or the commits after the reviewed head, need no reviewer
+# round when they hold only migrations, main Java files that gain a STUB line and lose none, the
+# change's own proposal, design or tasks and reports; one request with a test change is still needed.
+# Anything else, or a diff the script cannot read, needs a round.
 # What merges of main brought in is not counted as an edit of the change (own_steps in lib.sh). A
 # merge edited by hand, a resolved conflict included, needs a review of that edit only.
 # FLOW_STATE_FILE overrides the state file path (tests).
@@ -40,7 +46,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 [ $# -ge 1 ] || die "usage: gate-check <spec|tests|code> <report-file>... | gate-check archived"
 gate=$1
 shift
-[ "$gate" = archived ] || [ "$gate" = tests ] || [ $# -ge 1 ] || die "usage: gate-check <spec|tests|code> <report-file>..."
+[ "$gate" = archived ] || [ $# -ge 1 ] || die "usage: gate-check <spec|tests|code> <report-file>..."
 label=$(gate_label "$gate")
 max_fix_lines=150
 
@@ -51,9 +57,7 @@ top=$(git rev-parse --show-toplevel)
 state_file=${FLOW_STATE_FILE:-$top/.agents/reports/orchestrator-state.md}
 pr=$(retry gh pr view --json number --jq .number) || retry_exit "the pull request"
 body=$(retry gh pr view "$pr" --json body --jq .body) || retry_exit "the PR description"
-issue=""
-rx_issue='Closes #([0-9]+)'
-[[ $body =~ $rx_issue ]] && issue=${BASH_REMATCH[1]}
+issue=$(pr_issue "$body") || die "could not read the PR description"
 
 errf=$(mktemp) || die "could not create a temporary file"
 trap 'rm -f "$errf"' EXIT
@@ -66,6 +70,15 @@ fail() {
   fails=$((fails + 1))
 }
 warn() { printf 'WARN %s\n' "$*"; }
+
+# merged_entry <approved entry>: its range end is in origin/main, so it is an approval of an
+# earlier, merged PR of the issue (`Part of #`).
+merged_entry() {
+  local rx='^[a-z]+: approved [0-9a-f]+\.\.([0-9a-f]+)' end
+  [[ $1 =~ $rx ]] || return 1
+  end=$(commit_of "${BASH_REMATCH[1]}")
+  [ -n "$end" ] && git merge-base --is-ancestor "$end" refs/remotes/origin/main 2>/dev/null
+}
 
 # (1) The latest request and its range.
 pr_author=$(retry gh pr view "$pr" --json author --jq .author.login) || retry_exit "the PR author"
@@ -142,46 +155,15 @@ else
   esac
 fi
 
-# (1b) The tests gate: the earlier approval, the union of the Tests requests since the last logged
-# approval (A2: one approval over several test commits) and a range that only changes whitespace
-# in test files (A3: needs no report).
+# (1b) The tests gate: the earlier approval and the union of the Tests requests since the last logged
+# approval (A2: one approval over several test commits).
 earlier_approval=0
 req_a_full=$(commit_of "${req_a:-none}")
 span_a=$req_a_full
 union_n=0
 union_s=""
 union_bad=""
-ws_only=0
 reviewed_heads=""
-
-# ws_norm: the text with white space removed where it separates no two tokens: runs collapse to one
-# space and the space next to ( ) { } [ ] ; , . @ goes, so a wrapped or joined line is equal and
-# `new Foo()` is not equal to `newFoo()`.
-ws_norm() { LC_ALL=C tr '\r\n\t' '   ' | LC_ALL=C sed -E 's/  +/ /g; s/ ?([][(){};,.@]) ?/\1/g; s/^ //; s/ $//'; }
-
-# whitespace_only <a> <b>: every changed file is a modified backend/src/test/**/*.java whose
-# ws_norm text is the same, whose comment lines (a line with //, /* or */, white space removed) are
-# the same list, and no changed line holds a string or character literal or a text block (FR9: white
-# space inside a literal changes behaviour).
-whitespace_only() {
-  local a=$1 b=$2 files st f
-  files=$(git diff --name-status --no-renames "$a" "$b") || return 1
-  [ -n "$files" ] || return 1
-  # The changed lines are the ones after the first @@ of each file; the header lines before it are
-  # skipped by position, since a content line can start with `-- ` or `++ ` (F16).
-  if git diff -U0 --no-renames "$a" "$b" | LC_ALL=C awk '/^diff --git /{h=1; next} /^@@/{h=0; next} !h && /^[-+]/' | LC_ALL=C grep -aE "[\"']|\\\\u" >/dev/null; then return 1; fi
-  while IFS=$'\t' read -r st f; do
-    [ "$st" = M ] || return 1
-    [[ $f =~ ^backend/src/test/.*\.java$ ]] || return 1
-    # A unicode escape on an unchanged line can open a text block (F25).
-    if git show "$a:$f" "$b:$f" | LC_ALL=C grep -aF -e '"""' -e '\u' >/dev/null; then return 1; fi
-    # Java ends a line at a lone CR too, which the comment check below does not split on (F17).
-    if git show "$a:$f" "$b:$f" | LC_ALL=C sed $'s/\r$//' | LC_ALL=C grep -a $'\r' >/dev/null; then return 1; fi
-    cmp -s <(git show "$a:$f" | ws_norm) <(git show "$b:$f" | ws_norm) || return 1
-    cmp -s <(git show "$a:$f" | LC_ALL=C grep -aE '//|/\*|\*/' | LC_ALL=C tr -d ' \t\r') \
-      <(git show "$b:$f" | LC_ALL=C grep -aE '//|/\*|\*/' | LC_ALL=C tr -d ' \t\r') || return 1
-  done <<<"$files"
-}
 
 if [ "$gate" = tests ]; then
   # An earlier tests approval: in the state file log, or one gate-status reports for the PR
@@ -189,7 +171,9 @@ if [ "$gate" = tests ]; then
   # never logs a comment approval).
   last_logged=""
   if [ -n "$issue" ] && tests_log=$(state_get "$state_file" "$issue" approved 2>/dev/null); then
-    last_logged=$(printf '%s\n' "$tests_log" | sed 's/; /\n/g' | grep '^tests: approved' | tail -n 1 || true)
+    while IFS= read -r approved_entry; do
+      merged_entry "$approved_entry" || last_logged=$approved_entry
+    done < <(printf '%s\n' "$tests_log" | sed 's/; /\n/g' | grep '^tests: approved' || true)
   fi
   if [ -n "$last_logged" ]; then
     earlier_approval=1
@@ -286,24 +270,45 @@ if [ "$gate" = tests ]; then
       union_bad="the chain does not end at the pushed head ${head:0:7}"
     fi
   fi
-
-  # ws_start_ok <start>: the whitespace-only range starts at the end of the last tests approval, or
-  # after it with no test file changed between (FR10). With no logged approval, or one of unknown end,
-  # there is nothing to compare with: no whitespace-only path (F18).
-  ws_start_ok() {
-    local start=$1 base=$s_full
-    [ -n "$base" ] || return 1
-    [ "$start" = "$base" ] && return 0
-    git merge-base --is-ancestor "$base" "$start" 2>/dev/null || return 1
-    ! gap_has_tests "$base" "$start"
-  }
-  if [ "$#" = 0 ] && [ "$range_ok" = 1 ] && [ -n "$span_a" ] && [ -z "$union_bad" ] && whitespace_only "$span_a" "$head" && ws_start_ok "$span_a"; then
-    ws_only=1
-    check_diff=1
-    if [ "$union_n" -ge 2 ]; then pass "tests union ${union_s:0:7}..${head:0:7} ($union_n requests)"; fi
-    echo "CHECK diff ${span_a:0:7}..${head:0:7} (whitespace only)"
-  fi
 fi
+
+# The tests gate's files that need no reviewer round (C3).
+# changes_tests <a> <b>: an own edit between the two touches a test file.
+changes_tests() { own_names "$1" "$2" 2>/dev/null | grep '^backend/src/test/' >/dev/null; }
+# only_stubs <a> <b> <file>: the change's own steps add a line with the word STUB to the file and
+# remove no line that holds STUB. A diff without text lines (binary) adds none.
+only_stubs() {
+  local steps a b merge lines
+  steps=$(own_steps "$1" "$2") || return 1
+  lines=$(while read -r a b merge; do
+    [ -z "$a" ] || git diff -U0 --no-renames --no-ext-diff --no-textconv "$a" "$b" -- ":(top,literal)$3" |
+      LC_ALL=C awk '/^diff --git /{h=1; next} /^@@/{h=0; next} !h' || exit 1
+  done <<<"$steps") || return 1
+  LC_ALL=C grep -qE '^\+(.*[^[:alnum:]_])?STUB([^[:alnum:]_]|$)' <<<"$lines" && ! LC_ALL=C grep -q '^-.*STUB' <<<"$lines"
+}
+# needs_no_review <a> <b>: a is an ancestor of b, no merge between them was edited by hand, and every
+# own file between is one that needs no reviewer round.
+needs_no_review() {
+  local files f hand
+  git merge-base --is-ancestor "$1" "$2" 2>/dev/null || return 1
+  hand=$(hand_merges "$1" "$2") || return 1
+  [ -z "$hand" ] || return 1
+  files=$(own_names "$1" "$2") || return 1
+  while IFS= read -r f; do
+    case $f in
+      "" | .agents/reports/* | backend/src/main/resources/db/migration/*.sql) ;;
+      backend/src/main/*.java) only_stubs "$1" "$2" "$f" || return 1 ;;
+      *) grep -qE "^${TESTS_RANGE_EXTRA//CHANGE/$change}" <<<"$f" || return 1 ;;
+    esac
+  done <<<"$files"
+}
+# tail_needs_no_review <a> <reviewed> <b>: the review of a..b stopped at <reviewed>, after the last
+# test change, and what follows needs no round. Only for b = the pushed head: C3 allows this for the
+# later commits, not inside an earlier link.
+tail_needs_no_review() {
+  [ -n "$2" ] && git merge-base --is-ancestor "$1" "$2" 2>/dev/null && changes_tests "$1" "$2" && needs_no_review "$2" "$3"
+}
+skipped_note='no test file (only stubs, migrations, change documents or reports): no review round needed, read at the code gate'
 
 # (2) Reports. parse_report (lib.sh) reads the findings block of a report file.
 
@@ -314,6 +319,7 @@ closures=""
 if [ -n "$issue" ] && approved_log=$(state_get "$state_file" "$issue" approved 2>/dev/null); then
   while IFS= read -r approved_entry; do
     case $approved_entry in "$gate: approved"*) ;; *) continue ;; esac
+    ! merged_entry "$approved_entry" || continue
     read -ra words <<<"$approved_entry"
     for ((wi = 0; wi < ${#words[@]}; wi++)); do
       [ "${words[wi]}" = diff-checked ] || continue
@@ -549,6 +555,9 @@ for path in "$@"; do
       fail "$base: open: ${ids% } (reviewed ${reviewed_full:0:7}, head ${head:0:7}, $lines changed lines; a re-review is needed)"
     elif [ "$others" = 0 ]; then
       pass "$base: no open finding; later commits touch only task ticks, the archive move, the spec sync or reports, or merge main"
+    elif [ "$gate" = tests ] && [ "$role" = reviewer ] && [ "$range_ok" = 1 ] && [ -n "$span_a" ] &&
+      changes_tests "$span_a" "$head" && needs_no_review "$reviewed_full" "$head"; then
+      pass "$base: no open finding; ${reviewed_full:0:7}..${head:0:7} has $skipped_note"
     elif [ -n "$diff_b" ]; then
       pass "$base: no open finding; the fixes in ${diff_a:0:7}..${diff_b:0:7} were diff-checked, later commits touch only bookkeeping files"
     else
@@ -565,7 +574,7 @@ case $gate in
 esac
 # The latest round of every gate role that has a report in the change folder must
 # be given; at least one of the roles must be given.
-if [ "$gate" != archived ] && [ "$ws_only" = 0 ]; then
+if [ "$gate" != archived ]; then
   found=0
   for r in $want; do
     case $roles in *" $r "*) found=1 ;; esac
@@ -578,7 +587,7 @@ if [ "$gate" != archived ] && [ "$ws_only" = 0 ]; then
 fi
 
 # (2a) The tests gate: the red proof, or a re-approval after pass 2 (design D15, D20, D25-D31).
-if [ "$gate" = tests ] && [ "$ws_only" = 0 ]; then
+if [ "$gate" = tests ]; then
   reapproval_text="tests changed after pass 2"
   # Test files of the range (the newest request, or the union since the last approval) that existed
   # at its start and are modified or deleted (a rename counts as a delete). New test files and stubs do not.
@@ -597,19 +606,48 @@ if [ "$gate" = tests ] && [ "$ws_only" = 0 ]; then
     done
     # Every link of the chain needs a report round of the reviewer whose range is that link, or
     # (a pass-1 report carries head and red, no range) whose head is the link end (O23).
+    skipped=0
+    tested=0
+    link_end=()
     for ((ci = 0; ci < union_n; ci++)); do
       link_found=0
+      tail_end=""
       for rr in $round_ranges; do
         [[ $rr =~ ^([0-9a-f]+)\.\.([0-9a-f]+)$ ]] || continue
-        if [ "$(commit_of "${BASH_REMATCH[1]}")" = "${chain_a[ci]}" ] && same_work "$(commit_of "${BASH_REMATCH[2]}")" "${chain_b[ci]}"; then link_found=1; fi
+        [ "$(commit_of "${BASH_REMATCH[1]}")" = "${chain_a[ci]}" ] || continue
+        rr_end=$(commit_of "${BASH_REMATCH[2]}")
+        if same_work "$rr_end" "${chain_b[ci]}"; then
+          link_found=1
+        elif [ "${chain_b[ci]}" = "$head" ] && tail_needs_no_review "${chain_a[ci]}" "$rr_end" "$head"; then
+          tail_end=$rr_end
+        fi
       done
       for rr in $round_heads; do
-        ! same_work "$rr" "${chain_b[ci]}" || link_found=1
+        if same_work "$rr" "${chain_b[ci]}"; then
+          link_found=1
+        elif [ "${chain_b[ci]}" = "$head" ] && tail_needs_no_review "${chain_a[ci]}" "$rr" "$head"; then
+          tail_end=$rr
+        fi
       done
-      if [ "$link_found" = 0 ]; then
+      # link_end: how far the link's own files are read by the re-approval's file rule ("" skipped).
+      link_end[ci]=${chain_b[ci]}
+      if [ "$link_found" = 0 ] && [ -n "$tail_end" ]; then
+        link_found=1
+        link_end[ci]=$tail_end
+      fi
+      if needs_no_review "${chain_a[ci]}" "${chain_b[ci]}"; then link_end[ci]=""; fi
+      if [ "$link_found" = 1 ]; then
+        ! changes_tests "${chain_a[ci]}" "${chain_b[ci]}" || tested=1
+      elif [ -z "${link_end[ci]}" ]; then
+        skipped=1
+        pass "the request ${chain_a[ci]:0:7}..${chain_b[ci]:0:7} has $skipped_note"
+      else
         union_bad="${union_bad:+$union_bad; }no report round for the request ${chain_a[ci]:0:7}..${chain_b[ci]:0:7}"
       fi
     done
+    if [ "$skipped" = 1 ] && [ "$tested" = 0 ]; then
+      union_bad="${union_bad:+$union_bad; }no request with a test change has a report round"
+    fi
     if [ -n "$union_bad" ]; then
       fail "tests union ${union_s:0:7}..${head:0:7}: $union_bad"
     else
@@ -646,18 +684,30 @@ if [ "$gate" = tests ] && [ "$ws_only" = 0 ]; then
       rep_a=$(commit_of "${BASH_REMATCH[1]}")
       rep_b=$(commit_of "${BASH_REMATCH[2]}")
     fi
-    if [ -z "$req_a_full" ] || [ "$rep_a" != "$req_a_full" ] || ! same_work "$rep_b" "$range_end"; then
-      reapproval_bad="${reapproval_bad:+$reapproval_bad; }the report range ${report_range:-(none)} is not the request range $req_a..$req_b"
+    # The report range is the request's; in a union it is the newest link that changes a test file.
+    # It may stop earlier when what follows, up to the pushed head, needs no review.
+    want_a=$req_a_full want_b=$range_end want_text=$req_a..$req_b
+    if [ "$union_n" -ge 2 ]; then
+      for ((ci = union_n - 1; ci >= 0; ci--)); do
+        changes_tests "${chain_a[ci]}" "${chain_b[ci]}" || continue
+        want_a=${chain_a[ci]} want_b=${chain_b[ci]} want_text=${chain_a[ci]:0:7}..${chain_b[ci]:0:7}
+        break
+      done
+    fi
+    if [ -n "$want_a" ] && [ "$want_b" = "$head" ] && tail_needs_no_review "$want_a" "$rep_b" "$head"; then want_b=$rep_b; fi
+    if [ -z "$want_a" ] || [ "$rep_a" != "$want_a" ] || ! same_work "$rep_b" "$want_b"; then
+      reapproval_bad="${reapproval_bad:+$reapproval_bad; }the report range ${report_range:-(none)} is not the request range $want_text"
     fi
     if [ -n "$span_a" ]; then
       # A union takes the files of each link's own diff: a gap between links may hold production commits (FR1).
       if [ "$union_n" -ge 2 ]; then
         test_files=""
         for ((ci = 0; ci < union_n; ci++)); do
-          test_files+=$(own_names "${chain_a[ci]}" "${chain_b[ci]}")$'\n'
+          [ -n "${link_end[ci]}" ] || continue
+          test_files+=$(own_names "${chain_a[ci]}" "${link_end[ci]}")$'\n'
         done
       else
-        test_files=$(own_names "$span_a" "$range_end")
+        test_files=$(own_names "$span_a" "$want_b")
       fi
       test_files=$(printf '%s\n' "$test_files" | grep -v '^$' || true)
       outside=$(printf '%s\n' "$test_files" | grep -vE "^(backend/src/test/|$TICKS_AND_REPORTS|${TESTS_RANGE_EXTRA//CHANGE/$change})" | grep -v '^$' | head -n 3 | tr '\n' ' ' || true)
@@ -785,6 +835,7 @@ if [ "$gate" = code ] || [ "$gate" = archived ]; then
   ci_wait=${FLOW_CI_WAIT:-60}
   waited=0
   while [ "$checks_ok" = 1 ] && any_pending && [ "$(ci_state)" = pending ] && [ $((waited + 30)) -le "$ci_wait" ]; do
+    [ "$waited" -gt 0 ] || echo "CI is running; waiting up to $ci_wait s" >&"${FLOW_NOTICE_FD:-1}"
     sleep 30
     waited=$((waited + 30))
     read_checks || checks_ok=0
@@ -814,7 +865,7 @@ esac
 # (4) State file against the PR Delegation line, the branch and the gate.
 pr_deleg=$(printf '%s\n' "$body" | sed -n 's/\r$//; s/^Delegation: //p' | head -n 1)
 if [ -z "$issue" ]; then
-  fail "the PR description has no 'Closes #<issue>'"
+  fail "the PR description has no 'Closes #<issue>' or 'Part of #<issue>'"
 elif ! file_deleg=$(state_get "$state_file" "$issue" delegation); then
   fail "the state file has no delegation for issue #$issue"
 elif [ -z "$pr_deleg" ] || [ "$(norm_quote "$pr_deleg")" != "$(norm_quote "$file_deleg")" ]; then

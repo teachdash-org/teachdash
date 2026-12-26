@@ -89,8 +89,8 @@ is not expected red. A PR runs the whole backend suite, in four shards (`backend
 not include e2e. After a merge, `main` runs the e2e suite on all 3 projects (desktop
 Chromium, phone Chrome, phone Safari), and `ci-ok` on `main` needs it. The projects
 run there in 3, 2 and 5 shards, split by file (`e2e (phone-safari, 1)` and so on), after the other jobs. A red `main`
-opens an issue titled `main red: <name>`, one per failed test or step; fix it
-at once. Before the code review run `scripts/full-build` (all tests but
+opens an issue titled `main red: <name>` in the milestone `15 Red main`, one per failed test or step;
+agents ignore it (`openspec/workflow.md`, "Red `main`"). Before the code review run `scripts/full-build` (all tests but
 e2e, lint, format, build, coverage); no step of a change runs e2e.
 `e2e-mail` runs on `main` after the merge, not on a pull request, and proves the mail path end to end against Mailpit (teacher invite, password reset, join verification, and their links).
 

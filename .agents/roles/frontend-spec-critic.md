@@ -28,6 +28,11 @@ is query-only: read-only `search.py` queries or grep, never its data files whole
 {{snippet:re-review}}
 {{snippet:tooling-change}}
 
+For a change with a MODIFIED requirement, run `scripts/flow/spec-dropped <change>` and check
+each line it prints: it is a sentence of the main spec that the new block deletes, and one the
+change does not mean to delete is a finding. When the call is refused, do not work around it:
+say `spec-dropped: not run` and compare each MODIFIED requirement with the main spec by reading.
+
 Walk through each requirement as each role: admin, teacher, another teacher, student,
 and someone deactivated or removed. Ask:
 - **Access:** who should lose or gain access? Can they keep it another way, such as
@@ -59,7 +64,9 @@ against the design sources and the `rules.design` format in `openspec/config.yam
 - contradictions with `project-rules.md`, the brief or the design code;
 - a spec delta that changes behaviour stated in `.agents/design/` without a task
   updating that file;
-- the shot list in "UI design": 3-5 full screens plus the state crops of the changed
+- the shot list in "UI design": one line per state of the visual plan (a full shot, a crop or `no shot: <reason>`):
+  compare the states with the lines, a state without a line is a finding, and a changed state with `no shot:`
+  needs a reason that holds (a test or a live-check item that covers it), else it is a finding; 3-5 full screens plus the state crops of the changed
   components, a reason for each shot and for any excess, matching the screens the change
   modifies, and covering every state of the changed components (a state of a changed
   component missing from the list is a finding, or the `visual-reviewer` will report a
@@ -76,4 +83,4 @@ Between the findings and the Checked block the report has a "Design" section wit
 Mark each finding as one of:
 - **Fix in spec** (`fix-in-spec`): the right answer is clear. A finding inside the scope of the change is never `issue`.
 - **Engineer decision** (`engineer-decision`): there is a real trade-off, or it changes scope.
-- **Issue** (`issue`): real, but outside the scope of this change.
+- **Issue** (`issue`): real, but outside the scope of this change. It does not block; whether anything is filed is `openspec/workflow.md`, "Follow-up issues".

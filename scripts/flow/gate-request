@@ -35,8 +35,8 @@ case $rc in
   1)
     state_file=${FLOW_STATE_FILE:-$(git rev-parse --show-toplevel)/.agents/reports/orchestrator-state.md}
     state_base=""
-    rx_issue='Closes #([0-9]+)'
-    if [[ $body =~ $rx_issue ]]; then state_base=$(state_get "$state_file" "${BASH_REMATCH[1]}" base 2>/dev/null || true); fi
+    issue=$(pr_issue "$body") || issue=""
+    [ -z "$issue" ] || state_base=$(state_get "$state_file" "$issue" base 2>/dev/null || true)
     die "the branch conflicts with $pr_base in: $(printf '%s' "$conflict" | tr '\n' ' '); nothing requested. $(conflict_help "$pr_base" "$state_base")"
     ;;
   2) retry_exit "origin/$pr_base" ;;

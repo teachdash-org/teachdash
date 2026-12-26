@@ -2,9 +2,10 @@
 # Records the flaky e2e tests of a CI run of `main`: tests that failed and then passed on the
 # retry, so the run stays green. Each one is a comment on its open issue: the one titled exactly
 # `Flaky test: <name>`, else the oldest with "flaky" in its title that names the spec file and the
-# whole scenario ID on one line of its title, body or a comment; else a new issue is created (no
-# milestone; label `area:devops` only if it exists). At most 10 tests per run are recorded, the
-# others are only printed. Prints one line per test.
+# whole scenario ID on one line of its title, body or a comment; else a new issue is created
+# (milestone `15 Red main`, without one when it is missing or unreadable, which is said; label
+# `area:devops` only if it exists). At most 10 tests per run are recorded, the others are only
+# printed. Prints one line per test. Agents ignore runs of `main`: these issues are the record.
 # Env (set by the ci.yml job): GITHUB_RUN_ID, GITHUB_SHA, GITHUB_REPOSITORY, GH_TOKEN
 # (GITHUB_RUN_ATTEMPT, default 1, and GITHUB_SERVER_URL are optional). No arguments.
 # Exit 0 when every test was recorded or there was none; 1 when a write failed or no e2e report
@@ -97,11 +98,14 @@ while IFS= read -r test; do
       printf '%s: could not comment on #%s\n' "$title" "$issue" >&2
       rc=1
     fi
-  elif url=$(gh issue create --title "$title" ${label_args[@]+"${label_args[@]}"} --body-file "$body"); then
-    printf '%s: created %s\n' "$title" "$url"
   else
-    printf '%s: could not create the issue\n' "$title" >&2
-    rc=1
+    red_milestone
+    if url=$(gh issue create --title "$title" ${label_args[@]+"${label_args[@]}"} --body-file "$body" ${red_milestone_args[@]+"${red_milestone_args[@]}"}); then
+      printf '%s: created %s\n' "$title" "$url"
+    else
+      printf '%s: could not create the issue\n' "$title" >&2
+      rc=1
+    fi
   fi
 done < <(jq -cs 'group_by(.name)[] | .[0] + {projects: (map(.project) | unique)}' "$found")
 exit "$rc"

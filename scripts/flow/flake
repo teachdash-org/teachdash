@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
 # Handles one failed CI run of a PR that looks like a flaky backend test: finds the failed
-# test in the log, comments on the open issue for it or files one in the milestone
-# "01 Run a lesson", then reruns the failed jobs of the run. Prints `issue #<n>` and `RERUN`.
+# test in the log, comments on the open issue for it when there is one, then reruns the failed
+# jobs of the run. Prints `issue #<n>` or `no open issue`, then `RERUN`. It files no issue: only
+# main-red and main-flaky file issues for tests.
 # Usage: scripts/flow/flake <pr>
 # Exit 0 after the rerun; 1 with a reason for every refusal; 2 for a usage error; 3 with
 # `RETRY could not read <x>` when a gh read keeps failing (including an unreadable CI log).
 # Refuses, with nothing written: no failed run for the PR's branch, a run still in progress,
-# a newest run of another head than the PR's, a run already rerun (attempt above 1), a failed
-# step that is not the step named `Test` (the `ci-ok` job is ignored: it fails whenever another job fails), no or several failed tests in the log, the PR diff
-# touching the test's file, the same test failed in an earlier run of the same head, a second
-# call for the same head (marker comment on the issue), and a missing milestone.
-# Writes, in this order: issue comment or issue, the rerun, the marker comment. Writes are
-# never retried; if the rerun fails the issue exists and a re-run of this script finds it.
-# CI text is untrusted: the title is `Flaky test: <name>` with the name reduced to
-# [A-Za-z0-9_.$ -], the log excerpt is a code block, and the body goes in a file.
+# a newest run of another head than the PR's, a head with a run already rerun (attempt above 1,
+# so one rerun per head), a failed step that is not the step named `Test` (the `ci-ok` job is
+# ignored: it fails whenever another job fails), no or several failed tests in the log, the PR
+# diff touching the test's file, and the same test failed in an earlier run of the same head.
+# Writes, in this order: the issue comment, the rerun. Writes are never retried.
+# CI text is untrusted: the name is reduced to [A-Za-z0-9_.$ -], the log excerpt is a code
+# block, and the comment goes in a file.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -23,7 +23,6 @@ here=$(cd "$(dirname "$0")" && pwd)
 [ $# -eq 1 ] || { echo "usage: scripts/flow/flake <pr>" >&2; exit 2; }
 [[ $1 =~ ^[0-9]+$ ]] || { echo "usage: scripts/flow/flake <pr>" >&2; exit 2; }
 pr=$1
-milestone="01 Run a lesson"
 command -v jq >/dev/null || die "jq is required"
 
 work=$(mktemp -d)
@@ -40,15 +39,14 @@ read_gh() {
 
 tab=$'\t'
 
-read_gh "the pull request" pr view "$pr" --json headRefOid,headRefName,author
+read_gh "the pull request" pr view "$pr" --json headRefOid,headRefName
 pr_json=$out
 head=$(jq -r .headRefOid <<<"$pr_json")
 branch=$(jq -r .headRefName <<<"$pr_json")
-pr_author=$(jq -r '.author.login // ""' <<<"$pr_json")
 [ -n "$head" ] && [ "$head" != null ] || die "PR #$pr has no head commit"
 
 read_gh "the CI runs" run list --workflow ci.yml --branch "$branch" --event pull_request \
-  --json databaseId,status,conclusion,headSha,createdAt
+  --json databaseId,status,conclusion,headSha,createdAt,attempt
 runs=$out
 run_line=$(jq -r 'sort_by([.createdAt, .databaseId]) | reverse | .[0] // empty
   | [.databaseId, .status, (.conclusion // ""), .headSha] | @tsv' <<<"$runs")
@@ -57,11 +55,11 @@ IFS=$'\t' read -r run status conclusion run_head <<<"$run_line"
 [ "$status" = completed ] || die "run $run is still $status, wait for it"
 [ "$conclusion" = failure ] || die "run $run did not fail ($conclusion), nothing to rerun"
 [ "$run_head" = "$head" ] || die "run $run is of ${run_head:0:7}, not the PR head ${head:0:7}, wait for the run of the head"
+rerun=$(jq -r --arg head "$head" '[.[] | select(.headSha == $head and (.attempt // 1) > 1) | .databaseId] | .[0] // empty' <<<"$runs")
+[ -z "$rerun" ] || die "run $rerun of head ${head:0:7} is already rerun: one rerun per head"
 
-read_gh "the CI run" run view "$run" --json attempt,jobs
+read_gh "the CI run" run view "$run" --json jobs
 view=$out
-attempt=$(jq -r '.attempt // 1' <<<"$view")
-[ "$attempt" -le 1 ] || die "run $run is already rerun (attempt $attempt)"
 other_steps=$(jq -r '[.jobs[] | select(.name != "ci-ok") | .steps[]? | select(.conclusion == "failure") | .name] | map(select(. != "Test")) | join(", ")' <<<"$view")
 [ -z "$other_steps" ] || die "a failed step is not a test step ($other_steps): no rerun for build, lint or infrastructure failures"
 test_steps=$(jq -r '[.jobs[] | .steps[]? | select(.conclusion == "failure" and .name == "Test")] | length' <<<"$view")
@@ -113,27 +111,11 @@ body=$work/body.md
 
 find_issue
 if [ -n "$issue" ]; then
-  read_gh "the issue" issue view "$issue" --json comments
-  marker_count=$(jq -r --arg m "flake-rerun: head $head" --arg a "$pr_author" '[.comments[] | select((.author.login // "") == $a and ((.body // "") | startswith($m))) | .body] | length' <<<"$out")
-  [ "$marker_count" -eq 0 ] || die "already rerun for head ${head:0:7} (see issue #$issue)"
   "$here/issue-comment" "$issue" "$body" >/dev/null
+  issue_line="issue #$issue"
 else
-  read_gh "the milestones" api "repos/{owner}/{repo}/milestones"
-  jq -e --arg m "$milestone" 'any(.[]; .title == $m)' >/dev/null <<<"$out" ||
-    die "milestone '$milestone' not found: no issue is filed without it"
-  find_issue
-  if [ -n "$issue" ]; then
-    "$here/issue-comment" "$issue" "$body" >/dev/null
-  else
-    url=$(gh issue create --title "Flaky test: $name" --milestone "$milestone" --body-file "$body")
-    issue=${url##*/}
-    [[ $issue =~ ^[0-9]+$ ]] || die "could not read the new issue number from: $url"
-  fi
+  issue_line="no open issue"
 fi
 
-gh run rerun "$run" --failed >/dev/null || die "could not rerun run $run; issue #$issue exists, run flake again"
-printf 'issue #%s\nRERUN\n' "$issue"
-
-printf 'flake-rerun: head %s\n' "$head" >"$work/marker.md"
-"$here/issue-comment" "$issue" "$work/marker.md" >/dev/null ||
-  echo "warning: the rerun marker was not posted to issue #$issue" >&2
+gh run rerun "$run" --failed >/dev/null || die "could not rerun run $run ($issue_line), run flake again"
+printf '%s\nRERUN\n' "$issue_line"

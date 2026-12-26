@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# Prints each sentence of a MODIFIED requirement in openspec/specs/ that the change's new block
+# lacks: a MODIFIED block replaces the whole requirement, so a sentence left out is deleted.
+# White space and emphasis are ignored, a moved sentence is not listed, RENAMED is followed and
+# scenario lines count. Exits 0 with the list or `none`, 1 for a MODIFIED requirement that is not
+# in the main spec. Only reads; needs no network.
+# Usage: scripts/flow/spec-dropped [<change>]   (default: the current branch)
+set -euo pipefail
+# shellcheck source=lib.sh
+. "$(dirname "$0")/lib.sh"
+
+[ $# -le 1 ] || die "usage: spec-dropped [<change>]"
+top=$(git rev-parse --show-toplevel)
+if [ $# -eq 1 ]; then change=$1; else change=$(git symbolic-ref --short HEAD) || die "detached HEAD, name the change"; fi
+require_name "$change"
+dir=$top/openspec/changes/$change
+[ -d "$dir" ] || die "no change folder openspec/changes/$change"
+
+# The names of the delta's MODIFIED requirements, each with the name it has in the main spec.
+modified() {
+  awk '
+    function req(line) { sub(/^.*### Requirement:[ \t]*/, "", line); sub(/[ \t`]+$/, "", line); return line }
+    { sub(/\r$/, "") }
+    /^## / { sec = $2; next }
+    sec == "RENAMED" && /FROM:.*### Requirement:/ { from = req($0) }
+    sec == "RENAMED" && /TO:.*### Requirement:/ { old[req($0)] = from }
+    sec == "MODIFIED" && /^### Requirement:/ { names[++n] = req($0) }
+    END { for (i = 1; i <= n; i++) printf "%s\t%s\n", names[i], (names[i] in old ? old[names[i]] : names[i]) }
+  ' "$1"
+}
+
+# block <file> <name> [<section>]: the lines of one requirement, without its heading. Fails
+# when the file has no such requirement.
+block() {
+  NAME=$2 SECTION=${3:-} awk '
+    { sub(/\r$/, "") }
+    /^## / { sec = $2; on = 0; next }
+    /^### Requirement:/ {
+      name = $0; sub(/^### Requirement:[ \t]*/, "", name); sub(/[ \t]+$/, "", name)
+      on = (name == ENVIRON["NAME"] && (ENVIRON["SECTION"] == "" || sec == ENVIRON["SECTION"]))
+      if (on) found = 1
+      next
+    }
+    on { print }
+    END { exit found ? 0 : 1 }
+  ' "$1"
+}
+
+# Splits a block into sentences: a list item, a heading or a paragraph is joined and then cut
+# after . ! ?. Prints `<key><TAB><sentence>`; the key has no white space and no emphasis.
+sentences() {
+  awk '
+    function emit(s,   key) {
+      gsub(/^[ \t]+|[ \t]+$/, "", s)
+      key = s
+      gsub(/[ \t*_]/, "", key)
+      if (key != "") printf "%s\t%s\n", key, s
+    }
+    function flush() {
+      gsub(/\*/, "", chunk)
+      while (match(chunk, /[.!?][]")_]*[ \t]+/)) {
+        emit(substr(chunk, 1, RSTART + RLENGTH - 1))
+        chunk = substr(chunk, RSTART + RLENGTH)
+      }
+      emit(chunk)
+      chunk = ""
+    }
+    /^[ \t]*$/ { flush(); next }
+    /^#/ { flush(); chunk = $0; flush(); next }
+    /^[ \t]*([-*+]|[0-9]+\.)[ \t]/ { flush(); sub(/^[ \t]*([-*+]|[0-9]+\.)[ \t]+/, "") }
+    { chunk = chunk (chunk == "" ? "" : " ") $0 }
+    END { flush() }
+  '
+}
+
+out=""
+for delta in "$dir"/specs/*/spec.md; do
+  [ -f "$delta" ] || continue
+  capability=$(basename "$(dirname "$delta")")
+  main=$top/openspec/specs/$capability/spec.md
+  while IFS=$'\t' read -r name old_name; do
+    [ -n "$name" ] || continue
+    before=""
+    if [ -f "$main" ]; then before=$(block "$main" "$old_name") || before=""; fi
+    [ -n "$before" ] || die "$capability: the MODIFIED requirement '$old_name' is not in openspec/specs/$capability/spec.md"
+    lost=$(awk -F'\t' 'FILENAME == ARGV[1] { kept[$1] = 1; next } !($1 in kept) { print $2 }' \
+      <(block "$delta" "$name" MODIFIED | sentences) <(printf '%s\n' "$before" | sentences))
+    [ -z "$lost" ] || out+=$(printf '%s\n' "$lost" | P="$capability / $name" awk '{ print ENVIRON["P"] ": " $0 }')$'\n'
+  done < <(modified "$delta")
+done
+if [ -z "$out" ]; then echo none; else printf '%s' "$out"; fi

@@ -45,7 +45,7 @@ You may run read-only `python3 .agents/design/ui-ux-pro-max/scripts/search.py ..
 (the vendored `search.py` has no file-writing options); never read its data files whole.
 
 Check each screenshot against the visual plan, the brief and the design code, one
-criterion of `visual-criteria.md` at a time. A state on the agreed shot list with no shot is
+criterion of `visual-criteria.md` at a time. A `no shot: <reason>` line of the list is not a missing shot and not a list gap (the critic judged the reason). A state on the agreed shot list with no shot is
 a finding, unless the list of unreachable states in your brief names it. A state of a changed
 component that is not on the agreed shot list is a "list gap" finding (fix: add the crop,
 about 0.3k tokens).
