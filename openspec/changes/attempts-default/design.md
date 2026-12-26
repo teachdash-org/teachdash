@@ -58,7 +58,7 @@ where not (cast(:autoChecked as boolean) and not cast(:redo as boolean)
        or (answers.attempts < :maxAttempts and answers.result <> 'correct'))
 ```
 
-On 0 rows the conflicting row is locked by this transaction (`on conflict do update` locks it also when the `where` is false), so a following `select` of `result`, `submitted_at` and the same repeat expression (with the sent answer, version and result) is stable: a repeat returns 200 with the stored values, publishes no `AnswerSaved` and touches no media link; otherwise 409 `NO_ATTEMPTS_LEFT`. A `redo` submit never gives 0 rows. `excluded.result` is the result of checking the sent answer now, which is what decision 5 of proposal.md compares with. jsonb `=` matches JSON equality for the admitted answer values (strings, integers, nulls, arrays).
+On 0 rows the conflicting row is locked by this transaction (`on conflict do update` locks it also when the `where` is false), so a following `select` of `result` and `submitted_at` is stable. Its `where` is the same repeat expression, with the sent answer, version and result: a row found is a repeat and returns 200 with the stored values, publishes no `AnswerSaved` and touches no media link; no row is 409 `NO_ATTEMPTS_LEFT`. A `redo` submit never gives 0 rows. `excluded.result` is the result of checking the sent answer now, which is what decision 5 of proposal.md compares with. jsonb `=` matches JSON equality for the admitted answer values (strings, integers, nulls, arrays).
 
 ### 4. Restart
 
