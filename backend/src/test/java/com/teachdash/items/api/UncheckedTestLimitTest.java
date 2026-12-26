@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -103,6 +104,8 @@ class UncheckedTestLimitTest extends AnswersReadApiTest {
 		Response put = teacher.put(attempts, "{\"maxAttempts\": 3}");
 		assertEquals(400, put.statusCode(), put.asString());
 		assertEquals(LIMIT_REFUSED, put.jsonPath().getList("errors"));
+		// later than every save above, so a write by the DELETE would change updated_at
+		testClock().advance(Duration.ofMinutes(1));
 		String before = itemRow(item);
 		Response delete = teacher.delete(attempts);
 		assertEquals(200, delete.statusCode(), delete.asString());

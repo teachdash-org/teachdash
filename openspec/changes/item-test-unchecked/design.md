@@ -50,7 +50,7 @@ Rejected: keeping the number and ignoring it (submit, R20 hiding, the student pr
 | 9 | Waiting list, verdict, comment | R5-S8, R5-S9 |
 | 10 | Other teachers and roles | R5-S17 |
 | 11 | Limits and answer shape | R5-S7 |
-| 12 | Logs | No scenario: no new log statement and none changes. The edit and the submit log no text today; the verdict's no-content rule is answers R10-S15, which the change does not touch. The verdict and limit conversions are wrapped ("`ItemType.autoChecked(P payload)`"): their 500 logs ids only, checked at review |
+| 12 | Logs | No scenario: no new log statement and none changes. The edit and the submit log no text today; the verdict's no-content rule is answers R10-S15, which the change does not touch. The verdict and limit conversions are wrapped ("`ItemType.autoChecked(P payload)`"): their 500 logs ids only: `UncheckedTestCorruptPayloadTest` |
 | 13 | Items without the flag, corrupt payload | Every existing scenario of item-test, answers and items stays unchanged; the corrupt `null` option also with the flag: R5-S5, R3-S5 |
 
 ## Risks / Trade-offs

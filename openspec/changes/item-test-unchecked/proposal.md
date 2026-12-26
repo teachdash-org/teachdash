@@ -26,6 +26,7 @@ Questions are answered by the main agent on the engineer's delegation unless mar
 16. The per-item rule is `ItemType.autoChecked(P payload)`, defaulting to `autoChecked()`; #1070 will use it. Nothing is built for #1070. (decided by the orchestrator in the unattended run)
 17. Measured fact (2026-12-26, a throwaway API test on main b8c3eface, removed after the run): for a repeated JSON key the last value wins and an earlier value is not looked at. `"multiple": "x", "multiple": true` is 201 with true; `true, "x"` is 400 `INVALID_TYPE` at the property; `true, null` is 201 without the property; the same for `questions` at payload level.
 18. Pass 1 has no stub: the tests use HTTP, direct database rows and JSON only, and the component `TestPayload.unchecked` is added in pass 2 (constitution §2 allows only 501 stubs and migrations in pass 1). (decided by the orchestrator in the unattended run)
+19. The guards of the design on stored data (verdict and attempt limit) are tested without a scenario, because the approved spec text does not change. (decided by the orchestrator in the unattended run)
 
 ## Research
 

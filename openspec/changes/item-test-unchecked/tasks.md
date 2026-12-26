@@ -11,6 +11,7 @@ No stub and no production code in this pass: the tests use HTTP, direct database
 - [x] 1.3 `answers/api/UncheckedTestAnswerTest`: R5-S6, R5-S8, R5-S9, R5-S10. Verify: each fails at a THEN or when-then step (S6 the lesson's `content`, S8 the waiting list, S9 the edit's status, S10 the edit's status).
 - [x] 1.4 `items/api/UncheckedTestLimitTest`: R5-S11. `items/api/UncheckedTestRaceTest`: R5-S12, R5-S13 with `HeldLock`, no sleep. Verify: S11 fails at the stale save (400, not 409); S12 and S13 fail at the save's status, not in the lock setup (the edit validates after it takes its locks).
 - [x] 1.5 `sharelinks/api/UncheckedTestCopyTest`: R5-S14. `answers/api/UncheckedTestHomeworkTest`: R5-S15. `live/api/UncheckedTestLiveTest`: R5-S16. `items/api/UncheckedTestAccessTest`: R5-S17. Verify: each fails at a THEN that needs the new behaviour (S14 the preview, as copies keep the stored JSON already; S15 and S16 the submit's `result`; S17 the foreign and own add and edit).
+- [x] 1.6 `answers/api/UncheckedTestCorruptPayloadTest`: the design's guards on stored data, without a scenario ID (proposal, Clarification 19): verdict `PUT`/`DELETE` on an answer whose snapshot has no, a `null` or an unconvertible payload, and limit `PUT`/`DELETE` on an item with an unconvertible payload, the bad data written straight into the database. Verify: each test fails at the 500 (today 409 for the verdicts, 200 for the limit).
 
 ## 2. Test review
 
@@ -23,8 +24,8 @@ No stub and no production code in this pass: the tests use HTTP, direct database
 
 ## 4. Verdict and attempt limit (backend)
 
-- [ ] 4.1 Verdict by the answer's snapshot (`AnswerVerdictRepository`, `AnswerVerdictService`), the conversion wrapped with ids only and a missing payload refused (design). Verify: R5-S8, R5-S9, R5-S10 and `AnswerVerdictApiTest` green.
-- [ ] 4.2 Limit `PUT`/`DELETE` by the locked item's payload (`ItemRepository.Locked`, `ItemService.setMaxAttempts`), the conversion wrapped the same way. Verify: `ItemAttemptsTest` green.
+- [ ] 4.1 Verdict by the answer's snapshot (`AnswerVerdictRepository`, `AnswerVerdictService`), the conversion wrapped with ids only and a missing payload refused (design). Verify: R5-S8, R5-S9, R5-S10, the verdict test of `UncheckedTestCorruptPayloadTest` and `AnswerVerdictApiTest` green.
+- [ ] 4.2 Limit `PUT`/`DELETE` by the locked item's payload (`ItemRepository.Locked`, `ItemService.setMaxAttempts`), the conversion wrapped the same way. Verify: the limit test of `UncheckedTestCorruptPayloadTest` and `ItemAttemptsTest` green.
 - [ ] 4.3 Clear the limit inside `updatePayload`'s statement (`ItemPayloadValidator.Validated`, `ItemService.edit`). Verify: R5-S11, R5-S12, R5-S13, R5-S17 and `EditItemTest` green.
 
 ## 5. Checks
