@@ -370,12 +370,13 @@ own_steps() {
 
 # step_names <a> <b> <merge> [<git diff option>...]: the files of one step. A merge edited by hand
 # also lists its conflicting files: a conflict can be resolved to exactly the tree git left.
+# Fails when git cannot read them: an empty list would mean "nothing to review".
 step_names() {
   local a=$1 b=$2 merge=$3
   shift 3
-  git -c core.quotePath=false diff --name-only --no-renames "$@" "$a" "$b"
+  git -c core.quotePath=false diff --name-only --no-renames "$@" "$a" "$b" || return 1
   # auto_merge returns 1 for a conflict; under pipefail that would fail the caller's pipe.
-  [ "$merge" = - ] || { auto_merge "$merge^1" "$merge^2" || true; } | tail -n +2
+  [ "$merge" = - ] || { auto_merge "$merge^1" "$merge^2" || [ $? = 1 ]; } | tail -n +2
 }
 
 # own_names <from> <to> [<git diff option>...]: the files of all steps.
@@ -384,7 +385,7 @@ own_names() {
   shift 2
   steps=$(own_steps "$from" "$to") || return 1
   while read -r a b merge; do
-    [ -z "$a" ] || step_names "$a" "$b" "$merge" "$@"
+    [ -z "$a" ] || step_names "$a" "$b" "$merge" "$@" || exit 1
   done <<<"$steps" | LC_ALL=C sort -u
 }
 
@@ -393,18 +394,19 @@ own_lines() {
   local steps a b merge
   steps=$(own_steps "$1" "$2") || return 1
   while read -r a b merge; do
-    [ -z "$a" ] || git diff --numstat --no-renames "$a" "$b"
+    [ -z "$a" ] || git diff --numstat --no-renames "$a" "$b" || exit 1
   done <<<"$steps" | awk '$1 == "-" { s += 1000000; next } { s += $1 + $2 } END { print s + 0 }'
 }
 
 # same_work <from> <to>: succeeds when <to> is <from>, or a later commit with no own edit between
 # other than merges of main that need no review.
 same_work() {
-  local steps a b merge
+  local steps a b merge hand
   [ -n "$1" ] && [ -n "$2" ] || return 1
   [ "$1" != "$2" ] || return 0
   git merge-base --is-ancestor "$1" "$2" 2>/dev/null || return 1
-  [ -z "$(hand_merges "$1" "$2")" ] || return 1
+  hand=$(hand_merges "$1" "$2") || return 1
+  [ -z "$hand" ] || return 1
   steps=$(own_steps "$1" "$2") || return 1
   while read -r a b merge; do
     [ "$merge" != - ] || git diff --quiet "$a" "$b" || return 1
@@ -413,14 +415,15 @@ same_work() {
 
 # hand_merges <from> <to>: the merges of main that were edited by hand and need a review.
 hand_merges() {
-  local steps a b merge own skip
+  local steps a b merge own skip files
   # In such a merge only reports and the ticks of the branch's own change need no review.
   own=$(git symbolic-ref -q --short HEAD || true)
   skip="^(\.agents/reports/${own:+|openspec/changes/${own//./\\.}/tasks\.md\$})"
   steps=$(own_steps "$1" "$2") || return 1
   while read -r a b merge; do
     [ -n "$a" ] && [ "$merge" != - ] || continue
-    if step_names "$a" "$b" "$merge" | grep -vE "$skip" >/dev/null; then printf '%s\n' "$merge"; fi
+    files=$(step_names "$a" "$b" "$merge") || return 1
+    if [ -n "$files" ] && grep -vE "$skip" <<<"$files" >/dev/null; then printf '%s\n' "$merge"; fi
   done <<<"$steps"
 }
 
@@ -436,11 +439,12 @@ only_bookkeeping() {
   [ -z "$bad" ] || return 1
   while read -r a b merge; do
     [ -n "$a" ] && [ "$merge" = - ] || continue
-    bad=$({
-      git diff --name-only --no-renames --diff-filter=d "$a" "$b" |
-        grep -vE "^(openspec/specs/|openspec/changes/archive/|$TICKS_AND_REPORTS)" || true
-      git diff --name-only --no-renames --diff-filter=D "$a" "$b" | grep -vE '^openspec/changes/' || true
-    })
+    bad=$(
+      kept=$(git diff --name-only --no-renames --diff-filter=d "$a" "$b") &&
+        gone=$(git diff --name-only --no-renames --diff-filter=D "$a" "$b") || exit 1
+      [ -z "$kept" ] || grep -vE "^(openspec/specs/|openspec/changes/archive/|$TICKS_AND_REPORTS)" <<<"$kept" || true
+      [ -z "$gone" ] || grep -vE '^openspec/changes/' <<<"$gone" || true
+    ) || return 1
     [ -z "$bad" ] || return 1
   done <<<"$steps"
 }

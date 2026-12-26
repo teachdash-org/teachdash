@@ -90,7 +90,7 @@ if [ "$rc" -eq 2 ]; then
       printf '%s\n' "$out"
       die "a CHECK diff is left: read ${a:0:7}..${b:0:7}, then run again with --diff-checked ${a:0:7}..${b:0:7}; nothing approved"
     fi
-    changed=$(own_lines "$a" "$b")
+    changed=$(own_lines "$a" "$b") || die "the diff ${a:0:7}..${b:0:7} could not be read, nothing approved"
     [ "${changed:-0}" -le 150 ] || die "the diff ${a:0:7}..${b:0:7} has $changed changed lines (over 150); it needs a re-review, nothing approved"
   done <<<"$out"
   [ "$seen" = 1 ] || { printf '%s\n' "$out"; die "gate-check exit 2 without a CHECK diff line, nothing approved"; }

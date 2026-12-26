@@ -2,7 +2,7 @@
 # Prints each sentence of a MODIFIED requirement in openspec/specs/ that the change's new block
 # lacks: a MODIFIED block replaces the whole requirement, so a sentence left out is deleted.
 # White space and emphasis are ignored, a moved sentence is not listed, RENAMED is followed and
-# scenario lines count. Exits 0 with the list or `none`, 1 for a MODIFIED requirement that is not
+# scenario lines count. A sentence that stands fewer times in the new block is listed too. Exits 0 with the list or `none`, 1 for a MODIFIED requirement that is not
 # in the main spec. Only reads; needs no network.
 # Usage: scripts/flow/spec-dropped [<change>]   (default: the current branch)
 set -euo pipefail
@@ -83,7 +83,7 @@ for delta in "$dir"/specs/*/spec.md; do
     before=""
     if [ -f "$main" ]; then before=$(block "$main" "$old_name") || before=""; fi
     [ -n "$before" ] || die "$capability: the MODIFIED requirement '$old_name' is not in openspec/specs/$capability/spec.md"
-    lost=$(awk -F'\t' 'FILENAME == ARGV[1] { kept[$1] = 1; next } !($1 in kept) { print $2 }' \
+    lost=$(awk -F'\t' 'FILENAME == ARGV[1] { kept[$1]++; next } kept[$1]-- > 0 { next } { print $2 }' \
       <(block "$delta" "$name" MODIFIED | sentences) <(printf '%s\n' "$before" | sentences))
     [ -z "$lost" ] || out+=$(printf '%s\n' "$lost" | P="$capability / $name" awk '{ print ENVIRON["P"] ": " $0 }')$'\n'
   done < <(modified "$delta")

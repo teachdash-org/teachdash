@@ -3087,8 +3087,24 @@ SH
   git -C "$gc" -c user.name=t -c user.email=t@t merge -q --no-ff --no-commit "$wf_main_commit" >/dev/null 2>&1
   wf_put $wf_stub 'class Stub {} // STUB'
   wf_commit "merge main, edited" $wf_stub
+  # A fake git that fails the calls matching the pattern in BADGIT.
+  mkdir -p "$work/badgit"
+  # shellcheck disable=SC2016 # expands in the fake git
+  printf '%s\n' '#!/bin/sh' 'case "$*" in $BADGIT) exit 128 ;; esac' 'exec "$REALGIT" "$@"' >"$work/badgit/git"
+  chmod +x "$work/badgit/git"
+  REALGIT=$(command -v git)
+  export REALGIT
+  wf_bad() { BADGIT=$1 PATH="$work/badgit:$PATH" "${@:2}"; } # <pattern> <command>...
+  wf_in() { (cd "$gc" && "$@" >/dev/null 2>&1 && echo yes || echo no); }  # <function of lib.sh>...
+  wf_step="*diff --name-only --no-renames * $(wf_h)"
+  check "tests link: an unreadable merge step fails hand_merges and is not the same work" "no no" "$(wf_bad "$wf_step" wf_in hand_merges "$wf_x1" HEAD) $(wf_bad "$wf_step" wf_in same_work "$wf_x1" HEAD)"
   wf_two
   check "tests link: a hand-edited merge of main needs a round" 1 "$(gc_has "FAIL tests union .*no report round for the request ${wf_x1:0:7}\\.\\.${wf_x2:0:7}" "$out")"
+  # Two steps: the failed read of one is not hidden by the next that works.
+  wf_m=$(wf_h)
+  wf_put $wf_prodf 'class Filled {}'
+  wf_commit "after the merge" $wf_prodf
+  check "tests link: a failing diff of one step of several is not hidden" "no no" "$(wf_bad "*diff --name-only --no-renames $wf_m $(wf_h)" wf_in own_names "$wf_x1" HEAD) $(wf_bad "*diff --numstat --no-renames $wf_m $(wf_h)" wf_in own_lines "$wf_x1" HEAD)"
   git -C "$wfr" update-ref refs/heads/main "$wf_main"
   git -C "$gc" fetch -q origin
 
@@ -3171,6 +3187,62 @@ SH
   gc_report reviewer 2 "$(wf_range "$wf_x1" "$wf_x2")" "Reapproval: $ra_text" "$gc_src"
   out=$(gc_run tests "$rep/reviewer-2.md")
   check "tests link: a link reviewed up to its last test change passes, with its re-approval" 1 "$(gc_has 'gate-check tests: PASSED' "$out")"
+
+  # A newest link without a test file that got a round: the report may carry its range.
+  wf_link1
+  wf_put openspec/changes/chg/design.md 'design 1'
+  wf_commit "design" openspec/changes/chg/design.md
+  wf_x2=$(wf_h)
+  wf_requests "$(wf_range "$wf_s0" "$wf_x1")" "$(wf_range "$wf_x1" "$wf_x2")"
+  wf_rep "$(wf_range "$wf_s0" "$wf_x1")" "Reapproval: $ra_text"
+  gc_report reviewer 2 "$(wf_range "$wf_x1" "$wf_x2")" "Reapproval: $ra_text" "$gc_src"
+  out=$(gc_run tests "$rep/reviewer-2.md")
+  check "tests link: the re-approval takes the newest request's own range of a reviewed link" 1 "$(gc_has 'gate-check tests: PASSED' "$out")"
+
+  # A git read that fails is no "nothing to review".
+  wf_later $wf_prodf 'class Filled {}'
+  wf_bad "*diff --name-only --no-renames $wf_x1 $(wf_h)" gc_run tests "$rep/reviewer-1.md" >"$work/wf-bad.out"
+  check "tests link: later production code with a failing git diff has no review" "1 0" "$(gc_has 'the later commits have no review' "$(cat "$work/wf-bad.out")") $(gc_has 'gate-check tests: PASSED' "$(cat "$work/wf-bad.out")")"
+  wf_later $wf_mig 'create table x();'
+  out=$(wf_bad "*diff --numstat --no-renames $wf_x1 $(wf_h)" gc_run tests "$rep/reviewer-1.md")
+  check "tests link: later commits whose lines cannot be read are refused" 1 "$(gc_has 'FAIL reviewer-1.md: the diff .* could not be read' "$out")"
+  check "tests link: a failing git diff is not bookkeeping and has no line count" "no no" "$(wf_bad "*--diff-filter=d *" wf_in only_bookkeeping "$wf_x1" HEAD) $(wf_bad "*diff --numstat *" wf_in own_lines "$wf_x1" HEAD)"
+  wf_link1
+  wf_put $wf_prodf 'class Filled {}'
+  wf_commit "production" $wf_prodf
+  wf_two
+  out=$(wf_bad "*diff --name-only --no-renames $wf_x1 $wf_x2" gc_run tests "$rep/reviewer-1.md")
+  check "tests link: a link with a failing git diff needs a round" 1 "$(gc_has "FAIL tests union .*no report round for the request ${wf_x1:0:7}\\.\\.${wf_x2:0:7}" "$out")"
+  wf_link1
+  wf_requests "$(wf_range "$wf_s0" "$wf_x1")"
+  wf_rep "$(wf_range "$wf_s0" "$wf_x1")" "Reapproval: $ra_text"
+  out=$(wf_bad "*--diff-filter=MDT *" gc_run tests "$rep/reviewer-1.md")
+  check "tests link: unread changed tests refuse the gate" 1 "$(gc_has 'FAIL the files of .* could not be read' "$out")"
+  out=$(wf_bad "*diff --name-only --no-renames $wf_s0 $wf_x1" gc_run tests "$rep/reviewer-1.md")
+  check "tests link: unread files of the request refuse the re-approval" 1 "$(gc_has 'FAIL re-approval: .*could not be read' "$out")"
+  # Two test links: a failing read must not move the re-approval to the older range.
+  wf_link1
+  wf_foo t2 >"$gc/backend/src/test/FooTest.java"
+  wf_commit "round 2" backend/src/test/FooTest.java
+  wf_x2=$(wf_h)
+  wf_requests "$(wf_range "$wf_s0" "$wf_x1")" "$(wf_range "$wf_x1" "$wf_x2")"
+  wf_rep "$(wf_range "$wf_x1" "$wf_x2")" "Reapproval: $ra_text"
+  gc_report reviewer 2 "$(wf_range "$wf_s0" "$wf_x1")" "Reapproval: $ra_text" "$gc_src"
+  out=$(wf_bad "*diff --name-only --no-renames $wf_x1 $wf_x2" gc_run tests "$rep/reviewer-2.md")
+  check "tests link: an unread newest link does not give the re-approval an older range" "1 0" "$(gc_has "FAIL re-approval: .*the files of the request ${wf_x1:0:7}\\.\\.${wf_x2:0:7} could not be read" "$out") $(gc_has '^ok   re-approval$' "$out")"
+  # A gap between two links that cannot be read may hold a test change.
+  wf_link1
+  wf_foo t2 >"$gc/backend/src/test/FooTest.java"
+  wf_commit "unrequested" backend/src/test/FooTest.java
+  wf_x2=$(wf_h)
+  wf_foo n1 >"$gc/backend/src/test/NewTest.java"
+  wf_commit "new test" backend/src/test/NewTest.java
+  wf_x3=$(wf_h)
+  wf_requests "$(wf_range "$wf_s0" "$wf_x1")" "$(wf_range "$wf_x2" "$wf_x3")"
+  wf_rep "$(wf_range "$wf_s0" "$wf_x1")"
+  gc_report reviewer 2 "$(wf_range "$wf_x2" "$wf_x3")" "Reapproval: $ra_text" "$gc_src"
+  out=$(wf_bad "*diff --name-only --no-renames $wf_x1 $wf_x2" gc_run tests "$rep/reviewer-2.md")
+  check "tests link: an unread gap is refused" 1 "$(gc_has 'FAIL tests union .*gap in the chain' "$out")"
   wf_reset
 
   # part of: (C2) the issue number of a PR description.
@@ -3945,6 +4017,10 @@ echo '- **AND** a toast appears' >>"$sd/openspec/changes/chg/specs/cap/spec.md"
 git -C "$sd" checkout -q -b chg
 sd_run
 check "spec-dropped: nothing dropped is none; the change defaults to the branch" "none 0" "$sd_out $sd_rc"
+printf '\n### Requirement: R3 Twice\n#### Scenario: a\n- THEN the response is 404\n#### Scenario: b\n- THEN the response is 404\n' >>"$sd/openspec/specs/cap/spec.md"
+printf '\n### Requirement: R3 Twice\n#### Scenario: a\n- THEN the response is 404\n#### Scenario: b\n' >>"$sd/openspec/changes/chg/specs/cap/spec.md"
+sd_run chg
+check "spec-dropped: a sentence that stands fewer times in the new block is listed" "cap / R3 Twice: THEN the response is 404 0" "$sd_out $sd_rc"
 printf '\n### Requirement: R9 Nowhere\nText.\n' >>"$sd/openspec/changes/chg/specs/cap/spec.md"
 sd_run chg
 check "spec-dropped: a requirement that is not in the main spec exits 1" "1 1" "$(printf '%s\n' "$sd_out" | grep -c "the MODIFIED requirement 'R9 Nowhere' is not in openspec/specs/cap/spec.md") $sd_rc"

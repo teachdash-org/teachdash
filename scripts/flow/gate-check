@@ -226,7 +226,12 @@ if [ "$gate" = tests ]; then
   # after the start of the span so far is superseded (same start, or covered by a newer one) and is
   # skipped. An older link ends at the span start, overlaps it, or ends before it; in the last case
   # only commits that change no file under backend/src/test/ may lie between.
-  gap_has_tests() { own_names "$1" "$2" 2>/dev/null | grep '^backend/src/test/' >/dev/null; }
+  # A gap that cannot be read counts as one with a test change.
+  gap_has_tests() {
+    local f
+    f=$(own_names "$1" "$2" 2>/dev/null) || return 0
+    grep '^backend/src/test/' >/dev/null <<<"$f"
+  }
   span_start=""
   for ((ci = ${#cand_b[@]} - 1; ci >= 0; ci--)); do
     ca=${cand_a[ci]}
@@ -273,8 +278,13 @@ if [ "$gate" = tests ]; then
 fi
 
 # The tests gate's files that need no reviewer round (C3).
-# changes_tests <a> <b>: an own edit between the two touches a test file.
-changes_tests() { own_names "$1" "$2" 2>/dev/null | grep '^backend/src/test/' >/dev/null; }
+# changes_tests <a> <b>: an own edit between the two touches a test file. Returns 2 when git
+# cannot read the files.
+changes_tests() {
+  local f
+  f=$(own_names "$1" "$2" 2>/dev/null) || return 2
+  grep '^backend/src/test/' >/dev/null <<<"$f"
+}
 # only_stubs <a> <b> <file>: the change's own steps add a line with the word STUB to the file and
 # remove no line that holds STUB. A diff without text lines (binary) adds none.
 only_stubs() {
@@ -497,7 +507,7 @@ for path in "$@"; do
         case $open in *" $closure_id/low/fix-in-pr/"* | "$closure_id/low/fix-in-pr/"* | *" $closure_id/low/fix-in-spec/"* | "$closure_id/low/fix-in-spec/"*) ;; *) continue ;; esac
         [ "$(open_rounds "$closure_id" | wc -l | tr -d ' ')" = 1 ] || continue
         git merge-base --is-ancestor "$full_b" "$head" 2>/dev/null || continue
-        closed_lines=$(own_lines "$full_a" "$full_b")
+        closed_lines=$(own_lines "$full_a" "$full_b") || continue
         [ "$closed_lines" -le "$max_fix_lines" ] || continue
         checked=0
         if [ -z "$latest_head" ] || ! git merge-base --is-ancestor "$full_b" "$latest_head" 2>/dev/null; then
@@ -533,8 +543,10 @@ for path in "$@"; do
       pass "$base: head ${head:0:7}, no open finding, Sources skipped present"
     fi
   else
-    lines=$(own_lines "$reviewed_full" "$head")
-    by_hand=$(hand_merges "$reviewed_full" "$head")
+    if ! lines=$(own_lines "$reviewed_full" "$head") || ! by_hand=$(hand_merges "$reviewed_full" "$head"); then
+      fail "$base: the diff ${reviewed_full:0:7}..${head:0:7} could not be read; run again, or a re-review is needed"
+      continue
+    fi
     others=1
     if only_bookkeeping "$reviewed_full" "$head"; then others=0; fi
     if [ -n "$by_hand" ]; then
@@ -593,7 +605,11 @@ if [ "$gate" = tests ]; then
   # at its start and are modified or deleted (a rename counts as a delete). New test files and stubs do not.
   changed_tests=""
   if [ "$range_ok" = 1 ] && [ -n "$span_a" ]; then
-    changed_tests=$(own_names "$span_a" "$range_end" --diff-filter=MDT | { grep '^backend/src/test/' || true; } | head -n 3 | tr '\n' ' ')
+    if range_files=$(own_names "$span_a" "$range_end" --diff-filter=MDT); then
+      changed_tests=$({ grep '^backend/src/test/' || true; } <<<"$range_files" | head -n 3 | tr '\n' ' ')
+    else
+      fail "the files of ${span_a:0:7}..${range_end:0:7} could not be read"
+    fi
   fi
   if [ "$union_n" -eq 1 ] && [ -n "$union_bad" ]; then
     fail "tests union ${union_s:0:7}..${head:0:7}: $union_bad"
@@ -684,18 +700,29 @@ if [ "$gate" = tests ]; then
       rep_a=$(commit_of "${BASH_REMATCH[1]}")
       rep_b=$(commit_of "${BASH_REMATCH[2]}")
     fi
-    # The report range is the request's; in a union it is the newest link that changes a test file.
+    # The report range is the request's; in a union it is the newest link that changes a test file,
+    # or the newest request's own range (a newest link without a test file may have had a round).
     # It may stop earlier when what follows, up to the pushed head, needs no review.
     want_a=$req_a_full want_b=$range_end want_text=$req_a..$req_b
     if [ "$union_n" -ge 2 ]; then
       for ((ci = union_n - 1; ci >= 0; ci--)); do
-        changes_tests "${chain_a[ci]}" "${chain_b[ci]}" || continue
+        link_rc=0
+        changes_tests "${chain_a[ci]}" "${chain_b[ci]}" || link_rc=$?
+        # An unread link must not move the range to an older one.
+        if [ "$link_rc" = 2 ]; then
+          reapproval_bad="${reapproval_bad:+$reapproval_bad; }the files of the request ${chain_a[ci]:0:7}..${chain_b[ci]:0:7} could not be read"
+          want_a=""
+          break
+        fi
+        [ "$link_rc" = 0 ] || continue
         want_a=${chain_a[ci]} want_b=${chain_b[ci]} want_text=${chain_a[ci]:0:7}..${chain_b[ci]:0:7}
         break
       done
     fi
     if [ -n "$want_a" ] && [ "$want_b" = "$head" ] && tail_needs_no_review "$want_a" "$rep_b" "$head"; then want_b=$rep_b; fi
-    if [ -z "$want_a" ] || [ "$rep_a" != "$want_a" ] || ! same_work "$rep_b" "$want_b"; then
+    newest_range=0
+    if [ "$union_n" -ge 2 ] && [ -n "$want_a" ] && [ "$rep_a" = "$req_a_full" ] && same_work "$rep_b" "$range_end"; then newest_range=1; fi
+    if [ "$newest_range" = 0 ] && { [ -z "$want_a" ] || [ "$rep_a" != "$want_a" ] || ! same_work "$rep_b" "$want_b"; }; then
       reapproval_bad="${reapproval_bad:+$reapproval_bad; }the report range ${report_range:-(none)} is not the request range $want_text"
     fi
     if [ -n "$span_a" ]; then
@@ -704,10 +731,14 @@ if [ "$gate" = tests ]; then
         test_files=""
         for ((ci = 0; ci < union_n; ci++)); do
           [ -n "${link_end[ci]}" ] || continue
-          test_files+=$(own_names "${chain_a[ci]}" "${link_end[ci]}")$'\n'
+          if link_files=$(own_names "${chain_a[ci]}" "${link_end[ci]}"); then
+            test_files+=$link_files$'\n'
+          else
+            reapproval_bad="${reapproval_bad:+$reapproval_bad; }the files of ${chain_a[ci]:0:7}..${link_end[ci]:0:7} could not be read"
+          fi
         done
-      else
-        test_files=$(own_names "$span_a" "$want_b")
+      elif ! test_files=$(own_names "$span_a" "$want_b"); then
+        reapproval_bad="${reapproval_bad:+$reapproval_bad; }the files of ${span_a:0:7}..${want_b:0:7} could not be read"
       fi
       test_files=$(printf '%s\n' "$test_files" | grep -v '^$' || true)
       outside=$(printf '%s\n' "$test_files" | grep -vE "^(backend/src/test/|$TICKS_AND_REPORTS|${TESTS_RANGE_EXTRA//CHANGE/$change})" | grep -v '^$' | head -n 3 | tr '\n' ' ' || true)
