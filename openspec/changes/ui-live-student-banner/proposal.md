@@ -1,0 +1,72 @@
+# Proposal
+
+## Why
+
+A student now has a live lesson page (`/student/live`, PR 1 of #505), but nothing leads to it: it is reachable by url only. This PR (2 of 2) tells the student on every page that a live lesson is running and offers "Join". It closes #505.
+
+## Clarifications
+
+Unattended run.
+
+### Decisions of the main agent (decided by the main agent on the engineer's delegation)
+
+- **M1.** Scope: `web-live-lesson` R4 only (ADDED, one requirement). Frontend-only: no tests gate. This PR closes #505.
+- **M2.** Placement: one `StudentLiveBanner` in `AppFrame` after `<Outlet>`, sticky at the bottom above the tab bar; the homework bar and its side panel stack above it. `useReservedBottomBar` adds up all bars; `translateAnchor` takes the highest bar. It appears and goes without moving content.
+- **M3.** A focused element that the bar covers when it appears is scrolled clear once (`block: 'nearest'`); nothing else scrolls. A tap that began before the bar appeared must not press "Join".
+- **M4.** "Join" is a `ButtonLink` with the `play` icon to `/student/live`. The title wraps, is never cut. Copy: "Your teacher started a lesson: {{title}}" / «Учитель начал онлайн-урок: {{title}}», "Join" / «Присоединиться».
+- **M5.** `useLiveSessionPoll` moves out of `CoursesPage` and is shared; the existing tests of `CoursesPage` stay unchanged. 15 s after each answer, visible tab, window focus, one read at a time, 10 s abort, silent errors. No poll on `/student/live` in any of its states, none for a teacher, an admin or a page without login. A 401 behaves as for any request.
+- **M6.** A banner that goes while "Join" has focus moves focus to the `main h1` without scrolling. One polite announcement per session; the same session again is silent, also after a page change (the banner lives in `AppFrame`).
+- **M7.** No leave question on "Join": the lesson page has none either. Unsent text is lost as with any link. "Engineer must look": this, and the idle login that the poll keeps alive.
+- **M8.** The tests at risk are named in `tasks.md`; one shared default is preferred over 46 edits.
+- **M9.** One e2e on the real stack: a teacher starts a lesson, the student on Home sees the banner within 15 s, presses "Join", the live page opens; the teacher ends it and the banner is gone on Home. Own users; the session is ended.
+- **M10.** The two `design-code.md` sentences go word for word into the PR block "Decisions to check".
+
+### Decisions of the orchestrator (decided in the unattended run)
+
+- **O1.** Shared test default: `src/test-setup.ts` gets one `vi.mock` of `./api/liveSessions` that keeps the real module (`importActual`) and replaces only `getStudentLiveSession` by "no session" (null). `vi.unmock` is added to the three files that need the real read: `api/liveSessions.test.ts`, `pages/StudentLivePage.test.tsx` and the new `pages/StudentLiveBanner.test.tsx`. The banner itself stays rendered (empty) in every other test, so the two assertions on status regions still change. Reason: 46 one-line edits become one place, and production code gets no test hook. Fallback, if the mock does not work with the `vmForks` pool: the 46 edits of the research.
+- **O2.** Early tap: only the press already in progress when the bar appears is ignored on "Join" (no navigation, also when its click arrives after the bar is there). A press that starts afterwards, the keyboard and assistive technology always work, a modified click still opens a tab. How it is detected is up to the implementer.
+- **O3.** Leaving the live page while the lesson still runs shows the banner again and says it again: the region is new content after a page without the banner. Accepted, a remembered session id would not change it cheaply.
+- **O4.** Another student signing in within the same tab never sees the earlier student's banner: the state belongs to one user (key by user id).
+- **O5.** The scroll of M3 is skipped while a modal dialog is open (its content is not under the bar) and when focus is on nothing.
+- **O6.** The lesson title carries no `lang`: the session read has no course language, as on the live page. Logged as a known gap of `design-code.md#Accessibility`.
+- **O7.** New token `--live-bar-height` (0px by default, measured in code): adding is allowed, no token is changed or removed.
+- **O8.** A press on "Join" after the lesson ended: the live page says "There is no live lesson now." (R5-S6). No extra code.
+- **O9.** The banner is not announced while a modal dialog is open (the page behind is inert); it stays there when the dialog closes. Accepted, live-check item.
+
+### Research angles
+
+- UI (`frontend-researcher`): one banner in the signed-in frame as a sticky bottom bar (no placement is at once always visible, covering nothing and moving nothing without a permanently reserved slot); the teacher's poll is reusable; three shared bar rules need the sum or the highest bar. A request on every student page puts existing tests at risk (`tasks.md`).
+- Found while writing: `--live-bar-height` in `tokens.css` would make `web-client` R24 ("exactly the design-code token tables ... no other custom property") false, so R24 is MODIFIED to name it (follows from O7).
+
+## What Changes
+
+- Every signed-in student page but `/student/live` shows a bar at the bottom with the running lesson's title and "Join". It reads the current session as the teacher's start page does.
+- The homework send bar and its side panel stand above it; the reserved height is the sum of the bars; the translate button stands above the highest one.
+- The poll of `CoursesPage` becomes a shared hook; the teacher's page behaves the same.
+- New token `--live-bar-height`; two new strings in `en` and `ru`.
+
+## Out of scope
+
+- A leave question on "Join" with unsent answers (M7).
+- Following the teacher (#507), answer counters (#506).
+- Backend changes: the read `GET /api/student/live-session` exists. `lang` on the lesson title (O6).
+- Editing `design-code.md` (its text goes into "Decisions to check").
+
+## Capabilities
+
+### New Capabilities
+
+None.
+
+### Modified Capabilities
+
+- `web-live-lesson`: ADDED R4 (the student's banner with "Join"). No existing requirement of it changes. Its Purpose is updated at archive.
+- `web-client`: MODIFIED R24, only to allow the token `--live-bar-height` (98 names).
+
+## Impact
+
+- `frontend/src`: new `pages/StudentLiveBanner.tsx`, `pages/useLiveSessionPoll.ts`; changed `App.tsx`, `ui/AppFrame.tsx`, `ui/LiveSessionBanner.tsx` and its CSS, `ui/useReservedBottomBar.ts`, `ui/translateAnchor.ts`, `ui/HomeworkBar.module.css`, `ui/HomeworkLayout.module.css`, `pages/CoursesPage.tsx`, `styles/tokens.css`, `i18n/en.json`, `i18n/ru.json`, `test-setup.ts`.
+- `frontend/e2e`: one added test in `liveLesson.spec.ts`, one filter each in `itemLabelPictures.spec.ts` and `itemFreeText.spec.ts`.
+- One more request every 15 s from each open student tab; it keeps an idle login alive.
+- No backend change, no migration, no new dependency. `web-live-lesson` and `web-client` are already in `FRONTEND_CAPABILITIES`.
+- Open PRs: #1209 will edit `App.tsx` and `frame.test.tsx`; #1198 and #1203 edit `en.json` and `ru.json`. None modifies `web-client` R24.
