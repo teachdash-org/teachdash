@@ -22,7 +22,7 @@ items as R7-S3 does. In the red run each fails at its THEN (today the extract an
 
 ## 4. Backend: list family
 
-- [ ] 4.1 The list helper and the extractors `test`, `true-false`, `matching` with schema and prompt text; verify R10-S1 to R10-S9, R6-S5, R7-S11 and R8-S1
+- [x] 4.1 The list helper and the extractors `test`, `true-false`, `matching` with schema and prompt text; verify R10-S1 to R10-S9, R6-S5, R7-S11 and R8-S1
 
 ## Workflow follow-up
 
