@@ -334,6 +334,7 @@ const signIns = {
       email: 'bob@example.com',
       nativeLanguage: 'en',
       password: 'fake-password',
+      timeZone: 'UTC',
     })
   },
 }

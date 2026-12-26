@@ -537,7 +537,7 @@ test('[web-auth/R16-S1] What a link stores', async () => {
   // then
   expect(stored()).toBe('{"path":"/join","token":"abc"}')
   expect(JSON.stringify({ ...localStorage })).not.toContain('abc')
-  expect(JSON.stringify(window.history.state)).not.toContain('abc')
+  expect(window.history.state.usr).toStrictEqual({ fromJoin: true })
 })
 
 test('[web-auth/R16-S1] A token with URL characters comes back unchanged', async () => {
