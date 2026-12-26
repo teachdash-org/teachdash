@@ -10,9 +10,9 @@ Frontend-only change: no "Failing tests" section and no test review task. Each g
 
 ## 2. Reorder (design.md "Implementation notes", Reorder)
 
-- [ ] 2.1 `items/reorder/entry.tsx` and its CSS: `marksInView`, the box mark, description and right order; no mark for a `null` entry or an entry with a message; verify with `scripts/frontend-files check` and `format`.
-- [ ] 2.2 Vitest for web-item-reorder/R6-S1 to S7, S10 to S13 and S15: `items/reorder/Result.test.tsx` as in the table plus the new cases.
-- [ ] 2.3 E2e `itemReorderAnswer.spec.ts`: every reorder row of the table, R6-S9, R6-S14 and the R6-S12 dimming test of design.md "New e2e tests for the dimming"; verify with `scripts/frontend-files check`.
+- [x] 2.1 `items/reorder/entry.tsx` and its CSS: `marksInView`, the box mark, description and right order; no mark for a `null` entry or an entry with a message; verify with `scripts/frontend-files check` and `format`.
+- [x] 2.2 Vitest for web-item-reorder/R6-S1 to S7, S10 to S13 and S15: `items/reorder/Result.test.tsx` as in the table plus the new cases.
+- [x] 2.3 E2e `itemReorderAnswer.spec.ts`: every reorder row of the table, R6-S9, R6-S14 and the R6-S12 dimming test of design.md "New e2e tests for the dimming"; verify with `scripts/frontend-files check`.
 
 ## 3. Sort (design.md "Implementation notes", Sort)
 

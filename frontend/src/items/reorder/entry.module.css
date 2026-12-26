@@ -96,6 +96,48 @@
   border-color: var(--color-danger-text);
 }
 
+/* A checked box (web-item-reorder R6): the strong status border, the subtle fill and the icon at
+   its end, beside the line and never on a line of its own. The padding is reduced as above, so
+   neither the units nor the height of the box change. The unit buttons keep their own look. */
+.box.correct,
+.box.wrong {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-inline);
+  padding: calc(
+    var(--space-group) - var(--border-width-strong) + var(--border-width)
+  );
+  border-width: var(--border-width-strong);
+}
+
+.box.correct {
+  border-color: var(--color-success-text);
+  background: var(--color-success-background);
+}
+
+.box.wrong {
+  border-color: var(--color-danger-text);
+  background: var(--color-danger-background);
+}
+
+.box.correct > .line,
+.box.wrong > .line {
+  flex: 1;
+}
+
+/* The result icon stands level with the first line of the first unit. */
+.markSlot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  align-self: flex-start;
+  block-size: calc(
+    var(--line-height-reading) * var(--text-reading) + 2 * var(--space-group) +
+      2 * var(--border-width)
+  );
+}
+
 .placeholder {
   margin: 0;
   font-size: var(--text-base);

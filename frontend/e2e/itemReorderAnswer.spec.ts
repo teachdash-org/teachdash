@@ -9,7 +9,13 @@ import {
 import en from '../src/i18n/en.json' with { type: 'json' }
 import ru from '../src/i18n/ru.json' with { type: 'json' }
 import { ACCEPT } from '../src/api/headers'
-import { chooseLanguage, csrfHeaders, loginContext, tabKey } from './accounts'
+import {
+  chooseLanguage,
+  csrfHeaders,
+  loginContext,
+  loginInUi,
+  tabKey,
+} from './accounts'
 import { settle } from './layout'
 import {
   expectNoSideScroll,
@@ -112,9 +118,39 @@ const sendButton = (page: Page, lang: Lang = 'en', item = 0) =>
     name: copy(lang).studentLesson.check,
     exact: true,
   })
-const rowsOf = (page: Page, lang: Lang = 'en', item = 0) =>
-  form(page, item).getByRole('list', {
-    name: copy(lang).items.reorder.result.perExercise,
+// The rows, which only the teacher's results page draws; a student page has none.
+const rowsOf = (page: Page, lang: Lang = 'en') =>
+  page.getByRole('list', { name: copy(lang).items.reorder.result.perExercise })
+const rightLine = (lang: Lang, answer: string) =>
+  copy(lang).items.reorder.result.rightAnswer.replace('{{answer}}', answer)
+const wrongWith = (lang: Lang, answer: string) =>
+  `${copy(lang).studentLesson.result.wrong} ${rightLine(lang, answer)}`
+
+// The same student's lesson on the teacher's results page, where the rows stay.
+async function openTeacherResults(page: Page, seeded: Seeded, lang: Lang) {
+  await page.context().clearCookies()
+  await page.evaluate(() => localStorage.clear())
+  await loginInUi(page, seeded.teacher, /\/teacher$/)
+  if (lang === 'ru') await chooseLanguage(page, 'ru')
+  await page.goto(
+    `/teacher/courses/${seeded.courseId}/students/${seeded.studentId}/lessons/${seeded.lessons[0].id}`,
+  )
+  const rows = rowsOf(page, lang).getByRole('listitem')
+  await expect(rows.first()).toBeVisible()
+  return rows
+}
+
+// Whether the element and every ancestor up to the form is shown at full opacity.
+const notDimmed = (locator: Locator) =>
+  locator.evaluate((element) => {
+    for (
+      let node: Element | null = element;
+      node && node.tagName !== 'FORM';
+      node = node.parentElement
+    ) {
+      if (getComputedStyle(node).opacity !== '1') return false
+    }
+    return true
   })
 // The result line of an item ("Not correct"), not the hidden words of the rows.
 const resultWord = (page: Page, text: string, item = 0) =>
@@ -328,7 +364,11 @@ for (const lang of ['en', 'ru'] as const) {
 
     // when the student presses "Check"
     await send(page, lang)
-    await expect(rowsOf(page, lang)).toBeVisible()
+    for (const number of [1, 2]) {
+      await expect(
+        box(exercise(page, number, lang), lang),
+      ).toHaveAccessibleDescription(copy(lang).studentLesson.result.correct)
+    }
     await settle(page)
 
     // then one PUT with the texts in line order went to this item, then one read of the answers
@@ -343,7 +383,9 @@ for (const lang of ['en', 'ru'] as const) {
     // and an item with one entry sends a list of one list
     await place(form(page, 1), ['b', 'a'], lang)
     await send(page, lang, 1)
-    await expect(rowsOf(page, lang, 1)).toBeVisible()
+    await expect(box(form(page, 1), lang)).toHaveAccessibleDescription(
+      wrongWith(lang, 'a b'),
+    )
     expect(puts[1]).toEqual({
       path: answerPath(seeded, 1),
       body: { answer: [['b', 'a']] },
@@ -587,7 +629,9 @@ test('[web-item-reorder/R5-S5] While busy or held the units are disabled and foc
   await first.stop()
 
   // then one PUT was sent, the units are enabled in the same lines, focus is on "Check"
-  await expect(rowsOf(page)).toBeVisible()
+  await expect(box(exercise(page, 1))).toHaveAccessibleDescription(
+    wrongWith('en', I_LIKE.join(' ')),
+  )
   await settle(page)
   expect(puts).toHaveLength(1)
   await expect(line(exercise(page, 1)).getByRole('button')).toHaveText(
@@ -605,6 +649,8 @@ test('[web-item-reorder/R5-S5] While busy or held the units are disabled and foc
   const second = await hold(page, ANSWERS, 'GET')
   await send(page)
   await busy()
+  // the marks stay while the units are disabled
+  await expect(box(form(page)).locator('svg')).toHaveCount(2)
   second.release()
   await second.stop()
   await expect(everyUnit(page).first()).toBeEnabled()
@@ -692,11 +738,20 @@ test('[web-item-reorder/R6-S6] A reload restores the lines, the banks and the re
   await place(exercise(page, 1), I_LIKE)
   await place(exercise(page, 2), SHE_READS)
   await send(page)
-  await expect(rowsOf(page)).toBeVisible()
+  const marked = async () => {
+    for (const number of [1, 2]) {
+      const own = box(exercise(page, number))
+      await expect(own).toHaveAccessibleDescription(
+        en.studentLesson.result.correct,
+      )
+      await expect(own.locator('svg')).toHaveCount(1)
+    }
+  }
+  await marked()
 
   // when the page is reloaded
   await page.reload()
-  await expect(rowsOf(page)).toBeVisible()
+  await marked()
   await settle(page)
 
   // then the stored order is in the lines, the banks are empty, the result is shown quietly
@@ -715,7 +770,7 @@ test('[web-item-reorder/R6-S6] A reload restores the lines, the banks and the re
     )
   }
   await expect(resultWord(page, en.studentLesson.result.correct)).toBeVisible()
-  await expect(rowsOf(page).getByRole('listitem')).toHaveCount(2)
+  await expect(rowsOf(page)).toHaveCount(0)
   await expect(messageLines(page, REQUIRED('en'))).toHaveCount(0)
   await expect(messageLines(page, INVALID('en'))).toHaveCount(0)
   expect((await statuses(page)).join('')).toBe('')
@@ -723,7 +778,12 @@ test('[web-item-reorder/R6-S6] A reload restores the lines, the banks and the re
   // and the unanswered item has empty lines, full banks in the received order and no result
   await expect(line(form(page, 1)).getByRole('button')).toHaveCount(0)
   await expect(bank(form(page, 1)).getByRole('button')).toHaveText(received)
-  await expect(rowsOf(page, 'en', 1)).toHaveCount(0)
+  await expect(rowsOf(page)).toHaveCount(0)
+  for (const number of [1, 2]) {
+    const own = box(exercise(page, number, 'en', 1))
+    await expect(own.locator('svg')).toHaveCount(0)
+    await expect(own).not.toHaveAttribute('aria-describedby', /.*/)
+  }
   await expect(
     resultWord(page, en.studentLesson.result.correct, 1),
   ).toHaveCount(0)
@@ -763,7 +823,7 @@ for (const change of changes) {
     // when the page is shown
     await openLesson(page, seeded)
 
-    // then the note stands above the item result line and there are no rows
+    // then the note stands above the item result line, there are no rows and no mark
     const note = form(page)
       .getByRole('status')
       .filter({ hasText: en.studentLesson.itemChanged })
@@ -774,6 +834,12 @@ for (const change of changes) {
       (await word.boundingBox())!.y,
     )
     await expect(rowsOf(page)).toHaveCount(0)
+    await expect(box(form(page))).toHaveCount(change.exercises)
+    await expect(box(form(page)).locator('svg')).toHaveCount(0)
+    await expect(
+      form(page).locator('[role="group"][aria-describedby]'),
+    ).toHaveCount(0)
+    await expect(form(page).getByText(/Right answer/)).toHaveCount(0)
     await expect(messageLines(page, REQUIRED('en'))).toHaveCount(0)
     await expect(form(page).locator('[aria-invalid]')).toHaveCount(0)
 
@@ -814,6 +880,59 @@ for (const change of changes) {
 
 const LONG_SENTENCE = `The ${'very long '.repeat(30)}sentence ends here.`
 
+// What the sentence spans of a result line measure: each sentence has a box of its own.
+const sentencesOf = (holder: Locator) =>
+  holder.evaluate((node) => {
+    const own = node.getBoundingClientRect()
+    return {
+      text: node.textContent,
+      invalid: node.querySelectorAll('div, ul, ol, li, p').length,
+      spans: [...node.querySelectorAll(':scope > span')].map((span) => {
+        const r = span.getBoundingClientRect()
+        return {
+          top: r.top,
+          bottom: r.bottom,
+          left: r.left,
+          right: r.right,
+          height: r.height,
+          lineHeight: parseFloat(getComputedStyle(span).lineHeight),
+          inside: r.right <= own.right + 0.5,
+          clipped: span.scrollWidth > span.clientWidth,
+        }
+      }),
+    }
+  })
+
+async function expectSentenceLines(
+  holder: Locator,
+  order: string[],
+  width: number,
+) {
+  const spans = holder.locator(':scope > span')
+  await expect(spans).toHaveText(order)
+  for (const span of await spans.all()) {
+    await expect(span.locator('[lang="en"]')).toHaveCount(1)
+  }
+  const read = await sentencesOf(holder)
+  // a space stands between the spans, and the markup is phrasing content
+  expect(read.text).toContain(order.join(' '))
+  expect(read.invalid).toBe(0)
+  for (const [index, span] of read.spans.entries()) {
+    expect(span.inside).toBe(true)
+    expect(span.clipped).toBe(false)
+    expect(span.right).toBeLessThanOrEqual(width)
+    if (index > 0) {
+      expect(span.top).toBeGreaterThanOrEqual(
+        read.spans[index - 1].bottom - 0.5,
+      )
+      expect(span.left).toBeCloseTo(read.spans[0].left, 0)
+    }
+  }
+  // the long sentence wraps
+  const long = read.spans[order.indexOf(LONG_SENTENCE)]
+  expect(long.height).toBeGreaterThan(long.lineHeight * 1.5)
+}
+
 for (const lang of ['en', 'ru'] as const) {
   test(`[web-item-reorder/R6-S3] Sentences stand one per line in the rows at 1280 and 360 (${lang})`, async ({
     page,
@@ -828,65 +947,189 @@ for (const lang of ['en', 'ru'] as const) {
     ])
     await putAnswer(page, seeded, 0, [sent])
     if (lang === 'ru') await chooseLanguage(page, 'ru')
+    const widths = phone ? [360] : [1280, 360]
 
-    for (const width of phone ? [360] : [1280, 360]) {
+    for (const width of widths) {
       await page.setViewportSize({ width, height: 800 })
       await openLesson(page, seeded, lang)
-      const row = rowsOf(page, lang).getByRole('listitem')
-      await expect(row).toHaveCount(1)
+      const own = box(form(page), lang)
+      await expect(own).toHaveAccessibleDescription(
+        wrongWith(lang, right.join(' ')),
+      )
+      await expect(rowsOf(page, lang)).toHaveCount(0)
 
-      // then "Your answer" and "Right answer" hold each sentence in its own span
-      const lines = row.locator('p', { has: page.locator(':scope > span') })
+      // then each sentence of the right order stands under the box, on a line of its own
+      const description = await messageOf(page, own)
+      const holder = description
+        .locator(`span[lang="${lang}"]`)
+        .filter({ has: page.locator(':scope > span') })
+      await expectSentenceLines(holder, right, width)
+      const under = (await description.boundingBox())!
+      const boxed = (await own.boundingBox())!
+      expect(under.y).toBeGreaterThanOrEqual(boxed.y + boxed.height)
+      // the first one starts under "Right answer:", not beside it
+      const first = (await holder
+        .locator(':scope > span')
+        .first()
+        .boundingBox())!
+      expect(first.y).toBeGreaterThan(under.y + 1)
+      await expectNoSideScroll(page, `${width} ${lang}`)
+    }
+
+    // and the teacher's results page holds both orders, each sentence in its own span
+    const rows = await openTeacherResults(page, seeded, lang)
+    await expect(rows).toHaveCount(1)
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 800 })
+      const lines = rows.locator('p', { has: page.locator(':scope > span') })
       await expect(lines).toHaveCount(2)
       for (const [at, order] of [sent, right].entries()) {
-        const spans = lines.nth(at).locator(':scope > span')
-        await expect(spans).toHaveText(order)
-        for (const span of await spans.all()) {
-          await expect(span.locator('[lang="en"]')).toHaveCount(1)
-        }
-        const read = await lines.nth(at).evaluate((p) => {
-          const height = parseFloat(getComputedStyle(p).lineHeight)
-          const own = p.getBoundingClientRect()
-          return {
-            text: p.textContent,
-            height,
-            invalid: p.querySelectorAll('div, ul, ol, li, p').length,
-            spans: [...p.querySelectorAll(':scope > span')].map((span) => {
-              const r = span.getBoundingClientRect()
-              return {
-                top: r.top,
-                bottom: r.bottom,
-                left: r.left,
-                right: r.right,
-                height: r.height,
-                inside: r.right <= own.right + 0.5,
-                clipped: span.scrollWidth > span.clientWidth,
-              }
-            }),
-          }
-        })
-        // a space stands between the spans, and the markup is phrasing content
-        expect(read.text).toContain(order.join(' '))
-        expect(read.invalid).toBe(0)
-        for (const [index, span] of read.spans.entries()) {
-          expect(span.inside).toBe(true)
-          expect(span.clipped).toBe(false)
-          expect(span.right).toBeLessThanOrEqual(width)
-          if (index > 0) {
-            expect(span.top).toBeGreaterThanOrEqual(
-              read.spans[index - 1].bottom - 0.5,
-            )
-            expect(span.left).toBeCloseTo(read.spans[0].left, 0)
-          }
-        }
-        // the long sentence wraps
-        const long = read.spans[order.indexOf(LONG_SENTENCE)]
-        expect(long.height).toBeGreaterThan(read.height * 1.5)
+        await expectSentenceLines(lines.nth(at), order, width)
       }
-      await expectNoSideScroll(page, `${width} ${lang}`)
+      await expectNoSideScroll(page, `results ${width} ${lang}`)
     }
   })
 }
+
+// --- R6-S12, R6-S14: the marked look --------------------------------------------------------
+
+test('[web-item-reorder/R6-S14] The marked box keeps its units still and their focus ring visible', async ({
+  page,
+  playwright,
+  baseURL,
+  browserName,
+}) => {
+  // given one short exercise placed wrong, at 1280 CSS px
+  const seeded = await seed(
+    page,
+    playwright,
+    baseURL,
+    [reorder('One', [{ units: I_LIKE }])],
+    1280,
+  )
+  await openLesson(page, seeded)
+  const wrongOrder = ['like', 'I', 'green', 'apples']
+  await place(form(page), wrongOrder)
+  const own = box(form(page))
+  const first = unit(line(form(page)), 'like')
+  // Where the first unit stands in its box, and the box size.
+  const shape = async () => {
+    const outer = (await own.boundingBox())!
+    const inner = (await first.boundingBox())!
+    return [inner.x - outer.x, inner.y - outer.y, outer.width, outer.height]
+  }
+  await settle(page)
+  const before = await shape()
+
+  // when the result is shown
+  await send(page)
+  await expect(resultWord(page, en.studentLesson.result.wrong)).toBeVisible()
+  await expect(own.locator('svg')).toHaveCount(1)
+  await settle(page)
+
+  // then the box has the border colour and fill of its mark, also under a pointer on a unit
+  const strong = await tokenOf(
+    page,
+    'border-top-width',
+    '--border-width-strong',
+  )
+  const edge = await tokenOf(page, 'color', '--color-danger-text')
+  const fill = await tokenOf(
+    page,
+    'background-color',
+    '--color-danger-background',
+  )
+  const looks = async () => {
+    await expect(own).toHaveCSS('border-top-width', strong)
+    await expect(own).toHaveCSS('border-top-color', edge)
+    await expect(own).toHaveCSS('background-color', fill)
+  }
+  await looks()
+  if (await canHover(page)) {
+    await first.hover()
+    await looks()
+  }
+
+  // and the first unit stands where it stood before the check, the box keeps its height
+  const after = await shape()
+  for (const [index, value] of before.entries()) {
+    expect(Math.abs(after[index] - value), `shape ${index}`).toBeLessThan(0.5)
+  }
+
+  // and the focus ring of the unit is shown whole, inside the box and clear of the icon
+  await first.focus()
+  await page.keyboard.press(tabKey(browserName))
+  await page.keyboard.press(`Shift+${tabKey(browserName)}`)
+  await expect(first).toBeFocused()
+  await expect(first).toHaveCSS('outline-style', 'solid')
+  await expect(first).toHaveCSS('outline-width', strong)
+  const reach = await first.evaluate((el) => {
+    const style = getComputedStyle(el)
+    return parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset)
+  })
+  const outer = (await own.boundingBox())!
+  const inner = (await first.boundingBox())!
+  const border = parseFloat(strong)
+  expect(inner.x - reach).toBeGreaterThanOrEqual(outer.x + border)
+  expect(inner.y - reach).toBeGreaterThanOrEqual(outer.y + border)
+  expect(inner.y + inner.height + reach).toBeLessThanOrEqual(
+    outer.y + outer.height - border,
+  )
+  const icon = (await own.locator('svg').boundingBox())!
+  const last = (await unit(line(form(page)), 'apples').boundingBox())!
+  expect(last.x + last.width + reach).toBeLessThanOrEqual(icon.x)
+  expect(
+    await first.evaluate((el) => {
+      for (
+        let node = el.parentElement;
+        node && node.tagName !== 'FORM';
+        node = node.parentElement
+      ) {
+        if (getComputedStyle(node).overflow !== 'visible') return false
+      }
+      return true
+    }),
+  ).toBe(true)
+})
+
+test('[web-item-reorder/R6-S12] A held send dims the units and not the marked box or the right order', async ({
+  page,
+  playwright,
+  baseURL,
+}) => {
+  // given a stored wrong answer
+  const seeded = await seed(page, playwright, baseURL, [
+    reorder('Two', twoEntries),
+  ])
+  await putAnswer(page, seeded, 0, [[...I_LIKE].reverse(), SHE_READS])
+  await openLesson(page, seeded)
+  await expect(box(form(page)).locator('svg')).toHaveCount(2)
+
+  // when the PUT is held after "Check"
+  const held = await hold(page, ANSWER_PUT, 'PUT')
+  await send(page)
+
+  // then every unit button is dimmed
+  const opacity = await tokenOf(page, 'opacity', '--opacity-disabled')
+  await expect(everyUnit(page)).toHaveCount(7)
+  for (const button of await everyUnit(page).all()) {
+    await expect(button).toBeDisabled()
+    await expect(button).toHaveCSS('opacity', opacity)
+  }
+
+  // and the marked boxes, their icons and the right order are not
+  for (const number of [1, 2]) {
+    const own = box(exercise(page, number))
+    await expect(own.locator('svg')).toHaveCount(1)
+    expect(await notDimmed(own)).toBe(true)
+    expect(await notDimmed(own.locator('svg'))).toBe(true)
+  }
+  const order = form(page).getByText(/^Right answer:/)
+  await expect(order).toHaveCount(1)
+  expect(await notDimmed(order)).toBe(true)
+  held.release()
+  await held.stop()
+})
 
 // --- R3-S17: a focus move after a pointer press does not scroll -----------------------------
 
@@ -1066,8 +1309,58 @@ for (const width of [360, 320]) {
       // when the result is shown
       await openLesson(page, seeded, lang)
       const t = copy(lang)
-      await expect(resultWord(page, t.studentLesson.result.wrong)).toBeVisible()
-      const rows = rowsOf(page, lang).getByRole('listitem')
+      const word = resultWord(page, t.studentLesson.result.wrong)
+      await expect(word).toBeVisible()
+      await expect(rowsOf(page, lang)).toHaveCount(0)
+
+      // then every box is marked, its icon inside it and beside the line, the units wrapped
+      // inside the line, and the right order under the box wraps and is not clipped
+      for (const [at, { units }] of entries.entries()) {
+        const own = box(exercise(page, at + 1, lang), lang)
+        await expect(own).toHaveAccessibleDescription(
+          wrongWith(lang, units.join(' ')),
+        )
+        const boxed = await own.evaluate((node) => {
+          const outer = node.getBoundingClientRect()
+          const list = node.querySelector('ol')!
+          const own = list.getBoundingClientRect()
+          const icon = node.querySelector('svg')!.getBoundingClientRect()
+          return {
+            inside: icon.right <= outer.right && icon.bottom <= outer.bottom,
+            beside: icon.left >= own.right && icon.top < own.bottom,
+            units: [...list.querySelectorAll('button')].map((button) => ({
+              over: button.getBoundingClientRect().right - own.right,
+              clipped: button.scrollWidth > button.clientWidth,
+            })),
+          }
+        })
+        expect(boxed.inside).toBe(true)
+        expect(boxed.beside).toBe(true)
+        expect(boxed.units).toHaveLength(units.length)
+        for (const one of boxed.units) {
+          expect(one.over).toBeLessThanOrEqual(0.5)
+          expect(one.clipped).toBe(false)
+        }
+        const under = await (
+          await messageOf(page, own)
+        ).evaluate((node) => ({
+          right: node.getBoundingClientRect().right,
+          clipped: node.scrollWidth > node.clientWidth,
+          wrap: getComputedStyle(node).overflowWrap,
+        }))
+        expect(under.right).toBeLessThanOrEqual(width)
+        expect(under.clipped).toBe(false)
+        expect(under.wrap).toBe('anywhere')
+      }
+      const wordBox = (await word.boundingBox())!
+      const lineHeight = parseFloat(
+        await word.evaluate((el) => getComputedStyle(el).lineHeight),
+      )
+      expect(wordBox.height).toBeLessThanOrEqual(lineHeight * 1.5)
+      await expectNoSideScroll(page, `${width} ${lang}`)
+
+      // and on the teacher's results page the rows wrap and are not clipped
+      const rows = await openTeacherResults(page, seeded, lang)
       await expect(rows).toHaveCount(4)
 
       // then every part of every row is inside the width and not clipped
@@ -1111,7 +1404,7 @@ for (const width of [360, 320]) {
           expect(part.wrap).toBe('anywhere')
         }
       }
-      await expectNoSideScroll(page, `${width} ${lang}`)
+      await expectNoSideScroll(page, `results ${width} ${lang}`)
     })
   }
 }
