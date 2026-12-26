@@ -529,7 +529,9 @@ test('[web-live-lesson/R15-S12] The banner moves no focus and is announced once'
   expect(document.activeElement).toBe(addCourse())
 
   // and a read with the same session changes nothing in that region
-  const changes = new MutationObserver(() => undefined)
+  // Kept by the callback: records it was given are gone from `takeRecords`.
+  const records: MutationRecord[] = []
+  const changes = new MutationObserver((list) => records.push(...list))
   changes.observe(status, {
     subtree: true,
     childList: true,
@@ -538,7 +540,7 @@ test('[web-live-lesson/R15-S12] The banner moves no focus and is announced once'
   })
   await pass(15_000)
   expect(reads()).toBe(2)
-  expect(changes.takeRecords()).toEqual([])
+  expect([...records, ...changes.takeRecords()]).toEqual([])
   expect(status.isConnected).toBe(true)
 
   // and when the banner disappears focus stays
