@@ -39,8 +39,8 @@ change".
 
 ## 6. Shots and live checks (frontend)
 
-- [ ] 6.1 Take the final shots of design.md "Shot list" (`.agents/zshots.md`); verify the files exist
-- [ ] 6.2 Do the live-check items of design.md that a browser on the development machine can do and record the result; the screen reader and Safari ones not done are left to the PR "Live check" block
+- [x] 6.1 Take the final shots of design.md "Shot list" (`.agents/zshots.md`); verify the files exist
+- [x] 6.2 Do the live-check items of design.md that a browser on the development machine can do and record the result; the screen reader and Safari ones not done are left to the PR "Live check" block
 
 ## Workflow follow-up
 
