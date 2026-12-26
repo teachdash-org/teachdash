@@ -4,6 +4,10 @@ import { ACCEPT } from './headers'
 
 const API_PREFIX = '/api'
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
+// How long a request may take, headers and body together.
+const REQUEST_TIMEOUT_MS = 30_000
+// For the calls that wait for the language model.
+export const MODEL_TIMEOUT_MS = 150_000
 
 export type FieldError = { field: string; code: string }
 
@@ -13,6 +17,8 @@ export class ApiError extends Error {
   readonly fieldErrors: readonly FieldError[]
   readonly isProblem: boolean
   readonly limitBytes: number | undefined
+  // Set only when the time limit of `apiRequest` ended the request.
+  readonly isTimeout: boolean
 
   constructor(options: {
     message: string
@@ -21,6 +27,7 @@ export class ApiError extends Error {
     fieldErrors?: readonly FieldError[]
     isProblem?: boolean
     limitBytes?: number
+    isTimeout?: boolean
     cause?: unknown
   }) {
     super(options.message, { cause: options.cause })
@@ -30,6 +37,7 @@ export class ApiError extends Error {
     this.fieldErrors = options.fieldErrors ?? []
     this.isProblem = options.isProblem ?? false
     this.limitBytes = options.limitBytes
+    this.isTimeout = options.isTimeout ?? false
   }
 }
 
@@ -242,6 +250,38 @@ export async function callSessionHandlers(
   }
 }
 
+function timeoutError(cause: unknown): ApiError {
+  return new ApiError({
+    message: i18n.t('errors.timeout'),
+    isTimeout: true,
+    cause,
+  })
+}
+
+// Reads a successful body while the time limit still runs, and gives it back as a new
+// response. A failed read does not fail the request: the body of the response is errored,
+// so only a caller that reads it fails.
+async function readWithin(
+  response: Response,
+  failure: (cause: unknown) => unknown,
+): Promise<Response> {
+  const { status, statusText, headers } = response
+  // By the status too: in a browser a 204 has a body that is not null.
+  if (status === 204 || status === 205 || !response.body) {
+    return response
+  }
+  let body: BodyInit
+  try {
+    body = await response.arrayBuffer()
+  } catch (error) {
+    const reported = failure(error)
+    body = new ReadableStream({
+      start: (stream) => stream.error(reported),
+    })
+  }
+  return new Response(body, { status, statusText, headers })
+}
+
 export async function apiRequest(
   path: string,
   options: {
@@ -252,6 +292,7 @@ export async function apiRequest(
     // 401 only: pass false when a 401 answers the request itself and is not a sign that
     // the session ended. The 403 check does not depend on it.
     sessionCheck?: boolean
+    timeoutMs?: number
   } = {},
 ): Promise<Response> {
   const method = (options.method ?? 'GET').toUpperCase()
@@ -272,36 +313,69 @@ export async function apiRequest(
   const epoch = sessionEpoch
   const { pathname, search } = window.location
 
-  let response: Response
+  // Not `AbortSignal.any`: older phones do not have it.
+  const controller = new AbortController()
+  const { signal } = options
+  const forward = () => controller.abort(signal?.reason)
+  if (signal?.aborted) {
+    forward()
+  } else {
+    signal?.addEventListener('abort', forward, { once: true })
+  }
+  // A flag, not the name of the rejection: an older WebKit may not reject with the reason,
+  // and a caller's own `TimeoutError` is not this limit.
+  let timedOut = false
+  const timer = setTimeout(() => {
+    timedOut = true
+    controller.abort(new DOMException('', 'TimeoutError'))
+  }, options.timeoutMs ?? REQUEST_TIMEOUT_MS)
+
+  let failed: ApiError
   try {
-    response = await fetch(`${API_PREFIX}/${path}`, {
-      method,
-      headers,
-      body:
-        options.body === undefined ? undefined : JSON.stringify(options.body),
-      signal: options.signal,
-      credentials: options.credentials,
-    })
-  } catch (error) {
-    if (isDeliberateCancel(options.signal)) {
-      throw error
+    let response: Response
+    try {
+      response = await fetch(`${API_PREFIX}/${path}`, {
+        method,
+        headers,
+        body:
+          options.body === undefined ? undefined : JSON.stringify(options.body),
+        signal: controller.signal,
+        credentials: options.credentials,
+      })
+    } catch (error) {
+      if (isDeliberateCancel(signal)) {
+        throw error
+      }
+      if (timedOut) {
+        throw timeoutError(error)
+      }
+      throw new ApiError({ message: i18n.t('errors.generic'), cause: error })
     }
-    throw new ApiError({ message: i18n.t('errors.generic'), cause: error })
+
+    if (response.ok) {
+      return await readWithin(response, (error) =>
+        !isDeliberateCancel(signal) && timedOut ? timeoutError(error) : error,
+      )
+    }
+    failed = await toApiError(response, signal)
+    // A problem body cut by the limit says nothing: no session handling follows.
+    if (timedOut) {
+      throw timeoutError(failed.cause)
+    }
+  } finally {
+    clearTimeout(timer)
+    signal?.removeEventListener('abort', forward)
   }
 
-  if (!response.ok) {
-    const error = await toApiError(response, options.signal)
-    await callSessionHandlers(
-      error,
-      epoch,
-      { pathname, search },
-      {
-        sessionCheck: options.sessionCheck,
-        // The check itself reads `me`, so a refused read of it asks for no other one.
-        isMeRead: method === 'GET' && path === 'me',
-      },
-    )
-    throw error
-  }
-  return response
+  await callSessionHandlers(
+    failed,
+    epoch,
+    { pathname, search },
+    {
+      sessionCheck: options.sessionCheck,
+      // The check itself reads `me`, so a refused read of it asks for no other one.
+      isMeRead: method === 'GET' && path === 'me',
+    },
+  )
+  throw failed
 }
