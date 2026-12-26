@@ -23,7 +23,7 @@ Frontend only: no "Failing tests" section and no test review (D30). Each group l
 - [x] 4.1 Search `frontend/e2e` and `frontend/src` for older tests and texts of the old place and focus (grep `selectionTranslate`), and update `frontend/e2e/translate.spec.ts` for all 3 projects: R1-S22, R1-S28 (the phone half of the old R1-S22, with a wrapped-hint case at 320 CSS px that first asserts the wrap, then that the box and the button end at the inline end), R4-S2 (the word at a line start), R4-S4 (the same range set again, then no button after the settle delay), and R4-S1 and R4-S3 where their assertions no longer hold; no assertion that the popover is always below the words (R4-S1). Proven by `scripts/frontend-files check` and `format`, and by reading each test once more: it waits for the state it reads and depends on no font or macOS focus. Not run.
 - [x] 4.2 Compare the scenarios with what was built; every spec correction goes in one commit before the code review. No correction needed: the scenarios match what is built.
 - [ ] 4.3 `scripts/full-build` once before the code gate request (with `scripts/check-scenario-coverage.sh`), by the main agent.
-- [ ] 4.4 The "after" shots of design "Shot list" by `.agents/zshots.md`, after the stack build succeeded.
+- [x] 4.4 The "after" shots of design "Shot list" by `.agents/zshots.md`, after the stack build succeeded.
 - [ ] 4.5 The "Live check" block from design "Live-check items" (L1-L10); the "Decisions to check" block with the changed older tests (design decision 10), the points of D22, D27 and D29, what a screen reader says under "Not checked", and any `design-code.md` text as a proposal (D10).
 
 ## Workflow follow-up
