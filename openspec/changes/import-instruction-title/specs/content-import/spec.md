@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: R23 The task line of an exercise becomes the item's title
-A type that asks for it (by default a type with answers) SHALL get the model's optional `instruction`, the task line, as title, else title null. A value that is no string or unclean gives null. Else line breaks become spaces, it is trimmed as `items` R1 does, cut to 200 UTF-16 units with `…`, and null if it fails the `items` R1 title rule. A bad `instruction` SHALL NOT reject the answer or cause a retry. Logs, errors, job rows and meters SHALL NOT hold the title.
+A type that asks for it (by default a type with answers) SHALL get the model's optional `instruction`, the task line, as title, else title null. A value that is no string or unclean gives null. Else each run of line breaks becomes a space, it is trimmed as `items` R1 does, cut at the last space to 200 UTF-16 units with `…`, and null if it fails the `items` R1 title rule. A bad `instruction` SHALL NOT reject the answer or cause a retry. Logs, errors, job rows and meters SHALL NOT hold the title.
 
 #### Scenario: content-import/R23-S1 A type with answers is asked for the task line, theory is not
 - **GIVEN** teacher A with an import, an `en` course with target language `en` and a `ru` course, and the test-only item type whose test extractor has answers and says nothing about instructions
@@ -19,9 +19,9 @@ A type that asks for it (by default a type with answers) SHALL get the model's o
 - **THEN** each is 200 after exactly one provider request, with `title` null (the property is present) and the same `payload` and `answerSource` as the others
 
 #### Scenario: content-import/R23-S4 A type that is not asked ignores a task line the model sends
-- **GIVEN** teacher A with an import and a course, and a valid `theory` answer that also holds `instruction` "Read the text about the bakery."
-- **WHEN** teacher A extracts `theory`
-- **THEN** the answer is 200 with `title` null and `payload` exactly `{text}` with the answered text
+- **GIVEN** teacher A with an import and a course, the test-only item type with a test extractor that has no answers and says nothing about instructions, and a valid `theory` answer and a valid answer of the test-only type that each also hold `instruction` "Read the text about the bakery."
+- **WHEN** teacher A extracts `theory` and the test-only type
+- **THEN** each is 200 with `title` null and `payload` exactly `{text}` with the answered text, and no text of either provider request holds `"instruction"`
 
 #### Scenario: content-import/R23-S5 Line breaks become spaces and the ends are trimmed
 - **GIVEN** teacher A with an import and a course, and valid `gap-fill` answers with the `instruction` values: (a) "  Read the text.  "; (b) "Read the text\nand answer."; (c) "Прочитайте \r\n \r\n и ответьте."; (d) "Read." with a zero-width space before and after it and a no-break space at the end
@@ -140,7 +140,6 @@ The system SHALL send the crop (R18) as the only image, with a fixed prompt, the
 - **GIVEN** the application's configuration and test extractors
 - **WHEN** the application starts with an extra extractor for the test-only item type, with a second extractor for `theory`, and with an extractor for a code that is no item type
 - **THEN** the first starts and its extractor list is sorted, holds `test-note` and `theory` and equals the codes of the registered extractors; the second and the third fail the start with a message naming the code
-- Extractors are discovered at start.
 
 #### Scenario: content-import/R7-S12 Every exercise prompt refuses to guess the answers of a recording
 - **GIVEN** teacher A with an import and a course
@@ -148,7 +147,7 @@ The system SHALL send the crop (R18) as the only image, with a fixed prompt, the
 - **THEN** the user text of each of the first six holds exactly once `Answer "other_type" when the answers depend on a recording and the page does not print the solution of every part; a solved example is not such a solution.`; the user text of `theory` holds neither `depend on a recording` nor `solved example`
 
 ### Requirement: R11 A whole page is analysed into blocks by one validated layout call
-One call SHALL ask for blocks: type or `unknown`, `rect` in page fractions, `continues` (R21). Of the first `max-blocks` entries drop sides over 2 pages; clamped, pixels: under 32; >90% of the page beside 2+ not over; largest first, over 50% of its area on a kept one (R21). Order: R20; in a group, rows by centre y (within half the first height), then x. The prompt SHALL give an exercise's passage an earlier `theory` block. No block, failed call (`causeCode`) or page side <32: `LAYOUT_INVALID`.
+One call SHALL ask for blocks: type or `unknown`, `rect` in page fractions, `continues` (R21). Of the first `max-blocks` entries drop sides over 2 pages; clamped, pixels: under 32; >90% of the page beside 2+ not over; largest first, over 50% of its area on a kept one (R21). Order: R20; in a group, rows by centre y (within half the first height), then x. The prompt SHALL ask for a passage as a `theory` block of its own. No block, failed call (`causeCode`) or page side <32: `LAYOUT_INVALID`.
 
 #### Scenario: content-import/R11-S1 A page with English and Russian content becomes extracted blocks
 - **GIVEN** as in every scenario of R11 to R13 unless it says otherwise, a page of 400 by 400 pixels, a course with instruction language `en` and no target language, a layout answer `{"blocks": [{"type", "rect": {x, y, width, height}}]}` and a rectangle written {x, y, width, height}; here teacher A with an `en` course and a `ru` course and for each a layout answer listing a `gap-fill` block {0, 0.5, 1, 0.25} and then a `theory` block {0, 0, 1, 0.25}, the `ru` course's layout answer in a ```` ```json ```` code fence and with an unknown key `note` beside `blocks` and in a block, on a page whose four horizontal bands of 100 pixels each have their own colour, with valid block answers in English for the first course and in Russian for the second, the `gap-fill` answers with `answerSource` "suggested"
@@ -179,7 +178,6 @@ One call SHALL ask for blocks: type or `unknown`, `rect` in page fractions, `con
 - **GIVEN** a layout answer of six blocks one under another, each {0, y, 1, 0.125} with y 0, 0.125, 0.25, 0.375, 0.5 and 0.625, with the `type` "theory", "crossword-marked", none, the number 7, "THEORY" and "video", an item type with no extractor
 - **WHEN** the page is analysed
 - **THEN** block 0 is `extracted`; blocks 1 to 5 have `type` null, `status` `failed`, `failureCode` `UNKNOWN_TYPE` and `payload` null, each keeping its `rect`; the provider got only the layout request and the one of block 0; no field of the result holds "crossword-marked"
-- No extractor: type null.
 
 #### Scenario: content-import/R11-S7 A rectangle that cannot be used is dropped and the others stay
 - **GIVEN** a layout answer of `theory` entries: G {0, 0, 0.5, 0.25}; H {-0.25, 0.75, 0.75, 0.5}; M {0.5, 0.75, 2, 0.25}; {0.5, 0.25, `1e999`, 0.125}; {`1e999`, 0.375, 0.25, 0.125}; {an integer of 400 digits, 0.5, 0.25, 0.125}; {0.75, 0.25, -0.25, 0.125}; {0.5, 0.5, 0.25, 0}; {1.5, 0.5, 0.25, 0.25}; {0.75, -0.5, 0.25, 0.25}; {40, 40, 200, 100}; {0.5, 0.25, 200, 0.125}; {0.75, 0.5, 0.125, 100}; {0.5, 0.375, 2.001, 0.125}; {0.5, 0.25, "0.5" as a string, 0.125}; no `rect`; `rect` as an array [0.5, 0.25, 0.25, 0.125]; an entry that is a string; {0.5, 0.5, 0.075, 0.25}; and for a second, 200 by 400 pixel page the blocks {0, 0, 0.156, 0.25} and {0, 0.5, 0.158, 0.25}
@@ -190,7 +188,6 @@ One call SHALL ask for blocks: type or `unknown`, `rect` in page fractions, `con
 - **GIVEN** as first layout answers: prose; an array; an object with no `blocks`; `blocks` as an object; only the pixel rectangles {0, 0, 200, 100} and {40, 80, 320, 100}; a valid entry {0, 0, 1, 0.25} followed by one with a repeated `x` key; that valid entry with an unknown key holding a value nested 60 deep; that valid entry followed by one with `width` `NaN`; a valid answer followed by text; each followed by a valid answer in one case and by itself again in another; and, as one more case, the answer `{"blocks": []}`
 - **WHEN** each case is analysed
 - **THEN** with a valid second answer the result holds its blocks after two layout requests; with the same answer twice the result has no blocks, `failureCode` `LAYOUT_INVALID`, `causeCode` and `stoppedBy` null, after exactly two requests and no block request; the empty list is accepted and gives that same result after exactly one request
-- An unusable answer is asked once more.
 
 #### Scenario: content-import/R11-S9 Only the first max-blocks entries of the answer are taken
 - **GIVEN** the default limits and a layout answer of 31 `theory` entries {column / 8, row / 4, 0.125, 0.25}, row by row in 8 columns, the third with `width` 0
@@ -210,7 +207,7 @@ One call SHALL ask for blocks: type or `unknown`, `rect` in page fractions, `con
 #### Scenario: content-import/R11-S12 The layout prompt keeps the task line and gives a passage its own block
 - **GIVEN** teacher A with an `en` course and a `ru` course, and a layout answer `{"blocks": []}`
 - **WHEN** the page is analysed with each course
-- **THEN** the texts of each layout request say that the rectangle of an exercise includes the task line printed above it; that a reading passage, also a short one printed under the task line, that the statements or questions are about is a block of type `theory` of its own, before the exercise; that the task line above such a passage belongs to the passage's block, the exercise starts below the passage and the blocks do not overlap; and that a text with the blanks or choices of the exercise in it is the exercise and not a passage
+- **THEN** the texts of each layout request say that the rectangle of an exercise includes the task line printed above it; that a reading passage, also a short one printed under the task line, that the statements or questions are about is a block of type `theory` of its own, before the exercise; that only when the passage stands between the task line and the exercise, the task line belongs to the passage's block and the exercise starts below the passage; that a passage beside or after the exercise gets its own rectangle, and the task line stays with the exercise, whose rectangle holds all its statements; that the blocks do not overlap; and that a text with the blanks or choices of the exercise in it is the exercise and not a passage
 
 ### Requirement: R15 A drafted page is saved as a new part of the lesson
 Each page SHALL be analysed (R11-R13), pages in ascending order, then saved in one transaction as one new hidden part "Page N" at the end of the lesson, its blocks in reading order as items, titled by R23; a failed or refused block SHALL become an image item of its image (its rectangle; R21), not teacher-only. A provider outage or stop code SHALL save nothing of the page. The part and media limits SHALL never be passed. Logs, exceptions and job rows SHALL hold no content.

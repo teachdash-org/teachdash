@@ -2,7 +2,7 @@
 
 ## Context
 
-`ExtractionAnswerParser` reads `{status, answerSource, item}`; `PageSaver` passes a null title to `ItemService.create`. See the proposal's Clarifications for D1-D16.
+`ExtractionAnswerParser` reads `{status, answerSource, item}`; `PageSaver` passes a null title to `ItemService.create`. See the proposal's Clarifications for D1-D16 and "Fix round 1".
 
 ## Decisions
 
@@ -19,7 +19,7 @@ One constant in `RegionExtractor`, in substance: "instruction" is the task print
 One small class beside the parser, in this order:
 
 1. Not a string, or not `clean` (the parser's existing check: a control character other than LF or CR LF, or an unpaired surrogate): null. `item` and `instruction` are checked apart, so a bad `instruction` never rejects `item`.
-2. Each run of LF or CR LF, with the U+0020 around it, becomes one space. A linear scan, not a regex: an answer may hold 1,000,000 characters, and a pattern that starts with spaces is quadratic on them (the reason of the comment in `Normalize`).
+2. Each run, any stretch of U+0020, LF and CR LF that holds at least one line break, becomes one space. A linear scan, not a regex: an answer may hold 1,000,000 characters, and a pattern that starts with spaces is quadratic on them (the reason of the comment in `Normalize`).
 3. `OptionalTitle.normalise` (`Normalize.name`; blank is null).
 4. Over 200 UTF-16 units (`String.length`, as `@Size` counts): cut at the last U+0020 at an index below 199, drop the U+0020 before it, append `…`. No such space, or no letter or digit before it: cut after 199 units, after 198 when the unit at index 198 is a high surrogate, append `…`. "Letter or digit" is the class of the title pattern.
 5. `OptionalTitle.errors` not empty: null. The same validator as `items` R1, no copy of the pattern. For "no letter or digit before the space" of step 4, ask the same validator about the prefix rather than copying the class.
@@ -46,13 +46,19 @@ The result is plain text; nothing of Markdown or formulas is rendered or removed
 
 ### Layout prompt (D13-D15)
 
-`PageAnalyser.userText` adds: the rectangle of an exercise includes the task line printed above it; a reading passage, also a short one printed under the task line, that the statements or questions are about is a block of type "theory" of its own, before the exercise; the task line above such a passage belongs to the passage's block, the exercise starts below the passage, and the blocks do not overlap; a text with the blanks or choices of the exercise in it is the exercise, not a passage. The layout hints and the overlap rule do not change.
+`PageAnalyser.userText` adds: the rectangle of an exercise includes the task line printed above it; a reading passage, also a short one printed under the task line, that the statements or questions are about is a block of type "theory" of its own, before the exercise; only when the passage stands between the task line and the exercise, the task line belongs to the passage's block and the exercise starts below the passage; a passage beside or after the exercise gets its own rectangle, and the task line stays with the exercise, whose rectangle holds all its statements; the blocks do not overlap; a text with the blanks or choices of the exercise in it is the exercise, not a passage. The layout hints and the overlap rule do not change.
 
-Why the task line goes with the passage: rectangles are contiguous and R11 drops a block that lies more than half on a larger kept one, so an exercise rectangle around the passage would lose the passage silently. Not taken: `continues` pointing back to the task line (one thin line is often missed or under 32 px, and takes the place of a real continuation); an exception in the overlap rule for theory inside an exercise (changes R11, R20, R21).
+Why the task line goes with a passage that stands between: rectangles are contiguous and R11 drops a block that lies more than half on a larger kept one, so an exercise rectangle around the passage would lose the passage silently. Not taken: `continues` pointing back to the task line (one thin line is often missed or under 32 px, and takes the place of a real continuation); an exception in the overlap rule for theory inside an exercise (changes R11, R20, R21).
 
 ### llmCheck (D16)
 
-New invented pages drawn in `LlmCheckImages`, judged by a `rule`, texts compared without case, repeated spaces and the final stop: (a) English, a numbered task line above a gap fill: the title has the printed words and not the number; and an exercise with no task line on the page whose title is null; (b) Russian, a numbered task line above a true or false or a matching exercise: the title in Russian; (c) a passage of 3 to 4 sentences under the task line of true or false statements: a `theory` block with the passage's words comes before the `true-false` block, and the task line is in the theory text or in the exercise title. The accepted texts are written before a model answer is seen. Other cases keep their expectations; one that got worse is named in the PR.
+New invented pages drawn in `LlmCheckImages`, judged by a `rule`, texts compared without case, repeated spaces and the final stop: (a) English, a numbered task line above a gap fill: the title has the printed words and not the number; and an exercise with no task line on the page whose title is null; (b) Russian, a numbered task line above a true or false or a matching exercise: the title in Russian; (c) a passage of 3 to 4 sentences under the task line of true or false statements, printed between the task line and the statements (not beside or after them): a `theory` block with the passage's words comes before the `true-false` block, and the task line is in the theory text or in the exercise title. The accepted texts are written before a model answer is seen. Other cases keep their expectations; one that got worse is named in the PR.
+
+### Guards on the stubbed code
+
+The stubs put `title` (null) into the response, and null is serialised. So R6-S1, R23-S3, R23-S4 and R23-S7 pass on the stubbed code. Each is a guard proven by a named break: R6-S1 by a response without the `title` property; R23-S3 and S4 by a response with a non-null title; R23-S7 by a rejected answer that is not asked for again. Once the title rule exists, R23-S4 is also proven by `asksInstruction()` answering true for every type but `theory`.
+
+R23-S4 needs a test extractor without answers for the test-only item type (`TestPlainNoteExtractorConfig`, beside `TestNoteExtractorConfig`). One application holds one extractor per type and R23-S1 needs the one with answers, so S4 has its own test class, `ImportExtractTitleNotAskedTest`.
 
 ## Existing tests that change
 
@@ -76,4 +82,5 @@ None.
 - [A region the teacher marks around passage and statements leaves the passage out, as today: the prompt of list types says so] -> accepted; the teacher marks the passage as theory.
 - [A title over 200 units loses its end] -> visible by `…`, as the issue decides.
 - [The model makes a title up, or repeats the task inside `item`] -> the prompt forbids it; `llmCheck` (a) checks a page with no task line; the teacher sees and edits the title.
-- [When a passage stands under the task line, the exercise has no title] -> the task line is in the theory item before it (D14).
+- [When a passage stands between the task line and the exercise, the exercise has no title] -> the task line is in the theory item before it (D14).
+- [A task line shared by two exercise blocks titles only the first] -> a known limit, not filed; the teacher adds the second title.
