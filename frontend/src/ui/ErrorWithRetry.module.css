@@ -6,6 +6,10 @@
   gap: var(--space-block);
 }
 
+.compact {
+  gap: var(--space-group);
+}
+
 .spaced {
   margin-block-end: var(--space-block);
 }

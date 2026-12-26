@@ -132,12 +132,7 @@ export function AppFrame({ banner }: { banner?: ReactNode }) {
   // S29). Presses are recorded all the time, so that one that began before the bar appeared
   // is known; only the focus handler waits for the bar.
   const [liveBarShown, setLiveBarShown] = useState(false)
-  const fieldClear = useKeepFieldClear(
-    column,
-    TOUCH_RELEASE_EVENTS,
-    user?.role === 'STUDENT',
-    'controls',
-  )
+  const fieldClear = useKeepFieldClear(column, TOUCH_RELEASE_EVENTS, 'controls')
   // After the bar's own effects: its height is set and reserved.
   useEffect(() => {
     if (liveBarShown && column.current) revealCoveredFocus(column.current)

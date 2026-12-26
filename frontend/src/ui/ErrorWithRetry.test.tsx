@@ -3,6 +3,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import '../i18n'
 import en from '../i18n/en.json'
 import { ErrorWithRetry } from './ErrorWithRetry'
+import styles from './ErrorWithRetry.module.css'
 
 afterEach(cleanup)
 
@@ -85,4 +86,14 @@ test('[web-item-voice-recording/R3-S6] A retry marked by a check carries aria-in
   const plain = screen.getByRole('button', { name: en.ui.tryAgain })
   expect(plain.hasAttribute('aria-invalid')).toBe(false)
   expect(plain.hasAttribute('aria-describedby')).toBe(false)
+})
+
+test('[web-admin-teachers/R10-S3] Only a compact error draws its button nearer the banner', () => {
+  const view = render(<ErrorWithRetry message="x" onRetry={vi.fn()} />)
+  const box = () => screen.getByRole('alert').parentElement as HTMLElement
+  expect(styles.compact).toBeTruthy()
+  expect(box().classList.contains(styles.compact)).toBe(false)
+
+  view.rerender(<ErrorWithRetry message="x" compact onRetry={vi.fn()} />)
+  expect(box().classList.contains(styles.compact)).toBe(true)
 })

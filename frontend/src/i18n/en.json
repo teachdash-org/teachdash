@@ -651,6 +651,21 @@
       "page": "Page {{page}} of {{pages}}"
     }
   },
+  "studentLookup": {
+    "title": "Find a student",
+    "email": "Student's email",
+    "submit": "Find",
+    "searching": "Finding…",
+    "none": "No student with this email.",
+    "found": "Student found: {{name}}",
+    "status": "Status",
+    "teacher": "Teacher",
+    "noTeacher": "No teacher",
+    "teacherFailed": "The teacher could not be loaded.",
+    "send": "Send password link",
+    "sending": "Creating password link…",
+    "deactivated": "This account is deactivated, so a password link cannot be sent."
+  },
   "profile": {
     "title": "Your profile",
     "email": "Your email: {{email}}",

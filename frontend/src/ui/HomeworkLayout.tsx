@@ -17,12 +17,7 @@ export function HomeworkLayout({
 }) {
   // A control reached by Tab must not stay under the sticky bar (web-homework R16-S4).
   const main = useRef<HTMLElement>(null)
-  const fieldClear = useKeepFieldClear(
-    main,
-    TOUCH_RELEASE_EVENTS,
-    true,
-    'controls',
-  )
+  const fieldClear = useKeepFieldClear(main, TOUCH_RELEASE_EVENTS, 'controls')
 
   return (
     <main

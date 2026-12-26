@@ -1,4 +1,5 @@
-/* The editor footer: surface fill, a divider on its top edge, `--space-group` above and below,
+/* The editor footer: surface fill, a divider on its top edge (from 64rem as wide as the form
+   column), `--space-group` above and below,
    sticky at the bottom of the scrolling editor while the form passes under it, and in its place
    at the form's end (a sticky box stays inside the form). From 64rem one row in the pane, flush
    with the pane's bottom edge (the sticky offset counts from inside the pane's
@@ -20,6 +21,23 @@
     calc(var(--border-width-strong) + var(--focus-offset));
   background: var(--color-surface);
   border-block-start: var(--border-width) solid var(--color-divider);
+}
+
+/* From 64rem the divider is as wide as the form column, inside the band: a line of its own
+   instead of the border, with the border's width kept as padding. */
+@media (min-width: 64rem) {
+  .footer {
+    padding-block-start: calc(var(--space-group) + var(--border-width));
+    border-block-start: 0;
+  }
+
+  .footer::before {
+    content: '';
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline: calc(var(--border-width-strong) + var(--focus-offset));
+    border-block-start: var(--border-width) solid var(--color-divider);
+  }
 }
 
 /* The scrolling editor reserves the footer's height at its bottom (`scroll-padding`, the pane's
