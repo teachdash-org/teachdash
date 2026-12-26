@@ -129,7 +129,7 @@ modified.
 
 ## Out of scope
 
-- Attempt-limit writes and `items` R12 (part 2); hide and show of a part unless #1295 is merged (B3).
+- Attempt-limit writes and `items` R12 (part 2); hide and show of a part (part 2, revised B3).
 - Course rename. Lesson create, move and delete, lesson copy and share copy.
 - Ending a lesson because the teacher is idle. Content diffs in the event.
 - Any frontend change.

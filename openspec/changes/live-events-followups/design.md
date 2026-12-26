@@ -49,7 +49,7 @@ implies a content change: its writers publish no second event for that lesson.
 | `ItemService.moveToPart` | Deleted (as now) | source |
 | `ItemService.moveToPart`, another lesson | also Changed | target |
 
-The import draft save (`PageSaver`) calls `parts.create` and `items.create`, so it needs no publish of
+The import draft save (`PageSaver`) calls `parts.createHidden` and `items.create`, so it needs no publish of
 its own. `ItemService.setMaxAttempts` publishes nothing until part 2. `PartService.hide` (#1295)
 publishes `LessonContentDeleted` on `main`, so by D2 it already sends `content-changed` too; `show` and
 `showAll` publish nothing until part 2, which also adds hide and show to R19. Lesson create, move, delete and

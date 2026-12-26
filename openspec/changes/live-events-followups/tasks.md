@@ -34,7 +34,7 @@ file changes.
 
 ## Workflow follow-up
 
-- The PR is opened with `scripts/flow/pr-draft ... --part` ("Part of #1242"). Part 2, after #1297 is merged: attempt-limit writes send `content-changed` (`items` R12 MODIFIED), and show of a part sends it too, with hide and show in R19.
+- The PR is opened with `scripts/flow/pr-draft ... --part` ("Part of #1242"). Part 2: attempt-limit writes send `content-changed` (`items` R12 MODIFIED), and show of a part sends it too, with hide and show in R19.
 - Code review gate.
 - At archive, in the same PR: re-diff every MODIFIED requirement against `main`; edit by hand the Purpose line of `openspec/specs/live-lesson/spec.md` ("12 h" to "4 h") and two scenario titles (D9): live-lesson/R4-S3 to "A ping event follows each heartbeat", items/R13-S14 to "A hint is not part of an answer, sends content-changed and adds no translatable words".
 - Mark the PR ready for the final code owner review.
