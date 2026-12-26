@@ -16,17 +16,17 @@
 
 ## 3. Full build
 
-- [x] 3.1 `scripts/full-build`, once, on the complete code, committed. Proof: it passes; its result is in the PR block "Proofs". It ran green on the revert head, which has the same tree (Clarifications 11).
+- [x] 3.1 `scripts/full-build`, once, on the complete code, committed. Proof: it passes; its result is in the PR block "Proofs". The backend half is PR CI on the final head (Clarifications 11).
 
 ## 4. Red and green proof
 
-- [ ] 4.1 Commit: `{link}` becomes `{link` in `backend/src/main/resources/mail/set-password.en.txt`, with a one-line message; push it (the change orchestrator or the main agent). Proof: the commit SHA is the pushed head.
-- [ ] 4.2 STOP. Ask the main agent for the engineer's manual run 1 of `ci.yml` on this head (it also starts the 10 `e2e` shards). Push nothing until task 4.3 is done. Proof: the URL of the run, on the SHA of 4.1.
-- [ ] 4.3 Read run 1 after its `e2e-mail` job has finished. Proof: the job is red, and the failing assertion of each of the three specs is the brace assertion on the set-password mail; the URL of the job and the message are recorded. Red for another reason proves nothing: stop and report.
-- [ ] 4.4 Only now: revert the commit of 4.1 (`git revert --no-commit <sha>`, then a commit with a one-line message) and push. Proof: `git diff <sha of the head before 4.1> HEAD -- backend/src/main` is empty.
-- [ ] 4.5 STOP. Ask the main agent for the engineer's manual run 2 of `ci.yml` on the revert head. Proof: the URL of the run, on the SHA of 4.4.
-- [ ] 4.6 Read run 2. Proof: the `e2e-mail` job is green, so the stack with Mailpit starts (`service_healthy`, the web image builds), the helper finds each mail by address (`query`) and each link has the origin `http://localhost:8081`; its duration is below 15 minutes.
-- [ ] 4.7 Write the PR block "Proofs" with `scripts/flow/pr-block proofs <file>`: the full build, both runs with SHAs and `e2e-mail` job URLs, the failing assertion, the job's duration and, if `main` was merged after run 2, that the merge was not run again (design "Order in the code phase"). Proof: the PR description shows the block.
+- [x] 4.1 Commit: `{link}` becomes `{link` in `backend/src/main/resources/mail/set-password.en.txt`, with a one-line message; push it (the change orchestrator or the main agent). Proof: the commit SHA is the pushed head.
+- [x] 4.2 STOP. Ask the main agent for the engineer's manual run 1 of `ci.yml` on this head (it also starts the 10 `e2e` shards). Push nothing until task 4.3 is done. Proof: the URL of the run, on the SHA of 4.1.
+- [x] 4.3 Read run 1 after its `e2e-mail` job has finished. Proof: the job is red, and the failing assertion of each of the three specs is the brace assertion on the set-password mail; the URL of the job and the message are recorded. Red for another reason proves nothing: stop and report.
+- [x] 4.4 Only now: revert the commit of 4.1 (`git revert --no-commit <sha>`, then a commit with a one-line message) and push. Proof: `git diff <sha of the head before 4.1> HEAD -- backend/src/main` is empty.
+- [x] 4.5 STOP. Ask the main agent for the engineer's manual run 2 of `ci.yml` on the revert head. Proof: the URL of the run, on the SHA of 4.4.
+- [x] 4.6 Read run 2. Proof: the `e2e-mail` job is green, so the stack with Mailpit starts (`service_healthy`, the web image builds), the helper finds each mail by address (`query`) and each link has the origin `http://localhost:8081`; its duration is below 15 minutes.
+- [x] 4.7 Write the PR block "Proofs" with `scripts/flow/pr-block proofs <file>`: the full build, both runs with SHAs and `e2e-mail` job URLs, the failing assertion, the job's duration and, if `main` was merged after run 2, that the merge was not run again (design "Order in the code phase"). Proof: the PR description shows the block.
 
 ## Workflow follow-up
 

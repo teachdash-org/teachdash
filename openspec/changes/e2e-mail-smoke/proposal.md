@@ -46,7 +46,8 @@ Decided by the change-orchestrator in the unattended run.
 
 ### In the code phase
 
-11. The full build of task 3.1 is a real one: `scripts/full-build` passed on the revert head 7f87ad152 with JDK 25 (2867 backend tests, 0 failed), so there is no deviation. History: the host had no JDK at first, and the main agent accepted the PR CI run 51854881771 on 16d80711a as the backend half for the time being; the JDK was installed on 2026-12-26. It ran after the breaking commit and its revert, not before them; the tree is the same as before them.
+11. Decided by the engineer (2026-12-26, his words): "This machine has no JDK. For the backend half of scripts/full-build take the green backend jobs of PR CI on the same head, and log it in the PR." So the backend half of task 3.1 is the backend and format jobs of PR CI on the final head. It replaces the main agent's earlier decision to the same effect. Facts of the local runs of `scripts/full-build`: on 16d80711a Vitest, checks and coverage passed and the backend step could not start (no JDK). After a JDK 25 was installed, on the revert head 7f87ad152: first all 2867 backend tests passed but Spotless failed on a stale cache path (`/work/backend/...`) of an older container run; then, with the generated Spotless output of this clone moved away, the script passed (backend tests up to date, Spotless run).
+12. The two manual runs of `ci.yml` were started by the main agent, not by the engineer in person, on the engineer's words of 2026-12-26: "Установи JDK нужный и сам всё запусти". This changes answer 1 above for these two runs only; no other agent started a run.
 
 ## Research
 
