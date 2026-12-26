@@ -98,20 +98,29 @@ class ImportCropStackTest extends ImportCropLargeApiTest {
 		CropRect whole = new CropRect(0, 0, 0.5, 0.25);
 		CropRect alsoWhole = new CropRect(0.5, 0, 0.5, 0.25);
 		CropRect missing = new CropRect(0, 0.75, 0.5, 0.25);
+		StreamGate gate = new StreamGate();
+		InputStreamSource held = () -> gate.wrap(new ByteArrayInputStream(cut));
 		ExecutorService executor = Executors.newCachedThreadPool(Thread.ofPlatform().daemon().factory());
 		Attempt<byte[]> failed;
+		boolean oneReading;
+		boolean twoReading;
 		List<Attempt<byte[]>> others = new ArrayList<>();
 		try {
 			// when the stacked crop is made, and then two more at once of two rectangles in the whole part
 			failed = stacked(executor, source(cut), whole, missing).get(15, TimeUnit.SECONDS);
 			List<CompletableFuture<Attempt<byte[]>>> calls = List.of(
-					stacked(executor, source(cut), whole, alsoWhole),
-					stacked(executor, source(cut), alsoWhole, whole));
+					stacked(executor, held, whole, alsoWhole),
+					stacked(executor, held, alsoWhole, whole));
+			CompletableFuture<Void> all = CompletableFuture.allOf(calls.toArray(CompletableFuture[]::new));
+			oneReading = gate.awaitReaderOf(all);
+			twoReading = gate.awaitReaderOf(all);
+			gate.release();
 			for (CompletableFuture<Attempt<byte[]>> call : calls) {
 				others.add(call.get(15, TimeUnit.SECONDS));
 			}
 		}
 		finally {
+			gate.release();
 			executor.shutdownNow();
 		}
 
@@ -119,6 +128,7 @@ class ImportCropStackTest extends ImportCropLargeApiTest {
 		assertAll(
 				() -> failed.refusedWith("PAGE_UNREADABLE"),
 				() -> assertNull(failed.value(), "an image of the failed call"),
+				() -> assertTrue(oneReading && twoReading, "the failed call kept a crop permit"),
 				() -> others.forEach(call -> assertEquals("200x200", CropFixtures.picture(call.returned()))));
 	}
 
