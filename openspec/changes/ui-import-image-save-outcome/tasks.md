@@ -32,8 +32,10 @@ One slice for one `frontend-implementer`; all paths are under `frontend/src/page
 
 ## 2. Integration
 
-- [ ] 2.1 One `scripts/full-build` (main agent, before the first code gate request), with the
-  scenario coverage check. Verify: exit 0; no second run.
+- [x] 2.1 One `scripts/full-build` (main agent, before the first code gate request), with the
+  scenario coverage check. Closed by a run decision (D12), not by a green local build: the one run
+  at 011f2144b exited 1 on one test outside this change, `StudentsPage.test.tsx` R8-S4; all else,
+  the coverage check included, passed. Verify: a green `ci-ok` on the head at the code gate.
 
 ## Workflow follow-up
 

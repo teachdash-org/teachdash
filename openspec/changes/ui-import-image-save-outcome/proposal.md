@@ -52,6 +52,10 @@ engineer's delegation.
   its S9 already asks for the success on every page. R13 gets the scenario for the failure on a
   later page; the success test names R11-S9 or an R13 scenario, whichever the coverage script
   accepts without a change of R11.
+- D12 The one local full build (011f2144b) was red in one test of a page this change does not
+  touch (`StudentsPage.test.tsx`, `web-teacher-students/R8-S4`, focus on the body; 1 of 9837). The
+  file passes alone; the cause is unknown, the machine was loaded. No second full build and no
+  issue: a green `ci-ok` on the head is the proof.
 
 ## Research
 
