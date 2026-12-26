@@ -43,7 +43,7 @@ Decision 6: every draft has the id `new`. At hook level `adoptedFrom` widens wha
 
 ## Page test
 
-Besides the hook tests, one test in `LessonPage.test.tsx` tries the real order of events for R16-S14 (tasks.md 1.1).
+Besides the hook tests, two tests in `LessonPage.test.tsx` try the real order of events, for R16-S14 and R8-S40 (tasks.md 1.1).
 
 ## UI design
 

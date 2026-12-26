@@ -281,7 +281,7 @@ A registered type's editor SHALL save title and content only on Save (hint, atte
 #### Scenario: web-content-items/R8-S40 Text typed after the 200 and before the screen updates is kept
 - **GIVEN** a theory item with the version 3 whose text "Hello" was changed to "Hello!", the `PATCH` held, and nothing typed while it is held
 - **WHEN** the `PATCH` answers 200 with the version 4 and the text "Hello!", and before the screen has updated for that answer the teacher types "?" at the end of the text, and in a second run "Hi" in the empty Title field
-- **THEN** the textarea holds "Hello!?" (in the second run "Hello!", with the Title field holding "Hi"), the note reads "Unsaved changes", and the head and the row show the saved "Hello!"
+- **THEN** the textarea holds "Hello!?" (in the second run "Hello!", with the Title field holding "Hi"), the note reads "Unsaved changes", the head reads "Theory" and the row shows the saved "Hello!"
 - **AND** the next press of "Save" sends one `PATCH` with `{"version": 4, "title": null, "payload": {"text": "Hello!?"}}` (in the second run `{"version": 4, "title": "Hi", "payload": {"text": "Hello!"}}`), so it meets no 409 `VERSION_CONFLICT` for the teacher's own Save
 
 ### Requirement: R16 The first Save of a draft creates the item

@@ -4311,14 +4311,21 @@ test('[web-content-items/R16-S12] Text typed while the first Save runs is kept a
 })
 
 // Answers the held request and runs `type` before React renders the answer: inside one `act`
-// renders wait until it ends, while the timers let the page read the answer and queue its
-// updates.
-async function typeBeforeRender(release: () => unknown, type: () => void) {
+// renders wait until it ends. The page must have read `answer` first, so that `type` cannot
+// come too early and pass without the window.
+async function typeBeforeRender(
+  release: () => unknown,
+  answer: Response,
+  type: () => void,
+) {
+  const read = vi.spyOn(answer, 'json')
+  const tick = () => new Promise((resolve) => setTimeout(resolve, 0))
   await act(async () => {
     void release()
-    for (let tick = 0; tick < 5; tick++) {
-      await new Promise((resolve) => setTimeout(resolve, 0))
-    }
+    await tick()
+    expect(read, 'the answer was not read yet').toHaveBeenCalled()
+    await read.mock.results[0].value
+    await tick()
     type()
   })
 }
@@ -4330,14 +4337,15 @@ test('[web-content-items/R16-S14] Text typed after the 201 and before the screen
     openDraftPage()
     await pickDraft('Vocabulary')
     fillDraft()
-    const gate = held(() => json(createdDraft(), 201))
+    const answer = json(createdDraft(), 201)
+    const gate = held(() => answer)
     routeMethod('POST', gate.route)
     fireEvent.click(saveBtn())
     await waitFor(() => expect(bodies('POST')).toHaveLength(1))
     fireEvent.change(valueField(), { target: { value: 'x!' } })
 
     // when the POST answers 201 and the teacher types before the screen has updated
-    await typeBeforeRender(gate.release, () => {
+    await typeBeforeRender(gate.release, answer, () => {
       expect(draftRows()).toHaveLength(1)
       if (run === 'value') {
         fireEvent.change(valueField(), { target: { value: 'x!?' } })
@@ -4385,13 +4393,14 @@ test('[web-content-items/R8-S40] Text typed after the 200 and before the screen 
       }) as HTMLTextAreaElement
     await waitFor(() => expect(textArea().value).toBe('Hello'))
     fireEvent.change(textArea(), { target: { value: 'Hello!' } })
-    const gate = held(() => json(saved))
+    const answer = json(saved)
+    const gate = held(() => answer)
     routeMethod('PATCH', gate.route)
     fireEvent.click(saveBtn())
     await waitFor(() => expect(bodies('PATCH')).toHaveLength(1))
 
     // when the PATCH answers 200 and the teacher types before the screen has updated
-    await typeBeforeRender(gate.release, () => {
+    await typeBeforeRender(gate.release, answer, () => {
       expect(saveBtn().textContent).toContain(en.items.editor.saving)
       if (run === 'text') {
         fireEvent.change(textArea(), { target: { value: 'Hello!?' } })
