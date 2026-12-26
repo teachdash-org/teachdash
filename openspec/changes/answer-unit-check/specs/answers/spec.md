@@ -10,7 +10,7 @@
 ## ADDED Requirements
 
 ### Requirement: R31 Each unit of an item is checked and counted alone
-An automatically checked item's units SHALL be its gaps, questions, statements, left items, words (sort), sentences or pictures. A submit checks, counts and stores each sent unit not empty (null, or blank text it does not accept), finished or equal to the stored one (R24); others stay. A unit is finished when right or, outside a `redo` item (R19), out of attempts: `maxAttempts`, for n options at most n-1 (min 1). A new payload restarts all counts. `result` is `correct` iff all are right.
+An automatically checked item's units SHALL be its gaps, questions, statements, left items, words (sort), sentences or pictures. A submit checks, counts and stores each sent unit not empty (null, or blank text not accepted), finished or as stored (R24); others stay. Finished means right or, outside `redo` items (R19), after `maxAttempts`, for n options at most n-1 (min 1). A new payload (`null`, `false` and `[]` members count as absent) restarts counts. `result` is `correct` iff all are right.
 
 #### Scenario: answers/R31-S1 gap-fill: only what is filled is checked and counted
 - **GIVEN** a Russian gap-fill item with the gaps ("кот"), ("пёс"), ("дом") and `maxAttempts` 5

@@ -201,7 +201,7 @@ Notes for the next issues: #596 takes "Answered" and the unanswered items of the
 
 - Each checked gap moves `submittedAt`, so a teacher who is writing a comment gets `ANSWER_CHANGED` more often, and after the first checked gap the comment is in `previous`.
 - Some scenario titles of `answers` R19 and R24 still name the old rule: OpenSpec refuses a renamed scenario inside a MODIFIED requirement. Their text is the current rule.
-- After a rollback to the version before this change, that version overwrites answers and leaves `unit_attempts` as it was. Before this version starts again, `unit_attempts` of the rows written meanwhile must be set to null.
+- After a rollback to the version before this change, that version overwrites answers and leaves `unit_attempts` as it was. Before this version starts again, the rows written meanwhile must get `unit_attempts` null and `complete` true, as old rows have (D8).
 - Other lanes add migrations: the number is compared with `origin/main` again right before the merge.
 
 ## Size

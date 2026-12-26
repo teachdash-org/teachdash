@@ -84,7 +84,7 @@ Issue #1289 (owner, 2026-12-26): an answer in a gap is to be checked when the fi
 
 - **T6** items/R15-S13 (#1315, merged after the spec gate) says that a submit returns exactly three properties. It names the five of O6 now; its test follows. `main` is merged into the branch. (decided by the main agent on the engineer's delegation)
 - **T7** LOOK. D6 compared the raw JSON of the payloads. The editor of a test (#1302) writes `"unchecked": false` into an item stored without it, so a save of the title alone would have started all counts again and could have lost right answers. Two payloads are equal now when they differ only in members that are absent, `null`, `false` or an empty list; for every such field of every item type this is the default. All other differences, a changed text included, are a new payload. (decided by the main agent on the engineer's delegation)
-- **T8** A stored answer or snapshot that cannot be read gives a submit a 500 that names ids only, as the reads do (R8-S13): no stored value reaches the log. (decided by the main agent on the engineer's delegation)
+- **T8** A stored answer, snapshot or unit state that cannot be read gives a submit a 500 that names ids only, as the reads do (R8-S13): no stored value reaches the log. (decided by the main agent on the engineer's delegation)
 
 ### Open pull requests (2026-12-26)
 
