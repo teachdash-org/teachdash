@@ -38,7 +38,7 @@ Unattended run.
 - **S13.** `state.sessionId` differs from the session read before any state was adopted: the session is read again and the lesson is keyed by the new session. After adoption another session ends the page.
 - **S14.** Two tabs, several courses: no special code; the session's `courseId` is used. A 401 leads to the login page.
 - **S15.** `StudentLiveSession` without participants, built field by field; of `presence` only `teacherConnected` is kept.
-- **S16.** Keep out of files of PR #1141: `AnswerFrame.tsx`, `studentLessons.ts`, `RestartDialog.tsx`, `StudentLessonPage.test.tsx`. Known limits, logged and not fixed (design.md "Risks").
+- **S16.** Keep out of files of PR #1141: `AnswerFrame.tsx` (one exception, C1), `studentLessons.ts`, `RestartDialog.tsx`, `StudentLessonPage.test.tsx`. Known limits, logged and not fixed (design.md "Risks").
 - **S17.** Words in `en` and `ru` as in the UI research: "Teacher connected" / «Учитель в сети», «Учитель не в сети».
 - **S18.** E2e: one test in `frontend/e2e/liveLesson.spec.ts`: own users, start through the API, `/student/live` by url, send by keyboard, teacher verdict and comment without a reload, teacher ends, read-only. PR 2 adds the banner and "Join".
 - **S19.** Shot list: the 6 shots of the research, the 360 px one included.
@@ -68,6 +68,13 @@ Unattended run.
 - **F17.** No re-read runs without a loaded lesson.
 - **F18.** Each task slice lists only the scenarios it can prove.
 - **F19.** The focus rule after a re-read covers a control that became disabled.
+
+### Decisions after the build (decided by the main agent on the engineer's delegation)
+
+- **C1.** R6-S14 also holds when the answers read after a send failed and the item shows its result with "Try again": one minimal optional prop of `ui/AnswerFrame.tsx` drops that state, and the page keeps the set of saved items that no read has shown yet.
+- **C2.** A review and a reset seen in one read: only the reset is said (one page message). R6 does not promise both; known limit.
+- **C3.** Known limits: a teacher's reset first seen by the item's own read right after a send is shown and not announced; a change applied while the connection is lost is shown and not announced later.
+- **C4.** While the session error of a second session read stands, the kept lesson's own error keeps its text and has no "Try again", so the page has one (R5-S17).
 
 ### Research angles
 
@@ -101,7 +108,7 @@ None.
 
 ## Impact
 
-- `frontend/src`: new `pages/StudentLivePage.tsx`, `pages/useStudentLesson.ts`, `pages/StudentLessonParts.tsx`; changed `pages/StudentLessonPage.tsx` (extraction), `api/liveSessions.ts`, `App.tsx`, `i18n/en.json` and `ru.json`.
+- `frontend/src`: new `pages/StudentLivePage.tsx`, `pages/useStudentLesson.ts`, `pages/StudentLessonParts.tsx`; changed `pages/StudentLessonPage.tsx` (extraction), `api/liveSessions.ts`, `App.tsx`, `i18n/en.json` and `ru.json`, and one optional prop of `ui/AnswerFrame.tsx` (lesson page and homework unchanged).
 - `frontend/e2e/liveLesson.spec.ts`: one added test.
 - Uses existing endpoints only. No backend change, no migration, no new dependency. `web-live-lesson` and `web-translate` are already in `FRONTEND_CAPABILITIES`.
-- Open PR #1141 touches `AnswerFrame`, `studentLessons.ts`, `RestartDialog` and `StudentLessonPage.test.tsx`; this change edits none of them. #1141, #1142 and #1186 also edit `en.json` and `ru.json`.
+- Open PR #1141 touches `AnswerFrame`, `studentLessons.ts`, `RestartDialog` and `StudentLessonPage.test.tsx`; this change edits none of them but `AnswerFrame`, away from the lines #1141 changes. #1141, #1142 and #1186 also edit `en.json` and `ru.json`.

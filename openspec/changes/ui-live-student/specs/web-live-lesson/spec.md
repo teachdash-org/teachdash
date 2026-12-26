@@ -109,6 +109,7 @@ For students only, `/student/live` SHALL show the running live lesson: its title
 - **WHEN** the first `state` carries `sessionId` `s2` and the second session read answers 500
 - **THEN** the lesson `l1` stays with the typed text, and "The live lesson could not be loaded." with "Try again" stands above it
 - **AND** a "Try again" that answers `s2` with the lesson `l2` shows `l2` in place of `l1`, the typed text gone
+- **AND** when the kept lesson also has its own error (a failed answers read or a failed reload), that error keeps its text and has no "Try again" while the session error stands, so the page has one "Try again"
 
 #### Scenario: web-live-lesson/R5-S18 A word of a word list is added to the dictionary
 - **GIVEN** the lesson `l1` also has a word list item `i3`
@@ -206,6 +207,7 @@ The page SHALL announce a lost and a restored connection once each and stay usab
 - **WHEN** `answer-updated` arrives and the read holds no entry for `i1`
 - **THEN** the result and "Answer again" of `i1` are gone, the typed text stays
 - **AND** "Answer removed. You can answer again." stands once in the page's visually hidden status region
+- **AND** the same holds when the answers read after that send had failed and the item shows its result with "Try again" (details not loaded)
 
 #### Scenario: web-live-lesson/R6-S15 The student's own change is not announced by the page
 - **GIVEN** a running page
