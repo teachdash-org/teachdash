@@ -59,6 +59,8 @@ function Live({ sessionId }: { sessionId: string }) {
   const [ended, setEnded] = useState(false)
   // Who is connected, from the stream only; null until its first `state`.
   const [marks, setMarks] = useState<Map<string, boolean> | null>(null)
+  // The newly sent answers, announced in a region of their own (R8); '' for none.
+  const [answerNews, setAnswerNews] = useState('')
   // Counts the answers that may have removed the focused element: a retry has taken the
   // "Try again" button away, a second read that says 404 the whole running page.
   const [refocus, setRefocus] = useState(0)
@@ -168,8 +170,25 @@ function Live({ sessionId }: { sessionId: string }) {
     enabled: numbered.size > 0,
     ended,
     checkSession,
-    onNewAnswers: () => {},
+    onNewAnswers: announceAnswers,
   })
+  // Only an item the page numbers is named: a hidden one is not.
+  function announceAnswers(studentId: string, itemIds: string[]) {
+    const items = itemIds.flatMap((id) => numbered.get(id) ?? [])
+    const name = participants.find((each) => each.studentId === studentId)?.name
+    if (items.length === 0 || name === undefined) return
+    const [{ partId, number }] = items
+    setAnswerNews(
+      items.length === 1
+        ? t('live.answers.announce', {
+            name,
+            n: number,
+            part: preview.parts.find(({ part }) => part.id === partId)!.part
+              .title,
+          })
+        : t('live.answers.announceMany', { name, count: items.length }),
+    )
+  }
   // With no participant there is nothing to count, and no number either.
   const counts =
     numbered.size > 0 && studentIds.length > 0
@@ -194,6 +213,11 @@ function Live({ sessionId }: { sessionId: string }) {
             ]),
           ),
         )
+      },
+      'answer-saved': ({ studentId, itemId }) => {
+        // Emptied first, so that the same text is read again.
+        setAnswerNews('')
+        answers.saved(studentId, itemId)
       },
       'presence-changed': (data) => {
         if (!('studentId' in data)) return
@@ -320,6 +344,7 @@ function Live({ sessionId }: { sessionId: string }) {
             notice={ended ? t('live.ended') : lost ? announcement : null}
             // Each text stands in one region only.
             announcement={ended || lost ? '' : announcement}
+            answerAnnouncement={answerNews}
             started={
               session &&
               t('live.started', {

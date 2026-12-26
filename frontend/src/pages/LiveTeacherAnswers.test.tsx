@@ -15,6 +15,7 @@ import { setUiLanguage } from '../i18n'
 import { FakeEventSource } from '../test-eventsource'
 import { waitForFocus } from '../test-focus'
 import { setWide } from '../test-viewport'
+import liveStatusStyles from '../ui/LiveStatus.module.css'
 
 // The answers on the teacher's live page (web-live-lesson R7 to R9). The store's own cases are
 // in useLiveAnswers.test.tsx.
@@ -721,6 +722,287 @@ test('[web-live-lesson/R9-S9] A 404 for a student still in the session', async (
       expect(tryAgainFor(name)).toBeTruthy()
     }
     expect(calls(SESSION)).toHaveLength(2)
+    view.unmount()
+    fetchMock.mockReset()
+    FakeEventSource.instances = []
+  }
+})
+
+// The answer region: the second of the head's hidden status regions.
+const region = () =>
+  document.querySelectorAll(`.${liveStatusStyles.status}`)[1] as HTMLElement
+// The texts written into the region from now on.
+function writes() {
+  const target = region()
+  const texts: string[] = []
+  new MutationObserver(() => {
+    if (target.textContent) texts.push(target.textContent)
+  }).observe(target, { childList: true, characterData: true, subtree: true })
+  return texts
+}
+const saved = (studentId: string, itemId: string) =>
+  act(async () => stream().emit('answer-saved', { studentId, itemId }))
+
+// One route that gives its answers in turn, the last one from then on.
+function inTurn(...routes: Route[]): Route {
+  let reads = 0
+  return () => routes[Math.min(reads++, routes.length - 1)]()
+}
+
+const at = (minute: number) => ({ submittedAt: `2026-03-02T09:${minute}:00Z` })
+const NEW_ITEM_2 = 'Борис Ёлкин answered item 2 in “Разминка”.'
+
+test('[web-live-lesson/R8-S3] One event re-reads one student and is announced', async () => {
+  backend({ [answersOf('b')]: inTurn(json([]), json(BORISS)) })
+  await running()
+  expectAnswered('Борис Ёлкин', 'Answered: 0 of 3')
+  const status = region()
+  expect(screen.getAllByRole('status')).toContain(status)
+  expect(status.textContent).toBe('')
+
+  await saved('b', 'i2')
+  expect(answerCalls()).toEqual(['a', 'b', 'b'])
+  expectAnswered('Борис Ёлкин', 'Answered: 1 of 3')
+  expect(counter('Пропуски')?.[1]).toBe('Answered: 2 of 2')
+  expect(region()).toBe(status)
+  expect(status.textContent).toBe(NEW_ITEM_2)
+
+  await saved('zz', 'i2')
+  expect(answerCalls()).toEqual(['a', 'b', 'b'])
+})
+
+test('[web-live-lesson/R8-S4] Events during a read and in a burst', async () => {
+  const newer = json([...BORISS, answer('i4', 'correct')])
+  const pending = gate(newer)
+  backend({
+    [answersOf('b')]: inTurn(json(BORISS), pending.route, newer),
+  })
+  await running()
+  const texts = writes()
+
+  await saved('b', 'i4')
+  for (let event = 0; event < 5; event += 1) await saved('b', 'i4')
+  expect(calls(answersOf('b'))).toHaveLength(2)
+
+  await pending.release()
+  await waitFor(() => expect(calls(answersOf('b'))).toHaveLength(3))
+  await act(async () => {})
+  expect(calls(answersOf('b'))).toHaveLength(3)
+  expect(texts).toEqual(['Борис Ёлкин answered item 4 in “Разминка”.'])
+})
+
+test('[web-live-lesson/R8-S5] At most four reads at once', async () => {
+  const ids = ['s1', 's2', 's3', 's4', 's5', 's6']
+  const held = ids.map(() => gate(json([])))
+  backend({
+    [SESSION]: json(
+      session(ids.map((studentId) => ({ studentId, name: studentId }))),
+    ),
+    ...Object.fromEntries(
+      ids.map((id, index) => [answersOf(id), held[index].route]),
+    ),
+  })
+  await open()
+  await screen.findByRole('heading', { level: 3, name: 'Правило' })
+  await emitState(ids.map((id) => [id, true]))
+  expect(answerCalls()).toEqual(ids.slice(0, 4))
+
+  await held[1].release()
+  await waitFor(() => expect(answerCalls()).toEqual(ids.slice(0, 5)))
+})
+
+test('[web-live-lesson/R8-S6] A read with no answer, and a late one', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  const late = gate(json([]))
+  backend({
+    [answersOf('b')]: inTurn(
+      json(BORISS),
+      late.route,
+      json([...BORISS, answer('i3', 'unchecked')]),
+    ),
+  })
+  await running()
+
+  await saved('b', 'i3')
+  const signal = (calls(answersOf('b'))[1][1] as RequestInit).signal!
+  await pass(19_000)
+  expect(signal.aborted).toBe(false)
+  expectAnswered('Борис Ёлкин', 'Answered: 1 of 3')
+
+  await pass(1_000)
+  expect(signal.aborted).toBe(true)
+  expect(within(row('Борис Ёлкин')).getByRole('alert').textContent).toBe(
+    LOAD_FAILED,
+  )
+  expect(tryAgainFor('Борис Ёлкин')).toBeTruthy()
+
+  await saved('b', 'i3')
+  expectAnswered('Борис Ёлкин', 'Answered: 2 of 3')
+  await late.release()
+  expectAnswered('Борис Ёлкин', 'Answered: 2 of 3')
+  expect(within(panel()).queryByRole('alert')).toBeNull()
+})
+
+test('[web-live-lesson/R8-S7] Several new answers, and a repeated text', async () => {
+  const both = json([
+    answer('i2', 'wrong', at(11)),
+    answer('i4', 'correct', at(11)),
+  ])
+  const second = json([
+    answer('i2', 'wrong', at(12)),
+    answer('i4', 'correct', at(11)),
+  ])
+  const third = json([
+    answer('i2', 'wrong', at(13)),
+    answer('i4', 'correct', at(11)),
+  ])
+  const pending = gate(both)
+  const held = [gate(second), gate(third)]
+  backend({
+    [answersOf('b')]: inTurn(
+      json(BORISS),
+      pending.route,
+      // The one more read that the event during the pending one gives.
+      both,
+      held[0].route,
+      held[1].route,
+    ),
+  })
+  await running()
+
+  await saved('b', 'i2')
+  await saved('b', 'i4')
+  await pending.release()
+  await waitFor(() =>
+    expect(region().textContent).toBe('Борис Ёлкин: new answers: 2.'),
+  )
+
+  for (const read of held) {
+    await saved('b', 'i2')
+    expect(region().textContent).toBe('')
+    await read.release()
+    await waitFor(() => expect(region().textContent).toBe(NEW_ITEM_2))
+  }
+})
+
+test('[web-live-lesson/R8-S8] What is not announced', async () => {
+  const verdict = [answer('i2', 'correct', { comment: 'Хорошо.' })]
+  const hidden = [...BORISS, answer('ih', 'correct')]
+  for (const [itemId, read, counts] of [
+    ['i2', verdict, ['Correct 1', 'Not correct 0', 'To check 0']],
+    ['i2', [], ['Correct 0', 'Not correct 0', 'To check 0']],
+    ['ih', hidden, ['Correct 0', 'Not correct 1', 'To check 0']],
+  ] as const) {
+    const again = json([answer('i2', 'correct', at(20))])
+    backend({
+      [answersOf('b')]: inTurn(json(BORISS), json(read), again),
+    })
+    const view = await running()
+    const texts = writes()
+
+    await saved('b', itemId)
+    expect(calls(answersOf('b'))).toHaveLength(2)
+    expect(countsOf('Борис Ёлкин')).toEqual(counts)
+    expect(texts).toEqual([])
+    expect(region().textContent).toBe('')
+
+    // After the reset the item is answered anew.
+    if (read.length === 0) {
+      await saved('b', 'i2')
+      expect(region().textContent).toBe(NEW_ITEM_2)
+    }
+    view.unmount()
+    fetchMock.mockReset()
+    FakeEventSource.instances = []
+  }
+})
+
+test('[web-live-lesson/R8-S10] A failed read and a retry announce nothing', async () => {
+  backend({
+    [answersOf('b')]: inTurn(
+      json(BORISS),
+      failing,
+      json([...BORISS, answer('i3', 'unchecked')]),
+    ),
+  })
+  await running()
+  const texts = writes()
+
+  await saved('b', 'i3')
+  await act(async () => fireEvent.click(tryAgainFor('Борис Ёлкин')))
+  expectAnswered('Борис Ёлкин', 'Answered: 2 of 3')
+  expect(texts).toEqual([])
+  expect(region().textContent).toBe('')
+})
+
+test('[web-live-lesson/R8-S11] Answers stay out of the announcement and the logs', async () => {
+  const SECRET = 'секретный ответ'
+  const secret = (minute: number) =>
+    json([answer('i2', 'unchecked', { answer: SECRET, ...at(minute) })])
+  const logged = (['debug', 'log', 'info', 'warn', 'error'] as const).map(
+    (level) => vi.spyOn(console, level),
+  )
+  for (const second of [secret(11), failing]) {
+    backend({ [answersOf('b')]: inTurn(secret(10), second) })
+    const view = await running()
+    await saved('b', 'i2')
+
+    if (second === failing) {
+      expect(within(row('Борис Ёлкин')).getByRole('alert')).toBeTruthy()
+    } else {
+      expect(region().textContent).toBe(NEW_ITEM_2)
+    }
+    for (const status of screen.getAllByRole('status')) {
+      expect(status.textContent).not.toContain(SECRET)
+    }
+    const written = logged.flatMap((spy) => spy.mock.calls.flat())
+    expect(
+      written.map((each) => `${String(each)} ${JSON.stringify(each)}`).join(),
+    ).not.toContain(SECRET)
+    view.unmount()
+    fetchMock.mockReset()
+    FakeEventSource.instances = []
+  }
+  for (const spy of logged) spy.mockRestore()
+})
+
+test('[web-live-lesson/R8-S13] A new answer in Russian is announced', async () => {
+  await setUiLanguage('ru')
+  const both = json([
+    answer('i2', 'wrong', at(11)),
+    answer('i4', 'correct', at(11)),
+  ])
+  const pending = gate(both)
+  backend({
+    [answersOf('b')]: inTurn(json([]), json(BORISS), pending.route, both),
+  })
+  await running()
+
+  await saved('b', 'i2')
+  expect(region().textContent).toBe(
+    'Борис Ёлкин: получен ответ на элемент 2 в части «Разминка».',
+  )
+  // Two events, covered by one applied read.
+  await saved('b', 'i2')
+  await saved('b', 'i4')
+  await pending.release()
+  await waitFor(() =>
+    expect(region().textContent).toBe('Борис Ёлкин: новые ответы: 2.'),
+  )
+})
+
+test('[web-live-lesson/R8-S14] An answer sent during the first read', async () => {
+  for (const held of [BORISS, []]) {
+    const first = gate(json(held))
+    backend({ [answersOf('b')]: inTurn(first.route, json(BORISS)) })
+    const view = await running()
+    const texts = writes()
+
+    await saved('b', 'i2')
+    await first.release()
+    await waitFor(() => expect(calls(answersOf('b'))).toHaveLength(2))
+    await waitFor(() => expect(region().textContent).toBe(NEW_ITEM_2))
+    expect(texts).toEqual([NEW_ITEM_2])
     view.unmount()
     fetchMock.mockReset()
     FakeEventSource.instances = []

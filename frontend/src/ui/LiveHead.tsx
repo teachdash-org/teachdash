@@ -6,11 +6,12 @@ import { StatusMessage } from './StatusMessage'
 import { Text } from './Text'
 
 // The head of the teacher's live page, under the h1. It is rendered in every state, so that
-// both status regions are in the page before their text changes.
+// its status regions are in the page before their text changes.
 export function LiveHead({
   error,
   notice,
   announcement,
+  answerAnnouncement,
   started,
   connected,
   action,
@@ -22,6 +23,8 @@ export function LiveHead({
   notice: string | null
   // Announced only, never seen; '' for none.
   announcement: string
+  // A second region, apart from the one above; no region when not given.
+  answerAnnouncement?: string
   started?: string
   // null while it is not known yet: its line is kept empty.
   connected?: string | null
@@ -37,6 +40,9 @@ export function LiveHead({
       )}
       <StatusMessage tone="neutral">{notice}</StatusMessage>
       <LiveStatus message={announcement} />
+      {answerAnnouncement === undefined ? null : (
+        <LiveStatus message={answerAnnouncement} />
+      )}
       {started === undefined ? null : (
         <div className={styles.body}>
           <div className={styles.lines}>
