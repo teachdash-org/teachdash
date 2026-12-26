@@ -73,14 +73,14 @@ The hook keeps the latest state tagged with its session id (`state-changed` take
 
 ### Follow rows and the translation
 
-The follow rows and badges on the student's page carry `OWN_UI_ATTRIBUTE`, so selection translation neither captures nor sends their text.
+The badges on the student's page carry `OWN_UI_ATTRIBUTE`, so selection translation neither captures nor sends their text.
 
 ## Risks / Trade-offs
 
 - [Images or embeds loading after a jump push the target out of view] → accepted; the student has the highlight, and unticking and ticking moves again.
 - [A phone keyboard is open at a jump: the next keystroke scrolls back to the caret] → accepted by D1.
 - [A part or item added after the load cannot be shown] → D2; follow-up issue #1223.
-- [#506 changes the same teacher files] → own files and generic slots; the second to merge rebases.
+- [#506 changes the same teacher files] → own files and generic slots; the second to merge merges `main`, uses one numbering of untitled items (#506 counts over the lesson, this change within a part), keeps the follow row beside the item block (D19) and gives the exact lists of status regions a fourth entry.
 - [On a lesson shorter than the window the sticky bar stands after the content, not at the window's bottom] → as the homework bar (R11-S11); covered by the live check.
 
 ## Migration Plan

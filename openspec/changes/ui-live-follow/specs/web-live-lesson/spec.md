@@ -206,7 +206,7 @@ On a running live page a following student SHALL be moved to the teacher's part 
 - **WHEN** the running lesson is shown, before and after the first `state`
 - **THEN** a bar holds the checked checkbox "Following the teacher" and no button, with its height reserved for scrolling
 - **AND** it stands at the end of a lesson shorter than the window, else at the window's bottom, above the tab bar below 64rem
-- **AND** there is no bar while the session or the lesson is loading, after a failed read of the session or of the lesson, with no live lesson and for a lesson that is not available
+- **AND** there is no bar while the session or the lesson is loading, after a failed read of the session or one that leaves no lesson shown, with no live lesson and for a lesson that is not available
 
 #### Scenario: web-live-lesson/R11-S12 The live lesson ends
 - **GIVEN** following is off, `i2` is highlighted and "Go to the teacher's place" has focus
