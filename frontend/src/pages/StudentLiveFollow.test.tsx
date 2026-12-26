@@ -803,8 +803,9 @@ test('[web-live-lesson/R11-S18] the badge is in no translated text, and the bar 
   expect(
     checkbox().closest(`.${barStyles.bar}`)!.hasAttribute('data-bottom-bar'),
   ).toBe(true)
-  // The badge is outside the marked text, so no translation holds its words.
+  // The badge is the app's own and outside the marked text: no translation holds its words.
   expect(badge.closest('[data-translate]')).toBeNull()
+  expect(badge.closest('[data-translate-ui]')).not.toBeNull()
   const title = screen.getByRole('heading', { level: 3, name: 'Яблоки' })
   onTestFinished(restoreLayout)
   stubLayout()
