@@ -64,18 +64,26 @@ public interface ItemType<P> {
 
 	/**
 	 * The accepted answers of an answered item as one list of strings per gap, or null for a type without a
-	 * projection.
+	 * projection and for a payload that is not checked automatically.
 	 */
 	default List<List<String>> acceptedAnswers(P payload, JsonNode answer) {
 		return null;
 	}
 
-	/** Whether the answers of this type are checked automatically. */
+	/** The default of the type; for an item or an answer ask {@link #autoChecked(Object) autoChecked(payload)}. */
 	default boolean autoChecked() {
 		return false;
 	}
 
-	/** The result of each unit of the answer, or null for a type without units. */
+	/** Whether the answers of an item with this payload are checked automatically. */
+	default boolean autoChecked(P payload) {
+		return autoChecked();
+	}
+
+	/**
+	 * The result of each unit of the answer, or null for a type without units and for a payload that is not checked
+	 * automatically.
+	 */
 	default List<AnswerResult> marks(P payload, JsonNode answer, AnswerContext context) {
 		return null;
 	}
