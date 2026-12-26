@@ -175,7 +175,8 @@ public final class PdfRenderMain {
 	/**
 	 * The pages the tree under the root really holds, counted up to one past the limit. A node counts as PDFBox's
 	 * page lookup counts it: with kids it is a branch, else a dictionary or a null is a page. Each branch is entered
-	 * once, so a cycle ends.
+	 * once, so a cycle ends. A null is a missing page object, which would be drawn blank: unless the count passes the
+	 * limit, it refuses the file.
 	 */
 	private static int pagesInTree(COSDictionary root, int maxPages) {
 		Set<COSDictionary> entered = Collections.newSetFromMap(new IdentityHashMap<>());
@@ -183,6 +184,7 @@ public final class PdfRenderMain {
 		branches.push(root);
 		entered.add(root);
 		int pages = 0;
+		boolean missing = false;
 		while (!branches.isEmpty() && pages <= maxPages) {
 			COSArray kids = branches.pop().getCOSArray(COSName.KIDS);
 			for (int i = 0; kids != null && i < kids.size() && pages <= maxPages; i++) {
@@ -193,9 +195,13 @@ public final class PdfRenderMain {
 					}
 				}
 				else if (kid == null || kid instanceof COSDictionary) {
+					missing |= kid == null;
 					pages++;
 				}
 			}
+		}
+		if (missing && pages <= maxPages) {
+			throw new Refused(UNREADABLE);
 		}
 		return pages;
 	}
