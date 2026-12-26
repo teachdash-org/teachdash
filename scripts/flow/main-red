@@ -2,8 +2,9 @@
 # Files or updates the issues for a red CI run of `main`. A name is a failed test (backend: from
 # the log; Vitest and Playwright: from the JSON report of the job, an artifact of the run) or,
 # when no test can be named, the failed job and step. For each name it looks for an OPEN issue
-# titled exactly `main red: <name>`, comments on it if found, else creates it (no milestone;
-# label `area:devops` only if it exists). The body has the run, the projects, the error and the
+# titled exactly `main red: <name>`, comments on it if found, else creates it (milestone
+# `15 Red main`, without one when it is missing or unreadable, which is said; label `area:devops`
+# only if it exists). Agents ignore runs of `main`: these issues are the record of a failure. The body has the run, the projects, the error and the
 # PRs merged since the last green run. More than 10 failed tests of one kind (backend, vitest,
 # e2e) are one cause: then its failed jobs are named, not the tests. Prints one line per name.
 # Env (set by the ci.yml job): GITHUB_RUN_ID, GITHUB_SHA, GITHUB_REPOSITORY, GH_TOKEN
@@ -188,11 +189,14 @@ while IFS= read -r name; do
       printf '%s: could not comment on #%s\n' "$title" "$issue" >&2
       rc=1
     fi
-  elif url=$(gh issue create --title "$title" ${label_args[@]+"${label_args[@]}"} --body-file "$body"); then
-    printf '%s: created %s\n' "$title" "$url"
   else
-    printf '%s: could not create the issue\n' "$title" >&2
-    rc=1
+    red_milestone
+    if url=$(gh issue create --title "$title" ${label_args[@]+"${label_args[@]}"} --body-file "$body" ${red_milestone_args[@]+"${red_milestone_args[@]}"}); then
+      printf '%s: created %s\n' "$title" "$url"
+    else
+      printf '%s: could not create the issue\n' "$title" >&2
+      rc=1
+    fi
   fi
 done <"$names"
 exit "$rc"

@@ -37,16 +37,16 @@ case is noted with its reason for "Proofs" (B4). Decision ids are in `design.md`
 
 ## 3. Nobody looks at `main` (section 1)
 
-- [ ] 3.1 D1 in `lib.sh`, `main-red`, `main-flaky`. Proof: `main-red milestone:`,
+- [x] 3.1 D1 in `lib.sh`, `main-red`, `main-flaky`. Proof: `main-red milestone:`,
       `main-flaky milestone:` (present, missing, unreadable).
-- [ ] 3.2 D2, all five edits. Proof: `main-red e2e-mail:`, `main-flaky e2e-mail:`, `ci.yml names:`;
+- [x] 3.2 D2, all five edits. Proof: `main-red e2e-mail:`, `main-flaky e2e-mail:`, `ci.yml names:`;
       `CI=1` with `--list` on the smoke config and no `--reporter` writes
       `frontend/test-results/test-report.json`, with `rootDir` ending in `e2e-smoke`. If that needs
       the stack, say so in "Proofs".
-- [ ] 3.3 D3 texts: `workflow.md` "Red `main`" with the engineer's paragraph,
+- [x] 3.3 D3 texts: `workflow.md` "Red `main`" with the engineer's paragraph,
       `delegated-mode.md`, `orchestrator.md`, `AGENTS.md` and roles where they speak of it,
       `CONTRIBUTING.md`, script headers. Proof: G-main.
-- [ ] 3.4 No e2e on pull requests: nothing to edit. Proof: the `if` of `e2e` and `e2e-mail` is
+- [x] 3.4 No e2e on pull requests: nothing to edit. Proof: the `if` of `e2e` and `e2e-mail` is
       unchanged.
 
 ## 4. Far fewer follow-up issues (section 7)

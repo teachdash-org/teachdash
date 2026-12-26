@@ -5198,6 +5198,7 @@ case "$1 $2" in
   "api --allow-escape-sequences"*) [ ! -f "$MR/log-fail" ] || exit 1; [[ "$3" == repos/o/r/actions/jobs/*/logs ]] && cat "$MR/log.txt" ;;
   "api repos/o/r/commits/"*"/pulls") [ ! -f "$MR/pulls-fail" ] || exit 1; cat "$MR/pulls.json" ;;
   "api repos/o/r/actions/workflows/ci.yml/runs?"*) cat "$MR/green.json" 2>/dev/null ;;
+  "api repos/{owner}/{repo}/milestones?state=open&per_page=100") cat "$MR/milestones.json" 2>/dev/null ;;
   "api repos/o/r/compare/"*) cat "$MR/compare.json" 2>/dev/null ;;
   "pr list") cat "$MR/prs.json" 2>/dev/null ;;
   "run download")
@@ -5229,6 +5230,7 @@ mr_sha=0123456789abcdef0123456789abcdef01234567
 mr_reset() {
   rm -rf "$mr"/reports "$mr"/green.json "$mr"/compare.json "$mr"/prs.json "$mr"/calls "$mr"/n "$mr"/body-* "$mr"/title-* "$mr"/comment-* "$mr"/pulls-fail "$mr"/PWNED "$mr"/log-fail "$mr"/jobs-fail "$mr"/create-fail "$mr"/comment-fail
   printf '[]\n' >"$mr/pulls.json"
+  printf '[{"title":"14 Teaching"},{"title":"15 Red main"}]\n' >"$mr/milestones.json"
   printf '[]\n' >"$mr/labels.json"
   printf '[]\n' >"$mr/issues.json"
   printf '2026-01-01T00:00:00Z \033[31mcom.x.LessonServiceTest > startsLesson() FAILED\033[0m\n' >"$mr/log.txt"
@@ -5241,19 +5243,46 @@ mr_run() {
 }
 mr_creates() { grep -c '^issue create' "$mr/calls" || true; }
 mr_comments() { grep -c '^issue comment' "$mr/calls" || true; }
+mr_job() { printf '{"name":"%s","id":%s,"conclusion":"failure","steps":[{"name":"%s","conclusion":"failure"}]}' "$1" "$2" "$3"; }
+mr_jobs() { local IFS=,; printf '{"jobs":[%s]}\n' "$*" >"$mr/jobs.json"; }
+mr_report() { mkdir -p "$mr/reports/test-report-$1"; cat >"$mr/reports/test-report-$1/test-report.json"; }
+mr_titles() { local f; for f in "$mr"/title-*; do [ ! -f "$f" ] || printf '%s\n' "$(cat "$f")"; done | LC_ALL=C sort; }
+mr_body() { cat "$mr/body-$(basename "$(grep -lF -- "$1" "$mr"/title-* | head -n 1)" | sed 's/title-//')"; }
 
 if [ "$have_jq" = 1 ]; then
-  # A failed backend test, no issue yet: one issue, no milestone, no label (absent), no PR.
+  # A failed backend test, no issue yet: one issue, no label (absent), no PR.
   mr_reset
   mr_run
   check "main-red: a failed backend test creates one issue" "0 1 0" "$mr_rc $(mr_creates) $(mr_comments)"
   check "main-red: the title is main red: <Class>.<test>" "main red: LessonServiceTest.startsLesson" "$(cat "$mr/title-901")"
-  check "main-red: the issue has no milestone and no label when the label is absent" "0 0" "$(grep -c -- '--milestone' "$mr/calls" || true) $(grep -c -- '--label' "$mr/calls" || true)"
+  check "main-red milestone: the new issue is in 15 Red main, with no label when the label is absent" "1 0" "$(grep -c -- '^issue create .*--milestone 15 Red main$' "$mr/calls") $(grep -c -- '--label' "$mr/calls" || true)"
   check "main-red: the issue is created from a body file" 1 "$(grep -c -- '^issue create --title main red: LessonServiceTest.startsLesson --body-file ' "$mr/calls")"
   check "main-red: the body has the run link and the SHA" "1 1" "$(grep -c 'Run: https://github.com/o/r/actions/runs/123' "$mr/body-901") $(grep -c "SHA: $mr_sha" "$mr/body-901")"
   check "main-red: a merged-PR lookup that returns nothing says no PR found" 1 "$(grep -c 'Merged PR: no PR found' "$mr/body-901")"
   check "main-red: the output is one line with the issue" "main red: LessonServiceTest.startsLesson: created https://github.com/o/r/issues/901" "$mr_out"
   check "main-red: only the failed Test step reads the log, ci-ok is ignored" "1" "$(grep -c '^api --allow-escape-sequences repos/o/r/actions/jobs/501/logs' "$mr/calls")"
+
+  # main-red milestone: missing or unreadable, the issue is created without one and the script says so.
+  mr_reset
+  printf '[{"title":"15 Red mainly"}]\n' >"$mr/milestones.json"
+  mr_run
+  check "main-red milestone: missing: created without one, and said" "0 1 0 1" "$mr_rc $(mr_creates) $(grep -c -- '--milestone' "$mr/calls" || true) $(printf '%s\n' "$mr_out" | grep -c "^milestone '15 Red main' not found: new issues get no milestone$")"
+  mr_reset
+  rm -f "$mr/milestones.json"
+  printf '2026-01-01T00:00:00Z com.x.LessonServiceTest > startsLesson() FAILED\n2026-01-01T00:00:01Z com.y.OtherTest > works() FAILED\n' >"$mr/log.txt"
+  mr_run
+  check "main-red milestone: unreadable: both created without one, said once" "0 2 0 1" "$mr_rc $(mr_creates) $(grep -c -- '--milestone' "$mr/calls" || true) $(printf '%s\n' "$mr_out" | grep -c '^could not read the milestones: new issues get no milestone$')"
+
+  # main-red e2e-mail: the mail smoke job has no matrix, and its report names the folder e2e-smoke.
+  mr_smoke() { jq '.config.rootDir = "/w/frontend/e2e-smoke"' "$1"; }
+  mr_mail=$(mr_job e2e-mail 606 'Run Playwright')
+  mr_reset
+  printf '{"jobs":[%s]}\n' "$mr_mail" >"$mr/jobs.json"
+  mkdir -p "$mr/reports/test-report-1-e2e-mail"
+  mr_smoke "$here/fixtures/main-red/playwright.json" >"$mr/reports/test-report-1-e2e-mail/test-report.json"
+  mr_run
+  check "main-red e2e-mail: the failed specs are named, with the folder e2e-smoke" "1 0" \
+    "$(grep -lx 'main red: e2e-smoke skeleton.spec.ts web-client R12-S3 Status check does not send the session cookie' "$mr"/title-* 2>/dev/null | wc -l | tr -d ' ') $(mr_titles | grep -cx 'main red: e2e-mail Run Playwright')"
 
   # The same lookup failing (not just empty) also says no PR found.
   mr_reset
@@ -5405,11 +5434,6 @@ if [ "$have_jq" = 1 ]; then
   check "main-red: the output has one line per name" 2 "$(printf '%s\n' "$mr_out" | wc -l | tr -d ' ')"
 
   # Vitest and Playwright: the names come from the JSON reports. Both fixtures are shortened real reports.
-  mr_job() { printf '{"name":"%s","id":%s,"conclusion":"failure","steps":[{"name":"%s","conclusion":"failure"}]}' "$1" "$2" "$3"; }
-  mr_jobs() { local IFS=,; printf '{"jobs":[%s]}\n' "$*" >"$mr/jobs.json"; }
-  mr_report() { mkdir -p "$mr/reports/test-report-$1"; cat >"$mr/reports/test-report-$1/test-report.json"; }
-  mr_titles() { local f; for f in "$mr"/title-*; do [ ! -f "$f" ] || printf '%s\n' "$(cat "$f")"; done | LC_ALL=C sort; }
-  mr_body() { cat "$mr/body-$(basename "$(grep -lF -- "$1" "$mr"/title-* | head -n 1)" | sed 's/title-//')"; }
   mr_vt=$(mr_job 'vitest (2)' 601 'Run Vitest')
   mr_e2e4=$(mr_job 'e2e (phone-safari, 4)' 604 'Run Playwright')
   mr_e2e1=$(mr_job 'e2e (desktop-chromium, 1)' 605 'Run Playwright')
@@ -5597,6 +5621,40 @@ if [ "$have_jq" = 1 ]; then
   rm -f "$mr/issues.json"
   mf_run
   check "main-flaky: unreadable issues are for a retry, nothing is created" "3 0 1" "$? $(mr_creates) $(grep -c '^RETRY could not read the issues' "$mr/out")"
+  # main-flaky milestone: present, missing, unreadable.
+  mr_reset
+  mr_report 1-e2e-phone-chrome-1 <"$mf_fix"
+  mf_run
+  check "main-flaky milestone: the new issue is in 15 Red main" 1 "$(grep -c -- '^issue create .*--milestone 15 Red main$' "$mr/calls")"
+  mr_reset
+  printf '[]\n' >"$mr/milestones.json"
+  mr_report 1-e2e-phone-chrome-1 <"$mf_fix"
+  mf_run
+  check "main-flaky milestone: missing: created without one, and said" "0 1 0 1" "$? $(mr_creates) $(grep -c -- '--milestone' "$mr/calls" || true) $(grep -c "^milestone '15 Red main' not found: new issues get no milestone$" "$mr/out")"
+  mr_reset
+  rm -f "$mr/milestones.json"
+  mr_report 1-e2e-phone-chrome-1 <"$mf_fix"
+  mf_run
+  check "main-flaky milestone: unreadable: created without one, and said" "0 1 0 1" "$? $(mr_creates) $(grep -c -- '--milestone' "$mr/calls" || true) $(grep -c '^could not read the milestones: new issues get no milestone$' "$mr/out")"
+
+  # main-flaky e2e-mail: the report of the mail smoke job is downloaded and names its folder.
+  mr_reset
+  mr_smoke "$mf_fix" | mr_report 1-e2e-mail
+  mf_run
+  check "main-flaky e2e-mail: the flaky spec is named with the folder e2e-smoke" "1 ${mf_name/e2e /e2e-smoke }" "$(mr_creates) $(cat "$mr/title-901")"
+
+  # ci.yml names: main-red and main-flaky find the mail smoke job's report by these.
+  ci_job() { awk -v j="  $1:" '$0 == j { on = 1; next } on && /^  [^ ]/ { exit } on' "$here/../../.github/workflows/ci.yml"; }
+  check "ci.yml names: e2e-mail runs the smoke config in the step Run Playwright" 1 \
+    "$(ci_job e2e-mail | grep -A3 '^      - name: Run Playwright$' | grep -c 'playwright test --config playwright.smoke.config.ts$')"
+  # shellcheck disable=SC2016 # the ${{ }} is literal
+  check "ci.yml names: e2e-mail uploads its JSON report under the attempt" "1 1" \
+    "$(ci_job e2e-mail | grep -cx '          name: test-report-${{ github.run_attempt }}-e2e-mail') $(ci_job e2e-mail | grep -cx '          path: frontend/test-results/test-report.json')"
+  check "ci.yml names: e2e-flaky waits for both e2e jobs and runs when either ran" "1 1" \
+    "$(ci_job e2e-flaky | grep -cx '    needs: \[e2e, e2e-mail\]') $(ci_job e2e-flaky | grep -c "(needs.e2e.result != 'skipped' || needs.e2e-mail.result != 'skipped')")"
+  check "ci.yml names: the smoke config writes that report under CI" 1 \
+    "$(grep -c "\['json', { outputFile: 'test-results/test-report.json' }\]" "$here/../../frontend/playwright.smoke.config.ts")"
+
   # A flaky test is no failure for main-red, nor is the job that records it.
   mr_reset
   mr_jobs "$mr_e2e4" "$(mr_job e2e-flaky 700 'Record the flaky e2e tests')"

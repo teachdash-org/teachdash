@@ -811,6 +811,26 @@ commit_of() {
   git rev-parse --verify -q "$1^{commit}" 2>/dev/null || true
 }
 
+# The milestone of the issues that main-red and main-flaky file.
+RED_MILESTONE="15 Red main"
+
+# red_milestone: sets red_milestone_args to `--milestone <name>` when the open milestone exists,
+# else to nothing and says why. The first call reads; later calls keep its answer.
+red_milestone_args=()
+red_milestone_read=""
+red_milestone() {
+  local out
+  [ -z "$red_milestone_read" ] || return 0
+  red_milestone_read=1
+  if ! out=$(retry gh api "repos/{owner}/{repo}/milestones?state=open&per_page=100" 2>/dev/null); then
+    printf "could not read the milestones: new issues get no milestone\n"
+  elif jq -e --arg m "$RED_MILESTONE" 'any(.[]; .title == $m)' >/dev/null 2>&1 <<<"$out"; then
+    red_milestone_args=(--milestone "$RED_MILESTONE")
+  else
+    printf "milestone '%s' not found: new issues get no milestone\n" "$RED_MILESTONE"
+  fi
+}
+
 # Reduces a test name to [A-Za-z0-9_.$ -]: other characters (a display name starts with `[` here) become a space.
 reduce_name() {
   tr -c 'A-Za-z0-9_.$ \n-' ' ' | tr -s ' ' | sed -E 's/^ //; s/ +$//' | cut -c1-150
@@ -838,7 +858,8 @@ test_name() {
 
 # report_tests <vitest|e2e> <report> [<status>]: the failed tests of a JSON report, one object per
 # line: {name, project, error, file, title}; {"outside": true} is an error that belongs to no
-# file. For e2e <status> is `unexpected` (default) or `flaky` (failed, then passed on the retry).
+# file. For e2e <status> is `unexpected` (default) or `flaky` (failed, then passed on the retry);
+# the spec folder of an e2e name is the last part of the report's `.config.rootDir` (`e2e` without it).
 # Fails when the report is unreadable.
 report_tests() {
   local kind=$1 file=$2 status=${3:-unexpected}
@@ -854,8 +875,9 @@ report_tests() {
           | {name: $file, project: "", error: (.message | clean)})' "$file"
   else
     jq -c --arg status "$status" "$clean"'
-      def walk_suites($titles): (.specs[]? as $spec | $spec.tests[] | select(.status == $status)
-          | {name: (["e2e/" + $spec.file] + $titles + [$spec.title] | join(" ")), project: .projectName,
+      ((.config.rootDir // "") | split("/") | map(select(. != "")) | last // "e2e") as $dir
+      | def walk_suites($titles): (.specs[]? as $spec | $spec.tests[] | select(.status == $status)
+          | {name: ([$dir + "/" + $spec.file] + $titles + [$spec.title] | join(" ")), project: .projectName,
              error: ([.results[]? | .error.message // empty] | first | clean),
              file: $spec.file, title: ($titles + [$spec.title] | join(" "))}),
         (.suites[]? | walk_suites($titles + [.title]));
