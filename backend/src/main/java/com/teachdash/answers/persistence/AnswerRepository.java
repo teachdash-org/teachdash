@@ -23,6 +23,18 @@ public class AnswerRepository {
 
 	private static final String OLD_ROW_HAS_REVIEW = "(answers.checked_at is not null or answers.comment_text is not null)";
 
+	/** A submit repeats the stored row; the arguments are the sent answer, item version and result. */
+	private static final String REPEATS_STORED_ROW = """
+			(cast(:autoChecked as boolean) and not cast(:redo as boolean)
+			 and answers.answer = %s
+			 and answers.item_version = %s
+			 and (answers.result = 'correct' or answers.result = %s))""";
+
+	public record StoredResult(
+			String result,
+			Instant submittedAt) {
+	}
+
 	private final JdbcClient jdbc;
 
 	AnswerRepository(JdbcClient jdbc) {
@@ -146,9 +158,10 @@ public class AnswerRepository {
 	}
 
 	/**
-	 * Stores the answer and counts the submit. With a limit the stored row is overwritten only while attempts are left
-	 * and it is not correct, unless the item is to redo; the condition is tested on the latest committed row. Returns 0
-	 * when refused.
+	 * Stores the answer and counts the submit. A repeat of an automatically checked answer is not written. With a limit
+	 * the stored row is overwritten only while attempts are left and it is not correct. An item to redo is exempt from
+	 * both. The conditions are tested on the latest committed row. Returns 0 when nothing was written; a stored row is
+	 * then locked until the commit.
 	 */
 	public int upsert(
 			UUID studentId,
@@ -158,6 +171,7 @@ public class AnswerRepository {
 			String answerJson,
 			String snapshotJson,
 			Instant submittedAt,
+			boolean autoChecked,
 			boolean redo) {
 		return jdbc.sql("""
 				insert into answers (student_id, item_id, course_id, item_type, result, answer, item_version,
@@ -187,9 +201,11 @@ public class AnswerRepository {
 				    comment_text = null,
 				    commented_at = null,
 				    attempts = least(answers.attempts, 2147483646) + 1
-				where cast(:maxAttempts as integer) is null or :redo
-				   or (answers.attempts < :maxAttempts and answers.result <> 'correct')
-				""".formatted(OLD_ROW_HAS_REVIEW))
+				where not %2$s
+				  and (cast(:maxAttempts as integer) is null or :redo
+				       or (answers.attempts < :maxAttempts and answers.result <> 'correct'))
+				""".formatted(OLD_ROW_HAS_REVIEW,
+				REPEATS_STORED_ROW.formatted("excluded.answer", "excluded.item_version", "excluded.result")))
 				.param("studentId", studentId)
 				.param("itemId", item.id())
 				.param("courseId", courseId)
@@ -200,8 +216,35 @@ public class AnswerRepository {
 				.param("snapshot", snapshotJson)
 				.param("submittedAt", Timestamp.from(submittedAt))
 				.param("maxAttempts", item.maxAttempts())
+				.param("autoChecked", autoChecked)
 				.param("redo", redo)
 				.update();
+	}
+
+	/** The stored row when the submit repeats it, for a submit that {@link #upsert} did not write. */
+	public Optional<StoredResult> findRepeated(
+			UUID studentId,
+			AnswerableItem item,
+			String result,
+			String answerJson,
+			boolean autoChecked,
+			boolean redo) {
+		return jdbc.sql("""
+				select result, submitted_at
+				from answers
+				where student_id = :studentId and item_id = :itemId and %s
+				""".formatted(REPEATS_STORED_ROW.formatted("cast(:answer as jsonb)", ":version", ":result")))
+				.param("studentId", studentId)
+				.param("itemId", item.id())
+				.param("result", result)
+				.param("answer", answerJson)
+				.param("version", item.version())
+				.param("autoChecked", autoChecked)
+				.param("redo", redo)
+				.query((rs, rowNum) -> new StoredResult(
+						rs.getString("result"),
+						rs.getTimestamp("submitted_at").toInstant()))
+				.optional();
 	}
 
 	/** Teacher-only items included: the teacher's lesson reset deletes their answers too. */
@@ -209,25 +252,34 @@ public class AnswerRepository {
 		return answeredItemIds(studentId, lessonId, false);
 	}
 
-	/** The answered items the student sees: teacher-only ones are left out. */
+	/** The answered items a student's lesson restart removes: teacher-only and limited ones are left out. */
 	public List<UUID> findAnsweredVisibleItemIdsOfLesson(UUID studentId, UUID lessonId) {
 		return answeredItemIds(studentId, lessonId, true);
 	}
 
-	private List<UUID> answeredItemIds(UUID studentId, UUID lessonId, boolean visibleOnly) {
+	private List<UUID> answeredItemIds(UUID studentId, UUID lessonId, boolean studentRestart) {
 		return jdbc.sql("""
 				select a.item_id
 				from answers a
 				join items i on i.id = a.item_id
 				join parts p on p.id = i.part_id
 				where a.student_id = :studentId and p.lesson_id = :lessonId
-				    and not (:visibleOnly and i.teacher_only)
+				    and not (:studentRestart and (i.teacher_only or i.max_attempts is not null))
 				""")
-				.param("visibleOnly", visibleOnly)
+				.param("studentRestart", studentRestart)
 				.param("studentId", studentId)
 				.param("lessonId", lessonId)
 				.query(UUID.class)
 				.list();
+	}
+
+	public boolean hasAnswer(UUID studentId, UUID itemId) {
+		return jdbc.sql("select 1 from answers where student_id = :studentId and item_id = :itemId")
+				.param("studentId", studentId)
+				.param("itemId", itemId)
+				.query(Integer.class)
+				.optional()
+				.isPresent();
 	}
 
 	public List<UUID> findStudentIdsWithAnswer(UUID itemId) {
