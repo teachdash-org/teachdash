@@ -1,9 +1,12 @@
 package com.teachdash.items.domain.matching;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 
@@ -126,14 +129,39 @@ public class MatchingItemType implements ItemType<MatchingPayload> {
 		List<MatchingPair> pairs = storedPairs(payload);
 		Set<String> rights = new HashSet<>();
 		pairs.forEach(pair -> rights.add(pair.right()));
-		Set<String> used = new HashSet<>();
-		return ChoiceAnswerBody.validate(body, pairs.size(), (unit, element) -> {
+		AnswerValidation validation = ChoiceAnswerBody.validate(body, pairs.size(), (unit, element) -> {
 			if (!element.isString()) {
 				return FieldErrorCodes.INVALID_TYPE;
 			}
-			String text = element.asString();
-			return rights.contains(text) && used.add(text) ? null : FieldErrorCodes.INVALID_FORMAT;
+			return rights.contains(element.asString()) ? null : FieldErrorCodes.INVALID_FORMAT;
 		});
+		Map<String, JsonNode> sentRights = new LinkedHashMap<>();
+		for (int i = 0; i < pairs.size(); i++) {
+			JsonNode element = ChoiceAnswerBody.element(validation.value(), i);
+			if (element != null && element.isString() && rights.contains(element.asString())) {
+				sentRights.put(Integer.toString(i), element);
+			}
+		}
+		List<FieldErrorDetail> errors = new ArrayList<>(validation.errors());
+		errors.addAll(usedOnceErrors(sentRights, List.of()));
+		return new AnswerValidation(validation.value(), errors);
+	}
+
+	@Override
+	public List<FieldErrorDetail> usedOnceErrors(Map<String, JsonNode> values, Collection<JsonNode> held) {
+		Set<JsonNode> used = new HashSet<>(held);
+		List<FieldErrorDetail> errors = new ArrayList<>();
+		values.forEach((key, value) -> {
+			if (!used.add(value)) {
+				errors.add(new FieldErrorDetail("answer[" + key + "]", FieldErrorCodes.INVALID_FORMAT));
+			}
+		});
+		return errors;
+	}
+
+	@Override
+	public int unitOptions(MatchingPayload payload, int unit) {
+		return storedPairs(payload).size();
 	}
 
 	@Override

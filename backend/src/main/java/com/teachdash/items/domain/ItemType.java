@@ -1,11 +1,16 @@
 package com.teachdash.items.domain;
 
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import com.teachdash.common.FieldErrorDetail;
 
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.JsonNodeFactory;
 
 public interface ItemType<P> {
 
@@ -89,5 +94,63 @@ public interface ItemType<P> {
 	 */
 	default List<AnswerResult> marks(P payload, JsonNode answer, AnswerContext context) {
 		return null;
+	}
+
+	/**
+	 * All units of an answer, a null answer being one with every unit empty, or null where
+	 * {@link #acceptedAnswers} is null. The default serves the types whose answer is one element per unit.
+	 */
+	default List<Unit> units(P payload, JsonNode answer, AnswerContext context) {
+		List<List<String>> accepted = acceptedAnswers(payload,
+				answer != null ? answer : JsonNodeFactory.instance.arrayNode());
+		if (accepted == null) {
+			return null;
+		}
+		JsonNode values = answer;
+		if (values == null) {
+			ArrayNode empty = JsonNodeFactory.instance.arrayNode();
+			accepted.forEach(unit -> empty.addNull());
+			values = empty;
+		}
+		List<AnswerResult> marks = marks(payload, values, context);
+		List<Unit> units = new ArrayList<>();
+		for (int i = 0; i < accepted.size(); i++) {
+			JsonNode value = ChoiceAnswerBody.element(values, i);
+			if (value != null && emptyUnit(payload, i, value, marks.get(i))) {
+				value = null;
+			}
+			units.add(new Unit(Integer.toString(i), value, marks.get(i), accepted.get(i), unitOptions(payload, i)));
+		}
+		return units;
+	}
+
+	/** {@link Unit#options} of the unit at this index. */
+	default int unitOptions(P payload, int unit) {
+		return 0;
+	}
+
+	/** Whether an element that is not null leaves the unit empty: blank text, unless the check accepts it. */
+	default boolean emptyUnit(P payload, int unit, JsonNode value, AnswerResult mark) {
+		return value.isString() && AnswerText.isBlank(value.asString()) && mark != AnswerResult.CORRECT;
+	}
+
+	/** Whether two values of one unit, both not empty, are the same answer. */
+	default boolean sameValue(JsonNode sent, JsonNode stored) {
+		return sent.equals(stored);
+	}
+
+	/** The sent value of an answer with the value of each unit named in {@code instead} replaced. */
+	default JsonNode merge(P payload, JsonNode sent, Map<String, JsonNode> instead) {
+		ArrayNode merged = (ArrayNode) sent.deepCopy();
+		instead.forEach((key, value) -> merged.set(Integer.parseInt(key), value));
+		return merged;
+	}
+
+	/**
+	 * The errors of values that may be used only once: {@code values} by unit key, {@code held} the values that
+	 * other units keep.
+	 */
+	default List<FieldErrorDetail> usedOnceErrors(Map<String, JsonNode> values, Collection<JsonNode> held) {
+		return List.of();
 	}
 }

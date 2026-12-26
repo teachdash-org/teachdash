@@ -142,6 +142,24 @@ public class TestItemType implements ItemType<TestPayload> {
 				.toList();
 	}
 
+	/** From {@code multiple}, never from the number of right options, which the attempts would then show. */
+	@Override
+	public int unitOptions(TestPayload payload, int unit) {
+		TestQuestion question = storedQuestions(payload).get(unit);
+		return Boolean.TRUE.equals(question.multiple()) ? 0 : question.options().size();
+	}
+
+	/** No option selected is an answer only to a question without a right option. */
+	@Override
+	public boolean emptyUnit(TestPayload payload, int unit, JsonNode value, AnswerResult mark) {
+		return value.isEmpty() && !correctIndexes(storedQuestions(payload).get(unit)).isEmpty();
+	}
+
+	@Override
+	public boolean sameValue(JsonNode sent, JsonNode stored) {
+		return selected(sent).equals(selected(stored));
+	}
+
 	private static Set<Integer> selected(JsonNode selection) {
 		Set<Integer> indexes = new HashSet<>();
 		selection.forEach(index -> indexes.add(index.asInt()));

@@ -128,6 +128,11 @@ public class DropdownItemType implements ItemType<DropdownPayload> {
 				.toList();
 	}
 
+	@Override
+	public int unitOptions(DropdownPayload payload, int unit) {
+		return gaps(payload).get(unit).options().size();
+	}
+
 	/** The gaps of a stored payload in order; a payload that the validation would have refused is corrupt. */
 	private List<DropdownSegment> gaps(DropdownPayload payload) {
 		if (payload == null || payload.segments() == null || payload.segments().isEmpty()) {
