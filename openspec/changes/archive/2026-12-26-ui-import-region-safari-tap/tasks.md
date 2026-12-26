@@ -22,7 +22,7 @@ Frontend-only: no backend, no "Failing tests" section and no tests gate (`opensp
 
 ## Workflow follow-up
 
-- Code review gate.
-- Archive in the same PR.
-- Mark the PR ready for the final code owner review.
+- [x] Code review gate.
+- [x] Archive in the same PR.
+- [ ] Mark the PR ready for the final code owner review: `scripts/flow/pr-ready` runs right after the push of the commit that holds this line, so it stays open here.
 - No e2e run task: the e2e proof is the next `main` run.

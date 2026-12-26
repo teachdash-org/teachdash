@@ -351,6 +351,12 @@ On a shown page, "Select exercise" SHALL start a mode in which the teacher marks
 - **WHEN** the teacher presses "Select exercise", taps (on the desktop clicks) two points of the image, and then presses "Done"
 - **THEN** the region is shown and announced, the computed `touch-action` of "Selection on page 1" is `pinch-zoom`, after "Done" there is no selection surface, and there is no horizontal scroll
 
+#### Scenario: web-import/R4-S9 A tap is left to the browser, a mouse press is not
+- **GIVEN** the mode with no region
+- **WHEN** the teacher taps two points of the image with a finger, in a second run with a pen, and in a third run clicks them with a mouse
+- **THEN** in each run the first tap or click marks one corner and the second makes the region between the two points, as in R4-S3, and focus is on the selection
+- **AND** the press of a finger or a pen is not canceled by the page; the press of a mouse is canceled
+
 ### Requirement: R5 The teacher chooses type and course and requests the draft
 
 In the mode, the teacher SHALL choose an item type that the server can extract and the client can edit, and one of their courses. "Get draft" SHALL send the region of that page as fractions of whole stored pixels, and nothing without a region, a type and a course. While the request runs, page, region, type and course SHALL be locked and "Cancel" SHALL abort it. An answer after a cancel or after leaving SHALL be ignored.
