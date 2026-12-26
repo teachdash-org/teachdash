@@ -131,7 +131,6 @@ no screenshots: the change adds one error string to existing banners, with no ma
 - A stalled body is a stream that the mock errors on `abort`.
 - Vitest runs under `vmForks` with jsdom, and building a `Response` from an `ArrayBuffer` was checked only in plain node: R51-S6 reads the body of the rebuilt response there.
 - Existing assertions that a forwarded signal breaks (`expect(init.signal).toBe(signal)` and the `signal` in `lastCall()` of `api/deleteImpact.test.ts`) become: aborting the caller's signal while the request is in flight aborts the signal given to `fetch`, with the same reason. In flight, because the listener is removed once the request ends.
-
 - The titles of `web-auth` R9-S10 and R12-S4 stay as they are, because `openspec validate --strict` refuses a renamed scenario in a MODIFIED block. "Loading has no time limit" now means: none of the page's own; the request limit of web-client R51 ends it.
 
 ## Risks / Trade-offs

@@ -25,6 +25,7 @@ Questions from research, each decided by the main agent on the engineer's delega
 - D8 [L] (decided by the main agent on the engineer's delegation): `web-content-items` R25-S31 stays untouched (PR #1302 modifies R25); R51 says that "no time limit of its own" means no limit beyond R51's.
 - D9 [L] (decided by the main agent on the engineer's delegation): existing tests that change: `api/liveSessions.test.ts` (signal identity), `api/deleteImpact.test.ts` (same), `pages/ForgotPasswordPage.test.tsx` (R9-S10), `pages/VerifyEmailPage.test.tsx` (R12-S4). A run decision with a fresh `reviewer` of the test diff. A change that would weaken what a scenario checks is BLOCKED.
 - D10 (decided by the main agent on the engineer's delegation): a problem body cut by the limit gives the timeout error without status and runs no 401/403 handler; the limit ends before the forbidden handler starts, so its own `me` read (10 s) is not counted. A shorter limit that a caller sets itself (10 s, 20 s) keeps its present effect and text.
+- D11 (decided by the change-orchestrator on the engineer's delegation): the titles of `web-auth` R9-S10 and R12-S4 stay, because `openspec validate --strict` refuses a renamed scenario in a MODIFIED block; the added lines say what happens at 30 seconds. Rejected: REMOVED plus ADDED requirements with new IDs.
 
 ### Research
 

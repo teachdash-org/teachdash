@@ -1,6 +1,6 @@
 # Tasks
 
-Frontend only: no "Failing tests" section and no test review. Each group lands its own tests, one per scenario, with "[<scenario ID>]" at the start of the test title (R51 IDs are `web-client/`). Read design.md before the first group, "Tests" included. A slice runs only its own Vitest files and `scripts/frontend-files <check|format|test> <file>...`; every new or changed test is proven able to fail. No e2e run (openspec/workflow.md "Test runs"). Paths are under `frontend/src`.
+Frontend only: no "Failing tests" section and no test review. Each group lands its own tests, one per scenario, with "[<scenario ID>]" at the start of the test title (R51 IDs are `web-client/`). Read design.md before the first group, "Tests" included. A slice runs only its own Vitest files and `scripts/frontend-files <check|format> <file>...`; every new or changed test is proven able to fail. No e2e run (openspec/workflow.md "Test runs"). Paths are under `frontend/src`.
 
 ## 1. The limit in the shared client (Vitest)
 
@@ -26,6 +26,6 @@ Frontend only: no "Failing tests" section and no test review. Each group lands i
 
 ## Workflow follow-up
 
-- Reviews: the slice reviews, the whole-PR review (`code-gate-reviewer`) and a fresh `reviewer` of the changed existing tests (D7, D9); code review gate.
+- Reviews: the whole-PR review (`code-gate-reviewer`) and a fresh `reviewer` of the changed existing tests (D7, D9); code review gate.
 - Archive the change in the same PR (sync `web-client` and `web-auth`).
 - Mark the PR ready for the final code owner review.
