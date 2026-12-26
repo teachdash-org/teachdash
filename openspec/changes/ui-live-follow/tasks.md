@@ -4,12 +4,12 @@ Frontend only: no "Failing tests" section and no tests gate. Each Vitest or Play
 
 ## 1. Teacher controls and marks (R10)
 
-- [ ] 1.1 Add `putLiveState` and `getLiveState` to `api/liveSessions.ts`; verify in `api/liveSessions.test.ts`: paths, method, both keys sent, 204 with no body, a wrong shape rejected, the signal passed on (the 10 s abort, R10-S22).
-- [ ] 1.2 Add the `live.follow.*` strings of design.md "Copy" (all keys) to `en.json` and `ru.json` and `live.follow.sending` to `BUSY_KEYS`; verify with the i18n parity, `busyLabels` and `copyRules` tests.
-- [ ] 1.3 Add the optional generic slots to `LessonParts` (the item's row is a sibling before its block), `LessonItemView`, `LessonItem` and `Section`; verify that the lesson preview and lesson item tests pass with no edit.
-- [ ] 1.4 Add `pages/useLiveFollow.ts`, `ui/FollowActions` and the marks, wire them into `LiveTeacherPage.tsx`; verify with the new `pages/LiveTeacherFollow.test.tsx`: R10-S1 to R10-S18, R10-S20 to R10-S23 (fake timers for the 10 s), and R10-S19 by its classes where Vitest can (the width itself is checked in 3.1).
-- [ ] 1.5 Narrow the press loop of `[web-live-lesson/R2-S10]` to the buttons of the item blocks (D4; the follow rows are outside them); its THEN and assertions do not change. Verify the test passes, and fails when an item's press sends a write. A fresh `reviewer` checks this test diff against the scenario.
-- [ ] 1.6 In `[web-live-lesson/R2-S2]` and `[web-live-lesson/R2-S3]` change `expect(statuses()).toEqual(['', ''])` to `['', '', '']` (D19: the follow status region); nothing else changes. Verify both pass; the fresh `reviewer` of 1.5 checks this diff too.
+- [x] 1.1 Add `putLiveState` and `getLiveState` to `api/liveSessions.ts`; verify in `api/liveSessions.test.ts`: paths, method, both keys sent, 204 with no body, a wrong shape rejected, the signal passed on (the 10 s abort, R10-S22).
+- [x] 1.2 Add the `live.follow.*` strings of design.md "Copy" (all keys) to `en.json` and `ru.json` and `live.follow.sending` to `BUSY_KEYS`; verify with the i18n parity, `busyLabels` and `copyRules` tests.
+- [x] 1.3 Add the optional generic slots to `LessonParts` (the item's row is a sibling before its block), `LessonItemView`, `LessonItem` and `Section`; verify that the lesson preview and lesson item tests pass with no edit.
+- [x] 1.4 Add `pages/useLiveFollow.ts`, `ui/FollowActions` and the marks, wire them into `LiveTeacherPage.tsx`; verify with the new `pages/LiveTeacherFollow.test.tsx`: R10-S1 to R10-S18, R10-S20 to R10-S23 (fake timers for the 10 s), and R10-S19 by its classes where Vitest can (the width itself is checked in 3.1).
+- [x] 1.5 Narrow the press loop of `[web-live-lesson/R2-S10]` to the buttons of the item blocks (D4; the follow rows are outside them); its THEN and assertions do not change. Verify the test passes, and fails when an item's press sends a write. A fresh `reviewer` checks this test diff against the scenario.
+- [x] 1.6 In `[web-live-lesson/R2-S2]` and `[web-live-lesson/R2-S3]` change `expect(statuses()).toEqual(['', ''])` to `['', '', '']` (D19: the follow status region); nothing else changes. Verify both pass; the fresh `reviewer` of 1.5 checks this diff too.
 
 ## 2. The student follows (R11, R12)
 
