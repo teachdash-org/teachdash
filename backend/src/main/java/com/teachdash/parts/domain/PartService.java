@@ -56,6 +56,11 @@ public class PartService {
 		return new Part(id, teacherId, title, position, now, now);
 	}
 
+	/** Whether {@link #create} takes one more part, for a caller that must not meet its refusal. */
+	public boolean hasRoom(UUID teacherId, UUID courseId, UUID lessonId) {
+		return list(teacherId, courseId, lessonId).size() < maxPerLesson;
+	}
+
 	@Transactional
 	public Part rename(UUID teacherId, UUID courseId, UUID lessonId, UUID partId, String title) {
 		lockForWrite(teacherId, courseId, lessonId);

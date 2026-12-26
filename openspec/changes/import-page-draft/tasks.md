@@ -20,11 +20,11 @@ where the WHEN is not the POST itself). Fixtures are invented, in English and Ru
 
 ## 2. Test review
 
-- [ ] 2.1 Engineer approves tests in the PR. HARD STOP
+- [x] 2.1 Engineer approves tests in the PR. HARD STOP
 
 ## 3. Saver service (backend)
 
-- [ ] 3.1 The page saver (design D-6 steps 4 to 7, D-7); verify the saver-level tests of 1.2 pass
+- [x] 3.1 The page saver (design D-6 steps 4 to 7, D-7); verify the saver-level tests of 1.2 pass
   and prove each able to fail by breaking the rule it covers (name the break in the report)
 
 ## 4. Tables and endpoints (backend)
