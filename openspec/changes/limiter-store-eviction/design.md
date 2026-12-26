@@ -40,11 +40,11 @@ Each statement had to take the eviction rule and stay under 500 characters. `scr
 | Only 400 `WRONG_PASSWORD` counts for the user, success resets it, and other outcomes give the slot back. | For a user only 400 `WRONG_PASSWORD` counts; success resets, others free the slot. |
 | (nothing about a full store) | To fit a new user, a full store forgets expired counts, else one live count: under-limit if any, soonest-ending. |
 
-### student-enrolment R16 (499 to 498 characters)
+### student-enrolment R16 (499 to 486 characters)
 
 | Before | After |
 |---|---|
-| a teacher's call mailing a link (R1 register or assign, R17 bulk line, R12 reset link, accounts R23) SHALL spend one slot of a budget per teacher, shared, not per student or address. | a teacher's link-mailing call (R1, R17 line, R12, accounts R23) SHALL spend a per-teacher budget slot (not per student/address), |
+| a teacher's call mailing a link (R1 register or assign, R17 bulk line, R12 reset link, accounts R23) SHALL spend one slot of a budget per teacher, shared, not per student or address. | a teacher's link-mailing call (R1, R17 line, R12, accounts R23) SHALL spend a slot of one shared per-teacher budget, (one shared budget per teacher already excludes a budget per student or address, so no rule is lost) |
 | Default: 30 per hour (`teachdash.rate-limit.teacher-mail.max`, `.window`). | default 30/h (`teachdash.rate-limit.teacher-mail.max`, `.window`). |
 | Over it a call MUST answer 429 `RATE_LIMITED` (a bulk line fails with it) with `Retry-After` and change nothing. | Excess MUST get 429 `RATE_LIMITED`, `Retry-After` (a bulk line fails so), no change. |
 | A 404 or 409 spends no slot, except accounts R23's 409 `EMAIL_TAKEN`. | 404/409 spend none but accounts R23's `EMAIL_TAKEN`. |
