@@ -38,12 +38,12 @@ Not in `signedIn()` or `apply()`: `login()` calls them before the page reads, so
 
 ### 6. Tests
 
-`JoinPage` reads `window.location.hash`, so a flow from `/login` to `/join` needs `BrowserRouter` (as in `App.test.tsx`); `MemoryRouter` does not set the hash. The R15 and R16 tests go to a new `pages/JoinReturn.test.tsx` and clear `sessionStorage` after each test.
+`JoinPage` reads `window.location.hash`, so a flow from `/login` to `/join` needs `BrowserRouter` (as in `App.test.tsx`); `MemoryRouter` does not set the hash. The R15 and R16 tests go to a new `pages/JoinReturn.test.tsx` and clear `sessionStorage` after each test. R16-S4 is the exception: it goes to `auth/AuthProvider.test.tsx` and runs on `AuthProvider` with no routes. On the full app Log out opens an unmarked `/login`, which removes the value by itself, so the test would pass without the removal in `sendLogout`.
 
 Existing tests that change, none with a weaker check:
 
 - `JoinPage.test.tsx`: the R7-S1, S16 and S24, R11-S12 and S14 runs mock the join as 200 instead of 201. R11-S12 had a 201 run and a 200 run of the same flow; they become one, and the failed-load run stays. R7-S9 also checks the new text in `ru`.
-- `auth/AuthProvider.test.tsx`: the "a visitor join" entry of `signIns` (a 204 mock) becomes an email verification (201, then `me`); the R6-S5, S9 and S11 assertions stay.
+- `auth/AuthProvider.test.tsx`: the "a visitor join" entry of `signIns` (a 204 mock) becomes an email verification (201, then `me`); the R6-S5, S9 and S11 assertions stay. The new R16-S4 test is added there.
 - `e2e/join.spec.ts`: the R7-S1 test drives 202 and the verification link, so its title is retagged to `web-auth/R12-S1`, which it proves. R7-S1 stays covered by Vitest, and R12-S1 also has a Vitest test; two runners holding one ID is fine for the coverage script. The comment in `e2e/verifyEmail.spec.ts` that names R7-S1 follows.
 
 **Scenario title.** openspec 1.15.0 matches a scenario of a MODIFIED block by its full header and cannot rename one, so the delta keeps "R11-S12 A resend answered 201" over the text that says 200. At archive, after the sync, the header in `openspec/specs/web-auth/spec.md` becomes "A resend answered 200". The test is titled with the new wording.
@@ -153,8 +153,9 @@ Valid for this change only; on a conflict `design-code.md` wins.
 
 ### Shot list
 
-1280x800, en. Only two main screens change, so there are two full shots.
+1280x800, en.
 
 1. Full: `/join` after the return, signed-in student, focused title and Join button. The new flow's end state.
 2. Full: `/join`, visitor with the email-taken banner. The copy change in context.
-3. Crop: that banner, before and after. The text length changes.
+3. Full: `/join` after a teacher's return: the staff message and the focused title (R15-S6).
+4. Crop: that banner, before and after. The text length changes.

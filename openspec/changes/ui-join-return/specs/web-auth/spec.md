@@ -15,7 +15,7 @@ A click or keyboard activation, with no modifier key, of the "Sign in" link in t
 - **GIVEN** a visitor on `/join#token=abc` with the form shown
 - **WHEN** they activate the "Sign in" link of "Already have an account?" from the keyboard and log in as a student
 - **THEN** `/join#token=abc` is shown with the view of R8-S1
-- **AND** the `/login` entry is replaced: Back from `/join` does not show the login form
+- **AND** the `/login` entry is replaced: one Back stays on `/join#token=abc`
 
 #### Scenario: web-auth/R15-S3 A failed login keeps the return
 - **GIVEN** `/login` opened from a link of R15
@@ -60,7 +60,7 @@ A click or keyboard activation, with no modifier key, of the "Sign in" link in t
 
 ### Requirement: R16 Allowed return target and clean-up
 
-The R15 return SHALL be kept only in `sessionStorage`, as `returnTo`: `{path: "/join", token}`. It SHALL be followed only for the allowed path `/join` and a non-empty string token. It SHALL be removed when a login reads it, on a Log out that ends the session, on a set-password or email-verification sign-in, and when `/login` opens other than from an R15 link. A bad value or a storage failure SHALL leave the login as without it. The token SHALL NOT be logged.
+The R15 return SHALL be kept only in `sessionStorage`, as `returnTo`: `{path: "/join", token}`. It SHALL be followed only for the allowed path `/join` and a non-empty string token. It SHALL be removed when a login reads it, on a Log out that ends the session, on a set-password or email-verification sign-in, and on a `/login` history entry that no R15 link made. A bad value or a storage failure SHALL leave the login as without it. The token SHALL NOT be logged.
 
 #### Scenario: web-auth/R16-S1 What a link stores
 - **GIVEN** a visitor on `/join#token=abc`
@@ -68,7 +68,7 @@ The R15 return SHALL be kept only in `sessionStorage`, as `returnTo`: `{path: "/
 - **THEN** `sessionStorage` holds under `returnTo` exactly `{"path":"/join","token":"abc"}`, and `localStorage` holds no token
 
 #### Scenario: web-auth/R16-S2 A value that is not allowed is dropped
-- **GIVEN** `/login` opened from a link of R15, and the stored value then replaced, one run each, by the path `/teacher`, `//evil.example` or `https://evil.example` with the token "abc", by text that is not JSON, by `null`, and by the path `/join` with no token, an empty token or a number as the token
+- **GIVEN** `/login` opened from a link of R15, and the stored value then replaced, one run each, by the path `/profile`, `//evil.example` or `https://evil.example` with the token "abc", by text that is not JSON, by `null`, and by the path `/join` with no token, an empty token or a number as the token
 - **WHEN** a student logs in
 - **THEN** `/student` is shown as without a stored value, with no error, and `returnTo` is removed
 
@@ -78,7 +78,7 @@ The R15 return SHALL be kept only in `sessionStorage`, as `returnTo`: `{path: "/
 - **THEN** `returnTo` is removed as soon as the login page shows, and the login opens `/student`, or the sending page of R6
 
 #### Scenario: web-auth/R16-S4 Log out removes the value
-- **GIVEN** a signed-in student and `returnTo` holding an allowed value
+- **GIVEN** a signed-in student, no page rendered that could open `/login`, and `returnTo` holding an allowed value
 - **WHEN** "Log out" is chosen and answered 204, and in a second run 401
 - **THEN** `returnTo` is removed
 - **AND** in runs answered 500 or failing with a network error it is kept
@@ -89,7 +89,7 @@ The R15 return SHALL be kept only in `sessionStorage`, as `returnTo`: `{path: "/
 - **THEN** `/teacher` and `/student` are shown, respectively, and `returnTo` is removed
 
 #### Scenario: web-auth/R16-S6 Storage that throws changes nothing else
-- **GIVEN** `sessionStorage` that throws on read, in a second run on write and in a third on remove
+- **GIVEN** `sessionStorage` that throws on read, in a second run on write and in a third on remove from the moment the link has stored the value
 - **WHEN** a visitor follows a link of R15 and logs in as a student
 - **THEN** the link opens `/login`, the login opens `/student` and no error is shown
 - **AND** Log out in such a run opens the login page as usual

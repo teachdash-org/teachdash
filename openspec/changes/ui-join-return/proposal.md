@@ -32,9 +32,11 @@ Decided by the main agent on the engineer's delegation:
 - D9. Only the arrival at `/join` gets focus on its h1. The cabinet, the sending page and the set-password targets are unchanged: web-client R36-S20 says signing in does not move focus, and turning it round changes an existing test's expectation. The rest goes as a comment to #1077 (for the engineer to look at).
 - D10. `join.emailTaken` gets a new text (design "Copy"). No line is added on `/login`.
 - D11. The stale texts are corrected in this change, wording only, with their tests; no production code is removed: R6-S5, S9, S11, R7-S1, S16, S24, R11-S12, S14. The e2e test tagged R7-S1 drives a 202 and a verification, so it is retagged to R12-S1.
-- D12. Spec: ADDED `web-auth` R15 and R16; MODIFIED R1 (one phrase), R6, R7 and R11.
+- D12. Spec: ADDED `web-auth` R15 and R16; MODIFIED R1 (one phrase), R6, R7 and R11; MODIFIED `web-profile` R4 ("except as web-auth R15 says").
 
-Overlap check: the open PRs #1195, #1188, #1187 and #1146 touch no `web-auth` text; R15 and R16 were free on `main` at 9ddcf2fdb.
+Overlap check: the open PRs #1195, #1188, #1187 and #1146 touch no `web-auth` text; R15 and R16 were free on `main` at 9ddcf2fdb. No open PR touches `web-profile` (checked #1198, #1197, #1195, #1188, #1187 and #1146).
+
+Critique (`frontend-spec-critic`, round 1, at a0bae1792): 7 findings (3 medium, 4 low), no questions. All accepted and fixed: scenarios that passed without the behaviour (R16-S2, R16-S4, R15-S2, R16-S6), the contradiction with `web-profile` R4, the R16 removal wording and a third full shot.
 
 ## Research angles
 
@@ -48,7 +50,7 @@ A visitor who turns out to have an account presses "Sign in" on the join page, l
 ## What Changes
 
 - The two "Sign in" links of the visitor's join page keep the token in `sessionStorage`; after the login the person is back on `/join` with the same link, with focus on its title, and joins by pressing the button.
-- The stored value is checked against an allow-list and removed when used, on Log out, on other sign-ins and when the login page is opened another way.
+- The stored value is checked against an allow-list and removed when used, on Log out, on other sign-ins and on a login page that neither of the two links opened.
 - The email-taken banner no longer asks to open the link again (en and ru).
 - `web-auth` texts that still speak of a visitor join answering 201 are corrected.
 
@@ -63,9 +65,10 @@ None.
 ### Modified Capabilities
 
 - `web-auth`: adds R15 (return to the join page after a login) and R16 (allowed target and clean-up); R1, R6, R7 and R11 are reworded.
+- `web-profile`: R4 gets the exception for web-auth R15.
 
 ## Impact
 
 - `frontend/` only: a new `src/auth/returnTo.ts`, `JoinPage`, `LoginPage`, `AuthProvider`, `en.json`, `ru.json`, tests and `e2e/join.spec.ts`.
-- No API, backend, migration, dependency or token change. `web-auth` is already in `FRONTEND_CAPABILITIES`.
+- No API, backend, migration, dependency or token change. `web-auth` and `web-profile` are already in `FRONTEND_CAPABILITIES`.
 - #1033 and #378 also change `JoinPage.tsx`; the preview effect is not touched here.
