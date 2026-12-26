@@ -10,10 +10,10 @@ and updated, never run.
 
 ## 1. Mark, preview and import texts
 
-- [ ] 1.1 `api/parts.ts`: `hidden` read as `=== true`, `setPartHidden`, `showAllParts`; verify in `frontend/src/api/parts.test.ts` (also a part without `hidden`)
-- [ ] 1.2 The mark on the part head (`ui/PartOutline.tsx`, `aria-describedby`), in the tree and drawer (`ui/LessonTree.tsx`), and the hidden part always revealed; verify R28-S1 in a new `frontend/src/pages/LessonPageHiddenParts.test.tsx`
-- [ ] 1.3 Preview leaves hidden parts out with the line (`pages/LessonPreviewPage.tsx`); verify web-content-items R22-S15, S16, S17 in `frontend/src/pages/LessonPreviewPage.test.tsx`
-- [ ] 1.4 New `imports.pages.notice` and `checkItems` texts; verify web-import R8-S4, R9-S4, R9-S7, R10-S1 in the `ImportPages*.test.tsx` files that hold them, with the notice for a lesson with parts and with none, and both languages
+- [x] 1.1 `api/parts.ts`: `hidden` read as `=== true`, `setPartHidden`, `showAllParts`; verify in `frontend/src/api/parts.test.ts` (also a part without `hidden`)
+- [x] 1.2 The mark on the part head (`ui/PartOutline.tsx`, `aria-describedby`), in the tree and drawer (`ui/LessonTree.tsx`), and the hidden part always revealed; verify R28-S1 in a new `frontend/src/pages/LessonPageHiddenParts.test.tsx`
+- [x] 1.3 Preview leaves hidden parts out with the line (`pages/LessonPreviewPage.tsx`); verify web-content-items R22-S15, S16, S17 in `frontend/src/pages/LessonPreviewPage.test.tsx`
+- [x] 1.4 New `imports.pages.notice` and `checkItems` texts; verify web-import R8-S4, R9-S4, R9-S7, R10-S1 in the `ImportPages*.test.tsx` files that hold them, with the notice for a lesson with parts and with none, and both languages
 
 ## 2. Show, hide and show all
 

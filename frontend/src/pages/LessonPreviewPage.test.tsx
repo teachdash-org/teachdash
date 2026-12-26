@@ -24,6 +24,7 @@ import {
 } from '../items/registry'
 import { theoryEntry } from '../items/theory/entry'
 import { setWide } from '../test-viewport'
+import textStyles from '../ui/Text.module.css'
 import { waitForFocus } from '../test-focus'
 
 // jsdom has no layout: the menu's placement would find its opener off screen.
@@ -1414,4 +1415,156 @@ test('[web-content-items/R22-S14] Items hidden from students are left out of the
   fireEvent.click(tryAgain())
   await screen.findByText('Hello')
   absent()
+})
+
+// ---------------------------------------------------------------- hidden parts
+
+const hiddenLine = () => screen.queryByText(en.lessonPreview.hiddenParts)
+const headingNames = () =>
+  screen.getAllByRole('heading').map((heading) => heading.textContent)
+
+test.each([
+  ['en', false],
+  ['en', true],
+  ['ru', false],
+  ['ru', true],
+] as const)(
+  '[web-content-items/R22-S15] Hidden parts are left out with one line (%s, items of the hidden part failing: %s)',
+  async (language, fails) => {
+    // given a visible "Warm-up", a hidden "Page 1" with items and a visible empty "Notes"
+    await setUiLanguage(language)
+    const copy = language === 'ru' ? ru : en
+    backend({
+      [paths.parts]: () =>
+        Response.json([
+          part('p1', 'Warm-up', 1),
+          { ...part('p2', 'Page 1', 2), hidden: true },
+          { ...part('p3', 'Notes', 3), hidden: false },
+        ]),
+      [paths.items('p2')]: fails
+        ? failing
+        : () =>
+            Response.json([item('i9', 'theory', 'Secret', { text: 'Zzz.' })]),
+      [paths.items('p3')]: () => Response.json([]),
+    })
+
+    // when the preview page is shown
+    open()
+    await screen.findByText(copy.studentLesson.partEmpty)
+    await screen.findByText('hello')
+    await act(async () => undefined)
+
+    // then one muted line stands under the notice, with no live region role
+    const lines = screen.getAllByText(copy.lessonPreview.hiddenParts)
+    expect(lines).toHaveLength(1)
+    const line = lines[0]
+    expect(line.closest('[role="status"], [role="alert"]')).toBeNull()
+    expect(line.classList.contains(textStyles.text)).toBe(true)
+    expect(line.classList.contains(textStyles.body)).toBe(false)
+    const notice = screen.getByText(copy.lessonPreview.notice)
+    expect(
+      notice.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(
+      line.compareDocumentPosition(
+        screen.getByRole('heading', { level: 2, name: 'Warm-up' }),
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    // and nothing of "Page 1" is in the DOM, the others keep their order
+    expect(document.body.innerHTML).not.toContain('Page 1')
+    expect(document.body.innerHTML).not.toContain('Secret')
+    expect(document.body.innerHTML).not.toContain('Zzz')
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(
+      headingNames().filter((name) => name === 'Warm-up' || name === 'Notes'),
+    ).toEqual(['Warm-up', 'Notes'])
+    // and the requests are those of R22-S1: one of each kind, a hidden part included
+    for (const path of [
+      paths.course,
+      paths.lessons,
+      paths.parts,
+      paths.items('p1'),
+      paths.items('p2'),
+      paths.items('p3'),
+    ]) {
+      expect(calls(path), path).toHaveLength(1)
+    }
+  },
+)
+
+test('[web-content-items/R22-S16] All parts hidden shows the line and then the empty text', async () => {
+  // given every part hidden
+  backend({
+    [paths.parts]: () =>
+      Response.json(oneAndTwo().map((p) => ({ ...p, hidden: true }))),
+    [paths.items('p1')]: () => Response.json([theory]),
+    [paths.items('p2')]: () => Response.json([gap('i2')]),
+  })
+
+  // when the preview page is shown
+  open()
+  const empty = await screen.findByText(en.studentLesson.empty)
+
+  // then the line comes first and no part is shown
+  const line = screen.getByText(en.lessonPreview.hiddenParts)
+  expect(
+    line.compareDocumentPosition(empty) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
+  expect(screen.queryAllByRole('heading', { level: 2 })).toEqual([])
+})
+
+test('[web-content-items/R22-S16] With no hidden part there is no line, also while loading and on error', async () => {
+  // given a lesson with no hidden part, its parts request held
+  const held = gate(() => Response.json(oneAndTwo()))
+  backend({
+    [paths.parts]: held.route,
+    [paths.items('p1')]: () => Response.json([theory]),
+    [paths.items('p2')]: () => Response.json([]),
+  })
+  open()
+
+  // when it loads and then is shown
+  await screen.findByText(en.ui.loading)
+  // then no line
+  expect(hiddenLine()).toBeNull()
+  held.release()
+  await screen.findByText('hello')
+  expect(hiddenLine()).toBeNull()
+  cleanup()
+
+  // and none with the load error
+  backend({ [paths.parts]: failing })
+  open()
+  await screen.findByText(en.parts.loadFailed)
+  expect(hiddenLine()).toBeNull()
+})
+
+test('[web-content-items/R22-S17] A part shown elsewhere appears after a reload', async () => {
+  // given the preview loaded with a hidden part
+  let hidden = true
+  backend({
+    [paths.parts]: () =>
+      Response.json([
+        part('p1', 'Warm-up', 1),
+        { ...part('p2', 'Practice', 2), hidden },
+      ]),
+  })
+  const view = open()
+  await screen.findByText('hello')
+  expect(hiddenLine()).toBeTruthy()
+
+  // when another tab shows it and the page stays open
+  hidden = false
+  await act(async () => undefined)
+
+  // then it is still left out and the parts were read once
+  expect(screen.queryByRole('heading', { name: 'Practice' })).toBeNull()
+  expect(calls(paths.parts)).toHaveLength(1)
+
+  // and after a reload the part and its items are shown and the line is gone
+  view.unmount()
+  open()
+  await screen.findByRole('heading', { level: 2, name: 'Practice' })
+  await screen.findByRole('textbox', { name: 'Gap 1' })
+  expect(hiddenLine()).toBeNull()
 })

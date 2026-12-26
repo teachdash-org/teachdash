@@ -3988,13 +3988,16 @@ function LessonView({
                     <PartHead
                       key={part.id}
                       partId={part.id}
-                      // A part with no items, or whose items are loading or failed, always
-                      // shows its actions (R9-S18 to R9-S20).
+                      // A part with no items, whose items are loading or failed, or that is
+                      // hidden from students always shows its actions (R9-S18 to R9-S20,
+                      // R28-S1).
                       revealed={reveal.isRevealed(
                         part.id,
                         partItems.status !== 'ready' ||
-                          partItems.items.length === 0,
+                          partItems.items.length === 0 ||
+                          part.hidden === true,
                       )}
+                      mark={part.hidden ? t('parts.hidden.mark') : undefined}
                       busy={partItems.status === 'loading'}
                       body={
                         partItems.status === 'loading' ? (
@@ -4174,6 +4177,16 @@ function LessonView({
                             >
                               {t('parts.move.down')}
                             </Button>
+                            {part.hidden ? (
+                              <Button
+                                variant="muted"
+                                ariaLabel={t('parts.visibility.showFor', {
+                                  title: part.title,
+                                })}
+                              >
+                                {t('parts.visibility.show')}
+                              </Button>
+                            ) : null}
                           </>
                         )
                       }

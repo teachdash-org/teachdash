@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import type {
   FocusEventHandler,
   PointerEventHandler,
@@ -6,6 +7,7 @@ import type {
 } from 'react'
 import buttonStyles from './Button.module.css'
 import styles from './PartOutline.module.css'
+import { StatusBadge } from './StatusBadge'
 
 // The outline's list of parts, named by the caller ("Parts").
 export function PartList({
@@ -57,6 +59,7 @@ export function PartHead({
   revealed,
   title,
   count,
+  mark,
   headingRef,
   deleteAction,
   actions,
@@ -68,6 +71,8 @@ export function PartHead({
   title: string
   // The item count, plain muted text beside the name (a sibling of the heading).
   count?: string
+  // A neutral badge after the count, such as "Hidden from students"; it describes the heading.
+  mark?: string
   headingRef?: Ref<HTMLHeadingElement>
   deleteAction?: ReactNode
   actions?: ReactNode
@@ -75,14 +80,27 @@ export function PartHead({
   body?: ReactNode
   busy?: boolean
 }) {
+  const markId = useId()
   return (
     <li className={styles.part} data-part-id={partId}>
       <div className={styles.name}>
         <div className={styles.identity}>
-          <h2 ref={headingRef} tabIndex={-1} className={styles.title}>
+          <h2
+            ref={headingRef}
+            tabIndex={-1}
+            className={styles.title}
+            aria-describedby={mark ? markId : undefined}
+          >
             {title}
           </h2>
           {count ? <span className={styles.count}>{count}</span> : null}
+          {mark ? (
+            <span id={markId}>
+              <StatusBadge tone="neutral" alignBaseline>
+                {mark}
+              </StatusBadge>
+            </span>
+          ) : null}
         </div>
         {deleteAction ? (
           <div

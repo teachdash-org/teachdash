@@ -656,7 +656,9 @@ function expectResultOfPage1() {
   expect(lessonLink()?.getAttribute('href')).toBe(
     '/teacher/courses/c1/lessons/l1',
   )
-  expect(panel().textContent).toContain(en.imports.pages.checkItems)
+  expect(panel().textContent).toContain(
+    'Check the new items and their answers, then show the pages to students. You can rename the pages before you show them.',
+  )
   expect(convertLinks()).toEqual(['Convert by region: page 1'])
 }
 

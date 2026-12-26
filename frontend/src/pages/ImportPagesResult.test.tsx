@@ -396,7 +396,9 @@ test('[web-import/R10-S1] the summary of a finished draft', async () => {
   expect(openLink()?.getAttribute('href')).toBe(
     '/teacher/courses/c1/lessons/l1',
   )
-  expect(panel().textContent).toContain(en.imports.pages.checkItems)
+  expect(panel().textContent).toContain(
+    'Check the new items and their answers, then show the pages to students. You can rename the pages before you show them.',
+  )
   expect(said).toEqual([])
   expect(liveStatus().textContent).toBe('')
   expect(document.activeElement).toBe(button(en.adminTeachers.pager.next))
@@ -404,6 +406,12 @@ test('[web-import/R10-S1] the summary of a finished draft', async () => {
   press(startButton())
   expect(checkbox(3)).toBeTruthy()
   expect(checkbox(2)).toBeNull()
+
+  // and in Russian
+  await act(() => i18next.changeLanguage('ru'))
+  expect(document.body.textContent).toContain(
+    'Проверьте новые элементы и ответы, затем откройте страницы ученикам. До этого страницы можно переименовать.',
+  )
 })
 
 test('[web-import/R10-S1] with every page failed the summary is neutral', async () => {

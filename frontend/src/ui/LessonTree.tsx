@@ -16,7 +16,12 @@ export type TreeLesson = {
   partCount?: number
   itemCount?: number
 }
-export type TreePart = { id: string; title: string }
+export type TreePart = {
+  id: string
+  title: string
+  // Hidden from students: the link has a muted line under the name.
+  hidden?: boolean
+}
 
 // What one lesson's list under its chevron shows.
 export type TreeParts =
@@ -209,11 +214,13 @@ export function LessonTree({
                                 ? 'true'
                                 : undefined
                             }
-                            className={
-                              current
-                                ? `${styles.partLink} ${styles.reserved}`
-                                : styles.partLink
-                            }
+                            className={[
+                              styles.partLink,
+                              current && styles.reserved,
+                              part.hidden && styles.marked,
+                            ]
+                              .filter(Boolean)
+                              .join(' ')}
                             onClick={pressed(
                               () => onPickPart(lesson.id, part.id),
                               !current,
@@ -230,9 +237,20 @@ export function LessonTree({
                                   data-label={part.title}
                                 />
                               </>
+                            ) : part.hidden ? (
+                              <span>{part.title}</span>
                             ) : (
                               part.title
                             )}
+                            {part.hidden ? (
+                              // The space keeps the two apart in the link's name.
+                              <>
+                                {' '}
+                                <span className={styles.mark}>
+                                  {t('parts.hidden.mark')}
+                                </span>
+                              </>
+                            ) : null}
                           </Link>
                         </li>
                       ))}

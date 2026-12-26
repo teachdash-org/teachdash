@@ -875,7 +875,7 @@
       "dialogTitle": "Add pages to a lesson",
       "submit": "Add pages",
       "submitting": "Starting…",
-      "notice": "Students who can open this lesson see each page as soon as it is added. Exercises that could not be read are added as images, which can show printed answers.",
+      "notice": "Added pages are hidden from students. Check them, then show them on the lesson page. Exercises that could not be read are added as images, which can show printed answers.",
       "lessonFull": "This lesson already has 20 parts. Choose another lesson.",
       "room_one": "This lesson has room for {{count, number}} more part. Later pages will not be added.",
       "room_other": "This lesson has room for {{count, number}} more parts. Later pages will not be added.",
@@ -898,7 +898,7 @@
       "stopped": "Stopped. Added pages stay in the lesson.",
       "stillReading": "Page {{n}} is still being read and may still be added.",
       "summary": "Pages added: {{done}} of {{total}}.",
-      "checkItems": "Check the new items and their answers before students use them.",
+      "checkItems": "Check the new items and their answers, then show the pages to students. You can rename the pages before you show them.",
       "images": "Page {{n}}: images: {{images}}",
       "convert": "Convert by region",
       "convertName": "Convert by region: page {{n}}",
@@ -1002,7 +1002,8 @@
     "action": "Preview",
     "actionFor": "Preview: {{title}}",
     "back": "Back: {{lesson}}",
-    "notice": "Preview: this is how students see the lesson. What you enter here is not saved or sent."
+    "notice": "Preview: this is how students see the lesson. What you enter here is not saved or sent.",
+    "hiddenParts": "Hidden parts are not shown here."
   },
   "studentLesson": {
     "back": "Back: {{course}}",
@@ -1159,6 +1160,13 @@
       "upFor": "Up: {{title}}",
       "down": "Down",
       "downFor": "Down: {{title}}"
+    },
+    "hidden": {
+      "mark": "Hidden from students"
+    },
+    "visibility": {
+      "show": "Show to students",
+      "showFor": "Show to students: {{title}}"
     },
     "delete": {
       "action": "Delete",
