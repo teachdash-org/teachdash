@@ -17,6 +17,7 @@ import { useLiveStream } from '../api/useLiveStream'
 import { createVocabularyEntry } from '../api/vocabulary'
 import { useAuth } from '../auth/AuthProvider'
 import type { Lang } from '../items/registry'
+import type { StoredChange } from '../ui/AnswerFrame'
 import { BackLink } from '../ui/BackLink'
 import { ErrorWithRetry } from '../ui/ErrorWithRetry'
 import { focusUnmoved } from '../ui/focusUnmoved'
@@ -26,12 +27,39 @@ import { StatusMessage } from '../ui/StatusMessage'
 import { Text } from '../ui/Text'
 import { TextLink } from '../ui/TextLink'
 import { TitleBar } from '../ui/TitleBar'
+import { useDebouncedCallback } from '../ui/useDebouncedCallback'
 import { StudentLessonParts } from './StudentLessonParts'
 import { translationFor } from './translationFor'
 import { useStudentLesson } from './useStudentLesson'
 
 const SESSION_URL = 'student/live-session'
 const noAnswers: ReadonlyMap<string, StoredAnswer> = new Map()
+// `apiRequest` never times out, and a hanging read would stop the next ones.
+const READ_TIMEOUT_MS = 10_000
+
+// The text of what a teacher did between two reads of the answers, if anything. An own send
+// changes `submittedAt`; an own removal is in `removed`.
+function teacherChange(
+  before: ReadonlyMap<string, StoredAnswer>,
+  after: ReadonlyMap<string, StoredAnswer>,
+  removed: ReadonlyMap<string, unknown>,
+) {
+  let reviewed = false
+  for (const [itemId, old] of before) {
+    const now = after.get(itemId)
+    if (!now) {
+      if (!removed.has(itemId))
+        return 'studentLesson.restart.item.done' as const
+    } else if (
+      now.submittedAt === old.submittedAt &&
+      ((now.checkedAt !== null && now.checkedAt !== old.checkedAt) ||
+        (now.commentedAt !== null && now.commentedAt !== old.commentedAt))
+    ) {
+      reviewed = true
+    }
+  }
+  return reviewed ? ('live.reviewed' as const) : undefined
+}
 
 type Read =
   | { status: 'loading' }
@@ -89,6 +117,8 @@ export function StudentLivePage() {
     probe,
     recheck,
     notAvailable,
+    refreshAnswers,
+    recordAnswer,
   } = useStudentLesson(courseId, lessonId, {
     titleRef: title,
     retryRef: retryButton,
@@ -145,6 +175,141 @@ export function StudentLivePage() {
     if (refocus && focusUnmoved(null)) title.current?.focus()
   }, [refocus])
 
+  // Re-reads of the answers while the lesson runs (design.md "Re-reads (S10)").
+  const reading = useRef<AbortController | null>(null)
+  // A trigger arrived during a read, or a read was dropped as older than an own change.
+  const readAgain = useRef(false)
+  // A trigger arrived during a load.
+  const readAfterLoad = useRef(false)
+  // The ended flag for what runs between renders.
+  const over = useRef(false)
+  // Counts what the frames stored themselves: an older read is dropped.
+  const writes = useRef(0)
+  // The `answer-updated` events: all, and those an applied read has covered.
+  const updates = useRef(0)
+  const coveredUpdates = useRef(0)
+  // The items whose answer this tab is removing or has removed.
+  const removed = useRef(new Map<string, { answered: boolean }>())
+  // What had focus when the newest read was applied.
+  const [applied, setApplied] = useState<{ focused: Element | null }>()
+  // The one page message. `news` is a review or a reset.
+  const [said, setSaid] = useState({ text: '', news: false })
+
+  const run = useRef<() => Promise<void>>(undefined)
+  const { schedule, cancel } = useDebouncedCallback(() => void run.current?.())
+
+  async function readAnswers() {
+    if (over.current) return
+    if (reading.current) {
+      readAgain.current = true
+      return
+    }
+    const controller = new AbortController()
+    reading.current = controller
+    const timeout = setTimeout(() => controller.abort(), READ_TIMEOUT_MS)
+    const startedWrites = writes.current
+    const startedUpdates = updates.current
+    const outcome = await refreshAnswers({
+      signal: controller.signal,
+      stale: () => over.current || writes.current !== startedWrites,
+      apply: (before, after) => {
+        for (const [itemId, removal] of removed.current) {
+          // Stored again after the removal: a later reset is the teacher's.
+          if (removal.answered && after.has(itemId)) {
+            removed.current.delete(itemId)
+          }
+        }
+        if (updates.current > coveredUpdates.current) {
+          const key = teacherChange(before, after, removed.current)
+          if (key) setSaid({ text: t(key), news: true })
+        }
+        coveredUpdates.current = startedUpdates
+        setApplied({ focused: document.activeElement })
+      },
+    })
+    clearTimeout(timeout)
+    reading.current = null
+    if (outcome === 'loading') readAfterLoad.current = true
+    else if (writes.current !== startedWrites) readAgain.current = true
+    if (readAgain.current && !over.current) {
+      readAgain.current = false
+      schedule()
+    }
+  }
+
+  useLayoutEffect(() => {
+    run.current = readAnswers
+  })
+
+  const trigger = useCallback(() => {
+    if (over.current) return
+    // Cleared now, so that the same text is spoken again after the read.
+    setSaid((before) => (before.news ? { text: '', news: false } : before))
+    schedule()
+  }, [schedule])
+
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') trigger()
+    }
+    window.addEventListener('focus', trigger)
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      window.removeEventListener('focus', trigger)
+      document.removeEventListener('visibilitychange', onVisible)
+      reading.current?.abort()
+    }
+  }, [trigger])
+
+  useEffect(() => {
+    if (loaded.status === 'loading') return
+    if (readAfterLoad.current && loaded.status === 'ready') schedule()
+    readAfterLoad.current = false
+  }, [loaded, schedule])
+
+  // The read took away or disabled the focused control: the h1 takes focus, with no scroll.
+  useLayoutEffect(() => {
+    const held = applied?.focused
+    if (!held || held === document.body) return
+    const active = document.activeElement
+    const gone = !held.isConnected && (!active || active === document.body)
+    const disabled = active === held && held.matches(':disabled')
+    if (gone || disabled) title.current?.focus({ preventScroll: true })
+  }, [applied])
+
+  const onStoredChange = useCallback(
+    (itemId: string, change: StoredChange) => {
+      writes.current += 1
+      report(itemId, change)
+    },
+    [report],
+  )
+  const onSaved = useCallback((itemId: string) => {
+    writes.current += 1
+    removed.current.delete(itemId)
+  }, [])
+  const onRead = useCallback(
+    (itemId: string, entry: StoredAnswer | undefined) => {
+      if (entry) removed.current.delete(itemId)
+      recordAnswer(itemId, entry)
+    },
+    [recordAnswer],
+  )
+  const onRemove = useCallback((itemId: string, request: Promise<void>) => {
+    const removal = { answered: false }
+    removed.current.set(itemId, removal)
+    request.then(
+      () => {
+        removal.answered = true
+      },
+      () => {
+        if (removed.current.get(itemId) === removal) {
+          removed.current.delete(itemId)
+        }
+      },
+    )
+  }, [])
+
   const running = session !== undefined && !ended
   const stream = useLiveStream(
     running ? `${SESSION_URL}/events` : null,
@@ -152,6 +317,11 @@ export function StudentLivePage() {
       state: (data) => {
         setTeacherConnected(data.presence.teacherConnected)
         if (data.sessionId !== session?.id) void readSession('again')
+        trigger()
+      },
+      'answer-updated': () => {
+        updates.current += 1
+        trigger()
       },
       'presence-changed': (data) => {
         if ('teacherConnected' in data) {
@@ -163,17 +333,27 @@ export function StudentLivePage() {
   )
   if (stream.status === 'ended' && !ended) setEnded(true)
   const lost = !ended && stream.status === 'lost'
+  // Whichever of the hook and a re-read speaks last stands in the region.
+  const [heard, setHeard] = useState('')
+  if (heard !== stream.announcement) {
+    setHeard(stream.announcement)
+    setSaid({ text: stream.announcement, news: false })
+  }
 
   useLayoutEffect(() => {
     if (!ended) return
     // A second session read still pending would replace the kept lesson.
     readSeq.current += 1
+    // Nothing is read again from now on; a waiting or pending re-read is dropped.
+    over.current = true
+    cancel()
+    reading.current?.abort()
     // The focused control went or is disabled with the end: the h1 takes focus.
     const active = document.activeElement
     if (!active || active === document.body || active.matches(':disabled')) {
       title.current?.focus()
     }
-  }, [ended])
+  }, [ended, cancel])
 
   // The course of the lesson before must not name this one.
   const course = found?.id === courseId ? found : undefined
@@ -278,7 +458,7 @@ export function StudentLivePage() {
                 : null
           }
           // The lost and the ended text stand in the notice only.
-          announcement={ended || lost ? '' : stream.announcement}
+          announcement={ended || lost ? '' : said.text}
           action={
             ended && ready ? (
               <TextLink
@@ -359,9 +539,12 @@ export function StudentLivePage() {
         recheck={recheck}
         probe={probe}
         onNotFound={notAvailable}
-        onStoredChange={report}
+        onStoredChange={onStoredChange}
         readOnly={ended}
         onUnsavedChange={onUnsavedChange}
+        onSaved={onSaved}
+        onRead={onRead}
+        onRemove={onRemove}
       />
     </Page>
   )

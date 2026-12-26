@@ -37,6 +37,8 @@ export function StudentLessonParts({
   readOnly,
   onSaved,
   onUnsavedChange,
+  onRead,
+  onRemove,
 }: {
   courseId: string
   lessonId: string
@@ -58,6 +60,10 @@ export function StudentLessonParts({
   readOnly?: boolean
   onSaved?: (itemId: string, sent: SentAnswer) => void
   onUnsavedChange?: (itemId: string, unsaved: boolean) => void
+  // A frame's own re-read answered, with the entry of its item if there is one.
+  onRead?: (itemId: string, entry: StoredAnswer | undefined) => void
+  // A frame's own removal started.
+  onRemove?: (itemId: string, request: Promise<void>) => void
 }) {
   const { t } = useTranslation()
 
@@ -89,8 +95,19 @@ export function StudentLessonParts({
               send={(itemId, body) =>
                 submitAnswer(courseId, lessonId, itemId, body)
               }
-              remove={(itemId) => deleteItemAnswer(courseId, lessonId, itemId)}
-              reread={() => listAnswers(courseId, lessonId)}
+              remove={(itemId) => {
+                const request = deleteItemAnswer(courseId, lessonId, itemId)
+                onRemove?.(itemId, request)
+                return request
+              }}
+              reread={async () => {
+                const all = await listAnswers(courseId, lessonId)
+                onRead?.(
+                  item.id,
+                  all.find((answer) => answer.itemId === item.id),
+                )
+                return all
+              }}
               held={held}
               recheck={recheck}
               probe={probe}

@@ -77,6 +77,8 @@ export function useStudentLesson(
   }>()
   const mounted = useRef(false)
   const loadSeq = useRef(0)
+  // The newest load is still pending.
+  const loading = useRef(false)
   const latest = useRef(loaded)
   useLayoutEffect(() => {
     latest.current = loaded
@@ -96,9 +98,11 @@ export function useStudentLesson(
       if (courseId === null || lessonId === null) {
         // The ids are gone: a read still pending must not be applied.
         loadSeq.current += 1
+        loading.current = false
         return
       }
       const seq = ++loadSeq.current
+      loading.current = true
       if (isRetry) setRetrying(true)
       const current = () => mounted.current && seq === loadSeq.current
       const [lesson, answers] = await Promise.allSettled([
@@ -106,6 +110,7 @@ export function useStudentLesson(
         listAnswers(courseId, lessonId),
       ])
       if (!current()) return
+      loading.current = false
       const gone =
         (lesson.status === 'rejected' && isNotFound(lesson.reason)) ||
         (answers.status === 'rejected' && isNotFound(answers.reason))
@@ -192,6 +197,7 @@ export function useStudentLesson(
       return
     }
     loadSeq.current += 1
+    loading.current = false
     setLoaded({ status: 'notFound' })
     titleRef.current?.focus()
   }, [titleRef, onGone])
@@ -240,9 +246,78 @@ export function useStudentLesson(
     )
   }, [])
 
+  // The answers of the loaded lesson read again in place (web-live-lesson R6): the frames are
+  // not remounted, so what is typed stays. A read that a load has overtaken, or that `stale`
+  // refuses, is not applied; a 404 reports the end; any other failure changes nothing.
+  // "loading" says that no read was sent, as the lesson is not there yet.
+  const refreshAnswers = useCallback(
+    async ({
+      signal,
+      stale,
+      apply,
+    }: {
+      signal: AbortSignal
+      stale: () => boolean
+      // Called just before the page takes the read, with the answers before and after it.
+      apply: (
+        before: ReadonlyMap<string, StoredAnswer>,
+        after: ReadonlyMap<string, StoredAnswer>,
+      ) => void
+    }) => {
+      if (courseId === null || lessonId === null) return
+      if (loading.current || latest.current.status === 'loading') {
+        return 'loading' as const
+      }
+      if (latest.current.status !== 'ready') return
+      const seq = loadSeq.current
+      const overtaken = () =>
+        !mounted.current || seq !== loadSeq.current || stale()
+      let list: StoredAnswer[]
+      try {
+        list = await listAnswers(courseId, lessonId, signal)
+      } catch (failure) {
+        if (!overtaken() && isNotFound(failure)) notAvailable()
+        return
+      }
+      const kept = latest.current
+      if (overtaken() || kept.status !== 'ready') return
+      const answers = new Map(list.map((answer) => [answer.itemId, answer]))
+      apply(kept.answers, answers)
+      setLoaded((before) =>
+        before.status === 'ready'
+          ? {
+              ...before,
+              answers,
+              answersFailed: false,
+              // The held fields are empty: only a remount shows the stored answers in them.
+              generation: before.generation + (before.answersFailed ? 1 : 0),
+              reported: new Map(),
+            }
+          : before,
+      )
+    },
+    [courseId, lessonId, notAvailable],
+  )
+
+  // What a frame read for its own item, so that a later read without it is a change.
+  const recordAnswer = useCallback(
+    (itemId: string, entry: StoredAnswer | undefined) => {
+      setLoaded((before) => {
+        if (before.status !== 'ready') return before
+        const answers = new Map(before.answers)
+        if (entry) answers.set(itemId, entry)
+        else answers.delete(itemId)
+        return { ...before, answers }
+      })
+    },
+    [],
+  )
+
   return {
     loaded,
     course,
+    refreshAnswers,
+    recordAnswer,
     retrying,
     retry,
     reload,

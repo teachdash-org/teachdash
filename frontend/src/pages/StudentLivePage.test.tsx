@@ -47,7 +47,7 @@ afterEach(async () => {
   await setUiLanguage('en')
 })
 
-type Handler = () => Response | Promise<Response>
+type Handler = (init?: RequestInit) => Response | Promise<Response>
 
 function problem(status: number) {
   return new Response(JSON.stringify({ status, code: 'X' }), {
@@ -75,7 +75,7 @@ function gate(answer: () => Response) {
 // One answer for each call, the last one for every later call.
 function inTurn(...handlers: Handler[]): Handler {
   let next = 0
-  return () => handlers[Math.min(next++, handlers.length - 1)]()
+  return (init) => handlers[Math.min(next++, handlers.length - 1)](init)
 }
 
 const session = (changes: Record<string, unknown> = {}) => ({
@@ -151,9 +151,9 @@ function backend(routes: Record<string, Handler> = {}, role = 'STUDENT') {
     [`${LESSON2}/answers`]: () => Response.json([]),
     ...routes,
   }
-  fetchMock.mockImplementation((url: string) => {
+  fetchMock.mockImplementation((url: string, init?: RequestInit) => {
     const handler = all[String(url).replace('/api/', '').split('?')[0]]
-    return Promise.resolve(handler ? handler() : problem(404))
+    return Promise.resolve(handler ? handler(init) : problem(404))
   })
 }
 
@@ -221,6 +221,8 @@ test('[web-live-lesson/R5-S1] a running live lesson', async () => {
   backend()
   open()
   await screen.findByRole('heading', { name: 'Мой вечер' })
+  // Counted before the first `state`, which asks for a re-read.
+  expect(calls(ANSWERS)).toHaveLength(1)
   await sendState(true)
 
   expect(h1().textContent).toBe('Прошедшее время')
@@ -236,7 +238,6 @@ test('[web-live-lesson/R5-S1] a running live lesson', async () => {
   expect(back.getAttribute('href')).toBe('/student/courses/c1')
   expect(FakeEventSource.instances.map((each) => each.url)).toEqual([STREAM])
   expect(calls(LESSON)).toHaveLength(1)
-  expect(calls(ANSWERS)).toHaveLength(1)
   expect(
     fetchMock.mock.calls.filter((call) => String(call[0]).includes('presence')),
   ).toHaveLength(0)
@@ -477,7 +478,7 @@ test('[web-live-lesson/R5-S10] another session before the first state', async ()
   expect(h1().textContent).toBe('Будущее время')
   expect(screen.getByText(en.live.teacherConnected)).not.toBeNull()
   expect((field('Моё завтра') as HTMLTextAreaElement).value).toBe('')
-  expect(calls(`${LESSON2}/answers`)).toHaveLength(1)
+  expect(calls(`${LESSON2}/answers`)).not.toHaveLength(0)
   expect(screen.queryByText(en.live.ended)).toBeNull()
   expect(stream().readyState).not.toBe(FakeEventSource.CLOSED)
 })
@@ -512,6 +513,7 @@ test('[web-live-lesson/R5-S11] answering on the live page', async () => {
   await running({
     [ANSWERS]: inTurn(
       () => Response.json([]),
+      () => Response.json([]),
       () =>
         Response.json([
           {
@@ -527,6 +529,9 @@ test('[web-live-lesson/R5-S11] answering on the live page', async () => {
     [`${LESSON}/items/i1/answer`]: put.route,
   })
 
+  // The re-read of the first `state` first, so that the next one is the send's.
+  await waitFor(() => expect(calls(ANSWERS)).toHaveLength(2))
+
   fireEvent.change(field('Мой день'), { target: { value: 'Я читал' } })
   fireEvent.click(
     within(item('Мой день')).getByRole('button', {
@@ -535,7 +540,7 @@ test('[web-live-lesson/R5-S11] answering on the live page', async () => {
   )
   await put.release()
 
-  await waitFor(() => expect(calls(ANSWERS)).toHaveLength(2))
+  await waitFor(() => expect(calls(ANSWERS)).toHaveLength(3))
   expect(
     (await within(item('Мой день')).findAllByText('Waiting for the teacher'))
       .length,
@@ -925,6 +930,13 @@ const causes: [string, Record<string, Handler>, () => Promise<void>][] = [
       press('Мой день', en.ui.tryAgain)
     },
   ],
+  [
+    'a re-read of the answers answers 404',
+    { [ANSWERS]: inTurn(() => Response.json([]), lessonGone) },
+    async () => {
+      fireEvent.focus(window)
+    },
+  ],
 ]
 
 test.each(causes)(
@@ -1018,15 +1030,14 @@ test('[web-live-lesson/R6-S5] unsent answers at the end', async () => {
 
 test('[web-live-lesson/R6-S6] a send in flight that succeeds after the end', async () => {
   const put = gate(accepted)
-  await running({
-    [ANSWERS]: inTurn(() => Response.json([]), storedAnswers),
-    [PUT]: put.route,
-  })
+  const server = answersServer()
+  await running({ [ANSWERS]: server.route, [PUT]: put.route })
   type('Мой день', 'Я читал книгу')
   press('Мой день', en.studentLesson.send)
   await end()
   expect(noticeText()).toBe(`${en.live.ended} ${en.live.unsent}`)
 
+  server.entries = [stored()]
   await put.release()
 
   expect(
@@ -1160,6 +1171,8 @@ test('[web-live-lesson/R6-S18] a restart answered 404 on a running page ends it'
 // A running page with typed text in `i2`, where `i1` offers "Reload".
 async function offeringReload(routes: Record<string, Handler>) {
   await running({ [PUT]: refused, ...routes })
+  // The re-read of the first `state` first: it must not stand in for a later read.
+  await waitFor(() => expect(calls(ANSWERS)).toHaveLength(2))
   type('Мой вечер', 'Вечером я')
   type('Мой день', 'Я читал')
   press('Мой день', en.studentLesson.send)
@@ -1213,8 +1226,9 @@ test('[web-live-lesson/R6-S21] a reload that fails on the answers read, and a "T
 
   const retry = screen.getByRole('button', retryName)
   retry.focus()
+  const before = calls(ANSWERS).length
   fireEvent.click(retry)
-  await waitFor(() => expect(calls(ANSWERS)).toHaveLength(3))
+  await waitFor(() => expect(calls(ANSWERS)).toHaveLength(before + 1))
   await waitFor(() =>
     expect(retry.getAttribute('aria-disabled')).not.toBe('true'),
   )
@@ -1321,4 +1335,782 @@ test('[web-live-lesson/R6-S23] a failed lesson read after the end, and its retry
 
   await screen.findByRole('heading', { name: 'Мой вечер' })
   await expectEndedWithLesson()
+})
+
+// What the server holds of the answers; a test changes it between two reads.
+function answersServer(...entries: unknown[]) {
+  const server = {
+    entries,
+    failure: undefined as Handler | undefined,
+    route: (init?: RequestInit): Response | Promise<Response> =>
+      server.failure ? server.failure(init) : Response.json(server.entries),
+  }
+  return server
+}
+
+// The clock stands still from here: only `tick` moves it, so a count of reads is exact.
+// Nothing that waits with a timer (`findBy`, `waitFor`) works after it.
+const tick = (ms = 0) => act(() => vi.advanceTimersByTimeAsync(ms))
+// The pause before a re-read.
+const reread = () => tick(300)
+const emit = (name: string, data: unknown = {}) =>
+  act(async () => stream().emit(name, data))
+const updated = () => emit('answer-updated', { itemId: 'i1' })
+const stateAgain = () =>
+  emit('state', { sessionId: 's1', presence: { teacherConnected: true } })
+const focusWindow = () => act(async () => void fireEvent.focus(window))
+const showTab = () =>
+  act(async () => void document.dispatchEvent(new Event('visibilitychange')))
+const reads = () => calls(ANSWERS).length
+
+// The running page after the re-read of its first `state`, with the clock stopped.
+async function settled(routes: Record<string, Handler> = {}) {
+  await running(routes)
+  await waitFor(() => expect(reads()).toBe(2))
+  vi.useFakeTimers()
+  await tick()
+}
+
+// The page's own hidden region, beside the notice.
+const pageSaid = () =>
+  [
+    ...document.querySelectorAll(`.${liveHeadStyles.head} > [role="status"]`),
+  ].pop()?.textContent
+const times = (text: string) =>
+  statusTexts().filter((each) => each?.includes(text)).length
+const restartButton = () =>
+  screen.queryByRole('button', { name: restartName() })
+const restartDone = en.studentLesson.restart.item.done
+
+// A "Send" of `i1` with `sent` as what the server then holds.
+async function sendFirst(
+  server: ReturnType<typeof answersServer>,
+  sent: Record<string, unknown> = {},
+) {
+  type('Мой день', 'Я читал книгу')
+  server.entries = [stored({ submittedAt: '2026-03-02T09:10:00Z', ...sent })]
+  press('Мой день', en.studentLesson.send)
+  await tick()
+}
+
+test.each([
+  ['a state arrives', stateAgain],
+  ['an answer-updated arrives', updated],
+  ['the window gets focus', focusWindow],
+  ['the tab becomes visible', showTab],
+])(
+  '[web-live-lesson/R6-S9] the answers are read again when %s',
+  async (_, trigger) => {
+    await settled()
+
+    await trigger()
+    await tick(299)
+    expect(reads()).toBe(2)
+    await tick(1)
+
+    expect(reads()).toBe(3)
+    await tick(5_000)
+    expect(reads()).toBe(3)
+    expect(calls(LESSON)).toHaveLength(1)
+  },
+)
+
+test('[web-live-lesson/R6-S9] events close together send one read, a hidden tab none', async () => {
+  await settled()
+
+  for (let n = 0; n < 5; n += 1) {
+    await updated()
+    await tick(40)
+  }
+  await focusWindow()
+  await tick(299)
+  expect(reads()).toBe(2)
+  await tick(5_000)
+  expect(reads()).toBe(3)
+
+  const hidden = vi
+    .spyOn(document, 'visibilityState', 'get')
+    .mockReturnValue('hidden')
+  await showTab()
+  await tick(5_000)
+  expect(reads()).toBe(3)
+  hidden.mockRestore()
+  await showTab()
+  await reread()
+  expect(reads()).toBe(4)
+})
+
+test('[web-live-lesson/R6-S10] one read at a time', async () => {
+  const pending = gate(() => Response.json([]))
+  await settled({
+    [ANSWERS]: inTurn(
+      () => Response.json([]),
+      () => Response.json([]),
+      pending.route,
+      () => Response.json([]),
+    ),
+  })
+  await updated()
+  await reread()
+  expect(reads()).toBe(3)
+
+  await updated()
+  await updated()
+  await tick(2_000)
+  expect(reads()).toBe(3)
+
+  await pending.release()
+  await reread()
+  expect(reads()).toBe(4)
+  await tick(5_000)
+  expect(reads()).toBe(4)
+})
+
+test('[web-live-lesson/R6-S10] a read without an answer is aborted, and a failed one changes nothing', async () => {
+  const server = answersServer(stored({ comment: 'Очень хорошо' }))
+  await settled({ [ANSWERS]: server.route })
+  const unchanged = () => {
+    expect(within(item('Мой день')).getByText('Очень хорошо')).not.toBeNull()
+    expect(restartButton()).not.toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.queryByText(en.studentLesson.answersFailed)).toBeNull()
+    expect(screen.queryByText(en.studentLesson.loadFailed)).toBeNull()
+    expect(noticeText()).toBe('')
+    expect(pageSaid()).toBe('')
+  }
+
+  // Answers only by the abort of its signal.
+  server.failure = (init) =>
+    new Promise((_, reject) =>
+      init?.signal?.addEventListener('abort', () =>
+        reject(new DOMException('aborted', 'AbortError')),
+      ),
+    )
+  await updated()
+  await reread()
+  const signal = calls(ANSWERS)[2][1].signal as AbortSignal
+  await tick(9_999)
+  expect(signal.aborted).toBe(false)
+  await tick(1)
+  expect(signal.aborted).toBe(true)
+  unchanged()
+
+  for (const [n, failure] of [
+    failing,
+    () => Promise.reject(new TypeError('offline')),
+  ].entries()) {
+    server.failure = failure
+    await updated()
+    await reread()
+    expect(reads()).toBe(4 + n)
+    unchanged()
+  }
+
+  server.failure = undefined
+  server.entries = [stored({ comment: 'Отлично' })]
+  await updated()
+  await reread()
+  expect(reads()).toBe(6)
+  expect(within(item('Мой день')).getByText('Отлично')).not.toBeNull()
+})
+
+const older = () => Response.json([stored({ comment: 'Старый комментарий' })])
+
+test('[web-live-lesson/R6-S11] a read sent before a "Send" is dropped and repeated', async () => {
+  const pending = gate(older)
+  const server = answersServer(stored())
+  await settled({
+    [ANSWERS]: inTurn(
+      server.route,
+      server.route,
+      pending.route,
+      server.route,
+      server.route,
+    ),
+    [PUT]: accepted,
+  })
+  await updated()
+  await reread()
+  await sendFirst(server)
+  expect(reads()).toBe(4)
+
+  await pending.release()
+  await tick()
+
+  expect(screen.queryByText('Старый комментарий')).toBeNull()
+  await reread()
+  expect(reads()).toBe(5)
+})
+
+test('[web-live-lesson/R6-S11] a removed result does not come back from an older read', async () => {
+  const pending = gate(older)
+  const server = answersServer(stored())
+  await settled({
+    [ANSWERS]: inTurn(server.route, server.route, pending.route, server.route),
+    [PUT]: noContent,
+  })
+  await updated()
+  await reread()
+  fireEvent.click(restartButton()!)
+  server.entries = []
+  confirm(screen.getByRole('dialog'))
+  await tick()
+  expect(screen.queryByRole('dialog')).toBeNull()
+
+  await pending.release()
+  await tick()
+
+  expect(screen.queryByText('Старый комментарий')).toBeNull()
+  expect(restartButton()).toBeNull()
+  await reread()
+  expect(reads()).toBe(4)
+})
+
+test('[web-live-lesson/R6-S12] what is typed is never overwritten', async () => {
+  const server = answersServer(stored())
+  await settled({ [ANSWERS]: server.route })
+  type('Мой вечер', 'Вечером я')
+  const typed = field('Мой вечер') as HTMLTextAreaElement
+  typed.focus()
+  typed.setSelectionRange(7, 7)
+
+  server.entries = [
+    stored({ result: 'correct', checkedAt: '2026-03-02T09:06:00Z' }),
+    stored({ itemId: 'i2', answer: 'Из другой вкладки' }),
+  ]
+  await updated()
+  await reread()
+
+  expect(within(item('Мой день')).getByText('Correct')).not.toBeNull()
+  // The other tab's answer is applied to the item, not to its field.
+  expect(
+    within(item('Мой вечер')).getByText(en.studentLesson.previousResult),
+  ).not.toBeNull()
+  expect(field('Мой вечер')).toBe(typed)
+  expect(typed.value).toBe('Вечером я')
+  expect(document.activeElement).toBe(typed)
+  expect([typed.selectionStart, typed.selectionEnd]).toEqual([7, 7])
+})
+
+test("[web-live-lesson/R6-S13] a teacher's review is announced once", async () => {
+  const server = answersServer()
+  await settled({ [ANSWERS]: server.route, [PUT]: accepted })
+  await sendFirst(server)
+  await lose()
+  await stateAgain()
+  await reread()
+  expect(pageSaid()).toBe(en.liveStream.restored)
+
+  const checked = {
+    submittedAt: '2026-03-02T09:10:00Z',
+    result: 'correct',
+    checkedAt: '2026-03-02T09:11:00Z',
+  }
+  server.entries = [stored(checked)]
+  await updated()
+  await reread()
+
+  expect(
+    within(item('Мой день')).getAllByText('Correct').length,
+  ).toBeGreaterThan(0)
+  expect(pageSaid()).toBe(en.live.reviewed)
+  expect(times(en.live.reviewed)).toBe(1)
+  expect(noticeText()).toBe('')
+
+  // An unchanged read says nothing; the earlier text is cleared with the trigger.
+  let count = reads()
+  await updated()
+  await reread()
+  expect(reads()).toBe(count + 1)
+  expect(times(en.live.reviewed)).toBe(0)
+
+  const commented = {
+    ...checked,
+    comment: 'Хорошо',
+    commentedAt: '2026-03-02T09:12:00Z',
+  }
+  server.entries = [stored(commented)]
+  await updated()
+  await reread()
+  expect(screen.getByText('Хорошо')).not.toBeNull()
+  expect(pageSaid()).toBe(en.live.reviewed)
+
+  count = reads()
+  await focusWindow()
+  expect(pageSaid()).toBe('')
+  await reread()
+  expect(reads()).toBe(count + 1)
+  expect(times(en.liveStream.restored)).toBe(0)
+  expect(pageSaid()).toBe('')
+
+  // First seen by the read of a `state`, with no `answer-updated` since the last one.
+  server.entries = [
+    stored({
+      ...commented,
+      comment: 'Ещё раз',
+      commentedAt: '2026-03-02T09:13:00Z',
+    }),
+  ]
+  await stateAgain()
+  await reread()
+  expect(screen.getByText('Ещё раз')).not.toBeNull()
+  expect(pageSaid()).toBe('')
+
+  // With one since then (its own read failed) it is announced.
+  server.failure = failing
+  await updated()
+  await reread()
+  server.failure = undefined
+  server.entries = [
+    stored({
+      ...commented,
+      comment: 'И ещё',
+      commentedAt: '2026-03-02T09:14:00Z',
+    }),
+  ]
+  await stateAgain()
+  await reread()
+  expect(screen.getByText('И ещё')).not.toBeNull()
+  expect(pageSaid()).toBe(en.live.reviewed)
+})
+
+test('[web-live-lesson/R6-S14] the teacher resets an answer', async () => {
+  const server = answersServer()
+  await settled({ [ANSWERS]: server.route, [PUT]: accepted })
+  await sendFirst(server, { comment: 'Хорошо' })
+  expect(screen.getByText('Хорошо')).not.toBeNull()
+  expect(restartButton()).not.toBeNull()
+  type('Мой день', 'Новый текст')
+
+  server.entries = []
+  await updated()
+  await reread()
+
+  expect(screen.queryByText('Хорошо')).toBeNull()
+  expect(restartButton()).toBeNull()
+  expect(value('Мой день')).toBe('Новый текст')
+  expect(pageSaid()).toBe(restartDone)
+  expect(times(restartDone)).toBe(1)
+})
+
+test("[web-live-lesson/R6-S14] a reset after a removal that failed is the teacher's", async () => {
+  const server = answersServer(stored())
+  await settled({ [ANSWERS]: server.route, [PUT]: failing })
+  fireEvent.click(restartButton()!)
+  const dialog = screen.getByRole('dialog')
+  confirm(dialog)
+  await tick()
+  expect(
+    within(dialog).getByText(en.studentLesson.restart.item.failed),
+  ).not.toBeNull()
+
+  server.entries = []
+  await updated()
+  await reread()
+
+  expect(pageSaid()).toBe(restartDone)
+})
+
+test('[web-live-lesson/R6-S20] an answer stored again after a removal can be reset', async () => {
+  const server = answersServer(stored())
+  await settled({ [ANSWERS]: server.route, [PUT]: noContent })
+  fireEvent.click(restartButton()!)
+  server.entries = []
+  confirm(screen.getByRole('dialog'))
+  await tick()
+  expect(restartButton()).toBeNull()
+
+  // Sent again in another tab: only an applied read holds it here.
+  server.entries = [stored({ submittedAt: '2026-03-02T09:20:00Z' })]
+  await updated()
+  await reread()
+  expect(restartButton()).not.toBeNull()
+  expect(pageSaid()).toBe('')
+
+  server.entries = []
+  await updated()
+  await reread()
+
+  expect(restartButton()).toBeNull()
+  expect(pageSaid()).toBe(restartDone)
+})
+
+test("[web-live-lesson/R6-S15] the student's own change is not announced by the page", async () => {
+  const server = answersServer()
+  const put = gate(accepted)
+  await settled({
+    [ANSWERS]: server.route,
+    [PUT]: inTurn(put.route, noContent),
+  })
+  await sendFirst(server)
+  // The echo may arrive before the response of the send.
+  await updated()
+  await reread()
+  expect(reads()).toBe(3)
+  expect(
+    within(item('Мой день')).getAllByText('Waiting for the teacher').length,
+  ).toBeGreaterThan(0)
+  expect(pageSaid()).toBe('')
+
+  await put.release()
+  await tick()
+  let count = reads()
+  await updated()
+  await reread()
+  expect(reads()).toBe(count + 1)
+  expect(pageSaid()).toBe('')
+
+  fireEvent.click(restartButton()!)
+  server.entries = []
+  confirm(screen.getByRole('dialog'))
+  await tick()
+  count = reads()
+  await updated()
+  await reread()
+
+  expect(reads()).toBe(count + 1)
+  expect(within(item('Мой день')).getByText(restartDone)).not.toBeNull()
+  expect(pageSaid()).toBe('')
+  expect(times(restartDone)).toBe(1)
+
+  // A newer answer of their own, already checked, is no review of the one before.
+  server.entries = [stored()]
+  await updated()
+  await reread()
+  server.entries = [
+    stored({
+      submittedAt: '2026-03-02T09:30:00Z',
+      checkedAt: '2026-03-02T09:30:00Z',
+      comment: 'Уже проверено',
+    }),
+  ]
+  await updated()
+  await reread()
+  expect(screen.getByText('Уже проверено')).not.toBeNull()
+  expect(pageSaid()).toBe('')
+})
+
+test('[web-live-lesson/R6-S16] a later read opens fields held after a failed one', async () => {
+  const server = answersServer()
+  server.failure = failing
+  await settled({ [ANSWERS]: server.route })
+  expect(screen.getByText(en.studentLesson.answersFailed)).not.toBeNull()
+  expect(disabled('Мой день')).toBe(true)
+
+  server.failure = undefined
+  server.entries = [stored()]
+  await updated()
+  await reread()
+
+  expect(screen.queryByText(en.studentLesson.answersFailed)).toBeNull()
+  expect(value('Мой день')).toBe('Я читал книгу')
+  expect(restartButton()).not.toBeNull()
+  expect(disabled('Мой день')).toBe(false)
+  expect(disabled('Мой вечер')).toBe(false)
+})
+
+test('[web-live-lesson/R6-S17] the connection, the end and the review in Russian', async () => {
+  await setUiLanguage('ru')
+  const server = answersServer()
+  backend({ [ANSWERS]: server.route, [PUT]: accepted })
+  open()
+  await screen.findByRole('heading', { name: 'Мой вечер' })
+  await sendState(true)
+  await waitFor(() => expect(reads()).toBe(2))
+  vi.useFakeTimers()
+  await tick()
+
+  await lose()
+  expect(noticeText()).toBe('Соединение потеряно. Переподключение…')
+  await stateAgain()
+  await reread()
+  expect(pageSaid()).toBe('Соединение восстановлено.')
+
+  type('Мой день', 'Я читал книгу')
+  server.entries = [stored({ submittedAt: '2026-03-02T09:10:00Z' })]
+  press('Мой день', ru.studentLesson.send)
+  await tick()
+  server.entries = [
+    stored({
+      submittedAt: '2026-03-02T09:10:00Z',
+      checkedAt: '2026-03-02T09:11:00Z',
+    }),
+  ]
+  await updated()
+  await reread()
+  expect(pageSaid()).toBe('Учитель проверил ответ.')
+  server.entries = []
+  await updated()
+  await reread()
+  expect(pageSaid()).toBe('Ответ удалён. Вы можете ответить снова.')
+
+  type('Мой вечер', 'Вечером я')
+  await emit('ended', { sessionId: 's1', endedAt: '2026-03-02T10:00:00Z' })
+  expect(noticeText()).toBe(
+    'Онлайн-урок завершён. Часть ответов не отправлена. Они останутся на этой странице, пока вы её не закроете. Возможно, их получится отправить на странице урока.',
+  )
+  // Tests read a plain space for the one-letter word: U+00A0 is checked on the raw file.
+  const raw = JSON.parse(
+    readFileSync(join(process.cwd(), 'src/i18n/ru.json'), 'utf8'),
+  ) as typeof ru
+  expect(raw.live.toLesson).toBe('Перейти к\u00a0уроку')
+  expect(screen.getByRole('link', { name: 'Перейти к уроку' })).not.toBeNull()
+})
+
+test('[web-live-lesson/R6-S19] a waiting re-read is dropped at the end', async () => {
+  await settled()
+  // A focus sends a read while the lesson runs.
+  await focusWindow()
+  await reread()
+  expect(reads()).toBe(3)
+  await updated()
+  await tick(100)
+
+  await emit('ended', { sessionId: 's1', endedAt: '2026-03-02T10:00:00Z' })
+  await focusWindow()
+  await showTab()
+  await tick(5_000)
+
+  expect(noticeText()).toBe(en.live.ended)
+  expect(reads()).toBe(3)
+})
+
+test('[web-live-lesson/R6-S19] a pending re-read is not applied after the end', async () => {
+  const response = older()
+  const pending = gate(() => response)
+  await settled({
+    [ANSWERS]: inTurn(
+      () => Response.json([]),
+      () => Response.json([]),
+      pending.route,
+    ),
+  })
+  await updated()
+  await reread()
+  // A trigger during the read asks for one more: it goes too.
+  await updated()
+  await reread()
+
+  await emit('ended', { sessionId: 's1', endedAt: '2026-03-02T10:00:00Z' })
+  await focusWindow()
+  await showTab()
+  await pending.release()
+  await tick(5_000)
+
+  expect(response.bodyUsed).toBe(true)
+  expect(screen.queryByText('Старый комментарий')).toBeNull()
+  expect(reads()).toBe(3)
+})
+
+test("[web-live-lesson/R6-S20] the student's removal seen before it answers", async () => {
+  const server = answersServer(stored())
+  const removal = gate(() => new Response(null, { status: 204 }))
+  await settled({
+    [ANSWERS]: server.route,
+    [PUT]: inTurn(removal.route, accepted),
+  })
+  fireEvent.click(restartButton()!)
+  confirm(screen.getByRole('dialog'))
+  server.entries = []
+  await updated()
+  await reread()
+  // The re-read was applied: the result's "Answer again" is gone.
+  expect(restartButton()).toBeNull()
+  expect(pageSaid()).toBe('')
+
+  await removal.release()
+  await tick()
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(within(item('Мой день')).getByText(restartDone)).not.toBeNull()
+  expect(pageSaid()).toBe('')
+
+  await sendFirst(server)
+  expect(restartButton()).not.toBeNull()
+  server.entries = []
+  await updated()
+  await reread()
+
+  expect(restartButton()).toBeNull()
+  expect(pageSaid()).toBe(restartDone)
+  expect(
+    [
+      ...document.querySelectorAll(`.${liveHeadStyles.head} > [role="status"]`),
+    ].filter((region) => region.textContent === restartDone),
+  ).toHaveLength(1)
+})
+
+test('[web-live-lesson/R6-S22] a trigger during the first load is read after it', async () => {
+  vi.useFakeTimers()
+  const lessonRead = gate(() => firstLesson())
+  backend({ [LESSON]: lessonRead.route })
+  open()
+  await tick()
+  await stateAgain()
+  await updated()
+  await tick(2_000)
+  expect(reads()).toBe(1)
+
+  await lessonRead.release()
+  await reread()
+
+  expect(screen.getByRole('heading', { name: 'Мой вечер' })).not.toBeNull()
+  expect(reads()).toBe(2)
+  await tick(5_000)
+  expect(reads()).toBe(2)
+})
+
+test.each(['"Reload"', '"Try again"'])(
+  '[web-live-lesson/R6-S22] a re-read sent before a %s is not applied',
+  async (press_) => {
+    const pending = gate(older)
+    const loading = gate(() => firstLesson())
+    const server = answersServer()
+    await settled({
+      [ANSWERS]: server.route,
+      [PUT]: refused,
+      [LESSON]:
+        press_ === '"Reload"'
+          ? inTurn(firstLesson, loading.route)
+          : inTurn(firstLesson, failing, loading.route),
+    })
+    type('Мой день', 'Я читал')
+    press('Мой день', en.studentLesson.send)
+    await tick()
+    const reload = () =>
+      fireEvent.click(
+        within(item('Мой день')).getByRole('button', {
+          name: en.studentLesson.reload,
+        }),
+      )
+    if (press_ === '"Try again"') {
+      reload()
+      await tick()
+    }
+    server.failure = pending.route
+    await updated()
+    await reread()
+    server.failure = undefined
+
+    if (press_ === '"Reload"') reload()
+    else fireEvent.click(screen.getByRole('button', retryName))
+    await pending.release()
+    await tick()
+
+    expect(screen.queryByText('Старый комментарий')).toBeNull()
+    expect(value('Мой день')).toBe('Я читал')
+    await loading.release()
+  },
+)
+
+test('[web-live-lesson/R6-S22] no re-read without a loaded lesson', async () => {
+  vi.useFakeTimers()
+  backend({ [LESSON]: inTurn(failing, firstLesson) })
+  open()
+  await tick()
+  expect(screen.getByText(en.studentLesson.loadFailed)).not.toBeNull()
+
+  await focusWindow()
+  await updated()
+  await tick(5_000)
+  expect(reads()).toBe(1)
+
+  // With the lesson there, the same events send one.
+  fireEvent.click(screen.getByRole('button', retryName))
+  await tick()
+  await focusWindow()
+  await reread()
+  expect(reads()).toBe(3)
+})
+
+const focusCases: [
+  string,
+  Record<string, unknown>[] | 'failed',
+  () => HTMLElement,
+  Record<string, unknown>[],
+][] = [
+  ['"Answer again" whose answer is gone', [{}], () => restartButton()!, []],
+  [
+    '"Send" of an item set "correct"',
+    [{}],
+    () =>
+      within(item('Мой день')).getByRole('button', {
+        name: en.studentLesson.send,
+      }),
+    [{ result: 'correct', checkedAt: '2026-03-02T09:06:00Z' }],
+  ],
+  [
+    '"Send" of an item locked by sent homework',
+    [{}],
+    () =>
+      within(item('Мой день')).getByRole('button', {
+        name: en.studentLesson.send,
+      }),
+    [{ locked: true }],
+  ],
+  [
+    '"Try again" of the failed answers read',
+    'failed',
+    () => screen.getByRole('button', retryName),
+    [{}],
+  ],
+  [
+    'a field locked by sent homework',
+    [{}],
+    () => field('Мой день'),
+    [{ locked: true }],
+  ],
+]
+
+test.each(focusCases)(
+  '[web-live-lesson/R6-S24] focus on %s goes to the h1',
+  async (_, before, control, after) => {
+    const server = answersServer()
+    if (before === 'failed') server.failure = failing
+    else server.entries = before.map((each) => stored(each))
+    await settled({ [ANSWERS]: server.route })
+    const focused = control()
+    focused.focus()
+    expect(document.activeElement).toBe(focused)
+    const focus = vi.spyOn(h1(), 'focus')
+
+    server.failure = undefined
+    server.entries = after.map((each) => stored(each))
+    await updated()
+    await reread()
+
+    expect(document.activeElement).toBe(h1())
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true })
+  },
+)
+
+test('[web-live-lesson/R6-S24] focus on a field that stays enabled is not moved', async () => {
+  const server = answersServer(stored())
+  await settled({ [ANSWERS]: server.route })
+  const focused = field('Мой вечер')
+  focused.focus()
+
+  server.entries = []
+  await updated()
+  await reread()
+
+  expect(restartButton()).toBeNull()
+  expect(document.activeElement).toBe(focused)
+})
+
+test('[web-live-lesson/R6-S2] the answers are read again after a restored connection', async () => {
+  await settled()
+  type('Мой вечер', 'Вечером я')
+  const typed = field('Мой вечер')
+  typed.focus()
+  await lose()
+  expect(reads()).toBe(2)
+
+  await stateAgain()
+  await reread()
+
+  expect(reads()).toBe(3)
+  expect(calls(LESSON)).toHaveLength(1)
+  expect(field('Мой вечер')).toBe(typed)
+  expect(value('Мой вечер')).toBe('Вечером я')
+  expect(document.activeElement).toBe(typed)
 })
