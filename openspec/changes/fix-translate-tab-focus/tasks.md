@@ -27,7 +27,7 @@ Frontend-only: no backend, no "Failing tests" section and no tests gate (`opensp
 
 ## 2. Verification
 
-- [ ] 2.1 Run `scripts/full-build` once, in the background, before the code gate request. Verify: it is green, the scenario coverage check included.
+- [x] 2.1 Run `scripts/full-build` once, in the background, before the code gate request. Verify: it is green, the scenario coverage check included.
 
 ## Workflow follow-up
 
