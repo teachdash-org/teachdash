@@ -39,6 +39,7 @@ For teachers only, `/teacher/live/<sessionId>` SHALL show the lesson's title, th
 - **WHEN** the first `state` carries the `sessionId` `s2`
 - **THEN** the page reads the session again and applies none of that state's marks
 - **AND** a failed second read changes nothing shown
+- **AND** a second read answered 404 shows not found, closes an open end confirmation and puts focus on the `h1` when it removed the focused element
 
 #### Scenario: web-live-lesson/R2-S6 No participants
 - **GIVEN** a session with no participants

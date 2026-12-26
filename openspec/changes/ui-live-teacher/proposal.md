@@ -61,6 +61,8 @@ Earlier split decision, tentative until the research and confirmed by S1: the is
 ### During the implementation
 
 - R2-S1 wording: `lang="ru"` belongs to the shown item. The part heading has no `lang`, as on the preview page, whose render the live page shares. The code follows the preview; only the sentence of the scenario is made exact.
+- R2-S5 gains a line: a second read answered 404 closes an open end confirmation and puts focus on the `h1` when it removed the focused element (code review F2; R3 already asks for the focus).
+- "Students do not see what you enter here." is shown only when the lesson has parts: with the lesson loading, failed, not found or empty there is nothing to enter (visual review F2).
 - When focus is already on `<body>` and the lesson ends elsewhere, focus goes to the `h1` too: the page cannot tell it from a removed element, and nothing of the teacher is lost.
 
 ### Research angles

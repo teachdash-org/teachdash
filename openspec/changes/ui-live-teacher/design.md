@@ -23,12 +23,12 @@ See proposal.md. Paths are relative to `frontend/src/`.
 | Piece | What it does |
 |---|---|
 | `pages/LiveTeacherPage.tsx` | Route page, keyed by `sessionId`. Session read and its states, the stream, marks, the end dialog, focus. One `HomeworkLayout` tree for every state. |
-| `ui/LiveParticipants.tsx` | The panel: a `<section tabIndex={0}>` named by its `h2` (`courseStudents.title`), with one row per participant and its badge, or the empty text. It is the element that scrolls in the side panel, so the arrow keys scroll it. Beside the text (main width from 59rem) it reaches the window's edges, so there its focus ring is inset, as `TranslatePanel.module.css` does for a panel at the window's edge: `.panel:focus-visible { outline-offset: calc(-1 * var(--border-width-strong)); }` inside `@container main (min-width: 59rem)` in its CSS module. Under the text it keeps the usual ring, which stays off the names. |
-| `ui/LiveHead.tsx` | The head of the page under the `h1`, as `HomeworkHead` is for the homework page: the notices, the "Started" and "Connected" lines (gap `--space-adjacent`), the End button `--space-block` below them, and `--space-section` under all of it, so the button never touches the local-only line. A banner has `--space-block` under it; an empty status region takes no space. Existing tokens only. Rendered in every state. |
+| `ui/LiveParticipants.tsx` | The panel: a `<section tabIndex={0}>` named by its `h2` (`courseStudents.title`), with one row per participant and its badge, or the empty text. Every row keeps the size of the widest badge ("Not connected") as a hidden, textless box under the mark, so no row changes its height when a mark arrives or changes. It is the element that scrolls in the side panel, so the arrow keys scroll it. Beside the text (main width from 59rem) it reaches the window's edges, so there its focus ring is inset, as `TranslatePanel.module.css` does for a panel at the window's edge: `.panel:focus-visible { outline-offset: calc(-1 * var(--border-width-strong)); }` inside `@container main (min-width: 59rem)` in its CSS module. Under the text it keeps the usual ring, which stays off the names. |
+| `ui/LiveHead.tsx` | The head of the page under the `h1`, as `HomeworkHead` is for the homework page: the notices, the "Started" and "Connected" lines (gap `--space-adjacent`), the End button `--space-block` below them, and `--space-section` under all of it, so the button never touches the local-only line. A banner has `--space-block` under it; an empty status region takes no space. Existing tokens only. Rendered in every state. While running and before the first `state`, the "Connected" line's height is kept by an empty box hidden from screen readers. The lines use tabular figures. |
 | `pages/LessonParts.tsx` | `renderPart` moved out of the preview: `{parts, lang, headingRef, onRetryPart}`. Each part keeps its loading, failed and empty text; hidden items are filtered here. In `pages/` because it sets no class (pages set none). |
 | `api/liveSessions.ts` | Only what this PR uses: `getLiveSession(id, signal?)` with a shape check, and `endLiveSession(id)` (204, no `.json()`). |
 | `pages/useLessonPreview.ts` | Accepts a null course id and then loads nothing, so the page can call it before and without a session. |
-| `ui/StateList.tsx` | An opt-out of its own bounded scroll box and tab stop, used only by `LiveParticipants`; `AllStudentsDialog` is unchanged. |
+| `ui/StateList.tsx` | An opt-out of its own bounded scroll box and tab stop, used only by `LiveParticipants`; `AllStudentsDialog` is unchanged. Rows of such a list end flush with their dividers and have no `content-visibility`, whose paint containment lets a row paint over the holder's inset focus ring. |
 | `pages/CloseAllLessonsDialog.tsx` | `ConfirmCloseDialog` passes an optional `fallbackFocus` to `Dialog`. |
 | `App.tsx` | Static `<Route path="/teacher/live/:sessionId">` inside `AppFrame`, `RequireRole role="TEACHER"`. |
 
@@ -43,10 +43,10 @@ See proposal.md. Paths are relative to `frontend/src/`.
 
 ### Ending
 
-- The dialog is rendered only while open and not `ended`, so an end from elsewhere removes it, and a late answer of its request is dropped by `useSubmit`.
+- The dialog is rendered only while open and the session is running, so an end from elsewhere (or a second read answered 404) removes it, and a late answer of its request is dropped by `useSubmit`.
 - `onConfirm` sends the `POST`; 204 and `ApiError` 404 set `endedByPage`; anything else rejects, which is the dialog's error banner.
 - Focus: a layout effect on the change to `ended`. After an own end, or when the focused element was removed (focus is then on `<body>`), it focuses the `h1`; else it does nothing. The dialog gets the `h1` as `fallbackFocus`.
-- A session retry that answers 404 (or with `endedAt`) removes "Try again": focus goes to the `h1`, unless the person moved it.
+- A session retry that answers 404 (or with `endedAt`) removes "Try again": focus goes to the `h1`, unless the person moved it. The same for a second read (foreign `sessionId`) that answers 404 and removes the focused element.
 
 ### Regions
 
@@ -138,10 +138,10 @@ Specs that need MODIFIED deltas then: the head (`web-content-items` R21, `web-ho
 | Loading | `h1` "Live lesson" | "Loading…" | none |
 | Session read failed | `h1` "Live lesson" | `ErrorWithRetry` (secondary) | none |
 | Not found | `h1` "Live lesson" | danger banner, "Go to courses" | none |
-| Running, no `state` yet | title, started, button | local-only line, parts | names, no marks |
+| Running, no `state` yet | title, started, an empty line kept for the count, button | local-only line (with parts only), parts | names, no marks, the marks' room kept |
 | Running | plus "Connected: n of m" | same | names with badges |
 | No participants | "Connected: 0 of 0" | same | `live.noStudents` |
-| Lesson loading / failed / not found / no parts | `h1` "Live lesson" until the title is known | "Loading…" / the preview's error with retry / `parts.lessonNotFound` / `studentLesson.empty` | as above |
+| Lesson loading / failed / not found / no parts | `h1` "Live lesson" until the title is known | "Loading…" / the preview's error with retry / `parts.lessonNotFound` / `studentLesson.empty`; no local-only line in any of the four | as above |
 | Part loading / failed | unchanged | the part's own text, as in the preview | unchanged |
 | Lost | neutral banner under the `h1` | unchanged, nothing disabled | last marks |
 | Restored | banner gone, hidden announcement | unchanged | the new `state`'s |
@@ -193,7 +193,8 @@ Reused: `HomeworkLayout`, `BackLink`, `TitleBar`, `FrameBanner`, `StatusMessage`
 Side panel at 1280: 24rem (`--side-panel-now`); lesson column `--reading-width`.
 
 - **Running, 1280:** primary is the lesson title (`--text-title` h1) and the lesson; secondary the participants panel (h2 "Students", rows of name and badge); tertiary "Back: <lesson>" and the muted "Started:" and "Connected: n of m" lines.
-- **Running, 360:** title bar (back, course as parent line, lesson), the same head stacked, the lesson, then the participants section with a divider. The End button is visible in the head, no menu. Names wrap (`overflow-wrap: anywhere`), the badge does not shrink; where a name and its badge do not fit on one line, the badge goes under the name, at the end side.
+- **Running, 360:** title bar (back, course as parent line, lesson), the same head stacked, the lesson, then the participants section with a divider. The End button is visible in the head, no menu. Names wrap (`overflow-wrap: anywhere`), the badge does not shrink; where a name and the widest badge do not fit on one line, the badge goes under the name, at the end side. Badges end flush with the row dividers.
+- **Steady layout:** before the first `state` the count line and every row already have their height, so nothing moves when it arrives. The local-only line stands only above a lesson with parts.
 - **Panel focus:** beside the text, the ring of the focused participants section is inset (`outline-offset: calc(-1 * var(--border-width-strong))`), so no side of it is cut; under the text it is the usual ring, so it does not lie on the names.
 - **Loading:** h1 "Live lesson" (or the lesson title once known), "Loading…". The lesson loads on its own with its own "Loading…".
 - **Errors:** session read: `ErrorWithRetry`; a part: the preview's own.
@@ -260,6 +261,7 @@ A transient state is made by holding or failing its request or by stubbing the s
 11. Crop: the confirmation busy ("Ending…").
 12. Crop: the confirmation with an error.
 13. Crop: the panel with a long Cyrillic name wrapping.
+14. Crop: the focused panel with 30 names, scrolled part way.
 
 ## Tests
 
