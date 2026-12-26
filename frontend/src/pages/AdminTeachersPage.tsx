@@ -23,6 +23,7 @@ import {
   teacherStatus,
   type Teacher,
   type TeacherStatus,
+  type TeacherStudent,
 } from '../api/adminTeachers'
 import { ApiError, isForbidden, errorMessage } from '../api/client'
 import { timeZoneOptions, defaultTimeZone } from '../timeZones'
@@ -92,6 +93,8 @@ type ShownLink = {
   // The notice's "Wrong address?" takes focus on appearing: the dialog that corrected the
   // address held the focus.
   focusCorrect?: boolean
+  // A found student's box: it stands in the lookup section, not in a row or above the list.
+  student?: boolean
 } & ({ kind: 'link'; link: string } | { kind: 'mailed'; mailedTo: string })
 
 // A box as placed: `box` counts the boxes, so a new one remounts its notice (a resend and a move
@@ -530,6 +533,7 @@ export function AdminTeachersPage() {
   const reloadSince = useRef(0)
   const [linkCopy, setLinkCopy] = useState<CopyStatus>('idle')
   const addTeacher = useRef<HTMLButtonElement>(null)
+  const studentEmail = useRef<HTMLInputElement>(null)
   const cancelDeactivate = useRef<HTMLButtonElement>(null)
   // Where the deactivate dialog's focus goes when its opener is gone: Add teacher, but only
   // while her row is not in the view. With her row in the view the opener was swapped for
@@ -1334,13 +1338,33 @@ export function AdminTeachersPage() {
     }
   }
 
+  function showStudentLink(
+    student: TeacherStudent,
+    answer: LinkAnswer,
+    issuer: HTMLButtonElement,
+  ) {
+    const base = {
+      id: student.id,
+      name: student.name,
+      issuer,
+      student: true,
+    }
+    showLink(
+      'link' in answer
+        ? { ...base, kind: 'link', link: answer.link }
+        : { ...base, kind: 'mailed', mailedTo: answer.mailedTo },
+    )
+  }
+
   function closeLink(issuer?: HTMLButtonElement) {
+    // A student's box closes to its own section, never to Add teacher.
+    const fallback = shownRef.current?.student ? studentEmail : addTeacher
     place(undefined)
     dropFailure()
     if (issuer?.isConnected && !issuer.disabled) {
       issuer.focus()
     } else {
-      addTeacher.current?.focus()
+      fallback.current?.focus()
     }
   }
 
@@ -1488,8 +1512,17 @@ export function AdminTeachersPage() {
       />
       <PageContent>
         <FrameBanner />
-        <StudentLookup />
-        {!linkRowShown ? linkBox : null}
+        <StudentLookup
+          emailRef={studentEmail}
+          linkBox={shownLink?.student ? linkBox : null}
+          onLink={showStudentLink}
+          onNewLookup={() => {
+            if (shownRef.current?.student) {
+              place(undefined)
+            }
+          }}
+        />
+        {!linkRowShown && !shownLink?.student ? linkBox : null}
         {actionError ? (
           <StatusMessage tone="danger">{actionError.text}</StatusMessage>
         ) : null}
@@ -1603,10 +1636,17 @@ export function AdminTeachersPage() {
               key={shownLink.box}
               email={shownLink.mailedTo}
               onClose={() => closeLink(shownLink.issuer)}
-              onSendAgain={shownLink.id ? () => resend(shownLink) : undefined}
+              onSendAgain={
+                !shownLink.id
+                  ? undefined
+                  : shownLink.student
+                    ? // Not built yet: a student's resend has its own request (task 3.2).
+                      () => Promise.resolve(undefined)
+                    : () => resend(shownLink)
+              }
               sendDisabled={shownLink.id in busyActions}
               actions={
-                shownLink.id ? (
+                shownLink.id && !shownLink.student ? (
                   <Button
                     ref={correctButton}
                     variant="secondary"

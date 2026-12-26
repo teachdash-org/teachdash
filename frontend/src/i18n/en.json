@@ -658,7 +658,12 @@
     "searching": "Finding…",
     "none": "No student with this email.",
     "found": "Student found: {{name}}",
-    "status": "Status"
+    "status": "Status",
+    "teacher": "Teacher",
+    "noTeacher": "No teacher",
+    "teacherFailed": "The teacher could not be loaded.",
+    "send": "Send password link",
+    "sending": "Creating password link…"
   },
   "profile": {
     "title": "Your profile",

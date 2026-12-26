@@ -32,6 +32,7 @@ const BUSY_KEYS = [
   'live.start.opening',
   'imports.region.getting',
   'studentLookup.searching',
+  'studentLookup.sending',
 ]
 
 const enLeaves = new Map(leaves(en))

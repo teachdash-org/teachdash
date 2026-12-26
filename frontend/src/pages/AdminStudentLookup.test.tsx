@@ -7,8 +7,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react'
-import { useLayoutEffect } from 'react'
-import { BrowserRouter, useNavigate, type NavigateFunction } from 'react-router'
+import { BrowserRouter } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { App } from '../App'
 import i18n from '../i18n'
@@ -74,7 +73,11 @@ const ivan = {
 
 type Handler = (init?: RequestInit) => Response | Promise<Response>
 
-// The admin, the languages, a teacher list of one, the lookup from `lookup` and any other
+const teacherOfIvan = `GET admin/students/${ivan.id}/teachers`
+const sendOfIvan = `POST admin/users/${ivan.id}/reset-link`
+
+// The admin, the languages, a teacher list of one, Anna as Ivan's teacher, the lookup from
+// `lookup` and any other
 // request from `routes`, keyed as "METHOD path".
 function backend(
   lookup: Handler = () => json(ivan),
@@ -91,6 +94,9 @@ function backend(
     }
     if (key === 'GET admin/teachers') {
       return Promise.resolve(json({ items: [anna], total: 1 }))
+    }
+    if (key === teacherOfIvan) {
+      return Promise.resolve(json([anna]))
     }
     if (key === 'POST admin/students/lookup') {
       return Promise.resolve(lookup(init))
@@ -115,22 +121,11 @@ function requests(part: string) {
 
 const lookups = () => requests('/api/admin/students/lookup')
 
-let navigateTo: NavigateFunction
-
-function Navigator() {
-  const navigate = useNavigate()
-  useLayoutEffect(() => {
-    navigateTo = navigate
-  })
-  return null
-}
-
 function open(path = '/admin') {
   window.history.pushState(null, '', path)
   return render(
     <BrowserRouter>
       <App />
-      <Navigator />
     </BrowserRouter>,
   )
 }
@@ -258,7 +253,9 @@ test('[web-admin-teachers/R9-S2] A found student is shown', async () => {
         bundle.studentLookup.status,
         bundle.students.columns.timeZone,
         bundle.students.columns.nativeLanguage,
+        bundle.studentLookup.teacher,
       ])
+      await waitFor(() => expect(details(bundle)[4][1]).toBe(anna.name))
       expect(shown[0][1]).toBe(ivan.email)
       expect(shown[1][1]).toBe(bundle.adminTeachers.status.ACTIVE)
       expect(shown[2][1]).toContain('Europe/Moscow')
@@ -300,7 +297,7 @@ test('[web-admin-teachers/R9-S3] A native language that is absent or has no name
       ])
     } else {
       expect(labels).not.toContain(en.students.columns.nativeLanguage)
-      expect(labels).toHaveLength(3)
+      expect(labels).toHaveLength(4)
       expect(details().every(([, value]) => value !== '')).toBe(true)
     }
   }
@@ -326,7 +323,9 @@ test("[web-admin-teachers/R9-S4] A deactivated student's status", async () => {
     en.studentLookup.status,
     en.students.columns.timeZone,
     en.students.columns.nativeLanguage,
+    en.studentLookup.teacher,
   ])
+  await waitFor(() => expect(details()[4][1]).toBe(anna.name))
 })
 
 test('[web-admin-teachers/R9-S5] A blank email sends nothing', async () => {
@@ -493,7 +492,7 @@ test('[web-admin-teachers/R9-S9] The session ended', async () => {
   expect(screen.queryByText(ivan.name)).toBeNull()
 })
 
-// The teacher row and the link box of this scenario come with their slices.
+// The link box of this scenario comes with its slice.
 test('[web-admin-teachers/R9-S10] While a lookup runs', async () => {
   for (const before of ['result', 'banner']) {
     // given
@@ -508,8 +507,10 @@ test('[web-admin-teachers/R9-S10] While a lookup runs', async () => {
     })
     open()
     await lookUp()
-    if (before === 'result') await result()
-    else await screen.findByRole('alert')
+    if (before === 'result') {
+      await result()
+      await within(section()).findByRole('link', { name: anna.name })
+    } else await screen.findByRole('alert')
     const field = await emailField()
     await waitFor(() => expect(findButton().disabled).toBe(false))
     fireEvent.change(field, { target: { value: 'olga@example.com' } })
@@ -522,6 +523,9 @@ test('[web-admin-teachers/R9-S10] While a lookup runs', async () => {
 
     // then
     noResult()
+    expect(
+      within(section()).queryByRole('link', { name: anna.name }),
+    ).toBeNull()
     expect(screen.queryByRole('alert')).toBeNull()
     expect(lookups()).toHaveLength(2)
     expect(button.disabled).toBe(true)
@@ -590,8 +594,6 @@ test('[web-admin-teachers/R9-S11] Focus after a lookup', async () => {
   }
 })
 
-// Following the teacher's name comes with the Teacher row; here the page is left by its
-// address.
 test('[web-admin-teachers/R9-S12] The address stays on the page only', async () => {
   // given
   const pushed = vi.spyOn(window.history, 'pushState')
@@ -615,7 +617,12 @@ test('[web-admin-teachers/R9-S12] The address stays on the page only', async () 
   nothingStored()
 
   // when
-  await act(async () => void (await navigateTo(`/admin/teachers/${anna.id}`)))
+  fireEvent.click(
+    await within(section()).findByRole('link', { name: anna.name }),
+  )
+  await waitFor(() =>
+    expect(window.location.pathname).toBe(`/admin/teachers/${anna.id}`),
+  )
   nothingStored()
   act(() => window.history.back())
 
@@ -702,4 +709,610 @@ test('[web-admin-teachers/R9-S13] The lookup leaves the list alone', async () =>
     })
     expect(section().contains(link)).toBe(false)
   }
+})
+
+const teacherRequests = () =>
+  requests('/teachers').filter((call: unknown[]) =>
+    String(call[0]).includes('/students/'),
+  )
+const sends = () => requests('/reset-link')
+
+const LINK = 'https://x.test/set#token=s'
+const linkAnswer = () => json({ link: LINK }, 201)
+const mailedAnswer = () => json({ mailedTo: ivan.email }, 202)
+
+// The value of the Teacher row.
+function teacherRow(bundle: typeof en = en) {
+  const term = within(section(bundle)).getByText(bundle.studentLookup.teacher, {
+    selector: 'dt',
+  })
+  return within(term.nextElementSibling as HTMLElement)
+}
+
+function sendButton(bundle: typeof en = en) {
+  return screen.getByRole<HTMLButtonElement>('button', {
+    name: bundle.studentLookup.send,
+  })
+}
+
+function close(bundle: typeof en = en) {
+  return screen.getByRole('button', { name: bundle.issuedLink.close })
+}
+
+async function answer(held: ReturnType<typeof deferred>, response: Response) {
+  await act(async () => {
+    held.resolve(response)
+    await held.promise
+  })
+}
+
+test('[web-admin-teachers/R10-S1] The teacher is named and linked', async () => {
+  // given a list searched and paged
+  const held = deferred()
+  let teachers = { items: [anna], total: 21 }
+  backend(undefined, {
+    [teacherOfIvan]: () => held.promise,
+    'GET admin/teachers': () => json(teachers),
+    // not empty: an empty list makes the teacher page look the teacher up for its flag
+    'GET admin/teachers/10/students': () => json([ivan]),
+  })
+  open('/admin?q=an&page=2')
+  await lookUp()
+  await result()
+
+  // then the rest is shown and usable while the row loads
+  expect(teacherRow().getByText(en.ui.loading)).toBeTruthy()
+  expect(details()).toHaveLength(5)
+  expect(sendButton().disabled).toBe(false)
+  expect(teacherRequests()).toHaveLength(1)
+  expect(String(teacherRequests()[0][0])).toBe(
+    `/api/admin/students/${ivan.id}/teachers`,
+  )
+
+  // when
+  await answer(held, json([anna]))
+
+  // then
+  const link = teacherRow().getByRole('link', { name: anna.name })
+  expect(link.getAttribute('href')).toBe(`/admin/teachers/${anna.id}`)
+  const listed = requests('/api/admin/teachers?').length
+  // a lookup of the teacher, if one were sent, ends at once
+  teachers = { items: [], total: 0 }
+  fireEvent.click(link)
+  expect(
+    await screen.findByRole('heading', { level: 1, name: anna.name }),
+  ).toBeTruthy()
+  expect(requests('/api/admin/teachers?')).toHaveLength(listed)
+  expect(window.history.state.usr).toEqual({
+    title: anna.name,
+    from: '?q=an&page=2',
+  })
+})
+
+test('[web-admin-teachers/R10-S2] The student has no teacher', async () => {
+  for (const [language, bundle] of [
+    ['en', en],
+    ['ru', ru],
+  ] as const) {
+    // given
+    cleanup()
+    await i18n.changeLanguage(language)
+    backend(undefined, { [teacherOfIvan]: () => json([]) })
+    open()
+
+    // when
+    await lookUp(ivan.email, bundle)
+    await result()
+
+    // then
+    await waitFor(() =>
+      expect(details(bundle)[4][1]).toBe(bundle.studentLookup.noTeacher),
+    )
+    expect(teacherRow(bundle).queryByRole('link')).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+  }
+})
+
+test('[web-admin-teachers/R10-S3] The teacher request fails', async () => {
+  const failures: Handler[] = [
+    () => problem(500, 'INTERNAL_ERROR'),
+    () => problem(404, 'NOT_FOUND'),
+    () => Promise.reject(new TypeError('offline')),
+    () => json({ items: [] }),
+    () => json([{ id: '10' }]),
+  ]
+  for (const failing of failures) {
+    // given
+    cleanup()
+    fetchMock.mockReset()
+    backend(undefined, {
+      [teacherOfIvan]: failing,
+      [sendOfIvan]: linkAnswer,
+    })
+    open()
+
+    // when
+    await lookUp()
+    await result()
+
+    // then
+    const alert = await teacherRow().findByRole('alert')
+    expect(alert.textContent).toBe(en.studentLookup.teacherFailed)
+    const retry = teacherRow().getByRole('button', { name: en.ui.tryAgain })
+    expect(retry.classList.contains(buttonStyles.secondary)).toBe(true)
+    expect(screen.queryByText(en.studentLookup.noTeacher)).toBeNull()
+    expect(details()).toHaveLength(5)
+    fireEvent.click(sendButton())
+    expect(await screen.findByDisplayValue(LINK)).toBeTruthy()
+  }
+})
+
+// Where focus goes after a successful retry comes with its slice.
+test('[web-admin-teachers/R10-S4] Try again repeats only the teacher request', async () => {
+  for (const teachers of [[anna], []]) {
+    // given
+    cleanup()
+    fetchMock.mockReset()
+    const held = deferred()
+    let count = 0
+    backend(undefined, {
+      [teacherOfIvan]: () =>
+        ++count === 1 ? problem(500, 'INTERNAL_ERROR') : held.promise,
+    })
+    open()
+    await lookUp()
+    const retry = await screen.findByRole<HTMLButtonElement>('button', {
+      name: en.ui.tryAgain,
+    })
+
+    // when
+    retry.focus()
+    fireEvent.click(retry)
+    fireEvent.click(retry)
+
+    // then
+    expect(teacherRequests()).toHaveLength(2)
+    expect(lookups()).toHaveLength(1)
+    expect(retry.getAttribute('aria-disabled')).toBe('true')
+    expect(retry.disabled).toBe(false)
+    expect(retry.textContent).toBe(en.ui.tryAgain)
+    expect(document.activeElement).toBe(retry)
+    await answer(held, json(teachers))
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(details()[4][1]).toBe(
+      teachers.length ? anna.name : en.studentLookup.noTeacher,
+    )
+  }
+})
+
+test('[web-admin-teachers/R10-S5] A failed retry', async () => {
+  for (const moved of [false, true]) {
+    // given
+    cleanup()
+    const held = deferred()
+    let count = 0
+    backend(undefined, {
+      [teacherOfIvan]: () =>
+        ++count === 1 ? problem(500, 'INTERNAL_ERROR') : held.promise,
+    })
+    open()
+    await lookUp()
+    const retry = await screen.findByRole('button', { name: en.ui.tryAgain })
+    const search = screen.getByLabelText(en.adminTeachers.search.label)
+
+    // when
+    retry.focus()
+    fireEvent.click(retry)
+    if (moved) search.focus()
+    await answer(held, problem(500, 'INTERNAL_ERROR'))
+
+    // then
+    expect(teacherRow().getByRole('alert').textContent).toBe(
+      en.studentLookup.teacherFailed,
+    )
+    expect(retry.isConnected).toBe(true)
+    expect(retry.hasAttribute('aria-disabled')).toBe(false)
+    expect(document.activeElement).toBe(moved ? search : retry)
+  }
+})
+
+test('[web-admin-teachers/R10-S6] A late teacher answer of an older lookup', async () => {
+  const olga = { ...ivan, id: '21', name: 'Olga Ivanova' }
+  for (const late of [
+    () => json([anna]),
+    () => problem(500, 'INTERNAL_ERROR'),
+  ]) {
+    // given
+    cleanup()
+    const held = deferred()
+    let found = ivan
+    backend(() => json(found), {
+      [teacherOfIvan]: () => held.promise,
+      [`GET admin/students/${olga.id}/teachers`]: () => json([]),
+    })
+    open()
+    await lookUp()
+    await result()
+
+    // when
+    found = olga
+    await lookUp('olga@example.com')
+    await result(olga.name)
+    await waitFor(() =>
+      expect(details()[4][1]).toBe(en.studentLookup.noTeacher),
+    )
+    await answer(held, late())
+
+    // then
+    expect(details()[4][1]).toBe(en.studentLookup.noTeacher)
+    expect(screen.queryByRole('alert')).toBeNull()
+  }
+})
+
+test('[web-admin-teachers/R11-S1] The button is for an active student', async () => {
+  for (const [language, bundle] of [
+    ['en', en],
+    ['ru', ru],
+  ] as const) {
+    for (const active of [true, false]) {
+      // given
+      cleanup()
+      await i18n.changeLanguage(language)
+      backend(() => json({ ...ivan, active }))
+      open()
+
+      // when
+      await lookUp(ivan.email, bundle)
+      await result()
+      await screen.findByRole('table')
+
+      // then
+      const button = screen.queryByRole('button', {
+        name: bundle.studentLookup.send,
+      })
+      if (!active) {
+        expect(button).toBeNull()
+        continue
+      }
+      expect(button!.classList.contains(buttonStyles.secondary)).toBe(true)
+      expect(section(bundle).contains(button)).toBe(true)
+      const primary = screen
+        .getAllByRole('button')
+        .filter((item) => item.classList.contains(buttonStyles.primary))
+      expect(primary.map((item) => item.textContent)).toEqual([
+        bundle.adminTeachers.add,
+      ])
+    }
+  }
+})
+
+test('[web-admin-teachers/R11-S2] A link answer shows the issued-link box', async () => {
+  for (const run of ['plain', 'moved', 'row error', 'no link']) {
+    // given
+    cleanup()
+    fetchMock.mockReset()
+    const held = deferred()
+    backend(undefined, {
+      [sendOfIvan]: () => held.promise,
+      'POST admin/users/10/reset-link': () => problem(500, 'INTERNAL_ERROR'),
+      'POST admin/teachers': () => json({ id: '99' }, 201),
+    })
+    open()
+    await screen.findByRole('table')
+    const above: HTMLElement[] = []
+    if (run === 'row error') {
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: en.adminTeachers.actions.resetLink,
+        }),
+      )
+      above.push(await screen.findByRole('alert'))
+      await waitFor(() =>
+        expect(screen.getByRole('table').closest('[aria-busy]')).toBeNull(),
+      )
+    }
+    if (run === 'no link') {
+      fireEvent.click(
+        screen.getByRole('button', { name: en.adminTeachers.add }),
+      )
+      const dialog = within(await screen.findByRole('dialog'))
+      fireEvent.change(dialog.getByLabelText(en.adminTeachers.create.name), {
+        target: { value: 'Zoe Young' },
+      })
+      fireEvent.change(dialog.getByLabelText(en.adminTeachers.create.email), {
+        target: { value: 'zoe@example.com' },
+      })
+      await dialog.findByRole('option', { name: 'English' })
+      fireEvent.change(
+        dialog.getByLabelText(en.adminTeachers.create.nativeLanguage),
+        { target: { value: 'en' } },
+      )
+      fireEvent.click(
+        dialog.getByRole('button', { name: en.adminTeachers.create.submit }),
+      )
+      above.push(await screen.findByRole('alert'))
+    }
+    await lookUp()
+    await result()
+    await within(section()).findByRole('link', { name: anna.name })
+    const listed = requests('/api/admin/teachers?').length
+    const sent = sends().length
+    const button = sendButton()
+    const search = screen.getByLabelText(en.adminTeachers.search.label)
+
+    // when
+    button.focus()
+    fireEvent.click(button)
+    // jsdom keeps the focus of a disabled button: take it off through another control
+    search.focus()
+    if (run !== 'moved') search.blur()
+    await answer(held, linkAnswer())
+
+    // then
+    expect(sends()).toHaveLength(sent + 1)
+    expect(String(sends()[sent][0])).toBe(
+      `/api/admin/users/${ivan.id}/reset-link`,
+    )
+    const field = screen.getByDisplayValue(LINK)
+    expect(section().contains(field)).toBe(true)
+    expect(screen.getAllByDisplayValue(LINK)).toHaveLength(1)
+    expect(
+      screen.getByLabelText(en.issuedLink.label.replace('{{name}}', ivan.name)),
+    ).toBe(field)
+    expect(screen.getByText(en.issuedLink.note)).toBeTruthy()
+    expect(
+      screen.getByRole('button', { name: en.issuedLink.copy }),
+    ).toBeTruthy()
+    await waitForFocus(run === 'moved' ? search : button)
+    for (const alert of above) expect(alert.isConnected).toBe(true)
+
+    // and "Close"
+    fireEvent.click(close())
+    expect(screen.queryByDisplayValue(LINK)).toBeNull()
+    expect(document.activeElement).toBe(button)
+    expect(requests('/api/admin/teachers?')).toHaveLength(listed)
+    if (run === 'row error') expect(above[0].isConnected).toBe(false)
+    if (run === 'no link') expect(above[0].isConnected).toBe(true)
+  }
+})
+
+test('[web-admin-teachers/R11-S3] A mailed answer shows the notice without "Wrong address?"', async () => {
+  for (const [language, bundle] of [
+    ['en', en],
+    ['ru', ru],
+  ] as const) {
+    // given
+    cleanup()
+    await i18n.changeLanguage(language)
+    const held = deferred()
+    backend(undefined, { [sendOfIvan]: () => held.promise })
+    open()
+    await lookUp(ivan.email, bundle)
+    await result()
+    const button = sendButton(bundle)
+    const search = screen.getByLabelText(bundle.adminTeachers.search.label)
+
+    // when
+    button.focus()
+    fireEvent.click(button)
+    search.focus()
+    search.blur()
+    await answer(held, mailedAnswer())
+
+    // then
+    const text = bundle.mailedLink.text.replace('{{email}}', ivan.email)
+    const notice = within(
+      within(section(bundle))
+        .getByText(text, { normalizer: (value) => value })
+        .closest('section')!,
+    )
+    expect(
+      notice.getAllByRole('button').map((item) => item.textContent),
+    ).toEqual([
+      expect.stringContaining(bundle.mailedLink.sendAgain),
+      bundle.mailedLink.close,
+    ])
+    expect(screen.queryByText(bundle.emailCorrect.open)).toBeNull()
+    expect(screen.queryByText(bundle.issuedLink.copy)).toBeNull()
+    expect(notice.queryByRole('textbox')).toBeNull()
+    await waitForFocus(button)
+    const said = bundle.mailedLink.announce.replace('{{email}}', ivan.email)
+    const announced = () =>
+      screen
+        .queryAllByRole('status')
+        .filter((status) => status.textContent === said)
+    expect(announced()).toHaveLength(1)
+
+    // and "Close"
+    fireEvent.click(
+      notice.getByRole('button', { name: bundle.mailedLink.close }),
+    )
+    expect(screen.queryByText(text, { normalizer: (v) => v })).toBeNull()
+    expect(announced()).toHaveLength(0)
+    expect(document.activeElement).toBe(button)
+  }
+})
+
+test('[web-admin-teachers/R11-S4] While the link request runs', async () => {
+  for (const earlier of [false, true]) {
+    // given
+    cleanup()
+    fetchMock.mockReset()
+    const held = deferred()
+    let count = 0
+    backend(undefined, {
+      [sendOfIvan]: () =>
+        earlier && ++count === 1 ? linkAnswer() : held.promise,
+    })
+    open()
+    await lookUp()
+    await result()
+    const field = await emailField()
+    const button = sendButton()
+    if (earlier) {
+      fireEvent.click(button)
+      await screen.findByDisplayValue(LINK)
+      await waitFor(() => expect(button.disabled).toBe(false))
+    }
+    const sent = sends().length
+
+    // when
+    fireEvent.click(button)
+    fireEvent.click(button)
+    fireEvent.submit(field.closest('form')!)
+
+    // then
+    expect(sends()).toHaveLength(sent + 1)
+    expect(lookups()).toHaveLength(1)
+    expect(button.disabled).toBe(true)
+    expect(button.getAttribute('aria-busy')).toBe('true')
+    expect(screen.getByRole('button', { name: en.studentLookup.sending })).toBe(
+      button,
+    )
+    expect(button.querySelector('[aria-hidden="true"]')!.textContent).toBe(
+      en.studentLookup.send,
+    )
+    expect(button.querySelector('svg')).toBeNull()
+    expect(findButton().disabled).toBe(true)
+    if (earlier) {
+      fireEvent.click(close())
+      expect(screen.queryByDisplayValue(LINK)).toBeNull()
+      expect(document.activeElement).toBe(field)
+    }
+    await answer(held, linkAnswer())
+    expect(button.disabled).toBe(false)
+    expect(findButton().disabled).toBe(false)
+  }
+})
+
+test('[web-admin-teachers/R11-S5] One box for the whole page', async () => {
+  for (const kind of ['link', 'mailed']) {
+    // given a teacher's link or notice
+    cleanup()
+    const mine = kind === 'link' ? linkAnswer : mailedAnswer
+    backend(undefined, {
+      [sendOfIvan]: mine,
+      'POST admin/users/10/reset-link': () =>
+        kind === 'link'
+          ? json({ link: 'https://x.test/set#token=t' }, 201)
+          : json({ mailedTo: anna.email }, 202),
+    })
+    open()
+    await screen.findByRole('table')
+    // Text that only the teacher's or only the student's box holds.
+    const box = (id: 'anna' | 'ivan') =>
+      kind === 'link'
+        ? screen.queryByDisplayValue(
+            id === 'ivan' ? LINK : 'https://x.test/set#token=t',
+          )
+        : screen.queryByText(
+            en.mailedLink.text.replace(
+              '{{email}}',
+              id === 'ivan' ? ivan.email : anna.email,
+            ),
+          )
+    const rowButton = () =>
+      screen.getByRole<HTMLButtonElement>('button', {
+        name: en.adminTeachers.actions.resetLink,
+      })
+    fireEvent.click(rowButton())
+    await waitFor(() => expect(box('anna')).not.toBeNull())
+
+    // when, then the lookup keeps it
+    await lookUp()
+    await result()
+    expect(box('anna')).not.toBeNull()
+    expect(section().contains(box('anna'))).toBe(false)
+
+    // the student's closes it
+    fireEvent.click(sendButton())
+    await waitFor(() => expect(box('ivan')).not.toBeNull())
+    expect(box('anna')).toBeNull()
+    expect(section().contains(box('ivan'))).toBe(true)
+
+    // and the teacher's new one closes the student's
+    await waitFor(() => expect(rowButton().disabled).toBe(false))
+    fireEvent.click(rowButton())
+    await waitFor(() => expect(box('anna')).not.toBeNull())
+    expect(box('ivan')).toBeNull()
+    expect(section().contains(box('anna'))).toBe(false)
+    expect(section().querySelector('dl')).not.toBeNull()
+  }
+})
+
+test("[web-admin-teachers/R11-S6] What removes the student's box", async () => {
+  const olga = 'olga@example.com'
+  async function shownBox(lookup: () => Response = () => json(ivan)) {
+    cleanup()
+    fetchMock.mockReset()
+    let next = () => json(ivan)
+    backend(() => next(), {
+      [sendOfIvan]: linkAnswer,
+      'GET admin/teachers': () => json({ items: [anna], total: 21 }),
+      'POST admin/teachers/10/deactivate': () =>
+        new Response(null, { status: 204 }),
+    })
+    open()
+    await screen.findByRole('table')
+    await lookUp()
+    await result()
+    fireEvent.click(sendButton())
+    await screen.findByDisplayValue(LINK)
+    await waitFor(() => expect(findButton().disabled).toBe(false))
+    next = lookup
+  }
+  const gone = () => expect(screen.queryByDisplayValue(LINK)).toBeNull()
+
+  // a submit removes it at once, and it does not come back
+  for (const [email, lookup] of [
+    [olga, () => json(ivan)],
+    [olga, () => problem(404, 'NOT_FOUND')],
+    [olga, () => problem(500, 'INTERNAL_ERROR')],
+    ['', () => json(ivan)],
+  ] as const) {
+    await shownBox(lookup)
+    await lookUp(email)
+    gone()
+    await waitFor(() => expect(findButton().disabled).toBe(false))
+    gone()
+  }
+
+  // leaving the page and returning
+  await shownBox()
+  fireEvent.click(within(section()).getByRole('link', { name: anna.name }))
+  await waitFor(() => expect(window.location.pathname).not.toBe('/admin'))
+  act(() => window.history.back())
+  await emailField()
+  gone()
+
+  // the list's search, its pager and a deactivation keep it
+  await shownBox()
+  const kept = () =>
+    expect(section().contains(screen.getByDisplayValue(LINK))).toBe(true)
+  const search = screen.getByLabelText(en.adminTeachers.search.label)
+  fireEvent.change(search, { target: { value: 'an' } })
+  fireEvent.submit(search.closest('form')!)
+  await waitFor(() => expect(window.location.search).toBe('?q=an'))
+  kept()
+  fireEvent.click(
+    (
+      await screen.findAllByRole('button', {
+        name: en.adminTeachers.pager.next,
+      })
+    )[0],
+  )
+  await waitFor(() => expect(window.location.search).toBe('?q=an&page=2'))
+  kept()
+  fireEvent.click(
+    await screen.findByRole('button', {
+      name: en.adminTeachers.actions.deactivate,
+    }),
+  )
+  fireEvent.click(
+    within(screen.getByRole('dialog')).getByRole('button', {
+      name: en.adminTeachers.deactivate.confirm,
+    }),
+  )
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  kept()
 })
