@@ -41,7 +41,7 @@ class ChoiceItemTypeTest {
 	}
 
 	private static TestPayload payload(TestQuestion... questions) {
-		return new TestPayload(Arrays.asList(questions));
+		return new TestPayload(Arrays.asList(questions), null);
 	}
 
 	@Test
@@ -201,13 +201,13 @@ class ChoiceItemTypeTest {
 		// given payload records built directly with a null question, question text, options, option, option text and correct, a null questions list and a null payload
 		var good = option("A", true);
 		List<TestPayload> corrupt = Arrays.asList(
-				new TestPayload(Arrays.asList((TestQuestion) null)),
+				new TestPayload(Arrays.asList((TestQuestion) null), null),
 				payload(new TestQuestion(null, null, List.of(good, option("B", false)))),
 				payload(new TestQuestion("Secret question", null, null)),
 				payload(new TestQuestion("Secret question", null, Arrays.asList(good, null))),
 				payload(question("Secret question", good, new TestOption(null, false))),
 				payload(question("Secret question", good, new TestOption("Secret option", null))),
-				new TestPayload(null),
+				new TestPayload(null, null),
 				null);
 
 		// when studentView is called with each payload

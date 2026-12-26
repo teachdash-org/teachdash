@@ -121,8 +121,11 @@ class UncheckedTestAccessTest extends AnswerReviewApiTest {
 		verdictPaths.put("with A's student, lesson and item", verdictPath(b.course(), a.student(), a.lesson(), item));
 		verdictPaths.put("with A's lesson and item", verdictPath(b.course(), b.student(), a.lesson(), item));
 		verdictPaths.put("with A's item", verdictPath(b.course(), b.student(), b.lesson(), item));
+		// the rows are read after each refused PUT, as the DELETE that follows would restore a written verdict
+		Map<String, List<String>> answersAfterPut = new LinkedHashMap<>();
 		verdictPaths.forEach((name, path) -> {
 			foreign.put("verdict PUT " + name, teacherB.put(path, verdict));
+			answersAfterPut.put("foreign verdict PUT " + name, answerRows());
 			foreign.put("verdict DELETE " + name, teacherB.delete(path));
 		});
 		List<String> itemsAfter = itemSnapshot();
@@ -136,6 +139,7 @@ class UncheckedTestAccessTest extends AnswerReviewApiTest {
 			forbidden.put(who.getKey() + " add", add(client, a.course(), a.lesson(), a.part()));
 			forbidden.put(who.getKey() + " edit", edit(client, a.course(), a.lesson(), a.part(), item));
 			forbidden.put(who.getKey() + " verdict PUT", client.put(own, verdict));
+			answersAfterPut.put(who.getKey() + " verdict PUT", answerRows());
 			forbidden.put(who.getKey() + " verdict DELETE", client.delete(own));
 		}
 		forbidden.put("teacher A submits", submitTo(teacherA, a, item));
@@ -144,6 +148,7 @@ class UncheckedTestAccessTest extends AnswerReviewApiTest {
 		unauthenticated.put("add", add(visitor, a.course(), a.lesson(), a.part()));
 		unauthenticated.put("edit", edit(visitor, a.course(), a.lesson(), a.part(), item));
 		unauthenticated.put("verdict PUT", visitor.put(own, verdict));
+		answersAfterPut.put("the visitor's verdict PUT", answerRows());
 		unauthenticated.put("verdict DELETE", visitor.delete(own));
 		unauthenticated.put("submit", submitTo(visitor, a, item));
 		List<String> itemsAfterRoles = itemSnapshot();
@@ -168,6 +173,8 @@ class UncheckedTestAccessTest extends AnswerReviewApiTest {
 		unauthenticated.forEach((name, response) -> checks.add(refused(name, response, 401, "UNAUTHENTICATED")));
 		checks.add(() -> assertEquals(itemsBefore, itemsAfterRoles, "items after the refused roles"));
 		checks.add(() -> assertEquals(answersBefore, answersAfterRoles, "answers after the refused roles"));
+		answersAfterPut.forEach((name, rows) -> checks.add(
+				() -> assertEquals(answersBefore, rows, "answers after " + name)));
 		// and teacher A's own add, edit and verdict and Anna's submit succeed
 		checks.add(() -> assertEquals(201, ownAdd.statusCode(), "own add: " + ownAdd.asString()));
 		checks.add(() -> assertEquals(200, ownEdit.statusCode(), "own edit: " + ownEdit.asString()));
