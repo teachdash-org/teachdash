@@ -13,7 +13,7 @@ In `.github/workflows/ci.yml`, after `e2e`:
 - Steps, as in `e2e` and with the same pinned actions: checkout, `docker-mirror`, Node from `frontend/.nvmrc`, JDK 25, Gradle setup, restore of the Gradle cache (not saved), `bootJar`, stack, `npm ci`, the Playwright version, browser cache, system deps (timeout 8 minutes, same apt clean-up), browser (timeout 5 minutes), both for `chromium` only.
 - Stack: `docker compose -f compose.yaml -f infra/docker-compose.ci.yml -f infra/docker-compose.mail-smoke.yml up --build --wait`.
 - Browser cache key `playwright-${{ runner.os }}-<version>-mail-smoke`. The key ending in `desktop-chromium` belongs to a Chromium and WebKit set; a Chromium-only job that wrote it first would leave the `e2e` jobs with a cache without WebKit that is never saved again.
-- Test step `Run the mail smoke specs`: `npx --no-install playwright test --config playwright.smoke.config.ts` in `frontend/`.
+- Test step `Run the mail smoke specs`: `npx --no-install playwright test --config playwright.smoke.config.ts` in `frontend/`, `timeout-minutes: 8`: a hanging run fails the step and not the job, so the upload and the compose logs still run.
 - On failure: upload `frontend/playwright-report/` (name `playwright-report-mail-smoke`, 7 days) and print `docker compose ... logs --no-color` with the three files.
 - No `test-report-*` artifact. `main-red` prefixes the names from those reports with `e2e/`, and the artifact name pattern of the flaky record would match an `e2e-mail` one. The step name differs from `Run Playwright` for the same reason.
 
@@ -53,7 +53,7 @@ Every run starts a fresh stack, so counters do not carry over.
 
 ## Playwright config
 
-`frontend/playwright.smoke.config.ts`: `testDir: 'e2e-smoke'`; one project `desktop-chromium` (`devices['Desktop Chrome']`); `workers: 1`; `baseURL` `http://localhost:${readPort('TEACHDASH_WEB_PORT', 8081)}`; `locale: 'en-US'`; `retries` 1 in CI, else 0; `forbidOnly` in CI; `timeout: 90_000`, because a spec may wait up to 30 s for each of two mails; reporters `list` and `html` to `playwright-report` (never opened), no `json`; no global setup (`up --wait` already waits for the stack).
+`frontend/playwright.smoke.config.ts`: `testDir: 'e2e-smoke'`; one project `desktop-chromium` (`devices['Desktop Chrome']`); `workers: 1`; `baseURL` `http://localhost:${readPort('TEACHDASH_WEB_PORT', 8081)}`; `locale: 'en-US'`; `retries` 1 in CI, else 0; `forbidOnly` in CI; `timeout: 90_000`, because a spec may wait up to 30 s for each of two mails; `globalTimeout` of 7 minutes, below the 8 of the CI test step, so Playwright stops first and still writes its report; reporters `list` and `html` to `playwright-report` (never opened), no `json`; no global setup (`up --wait` already waits for the stack).
 
 The folder is outside `e2e`, so the default config, the `e2e` job and `scripts/check-scenario-coverage.sh` do not see it.
 
@@ -118,7 +118,7 @@ One line in the section "CI": `e2e-mail` runs on `main` after the merge, not on 
 3. After the `e2e-mail` job of that run has finished red, a plain revert is pushed. Pushing earlier would leave the engineer no certain head; the order is fixed.
 4. The engineer starts a second run on the revert head; its `e2e-mail` job is green.
 
-The proof cites the `e2e-mail` job of each run and the failing assertion, not the run's overall colour. A manual run also starts the 10 `e2e` shards (and every other job). No agent starts these runs. `main-red` and `e2e-flaky` run on a push only, so the red run files no issue. The push of commit 1 also starts the usual pull request run, where `backend` may be red.
+The proof cites the `e2e-mail` job of each run and the failing assertion, not the run's overall colour. A manual run also starts the 10 `e2e` shards (and every other job). No agent starts these runs, except as in `proposal.md`, Clarifications 12 (the main agent started the two manual runs on the engineer's words; no other agent starts one). `main-red` and `e2e-flaky` run on a push only, so the red run files no issue. The push of commit 1 also starts the usual pull request run, where `backend` may be red.
 
 ### Order in the code phase
 

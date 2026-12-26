@@ -465,6 +465,7 @@ jobs:
         run: |
           npx --no-install playwright install chromium
       - name: Run the mail smoke specs
+        timeout-minutes: 8
         working-directory: frontend
         run: npx --no-install playwright test --config playwright.smoke.config.ts
       - name: Upload Playwright output

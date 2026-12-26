@@ -1,6 +1,6 @@
 # Tasks: e2e-mail-smoke
 
-`skip_specs: true`: no "Failing tests" section and no test review. Each task says how it is proven; the proofs go into the PR block "Proofs". No agent runs the smoke specs or any e2e, locally or by dispatch.
+`skip_specs: true`: no "Failing tests" section and no test review. Each task says how it is proven; the proofs go into the PR block "Proofs". No agent runs the smoke specs or any e2e, locally or by dispatch, except as in `proposal.md`, Clarifications 12 (the main agent started the two manual runs on the engineer's words; no other agent starts one).
 
 ## 1. Smoke specs (frontend/)
 

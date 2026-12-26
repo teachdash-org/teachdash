@@ -9,6 +9,8 @@ export default defineConfig({
   workers: 1,
   // A spec may wait up to 30 s for each of two mails.
   timeout: 90_000,
+  // Below the 8 minutes of the CI step, so that Playwright stops first and still writes its report.
+  globalTimeout: 7 * 60_000,
   reporter: [
     ['list'],
     ['html', { outputFolder: 'playwright-report', open: 'never' }],
