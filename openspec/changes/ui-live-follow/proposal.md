@@ -18,7 +18,7 @@ Unattended run. Spec and code gates, archiving and questions are delegated to th
 - **D1. The teacher moves the page while the student types, has a dialog open or records.** Scroll anyway, never move keyboard focus. Decided by the main agent on the engineer's delegation. Reason: the issue's literal text, and the easiest to undo. Rejected: holding the scroll while a text field has focus, a dialog is open or a recording runs.
 - **D2. The target was added after the student loaded the page.** Go to the part if it is known, else stay; no lesson re-read; follow-up issue #1223 shows the content. Decided by the main agent on the engineer's delegation. Reason: a state causes no read of the lesson (R6-S9), and the easiest to undo. Rejected: one in-place lesson re-read.
 - **D3. The "switch" is the existing native checkbox (`Choice`) "Following the teacher"; no drawn switch.** This departs from the issue's word "switch". Decided by the main agent on the engineer's delegation. Reason: a drawn switch needs a new radius (C5). Rejected: a drawn switch; a checkbox with `role="switch"`.
-- **D4. A changed existing test: the press loop of R2-S10 is narrowed to the item blocks.** Its THEN and assertions do not change; a fresh `reviewer` checks that test diff in the code phase. Decided by the main agent on the engineer's delegation. Reason: the new buttons send a write, so pressing every button in `main` no longer tests what the scenario says. Rejected: keeping the follow buttons out of `main`, which this layout cannot do.
+- **D4. A changed existing test: the press loop of R2-S10 is narrowed to the item blocks.** The loop covers the item blocks only; the follow buttons stand beside them (D19), so it needs no exception. Its THEN and assertions do not change; a fresh `reviewer` checks that test diff in the code phase. Decided by the main agent on the engineer's delegation. Reason: the new buttons, which are in `main`, send a write, so pressing every button in `main` no longer tests what the scenario says. Rejected: keeping the follow buttons out of `main`, which this layout cannot do.
 - **D5. A sticky bottom bar, like the homework bar, holds the checkbox and "Go to the teacher's place".** Existing tokens only; if it needs a new token, radius or shadow, it falls back to the page head and that is logged. Decided by the main agent on the engineer's delegation. Not the easiest to undo. Reason: in the head the controls are off screen exactly when the student has scrolled away. Rejected: the page head.
 - **D6. `aria-disabled` on a press that would change nothing** ("Focus" on the focused item, "Bring students here" on the current part with no focused item); "Clear" and then "Focus" calls students back. Decided by the main agent on the engineer's delegation. Reason: a press that sends nothing must not look as if it worked. Rejected: keeping them enabled and sending.
 
@@ -30,12 +30,21 @@ Each was decided by the main agent on the engineer's delegation.
 - **D8.** "Go to the teacher's place" moves focus to the target heading or item; ticking the checkbox jumps, with focus staying on the checkbox. Reason: focus never falls to `<body>`. Rejected: an automatic jump moving focus.
 - **D9.** Jump and announce only when the state differs from the last one applied; the first state after load always applies, once the lesson is shown. Reason: a network blip must not move a student who scrolled away. Rejected: jumping on every `state`.
 - **D10.** The checkbox lives in page memory only (on again after a reload). Marks stay visible while following is off. Scrolling away while following gives no button. Reason: "on by default", and the issue ties the button to "off". Rejected: `sessionStorage`.
-- **D11.** "Bring students here" clears the focused item. One "Clear" beside "End live lesson", always present, `aria-disabled` when nothing is set. Reason: the focus rule of R3 stays untouched. Rejected: a "Clear" at the mark, which vanishes and needs a focus target.
-- **D12.** During a write the pressed button is disabled and reads "Sending…", then gets focus back; the other follow buttons ignore presses. A lost connection disables nothing. Reason: the design's loading and focus rules. Rejected: `aria-disabled` with no busy label.
+- **D11.** "Bring students here" clears the focused item. One "Clear" beside "End live lesson", in the head and not at the mark; when it is shown is D17. Rejected: a "Clear" at the mark.
+- **D12.** During a write the pressed button is disabled and reads "Sending…", then gets focus back (a "Clear" that is gone: D17); the other follow buttons ignore presses. A lost connection disables nothing. Reason: the design's loading and focus rules. Rejected: `aria-disabled` with no busy label.
 - **D13.** The teacher's marks come from the stream; on 204 the sent value is applied only if no event arrived since the press. The buttons work before the first state (no mark then). Reason: one ordered source, which also covers a lost stream. Rejected: marks from the writes alone.
 - **D14.** 404, 400 and `ITEM_TEACHER_ONLY`: read the state again and say "That part or item has changed. Reload the page."; 409 or a 404 of that read: the existing ended state; another error or a failed read: an alert, marks unchanged. A stale item stays listed until a reload. Reason: refreshing the teacher's lesson in place is extra work. Rejected: that refresh.
 - **D15.** A polite status region of its own on each page. The student hears "Your teacher moved to: {place}" only while following; the teacher hears own successes only; "Clear" is silent. Reason: the shared slot is overwritten by "Connection restored.". Rejected: the shared slot; assertive alerts.
 - **D16.** The highlight is a 3px accent bar, an accent-subtle fill, a badge with a word and `aria-current="true"`; the buttons are quiet word buttons with no icon; the copy is as in design.md "Copy". Reason: never colour alone, and no icon of the set means "bring here" or "focus". Rejected: icon buttons.
+
+### Decisions after the spec critique
+
+Each was decided by the main agent on the engineer's delegation. D17 to D19 are for the engineer to look at.
+
+- **D17. "Clear" is shown only while a part or item is set; when it disappears while it has focus, focus goes to the `h1`** (the rule of R3). This replaces "always present, `aria-disabled`" of the first D11. Reason: R3 and its scenario R3-S11 ("nothing is disabled") stay as they are, with no MODIFIED requirement. Rejected: MODIFIED R3, which overlaps PR #1225 and weakens an assertion; a "Clear" that is always enabled.
+- **D18. One change covers two pages**, the teacher's and the student's live page, an exception to "one page or one dialog flow". Reason: the teacher's buttons alone would do nothing for students. Undo: split R11 and R12 into a second issue. Rejected: that split now.
+- **D19. The follow buttons stand beside the item block, not in it, so R2 gets no delta; changed existing tests: the exact-count assertions of R2-S2 and R2-S3 get a third, empty status region.** Their THEN does not change. A fresh `reviewer` checks these edits with that of D4 in the code phase. Reason: "sending nothing entered there" of R2 and R2-S10 stay true, and the page has a status region of its own (D15). Rejected: MODIFIED R2; the shared status slot.
+- **D20 (routine). The rest of the critique:** focus goes to the checkbox when a focused "Go to the teacher's place" is taken away, with no scroll; a focused control is scrolled clear of the bar (`useKeepFieldClear` and a scroll margin); "Clear" does not wait for the lesson, and the student's bar stands only while the lesson is shown; a write and a re-read are aborted after 10 s; the focused item's block is a named group; three shots are added; "the place differs" is measured from the last place applied while following; the bar stands at the end of a short lesson, else at the window's bottom. Existing tokens only. Rejected: leaving any of these to the implementer.
 
 Rule of the coordinator: keep the edits in files that #506 also changes as small as possible (own hooks and components, generic slots).
 
@@ -45,7 +54,7 @@ Rule of the coordinator: keep the edits in files that #506 also changes as small
 
 ## What Changes
 
-- Teacher's live page: "Bring students here" on each part, "Focus" on each shown item, "Clear" in the head, marks of the current part and item, and the write's progress and failures.
+- Teacher's live page: "Bring students here" on each part, "Focus" beside each shown item, "Clear" in the head while a part or item is set, marks of the current part and item, and the write's progress and failures.
 - Student's live page: it follows the teacher's part and item, highlights and announces them, and has a bottom bar with "Following the teacher" and "Go to the teacher's place".
 - The page takes the current state on join and after a reconnect.
 - New strings in `en` and `ru`.
@@ -70,6 +79,7 @@ None.
 ## Impact
 
 - `frontend/src`: the two live pages, the two lesson-part renders (optional slots), the item block, new hooks and `ui` components, the live API file, `en.json`, `ru.json`.
-- One existing test changes: the press loop of `[web-live-lesson/R2-S10]` (D4).
+- The `Page` component gets optional handlers, so the student's page can keep a focused control clear of the bar.
+- Existing tests that change, THEN unchanged (D4, D19): the press loop of `[web-live-lesson/R2-S10]`, and the status-region lists of `[web-live-lesson/R2-S2]` and `[web-live-lesson/R2-S3]` (`['', '']` becomes `['', '', '']`).
 - #506 changes the same teacher page in parallel; whoever merges second rebases.
 - Uses the existing `PUT` and `GET /api/teacher/live-sessions/{id}/state` and the `state` and `state-changed` events. No dependency, no migration.
