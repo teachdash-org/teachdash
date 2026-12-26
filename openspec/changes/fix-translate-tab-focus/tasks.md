@@ -11,12 +11,12 @@ Frontend-only: no backend, no "Failing tests" section and no tests gate (`opensp
   | S3: focus on `main`; also on `body` | prevented, button focused with `preventScroll` and `focusVisible` | remove the branch |
   | S3: drag in a test option's label, focus on `main` | same; the button follows the label | remove the branch |
   | S3: `altKey` | prevented, focused | add `!event.altKey` |
-  | S12: `shiftKey`, `ctrlKey`, `metaKey` | not prevented, focus unchanged | drop that modifier test |
+  | S12: `shiftKey`, `ctrlKey`, `metaKey`, focus on `main` | not prevented, focus unchanged | drop that modifier test |
   | S12: focus on the link, the input, the option's radio | not prevented, focus unchanged | drop the `contains` test |
-  | S12: `button.focus` spied to do nothing | not prevented | call `preventDefault` always |
+  | S12: `button.focus` spied to do nothing, focus on `main` | not prevented | call `preventDefault` always |
   | S12: panel open, focus on `main` | not prevented, focus unchanged | drop the `panel.current` test |
-  | S12: `onKeyDown` of `main` prevented the event | button not focused | drop the `defaultPrevented` test |
-  | S12: no selection; after Escape | not prevented, no error | drop the guard on capture and button (it throws) |
+  | S12: `onKeyDown` of `main` prevented the event, focus on `main` | button not focused | drop the `defaultPrevented` test |
+  | S12: no selection; after Escape; focus on `main` | not prevented, no error | drop the guard on capture and button (it throws) |
 
 - [ ] 1.2 Add the Tab branch to `onKeyDown` in `frontend/src/ui/useTranslateSelection.ts` as in design.md, leaving Escape as it is. Verify: the 1.1 cases and the rest of the file pass, and `scripts/frontend-files check` and `format` pass on both files.
 - [ ] 1.3 In `frontend/e2e/itemWordBoxAnswer.spec.ts` (`textLayout`, #1164) read the child nodes of `:scope > span:not([class])`, keeping the text-node filter; in `frontend/e2e/itemGapFill.spec.ts` use `el.nextSibling!.firstChild!`. Remove or weaken no assertion; do not change `frontend/e2e/translate.spec.ts`. Verify: read both changed specs once more (they wait for the state they read, no macOS font or focus dependence, all 3 projects) and `scripts/frontend-files check` passes on them.

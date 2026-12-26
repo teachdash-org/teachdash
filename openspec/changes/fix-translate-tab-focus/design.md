@@ -86,7 +86,7 @@ For all three screens, "button shown": hierarchy, layout, density, tokens and co
 - `/student/courses/{courseId}/lessons/{lessonId}`, student, `en`, desktop Chrome: mouse-select in a paragraph and in an option, Tab: "Translate" with ring. Reason: keyboard behaviour, no shot.
 - Same route, desktop Safari, Option+Tab and Tab: ring shown. Reason: e2e runs no desktop WebKit.
 - `/student/homework/{id}`, student, `ru`, 1280: select, scroll the words away, Tab: button visible, page does not move.
-- Teacher lesson preview route (`LessonPreviewPage`), teacher, `en`: select, Tab. Reason: third host of the control, no e2e Tab case.
+- `/teacher/courses/{courseId}/lessons/{lessonId}/preview`, teacher, `en`, a lesson of a course with a target language: select text, Tab. Reason: third host of the control, no e2e Tab case.
 
 ### Design rules in play
 

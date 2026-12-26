@@ -4,7 +4,7 @@
 
 ### Requirement: R4 The panel works on a phone, by keyboard, with assistive technology and in Russian
 
-Below 64rem the panel SHALL be a sheet above the tab bar; from 64rem a popover. The button is reachable by Tab after its text, also from the page or a container of the text, and stays while its panel is open or it has focus. Focus moves into the panel on open; Escape, close and Tab out return it to the button or the item, never to `<body>`; a completed outside press closes it, leaving focus there. One panel at a time. Results and errors are announced; every UI string is in `en` and `ru`.
+Below 64rem the panel SHALL be a sheet above the tab bar, at most half the window high, with its own scroll; from 64rem a popover. The button is reachable by Tab after its text and stays while its panel is open or it has focus. Focus moves into the panel on open; Escape, close and Tab out return it to the button or the item, never to `<body>`; a completed outside press closes it, leaving focus there. One panel at a time. Results and errors are announced; every UI string is in `en` and `ru`.
 
 #### Scenario: web-translate/R4-S1 A sheet on a phone and a popover on a desktop
 - **GIVEN** the lesson page with a long translation and the UI language `ru`, at 360 CSS px and at 1280
@@ -74,7 +74,8 @@ Below 64rem the panel SHALL be a sheet above the tab bar; from 64rem a popover. 
 
 #### Scenario: web-translate/R4-S12 Where Tab stays native
 - **GIVEN** a selection in item text with "Translate" shown
-- **WHEN** Tab is pressed with focus in a control that does not contain the marked text (a link, an input, the radio of the option), and in other runs with Shift, Ctrl or Meta held
+- **WHEN** Tab is pressed with focus in a control that does not contain the marked text (a link, an input, the radio of the option), and in other runs, with focus on the page or a container of the text, with Shift, Ctrl or Meta held
 - **THEN** the key keeps its native behaviour: it is not suppressed and the app does not move focus
-- **AND** the same with the panel open, and with no button shown (nothing selected, or hidden by Escape)
-- **AND** where another handler has already taken the Tab, focus is not moved to "Translate", and where the button cannot take focus the Tab is not suppressed
+- **AND** the same with no button shown (nothing selected, or hidden by Escape) and focus on the page or a container of the text
+- **AND** with the panel open and focus on the page or a container of the text, the rule of R4-S3 for such a focus does not apply; Tab inside the dialog stays as R4-S5 says
+- **AND** with focus on the page or a container of the text, where another handler has already taken the Tab, focus is not moved to "Translate", and where the button cannot take focus the Tab is not suppressed

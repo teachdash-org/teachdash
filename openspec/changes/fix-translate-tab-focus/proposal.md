@@ -40,7 +40,7 @@ None.
 
 ### Modified Capabilities
 
-- `web-translate`: R4 says from where Tab reaches the button, and what stays native (new scenario R4-S12).
+- `web-translate`: the text of R4 is unchanged; its scenarios say from where Tab reaches the button (R4-S3) and what stays native (new scenario R4-S12).
 
 ## Out of scope
 
@@ -48,6 +48,7 @@ None.
 - Showing the button sooner than the 250 ms settle.
 - Any change of the button's look, copy or place in the document.
 - Other failures of the same red run that these two issues do not name.
+- `itemLabelPicturesAnswer.spec.ts` R7-S4 (#1151), a further cause of a red `main` that this change does not fix: the next `main` run is read per spec.
 
 ## Impact
 
