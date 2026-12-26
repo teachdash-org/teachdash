@@ -48,7 +48,7 @@ The result is plain text; nothing of Markdown or formulas is rendered or removed
 
 `PageAnalyser.userText` adds this paragraph:
 
-> A reading passage, also a short one printed under the task line, that the statements or questions are about is a block of type "theory" of its own, listed before the exercise wherever it is printed. The rectangle of an exercise includes the task line printed above it and all of its questions or statements, but never any part of a reading passage; the rectangle of a passage never covers any part of an exercise. When the rectangle of the exercise cannot include the task line without covering the passage, leave the task line out of it: put the task line into the block of the passage when that block then covers no part of the exercise, and make it a block of type "theory" of its own otherwise. The blocks do not overlap. A text with the blanks or choices of the exercise in it is the exercise, not a passage.
+> A reading passage, also a short one printed under the task line, that the statements or questions are about is a block of type "theory" of its own, listed before the exercise wherever it is printed. The rectangle of an exercise includes the task line printed above it and all of its questions or statements, but never any part of a reading passage; the rectangle of a passage never covers any part of an exercise. When the rectangle of the exercise cannot include the task line without covering the passage, leave the task line out of it: put the task line into the block of the passage when that block then covers no part of the exercise, and make it a block of type "theory" of its own otherwise, with the white space around it and a height of at least 0.03. The blocks do not overlap. A text with the blanks or choices of the exercise in it is the exercise, not a passage.
 
 The layout hints and the overlap rule do not change.
 
@@ -96,5 +96,5 @@ None.
 - [A title over 200 units loses its end] -> visible by `…`, as the issue decides.
 - [The model makes a title up, or repeats the task inside `item`] -> the prompt forbids it; `llmCheck` (a) checks a page with no task line; the teacher sees and edits the title.
 - [When the exercise's rectangle cannot take the task line without covering the passage (passage between, or a task line over both side by side), the exercise has no title] -> the task line is in a `theory` item (D14).
-- [A task line that is a `theory` block of its own is thin, and R11 drops a block with a side under 32 pixels] -> not covered by the rule; the teacher adds the title from the page.
+- [A task line that is a `theory` block of its own is thin, and R11 drops a block with a side under 32 pixels] -> the prompt asks for a height of at least 0.03 (53 px of an A4 page at 150 dpi). A model that ignores it, or a page under 1067 px high, can still lose the line, and only that line; the teacher adds the title from the page.
 - [A task line shared by two exercise blocks titles only the first] -> a known limit, not filed; the teacher adds the second title.
