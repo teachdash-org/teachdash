@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: R11 Search and pager on the Students page
-`/teacher/students` SHALL have a labelled search field and, over 20 matching students, a pager above and below the table, with `q` and `page` in the URL as web-admin-teachers R6; the field and the top pager come before the first row in Tab order. The count SHALL be the matching total. A just-added student missing from the shown page SHALL be first until the next search or page change, which also drops row alerts and the removal message. Focus stays on a named control.
+`/teacher/students` SHALL have a labelled search field and, over 20 matches, a pager above and below the table, as web-admin-teachers R6, except the text "Nothing found." and h1 focus after a retry. The field and top pager precede the rows in Tab order. The count SHALL be the matching total. A just-added student off the shown page SHALL be first too. A search or page change ends every pin and badge and drops row alerts, late ones too, and the removal message. Focus stays on a named control.
 
 #### Scenario: web-teacher-students/R11-S1 The search field is labelled
 - **GIVEN** a teacher opens `/teacher/students`, in `en` and in `ru`
@@ -26,7 +26,7 @@
 - **GIVEN** the list request is held, in a second run answered with no items and `total` 0, and in a third with a server error, in `en` and `ru`
 - **WHEN** the teacher opens `/teacher/students`
 - **THEN** the search field is shown in all three states
-- **AND** the empty state has count 0, no table and "No students yet. Use “Add student” above to add the first one." (in `ru` «Учеников пока нет. Добавьте первого с помощью кнопки «Добавить ученика» выше.»), and "Nothing found." is not shown
+- **AND** the empty state has count 0, no table and "No students yet. Use “Add student” above to add the first one." (in `ru` «Учеников пока нет. Добавьте первого с помощью кнопки «Добавить ученика» выше.»), and "Nothing found." is not shown
 
 #### Scenario: web-teacher-students/R11-S5 A search with no match
 - **GIVEN** the list is shown with a homework total in the header, and `q=zzz` is answered with no items and `total` 0, in `en` and `ru`
@@ -35,9 +35,9 @@
 - **AND** the heading's count is 0 and no homework total or count failure line is shown
 
 #### Scenario: web-teacher-students/R11-S6 Clear search
-- **GIVEN** the no-match state for `/teacher/students?q=zzz&page=2`
+- **GIVEN** the no-match state for `/teacher/students?q=zzz`
 - **WHEN** the teacher presses "Clear search"
-- **THEN** the field is empty and has focus, the URL has no `q` and no `page`, and page 1 without a search is loaded
+- **THEN** the field is empty and has focus, the URL is the bare path, and page 1 without a search is loaded
 - **AND** the button is gone and the status region reads "N students found" for the whole list when the response arrives
 
 #### Scenario: web-teacher-students/R11-S7 A search is announced once
@@ -95,10 +95,10 @@
 - **AND** a disabled pager button is not a stop, and with one page there are no pager stops
 
 #### Scenario: web-teacher-students/R11-S16 The search text is cleaned and may be Cyrillic
-- **GIVEN** the teacher opens `/teacher/students?q=%20%20`, then `?q=` with 250 Cyrillic letters, and then types "Семен"
+- **GIVEN** the teacher opens `/teacher/students?q=%20%20`, then `?q=` with 250 Cyrillic letters, then `?q=` with 199 Cyrillic letters and an emoji, and then types "Семен"
 - **WHEN** each search is sent
-- **THEN** the blank one sends no `q` and the URL loses it, and the long one is cut to 200 UTF-16 units with the URL replaced and no error
-- **AND** "Семен" is sent as typed (the backend matches it to "Семён", list-paging R1) and its rows are shown; the cut never halves a surrogate pair (web-admin-teachers R6-S5)
+- **THEN** the blank one sends no `q` and the URL loses it, and the long one is cut to 200 UTF-16 units with the URL replaced and no error, and the emoji one is cut to the 199 letters, never half of the emoji
+- **AND** "Семен" is sent as typed (the backend matches it to "Семён", list-paging R1) and its rows are shown (the cut as web-admin-teachers R6-S5)
 
 #### Scenario: web-teacher-students/R11-S17 Typing, Enter and the URL
 - **GIVEN** the list is shown, with the search field in use
@@ -110,7 +110,7 @@
 - **GIVEN** 45 students and the pager used by keyboard
 - **WHEN** the cases of web-admin-teachers R6-S16, S17, S25 and S30 are run on this page
 - **THEN** a pressed or Back-disabled pager button passes focus to the other chevron, a mouse press that had no focus moves nothing, and a bottom press scrolls to the list top without animation
-- **AND** when the pager goes, focus goes to the search field, never `<body>`, and each Back is announced once after its answer
+- **AND** when the pager that had focus goes, focus goes to the search field, never `<body>`, and each Back is announced once after its answer
 
 #### Scenario: web-teacher-students/R11-S19 Page changes and the URL
 - **GIVEN** 100 students
@@ -151,9 +151,9 @@
 - **AND** in a run where a lookup answers 401 the session-ended flow follows (web-auth R6)
 
 #### Scenario: web-teacher-students/R11-S25 A search or a page change ends the pin
-- **GIVEN** a pinned student, shown, and in a second run with the lookup still held
+- **GIVEN** a pinned student, shown, in a second run with the lookup still held, and in a third run a pinned student whom the new view lists too
 - **WHEN** the teacher, in separate runs, searches, presses a pager button, goes Back or Forward to another view, or follows the rail's Students link from a search or a later page, and the held lookup then answers
-- **THEN** the pinned row and its "Just added" badge are not shown in the new view, also after returning to the earlier one
+- **THEN** the student is not pinned and has no "Just added" badge in the new view, also after returning to the earlier one; a student that view lists stands in its order
 - **AND** the late answer changes nothing
 
 #### Scenario: web-teacher-students/R11-S26 Removing the only row of the last page
@@ -162,12 +162,14 @@
 - **THEN** "Loading…" is shown, never "No students yet…", the URL is replaced with the bare path and page 1 is loaded
 - **AND** the success message stays through the replace and focus is on "Add student"
 - **AND** in a run with an added student pinned over that page, the replace keeps the pin
+- **AND** in a run where the reload fails instead, "The students could not be loaded." and "Try again" are shown, with no "Loading…" and no "No students yet…"
 
 #### Scenario: web-teacher-students/R11-S27 The count after a removal
-- **GIVEN** the next list answer held, and in separate runs a search whose only match is removed, and a pinned student outside the current search who is removed
+- **GIVEN** the next list answer held, and in separate runs a search whose only match is removed, and a pinned student who is not among the page's results who is removed
 - **WHEN** `DELETE` answers 204, and in further runs 404
-- **THEN** the count is the last `total` minus 1 before the reload answers, and then the reload's `total`
+- **THEN** before the reload answers the count is the last `total` minus 1 in the first run and the unchanged last `total` in the second, and then in both the reload's `total`
 - **AND** in the first run with 204 the success message and "Nothing found." are shown with focus on "Add student"
+- **AND** in a further first run where the reload fails instead, the alert and "Try again" are shown, with no "Loading…", no "Nothing found." and no "No students yet…"
 
 #### Scenario: web-teacher-students/R11-S28 A search or page change drops messages, not the box
 - **GIVEN** in separate runs a row's link alert, a 404 link alert above the list and a removal message, each with the link box of a listed student or their notice where the page can show both
@@ -179,17 +181,30 @@
 - **GIVEN** `/teacher/students?q=zzz` showing "Nothing found."
 - **WHEN** the teacher adds a student and the lookup answers
 - **THEN** their row is shown with "Just added", "Nothing found." and "Clear search" are not shown, and the count stays 0
+- **AND** when the teacher then removes that student, with the next list answer held, the count stays 0, "Nothing found." and "Clear search" are back and focus is on "Add student"
 
 #### Scenario: web-teacher-students/R11-S30 A corrected address and a pinned or searched row
 - **GIVEN** an added student pinned outside the page with their notice, and in a second run a student found by a search for their old address, with "Change email"
 - **WHEN** the teacher saves a new address, answered `{mailedTo}`, and the list reloads
 - **THEN** in the first run the pinned row shows the new address at once
-- **AND** in the second run the reload no longer lists the student and the notice for the new address stands above the list, with focus not on `<body>`
+- **AND** in the second run the reload no longer lists the student and the notice for the new address stands above the list, with focus on its "Wrong address?"
 
 #### Scenario: web-teacher-students/R11-S31 Homework counts under a search
 - **GIVEN** a count answer with `total` 5
 - **WHEN** the teacher searches with results, and in a second run with none
 - **THEN** each list request comes with a count request, the header shows "Homework waiting: 5" over the results, and no total or failure line with no rows
+
+#### Scenario: web-teacher-students/R11-S32 Only the newest lookup of a still-pinned student counts
+- **GIVEN** a looked-up pinned row without a password, with a repeated lookup held
+- **WHEN** that lookup answers late, in separate runs after the student is removed, after a new address is saved (before the next lookup is sent, and after it has answered), after a newer reload's lookup has answered, and after a newer add
+- **THEN** the late answer changes nothing: a removed or no longer pinned row does not come back, and the old address or older data does not return
+
+#### Scenario: web-teacher-students/R11-S33 A row action that fails after the view changed is silent
+- **GIVEN** a row's link press is held, and the teacher searches so that the new results do not list the student, in a second run so that they do, and in further runs presses Next
+- **WHEN** the request fails with a server error, and in further runs 404
+- **THEN** no alert is shown, in a row or above the list, focus does not move, and the list loads again as after the same failure without a view change
+- **AND** a later view that lists the student shows no alert and takes no focus, also after a success that answered late, which still shows its link box or notice, above the list while the row is not shown
+- **AND** a failed "Send again" stays in its notice (R6), a failure in an open add or "Change email" dialog stays in that dialog, and a 401 goes to the session-ended flow (web-auth R6)
 
 ## MODIFIED Requirements
 
@@ -285,7 +300,7 @@
 
 ### Requirement: R3 Password link
 
-Rows SHALL have a quiet "Password reset link" action requesting a link once; with `hasPassword` `false`: "Send invite again" (R3-S9). A link SHALL show once, as text in a row after its student, with Copy, Close, a note; one link or notice (R6); Close SHALL focus its issuer or "Add student". A link error SHALL show in its row, else above. Its next link press, "Remove", "Change email", saved address, an add or resend's link clears it; above, any link press (R3-S17, R3-S18).
+Rows SHALL have a quiet "Password reset link" action requesting a link once; with `hasPassword` `false`: "Send invite again" (R3-S9). A link SHALL show once, as text in a row after its student, with Copy, Close, a note; one link or notice (R6); Close SHALL focus its issuer or "Add student". A link error SHALL show in its row, else above. Its next link press, "Remove", "Change email", saved address, add, resend's link, search or page change clears it; above, any link press (R3-S17, R3-S18).
 
 #### Scenario: web-teacher-students/R3-S1 The row action names the student
 - **GIVEN** students "Anna Smith" (`hasPassword` `true`) and "Boris Ivanov" (no `hasPassword`) in the list

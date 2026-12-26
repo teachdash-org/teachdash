@@ -15,11 +15,14 @@ exists and the admin teachers page already has the search field, the pager and t
   keeps its empty state, with new copy naming the "Add student" button.
 - The heading count is the matching total.
 - A just-added student who is not on the shown page is looked up and shown first with "Just added"
-  until the next search or page change.
-- A search or page change drops row alerts and the removal message.
+  until the next search or page change, which ends every pin and "Just added" badge.
+- A search or page change drops row alerts and the removal message; a link request that fails
+  after it shows no alert.
 - `web-teacher-students` R11 is new; R1, R3 and R7 are modified.
 - `listStudents` stays for `AssignStudentDialog.tsx` and `HomeworkDialog.tsx` (the latter not named
   by the issue), `listTeachers` for `AdminTeacherPage.tsx`, and `frontend/src/api/pages.ts` stays.
+- `.agents/design/design-code.md` and `index.md`: the lines on where search and paging ship also
+  name this page (F11).
 
 ## Capabilities
 
@@ -96,10 +99,21 @@ agent. No tests gate (frontend change).
   stop and return `QUESTION`.
 
 - Focus, when a reload drops a pinned row that holds it, goes to "Add student" (R11-S24).
-- The count after a 404 removal is treated as after a 204: the row is gone either way (K6, R11-S27).
+- The count after a 404 removal is treated as after a 204: the row is gone either way (K6, F1,
+  R11-S27).
 - The rail's Students link ends the pin and the messages too, as any change of `q` or `page` does
   (K4, R11-S25).
 - The `ru` form of D1 is «Ничего не найдено.».
+- **F1** The count is lowered only for a row that is in the page's results (the response's
+  `items`), and never below 0. A pinned row outside them leaves the count until the reload. This
+  replaces the first form of K6, for a 204 and a 404 alike.
+- **F3** Drop it: a row action that fails after a search or page change shows no alert over the new
+  results and moves no focus (the reason of D6). Engineer must look: the failure is then silent;
+  the alternative is a named alert above the list.
+- **F11** One task updates the "Search and paging ship on ..." sentence of
+  `.agents/design/design-code.md` (Data table) and the matching row of `.agents/design/index.md`,
+  those lines only: the source would otherwise name the wrong set of pages, and
+  `.agents/design/index.md` ("Precedence") and the critic role ask for it. Engineer must look.
 
 ### Decided by the orchestrator in the unattended run, under the same delegation
 
@@ -123,8 +137,9 @@ agent. No tests gate (frontend change).
   message of a removal that emptied the last page stays, and so do the pins.
 - **K5** The heading count is the response's `total`; a pin is not added to it. With a pinned row
   over a search without a match the row is shown and "Nothing found." is not.
-- **K6** After a 204 the count is `total` minus 1 before the reload answers (R5-S4), also for a
-  pinned row outside the search; the reload then brings the server's number.
+- **K6** (corrected by F1) After a 204 or a 404 the count is `total` minus 1 before the reload
+  answers (R5-S4) only for a row in the page's `items`, never below 0; for a pinned row outside
+  them it stays; the reload then brings the server's number.
 - **K7** The status region says "Nothing found" and "N students found" with the `ru` plurals of
   table E; the visible text is D1.
 - **K8** A corrected address (R8) also updates a pinned copy; a row that leaves the search on the
@@ -132,6 +147,12 @@ agent. No tests gate (frontend change).
 - **K9** Scenarios of `web-admin-teachers` R6 that apply unchanged are carried as grouped scenarios
   by the researcher's list D, each saying what differs here (D1, D4: h1 and not the field after a
   retry). The page names, texts and the endpoint are the students' ones.
+- **K10** Boundaries of F3: a failure of "Send again" stays inside its notice (R6), which stays on
+  the page above the list (R11-S28); a failure inside an open dialog (add, "Change email") stays in
+  that dialog; a 401 still goes to the session-ended flow (`web-auth` R6), and a failure that
+  reloads the list today still reloads it; a success that answers after the change still shows its
+  link box or notice, above the list while the row is not shown; `refocusId` or its equivalent is
+  cleared, so a later view that lists the student again takes no focus.
 
 ## Research
 
@@ -154,5 +175,5 @@ change (O1).
 ## Impact
 
 `frontend/`: `api/teacherStudents.ts`, `pages/useVocabularyList.ts`, `pages/StudentsPage.tsx`, the
-`en` and `ru` resources, Vitest and Playwright tests of the Students page. No API, database or
-dependency change.
+`en` and `ru` resources, Vitest and Playwright tests of the Students page. `.agents/design/`: the
+two lines of F11. No API, database or dependency change.

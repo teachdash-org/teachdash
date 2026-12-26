@@ -25,18 +25,28 @@ rules (used by the vocabulary screens and the import list).
   options that leave its present users unchanged: the announcement texts independent of `options`
   (`options` also turns on held-row focus, which would fight R3-S14 and R3-S20); the target of the
   focus after a successful "Try again" (h1, D4), while a pager that is gone still hands focus to
-  the search field; a way for `drop` to lower `total` (K6). A rename is not needed. Alternatives:
+  the search field; a way for `drop` to lower `total`, only when the row is in `items` and never
+  below 0 (K6). A rename is not needed. Alternatives:
   a new hook extracted from the admin page (about 450 lines moved, risk for its R6 and R2) or a
   copy inside `StudentsPage.tsx` (a third copy of the rules).
 - **Pin (D3, K2-K5, K8).** The shown list is the pinned students in the order added, then the
   page's other rows. For pinned ids absent from the response the page calls `getStudent` and keeps
   the answer beside the page; the list never waits. A looked-up row stays while its repeated lookup
   runs (focus may be on it) and goes when that lookup fails. An answer for an earlier view is
-  ignored. `onViewChange` of the hook ends the pin and calls the existing `clearMessages` (D6, K4):
+  ignored, and only the newest lookup of a still-pinned id counts: a removal unpins the id, and a
+  corrected address, a newer reload or a newer add makes the lookups sent before it outdated.
+  `onViewChange` of the hook ends the pin and calls the existing `clearMessages` (D6, K4):
   it runs on a change of `q` or `page` and not on the past-the-end replace.
-- **Count and empty states.** The count is `total`. No rows on a page with `total` above 0 reads as
-  loading; "No students yet" needs `total` 0 and no search; "Nothing found." needs a search and no
-  shown row. The homework header total and failure line follow the shown rows (D7).
+- **Late row answers (F3, K10).** `onViewChange` also clears `refocusId`. `onLink` notes the view
+  it was pressed in; an answer that arrives after a change sets no row or page message
+  (`rowMessages`), no `refocusId` and no `failedRow`, and moves no focus. It still places its link
+  box or notice on success, still reloads the list where it does today, and a 401 ends the session.
+  "Send again" and dialog failures stay in their notice or dialog.
+- **Count and empty states.** The count is `total`. With a load error there is no "Loading…" and no
+  empty text, only the alert with "Try again" (as `VocabularyScreen.tsx` checks `loadError`).
+  Otherwise no rows on a page with `total` above 0 reads as loading; "No students yet" needs
+  `total` 0 and no search; "Nothing found." needs a search and no shown row. The homework header
+  total and failure line follow the shown rows (D7).
 - **Homework counts.** Requested with each list request, as today (`web-homework` R17).
 - **Back from a dictionary (D5).** Unchanged bare `/teacher/students` (`web-vocabulary` R4).
 - No new dependency. No Flyway migration.
@@ -44,8 +54,9 @@ rules (used by the vocabulary screens and the import list).
 ## Risks / Trade-offs
 
 - Up to 30 lookups after a bulk add and again on every reload while the pin lasts (D3).
-- A pinned student outside the search who is removed makes the local count one lower than the
-  server's until the reload answers, and it stays so if the reload fails (K6).
+- A removed pinned student who is not in `items` leaves the local count unchanged until the
+  reload answers, also where `total` counted them, and it stays so if the reload fails (K6).
+- A link request that fails after a search or page change is silent (F3).
 - A page can hold more than 20 rows while a bulk add is pinned.
 - A `q` with a NUL from a hand-edited URL is 400 and shows the load error, as on the admin page.
 - The hook also serves the vocabulary screens and the import list: their tests must stay green.
@@ -81,7 +92,7 @@ bottom pager.
 | loading (search, page) | old rows with `aria-busy`, no spinner or dimming |
 | empty | count 0, `students.empty`, no table |
 | no match | count 0, "Nothing found.", "Clear search"; no table, pager or homework total |
-| error | alert and "Try again"; the field keeps its text |
+| error | alert and "Try again"; the field keeps its text; no "Loading…" or empty text |
 | disabled | pager ends `disabled`; row buttons as today |
 | success | table, pagers above 20 results, removal message above the toolbar |
 
@@ -127,7 +138,7 @@ U+00A0 after a one-letter word.
 | `search.found_many` | n/a | Найдено {{count, number}} учеников |
 | `search.found_other` | {{count, number}} students found | Найдено {{count, number}} ученика |
 | `search.noMatchStatus` | Nothing found | Ничего не найдено |
-| `empty` (changed) | No students yet. Use “Add student” above to add the first one. | Учеников пока нет. Добавьте первого с помощью кнопки «Добавить ученика» выше. |
+| `empty` (changed) | No students yet. Use “Add student” above to add the first one. | Учеников пока нет. Добавьте первого с помощью кнопки «Добавить ученика» выше. |
 
 `students.loadFailed` is unchanged.
 
@@ -153,9 +164,9 @@ Reused: `SearchField`, `Pager`, `Toolbar`, `LiveStatus`, `ErrorWithRetry`, `Data
 | same, ru, 1280 and 1024 px, one invited row | long label, toolbar alignment with table edges, actions under the name | other locale and width |
 | `?q=` 200 characters, no match, en and ru, 360 px | text wraps, "Clear search" reachable | overflow |
 | `?page=2`, teacher, 1280 px, keyboard | press Next to the end, Back, Back: focus and announcements | behaviour, not a picture |
-| Add a student who sorts last, then bulk add 3, teacher, 1280 px | pinned first with badges, link box follows the row | real data beyond the pin shot |
-| Remove the only row of the last page, teacher | "Loading..." then the previous page, focus "Add student" | transient |
-| Search a Cyrillic name with ё typed as е, ru | match found | backend behaviour in the real stack |
+| `/teacher/students`: add a student who sorts last, then bulk add 3, teacher, 1280 px | pinned first with badges, link box follows the row | real data beyond the pin shot |
+| `/teacher/students?page=2`, teacher with 21 students: remove the only row | "Loading..." then the previous page, focus "Add student" | transient |
+| `/teacher/students`, teacher, ru: search a Cyrillic name with ё typed as е | match found | backend behaviour in the real stack |
 
 ### Shot list (desktop 1280x800)
 
@@ -167,6 +178,8 @@ Reused: `SearchField`, `Pager`, `Toolbar`, `LiveStatus`, `ErrorWithRetry`, `Data
 - Full 4: empty list with the field and the new copy.
 - Crop: bottom pager on the last page, Next disabled.
 - Crop: load error under the field with typed text.
+- Crop: above the toolbar, the link box of a student the search does not list and a removal
+  message, down to the search field (spacing to the new toolbar).
 - One page, pager hidden: no shot: scenario test (R11-S10) and the empty-state shot.
 - First load and new-search `aria-busy`: no shot: no visual difference, scenario tests.
 - 360 px: no shot: desktop shots only, live check and R11-S14.
