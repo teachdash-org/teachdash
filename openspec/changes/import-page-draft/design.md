@@ -233,7 +233,9 @@ is an ordinary copy of parts and items with no draft link.
 - §3: Flyway V52; feature-first packages (D-1); authorisation in the backend.
 - §4, §6: no new secret or variable; the two job properties are noted in `docs/deployment.md`.
 - §5: one INFO line per page with ids, outcome and counts; no content, prompt, answer or
-  exception message in logs, job rows or metrics.
+  exception message in logs, job rows or metrics. The line is written after the page is committed
+  and holds `draft <id>`, `import <id>`, `page <n>`, `outcome OK|<code>`, `saved <n>`,
+  `asImage <n>` and `failed <n>`.
 - §7: no new dependency.
 - §8: every query carries the teacher id; import, course, lesson and draft are checked against
   it; parts, items and media are written with it.

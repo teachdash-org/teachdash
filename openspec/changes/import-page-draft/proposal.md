@@ -148,6 +148,8 @@ P: after the code check on main `4ec4f8f2f`; where they differ from O5 or O6, P 
 - P15: POST also settles the dead draft of the target lesson, of any import of the teacher, so a
   dead draft of another import never blocks the lesson; settle runs after body validation.
   (decided by the main agent on the engineer's delegation)
+- P16: the INFO line of a page names its values `draft`, `import`, `page`, `outcome`, `saved`,
+  `asImage` and `failed` (design D-12). (decided by the main agent on the engineer's delegation)
 
 On the spec critic's questions.
 
