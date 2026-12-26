@@ -27,6 +27,7 @@ The loaded lesson page SHALL offer "Start live lesson" in its head. It opens a d
 - **WHEN** the teacher presses the button again and then "Discard changes"
 - **THEN** the typed text is dropped and the start dialog opens
 - **AND** after "Cancel" the editor shows the saved text with no unsaved changes, and no request to save the item was sent
+- **AND** in a second run, with only a typed hint unsaved (web-content-items R33), "Discard changes" drops it: after "Cancel" the editor shows the stored hint with no unsaved changes, and no `hint` or `attempts` request was sent
 
 #### Scenario: web-live-lesson/R1-S4 An unsaved new item is asked about first
 - **GIVEN** a draft of a new item open with typed text
@@ -83,6 +84,7 @@ The loaded lesson page SHALL offer "Start live lesson" in its head. It opens a d
 - **GIVEN** the teacher has unticked both open students
 - **WHEN** the teacher presses the submit
 - **THEN** no start request is sent, "Choose at least one student." is shown under the list and focus is on the first enabled checkbox, that of «Анна Петрова»
+- **AND** that error is gone as soon as a student is ticked
 
 #### Scenario: web-live-lesson/R1-S13 Opening the lesson for a closed student
 - **GIVEN** the teacher has unticked «Вера Щукина», and the list read after the opening says all three are open
@@ -92,12 +94,14 @@ The loaded lesson page SHALL offer "Start live lesson" in its head. It opens a d
 - **WHEN** it answers 204
 - **THEN** the list is read once more without "Loading…", «Борис Ёлкин» is ticked and enabled with no "Closed" badge and no button, «Вера Щукина» stays unticked, and focus is on the checkbox of «Борис Ёлкин»
 - **AND** when the teacher moved focus to another control while it was pending, focus stays there
-- **AND** when 30 students are already ticked, the opened student stays unticked, with a disabled checkbox
+- **AND** when 30 students are already ticked, the opened student stays unticked, with a disabled checkbox, and focus is on "Cancel"
+- **AND** when the list read after the opening still says «Борис Ёлкин» is closed, or does not list him, focus is on "Cancel"
+- **AND** a "Choose at least one student." shown before the press is gone once the opened student is ticked
 
 #### Scenario: web-live-lesson/R1-S14 Opening the lesson fails
 - **WHEN** the access request answers 500
 - **THEN** the error for that answer is shown in a banner above the foot, focus is on the pressed "Open the lesson", and the list and the ticks are as before
-- **AND** pressing it again sends one more request
+- **AND** pressing it again removes that banner as the request is sent, and sends one more request; a press of the submit removes it too
 
 #### Scenario: web-live-lesson/R1-S15 Opening the lesson answers 404
 - **WHEN** the access request answers 404
@@ -151,9 +155,11 @@ The loaded lesson page SHALL offer "Start live lesson" in its head. It opens a d
 - **AND** pressing the submit again sends `"studentIds":["u3"]`
 
 #### Scenario: web-live-lesson/R1-S24 The list cannot be read again
-- **GIVEN** a start answered 404 or `LESSON_NOT_OPEN`
-- **WHEN** the list read after it answers 500
-- **THEN** the dialog shows "The students could not be loaded." with "Try again" in the place of the submit
+- **GIVEN** the teacher has unticked «Вера Щукина», and a start answered 404 or `LESSON_NOT_OPEN`
+- **WHEN** the list read after it answers 500, or has no answer for 10 s and is aborted
+- **THEN** the dialog shows "The students could not be loaded." with "Try again" in the place of the submit, and focus is on "Try again"
+- **AND** a successful retry keeps the ticks as any later read does: students ticked before and still open stay ticked, closed and removed ones are dropped, and no other student is ticked, «Вера Щукина» included
+- **AND** after it the banner "The list of students has changed. Check your choice and start again." is shown again and focus is on "Cancel"
 
 #### Scenario: web-live-lesson/R1-S25 A live lesson is already running
 - **GIVEN** the start request answers 409 with the code `LIVE_SESSION_ACTIVE`, and `GET /api/teacher/live-sessions/current` answers 200 with the session `s2`
@@ -163,8 +169,8 @@ The loaded lesson page SHALL offer "Start live lesson" in its head. It opens a d
 
 #### Scenario: web-live-lesson/R1-S26 The running lesson cannot be read
 - **GIVEN** the start request answers 409 `LIVE_SESSION_ACTIVE`
-- **WHEN** the read of the current session answers 204, or fails
-- **THEN** the dialog shows "A live lesson is already running." with no link
+- **WHEN** the read of the current session answers 204, fails, or has no answer for 10 s and is aborted
+- **THEN** the dialog shows "A live lesson is already running." with no link, and it can be closed
 - **AND** pressing the submit again sends the start request again, and after a second 409 reads the current session again
 
 #### Scenario: web-live-lesson/R1-S27 The answer of a start is lost
@@ -187,7 +193,7 @@ The loaded lesson page SHALL offer "Start live lesson" in its head. It opens a d
 #### Scenario: web-live-lesson/R1-S30 A long name on a phone
 - **GIVEN** a window 360 CSS px wide and a student of the course with a long Cyrillic name without spaces, the lesson closed for them
 - **WHEN** the teacher opens the dialog
-- **THEN** the page and the dialog do not scroll sideways, the name is shown in full over more lines, and "Closed", "Open the lesson", "Cancel" and "Start live lesson" are inside the window
+- **THEN** the page, the dialog and the list of students do not scroll sideways, the name is shown in full over more lines inside the window, and "Closed", "Open the lesson", "Cancel" and "Start live lesson" are inside the window
 
 #### Scenario: web-live-lesson/R1-S31 Starting by keyboard on the real application
 - **GIVEN** a teacher's course with one student the lesson is open for, and no live session
@@ -196,15 +202,27 @@ The loaded lesson page SHALL offer "Start live lesson" in its head. It opens a d
 - **AND** the start opens the live page of the new session, with the lesson title as its `h1`
 - **AND** `/teacher` then shows the running live lesson's banner, and its link leads back to that live page
 
+#### Scenario: web-live-lesson/R1-S32 A later read holds no students
+- **GIVEN** a start answered 404 or `LESSON_NOT_OPEN`, or an opening answered 204 or 404
+- **WHEN** the list read after it, or the retry of that read, answers empty
+- **THEN** the dialog shows the no-students state of web-live-lesson/R1-S10, with focus on "Cancel" and no banner
+
+#### Scenario: web-live-lesson/R1-S33 The list cannot be read after an opening
+- **GIVEN** the teacher has unticked «Вера Щукина», and the access request for «Борис Ёлкин» answered 204
+- **WHEN** the list read after it answers 500, or has no answer for 10 s and is aborted
+- **THEN** the dialog shows "The students could not be loaded." with "Try again" in the place of the submit, and focus is on "Try again"
+- **AND** a successful retry that says all three are open shows «Борис Ёлкин» ticked and «Вера Щукина» unticked, with no banner and focus on "Cancel"
+- **AND** after an opening answered 404, a successful retry shows no banner either
+
 ### Requirement: R15 The teacher's start page shows a running live lesson
 
-While a live session runs, `/teacher` SHALL show when it started and a link to its page. It SHALL read the current session at once, then 15 s after each answer, and at once when the window gets focus or the tab is visible again, one read at a time and none while the tab is hidden. A failed read SHALL change nothing shown. The banner SHALL NOT move focus.
+While a live session runs, `/teacher` SHALL show when it started and a link to its page. It SHALL read the current session at once, then 15 s after each answer, and at once when the window gets focus or the tab is visible again, one read at a time and none while the tab is hidden. A failed read SHALL change nothing shown, except a 401 or 403, handled as on any request. The banner SHALL NOT move focus, except to the `h1` when its focused link goes.
 
 #### Scenario: web-live-lesson/R15-S1 The first read
 - **GIVEN** the setup that every scenario of R15 has unless it says otherwise: a teacher with the UI in English and a visible tab; "the read" is `GET /api/teacher/live-sessions/current`
 - **WHEN** the teacher opens `/teacher`
 - **THEN** one read is sent at once, also while the course list has not answered
-- **AND** no other page sends it
+- **AND** no other page sends it on its own
 
 #### Scenario: web-live-lesson/R15-S2 A running live lesson
 - **WHEN** the read answers 200 with the session `s1` started at `2026-03-02T09:00:00Z`
@@ -219,6 +237,7 @@ While a live session runs, `/teacher` SHALL show when it started and a link to i
 - **GIVEN** the banner is shown
 - **WHEN** the next read answers 204
 - **THEN** the banner is gone
+- **AND** in a second run, with focus on the banner's link, focus is then on the page's `h1`
 
 #### Scenario: web-live-lesson/R15-S5 The page reads every 15 seconds
 - **WHEN** a read answers
@@ -267,3 +286,7 @@ While a live session runs, `/teacher` SHALL show when it started and a link to i
 - **GIVEN** the UI is in Russian
 - **WHEN** a live session runs
 - **THEN** the banner reads «Идёт онлайн-урок, начало: {time}.» with the time formatted for Russian, and the link «Перейти к онлайн-уроку»
+
+#### Scenario: web-live-lesson/R15-S14 A read answers 401 or 403
+- **WHEN** a read answers 401, and in a second run 403
+- **THEN** it is handled as on any other request: sign-in in the first run, the role check in the second, as in web-live-lesson/R14-S5

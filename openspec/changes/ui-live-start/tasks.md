@@ -7,12 +7,12 @@ Frontend only: no "Failing tests" section and no tests gate. A Vitest or Playwri
 ## 1. Shared pieces
 
 - [ ] 1.1 Add `startLiveSession` and `getCurrentLiveSession` to `src/api/liveSessions.ts`, sharing the shape check (design.md "Components"); verify in `src/api/liveSessions.test.ts`: path, method and body; 204 gives null with no body read; a wrong shape is rejected.
-- [ ] 1.2 Give `src/pages/usePolling.ts` the options `{ intervalMs, now }`; verify in a new `src/pages/usePolling.test.tsx` with fake timers: the defaults (first read after 3 s, none on `focus`), `now` (at mount, on focus, not while hidden, one at a time), the interval after each answer.
+- [ ] 1.2 Give `src/pages/usePolling.ts` the options `{ intervalMs, now }`; verify with cases added to the existing `src/pages/usePolling.test.tsx` (its tests stay unchanged), with fake timers: the defaults (first read after 3 s, none on `focus`), `now` (at mount, on focus, not while hidden, one at a time), the interval after each answer.
 - [ ] 1.3 Add the keys of design.md "Copy" to `en.json` and `ru.json` inside `live`; add `live.start.starting` and `live.start.opening` to `BUSY_KEYS` in `src/i18n/busyLabels.test.ts`; verify it, the i18n parity tests and `copyRules.test.ts`.
 
 ## 2. The banner on `/teacher` (R15)
 
-- [ ] 2.1 Add `src/ui/LiveSessionBanner` and the poll in `src/pages/CoursesPage.tsx` (declared after the list load, 10 s abort, silent failures; the first request is sent synchronously in the mount effect; a 204 body is never parsed); verify in a new `src/pages/CoursesPageLive.test.tsx` through `App`: R15-S1, S2, S3, S4, S5, S6, S7, S8, S9, S10, S11, S12, S13.
+- [ ] 2.1 Add `src/ui/LiveSessionBanner` and the poll in `src/pages/CoursesPage.tsx` (declared after the list load, 10 s abort, silent failures other than the client's 401 and 403 handling, focus to the `h1` when the banner goes with its link focused; the first request is sent synchronously in the mount effect; a 204 body is never parsed); verify in a new `src/pages/CoursesPageLive.test.tsx` through `App`: R15-S1, S2, S3, S4, S5, S6, S7, S8, S9, S10, S11, S12, S13, S14.
 - [ ] 2.2 Fake backends that answer 401 to an unknown url would end the session on the poll. Add `E204` in each and verify each file passes:
   - (1) `src/frame.test.tsx` `backend()` ~70-95, in `all`;
   - (2) `src/languageSwitch.test.tsx` `backend` ~62-88 (used by `web-client/R20-S1` ~104);
@@ -41,22 +41,23 @@ Frontend only: no "Failing tests" section and no tests gate. A Vitest or Playwri
   - (17) `e2e/items.spec.ts` `[web-content-items/R14-S1]` ~8961, at ~8978-9001: one more Tab onto "Start live lesson" between "Import from a file" and the skip link;
   - (18) `e2e/itemDraft.spec.ts` `[web-content-items/R14-S9]` ~193, at ~212-228: the same extra Tab;
   - (19) `e2e/homeworkSelect.spec.ts` `[web-homework/R1-S13]` `labels` ~170-178: add `copy.live.start.action`.
-- [ ] 3.4 Add `src/ui/StudentPickList` and the list of the dialog (load, retry, 404, ticks, limit, no students, all closed, nothing ticked, opening access; design.md "State and races", "Focus"); verify in `StartLiveDialog.test.tsx`: R1-S5, S6, S7, S8, S9, S10, S11, S12, S13, S14, S15.
+- [ ] 3.4 Add `src/ui/StudentPickList` and the list of the dialog (load, retry, 404, ticks, limit, no students, all closed, nothing ticked, opening access; the 10 s abort of the re-read, design.md "State and races", "Focus"); verify in `StartLiveDialog.test.tsx`: R1-S5, S6, S7, S8, S9, S10, S11, S12, S13, S14, S15, S33.
 
 ## 4. Starting (R1)
 
-- [ ] 4.1 Add the start and its outcomes (201, double press, pending, page left, 404, `LESSON_NOT_OPEN`, a failed re-read, `LIVE_SESSION_ACTIVE`, lost answer, other failure) and the Russian texts; verify in `StartLiveDialog.test.tsx`: R1-S16, S17, S18, S19, S21, S22, S23, S24, S25, S26, S27, S28, S29. Verify `src/confirmationDialogs.test.tsx` passes with no edit (the start dialog is a form dialog).
+- [ ] 4.1 Add the start and its outcomes (201, double press, pending, page left, 404, `LESSON_NOT_OPEN`, a failed re-read, `LIVE_SESSION_ACTIVE`, lost answer, other failure, the 10 s abort of the re-read and of `current`, an empty re-read) and the Russian texts; verify in `StartLiveDialog.test.tsx`: R1-S16, S17, S18, S19, S21, S22, S23, S24, S25, S26, S27, S28, S29, S32. Verify `src/confirmationDialogs.test.tsx` passes with no edit (the start dialog is a form dialog).
 
 ## 5. E2e and heights
 
-- [ ] 5.1 Add to `e2e/liveLesson.spec.ts`, keeping its API start for the existing tests: R1-S30 (360 px, a long Cyrillic name, a closed student, no side scroll) and R1-S31 (start with the button by keyboard on the real stack, the live page, then the banner on `/teacher` and its link; focus moved with `.focus()`), with a fixture that reads the current session and ends it also after a failure. Verify with `scripts/frontend-files check` and one more reading; the first run is on `main`.
+- [ ] 5.1 Add to `e2e/liveLesson.spec.ts`, keeping its API start for the existing tests: R1-S30 (360 px, a long Cyrillic name, a closed student, no side scroll of the page, the dialog or the list, the name inside the window) and R1-S31 (start with the button by keyboard on the real stack, the live page, then the banner on `/teacher` and its link; focus moved with `.focus()`), with a fixture that reads the current session and ends it also after a failure. Verify with `scripts/frontend-files check` and one more reading; the first run is on `main`.
 - [ ] 5.2 Measure in the local stack, at each test's own window size and page state, with no e2e run, whether the third head row (about 48 to 56 px) still leaves what the test needs: `e2e/items.spec.ts` `[web-content-structure/R9-S49]` "At the ends of the document..." ~1621 (1280x1100, a row of the second part wholly in view at scroll 0), `[web-content-structure/R9-S38]` ~1362 (1280x1000, rows clicked at scroll 0), `e2e/parts.spec.ts` `[web-content-structure/R9-S41]` ~867 (1280x1200, the page does not scroll). Where it does not fit, grow only that window height by the measured row, every assertion kept, and log it in the PR as a changed existing test for a fresh reviewer. Verify with the measured numbers in the report, for all three.
 - [ ] 5.3 Read `e2e/statusRegions.spec.ts` (`web-client` R31-S9: the empty region takes no space and is not `display: none`) and `e2e/studentResults.spec.ts` ~342-430 (`events.slice(0, 3)` and a late poll answer of the `/teacher` page before) against the built code; verify by naming in the report that neither needs an edit, or the edit made (additions only).
 
 ## 6. Verification
 
-- [ ] 6.1 Compare the scenarios with what was built (spec corrections in one commit), check that each of R1-S1..S31 and R15-S1..S13 has a test, and that each new or changed Vitest test has its break named in a report.
+- [ ] 6.1 Compare the scenarios with what was built (spec corrections in one commit), check that each of R1-S1..S33 and R15-S1..S14 has a test, and that each new or changed Vitest test has its break named in a report.
 - [ ] 6.2 Run `scripts/full-build` once, before the code gate request; it is green, the scenario coverage check included.
+- [ ] 6.3 Put the replacement sentence of the design.md section `Design code, "Outline head"` word for word in the PR block "Decisions to check" (`.agents/design/` is not edited); verify by reading the block back.
 
 ## Workflow follow-up
 

@@ -26,26 +26,29 @@ See proposal.md. Paths are relative to `frontend/src/`.
 | `api/liveSessions.ts` | `startLiveSession(courseId, lessonId, studentIds): Promise<LiveSession>` (POST) and `getCurrentLiveSession(signal?): Promise<LiveSession \| null>` (204 is null, with no `.json()`). Both use the shape check of `getLiveSession`, so a body of another shape throws. |
 | `pages/StartLiveDialog.tsx` | `{courseId, lessonId, courseHref, opener, fallbackFocus, onCancel, onGone}`. The list load (newest load wins, as `AllStudentsDialog`), the ticks, opening access, the start and its errors. It navigates to `/teacher/live/<id>` itself, only while still mounted. In `pages/` because it calls the API and sets no class. |
 | `ui/StudentPickList` | `{label, students: {id, name, open, checked, disabled}[], busy, openingId?, hint?, error?, onToggle(id, checked), onOpen(id, button), checkboxRef(id, element)}`. A fieldset with a legend, the hint, a `ul` of at most 30dvh that scrolls, the error under it. A row: `Choice`, for a closed student `StatusBadge` and a secondary `Button`; the checkbox is described by the badge. `busy` (a start is pending) disables everything; `openingId` makes that button busy and disables the other row buttons only. Rows are keyed by student id. The name wraps anywhere (`Choice` alone does not). |
-| `ui/LiveSessionBanner` | `{children?: string, link?: {to, label}}`. It only shows: a `StatusMessage tone="neutral"` that is always rendered, with the text and a `TextLink`, in the page gutters and the content's width, with a margin only when filled. |
+| `ui/LiveSessionBanner` | `{children?: string, link?: {to, label}, ref?: Ref<HTMLDivElement>}` (the ref is on its outer element). It only shows: a `StatusMessage tone="neutral"` that is always rendered, with the text and a `TextLink`, in the page gutters and the content's width, with a margin only when filled. |
 | `pages/usePolling.ts` | A third argument `{intervalMs = 3000, now = false}`. With `now` it reads at mount when the tab is visible and on the window's `focus`. The `running` guard already stops focus and visibility doubling. The defaults change nothing for the two users. |
-| `pages/CoursesPage.tsx` | Holds the current session and calls the poll hook after the list load's effect (P17), with `intervalMs: 15000, now: true`. Its `read` has its own `AbortController` with a 10 s timer and a mounted check; it catches every failure and keeps what is shown. `LiveSessionBanner` stands between `PageHeader` and `PageContent`. |
+| `pages/CoursesPage.tsx` | Holds the current session and calls the poll hook after the list load's effect (P17), with `intervalMs: 15000, now: true`. Its `read` has its own `AbortController` with a 10 s timer and a mounted check; it catches every failure and keeps what is shown (the client has already handled a 401 or 403). Before a 204 clears the session it checks whether focus is inside the banner, and then focuses `main h1`, as the list's retry does. `LiveSessionBanner` stands between `PageHeader` and `PageContent`. |
 | `pages/LessonPage.tsx` | The head button last in the row and in `UnseenActions`; a `startingLive` state that joins `closeDialogs` and `anyDialog`; `onGone` is `showGone`; `fallbackFocus` is the `h1`. |
 
 ### The head button and unsaved work
 
 - The press is ignored under the same conditions as "Select" (a move lock, a busy item other than a save).
-- It goes through `leaveItem`. The proceed opens the dialog, and first drops unsaved work as `openPickerDiscarding` does: a new item's draft by removing `?item`, a saved item's typed values by dropping the draft. With nothing unsaved it drops nothing.
+- It goes through `leaveItem`. The proceed opens the dialog, and first drops unsaved work as `openPickerDiscarding` does: a new item's draft by removing `?item`, a saved item's typed values by `dropDraft` and its typed exercise settings by `dropSettings()` (web-content-items R33). With nothing unsaved it drops nothing.
 
 ### State and races of the dialog
 
 - The list is `loading`, `failed` or `ready`. Only the newest load writes; unmount makes every load stale.
-- Ticks are a set of ids. First load: all open students when at most 30 are open, else none. Every later read: the ticked ids that are still listed and open. After an opening that succeeded, the opened id is added when fewer than 30 are ticked.
-- A re-read sets no `loading`: rows stay mounted, so focus and scroll stay.
+- Ticks are a set of ids. First load: all open students when at most 30 are open, else none. Every later read: the ticked ids that are still listed and open. After an opening that succeeded, the opened id is added when it is listed and open and fewer than 30 are ticked. A retry after a failed re-read is a later read.
+- A re-read sets no `loading`: rows stay mounted, so focus and scroll stay. It has its own `AbortController` with a 10 s timer (`listLessonStudents` takes a `signal`); an abort is a failure.
+- A retry after a failed re-read shows `live.start.changed` again when that re-read followed a failed start, and no banner when it followed an opening. A re-read, or its retry, that answers an empty list shows the no-students state and no banner.
 - One request at a time: a start and an opening exclude each other. The opening is pending until its re-read has answered, so the checkbox is enabled when focus goes to it. A start is pending until its failure is dealt with, the re-read or the `current` read included.
 - `Dialog busy` is true for both, which stops Escape and the close button.
-- Start: 201 navigates if mounted. 404 and 409 `LESSON_NOT_OPEN` re-read, then show `live.start.changed`; a 404 of the re-read calls `onGone`; another failure of it is `failed`. 409 `LIVE_SESSION_ACTIVE` reads `current` once: a session gives the banner with the link, null or a failure gives the banner alone. Anything else: `errorMessage`. The codes are branched on `ApiError.code`; no `errors.*` text is added.
+- Start: 201 navigates if mounted. 404 and 409 `LESSON_NOT_OPEN` re-read, then show `live.start.changed`; a 404 of the re-read calls `onGone`; another failure of it, the 10 s abort included, is `failed`. 409 `LIVE_SESSION_ACTIVE` reads `current` once, aborted after 10 s: a session gives the banner with the link, null or a failure gives the banner alone. Anything else: `errorMessage`. The codes are branched on `ApiError.code`; no `errors.*` text is added.
 - Opening: 204 re-reads; 404 re-reads and shows `live.start.changed`, or `onGone` when the re-read is 404; anything else is the banner.
-- The banner above the foot is cleared at each submit.
+- The banner above the foot is cleared at each submit and each opening press.
+- The field error is cleared as soon as a student is ticked, by hand or by an opening, and at each submit.
+- The start `POST` and the access `PUT` have no time limit.
 
 ### Focus
 
@@ -55,20 +58,30 @@ See proposal.md. Paths are relative to `frontend/src/`.
 | The list arrives | stays |
 | A retry of the list succeeds | "Cancel" |
 | "Open the lesson" answers 204 | that row's checkbox, unless the person moved to another control |
+| The same, the checkbox then disabled or absent | "Cancel", unless the person moved |
 | "Open the lesson" fails | that button |
-| A failed start (404, 409, other) | the submit, unless the person moved |
+| A failed start (404, 409, other) with the submit still there | the submit, unless the person moved |
+| A re-read fails | "Try again" |
+| A re-read answers an empty list | "Cancel" |
 | Nothing ticked | the first enabled checkbox, else the first "Open the lesson" |
 | Close | the head button, else the `h1` |
 | Not found from the dialog | the `h1` |
 | Success | the live page's `h1` |
+| `/teacher`: the banner goes while its link has focus | the `h1` |
 
 `useRefocusAfterError` takes the dialog's own banner text too, not only the error of `useSubmit`.
 
 ### Polling
 
 - One read at a time; the next timer starts when a read settles (answer, failure or abort).
-- 200 sets the session, 204 clears it, anything else changes nothing. A 401 is handled as on any request.
+- 200 sets the session, 204 clears it. A 401 or 403 is handled as on any request (`api/client.ts`: login page, role check); every other failure changes nothing.
 - An unchanged session renders the same DOM, so the status region does not announce it again.
+
+### Design code, "Outline head"
+
+The first sentence of the "Outline head" line in `.agents/design/design-code.md` ("Builder") lists only "Rename" and "Preview". This change does not edit that file; the PR block "Decisions to check" proposes this exact replacement of that sentence:
+
+> Outline head: the lesson title (`--text-title`, the page title of the builder; on phones it is in the title bar) and the quiet buttons "Rename" and "Preview" (icon + word), "Select" (word only), "Import from a file" and "Start live lesson" (icon + word), which wrap to more lines when they do not fit.
 
 ### Alternatives rejected
 
@@ -80,7 +93,7 @@ See proposal.md. Paths are relative to `frontend/src/`.
 
 ## Tests
 
-- Vitest: `pages/StartLiveDialog.test.tsx` through `App` on the lesson page (R1-S1 to S29), `pages/CoursesPageLive.test.tsx` with fake timers and a stubbed `document.hidden` (R15), `pages/usePolling.test.tsx` (the options and the unchanged defaults), `api/liveSessions.test.ts` (the two functions).
+- Vitest: `pages/StartLiveDialog.test.tsx` through `App` on the lesson page (R1-S1 to S29, S32, S33; fake timers for the 10 s aborts), `pages/CoursesPageLive.test.tsx` with fake timers and a stubbed `document.hidden` (R15), cases added to the existing `pages/usePolling.test.tsx` (the options and the unchanged defaults; its tests stay unchanged), `api/liveSessions.test.ts` (the two functions).
 - E2e, in `e2e/liveLesson.spec.ts`, first run on `main`: R1-S30 (360 px) and R1-S31 (start by keyboard on the real stack, then the banner on `/teacher`; focus moved with `.focus()`, not Tab). A fixture reads `current` after the test and ends the session, also after a failure. Both run on all 3 projects.
 - "The empty region takes no space" (R15-S3) is checked in a real layout by the existing `e2e/statusRegions.spec.ts` (`web-client` R31-S9); Vitest checks that the region has no content.
 - Existing tests to change: tasks.md, each entry by file and test.
@@ -90,17 +103,13 @@ See proposal.md. Paths are relative to `frontend/src/`.
 - [The banner arrives after the first paint and pushes the table down, so a press can land on another row] -> the read at mount keeps the window short; "Delete" still asks.
 - [The banner is up to 15 s stale] -> focus and a return to the tab read at once; the live page reads its own session.
 - [The dialog does not follow changes made elsewhere while open] -> a start then answers 404 or 409 and the list is re-read.
-- [The start, the students and the `current` read have no timeout] -> as every form dialog: a request that never answers keeps the dialog pending until the page is left.
+- [The start `POST` and the access `PUT` have no timeout] -> as every form dialog: a request that never answers keeps the dialog pending until the page is left. The reads of a pending dialog are aborted after 10 s.
 - [A visible `/teacher` tab keeps the login session alive] -> P15, the issue orders the poll.
 - [Elsewhere than `/teacher` a teacher is not told of a session started after the page was left] -> the 409 message on the next start links to it.
 
 ## Open Questions
 
-Not decided; nothing is specified for them.
-
-- At 30 ticked, the opened student's checkbox is disabled, so it cannot take the focus that follows an opening (R1-S13).
-- The list read after a successful opening fails: what is shown and where focus goes.
-- Whether "Choose at least one student." goes at the next tick or at the next press.
+None.
 
 ## Migration Plan
 
@@ -146,7 +155,7 @@ The dialog is `--dialog-width`, a centred form dialog; at 360 it is `100% - 2 * 
 | No students | muted text and "Go to the course"; "Cancel" only |
 | All closed | the list; the primary enabled |
 | Over 30 | muted `--text-small` hint under the legend; at 30 ticked the unticked boxes dimmed |
-| Nothing ticked | field error under the list |
+| Nothing ticked | field error under the list, gone at the next tick |
 | Opening | that button "Opening…"; the other row buttons, "Cancel", close and the primary disabled |
 | Starting | all disabled, the primary "Starting…" at the same width |
 | List changed, request error | danger banner above the foot |
@@ -154,7 +163,7 @@ The dialog is `--dialog-width`, a centred form dialog; at 360 it is `100% - 2 * 
 | Success | the dialog is gone with the page: the live page |
 | `/teacher`, no session or first read pending | nothing visible, no space |
 | `/teacher`, session running | neutral banner |
-| `/teacher`, failed read | what was shown before |
+| `/teacher`, failed read | what was shown before (401 and 403: as on any request) |
 
 ### Copy (i18n keys and text)
 
@@ -184,7 +193,7 @@ In `ru`, U+00A0 follows a one-letter word («к онлайн-уроку», «и 
 - The head button is the last tab stop of the head row, a native button.
 - Dialog order: close, then per row the checkbox and, when closed, "Open the lesson", then "Cancel", then the primary. First focus "Cancel". Focus rules: "Focus" above.
 - The list is a fieldset named "Students"; a row's label and checkbox are one hit target; a closed checkbox is described by its badge; the row button is named with the student.
-- Errors are alerts; the banner of `/teacher` is a polite status region that is always in the page; it moves no focus and an unchanged answer changes no text.
+- Errors are alerts; the banner of `/teacher` is a polite status region that is always in the page; it moves no focus, except to the `h1` when its focused link goes, and an unchanged answer changes no text.
 - A closed state is an icon and a word, never colour alone.
 
 ### Components and tokens

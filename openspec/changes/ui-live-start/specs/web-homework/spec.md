@@ -82,7 +82,7 @@ The loaded lesson page SHALL offer a quiet "Select", without an icon, after "Pre
 - **AND** once the request has answered, "Select" enters the mode
 
 #### Scenario: web-homework/R1-S13 The head row keeps its height, so nothing under the h1 moves
-- **GIVEN** the UI language `ru`, where the four head controls may stand on two lines, and `en`, at 80rem and at 360 CSS px, with the parts request held, and in a second run failed
+- **GIVEN** the UI language `ru`, where the five head controls may stand on several lines, and `en`, at 80rem and at 360 CSS px, with the parts request held, and in a second run failed
 - **WHEN** the page loads (second run: the teacher presses "Try again"), then the teacher presses "Select" and then "Cancel selection"
 - **THEN** what is under the outline head starts at the same height while loading or failed, once loaded, in select mode and after it
 - **AND** while loading or failed the unseen head buttons are not visible, not focusable and not in the accessibility tree
