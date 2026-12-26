@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { cleanup, render, screen } from '@testing-library/react'
 import i18next from 'i18next'
 import { afterEach, beforeEach, expect, test } from 'vitest'
@@ -5,7 +6,7 @@ import '../../i18n'
 import en from '../../i18n/en.json'
 import { freeTextEntry, type FreeTextContent } from './entry'
 
-// The `AnswerResult` of the free-text entry (web-item-free-text R6-S1 to R6-S3).
+// The `AnswerResult` of the free-text entry (web-item-free-text R6-S1 to R6-S3, R6-S8).
 
 beforeEach(async () => {
   await i18next.changeLanguage('en')
@@ -101,3 +102,19 @@ test.each([[''], ['   ']])(
     expect((group().lastElementChild as HTMLElement).textContent).toBe(text)
   },
 )
+
+test('[web-item-free-text/R6-S8] The CSS caps the sent text at 50ch with the end padding of the box, after the padding', () => {
+  // jsdom lays nothing out, so the rule is read as text (the browser test measures it)
+  const css = readFileSync(`${import.meta.dirname}/entry.module.css`, 'utf8')
+  const box = /^\.sentBox\s*\{([^}]*)\}/m.exec(
+    css.replace(/\/\*[\s\S]*?\*\//g, ''),
+  )![1]
+  const declarations = box.split(';').map((one) => one.trim())
+  const cap = declarations.indexOf(
+    'padding-inline-end: max(var(--space-group), 100% - 50ch - var(--space-group))',
+  )
+  expect(cap).toBeGreaterThan(-1)
+  expect(cap).toBeGreaterThan(
+    declarations.indexOf('padding: var(--space-group)'),
+  )
+})

@@ -35,6 +35,8 @@
 
 .sentBox {
   padding: var(--space-group);
+  /* Keeps the lines at most 50ch in a box as wide as the column (R6-S8). After `padding`. */
+  padding-inline-end: max(var(--space-group), 100% - 50ch - var(--space-group));
   border-radius: var(--radius);
   background: var(--color-surface-sunken);
   font-size: var(--text-base);
