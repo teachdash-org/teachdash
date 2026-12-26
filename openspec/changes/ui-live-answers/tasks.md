@@ -26,7 +26,7 @@ Frontend only: no "Failing tests" section and no tests gate. Each Vitest or Play
 
 ## 6. Leaving, the end and a participant who leaves (R3, R9)
 
-- [ ] 6.1 Add the discard guard on every way out, the latched kept panel at the end and on a participant leaving, the neutral banner and the announcement of a leave, the `reread` of a departed student and the focus on the `h1` when the dialog's opener is gone; verify in the same file: R9-S10, R9-S11, R9-S12, R9-S13, R9-S15, R9-S18, R9-S20, R3-S15, R3-S16, R3-S17; and that the R3 tests of `pages/LiveTeacherPage.test.tsx` still pass.
+- [x] 6.1 Add the discard guard on every way out, the latched kept panel at the end and on a participant leaving, the neutral banner and the announcement of a leave, the `reread` of a departed student and the focus on the `h1` when the dialog's opener is gone; verify in the same file: R9-S10, R9-S11, R9-S12, R9-S13, R9-S15, R9-S18, R9-S20, R3-S15, R3-S16, R3-S17; and that the R3 tests of `pages/LiveTeacherPage.test.tsx` still pass.
 
 ## 7. E2e and verification
 
