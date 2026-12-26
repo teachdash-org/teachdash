@@ -40,7 +40,7 @@ Each statement had to take the eviction rule and stay under 500 characters. `scr
 | Only 400 `WRONG_PASSWORD` counts for the user, success resets it, and other outcomes give the slot back. | For a user only 400 `WRONG_PASSWORD` counts; success resets, others free the slot. |
 | (nothing about a full store) | To fit a new user, a full store forgets expired counts, else one live count: under-limit if any, soonest-ending. |
 
-### student-enrolment R16 (499 to 486 characters)
+### student-enrolment R16 (499 to 489 characters)
 
 | Before | After |
 |---|---|
@@ -49,7 +49,7 @@ Each statement had to take the eviction rule and stay under 500 characters. `scr
 | Over it a call MUST answer 429 `RATE_LIMITED` (a bulk line fails with it) with `Retry-After` and change nothing. | Excess MUST get 429 `RATE_LIMITED`, `Retry-After` (a bulk line fails so), no change. |
 | A 404 or 409 spends no slot, except accounts R23's 409 `EMAIL_TAKEN`. | 404/409 spend none but accounts R23's `EMAIL_TAKEN`. |
 | `response` mode and other callers are free. | `response` mode/other callers: free. |
-| (nothing about a full store) | For a new teacher, a full store forgets expired counts, else one live count: under-limit if any, soonest-ending. |
+| (nothing about a full store) | To fit a new teacher, a full store forgets expired counts, else one live count: under-limit if any, soonest-ending. |
 
 ### student-enrolment R19 (462 to 499 characters)
 
