@@ -5,6 +5,8 @@ import java.util.Map;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
+import com.teachdash.courses.domain.Course;
+
 /** The limits of extraction and the English name of each content language for the prompt. */
 @ConfigurationProperties(prefix = "teachdash.import")
 public record ImportExtractProperties(
@@ -18,5 +20,14 @@ public record ImportExtractProperties(
 
 	public record Language(
 			String name) {
+	}
+
+	/** The words of a prompt that name the languages of the course, without a full stop. */
+	String courseLanguages(Course course) {
+		String taught = "The course is taught in " + languages.get(course.instructionLanguage()).name();
+		if (course.targetLanguage() != null) {
+			taught += " and teaches " + languages.get(course.targetLanguage()).name();
+		}
+		return taught;
 	}
 }

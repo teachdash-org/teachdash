@@ -16,11 +16,11 @@ context with the fake provider. Each test must fail at its THEN.
 
 ## 2. Test review
 
-- [ ] 2.1 Engineer approves tests in the PR. HARD STOP
+- [x] 2.1 Engineer approves tests in the PR. HARD STOP
 
 ## 3. Refactoring (backend)
 
-- [ ] 3.1 Move `ask`, `requireValidItem` and the prompts to `RegionExtractor`, the JSON reading
+- [x] 3.1 Move `ask`, `requireValidItem` and the prompts to `RegionExtractor`, the JSON reading
   to `AnswerJson` and the pixel rounding to one function used by `PageCropper` (design D-1,
   D-4), with no behaviour change; verify the existing extraction, parser and crop tests pass
   with no edit
