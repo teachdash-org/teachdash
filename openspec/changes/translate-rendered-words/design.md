@@ -54,7 +54,8 @@ library (a new dependency, on the stop list).
 
 ### The reducer
 
-A new class `RenderedText` in `translation.domain`, `String of(CharSequence source)`. It is no
+A new class `RenderedText` in `translation.domain`, `String of(CharSequence source)`, with the
+inline pass of a block in `InlineText` and the pairing in `Emphasis`. It is no
 block parser. The unit is a *run*: it is reduced only when all its lines fit one shape, else it is
 copied unchanged and the answer is today's. Lines are never split off a run, but for the headings
 at its start. Splitting or joining lines in doubt is unsafe: each pairs marks that the page does

@@ -25,13 +25,13 @@
 
 ## 2. Test review
 
-- [ ] 2.1 Engineer approves tests in the PR. HARD STOP
+- [x] 2.1 Engineer approves tests in the PR. HARD STOP
 
 ## 3. Implementation (backend)
 
-- [ ] 3.1 Write `RenderedText` as the design says (runs, fence signs, headings, shapes, inline pass, pairing, one output) and
+- [x] 3.1 Write `RenderedText` as the design says (runs, fence signs, headings, shapes, inline pass, pairing, one output) and
   remove the `STUB` mark. Verify: `RenderedTextTest` passes.
-- [ ] 3.2 Add the second form to `TranslationService.requireInItem` for the Markdown fields by
+- [x] 3.2 Add the second form to `TranslationService.requireInItem` for the Markdown fields by
   item type and top-level key, only after no stored string matched; update the comments that
   describe the match. Verify: `TranslationRenderedWordsTest` and `TranslationSelectionTest`
   pass, `HiddenPartTranslationTest` and `TeacherOnlyTranslationTest` pass unchanged.
