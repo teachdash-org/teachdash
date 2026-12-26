@@ -49,6 +49,18 @@ The floating "Translate" button stands under the selected words and covers the t
 - D31 The existing tests listed in the research report under "Tests" change with their scenarios: a THEN replaced as the issue decides, not weakened. They are listed in "Decisions to check".
 - D32 Spec: `web-translate` only, R1 and R4 MODIFIED, nothing ADDED. No scenario is removed; new scenario ids continue after the last `S<n>` of the requirement on `main` (R1-S27 and R4-S12, to be checked). Each requirement text stays under 500 characters.
 
+### Decisions after critic round 1 (`frontend-spec-critic-1.md`)
+
+Main agent, on the engineer's delegation:
+
+- D33 (F1-F9) Fix as the report says, with every "Fix touches" and "Same class elsewhere". For F7 the design gets a crop, not a `no shot:` line. D25 and D26 are accepted.
+- D34 (F10) Low. If the watcher of D26 covers the open popover with no extra code, let it, and the design says so; otherwise it is one line under "Not filed".
+
+Orchestrator, read from the code (delegated run):
+
+- D35 (F10) It does cover it: the button and the popover from 64rem share `watchSelectionPosition` in `translateAnchor.ts`, so the observer goes there, once, for both. The design says so and R1-S29 gets one line: the open popover from 64rem is placed again too. Its placement rule does not change (D12). F10 is so fixed in this change and nothing goes under "Not filed" for it.
+- D36 (F5) Besides the words "to the button or item" in R4, R4-S5 gets one line: Tab out while the button is gone (the item was read again) puts focus on the item. This is today's behaviour; it gets a Vitest case.
+
 ### Research angles
 
 One angle, a `frontend-researcher` pass on the open points of the clarify step (what the button covers, small windows and the keyboard, what a field is, every path that returns focus, `tabindex="-1"` in marked text, the dock on a phone, existing tests). Conclusion: D1-D11 are buildable with no new token, component, copy or i18n key; the button needs its own "above first / docked" placement while the popover keeps today's; Escape and close alone change the focus path; Tab needs one more condition. The open design questions it raised are decided in D12-D23.
@@ -57,7 +69,7 @@ One angle, a `frontend-researcher` pass on the open points of the clarify step (
 
 - From 64rem the button stands above the whole selection, and below its end only when there is no room above. A button above the words stays clear of the bottom bars and inside the window.
 - Below 64rem the button is docked at the inline end above the tab bar and the highest shown bottom bar; words under the dock move it above the selection.
-- The shown button is placed again when a bottom bar appears, goes or changes its height.
+- The shown button, and the open popover from 64rem, are placed again when a bottom bar appears, goes or changes its height.
 - In a line with a form field the gap is measured from the fields too, for the button and the popover.
 - Escape and close remove the panel and the button and put focus on the item. The same selection does not bring the button back.
 - Tab from a formula of the marked text reaches the button.

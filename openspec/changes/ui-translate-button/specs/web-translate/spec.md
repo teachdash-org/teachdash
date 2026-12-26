@@ -191,6 +191,7 @@ On the student lesson, live and homework pages and the teacher preview, a select
 - **GIVEN** the button shown, docked at a phone width, and in a second run by the selection at 1280
 - **WHEN** a bottom bar (such as the live session banner) appears where the button stands, changes its height or goes, with no scroll and no resize of the window
 - **THEN** the button is placed again by the rules of R1-S22, R1-S28 and R4-S2, so it does not cover a bar that appeared or grew
+- **AND** an open popover at 1280 is placed again too, by its unchanged placement rule
 
 #### Scenario: web-translate/R1-S30 The gap is kept from the fields of the line
 - **GIVEN** a gap-fill sentence with its input, a dropdown sentence with its select, and a word-box sentence with its gap button
@@ -201,22 +202,22 @@ On the student lesson, live and homework pages and the teacher preview, a select
 
 ### Requirement: R4 The panel works on a phone, by keyboard, with assistive technology and in Russian
 
-Below 64rem the panel SHALL be a sheet above the tab bar, from 64rem a popover. The button is reachable by Tab after its text and stays while its panel is open or it has focus, until Escape or close. Focus moves into the panel on open; Escape and close remove both and focus the item; Tab out returns it to the button; never to `<body>`. A completed outside press closes it, focus staying there. One panel at a time. Results and errors are announced; every UI string is in `en` and `ru`.
+Below 64rem the panel SHALL be a sheet above the tab bar, from 64rem a popover. The button is reachable by Tab after its text and stays while its panel is open or it has focus, until Escape or close. Focus moves into the panel on open; Escape and close remove both and focus the item; Tab out returns it to the button or item; never to `<body>`. A completed outside press closes it, focus staying there. One panel at a time. Results and errors are announced; every UI string is in `en` and `ru`.
 
 #### Scenario: web-translate/R4-S1 A sheet on a phone and a popover on a desktop
 - **GIVEN** the lesson page with a long translation and the UI language `ru`, at 360 CSS px and at 1280
 - **WHEN** the panel is open
 - **THEN** at 360 it spans the width, its bottom edge is the top of the tab bar, it is at most half the window high and scrolls inside, and the page has no horizontal scroll and no clipped button
 - **AND** at 1280 it is a box of at most `--picker-width` near the selection, wholly inside the window
-- **AND** at 1280 it stands below the selection, and above "Translate" only when there is no room below
+- **AND** at 1280 it stands below the selection where it fits there; where it fits only above "Translate", it stands there; where it fits on neither side, it stays inside the window
 - **AND** where the window has room for it below or above the button, it does not cover "Translate"
 
 #### Scenario: web-translate/R4-S2 The homework bar and the tab bar do not hide the button or the sheet
-- **GIVEN** a homework page at 360 CSS px with a selection in the lowest visible line above the sticky bar
+- **GIVEN** a homework page at 360 CSS px with a selected word at the start of the lowest visible line above the sticky bar
 - **WHEN** the button is shown and then pressed
 - **THEN** the button and the whole sheet are on top: neither the tab bar nor the homework bar covers any part of them
-- **AND** below 64rem the button is docked 12 px above the highest of the shown bottom bars (homework bar, follow bar, live session banner), and never over the tab bar; it may cover lesson text
-- **AND** a bar counts only while the docked box fits above it: where the homework bar has ridden up near the top of the window, the button is docked above the next bar or the tab bar
+- **AND** unless the selection meets the docked box (R1-S28), below 64rem the button is docked 12 px above the highest of the shown bottom bars (homework bar, follow bar, live session banner), and never over the tab bar; it may cover lesson text
+- **AND** a bar counts only while the docked box fits above it: where the homework bar has ridden up near the top of the window, the button, where docked, stands above the next bar or the tab bar
 
 #### Scenario: web-translate/R4-S3 The button follows its text in the tab order
 - **GIVEN** a selection in an item's paragraph, and in a second run in a test option
@@ -231,12 +232,13 @@ Below 64rem the panel SHALL be a sheet above the tab bar, from 64rem a popover. 
 - **WHEN** the reader presses it, and then presses Escape, and in a second run the close button
 - **THEN** on open focus is on the dialog, whose controls follow in the order close, then "Try again" or "Add to dictionary"
 - **AND** Escape and close remove the dialog and "Translate" and put focus on the item, not on `<body>`
-- **AND** while the words stay selected, the button does not come back
+- **AND** a later press that leaves the same words selected, or the same range set again with no other selection settled between, brings no button back
 - **AND** in a third run the browser selection collapses at the press: "Translate" stays while the panel is open, and Escape or close removes it too
 
 #### Scenario: web-translate/R4-S5 Tab out closes the panel
 - **WHEN** Tab is pressed on the last control of the dialog, and in a second run Shift+Tab on the dialog or its first control
 - **THEN** the dialog closes and focus is on "Translate"
+- **AND** where "Translate" is gone because the item was read again, Tab out puts focus on the item
 - **AND** where the browser selection had collapsed at the press, "Translate" stays while it has focus and goes after it loses it
 
 #### Scenario: web-translate/R4-S6 A press outside closes and keeps the focus there
@@ -256,6 +258,7 @@ Below 64rem the panel SHALL be a sheet above the tab bar, from 64rem a popover. 
 - **WHEN** other words are selected with the keyboard and "Translate" is pressed
 - **THEN** at every moment at most one dialog exists, and the new one quotes the new words
 - **AND** if focus was in the panel when the new words were selected, that panel closes and focus is on "Translate", not on `<body>`
+- **AND** where that button is gone because the item was read again, focus is on the item
 
 #### Scenario: web-translate/R4-S9 The result is announced in its language
 - **GIVEN** an open panel with a held request
@@ -276,7 +279,7 @@ Below 64rem the panel SHALL be a sheet above the tab bar, from 64rem a popover. 
 
 #### Scenario: web-translate/R4-S12 Where Tab stays native
 - **GIVEN** a selection in item text with "Translate" shown
-- **WHEN** Tab is pressed with focus in a control that does not contain all the selected words (a link, an input, the radio of the option), and in other runs, with focus on the page or a container of the text, with Shift, Ctrl or Meta held
+- **WHEN** Tab is pressed with focus in a control that does not contain all the selected words (a link, an input, the radio of the option) or in a `tabindex="-1"` element outside the marked text that does not contain them (a heading, another item's frame), and in other runs, with focus on the page or a container of the text, with Shift, Ctrl or Meta held
 - **THEN** the key keeps its native behaviour: it is not suppressed and the app does not move focus
 - **AND** the same with no button shown (nothing selected, or hidden by Escape) and focus on the page or a container of the text
 - **AND** with the panel open and focus on the page or a container of the text, the rule of R4-S3 for such a focus does not apply; Tab inside the dialog stays as R4-S5 says
@@ -284,5 +287,5 @@ Below 64rem the panel SHALL be a sheet above the tab bar, from 64rem a popover. 
 
 #### Scenario: web-translate/R4-S13 A word selected again after a collapsed selection offers the button
 - **GIVEN** an open panel for a word whose browser selection collapsed at the press
-- **WHEN** the reader presses Escape, and in a second run the close button, and then selects the same word again, as a double click does
+- **WHEN** the reader presses Escape, and in a second run the close button, and then selects the same word again, as a double click does, before the selection left after Escape or close has rested (within the settle delay, with no settled change between)
 - **THEN** "Translate" is shown again for it
