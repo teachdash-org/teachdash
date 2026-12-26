@@ -28,12 +28,12 @@ Frontend only: no "Failing tests" section and no tests gate. A Vitest or Playwri
 
 ## 3. The head button and the list (R1)
 
-- [ ] 3.1 Add the head button to `src/pages/LessonPage.tsx` (row and `UnseenActions`, the ignored press, the unsaved work, `closeDialogs`, `anyDialog`) and `src/pages/StartLiveDialog.tsx` as a shell that opens and closes; verify in a new `src/pages/StartLiveDialog.test.tsx` through `App`: R1-S1, S2, S3, S4, S20.
-- [ ] 3.2 Update `src/pages/LessonPage.test.tsx` and verify it passes:
+- [x] 3.1 Add the head button to `src/pages/LessonPage.tsx` (row and `UnseenActions`, the ignored press, the unsaved work, `closeDialogs`, `anyDialog`) and `src/pages/StartLiveDialog.tsx` as a shell that opens and closes; verify in a new `src/pages/StartLiveDialog.test.tsx` through `App`: R1-S1, S2, S3, S4, S20.
+- [x] 3.2 Update `src/pages/LessonPage.test.tsx` and verify it passes:
   - (10) `[web-content-items/R21-S1]` ~5838, the list of the head row's `textContent` (~5853-5858): append `'Start live lesson'`;
   - (11) `[web-content-items/R21-S2]` ~5868: the string at ~5939, `'RenamePreviewSelectImport from a file'`, gets `Start live lesson` appended;
   - (12) `[web-content-items/R21-S3]` ~5950: add `index(start) === index(importLink) + 1` and change the skip link's line (~5970) to `index(skip) === index(start) + 1`.
-- [ ] 3.3 Edit the e2e specs for the head button (not run):
+- [x] 3.3 Edit the e2e specs for the head button (not run):
   - (13) `e2e/lessonMarks.spec.ts` `[web-content-structure/R20-S24]` ~1523: in the three exact lists (~1578 at 1280, ~1593 at 1024, ~1634 at 360) add `'Start live lesson'` after `'Import from a file'`;
   - (14) same file, `[web-content-structure/R20-S25]` (`ru`) ~1644: the head row's button count (~1686) `toBe(2)` becomes 3, and its comment names the third;
   - (15) `e2e/partsPhone.spec.ts` `[web-content-structure/R9-S15]` ~165-188: add `ru.live.start.action` after `ru.imports.entry`;

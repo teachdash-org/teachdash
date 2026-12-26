@@ -1579,6 +1579,7 @@ test('[web-content-structure/R20-S24] Keyboard order with "Add lesson" and "Rena
     'Preview: Greetings',
     'Select',
     'Import from a file',
+    'Start live lesson',
     ...outline,
   ])
 
@@ -1594,6 +1595,7 @@ test('[web-content-structure/R20-S24] Keyboard order with "Add lesson" and "Rena
     'Preview: Greetings',
     'Select',
     'Import from a file',
+    'Start live lesson',
     ...outline,
   ])
 
@@ -1635,6 +1637,7 @@ test('[web-content-structure/R20-S24] Keyboard order with "Add lesson" and "Rena
     'Preview: Greetings',
     'Select',
     'Import from a file',
+    'Start live lesson',
     ...outline,
   ])
   expect(phone).not.toContain(en.lessons.add)
@@ -1683,12 +1686,12 @@ test('[web-content-structure/R20-S25] In Russian the buttons and dialogs read in
     const title = await boxOf(h1)
     const button = await boxOf(rename)
     expect(button.y, `${width}`).toBeGreaterThan(title.y + title.height)
-    // touching no other button: the head row holds two buttons, «Переименовать» and «Выбрать»,
-    // and "Preview" and "Select" stand --space-button-gap clear of it
+    // touching no other button: the head row holds three buttons, «Переименовать», «Выбрать»
+    // and «Начать онлайн-урок», and "Preview" and "Select" stand --space-button-gap clear of it
     const headButtons = await rename.evaluate(
       (element) => element.parentElement!.querySelectorAll('button').length,
     )
-    expect(headButtons).toBe(2)
+    expect(headButtons).toBe(3)
     const gap = await tokenPx(page, '--space-button-gap')
     for (const other of [
       page.getByRole('link', { name: `${ru.lessonPreview.action}: ${long}` }),

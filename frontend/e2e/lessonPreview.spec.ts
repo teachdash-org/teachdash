@@ -620,7 +620,8 @@ test('[web-content-items/R21-S3] The tab order is "Rename", "Preview", then the 
   await page.getByRole('button', { name: en.lessons.add }).focus()
   await page.keyboard.press(tab)
 
-  // then the order is "Rename", "Preview", "Select", "Import from a file", the skip link
+  // then the order is "Rename", "Preview", "Select", "Import from a file", "Start live
+  // lesson", the skip link
   const select = page.getByRole('button', {
     name: en.homeworkSelect.start,
     exact: true,
@@ -633,10 +634,18 @@ test('[web-content-items/R21-S3] The tab order is "Rename", "Preview", then the 
   const entry = page.getByRole('link', { name: en.imports.entry, exact: true })
   await page.keyboard.press(tab)
   await expect(entry).toBeFocused()
+  const start = page.getByRole('button', {
+    name: en.live.start.action,
+    exact: true,
+  })
+  await page.keyboard.press(tab)
+  await expect(start).toBeFocused()
   await page.keyboard.press(tab)
   await expect(skip).toBeFocused()
 
   // and Shift+Tab from the skip link goes back over the same stops to "Rename"
+  await page.keyboard.press(`Shift+${tab}`)
+  await expect(start).toBeFocused()
   await page.keyboard.press(`Shift+${tab}`)
   await expect(entry).toBeFocused()
   await page.keyboard.press(`Shift+${tab}`)

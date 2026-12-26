@@ -64,6 +64,7 @@ import { ItemPicker, useItemPicker } from '../ui/ItemPicker'
 import { ItemsBody } from '../ui/ItemRows'
 import { rowName, rowParts } from '../ui/rowParts'
 import { nextSurviving } from './nextSurviving'
+import { StartLiveDialog } from './StartLiveDialog'
 import { usePendingFocus } from './usePendingFocus'
 import { isPlainClick, useLeaveGuardRegistration } from '../ui/LeaveGuard'
 import { LiveStatus } from '../ui/LiveStatus'
@@ -438,6 +439,10 @@ function LessonView({
   }>()
   const [homeworkDraft, setHomeworkDraft] =
     useState<HomeworkDraft>(EMPTY_HOMEWORK_DRAFT)
+  // The dialog of web-live-lesson R1, opened by the head's "Start live lesson".
+  const [startingLive, setStartingLive] = useState<{
+    opener: HTMLButtonElement
+  }>()
   const selectButton = useRef<HTMLButtonElement>(null)
   // "Cancel selection": the last focus fallback of the mode, where "Add part" is outside it.
   const cancelSelect = useRef<HTMLButtonElement>(null)
@@ -462,6 +467,7 @@ function LessonView({
     setMovingItem(undefined)
     setDiscarding(undefined)
     setHomeworkDialog(undefined)
+    setStartingLive(undefined)
   }
 
   // The course, the lessons and the parts load together. A 404 from any is the not-found
@@ -2322,6 +2328,7 @@ function LessonView({
     openDraftDiscarding: typeof openDraftDiscarding
     openMove: typeof openMove
     finishMove: typeof finishMove
+    openStartLive: typeof openStartLive
   }>(undefined)
   // Focus when the dialog's opener has left the page (the window crossed 64rem, so the pane
   // was rebuilt): the Title input, else the editor's heading, never <body> (R8-S11).
@@ -2374,6 +2381,7 @@ function LessonView({
     deletingItem ||
     movingItem ||
     discarding ||
+    startingLive ||
     (selecting && homeworkDialog),
   )
   useLayoutEffect(() => {
@@ -2472,12 +2480,32 @@ function LessonView({
     if (draftSelected && itemDraft) dropDraft(itemDraft)
     openDraft(partId, type, entry)
   }
-  // "Select": ignored while a request holds the page, except the Save of the open item, which
-  // the leave guard covers as it does a row press.
+  // A head button that leaves the open item is ignored while a request holds the page, except
+  // the Save of the open item, which the leave guard covers as it does a row press.
+  const headPressIgnored = () =>
+    lock.current === 'move' || (items.busy() && savingItem === undefined)
+
   function onSelect(opener: HTMLButtonElement) {
-    if (lock.current === 'move') return
-    if (items.busy() && savingItem === undefined) return
+    if (headPressIgnored()) return
     leaveItem(() => latestActions.current?.enterSelect(), opener)
+  }
+
+  function onStartLive(opener: HTMLButtonElement) {
+    if (headPressIgnored()) return
+    leaveItem(() => latestActions.current?.openStartLive(opener), opener)
+  }
+
+  // The dialog leaves the page as it is, so unsaved work is dropped first: "Discard changes"
+  // was confirmed (web-content-items R33 covers the typed settings).
+  function openStartLive(opener: HTMLButtonElement) {
+    if (leaveGuarded) {
+      if (draftSelected) removeItemFromAddress()
+      else {
+        if (itemDraft) dropDraft(itemDraft)
+        dropSettings()
+      }
+    }
+    setStartingLive({ opener })
   }
 
   function enterSelect() {
@@ -2561,6 +2589,7 @@ function LessonView({
       openDraftDiscarding,
       openMove,
       finishMove,
+      openStartLive,
     }
   })
 
@@ -3781,6 +3810,13 @@ function LessonView({
               >
                 {t('imports.entry')}
               </ButtonLink>
+              <Button
+                variant="quiet"
+                icon="play"
+                onClick={(event) => onStartLive(event.currentTarget)}
+              >
+                {t('live.start.action')}
+              </Button>
             </>
           ) : (
             <UnseenActions
@@ -3789,6 +3825,7 @@ function LessonView({
                 { label: t('lessonPreview.action'), icon: 'eye' },
                 { label: t('homeworkSelect.start') },
                 { label: t('imports.entry'), icon: 'plus' },
+                { label: t('live.start.action'), icon: 'play' },
               ]}
             />
           )
@@ -4160,6 +4197,17 @@ function LessonView({
             onCancel={() => setHomeworkDialog(undefined)}
             onAdded={onHomeworkAdded}
             onGone={reloadAllItems}
+          />
+        ) : null}
+        {startingLive ? (
+          <StartLiveDialog
+            courseId={courseId}
+            lessonId={lessonId}
+            courseHref={courseHref}
+            opener={startingLive.opener}
+            fallbackFocus={heading}
+            onCancel={() => setStartingLive(undefined)}
+            onGone={showGone}
           />
         ) : null}
         {creating ? (

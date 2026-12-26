@@ -8997,6 +8997,10 @@ test('[web-content-items/R14-S1] The first link is the first stop of the part li
     page.getByRole('link', { name: en.imports.entry, exact: true }),
   ).toBeFocused()
   await page.keyboard.press('Tab')
+  await expect(
+    page.getByRole('button', { name: en.live.start.action, exact: true }),
+  ).toBeFocused()
+  await page.keyboard.press('Tab')
 
   // then the link is the next stop, shown with a focus ring over the top of the first head
   await expect(link).toBeFocused()
