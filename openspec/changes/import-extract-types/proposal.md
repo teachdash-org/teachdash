@@ -47,7 +47,9 @@ Decided by the main agent on the engineer's delegation (unattended run) unless m
    refuses (a `test` question without a correct option, a `correct` equal to no option, also
    empty `options` in `test` and `dropdown`, an unknown true-false answer). One call where it cannot: all the item validator refuses
    (limits, repeats, blanks, no gap, empty `pieces`,
-   `questions`, `statements` or `pairs`), `empty`, `other_type`. The mechanism does not change.
+   `questions`, `statements` or `pairs`), `empty`, `other_type`. The retry rule does not change;
+   the only change of the shared mechanism is the parser's refusal of a repeated key
+   (clarification 16).
 8. An answer cut at `extract-max-output-tokens` (4000) is broken JSON: two calls, then
    `EXTRACTION_INVALID`, and the teacher marks a smaller region. The limit is not raised;
    this is logged for the owner.
@@ -74,6 +76,14 @@ Decided by the main agent on the engineer's delegation (unattended run) unless m
     R10-S1 to S3, S5 that spell out what clarifications 2 and 4 already say (blank text kept,
     unknown keys ignored, more wrong shapes); no behaviour changed. In
     R9-S6 two lists got one more valid entry (F2). The spec gate was approved before this.
+16. Decided in the code phase. The shared answer parser refuses an answer in which one JSON
+    object has the same key twice, at any depth, as an unreadable answer: two provider calls,
+    then `EXTRACTION_INVALID`. Reason: before, the last value won and text was lost silently,
+    against clarification 4. The parser is shared, so this holds for `theory` and for `empty`
+    and `other_type` answers too. The same key in sibling objects is fine.
+17. After the code reviews, cases and phrases were added to R9-S4 to S6 and R10-S4 to S6 (F6,
+    F7, F8 and code-gate F1). No assertion is removed and these additions change no behaviour.
+    The approved test files are changed for this, a run decision that only strengthens them.
 
 ## Research
 
@@ -87,6 +97,7 @@ becomes wrong; `test` accepts a question with no correct option, so the mapper m
 - Six item extractors: `gap-fill`, `gap-fill-word-box`, `dropdown`, `test`, `true-false`,
   `matching`. `GET /api/teacher/imports/extractors` lists them beside `theory`.
 - The shared system prompt says when `answerSource` is `page` (clarification 5).
+- The shared answer parser refuses a repeated key, also for `theory` (clarification 16).
 
 ## Capabilities
 
@@ -97,7 +108,7 @@ None.
 ### Modified Capabilities
 
 - `content-import`: adds R9 (gap family) and R10 (list family). No existing requirement
-  changes.
+  changes: a repeated key makes the answer unreadable, which R7 already rejects.
 
 ## Out of Scope
 
@@ -109,4 +120,4 @@ None.
 ## Impact
 
 Backend only: new classes in `imports/domain/extract`, one line of the system prompt in
-`ImportExtractionService`. No API shape, database, setting or dependency change.
+`ImportExtractionService`, one setting of `ExtractionAnswerParser`. No API shape, database, setting or dependency change.

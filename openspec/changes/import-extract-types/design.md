@@ -11,7 +11,8 @@ bean with `type`, `hasAnswers`, `answerSchema`, `promptText` and `payload(JsonNo
 
 **Goals:** six extractor beans, each `hasAnswers` true, in `imports/domain/extract`.
 
-**Non-Goals:** any change of the mechanism, parser, endpoint, item types or settings.
+**Non-Goals:** any change of the mechanism, endpoint, item types or settings; the answer parser gets
+one setting (below) and no other change.
 
 ## Decisions
 
@@ -42,11 +43,21 @@ wrong shape; all other unknown keys are ignored, as R7-S8 does. The list family 
 array of objects and fails the whole answer on the first bad entry. Alternative: one generic
 schema-driven mapper; rejected, six short classes are easier to read.
 
+### A repeated key
+
+The shared `ExtractionAnswerParser` refuses an answer in which one JSON object has the same key
+twice, at any depth, as an unreadable answer (Jackson's `FAIL_ON_READING_DUP_TREE_KEY`): two
+calls, then `EXTRACTION_INVALID`. Before, the last value won and text was lost silently, against
+clarification 4. The same key in sibling objects is fine. The parser is shared, so this holds for
+`theory` and for `empty` and `other_type` answers too: it refuses before it reads `status`. R7's
+sentence already rejects an unreadable answer, so no requirement is modified. Alternative: a check
+in each extractor; rejected, it sees the tree only after the earlier value is gone.
+
 ### Failures
 
 | Failure | Provider calls | Code |
 | --- | --- | --- |
-| not parseable (also cut), wrong shape, `answerSource` missing, forbidden character | 2 | `EXTRACTION_INVALID` |
+| not parseable (also cut, or a repeated key), wrong shape, `answerSource` missing, forbidden character | 2 | `EXTRACTION_INVALID` |
 | `test` question without a correct option, `correct` naming no option (also empty `options` in `test` and `dropdown`), unknown true-false answer | 2 | `EXTRACTION_INVALID` |
 | anything the item validator refuses (limits, repeats, blanks, no gap, empty `pieces`, `questions`, `statements`, `pairs`) | 1 | `EXTRACTION_INVALID` |
 | `status` `empty` | 1 | `NOTHING_RECOGNISED` |
@@ -94,7 +105,8 @@ show that the six exist: R9-S4 and R10-S4 do. None of them changes.
 
 ### Backend checklist
 
-- Malformed or repeated input: R9-S5, S6, S9 and R10-S5, S6, S9. No new request field or flag.
+- Malformed or repeated input: R9-S5, S6, S9 and R10-S5, S6, S9; a repeated key in the answer:
+  R9-S5 (also `theory`) and R10-S5. No new request field or flag.
 - Saved answers of an item whose flag changes later, copying, homework, results, the
   student's response: not applicable, this change stores nothing; a saved draft is an
   ordinary item of its type.
