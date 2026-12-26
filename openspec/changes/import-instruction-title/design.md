@@ -48,11 +48,11 @@ The result is plain text; nothing of Markdown or formulas is rendered or removed
 
 `PageAnalyser.userText` adds this paragraph:
 
-> A reading passage, also a short one printed under the task line, that the statements or questions are about is a block of type "theory" of its own, listed before the exercise wherever it is printed. The rectangle of an exercise includes the task line printed above it and all of its questions or statements, but never any part of a reading passage; the rectangle of a passage never covers any part of an exercise. When the rectangle of the exercise cannot include the task line without covering the passage, leave the task line out of it: put the task line into the block of the passage when that block then covers no part of the exercise, and make it a block of type "theory" of its own otherwise, with the white space around it and a height of at least 0.03. The blocks do not overlap. A text with the blanks or choices of the exercise in it is the exercise, not a passage.
+> A reading passage, also a short one printed under the task line, that the statements or questions are about is a block of type "theory" of its own, listed before the exercise wherever it is printed. The rectangle of an exercise includes the task line printed above it and all of its questions or statements, with "continues" where they go on in another column, but never any part of a reading passage; the rectangle of a passage never covers any part of an exercise. When the rectangle of the exercise cannot include the task line without covering the passage, leave the task line out of it: put the task line into the block of the passage when that block then covers no part of the exercise, and make it a block of type "theory" of its own otherwise, with the white space around it and a height of at least 0.03. The blocks do not overlap. A text with the blanks or choices of the exercise in it is the exercise, not a passage.
 
 The layout hints and the overlap rule do not change.
 
-One rule about the rectangles covers every place of the passage, instead of a sentence for each layout. What it gives:
+One rule about the rectangles takes the place of a sentence for each layout. It cannot be met when the statements run around the passage (see Risks). What it gives:
 
 | Layout | Task line goes to | Exercise title |
 |---|---|---|
@@ -92,6 +92,7 @@ None.
 ## Risks / Trade-offs
 
 - [A model lists overlapping rectangles in spite of the prompt, and R11 drops the passage] -> the prompt asks for no overlap; `llmCheck` (c) checks it; if a run shows the loss, the PR says so and the overlap exception of D14 is reconsidered.
+- [A passage inside the extent of the exercise, with statements around it: no rectangle can hold all statements and no part of the passage] -> R11 drops the passage, as on `main`, and neither the teacher nor the log sees it (the log counts only what a continuation dropped; #1316 is about ignored continuations only). A follow-up candidate of this change.
 - [A region the teacher marks around passage and statements leaves the passage out, as today: the prompt of list types says so] -> accepted; the teacher marks the passage as theory.
 - [A title over 200 units loses its end] -> visible by `…`, as the issue decides.
 - [The model makes a title up, or repeats the task inside `item`] -> the prompt forbids it; `llmCheck` (a) checks a page with no task line; the teacher sees and edits the title.
