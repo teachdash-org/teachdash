@@ -40,7 +40,8 @@ const payloadOf = (
 // The registered check returns the syntax errors; the messages are built once, when the
 // errors arrive, from the snapshot of the Save press (R10). A toggle emits the payload's own
 // segments; unticking gives back the last value other than `true` seen here (absent, `null` or
-// `false`), so two toggles return to the saved payload.
+// `false`), so two toggles return to the saved payload. A `null` payload (corrupt data) opens
+// empty and unticked, and what it emits has a `segments` array.
 export function GapFillEditor({
   payload,
   onChange,
@@ -62,12 +63,14 @@ export function GapFillEditor({
   const latest = useRef({ text, payload })
   const snapshot = useRef<Snapshot | undefined>(undefined)
   const unticked = useRef(
-    payload.ignorePunctuation === true ? undefined : payload.ignorePunctuation,
+    payload?.ignorePunctuation === true
+      ? undefined
+      : payload?.ignorePunctuation,
   )
   useEffect(() => {
     latest.current = { text, payload }
-    if (payload.ignorePunctuation !== true) {
-      unticked.current = payload.ignorePunctuation
+    if (payload?.ignorePunctuation !== true) {
+      unticked.current = payload?.ignorePunctuation
     }
   })
   useEffect(() => {
@@ -116,7 +119,7 @@ export function GapFillEditor({
         onChange={(next) => {
           setText(next)
           const { segments } = parseGapMarkup(next, FORM)
-          onChange(payloadOf(segments, payload.ignorePunctuation))
+          onChange(payloadOf(segments, payload?.ignorePunctuation))
         }}
       >
         <FieldErrors id={listId} messages={shown} />
@@ -124,11 +127,11 @@ export function GapFillEditor({
       <div className={styles.punctuation}>
         <Choice
           type="checkbox"
-          checked={payload.ignorePunctuation === true}
+          checked={payload?.ignorePunctuation === true}
           describedBy={hintId}
           onChange={(checked) =>
             onChange(
-              payloadOf(payload.segments, checked ? true : unticked.current),
+              payloadOf(segmentsOf(payload), checked ? true : unticked.current),
             )
           }
         >
