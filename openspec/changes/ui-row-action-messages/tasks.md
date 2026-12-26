@@ -28,8 +28,8 @@ change".
 
 ## 4. `/teacher/students` (frontend)
 
-- [ ] 4.1 Per-row and no-row messages in `pages/StudentsPage.tsx`, in the follow row above the box or notice; verify with tests for R3-S15, S17, S18, S19, S22 and R6-S28 in `pages/StudentsPage.test.tsx`, the place assertions added to R3-S7 and R6-S22 to S24, and R5-S12 green
-- [ ] 4.2 Focus after a failed link request, to "Add student" when the reload dropped the row after any failure; verify with a test for R3-S20
+- [x] 4.1 Per-row and no-row messages in `pages/StudentsPage.tsx`, in the follow row above the box or notice; verify with tests for R3-S15, S17, S18, S19, S22 and R6-S28 in `pages/StudentsPage.test.tsx`, the place assertions added to R3-S7 and R6-S22 to S24, and R5-S12 green
+- [x] 4.2 Focus after a failed link request, to "Add student" when the reload dropped the row after any failure; verify with a test for R3-S20
 
 ## 5. Browser specs (frontend)
 

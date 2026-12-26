@@ -6420,6 +6420,17 @@ function heldRequest() {
   return { handler, answer: (answer: Handler) => resolve(answer()) }
 }
 
+// Focus on <body>, as a browser leaves it after disabling the button (jsdom keeps it there, and
+// its blur() does nothing on a disabled button).
+function dropFocus() {
+  const elsewhere = document.createElement('button')
+  document.body.append(elsewhere)
+  elsewhere.focus()
+  elsewhere.blur()
+  elsewhere.remove()
+  expect(document.activeElement).toBe(document.body)
+}
+
 // Three students; each one's reset-link answer and the list's answer can be changed.
 function failWorld(extra: Record<string, Handler> = {}) {
   const world = {
@@ -6796,7 +6807,7 @@ test.each([
     // when focus is lost while the button is disabled
     fireEvent.click(button)
     await waitFor(() => expect(button.disabled).toBe(true))
-    loseFocus(button)
+    dropFocus()
     request.answer(answer as Handler)
     await idle()
 
@@ -6817,7 +6828,7 @@ test('[web-teacher-students/R3-S20] A 404 with a failed reload keeps focus on th
   // when
   fireEvent.click(button)
   await waitFor(() => expect(button.disabled).toBe(true))
-  loseFocus(button)
+  dropFocus()
   request.answer(notFound)
   await screen.findByText(en.students.loadFailed)
 
@@ -6850,7 +6861,7 @@ test.each(
     button.focus()
     fireEvent.click(button)
     await waitFor(() => expect(button.disabled).toBe(true))
-    if (focus !== 'kept on the button') loseFocus(button)
+    if (focus !== 'kept on the button') dropFocus()
     if (focus === 'moved') addSeveral().focus()
     request.answer(answer)
     await idle()
@@ -6878,7 +6889,7 @@ test.each(['lost', 'moved'] as const)(
     button.focus()
     fireEvent.click(button)
     await waitFor(() => expect(button.disabled).toBe(true))
-    loseFocus(button)
+    dropFocus()
     if (focus === 'moved') addSeveral().focus()
     request.answer(() => problem(403, 'FORBIDDEN'))
     await idle()
@@ -6906,7 +6917,7 @@ test.each(['lost', 'kept on the button', 'moved'] as const)(
     button.focus()
     fireEvent.click(button)
     await waitFor(() => expect(button.disabled).toBe(true))
-    if (focus !== 'kept on the button') loseFocus(button)
+    if (focus !== 'kept on the button') dropFocus()
     if (focus === 'moved') addSeveral().focus()
 
     // when the list drops her before the answer
