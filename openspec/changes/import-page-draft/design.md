@@ -235,7 +235,9 @@ is an ordinary copy of parts and items with no draft link.
 - §5: one INFO line per page with ids, outcome and counts; no content, prompt, answer or
   exception message in logs, job rows or metrics. The line is written after the page is committed
   and holds `draft <id>`, `import <id>`, `page <n>`, `outcome OK|<code>`, `saved <n>`,
-  `asImage <n>` and `failed <n>`.
+  `asImage <n>` and `failed <n>`. Pages that the settle step ends get the same line. A job run that
+  ends with an unexpected exception writes one more line with the draft id and the exception's class
+  name, without its message.
 - §7: no new dependency.
 - §8: every query carries the teacher id; import, course, lesson and draft are checked against
   it; parts, items and media are written with it.

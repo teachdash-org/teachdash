@@ -58,7 +58,10 @@ class ImportDraftHandler implements JobHandler {
 			run(ctx);
 		}
 		catch (RuntimeException e) {
-			// the message may quote the content, so only the class name and the trace go on
+			// the message may quote the content, so only the class name and the trace go on. The job keeps the
+			// wrapper's class only, so the real one is logged here
+			log.warn("Page draft: draft {} failed with {}", ctx.payload().path("draftId").asString(""),
+					e.getClass().getSimpleName());
 			IllegalStateException failure = new IllegalStateException(
 					"Page draft failed: " + e.getClass().getSimpleName());
 			failure.setStackTrace(e.getStackTrace());
@@ -84,9 +87,9 @@ class ImportDraftHandler implements JobHandler {
 		}
 		DraftRunTransactions.Run run = new DraftRunTransactions.Run(draftId, ctx.jobId(), ctx.attempt(), target);
 		DraftRunTransactions.Started started = transactions.start(run);
-		report(run, started.ended());
+		report(run.draftId(), target.importId(), started.ended());
 		if (started.page() != null) {
-			report(run, draft(ctx, run, started.page()));
+			report(run.draftId(), target.importId(), draft(ctx, run, started.page()));
 		}
 	}
 
@@ -137,10 +140,10 @@ class ImportDraftHandler implements JobHandler {
 	}
 
 	/** One line for each page that ended, after its transaction committed. */
-	private static void report(DraftRunTransactions.Run run, List<DraftStatus.Page> ended) {
+	static void report(UUID draftId, UUID importId, List<DraftStatus.Page> ended) {
 		for (DraftStatus.Page page : ended) {
 			log.info("Page draft: draft {} import {} page {} outcome {} saved {} asImage {} failed {}",
-					run.draftId(), run.target().importId(), page.n(),
+					draftId, importId, page.n(),
 					page.failureCode() == null ? "OK" : page.failureCode(), page.saved(), page.asImage(),
 					page.failed());
 		}

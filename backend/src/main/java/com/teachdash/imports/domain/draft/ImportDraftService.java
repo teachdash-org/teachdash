@@ -132,7 +132,12 @@ public class ImportDraftService {
 		if (seen.isEmpty()) {
 			return;
 		}
-		transaction.executeWithoutResult(status -> {
+		record Settled(
+				ImportDraftRepository.Dead draft,
+				List<DraftStatus.Page> pages) {
+		}
+		List<Settled> ended = transaction.execute(status -> {
+			List<Settled> failed = new ArrayList<>();
 			users.findByIdForUpdate(teacherId);
 			imports.lockShared(teacherId, seen);
 			for (ImportDraftRepository.Dead dead : drafts.lockDead(teacherId, importId, lessonId)) {
@@ -144,10 +149,16 @@ public class ImportDraftService {
 					drafts.releaseRunningPage(teacherId, dead.id());
 				}
 				else {
-					drafts.fail(teacherId, dead.id(), DRAFT_FAILED);
+					failed.add(new Settled(dead, drafts.fail(teacherId, dead.id(), DRAFT_FAILED)
+							.stream()
+							.map(n -> DraftRunTransactions.failed(n, DRAFT_FAILED))
+							.toList()));
 				}
 			}
+			return failed;
 		});
+		// after the commit, as the lines of a run
+		ended.forEach(one -> ImportDraftHandler.report(one.draft().id(), one.draft().importId(), one.pages()));
 	}
 
 	/** A repeated page number is refused at its second place. */

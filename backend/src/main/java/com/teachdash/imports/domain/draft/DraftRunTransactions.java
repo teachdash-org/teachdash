@@ -202,7 +202,7 @@ class DraftRunTransactions {
 		return List.of(page);
 	}
 
-	private static DraftStatus.Page failed(int n, String code) {
+	static DraftStatus.Page failed(int n, String code) {
 		return new DraftStatus.Page(n, "failed", null, 0, 0, 0, List.of(), code);
 	}
 
