@@ -1,4 +1,5 @@
 import {
+  use,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -14,12 +15,14 @@ import {
   type LiveSession,
 } from '../api/liveSessions'
 import { useLiveStream } from '../api/useLiveStream'
+import { ItemTypesContext } from '../items/registry'
 import { BackLink } from '../ui/BackLink'
 import { Button } from '../ui/Button'
 import { ErrorWithRetry } from '../ui/ErrorWithRetry'
 import { focusUnmoved } from '../ui/focusUnmoved'
 import { HomeworkLayout } from '../ui/HomeworkLayout'
 import { LiveHead } from '../ui/LiveHead'
+import { LiveItemTools } from '../ui/LiveItemTools'
 import { LiveParticipants } from '../ui/LiveParticipants'
 import { StatusMessage } from '../ui/StatusMessage'
 import { Text } from '../ui/Text'
@@ -27,7 +30,9 @@ import { TextLink } from '../ui/TextLink'
 import { TitleBar } from '../ui/TitleBar'
 import { ConfirmCloseDialog } from './CloseAllLessonsDialog'
 import { LessonParts } from './LessonParts'
+import { countAnswers, numberItems } from './liveAnswerCounts'
 import { useLessonPreview } from './useLessonPreview'
+import { useLiveAnswers, type SessionCheck } from './useLiveAnswers'
 
 export function LiveTeacherPage() {
   const { sessionId = '' } = useParams()
@@ -114,6 +119,63 @@ function Live({ sessionId }: { sessionId: string }) {
   const session = read.status === 'ready' ? read.session : undefined
   const running = session !== undefined && !ended
   const sessionUrl = `teacher/live-sessions/${encodeURIComponent(sessionId)}`
+  const preview = useLessonPreview(
+    lesson?.courseId ?? null,
+    lesson?.lessonId ?? '',
+  )
+  // A participant the last state did not name has left the list; a later one can bring them
+  // back.
+  const participants = (session?.participants ?? [])
+    .filter(({ studentId }) => marks === null || marks.has(studentId))
+    .map((participant) => ({
+      ...participant,
+      connected: marks?.get(participant.studentId) ?? null,
+    }))
+
+  // The session read after a 404 of an answers read: the store shares one among those that
+  // arrive together.
+  const checkSession = useCallback(
+    async (signal: AbortSignal): Promise<SessionCheck> => {
+      const seq = ++readSeq.current
+      let session: LiveSession
+      try {
+        session = await getLiveSession(sessionId, signal)
+      } catch (error) {
+        if (signal.aborted) throw error
+        if (!(error instanceof ApiError && error.status === 404)) throw error
+        setEnded(true)
+        return 'ended'
+      }
+      signal.throwIfAborted()
+      // A read that started later has the last word.
+      if (seq === readSeq.current) setRead({ status: 'ready', session })
+      if (session.endedAt !== null) {
+        setEnded(true)
+        return 'ended'
+      }
+      return session.participants.map(({ studentId }) => studentId)
+    },
+    [sessionId],
+  )
+
+  const types = use(ItemTypesContext)
+  const numbered = numberItems(preview.parts, types)
+  const studentIds = participants.map(({ studentId }) => studentId)
+  const answers = useLiveAnswers({
+    courseId: lesson?.courseId ?? '',
+    lessonId: lesson?.lessonId ?? '',
+    studentIds,
+    enabled: numbered.size > 0,
+    ended,
+    checkSession,
+    onNewAnswers: () => {},
+  })
+  // With no participant there is nothing to count, and no number either.
+  const counts =
+    numbered.size > 0 && studentIds.length > 0
+      ? countAnswers(numbered, studentIds, answers.entries)
+      : undefined
+
   const { status, announcement } = useLiveStream(
     running ? `${sessionUrl}/events` : null,
     {
@@ -122,6 +184,7 @@ function Live({ sessionId }: { sessionId: string }) {
           void load('again')
           return
         }
+        answers.start()
         const participants = data.presence.participants ?? []
         setMarks(
           new Map(
@@ -142,7 +205,7 @@ function Live({ sessionId }: { sessionId: string }) {
         )
       },
     },
-    { sessionUrl },
+    { sessionUrl, onLost: answers.start, onRestored: answers.restore },
   )
   if (status === 'ended' && !ended) setEnded(true)
   const lost = status === 'lost'
@@ -170,10 +233,6 @@ function Live({ sessionId }: { sessionId: string }) {
     setEnded(true)
   }
 
-  const preview = useLessonPreview(
-    lesson?.courseId ?? null,
-    lesson?.lessonId ?? '',
-  )
   // A successful retry of the lesson or of a part has removed the pressed button.
   const { focus } = preview
   useLayoutEffect(() => {
@@ -189,15 +248,6 @@ function Live({ sessionId }: { sessionId: string }) {
   const lessonHref = session
     ? `/teacher/courses/${encodeURIComponent(session.courseId)}/lessons/${encodeURIComponent(session.lessonId)}`
     : ''
-  // A participant the last state did not name has left the list; a later one can bring them
-  // back.
-  const participants = (session?.participants ?? [])
-    .filter(({ studentId }) => marks === null || marks.has(studentId))
-    .map((participant) => ({
-      ...participant,
-      connected: marks?.get(participant.studentId) ?? null,
-    }))
-
   function lessonArea() {
     return (
       <>
@@ -228,6 +278,12 @@ function Live({ sessionId }: { sessionId: string }) {
               else headings.current.delete(partId)
             }}
             onRetryPart={(partId) => void preview.retryPart(partId)}
+            itemExtra={(item) => {
+              const count = counts?.items.get(item.id)
+              return count ? (
+                <LiveItemTools {...count} participants={studentIds.length} />
+              ) : null
+            }}
           />
         )}
       </>
@@ -299,7 +355,15 @@ function Live({ sessionId }: { sessionId: string }) {
         </>
       }
       panel={
-        running ? <LiveParticipants participants={participants} /> : undefined
+        running ? (
+          <LiveParticipants
+            participants={participants.map((each) => ({
+              ...each,
+              answers: counts?.students.get(each.studentId),
+            }))}
+            onRetry={(studentId) => void answers.retry(studentId)}
+          />
+        ) : undefined
       }
     >
       {read.status === 'loading' ? (

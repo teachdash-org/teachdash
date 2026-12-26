@@ -1,0 +1,728 @@
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { App } from '../App'
+import { onCaughtError } from '../caughtError'
+import { setUiLanguage } from '../i18n'
+import { FakeEventSource } from '../test-eventsource'
+import { waitForFocus } from '../test-focus'
+import { setWide } from '../test-viewport'
+
+// The answers on the teacher's live page (web-live-lesson R7 to R9). The store's own cases are
+// in useLiveAnswers.test.tsx.
+
+const fetchMock = vi.fn()
+
+beforeEach(() => {
+  FakeEventSource.instances = []
+  vi.stubGlobal('fetch', fetchMock)
+  vi.stubGlobal('EventSource', FakeEventSource)
+})
+
+afterEach(async () => {
+  cleanup()
+  fetchMock.mockReset()
+  vi.unstubAllGlobals()
+  vi.useRealTimers()
+  await setUiLanguage('en')
+})
+
+type Route = () => Response | Promise<Response>
+
+const problem = (status: number) =>
+  new Response(JSON.stringify({ status, code: 'X' }), {
+    status,
+    headers: { 'Content-Type': 'application/problem+json' },
+  })
+const failing = () => problem(500)
+const missing = () => problem(404)
+
+function gate(answer: Route) {
+  let release: () => void = () => undefined
+  const wait = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  return {
+    route: async () => {
+      await wait
+      return answer()
+    },
+    release: () => act(async () => release()),
+  }
+}
+
+const ANNA = { studentId: 'a', name: 'Анна Петрова' }
+const BORIS = { studentId: 'b', name: 'Борис Ёлкин' }
+
+const session = (participants = [ANNA, BORIS]) => ({
+  id: 's1',
+  courseId: 'c1',
+  lessonId: 'l1',
+  startedAt: '2026-03-02T09:00:00Z',
+  endedAt: null,
+  participants,
+})
+
+const part = (id: string, title: string, position: number) => ({
+  id,
+  title,
+  position,
+  createdAt: '',
+  updatedAt: '',
+})
+const item = (
+  id: string,
+  type: string,
+  title: string,
+  payload: unknown,
+  changes: Record<string, unknown> = {},
+) => ({
+  id,
+  type,
+  title,
+  payload,
+  position: 1,
+  version: 1,
+  createdAt: '',
+  updatedAt: '',
+  ...changes,
+})
+
+const gapFill = (id: string, title: string) =>
+  item(id, 'gap-fill', title, {
+    segments: [
+      { type: 'text', text: 'Я ' },
+      { type: 'gap', acceptedAnswers: ['читал'] },
+    ],
+  })
+const trueFalse = (
+  id: string,
+  title: string,
+  changes: Record<string, unknown> = {},
+) =>
+  item(
+    id,
+    'true-false',
+    title,
+    {
+      allowNotStated: false,
+      statements: [{ text: 'Земля плоская.', answer: 'false' }],
+    },
+    changes,
+  )
+const theory = item('i1', 'theory', 'Правило', { text: 'Я читал.' })
+
+const WARM_UP = [
+  theory,
+  gapFill('i2', 'Пропуски'),
+  item('i3', 'free-text', 'Мой день', { prompt: 'Опишите свой день.' }),
+  trueFalse('ih', 'Скрытое', { teacherOnly: true }),
+  trueFalse('i4', 'Правда или нет'),
+]
+
+const answer = (
+  itemId: string,
+  result: string,
+  changes: Record<string, unknown> = {},
+) => ({
+  itemId,
+  result,
+  answer: 'text',
+  submittedAt: '2026-03-02T09:10:00Z',
+  item: { type: 'free-text', title: null, payload: {} },
+  ...changes,
+})
+
+const ANNAS = [answer('i2', 'correct'), answer('i3', 'unchecked')]
+const BORISS = [answer('i2', 'wrong')]
+
+const SESSION = 'teacher/live-sessions/s1'
+const P = 'teacher/courses/c1/lessons/l1/parts'
+const items = (partId: string) => `${P}/${partId}/items`
+const answersOf = (id: string) =>
+  `teacher/courses/c1/students/${id}/lessons/l1/answers`
+const json =
+  (body: unknown): Route =>
+  () =>
+    Response.json(body)
+
+// Every route answers its default unless the test replaces it.
+function backend(routes: Record<string, Route> = {}) {
+  const all: Record<string, Route> = {
+    me: json({
+      id: '1',
+      name: 'Tess Teacher',
+      email: 't@example.com',
+      role: 'TEACHER',
+      timeZone: 'UTC',
+      nativeLanguage: 'en',
+    }),
+    languages: json([{ code: 'en', content: false }]),
+    [SESSION]: json(session()),
+    'teacher/courses/c1': json({
+      id: 'c1',
+      title: 'Русский A2',
+      instructionLanguage: 'en',
+      targetLanguage: 'ru',
+    }),
+    'teacher/courses/c1/lessons': json([
+      { id: 'l1', title: 'Прошедшее время', position: 1 },
+    ]),
+    [P]: json([part('p1', 'Разминка', 1)]),
+    [items('p1')]: json(WARM_UP),
+    [answersOf('a')]: json(ANNAS),
+    [answersOf('b')]: json(BORISS),
+    ...routes,
+  }
+  fetchMock.mockImplementation((url: string) => {
+    const handler = all[String(url).replace('/api/', '').split('?')[0]]
+    return Promise.resolve(handler ? handler() : missing())
+  })
+}
+
+const calls = (path: string) =>
+  fetchMock.mock.calls.filter(
+    (call) => String(call[0]).split('?')[0] === `/api/${path}`,
+  )
+const answerCalls = () =>
+  fetchMock.mock.calls
+    .map((call) => /students\/(\w+)\/lessons/.exec(String(call[0]))?.[1])
+    .filter((id) => id !== undefined)
+    .sort()
+
+async function open() {
+  setWide(true)
+  const view = render(
+    <MemoryRouter initialEntries={['/teacher/live/s1']}>
+      <App />
+    </MemoryRouter>,
+    { onCaughtError },
+  )
+  await waitFor(() => expect(FakeEventSource.instances).toHaveLength(1))
+  return view
+}
+
+const stream = () => FakeEventSource.instances.at(-1)!
+
+async function emitState(connected: [string, boolean][] = []) {
+  const presence = connected.length
+    ? connected
+    : ([
+        ['a', true],
+        ['b', true],
+      ] as [string, boolean][])
+  await act(async () =>
+    stream().emit('state', {
+      sessionId: 's1',
+      lessonId: 'l1',
+      endedAt: null,
+      partId: null,
+      itemId: null,
+      presence: {
+        teacherConnected: true,
+        participants: presence.map(([studentId, connected]) => ({
+          studentId,
+          connected,
+        })),
+      },
+    }),
+  )
+}
+
+// The running page with the lesson read, `state` in and what follows from them done.
+async function running() {
+  const view = await open()
+  await screen.findByRole('heading', { level: 3, name: 'Правило' })
+  await emitState()
+  return view
+}
+
+const panel = () => screen.getByRole('region', { name: /^(Students|Ученики)$/ })
+const row = (name: string) => within(panel()).getByText(name).closest('li')!
+const countsOf = (name: string) =>
+  within(row(name))
+    .queryAllByRole('listitem')
+    .map((each) => each.textContent)
+const answersButton = (name: string) =>
+  screen.queryByRole('button', { name: `Answers: ${name}` })
+const tryAgainFor = (name: string) =>
+  screen.getByRole('button', {
+    name: `Try again: ${name}`,
+  }) as HTMLButtonElement
+const LOAD_FAILED = 'The answers could not be loaded.'
+
+// The teacher's block of the item with this title, its texts; null when it has none.
+const counter = (title: string) => {
+  const heading = screen.getByRole('heading', { level: 3, name: title })
+  const block = heading.nextElementSibling
+  return block?.firstElementChild?.textContent?.match(/^(Item|Элемент) /)
+    ? Array.from(block.children, (each) => each.textContent)
+    : null
+}
+const anyNumber = () => screen.queryByText(/^Item \d/)
+
+const expectAnswered = (name: string, text: string) =>
+  expect(within(row(name)).getByText(text)).toBeTruthy()
+
+test('[web-live-lesson/R7-S1] Counters on the items and on the rows', async () => {
+  backend()
+  await running()
+
+  await waitFor(() =>
+    expect(counter('Пропуски')).toEqual(['Item 2', 'Answered: 2 of 2']),
+  )
+  expect(counter('Мой день')).toEqual(['Item 3', 'Answered: 1 of 2'])
+  expect(counter('Правда или нет')).toEqual(['Item 4', 'Answered: 0 of 2'])
+  expect(counter('Правило')).toBeNull()
+  expect(screen.queryByText('Скрытое')).toBeNull()
+  expect(screen.getAllByText(/^Item \d/)).toHaveLength(3)
+
+  expectAnswered('Анна Петрова', 'Answered: 2 of 3')
+  expect(countsOf('Анна Петрова')).toEqual([
+    'Correct 1',
+    'Not correct 0',
+    'To check 1',
+  ])
+  expect(answersButton('Анна Петрова')?.textContent).toBe('Answers')
+  expectAnswered('Борис Ёлкин', 'Answered: 1 of 3')
+  expect(countsOf('Борис Ёлкин')).toEqual([
+    'Correct 0',
+    'Not correct 1',
+    'To check 0',
+  ])
+})
+
+test('[web-live-lesson/R7-S2] Nothing answered yet', async () => {
+  backend({ [answersOf('a')]: json([]), [answersOf('b')]: json([]) })
+  await running()
+
+  for (const title of ['Пропуски', 'Мой день', 'Правда или нет']) {
+    await waitFor(() => expect(counter(title)?.[1]).toBe('Answered: 0 of 2'))
+  }
+  for (const name of ['Анна Петрова', 'Борис Ёлкин']) {
+    expectAnswered(name, 'Answered: 0 of 3')
+    expect(countsOf(name)).toEqual(['Correct 0', 'Not correct 0', 'To check 0'])
+  }
+})
+
+test('[web-live-lesson/R7-S3] While the answers are loading', async () => {
+  const anna = gate(json(ANNAS))
+  const boris = gate(json(BORISS))
+  backend({ [answersOf('a')]: anna.route, [answersOf('b')]: boris.route })
+  await open()
+  await screen.findByRole('heading', { level: 3, name: 'Правило' })
+
+  const loading = () => {
+    for (const name of ['Анна Петрова', 'Борис Ёлкин']) {
+      expect(within(row(name)).getByText('Loading…')).toBeTruthy()
+      expect(countsOf(name)).toEqual([])
+      expect(answersButton(name)).not.toBeNull()
+    }
+    expect(counter('Пропуски')).toEqual(['Item 2'])
+    expect(counter('Правда или нет')).toEqual(['Item 4'])
+  }
+  loading()
+  await emitState()
+  expect(answerCalls()).toEqual(['a', 'b'])
+  loading()
+
+  await anna.release()
+  expectAnswered('Анна Петрова', 'Answered: 2 of 3')
+  expect(within(row('Борис Ёлкин')).getByText('Loading…')).toBeTruthy()
+  expect(screen.queryByText(/^Answered: \d of 2/)).toBeNull()
+
+  await boris.release()
+  expect(counter('Пропуски')).toEqual(['Item 2', 'Answered: 2 of 2'])
+})
+
+test('[web-live-lesson/R7-S4] Only the rendered answerable items count', async () => {
+  backend({
+    [answersOf('a')]: json([
+      answer('i2', 'correct', { submittedAt: '2026-02-20T09:00:00Z' }),
+      answer('ih', 'correct'),
+      answer('added-later', 'wrong'),
+    ]),
+    [answersOf('b')]: json([]),
+  })
+  await running()
+
+  await waitFor(() =>
+    expect(counter('Пропуски')).toEqual(['Item 2', 'Answered: 1 of 2']),
+  )
+  expect(counter('Мой день')?.[1]).toBe('Answered: 0 of 2')
+  expect(counter('Правда или нет')?.[1]).toBe('Answered: 0 of 2')
+  expectAnswered('Анна Петрова', 'Answered: 1 of 3')
+  expect(countsOf('Анна Петрова')).toEqual([
+    'Correct 1',
+    'Not correct 0',
+    'To check 0',
+  ])
+})
+
+test('[web-live-lesson/R7-S5] Participants who are not connected count', async () => {
+  backend()
+  await open()
+  await screen.findByRole('heading', { level: 3, name: 'Правило' })
+  await emitState([
+    ['a', true],
+    ['b', false],
+  ])
+
+  await waitFor(() =>
+    expect(counter('Пропуски')).toEqual(['Item 2', 'Answered: 2 of 2']),
+  )
+  const before = [counter('Пропуски'), counter('Мой день')]
+
+  await act(async () =>
+    stream().emit('presence-changed', { studentId: 'a', connected: false }),
+  )
+  expect(within(row('Анна Петрова')).getByText('Not connected')).toBeTruthy()
+  expect([counter('Пропуски'), counter('Мой день')]).toEqual(before)
+  expect(answerCalls()).toEqual(['a', 'b'])
+})
+
+test('[web-live-lesson/R7-S6] No answerable item or no participant', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  for (const routes of [
+    {
+      [items('p1')]: json([
+        theory,
+        { ...gapFill('ih', 'Скрытое'), teacherOnly: true },
+      ]),
+    },
+    { [SESSION]: json(session([])) },
+  ]) {
+    backend(routes)
+    const view = await running()
+    await act(() => vi.advanceTimersByTimeAsync(30_000))
+
+    expect(answerCalls()).toEqual([])
+    expect(anyNumber()).toBeNull()
+    expect(screen.queryByText(/^Answered: /)).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Answers/ })).toBeNull()
+    expect(within(panel()).queryByText('Loading…')).toBeNull()
+    view.unmount()
+    fetchMock.mockReset()
+    FakeEventSource.instances = []
+  }
+})
+
+test('[web-live-lesson/R7-S7] The items of a part fail to load', async () => {
+  let attempts = 0
+  const two = json([part('p1', 'Разминка', 1), part('p2', 'Практика', 2)])
+  const second = json([gapFill('i5', 'Ещё пропуски')])
+  backend({
+    [P]: two,
+    [items('p1')]: () =>
+      ++attempts === 1 ? failing() : Response.json(WARM_UP),
+    [items('p2')]: second,
+  })
+  const view = await open()
+  await screen.findByRole('heading', { level: 3, name: 'Ещё пропуски' })
+  await emitState()
+
+  await waitFor(() =>
+    expect(counter('Ещё пропуски')).toEqual(['Item 1', 'Answered: 0 of 2']),
+  )
+  expectAnswered('Анна Петрова', 'Answered: 0 of 1')
+
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  await screen.findByRole('heading', { level: 3, name: 'Пропуски' })
+  expect(counter('Пропуски')?.[0]).toBe('Item 2')
+  expect(counter('Мой день')?.[0]).toBe('Item 3')
+  expect(counter('Правда или нет')?.[0]).toBe('Item 4')
+  expect(counter('Ещё пропуски')?.[0]).toBe('Item 1')
+  expectAnswered('Анна Петрова', 'Answered: 2 of 4')
+  expect(answerCalls()).toEqual(['a', 'b'])
+  view.unmount()
+  fetchMock.mockReset()
+  FakeEventSource.instances = []
+
+  const held = gate(second)
+  backend({ [P]: two, [items('p2')]: held.route })
+  await running()
+  expect(anyNumber()).toBeNull()
+  expect(screen.queryByText(/^Answered: /)).toBeNull()
+  expect(within(panel()).queryByText('Loading…')).toBeNull()
+  expect(answerCalls()).toEqual([])
+  await held.release()
+  await waitFor(() => expect(counter('Пропуски')?.[0]).toBe('Item 2'))
+})
+
+test('[web-live-lesson/R7-S8] A student who is not loaded is not counted as unanswered', async () => {
+  let attempts = 0
+  backend({
+    [answersOf('b')]: () =>
+      ++attempts === 1 ? failing() : Response.json(BORISS),
+  })
+  await running()
+
+  await waitFor(() =>
+    expect(counter('Пропуски')).toEqual([
+      'Item 2',
+      'Answered: 1 of 2',
+      'Not loaded: 1',
+    ]),
+  )
+  expect(counter('Правда или нет')).toEqual([
+    'Item 4',
+    'Answered: 0 of 2',
+    'Not loaded: 1',
+  ])
+
+  fireEvent.click(tryAgainFor('Борис Ёлкин'))
+  await waitFor(() =>
+    expect(counter('Пропуски')).toEqual(['Item 2', 'Answered: 2 of 2']),
+  )
+  expect(screen.queryByText(/^Not loaded/)).toBeNull()
+})
+
+test('[web-live-lesson/R7-S9] The counters in Russian', async () => {
+  await setUiLanguage('ru')
+  backend({ [answersOf('b')]: failing })
+  await running()
+
+  await waitFor(() =>
+    expect(counter('Пропуски')).toEqual([
+      'Элемент 2',
+      'Ответили: 1 из 2',
+      'Не загружено: 1',
+    ]),
+  )
+  expectAnswered('Анна Петрова', 'Отвечено: 2 из 3')
+  expect(countsOf('Анна Петрова')).toEqual([
+    'Верно 1',
+    'Неверно 0',
+    'На проверку 1',
+  ])
+  expect(
+    screen.getByRole('button', { name: 'Ответы: Анна Петрова' }).textContent,
+  ).toBe('Ответы')
+})
+
+test('[web-live-lesson/R8-S1] The first reads', async () => {
+  backend()
+  const view = await open()
+  await screen.findByRole('heading', { level: 3, name: 'Правило' })
+  await act(async () => {})
+  expect(answerCalls()).toEqual([])
+
+  await emitState()
+  expect(answerCalls()).toEqual(['a', 'b'])
+  expectAnswered('Анна Петрова', 'Answered: 2 of 3')
+  // No status region says anything after the reads.
+  expect(
+    screen
+      .getAllByRole('status')
+      .map((each) => each.textContent)
+      .filter(Boolean),
+  ).toEqual([])
+  view.unmount()
+  fetchMock.mockReset()
+  FakeEventSource.instances = []
+
+  const held = gate(json(WARM_UP))
+  backend({ [items('p1')]: held.route })
+  await open()
+  await emitState()
+  expect(answerCalls()).toEqual([])
+  await held.release()
+  await waitFor(() => expect(answerCalls()).toEqual(['a', 'b']))
+})
+
+const LOST = 'Connection lost. Reconnecting…'
+const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+
+test('[web-live-lesson/R8-S2] Lost before the first state', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  backend()
+  await open()
+  await screen.findByRole('heading', { level: 3, name: 'Правило' })
+  await pass(6_000)
+  expect(answerCalls()).toEqual([])
+
+  await pass(2_000)
+  expect(screen.getByText(LOST)).toBeTruthy()
+  expect(answerCalls()).toEqual(['a', 'b'])
+  expectAnswered('Анна Петрова', 'Answered: 2 of 3')
+
+  await emitState()
+  expect(answerCalls()).toEqual(['a', 'a', 'b', 'b'])
+})
+
+test('[web-live-lesson/R8-S9] A restored connection re-reads all', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  for (const drop of [5_000, 8_000]) {
+    let reads = 0
+    const later = gate(json([...BORISS, answer('i3', 'unchecked')]))
+    backend({
+      [answersOf('b')]: () =>
+        ++reads === 1 ? Response.json(BORISS) : later.route(),
+    })
+    const view = await running()
+    expectAnswered('Борис Ёлкин', 'Answered: 1 of 3')
+
+    act(() => stream().drop())
+    await pass(drop)
+    expect(screen.queryByText(LOST) !== null).toBe(drop >= 8_000)
+    expectAnswered('Борис Ёлкин', 'Answered: 1 of 3')
+    expect(counter('Пропуски')?.[1]).toBe('Answered: 2 of 2')
+    expect(answerCalls()).toEqual(['a', 'b'])
+
+    await emitState()
+    expect(answerCalls()).toEqual(['a', 'a', 'b', 'b'])
+    expectAnswered('Борис Ёлкин', 'Answered: 1 of 3')
+    expect(within(panel()).queryByText('Loading…')).toBeNull()
+
+    await later.release()
+    expectAnswered('Борис Ёлкин', 'Answered: 2 of 3')
+    // No region says anything about answers.
+    expect(
+      screen
+        .getAllByRole('status')
+        .map((each) => each.textContent)
+        .filter((text) => /answer/i.test(text ?? '')),
+    ).toEqual([])
+    view.unmount()
+    fetchMock.mockReset()
+    FakeEventSource.instances = []
+  }
+})
+
+test('[web-live-lesson/R8-S12] Nothing is read after the end or after leaving', async () => {
+  const ids = ['s1', 's2', 's3', 's4', 's5']
+  const six = ids.map((studentId) => ({ studentId, name: studentId }))
+  for (const stop of ['ended', 'left']) {
+    const releases: ReturnType<typeof gate>[] = []
+    backend({
+      [SESSION]: json(session(six)),
+      ...Object.fromEntries(
+        ids.map((id) => {
+          const held = gate(json([]))
+          releases.push(held)
+          return [answersOf(id), held.route]
+        }),
+      ),
+    })
+    const view = await open()
+    await screen.findByRole('heading', { level: 3, name: 'Правило' })
+    await emitState(ids.map((id) => [id, true]))
+    // Four at once: the fifth waits its turn.
+    expect(answerCalls()).toEqual(ids.slice(0, 4))
+    const signals = fetchMock.mock.calls
+      .filter((call) => String(call[0]).includes('/students/'))
+      .map((call) => (call[1] as RequestInit).signal!)
+    expect(signals.map((signal) => signal.aborted)).not.toContain(true)
+
+    if (stop === 'ended') {
+      await act(async () =>
+        stream().emit('ended', {
+          sessionId: 's1',
+          endedAt: '2026-03-02T10:00:00Z',
+        }),
+      )
+    } else {
+      view.unmount()
+    }
+
+    expect(signals.map((signal) => signal.aborted)).toEqual([
+      true,
+      true,
+      true,
+      true,
+    ])
+    for (const held of releases) await held.release()
+    expect(answerCalls()).toEqual(ids.slice(0, 4))
+    view.unmount()
+    fetchMock.mockReset()
+    FakeEventSource.instances = []
+  }
+})
+
+test('[web-live-lesson/R9-S7] A read fails for one student', async () => {
+  for (const moved of [false, true]) {
+    const second = gate(failing)
+    const third = gate(json(ANNAS))
+    let reads = 0
+    backend({
+      [answersOf('a')]: () => {
+        reads += 1
+        if (reads === 1) return failing()
+        return reads === 2 ? second.route() : third.route()
+      },
+    })
+    const view = await running()
+
+    const alert = within(row('Анна Петрова')).getByRole('alert')
+    expect(alert.textContent).toBe(LOAD_FAILED)
+    expect(within(row('Анна Петрова')).queryByText(/^Answered: /)).toBeNull()
+    expect(countsOf('Анна Петрова')).toEqual([])
+    expect(answersButton('Анна Петрова')).toBeNull()
+    expectAnswered('Борис Ёлкин', 'Answered: 1 of 3')
+    expect(answersButton('Борис Ёлкин')).not.toBeNull()
+
+    const button = tryAgainFor('Анна Петрова')
+    button.focus()
+    fireEvent.click(button)
+    fireEvent.click(button)
+    expect(button.getAttribute('aria-disabled')).toBe('true')
+    expect(document.activeElement).toBe(button)
+    expect(calls(answersOf('a'))).toHaveLength(2)
+
+    await second.release()
+    await waitFor(() => expect(button.getAttribute('aria-disabled')).toBeNull())
+    expect(within(row('Анна Петрова')).getByRole('alert').textContent).toBe(
+      LOAD_FAILED,
+    )
+    expect(document.activeElement).toBe(button)
+
+    fireEvent.click(button)
+    const elsewhere = answersButton('Борис Ёлкин')!
+    if (moved) elsewhere.focus()
+    await third.release()
+    await waitFor(() => expectAnswered('Анна Петрова', 'Answered: 2 of 3'))
+    expect(within(panel()).queryByRole('alert')).toBeNull()
+    if (moved) expect(document.activeElement).toBe(elsewhere)
+    else await waitForFocus(() => answersButton('Анна Петрова'))
+    view.unmount()
+    fetchMock.mockReset()
+    FakeEventSource.instances = []
+  }
+})
+
+test('[web-live-lesson/R9-S9] A 404 for a student still in the session', async () => {
+  for (const second of [json(session()), failing]) {
+    const check = gate(second)
+    let reads = 0
+    backend({
+      [SESSION]: () =>
+        ++reads === 1 ? Response.json(session()) : check.route(),
+      [answersOf('a')]: missing,
+      [answersOf('b')]: missing,
+    })
+    const view = await running()
+    await waitFor(() => expect(calls(SESSION)).toHaveLength(2))
+    await check.release()
+
+    for (const name of ['Анна Петрова', 'Борис Ёлкин']) {
+      await waitFor(() =>
+        expect(within(row(name)).getByRole('alert').textContent).toBe(
+          LOAD_FAILED,
+        ),
+      )
+      expect(tryAgainFor(name)).toBeTruthy()
+    }
+    expect(calls(SESSION)).toHaveLength(2)
+    view.unmount()
+    fetchMock.mockReset()
+    FakeEventSource.instances = []
+  }
+})

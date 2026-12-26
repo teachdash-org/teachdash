@@ -13,8 +13,8 @@ Frontend only: no "Failing tests" section and no tests gate. Each Vitest or Play
 
 ## 3. Counters and rows (R7)
 
-- [ ] 3.1 Add the `live.answers` keys to `i18n/en.json` and `i18n/ru.json` (design.md "Copy"); verify that the i18n parity tests and `copyRules.test.ts` pass unedited.
-- [ ] 3.2 Add the counting function, `ui/LiveItemTools.tsx`, the third block of `ui/LiveParticipants.tsx` (without what "Answers" opens) and wire the store into `pages/LiveTeacherPage.tsx` with `state`, `onLost`, `onRestored`, the session check of a 404 and the ended abort. Add the default answer routes of design.md "Existing tests and e2e specs that change" to `pages/LiveTeacherPage.test.tsx`. Verify with `pages/LiveTeacherAnswers.test.tsx`: R7-S1 to R7-S9, R8-S1, R8-S2, R8-S9, R8-S12, R9-S7, R9-S9; and `pages/LiveTeacherPage.test.tsx`.
+- [x] 3.1 Add the `live.answers` keys to `i18n/en.json` and `i18n/ru.json` (design.md "Copy"); verify that the i18n parity tests and `copyRules.test.ts` pass unedited.
+- [x] 3.2 Add the counting function, `ui/LiveItemTools.tsx`, the third block of `ui/LiveParticipants.tsx` (without what "Answers" opens) and wire the store into `pages/LiveTeacherPage.tsx` with `state`, `onLost`, `onRestored`, the session check of a 404 and the ended abort. Add the default answer routes of design.md "Existing tests and e2e specs that change" to `pages/LiveTeacherPage.test.tsx`. Verify with `pages/LiveTeacherAnswers.test.tsx`: R7-S1 to R7-S9, R8-S1, R8-S2, R8-S9, R8-S12, R9-S7, R9-S9; and `pages/LiveTeacherPage.test.tsx`.
 
 ## 4. Events and the announcement (R8)
 

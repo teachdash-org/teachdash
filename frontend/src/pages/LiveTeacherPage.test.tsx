@@ -174,6 +174,8 @@ function backend(routes: Record<string, Route> = {}, role = 'TEACHER') {
           { teacherOnly: true },
         ),
       ]),
+    'teacher/courses/c1/students/a/lessons/l1/answers': () => Response.json([]),
+    'teacher/courses/c1/students/b/lessons/l1/answers': () => Response.json([]),
     ...routes,
   }
   const mine: string[] = []

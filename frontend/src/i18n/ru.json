@@ -2850,6 +2850,22 @@
     "teacherConnected": "Учитель в\u00a0сети",
     "teacherNotConnected": "Учитель не в\u00a0сети",
     "unsent": "Часть ответов не отправлена. Они останутся на этой странице, пока вы её не закроете. Возможно, их получится отправить на странице урока.",
-    "reviewed": "Учитель проверил ответ."
+    "reviewed": "Учитель проверил ответ.",
+    "answers": {
+      "item": "Элемент {{n, number}}",
+      "answeredBy": "Ответили: {{answered, number}} из {{count, number}}",
+      "notLoaded": "Не загружено: {{count, number}}",
+      "answered": "Отвечено: {{answered, number}} из {{count, number}}",
+      "correct": "Верно",
+      "wrong": "Неверно",
+      "toCheck": "На проверку",
+      "open": "Ответы",
+      "openFor": "Ответы: {{name}}",
+      "back": "К\u00a0списку учеников",
+      "loadFailed": "Не удалось загрузить ответы.",
+      "announce": "{{name}}: получен ответ на элемент {{n, number}} в\u00a0части «{{part}}».",
+      "announceMany": "{{name}}: новые ответы: {{count, number}}.",
+      "left": "{{name}}: ученика больше нет в\u00a0этом онлайн-уроке."
+    }
   }
 }
