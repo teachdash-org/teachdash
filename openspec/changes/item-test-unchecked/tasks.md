@@ -19,8 +19,8 @@ No stub and no production code in this pass: the tests use HTTP, direct database
 
 ## 3. The test type (backend)
 
-- [ ] 3.1 Add the component `Boolean unchecked` to `TestPayload` and make the compile-only edits of the existing `ChoiceItemTypeTest` and `ChoiceCorruptGuardTest` (design "Existing tests"). Add `ItemType.autoChecked(P payload)` defaulting to `autoChecked()`; override it in `TestItemType`. Verify: compiles; both classes and `AcceptedAnswersHookTest` green.
-- [ ] 3.2 `TestItemType`: `extraChecks` for marked options, `check`, `marks`, `acceptedAnswers` and the student view. Verify: R5-S1 to R5-S7 and R5-S14 to R5-S16 green.
+- [x] 3.1 Add the component `Boolean unchecked` to `TestPayload` and make the compile-only edits of the existing `ChoiceItemTypeTest` and `ChoiceCorruptGuardTest` (design "Existing tests"). Add `ItemType.autoChecked(P payload)` defaulting to `autoChecked()`; override it in `TestItemType`. Verify: compiles; both classes and `AcceptedAnswersHookTest` green.
+- [x] 3.2 `TestItemType`: `extraChecks` for marked options, `check`, `marks`, `acceptedAnswers` and the student view. Verify: R5-S1 to R5-S7 and R5-S14 to R5-S16 green.
 
 ## 4. Verdict and attempt limit (backend)
 

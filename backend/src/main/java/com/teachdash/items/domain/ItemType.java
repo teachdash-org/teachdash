@@ -75,6 +75,11 @@ public interface ItemType<P> {
 		return false;
 	}
 
+	/** Whether the answers of an item with this payload are checked automatically. */
+	default boolean autoChecked(P payload) {
+		return autoChecked();
+	}
+
 	/** The result of each unit of the answer, or null for a type without units. */
 	default List<AnswerResult> marks(P payload, JsonNode answer, AnswerContext context) {
 		return null;
