@@ -2,7 +2,7 @@
 
 ## Context
 
-`GapFillItemType.check` and `marks` both go through `gapResult`, which compares the accepted and the given answer with `AnswerText.sameNormalised`, that is `CourseNormalisation.normalise` on both sides. Word box, label pictures and vocabulary practice use the same normaliser. Behaviour: proposal and `specs/item-gap-fill/spec.md` (R3); decisions D1-D15 are in the proposal.
+`GapFillItemType.check` and `marks` both go through `gapResult`, which compares the accepted and the given answer with `AnswerText.sameNormalised`, that is `CourseNormalisation.normalise` on both sides. Word box, label pictures and vocabulary practice use the same normaliser. Behaviour: proposal and `specs/item-gap-fill/spec.md` (R3); decisions D1-D17 are in the proposal.
 
 ## Goals / Non-Goals
 
@@ -23,7 +23,7 @@
 The step is one linear pass over code points that replaces each ignored character with a space, judging each by its neighbours in the input of the step, and then collapses and strips spaces with the existing `spaces` function.
 
 - Always replaced: `. , ; : ! ? … ¿ ¡ " ( ) [ ] { } ‚ ‹ › ‒ ―`. The quotes and dashes of answers R4 arrive here already as `"`, `'` and `-`.
-- `'` and `-`: kept only with a letter, digit or combining mark on both sides.
+- `'` and `-`: kept only with a letter, digit or combining mark on both sides; a digit here is any Unicode digit, as `Character.isDigit` (D17).
 - Numbers (D5): `.` `,` `:` between two digits are kept; `-`, `.` or `-.` before a digit is kept when no letter, digit or `.` stands before it.
 - "Digit" next to a number sign or separator means `0`-`9`, as in the decimal step of answers R4.
 - Everything else is kept.
@@ -48,6 +48,7 @@ None.
 
 - `dogs'` equals `dogs` and `'s` equals `s` on a flagged item (D4).
 - A hyphen or a dash typed without spaces between two words counts as a hyphen: `Москва-столица` differs from `Москва — столица`.
+- A number is protected only when its sign or separator is written directly at its digits. On a flagged item `,5` equals `5`, `- 5` equals `5`, `10 - 5` equals `10 5`, `‒5` (figure dash) equals `5`, and `−$5` equals `$5` (D5, accepted).
 - A gap that drills commas loses its meaning when the teacher turns the flag on; the flag is off by default.
 - Until #1074 an edit in the UI drops a flag set through the API (D15).
 - No new logging: answers and payload text stay out of logs.
