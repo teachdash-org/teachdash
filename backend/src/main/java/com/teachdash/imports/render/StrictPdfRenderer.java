@@ -8,6 +8,7 @@ import org.apache.pdfbox.contentstream.operator.MissingOperandException;
 import org.apache.pdfbox.contentstream.operator.Operator;
 import org.apache.pdfbox.contentstream.operator.state.EmptyGraphicsStackException;
 import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.common.PDStream;
@@ -72,6 +73,15 @@ final class StrictPdfRenderer extends PDFRenderer {
 		@Override
 		protected void unsupportedOperator(Operator operator, List<COSBase> operands) throws IOException {
 			unknown++;
+		}
+
+		/** PDFBox only logs a shading that the resources do not hold, and the figure would be missing. */
+		@Override
+		public void shadingFill(COSName shadingName) throws IOException {
+			if (getResources().getShading(shadingName) == null) {
+				throw new IOException("Missing shading resource");
+			}
+			super.shadingFill(shadingName);
 		}
 
 		@Override

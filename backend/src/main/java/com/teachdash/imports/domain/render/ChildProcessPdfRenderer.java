@@ -83,6 +83,8 @@ public class ChildProcessPdfRenderer implements PdfRenderer {
 				.redirectError(ProcessBuilder.Redirect.DISCARD);
 		// no password of the backend, no JAVA_TOOL_OPTIONS
 		builder.environment().clear();
+		// without a locale a Linux JVM reads the command line as ASCII, and a non-ASCII path would not survive it
+		builder.environment().put("LC_ALL", "C.UTF-8");
 		Process process = start(builder);
 		try {
 			new Conversation(process, dir, limits, listener).run();

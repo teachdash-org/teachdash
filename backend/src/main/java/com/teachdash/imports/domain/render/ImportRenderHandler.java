@@ -174,6 +174,8 @@ public class ImportRenderHandler implements JobHandler {
 			catch (IOException e) {
 				throw storageFailure(e);
 			}
+			// Stored: the run directory holds one page at a time. A file that stays goes with the directory.
+			file.toFile().delete();
 			ImportPage page = new ImportPage(importId, n, width, height, key, size);
 			switch (transactions.savePage(teacherId, ctx.attempt(), pdfBytes, page)) {
 				case STALE -> throw new NoLongerWanted();
