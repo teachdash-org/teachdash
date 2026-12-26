@@ -1368,9 +1368,9 @@ test('[web-content-structure/R9-S38] At the ends of the document no row or head 
   // given the window scrolled to 0, the first part's head shown by the selection and the
   // second part's by its last action
   await openParts(page, tall, 1280, '?item=p1-i1')
-  // 900 px tall, so that the clicked row (below the outline head's "Rename" row) is wholly in
-  // view at scroll 0 and Playwright does not scroll the window before the click
-  await page.setViewportSize({ width: 1280, height: 900 })
+  // 1000 px tall, so that the clicked row (below the outline head's two rows of actions) is
+  // wholly in view at scroll 0 and Playwright does not scroll the window before the click
+  await page.setViewportSize({ width: 1280, height: 1000 })
   await actInPart(page, 'Dialogues')
   await expect
     .poll(() => shownHeads(page, tallTitles))
@@ -8993,6 +8993,10 @@ test('[web-content-items/R14-S1] The first link is the first stop of the part li
     page.getByRole('button', { name: en.homeworkSelect.start, exact: true }),
   ).toBeFocused()
   await page.keyboard.press('Tab')
+  await expect(
+    page.getByRole('link', { name: en.imports.entry, exact: true }),
+  ).toBeFocused()
+  await page.keyboard.press('Tab')
 
   // then the link is the next stop, shown with a focus ring over the top of the first head
   await expect(link).toBeFocused()
@@ -9032,6 +9036,7 @@ test('[web-content-items/R14-S2] Enter on the first link focuses the editor head
     const heading = editorOf(page).getByRole('heading', { level: 2 })
     const link = skipLinksOf(page).first()
     await renameLesson(page).focus()
+    await page.keyboard.press('Tab')
     await page.keyboard.press('Tab')
     await page.keyboard.press('Tab')
     await page.keyboard.press('Tab')
@@ -9228,7 +9233,8 @@ test('[web-content-items/R14-S6] No skip link without an editor head to go to', 
   const stops = async () => {
     await renameLesson(page).focus()
     const names: string[] = []
-    for (let step = 0; step < 14; step++) {
+    // as many presses as reach "Add part" past the head's four controls
+    for (let step = 0; step < 15; step++) {
       await page.keyboard.press('Tab')
       names.push(
         await page.evaluate(() => {
@@ -9320,6 +9326,7 @@ test('[web-content-items/R14-S7] The links stay while the selected item is gone'
   await page.keyboard.press('Tab')
   await page.keyboard.press('Tab')
   await page.keyboard.press('Tab')
+  await page.keyboard.press('Tab')
   await expect(skipLinksOf(page).first()).toBeFocused()
 
   // and Enter focuses the head's title, with the banner and "Close item" unchanged
@@ -9347,6 +9354,7 @@ test('[web-content-items/R14-S7] The links stay while the selected item is gone'
   // then the first link is there and the second is not
   await expect(skipLinksOf(page)).toHaveCount(1)
   await renameLesson(page).focus()
+  await page.keyboard.press('Tab')
   await page.keyboard.press('Tab')
   await page.keyboard.press('Tab')
   await page.keyboard.press('Tab')

@@ -620,7 +620,7 @@ test('[web-content-items/R21-S3] The tab order is "Rename", "Preview", then the 
   await page.getByRole('button', { name: en.lessons.add }).focus()
   await page.keyboard.press(tab)
 
-  // then the order is "Rename", "Preview", "Select", the skip link
+  // then the order is "Rename", "Preview", "Select", "Import from a file", the skip link
   const select = page.getByRole('button', {
     name: en.homeworkSelect.start,
     exact: true,
@@ -630,10 +630,15 @@ test('[web-content-items/R21-S3] The tab order is "Rename", "Preview", then the 
   await expect(previewOf(page)).toBeFocused()
   await page.keyboard.press(tab)
   await expect(select).toBeFocused()
+  const entry = page.getByRole('link', { name: en.imports.entry, exact: true })
+  await page.keyboard.press(tab)
+  await expect(entry).toBeFocused()
   await page.keyboard.press(tab)
   await expect(skip).toBeFocused()
 
-  // and Shift+Tab from the skip link goes back to "Select", "Preview", then "Rename"
+  // and Shift+Tab from the skip link goes back over the same stops to "Rename"
+  await page.keyboard.press(`Shift+${tab}`)
+  await expect(entry).toBeFocused()
   await page.keyboard.press(`Shift+${tab}`)
   await expect(select).toBeFocused()
   await page.keyboard.press(`Shift+${tab}`)
@@ -790,7 +795,17 @@ test('[web-content-items/R21-S10] In Russian the head row reads «Переиме
       await link.evaluate((el) => el.scrollWidth <= el.clientWidth),
       String(width),
     ).toBe(true)
-    await expectSelectClear(page, ru.homeworkSelect.start, [rename, link])
+    const entry = page.getByRole('link', { name: ru.imports.entry })
+    await expect(entry).toHaveText(ru.imports.entry)
+    expect(
+      await entry.evaluate((el) => el.scrollWidth <= el.clientWidth),
+      String(width),
+    ).toBe(true)
+    await expectSelectClear(page, ru.homeworkSelect.start, [
+      rename,
+      link,
+      entry,
+    ])
     await expectNoSideScroll(page, `lesson page ${width}`)
 
     // and the preview's way back reads «Назад: ...»
@@ -830,7 +845,12 @@ test('[web-content-items/R21-S10] In English at 360 px both labels are shown and
       a.y + a.height <= b.y + 0.5 ||
       b.y + b.height <= a.y + 0.5,
   ).toBe(true)
-  await expectSelectClear(page, en.homeworkSelect.start, [rename, link])
+  const entry = page.getByRole('link', { name: en.imports.entry })
+  await expect(entry).toHaveText(en.imports.entry)
+  expect(await entry.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+    true,
+  )
+  await expectSelectClear(page, en.homeworkSelect.start, [rename, link, entry])
   expect(await link.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
     true,
   )
@@ -887,9 +907,12 @@ test('[web-content-items/R21-S2] The row of "Rename" and "Preview" is kept while
   const loadingTop = await top(loading)
 
   // then there is no link yet, and the part list starts where "Loading…" did once it came
+  const entry = page.getByRole('link', { name: en.imports.entry })
   await expect(previewOf(page)).toHaveCount(0)
+  await expect(entry).toHaveCount(0)
   release()
   await expect(previewOf(page)).toBeVisible()
+  await expect(entry).toBeVisible()
   await expect(renameOf(page)).toBeVisible()
   expect(await top(page.getByRole('list', { name: en.parts.listLabel }))).toBe(
     loadingTop,
@@ -913,10 +936,12 @@ test('[web-content-items/R21-S2] The row of "Rename" and "Preview" is kept while
 
   // then there is no link, the alert starts where "Loading…" did, and the link comes with nothing moving
   await expect(previewOf(page)).toHaveCount(0)
+  await expect(entry).toHaveCount(0)
   expect(await top(main.getByRole('alert'))).toBe(loadingTop)
   fail = false
   await retry.click()
   await expect(previewOf(page)).toBeVisible()
+  await expect(entry).toBeVisible()
   expect(await top(page.getByRole('list', { name: en.parts.listLabel }))).toBe(
     loadingTop,
   )

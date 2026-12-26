@@ -6,7 +6,8 @@ const GB = 1073741824
 // `Intl.NumberFormat` so the unit follows the language, with a no-break space before it: at most one
 // decimal, MB from 1 MB and GB from 1 GB.
 export function formatBytes(bytes: number, language: string): string {
-  let value = Math.max(1, Math.round(bytes / KB))
+  // A small file is never "0 kB"; nothing used is.
+  let value = bytes === 0 ? 0 : Math.max(1, Math.round(bytes / KB))
   let unit = 'kilobyte'
   if (bytes >= GB) {
     value = bytes / GB

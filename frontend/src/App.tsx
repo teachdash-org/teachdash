@@ -16,6 +16,8 @@ import { CabinetPage } from './pages/CabinetPage'
 import { CoursePage } from './pages/CoursePage'
 import { CoursesPage } from './pages/CoursesPage'
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage'
+import { ImportPage } from './pages/ImportPage'
+import { ImportsPage } from './pages/ImportsPage'
 import { JoinPage } from './pages/JoinPage'
 import { LessonPage } from './pages/LessonPage'
 import { LessonPreviewPage } from './pages/LessonPreviewPage'
@@ -158,6 +160,22 @@ export function App() {
             element={
               <RequireRole role="TEACHER">
                 <TeacherHomeworkReviewPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/teacher/imports"
+            element={
+              <RequireRole role="TEACHER">
+                <ImportsPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/teacher/imports/:importId"
+            element={
+              <RequireRole role="TEACHER">
+                <ImportPage />
               </RequireRole>
             }
           />

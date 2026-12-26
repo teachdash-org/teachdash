@@ -642,6 +642,98 @@
     "wrongPassword": "The current password is incorrect. Please try again.",
     "passwordValidationFailed": "The passwords were not accepted. Please check them and try again."
   },
+  "imports": {
+    "title": "Import from a file",
+    "entry": "Import from a file",
+    "back": "Back to the lesson",
+    "backParent": "Lesson",
+    "backToList": "Back to imports",
+    "listParent": "Imports",
+    "upload": {
+      "choose": "Choose file",
+      "hint": "Drop a file here or paste a screenshot",
+      "formats": "JPEG or PNG, up to {{size}}.",
+      "formatsPdf": "JPEG or PNG up to {{size}}, PDF up to {{pdfSize}}.",
+      "usage": "Used: {{used}} of {{quota}}, {{count, number}} of {{max, number}} files",
+      "retention_one": "Files are deleted after {{count, number}}\u00a0day.",
+      "retention_other": "Files are deleted after {{count, number}}\u00a0days.",
+      "limitsFailed": "The upload limits could not be loaded.",
+      "preparing": "Preparing {{name}}…",
+      "uploading": "Uploading {{name}}…",
+      "progressName": "Upload progress: {{name}}",
+      "cancel": "Cancel",
+      "canceled": "Upload canceled.",
+      "uploaded": "{{name}} uploaded.",
+      "open": "Open",
+      "oneFile": "Only one file at a time."
+    },
+    "errors": {
+      "type": "Use a JPEG or PNG image",
+      "typePdf": "Use a JPEG or PNG image, or a PDF",
+      "unreadable": "This image could not be read. Save it again and upload it.",
+      "tooLarge": "The file is larger than {{limit}}",
+      "quotaBytes": "No space left: {{used}} of {{quota}} used. Delete files you no longer need.",
+      "quotaCount_one": "You already have {{count, number}} of {{max, number}} file. Delete files you no longer need.",
+      "quotaCount_other": "You already have {{count, number}} of {{max, number}} files. Delete files you no longer need.",
+      "quotaAllowed_one": "No space left. The limit is {{quota}} and {{count, number}} file. Delete files you no longer need.",
+      "quotaAllowed_other": "No space left. The limit is {{quota}} and {{count, number}} files. Delete files you no longer need.",
+      "network": "The connection was lost. Check the list before you try again.",
+      "generic": "The upload may not have finished. Check the list before you try again."
+    },
+    "list": {
+      "label": "Imported files",
+      "uploaded": "Uploaded",
+      "status": "Status",
+      "expiry": "Expires",
+      "actions": "Actions",
+      "empty": "No imported files yet. Add one with Choose file above.",
+      "loadFailed": "Your files could not be loaded.",
+      "found_one": "{{count, number}}\u00a0file",
+      "found_other": "{{count, number}}\u00a0files",
+      "image": "Image",
+      "pdf": "PDF",
+      "pages_one": "{{count, number}}\u00a0page",
+      "pages_other": "{{count, number}}\u00a0pages",
+      "expires": "Deleted on {{date}}",
+      "statusChanged": "File of {{date}}: {{status}}",
+      "deleted": "File deleted.",
+      "gone": "This file no longer exists."
+    },
+    "status": {
+      "ready": "Ready",
+      "processing": "Processing",
+      "failed": "Failed"
+    },
+    "delete": {
+      "action": "Delete",
+      "actionFor": "Delete: file of {{date}}",
+      "title": "Delete this file?",
+      "body": "The file and its pages are removed. Exercises you already saved stay.",
+      "keep": "Keep file",
+      "confirm": "Delete file",
+      "confirming": "Deleting…"
+    },
+    "viewer": {
+      "title": "Imported file",
+      "page": "Page {{number, number}}",
+      "pageOf": "Page {{page, number}} of {{pages, number}}",
+      "thumbnails": "Page thumbnails",
+      "loadFailed": "This file could not be loaded.",
+      "imageFailed": "This page could not be loaded.",
+      "notAvailable": "This file is not available. It may have been deleted or it expired.",
+      "processing": "Preparing pages…",
+      "ready": "Pages are ready.",
+      "pagesSoFar_one": "{{count, number}}\u00a0page so far",
+      "pagesSoFar_other": "{{count, number}}\u00a0pages so far"
+    },
+    "failure": {
+      "PDF_ENCRYPTED": "This PDF is protected with a password. Upload a copy without one.",
+      "PDF_UNREADABLE": "This PDF could not be read. Save it again and upload it.",
+      "PDF_TOO_MANY_PAGES": "This PDF has too many pages. Split it and upload a part.",
+      "IMPORT_QUOTA_EXCEEDED": "There is not enough space for the pages. Delete other files and upload again.",
+      "unknown": "The file could not be processed. Upload it again."
+    }
+  },
   "frame": {
     "skipToMain": "Skip to main content"
   },

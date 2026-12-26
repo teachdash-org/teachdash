@@ -83,6 +83,7 @@ import {
   RenamePartDialog,
 } from './PartDialogs'
 import { HomeworkDialog } from './HomeworkDialog'
+import { importsPathFrom } from './importShared'
 import { EMPTY_HOMEWORK_DRAFT, type HomeworkDraft } from './homeworkDraft'
 import { DeleteItemDialog } from './ItemDialogs'
 import { MoveItemDialog, type ChosenPlace } from './MoveItemDialog'
@@ -3758,6 +3759,21 @@ function LessonView({
               >
                 {t('homeworkSelect.start')}
               </Button>
+              <ButtonLink
+                to={importsPathFrom(courseId, lessonId)}
+                icon="plus"
+                onClick={(event) => {
+                  // As "Preview": only a plain click leaves through the guard.
+                  if (!isPlainClick(event)) return
+                  event.preventDefault()
+                  leaveItem(
+                    () => void navigate(importsPathFrom(courseId, lessonId)),
+                    event.currentTarget,
+                  )
+                }}
+              >
+                {t('imports.entry')}
+              </ButtonLink>
             </>
           ) : (
             <UnseenActions
@@ -3765,6 +3781,7 @@ function LessonView({
                 { label: t('lessons.rename.action'), icon: 'pencil' },
                 { label: t('lessonPreview.action'), icon: 'eye' },
                 { label: t('homeworkSelect.start') },
+                { label: t('imports.entry'), icon: 'plus' },
               ]}
             />
           )

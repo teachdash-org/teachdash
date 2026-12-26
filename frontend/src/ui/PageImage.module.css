@@ -1,0 +1,23 @@
+/* Exactly the drawn image: no padding or border between them, the edge is an outline. */
+.box {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  background: var(--color-surface);
+  outline: var(--border-width) solid var(--color-divider);
+}
+
+/* Fitted to the column, never enlarged, the stored pixels as they are. */
+.image {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  image-orientation: none;
+}
+
+.loading {
+  position: absolute;
+  inset-block-start: var(--space-group);
+  inset-inline-start: var(--space-group);
+  color: var(--color-text-muted);
+}

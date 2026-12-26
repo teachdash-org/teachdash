@@ -18,6 +18,7 @@ import {
 } from '../media/prepareImage'
 import { Button } from './Button'
 import { ErrorWithRetry } from './ErrorWithRetry'
+import { handledPastes, hasFiles, isEditable, withName } from './fileInput'
 import { LiveStatus } from './LiveStatus'
 import styles from './MediaUpload.module.css'
 import { ProgressBar } from './ProgressBar'
@@ -78,39 +79,10 @@ type View =
 
 type Attempt = { controller: AbortController }
 
-// A paste that a control took or ignored as its own: the page-wide listener of another
-// control does not take it again.
-const handledPastes = new WeakSet<Event>()
-
 function isImageFile(file: File) {
   return (
     file.type.startsWith('image/') || /\.(jpe?g|png|webp|gif)$/i.test(file.name)
   )
-}
-
-function isEditable(target: EventTarget | null) {
-  return (
-    target instanceof HTMLElement &&
-    (target.isContentEditable ||
-      ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
-  )
-}
-
-const EXTENSIONS: Record<string, string> = {
-  'image/jpeg': 'jpg',
-  'image/webp': 'webp',
-  'image/gif': 'gif',
-}
-
-// A clipboard image often has no name: it is called `screenshot`.
-function withName(file: File) {
-  if (file.name !== '') return file
-  const extension = EXTENSIONS[file.type] ?? 'png'
-  return new File([file], `screenshot.${extension}`, { type: file.type })
-}
-
-function hasFiles(event: DragEvent) {
-  return Array.from(event.dataTransfer.types).includes('Files')
 }
 
 export function MediaUpload({

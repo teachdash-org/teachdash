@@ -1381,15 +1381,17 @@ test('[web-content-structure/R20-S14] The "Rename" row is kept while loading and
   await page.goto(lessonUrl)
   await expect(loading).toBeVisible()
 
-  // then there is no "Rename", and the row under the h1 is kept: "Loading…" starts below it
+  // then there is no "Rename", and the head's two rows of actions under the h1 are kept:
+  // "Loading…" starts below them
   await expect(page.getByRole('button', { name: /^Rename: / })).toHaveCount(0)
   const h1 = await boxOf(headingOf(page))
   const loadingTop = await docTop(loading)
-  const row =
+  const rows =
     (await tokenPx(page, '--space-inline')) +
-    (await tokenPx(page, '--control-height'))
+    2 * (await tokenPx(page, '--control-height')) +
+    (await tokenPx(page, '--space-button-gap'))
   const block = await tokenPx(page, '--space-block')
-  expect(loadingTop - (h1.y + h1.height)).toBeCloseTo(row + block, 0)
+  expect(loadingTop - (h1.y + h1.height)).toBeCloseTo(rows + block, 0)
 
   // and the outline content does not move down when "Rename" appears
   held.open()
@@ -1576,6 +1578,7 @@ test('[web-content-structure/R20-S24] Keyboard order with "Add lesson" and "Rena
     'Rename: Greetings',
     'Preview: Greetings',
     'Select',
+    'Import from a file',
     ...outline,
   ])
 
@@ -1590,6 +1593,7 @@ test('[web-content-structure/R20-S24] Keyboard order with "Add lesson" and "Rena
     'Rename: Greetings',
     'Preview: Greetings',
     'Select',
+    'Import from a file',
     ...outline,
   ])
 
@@ -1630,6 +1634,7 @@ test('[web-content-structure/R20-S24] Keyboard order with "Add lesson" and "Rena
     'Rename: Greetings',
     'Preview: Greetings',
     'Select',
+    'Import from a file',
     ...outline,
   ])
   expect(phone).not.toContain(en.lessons.add)
