@@ -142,24 +142,25 @@ class PageAnalysisBlocksTest extends PageAnalysisTestBase {
 		// when
 		List<Outcome> outcomes = new ArrayList<>();
 		List<Integer> requests = new ArrayList<>();
+		List<Calls> runs = List.of(new Calls(), new Calls(), new Calls());
 		// the second run of the callback is the one after block 0
 		willAnswer(fourBlocks());
 		willAnswer(theory("Done."));
 		outcomes.add(analyse(a.teacher(), a.page(), a.course(),
-				new Calls().at(2, () -> insertUsage(a.teacher(), FREE_TIER_TOKENS))));
+				runs.get(0).at(2, () -> insertUsage(a.teacher(), FREE_TIER_TOKENS))));
 		requests.add(llm.requests().size());
 		llm.reset();
 		willAnswer(fourBlocks());
 		willAnswer(theory("Done."));
 		outcomes.add(analyse(b.teacher(), b.page(), b.course(),
-				new Calls().at(2, () -> filler.add(insertUsage(other, limits.globalDailyTokens())))));
+				runs.get(1).at(2, () -> filler.add(insertUsage(other, limits.globalDailyTokens())))));
 		requests.add(llm.requests().size());
 		filler.forEach(this::deleteUsage);
 		llm.reset();
 		willAnswer(fourBlocks());
 		willAnswer(theory("Done."));
 		llm.willFail(unavailable());
-		outcomes.add(analyse(c));
+		outcomes.add(analyse(c.teacher(), c.page(), c.course(), runs.get(2)));
 		requests.add(llm.requests().size());
 
 		// then
@@ -178,6 +179,8 @@ class PageAnalysisBlocksTest extends PageAnalysisTestBase {
 		}
 		// the layout and block 0; in the third also block 1, never block 3
 		assertEquals(List.of(2, 2, 3), requests);
+		// the layout and block 0; a block that stops the analysis adds no run
+		assertEquals(List.of(2, 2, 2), runs.stream().map(Calls::count).toList());
 	}
 
 	@Test
