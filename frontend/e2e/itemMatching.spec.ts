@@ -854,7 +854,7 @@ for (const limit of limitCases) {
       page,
       limit.pairs.map((pair) => [...pair]),
     )
-    // all 101 letters are in the input: it has no maxlength
+    // all the letters are in the input (101, or 501 for the right): it has no maxlength
     const long = limit.side === 'left' ? limit.pairs[0][0] : limit.pairs[0][1]
     await expect(side(page, 1, limit.side)).toHaveValue(long)
     await expect(side(page, 1, limit.side)).not.toHaveAttribute(
