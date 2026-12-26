@@ -2551,6 +2551,11 @@ for (const language of ['en', 'ru'] as const) {
 // ---- A row action's message under its teacher (R4-S20, R4-S29) ----
 
 const failedRowRequest = problemAnswer(500, 'INTERNAL_ERROR')
+const DEACTIVATE = '**/api/admin/teachers/*/deactivate'
+
+function button(area: Page | Locator, name: string) {
+  return area.getByRole('button', { name, exact: true })
+}
 
 for (const width of [1280, 360]) {
   test(`[web-admin-teachers/R4-S20] The pressed button does not move when its message appears at ${width} px`, async ({
