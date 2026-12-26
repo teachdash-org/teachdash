@@ -51,7 +51,7 @@ No Flyway migration, no new dependency.
 
 | File | Scenarios |
 |---|---|
-| `items/gapFill/Editor.test.tsx` | R30-S1, S2, S4, S5, S6, S7, S10, S11, S12; R31-S1 |
+| `items/gapFill/Editor.test.tsx` | R30-S1, S2, S4, S5, S6, S7, S10, S11, S12; R31-S1; a further run of R9-S9 for a `null` payload (D15) |
 | `items/gapFill/View.test.tsx` | R30-S9; R11-S5 (the existing test gains `'checkbox'` after `'text'`, D9) |
 | `pages/ImportRegionDraft.test.tsx` | R30-S8 |
 | `frontend/e2e/itemGapFill.spec.ts` | R30-S3; R31-S2, S3, S4 |
