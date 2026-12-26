@@ -81,24 +81,26 @@ The migration writes `items` only; no row of `answers`, `homework` or a review c
 
 | Old row | After |
 |---|---|
-| `correct`, any attempts | shown as before; a different answer is 409 `NO_ATTEMPTS_LEFT` (was allowed), an equal one 200; restart 409 |
+| `correct`, any attempts, item not edited since the answer | shown as before; a different answer is 409 `NO_ATTEMPTS_LEFT` (was allowed), an equal one 200; restart 409 |
+| `correct`, or `wrong` with attempts 3 or more, item already edited before the migration (`item_version` differs) | an equal or another answer is 409 `NO_ATTEMPTS_LEFT` and the restart is 409: the student cannot answer the current item until the teacher resets the answer or removes the limit |
 | `wrong`, attempts 1 or 2 | accepted answers and marks become hidden; may submit up to 3; restart 409 |
 | `wrong`, attempts 3 or more | accepted answers shown; a different answer refused; only the teacher reset or removing the limit frees it, also if the item was fixed since |
 | no homework, or homework `new` | as above |
 | homework `on review`, `completed`, or `returned` with the item `done` | locked as before; a `wrong` with attempts 1 or 2 stays hidden until the teacher resets it or removes the limit (also in the homework read) |
 | homework `returned` with the item `redo` | every submit is allowed and counted, also an equal one; restart 409; hidden until `correct` or 3 |
 | verdict, comment, `previous` | untouched; the restart refusal now protects them |
-| `unchecked` answer of a test later made checked (no limit before) | the item gets 3; the result stays; an equal submit is checked and counted (not a repeat); at attempts 3 or more it is refused until a teacher reset |
+| `unchecked` answer of a test made checked before the migration (no limit before; made checked after it, the limit stays null, items/R14-S6) | the item gets 3; the result stays; an equal submit is checked and counted (not a repeat); at attempts 3 or more it is refused until a teacher reset |
 
 No answer is lost and none turns from right to wrong. A test that is unchecked now keeps null.
 
 ### 2. Races
 
-No case loses an answer, counts twice or gives a 500.
+No case loses an answer or gives a 500. An attempt is counted twice for one double press only on a `redo` item of a `returned` homework and on an item not checked automatically (second row below), as today and as the issue says.
 
 | Race | What decides | Outcome |
 |---|---|---|
-| two equal submits | `answers` row lock or unique index in the upsert | one write, the other 200 with the stored values (also on the last attempt) |
+| two equal submits, automatically checked item, not `redo` | `answers` row lock or unique index in the upsert | one write, the other 200 with the stored values (also on the last attempt) |
+| two equal submits, `redo` item of a `returned` homework or item not checked automatically | the same | two writes and two attempts; the count stays when the item later enters a new homework |
 | equal and different submit | the same | serial, the last wins; a late duplicate of the older answer counts and replaces the newer one, as any submit |
 | submit and save | a student's "Save" of an unchecked item is this submit (two submits, counted as before). The live draft (`live-lesson` R13) is memory only and writes no `answers` row. A teacher's item save: see the next row | |
 | submit and item edit | item row: edit `for update`, submit `for key share` | edit first: new version, counted; submit first: judged against the old version |
@@ -152,7 +154,12 @@ Scenarios whose GIVEN names no limit mean an item stored without one (created di
 
 ## Interim frontend state (until #596)
 
-No `frontend/src` change. "Answer again" stays on a limited answer; confirming gives 409 and the page shows its "homework you sent" line until the next read, inputs keep their values. The lesson restart announces that all answers are removed although limited ones stay. The teacher editor shows 3 on a new item. No typed text or stored answer is lost.
+No `frontend/src` change. `AnswerFrame.handleFailure` and `RestartDialog.send` treat every 409 as "homework sent", whatever its code. With the limit of 3 by default, on any exercise, no homework needed:
+
+- The 4th "Check" with a different answer (409 `NO_ATTEMPTS_LEFT`) shows "This item is in homework you sent", disables the inputs and removes "Check". A reload shows the stored answer again; no attempt is left, so a further different answer gets the same line.
+- "Answer again" with attempts left (409 `RESTART_NOT_ALLOWED`), although its dialog promised a new answer, ends in the same line, disables the inputs and removes "Check" until a reload; after it the student can submit again. The homework page reads the homework again by itself, and that read lifts this lock.
+
+A reload starts each field from the stored answer: text typed and not sent is lost, nothing sent or stored is. The lesson restart announces that all answers are removed although limited ones stay. The teacher editor shows 3 on a new item.
 
 ## Risks / Trade-offs
 

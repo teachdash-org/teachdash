@@ -11,9 +11,9 @@ The item `DELETE` of R15 on an item with `maxAttempts` that has a stored answer 
 - **THEN** each response is 409 `RESTART_NOT_ALLOWED` with no `errors` property, every row is unchanged (answer, result, `submittedAt`, `attempts`, comment, `previous`), and no stream receives `answer-saved` or `answer-updated`
 
 #### Scenario: answers/R23-S2 A limited item with no stored answer is restarted with 204
-- **GIVEN** a student with an open lesson holding a gap-fill item with `maxAttempts` 3 and no answer
-- **WHEN** the student sends the item `DELETE` twice
-- **THEN** both responses are 204 and no row exists
+- **GIVEN** a student with an open lesson holding a gap-fill item with `maxAttempts` 3 and no answer, and a second student with a stored answer to the same item
+- **WHEN** the first student sends the item `DELETE` twice
+- **THEN** both responses are 204, the first student has no row and the second student's row is unchanged
 
 #### Scenario: answers/R23-S3 After the teacher removes the limit the restart works and the count starts again
 - **GIVEN** a wrong answer with `attempts` 2 to a gap-fill item with `maxAttempts` 3
@@ -51,7 +51,7 @@ The item `DELETE` of R15 on an item with `maxAttempts` that has a stored answer 
 - **THEN** every teacher request is 200; with the `PUT` first the restart is 409 and the answer stays; with the limit `DELETE` first the restart is 204 and the row is gone; with the restart first it is 204 and the row gone on the unlimited item, and 409 with the row kept on the limited one
 
 ### Requirement: R24 A repeat of the same answer is not counted
-A submit for an automatically checked item is a repeat when answer and item version equal the stored ones and the stored result is `correct` or equals what checking now gives. A repeat SHALL be 200 with the stored `result` and `submittedAt`, also after the last attempt, write nothing and send no event. A `redo` item of a `returned` current homework has no repeat. `HOMEWORK_LOCKED` (R2) is checked first.
+A submit for an automatically checked item is a repeat when answer and item version equal the stored ones and the stored result is `correct` or equals what checking now gives. A repeat SHALL be 200 with the stored `result` and `submittedAt`, also after the last attempt, write nothing (not the overwrite of R1 or the `previous` of R21) and send no event. A `redo` item of a `returned` current homework has no repeat. `HOMEWORK_LOCKED` (R2) is checked first.
 
 #### Scenario: answers/R24-S1 A repeat of a wrong and of a correct answer writes nothing
 - **GIVEN** a student with English and Russian gap-fill items, limited (`maxAttempts` 3) and unlimited, each answered once, wrong or correct, one with a teacher's comment and `previous`, and the clock then advanced by one minute

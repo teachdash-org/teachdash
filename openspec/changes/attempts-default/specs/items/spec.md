@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: R14 A new automatically checked item gets an attempt limit of 3
-Every path that creates an item SHALL store and return `maxAttempts` 3 when the item is checked automatically (type, and item-test R5), else null. A copy (content-copy, content-sharing) and a move keep the stored value, null included, and an edit never sets one. The migration that ships this sets 3 on each existing automatically checked item with no limit and changes no answer, `version` or `updatedAt`; no test proves only that it ran.
+Whatever creates a new item (editor add, import) SHALL store and return `maxAttempts` 3 when the item is checked automatically (type, and item-test R5), else null. A copy (content-copy, content-sharing) and a move keep the stored value, null included, and an edit never sets one. The migration that ships this sets 3 on each existing automatically checked item with no limit and changes no answer, `version` or `updatedAt`; no test proves only that it ran.
 
 #### Scenario: items/R14-S1 Each automatically checked type gets 3, in English and Russian
 - **GIVEN** teacher A with an English part and a Russian part
@@ -27,8 +27,9 @@ Every path that creates an item SHALL store and return `maxAttempts` 3 when the 
 
 #### Scenario: items/R14-S5 A copy keeps the value of the source, null included
 - **GIVEN** an English and a Russian lesson of teacher A, each with a gap-fill item with `maxAttempts` 7 and one with no limit, and teacher B with a lesson link to each
-- **WHEN** teacher A copies each lesson (content-copy R1) and teacher B copies each shared lesson (content-sharing)
+- **WHEN** teacher A copies each lesson (content-copy R1) teacher B copies each shared lesson (content-sharing), and teacher A then moves the source item with no limit to another part and then to another lesson
 - **THEN** every copy has the items with `maxAttempts` 7 and null as the source, none with 3
+- **AND** both moves are 200 and the moved item keeps `maxAttempts` null
 
 #### Scenario: items/R14-S6 A test that becomes checked later keeps no limit
 - **GIVEN** teacher A with a `test` item added checked, so with `maxAttempts` 3, and a `test` item added with `"unchecked": true`
@@ -68,8 +69,8 @@ Every path that creates an item SHALL store and return `maxAttempts` 3 when the 
 
 #### Scenario: items/R12-S6 Other writes keep the limit, and an add never sets one
 - **GIVEN** a gap-fill item of teacher A with `maxAttempts` 3, and two own parts, lessons and courses of the same language pair
-- **WHEN** teacher A edits its payload and title, sets a hint, sets and clears the teacher-only flag, moves it to another position, to another part, to another lesson and to another course, and adds an item of a gap-fill item with the extra body field `maxAttempts` 7
-- **THEN** every response for the item shows `maxAttempts` 3, and the add is 201 with `maxAttempts` 3
+- **WHEN** teacher A edits its payload and title, sets a hint, sets and clears the teacher-only flag, moves it to another position, to another part, to another lesson and to another course, and then adds a new gap-fill item with the extra body field `maxAttempts` 7
+- **THEN** every response for the item shows `maxAttempts` 3, and the add is 201 with `maxAttempts` 3, the default of R14 and not the 7 of the body
 
 #### Scenario: items/R12-S7 A limit set racing the teacher's deactivation is 401
 - **GIVEN** a gap-fill item of teacher A, and the test holding an uncommitted deactivation of teacher A
