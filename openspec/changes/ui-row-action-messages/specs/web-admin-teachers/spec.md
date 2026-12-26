@@ -4,7 +4,7 @@
 
 ### Requirement: R4 Deactivate and reactivate
 
-Deactivating SHALL first open a dialog naming the teacher and the loss (R4-S1); only confirming sends it, once. Reactivating SHALL need no confirmation and shows a link (R3) or notice (R8). Both, even failed, SHALL reload the list. A row action error SHALL show in its row, else above the list, where any row action clears it. In a row, its next action or saved address, a resend's link box, a create, Close, Try again or view change SHALL clear it; a next-step one outlasts the last three (R4-S10).
+Deactivating SHALL first open a dialog naming the teacher and the loss (R4-S1); only confirming sends it, once. Reactivating SHALL need no confirmation and shows a link (R3) or notice (R8). Both, even failed, SHALL reload the list. A row action error SHALL show in its row, else above the list. A create, Close, Try again or view change SHALL clear it; a next-step one outlasts the last three. In a row, its next action, saved address or resend's link box clears it; above, any row action (R4-S10).
 
 #### Scenario: web-admin-teachers/R4-S1 Deactivate asks first
 - **GIVEN** an active teacher "Anna Smith" in the list
