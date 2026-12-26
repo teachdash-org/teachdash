@@ -32,6 +32,7 @@ const BUSY_KEYS = [
   'live.start.opening',
   'imports.region.getting',
   'imports.pages.submitting',
+  'imports.pages.stopping',
 ]
 
 const enLeaves = new Map(leaves(en))

@@ -30,6 +30,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   cleanup()
+  vi.useRealTimers()
   await i18next.changeLanguage('en')
   fetchMock.mockReset()
   vi.unstubAllGlobals()
@@ -131,6 +132,10 @@ const draftRead = (pages: number[], status = 'running') =>
       failureCode: at === 0 ? 'LLM_TIMEOUT' : null,
     })),
   })
+
+// `d0` is the ended draft of the runs that have one.
+const readOf = (pages: number[]) => (draftId: string) =>
+  draftRead(pages, draftId === 'd0' ? 'done' : 'running')
 
 const accepted = () => json({ draftId: 'd1' }, 202)
 
@@ -520,7 +525,7 @@ test('[web-import/R8-S5] one press starts one draft', async () => {
   expect(description(button(en.imports.pages.start))).toBe(
     en.imports.pages.running,
   )
-  expect(slot(3).textContent).toContain(en.imports.pages.status.done)
+  expect(slot(3).textContent).toContain(en.imports.pages.status.pending)
   const written = [...logs, stored].flatMap((spy) => spy.mock.calls)
   expect(JSON.stringify(written)).not.toContain('Unit 1')
 })
@@ -611,7 +616,7 @@ test('[web-import/R8-S6] a draft known before the press or of another lesson is 
       () => draftList([old]),
       () => draftList([summary('d2', 'running', 'l9'), old]),
     ],
-    draft: () => draftRead([1, 3]),
+    draft: readOf([2]),
   })
   await openViewer()
 
@@ -620,7 +625,10 @@ test('[web-import/R8-S6] a draft known before the press or of another lesson is 
   expect(within(dialog()).getByRole('alert').textContent).toBe(
     en.imports.pages.errors.start,
   )
-  expect(calls(/\/drafts\/[^/]+$/)).toHaveLength(0)
+  // Only the read of the shown draft, none by the lookup.
+  expect(calls(/\/drafts\/[^/]+$/).map(([url]) => url)).toEqual([
+    '/api/teacher/imports/i1/drafts/d0',
+  ])
 })
 
 test('[web-import/R8-S6] a press whose page is left is not looked up', async () => {
@@ -670,17 +678,25 @@ test('[web-import/R8-S7] an ended result stays until the dialog is closed', asyn
       () => draftList([ended]),
       () => draftList([summary('d2'), ended], [2]),
     ],
-    draft: () => draftRead([2]),
+    draft: readOf([2]),
   })
   await openViewer()
   await start(1, 3)
 
   expect(endedPanel()).toBeTruthy()
 
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   press(dialogCancel())
-  await settle()
+  const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+  await wait(0)
 
   expect(document.activeElement).toBe(panelHeading(unitHeading))
+  // The lookup read it once, the panel once.
+  expect(calls(/\/drafts\/d2$/)).toHaveLength(2)
+
+  await wait(3000)
+
+  expect(calls(/\/drafts\/d2$/)).toHaveLength(3)
 })
 
 test('[web-import/R8-S7] after a 500 the ended result stays', async () => {
@@ -690,7 +706,7 @@ test('[web-import/R8-S7] after a 500 the ended result stays', async () => {
       () => draftList([ended]),
       () => draftList([summary('d2'), ended], [2]),
     ],
-    draft: () => draftRead([2]),
+    draft: readOf([2]),
   })
   await openViewer()
   await start(1, 3)

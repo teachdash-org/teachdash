@@ -32,7 +32,12 @@ import { formatLongDate } from '../ui/formatLongDate'
 import { PAGE_PATTERN } from '../ui/listQuery'
 import { LiveStatus } from '../ui/LiveStatus'
 import { Page, PageContent } from '../ui/Page'
-import { PageDraftPanel } from '../ui/PageDraftPanel'
+import {
+  DraftPageBadge,
+  PageDraftPanel,
+  type DraftPanelRow,
+  type PanelPart,
+} from '../ui/PageDraftPanel'
 import { PageHeader } from '../ui/PageHeader'
 import { PageImage } from '../ui/PageImage'
 import { Pager } from '../ui/Pager'
@@ -55,6 +60,15 @@ import { ImportRegionFailure } from './ImportRegionFailure'
 import { ImportRegionImageForm } from './ImportRegionImageForm'
 import { ImportRegionSetup } from './ImportRegionSetup'
 import { keptSearch } from './importShared'
+import {
+  failureKey,
+  finishedPages,
+  isDraftActive,
+  isFollowed,
+  rowFailure,
+  rowState,
+  stopCode,
+} from './pageDraftMessages'
 import { alreadySaved, closedFailure, messageValues } from './regionMessages'
 import { useExtraction } from './useExtraction'
 import { usePageDrafts } from './usePageDrafts'
@@ -138,10 +152,40 @@ function Viewer({ id }: { id: string }) {
   const [draftDialog, setDraftDialog] = useState<{
     opener: HTMLButtonElement | null
   }>()
+  // Whether the rows of the panel are unfolded, below 64rem.
+  const [rowsOpen, setRowsOpen] = useState(false)
   const pageDrafts = usePageDrafts(
     id,
     !gone && detail?.status === 'ready',
     detail?.pages.length ?? 0,
+    {
+      // The region mode and an open draft hide the panel, so nothing is said of it.
+      onProgress: (done, total) => {
+        if (selecting || draft) return
+        setAnnouncement(t('imports.pages.processed', { done, total }))
+      },
+      // The panel's own banner says the end.
+      onEnded: () => {
+        if (selecting || draft) return
+        setAnnouncement('')
+        if (document.activeElement === stopButton.current) {
+          setFocusOn({ to: 'panel' })
+        }
+      },
+      // The button goes with the answer; focus the teacher moved stays.
+      onStopped: () => {
+        if (stopButton.current && focusUnmoved(stopButton.current)) {
+          setFocusOn({ to: 'panel' })
+        }
+      },
+      onMissing: draftMissing,
+      onClosed: () => {
+        const panel = panelHeading.current?.parentElement
+        if (panel?.contains(document.activeElement)) {
+          setFocusAfter({ to: 'pages' })
+        }
+      },
+    },
   )
   const reads = useRegionLists(selecting)
   const image = useRegionImage(id)
@@ -210,6 +254,8 @@ function Viewer({ id }: { id: string }) {
   const pagesButton = useRef<HTMLButtonElement>(null)
   const chooseButton = useRef<HTMLButtonElement>(null)
   const panelHeading = useRef<HTMLHeadingElement>(null)
+  const stopButton = useRef<HTMLButtonElement>(null)
+  const carriedPart = useRef<PanelPart>(undefined)
   // The pager button that may have to hand its focus on after a page change.
   const handOff = useRef<PagerButton>(undefined)
   const left = useRef(new AbortController())
@@ -423,6 +469,22 @@ function Viewer({ id }: { id: string }) {
     }
   }
 
+  // Whether the import of a draft that was not found is still there.
+  async function draftMissing() {
+    const { signal } = left.current
+    const focused = document.activeElement !== document.body
+    let status
+    try {
+      status = await readImportAgain(signal)
+    } catch {
+      return false
+    }
+    if (signal.aborted) return false
+    if (status === 'ready') return true
+    if (focused) setFocusAfter({ to: 'heading' })
+    return false
+  }
+
   function onKeyDown(event: KeyboardEvent) {
     if (
       selecting ||
@@ -566,7 +628,16 @@ function Viewer({ id }: { id: string }) {
     if (await pageDrafts.retry()) setFocusAfter({ to: 'pages' })
   }
 
+  const shownDraft = pageDrafts.shown?.draft
+
   function pageMark(n: number) {
+    // The pages of a draft that is still read show its state, but for those a stop left out.
+    const page =
+      !choosing && shownDraft && isFollowed(shownDraft)
+        ? shownDraft.pages.find((entry) => entry.n === n)
+        : undefined
+    const state = page && rowState(shownDraft!, page)
+    if (state && state !== 'notAdded') return <DraftPageBadge state={state} />
     if (pageDrafts.draftedPages.has(n)) {
       return (
         <StatusBadge tone="success" icon="check">
@@ -789,11 +860,76 @@ function Viewer({ id }: { id: string }) {
     if (pageTooSmall) area.current?.focus()
   }
 
-  // The region mode and an open draft have no panel.
-  const panel =
-    pageDrafts.shown && !selecting && !draft ? (
-      <PageDraftPanel {...pageDrafts.shown} headingRef={panelHeading} />
-    ) : undefined
+  function draftPanel() {
+    const view = pageDrafts.shown
+    // The region mode and an open draft have no panel.
+    if (!view || selecting || draft) return undefined
+    const { draft: read, place, status } = view
+    const active = isDraftActive(status)
+    const lessonGone =
+      place === 'gone' ||
+      (read?.pages.some((page) => page.failureCode === 'LESSON_DELETED') ??
+        false)
+    const rows: DraftPanelRow[] =
+      read?.pages.map((page) => {
+        const state = rowState(read, page)
+        const failure = rowFailure(read, page)
+        return {
+          n: page.n,
+          state,
+          counts:
+            state === 'done'
+              ? {
+                  items: page.items.saved,
+                  images: page.items.asImage,
+                  failed: page.items.failed,
+                }
+              : undefined,
+          failure: failure && t(failure),
+        }
+      }) ?? []
+    const code = read && stopCode(read)
+    return (
+      <PageDraftPanel
+        lesson={lessonGone || place === 'gone' ? undefined : place}
+        gone={lessonGone}
+        ended={!active}
+        queued={status === 'queued'}
+        progress={
+          active && read
+            ? { done: finishedPages(read), total: read.pages.length }
+            : undefined
+        }
+        rows={rows}
+        stopped={status === 'cancelled'}
+        stillReading={
+          status === 'cancelled' ? pageDrafts.stillReading : undefined
+        }
+        alert={code && t(failureKey(code))}
+        stop={
+          active || view.stopping
+            ? {
+                busy: view.stopping,
+                failed: view.stopFailed,
+                onStop: () => void pageDrafts.stop(),
+              }
+            : undefined
+        }
+        rowsOpen={rowsOpen}
+        onToggleRows={() => setRowsOpen((open) => !open)}
+        foldRows={!wide}
+        headingRef={panelHeading}
+        stopRef={stopButton}
+        carry={carriedPart}
+      />
+    )
+  }
+  const panel = draftPanel()
+
+  // After the panel has taken it, or is gone for good.
+  useLayoutEffect(() => {
+    carriedPart.current = undefined
+  })
 
   return (
     <Page layout="full">
@@ -1014,7 +1150,9 @@ function Viewer({ id }: { id: string }) {
                         {blockedReason ? (
                           <div id={blockedId}>
                             <Text noMargin>
-                              {t(`imports.pages.${blockedReason}`)}
+                              {t(`imports.pages.${blockedReason}`, {
+                                n: pageDrafts.stillReading,
+                              })}
                             </Text>
                           </div>
                         ) : null}

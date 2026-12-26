@@ -850,7 +850,11 @@
       "limit": "Up to 40 pages at a time.",
       "loadFailed": "The added pages could not be loaded.",
       "status": {
-        "done": "Added"
+        "done": "Added",
+        "pending": "Waiting",
+        "running": "Reading",
+        "failed": "Failed",
+        "notAdded": "Not added"
       },
       "dialogTitle": "Add pages to a lesson",
       "submit": "Add pages",
@@ -865,7 +869,27 @@
       "errors": {
         "DRAFT_RUNNING": "Pages are already being added to this lesson. Wait until that ends or choose another lesson.",
         "PAGE_ALREADY_DRAFTED": "Some pages are already added and are no longer selected.",
-        "start": "The pages could not be added. Try again."
+        "start": "The pages could not be added. Try again.",
+        "stop": "Could not stop. Try again."
+      },
+      "busyPage": "Page {{n}} is still being read.",
+      "rows": "Pages",
+      "processed": "Pages processed: {{done}} of {{total}}",
+      "queued": "Waiting to start…",
+      "counts": "Items: {{items}}, as images: {{images}}, not saved: {{failed}}",
+      "stop": "Stop adding pages",
+      "stopping": "Stopping…",
+      "stopped": "Stopped. Added pages stay in the lesson.",
+      "stillReading": "Page {{n}} is still being read and may still be added.",
+      "failure": {
+        "LESSON_FULL": "The lesson has 20 parts. Add the remaining pages to another lesson.",
+        "LIBRARY_FULL": "Your library is full, so not everything was saved. Delete items with files you do not need; the space is freed later, not at once. Then add what is missing with “Select exercise”.",
+        "LLM_TIMEOUT": "Recognition took too long. Add the page again.",
+        "LLM_PROVIDER_ERROR": "Recognition failed. Add the page again or select exercises by region.",
+        "LAYOUT_INVALID": "This page is too small to be read.",
+        "LESSON_DELETED": "The lesson no longer exists.",
+        "TEACHER_INACTIVE": "Adding stopped because the account was deactivated. Add the pages again.",
+        "IMPORT_DRAFT_FAILED": "The page could not be added. Try again."
       }
     },
     "failure": {

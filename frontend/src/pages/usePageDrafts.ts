@@ -1,20 +1,65 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ApiError } from '../api/client'
+import { listCourses } from '../api/courses'
+import { listLessons } from '../api/lessons'
 import {
+  cancelPageDraft,
   getPageDraft,
   listPageDrafts,
   startPageDraft,
+  type PageDraft,
   type PageDraftList,
   type PageDraftSummary,
 } from '../api/pageDrafts'
+import {
+  finishedPages,
+  isClaimed,
+  isDraftActive,
+  isFollowed,
+  runningPage,
+} from './pageDraftMessages'
+import { usePolling } from './usePolling'
 
-const isActive = (draft: PageDraftSummary) =>
-  draft.status === 'queued' || draft.status === 'running'
+const isActive = (draft: PageDraftSummary) => isDraftActive(draft.status)
 
 type StartRequest = { courseId: string; lessonId: string; pages: number[] }
 
 // The lesson of a draft as its panel names it.
 type Place = { title: string; lang: string }
+
+type Events = {
+  // More pages of the running draft are finished.
+  onProgress: (done: number, total: number) => void
+  // The followed draft is queued or running no more.
+  onEnded: () => void
+  // The read after a stop has answered.
+  onStopped: () => void
+  // The shown draft is not found: whether the import is still there.
+  onMissing: () => Promise<boolean>
+  // The panel of a draft that is not found is closing.
+  onClosed: () => void
+}
+
+// Nothing when a read fails for another reason than the lesson being gone.
+async function readPlace(
+  courseId: string,
+  lessonId: string,
+): Promise<Place | 'gone' | undefined> {
+  try {
+    const course = (await listCourses()).find((entry) => entry.id === courseId)
+    if (!course) return 'gone'
+    const lesson = (await listLessons(courseId)).find(
+      (entry) => entry.id === lessonId,
+    )
+    if (!lesson) return 'gone'
+    return {
+      title: lesson.title,
+      lang: course.targetLanguage ?? course.instructionLanguage,
+    }
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return 'gone'
+  }
+}
 
 export type StartOutcome =
   // Also a draft that an unanswered press turns out to have made.
@@ -36,24 +81,54 @@ const isUnanswered = (error: unknown) =>
 const samePages = (made: { n: number }[], chosen: number[]) =>
   made.length === chosen.length && made.every((page) => chosen.includes(page.n))
 
-// The page drafts of an import, read once the import is ready.
+// The page drafts of an import, read once the import is ready, and the one that is shown,
+// followed until it ends.
 export function usePageDrafts(
   importId: string,
   ready: boolean,
   pageCount: number,
+  events: Events,
 ) {
   const [list, setList] = useState<PageDraftList>()
   const [failed, setFailed] = useState(false)
   const [retrying, setRetrying] = useState(false)
   // The first list that has a draft sets it; a later list does not change it.
   const [shownId, setShownId] = useState<string>()
-  // The lessons chosen at a start of this page, by id.
-  const [places, setPlaces] = useState<Record<string, Place>>({})
+  // The lessons chosen at a start of this page or read for a shown draft, by id.
+  const [places, setPlaces] = useState<Record<string, Place | 'gone'>>({})
+  // The newest answered read of a draft.
+  const [held, setHeld] = useState<{ draftId: string; draft: PageDraft }>()
+  // A found draft whose panel stands before its first read.
+  const [opened, setOpened] = useState<string>()
+  const [stopping, setStopping] = useState<string>()
+  const [stopFailed, setStopFailed] = useState(false)
+  // What an answer is checked against, which may be newer than the last render.
+  const shownRef = useRef<string>(undefined)
+  const heldRef = useRef<typeof held>(undefined)
+  const stoppingRef = useRef<string>(undefined)
+  const deleting = useRef(false)
+  const closedId = useRef<string>(undefined)
+  // Draft reads sent, and the last one whose answer counts.
+  const sent = useRef(0)
+  const taken = useRef(0)
+  const eventsRef = useRef(events)
+  useEffect(() => {
+    eventsRef.current = events
+  })
   // A running draft that a refused start found: shown when the dialog closes.
   const found = useRef<string>(undefined)
   // Only the answer of the newest list read is taken.
   const latest = useRef(0)
   const left = useRef(new AbortController())
+
+  const show = useCallback((draftId: string | undefined) => {
+    shownRef.current = draftId
+    stoppingRef.current = undefined
+    deleting.current = false
+    setShownId(draftId)
+    setStopping(undefined)
+    setStopFailed(false)
+  }, [])
 
   // Answers the list also when a newer read has made it stale; nothing when the read fails.
   const readList = useCallback(async () => {
@@ -65,14 +140,19 @@ export function usePageDrafts(
       if (!stale()) {
         setList(answer)
         setFailed(false)
-        const first = answer.drafts.find(isActive) ?? answer.drafts[0]
-        setShownId((shown) => shown ?? first?.draftId)
+        // After a panel was closed only another queued or running draft takes its place.
+        const first = closedId.current
+          ? answer.drafts.find(
+              (draft) => isActive(draft) && draft.draftId !== closedId.current,
+            )
+          : (answer.drafts.find(isActive) ?? answer.drafts[0])
+        if (!shownRef.current && first) show(first.draftId)
       }
       return answer
     } catch {
       if (!stale()) setFailed(true)
     }
-  }, [importId])
+  }, [importId, show])
 
   useEffect(() => {
     if (!ready) return
@@ -81,6 +161,119 @@ export function usePageDrafts(
     void readList()
     return () => controller.abort()
   }, [ready, readList])
+
+  // Takes a draft's state, and corrects the drafted pages by it.
+  function hold(draftId: string, draft: PageDraft) {
+    heldRef.current = { draftId, draft }
+    setHeld(heldRef.current)
+    const ofDraft = new Set(draft.pages.map((page) => page.n))
+    const claimed = draft.pages
+      .filter((page) => isClaimed(draft, page))
+      .map((page) => page.n)
+    setList(
+      (before) =>
+        before && {
+          ...before,
+          draftedPages: [
+            ...before.draftedPages.filter((n) => !ofDraft.has(n)),
+            ...claimed,
+          ],
+        },
+    )
+  }
+
+  async function readDraft() {
+    const draftId = shownRef.current
+    if (!draftId) return
+    const { signal } = left.current
+    const turn = ++sent.current
+    // An answer of another draft, of a read before a stop, or while the stop runs.
+    const stale = () =>
+      signal.aborted ||
+      draftId !== shownRef.current ||
+      turn <= taken.current ||
+      deleting.current
+    let draft: PageDraft
+    try {
+      draft = await getPageDraft(importId, draftId, signal)
+    } catch (error) {
+      if (stale() || !(error instanceof ApiError && error.status === 404))
+        return
+      if ((await eventsRef.current.onMissing()) && !stale()) {
+        eventsRef.current.onClosed()
+        close()
+        void readList()
+      }
+      return
+    }
+    if (stale()) return
+    taken.current = turn
+    const before =
+      heldRef.current?.draftId === draftId ? heldRef.current.draft : undefined
+    const summary = list?.drafts.find((entry) => entry.draftId === draftId)
+    hold(draftId, draft)
+    const active = isDraftActive(draft.status)
+    if (before && isDraftActive(before.status)) {
+      if (!active) eventsRef.current.onEnded()
+      else if (finishedPages(draft) > finishedPages(before)) {
+        eventsRef.current.onProgress(finishedPages(draft), draft.pages.length)
+      }
+    }
+    if (stoppingRef.current === draftId) {
+      stoppingRef.current = undefined
+      setStopping(undefined)
+      eventsRef.current.onStopped()
+    }
+    // The list once more for the marks, when what was followed has ended.
+    const followed = before
+      ? isFollowed(before)
+      : summary !== undefined && isActive(summary)
+    if (followed && !isFollowed(draft)) void readList()
+  }
+
+  // Drops the shown draft. Only another queued or running one takes its place.
+  function close() {
+    closedId.current = shownRef.current
+    show(
+      list?.drafts.find(
+        (draft) => isActive(draft) && draft.draftId !== closedId.current,
+      )?.draftId,
+    )
+  }
+
+  const current = held && held.draftId === shownId ? held.draft : undefined
+
+  usePolling(
+    ready && shownId !== undefined && (!current || isFollowed(current)),
+    readDraft,
+    { now: true },
+  )
+
+  // A 204 also answers for an ended draft, so the read after it says what happened.
+  async function stop() {
+    const draftId = shownRef.current
+    if (!draftId || stoppingRef.current) return
+    const { signal } = left.current
+    stoppingRef.current = draftId
+    deleting.current = true
+    setStopping(draftId)
+    setStopFailed(false)
+    const gone = () => signal.aborted || shownRef.current !== draftId
+    try {
+      await cancelPageDraft(importId, draftId)
+    } catch {
+      if (gone()) return
+      stoppingRef.current = undefined
+      deleting.current = false
+      setStopping(undefined)
+      setStopFailed(true)
+      return
+    }
+    if (gone()) return
+    deleting.current = false
+    taken.current = sent.current
+    await readDraft()
+  }
 
   // Whether the list was read.
   async function retry() {
@@ -119,11 +312,25 @@ export function usePageDrafts(
     setList(
       (before) =>
         before && {
+          ...before,
           drafts: [made, ...before.drafts],
-          draftedPages: [...before.draftedPages, ...request.pages],
         },
     )
-    setShownId(draftId)
+    show(draftId)
+    // Every chosen page waits until the first read says more.
+    hold(draftId, {
+      status: 'queued',
+      pages: [...request.pages]
+        .sort((a, b) => a - b)
+        .map((n) => ({
+          n,
+          status: 'pending',
+          partId: null,
+          items: { saved: 0, asImage: 0, failed: 0 },
+          imageItemIds: [],
+          failureCode: null,
+        })),
+    })
     return { kind: 'started' }
   }
 
@@ -149,7 +356,8 @@ export function usePageDrafts(
     const made = answer && (await findMade(answer, request, known, signal))
     if (signal.aborted) return { kind: 'left' }
     if (made) {
-      setShownId(made)
+      show(made.draftId)
+      hold(made.draftId, made.draft)
       return { kind: 'started' }
     }
     if (!conflict) return { kind: 'unanswered' }
@@ -177,7 +385,7 @@ export function usePageDrafts(
       if (signal.aborted) return
       try {
         const draft = await getPageDraft(importId, draftId, signal)
-        if (samePages(draft.pages, request.pages)) return draftId
+        if (samePages(draft.pages, request.pages)) return { draftId, draft }
       } catch {
         return
       }
@@ -189,23 +397,57 @@ export function usePageDrafts(
     const draftId = found.current
     found.current = undefined
     if (!draftId) return false
-    setShownId(draftId)
+    if (draftId !== shownRef.current) show(draftId)
+    setOpened(draftId)
     return true
   }
 
+  const summary = list?.drafts.find((draft) => draft.draftId === shownId)
+  const courseId = summary?.courseId
+  const lessonId = summary?.lessonId
+  const place = lessonId === undefined ? undefined : places[lessonId]
+
+  useEffect(() => {
+    if (!courseId || !lessonId || place) return
+    let stale = false
+    void readPlace(courseId, lessonId).then((answer) => {
+      if (!stale && answer) {
+        setPlaces((before) => ({ ...before, [lessonId]: answer }))
+      }
+    })
+    return () => {
+      stale = true
+    }
+  }, [courseId, lessonId, place])
+
   const draftedPages = useMemo(() => new Set(list?.draftedPages), [list])
-  const shown = list?.drafts.find((draft) => draft.draftId === shownId)
+  const status = current?.status ?? summary?.status
+  const stillReading = current && runningPage(current)
 
   // Why no new draft can be started. `unknown` has no text of its own: the list is not
   // read, or a page of a stopped draft may still run.
-  const blocked: 'unknown' | 'running' | 'allAdded' | undefined =
-    !list || shown?.status === 'cancelled'
+  const blocked: 'unknown' | 'running' | 'busyPage' | 'allAdded' | undefined =
+    !list || (status === 'cancelled' && !current)
       ? 'unknown'
-      : shown && isActive(shown)
+      : status && isDraftActive(status)
         ? 'running'
-        : pageCount > 0 && draftedPages.size >= pageCount
-          ? 'allAdded'
-          : undefined
+        : status === 'cancelled' && stillReading !== undefined
+          ? 'busyPage'
+          : pageCount > 0 && draftedPages.size >= pageCount
+            ? 'allAdded'
+            : undefined
+
+  // A draft found on load has a panel once it is read.
+  const shown =
+    summary && status && (current || opened === shownId)
+      ? {
+          status,
+          draft: current,
+          place,
+          stopping: stopping === shownId,
+          stopFailed,
+        }
+      : undefined
 
   return {
     loadFailed: failed && !list,
@@ -213,11 +455,10 @@ export function usePageDrafts(
     retry,
     draftedPages,
     blocked,
-    shown: shown && {
-      lesson: places[shown.lessonId],
-      ended: !isActive(shown),
-    },
+    stillReading,
+    shown,
     start,
     showFound,
+    stop,
   }
 }

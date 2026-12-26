@@ -17,8 +17,8 @@ Existing tests keep their assertions, except that [web-import/R3-S13] gets "Add 
 
 ## 3. Panel, following, stop and reload (frontend/)
 
-- [ ] 3.1 The shown draft, `usePolling` with `now: true`, titles, progress, rows, thumbnail marks (`PageThumbnails.module.css`), announcements, focus after a 404, the panel's place and disclosure. Vitest (`pages/ImportPagesProgress.test.tsx`, fake timers): [web-import/R9-S1], [web-import/R9-S2], [web-import/R9-S3], [web-import/R9-S9]
-- [ ] 3.2 Stop with its read after the 204, failure texts, the stopped-early banner, the gone lesson; `stopping` in `BUSY_KEYS`. Vitest (same file): [web-import/R9-S4], [web-import/R9-S5], [web-import/R9-S6] in `en` and `ru`, [web-import/R9-S7], [web-import/R9-S8]
+- [x] 3.1 The shown draft, `usePolling` with `now: true`, titles, progress, rows, thumbnail marks (`PageThumbnails.module.css` change not needed: the slot already centres and widens for its mark and the badge does not wrap), announcements, focus after a 404, the panel's place and disclosure. Vitest (`pages/ImportPagesProgress.test.tsx`, fake timers): [web-import/R9-S1], [web-import/R9-S2], [web-import/R9-S3], [web-import/R9-S9]. The links, image block and "Close" that R9 scenarios name come with 4.1 and are asserted there
+- [x] 3.2 Stop with its read after the 204, failure texts, the stopped-early banner, the gone lesson; `stopping` in `BUSY_KEYS`. Vitest (same file): [web-import/R9-S4], [web-import/R9-S5], [web-import/R9-S6] in `en` and `ru`, [web-import/R9-S7], [web-import/R9-S8]
 
 ## 4. Result and "Convert by region" (frontend/)
 
