@@ -22,7 +22,7 @@ Frontend only: no "Failing tests" section and no tests gate. Each Vitest or Play
 
 ## 5. The participant's answers (R9)
 
-- [ ] 5.1 Add `pages/LiveStudentAnswers.tsx` with the selection, `AnswerList` with part headings (design.md "Grouping in the panel", scroll box from 59rem), the panel's loading, empty and failed states and the focus rules of D-focus, the row swaps included; verify in `pages/LiveTeacherAnswers.test.tsx`: R9-S1 to R9-S6, R9-S8, R9-S14, R9-S17, R9-S19.
+- [x] 5.1 Add `pages/LiveStudentAnswers.tsx` with the selection, `AnswerList` with part headings (design.md "Grouping in the panel", scroll box from 59rem), the panel's loading, empty and failed states and the focus rules of D-focus, the row swaps included; verify in `pages/LiveTeacherAnswers.test.tsx`: R9-S1 to R9-S6, R9-S8, R9-S14, R9-S17, R9-S19.
 
 ## 6. Leaving, the end and a participant who leaves (R3, R9)
 
