@@ -1207,6 +1207,30 @@ describe('a save that fails after the import is gone', () => {
     },
   )
 
+  test.each([
+    { name: 'a 500', failure: () => problem(500) },
+    { name: 'a network error', failure: lost },
+  ])(
+    '[web-import/R11-S9] $name on the look for an unanswered create may have saved it',
+    async ({ failure }) => {
+      const state = server()
+      const read = held()
+      state.image.push(lost)
+      await open()
+      await form()
+      await press(saveImage())
+      state.read.push(() => read.promise.then(failure))
+      await press(saveImage())
+      state.importRead.push(() => problem(404))
+      await reloadImport()
+
+      await answer(read, json([]))
+
+      expect(screen.getByText(en.imports.viewer.notAvailable)).toBeTruthy()
+      expect(alertText()).toBe(copy.closedMaybeSaved)
+    },
+  )
+
   test('[web-import/R11-S9] a caption left out is still said', async () => {
     const state = server()
     const read = held()

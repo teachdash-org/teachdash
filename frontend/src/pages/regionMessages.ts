@@ -8,6 +8,8 @@ export type Message = {
   values?: Record<string, string>
   // Formatted when the text is shown, so that the unit follows the language.
   limitBytes?: number
+  // Said by `closedFailure` alone.
+  mayBeSaved?: boolean
 }
 
 export const messageValues = (
@@ -86,17 +88,22 @@ export const closedFailure = (message: Message): Message => {
   if (KEPT_WHEN_CLOSED.includes(message.key)) return message
   return {
     key:
-      message.key === 'imports.region.image.maybeSaved'
+      message.key === 'imports.region.image.maybeSaved' || message.mayBeSaved
         ? 'imports.region.image.closedMaybeSaved'
         : 'imports.region.image.closedFailed',
   }
 }
 
 // Why the image was not saved.
-export function imageFailure(
+export const imageFailure = (
   outcome: ImageOutcome,
   flow: ImageFlow['kind'],
-): Message {
+): Message => ({
+  ...failureText(outcome, flow),
+  mayBeSaved: outcome.kind === 'failed' && outcome.mayBeSaved,
+})
+
+function failureText(outcome: ImageOutcome, flow: ImageFlow['kind']): Message {
   switch (outcome.kind) {
     case 'unknown':
       return { key: 'imports.region.image.maybeSaved' }

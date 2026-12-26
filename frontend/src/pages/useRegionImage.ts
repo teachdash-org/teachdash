@@ -38,6 +38,8 @@ export type ImageOutcome =
       error: unknown
       // The chosen part.
       place: Place
+      // An unanswered create may have saved the image all the same.
+      mayBeSaved?: boolean
     }
   // The image item may or may not exist.
   | { kind: 'unknown' }
@@ -131,7 +133,13 @@ export function useRegionImage(importId: string) {
         // A part that is gone does not hold the image.
         if (statusOf(error) !== 404 || sentTo.partId === target.partId) {
           if (statusOf(error) === 404) picture.sentTo = undefined
-          return { kind: 'failed', step: 'read', error, place: target }
+          return {
+            kind: 'failed',
+            step: 'read',
+            error,
+            place: target,
+            mayBeSaved: picture.sentTo !== undefined,
+          }
         }
         picture.sentTo = undefined
       }
