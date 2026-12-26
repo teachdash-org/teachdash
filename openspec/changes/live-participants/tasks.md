@@ -11,7 +11,7 @@ Backend only. Scenario IDs below are short for `live-lesson/R<n>-S<n>`; see desi
 
 ## 2. Test review
 
-- [ ] 2.1 Engineer approves tests in the PR (includes the R6-S5 change). HARD STOP.
+- [x] 2.1 Engineer approves tests in the PR (includes the R6-S5 change). HARD STOP.
 
 ## 3. Add participants (backend)
 
