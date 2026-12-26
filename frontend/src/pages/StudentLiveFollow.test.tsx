@@ -1011,8 +1011,7 @@ test("[web-live-lesson/R12-S7] another session's state before the first", async 
   let reads = 0
   const next = gate(() => Response.json(session({ id: 's2', lessonId: 'l2' })))
   backend({
-    [SESSION]: (init) =>
-      reads++ === 0 ? Response.json(session()) : next.route(init),
+    [SESSION]: () => (reads++ === 0 ? Response.json(session()) : next.route()),
     [LESSON2]: lesson('l2'),
   })
   open()
