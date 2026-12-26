@@ -18,7 +18,7 @@ import {
 import {
   correctStudentEmail,
   issueResetLink,
-  listStudents,
+  listStudentsPage,
   type Student,
 } from '../api/teacherStudents'
 import { useAuth } from '../auth/AuthProvider'
@@ -42,12 +42,15 @@ import { MailedLinkNotice, type SendAgainResult } from '../ui/MailedLinkNotice'
 import { NoticeSlot } from '../ui/NoticeSlot'
 import { Page, PageContent } from '../ui/Page'
 import { PageHeader } from '../ui/PageHeader'
+import { Pager } from '../ui/Pager'
 import { RowMessage } from '../ui/RowMessage'
+import { SearchField } from '../ui/SearchField'
 import { Stack } from '../ui/Stack'
 import { StatusBadge } from '../ui/StatusBadge'
 import { StatusMessage } from '../ui/StatusMessage'
 import { Text } from '../ui/Text'
 import { TimeZoneCell } from '../ui/TimeZoneCell'
+import { Toolbar } from '../ui/Toolbar'
 import { AddStudentDialog, type AddedStudent } from './AddStudentDialog'
 import { AddStudentsDialog } from './AddStudentsDialog'
 import { JoinLinkPanel } from './JoinLinkPanel'
@@ -60,6 +63,7 @@ import {
   type Messages,
 } from './rowMessages'
 import { usePendingFocus } from './usePendingFocus'
+import { useVocabularyList } from './useVocabularyList'
 
 // The outcome of a removal, shown under the header until the next action.
 type Removal = { kind: 'removed'; name: string } | { kind: 'gone' }
@@ -321,17 +325,12 @@ export function StudentsPage() {
       kind: 'actions',
     },
   ] as const satisfies readonly DataTableColumn[]
-  const [students, setStudents] = useState<Student[]>()
-  const [loadError, setLoadError] = useState(false)
-  // A "Try again" press is pending: the error and its button stay.
-  const [retrying, setRetrying] = useState(false)
   // The last counts read, kept when a later request fails.
   const [waiting, setWaiting] = useState<WaitingHomework>()
   const [waitingFailed, setWaitingFailed] = useState(false)
   const [failureLineSeen, setFailureLineSeen] = useState(false)
   const auth = useAuth().state
   const userId = auth.status === 'user' ? auth.user.id : undefined
-  const retryButton = useRef<HTMLButtonElement>(null)
   const [shownLink, setShownLink] = useState<PlacedLink>()
   // The page-level announcement of the notice: always rendered, written when a notice appears.
   const [announcement, setAnnouncement] = useState('')
@@ -380,9 +379,6 @@ export function StudentsPage() {
   const linkFocus = useRef<IssuedLinkFocus | null>(null)
   const busyRef = useRef(false)
   const mounted = useRef(false)
-  const loadSeq = useRef(0)
-  // The newest list load that has been answered; behind `loadSeq` while one runs.
-  const settledSeq = useRef(0)
   const waitingSeq = useRef(0)
 
   // Its own guard: only the newest answer counts, and it never holds the list up.
@@ -401,58 +397,71 @@ export function StudentsPage() {
     }
   }, [])
 
-  // Only the newest load may change the state, and none after unmount.
-  // A retry keeps the error until the answer; every other load clears it at the start.
-  const load = useCallback(
-    async (retry = false) => {
-      const seq = ++loadSeq.current
-      if (retry) {
-        setRetrying(true)
-      } else {
-        setLoadError(false)
-      }
+  // Every list request comes with a count request.
+  const loadPage = useCallback(
+    (request: { page: number; size: number; q?: string }) => {
       void loadWaiting()
-      try {
-        const list = await listStudents()
-        if (mounted.current && seq === loadSeq.current) {
-          settledSeq.current = seq
-          setRetrying(false)
-          setLoadError(false)
-          setStudents(list)
-          const failed = failedRow.current
-          failedRow.current = undefined
-          if (failed && !list.some((item) => item.id === failed)) {
-            // Her row leaves with this list: focus that leaves with it goes to "Add student".
-            pendingFocus.set(() => {
-              if (focusUnmoved(null)) addStudent.current?.focus()
-            })
-          }
-          // Checked before the render that removes the button.
-          if (retry && focusUnmoved(retryButton.current)) {
-            document.querySelector<HTMLElement>('main h1')?.focus()
-          }
-        }
-      } catch {
-        if (mounted.current && seq === loadSeq.current) {
-          settledSeq.current = seq
-          // The row stays: a later load moves no focus for it.
-          failedRow.current = undefined
-          setRetrying(false)
-          setLoadError(true)
-        }
-      }
+      return listStudentsPage(request)
     },
-    [loadWaiting, pendingFocus],
+    [loadWaiting],
   )
+  // The hook asks for a callback that keeps its identity across renders.
+  const onViewChange = useCallback(() => {}, [])
+  const {
+    items,
+    total: matching,
+    searched,
+    stale,
+    page,
+    pageCount,
+    showPager,
+    goToPage,
+    status,
+    loadError,
+    retrying,
+    retry,
+    reload,
+    isReading,
+    update,
+    drop,
+    draft,
+    changeDraft,
+    submitSearch,
+    clearSearch,
+    searchField,
+    listArea,
+    retryButton,
+    topPrevious,
+    topNext,
+    bottomPrevious,
+    bottomNext,
+  } = useVocabularyList(loadPage, onViewChange, {
+    found: (found, q) =>
+      found === 0 && q !== ''
+        ? t('students.search.noMatchStatus')
+        : t('students.search.found', { count: found }),
+    retryTarget: () => document.querySelector<HTMLElement>('main h1'),
+  })
 
   useEffect(() => {
     mounted.current = true
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- initial fetch
-    void load()
     return () => {
       mounted.current = false
     }
-  }, [load])
+  }, [])
+
+  // The list read after a refused link request: her row may have left with it, and the focus
+  // that leaves with the row goes to "Add student". A failed read keeps the row.
+  useLayoutEffect(() => {
+    const failed = failedRow.current
+    if (!failed || isReading()) return
+    failedRow.current = undefined
+    const gone = !loadError && !items?.some((item) => item.id === failed)
+    if (gone && focusUnmoved(null)) {
+      addStudent.current?.focus()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a list answer counts
+  }, [items, loadError])
 
   // The toggle was disabled while the panel loaded, which took focus away: give it back,
   // unless the panel moved focus to one of its own controls.
@@ -560,12 +569,12 @@ export function StudentsPage() {
           }
         } else {
           setRefocusId(student.id)
-          if (failed && (!refused || loadSeq.current !== settledSeq.current)) {
+          if (failed && (!refused || isReading())) {
             failedRow.current = student.id
           }
         }
         if (!refused) {
-          void load()
+          void reload()
         }
       }
     }
@@ -623,7 +632,7 @@ export function StudentsPage() {
         setBusyId(undefined)
         setBusyAction(undefined)
         if (!refused) {
-          void load()
+          void reload()
         }
       }
     }
@@ -673,15 +682,11 @@ export function StudentsPage() {
     setBusyId(target.id)
     setBusyAction('correct')
     clearMessages()
-    let reload = true
+    let changed = true
     try {
       const answer = await correctStudentEmail(target.id, email)
       if (mounted.current) {
-        setStudents((list) =>
-          list?.map((item) =>
-            item.id === target.id ? { ...item, email } : item,
-          ),
-        )
+        update(target.id, { email })
         setCorrecting(undefined)
         const base = { id: target.id, name: target.name, issuer: target.issuer }
         if ('link' in answer) {
@@ -698,7 +703,7 @@ export function StudentsPage() {
         }
       }
     } catch (failure) {
-      reload =
+      changed =
         !changedNothing(failure) &&
         !(failure instanceof ApiError && failure.status === 404)
       throw failure
@@ -707,8 +712,8 @@ export function StudentsPage() {
       if (mounted.current) {
         setBusyId(undefined)
         setBusyAction(undefined)
-        if (reload) {
-          void load()
+        if (changed) {
+          void reload()
         }
       }
     }
@@ -744,7 +749,7 @@ export function StudentsPage() {
     setPinnedIds([added.id])
     setAdding(undefined)
     clearMessages()
-    void load()
+    void reload()
   }
 
   // The answer of a bulk add, its dialog still open. The box of an earlier link stays, as a
@@ -757,7 +762,7 @@ export function StudentsPage() {
       setPinnedIds(created)
       clearMessages()
     }
-    void load()
+    void reload()
   }
 
   // A removed student leaves the list at once; the reload then confirms it. A 404 means they
@@ -778,7 +783,7 @@ export function StudentsPage() {
       const button = neighbour && removeButtons.get(neighbour.id)
       ;(button ?? addStudent.current)?.focus()
     })
-    setStudents((list) => list?.filter((item) => item.id !== student.id))
+    drop(student.id, true)
     // Their count leaves at once, also if the reload fails.
     setWaiting((counts) => {
       const entry = counts?.students.find(
@@ -798,7 +803,7 @@ export function StudentsPage() {
       alreadyGone ? { kind: 'gone' } : { kind: 'removed', name: student.name },
     )
     setRemoving(undefined)
-    void load()
+    void reload()
   }
 
   function closeLink(issuer?: HTMLButtonElement) {
@@ -811,10 +816,10 @@ export function StudentsPage() {
   }
 
   // The new students' rows go first until the page is reloaded.
-  const shown = students
+  const shown = items
     ? [
-        ...pinnedIds.flatMap((id) => students.filter((item) => item.id === id)),
-        ...students.filter((item) => !pinnedIds.includes(item.id)),
+        ...pinnedIds.flatMap((id) => items.filter((item) => item.id === id)),
+        ...items.filter((item) => !pinnedIds.includes(item.id)),
       ]
     : undefined
   // The stored name wins over the entered one for an account that already existed.
@@ -881,10 +886,11 @@ export function StudentsPage() {
     )
   ) : null
 
-  const count = students
-    ? new Intl.NumberFormat(i18n.resolvedLanguage).format(students.length)
-    : undefined
-  // The header total and the failure line need a loaded list with someone in it.
+  const count =
+    matching === undefined
+      ? undefined
+      : new Intl.NumberFormat(i18n.resolvedLanguage).format(matching)
+  // The header total and the failure line need a row on the page.
   const listed = shown !== undefined && shown.length > 0
   const total =
     listed && waiting && waiting.total > 0
@@ -893,6 +899,39 @@ export function StudentsPage() {
   const failureLineDue = listed && waitingFailed && waiting === undefined
   if (failureLineDue && !failureLineSeen) {
     setFailureLineSeen(true)
+  }
+
+  const pager = (bottom: boolean) => (
+    <Pager
+      page={page}
+      pages={pageCount}
+      previousRef={bottom ? bottomPrevious : topPrevious}
+      nextRef={bottom ? bottomNext : topNext}
+      onPrevious={() => goToPage(page - 1, bottom)}
+      onNext={() => goToPage(page + 1, bottom)}
+    />
+  )
+
+  // What stands in the list area instead of rows. With a load error only the alert does; no
+  // rows of a total above 0 is a page still to come.
+  let placeholder: ReactNode = null
+  if (!loadError) {
+    if (shown === undefined || (shown.length === 0 && (matching ?? 0) > 0)) {
+      placeholder = <Text>{t('ui.loading')}</Text>
+    } else if (shown.length === 0 && searched !== '') {
+      placeholder = (
+        <>
+          <Text wrap>{t('students.search.noMatch')}</Text>
+          <ButtonRow flush>
+            <Button variant="secondary" onClick={clearSearch}>
+              {t('students.search.clear')}
+            </Button>
+          </ButtonRow>
+        </>
+      )
+    } else if (shown.length === 0) {
+      placeholder = <Text>{t('students.empty')}</Text>
+    }
   }
 
   return (
@@ -966,79 +1005,93 @@ export function StudentsPage() {
             {message.text}
           </StatusMessage>
         ))}
-        {loadError ? (
-          <ErrorWithRetry
-            message={t('students.loadFailed')}
-            retryVariant="secondary"
-            busy={retrying}
-            retryRef={retryButton}
-            onRetry={() => void load(true)}
-          />
-        ) : null}
-        {shown === undefined ? (
-          loadError ? null : (
-            <Text>{t('ui.loading')}</Text>
-          )
-        ) : shown.length === 0 && !loadError ? (
-          <Text>{t('students.empty')}</Text>
-        ) : null}
-        {failureLineSeen ? (
-          <CountFailureLine
-            text={failureLineDue ? t('students.waiting.loadFailed') : undefined}
-          />
-        ) : null}
       </PageContent>
-      {shown && shown.length > 0 ? (
-        <DataTable
-          label={t('students.table')}
-          columns={columns}
-          equalNarrowTracks
-          actionsBelow={shown.some((student) => student.hasPassword === false)}
-        >
-          {shown.map((student) => (
-            <StudentRow
-              key={student.id}
-              student={student}
-              waiting={waiting?.students.find(
-                (item) => item.studentId === student.id,
-              )}
-              userId={userId}
-              justAdded={pinnedIds.includes(student.id)}
-              busy={busyId !== undefined}
-              pressed={busyId === student.id && busyAction === 'link'}
-              refocus={student.id === refocusId}
-              message={messages.rows[student.id]?.text}
-              linkBox={shownLink?.id === student.id ? linkBox : undefined}
-              onRefocused={clearRefocus}
-              onLink={(issuer) => void onLink(student, issuer)}
-              onChangeEmail={(opener, rowLink) => {
-                clearMessages()
-                setCorrecting({
-                  target: {
-                    key: `row-${++rowOpenings.current}`,
-                    id: student.id,
-                    name: student.name,
-                    email: student.email,
-                    issuer: opener,
-                    rowLink,
-                  },
-                  opener,
-                })
-              }}
-              onChangeEmailGone={focusAfterChangeEmail}
-              removeRef={(button) => {
-                removeButtons.set(student.id, button)
-                return () => removeButtons.delete(student.id)
-              }}
-              onRemove={(opener) => {
-                clearMessages()
-                setRemoving({ student, opener })
-              }}
+      <Toolbar>
+        <SearchField
+          label={t('students.search.label')}
+          value={draft}
+          inputRef={searchField}
+          onChange={changeDraft}
+          onSubmit={submitSearch}
+        />
+        {showPager ? pager(false) : null}
+      </Toolbar>
+      <div ref={listArea} aria-busy={stale ? true : undefined}>
+        <PageContent>
+          {loadError ? (
+            <ErrorWithRetry
+              message={t('students.loadFailed')}
+              retryVariant="secondary"
+              busy={retrying}
+              retryRef={retryButton}
+              onRetry={retry}
             />
-          ))}
-        </DataTable>
-      ) : null}
+          ) : null}
+          {placeholder}
+          {failureLineSeen ? (
+            <CountFailureLine
+              text={
+                failureLineDue ? t('students.waiting.loadFailed') : undefined
+              }
+            />
+          ) : null}
+        </PageContent>
+        {shown && shown.length > 0 ? (
+          <DataTable
+            label={t('students.table')}
+            columns={columns}
+            equalNarrowTracks
+            actionsBelow={shown.some(
+              (student) => student.hasPassword === false,
+            )}
+          >
+            {shown.map((student) => (
+              <StudentRow
+                key={student.id}
+                student={student}
+                waiting={waiting?.students.find(
+                  (item) => item.studentId === student.id,
+                )}
+                userId={userId}
+                justAdded={pinnedIds.includes(student.id)}
+                busy={busyId !== undefined}
+                pressed={busyId === student.id && busyAction === 'link'}
+                refocus={student.id === refocusId}
+                message={messages.rows[student.id]?.text}
+                linkBox={shownLink?.id === student.id ? linkBox : undefined}
+                onRefocused={clearRefocus}
+                onLink={(issuer) => void onLink(student, issuer)}
+                onChangeEmail={(opener, rowLink) => {
+                  clearMessages()
+                  setCorrecting({
+                    target: {
+                      key: `row-${++rowOpenings.current}`,
+                      id: student.id,
+                      name: student.name,
+                      email: student.email,
+                      issuer: opener,
+                      rowLink,
+                    },
+                    opener,
+                  })
+                }}
+                onChangeEmailGone={focusAfterChangeEmail}
+                removeRef={(button) => {
+                  removeButtons.set(student.id, button)
+                  return () => removeButtons.delete(student.id)
+                }}
+                onRemove={(opener) => {
+                  clearMessages()
+                  setRemoving({ student, opener })
+                }}
+              />
+            ))}
+          </DataTable>
+        ) : null}
+      </div>
+      {showPager ? <Toolbar end>{pager(true)}</Toolbar> : null}
       <LiveStatus message={announcement} />
+      <LiveStatus message={status} />
       {shownLink?.kind === 'mailed'
         ? createPortal(
             <MailedLinkNotice
@@ -1100,7 +1153,7 @@ export function StudentsPage() {
           onNotFound={() => {
             setCorrecting(undefined)
             onRemoved(
-              students?.find((item) => item.id === correcting.target.id) ?? {
+              items?.find((item) => item.id === correcting.target.id) ?? {
                 id: correcting.target.id,
                 name: correcting.target.name,
               },
