@@ -25,7 +25,7 @@ Backend only; see proposal.md for the problem and the delta for the behaviour. T
 7. New ids = requested minus `findParticipantIds`; current plus new over `max-participants` is `TOO_LONG`.
 8. `insertParticipants` with the new ids; publish `LiveParticipantsAdded(sessionId, newIds)` when there is at least one; return the session as the start does.
 
-The controller takes `@RequestBody(required = false) JsonNode`, as the state `PUT` does: a typed body would answer 400 before the 404 and 409 checks. A top-level non-object is checked by hand because the conversion of one has no field path. The log line holds the session id and the count only.
+The controller takes `@RequestBody(required = false) JsonNode`, as the state `PUT` does: a typed body would answer 400 before the 404 and 409 checks. The JSON mapper stays in the controller: it passes the conversion to the service as a function, which step 4 calls, because the approved `LiveSessionServiceStateTest` fixes the service's constructor. A top-level non-object is checked by hand because the conversion of one has no field path. The log line holds the session id and the count only.
 
 No migration (the table has the key and the cascade) and no new dependency. The add writes nothing to `live_sessions`, so it cannot move the session's time limit.
 
