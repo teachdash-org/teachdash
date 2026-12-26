@@ -1,0 +1,40 @@
+# Tasks
+
+Frontend only: no "Failing tests" section and no test review; the gates are spec, code and
+archived. Read design.md before the first group. Each new test starts its title with
+`[<scenario ID>]`, one per scenario. A slice runs only its own Vitest files and
+`scripts/frontend-files` on its changed files (`openspec/workflow.md` "Test runs"). The e2e spec
+is written, linted and type-checked, never run by an agent. Each new or changed Vitest test is
+proven able to fail (constitution section 2). The list, toolbar and row messages are not moved or
+restyled (#931).
+
+## 1. Lookup and the student's details (frontend)
+
+- [ ] 1.1 Take the "before" shot of `/admin` (`.agents/zshots.md`) before any UI edit
+- [ ] 1.2 `lookupStudent(email)` with its answer check in `api/adminTeachers.ts`; `ui/DetailList`, the `first` variant of `Section`; verify by the tests of 1.3
+- [ ] 1.3 `pages/StudentLookup.tsx` on `AdminTeachersPage` with the form, result and states of R9, and the `studentLookup` keys of R9 in `en.json` and `ru.json` (design.md "Copy"); add `studentLookup.searching` to `BUSY_KEYS` in `i18n/busyLabels.test.ts`; verify with tests for R9-S1 to R9-S13 in `pages/AdminStudentLookup.test.tsx` (the box part of R9-S10 is checked in 3.2)
+- [ ] 1.4 Edit the existing test at `pages/AdminTeachersPage.test.tsx` line 1452 as design.md "Files and existing tests to edit" says (the only change to it); verify that the whole file passes and that the count still fails with a second link field
+- [ ] 1.5 `e2e/adminStudentLookup.spec.ts`: R9-S14; verify with `scripts/frontend-files check` on the file
+
+## 2. The student's teacher (frontend)
+
+- [ ] 2.1 `listStudentTeachers(id)` in `api/adminTeachers.ts` and the Teacher row with its link, empty, loading, error and retry states, with its keys; verify with tests for R10-S1 to R10-S6 (the focus on "Send password link" of R10-S4 is checked in 3.2)
+
+## 3. The password link (frontend)
+
+- [ ] 3.1 "Send password link" and the student's box inside the section, on the page's one `shownLink` state, with its keys; add `studentLookup.sending` to `BUSY_KEYS`; verify with tests for R11-S1 to R11-S6
+- [ ] 3.2 "Send again" for a student, every error of the button and of the resend, unshowable links and late answers; complete the R9-S10 and R10-S4 tests; verify with tests for R11-S7 to R11-S14 and the existing tests of `pages/AdminTeachersPage.test.tsx` green
+- [ ] 3.3 Add R11-S15 (real stack) and R11-S16 (360 px, `en` and `ru`) to `e2e/adminStudentLookup.spec.ts`; verify with `scripts/frontend-files check` on the file
+
+## 4. Checks and shots
+
+- [ ] 4.1 Take the final shots of design.md "Shot list" for the visual review (`.agents/zshots.md`)
+- [ ] 4.2 The live-check items of design.md "UI design" are done and their result recorded
+- [ ] 4.3 Run `scripts/full-build` once, before the code gate request: Vitest, checks and scenario coverage green
+
+## Workflow follow-up
+
+- Spec gate before group 1.
+- Code gate: code and visual review of the whole diff.
+- Archive the change in the same PR and sync the `web-admin-teachers` spec; archived gate.
+- Mark the PR ready for the final code owner review.
