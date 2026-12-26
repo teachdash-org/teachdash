@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '../../ui/Button'
 import { ChoiceInput } from '../../ui/Choice'
 import { ResultRow, ResultRows } from '../../ui/ResultRows'
+import { Translatable } from '../../ui/Translatable'
 import { MarkDescription, MarkIcon } from '../../ui/UnitMark'
 import { UnitMessages } from '../../ui/UnitMessages'
 import { catalogueRowOf } from '../catalogue'
@@ -328,14 +329,16 @@ function TestView({
             tabIndex={marked ? -1 : undefined}
             disabled={controlled ? disabled : undefined}
           >
-            <legend className={styles.legend}>
-              <PlainText text={question.text} lang={lang || undefined} />
-              {legendMark && (
-                <span className={styles.legendMark}>
-                  <MarkIcon mark={legendMark} />
-                </span>
-              )}
-            </legend>
+            <Translatable>
+              <legend className={styles.legend}>
+                <PlainText text={question.text} lang={lang || undefined} />
+                {legendMark && (
+                  <span className={styles.legendMark}>
+                    <MarkIcon mark={legendMark} />
+                  </span>
+                )}
+              </legend>
+            </Translatable>
             <p
               id={hintId}
               className={styles.hint}
@@ -380,7 +383,9 @@ function TestView({
                         onChange={() => choose(q, o, question.multiple)}
                         describedBy={mark && markId}
                       />
-                      <PlainText text={text} lang={lang || undefined} />
+                      <Translatable>
+                        <PlainText text={text} lang={lang || undefined} />
+                      </Translatable>
                       {mark && <MarkIcon mark={mark} />}
                     </label>
                   </li>

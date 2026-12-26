@@ -18,6 +18,8 @@ type ContentProps = {
   lang: string
   /** The level of the first heading the text may hold; the host's own heading is above it. */
   headingLevel: HeadingLevel
+  /** Set by a `Translatable` around it: goes to the root. */
+  'data-translate'?: string
 }
 
 /** KaTeX refuses every command that needs trust (`\href`, `\url`, `\includegraphics`,
@@ -62,7 +64,12 @@ function errorNode(prefix: string, tex: string): HTMLElement {
  * raw HTML off and a link allow-list; this component is the only place in the codebase
  * that sets `innerHTML`, and its only input is that string.
  */
-export function Content({ text, lang, headingLevel }: ContentProps) {
+export function Content({
+  text,
+  lang,
+  headingLevel,
+  'data-translate': mark,
+}: ContentProps) {
   const { t, i18n } = useTranslation()
   const uiLang = i18n.resolvedLanguage ?? i18n.language
   const html = useMemo(
@@ -111,5 +118,12 @@ export function Content({ text, lang, headingLevel }: ContentProps) {
       ),
     [html, t],
   )
-  return <div ref={root} lang={lang || undefined} className={styles.content} />
+  return (
+    <div
+      ref={root}
+      lang={lang || undefined}
+      className={styles.content}
+      data-translate={mark}
+    />
+  )
 }

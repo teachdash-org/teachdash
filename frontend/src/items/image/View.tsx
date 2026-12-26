@@ -1,5 +1,6 @@
 import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Translatable } from '../../ui/Translatable'
 import { PlainText } from '../PlainText'
 import type { ViewProps } from '../registry'
 import { ImageFrame } from './ImageFrame'
@@ -40,9 +41,11 @@ export function ImageView({ content, lang }: ViewProps<ImageContent, unknown>) {
           onRetried={() => link.current?.focus()}
         />
         {shownCaption !== undefined && (
-          <figcaption className={styles.caption} lang={contentLang}>
-            <PlainText text={shownCaption} />
-          </figcaption>
+          <Translatable>
+            <figcaption className={styles.caption} lang={contentLang}>
+              <PlainText text={shownCaption} />
+            </figcaption>
+          </Translatable>
         )}
       </figure>
       <a

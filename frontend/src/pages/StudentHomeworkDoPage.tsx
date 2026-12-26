@@ -20,6 +20,9 @@ import {
   submitAnswer,
   type StoredAnswer,
 } from '../api/studentLessons'
+import { translateStudentItem } from '../api/translate'
+import { createVocabularyEntry } from '../api/vocabulary'
+import { useAuth } from '../auth/AuthProvider'
 import { formatCalendarDate, isBeforeToday } from '../calendarDate'
 import type { Lang } from '../items/registry'
 import { AnswerFrame, type StoredChange } from '../ui/AnswerFrame'
@@ -45,7 +48,9 @@ import { TeacherComment } from '../ui/TeacherComment'
 import { Text } from '../ui/Text'
 import { TextLink } from '../ui/TextLink'
 import { TitleBar } from '../ui/TitleBar'
+import { TranslateProvider } from '../ui/TranslateProvider'
 import { STATUS } from './homeworkStatus'
+import { translationFor } from './translationFor'
 
 const LIST = '/student/homework'
 
@@ -151,6 +156,7 @@ function Homework({ homeworkId }: { homeworkId: string }) {
   const { t, i18n } = useTranslation()
   const wide = useOutletContext<boolean>()
   const navigate = useNavigate()
+  const auth = useAuth().state
   const [loaded, setLoaded] = useState<Loaded>({ status: 'loading' })
   const [courses, setCourses] = useState<StudentCourse[]>([])
   const [retrying, setRetrying] = useState(false)
@@ -663,6 +669,43 @@ function Homework({ homeworkId }: { homeworkId: string }) {
   }
 
   const items = ready?.homework.items ?? []
+
+  // The course and the lesson of an item of the homework, for the translate control.
+  function sourceOf(itemId: string) {
+    const item = items.find((one) => one.id === itemId)
+    return ready && item
+      ? { courseId: ready.homework.courseId, lessonId: item.lessonId }
+      : undefined
+  }
+  // The item left the homework between the selection and the press.
+  const gonePress = () =>
+    Promise.reject(
+      new ApiError({ message: '', status: 404, code: 'NOT_FOUND' }),
+    )
+  const translation = translationFor(
+    course?.targetLanguage,
+    auth.status === 'user' ? auth.user.nativeLanguage : undefined,
+    {
+      translate: (itemId, selection, context, signal) => {
+        const source = sourceOf(itemId)
+        return source
+          ? translateStudentItem(
+              source.courseId,
+              source.lessonId,
+              itemId,
+              { selection, context },
+              signal,
+            )
+          : gonePress()
+      },
+      addToDictionary: (entry) => {
+        const source = sourceOf(entry.itemId)
+        return source
+          ? createVocabularyEntry({ ...source, ...entry })
+          : gonePress()
+      },
+    },
+  )
   const open = items.filter((item) => item.available)
   const changed = items.filter(notSaved).length
 
@@ -737,21 +780,23 @@ function Homework({ homeworkId }: { homeworkId: string }) {
           head(loaded.homework)
         )}
       </PageIntro>
-      {!ready ? null : items.length === 0 ? (
-        <Text>{t('homeworkPage.empty')}</Text>
-      ) : (
-        items.map((item, index) => (
-          <Question
-            key={item.id}
-            itemId={item.id}
-            number={index + 1}
-            label={t('homeworkPage.question', { number: index + 1 })}
-            badge={badge(item)}
-          >
-            {body(item, ready)}
-          </Question>
-        ))
-      )}
+      <TranslateProvider translation={translation}>
+        {!ready ? null : items.length === 0 ? (
+          <Text>{t('homeworkPage.empty')}</Text>
+        ) : (
+          items.map((item, index) => (
+            <Question
+              key={item.id}
+              itemId={item.id}
+              number={index + 1}
+              label={t('homeworkPage.question', { number: index + 1 })}
+              badge={badge(item)}
+            >
+              {body(item, ready)}
+            </Question>
+          ))
+        )}
+      </TranslateProvider>
       {ready && items.length > 0 && takesAnswers(ready.homework) ? (
         <HomeworkBar
           progress={

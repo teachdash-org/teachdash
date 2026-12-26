@@ -36,8 +36,17 @@ export function clampOverlayStart(
   return Math.max(min, Math.min(start, max - size))
 }
 
+/** What an overlay stands by: an element, or a rectangle (such as a selection's) with the
+ * element that holds it. */
+export type OverlayAnchor =
+  | HTMLElement
+  | {
+      getBoundingClientRect(): DOMRectReadOnly
+      parentElement: HTMLElement | null
+    }
+
 function anchorIsVisible(
-  anchor: HTMLElement,
+  anchor: OverlayAnchor,
   box: DOMRectReadOnly,
   viewport: OverlayBounds,
 ) {
@@ -71,11 +80,13 @@ function anchorIsVisible(
 }
 
 export function watchOverlayPosition(
-  anchor: HTMLElement,
+  anchor: OverlayAnchor,
   overlay: HTMLElement,
   choosePlacement: (input: PlacementInput) => OverlayPlacement | undefined,
   alsoObserve?: HTMLElement | null,
   onHidden?: () => void,
+  // Placed also while the anchor is out of sight; `choosePlacement` keeps it in the window.
+  stays?: boolean,
 ) {
   const root = document.documentElement
 
@@ -92,13 +103,14 @@ export function watchOverlayPosition(
       bottom: root.clientHeight - inset,
     }
     const box = anchor.getBoundingClientRect()
-    const placement = anchorIsVisible(anchor, box, viewport)
-      ? choosePlacement({
-          anchor: box,
-          overlay: overlay.getBoundingClientRect(),
-          viewport,
-        })
-      : undefined
+    const placement =
+      stays || anchorIsVisible(anchor, box, viewport)
+        ? choosePlacement({
+            anchor: box,
+            overlay: overlay.getBoundingClientRect(),
+            viewport,
+          })
+        : undefined
     if (!placement) {
       onHidden?.()
       delete overlay.dataset.side
@@ -113,7 +125,8 @@ export function watchOverlayPosition(
   }
 
   const observer = new ResizeObserver(update)
-  observer.observe(anchor)
+  const observed = anchor instanceof Element ? anchor : anchor.parentElement
+  if (observed) observer.observe(observed)
   observer.observe(overlay)
   if (alsoObserve) observer.observe(alsoObserve)
   window.addEventListener('scroll', update, true)

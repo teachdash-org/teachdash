@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { TVideoIcon } from '../../ui/icons'
+import { Translatable } from '../../ui/Translatable'
 import { isBlank } from '../isBlank'
 import { PlainText } from '../PlainText'
 import type { ViewProps } from '../registry'
@@ -71,9 +72,11 @@ export function VideoView({ content, lang }: ViewProps<VideoContent, unknown>) {
   return (
     <div className={styles.view}>
       {videoTitle !== undefined && (
-        <p className={styles.title} lang={lang || undefined}>
-          <PlainText text={videoTitle} />
-        </p>
+        <Translatable>
+          <p className={styles.title} lang={lang || undefined}>
+            <PlainText text={videoTitle} />
+          </p>
+        </Translatable>
       )}
       <Frame
         key={src}

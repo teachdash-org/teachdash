@@ -9,6 +9,10 @@ import {
 import { ItemBoundary } from './ItemBoundary'
 import { LessonItem } from './LessonItem'
 import { Text } from './Text'
+import {
+  TranslateMarkContext,
+  TranslateOfferedContext,
+} from './translateContext'
 
 // What the item shows with: the student's `content` as the backend gave it, or the saved
 // `payload`, which the registry entry projects inside the item's boundary (so a throwing
@@ -58,22 +62,25 @@ export function LessonItemView({
   const { t } = useTranslation()
   const types = use(ItemTypesContext)
   const entry = entryFor(type, types)
+  const offered = use(TranslateOfferedContext)
   const unsupported = <Text>{t('studentLesson.unsupported')}</Text>
   return (
-    <LessonItem title={title}>
-      {entry ? (
-        <ItemBoundary
-          resetKeys={[
-            itemId,
-            'payload' in source ? source.payload : source.content,
-          ]}
-          fallback={unsupported}
-        >
-          <Body entry={entry} lang={lang} source={source} frame={frame} />
-        </ItemBoundary>
-      ) : (
-        unsupported
-      )}
-    </LessonItem>
+    <TranslateMarkContext value={offered}>
+      <LessonItem title={title} translateItem={offered ? itemId : undefined}>
+        {entry ? (
+          <ItemBoundary
+            resetKeys={[
+              itemId,
+              'payload' in source ? source.payload : source.content,
+            ]}
+            fallback={unsupported}
+          >
+            <Body entry={entry} lang={lang} source={source} frame={frame} />
+          </ItemBoundary>
+        ) : (
+          unsupported
+        )}
+      </LessonItem>
+    </TranslateMarkContext>
   )
 }

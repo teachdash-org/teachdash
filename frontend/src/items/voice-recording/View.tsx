@@ -12,6 +12,7 @@ import { LiveStatus } from '../../ui/LiveStatus'
 import { Panel } from '../../ui/Panel'
 import { ProgressBar } from '../../ui/ProgressBar'
 import { StatusMessage } from '../../ui/StatusMessage'
+import { Translatable } from '../../ui/Translatable'
 import { formatBytes } from '../../media/formatBytes'
 import { isBlank } from '../isBlank'
 import type { ViewProps } from '../registry'
@@ -70,14 +71,18 @@ export function VoiceRecordingView({
           {t('items.editor.preview.empty')}
         </p>
       ) : (
-        <Content text={prompt} lang={lang} headingLevel={4} />
+        <Translatable>
+          <Content text={prompt} lang={lang} headingLevel={4} />
+        </Translatable>
       )}
       {text === undefined || isBlank(text) ? null : (
         <div className={styles.read}>
           <p className={styles.readLabel}>
             {t('items.voiceRecording.view.textLabel')}
           </p>
-          <Content text={text} lang={lang} headingLevel={4} />
+          <Translatable>
+            <Content text={text} lang={lang} headingLevel={4} />
+          </Translatable>
         </div>
       )}
       {limit === undefined || onAnswer !== undefined ? null : (

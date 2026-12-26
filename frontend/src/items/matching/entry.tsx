@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { LiveStatus } from '../../ui/LiveStatus'
 import { ResultRow, ResultRows } from '../../ui/ResultRows'
+import { Translatable } from '../../ui/Translatable'
 import { UnitMessages } from '../../ui/UnitMessages'
 import { catalogueRowOf } from '../catalogue'
 import { PlainText } from '../PlainText'
@@ -540,12 +541,18 @@ function MatchingAnswerResult({
           <ResultRow
             key={at}
             mark={mark}
-            label={<PlainText text={left[at]} lang={own} />}
+            label={
+              <Translatable>
+                <PlainText text={left[at]} lang={own} />
+              </Translatable>
+            }
             sent={
               typeof sent === 'string'
                 ? withSlot(
                     t('items.matching.result.yourMatch', { match: SLOT }),
-                    <PlainText text={sent} lang={own} />,
+                    <Translatable>
+                      <PlainText text={sent} lang={own} />
+                    </Translatable>,
                   )
                 : t('items.matching.result.notPaired')
             }
@@ -554,7 +561,9 @@ function MatchingAnswerResult({
                 <p>
                   {withSlot(
                     t('items.matching.result.rightAnswer', { answer: SLOT }),
-                    <PlainText text={accepted} lang={own} />,
+                    <Translatable>
+                      <PlainText text={accepted} lang={own} />
+                    </Translatable>,
                   )}
                 </p>
               )

@@ -15,6 +15,8 @@ import {
 } from 'react-router'
 import { ApiError } from '../api/client'
 import { listMyCourses, type StudentCourse } from '../api/studentCourses'
+import { translateStudentItem } from '../api/translate'
+import { createVocabularyEntry } from '../api/vocabulary'
 import {
   addWordlistWords,
   deleteItemAnswer,
@@ -43,7 +45,9 @@ import { StatusMessage } from '../ui/StatusMessage'
 import { Text } from '../ui/Text'
 import { TextLink } from '../ui/TextLink'
 import { TitleBar } from '../ui/TitleBar'
+import { TranslateProvider } from '../ui/TranslateProvider'
 import { ownLinkState } from './linkState'
+import { translationFor } from './translationFor'
 import { RestartDialog } from '../ui/RestartDialog'
 import { focusUnmoved } from '../ui/focusUnmoved'
 
@@ -294,6 +298,22 @@ function Lesson({
   const courseTitle =
     fromState.courseTitle ?? course?.title ?? t('lessons.pageTitleFallback')
   const courseLink = `/student/courses/${encodeURIComponent(courseId)}`
+  const translation = translationFor(
+    course?.targetLanguage,
+    auth.status === 'user' ? auth.user.nativeLanguage : undefined,
+    {
+      translate: (itemId, selection, context, signal) =>
+        translateStudentItem(
+          courseId,
+          lessonId,
+          itemId,
+          { selection, context },
+          signal,
+        ),
+      addToDictionary: (entry) =>
+        createVocabularyEntry({ courseId, lessonId, ...entry }),
+    },
+  )
   const heading =
     loaded.status === 'notFound'
       ? t('parts.pageTitleFallback')
@@ -404,19 +424,24 @@ function Lesson({
           />
         ) : null}
       </PageIntro>
-      {loaded.status === 'ready'
-        ? loaded.lesson.parts.map((part) => (
-            <Section key={`${loaded.generation}/${part.id}`} title={part.title}>
-              {part.items.length === 0 ? (
-                <Text>{t('studentLesson.partEmpty')}</Text>
-              ) : (
-                part.items.map((item) =>
-                  renderItem(item, loaded.answers, loaded.answersFailed),
-                )
-              )}
-            </Section>
-          ))
-        : null}
+      <TranslateProvider translation={translation}>
+        {loaded.status === 'ready'
+          ? loaded.lesson.parts.map((part) => (
+              <Section
+                key={`${loaded.generation}/${part.id}`}
+                title={part.title}
+              >
+                {part.items.length === 0 ? (
+                  <Text>{t('studentLesson.partEmpty')}</Text>
+                ) : (
+                  part.items.map((item) =>
+                    renderItem(item, loaded.answers, loaded.answersFailed),
+                  )
+                )}
+              </Section>
+            ))
+          : null}
+      </TranslateProvider>
       {loaded.status === 'ready' && hasRemovable(loaded) ? (
         <LessonFooter>
           <Button

@@ -5,6 +5,7 @@ import { ButtonRow } from '../../ui/ButtonRow'
 import { Content } from '../../ui/Content'
 import { LiveStatus } from '../../ui/LiveStatus'
 import { StatusMessage } from '../../ui/StatusMessage'
+import { Translatable } from '../../ui/Translatable'
 import { isBlank } from '../isBlank'
 import type { ViewProps } from '../registry'
 import type { PhotoAnswer } from './check'
@@ -60,7 +61,9 @@ export const PhotoAnswerView: ComponentType<
   return (
     <div className={styles.view}>
       <div className={styles.prompt}>
-        <Content text={prompt} lang={lang} headingLevel={4} />
+        <Translatable>
+          <Content text={prompt} lang={lang} headingLevel={4} />
+        </Translatable>
       </div>
       <Button variant="secondary" disabled>
         {t('items.photoAnswer.view.previewButton')}
@@ -141,7 +144,9 @@ function Form({
         </p>
       ) : (
         <div className={styles.prompt}>
-          <Content text={prompt} lang={lang} headingLevel={4} />
+          <Translatable>
+            <Content text={prompt} lang={lang} headingLevel={4} />
+          </Translatable>
         </div>
       )}
       <ButtonRow flush>

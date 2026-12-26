@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { Content } from '../../ui/Content'
+import { Translatable } from '../../ui/Translatable'
 import type { ViewProps } from '../registry'
 import type { AudioContent } from './project'
 import styles from './View.module.css'
@@ -34,7 +35,9 @@ export function AudioView({ content, lang }: ViewProps<AudioContent, unknown>) {
           <summary className={styles.summary} lang={uiLang}>
             {t('items.audio.transcript')}
           </summary>
-          <Content text={script} lang={lang} headingLevel={4} />
+          <Translatable>
+            <Content text={script} lang={lang} headingLevel={4} />
+          </Translatable>
         </details>
       )}
     </div>
