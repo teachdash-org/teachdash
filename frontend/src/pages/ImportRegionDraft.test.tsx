@@ -714,7 +714,7 @@ describe('Save', () => {
     const markup = () =>
       within(editor())
         .getAllByRole<HTMLTextAreaElement>('textbox')
-        .find((field) => field !== title())!
+        .find((field) => field !== (title() as HTMLElement))!
     type(markup(), 'A [house.')
 
     await press(save())
