@@ -32,6 +32,7 @@ Corrections to the research: the repeat rule (R24) covers only automatically che
 10. `live-lesson` R5, R14, R15 say that every submit is announced and drops the draft; they get a minimal MODIFIED delta (a repeat sends nothing). #1271 and Andrei's #1242 change R5 too; the first PR of #1242 (#1301, opened on 2026-12-26) changes other requirements of `live-lesson`.
 11. `answers` R1 and R21 are not modified: R24 says that a repeat writes nothing in place of their overwrite and `previous`.
 12. A double press on a `redo` item of a returned homework, or on an item not checked automatically, still counts twice, as today and as the issue says.
+13. The title of items/R12-S6 ("an add never sets one") stays, although an add now gets the default of R14. The code review asked for a new title (F1, low), but `openspec validate --strict` refuses it: 'MODIFIED "R12 A teacher sets and clears the attempt limit of an item" omits scenario(s) the current spec still has: "items/R12-S6 Other writes keep the limit, and an add never sets one"'. R12 instead says that an add ignores a sent `maxAttempts`, as the THEN of S6 already does. No behaviour, scenario or test changes.
 
 ## Research
 

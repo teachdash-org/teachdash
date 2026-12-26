@@ -39,7 +39,7 @@ Whatever creates a new item (editor add, import) SHALL store and return `maxAtte
 ## MODIFIED Requirements
 
 ### Requirement: R12 A teacher sets and clears the attempt limit of an item
-`PUT` with `{maxAttempts}` and `DELETE` on `.../parts/{partId}/items/{itemId}/attempts` SHALL set and clear `maxAttempts` (1 to 10; on create as R14) of the caller's item, in any homework or answer state, and return 200 with the item as R1. `version` stays; `updatedAt` is now; no live event. On a type or item (item-test R5) not checked automatically `PUT` is 400 `INVALID_FORMAT` at `maxAttempts` and `DELETE` changes nothing; an edit making an item unchecked clears its limit. Check order: R12-S4.
+`PUT` with `{maxAttempts}` and `DELETE` on `.../parts/{partId}/items/{itemId}/attempts` SHALL set and clear `maxAttempts` (1 to 10; on create as R14) of the caller's item, in any homework or answer state, and return 200 with the item as R1. An add ignores a sent `maxAttempts`; only the default of R14 applies. `version` stays; `updatedAt` is now; no live event. On a type or item (item-test R5) not checked automatically `PUT` is 400 `INVALID_FORMAT` at `maxAttempts` and `DELETE` changes nothing; an edit making an item unchecked clears its limit. Check order: R12-S4.
 
 #### Scenario: items/R12-S1 Set, lower and clear the limit of an English and a Russian item
 - **GIVEN** teacher A with an English part holding the gap-fill items "Cats" and "Dogs" and a Russian part holding the true-false item "Верно или нет", all created at a time T with `version` 1 and no limit
