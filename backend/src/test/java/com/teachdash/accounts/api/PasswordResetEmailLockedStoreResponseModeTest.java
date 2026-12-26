@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.TestPropertySource;
 
-import com.teachdash.accounts.support.PasswordResetBase;
+import com.teachdash.accounts.support.SameThreadResetTest;
 import com.teachdash.support.TestClient;
 
 import io.restassured.response.Response;
@@ -27,7 +27,7 @@ import io.restassured.response.Response;
 		"teachdash.rate-limit.password-reset-email.max=3",
 		"teachdash.rate-limit.password-reset-email.window=1h",
 		"teachdash.rate-limit.max-keys=2" })
-class PasswordResetEmailLockedStoreResponseModeTest extends PasswordResetBase {
+class PasswordResetEmailLockedStoreResponseModeTest extends SameThreadResetTest {
 
 	@Test
 	@DisplayName("[accounts/R19-S16] A fully locked address store answers the same in response mode")
