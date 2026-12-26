@@ -2,7 +2,7 @@
 
 ### Requirement: R10 The teacher brings students to a part or an item
 
-On a running live page each part that is not hidden SHALL offer "Bring students here" and each shown item "Focus", beside the item and not in it, with "Clear" beside "End live lesson" while a part or item is set. A press SHALL send the live state once. The current part and item SHALL be marked. A write SHALL show progress; a failed or 10 s unanswered one SHALL raise an alert. The ended state SHALL have no follow control or mark. It SHALL work by keyboard and at 360 px, in English and Russian.
+On a running live page each part that is not hidden SHALL offer "Bring students here" and each shown item "Focus", with "Clear" beside "End live lesson" while a part or item is set. The current part and item SHALL be marked. A write SHALL show progress; a failed or 10 s unanswered one SHALL raise an alert. The ended state SHALL have no follow control or mark. It SHALL work by keyboard and at 360 px, in English and Russian. Unlike the preview, a hidden part SHALL keep heading and mark.
 
 #### Scenario: web-live-lesson/R10-S1 The controls on a running page
 - **GIVEN** the setup that every scenario of R10 has unless it says otherwise: "the page" is `/teacher/live/s1` of a teacher with the UI in English, the session and the stream as in web-live-lesson/R2-S1; the lesson has the part «Разминка» (`p1`) with a shown item «Мой день» (`i1`) and a hidden item, and the part «Практика» (`p2`) with a shown item without a title (`i3`); "the write" is `PUT /api/teacher/live-sessions/s1/state`
@@ -137,3 +137,10 @@ On a running live page each part that is not hidden SHALL offer "Bring students 
 - **WHEN** `state-changed` names `p2` and `i3`, and the read then answers `p1` and `i1`
 - **THEN** `i3` stays marked and `i1` is not marked
 - **AND** the alert "That part or item has changed. Reload the page." is shown
+
+#### Scenario: web-live-lesson/R10-S24 A part that is refused as hidden and read as not hidden
+- **GIVEN** focus on "Bring students here: Практика", and in a second run the alert "This part is hidden from students." of an earlier refused press in another part (web-content-structure/R31-S6)
+- **WHEN** the write answers 409 with the code `PART_HIDDEN` and the parts read answers «Практика» with `hidden` false
+- **THEN** an alert "The change could not be sent. Try again." stands under the pressed button, the marks are unchanged, «Практика» keeps its items and follow buttons, and focus is on that button unless the teacher moved it meanwhile
+- **AND** the next press of a follow button removes the alert as the write is sent
+- **AND** in the second run that press removes the part's alert too

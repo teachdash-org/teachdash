@@ -27,17 +27,29 @@ changes to `LessonItemView`, the student pages or the tree of another lesson bey
    an add or a delete the page has read since. While the lock is held the items "Try again" is
    refused (`items.hold`), but the list alert's "Try again" and the parts read after an items 404
    still run: these are the overlaps the scenarios use.
-3. **Failures.** As `onMove`: any failure but 404 sets an alert and the parts are read again, which
-   covers a network failure or time out after which the server may have applied the call; the alert
-   stays. 401 is left to the session-ended flow. A part's 404 goes to `reloadPartsFor(partId)`, **not**
-   `onPartGone` (it clears `lastDraft` and `?item` and drops typed text of a saved item); if the
-   part is still listed, the part alert is shown. A show-all 404 is the lesson: `showGone()`.
+3. **Failures.** Every failure other than a 404 and other than the ended session (401, left to the
+   session-ended flow) sets an alert and reads the parts again, as `onMove` does: a 409, a 403, a
+   500, and a network failure or time out after which the server may have applied the call. The
+   alert stays. The lock is released on every path, so a new press is accepted. A part's 404 goes to
+   `reloadPartsFor(partId)`, **not** `onPartGone` (it clears `lastDraft` and `?item` and drops typed
+   text of a saved item); if the part is still listed, also because that read failed (then the list
+   alert shows too), the part alert is shown. A show-all 404 is the lesson: `showGone()`.
 4. **Focus.** The pressed button uses `ariaDisabled` (label unchanged; "Show all" shows "Showing…"
-   with reserved width), so focus stays. "Show all": `h1` after success, and also when a re-read
-   after a failure finds nothing hidden (the button is gone). A 404 of a part: the next head, as
-   `focusAfterGone`.
-5. **Reveal.** `revealed={reveal.isRevealed(id, notReady || empty || part.hidden)}`; no CSS or hook
-   change. So a hidden part never counts to the three.
+   with reserved width), so focus stays. A focus move happens only when the teacher has not moved
+   focus during the request (`aria-disabled` lets Tab leave the button). "Show all": `h1` after
+   success, and also when a re-read after a failure finds nothing hidden (the button is gone). A
+   404 of a part: the next head, as `focusAfterGone`.
+5. **Reveal and place.** `revealed={reveal.isRevealed(id, notReady || empty || part.hidden)}`; no
+   CSS change, so a hidden part never counts to the three. The "Show all" row appears or leaves
+   above the list, and a new label may wrap the action line, so the pressed button is held with
+   `holdPosition` of `useRevealedParts`. Today its layout effect runs only for a change of the
+   selected item or of the action source, `holdPosition` takes only an element inside a part, and a
+   measurement older than 500 ms is dropped. So: the hook also takes the parts' hidden state (for
+   example the ids of the hidden parts) as a trigger of that effect, and the 200 of show or hide
+   calls `holdPosition(pressed button)` right before the merge, not at the press. The time the
+   answer takes therefore does not matter, also above 500 ms. The "Show all" button itself leaves:
+   focus goes to the `h1` and nothing is held (it is outside every part). The re-read after a failed
+   call holds nothing.
 6. **Outline and tree.** `PartHead` takes the badge (in `.identity`, after the count) and ties it to
    the `h2` with `aria-describedby`; `TreePart` gets `hidden` and the link a muted line, outside the
    `.reserved > span` rule that stacks spans in one cell. Leave room beside the badge for #1239,
@@ -45,9 +57,13 @@ changes to `LessonItemView`, the student pages or the tree of another lesson bey
 7. **Select mode.** `selectedIds`, `nothingSelectable` and the row (`ItemRows`) treat an item of a
    hidden part as `teacherOnly`. The row badge and the editor are unchanged.
 8. **Homework dialog.** On 409 `ITEM_TEACHER_ONLY` (and on 404, with the items as today) the page
-   also reads the parts (`reloadParts`). `homeworkRefusal.ts` is not changed (#1321 rewords it).
+   also reads the parts (`reloadParts`). `homeworkRefusal.ts` is not changed: #1321, merged to
+   `main`, gives `ITEM_TEACHER_ONLY` a text that also covers a hidden part (D24).
 9. **Move dialog.** `MoveItemDialog` shows its notice for 409 `ITEM_IN_HOMEWORK`, as it does for
-   `ITEM_LIMIT_REACHED`. Targets in hidden parts stay offered.
+   `ITEM_LIMIT_REACHED`, and then has the page read the parts and merge only `hidden` and
+   `updatedAt` by id (D23). Targets in hidden parts stay offered; while the chosen target is hidden
+   (`hidden` of the dialog's own parts read), the "Part" select has the mark's text as its `hint`,
+   also for a part chosen by itself (D26). The existing hint "no parts" never applies then.
 10. **Preview.** Filter `part.hidden` in `LessonPreviewPage`, not in `useLessonPreview` or
     `LessonParts`, which the live page uses. The items requests stay one per part (R22-S1).
 11. **Live page.** `LessonParts` renders for a hidden part only its heading and `partExtra`;
@@ -55,11 +71,17 @@ changes to `LessonItemView`, the student pages or the tree of another lesson bey
     `useLessonPreview` gets a function that reads the parts and merges only `hidden`;
     `useLiveFollow` calls it on `PART_HIDDEN` and `ITEM_TEACHER_ONLY` (the latter keeps its state
     read). The alert is part level, because the pressed button leaves; focus goes to the heading
-    unless the teacher moved it.
-12. **Counts.** The counters, participant rows and announcements skip items of hidden parts. The
-    panel keeps `numbered` and `parts` as today, hidden parts included, and `useLiveAnswers` stays
-    enabled when the only answerable items are in hidden parts. Skipping them in `numberItems` alone
-    would break both.
+    unless the teacher moved it. When the read says "not hidden", `PART_HIDDEN` shows the generic
+    message of a failed press under the button (D19). Either alert goes at the next follow press.
+12. **Counts.** Two sets. The counted items leave out those of hidden parts: the item counters,
+    participant rows, announcements, and the panel's summary and `numbers` use them, so an answer of
+    a hidden part has no number there (D21). The panel's grouping keeps `parts`, hidden ones
+    included. `useLiveAnswers` stays enabled from all answerable items, hidden parts included: when
+    only those exist, a row keeps "Answers" without a reading and the panel has no summary.
+    Skipping hidden parts in `numberItems` alone would break both.
+13. **"Show all" and a running draft.** It shows what is hidden on the server at that moment, also a
+    page added after this page was read (`parts` R7); the message names no number. A page added
+    after the answer starts hidden and is marked at the next read (D25).
 
 ## UI design
 
@@ -77,6 +99,7 @@ No new screen and no significant layout change: see the visual plan.
 - Lesson page: hidden and visible part; busy (button `aria-disabled`, "Showing…" for show all);
   success (hidden status; banner for show all); failure (alert in the part; page banner for show
   all); 404; select mode.
+- Move dialog: a hidden part chosen (hint).
 - Preview: some hidden, all hidden, none hidden; loading and error as today.
 - Live page: hidden part; refused follow or focus.
 - Import dialog and result: new text only.
@@ -96,8 +119,9 @@ Tokens only, none new. Components reused: `StatusBadge`, `Button` (muted, second
 - Visible part: the same head by the reveal rule, last button "Hide from students".
 - 360 px: all heads show actions already; ru line 2 wraps to two or three lines; no horizontal
   scroll.
-- Busy: pressed button `aria-disabled`, dimmed label. Error (409, generic): danger banner in the
-  part under line 2.
+- Busy: pressed button `aria-disabled`, dimmed label. Error: danger banner in the part under
+  line 2; the 409 only on a visible head (a hidden part cannot be hidden again), the generic one
+  on either.
 - Select mode: badge stays, no actions.
 
 **Lesson page, "Show all hidden parts"**
@@ -119,10 +143,12 @@ Tokens only, none new. Components reused: `StatusBadge`, `Button` (muted, second
 - Same layout; new text only. Dialog: neutral banner, four lines longer at 360. Result:
   `checkItems` paragraph under "Open the lesson".
 
-**Live page and dialogs** (added from D9, D10, D12; not in the research report)
+**Live page and dialogs** (added from D9, D10, D12, D21, D26; not in the research report)
 - Hidden part: the `h2`, the neutral badge where the follow row stands, no items. After a refused
   press: a danger banner under the badge.
-- Move dialog: the message as the dialog's notice, like the item limit notice.
+- Participant row when only hidden parts have answerable items: "Answers" with no reading above it.
+- Move dialog: the message as the dialog's notice, like the item limit notice. A hidden part
+  chosen: the muted hint "Hidden from students" under the "Part" select.
 
 ### Copy (i18n)
 
@@ -171,6 +197,9 @@ Reused only (see the visual plan). New tokens: none.
 - `/teacher/courses/:c/lessons/:l/preview`, teacher, ru, 360: line with all parts hidden (locale,
   width).
 - `/teacher/imports/:id`, teacher, ru, 360: dialog notice and result text (length).
+- `/teacher/live/<sessionId>`, teacher, ru, 360 and desktop, a running lesson with a hidden part and
+  a part hidden in another tab after the load: the heading with the badge, and after "Привести
+  учеников сюда" the banner under it (layout).
 
 ### Design rules in play
 
@@ -232,22 +261,23 @@ valid for this change only; on a conflict `design-code.md` wins.
 2. Full, en: preview with "Hidden parts are not shown here." (line placement).
 3. Full, en: import viewer with the ended draft result (new `checkItems`).
 4. Crop: a visible part head revealed, with "Hide from students" (new button).
-5. Crop: hidden part head with the 409 alert (error placement).
+5. Crop: visible part head with the 409 alert (error placement).
 6. Crop: tree with a current hidden part (bar over two lines).
 7. Crop: dialog notice (longer banner).
 
 - no shot: ru and 360 (live-check items); busy states (Vitest aria-disabled tests); select mode
   (Vitest); success banner (Vitest).
 - no shot (lines added for states the report gave none): show-all failure banner (Vitest); preview
-  with all parts hidden (live-check item); live page hidden part and refused follow (Vitest); move
-  dialog message (Vitest).
+  with all parts hidden (live-check item); live page hidden part and refused follow (live-check
+  item); move dialog message and hint (Vitest); participant row without an answer reading (Vitest).
 
 ## Size estimate (production lines, added or changed)
 
 | File (`frontend/src/`) | Lines |
 |---|---|
 | `api/parts.ts` | 30 |
-| `pages/LessonPage.tsx` | 180 |
+| `pages/LessonPage.tsx` | 190 |
+| `ui/useRevealedParts.ts` | 10 |
 | `ui/PartOutline.tsx` and its CSS | 40 |
 | `ui/LessonTree.tsx` and its CSS | 30 |
 | `ui/ItemRows.tsx` | 10 |
@@ -258,9 +288,11 @@ valid for this change only; on a conflict `design-code.md` wins.
 | `pages/useLessonPreview.ts` | 25 |
 | `pages/liveAnswerCounts.ts` | 10 |
 | `pages/HomeworkDialog.tsx` | 5 |
-| `pages/MoveItemDialog.tsx` | 5 |
+| `pages/MoveItemDialog.tsx` | 15 |
+| `pages/LiveStudentAnswers.tsx` | 10 |
+| `ui/LiveParticipants.tsx` | 10 |
 | `i18n/en.json`, `i18n/ru.json` | 60 |
-| Total | about 490 |
+| Total | about 540 |
 
 Below 800: one PR (D18).
 
@@ -270,12 +302,15 @@ Below 800: one PR (D18).
 - Builder: "A head shows its action lines also when its part is hidden from students." and "Show to
   students" / "Hide from students" join the muted words of the second line.
 - Tree: "A hidden part has the muted line "Hidden from students" under its name."
+- States (a departure from "Loading"): "A show or hide of a part keeps its label while it runs and
+  is `aria-disabled`."
 
 ## Risks / Trade-offs
 
 - [`toPart` forgets `hidden`: every part reads as visible] → a test of `api/parts.ts`.
 - [A show or hide elsewhere is not seen until the page reads the parts again] → accepted; a press
-  on a done state answers 200 and the page adopts it; follow and homework refusals read the parts.
+  on a done state answers 200 and the page adopts it; follow, homework and move refusals read the
+  parts.
 - [Another lesson's parts in the tree are cached and may show an old mark] → accepted, as titles.
 - [Filtering in a shared place would also hide parts on the live page] → decision 10.
 

@@ -22,9 +22,9 @@ Every decision below was taken by the main agent on the engineer's delegation (u
 
 | ID | Decision | Reason | Undo |
 |----|----------|--------|------|
-| D1 | Open PRs #1317, #1321 and #1326 touch nearby files: minimal edits, no key reordering, #1321 is not solved here. | None of them touches the requirements of this change. | Rework at the merge if one of them changes these requirements. |
+| D1 | Open PRs: #1317 and #1321 are merged, #1326 is open: minimal edits, no key reordering; the text of #1321 is used as it is (D24). | #1326 modifies `web-live-lesson` R2 (D20); no other open PR touches the requirements of this change. | Rework at the merge if one of them changes these requirements. |
 | D2 | #1239 (mark "Check answers" in the same outline rows) follows: leave room, build nothing for it. | It is its own issue. | Nothing to undo. |
-| D3 | The recommendations of the frontend research (Q1, Q4-Q7, Q9-Q14, O1-O3): neutral badge in the identity line of the part head; muted line under the part name in the tree and drawer; muted word button last on the action line; `ariaDisabled` with an unchanged label while a show or hide runs; success of show and hide through the hidden status; "Show all hidden parts" as a secondary button in its own row above the list, then focus on the `h1` and a success banner; the `h2` is described by the mark; no badge on items of a hidden part; the preview line under the notice; the copy table of `design.md`; `hidden` read as `=== true`; `web-import` R9 and `web-content-structure` R20 are modified too; after a network failure or time out the parts are read again. | As the research report gives them: design sources, existing patterns, and the server may have applied a call that was not answered. | Change the component, place or text named; each is local to the web client. |
+| D3 | The recommendations of the frontend research (Q1, Q4-Q7, Q9-Q14, O1-O3): neutral badge in the identity line of the part head; muted line under the part name in the tree and drawer; muted word button last on the action line; `ariaDisabled` with an unchanged label while a show or hide runs; success of show and hide through the hidden status; "Show all hidden parts" as a secondary button in its own row above the list, then focus on the `h1` and a success banner; the `h2` is described by the mark; no badge on items of a hidden part; the preview line under the notice; the copy table of `design.md`; `hidden` read as `=== true`; `web-import` R9 and `web-content-structure` R20 are modified too; after every failure of show, hide or show all other than a 404 and the ended session the parts are read again. | As the research report gives them: design sources, existing patterns, and the server may have applied a call that was not answered. | Change the component, place or text named; each is local to the web client. |
 | D4 **E** | The mark is a text badge without an icon, the same as the mark of a hidden item today. | The issue asks for "the icon and the text used for hidden items"; that mark has no icon, and `eye` already means "Preview as student". | Add an icon to both marks. |
 | D5 **E** | The Russian mark is the issue's «Скрыто от учеников» (the item mark says «Скрыт от учеников»). | A written decision of the issue. | Change `parts.hidden.mark`. |
 | D6 | 409 and other failures of show or hide are a `role="alert"` banner in the part. A 404 does not take the "part gone" path of delete, which drops typed text in a saved item: the parts are read again and an open edit or draft keeps its text. | The error stands next to its source; no typed text is lost. | Move the banner; the 404 path must keep the typed text. |
@@ -36,10 +36,18 @@ Every decision below was taken by the main agent on the engineer's delegation (u
 | D12 | A move of an item of an unfinished homework into a hidden part (409 `ITEM_IN_HOMEWORK`) has its own message, "An item in a homework that is not finished cannot be moved into a hidden part.", with a new Russian text in the words of the app. | Today it shows a generic error. | Remove the message. |
 | D13 | The checkbox and badge of an item in the editor stay as they are. | The mark of the part says the rest. | Add a hint in the editor. |
 | D14 | An answer to show, hide or show all never replaces the parts list or a part: only `hidden` and `updatedAt` are merged by id. A scenario fails when this is broken. | No newer rename, move, add or delete is undone. | None wanted: data rule. |
-| D15 | No show, hide, show all or 404 of them drops typed text, an open draft or an unsaved title. A scenario fails when this is broken. | Data rule. | None wanted: data rule. |
+| D15 | No show, hide, show all or 404 of a deleted part drops typed text, an open draft or an unsaved title (a lesson that is gone gives the not-found state). A scenario fails when this is broken. | Data rule. | None wanted: data rule. |
 | D16 | The import notice is true for a page added to an existing lesson and to a new one. The preview uses the `hidden` of its load: a part shown in another tab is there after a reload. | The preview reads once. | Add live updates to the preview. |
 | D17 | Homework dialog: after 409 `ITEM_TEACHER_ONLY` or 404 the parts are read again; the dialog stays open and keeps what was typed. | The page must show why the item was refused. | Drop the parts read. |
-| D18 | Size: about 500 production lines, below 800: one PR, no split. | Estimate per file in `design.md`. | Split by the task groups. |
+| D18 | Size: about 540 production lines, below 800: one PR, no split. | Estimate per file in `design.md`. | Split by the task groups. |
+| D19 | A follow answered 409 `PART_HIDDEN` while the parts read says "not hidden" shows the existing "The change could not be sent. Try again." | The part was shown again in between; a new press works. | Give it its own message. |
+| D20 **E** | The live page keeps the headings of hidden parts. `web-live-lesson` R2 ("the lesson as its preview shows it") is not modified while #1326, which modifies it, is open; R10 states the difference itself. #1326 is looked at before the code gate request, at the archive and before the merge. | Two changes cannot modify one requirement. | Leave hidden parts out of the live page. |
+| D21 | The panel of a participant's answers gives no number to an answer of a hidden part and does not count it; the part heading still groups it. | Treated as a teacher-only item, and the panel's summary agrees with the row. | Number and count them. |
+| D22 | "Show all hidden parts" stays above the list; the pressed part button is held in its place by the scroll compensation of the head buttons when that row appears or leaves and when a new label wraps the action line. | The parts would jump under the pointer. | Put the button where it moves no part. |
+| D23 | After the 409 `ITEM_IN_HOMEWORK` of a move the parts are read again and only `hidden` and `updatedAt` are merged. | The page shows why the move was refused. | Drop the parts read. |
+| D24 | `origin/main` is not merged (no conflict). The text of #1321 is in the spec; a unit test takes it from the app's own `refusalReason`, not from the key that only main has. | The run forbids a merge without a conflict; the test holds on the branch and on the merged tree. | Merge `main` and use the key. |
+| D25 | "Show all" shows what is hidden on the server at that moment, also a page that a running draft added after this page was read (`parts` R7); the message names no number. Nothing is added for a page added after the answer: it starts hidden. | That is what the endpoint does. | Read the parts before the call and show only those. |
+| D26 | The move dialog says that a chosen part is hidden: the text of the mark is the hint of the "Part" select, also when the part was chosen by itself. No new string, component or layout. | A visible item could leave the students' view unnoticed, and a native select cannot hold a badge. | Drop the hint. |
 
 Research angles: `frontend-researcher-1` (design of the mark, the actions, the preview and the
 import texts: no new token, component or icon is needed; `web-import` R9 and
@@ -54,7 +62,8 @@ parts in the live answers panel).
 - Each part head gets "Show to students" / "Hide from students"; the lesson gets "Show all hidden
   parts".
 - Where the teacher picks items or follows, items of a hidden part are treated as teacher-only:
-  select mode, homework dialog, move dialog message, live page, its counters and follow controls.
+  select mode, homework dialog, move dialog message and hint, live page, its counters, participant
+  panel and follow controls.
 - The student preview leaves hidden parts out and says so.
 - The import dialog and the draft result say that added pages are hidden.
 - All new strings in `en` and `ru`.
@@ -68,11 +77,12 @@ None.
 ### Modified Capabilities
 
 - `web-content-structure`: ADDED R28 (mark, show or hide one part), R29 (show all), R30 (Russian,
-  phones, keyboard), R31 (items of a hidden part); MODIFIED R9 and R20 (actions of a part and the
+  phones, keyboard), R31 (items of a hidden part); MODIFIED R9, R10 and R20 (actions of a part and the
   tab order).
 - `web-import`: MODIFIED R8, R9, R10 (what the dialog and the draft result say).
 - `web-content-items`: MODIFIED R22 (the preview leaves hidden parts out).
-- `web-live-lesson`: MODIFIED R10 (follow controls only on parts that are not hidden).
+- `web-live-lesson`: MODIFIED R10 (follow controls only on parts that are not hidden;
+  a hidden part keeps its heading, unlike in the preview).
 
 ## Impact
 
@@ -84,7 +94,8 @@ teacher's own data; authorization stays on the backend (constitution section 8).
 
 - The student pages (the backend leaves hidden parts out).
 - The delete dialog's student count for a hidden part (D8).
-- The mark "Check answers" of #1239 (D2) and the homework refusal text of #1321 (D1).
+- The mark "Check answers" of #1239 (D2).
+- A change of `web-live-lesson` R2 while #1326 is open (D20).
 - Live updates of a part's visibility from other tabs; the lesson and live pages learn it when
   they read the parts again.
 - An icon on the mark (D4) and a hint in the item editor (D13).

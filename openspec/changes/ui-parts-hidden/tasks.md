@@ -17,17 +17,17 @@ and updated, never run.
 
 ## 2. Show, hide and show all
 
-- [ ] 2.1 The head button and its states, merge by id, failures and 404 (design.md decisions 2-5); verify R28-S2 to S8 and R29-S5 in `frontend/src/pages/LessonPageHiddenParts.test.tsx` (or a second file if it grows large)
+- [ ] 2.1 The head button and its states, merge by id, failures and 404, the pressed button held (`ui/useRevealedParts.ts`) (design.md decisions 2-5); verify R28-S2 to S8, R28-S11 and R29-S5 (R28-S11: the test sets the measured tops itself, answers after more than 500 ms and checks the scroll, so it depends on no font; proven to fail without the compensation and without the new trigger) in `frontend/src/pages/LessonPageHiddenParts.test.tsx` (or a second file if it grows large)
 - [ ] 2.2 "Show all hidden parts"; verify R29-S1 to S4 there
 - [ ] 2.3 Data rules; verify R28-S9, R28-S10 and R29-S6 there, each proven able to fail by replacing the list or part with the answer and by taking the delete's "part gone" path
 - [ ] 2.4 Russian and keyboard; verify R30-S1 and R30-S3 there
-- [ ] 2.5 Update the older Vitest tests of the lists that gain a button: search `frontend/src` for "Down: ", "Вниз: " and the four-button assertions (`PartDialogs.test.tsx`, `LessonPage.test.tsx`, `ruPages.test.tsx`, `ui/useRevealedParts.test.tsx` uses its own harness); verify those files pass
+- [ ] 2.5 Update the older Vitest tests of the lists that gain a button: search `frontend/src` for "Down: ", "Вниз: " and the four-button assertions (`PartDialogs.test.tsx`, which also takes web-content-structure R10-S2; `LessonPage.test.tsx`, `ruPages.test.tsx`, `ui/useRevealedParts.test.tsx` uses its own harness); verify those files pass
 
 ## 3. Items of a hidden part
 
-- [ ] 3.1 Select mode (`LessonPage.tsx`, `ui/ItemRows.tsx`), homework dialog parts read, move dialog message; verify R31-S1 to S3 in Vitest
-- [ ] 3.2 Live page: hidden part, counters and panel (design.md decisions 11 and 12); verify R31-S4 and S5 in Vitest beside the `LiveTeacher*.test.tsx` files, S5 also with all answerable parts hidden
-- [ ] 3.3 Refused follow and focus (`pages/useLiveFollow.ts`, `pages/useLessonPreview.ts`); verify R31-S6 and S7, and that the web-live-lesson R10 tests still pass
+- [ ] 3.1 Select mode (`LessonPage.tsx`, `ui/ItemRows.tsx`), homework dialog parts read, move dialog message, its parts read (only `hidden` and `updatedAt`) and the hint of a hidden target (`pages/MoveItemDialog.tsx`); verify R31-S1, S2, S3 and S8 in Vitest. In S2 the expected 409 and 404 texts come from the app's own `refusalReason(...)` for that answer, not from a key: `homeworkDialog.error.hidden` exists only on `main`
+- [ ] 3.2 Live page: hidden part, counters and panel (design.md decisions 11 and 12; `pages/LiveStudentAnswers.tsx`, `ui/LiveParticipants.tsx`); verify R31-S4 and S5 in Vitest beside the `LiveTeacher*.test.tsx` files, S5 in both runs
+- [ ] 3.3 Refused follow and focus (`pages/useLiveFollow.ts`, `pages/useLessonPreview.ts`); verify R31-S6, S7 and web-live-lesson R10-S24, and that the other web-live-lesson R10 tests still pass
 
 ## 4. e2e specs and shots
 
@@ -37,7 +37,8 @@ and updated, never run.
 
 ## Workflow follow-up
 
-- Before the code gate: `git fetch`, `git merge-tree --write-tree HEAD origin/main`, look at open PRs (#1317, #1321, #1326), one `scripts/full-build` (with the scenario coverage check).
+- Before the code gate: `git fetch`, `git merge-tree --write-tree HEAD origin/main`, look at open PRs, one `scripts/full-build` (with the scenario coverage check).
+- Look at #1326 three times: before the code gate request, at the archive and right before the merge (D20). Merged: `web-live-lesson` R2 gets the exception for hidden parts in this change. Still open at the archive: R2 stays, and one comment goes to its issue #1247 with `scripts/flow/issue-comment`.
 - Code review gate; the texts of design.md "Decisions to check" go to the PR block.
 - Archive in the same PR. No scenario title becomes false, so none needs a retitle. The archive also updates the Purpose of `web-content-structure` (showing and hiding parts, and how hidden parts are treated where items are picked or followed); `web-content-items` Purpose names the preview's hidden parts if it describes the preview.
 - Mark the PR ready for the final code owner review.
