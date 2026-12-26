@@ -13,10 +13,15 @@ type DraftState = {
   base: SavedItem
   // The Title field's text (empty for no title) and the payload being edited.
   draft: { title: string; payload: unknown }
+  // The id `adopt` replaced, until a Save answer or a rebase builds a new state.
+  adoptedFrom?: string
 }
 
 // The draft of the open item and what changes it (design.md decision 2). Each setter belongs
-// to the item it was made for: a late call made for another item changes nothing.
+// to the item it was made for: a late call made for another item changes nothing. Two calls
+// still apply before the screen has updated for a Save answer: a setter made for `new` also
+// writes into the item adopted from `new`, and a saved item's setter changes the answered
+// draft, not the older listed item.
 export type ItemDraft = {
   itemId: string
   base: SavedItem
@@ -150,7 +155,15 @@ export function useItemDraft(
   // Changes the draft of `itemId` only, starting from its state as resolved now.
   function update(change: (state: DraftState) => DraftState) {
     setStored((previous) => {
-      const state = resolve(previous, latestItem.current)
+      // Made before `adopt` or `saved` rendered: `previous` is newer than the listed item.
+      if (previous?.adoptedFrom === itemId) return change(previous)
+      const listed = latestItem.current
+      const state =
+        previous &&
+        previous.itemId === listed?.id &&
+        listed.version < previous.base.version
+          ? previous
+          : resolve(previous, listed)
       return state && state.itemId === itemId ? change(state) : previous
     })
   }
@@ -223,6 +236,7 @@ export function useItemDraft(
           jsonEqual(state.draft.payload, sent.payload)
         return {
           itemId: created.id,
+          adoptedFrom: itemId,
           base: {
             title: created.title,
             payload: created.payload,

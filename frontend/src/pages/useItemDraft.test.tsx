@@ -231,6 +231,175 @@ test('A conflict rebases the draft on the listed item and keeps the typed text, 
   expect(other.result.current!.base.version).toBe(3)
 })
 
+// A setter taken before `adopt`, `saved` or `rebase` and called before the screen updates for it
+// (R16-S14, R8-S40): the call, the setter and, for `adopt`, the new selection run in one `act`.
+const unsavedItem = () =>
+  item({ id: 'new', title: null, payload: { text: 'x' }, version: 0 })
+const createdItem = (text: string) =>
+  item({ id: 'n1', title: null, payload: { text }, version: 1 })
+
+test('[web-content-items/R16-S14] A payload typed between the first Save answer and the render is kept', () => {
+  // given a draft with a typed payload that a Save sent
+  const { result, rerender } = setup({ id: 'new', listed: unsavedItem() })
+  act(() => result.current!.setPayload({ text: 'x!' }))
+  const before = result.current!
+  const created = createdItem('x!')
+
+  // when the draft is adopted and the old setter is called before the render
+  act(() => {
+    before.adopt(created, { title: null, payload: { text: 'x!' } })
+    before.setPayload({ text: 'x!?' })
+    rerender({ id: 'n1', listed: created })
+  })
+
+  // then the typed payload is on the created item, unsaved
+  expect(result.current).toMatchObject({
+    itemId: 'n1',
+    base: { version: 1 },
+    title: '',
+    payload: { text: 'x!?' },
+    unsaved: true,
+  })
+})
+
+test('[web-content-items/R16-S14] A title typed between the answer and the render keeps the payload typed while the Save ran', () => {
+  // given a payload sent by a Save and changed while it ran
+  const { result, rerender } = setup({ id: 'new', listed: unsavedItem() })
+  const sent = { title: null, payload: { text: 'x' } }
+  act(() => result.current!.setPayload({ text: 'x!' }))
+  const before = result.current!
+  const created = createdItem('x')
+
+  // when
+  act(() => {
+    before.adopt(created, sent)
+    before.setTitle('s')
+    rerender({ id: 'n1', listed: created })
+  })
+
+  // then both are kept
+  expect(result.current).toMatchObject({
+    itemId: 'n1',
+    base: { version: 1, title: null, payload: { text: 'x' } },
+    title: 's',
+    payload: { text: 'x!' },
+    unsaved: true,
+  })
+})
+
+test('[web-content-items/R16-S14] A change between the answer and the render is kept with nothing typed before the Save', () => {
+  // given a draft nothing was typed in, so nothing is stored
+  const { result, rerender } = setup({ id: 'new', listed: unsavedItem() })
+  const before = result.current!
+  const created = createdItem('x')
+
+  // when
+  act(() => {
+    before.adopt(created, { title: null, payload: { text: 'x' } })
+    before.setPayload({ text: 'x?' })
+    rerender({ id: 'n1', listed: created })
+  })
+
+  // then
+  expect(result.current).toMatchObject({
+    itemId: 'n1',
+    base: { version: 1 },
+    payload: { text: 'x?' },
+    unsaved: true,
+  })
+})
+
+test('[web-content-items/R16-S14] A second change between the answer and the render is kept too', () => {
+  // given
+  const { result, rerender } = setup({ id: 'new', listed: unsavedItem() })
+  const before = result.current!
+  const created = createdItem('x')
+
+  // when two setters run before the render
+  act(() => {
+    before.adopt(created, { title: null, payload: { text: 'x' } })
+    before.setTitle('s')
+    before.setPayload({ text: 'x?' })
+    rerender({ id: 'n1', listed: created })
+  })
+
+  // then
+  expect(result.current).toMatchObject({
+    itemId: 'n1',
+    title: 's',
+    payload: { text: 'x?' },
+    unsaved: true,
+  })
+})
+
+test('[web-content-items/R8-S40] A payload typed between the 200 and the render keeps the answered version and title', () => {
+  // given a changed text that a Save sent, nothing typed since
+  const { result, rerender } = setup({ id: 'i1', listed: item() })
+  act(() => result.current!.setPayload({ text: 'Hello!' }))
+  const before = result.current!
+  const answer = item({ payload: { text: 'Hello!' }, version: 4 })
+
+  // when the setter runs while the old item is still listed
+  act(() => {
+    before.saved(answer, { title: 'Greetings', payload: { text: 'Hello!' } })
+    before.setPayload({ text: 'Hello!?' })
+  })
+  rerender({ id: 'i1', listed: answer })
+
+  // then
+  expect(result.current).toMatchObject({
+    base: { version: 4, title: 'Greetings', payload: { text: 'Hello!' } },
+    title: 'Greetings',
+    payload: { text: 'Hello!?' },
+    unsaved: true,
+  })
+})
+
+test('[web-content-items/R8-S40] A title typed between the 200 and the render keeps the answered payload', () => {
+  // given
+  const { result, rerender } = setup({ id: 'i1', listed: item() })
+  act(() => result.current!.setPayload({ text: 'Hello!' }))
+  const before = result.current!
+  const answer = item({ payload: { text: 'Hello!' }, version: 4 })
+
+  // when
+  act(() => {
+    before.saved(answer, { title: 'Greetings', payload: { text: 'Hello!' } })
+    before.setTitle('Hi')
+  })
+  rerender({ id: 'i1', listed: answer })
+
+  // then
+  expect(result.current).toMatchObject({
+    base: { version: 4, payload: { text: 'Hello!' } },
+    title: 'Hi',
+    payload: { text: 'Hello!' },
+    unsaved: true,
+  })
+})
+
+test('A change typed after a conflict rebase keeps the rebased version', () => {
+  // given a typed change and a listed item equal to it, with a newer version
+  const { result, rerender } = setup({ id: 'i1', listed: item() })
+  act(() => result.current!.setPayload({ text: 'Hello!' }))
+  const before = result.current!
+  const listed = item({ payload: { text: 'Hello!' }, version: 4 })
+
+  // when the setter runs while the old item is still listed
+  act(() => {
+    before.rebase(listed)
+    before.setPayload({ text: 'Hello!?' })
+  })
+  rerender({ id: 'i1', listed })
+
+  // then
+  expect(result.current).toMatchObject({
+    base: { version: 4 },
+    payload: { text: 'Hello!?' },
+    unsaved: true,
+  })
+})
+
 test('normaliseTitle and jsonEqual', () => {
   expect(normaliseTitle('')).toBe(null)
   expect(normaliseTitle(' a ')).toBe(' a ')

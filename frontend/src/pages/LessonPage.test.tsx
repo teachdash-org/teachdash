@@ -4310,6 +4310,134 @@ test('[web-content-items/R16-S12] Text typed while the first Save runs is kept a
   }
 })
 
+// Answers the held request and runs `type` before React renders the answer: inside one `act`
+// renders wait until it ends, while the timers let the page read the answer and queue its
+// updates.
+async function typeBeforeRender(release: () => unknown, type: () => void) {
+  await act(async () => {
+    void release()
+    for (let tick = 0; tick < 5; tick++) {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    }
+    type()
+  })
+}
+
+test('[web-content-items/R16-S14] Text typed after the 201 and before the screen updates is kept', async () => {
+  for (const run of ['value', 'title'] as const) {
+    // given the draft with the POST held and "!" typed in "Value" while it is held
+    draftBackend()
+    openDraftPage()
+    await pickDraft('Vocabulary')
+    fillDraft()
+    const gate = held(() => json(createdDraft(), 201))
+    routeMethod('POST', gate.route)
+    fireEvent.click(saveBtn())
+    await waitFor(() => expect(bodies('POST')).toHaveLength(1))
+    fireEvent.change(valueField(), { target: { value: 'x!' } })
+
+    // when the POST answers 201 and the teacher types before the screen has updated
+    await typeBeforeRender(gate.release, () => {
+      expect(draftRows()).toHaveLength(1)
+      if (run === 'value') {
+        fireEvent.change(valueField(), { target: { value: 'x!?' } })
+      } else {
+        fireEvent.change(titleField(), { target: { value: 'Intros' } })
+      }
+    })
+    await waitFor(() => expect(seen.location?.search).toBe('?item=n1'))
+    await waitFor(() => expect(draftRows()).toHaveLength(0))
+
+    // then the fields hold the typed text, the note says it is unsaved, and the head and the
+    // row show the saved item
+    const value = run === 'value' ? 'x!?' : 'x!'
+    const title = run === 'title' ? 'Intros' : 'Intro'
+    expect(valueField().value, run).toBe(value)
+    expect(titleField().value, run).toBe(title)
+    expect(footerNote().textContent, run).toBe(en.items.editor.note.unsaved)
+    expect(editorHeading().textContent, run).toBe('Intro')
+    const row = (await rowsOfPart('Vocabulary'))[2]
+    // the row of this type shows its short name and the saved value
+    expect(row.textContent, run).toBe('Stubx')
+
+    // and the next Save sends one PATCH with the version 1 and the typed values
+    routeMethod('PATCH', () => json({ ...createdDraft(), version: 2 }))
+    fireEvent.click(saveBtn())
+    await waitFor(() => expect(bodies('PATCH').length).toBeGreaterThan(0))
+    expect(bodies('PATCH'), run).toEqual([
+      { version: 1, title, payload: { value } },
+    ])
+    cleanup()
+    fetchMock.mockReset()
+  }
+})
+
+test('[web-content-items/R8-S40] Text typed after the 200 and before the screen updates is kept', async () => {
+  for (const run of ['text', 'title'] as const) {
+    // given a theory item with the version 3, "Hello" changed to "Hello!", the PATCH held
+    const stored = { ...theory('i1', 'Hello'), version: 3 }
+    const saved = { ...theory('i1', 'Hello!'), version: 4 }
+    backend({ [itemsOf('p1')]: () => json([stored]) })
+    open(`${lessonPath}?item=i1`, linkState)
+    const textArea = () =>
+      within(editorPane()).getByRole('textbox', {
+        name: en.items.theory.textLabel,
+      }) as HTMLTextAreaElement
+    await waitFor(() => expect(textArea().value).toBe('Hello'))
+    fireEvent.change(textArea(), { target: { value: 'Hello!' } })
+    const gate = held(() => json(saved))
+    routeMethod('PATCH', gate.route)
+    fireEvent.click(saveBtn())
+    await waitFor(() => expect(bodies('PATCH')).toHaveLength(1))
+
+    // when the PATCH answers 200 and the teacher types before the screen has updated
+    await typeBeforeRender(gate.release, () => {
+      expect(saveBtn().textContent).toContain(en.items.editor.saving)
+      if (run === 'text') {
+        fireEvent.change(textArea(), { target: { value: 'Hello!?' } })
+      } else {
+        fireEvent.change(titleField(), { target: { value: 'Hi' } })
+      }
+    })
+    await waitFor(() =>
+      expect(saveBtn().textContent).toContain(en.items.editor.save),
+    )
+
+    // then the typed text is kept as unsaved, and the head and the row show the saved item
+    const text = run === 'text' ? 'Hello!?' : 'Hello!'
+    const title = run === 'title' ? 'Hi' : ''
+    expect(textArea().value, run).toBe(text)
+    expect(titleField().value, run).toBe(title)
+    expect(footerNote().textContent, run).toBe(en.items.editor.note.unsaved)
+    // an untitled item's head reads its type, the saved state: the typed title is not in it
+    expect(editorHeading().textContent, run).toBe('Theory')
+    const row = (await rowsOfPart('Vocabulary'))[0]
+    expect(row.textContent, run).toContain('Hello!')
+    expect(row.textContent, run).not.toContain('Hello!?')
+    expect(row.textContent, run).not.toContain('Hi')
+
+    // and the next Save sends one PATCH with the version 4, so it meets no conflict
+    routeMethod('PATCH', () =>
+      bodies('PATCH').at(-1).version === 4
+        ? json({ ...saved, version: 5 })
+        : problem(409, 'VERSION_CONFLICT'),
+    )
+    fireEvent.click(saveBtn())
+    await waitFor(() => expect(bodies('PATCH').length).toBeGreaterThan(1))
+    expect(bodies('PATCH').slice(1), run).toEqual([
+      {
+        version: 4,
+        title: run === 'title' ? 'Hi' : null,
+        payload: { text },
+      },
+    ])
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    expect(within(editorPane()).queryByRole('alert'), run).toBeNull()
+    cleanup()
+    fetchMock.mockReset()
+  }
+})
+
 test('[web-content-items/R16-S13] A 404 where the part still exists shows the generic banner', async () => {
   // given a draft open in "Words" with a filled payload, the POST answered 404 and the parts
   // list requested again still holding "Words"
