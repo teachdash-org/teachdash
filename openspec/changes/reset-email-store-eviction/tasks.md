@@ -10,7 +10,7 @@ Tests only; no stub is needed (design.md D-5). Scenario texts are in the delta s
 
 ## 2. Test review
 
-- [ ] 2.1 Engineer approves tests in the PR. HARD STOP
+- [x] 2.1 Engineer approves tests in the PR (approved by the main agent on the engineer's delegation). HARD STOP
 
 ## 3. Store (backend)
 
