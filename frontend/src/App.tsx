@@ -69,7 +69,7 @@ export function App() {
             path="/login"
             element={
               <AnonymousOnly>
-                <LoginPage />
+                <LoginPage focusOnArrival={navigated} />
               </AnonymousOnly>
             }
           />

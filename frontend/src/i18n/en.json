@@ -26,7 +26,7 @@
     "ACCOUNT_DEACTIVATED": "This account is deactivated.",
     "WRONG_PASSWORD": "The password is incorrect.",
     "INVALID_CREDENTIALS": "The email and password do not match.",
-    "TARGET_ACCOUNT_DEACTIVATED": "This account has been deactivated, so a reset link cannot be created. Reload the list to see the current status.",
+    "TARGET_ACCOUNT_DEACTIVATED": "This account is deactivated, so a new link cannot be created.",
     "COURSE_LIMIT_REACHED": "You have reached the course limit.",
     "LESSON_LIMIT_REACHED": "You have reached the lesson limit.",
     "PART_LIMIT_REACHED": "You have reached the part limit.",
@@ -637,7 +637,7 @@
       "cancel": "Keep active"
     },
     "search": {
-      "label": "Search by name or email",
+      "label": "Search teachers by name or email",
       "noMatch": "No teachers match “{{query}}”.",
       "clear": "Clear search",
       "found_one": "{{count, number}} teacher found",

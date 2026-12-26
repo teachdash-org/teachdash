@@ -19,7 +19,13 @@ import {
   loginAsAdmin,
   loginAsAdminInUi,
 } from './accounts'
-import { settle, stableBox } from './layout'
+import {
+  boxInMiddle,
+  expectNotMoved,
+  expectRowMessagesFit,
+  settle,
+  stableBox,
+} from './layout'
 
 function boxOf(locator: Locator) {
   return stableBox(locator)
@@ -2539,5 +2545,174 @@ for (const language of ['en', 'ru'] as const) {
     await fits()
     hold.release()
     await expect(world.wrong).toBeEnabled()
+  })
+}
+
+// ---- A row action's message under its teacher (R4-S20, R4-S29) ----
+
+const failedRowRequest = problemAnswer(500, 'INTERNAL_ERROR')
+const DEACTIVATE = '**/api/admin/teachers/*/deactivate'
+
+function button(area: Page | Locator, name: string) {
+  return area.getByRole('button', { name, exact: true })
+}
+
+for (const width of [1280, 360]) {
+  test(`[web-admin-teachers/R4-S20] The pressed button does not move when its message appears at ${width} px`, async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    test.slow()
+    // given three teachers in one search, every row action request failing
+    await page.setViewportSize({ width, height: 800 })
+    const token = `move${Date.now()}${Math.random().toString(36).slice(2, 6)}`
+    const teachers: Awaited<ReturnType<typeof newTeacher>>[] = []
+    for (let index = 0; index < 3; index++) {
+      teachers.push(
+        await newTeacher(playwright, baseURL, `Move ${token} ${index}`),
+      )
+    }
+    await page.route(RESET_LINK, failedRowRequest)
+    await page.route('**/api/admin/teachers/*/reactivate', failedRowRequest)
+    await page.route(DEACTIVATE, failedRowRequest)
+    await loginAsAdminInUi(page)
+
+    const rowOf = (index: number) =>
+      page
+        .locator('tbody')
+        .getByRole('row')
+        .filter({ hasText: teachers[index].email })
+    const messageOf = (index: number) =>
+      rowOf(index).locator('xpath=following-sibling::tr[1]').getByRole('alert')
+    const { actions } = en.adminTeachers
+
+    const run = async (
+      action: 'inviteLink' | 'reactivate' | 'deactivate',
+      older: boolean,
+    ) => {
+      const site = `${action}${older ? ' with an older message' : ''}`
+      await page.goto(`/admin?q=${token}`)
+      await expect(rowOf(2)).toBeVisible()
+      if (older) {
+        await button(rowOf(0), actions.inviteLink).click()
+        await expect(messageOf(0)).toHaveText(en.errors.INTERNAL_ERROR)
+      }
+      const pressed = button(rowOf(1), actions[action])
+      const before = await boxInMiddle(pressed)
+      const olderBefore = older ? await stableBox(messageOf(0)) : undefined
+
+      // when the admin presses it and the failure arrives
+      await pressed.click()
+      if (action === 'deactivate') {
+        const dialog = page.getByRole('dialog')
+        await button(dialog, en.adminTeachers.deactivate.confirm).click()
+        await expect(dialog).toBeHidden()
+      }
+
+      // then the message is below the second row and nothing above it has moved
+      await expect(messageOf(1)).toHaveText(en.errors.INTERNAL_ERROR)
+      await expect(pressed).toBeEnabled()
+      await expectNotMoved(pressed, before, site)
+      expect(
+        (await stableBox(messageOf(1))).y,
+        `${site}: message below the button`,
+      ).toBeGreaterThanOrEqual(before.y + before.height)
+      if (olderBefore) {
+        await expectNotMoved(messageOf(0), olderBefore, `${site}: older`)
+      }
+      await expect(page.getByRole('main').getByRole('alert')).toHaveCount(
+        older ? 2 : 1,
+      )
+    }
+
+    for (const older of [false, true]) {
+      await run('inviteLink', older)
+      await run('deactivate', older)
+    }
+    const api = await playwright.request.newContext({ baseURL })
+    await loginAsAdmin(api)
+    const deactivated = await api.post(
+      `/api/admin/teachers/${teachers[1].id}/deactivate`,
+      { headers: await csrfHeaders(api) },
+    )
+    expect(deactivated.status()).toBe(204)
+    await api.dispose()
+    for (const older of [false, true]) {
+      await run('reactivate', older)
+    }
+  })
+}
+
+for (const language of ['en', 'ru'] as const) {
+  test(`[web-admin-teachers/R4-S29] A row message fits a phone (${language})`, async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    // given the 360 px screen, two of the teachers with a long name
+    await page.setViewportSize({ width: 360, height: 800 })
+    const texts: Texts = language === 'ru' ? (ru as Texts) : en
+    const token = `fit${Date.now()}${Math.random().toString(36).slice(2, 6)}`
+    const longName = 'Мария Александровна Иванова-Ковалёва-Смирнова'
+    const deactivated = await newTeacher(playwright, baseURL, `A ${token}`)
+    const unshown = await newTeacher(
+      playwright,
+      baseURL,
+      `B ${longName} ${token}`,
+    )
+    const boxed = await newTeacher(
+      playwright,
+      baseURL,
+      `C ${longName} ${token}`,
+    )
+    let boxedRequests = 0
+    await page.route(RESET_LINK, async (route) => {
+      const id = /users\/([^/]+)\/reset-link/.exec(route.request().url())![1]
+      if (id === deactivated.id) {
+        await problemAnswer(409, 'TARGET_ACCOUNT_DEACTIVATED')(route)
+      } else if (id === unshown.id) {
+        await route.fulfill({ status: 201, body: 'not json' })
+      } else if (boxedRequests++ === 0) {
+        await route.fulfill({
+          status: 201,
+          json: { link: 'https://teachdash.example/set-password#token=abc' },
+        })
+      } else {
+        await failedRowRequest(route)
+      }
+    })
+    await loginAsAdminInUi(page)
+    if (language === 'ru') await chooseLanguage(page, 'ru')
+    await page.goto(`/admin?q=${token}`)
+    const rowOf = (teacher: { email: string }) =>
+      page.locator('tbody').getByRole('row').filter({ hasText: teacher.email })
+    const followOf = (teacher: { email: string }) =>
+      rowOf(teacher).locator('xpath=following-sibling::tr[1]')
+    const press = (teacher: { email: string }) =>
+      button(rowOf(teacher), texts.adminTeachers.actions.inviteLink).click()
+
+    // when a link box gets a message above it, and two other rows get theirs
+    await press(boxed)
+    await expect(followOf(boxed).locator('input[readonly]')).toBeVisible()
+    await press(boxed)
+    await expect(followOf(boxed).getByRole('alert')).toHaveText(
+      texts.errors.INTERNAL_ERROR,
+    )
+    await press(deactivated)
+    await expect(followOf(deactivated).getByRole('alert')).toHaveText(
+      texts.errors.TARGET_ACCOUNT_DEACTIVATED,
+    )
+    await press(unshown)
+    await expect(followOf(unshown).getByRole('alert')).toHaveText(
+      texts.adminTeachers.linkNotShown
+        .replace('{{name}}', `B ${longName} ${token}`)
+        .replace('{{action}}', texts.adminTeachers.actions.inviteLink),
+    )
+    await expect(followOf(boxed).locator('input[readonly]')).toBeVisible()
+    await settle(page)
+
+    // then they wrap inside the screen and touch nothing
+    await expectRowMessagesFit(page, 3)
   })
 }
