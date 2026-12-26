@@ -40,7 +40,7 @@ context with the fake provider. Each test must fail at its THEN.
 - [x] 5.1 Add the three settings with their ranges to the comment in `application.properties`
   and to `docs/deployment.md`, with the cost of a page (up to 31 calls, 62 requests); verify the
   text against design D-7 and "Cost bound"
-- [ ] 5.2 `scripts/check-scenario-coverage.sh` and `scripts/full-build` once, green, before the
+- [x] 5.2 `scripts/check-scenario-coverage.sh` and `scripts/full-build` once, green, before the
   code gate. No e2e
 
 ## Workflow follow-up
