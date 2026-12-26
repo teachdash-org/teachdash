@@ -3135,6 +3135,21 @@ SH
   out=$(gc_run tests "$rep/reviewer-1.md")
   check "tests link: later commits without any test change in the request have no review" 1 "$(gc_has 'the later commits have no review' "$out")"
 
+  # A rewritten history: the reviewed head is not behind the pushed one, although the trees differ
+  # by a migration only.
+  wf_reset
+  wf_foo n1 >"$gc/backend/src/test/NewTest.java"
+  wf_commit "new test" backend/src/test/NewTest.java
+  wf_x1=$(wf_h)
+  wf_put $wf_mig 'create table x();'
+  git -C "$gc" add $wf_mig
+  gitc -C "$gc" commit -q --amend -m "new test, rewritten"
+  git -C "$gc" push -q -f origin chg 2>/dev/null
+  wf_requests "$(wf_range "$wf_s0" "$(wf_h)")"
+  wf_rep "$wf_x1" 'Red: 1 failing, all new'
+  out=$(gc_run tests "$rep/reviewer-1.md")
+  check "tests link: a reviewed head that was rewritten has no review" 1 "$(gc_has 'the later commits have no review' "$out")"
+
   # Re-approval of one request whose later commits need no round.
   wf_link1
   wf_skip_files
