@@ -67,4 +67,4 @@ None. Rollback is a redeploy of the previous version: stored `unchecked` keys ar
 
 ## Existing tests
 
-`ChoiceItemTypeTest` and `ChoiceCorruptGuardTest` call `new TestPayload(...)` and need the second argument (`null`) once pass 2 adds the component: compile-only edits of existing tests, made with it, that change no assertion and weaken nothing. The new tests build no `TestPayload` in Java. item-test R3-S5 names `new TestPayload(null)`; its THEN is unchanged.
+`ChoiceItemTypeTest` and `ChoiceCorruptGuardTest` call `new TestPayload(...)` and need the second argument (`null`) once pass 2 adds the component: a compile-only edit of both, made with it. After pass 2 `ChoiceCorruptGuardTest` also runs the corrupt payloads with the flag and asserts `check` for both, and R5-S17 reads the answer rows between a refused verdict `PUT` and its `DELETE` (proposal, Clarification 20): assertions are only added, none is changed or weakened. The new tests build no `TestPayload` in Java. item-test R3-S5 names `new TestPayload(null)`; its THEN is unchanged.

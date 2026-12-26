@@ -30,7 +30,7 @@ No stub and no production code in this pass: the tests use HTTP, direct database
 
 ## 5. Checks
 
-- [ ] 5.1 Run `scripts/full-build` in the background. Verify: green, scenario coverage included.
+- [x] 5.1 Run `scripts/full-build` in the background. Verify: green, scenario coverage included.
 
 ## Workflow follow-up
 
