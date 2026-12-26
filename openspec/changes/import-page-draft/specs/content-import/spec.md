@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: R14 A teacher drafts pages of an import into a lesson and reads the progress
-`POST /api/teacher/imports/{importId}/draft` `{courseId, lessonId, pages}` (teacher, CSRF) SHALL queue 1-40 distinct pages of the teacher's own ready import for their own lesson: 202 `{draftId}`. `GET .../drafts/{draftId}` and `GET .../drafts` SHALL read only that import's own drafts. A page that is waiting, running or has saved items SHALL be 409 `PAGE_ALREADY_DRAFTED`; a second queued or running draft of a lesson 409 `DRAFT_RUNNING`. A refusal creates nothing.
+`POST /api/teacher/imports/{importId}/draft` `{courseId, lessonId, pages}` (teacher, CSRF) SHALL queue 1-40 distinct pages of the teacher's ready import for their lesson: 202 `{draftId}`. `GET .../drafts[/{draftId}]` SHALL read only that import's drafts. A page waiting or running in an uncancelled draft, running in a cancelled one, or with saved items, in any lesson, SHALL be 409 `PAGE_ALREADY_DRAFTED`; a lesson's second queued or running draft 409 `DRAFT_RUNNING`. A refusal creates nothing.
 
 #### Scenario: content-import/R14-S1 A draft is queued, runs and reports each page
 - **GIVEN** teacher A with a ready two-page import and an empty lesson of a course, each page scripted to one `theory` block with a valid answer
@@ -48,7 +48,7 @@
 #### Scenario: content-import/R14-S9 The list shows the drafts newest first and the drafted pages
 - **GIVEN** teacher A with a ready four-page import and, one hour apart, a `done` draft of page 3, a `failed` draft of page 4 with nothing saved and a `queued` draft of pages 2 and 1
 - **WHEN** A lists the drafts of the import
-- **THEN** `drafts` holds the three, newest first, each with exactly `draftId`, `lessonId`, `status` and `createdAt`, and `draftedPages` is [1, 2, 3]
+- **THEN** `drafts` holds the three, newest first, each with exactly `draftId`, `courseId`, `lessonId`, `status` and `createdAt`, and `draftedPages` is [1, 2, 3]
 
 #### Scenario: content-import/R14-S10 A page stays drafted after its part or lesson is deleted
 - **GIVEN** a `done` draft of page 1 into one lesson and of page 2 into another
@@ -56,7 +56,7 @@
 - **THEN** both drafts are still `done` with their `partId`, the list names both and `draftedPages` [1, 2], and both posts are 409 `PAGE_ALREADY_DRAFTED`
 
 ### Requirement: R15 A drafted page is saved as a new part of the lesson
-Each page SHALL be analysed (R11-R13), pages in ascending order, then saved in one transaction as one new part "Page N" at the end of the lesson, its blocks in reading order as items; a failed or refused block SHALL become an image item of its rectangle. A provider outage or stop code SHALL save nothing of the page. The part and media limits SHALL never be passed. Logs, exceptions and job rows SHALL hold no content.
+Each page SHALL be analysed (R11-R13), pages in ascending order, then saved in one transaction as one new part "Page N" at the end of the lesson, its blocks in reading order as items; a failed or refused block SHALL become an image item of its rectangle, visible like any item. A provider outage or stop code SHALL save nothing of the page. The part and media limits SHALL never be passed. Logs, exceptions and job rows SHALL hold no content.
 
 #### Scenario: content-import/R15-S1 Pages become parts after the existing ones, with items in reading order
 - **GIVEN** teacher A with an "en" course, a lesson with the part "Warm-up", and a two-page import whose page 1 is scripted to a `theory` and a `gap-fill` block and page 2 to a `true-false` block, all about an invented bakery
@@ -71,7 +71,7 @@ Each page SHALL be analysed (R11-R13), pages in ascending order, then saved in o
 #### Scenario: content-import/R15-S3 Every failed block becomes an image item of its rectangle
 - **GIVEN** `teachdash.import.max-calls-per-page` 7 and a page whose blocks end, in reading order, as: extracted, `NOTHING_RECOGNISED`, `NOT_THIS_TYPE`, `EXTRACTION_INVALID`, `LLM_TIMEOUT`, `LLM_PROVIDER_ERROR`, `UNKNOWN_TYPE` and `CALL_LIMIT`
 - **WHEN** teacher A drafts the page
-- **THEN** the part holds the extracted item and then seven `image` items in block order, each with a JPEG library file of A of that rectangle, linked to the item, with no `alt` and no `caption`; the page is `done` with `items` `{saved: 1, asImage: 7, failed: 0}` and `imageItemIds` the seven ids in order
+- **THEN** the part holds the extracted item and then seven `image` items in block order, each with a JPEG library file of A of that rectangle, linked to the item, with no `alt` and no `caption`, and each visible to students like every other item (not teacher-only); the page is `done` with `items` `{saved: 1, asImage: 7, failed: 0}` and `imageItemIds` the seven ids in order
 
 #### Scenario: content-import/R15-S4 A page without usable blocks is one image, a tiny one fails
 - **GIVEN** a 400 by 600 pixel page 1 whose layout answer is an empty block list and a 400 by 31 pixel page 2
@@ -94,9 +94,9 @@ Each page SHALL be analysed (R11-R13), pages in ascending order, then saved in o
 - **THEN** in each draft page 1 is `done` and its part stays; pages 2 and 3 are `failed` with that code, with nothing saved; the draft is `failed`; no request is made for page 3; pages 2 and 3 can be drafted again
 
 #### Scenario: content-import/R15-S8 A lesson takes pages up to its last free part only
-- **GIVEN** a lesson with 19 of 20 parts and a draft of three pages, and a second lesson with 20 parts
-- **WHEN** the jobs run, and then a draft of a fourth page into the full lesson is posted and runs
-- **THEN** page 1 is saved as the 20th part; pages 2 and 3 are `failed` with `LESSON_FULL` and the draft is `failed`; no provider request is made for pages 2 and 3; the post into the full lesson is 202 and its page `failed` with `LESSON_FULL` with no provider request; after a part is deleted, pages 2 and 3 can be drafted again
+- **GIVEN** a lesson with 19 of 20 parts and a draft of pages 1 to 3 of a four-page import
+- **WHEN** the jobs run, and then a draft of page 4 into the same, now full, lesson is posted and runs
+- **THEN** page 1 is saved as the 20th part; pages 2 and 3 are `failed` with `LESSON_FULL` and the draft is `failed`; no provider request is made for pages 2 and 3; that post is 202 and page 4 `failed` with `LESSON_FULL` with no provider request; after a part is deleted, pages 2 and 3 can be drafted again
 
 #### Scenario: content-import/R15-S9 A lesson filled during the analysis gets nothing of the page
 - **GIVEN** a lesson with 19 parts and a draft of two pages whose first provider call is held
@@ -161,10 +161,10 @@ Each page SHALL run in its own job (1 running per teacher, 2 in all) that saves 
 - **WHEN** a second worker runs the page to the end, and the first call is then released
 - **THEN** the lesson has exactly one "Page 1" with the items of the second run; the first run makes no further provider request and changes nothing in the draft
 
-#### Scenario: content-import/R16-S6 A draft whose job is over is ended by a read and by a new post
-- **GIVEN** three running drafts of three imports, each with page 1 `done` and page 2 unfinished: the job of the first is `failed`, the job row of the second is deleted, the job of the third is `failed`
-- **WHEN** teacher A reads the first draft, lists the drafts of the second import, and posts page 2 of the third import into the third draft's lesson
-- **THEN** the first two show `failed`, with page 2 and every later page `failed` with `IMPORT_DRAFT_FAILED` and not in `draftedPages`; the post is 202 and the third's old draft is `failed` in the same way; page 1 stays `done` in all three
+#### Scenario: content-import/R16-S6 A draft whose job is over is ended by its teacher's read or post
+- **GIVEN** four running three-page drafts of teacher A, of four imports into four lessons, each with page 1 `done`, page 2 unfinished and page 3 `pending`: the job row of the second is deleted and the jobs of the others are `failed`; A has a fifth ready import; teacher B
+- **WHEN** B reads the first draft and lists its import; then A reads the first draft, lists the drafts of the second import, posts page 2 of the third import into the third draft's lesson, and posts a page of the fifth import into the fourth draft's lesson
+- **THEN** B gets 404 `NOT_FOUND` twice and no draft has changed; the first two show `failed`, with pages 2 and 3 `failed` with `IMPORT_DRAFT_FAILED` and not in `draftedPages`; both posts are 202 and the old drafts of the third and fourth are `failed` in the same way; page 1 stays `done` in all four
 
 #### Scenario: content-import/R16-S7 Cancelling a waiting draft releases its pages
 - **GIVEN** a queued two-page draft, a running draft with page 1 `done` and the job of page 2 still queued, and a `done` draft
@@ -191,12 +191,27 @@ Each page SHALL run in its own job (1 running per teacher, 2 in all) that saves 
 - **WHEN** A deletes their import, the retention run then removes B's, and the calls are released
 - **THEN** reading either draft is 404 `NOT_FOUND`; neither lesson has a new part, no further provider request is made, and no draft job ends `failed` or is retried
 
-#### Scenario: content-import/R16-S12 A deleted lesson or course ends the draft
-- **GIVEN** four two-page drafts: the lesson of the first and the course of the second are deleted before their job runs; the lesson of the third and the course of the fourth are deleted while page 1 is held in a provider call
+#### Scenario: content-import/R16-S12 A lesson that is gone or not the teacher's ends the draft
+- **GIVEN** five two-page drafts of teacher A: the lesson of the first and the course of the second are deleted before their job runs; the lesson of the third and the course of the fourth are deleted while page 1 is held in a provider call; the row of the fifth names a course and lesson of teacher B
 - **WHEN** the jobs run
-- **THEN** every draft is `failed` with both pages `failed` with `LESSON_DELETED`, nothing is saved, and the first two cause no provider request; their pages can be drafted again
+- **THEN** every draft is `failed` with both pages `failed` with `LESSON_DELETED`, nothing is saved, B's lesson is unchanged, and the first, second and fifth cause no provider request; their pages can be drafted again
 
 #### Scenario: content-import/R16-S13 A deactivated teacher's draft stops
 - **GIVEN** a two-page draft of teacher A not yet started, and one of teacher B held in the layout call of page 1
 - **WHEN** both teachers are deactivated, the call is released and the jobs run
 - **THEN** both drafts are stored as `failed` with both pages `failed` with `TEACHER_INACTIVE` and released; nothing is saved; no further provider request is made
+
+#### Scenario: content-import/R16-S14 A cancelled page that was taken over is not saved by the old run
+- **GIVEN** a two-page draft whose page 1 run is held in a provider call, then cancelled, and the lease of that run expired
+- **WHEN** a second worker runs the due jobs, then the held call is released
+- **THEN** neither run makes a further provider request; no part, item or media file row is made; page 1 is `pending`, not in `draftedPages` and can be drafted again; the draft stays `cancelled`
+
+#### Scenario: content-import/R16-S15 A run whose page was already ended saves nothing
+- **GIVEN** one-page drafts of teachers A and B, each held in a provider call by a run whose lease expired: A's held run is the second attempt of its job, and B's job is then `failed`
+- **WHEN** a further worker runs the due jobs, B reads B's draft, and the held calls are released
+- **THEN** both pages are `failed` with `IMPORT_DRAFT_FAILED`, A's draft is `done` and B's `failed`; neither lesson has a new part and no further provider request is made
+
+#### Scenario: content-import/R16-S16 A cancelled page that fails leaves the draft cancelled
+- **GIVEN** two-page drafts of teachers A and B, each held in the layout call of page 1 and then cancelled
+- **WHEN** A's call is refused with `LLM_LIMIT_REACHED`, B's lesson is deleted and B's call is released
+- **THEN** both drafts stay `cancelled`; A's page 1 is `failed` with `LLM_LIMIT_REACHED` and B's with `LESSON_DELETED`; both pages 2 stay `pending`; no job for a page 2 exists, `draftedPages` is [] and nothing is saved

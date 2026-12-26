@@ -56,7 +56,7 @@ it would end the job with no handler call.
 | `course_id`, `lesson_id` | uuid not null | plain ids, kept after a delete |
 | `status` | text not null | check `queued`, `running`, `done`, `failed`, `cancelled` |
 | `job_id` | uuid not null | the current job, no FK (finished jobs are deleted) |
-| `job_attempt` | integer | attempt of the current run; null until it starts |
+| `job_attempt` | integer | attempt of the current run; null until it starts and after the release of a cancelled draft's page |
 | `created_at` | timestamptz not null | |
 
 `import_draft_pages`, primary key `(draft_id, n)`:
@@ -108,39 +108,52 @@ Page:
 | `running` | DELETE | `running` | true |
 | `running` | cancelled draft, run died | `pending` | false |
 
-`draftedPages` and the POST refusal both read `claims`.
+`draftedPages` and the POST refusal both read `claims`: a page claims while it waits or runs in a
+draft that is not cancelled, while it runs in a cancelled one, and once anything of it is saved,
+whatever lesson.
 
-A running page of a cancelled draft ends as in any other draft (saved, or `failed` with its
-code); the draft stays `cancelled`, its pending pages stay `pending`, and no job is enqueued.
+A running page of a cancelled draft ends as in any other draft: saved, or `failed` with its code.
+This holds for every page fail (outage, stop code, `TEACHER_INACTIVE`, `LESSON_DELETED`,
+`LESSON_FULL`): only the running page fails, the draft stays `cancelled`, its pending pages stay
+`pending`, and no job is enqueued.
 
 ### D-5 Transactions and locks
 
 Lock order in every one: **user row, import row (`for share`), course, lesson, part, draft
-rows**. Every writer of draft rows takes the user lock first, so draft state read under it does
-not change; `ImportService.delete`, which takes no user lock, waits at the import row. The user
-lock also comes first because the insert of a row with a foreign key to `users` waits behind it.
+rows**. A transaction that needs two imports locks their rows in id order, after the user row.
+Every writer of draft rows takes the user lock first, so draft state read under it does not
+change; `ImportService.delete`, which takes no user lock, waits at the import row. The user lock
+also comes first because the insert of a row with a foreign key to `users` waits behind it.
 
 | Transaction | Locks | Does |
 | --- | --- | --- |
 | POST | user, import, course, lesson | checks in the order of P7, `DRAFT_RUNNING`, `PAGE_ALREADY_DRAFTED`; enqueues; inserts draft and pages |
-| page start | user, import, draft | gone import or draft, a `done` or `failed` draft, another `job_id` or `job_attempt >= attempt()`: return. Cancelled: a `running` page to `pending`, released; return. Teacher inactive, course or lesson gone, lesson with 20 parts: page fail. Attempt 3 or more: page fail `IMPORT_DRAFT_FAILED` for this page only. Else page and draft `running`, store `attempt()` |
+| page start | user, import, draft | gone import or draft, a `done` or `failed` draft, another `job_id` or `job_attempt >= attempt()`: return. Cancelled: a `running` page to `pending`, released, `job_attempt` cleared; return. Teacher inactive, course or lesson gone or not the teacher's, lesson with 20 parts: page fail. Attempt 3 or more: page fail `IMPORT_DRAFT_FAILED` for this page only. Else page and draft `running`, store `attempt()` |
 | page save | user, import, course, lesson, part, draft | fence; teacher, lesson and part count again; D-7; page row; next job or `done` |
-| page fail | user, import, draft | fence; this page, or all unfinished ones, `failed` with the code; next job, `done` or `failed` |
+| page fail | user, import, draft | fence (from page start: its checks); this page, or all unfinished ones, `failed` with the code; next job, `done` or `failed`. Cancelled draft: the running page only, no job, the status stays |
 | cancel | user, import, draft | `queued` or `running`: `cancelled`, pending pages released. Else nothing |
-| settle | user, import, draft | repeats the dead test; then as in P1 |
+| settle | user, imports in id order, drafts | repeats the dead test; then as in P1, clearing `job_attempt` with a cancelled draft's release |
+
+**Fence.** A run writes, and goes on calling the provider, only while its draft exists and is not
+`done` or `failed`, `job_id` and `job_attempt` are the run's, and its page is `running`. Page save,
+page fail and the callback check all of it. So a run that lost its lease and is still alive is
+stopped after a settle, a third-attempt fail and the release of a cancelled draft's page, although
+none of these stores a new attempt. A cancel alone changes none of it: the running page finishes.
 
 The user row is locked whether the teacher is active or not; "active" is read under the lock.
 
 The POST's unique indexes back its two checks; the user lock already serialises one teacher's
 posts.
 
-Callback (no transaction of its own beyond one query): the draft row exists (so the import does),
-`job_id` and `job_attempt` are the run's, the teacher is active; then `ctx.extendLease()`. It does
-not look at `cancelled`, since the running page finishes. A stale or gone draft ends the run
-quietly; an inactive teacher runs page fail.
+Callback (no transaction of its own beyond one query): the fence holds (so the draft and the
+import exist) and the teacher is active; then `ctx.extendLease()`. `cancelled` passes, since the
+running page finishes. A stale or gone draft ends the run quietly; an inactive teacher runs page
+fail.
 
-Settle runs before GET, list and POST, in its own transaction, so a refused POST does not roll it
-back. It is scoped to the import of the request.
+Settle runs before GET, list and POST (for POST after the body validation), in its own
+transaction, so a refused POST does not roll it back. Every query of it is scoped by the calling
+teacher. It takes the drafts of the request's import and, for POST, also the draft of the target
+lesson, whatever its import, so a dead draft of another import never blocks the lesson.
 
 ### D-6 One run
 
@@ -197,8 +210,9 @@ refuses, the page rolls back and ends `IMPORT_DRAFT_FAILED`.
 
 `GET .../drafts/{draftId}`: `{status, pages: [{n, status, partId, items: {saved, asImage,
 failed}, imageItemIds, failureCode}]}`, absent values as null. `GET .../drafts`: `{drafts:
-[{draftId, lessonId, status, createdAt}], draftedPages}`. Malformed ids in a path are 404; in the
-body `@NotBlank @CanonicalUuid`, as for extraction. Duplicate pages are a service check with
+[{draftId, courseId, lessonId, status, createdAt}], draftedPages}`. `courseId` is there so that the
+UI can link to the lesson after a reload. Malformed ids in a path are 404; in the body
+`@NotBlank @CanonicalUuid`, as for extraction. Duplicate pages are a service check with
 `ApiException.fields`.
 
 Codes #503 must translate: refusals `PAGE_ALREADY_DRAFTED`, `DRAFT_RUNNING`,
@@ -233,13 +247,11 @@ is an ordinary copy of parts and items with no draft link.
 `ImportRenderTestBase`; `worker.runDue()` runs a whole chain. States a test cannot reach through a
 run (a claimed and lost job, a `failed` or deleted job row, a queued job between pages) are
 written directly. The failing enqueue of R16-S1 and the test double of R15-S13 are test
-configurations.
+configurations. The saving scenarios R15-S1 to S4, S8, S10, S11 and S13 also have a test against
+the page saver with a built analysis, written in pass 1 too.
 
 ## Risks / Trade-offs
 
-- [A dead draft of another import keeps its lesson] the settle step looks at the drafts of the
-  requested import only, so a POST from a second import into that lesson is `DRAFT_RUNNING` until
-  the first import's drafts are read (or it is deleted). Accepted, see below.
 - [Retries spend calls again] up to twice 31 calls for a page.
 - Two drafts of one teacher take turns page by page.
 - A page whose last attempt expired shows `running` until a worker's next claim.
@@ -253,10 +265,25 @@ previous image; the tables stay unused and queued `import.draft` jobs end `UNKNO
 
 ## Decisions to check
 
+### Engineer must look
+
+- A failed block, or a whole page without a usable layout, is saved as an image that students see
+  like every other item, because the issue says a student for whom the lesson is open sees the
+  parts as they are saved. A crop can show printed answers. Undo: save these items
+  `teacherOnly`, one argument in the saver.
+- A page stays drafted after its part or lesson is deleted, because the issue refuses "a page
+  already drafted into any lesson". Ways out: region mode, or uploading the page again. Undo:
+  release the claim when the part is gone. The same holds for a `LIBRARY_FULL` page with
+  something saved (O2).
+- One job per page, not one per draft (D-2).
 - `stoppedBy` saves nothing of its page, also blocks already extracted (O1).
-- A `LIBRARY_FULL` page with something saved can never be drafted again (O2).
-- `PAGE_ALREADY_DRAFTED` stays after the part or lesson is deleted (O7).
-- The answer source is dropped (P11).
-- Dead drafts are settled only for the import that is read or posted (P1), so one can hold its
-  lesson against another import; settling those of the target lesson at POST would remove this.
-- No scheduled repair (P1).
+- An outage fails the page and saves nothing instead of saving images (M4). `LLM_PROVIDER_ERROR`
+  is also a refused image or a blank answer, so a page whose only sent block the provider always
+  refuses fails on every run and is never saved, not even as an image. Way out: region mode.
+- The answer source is dropped: items have no field for it, so the teacher does not see which
+  answers the model supplied (P11).
+
+### Routine
+
+- No scheduled repair of dead drafts (P1).
+- The list carries `courseId`, a fifth field beside the issue's four.

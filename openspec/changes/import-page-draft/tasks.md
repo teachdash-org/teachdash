@@ -10,9 +10,12 @@ where the WHEN is not the POST itself). Fixtures are invented, in English and Ru
 - [ ] 1.1 Test support: a base on `ImportRenderTestBase` with the layout answer builders, draft
   rows and job states written directly, the failing enqueue and the analysis test double; check
   that V52 is the next free number; verify the existing tests pass
-- [ ] 1.2 Saving (slice 3): `content-import/R15-S1` to `S15`; verify each fails at its THEN
+- [ ] 1.2 Saving (slice 3): `content-import/R15-S1` to `S15`, and saver-level tests against the
+  `STUB` saver with a built analysis: order and titles, `en` and `ru` (R15-S1, S2), image items
+  (R15-S3, S4), part limit (R15-S8), library full (R15-S10, S11), refused payload (R15-S13);
+  verify each fails at its THEN
 - [ ] 1.3 Endpoints (slice 4): `content-import/R14-S1` to `S10`; verify each fails at its THEN
-- [ ] 1.4 Job (slice 5): `content-import/R16-S1` to `S13`; verify each fails at its THEN
+- [ ] 1.4 Job (slice 5): `content-import/R16-S1` to `S16`; verify each fails at its THEN
 
 ## 2. Test review
 
@@ -20,11 +23,8 @@ where the WHEN is not the POST itself). Fixtures are invented, in English and Ru
 
 ## 3. Saver service (backend)
 
-- [ ] 3.1 Service-level tests first, against the saver with a built analysis: order and titles,
-  `en` and `ru` (R15-S1, S2), image items (R15-S3, S4), part limit (R15-S8), library full
-  (R15-S10, S11), refused payload (R15-S13); verify each fails
-- [ ] 3.2 The page saver (design D-6 steps 4 to 7, D-7); verify the tests of 3.1 pass and prove
-  each able to fail by breaking the rule it covers (name the break in the report)
+- [ ] 3.1 The page saver (design D-6 steps 4 to 7, D-7); verify the saver-level tests of 1.2 pass
+  and prove each able to fail by breaking the rule it covers (name the break in the report)
 
 ## 4. Tables and endpoints (backend)
 
@@ -53,5 +53,5 @@ where the WHEN is not the POST itself). Fixtures are invented, in English and Ru
 - Archive the change in the same PR (PR description has `Closes #443`); in the archive also
   update the Purpose of `content-import`: a teacher can draft whole pages of an import into a
   lesson, saved page by page as parts and items by background jobs, with progress and cancel.
-- Note for #503 (main agent): the codes of design D-10.
+- Note for #503 (main agent): the codes of design D-10, and `courseId` in the list entries.
 - Mark the PR ready for the final code owner review.

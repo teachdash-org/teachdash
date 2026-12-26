@@ -10,6 +10,7 @@ with progress, without doing it rectangle by rectangle.
 
 - `POST /api/teacher/imports/{importId}/draft` `{courseId, lessonId, pages}` answers 202 with
   `{draftId}`; `GET .../drafts/{draftId}`, `GET .../drafts` and `DELETE .../drafts/{draftId}`.
+- The list entries carry `courseId` beside `lessonId`, `draftId`, `status` and `createdAt`.
 - One job per page (`import.draft`, 1 running per teacher, 2 in all) analyses the page and saves
   it in one transaction as a new part "Page N"; a failed block becomes an image item.
 - New codes `PAGE_ALREADY_DRAFTED`, `DRAFT_RUNNING`, `LESSON_FULL`, `LIBRARY_FULL`,
@@ -91,9 +92,10 @@ O: the orchestrator's choices inside them, each the easiest to undo.
 P: after the code check on main `4ec4f8f2f`; where they differ from O5 or O6, P wins.
 
 - P1: a draft is dead when its current job is not `queued` or `running` (the test of
-  `processingWithoutLiveJob`). GET, list and POST first settle such drafts of the import (a cheap
-  read; only when one is found a short transaction: user lock, import for share, draft rows, test
-  repeated). An active draft becomes `failed`, every unfinished page `failed` with
+  `processingWithoutLiveJob`). GET, list
+  and POST first settle such drafts of the import, POST also the one of the target lesson (P15),
+  all scoped by the teacher (a cheap read; only when one is found a short transaction: user lock,
+  imports for share in id order, draft rows, test repeated). An active draft becomes `failed`, every unfinished page `failed` with
   `IMPORT_DRAFT_FAILED` and released. A cancelled draft's running page goes back to `pending`,
   released. No scheduled repair. An expired last attempt counts as live until a worker's claim
   ends it, about a poll later. (decided by the main agent on the engineer's delegation)
@@ -101,10 +103,12 @@ P: after the code check on main `4ec4f8f2f`; where they differ from O5 or O6, P 
   attempt makes no provider call and ends the page `failed` `IMPORT_DRAFT_FAILED`, nothing saved,
   may run again; the draft goes on. A crash, a lost lease and an unexpected exception each count
   as one. (decided by the main agent on the engineer's delegation)
-- P3: fence: the draft holds job id and attempt of its current run. Page start stores them; page
-  transaction and callback check them; a stale run saves nothing and stops at its next callback.
-  The callback is one query (draft still there, run current, teacher active), then
-  `extendLease`. (decided by the main agent on the engineer's delegation)
+- P3: fence: the draft holds job id and attempt of its current run. Page
+  start stores them; page transactions and callback check them, and also that the run's page is
+  `running` and the draft not `done` or `failed`; the release of a cancelled draft's page clears
+  the attempt. So a run that is stale after a settle, a third-attempt fail or such a release
+  saves nothing and stops at its next callback; a cancel alone lets the running page finish. The
+  callback is one query (these checks and teacher active), then `extendLease`. (decided by the main agent on the engineer's delegation)
 - P4: a page with a side under 32 px cannot be cropped: it ends `failed` `LAYOUT_INVALID`,
   nothing saved, no provider call; the draft goes on. (decided by the main agent on the
   engineer's delegation)
@@ -140,6 +144,21 @@ P: after the code check on main `4ec4f8f2f`; where they differ from O5 or O6, P 
 - P14: teacher deactivated, seen before a page or in the callback: the draft fails
   `TEACHER_INACTIVE` for the unfinished pages, released, nothing of the running page saved.
   (decided by the main agent on the engineer's delegation)
+
+- P15: POST also settles the dead draft of the target lesson, of any import of the teacher, so a
+  dead draft of another import never blocks the lesson; settle runs after body validation.
+  (decided by the main agent on the engineer's delegation)
+
+On the spec critic's questions.
+
+- Q1: may image items of failed blocks show printed answers to students? They stay visible like
+  every other item, because the issue says a student for whom the lesson is open sees the parts
+  as they are saved. The alternative is `teacherOnly`; undo is one argument in the saver.
+  (decided by the main agent on the engineer's delegation)
+- Q2: may a page be drafted again once its part or lesson is deleted? No: it stays drafted,
+  because the issue refuses "a page already drafted into any lesson". Ways out: region mode, or
+  uploading the page again. Undo: release the claim when the part is gone. (decided by the main
+  agent on the engineer's delegation)
 
 ## Research
 
