@@ -194,8 +194,8 @@ stopped). It does not reread earlier phases' diffs.
   the main agent sets `base: main` after a restack. Orchestrators never run `restack`. It works only when the parent did not move after the child branched (stack only on a parent whose code gate is final); a moved parent needs the engineer and `restack` refuses. Any
   other force-push of a change's branch is not allowed: the tool asks the engineer, and an
   orchestrator returns `BLOCKED`.
-- Issues are filed by the main agent and the orchestrators only (`openspec/workflow.md`, "Follow-up issues"); every other role marks a finding `issue` and returns it.
-- `scripts/flow/flake <pr>` handles a CI failure that looks like a flaky backend test: it finds the failed test in the log, comments on the open issue for it or files one in the milestone `01 Run a lesson`, and reruns the failed jobs once. Use it only for a failed step named `Test`, never for a failure the PR could have caused (the PR touches the test, or the same test failed twice on one head); the script refuses these and a second call for the same head.
+- When an issue is filed, and by whom: `openspec/workflow.md`, "Follow-up issues".
+- `scripts/flow/flake <pr>` handles a CI failure that looks like a flaky backend test: it finds the failed test in the log, comments on the open issue for it when there is one, and reruns the failed jobs once. It files no issue: test issues come only from `main-red` and `main-flaky`, in the milestone `15 Red main`. Use it only for a failed step named `Test`, never for a failure the PR could have caused (the PR touches the test, or the same test failed twice on one head); the script refuses these and a second rerun of one head.
 - Show the engineer what `scripts/flow/gate-status` reports and let them decide.
 - Use the scripts in `scripts/flow/` for git steps: `issue-brief` (read the issue),
   `change-start` (branch and new change), `pr-draft` (push and open the draft PR),

@@ -51,15 +51,15 @@ case is noted with its reason for "Proofs" (B4). Decision ids are in `design.md`
 
 ## 4. Far fewer follow-up issues (section 7)
 
-- [ ] 4.1 I7 (and I1): `flake`. Proof: `flake:` (never `issue create`; comment on an open issue;
+- [x] 4.1 I7 (and I1): `flake`. Proof: `flake:` (never `issue create`; comment on an open issue;
       second run of the head refused; no issue still reruns; the comment body is a code block with no
       live `@name` or `#n` and an excerpt from the failing line).
-- [ ] 4.2 I2-I6 in `workflow.md` "Follow-up issues", and pointers to it from each place listed under
+- [x] 4.2 I2-I6 in `workflow.md` "Follow-up issues", and pointers to it from each place listed under
       I8 in `design.md`; the rule names `gh issue view <n> --json milestone` and
       `gh issue create --milestone`. Proof: G-follow; grep `json milestone` in `workflow.md`;
       `scripts/setup-agents --check`.
-- [ ] 4.3 The "Not filed" heading in the rule and in the decisions comment of
-      `.github/pull_request_template.md`; this run's own block. Proof: grep `Not filed` in both
+- [x] 4.3 The "Not filed" heading in the rule and in the decisions comment of
+      `.github/pull_request_template.md` (this run's own block: written by the orchestrator). Proof: grep `Not filed` in both
       files. I9 needs no edit; I10 is 4.1 and G-follow.
 
 ## 5. The main agent runs what is waited for (section 3)

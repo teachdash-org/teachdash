@@ -3695,16 +3695,11 @@ case "$1 $2" in
       cat "$FK/view-$3.json"
     fi ;;
   "run rerun") fail_once rerun && exit 1; echo "$3" >>"$FK/reruns" ;;
-  "api repos/{owner}/{repo}/milestones") cat "$FK/milestones.json" ;;
   "issue list") cat "$FK/issues.json" ;;
-  "issue view") if [ -f "$FK/comments-$3" ]; then jq -s '{comments: .}' "$FK/comments-$3"; else echo '{"comments":[]}'; fi ;;
   "issue create")
-    while [ $# -gt 0 ]; do [ "$1" = --body-file ] && cp "$2" "$FK/create-body"; [ "$1" = --title ] && printf '%s' "$2" >"$FK/create-title"; shift; done
-    jq '. + [{"number": 900, "title": "'"$(cat "$FK/create-title")"'"}]' "$FK/issues.json" >"$FK/issues.new" && mv "$FK/issues.new" "$FK/issues.json"
     echo "https://github.com/o/r/issues/900" ;;
   "issue comment")
-    num=$3
-    while [ $# -gt 0 ]; do [ "$1" = --body-file ] && jq -Rs --arg a alice '{author: {login: $a}, body: .}' "$2" >>"$FK/comments-$num"; shift; done ;;
+    while [ $# -gt 0 ]; do [ "$1" = --body-file ] && cp "$2" "$FK/comment-body"; shift; done ;;
   "api repos/{owner}/{repo}/issues/"*) echo false ;;
   *) exit 1 ;;
 esac
@@ -3714,21 +3709,22 @@ fk_head=1111111111111111111111111111111111111111
 fk_other=2222222222222222222222222222222222222222
 fk_log=$'backend\tTest\t2026-01-01T00:00:00Z com.x.LessonServiceTest > startsLesson() FAILED\nbackend\tTest\t2026-01-01T00:00:01Z     java.lang.AssertionError: expected 1 @alice see #99 ``` end\n'
 fk_reset() {
-  rm -f "$fk"/calls "$fk"/reruns "$fk"/fail-* "$fk"/comments-* "$fk"/create-* "$fk"/log-*
-  printf '{"headRefOid":"%s","headRefName":"feat","author":{"login":"alice"}}\n' "$fk_head" >"$fk/pr.json"
+  rm -f "$fk"/calls "$fk"/reruns "$fk"/fail-* "$fk"/comment-body "$fk"/log-*
+  printf '{"headRefOid":"%s","headRefName":"feat"}\n' "$fk_head" >"$fk/pr.json"
   printf '[{"databaseId":50,"status":"completed","conclusion":"failure","headSha":"%s","createdAt":"2026-01-01T00:00:00Z"}]\n' "$fk_head" >"$fk/runs.json"
   printf '{"attempt":1,"jobs":[{"name":"backend","conclusion":"failure","steps":[{"name":"Set up job","conclusion":"success"},{"name":"Test","conclusion":"failure"}]},{"name":"ci-ok","conclusion":"failure","steps":[{"name":"Require every job to succeed","conclusion":"failure"}]}]}\n' >"$fk/view-50.json"
   printf '%s' "$fk_log" >"$fk/log-50.txt"
   printf 'backend/src/main/java/Other.java\n' >"$fk/diff.txt"
-  printf '[{"title":"01 Run a lesson","number":3}]\n' >"$fk/milestones.json"
   printf '[]\n' >"$fk/issues.json"
   : >"$fk/calls"
 }
 fk_run() {
   fk_out=$(FK=$fk PATH="$fk/bin:$PATH" "$here/flake" "$@" 2>&1)
   fk_rc=$?
+  grep '^issue create' "$fk/calls" >>"$fk/creates"
 }
-fk_comment() { jq -nc --arg a "$2" --arg b "$3" '{author: {login: $a}, body: $b}' >>"$fk/comments-$1"; }
+: >"$fk/creates"
+fk_open() { printf '[{"number":77,"title":"Flaky test: %s"}]\n' "$1" >"$fk/issues.json"; }
 fk_writes() { grep -cE '^(issue create|issue comment|run rerun|pr edit)' "$fk/calls" | tr -d ' '; }
 fk_refused() { # label, rc, text
   check "flake refuses $1: exit and no write" "$2 0" "$fk_rc $(fk_writes)"
@@ -3737,47 +3733,41 @@ fk_refused() { # label, rc, text
 
 if [ "$have_jq" = 1 ]; then
   fk_reset
-  printf '[{"number":77,"title":"Flaky test: LessonServiceTest.startsLesson"}]\n' >"$fk/issues.json"
+  fk_open LessonServiceTest.startsLesson
   fk_run 684
-  check "flake finds the test and comments" "0 2 1" "$fk_rc $(grep -c '^issue comment 77 --body-file' "$fk/calls") $(grep -c 'issue list .*--search "LessonServiceTest.startsLesson" in:title' "$fk/calls")"
+  check "flake finds the test and comments" "0 1 1" "$fk_rc $(grep -c '^issue comment 77 --body-file' "$fk/calls") $(grep -c 'issue list .*--search "LessonServiceTest.startsLesson" in:title' "$fk/calls")"
   check "flake reruns failed jobs" "50" "$(cat "$fk/reruns")"
   check "flake prints the issue number and RERUN" $'issue #77\nRERUN' "$fk_out"
-  check "flake posts the rerun marker for the head" 1 "$(grep -c "flake-rerun: head $fk_head" "$fk/comments-77")"
-  check "flake creates no issue when one is found" 0 "$(grep -c '^issue create' "$fk/calls")"
   check "flake never retries a write" 1 "$(grep -c '^run rerun' "$fk/calls")"
+  check "flake: the comment holds CI text as a code block via a body file" "1 1 0 0" "$(grep -c '^```$' "$fk/comment-body" | awk '{ print ($1 == 2) }') $(grep -c 'expected 1 @alice see #99' "$fk/comment-body") $(awk '/^```$/ { f = !f; next } !f && /@alice|#99/ { live = 1 } END { print live + 0 }' "$fk/comment-body") $(grep -c -- '--body ' "$fk/calls")"
+  check "flake: the excerpt of the comment starts at the failing line" 1 "$(sed -n '/^```$/{n;p;q;}' "$fk/comment-body" | grep -c '^com.x.LessonServiceTest > startsLesson() FAILED$')"
 
   fk_reset
   fk_run 684
-  check "flake creates an issue in the milestone" "0 1" "$fk_rc $(grep -c -- '^issue create --title Flaky test: LessonServiceTest.startsLesson --milestone 01 Run a lesson --body-file' "$fk/calls")"
-  check "flake creates an issue: prints it and reruns" $'issue #900\nRERUN 50' "$fk_out $(cat "$fk/reruns")"
-  check "flake title has no # and no mention" "Flaky test: LessonServiceTest.startsLesson" "$(cat "$fk/create-title")"
-  check "flake body holds CI text as a code block via a body file" "1 1 1 0" "$(grep -c '^```$' "$fk/create-body" | awk '{ print ($1 == 2) }') $(grep -c 'expected 1 @alice see #99' "$fk/create-body") $(awk '/^```$/ { f = !f; next } f && /@alice/ { found = 1 } END { print found + 0 }' "$fk/create-body") $(grep -c -- '--body ' "$fk/calls")"
+  check "flake: no open issue still reruns and says so" $'0 no open issue\nRERUN 50 0' "$fk_rc $fk_out $(cat "$fk/reruns") $(grep -c '^issue comment' "$fk/calls")"
 
   # Backend shards: backend (1) passed, backend (2) failed in Test; the failed test comes from the log of the failed job.
   fk_reset
-  printf '{"attempt":1,"jobs":[{"name":"backend (1)","conclusion":"success","steps":[{"name":"Test","conclusion":"success"}]},{"name":"backend (2)","conclusion":"failure","steps":[{"name":"Set up job","conclusion":"success"},{"name":"Test","conclusion":"failure"}]},{"name":"ci-ok","conclusion":"failure","steps":[{"name":"Require every job to succeed","conclusion":"failure"}]}]}\n' >"$fk/view-50.json"
+  fk_open LessonServiceTest.startsLesson
+  printf '{"jobs":[{"name":"backend (1)","conclusion":"success","steps":[{"name":"Test","conclusion":"success"}]},{"name":"backend (2)","conclusion":"failure","steps":[{"name":"Set up job","conclusion":"success"},{"name":"Test","conclusion":"failure"}]},{"name":"ci-ok","conclusion":"failure","steps":[{"name":"Require every job to succeed","conclusion":"failure"}]}]}\n' >"$fk/view-50.json"
   printf 'backend (2)\tTest\t2026-01-01T00:00:00Z com.x.LessonServiceTest > startsLesson() FAILED\n' >"$fk/log-50.txt"
   fk_run 684
-  check "flake shards: backend (2) failed in Test: the test is found, one issue, rerun" "0 1 50" "$fk_rc $(grep -c '^issue create --title Flaky test: LessonServiceTest.startsLesson' "$fk/calls") $(cat "$fk/reruns")"
+  check "flake shards: backend (2) failed in Test: the test is found, commented, rerun" "0 1 50" "$fk_rc $(grep -c '^issue comment 77 ' "$fk/calls") $(cat "$fk/reruns")"
   fk_reset
-  printf '{"attempt":1,"jobs":[{"name":"backend (1)","conclusion":"failure","steps":[{"name":"Test","conclusion":"failure"}]},{"name":"backend (2)","conclusion":"failure","steps":[{"name":"Test","conclusion":"failure"}]},{"name":"ci-ok","conclusion":"failure","steps":[]}]}\n' >"$fk/view-50.json"
+  printf '{"jobs":[{"name":"backend (1)","conclusion":"failure","steps":[{"name":"Test","conclusion":"failure"}]},{"name":"backend (2)","conclusion":"failure","steps":[{"name":"Test","conclusion":"failure"}]},{"name":"ci-ok","conclusion":"failure","steps":[]}]}\n' >"$fk/view-50.json"
   printf 'backend (1)\tTest\t2026-01-01T00:00:00Z com.x.LessonServiceTest > startsLesson() FAILED\nbackend (2)\tTest\t2026-01-01T00:00:01Z com.y.OtherTest > works() FAILED\n' >"$fk/log-50.txt"
   fk_run 684
   fk_refused "two shards with different failed tests" 1 "several tests failed"
 
   # FR3: the real line of CI run 49487214795 (the @DisplayName starts with `[`), between two non-test log lines.
   fk_reset
+  fk_name='NumericAnswerTest.item-numeric R3-S3 A string that is not a plain decimal number is refused at the element without echo'
+  fk_open "$fk_name"
   printf 'backend\tTest\t2026-12-15T07:22:57.6343885Z NumericAnswerTest > [item-numeric/R3-S3] A string that is not a plain decimal number is refused at the element without echo FAILED\nbackend\tTest\t2026-12-15T07:26:29.2268151Z > Task :test FAILED\nbackend\tTest\t2026-12-15T07:26:29.2288733Z BUILD FAILED in 4m 53s\n' >"$fk/log-50.txt"
   fk_run 684
-  check "flake FR3: finds the test with a display name that starts with [: exit and one issue created" "0 1" "$fk_rc $(grep -c '^issue create' "$fk/calls")"
-  check "flake FR3: the title is the reduced name, no [ ] or /" "Flaky test: NumericAnswerTest.item-numeric R3-S3 A string that is not a plain decimal number is refused at the element without echo" "$(cat "$fk/create-title")"
-  check "flake FR3: the search uses the same reduced name and the rerun is called" "2 50" "$(grep -c '^issue list --state open --search "NumericAnswerTest.item-numeric R3-S3 ' "$fk/calls") $(cat "$fk/reruns")"
-  check "flake FR3: the excerpt starts at the failing line" 1 "$(grep -c 'NumericAnswerTest > \[item-numeric/R3-S3\]' "$fk/create-body")"
-
-  fk_reset
-  printf '[{"title":"02 Other","number":4}]\n' >"$fk/milestones.json"
-  fk_run 684
-  fk_refused "a missing milestone" 1 "milestone '01 Run a lesson' not found"
+  check "flake FR3: finds the test with a display name that starts with [: exit and one comment" "0 1" "$fk_rc $(grep -c '^issue comment 77 ' "$fk/calls")"
+  check "flake FR3: the search uses the reduced name, no [ ] or /, and the rerun is called" "1 50" "$(grep -c "^issue list --state open --search \"$fk_name\" in:title" "$fk/calls") $(cat "$fk/reruns")"
+  check "flake FR3: the excerpt starts at the failing line" 1 "$(grep -c 'NumericAnswerTest > \[item-numeric/R3-S3\]' "$fk/comment-body")"
 
   fk_reset
   printf '[]\n' >"$fk/runs.json"
@@ -3804,9 +3794,17 @@ if [ "$have_jq" = 1 ]; then
   fk_run 684
   fk_refused "a Test failure next to an infrastructure failure" 1 "not a test step"
   fk_reset
-  printf '{"attempt":2,"jobs":[{"name":"backend","conclusion":"failure","steps":[{"name":"Test","conclusion":"failure"}]}]}\n' >"$fk/view-50.json"
+  printf '[{"databaseId":50,"status":"completed","conclusion":"failure","headSha":"%s","createdAt":"2026-01-01T00:00:00Z","attempt":2}]\n' "$fk_head" >"$fk/runs.json"
   fk_run 684
   fk_refused "a run already rerun (attempt 2)" 1 "already rerun"
+  fk_reset
+  printf '[{"databaseId":50,"status":"completed","conclusion":"failure","headSha":"%s","createdAt":"2026-01-02T00:00:00Z","attempt":1},{"databaseId":40,"status":"completed","conclusion":"success","headSha":"%s","createdAt":"2026-01-01T00:00:00Z","attempt":2}]\n' "$fk_head" "$fk_head" >"$fk/runs.json"
+  fk_run 684
+  fk_refused "flake: a second run of the head after a rerun of an earlier one" 1 "run 40 of head 1111111 is already rerun: one rerun per head"
+  fk_reset
+  printf '[{"databaseId":50,"status":"completed","conclusion":"failure","headSha":"%s","createdAt":"2026-01-02T00:00:00Z","attempt":1},{"databaseId":40,"status":"completed","conclusion":"success","headSha":"%s","createdAt":"2026-01-01T00:00:00Z","attempt":2}]\n' "$fk_head" "$fk_other" >"$fk/runs.json"
+  fk_run 684
+  check "flake: a rerun of another head does not block" "0 1" "$fk_rc $(grep -c '^run rerun' "$fk/calls")"
   fk_reset
   rm -f "$fk/log-50.txt"
   fk_run 684
@@ -3834,23 +3832,15 @@ if [ "$have_jq" = 1 ]; then
   fk_run 684
   fk_refused "a log without a failed test" 1 "no failed test found"
 
-  fk_reset
-  printf '[{"number":77,"title":"Flaky test: LessonServiceTest.startsLesson"}]\n' >"$fk/issues.json"
-  fk_run 684
-  : >"$fk/calls"
-  fk_run 684
-  check "flake refuses a second call for the same head (marker)" "1 0" "$fk_rc $(fk_writes)"
-  check "flake second call says already rerun" 1 "$(printf '%s\n' "$fk_out" | grep -c 'already rerun for head')"
-
   # FR12: the issue is found by the exact title, not by a substring.
   fk_reset
   printf '[{"number":78,"title":"Flaky test: LessonServiceTest.startsLessonDraft"}]\n' >"$fk/issues.json"
   fk_run 684
-  check "flake FR12: a longer test name is not the issue of the test: a new issue is created, no comment on #78" "0 1 0" "$fk_rc $(grep -c '^issue create' "$fk/calls") $(grep -c '^issue comment 78' "$fk/calls")"
+  check "flake FR12: a longer test name is not the issue of the test: no comment on #78" "0 0 1" "$fk_rc $(grep -c '^issue comment' "$fk/calls") $(printf '%s\n' "$fk_out" | grep -c '^no open issue$')"
   fk_reset
   printf '[{"number":78,"title":"Flaky test: LessonServiceTest.startsLessonDraft"},{"number":79,"title":"Flaky test: LessonServiceTest.startsLesson"}]\n' >"$fk/issues.json"
   fk_run 684
-  check "flake FR12: the exact title is found among longer ones" "0 2 0" "$fk_rc $(grep -c '^issue comment 79' "$fk/calls") $(grep -c '^issue create' "$fk/calls")"
+  check "flake FR12: the exact title is found among longer ones" "0 1" "$fk_rc $(grep -c '^issue comment 79' "$fk/calls")"
   # FR13: a nested class is compared with the file of the outer class.
   fk_reset
   # shellcheck disable=SC2016 # the $ is part of the class name
@@ -3865,24 +3855,11 @@ if [ "$have_jq" = 1 ]; then
   printf '%s' "$fk_log" >"$fk/log-30.txt"
   fk_run 684
   fk_refused "a test that failed in an older run of the head with a newer run failing elsewhere" 1 "also failed in the earlier run 30"
-  # H12: the rerun marker counts only from the PR author and at the start of the comment.
   fk_reset
-  printf '[{"number":77,"title":"Flaky test: LessonServiceTest.startsLesson"}]\n' >"$fk/issues.json"
-  fk_comment 77 mallory "flake-rerun: head $fk_head"
-  fk_run 684
-  check "flake H12: a marker by another user does not block the rerun" "0 1" "$fk_rc $(grep -c '^run rerun' "$fk/calls")"
-  fk_reset
-  printf '[{"number":77,"title":"Flaky test: LessonServiceTest.startsLesson"}]\n' >"$fk/issues.json"
-  fk_comment 77 alice "quoted: flake-rerun: head $fk_head"
-  fk_run 684
-  check "flake H12: a marker quoted inside a comment does not block the rerun" "0 1" "$fk_rc $(grep -c '^run rerun' "$fk/calls")"
-  fk_reset
+  fk_open LessonServiceTest.startsLesson
   echo 1 >"$fk/fail-rerun"
   fk_run 684
-  check "flake rerun failure keeps the issue and exits 1" "1 1 1" "$fk_rc $(grep -c '^issue create' "$fk/calls") $(grep -c '^run rerun' "$fk/calls")"
-  : >"$fk/calls"
-  fk_run 684
-  check "rerun failure then re-run finds the issue, no duplicate" "0 0 2 1" "$fk_rc $(grep -c '^issue create' "$fk/calls") $(grep -c '^issue comment 900 --body-file' "$fk/calls") $(grep -c '^run rerun' "$fk/calls")"
+  check "flake: a failed rerun exits 1 and prints no RERUN" "1 0 1" "$fk_rc $(printf '%s\n' "$fk_out" | grep -cx RERUN) $(printf '%s\n' "$fk_out" | grep -c 'could not rerun run 50 (issue #77)')"
 
   fk_reset
   echo 2 >"$fk/fail-prview"
@@ -3896,6 +3873,7 @@ if [ "$have_jq" = 1 ]; then
   check "flake without an argument is a usage error" 2 "$fk_rc"
   fk_run x
   check "flake with a non-number is a usage error" 2 "$fk_rc"
+  check "flake: no case above created an issue" "" "$(cat "$fk/creates")"
 fi
 
 # spec-dropped: (C6) the sentences of a MODIFIED requirement that the new block lacks.
