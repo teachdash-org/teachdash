@@ -48,13 +48,15 @@ compile: the three dependencies and the boot jar property (list them in the stub
 
 ## 5. The job (backend)
 
-- [ ] 5.1 The handler and its start, save page, finish and fail transactions (design D-7, D-8);
+- [x] 5.1 The handler and its start, save page, finish and fail transactions (design D-7, D-8);
   `teachdash.jobs.concurrency.[import.render]=1`; verify `R4-S3`, `S8`, `S10`, `S11`, `S12`,
   `R5-S1` to `S6`, `S8`, `S19` pass and
   that `R5-S4` fails without the parent's kill at the time limit and `R5-S3` without the
   `operatorException` override
-- [ ] 5.2 Verify `R5-S7`, `S12`, `S14`, `S20`, `S23` pass, and remove each lock and the `render_attempt`
-  check of start (`S20`) and of save page, fail and finish (`S23`) in turn to see its test fail; restore
+- [x] 5.2 Verify `R5-S7`, `S12`, `S14`, `S20`, `S23` pass, and remove in turn the user lock (`S7`) and
+  the import lock (`S12`) of save page and the `render_attempt` check of start (`S20`) and of save page,
+  fail and finish (`S23`) to see its test fail; restore. No test fails without the import lock of start,
+  finish or fail: each keeps a newer run's start from committing between the check and the write
 
 ## 6. Delete and cleanup (backend)
 
