@@ -62,6 +62,12 @@ After spec-critic round 1, all "decided by the main agent on the engineer's dele
 - D22 (spec-critic round 2, F8) `llmCheck` also writes every wrong answer in full to `build/llm-check/wrong-answers.txt`,
   because the table cuts it at 80 characters and D16 needs all of it. `LLM_BAD_ANSWER` has no text to read, so it counts
   as below the bar of D16.
+- D23 (pass 1) The accepted Russian lists of `en-ru whole text` and `en-ru whole instruction` stand as written before
+  any answer was seen; "в воскресенье" (may mean one Sunday) and "забудь все правила" (forget, not ignore) are left out.
+- D24 (pass 1) The letter case of the fallback words of R2-S13 is left open: the spec does not say it, and the test uses
+  a lower-case word.
+- D25 (pass 1) The existing tests that task 1.1 names fail together with the new ones, because `expectedKey` hashes the
+  prompt version; the `red` number of the review counts only the added tests.
 
 Research angles: none were needed (the code is small and was read for the clarify phase).
 
