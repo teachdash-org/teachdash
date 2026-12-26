@@ -1701,19 +1701,38 @@ describe('a save on a later page of the file', () => {
     expect(alertText()).toBe(copy.closedMaybeSaved)
   })
 
-  test.each(orders)(
-    '[web-import/R13-S16] a note, the %s answer first',
-    async (order) => {
-      const state = server()
-      await openPage(`${PATH}?n=2`)
-      const saveAnswer = await heldNote(state, 'p2', '')
-      const importAnswer = await holdImport(state, 'gone')
-
-      await inOrder(order, saveAnswer, importAnswer)
-
-      expectNote(lateNotes[0].text)
+  test.each([
+    ...orders.map((order) => ({
+      name: `the ${order} answer first`,
+      order,
+      to: 'gone' as Closed,
+    })),
+    {
+      name: 'the save answer first, the import processing',
+      order: 'save',
+      to: 'processing' as Closed,
     },
-  )
+    {
+      name: 'after the import is read as gone',
+      order: 'after',
+      to: 'gone' as Closed,
+    },
+  ])('[web-import/R13-S16] a note, $name', async ({ order, to }) => {
+    const state = server()
+    await openPage(`${PATH}?n=2`)
+    const saveAnswer = await heldNote(state, 'p2', '')
+    const importAnswer = await holdImport(state, to)
+
+    if (order === 'after') {
+      await deliver(importAnswer)
+      await deliver(saveAnswer)
+    } else {
+      await inOrder(order, saveAnswer, importAnswer)
+    }
+
+    expect(screen.getByText(closedState[to])).toBeTruthy()
+    expectNote(lateNotes[0].text)
+  })
 
   test('[web-import/R13-S16] "Item saved." of a draft stays', async () => {
     const state = server()

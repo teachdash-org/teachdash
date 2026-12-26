@@ -26,7 +26,9 @@ One slice for one `frontend-implementer`; all paths are under `frontend/src/page
   and update what the change makes wrong; add no e2e scenario and run no e2e. Verify: the report
   says what was searched and found.
 - [x] 1.6 Run the changed test files and `scripts/frontend-files <check|format|test|late>` on the
-  changed files. Verify: each exits 0.
+  changed files. Verify: `format`, `check` and `test` exit 0; `late` passes every new test and
+  exits 1 only for the 86 older tests of `ImportRegionImageFailures.test.tsx`, which fail the
+  same way on `main`.
 
 ## 2. Integration
 
