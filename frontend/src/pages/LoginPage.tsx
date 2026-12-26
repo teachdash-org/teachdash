@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useLocation, useNavigate } from 'react-router'
+import { useLocation, useNavigate, useNavigationType } from 'react-router'
 import { ApiError, errorMessage } from '../api/client'
 import { useReachability } from '../api/useReachability'
 import { useAuth } from '../auth/AuthProvider'
@@ -29,7 +29,12 @@ function belongsTo(path: string, cabinet: string): boolean {
   )
 }
 
-export function LoginPage() {
+export function LoginPage({
+  focusOnArrival = false,
+}: {
+  // The app has navigated since it loaded, so an entry here can be an arrival.
+  focusOnArrival?: boolean
+}) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { state, login, clearLoggedOut } = useAuth()
@@ -55,6 +60,15 @@ export function LoginPage() {
     titleRef.current?.focus()
     clearLoggedOut()
   }, [loggedOut, clearLoggedOut])
+
+  // An in-app arrival focuses the heading; a redirect or a session end replaces the entry.
+  const navigationType = useNavigationType()
+  const [arrived] = useState(
+    () => focusOnArrival && navigationType !== 'REPLACE',
+  )
+  useEffect(() => {
+    if (arrived) titleRef.current?.focus()
+  }, [arrived])
 
   // Whether a "Sign in" link of the join page made this history entry (web-auth R15).
   // Any other login page drops the stored return (R16).

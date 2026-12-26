@@ -672,7 +672,7 @@ test('[web-client/R36-S10] Log out from the menu ends the session and focuses th
       ).toBeNull()
       expect(screen.queryByRole('menu', { hidden: true })).toBeNull()
 
-      // and returning to /login later does not focus it again
+      // and a later return to /login in the app follows web-auth R17
       ;(document.activeElement as HTMLElement).blur()
       act(() => void navigateTo('/set-password'))
       await waitFor(() =>
@@ -681,9 +681,53 @@ test('[web-client/R36-S10] Log out from the menu ends the session and focuses th
         ).toBeNull(),
       )
       act(() => void navigateTo('/login'))
-      expect(await heading(en.login.title)).not.toBe(document.activeElement)
+      const later = await heading(en.login.title)
+      await waitForFocus(later)
+
+      // and the Log out focus is not repeated on a login page shown by a redirect
+      later.blur()
+      act(() => void navigateTo('/student'))
+      const redirected = await heading(en.login.title)
+      expect(redirected).not.toBe(later)
+      expect(document.activeElement).toBe(document.body)
+
+      // nor on a login page shown by a session end
+      backend('STUDENT', {
+        'auth/login': () => userResponse('STUDENT'),
+        'student/courses': () => problem(401, 'UNAUTHENTICATED'),
+      })
+      fireEvent.change(screen.getByLabelText(en.login.email), {
+        target: { value: 'a@example.com' },
+      })
+      fireEvent.change(screen.getByLabelText(en.login.password), {
+        target: { value: 'student-pass-1' },
+      })
+      fireEvent.click(screen.getByRole('button', { name: en.login.submit }))
+      await screen.findByText(en.login.sessionEnded)
+      expect(document.activeElement).toBe(document.body)
       view.unmount()
     }
+  }
+
+  // the exception: a Log out that ends while the person is on /join
+  for (const wide of [true, false]) {
+    // given
+    const held = pending()
+    backend('STUDENT', { 'auth/logout': () => held.promise })
+    const view = open('/student', wide)
+    fireEvent.click(await openMenuItem(en.header.logout))
+    act(() => void navigateTo('/join'))
+    await heading(en.join.title)
+    await act(async () => {
+      held.finish(new Response(null, { status: 200 }))
+    })
+
+    // when Back onto the cabinet entry, which redirects
+    fireEvent.click(screen.getByRole('button', { name: 'test-back' }))
+
+    // then
+    await waitForFocus(await heading(en.login.title))
+    view.unmount()
   }
 })
 
