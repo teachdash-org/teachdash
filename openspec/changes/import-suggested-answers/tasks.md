@@ -79,12 +79,12 @@ of pass 1, and for a test that is green in pass 1 the break named here, made in 
 
 ## 3. Backend (one slice)
 
-- [ ] 3.1 `Item`, `ItemResponse`, every column list of `ItemRepository`, `updatePayload`, `copyForLesson`,
+- [x] 3.1 `Item`, `ItemResponse`, every column list of `ItemRepository`, `updatePayload`, `copyForLesson`,
   `insertAtEnd` (design "Writes of an item"). Verify: R15-S5, S7, S10-S12, R16-S3 and task 1.10 are green.
-- [ ] 3.2 `ItemService.createDrafted` and its use in `PageSaver.save`. Verify: R15-S1 to S4 are green.
-- [ ] 3.3 Replace the stub with `ItemController` and `ItemService.clearAnswersSuggested`; remove the `STUB`
+- [x] 3.2 `ItemService.createDrafted` and its use in `PageSaver.save`. Verify: R15-S1 to S4 are green.
+- [x] 3.3 Replace the stub with `ItemController` and `ItemService.clearAnswersSuggested`; remove the `STUB`
   comment. Verify: R16-S1 to S15 are green.
-- [ ] 3.4 Make each break of section 1 that pass 1 could not show, see the failure, restore, and record it in
+- [x] 3.4 Make each break of section 1 that pass 1 could not show, see the failure, restore, and record it in
   the report. Verify: the tests written or changed are green afterwards.
 
 ## 4. Verification
