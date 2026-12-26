@@ -15,6 +15,7 @@
   font-weight: var(--weight-strong);
   line-height: var(--line-height-large);
   overflow-wrap: anywhere;
+  text-wrap: pretty;
 }
 
 .progress {
