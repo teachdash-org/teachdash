@@ -21,10 +21,10 @@ Frontend only, one pass. Each new Vitest test is proven able to fail; the report
 
 ## 4. E2E spec, shots and checks (frontend/)
 
-- [ ] 4.1 [web-import/R11-S11] in `e2e/importRegion.spec.ts`, following the rules of `design.md` "Tests" (`tap` on touch projects, wait for the visible state before measuring, no sleep, no font-dependent sizes, no focus assumption for Safari); verified by `scripts/frontend-files` on the file
-- [ ] 4.2 Shots of every entry of the shot list, as `.agents/zshots.md` says, drawn pages and invented texts only; verified by reading each image
+- [x] 4.1 [web-import/R11-S11] in `e2e/importRegion.spec.ts`, following the rules of `design.md` "Tests" (`tap` on touch projects, wait for the visible state before measuring, no sleep, no font-dependent sizes, no focus assumption for Safari); verified by `scripts/frontend-files` on the file
+- [x] 4.2 Shots of every entry of the shot list, as `.agents/zshots.md` says, drawn pages and invented texts only; verified by reading each image
 - [ ] 4.3 `scripts/full-build` is green, with the scenario coverage check (once, before the code gate)
-- [ ] 4.4 Read the new e2e test once more against the rules of 4.1 before the code gate; record the result in the report
+- [x] 4.4 Read the new e2e test once more against the rules of 4.1 before the code gate; record the result in the report
 - [ ] 4.5 PR blocks: "Live check" with the live-check items of `design.md`; "Decisions to check" with Clarifications 11, 12, 13, 26 and 40 first; verified in the PR description
 
 ## Workflow follow-up
