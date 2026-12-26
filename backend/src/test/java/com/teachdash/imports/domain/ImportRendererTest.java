@@ -38,6 +38,7 @@ import org.junit.jupiter.api.io.TempDir;
 import com.teachdash.imports.domain.render.ChildProcessPdfRenderer;
 import com.teachdash.imports.domain.render.RenderLimits;
 import com.teachdash.imports.domain.render.RenderRefusedException;
+import com.teachdash.imports.support.JpegSegments;
 import com.teachdash.imports.support.PdfFixtures;
 import com.teachdash.imports.support.Pixels;
 import com.teachdash.imports.support.RecordingRenderListener;
@@ -154,6 +155,69 @@ class ImportRendererTest {
 		assertTrue(Pixels.share(rendered.pages().get(0).image(), Pixels.WHITE) > 0.999, "page 1 is not white");
 		// and the text of page 2, which follows the stray restore, is drawn
 		assertTrue(Pixels.share(rendered.pages().get(1).image(), Pixels.DARK) > 0.002, "page 2 is blank");
+	}
+
+	@Test
+	@DisplayName("[content-import/R5-S1] A page tree that holds more pages than it reports is unreadable")
+	void aPageTreeWithMorePagesThanReportedIsRefused() throws IOException {
+		// given three pages under a root that reports one
+		Path runDir = Files.createTempDirectory(temp, "run");
+		Path source = Files.write(runDir.resolve("source.pdf"), PdfFixtures.countBelowThePages());
+		RecordingRenderListener rendered = new RecordingRenderListener();
+
+		// when it is rendered
+		RenderRefusedException refused = assertThrows(RenderRefusedException.class,
+				() -> renderer.render(source, runDir, TestRenderLimits.defaults(), rendered));
+
+		// then the file is refused before any page, so that none is lost
+		assertEquals("PDF_UNREADABLE", refused.code());
+		assertEquals(List.of(), sizes(rendered));
+	}
+
+	@Test
+	@DisplayName("[content-import/R5-S2] Pages past the limit that the tree does not report fail by the limit")
+	void unreportedPagesPastTheLimitFailByTheLimit() throws IOException {
+		// given a limit of two pages and three pages under a root that reports one
+		Path runDir = Files.createTempDirectory(temp, "run");
+		Path source = Files.write(runDir.resolve("source.pdf"), PdfFixtures.countBelowThePages());
+		RecordingRenderListener rendered = new RecordingRenderListener();
+
+		// when it is rendered
+		RenderRefusedException refused = assertThrows(RenderRefusedException.class,
+				() -> renderer.render(source, runDir, TestRenderLimits.pages(2), rendered));
+
+		// then it is refused for its number of pages, before any page
+		assertEquals("PDF_TOO_MANY_PAGES", refused.code());
+		assertEquals(List.of(), sizes(rendered));
+	}
+
+	@Test
+	@DisplayName("[content-import/R5-S2] A nested page tree with a cycle and exactly the page limit is rendered")
+	void aNestedCyclicPageTreeAtTheLimitIsRendered() throws IOException {
+		// given a limit of three pages and three pages in two levels, one without a type, and a cycle to the root
+		byte[] pdf = PdfFixtures.nestedCyclicPageTree();
+
+		// when it is rendered
+		RecordingRenderListener rendered = render(renderer, pdf, TestRenderLimits.pages(3));
+
+		// then all three pages are there
+		assertEquals(List.of("1: 208x208", "2: 208x208", "3: 208x208"), sizes(rendered));
+	}
+
+	@Test
+	@DisplayName("[content-import/R4-S3] The page images are JPEG files of quality 85")
+	void pageImagesAreJpegOfQuality85() throws IOException {
+		// given a page with text and colour
+		byte[] pdf = PdfFixtures.bilingual();
+
+		// when it is rendered
+		RecordingRenderListener rendered = render(renderer, pdf, TestRenderLimits.defaults());
+
+		// then each page has the quantisation tables the JDK writes at quality 85
+		var expected = JpegSegments.quantisationTables(JpegSegments.jdkJpegOfQuality(85));
+		assertEquals(List.of(expected, expected), rendered.pages().stream()
+				.map(page -> JpegSegments.quantisationTables(page.bytes()))
+				.toList());
 	}
 
 	@Test

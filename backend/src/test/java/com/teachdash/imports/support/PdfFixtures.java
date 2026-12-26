@@ -338,6 +338,46 @@ public final class PdfFixtures {
 		});
 	}
 
+	// hand written page trees, whose counts and kids PDFBox's writer would not let a test choose
+
+	/** Three blank pages of 100 by 100 pt under a root that reports only one. */
+	public static byte[] countBelowThePages() {
+		String page = "<</Type/Page/Parent 2 0 R/MediaBox[0 0 100 100]>>";
+		return handWritten("<</Type/Pages/Kids[3 0 R 4 0 R 5 0 R]/Count 1>>", page, page, page);
+	}
+
+	/**
+	 * Three blank pages of 100 by 100 pt, reported as three: one under the root, two in a branch below it, of which
+	 * the last has no {@code /Type}. The branch also names the root again, after its pages.
+	 */
+	public static byte[] nestedCyclicPageTree() {
+		return handWritten("<</Type/Pages/Kids[3 0 R 4 0 R]/Count 3>>",
+				"<</Type/Page/Parent 2 0 R/MediaBox[0 0 100 100]>>",
+				"<</Type/Pages/Parent 2 0 R/Kids[5 0 R 6 0 R 2 0 R]/Count 2>>",
+				"<</Type/Page/Parent 4 0 R/MediaBox[0 0 100 100]>>",
+				"<</Parent 4 0 R/MediaBox[0 0 100 100]>>");
+	}
+
+	/** A file of a catalog, object 1, and the given objects from number 2 on, the first of them the page tree root. */
+	private static byte[] handWritten(String... fromPageTreeRoot) {
+		List<String> objects = new ArrayList<>();
+		objects.add("<</Type/Catalog/Pages 2 0 R>>");
+		objects.addAll(List.of(fromPageTreeRoot));
+		StringBuilder pdf = new StringBuilder("%PDF-1.6\n");
+		List<Integer> offsets = new ArrayList<>();
+		for (int i = 0; i < objects.size(); i++) {
+			offsets.add(pdf.length());
+			pdf.append(i + 1).append(" 0 obj\n").append(objects.get(i)).append("\nendobj\n");
+		}
+		int xref = pdf.length();
+		int size = objects.size() + 1;
+		pdf.append("xref\n0 ").append(size).append("\n0000000000 65535 f \n");
+		offsets.forEach(offset -> pdf.append("%010d 00000 n \n".formatted(offset)));
+		pdf.append("trailer\n<</Size ").append(size).append("/Root 1 0 R>>\nstartxref\n")
+				.append(xref).append("\n%%EOF\n");
+		return ascii(pdf.toString());
+	}
+
 	// bytes for the upload checks; nothing parses them
 
 	/** The same file made longer with spaces after its end, to exactly the size. */
