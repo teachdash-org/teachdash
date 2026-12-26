@@ -460,7 +460,8 @@ class AnswerUnitSubmitTest extends AnswerUnitApiTest {
 
 	/**
 	 * A payload as stored and as saved again, differing only in how one default is written. {@code field} points at
-	 * it, and {@code written} is its JSON after the save, null when the save leaves it out.
+	 * it, and {@code written} is its JSON after the save, null when the save leaves it out. {@code storedNull} says
+	 * that the stored payload holds it as {@code null}.
 	 */
 	private record DefaultCase(
 			String name,
@@ -471,7 +472,8 @@ class AnswerUnitSubmitTest extends AnswerUnitApiTest {
 			String written,
 			String answer,
 			String sent,
-			String merged) {
+			String merged,
+			boolean storedNull) {
 	}
 
 	/** Each case has its own uploaded pictures, so it is built once for every item. */
@@ -493,23 +495,27 @@ class AnswerUnitSubmitTest extends AnswerUnitApiTest {
 		Map<String, Object> gapsFalse = with(gaps, "ignorePunctuation", false);
 		return List.of(
 				new DefaultCase("unchecked", "test", multipleFalse, with(multipleFalse, "unchecked", false),
-						"/unchecked", "false", "[[0], [1]]", "[[1], [0]]", "[[0], [0]]"),
+						"/unchecked", "false", "[[0], [1]]", "[[1], [0]]", "[[0], [0]]", false),
 				new DefaultCase("multiple", "test", with(noMultiple, "unchecked", false),
 						with(multipleFalse, "unchecked", false), "/questions/0/multiple", "false", "[[0], [1]]",
-						"[[1], [0]]", "[[0], [0]]"),
+						"[[1], [0]]", "[[0], [0]]", false),
 				new DefaultCase("allowNotStated", "true-false", TrueFalsePayloads.payload(one, two),
 						TrueFalsePayloads.payloadWith(false, one, two), "/allowNotStated", "false",
-						"[\"true\", \"false\"]", "[\"false\", \"true\"]", "[\"true\", \"true\"]"),
+						"[\"true\", \"false\"]", "[\"false\", \"true\"]", "[\"true\", \"true\"]", false),
 				new DefaultCase("extraWords", "gap-fill-word-box", WordBoxPayloads.payload(words),
 						WordBoxPayloads.payloadWith(words), "/extraWords", "[]", "[\"cat\", \"cat\"]",
-						"[\"dog\", \"dog\"]", "[\"cat\", \"dog\"]"),
+						"[\"dog\", \"dog\"]", "[\"cat\", \"dog\"]", false),
 				new DefaultCase("extraLabels", "label-pictures", LabelPicturesPayloads.payload("pick", pictures),
 						LabelPicturesPayloads.payload("pick", pictures, List.of()), "/extraLabels", "[]",
-						"[\"a\", \"a\"]", "[\"b\", \"b\"]", "[\"a\", \"b\"]"),
+						"[\"a\", \"a\"]", "[\"b\", \"b\"]", "[\"a\", \"b\"]", false),
 				new DefaultCase("ignorePunctuation", "gap-fill", gaps, gapsFalse, "/ignorePunctuation", "false",
-						"[\"cat\", \"cow\"]", "[\"cot\", \"dog\"]", "[\"cat\", \"dog\"]"),
+						"[\"cat\", \"cow\"]", "[\"cot\", \"dog\"]", "[\"cat\", \"dog\"]", false),
 				new DefaultCase("ignorePunctuation false left out", "gap-fill", gapsFalse, gaps, "/ignorePunctuation",
-						null, "[\"cat\", \"cow\"]", "[\"cot\", \"dog\"]", "[\"cat\", \"dog\"]"));
+						null, "[\"cat\", \"cow\"]", "[\"cot\", \"dog\"]", "[\"cat\", \"dog\"]", false),
+				new DefaultCase("ignorePunctuation null left out", "gap-fill", with(gaps, "ignorePunctuation", null),
+						gaps,
+						"/ignorePunctuation", null, "[\"cat\", \"cow\"]", "[\"cot\", \"dog\"]", "[\"cat\", \"dog\"]",
+						true));
 	}
 
 	private void assertDefaultKept(
@@ -519,6 +525,10 @@ class AnswerUnitSubmitTest extends AnswerUnitApiTest {
 			UUID item,
 			DefaultCase fieldCase,
 			boolean unitState) {
+		if (fieldCase.storedNull()) {
+			JsonNode before = storedPayload(item).at(fieldCase.field());
+			assertEquals(true, before.isNull(), "the stored payload holds no null: " + before);
+		}
 		teacher.patch(itemUrl(open.course(), open.lesson(), open.part(), item),
 				editBody(1, "Saved", fieldCase.saved())).then().statusCode(200);
 		JsonNode written = storedPayload(item).at(fieldCase.field());
