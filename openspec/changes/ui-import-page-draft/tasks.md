@@ -27,10 +27,10 @@ Existing tests keep their assertions, except that [web-import/R3-S13] gets "Add 
 
 ## 5. E2E spec, shots and checks (frontend/)
 
-- [ ] 5.1 New `e2e/importDraft.spec.ts`, import and draft requests mocked, courses and lessons real: [web-import/R9-S10] (also the thumbnail marks on one line and unclipped at 360). `tap` on touch projects, wait for the visible state before measuring, no fixed sleep, no font-dependent sizes (compare boxes with the window), no assumption that Safari focuses a pressed button; verified by `scripts/frontend-files` on the file
-- [ ] 5.2 Stub the drafts read in `e2e/importRegion.spec.ts` (`mockImport`) and `e2e/imports.spec.ts` ([web-import/R3-S14], import `i1`; `i2` is failed and reads none; the upload tests use the real backend and need none). `frontend/screenshots/` holds images only, no helper; verified by `scripts/frontend-files` on the two files
-- [ ] 5.3 Shots of every entry of the shot list, as `.agents/zshots.md` says, the `before` shot from the branch before the first production change (take it before group 1); verified by reading each image
-- [ ] 5.4 Read the new and changed e2e specs once more against the rules of 5.1; record the result in the report
+- [x] 5.1 New `e2e/importDraft.spec.ts`, import and draft requests mocked, courses and lessons real: [web-import/R9-S10] (also the thumbnail marks on one line and unclipped at 360). `tap` on touch projects, wait for the visible state before measuring, no fixed sleep, no font-dependent sizes (compare boxes with the window), no assumption that Safari focuses a pressed button; verified by `scripts/frontend-files` on the file
+- [x] 5.2 Stub the drafts read in `e2e/importRegion.spec.ts` (`mockImport`) and `e2e/imports.spec.ts` ([web-import/R3-S14], import `i1`; `i2` is failed and reads none; the upload tests use the real backend and need none). `frontend/screenshots/` holds images only, no helper; verified by `scripts/frontend-files` on the two files
+- [x] 5.3 Shots of every entry of the shot list, as `.agents/zshots.md` says, the `before` shot from the branch before the first production change (take it before group 1); verified by reading each image
+- [x] 5.4 Read the new and changed e2e specs once more against the rules of 5.1; record the result in the report
 - [ ] 5.5 `scripts/full-build` is green, with the scenario coverage check (once, before the code gate)
 - [ ] 5.6 PR blocks: "Live check" with the live-check items of `design.md`; "Decisions to check" with the "Engineer must look" list of `proposal.md`; verified in the PR description
 

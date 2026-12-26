@@ -229,7 +229,7 @@ export function ImportPagesDialog({
                     </TextLink>
                   </Text>
                 </div>
-                <ButtonRow>
+                <ButtonRow spacedAfter>
                   <Button
                     ref={checkRef}
                     variant="secondary"
