@@ -22,6 +22,7 @@ import en from '../i18n/en.json'
 import { FakeEventSource } from '../test-eventsource'
 import { waitForFocus } from '../test-focus'
 import { setWide } from '../test-viewport'
+import lessonItemStyles from '../ui/LessonItem.module.css'
 import liveHeadStyles from '../ui/LiveHead.module.css'
 import liveStatusStyles from '../ui/LiveStatus.module.css'
 
@@ -354,7 +355,7 @@ test('[web-live-lesson/R2-S2] Before the first state there are names and no mark
     ['Борис Ёлкин', ''],
   ])
   expect(connectedLine()).toBeUndefined()
-  expect(statuses()).toEqual(['', ''])
+  expect(statuses()).toEqual(['', '', ''])
   expect(screen.queryByRole('alert')).toBeNull()
 
   // The count and the marks have their room already, with no text in it.
@@ -383,12 +384,12 @@ test('[web-live-lesson/R2-S3] A presence change updates the mark and the count o
   change({ studentId: 'a', connected: true })
   expect(connectedLine()).toBe('Connected: 1 of 2')
   expect(rows()[0]).toEqual(['Анна Петрова', 'Connected'])
-  expect(statuses()).toEqual(['', ''])
+  expect(statuses()).toEqual(['', '', ''])
 
   change({ studentId: 'a', connected: false })
   expect(connectedLine()).toBe('Connected: 0 of 2')
   expect(rows()[0]).toEqual(['Анна Петрова', 'Not connected'])
-  expect(statuses()).toEqual(['', ''])
+  expect(statuses()).toEqual(['', '', ''])
 
   const before = fetchMock.mock.calls.length
   const shown = rows()
@@ -655,8 +656,12 @@ test('[web-live-lesson/R2-S10] Nothing entered in the lesson is sent', async () 
   fireEvent.keyDown(gap, { key: 'Enter' })
   const choice = screen.getAllByRole('radio')[0] as HTMLInputElement
   fireEvent.click(choice)
-  for (const button of within(main()).queryAllByRole('button')) {
-    fireEvent.click(button)
+  for (const block of main().querySelectorAll<HTMLElement>(
+    `.${lessonItemStyles.item}`,
+  )) {
+    for (const button of within(block).queryAllByRole('button')) {
+      fireEvent.click(button)
+    }
   }
   await act(async () => {})
 

@@ -17,10 +17,12 @@ import { useLiveStream } from '../api/useLiveStream'
 import { BackLink } from '../ui/BackLink'
 import { Button } from '../ui/Button'
 import { ErrorWithRetry } from '../ui/ErrorWithRetry'
+import { FollowActions, FollowHead } from '../ui/FollowActions'
 import { focusUnmoved } from '../ui/focusUnmoved'
 import { HomeworkLayout } from '../ui/HomeworkLayout'
 import { LiveHead } from '../ui/LiveHead'
 import { LiveParticipants } from '../ui/LiveParticipants'
+import { LiveStatus } from '../ui/LiveStatus'
 import { StatusMessage } from '../ui/StatusMessage'
 import { Text } from '../ui/Text'
 import { TextLink } from '../ui/TextLink'
@@ -28,6 +30,7 @@ import { TitleBar } from '../ui/TitleBar'
 import { ConfirmCloseDialog } from './CloseAllLessonsDialog'
 import { LessonParts } from './LessonParts'
 import { useLessonPreview } from './useLessonPreview'
+import { useLiveFollow } from './useLiveFollow'
 
 export function LiveTeacherPage() {
   const { sessionId = '' } = useParams()
@@ -114,6 +117,12 @@ function Live({ sessionId }: { sessionId: string }) {
   const session = read.status === 'ready' ? read.session : undefined
   const running = session !== undefined && !ended
   const sessionUrl = `teacher/live-sessions/${encodeURIComponent(sessionId)}`
+  const follow = useLiveFollow({
+    sessionId,
+    ended,
+    onEnded: () => setEnded(true),
+    title,
+  })
   const { status, announcement } = useLiveStream(
     running ? `${sessionUrl}/events` : null,
     {
@@ -122,6 +131,7 @@ function Live({ sessionId }: { sessionId: string }) {
           void load('again')
           return
         }
+        follow.apply(data)
         const participants = data.presence.participants ?? []
         setMarks(
           new Map(
@@ -132,6 +142,7 @@ function Live({ sessionId }: { sessionId: string }) {
           ),
         )
       },
+      'state-changed': follow.apply,
       'presence-changed': (data) => {
         if (!('studentId' in data)) return
         // Someone the last state did not name is not listed.
@@ -228,6 +239,20 @@ function Live({ sessionId }: { sessionId: string }) {
               else headings.current.delete(partId)
             }}
             onRetryPart={(partId) => void preview.retryPart(partId)}
+            currentPartId={follow.shown?.partId}
+            currentItemId={follow.shown?.itemId}
+            partExtra={(partId) => (
+              <FollowActions
+                {...follow.partRow(preview.parts, partId)}
+                onPress={follow.press}
+              />
+            )}
+            itemExtra={(item, partId) => (
+              <FollowActions
+                {...follow.itemRow(preview.parts, partId, item.id)}
+                onPress={follow.press}
+              />
+            )}
           />
         )}
       </>
@@ -287,15 +312,22 @@ function Live({ sessionId }: { sessionId: string }) {
             }
             action={
               running ? (
-                <Button
-                  variant="secondary"
-                  onClick={(event) => setEnding(event.currentTarget)}
+                <FollowHead
+                  {...follow.head}
+                  clearElement={follow.clearElement}
+                  onPress={follow.press}
                 >
-                  {t('live.end.action')}
-                </Button>
+                  <Button
+                    variant="secondary"
+                    onClick={(event) => setEnding(event.currentTarget)}
+                  >
+                    {t('live.end.action')}
+                  </Button>
+                </FollowHead>
               ) : undefined
             }
           />
+          <LiveStatus message={running ? follow.announcement : ''} />
         </>
       }
       panel={
