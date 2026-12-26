@@ -13,8 +13,8 @@ Backend only. Read design.md first. Tests are in `backend/src/test/java/com/teac
 
 ## 3. Count a marked answer once (backend)
 
-- [ ] 3.1 `PracticeAnswerRequest.requestId`, the controller, `VocabularyPracticeService.answer` and `VocabularyPracticeRepository` as design.md "Decisions". Verify: `PracticeRepeatTest`, `PracticeAnswerTest`, `PracticeBatchTest` and `PracticeListStateTest` pass.
-- [ ] 3.2 Prove the tests can fail: apply one break per class, one at a time, see the named test fail for the right reason, restore, and report each break with its failure. Verify: the report lists all of them.
+- [x] 3.1 `PracticeAnswerRequest.requestId`, the controller, `VocabularyPracticeService.answer` and `VocabularyPracticeRepository` as design.md "Decisions". Verify: `PracticeRepeatTest`, `PracticeAnswerTest`, `PracticeBatchTest` and `PracticeListStateTest` pass.
+- [x] 3.2 Prove the tests can fail: apply one break per class, one at a time, see the named test fail for the right reason, restore, and report each break with its failure. Verify: the report lists all of them.
   - Order: the lookup before the entry lock (S11); the lookup after the CHOOSE check (S7); the entry lock (`for update`) removed (S11 only, the second call ends in a 500; S12 stays green); the CHOOSE check removed (S7).
   - Ownership: the lookup before the owner check (S9).
   - Repeat not counted: a found key still updates the state (S1, S2); the repeat answered with the current streak and learned (S2).
@@ -27,7 +27,7 @@ Backend only. Read design.md first. Tests are in `backend/src/test/java/com/teac
   - Lifetime: the kept `expected` replaced by the entry's current one (S8).
   - Privacy: the raw answer stored as the fingerprint (S13); the answer logged in the service (S13).
   - S12: the second of two keyed calls answered with the first one's result (lookup by entry only).
-- [ ] 3.3 Run `scripts/check-scenario-coverage.sh`. Verify: no scenario of this change is missing.
+- [x] 3.3 Run `scripts/check-scenario-coverage.sh`. Verify: no scenario of this change is missing.
 
 ## Workflow follow-up
 
