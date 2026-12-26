@@ -16,7 +16,7 @@ No stub and no production code in this pass: the tests use HTTP, direct database
 ## 3. Ignoring punctuation (backend)
 
 - [x] 3.1 Add the component `Boolean ignorePunctuation` and the one-argument constructor to `GapFillPayload`. Verify: R3-S1, R3-S2 and R3-S8 green; `GapFillPayloadTest`, `GapFillItemTest`, `GapFillItemTypeTest` and `AcceptedAnswersHookTest` green without edits.
-- [ ] 3.2 Add `CourseNormalisation.normaliseIgnoringPunctuation` (design "Normalisation") and use it in `GapFillItemType.check` and `marks` for a flagged payload. Verify: R3-S3 to R3-S7, R3-S9 and R3-S10 green; the existing gap-fill, word-box, label-pictures and vocabulary tests green.
+- [x] 3.2 Add `CourseNormalisation.normaliseIgnoringPunctuation` (design "Normalisation") and use it in `GapFillItemType.check` and `marks` for a flagged payload. Verify: R3-S3 to R3-S7, R3-S9 and R3-S10 green; the existing gap-fill, word-box, label-pictures and vocabulary tests green.
 
 ## 4. Checks
 
