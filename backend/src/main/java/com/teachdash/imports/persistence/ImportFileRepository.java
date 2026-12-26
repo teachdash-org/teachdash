@@ -27,7 +27,8 @@ public class ImportFileRepository {
 			rs.getString("storage_key"),
 			rs.getString("status"),
 			rs.getString("failure_code"),
-			rs.getTimestamp("created_at").toInstant());
+			rs.getTimestamp("created_at").toInstant(),
+			null); // STUB: fileName
 
 	private static final RowMapper<ImportPage> IMPORT_PAGE = (rs, row) -> new ImportPage(
 			rs.getObject("import_id", UUID.class),

@@ -13,7 +13,8 @@ public record ImportFile(
 		String storageKey,
 		String status,
 		String failureCode,
-		Instant createdAt) {
+		Instant createdAt,
+		String fileName) {
 
 	public static final String PROCESSING = "processing";
 	public static final String READY = "ready";

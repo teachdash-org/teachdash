@@ -204,7 +204,8 @@ public class ImportService {
 				key,
 				status,
 				null,
-				clock.instant().truncatedTo(ChronoUnit.MILLIS));
+				clock.instant().truncatedTo(ChronoUnit.MILLIS),
+				null); // STUB: fileName
 	}
 
 	/** Runs the inserts of a new import under the teacher's lock; a rolled back transaction also removes its bytes. */
