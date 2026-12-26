@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
@@ -129,22 +128,12 @@ public class MatchingItemType implements ItemType<MatchingPayload> {
 		List<MatchingPair> pairs = storedPairs(payload);
 		Set<String> rights = new HashSet<>();
 		pairs.forEach(pair -> rights.add(pair.right()));
-		AnswerValidation validation = ChoiceAnswerBody.validate(body, pairs.size(), (unit, element) -> {
+		return ChoiceAnswerBody.validate(body, pairs.size(), (unit, element) -> {
 			if (!element.isString()) {
 				return FieldErrorCodes.INVALID_TYPE;
 			}
 			return rights.contains(element.asString()) ? null : FieldErrorCodes.INVALID_FORMAT;
 		});
-		Map<String, JsonNode> sentRights = new LinkedHashMap<>();
-		for (int i = 0; i < pairs.size(); i++) {
-			JsonNode element = ChoiceAnswerBody.element(validation.value(), i);
-			if (element != null && element.isString() && rights.contains(element.asString())) {
-				sentRights.put(Integer.toString(i), element);
-			}
-		}
-		List<FieldErrorDetail> errors = new ArrayList<>(validation.errors());
-		errors.addAll(usedOnceErrors(sentRights, List.of()));
-		return new AnswerValidation(validation.value(), errors);
 	}
 
 	@Override
