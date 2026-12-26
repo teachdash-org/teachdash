@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: R17 Focus on arrival at the login page
-The login page SHALL focus its h1 once when the person arrives at `/login` inside the running app, Back and Forward included. It SHALL NOT do so on a first load, a reload, a redirect from `/` or a guarded route, or a session end. After a Log out, focus is as web-client R36 says.
+The login page SHALL focus its h1 once when the person arrives at `/login` inside the running app, Back and Forward included. It SHALL NOT do so on a first load, a reload, a redirect from `/` or a guarded route, or a session end. After a Log out, focus is as web-client R36 says. On such an arrival the h1 SHALL take focus even if the person moved focus while the page loaded; this wins over R2-S7's "unless the person moved focus" clause.
 
 #### Scenario: web-auth/R17-S1 A "Sign in" link focuses the title
 - **GIVEN** a visitor, in separate runs on `/forgot-password`, on `/join` with a live link and on `/verify-email` with an incomplete link
@@ -11,8 +11,8 @@ The login page SHALL focus its h1 once when the person arrives at `/login` insid
 - **THEN** `/login` is shown with focus on its h1
 
 #### Scenario: web-auth/R17-S2 Back and Forward focus the title
-- **GIVEN** a visitor, in a first run who went from `/login` to `/forgot-password`, in a second who went from `/forgot-password` to `/login` by "Sign in" and then Back, and in a third whose history in the running app holds `/login` followed by `/set-password`
-- **WHEN** the visitor presses Back in the first and third runs, and Forward in the second
+- **GIVEN** a visitor, in a first run who went from `/login` to `/forgot-password`, and in a second who went from `/forgot-password` to `/login` by "Sign in" and then Back
+- **WHEN** the visitor presses Back in the first run, and Forward in the second
 - **THEN** `/login` is shown with focus on its h1
 
 #### Scenario: web-auth/R17-S3 A first load and a reload move no focus
@@ -27,7 +27,7 @@ The login page SHALL focus its h1 once when the person arrives at `/login` insid
 
 #### Scenario: web-auth/R17-S5 A redirect to the login page moves no focus
 - **GIVEN** a visitor, in separate runs
-- **WHEN** `/teacher` or `/` is opened by its URL, the visitor moves inside the running app to `/teacher`, or the visitor activates the link to `/` on the not-found page
+- **WHEN** `/teacher` or `/` is opened by its URL, the visitor activates the link to `/` on the not-found page, or, after a Log out and with focus moved off the login title, presses Back onto a cabinet entry
 - **THEN** the login page is shown and the app moves focus nowhere
 
 #### Scenario: web-auth/R17-S6 A session end moves no focus

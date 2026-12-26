@@ -15,7 +15,7 @@ Goal: web-auth R17. Non-goal: focus after a sign-in (#1208), the join page, any 
 - `frontend/src/App.tsx`: pass `focusOnArrival={navigated}` to `LoginPage`.
 - `frontend/src/pages/LoginPage.tsx`: capture at mount `focusOnArrival && navigationType !== 'REPLACE'` (`useNavigationType`), and focus the title in an effect of its own when it is true. The Log out effect stays as it is.
 
-The action is `PUSH` for a link, `POP` for Back, Forward, a load and a reload, and `REPLACE` for `<Navigate replace>`, which makes every redirect and session end. A Log out reaches `/login` only by a replacing redirect, so the two effects never both fire. No page that links to `/login` changes, and no join page file changes.
+The action is `PUSH` for a link, `POP` for Back, Forward, a load and a reload, and `REPLACE` for `<Navigate replace>`, which makes every redirect and session end. A Log out that ends on a signed-in page reaches `/login` by a replacing redirect, so only the Log out effect fires. A Log out that ends while the person is on `/join` or `/set-password` leaves its flag for the first login page shown after it: a redirect there focuses the title by the Log out effect, and "Sign in" fires both effects on the same h1, which is harmless (web-client R36-S10). No page that links to `/login` changes, and no join page file changes.
 
 Both conditions are needed:
 
@@ -40,9 +40,9 @@ Nothing is stored, no URL changes, and no request is added.
 ## Risks / Trade-offs
 
 - A future `replace` link to `/login` would not focus the title. Accepted: it is a redirect by this rule.
-- A redirect leaves focus on `<body>`, also after an in-app move or the not-found "start page" link, although design-code.md (Accessibility) says a view change focuses the heading (clarifications 5 and 6).
+- A redirect leaves focus on `<body>`, also after an in-app move or the not-found "start page" link, an exception to design-code.md (Accessibility), where a view change focuses the heading; this change records it there (clarifications 5, 6 and 16).
 - A remount of an already open login page (a late join or email verification that ends in the status `error` after the person left to `/login`) would focus again. Very narrow, accepted.
-- Startup error, then an in-app arrival, then "Try again" answered 401 after the person focused the language select: the arrival takes focus back, against the rule of web-auth R2-S7 for that select. Very narrow, accepted (clarification 8).
+- Startup error, then an in-app arrival, then "Try again" answered 401 after the person focused the language select: the arrival takes focus back. web-auth R17 says it wins over the clause of R2-S7 (clarifications 8 and 14).
 - Back to `/login` that loads a new document (for example after an emailed `/set-password` link was opened in the same tab) is a first load and focuses nothing.
 - The long MODIFIED block of web-client R36 would conflict with a concurrent delta on R36; none is open (#1198 modifies R29).
 
@@ -60,7 +60,7 @@ Unchanged (`Page layout="form"`, `--form-width`). The focus ring wraps the h1 te
 
 - Arrived in-app (also with the session-ended or unreachable banner): the title is focused.
 - First load, reload, redirect, session end: no change, no ring.
-- Loading (startup check): the title is focused once the page appears.
+- Loading (startup check): after an in-app arrival, the title is focused once the page appears.
 - Empty, error, disabled, success of the form: unchanged.
 
 ### Copy (i18n keys and text)
@@ -98,6 +98,7 @@ Route `/login`, anonymous, unless said otherwise.
 
 - 360 px, `en` and `ru`, arrival by "Forgot password?" then "Sign in": ring hugs the title, not clipped, no horizontal scroll (phone width is not shot).
 - `ru`, 1280: the same arrival, title «Вход» (other locale).
+- Backend unreachable, so the banner is shown: "Forgot password?" then "Sign in" by keyboard: title focused, the ring does not touch the banner.
 - Chrome, Firefox, Safari: arrival by a mouse click and by the keyboard, whether the ring shows (browser heuristic, no shot proves it).
 - VoiceOver: arrival reads the title once (not visual).
 - Reload after an in-app arrival, and Back after a reload on `/forgot-password`: no focus, then focus (history behaviour).
@@ -125,6 +126,6 @@ valid for this change only; on a conflict `design-code.md` wins
 Desktop 1280x800, `en`. The change touches one screen and only its focus state, so there are two full screens instead of 3-5.
 
 1. Full: `/login` after keyboard arrival from `/forgot-password`: the ring on the title.
-2. Full: `/login` with the session-ended message after "Forgot password?" then "Sign in": ring and banner spacing.
+2. Full: `/login` with the session-ended message after keyboard "Forgot password?" then "Sign in": ring and banner spacing.
 3. Crop: the title block on a first load, no ring (proves nothing changed there; it is also the "before").
 4. Crop: the title block with the ring after Back (the changed state).
