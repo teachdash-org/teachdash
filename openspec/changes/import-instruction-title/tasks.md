@@ -20,8 +20,8 @@ Backend scenarios only, one test per scenario, the scenario ID in the title. Con
 
 ## 4. Title of a drafted page and the layout prompt (backend)
 
-- [ ] 4.1 `PageAnalyser` carries the title into the block, `PageSaver` passes it to `ItemService.create`. Verify: R23-S9, R11-S1, R15-S1, R15-S19 and `PageSaverTest` pass
-- [ ] 4.2 The layout prompt: task line and passage. Verify: R11-S12, R11-S2 and R21-S11 pass
+- [x] 4.1 `PageAnalyser` carries the title into the block, `PageSaver` passes it to `ItemService.create`. Verify: R23-S9, R11-S1, R15-S1, R15-S19 and `PageSaverTest` pass
+- [x] 4.2 The layout prompt: task line and passage. Verify: R11-S12, R11-S2 and R21-S11 pass
 
 ## 5. `llmCheck` cases (backend)
 

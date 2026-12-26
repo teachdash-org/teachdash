@@ -205,7 +205,8 @@ public class PageSaver {
 					: block.payload();
 			ItemPayloadValidator.Validated item = validated(type, payload);
 			UUID id = items
-					.create(teacherId, courseId, lessonId, part, itemType(type), null, item.json(), item.mediaRefs())
+					.create(teacherId, courseId, lessonId, part, itemType(type), image ? null : block.title(),
+							item.json(), item.mediaRefs())
 					.id();
 			if (image) {
 				images.add(id);
