@@ -46,6 +46,15 @@ Each was decided by the main agent on the engineer's delegation. D17 to D19 are 
 - **D19. The follow buttons stand beside the item block, not in it, so R2 gets no delta; changed existing tests: the exact-count assertions of R2-S2 and R2-S3 get a third, empty status region.** Their THEN does not change. A fresh `reviewer` checks these edits with that of D4 in the code phase. Reason: "sending nothing entered there" of R2 and R2-S10 stay true, and the page has a status region of its own (D15). Rejected: MODIFIED R2; the shared status slot.
 - **D20 (routine). The rest of the critique:** focus goes to the checkbox when a focused "Go to the teacher's place" is taken away, with no scroll; a focused control is scrolled clear of the bar (`useKeepFieldClear` and a scroll margin); "Clear" does not wait for the lesson, and the student's bar stands only while the lesson is shown; a write and a re-read are aborted after 10 s; the focused item's block is a named group; three shots are added; "the place differs" is measured from the last place applied while following; the bar stands at the end of a short lesson, else at the window's bottom. Existing tokens only. Rejected: leaving any of these to the implementer.
 
+### Decisions in the code phase
+
+Decided by the main agent's orchestrator in an unattended run.
+
+- **D21. The text of the approved scenario R11-S12 changed: "nothing scrolls" became "the follow logic scrolls nothing".** Reason: at the end of the lesson the `h1` gets focus (the rule of R6) and a browser scrolls to it; the test keeps every assertion; undo by focusing the `h1` with `preventScroll`. Rejected: stopping that scroll, which changes shipped behaviour.
+- **D22. R11-S11 also names a lesson with no parts among the cases without a bar.** Reason: it was built so. Rejected: leaving the case out of the scenario.
+- **D23. When "Go to the teacher's place" makes the bar taller, a focused control that the bar left clear and now covers is scrolled clear**; not a control already partly under it, nor an item block or a heading. Reason: the taller bar must hide no focused control, and with following off the page must not otherwise move. Rejected: revealing on every appearance of the button.
+- **D24. The ring of a highlighted part heading is kept whole by moving the edge between the two fills.** Reason: it uses tokens only and leaves the stacking as it is. Rejected: `z-index`, which put the heading over the bar or an open menu.
+
 Rule of the coordinator: keep the edits in files that #506 also changes as small as possible (own hooks and components, generic slots).
 
 ### Research angles

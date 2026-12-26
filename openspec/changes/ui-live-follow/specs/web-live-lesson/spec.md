@@ -259,7 +259,7 @@ On a running live page a following student SHALL be moved to the teacher's part 
 
 #### Scenario: web-live-lesson/R11-S21 A focused control is not left under the bar
 - **GIVEN** the running lesson with the bar at the window's bottom
-- **WHEN** an answer field that the bar covers takes focus, also in Safari
+- **WHEN** an answer field that the bar covers takes focus, also in Safari, or "Go to the teacher's place" makes the bar taller over a focused answer field that it left clear
 - **THEN** the page scrolls the field clear of the bar, with room for its focus ring
 
 #### Scenario: web-live-lesson/R11-S22 Following is turned off before the first state
