@@ -295,6 +295,7 @@ Below 64rem the panel SHALL be a sheet above the tab bar, at most half the windo
 - **WHEN** the reader presses Tab from the selection
 - **THEN** "Translate" is the next element after the marked text in the document (after the whole label for an option), reached by Tab and shown with the focus ring
 - **AND** it did not take focus when it appeared
+- **AND** this holds when focus is on the page or on a container of the text, which is what a mouse selection leaves, in an option too: one Tab, also with Alt held (Option+Tab), then focuses "Translate" with the focus ring and without scrolling the page
 
 #### Scenario: web-translate/R4-S4 Focus on open, Escape and close
 - **GIVEN** the button shown
@@ -341,3 +342,11 @@ Below 64rem the panel SHALL be a sheet above the tab bar, at most half the windo
 - **GIVEN** an open panel with a held request
 - **WHEN** a touch `pointerdown` outside it ends with `pointercancel`, or the page scrolls before the `pointerup`, and in a second run a press outside is completed on "Translate"
 - **THEN** the panel stays open and the request is not aborted
+
+#### Scenario: web-translate/R4-S12 Where Tab stays native
+- **GIVEN** a selection in item text with "Translate" shown
+- **WHEN** Tab is pressed with focus in a control that does not contain all the selected words (a link, an input, the radio of the option), and in other runs, with focus on the page or a container of the text, with Shift, Ctrl or Meta held
+- **THEN** the key keeps its native behaviour: it is not suppressed and the app does not move focus
+- **AND** the same with no button shown (nothing selected, or hidden by Escape) and focus on the page or a container of the text
+- **AND** with the panel open and focus on the page or a container of the text, the rule of R4-S3 for such a focus does not apply; Tab inside the dialog stays as R4-S5 says
+- **AND** with focus on the page or a container of the text, where another handler has already taken the Tab, focus is not moved to "Translate", and where the button cannot take focus the Tab is not suppressed
