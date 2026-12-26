@@ -7,7 +7,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-inline) var(--space-button-gap);
-  min-block-size: var(--action-bar-height);
+  min-block-size: calc(var(--action-bar-height) + var(--border-width));
   box-sizing: border-box;
   margin-block: var(--space-section) calc(-1 * var(--space-block));
   margin-inline: calc(-1 * var(--space-group));
