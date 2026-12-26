@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -56,6 +57,27 @@ class ImportDraftSaveTest extends ImportDraftSaveTestBase {
 		assertEquals(warmUpBefore, itemsOf(warmUp));
 		assertEquals(draftView("done", donePage(1, first, 2), donePage(2, second, 1)), read(a, draft));
 		assertEquals(5, provider.requests().size(), "provider requests");
+	}
+
+	@Test
+	@DisplayName("[items/R14-S3] A page saved from an import follows the same rule")
+	void aPageSavedFromAnImportFollowsTheSameRule() {
+		// given an import whose drafted page holds a gap-fill exercise and a theory block
+		Desk a = desk("a@example.com", 1);
+		willLayOut(block("gap-fill", "0,0.5,1,0.5"), block("theory", "0,0,1,0.5"));
+		willExtract(BAKERY_THEORY, "page");
+		willExtract(BAKERY_GAPS, "page");
+
+		// when the draft run saves the page and teacher A lists its items
+		draftAndRun(a, a.lesson(), 1);
+		UUID part = partTitled(a.lesson(), "Page 1");
+		Response listed = a.client()
+				.get("/api/teacher/courses/" + a.course() + "/lessons/" + a.lesson() + "/parts/" + part + "/items");
+
+		// then the gap fill has the limit 3 and the theory item none
+		assertEquals("200", status(listed), listed.asString());
+		assertEquals(List.of("theory", "gap-fill"), listed.jsonPath().getList("type"));
+		assertEquals(Arrays.asList(null, 3), listed.jsonPath().getList("maxAttempts"), listed.asString());
 	}
 
 	@Test

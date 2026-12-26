@@ -84,6 +84,14 @@ async function openItem(
   const lesson = await realLesson(page, playwright, baseURL, ['Warm-up'])
   const itemsPath = lesson.itemsPath(0)
   const id = String((await post(page, itemsPath, item)).id)
+  // A new auto-checked item has the default limit of 3.
+  if (!settings.maxAttempts) {
+    const cleared = await page.request.delete(
+      `/api/${itemsPath}/${id}/attempts`,
+      { headers: await csrf(page) },
+    )
+    expect(cleared.status(), 'removing the limit').toBe(200)
+  }
   for (const [path, data] of [
     ['hint', settings.hint && { text: settings.hint }],
     ['attempts', settings.maxAttempts && { maxAttempts: settings.maxAttempts }],
@@ -480,7 +488,8 @@ test('[web-content-items/R25-S33] A limit below the attempts a student has used 
   ])
   const itemId = seed.lessons[0].itemIds[0]
   for (let attempt = 0; attempt < 4; attempt += 1) {
-    await putAnswer(page, seed, 0, itemId, ['dog'])
+    // (the same answer again is not counted)
+    await putAnswer(page, seed, 0, itemId, [`dog ${attempt}`])
   }
   await page.context().clearCookies()
   await loginInUi(page, seed.teacher, /\/teacher$/)

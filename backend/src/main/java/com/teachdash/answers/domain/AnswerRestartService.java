@@ -47,6 +47,13 @@ public class AnswerRestartService {
 		if (locks.isLocked(studentId, itemId)) {
 			throw ApiException.homeworkLocked();
 		}
+		if (item.maxAttempts() != null) {
+			// No delete at all: one after this check would remove a first answer committed between the two.
+			if (answers.hasAnswer(studentId, itemId)) {
+				throw ApiException.conflict("RESTART_NOT_ALLOWED");
+			}
+			return;
+		}
 		deleteAnswer(studentId, lessonId, itemId);
 	}
 

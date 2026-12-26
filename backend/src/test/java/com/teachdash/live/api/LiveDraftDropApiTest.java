@@ -347,6 +347,34 @@ class LiveDraftDropApiTest extends LiveDraftApiTest {
 		assertEquals("draft of " + third, textOfDraft(drafts, third));
 	}
 
+	@Test
+	@DisplayName("[live-lesson/R14-S13] A repeated submit keeps the draft")
+	void aRepeatedSubmitKeepsTheDraft() {
+		// given an active session of teacher A with "Anna", who has answered a gap-fill item and then drafted another text
+		UUID teacherA = teacher("Teacher A", "a@example.com");
+		Teaching english = teaching(teacherA, "English B1", "Past simple");
+		UUID anna = openStudent(english, "Anna", "anna@example.com");
+		UUID item = gapFillItem(teacherA, english.lesson(), 1);
+		storeGapAnswer(anna, item);
+		UUID session = activeSession(english, anna);
+		TestClient teacher = loggedInAs("a@example.com");
+		TestClient annaClient = loggedInAs("anna@example.com");
+		send(annaClient, item, "gone");
+		SseStream stream = stream(teacher, teacherEvents(session));
+		stream.awaitEvent("state");
+
+		// when "Anna" submits the stored answer again
+		Response repeat = submitAnswer(annaClient, english.course(), english.lesson(), item, gapAnswer("went"));
+		List<Event> changes = collectDraftChanges(stream, 0);
+		JsonNode drafts = json(readDrafts(teacher, session, anna));
+
+		// then it is 200, no draft-changed comes and the draft is still read
+		repeat.then().statusCode(200);
+		assertEquals(List.of(), changesOf(changes));
+		assertEquals(1, drafts.size());
+		assertEquals("gone", textOfDraft(drafts, item));
+	}
+
 	private UUID textItem(UUID teacher, UUID part, int position) {
 		return createItem(teacher, part, "free-text", FreeTextPayloads.json(FreeTextPayloads.payload("Write")),
 				position);
