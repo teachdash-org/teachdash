@@ -34,6 +34,6 @@ These existing tests are changed only after group 3 (D15): with its code, item-m
 
 ## 7. Workflow follow-up
 
-- [ ] 7.1 Code review gate.
-- [ ] 7.2 Archive the change in the same PR.
+- [x] 7.1 Code review gate.
+- [x] 7.2 Archive the change in the same PR.
 - [ ] 7.3 Mark the PR ready for the final code owner review.
