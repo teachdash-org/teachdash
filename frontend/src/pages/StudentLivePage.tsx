@@ -11,7 +11,7 @@ import {
   getStudentLiveSession,
   type StudentLiveSession,
 } from '../api/liveSessions'
-import type { StoredAnswer } from '../api/studentLessons'
+import type { SentAnswer, StoredAnswer } from '../api/studentLessons'
 import { translateStudentItem } from '../api/translate'
 import { useLiveStream } from '../api/useLiveStream'
 import { createVocabularyEntry } from '../api/vocabulary'
@@ -138,6 +138,11 @@ export function StudentLivePage() {
       next = await getStudentLiveSession()
     } catch {
       if (stale()) return
+      // The kept lesson loses its own "Try again" to this one: the h1 takes its focus.
+      const lost = retryButton.current
+      if (kind === 'again' && lost && document.activeElement === lost) {
+        title.current?.focus()
+      }
       setRead((current) =>
         kind === 'again' && current.status === 'ready'
           ? { ...current, again: 'failed' }
@@ -190,6 +195,12 @@ export function StudentLivePage() {
   const coveredUpdates = useRef(0)
   // The items whose answer this tab is removing or has removed.
   const removed = useRef(new Map<string, { answered: boolean }>())
+  // The items saved here that no applied read has covered yet, with the time of the save.
+  const saves = useRef(new Map<string, string | null>())
+  // By item, the saves that an applied read did not find.
+  const [removedSaves, setRemovedSaves] = useState<ReadonlyMap<string, string>>(
+    new Map(),
+  )
   // What had focus when the newest read was applied.
   const [applied, setApplied] = useState<{ focused: Element | null }>()
   // The one page message. `news` is a review or a reset.
@@ -219,8 +230,22 @@ export function StudentLivePage() {
             removed.current.delete(itemId)
           }
         }
+        // The read is newer than every save: a saved item that it lacks was reset by the
+        // teacher, also when no read before it showed the entry.
+        const gone = [...saves.current].filter(([itemId]) => !after.has(itemId))
+        saves.current.clear()
+        if (gone.length > 0) {
+          setRemovedSaves((earlier) => {
+            const next = new Map(earlier)
+            for (const [itemId, at] of gone) if (at) next.set(itemId, at)
+            return next
+          })
+        }
         if (updates.current > coveredUpdates.current) {
-          const key = teacherChange(before, after, removed.current)
+          const key =
+            gone.length > 0
+              ? ('studentLesson.restart.item.done' as const)
+              : teacherChange(before, after, removed.current)
           if (key) setSaid({ text: t(key), news: true })
         }
         coveredUpdates.current = startedUpdates
@@ -284,9 +309,10 @@ export function StudentLivePage() {
     },
     [report],
   )
-  const onSaved = useCallback((itemId: string) => {
+  const onSaved = useCallback((itemId: string, sent: SentAnswer) => {
     writes.current += 1
     removed.current.delete(itemId)
+    saves.current.set(itemId, sent.submittedAt)
   }, [])
   const onRead = useCallback(
     (itemId: string, entry: StoredAnswer | undefined) => {
@@ -296,6 +322,7 @@ export function StudentLivePage() {
     [recordAnswer],
   )
   const onRemove = useCallback((itemId: string, request: Promise<void>) => {
+    saves.current.delete(itemId)
     const removal = { answered: false }
     removed.current.set(itemId, removal)
     request.then(
@@ -410,13 +437,17 @@ export function StudentLivePage() {
       }
       if (!loaded.answersFailed) return null
     }
+    const message = t(
+      loaded.status === 'failed' || loaded.reloadFailed
+        ? 'studentLesson.loadFailed'
+        : 'studentLesson.answersFailed',
+    )
+    // The kept lesson says why its fields are held; the session's "Try again" above it
+    // replaces the lesson.
+    if (again) return <StatusMessage tone="danger">{message}</StatusMessage>
     return (
       <ErrorWithRetry
-        message={t(
-          loaded.status === 'failed' || loaded.reloadFailed
-            ? 'studentLesson.loadFailed'
-            : 'studentLesson.answersFailed',
-        )}
+        message={message}
         retryVariant="secondary"
         busy={retrying}
         retryRef={retryButton}
@@ -545,6 +576,7 @@ export function StudentLivePage() {
         onSaved={onSaved}
         onRead={onRead}
         onRemove={onRemove}
+        removedSaves={removedSaves}
       />
     </Page>
   )

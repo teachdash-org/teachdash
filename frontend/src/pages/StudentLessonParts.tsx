@@ -39,6 +39,7 @@ export function StudentLessonParts({
   onUnsavedChange,
   onRead,
   onRemove,
+  removedSaves,
 }: {
   courseId: string
   lessonId: string
@@ -64,6 +65,8 @@ export function StudentLessonParts({
   onRead?: (itemId: string, entry: StoredAnswer | undefined) => void
   // A frame's own removal started.
   onRemove?: (itemId: string, request: Promise<void>) => void
+  // By item id, the `submittedAt` of a saved answer the page no longer finds.
+  removedSaves?: ReadonlyMap<string, string>
 }) {
   const { t } = useTranslation()
 
@@ -117,6 +120,7 @@ export function StudentLessonParts({
               readOnly={readOnly}
               hideLockLine={readOnly}
               onSaved={onSaved}
+              removedSave={removedSaves?.get(item.id)}
               onUnsavedChange={onUnsavedChange}
             />
           )}

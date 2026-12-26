@@ -68,6 +68,7 @@ export function AnswerFrame({
   onUnsavedChange,
   read,
   onSaved,
+  removedSave,
   messages,
 }: {
   entry: AnyItemTypeEntry
@@ -113,6 +114,8 @@ export function AnswerFrame({
   read?: number
   // The `PUT` answered 200, whether or not the re-read after it succeeds.
   onSaved?: (itemId: string, sent: SentAnswer) => void
+  // The `submittedAt` of a saved answer that a read of the page no longer found.
+  removedSave?: string
   messages?: AnswerMessages
 }) {
   const { t } = useTranslation()
@@ -178,6 +181,8 @@ export function AnswerFrame({
       setDetailsRead((count) => count + 1)
     }
   }
+  // The answer is gone, so its result goes too, also when the re-read fails after this word.
+  if (partial && partial.submittedAt === removedSave) setPartial(null)
 
   const report = useCallback((next: unknown) => {
     setValue(next)

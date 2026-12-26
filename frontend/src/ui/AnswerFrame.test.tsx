@@ -430,3 +430,38 @@ test('a read with the saved answer ends "the details could not be loaded"', asyn
   expect(line.textContent).not.toBe('')
   expect(screen.getByRole('button', { name: 'Answer again' })).toBeTruthy()
 })
+
+const notLoaded = () => screen.queryByText(/result could not be loaded/)
+
+test('[web-live-lesson/R6-S14] a removed save takes its unloaded result away, and no other one', async () => {
+  const frame = setup({ reread: () => Promise.reject(new Error('offline')) })
+  type('car')
+  await press('Check')
+  type('bus')
+  expect(notLoaded()).not.toBeNull()
+
+  frame.update({ removedSave: '2026-02-01T10:00:00Z' })
+  expect(notLoaded()).not.toBeNull()
+
+  frame.update({ removedSave: sent.submittedAt! })
+  expect(notLoaded()).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+  expect(gap().value).toBe('bus')
+})
+
+test('[web-live-lesson/R6-S14] a save removed during its re-read shows no result when the re-read fails', async () => {
+  let fail: (failure: Error) => void = () => undefined
+  const read = new Promise<never[]>((_, reject) => {
+    fail = reject
+  })
+  const frame = setup({ reread: () => read })
+  type('car')
+  await press('Check')
+
+  frame.update({ removedSave: sent.submittedAt! })
+  await act(async () => fail(new Error('offline')))
+
+  expect(notLoaded()).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+  expect(gap().value).toBe('car')
+})

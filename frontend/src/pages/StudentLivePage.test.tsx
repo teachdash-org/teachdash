@@ -10,7 +10,7 @@ import {
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { MemoryRouter, useLocation } from 'react-router'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest'
 import { App } from '../App'
 import { onCaughtError } from '../caughtError'
 import { setUiLanguage } from '../i18n'
@@ -20,6 +20,7 @@ import { FakeEventSource } from '../test-eventsource'
 import { setWide } from '../test-viewport'
 import lessonItemStyles from '../ui/LessonItem.module.css'
 import liveHeadStyles from '../ui/LiveHead.module.css'
+import { restoreLayout, select, stubLayout } from '../ui/translateTestSupport'
 
 // jsdom has no layout: the menu's placement would find its opener off screen.
 vi.mock('../ui/overlayPosition', async (importActual) => ({
@@ -2113,4 +2114,244 @@ test('[web-live-lesson/R6-S2] the answers are read again after a restored connec
   expect(field('Мой вечер')).toBe(typed)
   expect(value('Мой вечер')).toBe('Вечером я')
   expect(document.activeElement).toBe(typed)
+})
+
+// The words the session's lesson offers, and the requests that carry its ids.
+test('[web-translate/R1-S26] the live lesson page uses the ids of its session', async () => {
+  const translate = `${LESSON}/items/i1/translate`
+  backend({
+    me: () =>
+      Response.json({
+        id: '1',
+        name: 'Sam Student',
+        email: 's@example.com',
+        role: 'STUDENT',
+        timeZone: 'UTC',
+        nativeLanguage: 'ru',
+      }),
+    'student/courses': () =>
+      Response.json([
+        {
+          id: 'c1',
+          title: 'English B1',
+          instructionLanguage: 'en',
+          targetLanguage: 'en',
+        },
+      ]),
+    [LESSON]: lesson('l1', 'Food', [
+      {
+        id: 'i1',
+        type: 'theory',
+        title: null,
+        content: { text: 'I like green apples.' },
+      },
+    ]),
+    [translate]: () =>
+      Response.json({
+        translation: 'зелёные яблоки',
+        sourceLanguage: 'en',
+        targetLanguage: 'ru',
+      }),
+    'student/vocabulary': () => Response.json({}, { status: 201 }),
+  })
+  open()
+  const text = await screen.findByText(/I like green apples/)
+  await screen.findByRole('link', { name: 'Back: English B1' })
+
+  onTestFinished(restoreLayout)
+  stubLayout()
+  select(text, 'green apples')
+  const press = async (name: string) => {
+    fireEvent.click(screen.getByRole('button', { name }))
+    await tick()
+  }
+  await press('Translate')
+  expect(screen.getByText('зелёные яблоки')).not.toBeNull()
+  await press('Add to dictionary')
+
+  expect(calls(translate)).toHaveLength(1)
+  expect(calls(translate)[0][1].method).toBe('POST')
+  expect(JSON.parse(calls(translate)[0][1].body)).toEqual({
+    selection: 'green apples',
+    context: 'I like green apples.',
+  })
+  expect(calls('student/vocabulary')).toHaveLength(1)
+  expect(calls('student/vocabulary')[0][1].method).toBe('POST')
+  expect(JSON.parse(calls('student/vocabulary')[0][1].body)).toEqual({
+    courseId: 'c1',
+    lessonId: 'l1',
+    itemId: 'i1',
+    text: 'green apples',
+    translation: 'зелёные яблоки',
+    context: 'I like green apples.',
+  })
+})
+
+test('[web-live-lesson/R5-S18] a word of a word list is added to the dictionary', async () => {
+  const add = `${LESSON}/items/i3/vocabulary`
+  backend({
+    [LESSON]: lesson('l1', 'Прошедшее время', [
+      freeText('i1', 'Мой день'),
+      {
+        id: 'i3',
+        type: 'wordlist',
+        title: null,
+        content: {
+          translationLanguage: 'en',
+          words: [{ word: 'яблоко', translation: 'apple' }],
+        },
+      },
+    ]),
+    [add]: () => Response.json({ added: [{ text: 'яблоко' }], skipped: [] }),
+  })
+  open()
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Add: яблоко' }))
+
+  await waitFor(() => expect(calls(add)).toHaveLength(1))
+  expect(calls(add)[0][1].method).toBe('POST')
+  expect(JSON.parse(calls(add)[0][1].body)).toEqual({ words: ['яблоко'] })
+})
+
+const notLoaded = () => screen.queryByText(en.studentLesson.resultLoadFailed)
+
+// A "Send" of `i1` that the server takes, with the read after it failing.
+async function sendUnread(server: ReturnType<typeof answersServer>) {
+  type('Мой день', 'Я читал книгу')
+  server.failure = failing
+  press('Мой день', en.studentLesson.send)
+  await tick()
+  expect(notLoaded()).not.toBeNull()
+  server.failure = undefined
+}
+
+test.each([
+  ['a first answer', []],
+  ['an answer over an older one', [stored({ comment: 'Раньше' })]],
+])(
+  '[web-live-lesson/R6-S14] the teacher resets %s whose details did not load',
+  async (_, before) => {
+    const server = answersServer(...before)
+    await settled({ [ANSWERS]: server.route, [PUT]: accepted })
+    await sendUnread(server)
+    type('Мой день', 'Новый текст')
+    const retry = within(item('Мой день')).getByRole('button', retryName)
+    retry.focus()
+    const focus = vi.spyOn(h1(), 'focus')
+
+    server.entries = []
+    await updated()
+    await reread()
+
+    expect(notLoaded()).toBeNull()
+    expect(screen.queryByText('Раньше')).toBeNull()
+    expect(
+      within(item('Мой день')).queryByText('Waiting for the teacher'),
+    ).toBeNull()
+    expect(restartButton()).toBeNull()
+    expect(value('Мой день')).toBe('Новый текст')
+    expect(pageSaid()).toBe(restartDone)
+    expect(times(restartDone)).toBe(1)
+    expect(document.activeElement).toBe(h1())
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true })
+
+    // Said once: the next unchanged read says nothing.
+    const count = reads()
+    await updated()
+    await reread()
+    expect(reads()).toBe(count + 1)
+    expect(pageSaid()).toBe('')
+  },
+)
+
+test("[web-live-lesson/R6-S15] the student's removal of an answer whose details did not load is not announced", async () => {
+  const server = answersServer()
+  await settled({
+    [ANSWERS]: server.route,
+    [PUT]: inTurn(accepted, refused, noContent),
+  })
+  await sendUnread(server)
+  // The next "Send" offers "Reload", and the reload shows the saved answer.
+  press('Мой день', en.studentLesson.send)
+  await tick()
+  server.entries = [stored({ submittedAt: '2026-03-02T09:10:00Z' })]
+  press('Мой день', en.studentLesson.reload)
+  await tick()
+  expect(notLoaded()).toBeNull()
+
+  fireEvent.click(restartButton()!)
+  server.entries = []
+  confirm(screen.getByRole('dialog'))
+  await tick()
+  expect(within(item('Мой день')).getByText(restartDone)).not.toBeNull()
+  const count = reads()
+  await updated()
+  await reread()
+
+  expect(reads()).toBe(count + 1)
+  expect(pageSaid()).toBe('')
+  expect(times(restartDone)).toBe(1)
+})
+
+test('[web-live-lesson/R5-S17] a kept lesson with held fields has no "Try again" of its own beside the session one', async () => {
+  const again = gate(failing)
+  backend({
+    [ANSWERS]: failing,
+    [SESSION]: inTurn(
+      () => Response.json(session()),
+      again.route,
+      () => Response.json(session()),
+    ),
+  })
+  open()
+  expect(await screen.findByText(en.studentLesson.answersFailed)).not.toBeNull()
+  await sendState(true, 's2')
+  const own = screen.getByRole('button', retryName)
+  own.focus()
+
+  await again.release()
+
+  expect(await screen.findByText(en.live.loadFailed)).not.toBeNull()
+  expect(screen.getByText(en.studentLesson.answersFailed)).not.toBeNull()
+  expect(screen.getAllByRole('button', retryName)).toHaveLength(1)
+  expect(own.isConnected).toBe(false)
+  expect(document.activeElement).toBe(h1())
+
+  // The session's "Try again" answers the same session: the lesson and its button stay.
+  fireEvent.click(screen.getByRole('button', retryName))
+  await waitFor(() => expect(screen.queryByText(en.live.loadFailed)).toBeNull())
+  expect(screen.getByText(en.studentLesson.answersFailed)).not.toBeNull()
+  const lessonReads = calls(LESSON).length
+  fireEvent.click(screen.getByRole('button', retryName))
+  await waitFor(() => expect(calls(LESSON)).toHaveLength(lessonReads + 1))
+})
+
+test('[web-live-lesson/R5-S17] a reload that fails beside the session error has no button, and focus elsewhere stays', async () => {
+  const again = gate(failing)
+  backend({
+    [SESSION]: inTurn(() => Response.json(session()), again.route),
+    [LESSON]: inTurn(firstLesson, failing),
+    [PUT]: refused,
+  })
+  open()
+  await screen.findByRole('heading', { name: 'Мой вечер' })
+  await sendState(true, 's2')
+  const typed = field('Мой вечер')
+  typed.focus()
+  await again.release()
+  expect(await screen.findByText(en.live.loadFailed)).not.toBeNull()
+  expect(document.activeElement).toBe(typed)
+  type('Мой день', 'Я читал')
+  press('Мой день', en.studentLesson.send)
+  const reload = await within(item('Мой день')).findByRole('button', {
+    name: en.studentLesson.reload,
+  })
+  reload.focus()
+
+  fireEvent.click(reload)
+
+  expect(await screen.findByText(en.studentLesson.loadFailed)).not.toBeNull()
+  expect(screen.getAllByRole('button', retryName)).toHaveLength(1)
+  expect(value('Мой день')).toBe('Я читал')
+  expect(document.activeElement).toBe(reload)
 })
