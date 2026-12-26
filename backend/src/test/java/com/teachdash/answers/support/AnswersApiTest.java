@@ -108,7 +108,7 @@ public abstract class AnswersApiTest extends StudentContentApiTest {
 	}
 
 	/** A 200 for a submit that had nothing to store and no stored answer to show (answers R32). */
-	protected static void assertNothingStored(Response response) {
+	public static void assertNothingStored(Response response) {
 		response.then().statusCode(200)
 				.body("$", hasKey("result"))
 				.body("result", nullValue())

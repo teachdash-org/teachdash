@@ -21,7 +21,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import com.teachdash.answers.support.ChoiceAnswersApiTest;
+import com.teachdash.answers.support.AnswerUnitApiTest;
 import com.teachdash.items.support.ChoicePayloads;
 import com.teachdash.items.support.DropdownPayloads;
 import com.teachdash.items.support.GapFillPayloads;
@@ -38,7 +38,7 @@ import io.restassured.response.Response;
 import tools.jackson.databind.JsonNode;
 
 /** answers R31: each unit of an item is checked and counted alone, for all ten automatically checked types. */
-class AnswerUnitTest extends ChoiceAnswersApiTest {
+class AnswerUnitTest extends AnswerUnitApiTest {
 
 	@Test
 	@DisplayName("[answers/R31-S1] gap-fill: only what is filled is checked and counted")
@@ -468,26 +468,6 @@ class AnswerUnitTest extends ChoiceAnswersApiTest {
 		assertUnit(moved, "pear", "wrong", 1, null, false, List.of("Fruits"));
 	}
 
-	/** "Анна Иванова" (anna.i@example.com) in a Russian course with a lesson holding one item. */
-	private Open openRussian(String type, String title, String payloadJson) {
-		UUID teacher = createTeacher("a@example.com", TEACHER_PASSWORD);
-		return openItemFor(teacher, "Русский язык", "ru", null, "Анна Иванова", "anna.i@example.com", type, title,
-				payloadJson);
-	}
-
-	private static Response put(TestClient student, Open open, UUID item, String answerJson) {
-		return submitRaw(student, open.course(), open.lesson(), item, body(answerJson));
-	}
-
-	private static JsonNode ok(Response response) {
-		response.then().statusCode(200);
-		return tree(response);
-	}
-
-	private JsonNode storedAnswer(Open open, UUID item) {
-		return answerOf(readAnswer(open.student(), item));
-	}
-
 	/** The words of each column of a stored sort answer, whose order inside a column does not matter. */
 	private List<Set<String>> storedColumns(Open open, UUID item) {
 		List<Set<String>> columns = new ArrayList<>();
@@ -497,22 +477,5 @@ class AnswerUnitTest extends ChoiceAnswersApiTest {
 			columns.add(words);
 		}
 		return columns;
-	}
-
-	private static void assertKeys(JsonNode response, String... keys) {
-		List<String> actual = new ArrayList<>();
-		JsonNode units = response.get("units");
-		if (units != null) {
-			units.forEach(unit -> actual.add(unit.path("key").asString(null)));
-		}
-		assertEquals(List.of(keys), actual, "unit keys of " + response);
-	}
-
-	private static void assertResult(JsonNode response, String result) {
-		assertEquals(json("\"" + result + "\""), response.get("result"), "result of " + response);
-	}
-
-	private static void assertComplete(JsonNode response) {
-		assertEquals(json("true"), response.get("complete"), "complete of " + response);
 	}
 }
