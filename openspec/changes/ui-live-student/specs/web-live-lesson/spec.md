@@ -65,6 +65,7 @@ For students only, `/student/live` SHALL show the running live lesson: its title
 - **WHEN** the first `state` carries `sessionId` `s2` and `teacherConnected` true, and the second session read answers `s2` with the lesson `l2` «Будущее время»
 - **THEN** the page shows the `h1` «Будущее время», the lesson `l2` with its own answers and "Teacher connected"
 - **AND** nothing typed or read for `l1` is kept, and no "The live lesson has ended." is shown
+- **AND** what a request of the earlier session brings later changes nothing: a sent answer is not announced as removed, and a 404 does not end the page
 
 #### Scenario: web-live-lesson/R5-S11 Answering on the live page
 - **GIVEN** a running page
@@ -109,7 +110,9 @@ For students only, `/student/live` SHALL show the running live lesson: its title
 - **WHEN** the first `state` carries `sessionId` `s2` and the second session read answers 500
 - **THEN** the lesson `l1` stays with the typed text, and "The live lesson could not be loaded." with "Try again" stands above it
 - **AND** a "Try again" that answers `s2` with the lesson `l2` shows `l2` in place of `l1`, the typed text gone
-- **AND** when the kept lesson also has its own error (a failed answers read or a failed reload), that error keeps its text and has no "Try again" while the session error stands, so the page has one "Try again"
+- **AND** when the kept lesson also has its own error (a failed answers read or a failed reload), that error keeps its text and has no "Try again" while the session error stands, so the page has one page-level "Try again" (an item keeps its own)
+- **AND** while the second session read is pending or failed, the answers of `l1` are not re-read and a 404 of its send or "Reload" does not end the page: the send shows "The answer could not be sent. Try again.", the "Reload" leaves the lesson as it is
+- **AND** a "Try again" that answers `s1` again resumes the re-reads at once
 
 #### Scenario: web-live-lesson/R5-S18 A word of a word list is added to the dictionary
 - **GIVEN** the lesson `l1` also has a word list item `i3`
@@ -188,6 +191,8 @@ The page SHALL announce a lost and a restored connection once each and stay usab
 - **WHEN** the `PUT` answers 200 and the older read then answers with the previous entry of `i1`
 - **THEN** that answer is not applied, and the answers are read again
 - **AND** the same holds for a read sent before the student's own "Answer again" was stored: the removed result does not come back
+- **AND** the read an item makes after its send, or by its own "Try again", is not taken when a re-read was applied while it ran: the item keeps what the re-read brought, and the answers are read again
+- **AND** "The answer could not be sent. Try again." goes when a read brings the sent value as the stored answer
 
 #### Scenario: web-live-lesson/R6-S12 What is typed is never overwritten
 - **GIVEN** the student has typed «Вечером я» into `i2` without sending, with focus there and the caret after «Вечером», and another tab of the student then sends `i2`
@@ -201,6 +206,7 @@ The page SHALL announce a lost and a restored connection once each and stay usab
 - **AND** an `answer-updated` whose read is unchanged announces nothing, and a later one with a new comment (`commentedAt` set) announces the text again
 - **AND** after a later window focus and its unchanged read, "Connection restored." is not in the status region again
 - **AND** a review first seen by a read that a `state` started, with no `answer-updated` since the last applied read, is shown and not announced; with one since then it is announced
+- **AND** a verdict or comment of the answer just sent is announced also when the read after the send had failed
 
 #### Scenario: web-live-lesson/R6-S14 The teacher resets an answer
 - **GIVEN** an answer of `i1` sent on this page, with its result shown, and new unsent text typed into the field
@@ -208,11 +214,15 @@ The page SHALL announce a lost and a restored connection once each and stay usab
 - **THEN** the result and "Answer again" of `i1` are gone, the typed text stays
 - **AND** "Answer removed. You can answer again." stands once in the page's visually hidden status region
 - **AND** the same holds when the answers read after that send had failed and the item shows its result with "Try again" (details not loaded)
+- **AND** what is left in the field counts as unsent, also the sent text unedited, and an item locked by a refused send opens again
+- **AND** a reset empties a recording or photo field, whose files are deleted; a newer unsent take or photo stays
+- **AND** a reset first seen by the item's own read after a send is announced by the next applied re-read after an `answer-updated`
 
 #### Scenario: web-live-lesson/R6-S15 The student's own change is not announced by the page
 - **GIVEN** a running page
 - **WHEN** the student sends an answer, or removes one with "Answer again", and `answer-updated` follows with a read that shows it
 - **THEN** the page's own status region gets no text, and only the item announces its result or removal as on the lesson page
+- **AND** a successful "Reload" that shows a sent answer as reviewed leaves nothing to announce later
 
 #### Scenario: web-live-lesson/R6-S16 A later read opens fields held after a failed one
 - **GIVEN** the first answers read failed and the fields are held
@@ -235,12 +245,14 @@ The page SHALL announce a lost and a restored connection once each and stay usab
 - **GIVEN** in separate runs a re-read of the answers waiting for its 300 ms, and one pending
 - **WHEN** `ended` arrives, then the window gets focus and the tab becomes visible
 - **THEN** no further read of the answers is sent, and the answer of the pending one is not applied
+- **AND** after the student leaves the page, a trigger that waited for a pending read sends nothing
 
 #### Scenario: web-live-lesson/R6-S20 The student's removal seen before it answers
 - **GIVEN** a running page with an answered `i1`, and the `DELETE` of its "Answer again" pending
 - **WHEN** `answer-updated` arrives, its re-read answers without `i1`, and then the `DELETE` answers 204
 - **THEN** the page's own status region gets no text, and the item announces the removal as on the lesson page
 - **AND** when the student then sends `i1` again, and a later `answer-updated` read holds no entry for it, "Answer removed. You can answer again." stands once in the page's status region
+- **AND** a removal is over once a "Reload" shows an answer of that item again: a later reset is announced
 
 #### Scenario: web-live-lesson/R6-S21 A reload the student asked for
 - **GIVEN** a running page with unsent text in `i2`, where a "Send" of `i1` answered 400 and `i1` offers "Reload"
@@ -271,4 +283,4 @@ The page SHALL announce a lost and a restored connection once each and stay usab
 - **THEN** focus is on the `h1`, and the page has not scrolled
 - **AND** the same holds for focus on "Send" of an item that the read sets "correct" or locked by sent homework, and on the "Try again" of a failed first answers read
 - **AND** the same holds for focus in a field that the read disables (locked by sent homework)
-- **AND** focus on a field that stays enabled is not moved
+- **AND** focus on a field that stays enabled, or that a pending send had already disabled, is not moved
