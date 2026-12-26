@@ -16,13 +16,43 @@
   }
 }
 
-/* The student's bar at the bottom of the page. It has a look only while it says something. */
+/* The student's bar, fixed at the bottom of the main column: above the tab bar, and from
+   64rem right of the rail. It has a look only while it says something. */
 .bottom {
+  position: fixed;
+  inset-inline: 0;
+  inset-block-end: var(--tabbar-occupied-height);
   box-sizing: border-box;
 }
 
+/* Below 64rem: the text over a full-width "Join". */
 .filled {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-inline);
   padding: var(--space-group);
   background: var(--color-surface);
   border-block-start: var(--border-width) solid var(--color-divider);
+}
+
+@media (min-width: 64rem) {
+  .bottom {
+    inset-inline-start: var(--rail-width);
+    inset-block-end: 0;
+  }
+
+  /* One row from the left edge of a page's content, "Join" right after the text. */
+  .filled {
+    flex-flow: row wrap;
+    align-items: center;
+    justify-content: flex-start;
+    gap: var(--space-button-gap);
+    padding-inline: var(--space-page);
+  }
+
+  .filled > [role='status'] {
+    max-inline-size: var(--reading-width);
+    min-inline-size: 0;
+  }
 }

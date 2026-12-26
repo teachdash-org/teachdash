@@ -23,6 +23,7 @@ import en from '../i18n/en.json'
 import ru from '../i18n/ru.json'
 import { FakeEventSource } from '../test-eventsource'
 import { setWide } from '../test-viewport'
+import frameStyles from '../ui/AppFrame.module.css'
 import { HomeworkBar } from '../ui/HomeworkBar'
 import { PlayIcon } from '../ui/icons'
 import { LiveSessionBottomBar } from '../ui/LiveSessionBanner'
@@ -927,5 +928,474 @@ test('[web-live-lesson/R4-S20] The bars stack, and what is reserved is their sum
   )
   expect(panel).toContain(
     'max-block-size: calc(100dvh - var(--tabbar-occupied-height) - var(--live-bar-height));',
+  )
+})
+
+// jsdom has no layout: each bottom bar gets the box it is given (top and bottom in a window
+// 768px high), and every other element the box `field`, so that only a guard keeps any
+// focused element from being taken as covered.
+type Box = [number, number]
+const LIVE_BOX: Box = [708, 768]
+const COVERED: Box = [720, 760]
+
+function stubBoxes(field: Box, other: () => Box = () => [0, 0]) {
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
+    function (this: Element) {
+      const [top, bottom] = this.classList.contains(bannerStyles.bottom)
+        ? LIVE_BOX
+        : this.hasAttribute('data-bottom-bar')
+          ? other()
+          : field
+      return { top, bottom, left: 0, right: 400 } as DOMRect
+    },
+  )
+}
+
+const scrolled = vi.mocked(Element.prototype.scrollIntoView)
+const NEAREST = [{ block: 'nearest' }]
+
+async function openLesson(answers: Route[]) {
+  scrolled.mockReset()
+  backend(answers, lessonRoutes)
+  await open('/student/courses/c1/lessons/l1')
+  return within(main()).getByRole<HTMLTextAreaElement>('textbox')
+}
+
+const focusOn = (element: HTMLElement) => act(() => element.focus())
+
+const next = () =>
+  Response.json(session({ id: 's2', lessonTitle: 'Будущее время' }))
+
+test('[web-live-lesson/R4-S22] A covered focused field is scrolled into view once, as the bar appears', async () => {
+  // given focus and the caret in a field where the bar will stand
+  const first = pending(running)
+  const field = await openLesson([first.route, running, next])
+  fireEvent.change(field, { target: { value: 'черновик' } })
+  focusOn(field)
+  field.setSelectionRange(3, 3)
+  stubHeights(60)
+  stubBoxes(COVERED)
+  const seen: string[][] = []
+  scrolled.mockImplementation(() => seen.push([barHeight(), reserved()]))
+
+  // when the bar appears
+  await first.release()
+
+  // then one scroll, made with the height set and reserved
+  expect(scrolled.mock.calls).toEqual([NEAREST])
+  expect(scrolled.mock.contexts).toEqual([field])
+  expect(seen).toEqual([['60px', 'calc(60px + var(--tabbar-occupied-height))']])
+  expect(document.activeElement).toBe(field)
+  expect(field.selectionStart).toBe(3)
+
+  // and the same session and then another one scroll nothing
+  await pass(30_000)
+  expect(reads()).toBe(3)
+  expect(region().textContent).toBe(invite('Будущее время'))
+  expect(scrolled).toHaveBeenCalledTimes(1)
+})
+
+test('[web-live-lesson/R4-S22] A field that the raised homework bar now covers is scrolled clear', async () => {
+  // given a field clear of the live bar's place and just above another bar, which moves up
+  // by the live bar's height as it does on a homework page
+  const first = pending(running)
+  const field = await openLesson([first.route])
+  const homeworkBar = document.createElement('div')
+  homeworkBar.setAttribute('data-bottom-bar', '')
+  main().append(homeworkBar)
+  focusOn(field)
+  stubHeights(60, 80)
+  stubBoxes([640, 680], () => (barHeight() ? [628, 708] : [688, 768]))
+
+  // when
+  await first.release()
+
+  // then
+  expect(scrolled.mock.calls).toEqual([NEAREST])
+  expect(scrolled.mock.contexts).toEqual([field])
+})
+
+const notCovered: [string, Box, (field: HTMLElement) => void][] = [
+  ['a field scrolled out below the window', [900, 940], () => {}],
+  ['a field clear above the bar', [600, 640], () => {}],
+  ['nothing', COVERED, (field) => field.blur()],
+  ['main, as after the skip link', COVERED, () => main().focus()],
+  [
+    'a rail or tab bar item',
+    COVERED,
+    () => screen.getByRole('button', { name: en.header.profile }).focus(),
+  ],
+  [
+    'a field in a sticky box',
+    COVERED,
+    (field) => (field.parentElement!.style.position = 'sticky'),
+  ],
+  [
+    'a field in a fixed box',
+    COVERED,
+    (field) => (field.parentElement!.style.position = 'fixed'),
+  ],
+]
+
+test.each(notCovered)(
+  '[web-live-lesson/R4-S22] Nothing is scrolled when focus is on %s',
+  async (_name, box, arrange) => {
+    // given
+    const first = pending(running)
+    const field = await openLesson([first.route])
+    focusOn(field)
+    act(() => arrange(field))
+    stubBoxes(box)
+
+    // when the bar appears
+    await first.release()
+
+    // then
+    expect(joinLink()).not.toBeNull()
+    expect(scrolled).not.toHaveBeenCalled()
+  },
+)
+
+test('[web-live-lesson/R4-S22] Nothing is scrolled under a modal dialog, and the bar is there when it closes', async () => {
+  // given focus in a covered field while a dialog is open
+  const first = pending(running)
+  const field = await openLesson([first.route])
+  focusOn(field)
+  const dialog = document.createElement('dialog')
+  dialog.setAttribute('open', '')
+  document.body.append(dialog)
+  stubBoxes(COVERED)
+
+  // when
+  await first.release()
+  dialog.remove()
+  await settle()
+
+  // then
+  expect(joinLink()).not.toBeNull()
+  expect(scrolled).not.toHaveBeenCalled()
+})
+
+const LESSON = '/student/courses/c1/lessons/l1'
+
+test('[web-live-lesson/R4-S23] A press that began before the bar appeared does not join', async () => {
+  // given a finger down on the page
+  const first = pending(running)
+  const field = await openLesson([first.route])
+  fireEvent.pointerDown(field)
+
+  // when the bar appears and the press ends as a click on "Join"
+  await first.release()
+  await press(joinLink()!, { detail: 1 })
+
+  // then
+  expect(where()).toBe(LESSON)
+
+  // and a press that begins now opens the live page
+  fireEvent.pointerDown(joinLink()!)
+  await press(joinLink()!, { detail: 1 })
+  expect(where()).toBe('/student/live')
+})
+
+test('[web-live-lesson/R4-S23] A click with no pointer press joins', async () => {
+  // given
+  await openLesson([running])
+
+  // when "Join" is activated by keyboard or assistive technology
+  await press(joinLink()!, { detail: 0 })
+
+  // then
+  expect(where()).toBe('/student/live')
+})
+
+test.each([
+  ['with Ctrl', { ctrlKey: true }],
+  ['with Meta', { metaKey: true }],
+  ['with Shift', { shiftKey: true }],
+  ['with Alt', { altKey: true }],
+  ['of the middle button', { button: 1 }],
+])(
+  '[web-live-lesson/R4-S23] A click %s is left to the browser, whenever its press began',
+  async (_name, init) => {
+    // given no press on the link
+    await openLesson([running])
+
+    // when
+    const prevented = pressAndSeeDefault(joinLink()!, { detail: 1, ...init })
+    await settle()
+
+    // then
+    expect(prevented).toBe(false)
+    expect(where()).toBe(LESSON)
+  },
+)
+
+test('[web-live-lesson/R4-S23] A press on an earlier bar does not count for the next one', async () => {
+  // given a press on "Join", and the bar gone and back since
+  await openLesson([running, none, running])
+  fireEvent.pointerDown(joinLink()!)
+  await pass(15_000)
+  expect(joinLink()).toBeNull()
+  await pass(15_000)
+
+  // when a click arrives whose press did not begin on this link
+  await press(joinLink()!, { detail: 1 })
+
+  // then
+  expect(where()).toBe(LESSON)
+})
+
+// A second field of the lesson page, the one focus moves to.
+function addField() {
+  const field = document.createElement('input')
+  const box = document.createElement('div')
+  box.append(field)
+  main().append(box)
+  return field
+}
+
+test('[web-live-lesson/R4-S29] Focus that moves under a shown bar is scrolled clear', async () => {
+  // given the bar and focus in a field
+  focusOn(await openLesson([running]))
+  const other = addField()
+  scrolled.mockClear()
+
+  // when focus moves on, as by Tab or the keyboard's next-field control
+  focusOn(other)
+
+  // then
+  expect(scrolled.mock.calls).toEqual([NEAREST])
+  expect(scrolled.mock.contexts).toEqual([other])
+  expect(document.activeElement).toBe(other)
+})
+
+test.each([
+  ['before the first answer', [never], 0],
+  ['with no live lesson', [none], 0],
+  ['after the bar went', [running, none], 15_000],
+])(
+  '[web-live-lesson/R4-S29] With no bar (%s) the frame scrolls nothing',
+  async (_name, answers, wait) => {
+    // given
+    focusOn(await openLesson(answers as Route[]))
+    const other = addField()
+    await pass(wait as number)
+    expect(joinLink()).toBeNull()
+    scrolled.mockClear()
+
+    // when
+    focusOn(other)
+
+    // then
+    expect(scrolled).not.toHaveBeenCalled()
+  },
+)
+
+test('[web-live-lesson/R4-S29] A press under way scrolls nothing', async () => {
+  // given the bar and a finger down on the page
+  const field = await openLesson([running])
+  const other = addField()
+  scrolled.mockClear()
+  fireEvent.pointerDown(field)
+
+  // when the press gives a field the focus
+  focusOn(other)
+
+  // then
+  expect(scrolled).not.toHaveBeenCalled()
+
+  // and after its click a move of focus scrolls again
+  fireEvent.click(other)
+  focusOn(field)
+  expect(scrolled.mock.contexts).toEqual([field])
+})
+
+test('[web-live-lesson/R4-S29] A press that began before the bar appeared scrolls nothing', async () => {
+  // given a finger down before the answer
+  const first = pending(running)
+  const field = await openLesson([first.route])
+  const other = addField()
+  fireEvent.pointerDown(field)
+
+  // when the bar appears and the press gives a field the focus
+  await first.release()
+  expect(joinLink()).not.toBeNull()
+  scrolled.mockClear()
+  focusOn(other)
+
+  // then
+  expect(scrolled).not.toHaveBeenCalled()
+})
+
+test.each(['sticky', 'fixed'])(
+  '[web-live-lesson/R4-S29] A control in a %s box is not scrolled',
+  async (position) => {
+    // given
+    await openLesson([running])
+    const other = addField()
+    other.parentElement!.style.position = position
+    scrolled.mockClear()
+
+    // when
+    focusOn(other)
+
+    // then
+    expect(scrolled).not.toHaveBeenCalled()
+  },
+)
+
+test('[web-live-lesson/R4-S29] On a homework page the field is scrolled clear with the bar too', async () => {
+  // given a homework page with its homework bar, the live read not answered
+  scrolled.mockReset()
+  const first = pending(running)
+  backend([first.route], {
+    'student/homework/h1': () =>
+      Response.json({
+        id: 'h1',
+        courseId: 'c1',
+        courseTitle: 'English B1',
+        teacherName: 'Anna',
+        title: 'Week 1',
+        instruction: null,
+        dueDate: null,
+        status: 'new',
+        createdAt: '2026-03-01T12:00:00Z',
+        sentAt: null,
+        reviewComment: null,
+        reviewCommentAt: null,
+        items: [
+          {
+            id: 'i1',
+            type: 'gap-fill',
+            title: null,
+            content: {
+              segments: [{ type: 'text', text: 'I have ' }, { type: 'gap' }],
+            },
+            lessonId: 'l1',
+            lessonTitle: TITLE,
+            available: true,
+            state: 'todo',
+            locked: false,
+            answer: null,
+          },
+        ],
+      }),
+  })
+  await open('/student/homework/h1')
+  expect(screen.getByRole('button', { name: /^Send/ })).toBeTruthy()
+  const field = within(main()).getByRole('textbox')
+
+  // without the live bar only the page scrolls it, as before
+  focusOn(field)
+  expect(scrolled.mock.contexts).toEqual([field])
+
+  // when the bar is shown and focus comes to the field again
+  await first.release()
+  act(() => field.blur())
+  scrolled.mockClear()
+  focusOn(field)
+
+  // then the frame does too; the second `nearest` scroll moves nothing
+  expect(scrolled.mock.contexts).toEqual([field, field])
+  expect(scrolled.mock.calls).toEqual([NEAREST, NEAREST])
+})
+
+// The rules of a CSS module without its comments.
+const rules = (name: string) =>
+  squash(css(name).replace(/\/\*.*?\*\//g, '')).trim()
+
+const FIXED =
+  '.bottom { position: fixed; inset-inline: 0; inset-block-end: var(--tabbar-occupied-height); box-sizing: border-box; }'
+const FIXED_WIDE =
+  '@media (min-width: 64rem) { .bottom { inset-inline-start: var(--rail-width); inset-block-end: 0; }'
+const END_PADDING =
+  '.column { container: main / inline-size; padding-block-end: var(--live-bar-height); }'
+const RAIL_LAYOUT =
+  '.withRail { display: grid; grid-template-columns: var(--rail-width) minmax(0, 1fr); min-height: 100vh; }'
+
+const column = () => document.querySelector(`.${frameStyles.column}`)!
+
+test('[web-live-lesson/R4-S19] The bar is fixed outside the page, which grows at its end only and is not scrolled', async () => {
+  // given focus in a field that no bar covers
+  const first = pending(running)
+  const field = await openLesson([first.route, none])
+  focusOn(field)
+  stubBoxes([300, 340])
+  const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+  const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => {})
+  const content = column().innerHTML
+
+  // when the bar appears, then it stands after the column and nothing inside changes
+  await first.release()
+  expect(joinLink()).not.toBeNull()
+  expect(bar()!.previousElementSibling).toBe(column())
+  expect(column().innerHTML).toBe(content)
+
+  // and when it disappears
+  await pass(15_000)
+  expect(joinLink()).toBeNull()
+  expect(column().innerHTML).toBe(content)
+
+  // nothing was scrolled, and the CSS keeps the bar out of the page's flow
+  for (const call of [scrolled, scrollTo, scrollBy]) {
+    expect(call).not.toHaveBeenCalled()
+  }
+  expect(rules('LiveSessionBanner')).toContain(FIXED)
+  expect(rules('LiveSessionBanner')).toContain(FIXED_WIDE)
+  expect(rules('AppFrame')).toContain(END_PADDING)
+})
+
+test('[web-live-lesson/R4-S30] On a short page the bar stands at the bottom of the window and the rail grows no padding', async () => {
+  // given Home below 64rem
+  backend([running])
+  await open()
+
+  // then the bar is between the column and the tab bar, outside the column
+  const tabs = bar()!.nextElementSibling!
+  expect(bar()!.previousElementSibling).toBe(column())
+  expect(tabs.contains(screen.getByRole('navigation'))).toBe(true)
+
+  // and at 64rem and wider it follows the column beside the rail
+  act(() => setWide(true))
+  await settle()
+  expect(bar()!.previousElementSibling).toBe(column())
+  expect(bar()!.parentElement!.classList.contains(frameStyles.withRail)).toBe(
+    true,
+  )
+
+  // fixed to the window, right of the rail from 64rem; the rail's layout has no padding
+  expect(rules('LiveSessionBanner')).toContain(FIXED)
+  expect(rules('LiveSessionBanner')).toContain(FIXED_WIDE)
+  expect(rules('AppFrame')).toContain(END_PADDING)
+  expect(rules('AppFrame')).toContain(RAIL_LAYOUT)
+})
+
+test('[web-live-lesson/R4-S27] A title of 200 characters wraps in full, with Join under it or after it', async () => {
+  // given the UI in Russian and a title with a word longer than a line
+  await setUiLanguage('ru')
+  const long = `${'Время '.repeat(10)}${'ы'.repeat(140)}`
+  expect(long).toHaveLength(200)
+  backend([() => Response.json(session({ lessonTitle: long }))])
+
+  // when
+  await open()
+
+  // then the whole title is in the bar, and nothing cuts or clamps it
+  expect(region().textContent).toBe(`Учитель начал онлайн-урок: ${long}`)
+  expect(rules('StatusMessage')).toMatch(
+    /\.status \{[^}]*overflow-wrap: anywhere;/,
+  )
+  const banner = rules('LiveSessionBanner')
+  expect(banner.slice(banner.indexOf('.bottom'))).not.toMatch(
+    /nowrap|clamp|text-overflow|overflow|[^-]height:|max-block-size/,
+  )
+
+  // below 64rem "Join" is under the text at full width
+  expect(banner).toContain(
+    '.filled { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-inline); padding: var(--space-group);',
+  )
+  // from 64rem one row from the content's left edge, wrapping
+  expect(banner).toContain(
+    ".filled { flex-flow: row wrap; align-items: center; justify-content: flex-start; gap: var(--space-button-gap); padding-inline: var(--space-page); } .filled > [role='status'] { max-inline-size: var(--reading-width); min-inline-size: 0; } }",
   )
 })

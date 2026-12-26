@@ -1,4 +1,13 @@
 import { useEffect, useRef, type FocusEvent, type RefObject } from 'react'
+import { BOTTOM_BAR_ATTRIBUTE } from './useReservedBottomBar'
+
+// The release events of a student's page: a press that is under way ends at its click, or at
+// a key: a touch gives the focus after `pointerup`.
+export const TOUCH_RELEASE_EVENTS = [
+  'click',
+  'pointercancel',
+  'keydown',
+] as const
 
 // WebKit reveals a focused field with its own scroll a moment after the focus, ignoring the
 // `scroll-padding` that reserves the tab bar and a sticky bar: a field behind them stays hidden
@@ -39,6 +48,34 @@ function isPinned(target: Element, root: Element) {
     if (position === 'sticky' || position === 'fixed') return true
   }
   return false
+}
+
+function overlaps(a: DOMRect, b: DOMRect) {
+  return (
+    a.top < b.bottom && a.bottom > b.top && a.left < b.right && a.right > b.left
+  )
+}
+
+// A bottom bar that appears can stand over the control that has the focus inside `root`: it
+// is scrolled clear, once (web-live-lesson R4-S22). Not one that no bar covers (it may be
+// scrolled out of view on purpose), not `main`, not one in a pinned box, and nothing under a
+// modal dialog.
+export function revealCoveredFocus(root: Element) {
+  const target = document.activeElement
+  if (
+    !(target instanceof HTMLElement) ||
+    !root.contains(target) ||
+    target.tagName === 'MAIN' ||
+    document.querySelector('dialog[open]') ||
+    isPinned(target, root)
+  ) {
+    return
+  }
+  const box = target.getBoundingClientRect()
+  const bars = [...document.querySelectorAll(`[${BOTTOM_BAR_ATTRIBUTE}]`)]
+  if (bars.some((bar) => overlaps(box, bar.getBoundingClientRect()))) {
+    scrollClear(target)
+  }
 }
 
 // Scrolls the focused field inside `rootRef`, or with `targets: 'controls'` any focused control,

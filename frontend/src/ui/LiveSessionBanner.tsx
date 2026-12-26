@@ -1,5 +1,14 @@
-import { useLayoutEffect, type Ref, type RefObject } from 'react'
+import {
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  type MouseEvent,
+  type Ref,
+  type RefObject,
+} from 'react'
 import { ButtonLink } from './ButtonLink'
+import { LiveBarShown } from './liveBarShown'
 import styles from './LiveSessionBanner.module.css'
 import { StatusMessage } from './StatusMessage'
 import { TextLink } from './TextLink'
@@ -71,6 +80,26 @@ export function LiveSessionBottomBar({
 
   useReservedBottomBar(ref, shown)
 
+  // After the reservation: the frame then scrolls a covered control clear of all the bars.
+  const tellFrame = useContext(LiveBarShown)
+  useEffect(() => {
+    if (!shown) return
+    tellFrame(true)
+    return () => tellFrame(false)
+  }, [tellFrame, shown])
+
+  // The bar appears under a finger or a pointer that may already be down: a click joins only
+  // when its press began on this link (web-live-lesson R4-S23). A click with no press
+  // (keyboard, assistive technology) and one that the browser handles itself (a modifier, the
+  // middle button) are never stopped.
+  const pressed = useRef<EventTarget>(null)
+  const onClick = (event: MouseEvent<HTMLAnchorElement>) => {
+    const { detail, button, ctrlKey, metaKey, shiftKey, altKey } = event
+    if (detail === 0 || button !== 0) return
+    if (ctrlKey || metaKey || shiftKey || altKey) return
+    if (pressed.current !== event.currentTarget) event.preventDefault()
+  }
+
   return (
     <div
       ref={ref}
@@ -80,7 +109,14 @@ export function LiveSessionBottomBar({
         {shown ? <span key={textKey}>{text}</span> : undefined}
       </StatusMessage>
       {shown ? (
-        <ButtonLink to={link.to} icon="play">
+        <ButtonLink
+          to={link.to}
+          icon="play"
+          onPointerDown={(event) => {
+            pressed.current = event.currentTarget
+          }}
+          onClick={onClick}
+        >
           {link.label}
         </ButtonLink>
       ) : null}

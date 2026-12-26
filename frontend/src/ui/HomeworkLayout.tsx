@@ -1,11 +1,7 @@
 import { useRef, type ReactNode } from 'react'
 import styles from './HomeworkLayout.module.css'
-import { useKeepFieldClear } from './keepFieldClear'
+import { TOUCH_RELEASE_EVENTS, useKeepFieldClear } from './keepFieldClear'
 import { MAIN_ID } from './Page'
-
-// A press that is under way ends at its click, or at a key: a touch gives the focus after
-// `pointerup`.
-const RELEASE_EVENTS = ['click', 'pointercancel', 'keydown'] as const
 
 // The `main` of the student's homework page: the head, the text and the panel, in this DOM
 // order at every width. A container query puts the panel beside the two from 59rem; one tree
@@ -21,7 +17,12 @@ export function HomeworkLayout({
 }) {
   // A control reached by Tab must not stay under the sticky bar (web-homework R16-S4).
   const main = useRef<HTMLElement>(null)
-  const fieldClear = useKeepFieldClear(main, RELEASE_EVENTS, true, 'controls')
+  const fieldClear = useKeepFieldClear(
+    main,
+    TOUCH_RELEASE_EVENTS,
+    true,
+    'controls',
+  )
 
   return (
     <main
