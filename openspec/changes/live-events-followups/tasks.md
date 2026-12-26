@@ -29,7 +29,7 @@ file changes.
 - [x] 4.1 Listener and hub: the lookup, `contentChanged` with the per-stream flag (D2, D4). Verify R19-S10 and R6-S11 pass. Prove with breaks, each restored: R19-S10 fails with the flag cleared after the write, and fails with no coalescing (every call queues); R6-S11 fails when `lessonContentChanged` hands its task to the scheduler directly instead of through `dispatch`, so the stopped scheduler throws.
 - [x] 4.2 `lessonContentDeleted` in one task, state then content, with the state step extracted (D5). Verify R19-S9, R7 and the draft drop tests pass.
 - [x] 4.3 Publish from every writer of D3. Verify R19-S1 to S8 and S11, R13-S14 (both tests), R7-S12, R7-S15 and items/R11-S5 (`MoveItemLiveTest`, changed in 1.7) pass, and `ItemAttemptsAnswersTest` still passes unchanged. Prove R19-S11 by a break: it fails when the lookup drops the maximum-duration cutoff.
-- [ ] 4.4 Before the code gate, check whether #1295 is on `main`. If it is, merge `main`, publish on hide and show of a part, add "part hide or show" to R19 with a scenario and its test (the test change needs approval, a HARD STOP, before the publish). If it is not, record that hide and show of a part go to part 2. Verify the PR description says which.
+- [x] 4.4 Before the code gate, check whether #1295 is on `main`. If it is, merge `main`, publish on hide and show of a part, add "part hide or show" to R19 with a scenario and its test (the test change needs approval, a HARD STOP, before the publish). If it is not, record that hide and show of a part go to part 2. Verify the PR description says which.
 - [ ] 4.5 `scripts/full-build` is green, scenario coverage included.
 
 ## Workflow follow-up

@@ -69,6 +69,12 @@ Tests phase, decided by the main agent on the engineer's delegation:
 - R18-S1 and S2: "no other event" is read from the moment both streams are open; the first stream's
   `presence-changed` for the second connect comes before that.
 
+Code phase, decided by the main agent on the engineer's delegation:
+
+- 2026-12-26, before the code gate: #1295 is still open, so hide and show of a part go to part 2 (B3).
+  #1297 is merged, so nothing blocks part 2 for the attempt-limit writes; they stay there (B2),
+  because this spec was approved without `items` R12.
+
 ## Why
 
 A dead stream looks connected, because the page cannot see the comment heartbeat. An open live page
