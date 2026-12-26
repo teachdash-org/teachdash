@@ -16,7 +16,7 @@ Backend scenarios only, one test per scenario, the scenario ID in the title. Con
 
 ## 3. Order and overlap (backend)
 
-- [ ] 3.1 `LayoutParser`: read `continues`, ignore, substitute and count as in design.md, remove overlaps over the listed rectangles with the bounding crop of a kept continuation, order by R20; `PageAnalyser` carries `continues` into the blocks and adds both counts to its INFO line. Verify: the tests of R20, R21-S4, S12, S13, the order and counts of R21-S6, and R11 pass
+- [x] 3.1 `LayoutParser`: read `continues`, ignore, substitute and count as in design.md, remove overlaps over the listed rectangles with the bounding crop of a kept continuation, order by R20; `PageAnalyser` carries `continues` into the blocks and adds both counts to its INFO line. Verify: the tests of R20, R21-S4, S12, S13, the order and counts of R21-S6, and R11 pass
 
 ## 4. Stacked image (backend)
 

@@ -82,14 +82,24 @@ public class PageAnalyser {
 			Course course) {
 	}
 
-	/** What the layout call gave: blocks, or why there are none. */
+	/** What the layout call gave: what was read from its answer, or why there is nothing. */
 	private record Layout(
-			List<LayoutParser.Block> blocks,
+			LayoutParser.Parsed parsed,
 			String stoppedBy,
 			String causeCode) {
 
-		static Layout of(List<LayoutParser.Block> blocks) {
-			return new Layout(blocks, null, null);
+		private static final LayoutParser.Parsed NOTHING = new LayoutParser.Parsed(List.of(), 0, 0);
+
+		static Layout of(LayoutParser.Parsed parsed) {
+			return new Layout(parsed, null, null);
+		}
+
+		static Layout none(String stoppedBy, String causeCode) {
+			return new Layout(NOTHING, stoppedBy, causeCode);
+		}
+
+		List<LayoutParser.Block> blocks() {
+			return parsed.blocks();
 		}
 	}
 
@@ -101,16 +111,16 @@ public class PageAnalyser {
 	public PageAnalysis analyse(UUID teacherId, UUID importId, int n, UUID courseId, Runnable afterCall) {
 		Target target = guarded(() -> target(teacherId, importId, n, courseId));
 		if (target.page().width() < CropRect.MIN_SIDE || target.page().height() < CropRect.MIN_SIDE) {
-			return finished(target, new PageAnalysis(List.of(), null, LAYOUT_INVALID, null));
+			return finished(target, new PageAnalysis(List.of(), null, LAYOUT_INVALID, null), Layout.none(null, null));
 		}
 		Layout layout = guarded(() -> layout(target));
 		if (layout.stoppedBy() != null) {
-			return finished(target, new PageAnalysis(List.of(), layout.stoppedBy(), null, null));
+			return finished(target, new PageAnalysis(List.of(), layout.stoppedBy(), null, null), layout);
 		}
 		// outside every try: the callback's exception is neither mapped nor replaced
 		afterCall.run();
 		if (layout.blocks().isEmpty()) {
-			return finished(target, new PageAnalysis(List.of(), null, LAYOUT_INVALID, layout.causeCode()));
+			return finished(target, new PageAnalysis(List.of(), null, LAYOUT_INVALID, layout.causeCode()), layout);
 		}
 
 		List<PageAnalysis.Block> blocks = new ArrayList<>();
@@ -139,7 +149,7 @@ public class PageAnalyser {
 				}
 			}
 		}
-		return finished(target, new PageAnalysis(List.copyOf(blocks), stoppedBy, null, null));
+		return finished(target, new PageAnalysis(List.copyOf(blocks), stoppedBy, null, null), layout);
 	}
 
 	private Target target(UUID teacherId, UUID importId, int n, UUID courseId) {
@@ -165,23 +175,23 @@ public class PageAnalyser {
 				target.teacherId(),
 				answer -> parse(answer, target.page()).isPresent());
 		try {
-			return Layout.of(parse(llm.complete(request).answer(), target.page()).orElse(List.of()));
+			return Layout.of(parse(llm.complete(request).answer(), target.page()).orElse(Layout.NOTHING));
 		}
 		catch (ApiException e) {
 			if (STOP_CODES.contains(e.code())) {
-				return new Layout(List.of(), e.code(), null);
+				return Layout.none(e.code(), null);
 			}
 			if (PROVIDER_FAILURES.contains(e.code())) {
-				return new Layout(List.of(), null, e.code());
+				return Layout.none(null, e.code());
 			}
 			if ("LLM_BAD_ANSWER".equals(e.code())) {
-				return Layout.of(List.of());
+				return Layout.none(null, null);
 			}
 			throw e;
 		}
 	}
 
-	private Optional<List<LayoutParser.Block>> parse(String answer, ImportPage page) {
+	private Optional<LayoutParser.Parsed> parse(String answer, ImportPage page) {
 		return LayoutParser.parse(
 				answer, page.width(), page.height(), properties.maxBlocks(), extractors.codes());
 	}
@@ -192,9 +202,8 @@ public class PageAnalyser {
 		ItemExtractor extractor = extractors.find(found.type()).orElseThrow();
 		try {
 			ExtractionAnswer draft = regions.ask(target.teacherId(), target.course(), extractor, jpeg);
-			// STUB (content-import R21): the null is the continuation
-			return new PageAnalysis.Block(index, found.rect(), null, found.type(), PageAnalysis.Status.EXTRACTED,
-					draft.payload(), draft.answerSource(), null);
+			return new PageAnalysis.Block(index, found.rect(), found.continues(), found.type(),
+					PageAnalysis.Status.EXTRACTED, draft.payload(), draft.answerSource(), null);
 		}
 		catch (ApiException e) {
 			if (STOP_CODES.contains(e.code()) || PROVIDER_FAILURES.contains(e.code())
@@ -206,9 +215,8 @@ public class PageAnalyser {
 	}
 
 	private static PageAnalysis.Block failed(int index, LayoutParser.Block found, String code) {
-		// STUB (content-import R21): the second null is the continuation
 		return new PageAnalysis.Block(
-				index, found.rect(), null, found.type(), PageAnalysis.Status.FAILED, null, null, code);
+				index, found.rect(), found.continues(), found.type(), PageAnalysis.Status.FAILED, null, null, code);
 	}
 
 	/** A refusal goes on as it is; of any other exception only the class name and trace do. */
@@ -224,7 +232,7 @@ public class PageAnalyser {
 		}
 	}
 
-	private static PageAnalysis finished(Target target, PageAnalysis result) {
+	private static PageAnalysis finished(Target target, PageAnalysis result, Layout layout) {
 		long extracted = result.blocks()
 				.stream()
 				.filter(block -> block.status() == PageAnalysis.Status.EXTRACTED)
@@ -232,8 +240,10 @@ public class PageAnalyser {
 		String outcome = Optional.ofNullable(result.stoppedBy())
 				.or(() -> Optional.ofNullable(result.failureCode()))
 				.orElse("OK");
-		log.info("Page analysis: import {} page {} blocks {} extracted {} outcome {}",
-				target.importId(), target.page().n(), result.blocks().size(), extracted, outcome);
+		log.info("Page analysis: import {} page {} blocks {} extracted {} outcome {}"
+				+ " ignored continuations {} dropped by continuations {}",
+				target.importId(), target.page().n(), result.blocks().size(), extracted, outcome,
+				layout.parsed().ignoredContinuations(), layout.parsed().droppedByContinuations());
 		return result;
 	}
 
