@@ -403,7 +403,7 @@ A gap-fill answer SHALL have one string per gap. A gap is right iff it equals on
 
 #### Scenario: answers/R4-S1 Every gap matched by any of its accepted answers is correct
 - **GIVEN** a logged-in student with an open lesson holding an English gap-fill item "The ___ sat on the ___." with the gaps ("cat", "kitty") and ("mat", "rug", "carpet")
-- **WHEN** the student submits ["cat", "mat"], ["kitty", "carpet"], and ["kitty", "rug"]
+- **WHEN** the student submits ["cat", "mat"], ["kitty", "carpet"], and ["kitty", "rug"], each as a first answer: the student restarts the item (R15) before each next submit
 - **THEN** all three responses are 200 with the result "correct"
 
 #### Scenario: answers/R4-S2 One wrong gap, a swapped order or a blank string is wrong
@@ -433,7 +433,7 @@ A gap-fill answer SHALL have one string per gap. A gap is right iff it equals on
 
 #### Scenario: answers/R4-S7 Typographic quotes, apostrophes and dashes equal the plain ones
 - **GIVEN** the table U+2018 and U+2019 to U+0027, U+00AB, U+00BB, U+201C, U+201D and U+201E to U+0022, U+2010, U+2011, U+2013, U+2014 and U+2212 to U+002D, and a logged-in student with an open lesson holding an English gap-fill item with the gaps ("don't"), ("\"yes\"") and ("well-known")
-- **WHEN** the student submits ["don’t", "«yes»", "well–known"], ["don‘t", "“yes”", "well—known"], ["don't", "„yes”", "well‐known"], ["don’t", "\"yes\"", "well‑known"] and ["don't", "\"yes\"", "well−known"]
+- **WHEN** the student submits ["don’t", "«yes»", "well–known"], ["don‘t", "“yes”", "well—known"], ["don't", "„yes”", "well‐known"], ["don’t", "\"yes\"", "well‑known"] and ["don't", "\"yes\"", "well−known"], each as a first answer: the student restarts the item (R15) before each next submit
 - **THEN** all five responses are 200 with the result "correct"
 
 #### Scenario: answers/R4-S8 Trailing end-of-answer punctuation is ignored and inner punctuation is not
@@ -468,7 +468,7 @@ A gap-fill answer SHALL have one string per gap. A gap is right iff it equals on
 
 #### Scenario: answers/R4-S14 A Russian item also ignores the stress mark
 - **GIVEN** a logged-in student "Анна Иванова" assigned to a course with the instruction language "ru" and no target language, with an open lesson holding a gap-fill item with the gaps ("замок") and ("Всё")
-- **WHEN** "Анна Иванова" submits ["за\u0301мок", "все"], ["замо\u0301к", "ВСЁ"] and ["замок", "Всё."]
+- **WHEN** "Анна Иванова" submits ["за\u0301мок", "все"], ["замо\u0301к", "ВСЁ"] and ["замок", "Всё."], each as a first answer: the student restarts the item (R15) before each next submit
 - **THEN** all three responses are 200 with the result "correct"
 
 #### Scenario: answers/R4-S15 The Russian rules apply only to a course with Russian as a language
@@ -531,7 +531,7 @@ The system SHALL read per language code, under `teachdash.answers.normalisation.
 
 #### Scenario: answers/R5-S6 The locale of the target language folds the case, else the locale of the instruction language
 - **GIVEN** the configuration with the locale `tr` for `en` and the shipped locale `ru` for `ru`, and a logged-in student with an open lesson in a course with the instruction language "ru" and the target language "en" holding a gap-fill item with the gap ("\u0131s\u0131") (dotless \u0131), an open lesson in a course with the instruction language "ru" and no target language holding a gap-fill item with the gap ("\u0131s\u0131"), and an open lesson in a course with the instruction language "en" and the target language "de" (no entry for `de`) holding a gap-fill item with the gaps ("\u0131s\u0131") and ("Ada")
-- **WHEN** the student submits ["isi"] to each of the first two items, and ["isi", "ada"] and ["\u0131s\u0131", "ada"] to the third
+- **WHEN** the student submits ["isi"] to each of the first two items, and ["isi", "ada"] and ["\u0131s\u0131", "ada"] to the third, each as a first answer: the student restarts the third item (R15) before its second submit
 - **THEN** the response for the course with the target language "en" is 200 with the result "wrong" (Turkish folding keeps \u0131 and i apart), the response for the course with no target language is 200 with the result "correct", and for the third item the response to ["isi", "ada"] is 200 with the result "wrong" (the target has no entry, so the locale of `en` applies) and the response to ["\u0131s\u0131", "ada"] is 200 with the result "correct"
 
 #### Scenario: answers/R5-S7 With no locale configured the root locale folds the case, and an entry with rules and no locale gives its rules only

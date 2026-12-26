@@ -17,7 +17,7 @@
 
 #### Scenario: item-numeric/R3-S3 A string that is not a plain decimal number is refused at the element without echo
 - **GIVEN** a logged-in student with an open lesson holding a numeric item with one question (answer "5", tolerance "0"), and the log output being captured
-- **WHEN** the student submits, as the one element of `answer`, "+5", ".5", "5.", "1e3", "1 000", "1,000.5", "1.2.3", "5-", "--5", "- 5", "abc", "−5" (the Unicode minus), "５" (a fullwidth digit), "٣" (an Arabic-Indic digit), "Infinity" and "NaN", and then "005", " 5 " and "5,0"
+- **WHEN** the student submits, as the one element of `answer`, "+5", ".5", "5.", "1e3", "1 000", "1,000.5", "1.2.3", "5-", "--5", "- 5", "abc", "−5" (the Unicode minus), "５" (a fullwidth digit), "٣" (an Arabic-Indic digit), "Infinity" and "NaN", and then "005", " 5 " and "5,0", each of the last three as a first answer: the student restarts the item (answers R15) before each next one of them
 - **THEN** the first sixteen responses are 400 `VALIDATION_FAILED` with `errors` exactly `[{field: "answer[0]", code: "INVALID_FORMAT"}]`, no body or captured log output contains a sent value, the last three are 200 with the result `correct`, and `answers` has only the row of the last submit
 
 #### Scenario: item-numeric/R3-S4 The element is checked for type, then length as sent, then stripped, and the answer is stored as sent

@@ -27,9 +27,9 @@ A changed test keeps its assertions except where a decision (E, D, O in proposal
   - Races: R31-S31 fails in both runs when the row is read before the wait instead of under the lock; S32 without the increment of a unit's count (its row `attempts` too); S34 when the new update keeps `comment_text`, and its comment sent second leaves no current comment
   - Finished unit skipped ("state.ok, or used up"): R19-S4, S5 (first and third submit), S6 (fifth), S8, S13, R19-S10 (putBefore row); stored values of R31-S1 (second, third), S3, S4, S5, S6, S7 (two columns); R31-S14, S16, S18 (fourth submit), S22, S25 (0 attempts); item-label-pictures/R4-S8 read entries
   - Equal to stored skipped: R19-S2, R24-S1, S2, S5 (correct row, upgrade only), S11
-  - Empty sent unit keeps the stored value: R31-S1 (third), S2; S19 (no count for a unit not sent)
-  - Limit n-1 (break: `attemptsMax` = `maxAttempts`): R20-S2, R31-S2, S3, S5, S6, S7, S9, S10, S16 (4, and the current limit at the read)
-  - Payload compared, not the version: R24-S3 after the title save; R31-S21 (state read though the payload differs), S41 (old value kept); guard "item edited since"
+  - Empty sent unit keeps the stored value: R31-S1 (third), S2; S19 (no count for a unit not sent); the sort guard (a placed word that the submit leaves out dropped by `merge`)
+  - Limit n-1 (break: `attemptsMax` = `maxAttempts`): R20-S2, R31-S2, S3, S5, S6, S7, S9, S10, S16 (4, and the current limit at the read); the guards for label pictures `drag` (no n), a word box with a repeated word (repeats counted) and with one distinct word (`attemptsMax` 0)
+  - Payload compared, not the version: R24-S3 after the title save; R31-S21 (state read though the payload differs), S41 (old value kept; `unanswered`: `complete` dropped from the progress count); guard "item edited since"
   - Nothing to check writes nothing and sends no event: R19-S2, R31-S13, S23 (snapshot not updated, `itemChanged` true), R32-S4 (no row), item-reorder/R4-S2 third read, item-sort/R3-S3 empty reads
   - `redo` write when nothing is checked: R21-S3, R24-S4, R31-S26 (comment, both times, `unit_attempts`, two events), S35 (snapshot and version unchanged); S27 (a `redo` unit not finished at the limit)
   - Units per type: R31-S11 (null, and `[]` where an option is right), S12 (raw JSON compared; the move counted), S36 (every blank treated as empty)
