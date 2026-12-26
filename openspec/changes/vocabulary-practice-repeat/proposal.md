@@ -25,7 +25,7 @@ Unattended run. "Issue" marks what #1085 asks; "main agent" marks a point decide
 - **D19** (main agent). A small change: no new class layer, no general idempotency mechanism, no header, no config property for the 10.
 - **D20** (main agent, tests phase). The migration is V58: the open PR #1305 now holds V57. Compared again right before the merge.
 - **D21** (main agent, tests phase). Each condition of the design has a case that turns red without it; the breaks that tasks.md did not name yet are added to 3.2. The existing `@Transactional` has no case of its own; the code review reads it.
-- **D28** (main agent, code phase). Conditions the finished code showed no test holds get more cases under the same THENs, with no change of the spec: the pruning counts per entry (S10), the group lengths, hex digits and hyphens of the key (S5), the redacted `toString` of the kept result (S13). Two have no case, because no response can show them: `requestId != null` before the lookup (it saves a query) and the newline in the hash.
+- **D28** (main agent, code phase). Conditions the finished code showed no test holds get more cases under the same THENs, with no change of the spec: the pruning counts per entry (S10), the group lengths, hex digits and hyphens of the key (S5), the redacted `toString` of the kept result (S13), the UTF-8 bytes in the hash, so that two Cyrillic answers of one length differ (S3). Two have no case, because no response can show them: `requestId != null` before the lookup (it saves a query) and the newline in the hash.
 
 ## Research
 
