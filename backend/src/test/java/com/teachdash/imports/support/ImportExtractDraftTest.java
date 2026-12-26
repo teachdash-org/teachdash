@@ -100,10 +100,15 @@ public abstract class ImportExtractDraftTest extends ImportExtractApiTest {
 
 	/** A draft, then its payload posted as an item of the type to a new lesson part of the course. */
 	protected Draft roundTrip(Scene a, UUID course, String type, String answer) {
+		return posted(a, itemsPath(a, course), course, type, answer);
+	}
+
+	/** As {@link #roundTrip}, into a lesson part that exists already: a course has one {@link #itemsPath}. */
+	protected Draft posted(Scene a, String items, UUID course, String type, String answer) {
 		Draft draft = draft(a, course, type, answer);
 		Map<String, Object> payload = draft.payload() == null ? Map.of() : draft.payload();
 		int created = a.client()
-				.post(itemsPath(a, course), Map.of("type", type, "payload", payload))
+				.post(items, Map.of("type", type, "payload", payload))
 				.statusCode();
 		return new Draft(draft.outcome(), draft.type(), draft.answerSource(), draft.payload(), draft.requests(),
 				created);

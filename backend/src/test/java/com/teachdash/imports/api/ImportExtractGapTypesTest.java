@@ -2,6 +2,8 @@ package com.teachdash.imports.api;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -9,12 +11,21 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.regex.Pattern;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 
 import com.teachdash.imports.support.ImportExtractDraftTest;
+
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.classic.spi.ThrowableProxyUtil;
+import ch.qos.logback.core.read.ListAppender;
 
 /** content-import R9: drafts of the gap family, {@code gap-fill}, {@code gap-fill-word-box} and {@code dropdown}. */
 class ImportExtractGapTypesTest extends ImportExtractDraftTest {
@@ -177,13 +188,18 @@ class ImportExtractGapTypesTest extends ImportExtractDraftTest {
 		valid.put(DROPDOWN, pieces(text("A "), choice("x", List.of("x", "y"))));
 		List<String> common = List.of("\"pieces\"", "one gap for every blank mark", "underscores", "brackets",
 				"mark that shows the answer", "filled-in blank is a gap", "Never write", "printed answer key",
-				"leave no underscores", "Keep sentence numbers and line breaks", "form that fits the sentence");
+				"leave no underscores", "Keep sentence numbers and line breaks", "form that fits the sentence",
+				"at most 25 gaps", "Only accepted answers and extra words may be left out for a limit",
+				"Never leave out or shorten a sentence, gap, option, question, statement or pair",
+				"when the exercise has more");
 		Map<String, List<String>> own = Map.of(
-				GAP_FILL, List.of("\"answers\"", "printed word box as text"),
-				WORD_BOX, List.of("\"answer\"", "\"extraWords\"", "word box out of the text", "must change their form",
-						"fill no gap", "Answer \"other_type\""),
+				GAP_FILL, List.of("\"answers\"", "printed word box as text", "at most 5 accepted answers per gap",
+						"at most 100 characters"),
+				WORD_BOX, List.of("\"answer\"", "\"extraWords\"", "word box out of the text",
+						"Answer \"other_type\" when the words of the box must change their form", "fill no gap",
+						"at most 10 extra words", "first 10 in the printed order"),
 				DROPDOWN, List.of("\"options\"", "\"correct\"", "copied exactly", "choice printed in the line",
-						"remove it from the text"));
+						"remove it from the text", "2 to 5 options per gap"));
 
 		// when and then
 		assertPrompts(a, valid, common, own);
@@ -267,16 +283,16 @@ class ImportExtractGapTypesTest extends ImportExtractDraftTest {
 		cases.put("texts of 250 and 250", new Case(GAP_FILL,
 				pieces(text(chars.apply(250)), text("b".repeat(250)), answers("x")), OK_ONCE));
 		cases.put("6 answers", new Case(GAP_FILL,
-				pieces(text("A "), answers("a", "b", "c", "d", "e", "f")), INVALID_ONCE));
+				pieces(text("A "), answers("a", "b", "c", "d", "e", "f")), OK_ONCE));
 		cases.put("5 answers", new Case(GAP_FILL,
 				pieces(text("A "), answers("a", "b", "c", "d", "e")), OK_ONCE));
 		cases.put("answer of 101",
 				new Case(GAP_FILL, pieces(text("A "), answers("x", chars.apply(101))), INVALID_ONCE));
 		cases.put("answer of 100", new Case(GAP_FILL, pieces(text("A "), answers(chars.apply(100))), OK_ONCE));
-		cases.put("answers a, a", new Case(GAP_FILL, pieces(text("A "), answers("a", "a", "b")), INVALID_ONCE));
+		cases.put("answers a, a", new Case(GAP_FILL, pieces(text("A "), answers("a", "a", "b")), OK_ONCE));
 		cases.put("answer of one space", new Case(GAP_FILL, pieces(text("A "), answers("x", " ")), INVALID_ONCE));
 		cases.put("11 extra words", new Case(WORD_BOX,
-				boxed(List.of(words.apply(11)), text("A "), word("x")), INVALID_ONCE));
+				boxed(List.of(words.apply(11)), text("A "), word("x")), OK_ONCE));
 		cases.put("10 extra words", new Case(WORD_BOX,
 				boxed(List.of(words.apply(10)), text("A "), word("x")), OK_ONCE));
 		cases.put("extra word of 101", new Case(WORD_BOX,
@@ -284,7 +300,7 @@ class ImportExtractGapTypesTest extends ImportExtractDraftTest {
 		cases.put("extra word of 100", new Case(WORD_BOX,
 				boxed(List.of(chars.apply(100)), text("A "), word("x")), OK_ONCE));
 		cases.put("extra word equal to an answer", new Case(WORD_BOX,
-				boxed(List.of("den", "x"), text("A "), word("x")), INVALID_ONCE));
+				boxed(List.of("den", "x"), text("A "), word("x")), OK_ONCE));
 		cases.put("1 option", new Case(DROPDOWN, pieces(text("A "), choice("a", List.of("a"))), INVALID_ONCE));
 		cases.put("2 options", new Case(DROPDOWN, pieces(text("A "), choice("a", List.of("a", "b"))), OK_ONCE));
 		cases.put("6 options", new Case(DROPDOWN,
@@ -304,8 +320,17 @@ class ImportExtractGapTypesTest extends ImportExtractDraftTest {
 		cases.put("option of one space", new Case(DROPDOWN,
 				pieces(text("A "), choice("a", List.of("a", "b", " "))), INVALID_ONCE));
 
-		// when and then
-		assertCases(a, cases);
+		// when and then: the four cases that are joined or cut give the payload of R22
+		assertAll(
+				() -> assertCases(a, cases),
+				() -> assertPayload(a, GAP_FILL, cases.get("6 answers"), List.of(
+						textSegment("A "), gapSegment("a", "b", "c", "d", "e")), null),
+				() -> assertPayload(a, GAP_FILL, cases.get("answers a, a"), List.of(
+						textSegment("A "), gapSegment("a", "b")), null),
+				() -> assertPayload(a, WORD_BOX, cases.get("11 extra words"), List.of(
+						textSegment("A "), wordSegment("x")), List.of(words.apply(10))),
+				() -> assertPayload(a, WORD_BOX, cases.get("extra word equal to an answer"), List.of(
+						textSegment("A "), wordSegment("x")), List.of("den")));
 	}
 
 	@Test
@@ -363,5 +388,338 @@ class ImportExtractGapTypesTest extends ImportExtractDraftTest {
 				() -> assertEquals(new Draft("200", GAP_FILL, "page", Map.of("segments",
 						List.of(textSegment(hostile), gapSegment("<b>x</b>"))), 1, null), draft),
 				() -> assertCases(a, refused));
+	}
+
+	@Test
+	@DisplayName("[content-import/R7-S12] Every exercise prompt refuses to guess the answers of a recording")
+	void everyExercisePromptRefusesToGuessTheAnswersOfARecording() {
+		// given teacher A with an import and a course, and a valid answer of each type
+		Scene a = scene("a@example.com");
+		Map<String, String> exercises = new LinkedHashMap<>();
+		exercises.put(GAP_FILL, pieces(text("A "), answers("x")));
+		exercises.put(WORD_BOX, boxed(List.of(), text("A "), word("x")));
+		exercises.put(DROPDOWN, pieces(text("A "), choice("x", List.of("x", "y"))));
+		exercises.put("test", raw(Map.of("questions", List.of(Map.of("text", "Q?", "options",
+				List.of(Map.of("text", "x", "correct", true), Map.of("text", "y", "correct", false)))))));
+		exercises.put("true-false", raw(Map.of("allowNotStated", false, "statements",
+				List.of(Map.of("text", "Snow is white.", "answer", "true")))));
+		exercises.put("matching", raw(Map.of("pairs",
+				List.of(Map.of("left", "cow", "right", "calf"), Map.of("left", "hen", "right", "chick")))));
+
+		// when
+		Map<String, String> prompts = new LinkedHashMap<>();
+		exercises.forEach((type, answer) -> prompts.put(type, userText(a, type, answer)));
+		String theoryPrompt = userText(a, "theory", theory("Text."));
+
+		// then
+		String sentence = "Answer \"other_type\" when the answers depend on a recording and the page does not print "
+				+ "the solution of every part; a solved example is not such a solution.";
+		assertAll(
+				() -> assertAll(prompts.entrySet()
+						.stream()
+						.map(prompt -> () -> assertEquals(1, prompt.getValue().split(Pattern.quote(sentence), -1).length
+								- 1, prompt.getKey() + ": " + prompt.getValue()))),
+				() -> assertFalse(theoryPrompt.contains("depend on a recording"), theoryPrompt),
+				() -> assertFalse(theoryPrompt.contains("solved example"), theoryPrompt));
+	}
+
+	/** The user text of the one request of an extraction that succeeds. */
+	private String userText(Scene a, String type, String answer) {
+		assertEquals("200", outcome(extract(a, a.course(), type, answer)), type);
+		return llm.requests().get(0).userText();
+	}
+
+	/** Extracts the answer of the case and compares the whole payload; null extraWords means no such key. */
+	private void assertPayload(Scene a, String type, Case c, List<Map<String, Object>> segments,
+			List<?> extraWords) {
+		Map<String, Object> payload = new LinkedHashMap<>();
+		payload.put("segments", segments);
+		if (extraWords != null) {
+			payload.put("extraWords", extraWords);
+		}
+		assertEquals(new Draft("200", type, "page", payload, 1, null), draft(a, a.course(), type, c.answer()));
+	}
+
+	@Test
+	@DisplayName("[content-import/R22-S1] English gap-fill answers are unified and joined")
+	void englishGapFillAnswersAreUnifiedAndJoined() {
+		// given teacher A with an en course, and repeated answers with several apostrophes
+		Scene a = scene("a@example.com");
+		String answer = pieces(text("It\u2019s late. I "),
+				answers("can't", "can\u2019t", "cannot", "could not", "can not", "am unable to"),
+				text(" go, and he "), answers("won\u2018t", "won\u02bct", "won't"), text("."));
+
+		// when
+		Draft draft = roundTrip(a, a.course(), GAP_FILL, answer);
+
+		// then
+		assertEquals(saved(GAP_FILL, "page", Map.of("segments", List.of(
+				textSegment("It\u2019s late. I "),
+				gapSegment("can't", "cannot", "could not", "can not", "am unable to"),
+				textSegment(" go, and he "),
+				gapSegment("won't"),
+				textSegment(".")))), draft);
+	}
+
+	@Test
+	@DisplayName("[content-import/R22-S2] Russian gap-fill answers are unified and joined")
+	void russianGapFillAnswersAreUnifiedAndJoined() {
+		// given teacher A with a ru course, and suggested answers with several apostrophes
+		Scene a = scene("a@example.com");
+		UUID ru = createCourse(a.teacherId(), "Чтение", "ru", null);
+		String suggested = answer(Map.of("pieces", List.of(text("Гасконца зовут "),
+				answers("д\u2019Артаньян", "д'Артаньян", "д\u02bcАртаньян", "Шарль"),
+				text(", а рядом О\u2019Нил."))), "suggested");
+
+		// when
+		Draft draft = roundTrip(a, ru, GAP_FILL, suggested);
+
+		// then
+		assertEquals(saved(GAP_FILL, "suggested", Map.of("segments", List.of(
+				textSegment("Гасконца зовут "),
+				gapSegment("д'Артаньян", "Шарль"),
+				textSegment(", а рядом О\u2019Нил.")))), draft);
+	}
+
+	@Test
+	@DisplayName("[content-import/R22-S3] The first 5 different answers of a gap are kept in order")
+	void theFirstFiveDifferentAnswersOfAGapAreKeptInOrder() {
+		// given teacher A, and gaps with 7, 5 and, with a repeat, 3 different answers
+		Scene a = scene("a@example.com");
+		String answer = pieces(text("A "), answers("a1", "a2", "a3", "a4", "a5", "a6", "a7"), text(" B "),
+				answers("b1", "b2", "b3", "b4", "b5"), text(" C "), answers("Go", "go", "go ", "Go"));
+
+		// when
+		Draft draft = roundTrip(a, a.course(), GAP_FILL, answer);
+
+		// then
+		assertEquals(saved(GAP_FILL, "page", Map.of("segments", List.of(
+				textSegment("A "),
+				gapSegment("a1", "a2", "a3", "a4", "a5"),
+				textSegment(" B "),
+				gapSegment("b1", "b2", "b3", "b4", "b5"),
+				textSegment(" C "),
+				gapSegment("Go", "go", "go ")))), draft);
+	}
+
+	@Test
+	@DisplayName("[content-import/R22-S4] The first 10 different extra words are kept in English and Russian")
+	void theFirstTenDifferentExtraWordsAreKeptInEnglishAndRussian() {
+		// given teacher A with an en course and a ru course, and boxes of 11 and 10 extra words
+		Scene a = scene("a@example.com");
+		UUID ru = createCourse(a.teacherId(), "Чтение", "ru", null);
+		String eleven = boxed(numberedWords("w", 11), text("A "), word("hive"));
+		String russianEleven = boxed(numberedWords("слово", 11), text("Это "), word("улей"));
+		String ten = boxed(numberedWords("w", 10), text("A "), word("hive"));
+
+		// when
+		String items = itemsPath(a, a.course());
+		Draft en = posted(a, items, a.course(), WORD_BOX, eleven);
+		Draft second = roundTrip(a, ru, WORD_BOX, russianEleven);
+		Draft exact = posted(a, items, a.course(), WORD_BOX, ten);
+
+		// then
+		assertAll(
+				() -> assertEquals(saved(WORD_BOX, "page", Map.of(
+						"segments", List.of(textSegment("A "), wordSegment("hive")),
+						"extraWords", numberedWords("w", 10))), en, "en"),
+				() -> assertEquals(saved(WORD_BOX, "page", Map.of(
+						"segments", List.of(textSegment("Это "), wordSegment("улей")),
+						"extraWords", numberedWords("слово", 10))), second, "ru"),
+				() -> assertEquals(saved(WORD_BOX, "page", Map.of(
+						"segments", List.of(textSegment("A "), wordSegment("hive")),
+						"extraWords", numberedWords("w", 10))), exact, "exactly 10"));
+	}
+
+	/** prefix1 to prefixN. */
+	private static List<String> numberedWords(String prefix, int count) {
+		return IntStream.rangeClosed(1, count).mapToObj(i -> prefix + i).toList();
+	}
+
+	@Test
+	@DisplayName("[content-import/R22-S5] Repeats and words equal to a gap answer are dropped before the cut")
+	void repeatsAndWordsEqualToAGapAnswerAreDroppedBeforeTheCut() {
+		// given teacher A with a ru course, and 12 extra words with a repeat and the gap answer
+		Scene a = scene("a@example.com");
+		UUID ru = createCourse(a.teacherId(), "Чтение", "ru", null);
+		List<String> extra = new ArrayList<>(List.of("слово1", "слово1", "улей"));
+		IntStream.rangeClosed(2, 10).forEach(i -> extra.add("слово" + i));
+
+		// when
+		Draft draft = roundTrip(a, ru, WORD_BOX, boxed(extra, text("Это "), word("улей")));
+
+		// then
+		assertEquals(saved(WORD_BOX, "page", Map.of(
+				"segments", List.of(textSegment("Это "), wordSegment("улей")),
+				"extraWords", numberedWords("слово", 10))), draft);
+	}
+
+	@Test
+	@DisplayName("[content-import/R22-S6] No extra word is left, and only gap-fill answers get the plain apostrophe")
+	void noExtraWordIsLeftAndOnlyGapFillAnswersGetThePlainApostrophe() {
+		// given teacher A, a box whose extra words all fill gaps, and apostrophes outside gap-fill
+		Scene a = scene("a@example.com");
+		String allEqual = boxed(List.of("nest", "hive"), text("A "), word("hive"), text(" or a "), word("nest"));
+		String curlyWord = boxed(List.of("don't"), text("I "), word("don\u2019t"));
+		String curlyOption = pieces(text("I "), choice("don't", List.of("don\u2019t", "don't")));
+
+		// when
+		String items = itemsPath(a, a.course());
+		Draft none = posted(a, items, a.course(), WORD_BOX, allEqual);
+		Draft box = posted(a, items, a.course(), WORD_BOX, curlyWord);
+		Draft dropdown = posted(a, items, a.course(), DROPDOWN, curlyOption);
+
+		// then
+		assertAll(
+				() -> assertEquals(saved(WORD_BOX, "page", Map.of("segments", List.of(
+						textSegment("A "), wordSegment("hive"), textSegment(" or a "), wordSegment("nest")))), none,
+						"all equal"),
+				() -> assertEquals(saved(WORD_BOX, "page", Map.of(
+						"segments", List.of(textSegment("I "), wordSegment("don\u2019t")),
+						"extraWords", List.of("don't"))), box, "word box"),
+				() -> assertEquals(saved(DROPDOWN, "page", Map.of("segments", List.of(
+						textSegment("I "), choiceSegment(1, "don\u2019t", "don't")))), dropdown, "dropdown"));
+	}
+
+	@Test
+	@DisplayName("[content-import/R22-S7] What is not cut stays refused")
+	void whatIsNotCutStaysRefused() {
+		// given teacher A with an import and a course, and answers valid apart from one value
+		Scene a = scene("a@example.com");
+		String tooLong = "a".repeat(101);
+		Function<Integer, List<Object>> words = count -> new ArrayList<>(numberedWords("w", count));
+		Function<List<Object>, String> box = extra -> boxed(extra, text("A "), word("x"));
+		Function<Object[], String> gap = values -> pieces(text("A "), answers(values));
+		List<Object> numberAfterTen = words.apply(10);
+		numberAfterTen.add(5);
+		List<Object> longTenth = words.apply(9);
+		longTenth.add(tooLong);
+		List<Object> longEleventh = words.apply(10);
+		longEleventh.add(tooLong);
+		Map<String, Case> refused = new LinkedHashMap<>();
+		refused.put("a number after 5 answers", new Case(GAP_FILL,
+				gap.apply(new Object[] { "a", "b", "c", "d", "e", 5 }), INVALID_TWICE));
+		refused.put("a number after 10 extra words",
+				new Case(WORD_BOX, box.apply(numberAfterTen), INVALID_TWICE));
+		refused.put("a 5th answer of 101", new Case(GAP_FILL,
+				gap.apply(new Object[] { "a", "b", "c", "d", tooLong }), INVALID_ONCE));
+		refused.put("an answer of one space among 5", new Case(GAP_FILL,
+				gap.apply(new Object[] { "a", "b", " ", "c", "d" }), INVALID_ONCE));
+		refused.put("a 10th extra word of 101", new Case(WORD_BOX, box.apply(longTenth), INVALID_ONCE));
+
+		// when and then
+		assertAll(
+				() -> assertCases(a, refused),
+				() -> assertPayload(a, GAP_FILL, new Case(GAP_FILL,
+						gap.apply(new Object[] { "a", "b", "c", "d", "e", tooLong }), OK_ONCE),
+						List.of(textSegment("A "), gapSegment("a", "b", "c", "d", "e")), null),
+				() -> assertPayload(a, GAP_FILL, new Case(GAP_FILL,
+						gap.apply(new Object[] { "a", "b", "c", "d", "e", " " }), OK_ONCE),
+						List.of(textSegment("A "), gapSegment("a", "b", "c", "d", "e")), null),
+				() -> assertPayload(a, WORD_BOX, new Case(WORD_BOX, box.apply(longEleventh), OK_ONCE),
+						List.of(textSegment("A "), wordSegment("x")), numberedWords("w", 10)));
+	}
+
+	/** An extraction with what was logged during it. */
+	private record Logged(
+			String outcome,
+			List<ILoggingEvent> events) {
+
+		/**
+		 * The lines that name a type whose values can be cut, apart from the outcome line that every region extraction
+		 * writes; also the matcher that must find none.
+		 */
+		List<ILoggingEvent> typeLines() {
+			return events.stream()
+					.filter(event -> TYPE_NAMED.matcher(line(event)).find())
+					.filter(event -> !OUTCOME_LINE.matcher(line(event)).matches())
+					.toList();
+		}
+	}
+
+	private static final Pattern OUTCOME_LINE = Pattern
+			.compile("Extraction: import [0-9a-f-]{36} page \\d+ type [\\w-]+ outcome [A-Z_]+");
+
+	private static final Pattern TYPE_NAMED = Pattern.compile("(?<![\\w-])gap-fill(-word-box)?(?![\\w-])");
+
+	private static String line(ILoggingEvent event) {
+		String pairs = event.getKeyValuePairs() == null ? "" : " " + event.getKeyValuePairs();
+		return event.getFormattedMessage() + pairs;
+	}
+
+	private static String textOf(ILoggingEvent event) {
+		String thrown = event.getThrowableProxy() == null ? ""
+				: " " + ThrowableProxyUtil.asString(event.getThrowableProxy());
+		return line(event) + " " + event.getMDCPropertyMap() + thrown;
+	}
+
+	private Logged logged(Scene a, String type, String answer) {
+		ListAppender<ILoggingEvent> appender = new ListAppender<>();
+		appender.start();
+		Logger root = (Logger) LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME);
+		root.addAppender(appender);
+		try {
+			String outcome = outcome(extract(a, a.course(), type, answer));
+			return new Logged(outcome, List.copyOf(appender.list));
+		}
+		finally {
+			root.detachAppender(appender);
+			appender.stop();
+		}
+	}
+
+	private static void assertCutLine(Logged logged, String type, int number) {
+		assertEquals("200", logged.outcome());
+		List<ILoggingEvent> lines = logged.typeLines();
+		assertEquals(1, lines.size(), "lines: " + lines);
+		String line = line(lines.get(0));
+		assertEquals(Level.INFO, lines.get(0).getLevel(), line);
+		assertTrue(Pattern.compile("(?<![\\w-])" + type + "(?![\\w-])").matcher(line).find(), line);
+		assertTrue(Pattern.compile("(?<![\\w.-])" + number + "(?![\\w-]|\\.\\d)").matcher(line).find(), line);
+	}
+
+	private static void assertNoCutLine(Logged logged, String outcome) {
+		assertEquals(outcome, logged.outcome());
+		assertEquals(List.of(), logged.typeLines().stream().map(ImportExtractGapTypesTest::line).toList());
+	}
+
+	@Test
+	@DisplayName("[content-import/R22-S8] A cut draft logs its type and count once, and no content")
+	void aCutDraftLogsItsTypeAndCountOnceAndNoContent() {
+		// given teacher A with an import and a course, and marked strings in all answers and words
+		Scene a = scene("a@example.com");
+		String mark = "zqmark";
+		Function<Integer, Object[]> marked = count -> IntStream.rangeClosed(1, count)
+				.mapToObj(i -> mark + i)
+				.toArray();
+		Object gapWord = word(mark + "word");
+		List<Object> repeated = new ArrayList<>(List.of(marked.apply(5)));
+		repeated.add(mark + 1);
+		List<Object> boxWords = new ArrayList<>(List.of(marked.apply(10)));
+		boxWords.add(mark + 1);
+		boxWords.add(mark + "word");
+		List<Object> tooManyGaps = new ArrayList<>(List.of(text(mark), answers(marked.apply(6))));
+		IntStream.range(0, 25).forEach(i -> tooManyGaps.add(answers(mark)));
+
+		// when
+		Logged answersCut = logged(a, GAP_FILL,
+				pieces(text(mark), answers(marked.apply(7)), text(mark), answers(marked.apply(6))));
+		Logged wordsCut = logged(a, WORD_BOX, boxed(List.of(marked.apply(13)), text(mark), gapWord));
+		Logged joinedOnly = logged(a, GAP_FILL, pieces(text(mark), answers(repeated.toArray())));
+		Logged refused = logged(a, GAP_FILL, pieces(tooManyGaps.toArray()));
+		Logged wordsJoinedOnly = logged(a, WORD_BOX, boxed(boxWords, text(mark), gapWord));
+
+		// then
+		assertAll(
+				() -> assertCutLine(answersCut, GAP_FILL, 3),
+				() -> assertCutLine(wordsCut, WORD_BOX, 3),
+				() -> assertNoCutLine(joinedOnly, "200"),
+				() -> assertNoCutLine(refused, "422 EXTRACTION_INVALID"),
+				() -> assertNoCutLine(wordsJoinedOnly, "200"),
+				() -> assertEquals(List.of(), Stream.of(answersCut, wordsCut, joinedOnly, refused, wordsJoinedOnly)
+						.flatMap(logged -> logged.events().stream())
+						.map(ImportExtractGapTypesTest::textOf)
+						.filter(text -> text.contains(mark))
+						.toList(), "marked strings in the log"));
 	}
 }
