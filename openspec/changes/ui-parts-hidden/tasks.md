@@ -26,7 +26,7 @@ and updated, never run.
 ## 3. Items of a hidden part
 
 - [ ] 3.1 Select mode (`LessonPage.tsx`, `ui/ItemRows.tsx`), homework dialog parts read, move dialog message, its parts read (only `hidden` and `updatedAt`) and the hint of a hidden target (`pages/MoveItemDialog.tsx`); verify R31-S1, S2, S3 and S8 in Vitest. In S2 the expected 409 and 404 texts come from the app's own `refusalReason(...)` for that answer, not from a key: `homeworkDialog.error.hidden` exists only on `main`
-- [ ] 3.2 Live page: hidden part, counters and panel (design.md decisions 11 and 12; `pages/LiveStudentAnswers.tsx`, `ui/LiveParticipants.tsx`); verify R31-S4 and S5 in Vitest beside the `LiveTeacher*.test.tsx` files, S5 in both runs
+- [ ] 3.2 Live page: hidden part, counters and panel (design.md decisions 11 and 12; `pages/LessonParts.tsx`, `pages/LiveTeacherPage.tsx`, `pages/liveAnswerCounts.ts`); verify R31-S4 and S5 in Vitest beside the `LiveTeacher*.test.tsx` files, S5 in both runs
 - [ ] 3.3 Refused follow and focus (`pages/useLiveFollow.ts`, `pages/useLessonPreview.ts`); verify R31-S6, S7 and web-live-lesson R10-S24, and that the other web-live-lesson R10 tests still pass
 
 ## 4. e2e specs and shots

@@ -176,10 +176,10 @@ Where the teacher picks items or follows, an item of a hidden part SHALL be trea
 
 #### Scenario: web-content-structure/R31-S5 Answers of hidden items are not counted but stay in the panel
 - **GIVEN** a running live page with a participant who answered an item of a visible part and an item of a hidden part, and in a second run a lesson whose only answerable items are in the hidden part
-- **WHEN** the page is shown, the participant's panel is opened and `answer-saved` names the hidden item
-- **THEN** the counters, the participant's row and the panel's summary count only the items of visible parts, the summary reading the same as the row, and nothing is announced for the hidden item
+- **WHEN** in the first run the page is shown, the participant's panel is opened and `answer-saved` names the hidden item, and in the second the page is shown, `state` arrives and 30 s pass
+- **THEN** in the first run the counters, the participant's row and the panel's summary count only the items of visible parts, the summary reading the same as the row, and nothing is announced for the hidden item
 - **AND** the panel lists the answer of the hidden item under its part's heading, with no number
-- **AND** in the second run there is no item counter, the row has its "Answers" button and no answer reading, and the panel has no summary
+- **AND** in the second run no read of answers is sent, and there is no item counter, row reading or "Answers" button, as in web-live-lesson/R7-S6
 
 #### Scenario: web-content-structure/R31-S6 Following a part that was hidden meanwhile
 - **GIVEN** a running live page whose part «Практика» was hidden in another tab after the load, focus on its "Bring students here"

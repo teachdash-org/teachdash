@@ -73,12 +73,12 @@ changes to `LessonItemView`, the student pages or the tree of another lesson bey
     read). The alert is part level, because the pressed button leaves; focus goes to the heading
     unless the teacher moved it. When the read says "not hidden", `PART_HIDDEN` shows the generic
     message of a failed press under the button (D19). Either alert goes at the next follow press.
-12. **Counts.** Two sets. The counted items leave out those of hidden parts: the item counters,
-    participant rows, announcements, and the panel's summary and `numbers` use them, so an answer of
-    a hidden part has no number there (D21). The panel's grouping keeps `parts`, hidden ones
-    included. `useLiveAnswers` stays enabled from all answerable items, hidden parts included: when
-    only those exist, a row keeps "Answers" without a reading and the panel has no summary.
-    Skipping hidden parts in `numberItems` alone would break both.
+12. **Counts.** The counted items (`numberItems`) leave out those of hidden parts: the item
+    counters, participant rows, announcements, the panel's summary and `numbers`, and the enabling
+    of `useLiveAnswers` use them, so an answer of a hidden part has no number (D21). With none
+    counted there is no read of answers and no "Answers" button (D27, web-live-lesson R7). The
+    panel's grouping keeps `parts`, hidden ones included, so with a visible answerable item it
+    still lists a hidden item's answer under its part's heading.
 13. **"Show all" and a running draft.** It shows what is hidden on the server at that moment, also a
     page added after this page was read (`parts` R7); the message names no number. A page added
     after the answer starts hidden and is marked at the next read (D25).
@@ -146,7 +146,8 @@ Tokens only, none new. Components reused: `StatusBadge`, `Button` (muted, second
 **Live page and dialogs** (added from D9, D10, D12, D21, D26; not in the research report)
 - Hidden part: the `h2`, the neutral badge where the follow row stands, no items. After a refused
   press: a danger banner under the badge.
-- Participant row when only hidden parts have answerable items: "Answers" with no reading above it.
+- Participant row when only hidden parts have answerable items: no answer block and no "Answers"
+  button, as with no answerable item (D27).
 - Move dialog: the message as the dialog's notice, like the item limit notice. A hidden part
   chosen: the muted hint "Hidden from students" under the "Part" select.
 
@@ -269,7 +270,7 @@ valid for this change only; on a conflict `design-code.md` wins.
   (Vitest); success banner (Vitest).
 - no shot (lines added for states the report gave none): show-all failure banner (Vitest); preview
   with all parts hidden (live-check item); live page hidden part and refused follow (live-check
-  item); move dialog message and hint (Vitest); participant row without an answer reading (Vitest).
+  item); move dialog message and hint (Vitest); participant row without an answer block (Vitest).
 
 ## Size estimate (production lines, added or changed)
 
@@ -289,10 +290,8 @@ valid for this change only; on a conflict `design-code.md` wins.
 | `pages/liveAnswerCounts.ts` | 10 |
 | `pages/HomeworkDialog.tsx` | 5 |
 | `pages/MoveItemDialog.tsx` | 15 |
-| `pages/LiveStudentAnswers.tsx` | 10 |
-| `ui/LiveParticipants.tsx` | 10 |
 | `i18n/en.json`, `i18n/ru.json` | 60 |
-| Total | about 540 |
+| Total | about 520 |
 
 Below 800: one PR (D18).
 
