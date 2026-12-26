@@ -7,14 +7,15 @@ and `V52__import_drafts.sql` (design D-3). Each test has its scenario ID in the 
 fails at its THEN, and sets up no data through the new endpoints (rows are written directly
 where the WHEN is not the POST itself). Fixtures are invented, in English and Russian.
 
-- [ ] 1.1 Test support: a base on `ImportRenderTestBase` with the layout answer builders, draft
+- [x] 1.1 Test support: a base on `ImportRenderTestBase` with the layout answer builders, draft
   rows and job states written directly, the failing enqueue and the analysis test double; check
-  that V52 is the next free number; verify the existing tests pass
+  that V52 is the next free number; verify existing import and table-listing tests pass (the whole suite runs in
+  6.3, not per slice)
 - [ ] 1.2 Saving (slice 3): `content-import/R15-S1` to `S15`, and saver-level tests against the
   `STUB` saver with a built analysis: order and titles, `en` and `ru` (R15-S1, S2), image items
   (R15-S3, S4), part limit (R15-S8), library full (R15-S10, S11), refused payload (R15-S13);
   verify each fails at its THEN
-- [ ] 1.3 Endpoints (slice 4): `content-import/R14-S1` to `S10`; verify each fails at its THEN
+- [x] 1.3 Endpoints (slice 4): `content-import/R14-S1` to `S10`; verify each fails at its THEN
 - [ ] 1.4 Job (slice 5): `content-import/R16-S1` to `S16`; verify each fails at its THEN
 
 ## 2. Test review
