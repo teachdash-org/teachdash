@@ -77,7 +77,7 @@ Lets a student list the courses assigned to them and the lessons of an assigned 
 - **THEN** the teacher's and the admin's responses are 403 `FORBIDDEN`, the client's responses are 401 `UNAUTHENTICATED`, in both calls, none is a 404, and the second student's response is 401 `UNAUTHENTICATED`
 
 ### Requirement: R3 A student reads an open lesson
-`GET /api/student/courses/{courseId}/lessons/{lessonId}` SHALL return 200 for a lesson open for the student: `{id, title, parts}`, parts `{id, title, items}`, items `{id, type, title, hint, maxAttempts, content}`, in position order, nothing else; no teacher-only item, its part stays. `content` SHALL be the type's student view, so answers are never sent. The response SHALL be `no-store`. An item that cannot be projected makes it 500 `INTERNAL_ERROR` with no stored value in body or log.
+`GET /api/student/courses/{courseId}/lessons/{lessonId}` SHALL return 200 for an open lesson: `{id, title, parts}`, parts `{id, title, items}`, items `{id, type, title, hint, maxAttempts, content}`, in position order, nothing else; no teacher-only item (its part stays) and no hidden part. `content` SHALL be the type's student view, so answers are never sent. The response SHALL be `no-store`. An item that cannot be projected makes it 500 `INTERNAL_ERROR` with no stored value in body or log.
 
 #### Scenario: student-content/R3-S1 An English lesson is returned in position order with the exact properties
 - **GIVEN** a logged-in student "Anna Smith" assigned to the course "English B1" (instruction "en", target "en") of teacher A, the lesson "Greetings" open for her, with the parts "Hello" (position 1) and "Goodbye" (position 2) created in the order "Goodbye", "Hello" and then "Hello" moved to position 1, "Hello" holding a theory item "Rule" and a link item without a title, "Goodbye" holding one item, and another lesson "Food" of the course that is closed
@@ -123,6 +123,11 @@ Lets a student list the courses assigned to them and the lessons of an assigned 
 - **GIVEN** an open English lesson and an open Russian lesson, each with an item with `maxAttempts` (2 and 10), an item without a limit and a teacher-only item with a limit, and teacher B with a course link and a lesson link to them
 - **WHEN** the student reads each lesson and teacher B previews each through both links
 - **THEN** every visible item has `maxAttempts` equal to the stored number or null, and no body holds the teacher-only item
+
+#### Scenario: student-content/R3-S10 A hidden part is left out of the lesson and of both share previews, title included
+- **GIVEN** an open English lesson with a visible part "Hello" and a hidden part with a distinctive title and items, an open Russian lesson whose parts are all hidden, and teacher B with a course link and a lesson link to them
+- **WHEN** the student reads each lesson and teacher B previews each through both links (content-sharing R4, R5)
+- **THEN** every response is 200; the English `lesson` holds only "Hello", the Russian one has `parts` `[]`; no id, title or text of a hidden part or its items appears in any body
 
 ### Requirement: R4 A student reads only what is open for them
 The same endpoint SHALL return 404 `NOT_FOUND` with no `errors` property and a `Cache-Control` containing `no-store` for every lesson that is not open for the logged-in student (closed, unassigned, foreign, of another course, unknown or malformed id, removed student, deactivated teacher), without any name or title of the hidden content. A teacher or admin gets 403 `FORBIDDEN` and no session gets 401 `UNAUTHENTICATED`, both before the 404.

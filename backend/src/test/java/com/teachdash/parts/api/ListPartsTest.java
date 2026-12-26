@@ -67,7 +67,8 @@ class ListPartsTest extends ApiTest {
 		assertEquals(1, items.size());
 		Map<String, Object> item = items.get(0);
 		// and the item has exactly the part properties
-		assertEquals(Set.of("id", "title", "position", "createdAt", "updatedAt"), item.keySet());
+		assertEquals(Set.of("id", "title", "position", "hidden", "createdAt", "updatedAt"), item.keySet());
+		assertEquals(false, item.get("hidden"));
 		// and the title, position and equal times
 		assertEquals("Разминка", item.get("title"));
 		assertEquals(1, item.get("position"));
@@ -204,5 +205,26 @@ class ListPartsTest extends ApiTest {
 		deactivatedResponse.then().statusCode(401).body("code", equalTo("UNAUTHENTICATED"));
 		// and neither is a 404
 		assertEquals(false, adminResponse.statusCode() == 404 || deactivatedResponse.statusCode() == 404);
+	}
+
+	@Test
+	@DisplayName("[parts/R2-S8] Hidden parts are listed and marked")
+	void hiddenPartsAreListedAndMarked() {
+		// given a logged-in teacher A with a lesson with the parts "Warm-up", "Разминка" (hidden) and "Grammar"
+		UUID teacherA = createTeacher("a@example.com", "teacher-pass-1");
+		UUID course = createCourse(teacherA, "English B1", "en", "en");
+		UUID lesson = createLesson(teacherA, course, "Present Simple", 1);
+		createPart(teacherA, lesson, "Warm-up", 1);
+		hidePart(createPart(teacherA, lesson, "Разминка", 2));
+		createPart(teacherA, lesson, "Grammar", 3);
+		TestClient teacher = loggedInAs("a@example.com");
+
+		// when teacher A lists the parts of the lesson
+		var response = teacher.get(parts(course, lesson));
+
+		// then all three parts are listed in position order, hidden true for "Разминка" only
+		response.then().statusCode(200);
+		assertEquals(List.of("Warm-up", "Разминка", "Grammar"), response.jsonPath().getList("title"));
+		assertEquals(List.of(false, true, false), response.jsonPath().getList("hidden"));
 	}
 }

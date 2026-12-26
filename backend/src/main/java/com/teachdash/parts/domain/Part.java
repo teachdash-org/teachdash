@@ -8,6 +8,7 @@ public record Part(
 		UUID teacherId,
 		String title,
 		int position,
+		boolean hidden,
 		Instant createdAt,
 		Instant updatedAt) {
 }

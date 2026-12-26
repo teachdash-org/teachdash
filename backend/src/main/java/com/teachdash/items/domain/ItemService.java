@@ -174,6 +174,13 @@ public class ItemService {
 		if (targetCount >= maxPerPart) {
 			throw new ApiException(HttpStatus.CONFLICT, "ITEM_LIMIT_REACHED");
 		}
+		// before the cleanup, which deletes answers and homework rows
+		boolean intoHidden = parts.findInLesson(target.partId(), target.lessonId(), teacherId)
+				.orElseThrow(ApiException::notFound)
+				.hidden();
+		if (intoHidden && homeworkUse.isInOpenHomework(itemId)) {
+			throw ApiException.conflict("ITEM_IN_HOMEWORK");
+		}
 		BigInteger end = BigInteger.valueOf(targetCount + 1L);
 		int position = requested == null ? targetCount + 1 : requested.max(BigInteger.ONE).min(end).intValueExact();
 		ItemAnswerCleanup.Removed removed = source.lessonId().equals(target.lessonId())

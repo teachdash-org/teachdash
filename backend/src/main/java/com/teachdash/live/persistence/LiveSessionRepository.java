@@ -172,7 +172,10 @@ public class LiveSessionRepository {
 				.optional();
 	}
 
-	/** True when the teacher's lesson exists; the row is locked FOR KEY SHARE, which a part or item delete (FOR UPDATE) waits for. */
+	/**
+	 * True when the teacher's lesson exists; the row is locked FOR KEY SHARE, which a part or item delete or a part
+	 * hide (FOR UPDATE) waits for.
+	 */
 	public boolean lockLesson(UUID lessonId, UUID teacherId) {
 		return jdbc.sql("select 1 from lessons where id = :lessonId and teacher_id = :teacherId for key share")
 				.param("lessonId", lessonId)
@@ -197,7 +200,15 @@ public class LiveSessionRepository {
 				.isPresent();
 	}
 
-	/** The part and the teacher-only flag of an item. */
+	/** Read after {@link #lockLesson}: a hide holds the lesson FOR UPDATE, so the flag cannot change underneath. */
+	public boolean isPartHidden(UUID partId) {
+		return jdbc.sql("select exists (select 1 from parts where id = :partId and hidden)")
+				.param("partId", partId)
+				.query(Boolean.class)
+				.single();
+	}
+
+	/** The part and the teacher-only flag of an item; the flag is true also for an item of a hidden part. */
 	public record ItemPart(
 			UUID partId,
 			boolean teacherOnly) {
@@ -209,7 +220,7 @@ public class LiveSessionRepository {
 	 */
 	public Optional<ItemPart> lockItemPartInLesson(UUID itemId, UUID lessonId, UUID teacherId) {
 		return jdbc.sql("""
-				select p.id, i.teacher_only
+				select p.id, i.teacher_only or p.hidden as teacher_only
 				from items i
 				join parts p on p.id = i.part_id
 				where i.id = :itemId and p.lesson_id = :lessonId and p.teacher_id = :teacherId
@@ -238,6 +249,13 @@ public class LiveSessionRepository {
 	public void clearFocus(UUID itemId) {
 		jdbc.sql("update live_sessions set focus_item_id = null where focus_item_id = :itemId")
 				.param("itemId", itemId)
+				.update();
+	}
+
+	/** A focused item is always in the followed part, so both go. */
+	public void clearFollow(UUID partId) {
+		jdbc.sql("update live_sessions set follow_part_id = null, focus_item_id = null where follow_part_id = :partId")
+				.param("partId", partId)
 				.update();
 	}
 
@@ -310,9 +328,13 @@ public class LiveSessionRepository {
 				.list();
 	}
 
-	/** False also when the item no longer exists. */
+	/** True also for an item of a hidden part; false when the item no longer exists. */
 	public boolean isTeacherOnlyItem(UUID itemId) {
-		return jdbc.sql("select exists (select 1 from items where id = :itemId and teacher_only)")
+		return jdbc.sql("""
+				select exists (
+				    select 1 from items i join parts p on p.id = i.part_id
+				    where i.id = :itemId and (i.teacher_only or p.hidden))
+				""")
 				.param("itemId", itemId)
 				.query(Boolean.class)
 				.single();
@@ -321,7 +343,7 @@ public class LiveSessionRepository {
 	/** The ids of the items of the lesson that its students see now. */
 	public List<UUID> findItemIdsOfLesson(UUID lessonId) {
 		return jdbc.sql(
-				"select i.id from items i join parts p on p.id = i.part_id where p.lesson_id = :lessonId and not i.teacher_only")
+				"select i.id from items i join parts p on p.id = i.part_id where p.lesson_id = :lessonId and not i.teacher_only and not p.hidden")
 				.param("lessonId", lessonId)
 				.query(UUID.class)
 				.list();

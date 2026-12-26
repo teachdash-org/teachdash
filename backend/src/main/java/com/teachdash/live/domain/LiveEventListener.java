@@ -51,7 +51,7 @@ class LiveEventListener {
 	}
 
 	/**
-	 * A deleted part or item, or a hidden or moved item, may have cleared the stored state of a session of the
+	 * A deleted part or item, or a hidden or moved one, may have cleared the stored state of a session of the
 	 * lesson; the hub re-reads it and then announces the content change.
 	 */
 	@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)

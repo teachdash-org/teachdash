@@ -81,9 +81,13 @@ public class AnswerService {
 				.flatMap(registry::find)
 				.filter(ItemType::linksFiles)
 				.isPresent();
+		// Before the assignment, for every type: a hide of the item's part waits, or is seen by the select below.
 		if (linksFiles) {
 			// In the order of the teacher paths and the cleanup: the teacher's row, then the student's.
 			answerMedia.lockTeacherAndStudent(studentId);
+		}
+		else {
+			answerMedia.lockTeacher(studentId);
 		}
 		// The endings delete the assignment first, then the access by cascade; take the rows in that order.
 		if (!answers.lockAssignment(studentId, courseId)) {

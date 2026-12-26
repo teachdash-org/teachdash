@@ -155,7 +155,7 @@ public class PageSaver {
 	}
 
 	/**
-	 * Saves the page as the part "Page n" in the caller's transaction, or one of its own. No refusal of a limit is
+	 * Saves the page as the hidden part "Page n" in the caller's transaction, or one of its own. No refusal of a limit is
 	 * caught, since it would leave the transaction rollback-only: the part count and the free space are read first. The
 	 * caller holds the locks of the user and import rows (design D-5): without the user lock a parallel add can pass
 	 * these two reads, and the refusal then rolls the page back.
@@ -187,7 +187,7 @@ public class PageSaver {
 		if (taken.isEmpty()) {
 			return Saved.nothing("LIBRARY_FULL");
 		}
-		UUID part = parts.create(teacherId, courseId, lessonId, "Page " + n).id();
+		UUID part = parts.createHidden(teacherId, courseId, lessonId, "Page " + n).id();
 		List<UUID> images = new ArrayList<>();
 		for (PageAnalysis.Block block : taken) {
 			boolean image = fitting.contains(block.index());

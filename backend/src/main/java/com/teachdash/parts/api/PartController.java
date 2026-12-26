@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -79,5 +80,31 @@ class PartController {
 			Principal principal) {
 		UUID teacherId = UUID.fromString(principal.getName());
 		parts.delete(teacherId, courseId, lessonId, partId);
+	}
+
+	@PutMapping("/api/teacher/courses/{courseId}/lessons/{lessonId}/parts/{partId}/hidden")
+	PartResponse hide(
+			@PathVariable UUID courseId,
+			@PathVariable UUID lessonId,
+			@PathVariable UUID partId,
+			Principal principal) {
+		UUID teacherId = UUID.fromString(principal.getName());
+		return PartResponse.from(parts.hide(teacherId, courseId, lessonId, partId));
+	}
+
+	@DeleteMapping("/api/teacher/courses/{courseId}/lessons/{lessonId}/parts/{partId}/hidden")
+	PartResponse show(
+			@PathVariable UUID courseId,
+			@PathVariable UUID lessonId,
+			@PathVariable UUID partId,
+			Principal principal) {
+		UUID teacherId = UUID.fromString(principal.getName());
+		return PartResponse.from(parts.show(teacherId, courseId, lessonId, partId));
+	}
+
+	@PostMapping("/api/teacher/courses/{courseId}/lessons/{lessonId}/parts/show-all")
+	List<PartResponse> showAll(@PathVariable UUID courseId, @PathVariable UUID lessonId, Principal principal) {
+		UUID teacherId = UUID.fromString(principal.getName());
+		return parts.showAll(teacherId, courseId, lessonId).stream().map(PartResponse::from).toList();
 	}
 }
