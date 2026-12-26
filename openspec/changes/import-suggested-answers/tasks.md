@@ -21,7 +21,8 @@ of pass 1, and for a test that is green in pass 1 the break named here, made in 
   - `theTeacherItemResponsesCarryTheFlag` [items/R15-S5] (break: `ItemResponse.from` passes false)
   - `theOtherWritesKeepTheStoredFlag` [items/R15-S6] (green in pass 1; break: clear the flag in `setHint`,
     then in `setPart`)
-  - `theFlagBlocksNothing` [items/R15-S13] (green; break: homework create refuses a flagged item)
+  - `theFlagBlocksNothing` [items/R15-S13] (green; breaks:
+    homework create refuses a flagged item; then the answer submit refuses it)
   - `clearTheFlagOfAnEnglishItem` [items/R16-S1] (break: the clear adds 1 to `version`)
   - `repeatAndAnItemThatNeverHadTheFlag` [items/R16-S2] (break: the clear matches only flagged rows)
   - `aSuccessfulEditClearsTheFlag` [items/R16-S3] (break: `updatePayload` clears only when the payload
@@ -31,12 +32,13 @@ of pass 1, and for a test that is green in pass 1 the break named here, made in 
     `part_id` condition)
   - `onlyAnActiveTeacherClearsTheFlag` [items/R16-S6] (break: exempt the path from CSRF)
   - `checksRunInAFixedOrder` [items/R16-S7] (break: an unknown item gives 200 or 500)
-  - `anItemOfAnOpenHomeworkIsClearedAndBodyAndQueryAreIgnored` [items/R16-S8] (break: add the homework check
-    of R8)
+  - `anItemOfAnOpenHomeworkIsClearedAndBodyAndQueryAreIgnored` [items/R16-S8] (breaks: add the homework check
+    of R8; then the clear deletes the item's answers; then it sets `teacher_only` false)
   - `anEditorOpenedBeforeAClearStillSaves` [items/R16-S14] (break: the clear adds 1 to `version`)
   - `onlyIdsReachTheLog` [items/R16-S15] (break: log the title)
-- [ ] 1.5 New `items/api/ItemAnswersSuggestedLiveTest`: `clearingSendsNoLiveEvent` [items/R16-S9] (break: the
-  clear publishes `LessonContentChanged`).
+- [ ] 1.5 New `items/api/ItemAnswersSuggestedLiveTest`: `clearingSendsNoLiveEvent` [items/R16-S9]: after the
+  `DELETE` `assertOnlyKeepalives` on both streams, then the hint and exactly one `content-changed` each
+  (break: the clear publishes `LessonContentChanged`).
 - [ ] 1.6 New `items/api/ItemAnswersSuggestedRaceTest` (pattern of `ItemAttemptsRaceTest` and
   `TeacherOnlyItemRaceTest`): `clearingRacingAnEdit` [items/R16-S10], `twoClearsAtOnce` [items/R16-S11] (break
   for both: the clear without `lockForWrite`), `clearingRacingADelete` [items/R16-S12] (break: `.single()`),
@@ -95,6 +97,7 @@ of pass 1, and for a test that is green in pass 1 the break named here, made in 
 
 - Code review gate (slice reviewer, code-gate-reviewer and the full build side by side).
 - Archive in the same PR: update the Purpose of `items` (a page draft marks items whose answers the model
-  proposed, and the teacher confirms or edits them); check #1305 (design, D3).
-- Compare the migration number with origin/main right before the merge.
+  proposed, and the teacher confirms or edits them).
+- At the code gate, at the archive and right before the merge: check #1305 (design, D3; the comment on #1289
+  with `scripts/flow/issue-comment`) and compare the migration number with origin/main.
 - Mark the PR ready for the final code owner review.

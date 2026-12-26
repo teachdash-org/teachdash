@@ -91,9 +91,12 @@ SQL, so that setup does not depend on the new endpoint or the draft.
 
 ## Points for the code phase
 
-- D3: at the archive, check #1305 (#1289). Merged: add `items` R12 to the delta. Open: one comment on #1289
-  that R12-S1 needs `answersSuggested` in its property list.
+- D3, D15: check #1305 (#1289) at the code gate, at the archive and right before the merge. Merged: `items`
+  R12 gets the property in this change (the delta; after the archive, the main spec). Open at the archive: one
+  comment on #1289, posted with `scripts/flow/issue-comment`, that R12-S1 needs `answersSuggested` in its
+  property list.
 - D13: do not edit `ImportDraftSaveTest`, `ImportDraftTestBase`, `ImportDraftSaveTestBase`, and do not call
   `new PageAnalysis.Block(`. Look at #1312 before the code and before the merge (`PageSaver` is shared: keep
   the edit to the save loop).
-- D14: compare the migration number with origin/main before the code gate and right before the merge.
+- D14, D15: compare the migration number with origin/main at the code gate, at the archive and right before
+  the merge.

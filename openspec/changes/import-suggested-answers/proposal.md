@@ -41,7 +41,9 @@ The run is unattended (`unattended: yes`): decisions were taken by the orchestra
 - D3 (M): `items` R12 is not modified while #1305 is open. `items` R15 says that the attempt limit calls have
   the property besides the properties their scenarios list. The tests of R12-S1 to S3 share one key set,
   which gets the new key (a logged changed test). If #1305 is merged before our archive, R12 goes into our
-  delta; if not, one comment on #1289 at our archive says that R12-S1 needs the property.
+  delta; if not, one comment on #1289 at our archive says that R12-S1 needs the property. #1305 is checked at
+  the code gate, at the archive and right before the merge; the comment is posted with
+  `scripts/flow/issue-comment` (D15).
 - D4 (O): `DELETE .../answers-suggested` checks and answers as R8 (403, 401, malformed id 404, unknown or
   mismatched id 404) without the homework check; body and query are ignored; `updatedAt` is now, also on a
   repeat and on an item without the flag; `version` stays. There is no `PUT`.
@@ -66,8 +68,18 @@ The run is unattended (`unattended: yes`): decisions were taken by the orchestra
 - D13 (M): the draft tests are in a new class: #1312 changes `ImportDraftSaveTest`, both draft test bases and
   the record `PageAnalysis.Block`. These files are not edited and `new PageAnalysis.Block(` is not called in
   the new tests.
-- D14 (M): migration `V56__item_answers_suggested.sql`, compared with origin/main again before the code gate
-  and right before the merge; #1305 may take V56 first.
+- D14 (M): migration `V56__item_answers_suggested.sql`, compared with origin/main again at the code gate, at
+  the archive and right before the merge (D15); #1305 may take V56 first.
+
+### After spec-critic round 1 (four low findings, fixed as proposed)
+
+- D15 (M): #1305 (`items` R12) and the migration number are compared three times: at the code gate, at the
+  archive and right before the merge. The comment on #1289 is posted with `scripts/flow/issue-comment`.
+- D16 (M): R16-S8 also clears an answered item and a teacher-only item; R15-S13 also has the student submit
+  an answer to the flagged item.
+- D17 (M): R16-S9 checks that only keepalives follow the `DELETE`, and then exactly one event for the hint.
+- D18 (M): R15 is reworded: a page draft sets the flag, a new item is otherwise false, copies keep it, R16
+  clears it.
 
 ## Why
 

@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: R15 An item remembers that the model proposed its answers
-An item SHALL have `answersSuggested`, true only when a page draft (`content-import` R15) saved it from a block with `answerSource` "suggested": the model proposed at least one answer. Otherwise false; a sent value is ignored. The teacher item calls, R12's included, and the admin lesson read return it, besides the properties their scenarios list; no student, share, homework or live response does. Copies, moves and hint, attempt limit and teacher-only calls keep it. It blocks nothing.
+A page draft (`content-import` R15) SHALL set an item's `answersSuggested` true for a block with `answerSource` "suggested": the model proposed at least one answer. A new item is otherwise false; a sent value is ignored. Copies, moves and hint, attempt limit and teacher-only calls keep it; R16 clears it. The teacher item calls, R12's included, and the admin lesson read return it, besides the properties their scenarios list; no student, share, homework or live response does. It blocks nothing.
 
 #### Scenario: items/R15-S1 A page draft sets it for each block
 - **GIVEN** teacher A with an English course and a ready import of one page whose layout is, in reading order, a gap fill, a true or false exercise, a theory block and a second gap fill
@@ -66,9 +66,9 @@ An item SHALL have `answersSuggested`, true only when a page draft (`content-imp
 - **THEN** the response is 201 and in both copied lessons the flags are true and false as in the source
 
 #### Scenario: items/R15-S13 The flag blocks nothing
-- **GIVEN** a student of teacher A, and a flagged gap fill in a hidden part
-- **WHEN** teacher A shows the part, creates a homework with the item, starts a live session on the lesson and puts the focus on the item, and the student reads the lesson
-- **THEN** the calls succeed as for an item without the flag (200, 201, 201, 204 and 200), the student reads the item, and the stored flag stays true
+- **GIVEN** a student of teacher A, and a flagged gap fill with one gap accepting "bread" in a hidden part
+- **WHEN** teacher A shows the part, creates a homework with the item, starts a live session on the lesson and puts the focus on the item, and the student reads the lesson and submits `{"answer": ["bread"]}` to the item (`answers` R2)
+- **THEN** the calls succeed as for an item without the flag (200, 201, 201, 204, 200 and 200), the student reads the item, the submit returns exactly `itemId`, `result` "correct" and `submittedAt`, and the stored flag stays true
 
 ### Requirement: R16 A teacher confirms proposed answers, and an edit clears the flag
 `DELETE .../parts/{partId}/items/{itemId}/answers-suggested` SHALL set `answersSuggested` false on the caller's item, in any homework or answer state, and return 200 with the item as R1, also on a repeat; body and query are ignored. `version` stays; `updatedAt` is now; no live event. A successful edit (R4) sets it false too, whatever it changes; a refused one keeps it. Checks: 403, 401, malformed id 404, unknown or mismatched id 404.
@@ -110,14 +110,14 @@ An item SHALL have `answersSuggested`, true only when a page draft (`content-imp
 - **THEN** the responses are in turn 403, 401, 404 and 404
 
 #### Scenario: items/R16-S8 An item of an open homework is cleared, and body and query are ignored
-- **GIVEN** a flagged item of teacher A in a `new` homework
-- **WHEN** teacher A sends the `DELETE` with the JSON body `{"answersSuggested": true, "version": 9}` and the query `?answersSuggested=true&x=%zz`
-- **THEN** the response is 200 with `answersSuggested` false and `version` 1, and the homework still holds the item
+- **GIVEN** teacher A with a flagged gap fill in a `new` homework, to which the student has submitted `{"answer": ["bread"]}`, and another flagged item, teacher-only and in no homework
+- **WHEN** teacher A sends for each the `DELETE` with the JSON body `{"answersSuggested": true, "version": 9}` and the query `?answersSuggested=true&x=%zz`
+- **THEN** both responses are 200 with `answersSuggested` false and `version` 1, `teacherOnly` false for the first and true for the second; the homework still holds the first item, the `answers` rows are unchanged in every column, and the second item stays teacher-only
 
 #### Scenario: items/R16-S9 Clearing sends no live event
 - **GIVEN** an active live session on a lesson of teacher A with a flagged item, the teacher's and the student's event streams open
 - **WHEN** teacher A sends the `DELETE`, then sets a hint on the item
-- **THEN** the `DELETE` is 200, and the only `content-changed` on each stream is the one of the hint
+- **THEN** the `DELETE` is 200 and after it each stream receives only keepalive comments for a few heartbeats; then the hint is 200 and each stream receives exactly one `content-changed`
 
 #### Scenario: items/R16-S10 Clearing racing an edit of the item
 - **GIVEN** flagged items of teacher A, one for each run, and the test holding teacher A's user row
