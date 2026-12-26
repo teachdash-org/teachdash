@@ -156,6 +156,8 @@ Each checks as much as before, plus the new link.
 | `e2e/items.spec.ts` | [web-content-items/R14-S2], [web-content-items/R14-S6], [web-content-items/R14-S7] | one more Tab on the way past the head |
 | `e2e/partsPhone.spec.ts` | [web-content-structure/R9-S15] | the new stop in the Russian order |
 | `e2e/lessonMarks.spec.ts` | [web-content-structure/R20-S24] | the new stop in the three orders |
+| `e2e/lessonMarks.spec.ts` | [web-content-structure/R20-S14] | the head's controls take two rows at 1280 px, the measured space is two rows and the gap, still exact |
+| `e2e/items.spec.ts` | [web-content-structure/R9-S38] | the window is 100 px higher, as the head takes one more row |
 | `e2e/homeworkSelect.spec.ts` | [web-homework/R1-S13] | the labels of the unseen placeholders gain the new one |
 | `i18n/copyRules.test.ts` | the Russian texts without Cyrillic | the list gains `imports.list.pdf` ("PDF") |
 | `i18n/busyLabels.test.ts` | [web-client/R29-S5] | the list gains `imports.delete.confirming` |
