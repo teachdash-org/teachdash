@@ -117,6 +117,8 @@ export function usePageDrafts(
   })
   // A running draft that a refused start found: shown when the dialog closes.
   const found = useRef<string>(undefined)
+  // Drafts a lookup of the open dialog listed but could not read: the next press may be one.
+  const unread = useRef(new Set<string>())
   // Only the answer of the newest list read is taken.
   const latest = useRef(0)
   const left = useRef(new AbortController())
@@ -289,7 +291,11 @@ export function usePageDrafts(
     place: Place,
   ): Promise<StartOutcome> {
     const { signal } = left.current
-    const known = new Set(list?.drafts.map((draft) => draft.draftId))
+    const known = new Set(
+      list?.drafts
+        .map((draft) => draft.draftId)
+        .filter((id) => !unread.current.has(id)),
+    )
     found.current = undefined
     setPlaces((before) => ({ ...before, [request.lessonId]: place }))
     let draftId: string
@@ -300,6 +306,7 @@ export function usePageDrafts(
       return explain(error, request, known, signal)
     }
     if (signal.aborted) return { kind: 'left' }
+    unread.current.clear()
     // A list read sent before the start does not know the new draft.
     latest.current++
     const made: PageDraftSummary = {
@@ -356,6 +363,7 @@ export function usePageDrafts(
     const made = answer && (await findMade(answer, request, known, signal))
     if (signal.aborted) return { kind: 'left' }
     if (made) {
+      unread.current.clear()
       show(made.draftId)
       hold(made.draftId, made.draft)
       return { kind: 'started' }
@@ -387,13 +395,18 @@ export function usePageDrafts(
         const draft = await getPageDraft(importId, draftId, signal)
         if (samePages(draft.pages, request.pages)) return { draftId, draft }
       } catch {
+        for (const candidate of candidates) {
+          unread.current.add(candidate.draftId)
+        }
         return
       }
     }
   }
 
-  // Shows the running draft a refused start found, if there is one.
+  // Shows the running draft a refused start found, if there is one. Called as the dialog
+  // closes.
   function showFound() {
+    unread.current.clear()
     const draftId = found.current
     found.current = undefined
     if (!draftId) return false

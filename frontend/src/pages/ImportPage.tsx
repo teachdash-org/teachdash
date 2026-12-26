@@ -558,7 +558,8 @@ function Viewer({ id }: { id: string }) {
 
   function chooseLesson() {
     if (chosenPages.length > 0) {
-      setAnnouncement('')
+      // The dialog keeps these pages; a tick of a page drafted meanwhile is dropped.
+      changeTicked(new Set(chosenPages))
       setDraftDialog({ opener: chooseButton.current })
       return
     }
@@ -566,8 +567,11 @@ function Viewer({ id }: { id: string }) {
     setAnnouncement(t('imports.pages.none'))
   }
 
-  // The pages the dialog sends.
-  const dialogPages = count === 1 ? selectable : chosenPages
+  // The pages the dialog sends. A later list of drafted pages does not shorten them: only a
+  // start refused for drafted pages does.
+  const dialogPages = pages
+    .map((page) => page.n)
+    .filter((n) => count === 1 || ticked.has(n))
 
   function cancelDialog() {
     if (pageDrafts.showFound()) {
@@ -633,6 +637,12 @@ function Viewer({ id }: { id: string }) {
   }
 
   const shownDraft = pageDrafts.shown?.draft
+  // Changes when the slots of the thumbnails get another size, but not with each read.
+  const slotsChange = [
+    choosing,
+    pageDrafts.draftedPages.size > 0,
+    shownDraft !== undefined,
+  ].join()
 
   function pageMark(n: number) {
     // The pages of a draft that is still read show its state, but for those a stop left out.
@@ -1143,6 +1153,7 @@ function Viewer({ id }: { id: string }) {
                 src={src}
                 onSelect={(page) => select(page)}
                 mark={pageMark}
+                revealAgain={slotsChange}
               />
             ) : undefined
           }

@@ -38,6 +38,8 @@ export function useLessonTarget(address: {
   const [goneCourse, setGoneCourse] = useState<string>()
   // The number of the newest read of each list.
   const reads = useRef({ courses: 0, lessons: 0 })
+  // The lesson a failed read was to choose.
+  const unchosen = useRef<string>(null)
 
   function dropCourse(gone: string) {
     setCourses((list) => ({
@@ -55,6 +57,7 @@ export function useLessonTarget(address: {
     again = false,
   ): Promise<Appeared> {
     const seq = ++reads.current.lessons
+    unchosen.current = wanted
     setLessons(again ? waiting : LOADING)
     let list: ListedLesson[]
     try {
@@ -70,6 +73,7 @@ export function useLessonTarget(address: {
       return
     }
     if (seq !== reads.current.lessons) return
+    unchosen.current = null
     setLessons({ status: 'ready', items: list })
     setLessonId(
       list.find((lesson) => lesson.id === wanted)?.id ??
@@ -176,7 +180,9 @@ export function useLessonTarget(address: {
     async retry(): Promise<Appeared> {
       if (courses.retrying || lessons.retrying) return
       if (courses.status === 'failed') return loadCourses(true)
-      if (course) return loadLessons(course, lessonId, true)
+      if (course) {
+        return loadLessons(course, lessonId || unchosen.current, true)
+      }
     },
     // "Check again" after the teacher added the first lesson elsewhere.
     async checkAgain(): Promise<Appeared> {

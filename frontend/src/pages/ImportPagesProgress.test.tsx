@@ -325,6 +325,8 @@ test('[web-import/R9-S1] the progress of a running draft', async () => {
   const said = listen()
 
   expect(panelHeading().textContent).toBe(heading)
+  // Stated, since Safari drops the role of a list without markers.
+  expect(panel().querySelector('ul')!.getAttribute('role')).toBe('list')
   expect(panelHeading().querySelector('[lang="ru"]')?.textContent).toBe(
     'Unit 1',
   )
@@ -1029,8 +1031,29 @@ test.each([
     expect(within(panel()).queryByRole('link')).toBeNull()
     expect(rows()).toHaveLength(2)
     expect(queryButton(en.imports.pages.close)).toBeTruthy()
+    // The end is still said, but no longer as a success.
+    const banner = panel().querySelector('[role="status"] > div')!
+    expect(banner.textContent).toContain('Pages added:')
+    expect(banner.className).toContain('neutral')
   },
 )
+
+test('[web-import/R9-S8] with the lesson gone a stopped draft says nothing of the stop', async () => {
+  backend({
+    lessons: () => json([]),
+    lists: [() => draftList([summary('d1', 'cancelled')], [1])],
+    reads: {
+      d1: [read('cancelled', page(1, 'done'), page(2, 'running'))],
+    },
+  })
+
+  await openViewer()
+
+  expect(panelHeading().textContent).toBe(en.imports.pages.titleNoLesson)
+  expect(times(gone)).toBe(1)
+  expect(times(en.imports.pages.stopped)).toBe(0)
+  expect(times('is still being read')).toBe(0)
+})
 
 test('[web-import/R9-S8] a failed lesson read gives the same heading and no such line', async () => {
   backend({
@@ -1117,6 +1140,72 @@ test.each([
   button(en.adminTeachers.pager.next).focus()
   act(() => setWide(true))
   expect(document.activeElement).toBe(button(en.adminTeachers.pager.next))
+})
+
+test('[web-import/R3-S14] the current thumbnail is revealed again as the slots change size, not on a poll', async () => {
+  // jsdom has no layout: the strip ends at 100 and every slot below it, so each reveal
+  // scrolls further.
+  const rect = (bottom: number) =>
+    ({ top: 0, bottom, left: 0, right: 0 }) as DOMRect
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
+    function (this: Element) {
+      if (this.querySelector(':scope > ul')) return rect(100)
+      return rect(this.tagName === 'LI' ? 150 : 0)
+    },
+  )
+  const marked = held()
+  backend({
+    pages: 3,
+    lists: [() => marked.promise],
+    reads: {
+      d1: [
+        midway,
+        read('running', page(1, 'done'), page(2, 'done'), page(3, 'running')),
+      ],
+    },
+  })
+  await openViewer()
+  const strip = screen.getByRole('list', {
+    name: en.imports.viewer.thumbnails,
+  }).parentElement!
+  const reveals = () => strip.scrollTop / 50
+  expect(reveals()).toBe(1)
+
+  await answer(marked, () => draftList([summary('d1')], [1, 2, 3]))
+
+  // The marks of the list, then the panel's own of the first draft read.
+  const first = reveals()
+  expect(first).toBeGreaterThan(1)
+
+  await wait(3000)
+
+  expect(slot(3).textContent).toBe(status.running)
+  expect(reveals()).toBe(first)
+})
+
+test('[web-import/R3-S14] the current thumbnail is revealed again when the select mode starts and ends', async () => {
+  const rect = (bottom: number) =>
+    ({ top: 0, bottom, left: 0, right: 0 }) as DOMRect
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
+    function (this: Element) {
+      if (this.querySelector(':scope > ul')) return rect(100)
+      return rect(this.tagName === 'LI' ? 150 : 0)
+    },
+  )
+  backend({ lists: [() => draftList()] })
+  await openViewer()
+  const strip = screen.getByRole('list', {
+    name: en.imports.viewer.thumbnails,
+  }).parentElement!
+  const before = strip.scrollTop
+
+  press(startButton())
+
+  expect(strip.scrollTop).toBe(before + 50)
+
+  press(button(en.imports.pages.cancel))
+
+  expect(strip.scrollTop).toBe(before + 100)
 })
 
 test.each([

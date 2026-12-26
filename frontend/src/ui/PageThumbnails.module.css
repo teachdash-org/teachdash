@@ -99,6 +99,11 @@
     flex-direction: column;
   }
 
+  /* A mark stands closer to its own page than to the next one. */
+  .item:has(> .button ~ *) {
+    padding-block-end: var(--space-group);
+  }
+
   .button {
     width: 100%;
     border-block-end: 0;

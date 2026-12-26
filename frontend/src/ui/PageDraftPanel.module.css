@@ -15,7 +15,7 @@
   font-weight: var(--weight-strong);
   line-height: var(--line-height-large);
   overflow-wrap: anywhere;
-  text-wrap: pretty;
+  text-wrap: balance;
 }
 
 .progress {
@@ -45,13 +45,15 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--space-group);
+  gap: var(--space-block);
 }
 
+.group,
 .images {
   display: flex;
   flex-direction: column;
-  gap: var(--space-group);
+  align-items: flex-start;
+  gap: var(--space-inline);
 }
 
 .image {

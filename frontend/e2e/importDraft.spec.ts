@@ -279,7 +279,13 @@ test('[web-import/R9-S10] The flow fits a phone and a wide screen', async ({
     } else {
       // and at 1280 the panel is in the column beside the page
       const panel = await stableBox(
-        main.locator('section').filter({ has: convert }),
+        // `has` is looked for inside the section, so it cannot start from `main`.
+        main.locator('section').filter({
+          has: page.getByRole('link', {
+            name: copy.imports.pages.convertName.replace('{{n}}', '2'),
+            exact: true,
+          }),
+        }),
       )
       const picture = await stableBox(main.getByRole('img'))
       expect(panel.x).toBeGreaterThanOrEqual(picture.x + picture.width - 0.5)

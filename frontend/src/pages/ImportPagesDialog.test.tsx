@@ -386,6 +386,21 @@ test('[web-import/R8-S4] an only course and an only lesson are chosen', async ()
   expect(lessonSelect().selectedOptions[0].lang).toBe('en')
 })
 
+test('[web-import/R8-S4] the address lesson is chosen once a failed read answers', async () => {
+  let reads = 0
+  backend({
+    lessons: () => (reads++ === 0 ? problem(500) : json([unit, almostFull])),
+  })
+  await openViewer('?courseId=c1&lessonId=l18')
+  await chooseFor(1)
+
+  press(button(en.ui.tryAgain))
+  await settle()
+
+  expect(lessonSelect().value).toBe('l18')
+  expect(document.activeElement).toBe(lessonSelect())
+})
+
 test('[web-import/R8-S4] no course says so with a link to the courses', async () => {
   backend({ courses: () => courseList() })
   await openViewer()
@@ -480,6 +495,25 @@ test('[web-import/R8-S3] on one page the button opens the dialog with that page'
   expect(sentPages(0)).toEqual([1])
 })
 
+test('[web-import/R8-S6] the one page stays in the dialog after an unanswered start', async () => {
+  backend({
+    pages: 1,
+    start: () => problem(500),
+    lists: [() => draftList(), () => newDraft([1])],
+    draft: () => problem(500),
+  })
+  await openViewer()
+  press(button(en.imports.pages.start))
+  await settle()
+  press(submit())
+  await settle()
+
+  press(submit())
+  await settle()
+
+  expect(sentPages(1)).toEqual([1])
+})
+
 test('[web-import/R8-S5] one press starts one draft', async () => {
   const post = held()
   const logs = (['log', 'info', 'warn', 'error', 'debug'] as const).map(
@@ -538,29 +572,45 @@ const starting = {
   PAGE_ALREADY_DRAFTED: () => problem(409, 'PAGE_ALREADY_DRAFTED'),
 }
 
-type Drafted = number[]
+// Another tab's draft of pages 2 and 3: the failed page 2 is released, page 3 is taken.
+const otherPages = () =>
+  json({
+    status: 'running',
+    pages: [2, 3].map((n) => ({
+      n,
+      status: n === 2 ? 'failed' : 'running',
+      partId: null,
+      items: { saved: 0, asImage: 0, failed: 0 },
+      imageItemIds: [],
+      failureCode: n === 2 ? 'LLM_TIMEOUT' : null,
+    })),
+  })
 
-const newDraft = (drafted: Drafted) => draftList([summary('d1')], drafted)
+const newDraft = (drafted: number[]) => draftList([summary('d1')], drafted)
 
+// Each list answers the pages the server would claim for its drafts.
 const lookups = {
   'the draft of this press': {
-    list: newDraft,
+    list: () => newDraft([3]),
     draft: () => draftRead([1, 3]),
   },
   'a new draft of other pages': {
-    list: newDraft,
-    draft: () => draftRead([1, 2]),
+    list: () => newDraft([3]),
+    draft: otherPages,
   },
   'no new draft': {
-    list: (drafted: Drafted) => draftList([], drafted),
-    draft: () => draftRead([1, 3]),
+    // The taken page is of an ended draft of another lesson.
+    list: (taken: boolean) =>
+      draftList([summary('d9', 'done', 'l9')], taken ? [3] : []),
+    draft: () => draftRead([3], 'done'),
   },
   'a failing list read': {
     list: () => problem(500),
     draft: () => draftRead([1, 3]),
   },
   'a failing draft read': {
-    list: newDraft,
+    // For a lost answer, this press's own draft claims both pages.
+    list: (taken: boolean) => newDraft(taken ? [3] : [1, 3]),
     draft: () => problem(500),
   },
 }
@@ -571,13 +621,10 @@ test.each(
   ),
 )('[web-import/R8-S6] after %s the reads find %s', async (post, lookup) => {
   const { list, draft } = lookups[lookup as keyof typeof lookups]
+  const refused = post === 'PAGE_ALREADY_DRAFTED'
   backend({
     start: starting[post as keyof typeof starting],
-    lists: [
-      () => draftList(),
-      // Only "already drafted" has one of the chosen pages taken.
-      () => list(post === 'PAGE_ALREADY_DRAFTED' ? [1] : [2]),
-    ],
+    lists: [() => draftList(), () => list(refused)],
     draft,
   })
   await openViewer()
@@ -592,7 +639,7 @@ test.each(
     return
   }
   const unread = lookup === 'a failing list read'
-  const taken = post === 'PAGE_ALREADY_DRAFTED' && !unread
+  const taken = refused && !unread
   expect(within(dialog()).getByRole('alert').textContent).toBe(
     post === 'DRAFT_RUNNING'
       ? en.imports.pages.errors.DRAFT_RUNNING
@@ -603,9 +650,35 @@ test.each(
   expect(courseSelect().value).toBe('c1')
   expect(lessonSelect().value).toBe('l1')
   expect(document.activeElement).toBe(submit())
-  expect(tickedNames()).toEqual(
-    taken ? ['Add page 3'] : ['Add page 1', 'Add page 3'],
+
+  press(submit())
+  await settle()
+
+  // Only the refusal for drafted pages shortens what the dialog sends.
+  expect(sentPages(1)).toEqual(taken ? [1] : [1, 3])
+})
+
+test('[web-import/R8-S6] the next press knows the draft an unread lookup left', async () => {
+  let posts = 0
+  let reads = 0
+  backend({
+    start: () => (posts++ === 0 ? problem(500) : problem(409, 'DRAFT_RUNNING')),
+    lists: [() => draftList(), () => newDraft([1, 3])],
+    // The lookup's read fails; the server has the draft for the reads after it.
+    draft: () => (reads++ === 0 ? problem(500) : draftRead([1, 3])),
+  })
+  await openViewer()
+  await start(1, 3)
+  expect(within(dialog()).getByRole('alert').textContent).toBe(
+    en.imports.pages.errors.start,
   )
+
+  press(submit())
+  await settle()
+
+  expect(queryDialog()).toBeNull()
+  expect(document.activeElement).toBe(panelHeading(unitHeading))
+  expect(statusTexts()).toContain(en.imports.pages.running)
 })
 
 test('[web-import/R8-S6] a draft known before the press or of another lesson is not read', async () => {

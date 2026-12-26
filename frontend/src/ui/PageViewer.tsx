@@ -52,8 +52,10 @@ export function PageViewer({
     >
       {thumbnails}
       <div className={styles.main}>
-        <div className={styles.toolbar}>{toolbar}</div>
-        {note}
+        <div className={styles.controls}>
+          <div className={styles.toolbar}>{toolbar}</div>
+          {note}
+        </div>
         <div
           ref={areaRef}
           className={styles.area}

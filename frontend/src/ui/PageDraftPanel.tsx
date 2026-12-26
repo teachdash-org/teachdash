@@ -1,6 +1,7 @@
 import { useId, useLayoutEffect, type Ref, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from './Button'
+import { ButtonRow } from './ButtonRow'
 import type { IconName } from './icons'
 import styles from './PageDraftPanel.module.css'
 import { ProgressBar } from './ProgressBar'
@@ -176,7 +177,7 @@ export function PageDraftPanel({
       ) : null}
       {/* Always in the panel, so the end of the draft is announced. */}
       <StatusMessage
-        tone={summary && summary.done > 0 ? 'success' : 'neutral'}
+        tone={!gone && summary && summary.done > 0 ? 'success' : 'neutral'}
         block
       >
         {summary ? (
@@ -184,7 +185,7 @@ export function PageDraftPanel({
             <div>{t('imports.pages.summary', summary)}</div>
             <div>{t('imports.pages.counts', summary)}</div>
           </>
-        ) : stopped ? (
+        ) : stopped && !gone ? (
           [
             t('imports.pages.stopped'),
             stillReading === undefined
@@ -198,12 +199,14 @@ export function PageDraftPanel({
       {alert ? <StatusMessage tone="danger">{alert}</StatusMessage> : null}
       {result ? (
         <div className={styles.result}>
-          <TextLink to={result.lessonPath}>
-            {t('imports.region.openLesson')}
-          </TextLink>
-          <Text noMargin>{t('imports.pages.checkItems')}</Text>
+          <div className={styles.group}>
+            <TextLink to={result.lessonPath}>
+              {t('imports.region.openLesson')}
+            </TextLink>
+            <Text noMargin>{t('imports.pages.checkItems')}</Text>
+          </div>
           {result.images.length > 0 ? (
-            <>
+            <div className={styles.group}>
               <div className={styles.images}>
                 {result.images.map(({ n, images, to }) => (
                   <div key={n} className={styles.image}>
@@ -219,7 +222,7 @@ export function PageDraftPanel({
                 ))}
               </div>
               <Text noMargin>{t('imports.pages.deleteImage')}</Text>
-            </>
+            </div>
           ) : null}
         </div>
       ) : null}
@@ -236,8 +239,10 @@ export function PageDraftPanel({
           </Button>
         </div>
       ) : null}
+      {/* Safari drops the list role of a list without markers. */}
       <ul
         id={rowsId}
+        role="list"
         className={foldRows && !rowsOpen ? styles.closed : styles.rows}
       >
         {rows.map((row) => (
@@ -258,11 +263,11 @@ export function PageDraftPanel({
         ))}
       </ul>
       {onClose ? (
-        <div>
+        <ButtonRow flush startEdge>
           <Button variant="quiet" onClick={onClose}>
             {t('imports.pages.close')}
           </Button>
-        </div>
+        </ButtonRow>
       ) : null}
     </section>
   )
