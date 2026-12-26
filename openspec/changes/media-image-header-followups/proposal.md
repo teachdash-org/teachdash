@@ -20,7 +20,7 @@ Decided by the main agent on the engineer's delegation (unattended run; taken by
 9. D3. R1-S17 also has a refused case: a JPEG with an APP0 segment and then only non-`FF` bytes up to the end of the file is 415, nothing stored. It proves that the search stops at the end of the file (E1 "no limit but the end of the file"). Undo: drop the case.
 10. D4. The parser checks the GIF signature (`GIF87a` or `GIF89a`) too, and the unit test covers it: the issue names PNG and WebP, but the GIF branch relies on `MediaSniffer` in the same way and point 4 says "the parser should check the signature itself". JPEG already checks its SOI. Uploads do not change. Undo: one condition.
 11. D5. The cut sizes in R1-S14: a WebP of 16 bytes (`RIFF`, size, `WEBP`, the chunk name, no chunk size: it passes `MediaSniffer` and is cut inside the 20 bytes the parser reads first) and a VP8X file cut after 5 of its 10 chunk data bytes. "The first ten responses" becomes "the first twelve".
-12. D6. The bytes between SOI and the first marker do not change: `MediaSniffer` needs `FF D8 FF`, so a JPEG with a stray byte right after the SOI stays 415. Out of scope.
+12. D6. `MediaSniffer` does not change: it needs `FF D8 FF`, so a JPEG with a non-`FF` byte right after the SOI stays 415. Out of scope. `FF 00` right after the SOI passes it and is skipped as in D2.
 13. D7. Test changes named here: the existing test of R1-S14 in `MediaImageHeaderTest` gets the two WebP cases (more cases, same THEN). These two are already refused today, so they are not red in pass 1: they are proven by a break of the length checks. Red in pass 1: R1-S17, R4-S22 and the wrong-signature tests of `ImageHeaderParserTest`.
 
 Research angles: none, see D1.
@@ -55,5 +55,5 @@ None.
 ## Out of Scope
 
 - Accepting `CgBI` PNGs (E2).
-- A stray byte right after the SOI: the JPEG stays 415 (D6).
+- A non-`FF` byte right after the SOI: the JPEG stays 415 (D6).
 - The `"aaaa"` checks of `ImagePayloadTest` and `AudioPayloadTest` (E6).
