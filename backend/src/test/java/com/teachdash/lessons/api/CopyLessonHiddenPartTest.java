@@ -70,11 +70,14 @@ class CopyLessonHiddenPartTest extends LessonCopyApiTest {
 			reads.add(student.get("/api/student/courses/" + source.course() + "/lessons/" + copy.id()));
 			stored.add(copy.parts().stream().map(part -> isPartHidden(part.id())).toList());
 		}
-		showPart(copies.get(0).parts().get(1).id());
+		LessonContent shown = copies.get(0);
+		Response show = client.delete(lessonPath(english.course(), shown.id()) + "/parts/"
+				+ shown.parts().get(1).id() + "/hidden");
 
 		// then each copy has the same positions and hidden values, the student reads no hidden part of a copy, and the
 		// original parts stay hidden
 		List<Executable> checks = new ArrayList<>();
+		checks.add(() -> assertEquals(200, show.statusCode(), "show: " + show.asString()));
 		for (int i = 0; i < 2; i++) {
 			Source source = i == 0 ? english : russian;
 			LessonContent copy = copies.get(i);

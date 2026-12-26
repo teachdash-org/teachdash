@@ -109,6 +109,8 @@ class HiddenPartLessonReadTest extends StudentContentApiTest {
 				List<String> titles = new ArrayList<>();
 				lesson.get("parts").forEach(part -> titles.add(part.get("title").asString()));
 				assertEquals(built.visibleParts(), titles, name);
+			});
+			checks.add(() -> {
 				for (String secret : built.secrets()) {
 					assertFalse(response.asString().contains(secret), name + " has " + secret);
 				}
