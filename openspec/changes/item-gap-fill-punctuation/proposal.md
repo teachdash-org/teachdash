@@ -25,6 +25,7 @@ Every answer below was decided by the main agent on the engineer's delegation, a
 - D15. **Known gap, not fixed here** (routine): the current editor (`frontend/src/items/gapFill/Editor.tsx:92`) sends `{segments}` only, so an edit in the UI drops a flag set through the API until #1074. No new issue: #1074 covers it. (decided by the main agent on the engineer's delegation)
 - D16. **Mapped dashes.** The step runs after the answers R4 quote and dash mapping, so a mapped dash follows D4 (`word—word` equals `word-word`) and `‒ ―` are always ignored. Reason: D2 places the step after the R5 rules, where the mapping is already done. (decided by the main agent on the engineer's delegation)
 - D17. **Digits.** "Digit" in D5 is `0` to `9`, as in the decimal step of answers R4; a digit in the `'`/`-` rule of D4 is any Unicode digit, as `Character.isDigit`. (decided by the main agent on the engineer's delegation)
+- D18. **No extra unit test in pass 2.** No scenario pins the digit split of D17 or a sign straight after another sign (`5-.5`); both were checked by reading in the slice review. Reason: the approved tests stay as they are, and a test can be added later without touching the code. (decided in the code phase on the engineer's delegation)
 
 ## Research
 
