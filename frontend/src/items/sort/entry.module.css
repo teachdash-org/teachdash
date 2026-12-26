@@ -158,6 +158,18 @@
   min-inline-size: 0;
 }
 
+/* The words of a column stand at the top of their line and keep their own height, so the right
+   answer under one stretches no neighbour. Always, so nothing moves at a check. */
+.columnWords {
+  align-items: flex-start;
+}
+
+/* A wrong word and its right answer: the button stays as wide as its own content. */
+.words > li.withLine {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
 /* A word: a native button, content-sized, never wider than its list, the text wrapping anywhere
    inside it. */
 .word {
@@ -182,7 +194,11 @@
 }
 
 @media (hover: hover) {
-  .word:not([aria-pressed='true']):not([aria-invalid='true']):not(
+  .word:not(
+      [aria-pressed='true'],
+      [aria-invalid='true'],
+      .correct,
+      .wrong,
       :disabled
     ):hover {
     border-color: var(--color-text-muted);
@@ -210,6 +226,38 @@
   );
   border-width: var(--border-width-strong);
   border-color: var(--color-danger-text);
+}
+
+/* A checked word (web-item-sort R6): the strong status border, the subtle fill and the icon
+   after its text; the padding is reduced as above, so the text does not move. */
+.word.correct,
+.word.wrong {
+  display: flex;
+  align-items: center;
+  gap: var(--space-inline);
+  padding: calc(
+    var(--space-group) - var(--border-width-strong) + var(--border-width)
+  );
+  border-width: var(--border-width-strong);
+}
+
+.word.correct {
+  border-color: var(--color-success-text);
+  background: var(--color-success-background);
+}
+
+.word.wrong {
+  border-color: var(--color-danger-text);
+  background: var(--color-danger-background);
+}
+
+/* The result icon stands on the first line of the text, however many lines it has. */
+.markSlot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  align-self: flex-start;
+  block-size: calc(var(--line-height-reading) * 1em);
 }
 
 .word:disabled {

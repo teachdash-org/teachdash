@@ -16,10 +16,10 @@ Frontend-only change: no "Failing tests" section and no test review task. Each g
 
 ## 3. Sort (design.md "Implementation notes", Sort)
 
-- [ ] 3.1 The word-mark helper in `items/sort/answer.ts` with unit tests: a moved word, a repeated word, misaligned and malformed lists, a blank right title; it never throws.
-- [ ] 3.2 `items/sort/entry.tsx` and its CSS: `marksInView`, the word marks and right lines, hidden under a column error, the start alignment of a column's words; verify with `scripts/frontend-files check` and `format`.
-- [ ] 3.3 Vitest for web-item-sort/R6-S1 to S7, S10 to S13 and S15: `items/sort/Result.test.tsx` as in the table plus the new cases.
-- [ ] 3.4 E2e `itemSortAnswer.spec.ts`: every sort row of the table, R6-S8, R6-S14 (with the neighbour height and button width) and the R6-S12 dimming test of design.md "New e2e tests for the dimming"; verify with `scripts/frontend-files check`.
+- [x] 3.1 The word-mark helper in `items/sort/answer.ts` with unit tests: a moved word, a repeated word, misaligned and malformed lists, a blank right title; it never throws.
+- [x] 3.2 `items/sort/entry.tsx` and its CSS: `marksInView`, the word marks and right lines, hidden under a column error, the start alignment of a column's words; verify with `scripts/frontend-files check` and `format`.
+- [x] 3.3 Vitest for web-item-sort/R6-S1 to S7, S10 to S13 and S15: `items/sort/Result.test.tsx` as in the table plus the new cases.
+- [x] 3.4 E2e `itemSortAnswer.spec.ts`: every sort row of the table, R6-S8, R6-S14 (with the neighbour height and button width) and the R6-S12 dimming test of design.md "New e2e tests for the dimming"; verify with `scripts/frontend-files check`.
 
 ## 4. Cross-type tests
 
