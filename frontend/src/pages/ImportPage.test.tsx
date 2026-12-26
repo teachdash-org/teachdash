@@ -434,6 +434,48 @@ describe('the thumbnail column', () => {
     expect(rules).toContain('overflow-x: auto')
   })
 
+  test('[web-import/R3-S1] the column is refitted when what is above it changes height without a window resize', async () => {
+    let top = 180
+    let resized = () => {}
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          resized = callback
+        }
+        observe() {}
+        disconnect() {}
+      },
+    )
+    layout({ viewer: () => top })
+    setWide(true)
+    backend(() => json(detail()))
+    open()
+    await ready()
+
+    top = 240
+    act(() => resized())
+    expect(column().style.maxHeight).toBe(
+      'calc(100dvh - 240px - var(--space-page))',
+    )
+  })
+
+  test('the hover of a thumbnail is for pointers that hover only', () => {
+    const rules = css('PageThumbnails')
+    expect(rules.match(/:hover/g)).toHaveLength(1)
+    expect(rules).toMatch(/@media \(hover: hover\) \{\s*\.button:hover/)
+    // The selected fill comes later, so it wins.
+    expect(rules.indexOf('@media (hover: hover)')).toBeLessThan(
+      rules.indexOf("[aria-current='true']"),
+    )
+  })
+
+  test('the selection bar of the column starts on the page’s edge', () => {
+    expect(/\.box \{[^}]*\}/.exec(css('PageThumbnails'))![0]).toContain(
+      'margin-inline-start: calc(-1 * var(--space-adjacent))',
+    )
+  })
+
   test('[web-import/R3-S3] the current thumbnail is scrolled into view inside the strip only', async () => {
     layout({
       viewer: () => 0,
@@ -702,6 +744,18 @@ describe('a processing import', () => {
     expect(reads()).toHaveLength(3)
   })
 
+  test('[web-import/R3-S11] a 404 that takes away the focused "Back to imports" hands the focus to the h1', async () => {
+    setWide(true)
+    let answer: () => Answer = () => json(processing())
+    await follow(() => answer())
+    screen.getByRole('link', { name: en.imports.backToList }).focus()
+
+    answer = () => problem(404, 'NOT_FOUND')
+    await pass(3000)
+    expect(screen.getByText(en.imports.viewer.notAvailable)).toBeTruthy()
+    expect(document.activeElement).toBe(heading())
+  })
+
   test('[web-import/R3-S11] nothing is read while the tab is hidden, one at once on return', async () => {
     let answer: () => Answer = () => json(processing())
     await follow(() => answer())
@@ -781,6 +835,14 @@ describe('an image that does not load', () => {
     expect(group.contains(retryButton())).toBe(true)
     expect(thumbnail(3).textContent).toBe('3')
     expect(thumbnail(3).querySelector('img')).toBeNull()
+    // It keeps the page's proportions.
+    expect(thumbnail(3).querySelector('svg')?.getAttribute('viewBox')).toBe(
+      '0 0 1240 1754',
+    )
+    // The banner fills the column: the area that holds it is stretched.
+    expect(css('PageViewer')).toMatch(
+      /\.area:has\(\[role='alert'\]\) \{\s*align-self: stretch;/,
+    )
     expect(thumbnail(1).querySelector('img')).not.toBeNull()
 
     fireEvent.click(next())

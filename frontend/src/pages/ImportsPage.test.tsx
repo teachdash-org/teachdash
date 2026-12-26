@@ -294,14 +294,25 @@ describe('the list', () => {
   })
 
   test.each([
-    ['a failed request', () => problem(500, 'INTERNAL_ERROR')],
-    ['an unknown status', () => page([item(1, { status: 'queued' }) as Item])],
+    ['a failed request', () => problem(500, 'INTERNAL_ERROR'), false],
+    [
+      'an unknown status',
+      () => page([item(1, { status: 'queued' }) as Item]),
+      false,
+    ],
+    [
+      'a failed request with an upload running',
+      () => problem(500, 'INTERNAL_ERROR'),
+      true,
+    ],
   ])(
     '[web-import/R2-S2] %s shows an alert whose "Try again" reads the list again and hands on the focus',
-    async (_case, first) => {
+    async (_case, first, uploading) => {
       let answer: () => Response = first
-      backend({ list: () => answer() })
+      vi.stubGlobal('XMLHttpRequest', HeldXhr)
+      backend({ list: () => answer(), limits: () => json(WITH_PDF) })
       open()
+      if (uploading) await startUpload()
 
       const alert = await screen.findByRole('alert')
       expect(alert.textContent).toBe(en.imports.list.loadFailed)
@@ -314,7 +325,7 @@ describe('the list', () => {
       expect(await findLinkOf(item(1))).toBeTruthy()
       expect(listReads()).toHaveLength(2)
       expect(screen.queryByRole('alert')).toBeNull()
-      await waitForFocus(home)
+      await waitForFocus(uploading ? heading : home)
     },
   )
 
@@ -482,6 +493,21 @@ describe('delete', () => {
     await waitForFocus(() => linkOf(rows[1]))
   })
 
+  test('[web-import/R2-S4] a delete answered after the page was left reads nothing', async () => {
+    const answer = held()
+    backend({ list: () => page(rows), remove: () => answer.promise })
+    const view = open()
+    await findLinkOf(rows[0])
+    fireEvent.click(deleteOf(rows[0]))
+    fireEvent.click(confirm())
+
+    view.unmount()
+    await act(async () => answer.resolve(new Response(null, { status: 204 })))
+
+    expect(limitReads()).toHaveLength(1)
+    expect(listReads()).toHaveLength(1)
+  })
+
   test.each([
     ['the limits read', () => json(LIMITS), false, () => home()],
     ['the limits failed', () => problem(500, 'INTERNAL_ERROR'), false, heading],
@@ -600,11 +626,11 @@ describe('following a processing row', () => {
     })
   }
 
-  async function follow(list: () => Answer) {
+  async function follow(list: () => Answer, limits?: () => Answer) {
     vi.useFakeTimers()
     hidden = false
     vi.spyOn(document, 'hidden', 'get').mockImplementation(() => hidden)
-    backend({ list })
+    backend({ list, limits })
     const view = open()
     await pass(0)
     expect(linkOf(waiting)).toBeTruthy()
@@ -683,18 +709,28 @@ describe('following a processing row', () => {
     expect(listReads()).toHaveLength(3)
   })
 
-  test('[web-import/R2-S8] a read that drops the focused row hands the focus on', async () => {
-    let items = [waiting, done]
-    await follow(() => page(items))
-    linkOf(done).focus()
+  test.each([
+    ['to "Choose file"', undefined, () => home()],
+    [
+      'to the h1 without "Choose file"',
+      () => problem(500, 'INTERNAL_ERROR'),
+      () => heading(),
+    ],
+  ])(
+    '[web-import/R2-S8] a read that drops the focused row hands the focus %s',
+    async (_case, limits, target) => {
+      let items = [waiting, done]
+      await follow(() => page(items), limits)
+      linkOf(done).focus()
 
-    // A newer file pushes the focused row off the page.
-    items = [item(3), waiting]
-    await pass(3000)
+      // A newer file pushes the focused row off the page.
+      items = [item(3), waiting]
+      await pass(3000)
 
-    expect(queryLinkOf(done)).toBeNull()
-    expect(document.activeElement).toBe(home())
-  })
+      expect(queryLinkOf(done)).toBeNull()
+      expect(document.activeElement).toBe(target())
+    },
+  )
 
   test('[web-import/R2-S8] focus on a row that stays is left where it is', async () => {
     let items = [waiting, done]
@@ -1567,6 +1603,8 @@ describe('the upload', () => {
       // Not prepared again.
       imaging.decode = () => Promise.reject(new Error('decoded twice'))
       const retry = screen.getByRole('button', { name: en.ui.tryAgain })
+      // Further from the drop zone than from its banner.
+      expect(retry.parentElement!.className).toContain('spaced')
       retry.focus()
       fireEvent.click(retry)
       await settle()
@@ -1581,6 +1619,45 @@ describe('the upload', () => {
       expect(screen.queryByRole('alert')).toBeNull()
     },
   )
+
+  test.each([
+    ['en', 'Used: 0 kB of 200 MB, 0 of 100 files'],
+    ['ru', 'Занято: 0 кБ из 200 МБ, файлов: 0 из 100'],
+  ])(
+    '[web-import/R1-S3] a teacher without files reads that nothing is used (%s)',
+    async (language, used) => {
+      await i18next.changeLanguage(language)
+      backend({
+        list: empty,
+        limits: () => json({ ...SERVER_LIMITS, usedBytes: 0, usedImports: 0 }),
+      })
+      open()
+
+      await waitFor(() =>
+        expect(plain(screen.getByRole('main').textContent)).toContain(used),
+      )
+    },
+  )
+
+  test('[web-import/R1-S8] a failed read of page 1 after a 201 does not drop the focus with the row', async () => {
+    let failing = false
+    backend({
+      list: (number) =>
+        failing ? problem(500, 'INTERNAL_ERROR') : paged(number),
+      limits: limitsAnswer,
+    })
+    await ready('/teacher/imports?page=2')
+    await findLinkOf(forty[20])
+    await pick(jpeg())
+    linkOf(forty[20]).focus()
+
+    failing = true
+    await stored(FakeXhr.sent[0])
+
+    await screen.findByText(en.imports.list.loadFailed)
+    expect(queryLinkOf(forty[20])).toBeNull()
+    await waitForFocus(choose)
+  })
 
   test('[web-import/R1-S18] the upload part reads in Russian', async () => {
     await i18next.changeLanguage('ru')

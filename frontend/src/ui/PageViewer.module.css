@@ -27,6 +27,11 @@
   max-width: 100%;
 }
 
+/* A failed image's banner fills the column; the area of an image hugs it. */
+.area:has([role='alert']) {
+  align-self: stretch;
+}
+
 @media (min-width: 64rem) {
   .viewer {
     padding-inline: var(--space-page);

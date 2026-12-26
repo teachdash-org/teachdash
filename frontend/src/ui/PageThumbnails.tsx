@@ -122,8 +122,15 @@ function Thumbnail({
       onClick={onSelect}
     >
       {failed ? (
+        // As high as the page would be, so a failure moves no other thumbnail.
         <span className={styles.number}>
-          {new Intl.NumberFormat(i18n.resolvedLanguage).format(page.n)}
+          <svg
+            viewBox={`0 0 ${page.width} ${page.height}`}
+            aria-hidden="true"
+          />
+          <span>
+            {new Intl.NumberFormat(i18n.resolvedLanguage).format(page.n)}
+          </span>
         </span>
       ) : (
         <img

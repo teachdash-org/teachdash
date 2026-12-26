@@ -1,6 +1,8 @@
 /* Below 64rem a strip that alone scrolls sideways. */
 .box {
   min-width: 0;
+  /* Takes back the items' padding, so the selection bar is on the page's edge. */
+  margin-inline-start: calc(-1 * var(--space-adjacent));
   overflow-x: auto;
   overscroll-behavior: contain;
 }
@@ -30,8 +32,10 @@
   cursor: pointer;
 }
 
-.button:hover {
-  background: var(--color-surface-sunken);
+@media (hover: hover) {
+  .button:hover {
+    background: var(--color-surface-sunken);
+  }
 }
 
 .button[aria-current='true'] {
@@ -53,13 +57,26 @@
 }
 
 .number {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: grid;
   min-block-size: var(--icon-size-placeholder);
   color: var(--color-text-muted);
   font-size: var(--text-base);
   font-variant-numeric: tabular-nums;
+}
+
+/* The shape keeps the page's proportions; the number lies over it. */
+.number > * {
+  grid-area: 1 / 1;
+}
+
+.number > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.number > span {
+  place-self: center;
 }
 
 /* From 64rem a column that stays in view while the document scrolls. The component lowers

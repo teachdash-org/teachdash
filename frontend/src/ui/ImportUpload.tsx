@@ -397,6 +397,7 @@ export function ImportUpload({
             <ErrorWithRetry
               message={view.message}
               retryVariant="secondary"
+              spaced
               onRetry={() => {
                 void start(retry.file, {
                   prepared: retry.blob,

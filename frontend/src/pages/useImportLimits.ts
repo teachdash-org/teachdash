@@ -11,6 +11,8 @@ export function useImportLimits() {
 
   // Resolves with the values read, or undefined for a failed or outdated read.
   const reload = useCallback(async () => {
+    // A write that answered after the page was left asks for nothing.
+    if (!mounted.current) return undefined
     const own = ++seq.current
     try {
       const read = await getImportLimits()

@@ -60,7 +60,7 @@ function Viewer({ id }: { id: string }) {
   const [retrying, setRetrying] = useState(false)
   // Counts the retries of the page image: each one mounts it again.
   const [attempt, setAttempt] = useState(0)
-  // Where focus goes when a "Try again" that had it is gone.
+  // Where focus goes when the control that had it is gone.
   const [focusAfter, setFocusAfter] = useState<{ to: 'heading' | 'area' }>()
   const [announcement, setAnnouncement] = useState('')
 
@@ -85,6 +85,8 @@ function Viewer({ id }: { id: string }) {
       if (signal.aborted) return 'left'
       if (error instanceof ApiError && error.status === 404) {
         setGone(true)
+        // "Back to imports" above the title goes too, maybe with focus on it.
+        setFocusAfter({ to: 'heading' })
         return 'gone'
       }
       // What is shown stays; only a first read shows the failure.
@@ -117,9 +119,7 @@ function Viewer({ id }: { id: string }) {
     const result = await read()
     if (result === 'left') return
     setRetrying(false)
-    if (result === 'gone') {
-      setFocusAfter({ to: 'heading' })
-    } else if (result === 'read') {
+    if (result === 'read') {
       setAttempt((count) => count + 1)
       setFocusAfter({ to: focus })
     }
@@ -127,7 +127,7 @@ function Viewer({ id }: { id: string }) {
 
   useEffect(() => {
     if (!focusAfter) return
-    // The pressed button is gone, so focus is on <body>; focus moved elsewhere stays.
+    // That control is gone, so focus is on <body>; focus moved elsewhere stays.
     if (document.activeElement === document.body) {
       const target = focusAfter.to === 'area' ? area.current : heading.current
       target?.focus()

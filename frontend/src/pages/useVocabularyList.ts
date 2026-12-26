@@ -210,6 +210,7 @@ export function useVocabularyList<Item extends { id: string }>(
           // `reloading` stays: the next view must not take the emptied list for an empty one.
           setStatus('')
           // A failed refresh of the same view keeps its rows; a failed view change drops them.
+          holdRowFocus()
           setLoaded((previous) =>
             previous && previous.q === view.q && previous.page === view.page
               ? previous

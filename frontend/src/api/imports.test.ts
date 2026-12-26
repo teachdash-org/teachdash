@@ -16,6 +16,8 @@ const SCAN = [0xff, 0xda, 0, 2, 1, 2, 0xff, 0xd9]
 const PLAIN_JPEG = [0xff, 0xd8, ...SCAN]
 const EXIF_JPEG = [0xff, 0xd8, ...EXIF, ...SCAN]
 const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]
+// An `eXIf` chunk after the signature.
+const EXIF_PNG = [...PNG, 0, 0, 0, 2, 0x65, 0x58, 0x49, 0x66, 1, 2, 0, 0, 0, 0]
 const GIF = [0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 1, 0, 1, 0, 0, 0]
 const HEIC = [0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0x68, 0x65, 0x69, 0x63]
 const PDF = [...'%PDF-1.7\nbody'].map((char) => char.charCodeAt(0))
@@ -90,8 +92,8 @@ test('[web-import/R1-S6] an image is decoded upright, sent at most 4000 px long 
   const picks = [
     // The names lie about the types.
     { picked: file(EXIF_JPEG, 'Anna.png'), size: [6000, 3000] },
-    { picked: file(PNG, 'big.jpg'), size: [6000, 3000] },
-    { picked: file(PNG, 'small.png'), size: [800, 600] },
+    { picked: file(EXIF_PNG, 'big.jpg'), size: [6000, 3000] },
+    { picked: file(EXIF_PNG, 'small.png'), size: [800, 600] },
   ] as const
 
   const prepared: Blob[] = []
@@ -116,6 +118,9 @@ test('[web-import/R1-S6] an image is decoded upright, sent at most 4000 px long 
     'image/png',
   ])
   expect(await bytesOf(prepared[0])).toEqual(PLAIN_JPEG)
+  // The canvas's bytes, not the picked ones.
+  expect(await bytesOf(prepared[1])).toEqual(PNG)
+  expect(await bytesOf(prepared[2])).toEqual(PNG)
   expect(prepared.some((blob) => blob instanceof File)).toBe(false)
   expect(FakeXhr.sent.map((request) => request.url)).toEqual(
     Array(3).fill('/api/teacher/imports'),
