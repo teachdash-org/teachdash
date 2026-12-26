@@ -26,6 +26,8 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * One Server-Sent Events request read over HTTP/1.1 on a separate thread. Lines go into a queue, are parsed into
  * events and comments, and every wait has a bounded timeout. Close it in a finally block or a try-with-resources.
+ * The heartbeat, an event named {@code ping} with data exactly {@code {}}, is returned as a {@link Comment} item, so
+ * the waits for events skip it and the "comments" of the wait methods are heartbeats.
  */
 public final class SseStream implements AutoCloseable {
 
@@ -48,7 +50,10 @@ public final class SseStream implements AutoCloseable {
 		}
 	}
 
-	/** A comment line; terminated is true when an empty line follows it, as a keepalive must. */
+	/**
+	 * A heartbeat: a ping event (text {@code ping}) or a comment line (text is the line); terminated is true when an
+	 * empty line follows it.
+	 */
 	public record Comment(
 			String text,
 			boolean terminated) implements Item {
@@ -225,6 +230,9 @@ public final class SseStream implements AutoCloseable {
 				eventName.setLength(0);
 				eventData.setLength(0);
 				hasFields = false;
+				if ("ping".equals(event.name()) && "{}".equals(event.data())) {
+					return new Comment(event.name(), true);
+				}
 				if (!presenceVisible && "presence-changed".equals(event.name())) {
 					return null;
 				}
@@ -255,7 +263,7 @@ public final class SseStream implements AutoCloseable {
 		return flushed;
 	}
 
-	/** The next event within the timeout, skipping comments; fails when the stream closes or nothing comes. */
+	/** The next event within the timeout, skipping heartbeats; fails when the stream closes or nothing comes. */
 	public Event awaitEvent(Duration timeout) {
 		long deadline = System.nanoTime() + timeout.toNanos();
 		while (true) {
@@ -276,7 +284,7 @@ public final class SseStream implements AutoCloseable {
 		return awaitEvent(WAIT);
 	}
 
-	/** The next event, which must have the given name; comments are skipped. */
+	/** The next event, which must have the given name; heartbeats are skipped. */
 	public Event awaitEvent(String name, Duration timeout) {
 		Event event = awaitEvent(timeout);
 		if (!name.equals(event.name())) {
@@ -331,8 +339,8 @@ public final class SseStream implements AutoCloseable {
 
 	/**
 	 * A quiet window: first drains what is already queued (it came before this read began), then reads until the
-	 * given number of further comments came and the floor of real time has passed. Returns every item read; the last
-	 * is Closed when the stream closed. Fails when the comments did not arrive within the timeout.
+	 * given number of further heartbeats came and the floor of real time has passed. Returns every item read; the last
+	 * is Closed when the stream closed. Fails when the heartbeats did not arrive within the timeout.
 	 */
 	public List<Item> readThroughComments(int count, Duration floor, Duration timeout) {
 		List<Item> seen = new ArrayList<>();
@@ -368,7 +376,7 @@ public final class SseStream implements AutoCloseable {
 		return seen;
 	}
 
-	/** Reads until the given number of comments came, within the timeout; returns every item read. */
+	/** Reads until the given number of heartbeats came, within the timeout; returns every item read. */
 	public List<Item> awaitComments(int count, Duration timeout) {
 		List<Item> seen = new ArrayList<>();
 		long deadline = System.nanoTime() + timeout.toNanos();

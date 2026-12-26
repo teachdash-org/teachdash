@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -97,8 +98,8 @@ class LiveEventStreamApiTest extends LiveEventApiTest {
 	}
 
 	@Test
-	@DisplayName("[live-lesson/R4-S3] A keepalive comment follows each heartbeat")
-	void aKeepaliveCommentFollowsEachHeartbeat() {
+	@DisplayName("[live-lesson/R4-S3] A ping event follows each heartbeat")
+	void aPingEventFollowsEachHeartbeat() {
 		// given a stream of an active session opened by its teacher, and the heartbeat of the test profile
 		UUID teacherA = teacher("Teacher A", "a@example.com");
 		Teaching english = teaching(teacherA, "English B1", "Past simple");
@@ -109,14 +110,34 @@ class LiveEventStreamApiTest extends LiveEventApiTest {
 		Event state = stream.awaitEvent("state");
 		List<Item> items = stream.awaitComments(3, heartbeats(3));
 
-		// then after the state event the stream holds the comment :keepalive at least three times, each followed by an empty line
+		// then after the state event the stream holds ping at least three times, each as event:ping, data:{} and an
+		// empty line, with no id: line, no comment line and no other event
 		assertEquals(session.toString(), state.json().get("sessionId").asString());
-		assertTrue(items.size() >= 3);
-		for (Item item : items) {
-			Comment comment = assertInstanceOf(Comment.class, item, "no other event: " + item);
-			assertEquals(":keepalive", comment.text());
-			assertTrue(comment.terminated(), "an empty line follows the comment");
+		assertTrue(items.stream().allMatch(Comment.class::isInstance), "no other event: " + items);
+		assertOnlyPingsAfterState(stream.rawLines(), 3);
+	}
+
+	/** The lines without the one presence-changed event, which must be there. */
+	private static List<String> withoutPresenceBlock(List<String> lines) {
+		int from = lines.indexOf("event:presence-changed");
+		assertTrue(from >= 0, lines.toString());
+		List<String> rest = new ArrayList<>(lines);
+		rest.subList(from, from + 3).clear();
+		return rest;
+	}
+
+	/**
+	 * After the block of the first state event, the lines are only whole ping events (the last may still be arriving),
+	 * at least the given number of them; so no id: line, no comment line and no other event.
+	 */
+	private static void assertOnlyPingsAfterState(List<String> lines, int atLeast) {
+		assertEquals("event:state", lines.get(0), lines.toString());
+		List<String> after = lines.subList(lines.indexOf("") + 1, lines.size());
+		List<String> ping = List.of("event:ping", "data:{}", "");
+		for (int i = 0; i < after.size(); i++) {
+			assertEquals(ping.get(i % ping.size()), after.get(i), "line " + i + " after state: " + lines);
 		}
+		assertTrue(after.size() / ping.size() >= atLeast, lines.toString());
 	}
 
 	@Test
@@ -264,7 +285,7 @@ class LiveEventStreamApiTest extends LiveEventApiTest {
 			assertProblem(response, 401, "UNAUTHENTICATED");
 			assertFalse(response.isEventStream());
 		}
-		// and teacher A's open stream stays open and still receives its next keepalive
+		// and teacher A's open stream stays open and still receives its next ping
 		open.awaitEvent("state");
 		open.awaitComments(1, heartbeats(1));
 	}
@@ -300,7 +321,7 @@ class LiveEventStreamApiTest extends LiveEventApiTest {
 			assertEquals(part.toString(), data.get("partId").asString());
 			assertEquals(item.toString(), data.get("itemId").asString());
 			assertFalse(state.data().contains("Анна") || state.data().contains("Мария"), state.data());
-			// and it is read until the second keepalive and holds exactly one state and no state-changed
+			// and it is read until the second ping and holds exactly one state and no state-changed
 			List<Item> after = stream.awaitComments(2, heartbeats(2));
 			assertTrue(after.stream().noneMatch(Event.class::isInstance), after.toString());
 		}
@@ -396,5 +417,71 @@ class LiveEventStreamApiTest extends LiveEventApiTest {
 
 	private static TestClient client(TestClient client) {
 		return client;
+	}
+
+	@Test
+	@DisplayName("[live-lesson/R18-S1] A teacher stream and a student stream get ping as a named event")
+	void aTeacherStreamAndAStudentStreamGetPingAsANamedEvent() {
+		// given an active session of "Мария Петрова" on "Падежи и склонения" with "Анна Иванова", her open stream and
+		// the teacher's, and the heartbeat of the test profile
+		UUID maria = teacher("Мария Петрова", "maria@example.com");
+		UUID course = createCourse(maria, "Литература 9 класс", "ru", null);
+		UUID lesson = createLesson(maria, course, "Падежи и склонения", 1);
+		UUID anna = openStudent(maria, course, lesson, "Анна Иванова", "anna@example.com");
+		UUID session = createSession(maria, course, lesson, Instant.now(clock), null, anna);
+		SseStream annaStream = stream(loggedInAs("anna@example.com"), STUDENT_EVENTS).showPresence();
+		annaStream.awaitEvent("state");
+		SseStream teacherStream = stream(loggedInAs("maria@example.com"), teacherEvents(session));
+		teacherStream.awaitEvent("state");
+		// the teacher's connect is announced to Anna's stream: part of the setup, read here and left out below
+		annaStream.awaitEvent("presence-changed");
+
+		for (SseStream stream : List.of(teacherStream, annaStream)) {
+			// when both streams are read for three heartbeats with no other change
+			List<Item> items = stream.awaitComments(3, heartbeats(3));
+
+			// then after its state each stream holds ping at least three times, and no id: line, no line starting with
+			// ":" and no other event
+			assertTrue(items.stream().allMatch(Comment.class::isInstance), "no other event: " + items);
+			assertOnlyPingsAfterState(stream == annaStream ? withoutPresenceBlock(stream.rawLines())
+					: stream.rawLines(), 3);
+		}
+	}
+
+	@Test
+	@DisplayName("[live-lesson/R18-S2] Ping stops with the stream")
+	void pingStopsWithTheStream() {
+		// given an active session of teacher A with "Anna" and the open streams of both, each past a heartbeat after
+		// its state
+		UUID teacherA = teacher("Teacher A", "a@example.com");
+		Teaching english = teaching(teacherA, "English B1", "Past simple");
+		UUID session = activeSession(english, openStudent(english, "Anna", "anna@example.com"));
+		TestClient teacher = loggedInAs("a@example.com");
+		SseStream annaStream = stream(loggedInAs("anna@example.com"), STUDENT_EVENTS).showPresence();
+		annaStream.awaitEvent("state");
+		SseStream teacherStream = stream(teacher, teacherEvents(session));
+		teacherStream.awaitEvent("state");
+		// the teacher's connect is announced to Anna's stream: part of the setup, read here and left out below
+		annaStream.awaitEvent("presence-changed");
+		for (SseStream stream : List.of(teacherStream, annaStream)) {
+			stream.awaitComments(1, heartbeats(1));
+		}
+
+		// when teacher A ends the session
+		teacher.post(endPath(session)).then().statusCode(204);
+
+		// then on each stream state came before the first ping, ended follows, nothing comes after ended, and the
+		// server closes the stream
+		for (SseStream stream : List.of(teacherStream, annaStream)) {
+			stream.awaitClosed(heartbeats(2));
+			List<String> lines = stream == annaStream ? withoutPresenceBlock(stream.rawLines()) : stream.rawLines();
+			List<String> blocks = List.of(String.join("\n", lines).split("\n\n"));
+			assertTrue(blocks.get(0).startsWith("event:state\n"), lines.toString());
+			List<String> between = blocks.subList(1, blocks.size() - 1);
+			assertFalse(between.isEmpty(), "a ping before ended: " + lines);
+			assertTrue(between.stream().allMatch("event:ping\ndata:{}"::equals), lines.toString());
+			assertTrue(blocks.get(blocks.size() - 1).startsWith("event:ended\n"), lines.toString());
+			assertEquals("", lines.get(lines.size() - 1), "ended is complete: " + lines);
+		}
 	}
 }

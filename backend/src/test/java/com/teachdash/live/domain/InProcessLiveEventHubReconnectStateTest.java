@@ -92,7 +92,7 @@ class InProcessLiveEventHubReconnectStateTest {
 					data = line.substring("data:".length());
 				}
 			}
-			if (name != null && data != null) {
+			if (name != null && data != null && !("ping".equals(name) && "{}".equals(data))) {
 				events.add(new Sent(name, JSON.readTree(data)));
 			}
 		}

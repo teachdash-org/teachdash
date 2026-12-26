@@ -17,6 +17,7 @@ import org.springframework.session.SessionRepository;
 
 import com.teachdash.accounts.persistence.UserRepository;
 import com.teachdash.answers.domain.AnswerSaved;
+import com.teachdash.common.LessonContentChanged;
 import com.teachdash.common.LessonContentDeleted;
 import com.teachdash.live.persistence.LiveSessionRepository;
 import com.teachdash.media.support.LogCapture;
@@ -90,6 +91,9 @@ class LiveEventListenerShutdownTest {
 				.doesNotThrowAnyException();
 		assertThatCode(() -> listener.onStateChanged(new LiveStateChanged(sessionId)))
 				.as("stateChanged announcement")
+				.doesNotThrowAnyException();
+		assertThatCode(() -> listener.onLessonContentChanged(new LessonContentChanged(lessonId)))
+				.as("lessonContentChanged announcement")
 				.doesNotThrowAnyException();
 		assertThatCode(() -> listener.onLessonContentDeleted(new LessonContentDeleted(lessonId)))
 				.as("lessonContentDeleted announcement")
