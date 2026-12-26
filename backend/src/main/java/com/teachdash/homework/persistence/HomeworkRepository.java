@@ -206,6 +206,20 @@ public class HomeworkRepository {
 				.single();
 	}
 
+	/** True when an item of the part is in a homework of any student whose status is not completed. */
+	public boolean isPartInAnyOpenHomework(UUID partId) {
+		return jdbc.sql("""
+				select exists (select 1
+				               from homework_items hi
+				               join homework h on h.id = hi.homework_id
+				               join items i on i.id = hi.item_id
+				               where i.part_id = :partId and h.status <> 'completed')
+				""")
+				.param("partId", partId)
+				.query(Boolean.class)
+				.single();
+	}
+
 	public int countHomework(UUID courseId, UUID studentId) {
 		return jdbc.sql(
 				"select count(*) from homework where course_id = :courseId and student_id = :studentId and status <> 'completed'")

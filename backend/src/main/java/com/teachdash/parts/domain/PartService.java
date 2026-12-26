@@ -7,6 +7,8 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
@@ -21,6 +23,8 @@ import com.teachdash.parts.persistence.PartRepository;
 @Service
 public class PartService {
 
+	private static final Logger log = LoggerFactory.getLogger(PartService.class);
+
 	private final UserRepository users;
 
 	private final PartRepository parts;
@@ -29,6 +33,10 @@ public class PartService {
 
 	private final ApplicationEventPublisher events;
 
+	private final PartHomeworkUse homeworkUse;
+
+	private final PartLiveFocus liveFocus;
+
 	private final int maxPerLesson;
 
 	PartService(
@@ -36,11 +44,15 @@ public class PartService {
 			PartRepository parts,
 			Clock clock,
 			ApplicationEventPublisher events,
+			PartHomeworkUse homeworkUse,
+			PartLiveFocus liveFocus,
 			@Value("${teachdash.parts.max-per-lesson}") int maxPerLesson) {
 		this.users = users;
 		this.parts = parts;
 		this.clock = clock;
 		this.events = events;
+		this.homeworkUse = homeworkUse;
+		this.liveFocus = liveFocus;
 		this.maxPerLesson = maxPerLesson;
 	}
 
@@ -53,7 +65,7 @@ public class PartService {
 		Instant now = clock.instant().truncatedTo(ChronoUnit.MILLIS);
 		UUID id = UUID.randomUUID();
 		int position = parts.insertAtEnd(id, teacherId, lessonId, title, now);
-		return new Part(id, teacherId, title, position, now, now);
+		return new Part(id, teacherId, title, position, false, now, now);
 	}
 
 	/** Whether {@link #create} takes one more part, for a caller that must not meet its refusal. */
@@ -96,6 +108,44 @@ public class PartService {
 		int old = parts.deleteReturningPosition(partId, lessonId, teacherId).orElseThrow(ApiException::notFound);
 		parts.closeGap(lessonId, teacherId, old);
 		events.publishEvent(new LessonContentDeleted(lessonId));
+	}
+
+	/** Refused while an open homework holds an item of the part; a repeat sets the time again. */
+	@Transactional
+	public Part hide(UUID teacherId, UUID courseId, UUID lessonId, UUID partId) {
+		lockForWrite(teacherId, courseId, lessonId);
+		if (!parts.lockPart(partId, lessonId, teacherId)) {
+			throw ApiException.notFound();
+		}
+		if (homeworkUse.isInOpenHomework(partId)) {
+			throw ApiException.conflict("ITEM_IN_HOMEWORK");
+		}
+		Instant now = clock.instant().truncatedTo(ChronoUnit.MILLIS);
+		parts.updateHidden(partId, lessonId, teacherId, true, now);
+		liveFocus.clear(partId);
+		events.publishEvent(new LessonContentDeleted(lessonId));
+		log.info("Part hidden set: teacher={} part={} value={}", teacherId, partId, true);
+		return parts.findInLesson(partId, lessonId, teacherId).orElseThrow(ApiException::notFound);
+	}
+
+	@Transactional
+	public Part show(UUID teacherId, UUID courseId, UUID lessonId, UUID partId) {
+		lockForWrite(teacherId, courseId, lessonId);
+		Instant now = clock.instant().truncatedTo(ChronoUnit.MILLIS);
+		if (parts.updateHidden(partId, lessonId, teacherId, false, now) == 0) {
+			throw ApiException.notFound();
+		}
+		log.info("Part hidden set: teacher={} part={} value={}", teacherId, partId, false);
+		return parts.findInLesson(partId, lessonId, teacherId).orElseThrow(ApiException::notFound);
+	}
+
+	@Transactional
+	public List<Part> showAll(UUID teacherId, UUID courseId, UUID lessonId) {
+		lockForWrite(teacherId, courseId, lessonId);
+		Instant now = clock.instant().truncatedTo(ChronoUnit.MILLIS);
+		int shown = parts.showAllInLesson(lessonId, teacherId, now);
+		log.info("Parts shown: teacher={} lesson={} count={}", teacherId, lessonId, shown);
+		return parts.findByLesson(lessonId, teacherId);
 	}
 
 	private void lockForWrite(UUID teacherId, UUID courseId, UUID lessonId) {

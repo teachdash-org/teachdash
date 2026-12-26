@@ -82,21 +82,29 @@ class PartController {
 		parts.delete(teacherId, courseId, lessonId, partId);
 	}
 
-	// STUB (parts-hidden, pass 1): pass 2 rewrites it.
 	@PutMapping("/api/teacher/courses/{courseId}/lessons/{lessonId}/parts/{partId}/hidden")
-	@ResponseStatus(HttpStatus.NOT_IMPLEMENTED)
-	void hide(@PathVariable UUID courseId, @PathVariable UUID lessonId, @PathVariable UUID partId) {
+	PartResponse hide(
+			@PathVariable UUID courseId,
+			@PathVariable UUID lessonId,
+			@PathVariable UUID partId,
+			Principal principal) {
+		UUID teacherId = UUID.fromString(principal.getName());
+		return PartResponse.from(parts.hide(teacherId, courseId, lessonId, partId));
 	}
 
-	// STUB (parts-hidden, pass 1): pass 2 rewrites it.
 	@DeleteMapping("/api/teacher/courses/{courseId}/lessons/{lessonId}/parts/{partId}/hidden")
-	@ResponseStatus(HttpStatus.NOT_IMPLEMENTED)
-	void show(@PathVariable UUID courseId, @PathVariable UUID lessonId, @PathVariable UUID partId) {
+	PartResponse show(
+			@PathVariable UUID courseId,
+			@PathVariable UUID lessonId,
+			@PathVariable UUID partId,
+			Principal principal) {
+		UUID teacherId = UUID.fromString(principal.getName());
+		return PartResponse.from(parts.show(teacherId, courseId, lessonId, partId));
 	}
 
-	// STUB (parts-hidden, pass 1): pass 2 rewrites it.
 	@PostMapping("/api/teacher/courses/{courseId}/lessons/{lessonId}/parts/show-all")
-	@ResponseStatus(HttpStatus.NOT_IMPLEMENTED)
-	void showAll(@PathVariable UUID courseId, @PathVariable UUID lessonId) {
+	List<PartResponse> showAll(@PathVariable UUID courseId, @PathVariable UUID lessonId, Principal principal) {
+		UUID teacherId = UUID.fromString(principal.getName());
+		return parts.showAll(teacherId, courseId, lessonId).stream().map(PartResponse::from).toList();
 	}
 }

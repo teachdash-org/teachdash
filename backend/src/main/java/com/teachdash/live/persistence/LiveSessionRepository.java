@@ -241,6 +241,13 @@ public class LiveSessionRepository {
 				.update();
 	}
 
+	/** A focused item is always in the followed part, so both go. */
+	public void clearFollow(UUID partId) {
+		jdbc.sql("update live_sessions set follow_part_id = null, focus_item_id = null where follow_part_id = :partId")
+				.param("partId", partId)
+				.update();
+	}
+
 	public boolean isParticipant(UUID sessionId, UUID studentId) {
 		return jdbc.sql(
 				"select 1 from live_session_participants where session_id = :sessionId and student_id = :studentId")

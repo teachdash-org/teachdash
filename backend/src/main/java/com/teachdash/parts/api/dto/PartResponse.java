@@ -9,6 +9,7 @@ public record PartResponse(
 		UUID id,
 		String title,
 		int position,
+		boolean hidden,
 		Instant createdAt,
 		Instant updatedAt) {
 
@@ -17,6 +18,7 @@ public record PartResponse(
 				part.id(),
 				part.title(),
 				part.position(),
+				part.hidden(),
 				part.createdAt(),
 				part.updatedAt());
 	}
