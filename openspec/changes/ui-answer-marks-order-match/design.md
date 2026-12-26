@@ -33,7 +33,7 @@ Numbers are those of proposal.md "Clarifications".
 - Each entry sets `marksInView: true` and types its `View` with `MarkedViewProps`. Keep `AnswerResult`.
 - **Matching.** `unitMarks(checked, answer, left.length)` with the raw `answer` prop, so the helper agrees with `sameAnswer`. `own = messages[at].length > 0 ? undefined : units[at]`. `Item` takes the mark and the right answer (`accepted[0]` of a wrong unit, when present): `MarkIcon` inside the button after the label, `MarkDescription below` as a sibling in the `li`, the button's `aria-describedby` naming it. A wrong item's `li` gets the spacing of a marked one.
 - **Reorder.** `unitMarks(checked, answer, entries.length)`, and no mark unless `checked.answer[at]` is a non-empty list of texts (`isOrder`; decision D: on mount the raw value may still be the stored `null`). No mark with a message on the entry. The box gets the status class, `MarkIcon` as a last child (the `ol` and its buttons do not remount) and `aria-describedby` on the `role="group"`; `MarkDescription below` stands where `UnitMessages` stands (never both). The right order is `orderOf(accepted, mode, lang)`: words by a space, letters by none, sentences each on a line and `Translatable`; an empty list gives no right answer.
-- **Sort.** A helper beside `placedWords` in `items/sort/answer.ts`: from `placedWords(checked.answer, titles.length)`, `isMarkList` and `isAcceptedList` over its length, a map `word -> {mark, column, right title}`; a word placed twice in the checked answer is removed from the map. A placed word shows its mark when its column in `live` equals the checked column and `columnCodes(column)` is empty. A blank or missing right title gives no right-answer text (Q-B). Bank words are never marked. A wrong word's `li` is a column: button, then the description, with `align-items: flex-start`, so the button stays content-sized and is not stretched to the line. The word list of a column also takes `align-items: flex-start` (always, so nothing moves at a check; the bank keeps its stretch): a neighbour of a wrong word keeps its own height.
+- **Sort.** A helper beside `placedWords` in `items/sort/answer.ts`: from `placedWords(checked.answer, titles.length)`, `isMarkList` and `isAcceptedList` over its length, a map `word -> {mark, column, right title}`; a word placed twice in the checked answer is removed from the map. A placed word shows its mark when its column in `live` equals the checked column and `columnCodes(column)` is empty. A blank or missing right title gives no right-answer text (Q-B). Bank words are never marked. A wrong word's `li` is a column: button, then the description, with `align-items: flex-start`, so the button stays content-sized and is not stretched to the line. The word list of a column also takes `align-items: flex-start` (always, so the alignment is the same before and after a check; the bank keeps its stretch): a neighbour of a wrong word keeps its own height.
 - No helper may throw: a `View` throw drops the whole item.
 - The marked rule of each CSS module must win over its hover rule (`.item:not(…):not(…):not(:disabled):hover`, the same for `.word`): exclude marked buttons from the hover selector or give the marked selector at least the same specificity. A matching item that is pressed and marked (a stored `null` only) keeps the accent fill and takes the status border, as the error look does.
 
@@ -275,6 +275,7 @@ valid for this change only; on a conflict `design-code.md` wins
 | 8 | crop: reorder letters, marked box, keyboard focus on a unit in it | icon beside letter tiles; focus ring inside a marked box |
 | 9 | crop: sort, one column named by a stubbed 400, the other marked | a unit error beside marks |
 | 10 | crop: locked reorder exercise with a wrong mark | dimmed units; box border, icon and right order not dimmed |
+| 14 | crop: locked sort item with marks (homework) | marked words dimmed, right column lines not |
 | 11-13 | "before" crops of the three result blocks (from `main`) | the look changes: rows to marks |
 
 ## Risks / Trade-offs
@@ -284,7 +285,7 @@ valid for this change only; on a conflict `design-code.md` wins
 - [Sent values inside buttons offer no Translate any more] → the right answers do (9).
 - [A locked item dims marked buttons] → the right-answer lines are not dimmed (7).
 - [A sort word put back behind another restores every mark while "previous answer" stays] → the frame compares the order, the mark compares the column (O2); accepted, in web-item-sort/R6-S4.
-- [A marked word or unit line is wider by the icon and rows rewrap] → buttons are content-sized and wrap; the start of each text does not move.
+- [A marked word or unit line is wider by the icon and rows rewrap] → accepted: buttons are content-sized and wrap, the text inset of a button stays the same, but a unit or word can go to the next line at a check and the reorder box can get one row taller. No width is reserved before a check, so an unchecked item looks as today.
 - [A wrong mark and a validation error both use a strong danger border] → fill, icon, message and `aria-invalid` differ.
 
 ## Proposed design-code.md text (not applied)
