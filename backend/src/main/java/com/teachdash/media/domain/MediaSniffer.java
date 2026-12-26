@@ -35,6 +35,11 @@ public class MediaSniffer {
 				|| imageHeaders.hasReadableHeader(match.contentType(), file));
 	}
 
+	/** The type the first bytes name, whether or not the rest of the file can be read. */
+	public Optional<String> signatureType(byte[] head) {
+		return sniffType(head).map(Match::contentType);
+	}
+
 	private Optional<Match> sniffType(byte[] head) {
 		if (startsWith(head, 0, (byte) 0xFF, (byte) 0xD8, (byte) 0xFF)) {
 			return image("image/jpeg");

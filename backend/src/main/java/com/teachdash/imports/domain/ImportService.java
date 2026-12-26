@@ -4,11 +4,15 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.FilterInputStream;
 import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.NoSuchFileException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.temporal.ChronoUnit;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -31,7 +35,10 @@ import org.springframework.web.multipart.MultipartFile;
 import com.teachdash.accounts.persistence.UserRepository;
 import com.teachdash.common.ApiException;
 import com.teachdash.common.search.PagedResponse;
+import com.teachdash.imports.domain.render.ImportRenderHandler;
+import com.teachdash.imports.domain.render.ImportRenderProperties;
 import com.teachdash.imports.persistence.ImportFileRepository;
+import com.teachdash.jobs.domain.JobQueue;
 import com.teachdash.media.domain.FileStorage;
 import com.teachdash.media.domain.MediaSniffer;
 
@@ -40,10 +47,17 @@ public class ImportService {
 
 	private static final Logger log = LoggerFactory.getLogger(ImportService.class);
 
-	/** Enough for every signature. */
-	private static final int HEAD_BYTES = 64;
+	/** A PDF may start with other bytes: its marker lies wholly within these. Also enough for every image signature. */
+	private static final int HEAD_BYTES = 1024;
 
-	private static final Set<String> TYPES = Set.of("image/jpeg", "image/png");
+	private static final byte[] PDF_MARKER = "%PDF-".getBytes(StandardCharsets.US_ASCII);
+
+	private static final String PDF = "application/pdf";
+
+	/** The type of every rendered page of a PDF. */
+	private static final String RENDERED_PAGE = "image/jpeg";
+
+	private static final Set<String> IMAGE_TYPES = Set.of("image/jpeg", "image/png");
 
 	static {
 		// The reader gets a memory-backed stream, so no temp file is made for it.
@@ -58,8 +72,7 @@ public class ImportService {
 
 	/** The limits and the usage of one teacher. */
 	public record Limits(
-			List<String> types,
-			long maxBytes,
+			Map<String, Long> maxBytesByType,
 			long quotaBytes,
 			long usedBytes,
 			long maxImports,
@@ -78,9 +91,11 @@ public class ImportService {
 	private final UserRepository users;
 	private final MediaSniffer sniffer;
 	private final ImportStorage storage;
+	private final JobQueue jobs;
 	private final Clock clock;
 	private final TransactionTemplate transaction;
 	private final long imageMaxBytes;
+	private final long pdfMaxBytes;
 	private final long quotaBytes;
 	private final long maxImports;
 	private final long maxPixels;
@@ -91,6 +106,8 @@ public class ImportService {
 			UserRepository users,
 			MediaSniffer sniffer,
 			ImportStorage storage,
+			JobQueue jobs,
+			ImportRenderProperties renderProperties,
 			Clock clock,
 			PlatformTransactionManager transactionManager,
 			@Value("${teachdash.import.image-max-bytes:10485760}") long imageMaxBytes,
@@ -102,6 +119,8 @@ public class ImportService {
 		this.users = users;
 		this.sniffer = sniffer;
 		this.storage = storage;
+		this.jobs = jobs;
+		this.pdfMaxBytes = renderProperties.pdfMaxBytes();
 		this.clock = clock;
 		this.transaction = new TransactionTemplate(transactionManager);
 		this.imageMaxBytes = imageMaxBytes;
@@ -115,48 +134,89 @@ public class ImportService {
 		return retention;
 	}
 
+	/** An image becomes a ready import with one page; a PDF a processing one, with the job that renders it. */
 	public ImportFile upload(UUID teacherId, MultipartFile file) {
 		if (file == null || file.isEmpty()) {
 			throw ApiException.required("file");
 		}
-		long size = file.getSize();
-		String contentType = sniffer.sniff(readHead(file), file)
+		byte[] head = readHead(file);
+		// The image signatures come first: an image that holds the PDF marker stays an image.
+		if (sniffer.signatureType(head).filter(IMAGE_TYPES::contains).isPresent()) {
+			return uploadImage(teacherId, file, head);
+		}
+		if (hasPdfMarker(head)) {
+			return uploadPdf(teacherId, file);
+		}
+		throw ApiException.unsupportedFileType();
+	}
+
+	private ImportFile uploadImage(UUID teacherId, MultipartFile file, byte[] head) {
+		String contentType = sniffer.sniff(head, file)
 				.map(MediaSniffer.Match::contentType)
-				.filter(TYPES::contains)
 				.orElseThrow(ApiException::unsupportedFileType);
 		int[] dimensions = readDimensions(file);
-		if (size > imageMaxBytes) {
-			throw ApiException.fileTooLarge(imageMaxBytes);
-		}
-		// Not locked: only rejects early, with no write; the locked check below is the authority.
-		requireRoom(teacherId, size);
-
+		requireAllowed(teacherId, file.getSize(), imageMaxBytes);
 		String key = newStorageKey();
-		FileStorage.Stored stored;
+		ImportFile saved = newImport(teacherId, contentType, store(key, file), key, ImportFile.READY);
+		ImportPage page = new ImportPage(saved.id(), 1, dimensions[0], dimensions[1], key, saved.sizeBytes());
+		insert(saved, () -> imports.insert(saved, page));
+		return saved;
+	}
+
+	/** The PDF is not parsed here: the render job reads it. */
+	private ImportFile uploadPdf(UUID teacherId, MultipartFile file) {
+		requireAllowed(teacherId, file.getSize(), pdfMaxBytes);
+		String key = newStorageKey();
+		ImportFile saved = newImport(teacherId, PDF, store(key, file), key, ImportFile.PROCESSING);
+		insert(saved, () -> {
+			UUID jobId = jobs.enqueue(
+					ImportRenderHandler.TYPE, Map.of("importId", saved.id().toString()), clock.instant());
+			imports.insertProcessing(saved, jobId);
+		});
+		return saved;
+	}
+
+	/** The size first, then the quota. Not locked: only rejects early, with no write; the check of insert decides. */
+	private void requireAllowed(UUID teacherId, long size, long maxBytes) {
+		if (size > maxBytes) {
+			throw ApiException.fileTooLarge(maxBytes);
+		}
+		requireRoom(teacherId, size);
+	}
+
+	private FileStorage.Stored store(String key, MultipartFile file) {
 		try (InputStream in = file.getInputStream()) {
-			stored = storage.put(key, in);
+			return storage.put(key, in);
 		}
 		catch (IOException e) {
 			throw storageFailure(e);
 		}
-		UUID id = UUID.randomUUID();
-		ImportFile saved = new ImportFile(
-				id,
+	}
+
+	private ImportFile newImport(
+			UUID teacherId, String contentType, FileStorage.Stored stored, String key, String status) {
+		return new ImportFile(
+				UUID.randomUUID(),
 				teacherId,
 				contentType,
 				stored.sizeBytes(),
 				stored.sha256(),
 				key,
+				status,
+				null,
 				clock.instant().truncatedTo(ChronoUnit.MILLIS));
-		ImportPage page = new ImportPage(id, 1, dimensions[0], dimensions[1], key, stored.sizeBytes());
+	}
+
+	/** Runs the inserts of a new import under the teacher's lock; a rolled back transaction also removes its bytes. */
+	private void insert(ImportFile saved, Runnable inserts) {
 		AtomicBoolean callbackDone = new AtomicBoolean();
 		try {
 			transaction.executeWithoutResult(status -> {
 				// The row lock serialises the quota check and the insert of one teacher's parallel uploads.
-				users.findActiveByIdForUpdate(teacherId)
+				users.findActiveByIdForUpdate(saved.teacherId())
 						.orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED"));
-				requireRoom(teacherId, stored.sizeBytes());
-				imports.insert(saved, page);
+				requireRoom(saved.teacherId(), saved.sizeBytes());
+				inserts.run();
 				callbackDone.set(true);
 			});
 		}
@@ -166,11 +226,10 @@ public class ImportService {
 				log.warn("The commit of an import upload failed, keeping its bytes");
 			}
 			else {
-				deleteQuietly(key);
+				deleteQuietly(saved.storageKey());
 			}
 			throw e;
 		}
-		return saved;
 	}
 
 	public PagedResponse<ImportFileRepository.Listed> list(UUID teacherId, int page, int size) {
@@ -187,13 +246,16 @@ public class ImportService {
 	/** The bytes of a page; a page that does not exist, or whose bytes are missing, is a 404. The caller closes the stream. */
 	public PageImage openPage(UUID teacherId, UUID id, int n) {
 		Detail detail = get(teacherId, id);
+		if (!detail.file().ready()) {
+			throw ApiException.notFound();
+		}
 		ImportPage page = page(detail, n);
 		try {
 			if (!storage.exists(page.storageKey())) {
 				throw missingBytes(id);
 			}
 			return new PageImage(
-					detail.file().contentType(),
+					PDF.equals(detail.file().contentType()) ? RENDERED_PAGE : detail.file().contentType(),
 					page.sizeBytes(),
 					storage.open(page.storageKey(), 0, page.sizeBytes()));
 		}
@@ -205,9 +267,16 @@ public class ImportService {
 		}
 	}
 
-	/** A 404 unless the teacher has this page; its bytes are not opened. */
+	/**
+	 * A 404 unless the teacher has this import, then a 409 unless it is ready, then a 404 unless it has this page; the
+	 * bytes are not opened. Ownership comes first, so a foreign teacher learns nothing.
+	 */
 	public void requirePage(UUID teacherId, UUID id, int n) {
-		page(get(teacherId, id), n);
+		Detail detail = get(teacherId, id);
+		if (!detail.file().ready()) {
+			throw ApiException.importNotReady();
+		}
+		page(detail, n);
 	}
 
 	private static ImportPage page(Detail detail, int n) {
@@ -225,8 +294,7 @@ public class ImportService {
 	public Limits limits(UUID teacherId) {
 		ImportFileRepository.Usage usage = imports.usage(teacherId);
 		return new Limits(
-				List.of("image/jpeg", "image/png"),
-				imageMaxBytes,
+				Map.of("image/jpeg", imageMaxBytes, "image/png", imageMaxBytes, PDF, pdfMaxBytes),
 				quotaBytes,
 				usage.bytes(),
 				maxImports,
@@ -240,6 +308,8 @@ public class ImportService {
 			List<String> stored = Stream.concat(
 					Stream.of(file.storageKey()),
 					imports.pages(id).stream().map(ImportPage::storageKey))
+					// The row has none once a PDF import has ended.
+					.filter(Objects::nonNull)
 					.distinct()
 					.toList();
 			imports.delete(teacherId, id);
@@ -354,6 +424,16 @@ public class ImportService {
 		return ApiException.notFound();
 	}
 
+	private static boolean hasPdfMarker(byte[] head) {
+		for (int at = 0; at + PDF_MARKER.length <= head.length; at++) {
+			if (Arrays.equals(head, at, at + PDF_MARKER.length, PDF_MARKER, 0, PDF_MARKER.length)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** The first bytes of the file; {@code readNBytes} goes on after a short read. */
 	private static byte[] readHead(MultipartFile file) {
 		try (InputStream in = file.getInputStream()) {
 			return in.readNBytes(HEAD_BYTES);

@@ -25,6 +25,8 @@ public class ImportFileRepository {
 			rs.getLong("size_bytes"),
 			rs.getString("sha256"),
 			rs.getString("storage_key"),
+			rs.getString("status"),
+			rs.getString("failure_code"),
 			rs.getTimestamp("created_at").toInstant());
 
 	private static final RowMapper<ImportPage> IMPORT_PAGE = (rs, row) -> new ImportPage(
@@ -79,9 +81,22 @@ public class ImportFileRepository {
 				.update();
 	}
 
-	/** STUB (#548): the row of a new PDF import, {@code processing}, with no page. */
+	/** The row of a new PDF import, {@code processing}, with no page. */
 	public void insertProcessing(ImportFile file, UUID renderJobId) {
-		throw new UnsupportedOperationException("STUB: no PDF import yet");
+		jdbc.sql("""
+				insert into import_files (id, teacher_id, content_type, size_bytes, sha256, storage_key, status,
+				                          render_job_id, created_at)
+				values (:id, :teacher, :contentType, :size, :sha256, :key, 'processing', :jobId, :createdAt)
+				""")
+				.param("id", file.id())
+				.param("teacher", file.teacherId())
+				.param("contentType", file.contentType())
+				.param("size", file.sizeBytes())
+				.param("sha256", file.sha256())
+				.param("key", file.storageKey())
+				.param("jobId", renderJobId)
+				.param("createdAt", Timestamp.from(file.createdAt()))
+				.update();
 	}
 
 	public Usage usage(UUID teacherId) {

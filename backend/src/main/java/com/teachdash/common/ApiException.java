@@ -141,6 +141,11 @@ public class ApiException extends RuntimeException {
 		return new ApiException(HttpStatus.CONFLICT, code);
 	}
 
+	/** An import whose pages are not there: still rendering, or failed. */
+	public static ApiException importNotReady() {
+		return conflict("IMPORT_NOT_READY");
+	}
+
 	public static ApiException mediaQuotaExceeded(long limitBytes) {
 		return new ApiException(HttpStatus.CONFLICT, "MEDIA_QUOTA_EXCEEDED", List.of(), limitBytes);
 	}

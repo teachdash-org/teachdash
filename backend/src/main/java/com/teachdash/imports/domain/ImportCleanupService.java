@@ -123,7 +123,10 @@ public class ImportCleanupService {
 				List<UUID> ids = expired.stream().map(ImportFile::id).toList();
 				Map<String, Long> sizes = new LinkedHashMap<>();
 				for (ImportFile file : expired) {
-					sizes.put(file.storageKey(), file.sizeBytes());
+					// Null once a PDF import has ended.
+					if (file.storageKey() != null) {
+						sizes.put(file.storageKey(), file.sizeBytes());
+					}
 				}
 				for (ImportPage page : files.pagesOf(ids)) {
 					sizes.putIfAbsent(page.storageKey(), page.sizeBytes());

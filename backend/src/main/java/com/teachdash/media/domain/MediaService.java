@@ -57,6 +57,7 @@ public class MediaService implements UploadLimit {
 	private final long teacherAnswerQuotaBytes;
 	private final long answerUploadAllowanceBytes;
 	private final long importImageMaxBytes;
+	private final long importPdfMaxBytes;
 
 	MediaService(
 			MediaFileRepository files,
@@ -74,7 +75,8 @@ public class MediaService implements UploadLimit {
 			@Value("${teachdash.media.student-quota-bytes}") long studentQuotaBytes,
 			@Value("${teachdash.media.teacher-answer-quota-bytes}") long teacherAnswerQuotaBytes,
 			@Value("${teachdash.media.answer-upload-allowance-bytes}") long answerUploadAllowanceBytes,
-			@Value("${teachdash.import.image-max-bytes:10485760}") long importImageMaxBytes) {
+			@Value("${teachdash.import.image-max-bytes:10485760}") long importImageMaxBytes,
+			@Value("${teachdash.import.pdf-max-bytes:31457280}") long importPdfMaxBytes) {
 		this.files = files;
 		this.users = users;
 		this.sniffer = sniffer;
@@ -91,16 +93,17 @@ public class MediaService implements UploadLimit {
 		this.teacherAnswerQuotaBytes = teacherAnswerQuotaBytes;
 		this.answerUploadAllowanceBytes = answerUploadAllowanceBytes;
 		this.importImageMaxBytes = importImageMaxBytes;
+		this.importPdfMaxBytes = importPdfMaxBytes;
 	}
 
-	/** The limit reported when a request exceeds the multipart limit: the answer limit on the student path, on the import path the import image one, else the largest library one. */
+	/** The limit reported when a request exceeds the multipart limit: the answer limit on the student path, on the import path the larger import one, else the largest library one. */
 	@Override
 	public long limitFor(String path) {
 		if (STUDENT_UPLOAD_PATH.equals(path)) {
 			return answerMaxBytes;
 		}
 		if (IMPORT_UPLOAD_PATH.equals(path)) {
-			return importImageMaxBytes;
+			return Math.max(importImageMaxBytes, importPdfMaxBytes);
 		}
 		return Math.max(imageMaxBytes, audioMaxBytes);
 	}
