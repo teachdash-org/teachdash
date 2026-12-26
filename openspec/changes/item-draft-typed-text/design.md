@@ -27,6 +27,7 @@ setStored((previous) => {
 - Keeps `adoptedFrom`: `setTitle`, `setPayload`, `discard` (they spread `state`). So a second key press in the same window is applied too.
 - Drops it: `saved` and `rebase` build a new object, `fromItem` has none, and another selection drops the whole stored draft during render. A new draft `new` therefore never meets an older `adoptedFrom`.
 - A version only grows, so `listed.version < base.version` means the list on the screen is behind the stored draft. A change made elsewhere has a higher version and still conflicts.
+- The condition also covers `rebase` after a 409 (`listAfterConflict` in `LessonPage.tsx`). When the listed item equals the typed draft, the rebased draft is clean, and today a change typed before the list renders drops the base to the old version, so the next Save gets a second 409. The base now stays (test T7).
 - The updater stays pure: it reads `previous` and the ref and returns a value, with no write to the ref or to other state. React StrictMode calls it twice and gets the same result.
 - `LessonPage.tsx` does not change. `adopt` and `rebase` do not go through `resolve`.
 
@@ -38,7 +39,11 @@ setStored((previous) => {
 
 ## Known limit
 
-Decision 6: every draft has the id `new`, so a very late callback of a replaced draft can reach the next one. This exists today and `adoptedFrom` does not widen it.
+Decision 6: every draft has the id `new`. At hook level `adoptedFrom` widens what a late call can do: a `new` setter of an earlier draft, called after a later draft was adopted, now writes into the adopted item while it stays selected (before, it changed nothing). No path from the page reaches this: the editor's late callbacks are stopped by its mounted guard and call the latest draft through a ref (`ui/EditorPane.tsx`, `latest` and `onChange`).
+
+## Page test
+
+Besides the hook tests, one test in `LessonPage.test.tsx` tries the real order of events for R16-S14 (tasks.md 1.1).
 
 ## UI design
 
