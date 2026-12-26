@@ -20,18 +20,30 @@ import { setShortNarrow, setWide } from '../test-viewport'
 import barStyles from '../ui/FollowBar.module.css'
 import markStyles from '../ui/FollowMark.module.css'
 import lessonItemStyles from '../ui/LessonItem.module.css'
-import { restoreLayout, select, stubLayout } from '../ui/translateTestSupport'
+import {
+  collapse,
+  restoreLayout,
+  select,
+  stubLayout,
+} from '../ui/translateTestSupport'
 
 // The student's page following the teacher (web-live-lesson R11, R12).
 
 // The real read, not the default of `test-setup.ts`.
 vi.unmock('../api/liveSessions')
 
-// jsdom has no layout: the menu's placement would find its opener off screen.
-vi.mock('../ui/overlayPosition', async (importActual) => ({
-  ...(await importActual<typeof import('../ui/overlayPosition')>()),
-  watchOverlayPosition: () => () => {},
-}))
+// jsdom has no layout: the menu's placement would find its opener off screen. A test that
+// lays out the rectangles itself asks for the real one.
+const placement = vi.hoisted(() => ({ real: false }))
+vi.mock('../ui/overlayPosition', async (importActual) => {
+  const actual = await importActual<typeof import('../ui/overlayPosition')>()
+  return {
+    ...actual,
+    watchOverlayPosition: (
+      ...args: Parameters<typeof actual.watchOverlayPosition>
+    ) => (placement.real ? actual.watchOverlayPosition(...args) : () => {}),
+  }
+})
 
 const fetchMock = vi.fn()
 const scrollIntoView = vi.fn()
@@ -45,6 +57,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   cleanup()
+  placement.real = false
   vi.useRealTimers()
   fetchMock.mockReset()
   scrollIntoView.mockReset()
@@ -818,6 +831,43 @@ test('[web-live-lesson/R11-S18] the badge is in no translated text, and the bar 
   // The same words without it are offered.
   select(title, 'Яблоки')
   expect(offered()).not.toBeNull()
+
+  // Where the button would reach the bar, it stands above the words.
+  collapse()
+  placement.real = true
+  const words = new DOMRect(100, 700, 80, 20)
+  Range.prototype.getBoundingClientRect = () => words
+  Range.prototype.getClientRects = () => [words] as unknown as DOMRectList
+  const root = document.documentElement
+  Object.defineProperty(root, 'clientWidth', {
+    configurable: true,
+    value: 1280,
+  })
+  Object.defineProperty(root, 'clientHeight', {
+    configurable: true,
+    value: 800,
+  })
+  root.style.setProperty('--space-inline', '0.5rem')
+  root.style.fontSize = '16px'
+  const rects = vi
+    .spyOn(Element.prototype, 'getBoundingClientRect')
+    .mockImplementation(function (this: Element) {
+      if (this.hasAttribute('data-bottom-bar')) {
+        return new DOMRect(0, 736, 640, 64)
+      }
+      return this.querySelector(':scope > [data-translate-lead]')
+        ? new DOMRect(0, 0, 100, 40)
+        : new DOMRect()
+    })
+  onTestFinished(() => {
+    rects.mockRestore()
+    Reflect.deleteProperty(root, 'clientWidth')
+    Reflect.deleteProperty(root, 'clientHeight')
+    root.removeAttribute('style')
+  })
+  select(title, 'Яблоки')
+  const float = offered()!.closest<HTMLElement>('[data-translate-ui]')!
+  expect(float.dataset.side).toBe('above')
 })
 
 test.each([

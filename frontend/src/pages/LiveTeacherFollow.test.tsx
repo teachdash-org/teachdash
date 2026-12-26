@@ -757,6 +757,9 @@ test('[web-live-lesson/R10-S18] The controls in Russian', async () => {
   expect(
     screen.getAllByRole('button', { name: /^Привести учеников сюда: / }),
   ).toHaveLength(2)
+  expect(button('Привести учеников сюда: Разминка').textContent).toContain(
+    'Привести учеников сюда',
+  )
   press(button('Выделить: Практика, задание 1'))
   await waitFor(() =>
     expect(said()).toEqual(['Ученики направлены: Практика, задание 1']),
