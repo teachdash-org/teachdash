@@ -45,11 +45,11 @@ When `acquire` is about to return `false`, log `log.warn("Password reset address
 
 ### D-5 Tests
 
-API-level tests where a scenario is about responses, links or mail (S13-S17), in new classes with `max=3`, `max-keys=2` (S16 in `response` mode). The limiter is one object per Spring context and the test clock is reset to real time before each test, so entries of one test would leak into the next: such a class uses `@DirtiesContext(classMode = BEFORE_EACH_TEST_METHOD)`. S18-S23 are about counting and the log only and are unit tests of the limiter with `MutableClock`, like `PasswordChangeLimiterTest`, a fresh limiter per test. They use `acquire(email)` and the coded 429, which exist today, so they compile in pass 1 without a stub.
+API-level tests where a scenario is about responses, links or mail (S13-S17), in new classes with `max=3`, `max-keys=2` (S16 in `response` mode). The limiter is one object per Spring context and the test clock is reset to real time before each test, so entries of one test would leak into the next: such a class uses `@DirtiesContext(classMode = BEFORE_EACH_TEST_METHOD)`. S18-S24 are about counting and the log only and are unit tests of the limiter with `MutableClock`, like `PasswordChangeLimiterTest`, a fresh limiter per test. They use `acquire(email)` and the coded 429, which exist today, so they compile in pass 1 without a stub.
 
 ## Proof of the tests
 
-Red in pass 1 on today's code, each at its THEN: S13 (today the third request is accepted), S14 (C's second request is accepted), S15 (C gets mail by evicting A), S16 (C's fourth request is 429), S17 (C gets mail at minute 20), S18 (E gets four requests), S19 (D gets three), S21 (D gets three), S23 (nothing is logged).
+Red in pass 1 on today's code, each at its THEN: S13 (today the third request is accepted), S14 (C's second request is accepted), S15 (C gets mail by evicting A), S16 (C's fourth request is 429), S17 (C got mail at minute 20; the test notes the mails after that request and asserts in the THEN), S18 (E gets four requests), S19 (D gets three), S21 (D gets three), S23 (nothing is logged), S24 (A gets three requests).
 
 Green on today's code, so proven in pass 2 by breaking the new code and restoring it:
 
@@ -66,13 +66,22 @@ Breaks that prove the red ones guard their rule, not only today's gap:
 | S18 | keep the last evicted count instead of the highest (E gets three), and separately do not move `floorEnd` while live (E gets four) |
 | S19 | let the expiry sweep raise the floor count: D's first request is rejected |
 | S21 | keep the maximum with an ended floor: D's second request is rejected |
+| S24 | let the removal of the address's own expired entry in `acquire` raise the floor count: A's first request is rejected |
 
 S11 stays green: the third address evicts the second and starts at 1.
 
 ## Risks / Trade-offs
 
 - [New addresses get fewer mails under pressure] With a floor of 1 or 2 a new address gets 2 or 1 mails in its hour and then 429. It applies to every address without an entry until the floor ends, also when slots have come free. While evictions go on, the floor stays live and can grow to limit - 1; then every new entry is at its limit after one request and cannot be evicted. Accepted (Clarification 4).
-- [Blocking new addresses] A locked store takes about 200k requests at the defaults (100k to fill, then one per slot with the floor at 2), against about 300k without the floor. An estimate, not measured; the per-IP limit (10 per 10 minutes) still needs many IPv6 /64s. It lasts until entries expire, at most 1 hour after their first request.
+- [Blocking new addresses] Accepted (Clarification 11). At the defaults, traced by hand, not measured:
+
+  | Attacker's goal | D (floor) | A (no floor) | What a new address gets |
+  | --- | --- | --- | --- |
+  | Lock the store from empty | 200,001 requests | 300,000 | 202, no mail |
+  | Keep it locked, per hour | about 100,002 (about 1,667 IPv6 /64s) | 300,000 (about 5,000 /64s) | 202, no mail; whoever takes a freed slot gets 1 mail (A: 3) |
+  | Only raise the floor to 2, from empty | 100,002 | not applicable | 1 mail, then 429 |
+
+  The first estimate (about 200k, applied to keeping the store locked too) was wrong: 200k holds only for the first lock. Keeping it locked is cheap because one evicted entry with count 2 keeps the floor live while the other slots expire, so each freed slot locks with 1 request. The per-IP limit (10 per 10 minutes) still makes this a large distributed attack; the loss of self-service reset mail is temporary. The cap holds strictly. Undo: drop the floor (option A), where a victim can again be mailed 2 times per 3 requests. Rejected: A, for that bypass; E, one floor per salted hash bucket of the address: more code and scenarios for a gain nobody has worked out. An operator sees the WARN line when new addresses are refused.
 - [Admin has no other reset path] While the store is locked the admin's own account cannot get a reset mail; teachers (R8) and students have another path. Accepted consequence of engineer decision 1 (Clarification 8). The WARN tells the operator; a restart clears the store.
 - [Scan cost when only some entries are locked] Step 4 passes over the locked entries before the first evictable one, so with a nearly locked store each new address walks most of the map under the lock. Today's code does the same, plus a full expiry scan that step 3 removes. Not changed.
 - [A prober learns that the store is under pressure] From a 429 on an early request. Account existence does not leak: the answer does not depend on the account.

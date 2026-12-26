@@ -104,7 +104,7 @@
 - **THEN** the response is 202 with an empty body, a new link is stored and one `reset-password` mail is sent
 
 ### Requirement: R19 Password reset requests are rate limited
-`POST /api/password-resets` SHALL by default allow 10 per 10 minutes per client IP key (R14), 3 per hour per normalised address. Every well-formed request that passes the CSRF check counts for its address. Over a limit: 429 `RATE_LIMITED`, `Retry-After`, no account work. The IP limit precedes CSRF and validation. A full IP store admits new keys; a full address store evicts only below-limit entries; until those expire, new ones start at the highest evicted count. None evictable: 202, no mail.
+`POST /api/password-resets` SHALL by default limit 10/10 min per client IP key (R14), 3/hour per normalised address from any IP. Well-formed CSRF-passing requests count, unknown ones too. Over a limit MUST get 429 `RATE_LIMITED`, `Retry-After` in whole seconds, no account work. IP limit precedes CSRF, validation. Full IP store: new key uncounted. Full address store: evict below-limit entry, else 202, no mail, uncounted. New entries start at highest evicted count until last evicted window ends.
 
 #### Scenario: accounts/R19-S1 A request over the IP limit is rejected
 - **GIVEN** a password reset IP limit of 2 requests per 10 minutes and a high address limit
@@ -187,9 +187,9 @@
 - **THEN** all four responses for C are 202 with an empty body, no link is stored and no `mail.send` job exists, and the request for A is 429 with code `RATE_LIMITED`
 
 #### Scenario: accounts/R19-S17 A slot freed by expiry lets a new address through
-- **GIVEN** `smtp` mode, a password reset address limit of 3 requests per hour, a high IP limit, a key store of 2, active teachers B and C, three requests for address A at minute 0, three for B at minute 10, and one for C at minute 20 that was answered 202 with no mail
+- **GIVEN** `smtp` mode, a password reset address limit of 3 requests per hour, a high IP limit, a key store of 2, active teachers B and C, three requests for address A at minute 0, three for B at minute 10, and one for C at minute 20, after which the worker ran due jobs
 - **WHEN** at minute 60 a visitor requests a password reset for C four times and then once for B, the worker running due jobs after each
-- **THEN** the first three responses for C are 202 and C receives three reset mails in all, the fourth is 429 with code `RATE_LIMITED`, and the request for B is 429 with code `RATE_LIMITED`
+- **THEN** the request of minute 20 was answered 202 and sent C no mail, the first three responses for C at minute 60 are 202 and C receives three reset mails in all, the fourth is 429 with code `RATE_LIMITED`, and the request for B is 429 with code `RATE_LIMITED`
 
 #### Scenario: accounts/R19-S18 A new address starts at the highest evicted count until the last evicted window ends
 - **GIVEN** a password reset address limit of 4 requests per hour, a key store of 3, four requests for address X at minute 0, two for A at minute 1, one for B at minute 10, one for C at minute 20 (C evicts A) and one for D at minute 30 (D evicts B)
@@ -220,3 +220,8 @@
 - **GIVEN** a password reset address limit of 3 requests per hour and a key store of 2, three requests for address A and three for address B, and the application log captured
 - **WHEN** address C requests a password reset, address D requests one 59 seconds later, and address E one a further 1 second later
 - **THEN** the log holds exactly two warnings with the text "Password reset address store is full, new addresses get no reset mail", one from the request of C and one from the request of E, and neither warning contains the address of C, D or E
+
+#### Scenario: accounts/R19-S24 An address's own expired entry does not raise the starting count
+- **GIVEN** a password reset address limit of 3 requests per hour and a key store of 2, three requests for address A at minute 0, one for B at minute 10 and one for C at minute 20 (C evicts B)
+- **WHEN** at minute 65, when the window of A has ended and the window that B had has not, address A requests a password reset three times
+- **THEN** the first two requests are accepted and the third is rejected with 429 `RATE_LIMITED`
