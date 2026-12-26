@@ -60,9 +60,23 @@ class ImportProductionLimitsTest extends ImportApiTest {
 		// then the image limit of both types is 10485760
 		assertEquals(200, response.statusCode());
 		assertEquals(
-				List.of(Map.of("contentType", "image/jpeg", "maxBytes", 10485760),
+				List.of(Map.of("contentType", "application/pdf", "maxBytes", 31457280),
+						Map.of("contentType", "image/jpeg", "maxBytes", 10485760),
 						Map.of("contentType", "image/png", "maxBytes", 10485760)),
 				response.jsonPath().getList("types"));
+	}
+
+	@Test
+	@DisplayName("[content-import/R1-S24] The production PDF size limit is 31457280")
+	void productionPdfLimitIs30Mib() {
+		// given the application started with no test profile, and a logged-in teacher A
+		// when teacher A reads the limits
+		Response response = limitsOfProduction();
+
+		// then the PDF limit is 31457280
+		assertEquals(200, response.statusCode());
+		assertEquals(31457280, response.jsonPath()
+				.<Integer>get("types.find { it.contentType == 'application/pdf' }.maxBytes"));
 	}
 
 	@Test

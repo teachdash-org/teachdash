@@ -15,7 +15,7 @@ compile: the three dependencies and the boot jar property (list them in the stub
   insert, the per-JVM `work-dir` in `ApiTest`, the storage that holds a read; verify with a test
   of the fixtures that PDFBox in the test JVM draws the JBIG2 and JPEG 2000 images not blank and
   that loading the certificate-encrypted file throws `NoClassDefFoundError`
-- [ ] 1.4 Upload, read and access: `content-import/R1-S23`, `R1-S24`, `R4-S1`, `R4-S2`,
+- [x] 1.4 Upload, read and access: `content-import/R1-S23`, `R1-S24`, `R4-S1`, `R4-S2`,
   `R5-S18`, and the changed tests of design D-13; add `teachdash.import.pdf-max-bytes=1500` and
   `render.repair.enabled=false` to the test profile; verify each fails at its THEN
 - [ ] 1.5 Renderer with the real child: `R4-S4`, `S5`, `S6`, `S7`, `S9`, `S13`, `R5-S22`; verify

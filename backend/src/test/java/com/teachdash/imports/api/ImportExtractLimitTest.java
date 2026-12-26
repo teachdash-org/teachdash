@@ -33,6 +33,8 @@ import com.teachdash.common.ApiException;
 import com.teachdash.imports.support.CropFixtures;
 import com.teachdash.imports.support.HeldProvider;
 import com.teachdash.imports.support.ImportExtractApiTest;
+import com.teachdash.imports.support.PdfFixtures;
+import com.teachdash.imports.support.PdfImportRows;
 import com.teachdash.llm.LlmRequest;
 import com.teachdash.llm.domain.LlmLimitProperties;
 import com.teachdash.llm.support.LlmLogCapture;
@@ -108,6 +110,9 @@ class ImportExtractLimitTest extends ImportExtractApiTest {
 		Scene a = scene("a@example.com");
 		Scene b = scene("b@example.com");
 		UUID cut = cutImportOf(a.teacherId());
+		UUID processing = new PdfImportRows(jdbc, clock, importRoot())
+				.processing(a.teacherId(), PdfFixtures.onePage())
+				.id();
 
 		// when
 		boolean bothHeld;
@@ -115,6 +120,7 @@ class ImportExtractLimitTest extends ImportExtractApiTest {
 		int providerCallsAfterRefusals;
 		List<String> usageAfterRefusals;
 		Response ofB;
+		Response notReady;
 		List<String> held;
 		Response again;
 		try (HeldProvider provider = new HeldProvider(spiedProvider)) {
@@ -127,6 +133,7 @@ class ImportExtractLimitTest extends ImportExtractApiTest {
 					a.extract(cut, FULL),
 					a.extract(a.importId(), "0,0,0.05,1"),
 					a.extract(UUID.randomUUID(), FULL));
+			notReady = a.extract(processing, FULL);
 			providerCallsAfterRefusals = provider.requests().size();
 			usageAfterRefusals = usage();
 			willAnswerTimes(1);
@@ -150,6 +157,8 @@ class ImportExtractLimitTest extends ImportExtractApiTest {
 		assertEquals("200", outcome(ofB), ofB.asString());
 		assertEquals(List.of("200", "200"), held);
 		assertEquals("200", outcome(again), again.asString());
+		// an import that is not ready is refused before the limit (R6)
+		assertEquals("409 IMPORT_NOT_READY", outcome(notReady));
 	}
 
 	@Test

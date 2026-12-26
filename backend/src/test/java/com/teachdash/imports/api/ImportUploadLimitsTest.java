@@ -81,8 +81,8 @@ class ImportUploadLimitsTest extends ImportApiTest {
 		// when teacher A uploads the file to the running server
 		Response response = upload(teacher, "a.png", "image/png", png);
 
-		// then the response is 413 FILE_TOO_LARGE with limitBytes 1000 (the import limit, not the media one), no errors
-		assertLimitError(response, 413, "FILE_TOO_LARGE", 1000);
+		// then the response is 413 FILE_TOO_LARGE with limitBytes 1500 (the PDF limit, not a media one), no errors
+		assertLimitError(response, 413, "FILE_TOO_LARGE", 1500);
 		// and no row, stored file or temp file exists
 		assertEquals(0, countRows("import_files"));
 		assertEquals(List.of(), storedKeys());

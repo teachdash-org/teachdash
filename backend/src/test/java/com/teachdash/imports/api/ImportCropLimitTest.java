@@ -30,6 +30,8 @@ import com.teachdash.imports.support.BlockingImportStorageConfig.BlockingImportS
 import com.teachdash.imports.support.CropFixtures;
 import com.teachdash.imports.support.ImportCropApiTest;
 import com.teachdash.imports.support.ImportFixtures;
+import com.teachdash.imports.support.PdfFixtures;
+import com.teachdash.imports.support.PdfImportRows;
 import com.teachdash.imports.support.SentRequests;
 import com.teachdash.imports.support.StreamGate;
 import com.teachdash.media.support.LeakyStorageConfig;
@@ -113,9 +115,13 @@ class ImportCropLimitTest extends ImportCropApiTest {
 		ImportRow damaged = cutPageOf(teacherA);
 		ImportRow noBytes = pageWithoutBytesOf(teacherA);
 		ImportRow ofB = readablePageOf(teacherB);
+		UUID processing = new PdfImportRows(jdbc, clock, importRoot())
+				.processing(teacherA, PdfFixtures.onePage())
+				.id();
 		StreamGate gate = storage.hold(readable.storageKey());
 
 		// when
+		List<String> notReady;
 		List<String> overLimit;
 		List<String> otherRefusals;
 		List<MediaRow> rowsWhileHeld;
@@ -136,6 +142,7 @@ class ImportCropLimitTest extends ImportCropApiTest {
 					sent.post(a, cropPath(readable.id(), 2), SMALLEST),
 					sent.post(a, cropPath(ofB.id(), 1), SMALLEST),
 					sent.post(a, cropPath(readable.id(), 1), "{}")));
+			notReady = answers(List.of(sent.post(a, cropPath(processing, 1), SMALLEST)));
 			rowsWhileHeld = mediaRows();
 			filesWhileHeld = mediaFiles();
 			// B's crop waits for the cropper behind A's two, so the open of its page shows that it was let through
@@ -157,6 +164,8 @@ class ImportCropLimitTest extends ImportCropApiTest {
 		assertTrue(cropOfBLetThrough, "teacher B's crop was refused or never opened its page");
 		assertEquals(List.of("201", "201", "201"), afterRelease);
 		assertEquals(List.of("201"), last);
+		// an import that is not ready is refused before the limit (R17)
+		assertEquals(List.of("409 IMPORT_NOT_READY"), notReady);
 	}
 
 	@Test
