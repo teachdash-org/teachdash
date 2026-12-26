@@ -10,7 +10,7 @@
 ## ADDED Requirements
 
 ### Requirement: R31 Each unit of an item is checked and counted alone
-The units of an automatically checked item SHALL be its gaps, questions, statements, left items, words (sort), sentences or pictures. A submit checks, counts and stores each sent unit that is not empty, finished or equal to the stored one (R24); others keep their value. A unit is finished when right or, outside a `redo` item (R19), out of attempts: `maxAttempts`, for n options at most n-1 (min 1). A new payload restarts all counts. `result` is `correct` iff all units are right.
+An automatically checked item's units SHALL be its gaps, questions, statements, left items, words (sort), sentences or pictures. A submit checks, counts and stores each sent unit not empty (null, or blank text it does not accept), finished or equal to the stored one (R24); others stay. A unit is finished when right or, outside a `redo` item (R19), out of attempts: `maxAttempts`, for n options at most n-1 (min 1). A new payload restarts all counts. `result` is `correct` iff all are right.
 
 #### Scenario: answers/R31-S1 gap-fill: only what is filled is checked and counted
 - **GIVEN** a Russian gap-fill item with the gaps ("кот"), ("пёс"), ("дом") and `maxAttempts` 5
@@ -100,7 +100,7 @@ The units of an automatically checked item SHALL be its gaps, questions, stateme
 #### Scenario: answers/R31-S18 A matching value of a used-up wrong pair is free
 - **GIVEN** a three-pair matching item with `maxAttempts` 1 whose first pair holds the right of the second, so it is wrong and finished
 - **WHEN** the student submits that value for both the first and the second left item, reads, and submits the stored answer with the third pair added
-- **THEN** all are 200: the second pair is checked and `correct`, the first keeps its value and count, the stored answer holds the value twice, and no later submit is refused for it
+- **THEN** all are 200: the first unit is finished with the right of its own pair in `acceptedAnswers`, the second pair is checked and `correct`, the first keeps its value and count, the stored answer holds the value twice, and no later submit is refused for it
 
 #### Scenario: answers/R31-S19 A value moved from an open wrong pair
 - **GIVEN** a three-pair matching item with no limit whose first pair holds the wrong value "дом" with 1 attempt
@@ -148,7 +148,7 @@ The units of an automatically checked item SHALL be its gaps, questions, stateme
 - **THEN** in the first read the wrong gap is not finished and has no `acceptedAnswers`; it is checked and counted and the right gap keeps its value; after the send the accepted answers of the finished units show
 
 #### Scenario: answers/R31-S28 No accepted answer of an open unit reaches the student
-- **GIVEN** a limited test item and a limited sort item in a homework, answered with one right, one wrong and one empty unit
+- **GIVEN** a test item whose questions have three or more options and a sort item with three columns, both with `maxAttempts` 3 and in a homework, each answered with one right, one wrong open and one empty unit
 - **WHEN** the student reads the submit response, the lesson answers and the homework, and the teacher reads the answers
 - **THEN** the student sees `acceptedAnswers` only in finished units and null entry-level `acceptedAnswers` and `marks`; the teacher sees all; no list of the entry level holds a null element
 
@@ -160,7 +160,7 @@ The units of an automatically checked item SHALL be its gaps, questions, stateme
 #### Scenario: answers/R31-S30 A right unit stays right and a once wrong equal value can become right
 - **GIVEN** unit state written directly: one gap right with a value that is not accepted now, one wrong with a value that is
 - **WHEN** the student submits both stored values
-- **THEN** the response is `correct`; the first gap stays right, a read marks both `correct`, the second becomes right with its count unchanged, and `previous`, `submittedAt` and the event are as for any write
+- **THEN** the response is `correct`; the first gap stays right, a read marks both `correct`, in `units` and in the entry's `marks`, the second becomes right with its count unchanged, and `previous`, `submittedAt` and the event are as for any write
 
 #### Scenario: answers/R31-S31 Two submits of different gaps at once keep both
 - **GIVEN** a two-gap gap-fill item, in one run with a stored wrong answer and in one with none, the test holding the lock that stops both writes
@@ -168,24 +168,59 @@ The units of an automatically checked item SHALL be its gaps, questions, stateme
 - **THEN** both are 200 and the row holds both values, each gap counted once
 
 #### Scenario: answers/R31-S32 Two submits of one gap at once
-- **GIVEN** a one-gap gap-fill item with no answer, the test holding the lock that stops both writes
-- **WHEN** two submits wait and are released, in one run with the same value and in one with different values
-- **THEN** both are 200; the same value counts 1, different values count 2 and the later one is stored
+- **GIVEN** one-gap gap-fill items with no limit: two with no answer, the test holding the `answers` table in `SHARE ROW EXCLUSIVE` mode, and one with a stored wrong answer with the gap's count 1, the test holding that answer row `FOR UPDATE`
+- **WHEN** on the items with no answer two submits wait and are released, with the same value on one and different values on the other; on the stored one a submit of "a" is sent and seen waiting, then a submit of "b", and the row is released
+- **THEN** all are 200; the same value counts 1 and different values count 2, the row holding one of the two; the stored item holds "b" with the gap's count 3
 
 #### Scenario: answers/R31-S33 A submit and a delete of the answer at once
-- **GIVEN** a stored two-gap answer of an unlimited item
-- **WHEN** a teacher reset, and in another run a restart by the student, runs at the same time as a submit of one gap, in each order
+- **GIVEN** stored two-gap answers of an unlimited item, the test holding the answer row `FOR UPDATE`
+- **WHEN** a submit of one gap and a delete are sent one after the other, each seen waiting, and the row is released; the delete is a teacher reset in two runs and a restart by the student in two more, each pair once with the submit first and once with the delete first
 - **THEN** no response is 500; with the submit first no row remains, with the delete first the row holds the sent gap alone with 1 attempt
 
 #### Scenario: answers/R31-S34 A submit and a homework send or a comment at once
-- **GIVEN** a stored answer of a homework item
-- **WHEN** a submit of a new gap runs at the same time as the send of the homework, and in another run as a teacher's comment, in each order
-- **THEN** no response is 500; a submit after the send is 409 `HOMEWORK_LOCKED`, one before it is stored whole and counted once; a comment before the submit is in `previous`, one after it stays on the new answer
+- **GIVEN** stored answers to two-gap homework items with one gap filled, and the clock then advanced, so that the submit gets a new `submittedAt`
+- **WHEN** a submit of the other gap and the homework send are sent one after the other, the test holding the student's assignment row `FOR UPDATE` until both wait, and the same for the submit and a teacher's comment carrying the stored `submittedAt`, the test holding the answer row `FOR UPDATE`; each pair runs once with the submit sent first and once with it sent second
+- **THEN** no response is 500; a submit after the send is 409 `HOMEWORK_LOCKED`, one before it is 200, stored whole and counted once; a comment sent first is 204 and ends in `previous`; a comment sent second is 409 `ANSWER_CHANGED` and the row has no current comment
 
 #### Scenario: answers/R31-S35 A redo item of an edited payload with nothing filled in
 - **GIVEN** a `redo` item of a `returned` homework with a stored two-gap answer and a comment, then an edit of its payload by teacher A
 - **WHEN** the student submits ["", ""]
 - **THEN** the response is 200 with a new `submittedAt`, the answer and its counts are unchanged, the comment is in `previous` and a read gives `itemChanged` true
+
+#### Scenario: answers/R31-S36 A blank value that the gap accepts is a value
+- **GIVEN** a gap-fill item with the gaps ("\u00a0"), created directly, and ("cat"), with `maxAttempts` 3
+- **WHEN** a student submits ["\u00a0", ""] and then ["", "cat"]
+- **THEN** the first checks and counts gap "0" alone, `correct`, with `complete` false; after the second both values are stored, `result` is `correct`, `complete` true and each gap counted once
+
+#### Scenario: answers/R31-S37 An old correct answer stays correct after any submit
+- **GIVEN** answers written without unit state, `correct`, to two-gap gap-fill items with the gaps ("\u00a0") and ("cat"): one holding ["\u00a0", "cat"], one holding ["", "cat"], a first value that the gap does not accept
+- **WHEN** the student submits other values for both gaps and then ["", ""] to each
+- **THEN** every response is 200 with the result `correct` and `complete` true, and both rows are unchanged
+
+#### Scenario: answers/R31-S38 An old answer that is right now becomes correct at an empty submit
+- **GIVEN** a two-gap answer written without unit state, `wrong` though both values are accepted, with `attempts` 2 and a teacher's comment, the clock then advanced and both streams of an active session open
+- **WHEN** the student reads the answers and then submits ["", ""]
+- **THEN** the read gives `wrong` and writes nothing; the submit is 200 `correct`, the row is `correct` with `attempts` 2 and each unit 0 attempts, it has a new `submittedAt`, the comment is in `previous` and `answer-saved` is sent
+
+#### Scenario: answers/R31-S39 A row with unit state and every unit right becomes correct
+- **GIVEN** a two-gap answer written directly with the result `wrong`, both units right in the unit state with counts 1 and 2 and `attempts` 2
+- **WHEN** the student submits ["", ""]
+- **THEN** the response is 200 `correct`, stored as `correct` with a new `submittedAt`, and `attempts` and both counts are unchanged
+
+#### Scenario: answers/R31-S40 A stored correct answer is never lowered
+- **GIVEN** a two-gap answer with unit state written directly: `correct`, both units right, with values that are not accepted now
+- **WHEN** the student submits other values for both gaps and then ["", ""]
+- **THEN** both responses are 200 `correct`, the row is unchanged and no event is sent
+
+#### Scenario: answers/R31-S41 A unit sent empty after a payload edit loses its old value
+- **GIVEN** a `correct` two-gap answer in a lesson, then an edit of the item's payload by teacher A
+- **WHEN** the student submits ["x", ""] and reads the answers and the progress
+- **THEN** the row holds ["x", ""] for the new item, gap "0" counted 1 and gap "1" 0; the old value of gap "1" is gone, `complete` is false and the item counts as `unanswered`
+
+#### Scenario: answers/R31-S42 An old answer of a redo item hides its lists only while it can be answered
+- **GIVEN** answers written without unit state to `redo` items of a `returned` homework: one `wrong` and used up with a limit, one `correct` with a limit, one `wrong` with no limit
+- **WHEN** the student reads the answers and the homework
+- **THEN** the first entry has `acceptedAnswers` and `marks` null; the other two have them as today's rule gives them
 
 ### Requirement: R32 An answer is complete when every unit has a value
 An answer SHALL be `complete` when every unit has a value or it is not checked automatically; a stored true stays while the payload is the same. An incomplete one counts as not answered (R17, R18, `homework` R4, `groups` R7). Submit responses and entries give `units` `{key, mark, attempts, attemptsMax, finished, acceptedAnswers}` of the stored answer, else `null`. With no stored answer and nothing to store, `result` and `submittedAt` are `null`, `complete` false.
@@ -409,7 +444,7 @@ A gap-fill answer SHALL have one string per gap. A gap is right iff it equals on
 #### Scenario: answers/R4-S9 An accepted answer made only of punctuation or invisible characters stays answerable
 - **GIVEN** a logged-in student with an open lesson holding an English gap-fill item "Hello___ Why___ Wait___ Space___ Name___" with the gaps ("!"), ("?"), ("\u2026"), ("\u00a0") and ("cat"), created directly (a lone NBSP, which the item validation accepts)
 - **WHEN** the student submits ["!", "?", "\u2026", "\u00a0", "Cat."], ["?", "!", "\u2026", "\u00a0", "cat"], ["!", "?", "", "\u00a0", "cat"], ["!", "?", "\u2026", "\u200b", "cat"] and ["!", "?", "\u2026", "   ", "cat"], each as a first answer: the student restarts the item (R15) before each next submit
-- **THEN** all five responses are 200 with the result "wrong", because the lone NBSP typed into the fourth gap is blank and so fills nothing (R31, R32); after the first submit the student's read has `marks` ["correct", "correct", "correct", "wrong", "correct"]: accepted answers of punctuation only stay answerable
+- **THEN** the first response is 200 with the result "correct" and the other four are 200 with the result "wrong"
 
 #### Scenario: answers/R4-S10 A decimal number is equal with a comma or a dot
 - **GIVEN** that a token (a run without spaces) of an optional leading `-` or `+`, digits, one `,` or `.`, and digits is rewritten with `.`, and a logged-in student with an open lesson in a course with the instruction language "en" and no target language, holding a gap-fill item with the gaps ("0.5"), ("3,14"), ("pi is 2.72") and ("-0.5")
@@ -806,7 +841,7 @@ The system SHALL read per language code, under `teachdash.answers.normalisation.
 - **THEN** in each run both responses are 200 with the same `submittedAt`, only one of the two values is stored, and `attempts` is 3 in the first run and 1 in the second
 
 #### Scenario: answers/R19-S10 A limit change and a submit are ordered
-- **GIVEN** a one-gap gap-fill item with a stored wrong answer with `attempts` 1, and a submit of another wrong answer
+- **GIVEN** a one-gap gap-fill item with a stored wrong answer with `attempts` 1 and the gap's count 1, and a submit of another wrong answer
 - **WHEN** (submit first) the test holds the `answers` table in `SHARE ROW EXCLUSIVE` mode, the submit waits, then teacher A sends the `PUT` with 1, or for an item with `maxAttempts` 3 the `DELETE`; (change first) the test holds the item row `FOR UPDATE`, teacher A sends the `PUT` with 1, or for an item with `maxAttempts` 1 the `DELETE`, then the submit is sent; and the lock is released
 - **THEN** with the submit first the teacher's request waits for it, both are 200 and the value is stored; with the change first the submit after the `PUT` is 200 and changes nothing, and after the `DELETE` it is stored with `attempts` 2
 
@@ -831,7 +866,7 @@ The system SHALL read per language code, under `teachdash.answers.normalisation.
 - **THEN** both are 200 and `attempts` is 2147483647 after each
 
 ### Requirement: R20 The accepted answers of a limited item are shown only after a correct answer or the last attempt
-With `maxAttempts`, the student's entries (R8, `homework` R4) and submit response SHALL give a unit's `acceptedAnswers` only once it is finished (R31), the entry's `acceptedAnswers` and `marks` only once all are, else `null`, by the current limit; a row without unit state keeps the old rule until written (R31). The teacher (R9, `homework` R7) always gets them; without a limit they are given. No other student or share response carries them. Entries carry `attempts` and the current `maxAttempts`.
+With `maxAttempts`, student entries (R8, `homework` R4) and submits SHALL give a unit's `acceptedAnswers` only once it is finished (R31), the entry's `acceptedAnswers` and `marks` only once all are, else `null`, by the current limit; an old row keeps the old rule, a not-`correct` `redo` one hides both. The teacher (R9, `homework` R7) always gets them; without a limit all are given. No other student or share response carries them. Entries carry `attempts` and the current `maxAttempts`.
 
 #### Scenario: answers/R20-S1 While attempts are left no response or event of the student carries the accepted answers or marks
 - **GIVEN** a student with an open English lesson holding a true-false item with `allowNotStated` and an open Russian lesson holding a gap-fill item (gap ("ёлка")), both with `maxAttempts` 3, each item in a `new` homework of its course, and the student's stream open on an active session on the English lesson
@@ -917,7 +952,7 @@ A submit that writes (R31) over an answer with a verdict of the teacher (`checke
 - **THEN** all eight updates are refused by the database and both rows are unchanged; an update that sets only the comment pair and `previous_submitted_at`, or only the verdict pair and `previous_submitted_at`, is accepted
 
 ### Requirement: R24 A value equal to the stored one is not counted
-For an automatically checked item a unit whose sent value equals the stored one SHALL NOT be checked or counted: text and indexes exactly, `test` options as a set, a sort word by its column. If that value was not right and is right by the rules of now, it becomes right without an attempt and is written. A submit with nothing to write is 200 with the stored `result` and `submittedAt`, writes no `previous` (R21) and sends no event; a `redo` item is always written. `HOMEWORK_LOCKED` is first.
+On automatically checked items a unit sent equal to its stored value SHALL NOT be checked or counted: text and indexes exactly, `test` options as a set, a sort word by column. One not right that is right by the rules of now becomes right, no attempt. A submit writes if a unit changed, if all are right and the stored `result` is not `correct` (only upward, to `correct`), or on a `redo` item; else 200 with the stored `result` and `submittedAt`, no `previous` or event. `HOMEWORK_LOCKED` is first.
 
 #### Scenario: answers/R24-S1 A repeat of a wrong and of a correct answer writes nothing
 - **GIVEN** a student with English and Russian gap-fill items, limited (`maxAttempts` 3) and unlimited, each answered once, wrong or correct, one with a teacher's comment and `previous`, and the clock then advanced by one minute
@@ -925,7 +960,7 @@ For an automatically checked item a unit whose sent value equals the stored one 
 - **THEN** every response is 200 with exactly `itemId`, the stored `result`, the stored `submittedAt`, `complete` and `units`, and every row is unchanged (`attempts`, `submittedAt`, comment and `previous` included)
 
 #### Scenario: answers/R24-S2 A repeat on the last attempt is not refused
-- **GIVEN** a wrong answer with `attempts` 3 to a gap-fill item with `maxAttempts` 3
+- **GIVEN** a wrong answer with `attempts` 3 and the gap's count 3 to a one-gap gap-fill item with `maxAttempts` 3
 - **WHEN** the student submits the stored answer, then another one
 - **THEN** both responses are 200 with the result `wrong`, and the row is unchanged
 
@@ -965,7 +1000,7 @@ For an automatically checked item a unit whose sent value equals the stored one 
 - **THEN** both responses of each item are 200 with the same `result` and `submittedAt`, and the rows have `attempts` 1, 3 and 2
 
 #### Scenario: answers/R24-S10 An equal and a different submit at once are applied one after the other
-- **GIVEN** a gap-fill item with no limit and a stored answer ["x"] with `attempts` 1, the test holding the row `FOR UPDATE`
+- **GIVEN** a one-gap gap-fill item with no limit and a stored answer ["x"] with `attempts` 1 and the gap's count 1, the test holding the row `FOR UPDATE`
 - **WHEN** in one run a submit of ["x"] waits and then a submit of ["y"], in a second run in the other order, and the row is released
 - **THEN** all responses are 200; in the first run the row holds ["y"] with `attempts` 2, in the second ["x"] with `attempts` 3
 

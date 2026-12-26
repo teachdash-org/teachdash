@@ -11,7 +11,8 @@ Issue #1289 (owner, 2026-12-26): an answer in a gap is to be checked when the fi
 - **BREAKING** A submit no longer returns 409 `NO_ATTEMPTS_LEFT`: a finished unit ignores the sent value.
 - **BREAKING** A right unit is never replaced, with or without a limit, until a payload edit.
 - The submit response, the student and teacher entries and the homework answers gain `complete` and `units`.
-- An answer that is not complete counts as not answered in progress, group results and homework counts.
+- An answer that is not complete counts as not answered in progress, group results and homework counts. The homework page still shows it as "Answered" until #596 (C3).
+- A submit also turns a stored `result` into `correct` when every unit is right (C1).
 - Migration `V54__answer_unit_attempts.sql` adds `answers.unit_attempts` and `answers.complete`. No data update.
 
 ## Clarifications
@@ -62,6 +63,13 @@ Issue #1289 (owner, 2026-12-26): an answer in a gap is to be checked when the fi
 - **O9** Known interim point for #596: the matching page shows a value held twice only at the first left item. Nothing stored is lost. (decided by the main agent on the engineer's delegation)
 - **O10** LOOK. A used-up matching pair shows its right answer, which narrows the open pairs; with two pairs it gives the other one away. It follows from the engineer's rule that the right answer stands in the used-up unit. (decided by the main agent on the engineer's delegation)
 - **O11** After a payload edit a unit sent empty does not keep its old value, because that value may belong to another gap. It is the only case where a stored value of a unit goes, and nothing goes before the student submits something that can be checked. (decided by the main agent on the engineer's delegation)
+
+### After spec-critic round 1
+
+- **C1** (sharpens D5) A submit writes when a unit was checked, or when every unit is ok and the stored `result` is not `correct`. The second case goes only upward to `correct`, never downward, and counts no attempt. It holds for a row with unit state and for an old one without. (decided by the main agent on the engineer's delegation)
+- **C2** (sharpens O4) A sent blank value that the unit accepts is a value, not empty. An item save refuses nothing new. An old `correct` row never turns `wrong` through this change while the payload is the same. (decided by the main agent on the engineer's delegation)
+- **C3** LOOK. Until #596 and #1261 the homework page shows a part-filled item as "Answered" and its send dialog does not name it as unanswered, although `answeredCount` does not count it. (decided by the main agent on the engineer's delegation)
+- **C4** LOOK. O8 confirmed: the two web scenarios are corrected in this PR because they become untrue with it; no frontend requirement is added. (decided by the main agent on the engineer's delegation)
 
 ### Open pull requests (2026-12-26)
 
