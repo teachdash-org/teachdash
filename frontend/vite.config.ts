@@ -42,6 +42,8 @@ export default defineConfig({
     // One worker process serves many files, each in its own VM context: half the processor
     // time of a new process per file.
     pool: 'vmForks',
+    // A full run loads the machine: tests near Vitest's 5 s default then fail by chance.
+    testTimeout: 15_000,
     setupFiles: ['vitest-vm-setup.ts', 'src/test-setup.ts'],
     // Dates in tests must not depend on the machine's zone; CI already runs in UTC.
     env: { TZ: 'UTC' },

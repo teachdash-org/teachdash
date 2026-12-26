@@ -13,6 +13,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
+    "test:late": "vitest run --config vite.late.config.ts",
     "test:e2e": "playwright test"
   },
   "dependencies": {

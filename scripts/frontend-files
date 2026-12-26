@@ -1,17 +1,18 @@
 #!/usr/bin/env bash
 # Checks, formats or tests single files under frontend/ while working on a slice.
-# Usage: scripts/frontend-files <check|format|test> <file>...   (paths from the repo root)
-# check: ESLint and prettier --check; format: prettier --write; test: Vitest (*.test.ts, *.test.tsx).
+# Usage: scripts/frontend-files <check|format|test|late> <file>...   (paths from the repo root)
+# check: ESLint and prettier --check; format: prettier --write; test: Vitest (*.test.ts, *.test.tsx);
+# late: the same files, with every JSON answer 50 ms late (frontend/vite.late.config.ts).
 # It takes existing files only and passes no option on, so allowing this script allows nothing
 # else that ESLint, Prettier or Vitest can do. Exit 2 for a refused argument.
 set -euo pipefail
 
-usage="usage: scripts/frontend-files <check|format|test> <file>..."
+usage="usage: scripts/frontend-files <check|format|test|late> <file>...  (test, late: *.test.ts, *.test.tsx)"
 cd "$(dirname "$0")/.."
 [ $# -ge 2 ] || { echo "$usage" >&2; exit 2; }
 mode=$1
 shift
-case $mode in check | format | test) ;; *) echo "$usage" >&2; exit 2 ;; esac
+case $mode in check | format | test | late) ;; *) echo "$usage" >&2; exit 2 ;; esac
 
 base=$(cd frontend && pwd -P)
 files=()
@@ -26,7 +27,7 @@ for file in "$@"; do
     "$base"/*) ;;
     *) refuse "not under frontend/" ;;
   esac
-  if [ "$mode" = test ]; then
+  if [ "$mode" = test ] || [ "$mode" = late ]; then
     case $real in *.test.ts | *.test.tsx) ;; *) refuse "not a Vitest file" ;; esac
   fi
   relative=${real#"$base"/}
@@ -45,4 +46,5 @@ case $mode in
     ;;
   format) npx --no-install prettier --write -- "${files[@]}" ;;
   test) npx --no-install vitest run "${files[@]}" ;;
+  late) npx --no-install vitest run --config vite.late.config.ts "${files[@]}" ;;
 esac
