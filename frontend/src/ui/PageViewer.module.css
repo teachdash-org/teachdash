@@ -1,0 +1,38 @@
+.viewer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-block);
+  padding-inline: var(--space-group);
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-block);
+  min-width: 0;
+}
+
+.toolbar {
+  display: flex;
+  align-self: stretch;
+}
+
+.toolbar:empty {
+  display: none;
+}
+
+.area {
+  max-width: 100%;
+}
+
+@media (min-width: 64rem) {
+  .viewer {
+    padding-inline: var(--space-page);
+  }
+
+  .withThumbnails {
+    grid-template-columns: var(--thumbnail-width) minmax(0, 1fr);
+  }
+}

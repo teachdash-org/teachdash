@@ -1,0 +1,85 @@
+/* Below 64rem a strip that alone scrolls sideways. */
+.box {
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior: contain;
+}
+
+.list {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The padding is the room of the button's focus ring inside the scrolling box. */
+.item {
+  flex: 0 0 auto;
+  padding: var(--space-adjacent);
+}
+
+.button {
+  display: flex;
+  justify-content: center;
+  width: calc(var(--thumbnail-width) / 2);
+  padding: var(--space-adjacent);
+  border: 0;
+  border-block-end: var(--selection-bar-width) solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  cursor: pointer;
+}
+
+.button:hover {
+  background: var(--color-surface-sunken);
+}
+
+.button[aria-current='true'] {
+  border-color: var(--color-accent);
+  background: var(--color-accent-subtle);
+}
+
+.image,
+.number {
+  width: 100%;
+  background: var(--color-surface);
+  outline: var(--border-width) solid var(--color-divider);
+}
+
+.image {
+  display: block;
+  height: auto;
+  image-orientation: none;
+}
+
+.number {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: var(--icon-size-placeholder);
+  color: var(--color-text-muted);
+  font-size: var(--text-base);
+  font-variant-numeric: tabular-nums;
+}
+
+/* From 64rem a column that stays in view while the document scrolls. The component lowers
+   the height by what stands above it, so it ends inside the window at the document's top
+   too. */
+@media (min-width: 64rem) {
+  .box {
+    position: sticky;
+    inset-block-start: var(--space-page);
+    max-height: calc(100dvh - 2 * var(--space-page));
+    overflow: hidden auto;
+  }
+
+  .list {
+    flex-direction: column;
+  }
+
+  .button {
+    width: 100%;
+    border-block-end: 0;
+    border-inline-start: var(--selection-bar-width) solid transparent;
+  }
+}

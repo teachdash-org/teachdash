@@ -22,9 +22,9 @@ One pass: tests and code together (`openspec/config.yaml`); no test review gate.
 
 ## 4. The viewer (frontend/)
 
-- [ ] 4.1 Route `/teacher/imports/:importId`, `ImportPage`, `ui/PageImage`, `ui/PageThumbnails`, `ui/PageViewer` with the sticky column and the current thumbnail kept visible, the pager and its focus hand-off, `n` and the arrow keys, keeping the rules of `design.md` "What later changes may rely on". Vitest (`pages/ImportPage.test.tsx`): [web-import/R3-S1], [web-import/R3-S2], [web-import/R3-S3], [web-import/R3-S4], [web-import/R3-S5], [web-import/R3-S13]
-- [ ] 4.2 Loading, error, not available (with another teacher's id and the other roles), processing, failed and image and thumbnail failure, with polling. Vitest: [web-import/R3-S7], [web-import/R3-S8], [web-import/R3-S9], [web-import/R3-S10], [web-import/R3-S11], [web-import/R3-S12]
-- [ ] 4.3 The query parameters across both pages and the privacy of files. Vitest: [web-import/R3-S6], [web-import/R1-S19]
+- [x] 4.1 Route `/teacher/imports/:importId`, `ImportPage`, `ui/PageImage`, `ui/PageThumbnails`, `ui/PageViewer` with the sticky column and the current thumbnail kept visible, the pager and its focus hand-off, `n` and the arrow keys, keeping the rules of `design.md` "What later changes may rely on". Vitest (`pages/ImportPage.test.tsx`): [web-import/R3-S1], [web-import/R3-S2], [web-import/R3-S3], [web-import/R3-S4], [web-import/R3-S5], [web-import/R3-S13]
+- [x] 4.2 Loading, error, not available (with another teacher's id and the other roles), processing, failed and image and thumbnail failure, with polling. Vitest: [web-import/R3-S7], [web-import/R3-S8], [web-import/R3-S9], [web-import/R3-S10], [web-import/R3-S11], [web-import/R3-S12]
+- [x] 4.3 The query parameters across both pages and the privacy of files. Vitest: [web-import/R3-S6], [web-import/R1-S19]
 
 ## 5. The lesson link and the e2e specs (frontend/)
 
