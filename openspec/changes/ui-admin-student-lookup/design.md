@@ -36,8 +36,18 @@ toolbar or row messages (#931); correcting a student's address.
   answer can belong to an earlier result.
 - **One student link request at a time**: while the button's request or a resend runs, neither
   starts another, as a row's buttons do (R5).
+- **A student's request and a teacher's box**: while either student link request runs, the page
+  disables "Wrong address?" (`rowBusy` or the student's request), so no late answer can remove the
+  opener of an open dialog (R8-S18). The answer of "Send password link" replaces a teacher's box
+  that arrived meanwhile: the newest link wins and is the only valid one for that student. A late
+  answer of the student's "Send again" after its notice is gone is dropped, status included, as
+  R8-S9.
+- **A 409 deactivated on the button** removes the student's own box or notice (the deactivation
+  voided its link); a teacher's box stays.
 - **API**: `lookupStudent(email)` and `listStudentTeachers(id)` in `api/adminTeachers.ts`; the
-  latter reuses `toTeacherStudent`. A new `api/adminStudents.ts` was rejected as more code.
+  latter reuses `toTeacherStudent`. The lookup's check also requires a boolean `active`, because
+  `toTeacherStudent` reads a missing one as false, which would hide the link button. A new
+  `api/adminStudents.ts` was rejected as more code.
 - **Privacy**: component state only. A URL parameter would put a student's address into history
   and proxy logs.
 - **New UI pieces**: `ui/DetailList` (`dl`/`dt`/`dd`) and a `first` variant of `Section`. A
@@ -66,9 +76,13 @@ No Flyway migration and no new dependency.
   only the field labelled `studentLookup.email`. The THEN is unchanged.
 - `i18n/busyLabels.test.ts`: add `studentLookup.searching` and `studentLookup.sending` to
   `BUSY_KEYS`; nothing is removed.
+- `e2e/skeleton.spec.ts` line 40 (`expectFitsPhoneScreen`, reached by web-client R7-S1):
+  `getByRole('heading')` is strict and idle `/admin` gets a second heading, so it becomes
+  `getByRole('heading', { level: 1 })`. Not a weakening: every page there has one h1. No agent runs
+  e2e.
 - No other existing unit or e2e test was found to break, by reading the queries of the files that
   open `/admin` (grep, not a run): the create dialog's "Email" lookups are exact or scoped to the
-  dialog, and the heading counts are level 1.
+  dialog.
 
 ## UI design
 
@@ -80,8 +94,10 @@ No Flyway migration and no new dependency.
 
 - The section is first in the page body, after `FrameBanner`, above the teacher box, the
   row-action alert and the toolbar; column `--content-width`; `--space-section` below it. It uses
-  the `Section` variant without the top margin (the header already gives `--space-block`). No card
-  around the details.
+  a `first` variant of `Section`: no top margin (the header already gives `--space-block`), and a
+  `margin-block-end` of `calc(var(--space-section) - var(--space-block))`, which with
+  `PageContent`'s `--space-block` gap (or its own bottom margin) makes `--space-section`. The
+  toolbar adds no top space. No card around the details.
 - Field and "Find" stay one row if they fit, the field shrinks. Details: label above value below
   64rem, two columns from 64rem.
 - At 360 px long email, name and zone id wrap; link and notice boxes take the column width; no
@@ -110,7 +126,7 @@ Teacher          Anna Smith
 
 - **Idle**: heading, labelled field, secondary "Find".
 - **Loading**: "Find" busy "Finding…" with reserved width, field read-only; the link button busy
-  "Creating link…"; the Teacher row "Loading…"; no spinner.
+  "Creating password link…"; the Teacher row "Loading…"; no spinner.
 - **Empty**: not found is one muted line below the field row; "No teacher" in the Teacher row.
 - **Error**: a field error under the field; a danger banner below the field row; a compact error
   with secondary "Try again" in the Teacher row; a danger banner below (or in place of) the link
@@ -138,8 +154,8 @@ moved or reordered. The `ru` `none` text has U+00A0 after «с».
 | `noTeacher` | No teacher | Учителя нет |
 | `teacherFailed` | The teacher could not be loaded. | Не удалось загрузить учителя. |
 | `send` | Send password link | Отправить ссылку для сброса пароля |
-| `sending` | Creating link… | Создание ссылки… |
-| `deactivated` | This account is deactivated, so a password link cannot be sent. Find the student again to see the current status. | Эта учётная запись деактивирована, поэтому ссылку отправить нельзя. Найдите ученика снова, чтобы увидеть актуальный статус. |
+| `sending` | Creating password link… | Создание ссылки для сброса… |
+| `deactivated` | This account is deactivated, so a password link cannot be sent. | Эта учётная запись деактивирована, поэтому ссылку отправить нельзя. |
 
 Reused: `adminTeachers.create.email`, `students.columns.timeZone` and
 `students.columns.nativeLanguage` (detail labels), `adminTeachers.status.ACTIVE` and
@@ -151,10 +167,11 @@ Reused: `adminTeachers.create.email`, `students.columns.timeZone` and
 - Tab order: header, field, "Find", teacher link, "Send password link", the box, then the list's
   search. Enter in the field submits.
 - After a lookup or link request focus returns to the control that started it, never `<body>`,
-  unless the admin moved it. "Close" of the box returns to "Send password link" (R3-S4), or to
-  "Add teacher" when it is gone (R3-S7).
-- After a successful teacher retry: "Send password link", else the email field. After a 409 that
-  hides the button: the email field.
+  unless the admin moved it. A "Send again" answered with a link puts it on the link field.
+- "Close" of the student's box or notice returns to "Send password link", or to the email field
+  when that button is absent or disabled, never to "Add teacher".
+- After a successful teacher retry: "Send password link", else (absent or disabled) the email
+  field. After a 409 that hides the button: the email field.
 - One always-rendered status region inside the section says "Student found: Name" or the not-found
   text, cleared before each request. Errors are `role="alert"`. No focus move to the result.
 - Visible label, `type="email"`, spellcheck, autocapitalize and autocorrect off, no autocomplete
@@ -163,7 +180,7 @@ Reused: `adminTeachers.create.email`, `students.columns.timeZone` and
 
 ### Components and tokens
 
-- New: `ui/DetailList`; a `first` variant of `Section`.
+- New: `ui/DetailList`; a `first` variant of `Section` (its bottom margin is in "Layout").
 - Reused: `Section`, `TextInput` (`adornment` for the button), `Button`, `useFieldErrors`,
   `StatusBadge`, `TimeZoneCell`, `Text`, `TextLink`, `ErrorWithRetry` (secondary),
   `StatusMessage`, `LiveStatus`, `IssuedLink`, `MailedLinkNotice`, `NoticeSlot`.
@@ -210,6 +227,9 @@ All on `/admin` as admin; each is not a shot (phone width, other locale or timin
   teacher error with "Try again".
 - 1280 and 1024 px, ru: the ru button label and labels wrap cleanly; Add teacher and toolbar
   unchanged.
+- 1280 px and 360 px: the gap between the section (with and without a link box) and the list's
+  search, or the teacher box and alert, is `--space-section`, visibly more than the gaps inside
+  the section.
 - Keyboard: Tab order header, field, Find, teacher link, Send password link, box, then the list's
   search; Enter submits; focus never on `<body>` after lookup, retry, send, Close.
 - Screen reader: found and not-found announced once; a repeated not-found announced again; mailed
@@ -248,9 +268,20 @@ Valid for this change only; on a conflict `design-code.md` wins.
 Desktop 1280x800, `frontend/screenshots/ui-admin-student-lookup/`.
 
 - `before/`: `/admin` with the list (one full shot; the look changes).
-- Full 1: idle section above the list (hierarchy and spacing).
-- Full 2: found student with a teacher and the issued-link box (real stack, `response` mode).
-- Full 3: found student with no teacher and the mailed notice (mocked `mailedTo`; shows no
-  "Wrong address?").
-- Crops, one per state of the changed components: not found; blank-field error; "Finding…" busy;
-  teacher load error; deactivated result (mocked); link request error (429).
+- Full 1: idle section above the list; reason: the hierarchy and the gap to the list.
+- Full 2: found student with a teacher and the issued-link box (real stack, `response` mode);
+  reason: the whole result and the box in their real place.
+- Full 3: found student with no teacher and the mailed notice (mocked `mailedTo`); reason: "No
+  teacher" and the notice without "Wrong address?".
+- Crops, one per state of the changed components, each with its reason:
+  - not found: the muted line, which must not read as an error;
+  - blank-field error: the field's error look beside the button;
+  - "Finding…" busy: reserved width and the read-only field;
+  - lookup failure banner: the banner below the field row;
+  - Teacher row "Loading…": the pending row inside the details;
+  - teacher load error: the compact error with "Try again" inside a row;
+  - deactivated result (mocked): the neutral badge and no button;
+  - link button busy, with "Find" disabled: both states of one request;
+  - link request error (429): the banner below the button;
+  - 409 alert (mocked): the banner where the button stood, under "Deactivated";
+  - unshowable-link alert (mocked): the longest text below the button.

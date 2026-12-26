@@ -52,6 +52,28 @@ delegation. There is no stop-list item.
   existing one says "Reload the list"), also on "Send again", and the shown status becomes
   Deactivated without the button. `LINK_CONFLICT`, 429, 422 and 404 keep `errors.*`. A link
   answer that cannot be shown: `adminTeachers.linkNotShown` with the new button's label.
+- **D13. The busy label** (decided by the main agent on the engineer's delegation). It mirrors
+  the button as the existing pair does: en "Creating password link…", ru «Создание ссылки для
+  сброса…».
+- **D14. The 409 copy** (decided by the main agent on the engineer's delegation). One sentence,
+  because the shown status changes at once: en "This account is deactivated, so a password link
+  cannot be sent." / ru «Эта учётная запись деактивирована, поэтому ссылку отправить нельзя.»
+- **D15. Focus when "Send password link" is gone** (decided by the main agent on the engineer's
+  delegation; amended after critique round 1). "Close" and the 409 move focus to the lookup's
+  email field, never to "Add teacher": the student's flow stays in its section. "Gone" means
+  absent or disabled.
+- **D16. Existing requirements** (decided by the main agent on the engineer's delegation).
+  MODIFIED `web-admin-teachers` R3 and R8 and `web-client` R29, only to add the student's
+  exception, because their text on main would become false. No open pull request modifies them
+  (checked 2026-12-26); #931 changes R4 and R5, not these.
+- **D17. A student's request beside a teacher's box** (decided by the main agent on the
+  engineer's delegation). "Wrong address?" of a teacher's notice is disabled while a student's
+  link request runs. The answer of "Send password link" that arrives later than a teacher's box
+  replaces it (R3: the newest link wins, it is the only valid one for that student). A late answer
+  of the student's "Send again" after its notice is gone is dropped, as R8-S9.
+- **Critique round 1** (`frontend-spec-critic` 1, F1-F13, no questions): all fixed in the spec
+  with the critic's fixes. Among them, a 409 on the button also removes the student's own box or
+  notice, and `e2e/skeleton.spec.ts` asks for the level 1 heading.
 
 ### Research angles
 
@@ -84,12 +106,18 @@ None.
 ### Modified Capabilities
 
 - `web-admin-teachers`: ADDED R9 (lookup and the student's details), R10 (the student's teacher)
-  and R11 (the password link). No existing requirement changes.
+  and R11 (the password link). MODIFIED R3 (issued link) and R8 (mailed-link notice): a student's
+  box and notice are named as their exception.
+- `web-client`: MODIFIED R29 (busy button): the student's "Send password link" and "Send again"
+  are named among the busy buttons.
+
+Size: 3 ADDED requirements (the number the limit counts) and 3 MODIFIED.
 
 ## Impact
 
 - `frontend/` only: `AdminTeachersPage`, a new lookup component, `api/adminTeachers.ts`, a new
-  `ui/DetailList`, a `Section` variant, `en.json`, `ru.json`, tests and one e2e spec.
+  `ui/DetailList`, a `Section` variant, `en.json`, `ru.json`, tests, one new e2e spec and a
+  one-line edit of `e2e/skeleton.spec.ts`.
 - Existing endpoints only: `POST /api/admin/students/lookup` (`student-enrolment` R6),
   `GET /api/admin/students/{id}/teachers` (R3), `POST /api/admin/users/{id}/reset-link`
   (`accounts` R8). No backend, database, dependency or token change.

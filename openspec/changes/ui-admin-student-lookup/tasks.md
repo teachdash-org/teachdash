@@ -12,18 +12,19 @@ restyled (#931).
 
 - [ ] 1.1 Take the "before" shot of `/admin` (`.agents/zshots.md`) before any UI edit
 - [ ] 1.2 `lookupStudent(email)` with its answer check in `api/adminTeachers.ts`; `ui/DetailList`, the `first` variant of `Section`; verify by the tests of 1.3
-- [ ] 1.3 `pages/StudentLookup.tsx` on `AdminTeachersPage` with the form, result and states of R9, and the `studentLookup` keys of R9 in `en.json` and `ru.json` (design.md "Copy"); add `studentLookup.searching` to `BUSY_KEYS` in `i18n/busyLabels.test.ts`; verify with tests for R9-S1 to R9-S13 in `pages/AdminStudentLookup.test.tsx` (the box part of R9-S10 is checked in 3.2)
+- [ ] 1.3 `pages/StudentLookup.tsx` on `AdminTeachersPage` with the form, result and states of R9, and the `studentLookup` keys of R9 in `en.json` and `ru.json` (design.md "Copy"); add `studentLookup.searching` to `BUSY_KEYS` in `i18n/busyLabels.test.ts`; verify with tests for R9-S1 to R9-S13 in `pages/AdminStudentLookup.test.tsx` (completed later: the Teacher row parts of R9-S2, R9-S4 and R9-S10 and the teacher link of R9-S12 in 2.1; the box part of R9-S10 in 3.2)
 - [ ] 1.4 Edit the existing test at `pages/AdminTeachersPage.test.tsx` line 1452 as design.md "Files and existing tests to edit" says (the only change to it); verify that the whole file passes and that the count still fails with a second link field
 - [ ] 1.5 `e2e/adminStudentLookup.spec.ts`: R9-S14; verify with `scripts/frontend-files check` on the file
+- [ ] 1.6 In `e2e/skeleton.spec.ts` `expectFitsPhoneScreen`, query `getByRole('heading', { level: 1 })` (design.md "Files and existing tests to edit"); verify with `scripts/frontend-files check` on the file
 
 ## 2. The student's teacher (frontend)
 
-- [ ] 2.1 `listStudentTeachers(id)` in `api/adminTeachers.ts` and the Teacher row with its link, empty, loading, error and retry states, with its keys; verify with tests for R10-S1 to R10-S6 (the focus on "Send password link" of R10-S4 is checked in 3.2)
+- [ ] 2.1 `listStudentTeachers(id)` in `api/adminTeachers.ts` and the Teacher row with its link, empty, loading, error and retry states, with its keys; complete the Teacher row parts of R9-S2, R9-S4, R9-S10 and R9-S12; verify with tests for R10-S1 to R10-S6 (completed later: "Send password link" in R10-S1 and R10-S3 in 3.1, the focus of R10-S4 in 3.2)
 
 ## 3. The password link (frontend)
 
-- [ ] 3.1 "Send password link" and the student's box inside the section, on the page's one `shownLink` state, with its keys; add `studentLookup.sending` to `BUSY_KEYS`; verify with tests for R11-S1 to R11-S6
-- [ ] 3.2 "Send again" for a student, every error of the button and of the resend, unshowable links and late answers; complete the R9-S10 and R10-S4 tests; verify with tests for R11-S7 to R11-S14 and the existing tests of `pages/AdminTeachersPage.test.tsx` green
+- [ ] 3.1 "Send password link" and the student's box inside the section, on the page's one `shownLink` state, with its keys; add `studentLookup.sending` to `BUSY_KEYS`; complete the "Send password link" parts of R10-S1 and R10-S3; verify with tests for R11-S1 to R11-S6 (the "Close" run of R11-S4 and the alert runs of R11-S2 included)
+- [ ] 3.2 "Send again" for a student, every error of the button and of the resend, unshowable links and late answers, and "Wrong address?" disabled while a student's request runs; complete the R9-S10 and R10-S4 tests; verify with tests for R11-S7 to R11-S14 and R11-S17 and the existing tests of `pages/AdminTeachersPage.test.tsx` green
 - [ ] 3.3 Add R11-S15 (real stack) and R11-S16 (360 px, `en` and `ru`) to `e2e/adminStudentLookup.spec.ts`; verify with `scripts/frontend-files check` on the file
 
 ## 4. Checks and shots
@@ -36,5 +37,5 @@ restyled (#931).
 
 - Spec gate before group 1.
 - Code gate: code and visual review of the whole diff.
-- Archive the change in the same PR and sync the `web-admin-teachers` spec; archived gate.
+- Archive the change in the same PR and sync the `web-admin-teachers` and `web-client` specs; archived gate.
 - Mark the PR ready for the final code owner review.
