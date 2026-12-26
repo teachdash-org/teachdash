@@ -14,10 +14,10 @@ Tests only; no stub is needed (design.md D-5). Scenario texts are in the delta s
 
 ## 3. Store (backend)
 
-- [ ] 3.1 `PasswordResetEmailLimiter`: `acquire` returns whether the request got a slot; `makeRoom` of design.md D-3 (never evicts an entry at its limit, no scan while locked) and the floor of D-2; `PasswordResetController` submits mail only for a counted request; verify `R19-S11`, `S13` to `S22` and `S24` pass
-- [ ] 3.2 The warning of D-4; verify `R19-S23` passes
-- [ ] 3.3 Class Javadoc of `PasswordResetEmailLimiter`: entries at the limit are never evicted, a new address is refused when none can go, and the floor; verify it says what D-2 and D-3 do
-- [ ] 3.4 Run every break of the two tables in design.md "Proof of the tests", see the named test fail, restore the code, and record them in the PR block "Proofs"
+- [x] 3.1 `PasswordResetEmailLimiter`: `acquire` returns whether the request got a slot; `makeRoom` of design.md D-3 (never evicts an entry at its limit, no scan while locked) and the floor of D-2; `PasswordResetController` submits mail only for a counted request; verify `R19-S11`, `S13` to `S22` and `S24` pass
+- [x] 3.2 The warning of D-4; verify `R19-S23` passes
+- [x] 3.3 Class Javadoc of `PasswordResetEmailLimiter`: entries at the limit are never evicted, a new address is refused when none can go, and the floor; verify it says what D-2 and D-3 do
+- [x] 3.4 Run every break of the two tables in design.md "Proof of the tests", see the named test fail, restore the code, and record them in the PR block "Proofs"
 - [ ] 3.5 `scripts/check-scenario-coverage.sh` and `scripts/full-build` green before the code gate; the backend half is the green backend jobs of PR CI on the same head, logged in the PR (Clarification 3)
 
 ## Workflow follow-up
