@@ -1486,7 +1486,7 @@ The homework page SHALL take every UI text from i18n in `en` and `ru` with corre
 - **THEN** every text wraps and nothing is clipped or truncated, the panel is under the text behind its disclosure, the dialog's buttons are stacked, and neither the page nor the dialog scrolls sideways
 
 #### Scenario: web-homework/R16-S4 The bar stays above the tab bar and never hides focus
-- **GIVEN** a `new` homework longer than the window at 360 CSS px
+- **GIVEN** a `new` homework longer than the window at 360 CSS px, with no live lesson running
 - **WHEN** the student scrolls, and moves through every control with Tab and Shift+Tab
 - **THEN** while the questions continue below the window, the bar is in view directly above the tab bar with the counts on their own line and a full-width "Send to" button
 - **AND** no focused control, whether a field, a button or a link, is covered by the bar or the tab bar
