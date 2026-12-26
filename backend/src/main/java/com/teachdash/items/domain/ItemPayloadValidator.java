@@ -41,12 +41,13 @@ public class ItemPayloadValidator {
 
 	public record Validated(
 			String json,
-			List<MediaRef> mediaRefs) {
+			List<MediaRef> mediaRefs,
+			boolean autoChecked) {
 	}
 
 	public <P> Validated validated(ItemType<P> type, Map<String, Object> payload) {
 		P record = validate(type, payload);
-		return new Validated(toStoredJson(record), type.mediaRefs(record));
+		return new Validated(toStoredJson(record), type.mediaRefs(record), type.autoChecked(record));
 	}
 
 	public <P> P validate(ItemType<P> type, Map<String, Object> payload) {

@@ -29,6 +29,8 @@ import com.teachdash.lessons.persistence.LessonRepository;
 import com.teachdash.media.domain.MediaLookup;
 import com.teachdash.parts.persistence.PartRepository;
 
+import tools.jackson.databind.ObjectMapper;
+
 @Service
 public class ItemService {
 
@@ -58,6 +60,8 @@ public class ItemService {
 
 	private final ApplicationEventPublisher events;
 
+	private final ObjectMapper mapper;
+
 	private final int maxPerPart;
 
 	ItemService(
@@ -73,6 +77,7 @@ public class ItemService {
 			MediaLookup media,
 			Clock clock,
 			ApplicationEventPublisher events,
+			ObjectMapper mapper,
 			@Value("${teachdash.items.max-per-part}") int maxPerPart) {
 		this.users = users;
 		this.parts = parts;
@@ -86,6 +91,7 @@ public class ItemService {
 		this.media = media;
 		this.clock = clock;
 		this.events = events;
+		this.mapper = mapper;
 		this.maxPerPart = maxPerPart;
 	}
 
@@ -256,7 +262,7 @@ public class ItemService {
 		return updated;
 	}
 
-	/** A null limit clears it. A type that is not checked automatically has no limit to set or to clear. */
+	/** A null limit clears it. An item that is not checked automatically has no limit to set or to clear. */
 	@Transactional
 	public Item setMaxAttempts(
 			UUID teacherId,
@@ -267,7 +273,7 @@ public class ItemService {
 			Integer maxAttempts) {
 		lockForWrite(teacherId, courseId, lessonId, partId);
 		ItemRepository.Locked locked = items.lockItem(itemId, partId, teacherId).orElseThrow(ApiException::notFound);
-		if (!registry.find(locked.type()).orElseThrow().autoChecked()) {
+		if (!autoChecked(registry.find(locked.type()).orElseThrow(), itemId, locked.payload())) {
 			if (maxAttempts != null) {
 				throw ApiException.fields(
 						List.of(new FieldErrorDetail("maxAttempts", FieldErrorCodes.INVALID_FORMAT)));
@@ -279,6 +285,16 @@ public class ItemService {
 		log.info("Item attempt limit {}: teacher={} item={}", maxAttempts == null ? "cleared" : "set", teacherId,
 				itemId);
 		return updated;
+	}
+
+	private <P> boolean autoChecked(ItemType<P> type, UUID itemId, String payload) {
+		try {
+			return type.autoChecked(mapper.readValue(payload, type.payloadClass()));
+		}
+		catch (RuntimeException e) {
+			// No cause: a conversion message can quote the stored text.
+			throw new IllegalStateException("Corrupt payload of item " + itemId);
+		}
 	}
 
 	private void lockForWrite(UUID teacherId, UUID courseId, UUID lessonId, UUID partId) {
@@ -333,7 +349,8 @@ public class ItemService {
 		}
 		requireOwnMedia(teacherId, type.mediaKind(), validated.mediaRefs());
 		Instant now = clock.instant().truncatedTo(ChronoUnit.MILLIS);
-		Item updated = items.updatePayload(itemId, partId, teacherId, title, validated.json(), now);
+		Item updated = items.updatePayload(itemId, partId, teacherId, title, validated.json(),
+				!validated.autoChecked(), now);
 		items.replaceMedia(itemId, mediaIds(validated.mediaRefs()));
 		return updated;
 	}

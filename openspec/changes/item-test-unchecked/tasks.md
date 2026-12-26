@@ -24,9 +24,9 @@ No stub and no production code in this pass: the tests use HTTP, direct database
 
 ## 4. Verdict and attempt limit (backend)
 
-- [ ] 4.1 Verdict by the answer's snapshot (`AnswerVerdictRepository`, `AnswerVerdictService`), the conversion wrapped with ids only and a missing payload refused (design). Verify: R5-S8, R5-S9, R5-S10, the verdict test of `UncheckedTestCorruptPayloadTest` and `AnswerVerdictApiTest` green.
-- [ ] 4.2 Limit `PUT`/`DELETE` by the locked item's payload (`ItemRepository.Locked`, `ItemService.setMaxAttempts`), the conversion wrapped the same way. Verify: the limit test of `UncheckedTestCorruptPayloadTest` and `ItemAttemptsTest` green.
-- [ ] 4.3 Clear the limit inside `updatePayload`'s statement (`ItemPayloadValidator.Validated`, `ItemService.edit`). Verify: R5-S11, R5-S12, R5-S13, R5-S17 and `EditItemTest` green.
+- [x] 4.1 Verdict by the answer's snapshot (`AnswerVerdictRepository`, `AnswerVerdictService`), the conversion wrapped with ids only and a missing payload refused (design). Verify: R5-S8, R5-S9, R5-S10, the verdict test of `UncheckedTestCorruptPayloadTest` and `AnswerVerdictApiTest` green.
+- [x] 4.2 Limit `PUT`/`DELETE` by the locked item's payload (`ItemRepository.Locked`, `ItemService.setMaxAttempts`), the conversion wrapped the same way. Verify: the limit test of `UncheckedTestCorruptPayloadTest` and `ItemAttemptsTest` green.
+- [x] 4.3 Clear the limit inside `updatePayload`'s statement (`ItemPayloadValidator.Validated`, `ItemService.edit`). Verify: R5-S11, R5-S12, R5-S13, R5-S17 and `EditItemTest` green.
 
 ## 5. Checks
 
