@@ -46,6 +46,7 @@ function isNotFound(failure: unknown) {
 // The load of a student's lesson with its answers, and the course lookup beside it. With a
 // null id nothing is loaded. A new `identity` drops the loaded lesson and reads it again, also
 // under the same ids.
+// What still runs for the lesson of an earlier `identity` changes nothing.
 // With `onGone` a loaded lesson is never taken away (web-live-lesson R6): a 404 of it calls
 // `onGone`, `probe` answers "failed" for it, and a failed reload keeps the lesson and
 // resolves `false`.
@@ -57,6 +58,7 @@ export function useStudentLesson(
     retryRef,
     identity,
     onGone,
+    onLoad,
   }: {
     // The h1 and the "Try again" button: where focus goes after a read.
     titleRef: RefObject<HTMLHeadingElement | null>
@@ -64,6 +66,8 @@ export function useStudentLesson(
     identity?: string
     // Must be stable.
     onGone?: () => void
+    // A load or a reload took these answers. Must be stable.
+    onLoad?: (answers: ReadonlyMap<string, StoredAnswer>) => void
   },
 ) {
   const [loaded, setLoaded] = useState<Loaded>({ status: 'loading' })
@@ -83,6 +87,10 @@ export function useStudentLesson(
   useLayoutEffect(() => {
     latest.current = loaded
   })
+  const identityNow = useRef(identity)
+  useLayoutEffect(() => {
+    identityNow.current = identity
+  })
   const [loadedFor, setLoadedFor] = useState(identity)
   if (loadedFor !== identity) {
     setLoadedFor(identity)
@@ -95,6 +103,7 @@ export function useStudentLesson(
   // belong to the answer frame (tasks 4.1, 4.2).
   const load = useCallback(
     async (isRetry: boolean, pressed = false) => {
+      if (identityNow.current !== identity) return false
       if (courseId === null || lessonId === null) {
         // The ids are gone: a read still pending must not be applied.
         loadSeq.current += 1
@@ -137,17 +146,19 @@ export function useStudentLesson(
       } else if (lesson.status === 'rejected') {
         setLoaded({ status: 'failed' })
       } else {
+        const read = new Map(
+          answers.status === 'fulfilled'
+            ? answers.value.map((answer) => [answer.itemId, answer])
+            : [],
+        )
+        onLoad?.(read)
         setLoaded((before) => ({
           status: 'ready',
           lesson: lesson.value,
           answersFailed: answers.status === 'rejected',
           generation: before.status === 'ready' ? before.generation + 1 : 0,
           reported: new Map(),
-          answers: new Map(
-            answers.status === 'fulfilled'
-              ? answers.value.map((answer) => [answer.itemId, answer])
-              : [],
-          ),
+          answers: read,
         }))
       }
       setRetrying(false)
@@ -157,7 +168,7 @@ export function useStudentLesson(
         isRetry ? { to: failedAgain ? 'retry' : 'title', pressed } : undefined,
       )
     },
-    [courseId, lessonId, onGone],
+    [courseId, lessonId, identity, onGone, onLoad],
   )
 
   useEffect(() => {
@@ -191,7 +202,7 @@ export function useStudentLesson(
 
   // The not-available state from inside a frame (a 404 of a re-read): focus to the h1.
   const notAvailable = useCallback(() => {
-    if (!mounted.current) return
+    if (!mounted.current || identityNow.current !== identity) return
     if (onGone) {
       onGone()
       return
@@ -200,7 +211,7 @@ export function useStudentLesson(
     loading.current = false
     setLoaded({ status: 'notFound' })
     titleRef.current?.focus()
-  }, [titleRef, onGone])
+  }, [titleRef, identity, onGone])
 
   // After a 404 on send: the lesson is read again; only a 404 of it is a closed lesson.
   const probe = useCallback(async () => {

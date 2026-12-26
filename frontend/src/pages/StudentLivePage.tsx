@@ -38,13 +38,21 @@ const noAnswers: ReadonlyMap<string, StoredAnswer> = new Map()
 const READ_TIMEOUT_MS = 10_000
 
 // The text of what a teacher did between two reads of the answers, if anything. An own send
-// changes `submittedAt`; an own removal is in `removed`.
+// changes `submittedAt`; an own removal is in `removed`. `saves` holds the saves that no read
+// has covered: only a teacher adds a verdict or a comment to one.
 function teacherChange(
   before: ReadonlyMap<string, StoredAnswer>,
   after: ReadonlyMap<string, StoredAnswer>,
   removed: ReadonlyMap<string, unknown>,
+  saves: ReadonlyMap<string, string | null>,
 ) {
-  let reviewed = false
+  let reviewed = [...saves].some(([itemId, submittedAt]) => {
+    const now = after.get(itemId)
+    return (
+      now?.submittedAt === submittedAt &&
+      Boolean(now.checkedAt || now.commentedAt)
+    )
+  })
   for (const [itemId, old] of before) {
     const now = after.get(itemId)
     if (!now) {
@@ -82,7 +90,35 @@ export function StudentLivePage() {
   const [read, setRead] = useState<Read>({ status: 'loading' })
   // Latched: no later word of the stream brings the running page back.
   const [ended, setEnded] = useState(false)
-  const end = useCallback(() => setEnded(true), [])
+  // Another session is being read, or its read failed: the shown lesson is of a session
+  // that may be over, so a 404 of it says nothing about the running one.
+  const switching = useRef(false)
+  const end = useCallback(() => {
+    if (!switching.current) setEnded(true)
+  }, [])
+  // The session on the page: what the frames of an earlier one report is ignored.
+  const sessionNow = useRef<string>(undefined)
+  // The items whose answer this tab is removing or has removed.
+  const removed = useRef(new Map<string, { answered: boolean }>())
+  // The items saved here that no applied read has covered yet, with the time of the save.
+  const saves = useRef(new Map<string, string | null>())
+  // By item, the saves that an applied read did not find.
+  const [removedSaves, setRemovedSaves] = useState<ReadonlyMap<string, string>>(
+    new Map(),
+  )
+  // The `answer-updated` events: all, and those an applied read has covered.
+  const updates = useRef(0)
+  const coveredUpdates = useRef(0)
+  // The newest answers an applied re-read brought, and how many were applied.
+  const appliedAnswers = useRef(noAnswers)
+  const applies = useRef(0)
+  // A lesson read holds these: an earlier removal is over, and they are no uncovered save.
+  const onLoad = useCallback((answers: ReadonlyMap<string, StoredAnswer>) => {
+    for (const itemId of answers.keys()) {
+      if (removed.current.get(itemId)?.answered) removed.current.delete(itemId)
+      saves.current.delete(itemId)
+    }
+  }, [])
   // The items with a typed value that was not sent.
   const [unsent, setUnsent] = useState<ReadonlySet<string>>(new Set())
   const onUnsavedChange = useCallback((itemId: string, unsaved: boolean) => {
@@ -124,47 +160,69 @@ export function StudentLivePage() {
     retryRef: retryButton,
     identity: session?.id,
     onGone: end,
+    onLoad,
   })
   useLayoutEffect(() => {
     lessonShown.current = loaded.status === 'ready'
   })
 
+  const run = useRef<() => Promise<void>>(undefined)
+  const { schedule, cancel } = useDebouncedCallback(() => void run.current?.())
+
   // Only the newest read may change the page. `again` follows a `state` of another session.
-  const readSession = useCallback(async (kind: 'first' | 'again') => {
-    const seq = ++readSeq.current
-    const stale = () => !mounted.current || seq !== readSeq.current
-    let next: StudentLiveSession | null
-    try {
-      next = await getStudentLiveSession()
-    } catch {
-      if (stale()) return
-      // The kept lesson loses its own "Try again" to this one: the h1 takes its focus.
-      const lost = retryButton.current
-      if (kind === 'again' && lost && document.activeElement === lost) {
-        title.current?.focus()
+  const readSession = useCallback(
+    async (kind: 'first' | 'again') => {
+      const seq = ++readSeq.current
+      const stale = () => !mounted.current || seq !== readSeq.current
+      switching.current = kind === 'again'
+      let next: StudentLiveSession | null
+      try {
+        next = await getStudentLiveSession()
+      } catch {
+        if (stale()) return
+        // The kept lesson loses its own "Try again" to this one: the h1 takes its focus.
+        const lost = retryButton.current
+        if (kind === 'again' && lost && document.activeElement === lost) {
+          title.current?.focus()
+        }
+        setRead((current) =>
+          kind === 'again' && current.status === 'ready'
+            ? { ...current, again: 'failed' }
+            : { status: 'failed', retrying: false },
+        )
+        return
       }
-      setRead((current) =>
-        kind === 'again' && current.status === 'ready'
-          ? { ...current, again: 'failed' }
-          : { status: 'failed', retrying: false },
-      )
-      return
-    }
-    if (stale()) return
-    if (next) {
-      setRead({ status: 'ready', session: next })
-    } else if (kind === 'again' && lessonShown.current) {
-      setEnded(true)
-      setRead((current) =>
-        current.status === 'ready'
-          ? { status: 'ready', session: current.session }
-          : current,
-      )
-    } else {
-      setRead({ status: 'none' })
-    }
-    setRefocus((count) => count + 1)
-  }, [])
+      if (stale()) return
+      const before = sessionNow.current
+      switching.current = false
+      if (next) {
+        // Another session: nothing kept about the answers of the one before counts.
+        if (before !== next.id) {
+          sessionNow.current = next.id
+          saves.current.clear()
+          removed.current.clear()
+          updates.current = 0
+          coveredUpdates.current = 0
+          setRemovedSaves(new Map())
+        } else if (kind === 'again') {
+          // The same one: what was not re-read meanwhile is read now.
+          schedule()
+        }
+        setRead({ status: 'ready', session: next })
+      } else if (kind === 'again' && lessonShown.current) {
+        setEnded(true)
+        setRead((current) =>
+          current.status === 'ready'
+            ? { status: 'ready', session: current.session }
+            : current,
+        )
+      } else {
+        setRead({ status: 'none' })
+      }
+      setRefocus((count) => count + 1)
+    },
+    [schedule],
+  )
 
   useEffect(() => {
     mounted.current = true
@@ -190,27 +248,16 @@ export function StudentLivePage() {
   const over = useRef(false)
   // Counts what the frames stored themselves: an older read is dropped.
   const writes = useRef(0)
-  // The `answer-updated` events: all, and those an applied read has covered.
-  const updates = useRef(0)
-  const coveredUpdates = useRef(0)
-  // The items whose answer this tab is removing or has removed.
-  const removed = useRef(new Map<string, { answered: boolean }>())
-  // The items saved here that no applied read has covered yet, with the time of the save.
-  const saves = useRef(new Map<string, string | null>())
-  // By item, the saves that an applied read did not find.
-  const [removedSaves, setRemovedSaves] = useState<ReadonlyMap<string, string>>(
-    new Map(),
-  )
-  // What had focus when the newest read was applied.
-  const [applied, setApplied] = useState<{ focused: Element | null }>()
+  // What had focus when the newest read was applied, and whether it could be used then.
+  const [applied, setApplied] = useState<{
+    focused: Element | null
+    wasDisabled: boolean
+  }>()
   // The one page message. `news` is a review or a reset.
   const [said, setSaid] = useState({ text: '', news: false })
 
-  const run = useRef<() => Promise<void>>(undefined)
-  const { schedule, cancel } = useDebouncedCallback(() => void run.current?.())
-
   async function readAnswers() {
-    if (over.current) return
+    if (over.current || switching.current) return
     if (reading.current) {
       readAgain.current = true
       return
@@ -233,7 +280,10 @@ export function StudentLivePage() {
         // The read is newer than every save: a saved item that it lacks was reset by the
         // teacher, also when no read before it showed the entry.
         const gone = [...saves.current].filter(([itemId]) => !after.has(itemId))
+        const uncovered = new Map(saves.current)
         saves.current.clear()
+        appliedAnswers.current = after
+        applies.current += 1
         if (gone.length > 0) {
           setRemovedSaves((earlier) => {
             const next = new Map(earlier)
@@ -245,15 +295,21 @@ export function StudentLivePage() {
           const key =
             gone.length > 0
               ? ('studentLesson.restart.item.done' as const)
-              : teacherChange(before, after, removed.current)
+              : teacherChange(before, after, removed.current, uncovered)
           if (key) setSaid({ text: t(key), news: true })
         }
         coveredUpdates.current = startedUpdates
-        setApplied({ focused: document.activeElement })
+        const focused = document.activeElement
+        setApplied({
+          focused,
+          wasDisabled: focused?.matches(':disabled') ?? false,
+        })
       },
     })
     clearTimeout(timeout)
     reading.current = null
+    // The page is left: nothing more is sent.
+    if (!mounted.current) return
     if (outcome === 'loading') readAfterLoad.current = true
     else if (writes.current !== startedWrites) readAgain.current = true
     if (readAgain.current && !over.current) {
@@ -298,44 +354,71 @@ export function StudentLivePage() {
     if (!held || held === document.body) return
     const active = document.activeElement
     const gone = !held.isConnected && (!active || active === document.body)
-    const disabled = active === held && held.matches(':disabled')
+    const disabled =
+      active === held && !applied.wasDisabled && held.matches(':disabled')
     if (gone || disabled) title.current?.focus({ preventScroll: true })
   }, [applied])
 
+  // Bound to the session: a request of an earlier one may answer later.
+  const sessionId = session?.id
   const onStoredChange = useCallback(
     (itemId: string, change: StoredChange) => {
+      if (sessionNow.current !== sessionId) return
       writes.current += 1
       report(itemId, change)
     },
-    [report],
+    [sessionId, report],
   )
-  const onSaved = useCallback((itemId: string, sent: SentAnswer) => {
-    writes.current += 1
-    removed.current.delete(itemId)
-    saves.current.set(itemId, sent.submittedAt)
-  }, [])
-  const onRead = useCallback(
-    (itemId: string, entry: StoredAnswer | undefined) => {
+  const onSaved = useCallback(
+    (itemId: string, sent: SentAnswer) => {
+      if (sessionNow.current !== sessionId) return
+      writes.current += 1
+      removed.current.delete(itemId)
+      saves.current.set(itemId, sent.submittedAt)
+    },
+    [sessionId],
+  )
+  // A frame's own re-read. One that a re-read of the page has overtaken is not taken: the
+  // frame gets the page's answers, and they are read once more. With no answer of the item
+  // there the frame gets no read at all, so `removedSaves` makes it forget what it sent.
+  const readOwn = useCallback(
+    async (itemId: string, request: () => Promise<StoredAnswer[]>) => {
+      const before = applies.current
+      const all = await request()
+      if (!mounted.current || sessionNow.current !== sessionId) return all
+      if (applies.current !== before) {
+        schedule()
+        if (!appliedAnswers.current.has(itemId)) {
+          throw new Error('overtaken by a read without the answer')
+        }
+        return [...appliedAnswers.current.values()]
+      }
+      const entry = all.find((answer) => answer.itemId === itemId)
       if (entry) removed.current.delete(itemId)
       recordAnswer(itemId, entry)
+      return all
     },
-    [recordAnswer],
+    [sessionId, recordAnswer, schedule],
   )
-  const onRemove = useCallback((itemId: string, request: Promise<void>) => {
-    saves.current.delete(itemId)
-    const removal = { answered: false }
-    removed.current.set(itemId, removal)
-    request.then(
-      () => {
-        removal.answered = true
-      },
-      () => {
-        if (removed.current.get(itemId) === removal) {
-          removed.current.delete(itemId)
-        }
-      },
-    )
-  }, [])
+  const onRemove = useCallback(
+    (itemId: string, request: Promise<void>) => {
+      if (sessionNow.current !== sessionId) return
+      saves.current.delete(itemId)
+      const removal = { answered: false }
+      removed.current.set(itemId, removal)
+      request.then(
+        () => {
+          removal.answered = true
+        },
+        () => {
+          if (removed.current.get(itemId) === removal) {
+            removed.current.delete(itemId)
+          }
+        },
+      )
+    },
+    [sessionId],
+  )
 
   const running = session !== undefined && !ended
   const stream = useLiveStream(
@@ -547,6 +630,7 @@ export function StudentLivePage() {
                 message={t('live.loadFailed')}
                 retryVariant="secondary"
                 busy={again === 'retrying'}
+                spaced
                 onRetry={() => {
                   setRead({ ...read, again: 'retrying' })
                   void readSession('again')
@@ -574,7 +658,7 @@ export function StudentLivePage() {
         readOnly={ended}
         onUnsavedChange={onUnsavedChange}
         onSaved={onSaved}
-        onRead={onRead}
+        readOwn={readOwn}
         onRemove={onRemove}
         removedSaves={removedSaves}
       />

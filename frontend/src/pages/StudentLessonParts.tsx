@@ -37,7 +37,7 @@ export function StudentLessonParts({
   readOnly,
   onSaved,
   onUnsavedChange,
-  onRead,
+  readOwn,
   onRemove,
   removedSaves,
 }: {
@@ -61,8 +61,11 @@ export function StudentLessonParts({
   readOnly?: boolean
   onSaved?: (itemId: string, sent: SentAnswer) => void
   onUnsavedChange?: (itemId: string, unsaved: boolean) => void
-  // A frame's own re-read answered, with the entry of its item if there is one.
-  onRead?: (itemId: string, entry: StoredAnswer | undefined) => void
+  // Runs a frame's own re-read; the page may answer it with a newer read of its own.
+  readOwn?: (
+    itemId: string,
+    read: () => Promise<StoredAnswer[]>,
+  ) => Promise<StoredAnswer[]>
   // A frame's own removal started.
   onRemove?: (itemId: string, request: Promise<void>) => void
   // By item id, the `submittedAt` of a saved answer the page no longer finds.
@@ -103,13 +106,9 @@ export function StudentLessonParts({
                 onRemove?.(itemId, request)
                 return request
               }}
-              reread={async () => {
-                const all = await listAnswers(courseId, lessonId)
-                onRead?.(
-                  item.id,
-                  all.find((answer) => answer.itemId === item.id),
-                )
-                return all
+              reread={() => {
+                const read = () => listAnswers(courseId, lessonId)
+                return readOwn ? readOwn(item.id, read) : read()
               }}
               held={held}
               recheck={recheck}
