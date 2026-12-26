@@ -1140,23 +1140,30 @@ function LessonView({
   const openGone = goneItem?.itemId === selectedItemId ? goneItem : undefined
   // The draft of the selected item: kept while the item reloads, dropped when the selection
   // changes (design.md decision 2); kept in the gone state while no part lists the item.
+  const openItem = draftSelected
+    ? draftItem
+    : selection?.kind === 'found'
+      ? selection.item
+      : openGone?.shown.item
   const itemDraft = useItemDraft(
     selectedItemId,
-    draftSelected
-      ? draftItem
-      : selection?.kind === 'found'
-        ? selection.item
-        : openGone?.shown.item,
+    openItem,
+    (item) =>
+      entryFor(item.type, itemTypes)?.normalisePayload?.(item.payload) ??
+      item.payload,
   )
+  // Whether the item takes a limit of attempts, asked of its saved and its edited payload.
+  const takesLimit = (payload: unknown) =>
+    openItem === undefined ||
+    (entryFor(openItem.type, itemTypes)?.attemptsApply?.(payload) ?? true)
+  const storedTakesNone = !takesLimit(openItem?.payload)
+  const limitHidden =
+    storedTakesNone || (!!itemDraft && !takesLimit(itemDraft.payload))
   // The number of attempts and the hint typed for the same item, apart from its draft.
-  const itemSettings = useItemSettings(
-    selectedItemId,
-    draftSelected
-      ? draftItem
-      : selection?.kind === 'found'
-        ? selection.item
-        : openGone?.shown.item,
-  )
+  const itemSettings = useItemSettings(selectedItemId, openItem, {
+    hidden: limitHidden,
+    stored: storedTakesNone,
+  })
   // The item whose settings are being saved, and the run of that save, `left` as `saveRun`'s.
   const [savingSettings, setSavingSettings] = useState<string>()
   const settingsRun = useRef<{ itemId: string; left: boolean }>(undefined)
@@ -1176,6 +1183,11 @@ function LessonView({
   if (settingsSaved && settingsSaved !== selectedItemId) {
     setSettingsSaved(undefined)
   }
+  // A message about a field that is not on the page cannot be acted on: the limit's goes with
+  // the hidden limit, and does not return with it (web-item-test R7).
+  if (limitHidden && settingsFields.errors.maxAttempts !== undefined) {
+    settingsFields.clear('maxAttempts')
+  }
   // What follows a save once its answers have rendered: whether a field is unsaved then.
   const afterSettings = usePendingFocus()
   // The times the draft was set back to the saved version: the preview then shows it at once
@@ -1192,7 +1204,9 @@ function LessonView({
   const latestSettings = useRef(itemSettings)
   const latestGone = useRef(openGone)
   const latestParts = useRef(parts)
+  const latestLimitHidden = useRef(limitHidden)
   useLayoutEffect(() => {
+    latestLimitHidden.current = limitHidden
     latestDraft.current = itemDraft
     latestSettings.current = itemSettings
     latestGone.current = openGone
@@ -1290,6 +1304,7 @@ function LessonView({
     maxAttempts: itemSettings.maxAttempts,
     hint: itemSettings.hint,
     storedMaxAttempts: itemSettings.base.maxAttempts,
+    hidden: limitHidden,
     onMaxAttempts: (maxAttempts) => {
       setSettingsSaved(undefined)
       itemSettings.setMaxAttempts(maxAttempts)
@@ -3269,6 +3284,8 @@ function LessonView({
     }
     const errors: Partial<Record<SettingsField, string>> = {}
     for (const field of fields) {
+      // A limit hidden while its call ran: nothing to show or announce.
+      if (field === 'maxAttempts' && latestLimitHidden.current) continue
       if (field in failures) {
         errors[field] = settingsErrorKey(field, failures[field])
       }

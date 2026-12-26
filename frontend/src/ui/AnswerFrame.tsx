@@ -534,6 +534,10 @@ export function AnswerFrame({
   }
 
   const AnswerResult = entry.AnswerResult
+  const teacherChecked =
+    typeof entry.teacherChecked === 'function'
+      ? entry.teacherChecked(content)
+      : entry.teacherChecked === true
   const previousResult = edited ? (
     <p className={styles.previous}>{t('studentLesson.previousResult')}</p>
   ) : null
@@ -593,7 +597,7 @@ export function AnswerFrame({
               busyLabel={
                 submitBusyLabel ??
                 t(
-                  entry.teacherChecked
+                  teacherChecked
                     ? 'studentLesson.sending'
                     : 'studentLesson.checking',
                 )
@@ -601,9 +605,7 @@ export function AnswerFrame({
             >
               {submitLabel ??
                 t(
-                  entry.teacherChecked
-                    ? 'studentLesson.send'
-                    : 'studentLesson.check',
+                  teacherChecked ? 'studentLesson.send' : 'studentLesson.check',
                 )}
             </Button>
           </div>

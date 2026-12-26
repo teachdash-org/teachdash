@@ -116,6 +116,7 @@ test.each([
           ],
         },
       ],
+      unchecked: false,
     }
     expect(entry.initialPayload('en')).toBeNull()
     expect(entry.initialPayload('ru')).toBeNull()

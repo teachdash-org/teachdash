@@ -96,11 +96,20 @@ function isUnsaved(state: DraftState): boolean {
   )
 }
 
-function fromItem(item: Item): DraftState {
+// The payload of an item as the draft takes it (`normalisePayload` of its type).
+export type PayloadReader = (item: Item) => unknown
+
+const asListed: PayloadReader = (item) => item.payload
+
+function savedOf(item: Item, read: PayloadReader): SavedItem {
+  return { title: item.title, payload: read(item), version: item.version }
+}
+
+function fromItem(item: Item, read: PayloadReader): DraftState {
   return {
     itemId: item.id,
-    base: { title: item.title, payload: item.payload, version: item.version },
-    draft: { title: item.title ?? '', payload: item.payload },
+    base: savedOf(item, read),
+    draft: { title: item.title ?? '', payload: read(item) },
   }
 }
 
@@ -112,16 +121,17 @@ function fromItem(item: Item): DraftState {
 function resolve(
   state: DraftState | undefined,
   item: Item | undefined,
+  read: PayloadReader,
 ): DraftState | undefined {
   if (!item) return undefined
-  if (!state || state.itemId !== item.id) return fromItem(item)
+  if (!state || state.itemId !== item.id) return fromItem(item, read)
   if (isUnsaved(state)) return state
   const { base } = state
   return base.version === item.version &&
     base.title === item.title &&
-    jsonEqual(base.payload, item.payload)
+    jsonEqual(base.payload, read(item))
     ? state
-    : fromItem(item)
+    : fromItem(item, read)
 }
 
 // Keeps the draft of the selected item, keyed by its id: `base` (the saved title, payload and
@@ -129,10 +139,11 @@ function resolve(
 // normalised title differs from the saved one, or the payloads differ as JSON. `selectedId`
 // is the selection (`?item`) and `item` the selected item as listed, undefined while it is not
 // resolved (a part reloading): the draft stays then, and it is dropped only when the selection
-// changes.
+// changes. `read` is applied wherever an item's payload enters the state.
 export function useItemDraft(
   selectedId: string | undefined,
   item: Item | undefined,
+  read: PayloadReader = asListed,
 ): ItemDraft | undefined {
   const [stored, setStored] = useState<DraftState>()
   // Another selection drops the draft (adjusted while rendering, so no frame shows it).
@@ -148,6 +159,7 @@ export function useItemDraft(
   const current = resolve(
     stored && stored.itemId === selectedId ? stored : undefined,
     listed,
+    read,
   )
   if (!current) return undefined
 
@@ -163,7 +175,7 @@ export function useItemDraft(
         previous.itemId === listed?.id &&
         listed.version < previous.base.version
           ? previous
-          : resolve(previous, listed)
+          : resolve(previous, listed, read)
       return state && state.itemId === itemId ? change(state) : previous
     })
   }
@@ -189,13 +201,9 @@ export function useItemDraft(
           jsonEqual(state.draft.payload, sent.payload)
         return {
           itemId: state.itemId,
-          base: {
-            title: answer.title,
-            payload: answer.payload,
-            version: answer.version,
-          },
+          base: savedOf(answer, read),
           draft: unchanged
-            ? { title: answer.title ?? '', payload: answer.payload }
+            ? { title: answer.title ?? '', payload: read(answer) }
             : state.draft,
         }
       }),
@@ -214,11 +222,7 @@ export function useItemDraft(
         if (state === undefined) return previous
         return {
           itemId,
-          base: {
-            title: listed.title,
-            payload: listed.payload,
-            version: listed.version,
-          },
+          base: savedOf(listed, read),
           draft: state.draft,
         }
       }),
@@ -237,13 +241,9 @@ export function useItemDraft(
         return {
           itemId: created.id,
           adoptedFrom: itemId,
-          base: {
-            title: created.title,
-            payload: created.payload,
-            version: created.version,
-          },
+          base: savedOf(created, read),
           draft: unchanged
-            ? { title: created.title ?? '', payload: created.payload }
+            ? { title: created.title ?? '', payload: read(created) }
             : state.draft,
         }
       }),

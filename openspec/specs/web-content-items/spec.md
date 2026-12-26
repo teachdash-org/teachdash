@@ -1350,7 +1350,7 @@ A registered type's editor SHALL save title and content only on Save (hint, atte
 - **WHEN** the editor is shown
 - **THEN** after the type's editor a footer holds the primary button "Save" («Сохранить»), the secondary button "Discard" («Сбросить»), natively disabled, and the muted note "Saved" («Сохранено») with the `check` icon
 - **AND** the note is not a live region and has no `role`
-- **AND** the tab order in the pane after the head's buttons is the checkbox "Hidden from students" («Скрыт от учеников», web-content-items/R23), the Title field, the textarea, "Save" (the disabled "Discard" is skipped), the field "Hint for students (optional)" («Подсказка для учеников (необязательно)»), the button "Save hint" («Сохранить подсказку»), then the links and scroll regions inside the "How students see it" box (for a type checked automatically the select "Number of attempts" comes before the hint field, web-content-items/R25)
+- **AND** the tab order in the pane after the head's buttons is the checkbox "Hidden from students" («Скрыт от учеников», web-content-items/R23), the Title field, the textarea, "Save" (the disabled "Discard" is skipped), the field "Hint for students (optional)" («Подсказка для учеников (необязательно)»), the button "Save hint" («Сохранить подсказку»), then the links and scroll regions inside the "How students see it" box (for an item checked automatically the select "Number of attempts" comes before the hint field, web-content-items/R25)
 - **AND** this is the footer of a saved item: the footer of a draft keeps "Discard" enabled and the note "Not saved yet" (web-content-items/R15-S2, R17-S1)
 
 #### Scenario: web-content-items/R8-S2 Typing makes the changes unsaved and the head keeps the saved state
@@ -2678,10 +2678,10 @@ The checkbox, the badge and their messages SHALL be in English and Russian, fit 
 - **AND** focus stays on the checkbox through the call, and the item's row in the outline has the badge and the accessible name ending with "Hidden from students"
 
 ### Requirement: R25 The teacher sets the number of attempts and a hint of an item
-The editor of a saved item of a registered type SHALL have the field "Hint for students (optional)", for a type checked automatically also the select "Number of attempts", and one own button that saves the changed fields with `PUT` or `DELETE` on `.../items/{itemId}/attempts` and `/hint`; a failure keeps the typed value and shows at its field. In every saved item's editor these controls SHALL stand between the footer and the preview, whatever Tab list another capability gives.
+The editor of a saved item of a registered type SHALL have the field "Hint for students (optional)", for an item checked automatically (web-item-test R7) also the select "Number of attempts", and one own button that saves the changed fields with `PUT` or `DELETE` on `.../items/{itemId}/attempts` and `/hint`; a failure keeps the typed value and shows at its field. These controls SHALL stand between the footer and the preview, whatever Tab list another capability gives.
 
 #### Scenario: web-content-items/R25-S1 A type checked automatically has both fields
-- **GIVEN** at 80rem and wider, UI language `en`, a saved item of each of the types gap-fill, dropdown, gap-fill-word-box, test, true-false, numeric, matching, reorder, sort and label-pictures, one per run
+- **GIVEN** at 80rem and wider, UI language `en`, a saved item of each of the types gap-fill, dropdown, gap-fill-word-box, test (not unchecked), true-false, numeric, matching, reorder, sort and label-pictures, one per run
 - **WHEN** the item is opened
 - **THEN** in every run a separate form after the item form's footer and before "How students see it" holds the heading "Hint and attempts", the select "Number of attempts" with the options "No limit", "1" to "10" in this order and the help text "After the last attempt students see the correct answer. Students who have already used that many attempts cannot send another answer.", the textarea "Hint for students (optional)" (in the course's `lang`) with the help text "Up to 500 characters. Leave empty to remove the hint.", and the secondary button "Save hint and attempts"
 - **AND** no request is sent and no note stands beside the button
@@ -2878,7 +2878,7 @@ The editor of a saved item of a registered type SHALL have the field "Hint for s
 - **AND** in the third run no list is requested and the session-ended flow of web-auth R6 runs
 
 ### Requirement: R33 Unsaved attempts and hint are not lost
-Unsaved attempts or hint SHALL count as unsaved changes of the item: each way out that asks about the item form SHALL ask about them too, an item found gone SHALL keep them, and "Discard" and "Load saved version" SHALL leave them alone. Their save and the other item requests SHALL exclude each other. An answer for an item left meanwhile SHALL update only its row, and no answer SHALL overwrite a typed value.
+Unsaved attempts or hint SHALL count as unsaved changes of the item: each way out that asks about the item form SHALL ask about them too, an item found gone SHALL keep them, and "Discard" and "Load saved version" SHALL leave them alone. Their save and the other item requests SHALL exclude each other. An answer for an item left meanwhile SHALL update only its row, and no answer SHALL overwrite a typed value. A limit hidden by web-item-test R7 is exempt.
 
 #### Scenario: web-content-items/R33-S1 Each way out asks, and the answer covers both forms
 - **GIVEN** an item B open with only a typed hint unsaved, and in a second run with its title changed too
@@ -2987,7 +2987,7 @@ Unsaved attempts or hint SHALL count as unsaved changes of the item: each way ou
 - **THEN** no dialog opens and both values stay, unsaved
 
 ### Requirement: R32 The preview box shows the attempt line and the hint button
-Under the type's view the "How students see it" box of a saved item SHALL show "Attempt 1 of N" when the type is checked automatically and a limit is chosen, and the button "Show hint" when the typed hint is not blank; pressing it SHALL show the hint in its place. Both SHALL follow the typed values, saved or not, and the box SHALL send nothing.
+Under the type's view the "How students see it" box of a saved item SHALL show "Attempt 1 of N" when the item is checked automatically (web-item-test R7) and a limit is chosen, and the button "Show hint" when the typed hint is not blank; pressing it SHALL show the hint in its place. Both SHALL follow the typed values, saved or not, and the box SHALL send nothing.
 
 #### Scenario: web-content-items/R32-S1 The attempt line follows the chosen limit
 - **GIVEN** a saved gap-fill item with no limit, UI language `en`

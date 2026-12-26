@@ -346,6 +346,7 @@ test('[web-item-test/R1-S14] A pick of "Multiple choice" opens the draft and the
           ],
         },
       ],
+      unchecked: false,
     },
   })
   expect(Object.keys(posts[0].postDataJSON())).not.toContain('title')

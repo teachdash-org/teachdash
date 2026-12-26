@@ -6,12 +6,14 @@ import {
   useMemo,
   useRef,
   useState,
+  type ContextType,
   type ReactNode,
   type Ref,
   type RefObject,
 } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Item } from '../api/items'
+import { AttemptLimitContext } from '../items/attemptLimit'
 import {
   entryFor,
   ItemTypesContext,
@@ -312,6 +314,16 @@ function showBanner(form: HTMLFormElement) {
     ?.parentElement?.scrollIntoView?.({ block: 'nearest' })
 }
 
+// The limit of attempts as the type's Editor may ask about it (`AttemptLimitContext`).
+function attemptLimitOf(settings: EditorSettings | undefined) {
+  if (!settings) return undefined
+  const { maxAttempts, storedMaxAttempts, onMaxAttempts } = settings
+  return {
+    set: maxAttempts !== null || storedMaxAttempts !== null,
+    clear: () => onMaxAttempts(storedMaxAttempts),
+  }
+}
+
 // The form of an item of a registered type: the Title field, the type's Editor and the
 // footer. It is mounted per item (keyed by its id), so the Editor's busy state belongs to one
 // mounted Editor of one item: it starts "not busy" for another item and after a remount (the
@@ -349,6 +361,7 @@ function ItemForm({
   lockWhileSaving,
   bannerAction,
   bannerValues,
+  attemptLimit,
 }: {
   entry: AnyItemTypeEntry
   draft: EditorDraft
@@ -367,6 +380,7 @@ function ItemForm({
   lockWhileSaving?: boolean
   bannerAction?: ReactNode
   bannerValues?: Record<string, string>
+  attemptLimit?: ContextType<typeof AttemptLimitContext>
 }) {
   const { t } = useTranslation()
   const [busy, setBusy] = useState(false)
@@ -557,15 +571,17 @@ function ItemForm({
         className={styles.editorRegion}
         data-editor-region
       >
-        <Editor
-          key={resets}
-          payload={draft.payload}
-          onChange={onChange}
-          errors={errors?.payload ?? NO_ERRORS}
-          lang={lang}
-          onBusy={onBusy}
-          registerCheck={registerCheck}
-        />
+        <AttemptLimitContext value={attemptLimit}>
+          <Editor
+            key={resets}
+            payload={draft.payload}
+            onChange={onChange}
+            errors={errors?.payload ?? NO_ERRORS}
+            lang={lang}
+            onBusy={onBusy}
+            registerCheck={registerCheck}
+          />
+        </AttemptLimitContext>
       </div>
     </>
   )
@@ -644,7 +660,9 @@ function ItemPreview({
         <View content={content} lang={lang} />
         <HintPreview
           hint={settings.hint}
-          maxAttempts={entry.autoChecked ? settings.maxAttempts : null}
+          maxAttempts={
+            entry.autoChecked && !settings.hidden ? settings.maxAttempts : null
+          }
         />
       </div>
     </div>
@@ -806,13 +824,16 @@ export function EditorPane({
                 lockWhileSaving={lockWhileSaving}
                 bannerAction={bannerAction}
                 bannerValues={bannerValues}
+                attemptLimit={attemptLimitOf(view.settings)}
               />
               {view.settings ? (
                 <ItemSettingsForm
                   // The item form is keyed by the item's id too.
                   key={`settings:${view.item.id}`}
                   settings={view.settings}
-                  autoChecked={entry.autoChecked === true}
+                  autoChecked={
+                    entry.autoChecked === true && !view.settings.hidden
+                  }
                   lang={view.lang}
                   gone={view.gone ?? false}
                   onSave={actions.onSettingsSave}

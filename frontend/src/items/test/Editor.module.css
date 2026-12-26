@@ -1,6 +1,22 @@
 /* The content of a question of the test Editor (web-item-test R1): the text, the checkbox,
    the options with their Add row. The group around the questions is `RowList`'s. */
 
+/* "No right answers" with its description; the space below is the one to the group. */
+.unchecked {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-adjacent);
+  min-inline-size: 0;
+  margin-block-end: var(--space-block);
+}
+
+/* The hint keeps no room of its own below, so the space to the group is `--space-block`. */
+.unchecked > p {
+  margin: 0;
+  text-wrap: pretty;
+}
+
 /* The checkbox row, with the kept-first notice under it. */
 .multiple {
   display: flex;
@@ -39,6 +55,10 @@
   column-gap: var(--space-inline);
   row-gap: var(--space-inline);
   min-inline-size: 0;
+}
+
+.options.no-marks {
+  grid-template-columns: minmax(0, 1fr) auto;
 }
 
 .headings,
