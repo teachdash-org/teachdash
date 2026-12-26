@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApiError, apiRequest, discardBody } from './client'
 
@@ -101,7 +101,9 @@ export function useLiveStream(
   if (!isCurrent) setView(initial)
   const { status, notice } = isCurrent ? view : initial
 
-  useEffect(() => {
+  // A layout effect: on a url change the old stream is closed before the ref above gets
+  // the new page's handlers.
+  useLayoutEffect(() => {
     if (url === null) return
 
     // Set by unmount, a url change and the end of the session.
@@ -203,7 +205,9 @@ export function useLiveStream(
         handle()
         return
       }
-      const received = (data as LiveEvents['state']).sessionId
+      const received = (data as LiveEvents['state'] | null)?.sessionId
+      // Not a state at all: ignored whole, as data that is not JSON.
+      if (typeof received !== 'string') return
       // Another session: its state must not be mixed into this page.
       if (sessionId !== null && received !== sessionId) {
         end()
@@ -213,7 +217,6 @@ export function useLiveStream(
       sourceSentState = true
       clearTimeout(lostTimer)
       lostTimer = undefined
-      readWaits = 0
       openWaits = 0
       const restored = interrupted
       interrupted = false

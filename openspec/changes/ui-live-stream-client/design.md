@@ -41,12 +41,12 @@ export function useLiveStream(
 
 ## Decisions
 
-1. **One effect per `url` and `sessionUrl`**, all mutable state in its closure with a `disposed` flag (as `ui/useReachability.ts`), so StrictMode and a url change need nothing extra. Every callback first checks `disposed`, `ended` and that its source is the current one. Listeners for all seven names are attached to each new source and dispatch through the latest ref (as `ui/useDebouncedCallback.ts`). A handler that throws is not caught by the hook.
+1. **One layout effect per `url` and `sessionUrl`** (its cleanup closes the old stream before the new handlers are stored), all mutable state in its closure with a `stopped` flag (unmount, url change, end; as `api/useReachability.ts`), so StrictMode and a url change need nothing extra. Every callback first checks `stopped` and that its source is the current one. Listeners for all seven names are attached to each new source and dispatch through the latest ref (as `ui/useDebouncedCallback.ts`). A handler that throws is not caught by the hook.
 2. **State machine** (the source is at `/api/<url>`):
 
 | State | Event | Next |
 |---|---|---|
-| open (no `state` yet, or live) | `state`, same or first session | live: status `connected`, both wait positions reset |
+| open (no `state` yet, or live) | `state`, same or first session | live: status `connected`, open wait position reset (the read one already is) |
 | open | `error`, CONNECTING | the same source, the browser retries |
 | open | `error`, CLOSED | close; reading |
 | reading | 204, 404, `endedAt` set, 401, 403, another `id` | ended |
@@ -56,9 +56,9 @@ export function useLiveStream(
 | open | return after 60 s hidden / `online`, unless opened under 5 s ago with no `state` yet | closed and opened anew |
 | any | `ended` event, another session's `state`, keep-alive 401 | ended (final for this url) |
 
-   The waits are `[2, 5, 10, 30]` s, the last repeated, with two positions: one for waits to read after a failed read (reset by a successful read and by `state`), one for waits to open (reset only by `state`). A position moves each time its wait is scheduled. So a backend restart of 10 s costs about 19 s, and a refused stream (429) still backs off.
+   The waits are `[2, 5, 10, 30]` s, the last repeated, with two positions: one for waits to read after a failed read (reset by a successful read, which always comes before a new stream, so a `state` finds it reset), one for waits to open (reset only by `state`). A position moves each time its wait is scheduled. So a backend restart of 10 s costs about 19 s, and a refused stream (429) still backs off.
 3. **`lost` is a separate grace timer**, not a state of the machine. It starts at the first connection, at an `error` or at a replacement, if it is not running and `lost` is not yet reported; a `state` cancels it. So the 8 s run from the first moment without a live stream, and a replacement or a further error during them does not restart them. On expiry: status `lost`, lost text, `onLost`.
-4. **Order of callbacks.** On `state`: status and announcement, the `state` handler, then `onRestored` when an `error` or a replacement happened or `lost` was reported since the last `state` (or since the start of this url) (O7). On `ended`: close the source, clear timers, abort the read, set status `ended` and an empty announcement, then the `ended` handler (O14), so a handler that navigates or re-reads sees a finished hook. An end found by a read, a keep-alive or another session has no payload and calls no handler; the page reads `status`. A malformed event is ignored whole (O13): a broken `ended` leads to the server's close, then 404 and the read.
+4. **Order of callbacks.** On `state`: status and announcement, the `state` handler, then `onRestored` when an `error` or a replacement happened or `lost` was reported since the last `state` (or since the start of this url) (O7). On `ended`: close the source, clear timers, abort the read, set status `ended` and an empty announcement, then the `ended` handler (O14), so a handler that navigates or re-reads sees a finished hook. An end found by a read, a keep-alive or another session has no payload and calls no handler; the page reads `status`. A malformed event is ignored whole (O13): a `state` whose `sessionId` is not a string is malformed too; a broken `ended` leads to the server's close, then 404 and the read.
 5. **Returned state** is stored with the url and `sessionUrl` it belongs to and reset during render when they differ: react-hooks v7 rejects a synchronous `setState` in the effect, and no stale `connected` shows after a url change. For the announcement it stores only the kind (none, lost, restored); the text is translated during render and `t` is never used in the effect, so a language switch changes the text and never reopens the stream.
 6. **Requests** use `apiRequest` with the default session check, so a 401 also shows the login page; `endSession` runs once, so two 401s are harmless. Success bodies not read are dropped with `discardBody`. One `AbortController` per session read (no `AbortSignal.any`, iOS 16.4); the keep-alive has none, a late answer is ignored; any rejection that is not an ending status is a failed read.
 7. **Keep-alive** `apiRequest('me')` on a 10 min timer; the time of the last one is kept by `Date.now()`, so that on return or `online` an overdue one runs at once and the interval restarts.
@@ -140,7 +140,7 @@ no screenshots: the change adds one hook with no UI and no page uses it yet (#50
 
 ## Tests
 
-- Vitest only (`api/useLiveStream.test.tsx`), through a test component. A fake `test-eventsource.ts` beside `test-status.ts`: `CONNECTING`/`OPEN`/`CLOSED`, an instance list, `url`, `readyState`, `close`, listeners, and `emit(name, data)`, `drop()` (CONNECTING plus `error`), `fail()` (CLOSED plus `error`); stubbed with `vi.stubGlobal`, as `fetch`.
+- Vitest only (`api/useLiveStream.test.tsx`), with `renderHook`. A fake `test-eventsource.ts` beside `test-status.ts`: `CONNECTING`/`OPEN`/`CLOSED`, an instance list, `url`, `readyState`, `close`, listeners, and `emit(name, data)`, `drop()` (CONNECTING plus `error`), `fail()` (CLOSED plus `error`); stubbed with `vi.stubGlobal`, as `fetch`.
 - `vi.useFakeTimers()` and `act(() => vi.advanceTimersByTimeAsync(ms))`; `vi.setSystemTime` moves the clock without running timers (R14-S12). Visibility by a spy on `document.visibilityState` and a `visibilitychange` event; `window.dispatchEvent(new Event('online'))`. 401 by a `setUnauthorizedHandler` spy.
 - No e2e: no route renders the hook.
 

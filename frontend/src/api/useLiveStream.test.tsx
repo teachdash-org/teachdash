@@ -1,4 +1,5 @@
 import { act, cleanup, renderHook } from '@testing-library/react'
+import { useLayoutEffect } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import i18n from '../i18n'
 import { FakeEventSource } from '../test-eventsource'
@@ -249,6 +250,9 @@ test('[web-live-lesson/R13-S4] A malformed event is ignored', async () => {
     handlers: { state, 'answer-updated': updated },
   })
   await act(async () => last().emitRaw('state', '{oops'))
+  // JSON, but no state object.
+  await emit('state', null)
+  await emit('state', {})
   expect(state).not.toHaveBeenCalled()
   expect(result.current.status).toBe('connecting')
 
@@ -397,6 +401,30 @@ test('[web-live-lesson/R13-S9] A changed url starts over', async () => {
   await connect('s3')
   expect(result.current.status).toBe('connected')
   expect(props.onRestored).not.toHaveBeenCalled()
+
+  // A keep-alive of the old url is answered 401 only after the change.
+  let answer: (response: Response) => void = () => {}
+  meAnswer = () => new Promise((resolve) => (answer = resolve))
+  await advance(10 * MINUTE)
+  change(next)
+  await connect('s4')
+  await act(async () => answer(new Response(null, { status: 401 })))
+  expect(result.current.status).toBe('connected')
+  expect(openStreams()).toHaveLength(1)
+
+  // An old-url event right after the commit of a new url finds its stream closed.
+  const handler = vi.fn()
+  const previous: { stream?: FakeEventSource } = {}
+  const swapped = renderHook(
+    ({ url }) => {
+      useLiveStream(url, { state: handler }, { sessionUrl: SESSION })
+      useLayoutEffect(() => previous.stream?.emit('state', stateData()), [url])
+    },
+    { initialProps: { url: STREAM } },
+  )
+  previous.stream = last()
+  swapped.rerender({ url: 'other/events' })
+  expect(handler).not.toHaveBeenCalled()
 })
 
 test('[web-live-lesson/R13-S10] A double mount leaves one stream', () => {
@@ -418,11 +446,16 @@ test('[web-live-lesson/R13-S11] Unmounting stops everything', async () => {
   sessionAnswer = () => new Promise((resolve) => (answer = resolve))
   const reading = renderStream({ handlers })
   await giveUp()
-  expect(reads()).toBe(2)
+  // As the real `fetch`, this read rejects when it is aborted.
+  sessionAnswer = silence
+  const aborted = renderStream({ handlers })
+  await giveUp()
+  expect(reads()).toBe(3)
 
   streaming.unmount()
   waiting.unmount()
   reading.unmount()
+  aborted.unmount()
   expect(sent(SESSION)[1].signal?.aborted).toBe(true)
   await act(async () => {
     answer(new Response(JSON.stringify({ id: 's1' })))
@@ -432,10 +465,10 @@ test('[web-live-lesson/R13-S11] Unmounting stops everything', async () => {
   await online()
   await advance(30 * MINUTE)
   expect(openStreams()).toHaveLength(0)
-  expect(streams()).toHaveLength(3)
-  expect(requests).toHaveLength(2)
+  expect(streams()).toHaveLength(4)
+  expect(requests).toHaveLength(3)
   expect(state).not.toHaveBeenCalled()
-  for (const page of [streaming, waiting, reading]) {
+  for (const page of [streaming, waiting, reading, aborted]) {
     expect(page.props.onLost).not.toHaveBeenCalled()
     expect(page.props.onRestored).not.toHaveBeenCalled()
   }
@@ -726,7 +759,8 @@ test('[web-live-lesson/R14-S10] A 401 of the keep-alive ends the page', async ()
 test('[web-live-lesson/R14-S11] A return to the tab or to the network replaces the stream', async () => {
   for (const trigger of [() => returnAfter(MINUTE), online]) {
     FakeEventSource.instances = []
-    const page = renderStream()
+    const changed = vi.fn()
+    const page = renderStream({ handlers: { 'state-changed': changed } })
     await connect()
     const old = last()
     await trigger()
@@ -735,7 +769,17 @@ test('[web-live-lesson/R14-S11] A return to the tab or to the network replaces t
     expect(openStreams()).toHaveLength(1)
     await advance(7_000)
     await connect()
+    // The replaced stream no longer counts.
+    await act(async () => {
+      old.emitLate('state-changed', { partId: null, itemId: null })
+      old.errorLate()
+    })
+    expect(changed).not.toHaveBeenCalled()
     await advance(MINUTE)
+    // A glance after the long absence keeps the stream.
+    await returnAfter(1_000)
+    expect(streams()).toHaveLength(2)
+    expect(reads()).toBe(0)
     expect(page.props.onRestored).toHaveBeenCalledTimes(1)
     expect(page.props.onLost).not.toHaveBeenCalled()
     expect(page.result.current).toEqual({
