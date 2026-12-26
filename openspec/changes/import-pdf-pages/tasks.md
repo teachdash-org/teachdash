@@ -55,18 +55,17 @@ compile: the three dependencies and the boot jar property (list them in the stub
   `operatorException` override
 - [x] 5.2 Verify `R5-S7`, `S12`, `S14`, `S20`, `S23` pass, and remove in turn the user lock (`S7`) and
   the import lock (`S12`) of save page and the `render_attempt` check of start (`S20`) and of save page,
-  fail and finish (`S23`) to see its test fail; restore. No test fails without the import lock of start,
-  finish or fail: each keeps a newer run's start from committing between the check and the write
+  fail and finish (`S23`) to see its test fail; restore. The import lock of start (`S20`), finish and
+  fail (`S23`) is each proven by a test that writes a newer attempt into the locked row
 
 ## 6. Delete and cleanup (backend)
 
 - [x] 6.1 Delete with the import-row lock and null keys; verify `R5-S10`, `S11`, `S13` pass,
   that `S13` fails without the lock and `S10` without the kill of a render no longer wanted
 - [x] 6.2 Retention cleanup (import rows locked, null keys), run directory sweep, repair task;
-  verify `R5-S9`, `S15`, `S16`, `S17`, `S21` and the R3 tests pass. No test
-  fails without the import lock of retention (it keeps a finish from changing the sizes and keys
-  between the read and the delete) or of repair (it keeps a last run that lost its lease from
-  ending the import between the check and the write)
+  verify `R5-S9`, `S15`, `S16`, `S17`, `S21` and the R3 tests pass. The
+  import lock of retention (`S17`) and the lock and status re-check of repair (`S9`) are each proven
+  by a test that finishes the import in the locked row
 
 ## 7. Image and documents (backend)
 

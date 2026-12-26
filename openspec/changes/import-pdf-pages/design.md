@@ -72,7 +72,9 @@ paths accept JPEG and PNG by signature only, so none of them is reachable.
 ### D-3 Command line of the child
 
 Working directory: the run directory. Environment: cleared (no database password, no
-`JAVA_TOOL_OPTIONS`). stderr: `Redirect.DISCARD`. stdin and stdout: pipes.
+`JAVA_TOOL_OPTIONS`), then only `LC_ALL=C.UTF-8`: without a locale a Linux JVM reads the
+command line as ASCII, and a non-ASCII `work-dir` or classpath would break every render.
+stderr: `Redirect.DISCARD`. stdin and stdout: pipes.
 
 ```
 <java.home>/bin/java
@@ -162,7 +164,8 @@ the work within about 2 seconds.
   from the crop box, width and height swapped for rotation 90 and 270; `renderImage` applies
   crop box and rotation; `ImageType.RGB`; JPEG quality 85.
 - A `PageDrawer` subclass overrides `operatorException` and rethrows, so a missing image
-  decoder, a missing or unreadable image and a missing resource fail the page. The default is
+  decoder, a missing or unreadable image and a missing resource fail the page; it also overrides
+  `shadingFill`, because PDFBox only logs a shading that the resources do not hold. The default is
   kept for `EmptyGraphicsStackException` and `MissingOperandException`, which harmless files
   have. A page with more than 64 bytes of encoded content of which no known operator was run is
   a broken content stream and fails. A page with no content is blank and accepted.
@@ -213,7 +216,8 @@ Type `import.render`, payload `{"importId": ...}`; the teacher comes from the ro
 3. **start**: only when `attempt()` is greater than the row's `render_attempt` (null counts as 0),
    else return as in step 1; store `attempt()`; delete the page rows of earlier runs; `size_bytes`
    = PDF size. After the commit delete those page bytes.
-4. Render. For each page: put the bytes under a new key, then **save page**; then
+4. Render. For each page: put the bytes under a new key and delete the page file, so that the
+   run directory holds one page at a time; then **save page**; then
    `ctx.extendLease()`.
 5. **finish**.
 6. Delete the run's own directory in a `finally`.
@@ -389,6 +393,8 @@ when `failed`, or `ready` and `application/pdf`. Existing rows satisfy all of th
 - [Damage that is not detected] a truncated DCT, Flate or CCITT image gives a partial picture;
   an inline image with bad Flate data, a missing font (fallback or boxes) and form recursion
   (cut at depth 50) pass; a broken content stream of 64 bytes or less gives a blank page. →
+  A missing graphics state (`/Name gs`) is only logged, and an error inside the painting of a
+  shading is swallowed by PDFBox's paint classes, so such a figure can be missing from the page. →
   The teacher sees the page before using it; nothing is published from it.
 - [JPEG 2000 above A4 600 dpi] may need more than 768 MB and fails as `PDF_UNREADABLE`. →
   `max-heap` is configurable.
