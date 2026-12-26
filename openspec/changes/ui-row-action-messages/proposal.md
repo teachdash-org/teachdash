@@ -158,7 +158,7 @@ None.
 
 ## Impact
 
-`frontend/` only: `pages/AdminTeachersPage.tsx`, `pages/StudentsPage.tsx`, `ui/MailedLinkNotice.tsx`,
-`ui/NoticeSlot.tsx` (comment), a small new `src/ui` wrapper, `i18n/en.json` and `ru.json`, and their
+`frontend/` only: `pages/AdminTeachersPage.tsx`, `pages/StudentsPage.tsx`, their shared new
+`pages/rowMessages.ts`, `ui/MailedLinkNotice.tsx`, `ui/NoticeSlot.tsx` (comment), a small new `src/ui` wrapper, `i18n/en.json` and `ru.json`, and their
 tests (design.md "Existing tests to change"). Open PRs that modify `web-client` R16, R24 and R36
 touch none of the requirements modified here.
