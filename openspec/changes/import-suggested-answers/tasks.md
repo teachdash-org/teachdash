@@ -52,7 +52,8 @@ of pass 1, and for a test that is green in pass 1 the break named here, made in 
 - [ ] 1.9 New `lessons/api/CopyLessonAnswersSuggestedTest`: `aLessonCopyKeepsEachValue` [items/R15-S10]; new
   `sharelinks/api/ShareCopyAnswersSuggestedTest`: `aShareCopyOfALessonKeepsEachValue` [items/R15-S11],
   `aShareCopyOfACourseKeepsEachValue` [items/R15-S12]. Verify: red in pass 1; in pass 2 each also fails with
-  the column left out of the copy insert, and S10 and S11 with `setPayload` clearing the flag.
+  the column left out of the copy insert, and S11 (the one with a media remap) with `setPayload`
+  clearing the flag.
 - [ ] 1.10 Changed existing tests, each only gets `answersSuggested` in its exact key set, because R1's item
   response has one more property (the THEN of each modified scenario; R12 see design D3). Verify: each is red.
   - `AddItemTest.addAnEnglishItem` [items/R1-S1], with the value false
