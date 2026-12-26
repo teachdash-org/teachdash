@@ -17,8 +17,8 @@ items as R7-S3 does. In the red run each fails at its THEN (today the extract an
 
 ## 3. Backend: gap family
 
-- [ ] 3.1 The gap helper and the extractors `gap-fill`, `gap-fill-word-box`, `dropdown` with schema and prompt text; verify R9-S1, S2, S3, S5, S6, S7, S8, S9
-- [ ] 3.2 Change the `answerSource` line of the system prompt; verify R9-S4 and the R7 tests
+- [x] 3.1 The gap helper and the extractors `gap-fill`, `gap-fill-word-box`, `dropdown` with schema and prompt text; verify R9-S1, S2, S3, S5, S6, S7, S8, S9
+- [x] 3.2 Change the `answerSource` line of the system prompt; verify R9-S4 and the R7 tests
 
 ## 4. Backend: list family
 

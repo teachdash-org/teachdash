@@ -154,7 +154,9 @@ public class ImportExtractionService {
 				Answer with one JSON object only:
 				{"status": "ok" | "empty" | "other_type", "answerSource": "page" | "suggested", "item": ...}
 				Use "empty" when the region has no content and "other_type" when it is not of the asked type.
-				Use "page" when the page prints the answers and "suggested" when you propose them.
+				Use "page" only when the page prints the solution of every part (which word fills which gap, \
+				which option is correct, which entries pair), and "suggested" when you propose any of it; \
+				words merely printed to choose from are not a solution.
 				Inside JSON strings double every backslash of LaTeX (\\\\frac). Indent with spaces, no tabs.
 				""".formatted(taught);
 	}
