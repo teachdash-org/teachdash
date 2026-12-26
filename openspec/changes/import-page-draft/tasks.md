@@ -16,7 +16,7 @@ where the WHEN is not the POST itself). Fixtures are invented, in English and Ru
   (R15-S3, S4), part limit (R15-S8), library full (R15-S10, S11), refused payload (R15-S13);
   verify each fails at its THEN
 - [x] 1.3 Endpoints (slice 4): `content-import/R14-S1` to `S10`; verify each fails at its THEN
-- [ ] 1.4 Job (slice 5): `content-import/R16-S1` to `S16`; verify each fails at its THEN
+- [x] 1.4 Job (slice 5): `content-import/R16-S1` to `S16`; verify each fails at its THEN
 
 ## 2. Test review
 
