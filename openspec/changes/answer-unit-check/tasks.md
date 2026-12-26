@@ -15,7 +15,7 @@ A changed test keeps its assertions except where a decision (E, D, O in proposal
 
 ## 2. Test review
 
-- [ ] 2.1 Engineer approves tests in the PR. HARD STOP
+- [x] 2.1 Engineer approves tests in the PR. HARD STOP
 
 ## 3. Backend
 
