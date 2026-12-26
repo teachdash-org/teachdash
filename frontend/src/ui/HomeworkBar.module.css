@@ -3,7 +3,8 @@
    column's bottom padding. */
 .bar {
   position: sticky;
-  inset-block-end: 0;
+  /* Above the student's live lesson bar while there is one. */
+  inset-block-end: var(--live-bar-height);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -42,7 +43,9 @@
     flex-direction: column;
     align-items: stretch;
     gap: var(--space-inline);
-    inset-block-end: var(--tabbar-occupied-height);
+    inset-block-end: calc(
+      var(--tabbar-occupied-height) + var(--live-bar-height)
+    );
   }
 
   .send > * {
