@@ -37,6 +37,8 @@ public class ExtractionAnswerParser {
 							.build())
 					.build())
 			.enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+			// the last value would win and text would be lost silently
+			.enable(DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY)
 			.build();
 
 	/** The accepted answer, or empty when it is rejected. */
