@@ -91,6 +91,16 @@ public abstract class ImportDraftSaveTestBase extends ImportDraftTestBase {
 				readyImport(desk.teacher(), pages));
 	}
 
+	// ----- continued entries of a layout answer
+
+	protected static String withContinues(String entry, String continuesJson) {
+		return PageAnalysisTestBase.withContinues(entry, continuesJson);
+	}
+
+	protected static String rectJson(String rect) {
+		return PageAnalysisTestBase.rectJson(rect);
+	}
+
 	// ----- built analyses
 
 	protected static CropRect cropRect(double y, double height) {
@@ -99,11 +109,11 @@ public abstract class ImportDraftSaveTestBase extends ImportDraftTestBase {
 
 	protected static PageAnalysis.Block extractedBlock(int index, CropRect rect, String type,
 			Map<String, Object> payload) {
-		return new PageAnalysis.Block(index, rect, type, PageAnalysis.Status.EXTRACTED, payload, "page", null);
+		return new PageAnalysis.Block(index, rect, null, type, PageAnalysis.Status.EXTRACTED, payload, "page", null);
 	}
 
 	protected static PageAnalysis.Block failedBlock(int index, CropRect rect, String type, String code) {
-		return new PageAnalysis.Block(index, rect, type, PageAnalysis.Status.FAILED, null, null, code);
+		return new PageAnalysis.Block(index, rect, null, type, PageAnalysis.Status.FAILED, null, null, code);
 	}
 
 	protected static PageAnalysis analysisOf(PageAnalysis.Block... blocks) {
@@ -232,6 +242,16 @@ public abstract class ImportDraftSaveTestBase extends ImportDraftTestBase {
 	private static boolean near(Color a, Color b) {
 		return Math.abs(a.getRed() - b.getRed()) < 60 && Math.abs(a.getGreen() - b.getGreen()) < 60
 				&& Math.abs(a.getBlue() - b.getBlue()) < 60;
+	}
+
+	/** The stored image of an image item as {@link CropFixtures#picture}; the type of an item that is none. */
+	protected String storedPicture(ItemRow item, int[]... points) {
+		if (!"image".equals(item.type())) {
+			return item.type();
+		}
+		UUID mediaId = UUID.fromString((String) payloadOf(item).get("mediaId"));
+		MediaRow file = mediaRows().stream().filter(row -> row.id().equals(mediaId)).findFirst().orElseThrow();
+		return CropFixtures.picture(mediaBytes(file.storageKey()), points);
 	}
 
 	/** A media_files row as stored. */

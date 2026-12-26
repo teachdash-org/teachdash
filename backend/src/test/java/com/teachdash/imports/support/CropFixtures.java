@@ -72,6 +72,34 @@ public final class CropFixtures {
 		}
 	}
 
+	/**
+	 * The size of the image and the colour at each point {x, y}, as "200x100 RED WHITE". A pixel within 60 of a named
+	 * colour in every channel has its name, as JPEG is lossy.
+	 */
+	public static String picture(byte[] bytes, int[]... points) {
+		BufferedImage image = decode(bytes);
+		StringBuilder text = new StringBuilder(image.getWidth() + "x" + image.getHeight());
+		for (int[] point : points) {
+			boolean inside = point[0] < image.getWidth() && point[1] < image.getHeight();
+			text.append(' ').append(inside ? colourName(new Color(image.getRGB(point[0], point[1]))) : "outside");
+		}
+		return text.toString();
+	}
+
+	private static String colourName(Color found) {
+		Color[] colours = { Color.RED, Color.GREEN, Color.BLUE, Color.BLACK, Color.YELLOW, Color.MAGENTA, Color.CYAN,
+				Color.WHITE };
+		String[] names = { "RED", "GREEN", "BLUE", "BLACK", "YELLOW", "MAGENTA", "CYAN", "WHITE" };
+		for (int i = 0; i < colours.length; i++) {
+			if (Math.abs(found.getRed() - colours[i].getRed()) < 60
+					&& Math.abs(found.getGreen() - colours[i].getGreen()) < 60
+					&& Math.abs(found.getBlue() - colours[i].getBlue()) < 60) {
+				return names[i];
+			}
+		}
+		return found.getRed() + "," + found.getGreen() + "," + found.getBlue();
+	}
+
 	public static boolean isJpeg(byte[] bytes) {
 		return bytes.length > 3 && bytes[0] == (byte) 0xFF && bytes[1] == (byte) 0xD8 && bytes[2] == (byte) 0xFF;
 	}

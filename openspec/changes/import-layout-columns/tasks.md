@@ -4,11 +4,11 @@
 
 Backend scenarios only, one test per scenario, the scenario ID in the title. Constitution §2 "Red (pass 1)"; every new or changed test is proven able to fail.
 
-- [ ] 1.1 Stubs: the `continues` component of `PageAnalysis.Block` (null), the two-rectangle overloads of `PageCropper.crop` and `ImportCropService.cut` (not implemented), and the null continuation in `ImportDraftSaveTestBase`. Verify: `./gradlew compileTestJava` passes
-- [ ] 1.2 Tests of content-import/R20-S1 to S5 (new `PageAnalysisColumnsTest`). Verify: each fails at its THEN step, or is named as a guard that passes today (the orders R20 keeps)
-- [ ] 1.3 Tests of content-import/R21-S1 to S7, S10 to S13 (new `PageAnalysisContinuedTest`) and R21-S8, S9 (new `ImportCropStackTest`). Verify: each fails at its THEN step, guards named
-- [ ] 1.4 Tests of content-import/R12-S7 (`PageAnalysisCallBoundTest`) and R15-S16, S17, S18 (`ImportDraftSaveTest`). Verify: each fails at its THEN step
-- [ ] 1.5 Change the existing tests of R11-S3 and R11-S9 as in design.md "Existing tests that change". Verify: R11-S9 fails on the order; R11-S3 passes before and after, as does the unchanged R11-S4
+- [x] 1.1 Stubs: the `continues` component of `PageAnalysis.Block` (null), the two-rectangle overloads of `PageCropper.crop` and `ImportCropService.cut` (not implemented), and the null continuation in `ImportDraftSaveTestBase`. Verify: `./gradlew compileTestJava` passes
+- [x] 1.2 Tests of content-import/R20-S1 to S5 (new `PageAnalysisColumnsTest`). Verify: each fails at its THEN step, or is named as a guard that passes today (the orders R20 keeps)
+- [x] 1.3 Tests of content-import/R21-S1 to S7, S10 to S13 (new `PageAnalysisContinuedTest`) and R21-S8, S9 (new `ImportCropStackTest`). Verify: each fails at its THEN step, guards named
+- [x] 1.4 Tests of content-import/R12-S7 (`PageAnalysisCallBoundTest`) and R15-S16, S17, S18 (`ImportDraftSaveTest`). Verify: each fails at its THEN step
+- [x] 1.5 Change the existing tests of R11-S3 and R11-S9 as in design.md "Existing tests that change". Verify: R11-S9 fails on the order; R11-S3 passes before and after, as does the unchanged R11-S4
 
 ## 2. Test review
 

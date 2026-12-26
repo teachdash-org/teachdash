@@ -18,7 +18,11 @@ import java.util.concurrent.Future;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 
+import com.teachdash.imports.domain.CropRect;
+import com.teachdash.imports.domain.ImportCropService;
+import com.teachdash.imports.domain.extract.PageAnalysis;
 import com.teachdash.imports.support.CropFixtures;
 import com.teachdash.imports.support.ImportDraftSaveTestBase;
 import com.teachdash.support.TestClient;
@@ -27,6 +31,9 @@ import io.restassured.response.Response;
 
 /** content-import R15: a drafted page is saved as a new part of the lesson. */
 class ImportDraftSaveTest extends ImportDraftSaveTestBase {
+
+	@Autowired
+	private ImportCropService crops;
 
 	@Test
 	@DisplayName("[content-import/R15-S1] Pages become parts after the existing ones, with items in reading order")
@@ -266,6 +273,97 @@ class ImportDraftSaveTest extends ImportDraftSaveTestBase {
 		assertEquals(sessionBefore, sessions());
 		assertEquals("done",
 				a.client().get(draftPath(a.importId(), draft.id())).jsonPath().getString("status"));
+	}
+
+	/** Near both sides of each half of a stacked image of 200 by 200 pixels, and near the border of the halves. */
+	private static final int[][] HALVES = { { 12, 50 }, { 100, 88 }, { 188, 50 }, { 12, 150 }, { 100, 112 },
+			{ 188, 150 } };
+
+	private static String halves(String upper, String lower) {
+		return "200x200 " + String.join(" ", upper, upper, upper, lower, lower, lower);
+	}
+
+	@Test
+	@DisplayName("[content-import/R15-S16] A failed continued block is one image of both parts")
+	void aFailedContinuedBlockIsOneImageOfBothParts() {
+		// given a page of eight bands, three continued blocks that fail and a theory block under them
+		Desk a = deskWithPages("a@example.com", bandedPage(400, 100, 8));
+		willLayOut(
+				withContinues(block("theory", "0,0,0.5,0.125"), rectJson("0.5,0.375,0.5,0.125")),
+				withContinues(block("unknown", "0,0.125,0.5,0.125"), rectJson("0.5,0.5,0.5,0.125")),
+				withContinues(block("theory", "0,0.25,0.5,0.125"), rectJson("0.5,0.625,0.5,0.125")),
+				block("theory", "0,0.75,1,0.25"));
+		willAnswer(EMPTY_ANSWER);
+		willFail("LLM_TIMEOUT");
+		willExtract(BAKERY_THEORY, "page");
+
+		// when
+		String draft = draftAndRun(a, a.lesson(), 1);
+
+		// then
+		UUID part = partTitled(a.lesson(), "Page 1");
+		List<ItemRow> items = itemsOf(part);
+		assertEquals(List.of("image", "image", "image", "theory"), typesOf(part));
+		assertEquals(List.of(halves("RED", "BLACK"), halves("GREEN", "YELLOW"), halves("BLUE", "MAGENTA")),
+				items.subList(0, 3).stream().map(item -> storedPicture(item, HALVES)).toList());
+		assertEquals(visible("theory", BAKERY_THEORY), seen(part).get(3));
+		assertEquals(draftView("done", pageView(1, "done", part, 1, 3, 0,
+				items.subList(0, 3).stream().map(ItemRow::id).toList(), null)), read(a, draft));
+	}
+
+	@Test
+	@DisplayName("[content-import/R15-S17] A refused or unsent continued block keeps both parts")
+	void aRefusedOrUnsentContinuedBlockKeepsBothParts() {
+		// given an analysis with two continued blocks: a refused payload and one that was never sent
+		Desk a = deskWithPages("a@example.com", bandedPage(400, 100, 8));
+		willAnalyse(analysisOf(
+				new PageAnalysis.Block(0, new CropRect(0, 0, 0.5, 0.125), new CropRect(0.5, 0.375, 0.5, 0.125),
+						"theory", PageAnalysis.Status.EXTRACTED, Map.of("text", ""), "page", null),
+				new PageAnalysis.Block(1, new CropRect(0, 0.125, 0.5, 0.125), new CropRect(0.5, 0.5, 0.5, 0.125),
+						"theory", PageAnalysis.Status.FAILED, null, null, "CALL_LIMIT")));
+
+		// when
+		String draft = draftAndRun(a, a.lesson(), 1);
+
+		// then
+		UUID part = partTitled(a.lesson(), "Page 1");
+		List<ItemRow> items = itemsOf(part);
+		assertEquals(List.of("image", "image"), typesOf(part));
+		assertEquals(List.of(halves("RED", "BLACK"), halves("GREEN", "YELLOW")),
+				items.stream().map(item -> storedPicture(item, HALVES)).toList());
+		assertEquals(draftView("done", pageView(1, "done", part, 0, 2, 0,
+				items.stream().map(ItemRow::id).toList(), null)), read(a, draft));
+	}
+
+	@Test
+	@DisplayName("[content-import/R15-S18] A library with no room for a stacked image claims the page")
+	void aLibraryWithNoRoomForAStackedImageClaimsThePage() {
+		// given a white block continued by noise, and room for the crop of its rectangle but not for both parts
+		BufferedImage page = CropFixtures.solid(400, 800, Color.WHITE);
+		page.getRaster().setRect(200, 0, CropFixtures.noise(200, 100).getRaster());
+		Desk a = deskWithPages("a@example.com", CropFixtures.jpegOf(page));
+		int ofRect = crops.cut(a.teacher(), a.importId(), 1, new CropRect(0, 0, 0.5, 0.125)).length;
+		int ofContinuation = crops.cut(a.teacher(), a.importId(), 1, new CropRect(0.5, 0, 0.5, 0.125)).length;
+		long room = ofRect + 1000;
+		assertTrue(ofContinuation > room, "the continuation alone does not fit: " + ofContinuation + " " + room);
+		fillLibraryLeaving(a.teacher(), room);
+		willLayOut(
+				withContinues(block("theory", "0,0,0.5,0.125"), rectJson("0.5,0,0.5,0.125")),
+				block("theory", "0,0.5,1,0.25"));
+		willAnswer(EMPTY_ANSWER);
+		willExtract(BAKERY_THEORY, "page");
+
+		// when
+		String draft = draftAndRun(a, a.lesson(), 1);
+
+		// then
+		UUID part = partTitled(a.lesson(), "Page 1");
+		assertEquals(List.of("theory"), typesOf(part));
+		assertEquals(visible("theory", BAKERY_THEORY), seen(part).get(0));
+		assertEquals(List.of(), mediaRows(), "library files");
+		assertEquals(List.of(), mediaFiles(), "stored files");
+		assertEquals(draftView("done", pageView(1, "failed", part, 1, 0, 1, List.of(), "LIBRARY_FULL")),
+				read(a, draft));
 	}
 
 	private void openLesson(Desk desk, UUID student) {

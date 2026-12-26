@@ -143,7 +143,8 @@ public class PageSaver {
 	}
 
 	private static PageAnalysis.Block failed(int index, CropRect rect, String type, String code) {
-		return new PageAnalysis.Block(index, rect, type, PageAnalysis.Status.FAILED, null, null, code);
+		// STUB (content-import R21): the first null is the continuation
+		return new PageAnalysis.Block(index, rect, null, type, PageAnalysis.Status.FAILED, null, null, code);
 	}
 
 	private ItemPayloadValidator.Validated validated(String type, Map<String, Object> payload) {

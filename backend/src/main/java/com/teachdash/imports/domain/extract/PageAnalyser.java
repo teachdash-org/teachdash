@@ -192,7 +192,8 @@ public class PageAnalyser {
 		ItemExtractor extractor = extractors.find(found.type()).orElseThrow();
 		try {
 			ExtractionAnswer draft = regions.ask(target.teacherId(), target.course(), extractor, jpeg);
-			return new PageAnalysis.Block(index, found.rect(), found.type(), PageAnalysis.Status.EXTRACTED,
+			// STUB (content-import R21): the null is the continuation
+			return new PageAnalysis.Block(index, found.rect(), null, found.type(), PageAnalysis.Status.EXTRACTED,
 					draft.payload(), draft.answerSource(), null);
 		}
 		catch (ApiException e) {
@@ -205,8 +206,9 @@ public class PageAnalyser {
 	}
 
 	private static PageAnalysis.Block failed(int index, LayoutParser.Block found, String code) {
+		// STUB (content-import R21): the second null is the continuation
 		return new PageAnalysis.Block(
-				index, found.rect(), found.type(), PageAnalysis.Status.FAILED, null, null, code);
+				index, found.rect(), null, found.type(), PageAnalysis.Status.FAILED, null, null, code);
 	}
 
 	/** A refusal goes on as it is; of any other exception only the class name and trace do. */

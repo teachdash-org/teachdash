@@ -34,6 +34,7 @@ public final class RecordingImageReaders implements AutoCloseable {
 	private final AtomicInteger decodeCalls = new AtomicInteger();
 	private final List<ImageReaderSpi> registered = new ArrayList<>();
 	private final List<Decode> decodes = new CopyOnWriteArrayList<>();
+	private final List<String> events = new CopyOnWriteArrayList<>();
 	private final AtomicReference<IOException> nextDecodeFailure = new AtomicReference<>();
 
 	/**
@@ -83,6 +84,15 @@ public final class RecordingImageReaders implements AutoCloseable {
 	/** The decodes that returned, in order. */
 	public List<Decode> decodes() {
 		return List.copyOf(decodes);
+	}
+
+	/** The begin and the end of each decode, in the order they happened, as "begin x,y wxh" and "end x,y wxh". */
+	public List<String> events() {
+		return List.copyOf(events);
+	}
+
+	private static String text(Rectangle region) {
+		return region == null ? "all" : region.x + "," + region.y + " " + region.width + "x" + region.height;
 	}
 
 	/** The next decode, of any reader, throws this instead of reading. */
@@ -199,7 +209,9 @@ public final class RecordingImageReaders implements AutoCloseable {
 			Rectangle region = param == null ? null : param.getSourceRegion();
 			int subsamplingX = param == null ? 1 : param.getSourceXSubsampling();
 			int subsamplingY = param == null ? 1 : param.getSourceYSubsampling();
+			events.add("begin " + text(region));
 			BufferedImage image = delegate.read(imageIndex, param);
+			events.add("end " + text(region));
 			decodes.add(new Decode(region, subsamplingX, subsamplingY, image.getWidth(), image.getHeight()));
 			return image;
 		}

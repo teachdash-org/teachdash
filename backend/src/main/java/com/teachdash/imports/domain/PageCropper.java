@@ -93,6 +93,11 @@ public class PageCropper {
 		}
 	}
 
+	/** STUB (content-import R21): both rectangles of the page stacked into one JPEG, {@code first} on top. */
+	public byte[] crop(InputStreamSource page, CropRect first, CropRect second) {
+		throw new UnsupportedOperationException("STUB: stacked crop");
+	}
+
 	private BufferedImage scaled(InputStreamSource page, CropRect rect) {
 		try (InputStream in = page.getInputStream();
 				ImageInputStream stream = new MemoryCacheImageInputStream(in)) {

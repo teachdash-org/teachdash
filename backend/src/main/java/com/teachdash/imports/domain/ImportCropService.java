@@ -71,6 +71,11 @@ public class ImportCropService {
 		}
 	}
 
+	/** STUB (content-import R21): as {@link #cut(UUID, UUID, int, CropRect)}, both rectangles stacked. */
+	public byte[] cut(UUID teacherId, UUID importId, int n, CropRect first, CropRect second) {
+		throw new UnsupportedOperationException("STUB: stacked crop");
+	}
+
 	/**
 	 * The message of a failed close can hold the storage path. It is replaced by the class name in the stream itself,
 	 * because the cropper closes the stream too, and a second failure is logged as a suppressed exception.

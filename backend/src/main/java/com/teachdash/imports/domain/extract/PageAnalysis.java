@@ -24,6 +24,8 @@ public record PageAnalysis(
 	public record Block(
 			int index,
 			CropRect rect,
+			// STUB (content-import R21): the second rectangle of a continued block, always null in pass 1
+			CropRect continues,
 			String type,
 			Status status,
 			Map<String, Object> payload,

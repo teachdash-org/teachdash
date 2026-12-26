@@ -189,17 +189,17 @@ class PageAnalysisLayoutTest extends PageAnalysisTestBase {
 	void blocksAreOrderedByRowsThenLeftToRight() {
 		// given the four layouts
 		Desk a = desk("a@example.com");
-		String c = "0,0.1825,0.25,0.25";
-		String aa = "0.5,0,0.25,0.25";
-		String b = "0.25,0.07,0.25,0.25";
-		String e = "0.25,0.04,0.25,0.4";
-		String d = "0.5,0,0.25,0.2";
-		String f = "0,0.1,0.25,0.2";
-		String i = "0.5,0.05,0.25,0.1";
-		String j = "0.25,0,0.25,0.2";
-		String k = "0,0.15,0.25,0.1";
-		String n = "0,0.1,0.25,0.2";
-		String m = "0,0,0.25,0.2";
+		String c = "0,0.1825,0.125,0.25";
+		String aa = "0.25,0,0.125,0.25";
+		String b = "0.125,0.07,0.125,0.25";
+		String e = "0.125,0.04,0.125,0.4";
+		String d = "0.25,0,0.125,0.2";
+		String f = "0,0.1,0.125,0.2";
+		String i = "0.25,0.05,0.125,0.1";
+		String j = "0.125,0,0.125,0.2";
+		String k = "0,0.15,0.125,0.1";
+		String n = "0,0.1,0.125,0.2";
+		String m = "0,0,0.125,0.2";
 
 		// when
 		Map<String, List<String>> actual = new LinkedHashMap<>();
@@ -459,14 +459,17 @@ class PageAnalysisLayoutTest extends PageAnalysisTestBase {
 		// given 31 entries, row by row in 8 columns, the third with width 0
 		Desk a = desk("a@example.com");
 		List<String> entries = new ArrayList<>();
-		List<String> expected = new ArrayList<>();
+		List<String> left = new ArrayList<>();
+		List<String> right = new ArrayList<>();
 		for (int i = 0; i < 31; i++) {
 			String rect = (i % 8) / 8.0 + "," + (i / 8) / 4.0 + "," + (i == 2 ? "0" : "0.125") + ",0.25";
 			entries.add(theoryBlock(rect));
 			if (i != 2 && i < 30) {
-				expected.add(rectText(rect));
+				(i % 8 < 4 ? left : right).add(rectText(rect));
 			}
 		}
+		List<String> expected = new ArrayList<>(left);
+		expected.addAll(right);
 		willAnswer(layout(entries.toArray(String[]::new)));
 		for (int i = 0; i < 30; i++) {
 			willAnswer(theory("text"));
