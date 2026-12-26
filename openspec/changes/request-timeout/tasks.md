@@ -20,6 +20,7 @@ Frontend only: no "Failing tests" section and no test review. Each group lands i
 - [x] 2.7 The five older tests of D14 in `pages/LessonPage.test.tsx` and `pages/pages.test.tsx`: only the way they observe the answer changes, every other assertion stays. Check the older tests that read `bodyUsed` of a mock's response (`pages/StudentLivePage.test.tsx`, `pages/StartLiveDialog.test.tsx`): `apiRequest` now sets it before the caller has the data, so where it stood for "the page has read the answer" the test waits for the caller's own read.
 - [x] 2.8 The `backend` helpers of D15 in `pages/StudentLivePage.test.tsx`, `pages/translate.test.tsx` and `pages/LiveTeacherPage.test.tsx`; then the breaks of the same kind that the full build finds, helper only.
 - [x] 2.9 `pages/ItemDialogs.test.tsx` [web-content-structure/R14-S1]: the signal check and the wait of D16, found by the full build.
+- [ ] 2.10 Code gate fix round 1: the readers of a failed 2xx body in `api/client.ts` (design "A successful body is read inside `apiRequest`") with R51-S2 and R51-S5 made to fail on an errored stream; "not repeated" counted again 60 s after the alert in `pages/ForgotPasswordPage.test.tsx` and `pages/VerifyEmailPage.test.tsx`.
 
 ## 3. After the last slice
 

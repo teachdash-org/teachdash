@@ -26,7 +26,7 @@ See proposal.md, "Why". Paths are under `frontend/src`.
 - An own `AbortController` whose signal goes to `fetch`. The caller's `signal` is forwarded by listener: `if (signal?.aborted) forward(); else signal?.addEventListener('abort', forward, { once: true })`, with `forward = () => controller.abort(signal.reason)`. `AbortSignal.any` is too new for older phones.
 - The timer sets an own boolean `timedOut` and aborts with `new DOMException('', 'TimeoutError')`. The boolean, not `error.name`, decides: an older WebKit may reject with `AbortError` instead of the reason (not verified), and a caller's own `TimeoutError` must keep today's generic text.
 - Order in a catch: `isDeliberateCancel(options.signal)` rethrows (always the caller's signal, never the internal one); else `timedOut` gives `ApiError({ message: errors.timeout, cause })`; else as today.
-- `ApiError` gets a boolean `isTimeout`, default false, set only on the errors of this limit (the three paths: no headers, cut problem body, errored 2xx body).
+- `ApiError` gets a boolean `isTimeout`, default false, set only on the errors of this limit (the three paths: no headers, cut problem body, failed read of a 2xx body).
 - A non-ok answer: after `toApiError`, `timedOut` is checked before anything uses the error, so a cut problem body gives the no-status error and `callSessionHandlers` is not reached.
 - One `finally` clears the timer and removes the listener, before the session handlers run.
 
@@ -34,7 +34,7 @@ See proposal.md, "Why". Paths are under `frontend/src`.
 
 - A status of 204 or 205, or an answer without a body: the response is returned as it is. The status decides, not `response.body` alone: a 204 has a non-null `body` in Chromium and WebKit (null in node), and `new Response(bytes, {status: 204})` throws.
 - Otherwise `arrayBuffer()`, then `new Response(bytes, { status, statusText, headers })`.
-- When the read fails, the returned `Response` has an already errored stream as its body, so a reading caller's `json()` or `text()` rejects with that error object: `ApiError(errors.timeout)` for the limit, the raw error otherwise (a caller's cancel included). A caller that does not read succeeds.
+- When the read fails, the returned `Response` has the same status, status text and headers and no body, and its own `json`, `text`, `arrayBuffer` and `blob` reject with the error, so a reading caller gets that error object: `ApiError(errors.timeout)` for the limit, the raw error otherwise (a caller's cancel included). A caller that does not read succeeds. An already errored stream as the body does not do: Chromium rejects its readers with `TypeError: Failed to fetch`, whatever the stream holds; WebKit and node keep the error (probed at the code gate review). No timer is involved, so the reason against wrapped readers (below) does not apply.
 - `response.url` and `type` are lost; no caller uses them.
 - `discardBody` callers of a success now wait for the body.
 - A cut 2xx body of the email confirmation still signs in, with no teacher's name (`web-auth` R12-S7).
@@ -142,6 +142,7 @@ no screenshots: the change adds one error string to existing banners, with no ma
 - Vitest runs under `vmForks` with jsdom, and building a `Response` from an `ArrayBuffer` was checked only in plain node: R51-S6 reads the body of the rebuilt response there.
 - Existing assertions that a forwarded signal breaks (`expect(init.signal).toBe(signal)` and the `signal` in `lastCall()` of `api/deleteImpact.test.ts`) become: aborting the caller's signal while the request is in flight aborts the signal given to `fetch`, with the same reason. In flight, because the listener is removed once the request ends.
 - A spy on `json`, `text` or `cancel` of the mock's own `Response` sees nothing, because the caller gets a new one: a dropped or hanging body is a real stream, and a read is seen on `Response.prototype` (D14).
+- Node hands on the error of an errored stream and Chromium does not, so the tests of R51-S2 and R51-S5 let `Response.prototype.json` reject with a `TypeError` for a body whose stream errored, as Chromium does.
 - The titles of `web-auth` R9-S10 and R12-S4 stay as they are, because `openspec validate --strict` refuses a renamed scenario in a MODIFIED block. "Loading has no time limit" now means: none of the page's own; the request limit of web-client R51 ends it.
 
 ## Risks / Trade-offs
