@@ -23,9 +23,9 @@ case is noted with its reason for "Proofs" (B4). Decision ids are in `design.md`
 - [x] 1.7 C6: `scripts/flow/spec-dropped`; `spec-writer` and both spec critic roles. No
       permission file is edited (C9); the role says what to report when the call is refused.
       Proof: `spec-dropped:`; `scripts/setup-agents --check`.
-- [ ] 1.8 C7 in `ci.yml`. Proof: `openspec pin:`; the `coverage` job is green on the PR.
-      (Local: the test passes and the same `validate --specs` command gives 84 passed; the CI job is
-      still to be read.)
+- [x] 1.8 C7 in `ci.yml`. Proof: `openspec pin:`; the `coverage` job is green on the PR.
+      (Local: the test passes and the same `validate --specs` command gives 84 passed; the CI job
+      is green on 029a99f9d.)
 
 ## 2. The whitespace-only path goes (section 8)
 

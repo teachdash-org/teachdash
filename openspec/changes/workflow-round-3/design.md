@@ -102,7 +102,8 @@ with `LLM_API_KEY` in this clone, and none is needed.
   else (production code, a build file, properties) needs a round as today. The exception applies in the link loop, in "the later commits have no review" at the
   tests gate, in the re-approval's report range (the newest link that changes a test file, or the
   newest request's own range) and in
-  its file rule. A git read that fails skips nothing: the gate refuses. The engineer reads a stub
+  its file rule. A `git diff` that fails skips nothing: the gate refuses. A failing
+  `git merge-base --is-ancestor` still reads as "not an ancestor", as before this change. The engineer reads a stub
   or migration of a skipped link first at the code gate, as the issue says; `constitution.md` §2
   ("Red (pass 1)") names this exception. A hand-edited merge still fails; one link with a test change and its report is
   needed. Skipped links are named, "read at the code gate". "Gates" in `workflow.md` ("Each link
