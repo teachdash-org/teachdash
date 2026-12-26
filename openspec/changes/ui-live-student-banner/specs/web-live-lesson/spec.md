@@ -169,7 +169,7 @@ While a live session runs, every signed-in page of a student except `/student/li
 - **GIVEN** the bar is shown on a lesson page, and in a second run on a homework page with its homework bar, with focus in a field and another field under a bar
 - **WHEN** focus moves to that field by Tab, or by the on-screen keyboard's next-field control
 - **THEN** the field is scrolled clear of the bars, by no more than is needed, and keeps focus
-- **AND** focus given by a press that is still under way scrolls nothing, a control in a sticky or fixed box is not scrolled, and on a lesson page with no bar the frame scrolls nothing
+- **AND** focus given by a press that is still under way scrolls nothing, also when the press began before the bar appeared, a control in a sticky or fixed box is not scrolled, and on a lesson page with no bar the frame scrolls nothing
 
 #### Scenario: web-live-lesson/R4-S30 A page shorter than the window
 - **GIVEN** Home with one course, shorter than the window by more than the bar's height, below 64rem and in a second run at 64rem and wider

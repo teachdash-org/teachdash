@@ -22,7 +22,7 @@ Paths are under `frontend/src/` unless they start with `frontend/`. Each test ti
 - [ ] 3.1 The one scroll of a covered focused element, "covered" as design D6 (O12, O5). Verify with `[web-live-lesson/R4-S22]` (stubbed rects and `scrollIntoView`), every run of it.
 - [ ] 3.2 The early tap (O2). Verify with `[web-live-lesson/R4-S23]`.
 - [ ] 3.3 Layout declarations of the bar: fixed position and offsets, wrapping, full-width "Join" below 64rem; from 64rem one row with the start edge, text width and gap of design D4. Verify with `[web-live-lesson/R4-S19]`, `[web-live-lesson/R4-S27]` and `[web-live-lesson/R4-S30]` (CSS text and DOM place; see design "How layout scenarios are proven").
-- [ ] 3.4 `useKeepFieldClear` on the frame's column while the bar is shown (design D6, O11), for the lesson and homework pages. Verify with `[web-live-lesson/R4-S29]` (stubbed `scrollIntoView`; none without the bar).
+- [ ] 3.4 `useKeepFieldClear` on the frame's column (design D6, O11): only `onFocus` depends on the shown bar, presses are recorded all the time, for the lesson and homework pages. Verify with `[web-live-lesson/R4-S29]` (stubbed `scrollIntoView`; none without the bar, none for a press that began before the bar appeared).
 
 ## 4. E2e
 
