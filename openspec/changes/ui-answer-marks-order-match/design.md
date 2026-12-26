@@ -33,7 +33,7 @@ Numbers are those of proposal.md "Clarifications".
 - Each entry sets `marksInView: true` and types its `View` with `MarkedViewProps`. Keep `AnswerResult`.
 - **Matching.** `unitMarks(checked, answer, left.length)` with the raw `answer` prop, so the helper agrees with `sameAnswer`. `own = messages[at].length > 0 ? undefined : units[at]`. `Item` takes the mark and the right answer (`accepted[0]` of a wrong unit, when present): `MarkIcon` inside the button after the label, `MarkDescription below` as a sibling in the `li`, the button's `aria-describedby` naming it. A wrong item's `li` gets the spacing of a marked one.
 - **Reorder.** `unitMarks(checked, answer, entries.length)`, and no mark unless `checked.answer[at]` is a non-empty list of texts (`isOrder`; decision D: on mount the raw value may still be the stored `null`). No mark with a message on the entry. The box gets the status class, `MarkIcon` as a last child (the `ol` and its buttons do not remount) and `aria-describedby` on the `role="group"`; `MarkDescription below` stands where `UnitMessages` stands (never both). The right order is `orderOf(accepted, mode, lang)`: words by a space, letters by none, sentences each on a line and `Translatable`; an empty list gives no right answer.
-- **Sort.** A helper beside `placedWords` in `items/sort/answer.ts`: from `placedWords(checked.answer, titles.length)`, `isMarkList` and `isAcceptedList` over its length, a map `word -> {mark, column, right title}`; a word placed twice in the checked answer is removed from the map. A placed word shows its mark when its column in `live` equals the checked column and `columnCodes(column)` is empty. A blank or missing right title gives no right-answer text (Q-B, open). Bank words are never marked. A wrong word's `li` is a column: button, then the description.
+- **Sort.** A helper beside `placedWords` in `items/sort/answer.ts`: from `placedWords(checked.answer, titles.length)`, `isMarkList` and `isAcceptedList` over its length, a map `word -> {mark, column, right title}`; a word placed twice in the checked answer is removed from the map. A placed word shows its mark when its column in `live` equals the checked column and `columnCodes(column)` is empty. A blank or missing right title gives no right-answer text (Q-B). Bank words are never marked. A wrong word's `li` is a column: button, then the description, with `align-items: flex-start`, so the button stays content-sized and is not stretched to the line. The word list of a column also takes `align-items: flex-start` (always, so nothing moves at a check; the bank keeps its stretch): a neighbour of a wrong word keeps its own height.
 - No helper may throw: a `View` throw drops the whole item.
 - The marked rule of each CSS module must win over its hover rule (`.item:not(…):not(…):not(:disabled):hover`, the same for `.word`): exclude marked buttons from the hover selector or give the marked selector at least the same specificity. A matching item that is pressed and marked (a stored `null` only) keeps the accent fill and takes the status border, as the error look does.
 
@@ -50,7 +50,7 @@ No change is needed to `AnswerFrame`, `LessonItemView`, `StudentLessonParts` or 
 | The live page after an edit | a re-read of the answers brings `itemChanged` |
 | Lists or marks that do not line up | `unitMarks` or the word map returns nothing |
 | Stored values the View cannot show | the fitted value differs from the checked one, so that unit has no mark; reorder also needs a list of texts; sort is matched by word |
-| The teacher edited after the page read and before the send | **no guard**: the server marks against the new item, `itemChanged` is false, and the lesson and live pages keep the old content (the frame re-reads answers only). The server refuses a send whose values do not fit the new item (another pair or column count, an unknown text, other units in an entry), not one whose pairs or columns were only put in another order. Today's rows and the six types of part 1 behave the same. Open question Q-A in proposal.md |
+| The teacher edited after the page read and before the send | **no guard**: the server marks against the new item, `itemChanged` is false, and the lesson and live pages keep the old content (the frame re-reads answers only). The server refuses a send whose values do not fit the new item (another pair or column count, an unknown text, other units in an entry), not one whose pairs or columns were only put in another order. Today's rows and the six types of part 1 behave the same. Accepted (Q-A in proposal.md "Clarifications"); the follow-up is a comment on issue #1051 |
 
 ### Existing tests that change
 
@@ -89,6 +89,7 @@ E2e (`frontend/e2e`; written, run only on `main`):
 | `itemSortAnswer.spec.ts:887` (900, 917) | R6-S7 | four marked words before the edit; after it no list and no mark |
 | `itemSortAnswer.spec.ts:1000` (1061) | R5-S10 | wait for a marked word before the stubbed 400; the words of the named column have no mark |
 | `itemSortAnswer.spec.ts:1079` | R6-S8 360, 320 | marks and right lines fit inside columns; teacher run: the row checks |
+| `answerResultLayout.spec.ts:230-233` | web-student-content/R4-S19 (right answers: no send row) | `form ol[aria-label]` count 1 becomes 0, and in `page.locator('form').nth(2)` (matching) `button[aria-describedby]` has count 3, each `toHaveAccessibleDescription(en.studentLesson.result.correct)`: the wait that the marked View is drawn, before `settle`. The count of 3 result lines, of 0 submit buttons and the `--space-block` loop stay; the comment at `:230` names matching with the types that draw no list |
 | `answerResultLayout.spec.ts:337` | web-student-content/R5-S9 | lesson page `[8]` becomes `[]` (no list), with the matching items shown marked; results page `[4, 4, 8]` unchanged |
 | `answerResultLayout.spec.ts:466` | web-student-content/R6-S2 | the matching block `['DIV','OL','DIV']` becomes `['DIV','DIV']` with marked left items |
 | `itemLabelPicturesAnswer.spec.ts:1148` | web-item-label-pictures/R7-S4 | adds: on the teacher's results page the rows of the gap-fill item have no `container-type`; the existing checks stay |
@@ -114,7 +115,7 @@ Vitest (`frontend/src`):
 | `items/sort/Result.test.tsx:268` | R6-S4 | the moved-word steps by word |
 | `items/sort/Result.test.tsx:332` (347-372) | R6-S6 | marks by the answer's order; second item and empty runs none |
 | `items/sort/Result.test.tsx:389` (426-456) | R6-S7 | no mark; after the new send four marks |
-| `items/translateMarks.test.tsx:335` | web-translate/R1-S8 | the three types' cases stay as checks of the teacher component; the same strings are asserted on the `View` with `checked` under R1-S27 |
+| `items/translateMarks.test.tsx:335` | web-translate/R1-S8 | picture-labels cases stay under R1-S8. The matching, sort and reorder cases check the teacher's component: same strings, retitled to the teacher rows' scenarios (web-item-matching/R6-S8, web-item-sort/R6-S9, web-item-reorder/R6-S8). New cases on the `View` with `checked` under R1-S27 (and its R1-S9 clause) expect marked texts: the right answers that S27 offers, plus the hint and column titles of R1-S7; no string inside a button (`cat`, a sent match, `pear`) is offered |
 | `items/registry.test.tsx:72` | web-content-items/R7-S8 | adds the `checked` and `marksInView` type assertions |
 | `ui/ResultRows.test.tsx` (R7-S4, second test) | containment expression | `/container-type\|container-name\|container:\|@container\|@media/` |
 
@@ -124,14 +125,23 @@ Checked, no change:
 |---|---|
 | `items/{matching,reorder,sort}/AnswerResult.test.tsx`, `ui/AnswerResultItem.test.tsx` | the teacher's component stays; they carry the row checks (texts, hidden word, literal text, malformed data) |
 | `items/reorder/Result.test.tsx:444` (R6-S8), `pages/StudentResultsPage*.test.tsx`, `pages/TeacherHomeworkReviewPage.test.tsx`, `e2e/studentResults*.spec.ts`, `e2e/homeworkReview.spec.ts` | teacher pages |
-| `items/{matching,reorder,sort}` `Marks`, `Answer`, `ControlledView`, `StudentPage`, `entry`, `registered`, `Preview`, `LessonPreview` tests | no stored result, or no assertion on rows or on unmarked items after a result; `matching/Marks.test.tsx` R5-S5 asserts only that items are enabled |
+| `items/{matching,reorder,sort}` `Marks`, `Answer`, `ControlledView`, `StudentPage`, `entry`, `registered`, `Preview`, `LessonPreview` tests | no stored result, or no assertion on rows or on unmarked items after a result; `matching/Marks.test.tsx` R5-S5 asserts, after a stored result, only that items are enabled and that a pressed one reads pressed |
 | `pages/StudentLessonPage.test.tsx` R6-S2 (`:4607`) | its rows run uses a stub type `Rows`, which still shows rows; it must stay. `R7-S3` and the other tests use gap fill or stubs |
 | `pages/StudentLivePage.test.tsx`, `pages/StudentHomeworkDoPage.test.tsx`, `ui/AnswerFrame.test.tsx`, `ruPages.test.tsx`, `ui/TranslateProvider.test.tsx` | no result of these three types (matching appears only unchecked) |
 | `e2e/studentLesson.spec.ts:1990`, `:2831` (`form ol`) | gap-fill items |
 | `e2e/russianFit.spec.ts`, `translate.spec.ts`, `liveLesson.spec.ts`, `studentHomework*.spec.ts`, `answerButton.spec.ts`, `practice.spec.ts` | no checked matching, reorder or sort result |
 | `e2e/itemMatching.spec.ts`, `itemReorder.spec.ts`, `itemSort.spec.ts`, `items*.spec.ts`, `lessonPreview.spec.ts` | view, editor and preview; no result read |
-| `e2e/answerResultLayout.spec.ts` R4-S19 | spacing around the View and the result block, no list |
 | `li > button`, `li button`, `p > span` locators of the three answer specs | each button stays a direct child of its `li`; the hidden word is not a child of a `p` |
+
+### New e2e tests for the dimming
+
+jsdom applies no CSS module opacity, so the dimming clauses are proven in the browser, against a stored wrong answer with the `PUT` held after "Check". "Not dimmed" means computed `opacity` `1` on the element and on every ancestor up to the form.
+
+| Test (title) | File | Asserts |
+|---|---|---|
+| `[web-item-matching/R6-S11] A held send dims the marked buttons and not the right answers` | `itemMatchingAnswer.spec.ts` | each marked left button has `opacity` `--opacity-disabled`; each "Right answer" line is not dimmed |
+| `[web-item-reorder/R6-S12] A held send dims the units and not the marked box or the right order` | `itemReorderAnswer.spec.ts` | each unit button has `--opacity-disabled`; the marked box, its icon and the right order are not dimmed |
+| `[web-item-sort/R6-S12] A held send dims the marked words and not the right column lines` | `itemSortAnswer.spec.ts` | each marked word button has `--opacity-disabled`; each "Right answer" line is not dimmed |
 
 ### Open pull requests
 
@@ -149,7 +159,7 @@ No new column or container. The rows block under the result line is gone.
 
 - Matching: `[number] text … icon` in the left button; "Right answer: x" under it, inset as a unit message. Two lists from 28rem of the View, stacked below.
 - Reorder: the box holds the line and, at its top end, the icon; the right order under the box and hint.
-- Sort: the icon after the word inside its button; "Right answer: title" under the button, inside the column.
+- Sort: the icon after the word inside its button; "Right answer: title" under the button, inside the column. Words on one line are top-aligned, and no button grows to a neighbour's height or a line's width.
 - At 360 and 320 px the same order; long words, titles and Russian lines wrap; no horizontal scroll.
 
 ### States per screen
@@ -199,6 +209,7 @@ Hierarchy on every screen: the student's own answer first; status (border, fill,
 **Sort**
 - Marked placed word: strong status border, subtle fill, icon after the text inside the button.
 - Wrong: "Right answer: title" under its button, wraps within the column; a long title must not widen the column.
+- Start alignment in a column's word list and in a wrong word's item: a correct word beside a wrong one keeps its height, the wrong button keeps its content width.
 - Correct words add only the icon. Bank, column boxes, counts, "Put here" unchanged.
 - 360 px: columns stacked; a word with its line stays inside the column.
 
@@ -261,11 +272,14 @@ valid for this change only; on a conflict `design-code.md` wins
 | 5 | crop: sort word with a long title | wrapping inside the column |
 | 6 | crop: locked matching item with marks | dimmed marks |
 | 7 | crop: one item after a change | the mark gone, previous-answer line |
-| 8-10 | "before" crops of the three result blocks (from `main`) | the look changes: rows to marks |
+| 8 | crop: reorder letters, marked box, keyboard focus on a unit in it | icon beside letter tiles; focus ring inside a marked box |
+| 9 | crop: sort, one column named by a stubbed 400, the other marked | a unit error beside marks |
+| 10 | crop: locked reorder exercise with a wrong mark | dimmed units; box border, icon and right order not dimmed |
+| 11-13 | "before" crops of the three result blocks (from `main`) | the look changes: rows to marks |
 
 ## Risks / Trade-offs
 
-- [Older content under newer marks on the lesson and live pages] → Q-A; a reload corrects it.
+- [Older content under newer marks on the lesson and live pages] → accepted (Q-A), follow-up on #1051; a reload corrects it.
 - [Reorder does not say which unit is wrong] → the right order stands under the box (3).
 - [Sent values inside buttons offer no Translate any more] → the right answers do (9).
 - [A locked item dims marked buttons] → the right-answer lines are not dimmed (7).

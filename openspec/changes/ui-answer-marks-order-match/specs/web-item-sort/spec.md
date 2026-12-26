@@ -97,10 +97,11 @@ After a send and after a reload the sort item SHALL show its stored words in the
 - **AND** after "Try again" succeeds the marks and right answers of the new read are shown
 
 #### Scenario: web-item-sort/R6-S14 The marked word holds under a hover and a focus
-- **GIVEN** (Playwright) a sort item answered wrong, at 1280 CSS px
+- **GIVEN** (Playwright) a sort item answered wrong, at 1280 CSS px, with a correct and a wrong word on one line of a column and the wrong word's "Right answer: …" line wider than its button
 - **WHEN** the result is shown, and the pointer and then the keyboard focus go to a marked word
 - **THEN** each placed word has the border colour and fill of its mark, and under a hover keeps its status border; the bank words look as before
 - **AND** the first word of a column stands where it stood before the check, and the focus ring of the focused word is shown whole
+- **AND** the correct word beside the wrong one keeps the height it had before the check, and the wrong word's button is sized by its own content, narrower than its "Right answer: …" line
 
 #### Scenario: web-item-sort/R6-S15 The previews and the teacher's results page mark no word
 - **GIVEN** a sort item with a stored answer, shown in the lesson preview, the editor preview and the teacher's results page (component tests)

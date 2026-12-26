@@ -6,7 +6,7 @@ Part 1 of issue #944 marks right and wrong on the answer itself for six item typ
 
 ## Clarifications
 
-The engineer was not asked: the run is unattended. Decisions 1 to 11, A to D and Q1 were **decided by the main agent on the engineer's delegation**. O1 to O6 were **decided by the orchestrator in an unattended run**.
+The engineer was not asked: the run is unattended. Decisions 1 to 11, A to D and Q1 were **decided by the main agent on the engineer's delegation**. O1 to O6, Q-A and Q-B were **decided by the orchestrator in an unattended run**.
 
 | # | Decision | By |
 |---|---|---|
@@ -35,13 +35,8 @@ The engineer was not asked: the run is unattended. Decisions 1 to 11, A to D and
 | O4 | No `checked` with `itemChanged`, a partial result or a removed answer; misaligned or malformed data marks nothing and never throws | orchestrator |
 | O5 | The frame's live region says the item result once; the marks add none | orchestrator |
 | O6 | Teacher pages keep the rows, their keys and unit tests. The student lesson, live and homework pages have no rows for the three types; picture labels keeps its rows | orchestrator |
-
-### Open questions
-
-The artifacts are written with the recommended option. Both are open until the main agent answers.
-
-- **Q-A. The lesson and live pages can hold older content than the marks.** After a send these pages read only the answers again. When the teacher edits the item between the page read and the send, and the send is still accepted (for example matching pairs or sort columns put in another order), the marks of the new content stand on the old content: a wrong judgement on a unit. The rows of today show the same mismatch, and so do the six types of part 1; a page reload corrects it. Options: (a) accept and file a follow-up issue (**recommended**: not introduced here); (b) read the lesson again with the answers after a send (changes the page hooks and the frame's contract); (c) the backend refuses a send with an old item version (backend and API change, its own issue).
-- **Q-B. A wrong sort word whose right column has a blank title.** The backend refuses a blank title, so only stubbed or corrupt data has one. Options: (a) the mark with no right-answer line, as part 1 does for an empty accepted list (**recommended**); (b) name it "Column n" when exactly one column is blank; (c) keep the row's empty "Right answer: ".
+| Q-A | The lesson and live pages can hold older content than the marks (a teacher's reorder of pairs or columns between the page read and an accepted send). (a): accepted, not introduced here, a reload corrects it. The follow-up is filed as [a comment on issue #1051](https://github.com/teachdash-org/teachdash/issues/1051#issuecomment-8090301386). **Engineer must look** | orchestrator |
+| Q-B | A wrong sort word whose right column has a blank title (stubbed or corrupt data only). (a): the mark with no right-answer line, as part 1 does for an empty accepted list. Routine | orchestrator |
 
 ## Research
 

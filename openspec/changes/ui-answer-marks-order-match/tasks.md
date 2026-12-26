@@ -5,34 +5,34 @@ Frontend-only change: no "Failing tests" section and no test review task. Each g
 ## 1. Matching (design.md "Implementation notes", Matching)
 
 - [ ] 1.1 `items/matching/entry.tsx` and its CSS: `marksInView`, the mark and right answer on left items, hover and error precedence; verify with `scripts/frontend-files check` and `format`.
-- [ ] 1.2 Vitest for web-item-matching/R6-S1 to S7, S9 to S12 and S14: `items/matching/Result.test.tsx` as in the design.md table plus the new cases; `AnswerResult.test.tsx` stays green.
-- [ ] 1.3 E2e `itemMatchingAnswer.spec.ts`: every matching row of the design.md table, and R6-S13; verify with `scripts/frontend-files check`.
+- [ ] 1.2 Vitest for web-item-matching/R6-S1 to S6, S9 to S12 and S14: `items/matching/Result.test.tsx` as in the design.md table plus the new cases; `AnswerResult.test.tsx` stays green.
+- [ ] 1.3 E2e `itemMatchingAnswer.spec.ts`: every matching row of the design.md table, R6-S13 and the R6-S11 dimming test of design.md "New e2e tests for the dimming"; verify with `scripts/frontend-files check`.
 
 ## 2. Reorder (design.md "Implementation notes", Reorder)
 
 - [ ] 2.1 `items/reorder/entry.tsx` and its CSS: `marksInView`, the box mark, description and right order; no mark for a `null` entry or an entry with a message; verify with `scripts/frontend-files check` and `format`.
 - [ ] 2.2 Vitest for web-item-reorder/R6-S1 to S7, S10 to S13 and S15: `items/reorder/Result.test.tsx` as in the table plus the new cases.
-- [ ] 2.3 E2e `itemReorderAnswer.spec.ts`: every reorder row of the table, R6-S9 and R6-S14; verify with `scripts/frontend-files check`.
+- [ ] 2.3 E2e `itemReorderAnswer.spec.ts`: every reorder row of the table, R6-S9, R6-S14 and the R6-S12 dimming test of design.md "New e2e tests for the dimming"; verify with `scripts/frontend-files check`.
 
 ## 3. Sort (design.md "Implementation notes", Sort)
 
 - [ ] 3.1 The word-mark helper in `items/sort/answer.ts` with unit tests: a moved word, a repeated word, misaligned and malformed lists, a blank right title; it never throws.
-- [ ] 3.2 `items/sort/entry.tsx` and its CSS: `marksInView`, the word marks and right lines, hidden under a column error; verify with `scripts/frontend-files check` and `format`.
+- [ ] 3.2 `items/sort/entry.tsx` and its CSS: `marksInView`, the word marks and right lines, hidden under a column error, the start alignment of a column's words; verify with `scripts/frontend-files check` and `format`.
 - [ ] 3.3 Vitest for web-item-sort/R6-S1 to S7, S10 to S13 and S15: `items/sort/Result.test.tsx` as in the table plus the new cases.
-- [ ] 3.4 E2e `itemSortAnswer.spec.ts`: every sort row of the table, R6-S8 and R6-S14; verify with `scripts/frontend-files check`.
+- [ ] 3.4 E2e `itemSortAnswer.spec.ts`: every sort row of the table, R6-S8, R6-S14 (with the neighbour height and button width) and the R6-S12 dimming test of design.md "New e2e tests for the dimming"; verify with `scripts/frontend-files check`.
 
 ## 4. Cross-type tests
 
-- [ ] 4.1 `items/translateMarks.test.tsx`: cases for web-translate/R1-S27 (and its R1-S9 clause) on the three Views with `checked`; web-translate/R1-S8 cases kept.
+- [ ] 4.1 `items/translateMarks.test.tsx`: cases for web-translate/R1-S27 (and its R1-S9 clause) on the three Views with `checked`, expecting the right answers of S27 plus the hint and column titles of R1-S7; web-translate/R1-S8 keeps its picture-labels cases; the matching, sort and reorder teacher-component cases are retitled as in design.md.
 - [ ] 4.2 `items/registry.test.tsx`: web-content-items/R7-S8 with the `checked` and `marksInView` type assertions; verify with `scripts/frontend-files check`, as the proof is the type check.
 - [ ] 4.3 `ui/ResultRows.test.tsx`: the containment expression `/container-type|container-name|container:|@container|@media/`; prove it fails with `container: rows / inline-size` added to `ResultRows.module.css`, then restore.
-- [ ] 4.4 E2e `answerResultLayout.spec.ts` (web-student-content/R5-S9, R6-S2) and `itemLabelPicturesAnswer.spec.ts` (web-item-label-pictures/R7-S4) as in the table; verify with `scripts/frontend-files check`.
+- [ ] 4.4 E2e `answerResultLayout.spec.ts` (web-student-content/R4-S19, R5-S9, R6-S2) and `itemLabelPicturesAnswer.spec.ts` (web-item-label-pictures/R7-S4) as in the table; verify with `scripts/frontend-files check`.
 - [ ] 4.5 Search `frontend/e2e` and `frontend/src` once more for tests that read rows of the three types on a student page (`items.{matching,reorder,sort}.result`, `rowsOf`, `form ol`); verify each hit is in the design.md table and handled.
 
 ## 5. After the last slice
 
 - [ ] 5.1 One `scripts/full-build`, green, scenario coverage included.
-- [ ] 5.2 Final shots of design.md "Shot list" (`.agents/zshots.md`), "before" crops from `main`; verify the files exist and no temporary spec is committed.
+- [ ] 5.2 Final shots of design.md "Shot list" (1 to 10) (`.agents/zshots.md`), "before" crops from `main`; verify the files exist and no temporary spec is committed.
 - [ ] 5.3 PR block "Live check" from design.md "Live-check items" (`scripts/flow/pr-block live-check <file>`); verify the PR description holds it.
 - [ ] 5.4 PR block "Decisions to check" (`scripts/flow/pr-block decisions <file>`): the **Engineer must look** items of proposal.md "Clarifications" and the answers to Q-A and Q-B; verify the description holds it.
 - [ ] 5.5 The PR description has `Closes #944`; verify with `gh pr view`.
