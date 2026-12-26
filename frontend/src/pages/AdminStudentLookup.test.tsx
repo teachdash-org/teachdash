@@ -712,7 +712,12 @@ test('[web-admin-teachers/R9-S13] The lookup leaves the list alone', async () =>
     expect(pagers).toHaveLength(2)
     expect(pagers[0].textContent).toContain('2')
     expect(rowError.isConnected).toBe(true)
-    const order = [section(), link, rowError, search, pagers[0]]
+    // the alert stands after its teacher's row
+    expect(rowError.closest('tr')).toBe(
+      within(screen.getByRole('table')).getByText(anna.name).closest('tr')!
+        .nextElementSibling,
+    )
+    const order = [section(), link, search, pagers[0]]
     order.slice(1).forEach((element, index) => {
       expect(
         order[index].compareDocumentPosition(element) &
@@ -1037,6 +1042,10 @@ test('[web-admin-teachers/R11-S2] A link answer shows the issued-link box', asyn
       above.push(await screen.findByRole('alert'))
       await waitFor(() =>
         expect(screen.getByRole('table').closest('[aria-busy]')).toBeNull(),
+      )
+      expect(above[0].closest('tr')).toBe(
+        within(screen.getByRole('table')).getByText(anna.name).closest('tr')!
+          .nextElementSibling,
       )
     }
     if (run === 'no link') {

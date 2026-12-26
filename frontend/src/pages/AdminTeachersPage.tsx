@@ -47,7 +47,9 @@ import { MailedLinkNotice, type SendAgainResult } from '../ui/MailedLinkNotice'
 import { Page, PageContent } from '../ui/Page'
 import { PageHeader } from '../ui/PageHeader'
 import { Pager } from '../ui/Pager'
+import { RowMessage } from '../ui/RowMessage'
 import { SearchField } from '../ui/SearchField'
+import { Stack } from '../ui/Stack'
 import { TimeZoneCell } from '../ui/TimeZoneCell'
 import { TimeZoneSelect } from '../ui/TimeZoneSelect'
 import { StatusBadge } from '../ui/StatusBadge'
@@ -138,6 +140,56 @@ function NoticeSlot({
 type RowAction =
   'invite' | 'reset' | 'reactivate' | 'deactivate' | 'resend' | 'correct'
 
+// A failure or a next-step text of a row action. An instruction outlives the view; `seq` orders
+// the messages; `rowOnly` marks one that no longer shows above the list while its row is hidden.
+type Message = {
+  text: string
+  instruction?: boolean
+  seq: number
+  rowOnly?: boolean
+}
+
+// `rows` stand in their teacher's follow row; `noRow` has no row and stands above the list.
+type Messages = { rows: Record<string, Message>; noRow?: Message }
+
+const NO_MESSAGES: Messages = { rows: {} }
+
+// The row whose message stands above the list: the latest of those whose row is not shown.
+function aboveTheList(
+  rows: Messages['rows'],
+  shownIds: ReadonlySet<string>,
+): string | undefined {
+  return Object.keys(rows)
+    .filter((id) => !shownIds.has(id) && !rows[id].rowOnly)
+    .sort((a, b) => rows[b].seq - rows[a].seq)[0]
+}
+
+// A row press removes what stands above the list and, unless it is a resend (`keepOwn`), the
+// message of its own row. A hidden row's older message does not come up in its place.
+function afterPress(
+  { rows }: Messages,
+  id: string,
+  keepOwn: boolean,
+  shownIds: ReadonlySet<string>,
+): Messages {
+  const above = aboveTheList(rows, shownIds)
+  const kept: Messages['rows'] = {}
+  for (const [rowId, message] of Object.entries(rows)) {
+    if (rowId !== above && (keepOwn || rowId !== id)) {
+      kept[rowId] = shownIds.has(rowId)
+        ? message
+        : { ...message, rowOnly: true }
+    }
+  }
+  return { rows: kept }
+}
+
+function withoutRow(messages: Messages, id: string): Messages {
+  const rows = { ...messages.rows }
+  delete rows[id]
+  return { ...messages, rows }
+}
+
 // 'add': no button of the row takes focus; Add teacher does when the row has left the view.
 type Refocus = 'reactivate' | 'link' | 'add'
 
@@ -146,6 +198,7 @@ function TeacherRow({
   from,
   busyAction,
   justAdded,
+  message,
   linkBox,
   refocus,
   onRefocused,
@@ -158,6 +211,7 @@ function TeacherRow({
   from: string
   busyAction: RowAction | undefined
   justAdded: boolean
+  message?: string
   linkBox?: ReactNode
   // Put focus on the button the row shows after the reload: its Reactivate (after a
   // deactivation) or its link button (after a reactivation).
@@ -262,7 +316,18 @@ function TeacherRow({
         <TimeZoneCell key="zone" id={teacher.timeZone} />,
         actions,
       ]}
-      follow={linkBox}
+      follow={
+        message || linkBox ? (
+          <Stack>
+            {message ? (
+              <RowMessage>
+                <StatusMessage tone="danger">{message}</StatusMessage>
+              </RowMessage>
+            ) : null}
+            {linkBox}
+          </Stack>
+        ) : undefined
+      }
     />
   )
 }
@@ -518,12 +583,12 @@ export function AdminTeachersPage() {
     name: string
     opener: HTMLElement
   }>()
-  // The page's message above the list. An instruction says what to do next, so it outlives
-  // the view; a failure message is dropped with it.
-  const [actionError, setActionError] = useState<{
-    text: string
-    instruction?: boolean
-  }>()
+  // The row actions' messages. A failure is dropped with the view; an instruction says what
+  // to do next, so it outlives it.
+  const [messages, setMessages] = useState<Messages>(NO_MESSAGES)
+  const messageSeq = useRef(0)
+  // The ids of the rows in the view, as a press reads them.
+  const shownIds = useRef<ReadonlySet<string>>(new Set())
   // The row whose button takes focus once the reload that follows its action has landed;
   // `since` is the number of landed loads when that reload started.
   const [refocus, setRefocus] = useState<{
@@ -582,9 +647,15 @@ export function AdminTeachersPage() {
   // focus rule can move on from it.
   const pagerFocus = useRef<RefObject<HTMLButtonElement | null> | null>(null)
 
-  // Drops a failure message and keeps an instruction.
+  // Drops the failure messages and keeps the instructions.
   const dropFailure = useCallback(
-    () => setActionError((error) => (error?.instruction ? error : undefined)),
+    () =>
+      setMessages(({ rows, noRow }) => ({
+        rows: Object.fromEntries(
+          Object.entries(rows).filter(([, message]) => message.instruction),
+        ),
+        noRow: noRow?.instruction ? noRow : undefined,
+      })),
     [],
   )
 
@@ -1003,6 +1074,20 @@ export function AdminTeachersPage() {
     }
   }
 
+  // Shows a message in the row of `id`, or above the list when it has no row.
+  function showMessage(
+    id: string | undefined,
+    text: string,
+    instruction?: boolean,
+  ) {
+    const message = { text, instruction, seq: ++messageSeq.current }
+    setMessages((current) =>
+      id === undefined
+        ? { ...current, noRow: message }
+        : { ...current, rows: { ...current.rows, [id]: message } },
+    )
+  }
+
   // Removes this teacher's link box: the link in it no longer works.
   function dropLink(id: string) {
     if (shownRef.current?.id === id) {
@@ -1049,7 +1134,9 @@ export function AdminTeachersPage() {
       return false
     }
     setBusy(teacher.id, pressed)
-    setActionError(undefined)
+    setMessages((current) =>
+      afterPress(current, teacher.id, pressed === 'resend', shownIds.current),
+    )
     setRefocus(undefined)
     let succeeded = false
     let keepList = false
@@ -1063,6 +1150,10 @@ export function AdminTeachersPage() {
         dropLink(teacher.id)
       }
       if (mounted.current && answer) {
+        if (pressed === 'resend') {
+          // Answered with a link: the message of an earlier press is out of date.
+          setMessages((current) => withoutRow(current, teacher.id))
+        }
         // Decided when the answer arrives: focus the admin moved elsewhere meanwhile stays.
         const active = document.activeElement
         const corrected = pressed === 'correct'
@@ -1108,8 +1199,9 @@ export function AdminTeachersPage() {
         if (notShown) {
           // The new link replaced the earlier ones, also the one still shown.
           dropLink(teacher.id)
-          setActionError({
-            text: t('adminTeachers.linkNotShown', {
+          showMessage(
+            teacher.id,
+            t('adminTeachers.linkNotShown', {
               name: teacher.name,
               action: t(
                 pressed === 'reset'
@@ -1117,10 +1209,12 @@ export function AdminTeachersPage() {
                   : 'adminTeachers.actions.inviteLink',
               ),
             }),
-            instruction: true,
-          })
+            true,
+          )
         } else {
-          setActionError({ text: errorMessage(failure, t) })
+          // A teacher who is gone loses her row with the reload.
+          const gone = failure instanceof ApiError && failure.status === 404
+          showMessage(gone ? undefined : teacher.id, errorMessage(failure, t))
         }
       }
     } finally {
@@ -1314,7 +1408,7 @@ export function AdminTeachersPage() {
   function onCorrectNotFound(id: string) {
     setCorrecting(undefined)
     dropLink(id)
-    setActionError({ text: t('errors.NOT_FOUND') })
+    showMessage(undefined, t('errors.NOT_FOUND'))
   }
 
   async function onConfirmDeactivate() {
@@ -1365,7 +1459,7 @@ export function AdminTeachersPage() {
         link: created.link,
         issuer,
       })
-      setActionError(undefined)
+      setMessages(NO_MESSAGES)
     } else if (created.mailedTo) {
       showLink({
         kind: 'mailed',
@@ -1375,12 +1469,10 @@ export function AdminTeachersPage() {
         hasPassword: false,
         issuer,
       })
-      setActionError(undefined)
+      setMessages(NO_MESSAGES)
     } else {
-      setActionError({
-        text: t('adminTeachers.create.noLink', { email }),
-        instruction: true,
-      })
+      setMessages(NO_MESSAGES)
+      showMessage(undefined, t('adminTeachers.create.noLink', { email }), true)
     }
     setCreating(undefined)
     // An earlier pin ends with the new create; the lookup below may pin the new teacher.
@@ -1435,6 +1527,19 @@ export function AdminTeachersPage() {
         ...teachers.filter((item) => item.id !== pinnedId),
       ]
     : undefined
+
+  useLayoutEffect(() => {
+    shownIds.current = new Set(shown?.map((item) => item.id))
+  })
+
+  const aboveId = aboveTheList(
+    messages.rows,
+    new Set(shown?.map((item) => item.id)),
+  )
+  const aboveMessages = [
+    messages.noRow,
+    aboveId === undefined ? undefined : messages.rows[aboveId],
+  ].filter((message) => message !== undefined)
 
   // The pin ended because its lookup failed: focus that fell to the body with its row goes
   // to Add teacher, unless a Try again press is about to place it on the search field.
@@ -1581,9 +1686,11 @@ export function AdminTeachersPage() {
           }}
         />
         {!linkRowShown && !shownLink?.student ? linkBox : null}
-        {actionError ? (
-          <StatusMessage tone="danger">{actionError.text}</StatusMessage>
-        ) : null}
+        {aboveMessages.map((message) => (
+          <StatusMessage key={message.seq} tone="danger">
+            {message.text}
+          </StatusMessage>
+        ))}
       </PageContent>
       <Toolbar>
         <SearchField
@@ -1657,6 +1764,7 @@ export function AdminTeachersPage() {
                 from={location.search}
                 busyAction={busyActions[teacher.id]}
                 justAdded={teacher.id === pinnedId}
+                message={messages.rows[teacher.id]?.text}
                 linkBox={shownLink?.id === teacher.id ? linkBox : undefined}
                 refocus={
                   teacher.id === refocus?.id && !confirming

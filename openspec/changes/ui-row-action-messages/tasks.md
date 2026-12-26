@@ -17,8 +17,8 @@ change".
 
 ## 2. `/admin` messages (frontend)
 
-- [ ] 2.1 Per-row and no-row messages in `pages/AdminTeachersPage.tsx`, in the follow row above the box or notice, `follow` undefined when empty; verify with tests for R4-S19, S21, S22, S23, S30 in `pages/AdminTeachersPage.test.tsx`
-- [ ] 2.2 Change the existing R4-S10 table (a row-failure kind, 500, in `KINDS`/`staleBackend`; same-row press for the row alert, another row's press keeps it, the above-list alerts still go), R9-S13 and R11-S2 in `pages/AdminStudentLookup.test.tsx`; verify both files pass
+- [x] 2.1 Per-row and no-row messages in `pages/AdminTeachersPage.tsx`, in the follow row above the box or notice, `follow` undefined when empty; verify with tests for R4-S19, S21, S22, S23, S30 in `pages/AdminTeachersPage.test.tsx`
+- [x] 2.2 Change the existing R4-S10 table (a row-failure kind, 500, in `KINDS`/`staleBackend`; same-row press for the row alert, another row's press keeps it, the above-list alerts still go), R9-S13 and R11-S2 in `pages/AdminStudentLookup.test.tsx`; verify both files pass
 
 ## 3. `/admin` focus and notice (frontend)
 
