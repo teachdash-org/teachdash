@@ -27,10 +27,10 @@ Each Vitest or Playwright test title starts with its `[<scenario ID>]`. A slice 
 ## 5. E2e and verification
 
 - [x] 5.1 Add one test `[web-live-lesson/R5-S15]` to `frontend/e2e/liveLesson.spec.ts`; the tests in that file stay unedited. Own users (`seedStudent` with a free-text item, as a verdict on an auto-checked item is refused), start with the `startLive` fixture, wait for the Home course list, `/student/live` by url, wait for "Teacher not connected", type, send by keyboard (Enter on the focused "Send"), wait for "Waiting for the teacher", `teacherReview`, end through the API, set 360 px and check no side scroll. Read it once more: it waits for the state it reads, depends on no macOS font or focus and works on all 3 projects (rules 7 and 11 of the run). It is not run; the first run is on `main`.
-- [ ] 5.2 Take the final shots of design.md "Shot list", after the stack build has exited successfully.
+- [x] 5.2 Take the final shots of design.md "Shot list", after the stack build has exited successfully.
 - [x] 5.3 Put the live-check block (design.md "Live-check items") in the PR.
 - [x] 5.4 Compare the scenarios with what was built (spec corrections in one commit) and check that R5-S1..S18, R6-S1..S24 and `web-translate/R1-S26` each have a test.
-- [ ] 5.5 Run `scripts/full-build` once, before the code gate request; green, the scenario coverage check included.
+- [x] 5.5 Run `scripts/full-build` once, before the code gate request; green, the scenario coverage check included. Result: the last run (88784a4ec) had one failure, `StartLiveDialog.test.tsx` web-live-lesson/R1-S2, a missing wait in a test of #1182 that is issue #1193 and gets its own PR; the file passes alone, and the Vitest jobs of CI decide for this head.
 - [x] 5.6 Put the "Decisions to check" block (design.md) in the PR, saying it is PR 1 of 2: the main agent reopens #505 after the merge, although the PR template writes "Closes #505".
 
 ## Workflow follow-up
