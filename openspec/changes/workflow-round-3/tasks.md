@@ -78,10 +78,10 @@ case is noted with its reason for "Proofs" (B4). Decision ids are in `design.md`
 
 ## 6. Rules for screenshots (section 9)
 
-- [ ] 6.1 K4 in `.agents/zshots.md` (item 4 and a "before each shot" item); the crop wording of
+- [x] 6.1 K4 in `.agents/zshots.md` (item 4 and a "before each shot" item); the crop wording of
       `frontend-implementer.md` points to it and names no other method. The item includes the second
       crop for an element taller than the viewport. Proof: G-shots.
-- [ ] 6.2 K5 in `frontend-researcher.md`, `spec-writer.md`, `frontend-spec-critic.md`,
+- [x] 6.2 K5 in `frontend-researcher.md`, `spec-writer.md`, `frontend-spec-critic.md`,
       `visual-reviewer.md` and the shot-list words of `config.yaml`; check `code-gate-reviewer.md`
       against `visual-reviewer.md`. `frontend-spec-critic.md` also judges the reason of a changed
       state's `no shot:` line. Proof: G-shots; read that rule; `scripts/setup-agents --check`.

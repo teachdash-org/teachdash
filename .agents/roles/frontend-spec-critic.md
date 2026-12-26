@@ -64,7 +64,9 @@ against the design sources and the `rules.design` format in `openspec/config.yam
 - contradictions with `project-rules.md`, the brief or the design code;
 - a spec delta that changes behaviour stated in `.agents/design/` without a task
   updating that file;
-- the shot list in "UI design": 3-5 full screens plus the state crops of the changed
+- the shot list in "UI design": one line per state of the visual plan (a full shot, a crop or `no shot: <reason>`):
+  compare the states with the lines, a state without a line is a finding, and a changed state with `no shot:`
+  needs a reason that holds (a test or a live-check item that covers it), else it is a finding; 3-5 full screens plus the state crops of the changed
   components, a reason for each shot and for any excess, matching the screens the change
   modifies, and covering every state of the changed components (a state of a changed
   component missing from the list is a finding, or the `visual-reviewer` will report a

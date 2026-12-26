@@ -83,14 +83,14 @@ clearing the screenshot folder, or creating or running a Playwright spec.
 
 For rendered UI, take one final set after all slices: the desktop shots of the agreed shot
 list in "UI design" (3-5 full screens at 1280x800 plus element crops for the states of the
-changed components), taken once as that list says. Phone width is proven by the live
+changed components, cropped as item 4 of `.agents/zshots.md` says), taken once as that list says. Phone width is proven by the live
 check and by the phone Playwright assertions on `main` after the merge, not by shots. Save the set in
 `frontend/screenshots/<change-name>/` (gitignored). A "before" shot only where the look
 changes, taken by the same method into `frontend/screenshots/<change-name>/before/` before
 your first slice changes production code under `frontend/src`, so the build still shows
 `main`'s UI; a state "before" is a crop. The method (stack build, temporary `zshots.spec.ts`, file names,
 viewport, retake) is in `.agents/zshots.md`: read it only when you take shots (a before set, working
-shots or the final set), never in a slice without shots.
+shots or the final set) or measure a layout, never in another slice.
 If the changes do not fit the agreed shot list, say so in the report and give a live-check
 plan for what is not shot. You do not edit `design.md`: report, per state in "UI design", how it is covered (a shot, a
 Playwright assertion or a live-check item), and update the live-check content for the PR

@@ -22,6 +22,8 @@ relies on. Get the artifact rules from `openspec instructions <artifact> --chang
 For a change touching `frontend/`, the brief gives the path of each `frontend-researcher`'s report
 (`.agents/reports/<change-name>/frontend-researcher-<n>.md`): read each one's visual plan, shot list,
 live-check items and "Design rules in play" excerpt there and write them into "UI design" as given.
+The shot list has one line per state of the visual plan (a full shot, a crop or `no shot: <reason>`);
+report a state without a line.
 
 Rules:
 - The "Design rules in play" excerpt in `design.md` "UI design" stays there and carries the fixed
