@@ -79,7 +79,7 @@ Issue #1289 (owner, 2026-12-26): an answer in a gap is to be checked when the fi
 
 ### Code phase
 
-- **T4** item-test/R5-S11: the GIVEN names three options. With two options a question has one attempt (E2, D3), so Anna's question would be finished after her wrong answer and her `marks` and `acceptedAnswers` would not be hidden. The test gets a third option too. No THEN changes. (decided by the main agent on the engineer's delegation)
+- **T4** item-test/R5-S11: the GIVEN names three options. With two options a question has one attempt (E2, D3), so Anna's question would be finished after her wrong answer and her `marks` and `acceptedAnswers` would not be hidden. item-test/R5-S12, the same class: with two options the submit that waits first would find a finished question and write nothing, so it would not race the save. Both tests get a third option too. No THEN changes. Searched for more: every scenario of the deltas and the main specs and every backend test that sets an attempt limit on a choice of n options; no other one needs a second check on a unit with one attempt. (decided by the main agent on the engineer's delegation)
 - **T5** design.md "ItemType" names the hook `markedKeys`, which "Reads" needs for a sort. Only the design text changes. (decided by the main agent on the engineer's delegation)
 
 ### Open pull requests (2026-12-26)

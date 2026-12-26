@@ -112,7 +112,7 @@ A `test` payload SHALL accept a boolean `unchecked`, typed as `multiple` (false 
 - **AND** after a save with `"unchecked": false` `maxAttempts` is still null, `PUT` 3 is 200, and a further save without `unchecked` keeps 3
 
 #### Scenario: item-test/R5-S12 A submit racing the save that switches the flag on follows the order
-- **GIVEN** two checked `test` items with `maxAttempts` 2, each with a student's one wrong answer
+- **GIVEN** two checked `test` items of one question with three options, with `maxAttempts` 2, each with a student's one wrong answer
 - **WHEN** for one item the save with `"unchecked": true` waits first and the submit after it, and for the other the submit waits first and the save after it, each run ordered by a row or table lock held by the test (no sleep)
 - **THEN** all four requests are 200 and both items end with `version` 2 and no limit
 - **AND** with the save first the stored answer is `unchecked`, of item version 2, its snapshot unchecked
