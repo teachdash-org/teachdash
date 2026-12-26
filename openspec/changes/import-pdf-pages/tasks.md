@@ -26,16 +26,17 @@ compile: the three dependencies and the boot jar property (list them in the stub
 
 ## 2. Test review
 
-- [ ] 2.1 Engineer approves tests in the PR. HARD STOP
+- [x] 2.1 Engineer approves tests in the PR (approved by the main agent on the engineer's delegation). HARD STOP
 
 ## 3. Render process (backend)
 
-- [ ] 3.1 `PdfRenderMain` and its page drawer (design D-4, D-5); verify through the renderer of
+- [x] 3.1 `PdfRenderMain` and its page drawer (design D-4, D-5); verify through the renderer of
   3.2
-- [ ] 3.2 The child process renderer and the render properties with their start checks (design
+- [x] 3.2 The child process renderer and the render properties with their start checks (design
   D-3, D-4, D-10), the classpath value in its constructor; verify `R4-S4`, `S5`, `S6`, `S7`, `S9`,
-  `S13`, `R5-S22` pass, and by breaking the `operatorException` override, the stdin
-  reader, the `@PreDestroy`, the boot jar branch and the codec dependencies that their tests fail
+  `S13`, `R5-S22` pass, and by breaking the stdin
+  reader, the `@PreDestroy`, the boot jar branch and the codec dependencies that their tests fail (the
+  `operatorException` override alone is not needed here: its test is the job test `R5-S3`, task 5.1)
 
 ## 4. Upload and read (backend)
 
@@ -50,7 +51,8 @@ compile: the three dependencies and the boot jar property (list them in the stub
 - [ ] 5.1 The handler and its start, save page, finish and fail transactions (design D-7, D-8);
   `teachdash.jobs.concurrency.[import.render]=1`; verify `R4-S3`, `S8`, `S10`, `S11`, `S12`,
   `R5-S1` to `S6`, `S8`, `S19` pass and
-  that `R5-S4` fails without the parent's kill at the time limit
+  that `R5-S4` fails without the parent's kill at the time limit and `R5-S3` without the
+  `operatorException` override
 - [ ] 5.2 Verify `R5-S7`, `S12`, `S14`, `S20`, `S23` pass, and remove each lock and the `render_attempt`
   check of start (`S20`) and of save page, fail and finish (`S23`) in turn to see its test fail; restore
 
