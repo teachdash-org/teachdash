@@ -54,7 +54,7 @@ class FreeTextAnswerTest extends ChoiceAnswersApiTest {
 
 		// then the free-text type is not checked automatically
 		assertFalse(new FreeTextItemType().autoChecked());
-		// and the submit is 200 with exactly itemId, result and submittedAt, the result "unchecked" and no answer text in the body
+		// and the submit is 200 with exactly itemId, result, submittedAt, complete and units, the result "unchecked" and no answer text in the body
 		assertSubmitted(submitted, open.item(), "unchecked");
 		submitted.then().body(not(containsString("get up")));
 		// and the read has one entry with the answer exactly as sent and acceptedAnswers and marks null

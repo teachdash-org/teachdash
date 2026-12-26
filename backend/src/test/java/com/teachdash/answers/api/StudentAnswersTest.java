@@ -49,7 +49,7 @@ class StudentAnswersTest extends AnswersReadApiTest {
 		Instant voiceTime = Instant.now(clock);
 		AnswerFiles.Row recording = submitVoice(client, teacher, anna, course, lesson, voice);
 		testClock().advance(Duration.ofMinutes(1));
-		succeeds(submit(client, course, lesson, cats, "kitty", "rug"));
+		succeeds(submit(client, course, lesson, cats, "cow", "rug"));
 		testClock().advance(Duration.ofMinutes(1));
 		Instant catsTime = Instant.now(clock);
 		succeeds(submit(client, course, lesson, cats, "dog", "rug"));
@@ -63,6 +63,13 @@ class StudentAnswersTest extends AnswersReadApiTest {
 		assertStudentEntry(entries.get(0), cats, "wrong", strings("dog", "rug"), false,
 				perGap(new String[] { "cat", "kitty" }, new String[] { "mat", "rug" }), strings("wrong", "correct"));
 		assertEquals(catsTime, submittedAt(entries.get(0)));
+		// and complete is true in all three, with two units for "Cats" and none for the others
+		for (JsonNode entry : entries) {
+			assertEquals(json("true"), entry.get("complete"));
+		}
+		assertEquals(2, entries.get(0).get("units").size());
+		assertUnit(entries.get(0), "0", "wrong", 2, null, false, List.of("cat", "kitty"));
+		assertUnit(entries.get(0), "1", "correct", 1, null, true, List.of("mat", "rug"));
 		// and the voice item is unchecked with its file and no accepted answers
 		assertStudentEntry(entries.get(1), voice, "unchecked", voiceAnswer(recording), false, null, null);
 		assertEquals(voiceTime, submittedAt(entries.get(1)));
@@ -198,20 +205,21 @@ class StudentAnswersTest extends AnswersReadApiTest {
 				.body(not(containsString("marks")))
 				.body(not(containsString("\"cat\"")))
 				.body(not(containsString("\"dog\"")));
-		// and the submit response has exactly itemId, result and submittedAt
+		// and the submit response has exactly itemId, result, submittedAt, complete and units
 		submitted.then().statusCode(200);
-		assertEquals(java.util.Set.of("itemId", "result", "submittedAt"), submitted.jsonPath().getMap("$").keySet());
+		assertEquals(SUBMIT_PROPERTIES, submitted.jsonPath().getMap("$").keySet());
+		assertCompleteAndUnits(tree(submitted), true);
 	}
 
 	@Test
 	@DisplayName("[answers/R8-S7] After an edit the old accepted answers and itemChanged show for a correct and a wrong answer, and a resubmit shows the new ones")
 	void afterAnEditTheOldAcceptedAnswersAndItemChangedShow() {
-		// given a student with an open lesson holding "Cats" (gap "cat") and "Dogs" (gap "dog"), answered ["cat"] and [""] at version 1
+		// given a student with an open lesson holding "Cats" (gap "cat") and "Dogs" (gap "dog"), answered ["cat"] and ["cow"] at version 1
 		Open open = openGapFill("Anna", "anna@example.com", gap("cat"));
 		UUID dogs = createGapFillItem(open.teacher(), open.part(), "Dogs", 2, 1, gap("dog"));
 		TestClient client = loggedInAs("anna@example.com");
 		succeeds(submit(client, open.course(), open.lesson(), open.item(), "cat"));
-		succeeds(submit(client, open.course(), open.lesson(), dogs, ""));
+		succeeds(submit(client, open.course(), open.lesson(), dogs, "cow"));
 		// and teacher A edits "Cats" to "Lions" with two gaps and "Dogs" to the gap "wolf"
 		TestClient teacher = loggedInAs("a@example.com");
 		String cats = itemUrl(open.course(), open.lesson(), open.part(), open.item());
@@ -233,7 +241,7 @@ class StudentAnswersTest extends AnswersReadApiTest {
 		JsonNode firstEntries = okEntries(first, 2);
 		assertStudentEntry(firstEntries.get(0), open.item(), "correct", strings("cat"), true,
 				perGap(new String[] { "cat" }), strings("correct"));
-		assertStudentEntry(firstEntries.get(1), dogs, "wrong", strings(""), true, perGap(new String[] { "dog" }),
+		assertStudentEntry(firstEntries.get(1), dogs, "wrong", strings("cow"), true, perGap(new String[] { "dog" }),
 				strings("wrong"));
 		// and the second read has the same entries in the order "Dogs", "Cats"
 		JsonNode secondEntries = okEntries(second, 2);

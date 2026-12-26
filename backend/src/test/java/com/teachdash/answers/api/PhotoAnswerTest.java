@@ -73,7 +73,8 @@ class PhotoAnswerTest extends PhotoAnswersApiTest {
 		// then both responses are 200 with exactly the properties itemId, result and submittedAt, result "unchecked" and submittedAt equal to the fixed clock
 		for (Response response : List.of(annaResponse, borisResponse)) {
 			response.then().statusCode(200);
-			assertEquals(Set.of("itemId", "result", "submittedAt"), response.jsonPath().getMap("$").keySet());
+			assertEquals(SUBMIT_PROPERTIES, response.jsonPath().getMap("$").keySet());
+			assertCompleteAndUnits(tree(response), false);
 			assertEquals("unchecked", response.jsonPath().getString("result"));
 			assertEquals(Instant.now(clock), timeOf(response));
 		}

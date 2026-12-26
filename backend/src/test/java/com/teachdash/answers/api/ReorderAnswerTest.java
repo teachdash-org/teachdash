@@ -4,8 +4,6 @@ import static com.teachdash.answers.support.AnswerJson.jsonArray;
 import static com.teachdash.answers.support.AnswerJson.jsonStrings;
 import static com.teachdash.items.support.ReorderPayloads.entry;
 import static com.teachdash.items.support.ReorderPayloads.entryWithHint;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -23,6 +21,7 @@ import com.teachdash.answers.support.ChoiceAnswersApiTest;
 import com.teachdash.items.domain.reorder.ReorderItemType;
 import com.teachdash.items.support.ReorderPayloads;
 import com.teachdash.media.support.LogCapture;
+import com.teachdash.support.EchoCheck;
 import com.teachdash.support.TestClient;
 
 import io.restassured.response.Response;
@@ -55,10 +54,9 @@ class ReorderAnswerTest extends ChoiceAnswersApiTest {
 
 		// then the reorder type is checked automatically
 		assertTrue(new ReorderItemType().autoChecked());
-		// and the submit is 200 with exactly itemId, result and submittedAt, the result "correct" and no unit or hint in the body
+		// and the submit is 200 with exactly itemId, result, submittedAt, complete and units, the result "correct" and no unit or hint outside the units
 		assertSubmitted(submitted, open.item(), "correct");
-		submitted.then().body(not(containsString("apples"))).body(not(containsString("reads")))
-				.body(not(containsString("Я люблю")));
+		EchoCheck.assertAbsent(bodyOutsideUnits(submitted, "acceptedAnswers"), "apples", "reads", "Я люблю");
 		// and the read has one entry with the exact properties, marks and accepted answers
 		JsonNode entries = okEntries(read, 1);
 		assertStudentChoiceEntry(entries.get(0), open.item(), "correct", SENTENCES_ANSWER, false, SENTENCES_ANSWER,

@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.HashSet;
 import java.util.stream.Collectors;
 
 import io.restassured.response.Response;
@@ -121,6 +122,51 @@ public abstract class AnswersApiTest extends StudentContentApiTest {
 
 	protected static Instant timeOf(Response response) {
 		return OffsetDateTime.parse(response.jsonPath().getString("submittedAt")).toInstant();
+	}
+
+	/** The exact properties of a submit response. */
+	protected static final Set<String> SUBMIT_PROPERTIES = Set.of("itemId", "result", "submittedAt", "complete",
+			"units");
+
+	private static final Set<String> UNIT_PROPERTIES = Set.of("key", "mark", "attempts", "attemptsMax", "finished",
+			"acceptedAnswers");
+
+	/**
+	 * complete and units of a submit response or an answer entry: an item not checked automatically is complete
+	 * and has no units; another one has units of exactly the six properties, and is complete when each has a mark.
+	 */
+	protected static void assertCompleteAndUnits(JsonNode responseOrEntry, boolean autoChecked) {
+		JsonNode units = responseOrEntry.get("units");
+		JsonNode complete = responseOrEntry.get("complete");
+		if (!autoChecked) {
+			assertEquals(json("true"), complete, "complete of " + responseOrEntry);
+			assertEquals(json("null"), units, "units of " + responseOrEntry);
+			return;
+		}
+		assertTrue(units != null && units.isArray() && units.size() > 0, "units of " + responseOrEntry);
+		assertTrue(complete != null && complete.isBoolean(), "complete of " + responseOrEntry);
+		boolean everyUnitMarked = true;
+		for (JsonNode unit : units) {
+			assertEquals(UNIT_PROPERTIES, new HashSet<>(unit.propertyNames()), "unit of " + responseOrEntry);
+			everyUnitMarked &= !unit.get("mark").isNull();
+		}
+		if (everyUnitMarked) {
+			assertTrue(complete.asBoolean(), "complete of " + responseOrEntry);
+		}
+	}
+
+	/** The body text without the named properties of the units, the only place that may hold an accepted text. */
+	protected static String bodyOutsideUnits(Response response, String... unitProperties) {
+		JsonNode body = tree(response);
+		JsonNode units = body.get("units");
+		if (units != null) {
+			units.forEach(unit -> {
+				for (String property : unitProperties) {
+					((ObjectNode) unit).remove(property);
+				}
+			});
+		}
+		return body.toString();
 	}
 
 	/** A 404 NOT_FOUND with no errors property. */

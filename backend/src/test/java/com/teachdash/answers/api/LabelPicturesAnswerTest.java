@@ -6,8 +6,6 @@ import static com.teachdash.answers.support.AnswerJson.quote;
 import static com.teachdash.items.support.LabelPicturesPayloads.payload;
 import static com.teachdash.items.support.LabelPicturesPayloads.picture;
 import static com.teachdash.items.support.LabelPicturesPayloads.pictures;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -25,6 +23,7 @@ import com.teachdash.answers.support.ChoiceAnswersApiTest;
 import com.teachdash.items.domain.labelpictures.LabelPicturesItemType;
 import com.teachdash.items.support.LabelPicturesPayloads;
 import com.teachdash.media.support.LogCapture;
+import com.teachdash.support.EchoCheck;
 import com.teachdash.support.TestClient;
 
 import io.restassured.response.Response;
@@ -75,10 +74,9 @@ class LabelPicturesAnswerTest extends ChoiceAnswersApiTest {
 
 		// then the label-pictures type is checked automatically
 		assertTrue(new LabelPicturesItemType().autoChecked());
-		// and the submit is 200 with exactly itemId, result and submittedAt, the result "correct" and no label in the body
+		// and the submit is 200 with exactly itemId, result, submittedAt, complete and units, the result "correct" and no label outside the units
 		assertSubmitted(submitted, open.item(), "correct");
-		submitted.then().body(not(containsString("cat"))).body(not(containsString("dog")))
-				.body(not(containsString("bird of prey"))).body(not(containsString("fish")));
+		EchoCheck.assertAbsent(bodyOutsideUnits(submitted, "acceptedAnswers"), "cat", "dog", "bird of prey", "fish");
 		// and the read has one entry with the exact properties, marks and accepted answers without the extra label
 		JsonNode entries = okEntries(read, 1);
 		assertStudentChoiceEntry(entries.get(0), open.item(), "correct", "[\"cat\", \"dog\", \"bird of prey\"]", false,

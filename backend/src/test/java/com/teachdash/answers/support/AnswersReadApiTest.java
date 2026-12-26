@@ -31,11 +31,11 @@ public abstract class AnswersReadApiTest extends PhotoAnswersApiTest {
 
 	protected static final Set<String> STUDENT_ENTRY = Set.of("itemId", "result", "answer", "submittedAt",
 			"itemChanged", "acceptedAnswers", "marks", "checkedAt", "comment", "commentedAt", "previous", "locked",
-			"attempts", "maxAttempts");
+			"attempts", "maxAttempts", "complete", "units");
 
 	protected static final Set<String> TEACHER_ENTRY = Set.of("itemId", "result", "answer", "submittedAt",
 			"itemChanged", "acceptedAnswers", "marks", "checkedAt", "comment", "commentedAt", "previous", "item",
-			"teacherOnly", "attempts", "maxAttempts");
+			"teacherOnly", "attempts", "maxAttempts", "complete", "units");
 
 	protected static String studentAnswersPath(Object courseId, Object lessonId) {
 		return "/api/student/courses/" + courseId + "/lessons/" + lessonId + "/answers";
@@ -105,6 +105,7 @@ public abstract class AnswersReadApiTest extends PhotoAnswersApiTest {
 			assertEquals(acceptedAnswers, entry.get("acceptedAnswers"));
 		}
 		assertMarks(entry, marks);
+		assertCompleteAndUnits(entry, acceptedAnswers != null || marks != null);
 	}
 
 	/** No entry has a verdict time: checkedAt is present and null in each. */
@@ -165,6 +166,7 @@ public abstract class AnswersReadApiTest extends PhotoAnswersApiTest {
 			assertEquals(acceptedAnswers, entry.get("acceptedAnswers"));
 		}
 		assertMarks(entry, marks);
+		assertCompleteAndUnits(entry, acceptedAnswers != null || marks != null);
 		JsonNode stored = entry.get("item");
 		assertEquals(Set.of("type", "title", "payload"), names(stored));
 		assertEquals(type, stored.get("type").asString());

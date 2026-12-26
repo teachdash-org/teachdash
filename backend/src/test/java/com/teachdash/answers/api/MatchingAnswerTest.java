@@ -2,8 +2,6 @@ package com.teachdash.answers.api;
 
 import static com.teachdash.answers.support.AnswerJson.jsonStrings;
 import static com.teachdash.items.support.MatchingPayloads.pair;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -20,6 +18,7 @@ import com.teachdash.answers.support.ChoiceAnswersApiTest;
 import com.teachdash.items.domain.matching.MatchingItemType;
 import com.teachdash.items.support.MatchingPayloads;
 import com.teachdash.media.support.LogCapture;
+import com.teachdash.support.EchoCheck;
 import com.teachdash.support.TestClient;
 
 import io.restassured.response.Response;
@@ -49,10 +48,9 @@ class MatchingAnswerTest extends ChoiceAnswersApiTest {
 
 		// then the matching type is checked automatically
 		assertTrue(new MatchingItemType().autoChecked());
-		// and the submit is 200 with exactly itemId, result and submittedAt, the result "correct" and no right in the body
+		// and the submit is 200 with exactly itemId, result, submittedAt, complete and units, the result "correct" and no right outside the units
 		assertSubmitted(submitted, open.item(), "correct");
-		submitted.then().body(not(containsString("яблоко"))).body(not(containsString("собака")))
-				.body(not(containsString("дом")));
+		EchoCheck.assertAbsent(bodyOutsideUnits(submitted, "acceptedAnswers"), "яблоко", "собака", "дом");
 		// and the read has one entry with the exact properties, marks and accepted answers
 		JsonNode entries = okEntries(read, 1);
 		assertStudentChoiceEntry(entries.get(0), open.item(), "correct", "[\"яблоко\", \"собака\", \"дом\"]", false,

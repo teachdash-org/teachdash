@@ -48,7 +48,7 @@ class TrueFalseAnswerTest extends ChoiceAnswersApiTest {
 				body("[\"true\", \"false\", \"not-stated\"]"));
 		Response read = studentReads(anna, open.course(), open.lesson());
 
-		// then the submit is 200 with exactly itemId, result and submittedAt and the result "correct"
+		// then the submit is 200 with exactly itemId, result, submittedAt, complete and units and the result "correct"
 		assertSubmitted(submitted, open.item(), "correct");
 		// and the read has one entry with the exact properties, marks and accepted answers
 		JsonNode entries = okEntries(read, 1);

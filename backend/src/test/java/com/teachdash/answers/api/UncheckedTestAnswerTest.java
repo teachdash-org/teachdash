@@ -16,7 +16,6 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 
 import org.junit.jupiter.api.DisplayName;
@@ -31,8 +30,6 @@ import tools.jackson.databind.JsonNode;
 
 /** item-test R5 and answers R10: the answers of an unchecked test item. */
 class UncheckedTestAnswerTest extends AnswerReviewApiTest {
-
-	private static final Set<String> SUBMIT_PROPERTIES = Set.of("itemId", "result", "submittedAt");
 
 	/** Teacher A with a student who has a lesson open holding one test item with the given payload. */
 	private Open openTest(String instruction, String target, Map<String, Object> payload) {
@@ -61,7 +58,8 @@ class UncheckedTestAnswerTest extends AnswerReviewApiTest {
 				() -> assertEquals(200, response.statusCode(), response.asString()),
 				() -> assertEquals(SUBMIT_PROPERTIES, response.jsonPath().getMap("$").keySet()),
 				() -> assertEquals(open.item().toString(), response.jsonPath().getString("itemId")),
-				() -> assertEquals(result, response.jsonPath().getString("result")));
+				() -> assertEquals(result, response.jsonPath().getString("result")),
+				() -> assertCompleteAndUnits(tree(response), !"unchecked".equals(result)));
 	}
 
 	private static Response edit(TestClient teacher, Open open, Map<String, Object> payload) {

@@ -1,8 +1,6 @@
 package com.teachdash.answers.api;
 
 import static com.teachdash.items.support.SortPayloads.column;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -19,6 +17,7 @@ import com.teachdash.answers.support.ChoiceAnswersApiTest;
 import com.teachdash.items.domain.sort.SortItemType;
 import com.teachdash.items.support.SortPayloads;
 import com.teachdash.media.support.LogCapture;
+import com.teachdash.support.EchoCheck;
 import com.teachdash.support.TestClient;
 
 import io.restassured.response.Response;
@@ -48,10 +47,9 @@ class SortAnswerTest extends ChoiceAnswersApiTest {
 
 		// then the sort type is checked automatically
 		assertTrue(new SortItemType().autoChecked());
-		// and the submit is 200 with exactly itemId, result and submittedAt, the result "correct" and no word or title in the body
+		// and the submit is 200 with exactly itemId, result, submittedAt, complete and units, the result "correct" and no word or title outside the units
 		assertSubmitted(submitted, open.item(), "correct");
-		submitted.then().body(not(containsString("horse"))).body(not(containsString("plum")))
-				.body(not(containsString("Fruits")));
+		EchoCheck.assertAbsent(bodyOutsideUnits(submitted, "key", "acceptedAnswers"), "horse", "plum", "Fruits");
 		// and the read has one entry with the exact properties, a mark and an accepted answer per placed word
 		JsonNode entries = okEntries(read, 1);
 		assertStudentChoiceEntry(entries.get(0), open.item(), "correct", answer, false,

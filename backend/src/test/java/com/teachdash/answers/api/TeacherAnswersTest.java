@@ -70,8 +70,13 @@ class TeacherAnswersTest extends AnswersReadApiTest {
 		assertCheckedAtNull(entries);
 		assertCommentNull(entries);
 		assertPreviousNull(entries);
+		// and complete is true in all three, with two units for "Cats" and none for the others
+		assertEquals(2, entries.get(0).get("units").size());
+		assertUnit(entries.get(0), "0", "correct", 1, null, true, List.of("cat", "kitty"));
+		assertUnit(entries.get(0), "1", "wrong", 1, null, false, List.of("mat", "rug"));
 		// and attempts is 1 and maxAttempts null in all three
 		for (JsonNode entry : entries) {
+			assertEquals(json("true"), entry.get("complete"));
 			assertEquals(json("1"), entry.get("attempts"));
 			assertEquals(json("null"), entry.get("maxAttempts"));
 		}

@@ -6,8 +6,6 @@ import static com.teachdash.answers.support.AnswerJson.quote;
 import static com.teachdash.answers.support.AnswerJson.jsonStrings;
 import static com.teachdash.items.support.NumericPayloads.question;
 import static com.teachdash.items.support.NumericPayloads.validQuestion;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -22,6 +20,7 @@ import com.teachdash.answers.support.ChoiceAnswersApiTest;
 import com.teachdash.items.domain.numeric.NumericItemType;
 import com.teachdash.items.support.NumericPayloads;
 import com.teachdash.media.support.LogCapture;
+import com.teachdash.support.EchoCheck;
 import com.teachdash.support.TestClient;
 
 import io.restassured.response.Response;
@@ -72,9 +71,9 @@ class NumericAnswerTest extends ChoiceAnswersApiTest {
 
 		// then the numeric type is checked automatically
 		assertTrue(new NumericItemType().autoChecked());
-		// and the submit is 200 with exactly itemId, result and submittedAt, the result "correct" and no number in the body
+		// and the submit is 200 with exactly itemId, result, submittedAt, complete and units, the result "correct" and no number outside the units
 		assertSubmitted(submitted, open.item(), "correct");
-		submitted.then().body(not(containsString("3.14"))).body(not(containsString("3,15")));
+		EchoCheck.assertAbsent(bodyOutsideUnits(submitted, "acceptedAnswers"), "3.14", "3,15");
 		// and the read has one entry with the exact properties, marks and accepted answers
 		JsonNode entries = okEntries(read, 1);
 		assertStudentChoiceEntry(entries.get(0), open.item(), "correct", "[\"3,15\", \"004\", \"-0,5\"]", false,

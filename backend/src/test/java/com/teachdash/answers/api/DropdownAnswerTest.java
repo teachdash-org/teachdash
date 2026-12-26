@@ -1,8 +1,6 @@
 package com.teachdash.answers.api;
 
 import static com.teachdash.items.support.DropdownPayloads.text;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -15,6 +13,7 @@ import org.junit.jupiter.api.Test;
 
 import com.teachdash.answers.support.ChoiceAnswersApiTest;
 import com.teachdash.items.support.DropdownPayloads;
+import com.teachdash.support.EchoCheck;
 import com.teachdash.support.TestClient;
 
 import io.restassured.response.Response;
@@ -48,9 +47,9 @@ class DropdownAnswerTest extends ChoiceAnswersApiTest {
 		Response submitted = submitRaw(anna, open.course(), open.lesson(), open.item(), body("[1, 0]"));
 		Response read = studentReads(anna, open.course(), open.lesson());
 
-		// then the submit is 200 with exactly itemId, result and submittedAt, the result "correct" and no accepted answer in the body
+		// then the submit is 200 with exactly itemId, result, submittedAt, complete and units, the result "correct" and no accepted answer outside the units
 		assertSubmitted(submitted, open.item(), "correct");
-		submitted.then().body(not(containsString("goes"))).body(not(containsString("every day")));
+		EchoCheck.assertAbsent(bodyOutsideUnits(submitted, "acceptedAnswers"), "goes", "every day");
 		// and the read has one entry with the exact properties, marks and accepted answers
 		JsonNode entries = okEntries(read, 1);
 		assertStudentChoiceEntry(entries.get(0), open.item(), "correct", "[1, 0]", false,
