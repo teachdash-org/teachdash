@@ -46,10 +46,11 @@ class ImportExtractRequestTest extends ImportExtractApiTest {
 
 		// then
 		assertEquals("200", outcome(response), response.asString());
-		assertEquals(Set.of("type", "payload", "answerSource"), response.jsonPath().getMap("$").keySet());
+		assertEquals(Set.of("type", "payload", "answerSource", "title"), response.jsonPath().getMap("$").keySet());
 		assertEquals("theory", response.jsonPath().getString("type"));
 		assertEquals(Map.of("text", "# Present simple"), response.jsonPath().getMap("payload"));
 		assertNull(response.jsonPath().get("answerSource"));
+		assertNull(response.jsonPath().get("title"));
 		assertEquals("no-store", response.header("Cache-Control"));
 		assertNothingStored();
 		assertEquals(0, countRows("items"));

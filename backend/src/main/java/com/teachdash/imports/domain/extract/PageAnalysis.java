@@ -32,7 +32,21 @@ public record PageAnalysis(
 			Status status,
 			Map<String, Object> payload,
 			String answerSource,
-			String failureCode) {
+			String failureCode,
+			String title) {
+
+		/** A block without a title. */
+		public Block(
+				int index,
+				CropRect rect,
+				CropRect continues,
+				String type,
+				Status status,
+				Map<String, Object> payload,
+				String answerSource,
+				String failureCode) {
+			this(index, rect, continues, type, status, payload, answerSource, failureCode, null);
+		}
 
 		@Override
 		public String toString() {

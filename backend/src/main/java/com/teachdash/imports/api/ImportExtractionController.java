@@ -44,7 +44,7 @@ class ImportExtractionController {
 				request.type());
 		return ResponseEntity.ok()
 				.cacheControl(CacheControl.noStore())
-				.body(new ExtractResponse(request.type(), draft.payload(), draft.answerSource()));
+				.body(new ExtractResponse(request.type(), draft.payload(), draft.answerSource(), draft.title()));
 	}
 
 	@GetMapping("/api/teacher/imports/extractors")
