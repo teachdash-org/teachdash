@@ -17,7 +17,7 @@ import { setUiLanguage } from '../i18n'
 import en from '../i18n/en.json'
 import ru from '../i18n/ru.json'
 import { FakeEventSource } from '../test-eventsource'
-import { watchCallerRead } from '../test-caller-read'
+import { watchCallerRead, watchCallerReads } from '../test-caller-read'
 import { setWide } from '../test-viewport'
 import lessonItemStyles from '../ui/LessonItem.module.css'
 import liveHeadStyles from '../ui/LiveHead.module.css'
@@ -169,20 +169,11 @@ function backend(routes: Record<string, Handler> = {}, role = 'STUDENT') {
   }
   const mine: string[] = []
   answered = mine
+  const mark = watchCallerReads((url) => mine.push(url))
   fetchMock.mockImplementation((url: string, init?: RequestInit) => {
     const handler = all[String(url).replace('/api/', '').split('?')[0]]
     return Promise.resolve(handler ? handler(init) : problem(404)).then(
-      (response) => {
-        for (const kind of ['json', 'text'] as const) {
-          const read = response[kind].bind(response)
-          response[kind] = async () => {
-            const body = await read()
-            mine.push(String(url))
-            return body
-          }
-        }
-        return response
-      },
+      (response) => mark(response, String(url)),
     )
   })
 }

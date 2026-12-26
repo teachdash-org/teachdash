@@ -20,6 +20,7 @@ import { onCaughtError } from '../caughtError'
 import { setUiLanguage } from '../i18n'
 import en from '../i18n/en.json'
 import { FakeEventSource } from '../test-eventsource'
+import { watchCallerReads } from '../test-caller-read'
 import { dropFocus, waitForFocus } from '../test-focus'
 import { unanswered } from '../test-unanswered'
 import { setWide } from '../test-viewport'
@@ -182,19 +183,12 @@ function backend(routes: Record<string, Route> = {}, role = 'TEACHER') {
   }
   const mine: string[] = []
   answered = mine
+  const mark = watchCallerReads((url) => mine.push(url))
   fetchMock.mockImplementation((url: string) => {
     const handler = all[String(url).replace('/api/', '').split('?')[0]]
-    return Promise.resolve(handler ? handler() : missing()).then((response) => {
-      for (const kind of ['json', 'text'] as const) {
-        const read = response[kind].bind(response)
-        response[kind] = async () => {
-          const body = await read()
-          mine.push(String(url))
-          return body
-        }
-      }
-      return response
-    })
+    return Promise.resolve(handler ? handler() : missing()).then((response) =>
+      mark(response, String(url)),
+    )
   })
 }
 
