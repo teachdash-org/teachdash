@@ -165,6 +165,7 @@ public abstract class ImportCleanupTestBase extends ImportApiTest {
 				"spring.datasource.password=" + environment.getProperty("spring.datasource.password"),
 				"teachdash.media.dir=" + environment.getProperty("teachdash.media.dir"),
 				"teachdash.import.dir=" + environment.getProperty("teachdash.import.dir"),
+				"teachdash.import.render.work-dir=" + environment.getProperty("teachdash.import.render.work-dir"),
 				"APP_BASE_URL=" + environment.getProperty("APP_BASE_URL")));
 		properties.forEach((name, value) -> all.add(name + "=" + value));
 		return new SpringApplicationBuilder(TeachdashApplication.class)

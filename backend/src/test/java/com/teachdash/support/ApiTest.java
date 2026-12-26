@@ -64,6 +64,9 @@ public abstract class ApiTest {
 	/** One import directory per JVM, beside the media one; the import tests empty it before each test. */
 	private static final String IMPORT_DIR = createTempDir("teachdash-import-test-");
 
+	/** One render work directory per JVM, so a test never sees the run directories of another process. */
+	private static final String RENDER_WORK_DIR = createTempDir("teachdash-render-test-");
+
 	private static String createTempDir(String prefix) {
 		try {
 			Path dir = Files.createTempDirectory(prefix);
@@ -99,6 +102,7 @@ public abstract class ApiTest {
 		registry.add("spring.datasource.password", POSTGRES::getPassword);
 		registry.add("teachdash.media.dir", () -> MEDIA_DIR);
 		registry.add("teachdash.import.dir", () -> IMPORT_DIR);
+		registry.add("teachdash.import.render.work-dir", () -> RENDER_WORK_DIR);
 	}
 
 	// low cost keeps tests fast; the app's delegating encoder verifies the {bcrypt} prefix

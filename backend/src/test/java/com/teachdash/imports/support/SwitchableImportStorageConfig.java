@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -36,6 +37,8 @@ public class SwitchableImportStorageConfig {
 		private volatile boolean failList;
 		private volatile CountDownLatch listEntered;
 		private volatile CountDownLatch listRelease;
+		private final AtomicReference<StreamGate> nextOpen = new AtomicReference<>();
+		private volatile StreamGate heldOpen;
 
 		SwitchableImportStorage(FileStorage disk) {
 			super(disk);
@@ -69,6 +72,17 @@ public class SwitchableImportStorageConfig {
 			return entered != null && entered.await(5, TimeUnit.SECONDS);
 		}
 
+		/**
+		 * The stream of the next open(), and only that one, waits at its first read until the returned gate is
+		 * released.
+		 */
+		public StreamGate holdNextOpen() {
+			StreamGate gate = new StreamGate();
+			heldOpen = gate;
+			nextOpen.set(gate);
+			return gate;
+		}
+
 		public void release() {
 			CountDownLatch release = listRelease;
 			if (release != null) {
@@ -78,6 +92,11 @@ public class SwitchableImportStorageConfig {
 
 		public void reset() {
 			release();
+			nextOpen.set(null);
+			if (heldOpen != null) {
+				heldOpen.release();
+				heldOpen = null;
+			}
 			failAllDeletes = false;
 			failingDeleteKey = null;
 			failList = false;
@@ -120,7 +139,9 @@ public class SwitchableImportStorageConfig {
 
 		@Override
 		public InputStream open(String key, long offset, long length) throws IOException {
-			return disk.open(key, offset, length);
+			InputStream in = disk.open(key, offset, length);
+			StreamGate gate = nextOpen.getAndSet(null);
+			return gate == null ? in : gate.wrap(in);
 		}
 
 		@Override
