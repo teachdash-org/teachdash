@@ -16,7 +16,7 @@
 - [x] 3.1 `ImageHeaderParser.nextMarker`: skip non-`FF` bytes and `FF 00` up to the next marker, ending at the end of the file; update its comment (R1-S17, R4-S22).
 - [x] 3.2 `ImageHeaderParser`: check the PNG, WebP and GIF signature in `png`, `webp` and `gif` (`ImageHeaderParserTest`).
 - [x] 3.3 `AnswerFileSniffer`: correct the class comment (the answer sniff set is separate from the library set, and both share the header check of `ImageHeaderParser`). Proven by reading it in the diff (E5).
-- [ ] 3.4 Run `scripts/full-build` until green.
+- [x] 3.4 Run `scripts/full-build` until green. Closed by a run decision, not by a green local build: the one full run at 53649c262 was red in two tests outside this change, the second run was stopped for lack of memory before it started, and `ci-ok` is green on the same head (PR block "Decisions to check").
 
 ## Workflow follow-up
 
