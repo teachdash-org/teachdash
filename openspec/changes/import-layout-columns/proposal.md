@@ -23,7 +23,7 @@ Requirements: ADDED `content-import` R20 (column order), R21 (continued block); 
 #### Order (R20)
 - D1. All comparisons are in whole numbers on the pixel rectangles, with the first rectangle. Separator: left edge strictly left of 0.45 of the page width and right edge strictly right of 0.55. Left group: centre x strictly below 0.5; exactly 0.5 is the right group.
 - D2. Separators are ordered by top edge, then x, then answer order. A block that is no separator belongs before the first separator (in that order) whose top edge is below the block's centre y; a centre exactly on the top edge is after it. The centre and not the top edge, so that a rectangle that reaches a few pixels over a heading does not change its band.
-- D3. A block beside a separator: when its centre y is within the separator's height (top edge included, bottom edge excluded) and its centre x is lower than the separator's, it comes before that separator. Reason: the engineer's decision "a single-column page with one row of two side-by-side boxes keeps today's order" would fail for a narrow left box and a wide right one, which is a separator.
+- D3. A block beside a separator: when its centre y is within the separator's height (both edges included; fix round 1, F3) and its centre x is lower than the separator's, it comes before that separator. Reason: the engineer's decision "a single-column page with one row of two side-by-side boxes keeps today's order" would fail for a narrow left box and a wide right one, which is a separator.
 - D4. Inside a group the rows rule of R11 stays word for word: rows by centre y (within half the first height), then x.
 - D5. The existing scenario R11-S3 uses blocks at x 0 to 0.75, which are now in two groups. Its rectangles are moved into the left half (x and width halved: widths 0.125, x 0, 0.125, 0.25), so that the same expected orders and tolerances are still checked, with no assertion weaker. This is a change of an existing test: list it in the proposal and as "Engineer must look". Check every other existing scenario and test whose order could change (R11-S4 (a), (c), (e) hold blocks that are separators now; D3 keeps their order; R11-S9 has 8 columns) and say in design.md which tests change.
 
@@ -31,9 +31,9 @@ Requirements: ADDED `content-import` R20 (column order), R21 (continued block); 
 - D6. `continues` is read like `rect`: number checks, a side over 2 pages, clamping, 32 px. It is ignored, and the block stays with its first rectangle, when it is unusable, when it lies wholly inside the block's own first rectangle (no text lost), or when it is over 90% of the page area while at least two blocks have a first rectangle that is not (the same condition as the page-size rule of R11, which itself looks at first rectangles only; otherwise every other block would be dropped as "inside" it). An explicit null or a missing `continues` is no continuation and is not counted.
 - D7. An ignored continuation is not shown to the teacher (no new field or code is allowed by the issue), but it is not silent for us: the INFO line of the finished analysis gets the count of ignored continuations of the accepted answer (a number, no rectangle). An ignored one that lies inside the first rectangle or that is null is not counted. Put under "Engineer must look": the text of such a continuation is in no item and the teacher does not see that.
 - D8. Overlap removal. Blocks are taken largest first, by the summed area of their rectangles, ties in answer order. A rectangle is covered when more than half of ITS OWN area lies on one rectangle of a kept block (for blocks without continuation this is exactly the rule of today, since the later block is never larger). A block is dropped only when EACH of its rectangles is covered. So: a block mostly inside another block's continuation is dropped (the engineer's decision); a block with only one of its two rectangles covered stays whole; a block half or less inside a continuation stays whole. Text may then be in two items, which the teacher sees and can delete; lost text cannot be seen.
-- D9. When a rectangle of a dropped block was covered by a continuation and reaches out of it, the continuation grows to the bounding rectangle of both, so that the dropped block's text is in the stacked image. Later comparisons use the grown rectangle. A first rectangle does not grow: that is R11 of today. When several kept rectangles cover it, the first kept block counts, and its first rectangle before its continuation.
+- D9. When a rectangle of a dropped block was covered by a continuation and reaches out of it, the stacked image takes the bounding rectangle of both, so that the dropped block's text is in it. Comparisons use only the listed rectangles, of the kept block and of the block it absorbed; the bounding rectangle is for the image only (fix round 1, F2). A first rectangle does not grow: that is R11 of today. When several kept rectangles cover it, the first kept block counts, and its first rectangle before its continuation.
 - D10. Two blocks with the same continuation both stay (D8), each with it.
-- D11. Stacked image: both rectangles are cut from the page and drawn on white, first part on top, left-aligned, no gap, width of the wider. The whole stacked image is scaled down by one factor for both parts, never up, so that its longer side is at most `extract-max-side` (2000); JPEG quality `extract-jpeg-quality`. So it is never larger, in pixels or in the worst case of bytes, than a single crop may be today, and no request limit, media limit or timeout is met that a single crop would not meet. Text of a very long pair is smaller than in two crops; accepted, the layout call reads the whole page under the same cap. Undo: one constant.
+- D11. Stacked image: both rectangles are cut from the page and drawn on white, first part on top, left-aligned, no gap, width of the wider. One factor scales both parts, never up, so that the pixel count is at most `extract-max-side` squared (as the largest single crop) and the longer side at most twice `extract-max-side` (fix round 1, F6); JPEG quality `extract-jpeg-quality`. A model may shrink a tall image itself, which we cannot see: a risk. Undo: one constant.
 - D12. The two parts take one crop permit together, are decoded one after the other (only one decoded part in memory at a time) and no part is refused that alone would pass. A part that cannot be decoded is `PAGE_UNREADABLE`, as a single crop (R12-S6): it ends the analysis, nothing is saved half.
 - D13. A stacked block is one call and counts as one for `max-calls-per-page`. If the block fails for any reason (all failure codes, unknown type, `CALL_LIMIT`, a payload the item rules refuse), its image item holds the whole stacked image, both parts. A library with no room for it: as any failed block today (R15-S10).
 - D14. `PageAnalysis.Block` gets the continuation (null when none). It is internal; no response, field or error code changes. `rect` stays the first rectangle.
@@ -50,7 +50,17 @@ Requirements: ADDED `content-import` R20 (column order), R21 (continued block); 
 - Broken, long or cut answers: unchanged layout retry rules hold with `continues` present (a repeated key, a non-object value).
 - Every fixture is invented and drawn by us.
 
-Note added while writing the specs, on D5: of R11-S4 (a), (c) and (e), D3 keeps the order of (a) and (e) but not of (c). There P's centre is exactly on the bottom edge of the separator S, which D3 excludes, so S comes first. D3 is applied as written; the expected order of (c) changes (design.md, "Existing tests that change").
+#### Fix round 1 after spec-critic-1 (main agent, on the engineer's delegation)
+
+It adds to D6 and D7 (F1, F7) and overrides D3, D9 and D11 where they differ; the text of D3, D9 and D11 above is already corrected.
+
+- F1: D19. A continuation that covers two or more OTHER blocks of the answer (each of their rectangles more than half of its own area inside this continuation; counted on the rectangles as listed, before any removal) is too big to be one exercise's continuation: it is unusable, ignored and counted in the log like the others (D6, D7), and all blocks stay. The issue says "an unusable one is ignored and the block stays"; this only says what is unusable. Nothing is lost by it: the blocks it covers stay. So a continuation drops at most ONE block (the case the engineer's decision is about: the model listed the continuation also as a block). That one drop is kept as the issue says, and the INFO line of the analysis also gets the number of blocks dropped because of a continuation (a number only). "Engineer must look": a separate exercise that lies alone inside a too big continuation is dropped, and only the log says so; and D19 itself.
+- F2: comparisons use only the listed rectangles (of the kept block and of the block it absorbed); the bounding rectangle is for the image only. A case with different x is added.
+- F3: D3 includes the bottom edge (closed interval). R11-S4 (c) keeps its order P, S, so that existing test does not change; R20-S5 (c) becomes N, W; a case 1 px below the bottom is added (W, N).
+- F4: the texts of R11, R20 and R21 state the rules as decided (R11: over 50% of its own area); the archived Purpose names both parts of an image.
+- F5: R20-S2 and the new `llmCheck` page have two blocks per column in at least one band, so that a rows order differs.
+- F6: the cap of the stacked image changes (D11). The `llmCheck` page of the continued exercise gets tall parts.
+- F7: when `rect` is unusable and `continues` is usable, the continuation serves as `rect` and the block has no continuation.
 
 ### Research angles
 
@@ -63,10 +73,11 @@ A two-column textbook page comes out with its exercises mixed (5, 6, 11, 7, 8, 1
 ## What Changes
 
 - A page is read column by column; a block over the middle of the page separates what is above and below it (R20).
-- The layout answer may give a block a second rectangle, `continues`. Such a block is one call and one item; its image is the two crops stacked, also when it falls back to an image item (R21).
+- The layout answer may give a block a second rectangle, `continues`. Such a block is one call and one item; its image is the two crops stacked, also when it falls back to an image item (R21). Its pixel count is at most that of the largest single crop, its longer side at most twice it.
+- A continuation over two or more other blocks is ignored; one serves as the rectangle when `rect` is unusable.
 - Overlap removal compares both rectangles, so that no text is dropped unless it is on a kept block.
-- The layout prompt asks for `continues`; the INFO line of an analysis counts the ignored ones.
-- `llmCheck`: both marks of #1220 are removed and a case with Russian column bands is added.
+- The layout prompt asks for `continues`; the INFO line of an analysis counts the ignored ones and the blocks dropped because of a continuation.
+- `llmCheck`: both marks of #1220 are removed, the continued page gets tall parts and a case with Russian column bands is added.
 
 ## Capabilities
 
@@ -85,8 +96,11 @@ None.
 
 Engineer must look:
 
-- Existing tests change: R11-S3 (rectangles moved into the left half, same expected orders), R11-S4 (c) (the separator S now comes before P) and R11-S9 (the same 29 blocks in column order).
+- Existing tests change: R11-S3 (rectangles moved into the left half, same expected orders) and R11-S9 (the same 29 blocks in column order).
 - An ignored continuation is only counted in the log: its text may be in no item and the teacher does not see that.
+- D19: a continuation over two or more other blocks is ignored.
+- A separate exercise that lies alone inside a too big continuation is dropped, and only the log says so. Blocks that lie on the dropped one, and not on the continuation itself, are dropped with it (R21-S7 (a)), so such a continuation can drop more than one block.
+- A wide box on the left with a taller box beside it on the right, centred above its top edge, is read after that box, which today's rows rule may not do.
 
 ## Out of scope
 

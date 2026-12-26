@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: R20 A page is read column by column
-Order SHALL come from the first rectangles in pixels. A separator starts left of 0.45 and ends right of 0.55 of the page width; separators go by top edge, then x. Another block goes before the first separator whose top edge is below its centre, or before a separator it is beside on the left. Between separators, blocks with centre x below 0.5 go first, then the rest, each group by the rows of R11.
+Order SHALL come from the first rectangles in pixels. A separator starts left of 0.45 and ends right of 0.55 of the page width; separators go by top edge, then x. Another block goes before the first separator whose top edge is below its centre, or that it is beside on the left: centre within its height, edges included, and further left. Between separators, blocks with centre x below 0.5 go first, then the rest, each group by the rows of R11.
 
 #### Scenario: content-import/R20-S1 Two columns are read one after the other
 - **GIVEN** as in every scenario of R20 unless it says otherwise, a page of 400 by 400 pixels and a layout answer of `theory` blocks, listed in the order given: R1 {0.5, 0, 0.5, 0.25}, L1 {0, 0, 0.5, 0.25}, R2 {0.5, 0.5, 0.5, 0.25}, L2 {0, 0.5, 0.5, 0.25}
@@ -11,9 +11,9 @@ Order SHALL come from the first rectangles in pixels. A separator starts left of
 - **THEN** the order is L1, L2, R1, R2, so a 2 by 2 grid is read down, then across, and the block requests were sent in that order
 
 #### Scenario: content-import/R20-S2 A full-width block separates two column bands
-- **GIVEN** the blocks B2 {0.5, 0.625, 0.5, 0.25}, A2 {0, 0.625, 0.5, 0.25}, H {0, 0.375, 1, 0.125}, B1 {0.5, 0, 0.5, 0.25}, A1 {0, 0, 0.5, 0.25}
+- **GIVEN** the blocks D {0.5, 0.625, 0.5, 0.25}, B2 {0.5, 0.1875, 0.5, 0.125}, C {0, 0.625, 0.5, 0.25}, H {0, 0.375, 1, 0.125}, B1 {0.5, 0, 0.5, 0.125}, A2 {0, 0.1875, 0.5, 0.125}, A1 {0, 0, 0.5, 0.125}
 - **WHEN** the page is analysed
-- **THEN** the order is A1, B1, H, A2, B2
+- **THEN** the order is A1, A2, B1, B2, H, C, D: each column of a band is read to its end, not row by row
 
 #### Scenario: content-import/R20-S3 Where a separator begins and which side the middle belongs to
 - **GIVEN** L1 {0, 0, 0.25, 0.125}, L2 {0, 0.5, 0.25, 0.125}, R1 {0.5, 0, 0.25, 0.125} and, listed first, a block M at y 0.25 with height 0.125 and with x and width: (a) 0.4475 and 0.105, the pixels 179 to 221; (b) 0.45 and 0.1, the pixels 180 to 220; (c) 0.25 and 0.3, the pixels 100 to 220; (d) 0.45 and 0.25, the pixels 180 to 280
@@ -26,12 +26,12 @@ Order SHALL come from the first rectangles in pixels. A separator starts left of
 - **THEN** (a) Q, H, R; (b) S, T
 
 #### Scenario: content-import/R20-S5 A box beside a wider box keeps its place
-- **GIVEN** (a) W {0.3, 0.25, 0.7, 0.25}, D {0, 0.5, 1, 0.25}, N {0, 0.25, 0.3, 0.25}, U {0, 0, 1, 0.25}; (b) W {0, 0.25, 0.7, 0.25}, D, N {0.7, 0.25, 0.3, 0.25}, U; (c) W {0.3, 0.25, 0.7, 0.125} and N {0, 0.25, 0.25, 0.25}, whose centre is level with W's bottom edge; (d) W {0.3, 0.25, 0.7, 0.25} and N {0, 0.125, 0.25, 0.25}, whose centre is level with W's top edge
+- **GIVEN** (a) W {0.3, 0.25, 0.7, 0.25}, D {0, 0.5, 1, 0.25}, N {0, 0.25, 0.3, 0.25}, U {0, 0, 1, 0.25}; (b) W {0, 0.25, 0.7, 0.25}, D, N {0.7, 0.25, 0.3, 0.25}, U; (c) W {0.3, 0.25, 0.7, 0.125} and N {0, 0.25, 0.25, 0.25}, whose centre is level with W's bottom edge; (d) W {0.3, 0.25, 0.7, 0.25} and N {0, 0.125, 0.25, 0.25}, whose centre is level with W's top edge; (e) the W of (c) and N {0, 0.2525, 0.25, 0.25}, whose centre is 1 pixel below W's bottom edge
 - **WHEN** each is analysed
-- **THEN** (a) U, N, W, D; (b) U, W, N, D; (c) W, N; (d) N, W
+- **THEN** (a) U, N, W, D; (b) U, W, N, D; (c) N, W; (d) N, W; (e) W, N
 
 ### Requirement: R21 A block that goes on elsewhere on the page stays one block
-A block MAY have `continues`, a second rectangle read as `rect`. One that is unusable, inside `rect` or page-sized is ignored and the block stays. A block with one SHALL have one image for its call and its image item: both crops stacked, `rect` on top, on white. It is ordered by `rect`. A block SHALL be dropped as overlapping exactly when each of its rectangles is more than half on one of a kept block; a kept continuation grows over what it covers of a dropped one.
+A block MAY have `continues`, read as `rect` (and as it if `rect` is unusable). One that is unusable, inside `rect`, page-sized or covers 2+ other blocks is ignored. Call and image item SHALL get both crops stacked, `rect` on top, within `extract-max-side`² pixels; R20 uses `rect`. Largest summed area first, a block is dropped when each rectangle is over half on a listed one of a kept block; a kept continuation's crop grows to bound what it covers. The INFO line counts ignored and dropped.
 
 #### Scenario: content-import/R21-S1 A continued exercise is one block with one stacked image
 - **GIVEN** as in every scenario of R21 unless it says otherwise, a page of 400 by 400 pixels, a layout answer whose entries may hold `continues` {x, y, width, height} beside `rect`, and `theory` blocks with valid answers; here a course with instruction language `ru`, a page whose four horizontal bands of 100 pixels each have their own colour, and the blocks X, a `gap-fill` {0, 0.75, 0.5, 0.25} continued by {0.5, 0.25, 0.5, 0.25}, then Y {0, 0.5, 0.5, 0.25} and Z {0.5, 0, 0.5, 0.25}, the answer for X in Russian with `answerSource` "suggested" and those for Y and Z in English and Russian
@@ -43,30 +43,30 @@ A block MAY have `continues`, a second rectangle read as `rect`. One that is unu
 - **WHEN** the page is analysed
 - **THEN** the block request's image is 300 by 200 pixels: the upper 100 rows are the rectangle, the lower 100 hold the continuation, clamped to the page, in the left 100 pixels and white to the right of it
 
-#### Scenario: content-import/R21-S3 The stacked image is scaled down to the cap as one
-- **GIVEN** as in every scenario of R21 unless it says otherwise, a page of 400 by 400 pixels, a layout answer whose entries may hold `continues` {x, y, width, height} beside `rect`, and `theory` blocks with valid answers; here the default cap of 2000, a page 400 pixels wide and 2400 high whose upper and lower halves have their own colours, and one block {0, 0, 1, 0.5} continued by {0, 0.5, 0.5, 0.5}
-- **WHEN** the page is analysed
-- **THEN** the block request's image is 333 by 2000 pixels: the upper 1000 rows in the first colour over the full width, the lower 1000 in the second over the left 167 pixels and white beside them
+#### Scenario: content-import/R21-S3 The stacked image is capped by its pixel count and its longer side, as one
+- **GIVEN** as in every scenario of R21 unless it says otherwise, a page of 400 by 400 pixels, a layout answer whose entries may hold `continues` {x, y, width, height} beside `rect`, and `theory` blocks with valid answers; here the default `extract-max-side` of 2000, one block {0, 0, 1, 0.5} continued by {0, 0.5, 0.5, 0.5}, and pages whose upper and lower halves have their own colours: (a) 400 by 2400; (b) 1200 by 6000; (c) 4000 by 4000
+- **WHEN** each page is analysed
+- **THEN** the block request's image is (a) 400 by 2400, not scaled, though a single crop's longer side is at most 2000; (b) 800 by 4000, scaled by its longer side; (c) 2000 by 2000, scaled to 4000000 pixels; in each the upper half is in the first colour over the full width, and the lower half in the second over the left half and white beside it
 
 #### Scenario: content-import/R21-S4 An unusable continuation is ignored and the block stays
 - **GIVEN** as in every scenario of R21 unless it says otherwise, a page of 400 by 400 pixels, a layout answer whose entries may hold `continues` {x, y, width, height} beside `rect`, and `theory` blocks with valid answers; here eight blocks {0, y, 0.5, 0.125} with y from 0 to 0.875, whose `continues` are: a string; an array; an object with no `height`; a width of 0.075; a width of 2.5; null; {0, 0.75, 0.25, 0.125}, which lies inside the seventh block; and none for the eighth
 - **WHEN** the page is analysed, the log output being captured
-- **THEN** there are eight blocks, each extracted from a crop of 200 by 50 pixels, after one layout request; the INFO line of the finished analysis counts 5 ignored continuations (not the null one, not the one inside its block, not the missing one) and holds no rectangle
+- **THEN** there are eight blocks, each extracted from a crop of 200 by 50 pixels, after one layout request; the INFO line of the finished analysis counts 5 ignored continuations (not the null one, not the one inside its block, not the missing one) and 0 blocks dropped because of a continuation, and holds no rectangle
 
 #### Scenario: content-import/R21-S5 A continuation over the whole page is ignored beside other blocks
 - **GIVEN** as in every scenario of R21 unless it says otherwise, a page of 400 by 400 pixels, a layout answer whose entries may hold `continues` {x, y, width, height} beside `rect`, and `theory` blocks with valid answers; here A {0, 0, 0.5, 0.25} and B {0, 0.5, 0.5, 0.25}: (a) A continued by {0, 0, 1, 0.95}, and B; (b) that A alone; (c) A continued by {0, 0, 1, 0.9}, and B
 - **WHEN** each is analysed
-- **THEN** (a) keeps A and B, each with an image of 200 by 100 pixels, and counts one ignored continuation; (b) keeps the continuation: A's image is 400 by 480; (c) keeps the continuation, which is exactly 90% of the page: A's image is 400 by 460 and B, inside it, is dropped
+- **THEN** (a) keeps A and B, each with an image of 200 by 100 pixels, and counts one ignored continuation in the INFO line; (b) keeps the continuation: A's image is 400 by 480; (c) keeps the continuation, which is exactly 90% of the page: A's image is 400 by 460 and B, inside it, is dropped and counted as dropped because of it
 
 #### Scenario: content-import/R21-S6 Which blocks of a continued page are dropped
 - **GIVEN** as in every scenario of R21 unless it says otherwise, a page of 400 by 400 pixels, a layout answer whose entries may hold `continues` {x, y, width, height} beside `rect`, and `theory` blocks with valid answers; here P {0, 0.75, 0.5, 0.25} continued by C {0.5, 0, 0.5, 0.5}, listed last, and before it: (a) Q {0.5, 0, 0.5, 0.5}; (b) Q {0.5, 0.375, 0.5, 0.25}; (c) Q {0.5, 0, 0.5, 0.25} continued by {0, 0, 0.5, 0.25}; (d) Q {0.5, 0, 0.5, 0.25} continued by {0, 0.75, 0.5, 0.25}
 - **WHEN** each is analysed
-- **THEN** (a) keeps only P, which is larger by the sum of its two rectangles, its image 200 by 300; (b) keeps P and Q, which is exactly half on C; (c) keeps P and Q whole, Q with an image of 200 by 200, as its continuation is on no kept block; (d) keeps only P, as each rectangle of Q is on it
+- **THEN** (a) keeps only P, which is larger by the sum of its two rectangles, its image 200 by 300; (b) keeps P and Q, which is exactly half on C; (c) keeps P and Q whole, Q with an image of 200 by 200, as its continuation is on no kept block; (d) keeps only P, as each rectangle of Q is on it; the INFO line counts, as blocks dropped because of a continuation, 1 in (a) and (d) and 0 in (b) and (c)
 
 #### Scenario: content-import/R21-S7 A kept continuation grows over a dropped block
-- **GIVEN** as in every scenario of R21 unless it says otherwise, a page of 400 by 400 pixels, a layout answer whose entries may hold `continues` {x, y, width, height} beside `rect`, and `theory` blocks with valid answers; here, with C {0.5, 0, 0.5, 0.5}: (a) P {0, 0.75, 0.5, 0.25} continued by C, Q {0.5, 0.25, 0.5, 0.375} and T {0.5, 0.5, 0.5, 0.125}; (b) P continued by C, M {0, 0.5, 0.5, 0.25} continued by C, and Q; (c) P continued by C and V {0, 0.6875, 0.5, 0.25}; (d) K {0, 0, 0.5, 0.5} continued by {0, 0.3125, 0.5, 0.5}, and U {0, 0.25, 0.5, 0.375}
+- **GIVEN** as in every scenario of R21 unless it says otherwise, a page of 400 by 400 pixels, a layout answer whose entries may hold `continues` {x, y, width, height} beside `rect`, and `theory` blocks with valid answers; here, with C {0.5, 0, 0.5, 0.5}: (a) P {0, 0.75, 0.5, 0.25} continued by C, Q {0.5, 0.25, 0.5, 0.375} and T {0.5, 0.5, 0.5, 0.125}; (b) P continued by C, M {0, 0.5, 0.5, 0.25} continued by C, and Q; (c) P continued by C and V {0, 0.6875, 0.5, 0.25}; (d) K {0, 0, 0.5, 0.5} continued by {0, 0.3125, 0.5, 0.5}, and U {0, 0.25, 0.5, 0.375}; (e) P continued by C, Q {0.375, 0.25, 0.5, 0.3} and Z {0.375, 0, 0.125, 0.25}
 - **WHEN** each is analysed
-- **THEN** (a) keeps only P, its image 200 by 350: Q is dropped, C grows to {0.5, 0, 0.5, 0.625}, and T, inside the grown rectangle only, is dropped too; (b) keeps M and P, as two blocks with the same continuation both stay; only P, the first kept, grows: M's image is 200 by 300 and P's 200 by 350; (c) keeps only P, its image 200 by 300, as a first rectangle and its continuation do not grow for a block on the first; (d) keeps only K, its image 200 by 400, as U is on K's first rectangle, which counts before the continuation
+- **THEN** (a) keeps only P, its image 200 by 350: Q is dropped, P's continuation crop grows to {0.5, 0, 0.5, 0.625}, and T, which is not on C but lies on Q, is dropped too; (b) keeps M and P, as two blocks with the same continuation both stay; only P, the first kept, grows: M's image is 200 by 300 and P's 200 by 350; (c) keeps only P, its image 200 by 300, as a first rectangle and its continuation do not grow for a block on the first; (d) keeps only K, its image 200 by 400, as U is on K's first rectangle, which counts before the continuation; (e) keeps Z, then P, whose image is 250 by 320: Z lies inside the rectangle that bounds C and Q but on neither of them, so it stays, with an image of 50 by 100; the INFO line counts 2 blocks dropped because of a continuation in (a) and 0 in (c)
 
 #### Scenario: content-import/R21-S8 Both parts are decoded one after the other under one crop permit
 - **GIVEN** a page of 1000 by 1000 pixels, an image reader that records each decode, and then three crops of two rectangles whose page streams block on the first read until released
@@ -88,10 +88,20 @@ A block MAY have `continues`, a second rectangle read as `rect`. One that is unu
 - **WHEN** the page is analysed
 - **THEN** the texts of the layout request give the answer shape with an optional `continues` holding `x`, `y`, `width` and `height`, say to use it only for one exercise or text that goes on in another column of the same page, and never to list the continuation as a block of its own
 
+#### Scenario: content-import/R21-S12 A continuation stands for a rectangle that cannot be used
+- **GIVEN** as in every scenario of R21 unless it says otherwise, a page of 400 by 400 pixels, a layout answer whose entries may hold `continues` {x, y, width, height} beside `rect`, and `theory` blocks with valid answers; here A {0, 0, 0.5, 0.25} and a block whose `continues` is {0.5, 0, 0.5, 0.25} and whose `rect` is: (a) {0, 0.95, 0.5, 0.05}, 20 pixels high; (b) missing
+- **WHEN** each is analysed, the log output being captured
+- **THEN** each result has two blocks, A and then one with `rect` {0.5, 0, 0.5, 0.25}, whose only image is 200 by 100 pixels; the INFO line counts 0 ignored continuations
+
+#### Scenario: content-import/R21-S13 A continuation over two other blocks is ignored
+- **GIVEN** as in every scenario of R21 unless it says otherwise, a page of 400 by 400 pixels, a layout answer whose entries may hold `continues` {x, y, width, height} beside `rect`, and `theory` blocks with valid answers; here P {0, 0.75, 0.5, 0.25} continued by C {0.5, 0, 0.5, 0.85}, with A {0.5, 0, 0.5, 0.25} and B {0.5, 0.375, 0.5, 0.25}: (a) P, A and B; (b) P and A; (c) P and A listed twice
+- **WHEN** each is analysed, the log output being captured
+- **THEN** (a) keeps all three, P with an image of 200 by 100 pixels, and the INFO line counts 1 ignored continuation and 0 blocks dropped because of one; (b) keeps only P, its image 200 by 440, and counts 0 ignored and 1 dropped; (c) ignores the continuation too, as the blocks are counted before any is removed, then keeps P and one A, and counts 1 ignored and 0 dropped
+
 ## MODIFIED Requirements
 
 ### Requirement: R11 A whole page is analysed into blocks by one validated layout call
-One call SHALL ask for blocks: type or `unknown`, `rect` in page fractions, `continues` (R21). An unusable answer is asked once more. Of the first `max-blocks` entries drop sides over 2 pages; clamped, pixels: under 32; >90% of the page beside 2+ not over; largest first, over 50% of the smaller on a kept one (R21). Order: R20; in a group, rows by centre y (within half the first height), then x. No extractor: type null. No block, failed call (`causeCode`) or page side <32: `LAYOUT_INVALID`.
+One call SHALL ask for blocks: type or `unknown`, `rect` in page fractions, `continues` (R21). An unusable answer is asked once more. Of the first `max-blocks` entries drop sides over 2 pages; clamped, pixels: under 32; >90% of the page beside 2+ not over; largest first, over 50% of its area on a kept one (R21). Order: R20; in a group, rows by centre y (within half the first height), then x. No extractor: type null. No block, failed call (`causeCode`) or page side <32: `LAYOUT_INVALID`.
 
 #### Scenario: content-import/R11-S1 A page with English and Russian content becomes extracted blocks
 - **GIVEN** as in every scenario of R11 to R13 unless it says otherwise, a page of 400 by 400 pixels, a course with instruction language `en` and no target language, a layout answer `{"blocks": [{"type", "rect": {x, y, width, height}}]}` and a rectangle written {x, y, width, height}; here teacher A with an `en` course and a `ru` course and for each a layout answer listing a `gap-fill` block {0, 0.5, 1, 0.25} and then a `theory` block {0, 0, 1, 0.25}, the `ru` course's layout answer in a ```` ```json ```` code fence and with an unknown key `note` beside `blocks` and in a block, on a page whose four horizontal bands of 100 pixels each have their own colour, with valid block answers in English for the first course and in Russian for the second, the `gap-fill` answers with `answerSource` "suggested"
@@ -111,7 +121,7 @@ One call SHALL ask for blocks: type or `unknown`, `rect` in page fractions, `con
 #### Scenario: content-import/R11-S4 Of two blocks that overlap by more than half of the smaller one, only one stays
 - **GIVEN** layout answers of `theory` blocks, with P {0, 0, 0.5, 0.5}: (a) P, Q {0.25, 0, 0.5, 0.5}; (b) R {0.1875, 0, 0.5, 0.5}, P; (c) S {0.4375, 0, 0.125, 0.25}, P; (d) T {0.4, 0, 0.125, 0.25}, P; (e) C {0.375, 0, 0.375, 0.25}, B {0.1875, 0, 0.4375, 0.25}, A {0, 0, 0.5, 0.25}; (f) M {0.6, 0, 0.2, 0.25}, N {0.7, 0, 0.2, 0.25}
 - **WHEN** each is analysed
-- **THEN** (a) keeps P and Q, whose overlap is exactly 50%; (b) keeps only R, the first of two equal areas (overlap 62.5%); (c) keeps P and S (exactly 50% of S), S first: S spans the middle of the page and P's centre is level with its bottom edge (R20); (d) keeps only P, the larger, though T was listed first (80%); (e) keeps A then C: B is dropped against A, and C is compared only with kept blocks, of which A covers a third of it; (f) keeps M and N, which in pixels (240 to 320 and 280 to 360) overlap by exactly 50%, though in floating-point fractions it is more; areas and overlap are those of the rounded pixel rectangles
+- **THEN** (a) keeps P and Q, whose overlap is exactly 50%; (b) keeps only R, the first of two equal areas (overlap 62.5%); (c) keeps P and S (exactly 50% of S); (d) keeps only P, the larger, though T was listed first (80%); (e) keeps A then C: B is dropped against A, and C is compared only with kept blocks, of which A covers a third of it; (f) keeps M and N, which in pixels (240 to 320 and 280 to 360) overlap by exactly 50%, though in floating-point fractions it is more; areas and overlap are those of the rounded pixel rectangles
 
 #### Scenario: content-import/R11-S5 A block over the whole page is dropped when it holds others
 - **GIVEN** layout answers with the small blocks K {0, 0, 0.5, 0.25} and L {0, 0.5, 0.5, 0.25} and the large blocks W {0, 0, 1, 0.95} and V {0, 0, 0.95, 1}: (a) W, K, L; (b) W, K; (c) {-0.5, 0, 1.5, 0.9}, K, L; (d) W, V, K; (e) {0, 0, 0.9001, 1}, K, L
