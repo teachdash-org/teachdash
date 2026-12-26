@@ -71,7 +71,7 @@ Unattended run.
 
 ### Decisions after the build (decided by the main agent on the engineer's delegation)
 
-- **C1.** R6-S14 also holds when the answers read after a send failed and the item shows its result with "Try again": one minimal optional prop of `ui/AnswerFrame.tsx` drops that state, and the page keeps the set of saved items that no read has shown yet.
+- **C1.** R6-S14 also holds when the answers read after a send failed and the item shows its result with "Try again": one minimal optional prop of `ui/AnswerFrame.tsx` (`removedSave`) drops that state, and the page keeps the saved items that no applied page read has covered yet.
 - **C2.** A review and a reset seen in one read: only the reset is said (one page message). R6 does not promise both; known limit.
 - **C3.** Known limits: a teacher's reset first seen by the item's own read right after a send is shown and not announced; a change applied while the connection is lost is shown and not announced later.
 - **C4.** While the session error of a second session read stands, the kept lesson's own error keeps its text and has no "Try again", so the page has one (R5-S17).
