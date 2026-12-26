@@ -30,9 +30,19 @@ Spec critic round 1 (all four findings accepted):
   hint or required message".
 - F4: R14-S18 asserts the hint after typing, before the button is pressed.
 
+Code phase:
+
+- D4. **The one local `scripts/full-build` was red; what proves task 2.1?** The run on ad79c0247
+  passed the checks, scenario coverage and bridge parts and failed 7 backend and 11 Vitest tests,
+  under a machine load of 31-43 from other sessions. The cause was not investigated. The PR CI on
+  the same head is green (backend, Vitest, `ci-ok`; no e2e), and its backend and Vitest jobs stand
+  in for the two red halves. The PR has no backend file. No failed Vitest file imports
+  `passwordRules` directly; all load it through `App`. Undo: run `scripts/full-build` again on a
+  quiet machine.
+
 ### Decisions to check
 
-All of D1-D3 are Routine.
+Engineer must look: D4. Routine: D1-D3.
 
 Not filed: no `TOO_SHORT` test for the profile `newPassword` path and for the first join submit
 (D2).

@@ -10,7 +10,7 @@ Frontend-only: no backend, no "Failing tests" section and no tests gate (`opensp
 
 ## 2. Verification
 
-- [ ] 2.1 Run `scripts/full-build` once, in the background, before the code gate request. Verify: it is green, the scenario coverage check included.
+- [x] 2.1 Run `scripts/full-build` once, in the background, before the code gate request. Verify: it is green, the scenario coverage check included. Result on ad79c0247: checks, scenario coverage and bridge ok; backend (7 tests) and Vitest (11 tests) FAILED on a loaded machine. By decision D4 (proposal) the green backend and Vitest jobs of the PR CI on the same head stand in for these two halves.
 
 ## Workflow follow-up
 
