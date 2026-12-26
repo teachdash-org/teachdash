@@ -49,6 +49,27 @@ public class ImportFileRepository {
 			long count) {
 	}
 
+	/** What a render run reads of its import; the job and the attempt are null once the import has ended. */
+	public record RenderRow(
+			UUID teacherId,
+			String status,
+			UUID renderJobId,
+			Integer renderAttempt,
+			long sizeBytes,
+			String storageKey) {
+	}
+
+	/** The number of page rows of an import and their bytes. */
+	public record PageTotals(
+			int count,
+			long bytes) {
+	}
+
+	private static final String RENDER_ROW = """
+			select teacher_id, status, render_job_id, render_attempt, size_bytes, storage_key
+			from import_files where id = :id
+			""";
+
 	private final JdbcClient jdbc;
 
 	public ImportFileRepository(JdbcClient jdbc) {
@@ -68,6 +89,10 @@ public class ImportFileRepository {
 				.param("key", file.storageKey())
 				.param("createdAt", Timestamp.from(file.createdAt()))
 				.update();
+		insertPage(page);
+	}
+
+	public void insertPage(ImportPage page) {
 		jdbc.sql("""
 				insert into import_pages (import_id, n, width, height, storage_key, size_bytes)
 				values (:importId, :n, :width, :height, :key, :size)
@@ -97,6 +122,85 @@ public class ImportFileRepository {
 				.param("jobId", renderJobId)
 				.param("createdAt", Timestamp.from(file.createdAt()))
 				.update();
+	}
+
+	public Optional<RenderRow> findRender(UUID id) {
+		return renderRow(RENDER_ROW, id);
+	}
+
+	/** As {@link #findRender}, and locks the row for the rest of the transaction. */
+	public Optional<RenderRow> lockRender(UUID id) {
+		return renderRow(RENDER_ROW + "for update", id);
+	}
+
+	private Optional<RenderRow> renderRow(String sql, UUID id) {
+		return jdbc.sql(sql)
+				.param("id", id)
+				.query((rs, row) -> new RenderRow(
+						rs.getObject("teacher_id", UUID.class),
+						rs.getString("status"),
+						rs.getObject("render_job_id", UUID.class),
+						rs.getObject("render_attempt", Integer.class),
+						rs.getLong("size_bytes"),
+						rs.getString("storage_key")))
+				.optional();
+	}
+
+	/** Starts a run of a processing import: its number, and the size of the PDF as long as there is no page. */
+	public void startRender(UUID id, int attempt, long sizeBytes) {
+		jdbc.sql("update import_files set render_attempt = :attempt, size_bytes = :size where id = :id")
+				.param("attempt", attempt)
+				.param("size", sizeBytes)
+				.param("id", id)
+				.update();
+	}
+
+	public void setSize(UUID id, long sizeBytes) {
+		jdbc.sql("update import_files set size_bytes = :size where id = :id")
+				.param("size", sizeBytes)
+				.param("id", id)
+				.update();
+	}
+
+	public void finishRender(UUID id, long sizeBytes) {
+		jdbc.sql("""
+				update import_files
+				set status = 'ready', size_bytes = :size, storage_key = null, render_job_id = null, render_attempt = null
+				where id = :id
+				""")
+				.param("size", sizeBytes)
+				.param("id", id)
+				.update();
+	}
+
+	public void failRender(UUID id, String failureCode) {
+		jdbc.sql("""
+				update import_files
+				set status = 'failed', failure_code = :code, size_bytes = 0, storage_key = null, render_job_id = null,
+				    render_attempt = null
+				where id = :id
+				""")
+				.param("code", failureCode)
+				.param("id", id)
+				.update();
+	}
+
+	public PageTotals pageTotals(UUID importId) {
+		return jdbc.sql("""
+				select count(*) as count, coalesce(sum(size_bytes), 0) as bytes
+				from import_pages where import_id = :id
+				""")
+				.param("id", importId)
+				.query((rs, row) -> new PageTotals(rs.getInt("count"), rs.getLong("bytes")))
+				.single();
+	}
+
+	/** Deletes the page rows of an import and returns the keys of their bytes. */
+	public List<String> deletePages(UUID importId) {
+		return jdbc.sql("delete from import_pages where import_id = :id returning storage_key")
+				.param("id", importId)
+				.query(String.class)
+				.list();
 	}
 
 	public Usage usage(UUID teacherId) {

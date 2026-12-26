@@ -156,7 +156,7 @@ public class ImportService {
 				.orElseThrow(ApiException::unsupportedFileType);
 		int[] dimensions = readDimensions(file);
 		requireAllowed(teacherId, file.getSize(), imageMaxBytes);
-		String key = newStorageKey();
+		String key = ImportStorage.newKey();
 		ImportFile saved = newImport(teacherId, contentType, store(key, file), key, ImportFile.READY);
 		ImportPage page = new ImportPage(saved.id(), 1, dimensions[0], dimensions[1], key, saved.sizeBytes());
 		insert(saved, () -> imports.insert(saved, page));
@@ -166,7 +166,7 @@ public class ImportService {
 	/** The PDF is not parsed here: the render job reads it. */
 	private ImportFile uploadPdf(UUID teacherId, MultipartFile file) {
 		requireAllowed(teacherId, file.getSize(), pdfMaxBytes);
-		String key = newStorageKey();
+		String key = ImportStorage.newKey();
 		ImportFile saved = newImport(teacherId, PDF, store(key, file), key, ImportFile.PROCESSING);
 		insert(saved, () -> {
 			UUID jobId = jobs.enqueue(
@@ -441,10 +441,5 @@ public class ImportService {
 		catch (IOException e) {
 			throw new UncheckedIOException(e);
 		}
-	}
-
-	private static String newStorageKey() {
-		String text = UUID.randomUUID().toString();
-		return text.substring(0, 2) + "/" + text.substring(2, 4) + "/" + text;
 	}
 }
