@@ -39,7 +39,7 @@ Upload, list and import responses SHALL give `fileName` (string or null): the pa
 - **THEN** `fileName` is `a "1".png`, `ab.png`, `a%22.png` and, unchanged, `100%20 %2522 %0a.png`
 
 #### Scenario: content-import/R33-S8 A name of only white space and format characters is null
-- **GIVEN** a logged-in teacher A and the names "" (empty), three spaces, U+00A0, U+200B U+200F (format characters only), TAB U+0001 and U+3164 (neither white space nor a format character, though it shows nothing)
+- **GIVEN** a logged-in teacher A and the names "" (empty), three spaces, U+00A0, U+200B U+200F (format characters only), TAB U+0001, U+200F, a space, U+200F (white space between format characters) and U+3164 (neither white space nor a format character, though it shows nothing)
 - **WHEN** teacher A uploads a valid PNG under each name, as raw UTF-8 bytes
 - **THEN** each response is 201 with the property `fileName` present and null, except the last, whose `fileName` is U+3164 as sent, and the import is stored
 

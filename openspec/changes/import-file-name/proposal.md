@@ -65,6 +65,8 @@ the engineer's delegation. The "Decisions" of #1283, written by the engineer, st
   show nothing (U+3164, U+2800, a lone combining mark) is stored as it is.
 - D18 (M). The name may arrive as `filename`, `filename*` (wins when both are there) or an encoded word; the
   cleaning is the same for all.
+- D19 (M). F2: R33-S8 also gets the name U+200F, space, U+200F, expected null: the rule "only white space and format
+  characters" already says it, no test showed it. Tests gate re-approved for it.
 
 ### Superseded earlier decisions (for "Engineer must look")
 

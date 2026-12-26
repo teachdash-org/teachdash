@@ -32,7 +32,7 @@ break. No test only proves that V55 ran.
 
 ## 2. Test review
 
-- [ ] 2.1 Engineer approves tests in the PR. HARD STOP
+- [x] 2.1 Engineer approves tests in the PR. HARD STOP
 
 ## 3. Backend implementation
 
@@ -51,8 +51,8 @@ break. No test only proves that V55 ran.
 
 ## 4. Verification
 
-- [ ] 4.1 `scripts/full-build` is green, scenario coverage included.
-- [ ] 4.2 Fetch `origin/main`; V55 is still the next free migration and
+- [x] 4.1 `scripts/full-build` is green, scenario coverage included.
+- [x] 4.2 Fetch `origin/main`; V55 is still the next free migration and
       `git merge-tree --write-tree HEAD origin/main` is clean.
 
 ## Workflow follow-up
