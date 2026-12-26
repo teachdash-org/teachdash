@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
+import java.util.NoSuchElementException;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -186,23 +187,43 @@ class ImportDraftLogTest extends ImportDraftSaveTestBase {
 		// and when the next attempt fails with a class of its own, below the analyser, which replaces it
 		doThrow(new UnsupportedOperationException(EXCEPTION)).when(llm).complete(any());
 		when(ctx.attempt()).thenReturn(2);
+		List<ILoggingEvent> events = eventsOfAFailedRun(handler, ctx);
+
+		// then one line names the draft and that class, and none holds the message
+		assertFailureLine(events, draft.id(), "UnsupportedOperationException");
+
+		// and when the next attempt fails outside the analyser, so nothing has replaced the exception
+		doThrow(new NoSuchElementException(EXCEPTION)).when(ctx).jobId();
+		when(ctx.attempt()).thenReturn(3);
+		events = eventsOfAFailedRun(handler, ctx);
+
+		// then
+		assertFailureLine(events, draft.id(), "NoSuchElementException");
+	}
+
+	/** Everything logged while the handler throws. */
+	private static List<ILoggingEvent> eventsOfAFailedRun(JobHandler handler, JobContext ctx) {
 		ListAppender<ILoggingEvent> appender = new ListAppender<>();
 		appender.start();
 		Logger root = (Logger) LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME);
 		root.addAppender(appender);
-		List<String> lines;
 		try {
 			assertThrows(RuntimeException.class, () -> handler.handle(ctx));
-			lines = appender.list.stream().map(ImportDraftLogTest::textOf).toList();
+			return List.copyOf(appender.list);
 		}
 		finally {
 			root.detachAppender(appender);
 			appender.stop();
 		}
+	}
 
-		// then one line names the draft and that class, and none holds the message
-		assertEquals(1, lines.stream()
-				.filter(line -> line.contains(draft.id().toString()) && line.contains("UnsupportedOperationException"))
+	/** One WARN line names the draft and the class, and no line holds the exception's message. */
+	private static void assertFailureLine(List<ILoggingEvent> events, UUID draftId, String name) {
+		List<String> lines = events.stream().map(ImportDraftLogTest::textOf).toList();
+		assertEquals(1, events.stream()
+				.filter(event -> event.getLevel() == Level.WARN)
+				.map(ImportDraftLogTest::textOf)
+				.filter(line -> line.contains(draftId.toString()) && line.contains(name))
 				.count(), "lines: " + lines);
 		assertFalse(String.join("\n", lines).contains(EXCEPTION), "lines: " + lines);
 	}
