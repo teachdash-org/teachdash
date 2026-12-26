@@ -5,6 +5,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type MouseEvent,
 } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useOutletContext, useParams } from 'react-router'
@@ -32,7 +33,7 @@ import { ConfirmCloseDialog } from './CloseAllLessonsDialog'
 import { LessonParts } from './LessonParts'
 import { countAnswers, numberItems } from './liveAnswerCounts'
 import { LiveStudentAnswers } from './LiveStudentAnswers'
-import { useUnsavedDrafts } from './useDraftGuard'
+import { useDraftLeaveGuard, useUnsavedDrafts } from './useDraftGuard'
 import { useLessonPreview } from './useLessonPreview'
 import { useLiveAnswers, type SessionCheck } from './useLiveAnswers'
 
@@ -68,18 +69,29 @@ function Live({ sessionId }: { sessionId: string }) {
   const [refocus, setRefocus] = useState(0)
   // The "End live lesson" button while its confirmation is open.
   const [ending, setEnding] = useState<HTMLElement | null>(null)
-  // The participant whose answers are open; the name outlives their place in the list.
+  // The participant whose answers are open; the name outlives their place in the list. `kept`
+  // is set when the session ended or they left while the panel held typed text.
   const [selected, setSelected] = useState<{
     studentId: string
     name: string
+    kept?: 'ended' | 'left'
   } | null>(null)
-  // Whose row the list is to focus as it comes back.
-  const [returnTo, setReturnTo] = useState<string>()
+  // Whose row the list is to focus as it comes back; after a leave only if the focus was in
+  // the panel.
+  const [returnTo, setReturnTo] = useState<{
+    studentId: string
+    left: boolean
+  }>()
+  const panelHadFocus = useRef(false)
+  const onPanelRemoved = useCallback((hadFocus: boolean) => {
+    panelHadFocus.current = hadFocus
+  }, [])
   // The answers with typed text that leaving would lose.
-  const { drafts, onUnsaved } = useUnsavedDrafts()
+  const { drafts, unsaved, onUnsaved } = useUnsavedDrafts()
   const ownEnd = useRef(false)
   const title = useRef<HTMLHeadingElement>(null)
   const head = useRef<HTMLDivElement>(null)
+  const { guard, dialog } = useDraftLeaveGuard(unsaved, title)
   const headings = useRef(new Map<string, HTMLHeadingElement>())
   const mounted = useRef(false)
   const readSeq = useRef(0)
@@ -245,8 +257,26 @@ function Live({ sessionId }: { sessionId: string }) {
   if (status === 'ended' && !ended) setEnded(true)
   const lost = status === 'lost'
 
+  // At the end of the session, or as the open participant leaves the list, the panel stays
+  // only for typed text that would be lost (R3, R9).
+  const listed = participants.some(
+    (each) => each.studentId === selected?.studentId,
+  )
+  if (selected && !selected.kept && (ended || (session && !listed))) {
+    const kept = ended ? 'ended' : 'left'
+    if (unsaved) {
+      setSelected({ ...selected, kept })
+    } else {
+      setSelected(null)
+      if (kept === 'left') {
+        setReturnTo({ studentId: selected.studentId, left: true })
+        setAnswerNews(t('live.answers.left', { name: selected.name }))
+      }
+    }
+  }
+
   function sidePanel() {
-    if (selected && lesson) {
+    if (selected && lesson && (running || selected.kept)) {
       const { studentId, name } = selected
       return (
         <LiveStudentAnswers
@@ -264,21 +294,33 @@ function Live({ sessionId }: { sessionId: string }) {
           watch={answers.watch}
           reread={answers.reread}
           onRetry={(id) => void answers.retry(id)}
-          onBack={() => {
-            setReturnTo(studentId)
-            setSelected(null)
-          }}
+          left={selected.kept === 'left' && !listed}
+          onRemoved={onPanelRemoved}
+          onBack={(opener) =>
+            guard.leave(() => {
+              setReturnTo({ studentId, left: false })
+              setSelected(null)
+              // With no list to come back to, the h1 takes the focus.
+              setRefocus((count) => count + 1)
+            }, opener)
+          }
         />
       )
     }
+    if (!running) return undefined
     return (
       <LiveParticipants
         participants={participants.map((each) => ({
           ...each,
           answers: counts?.students.get(each.studentId),
         }))}
-        returnTo={returnTo}
-        onOpen={(studentId, name) => setSelected({ studentId, name })}
+        returnTo={returnTo?.studentId}
+        returnOnlyIf={returnTo?.left ? panelHadFocus : undefined}
+        onOpen={(studentId, name) => {
+          // Emptied, so that the same text is read again later.
+          setAnswerNews('')
+          setSelected({ studentId, name })
+        }}
         onRetry={(studentId) => void answers.retry(studentId)}
       />
     )
@@ -322,6 +364,7 @@ function Live({ sessionId }: { sessionId: string }) {
   const lessonHref = session
     ? `/teacher/courses/${encodeURIComponent(session.courseId)}/lessons/${encodeURIComponent(session.lessonId)}`
     : ''
+  const toLesson = () => void navigate(lessonHref)
   function lessonArea() {
     return (
       <>
@@ -369,7 +412,10 @@ function Live({ sessionId }: { sessionId: string }) {
       head={
         <>
           {running && wide ? (
-            <BackLink to={lessonHref}>
+            <BackLink
+              to={lessonHref}
+              onClick={(event) => void guard.guardClick(event, toLesson)}
+            >
               {t('lessonPreview.back', { lesson: lessonName })}
             </BackLink>
           ) : null}
@@ -382,7 +428,8 @@ function Live({ sessionId }: { sessionId: string }) {
                 ? {
                     label: preview.courseTitle ?? t('tree.course'),
                     target: lessonName,
-                    onClick: () => void navigate(lessonHref),
+                    onClick: (event: MouseEvent<HTMLButtonElement>) =>
+                      guard.leave(toLesson, event.currentTarget),
                     avoidBelow: head,
                   }
                 : undefined
@@ -429,7 +476,7 @@ function Live({ sessionId }: { sessionId: string }) {
           />
         </>
       }
-      panel={running ? sidePanel() : undefined}
+      panel={read.status === 'ready' ? sidePanel() : undefined}
     >
       {read.status === 'loading' ? (
         <Text>{t('ui.loading')}</Text>
@@ -449,11 +496,17 @@ function Live({ sessionId }: { sessionId: string }) {
         </Text>
       ) : ended ? (
         <Text>
-          <TextLink to={lessonHref}>{t('live.toLesson')}</TextLink>
+          <TextLink
+            to={lessonHref}
+            onClick={(event) => void guard.guardClick(event, toLesson)}
+          >
+            {t('live.toLesson')}
+          </TextLink>
         </Text>
       ) : (
         lessonArea()
       )}
+      {dialog}
       {/* An end from elsewhere removes the dialog, and its request's late answer with it. */}
       {ending && running ? (
         <ConfirmCloseDialog

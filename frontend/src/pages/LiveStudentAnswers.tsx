@@ -30,6 +30,8 @@ export function LiveStudentAnswers({
   reread,
   onRetry,
   onBack,
+  left,
+  onRemoved,
 }: {
   studentId: string
   name: string
@@ -49,7 +51,12 @@ export function LiveStudentAnswers({
   ) => () => void
   reread: (studentId: string) => Promise<ReRead>
   onRetry: (studentId: string) => void
-  onBack: () => void
+  // The pressed "Back to students" comes as the opener of the discard question.
+  onBack: (opener: HTMLElement | null) => void
+  // The student has left the list and the panel is kept for its typed text.
+  left: boolean
+  // Says as the panel goes whether the focus was inside it. Must keep its identity.
+  onRemoved: (hadFocus: boolean) => void
 }) {
   const { t } = useTranslation()
   const box = useRef<HTMLElement>(null)
@@ -76,6 +83,12 @@ export function LiveStudentAnswers({
     heading.current?.focus({ preventScroll: true })
   }, [])
 
+  useLayoutEffect(() => {
+    const element = box.current
+    onRemoved(false)
+    return () => onRemoved(element?.contains(document.activeElement) ?? false)
+  }, [onRemoved])
+
   // The focused "Try again" of the panel has gone with its banner.
   const refocus = useRef(false)
   useLayoutEffect(() => {
@@ -101,9 +114,12 @@ export function LiveStudentAnswers({
       boxRef={box}
       backRef={back}
       headingRef={heading}
-      onBack={onBack}
+      onBack={() => onBack(back.current)}
       head={
         <>
+          <StatusMessage tone="neutral">
+            {left ? t('live.answers.left', { name }) : null}
+          </StatusMessage>
           {summary?.status === 'ready' ? (
             <AnswerSummary answers={summary} />
           ) : null}

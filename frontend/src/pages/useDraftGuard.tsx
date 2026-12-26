@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DiscardChangesDialog } from '../ui/DiscardChangesDialog'
 import { useLeaveGuard, useLeaveGuardRegistration } from '../ui/LeaveGuard'
@@ -12,8 +12,12 @@ export function useUnsavedDrafts() {
 }
 
 // While `unsaved`, leaving inside the app or closing the tab asks first. The page renders
-// `dialog` and puts `guard` on its own ways out.
-export function useDraftLeaveGuard(unsaved: boolean) {
+// `dialog` and puts `guard` on its own ways out. `fallbackFocus` is for a page whose way out can
+// leave it while the dialog is open: "Keep editing" then focuses that.
+export function useDraftLeaveGuard(
+  unsaved: boolean,
+  fallbackFocus?: RefObject<HTMLElement | null>,
+) {
   const { t } = useTranslation()
   const guard = useLeaveGuard()
   const [leaving, setLeaving] = useState<{
@@ -35,6 +39,7 @@ export function useDraftLeaveGuard(unsaved: boolean) {
     <DiscardChangesDialog
       body={t('lessonResults.review.discardBody')}
       opener={leaving.opener}
+      fallbackFocus={fallbackFocus}
       onCancel={() => setLeaving(null)}
       onConfirm={() => {
         confirmed.current = leaving.proceed

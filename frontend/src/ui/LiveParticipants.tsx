@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef } from 'react'
+import { useId, useLayoutEffect, useRef, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { RowAnswers } from '../pages/liveAnswerCounts'
 import { AnswersLoadError } from './AnswersLoadError'
@@ -78,6 +78,7 @@ function RowAnswersBlock({
 export function LiveParticipants({
   participants,
   returnTo,
+  returnOnlyIf,
   onOpen,
   onRetry,
 }: {
@@ -91,6 +92,8 @@ export function LiveParticipants({
   }[]
   // The student whose row takes focus as the list comes back from their answers.
   returnTo?: string
+  // Read as the list comes back: false keeps the focus where it is.
+  returnOnlyIf?: RefObject<boolean>
   onOpen: (studentId: string, name: string) => void
   onRetry: (studentId: string) => void
 }) {
@@ -110,7 +113,10 @@ export function LiveParticipants({
   // The row whose control is to take focus: the focused one has gone, by any change. With no
   // control left there, the list's heading takes it.
   const wanted = useRef(returnTo)
+  const onlyIf = useRef(returnOnlyIf)
   useLayoutEffect(() => {
+    if (onlyIf.current?.current === false) wanted.current = undefined
+    onlyIf.current = undefined
     const studentId = wanted.current
     if (studentId === undefined) return
     wanted.current = undefined
