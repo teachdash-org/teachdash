@@ -33,7 +33,7 @@ import io.restassured.response.Response;
 class ImportPdfUploadTest extends ImportApiTest {
 
 	private static final Set<String> SUMMARY = Set.of("id", "contentType", "sizeBytes", "status", "pageCount",
-			"createdAt", "expiresAt");
+			"createdAt", "expiresAt", "fileName");
 
 	@Test
 	@DisplayName("[content-import/R1-S23] A PDF is told by its first 1024 bytes, after the image signatures")
@@ -201,5 +201,6 @@ class ImportPdfUploadTest extends ImportApiTest {
 		assertNull(summary.get("pageCount"));
 		assertNotNull(summary.get("createdAt"));
 		assertNotNull(summary.get("expiresAt"));
+		assertEquals("page.pdf", summary.get("fileName"));
 	}
 }

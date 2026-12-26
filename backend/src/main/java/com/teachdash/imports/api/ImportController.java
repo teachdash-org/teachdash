@@ -104,7 +104,8 @@ class ImportController {
 				ImportFile.PROCESSING.equals(file.status()) ? detail.pages().size() : null,
 				file.failureCode(),
 				detail.file().createdAt(),
-				detail.file().createdAt().plus(imports.retention()));
+				detail.file().createdAt().plus(imports.retention()),
+				file.fileName());
 	}
 
 	/** Written to the response by hand: a Resource body would make Spring answer a Range header with 206. */
@@ -152,6 +153,7 @@ class ImportController {
 				file.status(),
 				file.ready() ? pageCount : null,
 				file.createdAt(),
-				file.createdAt().plus(imports.retention()));
+				file.createdAt().plus(imports.retention()),
+				file.fileName());
 	}
 }
