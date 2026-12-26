@@ -25,8 +25,8 @@ Non-goals: proposal.md "Out of scope". No new token, no new dependency (constitu
 | 588 (student homework) | 82 / 70 | 74 / 63 | 71 / 58 |
 | 336 (360 px lesson) | 45 / 40 | unchanged | unchanged |
 
-4. **All four pages (D3).** One module rule; pages may not import each other's CSS and no page file changes. The two homework pages get no test of their own: the Vitest guard proves the shared rule, and live-check items 2 and 3 look at them.
-5. **Proof (D5, D6).** R6-S8 is a new Playwright test in `frontend/e2e/itemFreeTextAnswer.spec.ts`: it resolves `50ch` with a probe in the box's font (as `studentVerdict.spec.ts` does for web-student-content/R6-S10), compares it with the box's `clientWidth` less its two inline paddings, and asserts no character count. It runs on `main` after the merge. Before the merge, a Vitest test in `items/free-text/AnswerResult.test.tsx` reads the CSS file and asserts the declaration in `.sentBox`, after `padding` (jsdom cannot lay it out).
+4. **All four pages (D3).** One module rule; pages may not import each other's CSS and no page file changes. The two homework pages get no test of their own: the Vitest guard proves the shared rule, a shot shows the student homework page (another column and layout) and live-check item 2 looks at the teacher's.
+5. **Proof (D5, D6).** R6-S8 is a new Playwright test in `frontend/e2e/itemFreeTextAnswer.spec.ts`: it seeds its own item with the limits 5 and 5000 (the maximum of `day()`, 500, would refuse the answer), resolves `50ch` with a probe in the box's font (as `studentVerdict.spec.ts` does for web-student-content/R6-S10), asserts that the width of the box's rect less its two computed inline paddings equals it within 0.5 CSS px (not `clientWidth`, which is rounded) on a column wider than the cap, and asserts no character count. It runs on `main` after the merge. Before the merge, a Vitest test in `items/free-text/AnswerResult.test.tsx` reads the CSS file and asserts the declaration in `.sentBox`, after `padding` (jsdom cannot lay it out).
 
 ## Risks / Trade-offs
 
@@ -75,11 +75,10 @@ Hierarchy, tokens and density are the same on every screen; no new token. Reused
 ### Live-check items
 
 1. `/student/courses/<id>/lessons/<id>`, student, `ru`, a 2000-character answer and a long comment, 1280 and 1920: both texts end at the same right edge, boxes equal width. Not a shot: locale and 1920.
-2. `/student/homework/<id>`, student, `en`, a saved long free-text answer, 1280: text capped, box fills the question column. Not a shot: same component, narrower column.
-3. `/teacher/courses/<c>/students/<s>/homework/<h>`, teacher, `en`, same answer, 1280: text capped. Not a shot: same component as the results page.
-4. Lesson and results routes, `en` and `ru`, 360 and 320 px, a long answer with a 60-letter word: unchanged, no horizontal scroll. Not a shot: phone widths.
-5. Lesson route at 200% zoom (about 640 CSS px), `en`: box full width, text capped. Not a shot: zoom.
-6. Lesson route, Safari and a Windows or Android font at 1280: no line over about 80 characters. Not a shot: browser and font.
+2. `/teacher/courses/<c>/students/<s>/homework/<h>`, teacher, `en`, a saved free-text homework answer of about 900 characters, 1280: text capped. Not a shot: same column and component as the results page.
+3. Lesson and results routes, the student on the lesson and the teacher on the results, `en` and `ru`, 360 and 320 px, a stored long answer with a 60-letter word: unchanged, no horizontal scroll. Not a shot: phone widths.
+4. `/student/courses/<id>/lessons/<id>`, student, `en`, a stored answer of about 900 characters, at 200% zoom (about 640 CSS px): box full width, text capped. Not a shot: zoom.
+5. `/student/courses/<id>/lessons/<id>`, student, `en` and `ru`, a stored answer of about 900 characters, Safari and a Windows or Android font at 1280: no line over about 80 characters. Not a shot: browser and font.
 
 ### Design rules in play
 
@@ -102,7 +101,7 @@ valid for this change only; on a conflict `design-code.md` wins
 
 ### Shot list
 
-Two full screens only: one width of one shared block changes, and these are the two pages the issue names.
+Three full screens: the two pages the issue names and the student homework page, which has another column and layout.
 
 Desktop 1280x800, `en`, into `frontend/screenshots/ui-sent-answer-measure/`; answer of about 900 characters with line breaks.
 
@@ -111,5 +110,6 @@ Desktop 1280x800, `en`, into `frontend/screenshots/ui-sent-answer-measure/`; ans
 3. `before/result-box-results.png`: crop of the box on the teacher results page from `main`. Reason: the look changes.
 4. `teacher-results-long-answer.png`: full teacher results page. Reason: the second named page, with the review controls below.
 5. `result-box-short.png`: crop with a one-line answer. Reason: short answers must not change.
+6. `homework-long-answer.png`: full student homework page, long answer. Reason: the 588 px column and the question grid.
 
-No homework shots: same component and rule (live-check 2 and 3). No phone or `ru` shots.
+No teacher homework shot: its column (640 px) and component match the results page (live-check 2). No phone or `ru` shots.

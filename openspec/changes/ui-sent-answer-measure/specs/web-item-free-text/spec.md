@@ -4,7 +4,7 @@
 
 ### Requirement: R6 The result and the stored answer of a free-text item
 
-The `AnswerResult` of `free-text` SHALL show the sent text read-only under the frame's waiting line (the icon `clock`, "Waiting for the teacher"; the result is always `unchecked`): a group named "Sent answer" holding a box that keeps the whitespace and the line breaks. It draws nothing for an answer that is not a string. The teacher's results page shows the same box. The box is as wide as the item column and its text at most 50ch wide, so its lines hold about 80 characters at most.
+The `AnswerResult` of `free-text` SHALL show the sent text read-only under the frame's waiting line (the icon `clock`, "Waiting for the teacher"; the result is always `unchecked`): a group named "Sent answer" holding a box that keeps the whitespace and the line breaks. It draws nothing for an answer that is not a string. The teacher's results page shows the same box. After a reload the stored text fills the field, editable. The box fills the item column; its text is at most 50ch wide.
 
 #### Scenario: web-item-free-text/R6-S1 After a send the item shows the waiting line and the sent text
 - **GIVEN** the item of R5-S4 on the lesson page over the real backend (a browser test; the component part is over a stubbed lesson), UI language `en` and in a second run `ru`, and the student sending the text `First line\n\nSecond line` (the real backend stores it and gives it back with the result `unchecked` and `marks` and `acceptedAnswers` `null`; the component part has a stub answer `{answer: "First line\n\nSecond line", result: "unchecked", marks: null, acceptedAnswers: null}`)
@@ -51,7 +51,7 @@ The `AnswerResult` of `free-text` SHALL show the sent text read-only under the f
 - **AND** "Send" is full width below 64rem, and with the 10,000 characters the page scrolls as a page and not inside the box
 
 #### Scenario: web-item-free-text/R6-S8 A long sent text keeps a readable line length in a box as wide as the column
-- **GIVEN** the item of R5-S4 with a stored answer of about 900 characters in several lines, the student's lesson page and the teacher's results page of that lesson over the real backend, at 1280x800, UI language `en` and in a second run `ru` (a browser test)
+- **GIVEN** the item of R5-S4 with the limits 5 and 5000 and a stored answer of about 900 characters in several lines, the student's lesson page and the teacher's results page of that lesson over the real backend, at 1280x800, UI language `en` and in a second run `ru` (a browser test)
 - **WHEN** each page shows the box of R6-S2
-- **THEN** on both pages the text is no wider than 50ch of the box's own font, the box is as wide as the item column (the text area on the lesson page, the item's section on the results page), and its start, top and bottom paddings are `--space-group`
-- **AND** when the window on either page is then made 360 CSS px wide, so that the column is narrower than the cap, the box's end padding is `--space-group` too (the same browser test reads the computed padding after the resize)
+- **THEN** on both pages the column is wider than the cap and the text width, the box's width less its computed inline paddings, is 50ch of the box's own font within 0.5 CSS px, the box is as wide as the item column (the text area on the lesson page, the item's section on the results page), and its start, top and bottom paddings are `--space-group`
+- **AND** when the window on each page is then made 360 CSS px wide, so that the column is narrower than the cap, the box's end padding is `--space-group` too (the same browser test reads the computed padding after the resize)
