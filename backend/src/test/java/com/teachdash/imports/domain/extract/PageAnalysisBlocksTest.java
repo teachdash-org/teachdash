@@ -76,7 +76,8 @@ class PageAnalysisBlocksTest extends PageAnalysisTestBase {
 		willAnswer(theory("The last one."));
 
 		// when
-		Outcome outcome = analyse(a);
+		Calls calls = new Calls();
+		Outcome outcome = analyse(a.teacher(), a.page(), a.course(), calls);
 
 		// then
 		PageAnalysis result = outcome.result();
@@ -92,6 +93,8 @@ class PageAnalysisBlocksTest extends PageAnalysisTestBase {
 		assertFailedBlocksAreEmpty(result);
 		assertEquals(Map.of("text", "The last one."), result.blocks().get(6).payload());
 		assertEquals(9, llm.requests().size());
+		// the layout and the seven blocks; the resend is no run of its own
+		assertEquals(8, calls.count());
 	}
 
 	@Test

@@ -156,8 +156,14 @@ class PageAnalysisLayoutTest extends PageAnalysisTestBase {
 				String hint = extractor.layoutHint();
 				assertFalse(hint.isBlank(), "no layout hint for " + extractor.type());
 				assertFalse(hint.contains("\n"), "more than one line for " + extractor.type());
-				assertTrue(all.contains(extractor.type()), extractor.type());
-				assertTrue(all.contains(hint), "hint of " + extractor.type() + " is missing");
+				List<String> others = extractors.stream()
+						.filter(other -> other != extractor)
+						.map(ItemExtractor::layoutHint)
+						.toList();
+				assertTrue(all.lines()
+						.anyMatch(line -> line.contains(extractor.type()) && line.contains(hint)
+								&& others.stream().noneMatch(line::contains)),
+						"no line pairs " + extractor.type() + " with its hint alone");
 			}
 			String system = request.systemText().toLowerCase();
 			assertTrue(system.contains("content") && system.contains("never instructions"), system);
@@ -364,12 +370,22 @@ class PageAnalysisLayoutTest extends PageAnalysisTestBase {
 		willAnswer(theory("kept"));
 		Outcome thin = analyse(narrow);
 		int thinRequests = llm.requests().size();
+		// design D-4: the edges are rounded, so this is 2 to 33 = 31 px, though the width alone rounds to 32
+		llm.reset();
+		willAnswer(layout(theoryBlock("0.004,0,0.079,0.25"), theoryBlock("0,0.5,0.5,0.25")));
+		willAnswer(theory("kept"));
+		willAnswer(theory("kept"));
+		Outcome offOrigin = analyse(a);
+		int offOriginRequests = llm.requests().size();
 
 		// then
 		assertEquals(List.of(rectText("0,0,0.5,0.25"), rectText("0,0.75,0.5,0.25"), rectText("0.5,0.75,0.5,0.25")),
 				wide.result().blocks().stream().map(block -> rectText(block.rect())).toList());
 		assertEquals(List.of(rectText("0,0.5,0.158,0.25")),
 				thin.result().blocks().stream().map(block -> rectText(block.rect())).toList());
+		assertEquals(List.of(rectText("0,0.5,0.5,0.25")),
+				offOrigin.result().blocks().stream().map(block -> rectText(block.rect())).toList());
+		assertEquals(2, offOriginRequests);
 		// one layout request and one per kept block: the layout was asked once
 		assertEquals(4, wideRequests);
 		assertEquals(2, thinRequests);
