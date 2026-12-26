@@ -61,6 +61,7 @@ import { useDebouncedCallback } from '../ui/useDebouncedCallback'
 import { useFieldErrors } from '../ui/useFieldErrors'
 import { missingFields, USER_FIELDS } from '../userRules'
 import { StudentLookup } from './StudentLookup'
+import { useStudentLinkRequest } from './useStudentLinkRequest'
 import { useRefocusAfterError } from './useSubmit'
 import type { IconName } from '../ui/icons'
 
@@ -94,7 +95,8 @@ type ShownLink = {
   // address held the focus.
   focusCorrect?: boolean
   // A found student's box: it stands in the lookup section, not in a row or above the list.
-  student?: boolean
+  // `onDeactivated` tells the section that a resend found the account deactivated.
+  student?: { onDeactivated: () => void }
 } & ({ kind: 'link'; link: string } | { kind: 'mailed'; mailedTo: string })
 
 // A box as placed: `box` counts the boxes, so a new one remounts its notice (a resend and a move
@@ -534,6 +536,7 @@ export function AdminTeachersPage() {
   const [linkCopy, setLinkCopy] = useState<CopyStatus>('idle')
   const addTeacher = useRef<HTMLButtonElement>(null)
   const studentEmail = useRef<HTMLInputElement>(null)
+  const studentRequest = useStudentLinkRequest()
   const cancelDeactivate = useRef<HTMLButtonElement>(null)
   // Where the deactivate dialog's focus goes when its opener is gone: Add teacher, but only
   // while her row is not in the view. With her row in the view the opener was swapped for
@@ -1168,6 +1171,49 @@ export function AdminTeachersPage() {
     return ran && seq === shownSeq.current ? out.result : undefined
   }
 
+  // "Send again" of a student's notice: its own request, which loads no list. An answer that
+  // finds another box shown, or none, is dropped, its status change included.
+  function resendStudent(
+    notice: PlacedLink,
+  ): Promise<SendAgainResult | undefined> {
+    const seq = shownSeq.current
+    const gone = () => !mounted.current || seq !== shownSeq.current
+    return studentRequest.run('resend', async () => {
+      try {
+        const answer = await issueResetLink(notice.id)
+        if (gone()) {
+          return undefined
+        }
+        if ('link' in answer) {
+          // The link wins: the box takes the notice's place, and its focus if it had it.
+          const active = document.activeElement
+          showLink({
+            id: notice.id,
+            name: notice.name,
+            issuer: notice.issuer,
+            student: notice.student,
+            focusLink:
+              active === document.body || noticeHost.contains(active)
+                ? true
+                : undefined,
+            kind: 'link',
+            link: answer.link,
+          })
+        }
+        return { ok: true } as const
+      } catch (failure) {
+        if (gone()) {
+          return undefined
+        }
+        const result = resendFailure(failure, notice)
+        if (!result.ok && result.final) {
+          notice.student?.onDeactivated()
+        }
+        return result
+      }
+    })
+  }
+
   // A refusal or a field error: the backend changed nothing, so no reload.
   function changedNothing(failure: unknown): boolean {
     return (
@@ -1191,9 +1237,11 @@ export function AdminTeachersPage() {
         message: t('adminTeachers.linkNotShown', {
           name: notice.name,
           action: t(
-            withPassword === false
-              ? 'adminTeachers.actions.inviteLink'
-              : 'adminTeachers.actions.resetLink',
+            notice.student
+              ? 'studentLookup.send'
+              : withPassword === false
+                ? 'adminTeachers.actions.inviteLink'
+                : 'adminTeachers.actions.resetLink',
           ),
         }),
       }
@@ -1204,7 +1252,13 @@ export function AdminTeachersPage() {
         return { ok: false, message, retryable: false }
       }
       if (failure.code === 'TARGET_ACCOUNT_DEACTIVATED') {
-        return { ok: false, message, retryable: false, final: true }
+        return {
+          ok: false,
+          // The teacher's text says to reload the list, which holds no student.
+          message: notice.student ? t('studentLookup.deactivated') : message,
+          retryable: false,
+          final: true,
+        }
       }
     }
     return { ok: false, message, retryable: true }
@@ -1342,12 +1396,13 @@ export function AdminTeachersPage() {
     student: TeacherStudent,
     answer: LinkAnswer,
     issuer: HTMLButtonElement,
+    onDeactivated: () => void,
   ) {
     const base = {
       id: student.id,
       name: student.name,
       issuer,
-      student: true,
+      student: { onDeactivated },
     }
     showLink(
       'link' in answer
@@ -1444,6 +1499,8 @@ export function AdminTeachersPage() {
   const focusCorrect = shownLink?.focusCorrect
   const focusBox = shownLink?.box
   const rowBusy = Object.keys(busyActions).length > 0
+  // "Wrong address?" also waits for a student's request, whose answer may replace its notice.
+  const correctDisabled = rowBusy || studentRequest.running !== undefined
   const correctRest = useRef<{ box: number; at: Element | null }>(undefined)
   useEffect(() => {
     if (!focusCorrect || focusBox === undefined) {
@@ -1468,7 +1525,7 @@ export function AdminTeachersPage() {
         : current
     shownRef.current = spent(shownRef.current)
     setShownLink(spent)
-  }, [focusCorrect, focusBox, rowBusy])
+  }, [focusCorrect, focusBox, correctDisabled])
 
   const linkRowShown =
     shownLink !== undefined && shown?.some((item) => item.id === shownLink.id)
@@ -1515,8 +1572,9 @@ export function AdminTeachersPage() {
         <StudentLookup
           emailRef={studentEmail}
           linkBox={shownLink?.student ? linkBox : null}
+          linkRequest={studentRequest}
           onLink={showStudentLink}
-          onNewLookup={() => {
+          onRemoveBox={() => {
             if (shownRef.current?.student) {
               place(undefined)
             }
@@ -1640,17 +1698,20 @@ export function AdminTeachersPage() {
                 !shownLink.id
                   ? undefined
                   : shownLink.student
-                    ? // Not built yet: a student's resend has its own request (task 3.2).
-                      () => Promise.resolve(undefined)
+                    ? () => resendStudent(shownLink)
                     : () => resend(shownLink)
               }
-              sendDisabled={shownLink.id in busyActions}
+              sendDisabled={
+                shownLink.student
+                  ? studentRequest.running === 'send'
+                  : shownLink.id in busyActions
+              }
               actions={
                 shownLink.id && !shownLink.student ? (
                   <Button
                     ref={correctButton}
                     variant="secondary"
-                    disabled={rowBusy}
+                    disabled={correctDisabled}
                     onClick={(event) =>
                       setCorrecting({
                         notice: shownLink,

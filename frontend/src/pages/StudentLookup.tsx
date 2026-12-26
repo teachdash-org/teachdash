@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router'
 import {
   issueResetLink,
+  LinkNotShownError,
   listStudentTeachers,
   lookupStudent,
   type LinkAnswer,
@@ -32,6 +33,7 @@ import { TextInput } from '../ui/TextInput'
 import { TextLink } from '../ui/TextLink'
 import { TimeZoneCell } from '../ui/TimeZoneCell'
 import { useFieldErrors } from '../ui/useFieldErrors'
+import type { StudentLinkRequest } from './useStudentLinkRequest'
 
 // The teacher request of the shown result. `teacher` is null when the student has none.
 type TeacherState =
@@ -121,21 +123,26 @@ function StudentResult({
 
 // "Find a student" on the admin page. The address and the result stay in this component's
 // state only: never in the URL, the history or storage. The page keeps the one link box:
-// `linkBox` is the student's, `onLink` puts one there and `onNewLookup` removes it.
+// `linkBox` is the student's, `onLink` puts one there and `onRemoveBox` removes it. The page
+// also keeps the running link request (`linkRequest`), which its notice and dialog wait on.
 export function StudentLookup({
   emailRef,
   linkBox,
+  linkRequest,
   onLink,
-  onNewLookup,
+  onRemoveBox,
 }: {
   emailRef: RefObject<HTMLInputElement | null>
   linkBox: ReactNode
+  linkRequest: StudentLinkRequest
   onLink: (
     student: TeacherStudent,
     answer: LinkAnswer,
     issuer: HTMLButtonElement,
+    // For a later request that finds the account deactivated.
+    onDeactivated: () => void,
   ) => void
-  onNewLookup: () => void
+  onRemoveBox: () => void
 }) {
   const { t } = useTranslation()
   const [email, setEmail] = useState('')
@@ -148,28 +155,42 @@ export function StudentLookup({
   // Counts the submits: a teacher answer for an earlier one is ignored.
   const lookupSeq = useRef(0)
   const [teacher, setTeacher] = useState<TeacherState>({ status: 'loading' })
-  const [sending, setSending] = useState(false)
-  const sendingRef = useRef(false)
+  // The failure of "Send password link"; a resend's stays in its notice.
+  const [linkError, setLinkError] = useState<string>()
   const sendButton = useRef<HTMLButtonElement>(null)
   // Set when a link request ends; read once the button is enabled again.
   const refocusSend = useRef(false)
+  // Set when a retry brought the teacher: the pressed "Try again" is gone.
+  const refocusRetried = useRef(false)
   const fieldErrors = useFieldErrors([
     { key: 'email', backend: 'email', ref: emailRef },
   ])
 
-  // A disabled button loses focus: it goes back unless the admin moved it elsewhere.
+  // A disabled button loses focus: it goes back unless the admin moved it elsewhere. A button
+  // that is gone (a deactivated account) hands it to the email field.
   useLayoutEffect(() => {
-    if (sending || !refocusSend.current) {
+    if (linkRequest.running || !refocusSend.current) {
       return
     }
     refocusSend.current = false
-    const button = sendButton.current
-    if (button && focusUnmoved(button)) {
-      button.focus()
+    const target = sendButton.current ?? emailRef.current
+    if (target && focusUnmoved(target)) {
+      target.focus()
     }
-  }, [sending])
+  }, [linkRequest.running, emailRef])
 
-  async function loadTeacher(id: string) {
+  useLayoutEffect(() => {
+    if (!refocusRetried.current) {
+      return
+    }
+    refocusRetried.current = false
+    const button = sendButton.current
+    if (focusUnmoved(null)) {
+      ;(button && !button.disabled ? button : emailRef.current)?.focus()
+    }
+  }, [teacher, emailRef])
+
+  async function loadTeacher(id: string, retried = false) {
     const seq = lookupSeq.current
     let next: TeacherState
     try {
@@ -179,36 +200,62 @@ export function StudentLookup({
       next = { status: 'failed', retrying: false }
     }
     if (seq === lookupSeq.current) {
+      refocusRetried.current = retried && next.status === 'loaded'
       setTeacher(next)
     }
   }
 
-  async function sendLink(shown: TeacherStudent, button: HTMLButtonElement) {
-    if (sendingRef.current) {
-      return
-    }
-    sendingRef.current = true
-    setSending(true)
-    try {
-      onLink(shown, await issueResetLink(shown.id), button)
-    } finally {
-      sendingRef.current = false
+  // The account was found deactivated: the status says so and the button goes.
+  function onDeactivated() {
+    setStudent((current) => current && { ...current, active: false })
+    setLinkError(undefined)
+  }
+
+  function sendLink(shown: TeacherStudent, button: HTMLButtonElement) {
+    return linkRequest.run('send', async () => {
+      setLinkError(undefined)
+      try {
+        const answer = await issueResetLink(shown.id)
+        onLink(shown, answer, button, onDeactivated)
+      } catch (failure) {
+        if (failure instanceof LinkNotShownError) {
+          // The new link replaced the earlier ones, also the one still shown.
+          onRemoveBox()
+          setLinkError(
+            t('adminTeachers.linkNotShown', {
+              name: shown.name,
+              action: t('studentLookup.send'),
+            }),
+          )
+        } else if (
+          failure instanceof ApiError &&
+          failure.code === 'TARGET_ACCOUNT_DEACTIVATED'
+        ) {
+          // The deactivation voided the link shown before.
+          onRemoveBox()
+          onDeactivated()
+          setLinkError(t('studentLookup.deactivated'))
+        } else {
+          setLinkError(errorMessage(failure, t))
+        }
+      }
       refocusSend.current = true
-      setSending(false)
-    }
+    })
   }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (inFlight.current || sendingRef.current) {
+    if (inFlight.current || linkRequest.isRunning()) {
       return
     }
     lookupSeq.current++
-    onNewLookup()
+    refocusRetried.current = false
+    onRemoveBox()
     // A new submit, a blank one too, drops everything the last one showed.
     setStudent(undefined)
     setNotFound(false)
     setError(undefined)
+    setLinkError(undefined)
     setAnnouncement('')
     fieldErrors.clearAll()
     if (email.trim() === '') {
@@ -267,7 +314,7 @@ export function StudentLookup({
               variant="secondary"
               busy={searching}
               busyLabel={t('studentLookup.searching')}
-              disabled={sending}
+              disabled={linkRequest.running !== undefined}
             >
               {t('studentLookup.submit')}
             </Button>
@@ -284,26 +331,30 @@ export function StudentLookup({
               state={teacher}
               onRetry={() => {
                 setTeacher({ status: 'failed', retrying: true })
-                void loadTeacher(student.id)
+                void loadTeacher(student.id, true)
               }}
             />
           }
         />
       ) : null}
-      {student && (student.active || linkBox) ? (
+      {student && (student.active || linkBox || linkError) ? (
         <Stack>
           {student.active ? (
             <ButtonRow flush>
               <Button
                 ref={sendButton}
                 variant="secondary"
-                busy={sending}
+                busy={linkRequest.running === 'send'}
+                disabled={linkRequest.running === 'resend'}
                 busyLabel={t('studentLookup.sending')}
                 onClick={(event) => void sendLink(student, event.currentTarget)}
               >
                 {t('studentLookup.send')}
               </Button>
             </ButtonRow>
+          ) : null}
+          {linkError ? (
+            <StatusMessage tone="danger">{linkError}</StatusMessage>
           ) : null}
           {linkBox}
         </Stack>

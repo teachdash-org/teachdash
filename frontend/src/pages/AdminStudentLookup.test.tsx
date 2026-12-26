@@ -492,24 +492,32 @@ test('[web-admin-teachers/R9-S9] The session ended', async () => {
   expect(screen.queryByText(ivan.name)).toBeNull()
 })
 
-// The link box of this scenario comes with its slice.
 test('[web-admin-teachers/R9-S10] While a lookup runs', async () => {
-  for (const before of ['result', 'banner']) {
+  for (const before of ['result', 'banner', 'link error']) {
     // given
     cleanup()
     fetchMock.mockReset()
     const held = deferred()
     let count = 0
-    backend(() => {
-      count++
-      if (count > 1) return held.promise
-      return before === 'result' ? json(ivan) : problem(500, 'INTERNAL_ERROR')
-    })
+    backend(
+      () => {
+        count++
+        if (count > 1) return held.promise
+        return before === 'banner' ? problem(500, 'INTERNAL_ERROR') : json(ivan)
+      },
+      {
+        [sendOfIvan]: () =>
+          before === 'result' ? linkAnswer() : problem(500, 'INTERNAL_ERROR'),
+      },
+    )
     open()
     await lookUp()
-    if (before === 'result') {
+    if (before !== 'banner') {
       await result()
       await within(section()).findByRole('link', { name: anna.name })
+      fireEvent.click(sendButton())
+      if (before === 'result') await screen.findByDisplayValue(LINK)
+      else await screen.findByRole('alert')
     } else await screen.findByRole('alert')
     const field = await emailField()
     await waitFor(() => expect(findButton().disabled).toBe(false))
@@ -527,6 +535,7 @@ test('[web-admin-teachers/R9-S10] While a lookup runs', async () => {
       within(section()).queryByRole('link', { name: anna.name }),
     ).toBeNull()
     expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.queryByDisplayValue(LINK)).toBeNull()
     expect(lookups()).toHaveLength(2)
     expect(button.disabled).toBe(true)
     expect(button.getAttribute('aria-busy')).toBe('true')
@@ -544,6 +553,8 @@ test('[web-admin-teachers/R9-S10] While a lookup runs', async () => {
       await held.promise
     })
     await result()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.queryByDisplayValue(LINK)).toBeNull()
     expect(field.readOnly).toBe(false)
     expect(button.disabled).toBe(false)
   }
@@ -847,23 +858,31 @@ test('[web-admin-teachers/R10-S3] The teacher request fails', async () => {
   }
 })
 
-// Where focus goes after a successful retry comes with its slice.
 test('[web-admin-teachers/R10-S4] Try again repeats only the teacher request', async () => {
-  for (const teachers of [[anna], []]) {
+  for (const [teachers, run] of [
+    [[anna], 'button'],
+    [[], 'button'],
+    [[anna], 'deactivated'],
+    [[anna], 'sending'],
+    [[anna], 'moved'],
+  ] as const) {
     // given
     cleanup()
     fetchMock.mockReset()
     const held = deferred()
     let count = 0
-    backend(undefined, {
+    backend(() => json({ ...ivan, active: run !== 'deactivated' }), {
       [teacherOfIvan]: () =>
         ++count === 1 ? problem(500, 'INTERNAL_ERROR') : held.promise,
+      [sendOfIvan]: () => deferred().promise,
     })
     open()
     await lookUp()
     const retry = await screen.findByRole<HTMLButtonElement>('button', {
       name: en.ui.tryAgain,
     })
+    const search = screen.getByLabelText(en.adminTeachers.search.label)
+    if (run === 'sending') fireEvent.click(sendButton())
 
     // when
     retry.focus()
@@ -877,10 +896,15 @@ test('[web-admin-teachers/R10-S4] Try again repeats only the teacher request', a
     expect(retry.disabled).toBe(false)
     expect(retry.textContent).toBe(en.ui.tryAgain)
     expect(document.activeElement).toBe(retry)
+    if (run === 'moved') search.focus()
     await answer(held, json(teachers))
     expect(screen.queryByRole('alert')).toBeNull()
     expect(details()[4][1]).toBe(
       teachers.length ? anna.name : en.studentLookup.noTeacher,
+    )
+    const field = await emailField()
+    expect(document.activeElement).toBe(
+      run === 'moved' ? search : run === 'button' ? sendButton() : field,
     )
   }
 })
@@ -1315,4 +1339,539 @@ test("[web-admin-teachers/R11-S6] What removes the student's box", async () => {
   )
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   kept()
+})
+
+const sentAgainText = (bundle: typeof en = en) =>
+  screen.queryByText(bundle.mailedLink.sentAgain)
+
+// The mailed-link notice for `address`, or null.
+function noticeFor(address: string = ivan.email, bundle: typeof en = en) {
+  const text = screen.queryByText(
+    bundle.mailedLink.text.replace('{{email}}', address),
+    { normalizer: (value) => value },
+  )
+  return text && text.closest('section')!
+}
+
+function inNotice(address?: string, bundle: typeof en = en) {
+  return within(noticeFor(address, bundle)!)
+}
+
+function sendAgain(address?: string) {
+  return inNotice(address).getByRole<HTMLButtonElement>('button', {
+    name: en.mailedLink.sendAgain,
+  })
+}
+
+const closeIn = (address?: string) =>
+  inNotice(address).getByRole<HTMLButtonElement>('button', {
+    name: en.mailedLink.close,
+  })
+
+// A found student whose reset-link requests are answered by `answers` in turn.
+async function student(
+  answers: Handler[],
+  routes: Record<string, Handler> = {},
+  bundle: typeof en = en,
+) {
+  cleanup()
+  fetchMock.mockReset()
+  let count = 0
+  backend(undefined, { [sendOfIvan]: () => answers[count++](), ...routes })
+  open()
+  await screen.findByRole('table')
+  await lookUp(ivan.email, bundle)
+  await result()
+  await within(section(bundle)).findByRole('link', { name: anna.name })
+}
+
+// Presses "Send password link" and waits for its answer.
+async function send(bundle: typeof en = en) {
+  const button = sendButton(bundle)
+  button.focus()
+  fireEvent.click(button)
+  await waitFor(() => expect(findButton(bundle).disabled).toBe(false))
+}
+
+const listRequests = () => requests('/api/admin/teachers?').length
+
+const annaLink = 'https://x.test/set#token=t'
+const annaLinkAnswer = () => json({ link: annaLink }, 201)
+const annaMailedAnswer = () => json({ mailedTo: anna.email }, 202)
+const sendOfAnna = 'POST admin/users/10/reset-link'
+
+// Anna's row button; her request has ended when this returns.
+async function teacherLink() {
+  const button = screen.getByRole<HTMLButtonElement>('button', {
+    name: en.adminTeachers.actions.resetLink,
+  })
+  fireEvent.click(button)
+  await waitFor(() => expect(button.disabled).toBe(false))
+}
+
+const deactivated409 = () => problem(409, 'TARGET_ACCOUNT_DEACTIVATED')
+
+test('[web-admin-teachers/R11-S7] Send again for a student', async () => {
+  for (const run of ['202', '201', '201 moved', 'button runs', 'close']) {
+    // given the student's notice
+    const held = deferred()
+    await student([mailedAnswer, () => held.promise])
+    await send()
+    const listed = listRequests()
+    const search = screen.getByLabelText(en.adminTeachers.search.label)
+
+    if (run === 'button runs') {
+      // when "Send password link" runs
+      fireEvent.click(sendButton())
+
+      // then
+      expect(sendAgain().disabled).toBe(true)
+      fireEvent.click(sendAgain())
+      expect(sends()).toHaveLength(2)
+      await answer(held, mailedAnswer())
+      expect(sendAgain().disabled).toBe(false)
+      continue
+    }
+
+    // when
+    const again = sendAgain()
+    again.focus()
+    fireEvent.click(again)
+    fireEvent.click(again)
+
+    // then
+    expect(sends()).toHaveLength(2)
+    expect(String(sends()[1][0])).toBe(`/api/admin/users/${ivan.id}/reset-link`)
+    expect(again.getAttribute('aria-busy')).toBe('true')
+    expect(
+      inNotice().getByRole('button', { name: en.mailedLink.sending }),
+    ).toBe(again)
+    expect(sendButton().disabled).toBe(true)
+    expect(findButton().disabled).toBe(true)
+
+    if (run === 'close') {
+      fireEvent.click(closeIn())
+      expect(noticeFor()).toBeNull()
+      expect(document.activeElement).toBe(await emailField())
+      expect(sendButton().disabled).toBe(true)
+      await answer(held, mailedAnswer())
+      expect(sendButton().disabled).toBe(false)
+      continue
+    }
+    if (run === '201 moved') search.focus()
+    await answer(held, run === '202' ? mailedAnswer() : linkAnswer())
+
+    expect(sendButton().disabled).toBe(false)
+    expect(findButton().disabled).toBe(false)
+    expect(listRequests()).toBe(listed)
+    if (run === '202') {
+      expect(screen.getAllByText(en.mailedLink.sentAgain)).toHaveLength(1)
+      expect(
+        screen.getAllByText(
+          en.mailedLink.text.replace('{{email}}', ivan.email),
+        ),
+      ).toHaveLength(1)
+      await waitForFocus(sendAgain())
+    } else {
+      expect(noticeFor()).toBeNull()
+      const field = screen.getByDisplayValue(LINK)
+      expect(section().contains(field)).toBe(true)
+      expect(sentAgainText()).toBeNull()
+      await waitForFocus(run === '201' ? field : search)
+    }
+  }
+})
+
+test('[web-admin-teachers/R11-S8] A deactivated account answers the button', async () => {
+  for (const [language, bundle] of [
+    ['en', en],
+    ['ru', ru],
+  ] as const) {
+    for (const box of ['none', 'link', 'notice', 'teacher', 'moved']) {
+      // given
+      cleanup()
+      await i18n.changeLanguage(language)
+      const held = deferred()
+      const earlier = {
+        link: [linkAnswer],
+        notice: [mailedAnswer],
+      }[box as 'link' | 'notice']
+      await student(
+        [...(earlier ?? []), () => held.promise],
+        { [sendOfAnna]: annaLinkAnswer },
+        bundle,
+      )
+      if (earlier) await send(bundle)
+      if (box === 'teacher') {
+        fireEvent.click(
+          screen.getByRole('button', {
+            name: bundle.adminTeachers.actions.resetLink,
+          }),
+        )
+        await screen.findByDisplayValue(annaLink)
+      }
+      const button = sendButton(bundle)
+      const search = screen.getByLabelText(bundle.adminTeachers.search.label)
+      expect(
+        within(section(bundle)).getByText(bundle.adminTeachers.status.ACTIVE),
+      ).toBeTruthy()
+
+      // when
+      button.focus()
+      fireEvent.click(button)
+      if (box === 'moved') search.focus()
+      await answer(held, deactivated409())
+
+      // then
+      const alert = within(section(bundle)).getByRole('alert')
+      expect(alert.textContent).toBe(
+        language === 'en'
+          ? 'This account is deactivated, so a password link cannot be sent.'
+          : 'Эта учётная запись деактивирована, поэтому ссылку отправить нельзя.',
+      )
+      expect(details(bundle)[1][1]).toBe(
+        bundle.adminTeachers.status.DEACTIVATED,
+      )
+      expect(button.isConnected).toBe(false)
+      expect(
+        screen.queryByRole('button', { name: bundle.studentLookup.send }),
+      ).toBeNull()
+      const field = await emailField(bundle)
+      await waitForFocus(box === 'moved' ? search : field)
+      expect(screen.queryByDisplayValue(LINK)).toBeNull()
+      expect(noticeFor(ivan.email, bundle)).toBeNull()
+      expect(screen.queryByDisplayValue(annaLink) !== null).toBe(
+        box === 'teacher',
+      )
+    }
+  }
+})
+
+test('[web-admin-teachers/R11-S9] A deactivated account answers Send again', async () => {
+  // given
+  await student([mailedAnswer, deactivated409])
+  await send()
+
+  // when
+  sendAgain().focus()
+  fireEvent.click(sendAgain())
+
+  // then
+  const alert = await inNotice().findByRole('alert')
+  expect(alert.textContent).toBe(en.studentLookup.deactivated)
+  expect(screen.getAllByRole('alert')).toHaveLength(1)
+  expect(
+    inNotice()
+      .getAllByRole('button')
+      .map((item) => item.textContent),
+  ).toEqual([en.mailedLink.close])
+  await waitForFocus(closeIn())
+  expect(details()[1][1]).toBe(en.adminTeachers.status.DEACTIVATED)
+  expect(
+    screen.queryByRole('button', { name: en.studentLookup.send }),
+  ).toBeNull()
+
+  // and "Close"
+  fireEvent.click(closeIn())
+  expect(noticeFor()).toBeNull()
+  expect(document.activeElement).toBe(await emailField())
+})
+
+test('[web-admin-teachers/R11-S10] Other failures of the button', async () => {
+  const runs: [Handler, string][] = [
+    [() => problem(409, 'LINK_CONFLICT'), en.errors.LINK_CONFLICT],
+    [() => problem(429, 'RATE_LIMITED'), en.errors.RATE_LIMITED],
+    [
+      () => problem(422, 'EMAIL_NOT_DELIVERABLE'),
+      en.errors.EMAIL_NOT_DELIVERABLE,
+    ],
+    [() => problem(404, 'NOT_FOUND'), en.errors.NOT_FOUND],
+    [() => problem(403, 'CSRF_INVALID'), en.errors.CSRF_INVALID],
+    [() => problem(500, 'INTERNAL_ERROR'), en.errors.INTERNAL_ERROR],
+    [() => Promise.reject(new TypeError('offline')), en.errors.generic],
+  ]
+  for (const [index, [failing, message]] of runs.entries()) {
+    // given an earlier box of the student
+    const held = deferred()
+    const again = deferred()
+    await student([
+      linkAnswer,
+      () => held.promise.then(failing),
+      () => again.promise,
+    ])
+    await send()
+    const button = sendButton()
+    const search = screen.getByLabelText(en.adminTeachers.search.label)
+    const moved = index === 0
+
+    // when
+    button.focus()
+    fireEvent.click(button)
+    // jsdom keeps the focus of a disabled button: take it off through another control
+    search.focus()
+    if (!moved) search.blur()
+    await answer(held, json({}))
+    await waitFor(() => expect(button.disabled).toBe(false))
+
+    // then
+    const alert = screen.getByRole('alert')
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+    expect(alert.textContent).toBe(message)
+    const field = screen.getByDisplayValue(LINK)
+    for (const [first, then] of [
+      [button, alert],
+      [alert, field],
+    ]) {
+      expect(
+        first.compareDocumentPosition(then) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
+    }
+    expect(details()).toHaveLength(5)
+    await waitForFocus(moved ? search : button)
+
+    // and pressing it again removes the alert and sends a new request
+    fireEvent.click(button)
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(sends()).toHaveLength(3)
+  }
+})
+
+test('[web-admin-teachers/R11-S11] Failures of Send again', async () => {
+  const runs: [Handler, string][] = [
+    [() => problem(429, 'RATE_LIMITED'), en.errors.RATE_LIMITED],
+    [() => problem(409, 'LINK_CONFLICT'), en.errors.LINK_CONFLICT],
+    [
+      () => problem(422, 'EMAIL_NOT_DELIVERABLE'),
+      en.errors.EMAIL_NOT_DELIVERABLE,
+    ],
+    [() => problem(404, 'NOT_FOUND'), en.errors.NOT_FOUND],
+    [() => problem(500, 'INTERNAL_ERROR'), en.errors.INTERNAL_ERROR],
+    [() => Promise.reject(new TypeError('offline')), en.errors.generic],
+  ]
+  for (const [index, [failing, message]] of runs.entries()) {
+    // given
+    await student([mailedAnswer, failing, mailedAnswer])
+    await send()
+
+    // when
+    fireEvent.click(sendAgain())
+
+    // then
+    const alert = await inNotice().findByRole('alert')
+    expect(alert.textContent).toBe(message)
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+    expect(sendAgain()).toBeTruthy()
+    expect(closeIn()).toBeTruthy()
+    const retry = inNotice().queryByRole('button', { name: en.ui.tryAgain })
+    if (index === 0) {
+      expect(retry).toBeNull()
+      continue
+    }
+    fireEvent.click(retry!)
+    await waitFor(() => expect(sentAgainText()).not.toBeNull())
+    expect(sends()).toHaveLength(3)
+    expect(screen.queryByRole('alert')).toBeNull()
+  }
+})
+
+test('[web-admin-teachers/R11-S12] A link that cannot be shown', async () => {
+  const bodies: Handler[] = [
+    () => json({ secret: 'body-marker' }, 201),
+    () => json({ link: '', mailedTo: '', secret: 'body-marker' }, 202),
+    () => new Response('<html>body-marker', { status: 200 }),
+  ]
+  const logged = (['log', 'info', 'warn', 'error', 'debug'] as const).map(
+    (level) => vi.spyOn(console, level),
+  )
+  for (const [language, bundle, text] of [
+    [
+      'en',
+      en,
+      'Ivan Petrov: a link was created, but it could not be shown. Earlier links no longer work. To create a new one, use “Send password link”.',
+    ],
+    [
+      'ru',
+      ru,
+      'Ivan Petrov: ссылка создана, но показать её не удалось. Прежние ссылки больше не работают. Чтобы создать новую, нажмите «Отправить ссылку для сброса пароля».',
+    ],
+  ] as const) {
+    for (const [index, body] of bodies.entries()) {
+      for (const owner of ['student', 'teacher']) {
+        // given an earlier box of the student, or a teacher's
+        cleanup()
+        await i18n.changeLanguage(language)
+        const held = deferred()
+        await student(
+          [...(owner === 'student' ? [linkAnswer] : []), () => held.promise],
+          { [sendOfAnna]: annaLinkAnswer },
+          bundle,
+        )
+        if (owner === 'student') await send(bundle)
+        else {
+          fireEvent.click(
+            screen.getByRole('button', {
+              name: bundle.adminTeachers.actions.resetLink,
+            }),
+          )
+          await screen.findByDisplayValue(annaLink)
+        }
+        const button = sendButton(bundle)
+        const search = screen.getByLabelText(bundle.adminTeachers.search.label)
+
+        // when
+        button.focus()
+        fireEvent.click(button)
+        search.focus()
+        if (index > 0) search.blur()
+        await answer(held, await body())
+        await waitFor(() => expect(button.disabled).toBe(false))
+
+        // then
+        const alert = screen.getByRole('alert')
+        expect(alert.textContent).toBe(text)
+        expect(section(bundle).contains(alert)).toBe(true)
+        await waitForFocus(index > 0 ? button : search)
+        expect(screen.queryByDisplayValue(LINK)).toBeNull()
+        expect(screen.queryByDisplayValue(annaLink) !== null).toBe(
+          owner === 'teacher',
+        )
+        const kept = JSON.stringify([
+          document.body.innerHTML,
+          { ...window.localStorage },
+          { ...window.sessionStorage },
+          logged.flatMap((spy) => spy.mock.calls).map(String),
+        ])
+        expect(kept).not.toContain('body-marker')
+      }
+    }
+  }
+})
+
+test('[web-admin-teachers/R11-S13] Send again answers with a link that cannot be shown', async () => {
+  for (const body of [
+    () => json({}, 201),
+    () => new Response('<html>', { status: 200 }),
+  ]) {
+    // given
+    await student([mailedAnswer, body])
+    await send()
+
+    // when
+    fireEvent.click(sendAgain())
+
+    // then
+    const alert = await inNotice().findByRole('alert')
+    expect(alert.textContent).toBe(
+      'Ivan Petrov: a link was created, but it could not be shown. Earlier links no longer work. To create a new one, use “Send password link”.',
+    )
+    expect(
+      inNotice().getByRole('button', { name: en.ui.tryAgain }),
+    ).toBeTruthy()
+    expect(sendAgain()).toBeTruthy()
+    expect(closeIn()).toBeTruthy()
+  }
+})
+
+test('[web-admin-teachers/R11-S14] A late answer of a resend', async () => {
+  const answers: Handler[] = [
+    mailedAnswer,
+    deactivated409,
+    () => problem(500, 'INTERNAL_ERROR'),
+    linkAnswer,
+  ]
+  for (const gone of ['close', 'teacher']) {
+    for (const late of answers) {
+      // given the held resend, and the notice gone
+      const held = deferred()
+      await student([mailedAnswer, () => held.promise], {
+        [sendOfAnna]: annaLinkAnswer,
+      })
+      await send()
+      fireEvent.click(sendAgain())
+      if (gone === 'close') fireEvent.click(closeIn())
+      else {
+        await teacherLink()
+        await screen.findByDisplayValue(annaLink)
+      }
+      expect(noticeFor()).toBeNull()
+      const search = screen.getByLabelText(en.adminTeachers.search.label)
+      search.focus()
+
+      // when
+      await answer(held, await late())
+
+      // then
+      expect(sendButton().disabled).toBe(false)
+      expect(noticeFor()).toBeNull()
+      expect(screen.queryByDisplayValue(LINK)).toBeNull()
+      expect(screen.queryByRole('alert')).toBeNull()
+      expect(sentAgainText()).toBeNull()
+      expect(screen.queryByDisplayValue(annaLink) !== null).toBe(
+        gone === 'teacher',
+      )
+      expect(details()[1][1]).toBe(en.adminTeachers.status.ACTIVE)
+      expect(document.activeElement).toBe(search)
+    }
+  }
+})
+
+test("[web-admin-teachers/R11-S17] A teacher's notice while a student's link request runs", async () => {
+  const wrongAddress = () =>
+    screen.getByRole<HTMLButtonElement>('button', {
+      name: en.emailCorrect.open,
+    })
+
+  // given a teacher's notice, when the student's request is held and then fails
+  let held = deferred()
+  await student([() => held.promise], { [sendOfAnna]: annaMailedAnswer })
+  await teacherLink()
+  await waitFor(() => expect(wrongAddress().disabled).toBe(false))
+  fireEvent.click(sendButton())
+
+  // then
+  expect(wrongAddress().disabled).toBe(true)
+  await answer(held, problem(500, 'INTERNAL_ERROR'))
+  expect(wrongAddress().disabled).toBe(false)
+
+  // a teacher's box that arrives while the request is held is replaced by the answer
+  for (const teacher of [annaLinkAnswer, annaMailedAnswer]) {
+    for (const own of [linkAnswer, mailedAnswer]) {
+      held = deferred()
+      await student([() => held.promise], { [sendOfAnna]: teacher })
+      fireEvent.click(sendButton())
+      await teacherLink()
+      const box =
+        teacher === annaLinkAnswer
+          ? (await screen.findByDisplayValue(annaLink)).closest('section')!
+          : noticeFor(anna.email)!
+      const inside = within(box).getByRole('button', {
+        name: en.mailedLink.close,
+      })
+      inside.focus()
+      expect(document.activeElement).toBe(inside)
+
+      await answer(held, own())
+
+      expect(box.isConnected).toBe(false)
+      expect(screen.queryByDisplayValue(annaLink)).toBeNull()
+      expect(noticeFor(anna.email)).toBeNull()
+      expect(
+        screen.queryByDisplayValue(LINK) !== null || noticeFor() !== null,
+      ).toBe(true)
+      await waitForFocus(sendButton())
+    }
+  }
+
+  // and a held resend of the student disables it too
+  held = deferred()
+  await student([mailedAnswer, () => held.promise], {
+    [sendOfAnna]: annaMailedAnswer,
+  })
+  await send()
+  fireEvent.click(sendAgain())
+  await teacherLink()
+  expect(noticeFor()).toBeNull()
+  expect(wrongAddress().disabled).toBe(true)
+  await answer(held, mailedAnswer())
+  expect(wrongAddress().disabled).toBe(false)
 })

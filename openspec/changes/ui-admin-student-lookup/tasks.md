@@ -24,8 +24,8 @@ restyled (#931).
 ## 3. The password link (frontend)
 
 - [x] 3.1 "Send password link" and the student's box inside the section, on the page's one `shownLink` state, with its keys; add `studentLookup.sending` to `BUSY_KEYS`; complete the "Send password link" parts of R10-S1 and R10-S3; verify with tests for R11-S1 to R11-S6 (the "Close" run of R11-S4 and the alert runs of R11-S2 included)
-- [ ] 3.2 "Send again" for a student, every error of the button and of the resend, unshowable links and late answers, and "Wrong address?" disabled while a student's request runs; complete the R9-S10 and R10-S4 tests; verify with tests for R11-S7 to R11-S14 and R11-S17 and the existing tests of `pages/AdminTeachersPage.test.tsx` green
-- [ ] 3.3 Add R11-S15 (real stack) and R11-S16 (360 px, `en` and `ru`) to `e2e/adminStudentLookup.spec.ts`; verify with `scripts/frontend-files check` on the file
+- [x] 3.2 "Send again" for a student, every error of the button and of the resend, unshowable links and late answers, and "Wrong address?" disabled while a student's request runs; complete the R9-S10 and R10-S4 tests; verify with tests for R11-S7 to R11-S14 and R11-S17 and the existing tests of `pages/AdminTeachersPage.test.tsx` green
+- [x] 3.3 Add R11-S15 (real stack) and R11-S16 (360 px, `en` and `ru`) to `e2e/adminStudentLookup.spec.ts`; verify with `scripts/frontend-files check` on the file
 
 ## 4. Checks and shots
 

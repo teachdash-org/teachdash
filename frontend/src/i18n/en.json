@@ -663,7 +663,8 @@
     "noTeacher": "No teacher",
     "teacherFailed": "The teacher could not be loaded.",
     "send": "Send password link",
-    "sending": "Creating password link…"
+    "sending": "Creating password link…",
+    "deactivated": "This account is deactivated, so a password link cannot be sent."
   },
   "profile": {
     "title": "Your profile",
