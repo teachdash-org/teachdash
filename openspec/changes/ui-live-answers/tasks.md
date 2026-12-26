@@ -4,8 +4,8 @@ Frontend only: no "Failing tests" section and no tests gate. Each Vitest or Play
 
 ## 1. Shared pieces and extraction, no visible change
 
-- [ ] 1.1 Add the optional props of design.md "Components and slots": `detail` on `ui/StateList`, the counts option on `ui/ProgressCounts`, the heading level on `ui/Section` and `ui/AnswerResultItem` (level 4 look included), `itemExtra(item, partId)` on `pages/LessonParts` and `extra` on `ui/LessonItemView` and `ui/LessonItem`; verify each in its own component test (given and not given), with the existing tests passing unedited.
-- [ ] 1.2 Extract `pages/AnswerList.tsx` from `pages/StudentResultsPage.tsx` (design.md "Extraction"), the scrolling element given by the host. Proven by `StudentResultsPage.test.tsx`, `StudentResultsReview.test.tsx`, `StudentResultsPageAttempts.test.tsx` and `useStudentResults.test.tsx` passing with no edit, and one new test that a given scroll box, not the window, keeps the acted row in place.
+- [x] 1.1 Add the optional props of design.md "Components and slots": `detail` on `ui/StateList`, the counts option on `ui/ProgressCounts`, the heading level on `ui/Section` and `ui/AnswerResultItem` (level 4 look included), `itemExtra(item, partId)` on `pages/LessonParts` and `extra` on `ui/LessonItemView` and `ui/LessonItem`; verify each in its own component test (given and not given), with the existing tests passing unedited.
+- [x] 1.2 Extract `pages/AnswerList.tsx` from `pages/StudentResultsPage.tsx` (design.md "Extraction"), the scrolling element given by the host. Proven by `StudentResultsPage.test.tsx`, `StudentResultsReview.test.tsx`, `StudentResultsPageAttempts.test.tsx` and `useStudentResults.test.tsx` passing with no edit, and one new test that a given scroll box, not the window, keeps the acted row in place.
 
 ## 2. The answers store
 
