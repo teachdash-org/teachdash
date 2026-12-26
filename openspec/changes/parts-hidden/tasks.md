@@ -27,12 +27,12 @@ Tests set up a hidden part by SQL, never through the new endpoints. Race tests h
 
 ## 4. Student and share reads (backend)
 
-- [ ] 4.1 `StudentContentRepository` (lesson, share preview, one item for translation), filters on left joins in the ON clause. Proof: student-content R3-S10, parts R8-S11.
-- [ ] 4.2 `LiveSessionRepository.isTeacherOnlyItem` joins `parts`. Proof: parts R8-S16.
+- [x] 4.1 `StudentContentRepository` (lesson, share preview, one item for translation), filters on left joins in the ON clause. Proof: student-content R3-S10, parts R8-S11.
+- [x] 4.2 `LiveSessionRepository.isTeacherOnlyItem` joins `parts`. Proof: parts R8-S16.
 
 ## 5. Answers, homework, media, vocabulary, groups (backend)
 
-- [ ] 5.1 `AnswerReadRepository` (student tree, counts, `teacherOnly` of entries with the join in `findForItems`) and `AnswerRepository` (three visible selects, answered ids of a lesson). Proof: parts R8-S1 to S5.
+- [x] 5.1 `AnswerReadRepository` (student tree, counts, `teacherOnly` of entries with the join in `findForItems`) and `AnswerRepository` (three visible selects, answered ids of a lesson). Proof: parts R8-S1 to S5.
 - [ ] 5.2 `AnswerService.submit` takes the student's teacher row `FOR SHARE` for every type, before the assignment. Proof: parts R8-S17 and S18; `TeacherOnlyAnswersRaceTest` and `VoiceRecordingAnswerLockTest` still pass.
 - [ ] 5.3 `HomeworkRepository` (course item, student list and items), `GroupResultsRepository`, `MediaFileRepository` (`findReadable`, `findShared`), `VocabularyRepository` (item visible, item link). Proof: parts R8-S6 to S10, S12 to S14, S19.
 
