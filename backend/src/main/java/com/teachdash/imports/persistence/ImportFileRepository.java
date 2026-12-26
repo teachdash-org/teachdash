@@ -277,6 +277,18 @@ public class ImportFileRepository {
 				.optional();
 	}
 
+	/**
+	 * The imports of the teacher among these, locked {@code for share} in id order for the rest of the transaction, so
+	 * they are not deleted meanwhile.
+	 */
+	public List<ImportFile> lockShared(UUID teacherId, List<UUID> ids) {
+		return jdbc.sql("select * from import_files where teacher_id = :teacher and id in (:ids) order by id for share")
+				.param("teacher", teacherId)
+				.param("ids", ids)
+				.query(IMPORT_FILE)
+				.list();
+	}
+
 	/** Deletes the import of the teacher (its pages go by cascade); false when there is none. */
 	public boolean delete(UUID teacherId, UUID id) {
 		return jdbc.sql("delete from import_files where id = :id and teacher_id = :teacher")
