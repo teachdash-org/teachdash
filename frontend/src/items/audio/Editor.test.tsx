@@ -327,7 +327,7 @@ test.each(['en', 'ru'])(
       ),
     )
     expect(script().value).toBe('')
-    expect(checkbox().checked).toBe(false)
+    expect(checkbox().checked).toBe(true)
     expect(button(bundle().items.editor.discard)).toBeTruthy()
     expect(footer()).toContain(bundle().items.draft.notSaved)
 
@@ -434,6 +434,7 @@ test.each([
     backend([], {
       'POST teacher/courses/c1/lessons/l1/parts/p1/items': savesAs,
     })
+    expect(checkbox().checked).toBe(true)
     await press(saveButton())
     await waitFor(() => expect(writes()).toHaveLength(1))
     const sent = bodyOf('POST').payload
@@ -441,7 +442,7 @@ test.each([
       expect(sent).toEqual({ mediaId: F1 })
       expect(Object.keys(sent)).toEqual(['mediaId'])
     } else {
-      expect(sent).toEqual({ mediaId: F1, script: text })
+      expect(sent).toEqual({ mediaId: F1, script: text, scriptHidden: true })
     }
     expect(script().value).toBe(text)
     expect(pane().querySelector('[aria-invalid]')).toBeNull()
@@ -457,42 +458,59 @@ test('[web-item-audio/R1-S6] A script with spaces and markup is sent as typed, a
   backend([], { 'POST teacher/courses/c1/lessons/l1/parts/p1/items': savesAs })
   await press(saveButton())
   await waitFor(() => expect(writes()).toHaveLength(1))
-  expect(bodyOf('POST').payload).toEqual({ mediaId: F1, script: text })
+  expect(bodyOf('POST').payload).toEqual({
+    mediaId: F1,
+    script: text,
+    scriptHidden: true,
+  })
 })
 
-test('[web-item-audio/R1-S6] A ticked box sends scriptHidden true, also with no script, and unticking drops the key', async () => {
+test('[web-item-audio/R1-S6] A ticked box sends scriptHidden true only with a script that is not blank, and unticking drops the key', async () => {
   await openDraft()
   pick()
   await succeed(F1)
-  fireEvent.click(checkbox())
   expect(checkbox().checked).toBe(true)
   backend([], { 'POST teacher/courses/c1/lessons/l1/parts/p1/items': savesAs })
   await press(saveButton())
   await waitFor(() => expect(writes()).toHaveLength(1))
-  expect(bodyOf('POST').payload).toEqual({ mediaId: F1, scriptHidden: true })
+  expect(bodyOf('POST').payload).toEqual({ mediaId: F1 })
 
-  // unticked again: the key is gone, `false` is never sent
+  // with a script the ticked box sends the flag
+  const patch = 'PATCH teacher/courses/c1/lessons/l1/parts/p1/items/l'
+  backend([], { [patch]: savesAs })
+  fetchMock.mockClear()
+  type(script(), 'Hello')
+  await press(saveButton())
+  await waitFor(() => expect(writes()).toHaveLength(1))
+  expect(bodyOf('PATCH').payload).toEqual({
+    mediaId: F1,
+    script: 'Hello',
+    scriptHidden: true,
+  })
+
+  // unticked: the key is gone, `false` is never sent
   fireEvent.click(checkbox())
   expect(checkbox().checked).toBe(false)
-  backend([], {
-    'PATCH teacher/courses/c1/lessons/l1/parts/p1/items/l': savesAs,
-    'POST teacher/courses/c1/lessons/l1/parts/p1/items': savesAs,
-  })
   fetchMock.mockClear()
   await press(saveButton())
   await waitFor(() => expect(writes()).toHaveLength(1))
-  const sent = JSON.parse(
-    String((fetchMock.mock.calls.at(-1) as [string, RequestInit])[1].body),
-  ).payload
-  expect(sent).toEqual({ mediaId: F1 })
-  expect(Object.keys(sent)).toEqual(['mediaId'])
+  const sent = bodyOf('PATCH').payload
+  expect(sent).toEqual({ mediaId: F1, script: 'Hello' })
+  expect(Object.keys(sent)).toEqual(['mediaId', 'script'])
 })
 
-test('[web-item-audio/R1-S6] A stored scriptHidden false opens unticked', async () => {
-  await openStored(stored({ scriptHidden: false }))
-  expect(checkbox().checked).toBe(false)
-  expect(footer()).toContain(bundle().items.editor.note.saved)
-})
+test.each([
+  { name: 'with a script', text: 'Old script' },
+  { name: 'with a blank script', text: undefined },
+])(
+  '[web-item-audio/R1-S6] A stored scriptHidden false opens unticked, $name',
+  async ({ text }) => {
+    await openStored(stored({ script: text, scriptHidden: false }))
+    expect(script().value).toBe(text ?? '')
+    expect(checkbox().checked).toBe(false)
+    expect(footer()).toContain(bundle().items.editor.note.saved)
+  },
+)
 
 test('[web-item-audio/R1-S7] A stored item opens with its player and no upload control', async () => {
   await openStored(stored(), {
@@ -765,6 +783,153 @@ test('[web-item-audio/R1-S14] Every string of the type exists in both languages'
   expect(en.items.types.audio.full).toBe('Audio')
   expect(raw.items.types.audio.full).toBe('Аудио')
 })
+
+test.each([
+  { name: 'no script and no flag', payload: {}, ticked: true },
+  {
+    name: 'a flag and no script',
+    payload: { scriptHidden: true },
+    ticked: true,
+  },
+  {
+    name: 'a script and no flag',
+    payload: { script: 'Old script' },
+    ticked: false,
+  },
+])(
+  '[web-item-audio/R1-S15] A stored item with $name opens unchanged',
+  async ({ payload, ticked }) => {
+    await openStored(itemOf({ mediaId: F1, ...payload }), {
+      [patchPath]: savesAs,
+    })
+    expect(checkbox().checked).toBe(ticked)
+    expect(footer()).toContain(bundle().items.editor.note.saved)
+    expect(writes()).toEqual([])
+
+    if (payload.script !== undefined) {
+      type(script(), 'Edited')
+    } else if (payload.scriptHidden === undefined) {
+      type(script(), 'Hello')
+    } else {
+      type(script(), 'a')
+      type(script(), '')
+      expect(footer()).toContain(bundle().items.editor.note.unsaved)
+    }
+    await press(saveButton())
+    await waitFor(() => expect(writes()).toHaveLength(1))
+    const sent = bodyOf('PATCH').payload
+    if (payload.script !== undefined) {
+      expect(sent).toEqual({ mediaId: F1, script: 'Edited' })
+      expect(Object.keys(sent)).toEqual(['mediaId', 'script'])
+    } else if (payload.scriptHidden === undefined) {
+      expect(sent).toEqual({
+        mediaId: F1,
+        script: 'Hello',
+        scriptHidden: true,
+      })
+    } else {
+      expect(sent).toEqual({ mediaId: F1 })
+      expect(Object.keys(sent)).toEqual(['mediaId'])
+    }
+  },
+)
+
+test.each(['draft', 'stored', 'draft with no file'])(
+  '[web-item-audio/R1-S16] Unticking with a blank script is not saved (%s)',
+  async (run) => {
+    const note =
+      run === 'stored' ? en.items.editor.note.saved : en.items.draft.notSaved
+    if (run === 'stored') {
+      await openStored(itemOf({ mediaId: F1 }))
+    } else {
+      await openDraft()
+      if (run === 'draft') {
+        pick()
+        await succeed(F1)
+      }
+    }
+    fireEvent.click(checkbox())
+    expect(checkbox().checked).toBe(false)
+    expect(writes()).toEqual([])
+    expect(footer()).toContain(note)
+
+    // a file uploaded next leaves the box unticked
+    if (run !== 'draft with no file') await press(replace())
+    pick()
+    await succeed(F9)
+    expect(checkbox().checked).toBe(false)
+
+    type(script(), 'Hello')
+    backend([], { [patchPath]: savesAs, [`POST ${itemsPath}`]: savesAs })
+    fetchMock.mockClear()
+    await press(saveButton())
+    await waitFor(() => expect(writes()).toHaveLength(1))
+    const sent = bodyOf(run === 'stored' ? 'PATCH' : 'POST').payload
+    expect(sent).toEqual({ mediaId: F9, script: 'Hello' })
+    expect(Object.keys(sent)).toEqual(['mediaId', 'script'])
+  },
+)
+
+test('[web-item-audio/R1-S16] A draft saved unticked with a blank script reads ticked when opened again', async () => {
+  await openDraft()
+  pick()
+  await succeed(F1)
+  fireEvent.click(checkbox())
+  backend([], { [`POST ${itemsPath}`]: savesAs })
+  fetchMock.mockClear()
+  await press(saveButton())
+  await waitFor(() => expect(writes()).toHaveLength(1))
+  const sent = bodyOf('POST').payload
+  expect(sent).toEqual({ mediaId: F1 })
+  expect(Object.keys(sent)).toEqual(['mediaId'])
+  await waitFor(() =>
+    expect(footer()).toContain(bundle().items.editor.note.saved),
+  )
+  expect(checkbox().checked).toBe(false)
+
+  // another item, and then this one again
+  await press(await screen.findByRole('button', { name: /Read me\./ }))
+  await waitFor(() =>
+    expect(screen.queryByRole('checkbox', { name: copy().hide })).toBeNull(),
+  )
+  await press(
+    screen.getByRole('button', {
+      name: new RegExp(`^${bundle().items.types.audio.short}`),
+    }),
+  )
+  await waitFor(() => expect(checkbox().checked).toBe(true))
+})
+
+test.each(['untouched', 'unticked'])(
+  '[web-item-audio/R1-S17] The box reads ticked after the window crosses 64rem (%s)',
+  async (run) => {
+    await openDraft()
+    pick()
+    await succeed(F1)
+    if (run === 'unticked') {
+      fireEvent.click(checkbox())
+      expect(checkbox().checked).toBe(false)
+    }
+
+    await act(async () => setWide(false))
+    await act(async () => setWide(true))
+    await waitFor(() => expect(player()).not.toBeNull())
+    expect(checkbox().checked).toBe(true)
+
+    if (run === 'untouched') {
+      backend([], { [`POST ${itemsPath}`]: savesAs })
+      fetchMock.mockClear()
+      type(script(), 'Hello')
+      await press(saveButton())
+      await waitFor(() => expect(writes()).toHaveLength(1))
+      expect(bodyOf('POST').payload).toEqual({
+        mediaId: F1,
+        script: 'Hello',
+        scriptHidden: true,
+      })
+    }
+  },
+)
 
 // ---- R2: missing files and server errors ----------------------------------------------------
 
