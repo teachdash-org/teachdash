@@ -6,7 +6,7 @@ The run is unattended: every decision below was taken by the main agent (or its 
 engineer's delegation (#1229). They are recorded as given.
 
 Checked against `origin/main` 952752762 (2026-12-26): `parts` ends at R5, so R6-R8 are free; the next
-free migration is V53; no open PR touches a requirement changed here.
+free migration was V53 (V54 after #1297, decision 28); no open PR touches a requirement changed here.
 
 1. The issue's "Decisions" section stands.
 2. Split rule: two PRs if the code without tests passes about 800 lines (flag and rules first, `content-import` R15 second). Decided after research. If split, this is the first PR (`pr-draft parts-hidden 1229 --part`).
@@ -44,6 +44,13 @@ free migration is V53; no open PR touches a requirement changed here.
 25. `content-copy` R1-S10: the show in the test goes through the endpoint, not SQL, so that "the original part stays hidden" checks the real write.
 26. The title of `item-voice-recording/R2-S11` says that a submit to an item of another type takes no teacher or student row lock. Since decision 7 it takes the teacher row FOR SHARE. GIVEN, WHEN and THEN stay true (the test holds only the student's row), so only the title is false: it becomes "A submit to an item of another type takes no student row lock", in the `@DisplayName` and method name of the test now, and in the main spec after the archive (`openspec` matches scenarios by title, so no delta can do it). No assertion changes.
 27. As built. (a) A submit to a type without files takes only the teacher row (`AnswerMediaService.lockTeacher`), not the call of the answer restart, which also locks the student row FOR UPDATE: the lock of decision 7 needs only the teacher row, and with the student row `item-voice-recording/R2-S11` fails. (b) `lockPartInLesson` keeps its boolean "found" result, which an existing unit test mocks; the new `isPartHidden` reads the flag after the lesson is locked FOR KEY SHARE, which the hide's FOR UPDATE on the lesson waits for, so the guarantee is the same.
+28. After the merge of `main` with #1297 (three attempts by default, `answers` R23 and R24):
+   - Migration V54, because V53 is taken on `main`.
+   - A lesson restart removes an answer only when the item is visible, its part is not hidden and the item has no attempt limit. So every stored answer of a hidden part stays, limited or not, and a limited answer of a visible part stays as R23 says.
+   - The restart of one limited item of a hidden part is the 404 of R8, not 409 `RESTART_NOT_ALLOWED`: the visible select comes first.
+   - A repeated answer (R24) to an item of a hidden part is 404 and reads no stored result: the submit takes the teacher row and selects the visible item before the repeat is decided. The test of `parts` R8-S3 sends exactly the stored answer, so it covers this path.
+   - `parts` R8-S4 and R8-S18 say in the GIVEN that the restarted items have no attempt limit, because their THEN removes the visible answer. No THEN and no test changes: the tests insert items by SQL without a limit.
+   - #1294, #1296, #1297 and #1298 add no other read of parts, items or files that reaches a student.
 
 ### Research angles and conclusions
 
@@ -99,7 +106,7 @@ None.
 ## Impact
 
 - Backend only: parts, studentcontent, answers, groups, homework, media, vocabulary, live, items and
-  imports packages; migration `V53__part_hidden.sql`; no new dependency.
+  imports packages; migration `V54__part_hidden.sql`; no new dependency.
 - API: three endpoints; `hidden` in teacher part responses; error code `PART_HIDDEN`. The admin lesson
   response is unchanged.
 - Until #1230 is merged the UI has no control to show a drafted page (only the API can), and the import

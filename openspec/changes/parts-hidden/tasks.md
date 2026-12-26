@@ -8,7 +8,7 @@ Tests set up a hidden part by SQL, never through the new endpoints. Race tests h
 
 ## 1. Failing tests
 
-- [x] 1.1 Add `V53__part_hidden.sql` (the next free number against `origin/main`; open PR #1297 also plans V53) and `STUB` endpoints that answer 501: `PUT`/`DELETE .../parts/{partId}/hidden`, `POST .../parts/show-all`; write `.agents/reports/parts-hidden/stubs.md`.
+- [x] 1.1 Add `V54__part_hidden.sql` (written as V53, renamed when #1297 took V53 on `main`) and `STUB` endpoints that answer 501: `PUT`/`DELETE .../parts/{partId}/hidden`, `POST .../parts/show-all`; write `.agents/reports/parts-hidden/stubs.md`.
 - [x] 1.2 `parts`: R1-S15, R2-S8, R6-S1 to S12, R7-S1 to S7; add `hidden` to the expectations of R1-S1 (`parts/api/CreatePartTest.java`), R2-S2 (`ListPartsTest.java`) and R3-S1 (`RenamePartTest.java`).
 - [x] 1.3 `parts` reads: R8-S1 to S16.
 - [x] 1.4 `parts` races: R8-S17 to S19. `answers/api/TeacherOnlyAnswersRaceTest.java` is the pattern.
@@ -48,7 +48,7 @@ Tests set up a hidden part by SQL, never through the new endpoints. Race tests h
 
 ## 8. Verification
 
-- [x] 8.1 Compare the specs and design.md "Reads" with what was built (corrections in one commit); compare the migration number with `origin/main` before the code gate and again right before the merge (open PR #1297 also plans V53: rename the file if taken, never edit one on `main`), and look at open PRs for `content-import` R15.
+- [x] 8.1 Compare the specs and design.md "Reads" with what was built (corrections in one commit); compare the migration number with `origin/main` before the code gate and again right before the merge (#1297 took V53, so the file is V54; rename again if taken, never edit one on `main`), and look at open PRs for `content-import` R15.
 - [x] 8.2 Search `frontend/e2e` for a test that drafts a page and then reads it as a student (research found none); the texts of the import dialog stay for #1230.
 - [x] 8.3 Run `scripts/full-build` once, green, the scenario coverage check included.
 

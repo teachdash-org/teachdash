@@ -120,7 +120,7 @@ A hidden part and its items SHALL be treated as teacher-only items (`items` R9) 
 - **THEN** every response is the identical 404 `NOT_FOUND`, and every answer row is unchanged
 
 #### Scenario: parts/R8-S4 A lesson restart keeps the answers of a hidden part
-- **GIVEN** a student with answers, one of them a voice answer with a file, to items of a visible part and of a hidden part of an open Russian lesson
+- **GIVEN** a student with answers, one of them a voice answer with a file, to items without an attempt limit of a visible part and of a hidden part of an open Russian lesson
 - **WHEN** the student restarts the lesson, and the teacher then shows the part and the student reads the answers
 - **THEN** the restart is 204 and removes only the visible part's answer; the hidden part's rows, links and file are unchanged and its answers are read again
 
@@ -190,7 +190,7 @@ A hidden part and its items SHALL be treated as teacher-only items (`items` R9) 
 - **THEN** in the first run the submit does not answer while the `PUT` is pending, the `PUT` is 200, the submit 404 and no answer is stored; in the second the `PUT` does not answer while the submit is pending, the submit and the `PUT` are 200 and the stored answer stays
 
 #### Scenario: parts/R8-S18 Hiding racing a restart never deletes an answer of a hidden part
-- **GIVEN** a student with an answer to an item of an open lesson, in two runs each for the item restart and the lesson restart, with the test holding the teacher row `FOR UPDATE`
+- **GIVEN** a student with an answer to an item without an attempt limit of an open lesson, in two runs each for the item restart and the lesson restart, with the test holding the teacher row `FOR UPDATE`
 - **WHEN** the hide `PUT` and the restart are sent in both orders, each waiting behind the held row before the next is sent, and the row is released
 - **THEN** with the hide first the item restart is 404, the lesson restart is 204 and the answer is still stored; with the restart first it is 204 and removes the answer; the `PUT` is 200 in all runs
 

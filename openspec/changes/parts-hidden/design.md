@@ -25,9 +25,9 @@ in the ON clause, so a lesson with only hidden parts still reads 200.
 | GET `/api/student/courses`, `/courses/{c}/lessons` | StudentContentRepository.java:176,197 | nothing: no part data or count; a lesson with only hidden parts is still listed | none needed: see the previous column |
 | GET `.../lessons/{l}/answers` | answers/persistence/AnswerReadRepository.java:60,74 | `not p.hidden` in the ON of the parts join of `STUDENT_TREE` | `parts/R8-S1`, `parts/R8-S4` |
 | GET `.../courses/{c}/progress`, student and teacher | AnswerReadRepository.java:168 | `not p.hidden` in the ON of the parts join; the lesson row stays | `parts/R8-S2` |
-| PUT `.../items/{i}/answer` (verdict, accepted answers) | answers/persistence/AnswerRepository.java:123; answers/domain/AnswerService.java:95 | `not p.hidden` in the visible select, and the teacher-row lock | `parts/R8-S3`, `parts/R8-S17` |
-| DELETE `.../items/{i}/answer` | answers/domain/AnswerRestartService.java:45 | the same visible select | `parts/R8-S3`, `parts/R8-S18` |
-| DELETE `.../lessons/{l}/answers` (drives deletion) | AnswerRepository.java:213 | `not p.hidden` in the answered visible item ids | `parts/R8-S4`, `parts/R8-S18` |
+| PUT `.../items/{i}/answer` (verdict, accepted answers) | answers/persistence/AnswerRepository.java:123; answers/domain/AnswerService.java:95 | `not p.hidden` in the visible select, and the teacher-row lock; a repeat (`answers` R24, `findRepeated`) reads the stored result only after that select | `parts/R8-S3`, `parts/R8-S17` |
+| DELETE `.../items/{i}/answer` | answers/domain/AnswerRestartService.java:45 | the same visible select, before the `RESTART_NOT_ALLOWED` of a limited item (`answers` R23) | `parts/R8-S3`, `parts/R8-S18` |
+| DELETE `.../lessons/{l}/answers` (drives deletion) | AnswerRepository.java:213 | an answer goes only when its item is not teacher-only, its part not hidden and the item has no attempt limit (`answers` R23) | `parts/R8-S4`, `parts/R8-S18` |
 | GET `/api/student/homework` (`itemCount`, `answeredCount`) | homework/persistence/HomeworkRepository.java:492 | join `parts`, `not p.hidden` in both subqueries | `parts/R8-S6` |
 | GET `/api/student/homework/{h}`: items and their content | HomeworkRepository.java:554; StudentContentRepository.java:162 | `not p.hidden` in `findStudentItems`; `findItems` reads only its ids | `parts/R8-S6` |
 | GET `/api/student/homework/{h}`: head, and the answers of its items | HomeworkRepository.java:521; AnswerReadRepository.java:88 | the head holds no item data; the answers are read only for the ids of `findStudentItems` | `parts/R8-S6` |
@@ -97,9 +97,9 @@ lock the teacher row.
 
 ## Migration Plan
 
-`V53__part_hidden.sql`: `alter table parts add column hidden boolean not null default false;`. Parts that
+`V54__part_hidden.sql`: `alter table parts add column hidden boolean not null default false;`. Parts that
 exist stay visible; no test of the migration itself: the existing student read tests insert parts without the
-column (`ApiTest.createPart`) and would fail with another default. Open PR #1297 also plans V53, so the number is compared with `origin/main` before the code gate and again right before the merge (rename the file if taken; never edit one on `main`). Rollback is the
+column (`ApiTest.createPart`) and would fail with another default. V53 was taken by #1297 on `main` before this change landed, so the number is compared with `origin/main` again right before the merge (rename the file if taken; never edit one on `main`). Rollback is the
 previous image: the column is ignored, and hidden parts become visible to students again, as before this
 change.
 
