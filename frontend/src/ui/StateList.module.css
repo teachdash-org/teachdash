@@ -43,3 +43,12 @@
   flex: none;
   color: var(--color-text-muted);
 }
+
+/* In a narrow panel the mark goes under a name it would squeeze to a few letters a line. */
+.unbounded .item {
+  flex-wrap: wrap;
+}
+
+.unbounded .state {
+  margin-inline-start: auto;
+}
