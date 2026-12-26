@@ -14,7 +14,9 @@ decided by the change-orchestrator after spec-critic round 1; D19 replaces the b
 D27-D29 answer the questions of the fix round (main agent, on the engineer's delegation). D31-D38
 are decided by the change-orchestrator on the main agent's proposal after spec-critic round 2, D39
 by the main agent on the engineer's delegation; D39 wins over D37 where they differ. D40 is decided
-by the main agent on the engineer's delegation, D41-D45 by the change-orchestrator.
+by the main agent on the engineer's delegation, D41-D45 by the change-orchestrator. D49-D50 and
+D57-D58 are decided by the change-orchestrator in the code phase, D51-D56 by the main agent on the
+engineer's delegation.
 
 - D1 (issue) A selection of words as the reader sees them is accepted when the rendered text of
   one stored string contains them. The check stays as strict as now for text that is not in the
@@ -96,7 +98,7 @@ by the main agent on the engineer's delegation, D41-D45 by the change-orchestrat
   - A group is copied unchanged when it holds a tab in a line's indent, a line whose text starts with `$$`, a line whose text starts like a reference definition (`[...]:`), or a line made only of `=`, `-`, `*`, `_`, `+`, `|`, `:` and spaces (a setext underline, a thematic break, a delimiter row that is not the second line of a table).
   - Fences: a line that starts at column 0 with three or more backticks or tildes, with no backtick in the rest of a backtick line and no `$$` line before it in its group, opens a fence. It ends the group before it, and everything is copied up to its closing line. Any other line that starts with three backticks or tildes after any mix of spaces, tabs, `>` and list markers makes the rest of the string literal, to its end.
 - D20 (makes D9, D10 and D12 exact; F4) Closed list of inline link forms, everything else literal: `[label](address)`, `[label](address "title")` and the same with `!` before it. The label holds no bracket. The address is not empty and holds no white space, bracket of any kind (`(`, `)`, `<`, `>`) or backslash; an address that does not start with `http://` or `https://` holds no `&` either (an entity could spell the scheme). The title is in double quotes, on the same line, without `"` or backslash. The label and alt text are reduced on their own. When a block holds any other `](`, a `][`, or a `<` before a letter or a digit that is no address autolink (`<scheme:...>`), the WHOLE block is copied unchanged, because the page may hide part of it.
-  Where the page adds no space after a web link (a label with nothing visible, an address `new URL` refuses), the reducer still adds it: this can only refuse.
+  Where the page adds no space after a web link (a label with nothing visible, an address `new URL` refuses), the reducer still adds it: this can only refuse. (This last sentence is replaced by D51.)
 - D21 (F5) A refusal case for the title: "unbreakable zqtitle" from `un*break*able [home](/a "zqtitle")`.
 - D22 (F7) One named break per refusal class in tasks.md, and a multi-case test collects all its case failures (`assertAll`), so one run shows exactly which cases a break turns red.
 - D23 (F8) `HTTP://` stands on the "unbreak able" link.
@@ -150,6 +152,32 @@ by the main agent on the engineer's delegation, D41-D45 by the change-orchestrat
 - D45 The differential check (D38) also puts tables after a list item, and non-ASCII spaces and
   control characters into its fragments, because random strings without them did not find F16 to
   F18.
+- D49 Two implementer slices on one tree, one after the other: the first writes the code and runs
+  the differential check (3.1-3.3), the second runs all breaks of 3.4 on that final reducer. The
+  slice review comes after both.
+- D50 A test case for a word that the differential check finds goes into its own commit after the
+  code commit, with files under `backend/src/test/` only (plus `tasks.md` and `design.md`), so the
+  tests gate can be requested again for exactly that range. Existing assertions stay as approved.
+- D51 (replaces the last sentence of D20) The page adds no space after a web link whose label shows
+  nothing or whose address `new URL` refuses, so the code copies such a block. The spec says what
+  the code does: the AND of S16 and every other general AND that such a rule made too wide.
+- D52 S19 "snake case", "p q r" and "2 3" turn red only under one more break (Markdown fields
+  matched in neither form), which was run. It is a line of tasks 3.4.
+- D53 The test cases found by the differential check change tests after the approved tests gate;
+  they go by D50 (the gate is requested again).
+- D54 Size: four new classes, 1,248 lines, about 980 of them code. A CommonMark library would
+  replace most of it, but a new dependency is on the stop list, so the reducer stays. The engineer
+  sees this first under "Engineer must look". The PR is not split: the reducer is one unit.
+- D55 The slice review also asks which rules, branches or classes can go without accepting a wrong
+  word or losing a common case (paragraph, heading, list item, quote, table cell, link). Simplify
+  only where the gain is clear and the differential check still ends at 0.
+- D56 A split word in a block with a web link to a host that is not plain ASCII (for example a
+  Cyrillic domain) stays refused: a named limit.
+- D57 The spec text changes after its approval, so the spec gate is requested again for exactly
+  that commit, with a small `spec-critic` round on the diff, beside the slice review and before the
+  fix round.
+- D58 The tests re-request covers 82e294927..12e4ca933 (tests, tasks and design only). The spec
+  commit stands outside that range.
 
 ## Why
 
@@ -160,8 +188,9 @@ Markdown. Where formatting, an entity or an escape splits a word (`**Anna**'s`,
 ## What Changes
 
 - Both translate endpoints also accept words as the reader sees them in the fields shown as
-  Markdown, in the block shapes of D33 and D39 and the link forms of D20 and D35. Everything
-  accepted today stays accepted.
+  Markdown, in the block shapes of D33 and D39 and the link forms of D20 and D35, but for the
+  forms of D51, whose text on the page is not surely known. Everything accepted today stays
+  accepted.
 - `translation/R1-S8` changes: "café" and "unbreakable" from `caf&eacute; un*break*able` are
   accepted now; new refusals take their place.
 
@@ -171,8 +200,8 @@ Out of scope:
 - The stored form already accepts words of a link address or of a formula's source; unchanged.
 - Fields shown literally (titles, wordlist words, gap-fill segments and the rest).
 - Not filed: a word split by a reference link or by a rare HTML5 entity name stays refused.
-- A split word stays refused, as today, in the places of D25 and D37 (D39): the full list is
-  "Limits" in design.md.
+- A split word stays refused, as today, in the places of D25 and D37 (D39), D51 and D56: the full
+  list is "Limits" in design.md.
 
 ## Capabilities
 
@@ -187,5 +216,6 @@ None.
 
 ## Impact
 
-Backend only, `com.teachdash.translation.domain`: a new reducer and the check in
-`TranslationService`. No migration, no API shape change, no new dependency.
+Backend only, `com.teachdash.translation.domain`: a new reducer (`RenderedText`, `InlineText`,
+`Emphasis`), the list of Markdown fields (`MarkdownFields`) and the check in `TranslationService`.
+No migration, no API shape change, no new dependency.

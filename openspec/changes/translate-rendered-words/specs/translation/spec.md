@@ -89,7 +89,7 @@ Both endpoints SHALL accept `{selection, context}` only when, cleaned and compar
 - **GIVEN** an open theory item holding "un[break](HTTP://x.example)able, [Anna](https://x.example)'s, re[mark](#top)able, under[stand](/a \"a title\")ing."
 - **WHEN** a student sends, each as selection and context: "unbreak able", "Anna 's", "remarkable" and "understanding"
 - **THEN** each answer is 200 with a translation
-- **AND** in general a link is rendered as its label, with a space after it when its address starts with `http://` or `https://` (the page shows a hidden new-tab hint there); its address and title are not part of the rendered form; the forms are `[label](address)` and `[label](address "title")`, with `!` before them for an image, the label without brackets, backtick, `$`, backslash or `<`, the address without white space, control characters, brackets or backslash (and without `&` when it is not a web address), the title in double quotes on the same line without `"` or backslash
+- **AND** in general a link is rendered as its label, with a space after it when its address starts with `http://` or `https://` (the page shows a hidden new-tab hint there); a web link gives this only when its label shows a letter or digit and its address has a plain ASCII host (a port of at most four digits; no userinfo, punycode or IP number), and any other web link, a Cyrillic domain included, leaves its block matched only as stored; an image is rendered as its alt text, without a space; its address and title are not part of the rendered form; the forms are `[label](address)` and `[label](address "title")`, with `!` before them for an image, the label without brackets, backtick, `$`, backslash or `<`, the address without white space, control characters, brackets or backslash (and without `&` when it is not a web address), the title in double quotes on the same line without `"` or backslash
 
 #### Scenario: translation/R1-S17 A word split by an image is read with the alt text of the image
 - **GIVEN** an open theory item holding "un![break](https://x.example/p.png)able"
@@ -123,6 +123,7 @@ Both endpoints SHALL accept `{selection, context}` only when, cleaned and compar
 - **WHEN** a student sends, each as selection and context: "reference", "koža", "rosé", "anks", "sted", "underscore" and "lone"
 - **THEN** each answer is 400 `VALIDATION_FAILED` with `errors` `[{field: "context", code: "NOT_IN_ITEM"}]`, and the provider got no request
 - **AND** in general emphasis is paired only inside one block
+- **AND** in general a block with a form whose text on the page is not surely known is matched only as stored: an entity name outside HTML 4 and `apos`, a code span with a space or line break at both ends, an autolink that touches other text (all but spaces, line breaks, round brackets and `.,;:?`), any other `]` when the string holds `]:`, U+2028, U+2029 or U+FEFF at its start or end, quote marks with different indents, or a list item text made only of signs
 
 #### Scenario: translation/R1-S23 A context is matched within one form of a string
 - **GIVEN** an open theory item holding "un*break*able [home](https://zqaddress.example)"
@@ -143,7 +144,7 @@ Both endpoints SHALL accept `{selection, context}` only when, cleaned and compar
 - **GIVEN** open theory items holding, one each (`\n` is a line break): "We are *not\nbreak*ing it."; "# Un*break*able\n## over*head*\nre*ad*ing is fun."; "Look at this:\n- un*lock*ed\n- re*open*ed"; "1. over*look*ed\n2. under*stood*"; "> dis*miss*ed"; and the table "| Word |\n| --- |\n| mis*spell*ed |"
 - **WHEN** a student sends, each as selection and context: "breaking", "Unbreakable", "overhead", "reading", "unlocked", "reopened", "overlooked", "understood", "dismissed" and "misspelled"
 - **THEN** each answer is 200 with a translation
-- **AND** in general the rendered form covers a paragraph, a list, a quote and a table, each made of the lines between two blank lines; heading lines at the start of such lines are blocks of their own, and the lines after them are judged on their own
+- **AND** in general the rendered form covers a paragraph, a list, a quote and a table, each made of the lines between two blank lines; heading lines at the start of such lines are blocks of their own, and the lines after them are judged on their own; a heading line that holds `|` and stands above a line made only of signs is not a block of its own
 
 #### Scenario: translation/R1-S27 A code span and a formula that hold a pipe stay literal
 - **GIVEN** open theory items holding "`x|un*break*able`" and "$|x| a*b*c$"
