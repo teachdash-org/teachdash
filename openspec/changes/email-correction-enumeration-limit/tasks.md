@@ -17,7 +17,7 @@
   paths; remove `AccountEmailService.requireCorrectable`; update the limiter's class comment. Verify with R19-S13 to
   R19-S18 and, without an edit, the existing R19, accounts R22 and R23 and R16 tests.
 - [x] 3.2 Slice review of the backend slice; fix its findings.
-- [ ] 3.3 Run `scripts/full-build` once, green, before the code gate request.
+- [x] 3.3 Run `scripts/full-build` once, green, before the code gate request.
 
 ## Workflow follow-up
 
