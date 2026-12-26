@@ -1051,8 +1051,8 @@ test('[web-content-items/R11-S12] Side margins keep the focus ring off the words
     // snaps the rects of a text range to whole pixels
     const stop = await b.evaluate((el) => {
       const range = document.createRange()
-      range.setStart(el.nextSibling!, 0)
-      range.setEnd(el.nextSibling!, 1)
+      range.setStart(el.nextSibling!.firstChild!, 0)
+      range.setEnd(el.nextSibling!.firstChild!, 1)
       const box = el.getBoundingClientRect()
       const sameLine = range.getBoundingClientRect().top < box.bottom
       const mark = document.createElement('span')

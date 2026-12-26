@@ -587,7 +587,11 @@ const textLayout = (page: Page) =>
         width: round(rect.width),
         height: round(rect.height),
       })
-      const nodes = [...paragraph.childNodes]
+      // A run of text is in a span of its own with no class; a gap's wrapper and a mark's
+      // description have one, so their hidden text is not measured.
+      const nodes = [
+        ...paragraph.querySelectorAll(':scope > span:not([class])'),
+      ].flatMap((span) => [...span.childNodes])
       return {
         height: round(origin.height),
         gaps: [...paragraph.querySelectorAll('button')].map((node) =>
