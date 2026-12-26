@@ -8,7 +8,7 @@ Depends on #1243 and #506, both merged.
 
 ## Clarifications
 
-Unattended run. D1-D6 come from the issue and the run's rules; A1-A29 were each decided on the engineer's delegation, as each entry says. "Report 1" and "report 2" are the two UI research reports of this change. **EML** marks an entry the engineer must look at; the others are routine.
+Unattended run. D1-D6 come from the issue and the run's rules; A1-A31 were each decided on the engineer's delegation, as each entry says. "Report 1" and "report 2" are the two UI research reports of this change. **EML** marks an entry the engineer must look at; the others are routine.
 
 ### Decisions (given)
 
@@ -54,12 +54,14 @@ All "Decided by sources, confirm" items of both reports are confirmed as written
 
 All findings F1-F11 of the `frontend-spec-critic` are fixed in the spec as each says, and A14 stays (rated low): decided by the main agent on the engineer's delegation. Where a finding left a choice, the orchestrator took the following under that decision; all are easy to undo.
 
-- **A24** (F1). The presence read is repeated while a member lacks a name or a mark. A successful read that does not contain that student ends the asking for them (they are gone; the removal event follows), so there is no loop.
+- **A24** (F1). The presence read is repeated while a member lacks a name or a mark. Only a successful read asked for after the event or `state` that brought the id, and without that student, ends the asking for them (they are gone; the removal event follows), so there is no loop.
 - **A25** (F4). The status region is emptied when the dialog opens.
 - **A26** (F6). No place left with ticks present: every box is disabled, the ticks stay shown, the text is "The live lesson already has 30 students.", "Cancel" only; the limit text never says 0. When a place is free again, the boxes are enabled with the kept ticks.
 - **A27** (F7). The hint is hidden while the limit text stands as field error or banner.
 - **A28** (F8). When a `state` was received after the send, the 200 (or the session read after `TOO_LONG`) gives names only and changes no membership: that stream tells additions and removals itself.
 - **A29** (F10). A 404 of the first list read: the session is read; still running: the list is read once more with no banner; a second 404 gives "could not be loaded" with "Try again". The same bound holds for a later list 404: never more than one automatic re-read.
+- **A30** (F12). The number in the limit text (banner or field error) is always the current number of places. The banner stays until the next press of "Add"; the field error goes once the ticks fit. The no-place state drops both for good: neither returns when a place is free again.
+- **A31** (F13). A `TOO_LONG` that leaves no place shows `live.add.full` as the error banner, with the hint hidden. The no-place state without a refused add keeps it as the muted hint.
 
 ## Research angles
 

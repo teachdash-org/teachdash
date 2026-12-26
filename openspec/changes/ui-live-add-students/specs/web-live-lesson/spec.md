@@ -72,6 +72,7 @@ A running page SHALL offer "Add students" by the participants list, not while a 
 - **AND** the text stands once: the hint is hidden while the error stands
 - **AND** the error goes once one of the two is unticked, and the hint is back
 - **AND** in a run where `participant-added` names one of the two ticked students instead, "Add" sends the other one only
+- **AND** in a run with 27 participants, all three ticked and then one participant added elsewhere, "Add" shows "You can choose up to 2 more students.", and after one more is added the error reads "You can choose up to 1 more student."
 
 #### Scenario: web-live-lesson/R17-S10 A student added elsewhere leaves the open dialog
 - **GIVEN** «Вера Щукина» is ticked and focus is on the checkbox of «Дарья Фёдорова»
@@ -126,6 +127,7 @@ A running page SHALL offer "Add students" by the participants list, not while a 
 - **WHEN** the add request answers 400 `VALIDATION_FAILED` with `TOO_LONG` at `studentIds`, and the session read answers 29 participants, the third student among them and neither ticked one
 - **THEN** the page lists 29 participants, the third student leaves the dialog and no list read is sent
 - **AND** the banner reads "You can choose up to 1 more student.", with no hint beside it, and both ticks stay
+- **AND** when `participant-removed` then frees one more place, the banner still stands and reads "You can choose up to 2 more students.", with no hint beside it
 
 #### Scenario: web-live-lesson/R17-S18 Another failure keeps the ticks
 - **WHEN** the add request answers 403 or 500, fails on the network, or has no answer for 30 s
@@ -160,7 +162,8 @@ A running page SHALL offer "Add students" by the participants list, not while a 
 - **AND** the foot holds "Cancel" only, with focus on it, and no text says "up to 0"
 - **WHEN** `participant-removed` then names one of the two that event added
 - **THEN** the two ticked checkboxes are enabled, still ticked, and "Add" is back
-- **AND** in a run where the add request answers 400 `TOO_LONG` and the session read answers 30 participants, neither ticked student among them, the dialog shows the same no-place state with both ticks
+- **AND** in a run where the add request answers 400 `TOO_LONG` and the session read answers 30 participants, neither ticked student among them, the dialog shows the same no-place state with both ticks, and "The live lesson already has 30 students." stands once, as the error banner and not as the hint
+- **AND** in a run where the limit text stood as the field error or the banner before the places ran out, neither returns when a place is free again
 
 #### Scenario: web-live-lesson/R17-S23 A second add of as many students is announced
 - **GIVEN** an add of one student has succeeded and a status region reads "Students added: 1."
