@@ -42,17 +42,20 @@ function isNotFound(failure: unknown) {
 }
 
 // The load of a student's lesson with its answers, and the course lookup beside it. With a
-// null id nothing is loaded.
+// null id nothing is loaded. A new `identity` drops the loaded lesson and reads it again, also
+// under the same ids.
 export function useStudentLesson(
   courseId: string | null,
   lessonId: string | null,
   {
     titleRef,
     retryRef,
+    identity,
   }: {
     // The h1 and the "Try again" button: where focus goes after a read.
     titleRef: RefObject<HTMLHeadingElement | null>
     retryRef: RefObject<HTMLButtonElement | null>
+    identity?: string
   },
 ) {
   const [loaded, setLoaded] = useState<Loaded>({ status: 'loading' })
@@ -66,6 +69,11 @@ export function useStudentLesson(
   }>()
   const mounted = useRef(false)
   const loadSeq = useRef(0)
+  const [loadedFor, setLoadedFor] = useState(identity)
+  if (loadedFor !== identity) {
+    setLoadedFor(identity)
+    setLoaded({ status: 'loading' })
+  }
 
   // The lesson and the answers are read together: nothing shows before both have answered, so
   // no empty input is filled afterwards (R3-S8). A 404 of either is "not available" (R3-S9).
@@ -120,7 +128,7 @@ export function useStudentLesson(
     return () => {
       mounted.current = false
     }
-  }, [load])
+  }, [load, identity])
 
   // The courses lookup gives the content language and the course title; it never holds the
   // page and its failure shows nothing (R3-S6).
