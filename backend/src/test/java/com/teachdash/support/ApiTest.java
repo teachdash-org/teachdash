@@ -642,10 +642,32 @@ public abstract class ApiTest {
 				.single();
 	}
 
+	/** Sets the proposed-answers flag directly, so that setup does not depend on the endpoint or the draft. */
+	protected void setAnswersSuggested(UUID itemId, boolean suggested) {
+		jdbc.sql("update items set answers_suggested = :suggested where id = :id")
+				.param("suggested", suggested)
+				.param("id", itemId)
+				.update();
+	}
+
+	/** The stored proposed-answers flag of the item. */
+	protected boolean storedAnswersSuggested(UUID itemId) {
+		return jdbc.sql("select answers_suggested from items where id = :id")
+				.param("id", itemId)
+				.query(Boolean.class)
+				.single();
+	}
+
+	/** The {@code answersSuggested} of an item of a response; "missing" when absent, never taken for false. */
+	protected static Object answersSuggestedIn(java.util.Map<?, ?> item) {
+		return item.containsKey("answersSuggested") ? item.get("answersSuggested") : "missing";
+	}
+
 	/** Every item row with everything a teacher write can change, for comparing before and after. */
 	protected List<String> itemSnapshot() {
 		return jdbc.sql("""
-				select concat_ws('|', id, part_id, teacher_only, version, position, title, payload::text, updated_at)
+				select concat_ws('|', id, part_id, teacher_only, version, position, title, payload::text, updated_at,
+				                 answers_suggested)
 				from items order by id
 				""")
 				.query(String.class)
