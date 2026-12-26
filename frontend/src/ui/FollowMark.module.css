@@ -11,7 +11,8 @@
   padding-block-start: var(--space-inline);
 }
 
-/* A part is marked on its heading row, the heading and the mark, not as a whole. */
+/* A part is marked on its heading row, the heading and the mark, not as a whole. The two
+   fills meet below the heading, under its focus ring, so the mark's fill hides none of it. */
 :has(> .item),
 :has(> .part) > h2 {
   position: relative;
@@ -38,9 +39,9 @@
 }
 
 :has(> .part) > h2::before {
-  inset-block: calc(-1 * var(--space-adjacent)) 0;
+  inset-block: calc(-1 * var(--space-adjacent));
 }
 
 .part::before {
-  inset-block: 0 calc(-1 * var(--space-adjacent));
+  inset-block: var(--space-adjacent) calc(-1 * var(--space-adjacent));
 }
