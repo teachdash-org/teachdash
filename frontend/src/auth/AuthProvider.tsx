@@ -83,8 +83,8 @@ export type AuthContextValue = {
   // success the page that opens takes focus on its h1 (`takeStartupFocus`, which a sign-in
   // uses too, through `focusNextTitle`).
   retryStartup: () => void
-  // Asks the next page a gate renders to focus its h1: the sign-in pages call it right
-  // before they navigate.
+  // Asks the next page rendered with `withStartupFocus` to focus its h1: the sign-in pages
+  // call it right before they navigate.
   focusNextTitle: () => void
   // True once after a successful startup retry or `focusNextTitle`; `withStartupFocus`
   // (guards.tsx) calls it after the page it renders.
