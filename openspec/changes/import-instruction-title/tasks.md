@@ -12,11 +12,11 @@ Backend scenarios only, one test per scenario, the scenario ID in the title. Con
 
 ## 2. Test review
 
-- [ ] 2.1 Engineer approves tests in the PR. HARD STOP
+- [x] 2.1 Engineer approves tests in the PR. HARD STOP
 
 ## 3. Title of a region draft (backend)
 
-- [ ] 3.1 The title rule and `ExtractionAnswerParser` (with `OptionalTitle`, `LlmCheckPages` updated), the envelope and instruction rule of `RegionExtractor`, the response of `ImportExtractionController`. Verify: R23-S1 to S8, R6-S1 and the tests of R7, R9 and R10 pass; R23-S4 fails when `asksInstruction()` answers true for every type but `theory`
+- [x] 3.1 The title rule and `ExtractionAnswerParser` (with `OptionalTitle`, `LlmCheckPages` updated), the envelope and instruction rule of `RegionExtractor`, the response of `ImportExtractionController`. Verify: R23-S1 to S8, R6-S1 and the tests of R7, R9 and R10 pass; R23-S4 fails when `asksInstruction()` answers true for every type but `theory`
 
 ## 4. Title of a drafted page and the layout prompt (backend)
 

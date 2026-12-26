@@ -14,7 +14,7 @@ public interface ItemExtractor {
 	/** Whether {@code answerSource} is read from the answer. */
 	boolean hasAnswers();
 
-	/** Whether the model is asked for the task line. STUB: nothing asks it yet (content-import R23). */
+	/** Whether the model is asked for the task line, which becomes the item's title (content-import R23). */
 	default boolean asksInstruction() {
 		return hasAnswers();
 	}

@@ -44,8 +44,7 @@ class ImportExtractionController {
 				request.type());
 		return ResponseEntity.ok()
 				.cacheControl(CacheControl.noStore())
-				// STUB: the title of the draft is not passed yet (content-import R23)
-				.body(new ExtractResponse(request.type(), draft.payload(), draft.answerSource(), null));
+				.body(new ExtractResponse(request.type(), draft.payload(), draft.answerSource(), draft.title()));
 	}
 
 	@GetMapping("/api/teacher/imports/extractors")
