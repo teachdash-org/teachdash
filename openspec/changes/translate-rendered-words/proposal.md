@@ -16,7 +16,10 @@ are decided by the change-orchestrator on the main agent's proposal after spec-c
 by the main agent on the engineer's delegation; D39 wins over D37 where they differ. D40 is decided
 by the main agent on the engineer's delegation, D41-D45 by the change-orchestrator. D49-D50 and
 D57-D58 are decided by the change-orchestrator in the code phase, D51-D56 by the main agent on the
-engineer's delegation.
+engineer's delegation. D46 and D48 are decided by the main agent, D46 on the engineer's delegation,
+and D47 carries D46 out (change-orchestrator, tests phase). D59-D65 are decided by the main agent on
+the engineer's delegation after the third slice review and spec-critic round 5, D66-D69 by the
+change-orchestrator.
 
 - D1 (issue) A selection of words as the reader sees them is accepted when the rendered text of
   one stored string contains them. The check stays as strict as now for text that is not in the
@@ -25,7 +28,7 @@ engineer's delegation.
   shown as Markdown (theory text, audio script, free-text and photo-answer prompt,
   voice-recording prompt and text), a second form is checked. So nothing accepted today is
   refused, and a field shown literally gets no second form.
-- D3 The second form comes from a small linear inline reducer, without a new dependency (a new
+- D3 (the formula and search details: D61, D69) The second form comes from a small linear inline reducer, without a new dependency (a new
   one is on the stop list): code blocks and formulas stay literal, code spans lose only their
   backticks, backslash escapes are resolved, entities are decoded with Spring's HtmlUtils plus
   `&apos;`, `*` and `_` go only when they are paired by the CommonMark rules (`2*3`,
@@ -70,7 +73,7 @@ engineer's delegation.
   characters), never the whole string, because its search for the `;` over a string of many `&`
   may be quadratic. Numeric entities by the CommonMark rule (up to 7 decimal or 6 hexadecimal
   digits, an invalid code point or zero becomes U+FFFD, code points above U+FFFF are right).
-- D15 (the link title search: see D26) Cost: linear in the length of the string, with no recursion on the input and no regular
+- D15 (the link title search: see D26; the formula search is gone, D61) Cost: linear in the length of the string, with no recursion on the input and no regular
   expression over the whole string. A search for a closer that found none is remembered and not
   repeated (code span, formula, link title); the emphasis pairing keeps the lowest opener per
   kind, as CommonMark's algorithm does. Proof without a clock: the reducer reads its input
@@ -97,7 +100,7 @@ engineer's delegation.
     4. *Table*: the first line is the header, the second the delimiter row, no line starts with another block marker, no line holds `\|`, and every line has as many cells as the delimiter row. Each cell is a block. Only here does `|` separate; elsewhere it is an ordinary character.
   - A group is copied unchanged when it holds a tab in a line's indent, a line whose text starts with `$$`, a line whose text starts like a reference definition (`[...]:`), or a line made only of `=`, `-`, `*`, `_`, `+`, `|`, `:` and spaces (a setext underline, a thematic break, a delimiter row that is not the second line of a table).
   - Fences: a line that starts at column 0 with three or more backticks or tildes, with no backtick in the rest of a backtick line and no `$$` line before it in its group, opens a fence. It ends the group before it, and everything is copied up to its closing line. Any other line that starts with three backticks or tildes after any mix of spaces, tabs, `>` and list markers makes the rest of the string literal, to its end.
-- D20 (makes D9, D10 and D12 exact; F4) Closed list of inline link forms, everything else literal: `[label](address)`, `[label](address "title")` and the same with `!` before it. The label holds no bracket. The address is not empty and holds no white space, bracket of any kind (`(`, `)`, `<`, `>`) or backslash; an address that does not start with `http://` or `https://` holds no `&` either (an entity could spell the scheme). The title is in double quotes, on the same line, without `"` or backslash. The label and alt text are reduced on their own. When a block holds any other `](`, a `][`, or a `<` before a letter or a digit that is no address autolink (`<scheme:...>`), the WHOLE block is copied unchanged, because the page may hide part of it.
+- D20 (makes D9, D10 and D12 exact; F4; what it says of autolinks and of `<` is replaced by D60) Closed list of inline link forms, everything else literal: `[label](address)`, `[label](address "title")` and the same with `!` before it. The label holds no bracket. The address is not empty and holds no white space, bracket of any kind (`(`, `)`, `<`, `>`) or backslash; an address that does not start with `http://` or `https://` holds no `&` either (an entity could spell the scheme). The title is in double quotes, on the same line, without `"` or backslash. The label and alt text are reduced on their own. When a block holds any other `](`, a `][`, or a `<` before a letter or a digit that is no address autolink (`<scheme:...>`), the WHOLE block is copied unchanged, because the page may hide part of it.
   Where the page adds no space after a web link (a label with nothing visible, an address `new URL` refuses), the reducer still adds it: this can only refuse. (This last sentence is replaced by D51.)
 - D21 (F5) A refusal case for the title: "unbreakable zqtitle" from `un*break*able [home](/a "zqtitle")`.
 - D22 (F7) One named break per refusal class in tasks.md, and a multi-case test collects all its case failures (`assertAll`), so one run shows exactly which cases a break turns red.
@@ -110,7 +113,7 @@ engineer's delegation.
 - D29 The two additions of spec-writer-2 stay: a table's lines are indented at most 3 spaces; `\r\n` and `\r` are line breaks. Both only refuse more.
 - D30 (replaced by D31 and D32; answered Q3 of spec-writer-2) The rule of D28 looks at the text of the line after its indent, `>` marks and list markers, and only an unescaped `]` counts. The same reading of the line start holds for the `[...]:` rule.
 - D31 (replaces D19 with its "group", its heading split and its fence rule; also D28 and D30) The unit is a *run*: the lines between blank lines. A run is reduced only when ALL its lines fit one shape of D33; otherwise the whole run is copied. Nothing is split off a run.
-- D32 Whole-run exclusions are plain searches, with no reading of line starts. A run is copied when it holds, anywhere: `$$`; `]:` (every reference definition has it, also over two lines, in a quote or a list, or with `\]`); a tab; or a line made only of `=`, `-`, `*`, `_`, `+`, `|`, `:` and spaces (except line 2 of a table). A `$$` formula never spans a blank line in the client's rule, so the run is enough.
+- D32 (its autolink rules are replaced by D60; D60 and D61 add two block rules) Whole-run exclusions are plain searches, with no reading of line starts. A run is copied when it holds, anywhere: `$$`; `]:` (every reference definition has it, also over two lines, in a quote or a list, or with `\]`); a tab; or a line made only of `=`, `-`, `*`, `_`, `+`, `|`, `:` and spaces (except line 2 of a table). A `$$` formula never spans a blank line in the client's rule, so the run is enough.
   Three backticks or three tildes in a row, anywhere in a run, are a *fence sign*:
   - when the FIRST line of the run starts with them at column 0 (and, for backticks, holds no further backtick after that first row of them), everything is copied up to and including the closing line AND the rest of the closing line's run. If that rest holds another fence sign, or there is no closing line, everything to the end of the string is copied;
   - in any other place, the run from its FIRST line and everything after it, to the end of the string, is copied.
@@ -135,7 +138,7 @@ engineer's delegation.
 - D40 F15 to F19 are all fixed in one commit, F18 too (its fix is one phrase; no issue is filed).
   That ends the spec fixes. A rare form found later belongs to the differential check of pass 2,
   where it becomes a test case.
-- D41 (F15) S32 asks for a word that only a wrong reading of the label would join:
+- D41 (autolinks are no longer read, D60; a formula neither, D61; the `<` rule is D60's) (F15) S32 asks for a word that only a wrong reading of the label would join:
   `![a\](zq) c*d*e` and `[<ab:](q)> c*d*e`, both with "cde". So that the answer does not depend on
   the implementer, the rule of step 5 is a plain search over the block: every `](`, `][` or `<`
   before a letter or digit counts, also after a backslash and inside a code span, a formula or an
@@ -152,6 +155,14 @@ engineer's delegation.
 - D45 The differential check (D38) also puts tables after a list item, and non-ASCII spaces and
   control characters into its fragments, because random strings without them did not find F16 to
   F18.
+- D46 `](` inside a code span or a formula: no spec change and no follow-up issue ("Not filed");
+  one case in the S32 test if it fits without a new scenario.
+- D47 (carries out D46) The S32 test gets a sixth item, a code span that holds `](` followed by
+  `c*d*e`, asked with "cde" and refused; its break is a line of tasks 3.4. The spec already states
+  the rule.
+- D48 The count test also asserts that the reducer took no `toString` and no `subSequence` of the
+  whole source, and that the 10,000 output holds "unbreakable". A copy made char by char is not
+  seen; the reviewers check by reading that the reducer works on its input in place.
 - D49 Two implementer slices on one tree, one after the other: the first writes the code and runs
   the differential check (3.1-3.3), the second runs all breaks of 3.4 on that final reducer. The
   slice review comes after both.
@@ -173,11 +184,35 @@ engineer's delegation.
   only where the gain is clear and the differential check still ends at 0.
 - D56 A split word in a block with a web link to a host that is not plain ASCII (for example a
   Cyrillic domain) stays refused: a named limit.
-- D57 The spec text changes after its approval, so the spec gate is requested again for exactly
+- D57 (on one point replaced by D67) The spec text changes after its approval, so the spec gate is requested again for exactly
   that commit, with a small `spec-critic` round on the diff, beside the slice review and before the
   fix round.
-- D58 The tests re-request covers 82e294927..12e4ca933 (tests, tasks and design only). The spec
-  commit stands outside that range.
+- D58 (extended by D65 and D66) The tests re-request covers 82e294927..12e4ca933 (tests, tasks
+  and design only). The spec commit stands outside that range.
+- D59 All nine findings (F4-F7 of the third slice review, F21-F25 of spec-critic round 5) are fixed
+  in this PR in one round, so that each gate is asked again only once.
+- D60 (replaces the autolink rules of D20, D32 and D41 and of the differential check) A block that
+  holds a `<` before anything but white space is copied, also after a backslash and in a code span;
+  a `<` at the end of the block is text. Autolinks are no longer read.
+- D61 A block that holds two or more `$`, wherever they stand, is copied; the formula parser goes.
+  Price, a named limit: a split word in a block such as "Costs $5 and $10" is refused as before.
+  The run rule for `$$` stays.
+- D62 One test case per guard of the web address and the label, each proven able to fail.
+- D63 The spec text says what the code does after D60: there is no autolink rule any more.
+- D64 The differential check runs again on the final reducer, with a new seed and with autolinks
+  that start with punctuation, `$` and `<` in its alphabet. Target 0.
+- D65 The tests re-request holds every test, tasks and design edit since the tests gate, as far as
+  the script allows.
+- D66 (carries out D65) Requests, oldest first: 82e294927..12e4ca933; 62661f6ea..ccc1ee6dc; the
+  document commit of this fix round; the last commits of its implementation (tests, tasks, design).
+  The design and tasks lines inside 2bf3f073d cannot be in one, as that commit holds production
+  code; they are read at the code gate. The two requests with a test change get a review each.
+- D67 (replaces D57 on one point) The spec gate is requested once, after the fix round, with a
+  critic round that read the head.
+- D68 Order: spec text first, then code, tests last.
+- D69 The formula search was the break of S24. The search still remembered is the one for a code
+  span closer; it is needed, as after an escaped backtick every opener of the pattern ` \`` ` (with its space)
+  fails. The pattern joins the hostile patterns and the "Cost" break forgets the failed search.
 
 ## Why
 
@@ -189,8 +224,8 @@ Markdown. Where formatting, an entity or an escape splits a word (`**Anna**'s`,
 
 - Both translate endpoints also accept words as the reader sees them in the fields shown as
   Markdown, in the block shapes of D33 and D39 and the link forms of D20 and D35, but for the
-  forms of D51, whose text on the page is not surely known. Everything accepted today stays
-  accepted.
+  forms of D51, whose text on the page is not surely known, and the blocks of D60 and D61 (a `<`
+  before a non-space, two or more `$`). Everything accepted today stays accepted.
 - `translation/R1-S8` changes: "café" and "unbreakable" from `caf&eacute; un*break*able` are
   accepted now; new refusals take their place.
 
@@ -200,8 +235,8 @@ Out of scope:
 - The stored form already accepts words of a link address or of a formula's source; unchanged.
 - Fields shown literally (titles, wordlist words, gap-fill segments and the rest).
 - Not filed: a word split by a reference link or by a rare HTML5 entity name stays refused.
-- A split word stays refused, as today, in the places of D25 and D37 (D39), D51 and D56: the full
-  list is "Limits" in design.md.
+- A split word stays refused, as today, in the places of D25 and D37 (D39), D51, D56, D60 and
+  D61: the full list is "Limits" in design.md.
 
 ## Capabilities
 

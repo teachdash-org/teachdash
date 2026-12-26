@@ -35,10 +35,11 @@
   item type and top-level key, only after no stored string matched; update the comments that
   describe the match. Verify: `TranslationRenderedWordsTest` and `TranslationSelectionTest`
   pass, `HiddenPartTranslationTest` and `TeacherOnlyTranslationTest` pass unchanged.
-- [x] 3.3 Differential check (D38), once per state of the reducer: a script in the scratchpad,
+- [ ] 3.3 Differential check (D38), once per state of the reducer: a script in the scratchpad,
   nothing in the repo, fixed seed, about a minute. It builds many strings from fragments of every
   shape, exclusion, link form, emphasis, entity, escape and line break, with tables after a list
-  item, non-ASCII spaces and control characters among them, and compares the Java
+  item, non-ASCII spaces, control characters and autolinks that start with punctuation, `$` and
+  `<` among them (D64; on the final reducer with a new seed), and compares the Java
   reducer with the page's text (the repo's markdown-it with the rules of
   `frontend/src/ui/contentMarkdown.ts`, read by the rules of `translateText.ts`, the new-tab hint
   as a space). It reports every word of the rendered form that is neither a word of the stored
@@ -46,7 +47,7 @@
   words of the page that the reducer misses. Fix each found word and add it as a test case.
   Verify: no such word, every shape count above zero; seed, counts and result are in the report
   and the PR block "Proofs".
-- [x] 3.4 Prove each negative case can fail: apply the break, see the named cases fail (multi-case
+- [ ] 3.4 Prove each negative case can fail: apply the break, see the named cases fail (multi-case
   tests use `assertAll`), restore, and record break and failure.
   - Another string: match the words of all strings joined into one list. Red: S8's two
     statements.
@@ -82,9 +83,11 @@
   - Tab: drop the tab search. Red: S29 "unmasked".
   - Display formula: split a heading line off wherever it stands and search `$$` in each piece.
     Red: S29 "unmended".
-  - Formula: treat `$` as an ordinary character and drop the `$$` search. Red: S21 "formula" and
-    "display", S27 "abc".
-  - Autolink: reduce inside `<scheme:...>`. Red: S21 "autolink".
+  - Formula: do not copy a block with two or more `$`, and drop the `$$` search. Red: S21
+    "formula" and "display", S27 "abc".
+  - Autolink: do not copy a block with a `<` before anything but white space. Red: S21
+    "autolink", the found words with an autolink, and the found word of an email autolink that
+    starts with punctuation (F4 of the slice review).
   - Escape: let an escaped `*` or `_` be a delimiter, its flanking read without the backslash.
     Red: S21 "escaped".
   - Entity: let a decoded `*` be a delimiter. Red: S21 "entity".
@@ -100,8 +103,9 @@
     (red: S22 "rosé").
   - Two forms: put the words of the rendered form, followed by the stored ones, into one list.
     Red: S23's third step, S8 "zqaddress" and "zqimage", S34.
-  - Cost: forget that a `$` search found no closer (on paper: with `$a ` every opener reads up to
-    2,000 units, several hundred reads per unit, over the bound of 64). Red: S24.
+  - Cost: forget that a code span closer was not found. Red: S24, pattern ` \`` ` (with its
+    space; added to `HostilePatterns`, D69: every opener of one backtick then searches to the end
+    of the block).
   - Pipe: end a block at every `|`. Red: S27 "unbreakable" and "abc".
   - Heading: join a heading line with the lines after it. Red: S28 first "unbreak", S29
     "unbreakable".
@@ -118,9 +122,13 @@
     "unbreakable".
   - Label: treat as a listed form a label with a backtick or `$` (red: S32 "bc"); let `\` be an
     ordinary label character (red: S32 "cde" on `![a\](zq)`); let a label hold `<` and leave that
-    `<` out of the search (red: S32 "cde" on `[<ab:](q)>`).
-  - Link form in a code span: skip code spans and formulas in the `](` search. Red: S32 "cde" on
-    the code span.
+    `<` out of the `<` rule (red: S32 "cde" on `[<ab:](q)>`).
+  - Guards of a web link (D62): one found word in `RenderedTextTest` per guard of the address and
+    the label (punycode, a five-digit port, a last label that starts with a digit, userinfo, a
+    non-ASCII host, `&` in a non-web address, a Hangul filler); break each guard in turn. Red:
+    its case.
+  - Link form in a code span: skip code spans in the `](` search. Red: S32 "cde" on the code
+    span.
   - Control character: let a link address hold one. Red: S32 "ab".
   - Table indent: do not ask table lines for the same indent. Red: S28 "bcd" (after the list
     item).

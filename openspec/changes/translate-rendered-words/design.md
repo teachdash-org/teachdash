@@ -21,19 +21,27 @@ it is out of scope and unchanged.
 
 - nested lists indented 4 or more or mixing bullets and numbers, empty list items, a list or
   heading inside a quote, a quote line without `>`, setext headings;
+- a quote right under a text line; a table with a row of fewer or more cells than the delimiter
+  row; a numbered list whose markers have different indents (` 9.` and `10.`, nested numbers
+  indented 3);
 - a table right under a paragraph line, a `#` line not at the start of a run, a table with
   unequal indents or with a line that starts or ends with white space other than spaces;
 - runs with a tab, `$$`, `]:` or a sign line (so also a table row of only dashes or empty cells);
 - a fence sign that does not open a run at column 0, inline ones included: that run and the rest
   of the string; the lines after a closing fence up to the next blank line;
-- blocks with a reference link, brackets in a link address, `<tag>`-like text, or a backtick,
-  `$`, backslash or `<` in a link label or alt text, or a `](`, `][` or `<` before a letter or
-  digit that is shown as written (escaped, or in code, a formula or an autolink);
+- blocks with a reference link, brackets in a link address, or a backtick, `$`, backslash or
+  `<` in a link label or alt text, or a `](` or `][` that is shown as written (escaped, or in a
+  code span);
+- blocks with any `<` before a non-space, also escaped or in a code span: an autolink,
+  `<tag>`-like text, `a<=b`;
+- blocks with two or more `$`, so every block with a formula, and prices too: a split word in
+  "Costs $5 and $10" is refused as before this change (D61);
 - blocks with an entity name outside HTML 4 and `apos`, a code span with a space or line break
-  at both ends, an autolink that touches other text, a `]` when the string holds `]:`, or a
-  web link with a label without a letter or digit or an address whose host is not plain ASCII
-  (for example a Cyrillic domain; also a userinfo part, punycode, an IP number or a five-digit
-  port);
+  at both ends, a `]` when the string holds `]:`, or a web link whose label shows no letter or
+  digit or whose host is not dot-separated, not empty labels of ASCII letters, digits and `-`,
+  the last starting with a letter and none holding `xn--`, with an optional port of at most four
+  digits (so a Cyrillic domain, a `_`, a trailing dot, punycode, an IP number, a userinfo part
+  or a five-digit port);
 - blocks that start or end with U+2028, U+2029 or U+FEFF; a quote whose marks have different
   indents; a list with an item text of signs only; a heading line with `|` above a sign line.
 
@@ -62,7 +70,8 @@ library (a new dependency, on the stop list).
 ### The reducer
 
 A new class `RenderedText` in `translation.domain`, `String of(CharSequence source)`, with the
-inline pass of a block in `InlineText` and the pairing in `Emphasis`. It is no
+inline pass of a block in `InlineText` and the pairing in `Emphasis`; `MarkdownFields` holds the
+list of Markdown fields. It is no
 block parser. The unit is a *run*: it is reduced only when all its lines fit one shape, else it is
 copied unchanged and the answer is today's. Lines are never split off a run, but for the headings
 at its start. Splitting or joining lines in doubt is unsafe: each pairs marks that the page does
@@ -125,10 +134,6 @@ stands above a sign line is not split off: the page may read it as a table heade
 - a code span (one or two backticks; longer rows never get here) loses its backticks, its
   content is literal. When its content starts and ends with a space or a line break, the block
   is copied: the page strips both, which can join the content to a word;
-- a `$…$` formula (the client's opening and closing rules) and an address autolink
-  `<scheme:...>` are copied as they stand. The page hides the autolink's brackets, so the block
-  is copied unless a space, a line break, a round bracket or `.,;:?` (or the block's end)
-  stands on each side;
 - `&name;` (at most 32 characters) goes to `HtmlUtils.htmlUnescape`, one entity at a time, with
   `apos` added; a numeric entity follows CommonMark (up to 7 decimal or 6 hexadecimal digits,
   zero or an invalid code point gives U+FFFD, supplementary code points kept). A name that
@@ -149,11 +154,18 @@ stands above a sign line is not split off: the page may read it as a table heade
   ASCII labels of letters, digits and `-`, the last one starting with a letter and none holding
   `xn--`, then an optional port of at most four digits, then the end or `/`, `?` or `#`.
 
-A block is copied WHOLE when it holds a `](`, a `][`, or a `<` before a letter or a digit,
-unless the pass has read that `](` as part of a listed link form, or that `<` as the start of an
-address autolink, because the page may hide part of it. This is a plain search over the block:
-these count also after a backslash and inside a code span, a formula or an autolink. Where the
-page shows such text, the refusal is a price. When the whole string holds `]:`, any other `]`
+A block is copied WHOLE when it holds:
+
+- a `](` or a `][`, but for a `](` that the pass has read as part of a listed link form: the page
+  may hide part of it;
+- a `<` before anything but white space (a `<` at the end of the block is text): it may start an
+  autolink, whose brackets the page hides (D60);
+- two or more `$`, wherever they stand: the block may hold a formula, whose source the page does
+  not show as words (D61). With fewer it holds none.
+
+These are plain searches over the block: they count also after a backslash and inside a code
+span. No autolink and no formula is read. A listed link form is the only thing understood. Where
+the page shows the found text as written, the refusal is a price. When the whole string holds `]:`, any other `]`
 copies its block too: a definition elsewhere turns `[x]` into a link, which changes what the
 asterisks around it pair with and hides its brackets. A block that starts or ends (spaces aside)
 with U+2028, U+2029 or U+FEFF is copied: the page trims them, and they are no space for the
@@ -173,10 +185,10 @@ block.
 | Search | Why it is linear |
 | --- | --- |
 | lines, runs, fences, headings, shapes | loops; each line is read a fixed number of times |
-| code span closer | two lengths only; after a failed search no later run of that length is left, so at most one fails per length in a block |
-| `$` closer | a search that found none is remembered and not repeated (as `mathRule` does) |
+| code span closer | two lengths only; a failed search is remembered and not repeated (D69). The memory is needed because of an escaped backtick: it leaves an opener of one, while the closer search reads a run of two, so in a repeated ` \`` ` (with its space) every opener would fail |
+| `](`, `][`, `<` and `$` in a block | one loop over the block |
 | link label, address, title | each stops at the first character it may not hold; a failure ends the block |
-| autolink, entity | stops at white space, `<` or `>`; an entity is at most 32 characters |
+| entity | stops at the first character it may not hold; a named one is at most 32 characters, a numeric one at most 7 digits |
 | emphasis pairing | the lowest opener per kind; openers passed over are removed |
 | output | built once; nothing is deleted from a growing buffer |
 
@@ -194,7 +206,9 @@ reducer is compared with the page's own text over many generated strings (tasks 
 random strings did not find tables after a list item, non-ASCII spaces or control characters, so
 the check puts them among its fragments. It found the rules above for entity names, web links,
 autolinks, NUL, quote indents, references, code span spaces, table headers, trimmed ends and
-item text of signs.
+item text of signs. Its autolink rules are gone (D60). After D60 and D61 it runs again on the
+final reducer, with a new seed and with autolinks that start with punctuation, `$` and `<` in
+its alphabet; the target is no made-up word (D64).
 
 ### Access order
 
@@ -209,7 +223,8 @@ returned, so hidden solutions, gap answers and a hidden script are in neither.
 | --- | --- |
 | words over two strings or out of order, hidden text, a link address, shown marks (`snake_case`, `2*3`) | R1-S8 |
 | a field shown literally | R1-S20 |
-| what the page shows as written: code, formula, autolink, escaped text | R1-S21 |
+| what the page shows as written: code, escaped text | R1-S21 |
+| a formula, an autolink: their blocks are copied | R1-S21, S27 |
 | a reference link, an unsupported entity name, two blocks, unpaired marks | R1-S22 |
 | words from two forms | R1-S23 |
 | a `\|` outside a table | R1-S27 |
