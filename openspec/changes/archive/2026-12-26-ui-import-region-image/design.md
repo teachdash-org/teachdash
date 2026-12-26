@@ -226,6 +226,17 @@ Desktop 1280x800, drawn pages and invented texts.
 | crop `draft-saved-other-part` | the combined banner |
 | crop `image-discard-dialog` | body after the image was saved |
 
+## What later changes may rely on
+
+For #503 ("Convert by region"), when its link starts the region mode:
+
+- **The link.** The address is that of #502: `/teacher/imports/{importId}?n={n}&courseId={c}&lessonId={l}&partId={p}`. Nothing in it starts the mode yet; #503 adds that.
+- **The mode** is `selecting` in `pages/ImportPage.tsx`; the lists of types and courses are read once, when it is first opened. It starts with no region, so neither the image form nor a draft can be opened by the link alone: the teacher draws the region first. A start from the link needs the guard of the "Select exercise" button (not on a page that is too small), and must not start the mode again after "Done". An import that is gone or not ready ends the mode.
+- **The image form** is a state inside the mode, closed at the start, and offered with no extractor listed. It uses the course of the mode and the same `useDraftPlace` as a draft.
+- **Preselection.** `lessonId` and `partId` of the address count once: for the first image form or draft opened since the page was loaded. After that the last choice wins. A course the teacher chose by hand also wins over `courseId`. The page is keyed by the import id only, so a link followed from the viewer itself (the result panel of #503) does not reset these choices: #503 has to set course, lesson and part itself there.
+- **The held picture** (`useRegionImage`) knows only the file cropped from the current region since the page was loaded. It is not in the address and does not survive a reload. It does not know the image items that a page draft made: "Save as image", or the checkbox of the draft, adds a second picture beside such an item. The checkbox is unchecked by default, so converting a kept image adds only the exercise.
+- **Leaving.** `useRegionLeave` guards an open draft, a typed caption and a running save, not a drawn region.
+
 ## Risks / Trade-offs
 
 - [A crop whose answer is lost leaves an unused file that counts in the quota] → one for each lost crop answer, never a second item; the nightly clean-up removes it after the grace.

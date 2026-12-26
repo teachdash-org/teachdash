@@ -29,6 +29,6 @@ Frontend only, one pass. Each new Vitest test is proven able to fail; the report
 
 ## Workflow follow-up
 
-- Code review gate (reviews, with the visual review).
-- Archive in the same PR.
-- Mark the PR ready for the final code owner review.
+- [x] Code review gate (reviews, with the visual review).
+- [x] Archive in the same PR. `main` had not changed `web-import` since the branch; the Purpose of `web-import` now names saving a region as an image, alone or with its exercise.
+- [ ] Mark the PR ready for the final code owner review: `scripts/flow/pr-ready` runs right after the push of the commit that holds this line, so it stays open here.
