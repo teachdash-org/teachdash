@@ -20,7 +20,7 @@ Decided by the main agent on the engineer's delegation (2026-12-26). The questio
 7. While all entries are locked, a new address does not cause a scan of every entry.
 8. Accepted consequence of decision 1: the admin's own account has no other reset path while the store is locked (design.md "Risks").
 9. In R19, a well-formed request that passes the CSRF check counts for its address; a refused new address (decision 1) is not counted. No behaviour change. R18's mailed-link sentence gets the full-store exception.
-10. `LoginEmailLimiter`, `PasswordChangeLimiter`, `TeacherMailLimiter` and `TeacherLookupLimiter` are out of scope and unchanged (follow-up issue).
+10. `LoginEmailLimiter`, `PasswordChangeLimiter`, `TeacherMailLimiter` and `TeacherLookupLimiter` are out of scope and unchanged (follow-up issue #1205).
 
 Decided by the main agent on the engineer's delegation (2026-12-26), after spec critic round 1 (the lockout cost of the floor):
 
