@@ -67,6 +67,13 @@ import { StudentLookup } from './StudentLookup'
 import { useStudentLinkRequest } from './useStudentLinkRequest'
 import { useRefocusAfterError } from './useSubmit'
 import type { IconName } from '../ui/icons'
+import {
+  aboveTheList,
+  afterPress,
+  NO_MESSAGES,
+  withoutRow,
+  type Messages,
+} from './rowMessages'
 
 const badges: Record<TeacherStatus, { tone: StatusTone; icon: IconName }> = {
   ACTIVE: { tone: 'success', icon: 'right' },
@@ -109,56 +116,6 @@ type PlacedLink = ShownLink & { box: number }
 // The action a row's request runs, so only the pressed button shows its busy label.
 type RowAction =
   'invite' | 'reset' | 'reactivate' | 'deactivate' | 'resend' | 'correct'
-
-// A failure or a next-step text of a row action. An instruction outlives the view; `seq` orders
-// the messages; `rowOnly` marks one that no longer shows above the list while its row is hidden.
-type Message = {
-  text: string
-  instruction?: boolean
-  seq: number
-  rowOnly?: boolean
-}
-
-// `rows` stand in their teacher's follow row; `noRow` has no row and stands above the list.
-type Messages = { rows: Record<string, Message>; noRow?: Message }
-
-const NO_MESSAGES: Messages = { rows: {} }
-
-// The row whose message stands above the list: the latest of those whose row is not shown.
-function aboveTheList(
-  rows: Messages['rows'],
-  shownIds: ReadonlySet<string>,
-): string | undefined {
-  return Object.keys(rows)
-    .filter((id) => !shownIds.has(id) && !rows[id].rowOnly)
-    .sort((a, b) => rows[b].seq - rows[a].seq)[0]
-}
-
-// A row press removes what stands above the list and, unless it is a resend (`keepOwn`), the
-// message of its own row. A hidden row's older message does not come up in its place.
-function afterPress(
-  { rows }: Messages,
-  id: string,
-  keepOwn: boolean,
-  shownIds: ReadonlySet<string>,
-): Messages {
-  const above = aboveTheList(rows, shownIds)
-  const kept: Messages['rows'] = {}
-  for (const [rowId, message] of Object.entries(rows)) {
-    if (rowId !== above && (keepOwn || rowId !== id)) {
-      kept[rowId] = shownIds.has(rowId)
-        ? message
-        : { ...message, rowOnly: true }
-    }
-  }
-  return { rows: kept }
-}
-
-function withoutRow(messages: Messages, id: string): Messages {
-  const rows = { ...messages.rows }
-  delete rows[id]
-  return { ...messages, rows }
-}
 
 // Where focus goes after the reload of a row action; a row that has left the view passes it to
 // Add teacher. 'add': the row takes none (the pressed button already has it). 'deactivate': her
