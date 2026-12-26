@@ -33,6 +33,8 @@ See proposal.md - Why. All five files are under `frontend/src/pages/`. In each g
 ### Edits in the other two files
 
 - `LiveTeacherPage.test.tsx`, R2-S12 "A pending and a failed session read, and a failed retry": after `await retry.release()`, wait until `button` has no `aria-disabled`.
+- `LiveTeacherPage.test.tsx`: the same `answered` record and `bodiesRead` as in `StudentLivePage.test.tsx`. R2-S5 "A state of another session reads the session again and applies no marks": after `await second.release()`, `await bodiesRead(SESSION, 2)`. R3-S8 "The ended event before the answer", the failing row only (the success answer has no body): `await bodiesRead(END, 1)`.
+- `StudentLivePage.test.tsx`: `await bodiesRead(ANSWERS, 2)` also in R6-S4 "the ended state when the read of a sent answer answers 404" and in the two places with the same comment (an R6-S14 test and `offeringReload`).
 - `CoursesPageLive.test.tsx`, R15-S12: the `MutationObserver` callback pushes its records into `const records: MutationRecord[] = []`, and the check becomes `expect([...records, ...changes.takeRecords()]).toEqual([])`, with a comment saying why.
 
 ### Rejected
