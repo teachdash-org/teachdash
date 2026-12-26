@@ -23,6 +23,9 @@ final class InlineText {
 
 	private static final int REPLACEMENT = 0xFFFD;
 
+	/** Instead of a position: the whole block stays as stored. */
+	private static final int UNSURE = -1;
+
 	private final CharSequence source;
 
 	private final int[] positions;
@@ -32,7 +35,7 @@ final class InlineText {
 
 	private final Map<Integer, String> inserted = new HashMap<>();
 
-	/** The {@code ](} of listed links and the {@code <} of autolinks. */
+	/** The {@code ]} of listed links and the {@code <} of autolinks. */
 	private final BitSet understood = new BitSet();
 
 	/** A code span closer of one or two backticks that is not there: no later opener finds one either. */
@@ -43,14 +46,17 @@ final class InlineText {
 
 	private int searchedTo;
 
-	InlineText(CharSequence source, int[] positions) {
+	private final boolean mayDefineReferences;
+
+	InlineText(CharSequence source, int[] positions, boolean mayDefineReferences) {
 		this.source = source;
 		this.positions = positions;
+		this.mayDefineReferences = mayDefineReferences;
 	}
 
 	/** Adds what to drop and to insert, by position in the source; adds nothing for a block that stays as stored. */
 	void reduce(BitSet sourceDropped, Map<Integer, String> sourceInserted) {
-		if (!pass(0, positions.length, ' ', ' ') || holdsUnknownForm()) {
+		if (hasTrimmedEnd() || !pass(0, positions.length, ' ', ' ') || holdsUnknownForm()) {
 			return;
 		}
 		dropped.stream().forEach(i -> sourceDropped.set(positions[i]));
@@ -58,8 +64,28 @@ final class InlineText {
 	}
 
 	/**
+	 * Whether the block starts or ends with a character that the page trims away, but that is no space for emphasis
+	 * here.
+	 */
+	private boolean hasTrimmedEnd() {
+		int from = 0;
+		int to = positions.length;
+		while (from < to && charAt(from) == ' ') {
+			from++;
+		}
+		while (to > from && charAt(to - 1) == ' ') {
+			to--;
+		}
+		return from < to && (isTrimmedOnly(charAt(from)) || isTrimmedOnly(charAt(to - 1)));
+	}
+
+	private static boolean isTrimmedOnly(char c) {
+		return isWhiteSpace(c) && !isMarkdownSpace(c);
+	}
+
+	/**
 	 * Reads the block, or a link label in it, and pairs its emphasis. {@code before} and {@code after} stand around the
-	 * range. False when a link form ends the work on the block.
+	 * range. False when a form ends the work on the block.
 	 */
 	private boolean pass(int from, int to, int before, int after) {
 		Emphasis emphasis = new Emphasis();
@@ -73,13 +99,11 @@ final class InlineText {
 				case '<' -> i = autolink(i, to);
 				case '&' -> i = entity(i, to);
 				case '*', '_' -> i = delimiterRun(emphasis, i, from, to, before, after);
-				case '!', '[' -> {
-					i = link(i, to);
-					if (i < 0) {
-						return false;
-					}
-				}
+				case '!', '[' -> i = link(i, to);
 				default -> i++;
+			}
+			if (i == UNSURE) {
+				return false;
 			}
 		}
 		emphasis.pair(dropped);
@@ -87,7 +111,12 @@ final class InlineText {
 	}
 
 	private char charAt(int i) {
-		return positions[i] == LINE_BREAK ? '\n' : source.charAt(positions[i]);
+		if (positions[i] == LINE_BREAK) {
+			return '\n';
+		}
+		char c = source.charAt(positions[i]);
+		// As the page reads NUL: a symbol, which emphasis sees as punctuation
+		return c == 0 ? (char) REPLACEMENT : c;
 	}
 
 	private boolean holds(int i, int to, char c) {
@@ -104,7 +133,10 @@ final class InlineText {
 		return i + 1;
 	}
 
-	/** Loses its backticks; its content stays as it is. Longer rows are fence signs and never get here. */
+	/**
+	 * Loses its backticks; its content stays as it is. The page also strips a space at both ends, which could join the
+	 * content to a word: then the block stays as stored. Longer rows are fence signs and never get here.
+	 */
 	private int codeSpan(int i, int to) {
 		int end = backticksEnd(i, to);
 		int length = end - i;
@@ -115,6 +147,9 @@ final class InlineText {
 			if (charAt(j) == '`') {
 				int closerEnd = backticksEnd(j, to);
 				if (closerEnd - j == length) {
+					if (isCodeSpace(charAt(end)) && isCodeSpace(charAt(j - 1))) {
+						return UNSURE;
+					}
 					dropped.set(i, end);
 					dropped.set(j, closerEnd);
 					return closerEnd;
@@ -124,6 +159,10 @@ final class InlineText {
 		}
 		noCloser[length] = true;
 		return end;
+	}
+
+	private static boolean isCodeSpace(char c) {
+		return c == ' ' || c == '\n';
 	}
 
 	private int backticksEnd(int i, int to) {
@@ -177,7 +216,10 @@ final class InlineText {
 		return true;
 	}
 
-	/** {@code <scheme:...>}. */
+	/**
+	 * {@code <scheme:...>}. The page hides its brackets, so a word next to one could join the address there: the block
+	 * stays as stored unless a space, a round bracket or sentence punctuation separates them.
+	 */
 	private int autolink(int i, int to) {
 		int j = i + 1;
 		while (j < to && j - i <= 32 && isSchemeCharacter(charAt(j), j == i + 1)) {
@@ -190,13 +232,19 @@ final class InlineText {
 			char c = charAt(j);
 			if (c == '>') {
 				understood.set(i);
-				return j + 1;
+				boolean apart = (i == 0 || isOneOf(charAt(i - 1), "("))
+						&& (j + 1 == positions.length || isOneOf(charAt(j + 1), ").,;:?"));
+				return apart ? j + 1 : UNSURE;
 			}
 			if (c == '<' || c <= ' ') {
 				break;
 			}
 		}
 		return i + 1;
+	}
+
+	private static boolean isOneOf(char c, String punctuation) {
+		return isMarkdownSpace(c) || c == '\n' || punctuation.indexOf(c) >= 0;
 	}
 
 	private static boolean isSchemeCharacter(char c, boolean first) {
@@ -222,7 +270,8 @@ final class InlineText {
 		String written = reference.append(';').toString();
 		// HtmlUtils knows the names of HTML 4 only
 		String decoded = written.equals("&apos;") ? "'" : HtmlUtils.htmlUnescape(written);
-		return decoded.equals(written) ? i + 1 : replace(i, j + 1, decoded);
+		// The page knows more names (HTML5), and some give a letter or an invisible character that joins words
+		return decoded.equals(written) ? UNSURE : replace(i, j + 1, decoded);
 	}
 
 	private static boolean isEntityNameCharacter(char c, boolean first) {
@@ -297,7 +346,8 @@ final class InlineText {
 
 	/**
 	 * A listed link form at {@code i} gives its label, an image its alt text. Returns the position to go on from, or
-	 * {@code -1} when a form after {@code ](} is not listed.
+	 * {@link #UNSURE} when a form after {@code ](} is not listed, or the page may not show the new-tab hint of a web
+	 * link.
 	 */
 	private int link(int i, int to) {
 		boolean image = charAt(i) == '!';
@@ -319,19 +369,83 @@ final class InlineText {
 				|| startsWithIgnoreCase(addressStart, addressEnd, "https://");
 		// An entity could spell the scheme of an address that does not show one
 		if (addressEnd == addressStart || end < 0 || !web && holdsBetween(addressStart, addressEnd, '&')) {
-			return -1;
+			return UNSURE;
 		}
 		understood.set(close);
 		if (!pass(open + 1, close, image ? ' ' : '[', ' ')) {
-			return -1;
+			return UNSURE;
 		}
 		dropped.set(i, open + 1);
 		dropped.set(close, end);
 		// The page shows a hidden new-tab hint after a web link, which the client sends as a space
 		if (web && !image) {
+			// Without the hint the label joins what follows, so the space must be sure
+			if (!showsLetterOrDigit(open + 1, close) || !hasSureHost(addressStart, addressEnd)) {
+				return UNSURE;
+			}
 			inserted.put(close, " ");
 		}
 		return end;
+	}
+
+	/** Whether the reduced label has a letter or digit; the client keeps no link, and so no hint, without a name. */
+	private boolean showsLetterOrDigit(int from, int to) {
+		for (int i = from; i < to; i++) {
+			if (!dropped.get(i) && isVisibleLetterOrDigit(charAt(i))) {
+				return true;
+			}
+			String decoded = inserted.get(i);
+			if (decoded != null && decoded.chars().anyMatch(InlineText::isVisibleLetterOrDigit)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** The Hangul fillers are letters that show nothing. */
+	private static boolean isVisibleLetterOrDigit(int c) {
+		return Character.isLetterOrDigit(c) && c != 0x115F && c != 0x1160 && c != 0x3164 && c != 0xFFA0;
+	}
+
+	/**
+	 * A web address that the client's {@code new URL} surely accepts: a host of ASCII labels, the last one starting with
+	 * a letter (else it is read as IPv4) and none in punycode, then perhaps a port of up to four digits.
+	 */
+	private boolean hasSureHost(int from, int to) {
+		int i = from + (charAt(from + 4) == ':' ? "http://".length() : "https://".length());
+		int label = i;
+		for (; i < to && isHostCharacter(charAt(i)); i++) {
+			if (charAt(i) == '.') {
+				if (i == label) {
+					return false;
+				}
+				label = i + 1;
+			}
+		}
+		if (label >= i || !isAsciiLetter(charAt(label)) || holdsPunycode(from, i)) {
+			return false;
+		}
+		if (holds(i, to, ':')) {
+			int port = ++i;
+			while (i < to && i - port < 4 && charAt(i) >= '0' && charAt(i) <= '9') {
+				i++;
+			}
+		}
+		return i == to || "/?#".indexOf(charAt(i)) >= 0;
+	}
+
+	private static boolean isHostCharacter(char c) {
+		return isAsciiLetter(c) || c >= '0' && c <= '9' || c == '.' || c == '-';
+	}
+
+	private boolean holdsPunycode(int from, int to) {
+		for (int i = from; i + 3 < to; i++) {
+			if ((charAt(i) | 0x20) == 'x' && (charAt(i + 1) | 0x20) == 'n' && charAt(i + 2) == '-'
+					&& charAt(i + 3) == '-') {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private int addressEnd(int i, int to) {
@@ -387,13 +501,16 @@ final class InlineText {
 		return false;
 	}
 
-	/** A {@code ](}, {@code ][} or tag-like {@code <} that was not understood: the page may hide text there. */
+	/**
+	 * A {@code ](}, {@code ][} or tag-like {@code <} that was not understood, or any other {@code ]} when the string may
+	 * define references: the page may hide text there.
+	 */
 	private boolean holdsUnknownForm() {
 		int length = positions.length;
-		for (int i = 0; i + 1 < length; i++) {
+		for (int i = 0; i < length; i++) {
 			char c = charAt(i);
-			boolean form = c == ']' && (charAt(i + 1) == '(' || charAt(i + 1) == '[')
-					|| c == '<' && Character.isLetterOrDigit(codePointAt(i + 1, length));
+			boolean form = c == ']' && (mayDefineReferences || holds(i + 1, length, '(') || holds(i + 1, length, '['))
+					|| c == '<' && i + 1 < length && Character.isLetterOrDigit(codePointAt(i + 1, length));
 			if (form && !understood.get(i)) {
 				return true;
 			}

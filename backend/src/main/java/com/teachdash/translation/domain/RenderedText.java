@@ -36,8 +36,12 @@ public final class RenderedText {
 
 	private final Map<Integer, String> inserted = new HashMap<>();
 
+	/** Whether a reference definition may stand anywhere, so that brackets in another block may be a link. */
+	private final boolean mayDefineReferences;
+
 	private RenderedText(CharSequence source) {
 		this.source = source;
+		this.mayDefineReferences = contains(0, source.length(), "]:");
 	}
 
 	public static String of(CharSequence source) {
@@ -170,13 +174,19 @@ public final class RenderedText {
 			return;
 		}
 		int headings = 0;
-		while (headings < run.size() && headingTextStart(run.get(headings)) >= 0) {
+		while (headings < run.size() && headingTextStart(run.get(headings)) >= 0 && !mayHeadTable(run, headings)) {
 			Line heading = run.get(headings++);
 			reduceBlock(List.of(new Line(headingTextStart(heading), heading.end())));
 		}
 		if (headings < run.size()) {
 			reduceShape(run.subList(headings, run.size()));
 		}
+	}
+
+	/** A line with a pipe above a sign line may be a table header on the page, whatever it starts with. */
+	private boolean mayHeadTable(List<Line> run, int at) {
+		Line line = run.get(at);
+		return at + 1 < run.size() && isSignLine(run.get(at + 1)) && contains(line.start(), line.end(), "|");
 	}
 
 	private void reduceShape(List<Line> lines) {
@@ -213,8 +223,12 @@ public final class RenderedText {
 	/** Only the characters of setext underlines, thematic breaks and delimiter rows; in a quote, after its mark. */
 	private boolean isSignLine(Line line) {
 		int quoted = quoteTextStart(line);
+		return holdsSignsOnly(quoted >= 0 ? quoted : line.start(), line.end());
+	}
+
+	private boolean holdsSignsOnly(int start, int end) {
 		boolean sign = false;
-		for (int i = quoted >= 0 ? quoted : line.start(); i < line.end(); i++) {
+		for (int i = start; i < end; i++) {
 			char c = source.charAt(i);
 			if (c != ' ') {
 				if ("=-*_+|:".indexOf(c) < 0) {
@@ -293,7 +307,10 @@ public final class RenderedText {
 				.allMatch(marker -> marker.delimiter() == first.delimiter() && marker.indent() == first.indent());
 	}
 
-	/** The marker of a line that starts a list item with text, or {@code null}. */
+	/**
+	 * The marker of a line that starts a list item with text, or {@code null}. Text of signs only may be a thematic
+	 * break in the item, after which the next line need not continue the item.
+	 */
 	private Marker itemMarker(Line line) {
 		int start = afterSpaces(line.start(), line.end());
 		int markerEnd = markerEnd(start, line.end());
@@ -301,7 +318,8 @@ public final class RenderedText {
 			return null;
 		}
 		int text = afterSpaces(markerEnd, line.end());
-		if (text - markerEnd < 1 || text - markerEnd > 4 || text == line.end() || !startsPlain(text, line.end())) {
+		if (text - markerEnd < 1 || text - markerEnd > 4 || text == line.end() || !startsPlain(text, line.end())
+				|| holdsSignsOnly(text, line.end())) {
 			return null;
 		}
 		int number = 0;
@@ -341,8 +359,14 @@ public final class RenderedText {
 		return holds(mark + 1, line.end(), ' ') ? mark + 2 : mark + 1;
 	}
 
-	/** Lines without text separate parts, and each part is a paragraph. */
+	/**
+	 * Lines without text separate parts, and each part is a paragraph. The marks have one indent: after a list item,
+	 * a line with another indent may belong to another quote.
+	 */
 	private void reduceQuote(List<Line> lines) {
+		if (lines.stream().mapToInt(this::indent).distinct().count() > 1) {
+			return;
+		}
 		List<List<Line>> parts = new ArrayList<>();
 		List<Line> part = new ArrayList<>();
 		for (Line line : lines) {
@@ -454,7 +478,7 @@ public final class RenderedText {
 				positions[at++] = i;
 			}
 		}
-		new InlineText(source, positions).reduce(dropped, inserted);
+		new InlineText(source, positions, mayDefineReferences).reduce(dropped, inserted);
 	}
 
 	// Searches in the source
