@@ -83,10 +83,11 @@ class StudentVocabularyPracticeController {
 			@Valid @RequestBody PracticeAnswerRequest request,
 			Principal principal) {
 		UUID studentId = UUID.fromString(principal.getName());
+		UUID requestId = request.requestId() == null ? null : UUID.fromString(request.requestId());
 		return ResponseEntity.ok()
 				.cacheControl(CacheControl.noStore())
-				.body(PracticeResultResponse.from(
-						practice.answer(studentId, id, "CHOOSE".equals(request.mode()), request.answer())));
+				.body(PracticeResultResponse.from(practice.answer(studentId, id, "CHOOSE".equals(request.mode()),
+						request.answer(), requestId)));
 	}
 
 	private static boolean isAbsent(String value) {

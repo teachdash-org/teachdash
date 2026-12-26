@@ -1,11 +1,16 @@
 package com.teachdash.vocabulary.domain;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Random;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -17,6 +22,7 @@ import com.teachdash.common.ApiException;
 import com.teachdash.items.domain.normalise.AnswerNormaliser;
 import com.teachdash.items.domain.normalise.CourseNormalisation;
 import com.teachdash.vocabulary.persistence.VocabularyPracticeRepository;
+import com.teachdash.vocabulary.persistence.VocabularyPracticeRepository.KeptResult;
 import com.teachdash.vocabulary.persistence.VocabularyPracticeRepository.PracticeEntry;
 import com.teachdash.vocabulary.persistence.VocabularyPracticeRepository.PractisedEntry;
 import com.teachdash.vocabulary.persistence.VocabularyPracticeRepository.Progress;
@@ -161,11 +167,21 @@ public class VocabularyPracticeService {
 
 	/**
 	 * Checks one trainer answer to the student's entry and counts it: with {@code choose} against the translation,
-	 * else against the text.
+	 * else against the text. With a {@code requestId} the result is kept, and the same answer sent again with it gets
+	 * that result and counts nothing; another answer with it is refused.
 	 */
 	@Transactional
-	public CheckedAnswer answer(UUID studentId, UUID entryId, boolean choose, String answer) {
+	public CheckedAnswer answer(UUID studentId, UUID entryId, boolean choose, String answer, UUID requestId) {
 		PractisedEntry entry = practice.lockEntry(entryId, studentId).orElseThrow(ApiException::notFound);
+		byte[] fingerprint = null;
+		if (requestId != null) {
+			// Read after the lock, so that it sees what a call that held the lock has kept.
+			fingerprint = fingerprint(choose, answer);
+			Optional<KeptResult> kept = practice.keptResult(entryId, requestId);
+			if (kept.isPresent()) {
+				return repeated(kept.get(), fingerprint);
+			}
+		}
 		CourseNormalisation normalisation = normalisation(entry.sourceLanguage(), entry.translationLanguage());
 		if (choose) {
 			requireEnoughForChoice(new TranslationGroups(
@@ -176,7 +192,29 @@ public class VocabularyPracticeService {
 		boolean correct = normalisation.normalise(answer).equals(normalisation.normalise(expected));
 		Progress progress = practice.recordAnswer(entryId, correct,
 				clock.instant().truncatedTo(ChronoUnit.MILLIS));
+		if (requestId != null) {
+			practice.keepResult(entryId, requestId,
+					new KeptResult(fingerprint, correct, expected, progress.streak(), progress.learned()));
+		}
 		return new CheckedAnswer(correct, expected, progress.streak(), progress.learned());
+	}
+
+	private static CheckedAnswer repeated(KeptResult kept, byte[] fingerprint) {
+		if (!Arrays.equals(kept.fingerprint(), fingerprint)) {
+			throw ApiException.conflict("REQUEST_ID_REUSED");
+		}
+		return new CheckedAnswer(kept.correct(), kept.expected(), kept.streak(), kept.learned());
+	}
+
+	/** SHA-256 over the mode, a newline and the answer as sent; no mode holds a newline. */
+	private static byte[] fingerprint(boolean choose, String answer) {
+		String marked = (choose ? "CHOOSE" : "TYPE") + "\n" + answer;
+		try {
+			return MessageDigest.getInstance("SHA-256").digest(marked.getBytes(StandardCharsets.UTF_8));
+		}
+		catch (NoSuchAlgorithmException e) {
+			throw new IllegalStateException(e);
+		}
 	}
 
 	/** The gap-fill comparison of both languages of the pair, with the locale of the source language. */
