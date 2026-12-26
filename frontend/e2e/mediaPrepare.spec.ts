@@ -337,9 +337,113 @@ test('[web-media/R4-S3] PNG and WebP keep their format', async ({
   const webp = await prepare(page, { kind: 'webp', width: 3000, height: 1000 })
   if (!webp.ok) throw new Error(webp.message)
   // The 3000 px WebP comes out as WebP where the browser encodes WebP, else as PNG, which
-  // the server also takes.
+  // the server also takes (this one is small; a PNG over the image limit is R4-S11).
   expect(webp.type).toBe(encoded)
   expect([webp.width, webp.height]).toEqual([2048, 683])
+})
+
+test('[web-media/R4-S11] a WebP whose PNG is too large comes out as JPEG', async ({
+  page,
+}) => {
+  // Noise of 2048 by 2048 px is encoded twice and decoded again.
+  test.slow()
+  const result = await page.evaluate(async () => {
+    const side = 2048
+    const corner = 256
+    // The picture the WebP "decodes" to: noise, a transparent top left corner and
+    // a solid bottom right one.
+    const picture = document.createElement('canvas')
+    picture.width = side
+    picture.height = side
+    const context = picture.getContext('2d')!
+    const noise = context.createImageData(side, side)
+    for (let at = 0; at < noise.data.length; at += 4) {
+      noise.data[at] = Math.random() * 256
+      noise.data[at + 1] = Math.random() * 256
+      noise.data[at + 2] = Math.random() * 256
+      noise.data[at + 3] = 255
+    }
+    context.putImageData(noise, 0, 0)
+    context.clearRect(0, 0, corner, corner)
+    context.fillStyle = '#1d3557'
+    context.fillRect(side - corner, side - corner, corner, corner)
+
+    const decode = window.createImageBitmap.bind(window)
+    window.createImageBitmap = ((
+      source: ImageBitmapSource,
+      options?: ImageBitmapOptions,
+    ) =>
+      source instanceof Blob && source.type === 'image/webp'
+        ? decode(picture)
+        : decode(source, options)) as typeof window.createImageBitmap
+    // As Safari: asked for WebP, the canvas gives PNG. Linux WebKit and Chromium
+    // can encode WebP, so the fallback is forced here.
+    let pngSize = 0
+    const toBlob = HTMLCanvasElement.prototype.toBlob
+    HTMLCanvasElement.prototype.toBlob = function (done, type, quality) {
+      const asked = type === 'image/webp' ? 'image/png' : type
+      toBlob.call(
+        this,
+        (blob) => {
+          if (blob?.type === 'image/png') pngSize = blob.size
+          done(blob)
+        },
+        asked,
+        quality,
+      )
+    }
+
+    // "RIFF....WEBP": enough to be read as a WebP, the decode is replaced above.
+    const file = new File(
+      [new Uint8Array([82, 73, 70, 70, 4, 0, 0, 0, 87, 69, 66, 80])],
+      'photo.webp',
+      { type: 'image/webp' },
+    )
+    const prepared = await window.prepareImage(file)
+    const out = new Uint8Array(await prepared.arrayBuffer())
+    const bitmap = await decode(prepared)
+    const check = document.createElement('canvas')
+    check.width = bitmap.width
+    check.height = bitmap.height
+    const drawn = check.getContext('2d')!
+    drawn.drawImage(bitmap, 0, 0)
+    const pixel = (x: number, y: number) =>
+      Array.from(drawn.getImageData(x, y, 1, 1).data.slice(0, 3))
+    return {
+      pngSize,
+      type: prepared.type,
+      size: prepared.size,
+      width: bitmap.width,
+      height: bitmap.height,
+      hasExif: out.some(
+        (value, index) =>
+          value === 0x45 &&
+          out[index + 1] === 0x78 &&
+          out[index + 2] === 0x69 &&
+          out[index + 3] === 0x66 &&
+          out[index + 4] === 0 &&
+          out[index + 5] === 0,
+      ),
+      transparent: pixel(corner / 2, corner / 2),
+      solid: pixel(side - corner / 2, side - corner / 2),
+    }
+  })
+
+  expect(result.pngSize).toBeGreaterThan(10485760)
+  expect(result).toMatchObject({
+    type: 'image/jpeg',
+    width: 2048,
+    height: 2048,
+    hasExif: false,
+  })
+  expect(result.size).toBeLessThanOrEqual(10485760)
+  // White where it was transparent, and the solid #1d3557 kept, within JPEG loss.
+  for (const channel of result.transparent) {
+    expect(channel).toBeGreaterThanOrEqual(250)
+  }
+  for (const [index, expected] of [0x1d, 0x35, 0x57].entries()) {
+    expect(Math.abs(result.solid[index]! - expected)).toBeLessThanOrEqual(8)
+  }
 })
 
 test('[web-media/R4-S4] a GIF is returned unchanged', async ({ page }) => {
