@@ -211,6 +211,9 @@ class GapFillPunctuationTest extends GapFillNormalisationApiTest {
 		for (int i = 0; i < ruChanges.length; i++) {
 			wrong.add(send(student, russian, "ru numbers", ru, changed(ruAnswer, i, ruChanges[i])));
 		}
+		wrong.add(send(student, english, "numbers", numbers, changed(numberAnswer, 3, "0 5")));
+		wrong.add(send(student, english, "numbers", numbers, changed(numberAnswer, 4, "1 000")));
+		wrong.add(send(student, russian, "ru numbers", ru, changed(ruAnswer, 1, "0 5")));
 
 		// then the first submit to each item is correct and every submit with a changed gap is wrong
 		List<Executable> checks = new ArrayList<>(
