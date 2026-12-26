@@ -4,7 +4,7 @@
 
 `AnswerService.submit` validates the whole value, checks it, and `AnswerRepository.upsert` overwrites the row in one statement that also counts the attempt. Per-unit checking needs the stored row before anything is decided, so the row is locked, read, merged in Java and updated. All stays in the one submit transaction.
 
-No new dependency. Flyway migration: `V54__answer_unit_attempts.sql`.
+No new dependency. Flyway migration: `V55__answer_unit_attempts.sql`.
 
 ## Units per type
 
@@ -152,7 +152,7 @@ By homework status: `new` and `returned` rows as above; `on review` and `complet
 | submit and homework send or return | assignment lock, before the lock check | refused after a send; before it stored whole |
 | submit and save | there is no saved answer yet (#1271); live drafts are not the `answers` table and are dropped only by a submit that writes | no change |
 
-No attempt is counted twice: a count is read and written under one row lock. No 500: the only unique violation is absorbed by `on conflict`, the row cannot vanish after the lock, and no new lock order appears (reset, restart, verdict, comment, item edit, move, cleanup and send all take their parent rows before the answer row, as the submit does). `lockTeacher` of #1295 comes first in both and changes nothing here. A lost request sent again is equal to the stored value and counts nothing.
+No attempt is counted twice: a count is read and written under one row lock. No 500: the only unique violation is absorbed by `on conflict`, the row cannot vanish after the lock, and no new lock order appears (reset, restart, verdict, comment, item edit, move, cleanup and send all take their parent rows before the answer row, as the submit does). Every submit first takes the teacher's row for share (`lockTeacher`, #1295, on main), so a reset, a verdict, a comment and a send, which take that row for update, already wait there; the row lock stays the guard for two submits and for a student restart. A lost request sent again is equal to the stored value and counts nothing.
 
 ### 3. Item edited between attempts
 
@@ -197,7 +197,7 @@ Notes for the next issues: #596 takes "Answered" and the unanswered items of the
 
 - Each checked gap moves `submittedAt`, so a teacher who is writing a comment gets `ANSWER_CHANGED` more often, and after the first checked gap the comment is in `previous`.
 - Some scenario titles of `answers` R19 and R24 still name the old rule: OpenSpec refuses a renamed scenario inside a MODIFIED requirement. Their text is the current rule.
-- #1295 edits the same five files; whichever merges second rebases and takes the next migration number.
+- Other lanes add migrations: the number is compared with `origin/main` again right before the merge.
 
 ## Size
 
