@@ -9047,6 +9047,7 @@ test('[web-content-items/R14-S2] Enter on the first link focuses the editor head
     await page.keyboard.press('Tab')
     await page.keyboard.press('Tab')
     await page.keyboard.press('Tab')
+    await page.keyboard.press('Tab')
     await expect(link).toBeFocused()
     const length = await page.evaluate(() => history.length)
     const requests: string[] = []
@@ -9240,8 +9241,8 @@ test('[web-content-items/R14-S6] No skip link without an editor head to go to', 
   const stops = async () => {
     await renameLesson(page).focus()
     const names: string[] = []
-    // as many presses as reach "Add part" past the head's four controls
-    for (let step = 0; step < 15; step++) {
+    // as many presses as reach "Add part" past the head's five controls
+    for (let step = 0; step < 16; step++) {
       await page.keyboard.press('Tab')
       names.push(
         await page.evaluate(() => {
@@ -9334,6 +9335,7 @@ test('[web-content-items/R14-S7] The links stay while the selected item is gone'
   await page.keyboard.press('Tab')
   await page.keyboard.press('Tab')
   await page.keyboard.press('Tab')
+  await page.keyboard.press('Tab')
   await expect(skipLinksOf(page).first()).toBeFocused()
 
   // and Enter focuses the head's title, with the banner and "Close item" unchanged
@@ -9361,6 +9363,7 @@ test('[web-content-items/R14-S7] The links stay while the selected item is gone'
   // then the first link is there and the second is not
   await expect(skipLinksOf(page)).toHaveCount(1)
   await renameLesson(page).focus()
+  await page.keyboard.press('Tab')
   await page.keyboard.press('Tab')
   await page.keyboard.press('Tab')
   await page.keyboard.press('Tab')
