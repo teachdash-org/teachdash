@@ -11,9 +11,9 @@ Frontend only: no "Failing tests" section and no test review. One slice (the hoo
 
 ## 2. After the slice
 
-- [ ] 2.1 Compare the scenarios with what was built; every spec correction goes in one commit before the code review.
-- [ ] 2.2 `scripts/full-build` once, in the background, before the code gate request; its scenario coverage check reports no missing `web-live-lesson` ID.
-- [ ] 2.3 The PR says "no screenshots: the change adds one hook with no UI and no page uses it yet (#504 is next)", and that there are no live-check items and no e2e specs, for the same reason.
+- [x] 2.1 Compare the scenarios with what was built; every spec correction goes in one commit before the code review.
+- [x] 2.2 `scripts/full-build` once, in the background, before the code gate request; its scenario coverage check reports no missing `web-live-lesson` ID.
+- [x] 2.3 The PR says "no screenshots: the change adds one hook with no UI and no page uses it yet (#504 is next)", and that there are no live-check items and no e2e specs, for the same reason.
 
 ## Workflow follow-up
 
