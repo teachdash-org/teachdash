@@ -79,6 +79,11 @@ public class ImportFileRepository {
 				.update();
 	}
 
+	/** STUB (#548): the row of a new PDF import, {@code processing}, with no page. */
+	public void insertProcessing(ImportFile file, UUID renderJobId) {
+		throw new UnsupportedOperationException("STUB: no PDF import yet");
+	}
+
 	public Usage usage(UUID teacherId) {
 		return jdbc.sql("""
 				select coalesce(sum(size_bytes), 0) as bytes, count(*) as count

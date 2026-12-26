@@ -5,12 +5,12 @@
 Pass 1 adds only tests, test support, stubs marked `STUB`, `V51`, and what the tests need to
 compile: the three dependencies and the boot jar property (list them in the stubs report).
 
-- [ ] 1.1 `build.gradle.kts`: the three dependencies of design D-2; `test` depends on `bootJar`
+- [x] 1.1 `build.gradle.kts`: the three dependencies of design D-2; `test` depends on `bootJar`
   and passes `teachdash.test.boot-jar`; verify `./gradlew compileTestJava bootJar` passes
-- [ ] 1.2 `V51__import_pdf.sql` (design "Migration Plan"; take the next free number on `main`);
+- [x] 1.2 `V51__import_pdf.sql` (design "Migration Plan"; take the next free number on `main`);
   stubs: the `PdfRenderer` interface with its types, the child process renderer, the handler,
   cleanup and repair methods the tests call; verify the existing import tests still pass
-- [ ] 1.3 Test support: PDF fixtures (design D-12, English and Russian), the scripted renderer,
+- [x] 1.3 Test support: PDF fixtures (design D-12, English and Russian), the scripted renderer,
   the lock helper, row readers for the new columns, the failing insert config also for the PDF
   insert, the per-JVM `work-dir` in `ApiTest`, the storage that holds a read; verify with a test
   of the fixtures that PDFBox in the test JVM draws the JBIG2 and JPEG 2000 images not blank and
