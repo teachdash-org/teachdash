@@ -33,14 +33,29 @@ export function FollowBar({
   useReservedBottomBar(bar, !flows)
   const wide = useIsWide()
 
+  // The bar's height at the last commit.
+  const height = useRef(0)
+
   // "Go" can make the bar taller, over the focused control: the new height is reserved
-  // first, since the observer of the reserve speaks later.
+  // first, since the observer of the reserve speaks later. The page moves only for a
+  // control that the bar at its old height left clear, never for a focus target of a
+  // script (the item block, a heading): following may be off.
   useEffect(() => {
-    const main = bar.current?.closest('main')
-    if (!away || !main) return
+    const element = bar.current
+    const main = element?.closest('main')
+    if (!element || !main) return
+    const before = height.current
+    height.current = element.offsetHeight
+    // The rectangles are fractions of a pixel, so the growth is asked of the height itself.
+    if (!away || height.current <= before) return
     reserveBottomBars(wide)
-    revealCoveredFocus(main)
-  }, [away, wide])
+    const target = document.activeElement
+    if (!target || target.getAttribute('tabindex') === '-1') return
+    const oldTop = element.getBoundingClientRect().bottom - before
+    if (target.getBoundingClientRect().bottom <= oldTop) {
+      revealCoveredFocus(main)
+    }
+  })
 
   // Runs as "Go" leaves the page, while it can still be the focused element.
   const go = useCallback((element: HTMLButtonElement | null) => {

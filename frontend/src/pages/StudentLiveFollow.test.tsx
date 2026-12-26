@@ -909,50 +909,97 @@ test('[web-live-lesson/R11-S21] a focused control is scrolled clear of the bar',
   )
 })
 
-test('[web-live-lesson/R11-S21] a focused control is scrolled clear when the bar grows', async () => {
-  // The bar is taller with "Go" in it, and covers the field only then.
-  const grown = () => goButton() !== null
+// The bar at the bottom of a 671px window, `without` pixels tall, or `withGo` with "Go" in
+// it; every answer field ends at `fieldBottom`, and every item block too.
+function layOutBar({
+  without = 64,
+  withGo = 116,
+  barHeight = (height: number) => height,
+  fieldBottom = 606,
+} = {}) {
+  const tall = () => (goButton() !== null ? withGo : without)
   const height = vi
     .spyOn(HTMLElement.prototype, 'offsetHeight', 'get')
     .mockImplementation(function (this: HTMLElement) {
-      if (!this.hasAttribute('data-bottom-bar')) return 0
-      return grown() ? 116 : 64
+      return this.hasAttribute('data-bottom-bar') ? tall() : 0
     })
   const rects = vi
     .spyOn(Element.prototype, 'getBoundingClientRect')
     .mockImplementation(function (this: Element) {
       if (this.hasAttribute('data-bottom-bar')) {
-        return grown()
-          ? new DOMRect(0, 555, 360, 116)
-          : new DOMRect(0, 607, 360, 64)
+        const shown = barHeight(tall())
+        return new DOMRect(0, 671 - shown, 360, shown)
       }
-      return this.tagName === 'TEXTAREA'
-        ? new DOMRect(0, 508, 328, 98)
+      return this.tagName === 'TEXTAREA' || this.hasAttribute('tabindex')
+        ? new DOMRect(0, fieldBottom - 98, 328, 98)
         : new DOMRect()
     })
   onTestFinished(() => {
     height.mockRestore()
     rects.mockRestore()
   })
+}
+
+// Following off with `focused` holding the focus, then the teacher moves and "Go" appears.
+// Returns what was reserved at each scroll.
+async function goAppearsOver(focused: () => HTMLElement) {
   await running()
   await change(I1)
   fireEvent.click(checkbox())
-  const answer = field('Мой день')
-  act(() => answer.focus())
+  act(() => focused().focus())
+  expect(document.activeElement).toBe(focused())
   const reserved: string[] = []
   scrollIntoView.mockReset()
   scrollIntoView.mockImplementation(() => {
     reserved.push(document.documentElement.style.scrollPaddingBottom)
   })
-
   await change(I2)
+  expect(goButton()).not.toBeNull()
+  return reserved
+}
 
+test('[web-live-lesson/R11-S21] a focused control is scrolled clear when the bar grows', async () => {
+  // The bar is taller with "Go" in it, and covers the field only then.
+  layOutBar()
+
+  const reserved = await goAppearsOver(() => field('Мой день'))
+
+  const answer = field('Мой день')
   expect(scrollIntoView.mock.contexts).toEqual([answer])
   expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' })
   // The taller bar is reserved before the field is scrolled clear of it.
   expect(reserved).toEqual(['116px'])
   expect(document.activeElement).toBe(answer)
 })
+
+test.each([
+  [
+    // A bar of 64.4px: its rectangle and its whole height differ by a fraction, and the
+    // field ends inside that fraction.
+    'the bar keeps its height',
+    {
+      withGo: 64,
+      barHeight: (height: number) => height + 0.4,
+      fieldBottom: 606.8,
+    },
+    () => field('Мой день') as HTMLElement,
+  ],
+  [
+    'the field was partly under the bar before',
+    { fieldBottom: 620 },
+    () => field('Мой день') as HTMLElement,
+  ],
+  ['an item block has the focus', {}, () => itemBlock('Мой день')],
+])(
+  '[web-live-lesson/R11-S21] the page stays when %s',
+  async (_name, layout, focused) => {
+    layOutBar(layout)
+
+    await goAppearsOver(focused)
+
+    expect(scrollIntoView).not.toHaveBeenCalled()
+  },
+)
 
 test('[web-live-lesson/R11-S22] following is turned off before the first state', async () => {
   backend()
