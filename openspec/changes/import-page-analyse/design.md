@@ -59,15 +59,21 @@ outside every `try` of the analyser, so its exception is neither mapped nor repl
 ### D-3 Layout processing
 
 The answer is `{"blocks": [{"type": "...", "rect": {"x", "y", "width", "height"}}]}`. An answer
-that is not a JSON object with a `blocks` array is rejected; unknown keys are ignored. Order:
+that is not a JSON object with a `blocks` array is rejected; one code fence is removed and unknown
+keys are ignored. Areas, overlap, the 90% rule and centres are computed in whole numbers on the
+rounded pixel rectangles of the page (D-4), so exactly 50% and 90% are exact; in fractions, blocks
+at x 0.6 and 0.7 of width 0.2 would overlap by 0.5000000000000004. The result carries the clamped
+rectangle in fractions. Order:
 
 1. The first `max-blocks` entries.
 2. Drop unusable rectangles: `rect` is not an object, one of the four values is not a JSON
-   number with a finite double, `width` or `height` is not above 0, or after clamping to the
-   page a side is under 32 px. A non-empty list with nothing left rejects the answer.
-3. Drop page-sized blocks (area over 0.9) when at least 2 usable blocks are not page-sized.
+   number with a finite double, `width` or `height` is not above 0 or is over 2 (pixels or
+   percent, not fractions), or after clamping to the page a side is under 32 px. A smaller
+   overshoot is clamped. A non-empty list with nothing left rejects the answer.
+3. Drop page-sized blocks (over 90% of the page area) when at least 2 usable blocks are not
+   page-sized.
 4. Overlap: by area descending, ties by answer order; a block is dropped when its
-   intersection with a kept block is over half of the smaller area.
+   intersection with a kept block is over 50% of the smaller area.
 5. Reading order: by centre y (ties: answer order); the first block not yet placed starts a row
    of those whose centre is within half its height, inclusive; a row is sorted by x (ties:
    that same order).
@@ -83,7 +89,7 @@ an order that depends on the input. That is why rows are grouped.
 
 The pixel rounding of `PageCropper.region` moves to one function in `imports.domain` (fractions
 and page size in, pixel rectangle out), used by the cropper and by `LayoutParser`; the 32 px
-constant is shared too. The cropper keeps its refusal and its behaviour. The analyser passes the
+constant is shared too. `LayoutParser` also computes its steps 3 to 5 on these pixel rectangles. The cropper keeps its refusal and its behaviour. The analyser passes the
 clamped rectangle to `cut`, so both round the same numbers. A second copy of the arithmetic
 could drop a block the cropper accepts, or keep one it refuses with a 400.
 
@@ -147,8 +153,10 @@ crops, which may then wait.
   rectangle. Memory stays bounded by `max-pixels` and the 2 parallel decodes.
 - A page costs about 100,000 tokens at 30 blocks against a default of 200,000 a day on the
   `free` tier: the stop rules keep what was done.
-- The analyser does not check that the teacher is active and takes no permit: #443 checks the
-  teacher and bounds its own concurrency (1 job per teacher).
+- Precondition: the caller has checked that the teacher is active. The analyser does not check
+  it and takes no permit: #443 checks the teacher before the analysis, may check it again in the
+  callback (its exception ends the analysis), and bounds its own concurrency (1 job per
+  teacher).
 - An import deleted or expired during an analysis surfaces as `NOT_FOUND`, and the work
   done so far is lost. #443 saves a page only after its analysis, so nothing partial is stored.
 

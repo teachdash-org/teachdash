@@ -93,6 +93,13 @@ Owner (2026-12-26): #438 blocks nothing; the whole-page route is built as if its
     leaves the analyser with its class name and trace only, as in the request path. The
     analyser does not check that the teacher is active: a job does (`MeteredLlmClient`
     javadoc), so #443 does.
+24. Areas, overlap, the 90% rule and centres are computed on the rounded pixel rectangles of the
+    page, in whole numbers, so exactly 50% and 90% are exact. The result still carries the
+    clamped rectangle in fractions.
+25. An entry whose `width` or `height` is over 2 is not in fractions (pixels or percent) and is
+    dropped as unusable; clamping stays for smaller overshoots.
+26. #443 checks that the teacher is active before the analysis and may check it again in the
+    callback; the analyser does not. It is a precondition of R13.
 
 Where the clarifications differ from the text of #549 (they win):
 
