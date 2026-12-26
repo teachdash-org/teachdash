@@ -17,7 +17,7 @@ Engineer's decisions (issue #1067, "Decisions"):
 - E5: Scenarios cover `en` and `ru` content.
 - E6: Only R4 is new. Unused numbers stay unused.
 
-Each of D1-D14 was decided by the main agent on the engineer's delegation. LOOK means "Engineer must look".
+Each of D1-D15 was decided by the main agent on the engineer's delegation. LOOK means "Engineer must look".
 
 - D1 (LOOK, changed after spec-critic round 1, F1): Item-matching R3 is not modified, although the issue lists it as modified. R4 (added) defines an extra right as "a right that belongs to no left item". An extra counts as a right wherever R1 to R3 say "right" or "rights", and `extraRights` extends the payload of R1. It can be chosen once like any right and is always wrong. R2 is modified; R1 and R3 stay unmodified. Reason: draft PR #1305 of another engineer modifies R3. Not taken: wait for #1305 and modify R3. Whichever merges second adjusts (design.md, "Interplay with #1305").
 - D2: `extraRights` is optional. `null` is accepted and dropped from the stored payload, `[]` is stored as `[]` (as `extraWords`).
@@ -33,6 +33,7 @@ Each of D1-D14 was decided by the main agent on the engineer's delegation. LOOK 
 - D12: No migration.
 - D13: `MatchingPayload` keeps a one-argument constructor, so tests that only construct it are not edited. JSON binding must still use the two-component one; the implementer proves it.
 - D14: PR #1294 (import-extract-limits), which also modified content-import R10, is merged: R10 is copied from the current `main`. No other open PR modifies R10.
+- D15 (LOOK, tests phase): The changed existing tests (item-matching R2-S1 and R2-S2, content-import R10-S6; D5) are a later task group, after the code: the first tests gate holds only the new tests of R4, and the changed tests go through the tests gate again (`openspec/workflow.md` step 8). Reason: the red proof of the first tests gate counts only new tests. The new numbers, the assertions and the proof that each changed test can fail stay. Not taken: a second test for the same scenario (constitution §2: one test per scenario).
 
 Research angles: one, the readers of matching outside `items/domain/matching`. Conclusion: the only break outside the backend is the e2e case of web-item-matching R2-S6 (D5, D6); translation, live drafts, import and the editor need no change in this issue (D7-D11).
 
