@@ -43,6 +43,15 @@ Unattended run.
 - **O15** (F9). `web-homework` R16 is MODIFIED: only S4 says that no live lesson is running; the rest word for word as on `main`.
 - **O16** (F11). Shot 5 (360 px) is dropped, only desktop is shot; a crop of the bar with keyboard focus on "Join" takes its place. The 360 px state stays a live-check item.
 
+### Decisions of the main agent after the code gate and visual review, round 1
+
+Findings: `.agents/reports/ui-live-student-banner/code-gate-reviewer-1.md` and `visual-reviewer-1.md`.
+
+- **O17** (code F1). Only a press that was already under way when the bar appeared is blocked. A click whose `pointerdown` was never seen (assistive technology) opens the live page.
+- **O18** (visual F1). From 40rem to below 64rem wide and at most 30rem high the live bar is one row; so is the homework bar there.
+- **O19** (visual F2). Below 40rem wide and at most 30rem high the bar stands at the end of the page, sets no height, reserves nothing and counts as no bottom bar. Cost: the student sees it only at the end of the page; the status region still says it.
+- **O20** (visual F5). The `scroll-margin` for the focus ring applies only while the bar is shown; a page without it does not change.
+
 ### Research angles
 
 - UI (`frontend-researcher`): one banner in the signed-in frame as a bottom bar, fixed as O10 says (no placement is at once always visible, covering nothing and moving nothing without a permanently reserved slot); the teacher's poll is reusable; three shared bar rules need the sum or the highest bar. A request on every student page puts existing tests at risk (`tasks.md`).
@@ -51,7 +60,7 @@ Unattended run.
 ## What Changes
 
 - Every signed-in student page but `/student/live` shows a bar at the bottom with the running lesson's title and "Join". It reads the current session as the teacher's start page does.
-- The bar is fixed at the bottom of the main column, on short pages too; the page gets its height as extra end padding.
+- The bar is fixed at the bottom of the main column, on short pages too; the page gets its height as extra end padding. In a very small window it stands at the end of the page instead (O19).
 - While it is shown, a control that gets focus under a bar is scrolled clear.
 - The homework send bar and its side panel stand above it; the reserved height is the sum of the bars; the translate button stands above the highest one.
 - The poll of `CoursesPage` becomes a shared hook; the teacher's page behaves the same.
@@ -78,8 +87,8 @@ None.
 
 ## Impact
 
-- `frontend/src`: new `pages/StudentLiveBanner.tsx`, `pages/useLiveSessionPoll.ts`; changed `App.tsx`, `ui/AppFrame.tsx` and its CSS, `ui/LiveSessionBanner.tsx` and its CSS, `ui/useReservedBottomBar.ts`, `ui/translateAnchor.ts`, `ui/HomeworkBar.module.css`, `ui/HomeworkLayout.module.css`, `pages/CoursesPage.tsx`, `styles/tokens.css`, `i18n/en.json`, `i18n/ru.json`, `test-setup.ts`.
-- `frontend/e2e`: one added test in `liveLesson.spec.ts`, one filter each in `itemLabelPictures.spec.ts` and `itemFreeText.spec.ts`.
+- `frontend/src`: new `pages/StudentLiveBanner.tsx`, `pages/useLiveSessionPoll.ts`; changed `App.tsx`, `ui/AppFrame.tsx` and its CSS, `ui/LiveSessionBanner.tsx` and its CSS, `ui/useReservedBottomBar.ts`, `ui/translateAnchor.ts`, `ui/HomeworkBar.module.css`, `ui/HomeworkLayout.module.css`, `pages/CoursesPage.tsx`, `styles/tokens.css`, `i18n/en.json`, `i18n/ru.json`, `ui/AppFrame.module.css`, `ui/Page.module.css`, `ui/useMediaQuery.ts`, `test-setup.ts`, `test-viewport.ts`.
+- `frontend/e2e`: one added test in `liveLesson.spec.ts`, the poll left out of the requests of six item specs (`itemFreeText`, `itemLabelPictures`, `itemReorder`, `itemSort`, `itemTrueFalse`, `itemWordBox`), a helper in `studentSetup.ts`.
 - One more request every 15 s from each open student tab; it keeps an idle login alive.
 - No backend change, no migration, no new dependency. `web-live-lesson`, `web-client` and `web-homework` are already in `FRONTEND_CAPABILITIES`.
 - Open PRs: #1209 will edit `App.tsx` and `frame.test.tsx`; #1198 and #1203 edit `en.json` and `ru.json`. #1210 changes `ui/keepFieldClear.ts` (drops its `enabled` argument) and `ui/HomeworkLayout.tsx`; this change only calls the hook. None modifies `web-client` R24 or `web-homework` R16.

@@ -27,16 +27,16 @@ Paths are under `frontend/src/` unless they start with `frontend/`. Each test ti
 ## 4. E2e
 
 - [ ] 4.1 One test `[web-live-lesson/R4-S28]` in `frontend/e2e/liveLesson.spec.ts`, with `test.slow()`: own users, student on Home, wait for the course link, start through the API with the `startLive` fixture (ends the session also after a failure). Expect the bar with a timeout above 15 s, its bottom at the window's bottom, or at the tab bar's top where there is one. "Join" by `focus()` and Enter; wait for the lesson title as `h1` before going back to Home; on Home wait for the course link and see the bar shown again; then the teacher ends and the bar is gone, again with a timeout above 15 s. Wait for a page's own content before any `goto`. Add a 360 px check that the live bar, the homework bar and the tab bar do not overlap only if it needs no extra wait on timing; else leave it out and say so. Verify by reading it: waits for the state it reads, no macOS font or focus dependence, all 3 projects; `scripts/frontend-files check` passes.
-- [ ] 4.2 Leave the 15 s poll out of two request counts: skip URLs ending `/api/student/live-session` in `frontend/e2e/itemLabelPictures.spec.ts` (the `sent` list expected `[]`) and `frontend/e2e/itemFreeText.spec.ts` (the `loaded` count of the student view). Verify by reading both and `scripts/frontend-files check`.
+- [ ] 4.2 Leave the 15 s poll out of six request lists and counts: skip it (`isLivePoll` of `frontend/e2e/studentSetup.ts`) in the `itemFreeText`, `itemLabelPictures`, `itemReorder`, `itemSort`, `itemTrueFalse` and `itemWordBox` specs. Verify by reading them and `scripts/frontend-files check`.
 
 ## 5. Before the code gate
 
 - [ ] 5.1 Compare the scenarios with what was built, then run `scripts/full-build` once (in the background). Verify it is green, the scenario coverage check included.
 - [ ] 5.2 Write the PR block "Decisions to check" with "Engineer must look" (no leave question on "Join"; the poll keeps an idle student login alive) and the `design-code.md` texts below, and put the live-check items of design "UI design" into the PR block "Live check". Nobody edits `design-code.md`. Verify the first block holds the texts word for word and the second every item.
   - In `#Accessibility` "(phone tab bar, homework action bar, builder editor footer)" add "the student's live lesson bar".
-  - After the "Action bar" line add "Live lesson bar: on every student page but the live page, fixed at the bottom of the main area: directly above the tab bar below 64rem, at the bottom of the window from 64rem; any other bottom bar (the homework action bar) stands above it; a neutral banner and "Join"; a divider on top, no shadow."
+  - After the "Action bar" line add "Live lesson bar: on every student page but the live page, fixed at the bottom of the main area: directly above the tab bar below 64rem, at the bottom of the window from 64rem (in a window below 40rem wide and at most 30rem high it stands at the end of the page instead); any other bottom bar (the homework action bar) stands above it; a neutral banner and "Join"; a divider on top, no shadow."
   - Departure for the bar height: in `#Departures from the project rules`, "Inline style", replace "runtime geometry for overlays and phone tab bar clearance" by "runtime geometry for overlays, phone tab bar clearance and the height of the student's live lesson bar".
-  - In `#Tokens`, beside `--tabbar-occupied-height`, add the row "`--live-bar-height` | `0px` | the measured height of the student's live lesson bar, `0px` while there is none".
+  - In `#Tokens`, beside `--tabbar-occupied-height`, add the row "`--live-bar-height` | `0px` | the measured height of the student's live lesson bar, `0px` while there is none or it stands at the end of the page".
   - Note: the title carries no `lang` (O6).
 
 ## Workflow follow-up

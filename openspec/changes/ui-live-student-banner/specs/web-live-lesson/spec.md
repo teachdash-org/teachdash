@@ -4,7 +4,7 @@
 
 ### Requirement: R4 A student is told of a running live lesson and can join it
 
-While a live session runs, every signed-in page of a student except `/student/live` SHALL show a bar at the bottom with the lesson title and "Join", which leads to `/student/live`. It SHALL read the session as R15 does: at once, then 15 s after each answer and on focus or return to the tab, one at a time, errors silent. It SHALL move no content, cover no focused control, be announced once per session and never leave focus on `<body>`.
+While a live session runs, every signed-in student page but `/student/live` SHALL show a bar at the bottom with the lesson title and "Join", a link there. It SHALL read the session as R15 does: at once, then 15 s after each answer and on focus or return to the tab, one at a time, errors silent. In a very small window it SHALL stand at the end of the page (S31). It SHALL move no content, cover no focused control, be announced once per session and never leave focus on `<body>`.
 
 #### Scenario: web-live-lesson/R4-S1 Which pages show it
 - **GIVEN** the setup that every scenario of R4 has unless it says otherwise: a student with the UI in English and a visible tab; "the read" is `GET /api/student/live-session`, answering 200 `{"id":"s1","courseId":"c1","lessonId":"l1","lessonTitle":"Прошедшее время","teacherName":"Анна Петрова","startedAt":"2026-03-02T09:00:00Z"}`; "the bar" is what R4 shows
@@ -108,8 +108,9 @@ While a live session runs, every signed-in page of a student except `/student/li
 #### Scenario: web-live-lesson/R4-S20 Above the tab bar and under the homework bar
 - **GIVEN** a homework that can be sent, with its side panel, below 64rem and in a second run at 64rem and wider
 - **WHEN** the bar appears
-- **THEN** from the bottom of the window stand the tab bar (below 64rem), the live bar and the homework bar, none covering another, and the side panel ends above the live bar
+- **THEN** from the bottom of the window stand the tab bar (below 64rem), the live bar and the homework bar, none covering another, and the side panel ends above the live bar, below 64rem also with the page at its top, under the title bar
 - **AND** the height reserved for scrolling is the sum of the two bars, plus the tab bar's below 64rem
+- **AND** when the shown live bar's height changes (a longer title, a narrower window), what is set, what is reserved and what stands above it follow
 - **WHEN** the bar goes
 - **THEN** the homework bar and the panel are where they were, and only the homework bar's height and the tab bar's are reserved
 
@@ -131,6 +132,8 @@ While a live session runs, every signed-in page of a student except `/student/li
 - **WHEN** the bar appears and the press ends as a click on "Join"
 - **THEN** no navigation happens
 - **AND** a press that starts after the bar appeared opens `/student/live`, and so does an activation by keyboard or assistive technology
+- **AND** a click whose press the page never saw opens it, whatever its click count, as a screen reader, voice control or an extension may send it
+- **AND** a press that ended before the bar appeared, and one under way at that moment that ended elsewhere (a click outside the bar, a cancelled pointer, a key), stops no later click
 
 #### Scenario: web-live-lesson/R4-S24 Join by keyboard
 - **GIVEN** a lesson page with typed text that is not sent
@@ -152,7 +155,8 @@ While a live session runs, every signed-in page of a student except `/student/li
 - **GIVEN** a window 360 CSS px wide, the UI in Russian and a lesson title of 200 characters, one of its words longer than the line
 - **WHEN** the bar is shown
 - **THEN** the title wraps in full, never cut or clamped, "Join" stands full width under it and the page has no horizontal scroll
-- **AND** at 64rem and wider, on every page, also a lesson and a homework with centred text, the bar's text starts at the same left edge as the content of a left-aligned page (Home, teachers, lists), is at most `--reading-width` wide, and "Join" follows it after `--space-button-gap`, not at the far right, wrapping when they do not fit one row
+- **AND** at 64rem and wider, on every page, also a lesson and a homework with centred text, the bar's banner starts at the same left edge as the content of a left-aligned page (Home, teachers, lists), is at most `--reading-width` wide, and "Join" follows it after `--space-button-gap`, not at the far right, wrapping when they do not fit one row
+- **AND** from 40rem to below 64rem wide in a window at most 30rem high (a phone held sideways) the text, wrapping in full, and "Join" beside it share one row, and the homework bar there is one row too: the counts and "Send to"
 
 #### Scenario: web-live-lesson/R4-S28 A student joins from Home on the real application
 - **GIVEN** a teacher's course with one student, who is on `/student`
@@ -169,6 +173,7 @@ While a live session runs, every signed-in page of a student except `/student/li
 - **GIVEN** the bar is shown on a lesson page, and in a second run on a homework page with its homework bar, with focus in a field and another field under a bar
 - **WHEN** focus moves to that field by Tab, or by the on-screen keyboard's next-field control
 - **THEN** the field is scrolled clear of the bars, by no more than is needed, and keeps focus
+- **AND** on every student page a control scrolled to stops short of the shown bar, with room for its focus ring
 - **AND** focus given by a press that is still under way scrolls nothing, also when the press began before the bar appeared, a control in a sticky or fixed box is not scrolled, and on a lesson page with no bar the frame scrolls nothing
 
 #### Scenario: web-live-lesson/R4-S30 A page shorter than the window
@@ -176,3 +181,13 @@ While a live session runs, every signed-in page of a student except `/student/li
 - **WHEN** the bar appears
 - **THEN** it stands at the bottom of the window, not directly under the content: above the tab bar below 64rem, and right of the rail across the main column from 64rem
 - **AND** no element of the page changes place, width or height, and the page does not become scrollable
+- **AND** so it is on a short lesson page and a short homework page, whose white reading area ends where the bar begins
+
+#### Scenario: web-live-lesson/R4-S31 A very small window
+- **GIVEN** a window below 40rem wide and at most 30rem high, as 1280x1024 at 400% zoom
+- **WHEN** the bar is shown
+- **THEN** it stands at the end of the page, after its content, not fixed to the window; its text is announced as elsewhere
+- **AND** nothing is reserved or added for it (no `--live-bar-height`), the translate button and the check of a covered focused control do not count it, and it scrolls nothing
+- **WHEN** a resize or a rotation changes the window across this limit while the bar is shown
+- **THEN** the same bar moves between the end of the page and the bottom of the window, with no read and no second announcement, and at the end of the page nothing is left reserved
+- **AND** when it is fixed again it is as S19 to S22 say, a covered focused control scrolled clear once

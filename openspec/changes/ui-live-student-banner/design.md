@@ -34,10 +34,15 @@ The status region (`StatusMessage tone="neutral"`) is rendered while there is no
 
 `ui/LiveSessionBanner` gets a `bottom` variant: a wrapper with the status region and the "Join" `ButtonLink` (O10, O13).
 
+- Short windows (at most 30rem high), so that the bars leave room for the content:
+  - from 40rem to below 64rem wide the bar is one row, "Join" beside the text, and `HomeworkBar` is one row too;
+  - below 40rem wide (R4-S31) the bar is `position: static` at the end of the page. `ui/LiveSessionBanner` reads the query with `useMediaQuery` and then sets no `--live-bar-height`, reserves nothing (no `data-bottom-bar`) and tells the frame nothing. The element and its content stay, so a switch says nothing twice.
 - `position: fixed`, as the tab bar is; `inset-block-end: var(--tabbar-occupied-height)` below 64rem and `0` from 64rem. It spans the main column: inline start `0` below 64rem and `var(--rail-width)` from 64rem, inline end `0`.
 - It stands outside `.column`: `.column` is a size container, which can contain fixed descendants.
 - `ui/AppFrame.module.css` adds `--live-bar-height` as the end padding of the main area, `.column`, which serves both layouts (below 64rem the tab bar's padding of `.withTabs` stays as it is), so the page grows at its end only. It is not put on `.withRail`: the rail is `100vh` tall, so padding there would make a short page scroll.
 - While the bar is filled, its measured height is set on the root as `--live-bar-height` (as the tab bar's clearance is set); it is removed when it goes. `HomeworkBar` adds it to its offset. The homework panel's `max-block-size` subtracts it in both rules of `HomeworkLayout.module.css`: `100dvh`, and `100dvh` minus the tab bar below 64rem.
+- The pages that stretch to the window (the four `min-block-size` rules of `ui/Page.module.css` `.lesson` and `ui/HomeworkLayout.module.css` `.main`) subtract `--live-bar-height`, so a short lesson or homework page gets no scrollbar. Below 64rem the homework panel's `max-block-size` also subtracts `--topbar-height`, so at the top of the page it ends above the bar.
+- While the bar is fixed and shown, `ui/AppFrame.module.css` gives the column's controls `scroll-margin-block: var(--space-adjacent)` (`.column:has(+ [data-bottom-bar])`), as the homework page has: room for the focus ring.
 - From 64rem the content starts at the inline start of a left-aligned page's `main` content (`--space-page` after the rail), on every page, also where the text is centred (lesson, homework): the bar belongs to the frame. The text is at most `--reading-width` wide and "Join" follows it after `--space-button-gap`.
 
 Alternatives: a sticky `bottom` bar (it stands mid-window on a short page); full-height flex columns around a sticky bar (they change the width of every page). Rejected for those reasons.
@@ -49,9 +54,9 @@ Alternatives: a sticky `bottom` bar (it stands mid-window on a short page); full
 ### D6. Focus, scroll, early tap
 
 - Gone while "Join" has focus: focus `main h1`, else `main`, with `preventScroll: true`.
-- Appearing (not a later text change): the focused element is scrolled once with `scrollIntoView({ block: 'nearest' })` when it is covered, after `--live-bar-height` is applied and the reservation is set, so `scroll-padding-bottom` clears all bars. Covered (O12): it is inside `.column`, is not `main`, is not in a sticky or fixed box (as `isPinned` of `keepFieldClear.ts`), and its box overlaps the box of any shown bottom bar (live bar, homework bar). A field scrolled out of the window overlaps none. Nothing is scrolled while a `dialog[open]` exists (O5). "Its bottom is below the live bar's top" is rejected: it is true for a field scrolled out of view and misses one under the displaced homework bar.
-- Focus under a shown bar (O11): `AppFrame` uses `useKeepFieldClear` on its column with `targets: 'controls'` and the release events of `HomeworkLayout`, and calls its `onFocus` only while the bar is shown, which the banner tells the frame. `onPointerDown`, `onKeyDown` and the release listeners of the hook always run for a student, so a press that began before the bar appeared is known. The condition is in the frame, because `onFocus` does not read the `enabled` argument of the hook (#1210 drops it). It scrolls nothing while a press is under way and skips pinned boxes. On the homework page its own hook also runs; a second `nearest` scroll moves nothing.
-- Early tap (O2): the implementer chooses the detection. Observable rule in R4-S23; `onClick` must leave modified and middle clicks alone, and a click with no pointer press (`detail` 0) always works.
+- Appearing, or becoming fixed again after a small window (not a later text change): the focused element is scrolled once with `scrollIntoView({ block: 'nearest' })` when it is covered, after `--live-bar-height` is applied and the reservation is set, so `scroll-padding-bottom` clears all bars. Covered (O12): it is inside `.column`, is not `main`, is not in a sticky or fixed box (as `isPinned` of `keepFieldClear.ts`), and its box overlaps the box of any shown bottom bar (live bar, homework bar). A field scrolled out of the window overlaps none. Nothing is scrolled while a `dialog[open]` exists (O5). "Its bottom is below the live bar's top" is rejected: it is true for a field scrolled out of view and misses one under the displaced homework bar.
+- Focus under a shown bar (O11): `AppFrame` uses `useKeepFieldClear` on its column with `targets: 'controls'` and the release events of `HomeworkLayout`, and calls its `onFocus` only while the bar is shown, which the banner tells the frame. `onPointerDown` and the release listeners of the hook always run for a student (`onKeyDown` is not attached: `keydown` is one of the release events), so a press that began before the bar appeared is known. The condition is in the frame, because `onFocus` does not read the `enabled` argument of the hook (#1210 drops it). It scrolls nothing while a press is under way and skips pinned boxes. On the homework page its own hook also runs; a second `nearest` scroll moves nothing.
+- Early tap (O2, O17): `ui/LiveSessionBanner` listens on the document for `pointerdown` and the release events. A press under way when the bar appears is marked, and only its click on "Join" is stopped; the mark ends with that click, a click outside the bar, `pointercancel`, `keydown` or a new `pointerdown`. A click whose press was never seen joins (R4-S23). `onClick` leaves modified and middle clicks and a click with `detail` 0 alone.
 
 ### D7. Test default
 
@@ -75,13 +80,15 @@ jsdom has no layout. These scenarios cannot be measured by Vitest:
 | R4-S23 | the event sequence pointerdown, appear, click | live check on a real phone |
 | R4-S27 | the CSS has wrapping, no clamp, the full-width rule, the start padding, the text width and the gap | shots 1, 2, 4; live check |
 | R4-S29 | focus events with a stubbed `scrollIntoView`, with and without the bar | live check (iOS, next-field control) |
-| R4-S30 | fixed position, the frame's end padding, DOM place outside the column | shot 1; e2e R4-S28 (bar at the window bottom); live check |
+| R4-S30 | fixed position, the frame's end padding, DOM place outside the column, the four minimum heights in the CSS | shot 1; e2e R4-S28 (bar at the window bottom); live check |
+| R4-S31 | a stubbed media query: nothing reserved or scrolled, the same element and no mutation at a switch; the `static` rule in the CSS | live check (400% zoom) |
 
 Not testable at all: that a screen reader says the text once and stays silent behind a dialog (O9). Live check.
 
 ## Risks / Trade-offs
 
 - The bar covers the bottom strip of the window until the student scrolls → focus scrolled clear (D6), page grows at its end.
+- In a very small window the student sees the bar only at the end of the page; a screen reader still says it (R4-S31).
 - A page shorter than the window by less than the bar's height gets a scrollbar when the bar appears; with a classic scrollbar the content narrows by its width → accepted, live check.
 - A test or spec that treats an unknown request as 401 logs the student out → O1, two e2e filters (`tasks.md`).
 - The poll keeps an idle student login alive; "Join" drops unsent text without a question → "Engineer must look" (M7).
@@ -154,6 +161,7 @@ Hierarchy: the page's own content and primary action stay first; the banner text
 - No session, loading, read failed, 204: nothing visible, no space.
 - Running, >= 64rem: bar across the main column (right of the rail), one row; its content starts at the left edge of a left-aligned page's content (`--space-page`) on every page, lesson and homework included; text at most `--reading-width`, "Join" after `--space-button-gap`, not at the far right; wraps when long.
 - Running, below 64rem: sits at `bottom: var(--tabbar-occupied-height)`; text on its own line(s), "Join" full width under it; wraps anywhere for long words.
+- Short window (at most 30rem high): from 40rem to below 64rem wide one row, "Join" beside the text, and the homework bar one row; below 40rem wide the bar stands at the end of the page.
 - Homework page with a send bar: order from the bottom: tab bar, live bar, homework bar. The homework bar stays sticky and its offset adds `--live-bar-height`; the side panel's `max-block-size` subtracts it at every width (both rules).
 - Translate panel open: the sheet (`z-index: 3`) covers the bar below 64rem, as it covers the page.
 - Title change (new session): text replaced in place, no motion.
@@ -175,10 +183,13 @@ Hierarchy: the page's own content and primary action stay first; the banner text
 8. `/student/vocabulary/practice`, `S`, running started mid-question: the options stay reachable.
 9. `/student`, `S`, `ru`, 360 px, a lesson title of 200 characters: wraps in full, no horizontal scroll (R4-S27).
 10. `/student`, `S`, running, network tab: one read per 15 s, none while the tab is hidden, one at focus; on `/student/live` none from the bar.
-11. `/student`, `S`, a screen reader, start: said once per session, not at every read (R4-S15); with a dialog open on `/student/teachers` at start, the bar is there after it closes (O9).
+11. `/student`, `S`, a screen reader, start: said once per session, not at every read (R4-S15); "Join" activated by the screen reader opens the live page (R4-S23); with a dialog open on `/student/teachers` at start, the bar is there after it closes (O9).
 12. `/student`, `S`, keyboard, running: Tab reaches "Join" after the page content; the teacher ends the lesson while it has focus, focus is on the title without a jump (R4-S13).
 13. `/student`, `S`, the teacher ends and "Join" is pressed before the next read: the "no live lesson" text (R4-S25).
 14. `/student/homework/<id>`, `S`, `ru`, 1280 and 1920 px, running: one row, its left edge as on Home, no overlap with the side panel (R4-S27).
+15. `/student/homework/<id>`, `S`, `ru` and `en`, a phone held sideways (667x375, 740x360), running, a short and a 200-character title, keyboard closed and open: the live bar and the homework bar are one row each, and the focused field can be seen, also at the top of the page (R4-S27).
+16. `/student/homework/<id>` and a lesson, `S`, 1280x1024 at 400% zoom, running: the bar is at the end of the page, a focused field is visible; zoom back while it runs, the bar is at the bottom again and not said twice (R4-S31).
+17. `/student/homework/<id>`, `S`, 1000x700, running, page at its top: the side panel ends above the bar (R4-S20). A short lesson and homework at 1920x1080: no scrollbar (R4-S30).
 
 ### Shot list
 
