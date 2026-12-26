@@ -35,3 +35,5 @@ Frontend-only: no backend, no "Failing tests" section and no tests gate (`opensp
 - Archive in the same PR.
 - Mark the PR ready for the final code owner review; close #1164 by hand after the merge.
 - No e2e run task: the e2e proof is the next `main` run.
+
+- CI of the archived head: the push and `pr-ready` started two runs within a second and GitHub cancelled the newer one, so `gate-check archived` would read the cancelled one (#1168). This note starts one new run.
