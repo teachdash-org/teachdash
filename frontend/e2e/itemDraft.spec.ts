@@ -219,6 +219,10 @@ test('[web-content-items/R14-S9] The links serve a draft', async ({ page }) => {
     page.getByRole('button', { name: 'Select', exact: true }),
   ).toBeFocused()
   await page.keyboard.press('Tab')
+  await expect(
+    page.getByRole('link', { name: en.imports.entry, exact: true }),
+  ).toBeFocused()
+  await page.keyboard.press('Tab')
 
   // then the first link is the first stop of the part list
   await expect(links.first()).toBeFocused()

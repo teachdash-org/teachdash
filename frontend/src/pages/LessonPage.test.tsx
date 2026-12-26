@@ -5854,6 +5854,7 @@ test('[web-content-items/R21-S1] The link sits right of "Rename", is one real li
       'Rename',
       'Preview',
       'Select',
+      'Import from a file',
     ])
     expect(link.parentElement).toBe(renameButton()!.parentElement)
     // and the page holds exactly one such link and no button stands in for it
@@ -5935,7 +5936,7 @@ test('[web-content-items/R21-S2] The link appears and disappears exactly where "
   await rowsOfPart('Vocabulary')
 
   // then the first row holds both labels
-  expect(headRow().textContent).toBe('RenamePreviewSelect')
+  expect(headRow().textContent).toBe('RenamePreviewSelectImport from a file')
   expect(previewLink()).toBeTruthy()
 
   // and in a sixth run the editor view (an item selected) has no link
@@ -5964,7 +5965,9 @@ test('[web-content-items/R21-S3] "Rename", then "Preview", then the skip link: o
   expect(index(link)).toBe(index(renameButton()!) + 1)
   const select = screen.getByRole('button', { name: 'Select' })
   expect(index(select)).toBe(index(link) + 1)
-  expect(index(skipLinks()[0])).toBe(index(select) + 1)
+  const importLink = screen.getByRole('link', { name: en.imports.entry })
+  expect(index(importLink)).toBe(index(select) + 1)
+  expect(index(skipLinks()[0])).toBe(index(importLink) + 1)
   expect(
     index(within(tree()).getByRole('link', { name: 'At the market' })),
   ).toBeLessThan(index(renameButton()!))
@@ -6116,6 +6119,9 @@ test('[web-content-items/R21-S10] In Russian the head row reads «Переиме
   // then the row reads both words in order and the link is the preview address
   expect(link.textContent).toBe('Посмотреть')
   expect(link.previousElementSibling?.textContent).toBe('Переименовать')
+  const select = screen.getByRole('button', { name: 'Выбрать' })
+  expect(select.previousElementSibling).toBe(link)
+  expect(select.nextElementSibling?.textContent).toBe('Импорт из файла')
   expect(link.getAttribute('href')).toBe(`${lessonPath}/preview`)
 
   // and the preview page's way back reads «Назад: Приветствия»
@@ -6974,6 +6980,7 @@ test('[web-homework/R1-S2] Entering select mode turns the rows into checkbox row
     expect(screen.queryByRole('button', { name }), String(name)).toBeNull()
   }
   expect(screen.queryByRole('link', { name: /^Preview/ })).toBeNull()
+  expect(screen.queryByRole('link', { name: en.imports.entry })).toBeNull()
   // while the part names, counts and the lesson tree stay
   expect(screen.getByRole('heading', { name: 'Vocabulary' })).toBeTruthy()
   expect(screen.getByText('2 items')).toBeTruthy()

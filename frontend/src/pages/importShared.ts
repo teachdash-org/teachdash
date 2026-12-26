@@ -25,6 +25,11 @@ export function lessonPath(params: URLSearchParams): string | undefined {
     : undefined
 }
 
+// The import list as the lesson page links to it.
+export function importsPathFrom(courseId: string, lessonId: string) {
+  return `/teacher/imports?${new URLSearchParams({ courseId, lessonId })}`
+}
+
 // The upload date and time, to the second: two files of one minute differ.
 export function formatImportTime(iso: string, language: string | undefined) {
   return new Intl.DateTimeFormat(language, {

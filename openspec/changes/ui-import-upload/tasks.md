@@ -28,9 +28,9 @@ One pass: tests and code together (`openspec/config.yaml`); no test review gate.
 
 ## 5. The lesson link and the e2e specs (frontend/)
 
-- [ ] 5.1 The "Import from a file" link and its unseen placeholder in `LessonPage.tsx`. Vitest (`pages/LessonPageImport.test.tsx`): [web-import/R1-S1], [web-import/R1-S2]
-- [ ] 5.2 Change the existing tests of `design.md` "Changed existing tests", dropping no assertion, and grep for other tab orders of the head; the changed Vitest files pass, the changed e2e files pass `scripts/frontend-files check`
-- [ ] 5.3 Write `e2e/imports.spec.ts` with drawn pages only: [web-import/R1-S20], [web-import/R2-S10], [web-import/R3-S14]; verified by `scripts/frontend-files check` and by reading that the three titles start with these IDs
+- [x] 5.1 The "Import from a file" link and its unseen placeholder in `LessonPage.tsx`. Vitest (`pages/LessonPageImport.test.tsx`): [web-import/R1-S1], [web-import/R1-S2]
+- [x] 5.2 Change the existing tests of `design.md` "Changed existing tests", dropping no assertion, and grep for other tab orders of the head; the changed Vitest files pass, the changed e2e files pass `scripts/frontend-files check`
+- [x] 5.3 Write `e2e/imports.spec.ts` with drawn pages only: [web-import/R1-S20], [web-import/R2-S10], [web-import/R3-S14]; verified by `scripts/frontend-files check` and by reading that the three titles start with these IDs
 
 ## 6. Checks of the whole change
 

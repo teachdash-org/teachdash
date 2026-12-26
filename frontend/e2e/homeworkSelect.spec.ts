@@ -173,6 +173,7 @@ for (const [code, copy] of [
         copy.lessons.rename.action,
         copy.lessonPreview.action,
         copy.homeworkSelect.start,
+        copy.imports.entry,
       ]
       // While the buttons cannot be shown: unseen, not focusable, no role of their own.
       const expectUnseen = async () => {
@@ -188,6 +189,9 @@ for (const [code, copy] of [
           ).toEqual([-1, 'true'])
         }
         await expect(select(page, copy)).toHaveCount(0)
+        await expect(
+          page.getByRole('link', { name: copy.imports.entry }),
+        ).toHaveCount(0)
         await expect(
           page.getByRole('link', {
             name: new RegExp(`^${copy.lessonPreview.action}`),

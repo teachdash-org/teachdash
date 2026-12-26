@@ -328,6 +328,25 @@ describe('a ready import', () => {
     expectPage(3)
   })
 
+  test('[web-import/R3-S5] a clicked button takes focus, so Left and Right work after it', async () => {
+    // jsdom, as Safari, gives a clicked button no focus of its own.
+    backend(() => json(detail()))
+    open()
+    await ready()
+
+    fireEvent.click(thumbnail(2))
+    expect(document.activeElement).toBe(thumbnail(2))
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowRight' })
+    expectPage(3)
+
+    fireEvent.click(previous())
+    expect(document.activeElement).toBe(previous())
+    // The press disables "Previous": the other button takes its focus.
+    fireEvent.click(previous())
+    expectPage(1)
+    expect(document.activeElement).toBe(next())
+  })
+
   test('[web-import/R3-S13] the order is the way back, the thumbnails, the pager, the image area', async () => {
     setWide(true)
     backend(() => json(detail()))
@@ -388,7 +407,7 @@ describe('the thumbnail column', () => {
     screen.getByRole('list', { name: en.imports.viewer.thumbnails })
       .parentElement as HTMLDivElement
 
-  test('[web-import/R3-S14] from 64rem the column is as high as the window leaves under the page header', async () => {
+  test('[web-import/R3-S1] from 64rem the column is as high as the window leaves under the page header', async () => {
     let top = 180
     layout({ viewer: () => top })
     setWide(true)
@@ -415,7 +434,7 @@ describe('the thumbnail column', () => {
     expect(rules).toContain('overflow-x: auto')
   })
 
-  test('[web-import/R3-S14] the current thumbnail is scrolled into view inside the strip only', async () => {
+  test('[web-import/R3-S3] the current thumbnail is scrolled into view inside the strip only', async () => {
     layout({
       viewer: () => 0,
       slot: (n) => rect((n - 1) * 150, n * 150, (n - 1) * 150, n * 150),

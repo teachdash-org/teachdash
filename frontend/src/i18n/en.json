@@ -644,6 +644,7 @@
   },
   "imports": {
     "title": "Import from a file",
+    "entry": "Import from a file",
     "back": "Back to the lesson",
     "backParent": "Lesson",
     "backToList": "Back to imports",

@@ -172,6 +172,7 @@ test('[web-content-structure/R9-S15] The lesson page works by keyboard in Russia
     ru.lessons.rename.actionFor.replace('{{title}}', 'Приветствия'),
     ru.lessonPreview.actionFor.replace('{{title}}', 'Приветствия'),
     ru.homeworkSelect.start,
+    ru.imports.entry,
     `${ru.parts.delete.action}: Лексика`,
     `${ru.parts.rename.action}: Лексика`,
     `${ru.parts.move.down}: Лексика`,

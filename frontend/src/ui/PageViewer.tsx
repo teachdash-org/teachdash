@@ -1,4 +1,4 @@
-import type { KeyboardEvent, ReactNode, Ref } from 'react'
+import type { KeyboardEvent, MouseEvent, ReactNode, Ref } from 'react'
 import styles from './PageViewer.module.css'
 
 // The layout of the pages of an import: the thumbnails, a toolbar row and the page. The
@@ -21,12 +21,18 @@ export function PageViewer({
   onKeyDown: (event: KeyboardEvent) => void
   children: ReactNode
 }) {
+  // Safari gives a clicked button no focus, and the arrow keys need focus in here.
+  function focusPressed(event: MouseEvent) {
+    ;(event.target as Element).closest('button')?.focus()
+  }
+
   return (
     <div
       className={
         thumbnails ? `${styles.viewer} ${styles.withThumbnails}` : styles.viewer
       }
       onKeyDown={onKeyDown}
+      onClickCapture={focusPressed}
     >
       {thumbnails}
       <div className={styles.main}>
