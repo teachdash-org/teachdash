@@ -79,7 +79,9 @@ export function useLiveFollow({
   // The pressed button was disabled while its write ran.
   useLayoutEffect(() => {
     const button = settled?.button
-    if (button?.isConnected && focusUnmoved(button)) button.focus()
+    if (button?.isConnected && focusUnmoved(button)) {
+      button.focus({ preventScroll: true })
+    }
   }, [settled])
 
   // Runs as "Clear" leaves the page, while it can still be the focused element.

@@ -425,7 +425,10 @@ test('[web-live-lesson/R10-S5] A write in progress', async () => {
     if (moved) elsewhere.focus()
     // Chrome takes focus off a button that is disabled.
     else dropFocus(pressed)
+    const focus = vi.spyOn(pressed, 'focus')
     await write.release()
+    // The focus is given back with no scroll.
+    expect(focus.mock.calls).toEqual(moved ? [] : [[{ preventScroll: true }]])
 
     expect(focus1()).toBe(pressed)
     expect(pressed.getAttribute('aria-busy')).toBeNull()
