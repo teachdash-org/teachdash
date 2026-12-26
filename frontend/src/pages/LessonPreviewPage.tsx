@@ -12,17 +12,16 @@ import { FrameBanner } from '../ui/AppFrame'
 import { BackLink } from '../ui/BackLink'
 import { ErrorWithRetry } from '../ui/ErrorWithRetry'
 import { focusUnmoved } from '../ui/focusUnmoved'
-import { LessonItemView } from '../ui/LessonItemView'
 import { Page, PageIntro } from '../ui/Page'
-import { Section } from '../ui/Section'
 import { StatusMessage } from '../ui/StatusMessage'
 import { Text } from '../ui/Text'
 import { TextLink } from '../ui/TextLink'
 import { TitleBar } from '../ui/TitleBar'
 import { TranslateProvider } from '../ui/TranslateProvider'
+import { LessonParts } from './LessonParts'
 import { ownLinkState } from './linkState'
 import { translationFor } from './translationFor'
-import { type PreviewPart, useLessonPreview } from './useLessonPreview'
+import { useLessonPreview } from './useLessonPreview'
 
 // A title the lesson page passed in the navigation state: only a non-empty string counts.
 function stateText(state: unknown, key: 'title' | 'courseTitle') {
@@ -115,48 +114,6 @@ function Preview({
     },
   )
 
-  function renderPart({ part, items }: PreviewPart) {
-    // Students never see a hidden item.
-    const shown =
-      items.status === 'ready'
-        ? items.items.filter((item) => !item.teacherOnly)
-        : []
-    return (
-      <Section
-        key={part.id}
-        title={part.title}
-        headingRef={(element) => {
-          if (element) headings.current.set(part.id, element)
-          else headings.current.delete(part.id)
-        }}
-      >
-        {items.status === 'loading' ? (
-          <Text>{t('ui.loading')}</Text>
-        ) : items.status === 'failed' ? (
-          <ErrorWithRetry
-            message={t('items.loadFailed')}
-            retryVariant="secondary"
-            busy={items.retrying}
-            onRetry={() => void preview.retryPart(part.id)}
-          />
-        ) : shown.length === 0 ? (
-          <Text>{t('studentLesson.partEmpty')}</Text>
-        ) : (
-          shown.map((item) => (
-            <LessonItemView
-              key={item.id}
-              itemId={item.id}
-              type={item.type}
-              title={item.title === '' ? null : item.title}
-              lang={lang}
-              source={{ payload: item.payload }}
-            />
-          ))
-        )}
-      </Section>
-    )
-  }
-
   return (
     <Page layout="lesson">
       {wide ? (
@@ -211,7 +168,17 @@ function Preview({
         )}
       </PageIntro>
       <TranslateProvider translation={translation}>
-        {preview.page === 'ready' ? preview.parts.map(renderPart) : null}
+        {preview.page === 'ready' ? (
+          <LessonParts
+            parts={preview.parts}
+            lang={lang}
+            headingRef={(partId, element) => {
+              if (element) headings.current.set(partId, element)
+              else headings.current.delete(partId)
+            }}
+            onRetryPart={(partId) => void preview.retryPart(partId)}
+          />
+        ) : null}
       </TranslateProvider>
     </Page>
   )

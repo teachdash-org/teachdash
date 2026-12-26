@@ -7,6 +7,13 @@
   list-style: none;
 }
 
+/* After `.list`: the holder scrolls instead. */
+.unbounded {
+  max-block-size: none;
+  overflow-y: visible;
+  overscroll-behavior: auto;
+}
+
 /* A failed call's banner after the list: a cut row and the focus outline keep clear of it. */
 .list + [role='alert'] {
   margin-block-start: var(--space-block);

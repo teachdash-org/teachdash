@@ -4,9 +4,9 @@ Frontend only: no "Failing tests" section and no tests gate. Each Vitest or Play
 
 ## 1. Shared pieces
 
-- [ ] 1.1 Add `api/liveSessions.ts` (`getLiveSession` with a shape check, `endLiveSession` with no `.json()`); verify with `api/liveSessions.test.ts`: paths, method, a wrong shape rejected, 204 accepted.
-- [ ] 1.2 Extract `pages/LessonParts.tsx` from `LessonPreviewPage` with no new slot and no visible change; verify that the existing lesson preview tests pass with no edit.
-- [ ] 1.3 Let `useLessonPreview` take a null course id and load nothing; give `StateList` an opt-out of its own scroll box and tab stop (used only by the live page); let `ConfirmCloseDialog` pass `fallbackFocus`. Verify that the tests of the preview, of `AllStudentsDialog` and `confirmationDialogs.test.tsx` pass with no edit.
+- [x] 1.1 Add `api/liveSessions.ts` (`getLiveSession` with a shape check, `endLiveSession` with no `.json()`); verify with `api/liveSessions.test.ts`: paths, method, a wrong shape rejected, 204 accepted.
+- [x] 1.2 Extract `pages/LessonParts.tsx` from `LessonPreviewPage` with no new slot and no visible change; verify that the existing lesson preview tests pass with no edit.
+- [x] 1.3 Let `useLessonPreview` take a null course id and load nothing; give `StateList` an opt-out of its own scroll box and tab stop (used only by the live page); let `ConfirmCloseDialog` pass `fallbackFocus`. Verify that the tests of the preview, of `AllStudentsDialog` and `confirmationDialogs.test.tsx` pass with no edit.
 
 ## 2. The live page (R2)
 
