@@ -193,7 +193,7 @@ One: the page viewer `/teacher/imports/:importId`. No new route. The lesson page
 
 ### Layout
 
-64rem and wider, selecting: thumbnails | toolbar row (pager, "Select exercise" or "Done") above the image | setup column (type, course, "Get draft"), `--editor-column-min` wide when it fits; help and messages with it.
+64rem and wider, selecting: thumbnails | toolbar row (pager, "Select exercise" or "Done") above the image | setup column (type, course, "Get draft"), `--editor-column-min` wide when it fits; help and messages with it. The setup column is sticky while no draft is open, so its messages and "Get draft" stay in view beside a tall page; taller than the window it scrolls by itself, like the thumbnails.
 
 ```
 selecting, >= 64rem
@@ -223,7 +223,7 @@ draft, >= 64rem (thumbnails and pager hidden)
 - Requesting: busy "Get draft", wait line, "Cancel"; the rest disabled.
 - Failure: danger banner above the selects, "Try again" under it where the table gives one.
 - Draft: editor; suggestion banner; save errors; footer banners; discard dialog.
-- Saved: success banner "Item saved." with "Open the item" above the setup column (an always-rendered `StatusMessage`, so it is announced); no region.
+- Saved: success banner "Item saved." with "Open the item" above the setup column (an always-rendered `StatusMessage`, so it is announced); no region. When the import is gone by the time of the 201, the same banner stands above the "not available" state, with focus on the heading.
 
 ### Copy
 
@@ -361,6 +361,7 @@ Desktop 1280x800, pages and texts drawn and invented by us.
 | crop `region-too-small` | message with the drawn region |
 | crop `region-second-corner` | corner mark |
 | crops `region-error-retry` (timeout) and `region-error-no-retry` (daily limit) | the two failure layouts |
+| crop `region-error-page-unreadable` | the only failure with a link in the banner |
 | crop `region-no-part` | link and "Check again" |
 | crop `region-discard-dialog` | the question before a loss |
 | crop `region-part-full` (mocked 409) | banner in the footer |
