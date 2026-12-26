@@ -162,8 +162,8 @@ public class PageCropper {
 			int subsampling = 1;
 			if (pixels > cap || longer > 2L * maxSide) {
 				if (longer >= 4 * shorter) {
-					// the longer side binds; the shorter keeps 2 pixels, one for each part
-					canvasWidth = (int) Math.max(2, width * 2L * maxSide / longer);
+					// the longer side binds; no width of 0, and a height of 2 pixels at least, one for each part
+					canvasWidth = (int) Math.max(1, width * 2L * maxSide / longer);
 					canvasHeight = (int) Math.max(2, height * 2L * maxSide / longer);
 					if (longer > 4L * maxSide) {
 						subsampling = (int) (longer / (2L * maxSide));
