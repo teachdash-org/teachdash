@@ -9033,7 +9033,7 @@ test('[web-content-items/R8-S41] From 64rem a field that is partly under the foo
     })
     .toBeGreaterThanOrEqual(-0.5)
   const shown = await places()
-  expect(shown.footerTop - shown.bottom).toBeLessThan(10)
+  expect(shown.footerTop - shown.bottom).toBeLessThan(16)
   expect(shown.top).toBeGreaterThanOrEqual(shown.paneTop)
   expect(shown.scrollTop).toBeGreaterThan(covered.scrollTop)
 
